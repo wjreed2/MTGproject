@@ -197,8 +197,8 @@ function renderPriceChangeSettings() {
   const setRow = (el, on, label) => {
     if (!el) return;
     el.classList.toggle('active', !!on);
-    const txt = [...el.childNodes].reverse().find(n => n.nodeType === 3 && n.textContent.trim());
-    if (txt) txt.textContent = ` ${label}: ${on ? 'on' : 'off'}`;
+    const icon = el.querySelector('svg');
+    el.innerHTML = (icon ? icon.outerHTML : '') + toggleRowHtml(label);
     el.setAttribute('aria-pressed', on ? 'true' : 'false');
   };
   setRow(document.getElementById('settingsPriceChangeTcg'),
@@ -323,7 +323,7 @@ function toggleDeckOwnershipSetting() {
 function renderDeckOwnershipBtn() {
   const btn = document.getElementById('settingsDeckOwnershipBtn');
   if (!btn) return;
-  btn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M2.5 4.5h11v7h-11z"/><path d="M5 7.2h6M5 9.8h3.5"/></svg>${deckOwnershipEnabled ? ' Deck ownership: on' : ' Deck ownership: off'}`;
+  btn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M2.5 4.5h11v7h-11z"/><path d="M5 7.2h6M5 9.8h3.5"/></svg>${toggleRowHtml('Deck ownership')}`;
   // Menu rows show "on" as the shared active state, not teal text + outline.
   btn.style.color = '';
   btn.style.borderColor = '';

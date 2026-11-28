@@ -448,7 +448,7 @@
     const btn = (typeof document !== 'undefined') ? document.getElementById('settingsDeckPlanBtn') : null;
     const on = isPlanFeatureEnabled();
     if (btn) {
-      btn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M3 3.5h10v9H3z"/><path d="M5.5 6.5h5M5.5 9h3.5"/></svg>${on ? ' Deck Plan: on' : ' Deck Plan: off'}`;
+      btn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M3 3.5h10v9H3z"/><path d="M5.5 6.5h5M5.5 9h3.5"/></svg>${toggleRowHtml('Deck Plan')}`;
       btn.style.color = '';
       btn.style.borderColor = '';
       btn.classList.toggle('active', !!on);

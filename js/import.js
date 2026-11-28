@@ -958,7 +958,7 @@ async function addDemoCards() {
   const includeFoils = document.getElementById('demoIncludeFoils')?.checked ?? true;
 
   const btns = document.querySelectorAll('.demo-cards-btn');
-  btns.forEach(b => { b.disabled = true; b.textContent = 'Loading…'; });
+  btns.forEach(b => { b.dataset.idleHtml = b.dataset.idleHtml || b.innerHTML; b.disabled = true; b.textContent = 'Loading…'; });
   showNotif('Fetching sets from Scryfall…');
 
   // Foil drop rates by rarity (higher than real life — good for testing)
@@ -1033,7 +1033,7 @@ async function addDemoCards() {
   } catch(e) {
     showNotif('Failed to fetch demo cards — check your connection', true);
   } finally {
-    btns.forEach(b => { b.disabled = false; b.textContent = '🎲 Generate Sample'; });
+    btns.forEach(b => { b.disabled = false; b.innerHTML = b.dataset.idleHtml || 'Generate Sample Collection'; });
   }
 }
 

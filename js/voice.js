@@ -580,14 +580,51 @@ function _ensureVoiceDeckTarget() {
 function renderVoiceDeckModeControls() {
   const btn = document.getElementById('voiceNewDeckToggleBtn');
   if (!btn) return;
+  // Opened from a deck, the destination is already that deck — "capture into a new deck"
+  // would be a second, contradictory destination.
+  btn.style.display = voiceAddToActiveDeckMode ? 'none' : '';
   btn.classList.toggle('active', !!voiceDeckModeEnabled);
-  btn.textContent = voiceDeckModeEnabled ? 'New Deck On' : 'New Deck';
+  btn.textContent = voiceDeckModeEnabled ? 'Stop capturing into new deck' : 'Capture into a new deck';
+  renderVoiceDestination();
+}
+
+/** Where cards added from this modal land, as the user should read it. */
+function _voiceDestinationLabel() {
+  if (voiceAddToActiveDeckMode) {
+    const deck = typeof getActiveDeck === 'function' ? getActiveDeck() : null;
+    return deck ? deck.name || 'this deck' : 'this deck';
+  }
+  if (voiceDeckModeEnabled) {
+    const deck = _getVoiceDeckTarget();
+    return deck ? `${deck.name} (new deck)` : 'a new deck';
+  }
+  return 'your collection';
+}
+
+// Title, "Adding to …" line and the Voice tab's Add button all name the same destination,
+// so the three tabs can't disagree about where a card goes.
+function renderVoiceDestination() {
+  const dest = _voiceDestinationLabel();
+  const nameEl = document.getElementById('voiceDestName');
+  if (nameEl) nameEl.textContent = dest;
+  const lbl = document.getElementById('voiceAddBtnLabel');
+  if (lbl) {
+    const short = voiceAddToActiveDeckMode
+      ? (voiceDeckAddTargetIsAdds() ? 'Add to planned adds' : 'Add to deck')
+      : (voiceDeckModeEnabled ? 'Add to new deck' : 'Add to collection');
+    lbl.textContent = short;
+  }
+  // The collection toggle only means something when a deck is the destination.
+  const bar = document.getElementById('voiceAddCollectionBar');
+  if (bar) bar.style.display = (voiceAddToActiveDeckMode || voiceDeckModeEnabled) ? '' : 'none';
 }
 
 // Single source of truth for "add scanned/looked-up cards to my collection".
-// Controlled by the always-visible toggle (default on). Applies to every voice/search
-// entry — plain collection capture, adding to the active deck, and New Deck mode.
+// The toggle (default on) only applies when a deck is the destination — the active deck or
+// New Deck capture. Plain "add to collection" always saves; the toggle is hidden there, so a
+// stale "off" can't silently swallow every add.
 function voiceShouldAddCollectionInDeckMode() {
+  if (!voiceAddToActiveDeckMode && !voiceDeckModeEnabled) return true;
   return !!voiceDeckAddToCollectionEnabled;
 }
 globalThis.voiceShouldAddCollectionInDeckMode = voiceShouldAddCollectionInDeckMode;
@@ -596,6 +633,7 @@ function renderVoiceDeckCollectionToggle() {
   const chk = document.getElementById('voiceDeckAddCollectionChk');
   if (!chk) return;
   chk.checked = !!voiceDeckAddToCollectionEnabled;
+  renderVoiceDestination();
 
   // Pool toggle: all collections shared with me (not used when editing a shared deck — owner collection is automatic)
   const poolWrap = document.getElementById('deckPoolSourceWrap');
@@ -637,10 +675,11 @@ function renderVoiceDeckTargetBar() {
   const show = !!voiceAddToActiveDeckMode && !!deck
     && typeof _deckSwapsEnabled === 'function' && _deckSwapsEnabled(deck)
     && (typeof canEditActiveDeck !== 'function' || canEditActiveDeck());
-  bar.style.display = show ? 'flex' : 'none';
-  if (!show) { voiceDeckAddTarget = 'deck'; return; }
+  bar.style.display = show ? 'inline-flex' : 'none';
+  if (!show) { voiceDeckAddTarget = 'deck'; renderVoiceDestination(); return; }
   document.getElementById('voiceTargetDeckBtn')?.classList.toggle('active', voiceDeckAddTarget !== 'adds');
   document.getElementById('voiceTargetAddsBtn')?.classList.toggle('active', voiceDeckAddTarget === 'adds');
+  renderVoiceDestination();
 }
 
 function setVoiceDeckAddTarget(target) {
@@ -673,16 +712,22 @@ function switchVoiceTab(tab) {
     // The camera scanner is its own fullscreen surface — hand off instead of hosting it in
     // this modal. Deliberately no camera auto-start: scanning begins the moment the camera
     // runs, so the user positions the card first and hits Start Camera when ready.
-    // closeVoice() clears the deck destination and the scanner only ever writes to the
-    // collection, so say so rather than letting a chosen deck silently evaporate.
+    // closeVoice() clears the deck destination, so capture it first and hand it to the
+    // scanner: opened from a deck's Add cards, scanned cards land in that deck, honouring
+    // the same "Add to my collection" toggle and Deck / Adds choice as the Search tab.
+    let deckTarget = null;
     if (voiceAddToActiveDeckMode) {
       const deck = typeof getActiveDeck === 'function' ? getActiveDeck() : null;
-      showNotif(deck
-        ? `Scanning adds to your collection, not "${deck.name}"`
-        : 'Scanning adds to your collection, not the deck');
+      if (deck && (typeof canEditActiveDeck !== 'function' || canEditActiveDeck())) {
+        deckTarget = {
+          deckId: deck.id,
+          toAdds: voiceDeckAddTargetIsAdds(),
+          addToCollection: voiceShouldAddCollectionInDeckMode(),
+        };
+      }
     }
     closeVoice();
-    void openScanner();
+    void openScanner(deckTarget ? { deckTarget } : undefined);
     return;
   }
   const isVoice = tab === 'voice';
@@ -743,9 +788,9 @@ function openVoice(options) {
   voiceMode = 'scan';
   voiceAutoRestart = true;
   clearCardPanel();
-  document.getElementById('voiceTranscript').textContent = 'Listening… say set code and number';
+  document.getElementById('voiceTranscript').textContent = 'Waiting for speech…';
   document.getElementById('voiceParsed').innerHTML = '';
-  document.getElementById('voiceStatus').textContent = '🔴 Listening… say set code and number';
+  document.getElementById('voiceStatus').textContent = 'Tap the mic to start listening';
   pendingFoil = false;
   const foilBtn = document.getElementById('foilToggleBtn');
   foilBtn.innerHTML = SVG_DIAMOND + ' Foil';
@@ -899,7 +944,7 @@ async function startRecording() {
     isListening = true;
     document.getElementById('voiceOrb').classList.add('listening');
     document.getElementById('voiceStatus').textContent =
-      voiceMode === 'confirm' ? '🔴 Say "yes" to add or "no" to skip…' : '🔴 Listening… say set code and number';
+      voiceMode === 'confirm' ? 'Listening — say "yes" to add or "no" to skip' : 'Listening — say a set code and number';
   } catch(e) {
     // recognition.start() throws if already started — safe to ignore
   }
@@ -911,7 +956,7 @@ function stopRecording() {
   if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
   isListening = false;
   document.getElementById('voiceOrb').classList.remove('listening');
-  document.getElementById('voiceStatus').textContent = 'Click orb to listen';
+  document.getElementById('voiceStatus').textContent = 'Tap the mic to start listening';
 }
 
 function handleVoiceConfirmation(text) {
@@ -981,6 +1026,11 @@ function renderAutoPinBtn() {
   [document.getElementById('autoPinToggleBtn'), document.getElementById('settingsAutoPinBtn')]
     .filter(Boolean).forEach(btn => {
       btn.innerHTML = SVG_PIN + (autoPinEnabled ? ' Auto-pin: on' : ' Auto-pin');
+      if (btn.id === 'autoPinToggleBtn') {
+        // In the Add cards modal the on-state is the standard selected control, not teal ink.
+        btn.classList.toggle('active', !!autoPinEnabled);
+        return;
+      }
       btn.style.color = autoPinEnabled ? 'var(--teal)' : '';
       btn.style.borderColor = autoPinEnabled ? 'var(--teal)' : '';
     });
@@ -1309,7 +1359,7 @@ async function lookupManual(source = 'manual') {
     </div>`;
   document.getElementById('voiceAddBtn').disabled = false;
   voiceMode = 'confirm';
-  document.getElementById('voiceStatus').textContent = '🔴 Say "yes" to add or "no" to skip…';
+  document.getElementById('voiceStatus').textContent = isListening ? 'Listening — say "yes" to add or "no" to skip' : 'Found it — press Add, or tap the mic and say "yes"';
   if (!isListening && voiceAutoRestart) startRecording();
 }
 

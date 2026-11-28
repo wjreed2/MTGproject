@@ -473,8 +473,58 @@ const _SCN_IGNORE = new Set([
 
 // ── Open / Close ──────────────────────────────────────────────────────────────
 
-async function openScanner() {
+// Set when the scanner is opened from a deck's Add cards: { deckId, toAdds, addToCollection }.
+// Scanned cards then land in that deck (and the collection only if its toggle was on).
+let _scnDeckTarget = null;
+
+/** The deck scanned cards go to, or null — the target only counts while that deck is still open. */
+function _scnTargetDeck() {
+  if (!_scnDeckTarget) return null;
+  const deck = typeof getActiveDeck === 'function' ? getActiveDeck() : null;
+  return deck && deck.id === _scnDeckTarget.deckId ? deck : null;
+}
+
+/** Where scanned cards are going, for toasts and labels. */
+function _scnDestLabel() {
+  const deck = _scnTargetDeck();
+  if (!deck) return 'collection';
+  const d = _scnDeckTarget.toAdds ? `planned adds of "${deck.name}"` : `"${deck.name}"`;
+  return _scnDeckTarget.addToCollection ? `collection + ${d}` : d;
+}
+
+/**
+ * The one write path for scanned cards: items are [{ entry, qty }]. Writes the
+ * collection (unless a deck target turned it off) and the target deck. If the
+ * target deck is no longer open the cards go to the collection, never nowhere.
+ */
+function _scnCommitEntries(items) {
+  const deck = _scnTargetDeck();
+  const toCollection = !deck || _scnDeckTarget.addToCollection;
+  if (toCollection) {
+    for (const { entry, qty } of items) {
+      const existing = collection.find(c => c.uid === entry.uid);
+      if (typeof applyCollectionQtyAdd === 'function') {
+        if (existing) applyCollectionQtyAdd(existing, existing, qty, {});
+        else applyCollectionQtyAdd(null, entry, qty, {});
+      } else if (existing) {
+        existing.qty += qty;
+        existing.addedAt = Date.now();
+        recordCollectionEvent('add', existing, qty);
+      } else {
+        collection.push(entry);
+        recordCollectionEvent('add', entry, qty);
+      }
+    }
+    save('collection');
+    renderCollection(); // runs updateStats itself
+  }
+  if (deck) addEntriesToActiveDeck(deck, items, !!_scnDeckTarget.toAdds);
+}
+
+async function openScanner(opts) {
+  _scnDeckTarget = opts?.deckTarget || null;
   document.getElementById('scannerModal').classList.add('open');
+  if (_scnTargetDeck()) _scnStatus(`Scanned cards go to <strong>${escapeHtml(_scnDestLabel())}</strong>`);
   scnToggleScannedPanel(false);
   _scnRefreshAutoModeUI();
   _scnRefreshPauseScanUI();
@@ -527,11 +577,65 @@ function _scnInjectTesseract() {
 
 function closeScanner() {
   document.getElementById('scannerModal').classList.remove('open');
+  _scnDeckTarget = null;
   scnToggleScannedPanel(false);
   _scnVoiceAbort();
   _scnHardStop();
   _scnTerminateWorkers();
 }
+
+/** Cards (not rows) still sitting in the queue — i.e. scanned but not added anywhere. */
+function _scnPendingCardCount() {
+  return _scnPendingAuto.reduce((s, e) => s + Math.max(1, Number(e && e.qty) || 1), 0);
+}
+
+/** Button-sized destination: "collection" / "deck" / "planned adds". */
+function _scnShortDest() {
+  if (!_scnTargetDeck()) return 'collection';
+  return _scnDeckTarget.toAdds ? 'planned adds' : 'deck';
+}
+
+function _scnCompareActive() {
+  return typeof _dcHooks !== 'undefined' && !!_dcHooks;
+}
+
+/**
+ * The user-facing way out (✕, overlay click). closeScanner() itself stays unconditional —
+ * Deck Compare wraps it and relies on the close always happening — so the "these haven't
+ * been added" guard lives here. Deck Compare owns its own queue, so it's skipped there.
+ */
+async function scnRequestClose() {
+  const n = _scnPendingCardCount();
+  if (!n || _scnCompareActive() || typeof showConfirmModal !== 'function') {
+    closeScanner();
+    return;
+  }
+  const one = n === 1;
+  const choice = await showConfirmModal({
+    title: `${n} scanned card${one ? " hasn't" : "s haven't"} been added`,
+    body: `${one ? "It's" : "They're"} only queued — not in ${_scnTargetDeck() ? `“${escapeHtml(_scnTargetDeck().name || 'the deck')}”` : 'your collection'} yet. Closing without adding throws ${one ? 'it' : 'them'} away.`,
+    okLabel: `Add ${n} to ${_scnShortDest()}`,
+    cancelLabel: 'Keep scanning',
+    altLabel: 'Discard',
+    altClass: 'btn-danger',
+  });
+  if (choice === true) {
+    scnAddPendingToCollection();
+    closeScanner();
+  } else if (choice === 'alt') {
+    _scnPendingAuto = [];
+    _scnRenderSession();
+    closeScanner();
+  }
+  // false → Keep scanning: leave everything as it was.
+}
+
+// Queued scans live only in memory — a reload or closed tab loses them without a word.
+window.addEventListener('beforeunload', e => {
+  if (!_scnPendingAuto.length || _scnCompareActive()) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
 
 /**
  * Free the two Tesseract workers (each holds a WASM heap + eng traineddata,
@@ -3927,17 +4031,7 @@ async function _scnIdentifyFromQuad(hints, quad) {
 function _scnFpStreamAdd(card) {
   const entry = cardToEntry(card, 1);
   if (_scnFoilMode) { entry.foil = true; entry.uid = card.id + '_f'; }
-  const existing = collection.find(c => c.uid === entry.uid);
-  if (typeof applyCollectionQtyAdd === 'function') {
-    if (existing) applyCollectionQtyAdd(existing, existing, 1, {});
-    else applyCollectionQtyAdd(null, entry, 1, {});
-  } else if (existing) {
-    existing.qty += 1; existing.addedAt = Date.now(); recordCollectionEvent('add', existing, 1);
-  } else {
-    collection.push(entry); recordCollectionEvent('add', entry, 1);
-  }
-  save('collection');
-  renderCollection(); // runs updateStats itself
+  _scnCommitEntries([{ entry, qty: 1 }]);
   _scnSession.push(entry);
   _scnRenderSession();
   _scnPlayScanBeep();
@@ -5237,7 +5331,7 @@ function scnToggleFoilMode() {
   _scnFoilMode = !_scnFoilMode;
   const b = document.getElementById('scnFoilModeBtn');
   if (!b) return;
-  b.textContent = _scnFoilMode ? '✦ Foil: on' : '✦ Foil: off';
+  b.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" style="width:12px;height:12px;flex-shrink:0"><path d="M8 2L13.5 8L8 14L2.5 8Z"/></svg> ' + (_scnFoilMode ? 'Foil: on' : 'Foil: off');
   b.classList.toggle('btn-primary', _scnFoilMode);
   b.classList.toggle('btn-outline', !_scnFoilMode);
 }
@@ -5388,26 +5482,13 @@ async function _scnVoiceAddAndResume(card) {
   if (!card) return;
   const entry = cardToEntry(card, 1);
   if (_scnFoilMode) { entry.foil = true; entry.uid = card.id + '_f'; }
-  const existing = collection.find(c => c.uid === entry.uid);
-  if (typeof applyCollectionQtyAdd === 'function') {
-    if (existing) applyCollectionQtyAdd(existing, existing, 1, {});
-    else applyCollectionQtyAdd(null, entry, 1, {});
-  } else if (existing) {
-    existing.qty += 1;
-    existing.addedAt = Date.now();
-    recordCollectionEvent('add', existing, 1);
-  } else {
-    collection.push(entry);
-    recordCollectionEvent('add', entry, 1);
-  }
-  save('collection');
-  renderCollection(); // runs updateStats itself
+  _scnCommitEntries([{ entry, qty: 1 }]);
   _scnSession.push(entry);
   _scnRenderSession();
   _scnPlayScanBeep();
   if (navigator.vibrate) navigator.vibrate(80);
   _scnClearOverlay();
-  _scnStatus(`Added: ${entry.name}${entry.foil ? ' ✦' : ''}`);
+  _scnStatus(`Added: ${escapeHtml(entry.name)}${entry.foil ? ' (foil)' : ''}`);
   await new Promise(r => setTimeout(r, 300));
   _scnStatus('');
   _scnResume();
@@ -5670,27 +5751,12 @@ function scnAddPendingToCollection() {
     return;
   }
   const n = _scnPendingAuto.length;
-  const opt = { price: null, manual: false }; // no purchase-price opt-in in the scanner
-  for (const entry of _scnPendingAuto) {
-    const existing = collection.find(c => c.uid === entry.uid);
-    const qty = entry.qty || 1;
-    if (typeof applyCollectionQtyAdd === 'function') {
-      if (existing) applyCollectionQtyAdd(existing, existing, qty, { purchasePrice: opt.price, manual: opt.manual });
-      else applyCollectionQtyAdd(null, entry, qty, { purchasePrice: opt.price, manual: opt.manual });
-    } else if (existing) {
-      existing.qty += qty;
-      existing.addedAt = Date.now();
-      recordCollectionEvent('add', existing, qty);
-    } else {
-      collection.push(entry);
-      recordCollectionEvent('add', entry, qty);
-    }
-  }
-  save('collection');
-  renderCollection(); // runs updateStats itself
+  const where = _scnDestLabel();
+  // No purchase-price opt-in in the scanner, so no price options to pass.
+  _scnCommitEntries(_scnPendingAuto.map(entry => ({ entry, qty: entry.qty || 1 })));
   _scnPendingAuto = [];
   _scnRenderSession();
-  showNotif(`Added ${n} card${n !== 1 ? 's' : ''} to collection.`);
+  showNotif(`Added ${n} card${n !== 1 ? 's' : ''} to ${where}.`);
 }
 
 function _scnAdd(scryfallCard) {
@@ -5699,23 +5765,10 @@ function _scnAdd(scryfallCard) {
   // missing it, which meant "+ Add this" and chooser picks filed non-foil copies in the
   // middle of a foil stack — silently, since nothing on the confirmation says which it was.
   if (_scnFoilMode) { entry.foil = true; entry.uid = scryfallCard.id + '_f'; }
-  const existing = collection.find(c => c.uid === entry.uid);
-  if (typeof applyCollectionQtyAdd === 'function') {
-    if (existing) applyCollectionQtyAdd(existing, existing, 1, {});
-    else applyCollectionQtyAdd(null, entry, 1, {});
-  } else if (existing) {
-    existing.qty += 1;
-    existing.addedAt = Date.now();
-    recordCollectionEvent('add', existing, 1);
-  } else {
-    collection.push(entry);
-    recordCollectionEvent('add', entry, 1);
-  }
-  save('collection');
-  renderCollection(); // runs updateStats itself
+  _scnCommitEntries([{ entry, qty: 1 }]);
   _scnSession.push(entry);
   _scnRenderSession();
-  showNotif(`Added ${entry.name}`);
+  showNotif(_scnTargetDeck() ? `Added ${entry.name} to ${_scnDestLabel()}` : `Added ${entry.name}`);
   document.getElementById('scnCandidates')?.classList.add('hidden');
   _scnRequireCandPick = false;
   if (_scnFingerprintMode && _scnFpChooserPhash) {
@@ -5739,10 +5792,37 @@ function _scnRenderSession() {
   const nCards = _scnPendingAuto.reduce((s, e) => s + qty(e), 0)
     + _scnSession.reduce((s, e) => s + qty(e), 0);
   if (badge) badge.textContent = String(nCards);
+  // Queue button + header chip name the count and the destination. Deck Compare writes its
+  // own label into the button for the length of its run, so leave both alone then.
+  if (!_scnCompareActive()) {
+    const pendCards = _scnPendingCardCount();
+    const addBtn = document.getElementById('scnAddQueuedBtn');
+    if (addBtn) {
+      addBtn.textContent = pendCards
+        ? `Add ${pendCards} to ${_scnShortDest()}`
+        : `Add to ${_scnShortDest()}`;
+      addBtn.disabled = !pendCards;
+    }
+    const chip = document.getElementById('scnDestChip');
+    if (chip) {
+      const deck = _scnTargetDeck();
+      chip.hidden = false;
+      document.getElementById('scnDestName').textContent = deck
+        ? (_scnDeckTarget.toAdds ? `${deck.name} · planned adds` : deck.name)
+        : 'Collection';
+    }
+    document.getElementById('scnScannedBtn')?.classList.toggle('scn-has-pending', pendCards > 0);
+  } else {
+    const chip = document.getElementById('scnDestChip');
+    if (chip) chip.hidden = true;
+    // Compare's "Done" must stay pressable even with nothing queued.
+    const addBtn = document.getElementById('scnAddQueuedBtn');
+    if (addBtn) addBtn.disabled = false;
+  }
   if (!el) return;
   if (!nPend && !nSess) {
     el.innerHTML =
-      '<div class="scn-session-empty">No cards queued or added this session. With Auto on, matches queue here until you add them to your collection.</div>';
+      `<div class="scn-session-empty">No cards queued or added this session. With Auto on, matches queue here until you add them to your ${_scnTargetDeck() ? 'deck' : 'collection'}.</div>`;
     return;
   }
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
@@ -5795,7 +5875,18 @@ function _scnSessionRemove(uid) {
   _scnRenderSession();
 }
 
-function _scnClearSession() {
+async function _scnClearSession() {
+  const n = _scnPendingCardCount();
+  if (n && typeof showConfirmModal === 'function') {
+    const ok = await showConfirmModal({
+      title: `Discard ${n} queued card${n !== 1 ? 's' : ''}?`,
+      body: `${n !== 1 ? "They haven't" : "It hasn't"} been added yet. Cards already added stay where they are.`,
+      okLabel: 'Discard',
+      okClass: 'btn-danger',
+      cancelLabel: 'Keep',
+    });
+    if (!ok) return;
+  }
   _scnSession = [];
   _scnPendingAuto = [];
   _scnRenderSession();

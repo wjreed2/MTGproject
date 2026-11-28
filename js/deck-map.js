@@ -48,7 +48,7 @@ function renderDeckMapBtn() {
   const btn = document.getElementById('settingsDeckMapBtn');
   if (!btn) return;
   if (DECK_MAP_HIDDEN) { btn.style.display = 'none'; return; }
-  btn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M2 2v12h12"/><circle cx="5.8" cy="10" r="1.1"/><circle cx="9.2" cy="5.6" r="1.1"/><circle cx="12.2" cy="10.8" r="1.1"/></svg>${isDeckMapEnabled() ? ' Deck Map: on' : ' Deck Map: off'}`;
+  btn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M2 2v12h12"/><circle cx="5.8" cy="10" r="1.1"/><circle cx="9.2" cy="5.6" r="1.1"/><circle cx="12.2" cy="10.8" r="1.1"/></svg>${toggleRowHtml('Deck Map')}`;
   // Menu rows show "on" as the shared active state, not teal text + outline.
   btn.style.color = '';
   btn.style.borderColor = '';
