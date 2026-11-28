@@ -1412,6 +1412,11 @@ function toggleColor(c, el) {
 // a collapse control.
 const COLLECTION_FILTER_KEY = 'mtg_collection_filter_open';
 const COLLECTION_STATS_KEY = 'mtg_collection_stats_open';
+/** Totals start collapsed on phones, where the four tiles filled almost half the
+ *  first screen; the Info button opens them and the choice is remembered. */
+function _collectionStatsDefaultOpen() {
+  try { return !window.matchMedia('(max-width: 768px)').matches; } catch (_) { return true; }
+}
 
 function _prefOpen(key, dflt) {
   try {
@@ -1451,7 +1456,7 @@ function _applyCollectionStatsState(open) {
 }
 
 function toggleCollectionStats() {
-  const open = !_prefOpen(COLLECTION_STATS_KEY, true);
+  const open = !_prefOpen(COLLECTION_STATS_KEY, _collectionStatsDefaultOpen());
   _setPrefOpen(COLLECTION_STATS_KEY, open);
   _applyCollectionStatsState(open);
 }
@@ -1459,7 +1464,7 @@ function toggleCollectionStats() {
 /** Seed both from the stored preference whenever the tab is shown. */
 function syncCollectionHeaderToggles() {
   _applyCollectionFilterBarState(_prefOpen(COLLECTION_FILTER_KEY, false));
-  _applyCollectionStatsState(_prefOpen(COLLECTION_STATS_KEY, true));
+  _applyCollectionStatsState(_prefOpen(COLLECTION_STATS_KEY, _collectionStatsDefaultOpen()));
 }
 globalThis.toggleCollectionFilterBar = toggleCollectionFilterBar;
 globalThis.toggleCollectionStats = toggleCollectionStats;
@@ -2788,7 +2793,7 @@ function _showCardDetailChangePrinting(ctx) {
 }
 
 function _htmlCardDetailChangePrintingBtn() {
-  return `<button type="button" class="btn btn-outline btn-sm" title="Change printing" onclick="openVersionPickerFromCardDetail()">⟳ Printing</button>`;
+  return `<button type="button" class="btn btn-outline btn-sm" title="Change printing" onclick="openVersionPickerFromCardDetail()"><svg class="tf-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8a5 5 0 0 1-8.6 3.5"/><path d="M3 8a5 5 0 0 1 8.6-3.5"/><path d="M11.6 1.8v2.7H8.9"/><path d="M4.4 14.2v-2.7h2.7"/></svg>Printing</button>`;
 }
 
 /**
@@ -2850,10 +2855,10 @@ function _htmlCardDetailPrimaryActionsInner(ctx) {
   // No "+ Add to Collection" anywhere in here: collecting is what Add Cards is
   // for, and an inspector opened from a deck or a set is not a place to acquire.
   return isOwned
-    ? `${inOpenDeck ? '' : `<button class="btn btn-primary btn-sm" title="Add to deck" onclick="addToDeckFromDetail('${actionUid}')">+ Add</button>`}
+    ? `${inOpenDeck ? '' : `<button class="btn btn-primary btn-sm" title="Add one copy to the open deck" onclick="addToDeckFromDetail('${actionUid}')">Add to deck</button>`}
                ${printBtn}
                ${swapBtns}
-               <button class="btn btn-danger btn-sm" onclick="removeFromCollection('${actionUid}')">Remove</button>`
+               <button class="btn btn-danger btn-sm" title="Remove this printing from your collection" onclick="removeFromCollection('${actionUid}')">Remove from collection</button>`
     : `${printBtn}
                ${swapBtns}`;
 }
@@ -2974,16 +2979,16 @@ function _htmlCardDetailVendorRows(card) {
 function _htmlCardDetailUtilityIconsInner(ctx) {
   const { card, isOwned, actionUid, uid, isWishlisted } = ctx;
   const icons = [];
-  icons.push(`<button class="btn btn-outline btn-sm card-detail-utility-btn${isWishlisted ? ' active' : ''}" onclick="toggleWishlistFromDetail('${uid}')" title="${isWishlisted ? 'Wishlisted — click to remove' : 'Add to wishlist'}" aria-label="Wishlist"><svg class="tf-ic" viewBox="0 0 16 16" fill="${isWishlisted ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13.5S2.5 10.2 2.5 6.4a3 3 0 0 1 5.5-1.7A3 3 0 0 1 13.5 6.4c0 3.8-5.5 7.1-5.5 7.1z"/></svg></button>`);
+  icons.push(`<button class="btn btn-outline btn-sm card-detail-utility-btn${isWishlisted ? ' active' : ''}" onclick="toggleWishlistFromDetail('${uid}')" title="${isWishlisted ? 'Wishlisted — click to remove' : 'Add to wishlist'}" aria-label="Wishlist"><svg class="tf-ic" viewBox="0 0 16 16" fill="${isWishlisted ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13.5S2.5 10.2 2.5 6.4a3 3 0 0 1 5.5-1.7A3 3 0 0 1 13.5 6.4c0 3.8-5.5 7.1-5.5 7.1z"/></svg><span class="cdu-label">Wishlist</span></button>`);
   // Star and Upgrade write through actionUid into the viewer's own collection, so
   // in a shared view they would act on an id that is not in it. isOwned is true
   // there because ownership is read from the owner's cards (see
   // _cardDetailOwnershipView), which is right for showing counts and wrong for
   // offering edits.
   const canEditThisCard = isOwned && !_cardDetailIsSharedCollection();
-  if (canEditThisCard) icons.push(`<button class="btn btn-outline btn-sm card-detail-utility-btn" onclick="flagUpgradeTargetFromDetail('${actionUid}')" title="Want a better printing, foil, or condition" aria-label="Upgrade"><svg class="tf-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13.5V5"/><path d="M4.5 8 8 4.5 11.5 8"/><path d="M4.5 2.5h7"/></svg></button>`);
-  icons.push(`<button class="btn btn-outline btn-sm card-detail-utility-btn" onclick="openPriceWatchModal('${escapeHtml(card.scryfallId || '')}', ${!!card.foil}, ${JSON.stringify(card.name || '').replace(/"/g, '&quot;')})" title="Set price alerts for this card" aria-label="Watch price"><svg class="tf-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6a4 4 0 0 0-8 0c0 4.5-2 5.5-2 5.5h12s-2-1-2-5.5"/><path d="M9.3 13.5a1.5 1.5 0 0 1-2.6 0"/></svg></button>`);
-  if (canEditThisCard) icons.push(`<button type="button" id="cardDetailStarBtn" class="btn btn-outline btn-sm card-detail-utility-btn${card.starred ? ' active' : ''}" data-detail-uid="${actionUid}" onclick="toggleCardStar('${actionUid}',event)" title="${card.starred ? 'Starred — click to unstar' : 'Star this card'}" aria-label="Star"><svg class="tf-ic" viewBox="0 0 16 16" fill="${card.starred ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg></button>`);
+  if (canEditThisCard) icons.push(`<button class="btn btn-outline btn-sm card-detail-utility-btn" onclick="flagUpgradeTargetFromDetail('${actionUid}')" title="Want a better printing, foil, or condition" aria-label="Upgrade"><svg class="tf-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13.5V5"/><path d="M4.5 8 8 4.5 11.5 8"/><path d="M4.5 2.5h7"/></svg><span class="cdu-label">Upgrade</span></button>`);
+  icons.push(`<button class="btn btn-outline btn-sm card-detail-utility-btn" onclick="openPriceWatchModal('${escapeHtml(card.scryfallId || '')}', ${!!card.foil}, ${JSON.stringify(card.name || '').replace(/"/g, '&quot;')})" title="Set price alerts for this card" aria-label="Watch price"><svg class="tf-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6a4 4 0 0 0-8 0c0 4.5-2 5.5-2 5.5h12s-2-1-2-5.5"/><path d="M9.3 13.5a1.5 1.5 0 0 1-2.6 0"/></svg><span class="cdu-label">Alert</span></button>`);
+  if (canEditThisCard) icons.push(`<button type="button" id="cardDetailStarBtn" class="btn btn-outline btn-sm card-detail-utility-btn${card.starred ? ' active' : ''}" data-detail-uid="${actionUid}" onclick="toggleCardStar('${actionUid}',event)" title="${card.starred ? 'Starred — click to unstar' : 'Star this card'}" aria-label="Star"><svg class="tf-ic" viewBox="0 0 16 16" fill="${card.starred ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg><span class="cdu-label">Star</span></button>`);
   // Pin (was "tag to deck"): dropdown of decks; pinning drops the card on that
   // deck's maybe board and the deck stays ticked in the list.
   const pinData = _cardDetailPinDecks(ctx);
@@ -2991,7 +2996,7 @@ function _htmlCardDetailUtilityIconsInner(ctx) {
     const pinned = pinData.decks.some(d => d.pinned);
     icons.push(`<span class="glass-dd-wrap card-detail-pin-wrap">`
       + `<button type="button" id="cardDetailPinBtn" class="btn btn-outline btn-sm card-detail-utility-btn${pinned ? ' active' : ''}" title="Pin to a deck's maybe board" aria-label="Pin to deck" onclick="event.stopPropagation();toggleCardDetailPinMenu('${actionUid}')">`
-      + `<svg class="tf-ic" viewBox="0 0 16 16" fill="${pinned ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 1.8h4v1.4L8.8 5.4v3.2l2.2 1v1.2H5v-1.2l2.2-1V5.4L6 3.2z"/><line x1="8" y1="11" x2="8" y2="14.6"/></svg></button>`
+      + `<svg class="tf-ic" viewBox="0 0 16 16" fill="${pinned ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 1.8h4v1.4L8.8 5.4v3.2l2.2 1v1.2H5v-1.2l2.2-1V5.4L6 3.2z"/><line x1="8" y1="11" x2="8" y2="14.6"/></svg><span class="cdu-label">Pin</span></button>`
       + `</span>`);
   }
   return icons.join('');
@@ -5325,6 +5330,7 @@ let _findCardSort = '';            // '' = relevance | name | cmc | price | rari
 let _findResultCards = [];         // accumulated results across "Load more" (for client-side sort)
 let _findResultTotal = null;
 let _findResultTokenQuery = false;
+let _findOwnedFallback = false;    // "My Collection" pool had no match, so results are from all cards
 let _deckPoolSource = localStorage.getItem('mtg_deck_pool_source') || 'mine';
 
 function _stripFindColorTokensFromQuery(q) {
@@ -5688,6 +5694,13 @@ function _paintFindResults(el) {
     <div class="find-card-meta" data-meta>${priceBadges}<span class="find-card-owned" data-owned>${ownedBadges}</span></div>`;
     frag.appendChild(div);
   }
+  if (_findOwnedFallback && deckBuilderVoiceMode) {
+    const note = document.createElement('div');
+    note.className = 'find-owned-fallback-note';
+    note.style.cssText = 'grid-column:1/-1;order:-1;padding:0 0 0.5rem;font-size:0.8rem;color:var(--text3)';
+    note.textContent = 'Not in your collection — showing all cards';
+    el.prepend(note);
+  }
   el.appendChild(frag);
   // Count row + load more
   const shown = _findResultCards.length;
@@ -5724,6 +5737,7 @@ async function runFindCard(q, append) {
     _findSearchQuery = _stripFindColorTokensFromQuery(q);
     _findSearchOffset = 0;
     _findSearchTotal = 0;
+    _findOwnedFallback = false;
   }
   document.getElementById('findCardAutocomplete').style.display = 'none';
   const el = document.getElementById('findCardResults');
@@ -5744,25 +5758,36 @@ async function runFindCard(q, append) {
   const paperOnly = _getFindPaperOnly();
 
   try {
-    let url = `/api/cards/search?q=${encodeURIComponent(apiQ)}&limit=${_FIND_PAGE}&offset=${_findSearchOffset}&withPrices=1`;
-    if (paperOnly) url += '&paperOnly=1';
-    if (colorParam) url += `&colors=${encodeURIComponent(colorParam)}`;
-    // In the deck-add card finder, plain words should match the card name only — otherwise a
-    // name like "Rat Out" matches every card whose rules text contains "rat" and "out".
-    if (typeof voiceAddToActiveDeckMode !== 'undefined' && voiceAddToActiveDeckMode) url += '&nameOnly=1';
     // Pool source: 'mine' restricts to owned cards; 'all' (and 'sharedWith') search everything.
-    const ownedOnly = !!(
+    const ownedPool = !!(
       typeof voiceAddToActiveDeckMode !== 'undefined' && voiceAddToActiveDeckMode
       && _deckPoolSource === 'mine'
     );
-    if (ownedOnly) url += '&owned=1';
-    if (_findAllPrintings) url += '&printings=1';
-    const res = await fetch(url, { signal });
-    if (!res.ok) {
+    const buildUrl = owned => {
+      let url = `/api/cards/search?q=${encodeURIComponent(apiQ)}&limit=${_FIND_PAGE}&offset=${_findSearchOffset}&withPrices=1`;
+      if (paperOnly) url += '&paperOnly=1';
+      if (colorParam) url += `&colors=${encodeURIComponent(colorParam)}`;
+      // In the deck-add card finder, plain words should match the card name only — otherwise a
+      // name like "Rat Out" matches every card whose rules text contains "rat" and "out".
+      if (typeof voiceAddToActiveDeckMode !== 'undefined' && voiceAddToActiveDeckMode) url += '&nameOnly=1';
+      if (owned) url += '&owned=1';
+      if (_findAllPrintings) url += '&printings=1';
+      return url;
+    };
+    let res = await fetch(buildUrl(ownedPool && !_findOwnedFallback), { signal });
+    let data = res.ok ? await res.json() : null;
+    // Autocomplete suggests every card, so picking one you don't own from the "My Collection"
+    // pool used to dead-end on "No cards found". Fall back to all cards instead — unowned
+    // tiles already render greyed out, and the footer says why they're showing.
+    if (ownedPool && !append && !_findOwnedFallback && data && !(data.data || []).length) {
+      _findOwnedFallback = true;
+      res = await fetch(buildUrl(false), { signal });
+      data = res.ok ? await res.json() : null;
+    }
+    if (!data) {
       if (!append) { _findResultCards = []; el.innerHTML = '<div style="grid-column:1/-1;padding:1rem;font-size:0.85rem;color:var(--text3)">No cards found</div>'; }
       return;
     }
-    const data = await res.json();
     let cards = data.data || [];
     const total = data.total ?? null;
     _findSearchTotal = total;
@@ -5782,8 +5807,11 @@ async function runFindCard(q, append) {
     // The voice set-prefs filter (owned-sets / token / art exclusions) is meant for voice
     // scanning. In the "All Cards" pool the user explicitly wants every matching card, so
     // skip it — otherwise valid cards (e.g. unowned, or from a newer set) get hidden.
+    // Results carry ONE representative printing, so a set filter would also drop owned cards
+    // whose representative printing is from a set you don't own — skip it whenever the
+    // server already decided ownership (owned pool) or this is the all-cards fallback.
     const voiceSetFilter =
-      _deckPoolSource === 'all' ? null
+      (_deckPoolSource === 'all' || ownedPool) ? null
         : typeof globalThis.getVoiceSearchSetFilterPredicate === 'function'
           ? globalThis.getVoiceSearchSetFilterPredicate() : null;
     if (typeof voiceSetFilter === 'function') {
@@ -5830,6 +5858,40 @@ async function runFindCard(q, append) {
   }
 }
 
+/**
+ * Put card entries ([{ entry, qty }]) into the open deck — the mainboard, or its
+ * planned adds when `toAdds`. Saves and repaints the deck once. Shared by the
+ * Add cards search (addCardToCollection) and the camera scanner when it was
+ * opened from a deck's Add cards.
+ */
+function addEntriesToActiveDeck(deck, items, toAdds) {
+  for (const { entry, qty } of items) {
+    if (toAdds) {
+      // Planned adds — no deck history (planning only)
+      const pool = _deckPlannedAdds(deck);
+      const uid = typeof getCardInventoryKey === 'function' ? getCardInventoryKey(entry) : entry.uid;
+      const slot = pool.find(c => getCardInventoryKey(c) === uid);
+      if (slot) slot.qty = (slot.qty || 1) + qty;
+      else pool.push({ ...entry, uid, qty });
+    } else {
+      const slot = typeof findDeckCardSlot === 'function' ? findDeckCardSlot(deck, entry) : null;
+      if (slot) {
+        slot.qty += qty;
+        recordDeckEvent('add', slot, null, deck.id);
+      } else {
+        const uid = typeof getCardInventoryKey === 'function' ? getCardInventoryKey(entry) : entry.uid;
+        deck.cards.push({ ...entry, uid, qty });
+        recordDeckEvent('add', entry, null, deck.id);
+      }
+    }
+  }
+  saveActiveDeck(deck);
+  if (typeof renderActiveDeck === 'function') renderActiveDeck();
+  if (typeof _renderDeckSearchGrid === 'function') _renderDeckSearchGrid();
+  if (!toAdds && typeof scheduleEDHRECRefresh === 'function') scheduleEDHRECRefresh();
+}
+globalThis.addEntriesToActiveDeck = addEntriesToActiveDeck;
+
 function addCardToCollection(scryfallCard, qty, foil) {
   const deckMode = typeof voiceAddToActiveDeckMode !== 'undefined' && voiceAddToActiveDeckMode;
   const useOwnerPool = deckMode
@@ -5869,29 +5931,8 @@ function addCardToCollection(scryfallCard, qty, foil) {
     const deck = typeof getActiveDeck === 'function' ? getActiveDeck() : null;
     if (deck) {
       const toAdds = typeof voiceDeckAddTargetIsAdds === 'function' && voiceDeckAddTargetIsAdds();
-      if (toAdds) {
-        // Planned adds — no deck history (planning only)
-        const pool = _deckPlannedAdds(deck);
-        const uid = typeof getCardInventoryKey === 'function' ? getCardInventoryKey(entry) : entry.uid;
-        const slot = pool.find(c => getCardInventoryKey(c) === uid);
-        if (slot) slot.qty = (slot.qty || 1) + qty;
-        else pool.push({ ...entry, uid, qty });
-      } else {
-        const slot = typeof findDeckCardSlot === 'function' ? findDeckCardSlot(deck, entry) : null;
-        if (slot) {
-          slot.qty += qty;
-          recordDeckEvent('add', slot, null, deck.id);
-        } else {
-          const uid = typeof getCardInventoryKey === 'function' ? getCardInventoryKey(entry) : entry.uid;
-          deck.cards.push({ ...entry, uid, qty });
-          recordDeckEvent('add', entry, null, deck.id);
-        }
-      }
-      saveActiveDeck(deck);
+      addEntriesToActiveDeck(deck, [{ entry, qty }], toAdds);
       deckAddedName = toAdds ? `planned adds of "${deck.name}"` : `"${deck.name}"`;
-      if (typeof renderActiveDeck === 'function') renderActiveDeck();
-      if (typeof _renderDeckSearchGrid === 'function') _renderDeckSearchGrid();
-      if (!toAdds && typeof scheduleEDHRECRefresh === 'function') scheduleEDHRECRefresh();
     }
   }
 

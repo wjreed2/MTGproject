@@ -110,9 +110,10 @@ Light: `rgba(255,255,255,.55)` fill / `.75` border / `rgba(28,40,58,.82)` text /
 - hover → `border-color: rgba(var(--lgx1),.55)` + the **.14** lgx gradient, `color: var(--text)`
 - active/pressed/`.active` → `border-color: rgba(var(--lgx2),.55)` + the **.22** gradient
   (+ keep the inset specular)
-- disabled → **no convention exists yet.** If you need one, define it once globally
-  (suggest `opacity:.4; cursor:not-allowed`, matching `.tablet-life-btn:disabled`) —
-  don't invent per-element.
+- disabled → global `.btn:disabled` (`opacity:.4; cursor:not-allowed`, defined once in
+  the UI-audit block at the end of `main.css`). Don't invent per-element variants.
+- **Labels are centred** — `.btn` carries `justify-content:center`. Menu rows opt back
+  into `flex-start`.
 - touch: under `@media (hover:none)`, hover styles must be reset so only `.active`
   highlights (pattern at `main.css:365`).
 
@@ -177,9 +178,12 @@ Use `_glassMenuFit()` (`js/decks.js:2331`) rather than reimplementing.
   Mobile ≤768px: exactly 2 columns, `gap: 8px`.
 - **The live tile component is `.browse-deck-card`** (shared with Browse). The parallel
   `.deck-grid-card` ruleset is dead CSS — never build on it (§9).
-- **Tile:** `aspect-ratio: 0.715` (MTG card ratio), radius 12px (glass: **16px**),
-  `overflow: hidden`, `1px var(--border)`, `background: var(--bg3)`. The whole tile is
-  one click target — no nested buttons, no kebab menus on tiles.
+- **Tile:** art slot at `aspect-ratio: 0.715` (MTG card ratio), radius 12px (glass:
+  **16px**), `overflow: hidden`, `1px var(--border)`, `background: var(--bg3)`. The whole
+  tile is one click target — no nested buttons, no kebab menus on tiles.
+- **Deck tiles (`.deck-tile--captioned`) carry a caption plate *under* the art**
+  (2026-11-28): name, then `format · owner` with colour pips at the right. Nothing sits
+  over the art. The over-art scrim recipe below applies to Browse-style tiles only.
 - **Hover:** `translateY(-6px) scale(1.02)` +
   `0 16px 48px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.35)` ring (glass; gold ring
   is base-mode only).
@@ -285,6 +289,28 @@ Use `_glassMenuFit()` (`js/decks.js:2331`) rather than reimplementing.
    out-ranked by the `!important` at `main.css:13062-13068`.
 6. **Emoji glyphs as icons** (`🌐` public badge, `↓ Import`, `⌕ Filter`, `▸/▾`
    chevrons) — replace with inline SVG line icons when touched.
-7. **`.btn` has no `:disabled` rule** — define globally before first use (§3).
+7. ~~`.btn` has no `:disabled` rule~~ — defined globally 2026-11-28 (§3).
 8. **New Deck modal internals are heavily inline-styled** (commander typeahead results,
    chosen-commander chip) — promote to classes when next edited.
+
+---
+
+## 10. Conventions added by the 2026-11-28 UI audit
+
+- **On/off settings are switch rows.** Build the row's inner HTML with
+  `toggleRowHtml(label)` (`js/ui.js`): label left, `.toggle-switch` right, state read
+  from the row's `.active` class. Never "X: on / X: off" text; switch rows are excluded
+  from the `.active` row highlight. Switch rows don't close their menu.
+- **Account-wide toggles live in Settings** (Deck builder section), never in a
+  per-deck menu. The deck ⋮ menu holds only actions/state for the open deck.
+- **Detail views get a back row** (`.detail-back-row` + `.detail-back-btn`, chevron +
+  destination name). On phones the menu button shares that row
+  (`data-nav-own-row` panes).
+- **Folder-tab strips that overflow** get an edge fade (`has-more-left/right`, set by
+  `syncFolderTabFades()`), and a picked tab scrolls into view.
+- **Destructive actions are named for what they remove** ("Remove from collection",
+  "Clear collection") and live away from creation flows — never inside Import.
+- **Phone tap targets ≥34px**; if a glyph sits over art, extend the hit area with a
+  pseudo-element instead of resizing the box.
+- **Nav labels and page titles match**: Collection, Decks, Sets, Browse Decks,
+  Wishlist, Trade, Games.

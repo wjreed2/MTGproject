@@ -127,6 +127,20 @@ function _mobNavCornerEnabled() {
   catch { return false; }
 }
 
+/**
+ * Inner markup for an on/off row in Settings or a menu: the label, then a switch.
+ * The switch reads its state from the row's own `.active` class, which every
+ * renderer already sets — "Deck themes: on" text, highlighted pills and plain
+ * buttons were three ways of saying the same thing.
+ */
+function toggleRowHtml(label) {
+  // Some callers pass a label that is already HTML ("Adds &amp; Cuts"), so a bare & is
+  // escaped but an existing entity is left alone.
+  const esc = String(label).replace(/&(?![a-zA-Z]+;|#\d+;)/g, '&amp;').replace(/</g, '&lt;');
+  return `<span class="toggle-row-label">${esc}</span><span class="toggle-switch" aria-hidden="true"></span>`;
+}
+globalThis.toggleRowHtml = toggleRowHtml;
+
 function applyMobNavCorner() {
   document.body.classList.toggle('mob-nav-corner', _mobNavCornerEnabled());
 }
@@ -136,7 +150,7 @@ function renderMobNavCornerSettingBtn() {
   if (!btn) return;
   const on = _mobNavCornerEnabled();
   btn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><rect x="1.8" y="1.8" width="12.4" height="12.4" rx="2"/><rect x="8.6" y="8.6" width="4" height="4" rx="1"/></svg>`
-    + (on ? ' Corner nav button: on' : ' Corner nav button: off');
+    + toggleRowHtml('Corner nav button');
   btn.classList.toggle('active', on);
 }
 
@@ -181,7 +195,11 @@ function _placeMobNavToggle(tab) {
   const min = 6;
   let top;
   if (pane.hasAttribute('data-nav-own-row')) {
-    top = Math.round(pane.getBoundingClientRect().top - 4);
+    // Centre on the detail view's back row, which the button shares.
+    const back = [...pane.querySelectorAll('.detail-back-row')].find(r => r.offsetParent !== null)?.getBoundingClientRect();
+    top = back && back.height > 0
+      ? Math.round(back.top + back.height / 2 - size / 2)
+      : Math.round(pane.getBoundingClientRect().top - 4);
   } else {
     const r = [...pane.querySelectorAll('.page-title')].find(t => t.offsetParent !== null)?.getBoundingClientRect();
     if (!r || r.height <= 0) return;
@@ -296,7 +314,9 @@ function showTab(t, opts) {
   _syncMobNavActive(t);
   // After the tab's own render, not before it: Trade and others build their
   // header in that render, so the title does not exist yet at this point.
-  requestAnimationFrame(() => _placeMobNavToggle(t));
+  requestAnimationFrame(() => { _placeMobNavToggle(t); syncFolderTabFades(); });
+  // Trade and Games build their tab strips after an async load.
+  setTimeout(() => syncFolderTabFades(), 600);
   // Settings tab (mobile): host the web settings dropdown as a full page. The
   // element lives in the topbar dropdown; move it into the page here and move
   // it back when leaving so the topbar menu keeps working on phone and desktop.
@@ -382,12 +402,20 @@ function bootSplashDone() {
 let _confirmResolve = null;
 let _promptResolve = null;
 
-function showConfirmModal({ title, body, okLabel = 'Continue', cancelLabel = 'Cancel', okClass = 'btn-primary' } = {}) {
+// Resolves true (OK), false (Cancel / overlay click), or 'alt' when an optional third
+// action is given via altLabel — e.g. "Discard" beside "Keep scanning" / "Add".
+function showConfirmModal({ title, body, okLabel = 'Continue', cancelLabel = 'Cancel', okClass = 'btn-primary', altLabel = '', altClass = 'btn-outline' } = {}) {
   document.getElementById('confirmModalTitle').textContent = title || '';
   document.getElementById('confirmModalBody').innerHTML = body || '';
   document.getElementById('confirmModalOk').textContent = okLabel;
   document.getElementById('confirmModalOk').className = `btn ${okClass}`;
   document.getElementById('confirmModalCancel').textContent = cancelLabel;
+  const alt = document.getElementById('confirmModalAlt');
+  if (alt) {
+    alt.textContent = altLabel || '';
+    alt.className = `btn ${altClass} confirm-modal-alt`;
+    alt.hidden = !altLabel;
+  }
   document.getElementById('confirmModal').classList.add('open');
   return new Promise(resolve => { _confirmResolve = resolve; });
 }
@@ -445,7 +473,7 @@ const _modalCloseMap = {
   moxfieldModal:         () => closeMoxfieldImport(),
   confirmModal:          () => resolveConfirmModal(false),
   promptModal:           () => resolvePromptModal(null),
-  scannerModal:          () => closeScanner(),
+  scannerModal:          () => (typeof scnRequestClose === 'function' ? scnRequestClose() : closeScanner()),
   seedModal:             () => closeSeedModal(),
   versionPickerModal:    () => closeVersionPicker(),
   deckTagManagerModal:   () => closeDeckTagManager(),
@@ -939,3 +967,66 @@ function mountDataDisclosure() {
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountDataDisclosure);
 else mountDataDisclosure();
+
+// ── Folder-tab strips: show which way there is more to scroll ────────────────
+// A strip that overflows (Trade's five tabs on a phone) gets an edge fade on the
+// side with more tabs, and the selected tab is scrolled into view when picked, so
+// a tab cut off at the edge never reads as the end of the row.
+function syncFolderTabFades(root) {
+  (root || document).querySelectorAll('.deck-folder-tabs').forEach(strip => {
+    if (!strip.offsetParent) return;
+    const max = strip.scrollWidth - strip.clientWidth;
+    strip.classList.toggle('has-more-right', max > 2 && strip.scrollLeft < max - 2);
+    strip.classList.toggle('has-more-left', max > 2 && strip.scrollLeft > 2);
+  });
+}
+globalThis.syncFolderTabFades = syncFolderTabFades;
+if (typeof document !== 'undefined') {
+  document.addEventListener('scroll', e => {
+    if (e.target?.classList?.contains('deck-folder-tabs')) syncFolderTabFades(e.target.parentElement);
+  }, true);
+  document.addEventListener('click', e => {
+    const tab = e.target?.closest?.('.deck-ftab');
+    if (!tab) return;
+    requestAnimationFrame(() => {
+      tab.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+      syncFolderTabFades();
+    });
+  }, true);
+  window.addEventListener('resize', () => syncFolderTabFades());
+}
+
+// ── Add cards → Search: fold the quick filters on phones ─────────────────────
+// Type, Color, My sets only, All printings and Sort stay one tap away behind a
+// "Filters" button, which counts the ones in use so a filtered search never
+// looks unfiltered.
+function _findActiveFilterCount() {
+  let n = 0;
+  ['findTypeMenuBtn', 'findColorMenuBtn', 'findMySetsOnlyBtn'].forEach(id => {
+    if (document.getElementById(id)?.classList.contains('active')) n++;
+  });
+  if (document.getElementById('findAllPrintingsChk')?.checked) n++;
+  if (document.getElementById('findCardSort')?.value) n++;
+  return n;
+}
+function syncFindFiltersToggle() {
+  const row = document.querySelector('.find-quick-row');
+  const btn = document.getElementById('findFiltersToggleBtn');
+  const label = document.getElementById('findFiltersToggleLabel');
+  if (!row || !btn || !label) return;
+  const n = _findActiveFilterCount();
+  label.textContent = n ? `Filters (${n})` : 'Filters';
+  btn.classList.toggle('active', row.classList.contains('is-expanded') || n > 0);
+  btn.setAttribute('aria-expanded', row.classList.contains('is-expanded') ? 'true' : 'false');
+}
+function toggleFindQuickFilters() {
+  document.querySelector('.find-quick-row')?.classList.toggle('is-expanded');
+  syncFindFiltersToggle();
+}
+globalThis.toggleFindQuickFilters = toggleFindQuickFilters;
+globalThis.syncFindFiltersToggle = syncFindFiltersToggle;
+if (typeof document !== 'undefined') {
+  ['click', 'change'].forEach(type => document.addEventListener(type, e => {
+    if (e.target?.closest?.('.find-quick-row, .glass-menu')) setTimeout(syncFindFiltersToggle, 0);
+  }, true));
+}

@@ -80,12 +80,14 @@
      54px wide holding 136px of text, so every option read as an ellipsis. Each
      seat becomes a stacked block instead, full width for the controls. */
   .ng-players-header { display: none !important; }
+  /* Name and deck share one column so the two controls are the same width;
+     the mulligan stepper gets its own labelled row. */
   .ng-player-row {
-    grid-template-columns: 22px 1fr 28px !important;
+    grid-template-columns: 30px 1fr 30px !important;
     grid-template-areas:
-      "seat name  del"
-      "nudge deck deck"
-      "mull  mull mull" !important;
+      "seat  name del"
+      "nudge deck ."
+      ".     mull mull" !important;
     gap: 6px 8px !important;
     align-items: center;
     padding: 10px 0 !important;
@@ -101,6 +103,12 @@
   .ng-player-row .glass-dd-btn,
   .ng-player-row select,
   .ng-player-row input[type="text"] { width: 100% !important; min-width: 0 !important; }
+  .ng-player-row .ng-mull-cell { justify-content: flex-start !important; }
+  .ng-mull-label { display: inline; }
+  .ng-playgroup-field { max-width: none; }
+  /* 30px seat buttons — the 22×18 pair was too small to hit with a thumb. */
+  .ng-player-row .seat-nudge { gap: 4px; }
+  .ng-player-row .seat-nudge-btn { width: 30px; height: 26px; }
 
   /* The modal itself has to scroll, or a five-seat table runs past the screen. */
   #newGameModal .modal {
@@ -213,7 +221,9 @@
      its title with the open deck's header, which starts hard against the left
      edge and would sit under the button. It pads down by a row instead, and
      its titles go back to the normal margin. */
-  .tab-content[data-nav-own-row] { padding-top: 46px; }
+  /* The row the button sits in is the detail view's back row: the button on
+     the left, "‹ Decks" / "‹ Sets" beside it, the header starting below. */
+  .tab-content[data-nav-own-row] .detail-back-row { padding-left: 54px; min-height: 38px; }
   .tab-content[data-nav-own-row] .page-title { margin-left: 0; }
   .mob-nav-menu {
     position: fixed;
@@ -233,14 +243,16 @@
     background: var(--bg2);
     box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
   }
+  /* Tier D (floating overlay) is near-opaque: at .86 the card art and rules text
+     underneath read through the lower rows. */
   body.glass-mode .mob-nav-menu {
-    background: rgba(16, 22, 40, 0.86);
+    background: rgba(17, 23, 42, 0.97);
     border-color: rgba(255, 255, 255, 0.18);
     -webkit-backdrop-filter: blur(26px) saturate(180%);
     backdrop-filter: blur(26px) saturate(180%);
   }
   [data-theme="light"] body.glass-mode .mob-nav-menu {
-    background: rgba(255, 255, 255, 0.92);
+    background: rgba(255, 255, 255, 0.97);
     border-color: rgba(255, 255, 255, 0.9);
     box-shadow: 0 18px 50px rgba(30, 50, 90, 0.18);
   }
@@ -280,7 +292,7 @@
   }
   body.mob-nav-corner .mob-nav-toggle svg { width: 20px; height: 20px; }
   body.mob-nav-corner .page-title { margin-left: 0; }
-  body.mob-nav-corner .tab-content[data-nav-own-row] { padding-top: 0; }
+  body.mob-nav-corner .tab-content[data-nav-own-row] .detail-back-row { padding-left: 0; }
   body.mob-nav-corner .mob-nav-menu {
     top: auto;
     left: auto;
@@ -727,46 +739,35 @@
   #tab-decks .deck-suggest-header .suggest-targets-btn   { order: 4; margin-left: auto; }
   #tab-decks .deck-suggest-header .suggest-targets-btn ~ .decklist-collapse-btn { margin-left: 0; }
 
-  /* ── Suggestion rows — one line per pick ───────────────────────────────
-     At 430px the row has 367px to spend and the fixed parts (rank, score,
-     owned/price, Add, feedback and five gaps) were claiming 310 of it, leaving
-     the card name 57px to wrap inside — so a long name ran to five lines and
-     rows ranged from 47px to 109px tall. Trim the fixed parts, hold everything
-     on one line, and let the name take what is left and ellipsise. */
+  /* ── Suggestion rows — two lines per pick ─────────────────────────────
+     One line left the card name ~75px at 390px, so most names ended "Innkeeper'…".
+     The name now owns the first line (beside rank and score) and wraps if it
+     must; ownership, price and the actions sit on the second. Areas are bound
+     to classes, not child order, so the Add, Cut and classic-cut rows all fit. */
   #tab-decks .cut-candidate-row {
-    flex-wrap: nowrap;
-    gap: 4px;
-    padding: .4rem .4rem;
+    display: grid !important;
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "rank score name name name"
+      ".    .     meta act  fb";
+    align-items: center;
+    column-gap: 6px;
+    row-gap: 4px;
+    padding: .5rem .4rem;
   }
-  /* The name is the row's point, so it gets the leftover width and a floor it
-     cannot be squeezed below — at 390px it was being crushed to 30px and at
-     320px to nothing, because everything else refused to shrink. */
+  #tab-decks .cut-candidate-row .suggest-rank { grid-area: rank; }
+  #tab-decks .cut-candidate-row .cut-score-badge { grid-area: score; min-width: 2.4rem; padding-inline: 4px; }
   #tab-decks .cut-candidate-row .cut-card-name {
-    flex: 1 1 auto;
+    grid-area: name;
     min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
   }
-  /* Price earns its place; the "owned"/"unowned" word does not, at this width —
-     the Add button reads the same either way and the price is the decision. */
-  #tab-decks .cut-candidate-row .sugg-meta {
-    flex: 0 0 auto;
-    min-width: 3.4rem;
-    text-align: right;
-    white-space: nowrap;
-    font-size: 0.64rem;
-  }
-  #tab-decks .cut-candidate-row .sugg-meta-own,
-  #tab-decks .cut-candidate-row .sugg-meta-sep { display: none; }
-  #tab-decks .cut-candidate-row .cut-score-badge {
-    flex-shrink: 0;
-    min-width: 2.4rem;
-    padding-inline: 4px;
-  }
-  #tab-decks .cut-candidate-row .btn { flex-shrink: 0; padding-inline: 5px; }
-  /* Narrower here than desktop, but still shared between Add and Cut. */
-  #tab-decks .suggest-item .cut-candidate-row .btn.btn-outline { min-width: 3.9rem; }
+  #tab-decks .cut-candidate-row .sugg-meta { grid-area: meta; font-size: 0.7rem; white-space: nowrap; }
+  #tab-decks .cut-candidate-row .btn-outline,
+  #tab-decks .cut-candidate-row .btn-danger-ghost { grid-area: act; min-width: 4.2rem; }
+  #tab-decks .cut-candidate-row .btn-ghost { grid-area: fb; }
   #tab-decks .suggest-rank { flex-shrink: 0; }
   /* Column headers line up with the trimmed row padding. */
   #tab-decks .suggest-col-head { padding-inline: .5rem; gap: 6px; }
@@ -812,9 +813,24 @@
   /* Asymmetric left/right padding, as on desktop: the tab's right edge is a
      diagonal, so equal padding parks the label right of where it reads as
      centred. The extra right padding shifts it back over the tab's body. */
-  .deck-ftab { padding: 12px 27px 11px 15px; font-size: 0.9rem; letter-spacing: 0.02em; }
-  .deck-ftab + .deck-ftab { margin-left: -17px; }
-  .deck-ftab.active { padding: 14px 29px 12px 17px; }
+  /* Tight enough that the deck builder's four tabs fit a 390px phone without
+     History running into the edge; strips that still overflow (Trade's five)
+     get the edge fade below so they read as scrollable. */
+  .deck-ftab { padding: 12px 22px 11px 12px; font-size: 0.86rem; letter-spacing: 0.01em; }
+  .deck-ftab + .deck-ftab { margin-left: -16px; }
+  .deck-ftab.active { padding: 14px 24px 12px 14px; }
+  .deck-folder-tabs.has-more-right {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+            mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  }
+  .deck-folder-tabs.has-more-left:not(.has-more-right) {
+    -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent);
+            mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent);
+  }
+  .deck-folder-tabs.has-more-left.has-more-right {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+            mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  }
 
   /* One line, caret always last. Wrapping here put the caret on a second line at
      the left edge whenever the name plus count plus band overran the row —
@@ -965,8 +981,10 @@
   /* Top padding replaces the removed title strip — enough that the sheet does
      not start hard against its own edge, with the close button floating over
      the art's top corner rather than reserving a band of its own. */
+  /* 60px top band: the close button sits in it, clear of the art. Floating it
+     over the card's top-right corner covered the mana cost. */
   #cardDetailModal .card-detail-modal-scroll {
-    padding: 0.85rem 1rem calc(1.25rem + env(safe-area-inset-bottom)) !important;
+    padding: 60px 1rem calc(1.25rem + env(safe-area-inset-bottom)) !important;
   }
   /* The sticky title strip is gone. The card's name is already the first heading
      inside the sheet, so the bar only repeated it behind a translucent band and
@@ -990,10 +1008,7 @@
     justify-content: center;
     line-height: 1;
     font-size: 1.25rem;
-    /* Desktop lays the sheet out in two columns, so its close button sits over
-       the details side; here the art is full width and the button lands on the
-       card's top corner. The glass is unchanged — this only casts a soft dark
-       halo, invisible against dark art and enough to separate it from light. */
+    /* Sits in the sheet's 60px top band, above the art (see the scroll padding). */
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
   }
 
@@ -1002,7 +1017,9 @@
      Remove is pinned right by an auto margin on desktop, which would otherwise
      hold the whole row apart and defeat the centring. */
   #cardDetailModal .card-detail-actions { justify-content: center; }
-  #cardDetailModal .card-detail-actions .btn-danger { margin-left: 0; }
+  /* The destructive action gets a full-width last row on purpose, rather than
+     wrapping alone into a stray centred one. */
+  #cardDetailModal .card-detail-actions .btn-danger { margin-left: 0; flex: 1 1 100%; justify-content: center; }
   /* Counters: the number is the anchor. Each row spans the sheet and its grid
      gets symmetric 1fr gutters either side of the − value + trio, so the value
      lands on the sheet's centre line and the label, steppers and meta are placed
@@ -1270,10 +1287,7 @@
   .panel-body { padding: 0.65rem; }
   .mob-nav-label { font-size: 0.48rem; }
 
-  /* Six elements will not share a row this narrow without the card name losing
-     to them, so the feedback button goes — the score badge opens the same
-     breakdown, and the name is what the row is for. */
-  #tab-decks .cut-candidate-row .btn-ghost { display: none; }
+  /* The feedback button has room again on the two-line suggestion row. */
 
   /* Deck list header — keep Group / Sort / ↕ on one row down here. Measured at
      320px the header is 257px wide while the untrimmed trio wants 300px, so the
@@ -1373,4 +1387,65 @@
     gap: 4px;
     padding-left: 4px;
   }
+}
+
+/* ── UI audit (2026-11-28): phone tap targets ────────────────────────────
+   Anything a thumb has to hit gets ≥34px: the card star, the change-commander
+   pencil, wishlist actions and priority, collection header icons, theme buttons. */
+@media (max-width: 768px) {
+  .wl-act { height: 34px; }
+  /* Priority on one line, the two actions on the next: side by side they ran
+     past the edge of a 145px phone tile and clipped the remove button. */
+  .wishlist-grid-tile .wl-meta-row { flex-wrap: wrap; }
+  .wishlist-grid-tile .wl-meta-row .wl-actions { margin-left: 0; width: 100%; }
+  .wishlist-grid-tile .wl-act--add { flex: 1 1 auto; }
+  .wl-act.wl-act--remove { width: 34px; }
+  .wl-priority { min-height: 30px; padding: 4px 11px; font-size: 0.68rem; }
+  /* The star sits over the art, so its box stays glyph-sized and an invisible
+     pseudo-element extends the hit area to ~36px around it. */
+  .card-grid .collection-card-star::before { content: ''; position: absolute; inset: -11px; }
+  #activeDeckCommanderEditBtn {
+    min-width: 34px; min-height: 34px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  /* 34×36 with a 4px gap: taller targets, and the title plus five icons still
+     share one row at 390px (36px squares wrapped the last icon). */
+  #tab-collection .collection-top-actions .coll-top-btn,
+  #tab-collection .collection-top-actions > .btn { min-width: 34px; width: 34px; min-height: 36px; }
+  #tab-collection .collection-top-actions { gap: 4px; }
+  .theme-btn { min-height: 38px; }
+
+  /* Sets: two compact tiles per row — one 185px tile per row meant scrolling
+     ~40 screens to see the catalogue. */
+  .set-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+  .set-card { padding: 0.7rem 0.75rem !important; gap: 5px !important; }
+  .set-card .set-name { font-size: 0.74rem; }
+  .set-card .set-code,
+  .set-card .set-count,
+  .set-card .set-pct,
+  .set-card .set-release { font-size: 0.64rem; }
+  .set-card .set-star { min-width: 34px; min-height: 34px; margin: -6px -8px -6px 0; }
+  .browse-search-input { width: 100%; }
+
+  /* Deck list view: one line per card — name, colours, quantity. Tags, printing
+     and → MB/SB are all in the card inspector, a tap on the row away; five
+     controls per card made every row two lines tall. */
+  .deck-card-row .deck-row-secondary { display: none !important; }
+  .deck-card-row .deck-card-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Deck header actions keep their words on phones — the action row has the
+     room (≈110 + 125 + 38px of 366), and a bare + and tag shape had to be learned. */
+  #tab-decks #deckBuilderVoiceBtn,
+  #tab-decks #deckManageTagsBtn {
+    width: auto !important;
+    min-width: 0 !important;
+    padding: 0 12px 0 10px !important;
+    gap: 6px !important;
+  }
+  #tab-decks #deckBuilderVoiceBtn .deck-btn-label,
+  #tab-decks #deckManageTagsBtn .deck-btn-label { display: inline !important; }
+
+  /* Add cards → Search: secondary filters fold behind "Filters". */
+  .find-quick-row .find-filters-toggle { display: inline-flex; }
+  .find-quick-row:not(.is-expanded) > :is(#findTypeMenuBtn, #findColorMenuBtn, .find-quick-sep, #findMySetsOnlyBtn, #findAllPrintingsBar, .find-quick-sort) { display: none !important; }
 }

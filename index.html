@@ -186,9 +186,30 @@
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><rect x="1.8" y="1.8" width="12.4" height="12.4" rx="2"/><rect x="8.6" y="8.6" width="4" height="4" rx="1"/></svg>
         Corner nav button
       </button>
+      <div class="settings-section-label">Deck builder</div>
       <button type="button" id="settingsDeckGoalBtn" class="btn btn-ghost btn-sm settings-menu-item" title="Semantic deck analysis — shows the inferred deck goal and powers smarter add/cut suggestions; turning it off falls back to the classic role-tag heuristics" style="width:100%;justify-content:flex-start;gap:7px" onclick="toggleDeckGoalSetting()">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.5"/><path d="M8 2v2M8 12v2M2 8h2M12 8h2"/></svg>
         Deck goal analysis
+      </button>
+      <button type="button" id="settingsDeckMapBtn" class="btn btn-ghost btn-sm settings-menu-item" title="3D map of your decks and collection by what each card does — turning this off hides the Deck Map tab" style="width:100%;justify-content:flex-start;gap:7px" onclick="toggleDeckMapSetting()">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M2 2v12h12"/><circle cx="5.8" cy="10" r="1.1"/><circle cx="9.2" cy="5.6" r="1.1"/><circle cx="12.2" cy="10.8" r="1.1"/></svg>
+        Deck Map
+      </button>
+      <button type="button" id="settingsDeckThemesBtn" class="btn btn-ghost btn-sm settings-menu-item" title="Themes running through the open deck — turning this off hides the panel; detection is unchanged" style="width:100%;justify-content:flex-start;gap:7px" onclick="toggleDeckThemesSetting()">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M3 12.5 6.2 4h3.6L13 12.5"/><path d="M4.6 8.8h6.8"/></svg>
+        Deck themes
+      </button>
+      <button type="button" id="settingsDeckPlanBtn" class="btn btn-ghost btn-sm settings-menu-item" title="Saved Plan strategy &amp; win condition — off by default. Architecture uses semantic goals; turning on restores Plan identity without wiping stored data" style="width:100%;justify-content:flex-start;gap:7px" onclick="toggleDeckPlanSetting()">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M3 3.5h10v9H3z"/><path d="M5.5 6.5h5M5.5 9h3.5"/></svg>
+        Deck Plan
+      </button>
+      <button type="button" id="settingsDeckOwnershipBtn" class="btn btn-ghost btn-sm settings-menu-item" style="width:100%;justify-content:flex-start;gap:7px" onclick="toggleDeckOwnershipSetting()">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M2.5 4.5h11v7h-11z"/><path d="M5 7.2h6M5 9.8h3.5"/></svg>
+        Deck ownership indicators
+      </button>
+      <button type="button" id="settingsDeckSwapsBtn" class="btn btn-ghost btn-sm settings-menu-item" title="Plan adds and cuts in every deck without changing them — turning this off hides the sections but keeps your plans" style="width:100%;justify-content:flex-start;gap:7px" onclick="toggleDeckSwapsSetting()">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M2.5 5.5h9"/><path d="M9 3l2.5 2.5L9 8"/><path d="M13.5 10.5h-9"/><path d="M7 8l-2.5 2.5L7 13"/></svg>
+        Adds &amp; Cuts planning
       </button>
       <div class="settings-price-change-block" style="width:100%;padding:6px 2px 10px">
         <div class="settings-section-label">PRICE SETTINGS
@@ -280,6 +301,12 @@
         Sign-in methods
       </button>
       <div class="settings-divider"></div>
+      <div class="settings-section-label">Danger zone</div>
+      <button type="button" class="btn btn-ghost btn-sm settings-menu-item settings-menu-item--danger" style="width:100%;justify-content:flex-start;gap:7px" onclick="clearCollection()" title="Remove every card from your collection — cannot be undone">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M2.5 4.5h11"/><path d="M6 4.5V3h4v1.5"/><path d="M4 4.5l.7 9h6.6l.7-9"/></svg>
+        Clear collection
+      </button>
+      <div class="settings-divider"></div>
       <button type="button" class="btn btn-ghost btn-sm settings-menu-item" style="width:100%;justify-content:flex-start;gap:7px;color:var(--red)" onclick="logoutAccount()">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M7 3.5H4a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h3"/><path d="M10.5 5.5L13.5 8.5 10.5 11.5"/><line x1="13.5" y1="8.5" x2="6" y2="8.5"/></svg>
         Sign out
@@ -297,16 +324,6 @@
   </div>
 </header>
 
-<!-- Advisory only — an unconfirmed account still works. Shown by refreshVerifyBanner(). -->
-<div id="verifyBanner" class="verify-banner" hidden>
-  <svg class="verify-banner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
-  <span><strong>Confirm your email.</strong> <span id="verifyBannerText">We sent a link to your address.</span></span>
-  <span class="verify-banner-spacer"></span>
-  <button type="button" class="btn btn-ghost btn-sm" id="verifyBannerResend" onclick="resendVerificationEmail()">Resend</button>
-  <button type="button" class="btn btn-ghost btn-sm" onclick="dismissVerifyBanner()" aria-label="Dismiss">
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="width:13px;height:13px;display:block"><path d="M4 4l8 8M12 4l-8 8"/></svg>
-  </button>
-</div>
 
 <aside id="sidebar" class="sidebar">
   <nav class="sidebar-nav">
@@ -317,22 +334,22 @@
       </svg>
       <span class="sidebar-label">Collection</span>
     </button>
-    <button class="sidebar-item" onclick="showTab('decks')" data-label="Deck Builder">
+    <button class="sidebar-item" onclick="showTab('decks')" data-label="Decks">
       <svg class="sidebar-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
         <rect x="5" y="2" width="8.5" height="11" rx="1.6" style="fill:var(--bg)" transform="rotate(11 9.25 7.5)"/>
         <rect x="2.5" y="3.5" width="8.5" height="11" rx="1.6" style="fill:var(--bg)"/>
         <path d="M6.75 7.2 8.35 9 6.75 10.8 5.15 9 Z" fill="currentColor" stroke="none"/>
       </svg>
-      <span class="sidebar-label">Deck Builder</span>
+      <span class="sidebar-label">Decks</span>
     </button>
-    <button class="sidebar-item" onclick="showTab('sets')" data-label="Set Browser">
+    <button class="sidebar-item" onclick="showTab('sets')" data-label="Sets">
       <svg class="sidebar-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
         <rect x="3" y="2" width="10" height="12" rx="1.5"/>
         <line x1="3" y1="8" x2="13" y2="8"/>
         <line x1="6.4" y1="5" x2="9.6" y2="5"/>
         <line x1="6.4" y1="11" x2="9.6" y2="11"/>
       </svg>
-      <span class="sidebar-label">Set Browser</span>
+      <span class="sidebar-label">Sets</span>
     </button>
     <button class="sidebar-item" onclick="showTab('browse')" data-label="Browse Decks">
       <svg class="sidebar-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -375,7 +392,7 @@
     </button>
     -->
 
-    <button class="sidebar-item" onclick="showTab('games')" data-label="Game Tracker">
+    <button class="sidebar-item" onclick="showTab('games')" data-label="Games">
       <svg class="sidebar-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
         <rect x="2.6" y="2.6" width="10.8" height="10.8" rx="2.4"/>
         <circle cx="5.6" cy="5.6" r="0.95" fill="currentColor" stroke="none"/>
@@ -384,7 +401,7 @@
         <circle cx="5.6" cy="10.4" r="0.95" fill="currentColor" stroke="none"/>
         <circle cx="10.4" cy="10.4" r="0.95" fill="currentColor" stroke="none"/>
       </svg>
-      <span class="sidebar-label">Game Tracker</span>
+      <span class="sidebar-label">Games</span>
     </button>
   </nav>
 
@@ -406,6 +423,18 @@
 </aside>
 
 <main>
+<!-- Advisory only — an unconfirmed account still works. Shown by refreshVerifyBanner().
+     Lives inside <main>: before it, the fixed topbar covered it on desktop and the
+     fixed wallpaper layer (body::before, z-index 0) painted over it on phones. -->
+<div id="verifyBanner" class="verify-banner" hidden>
+  <svg class="verify-banner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
+  <span><strong>Confirm your email.</strong> <span id="verifyBannerText">We sent a link to your address.</span></span>
+  <span class="verify-banner-spacer"></span>
+  <button type="button" class="btn btn-ghost btn-sm" id="verifyBannerResend" onclick="resendVerificationEmail()">Resend</button>
+  <button type="button" class="btn btn-ghost btn-sm" onclick="dismissVerifyBanner()" aria-label="Dismiss">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="width:13px;height:13px;display:block"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+  </button>
+</div>
 
 <!-- COLLECTION TAB -->
 <div id="tab-collection" class="tab-content active">
@@ -554,12 +583,13 @@
   <div class="card-grid" id="cardGrid"></div>
   <div id="collectionEmpty" class="empty-state" style="display:none">
     <h2>Your archive is empty</h2>
-    <p>Use <strong>Add cards</strong> to search, scan or speak cards in,<br>or import a collection list below.</p>
+    <p>Use <strong>Add cards</strong> to search, scan or speak cards in,<br>or import a list you already have.</p>
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:0.5rem">
       <button class="btn btn-primary" onclick="openVoice()" style="display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="width:14px;height:14px;flex-shrink:0"><line x1="8" y1="2" x2="8" y2="14"/><line x1="2" y1="8" x2="14" y2="8"/></svg> + Add Cards</button>
-      <button class="btn btn-outline" onclick="openImport()" style="display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;flex-shrink:0"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><circle cx="5.8" cy="5.8" r="0.9" fill="currentColor" stroke="none"/><circle cx="10.2" cy="10.2" r="0.9" fill="currentColor" stroke="none"/><circle cx="10.2" cy="5.8" r="0.9" fill="currentColor" stroke="none"/><circle cx="5.8" cy="10.2" r="0.9" fill="currentColor" stroke="none"/></svg> Generate Sample Collection</button>
+      <button class="btn btn-outline" onclick="openImport()" style="display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;flex-shrink:0"><path d="M8 2.5v8"/><path d="M4.5 7 8 10.5 11.5 7"/><path d="M2.5 13.5h11"/></svg> Import list</button>
+      <button class="btn btn-outline demo-cards-btn" onclick="addDemoCards()" style="display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;flex-shrink:0"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><circle cx="5.8" cy="5.8" r="0.9" fill="currentColor" stroke="none"/><circle cx="10.2" cy="10.2" r="0.9" fill="currentColor" stroke="none"/><circle cx="10.2" cy="5.8" r="0.9" fill="currentColor" stroke="none"/><circle cx="5.8" cy="10.2" r="0.9" fill="currentColor" stroke="none"/></svg> Generate Sample Collection</button>
     </div>
-    <p style="margin-top:0.75rem;font-size:0.78rem;color:var(--text3)">Loads random cards from recent sets via Scryfall — choose count &amp; foils in the import panel</p>
+    <p style="margin-top:0.75rem;font-size:0.78rem;color:var(--text3)">Just exploring? The sample loads about 500 random cards, some foil, from recent sets via Scryfall.</p>
   </div>
 
 </div>
@@ -611,7 +641,7 @@
           onclick="toggleSetTypeMenu(event)">Set Type</button>
         <div class="view-toggle">
           <button id="setsOwnedBtn" class="active" onclick="setSetsView('owned',this)">My Sets</button>
-          <button id="setsStarBtn" onclick="setSetsView('starred',this)">&#9734; Starred</button>
+          <button id="setsStarBtn" onclick="setSetsView('starred',this)"><svg class="view-toggle-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg>Starred</button>
           <button id="setsAllBtn" onclick="setSetsView('all',this)">All Sets</button>
         </div>
       </div>
@@ -626,6 +656,9 @@
   </div>
   <div id="setDetailArea" style="display:none" class="set-detail-split">
     <div id="setDetailMain" style="flex:1;min-width:0">
+      <div class="detail-back-row">
+        <button type="button" class="btn btn-ghost btn-sm detail-back-btn" onclick="closeSetDetail()"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg><span>Sets</span></button>
+      </div>
       <div class="top-action-bar" style="display:flex;align-items:center;gap:10px;margin-bottom:0.5rem;flex-wrap:wrap">
         <span id="activeSetName" class="page-title"></span>
         <span id="activeSetCode" class="set-detail-meta"></span>
@@ -658,7 +691,7 @@
   <div id="deckBuilderTopBar" class="top-action-bar" style="display:flex;align-items:center;gap:10px;margin-bottom:1.25rem;flex-wrap:wrap">
     <span class="page-title">Decks</span>
     <div style="flex:1"></div>
-    <button id="newDeckTopBtn" class="btn btn-outline btn-sm" onclick="createNewDeck()" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="width:14px;height:14px;flex-shrink:0"><line x1="8" y1="2" x2="8" y2="14"/><line x1="2" y1="8" x2="14" y2="8"/></svg> New Deck</button>
+    <button id="newDeckTopBtn" class="btn btn-primary btn-sm" onclick="createNewDeck()" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="width:14px;height:14px;flex-shrink:0"><line x1="8" y1="2" x2="8" y2="14"/><line x1="2" y1="8" x2="14" y2="8"/></svg> New Deck</button>
     <div style="position:relative" id="deckImportDropdownWrap">
       <button class="btn btn-outline btn-sm" onclick="toggleDeckImportDropdown()" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;flex-shrink:0"><path d="M8 2v8"/><path d="M5 7.2 8 10.2 11 7.2"/><path d="M2.8 13.2h10.4"/></svg> Import</button>
       <div id="deckImportDropdown" class="deck-options-dropdown" style="min-width:200px">
@@ -692,6 +725,11 @@
 
     <!-- Active Deck -->
     <div id="activeDeckArea" style="flex:1;min-width:0">
+      <!-- Back to the list this deck was opened from (Decks, or Browse for someone
+           else's deck). On phones it shares the menu button's row. -->
+      <div class="detail-back-row">
+        <button type="button" id="deckBackBtn" class="btn btn-ghost btn-sm detail-back-btn" onclick="goBackFromDeckDetail()"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg><span id="deckBackLabel">Decks</span></button>
+      </div>
       <div id="deckTopBar" class="top-action-bar" style="display:flex;align-items:center;gap:10px;margin-bottom:0.5rem;flex-wrap:wrap">
         <div class="deck-top-title-row" style="display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap">
           <span id="activeDeckName" class="panel-title" style="min-width:0;font-size:1.75rem;line-height:1.2"></span>
@@ -731,32 +769,12 @@
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M2.5 13.5l.8-3L11 2.5 13.5 5 5.8 12.8l-3.3.7z"/><line x1="10.5" y1="3" x2="13" y2="5.5"/></svg>
               Rename
             </button>
-            <button type="button" id="deckSideboardEnabledBtn" class="btn btn-ghost btn-sm deck-menu-item" style="display:none" onclick="toggleDeckOptionsDropdown();toggleDeckSideboardEnabled()">
+            <button type="button" id="deckSideboardEnabledBtn" class="btn btn-ghost btn-sm deck-menu-item" style="display:none" onclick="toggleDeckSideboardEnabled()">
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><rect x="2" y="3" width="12" height="10" rx="1"/><path d="M3 6.5h10M3 9.5h6"/></svg>
               Sideboard
             </button>
-            <button type="button" id="settingsDeckMapBtn" class="btn btn-ghost btn-sm deck-menu-item" title="3D map of your decks and collection by what each card does — turning this off hides the Deck Map tab" style="width:100%;justify-content:flex-start;gap:7px" onclick="toggleDeckMapSetting()">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M2 2v12h12"/><circle cx="5.8" cy="10" r="1.1"/><circle cx="9.2" cy="5.6" r="1.1"/><circle cx="12.2" cy="10.8" r="1.1"/></svg>
-        Deck Map
-      </button>
-            <button type="button" id="settingsDeckThemesBtn" class="btn btn-ghost btn-sm deck-menu-item" title="Themes running through the open deck — turning this off hides the panel; detection is unchanged" style="width:100%;justify-content:flex-start;gap:7px" onclick="toggleDeckThemesSetting()">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M3 12.5 6.2 4h3.6L13 12.5"/><path d="M4.6 8.8h6.8"/></svg>
-        Deck themes
-      </button>
-            <button type="button" id="settingsDeckPlanBtn" class="btn btn-ghost btn-sm deck-menu-item" title="Saved Plan strategy &amp; win condition — off by default. Architecture uses semantic goals; turning on restores Plan identity without wiping stored data" style="width:100%;justify-content:flex-start;gap:7px" onclick="toggleDeckPlanSetting()">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M3 3.5h10v9H3z"/><path d="M5.5 6.5h5M5.5 9h3.5"/></svg>
-        Deck Plan
-      </button>
-            <button type="button" id="settingsDeckOwnershipBtn" class="btn btn-ghost btn-sm deck-menu-item" style="width:100%;justify-content:flex-start;gap:7px" onclick="toggleDeckOwnershipSetting()">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M2.5 4.5h11v7h-11z"/><path d="M5 7.2h6M5 9.8h3.5"/></svg>
-        Deck ownership indicators
-      </button>
-            <button type="button" id="settingsDeckSwapsBtn" class="btn btn-ghost btn-sm deck-menu-item" title="Plan adds and cuts in every deck without changing them — turning this off hides the sections but keeps your plans" style="width:100%;justify-content:flex-start;gap:7px" onclick="toggleDeckSwapsSetting()">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M2.5 5.5h9"/><path d="M9 3l2.5 2.5L9 8"/><path d="M13.5 10.5h-9"/><path d="M7 8l-2.5 2.5L7 13"/></svg>
-        Adds &amp; Cuts planning
-      </button>
             <div class="settings-divider"></div>
-            <button id="deckPublicToggleBtn" class="btn btn-ghost btn-sm deck-menu-item" onclick="toggleDeckOptionsDropdown();toggleDeckPublic()" title="Toggle public/private">
+            <button id="deckPublicToggleBtn" class="btn btn-ghost btn-sm deck-menu-item" onclick="toggleDeckPublic()" title="Toggle public/private">
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><rect x="4" y="7.5" width="8" height="6" rx="1"/><path d="M5.5 7.5V5.5a2.5 2.5 0 0 1 5 0v2"/></svg>
               Private
             </button>
@@ -828,7 +846,7 @@
           <span id="deckListCount"></span>
           <div class="deck-list-header-spacer" style="flex:1"></div>
           <span id="deckGroupByWrap" style="display:flex;align-items:center;gap:5px">
-            <button id="deckListFilterToggleBtn" class="btn btn-outline btn-sm" onclick="toggleDeckListFilterBar()" title="Filter deck list">⌕ Filter</button>
+            <button id="deckListFilterToggleBtn" class="btn btn-outline btn-sm" onclick="toggleDeckListFilterBar()" title="Search and filter the deck list" aria-label="Filter"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;flex-shrink:0" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4 14 14"/></svg>Filter</button>
             <select id="deckGroupBySelect" class="deck-select" data-glass-label="Group" onchange="setDeckGroupBy(this.value)">
               <option value="type">Type</option>
               <option value="subtype">Subtype</option>
@@ -848,7 +866,7 @@
               <option value="badge">Badge</option>
               <option value="coloring">Coloring</option>
             </select>
-            <select id="deckStackSortDirSelect" class="deck-select" onchange="setDeckStackSortDir(this.value)" title="Sort direction" style="min-width:3.2rem">
+            <select id="deckStackSortDirSelect" class="deck-select" onchange="setDeckStackSortDir(this.value)" title="Sort direction" style="min-width:3.2rem" aria-label="Sort direction">
               <option value="asc">↑</option>
               <option value="desc">↓</option>
             </select>
@@ -894,17 +912,17 @@
             </button>
           </div>
           <div id="deckListViewToggle" class="view-toggle">
-            <button id="deckListViewList" onclick="setDeckListView('list',this)" title="List view">
+            <button id="deckListViewList" onclick="setDeckListView('list',this)" title="List view" aria-label="List view">
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" style="width:13px;height:13px"><line x1="3" y1="4.5" x2="13" y2="4.5"/><line x1="3" y1="8" x2="13" y2="8"/><line x1="3" y1="11.5" x2="13" y2="11.5"/></svg>
             </button>
-            <button id="deckListViewGrid" class="active" onclick="setDeckListView('grid',this)" title="Visual view">
+            <button id="deckListViewGrid" class="active" onclick="setDeckListView('grid',this)" title="Visual view" aria-label="Visual view">
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="0.5"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="0.5"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="0.5"/><rect x="9" y="9" width="4.5" height="4.5" rx="0.5"/></svg>
             </button>
-            <button id="deckListViewArchitecture" onclick="setDeckListView('architecture',this)" title="By Architecture">
+            <button id="deckListViewArchitecture" onclick="setDeckListView('architecture',this)" title="By Architecture" aria-label="By architecture">
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px"><rect x="1.8" y="3" width="2.8" height="10" rx="0.4"/><rect x="6.6" y="3" width="2.8" height="10" rx="0.4"/><rect x="11.4" y="3" width="2.8" height="10" rx="0.4"/></svg>
             </button>
           </div>
-          <button id="deckListCollapseBtn" class="decklist-collapse-btn" onclick="toggleDeckListCollapse()" title="Collapse / expand">▾</button>
+          <button id="deckListCollapseBtn" class="decklist-collapse-btn" onclick="toggleDeckListCollapse()" title="Collapse / expand" aria-label="Collapse or expand all sections">▾</button>
         </div>
         <div id="deckListFilterBar" class="deck-list-filter-bar" style="display:none">
           <!-- Same shape as Add cards' search: a plain box with the syntax in a
@@ -1035,7 +1053,7 @@
               <path d="M1.8 4.5h6.4"/><circle cx="9.9" cy="4.5" r="1.7"/><path d="M11.6 4.5h2.6"/>
               <path d="M1.8 8h1.9"/><circle cx="5.4" cy="8" r="1.7"/><path d="M7.1 8h7.1"/>
               <path d="M1.8 11.5h7.7"/><circle cx="11.2" cy="11.5" r="1.7"/><path d="M12.9 11.5h1.3"/>
-            </svg>
+            </svg><span class="suggest-targets-label">Targets</span>
           </button>
           <button onclick="_toggleAddPanel()" class="decklist-collapse-btn" id="deckAddCollapseBtn" title="Toggle">▾</button>
         </div>
@@ -1179,10 +1197,10 @@
 <!-- BROWSE DECKS TAB -->
 <div id="tab-browse" class="tab-content">
   <div style="display:flex;align-items:center;gap:10px;margin-bottom:1.25rem;flex-wrap:wrap">
-    <span class="page-title">Browse Public Decks</span>
+    <span class="page-title">Browse Decks</span>
     <span id="browseCountLabel" style="font-size:0.8rem;color:var(--text3)"></span>
     <div style="flex:1"></div>
-    <input id="browseSearchInput" type="text" placeholder="Search by name, format, or commander…" style="width:260px" oninput="filterBrowseDecks(this.value)">
+    <input id="browseSearchInput" class="browse-search-input" type="search" placeholder="Search decks or commanders…" aria-label="Search public decks by name, format or commander" oninput="filterBrowseDecks(this.value)">
   </div>
   <!-- min(100%, …) rather than a media query: a phone falls to one per row on
        its own, and a desktop gets two or three until the window is very wide. -->
@@ -1262,9 +1280,10 @@
 
     <!-- The grid is the pane: no inner panel box around it. -->
     <div id="gamesPane-games" class="deck-tab-pane active">
-      <div class="games-pane-bar">
+      <!-- Hidden while the empty state is up: it carries the same action. -->
+      <div class="games-pane-bar" id="gamesPaneBar">
         <div style="flex:1"></div>
-        <button class="btn btn-outline btn-sm" onclick="openNewGame()">+ New Game</button>
+        <button class="btn btn-primary btn-sm" onclick="openNewGame()">New Game</button>
       </div>
 
       <div id="gamesGrid" class="games-grid"></div>
@@ -1272,8 +1291,8 @@
       <!-- Empty state — shown only when there are no games at all -->
       <div id="gamesEmpty" class="empty-state">
         <h2>No games yet</h2>
-        <p>Track damage, life totals, commander damage, and poison<br>across any format — detailed analytics after each game.</p>
-        <button class="btn btn-outline" onclick="openNewGame()">+ Start New Game</button>
+        <p>Track life totals, commander damage and poison at the table, with analytics after each game.</p>
+        <button class="btn btn-primary" onclick="openNewGame()">Start a game</button>
       </div>
 
       <!-- Selected game: read-only. Life and turn control live in Tablet View. -->
@@ -1309,7 +1328,10 @@
 
 <!-- ANALYTICS TAB (nav entry removed for now; content kept dormant) -->
 <div id="tab-stats" class="tab-content">
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.25rem">
+  <div class="top-action-bar" style="display:flex;align-items:center;gap:10px;margin-bottom:1.25rem">
+    <span class="page-title">Analytics</span>
+  </div>
+  <div class="stats-grid-2">
     <div class="panel">
       <div class="panel-header"><span class="panel-title">Collection by Color</span></div>
       <div class="panel-body">
@@ -1350,8 +1372,13 @@
     <div class="scn-fs-root">
       <header class="scn-fs-top">
         <div class="scn-fs-top-actions">
+          <!-- Where scanned cards land — the collection, or the deck the scanner was opened from -->
+          <span class="scn-dest-chip" id="scnDestChip" title="Scanned cards are added here">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M2.5 8h10"/><path d="M9 4.5 12.5 8 9 11.5"/></svg>
+            <span id="scnDestName">Collection</span>
+          </span>
           <button type="button" class="btn btn-outline btn-sm" id="scnScannedBtn" onclick="scnToggleScannedPanel()">Scanned <span class="scn-session-badge" id="scnSessionCount">0</span></button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="closeScanner()">✕</button>
+          <button type="button" class="btn btn-outline btn-sm btn-icon scn-close-btn" onclick="scnRequestClose()" aria-label="Close scanner" title="Close scanner"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" style="width:14px;height:14px"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
         </div>
       </header>
 
@@ -1451,7 +1478,7 @@
         </div>
         <div class="scn-hint-row">
           <button type="button" class="btn btn-primary btn-sm" id="scnAutoModeBtn" onclick="scnToggleAutoMode()">Auto: on</button>
-          <button type="button" class="btn btn-outline btn-sm" id="scnFoilModeBtn" onclick="scnToggleFoilMode()">✦ Foil: off</button>
+          <button type="button" class="btn btn-outline btn-sm" id="scnFoilModeBtn" onclick="scnToggleFoilMode()"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" style="width:12px;height:12px;flex-shrink:0"><path d="M8 2L13.5 8L8 14L2.5 8Z"/></svg> Foil: off</button>
           <button type="button" class="btn btn-outline btn-sm hidden" id="scnSaveCaptureBtn" onclick="scnSaveCapture()" title="Save the exact card crop the scanner matches on — for reporting hard-to-read cards">
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M8 2v8"/><path d="M4.8 7 8 10.2 11.2 7"/><path d="M2.5 12.5h11"/></svg>
             Save crop
@@ -1482,7 +1509,7 @@
         <span class="scn-scanned-panel-title">Scanned &amp; queued</span>
         <div class="scn-scanned-panel-actions">
           <button type="button" class="btn btn-ghost btn-sm" onclick="_scnClearSession()">Clear</button>
-          <button type="button" class="btn btn-primary btn-sm" id="scnAddQueuedBtn" onclick="scnAddPendingToCollection()">Add queued to collection</button>
+          <button type="button" class="btn btn-primary btn-sm" id="scnAddQueuedBtn" onclick="scnAddPendingToCollection()">Add to collection</button>
           <button type="button" class="btn btn-ghost btn-sm" onclick="scnToggleScannedPanel(false)">Done</button>
         </div>
       </div>
@@ -1523,84 +1550,75 @@
 
     <div class="modal voice-modal">
     <button class="btn btn-ghost btn-icon modal-close-x" onclick="closeVoice()">✕</button>
-    <div class="modal-title" style="display:flex;align-items:center;justify-content:center;gap:8px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="width:16px;height:16px;flex-shrink:0"><line x1="8" y1="2" x2="8" y2="14"/><line x1="2" y1="8" x2="14" y2="8"/></svg> Add Cards</div>
+    <div class="modal-title voice-modal-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="width:16px;height:16px;flex-shrink:0"><line x1="8" y1="2" x2="8" y2="14"/><line x1="2" y1="8" x2="14" y2="8"/></svg> Add cards</div>
     <div class="voice-two-col">
       <!-- CENTER COLUMN: controls -->
       <div>
-        <!-- Destination controls: collection toggle + deck target on one row -->
-        <div id="voiceTopBars" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px">
-          <label id="voiceAddCollectionBar" class="btn btn-outline btn-sm voice-pill-toggle" title="When on, cards you add here are also saved to your collection. Turn off to add to a deck only.">
+        <!-- Destination: where added cards go. Shared by every tab (search options live
+             in the Search tab's own row, not here). -->
+        <div id="voiceTopBars" class="voice-dest-row">
+          <span class="voice-dest-label">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M2.5 8h10"/><path d="M9 4.5 12.5 8 9 11.5"/></svg>
+            Adding to <strong id="voiceDestName">your collection</strong>
+          </span>
+          <!-- Deck vs planned adds — only when the active deck's Adds & Cuts toggle is on -->
+          <div id="voiceDeckTargetBar" class="view-toggle" role="group" aria-label="Deck destination" style="display:none">
+            <button type="button" id="voiceTargetDeckBtn" class="active" onclick="setVoiceDeckAddTarget('deck')">Deck</button>
+            <button type="button" id="voiceTargetAddsBtn" title="Planned adds — shown in the deck list but not counted until you apply swaps" onclick="setVoiceDeckAddTarget('adds')">Planned adds</button>
+          </div>
+          <!-- Only meaningful when a deck is the destination; plain "add to collection" always saves -->
+          <label id="voiceAddCollectionBar" class="btn btn-outline btn-sm voice-pill-toggle" title="When on, cards you add to the deck are also saved to your collection. Turn off to add to the deck only.">
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M2.5 4.5h11v7h-11z"/><path d="M5 7.2h6M5 9.8h3.5"/></svg>
-            Add to my collection
+            Also add to my collection
             <input type="checkbox" id="voiceDeckAddCollectionChk" checked onchange="toggleVoiceDeckAddCollection()">
           </label>
-          <!-- Deck destination — only when the active deck's Adds & Cuts toggle is on -->
-          <div id="voiceDeckTargetBar" style="display:none;align-items:center;gap:8px">
-            <span style="font-size:0.78rem;color:var(--text2);white-space:nowrap"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px"><path d="M2.5 5.5h9"/><path d="M9 3l2.5 2.5L9 8"/><path d="M13.5 10.5h-9"/><path d="M7 8l-2.5 2.5L7 13"/></svg>Deck cards go to</span>
-            <div class="view-toggle" role="group" aria-label="Deck destination">
-              <button type="button" id="voiceTargetDeckBtn" class="active" onclick="setVoiceDeckAddTarget('deck')">Deck</button>
-              <button type="button" id="voiceTargetAddsBtn" title="Planned adds — shown in the deck list but not counted until you apply swaps" onclick="setVoiceDeckAddTarget('adds')">Adds</button>
-            </div>
-          </div>
-          <label id="findAllPrintingsBar" class="btn btn-outline btn-sm voice-pill-toggle" title="Show every printing of each matching card, not just one">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><rect x="2" y="3.5" width="8" height="10" rx="1"/><path d="M5 1.5h7a1 1 0 0 1 1 1v8"/></svg>
-            All printings
-            <input type="checkbox" id="findAllPrintingsChk" onchange="toggleFindAllPrintings()">
-          </label>
-          <!-- Search pool — which collection the search draws from -->
-          <span id="deckPoolSourceWrap" style="display:none;align-items:center;gap:8px">
-            <span style="font-size:0.78rem;color:var(--text2);white-space:nowrap"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px"><circle cx="6.5" cy="6.5" r="4.5"/><path d="M10 10l3.5 3.5"/></svg>Search pool</span>
-            <div class="view-toggle" role="group" aria-label="Card pool source">
-              <button type="button" id="deckPoolMineBtn" class="active" onclick="setDeckPoolSource('mine')">My Collection</button>
-              <button type="button" id="deckPoolAllBtn" onclick="setDeckPoolSource('all')">All Cards</button>
-              <button type="button" id="deckPoolSharedBtn" onclick="setDeckPoolSource('sharedWith')">Shared With Me</button>
-            </div>
-          </span>
         </div>
 
         <!-- VOICE TAB -->
         <div id="voiceTabContent" style="display:none">
-          <p style="font-size:0.85rem;color:var(--text2);margin-bottom:1.25rem">
-            Say the <strong style="color:var(--gold)">set code</strong> and <strong style="color:var(--gold)">number</strong>, optionally add <strong style="color:var(--gold)">"foil"</strong>.<br>
-            Example: <em style="color:var(--teal)">"DMU 142 foil"</em> · Pin a set to say just the number.
-            Then say <em style="color:var(--teal)">"yes"</em> to add or <em style="color:var(--teal)">"no"</em> to skip.
+          <p class="voice-howto">
+            Say the <strong>set code</strong> and <strong>number</strong>, optionally <strong>"foil"</strong> — e.g. <em>"DMU 142 foil"</em>.
+            Then say <em>"yes"</em> to add or <em>"no"</em> to skip. Pin a set to say just the number.
           </p>
-          <div class="voice-orb" id="voiceOrb" onclick="toggleRecording()">
+          <div class="voice-orb" id="voiceOrb" onclick="toggleRecording()" role="button" tabindex="0" aria-label="Start or stop listening" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleRecording();}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
               <path id="micIcon" d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
               <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/>
             </svg>
           </div>
-          <div class="voice-status" id="voiceStatus">Click to start listening</div>
+          <div class="voice-status" id="voiceStatus">Tap the mic to start listening</div>
           <div class="voice-transcript" id="voiceTranscript">Waiting for speech…</div>
           <div class="voice-parsed" id="voiceParsed"></div>
-          <div style="margin-bottom:0.75rem;padding:10px 12px;background:var(--bg3);border-radius:var(--radius2);border:1px solid var(--border2)">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px">
-              <span style="font-size:0.75rem;color:var(--text3);white-space:nowrap">Pinned set:</span>
-              <span id="pinnedSetBadge" style="display:none;font-family:'JetBrains Mono',monospace;font-size:0.82rem;color:var(--gold);font-weight:700;letter-spacing:0.05em"></span>
-              <span id="pinnedSetHint" style="display:none;font-size:0.68rem;color:var(--text3);font-style:italic">say another code to override once</span>
-              <span id="pinnedSetNone" style="font-size:0.75rem;color:var(--text3);font-style:italic">none — say a code + number to set one</span>
+          <div class="voice-pin-panel">
+            <div class="voice-pin-status">
+              <span class="voice-pin-label">Pinned set</span>
+              <span id="pinnedSetBadge" class="voice-pin-badge" style="display:none"></span>
+              <span id="pinnedSetHint" class="voice-pin-hint" style="display:none">say another code to override once</span>
+              <span id="pinnedSetNone" class="voice-pin-hint">none — say a code + number to set one</span>
             </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <button class="btn btn-outline btn-sm" id="pinSetBtn" onclick="pinCurrentSet()" style="font-size:0.72rem;padding:3px 10px;display:inline-flex;align-items:center;gap:4px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px;flex-shrink:0"><path d="M5.5 1.5h5v1.5L9 5.5v3.5l2.5 1v1h-7v-1l2.5-1V5.5L5.5 3z"/><line x1="8" y1="11" x2="8" y2="15"/></svg> Pin</button>
-              <button class="btn btn-danger btn-sm" id="unpinSetBtn" onclick="unpinSet()" style="display:none;font-size:0.72rem;padding:3px 10px;align-items:center;gap:4px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="width:11px;height:11px;flex-shrink:0"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg> Unpin</button>
-              <button class="btn btn-ghost btn-sm" id="autoPinToggleBtn" onclick="toggleAutoPin()" title="Auto-pin a set after 2 consecutive uses; auto-unpin after 2 consecutive overrides" style="font-size:0.72rem;padding:3px 10px;display:inline-flex;align-items:center;gap:4px;color:var(--text3)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px;flex-shrink:0"><path d="M5.5 1.5h5v1.5L9 5.5v3.5l2.5 1v1h-7v-1l2.5-1V5.5L5.5 3z"/><line x1="8" y1="11" x2="8" y2="15"/></svg> Auto-pin</button>
-              <button class="btn btn-ghost btn-sm" onclick="clearVoiceCorrections()" title="Clear all learned voice corrections" style="font-size:0.72rem;padding:3px 10px;display:inline-flex;align-items:center;gap:4px;color:var(--text3)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px;flex-shrink:0"><path d="M8 1.5a2.5 2.5 0 0 1 2.5 2.5v3a2.5 2.5 0 0 1-5 0V4A2.5 2.5 0 0 1 8 1.5z"/><path d="M12 8v.5a4 4 0 0 1-8 0V8"/><line x1="8" y1="12.5" x2="8" y2="14.5"/><line x1="5.5" y1="14.5" x2="10.5" y2="14.5"/><line x1="11.5" y1="1.5" x2="14" y2="4"/><line x1="14" y1="1.5" x2="11.5" y2="4"/></svg> Reset</button>
+            <div class="voice-pin-actions">
+              <button class="btn btn-outline btn-sm" id="pinSetBtn" onclick="pinCurrentSet()"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px;flex-shrink:0"><path d="M5.5 1.5h5v1.5L9 5.5v3.5l2.5 1v1h-7v-1l2.5-1V5.5L5.5 3z"/><line x1="8" y1="11" x2="8" y2="15"/></svg> Pin</button>
+              <button class="btn btn-danger btn-sm" id="unpinSetBtn" onclick="unpinSet()" style="display:none"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="width:11px;height:11px;flex-shrink:0"><line x1="3" y1="3" x2="13" y2="13"/><line x1="13" y1="3" x2="3" y2="13"/></svg> Unpin</button>
+              <button class="btn btn-ghost btn-sm" id="autoPinToggleBtn" onclick="toggleAutoPin()" title="Auto-pin a set after 2 consecutive uses; auto-unpin after 2 consecutive overrides"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px;flex-shrink:0"><path d="M5.5 1.5h5v1.5L9 5.5v3.5l2.5 1v1h-7v-1l2.5-1V5.5L5.5 3z"/><line x1="8" y1="11" x2="8" y2="15"/></svg> Auto-pin</button>
+              <button class="btn btn-ghost btn-sm" onclick="clearVoiceCorrections()" title="Clear all learned voice corrections"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px;flex-shrink:0"><path d="M8 1.5a2.5 2.5 0 0 1 2.5 2.5v3a2.5 2.5 0 0 1-5 0V4A2.5 2.5 0 0 1 8 1.5z"/><path d="M12 8v.5a4 4 0 0 1-8 0V8"/><line x1="8" y1="12.5" x2="8" y2="14.5"/><line x1="5.5" y1="14.5" x2="10.5" y2="14.5"/><line x1="11.5" y1="1.5" x2="14" y2="4"/><line x1="14" y1="1.5" x2="11.5" y2="4"/></svg> Reset</button>
             </div>
           </div>
-          <div class="voice-manual-row" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1.25rem">
-            <input type="text" id="manualSetCode" placeholder="Set (e.g. DMU)" style="width:110px;text-transform:uppercase">
-            <input type="number" id="manualCardNum" placeholder="Card # (e.g. 142)" style="flex:1">
+          <div class="voice-section-label">Or type it</div>
+          <div class="voice-manual-row">
+            <input type="text" id="manualSetCode" placeholder="Set (DMU)" aria-label="Set code" onkeydown="if(event.key==='Enter'){event.preventDefault();lookupManual();}">
+            <input type="number" id="manualCardNum" placeholder="Card # (142)" aria-label="Collector number" onkeydown="if(event.key==='Enter'){event.preventDefault();lookupManual();}">
             <div class="voice-qty-stepper" title="Quantity">
               <button type="button" class="btn btn-outline btn-sm btn-icon" onclick="_voiceQtyStep('manualQty',-1)">−</button>
               <input type="number" id="manualQty" value="1" min="1" max="99" class="voice-qty-value" aria-label="Quantity">
               <button type="button" class="btn btn-outline btn-sm btn-icon" onclick="_voiceQtyStep('manualQty',1)">+</button>
             </div>
-            <button class="btn btn-outline btn-sm" id="foilToggleBtn" onclick="toggleFoil()" title="Toggle foil" style="white-space:nowrap;display:inline-flex;align-items:center;gap:4px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px;flex-shrink:0"><path d="M8 2L13.5 8L8 14L2.5 8Z"/></svg> Foil</button>
-            <button class="btn btn-outline btn-sm" id="voiceNewDeckToggleBtn" onclick="toggleVoiceNewDeckMode()" title="Toggle voice deck capture" style="white-space:nowrap">New Deck</button>
-            <button class="btn btn-primary btn-sm" onclick="lookupManual()" style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px;flex-shrink:0"><circle cx="6.5" cy="6.5" r="4.5"/><path d="M10 10l3.5 3.5"/></svg> Look Up</button>
+            <button class="btn btn-outline btn-sm" id="foilToggleBtn" onclick="toggleFoil()" title="Toggle foil"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px;flex-shrink:0"><path d="M8 2L13.5 8L8 14L2.5 8Z"/></svg> Foil</button>
+            <button class="btn btn-outline btn-sm" onclick="lookupManual()"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px;flex-shrink:0"><circle cx="6.5" cy="6.5" r="4.5"/><path d="M10 10l3.5 3.5"/></svg> Look up</button>
           </div>
-          <button class="btn btn-primary" style="width:100%;display:flex;align-items:center;justify-content:center;gap:6px" onclick="confirmVoiceAdd()" id="voiceAddBtn" disabled><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="width:13px;height:13px;flex-shrink:0"><line x1="8" y1="2" x2="8" y2="14"/><line x1="2" y1="8" x2="14" y2="8"/></svg> Add to Collection</button>
+          <button class="btn btn-primary voice-add-btn" onclick="confirmVoiceAdd()" id="voiceAddBtn" disabled><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="width:13px;height:13px;flex-shrink:0"><line x1="8" y1="2" x2="8" y2="14"/><line x1="2" y1="8" x2="14" y2="8"/></svg> <span id="voiceAddBtnLabel">Add to collection</span></button>
+          <!-- Collection-only capture can file cards into a fresh deck instead; meaningless
+               when the modal was opened from a deck, so it's hidden there. -->
+          <button class="btn btn-ghost btn-sm voice-newdeck-btn" id="voiceNewDeckToggleBtn" onclick="toggleVoiceNewDeckMode()" title="Also file every card you add into a new deck">Capture into a new deck</button>
           <div id="voiceAccPanel" class="voice-acc-panel" aria-live="polite"></div>
         </div>
 
@@ -1610,7 +1628,7 @@
           <div id="findCardSearchRow" style="display:flex;gap:8px;margin-bottom:8px;align-items:center">
             <div style="position:relative;flex:1;min-width:0">
               <input class="search-box" style="width:100%;padding-right:28px" type="text" id="findCardInput"
-                placeholder="Search"
+                placeholder="Card name, or syntax like t:creature c:u"
                 oninput="findCardAutocomplete(this.value);_syncFindFilterBtns(this.value)"
                 onkeydown="if(event.key==='Enter'){event.preventDefault();runFindCard(this.value);}"
                 autocomplete="off">
@@ -1639,7 +1657,20 @@
             <button class="btn btn-primary" onclick="runFindCard(document.getElementById('findCardInput').value)">Search</button>
           </div>
           <!-- Quick filters -->
-          <div class="find-quick-row" style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px">
+          <div class="find-quick-row">
+            <!-- Search pool — which cards the search draws from (deck mode only) -->
+            <span id="deckPoolSourceWrap" class="view-toggle" role="group" aria-label="Search in" style="display:none">
+              <button type="button" id="deckPoolMineBtn" class="active" onclick="setDeckPoolSource('mine')" title="Search cards you own">My collection</button>
+              <button type="button" id="deckPoolAllBtn" onclick="setDeckPoolSource('all')" title="Search every card">All cards</button>
+              <button type="button" id="deckPoolSharedBtn" onclick="setDeckPoolSource('sharedWith')" title="Search collections shared with you">Shared with me</button>
+            </span>
+            <!-- Phones only: the filters below fold behind this, so results start
+                 near the top of the sheet instead of under a dozen controls. -->
+            <button type="button" id="findFiltersToggleBtn" class="btn btn-outline btn-sm find-filters-toggle"
+              aria-expanded="false" aria-controls="findCardResults" onclick="toggleFindQuickFilters()">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="width:13px;height:13px;flex-shrink:0" aria-hidden="true"><path d="M2.5 4.5h11M4.5 8h7M6.5 11.5h3"/></svg>
+              <span id="findFiltersToggleLabel">Filters</span>
+            </button>
             <!-- Same two multi-selects as the collection's filter row, rather than
                  six pips and eight chips laid out flat. -->
             <button type="button" id="findTypeMenuBtn" class="btn btn-outline btn-sm"
@@ -1648,10 +1679,15 @@
             <button type="button" id="findColorMenuBtn" class="btn btn-outline btn-sm"
               aria-haspopup="true" aria-expanded="false"
               onclick="toggleFindColorMenu(event)">Color</button>
-            <span style="width:1px;height:14px;background:var(--border2);flex-shrink:0"></span>
+            <span class="find-quick-sep" aria-hidden="true"></span>
             <!-- Search scope (was the Settings panel) — a plain button on the search tab -->
-            <button type="button" class="btn btn-outline btn-sm" id="findMySetsOnlyBtn" onclick="toggleVoiceOwnedSetsOnly()" title="Search only sets you already own cards from">My Sets Only</button>
-            <span style="margin-left:auto">
+            <button type="button" class="btn btn-outline btn-sm" id="findMySetsOnlyBtn" onclick="toggleVoiceOwnedSetsOnly()" title="Search only sets you already own cards from">My sets only</button>
+            <label id="findAllPrintingsBar" class="btn btn-outline btn-sm voice-pill-toggle" title="Show every printing of each matching card, not just one">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><rect x="2" y="3.5" width="8" height="10" rx="1"/><path d="M5 1.5h7a1 1 0 0 1 1 1v8"/></svg>
+              All printings
+              <input type="checkbox" id="findAllPrintingsChk" onchange="toggleFindAllPrintings()">
+            </label>
+            <span class="find-quick-sort">
               <select id="findCardSort" data-glass-label="Sort" onchange="setFindCardSort(this.value)" title="Sort results">
                 <option value="">Relevance</option>
                 <option value="name">Name (A–Z)</option>
@@ -1666,7 +1702,7 @@
       </div>
       <!-- RIGHT COLUMN: card preview panel -->
       <div class="voice-card-panel">
-        <div style="font-size:0.68rem;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em;text-align:center;margin-bottom:8px">Card Preview</div>
+        <div class="voice-section-label voice-section-label--center">Card preview</div>
         <div id="voiceLookupResult"></div>
       </div>
     </div>
@@ -1872,7 +1908,7 @@
 <div class="modal-overlay" id="importModal">
   <div class="modal" style="width:520px">
     <button class="btn btn-ghost btn-icon" style="position:absolute;top:0.75rem;right:0.75rem" onclick="closeImport()">✕</button>
-    <div class="modal-title">⬆ Import Collection</div>
+    <div class="modal-title">Import Collection</div>
     <p style="font-size:0.85rem;color:var(--text2);margin-bottom:1rem">
       Paste a card list or a CSV exported from MTG Archive.<br>
       <em style="color:var(--teal)">Text: "4 Lightning Bolt" or "4x Lightning Bolt [M10] 149"</em><br>
@@ -1883,21 +1919,6 @@
       <button class="btn btn-primary" style="flex:1" onclick="importCollection()">Import</button>
       <button class="btn btn-outline" onclick="closeImport()">Cancel</button>
     </div>
-    <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border)">
-      <p style="font-size:0.78rem;color:var(--text3);margin-bottom:0.75rem;text-align:center">No list? Generate a sample collection to explore the app.</p>
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:0.6rem;flex-wrap:wrap">
-        <label style="font-size:0.78rem;color:var(--text3);white-space:nowrap">Cards:</label>
-        <input type="number" id="demoCardCount" value="500" min="100" max="5000" step="100"
-          style="width:80px;background:var(--bg3);border:1px solid var(--border2);color:var(--text);border-radius:var(--radius);padding:4px 8px;font-family:'JetBrains Mono',monospace;font-size:0.85rem">
-        <label style="display:flex;align-items:center;gap:5px;font-size:0.78rem;color:var(--text3);cursor:pointer;white-space:nowrap">
-          <input type="checkbox" id="demoIncludeFoils" checked style="accent-color:var(--teal)"> Include foils
-        </label>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-outline btn-sm demo-cards-btn" style="flex:1" onclick="addDemoCards()">🎲 Generate Sample</button>
-        <button class="btn btn-danger btn-sm" onclick="clearCollection()">🗑 Clear Collection</button>
-      </div>
-    </div>
   </div>
 </div>
 
@@ -1907,11 +1928,16 @@
     <button class="btn btn-ghost btn-icon" style="position:absolute;top:0.75rem;right:0.75rem" onclick="closeNewGameModal()">✕</button>
     <div class="modal-title">New Game</div>
     <!-- No format picker: every game here is Commander. -->
-    <div style="margin-bottom:1rem;max-width:280px">
+    <div class="ng-playgroup-field" style="margin-bottom:1rem">
       <label style="font-size:0.78rem;color:var(--text3);display:block;margin-bottom:4px;letter-spacing:0.04em">PLAYGROUP</label>
-      <select id="newGamePlaygroup" class="select" onchange="ngSetPlaygroup(this.value)" style="width:100%">
-        <option value="">— select a playgroup —</option>
-      </select>
+      <div class="ng-playgroup-row">
+        <select id="newGamePlaygroup" class="select" onchange="ngSetPlaygroup(this.value)" style="width:100%">
+          <option value="">— select a playgroup —</option>
+        </select>
+        <button type="button" id="newGameCreatePgBtn" class="btn btn-outline btn-sm" onclick="ngCreatePlaygroupInline()" hidden>New playgroup</button>
+      </div>
+      <!-- Says why Start Game is disabled, instead of a toast after the form is filled in. -->
+      <div id="newGamePlaygroupHint" class="ng-playgroup-hint" hidden></div>
     </div>
     <div style="margin-bottom:1rem">
       <label style="font-size:0.78rem;color:var(--text3);display:block;margin-bottom:4px;letter-spacing:0.04em">TABLET LAYOUT</label>
@@ -1929,7 +1955,7 @@
       <span style="font-size:0.74rem;color:var(--text3)">↑↓ sets seat order around the table. First player is still rolled at start.</span>
     </div>
     <div style="display:flex;gap:8px">
-      <button class="btn btn-primary" onclick="submitNewGame()">Start Game</button>
+      <button class="btn btn-primary" id="newGameStartBtn" onclick="submitNewGame()">Start Game</button>
       <button class="btn btn-outline" onclick="closeNewGameModal()">Cancel</button>
     </div>
   </div>
@@ -2249,7 +2275,8 @@
   <div class="modal" style="width:min(440px,96vw)">
     <div class="modal-title" id="confirmModalTitle"></div>
     <div id="confirmModalBody" style="font-size:0.9rem;color:var(--text2);line-height:1.6;margin-bottom:1.5rem"></div>
-    <div style="display:flex;gap:8px;justify-content:flex-end">
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+      <button class="btn btn-outline confirm-modal-alt" id="confirmModalAlt" onclick="resolveConfirmModal('alt')" hidden></button>
       <button class="btn btn-outline" id="confirmModalCancel" onclick="resolveConfirmModal(false)">Cancel</button>
       <button class="btn btn-primary" id="confirmModalOk" onclick="resolveConfirmModal(true)">Continue</button>
     </div>
