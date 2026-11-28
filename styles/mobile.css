@@ -519,13 +519,11 @@
     column-gap: 6px !important;
     row-gap: 4px;
     position: relative;
-    /* One above .deck-back-row (40), which follows it in the DOM: at equal
-       z-index the later row paints over the ✗ and ⓘ popovers hanging down out
-       of this bar, so the + / tag / ⋮ buttons showed through them. */
-    z-index: 41;
   }
-  /* main.css pins z-index:40 at #tab-decks #deckTopBar, which outranks the bare
-     id above — restate it at matching specificity. */
+  /* One above .deck-back-row (40), which follows it in the DOM: at equal
+     z-index the later row paints over the ✗ and ⓘ popovers hanging down out
+     of this bar, so the + / tag / ⋮ buttons showed through them. Scoped to
+     match main.css's #tab-decks #deckTopBar, which a bare id can't outrank. */
   #tab-decks #deckTopBar { z-index: 41; }
   /* Header buttons only. The options dropdown is a descendant of #deckTopBar, so
      an unscoped .btn rule here also flattened all 13 of its rows to 0 vertical
