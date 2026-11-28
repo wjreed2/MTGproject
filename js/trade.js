@@ -2021,7 +2021,7 @@ function _paintUsernameSetup(host) {
       <div class="username-form">
         <input type="text" id="usernameInput" placeholder="username" maxlength="32" autocomplete="off">
         <input type="text" id="displayNameInput" placeholder="Display name (optional)" maxlength="64" autocomplete="off">
-        <button class="btn btn-outline" onclick="saveUsername()">Save</button>
+        <button class="btn btn-primary" onclick="saveUsername()">Save username</button>
       </div>
       <div class="username-hint">3–32 characters · letters, numbers, underscore</div>
       <div id="usernameError" class="username-error"></div>
@@ -2083,18 +2083,54 @@ async function _paintPartners(host) {
   }
 }
 
+let _browseShowAll = false;
+
+function _partnerRowHtml(u) {
+  const n = Number(u.mutualMatches) || 0;
+  const meta = n
+    ? `${n} mutual match${n === 1 ? '' : 'es'}`
+    : 'No mutual matches yet';
+  return `
+    <button class="partner-row${_tradePartner && _tradePartner.id === u.id ? ' active' : ''}${n ? '' : ' partner-row--nomatch'}" onclick='selectTradePartner(${JSON.stringify(u).replace(/'/g, "&#39;")})'>
+      <div class="partner-avatar">${escapeHtml((u.username || '?')[0].toUpperCase())}</div>
+      <div class="partner-info">
+        <div class="partner-name">@${escapeHtml(u.username)}${u.isFriend ? ' <span class="friend-badge">friend</span>' : ''}</div>
+        <div class="partner-meta">${meta}${u.rating != null ? ' · ★ ' + u.rating : ''}</div>
+      </div>
+    </button>`;
+}
+
+/**
+ * Traders who have something you want (or want something you have) come first,
+ * most matches at the top. Everyone else is folded behind one row — a long list
+ * of "0 mutual matches" buried the few people worth talking to. Friends always
+ * show, matched or not.
+ */
 function _renderBrowseList(list) {
   const el = document.getElementById('partnersBrowseList');
   if (!el) return;
   if (!list.length) { el.innerHTML = `<div class="trade-empty">No one is open to trades yet.</div>`; return; }
-  el.innerHTML = list.map(u => `
-    <button class="partner-row${_tradePartner && _tradePartner.id === u.id ? ' active' : ''}" onclick='selectTradePartner(${JSON.stringify(u).replace(/'/g, "&#39;")})'>
-      <div class="partner-avatar">${escapeHtml((u.username || '?')[0].toUpperCase())}</div>
-      <div class="partner-info">
-        <div class="partner-name">@${escapeHtml(u.username)}${u.isFriend ? ' <span class="friend-badge">friend</span>' : ''}</div>
-        <div class="partner-meta">${u.mutualMatches} mutual match${u.mutualMatches === 1 ? '' : 'es'}${u.rating != null ? ' · ★ ' + u.rating : ''}</div>
-      </div>
-    </button>`).join('');
+  _lastBrowseList = list;
+  const score = u => Number(u.mutualMatches) || 0;
+  const sorted = [...list].sort((a, b) => score(b) - score(a) || (b.isFriend ? 1 : 0) - (a.isFriend ? 1 : 0)
+    || String(a.username).localeCompare(String(b.username)));
+  const top = sorted.filter(u => score(u) > 0 || u.isFriend);
+  const rest = sorted.filter(u => !(score(u) > 0 || u.isFriend));
+  const head = top.length
+    ? top.map(_partnerRowHtml).join('')
+    : `<div class="trade-empty partners-nomatch-note">Nobody open to trades has a card you want yet. Add cards to your Wishlist and Tradelist to find matches.</div>`;
+  const tail = rest.length
+    ? (_browseShowAll
+        ? rest.map(_partnerRowHtml).join('') + `<button type="button" class="btn btn-ghost btn-sm partners-more-btn" onclick="_toggleBrowseShowAll()">Hide traders without matches</button>`
+        : `<button type="button" class="btn btn-ghost btn-sm partners-more-btn" onclick="_toggleBrowseShowAll()">Show ${rest.length} trader${rest.length === 1 ? '' : 's'} without matches</button>`)
+    : '';
+  el.innerHTML = head + tail;
+}
+
+let _lastBrowseList = [];
+function _toggleBrowseShowAll() {
+  _browseShowAll = !_browseShowAll;
+  _renderBrowseList(_lastBrowseList);
 }
 
 function partnerSearchInput(query) {

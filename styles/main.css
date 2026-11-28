@@ -129,9 +129,11 @@
   display: none;
   box-sizing: border-box;
 }
+/* Import sits at the right end of the decks header, so its menu hangs from the
+   button's right edge like the ⋮ menu — left:0 ran it 145px off-screen. */
 #deckImportDropdownWrap .deck-options-dropdown {
-  right: auto;
-  left: 0;
+  right: 0;
+  left: auto;
 }
 .deck-options-dropdown.open { display: block; }
 .deck-menu-item,
@@ -740,11 +742,13 @@ body::before {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  padding: 8px 14px;
+  padding: 6px 8px 6px 14px;
+  margin-bottom: 1rem;
   font-size: 0.78rem;
   color: var(--text2);
   background: rgba(201, 168, 76, 0.1);
-  border-bottom: 1px solid rgba(201, 168, 76, 0.3);
+  border: 1px solid rgba(201, 168, 76, 0.3);
+  border-radius: var(--radius);
 }
 .verify-banner-icon {
   width: 15px;
@@ -771,7 +775,7 @@ body.glass-mode .auth-divider::after {
 }
 body.glass-mode .verify-banner {
   background: rgba(var(--lgx1), 0.12);
-  border-bottom-color: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.18);
 }
 body.glass-mode .verify-banner-icon { color: rgb(var(--lgx1)); }
 
@@ -788,7 +792,7 @@ body.glass-mode .verify-banner-icon { color: rgb(var(--lgx1)); }
 }
 [data-theme="light"] body.glass-mode .verify-banner {
   background: rgba(var(--lgx1), 0.1);
-  border-bottom-color: rgba(0, 0, 0, 0.12);
+  border-color: rgba(0, 0, 0, 0.12);
 }
 .btn-link {
   background: none;
@@ -911,7 +915,9 @@ body.sidebar-collapsed .sidebar-action:hover::after {
 
 /* BUTTONS */
 .btn {
-  display: inline-flex; align-items: center; gap: 6px;
+  /* Centred: a stretched button (flex:1 / width:100%) left-aligned its label —
+     "Create Deck", "Import", "Save". Menu rows opt back into flex-start. */
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   padding: 7px 15px; border-radius: var(--radius);
   font-family: 'Inter', system-ui, sans-serif; font-size: 0.82rem; font-weight: 500;
   cursor: pointer; transition: all 0.18s var(--ease); border: 1px solid;
@@ -1534,11 +1540,18 @@ body.glass-mode .glass-menu-item { font-family: var(--glass-font); }
 }
 /* Title row grows so ⇤ / ⋮ stay right; chips stay beside the name (name must not flex-grow). */
 #tab-decks .deck-top-title-row {
-  flex: 1 1 0;
+  /* Content-sized, shrinking only when it must: with flex 1 1 0 it split the
+     bar 50/50 with the empty spacer, so the name truncated beside open space. */
+  flex: 0 1 auto;
   min-width: 0;
   justify-content: flex-start;
   align-items: center;
+  /* One line at every width: the badges stay beside the name and the name
+     ellipsises. With the inline flex-wrap the ⓘ dropped to its own line even at
+     1440px, and at 1024px the name truncated with the badges on a second row. */
+  flex-wrap: nowrap !important;
 }
+#tab-decks .deck-top-title-row > :not(#activeDeckName) { flex-shrink: 0; }
 /* Glyph for buttons that drop their text label on phones (see mobile.css) —
    desktop has the room for the label, so the icon stays hidden here. */
 .deck-btn-icon { display: none; }
@@ -2471,6 +2484,125 @@ body.glass-mode #voiceModal .search-box {
   border-color: rgba(var(--lgx2), 0.55);
   background: linear-gradient(135deg, rgba(var(--lgx1), 0.22), rgba(var(--lgx2), 0.22));
 }
+/* Title + destination line. "Adding to <deck>" is the one place every tab reads its
+   destination from, so it sits above the tabs' own controls. */
+.voice-modal-title { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.voice-dest-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  flex-shrink: 0;
+}
+.voice-dest-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: var(--text2);
+  min-width: 0;
+  margin-right: 4px;
+}
+.voice-dest-label strong {
+  color: var(--text);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 28ch;
+}
+/* Small grey section headers ("Or type it", "Card preview") */
+.voice-section-label {
+  font-size: 0.72rem;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin: 0 0 6px;
+}
+.voice-section-label--center { text-align: center; margin-bottom: 8px; }
+/* Voice tab copy — accent ink instead of gold/teal one-offs */
+.voice-howto {
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--text2);
+  margin: 0 0 1rem;
+  text-align: center;
+}
+.voice-howto strong { color: var(--text); font-weight: 600; }
+.voice-howto em { font-style: normal; color: var(--teal); }
+body.glass-mode .voice-howto em { color: color-mix(in oklab, rgb(var(--lgx1)) 55%, rgb(var(--lgx2))); }
+/* Pinned set — tier A flat panel */
+.voice-pin-panel {
+  margin-bottom: 1rem;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+}
+body.glass-mode .voice-pin-panel {
+  background: rgba(255,255,255,0.05);
+  border-color: rgba(255,255,255,0.13);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12);
+}
+[data-theme="light"] body.glass-mode .voice-pin-panel {
+  background: rgba(255,255,255,0.5);
+  border-color: rgba(255,255,255,0.7);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.9);
+}
+.voice-pin-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.voice-pin-label { font-size: 0.78rem; color: var(--text3); white-space: nowrap; }
+.voice-pin-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--gold);
+}
+body.glass-mode .voice-pin-badge { color: color-mix(in oklab, rgb(var(--lgx1)) 55%, rgb(var(--lgx2))); }
+.voice-pin-hint { font-size: 0.75rem; color: var(--text3); font-style: italic; }
+.voice-pin-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.voice-pin-actions .btn { gap: 5px; }
+/* Manual set + number row */
+.voice-manual-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+#voiceModal .voice-manual-row #manualSetCode { width: 96px; text-transform: uppercase; }
+#voiceModal .voice-manual-row .btn { gap: 5px; white-space: nowrap; }
+.voice-add-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.voice-newdeck-btn { display: flex; margin: 8px auto 0; color: var(--text3); }
+/* Search tab filter row */
+.find-quick-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.find-quick-sep { width: 1px; height: 14px; background: var(--border2); flex-shrink: 0; }
+.find-quick-sort { margin-left: auto; }
+/* The collection toggle is a separate question from Deck / Planned adds — space it apart */
+#voiceModal #voiceDeckTargetBar + #voiceAddCollectionBar { margin-left: 6px; }
+/* Pool ("search in") is a scope, not a filter: a rule after it separates the two groups */
+#voiceModal #deckPoolSourceWrap { margin-right: 4px; padding-right: 10px; border-right: 1px solid var(--border2) !important; border-radius: 0; }
+/* Search results before the first search — say what to do rather than show a void */
+#voiceModal.search-mode #findCardResults:empty::after {
+  content: 'Search by card name, or use syntax like t:creature c:g mv<=3';
+  display: block;
+  grid-column: 1 / -1;
+  padding: 3rem 1rem;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--text3);
+}
+/* Session accuracy header in glass: quiet label, not base-mode gold Cinzel */
+body.glass-mode #voiceModal .voice-acc-title { color: var(--text3); }
+body.glass-mode #voiceModal .voice-acc-panel {
+  background: rgba(255,255,255,0.05);
+  border-color: rgba(255,255,255,0.13);
+  border-radius: var(--radius);
+}
+/* Confirm modal's optional third action sits apart, on the left */
+.confirm-modal-alt { margin-right: auto; }
+.confirm-modal-alt[hidden] { display: none !important; }
+@media (max-width: 480px) {
+  /* Three actions don't fit one phone row: primary on top, full width, others share a row */
+  #confirmModal .modal > div:last-child:has(.confirm-modal-alt:not([hidden])) #confirmModalOk { flex: 1 1 100%; order: -1; }
+  #confirmModal .modal > div:last-child:has(.confirm-modal-alt:not([hidden])) > .btn:not(#confirmModalOk) { flex: 1 1 0; margin: 0; }
+}
+
 /* VOICE UI */
 .voice-two-col {
   display: grid;
@@ -2622,6 +2754,17 @@ body.glass-mode #voiceModal .search-box {
   color: var(--gold);
   background: rgba(200,168,74,0.18);
 }
+body.glass-mode #voiceModal #voiceNewDeckToggleBtn.active {
+  color: var(--text);
+  border-color: rgba(var(--lgx2), 0.55);
+  background: linear-gradient(135deg, rgba(var(--lgx1), 0.22), rgba(var(--lgx2), 0.22));
+}
+/* The orb's hover glow follows the glass accent, not base-mode gold */
+body.glass-mode .voice-orb:not(.listening):hover {
+  border-color: rgba(var(--lgx1), 0.55);
+  box-shadow: 0 0 24px rgba(var(--lgx1), 0.25);
+}
+.voice-orb:focus-visible { outline: none; border-color: rgba(var(--lgx1), 0.75); box-shadow: 0 0 0 3px rgba(var(--lgx1), 0.18); }
 
 .voice-new-to-collection-badge {
   display: inline-block;
@@ -3984,8 +4127,17 @@ img.stack-main.loaded { opacity: 1; }
   letter-spacing: 0.04em; padding: 6px 0;
 }
 .card-detail-disclosure > summary::-webkit-details-marker { display: none; }
-.card-detail-disclosure > summary::before { content: '▸ '; color: var(--text2); }
-.card-detail-disclosure[open] > summary::before { content: '▾ '; }
+.card-detail-disclosure > summary::before {
+  content: '';
+  display: inline-block;
+  width: 6px; height: 6px;
+  margin: 0 8px 1px 1px;
+  border-right: 1.5px solid var(--text2);
+  border-bottom: 1.5px solid var(--text2);
+  transform: rotate(-45deg);
+  transition: transform 0.15s var(--ease);
+}
+.card-detail-disclosure[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; }
 .card-detail-disclosure[open] > summary { color: var(--text2); }
 .card-detail-cmc-row { display: flex; align-items: center; gap: 8px; margin-top: 0.6rem; flex-wrap: wrap; }
 .card-detail-pips-row { display: flex; align-items: center; gap: 6px; margin-top: 0.6rem; flex-wrap: wrap; }
@@ -4014,9 +4166,19 @@ img.stack-main.loaded { opacity: 1; }
   display: flex; align-items: center; gap: 8px;
   font-family: 'Inter', system-ui, sans-serif; font-size: 0.84rem; color: var(--text);
   box-shadow: 0 14px 48px rgba(0,0,0,0.65), 0 0 0 1px rgba(200,168,74,0.08);
-  transform: translateX(130%); transition: transform 0.3s var(--ease);
+  /* Off-screen by its own width plus the right gutter, not a percentage alone —
+     130% of a narrow idle toast left a 6px sliver (and its ✓) on screen.
+     visibility drops it from hit-testing and the accessibility tree once the
+     slide-out finishes. */
+  transform: translateX(calc(100% + 2rem));
+  visibility: hidden;
+  transition: transform 0.3s var(--ease), visibility 0s linear 0.3s;
 }
-.notif.show { transform: translateX(0); }
+.notif.show {
+  transform: translateX(0);
+  visibility: visible;
+  transition: transform 0.3s var(--ease), visibility 0s linear 0s;
+}
 .notif-icon { color: var(--green); }
 
 /* LOADING SPINNER */
@@ -6413,6 +6575,17 @@ body.glass-mode .deck-extra-zone-section {
 .deck-mainboard-area--list.drag-over {
   outline-offset: -2px;
 }
+/* Drag-to-tag: the tag group a card will join when dropped */
+.deck-stack-group.drag-over,
+.deck-list-group-head--main.drag-over {
+  background: rgba(74, 130, 212, 0.08);
+  border-radius: 8px;
+  outline: 2px dashed var(--teal);
+  outline-offset: 2px;
+}
+.deck-stack-group.drag-over .deck-stack-group-label {
+  color: var(--accent);
+}
 #deckCardList.is-deck-dragging .deck-extra-zone-section:not(.drag-over) {
   opacity: 0.55;
 }
@@ -7357,7 +7530,7 @@ select:focus { outline: none; border-color: rgba(var(--lgx1), 0.75); box-shadow:
   color: var(--text3);
 }
 .empty-state h2 { font-family: 'Cinzel', serif; color: var(--text2); margin-bottom: 0.5rem; font-size: 1.1rem; }
-.empty-state p { font-size: 0.9rem; margin-bottom: 1.5rem; }
+.empty-state p { font-size: 0.9rem; margin-bottom: 1.5rem; max-width: 46ch; margin-inline: auto; }
 /* Compact empty state for in-panel use (deck list, wishlist panel, etc.) */
 .empty-state--inline { padding: 2rem 1.5rem; font-size: 0.85rem; }
 .empty-state--inline p { margin-bottom: 0; }
@@ -7745,6 +7918,41 @@ body.glass-mode .deck-tab-pane .dlf-text:focus {
 body.glass-mode .scn-fs-top-actions .btn {
   border-radius: 8px;
 }
+
+/* Destination chip — "→ Collection" / "→ <deck>". Floats over live video, so it gets the
+   tier-D blur like the other overlay chrome. */
+.scn-dest-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  margin-right: auto;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  color: rgba(240,244,252,0.9);
+  background: rgba(17,23,42,0.62);
+  border: 1px solid rgba(255,255,255,0.17);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  max-width: 46vw;
+  min-width: 0;
+}
+.scn-dest-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scn-dest-chip[hidden] { display: none; }
+[data-theme="light"] body.glass-mode .scn-dest-chip {
+  color: rgba(28,40,58,0.9);
+  background: rgba(255,255,255,0.7);
+  border-color: rgba(255,255,255,0.75);
+}
+.scn-fs-top-actions { flex: 1; justify-content: flex-end; min-width: 0; }
+.scn-fs-top-actions .scn-close-btn { width: 34px; min-width: 34px; padding: 0; justify-content: center; }
+/* Queued-but-not-added is the state you can lose — make the count say so */
+body.glass-mode #scnScannedBtn.scn-has-pending .scn-session-badge {
+  background: linear-gradient(160deg, rgba(70,150,255,0.92), rgba(10,110,240,0.85));
+  color: #fff;
+}
+#scnAddQueuedBtn:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .scn-session-badge {
   display: inline-block;
@@ -13960,7 +14168,7 @@ body.glass-mode .settings-menu-item {
 body.glass-mode :is(.deck-menu-item, .settings-menu-item):hover,
 body.glass-mode :is(.deck-menu-item, .settings-menu-item):focus-visible,
 body.glass-mode :is(.deck-menu-item, .settings-menu-item):active,
-body.glass-mode :is(.deck-menu-item, .settings-menu-item).active {
+body.glass-mode :is(.deck-menu-item, .settings-menu-item).active:not(:has(> .toggle-switch)) {
   color: var(--text);
   border-color: rgba(var(--lgx2), 0.55);
   background: linear-gradient(135deg, rgba(var(--lgx1), 0.22), rgba(var(--lgx2), 0.22));
@@ -13978,7 +14186,7 @@ body.glass-mode :is(.deck-menu-item, .settings-menu-item).active {
 [data-theme="light"] body.glass-mode :is(.deck-menu-item, .settings-menu-item):hover,
 [data-theme="light"] body.glass-mode :is(.deck-menu-item, .settings-menu-item):focus-visible,
 [data-theme="light"] body.glass-mode :is(.deck-menu-item, .settings-menu-item):active,
-[data-theme="light"] body.glass-mode :is(.deck-menu-item, .settings-menu-item).active {
+[data-theme="light"] body.glass-mode :is(.deck-menu-item, .settings-menu-item).active:not(:has(> .toggle-switch)) {
   color: var(--text);
   border-color: rgba(var(--lgx2), 0.55);
   background: linear-gradient(135deg, rgba(var(--lgx1), 0.22), rgba(var(--lgx2), 0.22));
@@ -16317,4 +16525,205 @@ body.glass-mode .app-footer a:hover { color: rgb(var(--lgx1)); }
     margin-top: 2rem;
     font-size: 0.64rem;
   }
+}
+
+/* ═══ UI audit pass (2026-11-28) ═══════════════════════════════════════════
+   Fixes from the cross-page UI audit, grouped here so they read as one change.
+   Everything follows docs/ui-ruleset.md. */
+.deck-valid-row-icon { flex-shrink: 0; display: inline-flex; width: 13px; height: 13px; margin-top: 2px; }
+.deck-valid-row-icon svg { width: 13px; height: 13px; }
+
+/* Back control on deck and set detail — the way out was only re-clicking the nav. */
+.detail-back-row {
+  display: flex;
+  align-items: center;
+  margin: -0.35rem 0 0.35rem -8px;
+}
+.detail-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px 0 6px;
+  color: var(--text2);
+}
+.detail-back-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+.detail-back-btn:hover { color: var(--text); }
+
+/* Card inspector utility row: each icon carries a one-word caption — five bare
+   icons (heart, arrow, bell, star, pin) had to be learned by hovering. */
+.card-detail-utility-btn {
+  width: 56px;
+  min-width: 56px;
+  height: auto;
+  min-height: 44px;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px 0 4px !important;
+}
+.cdu-label {
+  font-size: 0.66rem;
+  line-height: 1;
+  color: var(--text3);
+  letter-spacing: 0.01em;
+}
+.card-detail-utility-btn:hover .cdu-label,
+.card-detail-utility-btn.active .cdu-label { color: inherit; }
+#cardDetailModal .card-detail-actions .btn .tf-ic { width: 13px; height: 13px; flex-shrink: 0; }
+#cardDetailModal .card-detail-actions .btn { gap: 5px; }
+
+/* Deck tiles: art on top at the card ratio, a caption plate beneath it
+   (name, then format · owner with the colour pips at the right). */
+.browse-deck-card.deck-tile--captioned {
+  aspect-ratio: auto;
+  display: flex;
+  flex-direction: column;
+}
+.deck-tile--captioned .browse-deck-img {
+  height: auto;
+  aspect-ratio: 0.715;
+  flex: 0 0 auto;
+}
+.deck-tile-caption {
+  padding: 8px 10px 9px;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+#tab-decks .deck-tile-name {
+  font-weight: 600;
+  font-size: calc(0.82rem + var(--dl-fs));
+  color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#tab-decks .deck-tile-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  min-height: 18px;
+  font-size: calc(0.7rem + var(--dl-fs));
+  color: var(--text3);
+}
+.deck-tile-meta-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deck-tile-pips { display: inline-flex; gap: 3px; flex-shrink: 0; }
+#tab-decks .deck-tile-pips .mana-pip { width: 15px; height: 15px; box-shadow: 0 1px 3px rgba(0,0,0,0.5); border-radius: 50%; }
+body.glass-mode .deck-tile-caption {
+  background: rgba(255,255,255,0.05);
+  border-top-color: rgba(255,255,255,0.13);
+}
+[data-theme="light"] body.glass-mode .deck-tile-caption {
+  background: rgba(255,255,255,0.5);
+  border-top-color: rgba(255,255,255,0.65);
+}
+
+/* On/off rows (Settings, deck menu): label left, switch right. The switch takes
+   its state from the row's .active class, so the row itself stays a plain menu
+   row — no highlighted fill for "on" any more. */
+.toggle-row-label { flex: 1 1 auto; min-width: 0; text-align: left; }
+.toggle-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 30px;
+  height: 17px;
+  margin-left: 10px;
+  border-radius: 999px;
+  background: var(--bg4);
+  border: 1px solid var(--border2);
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+.toggle-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 11px; height: 11px;
+  border-radius: 50%;
+  background: var(--text3);
+  transition: transform 0.18s var(--ease), background 0.15s var(--ease);
+}
+.active > .toggle-switch {
+  background: linear-gradient(135deg, rgba(var(--lgx1), 0.85), rgba(var(--lgx2), 0.75));
+  border-color: rgba(var(--lgx1), 0.9);
+}
+.active > .toggle-switch::after { transform: translateX(13px); background: #fff; }
+body.glass-mode .toggle-switch { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.22); }
+[data-theme="light"] body.glass-mode .toggle-switch { background: rgba(28,40,58,0.10); border-color: rgba(28,40,58,0.22); }
+body.glass-mode .active > .toggle-switch {
+  background: linear-gradient(135deg, rgba(var(--lgx1), 0.85), rgba(var(--lgx2), 0.75));
+  border-color: rgba(var(--lgx1), 0.9);
+}
+/* Rows carrying a switch are left out of the .active highlight (see the glass
+   :is(.deck-menu-item, .settings-menu-item) rule): the switch shows the state. */
+.settings-menu-item--danger,
+body.glass-mode .settings-menu-item--danger { color: var(--red); }
+
+/* Global disabled state for .btn (ruleset §3 / §9.7: defined once, here). */
+.btn:disabled,
+.btn[disabled] { opacity: 0.4; cursor: not-allowed; pointer-events: auto; }
+.btn:disabled:hover,
+body.glass-mode .btn:disabled:hover { transform: none; filter: none; }
+
+/* New Game: playgroup gate, labelled mulligans, chevron seat buttons. */
+.ng-playgroup-field { max-width: 420px; }
+.ng-playgroup-row { display: flex; gap: 8px; align-items: center; }
+.ng-playgroup-row > :first-child { flex: 1 1 auto; min-width: 0; }
+.ng-playgroup-row > .btn { flex-shrink: 0; }
+.ng-playgroup-hint { margin-top: 6px; font-size: 0.74rem; color: var(--text3); }
+.ng-mull-label { display: none; font-size: 0.74rem; color: var(--text3); margin-right: 6px; }
+.seat-nudge-btn { display: inline-flex; align-items: center; justify-content: center; }
+.seat-nudge-btn svg { width: 11px; height: 11px; }
+
+/* Find Trades: matched traders first, the rest folded behind one row. */
+.partners-more-btn { width: 100%; margin-top: 6px; color: var(--text3); }
+.partners-nomatch-note { padding: 1rem 0.5rem; }
+.partner-row--nomatch .partner-meta { color: var(--text3); }
+
+/* Wishlist: "Got it" (moves the card into the collection) + a remove icon,
+   instead of a + / − pair that read as a quantity stepper. */
+.wl-act.wl-act--add {
+  width: auto;
+  padding: 0 9px 0 7px !important;
+  gap: 4px;
+  font-size: 0.74rem;
+}
+.wl-act svg { width: 13px; height: 13px; flex-shrink: 0; }
+
+/* Sets: SVG star, readable release date, and a two-column phone grid (below). */
+.set-star { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; min-height: 30px; }
+.set-star svg { width: 16px; height: 16px; }
+.set-release { font-size: 0.72rem; color: var(--text3); }
+.view-toggle-ic { width: 12px; height: 12px; margin-right: 4px; vertical-align: -1px; }
+.sets-empty-star { margin-bottom: 0.5rem; }
+.sets-empty-star svg { width: 28px; height: 28px; opacity: 0.6; }
+
+/* Set detail: every tile holds its card-shaped slot before its image arrives,
+   so the grid no longer shows holes and jumps while a set loads. */
+.set-browse-card {
+  aspect-ratio: 0.715;
+  background: var(--bg4);
+}
+body.glass-mode .set-browse-card { background: rgba(255,255,255,0.06); }
+[data-theme="light"] body.glass-mode .set-browse-card { background: rgba(28,40,58,0.08); }
+.set-browse-card > img { height: 100%; object-fit: cover; }
+
+/* Browse: the search box is the page's only filter, so it stays open — sized to
+   its placeholder rather than clipping it. */
+.browse-search-input { width: min(320px, 100%); }
+
+/* Analytics: two charts per row, one on phones. */
+.stats-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+@media (max-width: 768px) { .stats-grid-2 { grid-template-columns: 1fr; } }
+.stack-version svg { display: block; margin: auto; }
+
+/* Suggested adds: one quiet line explaining why the list is not sorted by score. */
+#tab-decks .suggest-order-note {
+  font-size: calc(0.72rem + var(--dl-fs));
+  color: var(--text3);
+  padding: 0 0.75rem 6px;
+}
+
+/* Add cards → Search: the Filters toggle exists for phones only (mobile.css). */
+.find-filters-toggle { display: none; }
+.suggest-targets-label { margin-left: 2px; }
+@media (max-width: 768px) { .suggest-targets-label { display: none; } }
+@media (min-width: 769px) {
+  #tab-decks .suggest-targets-btn { width: auto; padding: 0 12px 0 10px; gap: 6px; }
 }

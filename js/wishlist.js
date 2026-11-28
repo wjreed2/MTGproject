@@ -171,10 +171,10 @@ function renderWishlist() {
     if (shared) return _wishlistOwnershipBadge(c);
     const uid = escapeHtml(_wishlistUid(c));
     return `<div class="wl-actions" data-wl-stop="1">
-      <button type="button" class="btn btn-outline btn-sm btn-icon wl-act wl-act--add"
-        data-wl-uid="${uid}" data-wl-action="add" title="Add to collection" aria-label="Add to collection">+</button>
+      <button type="button" class="btn btn-outline btn-sm wl-act wl-act--add"
+        data-wl-uid="${uid}" data-wl-action="add" title="Got it — move to your collection" aria-label="Got it — move to your collection"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6"/></svg>Got it</button>
       <button type="button" class="btn btn-outline btn-sm btn-icon wl-act wl-act--remove"
-        data-wl-uid="${uid}" data-wl-action="remove" title="Remove from wishlist" aria-label="Remove from wishlist">&minus;</button>
+        data-wl-uid="${uid}" data-wl-action="remove" title="Remove from wishlist" aria-label="Remove from wishlist"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5h11"/><path d="M6 4.5V3h4v1.5"/><path d="M4 4.5l.7 9h6.6l.7-9"/></svg></button>
     </div>`;
   };
 

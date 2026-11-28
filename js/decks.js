@@ -682,9 +682,18 @@ function _deckValidIconSvg(kind) {
     return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6"/></svg>';
   }
   if (kind === 'error') {
-    return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+    // An exclamation, not an ✕: a red ✕ in a circle beside the deck title read as
+    // "close" or "delete" rather than "this deck has problems".
+    return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="8" y1="3.5" x2="8" y2="9.2"/><circle cx="8" cy="12.4" r="0.6" fill="currentColor" stroke="none"/></svg>';
   }
   return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.2l5.5 9.4H2.5z"/><line x1="8" y1="7" x2="8" y2="10"/><circle cx="8" cy="12.1" r="0.55" fill="currentColor" stroke="none"/></svg>';
+}
+
+function _validIssueSummary(nErr, nWarn) {
+  const parts = [];
+  if (nErr) parts.push(`${nErr} problem${nErr === 1 ? '' : 's'}`);
+  if (nWarn) parts.push(`${nWarn} warning${nWarn === 1 ? '' : 's'}`);
+  return parts.join(', ') || 'No issues';
 }
 
 function renderDeckValidation(deck) {
@@ -698,7 +707,7 @@ function renderDeckValidation(deck) {
   const warnings = issues.filter(i => i.severity === 'warning');
 
   if (issues.length === 0) {
-    badge.innerHTML = `<span class="deck-valid-circle deck-valid-ok" title="Valid">${_deckValidIconSvg('ok')}</span>`;
+    badge.innerHTML = `<span class="deck-valid-circle deck-valid-ok" title="Deck is valid" aria-label="Deck is valid">${_deckValidIconSvg('ok')}</span>`;
     return;
   }
 
@@ -714,13 +723,13 @@ function renderDeckValidation(deck) {
       : (i.cardName ? '<span style="color:var(--teal);font-size:0.7rem"> · view</span>' : '');
     return `
     <div class="deck-valid-row${clickable ? ' deck-valid-row-link' : ''}" data-issue-idx="${idx}"${clickable ? ` onclick="handleDeckValidationClick(${idx})"` : ''}>
-      <span style="flex-shrink:0;color:${i.severity === 'error' ? 'var(--red)' : 'var(--gold)'}">${i.severity === 'error' ? '✕' : '⚠'}</span>
+      <span class="deck-valid-row-icon" style="color:${i.severity === 'error' ? 'var(--red)' : 'var(--gold)'}">${_deckValidIconSvg(i.severity === 'error' ? 'error' : 'warn')}</span>
       <span>${escapeHtml(i.msg)}${hint}</span>
     </div>`;
   }).join('');
 
   badge.innerHTML = `
-    <span class="deck-valid-circle ${circleClass}" onclick="toggleDeckValidTooltip()" title="Click to view issues">${circleIcon}</span>
+    <span class="deck-valid-circle ${circleClass}" role="button" tabindex="0" onclick="toggleDeckValidTooltip()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleDeckValidTooltip()}" title="${_validIssueSummary(errors.length, warnings.length)} — click to view" aria-label="${_validIssueSummary(errors.length, warnings.length)}">${circleIcon}</span>
     <div class="deck-valid-tooltip">${rows}</div>`;
 }
 
@@ -2247,7 +2256,7 @@ function renderDeckSideboardEnabledBtn() {
   if (!btn) return;
   const deck = getActiveDeck();
   const on = !!(deck && _deckMatchSideboardEnabled(deck));
-  btn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><rect x="2" y="3" width="12" height="10" rx="1"/><path d="M3 6.5h10M3 9.5h6"/></svg>${on ? ' Sideboard: on' : ' Sideboard'}`;
+  btn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><rect x="2" y="3" width="12" height="10" rx="1"/><path d="M3 6.5h10M3 9.5h6"/></svg>${toggleRowHtml('Sideboard')}`;
   // "On" reads as the Badges button's active state, not teal text on a teal outline.
   btn.style.color = '';
   btn.style.borderColor = '';
@@ -2284,7 +2293,7 @@ function renderDeckGoalSettingBtn() {
   const btn = document.getElementById('settingsDeckGoalBtn');
   if (!btn) return;
   const on = _deckGoalEnabled();
-  btn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.5"/><path d="M8 2v2M8 12v2M2 8h2M12 8h2"/></svg>${on ? ' Deck goal analysis: on' : ' Deck goal analysis: off'}`;
+  btn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.5"/><path d="M8 2v2M8 12v2M2 8h2M12 8h2"/></svg>${toggleRowHtml('Deck goal analysis')}`;
   // Menu rows show "on" as the shared active state, not teal text + outline.
   btn.style.color = '';
   btn.style.borderColor = '';
@@ -2316,7 +2325,7 @@ function renderHybridAddsSettingBtn() {
   const btn = document.getElementById('settingsHybridAddsBtn');
   if (!btn) return;
   const on = _hybridFeatureEnabled();
-  btn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M6 2h4M7 2v4.5L3.5 12a1.5 1.5 0 0 0 1.3 2.2h6.4a1.5 1.5 0 0 0 1.3-2.2L9 6.5V2"/><path d="M5 10.5h6"/></svg>${on ? ' Hybrid adds: on' : ' Hybrid adds: off'}`;
+  btn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M6 2h4M7 2v4.5L3.5 12a1.5 1.5 0 0 0 1.3 2.2h6.4a1.5 1.5 0 0 0 1.3-2.2L9 6.5V2"/><path d="M5 10.5h6"/></svg>${toggleRowHtml('Hybrid adds')}`;
   // Menu rows show "on" as the shared active state, not teal text + outline.
   btn.style.color = '';
   btn.style.borderColor = '';
@@ -2376,7 +2385,7 @@ function renderDeckSwapsSettingBtn() {
   const btn = document.getElementById('settingsDeckSwapsBtn');
   if (!btn) return;
   const on = _deckSwapsEnabled();
-  btn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M2.5 5.5h9"/><path d="M9 3l2.5 2.5L9 8"/><path d="M13.5 10.5h-9"/><path d="M7 8l-2.5 2.5L7 13"/></svg>${on ? ' Adds &amp; Cuts: on' : ' Adds &amp; Cuts: off'}`;
+  btn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M2.5 5.5h9"/><path d="M9 3l2.5 2.5L9 8"/><path d="M13.5 10.5h-9"/><path d="M7 8l-2.5 2.5L7 13"/></svg>${toggleRowHtml('Adds &amp; Cuts')}`;
   // Menu rows show "on" as the shared active state, not teal text + outline.
   btn.style.color = '';
   btn.style.borderColor = '';
@@ -3755,13 +3764,19 @@ async function _purgeCustomTagFromOverrides(tag) {
   }
 }
 
-function removeDeckCustomTag(tag) {
+async function removeDeckCustomTag(tag) {
   if (_isProtectedDeckTag(tag)) {
     showNotif('Scryfall tags cannot be removed');
     return;
   }
   const t = String(tag);
-  if (!confirm(`Delete "${t}" from your tag catalog? It will be removed from all cards.`)) return;
+  const ok = await showConfirmModal({
+    title: 'Delete tag?',
+    body: `<p>Delete <strong>${escapeHtml(t)}</strong> from your tag catalog? It will be removed from every card that has it.</p>`,
+    okLabel: 'Delete tag',
+    okClass: 'btn-danger',
+  });
+  if (!ok) return;
   deckCustomTags = (deckCustomTags || []).filter(x => x !== t);
   normalizeDeckTagPrefs();
   (collection || []).forEach(c => _stripCustomTagFromCard(c, t));
@@ -4098,22 +4113,18 @@ function _deckImage(d) {
 }
 
 function _deckGridCard(d, isShared) {
-  // The colour pips, colour-combo name, validity dot and public/shared badges
-  // this used to build all lived in the caption over the art and went with it.
-  // Validity is still surfaced in the deck itself, and sharing state in the
-  // deck's own menu.
+  // Nothing sits over the art — the caption is a plate *under* it. The old
+  // caption covered the bottom third of the commander's art; with none at all,
+  // decks were identifiable only by their art (and a deck with no commander only
+  // by a grey box), so the name, format and colours come back beneath the image.
   const img = _deckImage(d);
-  // Nothing sits over the art. The caption block — name, format, commander,
-  // colour identity and badges — restated what the commander's own art already
-  // says, and covered the bottom third of it to do so. The card is the tile.
-  //
-  // With no visible caption the name still has to be reachable, so it is the
-  // tile's accessible name and its hover title; a deck with no commander art
-  // keeps the name-only placeholder, which is all that identifies it.
   const label = `${d.name}${d.format ? ' — ' + d.format : ''}${d.commander ? ' · ' + d.commander : ''}`
     + (isShared && d.ownerEmail ? ' · ' + d.ownerEmail : '');
+  const colors = (d.commanderColorIdentity && d.commanderColorIdentity.length) ? d.commanderColorIdentity : (d.colors || []);
+  const pips = colors.length ? colorPips(colors) : '';
+  const meta = [d.format || '', isShared && d.ownerEmail ? d.ownerEmail : ''].filter(Boolean).map(escapeHtml).join(' · ');
   return `
-  <div class="browse-deck-card" role="button" tabindex="0" data-deck-id="${d.id}"
+  <div class="browse-deck-card deck-tile--captioned" role="button" tabindex="0" data-deck-id="${d.id}"
     title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}"
     onclick="selectDeck('${d.id}')"
     ${isShared ? '' : `onpointerdown="_deckOrderPointerDown(event,'${d.id}')"`}
@@ -4121,7 +4132,11 @@ function _deckGridCard(d, isShared) {
     <div class="browse-deck-img">
       ${img
         ? `<img src="${escapeHtml(img)}" alt="" draggable="false" style="width:100%;height:100%;object-fit:cover;object-position:center top">`
-        : `<div class="deck-grid-placeholder" style="width:100%;height:100%;background:var(--bg4)">${escapeHtml(d.name)}</div>`}
+        : `<div class="deck-grid-placeholder" style="width:100%;height:100%;background:var(--bg4)"></div>`}
+    </div>
+    <div class="deck-tile-caption">
+      <div class="deck-tile-name">${escapeHtml(d.name)}</div>
+      <div class="deck-tile-meta"><span class="deck-tile-meta-text">${meta}</span>${pips ? `<span class="deck-tile-pips">${pips}</span>` : ''}</div>
     </div>
   </div>`;
 }
@@ -4338,6 +4353,20 @@ function renderDeckSidebar() {
       </button>${_sharedDecksCollapsed() ? '' : sharedItems}` : '');
 }
 
+/** The deck header's back control: Browse for someone else's deck opened from
+ *  there, the deck list otherwise. */
+function goBackFromDeckDetail() {
+  const toBrowse = typeof activeDeckIsPublicView === 'function' && activeDeckIsPublicView();
+  closeDeckDetail();
+  if (toBrowse && typeof showTab === 'function') showTab('browse');
+}
+
+function _syncDeckBackLabel() {
+  const el = document.getElementById('deckBackLabel');
+  if (!el) return;
+  el.textContent = (typeof activeDeckIsPublicView === 'function' && activeDeckIsPublicView()) ? 'Browse Decks' : 'Decks';
+}
+
 function closeDeckDetail() {
   activeDeckId = null;
   activeDeckIsShared = false;
@@ -4358,10 +4387,11 @@ function toggleDeckPublic() {
 }
 
 function _applyPublicToggleBtn(btn, isPublic) {
-  btn.innerHTML = isPublic ? `${SVG_GLOBE} Public` : `${SVG_LOCK} Private`;
+  // A switch row: "Private" on its own read as either the state or the action.
+  btn.innerHTML = `${isPublic ? SVG_GLOBE : SVG_LOCK}${toggleRowHtml('Public deck')}`;
   btn.style.color = '';
   btn.classList.toggle('active', !!isPublic);
-  btn.title = isPublic ? 'Visible to all users — click to make private' : 'Only you can see this — click to make public';
+  btn.title = isPublic ? 'Listed in Browse Decks for everyone — click to make private' : 'Only you (and people you share it with) can see this — click to list it in Browse Decks';
 }
 
 // ── Share link ("anyone with the link can view") ─────────────────────────────
@@ -5154,6 +5184,7 @@ function renderActiveDeck() {
   _scheduleDeckMetadataHydrate(deck);
   _scheduleDeckScryfallTagRefresh(deck);
   document.getElementById('activeDeckName').textContent = deck.name;
+  _syncDeckBackLabel();
   document.getElementById('activeDeckFormat').textContent = deck.format;
   const total = deck.cards.reduce((s,c) => s + c.qty, 0);
   const totalValue = _deckPrimaryValue(deck.cards);
@@ -7376,6 +7407,18 @@ async function applyInspectorCardTagAction(card, tag, action, opts = {}) {
         ov.addTags = [...ov.addTags, tag].sort((a, b) => a.localeCompare(b));
       }
     }
+  } else if (nextAction === 'add') {
+    // Assign the tag without touching its tier (drag-to-tag in Default / All tags grouping).
+    ov.removeTags = ov.removeTags.filter(t => normalizeDeckTagName(t).toLowerCase() !== tag.toLowerCase());
+    if (kind === 'my') {
+      if (!_customTagsHas(ov.customTags, tag)) ov.customTags = _dedupeCustomTags([...ov.customTags, tag]);
+    } else {
+      const base = _baseRoleTagsWithoutOverrides(card, oracleId);
+      const onBase = base.some(t => normalizeDeckTagName(t).toLowerCase() === tag.toLowerCase());
+      if (!onBase && !_customTagsHas(ov.addTags, tag)) {
+        ov.addTags = [...ov.addTags, tag].sort((a, b) => a.localeCompare(b));
+      }
+    }
   } else if (nextAction === 'default') {
     _removeOverrideCustomTagTier(ov, tag);
     if (kind === 'my') {
@@ -8468,7 +8511,7 @@ function _stackTile(c, zone = 'main', poolHints = null) {
         ${addBadge}
         ${ownerBadge}
         ${canEditTile ? `<button class="stack-remove" draggable="false" data-uid="${dragKey}" data-zone="${isPlannedAdd ? 'add' : zone}" title="Remove">✕</button>
-        <button class="stack-version" draggable="false" title="Change printing">⟳</button>` : ''}
+        <button class="stack-version" draggable="false" title="Change printing" aria-label="Change printing"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:11px;height:11px"><path d="M13 8a5 5 0 0 1-8.6 3.5"/><path d="M3 8a5 5 0 0 1 8.6-3.5"/><path d="M11.6 1.8v2.7H8.9"/><path d="M4.4 14.2v-2.7h2.7"/></svg></button>` : ''}
         ${swapBtns}
       </div>
       <div class="stack-name" style="${notOwned ? 'color:var(--text3);opacity:0.6' : ''}">${escapeHtml(c.name)}</div>
@@ -8781,6 +8824,71 @@ function _deckApplySearchDrop(addKey, dropZone) {
   else if (dropZone === 'add') owned ? addToAdds(id) : addScryfallCardToAdds(id);
 }
 
+// ── Drag a mainboard card onto a tag group to tag it ───────────────────────
+// While grouped by tags, dropping a card on another tag group gives it that
+// group's tag at the tier being viewed: Primary → primary, Secondary → secondary,
+// Default → the default tag forced on, All → the tag assigned as-is. Additive:
+// the card keeps the tags it already had (so it may now show in both groups).
+
+function _deckTagDropEnabled(fromZone) {
+  if (fromZone !== 'main') return false;
+  if (!_isTagGroupByMode(deckGroupBy)) return false;
+  // A collaborator's deck carries the owner's tags; that path goes through the tag picker.
+  if (activeDeckIsShared) return false;
+  if (typeof canEditActiveDeck === 'function' && !canEditActiveDeck()) return false;
+  return true;
+}
+
+/** Tag group name an element sits in — stack group (grid) or the nearest group head above a row (list). */
+function _deckTagGroupNameAt(el) {
+  if (!el?.closest) return '';
+  if (el.closest('.deck-extra-zone-section')) return '';
+  const grp = el.closest('.deck-stack-group[data-stack-group]');
+  if (grp) return _deckStackGroupNameFromEl(grp);
+  const head = el.closest('.deck-list-group-head--main[data-stack-group]');
+  if (head) return _deckStackGroupNameFromEl(head);
+  const row = el.closest('.deck-card-row');
+  if (!row) return '';
+  for (let p = row.previousElementSibling; p; p = p.previousElementSibling) {
+    if (p.matches('.deck-list-group-head--main[data-stack-group]')) return _deckStackGroupNameFromEl(p);
+  }
+  return '';
+}
+
+function _deckTagDropTarget(st, under) {
+  if (!st || !_deckTagDropEnabled(st.zone)) return null;
+  const tag = _deckTagGroupNameAt(under);
+  if (!tag || tag === 'Commander' || _isDeckTagLeftoverLabel(tag)) return null;
+  if (tag === st.fromTagGroup) return null;
+  return tag;
+}
+
+function _deckTagGroupHighlightEl(root, tag) {
+  if (!root) return null;
+  const attr = CSS.escape(_deckStackGroupAttr(tag));
+  return root.querySelector(`.deck-stack-group[data-stack-group="${attr}"]:not(.deck-stack-group--backplate)`)
+    || root.querySelector(`.deck-list-group-head--main[data-stack-group="${attr}"]`);
+}
+
+async function _deckApplyTagGroupDrop(key, tag) {
+  if (typeof _requireDeckEdit === 'function' && !_requireDeckEdit()) return;
+  const deck = getActiveDeck();
+  if (!deck) return;
+  const card = (deck.cards || []).find(c => _deckCardDragKey(c) === key || c.uid === key);
+  if (!card) return;
+  const mode = deckGroupBy;
+  const label = normalizeDeckTagName(tag);
+  if (!label) return;
+  const already = _tagsOnCardForGroupTier(card, mode)
+    .some(t => normalizeDeckTagName(t).toLowerCase() === label.toLowerCase());
+  if (already) { showNotif(`${card.name} already has "${label}"`); return; }
+  const kind = _isUserMyTag(label) ? 'my' : 'default';
+  const action = mode === 'tag_primary' ? 'primary' : mode === 'tag_secondary' ? 'secondary' : 'add';
+  await applyInspectorCardTagAction(card, label, action, { kind });
+  const tierNote = action === 'add' ? '' : ` (${action})`;
+  showNotif(`Tagged ${card.name} "${label}"${tierNote}`);
+}
+
 function _deckConsumeSuppressClick() {
   if (!_deckSuppressClick) return false;
   _deckSuppressClick = false;
@@ -8820,6 +8928,7 @@ function _deckZoneCardPointerDown(e) {
     tile,
     key,
     zone: tile.dataset.zone || 'main',
+    fromTagGroup: _deckTagGroupNameAt(tile),
     root,
     startX: e.clientX,
     startY: e.clientY,
@@ -8894,7 +9003,8 @@ function _deckPointerMove(e) {
     st.ghost.style.top = `${e.clientY - oy}px`;
   }
   const under = document.elementFromPoint(e.clientX, e.clientY);
-  const hl = _deckDropHighlightEl(under, e, st.zone);
+  const tagTarget = _deckTagDropTarget(st, under);
+  const hl = tagTarget ? _deckTagGroupHighlightEl(st.root, tagTarget) : _deckDropHighlightEl(under, e, st.zone);
   _deckSetDropHighlight(st, hl);
   e.preventDefault();
 }
@@ -8922,6 +9032,8 @@ function _deckPointerEnd(e) {
   setTimeout(() => { _deckSuppressClick = false; }, 400);
 
   const under = document.elementFromPoint(e.clientX, e.clientY);
+  const tagTarget = _deckTagDropTarget(st, under);
+  if (tagTarget) { void _deckApplyTagGroupDrop(st.key, tagTarget); return; }
   const dropZone = _deckDropTargetZone(under, e, st.zone);
   _deckApplyZoneDrop({ uid: st.key, zone: st.zone }, dropZone);
 }
@@ -11570,9 +11682,22 @@ function _suggMetaHtml(owned, price) {
 /** Column header for both suggestion lists. Shared so Adds and Cuts cannot drift
  *  apart — only the action column's label differs. */
 function _suggColHeadHtml(actionLabel) {
-  return `<div class="suggest-col-head">
-    <span class="suggest-rank">#</span>
-    <span class="suggest-col-score">Score</span>
+  // Adds are ordered for coverage, not by score alone (engine2/recommender.js:
+  // diversity decay and the coverage / target-gap quotas reorder picks and leave
+  // scores untouched), so a 5.0 can sit above an 18.0. Say so where the numbers are.
+  const isAdd = actionLabel === 'Add';
+  const rankTitle = isAdd
+    ? 'Order — spread across what the deck needs most, so a card filling an open need can rank above a higher score'
+    : 'Rank';
+  const scoreTitle = isAdd
+    ? 'How much this card adds to the deck — tap a score for the breakdown'
+    : 'Contribution to the deck — tap a score for the breakdown';
+  const note = isAdd
+    ? `<div class="suggest-order-note">Ordered to cover the deck's open needs first, so it isn't strictly by score.</div>`
+    : '';
+  return `${note}<div class="suggest-col-head">
+    <span class="suggest-rank" title="${rankTitle}">#</span>
+    <span class="suggest-col-score" title="${scoreTitle}">Score</span>
     <span class="suggest-col-card">Card</span>
     <span class="suggest-col-actions">${escapeHtml(actionLabel)}</span>
   </div>`;
@@ -12771,7 +12896,7 @@ function renderDeckList(deck) {
   const mainListHtml = (Object.entries(groups).filter(([, v]) => v.length > 0).map(([grp, cards]) => {
     const groupTotal = _deckGroupCardCount(cards);
     return `
-    <div class="deck-list-group-head deck-list-group-head--main">${escapeHtml(grp)} (${groupTotal})${groupProjectedHtml(cards, groupTotal)}</div>
+    <div class="deck-list-group-head deck-list-group-head--main" data-stack-group="${_deckStackGroupAttr(grp)}">${escapeHtml(grp)} (${groupTotal})${groupProjectedHtml(cards, groupTotal)}</div>
     ${_deckStackSortCards(cards).map(c => {
       if (c._plannedAdd) {
         const dkAdd = _deckCardDragKey(c).replace(/'/g, "\\'");
@@ -12817,10 +12942,10 @@ function renderDeckList(deck) {
         <span class="deck-card-name">${escapeHtml(c.name)}</span>${gcRowHtml}${ownChipHtml}${rowTagHtml}
         ${_defaultTagBadgeHtml(c)}<span style="display:flex;gap:5px;align-items:center">${sortColorsWUBRG(c.colors).map(col => `<img src="https://svgs.scryfall.io/card-symbols/${col}.svg" class="mana-pip" alt="${col}" title="${col}">`).join('')}</span>
         ${mbRowHtml}${sbRowHtml}${cutRowHtml}
-        <button class="btn btn-ghost btn-sm btn-icon" title="Edit My Tags" onclick="event.stopPropagation();openGlobalTagPickerForCard('${c.uid || c.scryfallId || ''}')">🏷</button>
-        <button class="btn btn-ghost btn-sm btn-icon" title="Change printing" onclick="event.stopPropagation();openVersionPicker('${activeDeckId}','${c.uid || c.scryfallId || ''}','${(c.name || '').replace(/'/g, "\\'")}')">⟳</button>
-        <button class="btn btn-ghost btn-sm" title="Move to maybe board" style="font-size:0.65rem;padding:1px 6px" onclick="event.stopPropagation();moveToSideboard('${c.uid || ''}')">→ MB</button>
-        ${_deckMatchSideboardEnabled(deck) ? `<button class="btn btn-ghost btn-sm" title="Move to sideboard" style="font-size:0.65rem;padding:1px 6px" onclick="event.stopPropagation();moveToMatchSideboard('${c.uid || ''}')">→ SB</button>` : ''}
+        <button class="btn btn-ghost btn-sm btn-icon deck-row-secondary" title="Edit My Tags" aria-label="Edit My Tags" onclick="event.stopPropagation();openGlobalTagPickerForCard('${c.uid || c.scryfallId || ''}')"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:13px;height:13px"><path d="M8.7 2.2H13a.8.8 0 0 1 .8.8v4.3a1 1 0 0 1-.3.7l-5.5 5.5a1 1 0 0 1-1.4 0L2.5 9.4a1 1 0 0 1 0-1.4L8 2.5a1 1 0 0 1 .7-.3z"/><circle cx="10.8" cy="5.2" r="0.9" fill="currentColor" stroke="none"/></svg></button>
+        <button class="btn btn-ghost btn-sm btn-icon deck-row-secondary" title="Change printing" aria-label="Change printing" onclick="event.stopPropagation();openVersionPicker('${activeDeckId}','${c.uid || c.scryfallId || ''}','${(c.name || '').replace(/'/g, "\\'")}')"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:13px;height:13px"><path d="M13 8a5 5 0 0 1-8.6 3.5"/><path d="M3 8a5 5 0 0 1 8.6-3.5"/><path d="M11.6 1.8v2.7H8.9"/><path d="M4.4 14.2v-2.7h2.7"/></svg></button>
+        <button class="btn btn-ghost btn-sm deck-row-secondary" title="Move to maybe board" style="font-size:0.65rem;padding:1px 6px" onclick="event.stopPropagation();moveToSideboard('${c.uid || ''}')">→ MB</button>
+        ${_deckMatchSideboardEnabled(deck) ? `<button class="btn btn-ghost btn-sm deck-row-secondary" title="Move to sideboard" style="font-size:0.65rem;padding:1px 6px" onclick="event.stopPropagation();moveToMatchSideboard('${c.uid || ''}')">→ SB</button>` : ''}
         <div style="display:flex;align-items:center;gap:5px;margin-left:auto" onclick="event.stopPropagation()">
           <button class="btn btn-ghost btn-sm btn-icon" title="Remove one" onclick="adjustDeckCardQtyByUid('${c.uid || ''}',-1)">−</button>
           <span class="deck-list-qty">${c.qty||1}</span>

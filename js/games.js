@@ -368,6 +368,8 @@ function _syncGamesEmptyState() {
   const grid = document.getElementById('gamesGrid');
   if (empty) empty.style.display = games.length ? 'none' : '';
   if (grid) grid.style.display = games.length ? '' : 'none';
+  const bar = document.getElementById('gamesPaneBar');
+  if (bar) bar.style.display = games.length ? '' : 'none';
 }
 
 // Its own folder tab now, so it gets the full width: summary tiles over a
@@ -496,10 +498,46 @@ async function _ngFillPlaygroups() {
   sel.innerHTML = `<option value="">${groups.length ? '— select a playgroup —' : '— no playgroups yet —'}</option>`
     + groups.map(g => `<option value="${g.id}"${Number(g.id) === Number(newGamePlaygroupId) ? ' selected' : ''}>${escapeHtml(g.name || '')}</option>`).join('');
   if (typeof _glassSelectEnsure === 'function') _glassSelectEnsure();
+  _ngSyncPlaygroupGate();
+}
+
+/**
+ * A game is played in a playgroup, so Start Game waits for one — and says so up
+ * front, with a way to make one right here. Before, the whole form could be
+ * filled in only for Start to answer with a toast.
+ */
+function _ngSyncPlaygroupGate() {
+  const groups = Array.isArray(typeof _playgroups !== 'undefined' ? _playgroups : null) ? _playgroups : [];
+  const hint = document.getElementById('newGamePlaygroupHint');
+  const createBtn = document.getElementById('newGameCreatePgBtn');
+  const start = document.getElementById('newGameStartBtn');
+  const chosen = newGamePlaygroupId != null;
+  if (createBtn) createBtn.hidden = groups.length > 0;
+  if (hint) {
+    hint.hidden = chosen;
+    hint.textContent = groups.length
+      ? 'Pick the playgroup this game is played in to start.'
+      : 'Games are recorded in a playgroup — create one to start.';
+  }
+  if (start) {
+    start.disabled = !chosen;
+    start.title = chosen ? '' : (groups.length ? 'Pick a playgroup first' : 'Create a playgroup first');
+  }
+}
+
+async function ngCreatePlaygroupInline() {
+  const before = new Set((Array.isArray(_playgroups) ? _playgroups : []).map(g => Number(g.id)));
+  if (typeof openCreatePlaygroup === 'function') await openCreatePlaygroup();
+  const groups = Array.isArray(_playgroups) ? _playgroups : [];
+  const made = groups.find(g => !before.has(Number(g.id)));
+  if (made) newGamePlaygroupId = Number(made.id);
+  await _ngFillPlaygroups();
+  renderNewGamePlayersList();
 }
 
 function ngSetPlaygroup(v) {
   newGamePlaygroupId = v ? Number(v) : null;
+  _ngSyncPlaygroupGate();
   // Seats whose player is not in the chosen group no longer have a valid pick.
   const members = _ngPlaygroupMembers();
   if (members) {
@@ -766,16 +804,20 @@ function renderNewGamePlayersList() {
           ? `<select onchange="ngpDeckSelect(${i}, this.value)" style="min-width:0;width:100%">${deckOpts}</select>`
           : `<input type="text" value="${escapeHtml(p.deckName || '')}" placeholder="Deck name"
                onchange="ngpDeckTyped(${i}, this.value)" style="min-width:0;width:100%">`}${pendingNote}</div>`
-      : `<input type="text" value="${escapeHtml(p.deckName || '')}" placeholder="Deck (optional)"
-           onchange="ngpDeckTyped(${i}, this.value)" style="min-width:0">`;
+      : p.guest
+        ? `<input type="text" value="${escapeHtml(p.deckName || '')}" placeholder="Deck name (optional)"
+           onchange="ngpDeckTyped(${i}, this.value)" style="min-width:0">`
+        // No player yet: nothing to type a deck for. The field fills in (a list of
+        // their decks, or a name box for a guest) once a player is picked.
+        : `<input type="text" value="" placeholder="Pick a player first" disabled style="min-width:0">`;
 
     return `
     <div class="ng-player-row" style="display:grid;grid-template-columns:${cols};gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)">
       <button type="button" class="ng-seat-swatch" onclick="ngOpenSeatColor(${i}, this)"
         style="--sw:${_seatColors[i]}" title="Player colour" aria-label="Player colour"></button>
       <div class="seat-nudge">
-        <button type="button" class="seat-nudge-btn" onclick="ngpMoveSeat(${i},-1)" ${i === 0 ? 'disabled' : ''} title="Earlier seat" aria-label="Earlier seat">▴</button>
-        <button type="button" class="seat-nudge-btn" onclick="ngpMoveSeat(${i},1)" ${i === lastSeat ? 'disabled' : ''} title="Later seat" aria-label="Later seat">▾</button>
+        <button type="button" class="seat-nudge-btn" onclick="ngpMoveSeat(${i},-1)" ${i === 0 ? 'disabled' : ''} title="Earlier seat" aria-label="Earlier seat"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg></button>
+        <button type="button" class="seat-nudge-btn" onclick="ngpMoveSeat(${i},1)" ${i === lastSeat ? 'disabled' : ''} title="Later seat" aria-label="Later seat"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>
       </div>
       <select onchange="ngpUserSelect(${i}, this.value)" style="min-width:0">
         <option value="" ${!p.userId && !p.guest ? 'selected' : ''}>— select player —</option>
@@ -783,12 +825,13 @@ function renderNewGamePlayersList() {
         ${userOpts}
       </select>
       ${deckCell}
-      <div style="display:flex;align-items:center;gap:4px;justify-content:center" title="Mulligans taken before the game">
+      <div class="ng-mull-cell" style="display:flex;align-items:center;gap:4px;justify-content:center" title="Mulligans taken before the game">
+        <span class="ng-mull-label">Mulligans</span>
         <button type="button" onclick="ngpMull(${i},-1)" class="${mullBtn}" aria-label="Fewer mulligans">−</button>
         <span class="card-detail-qty-value ng-mull-value">${p.mulligans || 0}</span>
         <button type="button" onclick="ngpMull(${i},1)" class="${mullBtn}" aria-label="More mulligans">+</button>
       </div>
-      ${newGamePlayers.length > 2 ? `<button class="btn btn-ghost btn-icon" onclick="removeNewGamePlayer(${i})" style="color:var(--red);padding:3px 5px;font-size:0.85rem">✕</button>` : '<div></div>'}
+      ${newGamePlayers.length > 2 ? `<button class="btn btn-ghost btn-icon" onclick="removeNewGamePlayer(${i})" style="color:var(--red);padding:3px 5px" title="Remove this seat" aria-label="Remove this seat"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="width:13px;height:13px;display:block" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>` : '<div></div>'}
     </div>`;
   }).join('');
 }

@@ -1324,7 +1324,7 @@
     const btn = (typeof document !== 'undefined') ? document.getElementById('settingsDeckThemesBtn') : null;
     if (!btn) return;
     const on = isDeckThemesEnabled();
-    btn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M3 12.5 6.2 4h3.6L13 12.5"/><path d="M4.6 8.8h6.8"/></svg>${on ? ' Deck themes: on' : ' Deck themes: off'}`;
+    btn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0"><path d="M3 12.5 6.2 4h3.6L13 12.5"/><path d="M4.6 8.8h6.8"/></svg>${toggleRowHtml('Deck themes')}`;
     // Menu rows show "on" as the shared active state, not teal text + outline.
     btn.style.color = '';
     btn.style.borderColor = '';

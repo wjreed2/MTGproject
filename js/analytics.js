@@ -28,7 +28,10 @@ function renderColorChart() {
     },
     options: {
       maintainAspectRatio: false,
-      plugins: { legend: { labels: { color: '#9a9488', font: { family: 'Crimson Pro', size: 13 } } } },
+      // The app's UI font (the glass font when glass mode is on), not the serif
+      // Crimson Pro the base theme once used — the legend was the only serif text
+      // left on the page.
+      plugins: { legend: { labels: { color: getComputedStyle(document.body).getPropertyValue('--text2').trim() || '#9a9488', font: { family: getComputedStyle(document.body).fontFamily, size: 12 } } } },
       cutout: '65%'
     }
   });

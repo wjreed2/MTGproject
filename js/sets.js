@@ -1,3 +1,17 @@
+// Line icons for the set star (no ☆/★ glyphs — ruleset §0.3).
+const SET_STAR_OFF_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg>';
+const SET_STAR_ON_SVG = '<svg viewBox="0 0 16 16" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg>';
+
+/** "Released Nov 13, 2026" / "Releases Apr 9, 2027" — not the raw ISO date. */
+function _setReleaseLabel(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+  if (!m) return 'Release date unknown';
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const txt = d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  return (d > today ? 'Releases ' : 'Released ') + txt;
+}
+
 // Set browser tab
 let activeSetCode = localStorage.getItem('mtg_active_set_code') || null;
 
@@ -220,7 +234,7 @@ function renderSets() {
     empty.style.display = 'flex';
     const msgs = {
       owned: '<img src="https://cards.scryfall.io/back.jpg" alt="Magic card back" style="width:44px;border-radius:4px;opacity:0.35;margin-bottom:0.5rem;box-shadow:0 3px 8px rgba(0,0,0,0.4)"><p style="font-size:0.9rem">No cards in your collection yet.<br>Add cards to see their sets here, or switch to <strong>All Sets</strong>.</p>',
-      starred: '<p style="font-size:1.5rem;margin-bottom:0.5rem">☆</p><p style="font-size:0.9rem">No starred sets yet.<br>Switch to <strong>All Sets</strong> and star the ones you collect.</p>',
+      starred: '<p class="sets-empty-star">' + SET_STAR_OFF_SVG + '</p><p style="font-size:0.9rem">No starred sets yet.<br>Switch to <strong>All Sets</strong> and star the ones you collect.</p>',
       all: '<p style="font-size:0.9rem">No sets found.</p>',
     };
     empty.innerHTML = `<div style="text-align:center;padding:3rem;color:var(--text3)">${msgs[setsViewMode] || msgs.all}</div>`;
@@ -237,7 +251,7 @@ function renderSets() {
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
         ${_setIconMarkup(s.icon_svg_uri)}
         <div class="set-name" style="flex:1"><div class="set-name-inner">${s.name}</div></div>
-        <button type="button" class="set-star${isStarred ? ' is-starred' : ''}" onclick="toggleSetStar('${s.code}',event)" aria-pressed="${isStarred ? 'true' : 'false'}" title="${isStarred?'Unstar':'Star'}">${isStarred ? '★' : '☆'}</button>
+        <button type="button" class="set-star${isStarred ? ' is-starred' : ''}" onclick="toggleSetStar('${s.code}',event)" aria-pressed="${isStarred ? 'true' : 'false'}" title="${isStarred?'Unstar':'Star'}" aria-label="${isStarred?'Unstar set':'Star set'}">${isStarred ? SET_STAR_ON_SVG : SET_STAR_OFF_SVG}</button>
       </div>
       <div class="set-code">${s.code.toUpperCase()} · ${String(s.set_type || '').replace(/_/g, ' ')}</div>
       <div style="display:flex;align-items:center;justify-content:space-between">
@@ -245,7 +259,7 @@ function renderSets() {
         <div class="set-pct">${pct > 0 ? pct + '%' : ''}</div>
       </div>
       <div class="set-progress"><div class="set-progress-fill" style="width:${pct}%"></div></div>
-      <div style="font-size:0.72rem;color:var(--text3)">Release: ${s.released_at || 'Unknown'}</div>
+      <div class="set-release">${_setReleaseLabel(s.released_at)}</div>
     </div>`;
   }).join('');
 }
