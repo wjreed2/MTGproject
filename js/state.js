@@ -859,9 +859,6 @@ async function initApp() {
   document.body.classList.remove('auth-pending');
   if (typeof hideAuthGate === 'function') hideAuthGate();
   currentUser = me;
-  // Tells the head script in index.html that the next load can start the data
-  // requests straight away, alongside the session check (cleared in authMe on 401).
-  try { localStorage.setItem('mtg_boot_prefetch', '1'); } catch (_) {}
   if (typeof refreshAuthUserLabel === 'function') refreshAuthUserLabel(me.email, me.role);
 
   // Resolves at the first paint; restores the saved tab itself (_paintHydratedApp).
