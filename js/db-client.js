@@ -28,37 +28,8 @@ function mtgApiRoot() {
   return 'http://localhost:3001/api';
 }
 
-/**
- * Boot requests started by the inline script in index.html's <head>, before the
- * bundle has downloaded — otherwise the first API call waits on ~1.4 MB of JS
- * it does not need. Each entry is a one-shot Promise<Response|null>, keyed by
- * API path; taking it removes it, so a later call for the same path is a fresh
- * fetch. The whole map is dropped the moment the session check says "signed
- * out" (see authMe), so a response fetched under one cookie can never be read
- * after a login on the same page.
- */
-function _takeEarlyApi(path) {
-  try {
-    const early = typeof window !== 'undefined' ? window.__earlyApi : null;
-    if (!early || !early[path]) return null;
-    const p = early[path];
-    delete early[path];
-    return p;
-  } catch (_) {
-    return null;
-  }
-}
-
 async function apiFetch(path) {
-  let res = null;
-  const early = _takeEarlyApi(path);
-  if (early) {
-    // Anything but a clean 2xx falls through to a normal fetch, which then
-    // reports the failure the usual way.
-    try { res = await early; } catch (_) { res = null; }
-    if (res && !res.ok) res = null;
-  }
-  if (!res) res = await fetch(mtgApiRoot() + path, { credentials: 'include' });
+  const res = await fetch(mtgApiRoot() + path, { credentials: 'include' });
   if (!res.ok) {
     let msg = `GET ${path} → ${res.status}`;
     try {
@@ -139,17 +110,11 @@ async function apiPatchJson(path, body) {
 
 /** @returns {Promise<{id:number,email:string,role?:string,createdAt?:number,lastLoginAt?:number|null,changelogAckAt?:number|null,mobileWelcomeSeenAt?:number|null}|null>} */
 async function authMe() {
-  let res = null;
-  const early = _takeEarlyApi('/auth/me');
-  if (early) { try { res = await early; } catch (_) { res = null; } }
-  if (!res) res = await fetch(mtgApiRoot() + '/auth/me', { credentials: 'include' });
-  if (res.status === 401) {
-    // Signed out: any data requests the head script started were made without
-    // a session. Drop them so a gate login on this page fetches afresh, and
-    // stop the next load from prefetching data it cannot have.
-    try { window.__earlyApi = null; localStorage.removeItem('mtg_boot_prefetch'); } catch (_) {}
-    return null;
-  }
+  const res = await fetch(mtgApiRoot() + '/auth/me', { credentials: 'include' });
+  // Left behind by a boot prefetch that has since been removed; clear it from
+  // devices that still carry it.
+  try { localStorage.removeItem('mtg_boot_prefetch'); } catch (_) {}
+  if (res.status === 401) return null;
   if (!res.ok) throw new Error('Could not verify session');
   return res.json();
 }
