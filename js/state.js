@@ -385,13 +385,18 @@ function _scheduleMissingPriceRefresh() {
  * auth entry point — page-load session restore AND fresh gate logins (which
  * don't reload the page) — and never blocks the first paint.
  */
-function _postPaintSessionRefresh() {
+function _postPaintSessionRefresh(opts) {
   void (async () => {
     const hadUserId = currentUser?.id != null;
-    try {
-      const me = await authMe();
-      if (me) currentUser = me;
-    } catch (_) {}
+    // A page-load boot fetched this profile a moment ago (initApp) — asking
+    // again was a second /auth/me on every single load. Gate logins still
+    // need it: their response carries no id or ack timestamps.
+    if (!(opts && opts.profileFresh && hadUserId)) {
+      try {
+        const me = await authMe();
+        if (me) currentUser = me;
+      } catch (_) {}
+    }
     // Gate logins paint before the profile arrives (the login response has no
     // id): re-render anything user-dependent and stamp the offline snapshot
     // with the real account id so the next boot's ownership check can use it.
@@ -573,7 +578,7 @@ async function loadAppDataAfterAuth(opts) {
       }
       _paintHydratedApp();
       bootSplashDone();
-      _postPaintSessionRefresh();
+      _postPaintSessionRefresh({ profileFresh: !!opts?.profileFresh });
       resyncAppDataFromServer({ reason: 'boot-revalidate', quiet: true, loadPromise })
         .then(ok => {
           if (!ok && _resyncUnreachable && typeof _setOffline === 'function') _setOffline();
@@ -678,7 +683,7 @@ async function loadAppDataAfterAuth(opts) {
 
   _paintHydratedApp();
   bootSplashDone();
-  _postPaintSessionRefresh();
+  _postPaintSessionRefresh({ profileFresh: !!opts?.profileFresh });
 }
 
 async function maybeShowWhatsNewDigest() {
@@ -854,10 +859,13 @@ async function initApp() {
   document.body.classList.remove('auth-pending');
   if (typeof hideAuthGate === 'function') hideAuthGate();
   currentUser = me;
+  // Tells the head script in index.html that the next load can start the data
+  // requests straight away, alongside the session check (cleared in authMe on 401).
+  try { localStorage.setItem('mtg_boot_prefetch', '1'); } catch (_) {}
   if (typeof refreshAuthUserLabel === 'function') refreshAuthUserLabel(me.email, me.role);
 
   // Resolves at the first paint; restores the saved tab itself (_paintHydratedApp).
-  await loadAppDataAfterAuth({ earlyCachePromise });
+  await loadAppDataAfterAuth({ earlyCachePromise, profileFresh: true });
   if (_pendingShareDeckToken) {
     const token = _pendingShareDeckToken;
     _pendingShareDeckToken = null;

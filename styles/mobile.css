@@ -221,9 +221,7 @@
      its title with the open deck's header, which starts hard against the left
      edge and would sit under the button. It pads down by a row instead, and
      its titles go back to the normal margin. */
-  /* The row the button sits in is the detail view's back row: the button on
-     the left, "‹ Decks" / "‹ Sets" beside it, the header starting below. */
-  .tab-content[data-nav-own-row] .detail-back-row { padding-left: 54px; min-height: 38px; }
+  .tab-content[data-nav-own-row] { padding-top: 46px; }
   .tab-content[data-nav-own-row] .page-title { margin-left: 0; }
   .mob-nav-menu {
     position: fixed;
@@ -292,7 +290,7 @@
   }
   body.mob-nav-corner .mob-nav-toggle svg { width: 20px; height: 20px; }
   body.mob-nav-corner .page-title { margin-left: 0; }
-  body.mob-nav-corner .tab-content[data-nav-own-row] .detail-back-row { padding-left: 0; }
+  body.mob-nav-corner .tab-content[data-nav-own-row] { padding-top: 0; }
   body.mob-nav-corner .mob-nav-menu {
     top: auto;
     left: auto;
@@ -531,12 +529,8 @@
     column-gap: 6px !important;
     row-gap: 4px;
     position: relative;
+    z-index: 40;
   }
-  /* One above .deck-back-row (40), which follows it in the DOM: at equal
-     z-index the later row paints over the ✗ and ⓘ popovers hanging down out
-     of this bar, so the + / tag / ⋮ buttons showed through them. Scoped to
-     match main.css's #tab-decks #deckTopBar, which a bare id can't outrank. */
-  #tab-decks #deckTopBar { z-index: 41; }
   /* Header buttons only. The options dropdown is a descendant of #deckTopBar, so
      an unscoped .btn rule here also flattened all 13 of its rows to 0 vertical
      padding — 17px tall against desktop's 29px. Everything else about the menu
@@ -619,15 +613,6 @@
      instead and spans the header's full width, which is on-screen either way. */
   #tab-decks #deckInfoBadge { position: static; }
   #tab-decks #deckInfoBadge .deck-info-tooltip {
-    left: 0;
-    right: 0;
-    min-width: 0;
-    max-width: none;
-  }
-  /* The ✗/⚠ issues popover has the same problem (its 280px min-width ran off the
-     right edge beside a long name), so it gets the same full-width treatment. */
-  #tab-decks #deckValidBadge { position: static; }
-  #tab-decks #deckValidBadge .deck-valid-tooltip {
     left: 0;
     right: 0;
     min-width: 0;
