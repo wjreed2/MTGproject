@@ -301,6 +301,7 @@ function showTab(t, opts) {
   document.querySelectorAll('.mob-nav-item').forEach(el => el.classList.remove('active'));
   document.getElementById('tab-' + t).classList.add('active');
   localStorage.setItem('mtg_active_tab', t);
+  if (typeof _syncDeckAddressBar === 'function') _syncDeckAddressBar();
   const sidebarItem = document.querySelector(`.sidebar-item[onclick*="'${t}'"]`);
   if (sidebarItem) sidebarItem.classList.add('active');
   else if (typeof event !== 'undefined' && event?.currentTarget) event.currentTarget.classList.add('active');

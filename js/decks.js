@@ -4060,6 +4060,7 @@ async function openTagSettingsForCardRef(cardRef) {
 
 function renderDecks() {
   _applyDeckCardSize();
+  // Runs after the active-deck check below too; cheap when nothing changed.
   _syncArchStackedSizeSlider();
   const topNewDeckBtn = document.getElementById('newDeckTopBtn');
   if (activeDeckId) {
@@ -4070,6 +4071,7 @@ function renderDecks() {
       localStorage.removeItem('mtg_active_deck_id');
     }
   }
+  _syncDeckAddressBar();
   ensureDefaultDeckRoleTags();
   let roleTagChanged = false;
   // Tags are read by the open deck's list, groupings and badges — never by the
@@ -4383,6 +4385,44 @@ function _applyPublicToggleBtn(btn, isPublic) {
 // ── Share link ("anyone with the link can view") ─────────────────────────────
 function _deckShareUrl(token) { return location.origin + '/d/' + token; }
 
+// While a deck is open, the address bar holds its share link (/d/<token>), so the
+// URL can be pasted straight into other apps (the tabletop imports a deck from it).
+// Opening one of your own decks makes its link the first time; a link the owner
+// disabled is never re-made here (the server refuses `auto` then, too). Leaving
+// the deck, or the Decks tab, puts the address back to '/'.
+const _deckLinkAutoTried = new Set();
+
+function _syncDeckAddressBar() {
+  try {
+    if (document.body.classList.contains('public-view-mode')) return;
+    const path = location.pathname;
+    if (path !== '/' && !/^\/d\/[^/]+$/.test(path)) return;
+    const onDecks = typeof _currentShowTabId === 'function' ? _currentShowTabId() === 'decks' : true;
+    const deck = onDecks && activeDeckId ? getActiveDeck() : null;
+    let want = '/';
+    if (deck && deck.shareToken) {
+      want = '/d/' + encodeURIComponent(deck.shareToken);
+    } else if (deck && !activeDeckIsShared && !_deckLinkAutoTried.has(deck.id)) {
+      _deckLinkAutoTried.add(deck.id);
+      void _autoCreateDeckLink(deck);
+    }
+    if (path !== want) history.replaceState(history.state, '', want + location.search + location.hash);
+  } catch (_) {}
+}
+
+async function _autoCreateDeckLink(deck) {
+  try {
+    const r = await apiPostJson('/decks/' + deck.id + '/share-link', { auto: true });
+    if (r && r.token) {
+      deck.shareToken = r.token;
+      if (activeDeckId === deck.id) _syncDeckAddressBar();
+    }
+  } catch (_) {
+    // Not on the server yet (a deck made a moment ago) or offline: try again on a later open.
+    setTimeout(() => _deckLinkAutoTried.delete(deck.id), 30000);
+  }
+}
+
 function _syncDeckShareLinkBtn(deck) {
   const btn = document.getElementById('deckShareLinkBtn');
   if (!btn) return;
@@ -4443,6 +4483,7 @@ async function enableDeckShareLink(regenerate = false) {
     deck.shareToken = r.token;
     _renderDeckShareLinkBody();
     _syncDeckShareLinkBtn(deck);
+    _syncDeckAddressBar();
     if (regenerate) showNotif('New share link created — the old one no longer works');
   } catch (e) {
     showNotif('Could not create link: ' + e.message, true);
@@ -4457,8 +4498,10 @@ async function revokeDeckShareLink() {
   try {
     await apiDelete('/decks/' + deck.id + '/share-link');
     deck.shareToken = null;
+    _deckLinkAutoTried.add(deck.id);
     _renderDeckShareLinkBody();
     _syncDeckShareLinkBtn(deck);
+    _syncDeckAddressBar();
     showNotif('Share link disabled');
   } catch (e) {
     showNotif('Could not disable link: ' + e.message, true);
