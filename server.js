@@ -4581,6 +4581,46 @@ app.get('/api/decks/link/:token', async (req, res) => {
   }
 });
 
+// The same shared deck as a plain-text MTGA decklist — NO AUTH (anyone with the link).
+// Other apps import a deck from its /d/<token> link through this (the tabletop's
+// deck import fetches it server-side). Printings are kept as (SET) number.
+const { buildDecklistText } = require(path.join(__dirname, 'lib', 'deck-decklist-text.js'));
+const decklistLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: 'Too many decklist requests — try again shortly',
+});
+app.get('/api/decks/link/:token/decklist', decklistLimiter, async (req, res) => {
+  try {
+    const token = String(req.params.token || '');
+    if (!token) return res.status(404).type('text').send('Not found');
+    const [rows] = await db().query(
+      'SELECT id, data, account_id FROM decks WHERE share_token = ? LIMIT 1',
+      [token]
+    );
+    if (!rows.length) return res.status(404).type('text').send('Deck not found or link disabled');
+    const row = rows[0];
+    const deck = typeof row.data === 'string' ? JSON.parse(row.data) : row.data;
+    const [cardRows] = await db().query(
+      `SELECT dc.card_data FROM deck_cards dc
+       WHERE dc.account_id = ? AND dc.deck_id = ?
+       ORDER BY dc.sort_order ASC`,
+      [row.account_id, row.id]
+    );
+    const cards = cardRows.length
+      ? cardRows.map(r => (typeof r.card_data === 'string' ? JSON.parse(r.card_data) : r.card_data))
+      : (deck.cards || []);
+    res.set('Cache-Control', 'no-store');
+    res.set('X-Deck-Name', encodeURIComponent(String(deck.name || 'Untitled').slice(0, 120)));
+    res.type('text/plain; charset=utf-8').send(buildDecklistText(deck, cards));
+  } catch (e) {
+    console.error(e);
+    res.status(500).type('text').send('Could not build the decklist');
+  }
+});
+
 // Owner: create/return (or regenerate) a deck's share-link token.
 app.post('/api/decks/:id/share-link', requireAuth, async (req, res) => {
   try {
