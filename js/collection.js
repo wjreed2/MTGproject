@@ -2793,7 +2793,7 @@ function _showCardDetailChangePrinting(ctx) {
 }
 
 function _htmlCardDetailChangePrintingBtn() {
-  return `<button type="button" class="btn btn-outline btn-sm" title="Change printing" onclick="openVersionPickerFromCardDetail()">⟳ Printing</button>`;
+  return `<button type="button" class="btn btn-outline btn-sm" title="Change printing" onclick="openVersionPickerFromCardDetail()"><svg class="tf-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8a5 5 0 0 1-8.6 3.5"/><path d="M3 8a5 5 0 0 1 8.6-3.5"/><path d="M11.6 1.8v2.7H8.9"/><path d="M4.4 14.2v-2.7h2.7"/></svg>Printing</button>`;
 }
 
 /**
@@ -2855,10 +2855,10 @@ function _htmlCardDetailPrimaryActionsInner(ctx) {
   // No "+ Add to Collection" anywhere in here: collecting is what Add Cards is
   // for, and an inspector opened from a deck or a set is not a place to acquire.
   return isOwned
-    ? `${inOpenDeck ? '' : `<button class="btn btn-primary btn-sm" title="Add to deck" onclick="addToDeckFromDetail('${actionUid}')">+ Add</button>`}
+    ? `${inOpenDeck ? '' : `<button class="btn btn-primary btn-sm" title="Add one copy to the open deck" onclick="addToDeckFromDetail('${actionUid}')">Add to deck</button>`}
                ${printBtn}
                ${swapBtns}
-               <button class="btn btn-danger btn-sm" onclick="removeFromCollection('${actionUid}')">Remove</button>`
+               <button class="btn btn-danger btn-sm" title="Remove this printing from your collection" onclick="removeFromCollection('${actionUid}')">Remove from collection</button>`
     : `${printBtn}
                ${swapBtns}`;
 }

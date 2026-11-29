@@ -16533,6 +16533,9 @@ body.glass-mode .app-footer a:hover { color: rgb(var(--lgx1)); }
 .deck-valid-row-icon { flex-shrink: 0; display: inline-flex; width: 13px; height: 13px; margin-top: 2px; }
 .deck-valid-row-icon svg { width: 13px; height: 13px; }
 
+#cardDetailModal .card-detail-actions .btn .tf-ic { width: 13px; height: 13px; flex-shrink: 0; }
+#cardDetailModal .card-detail-actions .btn { gap: 5px; }
+
 /* On/off rows (Settings, deck menu): label left, switch right. The switch takes
    its state from the row's .active class, so the row itself stays a plain menu
    row — no highlighted fill for "on" any more. */
