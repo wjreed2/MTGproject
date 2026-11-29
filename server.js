@@ -13632,6 +13632,73 @@ async function start() {
   };
 
   app.use('/js',     express.static(path.join(__dirname, 'js')));
+
+  // Max-quality Brotli for the app shell, compressed once and held in memory.
+  //
+  // compression() only gzips on the fly, and the CDN in front re-compresses at a
+  // low Brotli level for speed: measured live, the bundle went out at 368 kB
+  // where quality 11 gets 296 kB (CSS 71 → 54 kB). Quality 11 is far too slow
+  // per request (seconds for the bundle) but these files only change on deploy,
+  // so each is compressed once in the background — at boot, and again if its
+  // mtime moves (dev rebuilds). Until a copy is ready, or for clients that do
+  // not accept br, the request falls through to express.static untouched.
+  const zlib = require('zlib');
+  const _brCache = new Map(); // abs path → { mtimeMs, buf } | { mtimeMs, pending: true }
+  const _BR_TYPES = { '.js': 'application/javascript; charset=UTF-8', '.css': 'text/css; charset=UTF-8' };
+  const _brotliMax = (input) => new Promise((resolve, reject) => {
+    const buf = Buffer.isBuffer(input) ? input : Buffer.from(input, 'utf8');
+    zlib.brotliCompress(buf, {
+      params: {
+        [zlib.constants.BROTLI_PARAM_QUALITY]: 11,
+        [zlib.constants.BROTLI_PARAM_SIZE_HINT]: buf.length,
+      },
+    }, (err, out) => (err ? reject(err) : resolve(out)));
+  });
+  const _acceptsBr = (req) => /\bbr\b/.test(String(req.headers['accept-encoding'] || ''));
+  const _brWarm = (abs, mtimeMs) => {
+    const cur = _brCache.get(abs);
+    if (cur && cur.mtimeMs === mtimeMs) return;
+    _brCache.set(abs, { mtimeMs, pending: true });
+    fs.promises.readFile(abs)
+      .then(_brotliMax)
+      .then(buf => { if (_brCache.get(abs)?.mtimeMs === mtimeMs) _brCache.set(abs, { mtimeMs, buf }); })
+      .catch(() => { if (_brCache.get(abs)?.mtimeMs === mtimeMs) _brCache.delete(abs); });
+  };
+  const precompressedStatic = (dir) => (req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    if (req.headers.range || !_acceptsBr(req)) return next();
+    // Flat files only — also what keeps a crafted path from leaving `dir`.
+    if (!/^\/[\w.-]+$/.test(req.path)) return next();
+    const type = _BR_TYPES[path.extname(req.path)];
+    if (!type) return next();
+    const abs = path.join(dir, req.path);
+    fs.stat(abs, (err, st) => {
+      if (err || !st.isFile()) return next();
+      const hit = _brCache.get(abs);
+      if (!hit || hit.mtimeMs !== st.mtimeMs || !hit.buf) {
+        _brWarm(abs, st.mtimeMs);
+        return next();
+      }
+      if (!res.getHeader('Cache-Control')) res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      res.setHeader('Content-Type', type);
+      res.setHeader('Content-Encoding', 'br'); // compression() leaves an encoded response alone
+      res.vary('Accept-Encoding');
+      res.send(hit.buf); // sets ETag + answers If-None-Match with a 304
+    });
+  };
+  // Compress everything up front so the first visitors after a deploy get it too.
+  for (const dir of ['dist', 'styles']) {
+    try {
+      for (const name of fs.readdirSync(path.join(__dirname, dir))) {
+        if (!_BR_TYPES[path.extname(name)]) continue;
+        const abs = path.join(__dirname, dir, name);
+        _brWarm(abs, fs.statSync(abs).mtimeMs);
+      }
+    } catch (_) { /* directory missing — nothing to warm */ }
+  }
+  // Self-hosted webfonts (see the @font-face block in index.html). File names
+  // carry the upstream version, so a font update is a new URL.
+  app.use('/fonts', express.static(path.join(__dirname, 'fonts'), { immutable: true, maxAge: '365d' }));
   // Index stamps ?v=SHA on the stylesheet links (serveIndex below) but this mount
   // used serve-static defaults (max-age=0), so both render-blocking stylesheets
   // paid a conditional GET on every single page load. Same treatment as /dist:
@@ -13639,7 +13706,7 @@ async function start() {
   app.use('/styles', (req, res, next) => {
     if (req.query.v) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     next();
-  }, express.static(path.join(__dirname, 'styles'), {
+  }, precompressedStatic(path.join(__dirname, 'styles')), express.static(path.join(__dirname, 'styles'), {
     cacheControl: false,
     setHeaders(res) {
       if (!res.getHeader('Cache-Control')) {
@@ -13655,7 +13722,7 @@ async function start() {
   app.use('/dist', (req, res, next) => {
     if (req.query.v) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     next();
-  }, express.static(path.join(__dirname, 'dist'), {
+  }, precompressedStatic(path.join(__dirname, 'dist')), express.static(path.join(__dirname, 'dist'), {
     cacheControl: false,
     setHeaders(res) {
       if (!res.getHeader('Cache-Control')) {
@@ -13688,6 +13755,7 @@ async function start() {
     catch (_) { return String(Date.now()); }
   };
   let _indexHtmlCache = null;
+  let _indexHtmlBr = null;         // { html, buf } — max-quality Brotli of the memoized HTML
   let _indexCacheVersion = null;   // the _assetVersion the memoized HTML was built with
   const _assetVersion = _deployVersion || _bundleMtime();
   // Prefer the build's minified stylesheet copies (dist/main.css etc.) — but only
@@ -13712,7 +13780,7 @@ async function start() {
     } catch (_) { /* no manifest / unreadable — serve the source */ }
     return `/styles/${name}?v=${sha ? sha.slice(0, 12) : _assetVersion}`;
   };
-  const serveIndex = (res) => {
+  const serveIndex = (req, res) => {
     // Prod pins the version to the deploy sha, so this resolves once and the memo
     // holds for the life of the process. Dev re-stats the bundle each request, so
     // a rebuild yields a new version, which invalidates the memo and re-reads
@@ -13728,16 +13796,26 @@ async function start() {
           .replace('/styles/main.css', _styleHref('main.css'))
           .replace('/styles/mobile.css', _styleHref('mobile.css'));
         _indexCacheVersion = version;
+        const html = _indexHtmlCache;
+        _indexHtmlBr = null;
+        _brotliMax(html)
+          .then(buf => { if (_indexHtmlCache === html) _indexHtmlBr = { html, buf }; })
+          .catch(() => {});
       } catch (_) {
         return res.sendFile(path.join(__dirname, 'index.html'));
       }
     }
     res.set('Cache-Control', 'no-cache');
+    res.vary('Accept-Encoding');
+    if (_indexHtmlBr && _indexHtmlBr.html === _indexHtmlCache && _acceptsBr(req)) {
+      res.set('Content-Encoding', 'br');
+      return res.type('html').send(_indexHtmlBr.buf);
+    }
     res.type('html').send(_indexHtmlCache);
   };
-  app.get('/', (_req, res) => serveIndex(res));
+  app.get('/', (req, res) => serveIndex(req, res));
   // Public deck share links — serve the SPA; the client reads the token and shows a read-only view.
-  app.get('/d/:token', (_req, res) => serveIndex(res));
+  app.get('/d/:token', (req, res) => serveIndex(req, res));
   // Dev harness: verify client(canvas) vs server(sharp) pHash parity for the scanner.
   app.get('/scanner-phash-parity.html', (_req, res) => res.sendFile(path.join(__dirname, 'scanner-phash-parity.html')));
   // Dev/calibration only — Foundation Evaluation Lab (not a user-facing Hybrid mode).

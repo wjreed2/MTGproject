@@ -178,12 +178,11 @@ Use `_glassMenuFit()` (`js/decks.js:2331`) rather than reimplementing.
   Mobile ≤768px: exactly 2 columns, `gap: 8px`.
 - **The live tile component is `.browse-deck-card`** (shared with Browse). The parallel
   `.deck-grid-card` ruleset is dead CSS — never build on it (§9).
-- **Tile:** art slot at `aspect-ratio: 0.715` (MTG card ratio), radius 12px (glass:
-  **16px**), `overflow: hidden`, `1px var(--border)`, `background: var(--bg3)`. The whole
-  tile is one click target — no nested buttons, no kebab menus on tiles.
-- **Deck tiles (`.deck-tile--captioned`) carry a caption plate *under* the art**
-  (2026-11-28): name, then `format · owner` with colour pips at the right. Nothing sits
-  over the art. The over-art scrim recipe below applies to Browse-style tiles only.
+- **Tile:** `aspect-ratio: 0.715` (MTG card ratio), radius 12px (glass: **16px**),
+  `overflow: hidden`, `1px var(--border)`, `background: var(--bg3)`. The whole tile is
+  one click target — no nested buttons, no kebab menus on tiles.
+- **Deck tiles are art only** — no caption over or under the art; the deck name is the
+  tile's accessible name and hover title.
 - **Hover:** `translateY(-6px) scale(1.02)` +
   `0 16px 48px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.35)` ring (glass; gold ring
   is base-mode only).
@@ -303,9 +302,8 @@ Use `_glassMenuFit()` (`js/decks.js:2331`) rather than reimplementing.
   from the `.active` row highlight. Switch rows don't close their menu.
 - **Account-wide toggles live in Settings** (Deck builder section), never in a
   per-deck menu. The deck ⋮ menu holds only actions/state for the open deck.
-- **Detail views get a back row** (`.detail-back-row` + `.detail-back-btn`, chevron +
-  destination name). On phones the menu button shares that row
-  (`data-nav-own-row` panes).
+- **No back buttons on detail views** — deck and set detail are left through the nav
+  pane, not a "‹ Decks" row.
 - **Folder-tab strips that overflow** get an edge fade (`has-more-left/right`, set by
   `syncFolderTabFades()`), and a picked tab scrolls into view.
 - **Destructive actions are named for what they remove** ("Remove from collection",
