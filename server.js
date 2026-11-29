@@ -2415,6 +2415,11 @@ async function ensureNormalizedDeckSchema() {
       await conn.query('ALTER TABLE decks ADD COLUMN share_token VARCHAR(64) NULL');
       try { await conn.query('ALTER TABLE decks ADD UNIQUE INDEX uk_decks_share_token (share_token)'); } catch (_) {}
     }
+    // 1 = the owner disabled the share link on purpose. Opening a deck makes its link
+    // automatically (so the address bar holds a link other apps can import), except then.
+    if (!(await columnExists(conn, 'decks', 'share_link_off'))) {
+      await conn.query('ALTER TABLE decks ADD COLUMN share_link_off TINYINT NOT NULL DEFAULT 0');
+    }
 
     // Deck collaborators table
     await conn.query(`
@@ -4566,7 +4571,9 @@ app.get('/api/decks/link/:token', async (req, res) => {
       : (deck.cards || []);
     await attachPriceLogPricesToDeckCards(cards);
     // Return only a curated, owner-anonymous shape (no email, account_id, or token).
+    // id: signed-in viewers open the deck in the builder (read-only), which keys on it.
     res.json({
+      id: row.id,
       name: deck.name || 'Untitled',
       format: deck.format || '',
       commander: deck.commander || null,
@@ -4627,16 +4634,20 @@ app.post('/api/decks/:id/share-link', requireAuth, async (req, res) => {
     const accountId = req.accountId;
     const deckId = String(req.params.id || '');
     const regenerate = !!(req.body && req.body.regenerate);
+    // auto: the deck was opened (its link goes in the address bar). Never re-creates
+    // a link its owner disabled; only the Share modal's explicit create does that.
+    const auto = !!(req.body && req.body.auto);
     const [rows] = await db().query(
-      'SELECT share_token FROM decks WHERE account_id = ? AND id = ?',
+      'SELECT share_token, share_link_off FROM decks WHERE account_id = ? AND id = ?',
       [accountId, deckId]
     );
     if (!rows.length) return res.status(404).json({ error: 'Deck not found' });
     let token = rows[0].share_token;
+    if (!token && auto && Number(rows[0].share_link_off)) return res.json({ token: null, off: true });
     if (!token || regenerate) {
       token = crypto.randomBytes(16).toString('base64url');
       await db().query(
-        'UPDATE decks SET share_token = ? WHERE account_id = ? AND id = ?',
+        'UPDATE decks SET share_token = ?, share_link_off = 0 WHERE account_id = ? AND id = ?',
         [token, accountId, deckId]
       );
     }
@@ -4653,7 +4664,7 @@ app.delete('/api/decks/:id/share-link', requireAuth, async (req, res) => {
     const accountId = req.accountId;
     const deckId = String(req.params.id || '');
     const [r] = await db().query(
-      'UPDATE decks SET share_token = NULL WHERE account_id = ? AND id = ?',
+      'UPDATE decks SET share_token = NULL, share_link_off = 1 WHERE account_id = ? AND id = ?',
       [accountId, deckId]
     );
     if (!r.affectedRows) return res.status(404).json({ error: 'Deck not found' });
