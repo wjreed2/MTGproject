@@ -195,11 +195,7 @@ function _placeMobNavToggle(tab) {
   const min = 6;
   let top;
   if (pane.hasAttribute('data-nav-own-row')) {
-    // Centre on the detail view's back row, which the button shares.
-    const back = [...pane.querySelectorAll('.detail-back-row')].find(r => r.offsetParent !== null)?.getBoundingClientRect();
-    top = back && back.height > 0
-      ? Math.round(back.top + back.height / 2 - size / 2)
-      : Math.round(pane.getBoundingClientRect().top - 4);
+    top = Math.round(pane.getBoundingClientRect().top - 4);
   } else {
     const r = [...pane.querySelectorAll('.page-title')].find(t => t.offsetParent !== null)?.getBoundingClientRect();
     if (!r || r.height <= 0) return;
@@ -391,6 +387,8 @@ function bootSplashShow(msg) {
 }
 
 function bootSplashDone() {
+  // Lets the page footer back into layout (see body.boot-pending in index.html).
+  try { document.body.classList.remove('boot-pending'); } catch (_) {}
   const s = document.getElementById('bootSplash');
   if (!s || s.style.display === 'none') return;
   s.style.opacity = '0';

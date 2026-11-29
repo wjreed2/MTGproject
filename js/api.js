@@ -617,26 +617,47 @@ function _pricesAtCacheHas(scryfallId, date) {
   return _pricesAtCache.has(`${date}|${String(scryfallId || '').toLowerCase()}`);
 }
 
+/** `${date}|${scryfallId}` → the in-flight fetch that will fill its cache entry. */
+const _pricesAtInflight = new Map();
+
 async function fetchPricesAt(scryfallIds, date) {
   const ids = [...new Set((scryfallIds || []).map(id => String(id || '').toLowerCase()).filter(Boolean))];
   if (!ids.length || !date) return new Map();
-  const need = ids.filter(id => !_pricesAtCache.has(`${date}|${id}`));
-  if (need.length) {
-    try {
-      for (let i = 0; i < need.length; i += _PRICES_AT_FETCH_CHUNK) {
-        const chunk = need.slice(i, i + _PRICES_AT_FETCH_CHUNK);
-        const data = await apiPostJson('/cards/prices-at', { scryfallIds: chunk, date });
-        const prices = data?.prices || {};
-        for (const id of chunk) {
-          const rec = prices[id] || null;
-          _pricesAtCacheSet(`${date}|${id}`, rec);
-        }
-      }
-    } catch (_) {
-      for (const id of need) {
-        if (!_pricesAtCache.has(`${date}|${id}`)) _pricesAtCacheSet(`${date}|${id}`, null);
-      }
+  const missing = ids.filter(id => !_pricesAtCache.has(`${date}|${id}`));
+  if (missing.length) {
+    // Two renders asking for the same date at once both used to miss the cache
+    // and both POST the full id list — every boot sent each batch twice. Ids
+    // another call is already fetching are awaited instead of requested again.
+    const waits = new Set();
+    const need = [];
+    for (const id of missing) {
+      const pending = _pricesAtInflight.get(`${date}|${id}`);
+      if (pending) waits.add(pending); else need.push(id);
     }
+    if (need.length) {
+      const job = (async () => {
+        try {
+          for (let i = 0; i < need.length; i += _PRICES_AT_FETCH_CHUNK) {
+            const chunk = need.slice(i, i + _PRICES_AT_FETCH_CHUNK);
+            const data = await apiPostJson('/cards/prices-at', { scryfallIds: chunk, date });
+            const prices = data?.prices || {};
+            for (const id of chunk) {
+              const rec = prices[id] || null;
+              _pricesAtCacheSet(`${date}|${id}`, rec);
+            }
+          }
+        } catch (_) {
+          for (const id of need) {
+            if (!_pricesAtCache.has(`${date}|${id}`)) _pricesAtCacheSet(`${date}|${id}`, null);
+          }
+        } finally {
+          for (const id of need) _pricesAtInflight.delete(`${date}|${id}`);
+        }
+      })();
+      for (const id of need) _pricesAtInflight.set(`${date}|${id}`, job);
+      waits.add(job);
+    }
+    await Promise.all(waits);
   }
   const out = new Map();
   for (const id of ids) {

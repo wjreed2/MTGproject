@@ -16533,22 +16533,6 @@ body.glass-mode .app-footer a:hover { color: rgb(var(--lgx1)); }
 .deck-valid-row-icon { flex-shrink: 0; display: inline-flex; width: 13px; height: 13px; margin-top: 2px; }
 .deck-valid-row-icon svg { width: 13px; height: 13px; }
 
-/* Back control on deck and set detail — the way out was only re-clicking the nav. */
-.detail-back-row {
-  display: flex;
-  align-items: center;
-  margin: -0.35rem 0 0.35rem -8px;
-}
-.detail-back-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 10px 0 6px;
-  color: var(--text2);
-}
-.detail-back-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
-.detail-back-btn:hover { color: var(--text); }
-
 /* Card inspector utility row: each icon carries a one-word caption — five bare
    icons (heart, arrow, bell, star, pin) had to be learned by hovering. */
 .card-detail-utility-btn {
@@ -16570,50 +16554,6 @@ body.glass-mode .app-footer a:hover { color: rgb(var(--lgx1)); }
 .card-detail-utility-btn.active .cdu-label { color: inherit; }
 #cardDetailModal .card-detail-actions .btn .tf-ic { width: 13px; height: 13px; flex-shrink: 0; }
 #cardDetailModal .card-detail-actions .btn { gap: 5px; }
-
-/* Deck tiles: art on top at the card ratio, a caption plate beneath it
-   (name, then format · owner with the colour pips at the right). */
-.browse-deck-card.deck-tile--captioned {
-  aspect-ratio: auto;
-  display: flex;
-  flex-direction: column;
-}
-.deck-tile--captioned .browse-deck-img {
-  height: auto;
-  aspect-ratio: 0.715;
-  flex: 0 0 auto;
-}
-.deck-tile-caption {
-  padding: 8px 10px 9px;
-  border-top: 1px solid var(--border);
-  min-width: 0;
-}
-#tab-decks .deck-tile-name {
-  font-weight: 600;
-  font-size: calc(0.82rem + var(--dl-fs));
-  color: var(--text);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-#tab-decks .deck-tile-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 3px;
-  min-height: 18px;
-  font-size: calc(0.7rem + var(--dl-fs));
-  color: var(--text3);
-}
-.deck-tile-meta-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.deck-tile-pips { display: inline-flex; gap: 3px; flex-shrink: 0; }
-#tab-decks .deck-tile-pips .mana-pip { width: 15px; height: 15px; box-shadow: 0 1px 3px rgba(0,0,0,0.5); border-radius: 50%; }
-body.glass-mode .deck-tile-caption {
-  background: rgba(255,255,255,0.05);
-  border-top-color: rgba(255,255,255,0.13);
-}
-[data-theme="light"] body.glass-mode .deck-tile-caption {
-  background: rgba(255,255,255,0.5);
-  border-top-color: rgba(255,255,255,0.65);
-}
 
 /* On/off rows (Settings, deck menu): label left, switch right. The switch takes
    its state from the row's .active class, so the row itself stays a plain menu

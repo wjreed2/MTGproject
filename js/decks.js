@@ -4113,18 +4113,22 @@ function _deckImage(d) {
 }
 
 function _deckGridCard(d, isShared) {
-  // Nothing sits over the art — the caption is a plate *under* it. The old
-  // caption covered the bottom third of the commander's art; with none at all,
-  // decks were identifiable only by their art (and a deck with no commander only
-  // by a grey box), so the name, format and colours come back beneath the image.
+  // The colour pips, colour-combo name, validity dot and public/shared badges
+  // this used to build all lived in the caption over the art and went with it.
+  // Validity is still surfaced in the deck itself, and sharing state in the
+  // deck's own menu.
   const img = _deckImage(d);
+  // Nothing sits over the art. The caption block — name, format, commander,
+  // colour identity and badges — restated what the commander's own art already
+  // says, and covered the bottom third of it to do so. The card is the tile.
+  //
+  // With no visible caption the name still has to be reachable, so it is the
+  // tile's accessible name and its hover title; a deck with no commander art
+  // keeps the name-only placeholder, which is all that identifies it.
   const label = `${d.name}${d.format ? ' — ' + d.format : ''}${d.commander ? ' · ' + d.commander : ''}`
     + (isShared && d.ownerEmail ? ' · ' + d.ownerEmail : '');
-  const colors = (d.commanderColorIdentity && d.commanderColorIdentity.length) ? d.commanderColorIdentity : (d.colors || []);
-  const pips = colors.length ? colorPips(colors) : '';
-  const meta = [d.format || '', isShared && d.ownerEmail ? d.ownerEmail : ''].filter(Boolean).map(escapeHtml).join(' · ');
   return `
-  <div class="browse-deck-card deck-tile--captioned" role="button" tabindex="0" data-deck-id="${d.id}"
+  <div class="browse-deck-card" role="button" tabindex="0" data-deck-id="${d.id}"
     title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}"
     onclick="selectDeck('${d.id}')"
     ${isShared ? '' : `onpointerdown="_deckOrderPointerDown(event,'${d.id}')"`}
@@ -4132,11 +4136,7 @@ function _deckGridCard(d, isShared) {
     <div class="browse-deck-img">
       ${img
         ? `<img src="${escapeHtml(img)}" alt="" draggable="false" style="width:100%;height:100%;object-fit:cover;object-position:center top">`
-        : `<div class="deck-grid-placeholder" style="width:100%;height:100%;background:var(--bg4)"></div>`}
-    </div>
-    <div class="deck-tile-caption">
-      <div class="deck-tile-name">${escapeHtml(d.name)}</div>
-      <div class="deck-tile-meta"><span class="deck-tile-meta-text">${meta}</span>${pips ? `<span class="deck-tile-pips">${pips}</span>` : ''}</div>
+        : `<div class="deck-grid-placeholder" style="width:100%;height:100%;background:var(--bg4)">${escapeHtml(d.name)}</div>`}
     </div>
   </div>`;
 }
@@ -4351,20 +4351,6 @@ function renderDeckSidebar() {
         <span aria-hidden="true" style="font-size:0.8em;color:var(--text3)">${_sharedDecksCollapsed() ? '▸' : '▾'}</span>
         Shared <span style="color:var(--text3);font-weight:400">(${sharedDecks.length})</span>
       </button>${_sharedDecksCollapsed() ? '' : sharedItems}` : '');
-}
-
-/** The deck header's back control: Browse for someone else's deck opened from
- *  there, the deck list otherwise. */
-function goBackFromDeckDetail() {
-  const toBrowse = typeof activeDeckIsPublicView === 'function' && activeDeckIsPublicView();
-  closeDeckDetail();
-  if (toBrowse && typeof showTab === 'function') showTab('browse');
-}
-
-function _syncDeckBackLabel() {
-  const el = document.getElementById('deckBackLabel');
-  if (!el) return;
-  el.textContent = (typeof activeDeckIsPublicView === 'function' && activeDeckIsPublicView()) ? 'Browse Decks' : 'Decks';
 }
 
 function closeDeckDetail() {
@@ -5184,7 +5170,6 @@ function renderActiveDeck() {
   _scheduleDeckMetadataHydrate(deck);
   _scheduleDeckScryfallTagRefresh(deck);
   document.getElementById('activeDeckName').textContent = deck.name;
-  _syncDeckBackLabel();
   document.getElementById('activeDeckFormat').textContent = deck.format;
   const total = deck.cards.reduce((s,c) => s + c.qty, 0);
   const totalValue = _deckPrimaryValue(deck.cards);
