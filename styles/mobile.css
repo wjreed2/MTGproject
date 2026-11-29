@@ -1002,9 +1002,7 @@
      Remove is pinned right by an auto margin on desktop, which would otherwise
      hold the whole row apart and defeat the centring. */
   #cardDetailModal .card-detail-actions { justify-content: center; }
-  /* The destructive action gets a full-width last row on purpose, rather than
-     wrapping alone into a stray centred one. */
-  #cardDetailModal .card-detail-actions .btn-danger { margin-left: 0; flex: 1 1 100%; justify-content: center; }
+  #cardDetailModal .card-detail-actions .btn-danger { margin-left: 0; }
   /* Counters: the number is the anchor. Each row spans the sheet and its grid
      gets symmetric 1fr gutters either side of the − value + trio, so the value
      lands on the sheet's centre line and the label, steppers and meta are placed

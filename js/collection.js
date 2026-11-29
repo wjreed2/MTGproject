@@ -2793,7 +2793,7 @@ function _showCardDetailChangePrinting(ctx) {
 }
 
 function _htmlCardDetailChangePrintingBtn() {
-  return `<button type="button" class="btn btn-outline btn-sm" title="Change printing" onclick="openVersionPickerFromCardDetail()"><svg class="tf-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8a5 5 0 0 1-8.6 3.5"/><path d="M3 8a5 5 0 0 1 8.6-3.5"/><path d="M11.6 1.8v2.7H8.9"/><path d="M4.4 14.2v-2.7h2.7"/></svg>Printing</button>`;
+  return `<button type="button" class="btn btn-outline btn-sm" title="Change printing" onclick="openVersionPickerFromCardDetail()">⟳ Printing</button>`;
 }
 
 /**
@@ -2855,10 +2855,10 @@ function _htmlCardDetailPrimaryActionsInner(ctx) {
   // No "+ Add to Collection" anywhere in here: collecting is what Add Cards is
   // for, and an inspector opened from a deck or a set is not a place to acquire.
   return isOwned
-    ? `${inOpenDeck ? '' : `<button class="btn btn-primary btn-sm" title="Add one copy to the open deck" onclick="addToDeckFromDetail('${actionUid}')">Add to deck</button>`}
+    ? `${inOpenDeck ? '' : `<button class="btn btn-primary btn-sm" title="Add to deck" onclick="addToDeckFromDetail('${actionUid}')">+ Add</button>`}
                ${printBtn}
                ${swapBtns}
-               <button class="btn btn-danger btn-sm" title="Remove this printing from your collection" onclick="removeFromCollection('${actionUid}')">Remove from collection</button>`
+               <button class="btn btn-danger btn-sm" onclick="removeFromCollection('${actionUid}')">Remove</button>`
     : `${printBtn}
                ${swapBtns}`;
 }
@@ -2979,16 +2979,16 @@ function _htmlCardDetailVendorRows(card) {
 function _htmlCardDetailUtilityIconsInner(ctx) {
   const { card, isOwned, actionUid, uid, isWishlisted } = ctx;
   const icons = [];
-  icons.push(`<button class="btn btn-outline btn-sm card-detail-utility-btn${isWishlisted ? ' active' : ''}" onclick="toggleWishlistFromDetail('${uid}')" title="${isWishlisted ? 'Wishlisted — click to remove' : 'Add to wishlist'}" aria-label="Wishlist"><svg class="tf-ic" viewBox="0 0 16 16" fill="${isWishlisted ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13.5S2.5 10.2 2.5 6.4a3 3 0 0 1 5.5-1.7A3 3 0 0 1 13.5 6.4c0 3.8-5.5 7.1-5.5 7.1z"/></svg><span class="cdu-label">Wishlist</span></button>`);
+  icons.push(`<button class="btn btn-outline btn-sm card-detail-utility-btn${isWishlisted ? ' active' : ''}" onclick="toggleWishlistFromDetail('${uid}')" title="${isWishlisted ? 'Wishlisted — click to remove' : 'Add to wishlist'}" aria-label="Wishlist"><svg class="tf-ic" viewBox="0 0 16 16" fill="${isWishlisted ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13.5S2.5 10.2 2.5 6.4a3 3 0 0 1 5.5-1.7A3 3 0 0 1 13.5 6.4c0 3.8-5.5 7.1-5.5 7.1z"/></svg></button>`);
   // Star and Upgrade write through actionUid into the viewer's own collection, so
   // in a shared view they would act on an id that is not in it. isOwned is true
   // there because ownership is read from the owner's cards (see
   // _cardDetailOwnershipView), which is right for showing counts and wrong for
   // offering edits.
   const canEditThisCard = isOwned && !_cardDetailIsSharedCollection();
-  if (canEditThisCard) icons.push(`<button class="btn btn-outline btn-sm card-detail-utility-btn" onclick="flagUpgradeTargetFromDetail('${actionUid}')" title="Want a better printing, foil, or condition" aria-label="Upgrade"><svg class="tf-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13.5V5"/><path d="M4.5 8 8 4.5 11.5 8"/><path d="M4.5 2.5h7"/></svg><span class="cdu-label">Upgrade</span></button>`);
-  icons.push(`<button class="btn btn-outline btn-sm card-detail-utility-btn" onclick="openPriceWatchModal('${escapeHtml(card.scryfallId || '')}', ${!!card.foil}, ${JSON.stringify(card.name || '').replace(/"/g, '&quot;')})" title="Set price alerts for this card" aria-label="Watch price"><svg class="tf-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6a4 4 0 0 0-8 0c0 4.5-2 5.5-2 5.5h12s-2-1-2-5.5"/><path d="M9.3 13.5a1.5 1.5 0 0 1-2.6 0"/></svg><span class="cdu-label">Alert</span></button>`);
-  if (canEditThisCard) icons.push(`<button type="button" id="cardDetailStarBtn" class="btn btn-outline btn-sm card-detail-utility-btn${card.starred ? ' active' : ''}" data-detail-uid="${actionUid}" onclick="toggleCardStar('${actionUid}',event)" title="${card.starred ? 'Starred — click to unstar' : 'Star this card'}" aria-label="Star"><svg class="tf-ic" viewBox="0 0 16 16" fill="${card.starred ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg><span class="cdu-label">Star</span></button>`);
+  if (canEditThisCard) icons.push(`<button class="btn btn-outline btn-sm card-detail-utility-btn" onclick="flagUpgradeTargetFromDetail('${actionUid}')" title="Want a better printing, foil, or condition" aria-label="Upgrade"><svg class="tf-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13.5V5"/><path d="M4.5 8 8 4.5 11.5 8"/><path d="M4.5 2.5h7"/></svg></button>`);
+  icons.push(`<button class="btn btn-outline btn-sm card-detail-utility-btn" onclick="openPriceWatchModal('${escapeHtml(card.scryfallId || '')}', ${!!card.foil}, ${JSON.stringify(card.name || '').replace(/"/g, '&quot;')})" title="Set price alerts for this card" aria-label="Watch price"><svg class="tf-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6a4 4 0 0 0-8 0c0 4.5-2 5.5-2 5.5h12s-2-1-2-5.5"/><path d="M9.3 13.5a1.5 1.5 0 0 1-2.6 0"/></svg></button>`);
+  if (canEditThisCard) icons.push(`<button type="button" id="cardDetailStarBtn" class="btn btn-outline btn-sm card-detail-utility-btn${card.starred ? ' active' : ''}" data-detail-uid="${actionUid}" onclick="toggleCardStar('${actionUid}',event)" title="${card.starred ? 'Starred — click to unstar' : 'Star this card'}" aria-label="Star"><svg class="tf-ic" viewBox="0 0 16 16" fill="${card.starred ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg></button>`);
   // Pin (was "tag to deck"): dropdown of decks; pinning drops the card on that
   // deck's maybe board and the deck stays ticked in the list.
   const pinData = _cardDetailPinDecks(ctx);
@@ -2996,7 +2996,7 @@ function _htmlCardDetailUtilityIconsInner(ctx) {
     const pinned = pinData.decks.some(d => d.pinned);
     icons.push(`<span class="glass-dd-wrap card-detail-pin-wrap">`
       + `<button type="button" id="cardDetailPinBtn" class="btn btn-outline btn-sm card-detail-utility-btn${pinned ? ' active' : ''}" title="Pin to a deck's maybe board" aria-label="Pin to deck" onclick="event.stopPropagation();toggleCardDetailPinMenu('${actionUid}')">`
-      + `<svg class="tf-ic" viewBox="0 0 16 16" fill="${pinned ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 1.8h4v1.4L8.8 5.4v3.2l2.2 1v1.2H5v-1.2l2.2-1V5.4L6 3.2z"/><line x1="8" y1="11" x2="8" y2="14.6"/></svg><span class="cdu-label">Pin</span></button>`
+      + `<svg class="tf-ic" viewBox="0 0 16 16" fill="${pinned ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 1.8h4v1.4L8.8 5.4v3.2l2.2 1v1.2H5v-1.2l2.2-1V5.4L6 3.2z"/><line x1="8" y1="11" x2="8" y2="14.6"/></svg></button>`
       + `</span>`);
   }
   return icons.join('');

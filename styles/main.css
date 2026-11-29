@@ -16533,28 +16533,6 @@ body.glass-mode .app-footer a:hover { color: rgb(var(--lgx1)); }
 .deck-valid-row-icon { flex-shrink: 0; display: inline-flex; width: 13px; height: 13px; margin-top: 2px; }
 .deck-valid-row-icon svg { width: 13px; height: 13px; }
 
-/* Card inspector utility row: each icon carries a one-word caption — five bare
-   icons (heart, arrow, bell, star, pin) had to be learned by hovering. */
-.card-detail-utility-btn {
-  width: 56px;
-  min-width: 56px;
-  height: auto;
-  min-height: 44px;
-  flex-direction: column;
-  gap: 3px;
-  padding: 5px 0 4px !important;
-}
-.cdu-label {
-  font-size: 0.66rem;
-  line-height: 1;
-  color: var(--text3);
-  letter-spacing: 0.01em;
-}
-.card-detail-utility-btn:hover .cdu-label,
-.card-detail-utility-btn.active .cdu-label { color: inherit; }
-#cardDetailModal .card-detail-actions .btn .tf-ic { width: 13px; height: 13px; flex-shrink: 0; }
-#cardDetailModal .card-detail-actions .btn { gap: 5px; }
-
 /* On/off rows (Settings, deck menu): label left, switch right. The switch takes
    its state from the row's .active class, so the row itself stays a plain menu
    row — no highlighted fill for "on" any more. */
