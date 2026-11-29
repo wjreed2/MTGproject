@@ -5,30 +5,6 @@
 <meta id="viewportMeta" name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="mtg-api-base" content="/api">
 <title>MTG Archive</title>
-<script>
-/* Start the boot API requests NOW, while the bundle is still downloading — the
-   session check (and, for a returning signed-in device, the data load) used to
-   wait for ~1.4 MB of JS to arrive and run first. db-client.js picks these up
-   by path (_takeEarlyApi); each is a one-shot Promise<Response|null>. Only for
-   a same-origin API base, so a native/alternate host keeps its own routing. */
-(function () {
-  try {
-    if (!/^https?:$/.test(location.protocol)) return;
-    var meta = document.querySelector('meta[name="mtg-api-base"]');
-    var base = ((meta && meta.getAttribute('content')) || '').replace(/\/$/, '');
-    if (base.charAt(0) !== '/') return;
-    var early = window.__earlyApi = {};
-    var start = function (p) {
-      early[p] = fetch(base + p, { credentials: 'include' }).catch(function () { return null; });
-    };
-    start('/auth/me');
-    if (localStorage.getItem('mtg_boot_prefetch') === '1') {
-      ['/collection', '/decks', '/games', '/wishlist', '/preferences', '/decks/shared',
-       '/history', '/collection/shared', '/wishlist/shared'].forEach(start);
-    }
-  } catch (_) {}
-})();
-</script>
 <!-- PWA: install to home screen for a fullscreen, no-address-bar experience on mobile/tablet -->
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#0d0904">
