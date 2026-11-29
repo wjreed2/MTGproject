@@ -877,9 +877,19 @@ let _pendingShareDeckToken = null;
 
 /** Open a /d/<token> deck in the builder, read-only, once the app is up. */
 async function _openSharedLinkDeckReadOnly(token) {
+  // Your own deck's link (the address bar holds it while the deck is open, so a
+  // refresh lands here): open the deck itself, editable, not a read-only copy.
+  const own = (Array.isArray(decks) ? decks : []).find(d => d.shareToken === token)
+    || (Array.isArray(sharedDecks) ? sharedDecks : []).find(d => d.shareToken === token && !d.isPublicView);
+  if (own) {
+    if (typeof showTab === 'function') showTab('decks');
+    if (typeof selectDeck === 'function') selectDeck(own.id);
+    return;
+  }
   try {
     const deck = await apiFetch('/decks/link/' + encodeURIComponent(token));
     if (!deck || !deck.id) throw new Error('Deck not available');
+    deck.shareToken = token; // keeps the link in the address bar while it is open
     if (typeof openDeckReadOnly === 'function') {
       openDeckReadOnly(deck, { ownerId: deck.ownerId, ownerEmail: deck.ownerEmail });
     }
