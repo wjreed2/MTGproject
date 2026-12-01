@@ -308,6 +308,8 @@ Use `_glassMenuFit()` (`js/decks.js:2331`) rather than reimplementing.
   `syncFolderTabFades()`), and a picked tab scrolls into view.
 - **Destructive actions are named for what they remove** ("Remove from collection",
   "Clear collection") and live away from creation flows — never inside Import.
+- **The card inspector's icon row under the art is icon-only**: tooltip + aria-label,
+  no captions.
 - **Phone tap targets ≥34px**; if a glyph sits over art, extend the hit area with a
   pseudo-element instead of resizing the box.
 - **Nav labels and page titles match**: Collection, Decks, Sets, Browse Decks,
