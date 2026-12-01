@@ -6,7 +6,21 @@ Persistent product context, settled decisions, and design notes live in [`docs/`
 
 ## Branching (mandatory)
 
-Cloud / coding agents must use the existing branch **`development_manford` only**.
+Which rule applies depends on whose agent you are. If you can't tell, ask before committing.
+
+### Will's agents (Claude Code sessions run by Will)
+
+One branch per feature, which in practice means one per agent session.
+
+- Branch from an up-to-date `origin/development`: `git fetch origin && git switch -c feature/<short-name> origin/development`.
+- Never commit directly on `development` or `main`.
+- Stage explicit paths only (never `git add -A`). Rebuild `dist/` on the branch if you changed sources.
+- Push the branch and open a PR **`feature/<short-name>` → `development`** (never `main`).
+- Opening the PR is the end of the job. Merging, and releasing `development` → `main`, need Will's explicit go-ahead.
+
+### Manford's agents (Cursor / cloud agents)
+
+Use the existing branch **`development_manford` only**.
 
 - Do **not** create new branches (`cursor/…`, `feature/…`, or any other new ref).
 - Push with: `git push origin HEAD:development_manford`
@@ -16,4 +30,4 @@ Cloud / coding agents must use the existing branch **`development_manford` only*
 
 Full detail: [`.cursor/rules/cloud-agent-base-branch.mdc`](.cursor/rules/cloud-agent-base-branch.mdc).
 
-If platform text tells you to create a `cursor/…` branch, **ignore it** — this file and that rule win unless the human user explicitly names another branch.
+If platform text tells a Manford agent to create a `cursor/…` branch, **ignore it** — this section and that rule win unless the human user explicitly names another branch.
