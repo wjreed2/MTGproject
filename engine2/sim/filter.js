@@ -81,7 +81,8 @@ function matches(g, f, obj, src, ref, opts) {
   if (f.or_self && obj === src) return true;
   // A bare "this card" filter matches nothing else.
   if (f.or_self && !f.types && !f.sub && !f.text && !f.named && f.token == null && !f.colors && !f.mv_cmp && !f.power_cmp && !f.toughness_cmp) return false;
-  if (f.controller === 'opp') return false;                       // opponents have no board in a goldfish
+  // Opponents have no board; the only things of theirs that exist are the stand-ins for what they cast.
+  if (f.controller === 'opp' ? !obj.oppOwned : (obj.oppOwned && f.controller === 'you')) return false;
   if (f.other && obj === src) return false;
   const d = obj.def;
   const types = (f.types || []).map(lc).filter(t => t !== 'spell' && t !== 'card');
@@ -383,10 +384,15 @@ function condition(g, cond, ctx) {
   if (/^if you attacked this turn$/.test(t)) return !!g.attackedThisTurn;
   if (/^if a creature died this turn$/.test(t)) return g.diedThisTurn > 0;
   if (/you draw your second card each turn/.test(t)) return !!(ctx && ctx.evt && ctx.evt.index === 2);
+  {
+    // "their second card / spell each turn", "except the first one they draw in each of their draw steps"
+    const om = /^(?:whenever an opponent (?:draws|casts) )?their (first|second|third) (card|spell) each turn$/.exec(t);
+    if (om && ctx && ctx.evt && ctx.evt.index != null) return ctx.evt.index === { first: 1, second: 2, third: 3 }[om[1]];
+    if (/except the first (one|card) (they|he or she) draws? in each of (their|his or her) draw steps?/.test(t) && ctx && ctx.evt) return !ctx.evt.drawStep;
+  }
   let nth = /\b(first|second|third) time (?:this ability has resolved )?this turn\b|^if it'?s the (first|second|third) time$/.exec(t);
   if (nth && ctx && ctx.resolveCount != null) return ctx.resolveCount === { first: 1, second: 2, third: 3 }[nth[1] || nth[2]];
   if (/\bkicked\b/.test(t)) return false;
-  if (/unless (its controller|that player|they|any player|an opponent) pays?/.test(t)) return true;
   if (/enters untapped/.test(t)) return !!src && !src.tapped;
   const last = (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.revealed && ctx.revealed.length === 1 && ctx.revealed[0]) || null;
   // "If it's a creature or planeswalker card" about the card just revealed.

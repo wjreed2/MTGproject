@@ -15,6 +15,7 @@ const { tokenDef, KEYWORDS_MODELLED, KEYWORDS_MOOT } = require('./cards');
 const F = require('./filter');
 const effects = require('./effects');
 const R = require('./rules');
+const { makeOpponent } = require('./opponent');
 
 const START_LIFE = 40, OPPONENTS = 3, MAX_HAND = 7;
 const MAX_PERMANENTS = 4000, MAX_TRIGGERS_PER_FLUSH = 20000;
@@ -24,7 +25,10 @@ const STATIC_MOOT = new Set(['restriction', 'cost_increase', 'reveal', 'look_at'
 
 class Game {
   constructor(deck, opts) {
-    this.opts = Object.assign({ maxTurns: 20, interaction: 'hold', trace: false }, opts);
+    this.opts = Object.assign({ maxTurns: 20, interaction: 'hold', trace: false, opponents: 'typical' }, opts);
+    // Who sits across the table: null = silent goldfish opponents; otherwise a policy (opponent.js).
+    this.opponent = this.opts.opponent !== undefined ? this.opts.opponent : (this.opts.opponents === 'silent' ? null : makeOpponent());
+    this.actingOpp = null; this.thatOpp = null;
     this.rng = this.opts.rng || Math.random;
     this.pilot = this.opts.pilot;
     this.identity = deck.identity || 'C';
@@ -39,7 +43,8 @@ class Game {
       monarch: false, blessing: false, drawnThisTurn: 0 };
     this.diedThisTurn = 0; this.attackedThisTurn = false; this.castNames = new Set();
     this.opps = [];
-    for (let i = 0; i < OPPONENTS; i++) this.opps.push({ i, life: START_LIFE, poison: 0, cmdDmg: 0, library: 99 - 7, dead: false });
+    for (let i = 0; i < OPPONENTS; i++) this.opps.push({ i, life: START_LIFE, poison: 0, cmdDmg: 0, library: 99 - 7, dead: false,
+      hand: 7, lands: 0, mana: 0, creatures: 0, drawnTurn: 0, spellsTurn: 0 });
     // Subtypes and card names this game can talk about (for reading "Forest card", "an Urza's Mine").
     this.knownSubs = new Set(['plains', 'island', 'swamp', 'mountain', 'forest', 'treasure', 'food', 'clue', 'aura', 'equipment', 'vehicle', 'saga']);
     this.knownNames = new Set();
@@ -386,6 +391,37 @@ class Game {
 
   // ── life & winning ────────────────────────────────────────────────────────
   livingOpps() { return this.opps.filter(o => !o.dead); }
+  /** The opponent an effect is about: "that player" when a trigger names one, else the pilot's usual target. */
+  targetOpp() { return this.thatOpp && !this.thatOpp.dead ? this.thatOpp : this.focusOpp(); }
+  /** An opponent draws cards (their draw step, or one of your effects). */
+  oppDraw(opp, n, info) {
+    if (!opp || opp.dead || n <= 0) return;
+    opp.library -= n; this.checkOpp(opp);
+    if (!this.opponent) return;                              // silent opponents: nothing else to see
+    opp.hand += n;
+    for (let i = 0; i < Math.min(n, 60) && !this.over; i++) this.emit('draw', { controller: 'opp', opp, index: ++opp.drawnTurn, drawStep: !!(info && info.drawStep) && i === 0 });
+  }
+  /** Ask an opponent to pay a mana tax. Returns true if they paid. */
+  oppPays(opp, n, info) {
+    if (!this.opponent || !opp || opp.dead) return false;
+    if (!this.opponent.payTax(this, opp, n, info || {})) { this.note(`    opponent ${opp.i + 1} does not pay {${n}}`); return false; }
+    opp.mana -= n;
+    this.note(`    opponent ${opp.i + 1} pays {${n}}`);
+    return true;
+  }
+  /** "Loses life unless they discard": true if they discarded instead. Silent opponents always have a card to spare. */
+  oppDiscardsInstead(opp, cards, life) {
+    if (!this.opponent) return true;
+    if (!this.opponent.discardInstead(this, opp, cards, life)) return false;
+    opp.hand -= cards;
+    this.note(`    opponent ${opp.i + 1} discards ${cards > 1 ? cards + ' cards' : 'a card'} instead`);
+    return true;
+  }
+  // A stand-in object for an opponent's spell or permanent, so "noncreature spell" filters can read it.
+  phantom(type, opp) {
+    const def = tokenDef({ name: "an opponent's " + type, types: type.charAt(0).toUpperCase() + type.slice(1), pt: type === 'creature' ? '2/2' : null });
+    return { id: ++this.uid, def, zone: 'opp', oppOwned: true, opp, isToken: false, tapped: false, counters: null, mods: null };
+  }
   focusOpp() { let best = null; for (const o of this.opps) if (!o.dead && (!best || o.life < best.life)) best = o; return best; }
   damageOpp(opp, n, info) {
     if (!opp || opp.dead || n <= 0) return;
@@ -393,7 +429,7 @@ class Game {
     if (info && info.infect) opp.poison += n; else { opp.life -= n; this.oppLossTurn += n; opp.lostTurn = (opp.lostKey === this.turnKey ? opp.lostTurn : 0) + n; opp.lostKey = this.turnKey; }
     if (info && info.commander) opp.cmdDmg += n;
     this.turnDamage += n;
-    if (!(info && info.infect)) this.emit('lifeloss', { controller: 'opp', amount: n });
+    if (!(info && info.infect)) this.emit('lifeloss', { controller: 'opp', amount: n, opp });
     this.checkOpp(opp);
   }
   checkOpp(opp) {
@@ -446,6 +482,8 @@ class Game {
         else if (tr.event !== event && !(tr.event === 'deals_damage' && event === 'deal_combat_damage')) continue;
         if (tr.controller_scope === 'you' && evt.controller !== 'you') continue;
         if (tr.controller_scope === 'opponent' && evt.controller !== 'opp') continue;
+        // An opponent's draw / spell / permanent only counts for abilities that say so.
+        if (evt.controller === 'opp' && tr.controller_scope !== 'opponent' && tr.controller_scope !== 'any' && tr.controller_scope !== 'each' && !(tr.subject && tr.subject.controller === 'opp')) continue;
         const sub = tr.subject;
         const selfOnly = sub && sub.or_self && !sub.types && !sub.sub && !sub.text && !sub.token && !sub.power_cmp;
         if (!onBf && !(sub && sub.or_self && evt.obj === src) && !(src.zone === 'command' && isEminence(rec))) continue;      // off-battlefield: only "when ~ itself…"
@@ -931,13 +969,40 @@ class Game {
   oppTurn(opp) {
     this.turnKey = 'o' + opp.i + ':' + this.turn;
     this._phase('opp');
+    const ai = this.opponent;
+    this.actingOpp = opp;
+    opp.drawnTurn = 0; opp.spellsTurn = 0; opp.mana = opp.lands;
     this.you.drawnThisTurn = 0; this.diedThisTurn = 0; this.attackedThisTurn = false; this.oppLossTurn = 0; this.tokensThisTurn = 0; this.lifeGainTurn = 0;
-    this.emit('turn_begins', { controller: 'opp' });
-    this.emit('upkeep', { controller: 'opp' });
-    this.emit('draw_step', { controller: 'opp' });
-    opp.library--; this.checkOpp(opp);
-    this.emit('end_step', { controller: 'opp' });
+    this.emit('turn_begins', { controller: 'opp', opp });
+    this.emit('upkeep', { controller: 'opp', opp });
+    this.emit('draw_step', { controller: 'opp', opp });
     this.flush();
+    this.oppDraw(opp, 1, { drawStep: true });
+    this.flush();
+    // A typical opponent's turn: a land most turns, then spells off a normal curve.
+    if (ai && !opp.dead && !this.over) {
+      if (opp.hand > 0 && ai.playsLand(this, opp)) {
+        opp.lands++; opp.mana++; opp.hand--;
+        this.emit('landfall', { controller: 'opp', opp, obj: this.phantom('land', opp) }); this.flush();
+      }
+      for (let guard = 0; guard < 6 && opp.hand > 0 && !opp.dead && !this.over; guard++) {
+        const sp = ai.nextSpell(this, opp);
+        if (!sp) break;
+        opp.mana -= sp.cost; opp.hand--; opp.spellsTurn++;
+        const obj = this.phantom(sp.type, opp);
+        this.emit('cast_spell', { controller: 'opp', opp, obj, index: opp.spellsTurn });
+        if (this.queue.length) this.note(`opponent ${opp.i + 1} casts ${/^[aeiou]/.test(sp.type) ? 'an' : 'a'} ${sp.type} spell`);
+        this.flush();
+        if (sp.type === 'creature' && !this.over) {
+          opp.creatures++;
+          this.emit('etb', { controller: 'opp', opp, obj });
+          if (this.queue.length) this.note(`opponent ${opp.i + 1}'s creature enters`);
+          this.flush();
+        }
+      }
+    }
+    if (!this.over) { this.emit('end_step', { controller: 'opp', opp }); this.flush(); }
+    this.actingOpp = null;
   }
   combatPhase(index) {
     this._phase('combat');
@@ -972,10 +1037,10 @@ class Game {
           dmg = this.modDamage(dmg, o);
           if (toxic && !opp.dead) { opp.poison += parseInt(toxic, 10) || 1; this.checkOpp(opp); }
           if (ch.keywords.has('lifelink')) this.gainLife(dmg);
-          hits.push([o, dmg]);
+          hits.push([o, dmg, opp]);
         }
       }
-      for (const [o, amount] of hits) this.emit('deal_combat_damage', { obj: o, amount });
+      for (const [o, amount, opp] of hits) this.emit('deal_combat_damage', { obj: o, amount, opp });
       this.flush();
     }
     for (const o of this.bf) o.attacking = false;

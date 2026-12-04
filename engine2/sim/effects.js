@@ -6,7 +6,7 @@
 // logged against the card — never approximated in the deck's favour.
 
 const F = require('./filter');
-const { parseProduced } = require('./mana');
+const { parseProduced, parseCost } = require('./mana');
 const { tokenDef } = require('./cards');
 
 const MAX_TOKENS_PER_EFFECT = 1000, MAX_REPEAT = 200;
@@ -28,7 +28,24 @@ function side(e, ctx, dflt) {
     default: return dflt;
   }
 }
-function oppsFor(g, s) { return s === 'opps' || s === 'all' ? g.livingOpps() : s === 'opp1' ? [g.focusOpp()].filter(Boolean) : []; }
+function oppsFor(g, s) { return s === 'opps' || s === 'all' ? g.livingOpps() : s === 'opp1' ? [g.targetOpp()].filter(Boolean) : []; }
+
+// "…unless that player pays {1}" / "that player may pay {2}. If the player doesn't, …": a tax an
+// opponent may pay to stop the effect. Returns { n } (n null when the amount is unreadable) or null.
+const TAX_UNLESS = /unless (?:that player|they|its controller|an opponent|target opponent|that opponent|that spell'?s controller) pays? ((?:\{[^}]+\})+)/i;
+const TAX_MAY = /(?:that player|they|that opponent|the player) may pay ((?:\{[^}]+\})+)\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i;
+function oppTax(g, e, ctx) {
+  const text = (e.text || '') + ' ' + ((e.condition && e.condition.text) || '');
+  const m = TAX_UNLESS.exec(text) || TAX_MAY.exec(text);
+  if (!m) return null;
+  const cost = parseCost(m[1].toUpperCase());
+  let n = cost.generic + cost.pips.length;
+  if (cost.x) {
+    if (!/x is (this creature'?s|its|~'s) power/i.test(text) || !ctx.src) return { n: null };
+    n += cost.x * Math.max(0, g.chars(ctx.src).power);
+  }
+  return { n };
+}
 
 // A single-target op against something only an opponent could own.
 const PHANTOM_OPS = new Set(['destroy', 'exile', 'bounce', 'tuck', 'counter_spell', 'fight', 'gain_control', 'tap']);
@@ -86,12 +103,16 @@ const OPS = {
     // An optional draw is declined rather than decking yourself.
     if ((s === 'you' || s === 'all') && /\bmay\b/i.test(text + ' ' + ((e.condition && e.condition.text) || '') + ' ' + (ctx.abilityText || '')) && g.you.library.length <= n + 3) return false;
     if (s === 'you' || s === 'all') g.draw(n);
-    for (const o of oppsFor(g, s)) { o.library -= n; }
+    for (const o of oppsFor(g, s)) g.oppDraw(o, n);
     return n > 0 && s !== 'none';
   },
   discard(g, e, ctx) {
     const s = side(e, ctx, 'you');
-    if (s !== 'you' && s !== 'all') return false;
+    if (s !== 'you') {                                       // opponents discard: only their hand size is tracked
+      const k = F.quantity(g, e.n, ctx, 1);
+      for (const o of oppsFor(g, s)) o.hand = k == null || !Number.isFinite(k) ? 0 : Math.max(0, o.hand - k);
+      if (s !== 'all') return false;
+    }
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null) { if (/hand/i.test((e.n && e.n.formula) || e.text || '')) n = g.you.hand.length; else return skip(g, ctx, 'discard amount: ' + ((e.n && e.n.formula) || e.text || '')); }
     n = Math.min(n, g.you.hand.length);
@@ -131,13 +152,13 @@ const OPS = {
     if (who === 'each_opponent') hit(g.livingOpps());
     else if (who === 'each_player') { hit(g.livingOpps()); g.loseLife(n); }
     else if (who === 'you' && !f) g.loseLife(n);
-    else if (who === 'target_opponent' || who === 'target_player') hit([g.focusOpp()].filter(Boolean));
+    else if (who === 'target_opponent' || who === 'target_player') hit([g.targetOpp()].filter(Boolean));
     else if (f && (f.types || []).some(t => /creature|planeswalker|permanent|battle/i.test(t)) && !/\bplayer\b|any target/i.test(text)) {
       if (!f.all || f.controller === 'opp') return false;                       // nothing of the opponents' to hit
       for (const o of g.bf.filter(o => F.matches(g, f, o, ctx.src))) { o.damage += n; }
       g.dirty(); g.sba();
       return true;
-    } else hit([g.focusOpp()].filter(Boolean));
+    } else hit([g.targetOpp()].filter(Boolean));
     return n > 0;
   },
   gain_life(g, e, ctx) {
@@ -157,7 +178,10 @@ const OPS = {
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
     const s = side(e, ctx, 'opp1');
     if (s === 'you' || s === 'all') g.loseLife(n);
-    for (const o of oppsFor(g, s)) g.loseLifeOpp(o, n);
+    // "…loses 3 life unless they discard a card": each opponent chooses.
+    const dm = /unless (?:they|that player|he or she) [a-z ,]*?discards? (a|an|one|two|three|\d+) cards?/i.exec(e.text || '');
+    const cards = dm ? ({ a: 1, an: 1, one: 1, two: 2, three: 3 }[dm[1].toLowerCase()] || +dm[1] || 1) : 0;
+    for (const o of oppsFor(g, s)) { if (cards && g.oppDiscardsInstead(o, cards, n)) continue; g.loseLifeOpp(o, n); }
     return n > 0;
   },
   drain(g, e, ctx) {
@@ -583,7 +607,15 @@ function run(g, list, ctx) {
   if (ctx.phantom == null) ctx.phantom = (list || []).some(isPhantom);
   for (const e of list || []) {
     if (g.over) break;
-    if (e.condition) {
+    // A tax an opponent may pay to stop this: let them decide.
+    const tax = oppTax(g, e, ctx);
+    if (tax) {
+      const opp = (ctx.evt && ctx.evt.opp) || null;
+      if (!opp) { g.skip(cardName(ctx), 'opponent may pay to stop this, but no opponent is involved here'); ctx.prevDid = false; continue; }
+      if (tax.n == null) { g.skip(cardName(ctx), 'opponent tax with an unreadable amount: ' + (e.text || e.condition.text || '').slice(0, 70)); ctx.prevDid = false; continue; }
+      if (g.oppPays(opp, tax.n, { kind: ctx.evt.event === 'cast_spell' ? 'cast' : ctx.evt.event === 'draw' ? 'draw' : 'other', src: ctx.src })) { ctx.prevDid = false; continue; }
+    }
+    if (e.condition && !tax) {
       // "Otherwise" is the other arm of the condition just before it.
       const otherwise = /^otherwise\b/i.test(String(e.condition.text || '').trim());
       const r = otherwise ? (ctx.lastCond == null ? null : !ctx.lastCond) : F.condition(g, e.condition, ctx);
@@ -591,6 +623,7 @@ function run(g, list, ctx) {
       if (r === null) { g.skip(cardName(ctx), 'condition: ' + e.condition.text); ctx.prevDid = false; continue; }
       if (!r) { ctx.prevDid = false; continue; }
     }
+    g.thatOpp = (ctx.evt && ctx.evt.opp) || null;
     const fn = OPS[e.op];
     let did = false;
     if (!fn) g.skip(cardName(ctx), `${e.op} not modelled` + (e.text ? ': ' + e.text.slice(0, 80) : ''));

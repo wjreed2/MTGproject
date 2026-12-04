@@ -132,7 +132,7 @@ details > summary { cursor: pointer; color: var(--accent); font-weight: 500; }
   if (!D || !D.decks || !D.decks.length) { $('detail').innerHTML = '<div class="panel section"><p>No review data found. Run <code>node scripts/sim-review.js</code> to build it.</p></div>'; return; }
 
   var decks = D.decks.slice().sort(function (a, b) { return (a.median == null ? 99 : a.median) - (b.median == null ? 99 : b.median) || b.winRate - a.winRate; });
-  $('lede').textContent = decks.length + ' deck' + (decks.length === 1 ? '' : 's') + ', ' + D.games.toLocaleString() + ' simulated games each, up to ' + D.maxTurns + ' turns. Built ' + D.generated + '. Interaction cards are ' + (D.interaction === 'fire' ? 'cast into imaginary targets when that triggers something.' : 'held as dead cards (strict goldfish).');
+  $('lede').textContent = decks.length + ' deck' + (decks.length === 1 ? '' : 's') + ', ' + D.games.toLocaleString() + ' simulated games each, up to ' + D.maxTurns + ' turns. Built ' + D.generated + '. Interaction cards are ' + (D.interaction === 'fire' ? 'cast into imaginary targets when that triggers something.' : 'held as dead cards (strict goldfish).') + (D.opponents === 'silent' ? ' Opponents do nothing.' : ' Opponents take ordinary turns and choose whether to pay your taxes; they do not attack, block or remove anything.');
   var medianText = function (d) { return d.median == null ? 'no clock' : 'turn ' + d.median; };
 
   $('deckList').innerHTML = decks.map(function (d) {

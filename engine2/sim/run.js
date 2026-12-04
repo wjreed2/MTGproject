@@ -61,7 +61,7 @@ function planLinks(fixture) {
 }
 
 function playOne(deck, opts, seed, trace) {
-  const g = new Game(deck, { rng: mulberry32(seed), pilot: opts.pilot, maxTurns: opts.maxTurns, interaction: opts.interaction, trace });
+  const g = new Game(deck, { rng: mulberry32(seed), pilot: opts.pilot, maxTurns: opts.maxTurns, interaction: opts.interaction, opponents: opts.opponents, opponent: opts.opponent, trace });
   g.play();
   return g;
 }
@@ -73,7 +73,7 @@ const pctile = (sorted, p) => (sorted.length ? sorted[Math.min(sorted.length - 1
  * the list of card parts the kernel could not execute.
  */
 function simulate(fixture, options) {
-  const o = Object.assign({ games: 1000, seed: 1, maxTurns: 20, interaction: 'hold', usePlan: true }, options);
+  const o = Object.assign({ games: 1000, seed: 1, maxTurns: 20, interaction: 'hold', opponents: 'typical', usePlan: true }, options);
   const deck = loadDeck(fixture);
   const plan = o.usePlan ? planLinks(fixture) : { links: null };
   o.pilot = o.pilot || makePilot({ interaction: o.interaction, planLinks: plan.links });
@@ -117,7 +117,7 @@ function simulate(fixture, options) {
   }
   const cardSkips = [...skips].filter(([n]) => deckNames.has(n) || deckNames.has(n.replace(/ token$/, '')));
   return {
-    deck: fixture.name, commander: fixture.commander, games: o.games, seed: o.seed, maxTurns: o.maxTurns, interaction: o.interaction,
+    deck: fixture.name, commander: fixture.commander, games: o.games, seed: o.seed, maxTurns: o.maxTurns, interaction: o.interaction, opponents: o.opponents,
     wins: winTurns.length, winRate: winTurns.length / o.games, losses,
     median: pctile(winTurns, 0.5), p25: pctile(winTurns, 0.25), p75: pctile(winTurns, 0.75),
     fastest: winTurns[0] || null, mean: winTurns.length ? winTurns.reduce((s, x) => s + x, 0) / winTurns.length : null,
@@ -142,7 +142,7 @@ function simulate(fixture, options) {
 
 /** Play one game with the play-by-play log on. */
 function traceGame(fixture, options) {
-  const o = Object.assign({ seed: 1, maxTurns: 20, interaction: 'hold', usePlan: true }, options);
+  const o = Object.assign({ seed: 1, maxTurns: 20, interaction: 'hold', opponents: 'typical', usePlan: true }, options);
   const deck = loadDeck(fixture);
   const plan = o.usePlan ? planLinks(fixture) : { links: null };
   o.pilot = o.pilot || makePilot({ interaction: o.interaction, planLinks: plan.links });
@@ -165,7 +165,7 @@ function compress(lines) {
 function formatReport(r) {
   const L = [];
   const pct = x => (x * 100).toFixed(0).padStart(3) + '%';
-  L.push(`${r.deck}  —  ${r.games} goldfish games (seed ${r.seed}, interaction: ${r.interaction}, ${r.ms} ms)`);
+  L.push(`${r.deck}  —  ${r.games} goldfish games (seed ${r.seed}, interaction: ${r.interaction}, opponents: ${r.opponents}, ${r.ms} ms)`);
   if (r.plan.direction) L.push(`plan: ${r.plan.direction}${r.plan.commanderCentric ? ' (commander-led)' : ''}`);
   L.push('');
   if (!r.wins) L.push(`No game was won within ${r.maxTurns} turns — this deck has no goldfish clock the simulator can see.`);

@@ -6,7 +6,7 @@
 
 A rules kernel that plays a Commander deck by itself, many times, and reports **on which turn it wins**. It runs the deck from engine2 CardIR (`card_semantics.ir_json`) alone: there is no per-card code. This is the first step of the simulator described in [engine2-plan.md](./engine2-plan.md) §8.
 
-The game it plays is a *goldfish*: one player against three opponents who start at 40 life and do nothing. Opponents have life, poison, commander damage and a library count, but no hand and no board.
+The game it plays is close to a *goldfish*: one player against three opponents who start at 40 life and never attack, block or interact. They do take ordinary turns and make the choices your cards put to them (see [Opponents](#opponents)). Opponents have life, poison, commander damage, a library count, a hand size and a land count, but no actual cards.
 
 ## The one rule that matters
 
@@ -25,10 +25,11 @@ So a turn count is a *floor on what the kernel could see*, and the skip list tel
 | `engine2/sim/game.js` | Zones, turn structure, casting, triggers, state-based actions, combat, win/loss |
 | `engine2/sim/effects.js` | One executor per effect op, plus a value estimate the pilot uses |
 | `engine2/sim/pilot.js` | Every decision: mulligans, what to cast, attacks, choices |
+| `engine2/sim/opponent.js` | The opponents' decisions: land drops, what they cast, whether to pay a tax, discard or lose life |
 | `engine2/sim/run.js` | Monte Carlo runner, single-game trace, text report |
 | `engine2/sim/fixtures/*.json` | Three deck snapshots (Krenko, Talrand, Sythis) used by the tests |
 
-The kernel makes no decisions. Every choice goes through the `pilot` object, and every state change is narrated through `note()`. That is the seam for a human pilot or the tabletop sim as a front end later.
+The kernel makes no decisions. Your choices go through the `pilot` object, the opponents' through the `opponent` object, and every state change is narrated through `note()`. That is the seam for a human pilot or the tabletop sim as a front end later.
 
 ## What is modelled
 
@@ -47,13 +48,12 @@ Conditions and filters are read by a small grammar ("you control six or more lan
 
 ## What is not modelled
 
-- **Opponents doing anything.** No blockers, no removal, no counterspells. Real games are slower.
-- Anything that needs an opponent's cards: stealing, casting from their library or graveyard, clones of their creatures. Opponents have no cards.
+- **Opponents fighting back.** No attackers, no blockers, no removal, no counterspells. Real games are slower.
+- Anything that needs an opponent's actual cards or permanents: stealing, casting from their library or graveyard, clones of their creatures, "sacrifices a permanent unless". Opponents have no cards.
 - Sagas, emblems, loyalty abilities with an X cost, copying spells, most triggered or activated abilities granted by Equipment and Auras.
 - Sacrificing for value (altars as mana, sacrifice outlets): the pilot never does it.
 - Alternative and drawback costs: evoke, dash, blitz, madness, miracle, suspend, dredge, echo, cumulative upkeep, extort (suspend-only cards are uncastable).
 - Casting spells from the graveyard or the top of the library (lands from those zones are played).
-- Choices an opponent would make ("unless they pay", "if they don't") are not decided for them.
 - **Infinite combos.** The kernel does not recognise a loop; a combo deck is reported as far slower than it is.
 - The stack, so no responses and no ordering tricks.
 
@@ -70,6 +70,19 @@ In the default `--interaction hold` mode, removal, counterspells and sweepers ar
 
 The pilot is the weakest part. It does not plan ahead, hold cards, or sequence around a combo. Known symptom: decks with forced-draw engines sometimes draw their whole library and lose.
 
+## Opponents
+
+Each opponent is a count of things, not a deck: life, library, hand (starts at 7), lands and the mana those lands give each turn. On their turn they draw, usually play a land, and cast spells off a typical cost curve (45% creatures) while mana and cards last. Those draws, casts and creatures entering are real events, so Rhystic Study, Smothering Tithe, Esper Sentinel and Authority of the Consuls see them.
+
+When one of your cards gives an opponent a choice, the `opponent` policy in `opponent.js` decides:
+
+- **Pay a mana tax** ("unless that player pays {1}", "that player may pay {2}. If the player doesn't"): never if they cannot afford it; on their own turn before casting anything they pay only if three mana are left to develop with; a tax above {2} only with two mana to spare; otherwise they pay. Paying spends their mana, so a table under several taxes runs short.
+- **Discard or lose life**: discard when three cards would be left, or when life is low.
+
+These are judgements about how people play, not rules. They live in one small file so they can be argued with and replaced; `new Game(deck, { opponent })` takes any object with the same four functions.
+
+`--opponents silent` turns all of it off: opponents draw and nothing else, and no tax is ever paid or triggered.
+
 ## Running it
 
 Fixtures come from the database (read-only) and are then self-contained:
@@ -79,6 +92,7 @@ npm run sim:snapshot -- --all --out /tmp/decks     # snapshot every fixture deck
 npm run sim -- krenko-goblins                      # 1000 games, text report
 npm run sim -- krenko-goblins --games 5000 --seed 7
 npm run sim -- krenko-goblins --trace 100004       # one game, play by play
+npm run sim -- atraxa-counters --opponents silent  # opponents do nothing at all
 npm run sim:review -- --dir /tmp/decks --out /tmp/review   # review page for a folder of decks
 ```
 
@@ -90,7 +104,7 @@ Runs are deterministic for a given seed. About two seconds per 1000 games.
 
 ## Tests
 
-`scripts/sim-kernel-test.js` (in `npm test`): mana and payment, Krenko doubling, lords, Impact Tremors, cost changes, the skip-don't-guess behaviour, a scripted three-turn game, determinism, and loose sanity bands on the three fixtures. Mechanics the fixtures lack (Signets, planeswalkers, ninjutsu, crew, eminence, doublers, blink, Class levels, double-faced lands, the condition grammar) are tested on a small set of hand-written cards in the same IR shape.
+`scripts/sim-kernel-test.js` (in `npm test`): mana and payment, Krenko doubling, lords, Impact Tremors, cost changes, the skip-don't-guess behaviour, a scripted three-turn game, determinism, and loose sanity bands on the three fixtures. Mechanics the fixtures lack (Signets, planeswalkers, ninjutsu, crew, eminence, doublers, blink, Class levels, double-faced lands, the condition grammar, opponents' choices) are tested on a small set of hand-written cards in the same IR shape.
 
 ## First results (27 decks, 1000 games each, opponents silent)
 
@@ -102,5 +116,6 @@ Across the 27 decks, 362 of 2,172 distinct cards (17%) have a part the kernel sk
 
 - The remaining skips: sagas, spell copying, alternative costs, sacrifice outlets.
 - Loop detection for combo decks.
-- A smarter pilot (hold-backs, sequencing), then opponents that interact.
+- A smarter pilot (hold-backs, sequencing).
+- Opponents with a board: blockers, attackers, removal. Then opponent choices that need permanents (sacrifice, tap).
 - A front end: the tabletop sim driving the kernel through the pilot seam.

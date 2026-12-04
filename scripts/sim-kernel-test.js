@@ -19,10 +19,10 @@ const fixture = slug => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'e
 const krenko = fixture('krenko-goblins');
 
 // A game with nothing shuffled or drawn, plus helpers to put named cards where a test wants them.
-function table(fx, pilotOverrides) {
+function table(fx, pilotOverrides, gameOpts) {
   const deck = sim.loadDeck(fx);
   const pilot = Object.assign(sim.makePilot({}), pilotOverrides);
-  const g = new Game(deck, { pilot, rng: sim.mulberry32(1), trace: true });
+  const g = new Game(deck, Object.assign({ pilot, rng: sim.mulberry32(1), trace: true }, gameOpts));
   g.turn = 1; g.turnSeq = 1; g.turnKey = 'y1'; g.phase = 'main1'; g.turnDamage = 0; g.turnCasts = 0; g.turnMana = 0;
   const find = name => g.you.library.find(o => o.def.name === name) || g.you.command.find(o => o.def.name === name);
   const put = (name, zone, ready) => { const o = find(name); if (!o) throw new Error('not in deck: ' + name); g.move(o, zone || 'battlefield'); if (ready !== false) o.sick = false; g.flush(); return o; };
@@ -317,6 +317,73 @@ console.log('conditions — "you control …" and friends');
   check('creature with power 4 or greater', c('if you control a creature with power 4 or greater') === false);
   check('a phrase it cannot parse stays unreadable, not guessed', c('if you control more creatures than each opponent') === null);
   check('hand size', c('if you have no cards in hand') === (g.you.hand.length === 0));
+}
+
+console.log('opponents — a typical table makes its own choices');
+{
+  const tithe = card('Test Tithe', { mana_cost: '{3}{W}', types: T(['Enchantment']), colors: ['W'], abilities: [
+    { kind: 'triggered', trigger: { event: 'draw', subject: { controller: 'opp' }, controller_scope: 'opponent' }, effects: [
+      { op: 'branch', condition: { text: "that player may pay {2}. If the player doesn't" }, sub: [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Treasure', types: 'Artifact — Treasure' }, target: { who: 'you' } }] }],
+      text: "Whenever an opponent draws a card, that player may pay {2}. If the player doesn't, you create a Treasure token." }] });
+  const study = card('Test Study', { mana_cost: '{2}{U}', types: T(['Enchantment']), colors: ['U'], abilities: [
+    { kind: 'triggered', trigger: { event: 'cast_spell', subject: { controller: 'opp' }, controller_scope: 'opponent' }, effects: [
+      { op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'you may draw a card unless that player pays {1}' }],
+      text: 'Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.' }] });
+  const rack = card('Test Rack', { mana_cost: '{B}', types: T(['Sorcery']), colors: ['B'], abilities: [
+    { kind: 'static', effects: [{ op: 'lose_life', n: { kind: 'fixed', value: 3 }, target: { who: 'each_opponent' }, text: 'Each opponent loses 3 life unless they discard a card.' }], text: 'Each opponent loses 3 life unless they discard a card.' }] });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([tithe, study, rack]) });
+  const mk = (opponents, opponent) => { const t = table(deck, null, opponent ? { opponents, opponent } : { opponents }); return t; };
+  const treasures = g => g.you.battlefield.filter(o => o.def.name === 'Treasure').length;
+
+  // Tithe: the opponent's own policy decides.
+  let { g, put } = mk('typical', { payTax: () => true, discardInstead: () => false, playsLand: () => false, nextSpell: () => null });
+  put('Test Tithe');
+  g.opps[0].mana = 5; g.oppDraw(g.opps[0], 1); g.flush();
+  check('an opponent who pays {2} for the Tithe gives no Treasure', treasures(g) === 0 && g.opps[0].mana === 3, [treasures(g), g.opps[0].mana]);
+  ({ g, put } = mk('typical', { payTax: () => false, discardInstead: () => false, playsLand: () => false, nextSpell: () => null }));
+  put('Test Tithe');
+  g.opps[0].mana = 5; g.oppDraw(g.opps[0], 2); g.flush();
+  check('one who does not pay gives a Treasure per card drawn', treasures(g) === 2 && g.opps[0].mana === 5, treasures(g));
+  check('their hand and library move', g.opps[0].hand === 9 && g.opps[0].library === 90, [g.opps[0].hand, g.opps[0].library]);
+
+  // The default policy.
+  ({ g, put } = mk('typical'));
+  put('Test Tithe');
+  g.opps[0].mana = 1; g.oppDraw(g.opps[0], 1); g.flush();
+  check('the default opponent cannot pay with one mana', treasures(g) === 1, treasures(g));
+  g.opps[1].mana = 6; g.oppDraw(g.opps[1], 1); g.flush();
+  check('…and pays when flush with mana', treasures(g) === 1 && g.opps[1].mana === 4, [treasures(g), g.opps[1].mana]);
+  g.actingOpp = g.opps[2]; g.opps[2].mana = 3; g.opps[2].spellsTurn = 0; g.oppDraw(g.opps[2], 1); g.flush(); g.actingOpp = null;
+  check('…but keeps its mana to develop on its own turn', treasures(g) === 2 && g.opps[2].mana === 3, [treasures(g), g.opps[2].mana]);
+  check('your own draws never trigger it', (() => { const n = treasures(g); g.draw(1); g.flush(); return treasures(g) === n; })());
+  check('no skip logged for the Tithe', !g.skips.has('Test Tithe'), [...g.skips]);
+
+  // Rhystic Study on a whole opponent turn.
+  ({ g, put } = mk('typical', { payTax: () => false, discardInstead: () => false, playsLand: () => true, nextSpell: (gg, o) => (o.spellsTurn < 2 && o.mana >= 1 ? { cost: 1, type: 'instant' } : null) }));
+  put('Test Study');
+  const h0 = g.you.hand.length;
+  g.opps[0].lands = 3; g.oppTurn(g.opps[0]);
+  check('an unpaid Study draws a card per opponent spell', g.you.hand.length === h0 + 2, g.you.hand.length - h0);
+  check('the opponent played a land and spent mana on spells', g.opps[0].lands === 4 && g.opps[0].mana === 2 && g.opps[0].hand === 5, [g.opps[0].lands, g.opps[0].mana, g.opps[0].hand]);
+  ({ g, put } = mk('typical', { payTax: () => true, discardInstead: () => false, playsLand: () => true, nextSpell: (gg, o) => (o.spellsTurn < 1 ? { cost: 1, type: 'instant' } : null) }));
+  put('Test Study');
+  const h1 = g.you.hand.length;
+  g.opps[0].lands = 3; g.oppTurn(g.opps[0]);
+  check('a paid Study draws nothing', g.you.hand.length === h1 && g.opps[0].mana === 2, [g.you.hand.length - h1, g.opps[0].mana]);
+  check('no skip logged for the Study', !g.skips.has('Test Study'), [...g.skips]);
+
+  // Discard or lose life.
+  ({ g, put } = mk('typical'));
+  g.opps[0].hand = 7; g.opps[1].hand = 0; g.opps[2].hand = 2;
+  { const rackObj = g.you.library.find(o => o.def.name === 'Test Rack'); for (const rec of rackObj.def.statics) require('../engine2/sim/effects').run(g, rec.a.effects, { src: rackObj, spell: true }); }
+  check('a full hand discards; an empty or thin one takes the 3', g.opps[0].life === 40 && g.opps[0].hand === 6 && g.opps[1].life === 37 && g.opps[2].life === 37, g.opps.map(o => [o.life, o.hand]));
+
+  // Silent opponents do nothing, pay nothing.
+  ({ g, put } = mk('silent'));
+  put('Test Tithe'); put('Test Study');
+  const h2 = g.you.hand.length;
+  for (const o of g.opps) g.oppTurn(o);
+  check('silent opponents trigger nothing', treasures(g) === 0 && g.you.hand.length === h2 && g.opps[0].library === 91, [treasures(g), g.opps[0].library]);
 }
 
 console.log('Monte Carlo — determinism and sanity bands');
