@@ -456,6 +456,61 @@ console.log('counters, draw replacements and not decking yourself');
   check('with five cards left it attacks with fewer creatures than would draw them all', atk >= 1 && atk <= 3, atk);
 }
 
+console.log('a four-player table');
+{
+  const { Table } = require('../engine2/sim/table');
+  const cr = (name, cost, p, t, kw, abilities) => card(name, { mana_cost: cost, types: T(['Creature'], ['Beast']), colors: ['G'], pt: { power: String(p), toughness: String(t) }, keywords: (kw || []).map(k => ({ name: k, param: null })), abilities: abilities || [] });
+  const murder = card('Test Murder', { mana_cost: '{1}{B}{B}', types: T(['Instant']), colors: ['B'], abilities: [
+    { kind: 'static', effects: [{ op: 'destroy', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, text: 'Destroy target creature.' }], text: 'Destroy target creature.' }] });
+  const edict = card('Test Edict', { mana_cost: '{1}{B}', types: T(['Sorcery']), colors: ['B'], abilities: [
+    { kind: 'static', effects: [{ op: 'sacrifice_forced', n: { kind: 'fixed', value: 1 }, target: { who: 'each_opponent', object: { types: ['creature'] } }, text: 'Each opponent sacrifices a creature.' }], text: 'Each opponent sacrifices a creature.' }] });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([cr('Test Ogre', '{2}{G}', 3, 3), cr('Test Wall', '{1}{G}', 0, 4), cr('Test Hawk', '{1}{G}', 2, 1, ['Flying']), cr('Test Asp', '{G}', 1, 1, ['Deathtouch']), cr('Test Rhino', '{4}{G}', 6, 6, ['Trample']), murder, edict]) });
+  const mk = () => {
+    const seats = [0, 1, 2, 3].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({ interaction: 'fire' }) }));
+    const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+    for (const g of t.games) { g.turn = 1; g.turnSeq = 1; g.turnKey = 'y1'; g.phase = 'main1'; }
+    const put = (g, name, ready) => { const o = g.you.library.find(x => x.def.name === name); g.move(o, 'battlefield'); if (ready !== false) o.sick = false; g.flush(); return o; };
+    return { t, g: t.games, put };
+  };
+  let { t, g, put } = mk();
+  check('each seat sees the other three, with their real life', g[0].opps.length === 3 && g[0].opps[0].game === g[1] && g[0].opps[0].life === 40);
+  g[0].damageOpp(g[0].opps[0], 5, null);
+  check("damage to an opponent comes off that player's own life", g[1].you.life === 35, g[1].you.life);
+  const ogre = put(g[0], 'Test Ogre'), wall = put(g[1], 'Test Wall');
+  check("another player's creature is seen as an opponent's", g[0].isForeign(wall) && !g[1].isForeign(wall) && F.matches(g[0], { types: ['creature'], controller: 'opp' }, wall, null) && !F.matches(g[0], { types: ['creature'], controller: 'you' }, wall, null));
+  let blocks = t.declareBlocks(g[0], [[ogre, g[0].opps[0]]]);
+  check('a 0/4 wall blocks a 3/3', blocks.has(ogre) && blocks.get(ogre).blockers[0] === wall, [...blocks.keys()].length);
+  const through = t.fight(g[0], ogre, blocks.get(ogre)); t.settle();
+  check('…and both survive, with no damage getting through', through === 0 && wall.zone === 'battlefield' && ogre.zone === 'battlefield' && wall.damage === 3, [through, wall.zone, wall.damage]);
+  const hawk = put(g[0], 'Test Hawk');
+  check('a ground creature cannot block a flyer', !t.canBlock(g[1], wall, g[0], hawk) && t.canBlock(g[1], wall, g[0], ogre));
+  ({ t, g, put } = mk());
+  const rhino = put(g[0], 'Test Rhino'), asp = put(g[1], 'Test Asp');
+  const over = t.fight(g[0], rhino, { dg: g[1], blockers: [asp] }); t.settle();
+  check('trample carries over a chump; deathtouch kills the attacker', over === 5 && asp.zone === 'graveyard' && rhino.zone === 'graveyard', [over, asp.zone, rhino.zone]);
+
+  ({ t, g, put } = mk());
+  const victim = put(g[2], 'Test Rhino'); put(g[1], 'Test Asp'); const mine = put(g[0], 'Test Ogre');
+  const m = g[0].you.library.find(x => x.def.name === 'Test Murder');
+  for (const rec of m.def.statics) require('../engine2/sim/effects').run(g[0], rec.a.effects, { src: m, spell: true });
+  check("removal kills the most dangerous creature an opponent controls, not your own", victim.zone === 'graveyard' && mine.zone === 'battlefield', [victim.zone, mine.zone]);
+  const e2 = g[0].you.library.find(x => x.def.name === 'Test Edict');
+  put(g[3], 'Test Wall');
+  for (const rec of e2.def.statics) require('../engine2/sim/effects').run(g[0], rec.a.effects, { src: e2, spell: true });
+  check('each opponent sacrifices a creature of their own', g[1].bf.length === 0 && g[3].bf.length === 0 && mine.zone === 'battlefield', [g[1].bf.length, g[3].bf.length]);
+  g[0].damageOpp(g[0].opps[0], 40, null);
+  check('a player at 0 life is out, and the others play on', g[1].eliminated && !t.over && g[0].livingOpps().length === 2);
+
+  const four = [krenko, fixture('talrand-spellslinger'), fixture('sythis-enchantress'), krenko];
+  const a = sim.simulatePod(four, { games: 24, seed: 3 }), b = sim.simulatePod(four, { games: 24, seed: 3 });
+  check('pods are deterministic for a seed', JSON.stringify(a.decks.map(d => d.wins)) === JSON.stringify(b.decks.map(d => d.wins)));
+  check('every game has one winner or none', a.decks.reduce((n, d) => n + d.wins, 0) + a.draws === 24, [a.decks.map(d => d.wins), a.draws]);
+  check('every deck sits in every seat equally often', a.decks.every(d => d.bySeat.every(s => s.games === 6)), a.decks.map(d => d.bySeat.map(s => s.games)));
+  check('most games finish', a.draws <= 6, a.draws);
+  const tr = sim.tracePod(four, { seed: 2 });
+  check('a traced game names its winner', !!tr.winner && tr.lines.some(l => /wins on turn/.test(l)), tr.winner);
+}
+
 console.log('Monte Carlo — determinism and sanity bands');
 {
   const a = sim.simulate(krenko, { games: 150, seed: 5 }), b = sim.simulate(krenko, { games: 150, seed: 5 });

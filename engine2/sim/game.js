@@ -64,11 +64,16 @@ class Game {
   // ── bookkeeping ───────────────────────────────────────────────────────────
   get bf() { return this.you.battlefield; }
   newObj(def, zone) {
-    return { id: ++this.uid, def, zone, tapped: false, sick: false, counters: null, damage: 0, mods: null,
+    return { id: ++this.uid, home: this, def, zone, tapped: false, sick: false, counters: null, damage: 0, mods: null,
       attachedTo: null, isToken: !!def.isToken, isCommander: false, attacking: false, used: null, playableUntil: 0 };
   }
   dirty() { this.epoch++; }
-  note(text) { if (this.opts.trace) this.log.push({ turn: this.turn, phase: this.phase, text }); }
+  note(text) { if (this.opts.trace) this.log.push({ turn: this.turn, phase: this.phase, text: this.tag ? this.tag + text : text }); }
+  // ── at a table of real players (table.js) ────────────────────────────────
+  /** Does this object belong to another player? */
+  isForeign(obj) { return !!obj.oppOwned || (!!obj.home && obj.home !== this); }
+  /** Every permanent the other living players control. */
+  foreignBf() { const out = []; if (this.table) for (const p of this.opps) if (!p.dead) for (const o of p.game.bf) out.push(o); return out; }
   skip(name, reason) {
     let s = this.skips.get(name);
     if (!s) this.skips.set(name, (s = new Set()));
@@ -110,6 +115,7 @@ class Game {
     return out;
   }
   chars(obj) {
+    if (obj.home && obj.home !== this) return obj.home.chars(obj);            // another player's permanent: as its controller sees it
     const c = this._refresh();
     let ch = c.chars.get(obj.id);
     if (ch) return ch;
@@ -147,10 +153,12 @@ class Game {
     return ch;
   }
   hasKw(obj, kw) { return this.chars(obj).keywords.has(kw); }
+  ownerOf(obj) { return obj.home && obj.home !== this ? obj.home : this; }
   /** As hasKw, but for something that has just left the battlefield, as it last was there. */
   hadKw(obj, kw) { return obj.zone !== 'battlefield' && obj.lastKw ? obj.lastKw.has(kw) : this.hasKw(obj, kw); }
   /** Is this object a creature right now? (Gods are not until their devotion is met.) */
   isCreature(obj) {
+    if (obj.home && obj.home !== this) return obj.home.isCreature(obj);
     const d = obj.def;
     if (d.isVehicle) return obj.zone === 'battlefield' && obj.crewedKey === this.turnKey;
     if (!d.isCreature) return false;
@@ -389,7 +397,7 @@ class Game {
         return;
       }
       this.move(c, 'hand');
-      if (!(opts && opts.silent)) this.emit('draw', { obj: c, index: ++this.you.drawnThisTurn });
+      if (!(opts && opts.silent)) this.emit('draw', { obj: c, index: ++this.you.drawnThisTurn, drawStep: !!(opts && opts.drawStep) && i === 0 });
     }
   }
   discard(obj) { if (obj.zone !== 'hand') return; this.note(`discard ${obj.def.name}`); this.move(obj, 'graveyard'); this.emit('discard', { obj }); }
@@ -420,6 +428,7 @@ class Game {
   /** An opponent draws cards (their draw step, or one of your effects). */
   oppDraw(opp, n, info) {
     if (!opp || opp.dead || n <= 0) return;
+    if (this.table) { opp.game.draw(n); opp.game.flush(); return; }          // a real player really draws
     opp.library -= n; this.checkOpp(opp);
     if (!this.opponent) return;                              // silent opponents: nothing else to see
     opp.hand += n;
@@ -427,6 +436,7 @@ class Game {
   }
   /** Ask an opponent to pay a mana tax. Returns true if they paid. */
   oppPays(opp, n, info) {
+    if (this.table) return !!opp && !opp.dead && this.table.payTax(this, opp, n, info);
     if (!this.opponent || !opp || opp.dead) return false;
     if (!this.opponent.payTax(this, opp, n, info || {})) { this.note(`    opponent ${opp.i + 1} does not pay {${n}}`); return false; }
     opp.mana -= n;
@@ -435,6 +445,7 @@ class Game {
   }
   /** "Loses life unless they discard": true if they discarded instead. Silent opponents always have a card to spare. */
   oppDiscardsInstead(opp, cards, life) {
+    if (this.table) return this.table.discardInstead(this, opp, cards, life);
     if (!this.opponent) return true;
     if (!this.opponent.discardInstead(this, opp, cards, life)) return false;
     opp.hand -= cards;
@@ -457,14 +468,14 @@ class Game {
     this.checkOpp(opp);
   }
   checkOpp(opp) {
-    if (!opp.dead && (opp.life <= 0 || opp.poison >= 10 || opp.cmdDmg >= 21 || opp.library < 0)) { opp.dead = true; this.note(`opponent ${opp.i + 1} is eliminated`); }
+    if (!opp.dead && (opp.life <= 0 || opp.poison >= 10 || opp.cmdDmg >= 21 || opp.library < 0)) { if (!this.table) this.note(`opponent ${opp.i + 1} is eliminated`); opp.dead = true; }
     if (!this.livingOpps().length) this.win('all opponents eliminated');
   }
   loseLifeOpp(opp, n) { this.damageOpp(opp, n, null); }
   gainLife(n) { if (n > 0) { this.you.life += n; this.lifeGainTurn = (this.lifeGainTurn || 0) + n; this.emit('lifegain', { amount: n }); } }
   loseLife(n) { if (n > 0) { this.you.life -= n; this.emit('lifeloss', { amount: n }); if (this.you.life <= 0) this.lose('life total reached 0'); } }
-  win(reason) { if (this.over) return; this.over = true; this.won = true; this.winTurn = this.turn; this.winReason = reason; this.note(`WIN — ${reason}`); }
-  lose(reason) { if (this.over) return; this.over = true; this.won = false; this.winReason = reason; this.note(`LOSS — ${reason}`); }
+  win(reason) { if (this.table) return this.table.declare(this, reason); if (this.over) return; this.over = true; this.won = true; this.winTurn = this.turn; this.winReason = reason; this.note(`WIN — ${reason}`); }
+  lose(reason) { if (this.table) return this.table.eliminate(this, reason); if (this.over) return; this.over = true; this.won = false; this.winReason = reason; this.note(`LOSS — ${reason}`); }
 
   sba() {
     for (let guard = 0; guard < 50; guard++) {
@@ -488,6 +499,12 @@ class Game {
 
   // ── events & triggers ─────────────────────────────────────────────────────
   emit(event, payload) {
+    this._emit(event, payload);
+    // The other players at the table see it as an opponent's.
+    if (this.table && payload !== undefined && !payload.fwd && payload.controller === 'you') this.table.forward(this, event, payload);
+    else if (this.table && payload === undefined) this.table.forward(this, event, { event, controller: 'you' });
+  }
+  _emit(event, payload) {
     if (this.over && event !== 'dies') return;
     const evt = payload || {};
     evt.event = event; evt.controller = evt.controller || 'you';
@@ -991,7 +1008,7 @@ class Game {
     s.damageByTurn[t] = (s.damageByTurn[t] || 0) + this.turnDamage;
     s.castByTurn[t] = (s.castByTurn[t] || 0) + this.turnCasts;
     s.manaSpentByTurn[t] = (s.manaSpentByTurn[t] || 0) + this.turnMana;
-    if (this.opts.trace) this.note(`   end of turn: opponents at ${this.opps.map(o => (o.dead ? 'dead' : o.life)).join(' / ')} · ${this.bf.filter(o => o.def.isCreature).length} creatures · ${this.you.hand.length} in hand`);
+    if (this.opts.trace && !this.table) this.note(`   end of turn: opponents at ${this.opps.map(o => (o.dead ? 'dead' : o.life)).join(' / ')} · ${this.bf.filter(o => o.def.isCreature).length} creatures · ${this.you.hand.length} in hand`);
   }
   oppTurn(opp) {
     this.turnKey = 'o' + opp.i + ':' + this.turn;
@@ -1050,8 +1067,9 @@ class Game {
       this.flush();
       // Nothing blocks in a goldfish, so every attacker is unblocked: ninjas may swap in.
       if (this.pilot.ninjutsu && !this.over) this.pilot.ninjutsu(this);
-      // Damage: no blockers. The pilot points each attacker at an opponent.
+      // Damage. The pilot points each attacker at an opponent; at a real table that player may block.
       const hits = [];
+      const blocks = this.table ? this.table.declareBlocks(this, this.combat.attackers.filter(o => o.zone === 'battlefield').map(o => [o, this.pilot.chooseDefender(this, o, Math.max(0, this.chars(o).power))])) : null;
       for (const o of this.combat.attackers.slice()) {
         if (this.over || o.zone !== 'battlefield') continue;
         const ch = this.chars(o);
@@ -1059,6 +1077,7 @@ class Game {
         const toxic = o.def.keywords.get('toxic');
         const opp = this.pilot.chooseDefender(this, o, dmg);
         if (!opp) break;
+        if (blocks && blocks.has(o)) { dmg = this.table.fight(this, o, blocks.get(o)); if (dmg <= 0) continue; }
         if (dmg > 0) {
           this.damageOpp(opp, dmg, { combat: true, damage: true, src: o, commander: o.isCommander, infect: ch.keywords.has('infect') });
           dmg = this.modDamage(dmg, o);
@@ -1067,6 +1086,7 @@ class Game {
           hits.push([o, dmg, opp]);
         }
       }
+      if (this.table) this.table.settle();
       for (const [o, amount, opp] of hits) this.emit('deal_combat_damage', { obj: o, amount, opp });
       this.flush();
     }

@@ -40,7 +40,8 @@
     "deck:pull": "node --use-system-ca scripts/deck-pull.js",
     "feedback:pull": "node --use-system-ca scripts/feedback-pull.js",
     "changelog:sync": "node scripts/sync-changelog.js",
-    "changelog:sync:apply": "CHANGELOG_SYNC_APPLY=1 node scripts/sync-changelog.js"
+    "changelog:sync:apply": "CHANGELOG_SYNC_APPLY=1 node scripts/sync-changelog.js",
+    "sim:pod": "node scripts/sim-pod.js"
   },
   "dependencies": {
     "@capacitor-community/speech-recognition": "7.0.1",

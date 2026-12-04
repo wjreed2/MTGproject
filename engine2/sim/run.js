@@ -188,4 +188,55 @@ function formatReport(r) {
   return L.join('\n');
 }
 
-module.exports = { simulate, traceGame, loadDeck, planLinks, formatReport, mulberry32 };
+// ── four players at a table ───────────────────────────────────────────────────
+const { Table } = require('./table');
+
+function seatsFor(fixtures, order, usePlan) {
+  return order.map(i => {
+    const fx = fixtures[i];
+    const plan = usePlan === false ? { links: null } : planLinks(fx);
+    return { deck: loadDeck(fx), name: fx.commander || fx.name, pilot: makePilot({ interaction: 'fire', planLinks: plan.links }), index: i };
+  });
+}
+
+/** One four-player game, play by play. `order` is the seating (indices into fixtures). */
+function tracePod(fixtures, options) {
+  const o = Object.assign({ seed: 1, maxTurns: 25, order: fixtures.map((f, i) => i) }, options);
+  const t = new Table(seatsFor(fixtures, o.order, o.usePlan), { rng: mulberry32(o.seed), maxTurns: o.maxTurns, trace: true }).play();
+  return { table: t, lines: compress(t.log.map(l => l.text)), winner: t.winner ? t.winner.name : null, turn: t.round, reason: t.reason };
+}
+
+/**
+ * Many four-player games between the same four decks, seating rotated so every deck starts
+ * in every position equally often. Returns per-deck win rates overall and by seat.
+ */
+function simulatePod(fixtures, options) {
+  const o = Object.assign({ games: 200, seed: 1, maxTurns: 25 }, options);
+  const n = fixtures.length, t0 = Date.now();
+  const decks = fixtures.map(fx => ({ name: fx.name, commander: fx.commander, wins: 0, games: 0, bySeat: Array.from({ length: n }, () => ({ games: 0, wins: 0 })), winTurns: [], outFirst: 0, outTurns: [] }));
+  const loaded = fixtures.map(fx => ({ deck: loadDeck(fx), plan: (o.usePlan === false ? { links: null } : planLinks(fx)).links, name: fx.commander || fx.name }));
+  let draws = 0; const lengths = [];
+  for (let gi = 0; gi < o.games; gi++) {
+    const rng = mulberry32(o.seed * 100003 + gi);
+    // Rotate the seating, and shuffle who sits next to whom every n games.
+    const base = fixtures.map((f, i) => i);
+    const perm = mulberry32(o.seed * 7919 + Math.floor(gi / n));
+    for (let i = base.length - 1; i > 0; i--) { const j = Math.floor(perm() * (i + 1)); [base[i], base[j]] = [base[j], base[i]]; }
+    const order = base.map((x, i) => base[(i + gi) % n]);
+    const seats = order.map(i => ({ deck: loaded[i].deck, name: loaded[i].name, pilot: makePilot({ interaction: 'fire', planLinks: loaded[i].plan }) }));
+    const t = new Table(seats, { rng, maxTurns: o.maxTurns, trace: false }).play();
+    order.forEach((di, seat) => { decks[di].games++; decks[di].bySeat[seat].games++; });
+    if (t.winner) { const di = order[t.winner.seat]; decks[di].wins++; decks[di].bySeat[t.winner.seat].wins++; decks[di].winTurns.push(t.round); } else draws++;
+    if (t.order.length) decks[order[t.order[0]]].outFirst++;
+    lengths.push(t.round);
+  }
+  const med = a => (a.length ? a.slice().sort((x, y) => x - y)[a.length >> 1] : null);
+  return {
+    games: o.games, seed: o.seed, maxTurns: o.maxTurns, draws, medianLength: med(lengths), ms: Date.now() - t0,
+    bySeat: Array.from({ length: n }, (_, s) => { const w = decks.reduce((a, d) => a + d.bySeat[s].wins, 0); return { seat: s + 1, wins: w, rate: w / o.games }; }),
+    decks: decks.map(d => ({ name: d.name, commander: d.commander, games: d.games, wins: d.wins, winRate: d.wins / Math.max(1, d.games), medianWinTurn: med(d.winTurns), outFirst: d.outFirst / Math.max(1, d.games), bySeat: d.bySeat.map(s => ({ games: s.games, wins: s.wins, rate: s.wins / Math.max(1, s.games) })) })),
+  };
+}
+
+module.exports = {
+  Table, tracePod, simulatePod, simulate, traceGame, loadDeck, planLinks, formatReport, mulberry32 };

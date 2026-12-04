@@ -134,11 +134,32 @@ function makePilot(options) {
     return Math.min(...ninjas.map(o => o.def.ninjutsu.cost.mv));
   }
 
+  // ── a real table: threat, blocks, attacks ───────────────────────────────────
+  // How much a permanent is worth removing / how much its owner wants to keep it.
+  const threat = (g, o) => (o.isCommander ? 6 : 0) + (o.isToken ? 0.5 : o.def.mv) + (g.isCreature(o) ? Math.max(0, g.chars(o).power) * 0.75 : 0) + (o.def.isLand ? -4 : 0);
+  const boardPower = game => game.bf.reduce((n, o) => n + (game.isCreature(o) ? Math.max(0, game.chars(o).power) : 0), 0);
+  // Would this spell's opposing-target effects find something worth a card?
+  function enemyTargetValue(g, def) {
+    let best = 0;
+    for (const rec of def.statics) for (const e of rec.a.effects || []) {
+      if (!effects.isPhantom(e) || e.op === 'counter_spell' || e.op === 'fight' || e.op === 'gain_control' || e.op === 'tap') continue;
+      const f = Object.assign({}, e.target.object, { controller: null });
+      for (const o of g.foreignBf()) if (F.matches(g, f, o, null) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud')) best = Math.max(best, threat(g, o));
+    }
+    return best;
+  }
+
   /** Higher = cast sooner. <= 0 = do not cast. */
   function priority(g, obj) {
     const d = obj.def, p = profile(g, d);
     if (d.isLand) return 0;
-    if (p.sweeper) return -1;
+    if (p.sweeper) {
+      // At a real table: sweep when the opponents' boards outweigh ours by a wide margin.
+      if (!g.table) return -1;
+      const mine = boardPower(g), theirs = g.opps.filter(x => !x.dead).reduce((n, x) => n + boardPower(x.game), 0);
+      return theirs >= 2 * mine + 10 ? 60 : -1;
+    }
+    if (g.table && p.needsOpposingTarget) return enemyTargetValue(g, d) >= 4 ? 45 : -1;      // removal: only at something worth a card
     if (d.isPermanent && g.castNames && g.castNames.has(d.name)) return -1;      // no cast-bounce-recast loops
     if (p.blink) { const b = bestEtb(g); return b > 0 ? 40 + Math.min(10, b) : -1; }
     if (p.draws && g.you.library.length <= 10) return -1;        // do not deck yourself
@@ -494,7 +515,88 @@ function makePilot(options) {
       if (lib - n < Math.max(12, 2 * f.turn + 2 + pending)) return true;
       return g.you.hand.length >= 9 && lib < 40 && !g.you.noMaxHand;
     },
+    /** Removal: the most dangerous thing an opponent controls. */
+    chooseEnemyTargets(g, cands, n, op) {
+      return cands.slice().sort((a, b) => threat(g, b) - threat(g, a)).slice(0, n);
+    },
+    /**
+     * Blocks, as the defending player. Take a block that kills the attacker and survives; trade
+     * when the attacker is worth more than the blocker; chump only to stay alive.
+     */
+    chooseBlocks(g, attackers, info) {
+      const ag = info.attacker, T = info.table, out = new Map();
+      const free = g.bf.filter(o => g.isCreature(o) && !o.tapped);
+      const used = new Set();
+      const stat = a => { const c = ag.chars(a); return { p: Math.max(0, c.power) * (c.keywords.has('double strike') ? 2 : 1), t: c.toughness - a.damage, k: c.keywords }; };
+      const order = attackers.slice().sort((a, b) => stat(b).p - stat(a).p);
+      const able = a => free.filter(b => !used.has(b) && T.canBlock(g, b, ag, a));
+      for (const a of order) {
+        const A = stat(a);
+        if (A.k.has('menace')) continue;                                   // two blockers for one attacker: only as a chump, below
+        let pick = null, pickScore = -Infinity;
+        for (const b of able(a)) {
+          const B = g.chars(b);
+          const kills = B.power >= A.t || (B.keywords.has('deathtouch') && B.power > 0);
+          const dies = (A.p >= B.toughness - b.damage || (A.k.has('deathtouch') && A.p > 0)) && !B.keywords.has('indestructible');
+          const firstStrikeSaves = (B.keywords.has('first strike') || B.keywords.has('double strike')) && kills && !(A.k.has('first strike') || A.k.has('double strike'));
+          let score = -Infinity;
+          if (kills && (!dies || firstStrikeSaves)) score = 100 - threat(g, b);                    // eat it for free: cheapest blocker that does
+          else if (kills && dies && !b.isCommander && threat(ag, a) >= threat(g, b)) score = 50 + threat(ag, a) - threat(g, b);   // a good trade
+          else if (!dies && A.p >= 3) score = 20 - threat(g, b);                                    // a wall: stop the damage
+          if (score > pickScore) { pickScore = score; pick = b; }
+        }
+        if (pick && pickScore > -Infinity) { out.set(a, [pick]); used.add(pick); }
+      }
+      // Still dying? Chump the biggest attackers with the least valuable creatures.
+      const incoming = () => order.filter(a => !out.has(a)).reduce((n, a) => n + stat(a).p, 0);
+      const lethal = () => incoming() >= g.you.life || order.some(a => !out.has(a) && a.isCommander && (info.cmdDmg.get(a) || 0) + stat(a).p >= 21);
+      for (const a of order) {
+        if (!lethal()) break;
+        if (out.has(a)) continue;
+        const bl = able(a).sort((x, y) => threat(g, x) - threat(g, y));
+        const need = stat(a).k.has('menace') ? 2 : 1;
+        if (bl.length >= need) { out.set(a, bl.slice(0, need)); for (const b of bl.slice(0, need)) used.add(b); }
+      }
+      return out;
+    },
     chooseAttackers(g) {
+      if (g.table) {
+        // Send each creature at the opponent it gets through best; keep home what would only die.
+        const T = g.table, plan = g.attackPlan = new Map();
+        const mine = g.bf.filter(o => g.isCreature(o) && canAttack(g, o)).sort((a, b) => g.chars(b).power - g.chars(a).power);
+        const opps = g.livingOpps();
+        if (!mine.length || !opps.length) return [];
+        const blockersOf = new Map(opps.map(p => [p, p.game.bf.filter(o => p.game.isCreature(o) && !o.tapped)]));
+        const totalPower = mine.reduce((n, o) => n + Math.max(0, g.chars(o).power), 0);
+        const leader = opps.slice().sort((a, b) => (boardPower(b.game) + b.life / 4) - (boardPower(a.game) + a.life / 4))[0];
+        // Under pressure (someone could kill us within two of their turns): the better blockers stay home.
+        const pressure = Math.max(...opps.map(p => boardPower(p.game)));
+        const guard = pressure * 2 >= g.you.life;
+        const winsNow = opps.every(p => totalPower >= p.life + blockersOf.get(p).length * 2) && opps.length === 1;
+        for (const a of mine) {
+          const A = g.chars(a), ap = Math.max(0, A.power);
+          if (ap <= 0) continue;
+          if (guard && !winsNow && !A.keywords.has('vigilance') && A.toughness >= ap && !a.isToken) continue;
+          let best = null, bestScore = -Infinity;
+          for (const p of opps) {
+            const bl = blockersOf.get(p).filter(b => T.canBlock(p.game, b, g, a));
+            const killers = bl.filter(b => { const B = p.game.chars(b); return B.power >= A.toughness - a.damage || (B.keywords.has('deathtouch') && B.power > 0); });
+            const freeKill = killers.filter(b => { const B = p.game.chars(b); return ap < B.toughness - b.damage && !A.keywords.has('deathtouch'); });
+            const alpha = totalPower >= p.life + bl.reduce((n, b) => n + Math.max(1, p.game.chars(b).toughness), 0);   // enough to kill them through blocks
+            let score;
+            if (!bl.length) score = 30;                                     // nobody can block it
+            else if (alpha) score = 25;
+            else if (!killers.length) score = 20;                           // it survives any block
+            else if (!freeKill.length && (a.isToken || a.def.mv <= 2)) score = 5;   // cheap, and takes something with it
+            else score = -Infinity;                                         // it would just die
+            // Finish a player who is nearly dead; otherwise lean on whoever is furthest ahead.
+            if (score > -Infinity) score += (p.life <= totalPower ? 8 : 0) + (p === leader ? 6 : 0) + g.rng() * 2;
+            if (score > bestScore) { bestScore = score; best = p; }
+          }
+          if (best && bestScore > -Infinity) plan.set(a, best);
+        }
+        return mine.filter(a => plan.has(a));
+      }
       const all = g.bf.filter(o => g.isCreature(o) && canAttack(g, o)).sort((a, b) => g.chars(b).power - g.chars(a).power);
       // "Whenever a creature you control deals combat damage to a player, draw a card": do not
       // swing so wide that the draws empty the library — unless the swing wins the game.
@@ -509,6 +611,7 @@ function makePilot(options) {
     },
     /** Point an attacker at an opponent: finish someone off with the least waste, else pile onto the weakest. */
     chooseDefender(g, attacker, dmg) {
+      if (g.table && g.attackPlan && g.attackPlan.has(attacker) && !g.attackPlan.get(attacker).dead) return g.attackPlan.get(attacker);
       const alive = g.livingOpps();
       if (!alive.length) return null;
       const killable = alive.filter(o => o.life <= dmg);

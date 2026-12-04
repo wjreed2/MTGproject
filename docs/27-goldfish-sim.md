@@ -1,6 +1,6 @@
 # 27 — Goldfish simulator (engine2/sim)
 
-**Status: v1 kernel, headless, no app wiring.** Nothing in the app calls it yet.
+**Status: v1 kernel, headless, no app wiring.** Nothing in the app calls it yet. Two modes: the goldfish (one deck, how fast it kills a table that does not fight back) and the [four-player table](#four-players-at-a-table) (four real decks playing each other).
 
 ## What it is
 
@@ -26,7 +26,8 @@ So a turn count is a *floor on what the kernel could see*, and the skip list tel
 | `engine2/sim/effects.js` | One executor per effect op, plus a value estimate the pilot uses |
 | `engine2/sim/pilot.js` | Every decision: mulligans, what to cast, attacks, choices |
 | `engine2/sim/opponent.js` | The opponents' decisions: land drops, what they cast, whether to pay a tax, discard or lose life |
-| `engine2/sim/run.js` | Monte Carlo runner, single-game trace, text report |
+| `engine2/sim/table.js` | Four real players: turn order, what crosses between seats, blocks and combat |
+| `engine2/sim/run.js` | Monte Carlo runner, single-game trace, text report; `simulatePod` / `tracePod` |
 | `engine2/sim/fixtures/*.json` | Three deck snapshots (Krenko, Talrand, Sythis) used by the tests |
 
 The kernel makes no decisions. Your choices go through the `pilot` object, the opponents' through the `opponent` object, and every state change is narrated through `note()`. That is the seam for a human pilot or the tabletop sim as a front end later.
@@ -94,6 +95,36 @@ These are judgements about how people play, not rules. They live in one small fi
 
 `--opponents silent` turns all of it off: opponents draw and nothing else, and no tax is ever paid or triggered.
 
+## Four players at a table
+
+`engine2/sim/table.js` seats four decks. **Each seat is a complete game of its own deck with its own pilot** (the same kernel and the same pilot as the goldfish), and the table carries what crosses between them:
+
+- What a player does is seen by the others' cards: Rhystic Study triggers on real spells, Smothering Tithe on real draws.
+- An opponent's life, poison, hand and library are that player's real ones. Discard and mill move real cards.
+- Taxes are paid from that player's real untapped mana, by the policy in `opponent.js`.
+- **Combat.** Each attacker is sent at one opponent, who declares blocks: take a block that kills the attacker and survives, trade when the attacker is worth more, chump only to stay alive. Flying/reach, menace, first and double strike, deathtouch, trample and lifelink are honoured.
+- **Attacking.** A creature attacks where it gets through or survives a block; it stays home if it would just die, and the better blockers stay home when an opponent could kill you within two turns. It leans on whoever is furthest ahead and finishes a player who is nearly dead.
+- **Removal** is cast when an opponent controls something worth a card and is aimed at the most dangerous legal target; sweepers when the opponents' boards far outweigh yours; edicts make each opponent choose.
+- A player is out at 0 life, ten poison, 21 commander damage or an empty library. Last one standing wins; alternate-win cards win.
+
+Seating is rotated so every deck starts in every position equally often, which is what gives the start-order numbers.
+
+Not carried between seats, so read results with this in mind:
+
+- **No stack: no counterspells, no instant-speed responses, no combat tricks.** Counterspells stay dead cards, and protection spells are never fired in response. Control decks are under-rated.
+- Static effects on other players' things ("creatures your opponents control get -1/-1", Ghostly Prison's attack tax, stax pieces) do nothing.
+- No theft, no copying opponents' permanents, no fight, no tapping down, no graveyard hate.
+- No politics: nobody makes deals or holds back out of fear of retaliation.
+- The pilot is still the weakest part, now on both sides of every decision.
+
+```
+npm run sim:pod -- krenko-goblins talrand-spellslinger sythis-enchantress krenko-goblins --games 200
+npm run sim:pod -- A B C D --trace 7                    # one game, play by play
+npm run sim:pod -- --focus my-deck --pods 60 --dir /tmp/decks   # one deck against random threes
+```
+
+About 30 four-player games a second.
+
 ## Running it
 
 Fixtures come from the database (read-only) and are then self-contained:
@@ -128,5 +159,5 @@ Across the 27 decks, 362 of 2,172 distinct cards (17%) had a part the kernel ski
 - The remaining skips: sagas, spell copying, alternative costs, sacrifice outlets.
 - Loop detection for combo decks.
 - A smarter pilot (hold-backs, sequencing).
-- Opponents with a board: blockers, attackers, removal. Then opponent choices that need permanents (sacrifice, tap).
+- At the table: a stack (counterspells, responses), static effects that reach across seats, hold-back and threat assessment worth the name.
 - A front end: the tabletop sim driving the kernel through the pilot seam.

@@ -84,7 +84,7 @@ function matches(g, f, obj, src, ref, opts) {
   // A bare "this card" filter matches nothing else.
   if (f.or_self && !f.types && !f.sub && !f.text && !f.named && f.token == null && !f.colors && !f.mv_cmp && !f.power_cmp && !f.toughness_cmp) return false;
   // Opponents have no board; the only things of theirs that exist are the stand-ins for what they cast.
-  if (f.controller === 'opp' ? !obj.oppOwned : (obj.oppOwned && f.controller === 'you')) return false;
+  { const foreign = g.isForeign ? g.isForeign(obj) : !!obj.oppOwned; if (f.controller === 'opp' ? !foreign : (foreign && f.controller === 'you')) return false; }
   if (f.other && obj === src) return false;
   const d = obj.def;
   const types = (f.types || []).map(lc).filter(t => t !== 'spell' && t !== 'card');

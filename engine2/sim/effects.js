@@ -154,10 +154,20 @@ const OPS = {
     else if (who === 'you' && !f) g.loseLife(n);
     else if (who === 'target_opponent' || who === 'target_player') hit([g.targetOpp()].filter(Boolean));
     else if (f && (f.types || []).some(t => /creature|planeswalker|permanent|battle/i.test(t)) && !/\bplayer\b|any target/i.test(text)) {
-      if (!f.all || f.controller === 'opp') return false;                       // nothing of the opponents' to hit
-      for (const o of g.bf.filter(o => F.matches(g, f, o, ctx.src))) { o.damage += n; }
-      g.dirty(); g.sba();
-      return true;
+      const T = g.table;
+      if (!T && (!f.all || f.controller === 'opp')) return false;               // goldfish: nothing of the opponents' to hit
+      const anyone = Object.assign({}, f, { controller: null });
+      let hitList;
+      if (f.all) hitList = (f.controller === 'opp' ? [] : g.bf.slice()).concat(T && f.controller !== 'you' ? g.foreignBf() : []).filter(o => g.isCreature(o) && F.matches(g, anyone, o, ctx.src));
+      else {
+        // One target: the best creature this much damage kills, else nothing worth a card.
+        const cands = g.foreignBf().filter(o => g.isCreature(o) && F.matches(g, anyone, o, ctx.src) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && g.chars(o).toughness - o.damage <= n);
+        hitList = g.pilot.chooseEnemyTargets(g, cands, (e.target && e.target.n_targets) || 1, 'damage');
+        for (const o of hitList) g.note(`    ${n} damage to ${o.home.name}'s ${o.def.name}`);
+      }
+      for (const o of hitList) { o.damage += n; }
+      g.dirty(); g.sba(); if (T) T.settle();
+      return hitList.length > 0;
     } else hit([g.targetOpp()].filter(Boolean));
     return n > 0;
   },
@@ -195,8 +205,8 @@ const OPS = {
   },
 
   // ── removal family: only your own board exists ────────────────────────────
-  destroy(g, e, ctx) { return removal(g, e, ctx, o => g.destroy(o)); },
-  bounce(g, e, ctx) { return removal(g, e, ctx, o => g.move(o, 'hand')); },
+  destroy(g, e, ctx) { return removal(g, e, ctx, (o, h) => (h || g).destroy(o)); },
+  bounce(g, e, ctx) { return removal(g, e, ctx, (o, h) => (h || g).move(o, o.isCommander && h && h !== g ? 'command' : 'hand')); },
   exile(g, e, ctx) {
     const f = e.target && e.target.object;
     const from = e.zone_from || (f && f.zone);
@@ -222,7 +232,7 @@ const OPS = {
       ctx.last = picks;
       return picks.length > 0;
     }
-    return removal(g, e, ctx, o => { if (g.move(o, 'exile')) (ctx.exiled = ctx.exiled || []).push(o); });
+    return removal(g, e, ctx, (o, h) => { if (h && h !== g) { h.move(o, o.isCommander ? 'command' : 'exile'); return; } if (g.move(o, 'exile')) (ctx.exiled = ctx.exiled || []).push(o); });
   },
   tuck(g, e, ctx) {
     const f = e.target && e.target.object;
@@ -250,8 +260,20 @@ const OPS = {
   },
   sacrifice_forced(g, e, ctx) {
     const s = side(e, ctx, 'opp1');
-    if (s !== 'you' && s !== 'all') return false;
     const f = e.target && e.target.object;
+    // "Each opponent sacrifices a creature": at a real table they choose and sacrifice.
+    if (g.table && s !== 'you' && f && !(f.or_self && !f.types && !f.sub)) {
+      const k = F.quantity(g, e.n, ctx, 1);
+      if (k == null) return skip(g, ctx, 'sacrifice amount');
+      let any = false;
+      for (const p of oppsFor(g, s)) {
+        const og = p.game, cands = og.bf.filter(o => F.matches(og, Object.assign({}, f, { controller: null }), o, null));
+        for (const o of (f.all ? cands : og.pilot.chooseSacrifice(og, cands, Math.min(k, cands.length), null))) { og.sacrifice(o); any = true; }
+      }
+      g.table.settle();
+      if (s !== 'all') return any;
+    }
+    if (s !== 'you' && s !== 'all') return false;
     // "Sacrifice it at the beginning of the next end step" — the thing this ability just made.
     if (ctx.last && ctx.last.length && /\b(it|them|that token|those tokens|the token)\b/i.test(e.text || '')) {
       const victims = ctx.last.slice();
@@ -552,11 +574,13 @@ function removal(g, e, ctx, act) {
   if (e.zone_from && e.zone_from !== 'battlefield') return false;
   if (!f) return false;
   if (f.or_self && !f.types && !f.sub) { if (ctx.src && ctx.src.zone === 'battlefield') { act(ctx.src); return true; } return false; }
-  if (f.controller === 'opp' || /opponent|you don'?t control/i.test(f.text || '')) return false;
+  const T = g.table, theirsOnly = f.controller === 'opp' || /opponent|you don'?t control/i.test(f.text || '');
+  if (theirsOnly && !T) return false;
+  const anyone = Object.assign({}, f, { controller: null });
   if (f.all) {                                                              // a sweeper hits your own board too
-    const victims = g.bf.filter(o => F.matches(g, f, o, ctx.src));
-    for (const o of victims) act(o);
-    g.sba();
+    const victims = (theirsOnly ? [] : g.bf.slice()).concat(T && f.controller !== 'you' ? g.foreignBf() : []).filter(o => F.matches(g, theirsOnly || f.controller === 'you' ? anyone : anyone, o, ctx.src));
+    for (const o of victims) act(o, g.ownerOf(o));
+    g.sba(); if (T) T.settle();
     return victims.length > 0;
   }
   if (f.controller === 'you') {                                             // blink / self-bounce: your own permanent
@@ -567,7 +591,13 @@ function removal(g, e, ctx, act) {
     for (const o of picks) { g.note(`    ${e.op} ${o.def.name}`); act(o); }
     return picks.length > 0;
   }
-  return false;                                                             // single target: nothing of the opponents' to hit
+  if (!T) return false;                                                     // goldfish: nothing of the opponents' to hit
+  // A real table: the pilot picks the best thing an opponent controls.
+  const cands = g.foreignBf().filter(o => F.matches(g, anyone, o, ctx.src) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && !(e.op === 'destroy' && g.hasKw(o, 'indestructible')));
+  const picks = g.pilot.chooseEnemyTargets(g, cands, (e.target && e.target.n_targets) || 1, e.op);
+  for (const o of picks) { g.note(`    ${e.op} ${o.home.name}'s ${o.def.name}`); act(o, o.home); }
+  if (picks.length) T.settle();
+  return picks.length > 0;
 }
 
 function peek(g, e, ctx) {
