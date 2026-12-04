@@ -52,10 +52,12 @@ function interpretText(text) {
   eat(/\bof the chosen colou?r\b|\bchosen colou?r\b/g, (g, o) => o.def.colors.some(c => g.identity.includes(c)));
   const kw = /\bwith (flying|haste|trample|menace|reach|vigilance|defender|lifelink|deathtouch|first strike|double strike|flash|infect)\b/g;
   let m;
-  while ((m = kw.exec(key))) { const k = m[1]; preds.push((g, o) => g.hasKw(o, k)); }
+  while ((m = kw.exec(key))) { const k = m[1]; preds.push((g, o) => g.hadKw(o, k)); }
   rest = rest.replace(kw, ' ');
+  if (/\bwith toughness greater than its power\b/.test(key)) { preds.push((g, o) => { const ch = g.chars(o); return ch.toughness > ch.power; }); rest = rest.replace(/\bwith toughness greater than its power\b/, ' '); }
+  if (/\bwith power greater than its toughness\b/.test(key)) { preds.push((g, o) => { const ch = g.chars(o); return ch.power > ch.toughness; }); rest = rest.replace(/\bwith power greater than its toughness\b/, ' '); }
   const kwNo = /\bwithout (flying|haste|defender)\b/g;
-  while ((m = kwNo.exec(key))) { const k = m[1]; preds.push((g, o) => !g.hasKw(o, k)); }
+  while ((m = kwNo.exec(key))) { const k = m[1]; preds.push((g, o) => !g.hadKw(o, k)); }
   rest = rest.replace(kwNo, ' ');
   // "non-Vampire", "non-Human": not that subtype.
   const nonSub = [];
@@ -226,7 +228,7 @@ const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six:
 function quantity(g, n, ctx, dflt) {
   if (!n) return dflt === undefined ? 1 : dflt;
   if (n.kind === 'fixed') return n.value == null ? (dflt === undefined ? 1 : dflt) : n.value;
-  if (n.kind === 'x') return ctx && ctx.x != null ? ctx.x : null;
+  if (n.kind === 'x' && !(n.formula && !(ctx && ctx.x != null))) return ctx && ctx.x != null ? ctx.x : null;   // "X, where X is …" falls through to the formula
   if (n.kind === 'count') return select(g, n.of || {}, ctx && ctx.src, ctx && ctx.evt && ctx.evt.obj).length;
   const f = lc(n.formula);
   const src = ctx && ctx.src;
@@ -236,6 +238,11 @@ function quantity(g, n, ctx, dflt) {
   if (/any number/.test(f)) return Infinity;
   if (/^one mana\b/.test(f.trim())) return 1;
   if (/\bthat (many|much)\b|damage dealt this way|the damage dealt/.test(f) && ctx && ctx.evt && ctx.evt.amount != null) return ctx.evt.amount;
+  if (/^that spell'?s mana value$/.test(f.trim()) && ctx && ctx.evt && ctx.evt.obj) return ctx.evt.obj.def.mv || 0;
+  // "the number of counters among creatures target player controls": you are the player with the counters.
+  if (/^the number of counters among creatures (target player|you) controls?$/.test(f.trim())) return g.bf.filter(o => g.isCreature(o)).reduce((n, o) => n + Object.values(o.counters || {}).reduce((a, b) => a + b, 0), 0);
+  // "equal to its power", read after it died: as it last was on the battlefield.
+  if (/^(equal to )?(its|this creature'?s) power$/.test(f.trim()) && src && src.zone !== 'battlefield' && src.lastPower != null) return Math.max(0, src.lastPower);
   // "Discard your hand, then draw that many" — the count from the step before. Opponents' hands are unknown,
   // so "the greatest number a player discarded" is read as your own count (a lower bound).
   if (/\bthat many\b|greatest number of cards a player discarded/.test(f) && ctx && ctx.amount != null) return ctx.amount;
@@ -384,6 +391,24 @@ function condition(g, cond, ctx) {
   if (/^if you attacked this turn$/.test(t)) return !!g.attackedThisTurn;
   if (/^if a creature died this turn$/.test(t)) return g.diedThisTurn > 0;
   if (/you draw your second card each turn/.test(t)) return !!(ctx && ctx.evt && ctx.evt.index === 2);
+  {
+    // "a player draws their second card / casts their second spell during their turn": you on your turn, an opponent on theirs.
+    const pm = /^(?:whenever )?a player (?:draws|casts) their (first|second|third) (?:card|spell) during their turn$/.exec(t);
+    if (pm && ctx && ctx.evt) {
+      const want = { first: 1, second: 2, third: 3 }[pm[1]];
+      const theirTurn = ctx.evt.controller === 'opp' ? g.actingOpp === ctx.evt.opp : g.phase !== 'opp';
+      return theirTurn && ctx.evt.index === want;
+    }
+    if (/^the first creature spell you cast each turn$/.test(t)) return !(g.you.creatureSpellsThisTurn > 0);
+    // Opponents' creatures are stand-ins of unknown size: count them as 2/2s.
+    if (/^if you control a creature with the greatest power among creatures on the battlefield$/.test(t)) {
+      const mine = g.bf.filter(o => g.isCreature(o));
+      return mine.length > 0 && Math.max(...mine.map(o => g.chars(o).power)) >= (g.livingOpps().some(o => o.creatures > 0) ? 2 : 0);
+    }
+    if (/^activate only if this land entered this turn or if you control a basic land\.?$/.test(t)) return !!(ctx && ctx.src && ctx.src.enteredTurn === g.turn) || g.bf.some(o => o.def.isLand && o.def.supertypes.has('basic'));
+    const st = /^(\d+)\+$/.exec(t);                                  // Station: "12+ | …" needs that many charge counters
+    if (st && ctx && ctx.src) return ((ctx.src.counters || {}).charge || 0) >= +st[1];
+  }
   {
     // "their second card / spell each turn", "except the first one they draw in each of their draw steps"
     const om = /^(?:whenever an opponent (?:draws|casts) )?their (first|second|third) (card|spell) each turn$/.exec(t);

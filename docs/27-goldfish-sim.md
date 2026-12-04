@@ -38,6 +38,7 @@ The kernel makes no decisions. Your choices go through the `pilot` object, the o
 - Triggered abilities in a first-in-first-out queue (there is no stack), activated abilities, static pumps, keyword grants and set-power/toughness.
 - Planeswalker loyalty abilities (one a turn; the walker dies at 0), Class levels, Vehicles and crew, ninjutsu (including from the command zone), eminence.
 - Double-faced cards: transforming, and modal cards played as either face (the land face when short on lands).
+- Draw replacements ("draw two cards instead"), doubling the counters on a permanent, keyword counters, land Auras that add mana (Utopia Sprawl), dice rolls.
 - Tokens, counters, proliferate, copies of your own permanents, clones that enter as a copy, reanimation, tutors, scry/surveil, draw/discard/mill, sacrifice, extra combats, persist and undying, storm.
 - Blink and self-bounce of your own permanents (bounce lands, "return a creature you control").
 - Rule changers: token, counter and damage doublers ("plus an additional Treasure", "one of each"), trigger doublers (Panharmonicon), the monarch, Laboratory Maniac.
@@ -54,7 +55,7 @@ Conditions and filters are read by a small grammar ("you control six or more lan
 - Sacrificing for value (altars as mana, sacrifice outlets): the pilot never does it.
 - Alternative and drawback costs: evoke, dash, blitz, madness, miracle, suspend, dredge, echo, cumulative upkeep, extort (suspend-only cards are uncastable).
 - Casting spells from the graveyard or the top of the library (lands from those zones are played).
-- **Infinite combos.** The kernel does not recognise a loop; a combo deck is reported as far slower than it is.
+- **Infinite combos.** The kernel does not recognise a loop; a combo deck is reported as far slower than it is. A trigger loop is cut off after 20,000 triggers, logged, and noted in the game trace.
 - The stack, so no responses and no ordering tricks.
 
 ## The pilot
@@ -68,7 +69,17 @@ A fixed policy, the same for every deck:
 
 In the default `--interaction hold` mode, removal, counterspells and sweepers are never cast (there is nothing to point them at). `--interaction fire` casts them anyway.
 
-The pilot is the weakest part. It does not plan ahead, hold cards, or sequence around a combo. Known symptom: decks with forced-draw engines sometimes draw their whole library and lose.
+The pilot is the weakest part. It does not plan ahead, hold cards, or sequence around a combo.
+
+**Not decking itself.** The pilot counts the draws (and self-mill) its permanents force each turn, per attacker that connects, and per spell, creature or land, and keeps enough library for this turn and the next:
+
+- "You may draw" is declined when the library is short, or when the hand is already full and the cards would only be discarded.
+- A permanent that forces draws every turn (Jin-Gitaxias) is not cast into a library that cannot take three turns of it.
+- It stops casting spells and playing lands when the draws they set off (including from the tokens they make) would empty the library.
+- It attacks with fewer creatures when "whenever a creature you control deals combat damage, draw a card" would draw the rest, unless the attack wins.
+- It does not activate draw or self-mill abilities with 20 or fewer cards left.
+
+Mandatory triggers it cannot avoid (an opponent's spell making tokens that each draw a card) can still deck it. In the 28-deck set that is 0–3% of games for most decks, and still 13–15% for Grazilaxx and Muldrotha, whose whole plan is drawing or milling.
 
 ## Opponents
 
@@ -110,7 +121,7 @@ Runs are deterministic for a given seed. About two seconds per 1000 games.
 
 Krenko wins on turn 7 at the median. Edgar, Karlach and Yuriko 8; Obeka, Sythis, The Ur-Dragon and Rev 9; most others 10 to 12; Omnath and Treebeard 13; Meren and Muldrotha 14; Phenax 15.
 
-Across the 27 decks, 362 of 2,172 distinct cards (17%) have a part the kernel skipped, down from 736 (34%) in the first version. Per deck it ranges from 5 of 71 (Talrand) to 28 of 83 (Samwise). What remains is a long tail of one-off conditions and keywords rather than any large family.
+Across the 27 decks, 362 of 2,172 distinct cards (17%) had a part the kernel skipped at that point, down from 736 (34%) in the first version; with a 28th deck added it is now 352 of 2,265 (16%). Per deck it ranges from 5 of 71 (Talrand) to 28 of 83 (Samwise). What remains is a long tail of one-off conditions and keywords rather than any large family.
 
 ## Next
 

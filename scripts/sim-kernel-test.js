@@ -386,6 +386,76 @@ console.log('opponents — a typical table makes its own choices');
   check('silent opponents trigger nothing', treasures(g) === 0 && g.you.hand.length === h2 && g.opps[0].library === 91, [treasures(g), g.opps[0].library]);
 }
 
+console.log('counters, draw replacements and not decking yourself');
+{
+  const cr = (name, cost, p, t, abilities, kw) => card(name, { mana_cost: cost, types: T(['Creature'], ['Beast']), colors: ['G'], pt: { power: String(p), toughness: String(t) }, abilities: abilities || [], keywords: kw || [] });
+  const moth = cr('Test Moth', '{2}{W}{W}', 3, 4, [
+    { kind: 'triggered', trigger: { event: 'dies', subject: { types: ['creature'], controller: 'you', text: 'without flying' }, controller_scope: 'you' }, effects: [
+      { op: 'reanimate', zone_from: 'graveyard', zone_to: 'battlefield', target: { who: 'owner' }, text: "return it to the battlefield under its owner's control" },
+      { op: 'put_counter', counter_kind: 'flying', n: { kind: 'fixed', value: 1 }, target: { who: 'owner' }, text: 'with a flying counter on it' }],
+      text: 'Whenever a creature you control without flying dies, return it to the battlefield under its owner\'s control with a flying counter on it.' }], [{ name: 'Flying', param: null }]);
+  const husk = cr('Test Husk', '{G}', 0, 0);
+  const doubler = cr('Test Sower', '{1}{G}', 2, 2, [
+    { kind: 'activated', cost: { mana: '{G}' }, effects: [{ op: 'put_counter', n: { kind: 'variable', formula: 'double the number of +1/+1 counters on each creature you control' }, counter_kind: '+1/+1', target: { who: 'you', object: { types: ['creature'], controller: 'you', all: true } } }], text: '{G}: Double the number of +1/+1 counters on each creature you control.' }]);
+  const king = cr('Test King', '{4}{G}{G}', 4, 4, [
+    { kind: 'replacement', replaces: { event: 'draw', scope: { controller: 'you' } }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 2 }, target: { who: 'you' }, condition: { text: 'except the first one you draw in each of your draw steps' } }], text: 'If you would draw a card except the first one you draw in each of your draw steps, draw two cards instead.' }]);
+  const augur = cr('Test Augur', '{3}{G}{G}', 5, 4, [
+    { kind: 'triggered', trigger: { event: 'end_step', controller_scope: 'you' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 7 }, target: { who: 'you' } }], text: 'At the beginning of your end step, draw seven cards.' }]);
+  const squirrel = cr('Test Squirrel', '{3}{G}', 1, 1, [
+    { kind: 'triggered', trigger: { event: 'deal_combat_damage', subject: { types: ['creature'], controller: 'you' }, controller_scope: 'you' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Whenever a creature you control deals combat damage to a player, draw a card.' }]);
+  const sprawl = card('Test Sprawl', { mana_cost: '{G}', types: T(['Enchantment'], ['Aura']), colors: ['G'], keywords: [{ name: 'Enchant', param: 'Forest' }], abilities: [
+    { kind: 'static', effects: [{ op: 'attach', target: { who: 'any', object: { types: ['land'], sub: ['Forest'] }, n_targets: 1 }, text: 'Enchant Forest' }], text: 'Enchant Forest' },
+    { kind: 'triggered', trigger: { event: 'tapped_for_mana', subject: { sub: ['Forest'], text: 'enchanted Forest' }, controller_scope: 'any' }, effects: [{ op: 'add_mana', n: { kind: 'fixed', value: 1 }, mana: 'one mana of the chosen color', target: { who: 'controller' } }], text: 'Whenever enchanted Forest is tapped for mana, its controller adds an additional one mana of the chosen color.' }] });
+  const forest = card('Forest', { types: T(['Land'], ['Forest'], ['Basic']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'G' }], text: '{T}: Add {G}.' }] }, { qty: 30 });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([moth, husk, doubler, king, augur, squirrel, sprawl, forest]) });
+  const mk = () => table(deck, null, { opponents: 'silent' });
+
+  let { g, put, find } = mk();
+  put('Test Moth');
+  const h = put('Test Husk');
+  check('a 0/0 returned with a flying counter is not returned again (no loop)', h.zone === 'graveyard' && !g.skips.has('(kernel)'), [h.zone, [...g.skips.keys()]]);
+  const b = put('Test Scout'); g.addCounter(b, '-1/-1', 1); g.sba(); g.flush();
+  check('a creature that dies comes back with flying', b.zone === 'battlefield' && g.hasKw(b, 'flying'), [b.zone, b.counters]);
+
+  ({ g, put, find } = mk());
+  const sw = put('Test Sower'), sc = put('Test Scout'); put('Forest');
+  g.addCounter(sw, '+1/+1', 3); g.addCounter(sc, '+1/+1', 1);
+  const rec = sw.def.activated[0]; const can = g.activatable(sw, rec);
+  g.activate(sw, rec, can);
+  check('doubling +1/+1 counters on each creature', sw.counters['+1/+1'] === 6 && sc.counters['+1/+1'] === 2, [sw.counters, sc.counters]);
+  check('no skip logged for the doubler', !g.skips.has('Test Sower'), [...g.skips]);
+
+  ({ g, put, find } = mk());
+  put('Test King');
+  let hand = g.you.hand.length; g.draw(1, { drawStep: true });
+  check('the draw-step draw is not doubled', g.you.hand.length === hand + 1, g.you.hand.length - hand);
+  hand = g.you.hand.length; g.draw(2);
+  check('other draws are two cards each', g.you.hand.length === hand + 4, g.you.hand.length - hand);
+  check('no skip logged for the draw replacement', !g.skips.has('Test King'), [...g.skips]);
+
+  ({ g, put, find } = mk());
+  put('Forest'); const aura = put('Test Sprawl');
+  check('a land Aura counts as one more mana while its land is there', g.available() === 2 && !g.skips.has('Test Sprawl'), [g.available(), [...g.skips]]);
+
+  // The pilot and forced draws.
+  ({ g, put, find } = mk());
+  for (let i = 0; i < 8; i++) put('Forest');
+  const aug = find('Test Augur'); g.move(aug, 'hand');
+  while (g.you.library.length > 12) g.move(g.you.library[0], 'exile');
+  g.pilot.mainPhase(g);
+  check('the pilot will not cast a draw-seven-every-turn engine into a 12-card library', aug.zone === 'hand', aug.zone);
+  ({ g, put, find } = mk());
+  for (let i = 0; i < 8; i++) put('Forest');
+  const aug2 = find('Test Augur'); g.move(aug2, 'hand');
+  g.pilot.mainPhase(g);
+  check('…but does cast it with a full library', aug2.zone === 'battlefield', aug2.zone);
+  ({ g, put, find } = mk());
+  put('Test Squirrel'); const pack = ['Test Scout', 'Test Husk', 'Test Sower', 'Test King', 'Test Moth'].map(n => { const o = put(n); if (n === 'Test Husk') g.addCounter(o, '+1/+1', 1); return o; });
+  while (g.you.library.length > 5) g.move(g.you.library[0], 'exile');
+  const atk = g.pilot.chooseAttackers(g).length;
+  check('with five cards left it attacks with fewer creatures than would draw them all', atk >= 1 && atk <= 3, atk);
+}
+
 console.log('Monte Carlo — determinism and sanity bands');
 {
   const a = sim.simulate(krenko, { games: 150, seed: 5 }), b = sim.simulate(krenko, { games: 150, seed: 5 });

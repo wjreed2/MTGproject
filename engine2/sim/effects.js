@@ -101,7 +101,7 @@ const OPS = {
     const n = F.quantity(g, e.n, ctx, 1);
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'draw amount: ' + ((e.n && e.n.formula) || text));
     // An optional draw is declined rather than decking yourself.
-    if ((s === 'you' || s === 'all') && /\bmay\b/i.test(text + ' ' + ((e.condition && e.condition.text) || '') + ' ' + (ctx.abilityText || '')) && g.you.library.length <= n + 3) return false;
+    if ((s === 'you' || s === 'all') && /\bmay\b/i.test(text + ' ' + ((e.condition && e.condition.text) || '') + ' ' + (ctx.abilityText || '')) && g.pilot.declineDraw(g, n)) return false;
     if (s === 'you' || s === 'all') g.draw(n);
     for (const o of oppsFor(g, s)) g.oppDraw(o, n);
     return n > 0 && s !== 'none';
@@ -296,6 +296,7 @@ const OPS = {
     if (!e.token) return skip(g, ctx, 'token with no description');
     if (side(e, ctx, 'you') !== 'you') return false;
     let n = F.quantity(g, e.n, ctx, 1);
+    { const die = /roll a d(\d+)\b/i.exec(e.text || ''); if (n == null && die && /equal to the result/i.test((e.n && e.n.formula) || e.text || '')) n = 1 + Math.floor(g.rng() * +die[1]); }
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'token count: ' + ((e.n && e.n.formula) || e.text || ''));
     const rules = g.rules(), base = n;
     n *= rules.tokenMult;
@@ -365,7 +366,19 @@ const OPS = {
   },
   put_counter(g, e, ctx) {
     const kind = e.counter_kind || '+1/+1';
-    const n = F.quantity(g, e.n, ctx, 1);
+    // "Double the number of +1/+1 counters on each creature you control" / "…of each kind of counter on target creature".
+    const dbl = /^double the number of (each kind of counter|\+1\/\+1 counters)/i.exec(((e.n && e.n.formula) || '').trim());
+    if (dbl) {
+      const f = (e.target && e.target.object) || { types: ['creature'] };
+      const total = o => Object.entries(o.counters || {}).reduce((a, [k, v]) => a + (/each kind/i.test(dbl[1]) || k === '+1/+1' ? v : 0), 0);
+      let ts = g.bf.filter(o => total(o) > 0 && F.matches(g, Object.assign({}, f, { controller: null, all: false }), o, ctx.src));
+      if (!f.all) ts = ts.sort((a, b) => total(b) - total(a)).slice(0, (e.target && e.target.n_targets) || 1);
+      for (const o of ts) for (const [k, v] of Object.entries(o.counters || {})) if (v > 0 && (/each kind/i.test(dbl[1]) || k === '+1/+1')) g.addCounter(o, k, v);
+      if (ts.length) { g.note(`    double the counters on ${ts.length > 3 ? ts.length + ' permanents' : ts.map(o => o.def.name).join(', ')}`); g.sba(); }
+      return ts.length > 0;
+    }
+    let n = F.quantity(g, e.n, ctx, 1);
+    if (n == null && e.n && e.n.kind === 'x' && !e.n.formula) n = 0;       // "enters with X counters" when it was not cast: X is 0
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
     if (/poison/i.test(kind)) { for (const o of oppsFor(g, side(e, ctx, 'opp1'))) { o.poison += n; g.checkOpp(o); } return true; }
     const isPT = kind === '+1/+1' || kind === '-1/-1';
@@ -589,6 +602,21 @@ function fromGraveyard(g, e, ctx, to) {
     if (ctx.src && ctx.src.zone === 'graveyard') { g.move(ctx.src, to === 'library' ? 'library' : to); return true; }
     return false;
   }
+  // "Whenever a creature … dies, return it to the battlefield [with a flying counter on it]": that card, nothing else.
+  const it = ctx.evt && ctx.evt.obj && /^(?:you may )?(?:return|put) (?:it|that card|that creature)\b/i.test((e.text || '').trim()) ? ctx.evt.obj : null;
+  if (it) {
+    if (it.zone !== 'graveyard' || it.isToken) return false;
+    const opts = {};
+    const nx = ctx.next;
+    if (to === 'battlefield' && nx && nx.op === 'put_counter' && /^with\b/i.test((nx.text || '').trim())) {
+      const k = F.quantity(g, nx.n, ctx, 1) || 1;
+      opts.withCounters = { [String(nx.counter_kind || '+1/+1').toLowerCase()]: k }; ctx.skipNext = true;
+    }
+    g.move(it, to === 'library' ? 'library' : to === 'battlefield' ? 'battlefield' : 'hand', opts);
+    ctx.last = [it];
+    g.note(`    return ${it.def.name} → ${to}`);
+    return true;
+  }
   if (to === 'battlefield' && !(f.types && f.types.length) && !f.sub) f.types = ['creature'];
   const cands = g.you.graveyard.filter(o => o !== ctx.src && (to !== 'battlefield' || o.def.isPermanent) && F.matches(g, f, o, ctx.src));
   let n = (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
@@ -607,6 +635,8 @@ function run(g, list, ctx) {
   if (ctx.phantom == null) ctx.phantom = (list || []).some(isPhantom);
   for (const e of list || []) {
     if (g.over) break;
+    if (ctx.skipNext) { ctx.skipNext = false; continue; }      // already applied as part of the effect before it
+    ctx.next = list[list.indexOf(e) + 1] || null;
     // A tax an opponent may pay to stop this: let them decide.
     const tax = oppTax(g, e, ctx);
     if (tax) {
@@ -626,6 +656,8 @@ function run(g, list, ctx) {
     g.thatOpp = (ctx.evt && ctx.evt.opp) || null;
     const fn = OPS[e.op];
     let did = false;
+    // Shrinking or changing an opponent's creatures does nothing here: they never block or attack.
+    if (!fn && (e.op === 'set_pt' || e.op === 'restriction') && e.target && e.target.object && e.target.object.controller === 'opp') { ctx.prevDid = false; continue; }
     if (!fn) g.skip(cardName(ctx), `${e.op} not modelled` + (e.text ? ': ' + e.text.slice(0, 80) : ''));
     else did = !!fn(g, e, ctx);
     ctx.prevDid = did;

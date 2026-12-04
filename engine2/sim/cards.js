@@ -137,6 +137,20 @@ function finishDef(def) {
     else if (a.kind === 'replacement') def.replacements.push(rec);
     else def.statics.push(rec);
   });
+  // Land Auras that add mana when the land is tapped (Utopia Sprawl, Wild Growth): played as a
+  // mana source of their own that needs such a land in play.
+  if (def.subtypes.includes('Aura')) {
+    const en = /^enchant (forest|plains|island|swamp|mountain|land)\b/i.exec(String(def.keywords.get('enchant') || '')) ||
+      /^enchant (forest|plains|island|swamp|mountain|land)\b/i.exec((def.statics.map(r => r.a.text || '').find(t => /^enchant /i.test(t)) || ''));
+    const tr = def.triggers.find(r => r.a.trigger.event === 'tapped_for_mana' && (r.a.effects || []).length === 1 && r.a.effects[0].op === 'add_mana');
+    if (en && tr) {
+      const e = tr.a.effects[0];
+      def.landAura = lc(en[1]);
+      def.manaAbilities.push({ a: { kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: /chosen|any/i.test(e.mana || '') ? 'any' : e.mana, n: e.n }], text: tr.a.text }, idx: tr.idx, hostLand: def.landAura });
+      def.triggers = def.triggers.filter(r => r !== tr);
+      def.statics = def.statics.filter(r => !/^enchant /i.test(r.a.text || '') && !/choose a colou?r/i.test(r.a.text || ''));
+    }
+  }
   // "~ isn't a creature as long as …" (Theros gods): creature-ness is conditional.
   def.notCreatureWhile = null;
   for (const rec of def.statics) for (const e of rec.a.effects || []) {

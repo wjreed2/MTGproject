@@ -59,6 +59,55 @@ function makePilot(options) {
     return n;
   }
 
+  // ── not decking yourself ────────────────────────────────────────────────────
+  // Draws a card's recurring triggers force on you, by when they happen. "May" draws are
+  // declined by the kernel when the library is short, so only mandatory ones count here.
+  const optional = (rec, e) => /\bmay\b/i.test((e.text || '') + ' ' + ((e.condition && e.condition.text) || '') + ' ' + (rec.a.text || ''));
+  function forcedDrawsOf(g, def, src) {
+    const out = { turn: 0, hit: 0, chain: 0, etb: 0 };
+    for (const rec of def.triggers || []) {
+      const tr = rec.a.trigger, ev = tr.event;
+      if (tr.controller_scope === 'opponent') continue;
+      for (const e of rec.a.effects || []) {
+        if ((e.op !== 'draw' && e.op !== 'mill') || optional(rec, e)) continue;
+        const who = e.target && e.target.who;
+        if (e.op === 'mill' && who !== 'you' && who !== 'each_player' && who !== 'controller') continue;   // milling yourself empties the library just the same
+        if (who && who !== 'you' && who !== 'each_player' && who !== 'controller') continue;
+        let n = F.quantity(g, e.n, { src: src || null }, 1);
+        if (n == null || !Number.isFinite(n)) n = 1;
+        if (ev === 'end_step' || ev === 'upkeep' || ev === 'draw_step' || ev === 'turn_begins' || ev === 'begin_combat' || ev === 'draw' || ev === 'attack' || ev === 'you_attack') out.turn += n;
+        else if (ev === 'deal_combat_damage' && !(tr.subject && tr.subject.or_self && !tr.subject.types)) out.hit += n;   // any creature of yours, not just itself
+        else if (ev === 'deal_combat_damage') out.turn += n;
+        else if (ev === 'cast_spell' || ev === 'etb' || ev === 'landfall') {                  // every spell / creature / land
+          out.chain += n;
+          if (ev === 'etb' && !(tr.subject && tr.subject.or_self && !tr.subject.types)) out.etb += n;   // …and every token
+        }
+      }
+    }
+    return out;
+  }
+  function forcedDraws(g) {
+    const out = { turn: 1, hit: 0, chain: 0, etb: 0 };       // the draw step
+    for (const o of g.bf) { const f = forcedDrawsOf(g, o.def, o); out.turn += f.turn; out.hit += f.hit; out.chain += f.chain; out.etb += f.etb; }
+    const r = g.rules(), k = r.drawMult;                    // Bard, King of Dale: every one of those is two
+    out.turn = 1 + (out.turn - 1) * k + r.drawFirst.reduce((n, f) => n + f.n - 1, 0); out.hit *= k; out.chain *= k; out.etb *= k;
+    return out;
+  }
+  // Creature tokens a card makes as it enters or resolves (each may set off "whenever a creature enters, draw").
+  function tokensMade(g, def) {
+    let t = 0;
+    const count = effs => { for (const e of effs || []) if (e.op === 'create_token' && /creature/i.test((e.token && e.token.types) || '')) { const n = F.quantity(g, e.n, { src: null }, 1); t += (n == null || !Number.isFinite(n) ? 10 : n) * g.rules().tokenMult; } };
+    for (const rec of def.triggers || []) if (rec.a.trigger.event === 'etb' && rec.a.trigger.subject && rec.a.trigger.subject.or_self) count(rec.a.effects);
+    if (!def.isPermanent) for (const rec of def.statics || []) count(rec.a.effects);
+    return t;
+  }
+  // Would one more spell or land (and the draws it sets off) leave too few cards for the turns ahead?
+  function wouldDeck(g, extra) {
+    const f = forcedDraws(g);
+    if (f.chain + (extra || 0) === 0 && f.turn <= 1) return false;
+    return g.you.library.length - f.chain - (extra || 0) < 2 * f.turn + 1;
+  }
+
   function castTriggers(g, obj) {
     for (const src of g.bf) for (const rec of src.def.triggers) {
       if (rec.a.trigger.event !== 'cast_spell' || rec.a.trigger.controller_scope === 'opponent') continue;
@@ -93,8 +142,23 @@ function makePilot(options) {
     if (d.isPermanent && g.castNames && g.castNames.has(d.name)) return -1;      // no cast-bounce-recast loops
     if (p.blink) { const b = bestEtb(g); return b > 0 ? 40 + Math.min(10, b) : -1; }
     if (p.draws && g.you.library.length <= 10) return -1;        // do not deck yourself
+    if (d.isPermanent && d.triggers && d.triggers.length) {
+      // A permanent that forces draws every turn (Jin-Gitaxias: seven) only when the library can take a few turns of it.
+      const mine = forcedDrawsOf(g, d, null);
+      if (mine.turn + mine.hit > 0) {
+        const now = forcedDraws(g), creatures = g.bf.filter(o => g.isCreature(o)).length;
+        const perTurn = now.turn + mine.turn + (now.hit + mine.hit) * Math.min(creatures + 1, 8);
+        if (g.you.library.length < 3 * perTurn + 5) return -1;
+      }
+    }
     if (g.you.library.length <= 14 && g.you.library.length <= 4 + 2 * drawTriggers(g)) return -1;
+    {   // stop the engine before it empties the library
+      const f = forcedDraws(g);
+      const made = f.etb > 0 ? tokensMade(g, d) : 0;
+      if ((g.you.library.length <= 30 || made > 0) && wouldDeck(g, forcedDrawsOf(g, d, null).chain + made * f.etb)) return -1;
+    }
     if (d.isAura && wantsHost(d) && !g.bf.some(o => g.isCreature(o))) return -1;
+    if (d.landAura && !g.bf.some(o => o.def.isLand && (d.landAura === 'land' || o.def.subLc.includes(d.landAura)))) return -1;
     let s;
     if (obj.isCommander) s = 95;
     else if (p.ramp && d.isPermanent) s = (g.turn <= 6 || landsInPlay(g) < 6) ? 90 - d.mv : 30;
@@ -122,6 +186,7 @@ function makePilot(options) {
 
   function playLand(g) {
     if (g.you.landsPlayed >= g.landPlays()) return false;
+    if (g.you.library.length <= 30 && landsInPlay(g) >= 4 && wouldDeck(g, 0)) return false;   // a landfall engine would draw the library out
     const rules = g.rules();
     let lands = g.you.hand.filter(o => o.def.isLand)
       .concat(g.you.exile.filter(o => o.def.isLand && o.playableUntil >= g.turnSeq));
@@ -192,6 +257,8 @@ function makePilot(options) {
         }
         // Never sacrifice other permanents for value, never cash in a permanent for a card.
         if (c.sacrifice) continue;
+        // Not when drawing or milling yourself would run the library out.
+        if (effs.some(e => e.op === 'draw' || (e.op === 'mill' && e.target && e.target.who !== 'target_player' && e.target.who !== 'each_opponent' && e.target.who !== 'target_opponent')) && (g.you.library.length <= 20 || wouldDeck(g, 2))) continue;
         if (c.discard || c.life) continue;
         const isAttach = effs.some(e => e.op === 'attach');
         if (isAttach && obj.attachedTo) continue;
@@ -255,7 +322,7 @@ function makePilot(options) {
         const short = landsInPlay(g) + g.you.hand.filter(x => x.def.isLand).length < 4;
         if (!isDead(g, o) && !(fetchesLand && short && !o.def.isLand)) continue;
         if (effects.estimate(g, effs, { src: o }) <= 0) continue;
-        if (effs.some(e => e.op === 'draw') && g.you.library.length <= 10) continue;
+        if (effs.some(e => e.op === 'draw' || (e.op === 'mill' && e.target && e.target.who !== 'target_player' && e.target.who !== 'each_opponent' && e.target.who !== 'target_opponent')) && (g.you.library.length <= 20 || wouldDeck(g, 2))) continue;
         const info = g.handActivatable(o, rec);
         if (info) return { obj: o, rec, info };
       }
@@ -419,8 +486,26 @@ function makePilot(options) {
       if (obj.def.isLand) return landsInPlay(g) + g.you.hand.filter(o => o.def.isLand).length < 5;
       return priority(g, obj) > 0 && obj.def.mv <= landsInPlay(g) + 2;
     },
+    /** Turn down a "you may draw"? Yes when it would run the library down for cards that would only be discarded. */
+    declineDraw(g, n) {
+      const lib = g.you.library.length, f = forcedDraws(g);
+      // Mandatory draws still to come this combat (one per attacker) are spoken for first.
+      const pending = g.combat && g.combat.attackers ? f.hit * g.combat.attackers.length : 0;
+      if (lib - n < Math.max(12, 2 * f.turn + 2 + pending)) return true;
+      return g.you.hand.length >= 9 && lib < 40 && !g.you.noMaxHand;
+    },
     chooseAttackers(g) {
-      return g.bf.filter(o => g.isCreature(o) && canAttack(g, o)).sort((a, b) => g.chars(b).power - g.chars(a).power);
+      const all = g.bf.filter(o => g.isCreature(o) && canAttack(g, o)).sort((a, b) => g.chars(b).power - g.chars(a).power);
+      // "Whenever a creature you control deals combat damage to a player, draw a card": do not
+      // swing so wide that the draws empty the library — unless the swing wins the game.
+      const f = forcedDraws(g);
+      if (f.hit > 0 && all.length) {
+        const lethal = all.reduce((n, o) => n + Math.max(0, g.chars(o).power), 0) >= g.livingOpps().reduce((n, o) => n + o.life, 0) + 2 * all.length;
+        const room = g.you.library.length - 2 * f.turn - 1;  // keep this turn's other draws and next turn's
+        const safe = Math.max(0, Math.floor(room / f.hit));
+        if (!lethal && safe < all.length) return all.slice(0, safe);
+      }
+      return all;
     },
     /** Point an attacker at an opponent: finish someone off with the least waste, else pile onto the weakest. */
     chooseDefender(g, attacker, dmg) {

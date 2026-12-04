@@ -18,6 +18,8 @@ const R = require('./rules');
 const { makeOpponent } = require('./opponent');
 
 const START_LIFE = 40, OPPONENTS = 3, MAX_HAND = 7;
+const KEYWORD_COUNTERS = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'trample', 'vigilance']);
+const MAX_MANA_PER_SOURCE = 60, MAX_COUNTERS = 1e9;
 const MAX_PERMANENTS = 4000, MAX_TRIGGERS_PER_FLUSH = 20000;
 const STATIC_OPS = new Set(['pump', 'grant_keyword', 'set_pt', 'cost_reduction']);
 // Static ops that cannot change a goldfish result (they only constrain or inform).
@@ -115,6 +117,7 @@ class Game {
     ch = { power: d.basePower || 0, toughness: d.baseToughness || 0, keywords: new Set(d.keywords.keys()) };
     c.chars.set(obj.id, ch);                                   // set early: guards recursion from count-based statics
     if (obj.zone !== 'battlefield') return ch;
+    if (obj.counters) for (const k in obj.counters) if (obj.counters[k] > 0 && KEYWORD_COUNTERS.has(k)) ch.keywords.add(k);   // flying counter, trample counter…
     const plus = obj.counters ? (obj.counters['+1/+1'] || 0) - (obj.counters['-1/-1'] || 0) : 0;
     const ctx = { src: null };
     for (const ce of this.continuous()) {
@@ -144,6 +147,8 @@ class Game {
     return ch;
   }
   hasKw(obj, kw) { return this.chars(obj).keywords.has(kw); }
+  /** As hasKw, but for something that has just left the battlefield, as it last was there. */
+  hadKw(obj, kw) { return obj.zone !== 'battlefield' && obj.lastKw ? obj.lastKw.has(kw) : this.hasKw(obj, kw); }
   /** Is this object a creature right now? (Gods are not until their devotion is met.) */
   isCreature(obj) {
     const d = obj.def;
@@ -191,7 +196,7 @@ class Game {
     if (c.rules) return c.rules;
     const r = c.rules = { extraLands: 0, landsFromGraveyard: false, landsFromTop: false, tokenMult: 1, tokenExtra: [],
       counterMult: 1, counterAdd: 0, damageMods: [], labman: null, lantern: false, treasureDouble: false,
-      tokenSets: [], landsUntapped: false, proliferateMult: 1, triggerExtra: [], grantMana: [], grantActivated: [], landUnits: [] };
+      drawMult: 1, drawFirst: [], tokenSets: [], landsUntapped: false, proliferateMult: 1, triggerExtra: [], grantMana: [], grantActivated: [], landUnits: [] };
     for (const obj of this.bf) {
       const d = obj.def;
       for (const rec of d.replacements) {
@@ -204,6 +209,7 @@ class Game {
         else if (k.kind === 'counter_add') r.counterAdd += k.k;
         else if (k.kind === 'damage_mod') r.damageMods.push(k);
         else if (k.kind === 'labman') r.labman = d.name;
+        else if (k.kind === 'draw_instead') { if (k.firstEachTurn) r.drawFirst.push({ obj, n: k.n }); else r.drawMult *= k.n; }
         else if (k.kind === 'token_set') r.tokenSets.push(k);
         else if (k.kind === 'lands_untapped') r.landsUntapped = true;
         else if (k.kind === 'proliferate_mult') r.proliferateMult *= k.k;
@@ -265,6 +271,8 @@ class Game {
     if (from === to && to !== 'library') return true;
     // The commander goes back to the command zone instead of a graveyard / exile / hand / library.
     if (obj.isCommander && from !== 'command' && to !== 'battlefield' && to !== 'stack' && to !== 'command') to = 'command';
+    // Last-known keywords, for "whenever a creature without flying dies".
+    if (obj.zone === 'battlefield' && to !== 'battlefield') { const lk = this.chars(obj); obj.lastKw = new Set(lk.keywords); obj.lastPower = lk.power; }
     // Persist / undying: read before the object forgets its counters.
     let comeback = null;
     if (from === 'battlefield' && to === 'graveyard' && !obj.isToken && this.isCreature(obj)) {
@@ -316,6 +324,7 @@ class Game {
       break;
     }
     obj.sick = true; obj.enteredTurn = this.turn; obj.tapped = !!opts.tapped || this._entersTapped(obj);
+    if (opts.withCounters) { obj.counters = Object.assign(obj.counters || {}, opts.withCounters); }   // "returns with a flying counter on it"
     const d = obj.def;
     for (const rec of d.replacements) if (this._simpleReplacement(rec)) effects.run(this, rec.a.effects, { src: obj, x: opts.x });
     if (d.loyalty != null && parseInt(d.loyalty, 10)) (obj.counters = obj.counters || {}).loyalty = parseInt(d.loyalty, 10);
@@ -333,7 +342,7 @@ class Game {
     for (const text of texts) {
       const t = text.toLowerCase();
       // "You may reveal an Island or Mountain card from your hand. If you don't, this land enters tapped."
-      const rv = /reveal an? ([a-z]+)(?:(?:,| or|, or) an? ?([a-z]+))?(?:(?:,| or|, or) an? ?([a-z]+))? card from your hand/.exec(t);
+      const rv = /reveal an? ([a-z]+)(?:(?:,| or|, or) (?:an? )?([a-z]+))?(?:(?:,| or|, or) (?:an? )?([a-z]+))? card from your hand/.exec(t);
       if (rv) { const subs = rv.slice(1).filter(Boolean); if (this.you.hand.some(o => o !== obj && subs.some(sb => o.def.subLc.includes(sb)))) continue; return true; }
       // Shock lands: pay the life while it is cheap.
       const pay = /you may pay (\d+) life/.exec(t);
@@ -357,6 +366,21 @@ class Game {
     return false;
   }
   draw(n, opts) {
+    // "If you would draw a card except the first one in your draw step, draw two instead" (each
+    // replacement gets one go at a draw; the cards it adds are not replaced again by the same card).
+    if (!(opts && opts.raw)) {
+      const r = this.rules();
+      if (r.drawMult > 1 || r.drawFirst.length) {
+        let total = 0;
+        for (let i = 0; i < n; i++) {
+          if (opts && opts.drawStep && i === 0) { total++; continue; }
+          let k = r.drawMult;
+          for (const f of r.drawFirst) if (f.obj.drawFirstKey !== this.turnKey) { f.obj.drawFirstKey = this.turnKey; k += f.n - 1; }
+          total += k;
+        }
+        return this.draw(total, Object.assign({}, opts, { raw: true }));
+      }
+    }
     for (let i = 0; i < n; i++) {
       const c = this.you.library[0];
       if (!c) {
@@ -383,9 +407,9 @@ class Game {
     if (obj.zone !== 'battlefield' || !n) return;
     if (n > 0) { const r = this.rules(); n = n * r.counterMult + r.counterAdd; }
     const c = obj.counters = obj.counters || {};
-    c[kind] = Math.max(0, (c[kind] || 0) + n);
+    c[kind] = Math.min(MAX_COUNTERS, Math.max(0, (c[kind] || 0) + n));
     this.dirty();
-    if (n > 0) this.emit('counter_placed', { obj, kind });
+    if (n > 0) this.emit('counter_placed', { obj, kind, amount: n });
   }
   addMod(obj, mod) { (obj.mods = obj.mods || []).push(mod); this.dirty(); }
 
@@ -505,7 +529,7 @@ class Game {
   flush() {
     let n = 0;
     while (this.queue.length && !this.over) {
-      if (++n > MAX_TRIGGERS_PER_FLUSH) { this.skip('(kernel)', 'trigger cap reached — possible infinite loop'); this.queue.length = 0; break; }
+      if (++n > MAX_TRIGGERS_PER_FLUSH) { this.skip('(kernel)', 'trigger cap reached — possible infinite loop'); this.note('  (stopped: more than ' + MAX_TRIGGERS_PER_FLUSH + ' triggers in a row — a loop the sim does not resolve)'); this.queue.length = 0; break; }
       const { src, rec, evt } = this.queue.shift();
       const ctx = { src, evt, trigger: true, abilityText: rec.a.text || '' };
       const tc = rec.a.trigger.condition;
@@ -559,12 +583,14 @@ class Game {
         if (sac && (sac.types || sac.sub) && !/^this\b/i.test(sac.text || '')) { this.skip(d.name, 'sacrifice-for-mana outlet (unused)'); continue; }
         if (!cost.tap && !sac) { if (!d.isLand) { this.skip(d.name, 'mana ability with no tap cost (unused)'); continue; } }
         if (!this.canTapForCost(obj)) continue;
+        if (rec.hostLand && !this.bf.some(o => o.def.isLand && (rec.hostLand === 'land' || o.def.subLc.includes(rec.hostLand)))) continue;
         let units = [];
         let ok = true;
         for (const e of rec.a.effects) {
           const ctx = { src: obj };
           if (e.condition) { const r = F.condition(this, e.condition, ctx); if (r !== true) { if (r === null) this.skip(d.name, 'mana condition: ' + e.condition.text); ok = false; break; } }
-          const n = F.quantity(this, e.n, ctx, 1);
+          let n = F.quantity(this, e.n, ctx, 1);
+          if (n > MAX_MANA_PER_SOURCE) n = MAX_MANA_PER_SOURCE;                  // more than any turn can spend
           if (n == null || !Number.isFinite(n)) { this.skip(d.name, 'mana amount: ' + ((e.n && e.n.formula) || e.text || '')); ok = false; break; }
           const u = parseProduced(e.mana, n, this.identity);
           if (!u) { this.skip(d.name, 'mana type: ' + e.mana); ok = false; break; }
@@ -700,9 +726,10 @@ class Game {
     if (info.mode === 'command') { this.you.commanderCasts++; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
     this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++;
+    if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
     this.move(obj, 'stack');
     this.audit(obj);
-    this.emit('cast_spell', { obj });
+    this.emit('cast_spell', { obj, index: this.you.spellsThisTurn });
     if (!d.isCreature) for (const o of this.bf) if (o.def.isCreature && this.hasKw(o, 'prowess')) this.addMod(o, { p: 1, t: 1, until: 'eot' });
     this.flush();
     if (this.over) return;
@@ -934,14 +961,14 @@ class Game {
     this.turnDamage = 0; this.turnCasts = 0; this.turnMana = 0;
     this._phase('untap');
     this.note(`── Turn ${this.turn}${extra ? ' (extra turn)' : ''} ──`);
-    this.you.landsPlayed = 0; this.you.spellsThisTurn = 0; this.extraCombats = 0;
+    this.you.landsPlayed = 0; this.you.spellsThisTurn = 0; this.you.creatureSpellsThisTurn = 0; this.extraCombats = 0;
     this.you.drawnThisTurn = 0; this.diedThisTurn = 0; this.attackedThisTurn = false; this.castNames = new Set();
     this.oppLossTurn = 0; this.tokensThisTurn = 0; this.lifeGainTurn = 0;
     for (const o of this.bf) { o.tapped = false; o.sick = false; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'next_turn'); }
     this.dirty();
     this.emit('turn_begins'); this.flush();
     this._phase('upkeep'); this.emit('upkeep'); this.flush();
-    this._phase('draw'); this.emit('draw_step'); this.draw(1); this.flush();
+    this._phase('draw'); this.emit('draw_step'); this.draw(1, { drawStep: true }); this.flush();
     if (this.over) return this._endTurnStats();
     this._phase('main1'); this.emit('precombat_main'); this.flush(); this.pilot.mainPhase(this); this.flush();
     for (let c = 0; c <= this.extraCombats && c < 6 && !this.over; c++) this.combatPhase(c);

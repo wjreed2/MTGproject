@@ -46,6 +46,8 @@ function classifyReplacement(rec) {
     if (/double|twice/.test(formula)) return { kind: 'damage_mod', mult: 2, add: 0, colors };
     if ((m = /that (?:much|damage)(?: damage)? plus (\d+)/.exec(formula))) return { kind: 'damage_mod', mult: 1, add: +m[1], colors };
   }
+  // "…on a creature, Spacecraft, or Planet you control": creatures are what the kernel puts counters on.
+  if (/counter/.test(ev) && e.op === 'put_counter' && scope && scope.controller === 'you' && (scope.types || []).map(lc).includes('creature') && /twice that many/.test(formula)) return { kind: 'counter_mult', k: 2 };
   if (!plainScope(scope)) return null;
   if (/token/.test(ev) && e.op === 'create_token') {
     if (/twice that many|double/.test(formula)) return { kind: 'token_mult', k: 2 };
@@ -57,6 +59,10 @@ function classifyReplacement(rec) {
     if (/twice that many|double/.test(formula)) return { kind: 'counter_mult', k: 2 };
     if (/that many plus (one|1)|one more|an additional/.test(formula)) return { kind: 'counter_add', k: 1 };
     return null;
+  }
+  // "If you would draw a card except the first one you draw in each of your draw steps, draw two cards instead."
+  if (ev === 'draw' && e.op === 'draw' && effs.length === 1 && e.n && e.n.kind === 'fixed' && /instead/.test(text) && /except the first (one|card) you draw (in|during) each of your draw steps/.test(text + ' ' + lc(e.condition && e.condition.text))) {
+    return { kind: 'draw_instead', n: e.n.value, firstEachTurn: /the first time you would draw a card each turn/.test(text + ' ' + lc(e.condition && e.condition.text)) };
   }
   if (ev === 'draw' && e.op === 'win_game' && /library has no cards/.test(text + ' ' + lc(e.condition && e.condition.text))) return { kind: 'labman' };
   return null;
