@@ -18,6 +18,10 @@ const RAMP_ROLES = ['ramp', 'mana_rock', 'mana_dork'];
 function makePilot(options) {
   const opt = Object.assign({ interaction: 'hold', planLinks: null }, options);
   const fire = opt.interaction === 'fire';
+  // 'expert' (default) plays the table; 'basic' is the earlier, simpler pilot — kept so the two can be compared.
+  const expert = opt.skill !== 'basic';
+  // 'expert-attack', 'expert-mull-counter'…: expert with those parts switched back to basic, for measuring what each is worth.
+  const OFF = new Set(String(opt.skill || '').split('-').slice(1)); const ex = k => expert && !OFF.has(k);
 
   const landsInPlay = g => g.bf.filter(o => o.def.isLand).length;
 
@@ -155,9 +159,19 @@ function makePilot(options) {
   // How much the table should fear this spell resolving.
   function spellThreat(g, spell) {
     const d = spell.def, p = profile(g, d);
-    let v = (spell.isCommander ? 3 : 0) + d.mv;
-    if (p.sweeper && g.bf.some(o => g.isCreature(o))) v += 4;
-    if (spellEffects(d).some(e => e.op === 'extra_turn' || e.op === 'win_game')) v += 6;
+    if (!ex('counter')) {
+      let v = (spell.isCommander ? 3 : 0) + d.mv;
+      if (p.sweeper && g.bf.some(o => g.isCreature(o))) v += 4;
+      if (spellEffects(d).some(e => e.op === 'extra_turn' || e.op === 'win_game')) v += 6;
+      return v;
+    }
+    // What it does matters more than what it costs: a big vanilla body is not worth a counterspell,
+    // a combo piece, a sweeper into our board or an extra turn is.
+    let v = (spell.isCommander ? 3 : 0) + d.mv * 0.85 + (p.engine ? 1.5 : 0);
+    if (p.sweeper) v += boardPower(g) >= 6 ? 7 : g.bf.some(o => g.isCreature(o)) ? 2 : -3;
+    if (spellEffects(d).some(e => e.op === 'extra_turn' || e.op === 'win_game')) v += 8;
+    const pieces = spell.home && spell.home !== g && spell.home.comboPieces;
+    if (pieces && pieces.has(d.name)) v += spell.home.comboNear && spell.home.comboNear(d.name) ? 10 : 3;
     return v;
   }
   // ── instant speed: removal held for the right moment, combat tricks, flash ────
@@ -236,7 +250,25 @@ function makePilot(options) {
 
   // ── a real table: threat, blocks, attacks ───────────────────────────────────
   // How much a permanent is worth removing / how much its owner wants to keep it.
-  const threat = (g, o) => (o.isCommander ? 6 : 0) + (o.isToken ? 0.5 : o.def.mv) + (g.isCreature(o) ? Math.max(0, g.chars(o).power) * 0.75 : 0) + (o.def.isLand ? -4 : 0);
+  const threat = (g, o) => {
+    let v = (o.isCommander ? 6 : 0) + (o.isToken ? 0.5 : o.def.mv) + (g.isCreature(o) ? Math.max(0, g.chars(o).power) * 0.75 : 0) + (o.def.isLand ? -4 : 0);
+    if (!ex('threat') || o.def.isLand || o.isToken) return v;
+    // What it does: an engine or a combo piece outranks a bigger body.
+    const p = profile(g, o.def);
+    v += Math.min(5, Math.max(0, p.value) * 0.35) + (p.engine ? 2 : 0);
+    const pieces = o.home && o.home.comboPieces;
+    if (pieces && pieces.has(o.def.name)) v += 5;
+    return v;
+  };
+  /** How dangerous a player is: board, cards, mana, combo pieces out — not just life. */
+  function playerThreat(g, p) {
+    const x = p.game;
+    let v = boardPower(x) + p.life / 4;
+    if (!ex('pthreat')) return v;
+    v += x.you.hand.length * 0.8 + landsInPlay(x) * 0.5;
+    for (const o of x.bf) if (!o.def.isLand && !o.isToken) { const pr = profile(x, o.def); v += (pr.engine ? 2 : 0) + Math.min(3, Math.max(0, pr.value) * 0.2) + (x.comboPieces && x.comboPieces.has(o.def.name) ? 5 : 0); }
+    return v;
+  }
   const boardPower = game => game.bf.reduce((n, o) => n + (game.isCreature(o) ? Math.max(0, game.chars(o).power) : 0), 0);
   // Would this spell's opposing-target effects find something worth a card?
   function enemyTargetValue(g, def) {
@@ -282,7 +314,13 @@ function makePilot(options) {
       // At a real table: sweep when the opponents' boards outweigh ours by a wide margin.
       if (!g.table) return -1;
       const mine = boardPower(g), theirs = g.opps.filter(x => !x.dead).reduce((n, x) => n + boardPower(x.game), 0);
-      return theirs >= 2 * mine + 10 ? 60 : -1;
+      if (theirs >= 2 * mine + 10) return 60;
+      // Or to stay alive: one opponent's board kills us through our blockers next turn.
+      if (ex('sweep')) {
+        const walls = g.bf.filter(o => g.isCreature(o)).length;
+        for (const x of g.opps) { if (x.dead) continue; const ps = x.game.bf.filter(o => x.game.isCreature(o)).map(o => Math.max(0, x.game.chars(o).power)).sort((a, b) => b - a); if (ps.length > walls + 1 && ps.slice(walls).reduce((n, v) => n + v, 0) >= g.you.life && boardPower(x.game) > mine) return 80; }
+      }
+      return -1;
     }
     if (g.table && (counterEffect(d) || protection(d) || phasesAll(d))) return -1;               // held for an opponent's turn
     // A pump spell with a "copy it for each other creature" host out (Zada): cast it on the host before combat.
@@ -533,7 +571,100 @@ function makePilot(options) {
     return null;
   }
 
+  /**
+   * Attacks, played to win a four-player game: first look for a player who dies this turn and
+   * commit exactly what that takes; send the rest where they get through, at whoever is most
+   * dangerous; and keep enough blockers home that no single opponent kills us on the swing back.
+   */
+  function expertAttack(g) {
+    const T = g.table, plan = g.attackPlan = new Map();
+    const dmg = a => { const c = g.chars(a); return Math.max(0, c.power) * (c.keywords.has('double strike') ? 2 : 1); };
+    const all = g.bf.filter(o => g.isCreature(o) && canAttack(g, o) && dmg(o) > 0).sort((a, b) => dmg(b) - dmg(a));
+    const opps = g.livingOpps();
+    if (!all.length || !opps.length) return [];
+    const blockersOf = new Map(opps.map(p => [p, p.game.bf.filter(o => p.game.isCreature(o) && !o.tapped)]));
+    const taxOf = new Map(opps.map(p => [p, T.attackTax(g, p.game)]));
+    let budget = g.available();
+    // Damage that reaches p if these attack and p blocks as well as it can (each blocker stops the biggest attacker it may block).
+    const through = (p, atts) => {
+      const bl = blockersOf.get(p).slice(); let n = 0, cmd = 0;
+      for (const a of atts) {
+        const A = g.chars(a), need = A.keywords.has('menace') ? 2 : 1;
+        const can = bl.filter(b => T.canBlock(p.game, b, g, a));
+        if (can.length >= need) {
+          can.sort((x, y) => p.game.chars(y).toughness - p.game.chars(x).toughness);
+          const took = can.slice(0, need);
+          for (const b of took) bl.splice(bl.indexOf(b), 1);
+          if (A.keywords.has('trample')) n += Math.max(0, dmg(a) - took.reduce((s, b) => s + Math.max(1, p.game.chars(b).toughness - b.damage), 0));
+        } else { n += dmg(a); if (a.isCommander) cmd += dmg(a); }
+      }
+      return { n, cmd };
+    };
+    const kills = (p, atts) => { const r = through(p, atts); return r.n >= p.life || (r.cmd > 0 && (p.cmdDmg || 0) + r.cmd >= 21); };
+    const ranked = opps.slice().sort((a, b) => playerThreat(g, b) - playerThreat(g, a));
+    const leader = ranked[0];
+    let pool = all.slice();
+    // 1. Anyone who dies this turn: the most dangerous first, with no more than it takes.
+    for (const p of ex('kill') ? ranked : []) {
+      const tax = taxOf.get(p);
+      let set = tax ? pool.slice(0, Math.floor(budget / tax)) : pool.slice();
+      if (!set.length || !kills(p, set)) continue;
+      for (let i = set.length - 1; i >= 0; i--) { const less = set.slice(0, i).concat(set.slice(i + 1)); if (less.length && kills(p, less)) set = less; }
+      for (const a of set) plan.set(a, p);
+      budget -= tax * set.length;
+      pool = pool.filter(a => !set.includes(a));
+    }
+    const dying = new Set(plan.values());
+    // 2. The rest: where each one gets through, leaning on the most dangerous player.
+    const cand = [];
+    const total = pool.reduce((n, a) => n + dmg(a), 0);
+    for (const a of pool) {
+      const A = g.chars(a), ap = dmg(a);
+      if (ex('dork') && hasTapAbility(g, a) && ap <= 2 && !A.keywords.has('vigilance')) continue;            // a mana creature or an engine is not a 1/1 attacker
+      let best = null, bestScore = -Infinity;
+      for (const p of opps) {
+        const tax = taxOf.get(p);
+        if (tax > budget || (tax && ap < 2)) continue;
+        const bl = blockersOf.get(p).filter(b => T.canBlock(p.game, b, g, a));
+        const killers = bl.filter(b => { const B = p.game.chars(b); return B.power >= A.toughness - a.damage || (B.keywords.has('deathtouch') && B.power > 0); });
+        const freeKill = killers.filter(b => { const B = p.game.chars(b); return ap < B.toughness - b.damage && !A.keywords.has('deathtouch'); });
+        const alpha = total >= p.life + bl.reduce((n, b) => n + Math.max(1, p.game.chars(b).toughness), 0);
+        const indestructible = A.keywords.has('indestructible');
+        let score;
+        if (!bl.length) score = 30;
+        else if (alpha) score = 25;
+        else if (!killers.length || indestructible) score = 20;
+        else if (!freeKill.length && (a.isToken || a.def.mv <= 2)) score = 5;
+        else if (ex('trade') && !freeKill.length && !a.isCommander && killers.every(b => threat(p.game, b) >= threat(g, a))) score = 4;   // any block is a trade we are happy with
+        else score = -Infinity;
+        if (score > -Infinity) {
+          score += (dying.has(p) ? 3 : 0) + (p === leader && ex('lead') ? 7 : 0) + (p.life <= total ? 8 : 0) + g.rng() * 2 - tax * 4;
+          if (a.isCommander && (p.cmdDmg || 0) + ap >= 21) score += 40;
+          else if (a.isCommander && (p.cmdDmg || 0) >= 10) score += 4;
+        }
+        if (score > bestScore) { bestScore = score; best = p; }
+      }
+      if (best && bestScore > -Infinity) { cand.push({ a, p: best, score: bestScore }); budget -= taxOf.get(best); }
+    }
+    // 3. The swing back: would any one opponent who survives kill us through the blockers we leave home?
+    const survivors = opps.filter(p => !dying.has(p));
+    const attackPower = p => p.game.bf.filter(o => p.game.isCreature(o) && !p.game.hasKw(o, 'defender') && !o.def.cantAttack).map(o => { const c = p.game.chars(o); return Math.max(0, c.power) * (c.keywords.has('double strike') ? 2 : 1); }).sort((x, y) => y - x);
+    const swings = survivors.map(attackPower);
+    const dead = home => swings.some(ps => ps.slice(home).reduce((n, v) => n + v, 0) >= g.you.life);
+    const stays = a => g.chars(a).keywords.has('vigilance');
+    const idle = g.bf.filter(o => g.isCreature(o) && !o.tapped && !plan.has(o) && !cand.some(c => c.a === o)).length;
+    const homeCount = () => idle + [...plan.keys()].filter(stays).length + cand.filter(c => stays(c.a)).length;
+    if (ex('crack') && survivors.length && dead(homeCount()) && !dead(homeCount() + cand.filter(c => !stays(c.a)).length)) {
+      // Pull back the least useful attackers until the table cannot kill us; racing is only right when blocking would not save us anyway.
+      const back = cand.filter(c => !stays(c.a)).sort((x, y) => x.score - y.score || dmg(x.a) - dmg(y.a));
+      while (back.length && dead(homeCount())) { const c = back.shift(); cand.splice(cand.indexOf(c), 1); }
+    }
+    for (const c of cand) plan.set(c.a, c.p);
+    return all.filter(a => plan.has(a));
+  }
+
   function mainPhase(g) {
+    g.comboPieces = comboNames; g.comboNear = name => comboBonus(g, name) >= 60;
     for (let guard = 0; guard < 200 && !g.over; guard++) {
       comboWatch(g);
       if (playLand(g)) continue;
@@ -542,7 +673,16 @@ function makePilot(options) {
       const casts = castOptions(g);
       if (casts.length) {
         casts.sort((a, b) => b.pr - a.pr || b.obj.def.mv - a.obj.def.mv);
-        g.cast(casts[0].obj, casts[0].info);
+        let pick = casts[0];
+        if (ex('mana') && casts.length > 1 && pick.pr < 80) {
+          // Use the mana: when the first choice would strand mana nothing else fits into, a nearly-as-good spell that spends more is the better play.
+          const avail = g.available(), left = avail - pick.obj.def.mv;
+          if (left > 0 && !casts.some(c => c !== pick && c.obj.def.mv <= left)) {
+            const bigger = casts.find(c => c !== pick && c.obj.def.mv > pick.obj.def.mv && c.obj.def.mv <= avail && c.pr >= pick.pr - 10);
+            if (bigger) pick = bigger;
+          }
+        }
+        g.cast(pick.obj, pick.info);
         continue;
       }
       const acts = abilityOptions(g);
@@ -557,6 +697,10 @@ function makePilot(options) {
       }
       const ha = handAbilityOption(g);
       if (ha) { g.activateFromHand(ha.obj, ha.rec, ha.info); continue; }
+      { // unearth / encore: when the mana has nothing better to do and the creature gets to attack
+        const gk = g.graveyardKeywordOptions().filter(o => g.phase === 'main1').sort((a, b) => b.obj.def.mv - a.obj.def.mv)[0];
+        if (gk && g.useGraveyardKeyword(gk)) continue;
+      }
       const ga = graveyardAbilityOption(g);
       if (ga) { g.activateFromGraveyard(ga.obj, ga.rec, ga.info); continue; }
       const cyc = cycleOption(g);
@@ -570,8 +714,31 @@ function makePilot(options) {
     mainPhase,
     keepHand(g, hand, mulligans) {
       const lands = hand.filter(o => o.def.isLand).length;
+      g.comboPieces = comboNames;
       if (mulligans >= 3) return true;
+      if (!ex('mull')) return lands >= 2 && lands <= 5;
+      const spells = hand.filter(o => !o.def.isLand);
+      const cheap = spells.filter(o => o.def.mv <= 2).length, ramp = spells.filter(o => o.def.mv <= 3 && profile(g, o.def).ramp).length;
+      const early = spells.filter(o => o.def.mv <= 4).length;
+      if (mulligans === 0) {
+        // The first mulligan is free: ask for a hand that does something.
+        if (lands === 3 || lands === 4) return early >= 1;
+        if (lands === 2) return ramp >= 1 || cheap >= 2;
+        if (lands === 5) return early >= 2 || ramp >= 1;
+        return false;
+      }
+      if (lands === 2) return mulligans >= 2 || cheap >= 1;
       return lands >= 2 && lands <= 5;
+    },
+    /** Dredge instead of drawing? When the card is one we would cast again: an Aura needs a host, a land-recursion spell needs lands to return. */
+    wantsDredge(g, obj) {
+      const d = obj.def;
+      if (obj.dredgeKey === g.turnKey || g.you.hand.some(o => o.def.name === d.name)) return false;
+      if (d.isAura && !g.bf.some(o => g.isCreature(o))) return false;
+      if (spellEffects(d).some(e => e.op === 'return_from_gy') && !g.you.graveyard.some(o => o.def.isLand) && +d.keywords.get('dredge') < 2) return false;
+      if (d.mv > landsInPlay(g) + 1) return false;
+      obj.dredgeKey = g.turnKey;
+      return true;
     },
     chooseBottom(g, n) { return g.you.hand.slice().sort((a, b) => keepValue(g, a) - keepValue(g, b)).slice(0, n); },
     chooseDiscard(g, n, except) {
@@ -686,7 +853,9 @@ function makePilot(options) {
     chooseCounter(g, item) {
       const spell = item.obj, aim = item.aim;
       // A counterspell: only the player whose spell it would stop fights back.
-      if (aim ? aim.g !== g || spellThreat(g, aim.obj) < 5 : spellThreat(g, spell) < 5) return null;
+      let hitsMine = 0;
+      if (ex('counter') && !aim && item.ctx && item.ctx.picked) for (const [e, xs] of item.ctx.picked) for (const x of xs) if (!x.kind && x.home === g && x.zone === 'battlefield' && REMOVES.has(e.op)) hitsMine = Math.max(hitsMine, threat(g, x));
+      if (hitsMine < 9 && (aim ? aim.g !== g || spellThreat(g, aim.obj) < 5 : spellThreat(g, spell) < 5)) return null;
       if (g.table.uncounterable(item)) return null;
       let best = null;
       for (const o of g.you.hand) {
@@ -731,7 +900,10 @@ function makePilot(options) {
     /** Removal: the most dangerous thing an opponent controls. */
     chooseEnemyTargets(g, cands, n, op) {
       const want = g.wantTarget;                                // cast at instant speed with one thing in mind
-      return cands.slice().sort((a, b) => (b === want) - (a === want) || threat(g, b) - threat(g, a)).slice(0, n);
+      let lead = null;
+      if (ex('target') && g.table) { const ps = g.livingOpps(); lead = ps.length > 1 ? ps.slice().sort((a, b) => playerThreat(g, b) - playerThreat(g, a))[0].game : null; }
+      const val = o => threat(g, o) + (lead && o.home === lead ? 2 : 0);
+      return cands.slice().sort((a, b) => (b === want) - (a === want) || val(b) - val(a)).slice(0, n);
     },
     /**
      * You have priority. `v.top` is the top of the stack (null when it is empty), `v.step` the
@@ -907,6 +1079,23 @@ function makePilot(options) {
         }
         if (pick && pickScore > -Infinity) { out.set(a, [pick]); used.add(pick); }
       }
+      if (ex('dblock')) {
+        // Two blockers that together kill a big attacker, losing at most the lesser of them.
+        for (const a of order) {
+          if (out.has(a)) continue;
+          const A = stat(a);
+          if (A.p < 4 || A.k.has('first strike') || A.k.has('double strike') || A.k.has('deathtouch') || A.k.has('indestructible')) continue;
+          const bl = able(a).filter(b => !b.isCommander).map(b => ({ b, c: g.chars(b) })).filter(x => x.c.power > 0).sort((x, y) => y.c.power - x.c.power);
+          let done = false;
+          for (let i = 0; i < bl.length && !done; i++) for (let j = i + 1; j < bl.length && !done; j++) {
+            const x = bl[i], y = bl[j];
+            if (x.c.power + y.c.power < A.t) continue;
+            const tx = x.c.toughness - x.b.damage, ty = y.c.toughness - y.b.damage;
+            const lost = A.p >= tx + ty ? threat(g, x.b) + threat(g, y.b) : A.p >= Math.min(tx, ty) ? Math.max(A.p >= tx ? threat(g, x.b) : 0, A.p >= ty ? threat(g, y.b) : 0) : 0;
+            if (lost < threat(ag, a)) { out.set(a, [x.b, y.b]); used.add(x.b); used.add(y.b); done = true; }
+          }
+        }
+      }
       // Still dying? Chump the biggest attackers with the least valuable creatures.
       const incoming = () => order.filter(a => !out.has(a)).reduce((n, a) => n + stat(a).p, 0);
       const lethal = () => incoming() >= g.you.life || order.some(a => !out.has(a) && a.isCommander && (info.cmdDmg.get(a) || 0) + stat(a).p >= 21);
@@ -917,9 +1106,20 @@ function makePilot(options) {
         const need = stat(a).k.has('menace') ? 2 : 1;
         if (bl.length >= need) { out.set(a, bl.slice(0, need)); for (const b of bl.slice(0, need)) used.add(b); }
       }
+      if (ex('chump')) {
+        // Not dead yet, but a hit this size leaves us in range of the rest of the table: spare tokens take the big ones.
+        for (const a of order) {
+          const inc = incoming();
+          if (inc < 4 || g.you.life - inc > 12) break;
+          if (out.has(a) || stat(a).p < 3 || stat(a).k.has('menace') || stat(a).k.has('trample')) continue;
+          const bl = able(a).filter(b => b.isToken && !hasTapAbility(g, b) && Math.max(0, g.chars(b).power) <= 1);
+          if (bl.length) { out.set(a, [bl[0]]); used.add(bl[0]); }
+        }
+      }
       return out;
     },
     chooseAttackers(g) {
+      if (g.table && ex('attack')) return expertAttack(g);
       if (g.table) {
         // Send each creature at the opponent it gets through best; keep home what would only die.
         const T = g.table, plan = g.attackPlan = new Map();

@@ -20,7 +20,7 @@ const { makeOpponent } = require('./opponent');
 const START_LIFE = 40, OPPONENTS = 3, MAX_HAND = 7;
 const KEYWORD_COUNTERS = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'trample', 'vigilance']);
 const MAX_MANA_PER_SOURCE = 60, MAX_COUNTERS = 1e9;
-const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness']);
+const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle']);
 const MAX_PERMANENTS = 1000, MAX_TRIGGERING_COPIES = 64, MAX_TRIGGERS_PER_FLUSH = 20000;
 const STATIC_OPS = new Set(['pump', 'grant_keyword', 'set_pt', 'cost_reduction']);
 // Static ops that cannot change a goldfish result (they only constrain or inform).
@@ -211,7 +211,7 @@ class Game {
       if (/cycling$/.test(k) && (d.handAbilities.length || d.keywords.get('cycling'))) continue;
       this.skip(name, 'keyword: ' + k);
     }
-    if (d.otherFaces.length && !d.backDef) this.skip(name, 'other face not played (' + d.layout + ')');
+    if (d.otherFaces.length && !d.backDef && !d.prepDef) this.skip(name, 'other face not played (' + d.layout + ')');
     if (d.subtypes.includes('Saga')) this.skip(name, 'saga chapters');
     if (d.isVehicle && !d.crew) this.skip(name, 'vehicle with no readable crew cost (never crewed)');
     for (const rec of d.replacements) if (!this._simpleReplacement(rec) && !R.classifyReplacement(rec) && !(d.isLand && /enters? (the battlefield )?tapped/i.test(rec.a.text || ''))) this.skip(d.name, 'replacement effect: ' + (rec.a.text || '').slice(0, 80));
@@ -311,6 +311,7 @@ class Game {
     if (from === to && to !== 'library') return true;
     // The commander goes back to the command zone instead of a graveyard / exile / hand / library.
     if (obj.isCommander && from !== 'command' && to !== 'battlefield' && to !== 'stack' && to !== 'command') to = 'command';
+    if (obj.unearthed && from === 'battlefield' && to !== 'battlefield') { obj.unearthed = false; if (to !== 'exile') to = 'exile'; }
     // Last-known keywords, for "whenever a creature without flying dies".
     if (obj.zone === 'battlefield' && to !== 'battlefield') { const lk = this.chars(obj); obj.lastKw = new Set(lk.keywords); obj.lastPower = lk.power; }
     // Persist / undying: read before the object forgets its counters.
@@ -430,6 +431,11 @@ class Game {
     const oneDraw = this.table && this.phase !== 'setup' && this.table.locked(this, 'one_draw');
     for (let i = 0; i < n; i++) {
       if (oneDraw && this.you.drawnThisTurn >= 1) { this.note(`    (${oneDraw[0].o.def.name}: no more than one card each turn)`); return; }
+      // Dredge N: instead of drawing, mill N and return the card from the graveyard to hand.
+      if (this.phase !== 'setup' && !(opts && opts.silent) && this.pilot.wantsDredge) {
+        const dc = this.you.graveyard.find(o => o.def.keywords.has('dredge') && this.you.library.length >= (+o.def.keywords.get('dredge') || 0) + 10 && this.pilot.wantsDredge(this, o));
+        if (dc) { const k = +dc.def.keywords.get('dredge') || 0; this.note('dredge ' + k + ': ' + dc.def.name + ' returns to hand instead of a draw'); this.mill(k); if (dc.zone === 'graveyard') this.move(dc, 'hand'); continue; }
+      }
       const c = this.you.library[0];
       if (!c) {
         const lab = this.rules().labman;
@@ -438,6 +444,11 @@ class Game {
       }
       this.move(c, 'hand');
       if (!(opts && opts.silent)) this.emit('draw', { obj: c, index: ++this.you.drawnThisTurn, drawStep: !!(opts && opts.drawStep) && i === 0 });
+      // Miracle: the first card drawn this turn may be cast for its miracle cost as it is drawn.
+      if (!(opts && opts.silent) && this.you.drawnThisTurn === 1 && c.zone === 'hand' && c.def.alternative.some(a => a.name === 'miracle') && !this.over) {
+        const mi = this.castable(c, 'miracle');
+        if (mi) { this.note('miracle: ' + c.def.name + ' is the first card drawn this turn'); this.cast(c, mi); }
+      }
     }
   }
   discard(obj) {
@@ -816,7 +827,7 @@ class Game {
     if (d.isLand) return null;
     if (ALT_MODES.has(mode) && !d.alternative.some(a => a.name === mode)) return null;
     if (mode === 'spectacle' && !(this.oppLossTurn > 0)) return null;
-    if (d.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') { this.skip(d.name, 'no mana cost (suspend / special cast only) — never cast'); return null; }
+    if (d.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') { if (!d.alternative.some(a => a.name === 'suspend')) this.skip(d.name, 'no mana cost (special cast only) — never cast'); return null; }
     if (d.isPermanent && d.isLegendary && this.bf.some(o => o.def.name === d.name)) return null;
     for (const r of d.restrictions) if (r.kind === 'cast_only_if') return null;
     if (this.table && this.table.cantCast(this, obj)) return null;
@@ -1057,6 +1068,37 @@ class Game {
     if (!rec.gyKeep) this.move(obj, 'exile');
     this._ability(obj, obj.def.name, rec.a.effects, { src: obj, activated: true, abilityText: rec.a.text || '' });
     this.flush();
+  }
+
+  /** Unearth and encore, from the graveyard at sorcery speed. Returns { obj, kind, cost, plan } options. */
+  graveyardKeywordOptions() {
+    const out = [];
+    for (const obj of this.you.graveyard) for (const kind of ['unearth', 'encore']) {
+      const p = obj.def.keywords.get(kind);
+      if (!p || !obj.def.isCreature) continue;
+      const cost = parseCost(p), plan = cost.x ? null : this.planPay(cost);
+      if (plan) out.push({ obj, kind, cost, plan });
+    }
+    return out;
+  }
+  useGraveyardKeyword(o) {
+    const obj = o.obj, d = obj.def;
+    if (obj.zone !== 'graveyard') return false;
+    this.pay(o.plan); this.turnMana += o.cost.generic + o.cost.pips.length;
+    if (o.kind === 'unearth') {
+      this.note('unearth ' + d.name + ': back with haste, exiled at the end step');
+      this.move(obj, 'battlefield'); obj.sick = false; obj.unearthed = true;
+      this.endStep.push(() => { if (obj.zone === 'battlefield' && obj.unearthed) { this.note(d.name + ' is exiled (unearth)'); this.move(obj, 'exile'); } });
+    } else {
+      const n = this.table ? this.livingOpps().length : 1;
+      this.note('encore ' + d.name + ': a token copy for each opponent (' + n + '), with haste, sacrificed at the end step');
+      this.move(obj, 'exile');
+      const made = [];
+      for (let i = 0; i < n; i++) { const t = this.createToken(d, {}); if (t) { t.sick = false; made.push(t); } }
+      this.endStep.push(() => { for (const t of made) if (t.zone === 'battlefield') this.sacrifice(t); });
+    }
+    this.flush();
+    return true;
   }
 
   // ── ninjutsu, crew, transform ─────────────────────────────────────────────

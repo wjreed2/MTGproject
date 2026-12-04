@@ -167,6 +167,21 @@ On the first 28 decks the two brackets agree for 5, the deck is slower than its 
 
 `planLinks` passes the pilot the deck's combos from engine2's interactions (axis-signature rules and detected loops). A combo piece is cast ahead of other spells, more so the more of the combo is already in hand or on the battlefield, and a tutor fetches the missing piece. The log says `combo assembled` when every piece is out. Nothing is declared a win: the loop has to actually run under the rules the kernel models (drain loops do; loops that need a sequence of activations mostly do not yet).
 
+### Expert pilots
+
+`makePilot({ skill })` — `'expert'` is the default; `'basic'` is the earlier pilot, kept so the two can be compared. `simulatePod(decks, { skills: [...] })` sets it per deck. `'expert-attack'`, `'expert-mull-counter'` and so on are expert with those parts switched back to basic, for measuring what each part is worth (parts: `attack`, `kill`, `crack`, `lead`, `trade`, `dork`, `dblock`, `chump`, `threat`, `pthreat`, `counter`, `mull`, `mana`, `sweep`, `target`).
+
+What an expert does differently:
+
+- **Attacks.** First looks for a player who dies this turn (through that player's best blocks, or to 21 commander damage) and commits exactly what that takes, the most dangerous such player first. The rest go where they get through, leaning on the most dangerous player. Then it checks the swing back: if any one surviving opponent would kill it through the blockers left home, it pulls back the least useful attackers until that is no longer true — unless blocking would not save it anyway, in which case it races. Mana creatures and tap-ability engines do not attack for one or two.
+- **Who is dangerous.** A player is ranked on board, cards in hand, mana, engines and combo pieces out, not only life. A permanent is ranked on what it does (triggers, engine roles, being part of its owner's combo) as well as its size; removal goes to the best target, with a lean towards the leading player's.
+- **Blocks.** Two smaller creatures double-block a big attacker when that kills it for less than it is worth. Spare tokens chump big attackers when the hit would leave the player in range of the rest of the table, not only when it is lethal.
+- **Counterspells.** A spell is judged on what it does: a sweeper into our board, an extra turn, the piece that completes its caster's combo, or removal aimed at something of ours that matters. A big body alone needs to cost six or more.
+- **Mulligans.** The first is free, so a seven-card hand must do something: three or four lands with an early play, two lands only with ramp or two cheap spells, five only with enough to cast.
+- **Mana.** When the first-choice spell would strand mana nothing else fits into, a nearly-as-good spell that spends more is cast instead. A sweeper is also cast to survive a board that would kill next turn.
+
+Measured over 1,600 four-player games with two expert and two basic seats on the same decks, expert seats won 52.8%. Nearly all of that is the attack logic (expert against expert-without-it: 56.6% over 480 games); the other parts are each within noise at that sample. Deck strength decides far more games here than these decisions do.
+
 ### The sampled-turn audit
 
 A second check, independent of the tests: 200 seat-turns were drawn at random from four-player games (the board before, the log of the turn, the board after, and the oracle text of every card involved) and each was checked by hand against the rules. 99 were clean, 65 had at least one rule broken, 16 were suspect and 20 only showed a card doing less than its text.
@@ -188,6 +203,16 @@ Added since: phasing out everything you control (Teferi's Protection: life total
 Still open from the audit, and so still visible in results: phasing a single permanent, pain-land damage (only lands whose single mana ability deals damage, such as Ancient Tomb, charge it), cast triggers that draw "the difference", Auras with no legal host staying on the battlefield, and several one-card effects listed in the skipped-parts table. The pilot still sometimes passes with castable spells, and does not always attack with a lethal board.
 
 Boards that double without limit are stopped at 1,000 permanents, and at 64 token copies of a card that triggers itself; both are logged as skipped parts.
+
+## Rules added after the audit
+
+- **Modes and targets on announcement.** A modal spell's modes are chosen as it is cast, with the targets of the chosen modes and of nested effects; a spell whose every target is gone fizzles.
+- **Chaining on the stack.** A player keeps priority after casting and may respond to their own spell; `copy_spell` puts a copy above the original (Zada-style "copy it for each other creature" included). Countering a copy just removes it.
+- **Alternative costs.** Evoke, dash, blitz, spectacle, suspend (time counters come off each upkeep), madness (cast as it is discarded), miracle (cast as the first card drawn in a turn).
+- **From the graveyard.** Unearth (haste, exiled at the end step or if it would leave), encore (a hasty token copy per opponent, sacrificed at the end step), dredge (replaces a draw when the pilot would cast the card again).
+- **Prepared and paradigm** (the two-part cards from the 2026 sets), token abilities read from token text (mana, life, draw, Lander search, role Auras, equip), phasing all of a player's permanents with a locked life total, annihilator, mill doubling.
+
+Still not modelled: morph, bestow, prototype, meld, soulbond, hideaway, boast, devour; abilities granted in quotation marks by Equipment and Auras; most "you may cast/play that card" permissions from exile or another player's library; taking control of or copying opponents' permanents; phasing a single permanent; saga chapters; copying abilities; activation loops are detected and logged but not executed as infinite.
 
 ## Tests
 

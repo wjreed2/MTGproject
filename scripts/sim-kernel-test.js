@@ -926,6 +926,82 @@ console.log('a four-player table');
     check('…until that player\'s next turn', !gg[2].shielded && gg[0].foreignBf().some(o => gg[2].bf.includes(o)));
   }
 
+  {
+    // Expert play, and the keywords that come back from the graveyard or off the top.
+    const dude = (name, p, t, mv, extra) => card(name, Object.assign({ mana_cost: '{' + mv + '}', types: T(['Creature'], ['Bear']), pt: { power: String(p), toughness: String(t) } }, extra));
+    const mir = card('Test Miracle', { mana_cost: '{5}{U}{U}', types: T(['Sorcery']), colors: ['U'], keywords: [{ name: 'Miracle', param: '{U}' }], costs: { additional: [], alternative: [{ name: 'miracle', cost: '{U}', text: 'Miracle {U}' }] },
+      abilities: [{ kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }], text: 'Draw two cards.' }] });
+    const deck7 = Object.assign({}, synth, { cards: synth.cards.concat([dude('Test Three', 3, 3, 3, {}), dude('Test Three B', 3, 3, 3, {}), dude('Test Three C', 3, 3, 3, {}), dude('Test Ogre', 5, 5, 6, {}),
+      dude('Test Digger', 2, 2, 3, { keywords: [{ name: 'Unearth', param: '{U}' }] }), dude('Test Echoer', 2, 2, 3, { keywords: [{ name: 'Encore', param: '{U}' }] }),
+      card('Test Loam', { mana_cost: '{U}', types: T(['Sorcery']), colors: ['U'], keywords: [{ name: 'Dredge', param: '2' }], abilities: [{ kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Draw a card.' }] }), mir]) });
+    const seat = skill => [0, 1, 2, 3].map(i => ({ deck: sim.loadDeck(deck7), name: 'P' + (i + 1), pilot: sim.makePilot({ skill }) }));
+    const fresh = skill => { const tt = new Table(seat(skill), { rng: sim.mulberry32(5), trace: true }); for (const x of tt.games) { x.turn = 3; x.turnSeq = 3; x.turnKey = 'y3'; x.phase = 'main1'; } tt.active = tt.games[0]; return tt; };
+    const lib = (x, name) => x.you.library.find(c => c.def.name === name);
+    const out = (x, name) => { const o = lib(x, name); x.move(o, 'battlefield'); o.sick = false; return o; };
+    {
+      const tt = fresh(), gg = tt.games;
+      for (const n of ['Test Three', 'Test Three B', 'Test Three C']) out(gg[0], n);
+      tt.run();
+      const victim = gg[0].opps.find(p => p.game === gg[1]); victim.life = 6; gg[1].you.life = 6;
+      const atts = gg[0].pilot.chooseAttackers(gg[0]);
+      const atVictim = atts.filter(a => gg[0].attackPlan.get(a) === victim).length;
+      check('an expert sends exactly what kills a player and the rest elsewhere', atts.length === 3 && atVictim === 2, [atts.length, atVictim]);
+    }
+    {
+      const tt = fresh(), gg = tt.games;
+      out(gg[0], 'Test Three'); out(gg[0], 'Test Three B');
+      out(gg[1], 'Test Ogre'); out(gg[1], 'Test Three'); out(gg[1], 'Test Three B'); out(gg[1], 'Test Three C');
+      tt.run();
+      gg[0].you.life = 9; for (const x of gg) for (const p of x.opps) if (p.game === gg[0]) p.life = 9;
+      const atts = gg[0].pilot.chooseAttackers(gg[0]);
+      check('…and keeps blockers home when the swing back would kill', atts.length < 2, atts.map(a => a.def.name));
+      const ogre = gg[1].bf.find(o => o.def.name === 'Test Ogre');
+      const bl = gg[0].pilot.chooseBlocks(gg[0], [ogre], { attacker: gg[1], table: tt, cmdDmg: new Map() });
+      check('two smaller creatures double-block a big attacker to kill it', bl.has(ogre) && bl.get(ogre).length === 2, bl.has(ogre) ? bl.get(ogre).length : 0);
+      const basic = fresh('basic'), bg = basic.games;
+      out(bg[0], 'Test Three'); out(bg[0], 'Test Three B'); const og2 = out(bg[1], 'Test Ogre'); basic.run();
+      const bl2 = bg[0].pilot.chooseBlocks(bg[0], [og2], { attacker: bg[1], table: basic, cmdDmg: new Map() });
+      check('…which the basic pilot does not', !bl2.has(og2));
+    }
+    {
+      const tt = fresh(), g0 = tt.games[0], P = g0.pilot;
+      const pick = (names) => names.map(n => g0.you.library.filter(c => c.def.name === n)).map((xs, i, all) => xs[all.slice(0, i).filter(y => y === xs).length] || xs[0]);
+      const islands = g0.you.library.filter(c => c.def.name === 'Island'), ogre = lib(g0, 'Test Ogre'), scout = lib(g0, 'Test Scout'), three = lib(g0, 'Test Three');
+      check('an expert mulligans two lands and nothing to do', P.keepHand(g0, [islands[0], islands[1], ogre, ogre, ogre, ogre, ogre], 0) === false);
+      check('…and keeps three lands with early plays', P.keepHand(g0, [islands[0], islands[1], islands[2], scout, three, ogre, ogre], 0) === true);
+    }
+    {
+      const tt = fresh(), g0 = tt.games[0];
+      out(g0, 'Island'); tt.run();
+      const m = lib(g0, 'Test Miracle'); g0.you.library.splice(g0.you.library.indexOf(m), 1); g0.you.library.unshift(m);
+      g0.you.drawnThisTurn = 0; const hand0 = g0.you.hand.length;
+      g0.draw(1); tt.run();
+      check('miracle: the first card drawn in a turn is cast for its miracle cost', g0.log.some(l => /^miracle: Test Miracle/.test(l.text) || /miracle: Test Miracle/.test(l.text)) && m.zone === 'graveyard' && g0.you.hand.length === hand0 + 2, [m.zone, g0.you.hand.length - hand0]);
+    }
+    {
+      const tt = fresh(), g0 = tt.games[0];
+      out(g0, 'Island'); out(g0, 'Island');
+      const dig = lib(g0, 'Test Digger'), ech = lib(g0, 'Test Echoer'); g0.move(dig, 'graveyard'); g0.move(ech, 'graveyard'); tt.run();
+      const opts = g0.graveyardKeywordOptions();
+      check('unearth and encore are offered from the graveyard', opts.length === 2, opts.map(o => o.kind));
+      g0.useGraveyardKeyword(opts.find(o => o.kind === 'unearth')); tt.run();
+      check('unearth returns the creature with haste', dig.zone === 'battlefield' && !dig.sick);
+      g0.useGraveyardKeyword(g0.graveyardKeywordOptions().find(o => o.kind === 'encore')); tt.run();
+      const copies = g0.bf.filter(o => o.isToken && o.def.name === 'Test Echoer');
+      check('encore makes a hasty token copy for each opponent and exiles the card', copies.length === 3 && copies.every(o => !o.sick) && ech.zone === 'exile', [copies.length, ech.zone]);
+      for (const fn of g0.endStep.splice(0)) fn(); tt.run();
+      check('…and at the end step the unearthed creature is exiled and the copies are sacrificed', dig.zone === 'exile' && !g0.bf.some(o => o.isToken && o.def.name === 'Test Echoer'), dig.zone);
+    }
+    {
+      const tt = fresh(), g0 = tt.games[0];
+      out(g0, 'Island');
+      const loam = lib(g0, 'Test Loam'); g0.move(loam, 'graveyard'); tt.run();
+      const n0 = g0.you.library.length, h0 = g0.you.hand.length;
+      g0.draw(1); tt.run();
+      check('dredge replaces a draw: mill two, the card returns to hand', loam.zone === 'hand' && n0 - g0.you.library.length === 2 && g0.you.hand.length === h0 + 1, [loam.zone, n0 - g0.you.library.length]);
+    }
+  }
+
   const four = [krenko, fixture('talrand-spellslinger'), fixture('sythis-enchantress'), krenko];
   const a = sim.simulatePod(four, { games: 24, seed: 3 }), b = sim.simulatePod(four, { games: 24, seed: 3 });
   check('pods are deterministic for a seed', JSON.stringify(a.decks.map(d => d.wins)) === JSON.stringify(b.decks.map(d => d.wins)));

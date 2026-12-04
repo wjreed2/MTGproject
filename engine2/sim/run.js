@@ -194,18 +194,18 @@ function formatReport(r) {
 // ── four players at a table ───────────────────────────────────────────────────
 const { Table } = require('./table');
 
-function seatsFor(fixtures, order, usePlan) {
+function seatsFor(fixtures, order, usePlan, skill) {
   return order.map(i => {
     const fx = fixtures[i];
     const plan = usePlan === false ? { links: null } : planLinks(fx);
-    return { deck: loadDeck(fx), name: fx.commander || fx.name, pilot: makePilot({ interaction: 'fire', planLinks: plan.links, combos: plan.combos }), index: i };
+    return { deck: loadDeck(fx), name: fx.commander || fx.name, pilot: makePilot({ interaction: 'fire', planLinks: plan.links, combos: plan.combos, skill: skill }), index: i };
   });
 }
 
 /** One four-player game, play by play. `order` is the seating (indices into fixtures). */
 function tracePod(fixtures, options) {
   const o = Object.assign({ seed: 1, maxTurns: 25, order: fixtures.map((f, i) => i) }, options);
-  const t = new Table(seatsFor(fixtures, o.order, o.usePlan), { rng: mulberry32(o.seed), maxTurns: o.maxTurns, trace: true }).play();
+  const t = new Table(seatsFor(fixtures, o.order, o.usePlan, o.skill), { rng: mulberry32(o.seed), maxTurns: o.maxTurns, trace: true }).play();
   // The same game cut into player turns, each with the table's state after it.
   const text = t.log.map(l => l.text), turns = [];
   let from = t.opening || 0;
@@ -232,7 +232,7 @@ function simulatePod(fixtures, options) {
     const perm = mulberry32(o.seed * 7919 + Math.floor(gi / n));
     for (let i = base.length - 1; i > 0; i--) { const j = Math.floor(perm() * (i + 1)); [base[i], base[j]] = [base[j], base[i]]; }
     const order = base.map((x, i) => base[(i + gi) % n]);
-    const seats = order.map(i => ({ deck: loaded[i].deck, name: loaded[i].name, pilot: makePilot({ interaction: 'fire', planLinks: loaded[i].plan, combos: loaded[i].combos }) }));
+    const seats = order.map(i => ({ deck: loaded[i].deck, name: loaded[i].name, pilot: makePilot({ interaction: 'fire', planLinks: loaded[i].plan, combos: loaded[i].combos, skill: o.skills ? o.skills[i] : o.skill }) }));
     const t = new Table(seats, { rng, maxTurns: o.maxTurns, trace: false }).play();
     order.forEach((di, seat) => { decks[di].games++; decks[di].bySeat[seat].games++; });
     if (t.winner) { const di = order[t.winner.seat]; decks[di].wins++; decks[di].bySeat[t.winner.seat].wins++; decks[di].winTurns.push(t.round); } else draws++;
