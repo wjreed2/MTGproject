@@ -136,8 +136,8 @@ function makePilot(options) {
     if (d._prot !== undefined) return d._prot;
     let out = null;
     if (isInstant(d) && !d.isPermanent) {
-      const es = spellEffects(d).filter(e => (e.op === 'grant_keyword' && PROTECT_KW.test(e.keyword || '') || e.op === 'phase_out') && e.target && e.target.object && e.target.object.controller === 'you');
-      if (es.length) out = { mass: es.every(e => e.target.object.all), kws: new Set(es.map(e => (e.op === 'phase_out' ? 'hexproof' : String(e.keyword).toLowerCase()))), types: (es[0].target.object.types || []).map(t => String(t).toLowerCase()) };
+      const es = spellEffects(d).filter(e => e.op === 'grant_keyword' && PROTECT_KW.test(e.keyword || '') && e.target && e.target.object && e.target.object.controller === 'you');
+      if (es.length) out = { mass: es.every(e => e.target.object.all), kws: new Set(es.map(e => String(e.keyword).toLowerCase())), types: (es[0].target.object.types || []).map(t => String(t).toLowerCase()) };
     }
     return (d._prot = out);
   }
@@ -380,11 +380,14 @@ function makePilot(options) {
           if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj, rec, info, v: 1.5 / (1 + info.cost.generic + info.cost.pips.length) });
           continue;
         }
-        // Never sacrifice other permanents for value, never cash in a permanent for a card.
-        if (c.sacrifice) continue;
+        // Never sacrifice other permanents for value, never cash in a permanent for a card —
+        // except a land that turns itself into another land (fetch lands, Evolving Wilds).
+        const fetch = obj.def.isLand && c.sacrifice && /\bsacrifice this\b/i.test(a.text || '')
+          && effs.some(e => e.op === 'search_library' && e.target && e.target.object && (e.target.object.types || []).includes('land'));
+        if (c.sacrifice && !fetch) continue;
         // Not when drawing or milling yourself would run the library out.
         if (effs.some(e => e.op === 'draw' || (e.op === 'mill' && e.target && e.target.who !== 'target_player' && e.target.who !== 'each_opponent' && e.target.who !== 'target_opponent')) && (g.you.library.length <= 20 || wouldDeck(g, 2))) continue;
-        if (c.discard || c.life) continue;
+        if (c.discard || (c.life && !(fetch && c.life <= 2 && g.you.life > 10))) continue;
         const isAttach = effs.some(e => e.op === 'attach');
         if (isAttach && obj.attachedTo) continue;
         if (isAttach && !g.bf.some(o => g.isCreature(o) && o !== obj)) continue;
@@ -623,6 +626,7 @@ function makePilot(options) {
       const spell = item.obj, aim = item.aim;
       // A counterspell: only the player whose spell it would stop fights back.
       if (aim ? aim.g !== g || spellThreat(g, aim.obj) < 5 : spellThreat(g, spell) < 5) return null;
+      if (g.table.uncounterable(item)) return null;
       let best = null;
       for (const o of g.you.hand) {
         const ce = counterEffect(o.def);

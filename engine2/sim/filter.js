@@ -16,7 +16,7 @@ function interpretText(text) {
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
   // "Equipped creature" on an Equipment/Aura is the thing it is attached to; anywhere else it is any creature wearing one.
   eat(/\b(equipped|enchanted|fortified)(?: (creature|permanent|land|artifact|planeswalker))?\b/g, (g, o, src) => {
-    if (src && (src.def.isEquipment || src.def.isAura || src.attachedTo)) return src.attachedTo === o;
+    if (src && (src.def.isEquipment || src.def.isAura || src.attachedTo)) return src.attachedTo === o || (o.zone !== 'battlefield' && src.lastHost === o && src.lastHostKey === g.turnKey);   // "whenever equipped creature dies"
     const eq = /equipped/.test(key);
     return g.bf.some(x => x.attachedTo === o && (eq ? x.def.isEquipment : x.def.isAura));
   });
@@ -90,6 +90,7 @@ function matches(g, f, obj, src, ref, opts) {
   const types = (f.types || []).map(lc).filter(t => t !== 'spell' && t !== 'card');
   if (types.length) {
     let ok = false;
+    if (f.typesAll && !types.every(t => (t === 'creature' ? (obj.zone === 'battlefield' ? g.isCreature(obj) : d.isCreature) : d.types.has(t)))) return false;
     for (const t of types) {
       if (t === 'permanent') ok = ok || d.isPermanent;
       else if (t === 'token') ok = ok || !!obj.isToken;
@@ -110,7 +111,7 @@ function matches(g, f, obj, src, ref, opts) {
     const cols = d.colors || [];
     if (!f.colors.some(c => (c === 'C' ? cols.length === 0 : cols.includes(c)))) return false;
   }
-  if (f.mv_cmp && !cmp(d.mv, f.mv_cmp)) return false;
+  if (f.mv_cmp && !cmp(d.mv + (obj.zone === 'stack' ? obj.castX || 0 : 0), f.mv_cmp)) return false;
   if (f.power_cmp || f.toughness_cmp) {
     if (!d.isCreature) return false;
     const ch = opts && opts.basePT ? { power: (d.basePower || 0) + ((obj.counters && obj.counters['+1/+1']) || 0), toughness: (d.baseToughness || 0) + ((obj.counters && obj.counters['+1/+1']) || 0) } : g.chars(obj);
@@ -234,6 +235,14 @@ function quantity(g, n, ctx, dflt) {
   const src = ctx && ctx.src;
   if (/cards? in your hand/.test(f)) return g.you.hand.length;
   if (/cards? in your graveyard/.test(f)) return g.you.graveyard.length;
+  { // "…the number of [creature] cards in your opponents' graveyards": real graveyards at a table.
+    const om = /(?:number of )?(creature |land |instant and sorcery |)cards? in (?:your |all )?opponents'? graveyards?/.exec(f);
+    if (om) {
+      if (!g.table) return null;
+      const w = om[1].trim();
+      return g.livingOpps().reduce((k, p) => k + p.game.you.graveyard.filter(o => !w || (w === 'instant and sorcery' ? o.def.types.has('instant') || o.def.types.has('sorcery') : o.def.types.has(w))).length, 0);
+    }
+  }
   if (/your life total/.test(f)) return g.you.life;
   if (/any number/.test(f)) return Infinity;
   if (/^one mana\b/.test(f.trim())) return 1;

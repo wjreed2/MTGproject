@@ -37,6 +37,7 @@ const LOCKS = [
   [/creatures can'?t attack you (?:or planeswalkers you control )?unless (?:its|their) controller pays \{(\d+)\}/i, (m, t) => ({ kind: 'attack_tax', n: +m[1], untapped: /as long as (this creature|[^.,]+) is untapped, creatures can'?t attack you/i.test(t) })],
   [/(?:^|\n)((?:[a-z]+(?:,? and [a-z]+)? )?)spells your opponents cast cost \{(\d+)\} more/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]) })],
   [/(?:^|\n)((?:[a-z]+ )?)spells cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]), all: true })],
+  [/((?:artifacts and )?creatures) your opponents control enter (?:the battlefield )?tapped/i, m => ({ kind: 'enter_tapped', types: /artifact/i.test(m[1]) ? ['artifact', 'creature'] : ['creature'] })],
   [/your opponents can'?t gain life/i, () => ({ kind: 'no_lifegain' })],
   [/players can'?t gain life/i, () => ({ kind: 'no_lifegain', all: true })],
   [/each opponent can'?t draw more than one card each turn/i, () => ({ kind: 'one_draw' })],
@@ -60,6 +61,7 @@ class Table {
     this.rng = this.opts.rng;
     this.log = [];
     this.policy = makeOpponent();
+    this.nextUpkeep = [];                                    // "at the beginning of the next upkeep", whoever's it is
     this.stack = []; this.running = false; this.holder = null; this.step = null; this.fights = null; this.triggers = 0;
     this.epoch = 0;                                          // bumped whenever any seat's board changes
     this.round = 0; this.active = null; this.winner = null; this.over = false; this.reason = null;
@@ -140,7 +142,7 @@ class Table {
     const state = { mana: have, spellsTurn: og.you.spellsThisTurn, i: og.seat };
     const fake = { actingOpp: this.active === og ? state : null, rng: this.rng };
     if (!this.policy.payTax(fake, state, n, info || {})) { viewer.note(`    ${og.name} does not pay {${n}}`); return false; }
-    const plan = planPayment({ generic: n, pips: [] }, og.you.pool, og.sources());
+    const plan = planPayment({ generic: n, pips: [] }, og.you.pool, og.sourcesFor(null));
     if (!plan) { viewer.note(`    ${og.name} cannot pay {${n}}`); return false; }
     og.pay(plan); og.you.pool = plan.poolAfter;
     viewer.note(`    ${og.name} pays {${n}}`);
@@ -197,7 +199,7 @@ class Table {
     for (const a of attackers) {
       const p = g.attackPlan && g.attackPlan.get(a), n = p ? this.attackTax(g, p.game) : 0;
       if (!n) { out.push(a); continue; }
-      const plan = planPayment({ generic: n, pips: [] }, g.you.pool, g.sources().filter(x => x.obj !== a));
+      const plan = planPayment({ generic: n, pips: [] }, g.you.pool, g.sourcesFor(null).filter(x => x.obj !== a));
       if (!plan) { g.attackPlan.delete(a); continue; }
       g.pay(plan);
       g.note(`  pay {${n}} for ${a.def.name} to attack ${p.game.name}`);
@@ -277,12 +279,24 @@ class Table {
       }
     } finally { this.running = false; this.holder = null; }
   }
+  /** "Can't be countered", on the card itself or granted by its controller's permanents (Destiny Spinner). */
+  uncounterable(item) {
+    const d = item.obj.def;
+    if (/can'?t be countered/i.test(d.text || '') && !/spells? you control can'?t be countered/i.test(d.text || '')) return true;
+    for (const o of item.g.bf) {
+      const m = /((?:[a-z]+(?:,? (?:and|or) [a-z]+)* )?)spells you control can'?t be countered/i.exec(o.def.text || '');
+      if (!m) continue;
+      const ts = spellTypes(m[1].replace(/\band\b|\bor\b/gi, ' '));
+      if (!ts.length || ts.some(t => d.types.has(t))) return true;
+    }
+    return false;
+  }
   /** Counter a spell on the stack. Returns false if it cannot be countered. */
   counter(item, by) {
     const i = this.stack.indexOf(item);
     if (i < 0 || item.kind !== 'spell') return false;
     const g = item.g, obj = item.obj;
-    if (/can'?t be countered/i.test(obj.def.text || '')) { by.note(`    ${obj.def.name} can't be countered`); return false; }
+    if (this.uncounterable(item)) { by.note(`    ${obj.def.name} can't be countered`); return false; }
     this.stack.splice(i, 1);
     g.note(`    ${obj.def.name} is countered`);
     if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }

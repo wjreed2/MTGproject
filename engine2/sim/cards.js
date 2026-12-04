@@ -64,7 +64,7 @@ function buildDef(entry) {
   const def = {
     name: entry.name, qty: entry.qty || 1, ir, noIR: !face, isToken: false, layout: (ir && ir.layout) || row.layout || 'normal',
     roles: new Set((ir && ir.roles) || []), axes: new Set(((ir && ir.provides) || []).map(p => p.axis)),
-    wincon: ir && ir.wincon, text: row.oracle_text || '',
+    wincon: ir && ir.wincon, text: row.oracle_text || ((face && face.abilities) || []).map(x => x.text || '').join('\n'),
   };
   let tl;
   if (face) {
@@ -132,6 +132,15 @@ function finishDef(def) {
     }
     if (a.kind === 'activated' && (/^discard this card$/i.test(other) || (c.discard === 1 && !other && /cycling\b/i.test(a.text || '')))) { def.handAbilities.push(rec); return; }
     if (a.kind === 'activated' && /^exile this card from your graveyard$/i.test(other)) { def.gyAbilities.push(rec); return; }
+    // "{2}{B}: Return this card from your graveyard to your hand." works only from the graveyard.
+    if (a.kind === 'activated' && /\b(return|put) this card from your graveyard\b/i.test(a.text || '') && !c.sacrifice && !other) { rec.gyKeep = true; def.gyAbilities.push(rec); return; }
+    if (a.kind === 'triggered' && a.trigger && /\b(return|put) this card from your graveyard\b/i.test(a.text || '')) { rec.gy = true; def.hasGyTrigger = true; }
+    // "Enchantment creatures" is both types at once, not either.
+    for (const f of [a.applies_to, a.trigger && a.trigger.subject].concat((a.effects || []).map(e => e.target && e.target.object))) {
+      if (!f || !f.types || f.types.length < 2) continue;
+      const ts = f.types.map(lc), other2 = ts.find(t => t === 'artifact' || t === 'enchantment' || t === 'land');
+      if (ts.includes('creature') && other2 && new RegExp('\\b' + other2 + ' creatures?\\b', 'i').test(a.text || '') && !new RegExp('\\b' + other2 + '(s)?(,| or| and) (a |an )?creatures?\\b', 'i').test(a.text || '')) f.typesAll = true;
+    }
     if (isManaAbility(a)) def.manaAbilities.push(rec);
     else if (a.kind === 'triggered' || a.kind === 'ward_like') { if (a.trigger) def.triggers.push(rec); }
     else if (a.kind === 'activated') def.activated.push(rec);

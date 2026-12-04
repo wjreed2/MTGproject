@@ -500,6 +500,74 @@ console.log('keyword abilities that are triggers');
   check('extort drains each opponent for 1 when the mana is spare', g.opps.every((o, i) => o.life === before[i] - 1) && g.you.life === mine + 3, [g.opps.map(o => o.life), g.you.life]);
 }
 
+console.log('rules found wrong by the sampled-turn audit');
+{
+  const bearTok = { name: 'Bear', types: 'Creature — Bear', pt: '2/2', colors: ['G'] };
+  const cre = (name, cost, p, t, extra) => card(name, Object.assign({ mana_cost: cost, types: T(['Creature'], ['Beast']), colors: ['G'], pt: { power: String(p), toughness: String(t) } }, extra));
+  const pain = card('Test Painland', { types: T(['Land']), abilities: [
+    { kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'C' }], text: '{T}: Add {C}.' },
+    { kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'G or W' }, { op: 'damage', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'This land deals 1 damage to you.' }], text: '{T}: Add {G} or {W}. This land deals 1 damage to you.' }] });
+  const seer = cre('Test Seer', '{G}', 1, 3, { abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', n: { kind: 'fixed', value: 3 }, mana: 'any one color' }, { op: 'restriction', text: 'Spend this mana only to cast creature spells with mana value 4 or greater or creature spells with {X} in their mana costs.' }], text: '{T}: Add three mana of any one color. Spend this mana only to cast creature spells with mana value 4 or greater or creature spells with {X} in their mana costs.' }] });
+  const tutor = card('Test Tutor', { mana_cost: '{U}', types: T(['Instant']), colors: ['U'], abilities: [{ kind: 'static', effects: [{ op: 'search_library', target: { who: 'you', object: { types: ['creature'], zone: 'library' } }, library_position: 'top', text: 'Search your library for a creature card, reveal it, then shuffle and put the card on top.' }], text: 'Search your library for a creature card, reveal it, then shuffle and put the card on top.' }] });
+  const reach = card('Test Reach', { mana_cost: '{2}{U}', types: T(['Sorcery']), colors: ['U'], abilities: [{ kind: 'static', effects: [{ op: 'search_library', n: { kind: 'fixed', value: 2 }, target: { who: 'you', up_to: true, object: { types: ['land'], text: 'basic land card' } }, zone_from: 'library', text: 'Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle.' }], text: 'Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle.' }] });
+  const swarm = cre('Test Swarm', '{2}{G}', 1, 1, { abilities: [{ kind: 'triggered', trigger: { event: 'landfall', subject: { types: ['land'], controller: 'you' }, controller_scope: 'you' }, effects: [
+    { op: 'create_token', token: bearTok, target: { who: 'you' }, text: 'create a 2/2 Bear' },
+    { op: 'branch', condition: { text: 'If you control six or more lands', metric: 'lands_count>=6' }, sub: [{ op: 'create_token', token: { name: 'Test Swarm', types: 'Creature — Beast', pt: '1/1' }, target: { who: 'you' } }], text: "create a token that's a copy of this creature instead" }],
+    text: "Landfall — Whenever a land you control enters, create a 2/2 Bear. If you control six or more lands, create a token that's a copy of this creature instead." }] });
+  const payer = cre('Test Payer', '{1}{G}', 2, 2, { abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 2 }, target: { who: 'you' }, text: 'draw two cards' }], text: 'When this creature enters, you may pay {3}. If you do, draw two cards.' }] });
+  const revenant = cre('Test Revenant', '{B}', 1, 1, { abilities: [{ kind: 'activated', cost: { mana: '{B}' }, effects: [{ op: 'return_from_gy', zone_from: 'graveyard', zone_to: 'hand', target: { who: 'you', object: { or_self: true } } }], text: '{B}: Return this card from your graveyard to your hand.' }] });
+  const weaver = card('Test Weaver', { mana_cost: '{1}{G}', types: T(['Enchantment', 'Creature'], ['Druid']), colors: ['G'], pt: { power: '2', toughness: '2' }, abilities: [{ kind: 'static', applies_to: { types: ['enchantment', 'creature'], controller: 'you', other: true }, effects: [{ op: 'pump', pump: { p: 1, t: 1 }, duration: 'while_condition' }], text: 'Other enchantment creatures you control get +1/+1.' }] });
+  const nymph = card('Test Nymph', { mana_cost: '{G}', types: T(['Enchantment', 'Creature'], ['Nymph']), colors: ['G'], pt: { power: '1', toughness: '1' } });
+  const blade = card('Test Blade', { mana_cost: '{1}', types: T(['Artifact'], ['Equipment']), abilities: [{ kind: 'static', applies_to: { text: 'equipped creature' }, effects: [{ op: 'pump', pump: { p: 1, t: 1 }, duration: 'permanent' }], text: 'Equipped creature gets +1/+1.' },
+    { kind: 'triggered', trigger: { event: 'dies', subject: { text: 'equipped creature' }, controller_scope: 'you' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }], text: 'Whenever equipped creature dies, draw two cards.' }] });
+  const aid = card('Test Aid', { mana_cost: '{W}', types: T(['Enchantment']), colors: ['W'], abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { sub: ['Equipment'], controller: 'you' }, controller_scope: 'you' }, effects: [{ op: 'attach', target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 }, text: 'you may attach it to target creature you control' }], text: 'Whenever an Equipment you control enters, you may attach it to target creature you control.' }] });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([pain, seer, tutor, reach, swarm, payer, revenant, weaver, nymph, blade, aid, cre('Test Giant', '{2}{G}{G}', 5, 5), cre('Test Cub', '{G}', 1, 1)]) });
+  let t = table(deck), g = t.g;
+  t.put('Test Painland');
+  check('a painland is one mana, not two', g.available() === 1 && g.sources()[0].units.length === 1, [g.available(), JSON.stringify(g.sources().map(x => x.units))]);
+  t.put('Test Seer');
+  const giant = t.find('Test Giant'), cub = t.find('Test Cub'); g.move(giant, 'hand'); g.move(cub, 'hand');
+  check('restricted mana is not counted for general use', g.available() === 1, g.available());
+  check('…it pays for the spells it names, and only those', g.available(giant) === 4 && g.available(cub) === 1 && !!g.castable(giant, 'hand'), [g.available(giant), g.available(cub)]);
+  const seerObj = g.bf.find(o => o.def.name === 'Test Seer');
+  g.cast(giant, g.castable(giant, 'hand'));
+  check('…and its source is tapped when it does', seerObj.tapped && giant.zone === 'battlefield', [seerObj.tapped, giant.zone]);
+  t = table(deck); g = t.g;
+  for (let i = 0; i < 4; i++) t.put('Island');
+  const tu = t.find('Test Tutor'); g.move(tu, 'hand'); const h0 = g.you.hand.length;
+  g.cast(tu, g.castable(tu, 'hand'));
+  check('a tutor that says "put the card on top" does not put it in hand', g.you.library[0].def.isCreature && g.you.hand.length === h0 - 1, [g.you.library[0].def.name, g.you.hand.length, h0]);
+  const re = t.find('Test Reach'); g.move(re, 'hand'); const l0 = g.bf.filter(o => o.def.isLand).length, h1 = g.you.hand.length;
+  g.cast(re, g.castable(re, 'hand'));
+  const fetched = g.bf.filter(o => o.def.isLand).slice(l0);
+  check('"one onto the battlefield tapped and the other into your hand"', fetched.length === 1 && fetched[0].tapped && g.you.hand.length === h1, [fetched.length, g.you.hand.length, h1]);
+  t = table(deck); g = t.g;
+  t.put('Test Swarm');
+  for (let i = 0; i < 5; i++) t.put('Island');
+  const bears5 = g.bf.filter(o => o.def.name === 'Bear').length;
+  t.put('Swamp');
+  check('"…instead" replaces the first effect once its condition holds', bears5 === 5 && g.bf.filter(o => o.def.name === 'Bear').length === 5 && g.bf.filter(o => o.def.name === 'Test Swarm').length === 2, [bears5, g.bf.filter(o => o.def.name === 'Bear').length, g.bf.filter(o => o.def.name === 'Test Swarm').length]);
+  t.put('Swamp');
+  check('a token copy of the creature has its abilities too', g.bf.filter(o => o.def.name === 'Test Swarm').length === 4, g.bf.filter(o => o.def.name === 'Test Swarm').length);
+  t = table(deck); g = t.g;
+  let hb = g.you.hand.length; t.put('Test Payer');
+  check('"you may pay {3}. If you do…" gives nothing when the cost cannot be paid', g.you.hand.length === hb, [hb, g.you.hand.length]);
+  t = table(deck); g = t.g;
+  for (let i = 0; i < 3; i++) t.put('Island');
+  hb = g.you.hand.length; t.put('Test Payer');
+  check('…and is paid for when it can', g.you.hand.length === hb + 2 && g.bf.filter(o => o.def.isLand && o.tapped).length === 3, [g.you.hand.length - hb, g.bf.filter(o => o.def.isLand && o.tapped).length]);
+  const rv = t.find('Test Revenant');
+  check('an ability that returns the card from the graveyard is not usable on the battlefield', rv.def.activated.length === 0 && rv.def.gyAbilities.length === 1 && rv.def.gyAbilities[0].gyKeep);
+  t = table(deck); g = t.g;
+  const cubB = t.put('Test Cub'), nym = t.put('Test Nymph'); t.put('Test Weaver');
+  check('"enchantment creatures" means both types, not either', g.chars(cubB).power === 1 && g.chars(nym).power === 2, [g.chars(cubB).power, g.chars(nym).power]);
+  const aidO = t.put('Test Aid'), bl = t.put('Test Blade');
+  check('"attach it" attaches the Equipment, not the card with the ability', !!bl.attachedTo && !aidO.attachedTo, [!!bl.attachedTo, !!aidO.attachedTo]);
+  const host = bl.attachedTo; hb = g.you.hand.length;
+  g.destroy(host); g.flush();
+  check('"whenever equipped creature dies" sees the creature it was on', g.you.hand.length === hb + 2, [hb, g.you.hand.length]);
+}
+
 console.log('a four-player table');
 {
   const { Table } = require('../engine2/sim/table');
@@ -736,6 +804,36 @@ console.log('a four-player table');
     check('…and a creature that entered at 1/1 under +1/+1 and -1/-1 lives', weak.zone === 'battlefield' && weak2.zone === 'battlefield', [weak.zone, weak2.zone]);
     g[0].move(g[0].bf.find(o => o.def.name === 'Test Banner'), 'graveyard'); g[0].flush();
     check('…until the +1/+1 goes away', weak.zone === 'gone' || weak.zone === 'graveyard', weak.zone);
+  }
+
+  {
+    const instant = (name, cost, effects, text) => card(name, { mana_cost: cost, types: T(['Instant']), colors: ['U'], abilities: [{ kind: 'static', effects, text }] });
+    const warp = instant('Test Warp', '{U}', [{ op: 'tuck', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, text: "Put target creature on the bottom of its owner's library." }], "Put target creature on the bottom of its owner's library.");
+    const cs = instant('Test Counter', '{U}{U}', [{ op: 'counter_spell', target: { who: 'any', object: { types: ['spell'] }, n_targets: 1 } }], 'Counter target spell.');
+    const spinText = "Creature and enchantment spells you control can't be countered.";
+    const spinner = card('Test Spinner', { mana_cost: '{1}{G}', types: T(['Enchantment']), colors: ['G'], abilities: [{ kind: 'static', effects: [{ op: 'restriction', text: spinText }], text: spinText }] });
+    const consulText = 'Creatures your opponents control enter tapped.';
+    const consuls = card('Test Consuls', { mana_cost: '{W}', types: T(['Enchantment']), colors: ['W'], abilities: [{ kind: 'static', effects: [{ op: 'restriction', text: consulText }], text: consulText }] });
+    const titan = card('Test Titan', { mana_cost: '{4}{B}{B}', types: T(['Creature'], ['Giant']), colors: ['B'], pt: { power: '6', toughness: '6' } });
+    const deck4 = Object.assign({}, synth, { cards: synth.cards.concat([warp, cs, spinner, consuls, titan]) });
+    const seats = () => { const tt = new Table([0, 1, 2, 3].map(i => ({ deck: sim.loadDeck(deck4), name: 'P' + (i + 1), pilot: sim.makePilot({ interaction: 'fire' }) })), { rng: sim.mulberry32(5), trace: true }); for (const x of tt.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; } tt.active = tt.games[0]; return tt; };
+    const lib = (x, name) => x.you.library.find(c => c.def.name === name);
+    let tt = seats(), gg = tt.games;
+    for (let i = 0; i < 2; i++) gg[0].move(lib(gg[0], 'Island'), 'battlefield');
+    const victim = lib(gg[1], 'Test Titan'); gg[1].move(victim, 'battlefield'); tt.run();
+    const w = lib(gg[0], 'Test Warp'); gg[0].move(w, 'hand'); const n0 = gg[0].you.library.length, n1 = gg[1].you.library.length;
+    gg[0].cast(w, gg[0].castable(w, 'hand'));
+    check("a creature put into its owner's library goes to the owner's, not the caster's", victim.zone === 'library' && gg[1].you.library.includes(victim) && gg[1].you.library.length === n1 + 1 && gg[0].you.library.length === n0, [victim.zone, gg[1].you.library.length - n1, gg[0].you.library.length - n0]);
+    tt = seats(); gg = tt.games;
+    for (let i = 0; i < 6; i++) gg[0].move(lib(gg[0], 'Swamp') || lib(gg[0], 'Island'), 'battlefield');
+    for (let i = 0; i < 2; i++) gg[1].move(lib(gg[1], 'Island'), 'battlefield');
+    gg[0].move(lib(gg[0], 'Test Spinner'), 'battlefield'); tt.run();
+    const big4 = lib(gg[0], 'Test Titan'); gg[0].move(big4, 'hand'); const c4 = lib(gg[1], 'Test Counter'); gg[1].move(c4, 'hand');
+    gg[0].cast(big4, gg[0].castable(big4, 'hand'));
+    check('"creature spells you control can\'t be countered" is respected', big4.zone === 'battlefield' && c4.zone === 'hand', [big4.zone, c4.zone]);
+    gg[2].move(lib(gg[2], 'Test Consuls'), 'battlefield'); tt.run();
+    const e1 = lib(gg[1], 'Test Titan'), e2 = lib(gg[2], 'Test Titan'); gg[1].move(e1, 'battlefield'); gg[2].move(e2, 'battlefield'); tt.run();
+    check('"creatures your opponents control enter tapped"', e1.tapped && !e2.tapped, [e1.tapped, e2.tapped]);
   }
 
   const four = [krenko, fixture('talrand-spellslinger'), fixture('sythis-enchantress'), krenko];

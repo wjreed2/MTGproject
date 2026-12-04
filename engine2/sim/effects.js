@@ -102,7 +102,9 @@ function ownTargets(g, e, ctx, opts) {
   const pool = () => g.bf.filter(o => (!creatureOnly || g.isCreature(o)));
   const untargeted = list => (ctx.announcing ? [] : list);
   if (f && f.controller === 'opp') return [];
-  if (f && f.all) return untargeted(pool().filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj)));
+  // "They gain first strike" / "attacking creatures get…" with no "target": every one of them.
+  const everyOne = f && !f.all && !(e.target && e.target.n_targets) && !/\btarget\b/i.test(e.text || '') && (/^(they|those creatures)\b/i.test((e.text || '').trim()) || /\bcreatures\b/i.test(f.text || ''));
+  if (f && (f.all || everyOne)) return untargeted(pool().filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj)));
   const bare = !f || (f.or_self && !f.types && !f.sub && !f.text);
   if (bare) {
     // "it gets…" — the object the trigger is about, else the source itself.
@@ -183,7 +185,7 @@ const OPS = {
     }
     const n = F.quantity(g, e.n, ctx, 1);
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'mill amount: ' + ((e.n && e.n.formula) || e.text || ''));
-    if (s === 'you' || s === 'all') g.mill(n);
+    if (s === 'you' || s === 'all') { const was = new Set(g.you.graveyard); g.mill(n); ctx.milled = g.you.graveyard.filter(o => !was.has(o)); }
     for (const o of oppsFor(g, s)) { o.library -= n; g.checkOpp(o); }
     return n > 0;
   },
@@ -263,7 +265,7 @@ const OPS = {
     if (ctx.announcing && (from === 'stack' || from === 'library' || from === 'graveyard' || from === 'hand' || (f && f.named))) return false;
     if (from === 'stack' || (f && f.named && ctx.spell && f.named.toLowerCase() === cardName(ctx).toLowerCase())) { ctx.selfExile = true; return true; }
     if (from === 'library') {
-      if (side(e, ctx, 'you') !== 'you' || (e.target && e.target.who === 'any') || /that player|opponent|their/i.test(e.text || '')) return false;
+      if (side(e, ctx, 'you') !== 'you' || (e.target && e.target.who === 'any') || /that player|opponent|their/i.test(e.text || '') || /(that player|an opponent|target opponent|each opponent)'?s library/i.test(ctx.abilityText || '')) return false;
       const n = F.quantity(g, e.n, ctx, 1);
       if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'exile amount');
       ctx.last = [];
@@ -308,7 +310,7 @@ const OPS = {
     }
     if (from === 'library') return false;
     if (from === 'graveyard') return skip(g, ctx, 'shuffle cards from graveyard into library');
-    return removal(g, e, ctx, o => g.move(o, 'library', { bottom: true }));
+    return removal(g, e, ctx, (o, h) => (h || g).move(o, 'library', { bottom: true }));
   },
   sacrifice_forced(g, e, ctx) {
     const s = side(e, ctx, 'opp1');
@@ -329,7 +331,8 @@ const OPS = {
     // "Sacrifice it at the beginning of the next end step" — the thing this ability just made.
     if (ctx.last && ctx.last.length && /\b(it|them|that token|those tokens|the token)\b/i.test(e.text || '')) {
       const victims = ctx.last.slice();
-      if (/end step|end of turn/i.test(e.text || '') || e.duration === 'eot') g.endStep.push(() => { for (const o of victims) g.sacrifice(o); });
+      if (/beginning of (the|your) next upkeep/i.test(e.text || '')) (g.table ? g.table.nextUpkeep : (g.atUpkeep = g.atUpkeep || [])).push(() => { for (const o of victims) g.sacrifice(o); });
+      else if (/end step|end of turn/i.test(e.text || '') || e.duration === 'eot') g.endStep.push(() => { for (const o of victims) g.sacrifice(o); });
       else for (const o of victims) g.sacrifice(o);
       return true;
     }
@@ -381,7 +384,9 @@ const OPS = {
     const rules = g.rules(), base = n;
     n *= rules.tokenMult;
     if (n > MAX_TOKENS_PER_EFFECT) { n = MAX_TOKENS_PER_EFFECT; g.skip(cardName(ctx), 'token count capped at ' + MAX_TOKENS_PER_EFFECT); }
-    const def = tokenDef(e.token);
+    // "Create a token that's a copy of this creature": the real card, abilities and all.
+    const selfCopy = ctx.src && !ctx.src.def.isToken && /token that'?s a copy of (this creature|this permanent|it\b)/i.test((e.text || '') + ' ' + (ctx.parentText || ''));
+    const def = selfCopy ? (ctx.src.frontDef || ctx.src.def) : tokenDef(e.token);
     const attacking = /tapped and attacking/i.test(e.text || ctx.parentText || '') && g.combat;
     ctx.last = [];
     if (n > 0) g.note(`    create ${n > 1 ? n + '× ' : ''}${def.name}${def.hasPT ? ` ${def.basePower}/${def.baseToughness}` : ''} token${n > 1 ? 's' : ''}`);
@@ -461,7 +466,12 @@ const OPS = {
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null && e.n && e.n.kind === 'x' && !e.n.formula) n = 0;       // "enters with X counters" when it was not cast: X is 0
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
-    if (/poison/i.test(kind)) { for (const o of oppsFor(g, side(e, ctx, 'opp1'))) { o.poison += n; g.checkOpp(o); } return true; }
+    if (/poison/i.test(kind)) {
+      const s = side(e, ctx, 'opp1');
+      for (const o of oppsFor(g, s)) { o.poison += n; g.checkOpp(o); }
+      if (s === 'all' || s === 'you') g.you.poison = (g.you.poison || 0) + n;
+      return true;
+    }
     const isPT = kind === '+1/+1' || kind === '-1/-1';
     const targets = ownTargets(g, e, ctx, { creatures: isPT });
     // "Distribute three counters among up to three targets": the total is n, not n each.
@@ -503,12 +513,18 @@ const OPS = {
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null) return skip(g, ctx, 'search amount: ' + ((e.n && e.n.formula) || ''));
     if (!Number.isFinite(n)) n = 3;
-    const cands = g.you.library.filter(o => F.matches(g, f, o, ctx.src));
-    const to = e.zone_to || 'hand';
+    let cands = g.you.library.filter(o => F.matches(g, f, o, ctx.src));
+    // "…put all land cards revealed this way into your hand": only from the cards just revealed.
+    const among = ctx.revealed && /revealed this way|from among|\bof them\b|those cards/i.test(e.text || '');
+    if (among) cands = cands.filter(o => ctx.revealed.includes(o));
+    const top = e.library_position === 'top' || e.zone_to === 'library' || /put (that card|it|the card|them) on top\b/i.test(e.text || '');
+    const to = top ? 'library' : (e.zone_to || 'hand');
     const picks = g.pilot.chooseCards(g, cands, Math.min(n, cands.length), to);
-    const top = to === 'library';
-    if (!top) for (const o of picks) g.move(o, to === 'battlefield' ? 'battlefield' : to === 'graveyard' ? 'graveyard' : 'hand', { tapped: /\btapped\b/i.test(e.text || '') });
-    g.shuffle(g.you.library);
+    // "…put one onto the battlefield tapped and the other into your hand" (Cultivate, Kodama's Reach).
+    const split = /put one onto the battlefield( tapped)? and the other into your hand/i.exec(e.text || ctx.abilityText || '');
+    if (split && picks.length) { g.move(picks[0], 'battlefield', { tapped: !!split[1] }); for (const o of picks.slice(1)) g.move(o, 'hand'); }
+    else if (!top) for (const o of picks) g.move(o, to === 'battlefield' ? 'battlefield' : to === 'graveyard' ? 'graveyard' : 'hand', { tapped: /\btapped\b/i.test(e.text || '') });
+    if (!among) g.shuffle(g.you.library);
     if (top) for (const o of picks.slice().reverse()) { g.move(o, 'hand'); g.move(o, 'library'); }
     ctx.last = picks;
     if (picks.length) g.note(`    search: ${picks.map(o => o.def.name).join(', ')} → ${to}`);
@@ -548,11 +564,16 @@ const OPS = {
   },
 
   attach(g, e, ctx) {
-    const src = ctx.src;
+    let src = ctx.src;
+    const wearable = o => !!o && o.zone === 'battlefield' && (o.def.isEquipment || o.def.isAura);
+    // "…you may attach it to target creature" on a card that is not itself an Equipment or Aura:
+    // "it" is the Equipment the ability made or is about, never the card with the ability.
+    if (src && !wearable(src)) src = (ctx.last || []).find(wearable) || (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null);
     if (!src || src.zone !== 'battlefield') return false;
     const f = e.target && e.target.object;
     const cands = g.bf.filter(o => g.isCreature(o) && o !== src && F.matches(g, f, o, src));
-    const [host] = g.pilot.chooseCreatures(g, cands, 1, 'attach', ctx);
+    const that = ctx.evt && ctx.evt.obj && ctx.evt.obj !== src && /\bthat creature\b/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) && cands.includes(ctx.evt.obj) ? ctx.evt.obj : null;
+    const [host] = that ? [that] : g.pilot.chooseCreatures(g, cands, 1, 'attach', ctx);
     if (!host) return false;
     src.attachedTo = host; g.dirty();
     g.note(`    attach ${src.def.name} to ${host.def.name}`);
@@ -569,7 +590,7 @@ const OPS = {
       const [pick] = g.pilot.chooseCards(g, cands, 1, 'battlefield');
       if (!pick) return false;
       g.note(`    put ${pick.def.name} onto the battlefield`);
-      g.move(pick, 'battlefield');
+      g.move(pick, 'battlefield', { tapped: /\btapped\b/i.test(e.text || '') || /onto the battlefield tapped/i.test(ctx.abilityText || '') });
       return true;
     }
     if (from === 'library' && to === 'battlefield' && ctx.revealed) {
@@ -645,7 +666,8 @@ function removal(g, e, ctx, act) {
     return victims.length > 0;
   }
   if (f.controller === 'you') {                                             // blink / self-bounce: your own permanent
-    const cands = g.bf.filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj));
+    const it = f.other && ctx.trigger && ctx.evt && ctx.evt.obj !== ctx.src ? ctx.evt.obj : null;      // "return another permanent": not the one that just entered
+    const cands = g.bf.filter(o => o !== it && F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj));
     const optional = !!(e.target && e.target.up_to) || /\b(you may|up to)\b/i.test(e.text || '');
     const max = e.target && e.target.n_targets ? e.target.n_targets : (e.target && e.target.up_to && e.target.n_targets == null ? cands.length : 1);
     const picks = chosen(g, e, ctx, () => g.pilot.chooseOwnTargets(g, cands, max, { op: e.op, optional, src: ctx.src }));
@@ -662,6 +684,7 @@ function removal(g, e, ctx, act) {
   for (const o of picks) {
     const ok = e.op === 'destroy' ? !g.hasKw(o, 'indestructible') : true;
     g.note(`    ${e.op} ${o.home.name}'s ${o.def.name}${ok ? '' : ' — it is indestructible'}`);
+    ctx.thatController = o.home; ctx.removed = o;
     act(o, o.home); did = true;
   }
   if (did) T.settle();
@@ -672,6 +695,7 @@ function peek(g, e, ctx) {
   const f = e.target && e.target.object;
   const lib = e.zone_from === 'library' || (f && f.zone === 'library') || /top .* of your library/i.test(e.text || '');
   if (!lib || side(e, ctx, 'you') !== 'you') return false;
+  if (/(that player|an opponent|target opponent|each opponent)'?s library/i.test((e.text || '') + ' ' + (ctx.abilityText || ''))) return false;   // not your own library
   let n = F.quantity(g, e.n, ctx, null);
   if (n == null && /\bthe top card\b/i.test(e.text || '')) n = 1;
   if (n == null || !Number.isFinite(n)) return false;
@@ -716,7 +740,8 @@ function fromGraveyard(g, e, ctx, to) {
     return true;
   }
   if (to === 'battlefield' && !(f.types && f.types.length) && !f.sub) f.types = ['creature'];
-  const cands = g.you.graveyard.filter(o => o !== ctx.src && (to !== 'battlefield' || o.def.isPermanent) && F.matches(g, f, o, ctx.src));
+  let cands = g.you.graveyard.filter(o => o !== ctx.src && (to !== 'battlefield' || o.def.isPermanent) && F.matches(g, f, o, ctx.src));
+  if (ctx.milled && FROM_REVEALED.test(e.text || '')) cands = cands.filter(o => ctx.milled.includes(o));   // "a card from among those cards"
   let n = (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
   if (e.target && e.target.object && e.target.object.all) n = cands.length;
   if (!Number.isFinite(n)) n = cands.length;
@@ -727,6 +752,31 @@ function fromGraveyard(g, e, ctx, to) {
   return picks.length > 0;
 }
 
+const FOLLOW_OPS = new Set(['create_token', 'gain_life', 'draw', 'search_library', 'lose_life']);
+// "…you may pay {1} and 3 life. If you do, …" in a triggered or activated ability.
+const MAY_PAY = /\b(?:you|its controller|that creature'?s controller) may pay ((?:\{[^}]+\})+)?(?: and )?(?:(\d+) life)?\.\s*(?:if|when) (?:you|they) do\b/i;
+function mayPay(g, ctx) {
+  if (ctx.spell || !ctx.abilityText) return null;
+  const m = MAY_PAY.exec(ctx.abilityText);
+  if (!m || (!m[1] && !m[2])) return null;
+  const out = { at: m.index, paid: false };
+  const cost = m[1] ? parseCost(m[1].toUpperCase()) : null, life = +m[2] || 0;
+  if (cost && cost.x) return out;
+  const plan = cost ? g.planPay(cost) : null;
+  if ((cost && !plan) || (life && g.you.life <= life + 10)) return out;
+  if (plan) g.pay(plan);
+  if (life) g.loseLife(life);
+  g.note(`    pays ${m[1] ? m[1].toUpperCase() : ''}${m[1] && life ? ' and ' : ''}${life ? life + ' life' : ''}`);
+  out.paid = true;
+  return out;
+}
+/** Does this effect come after the "may pay" sentence (so it only happens if the cost was paid)? */
+function afterMayPay(e, ctx) {
+  if (e.condition && /\b(if|when) (you|they) do\b/i.test(e.condition.text || '')) return true;
+  const pos = e.text ? ctx.abilityText.toLowerCase().indexOf(String(e.text).toLowerCase().slice(0, 30)) : -1;
+  return pos < 0 || pos > ctx.mayPay.at;
+}
+
 /** Run an effect list. Returns true if anything happened. */
 function run(g, list, ctx) {
   let any = false;
@@ -735,6 +785,11 @@ function run(g, list, ctx) {
     if (g.over) break;
     if (ctx.skipNext) { ctx.skipNext = false; continue; }      // already applied as part of the effect before it
     ctx.next = list[list.indexOf(e) + 1] || null;
+    // "…create a 1/1 Insect. If you control six or more lands, create a copy instead": the second replaces the first.
+    { const nx = ctx.next; if (nx && nx.condition && /\binstead\b/i.test((nx.text || '') + ' ' + (nx.condition.text || '')) && !/^otherwise/i.test(String(nx.condition.text || '').trim()) && F.condition(g, nx.condition, ctx) === true) { ctx.prevDid = false; continue; } }
+    // "You may pay {3}. If you do, …": pay it or go without what follows.
+    if (ctx.mayPay === undefined) ctx.mayPay = mayPay(g, ctx);
+    if (ctx.mayPay && ctx.mayPay.paid === false && afterMayPay(e, ctx)) { ctx.prevDid = false; continue; }
     // A tax an opponent may pay to stop this: let them decide.
     const tax = oppTax(g, e, ctx);
     if (tax) {
@@ -749,7 +804,8 @@ function run(g, list, ctx) {
     if (e.condition && !tax) {
       // "Otherwise" is the other arm of the condition just before it.
       const otherwise = /^otherwise\b/i.test(String(e.condition.text || '').trim());
-      const r = otherwise ? (ctx.lastCond == null ? null : !ctx.lastCond) : F.condition(g, e.condition, ctx);
+      const r = ctx.mayPay && ctx.mayPay.paid && /^(if|when) (you|they) do\b/i.test(String(e.condition.text || '').trim()) ? true
+        : otherwise ? (ctx.lastCond == null ? null : !ctx.lastCond) : F.condition(g, e.condition, ctx);
       if (!otherwise) ctx.lastCond = r;
       if (r === null) { g.skip(cardName(ctx), 'condition: ' + e.condition.text); ctx.prevDid = false; continue; }
       if (!r) { ctx.prevDid = false; continue; }
@@ -759,7 +815,12 @@ function run(g, list, ctx) {
     let did = false;
     // Shrinking or changing an opponent's creatures does nothing here: they never block or attack.
     if (!fn && (e.op === 'set_pt' || e.op === 'restriction') && e.target && e.target.object && e.target.object.controller === 'opp') { ctx.prevDid = false; continue; }
-    if (!fn) g.skip(cardName(ctx), `${e.op} not modelled` + (e.text ? ': ' + e.text.slice(0, 80) : ''));
+    // "Its controller creates a 3/3 Elephant" / "gains life equal to its power": the player whose permanent was removed.
+    const h = ctx.thatController;
+    if (h && h !== g && fn && FOLLOW_OPS.has(e.op) && e.target && (e.target.who === 'controller' || e.target.who === 'owner')) {
+      if (!h.eliminated) did = !!fn(h, Object.assign({}, e, { target: Object.assign({}, e.target, { who: 'you' }) }), { src: ctx.src, evt: { obj: ctx.removed }, x: ctx.x, phantom: false });
+    }
+    else if (!fn) g.skip(cardName(ctx), `${e.op} not modelled` + (e.text ? ': ' + e.text.slice(0, 80) : ''));
     else did = !!fn(g, e, ctx);
     ctx.prevDid = did;
     any = any || did;
