@@ -285,6 +285,12 @@ function makePilot(options) {
       return theirs >= 2 * mine + 10 ? 60 : -1;
     }
     if (g.table && (counterEffect(d) || protection(d) || phasesAll(d))) return -1;               // held for an opponent's turn
+    // A pump spell with a "copy it for each other creature" host out (Zada): cast it on the host before combat.
+    if (g.table && trickOf(d) && g.phase === 'main1') {
+      const host = g.bf.find(o => /spell that targets only /i.test(o.def.text || '') && g.isCreature(o));
+      const others = host ? g.bf.filter(o => o !== host && g.isCreature(o)).length : 0;
+      if (others >= 2) return 70 + Math.min(20, others);
+    }
     if (g.table && trickOf(d) && !castTriggers(g, obj)) return -1;                             // held for combat
     // Removal: only at something worth a card. Cheap instants wait for an attack or an end step unless it cannot wait.
     if (g.table && p.needsOpposingTarget) return enemyTargetValue(g, d) >= (holdRemoval(g, d) ? 9 : 4) ? 45 : -1;
@@ -369,6 +375,7 @@ function makePilot(options) {
     return true;
   }
 
+  const ALT = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend']);
   function castOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
@@ -379,6 +386,22 @@ function makePilot(options) {
       out.push({ obj, info, pr });
     };
     for (const o of g.you.hand) if (!o.def.isLand) add(o, 'hand');
+    // Alternative costs, when the card cannot be cast the ordinary way right now: evoke for the enters-effect,
+    // dash and blitz for a hasty attack, spectacle when it applies, suspend for later.
+    for (const o of g.you.hand) {
+      if (o.def.isLand || !o.def.alternative.length || out.some(x => x.obj === o)) continue;
+      for (const a of o.def.alternative) {
+        if (!ALT.has(a.name)) continue;
+        if (a.name === 'suspend') { if (g.table && (counterEffect(o.def) || protection(o.def))) continue; const info = g.castable(o, 'suspend'); if (info) out.push({ obj: o, info, pr: 30 }); continue; }
+        if ((a.name === 'dash' || a.name === 'blitz') && g.phase !== 'main1') continue;
+        const pr = priority(g, o); if (pr <= 0) continue;
+        if (a.name === 'evoke' && !(o.def.triggers || []).some(r => r.a.trigger && r.a.trigger.event === 'etb')) continue;
+        const info = g.castable(o, a.name); if (!info) continue;
+        if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) continue;
+        out.push({ obj: o, info, pr: pr - 5 });
+        break;
+      }
+    }
     // The other face of a modal double-faced card, when that is the better (or only) thing to cast.
     for (const o of g.you.hand) {
       const back = o.def.backDef;
@@ -568,7 +591,9 @@ function makePilot(options) {
         // Copying another copy of the copier only breeds more copiers.
         if (purpose === 'copy' && o.def.name === copier) return -1000;
         if (purpose === 'copy') return o.def.triggers.reduce((s, r) => s + (r.a.trigger.event === 'etb' ? effects.estimate(g, r.a.effects, {}) * 3 : 0), 0) + profile(g, o.def).value;
-        return (canAttack(g, o) ? 100 : 0) + (o.isCommander ? 20 : 0) + g.chars(o).power + (o.isToken ? 0 : 2);
+        // "Whenever you cast a spell that targets only this creature, copy it for each other creature" (Zada): aim there.
+        const fanOut = /spell that targets only /i.test(o.def.text || '') ? 500 : 0;
+        return fanOut + (canAttack(g, o) ? 100 : 0) + (o.isCommander ? 20 : 0) + g.chars(o).power + (o.isToken ? 0 : 2);
       };
       return cands.slice().sort((a, b) => score(b) - score(a)).filter(o => score(o) > -1000).slice(0, n);
     },
@@ -716,7 +741,16 @@ function makePilot(options) {
     respond(g, v) {
       const top = v.top, P = this;
       if (top) {
-        if (top.g === g) return null;                             // let your own spell or ability resolve
+        if (top.g === g) {
+          // Holding priority: with your own spell on the stack, cast a spell that copies it.
+          if (top.kind !== 'spell' || top.copy || top.obj.def.isPermanent || spellThreat(g, top.obj) < 4) return null;
+          for (const o of g.you.hand) {
+            if (o.def.isPermanent || !isInstant(o.def) || !spellEffects(o.def).some(e => e.op === 'copy_spell')) continue;
+            const info = g.castable(o, 'hand');
+            if (info) return { obj: o, info };
+          }
+          return null;                                            // otherwise let it resolve
+        }
         if (top.kind === 'spell') { const c = P.chooseCounter(g, top); if (c) return { obj: c.obj, info: c.info, aim: top }; }
         // Something of yours is its target: protect it.
         if (top.ctx && top.ctx.picked) for (const [e, xs] of top.ctx.picked) for (const x of xs) {

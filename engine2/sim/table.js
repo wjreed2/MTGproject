@@ -320,6 +320,7 @@ class Table {
     if (this.uncounterable(item)) { by.note(`    ${obj.def.name} can't be countered`); return false; }
     this.stack.splice(i, 1);
     g.note(`    ${obj.def.name} is countered`);
+    if (item.copy) return true;                                   // a copy just ceases to exist
     if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
     g.move(obj, obj.isCommander ? 'command' : 'graveyard');
     return true;

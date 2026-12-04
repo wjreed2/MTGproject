@@ -63,7 +63,14 @@ function interpretText(text) {
     }
   }
   eat(/\bof (their|your|his or her|its controller'?s) choice\b/g, null);
-  eat(/\bthe rest\b/g, null);                                                     // what is left of the cards just looked at          // who chooses, not what qualifies
+  eat(/\bthe rest\b/g, null);
+  // "a spell that targets only Zada": the spell on the stack has exactly one target, and it is this permanent.
+  eat(/\bthat targets only (a single creature you control|[a-z' ,-]+)$/, (g, o, src) => {
+    const it = (g.casting && g.casting.obj === o && g.casting) || (g.table && g.table.stack.find(x => x.obj === o));
+    if (!it || !it.ctx || !it.ctx.picked) return false;
+    const all = [...it.ctx.picked.values()].flat();
+    return all.length === 1 && (src && /single creature you control/.test(key) ? all[0].home === g && g.isCreature(all[0]) : all[0] === src);
+  });                                                     // what is left of the cards just looked at          // who chooses, not what qualifies
   if (/\bwith toughness greater than its power\b/.test(key)) { preds.push((g, o) => { const ch = g.chars(o); return ch.toughness > ch.power; }); rest = rest.replace(/\bwith toughness greater than its power\b/, ' '); }
   if (/\bwith power greater than its toughness\b/.test(key)) { preds.push((g, o) => { const ch = g.chars(o); return ch.power > ch.toughness; }); rest = rest.replace(/\bwith power greater than its toughness\b/, ' '); }
   const kwNo = /\bwithout (flying|haste|defender)\b/g;

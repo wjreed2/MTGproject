@@ -20,6 +20,7 @@ const { makeOpponent } = require('./opponent');
 const START_LIFE = 40, OPPONENTS = 3, MAX_HAND = 7;
 const KEYWORD_COUNTERS = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'trample', 'vigilance']);
 const MAX_MANA_PER_SOURCE = 60, MAX_COUNTERS = 1e9;
+const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness']);
 const MAX_PERMANENTS = 1000, MAX_TRIGGERING_COPIES = 64, MAX_TRIGGERS_PER_FLUSH = 20000;
 const STATIC_OPS = new Set(['pump', 'grant_keyword', 'set_pt', 'cost_reduction']);
 // Static ops that cannot change a goldfish result (they only constrain or inform).
@@ -439,7 +440,12 @@ class Game {
       if (!(opts && opts.silent)) this.emit('draw', { obj: c, index: ++this.you.drawnThisTurn, drawStep: !!(opts && opts.drawStep) && i === 0 });
     }
   }
-  discard(obj) { if (obj.zone !== 'hand') return; this.note(`discard ${obj.def.name}`); this.move(obj, 'graveyard'); this.emit('discard', { obj }); }
+  discard(obj) {
+    if (obj.zone !== 'hand') return;
+    this.note(`discard ${obj.def.name}`); this.move(obj, 'graveyard'); this.emit('discard', { obj });
+    // Madness: cast it for its madness cost as it is discarded.
+    if (obj.def.alternative.some(a => a.name === 'madness') && obj.zone === 'graveyard') { const info = this.castable(obj, 'madness'); if (info) this.cast(obj, info); }
+  }
   mill(n) {
     // "If an opponent would mill one or more cards, they mill twice that many cards instead." (Bruvac)
     if (this.table) for (const p of this.opps) if (!p.dead && p.game.bf.some(o => /if an opponent would mill one or more cards, they mill twice that many/i.test(o.def.text || ''))) n *= 2;
@@ -757,7 +763,8 @@ class Game {
   spellCost(obj, mode) {
     const d = obj.def;
     let base = d.cost;
-    if (mode === 'flashback') { const alt = d.alternative.find(a => a.name === 'flashback'); base = parseCost(alt && alt.cost); }
+    if (mode === 'flashback' || ALT_MODES.has(mode)) { const alt = d.alternative.find(a => a.name === mode); base = parseCost(alt && alt.cost); }
+    if (mode === 'free') base = parseCost('');
     const cost = cloneCost(base);
     if (mode === 'command') cost.generic += 2 * this.you.commanderCasts;
     let cut = 0;
@@ -807,7 +814,9 @@ class Game {
     }
     const d = obj.def;
     if (d.isLand) return null;
-    if (d.noCost && mode !== 'flashback') { this.skip(d.name, 'no mana cost (suspend / special cast only) — never cast'); return null; }
+    if (ALT_MODES.has(mode) && !d.alternative.some(a => a.name === mode)) return null;
+    if (mode === 'spectacle' && !(this.oppLossTurn > 0)) return null;
+    if (d.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') { this.skip(d.name, 'no mana cost (suspend / special cast only) — never cast'); return null; }
     if (d.isPermanent && d.isLegendary && this.bf.some(o => o.def.name === d.name)) return null;
     for (const r of d.restrictions) if (r.kind === 'cast_only_if') return null;
     if (this.table && this.table.cantCast(this, obj)) return null;
@@ -840,6 +849,16 @@ class Game {
     return { cost, plan, x, mode, delve, convoke };
   }
   cast(obj, info, opts) {
+    // Suspend: pay the suspend cost and exile it with time counters; it is cast for free when the last one comes off.
+    if (info.mode === 'suspend') {
+      const alt = obj.def.alternative.find(a => a.name === 'suspend');
+      const n = parseInt((/suspend (\d+)/i.exec((alt && alt.text) || '') || [])[1] || obj.def.keywords.get('suspend'), 10) || 3;
+      this.pay(info.plan);
+      this.note(`suspend ${obj.def.name} (${n} time counters)`);
+      this.move(obj, 'exile'); obj.suspend = n; this.suspended = (this.suspended || []).concat(obj);
+      this.flush();
+      return;
+    }
     if (info.mode === 'back' && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
     const d = obj.def;
     const spent = info.cost.generic + info.cost.pips.length;
@@ -856,19 +875,26 @@ class Game {
       else if (ac.kind === 'pay_life') this.loseLife(n);
     }
     if (info.mode === 'command') { this.you.commanderCasts++; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
-    this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
+    this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.mode === 'free' ? ' without paying its mana cost' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++;
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
     obj.castX = info.x && info.cost && d.cost.x ? info.x * d.cost.x : 0;      // a spell's X counts toward its mana value on the stack
     this.move(obj, 'stack');
     this.audit(obj);
+    // Targets are chosen as the spell is cast, before anything triggers on the cast ("…that targets only Zada").
+    let pre = null;
+    if (this.table) {
+      pre = { src: obj, x: info.x, spell: true, want: (opts && opts.target) || null, aim: (opts && opts.aim) || null };
+      if (!d.isPermanent) { this.wantTarget = pre.want; for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); this.wantTarget = null; }
+      this.casting = { obj, ctx: pre };
+    }
     this.emit('cast_spell', { obj, index: this.you.spellsThisTurn });
+    this.casting = null;
     if (!d.isCreature) for (const o of this.bf) if (o.def.isCreature && this.hasKw(o, 'prowess')) this.addMod(o, { p: 1, t: 1, until: 'eot' });
     if (this.table) {
       // The spell goes on the stack with its targets chosen; everyone gets priority before it resolves.
-      const ctx = { src: obj, x: info.x, spell: true, want: (opts && opts.target) || null, aim: (opts && opts.aim) || null };
+      const ctx = pre;
       const effs = d.isPermanent ? [] : d.statics.flatMap(rec => rec.a.effects || []);
-      if (!d.isPermanent) { this.wantTarget = ctx.want; for (const rec of d.statics) effects.announce(this, rec.a.effects, ctx); this.wantTarget = null; }
       this.table.push({ kind: 'spell', g: this, obj, info, effs, ctx, aim: ctx.aim, resolve: () => this._resolveSpell(obj, info, ctx) });
       this.flush();
       return;
@@ -883,6 +909,10 @@ class Game {
     if (d.isPermanent) {
       this.move(obj, 'battlefield', { x: info.x });
       obj.wasCast = true;
+      // Evoke: sacrificed as it enters. Dash: haste, back to hand at end of turn. Blitz: haste, sacrificed at end of turn, a card when it dies.
+      if (info.mode === 'evoke') this.sacrifice(obj);
+      else if (info.mode === 'dash') { obj.sick = false; this.endStep.push(() => { if (obj.zone === 'battlefield') { this.note(`${d.name} returns to hand (dash)`); this.move(obj, 'hand'); } }); }
+      else if (info.mode === 'blitz') { obj.sick = false; this.endStep.push(() => { if (obj.zone === 'battlefield') { this.sacrifice(obj); this.draw(1); } }); }
       if (d.isAura) { const host = this.pilot.chooseAuraHost(this, obj); if (host) obj.attachedTo = host; }
     } else {
       // Storm: once more for each spell cast before it this turn.
@@ -1134,6 +1164,14 @@ class Game {
     if (this.shielded) { this.shielded = false; this.note('permanents phase back in'); }
     this.emit('turn_begins'); this.flush();
     this._phase('upkeep'); this.emit('upkeep');
+    // Suspended cards: a time counter comes off; at none, the card is cast without paying its mana cost.
+    if (this.suspended && this.suspended.length) for (const o of this.suspended.slice()) {
+      if (o.zone !== 'exile') { this.suspended = this.suspended.filter(x => x !== o); continue; }
+      if (--o.suspend > 0) continue;
+      this.suspended = this.suspended.filter(x => x !== o);
+      const info = this.castable(o, 'free');
+      if (info) { this.note(`${o.def.name} comes off suspend`); this.cast(o, info); }
+    }
     if (this.atUpkeep && this.atUpkeep.length) for (const fn of this.atUpkeep.splice(0)) fn();        // "…at the beginning of the next upkeep"
     if (this.table && this.table.nextUpkeep.length) for (const fn of this.table.nextUpkeep.splice(0)) fn();
     this.flush();

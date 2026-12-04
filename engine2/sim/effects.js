@@ -80,7 +80,25 @@ function announce(g, list, ctx) {
   ctx.picked = ctx.picked || new Map(); ctx.announced = ctx.announced || new Set();
   ctx.announcing = true;
   try {
-    for (const e of list || []) { if (!ANNOUNCE_OPS.has(e.op) || ctx.announced.has(e)) continue; ctx.announced.add(e); OPS[e.op](g, e, ctx); }
+    // Modes are chosen, and every target in the chosen modes and in "then…" clauses is picked, as the spell is cast.
+    const walk = (es, depth) => {
+      for (const e of es || []) {
+        if (ctx.announced.has(e)) continue;
+        if (e.op === 'modal' && e.modes && e.modes.options) {
+          ctx.announced.add(e);
+          const picks = g.pilot.chooseModes(g, e, ctx);
+          (ctx.modePicks = ctx.modePicks || new Map()).set(e, picks);
+          if (g.opts.trace && e.modes.options.length > 1) g.note(`    choosing mode${picks.length > 1 ? 's' : ''} ${picks.map(i => i + 1).join(' and ')} of ${e.modes.options.length}`);
+          for (const i of picks) walk(e.modes.options[i], depth + 1);
+          continue;
+        }
+        if (e.op === 'branch' && e.sub && !e.condition) { walk(e.sub, depth + 1); continue; }
+        if (!ANNOUNCE_OPS.has(e.op)) continue;
+        ctx.announced.add(e); OPS[e.op](g, e, ctx);
+        if (depth && !ctx.picked.has(e)) ctx.announced.delete(e);        // nothing to pick yet (it refers to an earlier result): decided on resolution
+      }
+    };
+    walk(list, 0);
   } finally { ctx.announcing = false; }
   if (ctx.picked.size && g.opts.trace) {
     const names = [];
@@ -653,9 +671,38 @@ const OPS = {
     return true;
   },
 
+  // "Copy that spell": a copy goes on the stack above the original, with targets of its own.
+  copy_spell(g, e, ctx) {
+    const at = (ctx.abilityText || '') + ' ' + (e.text || '');
+    if (/loyalty ability|activated ability|triggered ability/i.test(at)) return skip(g, ctx, 'copying an ability');
+    let orig = ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'stack' ? ctx.evt.obj : null;
+    const T = g.table;
+    if (!orig && T) { const it = T.stack.slice().reverse().find(x => x.kind === 'spell' && x.g === g && !x.obj.def.isPermanent && !x.copy); orig = it && it.obj; }
+    if (!orig || orig === ctx.src) return false;
+    if (/instant or sorcery spell/i.test(at) && orig.def.isPermanent) return false;
+    const d = orig.frontDef && !orig.def.isBack ? orig.frontDef : orig.def;
+    // "…for each other creature you control that the spell could target. Each copy targets a different one."
+    let aims = [null];
+    if (/for each other creature you control/i.test(at)) aims = g.bf.filter(o => o !== ctx.src && g.isCreature(o)).slice(0, MAX_REPEAT);
+    else { const n = F.quantity(g, e.n, ctx, 1); aims = Array(Math.min(n || 1, 20)).fill(null); }
+    if (!aims.length) return false;
+    const origItem = T && T.stack.find(x => x.obj === orig);
+    g.note(`    copy ${d.name}${aims.length > 1 ? ' ×' + aims.length : ''}`);
+    for (const aim of aims) {
+      if (d.isPermanent) { g.createToken(d, {}); continue; }
+      const shadow = g.newObj(d, 'gone'); shadow.isCopy = true;
+      const cctx = { src: shadow, x: origItem ? origItem.ctx.x : ctx.x, spell: true, want: aim || (origItem && origItem.ctx.want) || null, aim: origItem ? origItem.ctx.aim : null };
+      const runIt = () => { if (fizzles(g, cctx)) return; for (const rec of d.statics) run(g, rec.a.effects, cctx); };
+      if (T) {
+        g.wantTarget = cctx.want; for (const rec of d.statics) announce(g, rec.a.effects, cctx); g.wantTarget = null;
+        T.push({ kind: 'spell', copy: true, g, obj: shadow, info: {}, effs: d.statics.flatMap(rec => rec.a.effects || []), ctx: cctx, aim: cctx.aim, resolve: runIt });
+      } else runIt();
+    }
+    return true;
+  },
   modal(g, e, ctx) {
     if (!e.modes || !e.modes.options) return false;
-    const picks = g.pilot.chooseModes(g, e, ctx);
+    const picks = (ctx.modePicks && ctx.modePicks.get(e)) || g.pilot.chooseModes(g, e, ctx);      // chosen on announcement at a table
     let did = false;
     for (const i of picks) did = run(g, e.modes.options[i], ctx) || did;
     return did;
