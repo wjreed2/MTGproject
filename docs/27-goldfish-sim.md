@@ -153,6 +153,26 @@ Runs are deterministic for a given seed. About two seconds per 1000 games.
 
 `npm run sim:review` writes a page with, per deck: the numbers, the cumulative win-by-turn curve, **three complete games turn by turn** (faster than 9 in 10, the median, slower than 9 in 10) and the skipped-parts table. Read the typical game for a deck you know. If the plays look wrong, the number is wrong.
 
+### The sampled-turn audit
+
+A second check, independent of the tests: 200 seat-turns were drawn at random from four-player games (the board before, the log of the turn, the board after, and the oracle text of every card involved) and each was checked by hand against the rules. 99 were clean, 65 had at least one rule broken, 16 were suspect and 20 only showed a card doing less than its text.
+
+The broken rules came from a small number of causes, all fixed and each now covered by a kernel test:
+
+- A permanent with two mana abilities (pain lands, Talismans, Cavern of Souls) paid for two mana. "Spend this mana only…" was ignored.
+- A cost inside a trigger ("you may pay {3}. If you do", "you may sacrifice this land. If you do", "sacrifice this unless you discard a card", cumulative upkeep) was not charged but the effect happened.
+- "Whenever one or more creatures…" fired once per creature.
+- Effects went to the wrong player or zone: tutors that put the card on top, Cultivate, "that player's library", a tucked creature going to the caster's library (which left a commander in two zones).
+- "Attach it" attached the card with the ability, not the Equipment.
+- "…instead" did both things (Scute Swarm). "Enchantment creatures" meant either type. Creatures sized by a count entered as 0/0.
+- "Creatures your opponents control enter tapped", "can't be countered" granted by another permanent, "skip your draw step", protection from a colour when blocking, and "for each creature on the battlefield" were not applied across the table.
+- Token copies that should leave at end of combat stayed. A reconfigure Equipment attacked while attached.
+- Pilot: a bounce land played as the only land returned itself every turn; players fed Desecration Demon on their own turn; fetch lands were never used.
+
+Still open from the audit, and so still visible in results: phasing (Teferi's Protection resolves as nothing), annihilator, mill doubling (Bruvac), pain-land damage (only lands whose single mana ability deals damage, such as Ancient Tomb, charge it), cast triggers that draw "the difference", Auras with no legal host staying on the battlefield, and several one-card effects listed in the skipped-parts table. The pilot still sometimes passes with castable spells, and does not always attack with a lethal board.
+
+Boards that double without limit are stopped at 1,000 permanents, and at 64 token copies of a card that triggers itself; both are logged as skipped parts.
+
 ## Tests
 
 `scripts/sim-kernel-test.js` (in `npm test`): mana and payment, Krenko doubling, lords, Impact Tremors, cost changes, the skip-don't-guess behaviour, a scripted three-turn game, determinism, and loose sanity bands on the three fixtures. Mechanics the fixtures lack (Signets, planeswalkers, ninjutsu, crew, eminence, doublers, blink, Class levels, double-faced lands, the condition grammar, opponents' choices) are tested on a small set of hand-written cards in the same IR shape.

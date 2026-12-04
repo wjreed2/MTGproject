@@ -30,6 +30,27 @@ const UNBLOCKABLE = ['unblockable', 'shadow', 'horsemanship', 'fear', 'intimidat
 
 // Rules a permanent sets for other players, read from its text once per card.
 const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
+const COLOUR = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+/** Does `obj` (in game g) have protection from `from`? Its own text and what its Auras and Equipment grant. */
+function protectedFrom(g, obj, from) {
+  const texts = [];
+  for (const line of String(obj.def.text || '').split('\n')) if (!/^(equipped|enchanted) /i.test(line)) texts.push(line);
+  for (const a of g.bf) if (a.attachedTo === obj) for (const line of String(a.def.text || '').split('\n')) if (/^(equipped|enchanted) creature/i.test(line)) texts.push(line);
+  const fc = from.def.colors || [];
+  for (const t of texts) {
+    const re = /protection from ([^.\n]+)/ig; let m;
+    while ((m = re.exec(t))) {
+      const w = m[1].toLowerCase();
+      if (/everything|\bcreatures\b/.test(w)) return true;
+      if (/each color that'?s not in your commander'?s color identity/.test(w)) { if (fc.some(c => !(g.identity || []).includes(c))) return true; continue; }
+      if (/all colors|each color/.test(w)) { if (fc.length) return true; continue; }
+      if (/multicolored/.test(w) && fc.length > 1) return true;
+      if (/monocolored/.test(w) && fc.length === 1) return true;
+      for (const k in COLOUR) if (new RegExp('\\b' + k + '\\b').test(w) && fc.includes(COLOUR[k])) return true;
+    }
+  }
+  return false;
+}
 const spellTypes = s => String(s || '').toLowerCase().split(/\s+|,/).filter(w => /^(non)?(creature|artifact|enchantment|instant|sorcery|planeswalker)$/.test(w));
 const LOCKS = [
   [/your opponents can'?t cast spells during your turn|during your turn, your opponents can'?t cast spells/i, () => ({ kind: 'silence' })],
@@ -310,6 +331,7 @@ class Table {
     if (blocker.def.mv % 2 === 0 && this.locked(dg, 'no_even_block')) return false;
     const a = ag.chars(attacker).keywords, b = dg.chars(blocker).keywords;
     if (UNBLOCKABLE.some(k => a.has(k))) return false;
+    if (protectedFrom(ag, attacker, blocker)) return false;
     if (/can'?t block\b/i.test(blocker.def.text || '') && !/can'?t block (creatures|more)/i.test(blocker.def.text || '')) return false;
     if (/can'?t be blocked\.?(\n|$)/i.test(attacker.def.text || '')) return false;
     if (a.has('flying') && !b.has('flying') && !b.has('reach')) return false;

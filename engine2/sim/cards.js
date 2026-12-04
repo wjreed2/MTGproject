@@ -261,6 +261,7 @@ function tokenDef(spec) {
     colors: spec.colors || [], keywords: new Map(TOKEN_KEYWORDS.filter(k => text.includes(k)).map(k => [k, null])),
     abilities: [], restrictions: [], additional: [], alternative: [], otherFaces: [], ...tl,
   };
+  { const sm = /^\*\/\*$/.test(String(spec.pt || '').trim()) && /power and toughness are each equal to (the number of [^."]+)/i.exec(spec.abilities_text || ''); if (sm) { def.starPT = sm[1]; def.hasPT = true; } }
   finishDef(def);
   // Treasure-style tokens: sacrifice for one mana of any colour.
   if (/treasure|gold/i.test(def.name) || /sacrifice this (token|artifact): add one mana of any color/i.test(spec.abilities_text || '')) {

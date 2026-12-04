@@ -149,6 +149,8 @@ const OPS = {
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'draw amount: ' + ((e.n && e.n.formula) || text));
     // An optional draw is declined rather than decking yourself.
     if ((s === 'you' || s === 'all') && /\bmay\b/i.test(text + ' ' + ((e.condition && e.condition.text) || '') + ' ' + (ctx.abilityText || '')) && g.pilot.declineDraw(g, n)) return false;
+    // "You and that player each draw that many cards": the player this event is about.
+    if (e.target && e.target.who === 'target_player' && ctx.evt && ctx.evt.opp && /\bthat player\b/i.test(ctx.abilityText || '') && !/\btarget player\b/i.test(ctx.abilityText || '')) { if (!ctx.evt.opp.dead) g.oppDraw(ctx.evt.opp, n); return n > 0; }
     if (s === 'you' || s === 'all') g.draw(n);
     for (const o of oppsFor(g, s)) g.oppDraw(o, n);
     return n > 0 && s !== 'none';
@@ -320,8 +322,12 @@ const OPS = {
       const k = F.quantity(g, e.n, ctx, 1);
       if (k == null) return skip(g, ctx, 'sacrifice amount');
       let any = false;
+      // "Any opponent may sacrifice a creature": only worth a spare token, and only when it is about to attack.
+      const optional = /\bmay sacrifice\b/i.test(e.text || '');
       for (const p of oppsFor(g, s)) {
-        const og = p.game, cands = og.bf.filter(o => F.matches(og, Object.assign({}, f, { controller: null }), o, null));
+        const og = p.game;
+        let cands = og.bf.filter(o => F.matches(og, Object.assign({}, f, { controller: null }), o, null));
+        if (optional) { if (any || g.table.active !== g) break; cands = cands.filter(o => o.isToken && og.chars(o).power <= 1); if (!cands.length) continue; }
         for (const o of (f.all ? cands : og.pilot.chooseSacrifice(og, cands, Math.min(k, cands.length), null))) { og.sacrifice(o); any = true; }
       }
       g.table.settle();
@@ -388,6 +394,7 @@ const OPS = {
     const selfCopy = ctx.src && !ctx.src.def.isToken && /token that'?s a copy of (this creature|this permanent|it\b)/i.test((e.text || '') + ' ' + (ctx.parentText || ''));
     const def = selfCopy ? (ctx.src.frontDef || ctx.src.def) : tokenDef(e.token);
     const attacking = /tapped and attacking/i.test(e.text || ctx.parentText || '') && g.combat;
+    if (ctx.copyMade && e.token && e.token.name === 'Copy Token') return false;      // the copy was already made by the effect that chose what to copy
     ctx.last = [];
     if (n > 0) g.note(`    create ${n > 1 ? n + '× ' : ''}${def.name}${def.hasPT ? ` ${def.basePower}/${def.baseToughness}` : ''} token${n > 1 ? 's' : ''}`);
     for (let i = 0; i < n; i++) {
@@ -424,12 +431,20 @@ const OPS = {
     const [orig] = g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx);
     if (!orig) return false;
     ctx.last = [];
+    const at = ctx.abilityText || e.text || '';
+    const attacking = /tapped and attacking/i.test(at) && g.combat;
     for (let i = 0; i < Math.min(n * g.rules().tokenMult, 40); i++) {
-      const o = g.createToken(orig.frontDef || orig.def, {});
+      const o = g.createToken(orig.frontDef || orig.def, { tapped: !!attacking });
       if (!o) break;
+      if (attacking && o.zone === 'battlefield') { o.attacking = true; g.combat.attackers.push(o); }
       ctx.last.push(o);
     }
     g.note(`    create a token copy of ${orig.def.name}`);
+    ctx.copyMade = true;
+    // "At end of combat, exile this token" / "Exile it at the beginning of the next end step."
+    const gone = ctx.last.slice(), leave = () => { for (const o of gone) if (o.zone === 'battlefield') g.move(o, 'exile'); };
+    if (/at end of combat, (exile|sacrifice)|(exile|sacrifice) (it|that token|those tokens|them|the token) at end of combat/i.test(at)) (g.combat ? g.afterCombat : g.endStep).push(leave);
+    else if (/(exile|sacrifice) (it|that token|those tokens|them|the token) at the beginning of the next end step|at the beginning of the next end step, (exile|sacrifice) (it|that token|those tokens|them|the token)/i.test(at)) g.endStep.push(leave);
     return ctx.last.length > 0;
   },
 
@@ -801,7 +816,25 @@ function run(g, list, ctx) {
       if (tax.n == null) { g.skip(cardName(ctx), 'opponent tax with an unreadable amount: ' + (e.text || e.condition.text || '').slice(0, 70)); ctx.prevDid = false; continue; }
       if (g.oppPays(opp, tax.n, { kind: e.op === 'counter_spell' ? 'counter' : (ctx.evt && ctx.evt.event === 'cast_spell') ? 'cast' : ctx.evt && ctx.evt.event === 'draw' ? 'draw' : 'other', src: ctx.src })) { ctx.prevDid = false; continue; }
     }
+    // "You may sacrifice this land. If you do, …": the sacrifice is the price.
+    if (e.condition && /^you may sacrifice (this \w+|it)\b/i.test(String(e.condition.text || '').trim())) {
+      if (!ctx.src || ctx.src.zone !== 'battlefield') { ctx.prevDid = false; continue; }
+      g.sacrifice(ctx.src);
+    }
+    // "Sacrifice this unless you discard a card / pay {2} / pay 2 life": pay when able, and nothing happens.
+    let unlessDone = false;
     if (e.condition && !tax) {
+      const um = /^unless you (?:discard (a|an|one|two|three) cards?|pay ((?:\{[^}]+\})+)|pay (\d+) life)\b/i.exec(String(e.condition.text || '').trim());
+      if (um) {
+        unlessDone = true;
+        let paid = false;
+        if (um[1]) { const k = F.WORD_NUM[um[1].toLowerCase()] || 1; if (g.you.hand.length >= k) { for (const o of g.pilot.chooseDiscard(g, k)) g.discard(o); paid = true; } }
+        else if (um[2]) { const cost = parseCost(um[2].toUpperCase()), plan = cost.x ? null : g.planPay(cost); if (plan) { g.pay(plan); g.note(`    pays ${um[2].toUpperCase()}`); paid = true; } }
+        else if (um[3] && g.you.life > +um[3] + 10) { g.loseLife(+um[3]); paid = true; }
+        if (paid) { ctx.prevDid = false; continue; }
+      }
+    }
+    if (e.condition && !tax && !unlessDone) {
       // "Otherwise" is the other arm of the condition just before it.
       const otherwise = /^otherwise\b/i.test(String(e.condition.text || '').trim());
       const r = ctx.mayPay && ctx.mayPay.paid && /^(if|when) (you|they) do\b/i.test(String(e.condition.text || '').trim()) ? true

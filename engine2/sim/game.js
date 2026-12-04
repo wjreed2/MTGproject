@@ -20,7 +20,7 @@ const { makeOpponent } = require('./opponent');
 const START_LIFE = 40, OPPONENTS = 3, MAX_HAND = 7;
 const KEYWORD_COUNTERS = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'trample', 'vigilance']);
 const MAX_MANA_PER_SOURCE = 60, MAX_COUNTERS = 1e9;
-const MAX_PERMANENTS = 4000, MAX_TRIGGERS_PER_FLUSH = 20000;
+const MAX_PERMANENTS = 1000, MAX_TRIGGERING_COPIES = 64, MAX_TRIGGERS_PER_FLUSH = 20000;
 const STATIC_OPS = new Set(['pump', 'grant_keyword', 'set_pt', 'cost_reduction']);
 // Static ops that cannot change a goldfish result (they only constrain or inform).
 const STATIC_MOOT = new Set(['restriction', 'cost_increase', 'reveal', 'look_at']);
@@ -38,7 +38,7 @@ class Game {
     this.uid = 0; this.epoch = 0; this._cache = { epoch: -1 };
     this.turn = 0; this.phase = 'setup'; this.over = false; this.won = false; this.winTurn = null; this.winReason = null;
     this.skips = new Map(); this.audited = new Set(); this.log = [];
-    this.queue = []; this.endStep = []; this.extraCombats = 0; this.combat = null;
+    this.queue = []; this.endStep = []; this.afterCombat = []; this.extraCombats = 0; this.combat = null;
     this.stats = { damageByTurn: [], castByTurn: [], manaSpentByTurn: [], mulligans: 0, commanderTurn: null };
     this.you = { life: START_LIFE, library: [], hand: [], battlefield: [], graveyard: [], exile: [], command: [],
       pool: [], landsPlayed: 0, landPlays: 1, commanderCasts: 0, extraTurns: 0, noMaxHand: false, spellsThisTurn: 0,
@@ -151,6 +151,8 @@ class Game {
     ch = { power: d.basePower || 0, toughness: d.baseToughness || 0, keywords: new Set(d.keywords.keys()) };
     c.chars.set(obj.id, ch);                                   // set early: guards recursion from count-based statics
     if (obj.zone !== 'battlefield') return ch;
+    // A token whose size is "the number of Spirits you control".
+    if (d.starPT) { const k = F.quantity(this, { kind: 'variable', formula: d.starPT }, { src: obj }, null); if (k != null && Number.isFinite(k)) ch.power = ch.toughness = k; }
     if (obj.counters) for (const k in obj.counters) if (obj.counters[k] > 0 && KEYWORD_COUNTERS.has(k)) ch.keywords.add(k);   // flying counter, trample counter…
     const plus = obj.counters ? (obj.counters['+1/+1'] || 0) - (obj.counters['-1/-1'] || 0) : 0;
     const ctx = { src: null };
@@ -190,6 +192,7 @@ class Game {
     const d = obj.def;
     if (d.isVehicle) return obj.zone === 'battlefield' && obj.crewedKey === this.turnKey;
     if (!d.isCreature) return false;
+    if (obj.attachedTo && d.keywords.has('reconfigure')) return false;                 // "While attached, this isn't a creature."
     if (d.notCreatureWhile && obj.zone === 'battlefield') return F.condition(this, d.notCreatureWhile, { src: obj }) === false;
     return true;
   }
@@ -441,6 +444,11 @@ class Game {
   destroy(obj) { if (obj.zone !== 'battlefield' || this.hasKw(obj, 'indestructible')) return false; this.move(obj, 'graveyard'); return true; }
   createToken(def, opts) {
     if (this.bf.length >= MAX_PERMANENTS) return null;
+    // Token copies that trigger themselves double every time (Scute Swarm): a few dozen already decide the game.
+    if (def.triggers && def.triggers.length && !def.isToken) {
+      let same = 0; for (const x of this.bf) if (x.isToken && x.def === def) same++;
+      if (same >= MAX_TRIGGERING_COPIES) { this.skip(def.name, 'token copies with triggers capped at ' + MAX_TRIGGERING_COPIES); return null; }
+    }
     const o = this.newObj(def, 'gone'); o.isToken = true;
     this.you.battlefield.push(o); o.zone = 'battlefield'; this.dirty();
     this._entered(o, opts || {});
@@ -677,10 +685,10 @@ class Game {
         if (!this.canTapForCost(obj)) continue;
         if (rec.hostLand && !this.bf.some(o => o.def.isLand && (rec.hostLand === 'land' || o.def.subLc.includes(rec.hostLand)))) continue;
         let units = [];
-        let ok = true, only = null;
+        let ok = true, only = null, pain = 0;
         for (const e of rec.a.effects) {
           // Riders are not mana: "Spend this mana only to cast…" limits it; a painland's damage is not paid here.
-          if (e.op !== 'add_mana') { if (/spend this mana only/i.test(e.text || '')) only = spendOnly(e.text); continue; }
+          if (e.op !== 'add_mana') { if (/spend this mana only/i.test(e.text || '')) only = spendOnly(e.text); else if (e.op === 'damage' && d.manaAbilities.length === 1 && e.target && e.target.who === 'you') pain += F.quantity(this, e.n, { src: obj }, 0) || 0; continue; }
           const ctx = { src: obj };
           if (e.condition) { const r = F.condition(this, e.condition, ctx); if (r !== true) { if (r === null) this.skip(d.name, 'mana condition: ' + e.condition.text); ok = false; break; } }
           let n = F.quantity(this, e.n, ctx, 1);
@@ -691,7 +699,7 @@ class Game {
           units = units.concat(u);
         }
         if (!ok || units.length <= input + inputPips.length) continue;
-        options.push({ units, input, inputPips, life: cost.life || 0, only });
+        options.push({ units, input, inputPips, life: (cost.life || 0) + pain, only });
         if (sac) oneShot = true;
       }
       if (!options.length) continue;
@@ -1113,7 +1121,11 @@ class Game {
     if (this.atUpkeep && this.atUpkeep.length) for (const fn of this.atUpkeep.splice(0)) fn();        // "…at the beginning of the next upkeep"
     if (this.table && this.table.nextUpkeep.length) for (const fn of this.table.nextUpkeep.splice(0)) fn();
     this.flush();
-    this._phase('draw'); this.emit('draw_step'); this.draw(1, { drawStep: true }); this.flush();
+    this._phase('draw');
+    // "Skip your draw step."
+    if (this.bf.some(o => /(^|\n)skip your draw step/i.test(o.def.text || ''))) this.note('draw step skipped');
+    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); }
+    this.flush();
     if (this.over) return this._endTurnStats();
     this._phase('main1'); this.emit('precombat_main'); this.flush(); this.pilot.mainPhase(this); this.flush();
     for (let c = 0; c <= this.extraCombats && c < 6 && !this.over; c++) this.combatPhase(c);
@@ -1236,6 +1248,7 @@ class Game {
     }
     for (const o of this.bf) o.attacking = false;
     this.combat = null; this.dirty();
+    if (this.afterCombat.length) { for (const fn of this.afterCombat.splice(0)) fn(); this.flush(); }
   }
 }
 

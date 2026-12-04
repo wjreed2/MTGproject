@@ -568,6 +568,49 @@ console.log('rules found wrong by the sampled-turn audit');
   check('"whenever equipped creature dies" sees the creature it was on', g.you.hand.length === hb + 2, [hb, g.you.hand.length]);
 }
 
+{
+  const tomb = card('Test Tomb', { types: T(['Land']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: '{C}{C}' }, { op: 'damage', n: { kind: 'fixed', value: 2 }, target: { who: 'you' }, text: 'This land deals 2 damage to you.' }], text: '{T}: Add {C}{C}. This land deals 2 damage to you.' }] });
+  const relic = card('Test Relic', { mana_cost: '{2}', types: T(['Artifact']) });
+  const cell = card('Test Cell', { mana_cost: '{W}', types: T(['Enchantment']), colors: ['W'], abilities: [
+    { kind: 'triggered', trigger: { event: 'upkeep', controller_scope: 'you' }, effects: [{ op: 'sacrifice_forced', target: { who: 'you', object: { or_self: true } }, condition: { text: 'unless you discard a card' }, text: 'sacrifice this enchantment unless you discard a card' }], text: 'At the beginning of your upkeep, sacrifice this enchantment unless you discard a card.' },
+    { kind: 'static', effects: [{ op: 'skip_step', target: { who: 'you' }, text: 'Skip your draw step.' }], text: 'Skip your draw step.' }] });
+  const shrine = card('Test Shrine', { types: T(['Land']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: '{C}' }], text: '{T}: Add {C}.' },
+    { kind: 'triggered', trigger: { event: 'cast_spell', controller_scope: 'you', subject: { types: ['artifact'] } }, effects: [{ op: 'branch', condition: { text: 'you may sacrifice this land' }, sub: [{ op: 'draw', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }] }], text: 'Whenever you cast an artifact spell, you may sacrifice this land. If you do, draw two cards.' }] });
+  const haunt = card('Test Haunt', { mana_cost: '{W}', types: T(['Enchantment']), colors: ['W'], abilities: [{ kind: 'triggered', trigger: { event: 'landfall', subject: { types: ['land'], controller: 'you' }, controller_scope: 'you' }, effects: [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Spirit', types: 'Creature — Spirit', pt: '*/*', colors: ['W'], abilities_text: "This token's power and toughness are each equal to the number of Spirits you control." }, target: { who: 'you' } }], text: 'Landfall — create a Spirit.' }] });
+  const sash = card('Test Sash', { mana_cost: '{1}', types: T(['Artifact', 'Creature'], ['Equipment', 'Cat']), pt: { power: '1', toughness: '1' }, keywords: [{ name: 'Reconfigure', param: '{2}' }] });
+  const karoo = card('Test Karoo', { types: T(['Land']), restrictions: [{ kind: 'enters_tapped', text: 'This land enters tapped.' }], abilities: [
+    { kind: 'triggered', trigger: { event: 'etb', controller_scope: 'you', subject: { or_self: true } }, effects: [{ op: 'bounce', target: { who: 'you', object: { types: ['land'], controller: 'you' }, n_targets: 1 }, zone_to: 'hand' }], text: "When this land enters, return a land you control to its owner's hand." },
+    { kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: '{U}{B}' }], text: '{T}: Add {U}{B}.' }] });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([tomb, relic, cell, shrine, haunt, sash, karoo]) });
+  let t = table(deck), g = t.g;
+  t.put('Test Tomb'); const rl = t.find('Test Relic'); g.move(rl, 'hand'); const life0 = g.you.life;
+  g.cast(rl, g.castable(rl, 'hand'));
+  check('a land that deals damage when tapped for mana does', g.you.life === life0 - 2, [life0, g.you.life]);
+  t = table(deck); g = t.g;
+  const cl = t.put('Test Cell'); g.move(t.find('Island'), 'hand'); g.move(t.find('Island'), 'hand'); const hand0 = g.you.hand.length;
+  g.emit('upkeep'); g.flush();
+  check('"sacrifice this unless you discard a card" takes the discard', cl.zone === 'battlefield' && g.you.hand.length === hand0 - 1, [cl.zone, hand0, g.you.hand.length]);
+  const lib0 = g.you.library.length; g.yourTurn();
+  check('"skip your draw step" skips it', cl.zone === 'battlefield' && g.you.library.length === lib0 && g.you.hand.length === 0, [cl.zone, lib0 - g.you.library.length, g.you.hand.length]);
+  g.yourTurn();
+  check('…and with nothing to discard it is sacrificed', cl.zone === 'graveyard', cl.zone);
+  t = table(deck); g = t.g;
+  const sh = t.put('Test Shrine'); for (let i = 0; i < 2; i++) t.put('Island');
+  const r2 = t.find('Test Relic'); g.move(r2, 'hand'); const h2 = g.you.hand.length;
+  g.cast(r2, g.castable(r2, 'hand'));
+  check('"you may sacrifice this land. If you do…" costs the land', sh.zone === 'graveyard' && g.you.hand.length === h2 - 1 + 2, [sh.zone, g.you.hand.length - h2]);
+  t = table(deck); g = t.g;
+  t.put('Test Haunt'); t.put('Island'); t.put('Island');
+  const sp = g.bf.filter(o => o.def.name === 'Spirit');
+  check('a */* token is as big as its text says, and survives', sp.length === 2 && sp.every(o => g.chars(o).power === 2 && g.chars(o).toughness === 2), sp.map(o => g.chars(o).power));
+  const sa = t.put('Test Sash'), wasCreature = g.isCreature(sa); sa.attachedTo = sp[0]; g.dirty();
+  check('a reconfigure Equipment is not a creature while attached', wasCreature && !g.isCreature(sa));
+  t = table(deck); g = t.g;
+  g.move(t.find('Test Karoo'), 'hand'); g.move(t.find('Island'), 'hand'); g.you.landsPlayed = 0;
+  g.pilot.mainPhase(g);
+  check('a bounce land is not the first land played', g.bf.some(o => o.def.name === 'Island') && !g.bf.some(o => o.def.name === 'Test Karoo'), g.bf.map(o => o.def.name));
+}
+
 console.log('a four-player table');
 {
   const { Table } = require('../engine2/sim/table');
@@ -834,6 +877,26 @@ console.log('a four-player table');
     gg[2].move(lib(gg[2], 'Test Consuls'), 'battlefield'); tt.run();
     const e1 = lib(gg[1], 'Test Titan'), e2 = lib(gg[2], 'Test Titan'); gg[1].move(e1, 'battlefield'); gg[2].move(e2, 'battlefield'); tt.run();
     check('"creatures your opponents control enter tapped"', e1.tapped && !e2.tapped, [e1.tapped, e2.tapped]);
+  }
+
+  {
+    const plateText = "Equipped creature gets +3/+3 and has protection from each color that's not in your commander's color identity.";
+    const plate = card('Test Plate', { mana_cost: '{1}', types: T(['Artifact'], ['Equipment']), abilities: [{ kind: 'static', applies_to: { text: 'equipped creature' }, effects: [{ op: 'pump', pump: { p: 3, t: 3 }, duration: 'permanent' }], text: plateText }] });
+    const mk = (name, col) => card(name, { mana_cost: '{1}', types: T(['Creature'], ['Bear']), colors: col, pt: { power: '2', toughness: '2' } });
+    const wrath = card('Test Act', { mana_cost: '{8}{U}', types: T(['Sorcery']), colors: ['U'], abilities: [
+      { kind: 'static', effects: [{ op: 'cost_reduction', n: { kind: 'count', of: { types: ['creature'], all: true } }, text: 'This spell costs {1} less to cast for each creature on the battlefield.' }], text: 'This spell costs {1} less to cast for each creature on the battlefield.' },
+      { kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Draw a card.' }] });
+    const deck5 = Object.assign({}, synth, { cards: synth.cards.concat([plate, mk('Test Red Bear', ['R']), mk('Test Blue Bear', ['U']), wrath]) });
+    const tt = new Table([0, 1, 2, 3].map(i => ({ deck: sim.loadDeck(deck5), name: 'P' + (i + 1), pilot: sim.makePilot({}) })), { rng: sim.mulberry32(5), trace: true });
+    for (const x of tt.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; } tt.active = tt.games[0];
+    const gg = tt.games, lib = (x, name) => x.you.library.find(c => c.def.name === name);
+    const att = lib(gg[0], 'Test Blue Bear'), pl = lib(gg[0], 'Test Plate'); gg[0].move(att, 'battlefield'); gg[0].move(pl, 'battlefield'); pl.attachedTo = att; gg[0].dirty();
+    const rb = lib(gg[1], 'Test Red Bear'), ub = lib(gg[1], 'Test Blue Bear'); gg[1].move(rb, 'battlefield'); gg[1].move(ub, 'battlefield'); tt.run();
+    const inId = gg[0].identity.includes('U') && !gg[0].identity.includes('R');
+    check('protection from a colour stops creatures of that colour blocking', inId && !tt.canBlock(gg[1], rb, gg[0], att) && tt.canBlock(gg[1], ub, gg[0], att), [gg[0].identity, tt.canBlock(gg[1], rb, gg[0], att), tt.canBlock(gg[1], ub, gg[0], att)]);
+    const act = lib(gg[0], 'Test Act'); gg[0].move(act, 'hand');
+    const c9 = gg[0].spellCost(act); 
+    check('"for each creature on the battlefield" counts every player\'s', c9.generic === 5, c9.generic);
   }
 
   const four = [krenko, fixture('talrand-spellslinger'), fixture('sythis-enchantress'), krenko];

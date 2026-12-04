@@ -230,7 +230,13 @@ function quantity(g, n, ctx, dflt) {
   if (!n) return dflt === undefined ? 1 : dflt;
   if (n.kind === 'fixed') return n.value == null ? (dflt === undefined ? 1 : dflt) : n.value;
   if (n.kind === 'x' && !(n.formula && !(ctx && ctx.x != null))) return ctx && ctx.x != null ? ctx.x : null;   // "X, where X is …" falls through to the formula
-  if (n.kind === 'count') return select(g, n.of || {}, ctx && ctx.src, ctx && ctx.evt && ctx.evt.obj).length;
+  if (n.kind === 'count') {
+    const of = n.of || {};
+    let k = select(g, of, ctx && ctx.src, ctx && ctx.evt && ctx.evt.obj).length;
+    // "…for each creature on the battlefield": everyone's, at a table.
+    if (g.table && of.all && !of.controller && (!of.zone || of.zone === 'battlefield')) k += g.foreignBf().filter(o => matches(g, of, o, ctx && ctx.src)).length;
+    return k;
+  }
   const f = lc(n.formula);
   const src = ctx && ctx.src;
   if (/cards? in your hand/.test(f)) return g.you.hand.length;
@@ -334,7 +340,7 @@ function condition(g, cond, ctx) {
   if (mm) { const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
   const t = lc(cond.text);
   if (/^(you may|may )/.test(t)) return true;
-  if (/^(if|when) you do\b/.test(t)) return !!(ctx && ctx.prevDid);
+  if (/^(if|when) (you do|a player does|they do|that player does|an opponent does)\b/.test(t)) return !!(ctx && ctx.prevDid);
   if (/^if you don'?t\b/.test(t)) return !(ctx && ctx.prevDid);
   if (/postcombat main phase|(first|precombat) main phase|^whenever you proliferate$|^when you proliferate$|^whenever you attack\b/.test(t)) return true;   // timing, matched when the event fires
   {
@@ -446,4 +452,4 @@ function condition(g, cond, ctx) {
   return null;
 }
 
-module.exports = { matches, select, quantity, condition, interpretText };
+module.exports = { matches, select, quantity, condition, interpretText, WORD_NUM };

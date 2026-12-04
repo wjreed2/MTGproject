@@ -334,6 +334,8 @@ function makePilot(options) {
       || (g.commander && g.commander.zone === 'command' && g.commander.def.mv + 2 * g.you.commanderCasts === avail + 1);
     const tapped = o => o.def.restrictions.some(r => r.kind === 'enters_tapped');
     const colours = o => new Set(o.def.intrinsicMana.concat(o.def.manaAbilities.map(r => (r.a.effects[0] && r.a.effects[0].mana) || '')).join('')).size;
+    // A bounce land with no other land out only returns itself: play something else first.
+    if (landsInPlay(g) === 0) { const rest = lands.filter(o => !/return a land you control to its owner'?s hand/i.test(o.def.text || '')); if (rest.length) lands = rest; else if (lands.every(o => o.zone === 'hand')) return false; }
     lands.sort((a, b) => (needNow ? tapped(a) - tapped(b) : tapped(b) - tapped(a)) || colours(b) - colours(a));
     g.playLand(lands[0]);
     return true;
