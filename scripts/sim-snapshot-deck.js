@@ -10,6 +10,7 @@
  *   node scripts/sim-snapshot-deck.js krenko-goblins talrand-spellslinger
  *   node scripts/sim-snapshot-deck.js --all            # every engine2/fixtures/decks/*.json
  *   node scripts/sim-snapshot-deck.js --out /tmp/x krenko-goblins
+ *   node scripts/sim-snapshot-deck.js --out /tmp/x /path/to/my-deck.json   # { name, commander, cards: [{ name, qty }] }
  */
 
 const fs = require('fs');
@@ -73,9 +74,11 @@ async function main() {
   });
   fs.mkdirSync(outDir, { recursive: true });
   for (const slug of slugs) {
-    const deck = JSON.parse(fs.readFileSync(path.join(DECK_DIR, slug + '.json'), 'utf8'));
+    // A slug names a deck in engine2/fixtures/decks; a path to any deck-list JSON works too.
+    const file = fs.existsSync(slug) ? slug : path.join(DECK_DIR, slug + '.json');
+    const deck = JSON.parse(fs.readFileSync(file, 'utf8'));
     const snap = await snapshotDeck(db, deck);
-    const out = path.join(outDir, slug + '.json');
+    const out = path.join(outDir, path.basename(file, '.json') + '.json');
     fs.writeFileSync(out, JSON.stringify(snap) + '\n');
     const total = snap.cards.reduce((s, c) => s + c.qty, 0);
     console.log(`${slug}: ${snap.cards.length} unique / ${total} cards, ${snap.missing_ir.length} without IR` +
