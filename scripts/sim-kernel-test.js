@@ -545,12 +545,34 @@ console.log('a four-player table');
     check('nobody wastes a counterspell on a one-drop', small.zone === 'battlefield', small.zone);
     // Protection.
     ({ t, g, toHand, lands } = mk2());
-    lands(g[1], 1);
+    lands(g[1], 1); t.active = g[0];
     const titan2 = g[1].you.library.find(c => c.def.name === 'Test Titan'); g[1].move(titan2, 'battlefield'); g[1].flush();
     const v1 = toHand(g[1], 'Test Veil');
-    const m2 = g[0].you.library.find(x => x.def.name === 'Test Murder');
-    for (const rec of m2.def.statics) require('../engine2/sim/effects').run(g[0], rec.a.effects, { src: m2, spell: true });
+    for (let i = 0; i < 3; i++) g[0].move(g[0].you.library.find(c => c.def.name === 'Swamp'), 'battlefield');
+    const m2 = toHand(g[0], 'Test Murder');
+    g[0].cast(m2, g[0].castable(m2, 'hand'));
     check('removal aimed at a big creature is answered with a protection spell', titan2.zone === 'battlefield' && v1.zone === 'graveyard', [titan2.zone, v1.zone]);
+    check('…and the removal spell fizzles', m2.zone === 'graveyard' && t.stack.length === 0 && t.log.some(l => /Test Murder fizzles/.test(l.text)), m2.zone);
+    // The stack itself.
+    ({ t, g, toHand, lands } = mk2());
+    lands(g[0], 8); lands(g[1], 2); t.active = g[0];
+    big = toHand(g[0], 'Test Titan'); toHand(g[1], 'Test Counter');
+    const seen = [];
+    const realRespond = g[2].pilot.respond;
+    for (const x of g) { const r = x.pilot.respond; x.pilot.respond = function (gg, v) { seen.push([gg.seat, v.top ? (v.top.kind === 'spell' ? v.top.obj.def.name : v.top.label) : null]); return r.call(this, gg, v); }; }
+    g[0].cast(big, g[0].castable(big, 'hand'));
+    const firstRound = seen.slice(0, 2).map(x => x.join(':'));
+    check('the caster gets priority first, then the next player in turn order', firstRound[0] === '0:Test Titan' && firstRound[1] === '1:Test Titan', firstRound);
+    check('after a response its caster holds priority, then it passes on around the table', seen.slice(2, 6).map(x => x.join(':')).join(' ') === '1:Test Counter 2:Test Counter 3:Test Counter 0:Test Counter', seen.slice(2, 6).map(x => x.join(':')).join(' '));
+    check('every player is asked again on the empty stack before the step ends', seen.slice(-4).every(x => x[1] === null) && new Set(seen.slice(-4).map(x => x[0])).size === 4, seen.slice(-4));
+    ({ t, g, toHand, lands } = mk2());
+    t.active = g[1];
+    const elfA = g[0].you.library.find(c => c.def.name === 'Test Elf'), elfB = g[1].you.library.find(c => c.def.name === 'Test Elf');
+    t.running = true; g[0].move(elfA, 'battlefield'); g[1].move(elfB, 'battlefield'); t.running = false;
+    t.collect();
+    check("triggers go on the stack in turn order from the active player, so the active player's resolves last", t.stack.length === 2 && t.stack[0].g === g[1] && t.stack[1].g === g[0], t.stack.map(x => x.g.seat));
+    t.run();
+    check('…and both resolve', t.stack.length === 0 && g[0].bf.some(o => o.def.name === 'Bear') && g[1].bf.some(o => o.def.name === 'Bear'));
     check('response spells are not cast in the main phase', (() => { const x = mk2(); x.lands(x.g[0], 6); const c = x.toHand(x.g[0], 'Test Counter'); x.g[0].pilot.mainPhase(x.g[0]); return c.zone === 'hand'; })());
   }
 
@@ -599,12 +621,14 @@ console.log('a four-player table');
     ogre = put(g[0], 'Test Ogre'); const wall = put(g[1], 'Test Wall'); lands(g[0], 1);
     const gr = toHand(g[0], 'Test Growth');
     let blocks = new Map([[ogre, { dg: g[1], blockers: [wall] }]]);
-    t.tricks(g[0], [[ogre, g[0].opps[0]]], blocks);
+    const blockStep = (ag, assign, bl) => { t.active = ag; t.fights = { ag, assign, blocks: bl }; t.step = 'blockers'; t.run(); t.fights = null; };
+    const step = (ag, name) => { t.active = ag; t.step = name; t.run(); };
+    blockStep(g[0], [[ogre, g[0].opps[0]]], blocks);
     check('the attacker pumps a blocked creature to win the fight', gr.zone === 'graveyard' && g[0].chars(ogre).power === 6, [gr.zone, g[0].chars(ogre).power]);
     ({ t, g, toHand, put, lands, emptyHand } = mk3());
     ogre = put(g[0], 'Test Ogre'); const scout = put(g[1], 'Test Scout'); lands(g[1], 1); emptyHand(g[1]);
     const gr2 = toHand(g[1], 'Test Growth');
-    t.tricks(g[0], [[ogre, g[0].opps[0]]], new Map([[ogre, { dg: g[1], blockers: [scout] }]]));
+    blockStep(g[0], [[ogre, g[0].opps[0]]], new Map([[ogre, { dg: g[1], blockers: [scout] }]]));
     check('the defender pumps a blocker to kill the attacker and live', gr2.zone === 'graveyard' && g[1].chars(scout).toughness === 4, [gr2.zone]);
     ({ t, g, toHand, put, lands, emptyHand } = mk3());
     lands(g[0], 6); const heldTrick = toHand(g[0], 'Test Growth'); put(g[0], 'Test Ogre');
@@ -613,31 +637,32 @@ console.log('a four-player table');
     // Pump in response to damage.
     ({ t, g, toHand, put, lands, emptyHand } = mk3());
     const tn = put(g[1], 'Test Titan'); lands(g[1], 1); emptyHand(g[1]); const gr3 = toHand(g[1], 'Test Growth');
-    const sh = g[0].you.library.find(c => c.def.name === 'Test Shock');
-    g[1].you.life = 40; tn.damage = 3;
-    for (const rec of sh.def.statics) FX.run(g[0], rec.a.effects, { src: sh, spell: true });
-    check('a pump spell answers damage that would kill', tn.zone === 'battlefield' && gr3.zone === 'graveyard', [tn.zone, gr3.zone]);
+    g[0].move(g[0].you.library.find(c => c.def.name === 'Swamp'), 'battlefield'); t.active = g[0]; t.step = 'main1';
+    const sh = toHand(g[0], 'Test Shock');
+    tn.damage = 3;
+    g[0].cast(sh, g[0].castable(sh, 'hand'));
+    check('a pump spell answers damage that would kill', tn.zone === 'battlefield' && gr3.zone === 'graveyard' && tn.damage === 7, [tn.zone, gr3.zone, tn.damage]);
     // Removal held for an attack.
     ({ t, g, toHand, put, lands, emptyHand } = mk3());
     const att = put(g[0], 'Test Titan'); lands(g[1], 2); emptyHand(g[1]); const sn = toHand(g[1], 'Test Snipe');
     g[0].combat = { attackers: [att], index: 0 }; g[0].attackPlan = new Map([[att, g[0].opps[0]]]);
-    t.window('attack', g[0]);
+    step(g[0], 'attackers');
     check('removal held in hand kills a big attacker before blocks', att.zone === 'graveyard' && sn.zone === 'graveyard', [att.zone, sn.zone]);
     ({ t, g, toHand, put, lands, emptyHand } = mk3());
     const att2 = put(g[0], 'Test Ogre'); lands(g[2], 2); emptyHand(g[2]); const sn2 = toHand(g[2], 'Test Snipe');
     g[0].combat = { attackers: [att2], index: 0 }; g[0].attackPlan = new Map([[att2, g[0].opps[0]]]);
-    t.window('attack', g[0]);
+    step(g[0], 'attackers');
     check('…but not by a player it is not attacking', att2.zone === 'battlefield' && sn2.zone === 'hand', [att2.zone, sn2.zone]);
     g[0].combat = null;
-    t.window('end', g[0]);
+    step(g[0], 'end');
     check('at the end of that turn a player two seats on keeps it for something bigger', sn2.zone === 'hand', sn2.zone);
-    t.active = g[1]; t.window('end', g[1]);
+    step(g[1], 'end');
     check('the player who is next uses it at the end step', att2.zone === 'graveyard' && sn2.zone === 'graveyard', [att2.zone, sn2.zone]);
     // Flash blocker.
     ({ t, g, toHand, put, lands, emptyHand } = mk3());
     const att3 = put(g[0], 'Test Ogre'); lands(g[1], 3); emptyHand(g[1]); const am = toHand(g[1], 'Test Ambusher');
     g[0].combat = { attackers: [att3], index: 0 }; g[0].attackPlan = new Map([[att3, g[0].opps[0]]]);
-    t.window('attack', g[0]);
+    step(g[0], 'attackers');
     blocks = t.declareBlocks(g[0], [[att3, g[0].opps[0]]]);
     check('a flash creature is cast as a surprise blocker', am.zone === 'battlefield' && blocks.has(att3) && blocks.get(att3).blockers[0] === am, [am.zone, blocks.size]);
     // Rules that cross the table.

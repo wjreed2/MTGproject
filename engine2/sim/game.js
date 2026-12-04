@@ -576,30 +576,56 @@ class Game {
       }
     }
   }
+  /**
+   * Resolve what has triggered. In a goldfish that is first-in-first-out, at once. At a table
+   * the triggers go on the shared stack and every player gets priority (table.js `run`).
+   */
   flush() {
+    if (this.table) return this.table.run();
     let n = 0;
     while (this.queue.length && !this.over) {
       if (++n > MAX_TRIGGERS_PER_FLUSH) { this.skip('(kernel)', 'trigger cap reached — possible infinite loop'); this.note('  (stopped: more than ' + MAX_TRIGGERS_PER_FLUSH + ' triggers in a row — a loop the sim does not resolve)'); this.queue.length = 0; break; }
-      const { src, rec, evt } = this.queue.shift();
-      const ctx = { src, evt, trigger: true, abilityText: rec.a.text || '' };
-      const tc = rec.a.trigger.condition;
-      src.used = src.used || {};
-      if (rec.a.trigger.once_each_turn && src.used['t' + rec.idx] === this.turnKey) continue;
-      if (tc) {
-        const r = F.condition(this, tc, ctx);
-        if (r === null) { this.skip(src.def.frontName || src.def.name, 'trigger condition: ' + tc.text); continue; }
-        if (!r) continue;
-      }
-      if (rec.a.trigger.once_each_turn) src.used['t' + rec.idx] = this.turnKey;
-      const rk = 'r' + rec.idx + ':' + this.turnKey;
-      ctx.resolveCount = src.used[rk] = (src.used[rk] || 0) + 1;
-      if (this.opts.trace && !src.isToken) this.note(`  ↳ ${src.def.name} triggers (${rec.a.trigger.event})`);
-      effects.run(this, rec.a.effects, ctx);
-      this.sba();
+      const q = this.queue.shift();
+      const ctx = this._triggerCtx(q);
+      if (ctx) this._resolveTrigger(q, ctx);
     }
     this.sba();
-    // A permanent that changes the other players' creatures came or went: they check theirs.
-    if (this.table && this.table.crossDirty && !this.table.settling) this.table.settle();
+  }
+  /** A trigger is about to go on the stack: check "only once each turn" and its "if" clause. Returns its context, or null. */
+  _triggerCtx({ src, rec, evt }) {
+    const ctx = { src, evt, trigger: true, abilityText: rec.a.text || '' };
+    const tc = rec.a.trigger.condition;
+    src.used = src.used || {};
+    if (rec.a.trigger.once_each_turn && src.used['t' + rec.idx] === this.turnKey) return null;
+    if (tc) {
+      const r = F.condition(this, tc, ctx);
+      if (r === null) { this.skip(src.def.frontName || src.def.name, 'trigger condition: ' + tc.text); return null; }
+      if (!r) return null;
+    }
+    if (rec.a.trigger.once_each_turn) src.used['t' + rec.idx] = this.turnKey;
+    return ctx;
+  }
+  _resolveTrigger({ src, rec }, ctx) {
+    // An "if" clause is checked again as the ability resolves.
+    const tc = rec.a.trigger.condition;
+    if (this.table && tc && F.condition(this, tc, ctx) !== true) return;
+    if (effects.fizzles(this, ctx)) { this.note(`  ↳ ${src.def.name}'s trigger fizzles (no legal target)`); return; }
+    const rk = 'r' + rec.idx + ':' + this.turnKey;
+    src.used = src.used || {};                                 // the source may have left the battlefield since
+    ctx.resolveCount = src.used[rk] = (src.used[rk] || 0) + 1;
+    if (this.opts.trace && !src.isToken) this.note(`  ↳ ${src.def.name} triggers (${rec.a.trigger.event})`);
+    effects.run(this, rec.a.effects, ctx);
+    this.sba();
+  }
+  /** An activated ability: at a table it goes on the stack; in a goldfish it resolves at once. */
+  _ability(src, label, effs, ctx) {
+    const T = this.table;
+    if (!T) { effects.run(this, effs, ctx); return; }
+    effects.announce(this, effs, ctx);
+    T.push({ kind: 'ability', g: this, src, label, effs, ctx, resolve: () => {
+      if (effects.fizzles(this, ctx)) { this.note(`    ${label}'s ability fizzles (no legal target)`); return; }
+      effects.run(this, effs, ctx); this.sba();
+    } });
   }
 
   // ── mana ──────────────────────────────────────────────────────────────────
@@ -701,6 +727,8 @@ class Game {
     }
     for (const rec of d.statics) for (const e of rec.a.effects || []) {
       if (e.op !== 'cost_reduction' || !/this spell costs/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;
+      // "…if <condition>": only when the condition can be read and holds.
+      if (e.condition && e.condition.text && !/for each|where x is/i.test(e.condition.text)) { const r = F.condition(this, e.condition, { src: obj }); if (r !== true) { if (r === null) this.skip(d.name, 'cost reduction condition: ' + e.condition.text.slice(0, 80)); continue; } }
       let amt = F.quantity(this, e.n, { src: obj }, 1);
       if (amt == null || !Number.isFinite(amt)) { this.skip(d.name, 'cost reduction amount'); continue; }
       const per = /^\s*\{(\d+)\} less[^.]*for each/i.exec((e.n && e.n.formula) || '');
@@ -761,7 +789,7 @@ class Game {
     if (!plan) return null;
     return { cost, plan, x, mode, delve, convoke };
   }
-  cast(obj, info) {
+  cast(obj, info, opts) {
     if (info.mode === 'back' && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
     const d = obj.def;
     const spent = info.cost.generic + info.cost.pips.length;
@@ -785,30 +813,35 @@ class Game {
     this.audit(obj);
     this.emit('cast_spell', { obj, index: this.you.spellsThisTurn });
     if (!d.isCreature) for (const o of this.bf) if (o.def.isCreature && this.hasKw(o, 'prowess')) this.addMod(o, { p: 1, t: 1, until: 'eot' });
-    this.flush();
-    if (this.over) return;
-    // At a real table the other players may respond: a counterspell stops it here.
-    if (this.table && obj.zone === 'stack' && this.table.respondToSpell(this, obj)) {
-      this.note(`    ${d.name} is countered`);
-      if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
-      this.move(obj, obj.isCommander ? 'command' : 'graveyard');
+    if (this.table) {
+      // The spell goes on the stack with its targets chosen; everyone gets priority before it resolves.
+      const ctx = { src: obj, x: info.x, spell: true, want: (opts && opts.target) || null, aim: (opts && opts.aim) || null };
+      const effs = d.isPermanent ? [] : d.statics.flatMap(rec => rec.a.effects || []);
+      if (!d.isPermanent) { this.wantTarget = ctx.want; for (const rec of d.statics) effects.announce(this, rec.a.effects, ctx); this.wantTarget = null; }
+      this.table.push({ kind: 'spell', g: this, obj, info, effs, ctx, aim: ctx.aim, resolve: () => this._resolveSpell(obj, info, ctx) });
       this.flush();
       return;
     }
+    this.flush();
     if (this.over) return;
+    this._resolveSpell(obj, info, { src: obj, x: info.x, spell: true });
+    this.flush();
+  }
+  _resolveSpell(obj, info, ctx) {
+    const d = obj.def;
     if (d.isPermanent) {
       this.move(obj, 'battlefield', { x: info.x });
       obj.wasCast = true;
       if (d.isAura) { const host = this.pilot.chooseAuraHost(this, obj); if (host) obj.attachedTo = host; }
     } else {
-      const ctx = { src: obj, x: info.x, spell: true };
       // Storm: once more for each spell cast before it this turn.
       const times = d.keywords.has('storm') ? this.you.spellsThisTurn : 1;
-      for (let i = 0; i < times && !this.over; i++) for (const rec of d.statics) effects.run(this, rec.a.effects, i ? { src: obj, x: info.x, spell: true } : ctx);
+      const fizzled = effects.fizzles(this, ctx);
+      if (fizzled) this.note(`    ${d.name} fizzles (no legal target)`);
+      else for (let i = 0; i < times && !this.over; i++) for (const rec of d.statics) effects.run(this, rec.a.effects, i ? { src: obj, x: info.x, spell: true } : ctx);
       if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
       if (obj.zone === 'stack') this.move(obj, info.mode === 'flashback' || info.mode === 'exile' || ctx.selfExile ? 'exile' : 'graveyard');
     }
-    this.flush();
   }
   playLand(obj, opts) {
     // A modal double-faced card played as its land face.
@@ -872,7 +905,7 @@ class Game {
     if (c.remove_counter) this.addCounter(obj, c.remove_counter, -1);
     if (info.sac) for (const o of (info.selfSac ? [obj] : this.pilot.chooseSacrifice(this, info.sac, 1, obj))) this.sacrifice(o);
     if (rec.levelUp) { obj.level = rec.levelUp; this.dirty(); }
-    else effects.run(this, a.effects, { src: obj, x: info.x, activated: true, abilityText: a.text || '' });
+    else this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, activated: true, abilityText: a.text || '' });
     this.flush();
   }
 
@@ -897,7 +930,7 @@ class Game {
     c.loyalty = (c.loyalty || 0) + rec.loyalty;
     this.dirty();
     this.note(`${obj.def.name} (loyalty ${c.loyalty}): ${(rec.a.text || '').slice(0, 90)}`);
-    effects.run(this, rec.a.effects, { src: obj, activated: true, abilityText: rec.a.text || '' });
+    this._ability(obj, obj.def.name, rec.a.effects, { src: obj, activated: true, abilityText: rec.a.text || '' });
     this.flush();
   }
 
@@ -914,7 +947,7 @@ class Game {
     this.note(`discard ${obj.def.name} for its ability: ${(rec.a.text || '').slice(0, 70)}`);
     this.pay(info.plan); this.turnMana += info.cost.generic + info.cost.pips.length;
     this.move(obj, 'graveyard'); this.emit('discard', { obj });
-    effects.run(this, rec.a.effects, { src: obj, activated: true, abilityText: rec.a.text || '' });
+    this._ability(obj, obj.def.name, rec.a.effects, { src: obj, activated: true, abilityText: rec.a.text || '' });
     this.flush();
   }
   /** "Exile this card from your graveyard: …". */
@@ -929,7 +962,7 @@ class Game {
     this.note(`exile ${obj.def.name} from the graveyard: ${(rec.a.text || '').slice(0, 70)}`);
     this.pay(info.plan); this.turnMana += info.cost.generic + info.cost.pips.length;
     this.move(obj, 'exile');
-    effects.run(this, rec.a.effects, { src: obj, activated: true, abilityText: rec.a.text || '' });
+    this._ability(obj, obj.def.name, rec.a.effects, { src: obj, activated: true, abilityText: rec.a.text || '' });
     this.flush();
   }
 
@@ -951,10 +984,16 @@ class Game {
     if (!this.combat || this.combat.attackers.indexOf(returning) < 0) return false;
     this.note(`ninjutsu: ${ninja.def.name} swaps in for ${returning.def.name}`);
     this.pay(opt.plan); this.turnMana += opt.cost.generic + opt.cost.pips.length;
+    const at = this.attackPlan && this.attackPlan.get(returning);
     this.move(returning, 'hand');
-    this.move(ninja, 'battlefield', { tapped: true });
-    if (ninja.zone === 'battlefield') { ninja.attacking = true; ninja.ninjutsuKey = this.turnKey; this.combat.attackers.push(ninja); }
-    if (ninja.isCommander && this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn;
+    const arrive = () => {
+      if (!this.combat || (ninja.zone !== 'hand' && ninja.zone !== 'command')) return;
+      this.move(ninja, 'battlefield', { tapped: true });
+      if (ninja.zone === 'battlefield') { ninja.attacking = true; ninja.ninjutsuKey = this.turnKey; this.combat.attackers.push(ninja); if (at && this.attackPlan) this.attackPlan.set(ninja, at); }
+      if (ninja.isCommander && this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn;
+      this.dirty();
+    };
+    if (this.table) this.table.push({ kind: 'ability', g: this, src: ninja, label: ninja.def.name + ' (ninjutsu)', effs: [], ctx: {}, resolve: arrive }); else arrive();
     this.dirty(); this.flush();
     return true;
   }
@@ -986,7 +1025,7 @@ class Game {
     this.note(`cycle ${obj.def.name}`);
     this.pay(plan); this.turnMana += cost.generic + cost.pips.length;
     this.discard(obj);
-    this.draw(1);
+    if (this.table) this.table.push({ kind: 'ability', g: this, src: obj, label: obj.def.name + ' (cycling)', effs: [], ctx: {}, resolve: () => this.draw(1) }); else this.draw(1);
     this.flush();
   }
 
@@ -1018,7 +1057,7 @@ class Game {
     if (!this.over) this.turn = this.opts.maxTurns;
     return this;
   }
-  _phase(p) { this.emptyPool(); this.phase = p; }
+  _phase(p) { this.emptyPool(); this.phase = p; if (this.table && this.table.active === this) this.table.step = p; }
   yourTurn(extra) {
     this.turnSeq = (this.turnSeq || 0) + 1; this.turnKey = 'y' + this.turnSeq;
     this.turnDamage = 0; this.turnCasts = 0; this.turnMana = 0;
@@ -1038,7 +1077,6 @@ class Game {
     if (!this.over) { this._phase('main2'); this.emit('postcombat_main'); this.flush(); this.pilot.mainPhase(this); this.flush(); }
     if (!this.over) {
       this._phase('end'); this.emit('end_step'); this.flush();
-      if (this.table && !this.over) this.table.window('end', this);              // the others' last chance at instant speed
       if (this.you.monarch && !this.over) { this.note('    monarch: draw a card'); this.draw(1); this.flush(); }
       for (const fn of this.endStep.splice(0)) fn();
       this.flush();
@@ -1114,16 +1152,25 @@ class Game {
       this.attackedThisTurn = true;
       for (const o of attackers) this.emit('attack', { obj: o });
       this.emit('you_attack', { amount: attackers.length });
+      // Declare-attackers step: attack triggers resolve and every player gets priority
+      // (at a real table: removal on an attacker, a flash blocker).
+      if (this.table) this.table.step = 'attackers';
       this.flush();
-      // At a real table the other players may act now: removal on an attacker, a flash blocker.
-      if (this.table && !this.over) this.table.window('attack', this);
       // Nothing blocks in a goldfish, so every attacker is unblocked: ninjas may swap in.
-      if (this.pilot.ninjutsu && !this.over) this.pilot.ninjutsu(this);
+      if (!this.table && this.pilot.ninjutsu && !this.over) this.pilot.ninjutsu(this);
       // Damage. The pilot points each attacker at an opponent; at a real table that player may block.
       const hits = [];
       const assign = this.table ? this.combat.attackers.filter(o => o.zone === 'battlefield').map(o => [o, this.pilot.chooseDefender(this, o, Math.max(0, this.chars(o).power))]) : null;
       const blocks = this.table ? this.table.declareBlocks(this, assign) : null;
-      if (blocks && !this.over) this.table.tricks(this, assign, blocks);
+      if (blocks && !this.over) {
+        // Declare-blockers step: priority again (combat tricks), then ninjas swap in for unblocked attackers.
+        this.combat.blocked = new Set(blocks.keys());
+        this.table.fights = { ag: this, assign, blocks };
+        this.table.step = 'blockers';
+        this.flush();
+        if (this.pilot.ninjutsu && !this.over) this.pilot.ninjutsu(this);
+        this.table.fights = null;
+      }
       for (const o of this.combat.attackers.slice()) {
         if (this.over || o.zone !== 'battlefield') continue;
         const ch = this.chars(o);
@@ -1140,7 +1187,7 @@ class Game {
           hits.push([o, dmg, opp]);
         }
       }
-      if (this.table) this.table.settle();
+      if (this.table) { this.table.step = 'damage'; this.table.settle(); }
       for (const [o, amount, opp] of hits) this.emit('deal_combat_damage', { obj: o, amount, opp });
       this.flush();
     }

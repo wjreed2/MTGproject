@@ -141,7 +141,12 @@ function makePilot(options) {
     }
     return (d._prot = out);
   }
-  function spellFits(f, spell) {
+  function spellFits(f, spell, item, g) {
+    // "Counter target spell or ability that targets a permanent you control."
+    if (f && /that targets/i.test(f.text || '')) {
+      const hits = item && item.ctx && item.ctx.picked ? [...item.ctx.picked.values()].flat() : [];
+      if (!hits.some(x => !x.kind && x.home === g)) return false;
+    }
     const types = ((f && f.types) || []).map(t => String(t).toLowerCase()).filter(t => t !== 'spell');
     if (types.length && !types.some(t => spell.def.types.has(t))) return false;
     if (f && /noncreature/i.test(f.text || '') && spell.def.isCreature) return false;
@@ -570,7 +575,7 @@ function makePilot(options) {
         opts.sort((a, b) => score(b.obj) - score(a.obj));
         const ninja = opts[0];
         const value = o => Math.max(0, g.chars(o).power) + hitValue(o) + (o.isCommander ? 5 : 0) + (o.isToken ? 0.5 : o.def.mv > 2 ? 1 : 0);
-        const back = g.combat.attackers.filter(o => o.zone === 'battlefield' && o.ninjutsuKey !== g.turnKey).sort((a, b) => value(a) - value(b))[0];
+        const back = g.combat.attackers.filter(o => o.zone === 'battlefield' && o.ninjutsuKey !== g.turnKey && !(g.combat.blocked && g.combat.blocked.has(o))).sort((a, b) => value(a) - value(b))[0];
         if (!back || score(ninja.obj) <= value(back)) break;
         if (!g.ninjutsu(ninja.obj, back, ninja)) break;
       }
@@ -614,14 +619,14 @@ function makePilot(options) {
       return g.you.hand.length >= 9 && lib < 40 && !g.you.noMaxHand;
     },
     /** Counter this spell? Returns { obj, info } for the cheapest counterspell that can, or null. */
-    chooseCounter(g, spell, caster) {
-      const aim = g.table.aimedAt(spell);
+    chooseCounter(g, item) {
+      const spell = item.obj, aim = item.aim;
       // A counterspell: only the player whose spell it would stop fights back.
-      if (aim ? aim.caster !== g || spellThreat(g, aim.spell) < 5 : spellThreat(g, spell) < 5) return null;
+      if (aim ? aim.g !== g || spellThreat(g, aim.obj) < 5 : spellThreat(g, spell) < 5) return null;
       let best = null;
       for (const o of g.you.hand) {
         const ce = counterEffect(o.def);
-        if (!ce || !spellFits(ce.target && ce.target.object, spell)) continue;
+        if (!ce || !spellFits(ce.target && ce.target.object, spell, item, g)) continue;
         const info = g.castable(o, 'hand');
         if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
       }
@@ -657,6 +662,41 @@ function makePilot(options) {
     chooseEnemyTargets(g, cands, n, op) {
       const want = g.wantTarget;                                // cast at instant speed with one thing in mind
       return cands.slice().sort((a, b) => (b === want) - (a === want) || threat(g, b) - threat(g, a)).slice(0, n);
+    },
+    /**
+     * You have priority. `v.top` is the top of the stack (null when it is empty), `v.step` the
+     * step of the turn, `v.active` whose turn it is. Returns { obj, info, target?, aim? } for an
+     * instant or flash spell to cast now, or null to pass. Sorcery-speed play is `mainPhase`.
+     */
+    respond(g, v) {
+      const top = v.top, P = this;
+      if (top) {
+        if (top.g === g) return null;                             // let your own spell or ability resolve
+        if (top.kind === 'spell') { const c = P.chooseCounter(g, top); if (c) return { obj: c.obj, info: c.info, aim: top }; }
+        // Something of yours is its target: protect it.
+        if (top.ctx && top.ctx.picked) for (const [e, xs] of top.ctx.picked) for (const x of xs) {
+          if (x.kind || x.home !== g || x.zone !== 'battlefield') continue;
+          const amount = e.op === 'damage' ? F.quantity(top.g, e.n, top.ctx, 1) : null;
+          const pr = P.chooseProtection(g, x, e.op, amount);
+          if (pr) return { obj: pr.obj, info: pr.info, target: x };
+        }
+        // A sweeper: protect the board.
+        const sweep = (top.effs || []).find(e => (e.op === 'destroy' || e.op === 'exile' || e.op === 'bounce') && e.target && e.target.object && e.target.object.all && e.target.object.controller !== 'you' && (!e.zone_from || e.zone_from === 'battlefield'));
+        if (sweep) { const pr = P.chooseProtection(g, null, sweep.op); if (pr) return { obj: pr.obj, info: pr.info }; }
+        return null;
+      }
+      if (!v.active) return null;
+      if (v.step === 'blockers' && v.fights) {
+        const fs = v.fights, mine = g === fs.ag;
+        if (!mine && ![...fs.blocks.values()].some(b => b.dg === g)) return null;
+        const pairs = [...fs.blocks].filter(([a]) => a.zone === 'battlefield').map(([att, block]) => ({ att, block }));
+        const unblocked = mine ? fs.assign.filter(([a, p]) => a.zone === 'battlefield' && p && !p.dead && !fs.blocks.has(a)).map(([att, opp]) => ({ att, opp })) : [];
+        return P.chooseTrick(g, { role: mine ? 'attack' : 'block', ag: fs.ag, pairs, unblocked });
+      }
+      if (g === v.active) return null;
+      if (v.step === 'attackers') return P.instantAction(g, { kind: 'attack', active: v.active });
+      if (v.step === 'end') return P.instantAction(g, { kind: 'end', active: v.active, next: g.table.nextLiving(v.active) === g });
+      return null;
     },
     /**
      * Another player's turn, at one of the table's windows. `w.kind` is 'attack' (their attackers

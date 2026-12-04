@@ -58,27 +58,70 @@ function isPhantom(e) {
   return !f.all && !f.or_self && f.controller !== 'you' && (e.target.who === 'any' || e.target.who == null) && f.zone !== 'library' && f.zone !== 'graveyard' && f.zone !== 'hand';
 }
 
+// ── targets ───────────────────────────────────────────────────────────────────
+// At a table a spell or ability chooses its targets as it goes on the stack (`announce`),
+// and uses those — whichever are still legal — when it resolves. If every target has become
+// illegal it does nothing at all (`fizzles`). In a goldfish there is no stack and targets are
+// picked on the spot.
+const ANNOUNCE_OPS = new Set(['destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell']);
+function legalTarget(g, x) {
+  if (x && x.kind) return !!g.table && g.table.stack.indexOf(x) >= 0;                // a spell on the stack
+  if (!x || x.zone !== 'battlefield') return false;
+  return !(g.isForeign(x) && (g.hasKw(x, 'hexproof') || g.hasKw(x, 'shroud') || g.hasKw(x, 'protection')));
+}
+function chosen(g, e, ctx, compute) {
+  if (ctx.announcing) { const p = compute(); if (p && p.length) ctx.picked.set(e, p); return []; }
+  if (ctx.picked && ctx.announced && ctx.announced.has(e)) return (ctx.picked.get(e) || []).filter(x => legalTarget(g, x));
+  return compute();
+}
+/** Choose the targets of an effect list now, without doing anything. */
+function announce(g, list, ctx) {
+  if (!g.table) return;
+  ctx.picked = ctx.picked || new Map(); ctx.announced = ctx.announced || new Set();
+  ctx.announcing = true;
+  try {
+    for (const e of list || []) { if (!ANNOUNCE_OPS.has(e.op) || ctx.announced.has(e)) continue; ctx.announced.add(e); OPS[e.op](g, e, ctx); }
+  } finally { ctx.announcing = false; }
+  if (ctx.picked.size && g.opts.trace) {
+    const names = [];
+    for (const [e, xs] of ctx.picked) if (!ctx.told || !ctx.told.has(e)) { (ctx.told = ctx.told || new Set()).add(e); for (const x of xs) names.push(x.kind ? `${x.g.name}'s ${x.obj.def.name}` : (x.home && x.home !== g ? `${x.home.name}'s ` : '') + x.def.name); }
+    if (names.length) g.note(`    targeting ${[...new Set(names)].join(', ')}`);
+  }
+}
+/** Did it have targets, and are they all illegal now? */
+function fizzles(g, ctx) {
+  if (!ctx.picked || !ctx.picked.size) return false;
+  for (const xs of ctx.picked.values()) if (xs.some(x => legalTarget(g, x))) return false;
+  return true;
+}
+
 function ownTargets(g, e, ctx, opts) {
   const f = e.target && e.target.object;
   const who = e.target && e.target.who;
   const creatureOnly = !opts || opts.creatures !== false;
   const pool = () => g.bf.filter(o => (!creatureOnly || g.isCreature(o)));
+  const untargeted = list => (ctx.announcing ? [] : list);
   if (f && f.controller === 'opp') return [];
-  // Cast in response to save one particular permanent.
-  if (g.forceTarget && f && !f.all && g.forceTarget.zone === 'battlefield' && e.target && (e.target.n_targets || 1) === 1) return [g.forceTarget];
-  if (f && f.all) return pool().filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj));
+  if (f && f.all) return untargeted(pool().filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj)));
   const bare = !f || (f.or_self && !f.types && !f.sub && !f.text);
   if (bare) {
     // "it gets…" — the object the trigger is about, else the source itself.
     if (!f && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && ctx.evt.obj !== ctx.src && (!creatureOnly || g.isCreature(ctx.evt.obj))
-        && /\b(it|that creature|that permanent)\b/i.test(e.text || ctx.parentText || '')) return [ctx.evt.obj];
-    if (f || who === 'you' || who == null) return ctx.src && ctx.src.zone === 'battlefield' && (!creatureOnly || g.isCreature(ctx.src)) ? [ctx.src] : [];
+        && /\b(it|that creature|that permanent)\b/i.test(e.text || ctx.parentText || '')) return untargeted([ctx.evt.obj]);
+    if (f || who === 'you' || who == null) return untargeted(ctx.src && ctx.src.zone === 'battlefield' && (!creatureOnly || g.isCreature(ctx.src)) ? [ctx.src] : []);
   }
-  if (f && /\b(equipped|enchanted) (creature|permanent)\b/i.test(f.text || '')) return ctx.src && ctx.src.attachedTo ? [ctx.src.attachedTo] : [];
-  const cands = pool().filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj));
-  if (!cands.length) return [];
-  const n = (e.target && e.target.n_targets) || 1;
-  return g.pilot.chooseCreatures(g, cands, n, e.op, ctx);
+  if (f && /\b(equipped|enchanted) (creature|permanent)\b/i.test(f.text || '')) return untargeted(ctx.src && ctx.src.attachedTo ? [ctx.src.attachedTo] : []);
+  // "…onto that planeswalker" in an ability that targets nothing: the permanent the trigger is about.
+  if (ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && !/\btarget\b/i.test(ctx.abilityText || '')
+      && /\bthat (creature|planeswalker|permanent|artifact|enchantment|land)\b/i.test(e.text || '') && !g.isForeign(ctx.evt.obj) && F.matches(g, f, ctx.evt.obj, ctx.src, ctx.evt.obj)) return untargeted([ctx.evt.obj]);
+  return chosen(g, e, ctx, () => {
+    const cands = pool().filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj));
+    if (!cands.length) return [];
+    const n = (e.target && e.target.n_targets) || 1;
+    // Cast in response to help one particular permanent.
+    if (ctx.want && n === 1 && cands.includes(ctx.want)) return [ctx.want];
+    return g.pilot.chooseCreatures(g, cands, n, e.op, ctx);
+  });
 }
 
 const untilOf = e => (e.duration === 'permanent' || e.duration === 'while_condition' ? 'permanent' : e.duration === 'until_your_next_turn' ? 'next_turn' : 'eot');
@@ -150,6 +193,8 @@ const OPS = {
     const f = e.target && e.target.object, who = e.target && e.target.who;
     const text = ((f && f.text) || '') + ' ' + (e.text || '');
     ctx.amount = n;
+    const atCreature = !!f && (f.types || []).some(t => /creature|planeswalker|permanent|battle/i.test(t)) && !/\bplayer\b|any target/i.test(text);
+    if (ctx.announcing && !(atCreature && !f.all && g.table)) return false;
     const hit = opps => { for (const o of opps) g.damageOpp(o, n, { src: ctx.src, damage: true }); };
     if (who === 'each_opponent') hit(g.livingOpps());
     else if (who === 'each_player') { hit(g.livingOpps()); g.loseLife(n); }
@@ -163,10 +208,12 @@ const OPS = {
       if (f.all) hitList = (f.controller === 'opp' ? [] : g.bf.slice()).concat(T && f.controller !== 'you' ? g.foreignBf() : []).filter(o => g.isCreature(o) && F.matches(g, anyone, o, ctx.src));
       else {
         // One target: the best creature this much damage kills, else nothing worth a card.
-        const cands = g.foreignBf().filter(o => g.isCreature(o) && F.matches(g, anyone, o, ctx.src) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && g.chars(o).toughness - o.damage <= n);
-        hitList = g.pilot.chooseEnemyTargets(g, cands, (e.target && e.target.n_targets) || 1, 'damage');
+        hitList = chosen(g, e, ctx, () => {
+          const cands = g.foreignBf().filter(o => g.isCreature(o) && F.matches(g, anyone, o, ctx.src) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && g.chars(o).toughness - o.damage <= n);
+          return g.pilot.chooseEnemyTargets(g, cands, (e.target && e.target.n_targets) || 1, 'damage');
+        });
+        if (ctx.announcing) return false;
         for (const o of hitList) g.note(`    ${n} damage to ${o.home.name}'s ${o.def.name}`);
-        hitList = hitList.filter(o => !T.protect(g, o, 'damage', n));
       }
       for (const o of hitList) { o.damage += n; }
       g.dirty(); g.sba(); if (T) T.settle();
@@ -213,6 +260,7 @@ const OPS = {
   exile(g, e, ctx) {
     const f = e.target && e.target.object;
     const from = e.zone_from || (f && f.zone);
+    if (ctx.announcing && (from === 'stack' || from === 'library' || from === 'graveyard' || from === 'hand' || (f && f.named))) return false;
     if (from === 'stack' || (f && f.named && ctx.spell && f.named.toLowerCase() === cardName(ctx).toLowerCase())) { ctx.selfExile = true; return true; }
     if (from === 'library') {
       if (side(e, ctx, 'you') !== 'you' || (e.target && e.target.who === 'any') || /that player|opponent|their/i.test(e.text || '')) return false;
@@ -240,6 +288,7 @@ const OPS = {
   tuck(g, e, ctx) {
     const f = e.target && e.target.object;
     const from = e.zone_from || (f && f.zone);
+    if (ctx.announcing && (ctx.revealed || from === 'hand' || from === 'library' || from === 'graveyard')) return false;
     if (ctx.revealed && (from === 'library' || FROM_REVEALED.test(e.text || '') || (e.n && e.n.kind === 'variable'))) {
       const rest = ctx.revealed.filter(o => o.zone === 'library');
       const top = e.library_position === 'top';
@@ -294,10 +343,10 @@ const OPS = {
   },
   // Only ever cast in response at a real table (table.js): the spell it answers is waiting to resolve.
   counter_spell(g, e, ctx) {
-    const pc = g.pendingCounter;
-    if (!pc || pc.done) return false;
-    pc.done = true;
-    return true;
+    if (ctx.announcing) { if (ctx.aim) ctx.picked.set(e, [ctx.aim]); return false; }
+    const item = ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0];
+    if (!g.table || !item || g.table.stack.indexOf(item) < 0) return false;
+    return g.table.counter(item, g);
   },
   fight() { return false; },
   gain_control() { return false; },                      // nothing of the opponents' to take
@@ -399,6 +448,7 @@ const OPS = {
     const kind = e.counter_kind || '+1/+1';
     // "Double the number of +1/+1 counters on each creature you control" / "…of each kind of counter on target creature".
     const dbl = /^double the number of (each kind of counter|\+1\/\+1 counters)/i.exec(((e.n && e.n.formula) || '').trim());
+    if (ctx.announcing && (dbl || /poison/i.test(kind))) return false;
     if (dbl) {
       const f = (e.target && e.target.object) || { types: ['creature'] };
       const total = o => Object.entries(o.counters || {}).reduce((a, [k, v]) => a + (/each kind/i.test(dbl[1]) || k === '+1/+1' ? v : 0), 0);
@@ -583,12 +633,12 @@ function removal(g, e, ctx, act) {
   const f = e.target && e.target.object;
   if (e.zone_from && e.zone_from !== 'battlefield') return false;
   if (!f) return false;
-  if (f.or_self && !f.types && !f.sub) { if (ctx.src && ctx.src.zone === 'battlefield') { act(ctx.src); return true; } return false; }
+  if (f.or_self && !f.types && !f.sub) { if (ctx.announcing) return false; if (ctx.src && ctx.src.zone === 'battlefield') { act(ctx.src); return true; } return false; }
   const T = g.table, theirsOnly = f.controller === 'opp' || /opponent|you don'?t control/i.test(f.text || '');
   if (theirsOnly && !T) return false;
   const anyone = Object.assign({}, f, { controller: null });
   if (f.all) {                                                              // a sweeper hits your own board too
-    if (T && (e.op === 'destroy' || e.op === 'exile' || e.op === 'bounce')) T.protectAll(g, e.op);
+    if (ctx.announcing) return false;
     const victims = (theirsOnly ? [] : g.bf.slice()).concat(T && f.controller !== 'you' ? g.foreignBf() : []).filter(o => F.matches(g, theirsOnly || f.controller === 'you' ? anyone : anyone, o, ctx.src));
     for (const o of victims) act(o, g.ownerOf(o));
     g.sba(); if (T) T.settle();
@@ -598,21 +648,24 @@ function removal(g, e, ctx, act) {
     const cands = g.bf.filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj));
     const optional = !!(e.target && e.target.up_to) || /\b(you may|up to)\b/i.test(e.text || '');
     const max = e.target && e.target.n_targets ? e.target.n_targets : (e.target && e.target.up_to && e.target.n_targets == null ? cands.length : 1);
-    const picks = g.pilot.chooseOwnTargets(g, cands, max, { op: e.op, optional, src: ctx.src });
+    const picks = chosen(g, e, ctx, () => g.pilot.chooseOwnTargets(g, cands, max, { op: e.op, optional, src: ctx.src }));
     for (const o of picks) { g.note(`    ${e.op} ${o.def.name}`); act(o); }
     return picks.length > 0;
   }
   if (!T) return false;                                                     // goldfish: nothing of the opponents' to hit
   // A real table: the pilot picks the best thing an opponent controls.
-  const cands = g.foreignBf().filter(o => F.matches(g, anyone, o, ctx.src) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && !(e.op === 'destroy' && g.hasKw(o, 'indestructible')));
-  const picks = g.pilot.chooseEnemyTargets(g, cands, (e.target && e.target.n_targets) || 1, e.op);
+  const picks = chosen(g, e, ctx, () => {
+    const cands = g.foreignBf().filter(o => F.matches(g, anyone, o, ctx.src) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && !(e.op === 'destroy' && g.hasKw(o, 'indestructible')));
+    return g.pilot.chooseEnemyTargets(g, cands, (e.target && e.target.n_targets) || 1, e.op);
+  });
+  let did = false;
   for (const o of picks) {
-    g.note(`    ${e.op} ${o.home.name}'s ${o.def.name}`);
-    if (T.protect(g, o, e.op)) { g.note(`    …it is protected`); continue; }
-    act(o, o.home);
+    const ok = e.op === 'destroy' ? !g.hasKw(o, 'indestructible') : true;
+    g.note(`    ${e.op} ${o.home.name}'s ${o.def.name}${ok ? '' : ' — it is indestructible'}`);
+    act(o, o.home); did = true;
   }
-  if (picks.length) T.settle();
-  return picks.length > 0;
+  if (did) T.settle();
+  return did;
 }
 
 function peek(g, e, ctx) {
@@ -686,7 +739,9 @@ function run(g, list, ctx) {
     const tax = oppTax(g, e, ctx);
     if (tax) {
       // "Counter target spell unless its controller pays {3}": the player whose spell it is.
-      const opp = (ctx.evt && ctx.evt.opp) || (e.op === 'counter_spell' && g.pendingCounter && g.opps.find(p => p.game === g.pendingCounter.caster)) || null;
+      const aimed = e.op === 'counter_spell' && ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0];
+      if (e.op === 'counter_spell' && (!aimed || !g.table || g.table.stack.indexOf(aimed) < 0)) { ctx.prevDid = false; continue; }
+      const opp = (ctx.evt && ctx.evt.opp) || (aimed && g.opps.find(p => p.game === aimed.g)) || null;
       if (!opp) { g.skip(cardName(ctx), 'opponent may pay to stop this, but no opponent is involved here'); ctx.prevDid = false; continue; }
       if (tax.n == null) { g.skip(cardName(ctx), 'opponent tax with an unreadable amount: ' + (e.text || e.condition.text || '').slice(0, 70)); ctx.prevDid = false; continue; }
       if (g.oppPays(opp, tax.n, { kind: e.op === 'counter_spell' ? 'counter' : (ctx.evt && ctx.evt.event === 'cast_spell') ? 'cast' : ctx.evt && ctx.evt.event === 'draw' ? 'draw' : 'other', src: ctx.src })) { ctx.prevDid = false; continue; }
@@ -748,4 +803,4 @@ function estimate(g, list, ctx) {
   return v;
 }
 
-module.exports = { run, estimate, isPhantom, OPS };
+module.exports = { run, estimate, isPhantom, announce, fizzles, legalTarget, OPS };

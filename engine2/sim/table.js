@@ -9,17 +9,20 @@
 //   • removal, sweepers, edicts, discard and mill hit real permanents and cards;
 //   • taxes ("unless that player pays {1}") are paid from that player's real mana.
 //
-//   • spells can be countered, removal answered with protection, and instants (removal, combat
-//     tricks, flash creatures) are played on other players' turns at fixed windows;
+//   • one stack for the whole table: spells, activated and triggered abilities wait on it with
+//     their targets chosen, every player gets priority in turn order, and the top resolves only
+//     when all of them pass;
 //   • rules one player's permanents set for the others (attack taxes, "can't cast spells during
 //     my turn", "all creatures get…") apply to them.
 //
-// Not carried across seats (logged honestly in docs/27-goldfish-sim.md): theft, politics, and
-// a general stack — responses happen only at the windows below.
+// Not carried across seats (logged honestly in docs/27-goldfish-sim.md): theft and politics.
 
 const { Game } = require('./game');
 const { makeOpponent } = require('./opponent');
 const { planPayment } = require('./mana');
+const effects = require('./effects');
+
+const MAX_TRIGGERS = 20000;
 
 const FORWARDED = new Set(['cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
   'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain']);
@@ -57,6 +60,7 @@ class Table {
     this.rng = this.opts.rng;
     this.log = [];
     this.policy = makeOpponent();
+    this.stack = []; this.running = false; this.holder = null; this.step = null; this.fights = null; this.triggers = 0;
     this.epoch = 0;                                          // bumped whenever any seat's board changes
     this.round = 0; this.active = null; this.winner = null; this.over = false; this.reason = null;
     this.order = [];                                         // seats in the order they were eliminated
@@ -95,6 +99,7 @@ class Table {
   eliminate(g, reason) {
     if (g.eliminated || this.over) return;
     g.eliminated = true; g.over = true; g.won = false; g.winReason = reason; g.outTurn = this.round;
+    this.stack = this.stack.filter(x => x.g !== g); g.queue.length = 0;       // their spells and abilities leave with them
     this.order.push(g.seat);
     this.note(`✗ ${g.name} is out (${reason})`);
     const left = this.living();
@@ -115,7 +120,6 @@ class Table {
       const opp = v.opps.find(p => p.game === from);
       v.emit(name, Object.assign({}, evt, { controller: 'opp', opp, fwd: true, index: name === 'cast_spell' ? from.you.spellsThisTurn : evt.index }));
     }
-    for (const v of this.games) if (v !== from && !v.eliminated && v.queue.length) v.flush();
   }
   /** After something crossed seats: everyone checks state-based actions and resolves what triggered. */
   settle() {
@@ -124,11 +128,7 @@ class Table {
     try { this._settle(); } finally { this.settling = false; }
   }
   _settle() {
-    for (let i = 0; i < 4; i++) {
-      let any = false;
-      for (const g of this.games) { if (g.eliminated) continue; g.dirty(); g.sba(); if (g.queue.length) { any = true; g.flush(); } }
-      if (!any) break;
-    }
+    for (const g of this.games) { if (g.eliminated) continue; g.dirty(); g.sba(); }
     for (const g of this.living()) if (g.you.life <= 0 || (g.you.poison || 0) >= 10) this.eliminate(g, g.you.life <= 0 ? 'life total reached 0' : 'ten poison counters');
   }
 
@@ -216,97 +216,78 @@ class Table {
     return out;
   }
 
-  // ── instant speed: fixed windows on another player's turn ───────────────────
+  // ── the stack and priority ─────────────────────────────────────────────────
+  // Spells, activated abilities and triggered abilities wait on one shared stack. Whenever a
+  // player would get priority: state-based actions are checked, new triggers go on the stack
+  // (active player's first, then in turn order, so the active player's resolve last), and
+  // priority passes around the table starting with whoever last acted — or the active player
+  // after something resolves. A player who acts gets priority again. When everyone passes in a
+  // row the top of the stack resolves; with an empty stack the step ends.
   nextLiving(g) { const n = this.games.length; for (let k = 1; k < n; k++) { const v = this.games[(g.seat + k) % n]; if (!v.eliminated) return v; } return null; }
-  /**
-   * `kind` is 'attack' (attackers are declared, blockers are not) or 'end' (the active player's
-   * end step). In turn order, each other player may cast up to two instants or flash spells.
-   */
-  window(kind, ag) {
-    const n = this.games.length, next = this.nextLiving(ag);
-    for (let k = 1; k < n && !this.over; k++) {
-      const v = this.games[(ag.seat + k) % n];
-      if (v.eliminated || !v.pilot.instantAction) continue;
-      for (let i = 0; i < 2 && !this.over && !v.eliminated; i++) {
-        const act = v.pilot.instantAction(v, { kind, active: ag, next: v === next });
-        if (!act) break;
-        v.note(kind === 'attack' ? `after ${ag.name} declares attackers:` : `at the end of ${ag.name}'s turn:`);
-        v.wantTarget = act.target || null;
-        v.cast(act.obj, act.info);
-        v.wantTarget = null;
-        this.settle();
+  orderFrom(g) { const n = this.games.length, s = g ? g.seat : 0, out = []; for (let k = 0; k < n; k++) { const v = this.games[(s + k) % n]; if (!v.eliminated) out.push(v); } return out; }
+  push(item) { this.stack.push(item); this.holder = item.g; }
+  /** State-based actions everywhere, then pending triggers onto the stack in turn order from the active player. */
+  collect() {
+    for (let pass = 0; pass < 20 && !this.over; pass++) {
+      for (const g of this.games) { if (g.eliminated) continue; g.dirty(); g.sba(); }
+      for (const g of this.living()) if (g.you.life <= 0 || (g.you.poison || 0) >= 10) this.eliminate(g, g.you.life <= 0 ? 'life total reached 0' : 'ten poison counters');
+      this.crossDirty = false;
+      let any = false;
+      for (const g of this.orderFrom(this.active)) {
+        while (g.queue.length && !this.over) {
+          const q = g.queue.shift();
+          if (++this.triggers > MAX_TRIGGERS) { for (const x of this.games) x.queue.length = 0; g.skip('(kernel)', 'trigger cap reached — possible infinite loop'); this.note('  (stopped: more than ' + MAX_TRIGGERS + ' triggers without a pause — a loop the sim does not resolve)'); break; }
+          const ctx = g._triggerCtx(q);
+          if (!ctx) continue;
+          effects.announce(g, q.rec.a.effects, ctx);
+          this.stack.push({ kind: 'ability', trigger: true, g, src: q.src, label: q.src.def.name, effs: q.rec.a.effects || [], ctx, resolve: () => g._resolveTrigger(q, ctx) });
+          any = true;
+        }
       }
+      if (!any) break;
     }
   }
-  /** Blockers are declared: the attacking player, then each defending player, may cast combat tricks. */
-  tricks(ag, assign, blocks) {
-    const pairs = () => [...blocks].filter(([a]) => a.zone === 'battlefield').map(([att, block]) => ({ att, block }));
-    const unblocked = () => assign.filter(([a, p]) => a.zone === 'battlefield' && p && !p.dead && !blocks.has(a)).map(([att, opp]) => ({ att, opp }));
-    const sides = [ag].concat([...new Set([...blocks.values()].map(b => b.dg))]);
-    for (const g of sides) {
-      for (let i = 0; i < 2 && !this.over && !g.eliminated; i++) {
-        const pick = g.pilot.chooseTrick && g.pilot.chooseTrick(g, { role: g === ag ? 'attack' : 'block', ag, pairs: pairs(), unblocked: g === ag ? unblocked() : [] });
-        if (!pick) break;
-        g.note(`combat trick on ${pick.target.def.name}:`);
-        g.forceTarget = pick.target; g.cast(pick.obj, pick.info); g.forceTarget = null;
-      }
-    }
-  }
-
-  // ── responses (a stack, as far as it goes) ─────────────────────────────────
-  // A spell has been cast and is waiting to resolve. In turn order, each other player may
-  // counter it; that counterspell is itself a spell the others (and the first caster) may
-  // counter. Returns true if the spell ends up countered.
-  respondToSpell(cg, spell) {
-    if (this.over || (this.depth || 0) >= 3 || /can'?t be countered/i.test(spell.def.text || '')) return false;
-    this.depth = (this.depth || 0) + 1;
-    let countered = false;
+  /** Run the stack until it is empty and every player has passed. */
+  run() {
+    if (this.running || this.over) return;
+    this.running = true; this.triggers = 0;
+    let actions = 0;
     try {
-      for (let k = 1; k < this.games.length && !countered && !this.over; k++) {
-        const v = this.games[(cg.seat + k) % this.games.length];
-        if (v.eliminated) continue;
-        const pick = v.pilot.chooseCounter(v, spell, cg);
-        if (!pick) continue;
-        const pc = { spell, caster: cg, done: false };
-        (this.aimed = this.aimed || new Map()).set(pick.obj, pc);
-        v.note(`responds to ${cg.name}'s ${spell.def.name}:`);
-        const before = v.pendingCounter; v.pendingCounter = pc;
-        v.cast(pick.obj, pick.info);
-        v.pendingCounter = before;
-        countered = pc.done;
+      for (let guard = 0; guard < 200000 && !this.over; guard++) {
+        this.collect();
+        if (this.over) break;
+        let acted = false;
+        for (const v of this.orderFrom(this.holder && !this.holder.eliminated ? this.holder : this.active)) {
+          if (actions >= 60 || !v.pilot.respond) continue;
+          const act = v.pilot.respond(v, { stack: this.stack, top: this.stack[this.stack.length - 1] || null, active: this.active, step: this.step, fights: this.fights });
+          if (!act) continue;                                // passes priority
+          actions++;
+          const top = this.stack[this.stack.length - 1];
+          v.note(top ? `responds to ${top.g === v ? 'their own' : top.g.name + "'s"} ${top.kind === 'spell' ? top.obj.def.name : top.label + (top.trigger ? ' trigger' : ' ability')}:`
+            : this.step === 'attackers' ? `after ${this.active.name} declares attackers:` : this.step === 'blockers' ? 'after blockers are declared:' : this.step === 'end' ? `at the end of ${this.active === v ? 'their own' : this.active.name + "'s"} turn:` : 'at instant speed:');
+          v.cast(act.obj, act.info, { target: act.target || null, aim: act.aim || null });
+          this.holder = v; acted = true;
+          break;
+        }
+        if (acted) continue;
+        if (!this.stack.length) break;
+        const item = this.stack.pop();
+        item.resolve();
+        this.holder = null;                                  // the active player gets priority next
       }
-    } finally { this.depth--; }
-    return countered;
+    } finally { this.running = false; this.holder = null; }
   }
-  /** What a counterspell on the stack is aimed at, if it is one. */
-  aimedAt(spell) { return (this.aimed && this.aimed.get(spell)) || null; }
-  /**
-   * Removal is about to hit `target`: its controller may answer with a protection spell.
-   * Returns true if the removal no longer does anything to it.
-   */
-  protect(from, target, op, amount) {
-    const og = target.home;
-    if (!og || og === from || og.eliminated || this.over) return false;
-    const pick = og.pilot.chooseProtection(og, target, op, amount);
-    if (!pick) return false;
-    og.note(`responds to ${from.name}'s ${op}:`);
-    og.forceTarget = target;
-    og.cast(pick.obj, pick.info);
-    og.forceTarget = null;
-    if (target.zone !== 'battlefield') return true;
-    if (og.hasKw(target, 'hexproof') || og.hasKw(target, 'shroud') || og.hasKw(target, 'protection')) return true;
-    if (op === 'damage') return false;                       // the damage is still dealt; a bigger or indestructible creature survives it
-    return (op === 'destroy') && og.hasKw(target, 'indestructible');
-  }
-  /** A sweeper is about to resolve: each other player may protect their whole board. */
-  protectAll(from, op) {
-    for (const og of this.games) {
-      if (og === from || og.eliminated || this.over) continue;
-      const pick = og.pilot.chooseProtection(og, null, op);
-      if (!pick) continue;
-      og.note(`responds to ${from.name}'s sweeper:`);
-      og.cast(pick.obj, pick.info);
-    }
+  /** Counter a spell on the stack. Returns false if it cannot be countered. */
+  counter(item, by) {
+    const i = this.stack.indexOf(item);
+    if (i < 0 || item.kind !== 'spell') return false;
+    const g = item.g, obj = item.obj;
+    if (/can'?t be countered/i.test(obj.def.text || '')) { by.note(`    ${obj.def.name} can't be countered`); return false; }
+    this.stack.splice(i, 1);
+    g.note(`    ${obj.def.name} is countered`);
+    if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
+    g.move(obj, obj.isCommander ? 'command' : 'graveyard');
+    return true;
   }
 
   // ── combat ─────────────────────────────────────────────────────────────────
