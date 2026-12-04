@@ -13,7 +13,8 @@ const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planesw
 // Keywords the kernel implements (or that cannot matter with no opposing board).
 const KEYWORDS_MODELLED = new Set(['haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'toxic',
   'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
-  'crew', 'persist', 'undying', 'delve', 'affinity', 'convoke', 'ascend', 'storm']);
+  'crew', 'persist', 'undying', 'delve', 'affinity', 'convoke', 'ascend', 'storm',
+  'evolve', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep']);
 const KEYWORDS_MOOT = new Set(['trample', 'menace', 'reach', 'first strike', 'deathtouch', 'hexproof', 'shroud', 'ward',
   'protection', 'fear', 'intimidate', 'skulk', 'shadow', 'horsemanship', 'flanking', 'unblockable', 'goad',
   'islandwalk', 'mountainwalk', 'swampwalk', 'forestwalk', 'plainswalk', 'landwalk', 'regenerate', 'enchant',
@@ -162,7 +163,73 @@ function finishDef(def) {
   // A land with a basic land type taps for that colour even when the IR lists no ability.
   def.intrinsicMana = def.isLand ? def.subLc.filter(s => BASIC_LAND_MANA[s]).map(s => BASIC_LAND_MANA[s]) : [];
   if (def.isLand && lc(def.name) === 'wastes') def.intrinsicMana = ['C'];
+  keywordTriggers(def);
   return def;
+}
+
+// Keyword abilities that are triggered abilities in the rules, written out as triggers the
+// kernel runs like any other (they use the stack at a table). `check` is the "if" of the
+// trigger; `run` is what it does on resolution.
+function keywordTriggers(def) {
+  const kw = def.keywords;
+  let idx = 900;
+  const add = (event, subject, text, check, run) => {
+    // The card data may spell the keyword out as a trigger of its own: this one replaces it.
+    def.triggers = def.triggers.filter(r => r.keyword || !new RegExp('^' + text + '\\b', 'i').test(String(r.a.text || '').trim()));
+    def.triggers.push({ a: { kind: 'triggered', trigger: { event, subject, controller_scope: 'you' }, effects: [], text }, idx: idx++, check, run, keyword: true });
+  };
+  const payOrSacrifice = (g, src, cost, what) => {
+    if (src.zone !== 'battlefield') return;
+    const plan = cost ? g.planPay(cost) : null;
+    if (plan) { g.pay(plan); g.note(`    pay ${what} for ${src.def.name}`); } else { g.note(`    ${what} not paid`); g.sacrifice(src); }
+  };
+  if (kw.has('evolve')) {
+    const bigger = (g, ctx) => { const o = ctx.evt && ctx.evt.obj, s = ctx.src; if (!o || !s || o.zone !== 'battlefield' || s.zone !== 'battlefield') return false; const a = g.chars(o), b = g.chars(s); return a.power > b.power || a.toughness > b.toughness; };
+    add('etb', { types: ['creature'], controller: 'you', other: true }, 'Evolve', bigger, (g, ctx) => { if (bigger(g, ctx)) g.addCounter(ctx.src, '+1/+1', 1); });
+  }
+  if (kw.has('dethrone')) {
+    const most = (g, ctx) => {
+      const p = g.table ? (g.attackPlan && g.attackPlan.get(ctx.src)) : g.pilot.chooseDefender(g, ctx.src, 0);
+      return !!p && p.life >= g.you.life && g.livingOpps().every(o => p.life >= o.life);
+    };
+    add('attack', { or_self: true }, 'Dethrone', most, (g, ctx) => g.addCounter(ctx.src, '+1/+1', 1));
+  }
+  if (kw.has('extort')) {
+    // Paid when the mana would otherwise sit idle.
+    const idle = g => g.available() >= 1 && !g.you.hand.some(o => !o.def.isLand && o.def.mv <= g.available() && g.pilot.priority(g, o) > 0);
+    add('cast_spell', null, 'Extort', idle, g => {
+      const plan = g.planPay(parseCost('{1}'));
+      if (!plan) return;
+      g.pay(plan);
+      const opps = g.livingOpps();
+      g.note(`    extort: each opponent loses 1 life`);
+      for (const o of opps) g.loseLifeOpp(o, 1);
+      g.gainLife(opps.length);
+    });
+  }
+  if (kw.has('echo')) {
+    const cost = kw.get('echo') ? parseCost(kw.get('echo')) : def.cost;
+    add('upkeep', null, 'Echo', (g, ctx) => !ctx.src.echoDone && ctx.src.zone === 'battlefield', (g, ctx) => { ctx.src.echoDone = true; payOrSacrifice(g, ctx.src, cost, 'echo'); });
+  }
+  if (kw.has('vanishing')) {
+    def.entersWith = { time: parseInt(kw.get('vanishing'), 10) || 0 };
+    add('upkeep', null, 'Vanishing', (g, ctx) => ctx.src.zone === 'battlefield' && ((ctx.src.counters || {}).time || 0) > 0, (g, ctx) => {
+      const s = ctx.src; if (s.zone !== 'battlefield') return;
+      g.addCounter(s, 'time', -1);
+      if (!((s.counters || {}).time > 0)) { g.note(`    ${s.def.name} vanishes`); g.sacrifice(s); }
+    });
+  }
+  if (kw.has('cumulative upkeep')) {
+    const each = parseCost(kw.get('cumulative upkeep') || '');
+    add('upkeep', null, 'Cumulative upkeep', (g, ctx) => ctx.src.zone === 'battlefield', (g, ctx) => {
+      const s = ctx.src; if (s.zone !== 'battlefield') return;
+      const c = s.counters = s.counters || {}; c.age = (c.age || 0) + 1; g.dirty();
+      const total = { generic: each.generic * c.age, pips: [], mv: each.mv * c.age };
+      for (let i = 0; i < c.age; i++) total.pips.push(...each.pips);
+      // Kept while it is cheap: up to two mana a turn.
+      payOrSacrifice(g, s, each.mv > 0 && total.generic + total.pips.length <= 2 ? total : null, `cumulative upkeep (${total.generic + total.pips.length})`);
+    });
+  }
 }
 
 const TOKEN_KEYWORDS = ['flying', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'indestructible',

@@ -456,6 +456,50 @@ console.log('counters, draw replacements and not decking yourself');
   check('with five cards left it attacks with fewer creatures than would draw them all', atk >= 1 && atk <= 3, atk);
 }
 
+console.log('keyword abilities that are triggers');
+{
+  const kc = (name, cost, p, t, kws, abilities) => card(name, { mana_cost: cost, types: T(['Creature'], ['Beast']), colors: ['G'], pt: { power: String(p), toughness: String(t) }, keywords: kws.map(([n, param]) => ({ name: n, param: param || null })), abilities: abilities || [] });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([
+    kc('Test Evolver', '{G}', 1, 1, [['Evolve']]), kc('Test Big', '{2}{G}', 3, 3, []), kc('Test Small', '{G}', 1, 1, []),
+    kc('Test Echoer', '{1}{U}', 2, 2, [['Echo', '{1}{U}']]), kc('Test Vanisher', '{U}', 2, 2, [['Vanishing', '2']]),
+    kc('Test Remora', '{U}', 0, 3, [['Cumulative upkeep', '{1}']], [{ kind: 'triggered', trigger: { event: 'upkeep', controller_scope: 'you' }, effects: [{ op: 'put_counter', counter_kind: 'age', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { or_self: true } } }], text: 'Cumulative upkeep {1}' }]),
+    kc('Test Extorter', '{1}{B}', 1, 1, [['Extort']]) ]) });
+  const t = table(deck), g = t.g;
+  const lands = n => { for (let i = 0; i < n; i++) t.put(i % 2 ? 'Swamp' : 'Island'); };
+  const ev = t.put('Test Evolver'); t.put('Test Small');
+  check('evolve does nothing for a creature that is not bigger', !(ev.counters && ev.counters['+1/+1']));
+  t.put('Test Big');
+  check('evolve adds a counter when a bigger creature enters', ev.counters && ev.counters['+1/+1'] === 1, JSON.stringify(ev.counters));
+  const ech = t.put('Test Echoer');
+  g.emit('upkeep'); g.flush();
+  check('echo unpaid: the creature is sacrificed', ech.zone === 'graveyard', ech.zone);
+  lands(4);
+  const ech2 = t.find('Test Echoer') || ech; g.move(ech2, 'hand'); g.move(ech2, 'battlefield'); g.flush();
+  g.emit('upkeep'); g.flush();
+  check('echo paid once', ech2.zone === 'battlefield' && g.bf.filter(o => o.def.isLand && o.tapped).length === 2, [ech2.zone, g.bf.filter(o => o.def.isLand && o.tapped).length]);
+  g.emit('upkeep'); g.flush();
+  check('…and not asked for again', g.bf.filter(o => o.def.isLand && o.tapped).length === 2);
+  const van = t.put('Test Vanisher');
+  check('vanishing 2 enters with two time counters', van.counters && van.counters.time === 2, JSON.stringify(van.counters));
+  g.emit('upkeep'); g.flush(); const mid = van.zone;
+  g.emit('upkeep'); g.flush();
+  check('…and is sacrificed when the last one comes off', mid === 'battlefield' && van.zone === 'graveyard', [mid, van.zone]);
+  for (const o of g.bf) o.tapped = false; g.dirty();
+  const rem = t.put('Test Remora');
+  check('a keyword trigger replaces the same trigger spelled out in the card data', rem.def.triggers.length === 1 && rem.def.triggers[0].keyword);
+  g.emit('upkeep'); g.flush(); const a1 = rem.counters.age, tapped1 = g.bf.filter(o => o.def.isLand && o.tapped).length;
+  for (const o of g.bf) o.tapped = false; g.dirty();
+  g.emit('upkeep'); g.flush(); g.emit('upkeep'); g.flush();
+  check('cumulative upkeep costs one more each turn and is dropped when it gets dear', a1 === 1 && tapped1 === 1 && rem.zone === 'graveyard', [a1, tapped1, rem.zone]);
+  for (const o of g.bf) o.tapped = false; g.dirty();
+  for (const o of g.you.hand.slice()) g.move(o, 'exile');
+  t.put('Test Extorter');
+  const before = g.opps.map(o => o.life), mine = g.you.life;
+  const sm = t.find('Test Small') || g.you.graveyard.find(o => o.def.name === 'Test Small');
+  g.emit('cast_spell', { obj: ev, index: 1 }); g.flush();
+  check('extort drains each opponent for 1 when the mana is spare', g.opps.every((o, i) => o.life === before[i] - 1) && g.you.life === mine + 3, [g.opps.map(o => o.life), g.you.life]);
+}
+
 console.log('a four-player table');
 {
   const { Table } = require('../engine2/sim/table');

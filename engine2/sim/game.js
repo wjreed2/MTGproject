@@ -361,7 +361,9 @@ class Game {
     }
     obj.sick = true; obj.enteredTurn = this.turn; obj.tapped = !!opts.tapped || this._entersTapped(obj);
     if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
-    if (opts.withCounters) { obj.counters = Object.assign(obj.counters || {}, opts.withCounters); }   // "returns with a flying counter on it"
+    if (opts.withCounters) { obj.counters = Object.assign(obj.counters || {}, opts.withCounters); }
+    if (obj.def.entersWith) obj.counters = Object.assign(obj.counters || {}, obj.def.entersWith);        // vanishing N
+    obj.echoDone = false;   // "returns with a flying counter on it"
     const d = obj.def;
     for (const rec of d.replacements) if (this._simpleReplacement(rec)) effects.run(this, rec.a.effects, { src: obj, x: opts.x });
     if (d.loyalty != null && parseInt(d.loyalty, 10)) (obj.counters = obj.counters || {}).loyalty = parseInt(d.loyalty, 10);
@@ -597,6 +599,7 @@ class Game {
     const tc = rec.a.trigger.condition;
     src.used = src.used || {};
     if (rec.a.trigger.once_each_turn && src.used['t' + rec.idx] === this.turnKey) return null;
+    if (rec.check && !rec.check(this, ctx)) return null;       // a keyword's own "if"
     if (tc) {
       const r = F.condition(this, tc, ctx);
       if (r === null) { this.skip(src.def.frontName || src.def.name, 'trigger condition: ' + tc.text); return null; }
@@ -613,8 +616,8 @@ class Game {
     const rk = 'r' + rec.idx + ':' + this.turnKey;
     src.used = src.used || {};                                 // the source may have left the battlefield since
     ctx.resolveCount = src.used[rk] = (src.used[rk] || 0) + 1;
-    if (this.opts.trace && !src.isToken) this.note(`  ↳ ${src.def.name} triggers (${rec.a.trigger.event})`);
-    effects.run(this, rec.a.effects, ctx);
+    if (this.opts.trace && !src.isToken) this.note(`  ↳ ${src.def.name} triggers (${rec.keyword ? rec.a.text.toLowerCase() : rec.a.trigger.event})`);
+    if (rec.run) rec.run(this, ctx); else effects.run(this, rec.a.effects, ctx);
     this.sba();
   }
   /** An activated ability: at a table it goes on the stack; in a goldfish it resolves at once. */
