@@ -106,15 +106,19 @@ These are judgements about how people play, not rules. They live in one small fi
 - **Attacking.** A creature attacks where it gets through or survives a block; it stays home if it would just die, and the better blockers stay home when an opponent could kill you within two turns. It leans on whoever is furthest ahead and finishes a player who is nearly dead.
 - **Removal** is cast when an opponent controls something worth a card and is aimed at the most dangerous legal target; sweepers when the opponents' boards far outweigh yours; edicts make each opponent choose.
 - **Responses.** When a spell is cast, each other player in turn order may counter it, if they hold a counterspell that can hit it, have the mana untapped, and the spell is worth it (mana value, commander, sweeper against their board, extra turns). That counterspell can be countered in turn by the player it would stop. "Unless its controller pays {3}" is paid when the mana is there. When removal or a sweeper is about to hit, the owner may answer with a protection instant (hexproof, indestructible) on a permanent worth saving.
-- **Holding mana.** With a counterspell or a useful protection spell in hand and four lands in play, the pilot leaves that much mana up (at most three) instead of tapping out. Those cards are never cast proactively.
+- **Holding mana.** With a counterspell, a useful protection spell, cheap instant removal or a combat trick in hand and four lands in play, the pilot leaves that much mana up (at most three) instead of tapping out. Counterspells, protection and tricks are never cast in a main phase; cheap instant removal is, but only at something that cannot wait.
+- **Instant speed on other players' turns.** There are two fixed windows. *After attackers are declared*, a player being attacked may kill or bounce the attacker that matters (five or more power, a commander, or lethal damage) or cast a flash creature that makes a good blocker. *At an end step*, the player whose turn is next may fire held removal at the best target worth a card, or cast a flash permanent; anyone may if the target is a must-answer. Each player casts at most two spells per window.
+- **Combat tricks.** *After blockers are declared*, the attacking player and then each blocking player may cast a pump or keyword instant on a creature in a fight when that changes who dies, or on an unblocked attacker for real extra damage (or lethal). A pump also answers damage-based removal when it makes the creature big enough.
+- **Combat damage** is dealt in two steps when anything has first strike or double strike; what dies in the first step deals no damage in the second.
+- **Rules one player sets for the others.** Read from the card's text and applied to the other seats: attack taxes (Propaganda, Ghostly Prison — paid per attacker or the creature stays home), spell taxes (Aura of Silence), "your opponents can't cast spells during your turn" (Grand Abolisher) and "only as a sorcery" (Teferi, Time Raveler), which shut off every response above, "can't gain life", "can't draw more than one card each turn" (Narset), "can't search libraries", reduced hand size, Void Winnower's even-mana-value locks, and Elesh Norn stopping enters-triggers. "All creatures…" and "creatures your opponents control…" pumps and keywords reach the other players' creatures.
 - A player is out at 0 life, ten poison, 21 commander damage or an empty library. Last one standing wins; alternate-win cards win.
 
 Seating is rotated so every deck starts in every position equally often, which is what gives the start-order numbers.
 
 Not carried between seats, so read results with this in mind:
 
-- **Only two kinds of response.** Counterspells answer spells and protection answers removal; there is no general stack. Nothing else is played at instant speed: no removal on another player's turn, no combat tricks, no flash creatures as surprise blockers, no responding to triggered or activated abilities. Control decks are still under-rated.
-- Static effects on other players' things ("creatures your opponents control get -1/-1", Ghostly Prison's attack tax, stax pieces) do nothing.
+- **No general stack.** Responses happen only at the windows above: a spell being cast, removal about to hit, attackers declared, blockers declared, an end step. Nobody responds to a triggered or activated ability except by protecting what it would remove, nothing counters an ability, and nobody acts in an upkeep or draw step. Instant-speed card draw and tutors are cast on their owner's own turn. Control decks are still somewhat under-rated.
+- Cross-table rules are read from a fixed list of phrasings (above). A stax piece worded another way still does nothing to the other seats, and "lose" effects such as Archetype of Aggression taking trample away are not applied.
 - No theft, no copying opponents' permanents, no fight, no tapping down, no graveyard hate.
 - No politics: nobody makes deals or holds back out of fear of retaliation.
 - The pilot is still the weakest part, now on both sides of every decision.
@@ -161,5 +165,5 @@ Across the 27 decks, 362 of 2,172 distinct cards (17%) had a part the kernel ski
 - The remaining skips: sagas, spell copying, alternative costs, sacrifice outlets.
 - Loop detection for combo decks.
 - A smarter pilot (hold-backs, sequencing).
-- At the table: instant-speed removal and tricks, static effects that reach across seats, hold-back and threat assessment worth the name.
+- At the table: a real stack (responding to abilities, instant-speed card draw at end step), more cross-table statics, hold-back and threat assessment worth the name.
 - A front end: the tabletop sim driving the kernel through the pilot seam.

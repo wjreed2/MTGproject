@@ -67,7 +67,7 @@ class Game {
     return { id: ++this.uid, home: this, def, zone, tapped: false, sick: false, counters: null, damage: 0, mods: null,
       attachedTo: null, isToken: !!def.isToken, isCommander: false, attacking: false, used: null, playableUntil: 0 };
   }
-  dirty() { this.epoch++; }
+  dirty() { this.epoch++; if (this.table) this.table.epoch++; }
   note(text) { if (this.opts.trace) this.log.push({ turn: this.turn, phase: this.phase, text: this.tag ? this.tag + text : text }); }
   // ── at a table of real players (table.js) ────────────────────────────────
   /** Does this object belong to another player? */
@@ -109,13 +109,40 @@ class Game {
         if (e.op !== 'pump' && e.op !== 'grant_keyword' && e.op !== 'set_pt') continue;
         const filter = a.applies_to || (e.target && e.target.object) || null;
         // "this creature gets…" with no filter: applies to the source itself.
-        out.push({ src, e, filter, self: !filter });
+        // "All creatures…" / "creatures your opponents control…" reach the other seats at a table.
+        out.push({ src, e, filter, self: !filter, cross: !!filter && (filter.controller === 'opp' || filter.controller === 'any') });
       }
     }
     return out;
   }
   chars(obj) {
     if (obj.home && obj.home !== this) return obj.home.chars(obj);            // another player's permanent: as its controller sees it
+    const base = this._chars(obj), T = this.table;
+    if (!T || obj.zone !== 'battlefield') return base;
+    // What the other players' permanents do to this one.
+    const xs = T.crossEffects(this);
+    if (!xs.length) return base;
+    const c = this._cache;
+    if (c.xEpoch !== T.epoch) { c.xEpoch = T.epoch; c.x = new Map(); }
+    let ch = c.x.get(obj.id);
+    if (ch) return ch;
+    ch = { power: base.power, toughness: base.toughness, keywords: new Set(base.keywords) };
+    c.x.set(obj.id, ch);
+    for (const { sg, ce } of xs) {
+      const e = ce.e;
+      if (!F.matches(sg, ce.filter, obj, ce.src, null, { basePT: true })) continue;
+      if (e.condition && F.condition(sg, e.condition, { src: ce.src, obj }) !== true) continue;
+      if (e.op === 'grant_keyword') { if (e.keyword) ch.keywords.add(String(e.keyword).toLowerCase()); continue; }
+      if (e.op !== 'pump') continue;
+      const pump = e.pump || pumpFromText(e.text || '');
+      if (!pump) continue;
+      let k = 1;
+      if (e.n) { k = F.quantity(this, e.n, { src: obj, obj }, 1); if (k == null || !Number.isFinite(k)) continue; }
+      ch.power += pump.p * k; ch.toughness += pump.t * k;
+    }
+    return ch;
+  }
+  _chars(obj) {
     const c = this._refresh();
     let ch = c.chars.get(obj.id);
     if (ch) return ch;
@@ -291,6 +318,7 @@ class Game {
     const wasCreature = from === 'battlefield' && this.isCreature(obj);
     this._remove(obj);
     if (from === 'battlefield') {
+      if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
       for (const o of this.bf) if (o.attachedTo === obj) o.attachedTo = null;
       if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }       // a double-faced card is its front face everywhere else
       obj.level = 0; obj.wasCast = false; obj.crewedKey = null;
@@ -332,6 +360,7 @@ class Game {
       break;
     }
     obj.sick = true; obj.enteredTurn = this.turn; obj.tapped = !!opts.tapped || this._entersTapped(obj);
+    if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
     if (opts.withCounters) { obj.counters = Object.assign(obj.counters || {}, opts.withCounters); }   // "returns with a flying counter on it"
     const d = obj.def;
     for (const rec of d.replacements) if (this._simpleReplacement(rec)) effects.run(this, rec.a.effects, { src: obj, x: opts.x });
@@ -389,7 +418,9 @@ class Game {
         return this.draw(total, Object.assign({}, opts, { raw: true }));
       }
     }
+    const oneDraw = this.table && this.phase !== 'setup' && this.table.locked(this, 'one_draw');
     for (let i = 0; i < n; i++) {
+      if (oneDraw && this.you.drawnThisTurn >= 1) { this.note(`    (${oneDraw[0].o.def.name}: no more than one card each turn)`); return; }
       const c = this.you.library[0];
       if (!c) {
         const lab = this.rules().labman;
@@ -472,7 +503,7 @@ class Game {
     if (!this.livingOpps().length) this.win('all opponents eliminated');
   }
   loseLifeOpp(opp, n) { this.damageOpp(opp, n, null); }
-  gainLife(n) { if (n > 0) { this.you.life += n; this.lifeGainTurn = (this.lifeGainTurn || 0) + n; this.emit('lifegain', { amount: n }); } }
+  gainLife(n) { if (n > 0 && this.table && this.table.locked(this, 'no_lifegain')) return; if (n > 0) { this.you.life += n; this.lifeGainTurn = (this.lifeGainTurn || 0) + n; this.emit('lifegain', { amount: n }); } }
   loseLife(n) { if (n > 0) { this.you.life -= n; this.emit('lifeloss', { amount: n }); if (this.you.life <= 0) this.lose('life total reached 0'); } }
   win(reason) { if (this.table) return this.table.declare(this, reason); if (this.over) return; this.over = true; this.won = true; this.winTurn = this.turn; this.winReason = reason; this.note(`WIN — ${reason}`); }
   lose(reason) { if (this.table) return this.table.eliminate(this, reason); if (this.over) return; this.over = true; this.won = false; this.winReason = reason; this.note(`LOSS — ${reason}`); }
@@ -506,6 +537,8 @@ class Game {
   }
   _emit(event, payload) {
     if (this.over && event !== 'dies') return;
+    // Elesh Norn, Mother of Machines: permanents entering do not set off your abilities.
+    if ((event === 'etb' || event === 'landfall') && this.table && this.table.locked(this, 'no_etb_trig')) return;
     const evt = payload || {};
     evt.event = event; evt.controller = evt.controller || 'you';
     const c = this._refresh();
@@ -565,6 +598,8 @@ class Game {
       this.sba();
     }
     this.sba();
+    // A permanent that changes the other players' creatures came or went: they check theirs.
+    if (this.table && this.table.crossDirty && !this.table.settling) this.table.settle();
   }
 
   // ── mana ──────────────────────────────────────────────────────────────────
@@ -679,6 +714,7 @@ class Game {
       else this.skip(d.name, 'affinity with no readable subject');
     }
     cost.generic = Math.max(0, cost.generic - cut);
+    if (this.table) cost.generic += this.table.spellTax(this, obj);            // "spells your opponents cast cost {2} more"
     return cost;
   }
   /** Can `obj` be cast now? Returns { cost, plan, x, mode } or null. */
@@ -696,6 +732,7 @@ class Game {
     if (d.noCost && mode !== 'flashback') { this.skip(d.name, 'no mana cost (suspend / special cast only) — never cast'); return null; }
     if (d.isPermanent && d.isLegendary && this.bf.some(o => o.def.name === d.name)) return null;
     for (const r of d.restrictions) if (r.kind === 'cast_only_if') return null;
+    if (this.table && this.table.cantCast(this, obj)) return null;
     const cost = this.spellCost(obj, mode);
     if (cost.life && cost.life >= this.you.life) return null;
     for (const ac of d.additional) {
@@ -1001,10 +1038,13 @@ class Game {
     if (!this.over) { this._phase('main2'); this.emit('postcombat_main'); this.flush(); this.pilot.mainPhase(this); this.flush(); }
     if (!this.over) {
       this._phase('end'); this.emit('end_step'); this.flush();
+      if (this.table && !this.over) this.table.window('end', this);              // the others' last chance at instant speed
       if (this.you.monarch && !this.over) { this.note('    monarch: draw a card'); this.draw(1); this.flush(); }
       for (const fn of this.endStep.splice(0)) fn();
       this.flush();
-      if (!this.you.noMaxHand && this.you.hand.length > MAX_HAND) for (const o of this.pilot.chooseDiscard(this, this.you.hand.length - MAX_HAND)) this.discard(o);
+      const hl = this.table && this.table.locked(this, 'hand_minus');
+      const maxHand = Math.max(0, MAX_HAND - (hl ? hl.reduce((n, x) => n + x.l.n, 0) : 0));
+      if (!this.you.noMaxHand && this.you.hand.length > maxHand) for (const o of this.pilot.chooseDiscard(this, this.you.hand.length - maxHand)) this.discard(o);
       for (const o of this.bf) { o.damage = 0; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'eot'); }
       for (const o of this.you.exile.slice()) if (o.playableUntil && o.playableUntil <= this.turnSeq) o.playableUntil = 0;
       this.dirty(); this.flush();
@@ -1064,7 +1104,8 @@ class Game {
     this.emit('begin_combat'); this.flush();
     if (this.over) { this.combat = null; return; }
     if (this.pilot.crew) this.pilot.crew(this);
-    const attackers = this.pilot.chooseAttackers(this).filter(o => o.zone === 'battlefield');
+    let attackers = this.pilot.chooseAttackers(this).filter(o => o.zone === 'battlefield');
+    if (this.table && attackers.length) attackers = this.table.payAttackTax(this, attackers);
     if (attackers.length) {
       for (const o of attackers) { o.attacking = true; o.attackedKey = this.turnKey; if (!this.hasKw(o, 'vigilance')) o.tapped = true; }
       this.combat.attackers = attackers.slice();
@@ -1074,11 +1115,15 @@ class Game {
       for (const o of attackers) this.emit('attack', { obj: o });
       this.emit('you_attack', { amount: attackers.length });
       this.flush();
+      // At a real table the other players may act now: removal on an attacker, a flash blocker.
+      if (this.table && !this.over) this.table.window('attack', this);
       // Nothing blocks in a goldfish, so every attacker is unblocked: ninjas may swap in.
       if (this.pilot.ninjutsu && !this.over) this.pilot.ninjutsu(this);
       // Damage. The pilot points each attacker at an opponent; at a real table that player may block.
       const hits = [];
-      const blocks = this.table ? this.table.declareBlocks(this, this.combat.attackers.filter(o => o.zone === 'battlefield').map(o => [o, this.pilot.chooseDefender(this, o, Math.max(0, this.chars(o).power))])) : null;
+      const assign = this.table ? this.combat.attackers.filter(o => o.zone === 'battlefield').map(o => [o, this.pilot.chooseDefender(this, o, Math.max(0, this.chars(o).power))]) : null;
+      const blocks = this.table ? this.table.declareBlocks(this, assign) : null;
+      if (blocks && !this.over) this.table.tricks(this, assign, blocks);
       for (const o of this.combat.attackers.slice()) {
         if (this.over || o.zone !== 'battlefield') continue;
         const ch = this.chars(o);
@@ -1102,6 +1147,12 @@ class Game {
     for (const o of this.bf) o.attacking = false;
     this.combat = null; this.dirty();
   }
+}
+
+// Does this card carry a static that reaches other players' permanents?
+function crossDef(def) {
+  if (def._cross !== undefined) return def._cross;
+  return (def._cross = def.statics.some(rec => { const a = rec.a; return (a.effects || []).some(e => { const f = a.applies_to || (e.target && e.target.object); return !!f && (f.controller === 'opp' || f.controller === 'any') && (e.op === 'pump' || e.op === 'grant_keyword'); }); }));
 }
 
 // A commander ability that also works from the command zone.

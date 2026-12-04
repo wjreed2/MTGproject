@@ -155,12 +155,64 @@ function makePilot(options) {
     if (spellEffects(d).some(e => e.op === 'extra_turn' || e.op === 'win_game')) v += 6;
     return v;
   }
+  // ── instant speed: removal held for the right moment, combat tricks, flash ────
+  const REMOVES = new Set(['destroy', 'exile', 'bounce', 'tuck']);
+  /** Cheap instant-speed spot removal: worth holding for an attack or the end of an opponent's turn. */
+  function holdRemoval(g, d) {
+    if (!g.table || !isInstant(d) || d.isPermanent || d.mv > 3) return false;
+    if (d._holdR === undefined) d._holdR = spellEffects(d).some(e => REMOVES.has(e.op) && effects.isPhantom(e));
+    return d._holdR && !!profile(g, d).needsOpposingTarget;
+  }
+  /** Could this removal spell be pointed at that permanent? */
+  function canHit(g, d, o) {
+    if (o.zone !== 'battlefield' || g.hasKw(o, 'hexproof') || g.hasKw(o, 'shroud')) return false;
+    return spellEffects(d).some(e => REMOVES.has(e.op) && effects.isPhantom(e) && !(e.op === 'destroy' && g.hasKw(o, 'indestructible'))
+      && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, null));
+  }
+  function removalFor(g, target) {
+    let best = null;
+    for (const o of g.you.hand) {
+      if (!holdRemoval(g, o.def) || !canHit(g, o.def, target)) continue;
+      const info = g.castable(o, 'hand');
+      if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
+    }
+    return best;
+  }
+  const COMBAT_KW = new Set(['first strike', 'double strike', 'deathtouch', 'indestructible', 'trample', 'lifelink']);
+  /** { p, t, kws } when the card is an instant that makes one creature of yours better in a fight, else null. */
+  function trickOf(d) {
+    if (d._trick !== undefined) return d._trick;
+    let out = null;
+    if (isInstant(d) && !d.isPermanent) {
+      const es = spellEffects(d);
+      if (!es.some(e => effects.isPhantom(e) || e.op === 'damage' || e.op === 'counter_spell')) {
+        let p = 0, t = 0, single = false; const kws = [];
+        for (const e of es) {
+          const f = e.target && e.target.object;
+          if (!f || f.controller === 'opp' || f.all) continue;
+          if (e.op === 'pump' && e.pump && !e.n) { p += e.pump.p; t += e.pump.t; single = true; }
+          else if (e.op === 'put_counter' && (e.counter_kind || '+1/+1') === '+1/+1') { p += 1; t += 1; single = true; }
+          else if (e.op === 'grant_keyword' && COMBAT_KW.has(String(e.keyword || '').toLowerCase())) { kws.push(String(e.keyword).toLowerCase()); single = true; }
+        }
+        if (single && (p || t || kws.length)) out = { p, t, kws };
+      }
+    }
+    return (d._trick = out);
+  }
+  /** Is this card kept for another player's turn (or for combat) rather than cast in a main phase? */
+  function held(g, obj) {
+    const d = obj.def;
+    if (!g.table || d.isLand) return false;
+    return !!(counterEffect(d) || protection(d) || holdRemoval(g, d) || (trickOf(d) && !castTriggers(g, obj)));
+  }
   function responseReserve(g) {
     if (!g.table || g.bf.filter(o => o.def.isLand).length < 4) return 0;
     const costs = [];
     for (const o of g.you.hand) {
       if (counterEffect(o.def)) costs.push(o.def.mv);
       else if (protection(o.def) && g.bf.some(x => !x.def.isLand && threat(g, x) >= 5)) costs.push(o.def.mv);
+      else if (holdRemoval(g, o.def) && enemyTargetValue(g, o.def) >= 5) costs.push(o.def.mv);
+      else if (trickOf(o.def) && o.def.mv <= 2 && !castTriggers(g, o) && g.bf.some(x => g.isCreature(x))) costs.push(o.def.mv);
     }
     return costs.length ? Math.min(3, Math.min(...costs)) : 0;
   }
@@ -203,7 +255,9 @@ function makePilot(options) {
       return theirs >= 2 * mine + 10 ? 60 : -1;
     }
     if (g.table && (counterEffect(d) || protection(d))) return -1;                             // held for an opponent's turn
-    if (g.table && p.needsOpposingTarget) return enemyTargetValue(g, d) >= 4 ? 45 : -1;      // removal: only at something worth a card
+    if (g.table && trickOf(d) && !castTriggers(g, obj)) return -1;                             // held for combat
+    // Removal: only at something worth a card. Cheap instants wait for an attack or an end step unless it cannot wait.
+    if (g.table && p.needsOpposingTarget) return enemyTargetValue(g, d) >= (holdRemoval(g, d) ? 9 : 4) ? 45 : -1;
     if (d.isPermanent && g.castNames && g.castNames.has(d.name)) return -1;      // no cast-bounce-recast loops
     if (p.blink) { const b = bestEtb(g); return b > 0 ? 40 + Math.min(10, b) : -1; }
     if (p.draws && g.you.library.length <= 10) return -1;        // do not deck yourself
@@ -244,6 +298,7 @@ function makePilot(options) {
     const d = obj.def;
     const lands = landsInPlay(g), handLands = g.you.hand.filter(o => o.def.isLand && o !== obj).length;
     if (d.isLand) return lands + handLands < 5 ? 70 : lands + handLands < 8 ? 20 : 3;
+    if (held(g, obj)) return 35;                                // a response: worth keeping though never cast in a main phase
     const pr = priority(g, obj);
     if (pr <= 0) return 1;
     return pr - Math.max(0, d.mv - (lands + 2)) * 6;            // cards we cannot cast soon are worth less
@@ -375,7 +430,7 @@ function makePilot(options) {
     return best;
   }
 
-  const isDead = (g, o) => (o.def.isLand ? landsInPlay(g) >= 6 : (priority(g, o) <= 0 || o.def.mv > landsInPlay(g) + 3));
+  const isDead = (g, o) => (o.def.isLand ? landsInPlay(g) >= 6 : !held(g, o) && (priority(g, o) <= 0 || o.def.mv > landsInPlay(g) + 3));
 
   // "Discard this card: …" abilities (cycling variants, channel): used on cards that are dead in hand,
   // or to fetch a land when short.
@@ -409,8 +464,7 @@ function makePilot(options) {
     for (const o of g.you.hand) {
       const cyc = o.def.keywords.get('cycling');
       if (!cyc || o.def.handAbilities.length) continue;
-      const dead = o.def.isLand ? landsInPlay(g) >= 6 : (priority(g, o) <= 0 || o.def.mv > landsInPlay(g) + 3);
-      if (!dead) continue;
+      if (!isDead(g, o)) continue;
       const cost = parseCost(cyc);
       const plan = g.planPay(cost);
       if (plan) return { obj: o, cost, plan };
@@ -574,9 +628,20 @@ function makePilot(options) {
       return best;
     },
     /** Answer removal aimed at `target` (or a sweeper, target null) with a protection spell? */
-    chooseProtection(g, target, op) {
+    chooseProtection(g, target, op, amount) {
       if (target ? threat(g, target) < 5 : boardPower(g) < 6) return null;
       let best = null;
+      // Damage-based removal: making the creature big enough answers it too.
+      if (target && op === 'damage' && amount != null) {
+        const need = amount - (g.chars(target).toughness - target.damage) + 1;
+        for (const o of g.you.hand) {
+          const tk = trickOf(o.def);
+          if (!tk || !(tk.t >= need || tk.kws.includes('indestructible'))) continue;
+          const info = g.castable(o, 'hand');
+          if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
+        }
+        if (best) return best;
+      }
       for (const o of g.you.hand) {
         const pr = protection(o.def);
         if (!pr || (target ? pr.mass && false : !pr.mass)) continue;
@@ -590,7 +655,110 @@ function makePilot(options) {
     },
     /** Removal: the most dangerous thing an opponent controls. */
     chooseEnemyTargets(g, cands, n, op) {
-      return cands.slice().sort((a, b) => threat(g, b) - threat(g, a)).slice(0, n);
+      const want = g.wantTarget;                                // cast at instant speed with one thing in mind
+      return cands.slice().sort((a, b) => (b === want) - (a === want) || threat(g, b) - threat(g, a)).slice(0, n);
+    },
+    /**
+     * Another player's turn, at one of the table's windows. `w.kind` is 'attack' (their attackers
+     * are declared) or 'end' (their end step; `w.next` when our turn is the next one).
+     * Returns { obj, info, target? } for one spell to cast now, or null.
+     */
+    instantAction(g, w) {
+      const ag = w.active;
+      if (w.kind === 'attack') {
+        const plan = ag.attackPlan;
+        const mine = (ag.combat ? ag.combat.attackers : []).filter(a => a.zone === 'battlefield' && plan && plan.get(a) && plan.get(a).game === g);
+        if (!mine.length) return null;
+        const pw = a => { const c = ag.chars(a); return Math.max(0, c.power) * (c.keywords.has('double strike') ? 2 : 1); };
+        const lethal = mine.reduce((n, a) => n + pw(a), 0) >= g.you.life;
+        // Kill the attacker that matters.
+        for (const a of mine.slice().sort((x, y) => pw(y) - pw(x))) {
+          if (!(lethal || pw(a) >= 5 || (a.isCommander && pw(a) >= 3))) continue;
+          const r = removalFor(g, a);
+          if (r) return Object.assign(r, { target: a });
+        }
+        // A flash creature, when it makes a good blocker.
+        for (const o of g.you.hand) {
+          const d = o.def;
+          if (!d.isCreature || !d.isPermanent || !d.keywords.has('flash')) continue;
+          const bp = d.basePower || 0, bt = d.baseToughness || 0;
+          const good = lethal || mine.some(a => {
+            const c = ag.chars(a);
+            if (c.keywords.has('flying') && !d.keywords.has('flying') && !d.keywords.has('reach')) return false;
+            return (bp >= c.toughness - a.damage && pw(a) < bt) || (pw(a) >= 3 && bt > pw(a));
+          });
+          if (!good) continue;
+          const info = g.castable(o, 'hand');
+          if (info) return { obj: o, info };
+        }
+        return null;
+      }
+      // End of another player's turn: the mana is about to untap anyway if ours is next.
+      const need = w.next ? 5 : 9;
+      let best = null;
+      for (const o of g.you.hand) {
+        if (!holdRemoval(g, o.def)) continue;
+        let target = null;
+        for (const x of g.foreignBf()) if (canHit(g, o.def, x) && (!target || threat(g, x) > threat(g, target))) target = x;
+        if (!target || threat(g, target) < need) continue;
+        const info = g.castable(o, 'hand');
+        if (info && (!best || threat(g, target) > best.v)) best = { obj: o, info, target, v: threat(g, target) };
+      }
+      if (best) return best;
+      if (w.next) for (const o of g.you.hand) {
+        if (!o.def.isPermanent || !o.def.keywords.has('flash') || priority(g, o) <= 0) continue;
+        const info = g.castable(o, 'hand');
+        if (info) return { obj: o, info };
+      }
+      return null;
+    },
+    /**
+     * Blockers are declared. `w.role` is 'attack' (our attackers) or 'block' (our blockers);
+     * `w.pairs` the blocked fights, `w.unblocked` our attackers nobody blocked.
+     * Returns { obj, info, target } for a trick that wins a fight or adds real damage, or null.
+     */
+    chooseTrick(g, w) {
+      const T = g.table, ag = w.ag, cards = [];
+      for (const o of g.you.hand) { const tk = trickOf(o.def); if (!tk) continue; const info = g.castable(o, 'hand'); if (info) cards.push({ o, tk, info }); }
+      if (!cards.length) return null;
+      const withMod = (obj, tk, fn) => {
+        const add = [{ p: tk.p, t: tk.t, until: 'eot' }].concat(tk.kws.map(kw => ({ kw, until: 'eot' })));
+        const before = obj.mods;
+        obj.mods = (before || []).concat(add); g.dirty();
+        const r = fn();
+        obj.mods = before; g.dirty();
+        return r;
+      };
+      let best = null;
+      const offer = (c, target, gain) => { gain -= c.o.def.mv * 0.25; if (gain >= 2 && (!best || gain > best.gain)) best = { obj: c.o, info: c.info, target, gain }; };
+      for (const { att, block } of w.pairs) {
+        if (w.role === 'attack') {
+          const r0 = T.duel(ag, att, block, false);
+          for (const c of cards) {
+            const r1 = withMod(att, c.tk, () => T.duel(ag, att, block, false));
+            offer(c, att, (r0.attDies && !r1.attDies ? threat(g, att) : 0) + r1.killed.filter(b => !r0.killed.includes(b)).reduce((n, b) => n + 1.5 + threat(g, b) * 0.5, 0) + (r1.through - r0.through) * 0.5);
+          }
+        } else if (block.dg === g) {
+          const r0 = T.duel(ag, att, block, false);
+          for (const b of block.blockers) for (const c of cards) {
+            const r1 = withMod(b, c.tk, () => T.duel(ag, att, block, false));
+            offer(c, b, (r0.killed.includes(b) && !r1.killed.includes(b) ? threat(g, b) : 0) + (!r0.attDies && r1.attDies ? threat(ag, att) * 0.75 : 0));
+          }
+        }
+      }
+      if (w.role === 'attack') {
+        const dmg = a => { const c = g.chars(a); return Math.max(0, c.power) * (c.keywords.has('double strike') ? 2 : 1); };
+        for (const { att, opp } of w.unblocked) {
+          const total = w.unblocked.filter(u => u.opp === opp).reduce((n, u) => n + dmg(u.att), 0);
+          for (const c of cards) {
+            const extra = withMod(att, c.tk, () => dmg(att)) - dmg(att);
+            if (extra <= 0) continue;
+            // A protection spell is not spent on a few extra points of damage.
+            offer(c, att, total < opp.life && total + extra >= opp.life ? 20 : extra >= 2 && !protection(c.o.def) ? 1.5 + extra * 0.5 : 0);
+          }
+        }
+      }
+      return best;
     },
     /**
      * Blocks, as the defending player. Take a block that kills the attacker and survives; trade
@@ -646,12 +814,17 @@ function makePilot(options) {
         const pressure = Math.max(...opps.map(p => boardPower(p.game)));
         const guard = pressure * 2 >= g.you.life;
         const winsNow = opps.every(p => totalPower >= p.life + blockersOf.get(p).length * 2) && opps.length === 1;
+        // Propaganda and its kind: each creature sent at that player costs mana.
+        const taxOf = new Map(opps.map(p => [p, T.attackTax(g, p.game)]));
+        let budget = g.available();
         for (const a of mine) {
           const A = g.chars(a), ap = Math.max(0, A.power);
           if (ap <= 0) continue;
           if (guard && !winsNow && !A.keywords.has('vigilance') && A.toughness >= ap && !a.isToken) continue;
           let best = null, bestScore = -Infinity;
           for (const p of opps) {
+            const tax = taxOf.get(p);
+            if (tax > budget || (tax && ap < 2)) continue;
             const bl = blockersOf.get(p).filter(b => T.canBlock(p.game, b, g, a));
             const killers = bl.filter(b => { const B = p.game.chars(b); return B.power >= A.toughness - a.damage || (B.keywords.has('deathtouch') && B.power > 0); });
             const freeKill = killers.filter(b => { const B = p.game.chars(b); return ap < B.toughness - b.damage && !A.keywords.has('deathtouch'); });
@@ -663,10 +836,10 @@ function makePilot(options) {
             else if (!freeKill.length && (a.isToken || a.def.mv <= 2)) score = 5;   // cheap, and takes something with it
             else score = -Infinity;                                         // it would just die
             // Finish a player who is nearly dead; otherwise lean on whoever is furthest ahead.
-            if (score > -Infinity) score += (p.life <= totalPower ? 8 : 0) + (p === leader ? 6 : 0) + g.rng() * 2;
+            if (score > -Infinity) score += (p.life <= totalPower ? 8 : 0) + (p === leader ? 6 : 0) + g.rng() * 2 - tax * 4;
             if (score > bestScore) { bestScore = score; best = p; }
           }
-          if (best && bestScore > -Infinity) plan.set(a, best);
+          if (best && bestScore > -Infinity) { plan.set(a, best); budget -= taxOf.get(best); }
         }
         return mine.filter(a => plan.has(a));
       }

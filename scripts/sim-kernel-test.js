@@ -554,6 +554,121 @@ console.log('a four-player table');
     check('response spells are not cast in the main phase', (() => { const x = mk2(); x.lands(x.g[0], 6); const c = x.toHand(x.g[0], 'Test Counter'); x.g[0].pilot.mainPhase(x.g[0]); return c.zone === 'hand'; })());
   }
 
+  // Instant speed on other players' turns, combat tricks, flash, and rules that cross the table.
+  {
+    const FX = require('../engine2/sim/effects');
+    const instant = (name, cost, effects, text) => card(name, { mana_cost: cost, types: T(['Instant']), colors: ['U'], abilities: [{ kind: 'static', effects, text }] });
+    const perm = (name, cost, type, ability, extra) => card(name, Object.assign({ mana_cost: cost, types: T([type]), colors: ['U'], abilities: [ability] }, extra));
+    const growth = instant('Test Growth', '{U}', [{ op: 'pump', pump: { p: 3, t: 3 }, duration: 'eot', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, text: 'Target creature gets +3/+3 until end of turn.' }], 'Target creature gets +3/+3 until end of turn.');
+    const snipe = instant('Test Snipe', '{1}{U}', [{ op: 'destroy', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, text: 'Destroy target creature.' }], 'Destroy target creature.');
+    const bolt = card('Test Shock', { mana_cost: '{B}', types: T(['Sorcery']), colors: ['B'], abilities: [{ kind: 'static', effects: [{ op: 'damage', n: { kind: 'fixed', value: 4 }, target: { who: 'any', object: { types: ['creature'], controller: 'opp' }, n_targets: 1 }, text: "Test Shock deals 4 damage to target creature you don't control." }], text: "Test Shock deals 4 damage to target creature you don't control." }] });
+    const taxText = "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you.";
+    const tax = perm('Test Prison', '{2}{U}', 'Enchantment', { kind: 'static', effects: [{ op: 'cost_increase', text: taxText }], text: taxText });
+    const hushText = "Your opponents can't cast spells during your turn.";
+    const hush = perm('Test Abolisher', '{U}{U}', 'Creature', { kind: 'static', effects: [{ op: 'restriction', text: hushText }], text: hushText }, { pt: { power: '2', toughness: '2' } });
+    const levyText = 'Artifact and enchantment spells your opponents cast cost {2} more to cast.';
+    const levy = perm('Test Levy', '{1}{U}', 'Enchantment', { kind: 'static', effects: [{ op: 'cost_increase', text: levyText }], text: levyText });
+    const banner = perm('Test Banner', '{3}', 'Artifact', { kind: 'static', applies_to: { types: ['creature'], controller: 'any', all: true }, effects: [{ op: 'pump', pump: { p: 1, t: 1 }, duration: 'permanent' }], text: 'All creatures get +1/+1.' });
+    const plague = perm('Test Plague', '{2}{B}', 'Enchantment', { kind: 'static', applies_to: { types: ['creature'], controller: 'opp', all: true }, effects: [{ op: 'pump', pump: { p: -1, t: -1 }, duration: 'permanent' }], text: 'Creatures your opponents control get -1/-1.' });
+    const ambush = card('Test Ambusher', { mana_cost: '{1}{U}{U}', types: T(['Creature'], ['Beast']), colors: ['U'], pt: { power: '4', toughness: '5' }, keywords: [{ name: 'Flash', param: null }] });
+    const knight = cr('Test Knight', '{1}{G}', 2, 2, ['First strike']);
+    const titan = card('Test Titan', { mana_cost: '{4}{B}{B}', types: T(['Creature'], ['Giant']), colors: ['B'], pt: { power: '6', toughness: '6' } });
+    const deck3 = Object.assign({}, synth, { cards: synth.cards.concat([growth, snipe, bolt, tax, hush, levy, banner, plague, ambush, knight, titan, cr('Test Ogre', '{2}{G}', 3, 3), cr('Test Wall', '{1}{G}', 0, 4)]) });
+    const mk3 = () => {
+      const seats = [0, 1, 2, 3].map(i => ({ deck: sim.loadDeck(deck3), name: 'P' + (i + 1), pilot: sim.makePilot({ interaction: 'fire' }) }));
+      const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+      for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+      t.active = t.games[0];
+      const lib = (x, name) => x.you.library.find(c => c.def.name === name);
+      const toHand = (x, name) => { const o = lib(x, name); x.move(o, 'hand'); return o; };
+      const put = (x, name) => { const o = lib(x, name); x.move(o, 'battlefield'); o.sick = false; x.flush(); return o; };
+      const lands = (x, n) => { for (let i = 0; i < n; i++) x.move(lib(x, 'Island') || lib(x, 'Swamp'), 'battlefield'); x.flush(); };
+      const emptyHand = x => { for (const o of x.you.hand.slice()) x.move(o, 'exile'); };
+      return { t, g: t.games, toHand, put, lands, emptyHand };
+    };
+    // First strike.
+    let { t, g, toHand, put, lands, emptyHand } = mk3();
+    let ogre = put(g[0], 'Test Ogre'), kn = put(g[1], 'Test Knight');
+    let r = t.duel(g[0], ogre, { dg: g[1], blockers: [kn] }, false);
+    check('a 2/2 first striker does not kill a 3/3 and dies to it', !r.attDies && r.killed.length === 1 && kn.damage === 0 && ogre.damage === 0, [r.attDies, r.killed.length]);
+    const sc = put(g[0], 'Test Scout');
+    r = t.duel(g[0], sc, { dg: g[1], blockers: [kn] }, true); t.settle();
+    check('a first striker kills a 1/1 before it deals damage', sc.zone === 'graveyard' && kn.damage === 0 && kn.zone === 'battlefield', [sc.zone, kn.damage]);
+    // Combat tricks.
+    ({ t, g, toHand, put, lands, emptyHand } = mk3());
+    ogre = put(g[0], 'Test Ogre'); const wall = put(g[1], 'Test Wall'); lands(g[0], 1);
+    const gr = toHand(g[0], 'Test Growth');
+    let blocks = new Map([[ogre, { dg: g[1], blockers: [wall] }]]);
+    t.tricks(g[0], [[ogre, g[0].opps[0]]], blocks);
+    check('the attacker pumps a blocked creature to win the fight', gr.zone === 'graveyard' && g[0].chars(ogre).power === 6, [gr.zone, g[0].chars(ogre).power]);
+    ({ t, g, toHand, put, lands, emptyHand } = mk3());
+    ogre = put(g[0], 'Test Ogre'); const scout = put(g[1], 'Test Scout'); lands(g[1], 1); emptyHand(g[1]);
+    const gr2 = toHand(g[1], 'Test Growth');
+    t.tricks(g[0], [[ogre, g[0].opps[0]]], new Map([[ogre, { dg: g[1], blockers: [scout] }]]));
+    check('the defender pumps a blocker to kill the attacker and live', gr2.zone === 'graveyard' && g[1].chars(scout).toughness === 4, [gr2.zone]);
+    ({ t, g, toHand, put, lands, emptyHand } = mk3());
+    lands(g[0], 6); const heldTrick = toHand(g[0], 'Test Growth'); put(g[0], 'Test Ogre');
+    g[0].pilot.mainPhase(g[0]);
+    check('a combat trick is not cast in the main phase', heldTrick.zone === 'hand', heldTrick.zone);
+    // Pump in response to damage.
+    ({ t, g, toHand, put, lands, emptyHand } = mk3());
+    const tn = put(g[1], 'Test Titan'); lands(g[1], 1); emptyHand(g[1]); const gr3 = toHand(g[1], 'Test Growth');
+    const sh = g[0].you.library.find(c => c.def.name === 'Test Shock');
+    g[1].you.life = 40; tn.damage = 3;
+    for (const rec of sh.def.statics) FX.run(g[0], rec.a.effects, { src: sh, spell: true });
+    check('a pump spell answers damage that would kill', tn.zone === 'battlefield' && gr3.zone === 'graveyard', [tn.zone, gr3.zone]);
+    // Removal held for an attack.
+    ({ t, g, toHand, put, lands, emptyHand } = mk3());
+    const att = put(g[0], 'Test Titan'); lands(g[1], 2); emptyHand(g[1]); const sn = toHand(g[1], 'Test Snipe');
+    g[0].combat = { attackers: [att], index: 0 }; g[0].attackPlan = new Map([[att, g[0].opps[0]]]);
+    t.window('attack', g[0]);
+    check('removal held in hand kills a big attacker before blocks', att.zone === 'graveyard' && sn.zone === 'graveyard', [att.zone, sn.zone]);
+    ({ t, g, toHand, put, lands, emptyHand } = mk3());
+    const att2 = put(g[0], 'Test Ogre'); lands(g[2], 2); emptyHand(g[2]); const sn2 = toHand(g[2], 'Test Snipe');
+    g[0].combat = { attackers: [att2], index: 0 }; g[0].attackPlan = new Map([[att2, g[0].opps[0]]]);
+    t.window('attack', g[0]);
+    check('…but not by a player it is not attacking', att2.zone === 'battlefield' && sn2.zone === 'hand', [att2.zone, sn2.zone]);
+    g[0].combat = null;
+    t.window('end', g[0]);
+    check('at the end of that turn a player two seats on keeps it for something bigger', sn2.zone === 'hand', sn2.zone);
+    t.active = g[1]; t.window('end', g[1]);
+    check('the player who is next uses it at the end step', att2.zone === 'graveyard' && sn2.zone === 'graveyard', [att2.zone, sn2.zone]);
+    // Flash blocker.
+    ({ t, g, toHand, put, lands, emptyHand } = mk3());
+    const att3 = put(g[0], 'Test Ogre'); lands(g[1], 3); emptyHand(g[1]); const am = toHand(g[1], 'Test Ambusher');
+    g[0].combat = { attackers: [att3], index: 0 }; g[0].attackPlan = new Map([[att3, g[0].opps[0]]]);
+    t.window('attack', g[0]);
+    blocks = t.declareBlocks(g[0], [[att3, g[0].opps[0]]]);
+    check('a flash creature is cast as a surprise blocker', am.zone === 'battlefield' && blocks.has(att3) && blocks.get(att3).blockers[0] === am, [am.zone, blocks.size]);
+    // Rules that cross the table.
+    ({ t, g, toHand, put, lands, emptyHand } = mk3());
+    put(g[1], 'Test Prison'); const a1 = put(g[0], 'Test Ogre'), a2 = put(g[0], 'Test Titan'); lands(g[0], 2);
+    check('an attack tax is read from the defending player', t.attackTax(g[0], g[1]) === 2 && t.attackTax(g[0], g[2]) === 0 && t.attackTax(g[1], g[1]) === 0);
+    g[0].attackPlan = new Map([[a2, g[0].opps[0]], [a1, g[0].opps[0]]]);
+    const paid = t.payAttackTax(g[0], [a2, a1]);
+    check('…and paid per creature, until the mana runs out', paid.length === 1 && paid[0] === a2 && g[0].bf.filter(o => o.def.isLand && o.tapped).length === 2, [paid.length]);
+    ({ t, g, toHand, put, lands, emptyHand } = mk3());
+    put(g[0], 'Test Abolisher'); lands(g[0], 8); lands(g[1], 2);
+    const big3 = toHand(g[0], 'Test Titan'); emptyHand(g[1]); const c3 = toHand(g[1], 'Test Snipe');
+    check('"your opponents can\'t cast spells during your turn" stops them', g[1].castable(c3, 'hand') === null && !!g[0].castable(big3, 'hand'));
+    t.active = g[1];
+    check('…and only during that turn', !!g[1].castable(c3, 'hand'));
+    ({ t, g, toHand, put, lands, emptyHand } = mk3());
+    put(g[1], 'Test Levy'); lands(g[0], 6); lands(g[1], 6);
+    const bn = toHand(g[0], 'Test Banner'), bn1 = toHand(g[1], 'Test Banner'), og = toHand(g[0], 'Test Ogre');
+    check('a spell tax raises the opponents\' cost for the named types only', g[0].spellCost(bn, 'hand').generic === 5 && g[1].spellCost(bn1, 'hand').generic === 3 && g[0].spellCost(og, 'hand').generic === 2, [g[0].spellCost(bn, 'hand').generic, g[1].spellCost(bn1, 'hand').generic]);
+    ({ t, g, toHand, put, lands, emptyHand } = mk3());
+    const mineC = put(g[0], 'Test Ogre'), theirs = put(g[2], 'Test Ogre'); put(g[0], 'Test Banner');
+    check('"all creatures get +1/+1" reaches the other players\' creatures', g[0].chars(mineC).power === 4 && g[2].chars(theirs).power === 4 && g[1].chars(theirs).toughness === 4, [g[0].chars(mineC).power, g[2].chars(theirs).power]);
+    const weak = put(g[3], 'Test Scout');
+    put(g[0], 'Test Plague');
+    check('"creatures your opponents control get -1/-1" shrinks theirs, not yours', g[2].chars(theirs).power === 3 && g[0].chars(mineC).power === 4, [g[2].chars(theirs).power, g[0].chars(mineC).power]);
+    const weak2 = put(g[1], 'Test Scout');
+    check('…and a creature that entered at 1/1 under +1/+1 and -1/-1 lives', weak.zone === 'battlefield' && weak2.zone === 'battlefield', [weak.zone, weak2.zone]);
+    g[0].move(g[0].bf.find(o => o.def.name === 'Test Banner'), 'graveyard'); g[0].flush();
+    check('…until the +1/+1 goes away', weak.zone === 'gone' || weak.zone === 'graveyard', weak.zone);
+  }
+
   const four = [krenko, fixture('talrand-spellslinger'), fixture('sythis-enchantress'), krenko];
   const a = sim.simulatePod(four, { games: 24, seed: 3 }), b = sim.simulatePod(four, { games: 24, seed: 3 });
   check('pods are deterministic for a seed', JSON.stringify(a.decks.map(d => d.wins)) === JSON.stringify(b.decks.map(d => d.wins)));

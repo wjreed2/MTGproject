@@ -21,7 +21,7 @@ function interpretText(text) {
     return g.bf.some(x => x.attachedTo === o && (eq ? x.def.isEquipment : x.def.isAura));
   });
   eat(/\battached to (a|an|that) (creature|permanent)\b/g, (g, o) => !!o.attachedTo);
-  eat(/\b(an opponent controls|you don'?t control|that player controls|your opponents control|they control)\b/g, () => false);
+  eat(/\b(an opponent controls|you don'?t control|that player controls|your opponents control|they control)\b/g, (g, o) => (g.isForeign ? g.isForeign(o) : !!o.oppOwned));
   eat(/\bnon-?legendary\b/g, (g, o) => !o.def.isLegendary);
   eat(/\blegendary\b/g, (g, o) => o.def.isLegendary);
   eat(/\bnon-?land\b/g, (g, o) => !o.def.isLand);

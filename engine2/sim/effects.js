@@ -166,7 +166,7 @@ const OPS = {
         const cands = g.foreignBf().filter(o => g.isCreature(o) && F.matches(g, anyone, o, ctx.src) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && g.chars(o).toughness - o.damage <= n);
         hitList = g.pilot.chooseEnemyTargets(g, cands, (e.target && e.target.n_targets) || 1, 'damage');
         for (const o of hitList) g.note(`    ${n} damage to ${o.home.name}'s ${o.def.name}`);
-        hitList = hitList.filter(o => !T.protect(g, o, 'damage'));
+        hitList = hitList.filter(o => !T.protect(g, o, 'damage', n));
       }
       for (const o of hitList) { o.damage += n; }
       g.dirty(); g.sba(); if (T) T.settle();
@@ -448,6 +448,7 @@ const OPS = {
 
   search_library(g, e, ctx) {
     if (side(e, ctx, 'you') !== 'you') return false;
+    if (g.table && g.table.locked(g, 'no_search')) { g.note('    (cannot search: ' + g.table.locked(g, 'no_search')[0].o.def.name + ')'); return false; }
     const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null, all: null });
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null) return skip(g, ctx, 'search amount: ' + ((e.n && e.n.formula) || ''));
