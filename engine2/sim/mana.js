@@ -1,0 +1,110 @@
+'use strict';
+// engine2/sim — mana costs, produced mana, and the payment solver. Pure; no DOM, no DB.
+//
+// A mana UNIT is a string of the colours it can be spent as: 'R', 'C', 'WU' (either),
+// 'WUBRG' (any). Any unit pays generic. A PIP is the same shape from the cost side:
+// 'R' needs a unit containing R; 'WU' (hybrid) accepts either; 'C' needs colourless.
+// (parseCost follows the shape of the old js/engine/engine-mana.js parseMana.)
+
+const COLORS = ['W', 'U', 'B', 'R', 'G'];
+
+function parseCost(str) {
+  const cost = { generic: 0, pips: [], x: 0, life: 0, mv: 0, raw: str || '' };
+  for (const tok of String(str || '').match(/\{[^}]+\}/g) || []) {
+    const t = tok.slice(1, -1).toUpperCase();
+    if (/^\d+$/.test(t)) { cost.generic += +t; cost.mv += +t; }
+    else if (t === 'X') cost.x++;
+    else if (t === 'S') { cost.generic++; cost.mv++; }
+    else if (/^[WUBRGC]$/.test(t)) { cost.pips.push(t); cost.mv++; }
+    else if (/^[WUBRG]\/P$/.test(t)) { cost.life += 2; cost.mv++; }            // Phyrexian: paid with life
+    else if (/^[WUBRG]\/[WUBRG]$/.test(t)) { cost.pips.push(t[0] + t[2]); cost.mv++; }
+    else if (/^[WUBRG]\/[WUBRG]\/P$/.test(t)) { cost.life += 2; cost.mv++; }
+    else if (/^2\/[WUBRG]$/.test(t)) { cost.pips.push(t[2]); cost.mv += 2; }   // twobrid: paid as the colour
+    else if (/^C\/[WUBRG]$/.test(t)) { cost.pips.push('C' + t[2]); cost.mv++; }
+  }
+  return cost;
+}
+
+function cloneCost(c) { return { generic: c.generic, pips: c.pips.slice(), x: c.x, life: c.life, mv: c.mv, raw: c.raw }; }
+
+// What an add_mana effect produces, as units. `identity` is the commander's colour
+// identity string (e.g. 'R', 'WUB'); "any colour" is clamped to it — off-identity mana
+// is never needed by a legal deck.
+function parseProduced(mana, n, identity) {
+  const any = identity && identity.length ? identity : 'C';
+  const count = Math.max(0, Math.floor(n == null ? 1 : n));
+  const s = String(mana == null ? '' : mana).trim();
+  let unitsOnce;
+  if (!s || /any|chosen|identity|that color|one color/i.test(s)) unitsOnce = [any];
+  else {
+    const braced = (s.match(/\{([WUBRGCS])\}/gi) || []).map(t => t[1].toUpperCase());
+    let letters = braced.length ? braced : (/^[WUBRGC]+$/i.test(s) ? s.toUpperCase().split('') : []);
+    if (!letters.length && /^[WUBRGC](\s*(,|or|,\s*or)\s*[WUBRGC])+$/.test(s)) letters = s.match(/[WUBRGC]/g);
+    if (!letters.length) return null;                                            // unparseable — caller logs
+    const norm = letters.map(l => (l === 'S' ? 'C' : l));
+    unitsOnce = /\bor\b|,/i.test(s) ? [[...new Set(norm)].join('')] : norm;
+  }
+  const out = [];
+  for (let i = 0; i < count; i++) out.push(...unitsOnce);
+  return out;
+}
+
+const unitPays = (unit, pip) => { for (const c of pip) if (unit.includes(c)) return true; return false; };
+// Narrow units first, so flexible mana is kept for later pips.
+const flex = u => (u === 'C' ? 0 : u.length);
+
+/**
+ * Plan a payment. `pool` is floating units; `sources` is [{ id, units, oneShot }] of
+ * untapped mana sources (tapping one yields ALL its units). Returns null if unpayable,
+ * else { tap: [source ids], poolAfter: [units left floating] }.
+ */
+function planPayment(cost, pool, sources) {
+  const need = cost.generic + cost.pips.length;
+  let have = pool.length;
+  for (const s of sources) have += s.units.length;
+  if (have < need) return null;
+
+  // Flat unit list: pool first, then sources ordered so cheap/narrow ones are used first.
+  const order = sources.slice().sort((a, b) =>
+    (a.oneShot ? 1 : 0) - (b.oneShot ? 1 : 0) ||
+    Math.max(...a.units.map(flex), 0) - Math.max(...b.units.map(flex), 0) ||
+    a.units.length - b.units.length);
+  const units = [];
+  pool.forEach(u => units.push({ u, src: null }));
+  for (const s of order) for (const u of s.units) units.push({ u, src: s });
+
+  // Coloured pips: bipartite matching (Kuhn), most-constrained pips first.
+  const pips = cost.pips.slice().sort((a, b) => a.length - b.length);
+  const owner = new Array(units.length).fill(-1);
+  const tryPip = (p, seen) => {
+    for (let i = 0; i < units.length; i++) {
+      if (seen[i] || !unitPays(units[i].u, pips[p])) continue;
+      seen[i] = true;
+      if (owner[i] === -1 || tryPip(owner[i], seen)) { owner[i] = p; return true; }
+    }
+    return false;
+  };
+  for (let p = 0; p < pips.length; p++) if (!tryPip(p, new Array(units.length).fill(false))) return null;
+
+  // Generic: floating mana, then leftovers of already-tapped sources, then colourless, then narrow.
+  const used = new Set();
+  owner.forEach((p, i) => { if (p !== -1 && units[i].src) used.add(units[i].src); });
+  const spent = owner.map(p => p !== -1);
+  let generic = cost.generic;
+  const take = pred => { for (let i = 0; i < units.length && generic > 0; i++) {
+    if (spent[i] || !pred(units[i])) continue; spent[i] = true; generic--; if (units[i].src) used.add(units[i].src); } };
+  take(x => !x.src);
+  take(x => used.has(x.src));
+  // Prefer sources that leave no waste: a 2-unit source only when 2+ generic remain.
+  for (const s of order) { if (generic <= 0) break; if (used.has(s) || s.oneShot) continue;
+    if (s.units.length <= generic && s.units.every(u => u === 'C')) take(x => x.src === s); }
+  for (const s of order) { if (generic <= 0) break; if (used.has(s)) continue; if (s.units.length <= generic) take(x => x.src === s); }
+  take(() => true);
+  if (generic > 0) return null;
+
+  const poolAfter = [];
+  units.forEach((x, i) => { if (!spent[i] && (!x.src || used.has(x.src))) poolAfter.push(x.u); });
+  return { tap: [...used].map(s => s.id), poolAfter };
+}
+
+module.exports = { COLORS, parseCost, cloneCost, parseProduced, planPayment, unitPays };

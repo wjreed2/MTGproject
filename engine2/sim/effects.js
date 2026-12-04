@@ -1,0 +1,538 @@
+'use strict';
+// engine2/sim — effect executors: one function per IR effect op (docs/engine2-ir-spec.md §4),
+// in goldfish form. Opponents have life, poison and a library count but no board, so an
+// effect aimed at an opposing permanent or spell has nothing to hit and does nothing.
+// An op that is not modelled, or whose quantity/condition cannot be read, is skipped and
+// logged against the card — never approximated in the deck's favour.
+
+const F = require('./filter');
+const { parseProduced } = require('./mana');
+const { tokenDef } = require('./cards');
+
+const MAX_TOKENS_PER_EFFECT = 1000, MAX_REPEAT = 200;
+const FROM_REVEALED = /\bof them\b|\bfrom among\b|revealed this way|\bthose cards\b|\bone of those\b|\bthe rest\b/i;
+
+const cardName = ctx => (ctx.src ? ctx.src.def.name : '(unknown)');
+const skip = (g, ctx, why) => { g.skip(cardName(ctx), why); return false; };
+
+/** Who an effect points at: 'you' | 'opps' | 'opp1' | 'all' | 'none'. */
+function side(e, ctx, dflt) {
+  const w = e.target && e.target.who;
+  switch (w) {
+    case 'you': return 'you';
+    case 'each_player': return 'all';
+    case 'each_opponent': return 'opps';
+    case 'target_opponent': return 'opp1';
+    case 'target_player': return dflt === 'you' ? 'you' : 'opp1';
+    case 'controller': case 'owner': return ctx.phantom ? 'none' : 'you';
+    default: return dflt;
+  }
+}
+function oppsFor(g, s) { return s === 'opps' || s === 'all' ? g.livingOpps() : s === 'opp1' ? [g.focusOpp()].filter(Boolean) : []; }
+
+// A single-target op against something only an opponent could own.
+const PHANTOM_OPS = new Set(['destroy', 'exile', 'bounce', 'tuck', 'counter_spell', 'fight', 'gain_control', 'tap']);
+function isPhantom(e) {
+  if (!PHANTOM_OPS.has(e.op)) return false;
+  const f = e.target && e.target.object;
+  if (e.op === 'counter_spell' || e.op === 'fight' || e.op === 'gain_control') return true;
+  if (e.zone_from && e.zone_from !== 'battlefield') return false;
+  if (!f) return false;
+  return !f.all && !f.or_self && f.controller !== 'you' && (e.target.who === 'any' || e.target.who == null) && f.zone !== 'library' && f.zone !== 'graveyard' && f.zone !== 'hand';
+}
+
+function ownTargets(g, e, ctx, opts) {
+  const f = e.target && e.target.object;
+  const who = e.target && e.target.who;
+  const creatureOnly = !opts || opts.creatures !== false;
+  const pool = () => g.bf.filter(o => (!creatureOnly || g.isCreature(o)));
+  if (f && f.controller === 'opp') return [];
+  if (f && f.all) return pool().filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj));
+  const bare = !f || (f.or_self && !f.types && !f.sub && !f.text);
+  if (bare) {
+    // "it gets…" — the object the trigger is about, else the source itself.
+    if (!f && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && ctx.evt.obj !== ctx.src && (!creatureOnly || g.isCreature(ctx.evt.obj))
+        && /\b(it|that creature|that permanent)\b/i.test(e.text || ctx.parentText || '')) return [ctx.evt.obj];
+    if (f || who === 'you' || who == null) return ctx.src && ctx.src.zone === 'battlefield' && (!creatureOnly || g.isCreature(ctx.src)) ? [ctx.src] : [];
+  }
+  if (f && /\b(equipped|enchanted) (creature|permanent)\b/i.test(f.text || '')) return ctx.src && ctx.src.attachedTo ? [ctx.src.attachedTo] : [];
+  const cands = pool().filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj));
+  if (!cands.length) return [];
+  const n = (e.target && e.target.n_targets) || 1;
+  return g.pilot.chooseCreatures(g, cands, n, e.op, ctx);
+}
+
+const untilOf = e => (e.duration === 'permanent' || e.duration === 'while_condition' ? 'permanent' : e.duration === 'until_your_next_turn' ? 'next_turn' : 'eot');
+
+const OPS = {
+  draw(g, e, ctx) {
+    const s = side(e, ctx, 'you');
+    const text = e.text || '';
+    if (ctx.revealed && (e.zone_from === 'library' || FROM_REVEALED.test(text))) {
+      let cands = ctx.revealed.filter(o => o.zone === 'library');
+      let n;
+      if (e.n && e.n.kind === 'count') { cands = cands.filter(o => F.matches(g, Object.assign({}, e.n.of, { zone: null }), o, ctx.src)); n = cands.length; }
+      else { n = F.quantity(g, e.n, ctx, 1); if (n == null) { n = Math.floor(cands.length / 2); g.skip(cardName(ctx), 'pile choice approximated (kept the better half): ' + text.slice(0, 60)); } }
+      const picked = g.pilot.chooseCards(g, cands, Math.min(n, cands.length), 'hand');
+      for (const o of picked) g.move(o, 'hand');
+      ctx.last = picked;
+      ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
+      return picked.length > 0;
+    }
+    const n = F.quantity(g, e.n, ctx, 1);
+    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'draw amount: ' + ((e.n && e.n.formula) || text));
+    // An optional draw is declined rather than decking yourself.
+    if ((s === 'you' || s === 'all') && /\bmay\b/i.test(text + ' ' + ((e.condition && e.condition.text) || '') + ' ' + (ctx.abilityText || '')) && g.you.library.length <= n + 3) return false;
+    if (s === 'you' || s === 'all') g.draw(n);
+    for (const o of oppsFor(g, s)) { o.library -= n; }
+    return n > 0 && s !== 'none';
+  },
+  discard(g, e, ctx) {
+    const s = side(e, ctx, 'you');
+    if (s !== 'you' && s !== 'all') return false;
+    let n = F.quantity(g, e.n, ctx, 1);
+    if (n == null) { if (/hand/i.test((e.n && e.n.formula) || e.text || '')) n = g.you.hand.length; else return skip(g, ctx, 'discard amount: ' + ((e.n && e.n.formula) || e.text || '')); }
+    n = Math.min(n, g.you.hand.length);
+    for (const o of g.pilot.chooseDiscard(g, n)) g.discard(o);
+    return n > 0;
+  },
+  mill(g, e, ctx) {
+    const s = side(e, ctx, 'you');
+    if (ctx.revealed && FROM_REVEALED.test(e.text || '') || (ctx.revealed && e.n && e.n.kind === 'variable')) {
+      const rest = ctx.revealed.filter(o => o.zone === 'library');
+      for (const o of rest) g.move(o, 'graveyard');
+      ctx.revealed = null;
+      return rest.length > 0;
+    }
+    const n = F.quantity(g, e.n, ctx, 1);
+    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'mill amount: ' + ((e.n && e.n.formula) || e.text || ''));
+    if (s === 'you' || s === 'all') g.mill(n);
+    for (const o of oppsFor(g, s)) { o.library -= n; g.checkOpp(o); }
+    return n > 0;
+  },
+  damage(g, e, ctx) {
+    const n = F.quantity(g, e.n, ctx, 1);
+    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'damage amount: ' + ((e.n && e.n.formula) || e.text || ''));
+    const f = e.target && e.target.object, who = e.target && e.target.who;
+    const text = ((f && f.text) || '') + ' ' + (e.text || '');
+    const hit = opps => { for (const o of opps) g.damageOpp(o, n, { src: ctx.src }); };
+    if (who === 'each_opponent') hit(g.livingOpps());
+    else if (who === 'each_player') { hit(g.livingOpps()); g.loseLife(n); }
+    else if (who === 'you' && !f) g.loseLife(n);
+    else if (who === 'target_opponent' || who === 'target_player') hit([g.focusOpp()].filter(Boolean));
+    else if (f && (f.types || []).some(t => /creature|planeswalker|permanent|battle/i.test(t)) && !/\bplayer\b|any target/i.test(text)) {
+      if (!f.all || f.controller === 'opp') return false;                       // nothing of the opponents' to hit
+      for (const o of g.bf.filter(o => F.matches(g, f, o, ctx.src))) { o.damage += n; }
+      g.dirty(); g.sba();
+      return true;
+    } else hit([g.focusOpp()].filter(Boolean));
+    return n > 0;
+  },
+  gain_life(g, e, ctx) {
+    const n = F.quantity(g, e.n, ctx, 1);
+    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
+    const s = side(e, ctx, 'you');
+    if (s === 'you' || s === 'all') g.gainLife(n);
+    return n > 0;
+  },
+  lose_life(g, e, ctx) {
+    const n = F.quantity(g, e.n, ctx, 1);
+    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
+    const s = side(e, ctx, 'opp1');
+    if (s === 'you' || s === 'all') g.loseLife(n);
+    for (const o of oppsFor(g, s)) g.loseLifeOpp(o, n);
+    return n > 0;
+  },
+  drain(g, e, ctx) {
+    const n = F.quantity(g, e.n, ctx, 1);
+    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'drain amount: ' + ((e.n && e.n.formula) || e.text || ''));
+    const s = side(e, ctx, 'opp1');
+    const targets = oppsFor(g, s === 'you' ? 'opp1' : s);
+    for (const o of targets) g.loseLifeOpp(o, n);
+    g.gainLife(/for each|that much|equal to the (life|total)/i.test(e.text || '') ? n * targets.length : n);
+    return n > 0;
+  },
+
+  // ── removal family: only your own board exists ────────────────────────────
+  destroy(g, e, ctx) { return removal(g, e, ctx, o => g.destroy(o)); },
+  bounce(g, e, ctx) { return removal(g, e, ctx, o => g.move(o, 'hand')); },
+  exile(g, e, ctx) {
+    const f = e.target && e.target.object;
+    const from = e.zone_from || (f && f.zone);
+    if (from === 'stack' || (f && f.named && ctx.spell && f.named.toLowerCase() === cardName(ctx).toLowerCase())) { ctx.selfExile = true; return true; }
+    if (from === 'library') {
+      if (side(e, ctx, 'you') !== 'you' || (e.target && e.target.who === 'any') || /that player|opponent|their/i.test(e.text || '')) return false;
+      const n = F.quantity(g, e.n, ctx, 1);
+      if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'exile amount');
+      ctx.last = [];
+      for (let i = 0; i < n; i++) { const c = g.you.library[0]; if (!c) break; g.move(c, 'exile'); ctx.last.push(c); }
+      return ctx.last.length > 0;
+    }
+    if (from === 'graveyard' || from === 'hand') {
+      if (f && (f.controller === 'opp' || /opponent|target player/i.test((f.text || '') + (e.text || '')))) return false;
+      return skip(g, ctx, 'exile from your ' + from);
+    }
+    return removal(g, e, ctx, o => g.move(o, 'exile'));
+  },
+  tuck(g, e, ctx) {
+    const f = e.target && e.target.object;
+    const from = e.zone_from || (f && f.zone);
+    if (ctx.revealed && (from === 'library' || FROM_REVEALED.test(e.text || '') || (e.n && e.n.kind === 'variable'))) {
+      const rest = ctx.revealed.filter(o => o.zone === 'library');
+      const top = e.library_position === 'top';
+      for (const o of rest) g.move(o, 'library', { bottom: !top });
+      ctx.revealed = null;
+      return true;
+    }
+    if (from === 'hand') {
+      const n = Math.min(F.quantity(g, e.n, ctx, 1) || 0, g.you.hand.length);
+      for (const o of g.pilot.chooseDiscard(g, n)) g.move(o, 'library', { bottom: e.library_position === 'bottom' });
+      return n > 0;
+    }
+    if (from === 'library') return false;
+    if (from === 'graveyard') return skip(g, ctx, 'shuffle cards from graveyard into library');
+    return removal(g, e, ctx, o => g.move(o, 'library', { bottom: true }));
+  },
+  sacrifice_forced(g, e, ctx) {
+    const s = side(e, ctx, 'opp1');
+    if (s !== 'you' && s !== 'all') return false;
+    const f = e.target && e.target.object;
+    // "Sacrifice it at the beginning of the next end step" — the thing this ability just made.
+    if (ctx.last && ctx.last.length && /\b(it|them|that token|those tokens|the token)\b/i.test(e.text || '')) {
+      const victims = ctx.last.slice();
+      if (/end step|end of turn/i.test(e.text || '') || e.duration === 'eot') g.endStep.push(() => { for (const o of victims) g.sacrifice(o); });
+      else for (const o of victims) g.sacrifice(o);
+      return true;
+    }
+    if (!f || (f.or_self && !f.types && !f.sub)) return ctx.src ? g.sacrifice(ctx.src) : false;
+    const n = F.quantity(g, e.n, ctx, 1);
+    if (n == null) return skip(g, ctx, 'sacrifice amount');
+    const cands = F.select(g, f, ctx.src);
+    const picks = f.all ? cands : g.pilot.chooseSacrifice(g, cands, Math.min(n, cands.length), ctx.src);
+    for (const o of picks) g.sacrifice(o);
+    return picks.length > 0;
+  },
+  counter_spell() { return false; },
+  fight() { return false; },
+  gain_control(g, e, ctx) { return skip(g, ctx, 'gain control (no opposing permanents in a goldfish)'); },
+
+  tap(g, e, ctx) {
+    const f = e.target && e.target.object;
+    if (!f || (f.or_self && !f.types)) { if (ctx.src && ctx.src.zone === 'battlefield') { ctx.src.tapped = true; g.dirty(); return true; } }
+    return false;
+  },
+  untap(g, e, ctx) {
+    const f = e.target && e.target.object;
+    if (f && f.controller === 'opp') return false;
+    let cands;
+    if (!f || (f.or_self && !f.types && !f.sub && !f.text)) cands = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : [];
+    else if (/\b(equipped|enchanted) (creature|permanent|land)\b/i.test(f.text || '')) cands = ctx.src && ctx.src.attachedTo ? [ctx.src.attachedTo] : [];
+    else cands = g.bf.filter(o => o.tapped && F.matches(g, f, o, ctx.src));
+    cands = cands.filter(o => o.tapped);
+    if (!cands.length) return false;
+    let n = f && f.all ? cands.length : (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
+    const picks = g.pilot.chooseUntap(g, cands, Math.min(n, cands.length));
+    for (const o of picks) o.tapped = false;
+    g.dirty();
+    return picks.length > 0;
+  },
+
+  create_token(g, e, ctx) {
+    if (!e.token) return skip(g, ctx, 'token with no description');
+    if (side(e, ctx, 'you') !== 'you') return false;
+    let n = F.quantity(g, e.n, ctx, 1);
+    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'token count: ' + ((e.n && e.n.formula) || e.text || ''));
+    if (n > MAX_TOKENS_PER_EFFECT) { n = MAX_TOKENS_PER_EFFECT; g.skip(cardName(ctx), 'token count capped at ' + MAX_TOKENS_PER_EFFECT); }
+    const def = tokenDef(e.token);
+    const attacking = /tapped and attacking/i.test(e.text || ctx.parentText || '') && g.combat;
+    ctx.last = [];
+    if (n > 0) g.note(`    create ${n > 1 ? n + '× ' : ''}${def.name}${def.hasPT ? ` ${def.basePower}/${def.baseToughness}` : ''} token${n > 1 ? 's' : ''}`);
+    for (let i = 0; i < n; i++) {
+      const o = g.createToken(def, { tapped: !!attacking });
+      if (!o) { g.skip(cardName(ctx), 'permanent cap reached'); break; }
+      if (attacking && o.zone === 'battlefield') { o.attacking = true; g.combat.attackers.push(o); }
+      ctx.last.push(o);
+    }
+    return n > 0;
+  },
+  copy_permanent(g, e, ctx) {
+    const f = Object.assign({}, e.target && e.target.object);
+    const cands = g.bf.filter(o => F.matches(g, f, o, ctx.src) && !o.def.isLand);
+    if (!cands.length) return false;
+    const n = F.quantity(g, e.n, ctx, 1) || 1;
+    const [orig] = g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx);
+    if (!orig) return false;
+    ctx.last = [];
+    for (let i = 0; i < Math.min(n, 20); i++) {
+      const o = g.createToken(orig.def, {});
+      if (!o) break;
+      ctx.last.push(o);
+    }
+    g.note(`    create a token copy of ${orig.def.name}`);
+    return ctx.last.length > 0;
+  },
+
+  pump(g, e, ctx) {
+    let p, t;
+    if (e.pump) { let k = 1; if (e.n) { k = F.quantity(g, e.n, ctx, 1); if (k == null || !Number.isFinite(k)) return skip(g, ctx, 'pump amount: ' + ((e.n && e.n.formula) || e.text || '')); } p = e.pump.p * k; t = e.pump.t * k; }
+    else { const x = F.quantity(g, e.n, ctx, null); if (x == null || !Number.isFinite(x)) return skip(g, ctx, 'pump amount: ' + ((e.n && e.n.formula) || e.text || '')); p = t = x; }
+    const targets = ownTargets(g, e, ctx);
+    for (const o of targets) g.addMod(o, { p, t, until: untilOf(e) });
+    return targets.length > 0;
+  },
+  grant_keyword(g, e, ctx) {
+    if (!e.keyword) return false;
+    const kw = String(e.keyword).toLowerCase();
+    // "That token gains haste" — the thing this ability just made.
+    const targets = ctx.last && ctx.last.length && /\b(it|that token|those tokens|the token|except it)\b/i.test(e.text || '') ? ctx.last.filter(o => o.zone === 'battlefield') : ownTargets(g, e, ctx);
+    for (const o of targets) g.addMod(o, { kw, until: untilOf(e) });
+    return targets.length > 0;
+  },
+  put_counter(g, e, ctx) {
+    const kind = e.counter_kind || '+1/+1';
+    const n = F.quantity(g, e.n, ctx, 1);
+    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
+    if (/poison/i.test(kind)) { for (const o of oppsFor(g, side(e, ctx, 'opp1'))) { o.poison += n; g.checkOpp(o); } return true; }
+    const isPT = kind === '+1/+1' || kind === '-1/-1';
+    const targets = ownTargets(g, e, ctx, { creatures: isPT });
+    for (const o of targets) g.addCounter(o, kind, n);
+    if (isPT) g.sba();
+    return targets.length > 0;
+  },
+  remove_counter(g, e, ctx) {
+    const kind = e.counter_kind || '+1/+1';
+    const n = F.quantity(g, e.n, ctx, 1) || 1;
+    const targets = ownTargets(g, e, ctx, { creatures: false }).filter(o => o.counters && o.counters[kind] > 0);
+    for (const o of targets) g.addCounter(o, kind, -Math.min(n, o.counters[kind]));
+    return targets.length > 0;
+  },
+  proliferate(g) {
+    for (const o of g.bf) if (o.counters) for (const k of Object.keys(o.counters)) if (o.counters[k] > 0 && k !== '-1/-1') g.addCounter(o, k, 1);
+    for (const o of g.livingOpps()) if (o.poison > 0) { o.poison++; g.checkOpp(o); }
+    return true;
+  },
+  add_mana(g, e, ctx) {
+    const n = F.quantity(g, e.n, ctx, 1);
+    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'mana amount: ' + ((e.n && e.n.formula) || e.text || ''));
+    const units = parseProduced(e.mana, n, g.identity);
+    if (!units) return skip(g, ctx, 'mana type: ' + e.mana);
+    g.you.pool.push(...units); g.dirty();
+    return units.length > 0;
+  },
+
+  search_library(g, e, ctx) {
+    if (side(e, ctx, 'you') !== 'you') return false;
+    const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null, all: null });
+    let n = F.quantity(g, e.n, ctx, 1);
+    if (n == null) return skip(g, ctx, 'search amount: ' + ((e.n && e.n.formula) || ''));
+    if (!Number.isFinite(n)) n = 3;
+    const cands = g.you.library.filter(o => F.matches(g, f, o, ctx.src));
+    const to = e.zone_to || 'hand';
+    const picks = g.pilot.chooseCards(g, cands, Math.min(n, cands.length), to);
+    const top = to === 'library';
+    if (!top) for (const o of picks) g.move(o, to === 'battlefield' ? 'battlefield' : to === 'graveyard' ? 'graveyard' : 'hand', { tapped: /\btapped\b/i.test(e.text || '') });
+    g.shuffle(g.you.library);
+    if (top) for (const o of picks.slice().reverse()) { g.move(o, 'hand'); g.move(o, 'library'); }
+    ctx.last = picks;
+    if (picks.length) g.note(`    search: ${picks.map(o => o.def.name).join(', ')} → ${to}`);
+    return picks.length > 0;
+  },
+  reveal(g, e, ctx) { return peek(g, e, ctx); },
+  look_at(g, e, ctx) { return peek(g, e, ctx); },
+  scry(g, e, ctx) { return scryLike(g, e, ctx, 'library'); },
+  surveil(g, e, ctx) { return scryLike(g, e, ctx, 'graveyard'); },
+  return_from_gy(g, e, ctx) { return fromGraveyard(g, e, ctx, e.zone_to || 'hand'); },
+  reanimate(g, e, ctx) { return fromGraveyard(g, e, ctx, 'battlefield'); },
+
+  attach(g, e, ctx) {
+    const src = ctx.src;
+    if (!src || src.zone !== 'battlefield') return false;
+    const f = e.target && e.target.object;
+    const cands = g.bf.filter(o => g.isCreature(o) && o !== src && F.matches(g, f, o, src));
+    const [host] = g.pilot.chooseCreatures(g, cands, 1, 'attach', ctx);
+    if (!host) return false;
+    src.attachedTo = host; g.dirty();
+    g.note(`    attach ${src.def.name} to ${host.def.name}`);
+    return true;
+  },
+  play_from_zone(g, e, ctx) {
+    const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null });
+    const from = e.zone_from, to = e.zone_to;
+    if (side(e, ctx, 'you') !== 'you') return false;
+    if (from === 'hand' && to === 'battlefield') {
+      const cands = g.you.hand.filter(o => o.def.isPermanent && F.matches(g, f, o, ctx.src) && !(o.def.isLegendary && g.bf.some(b => b.def.name === o.def.name)));
+      const [pick] = g.pilot.chooseCards(g, cands, 1, 'battlefield');
+      if (!pick) return false;
+      g.note(`    put ${pick.def.name} onto the battlefield`);
+      g.move(pick, 'battlefield');
+      return true;
+    }
+    if (from === 'library' && to === 'battlefield' && ctx.revealed) {
+      const ff = e.n && e.n.kind === 'count' ? Object.assign({}, e.n.of, { zone: null, controller: null }) : f;
+      const picks = ctx.revealed.filter(o => o.zone === 'library' && o.def.isPermanent && F.matches(g, ff, o, ctx.src));
+      for (const o of picks) g.move(o, 'battlefield');
+      ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
+      if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
+      return picks.length > 0;
+    }
+    if (from === 'exile' && ctx.last && ctx.last.length) {
+      const until = e.duration === 'until_your_next_turn' ? g.turnSeq + 1 : g.turnSeq;
+      for (const o of ctx.last) if (o.zone === 'exile') o.playableUntil = until;
+      return true;
+    }
+    return skip(g, ctx, 'play/cast permission: ' + (e.text || `${from || '?'} → ${to || '?'}`).slice(0, 80));
+  },
+  extra_turn(g, e, ctx) {
+    if (side(e, ctx, 'you') !== 'you') return false;
+    const n = F.quantity(g, e.n, ctx, 1);
+    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'extra turn/step count: ' + ((e.n && e.n.formula) || e.text || ''));
+    const text = e.text || '';
+    // "Additional upkeep steps" (Obeka) are encoded with this op: run the upkeeps, not turns.
+    if (/upkeep step/i.test(text)) { for (let i = 0; i < Math.min(n, 60); i++) g.emit('upkeep'); return n > 0; }
+    if (/\b(step|phase)s?\b/i.test(text) && !/\bturns?\b/i.test(text)) return skip(g, ctx, 'extra step/phase: ' + text.slice(0, 80));
+    g.you.extraTurns += Math.min(n, 5);
+    return n > 0;
+  },
+  extra_combat(g) { if (g.phase !== 'combat' && g.phase !== 'main1') return false; g.extraCombats++; return true; },
+  win_game(g, e, ctx) { if (side(e, ctx, 'you') !== 'you') return false; g.win(cardName(ctx) + ' wins the game'); return true; },
+  lose_game(g, e, ctx) {
+    const s = side(e, ctx, 'opp1');
+    if (s === 'you' || s === 'all') return skip(g, ctx, '"you lose the game" clause ignored');
+    for (const o of oppsFor(g, s)) { o.life = 0; g.checkOpp(o); }
+    return true;
+  },
+
+  modal(g, e, ctx) {
+    if (!e.modes || !e.modes.options) return false;
+    const picks = g.pilot.chooseModes(g, e, ctx);
+    let did = false;
+    for (const i of picks) did = run(g, e.modes.options[i], ctx) || did;
+    return did;
+  },
+  branch(g, e, ctx) { ctx.parentText = e.text || ctx.parentText; return run(g, e.sub || [], ctx); },
+  repeat_for_each(g, e, ctx) {
+    let n = F.quantity(g, e.n, ctx, 1);
+    if (n == null) return skip(g, ctx, 'repeat count: ' + ((e.n && e.n.formula) || e.text || ''));
+    n = Math.min(n, MAX_REPEAT);
+    ctx.parentText = e.text || ctx.parentText;
+    let did = false;
+    for (let i = 0; i < n && !g.over; i++) did = run(g, e.sub || [], ctx) || did;
+    return did;
+  },
+
+  // Resolving these changes nothing a goldfish can observe.
+  restriction() { return false; }, cost_reduction() { return false; }, cost_increase() { return false; }, cant_lose() { return false; },
+};
+
+function removal(g, e, ctx, act) {
+  const f = e.target && e.target.object;
+  if (e.zone_from && e.zone_from !== 'battlefield') return false;
+  if (!f) return false;
+  if (f.or_self && !f.types && !f.sub) { if (ctx.src && ctx.src.zone === 'battlefield') { act(ctx.src); return true; } return false; }
+  if (f.controller === 'opp' || /opponent|you don'?t control/i.test(f.text || '')) return false;
+  if (f.all) {                                                              // a sweeper hits your own board too
+    const victims = g.bf.filter(o => F.matches(g, f, o, ctx.src));
+    for (const o of victims) act(o);
+    g.sba();
+    return victims.length > 0;
+  }
+  if (f.controller === 'you') return skip(g, ctx, e.op + ' aimed at your own permanent (blink / self-bounce)');
+  return false;                                                             // single target: nothing of the opponents' to hit
+}
+
+function peek(g, e, ctx) {
+  const f = e.target && e.target.object;
+  const lib = e.zone_from === 'library' || (f && f.zone === 'library') || /top .* of your library/i.test(e.text || '');
+  if (!lib || side(e, ctx, 'you') !== 'you') return false;
+  const n = F.quantity(g, e.n, ctx, null);
+  if (n == null || !Number.isFinite(n)) return false;
+  ctx.revealed = g.you.library.slice(0, n);
+  return true;
+}
+
+function scryLike(g, e, ctx, away) {
+  if (side(e, ctx, 'you') !== 'you') return false;
+  const n = F.quantity(g, e.n, ctx, 1);
+  if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'scry amount');
+  for (const o of g.you.library.slice(0, n)) {
+    if (g.pilot.keepOnTop(g, o)) continue;
+    if (away === 'graveyard') g.move(o, 'graveyard'); else { g.move(o, 'hand'); g.move(o, 'library', { bottom: true }); }
+  }
+  g.emit('scry_or_surveil');
+  return true;
+}
+
+function fromGraveyard(g, e, ctx, to) {
+  const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null });
+  if (e.target && e.target.object && e.target.object.controller === 'opp') return false;
+  if (f.or_self && !f.types && !f.sub && !f.text) {                          // "return this card"
+    if (ctx.src && ctx.src.zone === 'graveyard') { g.move(ctx.src, to === 'library' ? 'library' : to); return true; }
+    return false;
+  }
+  if (to === 'battlefield' && !(f.types && f.types.length) && !f.sub) f.types = ['creature'];
+  const cands = g.you.graveyard.filter(o => o !== ctx.src && (to !== 'battlefield' || o.def.isPermanent) && F.matches(g, f, o, ctx.src));
+  let n = (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
+  if (e.target && e.target.object && e.target.object.all) n = cands.length;
+  if (!Number.isFinite(n)) n = cands.length;
+  const picks = g.pilot.chooseCards(g, cands, Math.min(n, cands.length), to);
+  for (const o of picks) g.move(o, to === 'library' ? 'library' : to === 'battlefield' ? 'battlefield' : 'hand');
+  if (picks.length) g.note(`    return ${picks.map(o => o.def.name).join(', ')} → ${to}`);
+  return picks.length > 0;
+}
+
+/** Run an effect list. Returns true if anything happened. */
+function run(g, list, ctx) {
+  let any = false;
+  if (ctx.phantom == null) ctx.phantom = (list || []).some(isPhantom);
+  for (const e of list || []) {
+    if (g.over) break;
+    if (e.condition) {
+      const r = F.condition(g, e.condition, ctx);
+      if (r === null) { g.skip(cardName(ctx), 'condition: ' + e.condition.text); ctx.prevDid = false; continue; }
+      if (!r) { ctx.prevDid = false; continue; }
+    }
+    const fn = OPS[e.op];
+    let did = false;
+    if (!fn) g.skip(cardName(ctx), `${e.op} not modelled` + (e.text ? ': ' + e.text.slice(0, 80) : ''));
+    else did = !!fn(g, e, ctx);
+    ctx.prevDid = did;
+    any = any || did;
+  }
+  return any;
+}
+
+/**
+ * Rough "is this worth doing in a goldfish" score for an effect list — used by the pilot
+ * to pick modes and decide whether an ability or spell is worth its cost. 0 = does nothing
+ * observable here (interaction, hate, protection).
+ */
+function estimate(g, list, ctx) {
+  let v = 0;
+  for (const e of list || []) {
+    const s = side(e, ctx || {}, null);
+    switch (e.op) {
+      case 'create_token': if (s !== 'opps' && s !== 'opp1' && !(ctx && ctx.phantomList)) v += 3; break;
+      case 'copy_permanent': v += 3; break;
+      case 'draw': if (s == null || s === 'you' || s === 'all') v += 2; break;
+      case 'search_library': case 'reanimate': case 'return_from_gy': v += 3; break;
+      case 'damage': { const f = e.target && e.target.object; const w = e.target && e.target.who;
+        if (f && f.all && f.controller !== 'opp' && (f.types || []).includes('creature')) v -= 50;      // sweeper: wrecks your own board
+        else if (w === 'each_opponent' || w === 'target_opponent' || w === 'target_player' || !f || /player|any target/i.test((f.text || '') + (e.text || '')) || !(f.types || []).length) v += 1.5; break; }
+      case 'destroy': case 'exile': case 'bounce': case 'tuck': case 'sacrifice_forced': { const f = e.target && e.target.object;
+        if (f && f.all && f.controller !== 'opp' && !f.zone && (!e.zone_from || e.zone_from === 'battlefield')) v -= 50; break; }
+      case 'lose_life': case 'drain': if (s !== 'you') v += 1.5; break;
+      case 'grant_keyword': if (/^(haste|double strike|infect)$/i.test(e.keyword || '')) v += 1; break;
+      case 'pump': case 'put_counter': case 'extra_combat': v += 1; break;
+      case 'add_mana': case 'untap': case 'play_from_zone': case 'proliferate': v += 1; break;
+      case 'extra_turn': v += 6; break;
+      case 'win_game': v += 100; break;
+      case 'scry': case 'surveil': case 'gain_life': case 'mill': case 'attach': v += 0.25; break;
+      case 'modal': v += Math.max(0, ...((e.modes && e.modes.options) || []).map(o => estimate(g, o, ctx))); break;
+      case 'branch': case 'repeat_for_each': v += estimate(g, e.sub, ctx); break;
+      default: break;
+    }
+  }
+  return v;
+}
+
+module.exports = { run, estimate, isPhantom, OPS };

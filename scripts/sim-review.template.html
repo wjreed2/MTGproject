@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Goldfish Sim Review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout: deck list on the left, one deck's numbers + three readable games on the right. */
+  --bg: #f4f5f2; --panel: #ffffff; --ink: #1c2422; --muted: #5d6b67; --line: #d9ded9;
+  --accent: #0f6b5c; --accent-soft: #dcefe9;
+  --good: #1f7a3f; --warn: #a15c00; --bad: #a3271f; --warn-soft: #fbefd9;
+  --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #121716; --panel: #1a211f; --ink: #e6ece9; --muted: #98a6a1; --line: #2c3633;
+    --accent: #5fc9b3; --accent-soft: #1d3530;
+    --good: #6fce8c; --warn: #e3a94f; --bad: #f08a80; --warn-soft: #33290f;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121716; --panel: #1a211f; --ink: #e6ece9; --muted: #98a6a1; --line: #2c3633;
+  --accent: #5fc9b3; --accent-soft: #1d3530;
+  --good: #6fce8c; --warn: #e3a94f; --bad: #f08a80; --warn-soft: #33290f;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--body); }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; }
+h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 20px; font-weight: 700; }
+h3 { font-size: 13px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-family: var(--body); }
+p { margin: 0; }
+.num { font-variant-numeric: tabular-nums; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 24px 16px 64px; display: flex; flex-direction: column; gap: 20px; }
+.intro { display: flex; flex-direction: column; gap: 8px; max-width: 70ch; }
+.intro p { color: var(--muted); }
+.cols { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+
+/* deck list */
+.decks { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+.deck-btn { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: baseline; width: 100%; text-align: left; background: none; border: 0; border-radius: 7px; padding: 8px 10px; color: inherit; font: inherit; cursor: pointer; }
+.deck-btn:hover { background: var(--accent-soft); }
+.deck-btn:focus-visible, .tab:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.deck-btn[aria-current="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.deck-btn .nm { font-weight: 600; overflow-wrap: anywhere; }
+.deck-btn .med { font-family: var(--mono); font-size: 13px; }
+.deck-btn .sub { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; }
+.deck-select { display: none; width: 100%; padding: 10px; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+
+/* detail */
+.detail { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.head { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+.head .sub { color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; }
+.stat { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.stat b { font: 700 24px/1.1 var(--display); }
+.stat span { color: var(--muted); font-size: 12.5px; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; }
+.pill.good { color: var(--good); } .pill.warn { color: var(--warn); } .pill.bad { color: var(--bad); }
+.section { padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 12px; }
+.chart { overflow-x: auto; }
+.chart svg { display: block; width: 100%; min-width: 520px; height: auto; }
+.chart text { font: 11px var(--mono); fill: var(--muted); }
+.note { color: var(--muted); font-size: 13.5px; max-width: 75ch; }
+
+/* games */
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tab { font: inherit; color: var(--ink); background: none; border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; cursor: pointer; text-align: left; display: flex; flex-direction: column; }
+.tab small { color: var(--muted); font-size: 12px; }
+.tab[aria-selected="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.turn { border-top: 1px solid var(--line); padding: 10px 0 8px; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px 14px; }
+.turn:first-child { border-top: 0; }
+.turn .t { font-family: var(--display); font-weight: 700; }
+.turn .state { grid-column: 2; color: var(--muted); font-size: 12.5px; font-family: var(--mono); }
+.log { margin: 0; padding: 0; list-style: none; font: 13px/1.55 var(--mono); overflow-wrap: anywhere; }
+.log li.trig { color: var(--muted); padding-left: 14px; }
+.log li.fx { color: var(--muted); padding-left: 28px; }
+.log li.act b { color: var(--accent); font-weight: 500; }
+.log li.win { color: var(--good); font-weight: 500; }
+.log li.loss { color: var(--bad); font-weight: 500; }
+.log li.out { color: var(--warn); }
+.idle { color: var(--muted); font: 13px var(--mono); }
+
+/* skipped */
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; padding: 6px 10px 6px 0; border-top: 1px solid var(--line); vertical-align: top; }
+th { border-top: 0; color: var(--muted); font-weight: 500; font-size: 12.5px; }
+td.num { white-space: nowrap; font-family: var(--mono); }
+td.why { color: var(--muted); overflow-wrap: anywhere; }
+.tablewrap { overflow-x: auto; }
+details > summary { cursor: pointer; color: var(--accent); font-weight: 500; }
+.callout { background: var(--warn-soft); border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 8px; padding: 10px 14px; font-size: 13.5px; }
+
+@media (max-width: 860px) {
+  .cols { grid-template-columns: minmax(0, 1fr); }
+  .decks { display: none; }
+  .deck-select { display: block; }
+  .turn { grid-template-columns: minmax(0, 1fr); }
+  .turn .state { grid-column: 1; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="intro">
+    <h1>Goldfish Sim Review</h1>
+    <p id="lede"></p>
+    <p>Read a game the way you would watch someone pilot the deck. Wrong plays, missing triggers and impossible turns are the bugs to report. Opponents never block or interact, so every clock here is the deck's fastest uncontested speed.</p>
+  </header>
+  <select class="deck-select" id="deckSelect" aria-label="Deck"></select>
+  <div class="cols">
+    <nav class="panel decks" id="deckList" aria-label="Decks"></nav>
+    <main class="detail" id="detail"></main>
+  </div>
+</div>
+<script src="review-data.js"></script>
+<script>
+(function () {
+  var D = window.SIM_REVIEW;
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var pct = function (x) { return Math.round(x * 100) + '%'; };
+  if (!D || !D.decks || !D.decks.length) { $('detail').innerHTML = '<div class="panel section"><p>No review data found. Run <code>node scripts/sim-review.js</code> to build it.</p></div>'; return; }
+
+  var decks = D.decks.slice().sort(function (a, b) { return (a.median == null ? 99 : a.median) - (b.median == null ? 99 : b.median) || b.winRate - a.winRate; });
+  $('lede').textContent = decks.length + ' deck' + (decks.length === 1 ? '' : 's') + ', ' + D.games.toLocaleString() + ' simulated games each, up to ' + D.maxTurns + ' turns. Built ' + D.generated + '. Interaction cards are ' + (D.interaction === 'fire' ? 'cast into imaginary targets when that triggers something.' : 'held as dead cards (strict goldfish).');
+  var medianText = function (d) { return d.median == null ? 'no clock' : 'turn ' + d.median; };
+
+  $('deckList').innerHTML = decks.map(function (d) {
+    return '<button class="deck-btn" data-slug="' + esc(d.slug) + '"><span class="nm">' + esc(d.commander) + '</span><span class="med num">' + medianText(d) + '</span><span class="sub">' + esc(d.plan || 'no plan read') + ' · ' + d.unmodelled.length + ' of ' + d.uniqueCards + ' cards partly skipped</span></button>';
+  }).join('');
+  $('deckSelect').innerHTML = decks.map(function (d) { return '<option value="' + esc(d.slug) + '">' + esc(d.commander) + ' (' + medianText(d) + ')</option>'; }).join('');
+
+  function chart(d) {
+    var last = Math.min(d.maxTurns, Math.max(10, d.winByTurn.findIndex(function (p) { return p >= 0.995; }) + 2 || d.maxTurns));
+    var W = 640, H = 190, L = 40, R = 10, T = 12, B = 26, pw = W - L - R, ph = H - T - B, bw = pw / last;
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Share of games won by each turn">';
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (v) {
+      var y = T + ph * (1 - v);
+      s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="var(--line)" stroke-width="1"' + (v === 0.5 ? ' stroke-dasharray="4 3"' : '') + '/>';
+      s += '<text x="' + (L - 6) + '" y="' + (y + 4) + '" text-anchor="end">' + pct(v) + '</text>';
+    });
+    for (var t = 1; t <= last; t++) {
+      var v = d.winByTurn[t - 1] || 0, h = ph * v, x = L + (t - 1) * bw + 3;
+      s += '<rect x="' + x + '" y="' + (T + ph - h) + '" width="' + (bw - 6) + '" height="' + h + '" rx="2" fill="var(--accent)" opacity="' + (d.median === t ? 1 : 0.55) + '"><title>Won by turn ' + t + ': ' + pct(v) + '</title></rect>';
+      s += '<text x="' + (x + (bw - 6) / 2) + '" y="' + (H - 8) + '" text-anchor="middle">' + t + '</text>';
+    }
+    return s + '</svg>';
+  }
+
+  function line(l) {
+    var t = l.replace(/^\s+/, '');
+    if (/^WIN/.test(t)) return '<li class="win">' + esc(t) + '</li>';
+    if (/^LOSS/.test(t)) return '<li class="loss">' + esc(t) + '</li>';
+    if (/^opponent \d is eliminated/.test(t)) return '<li class="out">' + esc(t) + '</li>';
+    if (/^↳/.test(t)) return '<li class="trig">' + esc(t) + '</li>';
+    if (/^\s{4}/.test(l)) return '<li class="fx">' + esc(t) + '</li>';
+    var m = /^(cast|play|attack with|activate|cycle|discard|sacrifice|keep)\b(.*)$/.exec(t);
+    if (m) return '<li class="act"><b>' + m[1] + '</b>' + esc(m[2]) + '</li>';
+    return '<li>' + esc(t) + '</li>';
+  }
+
+  function game(g) {
+    var h = '<p class="note"><span class="pill ' + (g.won ? 'good' : 'bad') + '">' + esc(g.result) + '</span> &nbsp;Seed ' + g.seed + '. Replay it with <code>node scripts/sim-deck.js &lt;deck&gt; --trace ' + g.seed + '</code>.</p>';
+    h += '<div>' + g.turns.map(function (t) {
+      return '<div class="turn"><div class="t">' + esc(t.title) + '</div><div>' + (t.lines.length ? '<ul class="log">' + t.lines.map(line).join('') + '</ul>' : '<span class="idle">nothing to do</span>') + '</div>' + (t.summary ? '<div class="state">' + esc(t.summary) + '</div>' : '') + '</div>';
+    }).join('') + '</div>';
+    if (g.skips.length) h += '<details><summary>' + g.skips.length + ' card' + (g.skips.length === 1 ? '' : 's') + ' had a part skipped in this game</summary><div class="tablewrap"><table><tbody>' + g.skips.map(function (s) { return '<tr><td>' + esc(s.name) + '</td><td class="why">' + esc(s.reasons.join(' · ')) + '</td></tr>'; }).join('') + '</tbody></table></div></details>';
+    return h;
+  }
+
+  var current = null, tabIndex = 1;
+  function show(slug, keepTab) {
+    var d = decks.find(function (x) { return x.slug === slug; }) || decks[0];
+    current = d; if (!keepTab) tabIndex = Math.min(1, d.samples.length - 1);
+    Array.prototype.forEach.call(document.querySelectorAll('.deck-btn'), function (b) { b.setAttribute('aria-current', b.dataset.slug === d.slug ? 'true' : 'false'); });
+    $('deckSelect').value = d.slug;
+    var skipShare = d.unmodelled.length / d.uniqueCards;
+    var trust = skipShare <= 0.2 ? ['good', 'Most of the deck is simulated'] : skipShare <= 0.4 ? ['warn', 'A sizeable part of the deck is skipped'] : ['bad', 'Much of the deck is skipped: treat the clock as rough'];
+    var h = '<section class="panel head"><div><h2>' + esc(d.commander) + '</h2><p class="sub">' + esc(d.name) + (d.plan ? ' · plan read as ' + esc(d.plan) : '') + '</p></div>';
+    h += '<div class="stats">' +
+      '<div class="stat"><b class="num">' + (d.median == null ? 'none' : 'T' + d.median) + '</b><span>median turn to win</span></div>' +
+      '<div class="stat"><b class="num">' + pct(d.winRate) + '</b><span>won within ' + d.maxTurns + ' turns</span></div>' +
+      '<div class="stat"><b class="num">' + (d.fastest ? 'T' + d.fastest : 'n/a') + '</b><span>fastest win</span></div>' +
+      '<div class="stat"><b class="num">' + (d.commanderTurn ? 'T' + d.commanderTurn.toFixed(1) : 'n/a') + '</b><span>commander cast, on average (' + pct(d.commanderCastRate) + ' of games)</span></div>' +
+      '<div class="stat"><b class="num">' + d.unmodelled.length + '/' + d.uniqueCards + '</b><span>cards with a skipped part</span></div>' +
+      '</div><p><span class="pill ' + trust[0] + '">' + trust[1] + '</span></p>';
+    if (d.losses) h += '<p class="callout">' + d.losses + ' of ' + d.games + ' games ended with the deck drawing its whole library before winning. The pilot does not yet stop a forced draw engine.</p>';
+    if (d.kernelNotes.length) h += '<p class="callout">Kernel safety cap hit: ' + esc(d.kernelNotes.map(function (k) { return k.reasons.join('; ') + ' (' + k.games + ' games)'; }).join(' · ')) + '</p>';
+    if (d.missingIR.length) h += '<p class="callout">No card data for: ' + esc(d.missingIR.join(', ')) + '. Played as blank cards.</p>';
+    h += '</section>';
+    h += '<section class="panel section"><h3>Games won by each turn</h3><div class="chart">' + chart(d) + '</div><p class="note">Bars are cumulative. The dashed line is half of all games; the solid bar is the median turn.</p></section>';
+    h += '<section class="panel section"><h3>Three games to read</h3><div class="tabs" role="tablist">' + d.samples.map(function (g, i) {
+      return '<button class="tab" role="tab" data-i="' + i + '" aria-selected="' + (i === tabIndex) + '"><span>' + esc(g.label) + '</span><small>' + esc(g.result) + ' · ' + esc(g.why) + '</small></button>';
+    }).join('') + '</div><div id="game">' + (d.samples[tabIndex] ? game(d.samples[tabIndex]) : '') + '</div></section>';
+    h += '<section class="panel section"><h3>What the simulator skipped</h3><p class="note">A skipped part never happens in the simulated game, so it can only make the deck look slower, not faster. Share is the fraction of games in which the card came up.</p>';
+    h += d.unmodelled.length ? '<div class="tablewrap"><table><thead><tr><th>Games</th><th>Card</th><th>Skipped part</th></tr></thead><tbody>' + d.unmodelled.map(function (u) {
+      return '<tr><td class="num">' + pct(u.share) + '</td><td>' + esc(u.name) + '</td><td class="why">' + esc(u.reasons.join(' · ')) + '</td></tr>';
+    }).join('') + '</tbody></table></div>' : '<p>Nothing was skipped.</p>';
+    h += '</section>';
+    $('detail').innerHTML = h;
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.deck-btn');
+    if (b) { location.hash = b.dataset.slug; show(b.dataset.slug); window.scrollTo({ top: 0 }); return; }
+    var t = e.target.closest('.tab');
+    if (t && current) { tabIndex = +t.dataset.i; show(current.slug, true); }
+  });
+  $('deckSelect').addEventListener('change', function () { location.hash = this.value; show(this.value); });
+  window.addEventListener('hashchange', function () { var s = location.hash.slice(1); if (s && (!current || current.slug !== s)) show(s); });
+  show(location.hash.slice(1) || decks[0].slug);
+})();
+</script>
+</body>
+</html>

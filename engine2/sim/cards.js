@@ -1,0 +1,156 @@
+'use strict';
+// engine2/sim — turn a CardIR (+ oracle row) into a CardDef the kernel can run.
+// Pure. Tolerant of the LLM-extracted IR's inconsistencies ("R" vs "{R}", "creature" vs
+// "Creature — Goblin"); anything it cannot normalise is left for the kernel to skip + log.
+
+const { parseCost } = require('./mana');
+
+const BASIC_LAND_MANA = { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G', wastes: 'C' };
+const CARD_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'instant', 'sorcery', 'battle', 'kindred', 'tribal'];
+const SUPERTYPES = ['legendary', 'basic', 'snow', 'token', 'world'];
+const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle'];
+
+// Keywords the kernel implements (or that cannot matter with no opposing board).
+const KEYWORDS_MODELLED = new Set(['haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'toxic',
+  'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying']);
+const KEYWORDS_MOOT = new Set(['trample', 'menace', 'reach', 'first strike', 'deathtouch', 'hexproof', 'shroud', 'ward',
+  'protection', 'fear', 'intimidate', 'skulk', 'shadow', 'horsemanship', 'flanking', 'unblockable', 'goad',
+  'islandwalk', 'mountainwalk', 'swampwalk', 'forestwalk', 'plainswalk', 'landwalk', 'regenerate', 'enchant',
+  'scry', 'surveil', 'treasure', 'food', 'clue', 'mill', 'fight', 'kicker', 'multikicker', 'overload', 'foretell',
+  'banding', 'bushido', 'rampage', 'provoke', 'partner', 'eminence', 'changeling', 'devoid', 'manifest', 'investigate',
+  'explore', 'proliferate', 'transform', 'daybound', 'nightbound', 'landfall', 'magecraft', 'raid', 'morbid',
+  'threshold', 'delirium', 'metalcraft', 'constellation', 'heroic', 'battalion', 'pack tactics', 'exert', 'mentor',
+  'max speed', 'start your engines!', 'choose a background', 'friends forever', 'lieutenant', 'revolt', 'ferocious',
+  'formidable', 'hellbent', 'spell mastery', 'converge', 'domain', 'coven', 'alliance', 'enrage', 'battle cry',
+  'exalted', 'afflict', 'training', 'riot', 'adapt', 'amass', 'populate', 'conjure', 'venture into the dungeon',
+  'monstrosity', 'support', 'bolster', 'fabricate', 'connive', 'incubate', 'discover', 'learn', 'seek', 'role token',
+  'descend', 'celebration', 'bargain', 'will of the council', 'council\'s dilemma', 'parley', 'tempting offer',
+  'join forces', 'undergrowth', 'addendum', 'adamant', 'kinship', 'chroma', 'grandeur', 'sweep', 'radiance',
+  'bloodthirst', 'fateful hour', 'inspired', 'strive', 'imprint', 'channel', 'secret council', 'survival', 'valiant',
+  'offspring', 'gift', 'forage', 'expend', 'eerie', 'flurry', 'renew', 'endure', 'mobilize', 'harmonize', 'void',
+  'station', 'warp', 'the ring tempts you', 'time travel', 'suspect', 'collect evidence', 'cloak', 'plot', 'saddle',
+  'spree', 'outlast', 'bloodrush', 'reinforce', 'totem armor', 'umbra armor', 'living weapon', 'for mirrodin!',
+  'job select', 'reconfigure', 'compleated', 'ravenous', 'squad', 'enlist', 'read ahead', 'backup', 'craft',
+  'disguise', 'freerunning', 'impending', 'tiered', 'exhaust', 'harmonize']);
+
+const lc = s => String(s || '').toLowerCase();
+
+function parseTypeLine(typeLine) {
+  const [left, right] = String(typeLine || '').split(/\s+[—–-]\s+/);
+  const types = new Set(), supertypes = new Set();
+  for (const w of lc(left).split(/\s+/).filter(Boolean)) {
+    if (SUPERTYPES.includes(w)) supertypes.add(w); else if (CARD_TYPES.includes(w)) types.add(w);
+  }
+  const subtypes = right ? right.split(/\s+/).filter(Boolean) : [];
+  return { types, supertypes, subtypes };
+}
+
+const num = v => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : null; };
+
+function isManaAbility(a) {
+  const effs = a.effects || [];
+  return a.kind === 'mana' || (a.kind === 'activated' && effs.length > 0 && effs.every(e => e.op === 'add_mana'));
+}
+
+function buildDef(entry) {
+  const ir = entry.ir || null, row = entry.row || {};
+  const face = ir && ir.faces && ir.faces[0];
+  const def = {
+    name: entry.name, qty: entry.qty || 1, ir, noIR: !face, isToken: false, layout: (ir && ir.layout) || row.layout || 'normal',
+    roles: new Set((ir && ir.roles) || []), axes: new Set(((ir && ir.provides) || []).map(p => p.axis)),
+    wincon: ir && ir.wincon, text: row.oracle_text || '',
+  };
+  let tl;
+  if (face) {
+    tl = { types: new Set((face.types.card || []).map(lc)), supertypes: new Set((face.types.super || []).map(lc)), subtypes: face.types.sub || [] };
+    def.cost = parseCost(face.mana_cost);
+    def.noCost = !face.mana_cost && !tl.types.has('land');
+    def.basePower = face.pt ? num(face.pt.power) : null;
+    def.baseToughness = face.pt ? num(face.pt.toughness) : null;
+    def.hasPT = !!face.pt;
+    def.colors = face.colors || [];
+    def.keywords = new Map((face.keywords || []).map(k => [lc(k.name), k.param == null ? null : String(k.param)]));
+    def.abilities = face.abilities || [];
+    def.restrictions = face.restrictions || [];
+    def.additional = (face.costs && face.costs.additional) || [];
+    def.alternative = (face.costs && face.costs.alternative) || [];
+    def.loyalty = face.loyalty;
+    def.otherFaces = ir.faces.slice(1);
+  } else {
+    tl = parseTypeLine(row.type_line);
+    def.cost = parseCost(row.mana_cost);
+    def.basePower = num(row.power); def.baseToughness = num(row.toughness);
+    def.hasPT = row.power != null;
+    def.colors = (row.color_identity_json || []);
+    def.keywords = new Map((row.keywords_json || []).map(k => [lc(k), null]));
+    def.abilities = []; def.restrictions = []; def.additional = []; def.alternative = []; def.otherFaces = [];
+  }
+  Object.assign(def, tl);
+  finishDef(def);
+  return def;
+}
+
+function finishDef(def) {
+  def.mv = def.cost.mv;
+  def.isLand = def.types.has('land');
+  def.isCreature = def.types.has('creature');
+  def.isPermanent = PERMANENT_TYPES.some(t => def.types.has(t));
+  def.isLegendary = def.supertypes.has('legendary');
+  def.isAura = def.subtypes.includes('Aura');
+  def.isEquipment = def.subtypes.includes('Equipment');
+  def.subLc = def.subtypes.map(lc);
+  def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
+  def.abilities.forEach((a, idx) => {
+    const rec = { a, idx };
+    if (isManaAbility(a)) def.manaAbilities.push(rec);
+    else if (a.kind === 'triggered' || a.kind === 'ward_like') { if (a.trigger) def.triggers.push(rec); }
+    else if (a.kind === 'activated') def.activated.push(rec);
+    else if (a.kind === 'replacement') def.replacements.push(rec);
+    else def.statics.push(rec);
+  });
+  // "~ isn't a creature as long as …" (Theros gods): creature-ness is conditional.
+  def.notCreatureWhile = null;
+  for (const rec of def.statics) for (const e of rec.a.effects || []) {
+    if (e.op === 'restriction' && /isn'?t a creature/i.test((e.text || '') + (rec.a.text || '')) && e.condition) def.notCreatureWhile = e.condition;
+  }
+  // "This creature can't attack …" about itself (not a Propaganda-style rule for opponents).
+  const selfName = lc(def.name).split(',')[0];
+  def.cantAttack = def.restrictions.some(r => r.kind === 'cant_attack' && (/^(this creature|it|~)\b/i.test(r.text) || lc(r.text).startsWith(selfName)));
+  // A land with a basic land type taps for that colour even when the IR lists no ability.
+  def.intrinsicMana = def.isLand ? def.subLc.filter(s => BASIC_LAND_MANA[s]).map(s => BASIC_LAND_MANA[s]) : [];
+  if (def.isLand && lc(def.name) === 'wastes') def.intrinsicMana = ['C'];
+  return def;
+}
+
+const TOKEN_KEYWORDS = ['flying', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'indestructible',
+  'trample', 'menace', 'reach', 'first strike', 'deathtouch', 'prowess'];
+const tokenCache = new Map();
+
+function tokenDef(spec) {
+  const key = JSON.stringify([spec.name, spec.types, spec.pt, spec.abilities_text, spec.colors]);
+  if (tokenCache.has(key)) return tokenCache.get(key);
+  const tl = parseTypeLine(spec.types);
+  const m = /^\s*(-?\d+)\s*\/\s*(-?\d+)\s*$/.exec(spec.pt || '');
+  if (m && !tl.types.size) tl.types.add('creature');
+  if (!tl.types.size) tl.types.add(/treasure|food|clue|blood|map|powerstone|gold/i.test(spec.name) ? 'artifact' : 'creature');
+  if (!tl.subtypes.length && spec.name) tl.subtypes = String(spec.name).split(/\s+/);
+  const text = lc(spec.abilities_text);
+  const def = {
+    name: spec.name || 'Token', qty: 1, ir: null, noIR: false, isToken: true, layout: 'token',
+    roles: new Set(), axes: new Set(), wincon: null, text: spec.abilities_text || '',
+    cost: parseCost(''), basePower: m ? +m[1] : null, baseToughness: m ? +m[2] : null, hasPT: !!m,
+    colors: spec.colors || [], keywords: new Map(TOKEN_KEYWORDS.filter(k => text.includes(k)).map(k => [k, null])),
+    abilities: [], restrictions: [], additional: [], alternative: [], otherFaces: [], ...tl,
+  };
+  finishDef(def);
+  // Treasure-style tokens: sacrifice for one mana of any colour.
+  if (/treasure|gold/i.test(def.name) || /sacrifice this (token|artifact): add one mana of any color/i.test(spec.abilities_text || '')) {
+    def.tokenMana = { units: null, oneShot: true };      // units filled with the deck identity by the kernel
+  } else if (spec.abilities_text && !def.keywords.size && !/^\s*$/.test(spec.abilities_text)) {
+    def.unmodelledText = spec.abilities_text;
+  }
+  tokenCache.set(key, def);
+  return def;
+}
+
+module.exports = { buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT };

@@ -1,0 +1,181 @@
+'use strict';
+// engine2/sim — Monte Carlo runner: play a deck N times and summarise turns-to-win.
+
+const { buildDef } = require('./cards');
+const { Game } = require('./game');
+const { makePilot } = require('./pilot');
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Build a runnable deck from a sim fixture ({ commander, cards: [{ name, qty, row, ir, commander? }] }). */
+function loadDeck(fixture) {
+  const defs = [];
+  let commander = null;
+  const unique = [];
+  for (const entry of fixture.cards) {
+    const def = buildDef(entry);
+    unique.push(def);
+    if (entry.commander || entry.name === fixture.commander) { commander = def; continue; }
+    for (let i = 0; i < (entry.qty || 1); i++) defs.push(def);
+  }
+  const idRow = commander && fixture.cards.find(c => c.name === commander.name);
+  let identity = ((idRow && idRow.row && idRow.row.color_identity_json) || []).join('');
+  if (!identity) identity = [...new Set(unique.flatMap(d => d.colors || []))].join('');
+  // "Choose a creature type": assume the tribe the deck is built around.
+  const tribe = new Map();
+  for (const d of defs) if (d.isCreature) for (const s of d.subLc) tribe.set(s, (tribe.get(s) || 0) + 1);
+  const ranked = [...tribe].sort((a, b) => b[1] - a[1]);
+  const cmdTribe = commander ? ranked.find(([s]) => commander.subLc.includes(s)) : null;
+  const chosenType = ranked.length ? (cmdTribe && cmdTribe[1] >= ranked[0][1] * 0.5 ? cmdTribe[0] : ranked[0][0]) : null;
+  return { name: fixture.name, defs, commander, identity: identity || 'C', chosenType, unique, size: defs.length + (commander ? 1 : 0) };
+}
+
+/** engine2 gameplan → which cards are fuel / amplifiers / converters, for the pilot's priorities. */
+function planLinks(fixture) {
+  try {
+    const { inferGoals } = require('../deck-goals');
+    const { inferGameplan } = require('../gameplan');
+    const cards = fixture.cards.filter(c => c.ir).map(c => ({ name: c.name, qty: c.qty || 1, ir: c.ir }));
+    const cmd = cards.find(c => c.name === fixture.commander) || null;
+    const deck = cards.filter(c => c !== cmd);
+    const goals = inferGoals(deck, cmd, {});
+    const plan = inferGameplan({ deckCards: deck, commander: cmd, goals: goals.goals, interactions: goals.interactions });
+    const links = new Map();
+    if (plan && plan.deckEval) for (const [k, ev] of plan.deckEval) {
+      const name = typeof k === 'string' ? k : (k && k.name);
+      const ls = (ev && ev.links) || [];
+      if (name && ls.length) links.set(name, new Set(ls.map(l => String(l).split(':')[0])));
+    }
+    return { links, direction: plan && plan.direction && plan.direction.label, commanderCentric: !!(plan && plan.commanderCentric) };
+  } catch (e) {
+    return { links: null, error: e.message };
+  }
+}
+
+function playOne(deck, opts, seed, trace) {
+  const g = new Game(deck, { rng: mulberry32(seed), pilot: opts.pilot, maxTurns: opts.maxTurns, interaction: opts.interaction, trace });
+  g.play();
+  return g;
+}
+
+const pctile = (sorted, p) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] : null);
+
+/**
+ * Simulate `games` goldfish games. Returns the win-turn distribution, per-turn curves and
+ * the list of card parts the kernel could not execute.
+ */
+function simulate(fixture, options) {
+  const o = Object.assign({ games: 1000, seed: 1, maxTurns: 20, interaction: 'hold', usePlan: true }, options);
+  const deck = loadDeck(fixture);
+  const plan = o.usePlan ? planLinks(fixture) : { links: null };
+  o.pilot = o.pilot || makePilot({ interaction: o.interaction, planLinks: plan.links });
+  const t0 = Date.now();
+  const winTurns = [];
+  const winsBy = new Array(o.maxTurns + 1).fill(0);
+  const dmg = new Array(o.maxTurns).fill(0), casts = new Array(o.maxTurns).fill(0), mana = new Array(o.maxTurns).fill(0), played = new Array(o.maxTurns).fill(0);
+  const skips = new Map();
+  const outcomes = {};
+  let mulligans = 0, cmdTurnSum = 0, cmdTurnN = 0, losses = 0;
+  const perGame = [];
+  for (let i = 0; i < o.games; i++) {
+    const g = playOne(deck, o, o.seed * 100003 + i, false);
+    perGame.push({ seed: o.seed * 100003 + i, winTurn: g.won ? g.winTurn : null, skipped: g.skips.size });
+    if (g.won) { winTurns.push(g.winTurn); winsBy[g.winTurn]++; outcomes[g.winReason] = (outcomes[g.winReason] || 0) + 1; }
+    else if (g.over) { losses++; outcomes['LOSS: ' + g.winReason] = (outcomes['LOSS: ' + g.winReason] || 0) + 1; }
+    const last = g.won ? g.winTurn : o.maxTurns;
+    for (let t = 0; t < last; t++) { played[t]++; dmg[t] += g.stats.damageByTurn[t] || 0; casts[t] += g.stats.castByTurn[t] || 0; mana[t] += g.stats.manaSpentByTurn[t] || 0; }
+    mulligans += g.stats.mulligans;
+    if (g.stats.commanderTurn != null) { cmdTurnSum += g.stats.commanderTurn; cmdTurnN++; }
+    for (const [name, reasons] of g.skips) {
+      let s = skips.get(name);
+      if (!s) skips.set(name, (s = { games: 0, reasons: new Map() }));
+      s.games++;
+      for (const r of reasons) s.reasons.set(r, (s.reasons.get(r) || 0) + 1);
+    }
+  }
+  winTurns.sort((a, b) => a - b);
+  const cum = []; let acc = 0;
+  for (let t = 1; t <= o.maxTurns; t++) { acc += winsBy[t]; cum.push(acc / o.games); }
+  const deckNames = new Set(deck.unique.map(d => d.name));
+  const cardSkips = [...skips].filter(([n]) => deckNames.has(n) || deckNames.has(n.replace(/ token$/, '')));
+  return {
+    deck: fixture.name, commander: fixture.commander, games: o.games, seed: o.seed, maxTurns: o.maxTurns, interaction: o.interaction,
+    wins: winTurns.length, winRate: winTurns.length / o.games, losses,
+    median: pctile(winTurns, 0.5), p25: pctile(winTurns, 0.25), p75: pctile(winTurns, 0.75),
+    fastest: winTurns[0] || null, mean: winTurns.length ? winTurns.reduce((s, x) => s + x, 0) / winTurns.length : null,
+    // Median over ALL games (a game that never wins counts as slower than any turn).
+    medianAll: cum.findIndex(p => p >= 0.5) + 1 || null,
+    winByTurn: cum,
+    avgDamageByTurn: dmg.map((d, t) => (played[t] ? d / played[t] : 0)),
+    avgCastsByTurn: casts.map((d, t) => (played[t] ? d / played[t] : 0)),
+    avgManaByTurn: mana.map((d, t) => (played[t] ? d / played[t] : 0)),
+    avgMulligans: mulligans / o.games,
+    avgCommanderTurn: cmdTurnN ? cmdTurnSum / cmdTurnN : null, commanderCastRate: cmdTurnN / o.games,
+    outcomes,
+    plan: { direction: plan.direction || null, commanderCentric: !!plan.commanderCentric, error: plan.error || null, linked: plan.links ? plan.links.size : 0 },
+    uniqueCards: deck.unique.length, deckSize: deck.size,
+    unmodelled: cardSkips.map(([name, s]) => ({ name, games: s.games, reasons: [...s.reasons].sort((a, b) => b[1] - a[1]).map(([r]) => r) }))
+      .sort((a, b) => b.games - a.games),
+    kernelNotes: [...skips].filter(([n]) => n.startsWith('(')).map(([n, s]) => ({ name: n, games: s.games, reasons: [...s.reasons.keys()] })),
+    ms: Date.now() - t0,
+    ...(o.perGame ? { perGame } : {}),
+  };
+}
+
+/** Play one game with the play-by-play log on. */
+function traceGame(fixture, options) {
+  const o = Object.assign({ seed: 1, maxTurns: 20, interaction: 'hold', usePlan: true }, options);
+  const deck = loadDeck(fixture);
+  const plan = o.usePlan ? planLinks(fixture) : { links: null };
+  o.pilot = o.pilot || makePilot({ interaction: o.interaction, planLinks: plan.links });
+  const g = playOne(deck, o, o.seed, true);
+  return { game: g, lines: compress(g.log.map(l => l.text)), won: g.won, winTurn: g.winTurn, skips: [...g.skips].map(([n, r]) => ({ name: n, reasons: [...r] })) };
+}
+
+// Collapse runs of identical lines ("↳ Impact Tremors triggers" ×40).
+function compress(lines) {
+  const out = [];
+  for (let i = 0; i < lines.length;) {
+    let j = i;
+    while (j < lines.length && lines[j] === lines[i]) j++;
+    out.push(j - i > 1 ? `${lines[i]}  ×${j - i}` : lines[i]);
+    i = j;
+  }
+  return out;
+}
+
+function formatReport(r) {
+  const L = [];
+  const pct = x => (x * 100).toFixed(0).padStart(3) + '%';
+  L.push(`${r.deck}  —  ${r.games} goldfish games (seed ${r.seed}, interaction: ${r.interaction}, ${r.ms} ms)`);
+  if (r.plan.direction) L.push(`plan: ${r.plan.direction}${r.plan.commanderCentric ? ' (commander-led)' : ''}`);
+  L.push('');
+  if (!r.wins) L.push(`No game was won within ${r.maxTurns} turns — this deck has no goldfish clock the simulator can see.`);
+  else {
+    L.push(`Wins within ${r.maxTurns} turns: ${pct(r.winRate).trim()}   median turn ${r.winRate >= 0.5 ? r.medianAll : '> ' + r.maxTurns}   (of winning games: fastest ${r.fastest}, 25% by ${r.p25}, median ${r.median}, 75% by ${r.p75})`);
+  }
+  if (r.losses) L.push(`Games lost outright: ${r.losses}`);
+  L.push(`Commander cast in ${pct(r.commanderCastRate).trim()} of games` + (r.avgCommanderTurn != null ? `, on turn ${r.avgCommanderTurn.toFixed(1)} on average` : '') + `   ·   mulligans/game ${r.avgMulligans.toFixed(2)}`);
+  L.push('');
+  L.push('turn   won by   avg dmg   avg mana spent   avg spells');
+  const lastT = Math.min(r.maxTurns, Math.max(8, (r.winByTurn.findIndex(p => p >= 0.99) + 1) || r.maxTurns));
+  for (let t = 1; t <= lastT; t++) {
+    L.push(`${String(t).padStart(4)}   ${pct(r.winByTurn[t - 1])}   ${r.avgDamageByTurn[t - 1].toFixed(1).padStart(7)}   ${r.avgManaByTurn[t - 1].toFixed(1).padStart(14)}   ${r.avgCastsByTurn[t - 1].toFixed(1).padStart(10)}`);
+  }
+  L.push('');
+  L.push(`Not fully simulated: ${r.unmodelled.length} of ${r.uniqueCards} distinct cards had a part the kernel skipped (share of games affected):`);
+  for (const u of r.unmodelled.slice(0, 40)) L.push(`  ${pct(u.games / r.games)}  ${u.name} — ${u.reasons.slice(0, 2).join(' | ').slice(0, 150)}`);
+  if (r.unmodelled.length > 40) L.push(`  … and ${r.unmodelled.length - 40} more`);
+  for (const k of r.kernelNotes) L.push(`  kernel: ${k.reasons.join('; ')} (${k.games} games)`);
+  return L.join('\n');
+}
+
+module.exports = { simulate, traceGame, loadDeck, planLinks, formatReport, mulberry32 };
