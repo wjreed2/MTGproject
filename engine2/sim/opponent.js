@@ -36,7 +36,7 @@ function makeOpponent(options) {
     /**
      * Pay a tax of `n` mana, or let the effect happen? `info.kind` is 'cast' (a tax on the
      * spell they are casting), 'draw', or 'other'.
-     *  - Never when they cannot afford it.
+     *  - Never when they cannot afford it; always, when it saves their spell from a counterspell.
      *  - On their own turn, before they have cast anything, they keep enough mana to
      *    develop: a tax is paid only out of what is left over.
      *  - A tax on a spell is paid from what is left after the spell; big taxes ({4} for
@@ -45,6 +45,7 @@ function makeOpponent(options) {
     payTax(g, opp, n, info) {
       if (n <= 0) return true;
       if (n > opp.mana) return false;
+      if (info.kind === 'counter') return true;               // their spell is countered otherwise
       const ownTurnEarly = g.actingOpp === opp && opp.spellsTurn === 0 && info.kind !== 'cast';
       if (ownTurnEarly) return opp.mana - n >= opt.keepForOwnTurn;
       if (n > 2) return opp.mana - n >= 2;

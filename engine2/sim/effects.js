@@ -64,6 +64,8 @@ function ownTargets(g, e, ctx, opts) {
   const creatureOnly = !opts || opts.creatures !== false;
   const pool = () => g.bf.filter(o => (!creatureOnly || g.isCreature(o)));
   if (f && f.controller === 'opp') return [];
+  // Cast in response to save one particular permanent.
+  if (g.forceTarget && f && !f.all && g.forceTarget.zone === 'battlefield' && e.target && (e.target.n_targets || 1) === 1) return [g.forceTarget];
   if (f && f.all) return pool().filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj));
   const bare = !f || (f.or_self && !f.types && !f.sub && !f.text);
   if (bare) {
@@ -164,6 +166,7 @@ const OPS = {
         const cands = g.foreignBf().filter(o => g.isCreature(o) && F.matches(g, anyone, o, ctx.src) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && g.chars(o).toughness - o.damage <= n);
         hitList = g.pilot.chooseEnemyTargets(g, cands, (e.target && e.target.n_targets) || 1, 'damage');
         for (const o of hitList) g.note(`    ${n} damage to ${o.home.name}'s ${o.def.name}`);
+        hitList = hitList.filter(o => !T.protect(g, o, 'damage'));
       }
       for (const o of hitList) { o.damage += n; }
       g.dirty(); g.sba(); if (T) T.settle();
@@ -289,7 +292,13 @@ const OPS = {
     for (const o of picks) g.sacrifice(o);
     return picks.length > 0;
   },
-  counter_spell() { return false; },
+  // Only ever cast in response at a real table (table.js): the spell it answers is waiting to resolve.
+  counter_spell(g, e, ctx) {
+    const pc = g.pendingCounter;
+    if (!pc || pc.done) return false;
+    pc.done = true;
+    return true;
+  },
   fight() { return false; },
   gain_control() { return false; },                      // nothing of the opponents' to take
 
@@ -578,6 +587,7 @@ function removal(g, e, ctx, act) {
   if (theirsOnly && !T) return false;
   const anyone = Object.assign({}, f, { controller: null });
   if (f.all) {                                                              // a sweeper hits your own board too
+    if (T && (e.op === 'destroy' || e.op === 'exile' || e.op === 'bounce')) T.protectAll(g, e.op);
     const victims = (theirsOnly ? [] : g.bf.slice()).concat(T && f.controller !== 'you' ? g.foreignBf() : []).filter(o => F.matches(g, theirsOnly || f.controller === 'you' ? anyone : anyone, o, ctx.src));
     for (const o of victims) act(o, g.ownerOf(o));
     g.sba(); if (T) T.settle();
@@ -595,7 +605,11 @@ function removal(g, e, ctx, act) {
   // A real table: the pilot picks the best thing an opponent controls.
   const cands = g.foreignBf().filter(o => F.matches(g, anyone, o, ctx.src) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && !(e.op === 'destroy' && g.hasKw(o, 'indestructible')));
   const picks = g.pilot.chooseEnemyTargets(g, cands, (e.target && e.target.n_targets) || 1, e.op);
-  for (const o of picks) { g.note(`    ${e.op} ${o.home.name}'s ${o.def.name}`); act(o, o.home); }
+  for (const o of picks) {
+    g.note(`    ${e.op} ${o.home.name}'s ${o.def.name}`);
+    if (T.protect(g, o, e.op)) { g.note(`    …it is protected`); continue; }
+    act(o, o.home);
+  }
   if (picks.length) T.settle();
   return picks.length > 0;
 }
@@ -670,10 +684,11 @@ function run(g, list, ctx) {
     // A tax an opponent may pay to stop this: let them decide.
     const tax = oppTax(g, e, ctx);
     if (tax) {
-      const opp = (ctx.evt && ctx.evt.opp) || null;
+      // "Counter target spell unless its controller pays {3}": the player whose spell it is.
+      const opp = (ctx.evt && ctx.evt.opp) || (e.op === 'counter_spell' && g.pendingCounter && g.opps.find(p => p.game === g.pendingCounter.caster)) || null;
       if (!opp) { g.skip(cardName(ctx), 'opponent may pay to stop this, but no opponent is involved here'); ctx.prevDid = false; continue; }
       if (tax.n == null) { g.skip(cardName(ctx), 'opponent tax with an unreadable amount: ' + (e.text || e.condition.text || '').slice(0, 70)); ctx.prevDid = false; continue; }
-      if (g.oppPays(opp, tax.n, { kind: ctx.evt.event === 'cast_spell' ? 'cast' : ctx.evt.event === 'draw' ? 'draw' : 'other', src: ctx.src })) { ctx.prevDid = false; continue; }
+      if (g.oppPays(opp, tax.n, { kind: e.op === 'counter_spell' ? 'counter' : (ctx.evt && ctx.evt.event === 'cast_spell') ? 'cast' : ctx.evt && ctx.evt.event === 'draw' ? 'draw' : 'other', src: ctx.src })) { ctx.prevDid = false; continue; }
     }
     if (e.condition && !tax) {
       // "Otherwise" is the other arm of the condition just before it.

@@ -501,6 +501,59 @@ console.log('a four-player table');
   g[0].damageOpp(g[0].opps[0], 40, null);
   check('a player at 0 life is out, and the others play on', g[1].eliminated && !t.over && g[0].livingOpps().length === 2);
 
+  // Responses: counterspells, a counter-war, a tax counter, protection.
+  {
+    const instant = (name, cost, effects, text) => card(name, { mana_cost: cost, types: T(['Instant']), colors: ['U'], abilities: [{ kind: 'static', effects, text }] });
+    const cs = instant('Test Counter', '{U}{U}', [{ op: 'counter_spell', target: { who: 'any', object: { types: ['spell'] }, n_targets: 1 } }], 'Counter target spell.');
+    const leak = instant('Test Leak', '{1}{U}', [{ op: 'counter_spell', target: { who: 'any', object: { types: ['spell'] }, n_targets: 1 }, condition: { text: 'unless its controller pays {3}' }, text: 'Counter target spell unless its controller pays {3}.' }], 'Counter target spell unless its controller pays {3}.');
+    const veil = instant('Test Veil', '{U}', [{ op: 'grant_keyword', keyword: 'Hexproof', duration: 'eot', target: { who: 'any', object: { types: ['creature'], controller: 'you' }, n_targets: 1 }, text: 'Target creature you control gains hexproof until end of turn.' }], 'Target creature you control gains hexproof until end of turn.');
+    const titan = card('Test Titan', { mana_cost: '{4}{B}{B}', types: T(['Creature'], ['Giant']), colors: ['B'], pt: { power: '6', toughness: '6' } });
+    const deck2 = Object.assign({}, synth, { cards: synth.cards.concat([cs, leak, veil, titan, murder]) });
+    const mk2 = () => {
+      const seats = [0, 1, 2, 3].map(i => ({ deck: sim.loadDeck(deck2), name: 'P' + (i + 1), pilot: sim.makePilot({ interaction: 'fire' }) }));
+      const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+      for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+      const toHand = (x, name) => { const o = x.you.library.find(c => c.def.name === name) || x.you.graveyard.find(c => c.def.name === name); x.move(o, 'hand'); return o; };
+      const lands = (x, n) => { for (let i = 0; i < n; i++) { const o = x.you.library.find(c => c.def.name === 'Island') || x.you.library.find(c => c.def.name === 'Swamp'); x.move(o, 'battlefield'); } x.flush(); };
+      return { t, g: t.games, toHand, lands };
+    };
+    let { t, g, toHand, lands } = mk2();
+    lands(g[0], 8); lands(g[1], 2);
+    let big = toHand(g[0], 'Test Titan'); const c1 = toHand(g[1], 'Test Counter');
+    g[0].cast(big, g[0].castable(big, 'hand'));
+    check('an opponent with a counterspell and the mana counters a six-drop', big.zone === 'graveyard' && c1.zone === 'graveyard' && g[1].bf.filter(o => o.tapped).length === 2, [big.zone, c1.zone]);
+    ({ t, g, toHand, lands } = mk2());
+    lands(g[0], 8); lands(g[1], 2);
+    big = toHand(g[0], 'Test Titan'); toHand(g[1], 'Test Counter'); const back = toHand(g[0], 'Test Counter');
+    g[0].cast(big, g[0].castable(big, 'hand'));
+    check('…unless its owner counters the counterspell', big.zone === 'battlefield' && back.zone === 'graveyard', [big.zone, back.zone]);
+    ({ t, g, toHand, lands } = mk2());
+    lands(g[0], 11); lands(g[1], 2);
+    big = toHand(g[0], 'Test Titan'); toHand(g[1], 'Test Leak');
+    g[0].cast(big, g[0].castable(big, 'hand'));
+    check('a tax counter is paid off when the mana is there', big.zone === 'battlefield' && g[0].bf.filter(o => o.tapped).length === 9, [big.zone, g[0].bf.filter(o => o.tapped).length]);
+    ({ t, g, toHand, lands } = mk2());
+    lands(g[0], 8); lands(g[1], 2);
+    big = toHand(g[0], 'Test Titan'); toHand(g[1], 'Test Leak');
+    g[0].cast(big, g[0].castable(big, 'hand'));
+    check('…and counters when it is not', big.zone === 'graveyard', big.zone);
+    ({ t, g, toHand, lands } = mk2());
+    lands(g[0], 6); lands(g[1], 6);
+    const small = toHand(g[0], 'Test Scout');
+    toHand(g[1], 'Test Counter');
+    g[0].cast(small, g[0].castable(small, 'hand'));
+    check('nobody wastes a counterspell on a one-drop', small.zone === 'battlefield', small.zone);
+    // Protection.
+    ({ t, g, toHand, lands } = mk2());
+    lands(g[1], 1);
+    const titan2 = g[1].you.library.find(c => c.def.name === 'Test Titan'); g[1].move(titan2, 'battlefield'); g[1].flush();
+    const v1 = toHand(g[1], 'Test Veil');
+    const m2 = g[0].you.library.find(x => x.def.name === 'Test Murder');
+    for (const rec of m2.def.statics) require('../engine2/sim/effects').run(g[0], rec.a.effects, { src: m2, spell: true });
+    check('removal aimed at a big creature is answered with a protection spell', titan2.zone === 'battlefield' && v1.zone === 'graveyard', [titan2.zone, v1.zone]);
+    check('response spells are not cast in the main phase', (() => { const x = mk2(); x.lands(x.g[0], 6); const c = x.toHand(x.g[0], 'Test Counter'); x.g[0].pilot.mainPhase(x.g[0]); return c.zone === 'hand'; })());
+  }
+
   const four = [krenko, fixture('talrand-spellslinger'), fixture('sythis-enchantress'), krenko];
   const a = sim.simulatePod(four, { games: 24, seed: 3 }), b = sim.simulatePod(four, { games: 24, seed: 3 });
   check('pods are deterministic for a seed', JSON.stringify(a.decks.map(d => d.wins)) === JSON.stringify(b.decks.map(d => d.wins)));

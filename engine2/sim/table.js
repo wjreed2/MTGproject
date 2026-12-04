@@ -118,6 +118,61 @@ class Table {
     return true;
   }
 
+  // ── responses (a stack, as far as it goes) ─────────────────────────────────
+  // A spell has been cast and is waiting to resolve. In turn order, each other player may
+  // counter it; that counterspell is itself a spell the others (and the first caster) may
+  // counter. Returns true if the spell ends up countered.
+  respondToSpell(cg, spell) {
+    if (this.over || (this.depth || 0) >= 3 || /can'?t be countered/i.test(spell.def.text || '')) return false;
+    this.depth = (this.depth || 0) + 1;
+    let countered = false;
+    try {
+      for (let k = 1; k < this.games.length && !countered && !this.over; k++) {
+        const v = this.games[(cg.seat + k) % this.games.length];
+        if (v.eliminated) continue;
+        const pick = v.pilot.chooseCounter(v, spell, cg);
+        if (!pick) continue;
+        const pc = { spell, caster: cg, done: false };
+        (this.aimed = this.aimed || new Map()).set(pick.obj, pc);
+        v.note(`responds to ${cg.name}'s ${spell.def.name}:`);
+        const before = v.pendingCounter; v.pendingCounter = pc;
+        v.cast(pick.obj, pick.info);
+        v.pendingCounter = before;
+        countered = pc.done;
+      }
+    } finally { this.depth--; }
+    return countered;
+  }
+  /** What a counterspell on the stack is aimed at, if it is one. */
+  aimedAt(spell) { return (this.aimed && this.aimed.get(spell)) || null; }
+  /**
+   * Removal is about to hit `target`: its controller may answer with a protection spell.
+   * Returns true if the removal no longer does anything to it.
+   */
+  protect(from, target, op) {
+    const og = target.home;
+    if (!og || og === from || og.eliminated || this.over) return false;
+    const pick = og.pilot.chooseProtection(og, target, op);
+    if (!pick) return false;
+    og.note(`responds to ${from.name}'s ${op}:`);
+    og.forceTarget = target;
+    og.cast(pick.obj, pick.info);
+    og.forceTarget = null;
+    if (target.zone !== 'battlefield') return true;
+    if (og.hasKw(target, 'hexproof') || og.hasKw(target, 'shroud') || og.hasKw(target, 'protection')) return true;
+    return (op === 'destroy') && og.hasKw(target, 'indestructible');
+  }
+  /** A sweeper is about to resolve: each other player may protect their whole board. */
+  protectAll(from, op) {
+    for (const og of this.games) {
+      if (og === from || og.eliminated || this.over) continue;
+      const pick = og.pilot.chooseProtection(og, null, op);
+      if (!pick) continue;
+      og.note(`responds to ${from.name}'s sweeper:`);
+      og.cast(pick.obj, pick.info);
+    }
+  }
+
   // ── combat ─────────────────────────────────────────────────────────────────
   canBlock(dg, blocker, ag, attacker) {
     if (blocker.tapped || !dg.isCreature(blocker)) return false;
@@ -186,8 +241,8 @@ class Table {
         g.actingOpp = null;
         g.yourTurn(false);
         while (g.you.extraTurns > 0 && !this.over && !g.eliminated) { g.you.extraTurns--; g.yourTurn(true); }
-        // Cleanup: damage wears off everywhere.
-        for (const v of this.games) { for (const o of v.bf) o.damage = 0; v.dirty(); }
+        // Cleanup: damage and "until end of turn" effects wear off everywhere.
+        for (const v of this.games) { for (const o of v.bf) { o.damage = 0; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'eot'); } v.dirty(); }
         this.settle();
       }
       if (this.over) break;

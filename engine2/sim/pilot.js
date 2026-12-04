@@ -126,7 +126,50 @@ function makePilot(options) {
   const bestEtb = g => g.bf.reduce((m, o) => Math.max(m, etbValue(g, o)), 0);
 
   // Mana to keep open in the first main phase so a ninja can swap in during combat.
+  // ── responses: counterspells and protection, held for the other players' turns ───
+  const isInstant = d => d.types.has('instant') || d.keywords.has('flash');
+  const spellEffects = d => d.statics.flatMap(rec => rec.a.effects || []);
+  const counterEffect = d => (isInstant(d) ? spellEffects(d).find(e => e.op === 'counter_spell') : null);
+  const PROTECT_KW = /^(hexproof|indestructible|shroud|protection)$/i;
+  // { mass, kws } when the card is an instant that protects your own permanents, else null.
+  function protection(d) {
+    if (d._prot !== undefined) return d._prot;
+    let out = null;
+    if (isInstant(d) && !d.isPermanent) {
+      const es = spellEffects(d).filter(e => (e.op === 'grant_keyword' && PROTECT_KW.test(e.keyword || '') || e.op === 'phase_out') && e.target && e.target.object && e.target.object.controller === 'you');
+      if (es.length) out = { mass: es.every(e => e.target.object.all), kws: new Set(es.map(e => (e.op === 'phase_out' ? 'hexproof' : String(e.keyword).toLowerCase()))), types: (es[0].target.object.types || []).map(t => String(t).toLowerCase()) };
+    }
+    return (d._prot = out);
+  }
+  function spellFits(f, spell) {
+    const types = ((f && f.types) || []).map(t => String(t).toLowerCase()).filter(t => t !== 'spell');
+    if (types.length && !types.some(t => spell.def.types.has(t))) return false;
+    if (f && /noncreature/i.test(f.text || '') && spell.def.isCreature) return false;
+    return true;
+  }
+  // How much the table should fear this spell resolving.
+  function spellThreat(g, spell) {
+    const d = spell.def, p = profile(g, d);
+    let v = (spell.isCommander ? 3 : 0) + d.mv;
+    if (p.sweeper && g.bf.some(o => g.isCreature(o))) v += 4;
+    if (spellEffects(d).some(e => e.op === 'extra_turn' || e.op === 'win_game')) v += 6;
+    return v;
+  }
+  function responseReserve(g) {
+    if (!g.table || g.bf.filter(o => o.def.isLand).length < 4) return 0;
+    const costs = [];
+    for (const o of g.you.hand) {
+      if (counterEffect(o.def)) costs.push(o.def.mv);
+      else if (protection(o.def) && g.bf.some(x => !x.def.isLand && threat(g, x) >= 5)) costs.push(o.def.mv);
+    }
+    return costs.length ? Math.min(3, Math.min(...costs)) : 0;
+  }
   function ninjaReserve(g) {
+    const hold = responseReserve(g);
+    if (hold) return Math.max(hold, ninjaOnly(g));
+    return ninjaOnly(g);
+  }
+  function ninjaOnly(g) {
     if (g.phase !== 'main1') return 0;
     const ninjas = g.you.hand.filter(o => o.def.ninjutsu);
     if (g.commander && g.commander.zone === 'command' && g.commander.def.ninjutsu && g.commander.def.ninjutsu.commander) ninjas.push(g.commander);
@@ -159,6 +202,7 @@ function makePilot(options) {
       const mine = boardPower(g), theirs = g.opps.filter(x => !x.dead).reduce((n, x) => n + boardPower(x.game), 0);
       return theirs >= 2 * mine + 10 ? 60 : -1;
     }
+    if (g.table && (counterEffect(d) || protection(d))) return -1;                             // held for an opponent's turn
     if (g.table && p.needsOpposingTarget) return enemyTargetValue(g, d) >= 4 ? 45 : -1;      // removal: only at something worth a card
     if (d.isPermanent && g.castNames && g.castNames.has(d.name)) return -1;      // no cast-bounce-recast loops
     if (p.blink) { const b = bestEtb(g); return b > 0 ? 40 + Math.min(10, b) : -1; }
@@ -514,6 +558,35 @@ function makePilot(options) {
       const pending = g.combat && g.combat.attackers ? f.hit * g.combat.attackers.length : 0;
       if (lib - n < Math.max(12, 2 * f.turn + 2 + pending)) return true;
       return g.you.hand.length >= 9 && lib < 40 && !g.you.noMaxHand;
+    },
+    /** Counter this spell? Returns { obj, info } for the cheapest counterspell that can, or null. */
+    chooseCounter(g, spell, caster) {
+      const aim = g.table.aimedAt(spell);
+      // A counterspell: only the player whose spell it would stop fights back.
+      if (aim ? aim.caster !== g || spellThreat(g, aim.spell) < 5 : spellThreat(g, spell) < 5) return null;
+      let best = null;
+      for (const o of g.you.hand) {
+        const ce = counterEffect(o.def);
+        if (!ce || !spellFits(ce.target && ce.target.object, spell)) continue;
+        const info = g.castable(o, 'hand');
+        if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
+      }
+      return best;
+    },
+    /** Answer removal aimed at `target` (or a sweeper, target null) with a protection spell? */
+    chooseProtection(g, target, op) {
+      if (target ? threat(g, target) < 5 : boardPower(g) < 6) return null;
+      let best = null;
+      for (const o of g.you.hand) {
+        const pr = protection(o.def);
+        if (!pr || (target ? pr.mass && false : !pr.mass)) continue;
+        if (target && !pr.mass && pr.types.length && !pr.types.some(t => t === 'permanent' || target.def.types.has(t))) continue;
+        const stops = op === 'destroy' || op === 'damage' ? (pr.kws.has('indestructible') || pr.kws.has('hexproof') || pr.kws.has('shroud') || pr.kws.has('protection')) : (pr.kws.has('hexproof') || pr.kws.has('shroud') || pr.kws.has('protection'));
+        if (!stops || (!target && !pr.kws.has('indestructible') && op === 'destroy')) continue;
+        const info = g.castable(o, 'hand');
+        if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
+      }
+      return best;
     },
     /** Removal: the most dangerous thing an opponent controls. */
     chooseEnemyTargets(g, cands, n, op) {

@@ -105,13 +105,15 @@ These are judgements about how people play, not rules. They live in one small fi
 - **Combat.** Each attacker is sent at one opponent, who declares blocks: take a block that kills the attacker and survives, trade when the attacker is worth more, chump only to stay alive. Flying/reach, menace, first and double strike, deathtouch, trample and lifelink are honoured.
 - **Attacking.** A creature attacks where it gets through or survives a block; it stays home if it would just die, and the better blockers stay home when an opponent could kill you within two turns. It leans on whoever is furthest ahead and finishes a player who is nearly dead.
 - **Removal** is cast when an opponent controls something worth a card and is aimed at the most dangerous legal target; sweepers when the opponents' boards far outweigh yours; edicts make each opponent choose.
+- **Responses.** When a spell is cast, each other player in turn order may counter it, if they hold a counterspell that can hit it, have the mana untapped, and the spell is worth it (mana value, commander, sweeper against their board, extra turns). That counterspell can be countered in turn by the player it would stop. "Unless its controller pays {3}" is paid when the mana is there. When removal or a sweeper is about to hit, the owner may answer with a protection instant (hexproof, indestructible) on a permanent worth saving.
+- **Holding mana.** With a counterspell or a useful protection spell in hand and four lands in play, the pilot leaves that much mana up (at most three) instead of tapping out. Those cards are never cast proactively.
 - A player is out at 0 life, ten poison, 21 commander damage or an empty library. Last one standing wins; alternate-win cards win.
 
 Seating is rotated so every deck starts in every position equally often, which is what gives the start-order numbers.
 
 Not carried between seats, so read results with this in mind:
 
-- **No stack: no counterspells, no instant-speed responses, no combat tricks.** Counterspells stay dead cards, and protection spells are never fired in response. Control decks are under-rated.
+- **Only two kinds of response.** Counterspells answer spells and protection answers removal; there is no general stack. Nothing else is played at instant speed: no removal on another player's turn, no combat tricks, no flash creatures as surprise blockers, no responding to triggered or activated abilities. Control decks are still under-rated.
 - Static effects on other players' things ("creatures your opponents control get -1/-1", Ghostly Prison's attack tax, stax pieces) do nothing.
 - No theft, no copying opponents' permanents, no fight, no tapping down, no graveyard hate.
 - No politics: nobody makes deals or holds back out of fear of retaliation.
@@ -159,5 +161,5 @@ Across the 27 decks, 362 of 2,172 distinct cards (17%) had a part the kernel ski
 - The remaining skips: sagas, spell copying, alternative costs, sacrifice outlets.
 - Loop detection for combo decks.
 - A smarter pilot (hold-backs, sequencing).
-- At the table: a stack (counterspells, responses), static effects that reach across seats, hold-back and threat assessment worth the name.
+- At the table: instant-speed removal and tricks, static effects that reach across seats, hold-back and threat assessment worth the name.
 - A front end: the tabletop sim driving the kernel through the pilot seam.

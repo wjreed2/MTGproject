@@ -750,6 +750,15 @@ class Game {
     if (!d.isCreature) for (const o of this.bf) if (o.def.isCreature && this.hasKw(o, 'prowess')) this.addMod(o, { p: 1, t: 1, until: 'eot' });
     this.flush();
     if (this.over) return;
+    // At a real table the other players may respond: a counterspell stops it here.
+    if (this.table && obj.zone === 'stack' && this.table.respondToSpell(this, obj)) {
+      this.note(`    ${d.name} is countered`);
+      if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
+      this.move(obj, obj.isCommander ? 'command' : 'graveyard');
+      this.flush();
+      return;
+    }
+    if (this.over) return;
     if (d.isPermanent) {
       this.move(obj, 'battlefield', { x: info.x });
       obj.wasCast = true;
