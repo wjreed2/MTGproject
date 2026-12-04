@@ -528,6 +528,10 @@ function makePilot(options) {
         g.activate(acts[0].obj, acts[0].rec, acts[0].info);
         continue;
       }
+      { // a prepared creature's spell
+        const pc = g.bf.find(o => o.prepared && o.def.prepDef && g.planPay(o.def.prepDef.cost));
+        if (pc) { g.castPrepared(pc, g.planPay(pc.def.prepDef.cost)); continue; }
+      }
       const ha = handAbilityOption(g);
       if (ha) { g.activateFromHand(ha.obj, ha.rec, ha.info); continue; }
       const ga = graveyardAbilityOption(g);

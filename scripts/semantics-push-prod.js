@@ -22,6 +22,7 @@
  *   node scripts/semantics-push-prod.js --dry-run          # show what would be pushed
  *   node scripts/semantics-push-prod.js                    # incremental push (row diff)
  *   node scripts/semantics-push-prod.js --full             # skip the diff, push everything
+ *   node scripts/semantics-push-prod.js --run-id <id>      # only the rows that extraction run wrote
  *   node scripts/semantics-push-prod.js --api https://localhost:3001 --insecure --limit 50
  */
 
@@ -38,6 +39,7 @@ function parseArgs(argv) {
     dryRun: a.includes('--dry-run'),
     insecure: a.includes('--insecure'),
     limit: parseInt(val('--limit', '0')) || 0,
+    runId: val('--run-id', null),
     batch: Math.min(200, Math.max(1, parseInt(val('--batch', '150')) || 150)),
   };
 }
@@ -46,8 +48,9 @@ function parseArgs(argv) {
  * (POST /diff in chunks); falls back to the updated_at watermark when the target is an
  * older deployment without that route. --full skips the diff entirely. */
 async function selectPushIds(db, base, headers, opts, since) {
+  // --run-id: only the rows one extraction run wrote (a targeted gap-fill, leaving other local drift alone).
   const [local] = await db.query(
-    `SELECT oracle_id, updated_at FROM card_semantics ORDER BY updated_at, oracle_id`);
+    `SELECT oracle_id, updated_at FROM card_semantics ${opts.runId ? 'WHERE run_id = ?' : ''} ORDER BY updated_at, oracle_id`, opts.runId ? [opts.runId] : []);
   if (opts.full) return local.map(r => r.oracle_id);
 
   const need = [];

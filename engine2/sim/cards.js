@@ -14,7 +14,7 @@ const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planesw
 const KEYWORDS_MODELLED = new Set(['haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'toxic',
   'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
   'crew', 'persist', 'undying', 'delve', 'affinity', 'convoke', 'ascend', 'storm',
-  'evolve', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator']);
+  'evolve', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm']);
 const KEYWORDS_MOOT = new Set(['trample', 'menace', 'reach', 'first strike', 'deathtouch', 'hexproof', 'shroud', 'ward',
   'protection', 'fear', 'intimidate', 'skulk', 'shadow', 'horsemanship', 'flanking', 'unblockable', 'goad',
   'islandwalk', 'mountainwalk', 'swampwalk', 'forestwalk', 'plainswalk', 'landwalk', 'regenerate', 'enchant',
@@ -99,6 +99,13 @@ function buildDef(entry) {
     const back = buildDef({ name: entry.name + ' (back face)', qty: 1, row: {}, isBack: true, ir: { layout: 'normal', faces: [def.otherFaces[0]], roles: [], provides: [] } });
     back.isBack = true; back.frontName = entry.name;
     def.backDef = back;
+  }
+  // A "prepare" card: a creature carrying a spell it can cast a copy of while it is prepared.
+  def.prepDef = null;
+  if (face && def.otherFaces.length && def.layout === 'prepare' && !entry.isBack) {
+    def.prepDef = buildDef({ name: String(entry.name).split(' // ')[1] || entry.name + ' (spell)', qty: 1, row: {}, isBack: true, ir: { layout: 'normal', faces: [def.otherFaces[0]], roles: [], provides: [] } });
+    def.entersPrepared = /enters prepared/i.test(def.text || '');
+    def.replacements = def.replacements.filter(r => !/enters prepared/i.test(r.a.text || ''));
   }
   return def;
 }
@@ -254,6 +261,37 @@ const TOKEN_KEYWORDS = ['flying', 'haste', 'double strike', 'vigilance', 'defend
   'trample', 'menace', 'reach', 'first strike', 'deathtouch', 'prowess'];
 const tokenCache = new Map();
 
+// The abilities a token is created with, read from its text into the same shape card abilities have.
+// Returns null when any sentence is not one of the known shapes (the token is then logged as partly unmodelled).
+const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
+function tokenAbilities(text) {
+  const out = [];
+  let rest = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/^["“]|["”]$/g, '').trim();
+  const take = (re, fn) => { const m = re.exec(rest); if (!m) return false; rest = (rest.slice(0, m.index) + ' ' + rest.slice(m.index + m[0].length)).trim(); const a = fn(m); if (a) out.push(Object.assign(a, { text: m[0].trim() })); return true; };
+  const you = { who: 'you' };
+  const cost = s => { const mana = (/((?:\{[^}T]+\})+)/.exec(s) || [])[1] || null; return { mana, tap: /\{T\}/.test(s), sacrifice: /sacrifice this/i.test(s) ? { or_self: true } : null }; };
+  // mana: "{T}: Add {C}." / "Sacrifice this token: Add {C}." / "{T}, Sacrifice this token: Add three mana of any one color."
+  take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact|creature))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact|creature)))*): add ((?:\{[^}]+\})+|(?:one|two|three) mana of any (?:one )?color)\.?( this mana can'?t be spent to cast a nonartifact spell\.?| spend this mana only to [^.]+\.?)?/i, m => {
+    const any = /any/.test(m[2]), n = any ? NUM[m[2].split(' ')[0].toLowerCase()] : 1;
+    const effects = [{ op: 'add_mana', mana: any ? 'any one color' : m[2], n: { kind: 'fixed', value: n } }];
+    if (m[3]) effects.push({ op: 'restriction', text: /nonartifact/i.test(m[3]) ? 'Spend this mana only to cast artifact spells.' : m[3].trim() });
+    return { kind: 'mana', cost: cost(m[1]), effects };
+  });
+  take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): you gain (\d+) life\.?/i, m => ({ kind: 'activated', cost: cost(m[1]), effects: [{ op: 'gain_life', n: { kind: 'fixed', value: +m[2] }, target: you }] }));
+  take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): draw a card\.?/i, m => ({ kind: 'activated', cost: cost(m[1]), effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: you }] }));
+  take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): search your library for a basic land card, put it onto the battlefield tapped, then shuffle\.?/i, m => ({ kind: 'activated', cost: cost(m[1]),
+    effects: [{ op: 'search_library', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { types: ['land'], text: 'basic land card' } }, zone_from: 'library', zone_to: 'battlefield', text: 'Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.' }] }));
+  take(/when this (?:token|creature) dies, it deals (\d+) damage to any target\.?/i, m => ({ kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'any', n_targets: 1 } }] }));
+  take(/when this (?:token|aura) is put into a graveyard, each opponent loses (\d+) life\.?/i, m => ({ kind: 'triggered', trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'lose_life', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' } }] }));
+  take(/(?:enchanted|equipped) creature gets ([+-]\d+)\/([+-]\d+)(?: and has ([a-z ]+?)(?: \{\d+\})?)?\./i, m => ({ kind: 'static', applies_to: { text: 'equipped creature' }, effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'permanent' }] }));
+  take(/equip (\{[^}]+\})\.?/i, m => ({ kind: 'activated', cost: { mana: m[1] }, effects: [{ op: 'attach', target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 } }] }));
+  take(/this token can'?t block\.?/i, () => null);                                         // read from the text by the blocking rules
+  take(/this token'?s power and toughness are each equal to [^.]+\.?/i, () => null);       // starPT
+  take(/\btoxic \d+\b/i, () => null);
+  rest = rest.replace(/[\s."“”]+/g, '');
+  return rest ? null : out;
+}
+
 function tokenDef(spec) {
   const key = JSON.stringify([spec.name, spec.types, spec.pt, spec.abilities_text, spec.colors]);
   if (tokenCache.has(key)) return tokenCache.get(key);
@@ -270,12 +308,15 @@ function tokenDef(spec) {
     colors: spec.colors || [], keywords: new Map(TOKEN_KEYWORDS.filter(k => text.includes(k)).map(k => [k, null])),
     abilities: [], restrictions: [], additional: [], alternative: [], otherFaces: [], ...tl,
   };
+  const tokAbs = spec.abilities_text ? tokenAbilities(spec.abilities_text) : [];
+  if (tokAbs && tokAbs.length) def.abilities = tokAbs;
+  { const tx = /\btoxic (\d+)\b/i.exec(spec.abilities_text || ''); if (tx) def.keywords.set('toxic', tx[1]); }
   { const sm = /^\*\/\*$/.test(String(spec.pt || '').trim()) && /power and toughness are each equal to (the number of [^."]+)/i.exec(spec.abilities_text || ''); if (sm) { def.starPT = sm[1]; def.hasPT = true; } }
   finishDef(def);
   // Treasure-style tokens: sacrifice for one mana of any colour.
   if (/treasure|gold/i.test(def.name) || /sacrifice this (token|artifact): add one mana of any color/i.test(spec.abilities_text || '')) {
     def.tokenMana = { units: null, oneShot: true };      // units filled with the deck identity by the kernel
-  } else if (spec.abilities_text && !def.keywords.size && !/^\s*$/.test(spec.abilities_text)) {
+  } else if (spec.abilities_text && !tokAbs && !def.keywords.size && !/^\s*$/.test(spec.abilities_text)) {
     def.unmodelledText = spec.abilities_text;
   }
   tokenCache.set(key, def);

@@ -54,6 +54,16 @@ function interpretText(text) {
   let m;
   while ((m = kw.exec(key))) { const k = m[1]; preds.push((g, o) => g.hadKw(o, k)); }
   rest = rest.replace(kw, ' ');
+  { // "with power or toughness 4 or greater", "with power 2 or less"
+    const m = /\bwith (power or toughness|power|toughness) (\d+) or (greater|less)\b/.exec(rest);
+    if (m) {
+      const n = +m[2], ok = v => (m[3] === 'greater' ? v >= n : v <= n), which = m[1];
+      preds.push((g, o) => { const ch = g.chars(o); return which === 'power' ? ok(ch.power) : which === 'toughness' ? ok(ch.toughness) : ok(ch.power) || ok(ch.toughness); });
+      rest = rest.replace(m[0], ' ');
+    }
+  }
+  eat(/\bof (their|your|his or her|its controller'?s) choice\b/g, null);
+  eat(/\bthe rest\b/g, null);                                                     // what is left of the cards just looked at          // who chooses, not what qualifies
   if (/\bwith toughness greater than its power\b/.test(key)) { preds.push((g, o) => { const ch = g.chars(o); return ch.toughness > ch.power; }); rest = rest.replace(/\bwith toughness greater than its power\b/, ' '); }
   if (/\bwith power greater than its toughness\b/.test(key)) { preds.push((g, o) => { const ch = g.chars(o); return ch.power > ch.toughness; }); rest = rest.replace(/\bwith power greater than its toughness\b/, ' '); }
   const kwNo = /\bwithout (flying|haste|defender)\b/g;
@@ -348,6 +358,18 @@ function condition(g, cond, ctx) {
     const cl = /^if it'?s (white|blue|black|red|green)$/.exec(t);
     if (cl && about) return (about.def.colors || []).includes({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cl[1]]);
     if (/^if it'?s attacking$/.test(t)) return !!(about && about.attacking);
+    // "If it's a creature card" / "if it was a permanent card": the card this effect just handled.
+    const it = (ctx && ctx.last && ctx.last[0]) || about;
+    const ty = /^if (?:it'?s|it was|that card is|it is) an? (non)?(creature|planeswalker|land|artifact|enchantment|instant|sorcery|permanent)(?: card)?$/.exec(t);
+    if (ty && it && !(ctx && ctx.revealed && ctx.revealed.length)) { const has = ty[2] === 'permanent' ? it.def.isPermanent : it.def.types.has(ty[2]); return ty[1] ? !has : has; }
+    if (/^if it'?s not a token$/.test(t) && about) return !about.isToken;
+    if (/^if it'?s a token$/.test(t) && about) return !!about.isToken;
+    if (/^if it'?s modified$/.test(t) && about) return Object.values(about.counters || {}).some(v => v > 0) || g.bf.some(o => o.attachedTo === about);
+    if (/^if it had no counters on it$/.test(t) && about) return !Object.values(about.counters || {}).some(v => v > 0);
+    const pt = /^if (?:its|that creature'?s) (power|toughness) is (\d+) or (greater|less)$/.exec(t) || /^if (?:it|that creature) has (power|toughness) (\d+) or (greater|less)$/.exec(t);
+    if (pt && about) { const v = g.chars(about)[pt[1]]; return pt[3] === 'greater' ? v >= +pt[2] : v <= +pt[2]; }
+    if (/^if an opponent controls more lands than you$/.test(t)) { const mine = g.bf.filter(o => o.def.isLand).length; return g.livingOpps().some(p => p.lands > mine); }
+    if (/^if (they|that player|he or she) (don'?t|doesn'?t)$/.test(t)) return !(ctx && ctx.prevDid);
     if (/^if it was a creature$/.test(t) && ctx && ctx.evt && ctx.evt.obj) return ctx.evt.obj.def.isCreature;
   }
   if (src) {

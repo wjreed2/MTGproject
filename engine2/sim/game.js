@@ -350,6 +350,7 @@ class Game {
     return true;
   }
   _entered(obj, opts) {
+    if (obj.def.entersPrepared) obj.prepared = true;
     // "You may have this enter as a copy of a creature you control": it is that card while it stays.
     if (!obj.frontDef && !obj.isToken) for (const rec of obj.def.replacements) {
       const k = R.classifyReplacement(rec);
@@ -890,8 +891,19 @@ class Game {
       if (fizzled) this.note(`    ${d.name} fizzles (no legal target)`);
       else for (let i = 0; i < times && !this.over; i++) for (const rec of d.statics) effects.run(this, rec.a.effects, i ? { src: obj, x: info.x, spell: true } : ctx);
       if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
-      if (obj.zone === 'stack') this.move(obj, info.mode === 'flashback' || info.mode === 'exile' || ctx.selfExile ? 'exile' : 'graveyard');
+      // Paradigm: exile it; from the next turn on, a free copy at the start of each first main phase.
+      const paradigm = d.keywords.has('paradigm') && !fizzled;
+      if (paradigm) { this.paradigms = this.paradigms || new Map(); if (!this.paradigms.has(d.name)) this.paradigms.set(d.name, { obj, from: this.turnSeq }); }
+      if (obj.zone === 'stack') this.move(obj, paradigm || info.mode === 'flashback' || info.mode === 'exile' || ctx.selfExile ? 'exile' : 'graveyard');
     }
+  }
+  /** A prepared creature casts a copy of the spell it carries, and stops being prepared. */
+  castPrepared(obj, plan) {
+    const pd = obj.def.prepDef;
+    this.pay(plan); obj.prepared = false; this.dirty();
+    this.note(`cast ${pd.name} (prepared on ${obj.def.name})`);
+    const run = () => { for (const rec of pd.statics) effects.run(this, rec.a.effects, { src: obj, spell: true, x: 0 }); };
+    if (this.table) { this.table.push({ kind: 'ability', g: this, src: obj, label: pd.name, effs: [], ctx: { src: obj }, resolve: run }); this.flush(); } else { run(); this.flush(); }
   }
   playLand(obj, opts) {
     // A modal double-faced card played as its land face.
@@ -1131,7 +1143,15 @@ class Game {
     else { this.emit('draw_step'); this.draw(1, { drawStep: true }); }
     this.flush();
     if (this.over) return this._endTurnStats();
-    this._phase('main1'); this.emit('precombat_main'); this.flush(); this.pilot.mainPhase(this); this.flush();
+    this._phase('main1'); this.emit('precombat_main'); this.flush();
+    if (this.paradigms) for (const [name, p] of this.paradigms) {
+      if (p.from === this.turnSeq || this.over) continue;
+      this.note(`cast a copy of ${name} (paradigm)`);
+      this.emit('cast_spell', { obj: p.obj }); this.flush();
+      for (const rec of p.obj.def.statics) effects.run(this, rec.a.effects, { src: p.obj, spell: true, x: 0 });
+      this.flush();
+    }
+    this.pilot.mainPhase(this); this.flush();
     for (let c = 0; c <= this.extraCombats && c < 6 && !this.over; c++) this.combatPhase(c);
     if (!this.over) { this._phase('main2'); this.emit('postcombat_main'); this.flush(); this.pilot.mainPhase(this); this.flush(); }
     if (!this.over) {

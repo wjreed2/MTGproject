@@ -468,6 +468,7 @@ const OPS = {
   grant_keyword(g, e, ctx) {
     if (!e.keyword) return false;
     const kw = String(e.keyword).toLowerCase();
+    if (kw === 'prepared') { if (!ctx.src || ctx.src.zone !== 'battlefield' || !ctx.src.def.prepDef) return false; ctx.src.prepared = true; g.dirty(); return true; }
     // "That token gains haste" — the thing this ability just made.
     const targets = ctx.last && ctx.last.length && /\b(it|that token|those tokens|the token|except it)\b/i.test(e.text || '') ? ctx.last.filter(o => o.zone === 'battlefield') : ownTargets(g, e, ctx);
     for (const o of targets) g.addMod(o, { kw, until: untilOf(e) });
