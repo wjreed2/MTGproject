@@ -12,7 +12,8 @@ const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planesw
 
 // Keywords the kernel implements (or that cannot matter with no opposing board).
 const KEYWORDS_MODELLED = new Set(['haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'toxic',
-  'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying']);
+  'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
+  'crew', 'persist', 'undying', 'delve', 'affinity', 'convoke', 'ascend', 'storm']);
 const KEYWORDS_MOOT = new Set(['trample', 'menace', 'reach', 'first strike', 'deathtouch', 'hexproof', 'shroud', 'ward',
   'protection', 'fear', 'intimidate', 'skulk', 'shadow', 'horsemanship', 'flanking', 'unblockable', 'goad',
   'islandwalk', 'mountainwalk', 'swampwalk', 'forestwalk', 'plainswalk', 'landwalk', 'regenerate', 'enchant',
@@ -31,7 +32,11 @@ const KEYWORDS_MOOT = new Set(['trample', 'menace', 'reach', 'first strike', 'de
   'station', 'warp', 'the ring tempts you', 'time travel', 'suspect', 'collect evidence', 'cloak', 'plot', 'saddle',
   'spree', 'outlast', 'bloodrush', 'reinforce', 'totem armor', 'umbra armor', 'living weapon', 'for mirrodin!',
   'job select', 'reconfigure', 'compleated', 'ravenous', 'squad', 'enlist', 'read ahead', 'backup', 'craft',
-  'disguise', 'freerunning', 'impending', 'tiered', 'exhaust', 'harmonize']);
+  'disguise', 'freerunning', 'impending', 'tiered', 'exhaust', 'harmonize',
+  // nothing of the opponents' to hit, or an ability word / label whose ability is modelled (or logged) on its own
+  'annihilator', 'partner with', 'corrupted', 'double', 'triple', 'heal', 'vivid', 'hire a mercenary', 'sell contraband',
+  'buy information', 'hive mind', 'locus of slaanesh', 'jump', 'storied', 'treasure hunter', 'power-up', 'brand-new sky',
+  'solved', 'will of the planeswalkers', 'split second']);
 
 const lc = s => String(s || '').toLowerCase();
 
@@ -75,7 +80,7 @@ function buildDef(entry) {
     def.additional = (face.costs && face.costs.additional) || [];
     def.alternative = (face.costs && face.costs.alternative) || [];
     def.loyalty = face.loyalty;
-    def.otherFaces = ir.faces.slice(1);
+    def.otherFaces = ir.faces.slice(1).filter(f => f && f.types && !(f.types.card || []).every(t => lc(t) === 'card'));
   } else {
     tl = parseTypeLine(row.type_line);
     def.cost = parseCost(row.mana_cost);
@@ -87,6 +92,13 @@ function buildDef(entry) {
   }
   Object.assign(def, tl);
   finishDef(def);
+  // The other face of a transforming or modal double-faced card, as a def of its own.
+  def.backDef = null;
+  if (face && def.otherFaces.length && (def.layout === 'transform' || def.layout === 'modal_dfc') && !entry.isBack) {
+    const back = buildDef({ name: entry.name + ' (back face)', qty: 1, row: {}, isBack: true, ir: { layout: 'normal', faces: [def.otherFaces[0]], roles: [], provides: [] } });
+    back.isBack = true; back.frontName = entry.name;
+    def.backDef = back;
+  }
   return def;
 }
 
@@ -100,8 +112,25 @@ function finishDef(def) {
   def.isEquipment = def.subtypes.includes('Equipment');
   def.subLc = def.subtypes.map(lc);
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
+  def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.ninjutsu = null;
+  def.isVehicle = def.subtypes.includes('Vehicle') && !def.types.has('creature');
+  def.isPlaneswalker = def.types.has('planeswalker');
+  def.crew = def.isVehicle ? parseInt(def.keywords.get('crew'), 10) || null : null;
+  let level = 0;                                     // Class enchantments: abilities after "Level N" need that level
   def.abilities.forEach((a, idx) => {
     const rec = { a, idx };
+    const c = a.cost || {}, other = String(c.other || '').trim();
+    const lvl = /^level (\d+)$/i.exec(other);
+    if (lvl) { level = +lvl[1]; rec.levelUp = level; def.activated.push(rec); return; }
+    if (level > 1) rec.minLevel = level;
+    const loy = def.isPlaneswalker && a.kind === 'activated' ? /^([+\-−–]?)\s*(\d+|x)$/i.exec(other) : null;
+    if (loy) { rec.loyalty = /x/i.test(loy[2]) ? NaN : (loy[1] && loy[1] !== '+' ? -1 : 1) * +loy[2]; def.loyaltyAbilities.push(rec); return; }
+    if (a.kind === 'activated' && (/^(commander )?ninjutsu\b/i.test(a.text || '') || /unblocked attacker/i.test(other))) {
+      def.ninjutsu = { cost: parseCost(c.mana), commander: /commander/i.test(a.text || '') || def.keywords.has('commander ninjutsu') };
+      return;
+    }
+    if (a.kind === 'activated' && (/^discard this card$/i.test(other) || (c.discard === 1 && !other && /cycling\b/i.test(a.text || '')))) { def.handAbilities.push(rec); return; }
+    if (a.kind === 'activated' && /^exile this card from your graveyard$/i.test(other)) { def.gyAbilities.push(rec); return; }
     if (isManaAbility(a)) def.manaAbilities.push(rec);
     else if (a.kind === 'triggered' || a.kind === 'ward_like') { if (a.trigger) def.triggers.push(rec); }
     else if (a.kind === 'activated') def.activated.push(rec);

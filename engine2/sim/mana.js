@@ -59,6 +59,27 @@ const flex = u => (u === 'C' ? 0 : u.length);
  * else { tap: [source ids], poolAfter: [units left floating] }.
  */
 function planPayment(cost, pool, sources) {
+  // Sources with an input cost (Signets: "{1}, {T}: Add {B}{R}") add that much generic to
+  // the bill when they are tapped; iterate until the bill covers the inputs of what is used.
+  let extra = 0, extraPips = [];
+  for (let iter = 0; iter < 6; iter++) {
+    const c = extra || extraPips.length ? { generic: cost.generic + extra, pips: cost.pips.concat(extraPips) } : cost;
+    const r = planOnce(c, pool, sources);
+    if (!r) return null;
+    const usedSrc = sources.filter(s => r.tap.includes(s.id));
+    const need = usedSrc.reduce((n, s) => n + (s.input || 0), 0);
+    const needPips = usedSrc.flatMap(s => s.inputPips || []);
+    if (need <= extra && needPips.length <= extraPips.length) {
+      // An input cannot be paid with the source's own mana: something else must start the chain.
+      if (need + needPips.length > 0 && pool.length + usedSrc.filter(s => !s.input).reduce((n, s) => n + s.units.length, 0) < 1) return null;
+      return r;
+    }
+    extra = Math.max(extra, need); if (needPips.length > extraPips.length) extraPips = needPips;
+  }
+  return null;
+}
+
+function planOnce(cost, pool, sources) {
   const need = cost.generic + cost.pips.length;
   let have = pool.length;
   for (const s of sources) have += s.units.length;
@@ -67,6 +88,8 @@ function planPayment(cost, pool, sources) {
   // Flat unit list: pool first, then sources ordered so cheap/narrow ones are used first.
   const order = sources.slice().sort((a, b) =>
     (a.oneShot ? 1 : 0) - (b.oneShot ? 1 : 0) ||
+    (a.life || 0) - (b.life || 0) ||
+    ((a.input || 0) + (a.inputPips || []).length) - ((b.input || 0) + (b.inputPips || []).length) ||
     Math.max(...a.units.map(flex), 0) - Math.max(...b.units.map(flex), 0) ||
     a.units.length - b.units.length);
   const units = [];

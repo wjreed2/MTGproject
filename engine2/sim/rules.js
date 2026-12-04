@@ -1,0 +1,127 @@
+'use strict';
+// engine2/sim — recognised "rule-changing" statics and replacement effects: token / counter /
+// damage multipliers, extra land drops, playing lands from other zones, and a few more.
+// Each is recognised from the IR's structure plus the IR's own formula / text residue.
+// Anything not recognised here returns null and the kernel logs it as skipped.
+
+const lc = s => String(s || '').toLowerCase();
+const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
+
+// A replacement scope the kernel can honour without knowing the source: "you" and nothing else.
+const plainScope = s => !s || Object.keys(s).every(k => k === 'controller' || s[k] == null || s[k] === false || (k === 'text' && /^(a |any )?sources? you control$/i.test(s[k])));
+const { parseCost, parseProduced } = require('./mana');
+
+/** Classify a replacement ability → { kind, … } | null. */
+function classifyReplacement(rec) {
+  const a = rec.a, effs = a.effects || [], e = effs[0] || {};
+  const ev = lc(a.replaces && a.replaces.event);
+  const scope = a.replaces && a.replaces.scope;
+  const text = lc(a.text) + ' ' + lc(e.text);
+  const formula = lc(e.n && e.n.formula);
+  if (scope && scope.controller === 'opp') return { kind: 'moot' };           // changes only what opponents do
+  if (/as (this|~|it)[a-z ]* enters, choose a (creature type|colou?r)/.test(text) && effs.every(x => x.op === 'restriction')) return { kind: 'moot' };
+  if (ev === 'etb' && scope && (scope.types || []).map(lc).join() === 'land' && /lands you control enter untapped/.test(text)) return { kind: 'lands_untapped' };
+  if (/^if you would proliferate, proliferate twice instead/.test(lc(a.text))) return { kind: 'proliferate_mult', k: 2 };
+  // "You may have this enter as a copy of a creature you control."
+  if (ev === 'etb' && e.op === 'clone' && /enter as a copy of/.test(text)) {
+    return { kind: 'clone', filter: (e.target && e.target.object) || { types: ['creature'] }, notLegendary: /isn'?t legendary|not legendary/.test(text) };
+  }
+  // Damage prevention only ever protects you or your creatures from opponents who do nothing.
+  if (/^prevent all (combat )?damage that would be dealt to /.test(lc(a.text)) && !/dealt by/.test(lc(a.text))) return { kind: 'moot' };
+  // "If you would create a Treasure, instead create those tokens plus an additional Treasure." — only for that kind of token.
+  if (/token/.test(ev) && effs.length > 0 && effs.every(x => x.op === 'create_token' && x.token && (!x.n || x.n.kind === 'fixed'))) {
+    const head = text.split('instead')[0];
+    const would = /if you would create ([^,]+),/.exec(head);
+    const named = would ? effs.map(x => lc(x.token.name)).filter(n => new RegExp('\\b' + n + '\\b').test(would[1])) : [];
+    const subScope = ((scope && scope.sub) || []).map(lc);
+    const only = named.length ? named : subScope;
+    if (only.length && (effs.length > 1 || /plus an? additional|instead create/.test(text))) {
+      return { kind: 'token_set', only, tokens: effs.map(x => x.token), plus: /plus an? additional/.test(text) };
+    }
+  }
+  if (/damage/.test(ev) && e.op === 'damage' && scope && Object.keys(scope).every(k => k === 'controller' || k === 'colors' || scope[k] == null || (k === 'text' && /sources? you control/i.test(scope[k])))) {
+    const colors = scope.colors && scope.colors.length ? scope.colors : null;
+    let m;
+    if (/triple/.test(formula)) return { kind: 'damage_mod', mult: 3, add: 0, colors };
+    if (/double|twice/.test(formula)) return { kind: 'damage_mod', mult: 2, add: 0, colors };
+    if ((m = /that (?:much|damage)(?: damage)? plus (\d+)/.exec(formula))) return { kind: 'damage_mod', mult: 1, add: +m[1], colors };
+  }
+  if (!plainScope(scope)) return null;
+  if (/token/.test(ev) && e.op === 'create_token') {
+    if (/twice that many|double/.test(formula)) return { kind: 'token_mult', k: 2 };
+    if (e.token && /^that many$/.test(formula.trim())) return { kind: 'token_extra', token: e.token, per: true };
+    if (e.token && e.n && e.n.kind === 'fixed' && /plus an? additional|plus a /.test(text)) return { kind: 'token_extra', token: e.token, n: e.n.value || 1 };
+    return null;
+  }
+  if (/counter/.test(ev) && e.op === 'put_counter') {
+    if (/twice that many|double/.test(formula)) return { kind: 'counter_mult', k: 2 };
+    if (/that many plus (one|1)|one more|an additional/.test(formula)) return { kind: 'counter_add', k: 1 };
+    return null;
+  }
+  if (ev === 'draw' && e.op === 'win_game' && /library has no cards/.test(text + ' ' + lc(e.condition && e.condition.text))) return { kind: 'labman' };
+  return null;
+}
+
+/** Classify one effect of a static ability → { kind, … } | null. */
+function classifyStatic(rec, e) {
+  const a = rec.a;
+  const text = lc(e.text) + ' ' + lc(a.text);
+  const f = (e.target && e.target.object) || a.applies_to || {};
+  const types = (f.types || []).map(lc);
+  // "If an artifact or creature entering causes a triggered ability of a permanent you control to trigger, it triggers an additional time."
+  if (e.op === 'grant_ability' || e.op === 'branch') {
+    const ct = lc(e.condition && e.condition.text) + ' ' + text + ' ' + (e.sub || []).map(x => lc(x.text)).join(' ');
+    const tm = /if an? ([a-z ]+?) entering(?: the battlefield)?(?: under your control)? causes a triggered ability of a permanent you control to trigger/.exec(ct);
+    if (tm && /additional time/.test(ct)) {
+      const words = tm[1].split(/\s+or\s+(?:an? )?/).map(w => w.trim());
+      if (words.every(w => ['artifact', 'creature', 'land', 'enchantment', 'permanent', 'planeswalker'].includes(w))) return { kind: 'trigger_extra', types: words };
+      return null;
+    }
+  }
+  if (e.op === 'grant_ability') {
+    let m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text);
+    if (m) return { kind: 'extra_land', n: WORD_NUM[m[1]] || 1 };
+    if (types.length === 1 && types[0] === 'land' && /\{t\}: add one mana of any colou?r/.test(text)) return { kind: 'lantern' };
+    if ((f.sub || []).map(lc).includes('treasure') && /add two mana of any one colou?r/.test(text)) return { kind: 'treasure_double' };
+    // Nothing a sorcery-speed pilot with no blockers to face can use.
+    if (/as though (it|they) had flash|any time you could cast an instant|can block an additional creature|have "?ward|has "?ward/.test(text)) return { kind: 'moot' };
+    // "Each land is a Swamp in addition to its other land types."
+    m = /each land is an? (plains|island|swamp|mountain|forest) in addition/.exec(text);
+    if (m) return { kind: 'land_type', unit: { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' }[m[1]] };
+    // "If an artifact or creature entering causes a triggered ability of a permanent you control to trigger, it triggers an additional time."
+    const ct = lc(e.condition && e.condition.text) + ' ' + text;
+    m = /if an? ([a-z ]+?) entering(?: the battlefield)?(?: under your control)? causes a triggered ability of a permanent you control to trigger/.exec(ct);
+    if (m && /additional time/.test(ct)) {
+      const words = m[1].split(/\s+or\s+(?:an? )?/).map(w => w.trim());
+      if (words.every(w => ['artifact', 'creature', 'land', 'enchantment', 'permanent', 'planeswalker'].includes(w))) return { kind: 'trigger_extra', types: words };
+      return null;
+    }
+    // Granted abilities: 'have "{T}: Add {G}."' / 'have "{T}: Target player mills X cards…"'
+    m = /"?((?:\{[^}]+\}(?:, )?)+)(, sacrifice this (?:artifact|token|creature|permanent))?: ([^"]+?)\.?"?\s*$/.exec(lc(e.text) || lc(a.text));
+    if (m) {
+      const syms = m[1].match(/\{[^}]+\}/g) || [];
+      const tap = syms.includes('{t}');
+      const mana = syms.filter(x => x !== '{t}').join('').toUpperCase();
+      if (syms.some(x => x === '{q}')) return null;
+      const attached = /^(enchanted|equipped) /.test(text.trim()) || /\b(enchanted|equipped) (creature|land|permanent|artifact)\b/.test(lc(f.text));
+      const filter = attached ? null : (Object.keys(f).length ? f : null);
+      if (!attached && !filter) return null;
+      const add = /^add (.+)$/.exec(m[3].trim());
+      if (add && !mana) {
+        const two = /^two mana of any one colou?r/.test(add[1]);
+        const units = parseProduced(/any|chosen/.test(add[1]) ? 'any' : add[1].toUpperCase(), two ? 2 : 1, null);
+        if (units) return { kind: 'grant_mana', filter, attached, tap, sac: !!m[2], any: /any/.test(add[1]), units, n: two ? 2 : 1 };
+        return null;
+      }
+      if (!m[2] && e.sub && e.sub.length) return { kind: 'grant_activated', filter, attached, cost: { tap, mana: mana || null }, effects: e.sub, text: e.text || a.text };
+    }
+    return null;
+  }
+  if (e.op === 'play_from_zone' && types.length === 1 && types[0] === 'land' && (!e.target || e.target.who == null || e.target.who === 'you')) {
+    if (e.zone_from === 'graveyard') return { kind: 'lands_from_graveyard' };
+    if (e.zone_from === 'library') return { kind: 'lands_from_top' };
+  }
+  return null;
+}
+
+module.exports = { classifyReplacement, classifyStatic };

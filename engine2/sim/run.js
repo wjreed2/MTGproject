@@ -105,6 +105,16 @@ function simulate(fixture, options) {
   const cum = []; let acc = 0;
   for (let t = 1; t <= o.maxTurns; t++) { acc += winsBy[t]; cum.push(acc / o.games); }
   const deckNames = new Set(deck.unique.map(d => d.name));
+  // A double-faced card's back face is reported under the card itself.
+  for (const [n, v] of [...skips]) {
+    const m = / \(back face\)$/.exec(n);
+    if (!m) continue;
+    const front = n.slice(0, m.index);
+    const t = skips.get(front) || { games: 0, reasons: new Map() };
+    t.games = Math.max(t.games, v.games);
+    for (const [r, k] of v.reasons) t.reasons.set(r, (t.reasons.get(r) || 0) + k);
+    skips.set(front, t); skips.delete(n);
+  }
   const cardSkips = [...skips].filter(([n]) => deckNames.has(n) || deckNames.has(n.replace(/ token$/, '')));
   return {
     deck: fixture.name, commander: fixture.commander, games: o.games, seed: o.seed, maxTurns: o.maxTurns, interaction: o.interaction,

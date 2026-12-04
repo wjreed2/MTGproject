@@ -12,7 +12,7 @@ const { tokenDef } = require('./cards');
 const MAX_TOKENS_PER_EFFECT = 1000, MAX_REPEAT = 200;
 const FROM_REVEALED = /\bof them\b|\bfrom among\b|revealed this way|\bthose cards\b|\bone of those\b|\bthe rest\b/i;
 
-const cardName = ctx => (ctx.src ? ctx.src.def.name : '(unknown)');
+const cardName = ctx => (ctx.src ? (ctx.src.def.frontName || ctx.src.def.name) : '(unknown)');
 const skip = (g, ctx, why) => { g.skip(cardName(ctx), why); return false; };
 
 /** Who an effect points at: 'you' | 'opps' | 'opp1' | 'all' | 'none'. */
@@ -79,6 +79,8 @@ const OPS = {
       ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
       return picked.length > 0;
     }
+    // The reveal before this already put the card in hand.
+    if (ctx.revealMoved) { ctx.revealMoved = false; if (e.zone_from === 'library' || FROM_REVEALED.test(text) || /\bput (it|that card) into your hand\b/i.test(text)) return true; }
     const n = F.quantity(g, e.n, ctx, 1);
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'draw amount: ' + ((e.n && e.n.formula) || text));
     // An optional draw is declined rather than decking yourself.
@@ -93,16 +95,25 @@ const OPS = {
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null) { if (/hand/i.test((e.n && e.n.formula) || e.text || '')) n = g.you.hand.length; else return skip(g, ctx, 'discard amount: ' + ((e.n && e.n.formula) || e.text || '')); }
     n = Math.min(n, g.you.hand.length);
+    // An optional discard ("you may discard a card. If you do, draw") is only worth it with a dead card in hand.
+    if (/\byou may discard\b/i.test(e.text || '') && !g.pilot.wantsDiscard(g, n)) return false;
     for (const o of g.pilot.chooseDiscard(g, n)) g.discard(o);
+    ctx.amount = n;
     return n > 0;
   },
   mill(g, e, ctx) {
-    const s = side(e, ctx, 'you');
+    // "Target player mills": the pilot points it at an opponent.
+    const s = e.target && e.target.who === 'target_player' ? 'opp1' : side(e, ctx, 'you');
     if (ctx.revealed && FROM_REVEALED.test(e.text || '') || (ctx.revealed && e.n && e.n.kind === 'variable')) {
       const rest = ctx.revealed.filter(o => o.zone === 'library');
       for (const o of rest) g.move(o, 'graveyard');
       ctx.revealed = null;
       return rest.length > 0;
+    }
+    if (e.n && e.n.kind === 'variable' && /half (their|that player'?s|his or her) library/i.test(e.n.formula || '')) {
+      const up = /rounded up/i.test(e.n.formula);
+      for (const o of oppsFor(g, s === 'you' ? 'opp1' : s)) { o.library -= up ? Math.ceil(o.library / 2) : Math.floor(o.library / 2); g.checkOpp(o); }
+      return true;
     }
     const n = F.quantity(g, e.n, ctx, 1);
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'mill amount: ' + ((e.n && e.n.formula) || e.text || ''));
@@ -115,7 +126,8 @@ const OPS = {
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'damage amount: ' + ((e.n && e.n.formula) || e.text || ''));
     const f = e.target && e.target.object, who = e.target && e.target.who;
     const text = ((f && f.text) || '') + ' ' + (e.text || '');
-    const hit = opps => { for (const o of opps) g.damageOpp(o, n, { src: ctx.src }); };
+    ctx.amount = n;
+    const hit = opps => { for (const o of opps) g.damageOpp(o, n, { src: ctx.src, damage: true }); };
     if (who === 'each_opponent') hit(g.livingOpps());
     else if (who === 'each_player') { hit(g.livingOpps()); g.loseLife(n); }
     else if (who === 'you' && !f) g.loseLife(n);
@@ -136,6 +148,11 @@ const OPS = {
     return n > 0;
   },
   lose_life(g, e, ctx) {
+    if (e.n && e.n.kind === 'variable' && /^half (their|his or her|that player'?s) life/i.test(e.n.formula || '')) {
+      const up = /rounded up/i.test(e.n.formula);
+      for (const o of oppsFor(g, side(e, ctx, 'opp1') === 'you' ? 'opp1' : side(e, ctx, 'opp1'))) g.loseLifeOpp(o, up ? Math.ceil(o.life / 2) : Math.floor(o.life / 2));
+      return true;
+    }
     const n = F.quantity(g, e.n, ctx, 1);
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
     const s = side(e, ctx, 'opp1');
@@ -169,10 +186,19 @@ const OPS = {
       return ctx.last.length > 0;
     }
     if (from === 'graveyard' || from === 'hand') {
-      if (f && (f.controller === 'opp' || /opponent|target player/i.test((f.text || '') + (e.text || '')))) return false;
-      return skip(g, ctx, 'exile from your ' + from);
+      const who = e.target && e.target.who;
+      if ((f && f.controller === 'opp') || who === 'target_player' || who === 'target_opponent' || who === 'each_opponent' || /opponent|target player|each player/i.test(((f && f.text) || '') + (e.text || ''))) return false;
+      if (from === 'hand') return skip(g, ctx, 'exile from your hand');
+      // "Exile target … card from a graveyard": only your own graveyard has cards in it here.
+      const ff = Object.assign({}, f, { zone: null, controller: null });
+      const cands = g.you.graveyard.filter(o => o !== ctx.src && F.matches(g, ff, o, ctx.src));
+      const n = f && f.all ? cands.length : Math.min(cands.length, (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1);
+      const picks = g.pilot.chooseExileFromGraveyard(g, cands, n);
+      for (const o of picks) g.move(o, 'exile');
+      ctx.last = picks;
+      return picks.length > 0;
     }
-    return removal(g, e, ctx, o => g.move(o, 'exile'));
+    return removal(g, e, ctx, o => { if (g.move(o, 'exile')) (ctx.exiled = ctx.exiled || []).push(o); });
   },
   tuck(g, e, ctx) {
     const f = e.target && e.target.object;
@@ -185,8 +211,13 @@ const OPS = {
       return true;
     }
     if (from === 'hand') {
-      const n = Math.min(F.quantity(g, e.n, ctx, 1) || 0, g.you.hand.length);
-      for (const o of g.pilot.chooseDiscard(g, n)) g.move(o, 'library', { bottom: e.library_position === 'bottom' });
+      const s = side(e, ctx, 'you');
+      if (s !== 'you' && s !== 'all') return false;
+      const whole = !e.n && /\b(the cards from|all the cards in|their hands?|your hand)\b/i.test(e.text || '') && !/\ba card\b|\bone card\b/i.test(e.text || '');
+      const n = whole ? g.you.hand.length : Math.min(F.quantity(g, e.n, ctx, 1) || 0, g.you.hand.length);
+      for (const o of (whole ? g.you.hand.slice() : g.pilot.chooseDiscard(g, n))) g.move(o, 'library', { bottom: e.library_position === 'bottom' });
+      if (e.library_position === 'shuffled' || /shuffle/i.test(e.text || '')) g.shuffle(g.you.library);
+      ctx.amount = n;
       return n > 0;
     }
     if (from === 'library') return false;
@@ -214,7 +245,7 @@ const OPS = {
   },
   counter_spell() { return false; },
   fight() { return false; },
-  gain_control(g, e, ctx) { return skip(g, ctx, 'gain control (no opposing permanents in a goldfish)'); },
+  gain_control() { return false; },                      // nothing of the opponents' to take
 
   tap(g, e, ctx) {
     const f = e.target && e.target.object;
@@ -242,6 +273,8 @@ const OPS = {
     if (side(e, ctx, 'you') !== 'you') return false;
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'token count: ' + ((e.n && e.n.formula) || e.text || ''));
+    const rules = g.rules(), base = n;
+    n *= rules.tokenMult;
     if (n > MAX_TOKENS_PER_EFFECT) { n = MAX_TOKENS_PER_EFFECT; g.skip(cardName(ctx), 'token count capped at ' + MAX_TOKENS_PER_EFFECT); }
     const def = tokenDef(e.token);
     const attacking = /tapped and attacking/i.test(e.text || ctx.parentText || '') && g.combat;
@@ -253,6 +286,24 @@ const OPS = {
       if (attacking && o.zone === 'battlefield') { o.attacking = true; g.combat.attackers.push(o); }
       ctx.last.push(o);
     }
+    // "If you would create a Treasure, instead create those tokens plus an additional Treasure / one of each."
+    if (base > 0) for (const x of rules.tokenSets) {
+      if (!x.only.some(w => def.name.toLowerCase() === w || def.subLc.includes(w))) continue;
+      for (const spec of x.tokens) {
+        const xd = tokenDef(spec);
+        if (!x.plus && xd.name.toLowerCase() === def.name.toLowerCase()) continue;       // "one of each": the one being made is already there
+        const k = Math.min(MAX_TOKENS_PER_EFFECT, (x.plus ? 1 : base) * rules.tokenMult);
+        g.note(`    …plus ${k > 1 ? k + '× ' : ''}${xd.name} token${k > 1 ? 's' : ''}`);
+        for (let i = 0; i < k; i++) if (!g.createToken(xd, {})) break;
+      }
+    }
+    // "…those tokens plus that many Squirrels / an additional Food are created instead."
+    if (base > 0) for (const x of rules.tokenExtra) {
+      const k = Math.min(MAX_TOKENS_PER_EFFECT, (x.per ? base : x.n) * rules.tokenMult);
+      const xd = tokenDef(x.token);
+      g.note(`    …plus ${k > 1 ? k + '× ' : ''}${xd.name} token${k > 1 ? 's' : ''}`);
+      for (let i = 0; i < k; i++) if (!g.createToken(xd, {})) break;
+    }
     return n > 0;
   },
   copy_permanent(g, e, ctx) {
@@ -263,8 +314,8 @@ const OPS = {
     const [orig] = g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx);
     if (!orig) return false;
     ctx.last = [];
-    for (let i = 0; i < Math.min(n, 20); i++) {
-      const o = g.createToken(orig.def, {});
+    for (let i = 0; i < Math.min(n * g.rules().tokenMult, 40); i++) {
+      const o = g.createToken(orig.frontDef || orig.def, {});
       if (!o) break;
       ctx.last.push(o);
     }
@@ -295,7 +346,10 @@ const OPS = {
     if (/poison/i.test(kind)) { for (const o of oppsFor(g, side(e, ctx, 'opp1'))) { o.poison += n; g.checkOpp(o); } return true; }
     const isPT = kind === '+1/+1' || kind === '-1/-1';
     const targets = ownTargets(g, e, ctx, { creatures: isPT });
-    for (const o of targets) g.addCounter(o, kind, n);
+    // "Distribute three counters among up to three targets": the total is n, not n each.
+    if (targets.length > 1 && /\bdistribute|\bdivided\b/i.test(e.text || '')) {
+      for (let i = 0; i < n; i++) g.addCounter(targets[i % targets.length], kind, 1);
+    } else for (const o of targets) g.addCounter(o, kind, n);
     if (isPT) g.sba();
     return targets.length > 0;
   },
@@ -306,9 +360,13 @@ const OPS = {
     for (const o of targets) g.addCounter(o, kind, -Math.min(n, o.counters[kind]));
     return targets.length > 0;
   },
-  proliferate(g) {
-    for (const o of g.bf) if (o.counters) for (const k of Object.keys(o.counters)) if (o.counters[k] > 0 && k !== '-1/-1') g.addCounter(o, k, 1);
-    for (const o of g.livingOpps()) if (o.poison > 0) { o.poison++; g.checkOpp(o); }
+  proliferate(g, e, ctx) {
+    const times = Math.min(8, (F.quantity(g, e && e.n, ctx || {}, 1) || 1) * g.rules().proliferateMult);
+    for (let i = 0; i < times && !g.over; i++) {
+      for (const o of g.bf) if (o.counters) for (const k of Object.keys(o.counters)) if (o.counters[k] > 0 && k !== '-1/-1') g.addCounter(o, k, 1);
+      for (const o of g.livingOpps()) if (o.poison > 0) { o.poison++; g.checkOpp(o); }
+      g.emit('proliferated');
+    }
     return true;
   },
   add_mana(g, e, ctx) {
@@ -342,7 +400,33 @@ const OPS = {
   scry(g, e, ctx) { return scryLike(g, e, ctx, 'library'); },
   surveil(g, e, ctx) { return scryLike(g, e, ctx, 'graveyard'); },
   return_from_gy(g, e, ctx) { return fromGraveyard(g, e, ctx, e.zone_to || 'hand'); },
-  reanimate(g, e, ctx) { return fromGraveyard(g, e, ctx, 'battlefield'); },
+  reanimate(g, e, ctx) {
+    // The second half of a blink: "…then return it to the battlefield".
+    if (e.zone_from === 'exile' || (ctx.exiled && /\b(it|them|that card|those cards|each of them)\b/i.test(e.text || ''))) {
+      const back = (ctx.exiled || []).filter(o => o.zone === 'exile');
+      if (!back.length) return false;
+      const ret = () => { for (const o of back) if (o.zone === 'exile') g.move(o, 'battlefield', { tapped: /\btapped\b/i.test(e.text || '') }); };
+      if (/end step|end of turn/i.test(e.text || '')) g.endStep.push(ret); else ret();
+      ctx.last = back; ctx.exiled = null;
+      return true;
+    }
+    return fromGraveyard(g, e, ctx, 'battlefield');
+  },
+  transform_flip(g, e, ctx) {
+    const o = ctx.src;
+    if (!o || o.zone !== 'battlefield') return false;
+    if (!o.frontDef && !o.def.backDef) return skip(g, ctx, 'transform (no other face in the card data)');
+    return g.transform(o);
+  },
+  grant_ability(g, e, ctx) {
+    const text = e.text || '';
+    if (/\bbecomes? the monarch\b/i.test(text)) {
+      if (side(e, ctx, 'you') !== 'you') return false;
+      if (!g.you.monarch) { g.you.monarch = true; g.note('    you become the monarch'); }
+      return true;
+    }
+    return skip(g, ctx, (/emblem/i.test(text) ? 'emblem' : 'grant_ability') + ' not modelled: ' + text.slice(0, 80));
+  },
 
   attach(g, e, ctx) {
     const src = ctx.src;
@@ -360,7 +444,9 @@ const OPS = {
     const from = e.zone_from, to = e.zone_to;
     if (side(e, ctx, 'you') !== 'you') return false;
     if (from === 'hand' && to === 'battlefield') {
-      const cands = g.you.hand.filter(o => o.def.isPermanent && F.matches(g, f, o, ctx.src) && !(o.def.isLegendary && g.bf.some(b => b.def.name === o.def.name)));
+      // "Put it onto the battlefield" about the card just revealed / looked at.
+    if (from === 'library' && to === 'battlefield' && !ctx.revealed && ctx.last && ctx.last.length && ctx.last.every(o => o.zone === 'library')) ctx.revealed = ctx.last;
+    const cands = g.you.hand.filter(o => o.def.isPermanent && F.matches(g, f, o, ctx.src) && !(o.def.isLegendary && g.bf.some(b => b.def.name === o.def.name)));
       const [pick] = g.pilot.chooseCards(g, cands, 1, 'battlefield');
       if (!pick) return false;
       g.note(`    put ${pick.def.name} onto the battlefield`);
@@ -436,7 +522,14 @@ function removal(g, e, ctx, act) {
     g.sba();
     return victims.length > 0;
   }
-  if (f.controller === 'you') return skip(g, ctx, e.op + ' aimed at your own permanent (blink / self-bounce)');
+  if (f.controller === 'you') {                                             // blink / self-bounce: your own permanent
+    const cands = g.bf.filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj));
+    const optional = !!(e.target && e.target.up_to) || /\b(you may|up to)\b/i.test(e.text || '');
+    const max = e.target && e.target.n_targets ? e.target.n_targets : (e.target && e.target.up_to && e.target.n_targets == null ? cands.length : 1);
+    const picks = g.pilot.chooseOwnTargets(g, cands, max, { op: e.op, optional, src: ctx.src });
+    for (const o of picks) { g.note(`    ${e.op} ${o.def.name}`); act(o); }
+    return picks.length > 0;
+  }
   return false;                                                             // single target: nothing of the opponents' to hit
 }
 
@@ -444,9 +537,12 @@ function peek(g, e, ctx) {
   const f = e.target && e.target.object;
   const lib = e.zone_from === 'library' || (f && f.zone === 'library') || /top .* of your library/i.test(e.text || '');
   if (!lib || side(e, ctx, 'you') !== 'you') return false;
-  const n = F.quantity(g, e.n, ctx, null);
+  let n = F.quantity(g, e.n, ctx, null);
+  if (n == null && /\bthe top card\b/i.test(e.text || '')) n = 1;
   if (n == null || !Number.isFinite(n)) return false;
   ctx.revealed = g.you.library.slice(0, n);
+  // "Reveal the top card and put it into your hand" in one effect.
+  if (e.zone_to === 'hand' && n === 1 && ctx.revealed[0]) { const c = ctx.revealed[0]; g.move(c, 'hand'); ctx.last = [c]; ctx.revealed = null; ctx.revealMoved = true; }
   return true;
 }
 
@@ -475,6 +571,7 @@ function fromGraveyard(g, e, ctx, to) {
   if (e.target && e.target.object && e.target.object.all) n = cands.length;
   if (!Number.isFinite(n)) n = cands.length;
   const picks = g.pilot.chooseCards(g, cands, Math.min(n, cands.length), to);
+  ctx.last = picks;
   for (const o of picks) g.move(o, to === 'library' ? 'library' : to === 'battlefield' ? 'battlefield' : 'hand');
   if (picks.length) g.note(`    return ${picks.map(o => o.def.name).join(', ')} → ${to}`);
   return picks.length > 0;
@@ -487,7 +584,10 @@ function run(g, list, ctx) {
   for (const e of list || []) {
     if (g.over) break;
     if (e.condition) {
-      const r = F.condition(g, e.condition, ctx);
+      // "Otherwise" is the other arm of the condition just before it.
+      const otherwise = /^otherwise\b/i.test(String(e.condition.text || '').trim());
+      const r = otherwise ? (ctx.lastCond == null ? null : !ctx.lastCond) : F.condition(g, e.condition, ctx);
+      if (!otherwise) ctx.lastCond = r;
       if (r === null) { g.skip(cardName(ctx), 'condition: ' + e.condition.text); ctx.prevDid = false; continue; }
       if (!r) { ctx.prevDid = false; continue; }
     }
@@ -525,6 +625,8 @@ function estimate(g, list, ctx) {
       case 'pump': case 'put_counter': case 'extra_combat': v += 1; break;
       case 'add_mana': case 'untap': case 'play_from_zone': case 'proliferate': v += 1; break;
       case 'extra_turn': v += 6; break;
+      case 'grant_ability': if (/monarch/i.test(e.text || '')) v += 2; break;
+      case 'transform_flip': v += 0.5; break;
       case 'win_game': v += 100; break;
       case 'scry': case 'surveil': case 'gain_life': case 'mill': case 'attach': v += 0.25; break;
       case 'modal': v += Math.max(0, ...((e.modes && e.modes.options) || []).map(o => estimate(g, o, ctx))); break;

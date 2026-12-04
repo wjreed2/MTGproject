@@ -21,6 +21,7 @@ So a turn count is a *floor on what the kernel could see*, and the skip list tel
 | `engine2/sim/mana.js` | Cost parsing, produced-mana parsing, payment planning (pips matched first, then generic) |
 | `engine2/sim/cards.js` | CardIR → card definition; token definitions; which keywords are modelled |
 | `engine2/sim/filter.js` | ObjectFilter matching, quantities, conditions |
+| `engine2/sim/rules.js` | Recognises rule-changing permanents: token / counter / damage doublers, extra land drops, trigger doublers, granted abilities |
 | `engine2/sim/game.js` | Zones, turn structure, casting, triggers, state-based actions, combat, win/loss |
 | `engine2/sim/effects.js` | One executor per effect op, plus a value estimate the pilot uses |
 | `engine2/sim/pilot.js` | Every decision: mulligans, what to cast, attacks, choices |
@@ -31,19 +32,28 @@ The kernel makes no decisions. Every choice goes through the `pilot` object, and
 
 ## What is modelled
 
-- Turn structure, London mulligan (first one free), land drops, commander zone and commander tax.
-- Mana: lands, mana rocks and dorks, Treasure, coloured costs, cost reductions, X costs.
+- Turn structure, London mulligan (first one free), land drops (extra drops, lands from the graveyard or the top of the library), commander zone and commander tax.
+- Mana: lands, mana rocks and dorks, Treasure, Signets and filter lands (sources with an input cost), mana abilities granted by other permanents, coloured costs, cost reductions, X costs, delve, convoke, affinity.
 - Triggered abilities in a first-in-first-out queue (there is no stack), activated abilities, static pumps, keyword grants and set-power/toughness.
-- Tokens, counters, proliferate, copies of your own permanents, reanimation, tutors, scry/surveil, draw/discard/mill, sacrifice, extra combats.
+- Planeswalker loyalty abilities (one a turn; the walker dies at 0), Class levels, Vehicles and crew, ninjutsu (including from the command zone), eminence.
+- Double-faced cards: transforming, and modal cards played as either face (the land face when short on lands).
+- Tokens, counters, proliferate, copies of your own permanents, clones that enter as a copy, reanimation, tutors, scry/surveil, draw/discard/mill, sacrifice, extra combats, persist and undying, storm.
+- Blink and self-bounce of your own permanents (bounce lands, "return a creature you control").
+- Rule changers: token, counter and damage doublers ("plus an additional Treasure", "one of each"), trigger doublers (Panharmonicon), the monarch, Laboratory Maniac.
 - Combat with no blockers; commander damage, poison, drain and direct damage; alternate win and loss cards.
 - Losing by drawing from an empty library.
+
+Conditions and filters are read by a small grammar ("you control six or more lands", "a creature with power 4 or greater", "non-Vampire creature", "+1/+1 for each artifact and/or enchantment you control"). A phrase outside it stays unread and is logged.
 
 ## What is not modelled
 
 - **Opponents doing anything.** No blockers, no removal, no counterspells. Real games are slower.
-- Planeswalker loyalty abilities, sagas, vehicles and crew, copying spells, clones of opposing things, granted abilities, most replacement effects.
-- Blinking your own permanents, sacrificing for value, back faces of modal double-faced cards.
-- Delve, convoke, echo, suspend and similar alternative costs (suspend-only cards are uncastable).
+- Anything that needs an opponent's cards: stealing, casting from their library or graveyard, clones of their creatures. Opponents have no cards.
+- Sagas, emblems, loyalty abilities with an X cost, copying spells, most triggered or activated abilities granted by Equipment and Auras.
+- Sacrificing for value (altars as mana, sacrifice outlets): the pilot never does it.
+- Alternative and drawback costs: evoke, dash, blitz, madness, miracle, suspend, dredge, echo, cumulative upkeep, extort (suspend-only cards are uncastable).
+- Casting spells from the graveyard or the top of the library (lands from those zones are played).
+- Choices an opponent would make ("unless they pay", "if they don't") are not decided for them.
 - **Infinite combos.** The kernel does not recognise a loop; a combo deck is reported as far slower than it is.
 - The stack, so no responses and no ordering tricks.
 
@@ -80,15 +90,17 @@ Runs are deterministic for a given seed. About two seconds per 1000 games.
 
 ## Tests
 
-`scripts/sim-kernel-test.js` (in `npm test`): mana and payment, Krenko doubling, lords, Impact Tremors, cost changes, the skip-don't-guess behaviour, a scripted three-turn game, determinism, and loose sanity bands on the three fixtures.
+`scripts/sim-kernel-test.js` (in `npm test`): mana and payment, Krenko doubling, lords, Impact Tremors, cost changes, the skip-don't-guess behaviour, a scripted three-turn game, determinism, and loose sanity bands on the three fixtures. Mechanics the fixtures lack (Signets, planeswalkers, ninjutsu, crew, eminence, doublers, blink, Class levels, double-faced lands, the condition grammar) are tested on a small set of hand-written cards in the same IR shape.
 
 ## First results (27 decks, 1000 games each, opponents silent)
 
-Krenko wins on turn 7 at the median (fastest 5). Yuriko, Rev and Grazilaxx 9; Edgar and Sythis 10; most others 11 to 14; Treebeard 16; Phenax about 20; the Guff superfriends deck has no clock the kernel can see. Cards with a skipped part range from 10 of 71 (Talrand) to over 50 of 88 (Guff, Samwise).
+Krenko wins on turn 7 at the median. Edgar, Karlach and Yuriko 8; Obeka, Sythis, The Ur-Dragon and Rev 9; most others 10 to 12; Omnath and Treebeard 13; Meren and Muldrotha 14; Phenax 15.
+
+Across the 27 decks, 362 of 2,172 distinct cards (17%) have a part the kernel skipped, down from 736 (34%) in the first version. Per deck it ranges from 5 of 71 (Talrand) to 28 of 83 (Samwise). What remains is a long tail of one-off conditions and keywords rather than any large family.
 
 ## Next
 
-- Planeswalkers, sagas, vehicles, spell copying: the biggest skip categories.
+- The remaining skips: sagas, spell copying, alternative costs, sacrifice outlets.
 - Loop detection for combo decks.
 - A smarter pilot (hold-backs, sequencing), then opponents that interact.
 - A front end: the tabletop sim driving the kernel through the pilot seam.

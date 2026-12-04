@@ -173,6 +173,152 @@ console.log('scripted three-turn goldfish from IR only (engine2-plan §8, S1 gat
   check('nothing skipped on a fully structured line', g.skips.size === 0, [...g.skips.keys()]);
 }
 
+// ── Synthetic cards (hand-written IR in the shapes the extractor emits) for mechanics the
+//    three fixture decks do not contain.
+const face = (o) => Object.assign({ mana_cost: null, types: { super: [], card: [], sub: [] }, colors: [], keywords: [], abilities: [], restrictions: [], costs: { additional: [], alternative: [] }, loyalty: null, pt: null }, o);
+const card = (name, f, extra) => Object.assign({ name, qty: 1, row: {}, ir: { layout: 'normal', roles: [], provides: [], faces: [face(f)] } }, extra);
+const T = (card_, sub, sup) => ({ super: sup || [], card: card_, sub: sub || [] });
+const bear = { name: 'Bear', types: 'Creature — Bear', pt: '2/2', colors: ['G'] };
+const synth = {
+  name: 'Synthetic', commander: 'Eminent One',
+  cards: [
+    card('Eminent One', { mana_cost: '{4}{U}{B}', types: T(['Creature'], ['Wizard'], ['Legendary']), colors: ['U', 'B'], pt: { power: '4', toughness: '4' }, abilities: [
+      { kind: 'triggered', trigger: { event: 'cast_spell', subject: { sub: ['Ninja'], types: ['spell'] }, controller_scope: 'you', condition: { text: 'if Eminent One is in the command zone or on the battlefield' } },
+        effects: [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: bear, target: { who: 'you' } }], text: 'Eminence — Whenever you cast a Ninja spell, if Eminent One is in the command zone or on the battlefield, create a 2/2 Bear.' }] },
+      { commander: true, row: { color_identity_json: ['U', 'B', 'G', 'W'] } }),
+    card('Island', { types: T(['Land'], ['Island'], ['Basic']) }, { qty: 6 }),
+    card('Swamp', { types: T(['Land'], ['Swamp'], ['Basic']) }, { qty: 6 }),
+    card('Test Signet', { mana_cost: '{2}', types: T(['Artifact']), abilities: [
+      { kind: 'mana', cost: { mana: '{1}', tap: true }, effects: [{ op: 'add_mana', mana: '{U}{B}', target: { who: 'you' } }], text: '{1}, {T}: Add {U}{B}.' }] }),
+    card('Test Walker', { mana_cost: '{2}{U}', types: T(['Planeswalker'], ['Tester'], ['Legendary']), colors: ['U'], loyalty: 3, abilities: [
+      { kind: 'activated', cost: { other: '+1' }, activation_limit: 'sorcery_only', effects: [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: bear, target: { who: 'you' } }], text: '+1: Create a 2/2 Bear.' },
+      { kind: 'activated', cost: { other: '−4' }, activation_limit: 'sorcery_only', effects: [{ op: 'draw', n: { kind: 'fixed', value: 3 }, target: { who: 'you' } }], text: '−4: Draw three cards.' }] }),
+    card('Test Ninja', { mana_cost: '{3}{U}', types: T(['Creature'], ['Human', 'Ninja']), colors: ['U'], pt: { power: '3', toughness: '2' }, keywords: [{ name: 'Ninjutsu', param: '{U}' }], abilities: [
+      { kind: 'activated', cost: { mana: '{U}', other: 'Return an unblocked attacker you control to hand' }, effects: [{ op: 'play_from_zone', zone_from: 'hand', zone_to: 'battlefield' }], text: 'Ninjutsu {U}' },
+      { kind: 'triggered', trigger: { event: 'deal_combat_damage', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Whenever this creature deals combat damage to a player, draw a card.' }] }),
+    card('Test Scout', { mana_cost: '{U}', types: T(['Creature'], ['Human', 'Scout']), colors: ['U'], pt: { power: '1', toughness: '1' } }),
+    card('Test Doubler', { mana_cost: '{4}{G}', types: T(['Enchantment']), colors: ['G'], abilities: [
+      { kind: 'replacement', replaces: { event: 'token_created', scope: { controller: 'you' } }, effects: [{ op: 'create_token', n: { kind: 'variable', formula: 'twice that many' } }], text: 'If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead.' }] }),
+    card('Test Elf', { mana_cost: '{1}{G}', types: T(['Creature'], ['Elf']), colors: ['G'], pt: { power: '1', toughness: '1' }, abilities: [
+      { kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: bear, target: { who: 'you' } }], text: 'When this creature enters, create a 2/2 Bear.' }] }),
+    card('Test Lion', { mana_cost: '{1}{W}', types: T(['Creature'], ['Cat']), colors: ['W'], pt: { power: '2', toughness: '2' }, abilities: [
+      { kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'bounce', target: { who: 'you', object: { types: ['creature'], controller: 'you' } }, zone_to: 'hand', text: "return a creature you control to its owner's hand" }], text: "When this creature enters, return a creature you control to its owner's hand." }] }),
+    card('Test Class', { mana_cost: '{G}', types: T(['Enchantment'], ['Class']), colors: ['G'], abilities: [
+      { kind: 'activated', cost: { mana: '{1}{U}', other: 'Level 2' }, activation_limit: 'sorcery_only', effects: [{ op: 'grant_ability', text: 'Creatures you control get +1/+1.' }], text: '{1}{U}: Level 2' },
+      { kind: 'static', applies_to: { types: ['creature'], controller: 'you', all: true }, effects: [{ op: 'pump', pump: { p: 1, t: 1 }, duration: 'permanent' }], text: 'Creatures you control get +1/+1.' }] }, null),
+    card('Test Wagon', { mana_cost: '{2}', types: T(['Artifact'], ['Vehicle']), pt: { power: '5', toughness: '5' }, keywords: [{ name: 'Crew', param: '1' }] }),
+    card('Test Oracle', { mana_cost: '{G}{U}', types: T(['Creature'], ['Snake']), colors: ['G', 'U'], pt: { power: '1', toughness: '1' }, abilities: [
+      { kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you' }, effects: [
+        { op: 'reveal', target: { who: 'you' }, n: { kind: 'fixed', value: 1 }, zone_from: 'library', text: 'reveal the top card of your library' },
+        { op: 'branch', condition: { text: "If it's a land card" }, sub: [{ op: 'play_from_zone', zone_from: 'library', zone_to: 'battlefield', text: 'put it onto the battlefield' }] },
+        { op: 'branch', condition: { text: 'Otherwise' }, sub: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, zone_from: 'library', zone_to: 'hand', text: 'put it into your hand' }] }], text: 'When this creature enters, reveal the top card of your library. If it\'s a land card, put it onto the battlefield. Otherwise, put that card into your hand.' }] }),
+  ],
+};
+synth.cards.find(c => c.name === 'Test Class').ir.layout = 'class';
+synth.cards.push({ name: 'Test Pathway', qty: 1, row: {}, ir: { layout: 'modal_dfc', roles: [], provides: [], faces: [
+  face({ mana_cost: '{5}{B}{B}', types: T(['Sorcery']), colors: ['B'], abilities: [{ kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }], text: 'Draw two cards.' }] }),
+  face({ types: T(['Land']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'B' }], text: '{T}: Add {B}.' }] })] } });
+
+function synthTable() {
+  const t = table(synth);
+  t.lands = n => { const out = []; for (let i = 0; i < n; i++) out.push(t.put(i % 2 ? 'Swamp' : 'Island')); return out; };
+  return t;
+}
+
+console.log('mana — sources with an input cost (Signets)');
+{
+  const land = { id: 1, units: ['G'] }, signet = { id: 2, units: ['U', 'B'], input: 1, inputPips: [] };
+  check('land + Signet pays {U}{B}', !!planPayment(parseCost('{U}{B}'), [], [land, signet]));
+  check('a Signet cannot pay for itself', planPayment(parseCost('{1}'), [], [signet]) === null);
+  check('land + Signet is two mana, not three', !!planPayment(parseCost('{2}'), [], [land, signet]) && planPayment(parseCost('{3}'), [], [land, signet]) === null);
+  const { g, put, lands } = synthTable();
+  lands(1); put('Test Signet');
+  check('kernel counts land + Signet as 2 available', g.available() === 2, g.available());
+  check('nothing logged as skipped for the Signet', !g.skips.has('Test Signet'), [...g.skips]);
+}
+
+console.log('planeswalkers');
+{
+  const { g, put } = synthTable();
+  const pw = put('Test Walker');
+  check('enters with its loyalty', pw.counters.loyalty === 3, pw.counters);
+  check('the −4 is not offered at 3 loyalty', g.loyaltyOptions(pw).length === 1);
+  g.activateLoyalty(pw, g.loyaltyOptions(pw)[0]);
+  check('+1 adds loyalty and makes the token', pw.counters.loyalty === 4 && tokens(g).length === 1, pw.counters);
+  check('one loyalty ability a turn', g.loyaltyOptions(pw).length === 0);
+  g.turnKey = 'y2';
+  const minus = g.loyaltyOptions(pw).find(r => r.loyalty === -4);
+  const hand = g.you.hand.length;
+  g.activateLoyalty(pw, minus);
+  check('−4 draws three and the walker dies at 0', g.you.hand.length === hand + 3 && pw.zone === 'graveyard', pw.zone);
+  check('no planeswalker skip logged', !g.skips.has('Test Walker'), [...g.skips]);
+}
+
+console.log('ninjutsu, crew, eminence');
+{
+  const { g, put, lands, find } = synthTable();
+  lands(2);
+  const scout = put('Test Scout');
+  const ninja = put('Test Ninja', 'hand');
+  const hand = g.you.hand.length;
+  g.combatPhase(0);
+  check('the ninja swapped in for the attacker', ninja.zone === 'battlefield' && scout.zone === 'hand', ninja.zone + '/' + scout.zone);
+  check('it connected and drew a card', g.you.hand.length === hand + 1 && g.opps.some(o => o.life === 37), g.opps.map(o => o.life));
+  check('ninjutsu is not a cast: no eminence trigger', tokens(g).length === 0);
+  g.move(ninja, 'hand'); lands(4); for (const o of g.bf) o.tapped = false; g.dirty();
+  g.cast(ninja, g.castable(ninja, 'hand'));
+  check('eminence triggers from the command zone on a real cast', tokens(g).length === 1 && g.commander.zone === 'command', tokens(g).length);
+  const wagon = put('Test Wagon');
+  check('an uncrewed Vehicle is not a creature', !g.isCreature(wagon));
+  g.turnKey = 'y2'; for (const o of g.bf) { o.tapped = false; o.sick = false; } g.dirty();
+  const before = g.opps.reduce((s, o) => s + o.life, 0);
+  g.combatPhase(0);
+  check('the pilot crews it with the weakest body and attacks for more', wagon.crewedKey === 'y2' && before - g.opps.reduce((s, o) => s + o.life, 0) >= 8, before - g.opps.reduce((s, o) => s + o.life, 0));
+}
+
+console.log('doublers, blink, class levels, double-faced lands, "otherwise"');
+{
+  const { g, put, lands, find } = synthTable();
+  lands(4);
+  put('Test Doubler');
+  const elf = put('Test Elf');
+  check('token doubler: one Bear becomes two', tokens(g).length === 2, tokens(g).length);
+  put('Test Lion');
+  check('self-bounce picks the creature with the enters-trigger', elf.zone === 'hand', elf.zone);
+  const cls = put('Test Class');
+  check('a Class ability behind level 2 is off at level 1', g.chars(tokens(g)[0]).power === 2, g.chars(tokens(g)[0]));
+  const up = cls.def.activated.find(r => r.levelUp === 2);
+  g.activate(cls, up, g.activatable(cls, up));
+  check('…and on after levelling up', cls.level === 2 && g.chars(tokens(g)[0]).power === 3, g.chars(tokens(g)[0]));
+  const path = put('Test Pathway', 'hand');
+  const n = g.bf.filter(o => o.def.isLand).length;
+  g.you.landsPlayed = 0;
+  g.playLand(path, { back: true });
+  check('a modal double-faced card can be played as its land face', g.bf.filter(o => o.def.isLand).length === n + 1 && path.def.isLand);
+  g.move(path, 'hand');
+  check('…and is its front face again in hand', !path.def.isLand && path.def.name === 'Test Pathway');
+  // Oracle: top card a land → battlefield; otherwise → hand.
+  const top = g.you.library[0];
+  const handBefore = g.you.hand.length, landsBefore = g.bf.filter(o => o.def.isLand).length;
+  put('Test Oracle');
+  const wentRight = top.def.isLand ? g.bf.filter(o => o.def.isLand).length === landsBefore + 1 && top.zone === 'battlefield' : top.zone === 'hand' && g.you.hand.length === handBefore + 1;
+  check('"if it\'s a land card … otherwise …" sends the revealed card the right way', wentRight, top.def.name + ' → ' + top.zone);
+  check('none of these cards logged a skip', ['Test Doubler', 'Test Lion', 'Test Class', 'Test Pathway', 'Test Oracle'].every(nm => !g.skips.has(nm)), [...g.skips].map(([k, v]) => k + ': ' + [...v].join('|')));
+}
+
+console.log('conditions — "you control …" and friends');
+{
+  const { g, put, lands } = synthTable();
+  lands(6);
+  const c = text => F.condition(g, { text }, { src: null });
+  check('six or more lands', c('If you control six or more lands') === true && c('if you control seven or more lands') === false);
+  check('a Swamp or a Mountain', c('Activate only if you control a Swamp or a Mountain.') === true);
+  check('named cards', c("If you control an Island and a Test Signet") === false);
+  check('creature with power 4 or greater', c('if you control a creature with power 4 or greater') === false);
+  check('a phrase it cannot parse stays unreadable, not guessed', c('if you control more creatures than each opponent') === null);
+  check('hand size', c('if you have no cards in hand') === (g.you.hand.length === 0));
+}
+
 console.log('Monte Carlo — determinism and sanity bands');
 {
   const a = sim.simulate(krenko, { games: 150, seed: 5 }), b = sim.simulate(krenko, { games: 150, seed: 5 });

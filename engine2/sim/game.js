@@ -14,6 +14,7 @@ const { parseCost, cloneCost, parseProduced, planPayment } = require('./mana');
 const { tokenDef, KEYWORDS_MODELLED, KEYWORDS_MOOT } = require('./cards');
 const F = require('./filter');
 const effects = require('./effects');
+const R = require('./rules');
 
 const START_LIFE = 40, OPPONENTS = 3, MAX_HAND = 7;
 const MAX_PERMANENTS = 4000, MAX_TRIGGERS_PER_FLUSH = 20000;
@@ -34,9 +35,20 @@ class Game {
     this.queue = []; this.endStep = []; this.extraCombats = 0; this.combat = null;
     this.stats = { damageByTurn: [], castByTurn: [], manaSpentByTurn: [], mulligans: 0, commanderTurn: null };
     this.you = { life: START_LIFE, library: [], hand: [], battlefield: [], graveyard: [], exile: [], command: [],
-      pool: [], landsPlayed: 0, landPlays: 1, commanderCasts: 0, extraTurns: 0, noMaxHand: false, spellsThisTurn: 0 };
+      pool: [], landsPlayed: 0, landPlays: 1, commanderCasts: 0, extraTurns: 0, noMaxHand: false, spellsThisTurn: 0,
+      monarch: false, blessing: false, drawnThisTurn: 0 };
+    this.diedThisTurn = 0; this.attackedThisTurn = false; this.castNames = new Set();
     this.opps = [];
     for (let i = 0; i < OPPONENTS; i++) this.opps.push({ i, life: START_LIFE, poison: 0, cmdDmg: 0, library: 99 - 7, dead: false });
+    // Subtypes and card names this game can talk about (for reading "Forest card", "an Urza's Mine").
+    this.knownSubs = new Set(['plains', 'island', 'swamp', 'mountain', 'forest', 'treasure', 'food', 'clue', 'aura', 'equipment', 'vehicle', 'saga']);
+    this.knownNames = new Set();
+    for (const def of (deck.unique || deck.defs).concat(deck.commander ? [deck.commander] : [])) {
+      for (const sub of def.subLc) this.knownSubs.add(sub);
+      this.knownNames.add(def.name.toLowerCase());
+      if (def.backDef) for (const sub of def.backDef.subLc) this.knownSubs.add(sub);
+    }
+    this.oppLossTurn = 0; this.tokensThisTurn = 0; this.lifeGainTurn = 0;
     for (const def of deck.defs) this.you.library.push(this.newObj(def, 'library'));
     this.commander = deck.commander ? this.newObj(deck.commander, 'command') : null;
     if (this.commander) { this.commander.isCommander = true; this.you.command.push(this.commander); }
@@ -55,6 +67,8 @@ class Game {
     if (!s) this.skips.set(name, (s = new Set()));
     s.add(reason);
   }
+  /** Is this ability switched on? (Class enchantments gate abilities behind their level.) */
+  active(obj, rec) { return !rec.minLevel || (obj.level || 1) >= rec.minLevel; }
   shuffle(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); const t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; }
 
   // ── characteristics (continuous effects) ──────────────────────────────────
@@ -63,6 +77,12 @@ class Game {
     const c = this._cache = { epoch: this.epoch, chars: new Map(), cont: null, sources: null, trig: null, statics: null };
     c.trig = this.bf.filter(o => o.def.triggers.length);
     c.statics = this.bf.filter(o => o.def.statics.length);
+    // Eminence: a commander's "as long as it is in the command zone or on the battlefield" abilities.
+    const cmd = this.commander;
+    if (cmd && cmd.zone === 'command') {
+      if (cmd.def.triggers.some(isEminence)) c.trig.push(cmd);
+      if (cmd.def.statics.some(isEminence)) c.statics.push(cmd);
+    }
     return c;
   }
   continuous() {
@@ -71,6 +91,8 @@ class Game {
     const out = c.cont = [];
     for (const src of c.statics) for (const rec of src.def.statics) {
       const a = rec.a;
+      if (!this.active(src, rec)) continue;
+      if (src.zone !== 'battlefield' && !isEminence(rec)) continue;
       for (const e of a.effects || []) {
         if (e.op !== 'pump' && e.op !== 'grant_keyword' && e.op !== 'set_pt') continue;
         const filter = a.applies_to || (e.target && e.target.object) || null;
@@ -93,6 +115,7 @@ class Game {
     for (const ce of this.continuous()) {
       const { src, e } = ce;
       if (ce.self ? src !== obj : !F.matches(this, ce.filter, obj, src, null, { basePT: true })) continue;
+      ctx.obj = obj;
       if (e.condition) { ctx.src = src; if (F.condition(this, e.condition, ctx) !== true) continue; }
       ctx.src = src;
       if (e.op === 'grant_keyword') { if (e.keyword) ch.keywords.add(String(e.keyword).toLowerCase()); continue; }
@@ -105,10 +128,11 @@ class Game {
         if (/toughness/i.test(defines) && d.baseToughness == null) ch.toughness = v;
         continue;
       }
-      if (!e.pump) continue;
+      const pump = e.pump || pumpFromText(e.text || ce.src && '' );
+      if (!pump) continue;
       let k = 1;
       if (e.n) { k = F.quantity(this, e.n, ctx, 1); if (k == null || !Number.isFinite(k)) continue; }
-      ch.power += e.pump.p * k; ch.toughness += e.pump.t * k;
+      ch.power += pump.p * k; ch.toughness += pump.t * k;
     }
     ch.power += plus; ch.toughness += plus;
     if (obj.mods) for (const m of obj.mods) { ch.power += m.p || 0; ch.toughness += m.t || 0; if (m.kw) ch.keywords.add(m.kw); }
@@ -118,6 +142,7 @@ class Game {
   /** Is this object a creature right now? (Gods are not until their devotion is met.) */
   isCreature(obj) {
     const d = obj.def;
+    if (d.isVehicle) return obj.zone === 'battlefield' && obj.crewedKey === this.turnKey;
     if (!d.isCreature) return false;
     if (d.notCreatureWhile && obj.zone === 'battlefield') return F.condition(this, d.notCreatureWhile, { src: obj }) === false;
     return true;
@@ -129,26 +154,94 @@ class Game {
     if (this.audited.has(d.name)) return;
     this.audited.add(d.name);
     if (d.isToken) { if (d.unmodelledText) this.skip(d.name + ' token', 'token ability: ' + d.unmodelledText); return; }
-    if (d.noIR) { this.skip(d.name, 'no card semantics — played as a blank card'); return; }
-    for (const k of d.keywords.keys()) if (!KEYWORDS_MODELLED.has(k) && !KEYWORDS_MOOT.has(k)) this.skip(d.name, 'keyword: ' + k);
-    if (d.otherFaces.length) this.skip(d.name, 'other face(s) not played');
-    if (d.types.has('planeswalker')) this.skip(d.name, 'planeswalker loyalty abilities');
-    if (d.subtypes.includes('Saga')) this.skip(d.name, 'saga chapters');
-    if (d.subtypes.includes('Vehicle')) this.skip(d.name, 'vehicle (never crewed)');
-    for (const rec of d.replacements) if (!this._simpleReplacement(rec) && !(d.isLand && /enters? (the battlefield )?tapped/i.test(rec.a.text || ''))) this.skip(d.name, 'replacement effect: ' + (rec.a.text || '').slice(0, 80));
+    const name = d.frontName || d.name;
+    if (d.noIR) { if (!(d.isLand && d.supertypes.has('basic'))) this.skip(name, 'no card semantics — played as a blank card'); return; }
+    for (const k of d.keywords.keys()) {
+      if (KEYWORDS_MODELLED.has(k) || KEYWORDS_MOOT.has(k)) continue;
+      if (/cycling$/.test(k) && (d.handAbilities.length || d.keywords.get('cycling'))) continue;
+      this.skip(name, 'keyword: ' + k);
+    }
+    if (d.otherFaces.length && !d.backDef) this.skip(name, 'other face not played (' + d.layout + ')');
+    if (d.subtypes.includes('Saga')) this.skip(name, 'saga chapters');
+    if (d.isVehicle && !d.crew) this.skip(name, 'vehicle with no readable crew cost (never crewed)');
+    for (const rec of d.replacements) if (!this._simpleReplacement(rec) && !R.classifyReplacement(rec) && !(d.isLand && /enters? (the battlefield )?tapped/i.test(rec.a.text || ''))) this.skip(d.name, 'replacement effect: ' + (rec.a.text || '').slice(0, 80));
     for (const r of d.restrictions) if (r.kind === 'cast_only_if') this.skip(d.name, 'cast restriction: ' + r.text);
     if (!d.isPermanent) return;
     for (const rec of d.statics) {
       for (const e of rec.a.effects || []) {
         if (/no maximum hand size/i.test((e.text || '') + (rec.a.text || ''))) continue;
         if (STATIC_MOOT.has(e.op) || (e.op === 'restriction' && d.notCreatureWhile)) continue;
-        if (e.condition && F.condition(this, e.condition, { src: obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
+        if (e.op === 'cost_reduction' && !rec.a.applies_to && !(e.target && e.target.object) && (scopeFromText(e.text || rec.a.text) || /this spell costs/i.test((e.text || '') + (rec.a.text || '')))) continue;
+        if (R.classifyStatic(rec, e)) continue;
+        if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (!STATIC_OPS.has(e.op)) this.skip(d.name, 'static ' + e.op + ': ' + (e.text || rec.a.text || '').slice(0, 80));
-        else if (e.op === 'pump' && !e.pump) this.skip(d.name, 'static pump with a formula: ' + (e.text || rec.a.text || '').slice(0, 80));
+        else if (e.op === 'pump' && !e.pump && !pumpFromText(e.text)) this.skip(d.name, 'static pump with a formula: ' + (e.text || rec.a.text || '').slice(0, 80));
         else if (e.op === 'pump' && e.n && e.n.kind === 'variable' && F.quantity(this, e.n, { src: obj }, null) == null) this.skip(d.name, 'static pump with a formula: ' + (e.n.formula || '').slice(0, 80));
       }
     }
   }
+  /** Rule-changing permanents in play (doublers, extra land drops, …), recomputed when the board changes. */
+  rules() {
+    const c = this._refresh();
+    if (c.rules) return c.rules;
+    const r = c.rules = { extraLands: 0, landsFromGraveyard: false, landsFromTop: false, tokenMult: 1, tokenExtra: [],
+      counterMult: 1, counterAdd: 0, damageMods: [], labman: null, lantern: false, treasureDouble: false,
+      tokenSets: [], landsUntapped: false, proliferateMult: 1, triggerExtra: [], grantMana: [], grantActivated: [], landUnits: [] };
+    for (const obj of this.bf) {
+      const d = obj.def;
+      for (const rec of d.replacements) {
+        if (!this.active(obj, rec)) continue;
+        const k = R.classifyReplacement(rec);
+        if (!k) continue;
+        if (k.kind === 'token_mult') r.tokenMult *= k.k;
+        else if (k.kind === 'token_extra') r.tokenExtra.push(k);
+        else if (k.kind === 'counter_mult') r.counterMult *= k.k;
+        else if (k.kind === 'counter_add') r.counterAdd += k.k;
+        else if (k.kind === 'damage_mod') r.damageMods.push(k);
+        else if (k.kind === 'labman') r.labman = d.name;
+        else if (k.kind === 'token_set') r.tokenSets.push(k);
+        else if (k.kind === 'lands_untapped') r.landsUntapped = true;
+        else if (k.kind === 'proliferate_mult') r.proliferateMult *= k.k;
+      }
+      for (const rec of d.statics) {
+        if (!this.active(obj, rec)) continue;
+        for (const e of rec.a.effects || []) {
+          const k = R.classifyStatic(rec, e);
+          if (!k) continue;
+          if (k.kind === 'extra_land') r.extraLands += k.n;
+          else if (k.kind === 'lands_from_graveyard') r.landsFromGraveyard = true;
+          else if (k.kind === 'lands_from_top') r.landsFromTop = true;
+          else if (k.kind === 'lantern') r.lantern = true;
+          else if (k.kind === 'treasure_double') r.treasureDouble = true;
+          else if (k.kind === 'trigger_extra') r.triggerExtra.push(k);
+          else if (k.kind === 'land_type') r.landUnits.push(k.unit);
+          else if (k.kind === 'grant_mana') r.grantMana.push(Object.assign({ src: obj }, k));
+          else if (k.kind === 'grant_activated') r.grantActivated.push(Object.assign({ src: obj, idx: 'g' + obj.id + ':' + rec.idx }, k));
+        }
+      }
+    }
+    r.tokenMult = Math.min(r.tokenMult, 64); r.counterMult = Math.min(r.counterMult, 64); r.proliferateMult = Math.min(r.proliferateMult, 8);
+    return r;
+  }
+  /** Damage a source you control deals to an opponent, after doublers and "+2" effects. */
+  modDamage(n, srcObj) {
+    let add = 0, mult = 1;
+    for (const m of this.rules().damageMods) {
+      if (m.colors && !(srcObj && (srcObj.def.colors || []).some(c => m.colors.includes(c)))) continue;
+      add += m.add; mult *= m.mult;
+    }
+    return (n + add) * Math.min(mult, 64);
+  }
+  /** Abilities other permanents grant to this one ("Creatures you control have '{T}: …'"). */
+  grantedAbilities(obj) {
+    const out = [];
+    for (const k of this.rules().grantActivated) {
+      if (k.attached ? k.src.attachedTo !== obj : !F.matches(this, k.filter, obj, k.src)) continue;
+      out.push({ a: { cost: k.cost, effects: k.effects, text: k.text }, idx: k.idx, granted: true });
+    }
+    return out;
+  }
+  landPlays() { return this.you.landPlays + this.rules().extraLands; }
   _simpleReplacement(rec) {
     const ev = String((rec.a.replaces && rec.a.replaces.event) || '').toLowerCase();
     const effs = rec.a.effects || [];
@@ -167,9 +260,20 @@ class Game {
     if (from === to && to !== 'library') return true;
     // The commander goes back to the command zone instead of a graveyard / exile / hand / library.
     if (obj.isCommander && from !== 'command' && to !== 'battlefield' && to !== 'stack' && to !== 'command') to = 'command';
+    // Persist / undying: read before the object forgets its counters.
+    let comeback = null;
+    if (from === 'battlefield' && to === 'graveyard' && !obj.isToken && this.isCreature(obj)) {
+      const cs = obj.counters || {};
+      if (this.hasKw(obj, 'persist') && !(cs['-1/-1'] > 0)) comeback = '-1/-1';
+      else if (this.hasKw(obj, 'undying') && !(cs['+1/+1'] > 0)) comeback = '+1/+1';
+    }
+    const wasCreature = from === 'battlefield' && this.isCreature(obj);
     this._remove(obj);
     if (from === 'battlefield') {
       for (const o of this.bf) if (o.attachedTo === obj) o.attachedTo = null;
+      if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }       // a double-faced card is its front face everywhere else
+      obj.level = 0; obj.wasCast = false; obj.crewedKey = null;
+      if (wasCreature && to === 'graveyard') this.diedThisTurn++;
       obj.attachedTo = null; obj.tapped = false; obj.damage = 0; obj.mods = null; obj.counters = null; obj.attacking = false; obj.sick = false; obj.used = null;
       if (this.combat) { const i = this.combat.attackers.indexOf(obj); if (i >= 0) this.combat.attackers.splice(i, 1); }
     }
@@ -185,28 +289,51 @@ class Game {
     else this.you[to].push(obj);
     if (from === 'battlefield') { if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj }); }
     if (to === 'battlefield') this._entered(obj, opts);
+    if (comeback && obj.zone === 'graveyard') {
+      this.note(`    ${obj.def.name} returns (${comeback === '-1/-1' ? 'persist' : 'undying'})`);
+      this.move(obj, 'battlefield');
+      const c = obj.counters = obj.counters || {}; c[comeback] = (c[comeback] || 0) + 1; this.dirty();
+    }
     return true;
   }
   _entered(obj, opts) {
-    const d = obj.def;
+    // "You may have this enter as a copy of a creature you control": it is that card while it stays.
+    if (!obj.frontDef && !obj.isToken) for (const rec of obj.def.replacements) {
+      const k = R.classifyReplacement(rec);
+      if (!k || k.kind !== 'clone') continue;
+      const cands = this.bf.filter(o => o !== obj && !o.def.isLand && F.matches(this, Object.assign({}, k.filter, { controller: null }), o, obj) && (k.notLegendary || !o.def.isLegendary));
+      const [orig] = this.pilot.chooseCreatures(this, cands, 1, 'copy', { src: obj });
+      if (!orig) break;
+      const base = orig.frontDef && !orig.def.isBack ? orig.frontDef : orig.def;
+      obj.frontDef = obj.def;
+      obj.def = k.notLegendary && base.isLegendary ? (base._nonLegendary || (base._nonLegendary = Object.assign(Object.create(base), { isLegendary: false }))) : base;
+      this.note(`    ${obj.frontDef.name} enters as a copy of ${base.name}`);
+      break;
+    }
     obj.sick = true; obj.enteredTurn = this.turn; obj.tapped = !!opts.tapped || this._entersTapped(obj);
-    for (const rec of d.replacements) if (this._simpleReplacement(rec)) effects.run(this, rec.a.effects, { src: obj });
+    const d = obj.def;
+    for (const rec of d.replacements) if (this._simpleReplacement(rec)) effects.run(this, rec.a.effects, { src: obj, x: opts.x });
     if (d.loyalty != null && parseInt(d.loyalty, 10)) (obj.counters = obj.counters || {}).loyalty = parseInt(d.loyalty, 10);
     for (const rec of d.statics) if (/no maximum hand size/i.test(rec.a.text || '') || (rec.a.effects || []).some(e => /no maximum hand size/i.test(e.text || ''))) this.you.noMaxHand = true;
     this.audit(obj);
     if (this.bf.length > MAX_PERMANENTS) this.skip(d.name, 'permanent cap reached');
     this.emit('etb', { obj });
     if (d.isLand) this.emit('landfall', { obj });
-    if (obj.isToken) this.emit('token_created', { obj });
+    if (obj.isToken) { this.tokensThisTurn++; for (const sub of d.subLc) this.knownSubs.add(sub); this.emit('token_created', { obj }); }
   }
   _entersTapped(obj) {
     const texts = obj.def.restrictions.filter(r => r.kind === 'enters_tapped').map(r => r.text);
     if (!texts.length) for (const rec of obj.def.replacements) if (/enters? (the battlefield )?tapped/i.test(rec.a.text || '')) texts.push(rec.a.text);
+    if (texts.length && obj.def.isLand && this.rules().landsUntapped) return false;
     for (const text of texts) {
       const t = text.toLowerCase();
+      // "You may reveal an Island or Mountain card from your hand. If you don't, this land enters tapped."
+      const rv = /reveal an? ([a-z]+)(?:(?:,| or|, or) an? ?([a-z]+))?(?:(?:,| or|, or) an? ?([a-z]+))? card from your hand/.exec(t);
+      if (rv) { const subs = rv.slice(1).filter(Boolean); if (this.you.hand.some(o => o !== obj && subs.some(sb => o.def.subLc.includes(sb)))) continue; return true; }
       // Shock lands: pay the life while it is cheap.
       const pay = /you may pay (\d+) life/.exec(t);
       if (pay) { if (this.you.life > 10 + (+pay[1])) { this.you.life -= +pay[1]; continue; } return true; }
+      if (/unless you have two or more opponents/.test(t)) { if (this.livingOpps().length >= 2) continue; return true; }
       let m = /unless you control (?:an? |two or more |three or more )?(?:other )?([a-z]+)/.exec(t);
       if (m) {
         const need = /two or more/.test(t) ? 2 : /three or more/.test(t) ? 3 : 1;
@@ -227,9 +354,13 @@ class Game {
   draw(n, opts) {
     for (let i = 0; i < n; i++) {
       const c = this.you.library[0];
-      if (!c) { this.lose('drew from an empty library'); return; }
+      if (!c) {
+        const lab = this.rules().labman;
+        if (lab) this.win(lab + ': drew from an empty library'); else this.lose('drew from an empty library');
+        return;
+      }
       this.move(c, 'hand');
-      if (!(opts && opts.silent)) this.emit('draw', { obj: c });
+      if (!(opts && opts.silent)) this.emit('draw', { obj: c, index: ++this.you.drawnThisTurn });
     }
   }
   discard(obj) { if (obj.zone !== 'hand') return; this.note(`discard ${obj.def.name}`); this.move(obj, 'graveyard'); this.emit('discard', { obj }); }
@@ -245,6 +376,7 @@ class Game {
   }
   addCounter(obj, kind, n) {
     if (obj.zone !== 'battlefield' || !n) return;
+    if (n > 0) { const r = this.rules(); n = n * r.counterMult + r.counterAdd; }
     const c = obj.counters = obj.counters || {};
     c[kind] = Math.max(0, (c[kind] || 0) + n);
     this.dirty();
@@ -257,7 +389,8 @@ class Game {
   focusOpp() { let best = null; for (const o of this.opps) if (!o.dead && (!best || o.life < best.life)) best = o; return best; }
   damageOpp(opp, n, info) {
     if (!opp || opp.dead || n <= 0) return;
-    if (info && info.infect) opp.poison += n; else opp.life -= n;
+    if (info && info.damage) n = this.modDamage(n, info.src);
+    if (info && info.infect) opp.poison += n; else { opp.life -= n; this.oppLossTurn += n; opp.lostTurn = (opp.lostKey === this.turnKey ? opp.lostTurn : 0) + n; opp.lostKey = this.turnKey; }
     if (info && info.commander) opp.cmdDmg += n;
     this.turnDamage += n;
     if (!(info && info.infect)) this.emit('lifeloss', { controller: 'opp', amount: n });
@@ -268,7 +401,7 @@ class Game {
     if (!this.livingOpps().length) this.win('all opponents eliminated');
   }
   loseLifeOpp(opp, n) { this.damageOpp(opp, n, null); }
-  gainLife(n) { if (n > 0) { this.you.life += n; this.emit('lifegain', { amount: n }); } }
+  gainLife(n) { if (n > 0) { this.you.life += n; this.lifeGainTurn = (this.lifeGainTurn || 0) + n; this.emit('lifegain', { amount: n }); } }
   loseLife(n) { if (n > 0) { this.you.life -= n; this.emit('lifeloss', { amount: n }); if (this.you.life <= 0) this.lose('life total reached 0'); } }
   win(reason) { if (this.over) return; this.over = true; this.won = true; this.winTurn = this.turn; this.winReason = reason; this.note(`WIN — ${reason}`); }
   lose(reason) { if (this.over) return; this.over = true; this.won = false; this.winReason = reason; this.note(`LOSS — ${reason}`); }
@@ -288,6 +421,7 @@ class Game {
         if (seen.has(o.def.name)) { this.move(o, 'graveyard'); changed = true; } else seen.set(o.def.name, o);
       }
       for (const o of this.bf.slice()) if (o.def.isAura && !o.attachedTo && o.def.auraNeedsHost) { this.move(o, 'graveyard'); changed = true; }
+      for (const o of this.bf.slice()) if (o.def.isPlaneswalker && o.counters && o.counters.loyalty != null && o.counters.loyalty <= 0) { this.note(`    ${o.def.name} has no loyalty left`); this.move(o, 'graveyard'); changed = true; }
       if (!changed) break;
     }
   }
@@ -306,18 +440,27 @@ class Game {
       const onBf = src.zone === 'battlefield';
       for (const rec of src.def.triggers) {
         const tr = rec.a.trigger;
-        if (tr.event !== event && !(tr.event === 'deals_damage' && event === 'deal_combat_damage')) continue;
+        if (!this.active(src, rec)) continue;
+        const alias = aliasOf(rec);
+        if (alias) { if (alias !== event) continue; }
+        else if (tr.event !== event && !(tr.event === 'deals_damage' && event === 'deal_combat_damage')) continue;
         if (tr.controller_scope === 'you' && evt.controller !== 'you') continue;
         if (tr.controller_scope === 'opponent' && evt.controller !== 'opp') continue;
         const sub = tr.subject;
         const selfOnly = sub && sub.or_self && !sub.types && !sub.sub && !sub.text && !sub.token && !sub.power_cmp;
-        if (!onBf && !(sub && sub.or_self && evt.obj === src)) continue;      // off-battlefield: only "when ~ itself…"
-        if (evt.obj) {
+        if (!onBf && !(sub && sub.or_self && evt.obj === src) && !(src.zone === 'command' && isEminence(rec))) continue;      // off-battlefield: only "when ~ itself…"
+        if (evt.obj && !alias) {
           if (selfOnly || (!sub && OBJECT_EVENTS.has(event))) { if (evt.obj !== src) continue; }
           else if (sub && !F.matches(this, sub, evt.obj, src, evt.obj)) continue;
         }
-        if (tr.once_each_turn) { const k = rec.idx; src.used = src.used || {}; if (src.used['t' + k] === this.turnKey) continue; src.used['t' + k] = this.turnKey; }
+        if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         this.queue.push({ src, rec, evt });
+        // Panharmonicon and friends: a permanent entering makes the trigger happen again.
+        if ((event === 'etb' || event === 'landfall') && evt.obj && onBf) {
+          for (const x of this.rules().triggerExtra) {
+            if (x.types.some(t => t === 'permanent' || (t === 'creature' ? evt.obj.def.isCreature : evt.obj.def.types.has(t)))) this.queue.push({ src, rec, evt });
+          }
+        }
       }
     }
   }
@@ -328,11 +471,16 @@ class Game {
       const { src, rec, evt } = this.queue.shift();
       const ctx = { src, evt, trigger: true, abilityText: rec.a.text || '' };
       const tc = rec.a.trigger.condition;
+      src.used = src.used || {};
+      if (rec.a.trigger.once_each_turn && src.used['t' + rec.idx] === this.turnKey) continue;
       if (tc) {
         const r = F.condition(this, tc, ctx);
-        if (r === null) { this.skip(src.def.name, 'trigger condition: ' + tc.text); continue; }
+        if (r === null) { this.skip(src.def.frontName || src.def.name, 'trigger condition: ' + tc.text); continue; }
         if (!r) continue;
       }
+      if (rec.a.trigger.once_each_turn) src.used['t' + rec.idx] = this.turnKey;
+      const rk = 'r' + rec.idx + ':' + this.turnKey;
+      ctx.resolveCount = src.used[rk] = (src.used[rk] || 0) + 1;
       if (this.opts.trace && !src.isToken) this.note(`  ↳ ${src.def.name} triggers (${rec.a.trigger.event})`);
       effects.run(this, rec.a.effects, ctx);
       this.sba();
@@ -346,16 +494,29 @@ class Game {
     const c = this._refresh();
     if (c.sources) return c.sources;
     const out = c.sources = [];
+    const rules = this.rules();
     for (const obj of this.bf) {
       const d = obj.def;
-      if (d.tokenMana) { out.push({ id: obj.id, obj, units: [this.identity], oneShot: true }); continue; }
-      if (!d.manaAbilities.length && !d.intrinsicMana.length) continue;
+      if (d.tokenMana) { out.push({ id: obj.id, obj, units: rules.treasureDouble && /treasure/i.test(d.name) ? [this.identity, this.identity] : [this.identity], oneShot: true }); continue; }
+      const grants = rules.grantMana.length ? rules.grantMana.filter(k => (k.attached ? k.src.attachedTo === obj : F.matches(this, k.filter, obj, k.src))) : [];
+      const typed = d.isLand ? rules.landUnits : [];
+      if (!d.manaAbilities.length && !d.intrinsicMana.length && !grants.length && !typed.length) continue;
       const options = [];
       let oneShot = false;
-      for (const u of d.intrinsicMana) if (!obj.tapped) options.push([u]);
+      for (const u of typed) if (!obj.tapped) options.push({ units: [u], input: 0, life: 0 });
+      for (const k of grants) {
+        if (k.sac || (k.tap && !this.canTapForCost(obj))) continue;         // sacrifice-for-mana grants are left unused
+        options.push({ units: (k.any ? Array(k.n).fill(this.identity) : k.units), input: 0, life: 0 });
+      }
+      for (const u of d.intrinsicMana) if (!obj.tapped) options.push({ units: [u], input: 0, life: 0 });
       for (const rec of d.manaAbilities) {
         const cost = rec.a.cost || {};
-        if ((cost.mana && parseCost(cost.mana).mv > 0) || cost.other || cost.life || cost.discard || cost.remove_counter || cost.untap_symbol) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
+        if (!this.active(obj, rec)) continue;
+        const mc = cost.mana ? parseCost(cost.mana) : null;
+        // "{1}, {T}: Add {B}{R}" (Signets) is a source with an input; anything stranger is left unused.
+        if (cost.other || cost.discard || cost.remove_counter || cost.untap_symbol || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap)) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
+        const input = mc ? mc.generic : 0, inputPips = mc ? mc.pips : [];
+        if (cost.life && this.you.life <= 12 + cost.life) continue;
         const sac = cost.sacrifice;
         if (sac && (sac.types || sac.sub) && !/^this\b/i.test(sac.text || '')) { this.skip(d.name, 'sacrifice-for-mana outlet (unused)'); continue; }
         if (!cost.tap && !sac) { if (!d.isLand) { this.skip(d.name, 'mana ability with no tap cost (unused)'); continue; } }
@@ -371,23 +532,30 @@ class Game {
           if (!u) { this.skip(d.name, 'mana type: ' + e.mana); ok = false; break; }
           units = units.concat(u);
         }
-        if (!ok || !units.length) continue;
-        options.push(units);
+        if (!ok || units.length <= input + inputPips.length) continue;
+        options.push({ units, input, inputPips, life: cost.life || 0 });
         if (sac) oneShot = true;
       }
       if (!options.length) continue;
-      let units;
-      if (options.every(o => o.length === 1)) units = [[...new Set(options.map(o => o[0]).join('').split(''))].join('')];
-      else units = options.slice().sort((a, b) => b.length - a.length)[0];
-      out.push({ id: obj.id, obj, units, oneShot: oneShot && options.length === 1 });
+      let pick;
+      if (options.every(o => o.units.length === 1 && !o.input && !o.life)) pick = { units: [[...new Set(options.map(o => o.units[0]).join('').split(''))].join('')], input: 0, life: 0 };
+      else {
+        const net = o => o.units.length - o.input - (o.inputPips || []).length;
+        // A land that taps for one mana with no strings is kept simple; the filter ability is used only when it nets more.
+        pick = options.slice().sort((a, b) => net(b) - net(a) || a.life - b.life || (a.input + (a.inputPips || []).length) - (b.input + (b.inputPips || []).length))[0];
+      }
+      if (rules.lantern && d.isLand && pick.units.length === 1) pick = { units: [this.identity], input: pick.input, inputPips: pick.inputPips, life: pick.life };
+      out.push({ id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: pick.life, oneShot: oneShot && options.length === 1 });
     }
     return out;
   }
-  available() { let n = this.you.pool.length; for (const s of this.sources()) n += s.units.length; return n; }
+  available() { let n = this.you.pool.length; for (const s of this.sources()) n += s.units.length - (s.input || 0) - (s.inputPips || []).length; return n; }
   planPay(cost) { return planPayment(cost, this.you.pool, this.sources()); }
   pay(plan) {
     const byId = new Map(this.sources().map(s => [s.id, s]));
-    for (const id of plan.tap) { const s = byId.get(id); if (!s) continue; if (s.oneShot) this.sacrifice(s.obj); else s.obj.tapped = true; }
+    let life = 0;
+    for (const id of plan.tap) { const s = byId.get(id); if (!s) continue; life += s.life || 0; if (s.oneShot) this.sacrifice(s.obj); else s.obj.tapped = true; }
+    if (life) this.loseLife(life);
     this.you.pool = plan.poolAfter;
     this.dirty();
   }
@@ -404,7 +572,9 @@ class Game {
     const ctx = { src: null };
     for (const src of this._refresh().statics) for (const rec of src.def.statics) for (const e of rec.a.effects || []) {
       if (e.op !== 'cost_reduction' || /this spell costs/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;
-      const filter = rec.a.applies_to || (e.target && e.target.object);
+      if (!this.active(src, rec)) continue;
+      let filter = rec.a.applies_to || (e.target && e.target.object);
+      if (!filter) { const sc = scopeFromText(e.text || rec.a.text); if (sc) filter = sc.filter; }
       if (e.condition) { ctx.src = src; const r = F.condition(this, e.condition, ctx); if (r !== true) { if (r === null) this.skip(src.def.name, 'cost reduction condition: ' + e.condition.text.slice(0, 80)); continue; } }
       if (!filter) { this.skip(src.def.name, 'cost reduction with no readable scope'); continue; }
       if (!F.matches(this, filter, obj, src)) continue;
@@ -415,15 +585,31 @@ class Game {
     }
     for (const rec of d.statics) for (const e of rec.a.effects || []) {
       if (e.op !== 'cost_reduction' || !/this spell costs/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;
-      const amt = F.quantity(this, e.n, { src: obj }, 1);
+      let amt = F.quantity(this, e.n, { src: obj }, 1);
       if (amt == null || !Number.isFinite(amt)) { this.skip(d.name, 'cost reduction amount'); continue; }
+      const per = /^\s*\{(\d+)\} less[^.]*for each/i.exec((e.n && e.n.formula) || '');
+      if (per) amt *= +per[1];
       cut += amt;
+    }
+    // Affinity for <something>: one less for each you control.
+    if (d.keywords.has('affinity')) {
+      const w = String(d.keywords.get('affinity') || '').toLowerCase().replace(/^for\s+/, '').trim().replace(/s$/, '');
+      if (w) cut += this.bf.filter(o => o.def.subLc.includes(w) || o.def.types.has(w)).length;
+      else this.skip(d.name, 'affinity with no readable subject');
     }
     cost.generic = Math.max(0, cost.generic - cut);
     return cost;
   }
   /** Can `obj` be cast now? Returns { cost, plan, x, mode } or null. */
   castable(obj, mode) {
+    if (mode === 'back') {                                       // the other face of a modal double-faced card
+      if (!obj.def.backDef || obj.frontDef) return null;
+      const front = obj.def;
+      obj.def = front.backDef;
+      const r = this.castable(obj, 'hand');
+      obj.def = front;
+      return r ? Object.assign(r, { mode: 'back' }) : null;
+    }
     const d = obj.def;
     if (d.isLand) return null;
     if (d.noCost && mode !== 'flashback') { this.skip(d.name, 'no mana cost (suspend / special cast only) — never cast'); return null; }
@@ -446,15 +632,26 @@ class Game {
       if (x < 1) return null;
       cost.generic += x * cost.x;
     }
+    // Delve: exile cards from the graveyard for generic. Convoke: tap creatures that are not going to attack.
+    let delve = 0, convoke = [];
+    if (d.keywords.has('delve')) { delve = Math.min(cost.generic, this.you.graveyard.length); cost.generic -= delve; }
+    if (d.keywords.has('convoke') && cost.generic > 0) {
+      const idle = this.bf.filter(o => this.isCreature(o) && !o.tapped && (this.phase === 'main2' || (o.sick && !this.hasKw(o, 'haste'))) && !this.sources().some(s => s.obj === o));
+      convoke = idle.slice(0, cost.generic); cost.generic -= convoke.length;
+    }
     const plan = this.planPay(cost);
     if (!plan) return null;
-    return { cost, plan, x, mode };
+    return { cost, plan, x, mode, delve, convoke };
   }
   cast(obj, info) {
+    if (info.mode === 'back' && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
     const d = obj.def;
     const spent = info.cost.generic + info.cost.pips.length;
     this.pay(info.plan);
     if (info.cost.life) this.loseLife(info.cost.life);
+    if (info.delve) for (const o of this.you.graveyard.slice().sort((a, b) => (a.def.isCreature ? 1 : 0) - (b.def.isCreature ? 1 : 0)).slice(0, info.delve)) this.move(o, 'exile');
+    if (info.convoke && info.convoke.length) { for (const o of info.convoke) o.tapped = true; this.dirty(); }
+    this.castNames.add(d.name);
     for (const ac of d.additional) {
       if (ac.kind === 'kicker' || /you may/i.test(ac.text || '')) continue;
       const n = ac.n || 1;
@@ -463,7 +660,7 @@ class Game {
       else if (ac.kind === 'pay_life') this.loseLife(n);
     }
     if (info.mode === 'command') { this.you.commanderCasts++; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
-    this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.mode !== 'hand' ? ' from ' + info.mode : ''} for ${spent}`);
+    this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++;
     this.move(obj, 'stack');
     this.audit(obj);
@@ -472,17 +669,23 @@ class Game {
     this.flush();
     if (this.over) return;
     if (d.isPermanent) {
-      this.move(obj, 'battlefield');
+      this.move(obj, 'battlefield', { x: info.x });
+      obj.wasCast = true;
       if (d.isAura) { const host = this.pilot.chooseAuraHost(this, obj); if (host) obj.attachedTo = host; }
     } else {
       const ctx = { src: obj, x: info.x, spell: true };
-      for (const rec of d.statics) effects.run(this, rec.a.effects, ctx);
+      // Storm: once more for each spell cast before it this turn.
+      const times = d.keywords.has('storm') ? this.you.spellsThisTurn : 1;
+      for (let i = 0; i < times && !this.over; i++) for (const rec of d.statics) effects.run(this, rec.a.effects, i ? { src: obj, x: info.x, spell: true } : ctx);
+      if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
       if (obj.zone === 'stack') this.move(obj, info.mode === 'flashback' || info.mode === 'exile' || ctx.selfExile ? 'exile' : 'graveyard');
     }
     this.flush();
   }
-  playLand(obj) {
-    this.note(`play ${obj.def.name}`);
+  playLand(obj, opts) {
+    // A modal double-faced card played as its land face.
+    if (opts && opts.back && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
+    this.note(`play ${obj.def.name}${obj.zone !== 'hand' ? ' from ' + obj.zone : ''}`);
     this.you.landsPlayed++;
     this.move(obj, 'battlefield');
     this.flush();
@@ -492,8 +695,16 @@ class Game {
   /** Can this ability be activated now? Returns { plan, x } or null. */
   activatable(obj, rec) {
     const a = rec.a, c = a.cost || {};
-    if (obj.zone !== 'battlefield') return null;
-    if (c.other || c.untap_symbol) { this.skip(obj.def.name, 'ability cost not modelled: ' + (c.other || '{Q}')); return null; }
+    if (obj.zone !== 'battlefield' || (!rec.granted && !this.active(obj, rec))) return null;
+    let tapOther = null;
+    if (rec.levelUp) { if ((obj.level || 1) !== rec.levelUp - 1) return null; }
+    else if (c.other && /^tap (an untapped|another untapped|another) creature you control$/i.test(String(c.other).trim())) {
+      // Tap a creature that was not going to attack anyway (summoning-sick first), else the weakest.
+      const cands = this.bf.filter(o => o !== obj && this.isCreature(o) && !o.tapped).sort((a, b) => (b.sick ? 1 : 0) - (a.sick ? 1 : 0) || this.chars(a).power - this.chars(b).power);
+      if (!cands.length) return null;
+      tapOther = cands[0];
+    }
+    else if (c.other || c.untap_symbol) { this.skip(obj.def.name, 'ability cost not modelled: ' + (c.other || '{Q}')); return null; }
     const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter;
     obj.used = obj.used || {};
     if (a.activation_limit === 'once_each_turn' || empty) { if (obj.used['a' + rec.idx] === this.turnKey) return null; }
@@ -516,7 +727,7 @@ class Game {
     const srcs = c.tap ? this.sources().filter(s => s.obj !== obj) : this.sources();
     const plan = planPayment(cost, this.you.pool, srcs);
     if (!plan) return null;
-    return { plan, x, sac, cost, selfSac: sac && sac.length === 1 && sac[0] === obj && !(c.sacrifice.types || c.sacrifice.sub) };
+    return { plan, x, sac, cost, tapOther, selfSac: sac && sac.length === 1 && sac[0] === obj && !(c.sacrifice.types || c.sacrifice.sub) };
   }
   activate(obj, rec, info) {
     const a = rec.a, c = a.cost || {};
@@ -527,12 +738,120 @@ class Game {
     this.pay(info.plan);
     this.turnMana += spent;
     if (c.tap) { obj.tapped = true; this.dirty(); }
+    if (info.tapOther) { info.tapOther.tapped = true; this.dirty(); }
     if (c.life) this.loseLife(c.life);
     if (c.discard) for (const o of this.pilot.chooseDiscard(this, c.discard)) this.discard(o);
     if (c.remove_counter) this.addCounter(obj, c.remove_counter, -1);
     if (info.sac) for (const o of (info.selfSac ? [obj] : this.pilot.chooseSacrifice(this, info.sac, 1, obj))) this.sacrifice(o);
-    effects.run(this, a.effects, { src: obj, x: info.x, activated: true });
+    if (rec.levelUp) { obj.level = rec.levelUp; this.dirty(); }
+    else effects.run(this, a.effects, { src: obj, x: info.x, activated: true, abilityText: a.text || '' });
     this.flush();
+  }
+
+  // ── planeswalkers ─────────────────────────────────────────────────────────
+  /** Loyalty abilities this planeswalker could use now (one per turn, at sorcery speed). */
+  loyaltyOptions(obj) {
+    const d = obj.def;
+    if (!d.loyaltyAbilities.length || obj.zone !== 'battlefield') return [];
+    obj.used = obj.used || {};
+    if (obj.used.pw === this.turnKey) return [];
+    const have = (obj.counters || {}).loyalty || 0;
+    const out = [];
+    for (const rec of d.loyaltyAbilities) {
+      if (!Number.isFinite(rec.loyalty)) { this.skip(d.frontName || d.name, 'loyalty ability with an X cost'); continue; }
+      if (have + rec.loyalty >= 0) out.push(rec);
+    }
+    return out;
+  }
+  activateLoyalty(obj, rec) {
+    obj.used = obj.used || {}; obj.used.pw = this.turnKey;
+    const c = obj.counters = obj.counters || {};
+    c.loyalty = (c.loyalty || 0) + rec.loyalty;
+    this.dirty();
+    this.note(`${obj.def.name} (loyalty ${c.loyalty}): ${(rec.a.text || '').slice(0, 90)}`);
+    effects.run(this, rec.a.effects, { src: obj, activated: true, abilityText: rec.a.text || '' });
+    this.flush();
+  }
+
+  // ── abilities used from other zones ───────────────────────────────────────
+  /** "Discard this card: …" (cycling and its variants, channel). Returns { plan, cost } or null. */
+  handActivatable(obj, rec) {
+    if (obj.zone !== 'hand') return null;
+    const cost = parseCost((rec.a.cost || {}).mana);
+    if (cost.x) return null;
+    const plan = this.planPay(cost);
+    return plan ? { plan, cost } : null;
+  }
+  activateFromHand(obj, rec, info) {
+    this.note(`discard ${obj.def.name} for its ability: ${(rec.a.text || '').slice(0, 70)}`);
+    this.pay(info.plan); this.turnMana += info.cost.generic + info.cost.pips.length;
+    this.move(obj, 'graveyard'); this.emit('discard', { obj });
+    effects.run(this, rec.a.effects, { src: obj, activated: true, abilityText: rec.a.text || '' });
+    this.flush();
+  }
+  /** "Exile this card from your graveyard: …". */
+  graveyardActivatable(obj, rec) {
+    if (obj.zone !== 'graveyard') return null;
+    const cost = parseCost((rec.a.cost || {}).mana);
+    if (cost.x) return null;
+    const plan = this.planPay(cost);
+    return plan ? { plan, cost } : null;
+  }
+  activateFromGraveyard(obj, rec, info) {
+    this.note(`exile ${obj.def.name} from the graveyard: ${(rec.a.text || '').slice(0, 70)}`);
+    this.pay(info.plan); this.turnMana += info.cost.generic + info.cost.pips.length;
+    this.move(obj, 'exile');
+    effects.run(this, rec.a.effects, { src: obj, activated: true, abilityText: rec.a.text || '' });
+    this.flush();
+  }
+
+  // ── ninjutsu, crew, transform ─────────────────────────────────────────────
+  /** Ninjas that could swap in for an unblocked attacker right now. */
+  ninjutsuOptions() {
+    if (!this.combat || !this.combat.attackers.length) return [];
+    const cands = this.you.hand.filter(o => o.def.ninjutsu);
+    if (this.commander && this.commander.zone === 'command' && this.commander.def.ninjutsu && this.commander.def.ninjutsu.commander) cands.push(this.commander);
+    const out = [];
+    for (const obj of cands) {
+      if (obj.def.isLegendary && this.bf.some(o => o.def.name === obj.def.name)) continue;
+      const plan = this.planPay(obj.def.ninjutsu.cost);
+      if (plan) out.push({ obj, plan, cost: obj.def.ninjutsu.cost });
+    }
+    return out;
+  }
+  ninjutsu(ninja, returning, opt) {
+    if (!this.combat || this.combat.attackers.indexOf(returning) < 0) return false;
+    this.note(`ninjutsu: ${ninja.def.name} swaps in for ${returning.def.name}`);
+    this.pay(opt.plan); this.turnMana += opt.cost.generic + opt.cost.pips.length;
+    this.move(returning, 'hand');
+    this.move(ninja, 'battlefield', { tapped: true });
+    if (ninja.zone === 'battlefield') { ninja.attacking = true; ninja.ninjutsuKey = this.turnKey; this.combat.attackers.push(ninja); }
+    if (ninja.isCommander && this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn;
+    this.dirty(); this.flush();
+    return true;
+  }
+  /** Crew a Vehicle: tap creatures with enough total power; it is a creature until end of turn. */
+  crew(vehicle, crewers) {
+    const need = vehicle.def.crew;
+    if (!need || vehicle.zone !== 'battlefield' || vehicle.crewedKey === this.turnKey) return false;
+    if (crewers.some(o => o.tapped || !this.isCreature(o)) || crewers.reduce((s, o) => s + Math.max(0, this.chars(o).power), 0) < need) return false;
+    for (const o of crewers) o.tapped = true;
+    vehicle.crewedKey = this.turnKey;
+    this.dirty();
+    this.note(`crew ${vehicle.def.name} with ${summarise(crewers.map(o => o.def.name))}`);
+    return true;
+  }
+  /** Turn a double-faced permanent over. */
+  transform(obj) {
+    if (obj.zone !== 'battlefield') return false;
+    if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
+    else if (obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
+    else return false;
+    this.dirty();
+    this.note(`    transforms into ${obj.def.name}`);
+    this.audit(obj);
+    this.emit('transforms', { obj });
+    return true;
   }
   /** Cycling: pay, discard this card, draw. */
   cycle(obj, cost, plan) {
@@ -578,17 +897,20 @@ class Game {
     this._phase('untap');
     this.note(`── Turn ${this.turn}${extra ? ' (extra turn)' : ''} ──`);
     this.you.landsPlayed = 0; this.you.spellsThisTurn = 0; this.extraCombats = 0;
+    this.you.drawnThisTurn = 0; this.diedThisTurn = 0; this.attackedThisTurn = false; this.castNames = new Set();
+    this.oppLossTurn = 0; this.tokensThisTurn = 0; this.lifeGainTurn = 0;
     for (const o of this.bf) { o.tapped = false; o.sick = false; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'next_turn'); }
     this.dirty();
     this.emit('turn_begins'); this.flush();
     this._phase('upkeep'); this.emit('upkeep'); this.flush();
     this._phase('draw'); this.emit('draw_step'); this.draw(1); this.flush();
     if (this.over) return this._endTurnStats();
-    this._phase('main1'); this.pilot.mainPhase(this); this.flush();
+    this._phase('main1'); this.emit('precombat_main'); this.flush(); this.pilot.mainPhase(this); this.flush();
     for (let c = 0; c <= this.extraCombats && c < 6 && !this.over; c++) this.combatPhase(c);
-    if (!this.over) { this._phase('main2'); this.pilot.mainPhase(this); this.flush(); }
+    if (!this.over) { this._phase('main2'); this.emit('postcombat_main'); this.flush(); this.pilot.mainPhase(this); this.flush(); }
     if (!this.over) {
       this._phase('end'); this.emit('end_step'); this.flush();
+      if (this.you.monarch && !this.over) { this.note('    monarch: draw a card'); this.draw(1); this.flush(); }
       for (const fn of this.endStep.splice(0)) fn();
       this.flush();
       if (!this.you.noMaxHand && this.you.hand.length > MAX_HAND) for (const o of this.pilot.chooseDiscard(this, this.you.hand.length - MAX_HAND)) this.discard(o);
@@ -609,6 +931,7 @@ class Game {
   oppTurn(opp) {
     this.turnKey = 'o' + opp.i + ':' + this.turn;
     this._phase('opp');
+    this.you.drawnThisTurn = 0; this.diedThisTurn = 0; this.attackedThisTurn = false; this.oppLossTurn = 0; this.tokensThisTurn = 0; this.lifeGainTurn = 0;
     this.emit('turn_begins', { controller: 'opp' });
     this.emit('upkeep', { controller: 'opp' });
     this.emit('draw_step', { controller: 'opp' });
@@ -619,17 +942,22 @@ class Game {
   combatPhase(index) {
     this._phase('combat');
     this.combat = { attackers: [], index };
-    if (index > 0) { for (const o of this.bf) if (o.def.isCreature) o.tapped = false; this.dirty(); }
+    if (index > 0) { for (const o of this.bf) if (o.def.isCreature || o.def.isVehicle) o.tapped = false; this.dirty(); }
     this.emit('begin_combat'); this.flush();
     if (this.over) { this.combat = null; return; }
+    if (this.pilot.crew) this.pilot.crew(this);
     const attackers = this.pilot.chooseAttackers(this).filter(o => o.zone === 'battlefield');
     if (attackers.length) {
-      for (const o of attackers) { o.attacking = true; if (!this.hasKw(o, 'vigilance')) o.tapped = true; }
+      for (const o of attackers) { o.attacking = true; o.attackedKey = this.turnKey; if (!this.hasKw(o, 'vigilance')) o.tapped = true; }
       this.combat.attackers = attackers.slice();
       this.dirty();
       this.note(`attack with ${summarise(attackers.map(o => o.def.name))}`);
+      this.attackedThisTurn = true;
       for (const o of attackers) this.emit('attack', { obj: o });
+      this.emit('you_attack', { amount: attackers.length });
       this.flush();
+      // Nothing blocks in a goldfish, so every attacker is unblocked: ninjas may swap in.
+      if (this.pilot.ninjutsu && !this.over) this.pilot.ninjutsu(this);
       // Damage: no blockers. The pilot points each attacker at an opponent.
       const hits = [];
       for (const o of this.combat.attackers.slice()) {
@@ -640,7 +968,8 @@ class Game {
         const opp = this.pilot.chooseDefender(this, o, dmg);
         if (!opp) break;
         if (dmg > 0) {
-          this.damageOpp(opp, dmg, { combat: true, commander: o.isCommander, infect: ch.keywords.has('infect') });
+          this.damageOpp(opp, dmg, { combat: true, damage: true, src: o, commander: o.isCommander, infect: ch.keywords.has('infect') });
+          dmg = this.modDamage(dmg, o);
           if (toxic && !opp.dead) { opp.poison += parseInt(toxic, 10) || 1; this.checkOpp(opp); }
           if (ch.keywords.has('lifelink')) this.gainLife(dmg);
           hits.push([o, dmg]);
@@ -654,8 +983,51 @@ class Game {
   }
 }
 
+// A commander ability that also works from the command zone.
+const isEminence = rec => /in the command zone/i.test(((rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text) || '') + ' ' + (rec.a.effects || []).map(e => (e.condition && e.condition.text) || '').join(' '));
+
+// Triggers whose timing lives in their condition text rather than their event.
+function aliasOf(rec) {
+  if (rec._alias !== undefined) return rec._alias;
+  const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();
+  let a = null;
+  if (/postcombat main phase/.test(t)) a = 'postcombat_main';
+  else if (/(first|precombat) main phase/.test(t)) a = 'precombat_main';
+  else if (/^(whenever|when) you proliferate$/.test(t.trim())) a = 'proliferated';
+  else if (/^whenever you attack\b/.test(t.trim()) || /^(?:[a-z ]+ — )?whenever you attack\b/i.test(String(rec.a.text || '').trim())) a = 'you_attack';
+  return (rec._alias = a);
+}
+
+// "+1/+1" / "+X/+0" out of an effect's own text, when the IR left the numbers there.
+function pumpFromText(text) {
+  const m = /([+-])(\d+|x)\/([+-])(\d+|x)/i.exec(String(text || ''));
+  if (!m) return null;
+  const v = (sign, n) => (sign === '-' ? -1 : 1) * (/x/i.test(n) ? 1 : +n);
+  return { p: v(m[1], m[2]), t: v(m[3], m[4]) };
+}
+
 const OBJECT_EVENTS = new Set(['etb', 'dies', 'ltb', 'attack', 'block', 'becomes_blocked', 'unblocked', 'deal_combat_damage',
   'deals_damage', 'dealt_damage', 'transforms', 'becomes_tapped', 'becomes_untapped', 'becomes_target', 'counter_placed']);
+
+// "Creature spells of the chosen type cost {2} less to cast." → a filter for the spells it covers.
+const SPELL_TYPES = ['creature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'land', 'battle'];
+function scopeFromText(text) {
+  const m = /^(.*?)\bspells?\b(.*?)\bcosts? \{?\d+\}? less/i.exec(String(text || ''));
+  if (!m) return null;
+  const types = [], sub = [], rest = [];
+  (m[1] + ' ' + m[2]).replace(/\byou cast\b/gi, ' ').split(/\s+/).filter(Boolean).forEach((w, i) => {
+    const l = w.toLowerCase().replace(/[^a-z'-]/g, '');
+    if (!l) return;
+    if (SPELL_TYPES.includes(l)) types.push(l);
+    else if (i > 0 && /^[A-Z]/.test(w) || (i === 0 && /^[A-Z]/.test(w) && !/^(the|each|all|every|spells?|noncreature|nonland|historic|legendary)$/i.test(l) && !SPELL_TYPES.includes(l))) sub.push(l);
+    else rest.push(l);
+  });
+  const filter = {};
+  if (types.length) filter.types = types;
+  if (sub.length) filter.sub = sub;
+  if (rest.join(' ').trim()) filter.text = rest.join(' ');
+  return { filter };
+}
 
 function summarise(names) {
   const m = new Map();

@@ -42,6 +42,8 @@ function makePilot(options) {
       // A spell that must target something only an opponent could own has no legal target.
       else if (phantomList) { p.needsOpposingTarget = true; v = 0; }
       p.draws = def.statics.some(rec => (rec.a.effects || []).some(e => e.op === 'draw' || e.op === 'mill'));
+      // Blink / self-bounce spells are worth what the best enters-trigger on the board is worth.
+      p.blink = def.statics.some(rec => (rec.a.effects || []).some(e => (e.op === 'exile' || e.op === 'bounce') && e.target && e.target.object && e.target.object.controller === 'you' && !e.target.object.all));
     }
     p.value = v;
     return (def._prof = p);
@@ -65,11 +67,31 @@ function makePilot(options) {
     return false;
   }
 
+  // What re-using this permanent's own "when this enters" triggers is worth.
+  function etbValue(g, o) {
+    if (o.isToken) return 0;
+    let v = 0;
+    for (const rec of o.def.triggers) { const tr = rec.a.trigger; if (tr.event === 'etb' && tr.subject && tr.subject.or_self) v += Math.max(0, effects.estimate(g, rec.a.effects, {})); }
+    return v;
+  }
+  const bestEtb = g => g.bf.reduce((m, o) => Math.max(m, etbValue(g, o)), 0);
+
+  // Mana to keep open in the first main phase so a ninja can swap in during combat.
+  function ninjaReserve(g) {
+    if (g.phase !== 'main1') return 0;
+    const ninjas = g.you.hand.filter(o => o.def.ninjutsu);
+    if (g.commander && g.commander.zone === 'command' && g.commander.def.ninjutsu && g.commander.def.ninjutsu.commander) ninjas.push(g.commander);
+    if (!ninjas.length || !g.bf.some(o => g.isCreature(o) && canAttack(g, o))) return 0;
+    return Math.min(...ninjas.map(o => o.def.ninjutsu.cost.mv));
+  }
+
   /** Higher = cast sooner. <= 0 = do not cast. */
   function priority(g, obj) {
     const d = obj.def, p = profile(g, d);
     if (d.isLand) return 0;
     if (p.sweeper) return -1;
+    if (d.isPermanent && g.castNames && g.castNames.has(d.name)) return -1;      // no cast-bounce-recast loops
+    if (p.blink) { const b = bestEtb(g); return b > 0 ? 40 + Math.min(10, b) : -1; }
     if (p.draws && g.you.library.length <= 10) return -1;        // do not deck yourself
     if (g.you.library.length <= 14 && g.you.library.length <= 4 + 2 * drawTriggers(g)) return -1;
     if (d.isAura && wantsHost(d) && !g.bf.some(o => g.isCreature(o))) return -1;
@@ -99,10 +121,23 @@ function makePilot(options) {
   }
 
   function playLand(g) {
-    if (g.you.landsPlayed >= g.you.landPlays) return false;
-    const lands = g.you.hand.filter(o => o.def.isLand)
+    if (g.you.landsPlayed >= g.landPlays()) return false;
+    const rules = g.rules();
+    let lands = g.you.hand.filter(o => o.def.isLand)
       .concat(g.you.exile.filter(o => o.def.isLand && o.playableUntil >= g.turnSeq));
-    if (!lands.length) return false;
+    // Lands from the top of the library or the graveyard cost no card from hand: take those first.
+    const top = g.you.library[0];
+    if (rules.landsFromTop && top && top.def.isLand) lands = [top];
+    else if (rules.landsFromGraveyard && g.you.graveyard.some(o => o.def.isLand)) lands = g.you.graveyard.filter(o => o.def.isLand);
+    if (!lands.length) {
+      // A modal double-faced card with a land on the back: play it as a land when short on lands.
+      const backs = g.you.hand.filter(o => o.def.backDef && o.def.backDef.isLand);
+      if (!backs.length) return false;
+      backs.sort((a, b) => priority(g, a) - priority(g, b));
+      if (landsInPlay(g) >= 6 && priority(g, backs[0]) > 0) return false;
+      g.playLand(backs[0], { back: true });
+      return true;
+    }
     // Would an untapped land let us cast something this turn that we otherwise could not?
     const avail = g.available();
     const needNow = g.you.hand.some(o => !o.def.isLand && priority(g, o) > 0 && o.def.mv === avail + 1)
@@ -116,8 +151,24 @@ function makePilot(options) {
 
   function castOptions(g) {
     const out = [];
-    const add = (obj, mode) => { const pr = priority(g, obj); if (pr <= 0) return; const info = g.castable(obj, mode); if (info) out.push({ obj, info, pr }); };
+    const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
+    const add = (obj, mode) => {
+      const pr = priority(g, obj); if (pr <= 0) return;
+      const info = g.castable(obj, mode); if (!info) return;
+      if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) return;
+      out.push({ obj, info, pr });
+    };
     for (const o of g.you.hand) if (!o.def.isLand) add(o, 'hand');
+    // The other face of a modal double-faced card, when that is the better (or only) thing to cast.
+    for (const o of g.you.hand) {
+      const back = o.def.backDef;
+      if (!back || back.isLand || o.def.layout !== 'modal_dfc') continue;
+      const pr = priority(g, { def: back, isCommander: false });
+      if (pr <= 0 || pr <= priority(g, o) && g.castable(o, 'hand')) continue;
+      const info = g.castable(o, 'back'); if (!info) continue;
+      if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) continue;
+      out.push({ obj: o, info, pr });
+    }
     if (g.commander && g.commander.zone === 'command') add(g.commander, 'command');
     for (const o of g.you.graveyard) if (o.def.alternative.some(a => a.name === 'flashback')) add(o, 'flashback');
     for (const o of g.you.exile) if (!o.def.isLand && o.playableUntil >= g.turnSeq) add(o, 'exile');
@@ -126,11 +177,19 @@ function makePilot(options) {
 
   function abilityOptions(g) {
     const out = [];
+    const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
+    const anyGrants = g.rules().grantActivated.length > 0;
     for (const obj of g.bf.slice()) {
-      if (!obj.def.activated.length) continue;
-      for (const rec of obj.def.activated) {
+      const recs = anyGrants ? obj.def.activated.concat(g.grantedAbilities(obj)) : obj.def.activated;
+      if (!recs.length) continue;
+      for (const rec of recs) {
         const a = rec.a, c = a.cost || {};
         const effs = a.effects || [];
+        if (rec.levelUp) {                                       // Class: level up when it can be afforded
+          const info = g.activatable(obj, rec);
+          if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj, rec, info, v: 1.5 / (1 + info.cost.generic + info.cost.pips.length) });
+          continue;
+        }
         // Never sacrifice other permanents for value, never cash in a permanent for a card.
         if (c.sacrifice) continue;
         if (c.discard || c.life) continue;
@@ -147,12 +206,18 @@ function makePilot(options) {
         }
         let v = isAttach ? 2 : effects.estimate(g, effs, { src: obj });
         if (v <= 0) continue;
+        // Tapping an attacker to mill instead: only when it mills far more than it would hit for.
+        if (c.tap && g.isCreature(obj) && effs.every(e => e.op === 'mill')) {
+          const ch = g.chars(obj);
+          if (g.phase === 'main1' && canAttack(g, obj) && ch.power * 2.3 >= ch.toughness) continue;
+        }
         // Team pumps are only worth mana before attackers are declared.
         if (g.phase !== 'main1' && effs.every(e => e.op === 'pump' || e.op === 'grant_keyword')) continue;
         if (effs.every(e => e.op === 'pump' || e.op === 'grant_keyword') && !g.bf.some(o => g.isCreature(o) && canAttack(g, o))) continue;
         const info = g.activatable(obj, rec);
         if (!info) continue;
         const mana = info.cost.generic + info.cost.pips.length;
+        if (reserve && mana && avail - mana < reserve) continue;
         out.push({ obj, rec, info, v: v / (1 + mana) + (c.tap && !mana ? 1 : 0) });
       }
     }
@@ -161,10 +226,57 @@ function makePilot(options) {
   const hasTapAbility = (g, o) => o.def.activated.some(r => r.a.cost && r.a.cost.tap && effects.estimate(g, r.a.effects, { src: o }) > 0);
   const canAttack = (g, o) => !o.tapped && (!o.sick || g.hasKw(o, 'haste')) && !g.hasKw(o, 'defender') && !o.def.cantAttack;
 
+  // Planeswalkers: the most useful loyalty ability that does not throw the walker away for little.
+  function loyaltyOption(g) {
+    let best = null;
+    for (const obj of g.bf) {
+      if (!obj.def.loyaltyAbilities.length) continue;
+      const have = (obj.counters || {}).loyalty || 0;
+      const opts = g.loyaltyOptions(obj).map(rec => ({ obj, rec, v: effects.estimate(g, rec.a.effects, { src: obj }) }));
+      if (!opts.length) continue;
+      const good = opts.filter(o => o.v > 0 && (o.rec.loyalty >= 0 || o.v >= 2) && (have + o.rec.loyalty > 0 || o.v >= 3))
+        .sort((a, b) => (b.v + (b.rec.loyalty > 0 ? 0.5 : 0)) - (a.v + (a.rec.loyalty > 0 ? 0.5 : 0)));
+      // Nothing useful here: tick up anyway.
+      const pick = good[0] || opts.filter(o => o.rec.loyalty > 0 && o.v >= 0).sort((a, b) => b.rec.loyalty - a.rec.loyalty)[0];
+      if (pick && (!best || pick.v > best.v)) best = pick;
+    }
+    return best;
+  }
+
+  const isDead = (g, o) => (o.def.isLand ? landsInPlay(g) >= 6 : (priority(g, o) <= 0 || o.def.mv > landsInPlay(g) + 3));
+
+  // "Discard this card: …" abilities (cycling variants, channel): used on cards that are dead in hand,
+  // or to fetch a land when short.
+  function handAbilityOption(g) {
+    for (const o of g.you.hand) {
+      for (const rec of o.def.handAbilities) {
+        const effs = rec.a.effects || [];
+        const fetchesLand = effs.some(e => e.op === 'search_library' && e.target && e.target.object && (e.target.object.types || []).includes('land'));
+        const short = landsInPlay(g) + g.you.hand.filter(x => x.def.isLand).length < 4;
+        if (!isDead(g, o) && !(fetchesLand && short && !o.def.isLand)) continue;
+        if (effects.estimate(g, effs, { src: o }) <= 0) continue;
+        if (effs.some(e => e.op === 'draw') && g.you.library.length <= 10) continue;
+        const info = g.handActivatable(o, rec);
+        if (info) return { obj: o, rec, info };
+      }
+    }
+    return null;
+  }
+  function graveyardAbilityOption(g) {
+    for (const o of g.you.graveyard) {
+      for (const rec of o.def.gyAbilities) {
+        if (effects.estimate(g, rec.a.effects || [], { src: o }) <= 0) continue;
+        const info = g.graveyardActivatable(o, rec);
+        if (info) return { obj: o, rec, info };
+      }
+    }
+    return null;
+  }
+
   function cycleOption(g) {
     for (const o of g.you.hand) {
       const cyc = o.def.keywords.get('cycling');
-      if (!cyc) continue;
+      if (!cyc || o.def.handAbilities.length) continue;
       const dead = o.def.isLand ? landsInPlay(g) >= 6 : (priority(g, o) <= 0 || o.def.mv > landsInPlay(g) + 3);
       if (!dead) continue;
       const cost = parseCost(cyc);
@@ -177,6 +289,8 @@ function makePilot(options) {
   function mainPhase(g) {
     for (let guard = 0; guard < 200 && !g.over; guard++) {
       if (playLand(g)) continue;
+      const pw = loyaltyOption(g);
+      if (pw) { g.activateLoyalty(pw.obj, pw.rec); continue; }
       const casts = castOptions(g);
       if (casts.length) {
         casts.sort((a, b) => b.pr - a.pr || b.obj.def.mv - a.obj.def.mv);
@@ -189,6 +303,10 @@ function makePilot(options) {
         g.activate(acts[0].obj, acts[0].rec, acts[0].info);
         continue;
       }
+      const ha = handAbilityOption(g);
+      if (ha) { g.activateFromHand(ha.obj, ha.rec, ha.info); continue; }
+      const ga = graveyardAbilityOption(g);
+      if (ga) { g.activateFromGraveyard(ga.obj, ga.rec, ga.info); continue; }
       const cyc = cycleOption(g);
       if (cyc) { g.cycle(cyc.obj, cyc.cost, cyc.plan); continue; }
       break;
@@ -214,12 +332,74 @@ function makePilot(options) {
       const score = o => (o.def.isLand ? (to === 'battlefield' ? 75 : keepValue(g, o)) : keepValue(g, o) + (to === 'battlefield' ? o.def.mv * 3 : 0));
       return cands.slice().sort((a, b) => score(b) - score(a)).slice(0, n);
     },
-    chooseCreatures(g, cands, n, purpose) {
+    chooseCreatures(g, cands, n, purpose, ctx) {
+      const copier = ctx && ctx.src ? ctx.src.def.name : null;
       const score = o => {
+        // Copying another copy of the copier only breeds more copiers.
+        if (purpose === 'copy' && o.def.name === copier) return -1000;
         if (purpose === 'copy') return o.def.triggers.reduce((s, r) => s + (r.a.trigger.event === 'etb' ? effects.estimate(g, r.a.effects, {}) * 3 : 0), 0) + profile(g, o.def).value;
         return (canAttack(g, o) ? 100 : 0) + (o.isCommander ? 20 : 0) + g.chars(o).power + (o.isToken ? 0 : 2);
       };
-      return cands.slice().sort((a, b) => score(b) - score(a)).slice(0, n);
+      return cands.slice().sort((a, b) => score(b) - score(a)).filter(o => score(o) > -1000).slice(0, n);
+    },
+    /** Is there a card in hand we would happily discard? */
+    wantsDiscard(g, n) { return g.you.hand.filter(o => keepValue(g, o) <= 3).length >= n; },
+    chooseExileFromGraveyard(g, cands, n) {
+      const worth = o => (o.def.alternative.some(a => a.name === 'flashback') ? 50 : 0) + (o.def.gyAbilities.length ? 50 : 0) + (o.def.isCreature ? 5 : 0) + o.def.mv;
+      return cands.slice().sort((a, b) => worth(a) - worth(b)).slice(0, n);
+    },
+    /**
+     * Blink / self-bounce: which of your own permanents to pick. Worth it for an enters-trigger;
+     * a forced pick with nothing worth re-using takes the cheapest loss.
+     */
+    chooseOwnTargets(g, cands, max, info) {
+      const fresh = cands.filter(o => o.blinkKey !== g.turnKey);
+      let picks;
+      if (cands.length && cands.every(o => o.def.isLand)) {
+        // Bounce lands: return a land that has already been tapped, never the bounce land itself if avoidable.
+        const others = fresh.filter(o => o !== info.src);
+        const colours = o => new Set(o.def.intrinsicMana.concat(o.def.manaAbilities.map(r => (r.a.effects[0] && r.a.effects[0].mana) || '')).join('')).size;
+        picks = others.sort((a, b) => (b.tapped ? 1 : 0) - (a.tapped ? 1 : 0) || colours(a) - colours(b)).slice(0, max);
+        if (!picks.length && !info.optional) picks = cands.slice(0, 1);
+      } else {
+        const lands = landsInPlay(g);
+        const worth = o => (o.isToken ? -100 : etbValue(g, o) - (info.op === 'bounce' ? o.def.mv * 0.5 + (o.def.mv > lands ? 50 : 0) : 0) - (o === info.src ? 0.25 : 0));
+        const good = fresh.filter(o => worth(o) > 0).sort((a, b) => worth(b) - worth(a));
+        picks = good.slice(0, max);
+        if (!picks.length && !info.optional && cands.length) {
+          const cost = o => (o === info.src && info.op === 'bounce' ? -5 : 0) + (o.isToken ? 1 : 2 + o.def.mv) + (g.isCreature(o) ? Math.max(0, g.chars(o).power) : 0);
+          picks = cands.slice().sort((a, b) => cost(a) - cost(b)).slice(0, 1);
+        }
+      }
+      for (const o of picks) o.blinkKey = g.turnKey;
+      return picks;
+    },
+    /** Combat, attackers declared and unblocked: swap ninjas in for the least useful attackers. */
+    ninjutsu(g) {
+      const hitValue = o => o.def.triggers.some(r => (r.a.trigger.event === 'deal_combat_damage' || r.a.trigger.event === 'deals_damage') && effects.estimate(g, r.a.effects, {}) > 0) ? 3 : 0;
+      for (let guard = 0; guard < 8 && !g.over; guard++) {
+        const opts = g.ninjutsuOptions();
+        if (!opts.length) break;
+        const score = o => Math.max(0, o.def.basePower || 0) + hitValue(o) + (o.isCommander ? 5 : 0);
+        opts.sort((a, b) => score(b.obj) - score(a.obj));
+        const ninja = opts[0];
+        const value = o => Math.max(0, g.chars(o).power) + hitValue(o) + (o.isCommander ? 5 : 0) + (o.isToken ? 0.5 : o.def.mv > 2 ? 1 : 0);
+        const back = g.combat.attackers.filter(o => o.zone === 'battlefield' && o.ninjutsuKey !== g.turnKey).sort((a, b) => value(a) - value(b))[0];
+        if (!back || score(ninja.obj) <= value(back)) break;
+        if (!g.ninjutsu(ninja.obj, back, ninja)) break;
+      }
+    },
+    /** Before attackers: crew Vehicles when that adds more power than it taps down. */
+    crew(g) {
+      for (const v of g.bf.filter(o => o.def.isVehicle && o.def.crew && !o.tapped && !o.sick && o.crewedKey !== g.turnKey)) {
+        const idle = g.bf.filter(o => g.isCreature(o) && !o.tapped && !canAttack(g, o)).sort((a, b) => g.chars(b).power - g.chars(a).power);
+        const able = g.bf.filter(o => g.isCreature(o) && !o.tapped && canAttack(g, o)).sort((a, b) => g.chars(a).power - g.chars(b).power);
+        const crew = []; let sum = 0, lost = 0;
+        for (const o of idle.concat(able)) { if (sum >= v.def.crew) break; const p = Math.max(0, g.chars(o).power); if (!p) continue; crew.push(o); sum += p; if (able.includes(o)) lost += p; }
+        if (sum < v.def.crew) continue;
+        const gain = Math.max(0, g.chars(v).power) + (v.def.triggers.some(r => r.a.trigger.event === 'attack' && effects.estimate(g, r.a.effects, {}) > 0) ? 2 : 0);
+        if (gain > lost) g.crew(v, crew);
+      }
     },
     chooseUntap(g, cands, n) {
       const score = o => (g.isCreature(o) && hasTapAbility(g, o) ? 30 : 0) + (o.def.manaAbilities.length || o.def.intrinsicMana.length ? 10 : 0) + (g.isCreature(o) ? 1 : 0);
