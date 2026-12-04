@@ -899,6 +899,33 @@ console.log('a four-player table');
     check('"for each creature on the battlefield" counts every player\'s', c9.generic === 5, c9.generic);
   }
 
+  {
+    const tp = "Until your next turn, your life total can't change and you gain protection from everything. All permanents you control phase out.";
+    const prot = card('Test Phase', { mana_cost: '{W}', types: T(['Instant']), colors: ['W'], abilities: [{ kind: 'static', effects: [{ op: 'phase_out', target: { who: 'you', object: { types: ['permanent'], controller: 'you', all: true } }, text: 'All permanents you control phase out.' }], text: tp }] });
+    const titan = card('Test Eater', { mana_cost: '{4}', types: T(['Creature'], ['Eldrazi']), pt: { power: '7', toughness: '7' }, keywords: [{ name: 'Annihilator', param: '2' }] });
+    const brText = 'If an opponent would mill one or more cards, they mill twice that many cards instead.';
+    const bru = card('Test Mill Doubler', { mana_cost: '{2}', types: T(['Artifact']), abilities: [{ kind: 'static', effects: [{ op: 'restriction', text: brText }], text: brText }] });
+    const deck6 = Object.assign({}, synth, { cards: synth.cards.concat([prot, titan, bru]) });
+    const tt = new Table([0, 1, 2, 3].map(i => ({ deck: sim.loadDeck(deck6), name: 'P' + (i + 1), pilot: sim.makePilot({}) })), { rng: sim.mulberry32(5), trace: true });
+    for (const x of tt.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; } tt.active = tt.games[0];
+    const gg = tt.games, lib = (x, name) => x.you.library.find(c => c.def.name === name);
+    gg[1].move(lib(gg[1], 'Test Mill Doubler'), 'battlefield'); tt.run();
+    const l0 = gg[0].you.library.length, l1 = gg[1].you.library.length; gg[0].mill(3); gg[1].mill(3);
+    check('"an opponent would mill… twice that many" doubles the others\' mills only', l0 - gg[0].you.library.length === 6 && l1 - gg[1].you.library.length === 3, [l0 - gg[0].you.library.length, l1 - gg[1].you.library.length]);
+    for (let i = 0; i < 3; i++) gg[1].move(lib(gg[1], 'Island'), 'battlefield');
+    const eater = lib(gg[0], 'Test Eater'); gg[0].move(eater, 'battlefield'); eater.sick = false; tt.run();
+    gg[0].attackPlan = new Map([[eater, gg[0].opps.find(p => p.game === gg[1])]]);
+    const before = gg[1].bf.length; gg[0].emit('attack', { obj: eater }); tt.run();
+    check('annihilator 2 makes the defending player sacrifice two permanents', before - gg[1].bf.length === 2, [before, gg[1].bf.length]);
+    gg[2].move(lib(gg[2], 'Island'), 'battlefield'); const ph = lib(gg[2], 'Test Phase'); gg[2].move(ph, 'hand'); gg[2].move(lib(gg[2], 'Plains') || lib(gg[2], 'Island'), 'battlefield'); tt.run();
+    const seen0 = gg[0].foreignBf().filter(o => o.home === gg[2] || gg[2].bf.includes(o)).length;
+    require('../engine2/sim/effects').run(gg[2], ph.def.statics[0].a.effects, { src: ph, spell: true, abilityText: tp }); 
+    const life2 = gg[2].you.life; gg[2].loseLife(5); gg[0].opps.find(p => p.game === gg[2]).life = 1;
+    check('phased-out permanents and a locked life total are out of reach', gg[2].shielded && gg[2].you.life === life2 && seen0 > 0 && gg[0].foreignBf().filter(o => gg[2].bf.includes(o)).length === 0, [gg[2].shielded, gg[2].you.life, seen0]);
+    tt.active = gg[2]; gg[2].yourTurn(false);
+    check('…until that player\'s next turn', !gg[2].shielded && gg[0].foreignBf().some(o => gg[2].bf.includes(o)));
+  }
+
   const four = [krenko, fixture('talrand-spellslinger'), fixture('sythis-enchantress'), krenko];
   const a = sim.simulatePod(four, { games: 24, seed: 3 }), b = sim.simulatePod(four, { games: 24, seed: 3 });
   check('pods are deterministic for a seed', JSON.stringify(a.decks.map(d => d.wins)) === JSON.stringify(b.decks.map(d => d.wins)));

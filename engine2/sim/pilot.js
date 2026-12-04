@@ -208,7 +208,7 @@ function makePilot(options) {
   function held(g, obj) {
     const d = obj.def;
     if (!g.table || d.isLand) return false;
-    return !!(counterEffect(d) || protection(d) || holdRemoval(g, d) || (trickOf(d) && !castTriggers(g, obj)));
+    return !!(counterEffect(d) || protection(d) || phasesAll(d) || holdRemoval(g, d) || (trickOf(d) && !castTriggers(g, obj)));
   }
   function responseReserve(g) {
     if (!g.table || g.bf.filter(o => o.def.isLand).length < 4) return 0;
@@ -250,6 +250,31 @@ function makePilot(options) {
   }
 
   /** Higher = cast sooner. <= 0 = do not cast. */
+  const combos = (opt.combos || []).filter(c => c.members && c.members.length >= 2);
+  const comboNames = new Set(combos.flatMap(c => c.members));
+  const has = (g, name) => g.bf.some(o => o.def.name === name) || g.you.hand.some(o => o.def.name === name) || (g.commander && g.commander.def.name === name);
+  function comboBonus(g, name) {
+    if (!comboNames.has(name)) return 0;
+    let best = 0;
+    for (const c of combos) {
+      if (!c.members.includes(name)) continue;
+      const others = c.members.filter(m => m !== name), got = others.filter(m => has(g, m)).length;
+      best = Math.max(best, got === others.length ? 60 : 10 + 12 * got);
+    }
+    return best;
+  }
+  /** Log a combo the first time all of its pieces are on the battlefield. */
+  function comboWatch(g) {
+    if (!combos.length) return;
+    g.combosOut = g.combosOut || new Set();
+    for (const c of combos) {
+      const k = c.members.join('+');
+      if (g.combosOut.has(k) || !c.members.every(m => g.bf.some(o => o.def.name === m))) continue;
+      g.combosOut.add(k); g.note(`combo assembled: ${c.members.join(' + ')} (${c.label})`);
+    }
+  }
+
+  const phasesAll = d => !d.isPermanent && /all permanents you control phase out/i.test(d.text || '');
   function priority(g, obj) {
     const d = obj.def, p = profile(g, d);
     if (d.isLand) return 0;
@@ -259,7 +284,7 @@ function makePilot(options) {
       const mine = boardPower(g), theirs = g.opps.filter(x => !x.dead).reduce((n, x) => n + boardPower(x.game), 0);
       return theirs >= 2 * mine + 10 ? 60 : -1;
     }
-    if (g.table && (counterEffect(d) || protection(d))) return -1;                             // held for an opponent's turn
+    if (g.table && (counterEffect(d) || protection(d) || phasesAll(d))) return -1;               // held for an opponent's turn
     if (g.table && trickOf(d) && !castTriggers(g, obj)) return -1;                             // held for combat
     // Removal: only at something worth a card. Cheap instants wait for an attack or an end step unless it cannot wait.
     if (g.table && p.needsOpposingTarget) return enemyTargetValue(g, d) >= (holdRemoval(g, d) ? 9 : 4) ? 45 : -1;
@@ -292,6 +317,9 @@ function makePilot(options) {
       else s = 50 + (p.engine ? 15 : 0) + Math.min(d.mv, 8) + Math.min(10, p.value);
     } else if (p.value > 0) s = 40 + Math.min(d.mv, 8) + Math.min(10, p.value);
     else s = fire && p.needsOpposingTarget && castTriggers(g, obj) ? 5 : -1;   // interaction: dead in a goldfish
+    // A piece of one of the deck's combos: more the closer the combo is, most when it completes it.
+    const cb = comboBonus(g, d.name);
+    if (cb && s !== -1) s = Math.max(s, 20) + cb; else if (cb >= 60) s = 20 + cb;
     const links = opt.planLinks && opt.planLinks.get(d.name);
     if (s > 0 && links) { if (links.has('amplifier')) s += 10; if (links.has('converter')) s += 8; if (links.has('fuel')) s += 4; if (links.has('critical')) s += 6; }
     return s;
@@ -484,6 +512,7 @@ function makePilot(options) {
 
   function mainPhase(g) {
     for (let guard = 0; guard < 200 && !g.over; guard++) {
+      comboWatch(g);
       if (playLand(g)) continue;
       const pw = loyaltyOption(g);
       if (pw) { g.activateLoyalty(pw.obj, pw.rec); continue; }
@@ -507,6 +536,7 @@ function makePilot(options) {
       if (cyc) { g.cycle(cyc.obj, cyc.cost, cyc.plan); continue; }
       break;
     }
+    comboWatch(g);
   }
 
   return {
@@ -652,6 +682,11 @@ function makePilot(options) {
           if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
         }
         if (best) return best;
+      }
+      if (!target) for (const o of g.you.hand) {
+        if (!phasesAll(o.def)) continue;
+        const info = g.castable(o, 'hand');
+        if (info) return { obj: o, info };
       }
       for (const o of g.you.hand) {
         const pr = protection(o.def);

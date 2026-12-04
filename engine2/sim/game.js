@@ -73,7 +73,7 @@ class Game {
   /** Does this object belong to another player? */
   isForeign(obj) { return !!obj.oppOwned || (!!obj.home && obj.home !== this); }
   /** Every permanent the other living players control. */
-  foreignBf() { const out = []; if (this.table) for (const p of this.opps) if (!p.dead) for (const o of p.game.bf) out.push(o); return out; }
+  foreignBf() { const out = []; if (this.table) for (const p of this.opps) if (!p.dead && !p.game.shielded) for (const o of p.game.bf) out.push(o); return out; }
   skip(name, reason) {
     let s = this.skips.get(name);
     if (!s) this.skips.set(name, (s = new Set()));
@@ -439,7 +439,10 @@ class Game {
     }
   }
   discard(obj) { if (obj.zone !== 'hand') return; this.note(`discard ${obj.def.name}`); this.move(obj, 'graveyard'); this.emit('discard', { obj }); }
-  mill(n) { for (let i = 0; i < n; i++) { const c = this.you.library[0]; if (!c) return; this.move(c, 'graveyard'); this.emit('mill', { obj: c }); } }
+  mill(n) {
+    // "If an opponent would mill one or more cards, they mill twice that many cards instead." (Bruvac)
+    if (this.table) for (const p of this.opps) if (!p.dead && p.game.bf.some(o => /if an opponent would mill one or more cards, they mill twice that many/i.test(o.def.text || ''))) n *= 2;
+    for (let i = 0; i < n; i++) { const c = this.you.library[0]; if (!c) return; this.move(c, 'graveyard'); this.emit('mill', { obj: c }); } }
   sacrifice(obj) { if (obj.zone !== 'battlefield') return false; this.note(`sacrifice ${obj.def.name}`); this.move(obj, 'graveyard'); this.emit('sacrifice', { obj }); return true; }
   destroy(obj) { if (obj.zone !== 'battlefield' || this.hasKw(obj, 'indestructible')) return false; this.move(obj, 'graveyard'); return true; }
   createToken(def, opts) {
@@ -515,8 +518,8 @@ class Game {
     if (!this.livingOpps().length) this.win('all opponents eliminated');
   }
   loseLifeOpp(opp, n) { this.damageOpp(opp, n, null); }
-  gainLife(n) { if (n > 0 && this.table && this.table.locked(this, 'no_lifegain')) return; if (n > 0) { this.you.life += n; this.lifeGainTurn = (this.lifeGainTurn || 0) + n; this.emit('lifegain', { amount: n }); } }
-  loseLife(n) { if (n > 0) { this.you.life -= n; this.emit('lifeloss', { amount: n }); if (this.you.life <= 0) this.lose('life total reached 0'); } }
+  gainLife(n) { if (this.shielded) return; if (n > 0 && this.table && this.table.locked(this, 'no_lifegain')) return; if (n > 0) { this.you.life += n; this.lifeGainTurn = (this.lifeGainTurn || 0) + n; this.emit('lifegain', { amount: n }); } }
+  loseLife(n) { if (this.shielded) return; if (n > 0) { this.you.life -= n; this.emit('lifeloss', { amount: n }); if (this.you.life <= 0) this.lose('life total reached 0'); } }
   win(reason) { if (this.table) return this.table.declare(this, reason); if (this.over) return; this.over = true; this.won = true; this.winTurn = this.turn; this.winReason = reason; this.note(`WIN — ${reason}`); }
   lose(reason) { if (this.table) return this.table.eliminate(this, reason); if (this.over) return; this.over = true; this.won = false; this.winReason = reason; this.note(`LOSS — ${reason}`); }
 
@@ -1116,6 +1119,7 @@ class Game {
     this.oppLossTurn = 0; this.tokensThisTurn = 0; this.lifeGainTurn = 0;
     for (const o of this.bf) { o.tapped = false; o.sick = false; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'next_turn'); }
     this.dirty();
+    if (this.shielded) { this.shielded = false; this.note('permanents phase back in'); }
     this.emit('turn_begins'); this.flush();
     this._phase('upkeep'); this.emit('upkeep');
     if (this.atUpkeep && this.atUpkeep.length) for (const fn of this.atUpkeep.splice(0)) fn();        // "…at the beginning of the next upkeep"

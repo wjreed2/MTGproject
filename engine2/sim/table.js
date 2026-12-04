@@ -105,7 +105,7 @@ class Table {
     const table = this;
     return {
       i: other.seat, game: other, cmdDmg: 0, lostTurn: 0, lostKey: null, drawnTurn: 0, spellsTurn: 0,
-      get life() { return other.you.life; }, set life(v) { other.you.life = v; },
+      get life() { return other.you.life; }, set life(v) { if (!other.shielded) other.you.life = v; },
       get poison() { return other.you.poison || 0; }, set poison(v) { other.you.poison = v; },
       get library() { return other.you.library.length; },
       set library(v) { for (let k = other.you.library.length - v; k > 0 && other.you.library.length; k--) other.move(other.you.library[0], 'graveyard'); },
@@ -403,7 +403,9 @@ class Table {
 
   // ── the game ───────────────────────────────────────────────────────────────
   play() {
+    this.timeline = [];
     for (const g of this.games) { g.turn = 0; g.setup(); }
+    const opening = this.log.length;
     for (this.round = 1; this.round <= this.opts.maxTurns; this.round++) {
       for (const g of this.games) {
         if (this.over) break;
@@ -422,11 +424,18 @@ class Table {
         // Cleanup: damage and "until end of turn" effects wear off everywhere.
         for (const v of this.games) { for (const o of v.bf) { o.damage = 0; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'eot'); } v.dirty(); }
         this.settle();
+        // One entry per player turn, for the review timeline: where its log ends and how the table stands.
+        if (this.opts.trace) this.timeline.push({ round: this.round, seat: g.seat, to: this.log.length,
+          life: this.games.map(x => (x.eliminated ? null : x.you.life)),
+          creatures: this.games.map(x => (x.eliminated ? 0 : x.bf.filter(o => x.isCreature(o)).length)),
+          power: this.games.map(x => (x.eliminated ? 0 : x.bf.reduce((n, o) => n + (x.isCreature(o) ? Math.max(0, x.chars(o).power) : 0), 0))),
+          hand: this.games.map(x => (x.eliminated ? 0 : x.you.hand.length)) });
       }
       if (this.over) break;
       this.note(`   — after turn ${this.round}: ${this.games.map(x => `${x.name.split(',')[0]} ${x.eliminated ? 'out' : x.you.life}`).join(' · ')}`);
     }
     if (!this.over) { this.round = this.opts.maxTurns; this.reason = 'no winner by turn ' + this.opts.maxTurns; }
+    this.opening = opening;
     return this;
   }
 }

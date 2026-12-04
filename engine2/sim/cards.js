@@ -14,7 +14,7 @@ const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planesw
 const KEYWORDS_MODELLED = new Set(['haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'toxic',
   'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
   'crew', 'persist', 'undying', 'delve', 'affinity', 'convoke', 'ascend', 'storm',
-  'evolve', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep']);
+  'evolve', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator']);
 const KEYWORDS_MOOT = new Set(['trample', 'menace', 'reach', 'first strike', 'deathtouch', 'hexproof', 'shroud', 'ward',
   'protection', 'fear', 'intimidate', 'skulk', 'shadow', 'horsemanship', 'flanking', 'unblockable', 'goad',
   'islandwalk', 'mountainwalk', 'swampwalk', 'forestwalk', 'plainswalk', 'landwalk', 'regenerate', 'enchant',
@@ -35,7 +35,7 @@ const KEYWORDS_MOOT = new Set(['trample', 'menace', 'reach', 'first strike', 'de
   'job select', 'reconfigure', 'compleated', 'ravenous', 'squad', 'enlist', 'read ahead', 'backup', 'craft',
   'disguise', 'freerunning', 'impending', 'tiered', 'exhaust', 'harmonize',
   // nothing of the opponents' to hit, or an ability word / label whose ability is modelled (or logged) on its own
-  'annihilator', 'partner with', 'corrupted', 'double', 'triple', 'heal', 'vivid', 'hire a mercenary', 'sell contraband',
+  'partner with', 'corrupted', 'double', 'triple', 'heal', 'vivid', 'hire a mercenary', 'sell contraband',
   'buy information', 'hive mind', 'locus of slaanesh', 'jump', 'storied', 'treasure hunter', 'power-up', 'brand-new sky',
   'solved', 'will of the planeswalkers', 'split second']);
 
@@ -195,6 +195,15 @@ function keywordTriggers(def) {
   if (kw.has('evolve')) {
     const bigger = (g, ctx) => { const o = ctx.evt && ctx.evt.obj, s = ctx.src; if (!o || !s || o.zone !== 'battlefield' || s.zone !== 'battlefield') return false; const a = g.chars(o), b = g.chars(s); return a.power > b.power || a.toughness > b.toughness; };
     add('etb', { types: ['creature'], controller: 'you', other: true }, 'Evolve', bigger, (g, ctx) => { if (bigger(g, ctx)) g.addCounter(ctx.src, '+1/+1', 1); });
+  }
+  if (kw.has('annihilator')) {
+    const n = parseInt(kw.get('annihilator'), 10) || 1;
+    add('attack', { or_self: true }, 'Annihilator', () => true, (g, ctx) => {
+      const p = g.table ? (g.attackPlan && g.attackPlan.get(ctx.src)) : null, og = p && p.game;
+      if (!og || og.eliminated) return;
+      for (const o of og.pilot.chooseSacrifice(og, og.bf.slice(), Math.min(n, og.bf.length), null)) og.sacrifice(o);
+      g.table.settle();
+    });
   }
   if (kw.has('dethrone')) {
     const most = (g, ctx) => {

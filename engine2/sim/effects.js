@@ -314,6 +314,15 @@ const OPS = {
     if (from === 'graveyard') return skip(g, ctx, 'shuffle cards from graveyard into library');
     return removal(g, e, ctx, (o, h) => (h || g).move(o, 'library', { bottom: true }));
   },
+  // Teferi's Protection: everything you control phases out, your life total can't change. Until your next turn
+  // nothing another player does reaches you or your permanents.
+  phase_out(g, e, ctx) {
+    const t = (ctx.abilityText || '') + ' ' + (e.text || '') + ' ' + ((ctx.src && ctx.src.def.text) || '');
+    if (!/all permanents you control phase out/i.test(t)) return skip(g, ctx, 'phasing a single permanent');
+    g.shielded = true; g.note('    all permanents phase out until the next turn');
+    if (g.combat) g.combat = null;
+    return true;
+  },
   sacrifice_forced(g, e, ctx) {
     const s = side(e, ctx, 'opp1');
     const f = e.target && e.target.object;

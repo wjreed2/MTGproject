@@ -54,7 +54,10 @@ function planLinks(fixture) {
       const ls = (ev && ev.links) || [];
       if (name && ls.length) links.set(name, new Set(ls.map(l => String(l).split(':')[0])));
     }
-    return { links, direction: plan && plan.direction && plan.direction.label, commanderCentric: !!(plan && plan.commanderCentric) };
+    // Infinite combos and engines the deck holds (engine2 interactions): the pilot digs for and assembles them.
+    const isLand = n => { const c = cards.find(x => x.name === n); const t = c && c.ir.faces && c.ir.faces[0] && c.ir.faces[0].types; return !!(t && (t.card || []).includes('Land')); };
+    const combos = (((goals.interactions || {}).combos) || []).map(c => ({ key: c.key, label: c.label, members: (c.members || []).filter(n => !isLand(n)) })).filter(c => c.members.length >= 2);
+    return { links, combos, direction: plan && plan.direction && plan.direction.label, commanderCentric: !!(plan && plan.commanderCentric) };
   } catch (e) {
     return { links: null, error: e.message };
   }
@@ -76,7 +79,7 @@ function simulate(fixture, options) {
   const o = Object.assign({ games: 1000, seed: 1, maxTurns: 20, interaction: 'hold', opponents: 'typical', usePlan: true }, options);
   const deck = loadDeck(fixture);
   const plan = o.usePlan ? planLinks(fixture) : { links: null };
-  o.pilot = o.pilot || makePilot({ interaction: o.interaction, planLinks: plan.links });
+  o.pilot = o.pilot || makePilot({ interaction: o.interaction, planLinks: plan.links, combos: plan.combos });
   const t0 = Date.now();
   const winTurns = [];
   const winsBy = new Array(o.maxTurns + 1).fill(0);
@@ -145,7 +148,7 @@ function traceGame(fixture, options) {
   const o = Object.assign({ seed: 1, maxTurns: 20, interaction: 'hold', opponents: 'typical', usePlan: true }, options);
   const deck = loadDeck(fixture);
   const plan = o.usePlan ? planLinks(fixture) : { links: null };
-  o.pilot = o.pilot || makePilot({ interaction: o.interaction, planLinks: plan.links });
+  o.pilot = o.pilot || makePilot({ interaction: o.interaction, planLinks: plan.links, combos: plan.combos });
   const g = playOne(deck, o, o.seed, true);
   return { game: g, lines: compress(g.log.map(l => l.text)), won: g.won, winTurn: g.winTurn, skips: [...g.skips].map(([n, r]) => ({ name: n, reasons: [...r] })) };
 }
@@ -195,7 +198,7 @@ function seatsFor(fixtures, order, usePlan) {
   return order.map(i => {
     const fx = fixtures[i];
     const plan = usePlan === false ? { links: null } : planLinks(fx);
-    return { deck: loadDeck(fx), name: fx.commander || fx.name, pilot: makePilot({ interaction: 'fire', planLinks: plan.links }), index: i };
+    return { deck: loadDeck(fx), name: fx.commander || fx.name, pilot: makePilot({ interaction: 'fire', planLinks: plan.links, combos: plan.combos }), index: i };
   });
 }
 
@@ -203,7 +206,13 @@ function seatsFor(fixtures, order, usePlan) {
 function tracePod(fixtures, options) {
   const o = Object.assign({ seed: 1, maxTurns: 25, order: fixtures.map((f, i) => i) }, options);
   const t = new Table(seatsFor(fixtures, o.order, o.usePlan), { rng: mulberry32(o.seed), maxTurns: o.maxTurns, trace: true }).play();
-  return { table: t, lines: compress(t.log.map(l => l.text)), winner: t.winner ? t.winner.name : null, turn: t.round, reason: t.reason };
+  // The same game cut into player turns, each with the table's state after it.
+  const text = t.log.map(l => l.text), turns = [];
+  let from = t.opening || 0;
+  for (const e of t.timeline || []) { turns.push({ round: e.round, seat: e.seat, life: e.life, creatures: e.creatures, power: e.power, hand: e.hand, lines: compress(text.slice(from, e.to)) }); from = e.to; }
+  if (turns.length && from < text.length) turns[turns.length - 1].lines.push(...compress(text.slice(from)));
+  return { table: t, lines: compress(text), opening: compress(text.slice(0, t.opening || 0)), turns, seats: t.games.map(g => g.name), order: o.order,
+    winner: t.winner ? t.winner.name : null, winnerSeat: t.winner ? t.winner.seat : null, out: t.games.map(g => (g.eliminated ? g.outTurn : null)), turn: t.round, reason: t.reason };
 }
 
 /**
@@ -213,8 +222,8 @@ function tracePod(fixtures, options) {
 function simulatePod(fixtures, options) {
   const o = Object.assign({ games: 200, seed: 1, maxTurns: 25 }, options);
   const n = fixtures.length, t0 = Date.now();
-  const decks = fixtures.map(fx => ({ name: fx.name, commander: fx.commander, wins: 0, games: 0, bySeat: Array.from({ length: n }, () => ({ games: 0, wins: 0 })), winTurns: [], outFirst: 0, outTurns: [] }));
-  const loaded = fixtures.map(fx => ({ deck: loadDeck(fx), plan: (o.usePlan === false ? { links: null } : planLinks(fx)).links, name: fx.commander || fx.name }));
+  const decks = fixtures.map(fx => ({ name: fx.name, commander: fx.commander, wins: 0, games: 0, bySeat: Array.from({ length: n }, () => ({ games: 0, wins: 0 })), winTurns: [], outFirst: 0, outTurns: [], comboGames: 0, skips: new Map() }));
+  const loaded = fixtures.map(fx => { const pl = o.usePlan === false ? { links: null } : planLinks(fx); return { deck: loadDeck(fx), plan: pl.links, combos: pl.combos, name: fx.commander || fx.name }; });
   let draws = 0; const lengths = [];
   for (let gi = 0; gi < o.games; gi++) {
     const rng = mulberry32(o.seed * 100003 + gi);
@@ -223,18 +232,24 @@ function simulatePod(fixtures, options) {
     const perm = mulberry32(o.seed * 7919 + Math.floor(gi / n));
     for (let i = base.length - 1; i > 0; i--) { const j = Math.floor(perm() * (i + 1)); [base[i], base[j]] = [base[j], base[i]]; }
     const order = base.map((x, i) => base[(i + gi) % n]);
-    const seats = order.map(i => ({ deck: loaded[i].deck, name: loaded[i].name, pilot: makePilot({ interaction: 'fire', planLinks: loaded[i].plan }) }));
+    const seats = order.map(i => ({ deck: loaded[i].deck, name: loaded[i].name, pilot: makePilot({ interaction: 'fire', planLinks: loaded[i].plan, combos: loaded[i].combos }) }));
     const t = new Table(seats, { rng, maxTurns: o.maxTurns, trace: false }).play();
     order.forEach((di, seat) => { decks[di].games++; decks[di].bySeat[seat].games++; });
     if (t.winner) { const di = order[t.winner.seat]; decks[di].wins++; decks[di].bySeat[t.winner.seat].wins++; decks[di].winTurns.push(t.round); } else draws++;
     if (t.order.length) decks[order[t.order[0]]].outFirst++;
+    t.games.forEach((x, seat) => {
+      const d = decks[order[seat]];
+      if (x.combosOut && x.combosOut.size) d.comboGames++;
+      for (const [name, reasons] of x.skips) { let s = d.skips.get(name); if (!s) d.skips.set(name, s = { games: 0, reasons: new Set() }); s.games++; for (const r of reasons) if (s.reasons.size < 3) s.reasons.add(r); }
+    });
     lengths.push(t.round);
   }
   const med = a => (a.length ? a.slice().sort((x, y) => x - y)[a.length >> 1] : null);
   return {
     games: o.games, seed: o.seed, maxTurns: o.maxTurns, draws, medianLength: med(lengths), ms: Date.now() - t0,
     bySeat: Array.from({ length: n }, (_, s) => { const w = decks.reduce((a, d) => a + d.bySeat[s].wins, 0); return { seat: s + 1, wins: w, rate: w / o.games }; }),
-    decks: decks.map(d => ({ name: d.name, commander: d.commander, games: d.games, wins: d.wins, winRate: d.wins / Math.max(1, d.games), medianWinTurn: med(d.winTurns), outFirst: d.outFirst / Math.max(1, d.games), bySeat: d.bySeat.map(s => ({ games: s.games, wins: s.wins, rate: s.wins / Math.max(1, s.games) })) })),
+    decks: decks.map(d => ({ name: d.name, commander: d.commander, games: d.games, wins: d.wins, winRate: d.wins / Math.max(1, d.games), medianWinTurn: med(d.winTurns), winTurns: d.winTurns, comboGames: d.comboGames,
+      skips: [...d.skips].map(([name, s]) => ({ name, games: s.games, reasons: [...s.reasons] })), outFirst: d.outFirst / Math.max(1, d.games), bySeat: d.bySeat.map(s => ({ games: s.games, wins: s.wins, rate: s.wins / Math.max(1, s.games) })) })),
   };
 }
 

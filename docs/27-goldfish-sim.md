@@ -144,14 +144,28 @@ npm run sim -- krenko-goblins                      # 1000 games, text report
 npm run sim -- krenko-goblins --games 5000 --seed 7
 npm run sim -- krenko-goblins --trace 100004       # one game, play by play
 npm run sim -- atraxa-counters --opponents silent  # opponents do nothing at all
-npm run sim:review -- --dir /tmp/decks --out /tmp/review   # review page for a folder of decks
+npm run sim:review -- --dir /tmp/decks --out /tmp/review   # pod review page for a folder of decks
 ```
 
 Runs are deterministic for a given seed. About two seconds per 1000 games.
 
 ## Reviewing whether it plays sanely
 
-`npm run sim:review` writes a page with, per deck: the numbers, the cumulative win-by-turn curve, **three complete games turn by turn** (faster than 9 in 10, the median, slower than 9 in 10) and the skipped-parts table. Read the typical game for a deck you know. If the plays look wrong, the number is wrong.
+`npm run sim:review -- --dir <decks>` writes a page from four-player games only (random tables of four from the folder, seating rotated). The solo numbers are no longer on it. Per deck:
+
+- win rate against the field (25% is par), the turn it wins on, and how often it is out first;
+- **win rate against each archetype**: the deck's plan (engine2 gameplan) folded into eight families, counted over games with at least one deck of that family in another seat;
+- **bracket by list against bracket by speed**. By list follows `docs/bracket-estimation-plan.md` (Game Changers from Scryfall, two-card combos, extra-turn chains, land denial; 2–4 only, "unknown" when the Game Changers list cannot be loaded). By speed is the bracket whose published turn expectation the deck's own wins meet: nine in ten of them on or after turn 9 / 8 / 6 / 4 for brackets 1 / 2 / 3 / 4;
+- how often it had every piece of one of its combos on the battlefield;
+- the skipped-parts table.
+
+A dozen complete games are drawn as **timelines**: one lane per player, one dot per turn in turn order, a branch from the acting player's dot to another lane for life taken from that player, a cross where a player goes out. Hovering a turn shows its log and the table's state after it. Read a game with a deck you know. If the plays look wrong, the number is wrong.
+
+On the first 28 decks the two brackets agree for 5, the deck is slower than its list for 21 and faster for 1. Slower is the expected direction: the pilot is weaker than a person, and several fast-mana and tutor lines are among the skipped parts.
+
+### Combos
+
+`planLinks` passes the pilot the deck's combos from engine2's interactions (axis-signature rules and detected loops). A combo piece is cast ahead of other spells, more so the more of the combo is already in hand or on the battlefield, and a tutor fetches the missing piece. The log says `combo assembled` when every piece is out. Nothing is declared a win: the loop has to actually run under the rules the kernel models (drain loops do; loops that need a sequence of activations mostly do not yet).
 
 ### The sampled-turn audit
 
@@ -169,7 +183,9 @@ The broken rules came from a small number of causes, all fixed and each now cove
 - Token copies that should leave at end of combat stayed. A reconfigure Equipment attacked while attached.
 - Pilot: a bounce land played as the only land returned itself every turn; players fed Desecration Demon on their own turn; fetch lands were never used.
 
-Still open from the audit, and so still visible in results: phasing (Teferi's Protection resolves as nothing), annihilator, mill doubling (Bruvac), pain-land damage (only lands whose single mana ability deals damage, such as Ancient Tomb, charge it), cast triggers that draw "the difference", Auras with no legal host staying on the battlefield, and several one-card effects listed in the skipped-parts table. The pilot still sometimes passes with castable spells, and does not always attack with a lethal board.
+Added since: phasing out everything you control (Teferi's Protection: life total locked, permanents out of reach until your next turn, held for a sweeper), annihilator, and mill doubling (Bruvac).
+
+Still open from the audit, and so still visible in results: phasing a single permanent, pain-land damage (only lands whose single mana ability deals damage, such as Ancient Tomb, charge it), cast triggers that draw "the difference", Auras with no legal host staying on the battlefield, and several one-card effects listed in the skipped-parts table. The pilot still sometimes passes with castable spells, and does not always attack with a lethal board.
 
 Boards that double without limit are stopped at 1,000 permanents, and at 64 token copies of a card that triggers itself; both are logged as skipped parts.
 
