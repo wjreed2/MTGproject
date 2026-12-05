@@ -574,6 +574,7 @@ function condition(g, cond, ctx) {
   if (/city'?s blessing/.test(t)) { if (g.bf.length >= 10) g.you.blessing = true; return !!g.you.blessing; }
   if (/^(during|as long as it'?s|if it'?s) your turn$/.test(t)) return g.phase !== 'opp';
   if (/^if you cast it( from your hand)?$/.test(t)) return !!(src && src.wasCast);
+  if (/^if you didn'?t cast it from your hand$/.test(t)) return !(src && src.castFromHand);
   if (/^if you attacked this turn$/.test(t)) return !!g.attackedThisTurn;
   if (/^if a creature died this turn$/.test(t)) return g.diedThisTurn > 0;
   if (/you draw your second card each turn/.test(t)) return !!(ctx && ctx.evt && ctx.evt.index === 2);

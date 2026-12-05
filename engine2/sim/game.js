@@ -362,7 +362,7 @@ class Game {
       if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
       for (const o of this.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; o.lastHostKey = this.turnKey; }
       if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }       // a double-faced card is its front face everywhere else
-      obj.level = 0; obj.wasCast = false; obj.crewedKey = null; obj.unlocked = false;
+      obj.level = 0; obj.wasCast = false; obj.castFromHand = false; obj.crewedKey = null; obj.unlocked = false;
       if (wasCreature && to === 'graveyard') this.diedThisTurn++;
       obj.attachedTo = null; obj.tapped = false; obj.damage = 0; obj.mods = null; obj.counters = null; obj.attacking = false; obj.sick = false; obj.used = null;
       if (this.combat) { const i = this.combat.attackers.indexOf(obj); if (i >= 0) this.combat.attackers.splice(i, 1); }
@@ -414,6 +414,12 @@ class Game {
     if (d.loyalty != null && parseInt(d.loyalty, 10)) (obj.counters = obj.counters || {}).loyalty = parseInt(d.loyalty, 10);
     if (/\byou have no maximum hand size\b/i.test(d.text || '')) this.you.noMaxHand = true;      // the sentence is sometimes missing from the extraction (Thought Vessel)
     for (const rec of d.statics) if (/no maximum hand size/i.test(rec.a.text || '') || (rec.a.effects || []).some(e => /no maximum hand size/i.test(e.text || ''))) this.you.noMaxHand = true;
+    // Living weapon: a 0/0 Germ to carry it. For Mirrodin!: a 2/2 Rebel.
+    if (!opts.noCarrier && (d.keywords.has('living weapon') || d.keywords.has('for mirrodin!'))) {
+      const germ = d.keywords.has('living weapon');
+      const t = this.createToken(tokenDef(germ ? { name: 'Phyrexian Germ', types: 'Creature — Phyrexian Germ', pt: '0/0', colors: ['B'] } : { name: 'Rebel', types: 'Creature — Rebel', pt: '2/2', colors: ['R'] }), { tapped: false });
+      if (t) { obj.attachedTo = t; this.dirty(); this.note(`    ${germ ? 'living weapon' : 'for Mirrodin!'}: ${t.def.name} token carries ${d.name}`); }
+    }
     this.audit(obj);
     if (this.bf.length > MAX_PERMANENTS) this.skip(d.name, 'permanent cap reached');
     this.emit('etb', { obj });
@@ -568,6 +574,7 @@ class Game {
     if (!opp || opp.dead || n <= 0) return;
     // "Prevent all damage that would be dealt to you." (Solitary Confinement) — damage only, not loss of life.
     if (info && info.damage && opp.game && opp.game.bf.some(o => (o.def._shield == null ? (o.def._shield = /prevent all damage that would be dealt to you\./i.test(o.def.text || '')) : o.def._shield) && !o.neutered && !o.phasedOut)) return;
+    if (info && info.damage && opp.game && opp.game.you.protected) return;
     if (info && info.damage) n = this.modDamage(n, info.src);
     // "If an opponent would lose life during your turn, they lose twice that much life instead" (Bloodletter of Aclazotz).
     let lost = n;
@@ -1016,7 +1023,7 @@ class Game {
       else if (ac.kind === 'pay_life') this.loseLife(n);
     }
     if (info.mode === 'command') { this.you.commanderCasts++; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
-    obj.kicked = info.kicks || 0;
+    obj.kicked = info.kicks || 0; obj.castFromHand = castFrom === 'hand';
     this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.mode === 'free' ? ' without paying its mana cost' : info.mode === 'overload' ? ' with overload' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++;
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;

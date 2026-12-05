@@ -10,7 +10,7 @@
 
 const effects = require('./effects');
 const F = require('./filter');
-const { parseCost } = require('./mana');
+const { parseCost, parseProduced } = require('./mana');
 
 const ENGINE_ROLES = ['card_draw', 'token_maker', 'wincon', 'anthem', 'tribal_lord', 'cost_reducer', 'extra_combat', 'copy', 'tutor'];
 const RAMP_ROLES = ['ramp', 'mana_rock', 'mana_dork'];
@@ -406,6 +406,22 @@ function makePilot(options) {
       // "When this enters, return a creature you control to its owner's hand" with nothing else out only returns itself (Whitemane Lion).
       if (selfEtb.some(e => e.op === 'bounce' && e.target && e.target.object && e.target.object.controller === 'you' && !/\bmay\b/i.test(e.text || '')) && !g.bf.some(o => g.isCreature(o))) return 0;
     }
+    // A ritual is cast for what its mana buys: something in hand (or the commander) that it brings within reach.
+    if (ex('ritual') && !d.isPermanent && g.you && !g._ritual && !castTriggers(g, obj)) {
+      const effs = spellEffects(d);
+      if (effs.length && effs.every(e => e.op === 'add_mana')) {
+        let made = 0; const cols = new Set();
+        for (const e of effs) { const n = e.n ? F.quantity(g, e.n, { src: obj }, null) : 1; const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? parseProduced(e.mana, Math.min(n, 50), g.identity) : []); made += u ? u.length : 1; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
+        const avail = g.available(), after = avail - d.mv + made;
+        // Its coloured mana has to be the right colour for what it is buying.
+        const off = o => ((o.def.cost && o.def.cost.pips) || []).filter(pp => ![...cols].some(ch => String(pp).includes(ch))).length;
+        const reach = o => { const mv = o.def.mv + (o.isCommander ? 2 * g.you.commanderCasts : 0); return mv > avail - d.mv && mv <= after && off(o) <= avail - d.mv; };
+        g._ritual = true;
+        let wants = false;
+        try { wants = g.you.hand.some(o => o !== obj && !o.def.isLand && reach(o) && priority(g, o) > 0) || !!(g.commander && g.commander.zone === 'command' && reach(g.commander)); } finally { g._ritual = false; }
+        if (made <= d.mv || !wants) return -1;
+      }
+    }
     // Kalamax copies the first instant each turn only while tapped: instants wait until it has attacked.
     if (g.table && g.phase === 'main1' && d.types.has('instant') && g.bf.some(o => !o.tapped && !o.sick && g.isCreature(o) && o.def.triggers.some(r => /your first instant spell each turn, if [^.]* is tapped/i.test(r.a.text || '')))) return -1;
     // A pump spell with a "copy it for each other creature" host out (Zada): cast it on the host before combat.
@@ -733,7 +749,7 @@ function makePilot(options) {
     const dmg = a => { const c = g.chars(a); return Math.max(0, c.power) * (c.keywords.has('double strike') ? 2 : 1); };
     const all = g.bf.filter(o => g.isCreature(o) && canAttack(g, o) && dmg(o) > 0).sort((a, b) => dmg(b) - dmg(a));
     // A player no damage can reach (Solitary Confinement) is not worth attacking.
-    const opps = g.livingOpps().filter(p => !p.game.bf.some(o => /prevent all damage that would be dealt to you\./i.test(o.def.text || '')));
+    const opps = g.livingOpps().filter(p => !p.game.you.protected && !p.game.bf.some(o => /prevent all damage that would be dealt to you\./i.test(o.def.text || '')));
     if (!all.length || !opps.length) return [];
     const blockersOf = new Map(opps.map(p => [p, p.game.bf.filter(o => p.game.isCreature(o) && !o.tapped)]));
     const taxOf = new Map(opps.map(p => [p, T.attackTax(g, p.game)]));

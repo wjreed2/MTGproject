@@ -405,6 +405,15 @@ Each was reproduced from a trace before it was changed.
 - Pilot: a commander taxed {4} or more is no longer the automatic first cast (four notes about recasting for
   eight over a strong card in hand). 50.2% over 1,920 games — no win-rate effect.
 
+- The One Ring's "protection from everything until your next turn" did nothing: its controller now takes no
+  damage and is not attacked until their next turn.
+- Living weapon and For Mirrodin! made no token (they were listed as needing no model).
+- Braids, Conjurer Adept put nothing onto the battlefield; Archfiend of Depravity made nobody sacrifice;
+  Epochrasite came back from the graveyard without its counters.
+- Pilot: a ritual (Dark Ritual, Battle Hymn, Brightstone Ritual) is cast only when its mana, in its colours,
+  brings a card in hand or the commander within reach. 49.9% over 1,920 games.
+
 Still open from this round: Stensia Masquerade's counter on the wrong Vampire, mobilize tokens, Surgehacker Mech,
-Traitorous Greed's target, Nahiri's ultimate, Rupture Spire, rituals cast with nothing to spend the mana on
-(Battle Hymn, Dark Ritual, High Tide, Brightstone Ritual with no Goblins).
+Traitorous Greed's target, Nahiri's ultimate, Rupture Spire, High Tide, Finale of Devastation, Zada not copying
+Ancestors' Aid, Muldrotha playing more than one land a turn from the graveyard, Return of the Wildspeaker,
+Emrakul's turn control, Urza's Saga.

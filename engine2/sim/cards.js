@@ -11,7 +11,7 @@ const SUPERTYPES = ['legendary', 'basic', 'snow', 'token', 'world'];
 const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle'];
 
 // Keywords the kernel implements (or that cannot matter with no opposing board).
-const KEYWORDS_MODELLED = new Set(['firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'toxic',
+const KEYWORDS_MODELLED = new Set(['living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'toxic',
   'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
   'crew', 'persist', 'undying', 'delve', 'affinity', 'convoke', 'ascend', 'storm',
   'evolve', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore']);
@@ -31,7 +31,7 @@ const KEYWORDS_MOOT = new Set(['trample', 'menace', 'reach', 'first strike', 'de
   'bloodthirst', 'fateful hour', 'inspired', 'strive', 'imprint', 'channel', 'secret council', 'survival', 'valiant',
   'offspring', 'gift', 'forage', 'expend', 'eerie', 'flurry', 'renew', 'endure', 'mobilize', 'harmonize', 'void',
   'station', 'warp', 'the ring tempts you', 'time travel', 'suspect', 'collect evidence', 'cloak', 'plot', 'saddle',
-  'spree', 'outlast', 'bloodrush', 'reinforce', 'totem armor', 'umbra armor', 'living weapon', 'for mirrodin!',
+  'spree', 'outlast', 'bloodrush', 'reinforce', 'totem armor', 'umbra armor', 
   'job select', 'reconfigure', 'compleated', 'ravenous', 'squad', 'enlist', 'read ahead', 'backup', 'craft',
   'disguise', 'freerunning', 'impending', 'tiered', 'exhaust', 'harmonize',
   // nothing of the opponents' to hit, or an ability word / label whose ability is modelled (or logged) on its own

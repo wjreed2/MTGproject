@@ -676,6 +676,12 @@ const OPS = {
   grant_keyword(g, e, ctx) {
     if (!e.keyword) return false;
     const kw = String(e.keyword).toLowerCase();
+    // "You gain protection from everything until your next turn" (The One Ring): no damage reaches you, and nobody attacks you.
+    if (kw === 'protection' && /from everything/i.test(e.keyword_param || e.text || '') && /\byou gain\b/i.test(e.text || '')) {
+      if (ctx.announcing) return false;
+      g.you.protected = true; g.note('    you have protection from everything until your next turn');
+      return true;
+    }
     if (kw === 'prepared') { if (!ctx.src || ctx.src.zone !== 'battlefield' || !ctx.src.def.prepDef) return false; ctx.src.prepared = true; g.dirty(); return true; }
     // "That token gains haste" — the thing this ability just made.
     const targets = ctx.last && ctx.last.length && /\b(it|that token|those tokens|the token|except it)\b/i.test(e.text || '') ? ctx.last.filter(o => o.zone === 'battlefield') : ownTargets(g, e, ctx);
@@ -1427,6 +1433,25 @@ function run(g, list, ctx) {
         if (g.table) g.table.settle();
       }
       ctx.prevDid = true; any = true; continue;
+    }
+    // "At the beginning of each player's upkeep, that player may put an artifact, creature, or land card from their hand onto the battlefield" (Braids, Conjurer Adept).
+    if (e.op === 'play_from_zone' && /^that player may put an? .* card from their hand onto the battlefield\.?$/i.test((e.text || '').trim())) {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const h = ctx.evt && ctx.evt.controller === 'opp' ? (ctx.evt.opp && ctx.evt.opp.game) : g;
+      const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null });
+      const c = h && !h.eliminated ? h.you.hand.filter(o => F.matches(h, f, o, null)).sort((a, b) => (a.def.isLand ? 0 : a.def.mv) - (b.def.isLand ? 0 : b.def.mv)).pop() : null;
+      if (c) { g.note(`    ${h.name} puts ${c.def.name} onto the battlefield`); h.move(c, 'battlefield'); h.flush(); }
+      ctx.prevDid = !!c; any = any || !!c; continue;
+    }
+    // "That player chooses up to two creatures they control, then sacrifices the rest" (Archfiend of Depravity).
+    if (e.op === 'sacrifice_forced' && e.n && /^the rest$/i.test(String(e.n.formula || '').trim())) {
+      const h = ctx.evt && ctx.evt.opp && ctx.evt.opp.game;
+      if (ctx.announcing || !h || h.eliminated) { ctx.prevDid = false; continue; }
+      const keep = (/up to (\w+)/i.exec(e.text || '') || [])[1]; const k = F.WORD_NUM[String(keep || 'two').toLowerCase()] || 2;
+      const cs = h.bf.filter(o => h.isCreature(o)).sort((a, b) => (b.isCommander ? 100 : 0) + h.chars(b).power + b.def.mv - ((a.isCommander ? 100 : 0) + h.chars(a).power + a.def.mv));
+      const rest = cs.slice(k);
+      if (rest.length) { g.note(`    ${h.name} keeps ${cs.slice(0, k).map(o => o.def.name).join(', ')} and sacrifices ${rest.length}`); for (const o of rest) h.sacrifice(o); h.flush(); if (g.table) g.table.settle(); }
+      ctx.prevDid = rest.length > 0; any = any || rest.length > 0; continue;
     }
     const fn = OPS[e.op];
     let did = false;

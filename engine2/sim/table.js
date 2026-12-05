@@ -436,6 +436,7 @@ class Table {
         if (this.over) break;
         if (g.eliminated) continue;
         this.active = g;
+        g.you.protected = false;                                 // "protection from everything until your next turn" ends here
         for (const v of this.games) {
           v.turn = this.round;
           if (v === g || v.eliminated) continue;
