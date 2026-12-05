@@ -24,11 +24,11 @@ function side(e, ctx, dflt) {
     case 'each_opponent': return 'opps';
     case 'target_opponent': return 'opp1';
     case 'target_player': return dflt === 'you' ? 'you' : 'opp1';
-    case 'controller': case 'owner': return ctx.phantom ? 'none' : 'you';
+    case 'controller': case 'owner': return ctx.phantom ? 'none' : (ctx.trigger && ctx.evt && ctx.evt.controller === 'opp' && ctx.evt.opp && !ctx.evt.opp.dead ? 'that' : 'you');   // "that player loses 2 life": the opponent the event is about
     default: return dflt;
   }
 }
-function oppsFor(g, s) { return s === 'opps' || s === 'all' ? g.livingOpps() : s === 'opp1' ? [g.targetOpp()].filter(Boolean) : []; }
+function oppsFor(g, s) { return s === 'opps' || s === 'all' ? g.livingOpps() : s === 'opp1' ? [g.targetOpp()].filter(Boolean) : s === 'that' ? [g.thatOpp].filter(o => o && !o.dead) : []; }
 
 // "…unless that player pays {1}" / "that player may pay {2}. If the player doesn't, …": a tax an
 // opponent may pay to stop the effect. Returns { n } (n null when the amount is unreadable) or null.
@@ -177,7 +177,9 @@ const OPS = {
     return n > 0 && s !== 'none';
   },
   discard(g, e, ctx) {
-    const s = side(e, ctx, 'you');
+    // "Target player discards" is aimed at an opponent; "that player discards" (Sword of Feast and Famine) at the one just hit.
+    const tp = e.target && e.target.who === 'target_player' && g.table && !/\byou discard\b/i.test(e.text || '');
+    const s = tp ? (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && /\bthat player\b/i.test(e.text || '') ? 'that' : 'opp1') : side(e, ctx, 'you');
     if (s !== 'you') {                                       // opponents discard: only their hand size is tracked
       const k = F.quantity(g, e.n, ctx, 1);
       for (const o of oppsFor(g, s)) o.hand = k == null || !Number.isFinite(k) ? 0 : Math.max(0, o.hand - k);
@@ -209,7 +211,7 @@ const OPS = {
     const n = F.quantity(g, e.n, ctx, 1);
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'mill amount: ' + ((e.n && e.n.formula) || e.text || ''));
     if (s === 'you' || s === 'all') { const was = new Set(g.you.graveyard); g.mill(n); ctx.milled = g.you.graveyard.filter(o => !was.has(o)); }
-    for (const o of oppsFor(g, s)) { o.library -= n; g.checkOpp(o); }
+    for (const o of oppsFor(g, s)) { if (n > 0 && !ctx.announcing) g.note(`    ${o.game ? o.game.name : 'opponent'} mills ${n}`); o.library -= n; g.checkOpp(o); }
     return n > 0;
   },
   damage(g, e, ctx) {
@@ -330,7 +332,7 @@ const OPS = {
     }
     if (from === 'graveyard' || from === 'hand') {
       const who = e.target && e.target.who;
-      if ((f && f.controller === 'opp') || who === 'target_player' || who === 'target_opponent' || who === 'each_opponent' || /opponent|target player|each player|all graveyards/i.test(((f && f.text) || '') + (e.text || ''))) {
+      if ((f && f.controller === 'opp') || who === 'target_player' || who === 'target_opponent' || who === 'each_opponent' || /opponent|target player|each player|all graveyards|from a graveyard/i.test(((f && f.text) || '') + (e.text || '') + ' ' + (/\bcard from a graveyard\b/i.test(ctx.abilityText || '') ? 'from a graveyard' : ''))) {
         // Graveyard hate: the fullest graveyard at the table (every opponent's, for "each").
         if (from !== 'graveyard' || !g.table || ctx.announcing) return false;
         const opps = g.livingOpps().filter(p => p.game.you.graveyard.length);
@@ -517,6 +519,8 @@ const OPS = {
     return picks.length > 0;
   },
   untap(g, e, ctx) {
+    // "Exile target creature card from a graveyard and untap this creature": no card to exile, no untap.
+    if (ctx.prevDid === false && /exile target [^.]*? and untap\b/i.test(ctx.abilityText || '')) return false;
     const f = e.target && e.target.object;
     if (f && f.controller === 'opp') return false;
     let cands;
@@ -588,9 +592,16 @@ const OPS = {
     let cands = g.bf.filter(o => F.matches(g, f, o, ctx.src) && !o.def.isLand);
     // "…copy of target creature" / "…a creature an opponent controls": theirs are fair game too.
     if (g.table && f.controller !== 'you' && !f.or_self) cands = cands.concat(g.foreignBf().filter(o => F.matches(g, Object.assign({}, f, { controller: null }), o, ctx.src) && !o.def.isLand && !o.isToken));
+    // A copy of your own legendary permanent dies to the legend rule, unless the copy "isn't legendary".
+    if (!/isn'?t legendary|is not legendary/i.test((ctx.abilityText || '') + ' ' + (e.text || ''))) {
+      const keep = cands.filter(o => !(o.def.supertypes && o.def.supertypes.has('legendary') && !g.isForeign(o)));
+      if (keep.length) cands = keep; else if (cands.every(o => !g.isForeign(o))) return false;
+    }
     if (!cands.length) return false;
     const n = F.quantity(g, e.n, ctx, 1) || 1;
-    const [orig] = g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx);
+    // "Whenever another Dragon enters, create a token that's a copy of it" (Miirym): that one, not the best one out.
+    const it = ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj !== ctx.src && ctx.evt.obj.zone === 'battlefield' && /copy of (it|that creature|that permanent)\b/i.test(ctx.abilityText || e.text || '') ? ctx.evt.obj : null;
+    const [orig] = it ? [it] : g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx);
     if (!orig) return false;
     ctx.last = [];
     const at = ctx.abilityText || e.text || '';
@@ -1030,6 +1041,17 @@ function removal(g, e, ctx, act) {
   if (e.zone_from && e.zone_from !== 'battlefield') return false;
   if (!f) return false;
   if (f.or_self && !f.types && !f.sub) { if (ctx.announcing) return false; if (ctx.src && ctx.src.zone === 'battlefield') { act(ctx.src); return true; } return false; }
+  if (e.target.who === 'controller' && ctx.trigger && ctx.evt && /\bthat player (returns|sacrifices|exiles)\b/i.test(e.text || '')) {
+    // "Whenever a player casts a spell, that player returns a land they control" (Mana Breach): whoever cast it, from their own side.
+    if (ctx.announcing) return false;
+    const og = ctx.evt.controller === 'opp' && ctx.evt.opp ? ctx.evt.opp.game : g;
+    const any0 = Object.assign({}, f, { controller: null });
+    const c = og.bf.filter(o => F.matches(og, any0, o, null)).sort((x, y) => (y.tapped ? 1 : 0) - (x.tapped ? 1 : 0) || x.def.mv - y.def.mv)[0];
+    if (!c) return false;
+    g.note(`    ${og.name} ${e.op === 'bounce' ? 'returns' : e.op + 's'} ${c.def.name}`);
+    act(c, og === g ? undefined : og);
+    return true;
+  }
   const T = g.table, theirsOnly = f.controller === 'opp' || /opponent|you don'?t control/i.test(f.text || '');
   if (theirsOnly && !T) return false;
   const anyone = Object.assign({}, f, { controller: null });
@@ -1206,8 +1228,30 @@ function winterReturn(g) {
   return true;
 }
 
+// Braids, Arisen Nightmare: sacrifice something cheap; each opponent either sacrifices a permanent sharing a type
+// with it or loses 2 life and hands you a card.
+const BRAIDS = /each opponent may sacrifice a permanent (?:of their choice )?that shares a card type with it/i;
+function braidsEnd(g, ctx) {
+  if (!g.table) return false;
+  const lands = g.bf.filter(o => o.def.isLand).length;
+  const worth = o => (o.isToken ? 0 : g.isCreature(o) && o.def.mv <= 2 ? 1 + o.def.mv : o.def.isLand && lands >= 9 && o.def.supertypes.has('basic') ? 4 : null);
+  const mine = g.bf.filter(o => o !== ctx.src && !o.isCommander && worth(o) != null).sort((x, y) => worth(x) - worth(y))[0];
+  if (!mine) return false;
+  const kinds = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker'].filter(t => mine.def.types.has(t));
+  g.sacrifice(mine);
+  let cards = 0;
+  for (const p of g.livingOpps()) {
+    const spare = p.game.bf.find(o => o.isToken && kinds.some(t => o.def.types.has(t)));
+    if (spare) { p.game.sacrifice(spare); g.note(`    ${p.game.name} sacrifices ${spare.def.name}`); }
+    else { g.loseLifeOpp(p, 2); cards++; g.note(`    ${p.game.name} loses 2`); }
+  }
+  if (cards) { g.note(`    draw ${cards}`); g.draw(cards); }
+  return true;
+}
+
 /** Run an effect list. Returns true if anything happened. */
 function run(g, list, ctx) {
+  if (ctx.trigger && !ctx.announcing && list && list.length && BRAIDS.test(ctx.abilityText || '') && list[0].op === 'sacrifice_forced') return braidsEnd(g, ctx);
   if (ctx.trigger && !ctx.announcing && list && list.length && WINTER.test(ctx.abilityText || '') && list[0].op === 'exile') return winterReturn(g);
   let any = false;
   if (ctx.phantom == null) ctx.phantom = (list || []).some(isPhantom);

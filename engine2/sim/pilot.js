@@ -175,6 +175,10 @@ function makePilot(options) {
     const types = ((f && f.types) || []).map(t => String(t).toLowerCase()).filter(t => t !== 'spell');
     if (types.length && !types.some(t => spell.def.types.has(t))) return false;
     if (f && /noncreature/i.test(f.text || '') && spell.def.isCreature) return false;
+    // The card type sometimes arrives as a subtype ("instant spell" as sub: ["Instant"]) — Dispel counters instants only.
+    const kinds = ((f && f.sub) || []).map(t => String(t).toLowerCase()).filter(t => /^(instant|sorcery|creature|artifact|enchantment|planeswalker)$/.test(t));
+    if (kinds.length && !kinds.some(t => spell.def.types.has(t))) return false;
+    if (f && /\binstant or sorcery\b/i.test(f.text || '') && spell.def.isPermanent) return false;
     return true;
   }
   // How much the table should fear this spell resolving.
@@ -614,6 +618,8 @@ function makePilot(options) {
         if (isAttach && obj.attachedTo) continue;
         if (isAttach && !g.bf.some(o => g.isCreature(o) && o !== obj)) continue;
         if (!effs.length) continue;
+        // "{0}: If this creature is tapped, …" (Eater of the Dead): nothing happens while the condition is false.
+        if (effs.length === 1 && effs[0].op === 'branch' && effs[0].condition && F.condition(g, effs[0].condition, { src: obj }) !== true) continue;
         if (effs.some(e => e.op === 'phase_out')) continue;        // phasing your own creature out is a response, not a main-phase play
         const untapOnly = effs.every(e => e.op === 'untap');
         if (untapOnly) {
@@ -1111,7 +1117,11 @@ function makePilot(options) {
       return cands.slice().sort((a, b) => score(b) - score(a)).slice(0, n);
     },
     chooseModes(g, e, ctx) {
-      const opts = e.modes.options.map((o, i) => ({ i, v: effects.estimate(g, o, ctx) })).sort((a, b) => b.v - a.v);
+      // A Treasure is mana and fixing; a Food is 3 life for {2}: between otherwise equal modes take the Treasure,
+      // unless the deck is one that eats (a permanent out that cares about Food).
+      const foodDeck = g.bf.some(o => /\bfood\b/i.test(o.def.text || '') && !/create a food token\.?$/i.test((o.def.text || '').trim()) && o.def.name !== (ctx.src && ctx.src.def.name));
+      const tie = o => { const t = o.length === 1 && o[0].op === 'create_token' && o[0].token ? String(o[0].token.name || '') : ''; return /^treasure$/i.test(t) ? (foodDeck ? 0 : 0.5) : /^food$/i.test(t) && foodDeck ? 0.5 : 0; };
+      const opts = e.modes.options.map((o, i) => ({ i, v: effects.estimate(g, o, ctx) + tie(o) })).sort((a, b) => b.v - a.v);
       const picks = opts.filter(o => o.v > 0).slice(0, Math.max(1, e.modes.choose || 1));
       return (picks.length ? picks : opts.slice(0, 1)).map(o => o.i);
     },

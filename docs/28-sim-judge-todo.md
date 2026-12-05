@@ -305,3 +305,28 @@ a swarm attack (50.9% over 1,600 games); a commander whose abilities trigger on 
 
 Safety caps: 300 permanents per player (was 1,000) and 40 copies of one spell — a board past that decides
 nothing and made single turns take minutes.
+
+- **Fifth judge round, same 24 pods**, after the mana, land-drop and exile-recast fixes:
+
+  | per 100 turns | first | fourth | fifth |
+  |---|---|---|---|
+  | mean turn score | 7.80 | 8.16 | 8.32 |
+  | all notes | 69.3 | 56.1 | 50.0 |
+  | unspent mana | 9.2 | 6.3 | 4.0 |
+  | missed land drop | 1.8 | 2.9 | 0.0 |
+  | held a card it should have cast | 9.7 | 6.9 | 5.7 |
+  | wrong order | 9.5 | 7.0 | 7.0 |
+  | suspected rules errors | 13.1 | 9.9 | 9.8 |
+  | bad attack | 4.7 | 3.8 | 4.0 |
+  | missed attack | 4.0 | 4.6 | 4.5 |
+  | bad target | 3.4 | 4.2 | 3.9 |
+
+  Combat and targeting have not moved across five rounds. Rules suspects are now a long tail: 46 different cards
+  in this round, none named more than three times.
+
+  Fixed after this round was judged: Massacre Wurm's "that player loses 2 life" hit its own controller (any
+  "that player" effect on an opponent's event did); Mana Breach bounced an opponent's land whoever cast the
+  spell; Braids's second half was missing and it sacrificed lands; Dispel countered creature spells; Sword of
+  Feast and Famine made its own controller discard; Miirym copied the best Dragon out, not the one entering;
+  Thought Vessel; Extravagant Replication copying a legendary; Eater of the Dead untapping with nothing to exile;
+  Tireless Provisioner taking Food over Treasure.
