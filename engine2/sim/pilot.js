@@ -421,7 +421,7 @@ function makePilot(options) {
     if (s > 0 && links) { if (links.has('amplifier')) s += 10; if (links.has('converter')) s += 8; if (links.has('fuel')) s += 4; if (links.has('critical')) s += 6; }
     return s;
   }
-  const shutsDown = d => d.isAura && /creature/i.test(d.keywords.get('enchant') || '') && /enchanted creature (can'?t attack|can'?t block|loses all abilities|doesn'?t untap)/i.test(d.text || '');
+  const shutsDown = d => d.isAura && /creature/i.test(d.keywords.get('enchant') || '') && /enchanted creature [^.]*?(can'?t attack|can'?t block|loses all (other )?abilities|doesn'?t untap)/i.test(d.text || '');
   const wantsHost = d => { const en = d.keywords.get('enchant') || ''; return /creature/i.test(en) && !d.roles.has('spot_removal') && !d.roles.has('stax'); };
 
   // How much we want to keep / fetch a card (hand management, tutors, scry).
@@ -676,7 +676,8 @@ function makePilot(options) {
     const T = g.table, plan = g.attackPlan = new Map();
     const dmg = a => { const c = g.chars(a); return Math.max(0, c.power) * (c.keywords.has('double strike') ? 2 : 1); };
     const all = g.bf.filter(o => g.isCreature(o) && canAttack(g, o) && dmg(o) > 0).sort((a, b) => dmg(b) - dmg(a));
-    const opps = g.livingOpps();
+    // A player no damage can reach (Solitary Confinement) is not worth attacking.
+    const opps = g.livingOpps().filter(p => !p.game.bf.some(o => /prevent all damage that would be dealt to you\./i.test(o.def.text || '')));
     if (!all.length || !opps.length) return [];
     const blockersOf = new Map(opps.map(p => [p, p.game.bf.filter(o => p.game.isCreature(o) && !o.tapped)]));
     const taxOf = new Map(opps.map(p => [p, T.attackTax(g, p.game)]));

@@ -438,6 +438,7 @@ const OPS = {
     const cands = F.select(g, f, ctx.src);
     const picks = f.all ? cands : g.pilot.chooseSacrifice(g, cands, Math.min(n, cands.length), ctx.src);
     for (const o of picks) g.sacrifice(o);
+    ctx.amount = picks.length;                     // "…search for up to that many" (Scapeshift)
     return picks.length > 0;
   },
   // Only ever cast in response at a real table (table.js): the spell it answers is waiting to resolve.
@@ -757,7 +758,10 @@ const OPS = {
     const f = e.target && e.target.object;
     const cands = g.bf.filter(o => g.isCreature(o) && o !== src && F.matches(g, f, o, src));
     const that = ctx.evt && ctx.evt.obj && ctx.evt.obj !== src && /\bthat creature\b/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) && cands.includes(ctx.evt.obj) ? ctx.evt.obj : null;
-    const [host] = that ? [that] : g.pilot.chooseCreatures(g, cands, 1, 'attach', ctx);
+    // An Aura that just returned a creature (Animate Dead, Necromancy) goes on that creature and no other.
+    const raised = !e.target || !e.target.object ? (ctx.last || []).find(o => o !== src && o.zone === 'battlefield' && g.isCreature(o)) : null;
+    if (src.def.isAura && /creature card in a graveyard/i.test(src.def.text || '') && !raised) return false;
+    const [host] = that ? [that] : raised ? [raised] : g.pilot.chooseCreatures(g, cands, 1, 'attach', ctx);
     if (!host) return false;
     src.attachedTo = host; g.dirty();
     g.note(`    attach ${src.def.name} to ${host.def.name}`);

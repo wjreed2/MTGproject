@@ -59,6 +59,8 @@ const LOCKS = [
   [/(?:^|\n)((?:[a-z]+(?:,? and [a-z]+)? )?)spells your opponents cast cost \{(\d+)\} more/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]) })],
   [/(?:^|\n)((?:[a-z]+ )?)spells cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]), all: true })],
   [/((?:artifacts and )?creatures) your opponents control enter (?:the battlefield )?tapped/i, m => ({ kind: 'enter_tapped', types: /artifact/i.test(m[1]) ? ['artifact', 'creature'] : ['creature'] })],
+  [/no more than one creature can attack each combat/i, () => ({ kind: 'one_attacker', all: true })],
+  [/no more than one creature can block each combat/i, () => ({ kind: 'one_blocker', all: true })],
   [/your opponents can'?t gain life/i, () => ({ kind: 'no_lifegain' })],
   [/players can'?t gain life/i, () => ({ kind: 'no_lifegain', all: true })],
   [/each opponent can'?t draw more than one card each turn/i, () => ({ kind: 'one_draw' })],
@@ -364,8 +366,11 @@ class Table {
     for (const [dg, atts] of byDef) {
       const cmd = new Map(atts.map(a => [a, a.isCommander ? (ag.opps.find(p => p.game === dg).cmdDmg || 0) : null]));
       const blocks = dg.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd });
+      let one = !!this.locked(dg, 'one_blocker');                    // Silent Arbiter: one blocker each combat, for anyone
       for (const [att, bl] of blocks) {
-        const legal = bl.filter(b => this.canBlock(dg, b, ag, att));
+        if (one === 'used') break;
+        let legal = bl.filter(b => this.canBlock(dg, b, ag, att));
+        if (one && legal.length) { legal = legal.slice(0, 1); one = 'used'; }
         if (legal.length && !(ag.hasKw(att, 'menace') && legal.length < 2)) { out.set(att, { dg, blockers: legal }); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
       }
     }

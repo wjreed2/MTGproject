@@ -221,3 +221,21 @@ the list in their own right. Notes are counts across the 98 judged games.
   activation 2.7 → 2.0, planeswalker mentions 1.9 → 0.8. **Not improved:** wrong order 9.5 → 9.1, bad attack
   4.7 → 5.0, missed attack 4.0 → 4.2, bad target 3.4 → 4.8, suspected rules errors 13.1 → 13.2. One batch of
   24 games each side, so differences of a point or so are within the judge's own noise.
+- **Third judge round, same 24 pods**, after the attack discipline, payoff-first ordering and the rules fixes
+  (Meren, Daretti, Edgar/Aang P/T, Zada, Kreat, basic-land searches, Scapeshift, Silent Arbiter, Solitary
+  Confinement, Animate Dead, Darksteel Mutation/Lignify):
+
+  | per 100 turns | first | second | third |
+  |---|---|---|---|
+  | mean turn score | 7.80 | 7.93 | 8.05 |
+  | all notes | 69.3 | 64.4 | 58.4 |
+  | suspected rules errors | 13.1 | 13.2 | 9.9 |
+  | wrong order | 9.5 | 9.1 | 8.2 |
+  | unspent mana | 9.2 | 7.0 | 6.5 |
+  | pointless cast | 3.4 | 3.7 | 1.8 |
+  | bad attack | 4.7 | 5.0 | 3.9 |
+  | missed attack | 4.0 | 4.2 | 4.1 |
+  | held a card it should have cast | 9.7 | 6.9 | 9.9 |
+
+  Done since the list was written: B4, B6, B7 (Arbiter, Confinement), B8, B13–B16, D1–D6. Daretti 1% → 7% wins,
+  Avatar Aang 4% → 10%.

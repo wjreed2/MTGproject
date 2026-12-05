@@ -552,6 +552,8 @@ class Game {
   focusOpp() { let best = null; for (const o of this.opps) if (!o.dead && (!best || o.life < best.life)) best = o; return best; }
   damageOpp(opp, n, info) {
     if (!opp || opp.dead || n <= 0) return;
+    // "Prevent all damage that would be dealt to you." (Solitary Confinement) — damage only, not loss of life.
+    if (info && info.damage && opp.game && opp.game.bf.some(o => (o.def._shield == null ? (o.def._shield = /prevent all damage that would be dealt to you\./i.test(o.def.text || '')) : o.def._shield) && !o.neutered && !o.phasedOut)) return;
     if (info && info.damage) n = this.modDamage(n, info.src);
     if (info && info.infect) opp.poison += n; else { opp.life -= n; this.oppLossTurn += n; opp.lostTurn = (opp.lostKey === this.turnKey ? opp.lostTurn : 0) + n; opp.lostKey = this.turnKey; }
     if (info && info.commander) opp.cmdDmg += n;
@@ -984,7 +986,7 @@ class Game {
         if (host && host.home && host.home !== this) {
           // An Aura that shuts an opponent's creature down (Pacifism): it sits here, the creature can no longer attack or block.
           const tx = d.text || '', pt = /\b(\d+)\/(\d+)\b/.exec(tx);
-          const still = /can'?t attack|can'?t block|doesn'?t untap/i.test(tx), blank = /loses all abilities/i.test(tx);
+          const still = /can'?t attack|can'?t block|doesn'?t untap/i.test(tx), blank = /loses all (other )?abilities/i.test(tx);
           obj.pacifies = host;
           if (still) host.pacified = obj;
           if (blank) host.neutered = { aura: obj, p: pt ? +pt[1] : null, t: pt ? +pt[2] : null };
@@ -1563,6 +1565,11 @@ class Game {
     if (this.over) { this.combat = null; return; }
     if (this.pilot.crew) this.pilot.crew(this);
     let attackers = this.pilot.chooseAttackers(this).filter(o => o.zone === 'battlefield');
+    if (this.table && attackers.length > 1 && this.table.locked(this, 'one_attacker')) {
+      // "No more than one creature can attack each combat": send the biggest.
+      attackers = attackers.slice().sort((a, b) => this.chars(b).power - this.chars(a).power).slice(0, 1);
+      this.note(`    (only one creature may attack: ${this.table.locked(this, 'one_attacker')[0].o.def.name})`);
+    }
     if (this.table && attackers.length) attackers = this.table.payAttackTax(this, attackers);
     if (attackers.length) {
       for (const o of attackers) { o.attacking = true; o.attackedKey = this.turnKey; if (!this.hasKw(o, 'vigilance')) o.tapped = true; }
