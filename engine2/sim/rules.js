@@ -155,7 +155,7 @@ function classifyStatic(rec, e) {
     if (/you may cast this card from your graveyard/.test(t) || (e.target == null && /^(graveyard|exile)$/.test(e.zone_from || '') && /this card/.test(lc(a.text)))) return { kind: 'moot' };   // read at load: def.castSelfFrom
   }
   if (e.op === 'play_from_zone' && types.length === 1 && types[0] === 'land' && (!e.target || e.target.who == null || e.target.who === 'you')) {
-    if (e.zone_from === 'graveyard') return { kind: 'lands_from_graveyard' };
+    if (e.zone_from === 'graveyard') return { kind: 'lands_from_graveyard', once: /\bplay a land from your graveyard\b/.test(lc(e.text)) };   // Muldrotha: one a turn; Crucible: any
     if (e.zone_from === 'library') return { kind: 'lands_from_top' };
   }
   return null;

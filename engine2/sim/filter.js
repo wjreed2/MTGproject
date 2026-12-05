@@ -291,6 +291,10 @@ function quantity(g, n, ctx, dflt) {
       return g.livingOpps().reduce((k, p) => k + p.game.you.graveyard.filter(o => !w || (w === 'instant and sorcery' ? o.def.types.has('instant') || o.def.types.has('sorcery') : o.def.types.has(w))).length, 0);
     }
   }
+  { // "the greatest power among non-Human creatures you control"
+    const gp = /^the greatest power among (?:non-([a-z]+) )?creatures you control$/.exec(f.trim());
+    if (gp) return Math.max(0, ...g.bf.filter(o => g.isCreature(o) && !(gp[1] && o.def.subLc.includes(gp[1]))).map(o => g.chars(o).power));
+  }
   if (/your life total/.test(f)) return g.you.life;
   if (/any number/.test(f)) return Infinity;
   if (/^one mana\b/.test(f.trim())) return 1;

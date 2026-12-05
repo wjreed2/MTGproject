@@ -274,7 +274,7 @@ class Game {
           const k = R.classifyStatic(rec, e);
           if (!k) continue;
           if (k.kind === 'extra_land') r.extraLands += k.n;
-          else if (k.kind === 'lands_from_graveyard') r.landsFromGraveyard = true;
+          else if (k.kind === 'lands_from_graveyard') { r.landsFromGraveyard = true; if (!k.once) r.gyLandFree = true; }
           else if (k.kind === 'lands_from_top') r.landsFromTop = true;
           else if (k.kind === 'lantern') r.lantern = true;
           else if (k.kind === 'treasure_double') r.treasureDouble = true;
@@ -1114,6 +1114,7 @@ class Game {
     // A modal double-faced card played as its land face.
     if (opts && opts.back && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
     this.note(`play ${obj.def.name}${obj.zone !== 'hand' ? ' from ' + obj.zone : ''}`);
+    if (obj.zone === 'graveyard') this.gyLandKey = this.turnKey;
     this.you.landsPlayed++;
     this.move(obj, 'battlefield');
     this.flush();
