@@ -1216,5 +1216,27 @@ console.log('Monte Carlo — determinism and sanity bands');
   check('"card types among cards in your graveyard" counts types, not cards', FQ.quantity(gy, { kind: 'variable', formula: 'the number of card types among cards in your graveyard' }, {}, null) === 2);
 }
 
+console.log('bending — earthbend, airbend, firebend');
+{
+  const E = require('../engine2/sim/effects');
+  const quake = card('Test Earth Lesson', { mana_cost: '{G}', types: T(['Sorcery'], ['Lesson']), keywords: [{ name: 'Earthbend', param: '4' }], abilities: [] });
+  const gust = card('Test Glider', { mana_cost: '{2}', types: T(['Artifact']), abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you' },
+    effects: [{ op: 'exile', target: { who: 'any', object: { controller: 'you', other: true, types: ['creature'] }, up_to: true, n_targets: 1 }, zone_to: 'exile', text: 'airbend up to one other target creature you control' }], text: 'When this enters, airbend up to one other target creature you control.' }] });
+  const etb = card('Test Greeter', { mana_cost: '{4}{R}', types: T(['Creature'], ['Ally']), pt: { power: '2', toughness: '2' }, abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'When this enters, draw a card.' }] });
+  const tb = table(Object.assign({}, synth, { cards: synth.cards.concat([quake, gust, etb, card('Test Field', { types: T(['Land']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'G' }], text: '{T}: Add {G}.' }] })]) })), g = tb.g;
+  const land = tb.put('Test Field');
+  const les = tb.find('Test Earth Lesson');
+  check('"Earthbend 4." as a whole spell has an effect', les.def.abilities.length === 1);
+  E.run(g, les.def.abilities[0].effects, { src: les, spell: true });
+  check('an earthbent land is a 4/4 creature with haste, still a land', g.isCreature(land) && g.chars(land).power === 4 && g.hasKw(land, 'haste') && land.def.isLand, [g.isCreature(land), g.chars(land).power]);
+  check('earthbending counts as bending this turn', g.bends && g.bends.has('earth'));
+  g.move(land, 'graveyard'); g.flush();
+  check('it returns tapped, a plain land, when it dies', land.zone === 'battlefield' && land.tapped && !g.isCreature(land), [land.zone, land.tapped]);
+  const gr = tb.put('Test Greeter');
+  tb.put('Test Glider');
+  check('airbend exiles it and its owner may cast it for {2}', gr.zone === 'exile' && gr.airbent && g.spellCost(gr, 'exile').generic === 2 && g.spellCost(gr, 'exile').pips.length === 0, [gr.zone, gr.airbent]);
+  check('an airbent card costs its usual price from anywhere else', g.spellCost(gr, 'hand').generic === 4);
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

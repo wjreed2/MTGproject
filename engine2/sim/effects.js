@@ -360,7 +360,15 @@ const OPS = {
       ctx.last = picks;
       return picks.length > 0;
     }
-    return removal(g, e, ctx, (o, h) => { if (h && h !== g) { h.move(o, o.isCommander ? 'command' : 'exile'); return; } if (g.move(o, 'exile')) (ctx.exiled = ctx.exiled || []).push(o); });
+    // Airbend: exile it; while it is exiled its owner may cast it for {2}.
+    const air = /airbend/i.test((e.text || '') + ' ' + (e.keyword || ''));
+    const blown = o => { if (air && o.zone === 'exile' && !o.def.isLand) { o.airbent = true; o.playableUntil = Infinity; } };
+    // "Choose up to one target creature, then airbend all other creatures": your own best creature stays.
+    const spare = air && /choose up to one target creature, then/i.test(e.text || '') && !ctx.announcing
+      ? g.bf.filter(o => g.isCreature(o)).sort((a, b) => (b.isCommander ? 1 : 0) - (a.isCommander ? 1 : 0) || g.chars(b).power - g.chars(a).power)[0] : null;
+    const did = removal(g, e, ctx, (o, h) => { if (o === spare) return; if (h && h !== g) { h.move(o, o.isCommander ? 'command' : 'exile'); blown(o); return; } if (g.move(o, 'exile')) (ctx.exiled = ctx.exiled || []).push(o); blown(o); });
+    if (air && did && !ctx.announcing) g.bend('air');
+    return did;
   },
   tuck(g, e, ctx) {
     const f = e.target && e.target.object;
@@ -873,6 +881,12 @@ const OPS = {
       }
       return n;
     };
+    // "You may cast a noncreature spell from your hand without paying its mana cost" (Yue).
+    if (from === 'hand' && to === 'stack' && /from your hand without paying its mana cost/i.test(at)) {
+      if (ctx.announcing) return false;
+      const nc = /\bnoncreature spell\b/i.test(at);
+      return castFree(g.you.hand.filter(o => !nc || !o.def.isCreature), 1) > 0;
+    }
     if (from === 'exile' && ctx.last && ctx.last.length) {
       const pool = ctx.last.filter(o => o.zone === 'exile');
       if (free) {
@@ -1035,6 +1049,22 @@ const OPS = {
   // Resolving these changes nothing a goldfish can observe.
   restriction(g, e, ctx) { return extraLandThisTurn(g, e, ctx); }, cost_reduction() { return false; }, cost_increase() { return false; }, cant_lose() { return false; },
 };
+
+const EARTHBEND = /\bearthbend (\d+|x)\b/i;
+/** Earthbend N: a land you control becomes a 0/0 haste creature (still a land) with N +1/+1 counters; it returns tapped when it dies or is exiled. */
+function earthbend(g, n, ctx) {
+  if (ctx.announcing) return false;
+  const lands = g.bf.filter(o => o.def.isLand && !o.def.isCreature);
+  if (!lands.length || !(n > 0)) return false;
+  const basic = o => (/^(snow-covered )?(plains|island|swamp|mountain|forest|wastes)$/i.test(o.def.name) ? 1 : 0);
+  const pick = lands.sort((a, b) => (b.earthbent ? 1 : 0) - (a.earthbent ? 1 : 0) || (b.tapped ? 1 : 0) - (a.tapped ? 1 : 0) || basic(b) - basic(a))[0];
+  pick.earthbent = true;
+  g.addCounter(pick, '+1/+1', n);
+  g.dirty();
+  g.note(`    earthbend ${n}: ${pick.def.name} is a ${g.chars(pick).power}/${g.chars(pick).toughness} creature`);
+  g.bend('earth');
+  return true;
+}
 
 function removal(g, e, ctx, act) {
   const f = e.target && e.target.object;
@@ -1255,7 +1285,7 @@ function run(g, list, ctx) {
   if (ctx.trigger && !ctx.announcing && list && list.length && WINTER.test(ctx.abilityText || '') && list[0].op === 'exile') return winterReturn(g);
   let any = false;
   if (ctx.phantom == null) ctx.phantom = (list || []).some(isPhantom);
-  for (const e of list || []) {
+  for (let e of list || []) {
     if (g.over) break;
     if (ctx.skipNext) { ctx.skipNext = false; continue; }      // already applied as part of the effect before it
     ctx.next = list[list.indexOf(e) + 1] || null;
@@ -1281,6 +1311,22 @@ function run(g, list, ctx) {
       g.sacrifice(ctx.src);
     }
     // "Sacrifice this unless you discard a card / pay {2} / pay 2 life": pay when able, and nothing happens.
+    // "Then discard a card unless you waterbend {2}" / "If this spell's additional cost was paid" (an optional waterbend cost).
+    if (e.condition && !tax) {
+      const ct = String(e.condition.text || '').trim();
+      const wb = /^unless you waterbend \{(\d+)\}/i.exec(ct);
+      const kw = ctx.src && ctx.src.def.keywords.get('waterbend');
+      const add = !wb && /^if this spell'?s additional cost was paid$/i.test(ct) && kw && /^\{(\d+)\}$/.exec(kw);
+      if (wb || add) {
+        if (ctx.announcing) { ctx.prevDid = false; continue; }
+        const n = +(wb || add)[1];
+        const paid = g.payWaterbend(n);
+        if (paid) g.note(`    waterbend ${n}`);
+        ctx.lastCond = wb ? !paid : paid;
+        if (wb ? paid : !paid) { ctx.prevDid = false; continue; }
+        e = Object.assign({}, e, { condition: null });
+      }
+    }
     let unlessDone = false;
     if (e.condition && !tax) {
       const um = /^unless you (?:discard (a|an|one|two|three) cards?|pay ((?:\{[^}]+\})+)|pay (\d+) life)\b/i.exec(String(e.condition.text || '').trim());
@@ -1327,6 +1373,10 @@ function run(g, list, ctx) {
       if (!r) { ctx.prevDid = false; continue; }
     }
     g.thatOpp = (ctx.evt && ctx.evt.opp) || null;
+    // Bending: the data spells it several ways (a keyword on a counter effect, a granted ability, bare text).
+    const eb = EARTHBEND.exec((e.keyword ? e.keyword + ' ' + (e.keyword_param || '') + ' ' : '') + (e.text || ''));
+    if (eb && e.op !== 'modal' && e.op !== 'branch') { const d0 = earthbend(g, /x/i.test(eb[1]) ? (ctx.x || 0) : +eb[1], ctx); ctx.prevDid = d0; any = any || d0; continue; }
+    if (e.op === 'restriction' && /^airbend\b/i.test(e.text || '')) { const d0 = !!OPS.exile(g, Object.assign({}, e, { op: 'exile', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1, up_to: true } }), ctx); ctx.prevDid = d0; any = any || d0; continue; }
     const fn = OPS[e.op];
     let did = false;
     // Shrinking or changing an opponent's creatures does nothing here: they never block or attack.

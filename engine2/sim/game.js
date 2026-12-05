@@ -161,6 +161,7 @@ class Game {
     const d = obj.def;
     ch = { power: d.basePower || 0, toughness: d.baseToughness || 0, keywords: new Set(d.keywords.keys()) };
     // "Loses all abilities" (and, with it, "is a 3/3"): an Aura an opponent put on it.
+    if (obj.earthbent && !d.isCreature) { ch.power = 0; ch.toughness = 0; ch.keywords.add('haste'); }      // an earthbent land: a 0/0 with haste, plus its counters
     if (obj.neutered) { ch.keywords = new Set(); if (obj.neutered.p != null) { ch.power = obj.neutered.p; ch.toughness = obj.neutered.t; } }
     c.chars.set(obj.id, ch);                                   // set early: guards recursion from count-based statics
     if (obj.zone !== 'battlefield') return ch;
@@ -204,6 +205,7 @@ class Game {
     if (obj.home && obj.home !== this) return obj.home.isCreature(obj);
     const d = obj.def;
     if (d.isVehicle) return obj.zone === 'battlefield' && obj.crewedKey === this.turnKey;
+    if (obj.earthbent && obj.zone === 'battlefield') return true;
     if (!d.isCreature) return false;
     if (obj.attachedTo && d.keywords.has('reconfigure')) return false;                 // "While attached, this isn't a creature."
     if (d.notCreatureWhile && obj.zone === 'battlefield') return F.condition(this, d.notCreatureWhile, { src: obj }) === false;
@@ -351,6 +353,10 @@ class Game {
       else if (this.hasKw(obj, 'undying') && !(cs['+1/+1'] > 0)) comeback = '+1/+1';
     }
     const wasCreature = from === 'battlefield' && this.isCreature(obj);
+    // An earthbent land that dies or is exiled comes back tapped, a plain land again.
+    const quake = from === 'battlefield' && obj.earthbent && !obj.isToken && (to === 'graveyard' || to === 'exile');
+    if (from === 'battlefield') obj.earthbent = false;
+    if (from === 'exile' && to !== 'exile') obj.airbent = false;
     this._remove(obj);
     if (from === 'battlefield') {
       if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
@@ -374,6 +380,7 @@ class Game {
     if (to === 'graveyard' && this._gyWatch !== false) this.emit('to_graveyard', { obj });
     if (from === 'battlefield') { if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj }); }
     if (to === 'battlefield') this._entered(obj, opts);
+    if (quake && obj.zone === to) { this.note(`    ${obj.def.name} returns tapped (earthbent)`); this.move(obj, 'battlefield'); if (obj.zone === 'battlefield') { obj.tapped = true; this.dirty(); } }
     if (comeback && obj.zone === 'graveyard') {
       this.note(`    ${obj.def.name} returns (${comeback === '-1/-1' ? 'persist' : 'undying'})`);
       this.move(obj, 'battlefield');
@@ -718,7 +725,7 @@ class Game {
     const rk = 'r' + rec.idx + ':' + this.turnKey;
     src.used = src.used || {};                                 // the source may have left the battlefield since
     ctx.resolveCount = src.used[rk] = (src.used[rk] || 0) + 1;
-    if (this.opts.trace && !src.def.isToken) this.note(`  ↳ ${src.def.name} triggers (${rec.keyword ? rec.a.text.toLowerCase() : rec.a.trigger.event})`);
+    if (this.opts.trace && !src.def.isToken) this.note(`  ↳ ${src.def.name} triggers (${rec.keyword ? rec.a.text.toLowerCase() : aliasOf(rec) || rec.a.trigger.event})`);
     if (rec.run) rec.run(this, ctx); else effects.run(this, rec.a.effects, ctx);
     this.sba();
   }
@@ -836,6 +843,32 @@ class Game {
     this.you.pool = plan.poolAfter;
     this.dirty();
   }
+  /** Waterbend, earthbend, firebend or airbend: counted per turn, and an event of its own. */
+  bend(kind) {
+    if (this.bendKey !== this.turnKey) { this.bendKey = this.turnKey; this.bends = new Set(); }
+    this.bends.add(kind);
+    this.emit('bend', { kind, controller: 'you' });
+  }
+  bentAll() { return this.bendKey === this.turnKey && this.bends.size >= 4; }
+  /** Permanents that may be tapped to help pay a waterbend cost: idle artifacts, and creatures with nothing else to do. */
+  waterHelpers(except) {
+    const src = new Set(this.sources().map(s => s.obj));
+    const late = this.phase === 'main2' || this.phase === 'end' || !(this.table ? this.table.active === this : true);
+    return this.bf.filter(o => o !== except && !o.tapped && !src.has(o) && ((o.def.types.has('artifact') && !this.isCreature(o)) || (this.isCreature(o) && (late ? (this.table && this.table.active !== this ? false : true) : o.sick && !this.hasKw(o, 'haste')))))
+      .sort((a, b) => (this.isCreature(a) ? 1 : 0) - (this.isCreature(b) ? 1 : 0));
+  }
+  /** Pay a waterbend cost of N, tapping helpers for what mana does not cover. Returns true when paid. */
+  payWaterbend(n) {
+    const help = this.waterHelpers(null);
+    for (let k = 0; k <= Math.min(help.length, n); k++) {
+      const plan = this.planPay(parseCost('{' + (n - k) + '}'));
+      if (!plan) continue;
+      this.pay(plan); for (const o of help.slice(0, k)) o.tapped = true;
+      this.dirty(); this.bend('water');
+      return true;
+    }
+    return false;
+  }
   emptyPool() { if (this.you.pool.length) { this.you.pool = []; this.dirty(); } }
 
   // ── casting ───────────────────────────────────────────────────────────────
@@ -844,6 +877,7 @@ class Game {
     let base = d.cost;
     if (mode === 'flashback' || ALT_MODES.has(mode)) { const alt = d.alternative.find(a => a.name === mode); base = parseCost(alt && alt.cost); }
     if (mode === 'free') base = parseCost('');
+    if (mode === 'exile' && obj.airbent) base = parseCost('{2}');                  // airbent: its owner may cast it for {2}
     if (obj.anyMana && base && base.pips && base.pips.length) { base = cloneCost(base); base.generic += base.pips.length; base.pips = []; }   // "mana of any type can be spent to cast it"
     const cost = cloneCost(base);
     if (mode === 'command') cost.generic += 2 * this.you.commanderCasts;
@@ -1075,6 +1109,7 @@ class Game {
       if (cands.length < n) return null;
       tapOther = cands.slice(0, n);
     }
+    else if (c.other && /^(exhaust|waterbend)$/i.test(String(c.other).trim())) { if (/exhaust/i.test(c.other) && obj.exhausted && obj.exhausted[rec.idx]) return null; }
     else if (c.other || c.untap_symbol) { this.skip(obj.def.name, 'ability cost not modelled: ' + (c.other || '{Q}')); return null; }
     const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter;
     obj.used = obj.used || {};
@@ -1097,7 +1132,16 @@ class Game {
     if (cost.x) { x = Math.floor((this.available() - cost.generic - cost.pips.length - (c.tap && this.sourcesFor(null).some(s => s.obj === obj) ? 1 : 0)) / cost.x); if (x < 1) return null; cost.generic += x * cost.x; }
     // Tapping the source for its own ability removes it as a mana source.
     const srcs = c.tap ? this.sourcesFor(null).filter(s => s.obj !== obj) : this.sourcesFor(null);
-    const plan = planPayment(cost, this.you.pool, srcs);
+    let plan = planPayment(cost, this.you.pool, srcs);
+    // Waterbend: artifacts and creatures may be tapped to help, each paying for {1}.
+    if (!plan && WATERBEND.test(a.text || '') && cost.generic > 0) {
+      const help = this.waterHelpers(obj);
+      for (let k = 1; k <= Math.min(help.length, cost.generic) && !plan; k++) {
+        const less = cloneCost(cost); less.generic -= k;
+        plan = planPayment(less, this.you.pool, srcs);
+        if (plan) tapOther = [].concat(tapOther || [], help.slice(0, k));
+      }
+    }
     if (!plan) return null;
     return { plan, x, sac, cost, tapOther, selfSac: !!sac && sac.length === 1 && sac[0] === obj && ((!c.sacrifice.types && !c.sacrifice.sub) || /\bsacrifice this\b/i.test(a.text || '')) };
   }
@@ -1114,6 +1158,8 @@ class Game {
     if (c.life) this.loseLife(c.life);
     if (c.discard) for (const o of this.pilot.chooseDiscard(this, c.discard)) this.discard(o);
     if (c.remove_counter) this.addCounter(obj, c.remove_counter, -1);
+    if (c.other && /exhaust/i.test(c.other)) (obj.exhausted = obj.exhausted || {})[rec.idx] = true;
+    if (WATERBEND.test(a.text || '')) this.bend('water');
     let sacd = null;
     if (info.sac) for (const o of (info.selfSac ? [obj] : this.pilot.chooseSacrifice(this, info.sac, 1, obj))) { sacd = o; this.sacrifice(o); }
     if (rec.levelUp) { obj.level = rec.levelUp; this.dirty(); }
@@ -1614,6 +1660,13 @@ class Game {
       this.attackedThisTurn = true;
       this.attackersTurn = (this.attackersKey === this.turnKey ? this.attackersTurn : 0) + attackers.length; this.attackersKey = this.turnKey;
       for (const o of attackers) this.emit('attack', { obj: o, opp: (this.attackPlan && this.attackPlan.get(o)) || undefined });
+      // Firebending N: whenever this creature attacks, add N {R} that lasts until end of combat.
+      for (const o of attackers) {
+        if (!o.def.keywords.has('firebending') || !this.hasKw(o, 'firebending')) continue;
+        const n = /^\d+$/.test(String(o.def.keywords.get('firebending'))) ? +o.def.keywords.get('firebending') : 0;
+        if (n) { for (let i = 0; i < n; i++) this.you.pool.push('R'); this.dirty(); this.note(`    firebending ${n}: add ${'{R}'.repeat(n)}`); }
+        this.bend('fire');
+      }
       this.emit('you_attack', { amount: attackers.length });
       // Declare-attackers step: attack triggers resolve and every player gets priority
       // (at a real table: removal on an attacker, a flash blocker).
@@ -1696,6 +1749,8 @@ function crossDef(def) {
 // A commander ability that also works from the command zone.
 const isEminence = rec => /in the command zone/i.test(((rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text) || '') + ' ' + (rec.a.effects || []).map(e => (e.condition && e.condition.text) || '').join(' '));
 
+const WATERBEND = /^(?:exhaust — )?waterbend \{/i;
+
 // Triggers whose timing lives in their condition text rather than their event.
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
@@ -1704,6 +1759,7 @@ function aliasOf(rec) {
   if (/postcombat main phase/.test(t)) a = 'postcombat_main';
   else if (/(first|precombat) main phase/.test(t)) a = 'precombat_main';
   else if (/^(whenever|when) you proliferate$/.test(t.trim())) a = 'proliferated';
+  else if (/^whenever you (water|earth|fire|air)bend\b/.test(t.trim())) a = 'bend';
   else if (/put into your graveyard from anywhere/i.test(String((rec.a.trigger.subject && rec.a.trigger.subject.text) || ''))) a = 'to_graveyard';
   else if (/^whenever you attack\b/.test(t.trim()) || /^(?:[a-z ]+ — )?whenever you attack\b/i.test(String(rec.a.text || '').trim())) a = 'you_attack';
   return (rec._alias = a);

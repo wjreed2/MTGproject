@@ -424,6 +424,8 @@ function condition(g, cond, ctx) {
     if (/^if an? (creature|permanent|artifact|enchantment) is destroyed this way$/.test(t)) return !!(ctx && ctx.removed);
     if (/^each player who can'?t$/.test(t)) return false;
     if (/^if your life total is less than your starting life total$/.test(t)) return g.you.life < 40;
+    if (/^whenever you (water|earth|fire|air)bend\b/.test(t)) return true;
+    if (/^if you'?ve done all four this turn$/.test(t)) return g.bentAll();
     if (/^delirium$/.test(t)) return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size >= 4;
     if (/^whenever you copy an? (instant |instant or sorcery )?spell$/.test(t)) return false;      // fired by the copy itself (effects.copy_spell)
     { const m = /^if ([a-z' ,-]+) is (un)?tapped$/.exec(t); if (m && src && (/^(this creature|this permanent|it)$/.test(m[1]) || lc(src.def.name).startsWith(m[1]))) return !!src.tapped === !m[2]; }

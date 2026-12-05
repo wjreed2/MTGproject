@@ -345,3 +345,40 @@ Combat and timing, after the fifth round (each against the pilot without the rul
   to the old text check); Lotus Field is not one of the first three lands; a fog or a flash creature whose
   enters-effect needs a spell on the stack is not cast in its own main phase; Whitemane Lion is not cast just to
   return itself. Together 50.7% over 1,920.
+
+- **Sixth judge round**, the same 24 pods and a fresh set of 24 (seed 5) the pilot had never been tuned against:
+
+  | per 100 turns | fifth | sixth | sixth, fresh pods |
+  |---|---|---|---|
+  | mean turn score | 8.32 | 8.36 | 8.23 |
+  | all notes | 50.0 | 49.3 | 53.2 |
+  | bad attack | 4.0 | 2.0 | 4.6 |
+  | missed attack | 4.5 | 4.1 | 3.6 |
+  | bad target | 3.9 | 4.1 | 3.4 |
+  | suspected rules errors | 9.8 | 8.6 | 7.6 |
+  | held a card it should have cast | 5.7 | 8.0 | 8.6 |
+  | wrong order | 7.0 | 6.1 | 6.4 |
+  | unspent mana | 4.0 | 4.8 | 3.7 |
+  | pointless cast | 3.0 | 2.9 | 5.9 |
+
+  The fresh pods score within a tenth of the tuned ones, so the gains are not fitted to those 24 games. Bad
+  attacks halved on the tuned set but not on the fresh one. "Held a card it should have cast" went up in both —
+  the next thing to reproduce.
+
+## Bending (Avatar: The Last Airbender cards)
+
+None of the four bending mechanics did anything; a deck built on them had about thirty-five dead cards.
+
+- **Earthbend N**: a land becomes a 0/0 creature with haste, still a land, with N +1/+1 counters; it comes back
+  tapped when it dies or is exiled. The data spells it four ways (a keyword on a counter effect, a granted
+  ability, bare text, a keyword with no effect at all on Earthbending Lesson) — all four are read.
+- **Airbend**: exile, and the owner may cast it for {2}. Works on your own permanents (Appa) and on opponents'.
+  Avatar's Wrath keeps your own best creature.
+- **Firebending N**: N red mana on attack.
+- **Waterbend {N}**: artifacts and idle creatures may be tapped to help pay; "unless you waterbend {2}" and an
+  optional waterbend additional cost are paid when affordable. Exhaust abilities are once per game.
+- "Whenever you waterbend, earthbend, firebend, or airbend" triggers, and "if you've done all four this turn".
+- Yue's free noncreature spell from hand.
+
+The Aang deck went from 9.4% to 11.3% over 480 games. Still unread in that deck: Momo's cost reduction, Katara
+the Fearless doubling Ally triggers, Toph making artifacts lands, Team Avatar's "attacks alone".
