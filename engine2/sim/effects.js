@@ -9,7 +9,7 @@ const F = require('./filter');
 const { parseProduced, parseCost } = require('./mana');
 const { tokenDef } = require('./cards');
 
-const MAX_TOKENS_PER_EFFECT = 1000, MAX_REPEAT = 200;
+const MAX_TOKENS_PER_EFFECT = 1000, MAX_REPEAT = 200, MAX_SPELL_COPIES = 40;
 const FROM_REVEALED = /\bof them\b|\bfrom among\b|revealed this way|\bthose cards\b|\bone of those\b|\bthe rest\b/i;
 
 const cardName = ctx => (ctx.src ? (ctx.src.def.frontName || ctx.src.def.name) : '(unknown)');
@@ -247,7 +247,8 @@ const OPS = {
     return n > 0;
   },
   gain_life(g, e, ctx) {
-    const n = F.quantity(g, e.n, ctx, 1);
+    let n = F.quantity(g, e.n, ctx, 1);
+    if (n == null) n = refQty(e, ctx);
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
     const s = side(e, ctx, 'you');
     if (s === 'you' || s === 'all') g.gainLife(n);
@@ -259,7 +260,8 @@ const OPS = {
       for (const o of oppsFor(g, side(e, ctx, 'opp1') === 'you' ? 'opp1' : side(e, ctx, 'opp1'))) g.loseLifeOpp(o, up ? Math.ceil(o.life / 2) : Math.floor(o.life / 2));
       return true;
     }
-    const n = F.quantity(g, e.n, ctx, 1);
+    let n = F.quantity(g, e.n, ctx, 1);
+    if (n == null) n = refQty(e, ctx);
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
     const s = side(e, ctx, 'opp1');
     if (s === 'you' || s === 'all') g.loseLife(n);
@@ -797,6 +799,7 @@ const OPS = {
       g.note(`    ${og.name}'s ${c.def.name} becomes a Coward`);
       return true;
     }
+    if (/additional lands? this turn/i.test(text)) return extraLandThisTurn(g, e, ctx);
     return skip(g, ctx, (/emblem/i.test(text) ? 'emblem' : 'grant_ability') + ' not modelled: ' + text.slice(0, 80));
   },
 
@@ -976,7 +979,7 @@ const OPS = {
     const d = orig.frontDef && !orig.def.isBack ? orig.frontDef : orig.def;
     // "…for each other creature you control that the spell could target. Each copy targets a different one."
     let aims = [null];
-    if (/for each other creature you control/i.test(at)) aims = g.bf.filter(o => o !== ctx.src && g.isCreature(o)).slice(0, MAX_REPEAT);
+    if (/for each other creature you control/i.test(at)) aims = g.bf.filter(o => o !== ctx.src && g.isCreature(o)).slice(0, MAX_SPELL_COPIES);     // each copy is its own spell on the stack: a hundred of them on a full board takes minutes and decides nothing
     else { const n = F.quantity(g, e.n, ctx, 1); aims = Array(Math.min(n || 1, 20)).fill(null); }
     if (!aims.length) return false;
     const origItem = T && T.stack.find(x => x.obj === orig);
@@ -1019,7 +1022,7 @@ const OPS = {
   },
 
   // Resolving these changes nothing a goldfish can observe.
-  restriction() { return false; }, cost_reduction() { return false; }, cost_increase() { return false; }, cant_lose() { return false; },
+  restriction(g, e, ctx) { return extraLandThisTurn(g, e, ctx); }, cost_reduction() { return false; }, cost_increase() { return false; }, cant_lose() { return false; },
 };
 
 function removal(g, e, ctx, act) {
@@ -1136,6 +1139,24 @@ function fromGraveyard(g, e, ctx, to) {
   return picks.length > 0;
 }
 
+// "You may play an additional land this turn" (Explore, Escape to the Wilds).
+function extraLandThisTurn(g, e, ctx) {
+  const m = /play (an?|one|two|three|\d+|up to (?:two|three)) additional lands? this turn/i.exec(e.text || '');
+  if (!m || ctx.announcing || !(ctx.spell || ctx.trigger || ctx.activated)) return false;
+  const w = m[1].toLowerCase().replace('up to ', ''), n = { a: 1, an: 1, one: 1, two: 2, three: 3 }[w] || +w || 1;
+  g.you.landPlays += n; g.dirty();
+  g.endStep.push(() => { g.you.landPlays -= n; });
+  g.note(`    may play ${n > 1 ? n + ' additional lands' : 'an additional land'} this turn`);
+  return true;
+}
+// "…equal to that card's mana value" / "its toughness": about the thing the effect before this one moved or removed.
+function refQty(e, ctx) {
+  const m = /^(?:equal to )?(?:that (?:card|creature|permanent)'?s|its) (mana value|power|toughness)$/i.exec(String((e.n && e.n.formula) || '').trim());
+  const o = (ctx.last && ctx.last[0]) || ctx.removed || null;
+  if (!m || !o) return null;
+  const k = m[1].toLowerCase();
+  return k === 'mana value' ? o.def.mv : Math.max(0, (k === 'power' ? o.def.basePower : o.def.baseToughness) || 0);
+}
 const FOLLOW_OPS = new Set(['create_token', 'gain_life', 'draw', 'search_library', 'lose_life']);
 // "…you may pay {1} and 3 life. If you do, …" in a triggered or activated ability.
 const MAY_PAY = /\b(?:you|its controller|that creature'?s controller) may pay ((?:\{[^}]+\})+)?(?: and )?(?:(\d+) life)?\.\s*(?:if|when) (?:you|they) do\b/i;
@@ -1319,7 +1340,7 @@ function estimate(g, list, ctx) {
  * False when a list of effects is only worth anything for the card it brings back from a graveyard
  * and no graveyard holds such a card (Reanimate on turn one, Goblin Welder with nothing to swap in).
  */
-function graveyardReady(g, list, ctx) {
+function graveyardReady(g, list, ctx, min) {
   const flat = l => (l || []).flatMap(e => ((e.op === 'branch' || e.op === 'repeat_for_each') && e.sub ? flat(e.sub) : [e]));
   list = flat(list);
   const gy = (list || []).filter(e => (e.op === 'reanimate' || e.op === 'return_from_gy') && e.zone_from !== 'exile');
@@ -1333,8 +1354,8 @@ function graveyardReady(g, list, ctx) {
     const f = Object.assign({}, o, { zone: null, controller: null });
     if (f.or_self && !f.types && !f.sub && !f.text) return true;
     if (e.op === 'reanimate' && !(f.types && f.types.length) && !f.sub) f.types = ['creature'];
-    const yards = e.target.who === 'any' && g.table ? g.table.games.filter(x => !x.eliminated).map(x => x.you.graveyard) : [g.you.graveyard];
-    return yards.some(y => y.some(c => c !== src && F.matches(g, f, c, src)));
+    // Only your own graveyard is reachable here; a reanimation spell also wants something worth the card (`min` mana value).
+    return g.you.graveyard.some(c => c !== src && F.matches(g, f, c, src) && (!min || e.op !== 'reanimate' || c.def.mv >= min));
   });
 }
 

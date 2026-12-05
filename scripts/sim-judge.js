@@ -40,6 +40,8 @@ const learnedFile = arg('--learned', null);
 const GAMES = +arg('--games', 8), JOBS = +arg('--jobs', 3), SEED = +arg('--seed', 1), MODEL = arg('--model', 'sonnet');
 const PODS = +arg('--pods', 100), CONFIRM = +arg('--confirm', 150);
 const want = (arg('--decks', '') || '').split(',').filter(Boolean);
+// --dump <dir>: write each game exactly as the judge reads it (game-<n>.txt) and stop, without calling the judge.
+const dumpDir = arg('--dump', null);
 
 const files = fs.readdirSync(dir).filter(f => f.endsWith('.json')).sort();
 const pool = files.map(f => Object.assign(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')), { slug: f.replace(/\.json$/, '') }));
@@ -145,6 +147,12 @@ async function judge() {
     const order = [0, 1, 2, 3].map(i => (i + k) % 4);
     const trace = sim.tracePod(pod, { seed: SEED * 1000 + k, order, learned });
     jobs.push({ id: k + 1, pod, trace });
+  }
+  if (dumpDir) {
+    fs.mkdirSync(dumpDir, { recursive: true });
+    for (const j of jobs) fs.writeFileSync(path.join(dumpDir, 'game-' + j.id + '.txt'), gameText(j.trace, j.pod));
+    console.log('wrote ' + jobs.length + ' game(s) to ' + dumpDir);
+    return;
   }
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'sim-judge-'));
   console.log('judging ' + jobs.length + ' game(s) with ' + MODEL + ', ' + JOBS + ' at a time');

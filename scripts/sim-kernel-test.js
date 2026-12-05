@@ -525,6 +525,15 @@ console.log('rules found wrong by the sampled-turn audit');
   let t = table(deck), g = t.g;
   t.put('Test Painland');
   check('a painland is one mana, not two', g.available() === 1 && g.sources()[0].units.length === 1, [g.available(), JSON.stringify(g.sources().map(x => x.units))]);
+  { // Found by the judge: a temple written as a choice of modes made no mana, and a tri-land written {U}/{B}/{R} made three.
+    const temple = card('Test Temple', { types: T(['Land']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'modal', modes: { choose: 1, options: [[{ op: 'add_mana', mana: 'B' }], [{ op: 'add_mana', mana: 'G' }]] } }], text: '{T}: Add {B} or {G}.' }] });
+    const tri = card('Test Triome', { types: T(['Land']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: '{U}/{B}/{R}' }], text: '{T}: Add {U}, {B}, or {R}.' }] });
+    const t2 = table(Object.assign({}, synth, { cards: synth.cards.concat([temple, tri]) })), g2 = t2.g;
+    t2.put('Test Temple');
+    check('a land that adds one colour or another makes one mana', g2.available() === 1 && g2.sources()[0].units.length === 1 && /B/.test(g2.sources()[0].units[0]) && /G/.test(g2.sources()[0].units[0]), [g2.available(), JSON.stringify(g2.sources().map(x => x.units))]);
+    t2.put('Test Triome');
+    check('a tri-land makes one mana, not three', g2.available() === 2, [g2.available(), JSON.stringify(g2.sources().map(x => x.units))]);
+  }
   t.put('Test Seer');
   const giant = t.find('Test Giant'), cub = t.find('Test Cub'); g.move(giant, 'hand'); g.move(cub, 'hand');
   check('restricted mana is not counted for general use', g.available() === 1, g.available());

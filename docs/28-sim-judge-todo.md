@@ -239,3 +239,69 @@ the list in their own right. Notes are counts across the 98 judged games.
 
   Done since the list was written: B4, B6, B7 (Arbiter, Confinement), B8, B13–B16, D1–D6. Daretti 1% → 7% wins,
   Avatar Aang 4% → 10%.
+- **Fourth judge round, same 24 pods**, after sweeper timing, overload, shrink effects reaching opponents, and the
+  commander text for Gornog, Lathril, Kalamax, Winter and Yuma:
+
+  | per 100 turns | first | second | third | fourth |
+  |---|---|---|---|---|
+  | mean turn score | 7.80 | 7.93 | 8.05 | 8.16 |
+  | all notes | 69.3 | 64.4 | 58.4 | 56.1 |
+  | suspected rules errors | 13.1 | 13.2 | 9.9 | 9.9 |
+  | wrong order | 9.5 | 9.1 | 8.2 | 7.0 |
+  | unspent mana | 9.2 | 7.0 | 6.5 | 6.3 |
+  | wasted activation | 2.7 | 2.0 | 1.9 | 1.0 |
+  | held a card it should have cast | 9.7 | 6.9 | 9.9 | 6.9 |
+  | bad attack | 4.7 | 5.0 | 3.9 | 3.8 |
+  | missed attack | 4.0 | 4.2 | 4.1 | 4.6 |
+  | bad target | 3.4 | 4.8 | 3.9 | 4.2 |
+
+## Found in the fourth round (fixed after it was judged)
+
+Two mana bugs the judge kept describing as "cast with too little mana" and "this land never makes mana". Both were
+real, and both had been dismissed earlier as misreads:
+
+- **A land or rock whose mana is written as a choice of modes made no mana at all** — Temples, check and filter
+  lands, the coloured half of pain lands and Talismans. 52 cards across 20 of the 36 decks. A Temple was a land
+  that never tapped; a pain land was colourless only.
+- **A tri-land written `{U}/{B}/{R}` made all three at once** (Xander's Lounge in the Obeka deck: three mana from
+  one land, which is how a four-mana commander came down on turn two).
+
+Every win rate and every judge round above was measured with those two bugs in place, so the per-deck numbers
+need re-measuring; decks heavy in Temples and pain lands were playing short on mana and colours.
+
+Also fixed in this pass, each checked in a trace before and after:
+
+- "Gets -N/-N" and "-X/-X" never reached an opponent's creature (Massacre Wurm, Toxic Deluge, Deluge of Doom,
+  Drown in Ichor, Silumgar), and a spell worded "-X/-X" pumped the caster's own creatures instead.
+- Overload was not a cast mode: Cyclonic Rift only ever bounced one thing.
+- "Search your library for a card" found nothing (Demonic Tutor) — a regression from the text-derived search filter.
+- "Each player creates…" gave tokens to nobody but the caster (Rendmaw).
+- Kozilek's draw-to-seven, Goblin Welder's swap, Reanimate's life loss, Noxious Gearhulk's life gain, "tap N
+  untapped X" costs, attack triggers that need to know the defending player.
+- Mana Vault paid {4} to untap for three mana; Reanimate was spent on a one-drop.
+- Tooling: `scripts/sim-judge.js --dump <dir>` writes each game exactly as the judge reads it, without judging
+  (this is how the tri-land bug was found); mass removal and multi-card draws now print a line (C2); a filter
+  with no source no longer blames the card being tested (C1).
+
+**Checked and not reproduced** (the judge's reading, not the pilot's play): "Exploration's extra land drop is
+never used" (it is — 13 two-land turns in 161 Titania turns, no unused drops found), "commander castable but not
+cast" (two cases in 40 pods; the rest were the commander being cast later in the same turn).
+
+Three more, found the same way:
+
+- **Extra land drops did nothing** for Exploration, Azusa, The Gitrog Monster, Aesi, Dryad of the Ilysian Grove,
+  Loot, Mina and Denn — the extraction files that sentence under two different ops and only one was read — and
+  "you may play an additional land this turn" (Explore, Escape to the Wilds) was not modelled at all. Titania's
+  two-land turns went from 13 to 36 in 167. The earlier "not reproduced" verdict on this was wrong: the check
+  that found no unused drops was itself asking the broken rule how many drops there were.
+- **A spell cast from exile went back to exile and stayed castable**, so one impulse-drawn spell could be cast
+  again and again in a turn (Zada recasting a Treasure-making spell without end; one game ran for minutes).
+- A self-sacrifice ramp permanent was never cashed in: Sakura-Tribe Elder, Wayfarer's Bauble, Burnished Hart.
+
+Combat, measured against the pilot without each rule: a real card that a blocker would eat for free stays out of
+a swarm attack (50.9% over 1,600 games); a commander whose abilities trigger on attacking is not held back as
+"too precious" (51.1% over 1,600); keeping free-damage attackers home when the swing back is close to lethal
+(49.8% over 1,200). None is a large effect; the first two are in the right direction.
+
+Safety caps: 300 permanents per player (was 1,000) and 40 copies of one spell — a board past that decides
+nothing and made single turns take minutes.

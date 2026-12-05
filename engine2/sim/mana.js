@@ -44,7 +44,8 @@ function parseProduced(mana, n, identity) {
     if (!letters.length && /^[WUBRGC](\s*(,|or|,\s*or)\s*[WUBRGC])+$/.test(s)) letters = s.match(/[WUBRGC]/g);
     if (!letters.length) return null;                                            // unparseable — caller logs
     const norm = letters.map(l => (l === 'S' ? 'C' : l));
-    unitsOnce = /\bor\b|,/i.test(s) ? [[...new Set(norm)].join('')] : norm;
+    // "{U}, {B}, or {R}" and "{U}/{B}/{R}" are a choice of one; "{C}{C}{C}" is all three.
+    unitsOnce = /\bor\b|,|\}\s*\/\s*\{/i.test(s) ? [[...new Set(norm)].join('')] : norm;
   }
   const out = [];
   for (let i = 0; i < count; i++) out.push(...unitsOnce);

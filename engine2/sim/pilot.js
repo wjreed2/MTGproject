@@ -362,7 +362,7 @@ function makePilot(options) {
   function priority(g, obj) {
     const v = priority0(g, obj), l = lesson(obj);
     // A spell that only brings a card back needs a card to bring back.
-    if (v > 0 && !obj.def.isPermanent && g.you && !effects.graveyardReady(g, spellEffects(obj.def), { src: obj })) return 0;
+    if (v > 0 && !obj.def.isPermanent && g.you && !effects.graveyardReady(g, spellEffects(obj.def), { src: obj }, ex('reanim') && landsInPlay(g) < 7 ? 4 : 0)) return 0;
     return l && l.cast && v > 0 ? Math.max(1, v + l.cast) : v;
   }
   function priority0(g, obj) {
@@ -600,7 +600,13 @@ function makePilot(options) {
         // except a land that turns itself into another land (fetch lands, Evolving Wilds).
         const fetch = obj.def.isLand && c.sacrifice && /\bsacrifice this\b/i.test(a.text || '')
           && effs.some(e => e.op === 'search_library' && e.target && e.target.object && (e.target.object.types || []).includes('land'));
-        if (c.sacrifice && !fetch) continue;
+        // …and a permanent built to be cashed in: Wayfarer's Bauble, Burnished Hart and Sakura-Tribe Elder for lands,
+        // Seal of Primordium or Haywire Mite when an opponent has something worth the trade.
+        const selfSac = ex('cashin') && c.sacrifice && c.sacrifice.or_self && !obj.isCommander;
+        const rampSac = selfSac && effs.some(e => e.op === 'search_library' && e.zone_to === 'battlefield' && e.target && e.target.object && (e.target.object.types || []).includes('land'));
+        const answerSac = selfSac && g.table && effs.length === 1 && (effs[0].op === 'destroy' || effs[0].op === 'exile') && effects.isPhantom(effs[0])
+          && g.foreignBf().some(o => F.matches(g, Object.assign({}, effs[0].target.object, { controller: null }), o, obj) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && threat(g, o) >= 6);
+        if (c.sacrifice && !fetch && !rampSac && !answerSac) continue;
         // Not when drawing or milling yourself would run the library out.
         if (effs.some(e => e.op === 'draw' || (e.op === 'mill' && e.target && e.target.who !== 'target_player' && e.target.who !== 'each_opponent' && e.target.who !== 'target_opponent')) && (g.you.library.length <= 20 || wouldDeck(g, 2))) continue;
         if (c.discard || (c.life && !(fetch && c.life <= 2 && g.you.life > 10))) continue;
@@ -762,11 +768,15 @@ function makePilot(options) {
         const alpha = total >= p.life + bl.reduce((n, b) => n + Math.max(1, p.game.chars(b).toughness), 0);
         const indestructible = A.keywords.has('indestructible');
         // A commander or an engine creature also dies to two blockers together.
-        const precious = a.isCommander || profile(g, a.def).engine;
+        // …unless attacking is what it is for (Gornog, Yuriko): a creature whose own abilities trigger on attacking or connecting.
+        const fighter = ex('fighter') && a.def.triggers.some(r => r.a.trigger && /^(attack|deal_combat_damage|deals_damage)$/.test(r.a.trigger.event) && (!r.a.trigger.subject || r.a.trigger.subject.or_self || (r.a.trigger.subject.sub || []).some(x => a.def.subLc.includes(String(x).toLowerCase()))));
+        const precious = (a.isCommander || profile(g, a.def).engine) && !fighter;
         const gang = ex('gang') && precious && !killers.length && !A.keywords.has('menace') && bl.length >= 2
           && bl.map(b => Math.max(0, p.game.chars(b).power)).sort((x, y) => y - x).slice(0, 2).reduce((n, v) => n + v, 0) >= A.toughness - a.damage;
         // A swarm: the defender has far fewer blockers than we have attackers, so most of it gets through.
-        const wide = ex('wide') && !a.isCommander && pool.length >= bl.length + 2 && through(p, pool).n >= Math.max(3, Math.min(6, p.life / 6));
+        // A real card that a blocker eats for free stays out of it; tokens and small creatures are the swarm.
+        const fodder = a.isToken || a.def.mv <= 2 || !freeKill.length;
+        const wide = ex('wide') && !a.isCommander && (fodder || !ex('swarm')) && pool.length >= bl.length + 2 && through(p, pool).n >= Math.max(3, Math.min(6, p.life / 6));
         let score;
         if (!bl.length) score = 30;
         else if (alpha) score = 25;
@@ -808,6 +818,12 @@ function makePilot(options) {
       const soft = home => swings.some(ps => ps.slice(home).reduce((n, v) => n + v, 0) * 1.5 >= g.you.life);
       const weak = () => cand.filter(c => !stays(c.a) && c.score < 25 && !(c.a.isCommander && c.score >= 40)).sort((x, y) => x.score - y.score || dmg(x.a) - dmg(y.a));
       for (let w = weak(); w.length && soft(homeCount()); w = weak()) { cand.splice(cand.indexOf(w[0]), 1); g._pulled++; }
+      if (ex('hold')) {
+        // Nearly dead on the swing back even so: free damage stays home too, unless the attack is winning the race.
+        const near = home => swings.some(ps => ps.slice(home).reduce((n, v) => n + v, 0) * 1.2 >= g.you.life);
+        const rest = () => cand.filter(c => !stays(c.a) && !(c.a.isCommander && c.score >= 40) && c.p.life > total).sort((x, y) => x.score - y.score || dmg(x.a) - dmg(y.a));
+        for (let w = rest(); w.length && near(homeCount()); w = rest()) { cand.splice(cand.indexOf(w[0]), 1); g._pulled++; }
+      }
     }
     if (process.env.DEBUG_ATTACK) g.note(`    [attack] able ${all.length} · kill-set ${plan.size} · candidates ${cand.length} · home ${all.length - plan.size - cand.length} · pulledBack ${g._pulled || 0} · life ${g.you.life} · opp blockers ${opps.map(p => blockersOf.get(p).length).join('/')} · opp power ${swings.map(ps => ps.reduce((n, v) => n + v, 0)).join('/')}`);
     for (const c of cand) plan.set(c.a, c.p);

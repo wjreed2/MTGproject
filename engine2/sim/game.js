@@ -24,7 +24,7 @@ const PERMANENT_TYPE_SET = new Set(['artifact', 'creature', 'enchantment', 'plan
 const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'overload']);
 // Overload: every "target" becomes "each".
 const overloaded = effs => (effs || []).map(e => e.target && e.target.object && e.target.n_targets ? Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: null, up_to: false, object: Object.assign({}, e.target.object, { all: true }) }) }) : e);
-const MAX_PERMANENTS = 1000, MAX_TRIGGERING_COPIES = 64, MAX_TRIGGERS_PER_FLUSH = 20000;
+const MAX_PERMANENTS = 300, MAX_TRIGGERING_COPIES = 64, MAX_TRIGGERS_PER_FLUSH = 20000;
 const STATIC_OPS = new Set(['pump', 'grant_keyword', 'set_pt', 'cost_reduction']);
 // Static ops that cannot change a goldfish result (they only constrain or inform).
 const STATIC_MOOT = new Set(['restriction', 'cost_increase', 'reveal', 'look_at']);
@@ -766,6 +766,12 @@ class Game {
         let units = [];
         let ok = true, only = null, pain = 0;
         for (const e of rec.a.effects) {
+          // "{T}: Add {G} or {W}" written as a choice of modes: one mana of either.
+          if (e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => o.length === 1 && o[0].op === 'add_mana')) {
+            const each = e.modes.options.map(o => parseProduced(o[0].mana, F.quantity(this, o[0].n, { src: obj }, 1), this.identity));
+            if (each.every(u => u && u.length === 1)) { units.push([...new Set(each.map(u => u[0]).join('').split(''))].join('')); continue; }
+            if (each[0]) { units = units.concat(each.slice().sort((x, y) => y.length - x.length)[0]); continue; }
+          }
           // Riders are not mana: "Spend this mana only to cast…" limits it; a painland's damage is not paid here.
           if (e.op !== 'add_mana') { if (/spend this mana only/i.test(e.text || '')) only = spendOnly(e.text); else if (e.op === 'damage' && d.manaAbilities.length === 1 && e.target && e.target.who === 'you') pain += F.quantity(this, e.n, { src: obj }, 0) || 0; continue; }
           const ctx = { src: obj };
@@ -967,6 +973,7 @@ class Game {
       if (!d.isPermanent && info.mode !== 'overload') { this.wantTarget = pre.want; for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); this.wantTarget = null; }
       this.casting = { obj, ctx: pre };
     }
+    if (info.mode === 'exile') obj.playableUntil = 0;                         // the permission is used up: it cannot be cast from exile again
     if (d.types.has('instant')) { if (this._instKey !== this.turnKey) { this._instKey = this.turnKey; this._instN = 0; } this._instN++; }
     this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom });
     this.casting = null;
@@ -1020,7 +1027,7 @@ class Game {
       // Paradigm: exile it; from the next turn on, a free copy at the start of each first main phase.
       const paradigm = d.keywords.has('paradigm') && !fizzled;
       if (paradigm) { this.paradigms = this.paradigms || new Map(); if (!this.paradigms.has(d.name)) this.paradigms.set(d.name, { obj, from: this.turnSeq }); }
-      if (obj.zone === 'stack') this.move(obj, paradigm || info.mode === 'flashback' || info.mode === 'exile' || info.exileAfter || ctx.selfExile ? 'exile' : 'graveyard');
+      if (obj.zone === 'stack') this.move(obj, paradigm || info.mode === 'flashback' || info.exileAfter || ctx.selfExile ? 'exile' : 'graveyard');   // a card played from exile (impulse draw) goes to the graveyard like any other
     }
   }
   /** A prepared creature casts a copy of the spell it carries, and stops being prepared. */

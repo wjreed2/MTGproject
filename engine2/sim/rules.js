@@ -84,6 +84,8 @@ function classifyStatic(rec, e) {
       return null;
     }
   }
+  // The extraction files "you may play an additional land" under more than one op (Exploration arrives as a restriction).
+  if (e.op === 'restriction') { const m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text); if (m) return { kind: 'extra_land', n: WORD_NUM[m[1]] || 1 }; }
   if (e.op === 'grant_ability') {
     let m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text);
     if (m) return { kind: 'extra_land', n: WORD_NUM[m[1]] || 1 };
