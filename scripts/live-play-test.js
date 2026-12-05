@@ -60,7 +60,7 @@ function firstDiff(a, b, p) {
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** One game with every check wired in. Returns { result, problems[] }. */
-function checkedGame(human, opponents, seed, humanSeat, extra) {
+function checkedGame(human, opponents, seed, humanSeat, extra, cfg) {
   const problems = [], publicEver = new Set();
   let T = null, D = null, lastBoard = false, turns = 0;
   const note = p => { if (problems.length < 6) problems.push(p); };
@@ -112,7 +112,7 @@ function checkedGame(human, opponents, seed, humanSeat, extra) {
     return ev;
   };
   let result = null;
-  try { result = playDirect({ human, opponents, seed, humanSeat, maxTurns: 30, onTable: (t, d) => { T = t; D = d; } }, A); }
+  try { result = playDirect(Object.assign({ human, opponents, seed, humanSeat, maxTurns: 30, onTable: (t, d) => { T = t; D = d; } }, cfg || {}), A); }
   catch (e) { problems.unshift(`seed ${seed} threw: ${e.stack.split('\n').slice(0, 4).join(' | ')}`); }
   return { result, problems, A, T, turns };
 }
@@ -193,6 +193,34 @@ console.log('reconcile — the table is the truth');
     check('…and nothing published back for the human\'s own seat', !seen.slice(at.from, at.afterBoard).some(o => o.seat === 0 && !o.echo && o.type !== 'say' && o.type !== 'turn'), seen.slice(at.from, at.afterBoard).filter(o => o.seat === 0 && !o.echo).map(o => o.text));
     check('the same board reported twice changes nothing', seen.slice(at.afterBoard, at.after2).filter(o => o.type !== 'say').length === 0, seen.slice(at.afterBoard, at.after2).map(o => o.text));
   }
+}
+
+// ── 2b. respond 'able': every priority point on an AI's doing ────────────────
+console.log("respond 'able' — asked at every AI spell, ability, trigger and attack");
+{
+  const N = +(process.env.LIVE_ABLE_GAMES || 12);
+  let threw = 0, unfinished = 0, streamBad = 0, responded = 0;
+  const items = {}, bad = [], noCard = [];
+  for (let i = 0; i < N; i++) {
+    const seed = 3000 + i;
+    const human = pool[i % pool.length];
+    const others = pool.filter(d => d !== human);
+    const opponents = [0, 1, 2].map(k => others[(i + k) % others.length]);
+    const r = checkedGame(human, opponents, seed, i % 4, { respondRate: 0.25, onAsk: p => {
+      if (p.kind !== 'respond') return;
+      items[p.item] = (items[p.item] || 0) + 1;
+      if (p.item !== 'combat' && !p.card && p.item !== 'trigger') noCard.push(p.text);
+      if (p.item === 'combat' && !(p.attackers || []).length) noCard.push(p.text);
+    }, onAnswer: (p, a) => { if (p.kind === 'respond' && a && a.respond) responded++; } }, { respond: 'able' });
+    if (!r.result) threw++; else if (!r.result.reason) unfinished++;
+    if (r.problems.length) { streamBad++; bad.push(...r.problems.slice(0, 2)); }
+  }
+  console.log(`    ${N} games, respond items ${JSON.stringify(items)}, responded ${responded}`);
+  check(`${N} games run to the end without throwing`, threw === 0 && unfinished === 0, bad.filter(b => /threw/.test(b)).slice(0, 3).join(' || ') || `${unfinished} unfinished`);
+  check('stream and mirror stay right with the human responding', streamBad === 0, `${streamBad} games: ` + bad.slice(0, 4).join(' || '));
+  check('asked on AI spells, triggered abilities and attacks (before blockers)', items.spell > 0 && items.trigger > 0 && items.combat > 0, items);
+  check('each question names what it is about (the card, or the attackers)', noCard.length === 0, noCard.slice(0, 3));
+  check('the human responded sometimes, and the game went on', responded > 0, responded);
 }
 
 // ── 3. opponents ─────────────────────────────────────────────────────────────

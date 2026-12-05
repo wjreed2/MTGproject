@@ -12,7 +12,7 @@ const { mulberry32 } = require('../sim/run');
 /**
  * @param {object} snapshot  the human's deck
  * @param {object} opts { seat, seed, meddle (0–1: how often it moves AI cards / life by hand, default 0.25),
- *                        respondRate (default 0.08), onOp(op, adapter) }
+ *                        respondRate (default 0.08), onOp(op, adapter), onAsk(prompt)?, onAnswer(prompt, answer)? }
  */
 function makeScriptedHuman(snapshot, opts) {
   const o = Object.assign({ seed: 1, meddle: 0.25, respondRate: 0.08 }, opts);
@@ -36,6 +36,12 @@ function makeScriptedHuman(snapshot, opts) {
       }
     },
     ask(p) {
+      if (o.onAsk) o.onAsk(p);
+      const a = A._ask(p);
+      if (o.onAnswer) o.onAnswer(p, a);
+      return a;
+    },
+    _ask(p) {
       A.prompts.push(p.kind);
       switch (p.kind) {
         case 'blocks': {

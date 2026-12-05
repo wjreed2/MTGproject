@@ -21,47 +21,7 @@ require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true
 const DECK_DIR = path.join(__dirname, '..', 'engine2', 'fixtures', 'decks');
 const DEFAULT_OUT = path.join(__dirname, '..', 'engine2', 'sim', 'fixtures');
 
-const ROW_COLS = ['oracle_id', 'name', 'type_line', 'oracle_text', 'mana_cost', 'cmc', 'power', 'toughness',
-  'loyalty', 'keywords_json', 'layout', 'produced_mana_json', 'color_identity_json', 'faces_json'];
-
-const parseMaybe = v => { if (v == null || typeof v !== 'string') return v; try { return JSON.parse(v); } catch { return v; } };
-
-async function snapshotDeck(db, deck) {
-  const entries = [{ name: deck.commander, qty: 1, commander: true },
-    ...deck.cards.filter(c => c.name !== deck.commander).map(c => ({ name: c.name, qty: c.qty || 1 }))];
-  const names = [...new Set(entries.map(e => e.name))];
-  const [rows] = await db.query(
-    `SELECT ${ROW_COLS.map(c => 'o.' + c).join(', ')}, s.ir_json, s.status
-       FROM scryfall_oracle_cards o LEFT JOIN card_semantics s ON s.oracle_id = o.oracle_id
-      WHERE o.name IN (?)`, [names]);
-  // Several oracle rows can share a name (tokens, art cards); prefer the one with an IR.
-  const byName = new Map();
-  const keep = (key, r) => { if (!byName.has(key) || (r.ir_json && !byName.get(key).ir_json)) byName.set(key, r); };
-  for (const r of rows) keep(r.name, r);
-  // Decklists name a double-faced card by its front face; the oracle row is "Front // Back".
-  for (const name of names.filter(n => !byName.has(n) || !byName.get(n).ir_json)) {
-    const [more] = await db.query(
-      `SELECT ${ROW_COLS.map(c => 'o.' + c).join(', ')}, s.ir_json, s.status
-         FROM scryfall_oracle_cards o LEFT JOIN card_semantics s ON s.oracle_id = o.oracle_id
-        WHERE o.name LIKE ?`, [name.replace(/[%_\\]/g, '\\$&') + ' // %']);
-    for (const r of more) keep(name, r);
-  }
-  const cards = [], missing = [];
-  for (const e of entries) {
-    const r = byName.get(e.name);
-    if (!r) { missing.push(e.name); cards.push({ ...e, row: null, ir: null }); continue; }
-    const row = {};
-    for (const c of ROW_COLS) row[c] = parseMaybe(r[c]);
-    // Faces: only what the sim reads (a double-faced creature's power, toughness and loyalty live here).
-    row.faces_json = Array.isArray(row.faces_json) ? row.faces_json.map(f => ({ name: f.name, power: f.power, toughness: f.toughness, loyalty: f.loyalty })) : null;
-    // Faces: only what the sim reads (a double-faced creature's power, toughness and loyalty live here).
-    row.faces_json = Array.isArray(row.faces_json) ? row.faces_json.map(f => ({ name: f.name, power: f.power, toughness: f.toughness, loyalty: f.loyalty })) : null;
-    let ir = null;
-    if (r.ir_json) { ir = JSON.parse(r.ir_json); delete ir._prov; } else missing.push(e.name);
-    cards.push({ ...e, row, ir });
-  }
-  return { name: deck.name, commander: deck.commander, source: deck.source, cards, missing_ir: missing };
-}
+const { snapshotDeck } = require('../lib/sim-snapshot');
 
 async function main() {
   const argv = process.argv.slice(2);

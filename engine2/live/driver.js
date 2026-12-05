@@ -62,7 +62,10 @@ class LiveTable extends Table {
  *   humanSeat   0–3, where the human sits in turn order (default 0: the human goes first)
  *   seed        rng seed (shuffles and AI choices)
  *   maxTurns    rounds before the game is called a draw (default 40)
- *   respond     'spells' (ask the human about every AI spell, default) | 'targeting' (only spells aimed at the human's things) | 'never'
+ *   respond     'spells' (ask the human about every AI spell, default) | 'targeting' (only spells aimed at the human's things)
+ *               | 'able' (every priority point on something an AI did: its spells, its activated and triggered abilities
+ *               on the stack, its declare-attackers step; the adapter answers at once, unseen, when the human could
+ *               not respond) | 'never'
  *   params      optional per-opponent pilot settings (as learned by sim-tune), index-aligned with `opponents`
  *   skill       AI pilot skill ('expert' default)
  *   onTable     optional (table, driver) => void, called once the table exists (tests)
@@ -185,17 +188,54 @@ function makeDriver(c, port, hs) {
       const queued = D.drain(g);
       if (queued) return D.castAction(g, queued);
       const top = v.top;
-      if (!top || top.kind !== 'spell' || top.g === g || top.liveAsked || c.respond === 'never') return null;
-      top.liveAsked = true;
-      const S = D.S, targets = [];
-      if (top.ctx && top.ctx.picked) for (const xs of top.ctx.picked.values()) for (const x of xs) { const o = x.kind ? x.obj : x; if (o && o.def && !targets.includes(o)) targets.push(o); }
-      if (c.respond === 'targeting' && !targets.some(o => o.home === g)) return null;
-      const ans = D.ask({ kind: 'respond', source: top.g.seat, card: D.cardInfo(top.obj), targets: targets.map(D.cardInfo),
-        text: `${S.who(top.g.seat)} casts ${top.obj.def.name}${targets.length ? ' targeting ' + targets.map(o => (o.home === g ? 'your ' : o.home && o.home !== top.g ? S.whose(o.home.seat) + ' ' : '') + o.def.name).join(', ') : ''}. Respond, or let it resolve?` });
+      if (c.respond === 'never') return null;
+      const S = D.S;
+      const targetsOf = item => {
+        const out = [];
+        if (item && item.ctx && item.ctx.picked) for (const xs of item.ctx.picked.values()) for (const x of xs) { const o = x.kind ? x.obj : x; if (o && o.def && !out.includes(o)) out.push(o); }
+        return out;
+      };
+      const aimed = targets => targets.length ? ' targeting ' + targets.map(o => (o.home === g ? 'your ' : o.home && o.home !== (top && top.g) ? S.whose(o.home.seat) + ' ' : '') + o.def.name).join(', ') : '';
+      let prompt = null, about = null;
+      if (c.respond === 'able') {
+        // Every point a player at a real table would get priority on something an AI player did: its spell, its
+        // activated or triggered ability on the stack, and its declare-attackers step. The adapter decides from the
+        // person's board whether they could respond at all (and passes for them, unseen, when they could not).
+        const combat = v.active && v.active !== g && !v.active.isHuman ? v.active.combat : null;
+        if (top && top.g !== g && !top.liveAsked) {
+          top.liveAsked = true;
+          const targets = targetsOf(top);
+          const src = top.kind === 'spell' ? top.obj : (top.src && top.src.def ? top.src : null);
+          const item = top.kind === 'spell' ? 'spell' : top.trigger ? 'trigger' : 'ability';
+          const name = src ? src.def.name : String(top.label || 'an ability');
+          const what = item === 'spell' ? `casts ${name}` : item === 'trigger' ? `: ${name} triggers` : `activates ${name}`;
+          about = src;
+          prompt = { kind: 'respond', item, source: top.g.seat, card: src ? D.cardInfo(src) : null, targets: targets.map(D.cardInfo),
+            text: `${S.who(top.g.seat)}${item === 'trigger' ? '' : ' '}${what}${aimed(targets)}.` };
+        } else if (!top && v.step === 'attackers' && combat && combat.attackers.length && !combat.liveAsked) {
+          combat.liveAsked = true;
+          // (the engine picks whom each attacker goes at only after this step: the attack op that shows it comes next)
+          const ag = v.active;
+          const atk = combat.attackers.filter(o => o.zone === 'battlefield');
+          if (!atk.length) return null;
+          prompt = { kind: 'respond', item: 'combat', source: ag.seat, card: null, attackers: atk.map(o => Object.assign(D.cardInfo(o), { from: ag.seat })), targets: [],
+            text: `${S.who(ag.seat)} goes to combat with ${atk.map(o => o.def.name).join(', ')}. Before blockers:` };
+        }
+        if (!prompt) return null;
+      } else {
+        if (!top || top.kind !== 'spell' || top.g === g || top.liveAsked) return null;
+        top.liveAsked = true;
+        const targets = targetsOf(top);
+        if (c.respond === 'targeting' && !targets.some(o => o.home === g)) return null;
+        about = top.obj;
+        prompt = { kind: 'respond', item: 'spell', source: top.g.seat, card: D.cardInfo(top.obj), targets: targets.map(D.cardInfo),
+          text: `${S.who(top.g.seat)} casts ${top.obj.def.name}${aimed(targets)}. Respond, or let it resolve?` };
+      }
+      const ans = D.ask(prompt);
       if (!ans || !ans.respond) return null;
       if (ans.cast) return D.castAction(g, ans.cast);
       for (let guard = 0; guard < 200 && !D.T.over; guard++) {
-        const ev = D.next({ kind: 'respond', seat: D.human, round: D.T.round, to: D.cardInfo(top.obj) });
+        const ev = D.next({ kind: 'respond', seat: D.human, round: D.T.round, to: about ? D.cardInfo(about) : null });
         if (!ev || ev.type === 'done' || ev.type === 'pass') return null;
         if (ev.type === 'cast') return D.castAction(g, ev);
         D.apply(g, ev, 'respond');

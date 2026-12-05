@@ -1,6 +1,6 @@
 # 29 — Playtest pod: the live-play driver (engine2/live)
 
-**Status:** v1 is in place: a terminal client, a scripted-human test, and a worker wrapper. The tabletop client is the next piece and is not built yet.
+**Status:** v1 is in place: a terminal client, a scripted-human test, and a worker wrapper. The tabletop client is MTG Archive's Playtest vs AI ([30-playtest-vs-ai.md](./30-playtest-vs-ai.md)).
 
 The live driver lets a person play one seat of a four-player Commander game. The other three seats are played by the sim engine's AI pilots ([27-goldfish-sim.md](./27-goldfish-sim.md), `engine2/sim/`).
 
@@ -48,6 +48,12 @@ const result = await s.done;  // { winner, winnerName, humanSeat, humanWon, reas
 - `respond` decides which AI spells give the human a chance to respond:
   - `'spells'` (default): every AI spell;
   - `'targeting'`: only spells that target the human's cards;
+  - `'able'`: every point a player at a real table gets priority on something an AI seat did: its spell, its activated
+    or triggered ability on the stack, and its declare-attackers step (before blockers; the engine picks whom each
+    attacker goes at only after this step, so the prompt names the attackers, not the defenders). Each prompt says
+    which with `item: 'spell' | 'ability' | 'trigger' | 'combat'`, and `card` (or `attackers` for combat). The adapter
+    decides from the table whether the human could respond at all and answers at once, unseen, when not
+    (MTG Archive's tabletop adapter does; see docs/30-playtest-vs-ai.md);
   - `'never'`.
 
 ### Adapter interface
@@ -121,7 +127,7 @@ Every prompt has `{ id, kind, seat, text, source }`.
 
 | kind | asked when | answer | default |
 |------|-----------|--------|---------|
-| `respond` | an AI spell is on the stack (see `respond` config) | `{ respond, cast? }`. If `respond` is true, the driver takes events until a `cast` or `done` | let it resolve |
+| `respond` | an AI spell (or, with `'able'`, ability, trigger or attack) gives the human priority; see `respond` config | `{ respond, cast? }`. If `respond` is true, the driver takes events until a `cast` or `done` (a `board` among them is applied first, so a target or source the human removed is gone before the item resolves) | let it resolve |
 | `blocks` | AI creatures attack the human | `{ blocks: [{ attacker: key, blockers: [key / ext / name] }] }` | no blocks |
 | `sacrifice` | an AI effect makes the human sacrifice | `{ choose: [key / ext / name] }` | the engine's pick |
 | `discard` | an AI effect makes the human discard | `{ cards: [name] }` | an unnamed card of the human's choice |
@@ -226,7 +232,7 @@ Prompts are answered inline (`y/n`, blocker lists, card names). Piped stdin work
 - **The game ends when the human is eliminated or concedes.** The remaining AI seats do not play it out. `result.winner` is null in that case.
 - **The human's attacks hit players only.** There is no attacking planeswalkers, crew or ninjutsu for the human seat.
 - **Counters placed before the engine's narration line show just before that line.**
-- **`respond: 'spells'` asks on every AI spell, about 30 prompts a game.** A tabletop should auto-pass on a short timer, or use `'targeting'`.
+- **`respond: 'spells'` asks on every AI spell, about 30 prompts a game; `'able'` about 85 (most are triggers).** An adapter using `'able'` must pass for the human when they could not respond, and should let them pass on repeats and on the rest of a turn (the tabletop adapter does both).
 - **Clients must not echo bot-caused changes back.** They are already applied, and sending them would double them.
 - **The scripted test human is weak.** It won 8 of 400 pool games. It exists to exercise the protocol, not to play well.
-- **Not built yet:** the tabletop client (piece C) and deck-snapshot plumbing from the app. The CLI and the tests use snapshot JSON files.
+- **The tabletop client (piece C)** is MTG Archive's Playtest vs AI: docs/30-playtest-vs-ai.md.
