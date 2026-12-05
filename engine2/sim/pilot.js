@@ -726,9 +726,17 @@ function makePilot(options) {
         const freeKill = killers.filter(b => { const B = p.game.chars(b); return ap < B.toughness - b.damage && !A.keywords.has('deathtouch'); });
         const alpha = total >= p.life + bl.reduce((n, b) => n + Math.max(1, p.game.chars(b).toughness), 0);
         const indestructible = A.keywords.has('indestructible');
+        // A commander or an engine creature also dies to two blockers together.
+        const precious = a.isCommander || profile(g, a.def).engine;
+        const gang = ex('gang') && precious && !killers.length && !A.keywords.has('menace') && bl.length >= 2
+          && bl.map(b => Math.max(0, p.game.chars(b).power)).sort((x, y) => y - x).slice(0, 2).reduce((n, v) => n + v, 0) >= A.toughness - a.damage;
+        // A swarm: the defender has far fewer blockers than we have attackers, so most of it gets through.
+        const wide = ex('wide') && !precious && pool.length >= 2 * bl.length + 2 && through(p, pool).n >= Math.max(4, p.life / 4);
         let score;
         if (!bl.length) score = 30;
         else if (alpha) score = 25;
+        else if (gang && !indestructible) score = -Infinity;
+        else if (wide) score = 22;
         else if (!killers.length || indestructible) score = 20;
         else if (!freeKill.length && (a.isToken || a.def.mv <= 2)) score = 5;
         else if (ex('trade') && !freeKill.length && !a.isCommander && killers.every(b => threat(p.game, b) >= threat(g, a) * P.trade)) score = 4;   // any block is a trade we are happy with
@@ -756,6 +764,20 @@ function makePilot(options) {
       while (back.length && dead(homeCount())) { const c = back.shift(); cand.splice(cand.indexOf(c), 1); }
     }
     for (const c of cand) plan.set(c.a, c.p);
+    // 4. Planeswalkers: spare attackers already headed at a player who is not dying this turn finish off
+    //    that player's walker instead, smallest attackers first, when together they can.
+    g.walkerPlan = new Map();
+    if (ex('walker')) for (const p of survivors) {
+      const walkers = p.game.bf.filter(o => o.def.isPlaneswalker && o.counters && o.counters.loyalty > 0).sort((x, y) => x.counters.loyalty - y.counters.loyalty);
+      if (!walkers.length) continue;
+      const mine = cand.filter(c => c.p === p && !c.a.isCommander).sort((x, y) => dmg(x.a) - dmg(y.a));
+      for (const w of walkers) {
+        let need = w.counters.loyalty; const use = [];
+        for (const c of mine) { if (need <= 0) break; use.push(c); need -= dmg(c.a); }
+        if (need > 0) continue;
+        for (const c of use) { g.walkerPlan.set(c.a, w); mine.splice(mine.indexOf(c), 1); }
+      }
+    }
     return all.filter(a => plan.has(a));
   }
 
@@ -819,6 +841,23 @@ function makePilot(options) {
             const bigger = casts.find(c => c !== pick && c.obj.def.mv > pick.obj.def.mv && c.obj.def.mv <= avail && c.pr >= pick.pr - 10);
             if (bigger) pick = bigger;
           }
+        }
+        if (ex('rocks')) {
+          // Mana rocks first: an artifact that taps for mana right away goes down before the spell it helps pay for,
+          // as long as that spell is still affordable afterwards (Sol Ring always is; a Signet when there is one to spare).
+          const paid = c => c.info.cost.generic + c.info.cost.pips.length;
+          const makes = d => Math.max(0, ...d.manaAbilities.map(r => {
+            const e = (r.a.effects || []).find(x => x.op === 'add_mana'); if (!e || !(r.a.cost && r.a.cost.tap)) return 0;
+            const per = /any|chosen/i.test(e.mana || '') ? 1 : Math.max(1, String(e.mana || '').replace(/[^WUBRGC]/g, '').length);
+            return per * ((e.n && e.n.kind === 'fixed' && e.n.value) || 1) - parseCostMv(r.a.cost.mana);
+          }));
+          const avail = g.available();
+          const rock = casts.filter(c => c !== pick && c.obj.def.isPermanent && !c.obj.def.isCreature && !c.obj.def.isLand && c.obj.def.manaAbilities.length
+              && !c.obj.def.restrictions.some(r => r.kind === 'enters_tapped') && !/enters tapped/i.test(c.obj.def.text || ''))
+            .map(c => ({ c, net: makes(c.obj.def) - paid(c) }))
+            .filter(r => r.net > -3 && paid(r.c) <= avail && avail + r.net >= paid(pick))
+            .sort((x, y) => y.net - x.net)[0];
+          if (rock) pick = rock.c;
         }
         if (pick.mark) pick.mark();
         g.cast(pick.obj, pick.info);

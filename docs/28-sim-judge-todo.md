@@ -21,7 +21,7 @@ Counts are judge notes, not verified bugs. "Decks" is how many different decks t
 - [ ] **A3. Fetch before you spend, and fetch the colour you are missing.** Cracks fetch lands after casting;
   land searches take a basic that leaves green/blue cards stranded. *5 decks.*
 - [ ] **A4. Use extra land drops** (Exploration, Azusa, Dryad of the Ilysian Grove). *2 decks, 14 notes.*
-- [ ] **A5. Mana rocks and cost reducers first.** Sol Ring, Medallions, Nightscape Familiar cast after the
+- [x] **A5. Mana rocks and cost reducers first.** Sol Ring, Medallions, Nightscape Familiar cast after the
   spells they would have paid for. *8 decks.*
 - [ ] **A6. Spend the mana you have.** `[part]` — "hold mana up for responses" is now off by default (+2.0 pts for the deck that switches, 22 of 32 decks up); commander-in-zone, cheap leftovers and mana sinks still open. 71 notes in 21 decks, three shapes:
   - commander affordable and left in the command zone (*10 decks*);
@@ -54,13 +54,13 @@ Counts are judge notes, not verified bugs. "Decks" is how many different decks t
 - [ ] **A14. Hold instants and flash creatures for the right moment** rather than main phase. *3 decks.*
 
 ### Combat
-- [ ] **A15. Attack the open player; take lethal when it is there.** Large armies stay home against a
+- [ ] **A15. Attack the open player; take lethal when it is there.** `[part]` — swarm attacks added (far more attackers than blockers); the judge's missed-attack rate has not dropped yet. Large armies stay home against a
   player with no untapped blockers or at single-digit life. *10 decks.*
 - [ ] **A16. Finish one player instead of spreading damage**, and prefer the real threat over the weakest
   seat. *6 decks.*
-- [ ] **A17. Attack planeswalkers.** Nobody does; a 1-loyalty walker survived repeatedly. *5 decks.*
+- [x] **A17. Attack planeswalkers.** Nobody does; a 1-loyalty walker survived repeatedly. *5 decks.*
 - [ ] **A18. Don't swing the last blocker (or the only flyer) for 1–3 damage when facing lethal.** *10 decks.*
-- [ ] **A19. Don't attack the commander / engine creature into untapped blockers for nothing.** *7 decks.*
+- [ ] **A19. Don't attack the commander / engine creature into untapped blockers for nothing.** `[part]` — double-block guard added; bad-attack rate unchanged so far. *7 decks.*
 
 ### Permanents with choices
 - [ ] **A20. Equipment.** Free or cheap equips ignored; Boots/Greaves never moved to the commander;
@@ -214,3 +214,10 @@ the list in their own right. Notes are counts across the 98 judged games.
 - Sweeper toll and land choice (A1, A2, A10): 50.6% over 480 games and 49.7% over 4,800 games against the pilot
   without them — no win-rate effect either way. Win rate is too blunt for these; whether they worked is a
   question for the next re-judge (do the "wrong land" and "held sweeper" notes drop?).
+- Attack bundle (A15 swarm, A17 planeswalkers, A19 double-block guard): 49.9% over 2,880 games; swarm alone 49.7%
+  over 1,920; mana rocks first (A5) 49.8% over 640. No win-rate effect.
+- **Re-judge of the same 24 pods** (seed 2) after A1, A2, A5, A6-reserve, A10, A15, A17, A19: mean turn score
+  7.80 → 7.93. Per 100 turns: unspent mana 9.2 → 7.0, held a card it should have cast 9.7 → 6.9, wasted
+  activation 2.7 → 2.0, planeswalker mentions 1.9 → 0.8. **Not improved:** wrong order 9.5 → 9.1, bad attack
+  4.7 → 5.0, missed attack 4.0 → 4.2, bad target 3.4 → 4.8, suspected rules errors 13.1 → 13.2. One batch of
+  24 games each side, so differences of a point or so are within the judge's own noise.

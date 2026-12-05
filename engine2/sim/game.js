@@ -1564,6 +1564,16 @@ class Game {
         const opp = this.pilot.chooseDefender(this, o, dmg);
         if (!opp) break;
         if (blocks && blocks.has(o)) { dmg = this.table.fight(this, o, blocks.get(o)); if (dmg <= 0) continue; }
+        // Sent at a planeswalker rather than its controller: the damage comes off its loyalty.
+        const walker = dmg > 0 && this.walkerPlan && this.walkerPlan.get(o);
+        if (walker && walker.zone === 'battlefield' && walker.home && walker.counters && walker.counters.loyalty > 0) {
+          dmg = this.modDamage(dmg, o);
+          walker.counters.loyalty -= dmg;
+          this.note(`    ${o.def.name} hits ${walker.home.name}'s ${walker.def.name} for ${dmg} (loyalty ${Math.max(0, walker.counters.loyalty)})`);
+          walker.home.dirty(); walker.home.sba();
+          if (ch.keywords.has('lifelink')) this.gainLife(dmg);
+          continue;
+        }
         if (dmg > 0) {
           this.damageOpp(opp, dmg, { combat: true, damage: true, src: o, commander: o.isCommander, infect: ch.keywords.has('infect') });
           dmg = this.modDamage(dmg, o);
