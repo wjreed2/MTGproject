@@ -263,6 +263,8 @@ const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six:
 function quantity(g, n, ctx, dflt) {
   if (!n) return dflt === undefined ? 1 : dflt;
   if (n.kind === 'fixed') return n.value == null ? (dflt === undefined ? 1 : dflt) : n.value;
+  // X on a permanent that was cast with X ("When this enters, create X tokens"): what was paid.
+  if (n.kind === 'x' && !(ctx && ctx.x != null) && !n.formula && ctx && ctx.src && ctx.src.paidX != null) return ctx.src.paidX;
   if (n.kind === 'x' && !(n.formula && !(ctx && ctx.x != null))) return ctx && ctx.x != null ? ctx.x : null;   // "X, where X is …" falls through to the formula
   if (n.kind === 'count') {
     const of = n.of || {};
@@ -328,6 +330,40 @@ function quantity(g, n, ctx, dflt) {
       const kinds = am[1].split(/\s+and\s+|\s+and\/or\s+|\s+or\s+/).map(w => w.trim().replace(/s$/, ''));
       if (!host) return 0;
       if (kinds.every(w => w === 'equipment' || w === 'aura')) return g.bf.filter(o => o.attachedTo === host && ((kinds.includes('equipment') && o.def.isEquipment) || (kinds.includes('aura') && o.def.isAura))).length;
+    }
+  }
+  {
+    const ft = f.trim().replace(/\.$/, '');
+    const evt = ctx && ctx.evt;
+    let q;
+    // Devotion: mana symbols of that colour among the costs of your permanents ("that color": your best one).
+    if ((q = /your devotion to (white|blue|black|red|green|that colou?r)/.exec(ft))) {
+      const dev = c => g.bf.reduce((k, o) => k + ((o.def.cost && o.def.cost.pips) || []).filter(p => p.includes(c)).length, 0);
+      return /that/.test(q[1]) ? Math.max(0, ...['W', 'U', 'B', 'R', 'G'].map(dev)) : dev(DEVOTION[q[1]]);
+    }
+    if ((q = /^(?:x, where x is )?(?:the number of |for each )?([a-z0-9+\/-]+) counters? on (?:this [a-z]+|it|~|[a-z' ,-]+)$/.exec(ft)) && src && !/^(a|an|the|one)$/.test(q[1])) return (src.counters || {})[q[1]] || 0;
+    if (/^(the amount of )?mana spent to cast (it|this spell|this creature|that spell)$/.test(ft)) { const o = /that spell/.test(ft) && evt && evt.obj ? evt.obj : src; return o && o.manaSpent != null ? o.manaSpent : null; }
+    if (/^the total power of attacking creatures$/.test(ft)) return ((g.combat && g.combat.attackers) || []).reduce((k, o) => k + Math.max(0, g.chars(o).power), 0);
+    if (/^(?:for each |the number of )colou?rs? among permanents you control$/.test(ft)) return new Set(g.bf.flatMap(o => o.def.colors || [])).size;
+    if (/^twice that (much|many)$/.test(ft)) { const v = ctx && ctx.amount != null ? ctx.amount : evt && evt.amount != null ? evt.amount : null; return v == null ? null : 2 * v; }
+    if ((q = /^the sacrificed (?:creature|permanent)'?s (power|toughness|mana value)$/.exec(ft))) { const o = ctx && ctx.sacrificed; if (!o) return null; return q[1] === 'mana value' ? o.def.mv : q[1] === 'power' ? Math.max(0, o.lastPower != null ? o.lastPower : o.def.basePower || 0) : Math.max(0, o.def.baseToughness || 0); }
+    if (/^(equal to )?(that (permanent|creature|card|spell)'?s|its) mana value$/.test(ft)) { const o = (ctx && ctx.removed) || (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.discarded) || (evt && evt.obj) || null; if (o) return o.def.mv || 0; }
+    if (/^the power of target creature you control$/.test(ft)) return Math.max(0, ...g.bf.filter(o => g.isCreature(o)).map(o => g.chars(o).power));
+    if (/^the life that player lost this turn$/.test(ft)) { const os = evt && evt.opp ? [evt.opp] : g.livingOpps(); return Math.max(0, ...os.map(o => (o.lostKey === g.turnKey ? o.lostTurn : 0))); }
+    if (/^(?:for each |the number of )cards? you'?ve drawn this turn$/.test(ft)) return g.you.drawnThisTurn || 0;
+    if (/^for each poison counter (its controller has|your opponents have|that player has)$/.test(ft)) return g.livingOpps().reduce((k, o) => k + (o.poison || 0), 0);
+    if ((q = /^(\d+) plus the number of cards named ([a-z' ,-]+) in your graveyard$/.exec(ft))) return +q[1] + g.you.graveyard.filter(o => lc(o.def.name) === q[2].trim()).length;
+    if (/^(x, where x is )?the number of outlaws you control$/.test(ft)) return g.bf.filter(o => ['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'].some(w => o.def.subLc.includes(w))).length;
+    if (/^for each opponent$/.test(ft)) return g.livingOpps().length;
+    if (/^for each colou?r$/.test(ft)) return 5;
+    if (/^for each time it was kicked$/.test(ft)) return 0;
+    if (/^for each of that spell'?s colou?rs$/.test(ft) && evt && evt.obj) return (evt.obj.def.colors || []).length;
+    if (/^up to that many$/.test(ft) && ctx && ctx.amount != null) return ctx.amount;
+    if (/^the result of a d20 roll$/.test(ft)) return 1 + Math.floor(g.rng() * 20);
+    if (/^x, where x is less than or equal to the amount of life you gained$/.test(ft) && evt && evt.amount != null) return evt.amount;
+    if (/^(for each |the number of )(other )?(enchantment|artifact|creature|land)s? on the battlefield$/.test(ft)) {
+      const w = /(enchantment|artifact|creature|land)/.exec(ft)[1], other = /other/.test(ft);
+      return g.bf.concat(g.foreignBf()).filter(o => (w === 'creature' ? g.isCreature(o) : o.def.types.has(w)) && !(other && o === src)).length;
     }
   }
   const m = /^\s*(\d+)\s*$/.exec(f) || /^\s*(a|an|one|two|three|four|five|six|seven|eight|nine|ten)\s*$/.exec(f);

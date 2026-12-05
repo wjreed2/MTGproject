@@ -457,6 +457,7 @@ function makePilot(options) {
     if (g.commander && g.commander.zone === 'command') add(g.commander, 'command');
     for (const o of g.you.graveyard) if (o.def.alternative.some(a => a.name === 'flashback')) add(o, 'flashback');
     for (const o of g.you.exile) if (!o.def.isLand && o.playableUntil >= g.turnSeq) add(o, 'exile');
+    for (const c of g.castFromOptions()) { const pr = priority(g, c.obj); if (pr > 0 && !(reserve && avail - c.info.cost.generic - c.info.cost.pips.length < reserve)) out.push({ obj: c.obj, info: c.info, pr: pr + 3, mark: c.mark }); }
     for (const o of g.you.exile) if (o.onAdventure) { const pr = priority(g, o), info = pr > 0 && g.castable(o, 'hand'); if (info) out.push({ obj: o, info, pr }); }
     // Aftermath: the second half, from the graveyard only, then exiled.
     for (const o of g.you.graveyard) {
@@ -737,6 +738,7 @@ function makePilot(options) {
             if (bigger) pick = bigger;
           }
         }
+        if (pick.mark) pick.mark();
         g.cast(pick.obj, pick.info);
         continue;
       }

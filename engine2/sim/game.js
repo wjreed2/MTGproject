@@ -20,6 +20,7 @@ const { makeOpponent } = require('./opponent');
 const START_LIFE = 40, OPPONENTS = 3, MAX_HAND = 7;
 const KEYWORD_COUNTERS = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'trample', 'vigilance']);
 const MAX_MANA_PER_SOURCE = 60, MAX_COUNTERS = 1e9;
+const PERMANENT_TYPE_SET = new Set(['artifact', 'creature', 'enchantment', 'planeswalker', 'battle']);
 const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle']);
 const MAX_PERMANENTS = 1000, MAX_TRIGGERING_COPIES = 64, MAX_TRIGGERS_PER_FLUSH = 20000;
 const STATIC_OPS = new Set(['pump', 'grant_keyword', 'set_pt', 'cost_reduction']);
@@ -108,8 +109,15 @@ class Game {
       if (!this.active(src, rec)) continue;
       if (src.zone !== 'battlefield' && !isEminence(rec)) continue;
       for (const e of a.effects || []) {
-        if (e.op !== 'pump' && e.op !== 'grant_keyword' && e.op !== 'set_pt') continue;
         const filter = a.applies_to || (e.target && e.target.object) || null;
+        // "Enchanted creature gets +2/+2 for each other enchantment on the battlefield": a pump with a count.
+        if (e.op === 'repeat_for_each') {
+          const txt = e.text || a.text || '', pump = pumpFromText(txt), fe = /\bfor each (.+?)\.?$/i.exec(txt);
+          const n = e.n && (e.n.kind !== 'variable' || e.n.formula) ? e.n : fe ? { kind: 'variable', formula: 'for each ' + fe[1] } : null;
+          if (pump && n) out.push({ src, e: { op: 'pump', pump, n, condition: e.condition }, filter, self: !filter, cross: false });
+          continue;
+        }
+        if (e.op !== 'pump' && e.op !== 'grant_keyword' && e.op !== 'set_pt') continue;
         // "this creature gets…" with no filter: applies to the source itself.
         // "All creatures…" / "creatures your opponents control…" reach the other seats at a table.
         out.push({ src, e, filter, self: !filter, cross: !!filter && (filter.controller === 'opp' || filter.controller === 'any') });
@@ -225,6 +233,7 @@ class Game {
         if (e.op === 'cost_reduction' && !rec.a.applies_to && !(e.target && e.target.object) && (scopeFromText(e.text || rec.a.text) || /this spell costs/i.test((e.text || '') + (rec.a.text || '')))) continue;
         if (R.classifyStatic(rec, e)) continue;
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
+        if (e.op === 'repeat_for_each' && pumpFromText(e.text || rec.a.text) && F.quantity(this, e.n && (e.n.kind !== 'variable' || e.n.formula) ? e.n : { kind: 'variable', formula: (/\bfor each (.+?)\.?$/i.exec(e.text || rec.a.text || '') || ['', ''])[0] }, { src: obj }, null) != null) continue;
         if (!STATIC_OPS.has(e.op)) this.skip(d.name, 'static ' + e.op + ': ' + (e.text || rec.a.text || '').slice(0, 80));
         else if (e.op === 'pump' && !e.pump && !pumpFromText(e.text)) this.skip(d.name, 'static pump with a formula: ' + (e.text || rec.a.text || '').slice(0, 80));
         else if (e.op === 'pump' && e.n && e.n.kind === 'variable' && F.quantity(this, e.n, { src: obj }, null) == null) this.skip(d.name, 'static pump with a formula: ' + (e.n.formula || '').slice(0, 80));
@@ -237,7 +246,7 @@ class Game {
     if (c.rules) return c.rules;
     const r = c.rules = { extraLands: 0, landsFromGraveyard: false, landsFromTop: false, tokenMult: 1, tokenExtra: [],
       counterMult: 1, counterAdd: 0, damageMods: [], labman: null, lantern: false, treasureDouble: false,
-      drawMult: 1, drawFirst: [], tokenSets: [], landsUntapped: false, proliferateMult: 1, triggerExtra: [], grantMana: [], grantActivated: [], grantTriggers: [], landUnits: [] };
+      drawMult: 1, drawFirst: [], tokenSets: [], landsUntapped: false, proliferateMult: 1, triggerExtra: [], grantMana: [], grantActivated: [], grantTriggers: [], castFrom: [], landUnits: [] };
     for (const obj of this.bf) {
       const d = obj.def;
       for (const rec of d.replacements) {
@@ -268,6 +277,7 @@ class Game {
           else if (k.kind === 'trigger_extra') r.triggerExtra.push(k);
           else if (k.kind === 'land_type') r.landUnits.push(k.unit);
           else if (k.kind === 'grant_mana') r.grantMana.push(Object.assign({ src: obj }, k));
+          else if (k.kind === 'cast_from') { r.castFrom.push(Object.assign({ src: obj, id: obj.id + ':' + rec.idx }, k)); if (k.lands && k.zone === 'library') r.landsFromTop = true; if (k.lands && k.zone === 'graveyard') r.landsFromGraveyard = true; }
           else if (k.kind === 'grant_trigger') r.grantTriggers.push(Object.assign({ src: obj }, k));
           else if (k.kind === 'grant_activated') r.grantActivated.push(Object.assign({ src: obj, idx: 'g' + obj.id + ':' + rec.idx }, k));
         }
@@ -314,11 +324,13 @@ class Game {
     if (from === 'exile') obj.onAdventure = false;
     if (to === 'graveyard' && obj.def.isCreature && !obj.isToken) this.gyCreatureKey = this.turnKey;
     // Something taken from another player: when it leaves the battlefield, the card goes to its owner's zone.
-    if (obj.stolen && from === 'battlefield' && to !== 'battlefield') {
+    if (obj.stolen && obj.stolen.held && from === 'exile' && (to === 'stack' || to === 'battlefield')) { const { from: h, card } = obj.stolen; if (card.zone === 'exile') { h._remove(card); card.zone = 'limbo'; } obj.stolen.held = false; }
+    if (obj.stolen && to !== 'battlefield' && to !== 'stack' && !(from === to)) {
       const { from: h, card } = obj.stolen;
       this._remove(obj); obj.zone = 'gone'; obj.stolen = null;
-      for (const o of this.bf) if (o.attachedTo === obj) o.attachedTo = null;
-      if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj });
+      if (from === 'battlefield') { for (const o of this.bf) if (o.attachedTo === obj) o.attachedTo = null;
+      if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj }); }
+      if (card.zone === 'exile' && to === 'exile') { this.dirty(); return false; }
       if (!h.eliminated && !card.isToken) { card.zone = 'limbo'; h.move(card, to, opts); }
       this.dirty();
       return false;
@@ -802,6 +814,7 @@ class Game {
     let base = d.cost;
     if (mode === 'flashback' || ALT_MODES.has(mode)) { const alt = d.alternative.find(a => a.name === mode); base = parseCost(alt && alt.cost); }
     if (mode === 'free') base = parseCost('');
+    if (obj.anyMana && base && base.pips && base.pips.length) { base = cloneCost(base); base.generic += base.pips.length; base.pips = []; }   // "mana of any type can be spent to cast it"
     const cost = cloneCost(base);
     if (mode === 'command') cost.generic += 2 * this.you.commanderCasts;
     let cut = 0;
@@ -915,6 +928,7 @@ class Game {
     this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.mode === 'free' ? ' without paying its mana cost' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++;
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
+    obj.manaSpent = info.cost ? info.cost.generic + info.cost.pips.length : 0; obj.paidX = info.x || 0;
     obj.castX = info.x && info.cost && d.cost.x ? info.x * d.cost.x : 0;      // a spell's X counts toward its mana value on the stack
     this.move(obj, 'stack');
     this.audit(obj);
@@ -1048,10 +1062,53 @@ class Game {
     if (c.life) this.loseLife(c.life);
     if (c.discard) for (const o of this.pilot.chooseDiscard(this, c.discard)) this.discard(o);
     if (c.remove_counter) this.addCounter(obj, c.remove_counter, -1);
-    if (info.sac) for (const o of (info.selfSac ? [obj] : this.pilot.chooseSacrifice(this, info.sac, 1, obj))) this.sacrifice(o);
+    let sacd = null;
+    if (info.sac) for (const o of (info.selfSac ? [obj] : this.pilot.chooseSacrifice(this, info.sac, 1, obj))) { sacd = o; this.sacrifice(o); }
     if (rec.levelUp) { obj.level = rec.levelUp; this.dirty(); }
-    else this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, activated: true, abilityText: a.text || '' });
+    else this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, activated: true, abilityText: a.text || '', sacrificed: sacd });
     this.flush();
+  }
+
+  /**
+   * Another player's card that this player may play: it stays exiled on its owner's side, and a
+   * stand-in for it sits in this player's exile. Cast or played, it works as this player's; when
+   * it would go to a graveyard, hand or library it goes to its owner's.
+   */
+  borrow(h, card, zone) {
+    if (h === this) { if (card.zone !== 'exile') this.move(card, 'exile'); return card; }
+    if (h.eliminated) return null;
+    if (card.zone !== 'exile') { if (zone === 'quiet') { h._remove(card); card.zone = 'exile'; h.you.exile.push(card); } else h.move(card, 'exile'); }
+    if (card.zone !== 'exile') return null;                               // a commander went to the command zone instead
+    const n = this.newObj(card.frontDef || card.def, 'gone');
+    n.stolen = { from: h, card, held: true }; n.zone = 'exile'; this.you.exile.push(n);
+    return n;
+  }
+  /** Standing permissions to cast from the graveyard or the top of the library (Muldrotha, Conspicuous Snoop, Bolas's Citadel, Squee). */
+  castFromOptions() {
+    const out = [], r = this.rules();
+    const top = this.you.library[0];
+    for (const k of r.castFrom) {
+      const src = k.src; src.used = src.used || {};
+      if (k.yourTurn && this.phase === 'opp') continue;
+      const pool = k.zone === 'library' ? (top ? [top] : []) : this.you.graveyard;
+      for (const o of pool) {
+        if (o.def.isLand || !k.test(o.def)) continue;
+        const keys = k.perType ? [...o.def.types].filter(t => PERMANENT_TYPE_SET.has(t)).map(t => 'cf' + k.id + ':' + t) : k.once ? ['cf' + k.id] : [];
+        const key = keys.find(x => src.used[x] !== this.turnKey);
+        if (keys.length && !key) continue;
+        const info = this.castable(o, k.life ? 'free' : 'hand');
+        if (!info) continue;
+        if (k.life && this.you.life <= o.def.mv + 8) continue;
+        out.push({ obj: o, info, mark: () => { if (key) src.used[key] = this.turnKey; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv); } } });
+      }
+    }
+    // "You may cast this card from your graveyard (or from exile)."
+    for (const o of this.you.graveyard.concat(this.you.exile)) {
+      if (!o.def.castSelfFrom || !o.def.castSelfFrom.includes(o.zone) || o.stolen) continue;
+      const info = this.castable(o, 'hand');
+      if (info) out.push({ obj: o, info, mark: null });
+    }
+    return out;
   }
 
   /** Another player's untap step: "Untap all permanents you control during each other player's untap step" and its narrower kin. */
@@ -1173,7 +1230,7 @@ class Game {
     if (c.tap) { obj.tapped = true; this.dirty(); }
     this.sacrifice(fodder);
     if (o.mana) require('./effects').run(this, rec.a.effects, { src: obj, abilityText: rec.a.text || '' });
-    else this._ability(obj, obj.def.name, rec.a.effects, { src: obj, activated: true, abilityText: rec.a.text || '' });
+    else this._ability(obj, obj.def.name, rec.a.effects, { src: obj, activated: true, abilityText: rec.a.text || '', sacrificed: fodder });
     this.flush();
     return true;
   }

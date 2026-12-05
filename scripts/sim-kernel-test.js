@@ -1108,6 +1108,42 @@ console.log('a four-player table');
     }
   }
 
+  {
+    // Casting other players' cards, standing permissions to cast from other zones, and amounts given by a formula.
+    const dude = (name, p, t, mv, extra) => card(name, Object.assign({ mana_cost: '{' + mv + '}', types: T(['Creature'], ['Bear']), pt: { power: String(p), toughness: String(t) } }, extra));
+    const raider = dude('Test Raider', 4, 4, 4, { abilities: [{ kind: 'triggered', trigger: { event: 'attack', subject: { or_self: true }, controller_scope: 'you' }, effects: [
+      { op: 'exile', zone_from: 'library', zone_to: 'exile', n: { kind: 'fixed', value: 1 }, target: { who: 'each_player', object: { zone: 'library' } }, text: "exile the top card of each player's library" },
+      { op: 'play_from_zone', zone_from: 'exile', n: { kind: 'variable', formula: 'any number of spells' }, target: { who: 'you' }, text: 'then you may cast any number of spells from among those cards without paying their mana costs.' }],
+      text: "Whenever this creature attacks, exile the top card of each player's library, then you may cast any number of spells from among those cards without paying their mana costs." }] });
+    const snoop = dude('Test Snoop', 1, 1, 2, { abilities: [{ kind: 'static', effects: [{ op: 'play_from_zone', zone_from: 'library', text: 'You may cast Bear spells from the top of your library.' }], text: 'You may cast Bear spells from the top of your library.' }] });
+    const deck9 = Object.assign({}, synth, { cards: synth.cards.concat([raider, snoop, dude('Test Big', 5, 5, 5, {}), dude('Test Small', 2, 2, 2, {}), dude('Test Devotee', 1, 1, 1, { mana_cost: '{U}{U}{B}', colors: ['U', 'B'] })]) });
+    const tt = new Table([0, 1, 2, 3].map(i => ({ deck: sim.loadDeck(deck9), name: 'P' + (i + 1), pilot: sim.makePilot({}) })), { rng: sim.mulberry32(5), trace: true });
+    for (const x of tt.games) { x.turn = 3; x.turnSeq = 3; x.turnKey = 'y3'; x.phase = 'main1'; } tt.active = tt.games[0];
+    const gg = tt.games, g0 = gg[0], lib = (x, name) => x.you.library.find(c => c.def.name === name);
+    const toTop = (x, name) => { const c = lib(x, name); x.you.library.splice(x.you.library.indexOf(c), 1); x.you.library.unshift(c); return c; };
+    const theirs = toTop(gg[1], 'Test Big'); toTop(g0, 'Island'); toTop(gg[2], 'Island'); toTop(gg[3], 'Island');
+    const r = lib(g0, 'Test Raider'); g0.move(r, 'battlefield'); r.sick = false; tt.run();
+    r.attacking = true; g0.emit('attack', { obj: r }); g0.flush(); tt.run();
+    const mine = g0.bf.find(o => o.def.name === 'Test Big');
+    check('a card exiled from another player\'s library is cast without paying and enters under the caster', !!mine && !!mine.stolen && !gg[1].you.library.includes(theirs) && !gg[1].bf.includes(theirs), [!!mine, theirs.zone]);
+    if (mine) { g0.destroy(mine); tt.run(); }
+    check('…and goes to its owner\'s graveyard when it dies', gg[1].you.graveyard.includes(theirs), theirs.zone);
+    check('the lands exiled the same way stay exiled with their owners', gg[2].you.exile.some(o => o.def.name === 'Island'));
+    const sn = lib(g0, 'Test Snoop'); g0.move(sn, 'battlefield'); for (let i = 0; i < 3; i++) g0.move(lib(g0, 'Island'), 'battlefield'); for (const o of g0.bf) o.tapped = false; g0.dirty();
+    toTop(g0, 'Test Small'); tt.run();
+    const opts = g0.castFromOptions();
+    check('"you may cast Bear spells from the top of your library" offers the top card when it is one', opts.length === 1 && opts[0].obj.def.name === 'Test Small', opts.map(o => o.obj.def.name));
+    toTop(g0, 'Test Signet');
+    check('…and not when it is something else', g0.castFromOptions().length === 0);
+    const dv = lib(g0, 'Test Devotee'); g0.move(dv, 'battlefield'); (dv.counters = dv.counters || {}).charge = 3; g0.dirty();
+    const Q = (formula, ctx) => F.quantity(g0, { kind: 'variable', formula }, Object.assign({ src: dv }, ctx), null);
+    check('devotion counts mana symbols among your permanents', Q('your devotion to blue') === 2 && Q('your devotion to black') === 1, [Q('your devotion to blue'), Q('your devotion to black')]);
+    check('"the number of charge counters on this artifact" reads the counters', Q('the number of charge counters on this artifact') === 3);
+    check('"for each opponent" counts the players still in', Q('for each opponent') === 3);
+    check('"the sacrificed creature\'s power" reads what was sacrificed', Q("the sacrificed creature's power", { sacrificed: { def: { mv: 5, basePower: 5 }, lastPower: 5 } }) === 5);
+    check('"B and R" is two mana, one of each', parseProduced('B and R', 1, 'BR').join() === 'B,R');
+  }
+
   const four = [krenko, fixture('talrand-spellslinger'), fixture('sythis-enchantress'), krenko];
   const a = sim.simulatePod(four, { games: 24, seed: 3 }), b = sim.simulatePod(four, { games: 24, seed: 3 });
   check('pods are deterministic for a seed', JSON.stringify(a.decks.map(d => d.wins)) === JSON.stringify(b.decks.map(d => d.wins)));

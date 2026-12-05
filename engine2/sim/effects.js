@@ -284,6 +284,37 @@ const OPS = {
     const from = e.zone_from || (f && f.zone);
     if (ctx.announcing && (from === 'stack' || from === 'library' || from === 'graveyard' || from === 'hand' || (f && f.named))) return false;
     if (from === 'stack' || (f && f.named && ctx.spell && f.named.toLowerCase() === cardName(ctx).toLowerCase())) { ctx.selfExile = true; return true; }
+    if (from === 'library' && g.table && !ctx.announcing) {
+      const who = e.target && e.target.who, at = (e.text || '') + ' ' + (ctx.abilityText || '');
+      const others = who === 'each_player' || who === 'each_opponent' || who === 'target_opponent' || who === 'target_player' || /(that player|an opponent|target opponent|each opponent|each player)'?s library/i.test(e.text || '')
+        || (who === 'any' && /that player'?s library/i.test(e.text || '')) || (/exile one of them/i.test(e.text || '') && /target opponent'?s library/i.test(at));
+      if (others) {
+        const living = g.livingOpps();
+        const that = (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp) || g.thatOpp || null;
+        const lead = () => living.slice().sort((a, b) => b.game.you.library.length - a.game.you.library.length)[0];
+        const ps = who === 'each_player' || who === 'each_opponent' || /each (opponent|player)'?s library/i.test(e.text || '') ? living : [(/that player/i.test(at) && that) || that || lead()].filter(Boolean);
+        const untilNonland = /until they exile a nonland card/i.test((e.n && e.n.formula) || e.text || '');
+        const n = untilNonland ? 99 : F.quantity(g, e.n, ctx, 1);
+        if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'exile amount: ' + ((e.n && e.n.formula) || ''));
+        ctx.last = [];
+        const take = (h, lib) => {
+          // Gonti: look at four, keep the best, the rest go to the bottom.
+          if (/exile one of them/i.test(e.text || '')) {
+            const seen = lib.slice(0, 4), best = seen.filter(c => !c.def.isLand).sort((a, b) => b.def.mv - a.def.mv)[0] || seen[0];
+            if (!best) return;
+            for (const c of seen) if (c !== best) h.move(c, 'library', { bottom: true });
+            const p = g.borrow(h, best, 'quiet'); if (p) ctx.last.push(p);
+            return;
+          }
+          for (let i = 0; i < n; i++) { const c = lib[0]; if (!c) break; const p = g.borrow(h, c); if (p) ctx.last.push(p); if (untilNonland && !c.def.isLand) break; }
+        };
+        if (who === 'each_player') take(g, g.you.library);
+        for (const p of ps) take(p.game, p.game.you.library);
+        if (ctx.last.length) g.note(`    exile ${ctx.last.slice(0, 5).map(o => o.def.name + (o.stolen ? ' (' + o.stolen.from.name + ')' : '')).join(', ')}${ctx.last.length > 5 ? '…' : ''}`);
+        ctx.borrowed = true;
+        return ctx.last.length > 0;
+      }
+    }
     if (from === 'library') {
       if (side(e, ctx, 'you') !== 'you' || (e.target && e.target.who === 'any') || /that player|opponent|their/i.test(e.text || '') || /(that player|an opponent|target opponent|each opponent)'?s library/i.test(ctx.abilityText || '')) return false;
       const n = F.quantity(g, e.n, ctx, 1);
@@ -733,10 +764,95 @@ const OPS = {
       if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
       return picks.length > 0;
     }
+    const at = (e.text || '') + ' ' + (ctx.abilityText || '');
+    const free = /without paying (its|their) mana costs?/i.test(e.text || '') || (/without paying (its|their) mana costs?/i.test(at) && !/\bmay cast\b/i.test(e.text || '') === false && /without paying/i.test(at));
+    const anyMana = /mana of any type|as though it were mana of any/i.test(at);
+    // Cast now, without paying: the best first, as many as the effect allows.
+    const castFree = (cands, max, opts) => {
+      let n = 0;
+      const order = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv);
+      for (const o of order) {
+        if (n >= max || g.over) break;
+        if (g.pilot.priority(g, o) <= 0) continue;
+        const info = g.castable(o, 'free');
+        if (!info) continue;
+        if (opts && opts.exileAfter) info.exileAfter = true;
+        o.castFree = true;
+        g.cast(o, info); n++;
+      }
+      return n;
+    };
     if (from === 'exile' && ctx.last && ctx.last.length) {
-      const until = e.duration === 'until_your_next_turn' ? g.turnSeq + 1 : g.turnSeq;
-      for (const o of ctx.last) if (o.zone === 'exile') o.playableUntil = until;
-      return true;
+      const pool = ctx.last.filter(o => o.zone === 'exile');
+      if (free) {
+        let cands = pool, max = e.n && e.n.kind === 'fixed' ? e.n.value : /\ba spell\b/i.test(e.text || '') ? 1 : 99;
+        // "An opponent chooses a nonland card exiled this way. You may cast … the other cards": they take the best one away.
+        if (/an opponent chooses a nonland card exiled this way/i.test(at)) { const worst = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv)[0]; cands = cands.filter(o => o !== worst); }
+        return castFree(cands, max) > 0;
+      }
+      // "Pay life equal to its mana value rather than paying its mana cost" (Nashi): one of them, for life.
+      if (/pay life equal to its mana value rather than/i.test(at) || /play one of those cards/i.test(e.text || '')) {
+        const lifeCost = /pay life equal to its mana value/i.test(at);
+        const land = pool.find(o => o.def.isLand);
+        const spell = pool.filter(o => !o.def.isLand && g.pilot.priority(g, o) > 0 && (!lifeCost || g.you.life > o.def.mv + 10)).sort((a, b) => b.def.mv - a.def.mv)[0];
+        if (spell && lifeCost) { const info = g.castable(spell, 'free'); if (info) { g.note(`    pay ${spell.def.mv} life`); g.loseLife(spell.def.mv); g.cast(spell, info); return true; } }
+        const one = spell || land;
+        if (one) { one.playableUntil = g.turnSeq; one.anyMana = anyMana; return true; }
+        return false;
+      }
+      const forever = !e.duration && /for as long as (it|they) remains? exiled/i.test(at);
+      const until = forever ? Infinity : e.duration === 'until_your_next_turn' ? g.turnSeq + 1 : g.turnSeq;
+      for (const o of pool) { o.playableUntil = until; if (anyMana) o.anyMana = true; }
+      return pool.length > 0;
+    }
+    if (g.table && !ctx.announcing) {
+      const that = (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp) || g.thatOpp || null;
+      // "Look at that player's hand. You may cast a spell from among those cards without paying its mana cost."
+      if (from === 'hand' && free && /from among those cards/i.test(e.text || '') && that) {
+        const h = that.game, best = h.you.hand.filter(c => !c.def.isLand && g.pilot.priority(g, c) > 0).sort((a, b) => b.def.mv - a.def.mv)[0];
+        if (!best) return false;
+        g.note(`    ${best.def.name} from ${h.name}'s hand`);
+        const p = g.borrow(h, best, 'quiet');
+        return !!p && castFree([p], 1) > 0;
+      }
+      // "You may cast target nonland permanent card from that player's graveyard" (and its kin): pay for it now.
+      if (from === 'graveyard' && /(that player|an opponent|target opponent|target player)'?s graveyard/i.test(at)) {
+        const hs = that ? [that.game] : g.livingOpps().map(p => p.game);
+        let pickC = null, pickH = null;
+        for (const h of hs) for (const c of h.you.graveyard) {
+          if (c.def.isLand || !F.matches(h, Object.assign({}, f, { text: null }), c, null) || (/nonland permanent/i.test(at) && !c.def.isPermanent)) continue;
+          if (g.pilot.priority(g, c) > 0 && (!pickC || c.def.mv > pickC.def.mv) && (free || c.def.mv <= g.available())) { pickC = c; pickH = h; }
+        }
+        if (!pickC) return false;
+        const p = g.borrow(pickH, pickC, 'quiet');
+        if (!p) return false;
+        p.anyMana = anyMana;
+        if (free) return castFree([p], 1) > 0;
+        const info = g.castable(p, 'hand');
+        if (!info) { g.move(p, 'graveyard'); return false; }
+        g.note(`    ${pickC.def.name} from ${pickH.name}'s graveyard`);
+        g.cast(p, info);
+        return true;
+      }
+    }
+    // "You may cast target instant or sorcery card … from your graveyard without paying its mana cost. If it would go to your graveyard, exile it instead."
+    if (from === 'graveyard' && free && !ctx.announcing && !/(that player|an opponent|target opponent|target player)'?s graveyard/i.test(at)) {
+      const pw = /mana value less than or equal to (this creature'?s|its) power/i.test(at) && ctx.src ? g.chars(ctx.src).power : null;
+      const cands = g.you.graveyard.filter(o => F.matches(g, Object.assign({}, f, { text: null }), o, ctx.src) && (pw == null || o.def.mv <= pw));
+      return castFree(cands, 1, { exileAfter: /exile it instead/i.test(at) }) > 0;
+    }
+    // "You may cast your commander from the command zone without paying its mana cost." / "put a commander you own … onto the battlefield"
+    if (/commander/i.test(e.text || '') && /from the command zone/i.test(e.text || '') && !ctx.announcing) {
+      const c = g.commander;
+      if (!c || c.zone !== 'command') return false;
+      if (/onto the battlefield/i.test(e.text || '')) {
+        g.note(`    put ${c.def.name} onto the battlefield from the command zone`); g.move(c, 'battlefield');
+        if (/haste/i.test(at)) { c.sick = false; }
+        if (/return it to the command zone/i.test(at)) g.endStep.push(() => { if (c.zone === 'battlefield') { g.note(`${c.def.name} returns to the command zone`); g.move(c, 'command'); } });
+        return true;
+      }
+      if (free) { const info = g.castable(c, 'free'); if (info) { g.cast(c, info); return true; } }
+      return false;
     }
     return skip(g, ctx, 'play/cast permission: ' + (e.text || `${from || '?'} → ${to || '?'}`).slice(0, 80));
   },

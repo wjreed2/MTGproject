@@ -135,6 +135,23 @@ function classifyStatic(rec, e) {
     }
     return null;
   }
+  if (e.op === 'play_from_zone') {
+    const t = lc(e.text) || lc(a.text);
+    const typeTest = words => d => words.some(w => w === 'permanent' ? d.isPermanent : (d.types.has(w) || d.subLc.includes(w)));
+    let m;
+    if (/^you may play lands from your graveyard\.?$/.test(t)) return { kind: 'lands_from_graveyard' };
+    // "You may cast Goblin spells from the top of your library." / "…play lands and cast creature and enchantment spells from the top…"
+    if ((m = /you may (play lands and )?cast ([a-z, ]+?) spells from the top of your library/.exec(t))) {
+      const words = m[2].split(/,? and |, | or /).map(w => w.trim()).filter(Boolean);
+      return { kind: 'cast_from', zone: 'library', lands: !!m[1], test: typeTest(words) };
+    }
+    if ((m = /you may (play lands and )?cast spells from the top of your library/.exec(t))) return { kind: 'cast_from', zone: 'library', lands: !!m[1], test: () => true, life: /pay life equal to its mana value rather than/.test(lc(a.text) + ' ' + t) };
+    // "Once during each of your turns, you may cast a Dragon creature spell from your graveyard."
+    if ((m = /you may cast an? ([a-z]+)(?: (creature|permanent))? spell from your graveyard/.exec(t))) return { kind: 'cast_from', zone: 'graveyard', once: /once (during )?each/.test(lc(a.text) + ' ' + t), yourTurn: true, test: typeTest([m[1]]) };
+    // Muldrotha: a land, and one permanent spell of each permanent type, from the graveyard each turn.
+    if (/cast a permanent spell of each permanent type from your graveyard/.test(lc(a.text) + ' ' + t)) return { kind: 'cast_from', zone: 'graveyard', perType: true, yourTurn: true, lands: true, test: d => d.isPermanent };
+    if (/you may cast this card from your graveyard/.test(t) || (e.target == null && /^(graveyard|exile)$/.test(e.zone_from || '') && /this card/.test(lc(a.text)))) return { kind: 'moot' };   // read at load: def.castSelfFrom
+  }
   if (e.op === 'play_from_zone' && types.length === 1 && types[0] === 'land' && (!e.target || e.target.who == null || e.target.who === 'you')) {
     if (e.zone_from === 'graveyard') return { kind: 'lands_from_graveyard' };
     if (e.zone_from === 'library') return { kind: 'lands_from_top' };

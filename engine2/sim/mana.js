@@ -35,7 +35,9 @@ function parseProduced(mana, n, identity) {
   const count = Math.max(0, Math.floor(n == null ? 1 : n));
   const s = String(mana == null ? '' : mana).trim();
   let unitsOnce;
-  if (!s || /any|chosen|identity|that color|one color/i.test(s)) unitsOnce = [any];
+  if (/^two mana of different colou?rs$/i.test(s)) unitsOnce = [any, any];
+  else if (/^[WUBRGC](\s+and\s+[WUBRGC])+$/i.test(s)) unitsOnce = s.toUpperCase().match(/\b[WUBRGC]\b/g);
+  else if (!s || /any|chosen|identity|that color|one color/i.test(s)) unitsOnce = [any];
   else {
     const braced = (s.match(/\{([WUBRGCS])\}/gi) || []).map(t => t[1].toUpperCase());
     let letters = braced.length ? braced : (/^[WUBRGC]+$/i.test(s) ? s.toUpperCase().split('') : []);
