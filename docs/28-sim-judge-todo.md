@@ -330,3 +330,18 @@ nothing and made single turns take minutes.
   Feast and Famine made its own controller discard; Miirym copied the best Dragon out, not the one entering;
   Thought Vessel; Extravagant Replication copying a legendary; Eater of the Dead untapping with nothing to exile;
   Tireless Provisioner taking Food over Treasure.
+
+Combat and timing, after the fifth round (each against the pilot without the rule):
+
+- The stay-home guard now asks who can block what. It used to count heads: every creature kept home was assumed to
+  stop the opponent's biggest attacker, so a ground 7/7 stayed back against a sky full of Drakes, and a player
+  already dead on board never raced. Now an attacker is only pulled back if its staying home lowers the worst
+  swing back. 50.5% over 1,600 games.
+- A mana creature or a creature with abilities is not swarm fodder (Fyndhorn Elves into a 3/3, Baral into a
+  deathtouch blocker); tokens and plain bodies are. 50.9% over 1,600.
+- An attacker nobody on that side can block may be sent at an opponent's planeswalker instead of another
+  player's face. 49.9% over 1,920 — no win-rate effect; it is here because five rounds of notes asked for it.
+- The pilot asks the rules whether a land would enter tapped (Temples, tri-lands and check lands were invisible
+  to the old text check); Lotus Field is not one of the first three lands; a fog or a flash creature whose
+  enters-effect needs a spell on the stack is not cast in its own main phase; Whitemane Lion is not cast just to
+  return itself. Together 50.7% over 1,920.

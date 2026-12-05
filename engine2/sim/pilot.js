@@ -397,6 +397,15 @@ function makePilot(options) {
       if (toll && toll.theirs >= 2 * toll.mine + 9) return 97;
     }
     if (g.table && (counterEffect(d) || protection(d) || phasesAll(d))) return -1;               // held for an opponent's turn
+    if (ex('timing') && g.table) {
+      const selfEtb = d.isPermanent ? d.triggers.filter(r => r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !(r.a.trigger.subject.types || []).length).flatMap(r => r.a.effects || []) : [];
+      // A flash creature whose enters-effect needs a spell on the stack (Dualcaster Mage, Frilled Mystic) is not a main-phase body until late.
+      if (d.keywords.has('flash') && selfEtb.some(e => e.op === 'counter_spell' || e.op === 'copy_spell')) return landsInPlay(g) >= 7 && g.you.hand.length <= 2 ? 3 : -1;
+      // A fog in our own main phase prevents nothing.
+      if (!d.isPermanent && /prevent all combat damage that would be dealt/i.test(d.text || '')) return -1;
+      // "When this enters, return a creature you control to its owner's hand" with nothing else out only returns itself (Whitemane Lion).
+      if (selfEtb.some(e => e.op === 'bounce' && e.target && e.target.object && e.target.object.controller === 'you' && !/\bmay\b/i.test(e.text || '')) && !g.bf.some(o => g.isCreature(o))) return 0;
+    }
     // Kalamax copies the first instant each turn only while tapped: instants wait until it has attacked.
     if (g.table && g.phase === 'main1' && d.types.has('instant') && g.bf.some(o => !o.tapped && !o.sick && g.isCreature(o) && o.def.triggers.some(r => /your first instant spell each turn, if [^.]* is tapped/i.test(r.a.text || '')))) return -1;
     // A pump spell with a "copy it for each other creature" host out (Zada): cast it on the host before combat.
@@ -481,8 +490,10 @@ function makePilot(options) {
     // Which land? The one that lets us cast the best card this turn; failing that, the one that fixes the
     // colours the hand is short of; a tapped land on a turn with nothing to cast, an untapped one otherwise.
     const avail = g.available();
-    const tapped = o => o.def.restrictions.some(r => r.kind === 'enters_tapped' && !/you may pay \d+ life|reveal an?/i.test(r.text || ''))
+    const tapped0 = o => o.def.restrictions.some(r => r.kind === 'enters_tapped' && !/you may pay \d+ life|reveal an?/i.test(r.text || ''))
       || /onto the battlefield tapped|enters tapped\.?$/i.test(o.def.isLand && !o.def.manaAbilities.length && !o.def.intrinsicMana.length ? (o.def.text || '') : '');
+    // Ask the rules whether it would enter tapped right now (a check land with its land out, a Temple, a tri-land).
+    const tapped = o => (ex('land') && o.def.isLand ? g._entersTapped(o, true) : tapped0(o));
     const colourSet = o => {
       const d = o.def, raw = d.intrinsicMana.concat(d.manaAbilities.map(r => JSON.stringify(r.a.effects || []))).join(' ');
       // A land with no mana ability of its own that searches for one (fetch lands, Evolving Wilds) finds what is needed.
@@ -506,6 +517,7 @@ function makePilot(options) {
       return { now, fixes, up, n: colourSet(o).size };
     };
     // A bounce land with no other land out only returns itself: play something else first.
+    if (landsInPlay(g) < 3) { const rest = lands.filter(o => !/when this land enters, sacrifice (two|three) lands/i.test(o.def.text || '')); if (rest.length) lands = rest; else if (lands.every(o => o.zone === 'hand')) return false; }
     if (landsInPlay(g) === 0) { const rest = lands.filter(o => !/return a land you control to its owner'?s hand/i.test(o.def.text || '')); if (rest.length) lands = rest; else if (lands.every(o => o.zone === 'hand')) return false; }
     const scored = new Map(lands.map(o => [o, ex('land') ? landScore(o) : { now: 0, fixes: 0, up: tapped(o) ? 0 : 1, n: colourSet(o).size }]));
     const anyNow = [...scored.values()].some(v => v.now > 0);
@@ -647,7 +659,8 @@ function makePilot(options) {
     }
     return out;
   }
-  const hasTapAbility = (g, o) => o.def.activated.some(r => r.a.cost && r.a.cost.tap && effects.estimate(g, r.a.effects, { src: o }) > 0);
+  const hasTapAbility = (g, o) => o.def.activated.some(r => r.a.cost && r.a.cost.tap && effects.estimate(g, r.a.effects, { src: o }) > 0)
+    || (ex('swarm') && o.def.manaAbilities.some(r => r.a.cost && r.a.cost.tap));
   const canAttack = (g, o) => !o.tapped && (!o.sick || g.hasKw(o, 'haste')) && !g.hasKw(o, 'defender') && !o.def.cantAttack && !o.pacified;
 
   // Planeswalkers: the most useful loyalty ability that does not throw the walker away for little.
@@ -781,7 +794,8 @@ function makePilot(options) {
           && bl.map(b => Math.max(0, p.game.chars(b).power)).sort((x, y) => y - x).slice(0, 2).reduce((n, v) => n + v, 0) >= A.toughness - a.damage;
         // A swarm: the defender has far fewer blockers than we have attackers, so most of it gets through.
         // A real card that a blocker eats for free stays out of it; tokens and small creatures are the swarm.
-        const fodder = a.isToken || a.def.mv <= 2 || !freeKill.length;
+        const plain = a.isToken || !(a.def.triggers.length || a.def.activated.length || a.def.manaAbilities.length || a.def.statics.length);
+        const fodder = plain || !freeKill.length;
         const wide = ex('wide') && !a.isCommander && (fodder || !ex('swarm')) && pool.length >= bl.length + 2 && through(p, pool).n >= Math.max(3, Math.min(6, p.life / 6));
         let score;
         if (!bl.length) score = 30;
@@ -812,23 +826,45 @@ function makePilot(options) {
     g._pulled = 0;
     const idle = g.bf.filter(o => g.isCreature(o) && !o.tapped && !plan.has(o) && !cand.some(c => c.a === o)).length;
     const homeCount = () => idle + [...plan.keys()].filter(stays).length + cand.filter(c => stays(c.a)).length;
-    if (ex('crack') && survivors.length && dead(homeCount()) && !dead(homeCount() + cand.filter(c => !stays(c.a)).length)) {
-      // Pull back the least useful attackers until the table cannot kill us; racing is only right when blocking would not save us anyway.
-      const back = cand.filter(c => !stays(c.a)).sort((x, y) => x.score - y.score || dmg(x.a) - dmg(y.a));
-      g._pulled = 0;
-      while (back.length && dead(homeCount())) { const c = back.shift(); cand.splice(cand.indexOf(c), 1); g._pulled++; }
-    }
-    if (ex('guard2') && survivors.length) {
-      // Short of dead but close: with an opponent able to take most of our life, attackers that are not simply
-      // getting through stay home as blockers. And when we are dead on board either way, only free damage goes.
-      const soft = home => swings.some(ps => ps.slice(home).reduce((n, v) => n + v, 0) * 1.5 >= g.you.life);
-      const weak = () => cand.filter(c => !stays(c.a) && c.score < 25 && !(c.a.isCommander && c.score >= 40)).sort((x, y) => x.score - y.score || dmg(x.a) - dmg(y.a));
-      for (let w = weak(); w.length && soft(homeCount()); w = weak()) { cand.splice(cand.indexOf(w[0]), 1); g._pulled++; }
-      if (ex('hold')) {
-        // Nearly dead on the swing back even so: free damage stays home too, unless the attack is winning the race.
-        const near = home => swings.some(ps => ps.slice(home).reduce((n, v) => n + v, 0) * 1.2 >= g.you.life);
-        const rest = () => cand.filter(c => !stays(c.a) && !(c.a.isCommander && c.score >= 40) && c.p.life > total).sort((x, y) => x.score - y.score || dmg(x.a) - dmg(y.a));
-        for (let w = rest(); w.length && near(homeCount()); w = rest()) { cand.splice(cand.indexOf(w[0]), 1); g._pulled++; }
+    const crowd = g.bf.length + survivors.reduce((n, p) => n + p.game.bf.length, 0);
+    if (ex('evasion') && survivors.length && crowd <= 160) {
+      // Who can block what: a ground creature kept home does nothing against fliers, so it is not kept home for them.
+      const pw = (p, o) => { const c = p.game.chars(o); return Math.max(0, c.power) * (c.keywords.has('double strike') ? 2 : 1); };
+      const theirs = new Map(survivors.map(p => [p, p.game.bf.filter(o => p.game.isCreature(o) && !p.game.hasKw(o, 'defender') && !o.def.cantAttack && pw(p, o) > 0).sort((x, y) => pw(p, y) - pw(p, x))]));
+      const swing = (p, home) => { const free = home.slice(); let n = 0; for (const a of theirs.get(p)) { const k = free.findIndex(b => T.canBlock(g, b, p.game, a)); if (k >= 0) free.splice(k, 1); else n += pw(p, a); } return n; };
+      const worst = home => Math.max(0, ...survivors.map(p => swing(p, home)));
+      const homeList = () => g.bf.filter(o => g.isCreature(o) && !o.tapped && (stays(o) || (!plan.has(o) && !cand.some(c => c.a === o))));
+      // Pull back, least useful first, only attackers whose staying home actually lowers the worst swing back.
+      const pull = (factor, list) => {
+        for (const c of list()) {
+          const home = homeList(), now = worst(home);
+          if (now * factor < g.you.life) break;
+          if (worst(home.concat([c.a])) < now) { cand.splice(cand.indexOf(c), 1); g._pulled++; }
+        }
+      };
+      const byUse = f => () => cand.filter(c => !stays(c.a) && f(c)).sort((x, y) => x.score - y.score || dmg(x.a) - dmg(y.a));
+      if (ex('crack') && worst(homeList()) * P.guard >= g.you.life && worst(homeList().concat(cand.filter(c => !stays(c.a)).map(c => c.a))) * P.guard < g.you.life) pull(P.guard, byUse(() => true));
+      if (ex('guard2')) pull(1.5, byUse(c => c.score < 25 && !(c.a.isCommander && c.score >= 40)));
+      if (ex('hold')) pull(1.2, byUse(c => !(c.a.isCommander && c.score >= 40) && c.p.life > total));
+    } else {
+      if (ex('crack') && survivors.length && dead(homeCount()) && !dead(homeCount() + cand.filter(c => !stays(c.a)).length)) {
+        // Pull back the least useful attackers until the table cannot kill us; racing is only right when blocking would not save us anyway.
+        const back = cand.filter(c => !stays(c.a)).sort((x, y) => x.score - y.score || dmg(x.a) - dmg(y.a));
+        g._pulled = 0;
+        while (back.length && dead(homeCount())) { const c = back.shift(); cand.splice(cand.indexOf(c), 1); g._pulled++; }
+      }
+      if (ex('guard2') && survivors.length) {
+        // Short of dead but close: with an opponent able to take most of our life, attackers that are not simply
+        // getting through stay home as blockers. And when we are dead on board either way, only free damage goes.
+        const soft = home => swings.some(ps => ps.slice(home).reduce((n, v) => n + v, 0) * 1.5 >= g.you.life);
+        const weak = () => cand.filter(c => !stays(c.a) && c.score < 25 && !(c.a.isCommander && c.score >= 40)).sort((x, y) => x.score - y.score || dmg(x.a) - dmg(y.a));
+        for (let w = weak(); w.length && soft(homeCount()); w = weak()) { cand.splice(cand.indexOf(w[0]), 1); g._pulled++; }
+        if (ex('hold')) {
+          // Nearly dead on the swing back even so: free damage stays home too, unless the attack is winning the race.
+          const near = home => swings.some(ps => ps.slice(home).reduce((n, v) => n + v, 0) * 1.2 >= g.you.life);
+          const rest = () => cand.filter(c => !stays(c.a) && !(c.a.isCommander && c.score >= 40) && c.p.life > total).sort((x, y) => x.score - y.score || dmg(x.a) - dmg(y.a));
+          for (let w = rest(); w.length && near(homeCount()); w = rest()) { cand.splice(cand.indexOf(w[0]), 1); g._pulled++; }
+        }
       }
     }
     if (process.env.DEBUG_ATTACK) g.note(`    [attack] able ${all.length} · kill-set ${plan.size} · candidates ${cand.length} · home ${all.length - plan.size - cand.length} · pulledBack ${g._pulled || 0} · life ${g.you.life} · opp blockers ${opps.map(p => blockersOf.get(p).length).join('/')} · opp power ${swings.map(ps => ps.reduce((n, v) => n + v, 0)).join('/')}`);
@@ -839,12 +875,16 @@ function makePilot(options) {
     if (ex('walker')) for (const p of survivors) {
       const walkers = p.game.bf.filter(o => o.def.isPlaneswalker && o.counters && o.counters.loyalty > 0).sort((x, y) => x.counters.loyalty - y.counters.loyalty);
       if (!walkers.length) continue;
-      const mine = cand.filter(c => c.p === p && !c.a.isCommander).sort((x, y) => dmg(x.a) - dmg(y.a));
+      // …and attackers headed at someone else's face, when this player has nothing that can block them and that
+      // other player is not about to die: a planeswalker left alone wins the game by itself.
+      const spare = ex('walker2') ? cand.filter(c => c.p !== p && !c.a.isCommander && !g.walkerPlan.has(c.a) && c.p.life > total * 2
+        && !blockersOf.get(p).some(b => T.canBlock(p.game, b, g, c.a)) && taxOf.get(p) <= taxOf.get(c.p)) : [];
+      const mine = cand.filter(c => c.p === p && !c.a.isCommander).concat(spare).sort((x, y) => (x.p === p ? 0 : 1) - (y.p === p ? 0 : 1) || dmg(x.a) - dmg(y.a));
       for (const w of walkers) {
         let need = w.counters.loyalty; const use = [];
         for (const c of mine) { if (need <= 0) break; use.push(c); need -= dmg(c.a); }
         if (need > 0) continue;
-        for (const c of use) { g.walkerPlan.set(c.a, w); mine.splice(mine.indexOf(c), 1); }
+        for (const c of use) { g.walkerPlan.set(c.a, w); if (c.p !== p) { c.p = p; plan.set(c.a, p); } mine.splice(mine.indexOf(c), 1); }
       }
     }
     return all.filter(a => plan.has(a));

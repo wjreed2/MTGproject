@@ -414,9 +414,12 @@ class Game {
     if (d.isLand) this.emit('landfall', { obj });
     if (obj.isToken) { this.tokensThisTurn++; for (const sub of d.subLc) this.knownSubs.add(sub); this.emit('token_created', { obj }); }
   }
-  _entersTapped(obj) {
+  /** Does this permanent enter tapped? `dry`: only predict (the pilot choosing a land) — pay nothing, log nothing. */
+  _entersTapped(obj, dry) {
     const texts = obj.def.restrictions.filter(r => r.kind === 'enters_tapped').map(r => r.text);
     if (!texts.length) for (const rec of obj.def.replacements) if (/enters? (the battlefield )?tapped/i.test(rec.a.text || '')) texts.push(rec.a.text);
+    // The sentence is sometimes filed as a static ability (Rupture Spire).
+    if (!texts.length) for (const rec of obj.def.statics) if (/^(this \w+|it) enters? (the battlefield )?tapped/i.test(String(rec.a.text || '').trim())) texts.push(rec.a.text);
     if (texts.length && obj.def.isLand && this.rules().landsUntapped) return false;
     for (const text of texts) {
       const t = text.toLowerCase();
@@ -425,7 +428,7 @@ class Game {
       if (rv) { const subs = rv.slice(1).filter(Boolean); if (this.you.hand.some(o => o !== obj && subs.some(sb => o.def.subLc.includes(sb)))) continue; return true; }
       // Shock lands: pay the life while it is cheap.
       const pay = /you may pay (\d+) life/.exec(t);
-      if (pay) { if (this.you.life > 10 + (+pay[1]) && this.payForUntapped !== false) { this.you.life -= +pay[1]; continue; } return true; }
+      if (pay) { if (this.you.life > 10 + (+pay[1]) && this.payForUntapped !== false) { if (!dry) this.you.life -= +pay[1]; continue; } return true; }
       if (/unless you have two or more opponents/.test(t)) { if (this.livingOpps().length >= 2) continue; return true; }
       let m = /unless you control (?:an? |two or more |three or more )?(?:other )?([a-z]+)/.exec(t);
       if (m) {
@@ -439,7 +442,7 @@ class Game {
       if (m) { const n = { two: 2, three: 3, four: 4 }[m[1]]; if (this.bf.filter(o => o !== obj && o.def.isLand).length >= n) return true; continue; }
       m = /unless you control (two|three) or fewer other lands/.exec(t);
       if (m) { const n = { two: 2, three: 3 }[m[1]]; if (this.bf.filter(o => o !== obj && o.def.isLand).length <= n) continue; return true; }
-      if (/unless|you may|if /.test(t)) { this.skip(obj.def.name, 'conditional enters-tapped (assumed tapped): ' + text.slice(0, 70)); return true; }
+      if (/unless|you may|if /.test(t)) { if (!dry) this.skip(obj.def.name, 'conditional enters-tapped (assumed tapped): ' + text.slice(0, 70)); return true; }
       return true;
     }
     return false;
