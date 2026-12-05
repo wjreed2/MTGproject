@@ -461,5 +461,7 @@ What they showed, all fixed:
 
 - Vren's Rat tokens were 1/1 for ever: "this token gets +1/+1 for each other Rat you control" was unread.
   6% to 27.5% over 240 games.
+- Call the Spirit Dragons won the game with fewer than five Dragons (the judge had flagged it; a Wilhelt game
+  ended on turn 6 to it). It now needs a different Dragon for each colour. The Ur-Dragon: 50% to 45%.
 
 Still weak: Wilhelt (about 12%).

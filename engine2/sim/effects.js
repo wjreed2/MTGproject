@@ -1453,6 +1453,23 @@ function run(g, list, ctx) {
       if (c) { g.note(`    ${h.name} puts ${c.def.name} onto the battlefield`); h.move(c, 'battlefield'); h.flush(); }
       ctx.prevDid = !!c; any = any || !!c; continue;
     }
+    // "For each color, put a +1/+1 counter on a Dragon you control of that color. If you put counters on five Dragons this way, you win" (Call the Spirit Dragons).
+    if (e.op === 'repeat_for_each' && /for each color, put a \+1\/\+1 counter on an? (\w+) you control of that color/i.test(e.text || '')) {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const sub = /on an? (\w+) you control of that color/i.exec(e.text)[1].toLowerCase();
+      const pool = g.bf.filter(o => g.isCreature(o) && o.def.subLc.includes(sub));
+      const used = new Set();
+      // One Dragon per colour, a different one each time where there is a choice: single-coloured ones are placed first.
+      for (const col of ['W', 'U', 'B', 'R', 'G'].sort((a, b) => pool.filter(o => (o.def.colors || []).includes(a)).length - pool.filter(o => (o.def.colors || []).includes(b)).length)) {
+        const o = pool.filter(x => (x.def.colors || []).includes(col) && !used.has(x)).sort((a, b) => (a.def.colors || []).length - (b.def.colors || []).length)[0]
+          || pool.find(x => (x.def.colors || []).includes(col));
+        if (o) { g.addCounter(o, '+1/+1', 1); used.add(o); }
+      }
+      ctx.countedThisWay = used.size;
+      if (used.size) g.note(`    +1/+1 counter on ${used.size} ${sub}${used.size > 1 ? 's' : ''}`);
+      ctx.prevDid = used.size > 0; any = any || used.size > 0; continue;
+    }
+    if (e.op === 'branch' && e.condition && /^if you put \+1\/\+1 counters on five \w+ this way$/i.test(String(e.condition.text || '').trim()) && (ctx.countedThisWay || 0) < 5) { ctx.prevDid = false; continue; }
     // "For each creature exiled this way, its controller creates a 2/2 Boar" (Curse of the Swine).
     if (e.op === 'repeat_for_each' && /for each (creature|permanent) (exiled|destroyed) this way, its controller creates/i.test(e.text || '') && e.sub && e.sub[0] && e.sub[0].op === 'create_token') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
