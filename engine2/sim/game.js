@@ -81,7 +81,7 @@ class Game {
     s.add(reason);
   }
   /** Is this ability switched on? (Class enchantments gate abilities behind their level.) */
-  active(obj, rec) { return !rec.minLevel || (obj.level || 1) >= rec.minLevel; }
+  active(obj, rec) { return !obj.neutered && (!rec.minLevel || (obj.level || 1) >= rec.minLevel); }
   shuffle(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); const t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; }
 
   // ── characteristics (continuous effects) ──────────────────────────────────
@@ -150,6 +150,8 @@ class Game {
     if (ch) return ch;
     const d = obj.def;
     ch = { power: d.basePower || 0, toughness: d.baseToughness || 0, keywords: new Set(d.keywords.keys()) };
+    // "Loses all abilities" (and, with it, "is a 3/3"): an Aura an opponent put on it.
+    if (obj.neutered) { ch.keywords = new Set(); if (obj.neutered.p != null) { ch.power = obj.neutered.p; ch.toughness = obj.neutered.t; } }
     c.chars.set(obj.id, ch);                                   // set early: guards recursion from count-based statics
     if (obj.zone !== 'battlefield') return ch;
     // A token whose size is "the number of Spirits you control".
@@ -212,7 +214,6 @@ class Game {
       this.skip(name, 'keyword: ' + k);
     }
     if (d.otherFaces.length && !d.backDef && !d.prepDef) this.skip(name, 'other face not played (' + d.layout + ')');
-    if (d.subtypes.includes('Saga')) this.skip(name, 'saga chapters');
     if (d.isVehicle && !d.crew) this.skip(name, 'vehicle with no readable crew cost (never crewed)');
     for (const rec of d.replacements) if (!this._simpleReplacement(rec) && !R.classifyReplacement(rec) && !(d.isLand && /enters? (the battlefield )?tapped/i.test(rec.a.text || ''))) this.skip(d.name, 'replacement effect: ' + (rec.a.text || '').slice(0, 80));
     for (const r of d.restrictions) if (r.kind === 'cast_only_if') this.skip(d.name, 'cast restriction: ' + r.text);
@@ -309,6 +310,18 @@ class Game {
     opts = opts || {};
     const from = obj.zone;
     if (from === to && to !== 'library') return true;
+    if (from === 'exile') obj.onAdventure = false;
+    // Something taken from another player: when it leaves the battlefield, the card goes to its owner's zone.
+    if (obj.stolen && from === 'battlefield' && to !== 'battlefield') {
+      const { from: h, card } = obj.stolen;
+      this._remove(obj); obj.zone = 'gone'; obj.stolen = null;
+      for (const o of this.bf) if (o.attachedTo === obj) o.attachedTo = null;
+      if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj });
+      if (!h.eliminated && !card.isToken) { card.zone = 'limbo'; h.move(card, to, opts); }
+      this.dirty();
+      return false;
+    }
+    if (obj.pacifies && from === 'battlefield') { const h = obj.pacifies; if (h.pacified === obj) h.pacified = null; if (h.neutered && h.neutered.aura === obj) h.neutered = null; if (h.home) h.home.dirty(); obj.pacifies = null; }
     // The commander goes back to the command zone instead of a graveyard / exile / hand / library.
     if (obj.isCommander && from !== 'command' && to !== 'battlefield' && to !== 'stack' && to !== 'command') to = 'command';
     if (obj.unearthed && from === 'battlefield' && to !== 'battlefield') { obj.unearthed = false; if (to !== 'exile') to = 'exile'; }
@@ -327,7 +340,7 @@ class Game {
       if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
       for (const o of this.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; o.lastHostKey = this.turnKey; }
       if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }       // a double-faced card is its front face everywhere else
-      obj.level = 0; obj.wasCast = false; obj.crewedKey = null;
+      obj.level = 0; obj.wasCast = false; obj.crewedKey = null; obj.unlocked = false;
       if (wasCreature && to === 'graveyard') this.diedThisTurn++;
       obj.attachedTo = null; obj.tapped = false; obj.damage = 0; obj.mods = null; obj.counters = null; obj.attacking = false; obj.sick = false; obj.used = null;
       if (this.combat) { const i = this.combat.attackers.indexOf(obj); if (i >= 0) this.combat.attackers.splice(i, 1); }
@@ -379,6 +392,7 @@ class Game {
     this.audit(obj);
     if (this.bf.length > MAX_PERMANENTS) this.skip(d.name, 'permanent cap reached');
     this.emit('etb', { obj });
+    if (d.subtypes.includes('Saga')) this._lore(obj);
     if (d.isLand) this.emit('landfall', { obj });
     if (obj.isToken) { this.tokensThisTurn++; for (const sub of d.subLc) this.knownSubs.add(sub); this.emit('token_created', { obj }); }
   }
@@ -555,7 +569,8 @@ class Game {
         if (!o.def.isLegendary || o.isToken && !o.def.isLegendary) continue;
         if (seen.has(o.def.name)) { this.move(o, 'graveyard'); changed = true; } else seen.set(o.def.name, o);
       }
-      for (const o of this.bf.slice()) if (o.def.isAura && !o.attachedTo && o.def.auraNeedsHost) { this.move(o, 'graveyard'); changed = true; }
+      for (const o of this.bf.slice()) if (o.def.isAura && !o.attachedTo && o.def.auraNeedsHost && !(o.pacifies && o.pacifies.zone === 'battlefield')) { this.move(o, 'graveyard'); changed = true; }
+      for (const o of this.bf.slice()) if (o.pacifies && o.pacifies.zone !== 'battlefield' && o.zone === 'battlefield') { this.move(o, 'graveyard'); changed = true; }
       for (const o of this.bf.slice()) if (o.def.isPlaneswalker && o.counters && o.counters.loyalty != null && o.counters.loyalty <= 0) { this.note(`    ${o.def.name} has no loyalty left`); this.move(o, 'graveyard'); changed = true; }
       if (!changed) break;
     }
@@ -701,7 +716,7 @@ class Game {
         const input = mc ? mc.generic : 0, inputPips = mc ? mc.pips : [];
         if (cost.life && this.you.life <= 12 + cost.life) continue;
         const sac = cost.sacrifice;
-        if (sac && (sac.types || sac.sub) && !/^this\b/i.test(sac.text || '') && !/\bsacrifice this\b/i.test(rec.a.text || '')) { this.skip(d.name, 'sacrifice-for-mana outlet (unused)'); continue; }
+        if (sac && (sac.types || sac.sub) && !/^this\b/i.test(sac.text || '') && !/\bsacrifice this\b/i.test(rec.a.text || '')) continue;   // a sacrifice outlet: used through sacOutlets(), not as a plain mana source
         if (!cost.tap && !sac) { if (!d.isLand) { this.skip(d.name, 'mana ability with no tap cost (unused)'); continue; } }
         if (!this.canTapForCost(obj)) continue;
         if (rec.hostLand && !this.bf.some(o => o.def.isLand && (rec.hostLand === 'land' || o.def.subLc.includes(rec.hostLand)))) continue;
@@ -924,7 +939,20 @@ class Game {
       if (info.mode === 'evoke') this.sacrifice(obj);
       else if (info.mode === 'dash') { obj.sick = false; this.endStep.push(() => { if (obj.zone === 'battlefield') { this.note(`${d.name} returns to hand (dash)`); this.move(obj, 'hand'); } }); }
       else if (info.mode === 'blitz') { obj.sick = false; this.endStep.push(() => { if (obj.zone === 'battlefield') { this.sacrifice(obj); this.draw(1); } }); }
-      if (d.isAura) { const host = this.pilot.chooseAuraHost(this, obj); if (host) obj.attachedTo = host; }
+      if (d.isAura) {
+        const host = this.pilot.chooseAuraHost(this, obj);
+        if (host && host.home && host.home !== this) {
+          // An Aura that shuts an opponent's creature down (Pacifism): it sits here, the creature can no longer attack or block.
+          const tx = d.text || '', pt = /\b(\d+)\/(\d+)\b/.exec(tx);
+          const still = /can'?t attack|can'?t block|doesn'?t untap/i.test(tx), blank = /loses all abilities/i.test(tx);
+          obj.pacifies = host;
+          if (still) host.pacified = obj;
+          if (blank) host.neutered = { aura: obj, p: pt ? +pt[1] : null, t: pt ? +pt[2] : null };
+          if (!still && !blank) host.pacified = obj;
+          host.home.dirty();
+          this.note(`    ${d.name} enchants ${host.home.name}'s ${host.def.name}: ${[still ? 'it can no longer attack or block' : '', blank ? 'it loses all abilities' + (pt ? ' and is ' + pt[0] : '') : ''].filter(Boolean).join('; ') || 'it can no longer attack or block'}`);
+        } else if (host) obj.attachedTo = host;
+      }
     } else {
       // Storm: once more for each spell cast before it this turn.
       const times = d.keywords.has('storm') ? this.you.spellsThisTurn : 1;
@@ -932,10 +960,12 @@ class Game {
       if (fizzled) this.note(`    ${d.name} fizzles (no legal target)`);
       else for (let i = 0; i < times && !this.over; i++) for (const rec of d.statics) effects.run(this, rec.a.effects, i ? { src: obj, x: info.x, spell: true } : ctx);
       if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
+      // An adventure that resolved: the card waits in exile, and its creature half may be cast from there.
+      if (info.mode === 'back' && obj.def.layout === 'adventure' && obj.zone === 'stack' && !fizzled) { this.note(`    ${obj.def.name} goes on an adventure (castable from exile)`); this.move(obj, 'exile'); obj.onAdventure = true; }
       // Paradigm: exile it; from the next turn on, a free copy at the start of each first main phase.
       const paradigm = d.keywords.has('paradigm') && !fizzled;
       if (paradigm) { this.paradigms = this.paradigms || new Map(); if (!this.paradigms.has(d.name)) this.paradigms.set(d.name, { obj, from: this.turnSeq }); }
-      if (obj.zone === 'stack') this.move(obj, paradigm || info.mode === 'flashback' || info.mode === 'exile' || ctx.selfExile ? 'exile' : 'graveyard');
+      if (obj.zone === 'stack') this.move(obj, paradigm || info.mode === 'flashback' || info.mode === 'exile' || info.exileAfter || ctx.selfExile ? 'exile' : 'graveyard');
     }
   }
   /** A prepared creature casts a copy of the spell it carries, and stops being prepared. */
@@ -1011,6 +1041,116 @@ class Game {
     if (rec.levelUp) { obj.level = rec.levelUp; this.dirty(); }
     else this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, activated: true, abilityText: a.text || '' });
     this.flush();
+  }
+
+  /** One permanent phases out: treated as though it does not exist until this player's next untap step. No leaves- or enters-triggers. */
+  phaseOut(o, quiet) {
+    if (o.zone !== 'battlefield' || o.home !== this) return false;
+    if (!quiet) this.note(`    ${o.def.name} phases out`);
+    this._remove(o); o.zone = 'phased'; (this.phased = this.phased || []).push(o);
+    if (this.combat && this.combat.attackers) this.combat.attackers = this.combat.attackers.filter(x => x !== o);
+    this.dirty(); if (this.table) this.table.crossDirty = true;
+    return true;
+  }
+
+  // ── control changes ───────────────────────────────────────────────────────
+  /** Take another player's permanent. It joins this battlefield as it is (no enters-triggers); `temp` gives it back at end of turn. */
+  takeControl(o, opts) {
+    const h = o.home;
+    if (!h || h === this || o.zone !== 'battlefield' || o.stolen) return null;
+    this.note(`    gain control of ${h.name}'s ${o.def.name}${opts.temp ? ' until end of turn' : ''}`);
+    h._remove(o); o.zone = 'limbo';
+    for (const x of h.bf) if (x.attachedTo === o) x.attachedTo = null;
+    h.dirty();
+    const n = this.newObj(o.def, 'gone');
+    n.stolen = { from: h, card: o }; n.isToken = o.isToken; n.counters = o.counters ? Object.assign({}, o.counters) : null;
+    n.damage = o.damage; n.tapped = opts.untap ? false : o.tapped; n.sick = !opts.haste; n.enteredTurn = this.turn;
+    if (opts.haste) n.mods = (n.mods || []).concat({ kw: 'haste', until: 'eot' });
+    n.zone = 'battlefield'; this.you.battlefield.push(n); this.dirty();
+    if (this.table) this.table.crossDirty = true;
+    if (opts.temp) this.endStep.push(() => {
+      if (n.zone !== 'battlefield' || !n.stolen) return;
+      this._remove(n); n.zone = 'gone'; n.stolen = null; this.dirty();
+      if (!h.eliminated) { o.zone = 'battlefield'; o.tapped = n.tapped; o.damage = 0; h.you.battlefield.push(o); h.dirty(); this.note(`${o.def.name} goes back to ${h.name}`); }
+    });
+    return n;
+  }
+
+  // ── Rooms ─────────────────────────────────────────────────────────────────
+  /** Locked doors that could be unlocked now (sorcery speed, for the locked half's mana cost). */
+  unlockOptions() {
+    const out = [];
+    for (const obj of this.bf) {
+      if (!obj.def.isRoom || obj.unlocked) continue;
+      const locked = obj.frontDef ? obj.frontDef : obj.def.backDef;
+      if (!locked) continue;
+      const plan = this.planPay(locked.cost);
+      if (plan) out.push({ obj, locked, plan });
+    }
+    return out;
+  }
+  unlock(o) {
+    const { obj, locked } = o, front = obj.frontDef || obj.def;
+    this.note(`unlock ${locked.name} (${front.name})`);
+    this.pay(o.plan); this.turnMana += locked.cost.generic + locked.cost.pips.length;
+    obj.frontDef = front; obj.def = front.bothDef; obj.unlocked = true; this.dirty();
+    // "When you unlock this door": the newly opened half's own enters-triggers.
+    for (const rec of obj.def.triggers) {
+      const tr = rec.a.trigger;
+      if (tr.event === 'etb' && tr.subject && tr.subject.or_self && locked.triggers.some(r => r.a.text === rec.a.text)) this._ability(obj, locked.name, rec.a.effects, { src: obj, abilityText: rec.a.text || '' });
+    }
+    this.flush();
+  }
+
+  // ── sagas ─────────────────────────────────────────────────────────────────
+  /** A lore counter goes on a Saga (as it enters, and after its controller's draw step); the chapter it reaches triggers. */
+  _lore(obj) {
+    if (obj.zone !== 'battlefield' || this.over) return;
+    const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+    const chapters = obj.def.triggers.filter(r => r.a.trigger.event === 'saga_chapter').map(r => ({ r, at: String((r.a.trigger.condition || {}).text || '').split(/[^IV]+/).map(x => ROMAN.indexOf(x)).filter(x => x > 0) }));
+    if (!chapters.length) return;
+    const cs = obj.counters = obj.counters || {};
+    const n = cs.lore = (cs.lore || 0) + 1; this.dirty();
+    const last = Math.max(...chapters.flatMap(c => c.at));
+    for (const c of chapters) if (c.at.includes(n)) {
+      this.note(`${obj.def.name} — chapter ${ROMAN[n]}`);
+      this._ability(obj, obj.def.name, c.r.a.effects, { src: obj, abilityText: c.r.a.text || '' });
+    }
+    this.flush();
+    // Sacrificed once the last chapter has left the stack (here: by the end of the turn at the latest).
+    if (n >= last) this.endStep.push(() => { if (obj.zone === 'battlefield' && (obj.counters || {}).lore >= last) { this.note(`${obj.def.name} is sacrificed (last chapter)`); this.sacrifice(obj); } });
+  }
+
+  // ── sacrifice outlets ─────────────────────────────────────────────────────
+  /** Abilities, mana or not, whose cost is sacrificing a creature other than the source ("Sacrifice a creature: add {C}{C}"). */
+  sacOutlets() {
+    const out = [];
+    for (const obj of this.bf) for (const rec of obj.def.manaAbilities.concat(obj.def.activated)) {
+      const c = rec.a.cost || {}, f = c.sacrifice;
+      if (!f || c.other || c.discard || c.remove_counter || c.untap_symbol || c.life || !this.active(obj, rec)) continue;
+      if ((f.or_self || /^this\b/i.test(f.text || '')) && ((!f.types && !f.sub) || /\bsacrifice this\b/i.test(rec.a.text || ''))) continue;
+      const types = (f.types || []).map(t => String(t).toLowerCase());
+      if (types.length && !types.includes('creature') && !types.includes('permanent')) continue;
+      if (c.tap && !this.canTapForCost(obj)) continue;
+      const cost = parseCost(c.mana);
+      if (cost.x) continue;
+      out.push({ obj, rec, cost, mana: obj.def.manaAbilities.includes(rec), filter: f });
+    }
+    return out;
+  }
+  useSacOutlet(o, fodder) {
+    const { obj, rec } = o, c = rec.a.cost || {};
+    if (fodder.zone !== 'battlefield' || obj.zone !== 'battlefield' || !F.matches(this, Object.assign({}, o.filter, { controller: null }), fodder, obj)) return false;
+    const plan = o.cost.mv ? this.planPay(o.cost) : null;
+    if (o.cost.mv && !plan) return false;
+    this.note(`activate ${obj.def.name}, sacrificing ${fodder.def.name}: ${(rec.a.text || '').slice(0, 70)}`);
+    if (plan) { this.pay(plan); this.turnMana += o.cost.generic + o.cost.pips.length; }
+    if (c.tap) { obj.tapped = true; this.dirty(); }
+    this.sacrifice(fodder);
+    if (o.mana) require('./effects').run(this, rec.a.effects, { src: obj, abilityText: rec.a.text || '' });
+    else this._ability(obj, obj.def.name, rec.a.effects, { src: obj, activated: true, abilityText: rec.a.text || '' });
+    this.flush();
+    return true;
   }
 
   // ── planeswalkers ─────────────────────────────────────────────────────────
@@ -1201,9 +1341,10 @@ class Game {
     this.you.landsPlayed = 0; this.you.spellsThisTurn = 0; this.you.creatureSpellsThisTurn = 0; this.extraCombats = 0;
     this.you.drawnThisTurn = 0; this.diedThisTurn = 0; this.attackedThisTurn = false; this.castNames = new Set();
     this.oppLossTurn = 0; this.tokensThisTurn = 0; this.lifeGainTurn = 0;
-    for (const o of this.bf) { o.tapped = false; o.sick = false; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'next_turn'); }
+    for (const o of this.bf) { if (o.frozen) o.frozen = false; else o.tapped = false; o.sick = false; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'next_turn'); }
     this.dirty();
     if (this.shielded) { this.shielded = false; this.note('permanents phase back in'); }
+    if (this.phased && this.phased.length) { for (const o of this.phased.splice(0)) if (o.zone === 'phased') { o.zone = 'battlefield'; this.you.battlefield.push(o); this.note(`${o.def.name} phases in`); } this.dirty(); if (this.table) this.table.crossDirty = true; }
     this.emit('turn_begins'); this.flush();
     this._phase('upkeep'); this.emit('upkeep');
     // Suspended cards: a time counter comes off; at none, the card is cast without paying its mana cost.
@@ -1224,6 +1365,7 @@ class Game {
     this.flush();
     if (this.over) return this._endTurnStats();
     this._phase('main1'); this.emit('precombat_main'); this.flush();
+    for (const o of this.bf.filter(x => x.def.subtypes.includes('Saga'))) this._lore(o);
     if (this.paradigms) for (const [name, p] of this.paradigms) {
       if (p.from === this.turnSeq || this.over) continue;
       this.note(`cast a copy of ${name} (paradigm)`);

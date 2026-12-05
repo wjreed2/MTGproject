@@ -274,7 +274,8 @@ function makePilot(options) {
   function enemyTargetValue(g, def) {
     let best = 0;
     for (const rec of def.statics) for (const e of rec.a.effects || []) {
-      if (!effects.isPhantom(e) || e.op === 'counter_spell' || e.op === 'fight' || e.op === 'gain_control' || e.op === 'tap') continue;
+      if (!effects.isPhantom(e) || e.op === 'counter_spell' || e.op === 'tap') continue;
+      if (e.op === 'fight' && !g.bf.some(o => g.isCreature(o))) continue;
       const f = Object.assign({}, e.target.object, { controller: null });
       for (const o of g.foreignBf()) if (F.matches(g, f, o, null) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud')) best = Math.max(best, threat(g, o));
     }
@@ -350,6 +351,7 @@ function makePilot(options) {
       const made = f.etb > 0 ? tokensMade(g, d) : 0;
       if ((g.you.library.length <= 30 || made > 0) && wouldDeck(g, forcedDrawsOf(g, d, null).chain + made * f.etb)) return -1;
     }
+    if (d.isAura && shutsDown(d)) { if (!g.table) return -1; const t = g.foreignBf().filter(o => g.isCreature(o) && !o.pacified && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud')); return t.some(o => threat(g, o) >= 5) ? 45 : -1; }
     if (d.isAura && wantsHost(d) && !g.bf.some(o => g.isCreature(o))) return -1;
     if (d.landAura && !g.bf.some(o => o.def.isLand && (d.landAura === 'land' || o.def.subLc.includes(d.landAura)))) return -1;
     let s;
@@ -368,6 +370,7 @@ function makePilot(options) {
     if (s > 0 && links) { if (links.has('amplifier')) s += 10; if (links.has('converter')) s += 8; if (links.has('fuel')) s += 4; if (links.has('critical')) s += 6; }
     return s;
   }
+  const shutsDown = d => d.isAura && /creature/i.test(d.keywords.get('enchant') || '') && /enchanted creature (can'?t attack|can'?t block|loses all abilities|doesn'?t untap)/i.test(d.text || '');
   const wantsHost = d => { const en = d.keywords.get('enchant') || ''; return /creature/i.test(en) && !d.roles.has('spot_removal') && !d.roles.has('stax'); };
 
   // How much we want to keep / fetch a card (hand management, tutors, scry).
@@ -443,9 +446,10 @@ function makePilot(options) {
     // The other face of a modal double-faced card, when that is the better (or only) thing to cast.
     for (const o of g.you.hand) {
       const back = o.def.backDef;
-      if (!back || back.isLand || o.def.layout !== 'modal_dfc') continue;
+      if (!back || back.isLand || !(o.def.layout === 'modal_dfc' || o.def.layout === 'split' || o.def.layout === 'adventure') || back.keywords.has('aftermath')) continue;
       const pr = priority(g, { def: back, isCommander: false });
-      if (pr <= 0 || pr <= priority(g, o) && g.castable(o, 'hand')) continue;
+      // An adventure first whenever it is worth casting: the creature is still there afterwards.
+      if (pr <= 0 || (o.def.layout !== 'adventure' && pr <= priority(g, o) && g.castable(o, 'hand'))) continue;
       const info = g.castable(o, 'back'); if (!info) continue;
       if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) continue;
       out.push({ obj: o, info, pr });
@@ -453,6 +457,14 @@ function makePilot(options) {
     if (g.commander && g.commander.zone === 'command') add(g.commander, 'command');
     for (const o of g.you.graveyard) if (o.def.alternative.some(a => a.name === 'flashback')) add(o, 'flashback');
     for (const o of g.you.exile) if (!o.def.isLand && o.playableUntil >= g.turnSeq) add(o, 'exile');
+    for (const o of g.you.exile) if (o.onAdventure) { const pr = priority(g, o), info = pr > 0 && g.castable(o, 'hand'); if (info) out.push({ obj: o, info, pr }); }
+    // Aftermath: the second half, from the graveyard only, then exiled.
+    for (const o of g.you.graveyard) {
+      const back = o.def.backDef;
+      if (!back || !back.keywords.has('aftermath')) continue;
+      const pr = priority(g, { def: back, isCommander: false }), info = pr > 0 && g.castable(o, 'back');
+      if (info) out.push({ obj: o, info: Object.assign(info, { exileAfter: true }), pr });
+    }
     return out;
   }
 
@@ -483,6 +495,7 @@ function makePilot(options) {
         if (isAttach && obj.attachedTo) continue;
         if (isAttach && !g.bf.some(o => g.isCreature(o) && o !== obj)) continue;
         if (!effs.length) continue;
+        if (effs.some(e => e.op === 'phase_out')) continue;        // phasing your own creature out is a response, not a main-phase play
         const untapOnly = effs.every(e => e.op === 'untap');
         if (untapOnly) {
           // Worth it only to re-use a tapped creature's tap ability (Krenko + Thousand-Year Elixir).
@@ -510,7 +523,7 @@ function makePilot(options) {
     return out;
   }
   const hasTapAbility = (g, o) => o.def.activated.some(r => r.a.cost && r.a.cost.tap && effects.estimate(g, r.a.effects, { src: o }) > 0);
-  const canAttack = (g, o) => !o.tapped && (!o.sick || g.hasKw(o, 'haste')) && !g.hasKw(o, 'defender') && !o.def.cantAttack;
+  const canAttack = (g, o) => !o.tapped && (!o.sick || g.hasKw(o, 'haste')) && !g.hasKw(o, 'defender') && !o.def.cantAttack && !o.pacified;
 
   // Planeswalkers: the most useful loyalty ability that does not throw the walker away for little.
   function loyaltyOption(g) {
@@ -663,9 +676,51 @@ function makePilot(options) {
     return all.filter(a => plan.has(a));
   }
 
+  /**
+   * A sacrifice outlet with something to feed it: a creature that comes straight back
+   * (persist, undying), one that can be bought back from the graveyard, or spare tokens when
+   * deaths pay (Blood Artist). Played out one activation at a time, so a loop that really is
+   * unbounded runs until it wins and one that is not stops when its fuel does.
+   */
+  function sacEngine(g) {
+    const outs = g.sacOutlets();
+    if (!outs.length) return false;
+    if (g.sacKey !== g.turnKey) { g.sacKey = g.turnKey; g.sacCount = 0; }
+    if (g.sacCount >= 400) return false;
+    let deathValue = 0, drainPer = 0;
+    for (const src of g.bf) for (const rec of src.def.triggers) {
+      const tr = rec.a.trigger;
+      if (tr.event !== 'dies' || !g.active(src, rec)) continue;
+      const sub = tr.subject || {};
+      if (sub.or_self && !sub.types && !sub.sub && !sub.other) continue;                       // "when this dies" only
+      deathValue += Math.max(0, effects.estimate(g, rec.a.effects, { src }));
+      for (const e of rec.a.effects) if ((e.op === 'drain' || e.op === 'lose_life' || e.op === 'damage') && e.target && /opponent|any|player/.test(e.target.who || '')) drainPer += F.quantity(g, e.n, { src }, 1) || 0;
+    }
+    const comesBack = o => { const cs = o.counters || {}; return !o.isToken && ((g.hasKw(o, 'persist') && !(cs['-1/-1'] > 0)) || (g.hasKw(o, 'undying') && !(cs['+1/+1'] > 0))); };
+    const buyBack = o => !o.isToken && o.def.gyAbilities.some(r => /return (this card|it|.{0,40}) from your graveyard to the battlefield/i.test(r.a.text || '') && g.available() + 2 >= parseCostMv((r.a.cost || {}).mana));
+    const creatures = g.bf.filter(o => g.isCreature(o) && !o.isCommander);
+    for (const o of outs.sort((a, b) => (b.mana ? 1 : 0) - (a.mana ? 1 : 0))) {
+      const cands = creatures.filter(c => c !== o.obj);
+      const worth = deathValue > 0 || (o.mana ? cands.some(comesBack) : effects.estimate(g, o.rec.a.effects, { src: o.obj }) > 0);
+      if (!worth) continue;
+      let fodder = cands.find(comesBack);
+      if (!fodder && deathValue > 0) fodder = cands.find(buyBack);
+      if (!fodder && drainPer > 0 && g.phase !== 'main1') {
+        // Spare tokens into a drain: all of them when that kills someone, otherwise only what is beyond a working board.
+        const spare = cands.filter(c => c.isToken && g.chars(c).power <= 1 && !hasTapAbility(g, c));
+        const low = Math.min(...g.livingOpps().map(p => p.life));
+        if (spare.length * drainPer >= low || spare.length > 6) fodder = spare[0];
+      }
+      if (!fodder) continue;
+      if (g.useSacOutlet(o, fodder)) { g.sacCount++; return true; }
+    }
+    return false;
+  }
+  const parseCostMv = m => { let n = 0; for (const x of String(m || '').match(/\{[^}]+\}/g) || []) { const k = x.slice(1, -1); n += /^\d+$/.test(k) ? +k : 1; } return n; };
+
   function mainPhase(g) {
     g.comboPieces = comboNames; g.comboNear = name => comboBonus(g, name) >= 60;
-    for (let guard = 0; guard < 200 && !g.over; guard++) {
+    for (let guard = 0; guard < 1500 && !g.over; guard++) {
       comboWatch(g);
       if (playLand(g)) continue;
       const pw = loyaltyOption(g);
@@ -691,6 +746,8 @@ function makePilot(options) {
         g.activate(acts[0].obj, acts[0].rec, acts[0].info);
         continue;
       }
+      { const un = g.unlockOptions()[0]; if (un) { g.unlock(un); continue; } }
+      if (ex('sac') && sacEngine(g)) continue;
       { // a prepared creature's spell
         const pc = g.bf.find(o => o.prepared && o.def.prepDef && g.planPay(o.def.prepDef.cost));
         if (pc) { g.castPrepared(pc, g.planPay(pc.def.prepDef.cost)); continue; }
@@ -833,6 +890,11 @@ function makePilot(options) {
       return (picks.length ? picks : opts.slice(0, 1)).map(o => o.i);
     },
     chooseAuraHost(g, aura) {
+      // A removal Aura (Pacifism, Darksteel Mutation…): the most dangerous creature an opponent controls.
+      if (g.table && shutsDown(aura.def)) {
+        const cands = g.foreignBf().filter(o => g.isCreature(o) && !o.pacified && !o.neutered && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud'));
+        return cands.sort((a, b) => threat(g, b) - threat(g, a))[0] || null;
+      }
       if (!wantsHost(aura.def)) return null;
       const cands = g.bf.filter(o => g.isCreature(o));
       return cands.sort((a, b) => (b.isCommander ? 50 : 0) + g.chars(b).power - (a.isCommander ? 50 : 0) - g.chars(a).power)[0] || null;

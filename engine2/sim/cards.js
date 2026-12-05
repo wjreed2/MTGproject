@@ -95,10 +95,16 @@ function buildDef(entry) {
   finishDef(def);
   // The other face of a transforming or modal double-faced card, as a def of its own.
   def.backDef = null;
-  if (face && def.otherFaces.length && (def.layout === 'transform' || def.layout === 'modal_dfc') && !entry.isBack) {
-    const back = buildDef({ name: entry.name + ' (back face)', qty: 1, row: {}, isBack: true, ir: { layout: 'normal', faces: [def.otherFaces[0]], roles: [], provides: [] } });
-    back.isBack = true; back.frontName = entry.name;
+  const TWO_HALVES = def.layout === 'split' || def.layout === 'adventure';   // either half may be cast: split cards, Rooms, adventures
+  if (face && def.otherFaces.length && (def.layout === 'transform' || def.layout === 'modal_dfc' || TWO_HALVES) && !entry.isBack) {
+    const back = buildDef({ name: TWO_HALVES ? (def.otherFaces[0].face_name || String(entry.name).split(' // ')[1] || entry.name + ' (other half)') : entry.name + ' (back face)', qty: 1, row: {}, isBack: true, ir: { layout: 'normal', faces: [def.otherFaces[0]], roles: [], provides: [] } });
+    back.isBack = true; back.frontName = entry.name; back.layout = def.layout;
     def.backDef = back;
+    // A Room: two doors on one permanent. With both unlocked it has the abilities of both halves.
+    if (def.layout === 'split' && def.otherFaces[0].types && (def.otherFaces[0].types.sub || []).includes('Room') && (face.types.sub || []).includes('Room')) {
+      const both = buildDef({ name: entry.name, qty: 1, row: {}, isBack: true, ir: { layout: 'normal', faces: [Object.assign({}, face, { abilities: (face.abilities || []).concat(def.otherFaces[0].abilities || []) })], roles: (ir && ir.roles) || [], provides: [] } });
+      both.isBack = true; both.frontName = entry.name; def.bothDef = back.bothDef = both; def.isRoom = back.isRoom = true;
+    }
   }
   // A "prepare" card: a creature carrying a spell it can cast a copy of while it is prepared.
   def.prepDef = null;

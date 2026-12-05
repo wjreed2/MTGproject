@@ -294,7 +294,24 @@ const OPS = {
     }
     if (from === 'graveyard' || from === 'hand') {
       const who = e.target && e.target.who;
-      if ((f && f.controller === 'opp') || who === 'target_player' || who === 'target_opponent' || who === 'each_opponent' || /opponent|target player|each player/i.test(((f && f.text) || '') + (e.text || ''))) return false;
+      if ((f && f.controller === 'opp') || who === 'target_player' || who === 'target_opponent' || who === 'each_opponent' || /opponent|target player|each player|all graveyards/i.test(((f && f.text) || '') + (e.text || ''))) {
+        // Graveyard hate: the fullest graveyard at the table (every opponent's, for "each").
+        if (from !== 'graveyard' || !g.table || ctx.announcing) return false;
+        const opps = g.livingOpps().filter(p => p.game.you.graveyard.length);
+        if (!opps.length) return false;
+        const every = who === 'each_opponent' || /each (opponent|player)|all graveyards/i.test(e.text || '');
+        const worth = c => (c.def.isCreature ? 3 : 0) + c.def.mv + (c.def.alternative.some(a => a.name === 'flashback') || c.def.gyAbilities.length ? 4 : 0);
+        const ff2 = Object.assign({}, f, { zone: null, controller: null, all: null });
+        const whole = (f && f.all) || /\b(target player'?s|that player'?s|their|each opponent'?s|all) graveyards?\b/i.test(e.text || '') && !(e.target && e.target.n_targets);
+        let did = 0;
+        for (const p of (every ? opps : [opps.sort((a, b) => b.game.you.graveyard.reduce((n, c) => n + worth(c), 0) - a.game.you.graveyard.reduce((n, c) => n + worth(c), 0))[0]])) {
+          const cands = p.game.you.graveyard.filter(c => F.matches(p.game, ff2, c, null)).sort((a, b) => worth(b) - worth(a));
+          const take = whole ? cands : cands.slice(0, (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1);
+          for (const c of take) { p.game.move(c, 'exile'); did++; }
+          if (take.length) g.note(`    exile ${take.length === 1 ? take[0].def.name : take.length + ' cards'} from ${p.game.name}'s graveyard`);
+        }
+        return did > 0;
+      }
       if (from === 'hand') return skip(g, ctx, 'exile from your hand');
       // "Exile target … card from a graveyard": only your own graveyard has cards in it here.
       const ff = Object.assign({}, f, { zone: null, controller: null });
@@ -336,7 +353,22 @@ const OPS = {
   // nothing another player does reaches you or your permanents.
   phase_out(g, e, ctx) {
     const t = (ctx.abilityText || '') + ' ' + (e.text || '') + ' ' + ((ctx.src && ctx.src.def.text) || '');
-    if (!/all permanents you control phase out/i.test(t)) return skip(g, ctx, 'phasing a single permanent');
+    if (!/all permanents you control phase out/i.test(t)) {
+      // One permanent: it is gone until its controller's next untap step — protection for your own, a turn's removal for theirs.
+      const f = e.target && e.target.object, own = !f || f.controller === 'you' || (f.or_self && !f.types) || /you control/i.test(e.text || '');
+      if (f && f.or_self && !f.types && !f.sub) { if (ctx.announcing) return false; return ctx.src && ctx.src.zone === 'battlefield' ? g.phaseOut(ctx.src) : false; }
+      if (own || !g.table) {
+        if (ctx.announcing) return false;
+        const pool = ((ctx.last || []).filter(o => o && o.home === g && o.zone === 'battlefield'));
+        const cands = pool.length ? pool : g.bf.filter(o => !o.def.isLand && F.matches(g, Object.assign({}, f || { types: ['creature'] }, { controller: null }), o, ctx.src));
+        const pick = g.wantTarget && cands.includes(g.wantTarget) ? g.wantTarget : g.pilot.chooseCreatures(g, cands.filter(o => g.isCreature(o)), 1, 'protect', ctx)[0] || cands[0];
+        return pick ? g.phaseOut(pick) : false;
+      }
+      const picks = chosen(g, e, ctx, () => g.pilot.chooseEnemyTargets(g, g.foreignBf().filter(o => F.matches(g, Object.assign({}, f, { controller: null }), o, ctx.src) && !o.def.isLand && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud')), (e.target && e.target.n_targets) || 1, 'phase_out'));
+      if (ctx.announcing) return false;
+      for (const o of picks) { g.note(`    ${o.home.name}'s ${o.def.name} phases out`); o.home.phaseOut(o, true); }
+      return picks.length > 0;
+    }
     g.shielded = true; g.note('    all permanents phase out until the next turn');
     if (g.combat) g.combat = null;
     return true;
@@ -384,13 +416,68 @@ const OPS = {
     if (!g.table || !item || g.table.stack.indexOf(item) < 0) return false;
     return g.table.counter(item, g);
   },
-  fight() { return false; },
-  gain_control() { return false; },                      // nothing of the opponents' to take
+  /** One of your creatures and one of theirs deal damage equal to their power to each other. */
+  fight(g, e, ctx) {
+    const T = g.table;
+    if (!T) return false;
+    const text = (ctx.abilityText || '') + ' ' + (e.text || '');
+    const pw = o => Math.max(0, g.chars(o).power);
+    const own = g.bf.filter(o => g.isCreature(o));
+    const mine = ctx.src && ctx.src.zone === 'battlefield' && g.isCreature(ctx.src) && !ctx.spell ? ctx.src
+      : (ctx.last || []).find(o => o && o.home === g && o.zone === 'battlefield' && g.isCreature(o)) || own.sort((a, b) => pw(b) - pw(a))[0];
+    if (!mine) return false;
+    const lethal = o => g.chars(mine).keywords.has('deathtouch') ? pw(mine) > 0 : g.chars(o).toughness - o.damage <= pw(mine);
+    const picks = chosen(g, e, ctx, () => {
+      const cands = g.foreignBf().filter(o => g.isCreature(o) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && lethal(o));
+      return g.pilot.chooseEnemyTargets(g, cands, 1, 'damage');
+    });
+    if (ctx.announcing) return false;
+    for (const o of picks) {
+      if (mine.zone !== 'battlefield') break;
+      const back = pw(o);
+      g.note(`    ${mine.def.name} fights ${o.home.name}'s ${o.def.name}`);
+      o.damage += g.chars(mine).keywords.has('deathtouch') ? 999 : pw(mine);
+      if (!/deals damage equal to its power to/i.test(text)) mine.damage += g.chars(o).keywords.has('deathtouch') && back > 0 ? 999 : back;   // a "bite" is one-way
+    }
+    g.dirty(); g.sba(); T.settle();
+    return picks.length > 0;
+  },
+  /** Take control of something an opponent controls — for good, or until end of turn (untapped and hasty when the card says so). */
+  gain_control(g, e, ctx) {
+    const T = g.table, f = e.target && e.target.object;
+    if (!T || !f) return false;
+    const text = (ctx.abilityText || '') + ' ' + (e.text || '');
+    // Only what is on the battlefield: "put those cards onto the battlefield under your control" from exile or a graveyard is another effect.
+    if ((e.zone_from && e.zone_from !== 'battlefield') || (f.zone && f.zone !== 'battlefield') || /from (exile|among|a graveyard|that player'?s graveyard|their graveyard)|cards? (exiled|milled|revealed)|target (\w+ )?spell/i.test(e.text || '') || (f.types || []).some(t => /spell/i.test(t))) return false;
+    const anyone = Object.assign({}, f, { controller: null });
+    const picks = chosen(g, e, ctx, () => {
+      const cands = g.foreignBf().filter(o => F.matches(g, anyone, o, ctx.src) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && (!o.def.isLand || (f.types || []).includes('land')));
+      return f.all ? cands : g.pilot.chooseEnemyTargets(g, cands, (e.target && e.target.n_targets) || 1, 'gain_control');
+    });
+    if (ctx.announcing) return false;
+    const temp = e.duration === 'eot' || /until end of turn/i.test(text);
+    ctx.last = [];
+    for (const o of picks) { const n = g.takeControl(o, { temp, untap: /\buntap\b/i.test(text), haste: /\bhaste\b/i.test(text) }); if (n) ctx.last.push(n); }
+    if (ctx.last.length) T.settle();
+    return ctx.last.length > 0;
+  },
 
   tap(g, e, ctx) {
     const f = e.target && e.target.object;
-    if (!f || (f.or_self && !f.types)) { if (ctx.src && ctx.src.zone === 'battlefield') { ctx.src.tapped = true; g.dirty(); return true; } }
-    return false;
+    if (!f || (f.or_self && !f.types)) { if (ctx.announcing) return false; if (ctx.src && ctx.src.zone === 'battlefield') { ctx.src.tapped = true; g.dirty(); return true; } return false; }
+    // Tap down what an opponent controls: their best untapped creatures (or everything the effect names).
+    const T = g.table;
+    if (!T || f.controller === 'you') return false;
+    const anyone = Object.assign({}, f, { controller: null });
+    const picks = chosen(g, e, ctx, () => {
+      const cands = g.foreignBf().filter(o => !o.tapped && F.matches(g, anyone, o, ctx.src) && (f.all || (!g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud'))));
+      return f.all ? cands : g.pilot.chooseEnemyTargets(g, cands, (e.target && e.target.n_targets) || 1, 'tap');
+    });
+    if (ctx.announcing) return false;
+    const freeze = /doesn'?t untap|don'?t untap/i.test((ctx.abilityText || '') + ' ' + (e.text || ''));
+    for (const o of picks) { o.tapped = true; if (freeze) o.frozen = true; o.home.dirty(); }
+    if (picks.length) g.note(`    tap ${picks.slice(0, 4).map(o => o.home.name + "'s " + o.def.name).join(', ')}${picks.length > 4 ? ' and ' + (picks.length - 4) + ' more' : ''}${freeze ? ' (stays tapped through the next untap)' : ''}`);
+    return picks.length > 0;
   },
   untap(g, e, ctx) {
     const f = e.target && e.target.object;
@@ -452,7 +539,9 @@ const OPS = {
   },
   copy_permanent(g, e, ctx) {
     const f = Object.assign({}, e.target && e.target.object);
-    const cands = g.bf.filter(o => F.matches(g, f, o, ctx.src) && !o.def.isLand);
+    let cands = g.bf.filter(o => F.matches(g, f, o, ctx.src) && !o.def.isLand);
+    // "…copy of target creature" / "…a creature an opponent controls": theirs are fair game too.
+    if (g.table && f.controller !== 'you' && !f.or_self) cands = cands.concat(g.foreignBf().filter(o => F.matches(g, Object.assign({}, f, { controller: null }), o, ctx.src) && !o.def.isLand && !o.isToken));
     if (!cands.length) return false;
     const n = F.quantity(g, e.n, ctx, 1) || 1;
     const [orig] = g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx);
@@ -674,7 +763,18 @@ const OPS = {
   // "Copy that spell": a copy goes on the stack above the original, with targets of its own.
   copy_spell(g, e, ctx) {
     const at = (ctx.abilityText || '') + ' ' + (e.text || '');
-    if (/loyalty ability|activated ability|triggered ability/i.test(at)) return skip(g, ctx, 'copying an ability');
+    if (/loyalty ability|activated ability|triggered ability|copy that ability/i.test(at)) {
+      // Copy an ability: the newest ability of ours on the stack that is not this one, with new targets.
+      const T0 = g.table;
+      if (!T0 || ctx.announcing) return false;
+      const it = T0.stack.slice().reverse().find(x => x.kind === 'ability' && x.g === g && !x.copy && x.src !== ctx.src && (x.effs || []).length && !(x.effs || []).some(z => z.op === 'copy_spell'));
+      if (!it) return false;
+      g.note(`    copy ${it.label}'s ability`);
+      const c2 = Object.assign({}, it.ctx, { picked: null, announced: null, announcing: false });
+      announce(g, it.effs, c2);
+      T0.push({ kind: 'ability', g, src: it.src, label: it.label + ' (copy)', effs: it.effs, ctx: c2, copy: true, resolve: () => { if (fizzles(g, c2)) return; run(g, it.effs, c2); g.sba(); } });
+      return true;
+    }
     let orig = ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'stack' ? ctx.evt.obj : null;
     const T = g.table;
     if (!orig && T) { const it = T.stack.slice().reverse().find(x => x.kind === 'spell' && x.g === g && !x.obj.def.isPermanent && !x.copy); orig = it && it.obj; }
