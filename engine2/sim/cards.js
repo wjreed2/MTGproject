@@ -1,0 +1,353 @@
+'use strict';
+// engine2/sim — turn a CardIR (+ oracle row) into a CardDef the kernel can run.
+// Pure. Tolerant of the LLM-extracted IR's inconsistencies ("R" vs "{R}", "creature" vs
+// "Creature — Goblin"); anything it cannot normalise is left for the kernel to skip + log.
+
+const { parseCost } = require('./mana');
+
+const BASIC_LAND_MANA = { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G', wastes: 'C' };
+const CARD_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'instant', 'sorcery', 'battle', 'kindred', 'tribal'];
+const SUPERTYPES = ['legendary', 'basic', 'snow', 'token', 'world'];
+const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle'];
+
+// Keywords the kernel implements (or that cannot matter with no opposing board).
+const KEYWORDS_MODELLED = new Set(['decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'toxic',
+  'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
+  'crew', 'persist', 'undying', 'delve', 'affinity', 'convoke', 'ascend', 'storm',
+  'evolve', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore']);
+const KEYWORDS_MOOT = new Set(['trample', 'menace', 'reach', 'first strike', 'deathtouch', 'hexproof', 'shroud', 'ward',
+  'protection', 'fear', 'intimidate', 'skulk', 'shadow', 'horsemanship', 'flanking', 'unblockable', 'goad',
+  'islandwalk', 'mountainwalk', 'swampwalk', 'forestwalk', 'plainswalk', 'landwalk', 'regenerate', 'enchant',
+  'scry', 'surveil', 'treasure', 'food', 'clue', 'mill', 'fight', 'kicker', 'multikicker', 'overload', 'foretell',
+  'banding', 'bushido', 'rampage', 'provoke', 'partner', 'eminence', 'changeling', 'devoid', 'manifest', 'investigate',
+  'explore', 'proliferate', 'transform', 'daybound', 'nightbound', 'landfall', 'magecraft', 'raid', 'morbid',
+  'threshold', 'delirium', 'metalcraft', 'constellation', 'heroic', 'battalion', 'pack tactics', 'exert', 'mentor',
+  'max speed', 'start your engines!', 'choose a background', 'friends forever', 'lieutenant', 'revolt', 'ferocious',
+  'formidable', 'hellbent', 'spell mastery', 'converge', 'domain', 'coven', 'alliance', 'enrage', 'battle cry',
+  'exalted', 'afflict', 'training', 'riot', 'adapt', 'amass', 'populate', 'conjure', 'venture into the dungeon',
+  'monstrosity', 'support', 'bolster', 'fabricate', 'connive', 'incubate', 'discover', 'learn', 'seek', 'role token',
+  'descend', 'celebration', 'bargain', 'will of the council', 'council\'s dilemma', 'parley', 'tempting offer',
+  'join forces', 'undergrowth', 'addendum', 'adamant', 'kinship', 'chroma', 'grandeur', 'sweep', 'radiance',
+  'bloodthirst', 'fateful hour', 'inspired', 'strive', 'imprint', 'channel', 'secret council', 'survival', 'valiant',
+  'offspring', 'gift', 'forage', 'expend', 'eerie', 'flurry', 'renew', 'endure', 'mobilize', 'harmonize', 'void',
+  'station', 'warp', 'the ring tempts you', 'time travel', 'suspect', 'collect evidence', 'cloak', 'plot', 'saddle',
+  'spree', 'outlast', 'bloodrush', 'reinforce', 'totem armor', 'umbra armor', 
+  'job select', 'reconfigure', 'compleated', 'ravenous', 'squad', 'enlist', 'read ahead', 'backup', 'craft',
+  'disguise', 'freerunning', 'impending', 'tiered', 'exhaust', 'harmonize',
+  // nothing of the opponents' to hit, or an ability word / label whose ability is modelled (or logged) on its own
+  'partner with', 'corrupted', 'double', 'triple', 'heal', 'vivid', 'hire a mercenary', 'sell contraband',
+  'buy information', 'hive mind', 'locus of slaanesh', 'jump', 'storied', 'treasure hunter', 'power-up', 'brand-new sky',
+  'solved', 'will of the planeswalkers', 'split second']);
+
+const lc = s => String(s || '').toLowerCase();
+
+function parseTypeLine(typeLine) {
+  const [left, right] = String(typeLine || '').split(/\s+[—–-]\s+/);
+  const types = new Set(), supertypes = new Set();
+  for (const w of lc(left).split(/\s+/).filter(Boolean)) {
+    if (SUPERTYPES.includes(w)) supertypes.add(w); else if (CARD_TYPES.includes(w)) types.add(w);
+  }
+  const subtypes = right ? right.split(/\s+/).filter(Boolean) : [];
+  return { types, supertypes, subtypes };
+}
+
+const num = v => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : null; };
+
+function isManaAbility(a) {
+  const effs = a.effects || [];
+  return a.kind === 'mana' || (a.kind === 'activated' && effs.length > 0 && effs.every(e => e.op === 'add_mana'));
+}
+
+const FACE_PT = require('./face-pt.json');
+
+function buildDef(entry) {
+  const ir = entry.ir || null, row = entry.row || {};
+  const face = ir && ir.faces && ir.faces[0];
+  const def = {
+    name: entry.name, qty: entry.qty || 1, ir, noIR: !face, isToken: false, layout: (ir && ir.layout) || row.layout || 'normal',
+    roles: new Set((ir && ir.roles) || []), axes: new Set(((ir && ir.provides) || []).map(p => p.axis)),
+    wincon: ir && ir.wincon, text: row.oracle_text || ((face && face.abilities) || []).map(x => x.text || '').join('\n'),
+  };
+  let tl;
+  if (face) {
+    tl = { types: new Set((face.types.card || []).map(lc)), supertypes: new Set((face.types.super || []).map(lc)), subtypes: face.types.sub || [] };
+    def.cost = parseCost(face.mana_cost);
+    def.noCost = !face.mana_cost && !tl.types.has('land');
+    // A double-faced card's power and toughness live on its faces, not on the card row; when the extraction
+    // left them off a creature face, read them from the catalog's faces.
+    let pt = face.pt;
+    if (!pt && tl.types.has('creature') && row.faces_json) {
+      let fs = row.faces_json; if (typeof fs === 'string') { try { fs = JSON.parse(fs); } catch (_) { fs = null; } }
+      const f = Array.isArray(fs) ? (fs.find(x => x && face.face_name && x.name === face.face_name) || fs[entry.faceIndex || 0]) : null;
+      if (f && f.power != null && f.toughness != null) pt = { power: f.power, toughness: f.toughness };
+    }
+    if (!pt && tl.types.has('creature') && FACE_PT[face.face_name || entry.name]) { const v = FACE_PT[face.face_name || entry.name]; pt = { power: v[0], toughness: v[1] }; }
+    // Still unknown: say so rather than let a 0/0 die on arrival.
+    def.ptUnknown = !pt && tl.types.has('creature');
+    def.basePower = pt ? num(pt.power) : null;
+    def.baseToughness = pt ? num(pt.toughness) : null;
+    def.hasPT = !!pt;
+    def.colors = face.colors || [];
+    def.keywords = new Map((face.keywords || []).map(k => [lc(k.name), k.param == null ? null : String(k.param)]));
+    def.abilities = face.abilities || [];
+    // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
+    if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
+      def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];
+    def.restrictions = face.restrictions || [];
+    def.additional = (face.costs && face.costs.additional) || [];
+    def.alternative = (face.costs && face.costs.alternative) || [];
+    def.loyalty = face.loyalty;
+    def.otherFaces = ir.faces.slice(1).filter(f => f && f.types && !(f.types.card || []).every(t => lc(t) === 'card'));
+  } else {
+    tl = parseTypeLine(row.type_line);
+    def.cost = parseCost(row.mana_cost);
+    def.basePower = num(row.power); def.baseToughness = num(row.toughness);
+    def.hasPT = row.power != null;
+    def.colors = (row.color_identity_json || []);
+    def.keywords = new Map((row.keywords_json || []).map(k => [lc(k), null]));
+    def.abilities = []; def.restrictions = []; def.additional = []; def.alternative = []; def.otherFaces = [];
+  }
+  Object.assign(def, tl);
+  finishDef(def);
+  // The other face of a transforming or modal double-faced card, as a def of its own.
+  // Reminder text does not count: "(You may cast this card from your graveyard for its flashback cost…)" is flashback, with its own cost and exile.
+  { const own = String(def.text || '').replace(/\([^)]*\)/g, ' '); const cs = /you may cast (?:this card|[^.]{0,40}) from your graveyard( or from exile)?/i.exec(own); def.castSelfFrom = cs && /you may cast this card from your graveyard/i.test(own) ? (cs[1] ? ['graveyard', 'exile'] : ['graveyard']) : null; }
+  def.backDef = null;
+  const TWO_HALVES = def.layout === 'split' || def.layout === 'adventure';   // either half may be cast: split cards, Rooms, adventures
+  if (face && def.otherFaces.length && (def.layout === 'transform' || def.layout === 'modal_dfc' || TWO_HALVES) && !entry.isBack) {
+    const back = buildDef({ name: TWO_HALVES ? (def.otherFaces[0].face_name || String(entry.name).split(' // ')[1] || entry.name + ' (other half)') : entry.name + ' (back face)', qty: 1, row: { faces_json: row.faces_json }, faceIndex: 1, isBack: true, ir: { layout: 'normal', faces: [def.otherFaces[0]], roles: [], provides: [] } });
+    back.isBack = true; back.frontName = entry.name; back.layout = def.layout;
+    def.backDef = back;
+    // A Room: two doors on one permanent. With both unlocked it has the abilities of both halves.
+    if (def.layout === 'split' && def.otherFaces[0].types && (def.otherFaces[0].types.sub || []).includes('Room') && (face.types.sub || []).includes('Room')) {
+      const both = buildDef({ name: entry.name, qty: 1, row: { faces_json: row.faces_json }, faceIndex: 1, isBack: true, ir: { layout: 'normal', faces: [Object.assign({}, face, { abilities: (face.abilities || []).concat(def.otherFaces[0].abilities || []) })], roles: (ir && ir.roles) || [], provides: [] } });
+      both.isBack = true; both.frontName = entry.name; def.bothDef = back.bothDef = both; def.isRoom = back.isRoom = true;
+    }
+  }
+  // A "prepare" card: a creature carrying a spell it can cast a copy of while it is prepared.
+  def.prepDef = null;
+  if (face && def.otherFaces.length && def.layout === 'prepare' && !entry.isBack) {
+    def.prepDef = buildDef({ name: String(entry.name).split(' // ')[1] || entry.name + ' (spell)', qty: 1, row: { faces_json: row.faces_json }, faceIndex: 1, isBack: true, ir: { layout: 'normal', faces: [def.otherFaces[0]], roles: [], provides: [] } });
+    def.entersPrepared = /enters prepared/i.test(def.text || '');
+    def.replacements = def.replacements.filter(r => !/enters prepared/i.test(r.a.text || ''));
+  }
+  return def;
+}
+
+function finishDef(def) {
+  def.mv = def.cost.mv;
+  def.isLand = def.types.has('land');
+  def.isCreature = def.types.has('creature');
+  def.isPermanent = PERMANENT_TYPES.some(t => def.types.has(t));
+  def.isLegendary = def.supertypes.has('legendary');
+  def.isAura = def.subtypes.includes('Aura');
+  def.isEquipment = def.subtypes.includes('Equipment');
+  def.subLc = def.subtypes.map(lc);
+  def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
+  def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.ninjutsu = null;
+  def.isVehicle = def.subtypes.includes('Vehicle') && !def.types.has('creature');
+  def.isPlaneswalker = def.types.has('planeswalker');
+  def.crew = def.isVehicle ? parseInt(def.keywords.get('crew'), 10) || null : null;
+  let level = 0;                                     // Class enchantments: abilities after "Level N" need that level
+  def.abilities.forEach((a, idx) => {
+    const rec = { a, idx };
+    const c = a.cost || {}, other = String(c.other || '').trim();
+    const lvl = /^level (\d+)$/i.exec(other);
+    if (lvl) { level = +lvl[1]; rec.levelUp = level; def.activated.push(rec); return; }
+    if (level > 1) rec.minLevel = level;
+    const loy = def.isPlaneswalker && a.kind === 'activated' ? /^([+\-−–]?)\s*(\d+|x)$/i.exec(other) : null;
+    if (loy) { rec.loyalty = /x/i.test(loy[2]) ? NaN : (loy[1] && loy[1] !== '+' ? -1 : 1) * +loy[2]; def.loyaltyAbilities.push(rec); return; }
+    if (a.kind === 'activated' && (/^(commander )?ninjutsu\b/i.test(a.text || '') || /unblocked attacker/i.test(other))) {
+      def.ninjutsu = { cost: parseCost(c.mana), commander: /commander/i.test(a.text || '') || def.keywords.has('commander ninjutsu') };
+      return;
+    }
+    if (a.kind === 'activated' && (/^discard this card$/i.test(other) || (c.discard === 1 && !other && /cycling\b/i.test(a.text || '')))) { def.handAbilities.push(rec); return; }
+    if (a.kind === 'activated' && /^exile this card from your graveyard$/i.test(other)) { def.gyAbilities.push(rec); return; }
+    // "{2}{B}: Return this card from your graveyard to your hand." works only from the graveyard.
+    if (a.kind === 'activated' && /\b(return|put) this card from your graveyard\b/i.test(a.text || '') && !c.sacrifice && !other) { rec.gyKeep = true; def.gyAbilities.push(rec); return; }
+    if (a.kind === 'triggered' && a.trigger && /\b(return|put) this card from your graveyard\b/i.test(a.text || '')) { rec.gy = true; def.hasGyTrigger = true; }
+    // "Enchantment creatures" is both types at once, not either.
+    for (const f of [a.applies_to, a.trigger && a.trigger.subject].concat((a.effects || []).map(e => e.target && e.target.object))) {
+      if (!f || !f.types || f.types.length < 2) continue;
+      const ts = f.types.map(lc), other2 = ts.find(t => t === 'artifact' || t === 'enchantment' || t === 'land');
+      if (ts.includes('creature') && other2 && new RegExp('\\b' + other2 + ' creatures?\\b', 'i').test(a.text || '') && !new RegExp('\\b' + other2 + '(s)?(,| or| and) (a |an )?creatures?\\b', 'i').test(a.text || '')) f.typesAll = true;
+    }
+    if (isManaAbility(a)) def.manaAbilities.push(rec);
+    else if (a.kind === 'triggered' || a.kind === 'ward_like') { if (a.trigger) def.triggers.push(rec); }
+    else if (a.kind === 'activated') def.activated.push(rec);
+    else if (a.kind === 'replacement') def.replacements.push(rec);
+    else def.statics.push(rec);
+  });
+  // Land Auras that add mana when the land is tapped (Utopia Sprawl, Wild Growth): played as a
+  // mana source of their own that needs such a land in play.
+  if (def.subtypes.includes('Aura')) {
+    const en = /^enchant (forest|plains|island|swamp|mountain|land)\b/i.exec(String(def.keywords.get('enchant') || '')) ||
+      /^enchant (forest|plains|island|swamp|mountain|land)\b/i.exec((def.statics.map(r => r.a.text || '').find(t => /^enchant /i.test(t)) || ''));
+    const tr = def.triggers.find(r => r.a.trigger.event === 'tapped_for_mana' && (r.a.effects || []).length === 1 && r.a.effects[0].op === 'add_mana');
+    if (en && tr) {
+      const e = tr.a.effects[0];
+      def.landAura = lc(en[1]);
+      def.manaAbilities.push({ a: { kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: /chosen|any/i.test(e.mana || '') ? 'any' : e.mana, n: e.n }], text: tr.a.text }, idx: tr.idx, hostLand: def.landAura });
+      def.triggers = def.triggers.filter(r => r !== tr);
+      def.statics = def.statics.filter(r => !/^enchant /i.test(r.a.text || '') && !/choose a colou?r/i.test(r.a.text || ''));
+    }
+  }
+  // "~ isn't a creature as long as …" (Theros gods): creature-ness is conditional.
+  def.notCreatureWhile = null;
+  for (const rec of def.statics) for (const e of rec.a.effects || []) {
+    if (e.op === 'restriction' && /isn'?t a creature/i.test((e.text || '') + (rec.a.text || '')) && e.condition) def.notCreatureWhile = e.condition;
+  }
+  // "This creature can't attack …" about itself (not a Propaganda-style rule for opponents).
+  const selfName = lc(def.name).split(',')[0];
+  def.cantAttack = def.restrictions.some(r => r.kind === 'cant_attack' && (/^(this creature|it|~)\b/i.test(r.text) || lc(r.text).startsWith(selfName)));
+  // A land with a basic land type taps for that colour even when the IR lists no ability.
+  def.intrinsicMana = def.isLand ? def.subLc.filter(s => BASIC_LAND_MANA[s]).map(s => BASIC_LAND_MANA[s]) : [];
+  if (def.isLand && lc(def.name) === 'wastes') def.intrinsicMana = ['C'];
+  keywordTriggers(def);
+  return def;
+}
+
+// Keyword abilities that are triggered abilities in the rules, written out as triggers the
+// kernel runs like any other (they use the stack at a table). `check` is the "if" of the
+// trigger; `run` is what it does on resolution.
+function keywordTriggers(def) {
+  const kw = def.keywords;
+  let idx = 900;
+  const add = (event, subject, text, check, run) => {
+    // The card data may spell the keyword out as a trigger of its own: this one replaces it.
+    def.triggers = def.triggers.filter(r => r.keyword || !new RegExp('^' + text + '\\b', 'i').test(String(r.a.text || '').trim()));
+    def.triggers.push({ a: { kind: 'triggered', trigger: { event, subject, controller_scope: 'you' }, effects: [], text }, idx: idx++, check, run, keyword: true });
+  };
+  const payOrSacrifice = (g, src, cost, what) => {
+    if (src.zone !== 'battlefield') return;
+    const plan = cost ? g.planPay(cost) : null;
+    if (plan) { g.pay(plan); g.note(`    pay ${what} for ${src.def.name}`); } else { g.note(`    ${what} not paid`); g.sacrifice(src); }
+  };
+  if (kw.has('evolve')) {
+    const bigger = (g, ctx) => { const o = ctx.evt && ctx.evt.obj, s = ctx.src; if (!o || !s || o.zone !== 'battlefield' || s.zone !== 'battlefield') return false; const a = g.chars(o), b = g.chars(s); return a.power > b.power || a.toughness > b.toughness; };
+    add('etb', { types: ['creature'], controller: 'you', other: true }, 'Evolve', bigger, (g, ctx) => { if (bigger(g, ctx)) g.addCounter(ctx.src, '+1/+1', 1); });
+  }
+  if (kw.has('annihilator')) {
+    const n = parseInt(kw.get('annihilator'), 10) || 1;
+    add('attack', { or_self: true }, 'Annihilator', () => true, (g, ctx) => {
+      const p = g.table ? (g.attackPlan && g.attackPlan.get(ctx.src)) : null, og = p && p.game;
+      if (!og || og.eliminated) return;
+      for (const o of og.pilot.chooseSacrifice(og, og.bf.slice(), Math.min(n, og.bf.length), null)) og.sacrifice(o);
+      g.table.settle();
+    });
+  }
+  if (kw.has('dethrone')) {
+    const most = (g, ctx) => {
+      const p = g.table ? (g.attackPlan && g.attackPlan.get(ctx.src)) : g.pilot.chooseDefender(g, ctx.src, 0);
+      return !!p && p.life >= g.you.life && g.livingOpps().every(o => p.life >= o.life);
+    };
+    add('attack', { or_self: true }, 'Dethrone', most, (g, ctx) => g.addCounter(ctx.src, '+1/+1', 1));
+  }
+  if (kw.has('extort')) {
+    // Paid when the mana would otherwise sit idle.
+    const idle = g => g.available() >= 1 && !g.you.hand.some(o => !o.def.isLand && o.def.mv <= g.available() && g.pilot.priority(g, o) > 0);
+    add('cast_spell', null, 'Extort', idle, g => {
+      const plan = g.planPay(parseCost('{1}'));
+      if (!plan) return;
+      g.pay(plan);
+      const opps = g.livingOpps();
+      g.note(`    extort: each opponent loses 1 life`);
+      for (const o of opps) g.loseLifeOpp(o, 1);
+      g.gainLife(opps.length);
+    });
+  }
+  if (kw.has('echo')) {
+    const cost = kw.get('echo') ? parseCost(kw.get('echo')) : def.cost;
+    add('upkeep', null, 'Echo', (g, ctx) => !ctx.src.echoDone && ctx.src.zone === 'battlefield', (g, ctx) => { ctx.src.echoDone = true; payOrSacrifice(g, ctx.src, cost, 'echo'); });
+  }
+  if (kw.has('vanishing')) {
+    def.entersWith = { time: parseInt(kw.get('vanishing'), 10) || 0 };
+    add('upkeep', null, 'Vanishing', (g, ctx) => ctx.src.zone === 'battlefield' && ((ctx.src.counters || {}).time || 0) > 0, (g, ctx) => {
+      const s = ctx.src; if (s.zone !== 'battlefield') return;
+      g.addCounter(s, 'time', -1);
+      if (!((s.counters || {}).time > 0)) { g.note(`    ${s.def.name} vanishes`); g.sacrifice(s); }
+    });
+  }
+  if (kw.has('cumulative upkeep')) {
+    const each = parseCost(kw.get('cumulative upkeep') || '');
+    add('upkeep', null, 'Cumulative upkeep', (g, ctx) => ctx.src.zone === 'battlefield', (g, ctx) => {
+      const s = ctx.src; if (s.zone !== 'battlefield') return;
+      const c = s.counters = s.counters || {}; c.age = (c.age || 0) + 1; g.dirty();
+      const total = { generic: each.generic * c.age, pips: [], mv: each.mv * c.age };
+      for (let i = 0; i < c.age; i++) total.pips.push(...each.pips);
+      // Kept while it is cheap: up to two mana a turn.
+      payOrSacrifice(g, s, each.mv > 0 && total.generic + total.pips.length <= 2 ? total : null, `cumulative upkeep (${total.generic + total.pips.length})`);
+    });
+  }
+}
+
+const TOKEN_KEYWORDS = ['decayed', 'flying', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'indestructible',
+  'trample', 'menace', 'reach', 'first strike', 'deathtouch', 'prowess'];
+const tokenCache = new Map();
+
+// The abilities a token is created with, read from its text into the same shape card abilities have.
+// Returns null when any sentence is not one of the known shapes (the token is then logged as partly unmodelled).
+const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
+function tokenAbilities(text) {
+  const out = [];
+  let rest = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/^["“]|["”]$/g, '').trim();
+  const take = (re, fn) => { const m = re.exec(rest); if (!m) return false; rest = (rest.slice(0, m.index) + ' ' + rest.slice(m.index + m[0].length)).trim(); const a = fn(m); if (a) out.push(Object.assign(a, { text: m[0].trim() })); return true; };
+  const you = { who: 'you' };
+  const cost = s => { const mana = (/((?:\{[^}T]+\})+)/.exec(s) || [])[1] || null; return { mana, tap: /\{T\}/.test(s), sacrifice: /sacrifice this/i.test(s) ? { or_self: true } : null }; };
+  // mana: "{T}: Add {C}." / "Sacrifice this token: Add {C}." / "{T}, Sacrifice this token: Add three mana of any one color."
+  take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact|creature))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact|creature)))*): add ((?:\{[^}]+\})+|(?:one|two|three) mana of any (?:one )?color)\.?( this mana can'?t be spent to cast a nonartifact spell\.?| spend this mana only to [^.]+\.?)?/i, m => {
+    const any = /any/.test(m[2]), n = any ? NUM[m[2].split(' ')[0].toLowerCase()] : 1;
+    const effects = [{ op: 'add_mana', mana: any ? 'any one color' : m[2], n: { kind: 'fixed', value: n } }];
+    if (m[3]) effects.push({ op: 'restriction', text: /nonartifact/i.test(m[3]) ? 'Spend this mana only to cast artifact spells.' : m[3].trim() });
+    return { kind: 'mana', cost: cost(m[1]), effects };
+  });
+  take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): you gain (\d+) life\.?/i, m => ({ kind: 'activated', cost: cost(m[1]), effects: [{ op: 'gain_life', n: { kind: 'fixed', value: +m[2] }, target: you }] }));
+  take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): draw a card\.?/i, m => ({ kind: 'activated', cost: cost(m[1]), effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: you }] }));
+  take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): search your library for a basic land card, put it onto the battlefield tapped, then shuffle\.?/i, m => ({ kind: 'activated', cost: cost(m[1]),
+    effects: [{ op: 'search_library', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { types: ['land'], text: 'basic land card' } }, zone_from: 'library', zone_to: 'battlefield', text: 'Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.' }] }));
+  take(/when this (?:token|creature) dies, it deals (\d+) damage to any target\.?/i, m => ({ kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'any', n_targets: 1 } }] }));
+  take(/when this (?:token|aura) is put into a graveyard, each opponent loses (\d+) life\.?/i, m => ({ kind: 'triggered', trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'lose_life', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' } }] }));
+  take(/(?:enchanted|equipped) creature gets ([+-]\d+)\/([+-]\d+)(?: and has ([a-z ]+?)(?: \{\d+\})?)?\./i, m => ({ kind: 'static', applies_to: { text: 'equipped creature' }, effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'permanent' }] }));
+  // "This token gets +1/+1 for each other Rat you control."
+  take(/this (?:token|creature) gets \+(\d+)\/\+(\d+) for each other ([a-z]+) you control\.?/i, m => ({ kind: 'static', layer: { layer: 7, sublayer: 'c' },
+    effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, n: { kind: 'count', of: { sub: [m[3].charAt(0).toUpperCase() + m[3].slice(1).toLowerCase()], controller: 'you', other: true } }, duration: 'permanent' }] }));
+  take(/equip (\{[^}]+\})\.?/i, m => ({ kind: 'activated', cost: { mana: m[1] }, effects: [{ op: 'attach', target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 } }] }));
+  take(/this token can'?t block\.?/i, () => null);                                         // read from the text by the blocking rules
+  take(/this token'?s power and toughness are each equal to [^.]+\.?/i, () => null);       // starPT
+  take(/\btoxic \d+\b/i, () => null);
+  rest = rest.replace(/[\s."“”]+/g, '');
+  return rest ? null : out;
+}
+
+function tokenDef(spec) {
+  const key = JSON.stringify([spec.name, spec.types, spec.pt, spec.abilities_text, spec.colors]);
+  if (tokenCache.has(key)) return tokenCache.get(key);
+  const tl = parseTypeLine(spec.types);
+  const m = /^\s*(-?\d+)\s*\/\s*(-?\d+)\s*$/.exec(spec.pt || '');
+  if (m && !tl.types.size) tl.types.add('creature');
+  if (!tl.types.size) tl.types.add(/treasure|food|clue|blood|map|powerstone|gold/i.test(spec.name) ? 'artifact' : 'creature');
+  if (!tl.subtypes.length && spec.name) tl.subtypes = String(spec.name).split(/\s+/);
+  const text = lc(spec.abilities_text);
+  const def = {
+    name: spec.name || 'Token', qty: 1, ir: null, noIR: false, isToken: true, layout: 'token',
+    roles: new Set(), axes: new Set(), wincon: null, text: spec.abilities_text || '',
+    cost: parseCost(''), basePower: m ? +m[1] : null, baseToughness: m ? +m[2] : null, hasPT: !!m,
+    colors: spec.colors || [], keywords: new Map(TOKEN_KEYWORDS.filter(k => text.includes(k)).map(k => [k, null])),
+    abilities: [], restrictions: [], additional: [], alternative: [], otherFaces: [], ...tl,
+  };
+  const tokAbs = spec.abilities_text ? tokenAbilities(spec.abilities_text) : [];
+  if (tokAbs && tokAbs.length) def.abilities = tokAbs;
+  { const tx = /\btoxic (\d+)\b/i.exec(spec.abilities_text || ''); if (tx) def.keywords.set('toxic', tx[1]); }
+  { const sm = /^\*\/\*$/.test(String(spec.pt || '').trim()) && /power and toughness are each equal to (the number of [^."]+)/i.exec(spec.abilities_text || ''); if (sm) { def.starPT = sm[1]; def.hasPT = true; } }
+  finishDef(def);
+  // Treasure-style tokens: sacrifice for one mana of any colour.
+  if (/treasure|gold/i.test(def.name) || /sacrifice this (token|artifact): add one mana of any color/i.test(spec.abilities_text || '')) {
+    def.tokenMana = { units: null, oneShot: true };      // units filled with the deck identity by the kernel
+  } else if (spec.abilities_text && !tokAbs && !def.keywords.size && !/^\s*$/.test(spec.abilities_text)) {
+    def.unmodelledText = spec.abilities_text;
+  }
+  tokenCache.set(key, def);
+  return def;
+}
+
+module.exports = { buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT };

@@ -1,0 +1,482 @@
+'use strict';
+// engine2/sim — a four-player table. Each seat is a full Game of its own deck with its own
+// pilot (the same kernel and pilot the goldfish uses); the Table runs turn order and carries
+// what crosses between seats:
+//
+//   • what a player does is seen by the others' cards (their spells, draws, creatures entering);
+//   • life, poison, hand and library of an opponent are the real ones of that seat;
+//   • attackers are declared at a player, that player declares blockers, and combat is fought;
+//   • removal, sweepers, edicts, discard and mill hit real permanents and cards;
+//   • taxes ("unless that player pays {1}") are paid from that player's real mana.
+//
+//   • one stack for the whole table: spells, activated and triggered abilities wait on it with
+//     their targets chosen, every player gets priority in turn order, and the top resolves only
+//     when all of them pass;
+//   • rules one player's permanents set for the others (attack taxes, "can't cast spells during
+//     my turn", "all creatures get…") apply to them.
+//
+// Not carried across seats (logged honestly in docs/27-goldfish-sim.md): theft and politics.
+
+const { Game } = require('./game');
+const { makeOpponent } = require('./opponent');
+const { planPayment } = require('./mana');
+const effects = require('./effects');
+
+const MAX_TRIGGERS = 20000;
+
+const FORWARDED = new Set(['creature_card_gy', 'player_attacks', 'cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
+  'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain']);
+const UNBLOCKABLE = ['unblockable', 'shadow', 'horsemanship', 'fear', 'intimidate'];
+
+// Rules a permanent sets for other players, read from its text once per card.
+const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
+const COLOUR = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+/** Does `obj` (in game g) have protection from `from`? Its own text and what its Auras and Equipment grant. */
+function protectedFrom(g, obj, from) {
+  const texts = [];
+  for (const line of String(obj.def.text || '').split('\n')) if (!/^(equipped|enchanted) /i.test(line)) texts.push(line);
+  for (const a of g.bf) if (a.attachedTo === obj) for (const line of String(a.def.text || '').split('\n')) if (/^(equipped|enchanted) creature/i.test(line)) texts.push(line);
+  const fc = from.def.colors || [];
+  for (const t of texts) {
+    const re = /protection from ([^.\n]+)/ig; let m;
+    while ((m = re.exec(t))) {
+      const w = m[1].toLowerCase();
+      if (/everything|\bcreatures\b/.test(w)) return true;
+      if (/each color that'?s not in your commander'?s color identity/.test(w)) { if (fc.some(c => !(g.identity || []).includes(c))) return true; continue; }
+      if (/all colors|each color/.test(w)) { if (fc.length) return true; continue; }
+      if (/multicolored/.test(w) && fc.length > 1) return true;
+      if (/monocolored/.test(w) && fc.length === 1) return true;
+      for (const k in COLOUR) if (new RegExp('\\b' + k + '\\b').test(w) && fc.includes(COLOUR[k])) return true;
+    }
+  }
+  return false;
+}
+const spellTypes = s => String(s || '').toLowerCase().split(/\s+|,/).filter(w => /^(non)?(creature|artifact|enchantment|instant|sorcery|planeswalker)$/.test(w));
+const LOCKS = [
+  [/your opponents can'?t cast spells during your turn|during your turn, your opponents can'?t cast spells/i, () => ({ kind: 'silence' })],
+  [/each opponent can cast spells only any time they could cast a sorcery/i, () => ({ kind: 'sorcery_only' })],
+  [/creatures can'?t attack you (?:or planeswalkers you control )?unless (?:its|their) controller pays \{(\d+)\}/i, (m, t) => ({ kind: 'attack_tax', n: +m[1], untapped: /as long as (this creature|[^.,]+) is untapped, creatures can'?t attack you/i.test(t) })],
+  [/(?:^|\n)((?:[a-z]+(?:,? and [a-z]+)? )?)spells your opponents cast cost \{(\d+)\} more/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]) })],
+  [/(?:^|\n)((?:[a-z]+ )?)spells cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]), all: true })],
+  [/((?:artifacts and )?creatures) your opponents control enter (?:the battlefield )?tapped/i, m => ({ kind: 'enter_tapped', types: /artifact/i.test(m[1]) ? ['artifact', 'creature'] : ['creature'] })],
+  [/any player may cast creature spells with mana value 3 or less without paying their mana costs/i, () => ({ kind: 'aluren', all: true })],
+  [/no more than one creature can attack each combat/i, () => ({ kind: 'one_attacker', all: true })],
+  [/no more than one creature can block each combat/i, () => ({ kind: 'one_blocker', all: true })],
+  [/your opponents can'?t gain life/i, () => ({ kind: 'no_lifegain' })],
+  [/players can'?t gain life/i, () => ({ kind: 'no_lifegain', all: true })],
+  [/each opponent can'?t draw more than one card each turn/i, () => ({ kind: 'one_draw' })],
+  [/your opponents can'?t search libraries|your opponents control can'?t cause their controller to search/i, () => ({ kind: 'no_search' })],
+  [/each opponent'?s maximum hand size is reduced by (\w+)/i, m => ({ kind: 'hand_minus', n: NUM[m[1].toLowerCase()] || +m[1] || 0 })],
+  [/your opponents can'?t cast spells with even mana values/i, () => ({ kind: 'no_even' })],
+  [/your opponents can'?t block with creatures with even mana values/i, () => ({ kind: 'no_even_block' })],
+  [/permanents entering (?:the battlefield )?don'?t cause abilities of permanents your opponents control to trigger/i, () => ({ kind: 'no_etb_trig' })],
+];
+function locksOf(def) {
+  if (def._locks) return def._locks;
+  const out = [], text = def.isPermanent && !def.isToken ? String(def.text || def.statics.map(r => r.a.text || '').join('\n')) : '';
+  if (text) for (const [re, fn] of LOCKS) { const m = re.exec(text); if (m) out.push(fn(m, text)); }
+  return (def._locks = out);
+}
+
+// What a reviewer needs to judge a turn (trace only): what the player still held and could pay for,
+// and every board as the turn ended.
+function turnDetail(table, g) {
+  const group = names => { const m = new Map(); for (const n of names) m.set(n, (m.get(n) || 0) + 1); return [...m].map(([n, c]) => (c > 1 ? c + '× ' + n : n)); };
+  const board = x => group(x.bf.filter(o => !o.def.isLand).map(o => {
+    const c = x.isCreature(o) ? x.chars(o) : null;
+    return o.def.name + (o.isToken ? ' token' : '') + (c ? ' ' + c.power + '/' + c.toughness : '') + (o.tapped ? ' (tapped)' : '');
+  }));
+  let mana = 0; try { mana = g.eliminated ? 0 : g.available(); } catch (_) { mana = 0; }
+  return {
+    mana, lands: g.bf.filter(o => o.def.isLand).length,
+    hand: g.eliminated ? [] : g.you.hand.map(o => o.def.name + (o.def.isLand ? ' (land)' : ' (' + o.def.mv + ')')),
+    command: g.eliminated ? [] : g.you.command.map(o => o.def.name),
+    boards: table.games.map(x => (x.eliminated ? null : { lands: x.bf.filter(o => o.def.isLand).length, permanents: board(x), graveyard: x.you.graveyard.length })),
+  };
+}
+
+class Table {
+  /** seats: [{ deck, pilot, name }] in turn order. opts: { rng, maxTurns, trace }. */
+  constructor(seats, opts) {
+    this.opts = Object.assign({ maxTurns: 25, trace: false }, opts);
+    this.rng = this.opts.rng;
+    this.log = [];
+    this.policy = makeOpponent();
+    this.nextUpkeep = [];                                    // "at the beginning of the next upkeep", whoever's it is
+    this.stack = []; this.running = false; this.holder = null; this.step = null; this.fights = null; this.triggers = 0;
+    this.epoch = 0;                                          // bumped whenever any seat's board changes
+    this.round = 0; this.active = null; this.winner = null; this.over = false; this.reason = null;
+    this.order = [];                                         // seats in the order they were eliminated
+    this.games = seats.map((s, i) => {
+      const g = new Game(s.deck, { rng: this.rng, pilot: s.pilot, maxTurns: this.opts.maxTurns, interaction: 'fire', trace: this.opts.trace });
+      g.table = this; g.seat = i; g.name = s.name || s.deck.name || ('seat ' + (i + 1));
+      g.tag = `[${i + 1}] `; g.log = this.log; g.eliminated = false; g.you.poison = 0;
+      return g;
+    });
+    for (const g of this.games) {
+      g.opps = [];
+      for (let k = 1; k < this.games.length; k++) g.opps.push(this.proxy(g, this.games[(g.seat + k) % this.games.length]));
+    }
+  }
+  note(text) { if (this.opts.trace) this.log.push({ turn: this.round, phase: 'table', text }); }
+
+  // An opponent as one seat sees another: the real numbers, read and written through.
+  proxy(viewer, other) {
+    const table = this;
+    return {
+      i: other.seat, game: other, cmdDmg: 0, lostTurn: 0, lostKey: null, drawnTurn: 0, spellsTurn: 0,
+      get life() { return other.you.life; }, set life(v) { if (!other.shielded) other.you.life = v; },
+      get poison() { return other.you.poison || 0; }, set poison(v) { other.you.poison = v; },
+      get library() { return other.you.library.length; },
+      set library(v) { for (let k = other.you.library.length - v; k > 0 && other.you.library.length; k--) other.move(other.you.library[0], 'graveyard'); },
+      get hand() { return other.you.hand.length; },
+      set hand(v) { const k = other.you.hand.length - Math.max(0, v); if (k > 0) for (const o of other.pilot.chooseDiscard(other, k)) other.discard(o); },
+      get dead() { return other.eliminated; }, set dead(v) { if (v) table.eliminate(other, 'by ' + viewer.name); },
+      get creatures() { return other.bf.filter(o => other.isCreature(o)).length; },
+      get lands() { return other.bf.filter(o => o.def.isLand).length; },
+      get mana() { return other.available(); }, set mana(v) { /* paid through payTax */ },
+    };
+  }
+  living() { return this.games.filter(g => !g.eliminated); }
+
+  eliminate(g, reason) {
+    if (g.eliminated || this.over) return;
+    g.eliminated = true; g.over = true; g.won = false; g.winReason = reason; g.outTurn = this.round;
+    this.stack = this.stack.filter(x => x.g !== g); g.queue.length = 0;       // their spells and abilities leave with them
+    this.order.push(g.seat);
+    this.note(`✗ ${g.name} is out (${reason})`);
+    const left = this.living();
+    if (left.length === 1) this.declare(left[0], 'last player standing');
+  }
+  declare(g, reason) {
+    if (this.over) return;
+    this.over = true; this.winner = g; this.reason = reason;
+    for (const x of this.games) { x.over = true; x.won = x === g; if (x === g) { x.winTurn = this.round; x.winReason = reason; } }
+    this.note(`★ ${g.name} wins on turn ${this.round} (${reason})`);
+  }
+
+  /** One seat's event, shown to the others as an opponent's. */
+  /** A creature was exiled from `game`'s side this turn ("the number of creatures exiled under your opponents' control this turn"). */
+  noteExiled(game) {
+    const key = this.round + ':' + (this.active ? this.active.seat : '');
+    if (this.exKey !== key) { this.exKey = key; this.exMap = new Map(); }
+    this.exMap.set(game, (this.exMap.get(game) || 0) + 1);
+  }
+  exiledFromOthers(game) {
+    if (this.exKey !== this.round + ':' + (this.active ? this.active.seat : '') || !this.exMap) return 0;
+    let n = 0; for (const [h, k] of this.exMap) if (h !== game) n += k;
+    return n;
+  }
+  forward(from, name, evt) {
+    if (this.over || !FORWARDED.has(name)) return;
+    for (const v of this.games) {
+      if (v === from || v.eliminated) continue;
+      const opp = v.opps.find(p => p.game === from);
+      v.emit(name, Object.assign({}, evt, { controller: 'opp', opp, fwd: true, index: name === 'cast_spell' ? from.you.spellsThisTurn : evt.index }));
+    }
+  }
+  /** After something crossed seats: everyone checks state-based actions and resolves what triggered. */
+  settle() {
+    if (this.settling) return;
+    this.settling = true; this.crossDirty = false;
+    try { this._settle(); } finally { this.settling = false; }
+  }
+  _settle() {
+    for (const g of this.games) { if (g.eliminated) continue; g.dirty(); g.sba(); }
+    for (const g of this.living()) if (g.you.life <= 0 || (g.you.poison || 0) >= 10) this.eliminate(g, g.you.life <= 0 ? 'life total reached 0' : 'ten poison counters');
+  }
+
+  /** "Unless that player pays {n}": the player decides with, and pays from, their real mana. */
+  payTax(viewer, opp, n, info) {
+    const og = opp.game;
+    if (og.eliminated) return false;
+    const have = og.available();
+    const state = { mana: have, spellsTurn: og.you.spellsThisTurn, i: og.seat };
+    const fake = { actingOpp: this.active === og ? state : null, rng: this.rng };
+    if (!this.policy.payTax(fake, state, n, info || {})) { viewer.note(`    ${og.name} does not pay {${n}}`); return false; }
+    const plan = planPayment({ generic: n, pips: [] }, og.you.pool, og.sourcesFor(null));
+    if (!plan) { viewer.note(`    ${og.name} cannot pay {${n}}`); return false; }
+    og.pay(plan); og.you.pool = plan.poolAfter;
+    viewer.note(`    ${og.name} pays {${n}}`);
+    return true;
+  }
+  discardInstead(viewer, opp, cards, life) {
+    const og = opp.game;
+    if (!this.policy.discardInstead(null, { hand: og.you.hand.length, life: og.you.life }, cards, life)) return false;
+    for (const o of og.pilot.chooseDiscard(og, cards)) og.discard(o);
+    return true;
+  }
+
+  // ── rules one player's permanents set for the others ───────────────────────
+  /** Every such rule that binds seat `g` right now: [{ l, s (whose), o (which permanent) }]. */
+  locksOn(g) {
+    if (!this._lk || this._lk.epoch !== this.epoch) this._lk = { epoch: this.epoch, by: new Map() };
+    let out = this._lk.by.get(g);
+    if (out) return out;
+    out = [];
+    for (const s of this.games) {
+      if (s.eliminated) continue;
+      for (const o of s.bf) for (const l of locksOf(o.def)) { if (s === g && !l.all) continue; if (l.untapped && o.tapped) continue; out.push({ l, s, o }); }
+    }
+    this._lk.by.set(g, out);
+    return out;
+  }
+  locked(g, kind) { const ls = this.locksOn(g); if (!ls.length) return null; const f = ls.filter(x => x.l.kind === kind); return f.length ? f : null; }
+  /** Is seat `g` barred from casting this right now? (Grand Abolisher, Teferi, Void Winnower.) */
+  cantCast(g, obj) {
+    const ls = this.locksOn(g);
+    for (const { l, s } of ls) {
+      if (l.kind === 'silence' && this.active === s && s !== g) return true;
+      if (l.kind === 'sorcery_only' && (this.active !== g || (this.depth || 0) > 0 || !!g.combat || g.phase === 'end')) return true;
+      if (l.kind === 'no_even' && obj.def.mv % 2 === 0) return true;
+    }
+    return false;
+  }
+  /** Extra generic mana seat `g` pays for this spell (Aura of Silence, Thalia). */
+  spellTax(g, obj) {
+    const ls = this.locksOn(g); let n = 0;
+    for (const { l } of ls) {
+      if (l.kind !== 'spell_tax') continue;
+      const d = obj.def, ts = l.types;
+      if (ts.length && !ts.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)))) continue;
+      n += l.n;
+    }
+    return n;
+  }
+  /** Mana per creature seat `ag` must pay to attack seat `dg` (Propaganda, Ghostly Prison). */
+  attackTax(ag, dg) { let n = 0; for (const { l, s } of this.locksOn(ag)) if (l.kind === 'attack_tax' && s === dg) n += l.n; return n; }
+  /** Pay the attack taxes, attacker by attacker; a creature whose tax cannot be paid stays home. */
+  payAttackTax(g, attackers) {
+    const out = [];
+    for (const a of attackers) {
+      const p = g.attackPlan && g.attackPlan.get(a), n = p ? this.attackTax(g, p.game) : 0;
+      if (!n) { out.push(a); continue; }
+      const plan = planPayment({ generic: n, pips: [] }, g.you.pool, g.sourcesFor(null).filter(x => x.obj !== a));
+      if (!plan) { g.attackPlan.delete(a); continue; }
+      g.pay(plan);
+      g.note(`  pay {${n}} for ${a.def.name} to attack ${p.game.name}`);
+      out.push(a);
+    }
+    return out;
+  }
+  /** Continuous effects of the other seats that reach `g`'s permanents ("all creatures have haste"). */
+  crossEffects(g) {
+    if (!this._cx || this._cx.epoch !== this.epoch) this._cx = { epoch: this.epoch, by: new Map() };
+    let out = this._cx.by.get(g);
+    if (out) return out;
+    out = [];
+    for (const s of this.games) { if (s === g || s.eliminated) continue; for (const ce of s.continuous()) if (ce.cross) out.push({ sg: s, ce }); }
+    this._cx.by.set(g, out);
+    return out;
+  }
+
+  // ── the stack and priority ─────────────────────────────────────────────────
+  // Spells, activated abilities and triggered abilities wait on one shared stack. Whenever a
+  // player would get priority: state-based actions are checked, new triggers go on the stack
+  // (active player's first, then in turn order, so the active player's resolve last), and
+  // priority passes around the table starting with whoever last acted — or the active player
+  // after something resolves. A player who acts gets priority again. When everyone passes in a
+  // row the top of the stack resolves; with an empty stack the step ends.
+  nextLiving(g) { const n = this.games.length; for (let k = 1; k < n; k++) { const v = this.games[(g.seat + k) % n]; if (!v.eliminated) return v; } return null; }
+  orderFrom(g) { const n = this.games.length, s = g ? g.seat : 0, out = []; for (let k = 0; k < n; k++) { const v = this.games[(s + k) % n]; if (!v.eliminated) out.push(v); } return out; }
+  push(item) { this.stack.push(item); this.holder = item.g; }
+  /** State-based actions everywhere, then pending triggers onto the stack in turn order from the active player. */
+  collect() {
+    for (let pass = 0; pass < 20 && !this.over; pass++) {
+      for (const g of this.games) { if (g.eliminated) continue; g.dirty(); g.sba(); }
+      for (const g of this.living()) if (g.you.life <= 0 || (g.you.poison || 0) >= 10) this.eliminate(g, g.you.life <= 0 ? 'life total reached 0' : 'ten poison counters');
+      this.crossDirty = false;
+      let any = false;
+      for (const g of this.orderFrom(this.active)) {
+        while (g.queue.length && !this.over) {
+          const q = g.queue.shift();
+          if (++this.triggers > MAX_TRIGGERS) { for (const x of this.games) x.queue.length = 0; g.skip('(kernel)', 'trigger cap reached — possible infinite loop'); this.note('  (stopped: more than ' + MAX_TRIGGERS + ' triggers without a pause — a loop the sim does not resolve)'); break; }
+          const ctx = g._triggerCtx(q);
+          if (!ctx) continue;
+          effects.announce(g, q.rec.a.effects, ctx);
+          this.stack.push({ kind: 'ability', trigger: true, g, src: q.src, label: q.src.def.name, effs: q.rec.a.effects || [], ctx, resolve: () => g._resolveTrigger(q, ctx) });
+          any = true;
+        }
+      }
+      if (!any) break;
+    }
+  }
+  /** Run the stack until it is empty and every player has passed. */
+  run() {
+    if (this.running || this.over) return;
+    this.running = true; this.triggers = 0;
+    let actions = 0;
+    try {
+      for (let guard = 0; guard < 200000 && !this.over; guard++) {
+        this.collect();
+        if (this.over) break;
+        let acted = false;
+        for (const v of this.orderFrom(this.holder && !this.holder.eliminated ? this.holder : this.active)) {
+          if (actions >= 60 || !v.pilot.respond) continue;
+          const act = v.pilot.respond(v, { stack: this.stack, top: this.stack[this.stack.length - 1] || null, active: this.active, step: this.step, fights: this.fights });
+          if (!act) continue;                                // passes priority
+          actions++;
+          const top = this.stack[this.stack.length - 1];
+          v.note(top ? `responds to ${top.g === v ? 'their own' : top.g.name + "'s"} ${top.kind === 'spell' ? top.obj.def.name : top.label + (top.trigger ? ' trigger' : ' ability')}:`
+            : this.step === 'attackers' ? `after ${this.active.name} declares attackers:` : this.step === 'blockers' ? 'after blockers are declared:' : this.step === 'end' ? `at the end of ${this.active === v ? 'their own' : this.active.name + "'s"} turn:` : 'at instant speed:');
+          v.cast(act.obj, act.info, { target: act.target || null, aim: act.aim || null });
+          this.holder = v; acted = true;
+          break;
+        }
+        if (acted) continue;
+        if (!this.stack.length) break;
+        const item = this.stack.pop();
+        item.resolve();
+        this.holder = null;                                  // the active player gets priority next
+      }
+    } finally { this.running = false; this.holder = null; }
+  }
+  /** "Can't be countered", on the card itself or granted by its controller's permanents (Destiny Spinner). */
+  uncounterable(item) {
+    const d = item.obj.def;
+    if (/can'?t be countered/i.test(d.text || '') && !/spells? you control can'?t be countered/i.test(d.text || '')) return true;
+    for (const o of item.g.bf) {
+      const m = /((?:[a-z]+(?:,? (?:and|or) [a-z]+)* )?)spells you control can'?t be countered/i.exec(o.def.text || '');
+      if (!m) continue;
+      const ts = spellTypes(m[1].replace(/\band\b|\bor\b/gi, ' '));
+      if (!ts.length || ts.some(t => d.types.has(t))) return true;
+    }
+    return false;
+  }
+  /** Counter a spell on the stack. Returns false if it cannot be countered. */
+  counter(item, by) {
+    const i = this.stack.indexOf(item);
+    if (i < 0 || item.kind !== 'spell') return false;
+    const g = item.g, obj = item.obj;
+    if (this.uncounterable(item)) { by.note(`    ${obj.def.name} can't be countered`); return false; }
+    this.stack.splice(i, 1);
+    g.note(`    ${obj.def.name} is countered`);
+    if (item.copy) return true;                                   // a copy just ceases to exist
+    if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
+    g.move(obj, obj.isCommander ? 'command' : 'graveyard');
+    return true;
+  }
+
+  // ── combat ─────────────────────────────────────────────────────────────────
+  canBlock(dg, blocker, ag, attacker) {
+    if (blocker.tapped || !dg.isCreature(blocker) || blocker.zone !== 'battlefield') return false;
+    if (blocker.def.mv % 2 === 0 && this.locked(dg, 'no_even_block')) return false;
+    const a = ag.chars(attacker).keywords, b = dg.chars(blocker).keywords;
+    if (UNBLOCKABLE.some(k => a.has(k))) return false;
+    if (b.has('decayed')) return false;                         // decayed: can't block
+    if (blocker.pacified) return false;
+    if (blocker.coward && attacker.def.subLc.includes('warrior') && ag.bf.some(o => /cowards can'?t block warriors/i.test(o.def.text || ''))) return false;
+    if (protectedFrom(ag, attacker, blocker)) return false;
+    if (/can'?t block\b/i.test(blocker.def.text || '') && !/can'?t block (creatures|more)/i.test(blocker.def.text || '')) return false;
+    if (/can'?t be blocked\.?(\n|$)/i.test(attacker.def.text || '')) return false;
+    if (a.has('flying') && !b.has('flying') && !b.has('reach')) return false;
+    return true;
+  }
+  /** Ask each defending player how they block. Returns Map(attacker → [blockers]). */
+  declareBlocks(ag, assignments) {
+    const out = new Map();
+    const byDef = new Map();
+    for (const [att, opp] of assignments) { if (!opp || opp.dead) continue; if (!byDef.has(opp.game)) byDef.set(opp.game, []); byDef.get(opp.game).push(att); }
+    for (const [dg, atts] of byDef) {
+      const cmd = new Map(atts.map(a => [a, a.isCommander ? (ag.opps.find(p => p.game === dg).cmdDmg || 0) : null]));
+      const blocks = dg.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd });
+      let one = !!this.locked(dg, 'one_blocker');                    // Silent Arbiter: one blocker each combat, for anyone
+      for (const [att, bl] of blocks) {
+        if (one === 'used') break;
+        let legal = bl.filter(b => this.canBlock(dg, b, ag, att));
+        if (one && legal.length) { legal = legal.slice(0, 1); one = 'used'; }
+        if (legal.length && !(ag.hasKw(att, 'menace') && legal.length < 2)) { out.set(att, { dg, blockers: legal }); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
+      }
+    }
+    return out;
+  }
+  /**
+   * A blocked attacker and its blockers deal combat damage: first strike, then regular damage,
+   * with whatever died in the first step dealing none in the second. With `apply` false nothing
+   * changes and the outcome is only predicted. Returns { attDies, killed, through } — `through`
+   * is trample damage that reaches the defending player.
+   */
+  duel(ag, att, block, apply) {
+    const dg = block.dg;
+    const A = ag.chars(att), ak = A.keywords;
+    const strikesFirst = k => k.has('first strike') || k.has('double strike');
+    const a = { p: Math.max(0, A.power), t: A.toughness, dmg: att.damage, dt: false, dead: false, dealt: 0 };
+    const bs = block.blockers.filter(b => b.zone === 'battlefield').map(b => { const B = dg.chars(b); return { b, p: Math.max(0, B.power), t: B.toughness, k: B.keywords, dmg: b.damage, dt: false, dead: false, dealt: 0 }; });
+    let through = 0;
+    const step = first => {
+      const aHits = !a.dead && (first ? strikesFirst(ak) : (!strikesFirst(ak) || ak.has('double strike')));
+      const hitters = bs.filter(x => !x.dead && (first ? strikesFirst(x.k) : (!strikesFirst(x.k) || x.k.has('double strike'))));
+      let back = 0, dt = false;
+      for (const x of hitters) { back += x.p; x.dealt += x.p; if (x.p > 0 && x.k.has('deathtouch')) dt = true; }
+      if (aHits) {
+        let power = a.p;
+        const live = bs.filter(x => !x.dead);
+        live.forEach((x, i) => {
+          const need = ak.has('deathtouch') ? 1 : Math.max(1, x.t - x.dmg);
+          const give = i === live.length - 1 && !ak.has('trample') ? power : Math.min(power, need);
+          if (give > 0) { x.dmg += give; a.dealt += give; power -= give; if (ak.has('deathtouch')) x.dt = true; }
+        });
+        if (ak.has('trample') && power > 0) through += power;
+      }
+      if (back > 0) { a.dmg += back; if (dt) a.dt = true; }
+      for (const x of bs) if (!x.dead && (x.dmg >= x.t || x.dt) && !x.k.has('indestructible')) x.dead = true;
+      if (!a.dead && (a.dmg >= a.t || a.dt) && !ak.has('indestructible')) a.dead = true;
+    };
+    if (strikesFirst(ak) || bs.some(x => strikesFirst(x.k))) step(true);
+    step(false);
+    const out = { attDies: a.dead, killed: bs.filter(x => x.dead).map(x => x.b), through };
+    if (!apply) return out;
+    att.damage = a.dmg;
+    for (const x of bs) x.b.damage = x.dmg;
+    ag.dirty(); dg.dirty();
+    for (const x of bs) if (x.dt) dg.destroy(x.b);
+    if (a.dt) ag.destroy(att);
+    if (ak.has('lifelink') && a.dealt > 0) ag.gainLife(a.dealt);
+    for (const x of bs) if (x.dealt > 0 && x.k.has('lifelink')) dg.gainLife(x.dealt);
+    ag.dirty(); dg.dirty();
+    return out;
+  }
+  /** A blocked attacker: damage both ways. Returns trample damage that reaches the player. */
+  fight(ag, att, block) { return this.duel(ag, att, block, true).through; }
+
+  // ── the game ───────────────────────────────────────────────────────────────
+  play() {
+    this.timeline = [];
+    for (const g of this.games) { g.turn = 0; g.setup(); }
+    const opening = this.log.length;
+    for (this.round = 1; this.round <= this.opts.maxTurns; this.round++) {
+      for (const g of this.games) {
+        if (this.over) break;
+        if (g.eliminated) continue;
+        this.active = g;
+        g.you.protected = false;                                 // "protection from everything until your next turn" ends here
+        for (const v of this.games) {
+          v.turn = this.round;
+          if (v === g || v.eliminated) continue;
+          v.turnKey = 'o' + g.seat + ':' + this.round; v._phase('opp');
+          v.actingOpp = v.opps.find(p => p.game === g);
+          v.you.drawnThisTurn = 0; v.you.spellsThisTurn = 0; v.you.creatureSpellsThisTurn = 0; v.diedThisTurn = 0; v.attackedThisTurn = false; v.oppLossTurn = 0; v.tokensThisTurn = 0; v.lifeGainTurn = 0;
+        }
+        g.actingOpp = null;
+        g.yourTurn(false);
+        while (g.you.extraTurns > 0 && !this.over && !g.eliminated) { g.you.extraTurns--; g.yourTurn(true); }
+        // Cleanup: damage and "until end of turn" effects wear off everywhere.
+        for (const v of this.games) { for (const o of v.bf) { o.damage = 0; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'eot'); } v.dirty(); }
+        this.settle();
+        // One entry per player turn, for the review timeline: where its log ends and how the table stands.
+        if (this.opts.trace) this.timeline.push({ round: this.round, seat: g.seat, to: this.log.length,
+          life: this.games.map(x => (x.eliminated ? null : x.you.life)),
+          creatures: this.games.map(x => (x.eliminated ? 0 : x.bf.filter(o => x.isCreature(o)).length)),
+          power: this.games.map(x => (x.eliminated ? 0 : x.bf.reduce((n, o) => n + (x.isCreature(o) ? Math.max(0, x.chars(o).power) : 0), 0))),
+          hand: this.games.map(x => (x.eliminated ? 0 : x.you.hand.length)), detail: turnDetail(this, g) });
+      }
+      if (this.over) break;
+      this.note(`   — after turn ${this.round}: ${this.games.map(x => `${x.name.split(',')[0]} ${x.eliminated ? 'out' : x.you.life}`).join(' · ')}`);
+    }
+    if (!this.over) { this.round = this.opts.maxTurns; this.reason = 'no winner by turn ' + this.opts.maxTurns; }
+    this.opening = opening;
+    return this;
+  }
+}
+
+module.exports = { Table };
