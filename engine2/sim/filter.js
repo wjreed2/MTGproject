@@ -7,6 +7,7 @@ const lc = s => String(s || '').toLowerCase();
 
 const NEUTRAL = /\b(a|an|the|target|targets|card|cards|spell|spells|permanent|permanents|creature|creatures|you control|you own|your|up to (one|two|three|four|five|x|\d+)|one|two|three|another|each|all|any|number of|of|that|this|it|its|on the battlefield|from your graveyard|in your graveyard|from your hand|in your library|land|lands|artifact|artifacts|enchantment|enchantments|token|tokens|player|players|planeswalker|planeswalkers|or|and|with|other|you cast|and\/or|each|among)\b/g;
 
+const SUPERTYPES = new Set(['basic', 'legendary', 'snow', 'world']);
 const textCache = new Map();
 function interpretText(text) {
   const key = lc(text).trim();
@@ -131,8 +132,11 @@ function matches(g, f, obj, src, ref, opts) {
     if (!ok) return false;
   }
   if (f.sub && f.sub.length) {
-    const want = f.sub.map(lc);
-    if (!want.some(s => d.subLc.includes(s) || d.types.has(s))) return false;
+    // Supertypes sometimes arrive in the subtype list ("basic land" as sub: ["Basic"]): each one is required,
+    // and the real subtypes are any-of.
+    const all = f.sub.map(lc), sup = all.filter(s => SUPERTYPES.has(s)), want = all.filter(s => !SUPERTYPES.has(s));
+    if (sup.some(s => !(d.supertypes && d.supertypes.has(s)))) return false;
+    if (want.length && !want.some(s => d.subLc.includes(s) || d.types.has(s))) return false;
   }
   if (f.tapped != null && !!obj.tapped !== !!f.tapped) return false;
   if (f.token != null && !!obj.isToken !== !!f.token) return false;
@@ -414,6 +418,14 @@ function condition(g, cond, ctx) {
     const about0 = (ctx && ctx.obj) || (ctx && ctx.evt && ctx.evt.obj) || null;
     const last0 = (ctx && ctx.last && ctx.last[0]) || null;
     if (/^if the gift was promised$|^if you'?ve completed a dungeon$|^for each target beyond the first$/.test(t)) return false;   // costs and side games nobody here pays or plays
+    { // "if that card's mana value is less than or equal to the number of experience counters you have"
+      const m = /^if that card'?s mana value is (less than or equal to|less than|greater than or equal to|greater than|equal to) the number of (\w+) counters you have$/.exec(t);
+      if (m) {
+        const c = ctx && (ctx.chosen || (ctx.last && ctx.last[0])); if (!c) return null;
+        const n = ((g.you.pcounters || {})[m[2]]) || 0, v = c.def.mv;
+        return m[1] === 'less than or equal to' ? v <= n : m[1] === 'less than' ? v < n : m[1] === 'greater than or equal to' ? v >= n : m[1] === 'greater than' ? v > n : v === n;
+      }
+    }
     if (t === 'otherwise') return !(ctx && ctx.prevDid);
     // A d20 result table: "1—14 | …", "15—20 | …". One roll for the whole ability.
     const dm = /^(\d+)\s*[—–-]\s*(\d+)$/.exec(t) || /^(\d+)$/.exec(t);

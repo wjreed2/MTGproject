@@ -711,6 +711,10 @@ function makePilot(options) {
       pool = pool.filter(a => !set.includes(a));
     }
     const dying = new Set(plan.values());
+    // An attacker that a blocker simply stops (toughness above its power, no trample) achieves nothing and ends up tapped.
+    const walled = (p, a, bl, ap, A) => !A.keywords.has('trample') && !A.keywords.has('deathtouch') && bl.some(b => p.game.chars(b).toughness - b.damage > ap);
+    // Under pressure: some opponent's creatures add up to half our life or more.
+    const pressure = opps.some(p => p.game.bf.reduce((n, o) => n + (p.game.isCreature(o) ? Math.max(0, p.game.chars(o).power) : 0), 0) * 2 >= g.you.life);
     // 2. The rest: where each one gets through, leaning on the most dangerous player.
     const cand = [];
     const total = pool.reduce((n, a) => n + dmg(a), 0);
@@ -731,14 +735,15 @@ function makePilot(options) {
         const gang = ex('gang') && precious && !killers.length && !A.keywords.has('menace') && bl.length >= 2
           && bl.map(b => Math.max(0, p.game.chars(b).power)).sort((x, y) => y - x).slice(0, 2).reduce((n, v) => n + v, 0) >= A.toughness - a.damage;
         // A swarm: the defender has far fewer blockers than we have attackers, so most of it gets through.
-        const wide = ex('wide') && !precious && pool.length >= 2 * bl.length + 2 && through(p, pool).n >= Math.max(4, p.life / 4);
+        const wide = ex('wide') && !a.isCommander && pool.length >= bl.length + 2 && through(p, pool).n >= Math.max(3, Math.min(6, p.life / 6));
         let score;
         if (!bl.length) score = 30;
         else if (alpha) score = 25;
         else if (gang && !indestructible) score = -Infinity;
         else if (wide) score = 22;
+        else if (ex('wall') && !indestructible && !killers.length && walled(p, a, bl, ap, A)) score = precious || pressure ? -Infinity : 6;   // it would only bounce off a blocker
         else if (!killers.length || indestructible) score = 20;
-        else if (!freeKill.length && (a.isToken || a.def.mv <= 2)) score = 5;
+        else if (!freeKill.length && (a.isToken || (!ex('wall') && a.def.mv <= 2))) score = 5;
         else if (ex('trade') && !freeKill.length && !a.isCommander && killers.every(b => threat(p.game, b) >= threat(g, a) * P.trade)) score = 4;   // any block is a trade we are happy with
         else score = -Infinity;
         if (score > -Infinity) {
@@ -748,6 +753,7 @@ function makePilot(options) {
         }
         if (score > bestScore) { bestScore = score; best = p; }
       }
+      if (process.env.DEBUG_ATTACK === '2' && !(best && bestScore > -Infinity)) g.note(`      [home] ${a.def.name} ${ap}/${A.toughness} dork:${hasTapAbility(g, a)} cmd:${!!a.isCommander} engine:${profile(g, a.def).engine} pool:${pool.length} vs ${opps.map(p => { const bl = blockersOf.get(p).filter(b => T.canBlock(p.game, b, g, a)); return bl.length + 'bl/thr' + through(p, pool).n + '/tax' + taxOf.get(p); }).join(' ')}`);
       if (best && bestScore > -Infinity) { cand.push({ a, p: best, score: bestScore }); budget -= taxOf.get(best); }
     }
     // 3. The swing back: would any one opponent who survives kill us through the blockers we leave home?
@@ -756,13 +762,23 @@ function makePilot(options) {
     const swings = survivors.map(attackPower);
     const dead = home => swings.some(ps => ps.slice(home).reduce((n, v) => n + v, 0) * P.guard >= g.you.life);
     const stays = a => g.chars(a).keywords.has('vigilance');
+    g._pulled = 0;
     const idle = g.bf.filter(o => g.isCreature(o) && !o.tapped && !plan.has(o) && !cand.some(c => c.a === o)).length;
     const homeCount = () => idle + [...plan.keys()].filter(stays).length + cand.filter(c => stays(c.a)).length;
     if (ex('crack') && survivors.length && dead(homeCount()) && !dead(homeCount() + cand.filter(c => !stays(c.a)).length)) {
       // Pull back the least useful attackers until the table cannot kill us; racing is only right when blocking would not save us anyway.
       const back = cand.filter(c => !stays(c.a)).sort((x, y) => x.score - y.score || dmg(x.a) - dmg(y.a));
-      while (back.length && dead(homeCount())) { const c = back.shift(); cand.splice(cand.indexOf(c), 1); }
+      g._pulled = 0;
+      while (back.length && dead(homeCount())) { const c = back.shift(); cand.splice(cand.indexOf(c), 1); g._pulled++; }
     }
+    if (ex('guard2') && survivors.length) {
+      // Short of dead but close: with an opponent able to take most of our life, attackers that are not simply
+      // getting through stay home as blockers. And when we are dead on board either way, only free damage goes.
+      const soft = home => swings.some(ps => ps.slice(home).reduce((n, v) => n + v, 0) * 1.5 >= g.you.life);
+      const weak = () => cand.filter(c => !stays(c.a) && c.score < 25 && !(c.a.isCommander && c.score >= 40)).sort((x, y) => x.score - y.score || dmg(x.a) - dmg(y.a));
+      for (let w = weak(); w.length && soft(homeCount()); w = weak()) { cand.splice(cand.indexOf(w[0]), 1); g._pulled++; }
+    }
+    if (process.env.DEBUG_ATTACK) g.note(`    [attack] able ${all.length} · kill-set ${plan.size} · candidates ${cand.length} · home ${all.length - plan.size - cand.length} · pulledBack ${g._pulled || 0} · life ${g.you.life} · opp blockers ${opps.map(p => blockersOf.get(p).length).join('/')} · opp power ${swings.map(ps => ps.reduce((n, v) => n + v, 0)).join('/')}`);
     for (const c of cand) plan.set(c.a, c.p);
     // 4. Planeswalkers: spare attackers already headed at a player who is not dying this turn finish off
     //    that player's walker instead, smallest attackers first, when together they can.
@@ -823,10 +839,38 @@ function makePilot(options) {
   }
   const parseCostMv = m => { let n = 0; for (const x of String(m || '').match(/\{[^}]+\}/g) || []) { const k = x.slice(1, -1); n += /^\d+$/.test(k) ? +k : 1; } return n; };
 
+  // Would putting `other` onto the battlefield (or casting it) trigger one of `d`'s abilities? Landfall for a land,
+  // "whenever a creature enters" for a creature or a token maker, "whenever you cast a creature spell" for a creature.
+  function paysOff(d, other) {
+    for (const rec of d.triggers || []) {
+      const tr = rec.a.trigger || {}, sub = tr.subject || {};
+      if (tr.controller_scope && tr.controller_scope !== 'you') continue;
+      if (sub.controller && sub.controller !== 'you') continue;
+      if (tr.event === 'landfall') { if (other.isLand) return true; continue; }
+      if (tr.event !== 'etb' && tr.event !== 'cast_spell') continue;
+      if (sub.or_self && !(sub.types && sub.types.length)) continue;                 // its own "when this enters"
+      if (other.isLand && tr.event === 'cast_spell') continue;
+      const types = (sub.types || []).map(lc), subs = (sub.sub || []).map(lc);
+      const typeOk = !types.length || types.some(t => other.types.has(t));
+      const subOk = !subs.length || subs.some(x => other.subLc.includes(x));
+      if (typeOk && subOk && (tr.event === 'cast_spell' ? !other.isLand : other.isPermanent)) return true;
+      // A spell or permanent that makes creature tokens feeds "whenever a creature enters".
+      if (tr.event === 'etb' && types.includes('creature') && !subs.length && /create [^.]*creature token/i.test(other.text || '')) return true;
+    }
+    return false;
+  }
+  const lc = x => String(x).toLowerCase();
+  const LAND_STUB = { isLand: true, isPermanent: true, types: new Set(['land']), subLc: [], text: '' };
+
   function mainPhase(g) {
     g.comboPieces = comboNames; g.comboNear = name => comboBonus(g, name) >= 60;
     for (let guard = 0; guard < 1500 && !g.over; guard++) {
       comboWatch(g);
+      if (ex('payoff') && g.you.landsPlayed < g.landPlays() && g.you.hand.some(o => o.def.isLand)) {
+        // Landfall payoff first: when it is affordable before the land drop, the land then triggers it.
+        const first = castOptions(g).filter(c => c.obj.def.isPermanent && c.pr > 0 && paysOff(c.obj.def, LAND_STUB)).sort((x, y) => y.pr - x.pr)[0];
+        if (first) { if (first.mark) first.mark(); g.cast(first.obj, first.info); continue; }
+      }
       if (playLand(g)) continue;
       const pw = loyaltyOption(g);
       if (pw) { g.activateLoyalty(pw.obj, pw.rec); continue; }
@@ -858,6 +902,14 @@ function makePilot(options) {
             .filter(r => r.net > -3 && paid(r.c) <= avail && avail + r.net >= paid(pick))
             .sort((x, y) => y.net - x.net)[0];
           if (rock) pick = rock.c;
+        }
+        if (ex('payoff') && casts.length > 1) {
+          // Payoff before the thing that triggers it (Purphoros before the token maker, Chulane before the creature),
+          // when both still fit in this turn's mana.
+          const paid = c => c.info.cost.generic + c.info.cost.pips.length, avail = g.available();
+          const first = casts.filter(c => c !== pick && c.obj.def.isPermanent && paid(c) + paid(pick) <= avail && paysOff(c.obj.def, pick.obj.def) && !paysOff(pick.obj.def, c.obj.def))
+            .sort((x, y) => y.pr - x.pr)[0];
+          if (first) pick = first;
         }
         if (pick.mark) pick.mark();
         g.cast(pick.obj, pick.info);

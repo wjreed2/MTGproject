@@ -58,6 +58,8 @@ function isManaAbility(a) {
   return a.kind === 'mana' || (a.kind === 'activated' && effs.length > 0 && effs.every(e => e.op === 'add_mana'));
 }
 
+const FACE_PT = require('./face-pt.json');
+
 function buildDef(entry) {
   const ir = entry.ir || null, row = entry.row || {};
   const face = ir && ir.faces && ir.faces[0];
@@ -71,9 +73,20 @@ function buildDef(entry) {
     tl = { types: new Set((face.types.card || []).map(lc)), supertypes: new Set((face.types.super || []).map(lc)), subtypes: face.types.sub || [] };
     def.cost = parseCost(face.mana_cost);
     def.noCost = !face.mana_cost && !tl.types.has('land');
-    def.basePower = face.pt ? num(face.pt.power) : null;
-    def.baseToughness = face.pt ? num(face.pt.toughness) : null;
-    def.hasPT = !!face.pt;
+    // A double-faced card's power and toughness live on its faces, not on the card row; when the extraction
+    // left them off a creature face, read them from the catalog's faces.
+    let pt = face.pt;
+    if (!pt && tl.types.has('creature') && row.faces_json) {
+      let fs = row.faces_json; if (typeof fs === 'string') { try { fs = JSON.parse(fs); } catch (_) { fs = null; } }
+      const f = Array.isArray(fs) ? (fs.find(x => x && face.face_name && x.name === face.face_name) || fs[entry.faceIndex || 0]) : null;
+      if (f && f.power != null && f.toughness != null) pt = { power: f.power, toughness: f.toughness };
+    }
+    if (!pt && tl.types.has('creature') && FACE_PT[face.face_name || entry.name]) { const v = FACE_PT[face.face_name || entry.name]; pt = { power: v[0], toughness: v[1] }; }
+    // Still unknown: say so rather than let a 0/0 die on arrival.
+    def.ptUnknown = !pt && tl.types.has('creature');
+    def.basePower = pt ? num(pt.power) : null;
+    def.baseToughness = pt ? num(pt.toughness) : null;
+    def.hasPT = !!pt;
     def.colors = face.colors || [];
     def.keywords = new Map((face.keywords || []).map(k => [lc(k.name), k.param == null ? null : String(k.param)]));
     def.abilities = face.abilities || [];
@@ -99,19 +112,19 @@ function buildDef(entry) {
   def.backDef = null;
   const TWO_HALVES = def.layout === 'split' || def.layout === 'adventure';   // either half may be cast: split cards, Rooms, adventures
   if (face && def.otherFaces.length && (def.layout === 'transform' || def.layout === 'modal_dfc' || TWO_HALVES) && !entry.isBack) {
-    const back = buildDef({ name: TWO_HALVES ? (def.otherFaces[0].face_name || String(entry.name).split(' // ')[1] || entry.name + ' (other half)') : entry.name + ' (back face)', qty: 1, row: {}, isBack: true, ir: { layout: 'normal', faces: [def.otherFaces[0]], roles: [], provides: [] } });
+    const back = buildDef({ name: TWO_HALVES ? (def.otherFaces[0].face_name || String(entry.name).split(' // ')[1] || entry.name + ' (other half)') : entry.name + ' (back face)', qty: 1, row: { faces_json: row.faces_json }, faceIndex: 1, isBack: true, ir: { layout: 'normal', faces: [def.otherFaces[0]], roles: [], provides: [] } });
     back.isBack = true; back.frontName = entry.name; back.layout = def.layout;
     def.backDef = back;
     // A Room: two doors on one permanent. With both unlocked it has the abilities of both halves.
     if (def.layout === 'split' && def.otherFaces[0].types && (def.otherFaces[0].types.sub || []).includes('Room') && (face.types.sub || []).includes('Room')) {
-      const both = buildDef({ name: entry.name, qty: 1, row: {}, isBack: true, ir: { layout: 'normal', faces: [Object.assign({}, face, { abilities: (face.abilities || []).concat(def.otherFaces[0].abilities || []) })], roles: (ir && ir.roles) || [], provides: [] } });
+      const both = buildDef({ name: entry.name, qty: 1, row: { faces_json: row.faces_json }, faceIndex: 1, isBack: true, ir: { layout: 'normal', faces: [Object.assign({}, face, { abilities: (face.abilities || []).concat(def.otherFaces[0].abilities || []) })], roles: (ir && ir.roles) || [], provides: [] } });
       both.isBack = true; both.frontName = entry.name; def.bothDef = back.bothDef = both; def.isRoom = back.isRoom = true;
     }
   }
   // A "prepare" card: a creature carrying a spell it can cast a copy of while it is prepared.
   def.prepDef = null;
   if (face && def.otherFaces.length && def.layout === 'prepare' && !entry.isBack) {
-    def.prepDef = buildDef({ name: String(entry.name).split(' // ')[1] || entry.name + ' (spell)', qty: 1, row: {}, isBack: true, ir: { layout: 'normal', faces: [def.otherFaces[0]], roles: [], provides: [] } });
+    def.prepDef = buildDef({ name: String(entry.name).split(' // ')[1] || entry.name + ' (spell)', qty: 1, row: { faces_json: row.faces_json }, faceIndex: 1, isBack: true, ir: { layout: 'normal', faces: [def.otherFaces[0]], roles: [], provides: [] } });
     def.entersPrepared = /enters prepared/i.test(def.text || '');
     def.replacements = def.replacements.filter(r => !/enters prepared/i.test(r.a.text || ''));
   }

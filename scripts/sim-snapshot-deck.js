@@ -22,7 +22,7 @@ const DECK_DIR = path.join(__dirname, '..', 'engine2', 'fixtures', 'decks');
 const DEFAULT_OUT = path.join(__dirname, '..', 'engine2', 'sim', 'fixtures');
 
 const ROW_COLS = ['oracle_id', 'name', 'type_line', 'oracle_text', 'mana_cost', 'cmc', 'power', 'toughness',
-  'loyalty', 'keywords_json', 'layout', 'produced_mana_json', 'color_identity_json'];
+  'loyalty', 'keywords_json', 'layout', 'produced_mana_json', 'color_identity_json', 'faces_json'];
 
 const parseMaybe = v => { if (v == null || typeof v !== 'string') return v; try { return JSON.parse(v); } catch { return v; } };
 
@@ -52,6 +52,10 @@ async function snapshotDeck(db, deck) {
     if (!r) { missing.push(e.name); cards.push({ ...e, row: null, ir: null }); continue; }
     const row = {};
     for (const c of ROW_COLS) row[c] = parseMaybe(r[c]);
+    // Faces: only what the sim reads (a double-faced creature's power, toughness and loyalty live here).
+    row.faces_json = Array.isArray(row.faces_json) ? row.faces_json.map(f => ({ name: f.name, power: f.power, toughness: f.toughness, loyalty: f.loyalty })) : null;
+    // Faces: only what the sim reads (a double-faced creature's power, toughness and loyalty live here).
+    row.faces_json = Array.isArray(row.faces_json) ? row.faces_json.map(f => ({ name: f.name, power: f.power, toughness: f.toughness, loyalty: f.loyalty })) : null;
     let ir = null;
     if (r.ir_json) { ir = JSON.parse(r.ir_json); delete ir._prov; } else missing.push(e.name);
     cards.push({ ...e, row, ir });

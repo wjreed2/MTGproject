@@ -575,6 +575,7 @@ class Game {
       for (const o of this.bf.slice()) {
         if (!this.isCreature(o) || o.zone !== 'battlefield') continue;
         const ch = this.chars(o);
+        if (ch.toughness <= 0 && o.def.ptUnknown) { this.skip(o.def.frontName || o.def.name, 'power/toughness missing from the card data'); continue; }
         if (ch.toughness <= 0) { this.move(o, 'graveyard'); changed = true; }
         else if (o.damage >= ch.toughness && !ch.keywords.has('indestructible')) { this.move(o, 'graveyard'); changed = true; }
       }
@@ -621,6 +622,12 @@ class Game {
         // An opponent's draw / spell / permanent only counts for abilities that say so.
         if (evt.controller === 'opp' && tr.controller_scope !== 'opponent' && tr.controller_scope !== 'any' && tr.controller_scope !== 'each' && !(tr.subject && tr.subject.controller === 'opp')) continue;
         const sub = tr.subject;
+        if (event === 'cast_spell' && sub) {
+          // "Whenever you cast a spell from your graveyard / from your library": only casts from there.
+          if ((sub.zone === 'graveyard' || sub.zone === 'library' || sub.zone === 'exile') && evt.from !== sub.zone) continue;
+          // "Whenever you cast an instant or sorcery spell that targets only ~": the creature's own casting is not one.
+          if (sub.or_self && evt.obj === src && sub.types && sub.types.length && !sub.types.some(t => src.def.types.has(String(t).toLowerCase()))) continue;
+        }
         const selfOnly = sub && sub.or_self && !sub.types && !sub.sub && !sub.text && !sub.token && !sub.power_cmp;
         if (!onBf && !(sub && sub.or_self && evt.obj === src) && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;      // off-battlefield: only "when ~ itself…"
         if (evt.obj && !alias) {
@@ -629,6 +636,13 @@ class Game {
         }
         if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         // "Whenever one or more creatures you control deal combat damage to a player": once per player per combat.
+        // "Whenever one or more Goblins you control attack": once per combat, however many attack.
+        if (event === 'attack' && /^whenever one or more\b/i.test(String(rec.a.text || '').replace(/^[^—]*— /, ''))) {
+          const k = 'oa' + rec.idx, v = this.turnKey + ':' + (this.combat ? this.combat.index : 0);
+          src.used = src.used || {};
+          if (src.used[k] === v) continue;
+          src.used[k] = v;
+        }
         if (event === 'deal_combat_damage' && /^whenever one or more\b/i.test(String(rec.a.text || '').replace(/^[^—]*— /, ''))) {
           const k = 'om' + rec.idx, v = this.turnKey + ':' + (this.combat ? this.combat.index : 0) + ':' + (evt.opp ? evt.opp.i : '');
           src.used = src.used || {};
@@ -899,6 +913,7 @@ class Game {
     return { cost, plan, x, mode, delve, convoke };
   }
   cast(obj, info, opts) {
+    const castFrom = obj.zone;   // hand, graveyard, library, exile, command — "whenever you cast a spell from your graveyard" cares
     // Suspend: pay the suspend cost and exile it with time counters; it is cast for free when the last one comes off.
     if (info.mode === 'suspend') {
       const alt = obj.def.alternative.find(a => a.name === 'suspend');
@@ -939,7 +954,7 @@ class Game {
       if (!d.isPermanent) { this.wantTarget = pre.want; for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); this.wantTarget = null; }
       this.casting = { obj, ctx: pre };
     }
-    this.emit('cast_spell', { obj, index: this.you.spellsThisTurn });
+    this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom });
     this.casting = null;
     if (!d.isCreature) for (const o of this.bf) if (o.def.isCreature && this.hasKw(o, 'prowess')) this.addMod(o, { p: 1, t: 1, until: 'eot' });
     if (this.table) {
@@ -1246,9 +1261,25 @@ class Game {
     const out = [];
     for (const rec of d.loyaltyAbilities) {
       if (!Number.isFinite(rec.loyalty)) { this.skip(d.frontName || d.name, 'loyalty ability with an X cost'); continue; }
+      // "−2: Sacrifice an artifact. If you do, …": needs something to sacrifice that is worth less than what comes back.
+      if (rec.a.cost && rec.a.cost.sacrifice && !this.loyaltyFodder(obj, rec)) continue;
       if (have + rec.loyalty >= 0) out.push(rec);
     }
     return out;
+  }
+  /** The permanent a loyalty ability's sacrifice cost would take: the cheapest match, and only when the trade is worth it. */
+  loyaltyFodder(obj, rec) {
+    const f = Object.assign({}, rec.a.cost.sacrifice, { controller: null });
+    const worth = o => (o.isToken ? -1 : o.def.mv) + (o.def.manaAbilities.length ? 3 : 0);     // a mana rock is worth more than its cost
+    const fodder = this.bf.filter(o => o !== obj && F.matches(this, f, o, obj)).sort((a, b) => worth(a) - worth(b))[0];
+    if (!fodder) return null;
+    const flat = l => (l || []).flatMap(e => (e.sub ? flat(e.sub) : [e]));
+    const back = flat(rec.a.effects).find(e => (e.op === 'reanimate' || e.op === 'return_from_gy') && e.target && e.target.object);
+    if (back) {
+      const bf = Object.assign({}, back.target.object, { zone: null, controller: null });
+      if (!this.you.graveyard.some(c => F.matches(this, bf, c, obj) && c.def.mv >= worth(fodder) + 2)) return null;
+    }
+    return fodder;
   }
   activateLoyalty(obj, rec) {
     obj.used = obj.used || {}; obj.used.pw = this.turnKey;
@@ -1256,7 +1287,12 @@ class Game {
     c.loyalty = (c.loyalty || 0) + rec.loyalty;
     this.dirty();
     this.note(`${obj.def.name} (loyalty ${c.loyalty}): ${(rec.a.text || '').slice(0, 90)}`);
-    this._ability(obj, obj.def.name, rec.a.effects, { src: obj, activated: true, abilityText: rec.a.text || '' });
+    const ctx = { src: obj, activated: true, abilityText: rec.a.text || '' };
+    if (rec.a.cost && rec.a.cost.sacrifice) {
+      const fodder = this.loyaltyFodder(obj, rec);
+      if (fodder) { this.sacrifice(fodder); ctx.mayPay = { paid: true }; ctx.sacrificed = fodder; }
+    }
+    this._ability(obj, obj.def.name, rec.a.effects, ctx);
     this.flush();
   }
 

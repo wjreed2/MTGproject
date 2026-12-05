@@ -629,6 +629,13 @@ const OPS = {
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null && e.n && e.n.kind === 'x' && !e.n.formula) n = 0;       // "enters with X counters" when it was not cast: X is 0
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
+    // Counters a player gets (experience, energy): kept on the player.
+    if (/^(experience|energy|rad|ticket)$/i.test(kind) && !(e.target && e.target.object)) {
+      if (ctx.announcing) return false;
+      const pc = g.you.pcounters = g.you.pcounters || {};
+      pc[kind.toLowerCase()] = (pc[kind.toLowerCase()] || 0) + n;
+      return true;
+    }
     if (/poison/i.test(kind)) {
       const s = side(e, ctx, 'opp1');
       for (const o of oppsFor(g, s)) { o.poison += n; g.checkOpp(o); }
@@ -1020,6 +1027,14 @@ function scryLike(g, e, ctx, away) {
 }
 
 function fromGraveyard(g, e, ctx, to) {
+  if (ctx.chosen && !(e.target && e.target.object)) {
+    const it = ctx.chosen;
+    if (it.zone !== 'graveyard') return false;
+    g.move(it, to === 'battlefield' ? 'battlefield' : to === 'library' ? 'library' : 'hand');
+    ctx.last = [it];
+    g.note(`    return ${it.def.name} → ${to}`);
+    return true;
+  }
   const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null });
   if (e.target && e.target.object && e.target.object.controller === 'opp') return false;
   if (f.or_self && !f.types && !f.sub && !f.text) {                          // "return this card"
@@ -1121,6 +1136,19 @@ function run(g, list, ctx) {
         if (paid) { ctx.prevDid = false; continue; }
       }
     }
+    // "Choose target creature card in your graveyard. If that card's mana value is … return it to the battlefield.
+    //  Otherwise, put it into your hand." (Meren): choose the card first; both arms then act on it.
+    if (e.op === 'branch' && e.target && e.target.object && e.target.object.zone === 'graveyard' && /\bthat card\b/i.test((e.condition && e.condition.text) || '')) {
+      if (ctx.announcing) return did;
+      const f = Object.assign({}, e.target.object, { zone: null, controller: null });
+      const cands = g.you.graveyard.filter(o => o !== ctx.src && F.matches(g, f, o, ctx.src));
+      if (!cands.length) { ctx.lastCond = null; ctx.skipChosen = true; ctx.prevDid = false; continue; }
+      ctx.chosen = null;
+      const fits = cands.filter(o => { ctx.chosen = o; const r = F.condition(g, e.condition, ctx); return r === true; });
+      ctx.chosen = g.pilot.chooseCards(g, fits.length ? fits : cands, 1, fits.length ? 'battlefield' : 'hand')[0] || null;
+      ctx.skipChosen = false;
+    }
+    if (ctx.skipChosen && e.condition && /^otherwise\b/i.test(String(e.condition.text || '').trim())) { ctx.skipChosen = false; continue; }
     if (e.condition && !tax && !unlessDone) {
       // "Otherwise" is the other arm of the condition just before it.
       const otherwise = /^otherwise\b/i.test(String(e.condition.text || '').trim());
