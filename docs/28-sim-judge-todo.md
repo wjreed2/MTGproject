@@ -439,3 +439,23 @@ Emrakul's turn control, Urza's Saga.
 
   Fixed after this round: Curse of the Swine gave no Boars. Checked and left alone: Sram's equipment "cast for
   0" is four cost reducers in that deck stacking, which is legal.
+
+## Seven more decks (43 in the pool)
+
+Two of Will's own lists (Vren, the Relentless; Ingris Stingerquill — not committed) and five EDHREC average
+decks chosen for archetypes the pool lacked: Prosper (play from exile), Isshin (attack triggers), Wilhelt
+(Zombies), Pantlaza (Dinosaurs), Tergrid (discard). Six of their cards had no card data and were extracted.
+
+What they showed, all fixed:
+
+- Isshin's "triggers an additional time" on attack was unread — 8% to 24%.
+- Vren: creatures an opponent controls are exiled instead of dying, and the end-step Rats count them.
+- Decayed (can't block, sacrificed after attacking) and Wilhelt's "if it didn't have decayed".
+- Edicts were never cast: "each opponent sacrifices a creature" sits inside a mode or a die-roll table in the
+  data, so the pilot saw no target and discarded them at hand size. They are now valued at what each opponent
+  would give up. A one-opponent edict with no filter in the data did nothing, and is now aimed at the opponent
+  with the fewest creatures to choose from.
+- "You may sacrifice a Zombie. If you do, draw a card" sacrificed the commander offering it.
+
+Still weak and not yet explained: Vren (about 6%), Wilhelt (about 7%), Prosper (about 12% — "a card played
+from exile" is unread, so Prosper makes no Treasure).

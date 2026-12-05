@@ -429,7 +429,9 @@ const OPS = {
   },
   sacrifice_forced(g, e, ctx) {
     const s = side(e, ctx, 'opp1');
-    const f = e.target && e.target.object;
+    // "That player sacrifices a creature of their choice" with no filter in the data: read the type off the text.
+    const tm = !(e.target && e.target.object) && /\bsacrifices? an? (creature|artifact|enchantment|planeswalker|land|permanent)\b/i.exec(e.text || '');
+    const f = (e.target && e.target.object) || (tm ? { types: [tm[1].toLowerCase()] } : undefined);
     // "Each opponent sacrifices a creature": at a real table they choose and sacrifice.
     if (g.table && s !== 'you' && f && !(f.or_self && !f.types && !f.sub)) {
       const k = F.quantity(g, e.n, ctx, 1);
@@ -437,7 +439,13 @@ const OPS = {
       let any = false;
       // "Any opponent may sacrifice a creature": only worth a spare token, and only when it is about to attack.
       const optional = /\bmay sacrifice\b/i.test(e.text || '');
-      for (const p of oppsFor(g, s)) {
+      let who = oppsFor(g, s);
+      // One chosen opponent: the one with the fewest things to choose between, so the edict takes something that matters.
+      if (who.length === 1 && !ctx.evt && !optional) {
+        const has = g.livingOpps().map(p => ({ p, n: p.game.bf.filter(o => F.matches(p.game, Object.assign({}, f, { controller: null }), o, null)).length })).filter(x => x.n > 0).sort((a, b) => a.n - b.n);
+        if (has.length) who = [has[0].p];
+      }
+      for (const p of who) {
         const og = p.game;
         let cands = og.bf.filter(o => F.matches(og, Object.assign({}, f, { controller: null }), o, null));
         if (optional) { if (any || g.table.active !== g) break; cands = cands.filter(o => o.isToken && og.chars(o).power <= 1); if (!cands.length) continue; }
@@ -458,7 +466,9 @@ const OPS = {
     if (!f || (f.or_self && !f.types && !f.sub)) return ctx.src ? g.sacrifice(ctx.src) : false;
     const n = F.quantity(g, e.n, ctx, 1);
     if (n == null) return skip(g, ctx, 'sacrifice amount');
-    const cands = F.select(g, f, ctx.src);
+    let cands = F.select(g, f, ctx.src);
+    // "You may sacrifice a Zombie. If you do, draw a card": only something cheap — never the card offering it, a commander or a real creature.
+    if (/\byou may sacrifice\b/i.test(e.text || '') && !ctx.activated) { cands = cands.filter(o => o !== ctx.src && !o.isCommander && (o.isToken || (o.def.mv <= 1 && !o.def.manaAbilities.length))); if (!cands.length) return false; }
     const picks = f.all ? cands : g.pilot.chooseSacrifice(g, cands, Math.min(n, cands.length), ctx.src);
     for (const o of picks) g.sacrifice(o);
     ctx.amount = picks.length;                     // "…search for up to that many" (Scapeshift)

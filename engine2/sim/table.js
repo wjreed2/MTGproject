@@ -155,6 +155,17 @@ class Table {
   }
 
   /** One seat's event, shown to the others as an opponent's. */
+  /** A creature was exiled from `game`'s side this turn ("the number of creatures exiled under your opponents' control this turn"). */
+  noteExiled(game) {
+    const key = this.round + ':' + (this.active ? this.active.seat : '');
+    if (this.exKey !== key) { this.exKey = key; this.exMap = new Map(); }
+    this.exMap.set(game, (this.exMap.get(game) || 0) + 1);
+  }
+  exiledFromOthers(game) {
+    if (this.exKey !== this.round + ':' + (this.active ? this.active.seat : '') || !this.exMap) return 0;
+    let n = 0; for (const [h, k] of this.exMap) if (h !== game) n += k;
+    return n;
+  }
   forward(from, name, evt) {
     if (this.over || !FORWARDED.has(name)) return;
     for (const v of this.games) {
@@ -351,6 +362,7 @@ class Table {
     if (blocker.def.mv % 2 === 0 && this.locked(dg, 'no_even_block')) return false;
     const a = ag.chars(attacker).keywords, b = dg.chars(blocker).keywords;
     if (UNBLOCKABLE.some(k => a.has(k))) return false;
+    if (b.has('decayed')) return false;                         // decayed: can't block
     if (blocker.pacified) return false;
     if (blocker.coward && attacker.def.subLc.includes('warrior') && ag.bf.some(o => /cowards can'?t block warriors/i.test(o.def.text || ''))) return false;
     if (protectedFrom(ag, attacker, blocker)) return false;

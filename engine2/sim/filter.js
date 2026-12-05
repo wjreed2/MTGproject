@@ -291,6 +291,7 @@ function quantity(g, n, ctx, dflt) {
       return g.livingOpps().reduce((k, p) => k + p.game.you.graveyard.filter(o => !w || (w === 'instant and sorcery' ? o.def.types.has('instant') || o.def.types.has('sorcery') : o.def.types.has(w))).length, 0);
     }
   }
+  if (/^the number of creatures that were exiled under your opponents'? control this turn$/.test(f.trim())) return g.table ? g.table.exiledFromOthers(g) : 0;
   { // "the greatest power among non-Human creatures you control"
     const gp = /^the greatest power among (?:non-([a-z]+) )?creatures you control$/.exec(f.trim());
     if (gp) return Math.max(0, ...g.bf.filter(o => g.isCreature(o) && !(gp[1] && o.def.subLc.includes(gp[1]))).map(o => g.chars(o).power));
@@ -578,6 +579,7 @@ function condition(g, cond, ctx) {
   if (/city'?s blessing/.test(t)) { if (g.bf.length >= 10) g.you.blessing = true; return !!g.you.blessing; }
   if (/^(during|as long as it'?s|if it'?s) your turn$/.test(t)) return g.phase !== 'opp';
   if (/^if you cast it( from your hand)?$/.test(t)) return !!(src && src.wasCast);
+  if (/^if it didn'?t have decayed$/.test(t)) return !(ctx && ctx.evt && ctx.evt.obj && ((ctx.evt.obj.lastKw && ctx.evt.obj.lastKw.has('decayed')) || ctx.evt.obj.def.keywords.has('decayed')));
   if (/^if you didn'?t cast it from your hand$/.test(t)) return !(src && src.castFromHand);
   if (/^if you attacked this turn$/.test(t)) return !!g.attackedThisTurn;
   if (/^if a creature died this turn$/.test(t)) return g.diedThisTurn > 0;

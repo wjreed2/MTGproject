@@ -77,6 +77,7 @@ function classifyStatic(rec, e) {
   // "If an artifact or creature entering causes a triggered ability of a permanent you control to trigger, it triggers an additional time."
   if (e.op === 'grant_ability' || e.op === 'branch') {
     const ct = lc(e.condition && e.condition.text) + ' ' + text + ' ' + (e.sub || []).map(x => lc(x.text)).join(' ');
+    if (/if a creature attacking causes a triggered ability of a permanent you control to trigger/.test(ct)) return { kind: 'attack_trigger_extra' };   // Isshin
     const tm = /if an? ([a-z ]+?) entering(?: the battlefield)?(?: under your control)? causes a triggered ability of a permanent you control to trigger/.exec(ct);
     if (tm && /additional time/.test(ct)) {
       const words = tm[1].split(/\s+or\s+(?:an? )?/).map(w => w.trim());
@@ -93,6 +94,8 @@ function classifyStatic(rec, e) {
     if ((f.sub || []).map(lc).includes('treasure') && /add two mana of any one colou?r/.test(text)) return { kind: 'treasure_double' };
     // Nothing a sorcery-speed pilot with no blockers to face can use.
     if (/as though (it|they) had flash|any time you could cast an instant|can block an additional creature|have "?ward|has "?ward/.test(text)) return { kind: 'moot' };
+    // "If a creature attacking causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time" (Isshin).
+    if (/if a creature attacking causes a triggered ability of a permanent you control to trigger/.test(lc(e.condition && e.condition.text) + ' ' + text)) return { kind: 'attack_trigger_extra' };
     // "Each land is a Swamp in addition to its other land types."
     m = /each land is an? (plains|island|swamp|mountain|forest) in addition/.exec(text);
     if (m) return { kind: 'land_type', unit: { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' }[m[1]] };

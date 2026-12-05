@@ -64,6 +64,8 @@ function makePilot(options) {
       for (const rec of def.statics) v += effects.estimate(g, rec.a.effects, { phantomList });
       if (v < -10) p.sweeper = true;
       else if (ex('sweep3') && g.table && sweepShape(def)) p.sweeper = true;                // All Is Dust, a mass -X/-X
+      // An edict ("each opponent sacrifices a creature"), however the data nests it: cast at what the opponents would lose.
+      else if (ex('edict') && isEdict(def)) { p.needsOpposingTarget = true; v = 0; }
       // A spell that must target something only an opponent could own has no legal target.
       else if (phantomList) { p.needsOpposingTarget = true; v = 0; }
       p.draws = def.statics.some(rec => (rec.a.effects || []).some(e => e.op === 'draw' || e.op === 'mill'));
@@ -322,12 +324,23 @@ function makePilot(options) {
     return { mine: oneSided ? 0 : lost(g), theirs: g.opps.filter(x => !x.dead).reduce((t, x) => t + lost(x.game), 0) };
   }
   // Would this spell's opposing-target effects find something worth a card?
+  const flat = list => (list || []).flatMap(e => (e.op === 'modal' && e.modes ? (e.modes.options || []).flatMap(flat) : e.op === 'branch' ? flat(e.sub) : [e]));
+  const isEdict = def => { const es = flat(def.statics.flatMap(rec => rec.a.effects || [])); return es.length > 0 && es.every(e => e.op === 'sacrifice_forced' && e.target && /^(each_opponent|target_opponent|target_player)$/.test(e.target.who || '')); };
   function enemyTargetValue(g, def) {
     let best = 0;
-    for (const rec of def.statics) for (const e of rec.a.effects || []) {
+    for (const rec of def.statics) for (const e of (ex('edict') ? flat(rec.a.effects) : rec.a.effects || [])) {
+      // An edict: each opponent gives up the creature they value least, so it is worth the sum of those.
+      const who = e.target && e.target.who;
+      if (ex('edict') && e.op === 'sacrifice_forced' && (who === 'each_opponent' || who === 'target_opponent' || who === 'target_player' || who === 'each_player')) {
+        const f = Object.assign({ types: ['creature'] }, e.target.object, { controller: null });
+        const per = g.livingOpps().map(p => { const cs = p.game.bf.filter(o => F.matches(p.game, f, o, null)); return cs.length ? Math.min(...cs.map(o => threat(g, o))) + 2 : 0; });
+        const mine = who === 'each_player' ? g.bf.filter(o => F.matches(g, f, o, null)).length : 0;
+        best = Math.max(best, who === 'each_opponent' || who === 'each_player' ? (mine ? 0 : per.reduce((a, b) => a + b, 0)) : Math.max(0, ...per));
+        continue;
+      }
       if (!effects.isPhantom(e) || e.op === 'counter_spell' || e.op === 'tap') continue;
       if (e.op === 'fight' && !g.bf.some(o => g.isCreature(o))) continue;
-      const f = Object.assign({}, e.target.object, { controller: null });
+      const f = Object.assign({}, e.target && e.target.object, { controller: null });
       for (const o of g.foreignBf()) if (F.matches(g, f, o, null) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud')) best = Math.max(best, threat(g, o));
     }
     return best;
