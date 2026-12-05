@@ -197,6 +197,20 @@ const OPS = {
   mill(g, e, ctx) {
     // "Target player mills": the pilot points it at an opponent.
     const s = e.target && e.target.who === 'target_player' ? 'opp1' : side(e, ctx, 'you');
+    // "Each opponent reveals cards from the top of their library until they reveal a land card, then puts those cards into their graveyard" (Consuming Aberration).
+    if (e.n && /^until they reveal a land card$/i.test(String(e.n.formula || '').trim()) && g.table) {
+      if (ctx.announcing) return false;
+      let total = 0;
+      for (const o of oppsFor(g, s === 'you' ? 'opp1' : s)) {
+        const h = o.game; if (!h) continue;
+        const lib = h.you.library, at = lib.findIndex(c => c.def.isLand), k = at < 0 ? lib.length : at + 1;
+        for (const c of lib.slice(0, k)) h.move(c, 'graveyard');
+        if (k) g.note(`    ${h.name} turns over ${k} card${k > 1 ? 's' : ''} into the graveyard`);
+        total += k; g.checkOpp(o);
+      }
+      ctx.revealed = null;
+      return total > 0;
+    }
     if (ctx.revealed && FROM_REVEALED.test(e.text || '') || (ctx.revealed && e.n && e.n.kind === 'variable')) {
       const rest = ctx.revealed.filter(o => o.zone === 'library');
       for (const o of rest) g.move(o, 'graveyard');
@@ -211,7 +225,7 @@ const OPS = {
     const n = F.quantity(g, e.n, ctx, 1);
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'mill amount: ' + ((e.n && e.n.formula) || e.text || ''));
     if (s === 'you' || s === 'all') { const was = new Set(g.you.graveyard); g.mill(n); ctx.milled = g.you.graveyard.filter(o => !was.has(o)); }
-    for (const o of oppsFor(g, s)) { if (n > 0 && !ctx.announcing) g.note(`    ${o.game ? o.game.name : 'opponent'} mills ${n}`); o.library -= n; g.checkOpp(o); }
+    for (const o of oppsFor(g, s)) { if (n > 0 && !ctx.announcing) g.note(`    ${o.game ? o.game.name : 'opponent'} mills ${n}`); if (o.game && !ctx.announcing) o.game.mill(n); else o.library -= n; g.checkOpp(o); }
     return n > 0;
   },
   damage(g, e, ctx) {
@@ -583,14 +597,22 @@ const OPS = {
     // "Create a token that's a copy of this creature": the real card, abilities and all.
     const selfCopy = ctx.src && !ctx.src.def.isToken && /token that'?s a copy of (this creature|this permanent|it\b)/i.test((e.text || '') + ' ' + (ctx.parentText || ''));
     const def = selfCopy ? (ctx.src.frontDef || ctx.src.def) : tokenDef(e.token);
-    const attacking = /tapped and attacking/i.test(e.text || ctx.parentText || '') && g.combat;
+    const attacking = /tapped and attacking/i.test((e.text || ctx.parentText || '') + ' ' + ((e.token && e.token.abilities_text) || '')) && g.combat;
     if (ctx.copyMade && e.token && e.token.name === 'Copy Token') return false;      // the copy was already made by the effect that chose what to copy
     ctx.last = [];
     if (n > 0) g.note(`    create ${n > 1 ? n + '× ' : ''}${def.name}${def.hasPT ? ` ${def.basePower}/${def.baseToughness}` : ''} token${n > 1 ? 's' : ''}`);
     for (let i = 0; i < n; i++) {
       const o = g.createToken(def, { tapped: !!attacking });
       if (!o) { g.skip(cardName(ctx), 'permanent cap reached'); break; }
-      if (attacking && o.zone === 'battlefield') { o.attacking = true; g.combat.attackers.push(o); }
+      if (attacking && o.zone === 'battlefield') {
+        o.attacking = true; g.combat.attackers.push(o);
+        // "…attacking that player": the one its maker is attacking; "for each opponent… attacking that player": one each.
+        if (g.attackPlan) {
+          const living = g.livingOpps(), each = /for each opponent/i.test(e.text || '') && living.length;
+          const at = each ? living[i % living.length] : (ctx.src && g.attackPlan.get(ctx.src)) || (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead ? ctx.evt.opp : null);
+          if (at && !at.dead) g.attackPlan.set(o, at);
+        }
+      }
       ctx.last.push(o);
     }
     // "If you would create a Treasure, instead create those tokens plus an additional Treasure / one of each."
@@ -1428,6 +1450,29 @@ function run(g, list, ctx) {
     const eb = EARTHBEND.exec((e.keyword ? e.keyword + ' ' + (e.keyword_param || '') + ' ' : '') + (e.text || ''));
     if (eb && e.op !== 'modal' && e.op !== 'branch') { const d0 = earthbend(g, /x/i.test(eb[1]) ? (ctx.x || 0) : +eb[1], ctx); ctx.prevDid = d0; any = any || d0; continue; }
     if (e.op === 'restriction' && /^airbend\b/i.test(e.text || '')) { const d0 = !!OPS.exile(g, Object.assign({}, e, { op: 'exile', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1, up_to: true } }), ctx); ctx.prevDid = d0; any = any || d0; continue; }
+    // "Each player chooses a creature they control. Destroy the rest." (Divine Reckoning)
+    if (e.op === 'destroy' && /each player chooses a creature they control\. destroy the rest/i.test(e.text || '')) {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      let gone = 0;
+      for (const h of [g].concat(g.livingOpps().map(p => p.game)).filter(Boolean)) {
+        const cs = h.bf.filter(o => h.isCreature(o)).sort((a, b) => (b.isCommander ? 100 : 0) + h.chars(b).power + h.chars(b).toughness - (a.isCommander ? 100 : 0) - h.chars(a).power - h.chars(a).toughness);
+        if (cs.length) g.note(`    ${h.name} keeps ${cs[0].def.name}`);
+        for (const o of cs.slice(1)) if (h.destroy(o)) gone++;
+      }
+      if (g.table) g.table.crossDirty = true;
+      ctx.prevDid = gone > 0; any = any || gone > 0; continue;
+    }
+    // "Put a -1/-1 counter on each creature target player controls" (Contagion Engine): the opponent with the most creatures.
+    if (e.op === 'put_counter' && e.counter_kind === '-1/-1' && e.target && e.target.who === 'target_player' && e.target.object && e.target.object.all && g.table) {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const h = g.livingOpps().map(p => p.game).filter(Boolean).sort((a, b) => b.bf.filter(o => b.isCreature(o)).length - a.bf.filter(o => a.isCreature(o)).length)[0];
+      const cs = h ? h.bf.filter(o => h.isCreature(o)) : [];
+      const k = F.quantity(g, e.n, ctx, 1) || 1;
+      if (cs.length) g.note(`    -1/-1 counter on each of ${h.name}'s ${cs.length} creatures`);
+      for (const o of cs) h.addCounter(o, '-1/-1', k);
+      if (h) { h.dirty(); g.table.crossDirty = true; }
+      ctx.prevDid = cs.length > 0; any = any || cs.length > 0; continue;
+    }
     // "For each player, ~ deals damage to that player and each creature that player controls equal to the number of creatures they control" (Incite Rebellion).
     if (e.op === 'damage' && e.n && /^the number of creatures they control$/i.test(String(e.n.formula || '').trim())) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }

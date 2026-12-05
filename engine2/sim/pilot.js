@@ -466,6 +466,7 @@ function makePilot(options) {
     }
     if (d.isAura && shutsDown(d)) { if (!g.table) return -1; const t = g.foreignBf().filter(o => g.isCreature(o) && !o.pacified && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud')); return t.some(o => threat(g, o) >= 5) ? 45 : -1; }
     if (d.isAura && wantsHost(d) && !g.bf.some(o => g.isCreature(o))) return -1;
+    if (d.isAura && /creature card in a graveyard/i.test(d.keywords.get('enchant') || '') && !g.you.graveyard.some(o => o.def.isCreature)) return -1;      // Animate Dead with nothing to raise
     if (d.landAura && !g.bf.some(o => o.def.isLand && (d.landAura === 'land' || o.def.subLc.includes(d.landAura)))) return -1;
     let s;
     // A commander already taxed {4} or more is no longer the automatic best play: a strong card from hand at its real price can beat it.
@@ -485,7 +486,7 @@ function makePilot(options) {
     return s;
   }
   const shutsDown = d => d.isAura && /creature/i.test(d.keywords.get('enchant') || '') && /enchanted creature [^.]*?(can'?t attack|can'?t block|loses all (other )?abilities|doesn'?t untap)/i.test(d.text || '');
-  const wantsHost = d => { const en = d.keywords.get('enchant') || ''; return /creature/i.test(en) && !d.roles.has('spot_removal') && !d.roles.has('stax'); };
+  const wantsHost = d => { const en = d.keywords.get('enchant') || ''; return /creature/i.test(en) && !/card in a graveyard/i.test(en) && !d.roles.has('spot_removal') && !d.roles.has('stax'); };
 
   // How much we want to keep / fetch a card (hand management, tutors, scry).
   function keepValue(g, obj) {

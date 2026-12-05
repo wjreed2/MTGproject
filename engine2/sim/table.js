@@ -24,7 +24,7 @@ const effects = require('./effects');
 
 const MAX_TRIGGERS = 20000;
 
-const FORWARDED = new Set(['player_attacks', 'cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
+const FORWARDED = new Set(['creature_card_gy', 'player_attacks', 'cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
   'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain']);
 const UNBLOCKABLE = ['unblockable', 'shadow', 'horsemanship', 'fear', 'intimidate'];
 
@@ -59,6 +59,7 @@ const LOCKS = [
   [/(?:^|\n)((?:[a-z]+(?:,? and [a-z]+)? )?)spells your opponents cast cost \{(\d+)\} more/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]) })],
   [/(?:^|\n)((?:[a-z]+ )?)spells cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]), all: true })],
   [/((?:artifacts and )?creatures) your opponents control enter (?:the battlefield )?tapped/i, m => ({ kind: 'enter_tapped', types: /artifact/i.test(m[1]) ? ['artifact', 'creature'] : ['creature'] })],
+  [/any player may cast creature spells with mana value 3 or less without paying their mana costs/i, () => ({ kind: 'aluren', all: true })],
   [/no more than one creature can attack each combat/i, () => ({ kind: 'one_attacker', all: true })],
   [/no more than one creature can block each combat/i, () => ({ kind: 'one_blocker', all: true })],
   [/your opponents can'?t gain life/i, () => ({ kind: 'no_lifegain' })],

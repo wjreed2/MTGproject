@@ -382,6 +382,9 @@ class Game {
     if (to === 'library') { if (opts.bottom) this.you.library.push(obj); else this.you.library.unshift(obj); }
     else this.you[to].push(obj);
     if (to === 'graveyard' && this._gyWatch !== false) this.emit('to_graveyard', { obj });
+    // "…or a creature card is put into a graveyard from anywhere other than the battlefield, or a creature card leaves your graveyard" (Syr Konrad).
+    if (obj.def.isCreature && to === 'graveyard' && from !== 'battlefield') this.emit('creature_card_gy', { obj });
+    if (obj.def.isCreature && from === 'graveyard' && to !== 'graveyard') this._emit('creature_leaves_gy', { obj });
     if (from === 'battlefield') { if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj }); }
     if (to === 'battlefield') this._entered(obj, opts);
     if (quake && obj.zone === to) { this.note(`    ${obj.def.name} returns tapped (earthbent)`); this.move(obj, 'battlefield'); if (obj.zone === 'battlefield') { obj.tapped = true; this.dirty(); } }
@@ -512,6 +515,8 @@ class Game {
   mill(n) {
     // "If an opponent would mill one or more cards, they mill twice that many cards instead." (Bruvac)
     if (this.table) for (const p of this.opps) if (!p.dead && p.game.bf.some(o => /if an opponent would mill one or more cards, they mill twice that many/i.test(o.def.text || ''))) n *= 2;
+    // "…they mill that many cards plus four instead." (The Water Crystal)
+    if (this.table && n > 0) for (const p of this.opps) if (!p.dead && p.game) for (const o of p.game.bf) if (o.def._crystal == null ? (o.def._crystal = /if an opponent would mill one or more cards, they mill that many cards plus four/i.test(o.def.text || '')) : o.def._crystal) n += 4;
     for (let i = 0; i < n; i++) { const c = this.you.library[0]; if (!c) return; this.move(c, 'graveyard'); this.emit('mill', { obj: c }); } }
   sacrifice(obj) { if (obj.zone !== 'battlefield') return false; if (!this.sacTurn || this.sacTurn.key !== this.turnKey) this.sacTurn = { key: this.turnKey, words: new Set() }; for (const w of obj.def.subLc.concat([...obj.def.types])) this.sacTurn.words.add(w); this.note(`sacrifice ${obj.def.name}`); this.move(obj, 'graveyard'); this.emit('sacrifice', { obj }); return true; }
   destroy(obj) { if (obj.zone !== 'battlefield' || this.hasKw(obj, 'indestructible')) return false; this.move(obj, 'graveyard'); return true; }
@@ -636,6 +641,8 @@ class Game {
     evt.event = event; evt.controller = evt.controller || 'you';
     const c = this._refresh();
     const sources = c.trig;
+    const gyEvt = event === 'creature_card_gy' || event === 'creature_leaves_gy';
+    if (gyEvt && !sources.length) return;
     // The thing itself, once it has left (its own "when this dies") — never another player's: that one is theirs to trigger.
     const extra = evt.obj && evt.controller !== 'opp' && evt.obj.def.triggers.length && sources.indexOf(evt.obj) < 0 ? evt.obj : null;
     for (let i = 0; i <= sources.length; i++) {
@@ -647,7 +654,7 @@ class Game {
         if (!this.active(src, rec)) continue;
         const alias = aliasOf(rec);
         if (alias) { if (alias !== event) continue; }
-        else if (tr.event !== event && !(tr.event === 'deals_damage' && event === 'deal_combat_damage')) continue;
+        else if (tr.event !== event && !(tr.event === 'deals_damage' && event === 'deal_combat_damage') && !(gyEvt && konrad(rec, event))) continue;
         if (tr.controller_scope === 'you' && evt.controller !== 'you') continue;
         if (tr.controller_scope === 'opponent' && evt.controller !== 'opp') continue;
         // An opponent's draw / spell / permanent only counts for abilities that say so.
@@ -663,7 +670,9 @@ class Game {
         const selfOnly = sub && sub.or_self && !sub.types && !sub.sub && !sub.text && !sub.token && !sub.power_cmp;
         if (!onBf && !(sub && sub.or_self && evt.obj === src) && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;      // off-battlefield: only "when ~ itself…"
         if (alias === 'to_graveyard' && sub && !F.matches(this, Object.assign({}, sub, { text: null, zone: null, controller: null }), evt.obj, src)) continue;
-        if (evt.obj && !alias) {
+        // "When this artifact enters": its own arrival only, whatever types the subject lists (Contagion Engine).
+        if (sub && sub.or_self && evt.obj && evt.obj !== src && (event === 'etb' || event === 'dies' || event === 'ltb') && /^when(?:ever)? this [a-z]+ (?:enters|dies|leaves|is put)\b/i.test(rec.a.text || '')) continue;
+        if (evt.obj && !alias && !gyEvt) {
           if (selfOnly || (!sub && OBJECT_EVENTS.has(event))) { if (evt.obj !== src) continue; }
           else if (sub && !F.matches(this, sub, evt.obj, src, evt.obj)) continue;
         }
@@ -726,7 +735,7 @@ class Game {
     src.used = src.used || {};
     if (rec.a.trigger.once_each_turn && src.used['t' + rec.idx] === this.turnKey) return null;
     if (rec.check && !rec.check(this, ctx)) return null;       // a keyword's own "if"
-    if (tc) {
+    if (tc && !konrad(rec, 'creature_card_gy')) {      // Syr Konrad's "condition" is the rest of his trigger, read in _emit
       const r = F.condition(this, tc, ctx);
       if (r === null) { this.skip(src.def.frontName || src.def.name, 'trigger condition: ' + tc.text); return null; }
       if (!r) return null;
@@ -737,7 +746,7 @@ class Game {
   _resolveTrigger({ src, rec }, ctx) {
     // An "if" clause is checked again as the ability resolves.
     const tc = rec.a.trigger.condition;
-    if (this.table && tc && F.condition(this, tc, ctx) !== true) return;
+    if (this.table && tc && !konrad(rec, 'creature_card_gy') && F.condition(this, tc, ctx) !== true) return;
     if (effects.fizzles(this, ctx)) { this.note(`  ↳ ${src.def.name}'s trigger fizzles (no legal target)`); return; }
     const rk = 'r' + rec.idx + ':' + this.turnKey;
     src.used = src.used || {};                                 // the source may have left the battlefield since
@@ -901,6 +910,10 @@ class Game {
     let base = d.cost;
     if (mode === 'flashback' || ALT_MODES.has(mode)) { const alt = d.alternative.find(a => a.name === mode); base = parseCost(alt && alt.cost); }
     if (mode === 'free') base = parseCost('');
+    // Aluren: any player may cast creature spells with mana value 3 or less without paying their mana costs (commander tax is still owed).
+    if ((mode === 'hand' || mode === 'command' || mode == null) && d.isCreature && d.mv <= 3 && this.table && this.table.locked(this, 'aluren')) base = parseCost('');
+    // Darksteel Monolith: once each turn, {0} for a colourless spell cast from hand — kept for one worth it.
+    if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && d.mv >= 3 && this.monolithKey !== this.turnKey && isColourless(d) && this.bf.some(o => monolith(o.def))) base = parseCost('');
     if (mode === 'exile' && obj.airbent) base = parseCost('{2}');                  // airbent: its owner may cast it for {2}
     if (obj.anyMana && base && base.pips && base.pips.length) { base = cloneCost(base); base.generic += base.pips.length; base.pips = []; }   // "mana of any type can be spent to cast it"
     const cost = cloneCost(base);
@@ -1002,6 +1015,7 @@ class Game {
   }
   cast(obj, info, opts) {
     const castFrom = obj.zone;   // hand, graveyard, library, exile, command — "whenever you cast a spell from your graveyard" cares
+    if (castFrom === 'hand' && (info.mode === 'hand' || info.mode == null) && obj.def.mv >= 3 && this.monolithKey !== this.turnKey && isColourless(obj.def) && this.bf.some(o => monolith(o.def))) { this.monolithKey = this.turnKey; this.note(`    Darksteel Monolith: ${obj.def.name} for {0}`); }
     // Suspend: pay the suspend cost and exile it with time counters; it is cast for free when the last one comes off.
     if (info.mode === 'suspend') {
       const alt = obj.def.alternative.find(a => a.name === 'suspend');
@@ -1802,6 +1816,13 @@ const isEminence = rec => /in the command zone/i.test(((rec.a.trigger && rec.a.t
 const WATERBEND = /^(?:exhaust — )?waterbend \{/i;
 
 // Triggers whose timing lives in their condition text rather than their event.
+// Syr Konrad's other two halves: a creature card reaching any graveyard from off the battlefield, or leaving yours.
+const monolith = d => (d._monolith == null ? (d._monolith = /once each turn, you may pay \{0\} rather than pay the mana cost for a colorless spell you cast from your hand/i.test(d.text || '')) : d._monolith);
+const isColourless = d => !d.isLand && !(d.cost && d.cost.pips && d.cost.pips.some(p => /[WUBRG]/.test(String(p))));
+function konrad(rec, event) {
+  if (rec._konrad == null) { const t = rec.a.text || ''; rec._konrad = (/creature card is put into a graveyard from anywhere other than the battlefield/i.test(t) ? 1 : 0) + (/creature card leaves your graveyard/i.test(t) ? 2 : 0); }
+  return event === 'creature_card_gy' ? !!(rec._konrad & 1) : !!(rec._konrad & 2);
+}
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();

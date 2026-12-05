@@ -478,6 +478,18 @@ Still weak: Wilhelt (about 12%).
   Tried and dropped: keeping decayed tokens home as sacrifice fodder (6.8% against 6.0% for Wilhelt over 600
   games — no effect). Wilhelt stays low (about 7%) with nothing obviously misread left in his list.
 
-  Still open from this round: Animate Dead attaching to a living creature, Consuming Aberration dying,
-  Darksteel Monolith, Aluren, Syr Konrad on mill, The Water Crystal, Contagion Engine re-triggering, Divine
-  Reckoning, tokens created "tapped and attacking".
+  Closed afterwards (all nine that were left open from this round):
+  - Animate Dead no longer sits on a living creature when cast; it is only cast with a creature card to raise.
+  - Consuming Aberration counts the real opposing graveyards (it was a 0/0), and its trigger turns each
+    opponent's library over down to the first land.
+  - Opponents' mills go through the milled seat's own `mill`, so Bruvac and The Water Crystal (+4) apply.
+  - Syr Konrad never triggered at all — his "or a creature card is put into a graveyard…" clause was read as
+    an unreadable condition. He now sees deaths, creature cards reaching any graveyard from elsewhere
+    (`creature_card_gy`, forwarded) and creature cards leaving his controller's graveyard.
+  - Aluren: creature spells of mana value 3 or less are free for every seat (commander tax still owed).
+  - Darksteel Monolith: once a turn a colourless spell of mana value 3+ from hand costs {0}.
+  - Contagion Engine: "When this artifact enters" fires for itself only, and puts the counters on the
+    creatures of the opponent with the most.
+  - Divine Reckoning: every seat keeps its best creature (the commander first), the rest are destroyed.
+  - Tokens made "tapped and attacking" attack the player their maker is attacking (one each for "for each
+    opponent"); the wording is also read off the token's own text.
