@@ -457,5 +457,6 @@ What they showed, all fixed:
   with the fewest creatures to choose from.
 - "You may sacrifice a Zombie. If you do, draw a card" sacrificed the commander offering it.
 
-Still weak and not yet explained: Vren (about 6%), Wilhelt (about 7%), Prosper (about 12% — "a card played
-from exile" is unread, so Prosper makes no Treasure).
+- Prosper's "whenever you play a card from exile" never fired (lands count too) — 12% to 24%.
+
+Still weak and not yet explained: Vren (about 6%) and Wilhelt (about 7%).

@@ -1053,6 +1053,7 @@ class Game {
     if (info.mode === 'exile') obj.playableUntil = 0;                         // the permission is used up: it cannot be cast from exile again
     if (d.types.has('instant')) { if (this._instKey !== this.turnKey) { this._instKey = this.turnKey; this._instN = 0; } this._instN++; }
     this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom });
+    if (castFrom === 'exile') this.emit('play_from_exile', { obj });
     this.casting = null;
     if (!d.isCreature) for (const o of this.bf) if (o.def.isCreature && this.hasKw(o, 'prowess')) this.addMod(o, { p: 1, t: 1, until: 'eot' });
     if (this.table) {
@@ -1120,8 +1121,10 @@ class Game {
     if (opts && opts.back && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
     this.note(`play ${obj.def.name}${obj.zone !== 'hand' ? ' from ' + obj.zone : ''}`);
     if (obj.zone === 'graveyard') this.gyLandKey = this.turnKey;
+    const fromExile = obj.zone === 'exile';
     this.you.landsPlayed++;
     this.move(obj, 'battlefield');
+    if (fromExile) this.emit('play_from_exile', { obj });
     this.flush();
   }
 
@@ -1806,6 +1809,7 @@ function aliasOf(rec) {
   else if (/(first|precombat) main phase/.test(t)) a = 'precombat_main';
   else if (/^(whenever|when) you proliferate$/.test(t.trim())) a = 'proliferated';
   else if (/^whenever you (water|earth|fire|air)bend\b/.test(t.trim())) a = 'bend';
+  else if (/whenever you play a (card|land) from exile\b/i.test(String(rec.a.text || ''))) a = 'play_from_exile';   // Prosper: lands count too
   else if (/put into your graveyard from anywhere/i.test(String((rec.a.trigger.subject && rec.a.trigger.subject.text) || ''))) a = 'to_graveyard';
   else if (/^whenever you attack\b/.test(t.trim()) || /^(?:[a-z ]+ — )?whenever you attack\b/i.test(String(rec.a.text || '').trim())) a = 'you_attack';
   return (rec._alias = a);
