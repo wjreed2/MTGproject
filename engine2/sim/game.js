@@ -569,7 +569,10 @@ class Game {
     // "Prevent all damage that would be dealt to you." (Solitary Confinement) — damage only, not loss of life.
     if (info && info.damage && opp.game && opp.game.bf.some(o => (o.def._shield == null ? (o.def._shield = /prevent all damage that would be dealt to you\./i.test(o.def.text || '')) : o.def._shield) && !o.neutered && !o.phasedOut)) return;
     if (info && info.damage) n = this.modDamage(n, info.src);
-    if (info && info.infect) opp.poison += n; else { opp.life -= n; this.oppLossTurn += n; opp.lostTurn = (opp.lostKey === this.turnKey ? opp.lostTurn : 0) + n; opp.lostKey = this.turnKey; }
+    // "If an opponent would lose life during your turn, they lose twice that much life instead" (Bloodletter of Aclazotz).
+    let lost = n;
+    if (!(info && info.infect) && (!this.table || this.table.active === this)) for (const o of this.bf) if ((o.def._bleed == null ? (o.def._bleed = /if an opponent would lose life during your turn, they lose twice that much life instead/i.test(o.def.text || '')) : o.def._bleed) && !o.neutered) lost *= 2;
+    if (info && info.infect) opp.poison += n; else { opp.life -= lost; this.oppLossTurn += n; opp.lostTurn = (opp.lostKey === this.turnKey ? opp.lostTurn : 0) + n; opp.lostKey = this.turnKey; }
     if (info && info.commander) opp.cmdDmg += n;
     this.turnDamage += n;
     if (!(info && info.infect)) this.emit('lifeloss', { controller: 'opp', amount: n, opp });
@@ -622,7 +625,8 @@ class Game {
     evt.event = event; evt.controller = evt.controller || 'you';
     const c = this._refresh();
     const sources = c.trig;
-    const extra = evt.obj && evt.obj.def.triggers.length && sources.indexOf(evt.obj) < 0 ? evt.obj : null;
+    // The thing itself, once it has left (its own "when this dies") — never another player's: that one is theirs to trigger.
+    const extra = evt.obj && evt.controller !== 'opp' && evt.obj.def.triggers.length && sources.indexOf(evt.obj) < 0 ? evt.obj : null;
     for (let i = 0; i <= sources.length; i++) {
       const src = i < sources.length ? sources[i] : extra;
       if (!src) continue;
@@ -644,6 +648,7 @@ class Game {
           // "Whenever you cast an instant or sorcery spell that targets only ~": the creature's own casting is not one.
           if (sub.or_self && evt.obj === src && sub.types && sub.types.length && !sub.types.some(t => src.def.types.has(String(t).toLowerCase()))) continue;
         }
+        if (event === 'discard' && !evt.cycled && /^when you cycle\b/i.test(rec.a.text || '')) continue;      // a cycling trigger, not any discard
         const selfOnly = sub && sub.or_self && !sub.types && !sub.sub && !sub.text && !sub.token && !sub.power_cmp;
         if (!onBf && !(sub && sub.or_self && evt.obj === src) && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;      // off-battlefield: only "when ~ itself…"
         if (alias === 'to_graveyard' && sub && !F.matches(this, Object.assign({}, sub, { text: null, zone: null, controller: null }), evt.obj, src)) continue;
@@ -843,6 +848,13 @@ class Game {
     this.you.pool = plan.poolAfter;
     this.dirty();
   }
+  /** There is one monarch at the table. */
+  becomeMonarch() {
+    if (this.you.monarch) return;
+    for (const p of this.opps || []) if (p.game) p.game.you.monarch = false;
+    this.you.monarch = true;
+    this.note('    you become the monarch');
+  }
   /** Waterbend, earthbend, firebend or airbend: counted per turn, and an event of its own. */
   bend(kind) {
     if (this.bendKey !== this.turnKey) { this.bendKey = this.turnKey; this.bends = new Set(); }
@@ -949,7 +961,21 @@ class Game {
       const spare = this.available(obj) - cost.generic - cost.pips.length;
       x = Math.floor(spare / cost.x);
       if (x < 1) return null;
+      // "Exile X target creatures": no more X than there are creatures worth pointing it at.
+      if (this.table && /\bx target creatures\b/i.test(d.text || '')) { const k = this.foreignBf().filter(o => o.home.isCreature(o) && !o.isToken).length; if (!k) return null; x = Math.min(x, k); }
       cost.generic += x * cost.x;
+    }
+    // Multikicker: as many kicks as the spare mana pays for; a card that is nothing unkicked waits for one.
+    let kicks = 0;
+    const mk = d.keywords.get('multikicker');
+    if (mk && mode !== 'free') {
+      const kc = parseCost(mk), per = kc.generic + kc.pips.length;
+      if (per > 0) {
+        kicks = Math.max(0, Math.floor((this.available(obj) - cost.generic - cost.pips.length) / per));
+        if (!kicks && d.mv === 0) return null;
+        if (kicks > 2 && this.you.hand.some(o => o !== obj && !o.def.isLand)) kicks = 2;      // leave mana for the rest of the hand
+        cost.generic += kicks * kc.generic; for (let i = 0; i < kicks; i++) cost.pips.push(...kc.pips);
+      }
     }
     // Delve: exile cards from the graveyard for generic. Convoke: tap creatures that are not going to attack.
     let delve = 0, convoke = [];
@@ -960,7 +986,7 @@ class Game {
     }
     const plan = this.planPay(cost, obj);
     if (!plan) return null;
-    return { cost, plan, x, mode, delve, convoke };
+    return { cost, plan, x, mode, delve, convoke, kicks };
   }
   cast(obj, info, opts) {
     const castFrom = obj.zone;   // hand, graveyard, library, exile, command — "whenever you cast a spell from your graveyard" cares
@@ -985,12 +1011,13 @@ class Game {
     for (const ac of d.additional) {
       if (ac.kind === 'kicker' || /you may/i.test(ac.text || '')) continue;
       const n = ac.n || 1;
-      if (ac.kind === 'sacrifice') for (const o of this.pilot.chooseSacrifice(this, F.select(this, ac.what || {}, obj).filter(o => o !== obj), n)) this.sacrifice(o);
+      if (ac.kind === 'sacrifice') for (const o of this.pilot.chooseSacrifice(this, F.select(this, ac.what || {}, obj).filter(o => o !== obj), n)) { obj.sacrificedFor = o; this.sacrifice(o); }
       else if (ac.kind === 'discard') for (const o of this.pilot.chooseDiscard(this, n, obj)) this.discard(o);
       else if (ac.kind === 'pay_life') this.loseLife(n);
     }
     if (info.mode === 'command') { this.you.commanderCasts++; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
-    this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.mode === 'free' ? ' without paying its mana cost' : info.mode === 'overload' ? ' with overload' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
+    obj.kicked = info.kicks || 0;
+    this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.mode === 'free' ? ' without paying its mana cost' : info.mode === 'overload' ? ' with overload' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++;
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
     // "As an additional cost, pay X life" (Toxic Deluge): enough to kill the largest creature an opponent has, while keeping a cushion.
@@ -1111,6 +1138,8 @@ class Game {
     }
     else if (c.other && /^(exhaust|waterbend)$/i.test(String(c.other).trim())) { if (/exhaust/i.test(c.other) && obj.exhausted && obj.exhausted[rec.idx]) return null; }
     else if (c.other || c.untap_symbol) { this.skip(obj.def.name, 'ability cost not modelled: ' + (c.other || '{Q}')); return null; }
+    // "Activate only if you have no cards in hand" / "…if you created a token this turn".
+    { const m = /\bactivate only (if [^.]+)\./i.exec(a.text || ''); if (m && F.condition(this, { text: 'Activate only ' + m[1] }, { src: obj }) === false) return null; }
     const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter;
     obj.used = obj.used || {};
     if (a.activation_limit === 'once_each_turn' || empty) { if (obj.used['a' + rec.idx] === this.turnKey) return null; }
@@ -1391,7 +1420,7 @@ class Game {
   activateFromHand(obj, rec, info) {
     this.note(`discard ${obj.def.name} for its ability: ${(rec.a.text || '').slice(0, 70)}`);
     this.pay(info.plan); this.turnMana += info.cost.generic + info.cost.pips.length;
-    this.move(obj, 'graveyard'); this.emit('discard', { obj });
+    this.move(obj, 'graveyard'); this.emit('discard', { obj, cycled: true });
     this._ability(obj, obj.def.name, rec.a.effects, { src: obj, activated: true, abilityText: rec.a.text || '' });
     this.flush();
   }
@@ -1714,6 +1743,8 @@ class Game {
         }
       }
       if (this.table) { this.table.step = 'damage'; this.table.settle(); }
+      // Combat damage to the monarch takes the crown.
+      for (const [, , opp] of hits) if (opp && opp.game && opp.game.you.monarch && !this.you.monarch) this.becomeMonarch();
       for (const [o, amount, opp] of hits) this.emit('deal_combat_damage', { obj: o, amount, opp });
       this.flush();
     }

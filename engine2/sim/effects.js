@@ -287,6 +287,14 @@ const OPS = {
   destroy(g, e, ctx) { return removal(g, e, ctx, (o, h) => (h || g).destroy(o)); },
   bounce(g, e, ctx) { return removal(g, e, ctx, (o, h) => (h || g).move(o, o.isCommander && h && h !== g ? 'command' : 'hand')); },
   exile(g, e, ctx) {
+    // "Exile it at the beginning of the next end step" (Whip of Erebos): the thing this ability just brought back.
+    if (/^exile (it|them|that creature) at the beginning of the next end step/i.test(e.text || '')) {
+      if (ctx.announcing) return false;
+      const v = (ctx.last || []).filter(o => o.zone === 'battlefield');
+      if (!v.length) return false;
+      g.endStep.push(() => { for (const o of v) if (o.zone === 'battlefield') { g.note(`    exile ${o.def.name}`); g.move(o, 'exile'); } });
+      return true;
+    }
     const f = e.target && e.target.object;
     const from = e.zone_from || (f && f.zone);
     if (ctx.announcing && (from === 'stack' || from === 'library' || from === 'graveyard' || from === 'hand' || (f && f.named))) return false;
@@ -340,7 +348,7 @@ const OPS = {
         const every = who === 'each_opponent' || /each (opponent|player)|all graveyards/i.test(e.text || '');
         const worth = c => (c.def.isCreature ? 3 : 0) + c.def.mv + (c.def.alternative.some(a => a.name === 'flashback') || c.def.gyAbilities.length ? 4 : 0);
         const ff2 = Object.assign({}, f, { zone: null, controller: null, all: null });
-        const whole = (f && f.all) || /\b(target player'?s|that player'?s|their|each opponent'?s|all) graveyards?\b/i.test(e.text || '') && !(e.target && e.target.n_targets);
+        const whole = (f && f.all) || /\b(target player'?s|that player'?s|their|each opponent'?s|all) graveyards?\b/i.test(e.text || '') && (!(e.target && e.target.n_targets) || !f || /^exile (target player|that player|target opponent)'?s graveyard\.?$/i.test((e.text || '').trim()));
         let did = 0;
         for (const p of (every ? opps : [opps.sort((a, b) => b.game.you.graveyard.reduce((n, c) => n + worth(c), 0) - a.game.you.graveyard.reduce((n, c) => n + worth(c), 0))[0]])) {
           const cands = p.game.you.graveyard.filter(c => F.matches(p.game, ff2, c, null)).sort((a, b) => worth(b) - worth(a));
@@ -756,6 +764,14 @@ const OPS = {
       const m = /\blibrary for (?:a|an|one|two|three|x|up to \w+) ([^,.]+?) cards?\b( with (?:mana value|power|toughness) [^,.]*?(?: or (?:greater|less))?(?=[,.]| and | then |$))?/i.exec(e.text || '');
       if (m) f.text = m[1] + (m[2] || '');
     }
+    // "…a creature card with mana value X or less" (Chord of Calling), "…where X is 2 plus the sacrificed creature's mana value" (Eldritch Evolution).
+    { const xm = /\b(?:with )?mana value x or less(?:, where x is (\d+) plus the sacrificed creature'?s mana value)?/i.exec(f.text || '');
+      if (xm) {
+        const sac = ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || null;
+        if (xm[1] && !sac) return skip(g, ctx, 'search: no sacrificed creature on record');
+        f.mv_cmp = { op: '<=', n: xm[1] ? +xm[1] + sac.def.mv : (ctx.x || 0) };
+        f.text = (f.text || '').replace(xm[0], '').trim() || null;
+      } }
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null) return skip(g, ctx, 'search amount: ' + ((e.n && e.n.formula) || ''));
     if (!Number.isFinite(n)) n = 3;
@@ -803,7 +819,7 @@ const OPS = {
     const text = e.text || '';
     if (/\bbecomes? the monarch\b/i.test(text)) {
       if (side(e, ctx, 'you') !== 'you') return false;
-      if (!g.you.monarch) { g.you.monarch = true; g.note('    you become the monarch'); }
+      g.becomeMonarch();
       return true;
     }
     if (/\bbecomes? a coward\b/i.test(text)) {
@@ -1109,7 +1125,9 @@ function removal(g, e, ctx, act) {
   // A real table: the pilot picks the best thing an opponent controls.
   const picks = chosen(g, e, ctx, () => {
     const cands = g.foreignBf().filter(o => F.matches(g, anyone, o, ctx.src) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && !(e.op === 'destroy' && g.hasKw(o, 'indestructible')));
-    return g.pilot.chooseEnemyTargets(g, cands, (e.target && e.target.n_targets) || 1, e.op);
+    // "Exile X target creatures": X of them.
+    const xT = e.n && e.n.kind === 'x' && /\bx target\b/i.test(e.text || '') ? Math.max(1, ctx.x || 0) : 0;
+    return g.pilot.chooseEnemyTargets(g, cands, xT || (e.target && e.target.n_targets) || 1, e.op);
   });
   let did = false;
   for (const o of picks) {
@@ -1327,6 +1345,23 @@ function run(g, list, ctx) {
         e = Object.assign({}, e, { condition: null });
       }
     }
+    // "You may pay {X}, where X is less than or equal to the amount of life you gained. If you do, draw X cards" (Well of Lost Dreams).
+    if (e.condition && /^you may pay \{x\}\. if you do$/i.test(String(e.condition.text || '').trim())) {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const cap = Math.min((ctx.evt && ctx.evt.amount) || 0, g.available(), Math.max(0, g.you.library.length - 10));
+      const plan = cap > 0 ? g.planPay(parseCost('{' + cap + '}')) : null;
+      if (!plan) { ctx.prevDid = false; continue; }
+      g.pay(plan); g.note(`    pays {${cap}}`);
+      e = Object.assign({}, e, { condition: null, n: { kind: 'fixed', value: cap } });
+    }
+    // "They may tap that permanent. If they don't, you create a Vampire" (Charismatic Conqueror): they tap it unless they need it now.
+    if (e.condition && /^if they don'?t tap that permanent$/i.test(String(e.condition.text || '').trim())) {
+      const o = ctx.evt && ctx.evt.obj, h = o && o.home;
+      if (ctx.announcing || !o || !h || o.zone !== 'battlefield') { ctx.prevDid = false; continue; }
+      const needs = o.def.tokenMana || o.def.manaAbilities.length || (h.isCreature(o) && h.hasKw(o, 'haste'));
+      if (!needs) { o.tapped = true; h.dirty(); g.note(`    ${h.name} taps ${o.def.name}`); ctx.prevDid = false; continue; }
+      e = Object.assign({}, e, { condition: null });
+    }
     let unlessDone = false;
     if (e.condition && !tax) {
       const um = /^unless you (?:discard (a|an|one|two|three) cards?|pay ((?:\{[^}]+\})+)|pay (\d+) life)\b/i.exec(String(e.condition.text || '').trim());
@@ -1377,6 +1412,22 @@ function run(g, list, ctx) {
     const eb = EARTHBEND.exec((e.keyword ? e.keyword + ' ' + (e.keyword_param || '') + ' ' : '') + (e.text || ''));
     if (eb && e.op !== 'modal' && e.op !== 'branch') { const d0 = earthbend(g, /x/i.test(eb[1]) ? (ctx.x || 0) : +eb[1], ctx); ctx.prevDid = d0; any = any || d0; continue; }
     if (e.op === 'restriction' && /^airbend\b/i.test(e.text || '')) { const d0 = !!OPS.exile(g, Object.assign({}, e, { op: 'exile', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1, up_to: true } }), ctx); ctx.prevDid = d0; any = any || d0; continue; }
+    // "For each player, ~ deals damage to that player and each creature that player controls equal to the number of creatures they control" (Incite Rebellion).
+    if (e.op === 'damage' && e.n && /^the number of creatures they control$/i.test(String(e.n.formula || '').trim())) {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const sides = [g].concat(g.livingOpps().map(p => p.game)).filter(Boolean);
+      const count = new Map(sides.map(h => [h, h.bf.filter(o => h.isCreature(o)).length]));
+      if (e.target && e.target.who === 'each_player') {
+        if (count.get(g)) g.loseLife(count.get(g));
+        for (const p of g.livingOpps()) if (count.get(p.game)) g.damageOpp(p, count.get(p.game), { damage: true, src: ctx.src });
+        g.note(`    ${sides.map(h => h.name + ' takes ' + count.get(h)).join(', ')}`);
+      } else {
+        for (const h of sides) for (const o of h.bf) if (h.isCreature(o)) o.damage = (o.damage || 0) + count.get(h);
+        for (const h of sides) { h.dirty(); h.sba(); }
+        if (g.table) g.table.settle();
+      }
+      ctx.prevDid = true; any = true; continue;
+    }
     const fn = OPS[e.op];
     let did = false;
     // Shrinking or changing an opponent's creatures does nothing here: they never block or attack.

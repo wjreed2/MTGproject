@@ -439,7 +439,8 @@ function makePilot(options) {
     if (d.isAura && wantsHost(d) && !g.bf.some(o => g.isCreature(o))) return -1;
     if (d.landAura && !g.bf.some(o => o.def.isLand && (d.landAura === 'land' || o.def.subLc.includes(d.landAura)))) return -1;
     let s;
-    if (obj.isCommander) s = P.commander;
+    // A commander already taxed {4} or more is no longer the automatic best play: a strong card from hand at its real price can beat it.
+    if (obj.isCommander) s = P.commander - (ex('tax') && g.you && obj.zone === 'command' ? Math.max(0, g.you.commanderCasts - 1) * 15 : 0);
     else if (p.ramp && d.isPermanent) s = (g.turn <= 6 || landsInPlay(g) < 6) ? 90 - d.mv + P.ramp : 30;
     else if (p.ramp) s = (g.turn <= 6 || landsInPlay(g) < 6) ? 85 - d.mv + P.ramp : 25;
     else if (d.isPermanent) {

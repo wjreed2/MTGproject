@@ -304,6 +304,7 @@ function quantity(g, n, ctx, dflt) {
   // so "the greatest number a player discarded" is read as your own count (a lower bound).
   if (/\bthat many\b|greatest number of cards a player discarded/.test(f) && ctx && ctx.amount != null) return ctx.amount;
   if (/basic land types? among lands you control/.test(f)) return new Set(g.bf.filter(o => o.def.isLand).flatMap(o => o.def.subLc.filter(s => BASIC_TYPES.has(s)))).size;
+  if (/^for each time (it|this spell|this creature|this artifact) was kicked$/.test(f.trim())) return (src && src.kicked) || 0;
   let cm = /^(?:a card |1 |one )?for each ([a-z0-9+\/-]+) counter on (?:it|this [a-z]+|~|[a-z' ,]+)$/.exec(f.trim());
   if (cm && src) return (src.counters || {})[cm[1]] || 0;
   cm = /^twice x$/.exec(f.trim());
@@ -497,6 +498,7 @@ function condition(g, cond, ctx) {
     if (/^as long as (it'?s|this creature is) (blocking or blocked by|paired with)\b/.test(t)) return false;
   }
   if (/^(if|when) (you do|a player does|they do|that player does|an opponent does)\b/.test(t)) return !!(ctx && ctx.prevDid);
+  if (/^if you can'?t\.?$/.test(t)) return !(ctx && ctx.prevDid);                 // "Sacrifice a creature. If you can't, sacrifice this artifact."
   if (/^if you don'?t\b/.test(t)) return !(ctx && ctx.prevDid);
   if (/postcombat main phase|(first|precombat) main phase|^whenever you proliferate$|^when you proliferate$|^whenever you attack\b/.test(t)) return true;   // timing, matched when the event fires
   {
@@ -554,6 +556,7 @@ function condition(g, cond, ctx) {
     if (/^if an opponent lost life this turn$/.test(t)) return (g.oppLossTurn || 0) > 0;
     hm = /^if a player lost (\d+) or more life this turn$/.exec(t);
     if (hm) return g.opps.some(o => (o.lostKey === g.turnKey ? o.lostTurn : 0) >= +hm[1]);
+    if (/^(activate only )?if you have no cards in hand\.?$/.test(t)) return g.you.hand.length === 0;
     if (/^(activate only )?if you created a token this turn\.?$/.test(t)) return (g.tokensThisTurn || 0) > 0;
     hm = /^if you gained (\d+) or more life this turn$/.exec(t);
     if (hm) return (g.lifeGainTurn || 0) >= +hm[1];

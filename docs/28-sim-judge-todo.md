@@ -382,3 +382,29 @@ None of the four bending mechanics did anything; a deck built on them had about 
 
 The Aang deck went from 9.4% to 11.3% over 480 games. Still unread in that deck: Momo's cost reduction, Katara
 the Fearless doubling Ally triggers, Toph making artifacts lands, Team Avatar's "attacks alone".
+
+## Found in the sixth round (fixed after it was judged)
+
+Each was reproduced from a trace before it was changed.
+
+- **A creature's own "when this dies" trigger fired once for every player at the table** (Myr Sire gave all four
+  players a token). The dying object was offered as a trigger source in each opponent's game too.
+- **The monarchy never moved.** Becoming the monarch did not take it from the old monarch, and combat damage to
+  the monarch did not take the crown.
+- Whip of Erebos's "exile it at the beginning of the next end step" exiled an opponent's creature instead of the
+  one it brought back.
+- "Activate only if…" was never checked (Sea Gate Wreckage with a full hand, Idol of Oblivion with no token).
+- Everflowing Chalice was cast for {0} with no kicks. Multikicker now takes as many kicks as spare mana pays for
+  (two at most while there are other cards to cast), and a card that is nothing unkicked waits.
+- Curse of the Swine exiled one creature whatever X was; X is also capped at the creatures there are to exile.
+- Chord of Calling and Eldritch Evolution found nothing ("mana value X or less" was unread).
+- Bojuka Bog exiled one card, not the graveyard. Eldrazi Monument stayed with no creature to sacrifice ("if you
+  can't"). Gempalm Incinerator's cycling trigger fired on any discard. Bloodletter of Aclazotz did not double.
+  Incite Rebellion dealt nothing. Well of Lost Dreams drew for free. Charismatic Conqueror's opponents never
+  tapped the permanent.
+- Pilot: a commander taxed {4} or more is no longer the automatic first cast (four notes about recasting for
+  eight over a strong card in hand). 50.2% over 1,920 games — no win-rate effect.
+
+Still open from this round: Stensia Masquerade's counter on the wrong Vampire, mobilize tokens, Surgehacker Mech,
+Traitorous Greed's target, Nahiri's ultimate, Rupture Spire, rituals cast with nothing to spend the mana on
+(Battle Hymn, Dark Ritual, High Tide, Brightstone Ritual with no Goblins).

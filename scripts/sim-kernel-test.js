@@ -1238,5 +1238,29 @@ console.log('bending — earthbend, airbend, firebend');
   check('an airbent card costs its usual price from anywhere else', g.spellCost(gr, 'hand').generic === 4);
 }
 
+console.log('found by the sixth judge round');
+{
+  const cup = card('Test Chalice', { mana_cost: '{0}', types: T(['Artifact']), keywords: [{ name: 'Multikicker', param: '{2}' }], abilities: [
+    { kind: 'replacement', replaces: { event: 'etb', scope: { controller: 'you' } }, effects: [{ op: 'put_counter', counter_kind: 'charge', n: { kind: 'variable', formula: 'for each time it was kicked' }, target: { who: 'you' } }], text: 'This artifact enters with a charge counter on it for each time it was kicked.' },
+    { kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'C', n: { kind: 'variable', formula: 'for each charge counter on this artifact' }, target: { who: 'you' } }], text: '{T}: Add {C} for each charge counter on this artifact.' }] });
+  const wreck = card('Test Wreckage', { types: T(['Land']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'C' }], text: '{T}: Add {C}.' },
+    { kind: 'activated', cost: { mana: '{1}', tap: true }, activation_limit: 'any_time', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: '{1}, {T}: Draw a card. Activate only if you have no cards in hand.' }] });
+  const tb = table(Object.assign({}, synth, { cards: synth.cards.concat([cup, wreck, Object.assign(card('Test Waste', { types: T(['Land']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'C' }], text: '{T}: Add {C}.' }] }), { qty: 2 }), card('Test Filler', { mana_cost: '{9}', types: T(['Artifact']), abilities: [] })]) })), g = tb.g;
+  const c = tb.put('Test Chalice', 'hand');
+  check('a multikicker card that does nothing unkicked is not cast for nothing', g.castable(c, 'hand') === null);
+  tb.put('Test Waste'); tb.put('Test Waste');
+  const info = g.castable(c, 'hand');
+  check('with two mana it is kicked once', !!info && info.kicks === 1 && info.cost.generic === 2, [info && info.kicks]);
+  g.cast(c, info); g.flush();
+  check('and enters with one charge counter', c.zone === 'battlefield' && (c.counters || {}).charge === 1, [c.zone, JSON.stringify(c.counters)]);
+  const w = tb.put('Test Wreckage');
+  const rec = w.def.activated[0];
+  for (const o of g.bf) o.tapped = false; g.dirty();
+  tb.put('Test Filler', 'hand');
+  check('"activate only if you have no cards in hand" stops the ability with a card in hand', g.activatable(w, rec) === null);
+  for (const o of g.you.hand.slice()) g.move(o, 'graveyard');
+  check('…and allows it with none', g.activatable(w, rec) !== null);
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
