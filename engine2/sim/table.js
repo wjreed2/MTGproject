@@ -24,7 +24,7 @@ const effects = require('./effects');
 
 const MAX_TRIGGERS = 20000;
 
-const FORWARDED = new Set(['cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
+const FORWARDED = new Set(['player_attacks', 'cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
   'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain']);
 const UNBLOCKABLE = ['unblockable', 'shadow', 'horsemanship', 'fear', 'intimidate'];
 

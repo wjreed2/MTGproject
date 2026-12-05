@@ -434,7 +434,7 @@ class Game {
   /** Does this permanent enter tapped? `dry`: only predict (the pilot choosing a land) — pay nothing, log nothing. */
   _entersTapped(obj, dry) {
     const texts = obj.def.restrictions.filter(r => r.kind === 'enters_tapped').map(r => r.text);
-    if (!texts.length) for (const rec of obj.def.replacements) if (/enters? (the battlefield )?tapped/i.test(rec.a.text || '')) texts.push(rec.a.text);
+    if (!texts.length) for (const rec of obj.def.replacements) if (/enters? (the battlefield )?tapped/i.test(rec.a.text || '') && !/\b(opponents?|players?) control enter/i.test(rec.a.text || '')) texts.push(rec.a.text);
     // The sentence is sometimes filed as a static ability (Rupture Spire).
     if (!texts.length) for (const rec of obj.def.statics) if (/^(this \w+|it) enters? (the battlefield )?tapped/i.test(String(rec.a.text || '').trim())) texts.push(rec.a.text);
     if (texts.length && obj.def.isLand && this.rules().landsUntapped) return false;
@@ -1713,6 +1713,7 @@ class Game {
         this.bend('fire');
       }
       this.emit('you_attack', { amount: attackers.length });
+      this.emit('player_attacks', { amount: attackers.length, controller: 'you' });
       // Declare-attackers step: attack triggers resolve and every player gets priority
       // (at a real table: removal on an attacker, a flash blocker).
       if (this.table) this.table.step = 'attackers';
@@ -1809,6 +1810,7 @@ function aliasOf(rec) {
   else if (/(first|precombat) main phase/.test(t)) a = 'precombat_main';
   else if (/^(whenever|when) you proliferate$/.test(t.trim())) a = 'proliferated';
   else if (/^whenever you (water|earth|fire|air)bend\b/.test(t.trim())) a = 'bend';
+  else if (/^(whenever )?a player attacks with (\w+) or more creatures$/.test(t.trim())) a = 'player_attacks';      // Aurelia, the Law Above
   else if (/whenever you play a (card|land) from exile\b/i.test(String(rec.a.text || ''))) a = 'play_from_exile';   // Prosper: lands count too
   else if (/put into your graveyard from anywhere/i.test(String((rec.a.trigger.subject && rec.a.trigger.subject.text) || ''))) a = 'to_graveyard';
   else if (/^whenever you attack\b/.test(t.trim()) || /^(?:[a-z ]+ — )?whenever you attack\b/i.test(String(rec.a.text || '').trim())) a = 'you_attack';

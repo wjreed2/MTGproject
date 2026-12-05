@@ -1,11 +1,55 @@
 {
   "_note": "Power/toughness of creature faces the card catalog does not carry (scryfall_oracle_cards stores a double-faced card's P/T as null and faces_json has no power/toughness) and the extraction left off. Without these the creature entered as 0/0 and died. Remove an entry once the catalog importer stores face P/T.",
-  "Edgar, Charmed Groom": [4, 4],
-  "Wandering Archaic": [4, 4],
-  "Avatar Aang": [4, 4],
-  "Aang, Master of Elements": [6, 6],
-  "Avatar Kuruk": [4, 3],
-  "Avatar Roku": [4, 4],
-  "Halvar, God of Battle": [4, 4],
-  "Gnarled Grovestrider": [3, 6]
+  "Edgar, Charmed Groom": [
+    4,
+    4
+  ],
+  "Wandering Archaic": [
+    4,
+    4
+  ],
+  "Avatar Aang": [
+    4,
+    4
+  ],
+  "Aang, Master of Elements": [
+    6,
+    6
+  ],
+  "Avatar Kuruk": [
+    4,
+    3
+  ],
+  "Avatar Roku": [
+    4,
+    4
+  ],
+  "Halvar, God of Battle": [
+    4,
+    4
+  ],
+  "Gnarled Grovestrider": [
+    3,
+    6
+  ],
+  "Tergrid, God of Fright": [
+    4,
+    5
+  ],
+  "Birgi, God of Storytelling": [
+    3,
+    3
+  ],
+  "Poppet Stitcher": [
+    2,
+    3
+  ],
+  "Ojer Axonil, Deepest Might": [
+    4,
+    4
+  ],
+  "Echo of Death's Wail": [
+    3,
+    3
+  ]
 }

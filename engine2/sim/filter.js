@@ -309,6 +309,7 @@ function quantity(g, n, ctx, dflt) {
   // so "the greatest number a player discarded" is read as your own count (a lower bound).
   if (/\bthat many\b|greatest number of cards a player discarded/.test(f) && ctx && ctx.amount != null) return ctx.amount;
   if (/basic land types? among lands you control/.test(f)) return new Set(g.bf.filter(o => o.def.isLand).flatMap(o => o.def.subLc.filter(s => BASIC_TYPES.has(s)))).size;
+  { const pcm = /^(?:for each|the number of) (experience|energy) counters? you have$/.exec(f.trim()); if (pcm) return ((g.you.pcounters || {})[pcm[1]]) || 0; }
   if (/^for each time (it|this spell|this creature|this artifact) was kicked$/.test(f.trim())) return (src && src.kicked) || 0;
   let cm = /^(?:a card |1 |one )?for each ([a-z0-9+\/-]+) counter on (?:it|this [a-z]+|~|[a-z' ,]+)$/.exec(f.trim());
   if (cm && src) return (src.counters || {})[cm[1]] || 0;
@@ -579,6 +580,7 @@ function condition(g, cond, ctx) {
   if (/city'?s blessing/.test(t)) { if (g.bf.length >= 10) g.you.blessing = true; return !!g.you.blessing; }
   if (/^(during|as long as it'?s|if it'?s) your turn$/.test(t)) return g.phase !== 'opp';
   if (/^if you cast it( from your hand)?$/.test(t)) return !!(src && src.wasCast);
+  { const pa = /^(?:whenever )?a player attacks with (\w+) or more creatures$/.exec(t); if (pa) return !!(ctx && ctx.evt && (ctx.evt.amount || 0) >= (WORD_NUM[pa[1]] || +pa[1] || 99)); }
   if (/^if it didn'?t have decayed$/.test(t)) return !(ctx && ctx.evt && ctx.evt.obj && ((ctx.evt.obj.lastKw && ctx.evt.obj.lastKw.has('decayed')) || ctx.evt.obj.def.keywords.has('decayed')));
   if (/^if you didn'?t cast it from your hand$/.test(t)) return !(src && src.castFromHand);
   if (/^if you attacked this turn$/.test(t)) return !!g.attackedThisTurn;

@@ -1453,6 +1453,33 @@ function run(g, list, ctx) {
       if (c) { g.note(`    ${h.name} puts ${c.def.name} onto the battlefield`); h.move(c, 'battlefield'); h.flush(); }
       ctx.prevDid = !!c; any = any || !!c; continue;
     }
+    // Amass N: put N +1/+1 counters on an Army you control; without one, make a 0/0 Army first.
+    { const am = e.op !== 'modal' && e.op !== 'branch' && /\bamass (?:([a-z]+) )?(\d+|x)\b/i.exec(e.text || '');
+      if (am) {
+        if (ctx.announcing) { ctx.prevDid = false; continue; }
+        const n = /x/i.test(am[2]) ? (ctx.x || 0) : +am[2];
+        let army = g.bf.find(o => o.def.subLc.includes('army'));
+        if (!army) { const kind = am[1] ? am[1].charAt(0).toUpperCase() + am[1].slice(1).toLowerCase().replace(/s$/, '') : 'Zombie'; army = g.createToken(tokenDef({ name: kind + ' Army', types: 'Creature — ' + kind + ' Army', pt: '0/0', colors: ['B'] })); }
+        if (army && n > 0) { g.addCounter(army, '+1/+1', n); g.note(`    amass ${n}: Army is ${g.chars(army).power}/${g.chars(army).toughness}`); }
+        ctx.prevDid = !!army; any = any || !!army; continue;
+      } }
+    // Discover N: exile from the top until a nonland card with mana value N or less; cast it free (or take it), the rest go to the bottom.
+    { const dm = e.op === 'play_from_zone' && /\bdiscover (\d+|x)\b/i.exec(e.text || '');
+      if (dm) {
+        if (ctx.announcing) { ctx.prevDid = false; continue; }
+        let n = /x/i.test(dm[1]) ? F.quantity(g, e.n, ctx, null) : +dm[1];
+        if (n == null && /that creature'?s toughness/i.test((e.n && e.n.formula) || '') && ctx.evt && ctx.evt.obj) n = g.chars(ctx.evt.obj).toughness;
+        if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'discover amount'); ctx.prevDid = false; continue; }
+        const seen = []; let hit = null;
+        while (g.you.library.length) { const c = g.you.library[0]; g.move(c, 'exile'); if (!c.def.isLand && c.def.mv <= n) { hit = c; break; } seen.push(c); }
+        for (const c of seen) if (c.zone === 'exile') g.move(c, 'library', { bottom: true });
+        if (hit) {
+          const info = g.pilot.priority(g, hit) > 0 ? g.castable(hit, 'free') : null;
+          g.note(`    discover ${n}: ${hit.def.name}`);
+          if (info) { hit.castFree = true; g.cast(hit, info); } else g.move(hit, 'hand');
+        }
+        ctx.prevDid = !!hit; any = any || !!hit; continue;
+      } }
     // "For each color, put a +1/+1 counter on a Dragon you control of that color. If you put counters on five Dragons this way, you win" (Call the Spirit Dragons).
     if (e.op === 'repeat_for_each' && /for each color, put a \+1\/\+1 counter on an? (\w+) you control of that color/i.test(e.text || '')) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }

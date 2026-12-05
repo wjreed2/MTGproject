@@ -465,3 +465,19 @@ What they showed, all fixed:
   ended on turn 6 to it). It now needs a different Dragon for each colour. The Ur-Dragon: 50% to 45%.
 
 Still weak: Wilhelt (about 12%).
+
+- **Eighth judge round, on the 43-deck pool** (different pods from the earlier rounds, so not a like-for-like
+  comparison): mean 8.38, 50.2 notes per 100 turns, suspected rules errors 10.5 — up, because the new decks
+  brought new cards. Thirteen of those notes were one card: Tergrid, a double-faced creature, was a 0/0.
+
+  Fixed after it was judged: power and toughness for five more double-faced creatures (Tergrid, Birgi, Poppet
+  Stitcher, Ojer Axonil, Echo of Death's Wail); amass; discover (Pantlaza); "whenever a player attacks with
+  three or more creatures" (Aurelia, the Law Above); "for each experience counter you have" (Otharri);
+  Kinjalli's Sunwing entering tapped because of its own "creatures your opponents control enter tapped".
+
+  Tried and dropped: keeping decayed tokens home as sacrifice fodder (6.8% against 6.0% for Wilhelt over 600
+  games — no effect). Wilhelt stays low (about 7%) with nothing obviously misread left in his list.
+
+  Still open from this round: Animate Dead attaching to a living creature, Consuming Aberration dying,
+  Darksteel Monolith, Aluren, Syr Konrad on mill, The Water Crystal, Contagion Engine re-triggering, Divine
+  Reckoning, tokens created "tapped and attacking".
