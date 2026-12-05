@@ -352,6 +352,7 @@ class Table {
     const a = ag.chars(attacker).keywords, b = dg.chars(blocker).keywords;
     if (UNBLOCKABLE.some(k => a.has(k))) return false;
     if (blocker.pacified) return false;
+    if (blocker.coward && attacker.def.subLc.includes('warrior') && ag.bf.some(o => /cowards can'?t block warriors/i.test(o.def.text || ''))) return false;
     if (protectedFrom(ag, attacker, blocker)) return false;
     if (/can'?t block\b/i.test(blocker.def.text || '') && !/can'?t block (creatures|more)/i.test(blocker.def.text || '')) return false;
     if (/can'?t be blocked\.?(\n|$)/i.test(attacker.def.text || '')) return false;

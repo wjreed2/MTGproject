@@ -22,6 +22,7 @@ function interpretText(text) {
     return g.bf.some(x => x.attachedTo === o && (eq ? x.def.isEquipment : x.def.isAura));
   });
   eat(/\battached to (a|an|that) (creature|permanent)\b/g, (g, o) => !!o.attachedTo);
+  eat(/\byour first instant spell each turn\b/g, (g, o) => o.def.types.has('instant') && g._instKey === g.turnKey && g._instN === 1);   // Kalamax
   eat(/\battached to (it|this creature|this permanent)\b/g, (g, o, src) => !!src && o.attachedTo === src);
   eat(/\bother than [a-z' ,-]+$/g, (g, o, src) => o !== src);
   { const nm = /\bnot named ([a-z' -]+?)(?= that\b|$)/.exec(rest); if (nm) { const name = nm[1].trim(); preds.push((g, o) => lc(o.def.name).split(',')[0] !== name && lc(o.def.name) !== name); rest = rest.replace(nm[0], ' '); } }
@@ -136,7 +137,7 @@ function matches(g, f, obj, src, ref, opts) {
     // and the real subtypes are any-of.
     const all = f.sub.map(lc), sup = all.filter(s => SUPERTYPES.has(s)), want = all.filter(s => !SUPERTYPES.has(s));
     if (sup.some(s => !(d.supertypes && d.supertypes.has(s)))) return false;
-    if (want.length && !want.some(s => d.subLc.includes(s) || d.types.has(s))) return false;
+    if (want.length && !want.some(s => d.subLc.includes(s) || d.types.has(s) || (s === 'coward' && obj.coward))) return false;
   }
   if (f.tapped != null && !!obj.tapped !== !!f.tapped) return false;
   if (f.token != null && !!obj.isToken !== !!f.token) return false;
@@ -158,7 +159,7 @@ function matches(g, f, obj, src, ref, opts) {
     const t = interpretText(f.text);
     if (t.words.length) {
       const subs = t.words.map(w => subWord(g, w));
-      if (subs.some(x => !x)) { g.skip(src ? (src.def.frontName || src.def.name) : d.name, 'filter: ' + f.text); return false; }
+      if (subs.some(x => !x)) { if (src) g.skip(src.def.frontName || src.def.name, 'filter: ' + f.text); return false; }   // with no source the card being tested would get the blame
       if (!subs.some(w => d.subLc.includes(w))) return false;
     }
     for (const p of t.preds) if (!p(g, obj, src, ref)) return false;
@@ -419,6 +420,16 @@ function condition(g, cond, ctx) {
     const about0 = (ctx && ctx.obj) || (ctx && ctx.evt && ctx.evt.obj) || null;
     const last0 = (ctx && ctx.last && ctx.last[0]) || null;
     if (/^if the gift was promised$|^if you'?ve completed a dungeon$|^for each target beyond the first$/.test(t)) return false;   // costs and side games nobody here pays or plays
+    if (/^if both targets are still legal as this ability resolves$/.test(t)) return true;
+    if (/^delirium$/.test(t)) return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size >= 4;
+    if (/^whenever you copy an? (instant |instant or sorcery )?spell$/.test(t)) return false;      // fired by the copy itself (effects.copy_spell)
+    { const m = /^if ([a-z' ,-]+) is (un)?tapped$/.exec(t); if (m && src && (/^(this creature|this permanent|it)$/.test(m[1]) || lc(src.def.name).startsWith(m[1]))) return !!src.tapped === !m[2]; }
+    // Rendmaw: "whenever you play or cast a card with two or more card types".
+    if (/^a card with two or more card types$/.test(t)) return !!(about0 && about0.def && about0.def.types && [...about0.def.types].filter(x => /^(artifact|creature|enchantment|land|instant|sorcery|planeswalker|battle|kindred)$/.test(x)).length >= 2);
+    { // Kozilek: "if you have fewer than seven cards in hand"
+      const m = /^if you have (fewer|more) than (\w+) cards in (?:your )?hand$/.exec(t);
+      if (m && num(m[2]) != null) return m[1] === 'fewer' ? g.you.hand.length < num(m[2]) : g.you.hand.length > num(m[2]);
+    }
     { // "if that card's mana value is less than or equal to the number of experience counters you have"
       const m = /^if that card'?s mana value is (less than or equal to|less than|greater than or equal to|greater than|equal to) the number of (\w+) counters you have$/.exec(t);
       if (m) {

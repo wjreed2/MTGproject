@@ -163,12 +163,15 @@ const OPS = {
     }
     // The reveal before this already put the card in hand.
     if (ctx.revealMoved) { ctx.revealMoved = false; if (e.zone_from === 'library' || FROM_REVEALED.test(text) || /\bput (it|that card) into your hand\b/i.test(text)) return true; }
-    const n = F.quantity(g, e.n, ctx, 1);
+    let n = F.quantity(g, e.n, ctx, 1);
+    // "If you have fewer than seven cards in hand, draw cards equal to the difference."
+    if (n == null && /equal to the difference/i.test((e.n && e.n.formula) || '')) { const m = /fewer than (\w+) cards in (?:your )?hand/i.exec(ctx.abilityText || text); const k = m && ({ two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 }[m[1].toLowerCase()] || +m[1]); if (k) n = Math.max(0, k - g.you.hand.length); }
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'draw amount: ' + ((e.n && e.n.formula) || text));
     // An optional draw is declined rather than decking yourself.
     if ((s === 'you' || s === 'all') && /\bmay\b/i.test(text + ' ' + ((e.condition && e.condition.text) || '') + ' ' + (ctx.abilityText || '')) && g.pilot.declineDraw(g, n)) return false;
     // "You and that player each draw that many cards": the player this event is about.
     if (e.target && e.target.who === 'target_player' && ctx.evt && ctx.evt.opp && /\bthat player\b/i.test(ctx.abilityText || '') && !/\btarget player\b/i.test(ctx.abilityText || '')) { if (!ctx.evt.opp.dead) g.oppDraw(ctx.evt.opp, n); return n > 0; }
+    if ((s === 'you' || s === 'all') && n > 1 && !ctx.announcing) g.note(`    draw ${n}`);
     if (s === 'you' || s === 'all') g.draw(n);
     for (const o of oppsFor(g, s)) g.oppDraw(o, n);
     return n > 0 && s !== 'none';
@@ -529,7 +532,16 @@ const OPS = {
 
   create_token(g, e, ctx) {
     if (!e.token) return skip(g, ctx, 'token with no description');
-    if (side(e, ctx, 'you') !== 'you') return false;
+    const sd = side(e, ctx, 'you');
+    if (sd !== 'you') {
+      // "Each player creates…" / "each opponent creates…": the other players get theirs on their own battlefields.
+      if (!g.table || ctx.announcing || !e.token) return false;
+      const k = F.quantity(g, e.n, ctx, 1);
+      if (k == null || !Number.isFinite(k) || k <= 0) return false;
+      const td = tokenDef(e.token), tappedIn = /\btapped\b/i.test(e.text || '');
+      for (const p of oppsFor(g, sd)) { for (let i = 0; i < Math.min(k, MAX_TOKENS_PER_EFFECT); i++) p.game.createToken(td, { tapped: tappedIn }); g.note(`    ${p.game.name} creates ${k > 1 ? k + '× ' : ''}${td.name} token${k > 1 ? 's' : ''}`); }
+      if (sd !== 'all') return true;
+    }
     let n = F.quantity(g, e.n, ctx, 1);
     { const die = /roll a d(\d+)\b/i.exec(e.text || ''); if (n == null && die && /equal to the result/i.test((e.n && e.n.formula) || e.text || '')) n = 1 + Math.floor(g.rng() * +die[1]); }
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'token count: ' + ((e.n && e.n.formula) || e.text || ''));
@@ -720,7 +732,7 @@ const OPS = {
     const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null, all: null });
     // No structured filter on the effect: read what is being searched for off the text ("a basic land card").
     if (!f.text && !Object.keys(f).some(k => f[k] != null && !(Array.isArray(f[k]) && !f[k].length))) {
-      const m = /\blibrary for (?:a|an|one|two|three|x|up to \w+) (.+?) cards?\b( with (?:mana value|power|toughness) [^,.]*?(?: or (?:greater|less))?(?=[,.]| and | then |$))?/i.exec(e.text || '');
+      const m = /\blibrary for (?:a|an|one|two|three|x|up to \w+) ([^,.]+?) cards?\b( with (?:mana value|power|toughness) [^,.]*?(?: or (?:greater|less))?(?=[,.]| and | then |$))?/i.exec(e.text || '');
       if (m) f.text = m[1] + (m[2] || '');
     }
     let n = F.quantity(g, e.n, ctx, 1);
@@ -771,6 +783,18 @@ const OPS = {
     if (/\bbecomes? the monarch\b/i.test(text)) {
       if (side(e, ctx, 'you') !== 'you') return false;
       if (!g.you.monarch) { g.you.monarch = true; g.note('    you become the monarch'); }
+      return true;
+    }
+    if (/\bbecomes? a coward\b/i.test(text)) {
+      // Gornog: the defending player's best blocker becomes a Coward (and Cowards can't block Warriors).
+      if (!g.table || ctx.announcing) return false;
+      const opp = (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp) || g.targetOpp();
+      if (!opp) return false;
+      const og = opp.game, c = og.bf.filter(o => og.isCreature(o) && !o.coward && !og.hasKw(o, 'hexproof') && !og.hasKw(o, 'shroud'))
+        .sort((x, y) => (x.tapped ? 1 : 0) - (y.tapped ? 1 : 0) || og.chars(y).power + og.chars(y).toughness - og.chars(x).power - og.chars(x).toughness)[0];
+      if (!c) return false;
+      c.coward = true; og.dirty(); g.dirty();
+      g.note(`    ${og.name}'s ${c.def.name} becomes a Coward`);
       return true;
     }
     return skip(g, ctx, (/emblem/i.test(text) ? 'emblem' : 'grant_ability') + ' not modelled: ' + text.slice(0, 80));
@@ -967,6 +991,13 @@ const OPS = {
         T.push({ kind: 'spell', copy: true, g, obj: shadow, info: {}, effs: d.statics.flatMap(rec => rec.a.effects || []), ctx: cctx, aim: cctx.aim, resolve: runIt });
       } else runIt();
     }
+    // "Whenever you copy an instant spell, …" (Kalamax).
+    if (!d.isPermanent) for (const o of g.bf.slice()) for (const rec of o.def.triggers) {
+      const m = /^whenever you copy an? (instant |instant or sorcery )?spell$/i.exec(String((rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim());
+      if (!m || (m[1] && /^instant $/i.test(m[1]) && !d.types.has('instant'))) continue;
+      g.note(`  ↳ ${o.def.name} triggers (copy)`);
+      for (let i = 0; i < aims.length; i++) run(g, rec.a.effects, { src: o, trigger: true, abilityText: rec.a.text || '' });
+    }
     return true;
   },
   modal(g, e, ctx) {
@@ -1134,8 +1165,29 @@ function afterMayPay(e, ctx) {
   return pos < 0 || pos > ctx.mayPay.at;
 }
 
+// Winter, Cynical Opportunist: exile cards with four or more card types among them from the graveyard, and put a
+// permanent card from among them onto the battlefield (with a finality counter).
+const WINTER = /exile any number of cards from your graveyard with four or more card types among them/i;
+function winterReturn(g) {
+  const gy = g.you.graveyard, best = gy.filter(o => o.def.isPermanent && !o.def.isLand).sort((x, y) => y.def.mv - x.def.mv)[0];
+  if (!best || best.def.mv < 3) return false;
+  const types = new Set(best.def.types), out = [best];
+  for (const o of gy.filter(x => x !== best).sort((x, y) => (x.def.isPermanent ? 1 : 0) - (y.def.isPermanent ? 1 : 0) || x.def.mv - y.def.mv)) {
+    if (types.size >= 4) break;
+    const adds = [...o.def.types].filter(t => !types.has(t));
+    if (adds.length) { adds.forEach(t => types.add(t)); out.push(o); }
+  }
+  if (types.size < 4) return false;
+  for (const o of out) if (o !== best) g.move(o, 'exile');
+  g.note(`    exile ${out.filter(o => o !== best).map(o => o.def.name).join(', ')}; ${best.def.name} returns to the battlefield with a finality counter`);
+  g.move(best, 'battlefield');
+  if (best.zone === 'battlefield') { best.counters = best.counters || {}; best.counters.finality = 1; }
+  return true;
+}
+
 /** Run an effect list. Returns true if anything happened. */
 function run(g, list, ctx) {
+  if (ctx.trigger && !ctx.announcing && list && list.length && WINTER.test(ctx.abilityText || '') && list[0].op === 'exile') return winterReturn(g);
   let any = false;
   if (ctx.phantom == null) ctx.phantom = (list || []).some(isPhantom);
   for (const e of list || []) {
@@ -1189,6 +1241,17 @@ function run(g, list, ctx) {
       ctx.skipChosen = false;
     }
     if (ctx.skipChosen && e.condition && /^otherwise\b/i.test(String(e.condition.text || '').trim())) { ctx.skipChosen = false; continue; }
+    // Goblin Welder: swap an artifact you control for a better one in your graveyard.
+    if (e.op === 'branch' && e.condition && /^if both targets are still legal as this ability resolves$/i.test(String(e.condition.text || '').trim())) {
+      const art = o => o.def.types.has('artifact');
+      const back = g.you.graveyard.filter(art).sort((x, y) => y.def.mv - x.def.mv)[0];
+      const out = g.bf.filter(o => art(o) && o !== ctx.src).sort((x, y) => (x.def.isToken ? -1 : x.def.mv) - (y.def.isToken ? -1 : y.def.mv))[0];
+      if (back && out && back.def.mv >= (out.def.isToken ? 0 : out.def.mv) + 2) {
+        g.note(`    swap ${out.def.name} for ${back.def.name} from the graveyard`);
+        g.sacrifice(out); g.move(back, 'battlefield'); any = true; ctx.prevDid = true;
+      } else ctx.prevDid = false;
+      continue;
+    }
     if (e.condition && !tax && !unlessDone) {
       // "Otherwise" is the other arm of the condition just before it.
       const otherwise = /^otherwise\b/i.test(String(e.condition.text || '').trim());

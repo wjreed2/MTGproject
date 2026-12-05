@@ -393,6 +393,8 @@ function makePilot(options) {
       if (toll && toll.theirs >= 2 * toll.mine + 9) return 97;
     }
     if (g.table && (counterEffect(d) || protection(d) || phasesAll(d))) return -1;               // held for an opponent's turn
+    // Kalamax copies the first instant each turn only while tapped: instants wait until it has attacked.
+    if (g.table && g.phase === 'main1' && d.types.has('instant') && g.bf.some(o => !o.tapped && !o.sick && g.isCreature(o) && o.def.triggers.some(r => /your first instant spell each turn, if [^.]* is tapped/i.test(r.a.text || '')))) return -1;
     // A pump spell with a "copy it for each other creature" host out (Zada): cast it on the host before combat.
     if (g.table && trickOf(d) && g.phase === 'main1') {
       const host = g.bf.find(o => /spell that targets only /i.test(o.def.text || '') && g.isCreature(o));

@@ -371,6 +371,7 @@ class Game {
     if (to === 'stack') return true;
     if (to === 'library') { if (opts.bottom) this.you.library.push(obj); else this.you.library.unshift(obj); }
     else this.you[to].push(obj);
+    if (to === 'graveyard' && this._gyWatch !== false) this.emit('to_graveyard', { obj });
     if (from === 'battlefield') { if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj }); }
     if (to === 'battlefield') this._entered(obj, opts);
     if (comeback && obj.zone === 'graveyard') {
@@ -634,6 +635,7 @@ class Game {
         }
         const selfOnly = sub && sub.or_self && !sub.types && !sub.sub && !sub.text && !sub.token && !sub.power_cmp;
         if (!onBf && !(sub && sub.or_self && evt.obj === src) && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;      // off-battlefield: only "when ~ itself…"
+        if (alias === 'to_graveyard' && sub && !F.matches(this, Object.assign({}, sub, { text: null, zone: null, controller: null }), evt.obj, src)) continue;
         if (evt.obj && !alias) {
           if (selfOnly || (!sub && OBJECT_EVENTS.has(event))) { if (evt.obj !== src) continue; }
           else if (sub && !F.matches(this, sub, evt.obj, src, evt.obj)) continue;
@@ -965,6 +967,7 @@ class Game {
       if (!d.isPermanent && info.mode !== 'overload') { this.wantTarget = pre.want; for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); this.wantTarget = null; }
       this.casting = { obj, ctx: pre };
     }
+    if (d.types.has('instant')) { if (this._instKey !== this.turnKey) { this._instKey = this.turnKey; this._instN = 0; } this._instN++; }
     this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom });
     this.casting = null;
     if (!d.isCreature) for (const o of this.bf) if (o.def.isCreature && this.hasKw(o, 'prowess')) this.addMod(o, { p: 1, t: 1, until: 'eot' });
@@ -1050,6 +1053,17 @@ class Game {
       if (!cands.length) return null;
       tapOther = cands[0];
     }
+    else if (c.other && /^tap (\w+) untapped ([a-z]+) you control$/i.test(String(c.other).trim())) {
+      // "Tap ten untapped Elves you control" (Lathril): the ones doing the least otherwise.
+      const m = /^tap (\w+) untapped ([a-z]+) you control$/i.exec(String(c.other).trim());
+      const n = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }[m[1].toLowerCase()] || (/^\d+$/.test(m[1]) ? +m[1] : null);
+      if (!n) { this.skip(obj.def.name, 'ability cost not modelled: ' + c.other); return null; }
+      const w = m[2].toLowerCase(), one = w === 'elves' ? 'elf' : w === 'creatures' ? null : w.replace(/s$/, '');
+      const cands = this.bf.filter(o => o !== obj && !o.tapped && (one ? o.def.subLc.includes(one) || o.def.types.has(one) : this.isCreature(o)))
+        .sort((a, b) => (b.sick ? 1 : 0) - (a.sick ? 1 : 0) || this.chars(a).power - this.chars(b).power);
+      if (cands.length < n) return null;
+      tapOther = cands.slice(0, n);
+    }
     else if (c.other || c.untap_symbol) { this.skip(obj.def.name, 'ability cost not modelled: ' + (c.other || '{Q}')); return null; }
     const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter;
     obj.used = obj.used || {};
@@ -1085,7 +1099,7 @@ class Game {
     this.pay(info.plan);
     this.turnMana += spent;
     if (c.tap) { obj.tapped = true; this.dirty(); }
-    if (info.tapOther) { info.tapOther.tapped = true; this.dirty(); }
+    if (info.tapOther) { for (const o of [].concat(info.tapOther)) o.tapped = true; this.dirty(); }
     if (c.life) this.loseLife(c.life);
     if (c.discard) for (const o of this.pilot.chooseDiscard(this, c.discard)) this.discard(o);
     if (c.remove_counter) this.addCounter(obj, c.remove_counter, -1);
@@ -1588,7 +1602,7 @@ class Game {
       this.note(`attack with ${summarise(attackers.map(o => o.def.name))}`);
       this.attackedThisTurn = true;
       this.attackersTurn = (this.attackersKey === this.turnKey ? this.attackersTurn : 0) + attackers.length; this.attackersKey = this.turnKey;
-      for (const o of attackers) this.emit('attack', { obj: o });
+      for (const o of attackers) this.emit('attack', { obj: o, opp: (this.attackPlan && this.attackPlan.get(o)) || undefined });
       this.emit('you_attack', { amount: attackers.length });
       // Declare-attackers step: attack triggers resolve and every player gets priority
       // (at a real table: removal on an attacker, a flash blocker).
@@ -1679,6 +1693,7 @@ function aliasOf(rec) {
   if (/postcombat main phase/.test(t)) a = 'postcombat_main';
   else if (/(first|precombat) main phase/.test(t)) a = 'precombat_main';
   else if (/^(whenever|when) you proliferate$/.test(t.trim())) a = 'proliferated';
+  else if (/put into your graveyard from anywhere/i.test(String((rec.a.trigger.subject && rec.a.trigger.subject.text) || ''))) a = 'to_graveyard';
   else if (/^whenever you attack\b/.test(t.trim()) || /^(?:[a-z ]+ — )?whenever you attack\b/i.test(String(rec.a.text || '').trim())) a = 'you_attack';
   return (rec._alias = a);
 }
