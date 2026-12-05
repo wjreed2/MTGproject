@@ -1262,5 +1262,13 @@ console.log('found by the sixth judge round');
   check('…and allows it with none', g.activatable(w, rec) !== null);
 }
 
+{
+  const { tokenDef } = require('../engine2/sim/game');
+  const tb = table(synth), g = tb.g;
+  const td = tokenDef({ name: 'Rat', types: 'Creature — Rat', colors: ['B'], pt: '1/1', abilities_text: 'This token gets +1/+1 for each other Rat you control.' });
+  const rats = [0, 1, 2].map(() => g.createToken(td));
+  check('a token that "gets +1/+1 for each other Rat you control" grows with the pack', rats.every(r => g.chars(r).power === 3 && g.chars(r).toughness === 3), rats.map(r => g.chars(r).power));
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

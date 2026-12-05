@@ -308,6 +308,9 @@ function tokenAbilities(text) {
   take(/when this (?:token|creature) dies, it deals (\d+) damage to any target\.?/i, m => ({ kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'any', n_targets: 1 } }] }));
   take(/when this (?:token|aura) is put into a graveyard, each opponent loses (\d+) life\.?/i, m => ({ kind: 'triggered', trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'lose_life', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' } }] }));
   take(/(?:enchanted|equipped) creature gets ([+-]\d+)\/([+-]\d+)(?: and has ([a-z ]+?)(?: \{\d+\})?)?\./i, m => ({ kind: 'static', applies_to: { text: 'equipped creature' }, effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'permanent' }] }));
+  // "This token gets +1/+1 for each other Rat you control."
+  take(/this (?:token|creature) gets \+(\d+)\/\+(\d+) for each other ([a-z]+) you control\.?/i, m => ({ kind: 'static', layer: { layer: 7, sublayer: 'c' },
+    effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, n: { kind: 'count', of: { sub: [m[3].charAt(0).toUpperCase() + m[3].slice(1).toLowerCase()], controller: 'you', other: true } }, duration: 'permanent' }] }));
   take(/equip (\{[^}]+\})\.?/i, m => ({ kind: 'activated', cost: { mana: m[1] }, effects: [{ op: 'attach', target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 } }] }));
   take(/this token can'?t block\.?/i, () => null);                                         // read from the text by the blocking rules
   take(/this token'?s power and toughness are each equal to [^.]+\.?/i, () => null);       // starPT

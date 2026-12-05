@@ -459,4 +459,7 @@ What they showed, all fixed:
 
 - Prosper's "whenever you play a card from exile" never fired (lands count too) — 12% to 24%.
 
-Still weak and not yet explained: Vren (about 6%) and Wilhelt (about 7%).
+- Vren's Rat tokens were 1/1 for ever: "this token gets +1/+1 for each other Rat you control" was unread.
+  6% to 27.5% over 240 games.
+
+Still weak: Wilhelt (about 12%).
