@@ -237,7 +237,7 @@ class Game {
     if (c.rules) return c.rules;
     const r = c.rules = { extraLands: 0, landsFromGraveyard: false, landsFromTop: false, tokenMult: 1, tokenExtra: [],
       counterMult: 1, counterAdd: 0, damageMods: [], labman: null, lantern: false, treasureDouble: false,
-      drawMult: 1, drawFirst: [], tokenSets: [], landsUntapped: false, proliferateMult: 1, triggerExtra: [], grantMana: [], grantActivated: [], landUnits: [] };
+      drawMult: 1, drawFirst: [], tokenSets: [], landsUntapped: false, proliferateMult: 1, triggerExtra: [], grantMana: [], grantActivated: [], grantTriggers: [], landUnits: [] };
     for (const obj of this.bf) {
       const d = obj.def;
       for (const rec of d.replacements) {
@@ -268,6 +268,7 @@ class Game {
           else if (k.kind === 'trigger_extra') r.triggerExtra.push(k);
           else if (k.kind === 'land_type') r.landUnits.push(k.unit);
           else if (k.kind === 'grant_mana') r.grantMana.push(Object.assign({ src: obj }, k));
+          else if (k.kind === 'grant_trigger') r.grantTriggers.push(Object.assign({ src: obj }, k));
           else if (k.kind === 'grant_activated') r.grantActivated.push(Object.assign({ src: obj, idx: 'g' + obj.id + ':' + rec.idx }, k));
         }
       }
@@ -311,6 +312,7 @@ class Game {
     const from = obj.zone;
     if (from === to && to !== 'library') return true;
     if (from === 'exile') obj.onAdventure = false;
+    if (to === 'graveyard' && obj.def.isCreature && !obj.isToken) this.gyCreatureKey = this.turnKey;
     // Something taken from another player: when it leaves the battlefield, the card goes to its owner's zone.
     if (obj.stolen && from === 'battlefield' && to !== 'battlefield') {
       const { from: h, card } = obj.stolen;
@@ -475,7 +477,7 @@ class Game {
     // "If an opponent would mill one or more cards, they mill twice that many cards instead." (Bruvac)
     if (this.table) for (const p of this.opps) if (!p.dead && p.game.bf.some(o => /if an opponent would mill one or more cards, they mill twice that many/i.test(o.def.text || ''))) n *= 2;
     for (let i = 0; i < n; i++) { const c = this.you.library[0]; if (!c) return; this.move(c, 'graveyard'); this.emit('mill', { obj: c }); } }
-  sacrifice(obj) { if (obj.zone !== 'battlefield') return false; this.note(`sacrifice ${obj.def.name}`); this.move(obj, 'graveyard'); this.emit('sacrifice', { obj }); return true; }
+  sacrifice(obj) { if (obj.zone !== 'battlefield') return false; if (!this.sacTurn || this.sacTurn.key !== this.turnKey) this.sacTurn = { key: this.turnKey, words: new Set() }; for (const w of obj.def.subLc.concat([...obj.def.types])) this.sacTurn.words.add(w); this.note(`sacrifice ${obj.def.name}`); this.move(obj, 'graveyard'); this.emit('sacrifice', { obj }); return true; }
   destroy(obj) { if (obj.zone !== 'battlefield' || this.hasKw(obj, 'indestructible')) return false; this.move(obj, 'graveyard'); return true; }
   createToken(def, opts) {
     if (this.bf.length >= MAX_PERMANENTS) return null;
@@ -630,6 +632,15 @@ class Game {
             if (x.types.some(t => t === 'permanent' || (t === 'creature' ? evt.obj.def.isCreature : evt.obj.def.types.has(t)))) this.queue.push({ src, rec, evt });
           }
         }
+      }
+    }
+    // Triggers an Equipment, Aura or lord gives a creature in quotation marks: they are the creature's own.
+    if (evt.obj && evt.controller === 'you' && evt.obj.home === this) {
+      const gts = this.rules().grantTriggers;
+      for (const k of gts) {
+        if (k.event !== event || k.src.neutered) continue;
+        const on = k.attached ? (k.src.attachedTo === evt.obj || (event === 'dies' && k.src.lastHost === evt.obj && k.src.lastHostKey === this.turnKey)) : F.matches(this, k.filter, evt.obj, k.src);
+        if (on) this.queue.push({ src: evt.obj, rec: k.rec, evt });
       }
     }
   }
@@ -1043,6 +1054,20 @@ class Game {
     this.flush();
   }
 
+  /** Another player's untap step: "Untap all permanents you control during each other player's untap step" and its narrower kin. */
+  _othersUntap() {
+    for (const src of this.bf) {
+      const t = src.def.text || '';
+      if (!/during each other player'?s untap step/i.test(t) || src.neutered) continue;
+      const m = /untap (all (permanents|artifacts|creatures|lands) you control|this (creature|land|artifact|permanent)|enchanted (land|creature|permanent))/i.exec(t);
+      if (!m) continue;
+      let n = 0;
+      const w = (m[2] || '').toLowerCase();
+      if (w) { for (const o of this.bf) if (o.tapped && (w === 'permanents' || (w === 'artifacts' && o.def.types.has('artifact')) || (w === 'creatures' && this.isCreature(o)) || (w === 'lands' && o.def.isLand))) { o.tapped = false; n++; } }
+      else { const o = /^enchanted/i.test(m[1]) ? src.attachedTo : src; if (o && o.tapped) { o.tapped = false; n++; } }
+      if (n) { this.dirty(); this.note(`${src.def.name}: untap ${n} permanent${n === 1 ? '' : 's'} during another player's untap step`); }
+    }
+  }
   /** One permanent phases out: treated as though it does not exist until this player's next untap step. No leaves- or enters-triggers. */
   phaseOut(o, quiet) {
     if (o.zone !== 'battlefield' || o.home !== this) return false;
@@ -1341,6 +1366,7 @@ class Game {
     this.you.landsPlayed = 0; this.you.spellsThisTurn = 0; this.you.creatureSpellsThisTurn = 0; this.extraCombats = 0;
     this.you.drawnThisTurn = 0; this.diedThisTurn = 0; this.attackedThisTurn = false; this.castNames = new Set();
     this.oppLossTurn = 0; this.tokensThisTurn = 0; this.lifeGainTurn = 0;
+    if (this.table) for (const p of this.opps) if (!p.dead && p.game !== this) p.game._othersUntap();
     for (const o of this.bf) { if (o.frozen) o.frozen = false; else o.tapped = false; o.sick = false; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'next_turn'); }
     this.dirty();
     if (this.shielded) { this.shielded = false; this.note('permanents phase back in'); }
@@ -1451,6 +1477,7 @@ class Game {
       this.dirty();
       this.note(`attack with ${summarise(attackers.map(o => o.def.name))}`);
       this.attackedThisTurn = true;
+      this.attackersTurn = (this.attackersKey === this.turnKey ? this.attackersTurn : 0) + attackers.length; this.attackersKey = this.turnKey;
       for (const o of attackers) this.emit('attack', { obj: o });
       this.emit('you_attack', { amount: attackers.length });
       // Declare-attackers step: attack triggers resolve and every player gets priority

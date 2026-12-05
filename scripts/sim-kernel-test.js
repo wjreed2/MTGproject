@@ -99,8 +99,8 @@ console.log('kernel — conservative when it cannot read something');
   check('a bare "this card" filter matches nothing else', F.matches(g, { or_self: true }, put('Goblin King'), lackey) === false);
   const bc = put('Battle Cry Goblin');
   bc.attacking = true; g.emit('attack', { obj: bc }); g.flush();
-  check('trigger with an unreadable condition is skipped', tokens(g).length === 0);
-  check('…and logged', [...(g.skips.get('Battle Cry Goblin') || [])].some(r => r.startsWith('trigger condition')));
+  check('a trigger whose condition is not met does nothing ("attacked with total power 6 or greater")', tokens(g).length === 0);
+  check('…and a condition that is understood is not logged as skipped', ![...(g.skips.get('Battle Cry Goblin') || [])].some(r => r.startsWith('trigger condition')));
 }
 {
   const { g, put } = table(krenko);
@@ -999,6 +999,112 @@ console.log('a four-player table');
       const n0 = g0.you.library.length, h0 = g0.you.hand.length;
       g0.draw(1); tt.run();
       check('dredge replaces a draw: mill two, the card returns to hand', loam.zone === 'hand' && n0 - g0.you.library.length === 2 && g0.you.hand.length === h0 + 1, [loam.zone, n0 - g0.you.library.length]);
+    }
+  }
+
+  {
+    // Sagas, two-half cards, and the things players do to each other's permanents.
+    const E = require('../engine2/sim/effects');
+    const dude = (name, p, t, mv, extra) => card(name, Object.assign({ mana_cost: '{' + mv + '}', types: T(['Creature'], ['Bear']), pt: { power: String(p), toughness: String(t) } }, extra));
+    const chapter = (at, effects, text) => ({ kind: 'triggered', trigger: { event: 'saga_chapter', controller_scope: 'you', condition: { text: at } }, effects, text });
+    const draw1 = { op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } };
+    const saga = card('Test Saga', { mana_cost: '{1}', types: T(['Enchantment'], ['Saga']), abilities: [chapter('I, II', [draw1], 'I, II — Draw a card.'), chapter('III', [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: bear, target: { who: 'you' } }], 'III — Create a 2/2 Bear.')] }, { ir: null });
+    saga.ir = { layout: 'saga', roles: [], provides: [], faces: [face({ mana_cost: '{1}', types: T(['Enchantment'], ['Saga']), abilities: [chapter('I, II', [draw1], 'I, II — Draw a card.'), chapter('III', [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: bear, target: { who: 'you' } }], 'III — Create a 2/2 Bear.')] })] };
+    const split = { name: 'Test Here // Test There', qty: 1, row: {}, ir: { layout: 'split', roles: [], provides: [], faces: [
+      face({ face_name: 'Test Here', mana_cost: '{U}', types: T(['Instant']), colors: ['U'], abilities: [{ kind: 'static', effects: [draw1], text: 'Draw a card.' }] }),
+      face({ face_name: 'Test There', mana_cost: '{3}{U}', types: T(['Sorcery']), colors: ['U'], abilities: [{ kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 3 }, target: { who: 'you' } }], text: 'Draw three cards.' }] })] } };
+    const adv = { name: 'Test Wanderer', qty: 1, row: {}, ir: { layout: 'adventure', roles: [], provides: [], faces: [
+      face({ face_name: 'Test Wanderer', mana_cost: '{1}{U}', types: T(['Creature'], ['Bear']), colors: ['U'], pt: { power: '2', toughness: '2' } }),
+      face({ face_name: 'Test Detour', mana_cost: '{U}', types: T(['Instant'], ['Adventure']), colors: ['U'], abilities: [{ kind: 'static', effects: [draw1], text: 'Draw a card.' }] })] } };
+    const one = (op, extra, text) => ({ kind: 'static', effects: [Object.assign({ op, target: { who: 'any', object: { types: ['creature'], controller: 'opp' }, n_targets: 1 }, text }, extra)], text });
+    const sp = (name, ab) => card(name, { mana_cost: '{U}', types: T(['Sorcery']), colors: ['U'], abilities: [ab] });
+    const altar = card('Test Altar', { mana_cost: '{1}', types: T(['Artifact']), abilities: [{ kind: 'mana', cost: { sacrifice: { types: ['creature'], text: 'a creature' } }, effects: [{ op: 'add_mana', mana: '{C}{C}', target: { who: 'you' } }], text: 'Sacrifice a creature: Add {C}{C}.' }] });
+    const artist = card('Test Artist', { mana_cost: '{1}{B}', types: T(['Creature'], ['Vampire']), colors: ['B'], pt: { power: '0', toughness: '1' }, abilities: [{ kind: 'triggered', trigger: { event: 'dies', subject: { types: ['creature'], or_self: true }, controller_scope: 'you' }, effects: [{ op: 'lose_life', n: { kind: 'fixed', value: 1 }, target: { who: 'each_opponent' } }], text: 'Whenever this creature or another creature you control dies, each opponent loses 1 life.' }] });
+    const stayer = dude('Test Stayer', 1, 1, 2, { keywords: [{ name: 'Persist', param: null }] });
+    const pacify = card('Test Pacify', { mana_cost: '{1}{U}', types: T(['Enchantment'], ['Aura']), colors: ['U'], keywords: [{ name: 'Enchant', param: 'creature' }], abilities: [{ kind: 'static', applies_to: { text: 'enchanted creature' }, effects: [{ op: 'restriction', text: "Enchanted creature can't attack or block." }], text: "Enchanted creature can't attack or block." }] });
+    const pick = card('Test Pick', { mana_cost: '{1}', types: T(['Artifact'], ['Equipment']), abilities: [{ kind: 'static', applies_to: { text: 'equipped creature' }, effects: [{ op: 'grant_ability', text: 'has "Whenever this creature attacks, draw a card."', sub: [draw1] }], text: 'Equipped creature has "Whenever this creature attacks, draw a card."' }] });
+    const deck8 = Object.assign({}, synth, { cards: synth.cards.concat([saga, split, adv, altar, artist, stayer, pacify, pick, dude('Test Big', 5, 5, 5, {}), dude('Test Small', 2, 2, 2, {}),
+      sp('Test Steal', one('gain_control', {}, 'Gain control of target creature.')), sp('Test Threaten', one('gain_control', { duration: 'eot' }, 'Gain control of target creature until end of turn. Untap it. It gains haste.')),
+      sp('Test Fight', { kind: 'static', effects: [{ op: 'fight', target: { who: 'any', object: { types: ['creature'], controller: 'opp' }, n_targets: 1 }, text: "Target creature you control fights target creature you don't control." }], text: "Target creature you control fights target creature you don't control." }),
+      sp('Test Frost', one('tap', {}, "Tap target creature. It doesn't untap during its controller's next untap step.")),
+      sp('Test Crypt', { kind: 'static', effects: [{ op: 'exile', zone_from: 'graveyard', target: { who: 'target_player', object: { all: true } }, text: "Exile target player's graveyard." }], text: "Exile target player's graveyard." }),
+      sp('Test Blink Out', one('phase_out', {}, 'Target creature an opponent controls phases out.'))]) });
+    const fresh = () => { const tt = new Table([0, 1, 2, 3].map(i => ({ deck: sim.loadDeck(deck8), name: 'P' + (i + 1), pilot: sim.makePilot({}) })), { rng: sim.mulberry32(5), trace: true }); for (const x of tt.games) { x.turn = 3; x.turnSeq = 3; x.turnKey = 'y3'; x.phase = 'main1'; } tt.active = tt.games[0]; return tt; };
+    const lib = (x, name) => x.you.library.find(c => c.def.name === name);
+    const out = (x, name) => { const o = lib(x, name); x.move(o, 'battlefield'); o.sick = false; return o; };
+    const fire = (g, name, tt) => { const c = lib(g, name); const ctx = { src: c, spell: true, abilityText: c.def.statics[0].a.text }; E.announce(g, c.def.statics[0].a.effects, ctx); const r = E.run(g, c.def.statics[0].a.effects, ctx); tt.run(); return r; };
+    {
+      const tt = fresh(), g0 = tt.games[0];
+      const h0 = g0.you.hand.length, sg = out(g0, 'Test Saga'); tt.run();
+      check('a Saga gets a lore counter as it enters and chapter I happens', sg.counters.lore === 1 && g0.you.hand.length === h0 + 1, [sg.counters, g0.you.hand.length - h0]);
+      g0._lore(sg); tt.run(); g0._lore(sg); tt.run();
+      check('chapters II and III follow, one a turn', g0.you.hand.length === h0 + 2 && tokens(g0).length === 1, [g0.you.hand.length - h0, tokens(g0).length]);
+      for (const fn of g0.endStep.splice(0)) fn(); tt.run();
+      check('…and the Saga is sacrificed after its last chapter', sg.zone === 'graveyard', sg.zone);
+    }
+    {
+      const tt = fresh(), g0 = tt.games[0];
+      const sc = lib(g0, 'Test Here // Test There'), ad = lib(g0, 'Test Wanderer');
+      check('a split card carries its second half, an adventurer its adventure', !!sc.def.backDef && sc.def.backDef.name === 'Test There' && !!ad.def.backDef && ad.def.backDef.name === 'Test Detour', [sc.def.backDef && sc.def.backDef.name, ad.def.backDef && ad.def.backDef.name]);
+      for (let i = 0; i < 4; i++) out(g0, 'Island');
+      g0.move(sc, 'hand'); g0.move(ad, 'hand'); tt.run();
+      const h0 = g0.you.hand.length;
+      g0.cast(sc, g0.castable(sc, 'back')); tt.run();
+      check('the second half of a split card can be cast instead', g0.you.hand.length === h0 - 1 + 3 && sc.zone === 'graveyard' && sc.def.name === 'Test Here // Test There', [g0.you.hand.length - h0, sc.zone, sc.def.name]);
+      for (const o of g0.bf) o.tapped = false; g0.dirty();
+      g0.cast(ad, g0.castable(ad, 'back')); tt.run();
+      check('an adventure resolves and the card waits in exile', ad.zone === 'exile' && ad.onAdventure === true, [ad.zone, ad.onAdventure]);
+      g0.cast(ad, g0.castable(ad, 'hand')); tt.run();
+      check('…from where its creature half is cast', ad.zone === 'battlefield' && !ad.onAdventure, ad.zone);
+    }
+    {
+      const tt = fresh(), gg = tt.games, g0 = gg[0];
+      const big = out(gg[1], 'Test Big'); tt.run();
+      check('"gain control of target creature" takes an opponent\'s creature', fire(g0, 'Test Steal', tt) === true && !gg[1].bf.includes(big) && g0.bf.some(o => o.def.name === 'Test Big' && o.stolen), [gg[1].bf.length, g0.bf.map(o => o.def.name)]);
+      const mineNow = g0.bf.find(o => o.def.name === 'Test Big'); g0.destroy(mineNow); tt.run();
+      check('…and when it dies it goes to its owner\'s graveyard', big.zone === 'graveyard' && gg[1].you.graveyard.includes(big) && !g0.you.graveyard.some(o => o.def.name === 'Test Big'), big.zone);
+      const small = out(gg[2], 'Test Small'); tt.run();
+      fire(g0, 'Test Threaten', tt);
+      const lent = g0.bf.find(o => o.def.name === 'Test Small');
+      check('a "until end of turn" steal arrives untapped and able to attack', !!lent && !lent.sick && !lent.tapped);
+      for (const fn of g0.endStep.splice(0)) fn(); tt.run();
+      check('…and goes back at end of turn', gg[2].bf.includes(small) && !g0.bf.some(o => o.def.name === 'Test Small'));
+    }
+    {
+      const tt = fresh(), gg = tt.games, g0 = gg[0];
+      out(g0, 'Test Big'); const sm = out(gg[1], 'Test Small'); const sm2 = out(gg[2], 'Test Small'); tt.run();
+      fire(g0, 'Test Fight', tt);
+      const b3 = out(gg[3], 'Test Big'); tt.run();
+      check('a fight kills the smaller creature', [sm, sm2].some(o => o.zone === 'graveyard') && g0.bf.some(o => o.def.name === 'Test Big'), [sm.zone, sm2.zone]);
+      fire(g0, 'Test Frost', tt);
+      const frozen = [sm, sm2, b3].find(o => o.zone === 'battlefield' && o.tapped);
+      check('tap-down taps an opponent\'s creature', !!frozen && frozen.frozen === true);
+      const gy = gg[1].you.graveyard.length + gg[2].you.graveyard.length;
+      fire(g0, 'Test Crypt', tt);
+      check('graveyard hate empties an opponent\'s graveyard', gy > 0 && gg[1].you.graveyard.length + gg[2].you.graveyard.length < gy, [gy, gg[1].you.graveyard.length, gg[2].you.graveyard.length]);
+      fire(g0, 'Test Blink Out', tt);
+      const gone = [sm, sm2, b3].find(o => o.zone === 'phased');
+      check('phasing out an opponent\'s creature removes it without it leaving play', !!gone && !gone.home.bf.includes(gone) && gone.home.phased.includes(gone), [sm.zone, sm2.zone, b3.zone]);
+      for (const x of gg) if (x.phased) x.phased.splice(0).forEach(o => { o.zone = 'battlefield'; x.you.battlefield.push(o); x.dirty(); });
+      const au = lib(g0, 'Test Pacify'); for (let i = 0; i < 2; i++) out(g0, 'Island'); g0.move(au, 'hand'); tt.run();
+      g0.cast(au, g0.castable(au, 'hand')); tt.run();
+      check('a removal Aura goes on an opponent\'s creature, which can no longer block', au.zone === 'battlefield' && !!au.pacifies && au.pacifies.pacified === au && !tt.canBlock(au.pacifies.home, au.pacifies, g0, g0.bf.find(o => g0.isCreature(o))), [au.zone, !!au.pacifies]);
+      const host = au.pacifies; g0.destroy(au); tt.run();
+      check('…until the Aura leaves', !host.pacified);
+    }
+    {
+      const tt = fresh(), g0 = tt.games[0];
+      out(g0, 'Test Altar'); out(g0, 'Test Artist'); const st = out(g0, 'Test Stayer'); tt.run();
+      const lifeBefore = g0.opps.reduce((n, p) => n + p.life, 0);
+      g0.phase = 'main2'; g0.pilot.mainPhase(g0); tt.run();
+      check('a sacrifice outlet is fed a creature that comes back, and deaths are paid for', g0.log.some(l => /Test Altar, sacrificing Test Stayer/.test(l.text)) && g0.opps.reduce((n, p) => n + p.life, 0) <= lifeBefore - 6, [lifeBefore - g0.opps.reduce((n, p) => n + p.life, 0)]);
+      check('…and it stops when the creature no longer returns (persist once)', st.zone === 'graveyard' || (st.counters || {})['-1/-1'] > 0, [st.zone, st.counters]);
+    }
+    {
+      const tt = fresh(), g0 = tt.games[0];
+      const b = out(g0, 'Test Big'), px = out(g0, 'Test Pick'); px.attachedTo = b; g0.dirty(); tt.run();
+      const h0 = g0.you.hand.length; b.attacking = true; g0.emit('attack', { obj: b }); g0.flush(); tt.run();
+      check('a trigger an Equipment grants in quotation marks belongs to the creature and fires', g0.you.hand.length === h0 + 1, g0.you.hand.length - h0);
     }
   }
 

@@ -102,6 +102,18 @@ function classifyStatic(rec, e) {
       if (words.every(w => ['artifact', 'creature', 'land', 'enchantment', 'permanent', 'planeswalker'].includes(w))) return { kind: 'trigger_extra', types: words };
       return null;
     }
+    // A granted trigger: 'has "Whenever this creature attacks, create a Treasure token."'
+    {
+      const q = /(?:^|")\s*(?:has |have |gains? )?"?when(?:ever)? (?:this creature|this permanent|it) (attacks|dies|deals combat damage to a player(?: or planeswalker)?|deals damage to a player|enters|blocks)\b/.exec(lc(e.text) || '');
+      if (q && e.sub && e.sub.length) {
+        const attached = /^(enchanted|equipped) /.test(text.trim()) || /\b(enchanted|equipped) (creature|land|permanent|artifact)\b/.test(lc(f.text));
+        const filter = attached ? null : (Object.keys(f).length ? f : null);
+        if (attached || filter) {
+          const event = /^attacks/.test(q[1]) ? 'attack' : /^dies/.test(q[1]) ? 'dies' : /^deals/.test(q[1]) ? 'deal_combat_damage' : /^enters/.test(q[1]) ? 'etb' : 'block';
+          return { kind: 'grant_trigger', filter, attached, event, rec: { granted: true, idx: 'gt', a: { trigger: { event, subject: { or_self: true }, controller_scope: 'you' }, effects: e.sub, text: e.text || a.text } } };
+        }
+      }
+    }
     // Granted abilities: 'have "{T}: Add {G}."' / 'have "{T}: Target player mills X cards…"'
     m = /"?((?:\{[^}]+\}(?:, )?)+)(, sacrifice this (?:artifact|token|creature|permanent))?: ([^"]+?)\.?"?\s*$/.exec(lc(e.text) || lc(a.text));
     if (m) {
