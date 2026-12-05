@@ -63,6 +63,7 @@ function makePilot(options) {
       const phantomList = def.statics.some(rec => (rec.a.effects || []).some(effects.isPhantom));
       for (const rec of def.statics) v += effects.estimate(g, rec.a.effects, { phantomList });
       if (v < -10) p.sweeper = true;
+      else if (ex('sweep3') && g.table && sweepShape(def)) p.sweeper = true;                // All Is Dust, a mass -X/-X
       // A spell that must target something only an opponent could own has no legal target.
       else if (phantomList) { p.needsOpposingTarget = true; v = 0; }
       p.draws = def.statics.some(rec => (rec.a.effects || []).some(e => e.op === 'draw' || e.op === 'mill'));
@@ -290,23 +291,31 @@ function makePilot(options) {
     return v;
   }
   const boardPower = game => game.bf.reduce((n, o) => n + (game.isCreature(o) ? Math.max(0, game.chars(o).power) : 0), 0);
+  const sweepShape = d => spellEffects(d).some(x => (/^(destroy|exile|sacrifice_forced)$/.test(x.op) || (x.op === 'pump' && ((x.pump && x.pump.t <= -2 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || ''))))) && x.target && x.target.object && x.target.object.all
+    && x.target.object.controller !== 'you' && x.target.object.controller !== 'opp' && (x.target.object.types || []).some(t => /creature|permanent/i.test(t)));
   // Power a sweeper removes from our board and from the opponents', reading its filter and (for damage) its size.
   function sweepToll(g, d) {
-    const e = spellEffects(d).find(x => /^(destroy|exile|damage|bounce|tuck|sacrifice_forced)$/.test(x.op) && x.target && x.target.object && x.target.object.all && x.target.object.controller !== 'opp');
+    // A spell's own effects, or (Massacre Wurm) what a permanent does as it enters.
+    const effs = d.isPermanent ? d.triggers.filter(r => r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !(r.a.trigger.subject.types || []).length).flatMap(r => r.a.effects || []) : spellEffects(d);
+    const shrink = x => x.op === 'pump' && ((x.pump && x.pump.t < 0 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || '')));
+    const e = effs.find(x => (/^(destroy|exile|damage|bounce|tuck|sacrifice_forced)$/.test(x.op) || shrink(x)) && x.target && x.target.object && x.target.object.all && x.target.object.controller !== 'you' && (!x.target.object.types || !x.target.object.types.length || x.target.object.types.some(t => /creature|permanent/i.test(t))) && (d.isPermanent || x.target.object.controller !== 'opp'));
     if (!e) return null;
+    const oneSided = e.target.object.controller === 'opp';
     const f = Object.assign({}, e.target.object, { all: null, controller: null, zone: null });
     let n = null;
     if (e.op === 'damage') { try { n = F.quantity(g, e.n, {}, null); } catch (_) { n = null; } }
+    if (shrink(e)) { let k = null; if (e.n && e.n.kind !== 'x') { try { k = F.quantity(g, e.n, {}, null); } catch (_) { k = null; } } n = e.pump ? -e.pump.t * (e.n ? (k == null ? 1 : k) : 1) : (e.n && e.n.kind === 'x' ? null : k); }
     const dies = (game, o) => {
       if (!game.isCreature(o)) return false;
       let hit; try { hit = F.matches(game, f, o, null); } catch (_) { hit = true; }
       if (!hit) return false;
       const c = game.chars(o);
       if (e.op === 'destroy' && c.keywords.has('indestructible')) return false;
-      return e.op !== 'damage' || n == null || !Number.isFinite(n) || c.toughness - (o.damage || 0) <= n;
+      return (e.op !== 'damage' && !shrink(e)) || n == null || !Number.isFinite(n) || c.toughness - (o.damage || 0) <= n;
     };
-    const lost = game => game.bf.reduce((t, o) => t + (dies(game, o) ? Math.max(0, game.chars(o).power) : 0), 0);
-    return { mine: lost(g), theirs: g.opps.filter(x => !x.dead).reduce((t, x) => t + lost(x.game), 0) };
+    // A body counts for more than its power: a dozen 1/1 Goblins is a board worth sweeping.
+    const lost = game => game.bf.reduce((t, o) => t + (dies(game, o) ? Math.max(0, game.chars(o).power) + (ex('sweep3') ? 2 : 0) : 0), 0);
+    return { mine: oneSided ? 0 : lost(g), theirs: g.opps.filter(x => !x.dead).reduce((t, x) => t + lost(x.game), 0) };
   }
   // Would this spell's opposing-target effects find something worth a card?
   function enemyTargetValue(g, def) {
@@ -366,13 +375,22 @@ function makePilot(options) {
       // enchanted, everything with toughness 3 or less) costs us little and is cast much sooner.
       const toll = ex('sweep') ? sweepToll(g, d) : null;
       const mine = toll ? toll.mine : boardPower(g), theirs = toll ? toll.theirs : g.opps.filter(x => !x.dead).reduce((n, x) => n + boardPower(x.game), 0);
-      if (theirs >= 2 * mine + P.sweep) return 60;
+      // Cast ahead of everything else this turn: the creatures come down after the board is clear, not before.
+      const now = ex('sweep3') ? 99 : 60;
+      if (theirs >= 2 * mine + P.sweep) return now;
+      // Under the gun: an opponent's board can take most of our life and the sweep costs them clearly more than us.
+      if (ex('sweep2') && theirs >= mine + 8 && g.opps.some(x => !x.dead && boardPower(x.game) * 5 >= g.you.life * 3)) return now - 2;
       // Or to stay alive: one opponent's board kills us through our blockers next turn.
       if (ex('sweep')) {
         const walls = g.bf.filter(o => g.isCreature(o)).length;
         for (const x of g.opps) { if (x.dead) continue; const ps = x.game.bf.filter(o => x.game.isCreature(o)).map(o => Math.max(0, x.game.chars(o).power)).sort((a, b) => b - a); if (ps.length > walls + 1 && ps.slice(walls).reduce((n, v) => n + v, 0) >= g.you.life && boardPower(x.game) > mine) return 80; }
       }
       return -1;
+    }
+    if (ex('sweep3') && g.table && d.isPermanent && d.triggers.length) {
+      // A creature that sweeps as it enters (Massacre Wurm): right now when it would take a real bite out of the table.
+      const toll = sweepToll(g, d);
+      if (toll && toll.theirs >= 2 * toll.mine + 9) return 97;
     }
     if (g.table && (counterEffect(d) || protection(d) || phasesAll(d))) return -1;               // held for an opponent's turn
     // A pump spell with a "copy it for each other creature" host out (Zada): cast it on the host before combat.
@@ -507,7 +525,17 @@ function makePilot(options) {
       if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) return;
       out.push({ obj, info, pr });
     };
-    for (const o of g.you.hand) if (!o.def.isLand) add(o, 'hand');
+    const overloads = o => ex('overload') && g.table && o.def.alternative.some(a => a.name === 'overload');
+    for (const o of g.you.hand) if (!o.def.isLand && !overloads(o)) add(o, 'hand');
+    // Overload (Cyclonic Rift): the one-sided sweep when it is affordable and the table has boards worth clearing;
+    // the single-target mode only while that is still far off.
+    for (const o of g.you.hand) {
+      if (!overloads(o)) continue;
+      const info = g.castable(o, 'overload');
+      const theirs = g.opps.filter(x => !x.dead).reduce((n, x) => n + x.game.bf.filter(q => !q.def.isLand).reduce((m, q) => m + 2 + (x.game.isCreature(q) ? Math.max(0, x.game.chars(q).power) : 0), 0), 0);
+      if (info) { if (theirs >= 24 && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr: 99 }); }
+      else if (landsInPlay(g) < 5) add(o, 'hand');
+    }
     // Alternative costs, when the card cannot be cast the ordinary way right now: evoke for the enters-effect,
     // dash and blitz for a hasty attack, spectacle when it applies, suspend for later.
     for (const o of g.you.hand) {
@@ -912,6 +940,7 @@ function makePilot(options) {
             .sort((x, y) => y.pr - x.pr)[0];
           if (first) pick = first;
         }
+        if (process.env.DEBUG_CMD && g.commander && g.commander.zone === 'command' && pick.obj !== g.commander && casts.some(c => c.obj === g.commander)) g.note(`    [cmd-skip] ${pick.obj.def.name} (pr ${Math.round(pick.pr)}, mv ${pick.obj.def.mv}) over commander (pr ${Math.round(casts.find(c => c.obj === g.commander).pr)}) avail ${g.available()}`);
         if (pick.mark) pick.mark();
         g.cast(pick.obj, pick.info);
         continue;
@@ -940,6 +969,8 @@ function makePilot(options) {
       if (cyc) { g.cycle(cyc.obj, cyc.cost, cyc.plan); continue; }
       break;
     }
+    if (process.env.DEBUG_CMD && g.you.landsPlayed < g.landPlays() && g.you.hand.some(o => o.def.isLand)) g.note(`    [land-idle] ${g.you.landsPlayed}/${g.landPlays()} played, holding ${g.you.hand.filter(o => o.def.isLand).map(o => o.def.name).join(', ')} (${g.phase})`);
+    if (process.env.DEBUG_CMD && g.commander && g.commander.zone === 'command') { const info = g.castable(g.commander, 'command'); if (info) g.note(`    [cmd-idle] ${g.commander.def.name} castable for ${info.cost.generic + info.cost.pips.length}, priority ${priority(g, g.commander)}, avail ${g.available()}, phase ${g.phase}`); }
     comboWatch(g);
   }
 

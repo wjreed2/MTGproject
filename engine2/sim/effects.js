@@ -600,6 +600,34 @@ const OPS = {
     let p, t;
     if (e.pump) { let k = 1; if (e.n) { k = F.quantity(g, e.n, ctx, 1); if (k == null || !Number.isFinite(k)) return skip(g, ctx, 'pump amount: ' + ((e.n && e.n.formula) || e.text || '')); } p = e.pump.p * k; t = e.pump.t * k; }
     else { const x = F.quantity(g, e.n, ctx, null); if (x == null || !Number.isFinite(x)) return skip(g, ctx, 'pump amount: ' + ((e.n && e.n.formula) || e.text || '')); p = t = x; }
+    // A shrink ("gets -2/-2", "-X/-X"): it is aimed at the creatures it would hurt, opponents' included.
+    const minusX = !e.pump && /-X\/-X/i.test(e.text || '');
+    if (minusX) { p = -Math.abs(p); t = -Math.abs(t); }
+    if (g.table && t < 0 && p <= 0) {
+      const f = (e.target && e.target.object) || {}, any = Object.assign({}, f, { controller: null, all: null });
+      const hit = o => (o.home || g).isCreature(o) && F.matches(g, any, o, ctx.src);
+      const put = o => (o.home || g).addMod(o, { p, t, until: untilOf(e) });
+      if (f.all) {
+        if (ctx.announcing) return false;
+        // "Creatures defending player controls" / "target opponent controls": that one player's.
+        const one = (e.target.who === 'target_opponent' || /defending player|target (opponent|player) controls/i.test((e.text || '') + ' ' + (ctx.abilityText || ''))) ? ((ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp) || g.targetOpp()) : null;
+        const victims = (f.controller === 'opp' ? [] : g.bf.filter(hit)).concat(f.controller === 'you' ? [] : g.foreignBf().filter(o => hit(o) && (!one || o.home === one.game)));
+        victims.forEach(put);
+        if (victims.length) g.note(`    ${victims.length} creature${victims.length > 1 ? 's' : ''} get ${p}/${t}`);
+        g.sba(); g.table.settle();
+        return victims.length > 0;
+      }
+      if (f.controller !== 'you' && ((e.target && e.target.n_targets) || /\btarget creature\b/i.test(e.text || ctx.abilityText || ''))) {
+        const picks = chosen(g, e, ctx, () => {
+          const cands = g.foreignBf().filter(o => hit(o) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud'));
+          const dies = cands.filter(o => o.home.chars(o).toughness - (o.damage || 0) + t <= 0);
+          return g.pilot.chooseEnemyTargets(g, dies.length ? dies : cands, 1, 'destroy');
+        });
+        for (const o of picks) { put(o); g.note(`    ${o.home.name}'s ${o.def.name} gets ${p}/${t}`); }
+        if (picks.length) { g.sba(); g.table.settle(); }
+        return picks.length > 0;
+      }
+    }
     const targets = ownTargets(g, e, ctx);
     for (const o of targets) g.addMod(o, { p, t, until: untilOf(e) });
     return targets.length > 0;
@@ -692,8 +720,8 @@ const OPS = {
     const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null, all: null });
     // No structured filter on the effect: read what is being searched for off the text ("a basic land card").
     if (!f.text && !Object.keys(f).some(k => f[k] != null && !(Array.isArray(f[k]) && !f[k].length))) {
-      const m = /\blibrary for (?:a|an|one|two|three|x|up to \w+) (.+?) cards?\b/i.exec(e.text || '');
-      if (m) f.text = m[1];
+      const m = /\blibrary for (?:a|an|one|two|three|x|up to \w+) (.+?) cards?\b( with (?:mana value|power|toughness) [^,.]*?(?: or (?:greater|less))?(?=[,.]| and | then |$))?/i.exec(e.text || '');
+      if (m) f.text = m[1] + (m[2] || '');
     }
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null) return skip(g, ctx, 'search amount: ' + ((e.n && e.n.formula) || ''));
@@ -974,6 +1002,10 @@ function removal(g, e, ctx, act) {
   if (f.all) {                                                              // a sweeper hits your own board too
     if (ctx.announcing) return false;
     const victims = (theirsOnly ? [] : g.bf.slice()).concat(T && f.controller !== 'you' ? g.foreignBf() : []).filter(o => F.matches(g, theirsOnly || f.controller === 'you' ? anyone : anyone, o, ctx.src));
+    if (victims.length) {
+      const per = new Map(); for (const o of victims) { const h = (o.home || g).name; per.set(h, (per.get(h) || 0) + 1); }
+      g.note(`    ${e.op} all: ${victims.length} permanent${victims.length > 1 ? 's' : ''} (${[...per].map(([k, v]) => k + ' ' + v).join(', ')})${victims.some(o => o.def.isLand) ? ', lands included' : ''}`);
+    }
     for (const o of victims) act(o, g.ownerOf(o));
     g.sba(); if (T) T.settle();
     return victims.length > 0;
@@ -1076,13 +1108,17 @@ function fromGraveyard(g, e, ctx, to) {
 const FOLLOW_OPS = new Set(['create_token', 'gain_life', 'draw', 'search_library', 'lose_life']);
 // "…you may pay {1} and 3 life. If you do, …" in a triggered or activated ability.
 const MAY_PAY = /\b(?:you|its controller|that creature'?s controller) may pay ((?:\{[^}]+\})+)?(?: and )?(?:(\d+) life)?\.\s*(?:if|when) (?:you|they) do\b/i;
-function mayPay(g, ctx) {
+function mayPay(g, ctx, list) {
   if (ctx.spell || !ctx.abilityText) return null;
   const m = MAY_PAY.exec(ctx.abilityText);
   if (!m || (!m[1] && !m[2])) return null;
   const out = { at: m.index, paid: false };
   const cost = m[1] ? parseCost(m[1].toUpperCase()) : null, life = +m[2] || 0;
   if (cost && cost.x) return out;
+  // Paying to untap a mana source is only worth it when the mana it makes exceeds the price (Mana Vault's {4} is not).
+  if (cost && ctx.src && (list || []).every(e => e.op !== 'untap' || (e.target && e.target.object && e.target.object.or_self))
+      && (list || []).some(e => e.op === 'untap') && (list || []).filter(e => e.op !== 'untap').length === 0
+      && (ctx.src.def.manaAbilities || []).length && cost.mv >= 3) return out;
   const plan = cost ? g.planPay(cost) : null;
   if ((cost && !plan) || (life && g.you.life <= life + 10)) return out;
   if (plan) g.pay(plan);
@@ -1109,7 +1145,7 @@ function run(g, list, ctx) {
     // "…create a 1/1 Insect. If you control six or more lands, create a copy instead": the second replaces the first.
     { const nx = ctx.next; if (nx && nx.condition && /\binstead\b/i.test((nx.text || '') + ' ' + (nx.condition.text || '')) && !/^otherwise/i.test(String(nx.condition.text || '').trim()) && F.condition(g, nx.condition, ctx) === true) { ctx.prevDid = false; continue; } }
     // "You may pay {3}. If you do, …": pay it or go without what follows.
-    if (ctx.mayPay === undefined) ctx.mayPay = mayPay(g, ctx);
+    if (ctx.mayPay === undefined) ctx.mayPay = mayPay(g, ctx, list);
     if (ctx.mayPay && ctx.mayPay.paid === false && afterMayPay(e, ctx)) { ctx.prevDid = false; continue; }
     // A tax an opponent may pay to stop this: let them decide.
     const tax = oppTax(g, e, ctx);

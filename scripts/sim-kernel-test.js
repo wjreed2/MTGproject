@@ -1202,6 +1202,9 @@ console.log('Monte Carlo — determinism and sanity bands');
   const ret = [{ op: 'reanimate', target: { who: 'you', object: { types: ['creature'], zone: 'graveyard' }, n_targets: 1 }, text: 'Return target creature card from your graveyard to the battlefield.' }];
   check('a reanimation effect with an empty graveyard is not ready', E.graveyardReady(g, ret, {}) === false);
   check('…but an effect list with other value is', E.graveyardReady(g, ret.concat([{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }]), {}) === true);
+  const FQ = require('../engine2/sim/filter');
+  const gy = { you: { graveyard: [{ def: { types: new Set(['creature']) } }, { def: { types: new Set(['creature']) } }, { def: { types: new Set(['instant']) } }], hand: [] } };
+  check('"card types among cards in your graveyard" counts types, not cards', FQ.quantity(gy, { kind: 'variable', formula: 'the number of card types among cards in your graveyard' }, {}, null) === 2);
 }
 
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);

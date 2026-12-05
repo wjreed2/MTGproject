@@ -21,7 +21,9 @@ const START_LIFE = 40, OPPONENTS = 3, MAX_HAND = 7;
 const KEYWORD_COUNTERS = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'trample', 'vigilance']);
 const MAX_MANA_PER_SOURCE = 60, MAX_COUNTERS = 1e9;
 const PERMANENT_TYPE_SET = new Set(['artifact', 'creature', 'enchantment', 'planeswalker', 'battle']);
-const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle']);
+const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'overload']);
+// Overload: every "target" becomes "each".
+const overloaded = effs => (effs || []).map(e => e.target && e.target.object && e.target.n_targets ? Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: null, up_to: false, object: Object.assign({}, e.target.object, { all: true }) }) }) : e);
 const MAX_PERMANENTS = 1000, MAX_TRIGGERING_COPIES = 64, MAX_TRIGGERS_PER_FLUSH = 20000;
 const STATIC_OPS = new Set(['pump', 'grant_keyword', 'set_pt', 'cost_reduction']);
 // Static ops that cannot change a goldfish result (they only constrain or inform).
@@ -942,9 +944,16 @@ class Game {
       else if (ac.kind === 'pay_life') this.loseLife(n);
     }
     if (info.mode === 'command') { this.you.commanderCasts++; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
-    this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.mode === 'free' ? ' without paying its mana cost' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
+    this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.mode === 'free' ? ' without paying its mana cost' : info.mode === 'overload' ? ' with overload' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++;
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
+    // "As an additional cost, pay X life" (Toxic Deluge): enough to kill the largest creature an opponent has, while keeping a cushion.
+    if (!info.x && this.table && /additional cost[^.]*pay x life/i.test(d.text || '')) {
+      const ts = this.foreignBf().filter(o => o.home.isCreature(o)).map(o => o.home.chars(o).toughness - (o.damage || 0)).sort((a, b) => b - a);
+      const cap = Math.max(0, this.you.life - 8);
+      const x = Math.min(cap, ts.find(t => t <= cap) || 0);
+      if (x > 0) { info.x = x; this.loseLife(x); this.note(`    pays ${x} life (X=${x})`); }
+    }
     obj.manaSpent = info.cost ? info.cost.generic + info.cost.pips.length : 0; obj.paidX = info.x || 0;
     obj.castX = info.x && info.cost && d.cost.x ? info.x * d.cost.x : 0;      // a spell's X counts toward its mana value on the stack
     this.move(obj, 'stack');
@@ -953,7 +962,7 @@ class Game {
     let pre = null;
     if (this.table) {
       pre = { src: obj, x: info.x, spell: true, want: (opts && opts.target) || null, aim: (opts && opts.aim) || null };
-      if (!d.isPermanent) { this.wantTarget = pre.want; for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); this.wantTarget = null; }
+      if (!d.isPermanent && info.mode !== 'overload') { this.wantTarget = pre.want; for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); this.wantTarget = null; }
       this.casting = { obj, ctx: pre };
     }
     this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom });
@@ -998,9 +1007,10 @@ class Game {
     } else {
       // Storm: once more for each spell cast before it this turn.
       const times = d.keywords.has('storm') ? this.you.spellsThisTurn : 1;
-      const fizzled = effects.fizzles(this, ctx);
+      const over = info.mode === 'overload';
+      const fizzled = !over && effects.fizzles(this, ctx);
       if (fizzled) this.note(`    ${d.name} fizzles (no legal target)`);
-      else for (let i = 0; i < times && !this.over; i++) for (const rec of d.statics) effects.run(this, rec.a.effects, i ? { src: obj, x: info.x, spell: true } : ctx);
+      else for (let i = 0; i < times && !this.over; i++) for (const rec of d.statics) effects.run(this, over ? overloaded(rec.a.effects) : rec.a.effects, i ? { src: obj, x: info.x, spell: true } : ctx);
       if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
       // An adventure that resolved: the card waits in exile, and its creature half may be cast from there.
       if (info.mode === 'back' && obj.def.layout === 'adventure' && obj.zone === 'stack' && !fizzled) { this.note(`    ${obj.def.name} goes on an adventure (castable from exile)`); this.move(obj, 'exile'); obj.onAdventure = true; }

@@ -280,6 +280,7 @@ function quantity(g, n, ctx, dflt) {
   const f = lc(n.formula);
   const src = ctx && ctx.src;
   if (/cards? in your hand/.test(f)) return g.you.hand.length;
+  if (/card types among cards in your graveyard/.test(f)) return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size;
   if (/cards? in your graveyard/.test(f)) return g.you.graveyard.length;
   { // "…the number of [creature] cards in your opponents' graveyards": real graveyards at a table.
     const om = /(?:number of )?(creature |land |instant and sorcery |)cards? in (?:your |all )?opponents'? graveyards?/.exec(f);
