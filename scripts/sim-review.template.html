@@ -149,6 +149,12 @@ details summary { cursor: pointer; font-weight: 500; }
     </div>
   </section>
 
+  <section class="panel" id="learnpanel" hidden>
+    <h2>What each pilot learned</h2>
+    <p class="note" id="learnnote"></p>
+    <div class="scroll"><table id="learn"></table></div>
+  </section>
+
   <section class="panel">
     <h2>What the simulator skipped</h2>
     <p class="note">Card text the simulator could not play is skipped, never guessed. A deck that leans on skipped cards is under-rated here.</p>
@@ -328,6 +334,34 @@ details summary { cursor: pointer; font-weight: 500; }
     mark(); show(pinned); e.preventDefault();
     var r = hits[pinned]; if (r && r.scrollIntoView) r.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
+
+  // ── learned pilot settings ─────────────────────────────────────────────────
+  if (D.learning) {
+    var WORDS = {
+      lead: function (v, d) { return v > d ? 'focuses attacks on the most dangerous player' : 'spreads attacks instead of focusing the leader'; },
+      guard: function (v, d) { return v === 0 ? 'never holds blockers back' : v > d ? 'keeps extra blockers home' : 'holds fewer blockers back'; },
+      trade: function (v, d) { return v < d ? 'attacks into even trades' : 'avoids attacking into trades'; },
+      combo: function (v, d) { return v > d ? 'digs harder for combo pieces' : 'plays combo pieces as ordinary cards'; },
+      removal: function (v, d) { return v > d ? 'saves removal for bigger targets' : 'uses removal more freely'; },
+      sweep: function (v, d) { return v < d ? 'sweeps the board sooner' : 'sweeps only when far behind'; },
+      reserve: function (v) { return v ? 'holds mana up for responses' : 'taps out instead of holding mana up'; },
+      mull: function (v, d) { return v > d ? 'mulligans more aggressively' : 'keeps looser opening hands'; },
+      commander: function (v, d) { return v < d ? 'develops mana and board before the commander' : 'casts the commander first'; },
+      ramp: function (v) { return v < 0 ? 'plays threats before ramp' : 'ramps first'; },
+      chump: function (v, d) { return v === 0 ? 'chump-blocks only when it would die' : v > d ? 'chump-blocks earlier' : 'chump-blocks later'; },
+      blockTrade: function (v, d) { return v < d ? 'trades blockers more readily' : 'blocks only for clearly good trades' }
+    };
+    var L = D.learning, changed = L.decks.filter(function (r) { return r.kept; });
+    $('learnpanel').hidden = false;
+    $('learnnote').textContent = 'Each deck played thousands of pods against the others, changing one judgment call at a time and keeping a change only when it won more on two separate sets of games. The last column is from a third set nothing was chosen on. ' + changed.length + ' of ' + L.decks.length + ' decks kept a change; the rest play the defaults.';
+    $('learn').innerHTML = '<thead><tr><th>Deck</th><th>What it learned</th><th class="r">Default</th><th class="r">Learned</th><th class="r">Change</th></tr></thead><tbody>' +
+      L.decks.slice().sort(function (a, b) { return (b.holdout.learned - b.holdout.default) - (a.holdout.learned - a.holdout.default); }).map(function (r) {
+        var ks = Object.keys(r.kept ? r.params : {});
+        var what = ks.length ? ks.map(function (k) { return WORDS[k] ? WORDS[k](r.params[k], L.defaults[k]) : k; }).join('; ') : (Object.keys(r.tried || {}).length ? 'nothing that held up on fresh games' : 'nothing beat the defaults');
+        var diff = r.kept ? r.holdout.learned - r.holdout.default : 0;
+        return '<tr><td class="deckname">' + esc(short(r.commander)) + '</td><td' + (ks.length ? '' : ' class="sub"') + '>' + esc(what.charAt(0).toUpperCase() + what.slice(1)) + '</td><td class="r num">' + (r.holdout.default * 100).toFixed(1) + '%</td><td class="r num">' + (r.kept ? (r.holdout.learned * 100).toFixed(1) + '%' : '—') + '</td><td class="r num">' + (r.kept ? (diff >= 0 ? '+' : '−') + Math.abs(diff * 100).toFixed(1) + ' pts' : '') + '</td></tr>';
+      }).join('') + '</tbody>';
+  }
 
   // ── skipped parts ──────────────────────────────────────────────────────────
   $('skipdeck').innerHTML = D.decks.map(function (d, i) { return '<option value="' + i + '">' + esc(short(d.commander)) + ' (' + d.skips.length + ')</option>'; }).join('');

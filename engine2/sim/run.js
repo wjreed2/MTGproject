@@ -194,22 +194,28 @@ function formatReport(r) {
 // ── four players at a table ───────────────────────────────────────────────────
 const { Table } = require('./table');
 
-function seatsFor(fixtures, order, usePlan, skill) {
+/** A deck's learned pilot settings: `params[i]` for that deck, else `learned[commander]`, else the defaults. */
+function paramsFor(o, fx, i) {
+  if (o.params && o.params[i]) return o.params[i];
+  const L = o.learned;
+  return (L && (L[fx.commander] || L[fx.name])) || null;
+}
+function seatsFor(fixtures, order, usePlan, skill, opts) {
   return order.map(i => {
     const fx = fixtures[i];
     const plan = usePlan === false ? { links: null } : planLinks(fx);
-    return { deck: loadDeck(fx), name: fx.commander || fx.name, pilot: makePilot({ interaction: 'fire', planLinks: plan.links, combos: plan.combos, skill: skill }), index: i };
+    return { deck: loadDeck(fx), name: fx.commander || fx.name, pilot: makePilot({ interaction: 'fire', planLinks: plan.links, combos: plan.combos, skill: skill, params: paramsFor(opts || {}, fx, i) }), index: i };
   });
 }
 
 /** One four-player game, play by play. `order` is the seating (indices into fixtures). */
 function tracePod(fixtures, options) {
   const o = Object.assign({ seed: 1, maxTurns: 25, order: fixtures.map((f, i) => i) }, options);
-  const t = new Table(seatsFor(fixtures, o.order, o.usePlan, o.skill), { rng: mulberry32(o.seed), maxTurns: o.maxTurns, trace: true }).play();
+  const t = new Table(seatsFor(fixtures, o.order, o.usePlan, o.skill, o), { rng: mulberry32(o.seed), maxTurns: o.maxTurns, trace: true }).play();
   // The same game cut into player turns, each with the table's state after it.
   const text = t.log.map(l => l.text), turns = [];
   let from = t.opening || 0;
-  for (const e of t.timeline || []) { turns.push({ round: e.round, seat: e.seat, life: e.life, creatures: e.creatures, power: e.power, hand: e.hand, lines: compress(text.slice(from, e.to)) }); from = e.to; }
+  for (const e of t.timeline || []) { turns.push({ round: e.round, seat: e.seat, life: e.life, creatures: e.creatures, power: e.power, hand: e.hand, detail: e.detail, lines: compress(text.slice(from, e.to)) }); from = e.to; }
   if (turns.length && from < text.length) turns[turns.length - 1].lines.push(...compress(text.slice(from)));
   return { table: t, lines: compress(text), opening: compress(text.slice(0, t.opening || 0)), turns, seats: t.games.map(g => g.name), order: o.order,
     winner: t.winner ? t.winner.name : null, winnerSeat: t.winner ? t.winner.seat : null, out: t.games.map(g => (g.eliminated ? g.outTurn : null)), turn: t.round, reason: t.reason };
@@ -232,7 +238,7 @@ function simulatePod(fixtures, options) {
     const perm = mulberry32(o.seed * 7919 + Math.floor(gi / n));
     for (let i = base.length - 1; i > 0; i--) { const j = Math.floor(perm() * (i + 1)); [base[i], base[j]] = [base[j], base[i]]; }
     const order = base.map((x, i) => base[(i + gi) % n]);
-    const seats = order.map(i => ({ deck: loaded[i].deck, name: loaded[i].name, pilot: makePilot({ interaction: 'fire', planLinks: loaded[i].plan, combos: loaded[i].combos, skill: o.skills ? o.skills[i] : o.skill }) }));
+    const seats = order.map(i => ({ deck: loaded[i].deck, name: loaded[i].name, pilot: makePilot({ interaction: 'fire', planLinks: loaded[i].plan, combos: loaded[i].combos, skill: o.skills ? o.skills[i] : o.skill, params: paramsFor(o, fixtures[i], i) }) }));
     const t = new Table(seats, { rng, maxTurns: o.maxTurns, trace: false }).play();
     order.forEach((di, seat) => { decks[di].games++; decks[di].bySeat[seat].games++; });
     if (t.winner) { const di = order[t.winner.seat]; decks[di].wins++; decks[di].bySeat[t.winner.seat].wins++; decks[di].winTurns.push(t.round); } else draws++;

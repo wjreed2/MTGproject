@@ -6,6 +6,8 @@ module.exports = {
   ...require('./run'),
   Game: require('./game').Game,
   makePilot: require('./pilot').makePilot,
+  PARAM_DEFAULTS: require('./pilot').PARAM_DEFAULTS,
+  PARAM_CANDIDATES: require('./pilot').PARAM_CANDIDATES,
   cards: require('./cards'),
   mana: require('./mana'),
 };

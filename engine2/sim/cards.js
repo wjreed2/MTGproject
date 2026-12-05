@@ -94,7 +94,8 @@ function buildDef(entry) {
   Object.assign(def, tl);
   finishDef(def);
   // The other face of a transforming or modal double-faced card, as a def of its own.
-  { const cs = /you may cast (?:this card|[^.]{0,40}) from your graveyard( or from exile)?/i.exec(def.text || ''); def.castSelfFrom = cs && /you may cast this card from your graveyard/i.test(def.text || '') ? (cs[1] ? ['graveyard', 'exile'] : ['graveyard']) : null; }
+  // Reminder text does not count: "(You may cast this card from your graveyard for its flashback cost…)" is flashback, with its own cost and exile.
+  { const own = String(def.text || '').replace(/\([^)]*\)/g, ' '); const cs = /you may cast (?:this card|[^.]{0,40}) from your graveyard( or from exile)?/i.exec(own); def.castSelfFrom = cs && /you may cast this card from your graveyard/i.test(own) ? (cs[1] ? ['graveyard', 'exile'] : ['graveyard']) : null; }
   def.backDef = null;
   const TWO_HALVES = def.layout === 'split' || def.layout === 'adventure';   // either half may be cast: split cards, Rooms, adventures
   if (face && def.otherFaces.length && (def.layout === 'transform' || def.layout === 'modal_dfc' || TWO_HALVES) && !entry.isBack) {

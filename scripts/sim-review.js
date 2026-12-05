@@ -26,6 +26,10 @@ const val = (name, dflt) => { const i = argv.indexOf(name); return i >= 0 && arg
 const dir = val('--dir', path.join(__dirname, '..', 'engine2', 'sim', 'fixtures'));
 const out = val('--out', path.join(os.tmpdir(), 'sim-review'));
 const pods = parseInt(val('--pods', '400'), 10), perPod = parseInt(val('--games', '4'), 10), seed = parseInt(val('--seed', '1'), 10);
+// --learned <file>: per-deck pilot settings from scripts/sim-tune.js; decks play with what they learned.
+const learnedFile = val('--learned', null);
+const LEARN = learnedFile && fs.existsSync(learnedFile) ? JSON.parse(fs.readFileSync(learnedFile, 'utf8')) : null;
+const learned = LEARN ? LEARN.learned : null;
 const maxTurns = parseInt(val('--turns', '25'), 10), nSamples = parseInt(val('--samples', '12'), 10);
 
 // ── archetypes ────────────────────────────────────────────────────────────────
@@ -126,7 +130,7 @@ function bracketBySpeed(winTurns) {
   for (let p = 0; p < pods; p++) {
     const ix = draw();
     podList.push(ix);
-    const r = sim.simulatePod(ix.map(i => fixtures[i]), { games: perPod, seed: seed * 1000 + p, maxTurns });
+    const r = sim.simulatePod(ix.map(i => fixtures[i]), { games: perPod, seed: seed * 1000 + p, maxTurns, learned });
     games += r.games; noWinner += r.draws; lengths.push(r.medianLength);
     r.bySeat.forEach((s, i) => (seatWins[i] += s.wins));
     r.decks.forEach((rd, k) => {
@@ -144,7 +148,7 @@ function bracketBySpeed(winTurns) {
   const samples = [];
   for (let k = 0; k < Math.min(nSamples, podList.length); k++) {
     const ix = podList[k];
-    const t = sim.tracePod(ix.map(i => fixtures[i]), { seed: seed * 1000 + k, maxTurns, order: [0, 1, 2, 3].map(i => (i + k) % 4) });
+    const t = sim.tracePod(ix.map(i => fixtures[i]), { seed: seed * 1000 + k, maxTurns, order: [0, 1, 2, 3].map(i => (i + k) % 4), learned });
     samples.push({ seed: seed * 1000 + k, seats: t.order.map(i => { const d = decks[ix[i]]; return { commander: d.commander, plan: d.plan, family: d.family }; }),
       winnerSeat: t.winnerSeat, reason: t.reason, rounds: t.turn, out: t.out, opening: t.opening,
       turns: t.turns.map(u => ({ r: u.round, s: u.seat, life: u.life, cr: u.creatures, pw: u.power, hand: u.hand, lines: u.lines })) });
@@ -164,6 +168,7 @@ function bracketBySpeed(winTurns) {
       skips: [...d.skips].map(([name, s]) => ({ name, share: s.games / Math.max(1, d.games), reasons: s.reasons })).sort((a, b) => b.share - a.share).slice(0, 40),
     })).sort((a, b) => b.winRate - a.winRate),
     samples,
+    learning: LEARN ? { defaults: LEARN.defaults, decks: LEARN.report.map(r => ({ commander: r.commander, params: r.params, kept: r.kept, tried: r.tried, holdout: r.holdout, steps: r.steps })) } : null,
   };
   fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, 'review-data.js'), 'window.SIM_REVIEW = ' + JSON.stringify(data) + ';\n');

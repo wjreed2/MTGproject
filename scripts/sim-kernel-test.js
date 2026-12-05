@@ -1144,6 +1144,17 @@ console.log('a four-player table');
     check('"B and R" is two mana, one of each', parseProduced('B and R', 1, 'BR').join() === 'B,R');
   }
 
+  {
+    // Learned pilot settings.
+    check('the pilot exposes its judgment calls with a default and candidates for each', Object.keys(sim.PARAM_CANDIDATES).every(k => sim.PARAM_DEFAULTS[k] != null) && Object.keys(sim.PARAM_DEFAULTS).length >= 10);
+    const four4 = [krenko, fixture('talrand-spellslinger'), fixture('sythis-enchantress'), krenko];
+    const base = sim.simulatePod(four4, { games: 16, seed: 9 }), same = sim.simulatePod(four4, { games: 16, seed: 9, params: [Object.assign({}, sim.PARAM_DEFAULTS), null, null, null] });
+    check('explicit default settings play exactly like no settings', JSON.stringify(base.decks.map(d => d.winTurns)) === JSON.stringify(same.decks.map(d => d.winTurns)));
+    const byName = sim.simulatePod(four4, { games: 16, seed: 9, learned: { [fixture('talrand-spellslinger').commander]: { guard: 0, lead: 15, mull: 0 } } });
+    const byIdx = sim.simulatePod(four4, { games: 16, seed: 9, params: [null, { guard: 0, lead: 15, mull: 0 }, null, null] });
+    check('settings learned for a commander apply to that deck wherever it sits', JSON.stringify(byName.decks.map(d => d.winTurns)) === JSON.stringify(byIdx.decks.map(d => d.winTurns)));
+  }
+
   const four = [krenko, fixture('talrand-spellslinger'), fixture('sythis-enchantress'), krenko];
   const a = sim.simulatePod(four, { games: 24, seed: 3 }), b = sim.simulatePod(four, { games: 24, seed: 3 });
   check('pods are deterministic for a seed', JSON.stringify(a.decks.map(d => d.wins)) === JSON.stringify(b.decks.map(d => d.wins)));
@@ -1174,6 +1185,23 @@ console.log('Monte Carlo — determinism and sanity bands');
   check('Sythis runs clean (no caps, some wins)', s.kernelNotes.length === 0 && s.winRate > 0.5, [s.winRate, s.kernelNotes]);
   const tr = sim.traceGame(krenko, { seed: 3 });
   check('trace narrates turns', tr.lines.some(l => /── Turn 1 ──/.test(l)) && tr.lines.some(l => /^cast /.test(l)));
+}
+
+// ── Found by the judge (scripts/sim-judge.js).
+{
+  const { buildDef } = require('../engine2/sim/cards');
+  const spell = (name, text, alt) => buildDef(card(name, { face_name: name, mana_cost: '{R}', types: T(['Sorcery']), costs: { additional: [], alternative: alt || [] },
+    abilities: [{ kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }], text }] }));
+  const fb = spell('Looting', 'Draw two cards. Flashback {2}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)',
+    [{ name: 'flashback', cost: '{2}{R}', zone_cast_from: 'graveyard' }]);
+  check('flashback reminder text is not a licence to recast from the graveyard', !fb.castSelfFrom, fb.castSelfFrom);
+  const squee = spell('Returner', 'You may cast this card from your graveyard or from exile.');
+  check('a real "cast this from your graveyard" is still read', Array.isArray(squee.castSelfFrom) && squee.castSelfFrom.includes('exile'), squee.castSelfFrom);
+  const E = require('../engine2/sim/effects');
+  const g = { you: { graveyard: [] } };
+  const ret = [{ op: 'reanimate', target: { who: 'you', object: { types: ['creature'], zone: 'graveyard' }, n_targets: 1 }, text: 'Return target creature card from your graveyard to the battlefield.' }];
+  check('a reanimation effect with an empty graveyard is not ready', E.graveyardReady(g, ret, {}) === false);
+  check('…but an effect list with other value is', E.graveyardReady(g, ret.concat([{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }]), {}) === true);
 }
 
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);

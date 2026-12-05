@@ -75,6 +75,23 @@ function locksOf(def) {
   return (def._locks = out);
 }
 
+// What a reviewer needs to judge a turn (trace only): what the player still held and could pay for,
+// and every board as the turn ended.
+function turnDetail(table, g) {
+  const group = names => { const m = new Map(); for (const n of names) m.set(n, (m.get(n) || 0) + 1); return [...m].map(([n, c]) => (c > 1 ? c + '× ' + n : n)); };
+  const board = x => group(x.bf.filter(o => !o.def.isLand).map(o => {
+    const c = x.isCreature(o) ? x.chars(o) : null;
+    return o.def.name + (o.isToken ? ' token' : '') + (c ? ' ' + c.power + '/' + c.toughness : '') + (o.tapped ? ' (tapped)' : '');
+  }));
+  let mana = 0; try { mana = g.eliminated ? 0 : g.available(); } catch (_) { mana = 0; }
+  return {
+    mana, lands: g.bf.filter(o => o.def.isLand).length,
+    hand: g.eliminated ? [] : g.you.hand.map(o => o.def.name + (o.def.isLand ? ' (land)' : ' (' + o.def.mv + ')')),
+    command: g.eliminated ? [] : g.you.command.map(o => o.def.name),
+    boards: table.games.map(x => (x.eliminated ? null : { lands: x.bf.filter(o => o.def.isLand).length, permanents: board(x), graveyard: x.you.graveyard.length })),
+  };
+}
+
 class Table {
   /** seats: [{ deck, pilot, name }] in turn order. opts: { rng, maxTurns, trace }. */
   constructor(seats, opts) {
@@ -431,7 +448,7 @@ class Table {
           life: this.games.map(x => (x.eliminated ? null : x.you.life)),
           creatures: this.games.map(x => (x.eliminated ? 0 : x.bf.filter(o => x.isCreature(o)).length)),
           power: this.games.map(x => (x.eliminated ? 0 : x.bf.reduce((n, o) => n + (x.isCreature(o) ? Math.max(0, x.chars(o).power) : 0), 0))),
-          hand: this.games.map(x => (x.eliminated ? 0 : x.you.hand.length)) });
+          hand: this.games.map(x => (x.eliminated ? 0 : x.you.hand.length)), detail: turnDetail(this, g) });
       }
       if (this.over) break;
       this.note(`   — after turn ${this.round}: ${this.games.map(x => `${x.name.split(',')[0]} ${x.eliminated ? 'out' : x.you.life}`).join(' · ')}`);

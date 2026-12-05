@@ -182,6 +182,17 @@ What an expert does differently:
 
 Measured over 1,600 four-player games with two expert and two basic seats on the same decks, expert seats won 52.8%. Nearly all of that is the attack logic (expert against expert-without-it: 56.6% over 480 games); the other parts are each within noise at that sample. Deck strength decides far more games here than these decisions do.
 
+### Learning
+
+The pilot's judgment calls are numbers (`PARAM_DEFAULTS` in `pilot.js`): how hard to lean on the most dangerous player, how seriously to take the swing back, how willing to trade in attacks and blocks, how hard to dig for combo pieces, how picky to be with removal, when to sweep, whether to hold mana up, how strict to be with opening hands, when to cast the commander, where ramp sits, and when to chump. `makePilot({ params })` overrides them; `simulatePod` and `tracePod` take `params` per deck or a `learned` map keyed by commander.
+
+`scripts/sim-tune.js` learns them per deck by self-play. For one deck it plays pods against the rest of the pool, varies one call at a time, and keeps a change only when it wins at least 1.5 points more of the tuning games **and** at least 1 point more of a second, fresh set. Both sides of every comparison play the same pods and shuffles. A third set that nothing was chosen on gives the reported gain; a deck whose learned settings do not beat the defaults there keeps the defaults. Opponents always play the defaults, so every deck learns against the same field.
+
+    node scripts/sim-tune.js --dir <decks> --out <learned.json> --jobs 6
+    node scripts/sim-review.js --dir <decks> --learned <learned.json>
+
+The review page then plays each deck with what it learned and lists the changes in words. The gains are small — deck strength decides most games — and with 28 decks tested on a dozen calls each, some accepted changes are luck: read the holdout column, not the tuning numbers.
+
 ### The sampled-turn audit
 
 A second check, independent of the tests: 200 seat-turns were drawn at random from four-player games (the board before, the log of the turn, the board after, and the oracle text of every card involved) and each was checked by hand against the rules. 99 were clean, 65 had at least one rule broken, 16 were suspect and 20 only showed a card doing less than its text.
@@ -241,3 +252,25 @@ Across the 27 decks, 362 of 2,172 distinct cards (17%) had a part the kernel ski
 - A smarter pilot (hold-backs, sequencing).
 - At the table: players who use priority better (holding it, instant-speed card draw at end step, countering abilities), more cross-table statics, hold-back and threat assessment worth the name.
 - A front end: the tabletop sim driving the kernel through the pilot seam.
+
+### The judge
+
+`scripts/sim-judge.js` plays traced pods and hands each game to Claude one player-turn at a time — the log,
+the cards still in hand, the unspent mana, every board — through the `claude` CLI on the logged-in
+subscription (the same runner the semantics extraction uses). It returns a 0–10 score per turn and a list of
+misplays in a fixed vocabulary (`unspent_mana`, `should_have_cast`, `sequencing`, `bad_attack`,
+`missed_attack`, `bad_target`, `pointless_cast`, `wasted_activation`, `missed_land_drop`, …), plus
+`engine_suspect` for anything that looks like a rules error rather than a choice.
+
+    node scripts/sim-judge.js --dir <decks> --out judge.json --games 24 --jobs 6
+    node scripts/sim-judge.js --learn judge.json --dir <decks> --out learned.json [--learned learned.json]
+
+`--learn` turns repeated complaints into candidate lessons per deck: a pilot setting, or a card note
+(`params.cards = { 'Card': { cast: ±n, activate: false } }`, read by the pilot). A lesson is kept only if
+self-play does not contradict it — a setting must win more, a card note must not lose — because the judge is
+reading a terse log and can be wrong.
+
+Every deck is played by the same pilot, so complaints that recur across decks are fixed once in the pilot or
+the rules, not learned per deck. That list is [`28-sim-judge-todo.md`](28-sim-judge-todo.md). The first
+98 judged games found, among others, flashback cards being recast without limit and land searches fetching
+any card; both are fixed and covered by kernel tests.

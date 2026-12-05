@@ -15,11 +15,31 @@ const { parseCost } = require('./mana');
 const ENGINE_ROLES = ['card_draw', 'token_maker', 'wincon', 'anthem', 'tribal_lord', 'cost_reducer', 'extra_combat', 'copy', 'tutor'];
 const RAMP_ROLES = ['ramp', 'mana_rock', 'mana_dork'];
 
+/**
+ * Tunable judgment calls, with what each default means.
+ *   lead        bonus for sending an attacker at the most dangerous player (0 = spread attacks evenly)
+ *   guard       how seriously the swing back is taken (0 = never hold blockers home, >1 = keep a margin)
+ *   trade       how much better than the attacker a blocker must be before attacking into it is fine (lower = more willing to trade)
+ *   combo       weight on digging for and casting the deck's combo pieces
+ *   removal     how valuable a target must be before removal is spent on it (higher = pickier)
+ *   sweep       how far behind on board before a sweeper is cast (lower = sooner)
+ *   reserve     1 = hold mana up for counterspells, protection and tricks; 0 = always tap out
+ *   mull        0 = keep any 2–5 land hand, 1 = want an early play, 2 = only 3–4 landers on seven
+ *   commander   cast priority of the commander (ramp is ~85, other permanents 50–83)
+ *   ramp        shift in the cast priority of ramp
+ *   chump       life margin under which spare tokens chump big attackers (0 = only when lethal)
+ *   blockTrade  how much better the attacker must be than the blocker to trade with it (lower = trade more)
+ */
+const PARAM_DEFAULTS = { lead: 7, guard: 1, trade: 1, combo: 1, removal: 1, sweep: 10, reserve: 1, mull: 1, commander: 95, ramp: 0, chump: 12, blockTrade: 1 };
+const PARAM_CANDIDATES = { lead: [0, 15], guard: [0, 1.5], trade: [0.5, 2], combo: [0.3, 2], removal: [0.6, 1.5], sweep: [0, 25], reserve: [0], mull: [0, 2], commander: [70], ramp: [-35], chump: [0, 20], blockTrade: [0.6, 1.6] };
+
 function makePilot(options) {
   const opt = Object.assign({ interaction: 'hold', planLinks: null }, options);
   const fire = opt.interaction === 'fire';
   // 'expert' (default) plays the table; 'basic' is the earlier, simpler pilot — kept so the two can be compared.
   const expert = opt.skill !== 'basic';
+  // The judgment calls a deck's pilot can be tuned on (scripts/sim-tune.js learns them per deck by self-play).
+  const P = Object.assign({}, PARAM_DEFAULTS, opt.params || {});
   // 'expert-attack', 'expert-mull-counter'…: expert with those parts switched back to basic, for measuring what each is worth.
   const OFF = new Set(String(opt.skill || '').split('-').slice(1)); const ex = k => expert && !OFF.has(k);
 
@@ -233,7 +253,7 @@ function makePilot(options) {
       else if (holdRemoval(g, o.def) && enemyTargetValue(g, o.def) >= 5) costs.push(o.def.mv);
       else if (trickOf(o.def) && o.def.mv <= 2 && !castTriggers(g, o) && g.bf.some(x => g.isCreature(x))) costs.push(o.def.mv);
     }
-    return costs.length ? Math.min(3, Math.min(...costs)) : 0;
+    return costs.length && P.reserve ? Math.min(3, Math.min(...costs)) : 0;
   }
   function ninjaReserve(g) {
     const hold = responseReserve(g);
@@ -294,7 +314,7 @@ function makePilot(options) {
       const others = c.members.filter(m => m !== name), got = others.filter(m => has(g, m)).length;
       best = Math.max(best, got === others.length ? 60 : 10 + 12 * got);
     }
-    return best;
+    return best >= 60 ? Math.max(60, best * P.combo) : best * P.combo;
   }
   /** Log a combo the first time all of its pieces are on the battlefield. */
   function comboWatch(g) {
@@ -308,14 +328,24 @@ function makePilot(options) {
   }
 
   const phasesAll = d => !d.isPermanent && /all permanents you control phase out/i.test(d.text || '');
+  // Per-card lessons (from the judge, scripts/sim-judge.js): { 'Card Name': { cast: +/-n, activate: false } }.
+  // `cast` shifts how eagerly a card that is worth casting gets cast; `activate: false` leaves its abilities alone.
+  const CARDS = P.cards || null;
+  const lesson = obj => (CARDS && CARDS[obj.def.name]) || null;
   function priority(g, obj) {
+    const v = priority0(g, obj), l = lesson(obj);
+    // A spell that only brings a card back needs a card to bring back.
+    if (v > 0 && !obj.def.isPermanent && g.you && !effects.graveyardReady(g, spellEffects(obj.def), { src: obj })) return 0;
+    return l && l.cast && v > 0 ? Math.max(1, v + l.cast) : v;
+  }
+  function priority0(g, obj) {
     const d = obj.def, p = profile(g, d);
     if (d.isLand) return 0;
     if (p.sweeper) {
       // At a real table: sweep when the opponents' boards outweigh ours by a wide margin.
       if (!g.table) return -1;
       const mine = boardPower(g), theirs = g.opps.filter(x => !x.dead).reduce((n, x) => n + boardPower(x.game), 0);
-      if (theirs >= 2 * mine + 10) return 60;
+      if (theirs >= 2 * mine + P.sweep) return 60;
       // Or to stay alive: one opponent's board kills us through our blockers next turn.
       if (ex('sweep')) {
         const walls = g.bf.filter(o => g.isCreature(o)).length;
@@ -332,7 +362,7 @@ function makePilot(options) {
     }
     if (g.table && trickOf(d) && !castTriggers(g, obj)) return -1;                             // held for combat
     // Removal: only at something worth a card. Cheap instants wait for an attack or an end step unless it cannot wait.
-    if (g.table && p.needsOpposingTarget) return enemyTargetValue(g, d) >= (holdRemoval(g, d) ? 9 : 4) ? 45 : -1;
+    if (g.table && p.needsOpposingTarget) return enemyTargetValue(g, d) >= (holdRemoval(g, d) ? 9 : 4) * P.removal ? 45 : -1;
     if (d.isPermanent && g.castNames && g.castNames.has(d.name)) return -1;      // no cast-bounce-recast loops
     if (p.blink) { const b = bestEtb(g); return b > 0 ? 40 + Math.min(10, b) : -1; }
     if (p.draws && g.you.library.length <= 10) return -1;        // do not deck yourself
@@ -355,9 +385,9 @@ function makePilot(options) {
     if (d.isAura && wantsHost(d) && !g.bf.some(o => g.isCreature(o))) return -1;
     if (d.landAura && !g.bf.some(o => o.def.isLand && (d.landAura === 'land' || o.def.subLc.includes(d.landAura)))) return -1;
     let s;
-    if (obj.isCommander) s = 95;
-    else if (p.ramp && d.isPermanent) s = (g.turn <= 6 || landsInPlay(g) < 6) ? 90 - d.mv : 30;
-    else if (p.ramp) s = (g.turn <= 6 || landsInPlay(g) < 6) ? 85 - d.mv : 25;
+    if (obj.isCommander) s = P.commander;
+    else if (p.ramp && d.isPermanent) s = (g.turn <= 6 || landsInPlay(g) < 6) ? 90 - d.mv + P.ramp : 30;
+    else if (p.ramp) s = (g.turn <= 6 || landsInPlay(g) < 6) ? 85 - d.mv + P.ramp : 25;
     else if (d.isPermanent) {
       if (p.value <= 0) s = 2;                                   // stax / hate pieces: only with mana to burn
       else s = 50 + (p.engine ? 15 : 0) + Math.min(d.mv, 8) + Math.min(10, p.value);
@@ -474,6 +504,7 @@ function makePilot(options) {
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
     const anyGrants = g.rules().grantActivated.length > 0;
     for (const obj of g.bf.slice()) {
+      if (CARDS && (lesson(obj) || {}).activate === false) continue;
       const recs = anyGrants ? obj.def.activated.concat(g.grantedAbilities(obj)) : obj.def.activated;
       if (!recs.length) continue;
       for (const rec of recs) {
@@ -505,7 +536,7 @@ function makePilot(options) {
           if (!g.bf.some(o => o !== obj && o.tapped && g.isCreature(o) && hasTapAbility(g, o) && F.matches(g, f, o, obj))) continue;
         }
         let v = isAttach ? 2 : effects.estimate(g, effs, { src: obj });
-        if (v <= 0) continue;
+        if (v <= 0 || !effects.graveyardReady(g, effs, { src: obj })) continue;
         // Tapping an attacker to mill instead: only when it mills far more than it would hit for.
         if (c.tap && g.isCreature(obj) && effs.every(e => e.op === 'mill')) {
           const ch = g.chars(obj);
@@ -530,9 +561,9 @@ function makePilot(options) {
   function loyaltyOption(g) {
     let best = null;
     for (const obj of g.bf) {
-      if (!obj.def.loyaltyAbilities.length) continue;
+      if (!obj.def.loyaltyAbilities.length || (CARDS && (lesson(obj) || {}).activate === false)) continue;
       const have = (obj.counters || {}).loyalty || 0;
-      const opts = g.loyaltyOptions(obj).map(rec => ({ obj, rec, v: effects.estimate(g, rec.a.effects, { src: obj }) }));
+      const opts = g.loyaltyOptions(obj).map(rec => ({ obj, rec, v: effects.graveyardReady(g, rec.a.effects, { src: obj }) ? effects.estimate(g, rec.a.effects, { src: obj }) : 0 }));
       if (!opts.length) continue;
       const good = opts.filter(o => o.v > 0 && (o.rec.loyalty >= 0 || o.v >= 2) && (have + o.rec.loyalty > 0 || o.v >= 3))
         .sort((a, b) => (b.v + (b.rec.loyalty > 0 ? 0.5 : 0)) - (a.v + (a.rec.loyalty > 0 ? 0.5 : 0)));
@@ -649,10 +680,10 @@ function makePilot(options) {
         else if (alpha) score = 25;
         else if (!killers.length || indestructible) score = 20;
         else if (!freeKill.length && (a.isToken || a.def.mv <= 2)) score = 5;
-        else if (ex('trade') && !freeKill.length && !a.isCommander && killers.every(b => threat(p.game, b) >= threat(g, a))) score = 4;   // any block is a trade we are happy with
+        else if (ex('trade') && !freeKill.length && !a.isCommander && killers.every(b => threat(p.game, b) >= threat(g, a) * P.trade)) score = 4;   // any block is a trade we are happy with
         else score = -Infinity;
         if (score > -Infinity) {
-          score += (dying.has(p) ? 3 : 0) + (p === leader && ex('lead') ? 7 : 0) + (p.life <= total ? 8 : 0) + g.rng() * 2 - tax * 4;
+          score += (dying.has(p) ? 3 : 0) + (p === leader && ex('lead') ? P.lead : 0) + (p.life <= total ? 8 : 0) + g.rng() * 2 - tax * 4;
           if (a.isCommander && (p.cmdDmg || 0) + ap >= 21) score += 40;
           else if (a.isCommander && (p.cmdDmg || 0) >= 10) score += 4;
         }
@@ -664,7 +695,7 @@ function makePilot(options) {
     const survivors = opps.filter(p => !dying.has(p));
     const attackPower = p => p.game.bf.filter(o => p.game.isCreature(o) && !p.game.hasKw(o, 'defender') && !o.def.cantAttack).map(o => { const c = p.game.chars(o); return Math.max(0, c.power) * (c.keywords.has('double strike') ? 2 : 1); }).sort((x, y) => y - x);
     const swings = survivors.map(attackPower);
-    const dead = home => swings.some(ps => ps.slice(home).reduce((n, v) => n + v, 0) >= g.you.life);
+    const dead = home => swings.some(ps => ps.slice(home).reduce((n, v) => n + v, 0) * P.guard >= g.you.life);
     const stays = a => g.chars(a).keywords.has('vigilance');
     const idle = g.bf.filter(o => g.isCreature(o) && !o.tapped && !plan.has(o) && !cand.some(c => c.a === o)).length;
     const homeCount = () => idle + [...plan.keys()].filter(stays).length + cand.filter(c => stays(c.a)).length;
@@ -775,13 +806,14 @@ function makePilot(options) {
       const lands = hand.filter(o => o.def.isLand).length;
       g.comboPieces = comboNames;
       if (mulligans >= 3) return true;
-      if (!ex('mull')) return lands >= 2 && lands <= 5;
+      if (!ex('mull') || P.mull === 0) return lands >= 2 && lands <= 5;
       const spells = hand.filter(o => !o.def.isLand);
       const cheap = spells.filter(o => o.def.mv <= 2).length, ramp = spells.filter(o => o.def.mv <= 3 && profile(g, o.def).ramp).length;
       const early = spells.filter(o => o.def.mv <= 4).length;
       if (mulligans === 0) {
         // The first mulligan is free: ask for a hand that does something.
         if (lands === 3 || lands === 4) return early >= 1;
+        if (P.mull >= 2) return false;
         if (lands === 2) return ramp >= 1 || cheap >= 2;
         if (lands === 5) return early >= 2 || ramp >= 1;
         return false;
@@ -1137,7 +1169,7 @@ function makePilot(options) {
           const firstStrikeSaves = (B.keywords.has('first strike') || B.keywords.has('double strike')) && kills && !(A.k.has('first strike') || A.k.has('double strike'));
           let score = -Infinity;
           if (kills && (!dies || firstStrikeSaves)) score = 100 - threat(g, b);                    // eat it for free: cheapest blocker that does
-          else if (kills && dies && !b.isCommander && threat(ag, a) >= threat(g, b)) score = 50 + threat(ag, a) - threat(g, b);   // a good trade
+          else if (kills && dies && !b.isCommander && threat(ag, a) >= threat(g, b) * P.blockTrade) score = 50 + threat(ag, a) - threat(g, b);   // a good trade
           else if (!dies && A.p >= 3) score = 20 - threat(g, b);                                    // a wall: stop the damage
           if (score > pickScore) { pickScore = score; pick = b; }
         }
@@ -1174,7 +1206,7 @@ function makePilot(options) {
         // Not dead yet, but a hit this size leaves us in range of the rest of the table: spare tokens take the big ones.
         for (const a of order) {
           const inc = incoming();
-          if (inc < 4 || g.you.life - inc > 12) break;
+          if (inc < 4 || g.you.life - inc > P.chump) break;
           if (out.has(a) || stat(a).p < 3 || stat(a).k.has('menace') || stat(a).k.has('trample')) continue;
           const bl = able(a).filter(b => b.isToken && !hasTapAbility(g, b) && Math.max(0, g.chars(b).power) <= 1);
           if (bl.length) { out.set(a, [bl[0]]); used.add(bl[0]); }
@@ -1251,4 +1283,4 @@ function makePilot(options) {
   };
 }
 
-module.exports = { makePilot };
+module.exports = { makePilot, PARAM_DEFAULTS, PARAM_CANDIDATES };

@@ -663,16 +663,30 @@ const OPS = {
   add_mana(g, e, ctx) {
     const n = F.quantity(g, e.n, ctx, 1);
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'mana amount: ' + ((e.n && e.n.formula) || e.text || ''));
-    const units = parseProduced(e.mana, n, g.identity);
+    // A runaway doubling (landfall mana feeding more landfall) can ask for millions; no game needs more than this.
+    const units = parseProduced(e.mana, Math.min(n, 500), g.identity);
     if (!units) return skip(g, ctx, 'mana type: ' + e.mana);
-    g.you.pool.push(...units); g.dirty();
+    for (const u of units) g.you.pool.push(u);
+    g.dirty();
     return units.length > 0;
   },
 
   search_library(g, e, ctx) {
     if (side(e, ctx, 'you') !== 'you') return false;
     if (g.table && g.table.locked(g, 'no_search')) { g.note('    (cannot search: ' + g.table.locked(g, 'no_search')[0].o.def.name + ')'); return false; }
+    // "Its controller may search their library…" (Path to Exile, Ghost Quarter): the player who lost the
+    // permanent searches, in their own game — not the caster.
+    const lost = e.target && (e.target.who === 'controller' || e.target.who === 'owner') && ctx.last && ctx.last[0];
+    if (lost && lost.home && lost.home !== g && !ctx.phantom) {
+      if (lost.home.eliminated) return false;
+      return OPS.search_library(lost.home, Object.assign({}, e, { target: Object.assign({}, e.target, { who: 'you' }) }), { src: ctx.src });
+    }
     const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null, all: null });
+    // No structured filter on the effect: read what is being searched for off the text ("a basic land card").
+    if (!f.text && !Object.keys(f).some(k => f[k] != null && !(Array.isArray(f[k]) && !f[k].length))) {
+      const m = /\blibrary for (?:a|an|one|two|three|x|up to \w+) (.+?) cards?\b/i.exec(e.text || '');
+      if (m) f.text = m[1];
+    }
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null) return skip(g, ctx, 'search amount: ' + ((e.n && e.n.formula) || ''));
     if (!Number.isFinite(n)) n = 3;
@@ -1170,4 +1184,27 @@ function estimate(g, list, ctx) {
   return v;
 }
 
-module.exports = { run, estimate, isPhantom, announce, fizzles, legalTarget, OPS };
+/**
+ * False when a list of effects is only worth anything for the card it brings back from a graveyard
+ * and no graveyard holds such a card (Reanimate on turn one, Goblin Welder with nothing to swap in).
+ */
+function graveyardReady(g, list, ctx) {
+  const flat = l => (l || []).flatMap(e => ((e.op === 'branch' || e.op === 'repeat_for_each') && e.sub ? flat(e.sub) : [e]));
+  list = flat(list);
+  const gy = (list || []).filter(e => (e.op === 'reanimate' || e.op === 'return_from_gy') && e.zone_from !== 'exile');
+  if (!gy.length) return true;
+  const rest = (list || []).filter(e => !gy.includes(e) && e.op !== 'lose_life' && e.op !== 'sacrifice_forced' && e.op !== 'discard');
+  if (estimate(g, rest, ctx) > 0) return true;
+  const src = ctx && ctx.src;
+  return gy.some(e => {
+    const o = e.target && e.target.object;
+    if (!o || /\b(it|that card|that creature|those cards|them)\b/i.test(e.text || '') && !/\btarget\b/i.test(e.text || '')) return true;
+    const f = Object.assign({}, o, { zone: null, controller: null });
+    if (f.or_self && !f.types && !f.sub && !f.text) return true;
+    if (e.op === 'reanimate' && !(f.types && f.types.length) && !f.sub) f.types = ['creature'];
+    const yards = e.target.who === 'any' && g.table ? g.table.games.filter(x => !x.eliminated).map(x => x.you.graveyard) : [g.you.graveyard];
+    return yards.some(y => y.some(c => c !== src && F.matches(g, f, c, src)));
+  });
+}
+
+module.exports = { run, estimate, isPhantom, announce, fizzles, legalTarget, graveyardReady, OPS };
