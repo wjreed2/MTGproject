@@ -4675,6 +4675,21 @@ app.delete('/api/decks/:id/share-link', requireAuth, async (req, res) => {
   }
 });
 
+// ── Playtest vs AI ───────────────────────────────────────────────────────────
+// A deck against three engine-driven AI players at a four-seat table on the tabletop app
+// (docs/30-playtest-vs-ai.md). Off unless TABLETOP_URL and PLAYTEST_SECRET are both set.
+const { playtestRouter } = require(path.join(__dirname, 'lib', 'playtest', 'routes.js'));
+const { SessionManager: PlaytestSessions } = require(path.join(__dirname, 'lib', 'playtest', 'session.js'));
+const playtestSessions = new PlaytestSessions({ max: Math.max(1, parseInt(process.env.PLAYTEST_MAX_SESSIONS || '4', 10) || 4) });
+const playtestLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 6,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many playtest requests — try again in a minute' },
+});
+app.use('/api/playtest', playtestRouter({ db, requireAuth, baseUrl: appBaseUrl, manager: playtestSessions, limiter: playtestLimiter }));
+
 app.put('/api/decks', requireAuth, async (req, res) => {
   const decks = req.body;
   if (!Array.isArray(decks)) return res.status(400).json({ error: 'Expected array' });

@@ -1,0 +1,495 @@
+# Pod sim — to-do list from the AI judge
+
+Source: `scripts/sim-judge.js`, 24 judged four-player games (772 player-turns, 36-deck pool,
+judge model `sonnet`, 2026-12-04). Mean turn score 7.8 / 10, 535 notes.
+
+Only items that showed up in **at least two different decks** are listed, because every deck is
+played by the same pilot and the same rules engine: one fix here helps all of them. Deck-specific
+leftovers are for per-deck lessons (`sim-judge.js --learn`), not this list.
+
+Counts are judge notes, not verified bugs. "Decks" is how many different decks the judge raised it in.
+`[done]` = fixed on `feature/engine2-sim`; `[part]` = partly fixed.
+
+## A. Pilot (how the players choose)
+
+### Mana and land drops
+- [x] **A1. Pick the land that lets you cast something this turn.** Leads a colourless/utility land or the
+  wrong basic and strands a one- or two-drop; plays a tapped land on a turn it had a play, and an untapped
+  one on a turn it had none. *14 decks* (Rakdos, Sram, Grazilaxx, Treebeard, Muldrotha, Xyris, Winter,
+  Korvold, Sythis, Ulalek, Kalamax, Kozilek, Titania, Omnath).
+- [x] **A2. Don't pay life for an untapped shock land with nothing to spend the mana on.** *4 decks.*
+- [ ] **A3. Fetch before you spend, and fetch the colour you are missing.** Cracks fetch lands after casting;
+  land searches take a basic that leaves green/blue cards stranded. *5 decks.*
+- [ ] **A4. Use extra land drops** (Exploration, Azusa, Dryad of the Ilysian Grove). *2 decks, 14 notes.*
+- [x] **A5. Mana rocks and cost reducers first.** Sol Ring, Medallions, Nightscape Familiar cast after the
+  spells they would have paid for. *8 decks.*
+- [ ] **A6. Spend the mana you have.** `[part]` — "hold mana up for responses" is now off by default (+2.0 pts for the deck that switches, 22 of 32 decks up); commander-in-zone, cheap leftovers and mana sinks still open. 71 notes in 21 decks, three shapes:
+  - commander affordable and left in the command zone (*10 decks*);
+  - one to three mana floating with a cheap card in hand (*8 decks*);
+  - spare mana with a useful ability on the table: Scavenging Ooze, Burnished Hart, Voltaic Key,
+    Karn's Bastion, Food, the commander's own ability (*6 decks*).
+- [ ] **A7. Stop paying optional taxes that cost more than they deny** (Smothering Tithe, Rhystic Study,
+  Mystic Remora, echo) when the mana would have deployed a real card. *5 decks.*
+
+### Ordering within a turn
+- [ ] **A8. Payoff before the thing that triggers it.** Landfall creature before the land drop; Purphoros /
+  Impact Tremors before the token maker; Puresteel Paladin before the equipment; Chulane before the
+  creatures. *7 decks* — several judged as missed wins (Krenko + Purphoros).
+- [ ] **A9. Before or after combat, on purpose.** Anthems, equips and damage boosters before attacking
+  (*3 decks*); instants and mana-making attackers after or during combat when that is what pays
+  (Kalamax, Korvold; *2 decks*).
+
+### Sweepers and removal
+- [ ] **A10. Cast the sweeper when behind.** `[part]` — the pilot now counts what the sweeper kills on each side (one-sided sweeps go sooner); −X/−X sweepers (Toxic Deluge, Massacre Wurm) are still not recognised as sweepers. Toxic Deluge, Winds of Rath, Divine Reckoning, Starfall
+  Invocation, Massacre Wurm, All Is Dust, Blasphemous Act held (or discarded) while facing a wide board,
+  including one-sided cases. *9 decks* — the single most costly pattern the judge found.
+- [ ] **A11. Use the bigger mode when it is affordable:** overload (Cyclonic Rift), kicker (Thieving
+  Skydiver), X > 0 (Everflowing Chalice). *4 decks.*
+- [ ] **A12. Aim removal at what is winning the game.** Premium removal on a harmless or recastable
+  commander; artifact removal on a mana rock instead of the engine; burn to the face instead of the
+  engine creature. *9 decks.*
+- [ ] **A13. Don't cast a spell that can do nothing.** No target, empty graveyard, nothing to copy or
+  counter, anthem with no creatures. *9 decks.* `[part]` — graveyard-return spells and abilities now
+  need a card to return (Reanimate, Victimize, Goblin Welder, Hall of Heliod's Generosity).
+- [ ] **A14. Hold instants and flash creatures for the right moment** rather than main phase. *3 decks.*
+
+### Combat
+- [ ] **A15. Attack the open player; take lethal when it is there.** `[part]` — swarm attacks added (far more attackers than blockers); the judge's missed-attack rate has not dropped yet. Large armies stay home against a
+  player with no untapped blockers or at single-digit life. *10 decks.*
+- [ ] **A16. Finish one player instead of spreading damage**, and prefer the real threat over the weakest
+  seat. *6 decks.*
+- [x] **A17. Attack planeswalkers.** Nobody does; a 1-loyalty walker survived repeatedly. *5 decks.*
+- [ ] **A18. Don't swing the last blocker (or the only flyer) for 1–3 damage when facing lethal.** *10 decks.*
+- [ ] **A19. Don't attack the commander / engine creature into untapped blockers for nothing.** `[part]` — double-block guard added; bad-attack rate unchanged so far. *7 decks.*
+
+### Permanents with choices
+- [ ] **A20. Equipment.** Free or cheap equips ignored; Boots/Greaves never moved to the commander;
+  equip before attacking. *6 decks* (Sram scored lowest in the pool because of this).
+- [ ] **A21. Planeswalkers.** Take the minus that wipes a board or wins; don't minus for nothing. *4 decks.*
+  `[part]` — a minus that needs a graveyard card now waits for one.
+- [ ] **A22. Don't activate an ability that cannot do anything** (Mana Vault's untap when untapped, Tomb of
+  the Spirit Dragon for 0, Spinerock Knoll before damage). *6 decks.* `[part]` as A13.
+- [ ] **A23. Optional "you may sacrifice / discard" costs** taken when they hurt (Braids, Arisen Nightmare
+  eating lands while land-light). *2 decks.*
+
+### Card selection
+- [ ] **A24. Discard the worst card, not the best.** Sweepers, removal, counterspells and Sol Ring thrown
+  away to hand size or a loot while uncastable cards are kept; cast what you can before cleanup. *6 decks.*
+- [ ] **A25. Tutor for something that matters** (Demonic Tutor for Lotus Petal, Stoneforge for Paradise
+  Mantle). *2 decks.*
+- [ ] **A26. Symmetrical effects that help the table more than you** (wheels, Braids, Conjurer Adept, extra
+  draws into an opponent's punisher). *3 decks.*
+- [ ] **A27. "Each player/any target" effects pointed at yourself by mistake** (Contagion Engine on own
+  board, Jace milling the wrong library). *2 decks.*
+
+## B. Rules engine (what the cards do)
+
+Judge-reported; each needs a look before it is called a bug. Grouped by mechanism, since one mechanism
+covers many cards.
+
+- [x] **B1. Flashback cards recast for their normal cost, any number of times.** Reminder text was read as
+  "cast this from your graveyard". Confirmed and fixed (Faithless Looting, Think Twice, Viral Spawning). `[done]`
+- [x] **B2. Land searches with no filter fetched any card, for the wrong player** (Path to Exile, Ghost
+  Quarter, Assassin's Trophy, Boseiju: an artifact, a creature and a planeswalker were "fetched").
+  Confirmed and fixed: the text's "basic land card" is honoured and the permanent's controller searches. `[done]`
+- [x] **B3. Runaway mana crashed a game** (stack overflow in Omnath). Capped. `[done]`
+- [ ] **B4. "Sacrifice, then search" fetches nothing:** Scapeshift (sacrificed every land), Springbloom Druid,
+  Entish Restoration, Solemn Simulacrum. *4 cards, 3 decks.*
+- [ ] **B5. Effects that resolve and do nothing:** Reanimate, Incite Rebellion, Braids' life loss, living
+  weapon's Germ, An Offer You Can't Refuse's Treasures, Syr Konrad, Meren's end-step return, Kozilek's draw,
+  Formless Genesis, Inscription of Abundance, Ring of Evos Isle. *11 cards, 8+ decks.*
+- [ ] **B6. Triggers firing when they should not, or too often:** once per creature instead of once
+  (General Kreat), once per player (Epochrasite), on the wrong zone (Secrets of the Dead and Melek on casts
+  from hand), on itself (Zada). *5 cards, 5 decks.*
+- [ ] **B7. Static "can't" rules ignored:** Solitary Confinement (damage to its controller), Silent Arbiter
+  (one attacker), shroud vs equip. *3 cards, 3 decks.*
+- [ ] **B8. Auras and removal attached to illegal things:** Darksteel Mutation on an Equipment, Animate Dead
+  on a creature already on the battlefield, Lignify with no target. *3 cards, 3 decks.*
+- [ ] **B9. Mana accounting:** more mana spent than existed (Destiny Spinner seven times on eight lands, a
+  summoning-sick Dryad Arbor tapped), Equipment cast for 0 under Cid, lands that seem to make nothing
+  (Fortified Village, Twilight Mire). *6 cards, 5 decks.*
+- [ ] **B10. A permanent that is cast and never arrives** (Avatar Aang, Consuming Aberration; Edgar, Charmed
+  Groom "dying" on cast). *3 cards, 3 decks.*
+- [ ] **B11. Effects that hit the wrong player** (Mana Breach bounced an opponent's land). *1 card, seen
+  from 2 decks.*
+- [ ] **B12. A commander whose own text is skipped drags the deck far below par** (Kalamax, Winter, Yuma;
+  plus the four Avatar bending mechanics). *4 decks.*
+
+## C. Tooling
+- [ ] **C1. Skipped-parts report charges the skip to the wrong card and deck** (one Elf filter listed against
+  ~40 cards). The "cards with a skipped part" count is overstated until this is fixed.
+- [ ] **C2. Quiet log lines.** 271 of 484 activations printed no effect; some are real no-ops (A22), many are
+  effects that simply do not log. The judge can only be as good as the log.
+- [ ] **C3. Judge sample is uneven:** 1–5 games per deck. Re-judge after the fixes above, more games on the
+  decks with one game (Yuriko, Edgar, Ur-Dragon, Atraxa, Phenax, Kotori, Aang, Rev).
+
+## Update: 98 games (3,115 player-turns)
+
+Three more judging sets (74 games, 18 judges at once) were run on the engine with B1–B3 and the
+graveyard-target check fixed. Mean turn score 7.88. Every pattern in section A held up, in more decks:
+
+| Category | Notes | Decks (of 36) |
+|---|---|---|
+| Wrong order (A1, A3, A5, A8, A9) | 321 | 36 |
+| Held a card it should have cast (A6, A10) | 318 | 36 |
+| Unspent mana (A6) | 214 | 36 |
+| Bad attack (A18, A19) | 152 | 35 |
+| Missed attack (A15–A17) | 142 | 31 |
+| Pointless cast (A13, A11) | 116 | 29 |
+| Bad target (A12, A27) | 111 | 30 |
+| Wasted activation (A22) | 55 | 20 |
+| Missed land drop (A4) | 51 | 7 |
+| Suspected rules error (B) | 390 over 197 cards | 35 |
+
+Lowest mean scores: Kozilek 6.9, Sram 7.0, Omnath 7.2, Daretti 7.4, Chulane 7.4. Highest: Atraxa 8.6,
+Edgar 8.5, Gornog 8.5, Rakdos 8.5.
+
+**Fixes the judge confirmed.** In the 74 games after the fixes it raised Path to Exile's search 0 times
+(was 2), repeated flashback casts 0 times (was 3+), Goblin Welder with no target 0 times (was 3), Reanimate
+doing nothing once (was 3).
+
+**New or sharper items (two or more decks):**
+- [ ] **A28. Everflowing Chalice (and other X/multikicker spells) cast for X = 0.** 10 notes, 4 decks. (Extends A11.)
+- [ ] **A29. Bojuka Bog / Evolving Wilds / Terramorphic Expanse timing:** Bog spent on an empty graveyard,
+  fetch-tapped lands not played on the idle turn. 18 notes, 4 decks each. (Extends A1.)
+- [ ] **A30. Cards worth holding until they do something** — Dualcaster Mage with nothing to copy, Crop
+  Rotation, rituals with nothing to ramp into. 13 notes, 2–3 decks each. (Extends A13.)
+- [ ] **B13. Solitary Confinement does not prevent damage** — now 7 notes from 6 decks. Promote within B7.
+- [ ] **B14. Silent Arbiter's one-attacker / one-blocker limit ignored** — 8 notes, 3 decks.
+- [ ] **B15. Animate Dead attaches to the wrong creature** (a creature already on the battlefield) — 11 notes, 2 decks.
+- [ ] **B16. Darksteel Mutation: the creature keeps its abilities; can land on non-creatures** — 7 notes, 4 decks.
+- [ ] **B17. Mana Breach bounces the wrong player's land** — 9 notes, 4 decks.
+- [ ] **B18. Tutors that log no search** (Demonic Tutor, 5 notes, 3 decks) — may be logging only (C2); check.
+- [ ] **B19. Reality Shift: no manifest for the creature's controller** — 3 notes, 3 decks.
+- [ ] **B20. Maximum hand size not enforced in some state** (30 cards held) — 3 notes, 3 decks.
+- [ ] **B21. Mana sources that never untap or make mana they should not** (Arcane Signet staying tapped,
+  Exotic Orchard with no opposing lands, Thieving Varmint) — 2 decks each.
+
+## D. Loud single-deck items
+
+Each of these shows up in one deck only, but so often that it decides how that deck plays. They are on
+the list in their own right. Notes are counts across the 98 judged games.
+
+- [ ] **D1. Meren of Clan Nel Toth — end-step trigger returns nothing** (12 notes). The commander's whole
+  engine; Meren sits at ~10% wins.
+- [ ] **D2. Daretti, Scrap Savant — the −2 prints no sacrifice and no returned artifact** (11 notes). Either
+  the "sacrifice an artifact; if you do" clause never completes or it is not logged. Daretti wins ~1%.
+- [ ] **D3. Edgar, Charmed Groom — "dies" and transforms the moment it is cast** (7 notes), with no removal
+  or sacrifice in the log.
+- [ ] **D4. Avatar Aang — the commander is cast and never appears on the battlefield** (6 notes). Transforming
+  double-faced commander; the deck wins ~4%.
+- [ ] **D5. Zada, Hedron Grinder — triggers on its own casting** (6 notes); it should only trigger on an
+  instant or sorcery that targets only Zada.
+- [ ] **D6. General Kreat, the Boltbringer — attack trigger fires once per Goblin** (5 notes) instead of once
+  per attack.
+- [ ] **D7. Thieving Varmint — its restricted mana pays for the player's own spells** (5 notes).
+- [ ] **D8. Fortified Village — seems to make no mana** (4 notes).
+- [ ] **D9. Rupture Spire — stays without paying {1}** (4 notes).
+- [ ] **D10. Eater of the Dead — dozens of untap activations with no payoff** (4 notes; a loop the pilot
+  should not start).
+- [ ] **D11. The Darkness Crystal — activation does nothing and it stays tapped** (4 notes).
+- [ ] **D12. The Ur-Dragon — attack trigger repeats several times in one combat; Miirym copies Dragons other
+  than the one entering** (3 notes).
+- [ ] **D13. Coat of Arms — pumped Goblins deal almost no damage** (3 notes).
+- [ ] **D14. Yenna, Redtooth Regent — the token copy is created and then missing** (3 notes); likewise
+  **Formless Genesis** (3 notes).
+- [ ] **D15. Catalyst Stone — discounts spells that are not flashback** (3 notes).
+- [ ] **D16. Wreck and Rebuild — returns no land** (3 notes); **Lignify** leaves the creature unchanged (3 notes).
+- [ ] **D17. Idol of Oblivion — activated with no token created this turn** (3 notes).
+- [ ] **D18. Sram, Senior Edificer — free equips never used** (pilot; the reason Sram scores 7.0). Covered by
+  A20, listed here because it is this deck's whole plan.
+- [ ] **D19. Yuriko, the Tiger's Shadow — ninjutsu not used; hard-casts Ninjas instead** (pilot; 6 notes).
+- [ ] **D20. Titania / Omnath — extra land drops unused** (pilot; 51 notes across the landfall decks). Covered by A4.
+
+## Suggested order
+1. A10, A15, A17, A18 — sweepers and attack/no-attack decisions; these are the ones judged as lost games.
+2. A1, A5, A6, A8 — land choice, rocks first, spend the mana, payoff first; the most frequent.
+3. D1–D6 — the commander-level ones (Meren, Daretti, Edgar, Aang, Zada, Kreat); each cripples a whole deck.
+4. B4–B21 — verify each, fix the real ones.
+5. A20, A24, A12 — equipment, discards, removal targets.
+6. Re-judge (C3) and compare the mean turn score and win rates before and after.
+
+## Measured so far
+- Reserve off by default: baseline 25.1% → 27.1% for the switching deck over 32 decks × 240 games.
+- Sweeper toll and land choice (A1, A2, A10): 50.6% over 480 games and 49.7% over 4,800 games against the pilot
+  without them — no win-rate effect either way. Win rate is too blunt for these; whether they worked is a
+  question for the next re-judge (do the "wrong land" and "held sweeper" notes drop?).
+- Attack bundle (A15 swarm, A17 planeswalkers, A19 double-block guard): 49.9% over 2,880 games; swarm alone 49.7%
+  over 1,920; mana rocks first (A5) 49.8% over 640. No win-rate effect.
+- **Re-judge of the same 24 pods** (seed 2) after A1, A2, A5, A6-reserve, A10, A15, A17, A19: mean turn score
+  7.80 → 7.93. Per 100 turns: unspent mana 9.2 → 7.0, held a card it should have cast 9.7 → 6.9, wasted
+  activation 2.7 → 2.0, planeswalker mentions 1.9 → 0.8. **Not improved:** wrong order 9.5 → 9.1, bad attack
+  4.7 → 5.0, missed attack 4.0 → 4.2, bad target 3.4 → 4.8, suspected rules errors 13.1 → 13.2. One batch of
+  24 games each side, so differences of a point or so are within the judge's own noise.
+- **Third judge round, same 24 pods**, after the attack discipline, payoff-first ordering and the rules fixes
+  (Meren, Daretti, Edgar/Aang P/T, Zada, Kreat, basic-land searches, Scapeshift, Silent Arbiter, Solitary
+  Confinement, Animate Dead, Darksteel Mutation/Lignify):
+
+  | per 100 turns | first | second | third |
+  |---|---|---|---|
+  | mean turn score | 7.80 | 7.93 | 8.05 |
+  | all notes | 69.3 | 64.4 | 58.4 |
+  | suspected rules errors | 13.1 | 13.2 | 9.9 |
+  | wrong order | 9.5 | 9.1 | 8.2 |
+  | unspent mana | 9.2 | 7.0 | 6.5 |
+  | pointless cast | 3.4 | 3.7 | 1.8 |
+  | bad attack | 4.7 | 5.0 | 3.9 |
+  | missed attack | 4.0 | 4.2 | 4.1 |
+  | held a card it should have cast | 9.7 | 6.9 | 9.9 |
+
+  Done since the list was written: B4, B6, B7 (Arbiter, Confinement), B8, B13–B16, D1–D6. Daretti 1% → 7% wins,
+  Avatar Aang 4% → 10%.
+- **Fourth judge round, same 24 pods**, after sweeper timing, overload, shrink effects reaching opponents, and the
+  commander text for Gornog, Lathril, Kalamax, Winter and Yuma:
+
+  | per 100 turns | first | second | third | fourth |
+  |---|---|---|---|---|
+  | mean turn score | 7.80 | 7.93 | 8.05 | 8.16 |
+  | all notes | 69.3 | 64.4 | 58.4 | 56.1 |
+  | suspected rules errors | 13.1 | 13.2 | 9.9 | 9.9 |
+  | wrong order | 9.5 | 9.1 | 8.2 | 7.0 |
+  | unspent mana | 9.2 | 7.0 | 6.5 | 6.3 |
+  | wasted activation | 2.7 | 2.0 | 1.9 | 1.0 |
+  | held a card it should have cast | 9.7 | 6.9 | 9.9 | 6.9 |
+  | bad attack | 4.7 | 5.0 | 3.9 | 3.8 |
+  | missed attack | 4.0 | 4.2 | 4.1 | 4.6 |
+  | bad target | 3.4 | 4.8 | 3.9 | 4.2 |
+
+## Found in the fourth round (fixed after it was judged)
+
+Two mana bugs the judge kept describing as "cast with too little mana" and "this land never makes mana". Both were
+real, and both had been dismissed earlier as misreads:
+
+- **A land or rock whose mana is written as a choice of modes made no mana at all** — Temples, check and filter
+  lands, the coloured half of pain lands and Talismans. 52 cards across 20 of the 36 decks. A Temple was a land
+  that never tapped; a pain land was colourless only.
+- **A tri-land written `{U}/{B}/{R}` made all three at once** (Xander's Lounge in the Obeka deck: three mana from
+  one land, which is how a four-mana commander came down on turn two).
+
+Every win rate and every judge round above was measured with those two bugs in place, so the per-deck numbers
+need re-measuring; decks heavy in Temples and pain lands were playing short on mana and colours.
+
+Also fixed in this pass, each checked in a trace before and after:
+
+- "Gets -N/-N" and "-X/-X" never reached an opponent's creature (Massacre Wurm, Toxic Deluge, Deluge of Doom,
+  Drown in Ichor, Silumgar), and a spell worded "-X/-X" pumped the caster's own creatures instead.
+- Overload was not a cast mode: Cyclonic Rift only ever bounced one thing.
+- "Search your library for a card" found nothing (Demonic Tutor) — a regression from the text-derived search filter.
+- "Each player creates…" gave tokens to nobody but the caster (Rendmaw).
+- Kozilek's draw-to-seven, Goblin Welder's swap, Reanimate's life loss, Noxious Gearhulk's life gain, "tap N
+  untapped X" costs, attack triggers that need to know the defending player.
+- Mana Vault paid {4} to untap for three mana; Reanimate was spent on a one-drop.
+- Tooling: `scripts/sim-judge.js --dump <dir>` writes each game exactly as the judge reads it, without judging
+  (this is how the tri-land bug was found); mass removal and multi-card draws now print a line (C2); a filter
+  with no source no longer blames the card being tested (C1).
+
+**Checked and not reproduced** (the judge's reading, not the pilot's play): "Exploration's extra land drop is
+never used" (it is — 13 two-land turns in 161 Titania turns, no unused drops found), "commander castable but not
+cast" (two cases in 40 pods; the rest were the commander being cast later in the same turn).
+
+Three more, found the same way:
+
+- **Extra land drops did nothing** for Exploration, Azusa, The Gitrog Monster, Aesi, Dryad of the Ilysian Grove,
+  Loot, Mina and Denn — the extraction files that sentence under two different ops and only one was read — and
+  "you may play an additional land this turn" (Explore, Escape to the Wilds) was not modelled at all. Titania's
+  two-land turns went from 13 to 36 in 167. The earlier "not reproduced" verdict on this was wrong: the check
+  that found no unused drops was itself asking the broken rule how many drops there were.
+- **A spell cast from exile went back to exile and stayed castable**, so one impulse-drawn spell could be cast
+  again and again in a turn (Zada recasting a Treasure-making spell without end; one game ran for minutes).
+- A self-sacrifice ramp permanent was never cashed in: Sakura-Tribe Elder, Wayfarer's Bauble, Burnished Hart.
+
+Combat, measured against the pilot without each rule: a real card that a blocker would eat for free stays out of
+a swarm attack (50.9% over 1,600 games); a commander whose abilities trigger on attacking is not held back as
+"too precious" (51.1% over 1,600); keeping free-damage attackers home when the swing back is close to lethal
+(49.8% over 1,200). None is a large effect; the first two are in the right direction.
+
+Safety caps: 300 permanents per player (was 1,000) and 40 copies of one spell — a board past that decides
+nothing and made single turns take minutes.
+
+- **Fifth judge round, same 24 pods**, after the mana, land-drop and exile-recast fixes:
+
+  | per 100 turns | first | fourth | fifth |
+  |---|---|---|---|
+  | mean turn score | 7.80 | 8.16 | 8.32 |
+  | all notes | 69.3 | 56.1 | 50.0 |
+  | unspent mana | 9.2 | 6.3 | 4.0 |
+  | missed land drop | 1.8 | 2.9 | 0.0 |
+  | held a card it should have cast | 9.7 | 6.9 | 5.7 |
+  | wrong order | 9.5 | 7.0 | 7.0 |
+  | suspected rules errors | 13.1 | 9.9 | 9.8 |
+  | bad attack | 4.7 | 3.8 | 4.0 |
+  | missed attack | 4.0 | 4.6 | 4.5 |
+  | bad target | 3.4 | 4.2 | 3.9 |
+
+  Combat and targeting have not moved across five rounds. Rules suspects are now a long tail: 46 different cards
+  in this round, none named more than three times.
+
+  Fixed after this round was judged: Massacre Wurm's "that player loses 2 life" hit its own controller (any
+  "that player" effect on an opponent's event did); Mana Breach bounced an opponent's land whoever cast the
+  spell; Braids's second half was missing and it sacrificed lands; Dispel countered creature spells; Sword of
+  Feast and Famine made its own controller discard; Miirym copied the best Dragon out, not the one entering;
+  Thought Vessel; Extravagant Replication copying a legendary; Eater of the Dead untapping with nothing to exile;
+  Tireless Provisioner taking Food over Treasure.
+
+Combat and timing, after the fifth round (each against the pilot without the rule):
+
+- The stay-home guard now asks who can block what. It used to count heads: every creature kept home was assumed to
+  stop the opponent's biggest attacker, so a ground 7/7 stayed back against a sky full of Drakes, and a player
+  already dead on board never raced. Now an attacker is only pulled back if its staying home lowers the worst
+  swing back. 50.5% over 1,600 games.
+- A mana creature or a creature with abilities is not swarm fodder (Fyndhorn Elves into a 3/3, Baral into a
+  deathtouch blocker); tokens and plain bodies are. 50.9% over 1,600.
+- An attacker nobody on that side can block may be sent at an opponent's planeswalker instead of another
+  player's face. 49.9% over 1,920 — no win-rate effect; it is here because five rounds of notes asked for it.
+- The pilot asks the rules whether a land would enter tapped (Temples, tri-lands and check lands were invisible
+  to the old text check); Lotus Field is not one of the first three lands; a fog or a flash creature whose
+  enters-effect needs a spell on the stack is not cast in its own main phase; Whitemane Lion is not cast just to
+  return itself. Together 50.7% over 1,920.
+
+- **Sixth judge round**, the same 24 pods and a fresh set of 24 (seed 5) the pilot had never been tuned against:
+
+  | per 100 turns | fifth | sixth | sixth, fresh pods |
+  |---|---|---|---|
+  | mean turn score | 8.32 | 8.36 | 8.23 |
+  | all notes | 50.0 | 49.3 | 53.2 |
+  | bad attack | 4.0 | 2.0 | 4.6 |
+  | missed attack | 4.5 | 4.1 | 3.6 |
+  | bad target | 3.9 | 4.1 | 3.4 |
+  | suspected rules errors | 9.8 | 8.6 | 7.6 |
+  | held a card it should have cast | 5.7 | 8.0 | 8.6 |
+  | wrong order | 7.0 | 6.1 | 6.4 |
+  | unspent mana | 4.0 | 4.8 | 3.7 |
+  | pointless cast | 3.0 | 2.9 | 5.9 |
+
+  The fresh pods score within a tenth of the tuned ones, so the gains are not fitted to those 24 games. Bad
+  attacks halved on the tuned set but not on the fresh one. "Held a card it should have cast" went up in both —
+  the next thing to reproduce.
+
+## Bending (Avatar: The Last Airbender cards)
+
+None of the four bending mechanics did anything; a deck built on them had about thirty-five dead cards.
+
+- **Earthbend N**: a land becomes a 0/0 creature with haste, still a land, with N +1/+1 counters; it comes back
+  tapped when it dies or is exiled. The data spells it four ways (a keyword on a counter effect, a granted
+  ability, bare text, a keyword with no effect at all on Earthbending Lesson) — all four are read.
+- **Airbend**: exile, and the owner may cast it for {2}. Works on your own permanents (Appa) and on opponents'.
+  Avatar's Wrath keeps your own best creature.
+- **Firebending N**: N red mana on attack.
+- **Waterbend {N}**: artifacts and idle creatures may be tapped to help pay; "unless you waterbend {2}" and an
+  optional waterbend additional cost are paid when affordable. Exhaust abilities are once per game.
+- "Whenever you waterbend, earthbend, firebend, or airbend" triggers, and "if you've done all four this turn".
+- Yue's free noncreature spell from hand.
+
+The Aang deck went from 9.4% to 11.3% over 480 games. Still unread in that deck: Momo's cost reduction, Katara
+the Fearless doubling Ally triggers, Toph making artifacts lands, Team Avatar's "attacks alone".
+
+## Found in the sixth round (fixed after it was judged)
+
+Each was reproduced from a trace before it was changed.
+
+- **A creature's own "when this dies" trigger fired once for every player at the table** (Myr Sire gave all four
+  players a token). The dying object was offered as a trigger source in each opponent's game too.
+- **The monarchy never moved.** Becoming the monarch did not take it from the old monarch, and combat damage to
+  the monarch did not take the crown.
+- Whip of Erebos's "exile it at the beginning of the next end step" exiled an opponent's creature instead of the
+  one it brought back.
+- "Activate only if…" was never checked (Sea Gate Wreckage with a full hand, Idol of Oblivion with no token).
+- Everflowing Chalice was cast for {0} with no kicks. Multikicker now takes as many kicks as spare mana pays for
+  (two at most while there are other cards to cast), and a card that is nothing unkicked waits.
+- Curse of the Swine exiled one creature whatever X was; X is also capped at the creatures there are to exile.
+- Chord of Calling and Eldritch Evolution found nothing ("mana value X or less" was unread).
+- Bojuka Bog exiled one card, not the graveyard. Eldrazi Monument stayed with no creature to sacrifice ("if you
+  can't"). Gempalm Incinerator's cycling trigger fired on any discard. Bloodletter of Aclazotz did not double.
+  Incite Rebellion dealt nothing. Well of Lost Dreams drew for free. Charismatic Conqueror's opponents never
+  tapped the permanent.
+- Pilot: a commander taxed {4} or more is no longer the automatic first cast (four notes about recasting for
+  eight over a strong card in hand). 50.2% over 1,920 games — no win-rate effect.
+
+- The One Ring's "protection from everything until your next turn" did nothing: its controller now takes no
+  damage and is not attacked until their next turn.
+- Living weapon and For Mirrodin! made no token (they were listed as needing no model).
+- Braids, Conjurer Adept put nothing onto the battlefield; Archfiend of Depravity made nobody sacrifice;
+  Epochrasite came back from the graveyard without its counters.
+- Pilot: a ritual (Dark Ritual, Battle Hymn, Brightstone Ritual) is cast only when its mana, in its colours,
+  brings a card in hand or the commander within reach. 49.9% over 1,920 games.
+
+Still open from this round: Stensia Masquerade's counter on the wrong Vampire, mobilize tokens, Surgehacker Mech,
+Traitorous Greed's target, Nahiri's ultimate, Rupture Spire, High Tide, Finale of Devastation, Zada not copying
+Ancestors' Aid, Muldrotha playing more than one land a turn from the graveyard, Return of the Wildspeaker,
+Emrakul's turn control, Urza's Saga.
+
+- **Seventh judge round**, after bending and the sixth-round fixes:
+
+  | per 100 turns | sixth | seventh | sixth, fresh | seventh, fresh |
+  |---|---|---|---|---|
+  | mean turn score | 8.36 | 8.39 | 8.23 | 8.33 |
+  | all notes | 49.3 | 48.3 | 53.2 | 46.1 |
+  | suspected rules errors | 8.6 | 7.5 | 7.6 | 5.9 |
+  | held a card it should have cast | 8.0 | 9.1 | 8.6 | 7.8 |
+  | wrong order | 6.1 | 4.5 | 6.4 | 7.4 |
+  | bad attack | 2.0 | 3.5 | 4.6 | 4.4 |
+  | missed attack | 4.1 | 4.4 | 3.6 | 3.8 |
+  | bad target | 4.1 | 4.4 | 3.4 | 3.0 |
+  | unspent mana | 4.8 | 4.0 | 3.7 | 2.8 |
+  | pointless cast | 2.9 | 2.8 | 5.9 | 3.5 |
+
+  The fresh pods moved more than the tuned ones. Combat notes are flat again, and "held a card it should have
+  cast" is now the largest pilot category on the tuned set — almost all of it is one card judged better than
+  the one cast, not mana left unused.
+
+  Fixed after this round: Curse of the Swine gave no Boars. Checked and left alone: Sram's equipment "cast for
+  0" is four cost reducers in that deck stacking, which is legal.
+
+## Seven more decks (43 in the pool)
+
+Two of Will's own lists (Vren, the Relentless; Ingris Stingerquill — not committed) and five EDHREC average
+decks chosen for archetypes the pool lacked: Prosper (play from exile), Isshin (attack triggers), Wilhelt
+(Zombies), Pantlaza (Dinosaurs), Tergrid (discard). Six of their cards had no card data and were extracted.
+
+What they showed, all fixed:
+
+- Isshin's "triggers an additional time" on attack was unread — 8% to 24%.
+- Vren: creatures an opponent controls are exiled instead of dying, and the end-step Rats count them.
+- Decayed (can't block, sacrificed after attacking) and Wilhelt's "if it didn't have decayed".
+- Edicts were never cast: "each opponent sacrifices a creature" sits inside a mode or a die-roll table in the
+  data, so the pilot saw no target and discarded them at hand size. They are now valued at what each opponent
+  would give up. A one-opponent edict with no filter in the data did nothing, and is now aimed at the opponent
+  with the fewest creatures to choose from.
+- "You may sacrifice a Zombie. If you do, draw a card" sacrificed the commander offering it.
+
+- Prosper's "whenever you play a card from exile" never fired (lands count too) — 12% to 24%.
+
+- Vren's Rat tokens were 1/1 for ever: "this token gets +1/+1 for each other Rat you control" was unread.
+  6% to 27.5% over 240 games.
+- Call the Spirit Dragons won the game with fewer than five Dragons (the judge had flagged it; a Wilhelt game
+  ended on turn 6 to it). It now needs a different Dragon for each colour. The Ur-Dragon: 50% to 45%.
+
+Still weak: Wilhelt (about 12%).
+
+- **Eighth judge round, on the 43-deck pool** (different pods from the earlier rounds, so not a like-for-like
+  comparison): mean 8.38, 50.2 notes per 100 turns, suspected rules errors 10.5 — up, because the new decks
+  brought new cards. Thirteen of those notes were one card: Tergrid, a double-faced creature, was a 0/0.
+
+  Fixed after it was judged: power and toughness for five more double-faced creatures (Tergrid, Birgi, Poppet
+  Stitcher, Ojer Axonil, Echo of Death's Wail); amass; discover (Pantlaza); "whenever a player attacks with
+  three or more creatures" (Aurelia, the Law Above); "for each experience counter you have" (Otharri);
+  Kinjalli's Sunwing entering tapped because of its own "creatures your opponents control enter tapped".
+
+  Tried and dropped: keeping decayed tokens home as sacrifice fodder (6.8% against 6.0% for Wilhelt over 600
+  games — no effect). Wilhelt stays low (about 7%) with nothing obviously misread left in his list.
+
+  Closed afterwards (all nine that were left open from this round):
+  - Animate Dead no longer sits on a living creature when cast; it is only cast with a creature card to raise.
+  - Consuming Aberration counts the real opposing graveyards (it was a 0/0), and its trigger turns each
+    opponent's library over down to the first land.
+  - Opponents' mills go through the milled seat's own `mill`, so Bruvac and The Water Crystal (+4) apply.
+  - Syr Konrad never triggered at all — his "or a creature card is put into a graveyard…" clause was read as
+    an unreadable condition. He now sees deaths, creature cards reaching any graveyard from elsewhere
+    (`creature_card_gy`, forwarded) and creature cards leaving his controller's graveyard.
+  - Aluren: creature spells of mana value 3 or less are free for every seat (commander tax still owed).
+  - Darksteel Monolith: once a turn a colourless spell of mana value 3+ from hand costs {0}.
+  - Contagion Engine: "When this artifact enters" fires for itself only, and puts the counters on the
+    creatures of the opponent with the most.
+  - Divine Reckoning: every seat keeps its best creature (the commander first), the rest are destroyed.
+  - Tokens made "tapped and attacking" attack the player their maker is attacking (one each for "for each
+    opponent"); the wording is also read off the token's own text.
