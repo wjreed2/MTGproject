@@ -421,7 +421,7 @@ class Game {
       if (rv) { const subs = rv.slice(1).filter(Boolean); if (this.you.hand.some(o => o !== obj && subs.some(sb => o.def.subLc.includes(sb)))) continue; return true; }
       // Shock lands: pay the life while it is cheap.
       const pay = /you may pay (\d+) life/.exec(t);
-      if (pay) { if (this.you.life > 10 + (+pay[1])) { this.you.life -= +pay[1]; continue; } return true; }
+      if (pay) { if (this.you.life > 10 + (+pay[1]) && this.payForUntapped !== false) { this.you.life -= +pay[1]; continue; } return true; }
       if (/unless you have two or more opponents/.test(t)) { if (this.livingOpps().length >= 2) continue; return true; }
       let m = /unless you control (?:an? |two or more |three or more )?(?:other )?([a-z]+)/.exec(t);
       if (m) {

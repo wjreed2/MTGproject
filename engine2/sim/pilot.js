@@ -30,8 +30,8 @@ const RAMP_ROLES = ['ramp', 'mana_rock', 'mana_dork'];
  *   chump       life margin under which spare tokens chump big attackers (0 = only when lethal)
  *   blockTrade  how much better the attacker must be than the blocker to trade with it (lower = trade more)
  */
-const PARAM_DEFAULTS = { lead: 7, guard: 1, trade: 1, combo: 1, removal: 1, sweep: 10, reserve: 1, mull: 1, commander: 95, ramp: 0, chump: 12, blockTrade: 1 };
-const PARAM_CANDIDATES = { lead: [0, 15], guard: [0, 1.5], trade: [0.5, 2], combo: [0.3, 2], removal: [0.6, 1.5], sweep: [0, 25], reserve: [0], mull: [0, 2], commander: [70], ramp: [-35], chump: [0, 20], blockTrade: [0.6, 1.6] };
+const PARAM_DEFAULTS = { lead: 7, guard: 1, trade: 1, combo: 1, removal: 1, sweep: 10, reserve: 0, mull: 1, commander: 95, ramp: 0, chump: 12, blockTrade: 1 };
+const PARAM_CANDIDATES = { lead: [0, 15], guard: [0, 1.5], trade: [0.5, 2], combo: [0.3, 2], removal: [0.6, 1.5], sweep: [0, 25], reserve: [1], mull: [0, 2], commander: [70], ramp: [-35], chump: [0, 20], blockTrade: [0.6, 1.6] };
 
 function makePilot(options) {
   const opt = Object.assign({ interaction: 'hold', planLinks: null }, options);
@@ -290,6 +290,24 @@ function makePilot(options) {
     return v;
   }
   const boardPower = game => game.bf.reduce((n, o) => n + (game.isCreature(o) ? Math.max(0, game.chars(o).power) : 0), 0);
+  // Power a sweeper removes from our board and from the opponents', reading its filter and (for damage) its size.
+  function sweepToll(g, d) {
+    const e = spellEffects(d).find(x => /^(destroy|exile|damage|bounce|tuck|sacrifice_forced)$/.test(x.op) && x.target && x.target.object && x.target.object.all && x.target.object.controller !== 'opp');
+    if (!e) return null;
+    const f = Object.assign({}, e.target.object, { all: null, controller: null, zone: null });
+    let n = null;
+    if (e.op === 'damage') { try { n = F.quantity(g, e.n, {}, null); } catch (_) { n = null; } }
+    const dies = (game, o) => {
+      if (!game.isCreature(o)) return false;
+      let hit; try { hit = F.matches(game, f, o, null); } catch (_) { hit = true; }
+      if (!hit) return false;
+      const c = game.chars(o);
+      if (e.op === 'destroy' && c.keywords.has('indestructible')) return false;
+      return e.op !== 'damage' || n == null || !Number.isFinite(n) || c.toughness - (o.damage || 0) <= n;
+    };
+    const lost = game => game.bf.reduce((t, o) => t + (dies(game, o) ? Math.max(0, game.chars(o).power) : 0), 0);
+    return { mine: lost(g), theirs: g.opps.filter(x => !x.dead).reduce((t, x) => t + lost(x.game), 0) };
+  }
   // Would this spell's opposing-target effects find something worth a card?
   function enemyTargetValue(g, def) {
     let best = 0;
@@ -344,7 +362,10 @@ function makePilot(options) {
     if (p.sweeper) {
       // At a real table: sweep when the opponents' boards outweigh ours by a wide margin.
       if (!g.table) return -1;
-      const mine = boardPower(g), theirs = g.opps.filter(x => !x.dead).reduce((n, x) => n + boardPower(x.game), 0);
+      // Count what the sweeper would actually kill on each side: a one-sided one (everything that isn't
+      // enchanted, everything with toughness 3 or less) costs us little and is cast much sooner.
+      const toll = ex('sweep') ? sweepToll(g, d) : null;
+      const mine = toll ? toll.mine : boardPower(g), theirs = toll ? toll.theirs : g.opps.filter(x => !x.dead).reduce((n, x) => n + boardPower(x.game), 0);
       if (theirs >= 2 * mine + P.sweep) return 60;
       // Or to stay alive: one opponent's board kills us through our blockers next turn.
       if (ex('sweep')) {
@@ -433,16 +454,46 @@ function makePilot(options) {
       g.playLand(backs[0], { back: true });
       return true;
     }
-    // Would an untapped land let us cast something this turn that we otherwise could not?
+    // Which land? The one that lets us cast the best card this turn; failing that, the one that fixes the
+    // colours the hand is short of; a tapped land on a turn with nothing to cast, an untapped one otherwise.
     const avail = g.available();
-    const needNow = g.you.hand.some(o => !o.def.isLand && priority(g, o) > 0 && o.def.mv === avail + 1)
-      || (g.commander && g.commander.zone === 'command' && g.commander.def.mv + 2 * g.you.commanderCasts === avail + 1);
-    const tapped = o => o.def.restrictions.some(r => r.kind === 'enters_tapped');
-    const colours = o => new Set(o.def.intrinsicMana.concat(o.def.manaAbilities.map(r => (r.a.effects[0] && r.a.effects[0].mana) || '')).join('')).size;
+    const tapped = o => o.def.restrictions.some(r => r.kind === 'enters_tapped' && !/you may pay \d+ life|reveal an?/i.test(r.text || ''))
+      || /onto the battlefield tapped|enters tapped\.?$/i.test(o.def.isLand && !o.def.manaAbilities.length && !o.def.intrinsicMana.length ? (o.def.text || '') : '');
+    const colourSet = o => {
+      const d = o.def, raw = d.intrinsicMana.concat(d.manaAbilities.map(r => JSON.stringify(r.a.effects || []))).join(' ');
+      // A land with no mana ability of its own that searches for one (fetch lands, Evolving Wilds) finds what is needed.
+      if (d.isLand && !d.intrinsicMana.length && !d.manaAbilities.length) return /search your library/i.test(d.text || '') ? new Set('WUBRG') : new Set();
+      if (/any|chosen|commander/i.test(raw)) return new Set('WUBRG');
+      return new Set((raw.match(/\b[WUBRG]\b|"mana":"[WUBRGC{}]+"/g) || []).join('').replace(/[^WUBRG]/g, ''));
+    };
+    const have = new Set();
+    for (const o of g.bf) if (o.def.isLand || o.def.manaAbilities.length) for (const c of colourSet(o)) have.add(c);
+    const wanted = g.you.hand.filter(o => !o.def.isLand && priority(g, o) > 0).map(o => ({ cost: o.def.cost, pr: priority(g, o) }));
+    if (g.commander && g.commander.zone === 'command') wanted.push({ cost: Object.assign({}, g.commander.def.cost, { mv: g.commander.def.mv + 2 * g.you.commanderCasts }), pr: P.commander });
+    const payable = (cost, cols) => (cost.pips || []).every(p => p === 'C' || /[^WUBRG]/.test(p) || [...p].some(c => cols.has(c)));
+    const landScore = o => {
+      const cols = new Set([...have, ...colourSet(o)]), up = tapped(o) ? 0 : 1;
+      let now = 0, fixes = 0;
+      for (const w of wanted) {
+        const ok = payable(w.cost, cols);
+        if (ok && !payable(w.cost, have)) fixes++;
+        if (up && ok && w.cost.mv <= avail + 1 && (w.cost.mv === avail + 1 || !payable(w.cost, have))) now = Math.max(now, w.pr);
+      }
+      return { now, fixes, up, n: colourSet(o).size };
+    };
     // A bounce land with no other land out only returns itself: play something else first.
     if (landsInPlay(g) === 0) { const rest = lands.filter(o => !/return a land you control to its owner'?s hand/i.test(o.def.text || '')); if (rest.length) lands = rest; else if (lands.every(o => o.zone === 'hand')) return false; }
-    lands.sort((a, b) => (needNow ? tapped(a) - tapped(b) : tapped(b) - tapped(a)) || colours(b) - colours(a));
+    const scored = new Map(lands.map(o => [o, ex('land') ? landScore(o) : { now: 0, fixes: 0, up: tapped(o) ? 0 : 1, n: colourSet(o).size }]));
+    const anyNow = [...scored.values()].some(v => v.now > 0);
+    const idle = !anyNow && !wanted.some(w => w.cost.mv <= avail && payable(w.cost, have));
+    lands.sort((a, b) => {
+      const x = scored.get(a), y = scored.get(b);
+      return (y.now - x.now) || (idle ? x.up - y.up : y.up - x.up) || (y.fixes - x.fixes) || (y.n - x.n);
+    });
+    // Paying life for an untapped shock land is only worth it with something to spend the mana on.
+    g.payForUntapped = !idle;
     g.playLand(lands[0]);
+    g.payForUntapped = undefined;
     return true;
   }
 

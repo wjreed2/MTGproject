@@ -198,8 +198,7 @@ function printSummary(s) {
 // What a repeated complaint suggests trying. Settings are tried one value at a time from the
 // tuner's own candidate list; card notes come straight from the card the judge named.
 const KNOBS = {
-  unspent_mana: [{ reserve: 0 }, { commander: 70 }],
-  should_have_cast: [{ reserve: 0 }],
+  unspent_mana: [{ commander: 70 }, { ramp: -35 }],
   missed_attack: [{ guard: 0 }, { trade: 2 }],
   bad_attack: [{ guard: 1.5 }, { trade: 0.5 }],
   bad_block: [{ blockTrade: 1.6 }, { blockTrade: 0.6 }, { chump: 0 }],

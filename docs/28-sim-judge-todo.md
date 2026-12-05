@@ -13,17 +13,17 @@ Counts are judge notes, not verified bugs. "Decks" is how many different decks t
 ## A. Pilot (how the players choose)
 
 ### Mana and land drops
-- [ ] **A1. Pick the land that lets you cast something this turn.** Leads a colourless/utility land or the
+- [x] **A1. Pick the land that lets you cast something this turn.** Leads a colourless/utility land or the
   wrong basic and strands a one- or two-drop; plays a tapped land on a turn it had a play, and an untapped
   one on a turn it had none. *14 decks* (Rakdos, Sram, Grazilaxx, Treebeard, Muldrotha, Xyris, Winter,
   Korvold, Sythis, Ulalek, Kalamax, Kozilek, Titania, Omnath).
-- [ ] **A2. Don't pay life for an untapped shock land with nothing to spend the mana on.** *4 decks.*
+- [x] **A2. Don't pay life for an untapped shock land with nothing to spend the mana on.** *4 decks.*
 - [ ] **A3. Fetch before you spend, and fetch the colour you are missing.** Cracks fetch lands after casting;
   land searches take a basic that leaves green/blue cards stranded. *5 decks.*
 - [ ] **A4. Use extra land drops** (Exploration, Azusa, Dryad of the Ilysian Grove). *2 decks, 14 notes.*
 - [ ] **A5. Mana rocks and cost reducers first.** Sol Ring, Medallions, Nightscape Familiar cast after the
   spells they would have paid for. *8 decks.*
-- [ ] **A6. Spend the mana you have.** 71 notes in 21 decks, three shapes:
+- [ ] **A6. Spend the mana you have.** `[part]` — "hold mana up for responses" is now off by default (+2.0 pts for the deck that switches, 22 of 32 decks up); commander-in-zone, cheap leftovers and mana sinks still open. 71 notes in 21 decks, three shapes:
   - commander affordable and left in the command zone (*10 decks*);
   - one to three mana floating with a cheap card in hand (*8 decks*);
   - spare mana with a useful ability on the table: Scavenging Ooze, Burnished Hart, Voltaic Key,
@@ -40,7 +40,7 @@ Counts are judge notes, not verified bugs. "Decks" is how many different decks t
   (Kalamax, Korvold; *2 decks*).
 
 ### Sweepers and removal
-- [ ] **A10. Cast the sweeper when behind.** Toxic Deluge, Winds of Rath, Divine Reckoning, Starfall
+- [ ] **A10. Cast the sweeper when behind.** `[part]` — the pilot now counts what the sweeper kills on each side (one-sided sweeps go sooner); −X/−X sweepers (Toxic Deluge, Massacre Wurm) are still not recognised as sweepers. Toxic Deluge, Winds of Rath, Divine Reckoning, Starfall
   Invocation, Massacre Wurm, All Is Dust, Blasphemous Act held (or discarded) while facing a wide board,
   including one-sided cases. *9 decks* — the single most costly pattern the judge found.
 - [ ] **A11. Use the bigger mode when it is affordable:** overload (Cyclonic Rift), kicker (Thieving
@@ -208,3 +208,9 @@ the list in their own right. Notes are counts across the 98 judged games.
 4. B4–B21 — verify each, fix the real ones.
 5. A20, A24, A12 — equipment, discards, removal targets.
 6. Re-judge (C3) and compare the mean turn score and win rates before and after.
+
+## Measured so far
+- Reserve off by default: baseline 25.1% → 27.1% for the switching deck over 32 decks × 240 games.
+- Sweeper toll and land choice (A1, A2, A10): 50.6% over 480 games and 49.7% over 4,800 games against the pilot
+  without them — no win-rate effect either way. Win rate is too blunt for these; whether they worked is a
+  question for the next re-judge (do the "wrong land" and "held sweeper" notes drop?).
