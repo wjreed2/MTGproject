@@ -417,3 +417,25 @@ Still open from this round: Stensia Masquerade's counter on the wrong Vampire, m
 Traitorous Greed's target, Nahiri's ultimate, Rupture Spire, High Tide, Finale of Devastation, Zada not copying
 Ancestors' Aid, Muldrotha playing more than one land a turn from the graveyard, Return of the Wildspeaker,
 Emrakul's turn control, Urza's Saga.
+
+- **Seventh judge round**, after bending and the sixth-round fixes:
+
+  | per 100 turns | sixth | seventh | sixth, fresh | seventh, fresh |
+  |---|---|---|---|---|
+  | mean turn score | 8.36 | 8.39 | 8.23 | 8.33 |
+  | all notes | 49.3 | 48.3 | 53.2 | 46.1 |
+  | suspected rules errors | 8.6 | 7.5 | 7.6 | 5.9 |
+  | held a card it should have cast | 8.0 | 9.1 | 8.6 | 7.8 |
+  | wrong order | 6.1 | 4.5 | 6.4 | 7.4 |
+  | bad attack | 2.0 | 3.5 | 4.6 | 4.4 |
+  | missed attack | 4.1 | 4.4 | 3.6 | 3.8 |
+  | bad target | 4.1 | 4.4 | 3.4 | 3.0 |
+  | unspent mana | 4.8 | 4.0 | 3.7 | 2.8 |
+  | pointless cast | 2.9 | 2.8 | 5.9 | 3.5 |
+
+  The fresh pods moved more than the tuned ones. Combat notes are flat again, and "held a card it should have
+  cast" is now the largest pilot category on the tuned set — almost all of it is one card judged better than
+  the one cast, not mana left unused.
+
+  Fixed after this round: Curse of the Swine gave no Boars. Checked and left alone: Sram's equipment "cast for
+  0" is four cost reducers in that deck stacking, which is legal.

@@ -1139,7 +1139,7 @@ function removal(g, e, ctx, act) {
   for (const o of picks) {
     const ok = e.op === 'destroy' ? !g.hasKw(o, 'indestructible') : true;
     g.note(`    ${e.op} ${o.home.name}'s ${o.def.name}${ok ? '' : ' — it is indestructible'}`);
-    ctx.thatController = o.home; ctx.removed = o;
+    ctx.thatController = o.home; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o);
     act(o, o.home); did = true;
   }
   if (did) T.settle();
@@ -1442,6 +1442,18 @@ function run(g, list, ctx) {
       const c = h && !h.eliminated ? h.you.hand.filter(o => F.matches(h, f, o, null)).sort((a, b) => (a.def.isLand ? 0 : a.def.mv) - (b.def.isLand ? 0 : b.def.mv)).pop() : null;
       if (c) { g.note(`    ${h.name} puts ${c.def.name} onto the battlefield`); h.move(c, 'battlefield'); h.flush(); }
       ctx.prevDid = !!c; any = any || !!c; continue;
+    }
+    // "For each creature exiled this way, its controller creates a 2/2 Boar" (Curse of the Swine).
+    if (e.op === 'repeat_for_each' && /for each (creature|permanent) (exiled|destroyed) this way, its controller creates/i.test(e.text || '') && e.sub && e.sub[0] && e.sub[0].op === 'create_token') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const made = new Map();
+      for (const o of ctx.removedAll || []) {
+        const h = o.home || g;
+        if (h.eliminated) continue;
+        if (OPS.create_token(h, Object.assign({}, e.sub[0], { target: { who: 'you' }, n: { kind: 'fixed', value: 1 } }), { src: ctx.src, phantom: false, quiet: true })) made.set(h.name, (made.get(h.name) || 0) + 1);
+      }
+      if (made.size) g.note(`    ${[...made].map(([k, v]) => k + ' creates ' + v + '× ' + ((e.sub[0].token && e.sub[0].token.name) || 'token')).join(', ')}`);
+      ctx.prevDid = made.size > 0; any = any || made.size > 0; continue;
     }
     // "That player chooses up to two creatures they control, then sacrifices the rest" (Archfiend of Depravity).
     if (e.op === 'sacrifice_forced' && e.n && /^the rest$/i.test(String(e.n.formula || '').trim())) {
