@@ -47,8 +47,10 @@ function parseProduced(mana, n, identity) {
     // "{U}, {B}, or {R}" and "{U}/{B}/{R}" are a choice of one; "{C}{C}{C}" is all three.
     unitsOnce = /\bor\b|,|\}\s*\/\s*\{/i.test(s) ? [[...new Set(norm)].join('')] : norm;
   }
+  // Some IR writes "{B}{R}" with n = 2, counting the symbols rather than repeats: that is one {B}{R}.
+  const reps = unitsOnce.length > 1 && count === unitsOnce.length ? 1 : count;
   const out = [];
-  for (let i = 0; i < count; i++) out.push(...unitsOnce);
+  for (let i = 0; i < reps; i++) out.push(...unitsOnce);
   return out;
 }
 

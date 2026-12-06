@@ -38,6 +38,7 @@ console.log('mana — costs, produced mana, payment');
   check('hybrid + phyrexian', parseCost('{W/U}{U/P}').pips[0] === 'WU' && parseCost('{W/U}{U/P}').life === 2);
   check('produced "{R}{R}"', parseProduced('{R}{R}', 1, 'R').join() === 'R,R');
   check('produced bare "C" ×2 (Sol Ring)', parseProduced('C', 2, 'R').join() === 'C,C');
+  check('"{B}{R}" with n = 2 (the symbol count, as some IR writes it) is two mana, not four', parseProduced('{B}{R}', 2, 'BR').join() === 'B,R' && parseProduced('{G}', 2, 'G').join() === 'G,G');
   check('produced "any color…" clamps to identity', parseProduced("any color in your commander's color identity", 1, 'UB').join() === 'UB');
   check('produced "W, U, or B" is one flexible unit', parseProduced('W, U, or B', 1, 'WUBG').join() === 'WUB');
   check('unreadable mana is null, not guessed', parseProduced('mana equal to its power', 1, 'R') === null);
