@@ -13,6 +13,26 @@ const MAX_TOKENS_PER_EFFECT = 1000, MAX_REPEAT = 200, MAX_SPELL_COPIES = 40;
 const FROM_REVEALED = /\bof them\b|\bfrom among\b|revealed this way|milled this way|\bthose cards\b|\bone of those\b|\bthe rest\b/i;
 
 const cardName = ctx => (ctx.src ? (ctx.src.def.frontName || ctx.src.def.name) : '(unknown)');
+/**
+ * Fact or Fiction piles: the opponent who would most like to stop you splits the cards so that the better
+ * pile is as poor as possible (every split tried, valued with your own pilot's card values); you take the
+ * better pile.
+ */
+function factOrFiction(g, cards) {
+  const v = cards.map(o => Math.max(0.1, (g.pilot.cardValue ? g.pilot.cardValue(g, o) : 1) || 0.1));
+  let best = null;
+  for (let mask = 0; mask < (1 << cards.length); mask++) {
+    let a = 0, b = 0;
+    for (let i = 0; i < cards.length; i++) if (mask & (1 << i)) a += v[i]; else b += v[i];
+    const take = Math.max(a, b);
+    if (!best || take < best.take) best = { mask, take, a, b };
+  }
+  const inA = i => !!(best.mask & (1 << i));
+  const pileA = cards.filter((_, i) => inA(i)), pileB = cards.filter((_, i) => !inA(i));
+  const pick = best.a >= best.b ? pileA : pileB;
+  g.note(`    piles: ${pileA.map(o => o.def.name).join(', ') || '—'} | ${pileB.map(o => o.def.name).join(', ') || '—'} → takes ${pick.map(o => o.def.name).join(', ') || 'nothing'}`);
+  return pick;
+}
 const skip = (g, ctx, why) => { g.skip(cardName(ctx), why); return false; };
 
 /** Who an effect points at: 'you' | 'opps' | 'opp1' | 'all' | 'none'. */
@@ -154,7 +174,17 @@ const OPS = {
       let cands = ctx.revealed.filter(o => o.zone === 'library');
       let n;
       if (e.n && e.n.kind === 'count') { cands = cands.filter(o => F.matches(g, Object.assign({}, e.n.of, { zone: null }), o, ctx.src)); n = cands.length; }
-      else { n = F.quantity(g, e.n, ctx, 1); if (n == null) { n = Math.floor(cands.length / 2); g.skip(cardName(ctx), 'pile choice approximated (kept the better half): ' + text.slice(0, 60)); } }
+      else {
+        n = F.quantity(g, e.n, ctx, 1);
+        // Fact or Fiction: "An opponent separates those cards into two piles. Put one pile into your hand."
+        if (n == null && /separates? those cards into two piles/i.test((ctx.abilityText || '') + ' ' + text) && cands.length) {
+          const picked = factOrFiction(g, cands);
+          for (const o of picked) g.move(o, 'hand');
+          ctx.last = picked; ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
+          return picked.length > 0;
+        }
+        if (n == null) { n = Math.floor(cands.length / 2); g.skip(cardName(ctx), 'pile choice approximated (kept the better half): ' + text.slice(0, 60)); }
+      }
       const picked = g.pilot.chooseCards(g, cands, Math.min(n, cands.length), 'hand');
       for (const o of picked) g.move(o, 'hand');
       ctx.last = picked;
@@ -1527,9 +1557,11 @@ function run(g, list, ctx) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       let gone = 0;
       for (const h of [g].concat(g.livingOpps().map(p => p.game)).filter(Boolean)) {
-        const cs = h.bf.filter(o => h.isCreature(o)).sort((a, b) => (b.isCommander ? 100 : 0) + h.chars(b).power + h.chars(b).toughness - (a.isCommander ? 100 : 0) - h.chars(a).power - h.chars(a).toughness);
-        if (cs.length) g.note(`    ${h.name} keeps ${cs[0].def.name}`);
-        for (const o of cs.slice(1)) if (h.destroy(o)) gone++;
+        // Each player's own pilot chooses what it keeps.
+        const cs = h.bf.filter(o => h.isCreature(o));
+        const keep = cs.length ? (h.pilot.chooseKeep ? h.pilot.chooseKeep(h, cs) : cs[0]) : null;
+        if (keep) g.note(`    ${h.name} keeps ${keep.def.name}`);
+        for (const o of cs) if (o !== keep && h.destroy(o)) gone++;
       }
       if (g.table) g.table.crossDirty = true;
       ctx.prevDid = gone > 0; any = any || gone > 0; continue;

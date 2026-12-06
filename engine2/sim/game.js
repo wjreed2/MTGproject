@@ -873,6 +873,21 @@ class Game {
     for (const c of rest) this.move(c, 'library', { bottom: true });
     this.flush();
   }
+  /**
+   * Darksteel Monolith: once each turn, one colourless spell from hand for {0}. The pilot spends it on the
+   * best one — the colourless spell in hand that saves the most mana and can be cast at all.
+   */
+  monolithPick() {
+    let best = null;
+    for (const o of this.you.hand) {
+      const d = o.def;
+      if (d.isLand || !isColourless(d) || d.noCost) continue;
+      if (d.isPermanent && d.isLegendary && this.bf.some(x => x.def.name === d.name)) continue;
+      if (this.pilot.wouldCast && !this.pilot.wouldCast(this, o)) continue;
+      if (!best || d.mv > best.def.mv) best = o;
+    }
+    return best;
+  }
   /** Goad: the creature attacks each combat if able, and a player other than the one who goaded it if able. */
   goad(o, by, forever) { o.goad = { by, forever: !!forever }; this.dirty(); }
   forceGoaded(attackers) {
@@ -1104,7 +1119,7 @@ class Game {
     // Aluren: any player may cast creature spells with mana value 3 or less without paying their mana costs (commander tax is still owed).
     if ((mode === 'hand' || mode === 'command' || mode == null) && d.isCreature && d.mv <= 3 && this.table && this.table.locked(this, 'aluren')) base = parseCost('');
     // Darksteel Monolith: once each turn, {0} for a colourless spell cast from hand — kept for one worth it.
-    if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && d.mv >= 3 && this.monolithKey !== this.turnKey && isColourless(d) && this.bf.some(o => monolith(o.def))) base = parseCost('');
+    if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && this.monolithKey !== this.turnKey && isColourless(d) && this.bf.some(o => monolith(o.def)) && this.monolithPick() === obj) base = parseCost('');
     if (mode === 'exile' && obj.airbent) base = parseCost('{2}');                  // airbent: its owner may cast it for {2}
     if (obj.anyMana && base && base.pips && base.pips.length) { base = cloneCost(base); base.generic += base.pips.length; base.pips = []; }   // "mana of any type can be spent to cast it"
     const cost = cloneCost(base);
@@ -1256,7 +1271,7 @@ class Game {
   }
   cast(obj, info, opts) {
     const castFrom = obj.zone;   // hand, graveyard, library, exile, command — "whenever you cast a spell from your graveyard" cares
-    if (castFrom === 'hand' && (info.mode === 'hand' || info.mode == null) && obj.def.mv >= 3 && this.monolithKey !== this.turnKey && isColourless(obj.def) && this.bf.some(o => monolith(o.def))) { this.monolithKey = this.turnKey; this.note(`    Darksteel Monolith: ${obj.def.name} for {0}`); }
+    if (castFrom === 'hand' && (info.mode === 'hand' || info.mode == null) && info.cost.generic + info.cost.pips.length === 0 && obj.def.mv > 0 && this.monolithKey !== this.turnKey && isColourless(obj.def) && this.bf.some(o => monolith(o.def))) { this.monolithKey = this.turnKey; this.note(`    Darksteel Monolith: ${obj.def.name} for {0}`); }
     // Suspend: pay the suspend cost and exile it with time counters; it is cast for free when the last one comes off.
     if (info.mode === 'suspend') {
       const alt = obj.def.alternative.find(a => a.name === 'suspend');

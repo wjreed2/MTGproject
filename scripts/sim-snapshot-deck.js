@@ -34,12 +34,17 @@ async function snapshotDeck(db, deck) {
     `SELECT ${ROW_COLS.map(c => 'o.' + c).join(', ')}, s.ir_json, s.status
        FROM scryfall_oracle_cards o LEFT JOIN card_semantics s ON s.oracle_id = o.oracle_id
       WHERE o.name IN (?)`, [names]);
-  // Several oracle rows can share a name (tokens, art cards); prefer the one with an IR.
+  // Several oracle rows can share a name (tokens, art cards); prefer a real card, then the one with an IR.
+  // (An art-series row named "Clearwater Pathway" once stood in for the land, so the deck never played it.)
+  const junk = r => /^(art_series|token|double_faced_token|emblem|vanguard|scheme|planar)$/i.test(String(r.layout || ''));
   const byName = new Map();
-  const keep = (key, r) => { if (!byName.has(key) || (r.ir_json && !byName.get(key).ir_json)) byName.set(key, r); };
+  const keep = (key, r) => {
+    const cur = byName.get(key);
+    if (!cur || (junk(cur) && !junk(r)) || (junk(cur) === junk(r) && r.ir_json && !cur.ir_json)) byName.set(key, r);
+  };
   for (const r of rows) keep(r.name, r);
   // Decklists name a double-faced card by its front face; the oracle row is "Front // Back".
-  for (const name of names.filter(n => !byName.has(n) || !byName.get(n).ir_json)) {
+  for (const name of names.filter(n => !byName.has(n) || !byName.get(n).ir_json || junk(byName.get(n)))) {
     const [more] = await db.query(
       `SELECT ${ROW_COLS.map(c => 'o.' + c).join(', ')}, s.ir_json, s.status
          FROM scryfall_oracle_cards o LEFT JOIN card_semantics s ON s.oracle_id = o.oracle_id

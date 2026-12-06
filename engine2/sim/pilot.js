@@ -1125,7 +1125,11 @@ function makePilot(options) {
       return g.you.hand.filter(o => o !== except && (!opts || !opts.only || opts.only(o))).sort((a, b) => keepValue(g, a) - keepValue(g, b) || b.def.mv - a.def.mv).slice(0, n);
     },
     chooseSacrifice(g, cands, n, src) {
-      const worth = o => (o === src ? 1000 : 0) + (o.isCommander ? 500 : 0) + (o.isToken ? 0 : 50) + o.def.mv * 5 + (g.isCreature(o) ? g.chars(o).power : 0);
+      // A creature grown with counters (an Army, a +1/+1 engine) is worth its counters; a decayed token is the cheapest
+      // thing to give up (it can't block and leaves after attacking anyway).
+      const grown = o => (ex('sacval') && o.counters ? 2 * Math.max(0, (o.counters['+1/+1'] || 0) - (o.counters['-1/-1'] || 0)) : 0);
+      const doomed = o => (ex('sacval') && g.hasKw(o, 'decayed') ? -3 : 0);
+      const worth = o => (o === src ? 1000 : 0) + (o.isCommander ? 500 : 0) + (o.isToken ? 0 : 50) + o.def.mv * 5 + (g.isCreature(o) ? g.chars(o).power : 0) + grown(o) + doomed(o);
       return cands.slice().sort((a, b) => worth(a) - worth(b)).slice(0, n);
     },
     chooseCards(g, cands, n, to) {
@@ -1220,6 +1224,22 @@ function makePilot(options) {
     },
     /** Satya's copy: keep it for its mana value in energy when that leaves some energy for the rest of the deck. */
     keepTokenForEnergy(g, o, need) { const e = (g.you.pcounters || {}).energy || 0; return e >= need && (e - need >= 2 || o.def.mv >= 4); },
+    /**
+     * "Choose a creature you control; destroy the rest" (Divine Reckoning): keep the one worth most. An
+     * indestructible creature survives anyway, so the choice goes to the best of the others; the commander
+     * (back to the command zone for more tax) and engines (abilities) count above raw size.
+     */
+    chooseKeep(g, cs) {
+      const mortal = cs.filter(o => !g.hasKw(o, 'indestructible'));
+      const pool = mortal.length ? mortal : cs;
+      const val = o => { const ch = g.chars(o), d = o.def; return (o.isCommander ? 40 + 6 * g.you.commanderCasts : 0) + ch.power + ch.toughness
+        + 3 * (d.triggers.length + d.activated.length + d.statics.length + d.manaAbilities.length) + (o.isToken ? -2 : 0); };
+      return pool.slice().sort((a, b) => val(b) - val(a))[0];
+    },
+    /** How much the pilot wants this card in hand (the hand-management value). */
+    cardValue(g, obj) { return keepValue(g, obj); },
+    /** Would the pilot cast this at all (worth a free cast)? */
+    wouldCast(g, obj) { return priority(g, obj) > 0; },
     /** Cast what cascade hit? Yes, unless it would do nothing now (a counterspell with nothing to counter…). */
     castCascade(g, obj) { return obj.def.isPermanent || priority(g, obj) > 0; },
     /** Spree: the modes worth their extra cost ("+ {1} —"), best first, as far as the spare mana goes. */
