@@ -1827,5 +1827,46 @@ console.log('foretell, eternalize, embalm');
   check('embalm: a white Zombie copy with the card\'s own size', za && g.chars(za).power === 3 && za.def.colors[0] === 'W' && za.def.subLc.includes('zombie'), za && [g.chars(za).power, za.def.colors]);
 }
 
+console.log('the Ring tempts you');
+{
+  const { Table } = require('../engine2/sim/table');
+  const E = require('../engine2/sim/effects');
+  const hob = card('Test Hobbit', { mana_cost: '{G}', types: T(['Creature'], ['Halfling']), colors: ['G'], pt: { power: '1', toughness: '1' } }, { qty: 2 });
+  const big = card('Test Giant', { mana_cost: '{4}', types: T(['Creature'], ['Giant']), colors: ['G'], pt: { power: '5', toughness: '5' } }, { qty: 2 });
+  const watcher = card('Test Watcher', { mana_cost: '{2}', types: T(['Creature'], ['Wraith']), colors: ['B'], pt: { power: '1', toughness: '1' }, abilities: [{ kind: 'triggered', trigger: { event: 'other', controller_scope: 'you' }, effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }], text: 'Whenever the Ring tempts you, you gain 2 life.' }] });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([hob, big, watcher]) });
+  const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g, h] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = g;
+  const put = (gg, name) => { const o = gg.you.library.find(x => x.def.name === name); gg.move(o, 'battlefield'); o.sick = false; gg.flush(); return o; };
+  const hb = put(g, 'Test Hobbit'); put(g, 'Test Watcher');
+  const l0 = g.you.life;
+  E.run(g, [{ op: 'grant_ability', target: { who: 'you' }, text: 'The Ring tempts you.' }], { src: hb, spell: true }); g.flush();
+  check('the Ring tempts you: level 1 and a Ring-bearer chosen', g.ringLevel === 1 && !!g.ringBearer, [g.ringLevel, g.ringBearer && g.ringBearer.def.name]);
+  check('"whenever the Ring tempts you" triggers', g.you.life === l0 + 2, [l0, g.you.life]);
+  g.ringBearer = hb;
+  const gi = put(h, 'Test Giant');
+  check('level 1: the Ring-bearer can\'t be blocked by a creature with greater power', !t.canBlock(h, gi, g, hb));
+  for (let i = 0; i < 4; i++) E.run(g, [{ op: 'grant_ability', target: { who: 'you' }, text: 'the Ring tempts you' }], { src: hb, spell: true });
+  check('the Ring stops at level 4', g.ringLevel === 4, g.ringLevel);
+}
+
+console.log('prowl');
+{
+  const rap = card('Test Raptor', { mana_cost: '{2}{R}', types: T(['Creature'], ['Dinosaur']), colors: ['R'], pt: { power: '3', toughness: '2' } }, { row: { oracle_text: 'Dinosaur spells you cast have prowl {2}{R}.' } });
+  const rex = card('Test Rex', { mana_cost: '{5}{R}{R}', types: T(['Creature'], ['Dinosaur']), colors: ['R'], pt: { power: '7', toughness: '7' } });
+  const elf = card('Test Elf', { mana_cost: '{3}{R}', types: T(['Creature'], ['Elf']), colors: ['R'], pt: { power: '2', toughness: '2' } });
+  const { g, put, lands } = table(Object.assign({}, synth, { cards: synth.cards.concat([rap, rex, elf, card('Mountain', { types: T(['Land'], ['Mountain'], ['Basic']), abilities: [] }, { qty: 8 })]) }));
+  lands(4);
+  const r = put('Test Raptor'); const x = put('Test Rex', 'hand'), e = put('Test Elf', 'hand');
+  check('no prowl before combat damage', !g.castable(x, 'prowl'));
+  g.prowlKey = g.turnKey; g.prowlSubs = new Set(r.def.subLc);
+  const pi = g.castable(x, 'prowl');
+  check('a Dinosaur dealt combat damage: a Dinosaur spell may be cast for its granted prowl cost', pi && pi.cost.generic === 2 && pi.cost.pips.length === 1, pi && pi.cost);
+  check('…not a spell that shares no creature type', !g.castable(e, 'prowl'));
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

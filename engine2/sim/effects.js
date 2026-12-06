@@ -1420,6 +1420,19 @@ function takeInitiative(g, ctx) {
   return venture(g, g.dungeon ? null : 'Undercity', ctx);
 }
 
+// "The Ring tempts you": the emblem's level goes up (to 4) and you choose a Ring-bearer — your best creature.
+// Its abilities are read in combat (game.js combatPhase, table.js canBlock).
+function ringTempts(g) {
+  g.ringLevel = Math.min(4, (g.ringLevel || 0) + 1);
+  const cands = g.bf.filter(o => g.isCreature(o));
+  const pick = g.pilot.chooseRingBearer ? g.pilot.chooseRingBearer(g, cands) : cands[0];
+  g.ringBearer = pick || null;
+  g.ringTemptsTurn = g.turnKey;
+  g.note(`    the Ring tempts you (level ${g.ringLevel})${pick ? ': ' + pick.def.name + ' is your Ring-bearer' : ''}`);
+  g.emit('ring_tempts', { obj: pick || undefined });
+  return true;
+}
+
 // "…equal to that card's mana value" / "its toughness": about the thing the effect before this one moved or removed.
 function refQty(e, ctx) {
   const m = /^(?:equal to )?(?:that (?:card|creature|permanent)'?s|its) (mana value|power|toughness)$/i.exec(String((e.n && e.n.formula) || '').trim());
@@ -1662,6 +1675,7 @@ function run(g, list, ctx) {
     { const vt = String(e.text || '').trim();
       if (e.op !== 'modal' || !(e.modes && e.modes.options && e.modes.options.length)) {
         if (/^venture into the dungeon\.?$/i.test(vt) || (/^venture into the dungeon$/i.test(String(e.keyword || '')) && !vt)) { const d0 = !ctx.announcing && venture(g, null, ctx); ctx.prevDid = d0; any = any || d0; continue; }
+        if (/^(then )?the ring tempts you\.?$/i.test(vt) || (!OPS[e.op] || e.op === 'grant_ability' || e.op === 'restriction') && /(^|\. )(then )?the ring tempts you\.?$/i.test(vt) && !/^(whenever|when|at)\b/i.test(vt)) { const d0 = !ctx.announcing && ringTempts(g); ctx.prevDid = d0; any = any || d0; continue; }
         if (/^you take the initiative\.?$/i.test(vt)) { const d0 = !ctx.announcing && takeInitiative(g, ctx); ctx.prevDid = d0; any = any || d0; continue; }
       } }
     if (e.op === 'restriction' && /^airbend\b/i.test(e.text || '')) { const d0 = !!OPS.exile(g, Object.assign({}, e, { op: 'exile', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1, up_to: true } }), ctx); ctx.prevDid = d0; any = any || d0; continue; }
@@ -1832,7 +1846,7 @@ function estimate(g, list, ctx) {
       const ok = hid.zone === 'exile' && (!cond || F.condition(g, cond, { src: ctx.src }) === true);
       v += ok ? 4 + (hid.def.mv || 0) : -5; continue;
     }
-    if (/^(venture into the dungeon|you take the initiative)\.?$/i.test(String(e.text || '').trim())) { v += 2.5; continue; }
+    if (/^(venture into the dungeon|you take the initiative|(then )?the ring tempts you)\.?$/i.test(String(e.text || '').trim())) { v += 2.5; continue; }
     switch (e.op) {
       case 'create_token': if (s !== 'opps' && s !== 'opp1' && !(ctx && ctx.phantomList)) v += 3; break;
       case 'copy_permanent': v += 3; break;
@@ -1883,4 +1897,4 @@ function graveyardReady(g, list, ctx, min) {
   });
 }
 
-module.exports = { run, estimate, isPhantom, announce, fizzles, legalTarget, graveyardReady, OPS, venture, takeInitiative };
+module.exports = { run, estimate, isPhantom, announce, fizzles, legalTarget, graveyardReady, OPS, venture, takeInitiative, ringTempts };

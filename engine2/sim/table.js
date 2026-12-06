@@ -418,6 +418,7 @@ class Table {
     if (blocker.pacified) return false;
     if (blocker.coward && attacker.def.subLc.includes('warrior') && ag.bf.some(o => /cowards can'?t block warriors/i.test(o.def.text || ''))) return false;
     if (protectedFrom(ag, attacker, blocker)) return false;
+    if (ag.ringBearer === attacker && ag.ringLevel >= 1 && dg.chars(blocker).power > ag.chars(attacker).power) return false;   // the Ring, level 1
     if (/can'?t block\b/i.test(blocker.def.text || '') && !/can'?t block (creatures|more)/i.test(blocker.def.text || '')) return false;
     if (/can'?t be blocked\.?(\n|$)/i.test(attacker.def.text || '')) return false;
     if (a.has('flying') && !b.has('flying') && !b.has('reach')) return false;

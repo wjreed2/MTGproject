@@ -641,6 +641,16 @@ function makePilot(options) {
     for (const o of g.you.exile) if (!o.def.isLand && o.playableUntil >= g.turnSeq) add(o, 'exile');
     for (const c of g.castFromOptions()) { const pr = priority(g, c.obj); if (pr > 0 && !(reserve && avail - c.info.cost.generic - c.info.cost.pips.length < reserve)) out.push({ obj: c.obj, info: c.info, pr: pr + 3, mark: c.mark }); }
     for (const o of g.you.exile) if (o.onAdventure) { const pr = priority(g, o), info = pr > 0 && g.castable(o, 'hand'); if (info) out.push({ obj: o, info, pr }); }
+    // Prowl, after combat damage: cheaper than the mana cost.
+    if (g.prowlKey === g.turnKey) for (const o of g.you.hand) {
+      if (o.def.isLand || !g.prowlCost(o)) continue;
+      const pr = priority(g, o), info = pr > 0 && g.castable(o, 'prowl');
+      if (!info) continue;
+      const i = out.findIndex(x => x.obj === o), was = i >= 0 ? out[i].info : null;
+      if (was && was.cost.generic + was.cost.pips.length <= info.cost.generic + info.cost.pips.length) continue;
+      if (i >= 0) out.splice(i, 1);
+      out.push({ obj: o, info, pr });
+    }
     for (const o of g.you.exile) if (o.foretold && o.foretold !== g.turnKey) { const pr = priority(g, o), info = pr > 0 && g.castable(o, 'foretell'); if (info) out.push({ obj: o, info, pr }); }
     // Aftermath: the second half, from the graveyard only, then exiled.
     for (const o of g.you.graveyard) {
@@ -1274,6 +1284,16 @@ function makePilot(options) {
      * "As this enters, choose a color." Protection: the colour most of the other players' nonland
      * permanents are; anything else (Caged Sun, Heraldic Banner): the colour most of our deck is.
      */
+    /** The Ring tempts you: the creature that attacks best — evasive and hard to block — is the Ring-bearer. */
+    chooseRingBearer(g, cands) {
+      let best = null, bv = -1;
+      for (const o of cands) {
+        const ch = g.chars(o);
+        const v = Math.max(0, ch.power) + (ch.keywords.has('flying') || ch.keywords.has('menace') || ch.keywords.has('trample') ? 2 : 0) + (o === g.ringBearer ? 0.5 : 0) + (o.def.isCreature && !o.isToken ? 0.5 : 0);
+        if (v > bv) { bv = v; best = o; }
+      }
+      return best;
+    },
     chooseColor(g, obj) {
       const n = { W: 0, U: 0, B: 0, R: 0, G: 0 };
       if (/protection from the chosen colou?r/i.test(obj.def.text || '')) {

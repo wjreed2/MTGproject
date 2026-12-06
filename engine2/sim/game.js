@@ -1002,6 +1002,22 @@ class Game {
     }
     return null;
   }
+  /**
+   * Prowl: its own ("Prowl {2}{R}") or granted ("Dinosaur spells you cast have prowl {2}{R}", Hunting Velociraptor),
+   * once a creature sharing a creature type with it dealt combat damage to a player this turn. The cost, or null.
+   */
+  prowlCost(obj) {
+    if (obj.zone !== 'hand' || this.prowlKey !== this.turnKey) return null;
+    const d = obj.def;
+    if (!d.subLc.some(s => this.prowlSubs.has(s))) return null;
+    const own = d.keywords.get('prowl');
+    if (own && /\{/.test(own)) return own;
+    for (const o of this.bf) {
+      const m = /\b([a-z]+) spells you cast have prowl (\{[^ .]+)/i.exec(o.def.text || '');
+      if (m && d.subLc.includes(m[1].toLowerCase().replace(/s$/, ''))) return m[2];
+    }
+    return null;
+  }
   // A land on the battlefield, counting nontoken creatures under Ashaya's "are Forest lands" static.
   isLandObj(o) { return o.def.isLand || (!o.isToken && o.def.isCreature && o.zone === 'battlefield' && !!this.rules().creatureForests); }
   landCount() { return this.bf.filter(o => this.isLandObj(o)).length; }
@@ -1155,6 +1171,7 @@ class Game {
     let base = d.cost;
     if (mode === 'flashback' || ALT_MODES.has(mode)) { const alt = d.alternative.find(a => a.name === mode); base = parseCost(alt && alt.cost); }
     if (mode === 'free') base = parseCost('');
+    if (mode === 'prowl') base = parseCost(this.prowlCost(obj));
     // Aluren: any player may cast creature spells with mana value 3 or less without paying their mana costs (commander tax is still owed).
     if ((mode === 'hand' || mode === 'command' || mode == null) && d.isCreature && d.mv <= 3 && this.table && this.table.locked(this, 'aluren')) base = parseCost('');
     // Darksteel Monolith: once each turn, {0} for a colourless spell cast from hand — kept for one worth it.
@@ -1229,6 +1246,7 @@ class Game {
     if (d.isLand) return null;
     if (ALT_MODES.has(mode) && !d.alternative.some(a => a.name === mode)) return null;
     if (mode === 'foretell' && !(obj.zone === 'exile' && obj.foretold && obj.foretold !== this.turnKey)) return null;   // cast on a later turn
+    if (mode === 'prowl' && !this.prowlCost(obj)) return null;
     if (mode === 'spectacle' && !(this.oppLossTurn > 0)) return null;
     if (mode === 'mutate' && !this.mutateHost(obj)) return null;                                  // mutate: onto a non-Human creature you own
     if (d.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') { if (!d.alternative.some(a => a.name === 'suspend')) this.skip(d.name, 'no mana cost (special cast only) — never cast'); return null; }
@@ -2208,6 +2226,8 @@ class Game {
       this.attackedThisTurn = true;
       this.attackersTurn = (this.attackersKey === this.turnKey ? this.attackersTurn : 0) + attackers.length; this.attackersKey = this.turnKey;
       for (const o of attackers) this.emit('attack', { obj: o, opp: (this.attackPlan && this.attackPlan.get(o)) || undefined });
+      // The Ring, level 2: whenever your Ring-bearer attacks, draw a card, then discard a card.
+      if (this.ringLevel >= 2 && this.ringBearer && attackers.includes(this.ringBearer)) { this.note('    the Ring: draw, then discard'); this.draw(1); for (const o of this.pilot.chooseDiscard(this, 1, null)) this.discard(o); }
       // Firebending N: whenever this creature attacks, add N {R} that lasts until end of combat.
       for (const o of attackers) {
         if (!o.def.keywords.has('firebending') || !this.hasKw(o, 'firebending')) continue;
@@ -2239,6 +2259,9 @@ class Game {
         this.flush();
         if (this.pilot.ninjutsu && !this.over) this.pilot.ninjutsu(this);
         this.table.fights = null;
+        // The Ring, level 3: whatever blocks your Ring-bearer is sacrificed at end of combat.
+        const rb = this.ringLevel >= 3 && this.ringBearer && blocks.get(this.ringBearer);
+        if (rb) this.afterCombat.push(() => { for (const b of rb.blockers) if (b.zone === 'battlefield') { rb.dg.note(`    ${b.def.name} is sacrificed (it blocked the Ring-bearer)`); rb.dg.sacrifice(b); } });
       }
       for (const o of this.combat.attackers.slice()) {
         if (this.over || o.zone !== 'battlefield') continue;
@@ -2271,6 +2294,10 @@ class Game {
       // Combat damage to the monarch takes the crown.
       for (const [, , opp] of hits) if (opp && opp.game && opp.game.you.monarch && !this.you.monarch) this.becomeMonarch();
       for (const [o, amount, opp] of hits) this.emit('deal_combat_damage', { obj: o, amount, opp });
+      // Prowl: the creature types that dealt combat damage to a player this turn.
+      if (hits.length) { if (this.prowlKey !== this.turnKey) { this.prowlKey = this.turnKey; this.prowlSubs = new Set(); } for (const [o] of hits) for (const s of o.def.subLc) this.prowlSubs.add(s); }
+      // The Ring, level 4: whenever your Ring-bearer deals combat damage to a player, each opponent loses 3 life.
+      if (this.ringLevel >= 4 && this.ringBearer && hits.some(([o]) => o === this.ringBearer)) { this.note('    the Ring: each opponent loses 3 life'); for (const p of this.livingOpps()) this.loseLifeOpp(p, 3); }
       this.flush();
     }
     // Decayed: sacrificed at end of combat once it has attacked.
@@ -2372,6 +2399,7 @@ function aliasOf(rec) {
   else if (/^whenever you venture into the dungeon\b/i.test(String(rec.a.text || '').trim())) a = 'venture';
   else if (/^whenever one or more cards are put into exile from your hand\b/i.test(String(rec.a.text || '').trim())) a = 'exiled_from_hand';
   else if (/^whenever you foretell a card\b/i.test(String(rec.a.text || '').trim())) a = 'foretold';
+  else if (/^whenever the ring tempts you\b/i.test(String(rec.a.text || '').trim())) a = 'ring_tempts';
   else if (/^whenever you attack\b/.test(t.trim()) || /^(?:[a-z ]+ — )?whenever you attack\b/i.test(String(rec.a.text || '').trim())) a = 'you_attack';
   return (rec._alias = a);
 }
