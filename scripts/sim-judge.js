@@ -9,6 +9,7 @@
  *
  *     node scripts/sim-judge.js --dir <decks> --out judge.json [--games 8] [--decks a,b]
  *                               [--model sonnet] [--jobs 3] [--learned learned.json] [--seed 1]
+ *                               [--cover]   (pods balanced so every deck sits in about 4 × games / decks games)
  *
  * Step 2, learn:  turn the judge's repeated complaints into candidate lessons per deck — a
  *   pilot setting ("stop holding mana back") or a card note ("leave this ability alone",
@@ -30,6 +31,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const sim = require('../engine2/sim');
+const { coverPods } = require('../lib/sim-cover');
 const runner = require('./lib/semantics-runner-core');
 
 const arg = (name, dflt) => { const i = process.argv.indexOf(name); return i >= 0 && process.argv[i + 1] != null ? process.argv[i + 1] : dflt; };
@@ -140,10 +142,11 @@ async function judge() {
   const jobs = [];
   const focus = want.length ? pool.filter(d => want.includes(d.slug)) : null;
   if (want.length && focus.length !== want.length) throw new Error('unknown deck in --decks');
+  const covered = process.argv.includes('--cover') && !focus ? coverPods(pool, GAMES, rng) : null;
   for (let k = 0; k < GAMES; k++) {
     const first = focus ? focus[k % focus.length] : null;
-    const rest = shuffle(pool.filter(d => d !== first), rng);
-    const pod = first ? [first, rest[0], rest[1], rest[2]] : rest.slice(0, 4);
+    const rest = covered ? null : shuffle(pool.filter(d => d !== first), rng);
+    const pod = covered ? covered[k] : first ? [first, rest[0], rest[1], rest[2]] : rest.slice(0, 4);
     const order = [0, 1, 2, 3].map(i => (i + k) % 4);
     const trace = sim.tracePod(pod, { seed: SEED * 1000 + k, order, learned });
     jobs.push({ id: k + 1, pod, trace });

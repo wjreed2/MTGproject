@@ -1998,5 +1998,16 @@ console.log('exile until this leaves the battlefield');
   check('…and returns to its owner\'s battlefield when the artifact leaves', v.zone === 'battlefield' && h.bf.includes(v), v.zone);
 }
 
+console.log('judge pods balanced for coverage (lib/sim-cover)');
+{
+  const { coverPods } = require('../lib/sim-cover');
+  const pool = Array.from({ length: 59 }, (_, i) => 'd' + i);
+  const pods = coverPods(pool, 36, sim.mulberry32(9));
+  const n = new Map(pool.map(d => [d, 0])); for (const p of pods) for (const d of p) n.set(d, n.get(d) + 1);
+  const counts = [...n.values()];
+  check('36 pods over 59 decks: every deck seated at least twice, at most three times', Math.min(...counts) >= 2 && Math.max(...counts) <= 3, [Math.min(...counts), Math.max(...counts)]);
+  check('…no deck twice in one pod', pods.every(p => new Set(p).size === 4));
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
