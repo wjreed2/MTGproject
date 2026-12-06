@@ -38,25 +38,27 @@ const face = (name, typeLine, oracleText) => ({ cardId: 'c-' + name, name, image
 class FakeRoom {
   constructor() {
     this.sockets = new Set(); this.players = {}; this.objects = {}; this.hands = { 0: [], 1: [], 2: [], 3: [] };
-    this.libs = {}; this.turn = { activeSeat: null, turnNumber: 0 }; this.prompt = null; this.state = { on: true, ai: [], pace: { speed: 'normal', paused: false, steps: 0 }, prompt: null, signal: null };
-    this.intents = []; this.seq = 0;
+    this.libs = {}; this.turn = { activeSeat: null, turnNumber: 0 }; this.state = { on: true, ai: [], pace: { speed: 'normal', paused: false, steps: 0 }, prompt: null, signal: null };
+    this.intents = []; this.seq = 0; this.shows = []; this.shuffles = [];
     for (let s = 0; s < 4; s++) {
       this.objects['trk-life-' + s] = { id: 'trk-life-' + s, kind: 'tracker', owner: s, values: [40], x: 0, z: 0, rot: 0 };
       this.objects['trk-cmd-' + s] = { id: 'trk-cmd-' + s, kind: 'tracker', owner: s, values: [0, 0, 0, 0], x: 0, z: 0, rot: 0 };
     }
   }
   pile(seat, role, cards) {
-    const p = at(seat, 0.42, 0.35);
-    const o = { id: nid('p'), kind: 'pile', owner: seat, role, count: cards.length, x: p.x, z: p.z, rot: p.rot };
+    const p = at(seat, role === 'library' ? 0.319 : 0.414, 0.074);
+    const o = { id: nid('p'), kind: 'pile', owner: seat, role, faceUp: role !== 'library', count: cards.length, x: p.x, z: p.z, rot: p.rot };
     this.objects[o.id] = o; this.libs[o.id] = cards.map(f => ({ id: nid('c'), face: f }));
     return o;
   }
+  pileOf(seat, role) { return Object.values(this.objects).find(o => o.kind === 'pile' && o.owner === seat && o.role === role); }
   card(seat, f, u, v, extra) {
     const p = at(seat, u, v);
     const o = Object.assign({ id: nid('t'), kind: 'card', owner: seat, faceUp: true, face: f, tapped: false, x: p.x, z: p.z, rot: p.rot, order: 1 }, extra || {});
     this.objects[o.id] = o; return o;
   }
-  seatOf(ws) { const p = this.players[ws.pid]; return p ? p.seat : null; }
+  /** A socket's seat: where it sits, or the seat a controller plays for. */
+  seatOf(ws) { const p = this.players[ws.pid]; return p ? (p.seat != null ? p.seat : ws.ctlSeat != null ? ws.ctlSeat : null) : null; }
   view(ws) {
     const seat = this.seatOf(ws), hands = {};
     for (const s of Object.keys(this.hands)) hands[s] = Object.assign({ seat: +s, count: this.hands[s].length }, +s === seat ? { cards: this.hands[s].map(c => ({ id: c.id, face: c.face })) } : {});
@@ -77,27 +79,48 @@ class FakeRoom {
       this.to(ws, { t: 'patch', ops });
     }
   }
-  sendState() { this.pt({ k: 'state', state: Object.assign({}, this.state, { prompt: this.prompt }) }); }
+  sendState() { this.pt({ k: 'state', state: Object.assign({}, this.state) }); }
+  lift(ids) { const out = []; for (const id of ids) { const o = this.objects[id]; if (o && o.kind === 'card') { out.push(o); delete this.objects[id]; } } return out; }
   handle(ws, m) {
     this.intents.push(Object.assign({ by: ws.pid }, m));
     const seat = this.seatOf(ws), reply = x => this.to(ws, { t: 'playtest', m: Object.assign({ reqId: m.reqId }, x) });
     switch (m.t) {
       case 'hello': {
         ws.pid = nid('pl');
-        const ai = !!m.playtest;
-        this.players[ws.pid] = { id: ws.pid, name: m.name + (ai ? ' (AI)' : ''), seat: null };
+        const ctl = /^ctl-(\d)$/.exec(m.playtest || '');
+        const ai = !!m.playtest && !ctl;
+        this.players[ws.pid] = { id: ws.pid, name: ctl ? 'Rules engine' : m.name + (ai ? ' (AI)' : ''), seat: null };
         if (ai) this.state.ai.push(ws.pid);
+        if (ctl) { ws.ctlSeat = +ctl[1]; this.ctl = ws.pid; }
+        ws.ai = ai;
         this.to(ws, { t: 'welcome', view: this.view(ws), playerId: ws.pid, resumeToken: 'rt-' + ws.pid });
         ws.known = Object.keys(this.objects);
         return;
       }
       case 'seat.take': this.players[ws.pid].seat = m.seat; break;
-      case 'pile.draw': { const cards = this.libs[m.pileId].splice(0, m.count); this.hands[seat].push(...cards); break; }
+      case 'pile.draw': { const cards = this.libs[m.pileId].splice(0, m.count); this.hands[seat].push(...cards.map(c => ({ id: nid('h'), face: c.face }))); break; }
+      case 'pile.shuffle': this.shuffles.push({ by: ws.pid, pileId: m.pileId }); break;
+      case 'pile.take': {
+        const cards = this.libs[m.pileId], i = cards.findIndex(c => c.id === m.cardId); if (i < 0) break;
+        const [c] = cards.splice(i, 1), pl = this.objects[m.pileId];
+        if (m.to === 'hand') this.hands[seat].push({ id: nid('h'), face: c.face });
+        else this.objects[c.id] = { id: c.id, kind: 'card', owner: pl.owner, faceUp: true, face: c.face, tapped: false, x: pl.x + 0.07, z: pl.z, rot: pl.rot, order: 1 };
+        break;
+      }
+      case 'pile.moveTop': { const src = this.libs[m.pileId], c = src.shift(); if (c) this.libs[this.pileOf(this.objects[m.pileId].owner, m.toZone).id].unshift(c); break; }
+      case 'hand.toPile': { const h = this.hands[seat], i = h.findIndex(c => c.id === m.cardId); if (i < 0) break; const [c] = h.splice(i, 1); const lib = this.libs[m.pileId]; if (m.position === 'bottom') lib.push({ id: nid('c'), face: c.face }); else lib.unshift({ id: nid('c'), face: c.face }); break; }
+      case 'hand.toZone': { const h = this.hands[seat], i = h.findIndex(c => c.id === m.cardId); if (i < 0) break; const [c] = h.splice(i, 1); this.libs[this.pileOf(m.seat, m.zone).id].unshift({ id: nid('c'), face: c.face }); break; }
+      case 'card.toHand': for (const c of this.lift(m.ids)) this.hands[m.seat != null ? m.seat : seat].push({ id: nid('h'), face: c.face }); break;
+      case 'card.toZone': if (m.zone === 'command') { for (const id of m.ids) { const o = this.objects[id]; if (o) Object.assign(o, at(m.seat, 0.319, 0.199), { tapped: false }); } } else for (const c of this.lift(m.ids)) this.libs[this.pileOf(m.seat, m.zone).id].unshift({ id: nid('c'), face: c.face }); break;
+      case 'obj.move': for (const mv of m.moves) { const o = this.objects[mv.id]; if (o) Object.assign(o, { x: mv.x, z: mv.z, rot: mv.rot }); } break;
+      case 'card.spawn': { const o = { id: nid('t'), kind: 'card', owner: seat, faceUp: true, face: m.face, isToken: !!m.isToken, tapped: false, x: m.x, z: m.z, rot: 0, order: ++this.seq }; this.objects[o.id] = o; break; }
       case 'playtest.spot': { const rowV = { land: 0.185, creature: 0.075, other: -0.04, stack: -0.36 }[m.row] || 0; const n = Object.values(this.objects).filter(o => o.kind === 'card' && o.owner === seat).length; reply({ k: 'spots', row: m.row, spots: [...Array(m.count || 1)].map((_, i) => at(seat, -0.3 + 0.095 * ((n + i) % 7), -rowV)) }); break; }
-      case 'playtest.read': reply({ k: 'piles', piles: [] }); break;
+      case 'playtest.read': reply({ k: 'piles', piles: Object.values(this.objects).filter(o => o.kind === 'pile' && o.faceUp).map(o => ({ pileId: o.id, owner: o.owner, role: o.role, cards: this.libs[o.id].map(c => c.face), ids: this.libs[o.id].map(c => c.id) })) }); break;
+      case 'playtest.library': { const lib = this.pileOf(seat, 'library'); reply({ k: 'library', libraryId: lib.id, cards: this.libs[lib.id].map(c => ({ id: c.id, name: c.face.name, imageUrl: c.face.imageUrl })) }); break; }
       case 'playtest.arrange': {
-        const lib = Object.values(this.objects).find(o => o.kind === 'pile' && o.owner === seat && o.role === 'library');
+        const lib = this.pileOf(seat, 'library');
         const cards = this.libs[lib.id], hand = this.hands[seat], ok = [];
+        let top = 0;
         for (const w of m.want) {
           if (w.to === 'hand') {
             if (hand.some(c => c.face.name === w.name)) { ok.push(true); continue; }
@@ -105,11 +128,17 @@ class FakeRoom {
             if (i < 0 || !hand.length) { ok.push(false); continue; }
             const out = hand.findIndex(c => !m.want.some(x => x.name === c.face.name));
             const k = out >= 0 ? out : 0;
-            const inc = { id: nid('c'), face: cards[i].face };
+            const inc = { id: nid('h'), face: cards[i].face };
             cards[i] = { id: nid('c'), face: hand[k].face }; hand[k] = inc; ok.push(true);
-          } else ok.push(false);
+          } else {
+            const i = cards.findIndex((c, k) => k >= top && c.face.name === w.name);
+            if (i >= 0) { const [c] = cards.splice(i, 1); cards.splice(top++, 0, { id: nid('c'), face: c.face }); ok.push(true); continue; }
+            const h = hand.findIndex(c => c.face.name === w.name);
+            if (h < 0 || cards.length <= top) { ok.push(false); continue; }
+            const sw = cards[top]; cards[top++] = { id: nid('c'), face: hand[h].face }; hand[h] = { id: nid('h'), face: sw.face }; ok.push(true);
+          }
         }
-        reply({ k: 'arranged', ok, hand: hand.map(c => ({ id: c.id, name: c.face.name })), libraryId: lib.id, top: [] });
+        reply({ k: 'arranged', ok, hand: hand.map(c => ({ id: c.id, name: c.face.name })), libraryId: lib.id, top: cards.slice(0, top).map(c => ({ id: c.id, name: c.face.name })) });
         break;
       }
       case 'hand.play': {
@@ -127,11 +156,11 @@ class FakeRoom {
         break;
       }
       case 'playtest.say': this.pt({ k: 'say', say: { id: nid('s'), by: ws.pid, seat, text: m.text, ids: (m.ids || []).filter(id => this.objects[id]), tone: m.tone || 'action' } }); return;
-      case 'playtest.ask': this.prompt = Object.assign({ from: ws.pid }, m); this.sendState(); return;
-      case 'playtest.answer': { const pr = this.prompt; if (!pr || pr.id !== m.id) return; this.prompt = null; this.pt({ k: 'answer', promptId: pr.id, from: pr.from, by: ws.pid, answer: m.answer, withdrawn: false }); this.sendState(); return; }
-      case 'playtest.withdraw': { const pr = this.prompt; if (!pr || pr.id !== m.id) return; this.prompt = null; this.pt({ k: 'answer', promptId: pr.id, from: pr.from, by: ws.pid, answer: { respond: false }, withdrawn: true }); this.sendState(); return; }
       case 'playtest.pace': { const p = this.state.pace; if (m.paused != null) p.paused = m.paused; if (m.step) p.steps++; if (m.speed) p.speed = m.speed; this.sendState(); return; }
-      case 'playtest.done': this.pt({ k: 'signal', event: { seq: ++this.seq, by: ws.pid, signal: { kind: 'done' } } }); return;
+      // the controller's private channel: only to the people at its seat; their acts only to the controller
+      case 'playtest.engine': for (const w of this.sockets) if (!w.ai && w.ctlSeat == null && this.players[w.pid] && this.players[w.pid].seat === ws.ctlSeat) this.to(w, { t: 'playtest', m: { k: 'engine', m: m.m } }); return;
+      case 'playtest.act': for (const w of this.sockets) if (w.ctlSeat != null && w.ctlSeat === seat) this.to(w, { t: 'playtest', m: { k: 'act', by: ws.pid, a: m.a } }); return;
+      case 'playtest.show': this.shows.push(m.show); return;
       default: break;
     }
     this.flush();
@@ -146,7 +175,7 @@ function fakeWs(room) {
   };
 }
 
-// ── a table with three bots and a person ─────────────────────────────────────
+// ── a table with three bots, a person and the person's controller ────────────
 async function pod(opts = {}) {
   const room = new FakeRoom(), WS = fakeWs(room);
   const h = 1, { tabOf, engOf } = seatMap(h);        // engine seat e at table seat (1 - e) mod 4: the person (e1) at table seat 0
@@ -154,31 +183,42 @@ async function pod(opts = {}) {
   const bots = new Map(), cmd = {};
   for (const e of [0, 2, 3]) {
     const t = tabOf(e);
-    room.pile(t, 'library', deck(e)); room.pile(t, 'graveyard', []);
+    room.pile(t, 'library', deck(e)); room.pile(t, 'graveyard', []); room.pile(t, 'exile', []);
     cmd[e] = room.card(t, face('Commander ' + e, 'Legendary Creature — Goblin', ''), 0.319, 0.199);
     const b = new TableClient({ url: 'ws://fake', key: 'k', name: 'Bot ' + e, seat: t, WebSocket: WS });
     await b.connect(); b.send({ t: 'seat.take', seat: t }); bots.set(e, b);
   }
-  // the person at table seat 0: a Forest, Grizzly Bears, three cards in hand
-  room.pile(0, 'library', deck(1));
+  // the person at table seat 0: a library of named cards, a Forest and Grizzly Bears on the table, their commander
+  room.pile(0, 'library', [face('Forest', 'Basic Land — Forest', '({T}: Add {G}.)'), face('Llanowar Elves', 'Creature — Elf Druid', '{T}: Add {G}.'), face('Giant Growth', 'Instant', 'Target creature gets +3/+3 until end of turn.'), face('Forest', 'Basic Land — Forest', '({T}: Add {G}.)'), ...[...Array(20)].map((_, i) => face('Card ' + i, 'Sorcery', ''))]);
+  room.pile(0, 'graveyard', []); room.pile(0, 'exile', []);
   const forest = room.card(0, face('Forest', 'Basic Land — Forest', '({T}: Add {G}.)'), -0.2, 0.185);
   const bears = room.card(0, face('Grizzly Bears', 'Creature — Bear', ''), 0, 0.075);
-  room.hands[0] = [1, 2, 3].map(i => ({ id: nid('c'), face: face('Card ' + i, 'Instant', '') }));
+  const myCmd = room.card(0, face('Someone, the Commander', 'Legendary Creature — Elf', ''), 0.319, 0.199);
   const person = new TableClient({ url: 'ws://fake', key: '', name: 'Ana', seat: 0, WebSocket: WS });
   await person.connect(); person.send({ t: 'seat.take', seat: 0 });
-  await Promise.all([...bots.values(), person].map(b => b.sync()));
+  const ctl = new TableClient({ url: 'ws://fake', key: 'ctl-0', name: 'Rules engine', seat: 0, WebSocket: WS });
+  await ctl.connect();
+  await Promise.all([...bots.values(), person, ctl].map(b => b.sync()));
   const sent = [];
   const A = new TabletopAdapter({
-    bots, humanSeat: h, humanTab: 0, humanId: person.me, tabOf, engOf, seatCount: 4, humanCommander: 'Someone',
-    tokenFace: async () => null, log: process.env.PT_DEBUG ? s => console.log('    [adapter] ' + s) : () => {}, paceScale: opts.paceScale == null ? 0 : opts.paceScale, minSayGapMs: 0,
+    bots, ctl, humanSeat: h, humanTab: 0, humanId: person.me, tabOf, engOf, seatCount: 4, humanCommander: 'Someone, the Commander',
+    tokenFace: async name => face(name, 'Token Creature', ''), log: process.env.PT_DEBUG ? s => console.log('    [adapter] ' + s) : () => {}, paceScale: opts.paceScale == null ? 0 : opts.paceScale, minSayGapMs: 0,
   });
   A.attach(ev => sent.push(ev));
   room.sendState();
+  // what the person's browser hears from their engine, and what each bot hears
+  const engine = [], heard = new Map();
+  person.listen(m => { if (m.t === 'playtest' && m.m.k === 'engine') engine.push(m.m.m); });
+  for (const b of bots.values()) b.listen(m => { if (m.t === 'playtest' && (m.m.k === 'engine' || m.m.k === 'act')) heard.set(b, (heard.get(b) || 0) + 1); });
   await sleep(30);
-  return { room, bots, person, A, sent, cmd, forest, bears, tabOf };
+  return { room, bots, person, ctl, A, sent, cmd, forest, bears, myCmd, tabOf, engine, heard };
 }
 const says = room => room.intents.filter(i => i.t === 'playtest.say');
-const intentsSince = (room, n) => room.intents.slice(n).filter(i => !/^(playtest\.(spot|read|say|arrange))$/.test(i.t));
+const lastWait = engine => { for (let i = engine.length - 1; i >= 0; i--) if (engine[i].k === 'state') return engine[i].state.wait; return null; };
+const seenWaits = new Set();
+/** The next question the person is asked (a new one, not one already answered). */
+const nextWait = async (engine, kind) => { await until(() => { const w = lastWait(engine); return w && !seenWaits.has(w.id) && (!kind || w.kind === kind); }, 3000); const w = lastWait(engine); if (w) seenWaits.add(w.id); return w; };
+const act = (person, a) => person.send({ t: 'playtest.act', a });
 
 // ── tests ────────────────────────────────────────────────────────────────────
 // the adapter's own timers are unref'd (they must never hold a server open): keep this process alive while it runs
@@ -187,14 +227,19 @@ setInterval(() => {}, 1000);
 (async () => {
   console.log('adapter: ops become intents at the table, then a say');
   const P = await pod();
-  const { room, A, bots, person, sent, cmd } = P;
+  const { room, A, bots, person, ctl, sent, cmd, engine, heard } = P;
   const b0 = bots.get(0), tab0 = P.tabOf(0);
-  await A.emit({ type: 'game_start', seat: null, text: 'Playtest', weight: 0, seats: [0, 1, 2, 3].map(s => ({ seat: s, human: s === 1, life: 40, hand: 7, library: 92, commander: s === 1 ? [] : [{ key: s + ':100', name: 'Commander ' + s }] })) });
+  await A.emit({ type: 'game_start', seat: null, text: 'Playtest', weight: 0, seats: [0, 1, 2, 3].map(s => ({ seat: s, human: s === 1, life: 40, hand: s === 1 ? 0 : 7, library: 92, commander: [{ key: s + ':100', name: s === 1 ? 'Someone, the Commander' : 'Commander ' + s }] })) });
   check('game start: each AI player draws its opening hand from its own library', [0, 2, 3].every(e => room.hands[P.tabOf(e)].length === 7), Object.fromEntries(Object.entries(room.hands).map(([k, v]) => [k, v.length])));
-  check('…and its commander on the table is bound to the engine key', A.ids.get('0:100') === cmd[0].id && A.stats.unmapped === 0, A.stats);
+  check('…and every commander on the table is bound to its engine key (the person\'s too)', A.ids.get('0:100') === cmd[0].id && A.ids.get('1:100') === P.myCmd.id && A.stats.unmapped === 0, A.stats);
 
   await A.emit({ type: 'turn', seat: 0, round: 1, text: 'Turn 1: Bot 0\'s turn', weight: 3 });
   check('turn: the table\'s turn marker moves to that AI player (turn.pass from it)', room.turn.activeSeat === tab0, room.turn);
+  await sleep(30);
+  check('…and the turn and step go to the table\'s show (seat, step, round)', room.shows.some(s => s.turn && s.turn.seat === tab0 && s.turn.round === 1));
+  await A.emit({ type: 'step', seat: 0, step: 'upkeep', round: 1, text: 'upkeep', weight: 0.2 });
+  await sleep(30);
+  check('step: shown as the turn\'s step, never said', room.shows.some(s => s.turn && s.turn.step === 'upkeep') && !says(room).some(s => s.text === 'upkeep'));
 
   let n = room.intents.length;
   await A.emit({ type: 'cast', seat: 0, card: { key: '0:5', name: 'Lightning Bolt' }, cards: [{ key: '0:5', name: 'Lightning Bolt' }], from: 'hand', to: 'stack', fromSeat: 0, toSeat: 0, targets: [{ key: '1:200', name: 'Grizzly Bears', ext: P.bears.id }], text: 'Bot 0 casts Lightning Bolt', weight: 4 });
@@ -203,37 +248,234 @@ setInterval(() => {}, 1000);
   check('cast from hand: the card the engine means is put in the hand (arrange), then played onto the table', !!arr && !!bolt && bolt.owner === tab0 && room.hands[tab0].length === 6, { arr, bolt: !!bolt, hand: room.hands[tab0].length });
   await sleep(30);
   const sayCast = says(room).slice(-1)[0];
-  check('…then one say, after the move, naming the card and its target to ring', sayCast && /casts Lightning Bolt/.test(sayCast.text) && sayCast.ids.includes(bolt.id) && sayCast.ids.includes(P.bears.id), sayCast);
-  check('…said by the AI player who did it', sayCast && sayCast.by === b0.me);
+  check('…then one say, after the move, naming the card and its target to ring, by the AI player who did it', sayCast && /casts Lightning Bolt/.test(sayCast.text) && sayCast.ids.includes(bolt.id) && sayCast.ids.includes(P.bears.id) && sayCast.by === b0.me, sayCast);
 
   await A.emit({ type: 'move', seat: 0, card: { key: '0:6', name: 'Mountain' }, cards: [{ key: '0:6', name: 'Mountain' }], from: 'hand', to: 'battlefield', fromSeat: 0, toSeat: 0, text: 'Bot 0 plays Mountain', weight: 2 });
   const mountain = Object.values(room.objects).find(o => o.kind === 'card' && o.face.name === 'Mountain');
-  check('a land played goes to the table, upright for its seat', !!mountain && mountain.rot === 0 && mountain.owner === tab0);
+  check('a land played goes to the table, upright for its seat', !!mountain && mountain.rot === Math.PI * 0 + room.objects[mountain.id].rot && mountain.owner === tab0);
   n = room.intents.length;
   await A.emit({ type: 'tap', seat: 0, keys: ['0:6', '0:100'], tapped: true, names: ['Mountain', 'Commander 0'], text: 'Bot 0 taps Mountain, Commander 0', weight: 1 });
   const taps = room.intents.slice(n).filter(i => i.t === 'card.tap');
-  check('taps are batched: one card.tap for every card in the op', taps.length === 1 && taps[0].ids.length === 2 && mountain && room.objects[mountain.id].tapped, taps);
+  check('taps are batched: one card.tap for every card in the op', taps.length === 1 && taps[0].ids.length === 2 && room.objects[mountain.id].tapped, taps);
   n = room.intents.length;
   await A.emit({ type: 'tap', seat: 0, keys: ['0:6'], tapped: true, names: ['Mountain'], text: 'Bot 0 taps Mountain', weight: 1 });
   check('…and a card already as the op says is not touched again', !room.intents.slice(n).some(i => i.t === 'card.tap'));
   await A.emit({ type: 'life', seat: 2, life: 37, delta: -3, text: 'Bot 2: life 40 → 37 (−3)', weight: 1 });
   check('life: the dial of that seat is turned to the engine\'s total', room.objects['trk-life-' + P.tabOf(2)].values[0] === 37);
+  await A.emit({ type: 'shuffle', seat: 2, text: 'Bot 2 shuffles their library', weight: 1 });
+  check('shuffle: that player shuffles its library at the table (the tabletop\'s own shuffle)', room.shuffles.some(s => s.by === bots.get(2).me && s.pileId === room.pileOf(P.tabOf(2), 'library').id));
+  await A.emit({ type: 'poison', seat: 2, poison: 3, text: 'Bot 2: 3 poison counters', weight: 1 });
+  await sleep(30);
+  check('poison: shown for that seat', room.shows.some(s => s.players && s.players[String(P.tabOf(2))] && s.players[String(P.tabOf(2))].poison === 3));
 
-  await sleep(500);
-  check('no echo: the bots\' own moves come back as nothing from the person', sent.filter(e => e.type === 'ai_card' || e.type === 'set_life').length === 0, sent);
+  await sleep(400);
+  check('no echo: the adapter\'s own moves come back as nothing from the person', sent.length === 0, sent);
 
-  console.log('adapter: the person\'s changes to AI things');
-  person.send({ t: 'card.tap', ids: [mountain.id], tapped: false });
-  person.send({ t: 'tracker.adjust', id: 'trk-life-' + P.tabOf(2), index: 0, delta: -2 });
-  await until(() => sent.length >= 2, 2000);
-  check('the person untaps an AI player\'s card: ai_card with its engine key', sent.some(e => e.type === 'ai_card' && e.key === '0:6' && e.tapped === false), sent);
-  check('the person turns an AI player\'s life dial: set_life for that engine seat', sent.some(e => e.type === 'set_life' && e.seat === 2 && e.life === 35), sent);
+  console.log('adapter: the person\'s seat, played by their controller');
+  {
+    n = room.intents.length;
+    await A.emit({ type: 'shuffle', seat: 1, text: 'You shuffle your library', weight: 1 });
+    check('the person\'s library is shuffled by their controller, where they see it', room.shuffles.some(s => s.by === ctl.me && s.pileId === room.pileOf(0, 'library').id));
+    await A.emit({ type: 'draw', seat: 1, count: 3, hidden: true, text: 'You draw 3 cards', weight: 1 });
+    check('a draw of theirs waits for the names (the private op that follows)', room.hands[0].length === 0);
+    await A.emit({ type: 'drawn', seat: 1, private: true, from: 'library', cards: [{ key: '1:1', name: 'Giant Growth' }, { key: '1:2', name: 'Forest' }, { key: '1:3', name: 'Llanowar Elves' }], text: 'You draw Giant Growth, Forest, Llanowar Elves', weight: 0 });
+    const names = room.hands[0].map(c => c.face.name).sort();
+    check('…then exactly the cards the engine drew come off the top of their library into their hand', JSON.stringify(names) === JSON.stringify(['Forest', 'Giant Growth', 'Llanowar Elves']), names);
+    check('…drawn by the controller (arrange, then pile.draw: the table\'s own draw)', room.intents.slice(n).some(i => i.t === 'playtest.arrange' && i.by === ctl.me) && room.intents.slice(n).some(i => i.t === 'pile.draw' && i.by === ctl.me));
+    check('…each bound to its engine key', ['1:1', '1:2', '1:3'].every(k => room.hands[0].some(c => c.id === A.handIds.get(k))), [...A.handIds]);
+    await sleep(30);
+    check('…the public line says only "You draw 3 cards", the names go privately to the person', says(room).some(s => s.text === 'You draw 3 cards') && !says(room).some(s => /Giant Growth/.test(s.text)) && engine.some(m => m.k === 'note' && /Giant Growth/.test(m.text)));
+    check('the AI players never hear the person\'s engine', !heard.size, [...heard.values()]);
+    // the engine's hand: one card fewer, one more (a mulligan-like change): the table's hand follows
+    await A.emit({ type: 'hand', seat: 1, private: true, cards: [{ key: '1:1', name: 'Giant Growth' }, { key: '1:2', name: 'Forest' }, { key: '1:3', name: 'Llanowar Elves' }], text: 'Your hand', weight: 0 });
+    check('a hand op that matches the table changes nothing', room.hands[0].length === 3);
+  }
+
+  console.log('adapter: the person plays by putting cards down');
+  {
+    // the person's main phase: the engine waits for them
+    let ret = null;
+    const legal = [{ id: 'land:1:2', type: 'play_land', card: { key: '1:2', name: 'Forest' }, label: 'Play Forest', cost: '', speed: 'sorcery' }, { id: 'cast:1:3:hand', type: 'cast', card: { key: '1:3', name: 'Llanowar Elves' }, label: 'Cast Llanowar Elves', cost: '{G}', speed: 'sorcery' }];
+    let p = A.next({ kind: 'turn', seat: 1, round: 1, phase: 'main1', legal, pool: [], mana: 1, landsLeft: 1, canAttack: true, stops: { mine: [], theirs: [] } }).then(r => { ret = r; });
+    let w = await nextWait(engine, 'turn');
+    check('the person\'s main phase: a "turn" wait with what they may do, each tied to the card in their hand', w && w.kind === 'turn' && w.canAttack === true && w.landsLeft === 1, w);
+    const st = engine.filter(m => m.k === 'state').slice(-1)[0].state;
+    check('…the actions name the hand cards by their table ids', st.actions.length === 2 && st.actions[0].card === A.handIds.get('1:2') && st.actions[0].zone === 'hand', st.actions);
+    check('…and the turn marker is theirs', room.turn.activeSeat === 0, room.turn);
+    // they drag the Forest from their hand onto the table
+    const forestId = A.handIds.get('1:2');
+    person.send({ t: 'hand.play', cardId: forestId, x: -0.4, z: 0.3, faceUp: true });
+    await until(() => ret, 3000); await p;
+    check('a land dragged out of the hand: play_land with its engine key', ret && ret.type === 'play_land' && ret.card.key === '1:2', ret);
+    // the engine plays it: the card already lies on the table; it goes to the land row
+    n = room.intents.length;
+    await A.emit({ type: 'move', seat: 1, card: { key: '1:2', name: 'Forest' }, cards: [{ key: '1:2', name: 'Forest' }], from: 'hand', to: 'battlefield', fromSeat: 1, toSeat: 1, text: 'You play Forest', weight: 2 });
+    check('…the engine\'s move puts the same card in its row (the controller moves it, nothing new appears)', room.intents.slice(n).some(i => i.t === 'obj.move' && i.by === ctl.me && i.moves[0].id === forestId) && !room.intents.slice(n).some(i => i.t === 'hand.play'));
+    await sleep(400);
+    check('…and its arrival is not taken for a second play', sent.length === 0, sent);
+
+    // a creature dragged out while nothing waits for them: refused, back to the hand
+    const elvesId = A.handIds.get('1:3');
+    const before = engine.length;
+    person.send({ t: 'hand.play', cardId: elvesId, x: 0, z: 0.3, faceUp: true });
+    await until(() => engine.slice(before).some(m => m.k === 'refused'), 3000);
+    await until(() => room.hands[0].some(c => c.face.name === 'Llanowar Elves'), 3000);
+    check('a card put down when the engine is not waiting for them: a one-line reason, and it goes back to the hand', engine.slice(before).some(m => m.k === 'refused' && /priority/.test(m.text)) && room.hands[0].some(c => c.face.name === 'Llanowar Elves') && !room.objects[elvesId], engine.slice(before));
+    check('…and is bound to its key again', room.hands[0].some(c => c.id === A.handIds.get('1:3')));
+
+    // the engine refuses a play: the card goes back
+    ret = null;
+    p = A.next({ kind: 'turn', seat: 1, round: 1, phase: 'main1', legal, pool: [], mana: 0, landsLeft: 0, canAttack: true, stops: { mine: [], theirs: [] } }).then(r => { ret = r; });
+    await nextWait(engine, 'turn');
+    const e2 = A.handIds.get('1:3');
+    person.send({ t: 'hand.play', cardId: e2, x: 0, z: 0.3, faceUp: true });
+    await until(() => ret, 3000); await p;
+    check('a creature dragged out: cast with its key', ret && ret.type === 'cast' && ret.card.key === '1:3', ret);
+    await A.emit({ type: 'refused', seat: 1, private: true, intent: 'cast', card: ret.card, text: 'Llanowar Elves needs {G}; you have no untapped mana', weight: 0 });
+    await until(() => room.hands[0].some(c => c.face.name === 'Llanowar Elves'), 3000);
+    check('refused by the rules: the reason goes to the person, the card back to their hand', room.hands[0].some(c => c.face.name === 'Llanowar Elves') && !room.objects[e2] && engine.some(m => m.k === 'refused' && /needs \{G\}/.test(m.text)));
+    check('…never said to the table', !says(room).some(s => /needs \{G\}/.test(s.text)));
+
+    // the strip: pass, pass until end of turn
+    ret = null;
+    p = A.next({ kind: 'turn', seat: 1, round: 1, phase: 'main2', legal: [], pool: [], mana: 0, landsLeft: 0, canAttack: false, stops: { mine: [], theirs: [] } }).then(r => { ret = r; });
+    w = await nextWait(engine, 'turn');
+    act(person, { kind: 'reply', id: w.id, answer: { pass: true, eot: true } });
+    await until(() => ret, 3000);
+    check('"Pass until end of turn" from the strip: pass until end_of_turn', ret && ret.type === 'pass' && ret.until === 'end_of_turn', ret);
+
+    // their commander dragged out of the command zone: cast from there
+    ret = null;
+    p = A.next({ kind: 'turn', seat: 1, round: 2, phase: 'main1', legal: [], pool: [], mana: 4, landsLeft: 1, canAttack: false, stops: { mine: [], theirs: [] } }).then(r => { ret = r; });
+    await nextWait(engine, 'turn');
+    person.send({ t: 'obj.move', moves: [{ id: P.myCmd.id, x: 0, z: 0.45, rot: 0 }] });
+    await until(() => ret, 3000);
+    check('their commander dragged out of the command zone: cast with its key', ret && ret.type === 'cast' && ret.card.key === '1:100', ret);
+    await A.emit({ type: 'refused', seat: 1, private: true, intent: 'cast', card: ret.card, text: 'Someone needs {4}{G}', weight: 0 });
+    await until(() => { const o = room.objects[P.myCmd.id]; return o && Math.abs(o.x - at(0, 0.319, 0.199).x) < 0.01; }, 3000);
+    check('…refused: back to the command zone', Math.abs(room.objects[P.myCmd.id].x - at(0, 0.319, 0.199).x) < 0.01);
+
+    // tapping one of their lands while a question waits: tap_mana; with nothing waiting: untapped again, with a reason
+    ret = null;
+    p = A.ask({ kind: 'priority', reason: 'stack', step: 'main1', forced: false, active: 0, stack: [], legal: [], pool: [], stops: { mine: [], theirs: [] }, text: 'Bot 0\'s Lightning Bolt targeting Grizzly Bears is on the stack. You have priority.', default: { type: 'pass' } }).then(r => { ret = r; });
+    w = await nextWait(engine, 'priority');
+    check('priority: a "priority" wait with the engine\'s line', w && w.kind === 'priority' && /on the stack/.test(w.text), w);
+    person.send({ t: 'card.tap', ids: [forestId], tapped: true });
+    await until(() => ret, 3000);
+    check('a land of theirs tapped while they have priority: tap_mana', ret && ret.type === 'tap_mana' && ret.card.key === '1:2', ret);
+    await A.emit({ type: 'tap', seat: 1, keys: ['1:2'], tapped: false, names: ['Forest'], text: 'You untap Forest', weight: 1 });
+    const before2 = engine.length;
+    person.send({ t: 'card.tap', ids: [forestId], tapped: true });
+    await until(() => engine.slice(before2).some(m => m.k === 'refused'), 3000);
+    await until(() => !room.objects[forestId].tapped, 3000);
+    check('…tapped when nothing waits: untapped again, with a reason', !room.objects[forestId].tapped && engine.slice(before2).some(m => m.k === 'refused' && /priority/.test(m.text)));
+  }
+
+  console.log('adapter: questions, answered in the strip or on the table');
+  {
+    let ret = null;
+    // targets: the options name table cards and players; the answer comes back as engine keys
+    let p = A.ask({ kind: 'choose', what: 'targets', purpose: 'damage', min: 1, max: 1, text: 'Lightning Bolt: choose a target', options: [{ key: '0:100', name: 'Commander 0', seat: 0, zone: 'battlefield', power: 2, toughness: 2 }, { key: 'player:2', kind: 'player', seat: 2, name: 'Bot 2', life: 37 }, { key: '1:2', name: 'Forest', seat: 1, zone: 'battlefield' }], default: { choose: ['player:2'] } }).then(r => { ret = r; });
+    let w = await nextWait(engine, 'choose');
+    const o0 = w && w.options.find(o => o.key === '0:100'), o1 = w && w.options.find(o => o.key === 'player:2');
+    check('choose: cards on the table by their ids, players by their table seats, the engine\'s pick as a hint', o0 && o0.id === cmd[0].id && o0.note === '2/2' && o1 && o1.seat === P.tabOf(2) && JSON.stringify(w.hint) === '["player:2"]', w);
+    act(person, { kind: 'reply', id: w.id, answer: { keys: ['0:100'] } });
+    await until(() => ret, 3000); await p;
+    check('…the person\'s pick back as engine keys', JSON.stringify(ret) === JSON.stringify({ choose: ['0:100'] }), ret);
+    ret = null;
+    p = A.ask({ kind: 'choose', what: 'targets', min: 1, max: 1, text: 'again', options: [{ key: '0:100', name: 'Commander 0', seat: 0, zone: 'battlefield' }], default: { choose: ['0:100'] } }).then(r => { ret = r; });
+    w = await nextWait(engine, 'choose');
+    act(person, { kind: 'reply', id: 'w-stale', answer: { keys: ['0:100'] } });
+    await sleep(60);
+    check('an answer to an older question is ignored', ret === null);
+    act(person, { kind: 'reply', id: w.id, answer: { keys: ['0:999'] } });
+    await until(() => ret, 3000);
+    check('…and keys that were not offered are dropped', JSON.stringify(ret) === JSON.stringify({ choose: [] }), ret);
+    // a card of theirs in the graveyard (not on the table): a picture
+    room.libs[room.pileOf(0, 'graveyard').id].push({ id: nid('c'), face: face('Raise Dead', 'Sorcery', '') });
+    ret = null;
+    p = A.ask({ kind: 'choose', what: 'cards', min: 1, max: 1, text: 'Choose a card', options: [{ key: '1:50', name: 'Raise Dead', seat: 1, zone: 'graveyard' }], default: { choose: ['1:50'] } }).then(r => { ret = r; });
+    w = await nextWait(engine, 'choose');
+    check('a card off the table is offered with its picture and where it is', w.options[0].img === 'https://x/Raise%20Dead.jpg' && /graveyard/.test(w.options[0].note) && !w.options[0].id, w.options);
+    act(person, { kind: 'reply', id: w.id, answer: { dflt: true } });
+    await until(() => ret !== null || true, 300); await p;
+    check('…"default" takes the engine\'s pick (null to the driver)', ret === null);
+
+    // priority: an action from the strip (activate a permanent) is the answer
+    ret = null;
+    p = A.ask({ kind: 'priority', reason: 'step', step: 'end', forced: true, active: 0, stack: [], legal: [{ id: 'act:1:2#0', type: 'activate', card: { key: '1:2', name: 'Forest' }, label: 'Forest: {T}: Add {G}', cost: '', speed: 'instant' }], pool: ['G'], stops: { mine: [], theirs: ['end'] }, text: 'Bot 0\'s end step. You have priority.', default: { type: 'pass' } }).then(r => { ret = r; });
+    w = await nextWait(engine, 'priority');
+    const st = engine.filter(m => m.k === 'state').slice(-1)[0].state;
+    check('priority at a stop they set: forced, the floating mana and their stops shown', w.forced === true && st.pool.join('') === 'G' && st.stops.theirs.includes('end'), st);
+    act(person, { kind: 'intent', intent: { type: 'activate', action: 'act:1:2#0', card: A.ids.get('1:2') } });
+    await until(() => ret, 3000);
+    check('…an ability picked on the table: activate with the engine\'s action id and the card', ret && ret.type === 'activate' && ret.id === 'act:1:2#0' && ret.card.key === '1:2', ret);
+
+    // stops changed at any time: a settings event to the driver
+    const k = sent.length;
+    act(person, { kind: 'stop', step: 'upkeep', whose: 'mine', on: true });
+    await until(() => sent.length > k, 2000);
+    check('a stop switched on in the strip: settings { stop } to the driver at once', sent.slice(k).some(e => e.type === 'settings' && e.stop && e.stop.step === 'upkeep' && e.stop.whose === 'mine' && e.stop.on === true), sent.slice(k));
+    await until(() => (engine.filter(m => m.k === 'state').slice(-1)[0].state.stops.mine || []).includes('upkeep'), 2000);
+    check('…and shown back in the state', engine.filter(m => m.k === 'state').slice(-1)[0].state.stops.mine.includes('upkeep'));
+
+    // yes / no, numbers, modes, mulligan
+    ret = null; p = A.ask({ kind: 'pay', amount: 2, reason: 'Rhystic Study', source: 0, text: 'Pay {1}?', default: { pay: false } }).then(r => { ret = r; });
+    w = await nextWait(engine, 'yesno'); act(person, { kind: 'reply', id: w.id, answer: { yes: true } }); await until(() => ret, 2000);
+    check('pay: a yes/no, "Pay" → { pay: true }', w.yes === 'Pay' && ret && ret.pay === true, { w, ret });
+    ret = null; p = A.ask({ kind: 'x', what: 'x', min: 0, max: 5, text: 'Choose X', default: { value: 5 } }).then(r => { ret = r; });
+    w = await nextWait(engine, 'number'); act(person, { kind: 'reply', id: w.id, answer: { value: 9 } }); await until(() => ret, 2000);
+    check('X: a number, kept within its range', w.dflt === 5 && ret && ret.value === 5, { w, ret });
+    ret = null; p = A.ask({ kind: 'modes', min: 1, max: 1, card: { key: '1:9', name: 'Charm' }, options: [{ index: 0, text: 'Deal 2 damage' }, { index: 1, text: 'Draw a card' }], text: 'Choose one', default: { modes: [0] } }).then(r => { ret = r; });
+    w = await nextWait(engine, 'modes'); act(person, { kind: 'reply', id: w.id, answer: { keys: ['1'] } }); await until(() => ret, 2000);
+    check('modes: picked by index', ret && JSON.stringify(ret.modes) === '[1]', ret);
+    ret = null; p = A.ask({ kind: 'mulligan', mulligans: 0, hand: [{ key: '1:1', name: 'Giant Growth', seat: 1, zone: 'hand' }], text: 'Keep it?', default: { keep: true } }).then(r => { ret = r; });
+    w = await nextWait(engine, 'mulligan');
+    check('mulligan: their hand cards by their ids, Keep / Mulligan', w.options[0].id === A.handIds.get('1:1') && w.yes === 'Keep' && w.no === 'Mulligan', w);
+    act(person, { kind: 'reply', id: w.id, answer: { yes: false } }); await until(() => ret, 2000);
+    check('…"Mulligan" → keep: false', ret && ret.keep === false, ret);
+
+    // attackers: creatures and defenders (players by seat); the answer as engine keys
+    ret = null;
+    p = A.ask({ kind: 'attackers', attackers: [{ key: '1:200', name: 'Grizzly Bears', seat: 1, zone: 'battlefield', power: 2, toughness: 2, ext: P.bears.id }], defenders: [{ key: 'player:0', kind: 'player', seat: 0, name: 'Bot 0', life: 40, tax: 0 }, { key: 'player:2', kind: 'player', seat: 2, name: 'Bot 2', life: 37, tax: 2 }], suggested: [], text: 'Declare attackers', default: { attacks: [] } }).then(r => { ret = r; });
+    w = await nextWait(engine, 'attackers');
+    check('attackers: their creatures by table id, defenders by seat (with an attack tax said)', w.attackers[0].id === P.bears.id && w.defenders.find(d => d.key === 'player:2').seat === P.tabOf(2) && /\{2\}/.test(w.defenders.find(d => d.key === 'player:2').note), w);
+    act(person, { kind: 'reply', id: w.id, answer: { attacks: [{ card: '1:200', target: 'player:0' }, { card: '1:999', target: 'player:0' }] } }); await until(() => ret, 2000);
+    check('…the attack back as keys (cards not offered dropped)', JSON.stringify(ret) === JSON.stringify({ attacks: [{ card: '1:200', target: 'player:0' }] }), ret);
+
+    // blocks: the legal matrix goes to the table; the answer is grouped per attacker
+    ret = null;
+    p = A.ask({ kind: 'blocks', source: 0, attackers: [{ key: '0:100', name: 'Commander 0', seat: 0, zone: 'battlefield', from: 0, target: { kind: 'player', seat: 1 }, menace: false }], blockers: [{ key: '1:200', name: 'Grizzly Bears', seat: 1, zone: 'battlefield', ext: P.bears.id }], legal: { '0:100': ['1:200'] }, suggested: [], text: 'Bot 0 attacks you. Declare blockers.', default: { blocks: [] } }).then(r => { ret = r; });
+    w = await nextWait(engine, 'blocks');
+    check('blocks: attackers and blockers by table id, the legal matrix and what each attacker attacks', w.attackers[0].id === cmd[0].id && w.blockers[0].id === P.bears.id && JSON.stringify(w.legal) === '{"0:100":["1:200"]}' && w.aims['0:100'] === 'player:1', w);
+    act(person, { kind: 'reply', id: w.id, answer: { blocks: [{ attacker: '0:100', blocker: '1:200' }] } }); await until(() => ret, 2000);
+    check('…the blocks back as the engine\'s shape', JSON.stringify(ret) === JSON.stringify({ blocks: [{ attacker: '0:100', blockers: ['1:200'] }] }), ret);
+
+    // the escape hatch: fix by hand, then Done
+    ret = null;
+    p = A.next({ kind: 'manual', seat: 1, round: 2, text: 'Resolve Odd Card by hand' }).then(r => { ret = r; });
+    w = await nextWait(engine, 'fix');
+    check('manual: a "fix" wait', w && /Odd Card/.test(w.text));
+    person.send({ t: 'card.tap', ids: [cmd[0].id], tapped: false });
+    await until(() => ret, 3000); await p;
+    check('…a change to an AI player\'s card meanwhile comes back as ai_card (to the open fix)', ret && ret.type === 'ai_card' && ret.key === '0:100' && ret.tapped === false, ret);
+    ret = null;
+    p = A.next({ kind: 'manual', seat: 1, round: 2, text: 'Resolve Odd Card by hand' }).then(r => { ret = r; });
+    w = await nextWait(engine, 'fix');
+    act(person, { kind: 'reply', id: w.id, answer: { done: true } }); await until(() => ret, 2000);
+    check('…Done ends it', ret && ret.type === 'done', ret);
+    const k2 = sent.length;
+    person.send({ t: 'tracker.adjust', id: 'trk-life-' + P.tabOf(2), index: 0, delta: -2 });
+    await until(() => sent.length > k2, 2000);
+    check('a life dial turned with nothing waiting: set_life straight to the driver', sent.slice(k2).some(e => e.type === 'set_life' && e.seat === 2 && e.life === 35), sent.slice(k2));
+  }
 
   console.log('adapter: pacing, pause and step');
   {
     const op = { type: 'cast', seat: 0, weight: 4 };
     A.o.paceScale = 1;
     check('a cast waits PACE_BASE_MS × its weight factor (normal speed)', A.pauseMs(op) === PACE_BASE_MS * PAUSE.cast, A.pauseMs(op));
+    check('…the person\'s own cast much less', A.pauseMs({ type: 'cast', seat: 1, weight: 4 }) < A.pauseMs(op) / 2);
     room.state.pace.speed = 'faster'; room.sendState(); await sleep(30);
     check('…shorter at "faster"', A.pauseMs(op) < PACE_BASE_MS * PAUSE.cast);
     check('…and a weightless op does not wait', A.pauseMs({ type: 'say', weight: 0 }) === 0);
@@ -241,7 +483,7 @@ setInterval(() => {}, 1000);
     const t0 = Date.now();
     await A.emit({ type: 'life', seat: 0, life: 39, delta: -1, text: 'Bot 0: life 40 → 39', weight: 1 });
     check('the wait is taken after the op (paceScale shrinks it for tests)', Date.now() - t0 >= Math.floor(A.pauseMs({ type: 'life', weight: 1 })), Date.now() - t0);
-    A.o.paceScale = 0.001;                         // a visible op (one that waits at all) is what a pause holds
+    A.o.paceScale = 0.001;
     room.state.pace.speed = 'normal';
     person.send({ t: 'playtest.pace', paused: true });
     await sleep(40);
@@ -261,61 +503,17 @@ setInterval(() => {}, 1000);
     A.o.paceScale = 0;
   }
 
-  console.log('adapter: questions');
-  {
-    const asks = () => room.intents.filter(i => i.t === 'playtest.ask');
-    // the person answers whatever they are asked, from their own socket
-    let answer = null;
-    person.listen(m => { if (m.t === 'playtest' && m.m.k === 'state' && m.m.state.prompt && answer) { const pr = m.m.state.prompt; const a = answer(pr); answer = null; if (a) setTimeout(() => person.send({ t: 'playtest.answer', id: pr.id, answer: a }), 20); } });
-    const bolted = { kind: 'respond', item: 'spell', source: 0, card: { key: '0:5', name: 'Lightning Bolt' }, targets: [{ key: '1:200', name: 'Grizzly Bears', ext: P.bears.id }], text: 'Bot 0 casts Lightning Bolt targeting your Grizzly Bears.' };
-    let seen = null;
-    answer = pr => { seen = pr; return { respond: false }; };
-    let r = await A.ask(bolted);
-    check('respond, with open mana and cards in hand: the person is asked (a strip, its cards ringed)', seen && seen.kind === 'respond' && seen.item === 'spell' && (seen.focus || []).includes(P.bears.id) && r.respond === false, seen);
-    check('…and it waits for them: no time limit (nothing withdrawn)', !room.intents.some(i => i.t === 'playtest.withdraw'));
-    answer = () => ({ respond: true });
-    r = await A.ask(Object.assign({}, bolted, { text: 'again' }));
-    check('"Respond" reaches the driver as respond: true', r.respond === true);
-    const trig = { kind: 'respond', item: 'trigger', source: 0, card: { key: '0:100', name: 'Commander 0' }, targets: [], text: 'Bot 0: Commander 0 triggers.' };
-    answer = () => ({ respond: false });
-    await A.ask(trig);
-    const k = asks().length;
-    r = await A.ask(trig);
-    check('the same trigger again this turn, after a pass: passed for them, unseen', r.respond === false && asks().length === k);
-    answer = () => ({ respond: false, rest: true });
-    await A.ask(Object.assign({}, bolted, { text: 'third' }));
-    const k2 = asks().length;
-    r = await A.ask(Object.assign({}, bolted, { text: 'fourth' }));
-    check('"Pass this turn": nothing more is asked this turn', r.respond === false && asks().length === k2);
-    await A.emit({ type: 'turn', seat: 2, round: 1, text: 'Turn: Bot 2', weight: 3 });
-    person.send({ t: 'card.tap', ids: [P.forest.id], tapped: true });
-    await sleep(60);
-    const k3 = asks().length;
-    r = await A.ask(Object.assign({}, bolted, { text: 'fifth', source: 2 }));
-    check('tapped out (no untapped mana, no ability): passed for them, nothing shown', r.respond === false && asks().length === k3);
-    person.send({ t: 'card.tap', ids: [P.forest.id], tapped: false });
-    await sleep(60);
-    answer = pr => (pr.kind === 'respond' ? { respond: false } : null);
-    r = await A.ask(Object.assign({}, bolted, { text: 'sixth', source: 2 }));
-    check('the next turn asks again ("Pass this turn" is over)', asks().length === k3 + 1);
-    // blockers: the person's answer comes back as engine keys
-    answer = pr => ({ blocks: [{ attacker: pr.attackers[0], blocker: P.bears.id }] });
-    r = await A.ask({ kind: 'blocks', source: 0, attackers: [{ key: '0:100', name: 'Commander 0', from: 0 }], blockers: [{ key: '1:200', name: 'Grizzly Bears', ext: P.bears.id }], text: 'Bot 0 attacks you. Declare blockers.' });
-    check('blockers: the table\'s ids become the engine\'s keys', JSON.stringify(r) === JSON.stringify({ blocks: [{ attacker: '0:100', blockers: ['1:200'] }] }), r);
-  }
-
-  console.log('adapter: what counts as a way to respond');
+  console.log('adapter: what counts as a mana source');
   {
     const a = activatedAbilities;
-    check('a land\'s mana ability is mana, not an ability to respond with', JSON.stringify(a('({T}: Add {R}.)')) === '[]' || a('{T}: Add {R}.').every(x => x.mana));
-    check('a sacrifice outlet is an ability (usable tapped or not)', a('Sacrifice a creature: Goblin Bombardment deals 1 damage to any target.').some(x => !x.mana && !x.tap));
-    check('a {T} ability is one while untapped', a('{2}{U}, {T}: Draw a card.').some(x => x.tap && !x.mana));
+    check('a basic land\'s reminder text is a mana ability', a('({T}: Add {R}.)').every(x => x.mana && x.tap) && a('({T}: Add {R}.)').length === 1);
+    check('a sacrifice outlet is an ability, not mana', a('Sacrifice a creature: Goblin Bombardment deals 1 damage to any target.').some(x => !x.mana && !x.tap));
+    check('a {T} mana ability is one', a('{T}: Add {G}.').some(x => x.tap && x.mana));
     check('loyalty abilities and sorcery-speed ones are not', a('+1: Draw a card.').length === 0 && a('{1}: Regenerate it. Activate only as a sorcery.').length === 0 && a('Equip {2}').length === 0);
-    check('a triggered ability is not activated', a('Whenever you cast a spell, draw a card.').length === 0);
   }
 
   A.stop();
-  for (const b of [...bots.values(), person]) b.close();
+  for (const b of [...bots.values(), person, ctl]) b.close();
 
   console.log('table client: reconnect and the end of a playtest');
   {

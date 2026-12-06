@@ -79,6 +79,7 @@
  *   drawn       { from, cards: CardRef[], private: true }   …which, for the person, are these
  *   hand        { cards: CardRef[], private: true }         the person's whole hand, after any change to it
  *   hidden      { from, to, count, hidden: true }           cards moved between hand and library unseen (put back, shuffled in)
+ *   shuffle     { }                                         seat's library is shuffled (during the game; a mulligan's too)
  *   move        { card: CardRef, from: Zone, to: Zone, fromSeat, toSeat, tapped? }   a card changes zone (and maybe seat)
  *   cast        { card: CardRef, from: Zone, to: 'stack', fromSeat, toSeat, targets: (CardRef|{key:'player:s', player, name})[] }
  *               a spell goes on the stack (with what it points at) — before anyone gets priority
@@ -170,6 +171,7 @@
  *                 the person's zones as they now are (only the zones given are reconciled).
  *                 BoardCard = { id?, key?, name, tapped?, counters?: {kind:n}, token?: boolean, pt?: "2/2", typeLine?, attachedTo?: id|key }
  *   ai_card       { key, to?: Zone, tapped?, counters?, quiet? }    an AI seat's card moved / tapped / given counters by hand
+ *   card          { key, to?: Zone, tapped?, counters?, quiet? }    the same for any card, the person's own included
  *   set_life      { seat, life }
  */
 
@@ -197,7 +199,7 @@
 
 const WEIGHT = { game_start: 0, turn: 3, say: 1, draw: 1, hidden: 1, move: 2, cast: 4, token: 2, tap: 1, counters: 1, attach: 1, transform: 2,
   control: 3, life: 1, poison: 1, cmd_damage: 1, attack: 4, blocks: 3, eliminated: 5, game_over: 5,
-  step: 0.2, trigger: 1, ability: 1, resolve: 0.5, combat_damage: 2, pt: 0.5, damage: 0.5, player_counters: 1, designations: 1, drawn: 0, hand: 0, refused: 0 };
+  step: 0.2, shuffle: 1, trigger: 1, ability: 1, resolve: 0.5, combat_damage: 2, pt: 0.5, damage: 0.5, player_counters: 1, designations: 1, drawn: 0, hand: 0, refused: 0 };
 const HIDDEN = new Set(['hand', 'library']);
 const PUBLIC_ZONES = ['battlefield', 'graveyard', 'exile', 'command', 'stack', 'phased'];
 

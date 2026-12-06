@@ -30,7 +30,7 @@ const STOP_STEPS = ['upkeep', 'draw', 'main1', 'combat', 'attackers', 'blockers'
 /** Every step and phase a turn is shown going through (a `step` op each). */
 const STEPS = ['untap', 'upkeep', 'draw', 'main1', 'combat', 'attackers', 'blockers', 'damage', 'end_combat', 'main2', 'end', 'cleanup'];
 const STEP_NAME = { untap: 'untap step', upkeep: 'upkeep', draw: 'draw step', main1: 'first main phase', combat: 'beginning of combat', attackers: 'declare-attackers step', blockers: 'declare-blockers step', damage: 'combat-damage step', end_combat: 'end of combat', main2: 'second main phase', end: 'end step', cleanup: 'cleanup step' };
-const ESCAPE = new Set(['board', 'ai_card', 'set_life', 'settings']);
+const ESCAPE = new Set(['board', 'ai_card', 'card', 'set_life', 'settings']);
 /** Batch caps raised for a live table (game.js / effects.js / table.js read `table.liveCaps`). Batch tables have none. */
 const LIVE_CAPS = { permanents: 500, triggeringCopies: 128, spellCopies: 100, tokenCopies: 100, actions: 300 };
 
@@ -146,6 +146,9 @@ function playLive(config, port) {
       D.unreadAdd('skip', this, name, reason);
       if (!this.isHuman && /\bcap\b|capped/.test(reason)) D.capNote(this, name, reason);
     };
+    // A library shuffled during the game: an op, so the table shuffles that library where everyone sees it.
+    const shuf = g.shuffle;
+    g.shuffle = function (arr) { const r = shuf.call(this, arr); if (arr === this.you.library && D.S && D.S.live && !this.eliminated) { D.S.sync(); D.S.push({ type: 'shuffle', seat: this.seat, text: `${D.S.who(this.seat)} ${this.isHuman ? 'shuffle your' : 'shuffles their'} library`, weight: 1 }); } return r; };
     // End of combat and cleanup are steps too.
     const cp = g.combatPhase, yt = g.yourTurn;
     g.combatPhase = function () { const r = cp.apply(this, arguments); if (!this.over) D.stepOp(this, 'end_combat'); return r; };
@@ -216,7 +219,7 @@ function makeDriver(c, port, hs) {
       const S = D.S, g = D.H;
       switch (ev.type) {
         case 'board': D.unreadAdd('by_hand', g, D.manualFor || '(board)', 'the person corrected their board by hand' + (D.manualFor ? ' while resolving it' : '')); S.sync(); S.echoAll = true; try { g.reconcile(ev); S.sync(); } finally { S.echoAll = false; } D.T.run(); D.T.settle(); return true;
-        case 'ai_card': { const o = D.findAny(ev.key || (ev.card && ev.card.key)); D.unreadAdd('by_hand', g, D.manualFor || (o && o.def ? o.def.name : '(card)'), `the person changed ${o && o.def ? o.def.name : 'a card'} by hand${D.manualFor ? ' while resolving it' : ''}`); D.aiCard(ev); return true; }
+        case 'ai_card': case 'card': { const o = D.findAny(ev.key || (ev.card && ev.card.key)); D.unreadAdd('by_hand', g, D.manualFor || (o && o.def ? o.def.name : '(card)'), `the person changed ${o && o.def ? o.def.name : 'a card'} by hand${D.manualFor ? ' while resolving it' : ''}`); D.aiCard(ev, ev.type === 'card'); return true; }
         case 'set_life': D.unreadAdd('by_hand', g, D.manualFor || '(life)', 'the person set a life total by hand' + (D.manualFor ? ' while resolving it' : '')); D.setLife(ev); return true;
         case 'settings':
           if (ev.stops !== undefined) D.stops = normStops(ev.stops);
@@ -1000,9 +1003,9 @@ function makeDriver(c, port, hs) {
 
     // ── the escape hatch: the person changes an AI seat's things by hand ───────
     /** The person moved, tapped or put counters on an AI seat's card. The table is the truth: the engine follows. */
-    aiCard(ev) {
+    aiCard(ev, anyCard) {
       const S = D.S, o = D.findAny(ev.key || (ev.card && ev.card.key));
-      if (!o || o.kind || (o.home && o.home.isHuman && !o.stolen)) return;
+      if (!o || o.kind || (!anyCard && o.home && o.home.isHuman && !o.stolen)) return;
       const g = D.T.games.find(x => ZONES.some(z => x.you[z].includes(o))) || o.home;
       if (!g || g.eliminated) return;
       S.sync();
