@@ -592,6 +592,8 @@ function makePilot(options) {
     for (const o of g.you.hand) {
       if (o.def.isLand || !o.def.alternative.length || out.some(x => x.obj === o)) continue;
       for (const a of o.def.alternative) {
+        // Foretell what cannot be cast now, with mana left after the second main phase: cheaper on a later turn.
+        if (a.name === 'foretell' && ex('foretell') && g.phase === 'main2' && priority(g, o) > 0) { const info = g.castable(o, 'foretell_exile'); if (info) out.push({ obj: o, info, pr: 2 }); continue; }
         if (!ALT.has(a.name)) continue;
         if (a.name === 'suspend') { if (g.table && (counterEffect(o.def) || protection(o.def))) continue; const info = g.castable(o, 'suspend'); if (info) out.push({ obj: o, info, pr: 30 }); continue; }
         if ((a.name === 'dash' || a.name === 'blitz') && g.phase !== 'main1') continue;
@@ -639,6 +641,7 @@ function makePilot(options) {
     for (const o of g.you.exile) if (!o.def.isLand && o.playableUntil >= g.turnSeq) add(o, 'exile');
     for (const c of g.castFromOptions()) { const pr = priority(g, c.obj); if (pr > 0 && !(reserve && avail - c.info.cost.generic - c.info.cost.pips.length < reserve)) out.push({ obj: c.obj, info: c.info, pr: pr + 3, mark: c.mark }); }
     for (const o of g.you.exile) if (o.onAdventure) { const pr = priority(g, o), info = pr > 0 && g.castable(o, 'hand'); if (info) out.push({ obj: o, info, pr }); }
+    for (const o of g.you.exile) if (o.foretold && o.foretold !== g.turnKey) { const pr = priority(g, o), info = pr > 0 && g.castable(o, 'foretell'); if (info) out.push({ obj: o, info, pr }); }
     // Aftermath: the second half, from the graveyard only, then exiled.
     for (const o of g.you.graveyard) {
       const back = o.def.backDef;

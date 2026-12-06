@@ -454,6 +454,8 @@ function condition(g, cond, ctx) {
     const about0 = (ctx && ctx.obj) || (ctx && ctx.evt && ctx.evt.obj) || null;
     const last0 = (ctx && ctx.last && ctx.last[0]) || null;
     if (/^if you'?ve completed a dungeon$/.test(t)) return (g.dungeonsDone || 0) > 0;
+    if (/^the first card you foretell each turn$/.test(t)) return g.foretellKey !== g.turnKey;
+    if (/^one or more cards are put into exile from your hand\b/.test(t)) return true;   // read by the trigger's alias (exiled_from_hand)
     if (/^if the gift was promised$|^for each target beyond the first$/.test(t)) return false;   // costs and side games nobody here pays or plays
     if (/^if both targets are still legal as this ability resolves$/.test(t)) return true;
     if (/^if an? (creature|permanent|artifact|enchantment) is destroyed this way$/.test(t)) return !!(ctx && ctx.removed);

@@ -1794,5 +1794,38 @@ console.log('venture into the dungeon, the initiative');
   check('combat damage to the player with the initiative takes it', t.initiative === g && !!g.dungeon, [t.initiative && t.initiative.name]);
 }
 
+console.log('foretell, eternalize, embalm');
+{
+  const kw = (name, param) => ({ name, param: param == null ? null : String(param) });
+  const sorc = card('Test Tales', { mana_cost: '{4}{U}', types: T(['Sorcery']), colors: ['U'], keywords: [kw('Foretell', '{1}{U}')], costs: { additional: [], alternative: [{ name: 'foretell', cost: '{1}{U}', text: 'Foretell {1}{U}', zone_cast_from: 'exile' }] }, abilities: [{ kind: 'spell', effects: [{ op: 'draw', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }], text: 'Draw two cards.' }] });
+  const ranar = card('Test Ranar', { mana_cost: '{2}{W}{U}', types: T(['Creature'], ['Spirit']), colors: ['W', 'U'], pt: { power: '2', toughness: '3' } }, { row: { oracle_text: 'The first card you foretell each turn costs {0} to foretell.' } });
+  const champ = card('Test Champion', { mana_cost: '{2}{U}', types: T(['Creature'], ['Snake']), colors: ['U'], pt: { power: '2', toughness: '1' }, keywords: [kw('Eternalize', '{5}')] });
+  const angel = card('Test Angel', { mana_cost: '{3}{W}', types: T(['Creature'], ['Angel']), colors: ['W'], pt: { power: '3', toughness: '4' }, keywords: [kw('Embalm', '{2}')] });
+  const { g, put, lands } = table(Object.assign({}, synth, { cards: synth.cards.concat([sorc, ranar, champ, angel, card('Mountain', { types: T(['Land'], ['Mountain'], ['Basic']), abilities: [] }, { qty: 12 })]) }));
+  lands(8); put('Island'); put('Island');
+  const tl = put('Test Tales', 'hand');
+  let info = g.castable(tl, 'foretell_exile');
+  check('foretell costs {2} from hand', info && info.cost.generic === 2, info && info.cost);
+  put('Test Ranar');
+  info = g.castable(tl, 'foretell_exile');
+  check('…{0} for the first each turn with Ranar', info && info.cost.generic === 0, info && info.cost);
+  g.cast(tl, info);
+  check('a foretold card is exiled face down', tl.zone === 'exile' && tl.foretold === g.turnKey);
+  check('…and cannot be cast the turn it was foretold', !g.castable(tl, 'foretell'));
+  g.turnKey = 'y2';
+  const fi = g.castable(tl, 'foretell');
+  check('…on a later turn it is cast from exile for its foretell cost', fi && fi.cost.generic + fi.cost.pips.length === 2, fi && fi.cost);
+  for (const o of g.bf) o.tapped = false; g.dirty();
+  const c = put('Test Champion', 'graveyard'), an = put('Test Angel', 'graveyard');
+  const ko = g.graveyardKeywordOptions();
+  check('eternalize and embalm are offered from the graveyard', ko.some(o => o.obj === c && o.kind === 'eternalize') && ko.some(o => o.obj === an && o.kind === 'embalm'));
+  g.useGraveyardKeyword(ko.find(o => o.kind === 'eternalize'));
+  const z = g.bf.find(o => o.isToken && o.def.name === 'Test Champion');
+  check('eternalize: a 4/4 black Zombie token copy, the card exiled', z && g.chars(z).power === 4 && z.def.colors[0] === 'B' && z.def.subLc.includes('zombie') && c.zone === 'exile', z && [g.chars(z).power, z.def.colors]);
+  g.useGraveyardKeyword(g.graveyardKeywordOptions().find(o => o.kind === 'embalm'));
+  const za = g.bf.find(o => o.isToken && o.def.name === 'Test Angel');
+  check('embalm: a white Zombie copy with the card\'s own size', za && g.chars(za).power === 3 && za.def.colors[0] === 'W' && za.def.subLc.includes('zombie'), za && [g.chars(za).power, za.def.colors]);
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

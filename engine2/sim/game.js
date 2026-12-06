@@ -21,7 +21,7 @@ const START_LIFE = 40, OPPONENTS = 3, MAX_HAND = 7;
 const KEYWORD_COUNTERS = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'trample', 'vigilance']);
 const MAX_MANA_PER_SOURCE = 60, MAX_COUNTERS = 1e9;
 const PERMANENT_TYPE_SET = new Set(['artifact', 'creature', 'enchantment', 'planeswalker', 'battle']);
-const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'overload', 'mutate']);
+const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'overload', 'mutate', 'foretell']);
 // Overload: every "target" becomes "each".
 const overloaded = effs => (effs || []).map(e => e.target && e.target.object && e.target.n_targets ? Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: null, up_to: false, object: Object.assign({}, e.target.object, { all: true }) }) }) : e);
 const MAX_PERMANENTS = 300, MAX_TRIGGERING_COPIES = 64, MAX_TRIGGERS_PER_FLUSH = 20000;
@@ -1218,9 +1218,17 @@ class Game {
       const plan = this.planPay(cost, obj);
       return plan ? { cost, plan, x: 0, mode, delve: 0, convoke: [], kicks: 0, spree: null, buyback: false, morph: m.kind } : null;
     }
+    // Foretell: during your turn, {2} (Ranar: the first each turn for {0}) exiles it face down from hand.
+    if (mode === 'foretell_exile') {
+      if (obj.zone !== 'hand' || !obj.def.alternative.some(a => a.name === 'foretell') || (this.table && this.table.active !== this)) return null;
+      const cost = parseCost(this.foretellKey !== this.turnKey && this.bf.some(o => /the first card you foretell each turn costs \{0\} to foretell/i.test(o.def.text || '')) ? '{0}' : '{2}');
+      const plan = this.planPay(cost);
+      return plan ? { cost, plan, x: 0, mode, delve: 0, convoke: [], kicks: 0, spree: null, buyback: false } : null;
+    }
     const d = obj.def;
     if (d.isLand) return null;
     if (ALT_MODES.has(mode) && !d.alternative.some(a => a.name === mode)) return null;
+    if (mode === 'foretell' && !(obj.zone === 'exile' && obj.foretold && obj.foretold !== this.turnKey)) return null;   // cast on a later turn
     if (mode === 'spectacle' && !(this.oppLossTurn > 0)) return null;
     if (mode === 'mutate' && !this.mutateHost(obj)) return null;                                  // mutate: onto a non-Human creature you own
     if (d.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') { if (!d.alternative.some(a => a.name === 'suspend')) this.skip(d.name, 'no mana cost (special cast only) — never cast'); return null; }
@@ -1323,6 +1331,14 @@ class Game {
     const realName = obj.def.name;
     if (info.mode === 'facedown') this.putFaceDown(obj, info.morph);
     if (castFrom === 'hand' && (info.mode === 'hand' || info.mode == null) && info.cost.generic + info.cost.pips.length === 0 && obj.def.mv > 0 && this.monolithKey !== this.turnKey && isColourless(obj.def) && this.bf.some(o => monolith(o.def))) { this.monolithKey = this.turnKey; this.note(`    Darksteel Monolith: ${obj.def.name} for {0}`); }
+    if (info.mode === 'foretell_exile') {
+      this.pay(info.plan);
+      this.note(`foretell ${obj.def.name} (exiled face down for {${info.cost.generic}})`);
+      this.move(obj, 'exile'); obj.foretold = this.turnKey; this.foretellKey = this.turnKey;
+      this.emit('exiled_from_hand', { obj }); this.emit('foretold', { obj });
+      this.flush();
+      return;
+    }
     // Suspend: pay the suspend cost and exile it with time counters; it is cast for free when the last one comes off.
     if (info.mode === 'suspend') {
       const alt = obj.def.alternative.find(a => a.name === 'suspend');
@@ -1850,9 +1866,9 @@ class Game {
   /** Unearth and encore, from the graveyard at sorcery speed. Returns { obj, kind, cost, plan } options. */
   graveyardKeywordOptions() {
     const out = [];
-    for (const obj of this.you.graveyard) for (const kind of ['unearth', 'encore']) {
+    for (const obj of this.you.graveyard) for (const kind of ['unearth', 'encore', 'eternalize', 'embalm']) {
       const p = obj.def.keywords.get(kind);
-      if (!p || !obj.def.isCreature) continue;
+      if (!p || !obj.def.isCreature || !/\{/.test(p)) continue;
       const cost = parseCost(p), plan = cost.x ? null : this.planPay(cost);
       if (plan) out.push({ obj, kind, cost, plan });
     }
@@ -1866,6 +1882,17 @@ class Game {
       this.note('unearth ' + d.name + ': back with haste, exiled at the end step');
       this.move(obj, 'battlefield'); obj.sick = false; obj.unearthed = true;
       this.endStep.push(() => { if (obj.zone === 'battlefield' && obj.unearthed) { this.note(d.name + ' is exiled (unearth)'); this.move(obj, 'exile'); } });
+    } else if (o.kind === 'eternalize' || o.kind === 'embalm') {
+      // A token copy, except it's a black 4/4 (eternalize) or white (embalm) Zombie with no mana cost.
+      const et = o.kind === 'eternalize';
+      this.note(`${o.kind} ${d.name}: a ${et ? '4/4 black' : 'white'} Zombie token copy`);
+      this.move(obj, 'exile');
+      if (!d._zombie) d._zombie = {};
+      if (!d._zombie[o.kind]) {
+        const z = d._zombie[o.kind] = Object.assign(Object.create(Object.getPrototypeOf(d)), d, { colors: [et ? 'B' : 'W'], subtypes: d.subtypes.includes('Zombie') ? d.subtypes : d.subtypes.concat('Zombie'), subLc: d.subLc.includes('zombie') ? d.subLc : d.subLc.concat('zombie'), mv: 0, isToken: true, _zombie: null });
+        if (et) { z.basePower = 4; z.baseToughness = 4; }
+      }
+      this.createToken(d._zombie[o.kind], {});
     } else {
       const n = this.table ? this.livingOpps().length : 1;
       this.note('encore ' + d.name + ': a token copy for each opponent (' + n + '), with haste, sacrificed at the end step');
@@ -2343,6 +2370,8 @@ function aliasOf(rec) {
   else if (/^whenever day becomes night or night becomes day\b/i.test(String(rec.a.text || '').trim())) a = 'daynight';
   else if (/^(?:[a-z ]+ — )?whenever you complete a dungeon\b/i.test(String(rec.a.text || '').trim())) a = 'dungeon_completed';
   else if (/^whenever you venture into the dungeon\b/i.test(String(rec.a.text || '').trim())) a = 'venture';
+  else if (/^whenever one or more cards are put into exile from your hand\b/i.test(String(rec.a.text || '').trim())) a = 'exiled_from_hand';
+  else if (/^whenever you foretell a card\b/i.test(String(rec.a.text || '').trim())) a = 'foretold';
   else if (/^whenever you attack\b/.test(t.trim()) || /^(?:[a-z ]+ — )?whenever you attack\b/i.test(String(rec.a.text || '').trim())) a = 'you_attack';
   return (rec._alias = a);
 }
