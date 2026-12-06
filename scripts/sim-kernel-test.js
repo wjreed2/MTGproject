@@ -1738,5 +1738,29 @@ console.log('combat damage prevention: Fog Bank, Dolmen Gate, fogs, protection')
   check('The Mindskinner: no damage, the opponent mills (half of 4 after Gisela) instead', h.you.life === l2 && h.you.library.length === lib - 2, [l2, h.you.life, lib, h.you.library.length]);
 }
 
+console.log('choose a color: Flickering Ward, Heraldic Banner');
+{
+  const { Table } = require('../engine2/sim/table');
+  const ox = card('Test Ox', { mana_cost: '{2}{G}', types: T(['Creature'], ['Ox']), colors: ['G'], pt: { power: '3', toughness: '3' } }, { qty: 3 });
+  const wall = card('Test Wall', { mana_cost: '{W}', types: T(['Creature'], ['Wall']), colors: ['W'], pt: { power: '0', toughness: '2' } }, { qty: 2 });
+  const ward = card('Test Ward', { mana_cost: '{W}', types: T(['Enchantment'], ['Aura']), colors: ['W'], keywords: [{ name: 'Enchant', param: 'creature' }] }, { row: { oracle_text: "Enchant creature\nAs this Aura enters, choose a color.\nEnchanted creature has protection from the chosen color. This effect doesn't remove this Aura." } });
+  const banner = card('Test Banner', { mana_cost: '{3}', types: T(['Artifact']), abilities: [{ kind: 'static', applies_to: { types: ['creature'], controller: 'you', text: 'of the chosen color' }, effects: [{ op: 'pump', p: 1, t: 0 }], text: 'Creatures you control of the chosen color get +1/+0.' }] }, { row: { oracle_text: 'As this artifact enters, choose a color.\nCreatures you control of the chosen color get +1/+0.' } });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([ox, wall, ward, banner]) });
+  const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g, h] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = g;
+  const put = (gg, name) => { const o = gg.you.library.find(x => x.def.name === name); gg.move(o, 'battlefield'); o.sick = false; gg.flush(); return o; };
+  const a = put(g, 'Test Ox'); put(g, 'Test Ox'); a.attacking = true;
+  const w = put(h, 'Test Wall');
+  const wd = put(h, 'Test Ward'); wd.attachedTo = w; h.dirty();
+  check('Flickering Ward chooses the colour the other players\' permanents are', wd.chosenColor === 'G', wd.chosenColor);
+  const r = t.duel(g, a, { dg: h, blockers: [w] }, false);
+  check('…so the green attacker deals the warded creature no damage', !r.killed.includes(w), [r.attDies, r.killed.map(x => x.def.name)]);
+  const b = put(g, 'Test Banner');
+  check('Heraldic Banner chooses the deck\'s own main colour', b.chosenColor === 'G', b.chosenColor);
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

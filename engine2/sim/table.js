@@ -31,6 +31,7 @@ const UNBLOCKABLE = ['unblockable', 'shadow', 'horsemanship', 'fear', 'intimidat
 // Rules a permanent sets for other players, read from its text once per card.
 const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
 const COLOUR = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+const COLOUR_NAME = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
 /**
  * Combat damage from `src` (controlled by sg) to the creature `victim` (controlled by vg) — or to a
  * player when victim is null — is prevented: a fog this turn (Spore Frog, Moonmist, Arachnogenesis),
@@ -52,7 +53,7 @@ function preventsCombat(T, sg, src, vg, victim) {
 function protectedFrom(g, obj, from) {
   const texts = [];
   for (const line of String(obj.def.text || '').split('\n')) if (!/^(equipped|enchanted) /i.test(line)) texts.push(line);
-  for (const a of g.bf) if (a.attachedTo === obj) for (const line of String(a.def.text || '').split('\n')) if (/^(equipped|enchanted) creature/i.test(line)) texts.push(line);
+  for (const a of g.bf) if (a.attachedTo === obj) for (const line of String(a.def.text || '').split('\n')) if (/^(equipped|enchanted) creature/i.test(line)) texts.push(a.chosenColor ? line.replace(/the chosen colou?r/i, COLOUR_NAME[a.chosenColor]) : line);
   const fc = from.def.colors || [];
   for (const t of texts) {
     const re = /protection from ([^.\n]+)/ig; let m;

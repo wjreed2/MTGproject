@@ -1267,6 +1267,21 @@ function makePilot(options) {
       return opps.slice().sort((a, b) => playerThreat(g, b) - playerThreat(g, a))[0].game;
     },
     /** Which face-down permanent to turn face up for free: the best real card, a creature first. */
+    /**
+     * "As this enters, choose a color." Protection: the colour most of the other players' nonland
+     * permanents are; anything else (Caged Sun, Heraldic Banner): the colour most of our deck is.
+     */
+    chooseColor(g, obj) {
+      const n = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+      if (/protection from the chosen colou?r/i.test(obj.def.text || '')) {
+        for (const o of g.foreignBf ? g.foreignBf() : []) if (!o.def.isLand) for (const c of o.def.colors || []) n[c]++;
+      } else {
+        for (const o of g.you.library.concat(g.you.hand, g.bf, g.you.graveyard)) if (!o.def.isLand) for (const c of o.def.colors || []) if (g.identity.includes(c)) n[c]++;
+      }
+      let best = null;
+      for (const c of 'WUBRG') if (n[c] > 0 && (!best || n[c] > n[best])) best = c;
+      return best || g.identity[0] || 'W';
+    },
     chooseFlip(g, cands) {
       const v = o => { const d = o.faceDown.def; return (d.isCreature ? 20 + (d.basePower || 0) + (d.baseToughness || 0) : 0) + (flipValue(d) ? 8 : 0) + d.mv; };
       return cands.slice().sort((a, b) => v(b) - v(a))[0] || null;

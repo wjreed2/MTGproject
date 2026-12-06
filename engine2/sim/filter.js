@@ -75,7 +75,7 @@ function interpretText(text) {
     const r = /commander/.test(key) ? g.commander : (ref || src);
     return !!r && r.def.subLc.some(s => o.def.subLc.includes(s)); });
   eat(/\bof the chosen type\b|\bchosen type\b/g, (g, o) => !!g.chosenType && o.def.subLc.includes(g.chosenType));
-  eat(/\bof the chosen colou?r\b|\bchosen colou?r\b/g, (g, o) => o.def.colors.some(c => g.identity.includes(c)));
+  eat(/\bof the chosen colou?r\b|\bchosen colou?r\b/g, (g, o, src) => (src && src.chosenColor ? o.def.colors.includes(src.chosenColor) : o.def.colors.some(c => g.identity.includes(c))));
   const kw = /\bwith (flying|haste|trample|menace|reach|vigilance|defender|lifelink|deathtouch|first strike|double strike|flash|infect)\b/g;
   let m;
   while ((m = kw.exec(key))) { const k = m[1]; preds.push((g, o) => g.hadKw(o, k)); }
