@@ -1756,6 +1756,24 @@ function runList(g, list, ctx) {
         if (/^you take the initiative\.?$/i.test(vt)) { const d0 = !ctx.announcing && takeInitiative(g, ctx); ctx.prevDid = d0; any = any || d0; continue; }
       } }
     if (e.op === 'restriction' && /^airbend\b/i.test(e.text || '')) { const d0 = !!OPS.exile(g, Object.assign({}, e, { op: 'exile', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1, up_to: true } }), ctx); ctx.prevDid = d0; any = any || d0; continue; }
+    // "Each player chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland
+    // permanents they control, then sacrifices the rest." (Cataclysmic Gearhulk, Cataclysm-style)
+    { const cm = /each player chooses (an? [a-z, ]+?) from among the nonland permanents they control, then sacrifices the rest/i.exec(e.text || '');
+      if (cm && (e.op === 'sacrifice_forced' || e.op === 'destroy' || !OPS[e.op])) {
+        if (ctx.announcing) { ctx.prevDid = false; continue; }
+        const kinds = cm[1].toLowerCase().split(/,\s*(?:and\s+)?|\s+and\s+/).map(w => w.replace(/^an?\s+/, '').trim()).filter(Boolean);
+        let gone = 0;
+        for (const h of [g].concat(g.livingOpps().map(p => p.game)).filter(Boolean)) {
+          const cands = h.bf.filter(o => !o.def.isLand);
+          const ranked = h.pilot.chooseSacrifice(h, cands, cands.length).slice().reverse();   // most valuable first
+          const keep = new Set();
+          for (const k of kinds) { const o = ranked.find(x => !keep.has(x) && (k === 'creature' ? h.isCreature(x) : x.def.types.has(k))); if (o) keep.add(o); }
+          if (keep.size) g.note(`    ${h.name} keeps ${[...keep].map(o => o.def.name).join(', ')}`);
+          for (const o of cands) if (!keep.has(o) && o.zone === 'battlefield' && h.sacrifice(o)) gone++;
+        }
+        if (g.table) g.table.crossDirty = true;
+        ctx.prevDid = gone > 0; any = any || gone > 0; continue;
+      } }
     // "Each player chooses a creature they control. Destroy the rest." (Divine Reckoning)
     if (e.op === 'destroy' && /each player chooses a creature they control\. destroy the rest/i.test(e.text || '')) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }

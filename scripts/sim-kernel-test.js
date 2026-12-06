@@ -2009,5 +2009,18 @@ console.log('judge pods balanced for coverage (lib/sim-cover)');
   check('…no deck twice in one pod', pods.every(p => new Set(p).size === 4));
 }
 
+console.log('Cataclysmic Gearhulk: each player keeps one of each type');
+{
+  const E = require('../engine2/sim/effects');
+  const art = card('Test Rock', { mana_cost: '{2}', types: T(['Artifact']) }, { qty: 2 });
+  const ench = card('Test Aura Field', { mana_cost: '{2}', types: T(['Enchantment']) }, { qty: 2 });
+  const cr = card('Test Ox', { mana_cost: '{2}{G}', types: T(['Creature'], ['Ox']), colors: ['G'], pt: { power: '3', toughness: '3' } }, { qty: 2 });
+  const { g, put } = table(Object.assign({}, synth, { cards: synth.cards.concat([art, ench, cr]) }));
+  for (const n of ['Test Rock', 'Test Rock', 'Test Aura Field', 'Test Aura Field', 'Test Ox', 'Test Ox']) put(n);
+  E.run(g, [{ op: 'sacrifice_forced', target: { who: 'each_player' }, text: 'each player chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland permanents they control, then sacrifices the rest.' }], { src: g.bf[0], trigger: true });
+  const left = g.bf.filter(o => !o.def.isLand).map(o => o.def.name).sort();
+  check('one artifact, one creature, one enchantment kept; the rest sacrificed', JSON.stringify(left) === JSON.stringify(['Test Aura Field', 'Test Ox', 'Test Rock']), left);
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
