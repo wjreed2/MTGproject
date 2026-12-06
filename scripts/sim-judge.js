@@ -102,7 +102,7 @@ function gameText(t, pod) {
     const d = u.detail || {};
     L.push('', '=== Turn #' + (i + 1) + ' — round ' + u.round + ', ' + seatName(u.seat) + ' ===');
     L.push(...u.lines);
-    L.push('End of turn for ' + seatName(u.seat) + ': unspent mana ' + (d.mana || 0) + (d.saved ? ' (' + d.saved + ' of it from Treasures and other one-use sources, kept for later)' : '') + ', ' + (d.lands || 0) + ' lands · hand: ' + ((d.hand || []).join(', ') || 'empty')
+    L.push('End of turn for ' + seatName(u.seat) + ': unspent mana ' + (d.mana || 0) + (d.mana && d.colours ? ' [colours it can make: ' + d.colours + ']' : '') + (d.saved ? ' (' + d.saved + ' of it from Treasures and other one-use sources, kept for later)' : '') + ', ' + (d.lands || 0) + ' lands · hand: ' + ((d.hand || []).join(', ') || 'empty')
       + (d.command && d.command.length ? ' · in command zone: ' + d.command.join(', ') : ''));
     (d.boards || []).forEach((b, s) => L.push('  ' + seatName(s) + ': ' + (b ? 'life ' + u.life[s] + ', ' + b.lands + ' lands, hand ' + u.hand[s] + ', graveyard ' + b.graveyard + ' — ' + (b.permanents.join(', ') || 'no other permanents') : 'eliminated')));
   });

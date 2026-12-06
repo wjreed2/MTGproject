@@ -105,11 +105,15 @@ function turnDetail(table, g) {
     return o.def.name + (o.isToken ? ' token' : '') + (c ? ' ' + c.power + '/' + c.toughness : '') + (o.tapped ? ' (tapped)' : '');
   }));
   let mana = 0, saved = 0;
-  try { mana = g.eliminated ? 0 : g.available(); if (!g.eliminated) for (const s of g.sources()) if (s.oneShot) saved += s.units.length; } catch (_) { mana = 0; }
+  const colours = new Set();
+  try {
+    mana = g.eliminated ? 0 : g.available();
+    if (!g.eliminated) for (const s of g.sources()) { if (s.oneShot) saved += s.units.length; for (const u of s.units || []) for (const c of String(u)) if ('WUBRGC'.includes(c)) colours.add(c); }
+  } catch (_) { mana = 0; }
   // Instants and flash cards are marked: mana kept up for them on the other players' turns is a choice, not waste.
   const fast = o => o.def.types.has('instant') || o.def.keywords.has('flash');
   return {
-    mana, saved, lands: g.bf.filter(o => o.def.isLand).length,
+    mana, saved, colours: 'WUBRGC'.split('').filter(c => colours.has(c)).join(''), lands: g.bf.filter(o => o.def.isLand).length,
     hand: g.eliminated ? [] : g.you.hand.map(o => o.def.name + (o.def.isLand ? ' (land)' : ' (' + (fast(o) ? 'instant, ' : '') + o.def.mv + ')')),
     command: g.eliminated ? [] : g.you.command.map(o => o.def.name),
     boards: table.games.map(x => (x.eliminated ? null : { lands: x.bf.filter(o => o.def.isLand).length, permanents: board(x), graveyard: x.you.graveyard.length })),
