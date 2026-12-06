@@ -14,7 +14,8 @@ const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planesw
 const KEYWORDS_MODELLED = new Set(['decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'toxic',
   'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
   'crew', 'persist', 'undying', 'delve', 'affinity', 'convoke', 'ascend', 'storm',
-  'evolve', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore']);
+  'evolve', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
+  'aftermath', 'improvise', 'retrace', 'jump-start', 'rebound', 'myriad', 'devour', 'boast', 'hideaway', 'changeling', 'soulbond', 'desertwalk']);
 const KEYWORDS_MOOT = new Set(['trample', 'menace', 'reach', 'first strike', 'deathtouch', 'hexproof', 'shroud', 'ward',
   'protection', 'fear', 'intimidate', 'skulk', 'shadow', 'horsemanship', 'flanking', 'unblockable', 'goad',
   'islandwalk', 'mountainwalk', 'swampwalk', 'forestwalk', 'plainswalk', 'landwalk', 'regenerate', 'enchant',
@@ -144,6 +145,17 @@ function buildDef(entry) {
   return def;
 }
 
+// Changeling: every creature type. Any subtype word that is not a land, artifact, enchantment or spell type counts.
+const NON_CREATURE_SUBS = new Set(['plains', 'island', 'swamp', 'mountain', 'forest', 'desert', 'gate', 'cave', 'sphere', 'lair', 'locus', 'mine', 'tower', 'power-plant', 'urza\'s', 'town',
+  'equipment', 'vehicle', 'treasure', 'food', 'clue', 'blood', 'gold', 'map', 'powerstone', 'incubator', 'fortification', 'contraption', 'attraction', 'junk', 'spacecraft',
+  'aura', 'saga', 'class', 'curse', 'shrine', 'cartouche', 'role', 'room', 'case', 'rune', 'background', 'shard', 'arcane', 'trap', 'adventure', 'lesson', 'omen', 'siege']);
+class EveryType extends Array {
+  static get [Symbol.species]() { return Array; }
+  includes(x) { return Array.prototype.includes.call(this, x) || (typeof x === 'string' && !NON_CREATURE_SUBS.has(x)); }
+  some(fn) { return Array.prototype.some.call(this, fn); }
+}
+function everyType(subs) { const a = new EveryType(); for (const s of subs) a.push(s); return a; }
+
 function finishDef(def) {
   def.mv = def.cost.mv;
   def.isLand = def.types.has('land');
@@ -153,6 +165,7 @@ function finishDef(def) {
   def.isAura = def.subtypes.includes('Aura');
   def.isEquipment = def.subtypes.includes('Equipment');
   def.subLc = def.subtypes.map(lc);
+  if (def.keywords.has('changeling') || /\b(this (creature|card|token) )?is every creature type\b|^changeling\b/i.test(def.text || '')) { def.subLc = everyType(def.subLc); def.changeling = true; }
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
   def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.ninjutsu = null;
   def.isVehicle = def.subtypes.includes('Vehicle') && !def.types.has('creature');
@@ -291,7 +304,7 @@ function keywordTriggers(def) {
   }
 }
 
-const TOKEN_KEYWORDS = ['decayed', 'flying', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'indestructible',
+const TOKEN_KEYWORDS = ['changeling', 'decayed', 'flying', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'indestructible',
   'trample', 'menace', 'reach', 'first strike', 'deathtouch', 'prowess'];
 const tokenCache = new Map();
 

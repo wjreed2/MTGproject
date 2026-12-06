@@ -614,6 +614,16 @@ function makePilot(options) {
     }
     if (g.commander && g.commander.zone === 'command') add(g.commander, 'command');
     for (const o of g.you.graveyard) if (o.def.alternative.some(a => a.name === 'flashback')) add(o, 'flashback');
+    // Retrace (and Six: nonland permanent cards during your turn) and jump-start: from the graveyard, paying a discard as well.
+    for (const o of g.you.graveyard) {
+      if (o.def.isLand) continue;
+      const retrace = o.def.keywords.has('retrace') || (o.def.isPermanent && g.phase !== 'opp' && g.bf.some(x => /nonland permanent cards in your graveyard have retrace/i.test(x.def.text || '')));
+      const mode = retrace ? 'retrace' : o.def.keywords.has('jump-start') ? 'jumpstart' : null;
+      if (!mode) continue;
+      if (mode === 'retrace' && !g.you.hand.some(x => x.def.isLand && keepValue(g, x) <= 4)) continue;    // only a land the hand can spare
+      if (mode === 'jumpstart' && !g.you.hand.some(x => keepValue(g, x) <= 3)) continue;
+      add(o, mode);
+    }
     for (const o of g.you.exile) if (!o.def.isLand && o.playableUntil >= g.turnSeq) add(o, 'exile');
     for (const c of g.castFromOptions()) { const pr = priority(g, c.obj); if (pr > 0 && !(reserve && avail - c.info.cost.generic - c.info.cost.pips.length < reserve)) out.push({ obj: c.obj, info: c.info, pr: pr + 3, mark: c.mark }); }
     for (const o of g.you.exile) if (o.onAdventure) { const pr = priority(g, o), info = pr > 0 && g.castable(o, 'hand'); if (info) out.push({ obj: o, info, pr }); }
@@ -1101,8 +1111,8 @@ function makePilot(options) {
       return true;
     },
     chooseBottom(g, n) { return g.you.hand.slice().sort((a, b) => keepValue(g, a) - keepValue(g, b)).slice(0, n); },
-    chooseDiscard(g, n, except) {
-      return g.you.hand.filter(o => o !== except).sort((a, b) => keepValue(g, a) - keepValue(g, b) || b.def.mv - a.def.mv).slice(0, n);
+    chooseDiscard(g, n, except, opts) {
+      return g.you.hand.filter(o => o !== except && (!opts || !opts.only || opts.only(o))).sort((a, b) => keepValue(g, a) - keepValue(g, b) || b.def.mv - a.def.mv).slice(0, n);
     },
     chooseSacrifice(g, cands, n, src) {
       const worth = o => (o === src ? 1000 : 0) + (o.isCommander ? 500 : 0) + (o.isToken ? 0 : 50) + o.def.mv * 5 + (g.isCreature(o) ? g.chars(o).power : 0);

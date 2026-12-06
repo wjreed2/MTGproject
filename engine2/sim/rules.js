@@ -19,7 +19,8 @@ function classifyReplacement(rec) {
   const text = lc(a.text) + ' ' + lc(e.text);
   const formula = lc(e.n && e.n.formula);
   if (scope && scope.controller === 'opp') return { kind: 'moot' };           // changes only what opponents do
-  if (/as (this|~|it)[a-z ]* enters, choose a (creature type|colou?r)/.test(text) && effs.every(x => x.op === 'restriction')) return { kind: 'moot' };
+  // "As Morophon enters, choose a creature type": the deck's own tribe is assumed chosen (run.loadDeck chosenType).
+  if ((/as (this|~|it)[a-z ]* enters, choose a (creature type|colou?r)/.test(text) || /^as [a-z0-9 ,'-]+ enters(?: the battlefield)?, choose a (creature type|colou?r)\.?$/.test(lc(a.text).split('\n')[0].trim())) && effs.every(x => x.op === 'restriction')) return { kind: 'moot' };
   if (ev === 'etb' && scope && (scope.types || []).map(lc).join() === 'land' && /lands you control enter untapped/.test(text)) return { kind: 'lands_untapped' };
   if (/^if you would proliferate, proliferate twice instead/.test(lc(a.text))) return { kind: 'proliferate_mult', k: 2 };
   // "You may have this enter as a copy of a creature you control."

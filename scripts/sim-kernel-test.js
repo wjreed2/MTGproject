@@ -1298,5 +1298,66 @@ console.log('double-faced cards — per-face stats from the catalog (faces_json)
   check('with catalog stats the fallback is not used', withStats.basePower === 4 && withStats.baseToughness === 5 && !withStats.ptFallback);
 }
 
+console.log('keyword mechanics closed in the tenth round');
+{
+  const { Table } = require('../engine2/sim/table');
+  const tokenDefK = require('../engine2/sim/game').tokenDef;
+  const kw = (name, param) => ({ name, param: param == null ? null : String(param) });
+  const cr = (name, cost, p, t, kws, extra) => card(name, Object.assign({ mana_cost: cost, types: T(['Creature'], ['Beast']), colors: ['G'], pt: { power: String(p), toughness: String(t) }, keywords: kws || [] }, extra || {}));
+  const shape = card('Test Shapeshifter', { mana_cost: '{1}{U}', types: T(['Creature'], ['Shapeshifter']), colors: ['U'], pt: { power: '1', toughness: '1' }, keywords: [kw('Changeling')] });
+  const glutton = cr('Test Glutton', '{3}{G}', 2, 2, [kw('Devour', 2)]);
+  const swampwalker = card('Test Bog Lurker', { mana_cost: '{1}{B}', types: T(['Creature'], ['Horror']), colors: ['B'], pt: { power: '2', toughness: '2' }, keywords: [kw('Swampwalk')] });
+  const scary = card('Test Wraith', { mana_cost: '{1}{B}', types: T(['Creature'], ['Wraith']), colors: ['B'], pt: { power: '2', toughness: '2' }, keywords: [kw('Fear')] });
+  const draw2 = { kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }], text: 'Draw two cards.' };
+  const retr = card('Test Retrace', { mana_cost: '{1}{U}', types: T(['Sorcery']), colors: ['U'], keywords: [kw('Retrace')], abilities: [draw2] });
+  const jump = card('Test Jumper', { mana_cost: '{1}{U}', types: T(['Instant']), colors: ['U'], keywords: [kw('Jump-start')], abilities: [draw2] });
+  const rebound = card('Test Rebound', { mana_cost: '{1}{U}', types: T(['Instant']), colors: ['U'], keywords: [kw('Rebound')], abilities: [draw2] });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([shape, glutton, swampwalker, scary, retr, jump, rebound, cr('Test Ox', '{G}', 1, 1)]) });
+  const tb = table(deck), g = tb.g;
+  const sh = tb.put('Test Shapeshifter');
+  check('changeling: every creature type, not a land or artifact type', sh.def.subLc.includes('goblin') && sh.def.subLc.includes('elf') && !sh.def.subLc.includes('island') && !sh.def.subLc.includes('equipment'));
+  check('changeling: a filtered copy of the subtypes is a plain array', Array.isArray(sh.def.subLc.filter(() => true)) && !sh.def.subLc.filter(() => true).includes('goblin'));
+  check('changeling is not logged as unmodelled', !g.skips.has('Test Shapeshifter'), [...g.skips]);
+  const bears = [0, 1].map(() => g.createToken(tokenDefK({ name: 'Bear', types: 'Creature — Bear', pt: '1/1', colors: ['G'] })));
+  const gl = tb.put('Test Glutton');
+  check('devour 2: eats the small creature tokens, two +1/+1 counters each', bears.every(b => b.zone !== 'battlefield') && (gl.counters || {})['+1/+1'] === 4, [bears.map(b => b.zone), JSON.stringify(gl.counters)]);
+  for (let i = 0; i < 4; i++) tb.put(i % 2 ? 'Swamp' : 'Island');
+  const r = tb.put('Test Retrace', 'graveyard');
+  check('retrace: not castable from the graveyard without a land in hand', g.castable(r, 'retrace') === null);
+  const isl = g.you.library.find(o => o.def.name === 'Island'); g.move(isl, 'hand');
+  const ri = g.castable(r, 'retrace');
+  check('retrace: castable from the graveyard with a land to discard', !!ri, ri);
+  if (ri) { const hand = g.you.hand.length; g.cast(r, ri); g.flush(); check('retrace discards the land, draws two, and the card goes back to the graveyard', isl.zone === 'graveyard' && g.you.hand.length === hand - 1 + 2 && r.zone === 'graveyard', [isl.zone, g.you.hand.length - hand, r.zone]); }
+  for (const o of g.bf) o.tapped = false; g.dirty();
+  const j = tb.put('Test Jumper', 'graveyard');
+  const ji = g.castable(j, 'jumpstart');
+  check('jump-start: castable from the graveyard by discarding a card', !!ji);
+  if (ji) { g.cast(j, ji); g.flush(); check('jump-start: exiled afterwards', j.zone === 'exile', j.zone); }
+  for (const o of g.bf) o.tapped = false; g.dirty();
+  const rb = tb.put('Test Rebound', 'hand');
+  const rbi = g.castable(rb, 'hand');
+  g.cast(rb, rbi); g.flush();
+  check('rebound: cast from hand, it is exiled and waits for the next upkeep', rb.zone === 'exile' && (g.atUpkeep || []).length > 0, rb.zone);
+  // Landwalk and fear, on a four-player table.
+  const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [a, d] = t.games;
+  const putIn = (gg, name) => { const o = gg.you.library.find(x => x.def.name === name); gg.move(o, 'battlefield'); o.sick = false; gg.flush(); return o; };
+  const walker = putIn(a, 'Test Bog Lurker'), wraith = putIn(a, 'Test Wraith'), ox = putIn(d, 'Test Ox');
+  check('swampwalk: blockable while the defender has no Swamp', t.canBlock(d, ox, a, walker));
+  putIn(d, 'Swamp');
+  check('swampwalk: unblockable once the defender controls a Swamp', !t.canBlock(d, ox, a, walker));
+  check('fear: a green creature cannot block it', !t.canBlock(d, ox, a, wraith));
+}
+
+{
+  // Emblems belong to a player, not the battlefield.
+  const E = require('../engine2/sim/effects');
+  const tb = table(synth), g = tb.g;
+  const before = g.bf.length;
+  E.run(g, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Emblem', types: 'Emblem', abilities_text: 'At the beginning of your upkeep, this emblem deals 1 damage to you.' }, target: { who: 'you' } }], { src: { def: { name: 'Test Walker' } } });
+  check('an emblem goes to the player, not onto the battlefield', g.bf.length === before && (g.emblems || []).length === 1, [g.bf.length - before, (g.emblems || []).length]);
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
