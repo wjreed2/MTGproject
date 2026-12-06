@@ -59,7 +59,7 @@ const SYSTEM = [
   'You are shown one four-player Commander game played by automated pilots in a simulator, one player-turn at a time.',
   'For every player-turn, give a score from 0 to 10 for the quality of that player\'s decisions: 10 means you see no better line with what the player could know; 5 a clear inefficiency; 0–2 a blunder that throws away the game or a key resource. Judge decisions, never luck. A turn with nothing useful available that does nothing is a 10.',
   'List each misplay you can point to. Use exactly one category per misplay:',
-  '- unspent_mana: mana left over while a card in hand (or the commander in the command zone) was affordable and worth casting.',
+  '- unspent_mana: mana left over while a card in hand (or the commander in the command zone) was affordable and worth casting. Mana kept up for an instant or flash card in hand (marked "instant") to use on the other players\' turns is not unspent.',
   '- missed_land_drop: held a land and did not play one.',
   '- wasted_activation: an activated or loyalty ability used for no benefit, or at a real cost for nothing.',
   '- pointless_cast: a spell cast when it could do nothing useful, or far too early.',
@@ -102,7 +102,7 @@ function gameText(t, pod) {
     const d = u.detail || {};
     L.push('', '=== Turn #' + (i + 1) + ' — round ' + u.round + ', ' + seatName(u.seat) + ' ===');
     L.push(...u.lines);
-    L.push('End of turn for ' + seatName(u.seat) + ': unspent mana ' + (d.mana || 0) + ' of ' + (d.lands || 0) + ' lands · hand: ' + ((d.hand || []).join(', ') || 'empty')
+    L.push('End of turn for ' + seatName(u.seat) + ': unspent mana ' + (d.mana || 0) + (d.saved ? ' (' + d.saved + ' of it from Treasures and other one-use sources, kept for later)' : '') + ', ' + (d.lands || 0) + ' lands · hand: ' + ((d.hand || []).join(', ') || 'empty')
       + (d.command && d.command.length ? ' · in command zone: ' + d.command.join(', ') : ''));
     (d.boards || []).forEach((b, s) => L.push('  ' + seatName(s) + ': ' + (b ? 'life ' + u.life[s] + ', ' + b.lands + ' lands, hand ' + u.hand[s] + ', graveyard ' + b.graveyard + ' — ' + (b.permanents.join(', ') || 'no other permanents') : 'eliminated')));
   });
