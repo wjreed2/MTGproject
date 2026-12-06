@@ -22,6 +22,7 @@ function interpretText(text) {
     return g.bf.some(x => x.attachedTo === o && (eq ? x.def.isEquipment : x.def.isAura));
   });
   eat(/\battached to (a|an|that) (creature|permanent)\b/g, (g, o) => !!o.attachedTo);
+  eat(/\b(milled|revealed) this way\b/g);                                   // which cards: the caller narrows to ctx.milled / ctx.revealed
   eat(/\b(?:(?:if it |that )?has|with) mutate\b/g, (g, o) => o.def.keywords.has('mutate') || o.def.alternative.some(x => x.name === 'mutate') || !!(o.merged && o.merged.length));
   eat(/\byour first instant spell each turn\b/g, (g, o) => o.def.types.has('instant') && g._instKey === g.turnKey && g._instN === 1);   // Kalamax
   eat(/\battached to (it|this creature|this permanent)\b/g, (g, o, src) => !!src && o.attachedTo === src);
@@ -282,6 +283,8 @@ function quantity(g, n, ctx, dflt) {
     const of = n.of || {};
     // "…for each permanent destroyed this way": what the effect before it removed.
     if (/\b(destroyed|exiled|sacrificed) this way\b/i.test(of.text || '') && ctx && ctx.removedAll) return ctx.removedAll.length;
+    if (/^each opponent who can'?t discard a card$/i.test(of.text || '')) return (ctx && ctx.couldntDiscard) || 0;
+    { const cm = /^([a-z+/0-9-]+) counters on (?:this|it) ?[a-z]*$/i.exec(String(of.text || '').trim()); if (cm && ctx && ctx.src) return ((ctx.src.counters || {})[cm[1].toLowerCase()]) || 0; }
     // "…the number of cards in your opponents' graveyards" (Consuming Aberration): the real graveyards at a table.
     if (g.table && of.zone === 'graveyard' && of.controller === 'opp') return g.livingOpps().reduce((a, p) => a + (p.game ? p.game.you.graveyard.filter(o => !of.types || !of.types.length || of.types.some(t => o.def.types.has(String(t).toLowerCase()))).length : 0), 0);
     let k = select(g, of, ctx && ctx.src, ctx && ctx.evt && ctx.evt.obj).length;
@@ -292,6 +295,9 @@ function quantity(g, n, ctx, dflt) {
   const f = lc(n.formula);
   const src = ctx && ctx.src;
   if (/cards? in your hand/.test(f)) return g.you.hand.length;
+  if (/^(?:draw a card )?for each opponent who controls fewer creatures than you$/.test(f.trim())) { const mine = g.bf.filter(o => g.isCreature(o)).length; return g.table ? g.livingOpps().filter(p => p.game && p.game.bf.filter(o => p.game.isCreature(o)).length < mine).length : 0; }
+  // Moraug: "+1/+0 for each time it has attacked this turn" — the creature being pumped.
+  if (/for each time it has attacked this turn$/.test(f.trim())) { const o = (ctx && ctx.obj) || null; return o ? (o.attackedKey === g.turnKey ? o.attacksTurn || 0 : 0) : 0; }
   if (/card types among cards in your graveyard/.test(f)) return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size;
   if (/cards? in your graveyard/.test(f)) return g.you.graveyard.length;
   { // "…the number of [creature] cards in your opponents' graveyards": real graveyards at a table.
@@ -382,7 +388,7 @@ function quantity(g, n, ctx, dflt) {
     if (/^(x, where x is )?the number of outlaws you control$/.test(ft)) return g.bf.filter(o => ['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'].some(w => o.def.subLc.includes(w))).length;
     if (/^for each opponent$/.test(ft)) return g.livingOpps().length;
     if (/^for each colou?r$/.test(ft)) return 5;
-    if (/^for each time it was kicked$/.test(ft)) return 0;
+    if (/^for each time it was kicked$/.test(ft)) return (src && src.kicked) || 0;
     if (/^for each of that spell'?s colou?rs$/.test(ft) && evt && evt.obj) return (evt.obj.def.colors || []).length;
     if (/^up to that many$/.test(ft) && ctx && ctx.amount != null) return ctx.amount;
     if (/^the result of a d20 roll$/.test(ft)) return 1 + Math.floor(g.rng() * 20);
@@ -618,6 +624,29 @@ function condition(g, cond, ctx) {
     hm = /^(?:as long as )?there are (\w+) or more ([a-z+/0-9-]+) counters among ([a-z]+?)s? you control$/.exec(t);
     if (hm && num(hm[1]) != null) { const k = hm[2], what = hm[3]; return g.bf.filter(o => o.def.subLc.includes(what) || o.def.types.has(what)).reduce((n, o) => n + ((o.counters || {})[k] || 0), 0) >= num(hm[1]); }
     if (/^if it'?s night$/.test(t)) return !!g.table && g.table.dayNight === 'night';
+    if (/^if it'?s neither day nor night$/.test(t)) return !(g.table && g.table.dayNight);
+    if (/^if no spells were cast last turn$/.test(t)) return !!g.table && g.table.lastTurnSpells === 0;
+    if (/^if two or more spells were cast last turn$/.test(t)) return !!g.table && (g.table.lastTurnSpells || 0) >= 2;
+    // Offspring is filed as a kicker: "if you paid the offspring cost", "if it was cast with its offspring cost paid".
+    if (/^if (?:you paid the offspring cost|it was cast with its offspring cost paid)$/.test(t)) return !!(src && src.kicked > 0);
+    // "attacks you or a planeswalker you control" (Sarkhan the Masterless): the attack is aimed at you.
+    if (/^(?:whenever a creature )?attacks you or a planeswalker you control$/.test(t)) return !!(ctx && ctx.evt && ctx.evt.victim === g);
+    // Milled this way: "two cards that share all their card types", "two nonland cards that share a color".
+    if (/^if two (nonland )?cards that share (all their card types|a colou?r) were milled this way$/.test(t)) {
+      const ms = ((ctx && ctx.milled) || []).filter(o => !/nonland/.test(t) || !o.def.isLand);
+      const key = /colou?r/.test(t) ? null : o => [...o.def.types].sort().join(',');
+      for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) {
+        if (key ? key(ms[i]) === key(ms[j]) : (ms[i].def.colors || []).some(c => (ms[j].def.colors || []).includes(c))) return true;
+      }
+      return false;
+    }
+    // Selvala: "if its power is greater than each other creature's power".
+    if (/^if its power is greater than each other creature'?s power$/.test(t)) {
+      const it = ctx && ctx.evt && ctx.evt.obj; if (!it) return null;
+      const home = it.home || g, p = home.chars(it).power;
+      const all = g.bf.concat(g.foreignBf ? g.foreignBf() : []).filter(o => o !== it && (o.home || g).isCreature(o));
+      return all.every(o => (o.home || g).chars(o).power < p);
+    }
     if (/^if it'?s day$/.test(t)) return !!g.table && g.table.dayNight === 'day';
     hm = /^if a player lost (\d+) or more life this turn$/.exec(t);
     if (hm) return g.opps.some(o => (o.lostKey === g.turnKey ? o.lostTurn : 0) >= +hm[1]);
@@ -672,7 +701,7 @@ function condition(g, cond, ctx) {
   }
   let nth = /\b(first|second|third) time (?:this ability has resolved )?this turn\b|^if it'?s the (first|second|third) time$/.exec(t);
   if (nth && ctx && ctx.resolveCount != null) return ctx.resolveCount === { first: 1, second: 2, third: 3 }[nth[1] || nth[2]];
-  if (/\bkicked\b/.test(t)) return false;
+  if (/\bkicked\b/.test(t)) return /\b(wasn'?t|was not|not) kicked\b|\bunkicked\b/.test(t) ? !(src && src.kicked > 0) : !!(src && src.kicked > 0);
   if (/enters untapped/.test(t)) return !!src && !src.tapped;
   const last = (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.revealed && ctx.revealed.length === 1 && ctx.revealed[0]) || null;
   // "If it's a creature or planeswalker card" about the card just revealed.

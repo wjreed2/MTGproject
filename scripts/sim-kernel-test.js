@@ -1492,5 +1492,59 @@ console.log('mutate, cascade, day and night, inherited abilities');
   check('an Elf card in the graveyard lends its activated ability', g.grantedAbilities(k).some(r => /draw a card/i.test(r.a.text)));
 }
 
+console.log('kicker, offspring, buyback, goad, milled this way');
+{
+  const { Table } = require('../engine2/sim/table');
+  const E = require('../engine2/sim/effects');
+  const F = require('../engine2/sim/filter');
+  const kick = card('Test Kicked Bolt', { mana_cost: '{U}', types: T(['Instant']), colors: ['U'], costs: { additional: [{ kind: 'kicker', text: 'Kicker {2}' }], alternative: [] },
+    abilities: [{ kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, condition: { text: 'if this spell was kicked' } }], text: 'If this spell was kicked, draw a card.' }] });
+  const off = card('Test Offspring', { mana_cost: '{1}{U}', types: T(['Creature'], ['Lizard']), colors: ['U'], pt: { power: '3', toughness: '2' }, costs: { additional: [{ kind: 'kicker', text: 'Offspring {1}' }], alternative: [] },
+    abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you', condition: { text: 'If you paid the offspring cost' } },
+      effects: [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Test Offspring', types: 'Creature — Lizard', pt: '1/1', abilities_text: 'Token copy of this creature.' }, target: { who: 'you' } }], text: 'Offspring {1}' }] });
+  const buy = card('Test Buyback', { mana_cost: '{U}', types: T(['Instant']), colors: ['U'], costs: { additional: [{ kind: 'other', text: 'Buyback {3}' }], alternative: [] },
+    abilities: [{ kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Draw a card.' }] });
+  const prism = Object.assign(card('Test Prism', { types: T(['Land']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'one mana of any color' }], text: '{T}: Add one mana of any color.' }] }), { qty: 6 });
+  const bird = card('Test Ox', { mana_cost: '{G}', types: T(['Creature'], ['Ox']), pt: { power: '2', toughness: '2' } });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([kick, off, buy, prism, bird]) });
+  const seats = [0, 1, 2].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g, h, k] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = g;
+  const put = (gg, name, zone) => { const o = gg.you.library.find(x => x.def.name === name); gg.move(o, zone || 'battlefield'); o.sick = false; gg.flush(); return o; };
+  const drain = () => { while (t.stack && t.stack.length) { const it = t.stack.pop(); it.resolve(); g.flush(); } };
+  const untap = () => { for (const o of g.bf) o.tapped = false; g.dirty(); };
+  put(g, 'Test Prism');
+  const kb = put(g, 'Test Kicked Bolt', 'hand');
+  check('kicker: with one mana it is cast unkicked', (g.castable(kb, 'hand') || {}).kicks === 0);
+  put(g, 'Test Prism'); put(g, 'Test Prism');
+  const ki = g.castable(kb, 'hand');
+  check('kicker: with three it is kicked', ki && ki.kicks === 1 && ki.cost.generic === 2, ki && ki.cost);
+  const hand = g.you.hand.length; g.cast(kb, ki); g.flush(); drain();
+  check('"if this spell was kicked" reads the kick', g.you.hand.length === hand - 1 + 1, [hand, g.you.hand.length]);
+  untap();
+  const os = put(g, 'Test Offspring', 'hand'); g.cast(os, g.castable(os, 'hand')); g.flush(); drain();
+  const kids = g.bf.filter(o => o.isToken && o.def.name === 'Test Offspring');
+  check('offspring paid: a 1/1 token copy', kids.length === 1 && g.chars(kids[0]).power === 1, kids.map(o => g.chars(o).power));
+  untap(); put(g, 'Test Prism');
+  const bb = put(g, 'Test Buyback', 'hand'); const bi = g.castable(bb, 'hand');
+  check('buyback paid when the mana allows', bi && bi.buyback === true && bi.cost.generic === 3, bi && bi.cost);
+  g.cast(bb, bi); g.flush(); drain();
+  check('…and the spell returns to hand', bb.zone === 'hand', bb.zone);
+  // Goad: h's creature must attack, and not the player who goaded it.
+  const ox = put(h, 'Test Ox');
+  h.goad(ox, g, true);
+  t.active = h;
+  const atk = h.forceGoaded([]);
+  check('goad: the goaded creature is made to attack', atk.includes(ox));
+  check('…a player other than the goader', h.attackPlan.get(ox) && h.attackPlan.get(ox).game === k, h.attackPlan.get(ox) && h.attackPlan.get(ox).game.name);
+  // Milled this way.
+  const mk = n => ({ def: { types: new Set(n), colors: [], isLand: n.includes('land') } });
+  const c1 = F.condition(g, { text: 'If two cards that share all their card types were milled this way' }, { milled: [mk(['creature']), mk(['instant']), mk(['creature'])] });
+  const c2 = F.condition(g, { text: 'If two cards that share all their card types were milled this way' }, { milled: [mk(['creature']), mk(['artifact', 'creature'])] });
+  check('"two cards that share all their card types were milled this way"', c1 === true && c2 === false, [c1, c2]);
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

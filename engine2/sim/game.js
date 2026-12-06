@@ -480,6 +480,7 @@ class Game {
       const t = this.createToken(tokenDef(germ ? { name: 'Phyrexian Germ', types: 'Creature — Phyrexian Germ', pt: '0/0', colors: ['B'] } : { name: 'Rebel', types: 'Creature — Rebel', pt: '2/2', colors: ['R'] }), { tapped: false });
       if (t) { obj.attachedTo = t; this.dirty(); this.note(`    ${germ ? 'living weapon' : 'for Mirrodin!'}: ${t.def.name} token carries ${d.name}`); }
     }
+    if (this.table && !this.table.dayNight && (d._celestus == null ? (d._celestus = /if it'?s neither day nor night, it becomes day as/i.test(d.text || '')) : d._celestus)) this.table.setDayNight('day');
     if (this.table && (d.keywords.has('daybound') || d.keywords.has('nightbound'))) {
       if (!this.table.dayNight) this.table.setDayNight('day');
       else if (this.table.dayNight === 'night' && d.keywords.has('daybound') && d.backDef && !obj.frontDef) this.transform(obj);
@@ -872,6 +873,25 @@ class Game {
     for (const c of rest) this.move(c, 'library', { bottom: true });
     this.flush();
   }
+  /** Goad: the creature attacks each combat if able, and a player other than the one who goaded it if able. */
+  goad(o, by, forever) { o.goad = { by, forever: !!forever }; this.dirty(); }
+  forceGoaded(attackers) {
+    const goaded = this.bf.filter(o => o.goad && o.goad.by !== this && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield') && this.isCreature(o) && !o.tapped
+      && (!o.sick || this.hasKw(o, 'haste')) && !this.hasKw(o, 'defender') && !o.pacified);
+    if (!goaded.length) return attackers;
+    const out = attackers.slice();
+    this.attackPlan = this.attackPlan || new Map();
+    for (const o of goaded) {
+      const living = this.livingOpps(), others = living.filter(p => p.game !== o.goad.by);
+      const pick = (others.length ? others : living).slice().sort((a, b) => a.life - b.life)[0];
+      if (!pick) continue;
+      if (!out.includes(o)) out.push(o);
+      const cur = this.attackPlan.get(o);
+      if (!cur || cur.dead || (cur.game === o.goad.by && others.length)) this.attackPlan.set(o, pick);
+    }
+    if (out.length > attackers.length) this.note(`    goaded: ${out.length - attackers.length} creature${out.length - attackers.length > 1 ? 's' : ''} must attack`);
+    return out;
+  }
   /** Mutate: the best non-Human creature you own to merge with (the commander counts). */
   mutateHost(obj) {
     if (obj.def.isHuman) return null;
@@ -1154,12 +1174,17 @@ class Game {
       else if (ac.kind === 'pay_life') { if (this.you.life <= n) return null; }
       else if (ac.kind === 'tap_untapped') { if (this.tapCostPicks(ac, obj).length < n) return null; }
       else if (/^spree\b/i.test(ac.text || '')) continue;                                          // the mode costs are added below
+      else if (/^buyback\b/i.test(ac.text || '')) continue;                                        // optional: paid below when the mana allows
       else if (revealCost(ac)) {                                                                  // "reveal a Dinosaur card from your hand [or pay {1}]"
         const rc = revealCost(ac);
         if (!this.you.hand.some(o => o !== obj && rc.ok(o))) { if (rc.orPay == null) return null; cost.generic += rc.orPay; }
       }
       else { this.skip(d.name, 'additional cost not modelled (never cast): ' + (ac.text || ac.kind)); return null; }
     }
+    // Buyback: pay it when the spare mana allows, and the spell returns to hand as it resolves.
+    let buyback = null;
+    { const bb = d.additional.find(ac => /^buyback\b/i.test(ac.text || '')); const bm = bb && /\{[^}]+\}(?:\{[^}]+\})*/.exec(bb.text || '');
+      if (bm && mode !== 'free') { const bc = parseCost(bm[0]), spare = this.available(obj) - cost.generic - cost.pips.length; if (spare >= bc.generic + bc.pips.length) { cost.generic += bc.generic; cost.pips.push(...bc.pips); buyback = bc; } } }
     // Spree: each chosen mode adds its own cost. The pilot picks the modes worth their price that the mana allows.
     let spree = null;
     if (d.keywords.has('spree') && mode !== 'free') {
@@ -1191,6 +1216,17 @@ class Game {
         cost.generic += kicks * kc.generic; for (let i = 0; i < kicks; i++) cost.pips.push(...kc.pips);
       }
     }
+    // Kicker / offspring (one optional extra cost): paid when the spare mana allows it.
+    let kickCost = null;
+    if (!kicks && mode !== 'free' && (d.additional.length || d.keywords.has('kicker'))) {
+      const kac = d.additional.find(ac => ac.kind === 'kicker' && /^(kicker|offspring)\s*\{/i.test(String(ac.text || '').trim()));
+      const kt = kac ? kac.text : (d.keywords.has('kicker') ? 'Kicker ' + (d.keywords.get('kicker') || '') : null);
+      const km = kt && /\{[^}]+\}(?:\{[^}]+\})*/.exec(kt);
+      if (km) {
+        const kc = parseCost(km[0]), spare = this.available(obj) - cost.generic - cost.pips.length;
+        if (spare >= kc.generic + kc.pips.length) { cost.generic += kc.generic; cost.pips.push(...kc.pips); kicks = 1; kickCost = kc; }
+      }
+    }
     // Delve: exile cards from the graveyard for generic. Convoke: tap creatures that are not going to attack.
     let delve = 0, convoke = [];
     if (mode === 'retrace' && !this.you.hand.some(o => o.def.isLand)) return null;                 // retrace: discard a land card as well
@@ -1206,9 +1242,11 @@ class Game {
       const idle = this.bf.filter(o => this.isCreature(o) && !o.tapped && (this.phase === 'main2' || (o.sick && !this.hasKw(o, 'haste'))) && !this.sources().some(s => s.obj === o));
       convoke = idle.slice(0, cost.generic); cost.generic -= convoke.length;
     }
-    const plan = this.planPay(cost, obj);
+    let plan = this.planPay(cost, obj);
+    if (!plan && kickCost) { cost.generic -= kickCost.generic; for (const p of kickCost.pips) cost.pips.splice(cost.pips.indexOf(p), 1); kicks = 0; kickCost = null; plan = this.planPay(cost, obj); }
+    if (!plan && buyback) { cost.generic -= buyback.generic; for (const p of buyback.pips) cost.pips.splice(cost.pips.indexOf(p), 1); buyback = null; plan = this.planPay(cost, obj); }
     if (!plan) return null;
-    return { cost, plan, x, mode, delve, convoke, kicks, spree };
+    return { cost, plan, x, mode, delve, convoke, kicks, spree, buyback: !!buyback };
   }
   /** Untapped permanents that can be tapped for "As an additional cost, tap an untapped Vampire you control". */
   tapCostPicks(ac, obj) {
@@ -1313,7 +1351,10 @@ class Game {
       else if (info.mode === 'blitz') { obj.sick = false; this.endStep.push(() => { if (obj.zone === 'battlefield') { this.sacrifice(obj); this.draw(1); } }); }
       if (d.isAura) {
         const host = this.pilot.chooseAuraHost(this, obj);
-        if (host && host.home && host.home !== this) {
+        if (host && host.home && host.home !== this && /enchanted creature [^.]*\bis goaded\b/i.test(d.text || '')) {
+          host.home.goad(host, this); host.goad.aura = obj; obj.goads = host;
+          this.note(`    ${d.name} enchants ${host.home.name}'s ${host.def.name}: it is goaded`);
+        } else if (host && host.home && host.home !== this) {
           // An Aura that shuts an opponent's creature down (Pacifism): it sits here, the creature can no longer attack or block.
           const tx = d.text || '', pt = /\b(\d+)\/(\d+)\b/.exec(tx);
           const still = /can'?t attack|can'?t block|doesn'?t untap/i.test(tx), blank = /loses all (other )?abilities/i.test(tx);
@@ -1340,6 +1381,7 @@ class Game {
       if (paradigm) { this.paradigms = this.paradigms || new Map(); if (!this.paradigms.has(d.name)) this.paradigms.set(d.name, { obj, from: this.turnSeq }); }
       const rebound = !fizzled && d.keywords.has('rebound') && obj.castFrom === 'hand' && obj.zone === 'stack';
       if (rebound) { this.move(obj, 'exile'); this.note(`    ${d.name} is exiled (rebound)`); (this.atUpkeep = this.atUpkeep || []).push(() => { if (obj.zone !== 'exile') return; const ri = this.castable(obj, 'free'); if (ri && this.pilot.priority(this, obj) > 0) { this.note(`${d.name} rebounds`); obj.castFree = true; this.cast(obj, ri); } else this.move(obj, 'graveyard'); }); }
+      if (info.buyback && obj.zone === 'stack' && !fizzled) { this.note(`    ${d.name} returns to hand (buyback)`); this.move(obj, 'hand'); }
       if (obj.zone === 'stack') this.move(obj, paradigm || info.mode === 'flashback' || info.exileAfter || ctx.selfExile ? 'exile' : 'graveyard');   // a card played from exile (impulse draw) goes to the graveyard like any other
     }
   }
@@ -1974,6 +2016,7 @@ class Game {
       attackers = attackers.slice().sort((a, b) => this.chars(b).power - this.chars(a).power).slice(0, 1);
       this.note(`    (only one creature may attack: ${this.table.locked(this, 'one_attacker')[0].o.def.name})`);
     }
+    if (this.table) attackers = this.forceGoaded(attackers);
     if (this.table && attackers.length) attackers = this.table.payAttackTax(this, attackers);
     if (attackers.length) {
       for (const o of attackers) { o.attacking = true; o.attacksTurn = (o.attackedKey === this.turnKey ? o.attacksTurn || 0 : 0) + 1; o.attackedKey = this.turnKey; if (!this.hasKw(o, 'vigilance')) o.tapped = true; }
@@ -2131,6 +2174,7 @@ function aliasOf(rec) {
   else if (/put into your graveyard from anywhere/i.test(String((rec.a.trigger.subject && rec.a.trigger.subject.text) || '') + ' ' + t)) a = 'to_graveyard';
   else if (/^one or more cards leave your graveyard$/.test(t.trim())) a = 'leaves_gy';
   else if (/^whenever this creature mutates\b/i.test(String(rec.a.text || '').trim())) a = 'mutates';
+  else if (/^whenever day becomes night or night becomes day\b/i.test(String(rec.a.text || '').trim())) a = 'daynight';
   else if (/^whenever you attack\b/.test(t.trim()) || /^(?:[a-z ]+ — )?whenever you attack\b/i.test(String(rec.a.text || '').trim())) a = 'you_attack';
   return (rec._alias = a);
 }

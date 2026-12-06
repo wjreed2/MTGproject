@@ -10,7 +10,7 @@ const { parseProduced, parseCost } = require('./mana');
 const { tokenDef } = require('./cards');
 
 const MAX_TOKENS_PER_EFFECT = 1000, MAX_REPEAT = 200, MAX_SPELL_COPIES = 40;
-const FROM_REVEALED = /\bof them\b|\bfrom among\b|revealed this way|\bthose cards\b|\bone of those\b|\bthe rest\b/i;
+const FROM_REVEALED = /\bof them\b|\bfrom among\b|revealed this way|milled this way|\bthose cards\b|\bone of those\b|\bthe rest\b/i;
 
 const cardName = ctx => (ctx.src ? (ctx.src.def.frontName || ctx.src.def.name) : '(unknown)');
 const skip = (g, ctx, why) => { g.skip(cardName(ctx), why); return false; };
@@ -182,6 +182,7 @@ const OPS = {
     const s = tp ? (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && /\bthat player\b/i.test(e.text || '') ? 'that' : 'opp1') : side(e, ctx, 'you');
     if (s !== 'you') {                                       // opponents discard: only their hand size is tracked
       const k = F.quantity(g, e.n, ctx, 1);
+      ctx.couldntDiscard = oppsFor(g, s).filter(o => !(o.hand > 0)).length;     // "for each opponent who can't" (Aclazotz)
       for (const o of oppsFor(g, s)) o.hand = k == null || !Number.isFinite(k) ? 0 : Math.max(0, o.hand - k);
       if (s !== 'all') return false;
     }
@@ -590,6 +591,15 @@ const OPS = {
   create_token(g, e, ctx) {
     if (!e.token) return skip(g, ctx, 'token with no description');
     const sd = side(e, ctx, 'you');
+    // Offspring: "create a 1/1 token copy of it" — the card's own abilities on a 1/1 body.
+    if (/^token copy of this creature\.?$/i.test(String(e.token.abilities_text || '').trim()) && ctx.src && ctx.src.def) {
+      if (ctx.announcing) return false;
+      const base = ctx.src.frontDef || ctx.src.def, pt = /^(\d+)\/(\d+)$/.exec(String(e.token.pt || ''));
+      const td = base._offspring || (base._offspring = Object.assign(Object.create(base), { basePower: pt ? +pt[1] : 1, baseToughness: pt ? +pt[2] : 1, isLegendary: false }));
+      const o = g.createToken(td, {});
+      if (o) { ctx.last = [o]; g.note(`    create a ${td.basePower}/${td.baseToughness} token copy of ${base.name}`); }
+      return !!o;
+    }
     if (/^emblem$/i.test(String(e.token.types || e.token.name || '').trim())) {
       if (ctx.announcing) return false;
       const to = sd === 'you' ? [g] : g.table ? oppsFor(g, sd).map(p => p.game).filter(Boolean) : [];
@@ -684,14 +694,7 @@ const OPS = {
     }
     g.note(`    create a token copy of ${orig.def.name}`);
     ctx.copyMade = true;
-    // Satya: "At the beginning of the next end step, exile it unless you pay an amount of {E} equal to its mana value."
-    if (/exile (it|that token|the token) unless you pay an amount of \{e\} equal to its mana value|unless you pay an amount of \{e\} equal to its mana value/i.test(at)) {
-      const made = ctx.last.slice();
-      g.endStep.push(() => { for (const o of made) { if (o.zone !== 'battlefield') continue; const pc = g.you.pcounters || {}, need = o.def.mv || 0;
-        if ((pc.energy || 0) >= need && g.pilot.keepTokenForEnergy ? g.pilot.keepTokenForEnergy(g, o, need) : false) { pc.energy -= need; g.note(`    pays ${need} energy to keep ${o.def.name}`); } else g.move(o, 'exile'); } });
-      ctx.energyExileHandled = true;
-      return ctx.last.length > 0;
-    }
+    ctx.copyTokens = ctx.last.slice();
     // "At end of combat, exile this token" / "Exile it at the beginning of the next end step."
     const gone = ctx.last.slice(), leave = () => { for (const o of gone) if (o.zone === 'battlefield') g.move(o, 'exile'); };
     if (/at end of combat, (exile|sacrifice)|(exile|sacrifice) (it|that token|those tokens|them|the token) at end of combat/i.test(at)) (g.combat ? g.afterCombat : g.endStep).push(leave);
@@ -888,6 +891,15 @@ const OPS = {
   },
   grant_ability(g, e, ctx) {
     const text = e.text || '';
+    // "The tokens are goaded for the rest of the game" (Rendmaw): the other players' tokens just made.
+    if (/^goad$/i.test(String(e.keyword || '')) || /\b(are|is) goaded\b/i.test(text)) {
+      if (!g.table || ctx.announcing) return false;
+      const f = Object.assign({}, (e.target && e.target.object) || {}, { controller: null, all: null });
+      const hit = g.foreignBf().filter(o => (o.home || g).isCreature(o) && !o.goad && o.enteredTurn === g.turn && F.matches(g, f, o, ctx.src));
+      for (const o of hit) o.home.goad(o, g, /rest of the game|permanent/i.test(text + ' ' + (e.duration || '')));
+      if (hit.length) g.note(`    goads ${hit.length} creature${hit.length > 1 ? 's' : ''}`);
+      return hit.length > 0;
+    }
     if (/\bbecomes? the monarch\b/i.test(text)) {
       if (side(e, ctx, 'you') !== 'you') return false;
       g.becomeMonarch();
@@ -1123,7 +1135,12 @@ const OPS = {
     for (const i of picks) did = run(g, e.modes.options[i], ctx) || did;
     return did;
   },
-  branch(g, e, ctx) { ctx.parentText = e.text || ctx.parentText; return run(g, e.sub || [], ctx); },
+  branch(g, e, ctx) {
+    // "If it's night, it becomes day. Otherwise, it becomes night." (The Celestus): the branch is the change itself.
+    const dn = !(e.sub || []).length && /^(?:then )?it becomes (day|night)\b/i.exec(String(e.text || '').trim());
+    if (dn) { if (!g.table) return false; g.table.setDayNight(dn[1].toLowerCase()); return true; }
+    ctx.parentText = e.text || ctx.parentText; return run(g, e.sub || [], ctx);
+  },
   repeat_for_each(g, e, ctx) {
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null) return skip(g, ctx, 'repeat count: ' + ((e.n && e.n.formula) || e.text || ''));
@@ -1471,7 +1488,14 @@ function run(g, list, ctx) {
       } else ctx.prevDid = false;
       continue;
     }
-    if (ctx.energyExileHandled && e.condition && /unless you pay an amount of \{e\} equal to its mana value/i.test(e.condition.text || '')) { ctx.prevDid = true; continue; }
+    // Satya: "At the beginning of the next end step, sacrifice that token unless you pay an amount of {E} equal to its mana value."
+    if (e.condition && /unless you pay an amount of \{e\} equal to its mana value/i.test(e.condition.text || '')) {
+      const made = (ctx.copyTokens || []).slice(), sac = /sacrifice/i.test((ctx.abilityText || '') + ' ' + JSON.stringify(e.sub || []));
+      if (made.length) g.endStep.push(() => { for (const o of made) { if (o.zone !== 'battlefield') continue; const pc = g.you.pcounters = g.you.pcounters || {}, need = o.def.mv || 0;
+        if ((pc.energy || 0) >= need && g.pilot.keepTokenForEnergy && g.pilot.keepTokenForEnergy(g, o, need)) { pc.energy -= need; g.note(`    pays ${need} energy to keep ${o.def.name}`); }
+        else if (sac) g.sacrifice(o); else g.move(o, 'exile'); } });
+      ctx.prevDid = made.length > 0; continue;
+    }
     // Cascade written out as a triggered ability ("Cascade, cascade"): it is played as the spell is cast (Game#cascade).
     if (e.op === 'play_from_zone' && /exile cards from the top of your library until you exile a nonland card that costs less/i.test(e.text || '')) { ctx.prevDid = true; continue; }
     // "Exile target creature if its power is less than or equal to the revealed card's power" (Titan's Presence):

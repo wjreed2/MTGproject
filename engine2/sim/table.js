@@ -368,6 +368,9 @@ class Table {
    * Daybound permanents are their front faces by day, nightbound ones their back faces by night.
    */
   dayNightStep(prev) {
+    // Spells cast last turn, by anyone ("if no spells were cast last turn"): nobody's count is reset yet.
+    if (prev) this.lastTurnSpells = this.games.reduce((n, g) => n + (g.eliminated ? 0 : g.you.spellsThisTurn || 0), 0);
+    // Goad "until your next turn" ends as the goading player's turn begins.
     if (!this.dayNight || !prev) return;
     const n = prev.you.spellsThisTurn || 0;
     if (this.dayNight === 'day' && n === 0) this.setDayNight('night');
@@ -375,8 +378,10 @@ class Table {
   }
   setDayNight(x) {
     if (this.dayNight === x) return;
+    const was = this.dayNight;
     this.dayNight = x;
     this.note(`  it becomes ${x}`);
+    if (was) for (const g of this.games) if (!g.eliminated) { g.emit('daynight', { to: x }); g.flush(); }
     for (const g of this.games) for (const o of g.bf.slice()) {
       const kw = o.def.keywords;
       if (x === 'night' && kw.has('daybound') && o.def.backDef && !o.frontDef) g.transform(o);
@@ -481,6 +486,7 @@ class Table {
         if (this.over) break;
         if (g.eliminated) continue;
         this.dayNightStep(this.active);
+        for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura) o.goad = null;
         this.active = g;
         g.you.protected = false;                                 // "protection from everything until your next turn" ends here
         for (const v of this.games) {
