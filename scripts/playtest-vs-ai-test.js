@@ -625,6 +625,14 @@ setInterval(() => {}, 1000);
     s.fail(Object.assign(new Error('boom'), { unread: rows }));
     s.end('test');
     check('a failed game records its not-read list once (fail, then end)', lines.filter(l => /not read:/.test(l)).length === 2, lines);
+    // stored for the sim work queue: lib/sim-unread.js with source 'playtest' (a fake db: the SQL it is sent)
+    const { simUnreadStore } = require('../lib/playtest/session');
+    const sent = [];
+    const store = simUnreadStore({ query: async (sql, vals) => { sent.push({ sql, vals }); return [[]]; } });
+    recordUnread(rows.concat([{ oracle_id: null, name: 'Odd Card', text: 'x', reason: 'no IR', count: 1 }, { name: '', reason: 'nameless' }]), null, store);
+    await until(() => sent.length > 0, 2000);
+    const up = sent.find(q => /sim-unread:upsert/.test(q.sql));
+    check('the not-read list is stored in sim_unread_effects with source "playtest", rows merged, no user or deck in it', !!up && up.vals.includes('playtest') && up.vals.filter(v => v === 'Odd Card').length === 1 && up.vals.includes(3), up && up.vals);
   }
 
   console.log(`\n${passed} passed, ${failed} failed`);

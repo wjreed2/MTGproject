@@ -14,7 +14,8 @@ const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planesw
 const KEYWORDS_MODELLED = new Set(['decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'toxic',
   'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
   'crew', 'persist', 'undying', 'delve', 'affinity', 'convoke', 'ascend', 'storm',
-  'evolve', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore']);
+  'evolve', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
+  'aftermath', 'improvise', 'retrace', 'jump-start', 'rebound', 'myriad', 'devour', 'boast', 'hideaway', 'changeling', 'soulbond', 'desertwalk', 'start your engines!', 'max speed', 'cascade', 'mutate']);
 const KEYWORDS_MOOT = new Set(['trample', 'menace', 'reach', 'first strike', 'deathtouch', 'hexproof', 'shroud', 'ward',
   'protection', 'fear', 'intimidate', 'skulk', 'shadow', 'horsemanship', 'flanking', 'unblockable', 'goad',
   'islandwalk', 'mountainwalk', 'swampwalk', 'forestwalk', 'plainswalk', 'landwalk', 'regenerate', 'enchant',
@@ -58,13 +59,22 @@ function isManaAbility(a) {
   return a.kind === 'mana' || (a.kind === 'activated' && effs.length > 0 && effs.every(e => e.op === 'add_mana'));
 }
 
+// Fallback only: P/T of a few double-faced creatures, for a catalog whose faces_json predates per-face stats.
 const FACE_PT = require('./face-pt.json');
+/** This IR face's entry in the catalog's faces_json (by face name, else by position). */
+function catalogFace(row, face, entry) {
+  let fs = row && row.faces_json;
+  if (!fs) return null;
+  if (typeof fs === 'string') { try { fs = JSON.parse(fs); } catch (_) { return null; } }
+  if (!Array.isArray(fs)) return null;
+  return fs.find(x => x && face.face_name && x.name === face.face_name) || fs[entry.faceIndex || 0] || null;
+}
 
 function buildDef(entry) {
   const ir = entry.ir || null, row = entry.row || {};
   const face = ir && ir.faces && ir.faces[0];
   const def = {
-    name: entry.name, qty: entry.qty || 1, ir, noIR: !face, isToken: false, layout: (ir && ir.layout) || row.layout || 'normal',
+    name: entry.name, oracleId: row.oracle_id || null, qty: entry.qty || 1, ir, noIR: !face, isToken: false, layout: (ir && ir.layout) || row.layout || 'normal',
     roles: new Set((ir && ir.roles) || []), axes: new Set(((ir && ir.provides) || []).map(p => p.axis)),
     wincon: ir && ir.wincon, text: row.oracle_text || ((face && face.abilities) || []).map(x => x.text || '').join('\n'),
   };
@@ -73,15 +83,15 @@ function buildDef(entry) {
     tl = { types: new Set((face.types.card || []).map(lc)), supertypes: new Set((face.types.super || []).map(lc)), subtypes: face.types.sub || [] };
     def.cost = parseCost(face.mana_cost);
     def.noCost = !face.mana_cost && !tl.types.has('land');
-    // A double-faced card's power and toughness live on its faces, not on the card row; when the extraction
-    // left them off a creature face, read them from the catalog's faces.
+    // A multi-faced card's power, toughness and loyalty live on its faces, not on the card row; when the
+    // extraction left them off a face, read them from the catalog's faces (faces_json carries per-face
+    // stats since scripts/backfill-face-stats.js). The row's own columns serve a single-faced card.
     let pt = face.pt;
-    if (!pt && tl.types.has('creature') && row.faces_json) {
-      let fs = row.faces_json; if (typeof fs === 'string') { try { fs = JSON.parse(fs); } catch (_) { fs = null; } }
-      const f = Array.isArray(fs) ? (fs.find(x => x && face.face_name && x.name === face.face_name) || fs[entry.faceIndex || 0]) : null;
-      if (f && f.power != null && f.toughness != null) pt = { power: f.power, toughness: f.toughness };
-    }
-    if (!pt && tl.types.has('creature') && FACE_PT[face.face_name || entry.name]) { const v = FACE_PT[face.face_name || entry.name]; pt = { power: v[0], toughness: v[1] }; }
+    const cf = catalogFace(row, face, entry);
+    if (!pt && tl.types.has('creature') && cf && cf.power != null && cf.toughness != null) pt = { power: cf.power, toughness: cf.toughness };
+    if (!pt && tl.types.has('creature') && !row.faces_json && row.power != null && row.toughness != null && !entry.isBack) pt = { power: row.power, toughness: row.toughness };
+    // Last resort, for a catalog not yet backfilled: the hand-kept list. Recorded, so it shows when used.
+    if (!pt && tl.types.has('creature') && FACE_PT[face.face_name || entry.name]) { const v = FACE_PT[face.face_name || entry.name]; pt = { power: v[0], toughness: v[1] }; def.ptFallback = true; }
     // Still unknown: say so rather than let a 0/0 die on arrival.
     def.ptUnknown = !pt && tl.types.has('creature');
     def.basePower = pt ? num(pt.power) : null;
@@ -96,7 +106,8 @@ function buildDef(entry) {
     def.restrictions = face.restrictions || [];
     def.additional = (face.costs && face.costs.additional) || [];
     def.alternative = (face.costs && face.costs.alternative) || [];
-    def.loyalty = face.loyalty;
+    def.loyalty = face.loyalty != null ? face.loyalty : cf && cf.loyalty != null ? cf.loyalty : (!row.faces_json && !entry.isBack ? row.loyalty : null);
+    def.defense = cf && cf.defense != null ? cf.defense : null;
     def.otherFaces = ir.faces.slice(1).filter(f => f && f.types && !(f.types.card || []).every(t => lc(t) === 'card'));
   } else {
     tl = parseTypeLine(row.type_line);
@@ -115,7 +126,7 @@ function buildDef(entry) {
   def.backDef = null;
   const TWO_HALVES = def.layout === 'split' || def.layout === 'adventure';   // either half may be cast: split cards, Rooms, adventures
   if (face && def.otherFaces.length && (def.layout === 'transform' || def.layout === 'modal_dfc' || TWO_HALVES) && !entry.isBack) {
-    const back = buildDef({ name: TWO_HALVES ? (def.otherFaces[0].face_name || String(entry.name).split(' // ')[1] || entry.name + ' (other half)') : entry.name + ' (back face)', qty: 1, row: { faces_json: row.faces_json }, faceIndex: 1, isBack: true, ir: { layout: 'normal', faces: [def.otherFaces[0]], roles: [], provides: [] } });
+    const back = buildDef({ name: TWO_HALVES ? (def.otherFaces[0].face_name || String(entry.name).split(' // ')[1] || entry.name + ' (other half)') : (def.otherFaces[0].face_name || String(entry.name).split(' // ')[1] || entry.name + ' (back face)'), qty: 1, row: { faces_json: row.faces_json }, faceIndex: 1, isBack: true, ir: { layout: 'normal', faces: [def.otherFaces[0]], roles: [], provides: [] } });
     back.isBack = true; back.frontName = entry.name; back.layout = def.layout;
     def.backDef = back;
     // A Room: two doors on one permanent. With both unlocked it has the abilities of both halves.
@@ -134,6 +145,17 @@ function buildDef(entry) {
   return def;
 }
 
+// Changeling: every creature type. Any subtype word that is not a land, artifact, enchantment or spell type counts.
+const NON_CREATURE_SUBS = new Set(['plains', 'island', 'swamp', 'mountain', 'forest', 'desert', 'gate', 'cave', 'sphere', 'lair', 'locus', 'mine', 'tower', 'power-plant', 'urza\'s', 'town',
+  'equipment', 'vehicle', 'treasure', 'food', 'clue', 'blood', 'gold', 'map', 'powerstone', 'incubator', 'fortification', 'contraption', 'attraction', 'junk', 'spacecraft',
+  'aura', 'saga', 'class', 'curse', 'shrine', 'cartouche', 'role', 'room', 'case', 'rune', 'background', 'shard', 'arcane', 'trap', 'adventure', 'lesson', 'omen', 'siege']);
+class EveryType extends Array {
+  static get [Symbol.species]() { return Array; }
+  includes(x) { return Array.prototype.includes.call(this, x) || (typeof x === 'string' && !NON_CREATURE_SUBS.has(x)); }
+  some(fn) { return Array.prototype.some.call(this, fn); }
+}
+function everyType(subs) { const a = new EveryType(); for (const s of subs) a.push(s); return a; }
+
 function finishDef(def) {
   def.mv = def.cost.mv;
   def.isLand = def.types.has('land');
@@ -143,9 +165,12 @@ function finishDef(def) {
   def.isAura = def.subtypes.includes('Aura');
   def.isEquipment = def.subtypes.includes('Equipment');
   def.subLc = def.subtypes.map(lc);
+  if (def.keywords.has('changeling') || /\b(this (creature|card|token) )?is every creature type\b|^changeling\b/i.test(def.text || '')) { def.subLc = everyType(def.subLc); def.changeling = true; }
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
   def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.ninjutsu = null;
   def.isVehicle = def.subtypes.includes('Vehicle') && !def.types.has('creature');
+  // "Thranduil has all activated abilities of all Elf cards in your graveyard" / Mirran Safehouse's "…of all land cards in all graveyards".
+  { const m = /\bhas all activated abilities of all ([a-z]+) cards in (your graveyard|all graveyards)/i.exec(def.text || ''); def.inherits = m ? { what: m[1].toLowerCase(), all: /^all/i.test(m[2]) } : null; }
   def.isPlaneswalker = def.types.has('planeswalker');
   def.crew = def.isVehicle ? parseInt(def.keywords.get('crew'), 10) || null : null;
   let level = 0;                                     // Class enchantments: abilities after "Level N" need that level
@@ -283,7 +308,7 @@ function keywordTriggers(def) {
   }
 }
 
-const TOKEN_KEYWORDS = ['decayed', 'flying', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'indestructible',
+const TOKEN_KEYWORDS = ['changeling', 'decayed', 'flying', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'indestructible',
   'trample', 'menace', 'reach', 'first strike', 'deathtouch', 'prowess'];
 const tokenCache = new Map();
 

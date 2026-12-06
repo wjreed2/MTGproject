@@ -1,5 +1,5 @@
 {
-  "_note": "Power/toughness of creature faces the card catalog does not carry (scryfall_oracle_cards stores a double-faced card's P/T as null and faces_json has no power/toughness) and the extraction left off. Without these the creature entered as 0/0 and died. Remove an entry once the catalog importer stores face P/T.",
+  "_note": "Fallback only. Power/toughness of double-faced creatures, for a card catalog whose faces_json predates per-face stats (imported before 2026-12-06 and not yet backfilled with scripts/backfill-face-stats.js). The engine reads the catalog first (engine2/sim/cards.js catalogFace); a deck that reaches this list records a skip saying so. The 43-deck pool re-snapshotted after the backfill uses none of it.",
   "Edgar, Charmed Groom": [
     4,
     4

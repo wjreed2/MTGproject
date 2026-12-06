@@ -601,6 +601,16 @@ function makePilot(options) {
         break;
       }
     }
+    // Mutate: onto a creature already in play — the merged creature can attack now if the host could,
+    // and "whenever this creature mutates" fires. Preferred over the ordinary cast when a host exists.
+    for (const o of g.you.hand.concat(g.you.command)) {
+      if (!o.def.alternative.some(a => a.name === 'mutate')) continue;
+      const pr = priority(g, o); if (pr <= 0) continue;
+      const info = g.castable(o, 'mutate'); if (!info) continue;
+      if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) continue;
+      const i = out.findIndex(x => x.obj === o); if (i >= 0) out.splice(i, 1);
+      out.push({ obj: o, info, pr: pr + 3 });
+    }
     // The other face of a modal double-faced card, when that is the better (or only) thing to cast.
     for (const o of g.you.hand) {
       const back = o.def.backDef;
@@ -614,6 +624,16 @@ function makePilot(options) {
     }
     if (g.commander && g.commander.zone === 'command') add(g.commander, 'command');
     for (const o of g.you.graveyard) if (o.def.alternative.some(a => a.name === 'flashback')) add(o, 'flashback');
+    // Retrace (and Six: nonland permanent cards during your turn) and jump-start: from the graveyard, paying a discard as well.
+    for (const o of g.you.graveyard) {
+      if (o.def.isLand) continue;
+      const retrace = o.def.keywords.has('retrace') || (o.def.isPermanent && g.phase !== 'opp' && g.bf.some(x => /nonland permanent cards in your graveyard have retrace/i.test(x.def.text || '')));
+      const mode = retrace ? 'retrace' : o.def.keywords.has('jump-start') ? 'jumpstart' : null;
+      if (!mode) continue;
+      if (mode === 'retrace' && !g.you.hand.some(x => x.def.isLand && keepValue(g, x) <= 4)) continue;    // only a land the hand can spare
+      if (mode === 'jumpstart' && !g.you.hand.some(x => keepValue(g, x) <= 3)) continue;
+      add(o, mode);
+    }
     for (const o of g.you.exile) if (!o.def.isLand && o.playableUntil >= g.turnSeq) add(o, 'exile');
     for (const c of g.castFromOptions()) { const pr = priority(g, c.obj); if (pr > 0 && !(reserve && avail - c.info.cost.generic - c.info.cost.pips.length < reserve)) out.push({ obj: c.obj, info: c.info, pr: pr + 3, mark: c.mark }); }
     for (const o of g.you.exile) if (o.onAdventure) { const pr = priority(g, o), info = pr > 0 && g.castable(o, 'hand'); if (info) out.push({ obj: o, info, pr }); }
@@ -630,7 +650,7 @@ function makePilot(options) {
   function abilityOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
-    const anyGrants = g.rules().grantActivated.length > 0;
+    const anyGrants = g.rules().grantActivated.length > 0 || g.bf.some(o => o.def.inherits);
     for (const obj of g.bf.slice()) {
       if (CARDS && (lesson(obj) || {}).activate === false) continue;
       const recs = anyGrants ? obj.def.activated.concat(g.grantedAbilities(obj)) : obj.def.activated;
@@ -1101,11 +1121,15 @@ function makePilot(options) {
       return true;
     },
     chooseBottom(g, n) { return g.you.hand.slice().sort((a, b) => keepValue(g, a) - keepValue(g, b)).slice(0, n); },
-    chooseDiscard(g, n, except) {
-      return g.you.hand.filter(o => o !== except).sort((a, b) => keepValue(g, a) - keepValue(g, b) || b.def.mv - a.def.mv).slice(0, n);
+    chooseDiscard(g, n, except, opts) {
+      return g.you.hand.filter(o => o !== except && (!opts || !opts.only || opts.only(o))).sort((a, b) => keepValue(g, a) - keepValue(g, b) || b.def.mv - a.def.mv).slice(0, n);
     },
     chooseSacrifice(g, cands, n, src) {
-      const worth = o => (o === src ? 1000 : 0) + (o.isCommander ? 500 : 0) + (o.isToken ? 0 : 50) + o.def.mv * 5 + (g.isCreature(o) ? g.chars(o).power : 0);
+      // A creature grown with counters (an Army, a +1/+1 engine) is worth its counters; a decayed token is the cheapest
+      // thing to give up (it can't block and leaves after attacking anyway).
+      const grown = o => (ex('sacval') && o.counters ? 2 * Math.max(0, (o.counters['+1/+1'] || 0) - (o.counters['-1/-1'] || 0)) : 0);
+      const doomed = o => (ex('sacval') && g.hasKw(o, 'decayed') ? -3 : 0);
+      const worth = o => (o === src ? 1000 : 0) + (o.isCommander ? 500 : 0) + (o.isToken ? 0 : 50) + o.def.mv * 5 + (g.isCreature(o) ? g.chars(o).power : 0) + grown(o) + doomed(o);
       return cands.slice().sort((a, b) => worth(a) - worth(b)).slice(0, n);
     },
     chooseCards(g, cands, n, to) {
@@ -1188,6 +1212,8 @@ function makePilot(options) {
       return cands.slice().sort((a, b) => score(b) - score(a)).slice(0, n);
     },
     chooseModes(g, e, ctx) {
+      // Spree: the modes were chosen, and paid for, as the spell was cast.
+      if (ctx && ctx.src && ctx.src.spreePicks && ctx.src.def.keywords.has('spree')) return ctx.src.spreePicks;
       // A Treasure is mana and fixing; a Food is 3 life for {2}: between otherwise equal modes take the Treasure,
       // unless the deck is one that eats (a permanent out that cares about Food).
       const foodDeck = g.bf.some(o => /\bfood\b/i.test(o.def.text || '') && !/create a food token\.?$/i.test((o.def.text || '').trim()) && o.def.name !== (ctx.src && ctx.src.def.name));
@@ -1196,7 +1222,51 @@ function makePilot(options) {
       const picks = opts.filter(o => o.v > 0).slice(0, Math.max(1, e.modes.choose || 1));
       return (picks.length ? picks : opts.slice(0, 1)).map(o => o.i);
     },
+    /** Satya's copy: keep it for its mana value in energy when that leaves some energy for the rest of the deck. */
+    keepTokenForEnergy(g, o, need) { const e = (g.you.pcounters || {}).energy || 0; return e >= need && (e - need >= 2 || o.def.mv >= 4); },
+    /**
+     * "Choose a creature you control; destroy the rest" (Divine Reckoning): keep the one worth most. An
+     * indestructible creature survives anyway, so the choice goes to the best of the others; the commander
+     * (back to the command zone for more tax) and engines (abilities) count above raw size.
+     */
+    chooseKeep(g, cs) {
+      const mortal = cs.filter(o => !g.hasKw(o, 'indestructible'));
+      const pool = mortal.length ? mortal : cs;
+      const val = o => { const ch = g.chars(o), d = o.def; return (o.isCommander ? 40 + 6 * g.you.commanderCasts : 0) + ch.power + ch.toughness
+        + 3 * (d.triggers.length + d.activated.length + d.statics.length + d.manaAbilities.length) + (o.isToken ? -2 : 0); };
+      return pool.slice().sort((a, b) => val(b) - val(a))[0];
+    },
+    /** How much the pilot wants this card in hand (the hand-management value). */
+    cardValue(g, obj) { return keepValue(g, obj); },
+    /** Would the pilot cast this at all (worth a free cast)? */
+    wouldCast(g, obj) { return priority(g, obj) > 0; },
+    /** Cast what cascade hit? Yes, unless it would do nothing now (a counterspell with nothing to counter…). */
+    castCascade(g, obj) { return obj.def.isPermanent || priority(g, obj) > 0; },
+    /** Spree: the modes worth their extra cost ("+ {1} —"), best first, as far as the spare mana goes. */
+    chooseSpree(g, obj, e, spare) {
+      const { parseCost } = require('./mana');
+      const opts = e.modes.options.map((o, i) => {
+        const m = /^\+\s*((?:\{[^}]+\})+)\s*[—-]/.exec(String((o[0] && o[0].text) || '').trim());
+        const c = m ? parseCost(m[1]) : null;
+        return { i, c, v: c ? effects.estimate(g, o, { src: obj, spell: true }) : -Infinity };
+      });
+      if (opts.some(o => !o.c)) { g.skip(obj.def.name, 'spree mode cost unreadable (never cast)'); return null; }
+      const picks = [], cost = { generic: 0, pips: [] };
+      let left = spare;
+      for (const o of opts.filter(o => o.v > 0.5).sort((a, b) => b.v - a.v)) {
+        const n = o.c.generic + o.c.pips.length;
+        if (n > left) continue;
+        left -= n; picks.push(o.i); cost.generic += o.c.generic; cost.pips.push(...o.c.pips);
+      }
+      return { picks: picks.sort((a, b) => a - b), cost };
+    },
     chooseAuraHost(g, aura) {
+      // A goad Aura (the Impetus cycle): on an opponent's biggest creature, which must then attack someone else.
+      if (g.table && aura.def.isAura && /enchanted creature [^.]*\bis goaded\b/i.test(aura.def.text || '')) {
+        const cands = g.foreignBf().filter(o => o.home.isCreature(o) && !o.goad && !o.home.hasKw(o, 'hexproof') && !o.home.hasKw(o, 'shroud'));
+        const best = cands.sort((a, b) => b.home.chars(b).power - a.home.chars(a).power)[0];
+        if (best) return best;
+      }
       // A removal Aura (Pacifism, Darksteel Mutation…): the most dangerous creature an opponent controls.
       if (g.table && shutsDown(aura.def)) {
         const cands = g.foreignBf().filter(o => g.isCreature(o) && !o.pacified && !o.neutered && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud'));

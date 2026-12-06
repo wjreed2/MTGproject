@@ -12,9 +12,29 @@ const { tokenDef } = require('./cards');
 const MAX_TOKENS_PER_EFFECT = 1000, MAX_REPEAT = 200, MAX_SPELL_COPIES = 40;
 // Live play (engine2/live) may raise a cap for its table; a batch table has no liveCaps.
 const capOf = (g, k, d) => (g.table && g.table.liveCaps && g.table.liveCaps[k]) || d;
-const FROM_REVEALED = /\bof them\b|\bfrom among\b|revealed this way|\bthose cards\b|\bone of those\b|\bthe rest\b/i;
+const FROM_REVEALED = /\bof them\b|\bfrom among\b|revealed this way|milled this way|\bthose cards\b|\bone of those\b|\bthe rest\b/i;
 
 const cardName = ctx => (ctx.src ? (ctx.src.def.frontName || ctx.src.def.name) : '(unknown)');
+/**
+ * Fact or Fiction piles: the opponent who would most like to stop you splits the cards so that the better
+ * pile is as poor as possible (every split tried, valued with your own pilot's card values); you take the
+ * better pile.
+ */
+function factOrFiction(g, cards) {
+  const v = cards.map(o => Math.max(0.1, (g.pilot.cardValue ? g.pilot.cardValue(g, o) : 1) || 0.1));
+  let best = null;
+  for (let mask = 0; mask < (1 << cards.length); mask++) {
+    let a = 0, b = 0;
+    for (let i = 0; i < cards.length; i++) if (mask & (1 << i)) a += v[i]; else b += v[i];
+    const take = Math.max(a, b);
+    if (!best || take < best.take) best = { mask, take, a, b };
+  }
+  const inA = i => !!(best.mask & (1 << i));
+  const pileA = cards.filter((_, i) => inA(i)), pileB = cards.filter((_, i) => !inA(i));
+  const pick = best.a >= best.b ? pileA : pileB;
+  g.note(`    piles: ${pileA.map(o => o.def.name).join(', ') || '—'} | ${pileB.map(o => o.def.name).join(', ') || '—'} → takes ${pick.map(o => o.def.name).join(', ') || 'nothing'}`);
+  return pick;
+}
 const skip = (g, ctx, why) => { g.skip(cardName(ctx), why); return false; };
 
 /** Who an effect points at: 'you' | 'opps' | 'opp1' | 'all' | 'none'. */
@@ -156,7 +176,17 @@ const OPS = {
       let cands = ctx.revealed.filter(o => o.zone === 'library');
       let n;
       if (e.n && e.n.kind === 'count') { cands = cands.filter(o => F.matches(g, Object.assign({}, e.n.of, { zone: null }), o, ctx.src)); n = cands.length; }
-      else { n = F.quantity(g, e.n, ctx, 1); if (n == null) { n = Math.floor(cands.length / 2); g.skip(cardName(ctx), 'pile choice approximated (kept the better half): ' + text.slice(0, 60)); } }
+      else {
+        n = F.quantity(g, e.n, ctx, 1);
+        // Fact or Fiction: "An opponent separates those cards into two piles. Put one pile into your hand."
+        if (n == null && /separates? those cards into two piles/i.test((ctx.abilityText || '') + ' ' + text) && cands.length) {
+          const picked = factOrFiction(g, cands);
+          for (const o of picked) g.move(o, 'hand');
+          ctx.last = picked; ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
+          return picked.length > 0;
+        }
+        if (n == null) { n = Math.floor(cands.length / 2); g.skip(cardName(ctx), 'pile choice approximated (kept the better half): ' + text.slice(0, 60)); }
+      }
       const picked = g.pilot.chooseCards(g, cands, Math.min(n, cands.length), 'hand');
       for (const o of picked) g.move(o, 'hand');
       ctx.last = picked;
@@ -184,6 +214,7 @@ const OPS = {
     const s = tp ? (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && /\bthat player\b/i.test(e.text || '') ? 'that' : 'opp1') : side(e, ctx, 'you');
     if (s !== 'you') {                                       // opponents discard: only their hand size is tracked
       const k = F.quantity(g, e.n, ctx, 1);
+      ctx.couldntDiscard = oppsFor(g, s).filter(o => !(o.hand > 0)).length;     // "for each opponent who can't" (Aclazotz)
       for (const o of oppsFor(g, s)) o.hand = k == null || !Number.isFinite(k) ? 0 : Math.max(0, o.hand - k);
       if (s !== 'all') return false;
     }
@@ -245,6 +276,15 @@ const OPS = {
     else if (who === 'each_player') { hit(g.livingOpps()); g.loseLife(n); }
     else if (who === 'you' && !f) g.loseLife(n);
     else if (who === 'target_opponent' || who === 'target_player') hit([g.targetOpp()].filter(Boolean));
+    // "…deals 2 damage to it": the creature the trigger is about (Marauding Raptor hits the creature entering), not a target.
+    else if (f && /\bdamage to it\.?$/i.test(e.text || '') && !f.all && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && g.isCreature(ctx.evt.obj)) {
+      if (ctx.announcing) return false;
+      const o = ctx.evt.obj, h = o.home || g;
+      o.damage = (o.damage || 0) + n; ctx.damaged = [o];
+      g.note(`    ${n} damage to ${o.def.name}`);
+      h.dirty(); h.sba(); if (g.table) g.table.settle();
+      return true;
+    }
     else if (f && (f.types || []).some(t => /creature|planeswalker|permanent|battle/i.test(t)) && !/\bplayer\b|any target/i.test(text)) {
       const T = g.table;
       if (!T && (!f.all || f.controller === 'opp')) return false;               // goldfish: nothing of the opponents' to hit
@@ -262,6 +302,7 @@ const OPS = {
         for (const o of hitList) g.note(`    ${n} damage to ${o.home.name}'s ${o.def.name}`);
       }
       for (const o of hitList) { o.damage += n; }
+      ctx.damaged = hitList;
       g.dirty(); g.sba(); if (T) T.settle();
       return hitList.length > 0;
     } else hit([g.targetOpp()].filter(Boolean));
@@ -289,7 +330,8 @@ const OPS = {
     // "…loses 3 life unless they discard a card": each opponent chooses.
     const dm = /unless (?:they|that player|he or she) [a-z ,]*?discards? (a|an|one|two|three|\d+) cards?/i.exec(e.text || '');
     const cards = dm ? ({ a: 1, an: 1, one: 1, two: 2, three: 3 }[dm[1].toLowerCase()] || +dm[1] || 1) : 0;
-    for (const o of oppsFor(g, s)) { if (cards && g.oppDiscardsInstead(o, cards, n)) continue; g.loseLifeOpp(o, n); }
+    const handless = e.condition && /^with no cards in hand$/i.test(String(e.condition.text || '').trim());     // "each opponent with no cards in hand loses 10 life" (Tinybones)
+    for (const o of oppsFor(g, s)) { if (handless && (o.game ? o.game.you.hand.length : o.hand) > 0) continue; if (cards && g.oppDiscardsInstead(o, cards, n)) continue; g.loseLifeOpp(o, n); }
     return n > 0;
   },
   drain(g, e, ctx) {
@@ -587,6 +629,21 @@ const OPS = {
   create_token(g, e, ctx) {
     if (!e.token) return skip(g, ctx, 'token with no description');
     const sd = side(e, ctx, 'you');
+    // Offspring: "create a 1/1 token copy of it" — the card's own abilities on a 1/1 body.
+    if (/^token copy of this creature\.?$/i.test(String(e.token.abilities_text || '').trim()) && ctx.src && ctx.src.def) {
+      if (ctx.announcing) return false;
+      const base = ctx.src.frontDef || ctx.src.def, pt = /^(\d+)\/(\d+)$/.exec(String(e.token.pt || ''));
+      const td = base._offspring || (base._offspring = Object.assign(Object.create(base), { basePower: pt ? +pt[1] : 1, baseToughness: pt ? +pt[2] : 1, isLegendary: false }));
+      const o = g.createToken(td, {});
+      if (o) { ctx.last = [o]; g.note(`    create a ${td.basePower}/${td.baseToughness} token copy of ${base.name}`); }
+      return !!o;
+    }
+    if (/^emblem$/i.test(String(e.token.types || e.token.name || '').trim())) {
+      if (ctx.announcing) return false;
+      const to = sd === 'you' ? [g] : g.table ? oppsFor(g, sd).map(p => p.game).filter(Boolean) : [];
+      for (const h of to) { (h.emblems = h.emblems || []).push({ text: e.token.abilities_text || '', from: cardName(ctx) }); g.note(`    ${h === g ? 'you get' : h.name + ' gets'} an emblem: ${(e.token.abilities_text || '').slice(0, 70)}`); }
+      return to.length > 0;
+    }
     if (sd !== 'you') {
       // "Each player creates…" / "each opponent creates…": the other players get theirs on their own battlefields.
       if (!g.table || ctx.announcing || !e.token) return false;
@@ -643,6 +700,11 @@ const OPS = {
     }
     return n > 0;
   },
+  clone(g, e, ctx) {
+    // "Create a [tapped and attacking] token that's a copy of …": a token copy.
+    if (/\btoken that'?s a copy of\b/i.test((e.text || '') + ' ' + (ctx.abilityText || ''))) return OPS.copy_permanent(g, e, ctx);
+    return skip(g, ctx, 'clone not modelled: ' + String(e.text || '').slice(0, 80));
+  },
   copy_permanent(g, e, ctx) {
     const f = Object.assign({}, e.target && e.target.object);
     let cands = g.bf.filter(o => F.matches(g, f, o, ctx.src) && !o.def.isLand);
@@ -670,6 +732,7 @@ const OPS = {
     }
     g.note(`    create a token copy of ${orig.def.name}`);
     ctx.copyMade = true;
+    ctx.copyTokens = ctx.last.slice();
     // "At end of combat, exile this token" / "Exile it at the beginning of the next end step."
     const gone = ctx.last.slice(), leave = () => { for (const o of gone) if (o.zone === 'battlefield') g.move(o, 'exile'); };
     if (/at end of combat, (exile|sacrifice)|(exile|sacrifice) (it|that token|those tokens|them|the token) at end of combat/i.test(at)) (g.combat ? g.afterCombat : g.endStep).push(leave);
@@ -856,6 +919,9 @@ const OPS = {
     return fromGraveyard(g, e, ctx, 'battlefield');
   },
   transform_flip(g, e, ctx) {
+    // "It becomes night" / "it becomes day": the table's day/night (Table#setDayNight).
+    const dn = /\b(?:it )?becomes? (night|day)\b/i.exec(e.text || '');
+    if (dn && !e.target) { if (!g.table) return false; g.table.setDayNight(dn[1].toLowerCase()); return true; }
     const o = ctx.src;
     if (!o || o.zone !== 'battlefield') return false;
     if (!o.frontDef && !o.def.backDef) return skip(g, ctx, 'transform (no other face in the card data)');
@@ -863,6 +929,15 @@ const OPS = {
   },
   grant_ability(g, e, ctx) {
     const text = e.text || '';
+    // "The tokens are goaded for the rest of the game" (Rendmaw): the other players' tokens just made.
+    if (/^goad$/i.test(String(e.keyword || '')) || /\b(are|is) goaded\b/i.test(text)) {
+      if (!g.table || ctx.announcing) return false;
+      const f = Object.assign({}, (e.target && e.target.object) || {}, { controller: null, all: null });
+      const hit = g.foreignBf().filter(o => (o.home || g).isCreature(o) && !o.goad && o.enteredTurn === g.turn && F.matches(g, f, o, ctx.src));
+      for (const o of hit) o.home.goad(o, g, /rest of the game|permanent/i.test(text + ' ' + (e.duration || '')));
+      if (hit.length) g.note(`    goads ${hit.length} creature${hit.length > 1 ? 's' : ''}`);
+      return hit.length > 0;
+    }
     if (/\bbecomes? the monarch\b/i.test(text)) {
       if (side(e, ctx, 'you') !== 'you') return false;
       g.becomeMonarch();
@@ -914,6 +989,7 @@ const OPS = {
       const [pick] = g.pilot.chooseCards(g, cands, 1, 'battlefield');
       if (!pick) return false;
       g.note(`    put ${pick.def.name} onto the battlefield`);
+      pick.putBy = ctx.src;                         // "if it wasn't put onto the battlefield with this ability" (Kodama of the East Tree)
       g.move(pick, 'battlefield', { tapped: /\btapped\b/i.test(e.text || '') || /onto the battlefield tapped/i.test(ctx.abilityText || '') });
       return true;
     }
@@ -1066,8 +1142,8 @@ const OPS = {
     const d = orig.frontDef && !orig.def.isBack ? orig.frontDef : orig.def;
     // "…for each other creature you control that the spell could target. Each copy targets a different one."
     let aims = [null];
-    if (/for each other creature you control/i.test(at)) aims = g.bf.filter(o => o !== ctx.src && g.isCreature(o)).slice(0, capOf(g, 'spellCopies', MAX_SPELL_COPIES));     // each copy is its own spell on the stack: a hundred of them on a full board takes minutes and decides nothing
-    else { const n = F.quantity(g, e.n, ctx, 1); aims = Array(Math.min(n || 1, 20)).fill(null); }
+    if (/for each other creature you control/i.test(at)) aims = g.bf.filter(o => o !== ctx.src && g.isCreature(o)).slice(0, capOf(g, 'spellCopies', MAX_SPELL_COPIES));     // each copy is its own spell on the stack: a hundred of them on a full board takes minutes at a real table
+    else { const n = F.quantity(g, e.n, ctx, 1); const capN = capOf(g, 'spellCopies', MAX_SPELL_COPIES); if (n > capN) g.skip(cardName(ctx), 'spell copies capped at ' + capN); aims = Array(Math.min(n || 1, capN)).fill(null); }
     if (!aims.length) return false;
     const origItem = T && T.stack.find(x => x.obj === orig);
     g.note(`    copy ${d.name}${aims.length > 1 ? ' ×' + aims.length : ''}`);
@@ -1097,11 +1173,16 @@ const OPS = {
     for (const i of picks) did = run(g, e.modes.options[i], ctx) || did;
     return did;
   },
-  branch(g, e, ctx) { ctx.parentText = e.text || ctx.parentText; return run(g, e.sub || [], ctx); },
+  branch(g, e, ctx) {
+    // "If it's night, it becomes day. Otherwise, it becomes night." (The Celestus): the branch is the change itself.
+    const dn = !(e.sub || []).length && /^(?:then )?it becomes (day|night)\b/i.exec(String(e.text || '').trim());
+    if (dn) { if (!g.table) return false; g.table.setDayNight(dn[1].toLowerCase()); return true; }
+    ctx.parentText = e.text || ctx.parentText; return run(g, e.sub || [], ctx);
+  },
   repeat_for_each(g, e, ctx) {
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null) return skip(g, ctx, 'repeat count: ' + ((e.n && e.n.formula) || e.text || ''));
-    n = Math.min(n, MAX_REPEAT);
+    if (n > MAX_REPEAT) { skip(g, ctx, 'repeat count capped at ' + MAX_REPEAT); n = MAX_REPEAT; }
     ctx.parentText = e.text || ctx.parentText;
     let did = false;
     for (let i = 0; i < n && !g.over; i++) did = run(g, e.sub || [], ctx) || did;
@@ -1155,6 +1236,7 @@ function removal(g, e, ctx, act) {
       g.note(`    ${e.op} all: ${victims.length} permanent${victims.length > 1 ? 's' : ''} (${[...per].map(([k, v]) => k + ' ' + v).join(', ')})${victims.some(o => o.def.isLand) ? ', lands included' : ''}`);
     }
     for (const o of victims) act(o, g.ownerOf(o));
+    ctx.removedAll = (ctx.removedAll || []).concat(victims.filter(o => o.zone !== 'battlefield'));     // "…for each permanent destroyed this way"
     g.sba(); if (T) T.settle();
     return victims.length > 0;
   }
@@ -1478,6 +1560,26 @@ function run(g, list, ctx) {
       } else ctx.prevDid = false;
       continue;
     }
+    // Satya: "At the beginning of the next end step, sacrifice that token unless you pay an amount of {E} equal to its mana value."
+    if (e.condition && /unless you pay an amount of \{e\} equal to its mana value/i.test(e.condition.text || '')) {
+      const made = (ctx.copyTokens || []).slice(), sac = /sacrifice/i.test((ctx.abilityText || '') + ' ' + JSON.stringify(e.sub || []));
+      if (made.length) g.endStep.push(() => { for (const o of made) { if (o.zone !== 'battlefield') continue; const pc = g.you.pcounters = g.you.pcounters || {}, need = o.def.mv || 0;
+        if ((pc.energy || 0) >= need && g.pilot.keepTokenForEnergy && g.pilot.keepTokenForEnergy(g, o, need)) { pc.energy -= need; g.note(`    pays ${need} energy to keep ${o.def.name}`); }
+        else if (sac) g.sacrifice(o); else g.move(o, 'exile'); } });
+      ctx.prevDid = made.length > 0; continue;
+    }
+    // Cascade written out as a triggered ability ("Cascade, cascade"): it is played as the spell is cast (Game#cascade).
+    if (e.op === 'play_from_zone' && /exile cards from the top of your library until you exile a nonland card that costs less/i.test(e.text || '')) { ctx.prevDid = true; continue; }
+    // "Exile target creature if its power is less than or equal to the revealed card's power" (Titan's Presence):
+    // the revealed card (an additional cost) caps which creature is worth targeting.
+    if (e.condition && e.target && e.target.object && /^if its (power|toughness) is less than or equal to the revealed card'?s \1$/i.test(String(e.condition.text || '').trim())) {
+      const rv = ctx.src && ctx.src.revealed, pt = /toughness/i.test(e.condition.text) ? 'toughness' : 'power';
+      if (!rv) { ctx.prevDid = false; continue; }
+      const cap = Math.max(0, pt === 'power' ? (rv.def.basePower || 0) : (rv.def.baseToughness || 0));
+      const capped = Object.assign({}, e, { condition: null, target: Object.assign({}, e.target, { object: Object.assign({}, e.target.object, { [pt + '_cmp']: { op: '<=', n: cap } }) }) });
+      const did = run(g, [capped], ctx); any = any || did; ctx.prevDid = did;
+      continue;
+    }
     if (e.condition && !tax && !unlessDone) {
       // "Otherwise" is the other arm of the condition just before it.
       const otherwise = /^otherwise\b/i.test(String(e.condition.text || '').trim());
@@ -1499,9 +1601,11 @@ function run(g, list, ctx) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       let gone = 0;
       for (const h of [g].concat(g.livingOpps().map(p => p.game)).filter(Boolean)) {
-        const cs = h.bf.filter(o => h.isCreature(o)).sort((a, b) => (b.isCommander ? 100 : 0) + h.chars(b).power + h.chars(b).toughness - (a.isCommander ? 100 : 0) - h.chars(a).power - h.chars(a).toughness);
-        if (cs.length) g.note(`    ${h.name} keeps ${cs[0].def.name}`);
-        for (const o of cs.slice(1)) if (h.destroy(o)) gone++;
+        // Each player's own pilot chooses what it keeps.
+        const cs = h.bf.filter(o => h.isCreature(o));
+        const keep = cs.length ? (h.pilot.chooseKeep ? h.pilot.chooseKeep(h, cs) : cs[0]) : null;
+        if (keep) g.note(`    ${h.name} keeps ${keep.def.name}`);
+        for (const o of cs) if (o !== keep && h.destroy(o)) gone++;
       }
       if (g.table) g.table.crossDirty = true;
       ctx.prevDid = gone > 0; any = any || gone > 0; continue;
@@ -1541,6 +1645,24 @@ function run(g, list, ctx) {
       const c = h && !h.eliminated ? h.you.hand.filter(o => F.matches(h, f, o, null)).sort((a, b) => (a.def.isLand ? 0 : a.def.mv) - (b.def.isLand ? 0 : b.def.mv)).pop() : null;
       if (c) { g.note(`    ${h.name} puts ${c.def.name} onto the battlefield`); h.move(c, 'battlefield'); h.flush(); }
       ctx.prevDid = !!c; any = any || !!c; continue;
+    }
+    if (e.op === 'exile' && /exile one face down/i.test(e.text || '') && ctx.src && ctx.src.def.keywords.has('hideaway')) {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const n = parseInt(ctx.src.def.keywords.get('hideaway'), 10) || 4, top = g.you.library.slice(0, n);
+      const pick = top.filter(o => !o.def.isLand).sort((a, b) => g.pilot.priority(g, b) - g.pilot.priority(g, a) || b.def.mv - a.def.mv)[0] || top[0];
+      if (pick) { g.move(pick, 'exile'); ctx.src.hidden = pick; g.note(`    hideaway: a card is exiled face down under ${ctx.src.def.name}`); }
+      for (const o of top) if (o !== pick && o.zone === 'library') g.move(o, 'library', { bottom: true });
+      if (ctx.next && ctx.next.op === 'tuck') ctx.skipNext = true;
+      ctx.prevDid = !!pick; any = any || !!pick; continue;
+    }
+    if (e.op === 'play_from_zone' && e.zone_from === 'exile' && /play the exiled card without paying its mana cost/i.test(e.text || '') && ctx.src && ctx.src.hidden) {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const c = ctx.src.hidden; let did = false;
+      if (c.zone === 'exile') {
+        if (c.def.isLand) { g.note(`    play ${c.def.name} (hideaway)`); g.move(c, 'battlefield'); did = true; }
+        else { const info = g.castable(c, 'free'); if (info) { g.note(`    ${c.def.name} from hideaway`); c.castFree = true; ctx.src.hidden = null; g.cast(c, info); did = true; } }
+      }
+      ctx.prevDid = did; any = any || did; continue;
     }
     // Amass N: put N +1/+1 counters on an Army you control; without one, make a 0/0 Army first.
     { const am = e.op !== 'modal' && e.op !== 'branch' && /\bamass (?:([a-z]+) )?(\d+|x)\b/i.exec(e.text || '');
@@ -1634,6 +1756,13 @@ function estimate(g, list, ctx) {
   let v = 0;
   for (const e of list || []) {
     const s = side(e, ctx || {}, null);
+    // Hideaway: playing the hidden card is worth that card, and only when its condition holds now.
+    const hid = ctx && ctx.src && ctx.src.hidden;
+    if (hid && ((e.op === 'play_from_zone' && /play the exiled card/i.test(e.text || '')) || (e.op === 'branch' && (e.sub || []).some(x => /play the exiled card/i.test(x.text || ''))))) {
+      const cond = e.condition || (e.sub || []).map(x => x.condition).find(Boolean);
+      const ok = hid.zone === 'exile' && (!cond || F.condition(g, cond, { src: ctx.src }) === true);
+      v += ok ? 4 + (hid.def.mv || 0) : -5; continue;
+    }
     switch (e.op) {
       case 'create_token': if (s !== 'opps' && s !== 'opp1' && !(ctx && ctx.phantomList)) v += 3; break;
       case 'copy_permanent': v += 3; break;

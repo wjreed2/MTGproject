@@ -141,7 +141,11 @@ CardIR: ${JSON.stringify(s.ir)}`).join('\n\n')}`;
 
 // One card's data block for the user message.
 function buildCardBlock(row, index) {
-  const face = (f) => ({ name: f.name, type_line: f.type_line, oracle_text: f.oracle_text, mana_cost: f.mana_cost });
+  const face = (f) => {
+    const out = { name: f.name, type_line: f.type_line, oracle_text: f.oracle_text, mana_cost: f.mana_cost };
+    for (const k of ['power', 'toughness', 'loyalty', 'defense']) if (f[k] != null) out[k] = f[k];   // per-face stats (backfill-face-stats.js)
+    return out;
+  };
   let faces = null;
   try {
     const parsed = typeof row.faces_json === 'string' ? JSON.parse(row.faces_json) : row.faces_json;

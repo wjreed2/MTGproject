@@ -38,6 +38,7 @@ console.log('mana — costs, produced mana, payment');
   check('hybrid + phyrexian', parseCost('{W/U}{U/P}').pips[0] === 'WU' && parseCost('{W/U}{U/P}').life === 2);
   check('produced "{R}{R}"', parseProduced('{R}{R}', 1, 'R').join() === 'R,R');
   check('produced bare "C" ×2 (Sol Ring)', parseProduced('C', 2, 'R').join() === 'C,C');
+  check('"{B}{R}" with n = 2 (the symbol count, as some IR writes it) is two mana, not four', parseProduced('{B}{R}', 2, 'BR').join() === 'B,R' && parseProduced('{G}', 2, 'G').join() === 'G,G');
   check('produced "any color…" clamps to identity', parseProduced("any color in your commander's color identity", 1, 'UB').join() === 'UB');
   check('produced "W, U, or B" is one flexible unit', parseProduced('W, U, or B', 1, 'WUBG').join() === 'WUB');
   check('unreadable mana is null, not guessed', parseProduced('mana equal to its power', 1, 'R') === null);
@@ -1268,6 +1269,282 @@ console.log('found by the sixth judge round');
   const td = tokenDef({ name: 'Rat', types: 'Creature — Rat', colors: ['B'], pt: '1/1', abilities_text: 'This token gets +1/+1 for each other Rat you control.' });
   const rats = [0, 1, 2].map(() => g.createToken(td));
   check('a token that "gets +1/+1 for each other Rat you control" grows with the pack', rats.every(r => g.chars(r).power === 3 && g.chars(r).toughness === 3), rats.map(r => g.chars(r).power));
+}
+
+console.log('double-faced cards — per-face stats from the catalog (faces_json)');
+{
+  const { buildDef } = require('../engine2/sim/cards');
+  const { mergeFaceStats } = require('./backfill-face-stats');
+  // The importer's merge: stats are added to the stored faces by name, and a second pass changes nothing.
+  const stored = [{ name: 'Front Walker', type_line: 'Legendary Creature — God', oracle_text: '' }, { name: 'Back Lantern', type_line: 'Legendary Artifact', oracle_text: '' }];
+  const scry = { card_faces: [{ name: 'Front Walker', power: '4', toughness: '5' }, { name: 'Back Lantern' }] };
+  const merged = mergeFaceStats(stored, scry);
+  check('backfill merges a face\'s power/toughness into faces_json', merged && merged[0].power === '4' && merged[0].toughness === '5' && merged[1].power === undefined && merged[0].type_line === stored[0].type_line, merged);
+  check('backfill run twice changes nothing the second time', mergeFaceStats(merged, scry) === null);
+  check('a battle\'s defense and a walker\'s loyalty are carried too', (mergeFaceStats([{ name: 'B' }, { name: 'W' }], { card_faces: [{ name: 'B', defense: 5 }, { name: 'W', loyalty: '3' }] }) || [])[0].defense === '5');
+  // A transforming creature whose IR faces carry no P/T: both faces read it from faces_json, not the hand list.
+  const dfc = { name: 'Test Front // Test Back', qty: 1, row: { faces_json: [{ name: 'Test Front', power: '2', toughness: '3' }, { name: 'Test Back', power: '6', toughness: '6' }] },
+    ir: { layout: 'transform', roles: [], provides: [], faces: [face({ face_name: 'Test Front', mana_cost: '{2}{G}', types: T(['Creature'], ['Elf']) }), face({ face_name: 'Test Back', types: T(['Creature'], ['Avatar']) })] } };
+  const d = buildDef(dfc);
+  check('front face P/T comes from faces_json', d.basePower === 2 && d.baseToughness === 3 && !d.ptUnknown && !d.ptFallback, [d.basePower, d.baseToughness]);
+  check('back face P/T comes from faces_json', d.backDef && d.backDef.basePower === 6 && d.backDef.baseToughness === 6 && !d.backDef.ptFallback, d.backDef && [d.backDef.basePower, d.backDef.baseToughness]);
+  const walker = buildDef({ name: 'Test Saga // Test Walker', qty: 1, row: { faces_json: [{ name: 'Test Saga' }, { name: 'Test Walker', loyalty: '4' }] },
+    ir: { layout: 'transform', roles: [], provides: [], faces: [face({ face_name: 'Test Saga', mana_cost: '{3}', types: T(['Enchantment'], ['Saga']) }), face({ face_name: 'Test Walker', types: T(['Planeswalker']) })] } });
+  check('a back-face planeswalker\'s loyalty comes from faces_json', walker.backDef && String(walker.backDef.loyalty) === '4', walker.backDef && walker.backDef.loyalty);
+  // The hand-kept list is a fallback only, and its use is recorded.
+  const tergrid = buildDef({ name: 'Tergrid, God of Fright', qty: 1, row: { faces_json: [{ name: 'Tergrid, God of Fright' }, { name: "Tergrid's Lantern" }] },
+    ir: { layout: 'modal_dfc', roles: [], provides: [], faces: [face({ face_name: 'Tergrid, God of Fright', mana_cost: '{3}{B}{B}', types: T(['Creature'], ['God'], ['Legendary']) }), face({ face_name: "Tergrid's Lantern", mana_cost: '{4}{B}', types: T(['Artifact'], [], ['Legendary']) })] } });
+  check('with no catalog stats the fallback list still supplies P/T, flagged', tergrid.basePower === 4 && tergrid.ptFallback === true);
+  const withStats = buildDef({ name: 'Tergrid, God of Fright', qty: 1, row: { faces_json: [{ name: 'Tergrid, God of Fright', power: '4', toughness: '5' }, { name: "Tergrid's Lantern" }] }, ir: tergrid.ir });
+  check('with catalog stats the fallback is not used', withStats.basePower === 4 && withStats.baseToughness === 5 && !withStats.ptFallback);
+}
+
+console.log('keyword mechanics closed in the tenth round');
+{
+  const { Table } = require('../engine2/sim/table');
+  const tokenDefK = require('../engine2/sim/game').tokenDef;
+  const kw = (name, param) => ({ name, param: param == null ? null : String(param) });
+  const cr = (name, cost, p, t, kws, extra) => card(name, Object.assign({ mana_cost: cost, types: T(['Creature'], ['Beast']), colors: ['G'], pt: { power: String(p), toughness: String(t) }, keywords: kws || [] }, extra || {}));
+  const shape = card('Test Shapeshifter', { mana_cost: '{1}{U}', types: T(['Creature'], ['Shapeshifter']), colors: ['U'], pt: { power: '1', toughness: '1' }, keywords: [kw('Changeling')] });
+  const glutton = cr('Test Glutton', '{3}{G}', 2, 2, [kw('Devour', 2)]);
+  const swampwalker = card('Test Bog Lurker', { mana_cost: '{1}{B}', types: T(['Creature'], ['Horror']), colors: ['B'], pt: { power: '2', toughness: '2' }, keywords: [kw('Swampwalk')] });
+  const scary = card('Test Wraith', { mana_cost: '{1}{B}', types: T(['Creature'], ['Wraith']), colors: ['B'], pt: { power: '2', toughness: '2' }, keywords: [kw('Fear')] });
+  const draw2 = { kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }], text: 'Draw two cards.' };
+  const retr = card('Test Retrace', { mana_cost: '{1}{U}', types: T(['Sorcery']), colors: ['U'], keywords: [kw('Retrace')], abilities: [draw2] });
+  const jump = card('Test Jumper', { mana_cost: '{1}{U}', types: T(['Instant']), colors: ['U'], keywords: [kw('Jump-start')], abilities: [draw2] });
+  const rebound = card('Test Rebound', { mana_cost: '{1}{U}', types: T(['Instant']), colors: ['U'], keywords: [kw('Rebound')], abilities: [draw2] });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([shape, glutton, swampwalker, scary, retr, jump, rebound, cr('Test Ox', '{G}', 1, 1)]) });
+  const tb = table(deck), g = tb.g;
+  const sh = tb.put('Test Shapeshifter');
+  check('changeling: every creature type, not a land or artifact type', sh.def.subLc.includes('goblin') && sh.def.subLc.includes('elf') && !sh.def.subLc.includes('island') && !sh.def.subLc.includes('equipment'));
+  check('changeling: a filtered copy of the subtypes is a plain array', Array.isArray(sh.def.subLc.filter(() => true)) && !sh.def.subLc.filter(() => true).includes('goblin'));
+  check('changeling is not logged as unmodelled', !g.skips.has('Test Shapeshifter'), [...g.skips]);
+  const bears = [0, 1].map(() => g.createToken(tokenDefK({ name: 'Bear', types: 'Creature — Bear', pt: '1/1', colors: ['G'] })));
+  const gl = tb.put('Test Glutton');
+  check('devour 2: eats the small creature tokens, two +1/+1 counters each', bears.every(b => b.zone !== 'battlefield') && (gl.counters || {})['+1/+1'] === 4, [bears.map(b => b.zone), JSON.stringify(gl.counters)]);
+  for (let i = 0; i < 4; i++) tb.put(i % 2 ? 'Swamp' : 'Island');
+  const r = tb.put('Test Retrace', 'graveyard');
+  check('retrace: not castable from the graveyard without a land in hand', g.castable(r, 'retrace') === null);
+  const isl = g.you.library.find(o => o.def.name === 'Island'); g.move(isl, 'hand');
+  const ri = g.castable(r, 'retrace');
+  check('retrace: castable from the graveyard with a land to discard', !!ri, ri);
+  if (ri) { const hand = g.you.hand.length; g.cast(r, ri); g.flush(); check('retrace discards the land, draws two, and the card goes back to the graveyard', isl.zone === 'graveyard' && g.you.hand.length === hand - 1 + 2 && r.zone === 'graveyard', [isl.zone, g.you.hand.length - hand, r.zone]); }
+  for (const o of g.bf) o.tapped = false; g.dirty();
+  const j = tb.put('Test Jumper', 'graveyard');
+  const ji = g.castable(j, 'jumpstart');
+  check('jump-start: castable from the graveyard by discarding a card', !!ji);
+  if (ji) { g.cast(j, ji); g.flush(); check('jump-start: exiled afterwards', j.zone === 'exile', j.zone); }
+  for (const o of g.bf) o.tapped = false; g.dirty();
+  const rb = tb.put('Test Rebound', 'hand');
+  const rbi = g.castable(rb, 'hand');
+  g.cast(rb, rbi); g.flush();
+  check('rebound: cast from hand, it is exiled and waits for the next upkeep', rb.zone === 'exile' && (g.atUpkeep || []).length > 0, rb.zone);
+  // Landwalk and fear, on a four-player table.
+  const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [a, d] = t.games;
+  const putIn = (gg, name) => { const o = gg.you.library.find(x => x.def.name === name); gg.move(o, 'battlefield'); o.sick = false; gg.flush(); return o; };
+  const walker = putIn(a, 'Test Bog Lurker'), wraith = putIn(a, 'Test Wraith'), ox = putIn(d, 'Test Ox');
+  check('swampwalk: blockable while the defender has no Swamp', t.canBlock(d, ox, a, walker));
+  putIn(d, 'Swamp');
+  check('swampwalk: unblockable once the defender controls a Swamp', !t.canBlock(d, ox, a, walker));
+  check('fear: a green creature cannot block it', !t.canBlock(d, ox, a, wraith));
+}
+
+{
+  // Emblems belong to a player, not the battlefield.
+  const E = require('../engine2/sim/effects');
+  const tb = table(synth), g = tb.g;
+  const before = g.bf.length;
+  E.run(g, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Emblem', types: 'Emblem', abilities_text: 'At the beginning of your upkeep, this emblem deals 1 damage to you.' }, target: { who: 'you' } }], { src: { def: { name: 'Test Walker' } } });
+  check('an emblem goes to the player, not onto the battlefield', g.bf.length === before && (g.emblems || []).length === 1, [g.bf.length - before, (g.emblems || []).length]);
+}
+
+console.log('additional costs, spree, speed, mana abilities with extra costs');
+{
+  const kw = (name, param) => ({ name, param: param == null ? null : String(param) });
+  const destroyArt = { op: 'destroy', target: { who: 'any', object: { types: ['artifact'] }, n_targets: 1 }, text: '+ {1} — Destroy target artifact.' };
+  const drawOne = { op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: '+ {2} — Draw a card.' };
+  const raid = card('Test Raid', { mana_cost: '{W}', types: T(['Sorcery']), colors: ['W'], keywords: [kw('Spree')], costs: { additional: [{ kind: 'other', text: 'Spree (Choose one or more additional costs.)' }], alternative: [] },
+    abilities: [{ kind: 'static', effects: [{ op: 'modal', modes: { choose: 2, options: [[destroyArt], [drawOne]] } }], text: 'Spree' }] });
+  const migrate = card('Test Migration', { mana_cost: '{1}{G}', types: T(['Sorcery']), colors: ['G'], costs: { additional: [{ kind: 'other', text: 'reveal a Dinosaur card from your hand or pay {1}' }], alternative: [] },
+    abilities: [{ kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Draw a card.' }] });
+  const dino = card('Test Dino', { mana_cost: '{5}{G}', types: T(['Creature'], ['Dinosaur']), colors: ['G'], pt: { power: '6', toughness: '6' } });
+  const blood = card('Test Blood', { mana_cost: '{1}{B}', types: T(['Sorcery']), colors: ['B'], costs: { additional: [{ kind: 'tap_untapped', n: 1, what: { types: ['creature'], sub: ['Vampire'], controller: 'you', tapped: false }, text: 'tap an untapped Vampire you control' }], alternative: [] },
+    abilities: [{ kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Draw a card.' }] });
+  const vamp = card('Test Vampire', { mana_cost: '{B}', types: T(['Creature'], ['Vampire']), colors: ['B'], pt: { power: '1', toughness: '1' } });
+  const kin = card('Test Steam-Kin', { mana_cost: '{1}{R}', types: T(['Creature'], ['Elemental']), colors: ['R'], pt: { power: '1', toughness: '1' }, abilities: [
+    { kind: 'mana', cost: { remove_counter: 'three +1/+1 counters' }, effects: [{ op: 'add_mana', mana: '{R}{R}{R}' }], text: 'Remove three +1/+1 counters from this creature: Add {R}{R}{R}.' }] });
+  const sentinel = card('Test Sentinel', { mana_cost: '{G}', types: T(['Creature'], ['Elf']), colors: ['G'], pt: { power: '1', toughness: '2' }, abilities: [
+    { kind: 'mana', cost: { tap: true, other: 'Tap an untapped creature you control' }, effects: [{ op: 'add_mana', mana: 'one mana of any color' }], text: '{T}, Tap an untapped creature you control: Add one mana of any color.' }] });
+  const racer = card('Test Racer', { mana_cost: '{2}{R}', types: T(['Creature'], ['Goblin']), colors: ['R'], pt: { power: '2', toughness: '2' }, keywords: [kw('Start your engines!'), kw('Max speed')], abilities: [
+    { kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'R', n: { kind: 'fixed', value: 3 }, condition: { text: 'Max speed' } }], text: 'Max speed — {T}: Add {R}{R}{R}.' }] });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([raid, migrate, dino, blood, vamp, kin, sentinel, racer, card('Test Ox', { mana_cost: '{G}', types: T(['Creature'], ['Ox']), pt: { power: '1', toughness: '1' } }),
+    card('Test Relic', { mana_cost: '{3}', types: T(['Artifact']) }),
+    Object.assign(card('Test Prism', { types: T(['Land']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'one mana of any color' }], text: '{T}: Add one mana of any color.' }] }), { qty: 4 })]) });
+  const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const { Table } = require('../engine2/sim/table');
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g, h] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  const put = (gg, name, zone) => { const o = gg.you.library.find(x => x.def.name === name); gg.move(o, zone || 'battlefield'); o.sick = false; gg.flush(); return o; };
+  const untapAll = () => { for (const o of g.bf) o.tapped = false; g.dirty(); };
+  put(g, 'Test Prism'); put(g, 'Test Prism'); put(g, 'Test Prism');
+  put(h, 'Test Relic');
+  const r = put(g, 'Test Raid', 'hand');
+  const ri = g.castable(r, 'hand');
+  check('spree: with {W}+2 spare it buys the mode worth paying for', !!ri && ri.spree && ri.spree.picks.length >= 1 && ri.cost.generic >= 1, ri && ri.spree);
+  const mig = put(g, 'Test Migration', 'hand');
+  const mi = g.castable(mig, 'hand');
+  check('reveal a Dinosaur or pay {1}: with no Dinosaur in hand it costs {1} more', !!mi && mi.cost.generic === 2, mi && mi.cost);
+  put(g, 'Test Dino', 'hand');
+  const mi2 = g.castable(mig, 'hand');
+  check('…and its printed cost with one to reveal', !!mi2 && mi2.cost.generic === 1, mi2 && mi2.cost);
+  const bl = put(g, 'Test Blood', 'hand');
+  check('tap an untapped Vampire: not castable without one', g.castable(bl, 'hand') === null);
+  const v = put(g, 'Test Vampire');
+  const bi = g.castable(bl, 'hand');
+  check('…castable with one', !!bi);
+  if (bi) { g.cast(bl, bi); g.flush(); check('…and the Vampire is tapped to cast it', v.tapped === true); }
+  untapAll();
+  const k = put(g, 'Test Steam-Kin');
+  const before = g.available();
+  k.counters = { '+1/+1': 3 }; g.dirty();
+  check('remove three +1/+1 counters: {R}{R}{R} counts as mana', g.available() === before + 3, [before, g.available()]);
+  const sen = put(g, 'Test Sentinel');
+  const ox = put(g, 'Test Ox');
+  check('a mana ability that taps another untapped creature is used', g.sources().some(s => s.obj === sen));
+  const plan7 = g.planPay(parseCost('{7}'), null);
+  g.pay(plan7);
+  check('paying with them removes the counters and taps the helper', (k.counters['+1/+1'] || 0) === 0 && (ox.tapped || v.tapped) && sen.tapped && !k.tapped, [JSON.stringify(k.counters), ox.tapped, v.tapped, k.tapped]);
+  // Speed: starts at 1, rises once a turn when an opponent loses life on your turn, max 4.
+  untapAll();
+  const rc = put(g, 'Test Racer');
+  check('start your engines! sets speed 1', g.speed === 1);
+  t.active = g;
+  for (let i = 2; i <= 6; i++) { g.turnKey = 'y' + i; g.damageOpp(g.opps[0], 1, { damage: true, src: rc }); g.damageOpp(g.opps[0], 1, { damage: true, src: rc }); }
+  check('speed rises once a turn and stops at 4', g.speed === 4, g.speed);
+  g.dirty();
+  check('a max speed mana ability works at speed 4', g.sources().some(s => s.obj === rc && s.units.length === 3), g.sources().filter(s => s.obj === rc).map(s => s.units));
+}
+
+console.log('mutate, cascade, day and night, inherited abilities');
+{
+  const kw = (name, param) => ({ name, param: param == null ? null : String(param) });
+  const { Table } = require('../engine2/sim/table');
+  const draw1 = { kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Draw a card.' };
+  const mut = card('Test Mutant', { mana_cost: '{3}{G}', types: T(['Creature'], ['Beast']), colors: ['G'], pt: { power: '5', toughness: '5' }, keywords: [kw('Mutate', '{1}{G}')],
+    costs: { additional: [], alternative: [{ name: 'mutate', cost: '{1}{G}', text: 'Mutate {1}{G}' }] },
+    abilities: [{ kind: 'triggered', trigger: { event: 'transforms', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Whenever this creature mutates, draw a card.' }] });
+  const base = card('Test Pup', { mana_cost: '{G}', types: T(['Creature'], ['Dog']), colors: ['G'], pt: { power: '1', toughness: '1' }, keywords: [kw('Vigilance')] });
+  const human = card('Test Farmer', { mana_cost: '{G}', types: T(['Creature'], ['Human']), colors: ['G'], pt: { power: '1', toughness: '1' } });
+  const casc = card('Test Cascader', { mana_cost: '{4}{G}', types: T(['Creature'], ['Elemental']), colors: ['G'], pt: { power: '4', toughness: '4' }, keywords: [kw('Cascade')] });
+  const cheap = card('Test Cantrip', { mana_cost: '{1}{G}', types: T(['Sorcery']), colors: ['G'], abilities: [draw1] });
+  const wolf = { name: 'Test Wolfling', qty: 1, row: {}, ir: { layout: 'transform', roles: [], provides: [], faces: [
+    face({ face_name: 'Test Wolfling', mana_cost: '{1}{G}', types: T(['Creature'], ['Human', 'Werewolf']), colors: ['G'], pt: { power: '2', toughness: '2' }, keywords: [kw('Daybound')] }),
+    face({ face_name: 'Test Nightwolf', types: T(['Creature'], ['Werewolf']), colors: ['G'], pt: { power: '4', toughness: '4' }, keywords: [kw('Nightbound')] })] } };
+  const elfA = card('Test Elf Mystic', { mana_cost: '{1}{G}', types: T(['Creature'], ['Elf']), colors: ['G'], pt: { power: '1', toughness: '1' }, abilities: [
+    { kind: 'activated', cost: { mana: '{1}' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: '{1}: Draw a card.' }] });
+  const king = card('Test Elf King', { mana_cost: '{2}{G}', types: T(['Creature'], ['Elf']), colors: ['G'], pt: { power: '3', toughness: '3' }, abilities: [
+    { kind: 'static', effects: [{ op: 'grant_ability', text: 'Test Elf King has all activated abilities of all Elf cards in your graveyard.' }], text: 'Test Elf King has all activated abilities of all Elf cards in your graveyard.' }] });
+  const forest = Object.assign(card('Forest', { types: T(['Land'], ['Forest'], ['Basic']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'G' }], text: '{T}: Add {G}.' }] }), { qty: 8 });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([mut, base, human, casc, cheap, wolf, elfA, king, forest]) });
+  const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g, h] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = g;
+  const put = (gg, name, zone) => { const o = gg.you.library.find(x => x.def.name === name); gg.move(o, zone || 'battlefield'); o.sick = false; gg.flush(); return o; };
+  for (let i = 0; i < 5; i++) put(g, 'Forest');
+  const fm = put(g, 'Test Farmer');
+  const m = put(g, 'Test Mutant', 'hand');
+  check('mutate: no non-Human creature, no mutate cast', g.castable(m, 'mutate') === null);
+  const pup = put(g, 'Test Pup');
+  const mi = g.castable(m, 'mutate');
+  check('mutate: castable for its mutate cost onto a non-Human', !!mi && mi.cost.generic + mi.cost.pips.length === 2, mi && mi.cost);
+  const hand0 = g.you.hand.length;
+  g.cast(m, mi); t.resolveStack ? t.resolveStack() : null; g.flush();
+  while (t.stack && t.stack.length) { const it = t.stack.pop(); it.resolve(); g.flush(); }
+  check('mutate: one permanent, the bigger card on top, abilities of both', pup.zone === 'battlefield' && m.zone === 'merged' && g.chars(pup).power === 5 && g.hasKw(pup, 'vigilance'), [m.zone, g.chars(pup).power]);
+  check('"whenever this creature mutates" fires', g.you.hand.length === hand0 - 1 + 1, [hand0, g.you.hand.length]);
+  g.move(pup, 'graveyard'); g.flush();
+  check('when it leaves, both cards go to the graveyard, each its own card again', pup.zone === 'graveyard' && m.zone === 'graveyard' && pup.def.name === 'Test Pup', [pup.zone, m.zone, pup.def.name]);
+  check('the Human was never a mutate target', fm.zone === 'battlefield');
+  // Cascade: the first nonland card with lesser mana value is cast free; the rest go to the bottom.
+  for (const o of g.bf) o.tapped = false; g.dirty();
+  const cs = put(g, 'Test Cascader', 'hand');
+  const tip = g.you.library.find(x => x.def.name === 'Test Cantrip');
+  const lib = g.you.library; lib.splice(lib.indexOf(tip), 1); const fx = lib.find(x => x.def.name === 'Forest'); lib.splice(lib.indexOf(fx), 1); lib.unshift(fx, tip);
+  const ci = g.castable(cs, 'hand');
+  g.cast(cs, ci); g.flush();
+  while (t.stack && t.stack.length) { const it = t.stack.pop(); it.resolve(); g.flush(); }
+  check('cascade: exiles past the land, casts the cheaper spell for free', tip.zone === 'graveyard' && fx.zone === 'library' && g.you.library[g.you.library.length - 1] === fx, [tip.zone, fx.zone]);
+  // Day and night.
+  const w = put(g, 'Test Wolfling');
+  check('a daybound permanent makes it day', t.dayNight === 'day');
+  g.you.spellsThisTurn = 0; t.dayNightStep(g);
+  check('a turn with no spells makes it night, and daybound transforms', t.dayNight === 'night' && w.def.name === 'Test Nightwolf' && g.chars(w).power === 4, [t.dayNight, w.def.name]);
+  g.you.spellsThisTurn = 2; t.dayNightStep(g);
+  check('two spells in a turn make it day again', t.dayNight === 'day' && w.def.name === 'Test Wolfling');
+  // Inherited activated abilities.
+  const k = put(g, 'Test Elf King');
+  check('no Elf in the graveyard, no borrowed abilities', g.grantedAbilities(k).length === 0);
+  put(g, 'Test Elf Mystic', 'graveyard');
+  check('an Elf card in the graveyard lends its activated ability', g.grantedAbilities(k).some(r => /draw a card/i.test(r.a.text)));
+}
+
+console.log('kicker, offspring, buyback, goad, milled this way');
+{
+  const { Table } = require('../engine2/sim/table');
+  const E = require('../engine2/sim/effects');
+  const F = require('../engine2/sim/filter');
+  const kick = card('Test Kicked Bolt', { mana_cost: '{U}', types: T(['Instant']), colors: ['U'], costs: { additional: [{ kind: 'kicker', text: 'Kicker {2}' }], alternative: [] },
+    abilities: [{ kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, condition: { text: 'if this spell was kicked' } }], text: 'If this spell was kicked, draw a card.' }] });
+  const off = card('Test Offspring', { mana_cost: '{1}{U}', types: T(['Creature'], ['Lizard']), colors: ['U'], pt: { power: '3', toughness: '2' }, costs: { additional: [{ kind: 'kicker', text: 'Offspring {1}' }], alternative: [] },
+    abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you', condition: { text: 'If you paid the offspring cost' } },
+      effects: [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Test Offspring', types: 'Creature — Lizard', pt: '1/1', abilities_text: 'Token copy of this creature.' }, target: { who: 'you' } }], text: 'Offspring {1}' }] });
+  const buy = card('Test Buyback', { mana_cost: '{U}', types: T(['Instant']), colors: ['U'], costs: { additional: [{ kind: 'other', text: 'Buyback {3}' }], alternative: [] },
+    abilities: [{ kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Draw a card.' }] });
+  const prism = Object.assign(card('Test Prism', { types: T(['Land']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'one mana of any color' }], text: '{T}: Add one mana of any color.' }] }), { qty: 6 });
+  const bird = card('Test Ox', { mana_cost: '{G}', types: T(['Creature'], ['Ox']), pt: { power: '2', toughness: '2' } });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([kick, off, buy, prism, bird]) });
+  const seats = [0, 1, 2].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g, h, k] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = g;
+  const put = (gg, name, zone) => { const o = gg.you.library.find(x => x.def.name === name); gg.move(o, zone || 'battlefield'); o.sick = false; gg.flush(); return o; };
+  const drain = () => { while (t.stack && t.stack.length) { const it = t.stack.pop(); it.resolve(); g.flush(); } };
+  const untap = () => { for (const o of g.bf) o.tapped = false; g.dirty(); };
+  put(g, 'Test Prism');
+  const kb = put(g, 'Test Kicked Bolt', 'hand');
+  check('kicker: with one mana it is cast unkicked', (g.castable(kb, 'hand') || {}).kicks === 0);
+  put(g, 'Test Prism'); put(g, 'Test Prism');
+  const ki = g.castable(kb, 'hand');
+  check('kicker: with three it is kicked', ki && ki.kicks === 1 && ki.cost.generic === 2, ki && ki.cost);
+  const hand = g.you.hand.length; g.cast(kb, ki); g.flush(); drain();
+  check('"if this spell was kicked" reads the kick', g.you.hand.length === hand - 1 + 1, [hand, g.you.hand.length]);
+  untap();
+  const os = put(g, 'Test Offspring', 'hand'); g.cast(os, g.castable(os, 'hand')); g.flush(); drain();
+  const kids = g.bf.filter(o => o.isToken && o.def.name === 'Test Offspring');
+  check('offspring paid: a 1/1 token copy', kids.length === 1 && g.chars(kids[0]).power === 1, kids.map(o => g.chars(o).power));
+  untap(); put(g, 'Test Prism');
+  const bb = put(g, 'Test Buyback', 'hand'); const bi = g.castable(bb, 'hand');
+  check('buyback paid when the mana allows', bi && bi.buyback === true && bi.cost.generic === 3, bi && bi.cost);
+  g.cast(bb, bi); g.flush(); drain();
+  check('…and the spell returns to hand', bb.zone === 'hand', bb.zone);
+  // Goad: h's creature must attack, and not the player who goaded it.
+  const ox = put(h, 'Test Ox');
+  h.goad(ox, g, true);
+  t.active = h;
+  const atk = h.forceGoaded([]);
+  check('goad: the goaded creature is made to attack', atk.includes(ox));
+  check('…a player other than the goader', h.attackPlan.get(ox) && h.attackPlan.get(ox).game === k, h.attackPlan.get(ox) && h.attackPlan.get(ox).game.name);
+  // Milled this way.
+  const mk = n => ({ def: { types: new Set(n), colors: [], isLand: n.includes('land') } });
+  const c1 = F.condition(g, { text: 'If two cards that share all their card types were milled this way' }, { milled: [mk(['creature']), mk(['instant']), mk(['creature'])] });
+  const c2 = F.condition(g, { text: 'If two cards that share all their card types were milled this way' }, { milled: [mk(['creature']), mk(['artifact', 'creature'])] });
+  check('"two cards that share all their card types were milled this way"', c1 === true && c2 === false, [c1, c2]);
 }
 
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);

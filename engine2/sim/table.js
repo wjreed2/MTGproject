@@ -172,7 +172,7 @@ class Table {
     for (const v of this.games) {
       if (v === from || v.eliminated) continue;
       const opp = v.opps.find(p => p.game === from);
-      v.emit(name, Object.assign({}, evt, { controller: 'opp', opp, fwd: true, index: name === 'cast_spell' ? from.you.spellsThisTurn : evt.index }));
+      v.emit(name, Object.assign({}, evt, { controller: 'opp', opp, victim: evt.opp && evt.opp.game ? evt.opp.game : evt.victim, fwd: true, index: name === 'cast_spell' ? from.you.spellsThisTurn : evt.index }));
     }
   }
   /** After something crossed seats: everyone checks state-based actions and resolves what triggered. */
@@ -344,6 +344,9 @@ class Table {
     return false;
   }
   /** Counter a spell on the stack. Returns false if it cannot be countered. */
+  /** A player discarded this turn ("if an opponent discarded a card this turn"). */
+  markDiscard(g) { const k = this.round + ':' + (this.active ? this.active.seat : -1); if (this.discardKey !== k) { this.discardKey = k; this.discarders = new Set(); } this.discarders.add(g.seat); }
+  discardedThisTurn(g, other) { const k = this.round + ':' + (this.active ? this.active.seat : -1); return this.discardKey === k && [...this.discarders].some(s => !other || s !== g.seat); }
   counter(item, by) {
     const i = this.stack.indexOf(item);
     if (i < 0 || item.kind !== 'spell') return false;
@@ -351,6 +354,7 @@ class Table {
     if (this.uncounterable(item)) { by.note(`    ${obj.def.name} can't be countered`); return false; }
     this.stack.splice(i, 1);
     g.note(`    ${obj.def.name} is countered`);
+    if (by) by._emit('countered_spell', { obj, controller: 'you' });
     if (item.copy) return true;                                   // a copy just ceases to exist
     if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
     g.move(obj, obj.isCommander ? 'command' : 'graveyard');
@@ -358,6 +362,32 @@ class Table {
   }
 
   // ── combat ─────────────────────────────────────────────────────────────────
+  /**
+   * Day and night: once a daybound permanent appears it is day. As a turn begins, day becomes night if
+   * the previous turn's player cast no spells that turn, and night becomes day if they cast two or more.
+   * Daybound permanents are their front faces by day, nightbound ones their back faces by night.
+   */
+  dayNightStep(prev) {
+    // Spells cast last turn, by anyone ("if no spells were cast last turn"): nobody's count is reset yet.
+    if (prev) this.lastTurnSpells = this.games.reduce((n, g) => n + (g.eliminated ? 0 : g.you.spellsThisTurn || 0), 0);
+    // Goad "until your next turn" ends as the goading player's turn begins.
+    if (!this.dayNight || !prev) return;
+    const n = prev.you.spellsThisTurn || 0;
+    if (this.dayNight === 'day' && n === 0) this.setDayNight('night');
+    else if (this.dayNight === 'night' && n >= 2) this.setDayNight('day');
+  }
+  setDayNight(x) {
+    if (this.dayNight === x) return;
+    const was = this.dayNight;
+    this.dayNight = x;
+    this.note(`  it becomes ${x}`);
+    if (was) for (const g of this.games) if (!g.eliminated) { g.emit('daynight', { to: x }); g.flush(); }
+    for (const g of this.games) for (const o of g.bf.slice()) {
+      const kw = o.def.keywords;
+      if (x === 'night' && kw.has('daybound') && o.def.backDef && !o.frontDef) g.transform(o);
+      else if (x === 'day' && kw.has('nightbound') && o.frontDef) g.transform(o);
+    }
+  }
   canBlock(dg, blocker, ag, attacker) {
     if (blocker.tapped || !dg.isCreature(blocker) || blocker.zone !== 'battlefield') return false;
     if (blocker.def.mv % 2 === 0 && this.locked(dg, 'no_even_block')) return false;
@@ -370,6 +400,13 @@ class Table {
     if (/can'?t block\b/i.test(blocker.def.text || '') && !/can'?t block (creatures|more)/i.test(blocker.def.text || '')) return false;
     if (/can'?t be blocked\.?(\n|$)/i.test(attacker.def.text || '')) return false;
     if (a.has('flying') && !b.has('flying') && !b.has('reach')) return false;
+    // Landwalk (islandwalk, desertwalk…), fear, intimidate, skulk, shadow.
+    for (const k of a) { const lw = /^([a-z]+)walk$/.exec(k); if (lw && lw[1] !== 'plane' && dg.bf.some(o => o.def.isLand && (lw[1] === 'land' || o.def.subLc.includes(lw[1])))) return false; }
+    const bc = blocker.def.colors || [], isArt = blocker.def.types.has('artifact');
+    if (a.has('fear') && !isArt && !bc.includes('B')) return false;
+    if (a.has('intimidate') && !isArt && !bc.some(x => (attacker.def.colors || []).includes(x))) return false;
+    if (a.has('skulk') && dg.chars(blocker).power > ag.chars(attacker).power) return false;
+    if (a.has('shadow') !== b.has('shadow')) return false;
     return true;
   }
   /** Ask each defending player how they block. Returns Map(attacker → [blockers]). */
@@ -448,6 +485,8 @@ class Table {
       for (const g of this.games) {
         if (this.over) break;
         if (g.eliminated) continue;
+        this.dayNightStep(this.active);
+        for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura) o.goad = null;
         this.active = g;
         g.you.protected = false;                                 // "protection from everything until your next turn" ends here
         for (const v of this.games) {

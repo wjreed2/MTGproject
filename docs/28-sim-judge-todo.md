@@ -493,3 +493,181 @@ Still weak: Wilhelt (about 12%).
   - Divine Reckoning: every seat keeps its best creature (the commander first), the rest are destroyed.
   - Tokens made "tapped and attacking" attack the player their maker is attacking (one each for "for each
     opponent"); the wording is also read off the token's own text.
+
+## Tenth round: unread card text, six more decks, a stored worklist (2026-12-06)
+
+### Six more decks (49 in the pool)
+
+Will's Thranduil, the Elvenking list (production, read-only; not committed) and five EDHREC average decks
+picked for mechanics the pool lacked: Tovolar (day/night werewolves), Satya (energy), Otrimi (mutate),
+Tom Bombadil (Sagas), Maelstrom Wanderer (cascade). Of their nonbasic cards, 35–60% were already in the pool
+(Tovolar 35%, Satya 41%, Otrimi 46%, Tom Bombadil 56%, Maelstrom 60%; Thranduil 39 of 80 new); 258 distinct
+cards were new. One card had no semantics and was extracted locally (Marwyn, the Preserver, run
+`sim-newdecks-1206`). Not pushed to production semantics.
+
+### The worklist: `sim_unread_effects`
+
+Everything the engine skips is now stored, one row per card and normalised reason, so the list can be worked
+down instead of re-measured each time.
+
+- `Game#skip(name, reason)` counts every call; `Game#unread()` returns `{ rows: [{ name, oracle_id, reason,
+  count }], exercised: [{ name, oracle_id }] }` for a seat at the end of a game. `exercised` is every card that
+  had the chance to run its text: cast, entered the battlefield, or one of its abilities resolved.
+  `simulatePod()` merges both as `result.unread`. Caps that bite are recorded the same way (below), and so are
+  cards with no semantics in a snapshot.
+- `lib/sim-unread.js`: `ensureSimUnreadTable(db)` (additive `CREATE TABLE IF NOT EXISTS`, also run at server
+  boot), `upsertUnread(db, rows, { source: 'batch'|'playtest', engineVersion })`, `listOpen(db, { limit })`,
+  `counts(db)`, `setStatus(db, keys, status, note)` and `fixedCandidates(openRows, seenKeys, exercised, min)`.
+  The key is sha1 of the lower-cased card name and the normalised reason (case, spacing, dashes, quotes and a
+  trailing full stop do not matter); the oracle id is stored beside it. No user ids, no deck contents.
+- The live playtest calls, at the end of each game, for each seat:
+  `await upsertUnread(db, game.unread().rows.map(r => ({ ...r, games: 1 })), { source: 'playtest', engineVersion })`.
+  Seeing a `fixed` row again reopens it; `wontfix` rows stay closed.
+- `node scripts/sim-unread-report.js --dir <snapshots> [--pods 100] [--seed 1] [--min-games 5]` plays pods,
+  upserts, marks rows fixed and prints the top of the open list. A row is marked fixed only when its card was
+  exercised in at least `--min-games` games of that run and the reason did not recur once; a card that was
+  never drawn proves nothing. Kernel-wide rows (`(kernel)`) are never auto-closed. Local DB unless
+  `--allow-remote-db`.
+
+### What is read now that was skipped
+
+Kernel checks cover each new mechanic (`scripts/sim-kernel-test.js`, 264 → 319 checks).
+
+- Keywords: retrace, jump-start, rebound, myriad, devour, boast, hideaway, changeling (every creature type),
+  soulbond, improvise, landwalk / fear / intimidate / skulk / shadow when blocking, start your engines! and
+  max speed, spree, cascade (also "Cascade, cascade" and Averna's land), mutate (merge, "whenever this creature
+  mutates", all cards leave together, commander tax when cast from the command zone), daybound / nightbound
+  with day and night on the table, buyback, goad (attacks each combat, not the goader; Rendmaw's Birds; the
+  Impetus Auras on an opponent's creature), offspring (a 1/1 token copy) and kicker.
+- **Kicker was never paid**: it sat in the moot list and every "if it was kicked" read false. It is now paid
+  when the spare mana allows it.
+- Additional costs: "reveal a <kind> card from your hand [or pay {N}]" (Thunderherd Migration, Titan's
+  Presence and its revealed-power cap), "tap an untapped <kind> you control" (New Blood).
+- Mana abilities that remove counters (Runaway Steam-Kin, Tendo Ice Bridge, Ramos) or tap other untapped
+  permanents (Jaspera Sentinel, The Cabbage Merchant).
+- Clones: "enter as a copy of" a permanent an opponent controls or any on the battlefield (Masterwork of
+  Ingenuity), Imposter Mech's Vehicle copy, "create a tapped and attacking token that's a copy of" (Satya,
+  with its pay-energy-or-sacrifice).
+- "Has all activated abilities of all Elf cards in your graveyard" (Thranduil, Mirran Safehouse).
+- Emblems belong to a player (a Chandra emblem had been a token on each opponent's battlefield).
+- Shock lands: "If you don't, it enters tapped" is read with the sentence before it (they were always tapped).
+- About sixty condition / quantity / filter phrasings: first or second spell, discarded this turn, Treasure
+  mana spent, dealt damage this way, attacked alone or for the first time, cards in graveyard, milled this way
+  (two sharing a type or a colour), N or more Wolves and/or Werewolves, lore counters among Sagas, no spells
+  last turn, Selvala's greatest power, "attacks you or a planeswalker you control", Aclazotz's "each opponent
+  who can't", Voice of Many, Moraug's attacks this turn, and others.
+
+Bugs found on the way: Marauding Raptor's damage hit an opponent's creature; Urban Burgeoning untapped itself;
+**three pool cards were art-series rows** in the snapshots (Yuriko's Clearwater Pathway and Sea Gate
+Restoration, Edgar's Bloodline Keeper), so Yuriko never played that land — `sim-snapshot-deck.js` now prefers
+a real card over art, token and emblem rows with the same name. Back faces now carry their own face name.
+
+### Simplifications replaced
+
+- Darksteel Monolith: the free cast goes to the best colourless spell in hand (most mana saved, one the pilot
+  would cast), not the first of mana value 3+.
+- Divine Reckoning: each seat's own pilot chooses what it keeps (`chooseKeep`): an indestructible creature
+  survives anyway, so the choice goes to the best of the rest; commander and engines count above raw size.
+- Fact or Fiction: the opponent splits the five cards into the piles that make the better pile as poor as
+  possible (all 32 splits tried, valued with the caster's own card values); the caster takes the better pile.
+- Caps: every cap that bites is now recorded as unread instead of passing silently — the permanent cap when a
+  token is not made, mana from one source (60), repeat (200), spell copies (now 40, was a hard-coded 20 for
+  counted copies), and the token / counter / proliferate / damage multipliers (64 / 64 / 8 / 64). The caps stay:
+  each is far above what a game can use except Scute Swarm, which reaches the token-copy cap (64 triggering
+  copies) and the 300-permanent cap (28 of 1,200 measured games over the whole pool); by then it has already won or the board
+  is decided, and raising them only makes those games slow. MAX_TRIGGERS (20,000) and MAX_TRIGGERS_PER_FLUSH
+  are loop guards and are recorded as `(kernel)` rows when hit (none in the measured runs).
+- Sweep of "simplif / approximat / TODO / for now" in `engine2/sim`: what is left is the chosen creature type
+  (the deck's own tribe, justified: the deck is built for it) and the conditional enters-tapped fallback for
+  wordings not yet read (recorded as unread when used).
+
+### Measured
+
+- **Skipped text** (the 43 original decks with face stats, 400 games, seed 17): 341 cards / 389 card×reason
+  pairs / 157.5 skip calls a game before this round, **227 / 258 / 60.0 after**; 126 cards gone, 12 new. The
+  new ones are not regressions: back faces now named for themselves (Temple of the Dead, Jurassic Park), caps
+  now recorded (Helga's mana, a Soldier token), Thieving Skydiver's "mana value X or less" (seen now that kicker
+  is paid), and a few one-game rarities.
+- **`sim_unread_effects`** (local, 49 decks, 150 pods = 600 games, seed 17, each run on a newer commit):
+
+  | run | engine | card×reason rows seen | cards | open after | marked fixed (run / total) |
+  |---|---|---|---|---|---|
+  | 1 | 6614ad8 | 429 | 380 | 429 | — |
+  | 2 | 5f9c5d6 | 419 | 350 | 433 | 46 / 46 |
+  | 3 | aef3cdf | 424 | 354 | 443 | 32 / 77 |
+  | 4 | e4c11d9 | 417 | 348 | 439 (365 cards) | 7 / 84 |
+
+  "Open" grows across runs because cards drawn for the first time add rows; the fixed column is the work done.
+- **New decks** (240 games each, before → after the round's fixes): Maelstrom Wanderer 15.0% → 40.8% (cascade
+  now read), Tovolar 10.8% → 15.8%, Thranduil 6.3% → 7.9%, Otrimi 8.3% → 8.3% (mutate read; the deck's plan is
+  slow), Satya 12.5%, Tom Bombadil 10.0%. Crash sweeps: 0 throws on both pools throughout.
+- **Wilhelt** (7.0% over 400 games, out first in 43% of games against 25% expected): not an engine bug. Its
+  end-step sacrifice-and-draw fires and draws (240 of 583 triggers sacrificed a Zombie); decayed Zombies,
+  Endless Ranks (now read) and the commander's tokens all work. It is a list of 2/2s that attacks out and
+  dies to the first sweeper or blocker wall — a pilot-defence and list problem. Its remaining unread cards
+  (Zombie Master's regenerate grant, Zul Ashur, Empty the Laboratory, Distant Melody, Farmer Cotton's X) are
+  each rare in its games.
+- **Pilot A/B** — sacrifice choice by value (`sacval`: counters worth 2 each, decayed creatures −3), 6 shards ×
+  40 pods = 1,920 games: with 961 wins, without 959. Neutral; kept for the sounder choice.
+- **Speed** (200 pods = 800 games on the 43 decks, two alternating pairs against b2bb5fd): 13.82 / 13.31
+  games/s before, 12.08 / 13.29 after — between 0% and 12% slower, about 6% on average. Game length is
+  unchanged (median 10.1 rounds); the cost is spread over reading more text (`_chars`, state checks, casting),
+  with no single hotspot.
+
+### Judge rounds 12 and 13
+
+24 games each, sonnet, new seeds (1206 on 5179010, 1207 on aef3cdf), compared with round 11. Different pods
+each round, so these are not paired.
+
+| per 100 turns | r11 | r12 | r13 |
+|---|---|---|---|
+| mean turn score | 8.38 | 7.53 | 7.68 |
+| all misplays | 50.2 | 30.2 | 29.3 |
+| engine_suspect | 10.5 | 0.0 | 0.7 |
+| unspent_mana | 2.4 | 12.3 | 10.0 |
+| should_have_cast | 5.4 | 5.2 | 6.3 |
+| bad_attack | 2.1 | 3.3 | 3.4 |
+| sequencing | 6.7 | 1.1 | 1.1 |
+
+Read honestly: misplay notes fell by about 40% and engine suspicions nearly vanished, but the mean score
+fell too, so the judge scored more harshly per note in 12 and 13 — the two are not on the same scale. The
+largest category is now unspent mana (holding instants, a turn with nothing cast); many samples are
+judgement calls (instants kept up, bounce lands entering tapped).
+
+Round 12 found the art-series snapshot rows (Yuriko never playing Clearwater Pathway) — fixed. Round 13's
+engine suspicion ("cast for 4 with only 2 lands") was real: IR that writes `{B}{R}` with `n = 2` was read as
+two repeats, so Shadowblood Ridge, Orzhov Signet and Selesnya Sanctuary made four mana. Fixed in
+`parseProduced` (e4c11d9), with a kernel check.
+
+### Still unread, and why (top of the open list after run 4)
+
+- **Morph / megamorph** (Gudul Lurker, Birchlore Rangers, Grim Haruspex): face-down casting is a whole
+  subsystem (face-down 2/2s, turning up, hidden identity); they are cast face up for now.
+- **Eternalize** (Fanatic of Rhonas), **foretell** (Dream Devourer), **prowl** (Hunting Velociraptor),
+  **venture** (Kick in the Door), **doctor's companion** (Barbara Wright): one card each in the pool.
+- **Enchant player** (Curse of Opulence): Auras attach to permanents only.
+- **"Creatures are Forest lands"** (Ashaya): type-changing that would make creatures tap for mana; one card.
+- **Prevention and colour choice** (Fog Bank, Flickering Ward), **Gev's enter-with-counters for each…**,
+  **Destiny Spinner** animating lands, **The Reaver Cleaver** granted trigger, **Birgi** boasting twice,
+  **Rishkar's Expertise** free cast, **Theater of Horrors** condition, **Mortuary Mire**, **Pox** (thirds),
+  **Rith** (excess damage), **Ivy**, **Apothecary White** (tap X Foods), **Temple of the Dead** activation
+  limits.
+- **Caps**: Scute Swarm (above).
+- **Foraging Wickermaw**: "{1}: add one mana of any colour" with no tap — a filter that nets no mana, so
+  unused on purpose.
+
+### IR to re-extract
+
+- Shadowblood Ridge, Orzhov Signet, Selesnya Sanctuary: `add_mana` `{B}{R}` with `n = 2` (now read as one
+  pair; the IR should say `n = 1`).
+- Thieving Skydiver: "mana value X or less" with X from kicker, not bound in the filter.
+- Dance of the Manse and HELIOS One: "mana value X" filters left unbound.
+- Tovolar: the transform effect names only itself, not "each creature you control".
+- Rendmaw: goad written as `grant_ability` "Goad" (read by an intercept).
+- Agate Instigator's offspring filed as a kicker additional cost (read by name).
+- Catalog: art-series rows share names with real cards (`sim-snapshot-deck.js` now skips them).
+
+Note: on 2026-12-06 an accidental `semantics-extract.js --help` started a full local extraction; it was
+stopped and marked aborted, but 79 staples (Sol Ring, Command Tower, Arcane Signet, the shock and fetch lands,
+Rhystic Study, Cyclonic Rift, Swords to Plowshares, Demonic Tutor, Counterspell, …) were re-extracted in the
+LOCAL `card_semantics` only. The deck snapshots used here predate that and are unaffected.

@@ -361,6 +361,7 @@ function makeDriver(c, port, hs) {
       const plan = D.planFrom(g, ev, cost, obj);
       if (!plan) { D.refuse(`${def.name}: ${ev.tap ? 'the sources you named do not pay ' + L.costText(cost) : 'needs ' + L.costText(cost) + ' and that cannot be paid'}`, ev); return null; }
       const info = Object.assign({}, base, { cost, plan, x });
+      if (kicked) info.kicks = 1;                   // the sim's own kicker count ("for each time it was kicked")
       if (a.exileAfter) info.exileAfter = true;
       // A counterspell is aimed at a spell on the stack as it is cast.
       let aim = null;

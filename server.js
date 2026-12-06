@@ -4680,7 +4680,7 @@ app.delete('/api/decks/:id/share-link', requireAuth, async (req, res) => {
 // (docs/30-playtest-vs-ai.md). Off unless TABLETOP_URL and PLAYTEST_SECRET are both set.
 const { playtestRouter } = require(path.join(__dirname, 'lib', 'playtest', 'routes.js'));
 const { SessionManager: PlaytestSessions } = require(path.join(__dirname, 'lib', 'playtest', 'session.js'));
-const playtestSessions = new PlaytestSessions({ max: Math.max(1, parseInt(process.env.PLAYTEST_MAX_SESSIONS || '4', 10) || 4) });
+const playtestSessions = new PlaytestSessions({ max: Math.max(1, parseInt(process.env.PLAYTEST_MAX_SESSIONS || '4', 10) || 4), store: require('./lib/playtest/session').simUnreadStore(db) });
 const playtestLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 6,
@@ -10728,6 +10728,10 @@ async function importScryfallOracleBulkToDb({
         image_uris: f?.image_uris
           ? { small: f.image_uris.small || null, normal: f.image_uris.normal || null, large: f.image_uris.large || null }
           : null,
+        // Per-face stats: a double-faced creature's power/toughness (and a walker's loyalty, a
+        // battle's defense) live only here — the row's own columns are NULL for these layouts.
+        ...Object.fromEntries(['power', 'toughness', 'loyalty', 'defense']
+          .filter(k => f?.[k] != null && f[k] !== '').map(k => [k, String(f[k])])),
       })));
     };
 
@@ -13662,6 +13666,7 @@ async function start() {
       await ensureTradeSuggestionDismissalsTable();
       await ensureTradeHistoryTable();
       await ensureAppChangelogTable();
+      await require('./lib/sim-unread').ensureSimUnreadTable(db());
       await ensureConditionalKeywordsTable();
       await ensureMetricKeysTable();
       await ensureNormalizedDeckSchema();
