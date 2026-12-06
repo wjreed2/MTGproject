@@ -58,7 +58,16 @@ function isManaAbility(a) {
   return a.kind === 'mana' || (a.kind === 'activated' && effs.length > 0 && effs.every(e => e.op === 'add_mana'));
 }
 
+// Fallback only: P/T of a few double-faced creatures, for a catalog whose faces_json predates per-face stats.
 const FACE_PT = require('./face-pt.json');
+/** This IR face's entry in the catalog's faces_json (by face name, else by position). */
+function catalogFace(row, face, entry) {
+  let fs = row && row.faces_json;
+  if (!fs) return null;
+  if (typeof fs === 'string') { try { fs = JSON.parse(fs); } catch (_) { return null; } }
+  if (!Array.isArray(fs)) return null;
+  return fs.find(x => x && face.face_name && x.name === face.face_name) || fs[entry.faceIndex || 0] || null;
+}
 
 function buildDef(entry) {
   const ir = entry.ir || null, row = entry.row || {};
@@ -73,15 +82,15 @@ function buildDef(entry) {
     tl = { types: new Set((face.types.card || []).map(lc)), supertypes: new Set((face.types.super || []).map(lc)), subtypes: face.types.sub || [] };
     def.cost = parseCost(face.mana_cost);
     def.noCost = !face.mana_cost && !tl.types.has('land');
-    // A double-faced card's power and toughness live on its faces, not on the card row; when the extraction
-    // left them off a creature face, read them from the catalog's faces.
+    // A multi-faced card's power, toughness and loyalty live on its faces, not on the card row; when the
+    // extraction left them off a face, read them from the catalog's faces (faces_json carries per-face
+    // stats since scripts/backfill-face-stats.js). The row's own columns serve a single-faced card.
     let pt = face.pt;
-    if (!pt && tl.types.has('creature') && row.faces_json) {
-      let fs = row.faces_json; if (typeof fs === 'string') { try { fs = JSON.parse(fs); } catch (_) { fs = null; } }
-      const f = Array.isArray(fs) ? (fs.find(x => x && face.face_name && x.name === face.face_name) || fs[entry.faceIndex || 0]) : null;
-      if (f && f.power != null && f.toughness != null) pt = { power: f.power, toughness: f.toughness };
-    }
-    if (!pt && tl.types.has('creature') && FACE_PT[face.face_name || entry.name]) { const v = FACE_PT[face.face_name || entry.name]; pt = { power: v[0], toughness: v[1] }; }
+    const cf = catalogFace(row, face, entry);
+    if (!pt && tl.types.has('creature') && cf && cf.power != null && cf.toughness != null) pt = { power: cf.power, toughness: cf.toughness };
+    if (!pt && tl.types.has('creature') && !row.faces_json && row.power != null && row.toughness != null && !entry.isBack) pt = { power: row.power, toughness: row.toughness };
+    // Last resort, for a catalog not yet backfilled: the hand-kept list. Recorded, so it shows when used.
+    if (!pt && tl.types.has('creature') && FACE_PT[face.face_name || entry.name]) { const v = FACE_PT[face.face_name || entry.name]; pt = { power: v[0], toughness: v[1] }; def.ptFallback = true; }
     // Still unknown: say so rather than let a 0/0 die on arrival.
     def.ptUnknown = !pt && tl.types.has('creature');
     def.basePower = pt ? num(pt.power) : null;
@@ -96,7 +105,8 @@ function buildDef(entry) {
     def.restrictions = face.restrictions || [];
     def.additional = (face.costs && face.costs.additional) || [];
     def.alternative = (face.costs && face.costs.alternative) || [];
-    def.loyalty = face.loyalty;
+    def.loyalty = face.loyalty != null ? face.loyalty : cf && cf.loyalty != null ? cf.loyalty : (!row.faces_json && !entry.isBack ? row.loyalty : null);
+    def.defense = cf && cf.defense != null ? cf.defense : null;
     def.otherFaces = ir.faces.slice(1).filter(f => f && f.types && !(f.types.card || []).every(t => lc(t) === 'card'));
   } else {
     tl = parseTypeLine(row.type_line);

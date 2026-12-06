@@ -10713,6 +10713,10 @@ async function importScryfallOracleBulkToDb({
         image_uris: f?.image_uris
           ? { small: f.image_uris.small || null, normal: f.image_uris.normal || null, large: f.image_uris.large || null }
           : null,
+        // Per-face stats: a double-faced creature's power/toughness (and a walker's loyalty, a
+        // battle's defense) live only here — the row's own columns are NULL for these layouts.
+        ...Object.fromEntries(['power', 'toughness', 'loyalty', 'defense']
+          .filter(k => f?.[k] != null && f[k] !== '').map(k => [k, String(f[k])])),
       })));
     };
 

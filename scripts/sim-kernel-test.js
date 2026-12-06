@@ -1270,5 +1270,33 @@ console.log('found by the sixth judge round');
   check('a token that "gets +1/+1 for each other Rat you control" grows with the pack', rats.every(r => g.chars(r).power === 3 && g.chars(r).toughness === 3), rats.map(r => g.chars(r).power));
 }
 
+console.log('double-faced cards — per-face stats from the catalog (faces_json)');
+{
+  const { buildDef } = require('../engine2/sim/cards');
+  const { mergeFaceStats } = require('./backfill-face-stats');
+  // The importer's merge: stats are added to the stored faces by name, and a second pass changes nothing.
+  const stored = [{ name: 'Front Walker', type_line: 'Legendary Creature — God', oracle_text: '' }, { name: 'Back Lantern', type_line: 'Legendary Artifact', oracle_text: '' }];
+  const scry = { card_faces: [{ name: 'Front Walker', power: '4', toughness: '5' }, { name: 'Back Lantern' }] };
+  const merged = mergeFaceStats(stored, scry);
+  check('backfill merges a face\'s power/toughness into faces_json', merged && merged[0].power === '4' && merged[0].toughness === '5' && merged[1].power === undefined && merged[0].type_line === stored[0].type_line, merged);
+  check('backfill run twice changes nothing the second time', mergeFaceStats(merged, scry) === null);
+  check('a battle\'s defense and a walker\'s loyalty are carried too', (mergeFaceStats([{ name: 'B' }, { name: 'W' }], { card_faces: [{ name: 'B', defense: 5 }, { name: 'W', loyalty: '3' }] }) || [])[0].defense === '5');
+  // A transforming creature whose IR faces carry no P/T: both faces read it from faces_json, not the hand list.
+  const dfc = { name: 'Test Front // Test Back', qty: 1, row: { faces_json: [{ name: 'Test Front', power: '2', toughness: '3' }, { name: 'Test Back', power: '6', toughness: '6' }] },
+    ir: { layout: 'transform', roles: [], provides: [], faces: [face({ face_name: 'Test Front', mana_cost: '{2}{G}', types: T(['Creature'], ['Elf']) }), face({ face_name: 'Test Back', types: T(['Creature'], ['Avatar']) })] } };
+  const d = buildDef(dfc);
+  check('front face P/T comes from faces_json', d.basePower === 2 && d.baseToughness === 3 && !d.ptUnknown && !d.ptFallback, [d.basePower, d.baseToughness]);
+  check('back face P/T comes from faces_json', d.backDef && d.backDef.basePower === 6 && d.backDef.baseToughness === 6 && !d.backDef.ptFallback, d.backDef && [d.backDef.basePower, d.backDef.baseToughness]);
+  const walker = buildDef({ name: 'Test Saga // Test Walker', qty: 1, row: { faces_json: [{ name: 'Test Saga' }, { name: 'Test Walker', loyalty: '4' }] },
+    ir: { layout: 'transform', roles: [], provides: [], faces: [face({ face_name: 'Test Saga', mana_cost: '{3}', types: T(['Enchantment'], ['Saga']) }), face({ face_name: 'Test Walker', types: T(['Planeswalker']) })] } });
+  check('a back-face planeswalker\'s loyalty comes from faces_json', walker.backDef && String(walker.backDef.loyalty) === '4', walker.backDef && walker.backDef.loyalty);
+  // The hand-kept list is a fallback only, and its use is recorded.
+  const tergrid = buildDef({ name: 'Tergrid, God of Fright', qty: 1, row: { faces_json: [{ name: 'Tergrid, God of Fright' }, { name: "Tergrid's Lantern" }] },
+    ir: { layout: 'modal_dfc', roles: [], provides: [], faces: [face({ face_name: 'Tergrid, God of Fright', mana_cost: '{3}{B}{B}', types: T(['Creature'], ['God'], ['Legendary']) }), face({ face_name: "Tergrid's Lantern", mana_cost: '{4}{B}', types: T(['Artifact'], [], ['Legendary']) })] } });
+  check('with no catalog stats the fallback list still supplies P/T, flagged', tergrid.basePower === 4 && tergrid.ptFallback === true);
+  const withStats = buildDef({ name: 'Tergrid, God of Fright', qty: 1, row: { faces_json: [{ name: 'Tergrid, God of Fright', power: '4', toughness: '5' }, { name: "Tergrid's Lantern" }] }, ir: tergrid.ir });
+  check('with catalog stats the fallback is not used', withStats.basePower === 4 && withStats.baseToughness === 5 && !withStats.ptFallback);
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

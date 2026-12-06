@@ -52,10 +52,9 @@ async function snapshotDeck(db, deck) {
     if (!r) { missing.push(e.name); cards.push({ ...e, row: null, ir: null }); continue; }
     const row = {};
     for (const c of ROW_COLS) row[c] = parseMaybe(r[c]);
-    // Faces: only what the sim reads (a double-faced creature's power, toughness and loyalty live here).
-    row.faces_json = Array.isArray(row.faces_json) ? row.faces_json.map(f => ({ name: f.name, power: f.power, toughness: f.toughness, loyalty: f.loyalty })) : null;
-    // Faces: only what the sim reads (a double-faced creature's power, toughness and loyalty live here).
-    row.faces_json = Array.isArray(row.faces_json) ? row.faces_json.map(f => ({ name: f.name, power: f.power, toughness: f.toughness, loyalty: f.loyalty })) : null;
+    // Faces: only what the sim reads (a double-faced creature's power, toughness, loyalty and a battle's
+    // defense live here; scripts/backfill-face-stats.js fills them for rows imported before they were stored).
+    row.faces_json = Array.isArray(row.faces_json) ? row.faces_json.map(f => ({ name: f.name, power: f.power, toughness: f.toughness, loyalty: f.loyalty, defense: f.defense })) : null;
     let ir = null;
     if (r.ir_json) { ir = JSON.parse(r.ir_json); delete ir._prov; } else missing.push(e.name);
     cards.push({ ...e, row, ir });
