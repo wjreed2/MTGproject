@@ -1936,5 +1936,17 @@ console.log('rad counters');
   check('rad: mill that many, lose 1 life and a counter per nonland card', h.you.graveyard.length === gy + 2 && h.you.life === l0 - 2 && pc.rad === 0, [h.you.graveyard.length - gy, l0 - h.you.life, pc.rad]);
 }
 
+console.log('graveyard to library, mutate counts');
+{
+  const mire = card('Test Mire', { types: T(['Land']), abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'tuck', target: { who: 'you', object: { types: ['creature'], zone: 'graveyard' }, n_targets: 1 }, zone_from: 'graveyard', zone_to: 'library', library_position: 'top', text: 'you may put target creature card from your graveyard on top of your library' }], text: 'When this land enters, you may put target creature card from your graveyard on top of your library.' }] });
+  const big = card('Test Big', { mana_cost: '{5}{G}', types: T(['Creature'], ['Beast']), colors: ['G'], pt: { power: '6', toughness: '6' } });
+  const { g, put } = table(Object.assign({}, synth, { cards: synth.cards.concat([mire, big]) }));
+  const b = put('Test Big', 'graveyard');
+  put('Test Mire');
+  check('Mortuary Mire: the creature card goes from the graveyard to the top of the library', g.you.library[0] === b, g.you.library[0] && g.you.library[0].def.name);
+  const Fm = require('../engine2/sim/filter');
+  check('"the number of times this creature has mutated" counts the merged cards', Fm.quantity(g, { kind: 'variable', formula: 'the number of times this creature has mutated' }, { src: { merged: [1, 2] } }, null) === 2);
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

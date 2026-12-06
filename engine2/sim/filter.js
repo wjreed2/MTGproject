@@ -345,6 +345,8 @@ function quantity(g, n, ctx, dflt) {
   cm = /^twice x$/.exec(f.trim());
   if (cm) return ctx && ctx.x != null ? 2 * ctx.x : null;
   if (/(that card'?s|its|the revealed card'?s|the exiled card'?s) mana value/.test(f) && ctx && ctx.last && ctx.last[0]) return ctx.last[0].def.mv;
+  // Mutate: "the number of times this creature has mutated".
+  if (/^(?:x is )?the number of times (?:this creature|it|~) has mutated$/.test(f.trim())) { const o = ctx && ctx.src; return o && o.merged ? o.merged.length : 0; }
   // "the number of nonland cards milled this way" on a mill trigger: each card is its own event.
   if (/^(?:x is )?the number of (non-?land )?cards milled this way$/.test(f.trim()) && ctx && ctx.evt && ctx.evt.event === 'mill' && ctx.evt.obj) return /non-?land/.test(f) && ctx.evt.obj.def.isLand ? 0 : 1;
   if (/^all( of them)?$/.test(f.trim())) return Infinity;
@@ -464,7 +466,9 @@ function condition(g, cond, ctx) {
     if (/^if it has madness$/.test(t)) { const o = about0; return !!(o && o.def.alternative.some(a => a.name === 'madness')); }
     if (/^if (this spell'?s|its) madness cost was paid$/.test(t)) { const o = (ctx && ctx.src) || about0; return !!(o && o.castMode === 'madness'); }
     if (/^one or more cards are put into exile from your hand\b/.test(t)) return true;
-    if (/^whenever the ring tempts you$/.test(t)) return true;   // the trigger's alias (ring_tempts) is the condition   // read by the trigger's alias (exiled_from_hand)
+    if (/^whenever the ring tempts you$/.test(t)) return true;   // the trigger's alias (ring_tempts) is the condition
+    if (/^(?:whenever this creature )?mutates$/.test(t)) return true;   // the trigger's alias (mutates) is the condition
+    if (/^if it has mutate$/.test(t)) { const o = about0; return !!(o && (o.def.alternative.some(a => a.name === 'mutate') || o.def.keywords.has('mutate'))); }   // read by the trigger's alias (exiled_from_hand)
     if (/^if the gift was promised$|^for each target beyond the first$/.test(t)) return false;   // costs and side games nobody here pays or plays
     if (/^if both targets are still legal as this ability resolves$/.test(t)) return true;
     if (/^if an? (creature|permanent|artifact|enchantment) is destroyed this way$/.test(t)) return !!(ctx && ctx.removed);

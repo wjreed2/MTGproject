@@ -456,7 +456,25 @@ const OPS = {
       return n > 0;
     }
     if (from === 'library') return false;
-    if (from === 'graveyard') return skip(g, ctx, 'shuffle cards from graveyard into library');
+    if (from === 'graveyard') {
+      // Your own graveyard into your library: "put target creature card … on top" (Mortuary Mire) picks the best;
+      // "shuffle your graveyard into your library" (Elixir of Immortality) moves them all.
+      const s = side(e, ctx, 'you');
+      if (s !== 'you' && s !== 'all') return skip(g, ctx, 'shuffle cards from graveyard into library');
+      const f = (e.target && e.target.object) || {};
+      const cands = g.you.graveyard.filter(o => F.matches(g, Object.assign({}, f, { zone: undefined, controller: undefined }), o, ctx.src));
+      const all = (f.all || /\b(your graveyard into your library|all cards from your graveyard|each card in your graveyard)\b/i.test(e.text || '')) && !e.target.n_targets;
+      const n = all ? cands.length : Math.min(cands.length, (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1);
+      const top = e.library_position === 'top';
+      // "You may" put one on top: only a card worth more than a random draw.
+      let picks = all ? cands : g.pilot.chooseCards(g, cands, n, 'hand');
+      if (top && /\byou may\b/i.test(e.text || '')) picks = picks.filter(o => !o.def.isLand && o.def.mv >= 3);
+      for (const o of picks) g.move(o, 'library', { bottom: !top && e.library_position === 'bottom' });
+      if (e.library_position === 'shuffled' || /shuffle/i.test(e.text || '')) g.shuffle(g.you.library);
+      if (picks.length) g.note(`    ${picks.length === 1 ? picks[0].def.name : picks.length + ' cards'} from the graveyard → library${top ? ' (top)' : ''}`);
+      ctx.amount = picks.length;
+      return picks.length > 0;
+    }
     return removal(g, e, ctx, (o, h) => (h || g).move(o, 'library', { bottom: true }));
   },
   // Teferi's Protection: everything you control phases out, your life total can't change. Until your next turn
