@@ -773,7 +773,9 @@ function makePilot(options) {
       const have = (obj.counters || {}).loyalty || 0;
       const opts = g.loyaltyOptions(obj).map(rec => ({ obj, rec, v: effects.graveyardReady(g, rec.a.effects, { src: obj }) ? effects.estimate(g, rec.a.effects, { src: obj }) : 0 }));
       if (!opts.length) continue;
-      const good = opts.filter(o => o.v > 0 && (o.rec.loyalty >= 0 || o.v >= 2) && (have + o.rec.loyalty > 0 || o.v >= 3))
+      // A walker with only minus abilities (Ashiok, Dream Render) has nothing else to do: use one while it survives.
+      const onlyMinus = ex('walkerminus') && !opts.some(o => o.rec.loyalty >= 0);
+      const good = opts.filter(o => o.v > 0 && (o.rec.loyalty >= 0 || o.v >= 2 || (onlyMinus && have + o.rec.loyalty > 0)) && (have + o.rec.loyalty > 0 || o.v >= 3))
         .sort((a, b) => (b.v + (b.rec.loyalty > 0 ? 0.5 : 0)) - (a.v + (a.rec.loyalty > 0 ? 0.5 : 0)));
       // Nothing useful here: tick up anyway.
       const pick = good[0] || opts.filter(o => o.rec.loyalty > 0 && o.v >= 0).sort((a, b) => b.rec.loyalty - a.rec.loyalty)[0];
