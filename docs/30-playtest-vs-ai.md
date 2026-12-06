@@ -1,14 +1,12 @@
 # 30 — Playtest vs AI (a deck against three engine-driven AI players on the tabletop)
 
-**Status:** v1, run end to end in a browser against the local tabletop. Off unless both sides are configured.
+**Status:** v2, run end to end in a browser against the local tabletop. Off unless both sides are configured.
 
-**The engine now runs the person's seat too** (driver v2, [29-playtest-live-driver.md](./29-playtest-live-driver.md)):
-their spells, abilities, triggers, combat and priority, with a prompt at every choice and a structured op for every
-state change, step by step. This tabletop adapter has not been moved over yet. Until it is, it handles the v1 ops and
-prompts it knows, and every new prompt (priority, choose, yes/no, X, modes, attackers, mulligan, manual, ninjutsu)
-takes its default: the AI pilot's pick, or pass. The new ops (step, trigger, ability, resolve, combat_damage, pt,
-damage, player_counters, designations, refused, drawn, hand) are no-ops here. The places to change are marked
-`TODO(tabletop)` in `lib/playtest/tabletop-adapter.js`; the shapes are in `engine2/live/protocol.js`.
+**The engine runs the person's seat too** (driver v2, [29-playtest-live-driver.md](./29-playtest-live-driver.md)): their
+library order and hand, what they may play now, their spells, abilities, triggers, combat and priority. The person plays
+through the table (drag a card out of the hand, click a permanent, click targets) and the engine checks every play.
+The physical cards follow the engine through a **controller**: one more socket at the table, keyed to the person's seat,
+that sees and arranges only that seat's hand and library, and talks to the person privately (the engine strip).
 
 From a deck's menu, **Playtest vs AI** opens a four-seat Commander table on the tabletop app (TableTopSim). The person
 sits at one seat with the open deck. Three AI players sit at the others. They are played by the sim engine
@@ -23,14 +21,16 @@ deck menu → POST /api/playtest/start {deckId}
   lib/playtest/routes.js   owner + deck checks, share link
   lib/playtest/decks.js    snapshots, opponents
   lib/playtest/session.js  ── POST /api/playtest/rooms (Bearer PLAYTEST_SECRET) ──▶  a 4-seat "long" table, playtest on
-                           ◀─ { code, aiKey, url } ───────────────────────────────
+                           ◀─ { code, aiKey, ctlKey, url } ───────────────────────
                            three TableClients (WebSocket, hello with aiKey) ─────▶  three "… (AI)" players sit, import decklists
+                           one more (hello with ctlKey) ─────────────────────────▶  "Rules engine": never sits, plays seat 0's cards
   ← { url } to the browser; the new tab opens the url ─────────────────────────────▶  the person sits; their deck comes in through
                                                                                     the archive share link (/d/<token>)
   engine2/live runLive (worker)                                                      
      ops ─▶ lib/playtest/tabletop-adapter.js ─▶ ordinary intents + playtest.say ───▶  everyone sees cards move, a caption, a log
-     prompts ─▶ playtest.ask ──────────────────────────────────────────────────────▶  a strip / question for the person
-     ◀─ events ◀─ the adapter reads the table (patches) ◀──────────────────────────  the person plays with the table's own controls
+                                              ─▶ playtest.show ──────────────────▶  whose turn, which step, poison / counters
+     prompts, legal actions ─▶ playtest.engine (controller → the person only) ─────▶  the engine strip, cues on playable cards
+     ◀─ intents, answers ◀─ playtest.act, and the person's gestures read off the table ◀  the person plays with the table's controls
 ```
 
 The tabletop knows no rules. The AI players are ordinary seated players that send the same intents a person's browser
@@ -43,9 +43,9 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
 |------|------------|
 | `lib/playtest/routes.js` | `GET /api/playtest/status`, `POST /api/playtest/start`; `playtestConfig(env)` |
 | `lib/playtest/decks.js` | Load a deck (owner only), coverage checks with plain reasons, opponent choice, decklist text |
-| `lib/playtest/session.js` | `Session` (one table, three bots, one game) and `SessionManager` (a cap, one per account) |
+| `lib/playtest/session.js` | `Session` (one table, three bots and the controller, one game) and `SessionManager` (a cap, one per account); the not-read list to `lib/sim-unread.js` |
 | `lib/playtest/table-client.js` | One bot's socket: welcome + patches → its copy of the table, private replies, reconnect, 4410 |
-| `lib/playtest/tabletop-adapter.js` | The adapter between `engine2/live` and the table: ops → intents and says, prompts → questions, the table → events |
+| `lib/playtest/tabletop-adapter.js` | The adapter between `engine2/live` and the table: ops → intents, says and show updates; prompts → engine waits for the person; the person's gestures and answers → intents and events |
 | `lib/sim-snapshot.js` | `snapshotDeck(db, deck)` (was in `scripts/sim-snapshot-deck.js`, which now uses it) |
 | `js/playtest-ai.js` | The deck menu entry: progress tab, then the table |
 | `scripts/playtest-vs-ai-test.js` | Tests (part of `npm test`): the adapter against a fake tabletop, the endpoints, the session cap |
@@ -68,22 +68,23 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
 4. **The table.** The archive makes a four-seat long table, the three bots join, sit and load their decks (decklist
    text), and the tab is sent to the table's URL. The person's seat is 0 (near left). Their deck comes in through the
    share link, imported by the tabletop page itself.
-5. **The game.** Once the person sits with their deck on the table, a welcome line asks them to draw 7 (mulligan from
-   their own button row), and the engine starts. The person's engine seat is never first, so an AI player opens. Every
-   AI action happens on the table (cards move, tap, get counters; dials turn) followed by one caption line, with a ring
-   round the cards it is about. On the person's turn the caption says "Your turn. Untap, draw and play; press Pass turn
-   when you are done."
-6. **Game over.** When the person is out (or it is called after 40 rounds) the result is said; the table stays up for
-   10 minutes for a look, then the bots leave. If the person leaves, the tabletop closes the bots' sockets with 4410
-   after 15 minutes and the session ends at once.
+5. **The game.** Once the person sits with their deck on the table, the engine starts. Their controller shuffles their
+   library and deals their opening hand where they see it; the mulligan is asked in the strip. The person's engine seat
+   is never first, so an AI player opens. Every action, the person's own included, happens on the table through the
+   tabletop's own moves (a card played, drawn, moved to a pile, a pile shuffled, a card tapped or flipped, a dial
+   turned), followed by one caption line with a ring round the cards it is about.
+6. **Game over.** When one player is left (or it is called after 40 rounds) the result is said. If the person is out
+   first, the AI players play on to the end. The table stays up for 10 minutes for a look, then the bots leave. If the
+   person leaves, the tabletop closes the bots' sockets with 4410 after 15 minutes and the session ends at once.
 
 ## The not-read list
 
 At the end of a game, however it ends (game over, an error, the person leaving), the session hands the driver's
 not-read list to `recordUnread(rows)` in `lib/playtest/session.js`, once. A row is `{ oracle_id, name, text, reason,
 count }` (plus `kind` and `seats`): what the engine skipped for any seat, what the person did by hand, and choices it
-could not represent. For now it logs a count; `TODO(sim-unread)`: store the rows through `lib/sim-unread.js` (upsert)
-once that branch is merged, for the sim work queue.
+could not represent. It logs a count and stores the rows through `lib/sim-unread.js` (`upsertUnread`, table
+`sim_unread_effects`) with source `playtest` and the engine's git short sha, merged by card and reason. No user or
+deck goes in. `node scripts/sim-unread-report.js` lists them for the sim work queue.
 
 ## Pacing
 
@@ -102,75 +103,67 @@ the panel). Weightless ops (bookkeeping lines) do not wait.
 | say, life, poison | 0.5 | a line or a dial turn |
 | draw 0.45, counters 0.45 | | |
 | tap 0.4, hidden 0.35, cmd_damage 0.35 | | small and frequent: untaps and mana taps are one batched `card.tap` each |
+| trigger 0.7, ability 0.8, combat_damage 0.8, shuffle 0.6, status 0.5 | | |
+| step 0.05, resolve 0.15 | | the turn and step text changes; nothing moves |
+| pt, damage, drawn, hand, refused | 0 | bookkeeping, or private to the person |
+
+The person's own ops wait a third as long (×0.35): they did it, they need no time to take it in.
 
 The panel's **Pause** holds the AI players after their current action; **Step** lets one more visible action through.
 A question waits for the person whatever the pace.
 
 ## Ops on the table
 
+Every move goes through the tabletop's own intents, so it plays the tabletop's own animation; nothing teleports. AI
+seats act through their bot; the person's seat and table-wide things through the controller.
+
 | op | what the table shows |
 |----|----------------------|
-| `game_start` | each AI player draws its opening hand from its own library; commanders bound to the engine's keys |
-| `turn` | the table's turn marker moves to that player (`turn.pass` from the AI whose turn it was) |
-| `draw` / `hidden` (AI) | `pile.draw` / `hand.toPile`; nothing for the person (they draw themselves; the line says so) |
-| `cast`, `move` from an AI hand or library | `playtest.arrange` (the physical card becomes the one the engine means), then `hand.play` / `pile.take` to a free spot (`playtest.spot`: land, creature, other, or the stack strip) |
+| `game_start` | each seat's library shuffled and its opening hand drawn; commanders bound to the engine's keys |
+| `turn`, `step` | the table's turn marker moves to that player; the panel's Game section says whose turn and which step |
+| `draw` / `hidden` | `pile.draw` / `hand.toPile`. For the person, the private `drawn` op names the cards: their controller arranges the top of their library so exactly those cards are drawn |
+| `hand` (private) | the person's physical hand is made to match the engine's (cards it lacks drawn by name, extra ones put back) |
+| `shuffle` | `pile.shuffle` of that library |
+| `cast`, `move` from a hand or library | `playtest.arrange` (the physical card becomes the one the engine means), then `hand.play` / `pile.take` to a free spot (`playtest.spot`: land, creature, other, or the stack strip) |
 | `move` to graveyard / exile / hand / command | `card.toZone` / `card.toHand`; out of a graveyard or exile, `playtest.read` then `pile.take` |
 | `token` | `card.spawn` with the token's picture from the tabletop's card search |
 | `tap` | one `card.tap` for all the cards of the op |
 | `counters` | `counter.add` by the difference |
+| `status` | goaded, exerted, "doesn't untap", no abilities: a labelled counter each on the card (never read back as a counter) |
 | `attach` | the aura or equipment tucked under its host |
 | `transform` | `card.transform` |
 | `control` | the card moved to its new controller's side |
 | `life`, `cmd_damage` | the life / commander-damage dial turned |
-| `attack`, `blocks` | no move: the attackers and blockers are ringed and the line says who goes at whom |
-| `poison`, `eliminated`, `game_over`, `say` | a line only (the tabletop has no poison dial). Engine lines another op already shows are dropped |
+| `poison`, `player_counters`, `designations` | the panel's Game section, per seat (the tabletop has no poison dial) |
+| `trigger`, `ability`, `resolve` | a line, with its source and targets ringed |
+| `attack`, `blocks`, `combat_damage` | no move: the attackers, blockers, defending planeswalker or life dial are ringed and the line says who goes at whom |
+| `eliminated`, `game_over`, `say` | a line only. Engine lines another op already shows are dropped |
+| `pt`, `damage` | nothing on the table (the line, when it has weight) |
 
 Engine keys map to table ids for every seat: by the card's own id when the engine knows it, else by the key the adapter
-bound when it placed the card, else by name on that seat's side. In the browser runs nothing went unmapped except one
-card the engine named by its back face before the name matching learnt faces (fixed).
+bound when it placed the card, else by name on that seat's side.
 
 ## What the person does, and what they are asked
 
-**They play their own cards** with the table's controls: drag a land or spell from the hand, tap with E, Shift+U to
-untap all, hover the library and press a number to draw. The adapter reads the table: a card out of the hand is a land
-play or a cast (from the hand or the command zone), and a `board` report keeps the engine's copy of their side right.
-Changes they make to AI players' things (tap, counters, a card moved off the table, a life dial) reach the engine as
-`ai_card` / `set_life`; changes the bots made themselves are never echoed back.
+Everything is in the **engine strip** (bottom right, over the wood, never a dialog) and on the table itself.
 
-**Signals** from the panel: **Pass turn** (or the table's own end-turn), **Attack…** (pick creatures and whom each
-attacks; a commander in its command zone is not offered), **Done** (end of a response).
+| to | the person |
+|----|------------|
+| play a land | drags it (or double-clicks it) out of the hand onto the table: `play_land`. A card dragged out of the hand becomes the engine's legal play for it, with that action's id: a modal card whose only legal play is its land face is played as the land, a spell castable only another way (an alternative cost) is cast that way. With both a cast and a land play legal, the drag casts |
+| cast a spell | drags it out of the hand, the commander out of the command zone, or a flashback card out of the graveyard: `cast`. Payment is chosen by the engine and the lands it taps are shown tapping; mana already floating goes first |
+| tap for mana | double-clicks a land of theirs on the table: `tap_mana` (the mana floats; the strip shows it) |
+| activate | clicks a permanent: a menu of its abilities in the strip (crew among them); ninjutsu is asked in the strip when an attacker is unblocked |
+| target, choose | clicks a ringed card on the table, or a name chip in the strip (players, cards off the table) |
+| attack | **Attack** in the strip, a defender chip or a planeswalker on the table, then their creatures |
+| block | clicks an attacker, then one of their creatures; a blocker the rules do not allow is ignored; **No blocks** in one click |
+| pass | Space, or **Pass**; **Pass until end of turn** in the strip or the panel |
+| respond | just acts: casting an instant or activating while an AI spell or ability is on the stack is the response |
+| stop at a step | the panel's **Stops** popover: per step, on their own turn and on the others', all off by default, changeable at any time |
+| fix something by hand | when the engine cannot play a card it asks "engine or by hand"; by hand, they move the cards and turn the dials, then **Done** |
 
-**Chances to respond** (driver mode `respond: 'able'`). At every point a player at a real table would get priority on
-something an AI player did:
-
-| priority point | asked |
-|----------------|-------|
-| an AI spell on the stack | yes |
-| an AI activated ability on the stack | yes |
-| an AI triggered ability on the stack | yes |
-| an AI player's declare-attackers step (before blockers) | yes; the engine chooses whom each attacker goes at only after this step, so the strip names the attackers |
-| an AI player's declare-blockers step, end step, upkeep with an empty stack | not yet |
-| the person's own spells and abilities | no (it is their own move; the AIs may respond to them) |
-
-It is asked only when the person could plausibly respond, read off the table: an untapped land or mana source with at
-least one card in hand, or a permanent with an activated ability they could use now (not a mana ability; a {T}
-ability only while untapped; not loyalty or sorcery-speed ones). The person's hand is only a count to the bots, so
-free spells in hand cannot be seen. Otherwise nothing is shown: the announcement plays at normal pace.
-
-It appears as a strip on the caption (top left), never a dialog: **Pass** (Space or Enter, instant), **Respond**, and
-**Pass this turn**. There is no timer. **Respond** holds the AI players; the strip says "Your response: do it on the
-table, then press Done". What the person did is read as a board report before the AI's spell or ability resolves, so a
-target or source they removed is gone first. **Pass this turn** passes on everything until the next turn. A trigger or
-ability passed on once is passed again for them for the rest of that turn (a landfall chain would otherwise ask dozens
-of times).
-
-**Questions that need an answer** sit under the caption, above the panel, in the asker's colour:
-
-| prompt | when | how |
-|--------|------|-----|
-| blockers | AI creatures attack the person and they have an untapped creature | a row per attacker; or click their creature on the table (with several attackers, Shift-click the attacker too); 120 s, then no blocks |
-| sacrifice (choose) | an AI effect makes them sacrifice | the options ringed; click them on the table or in the grid; 90 s |
-| discard / pay / discard-or-life (yes/no) | an AI effect asks | Yes / No; they move or tap their own cards; 90 s |
+A play the rules refuse is put back where it came from and the reason shows above the strip ("Serra Angel needs
+{3}{W}{W}; you have 2 mana available"). Cards in hand that can be played now, and permanents with an ability usable now, have a
+thin outline. AI sockets never see the person's hand, library or engine messages.
 
 ## Environment
 
@@ -219,33 +212,31 @@ open its menu, **Playtest vs AI**.
 
 `node scripts/playtest-vs-ai-test.js` (in `npm test`):
 
-- the adapter against a fake tabletop (an in-process room behind a fake WebSocket): op → intents → say; batched taps;
-  life dials; turn hand-off; no echo of the bots' own moves; the person's changes to AI cards and life detected;
-  pacing, pause and step; respond asked only when the person could respond, waiting with no timer, "Pass this turn",
-  repeats passed; blockers mapped back to engine keys; reconnect with the resume token; 4410 ends it;
+- the adapter against a fake tabletop (an in-process room behind a fake WebSocket, with the controller): op → intents
+  → say and show; batched taps; life dials; turn hand-off; shuffles; counters and status labels; no echo of the
+  adapter's own moves; the person's draws arranged and drawn by the controller; their gestures (land, cast, commander,
+  tap for mana, an ability picked on the table) to intents; refusals put back with the reason; every wait kind
+  (turn, priority, choose, yes/no, pay, X, modes, mulligan, attackers, blocks, manual / fix) and its answer; stops and
+  "pass until end of turn"; pacing, pause and step; reconnect with the resume token; 4410 ends it;
 - the endpoints: signed out, someone else's deck, not Commander, no commander, link off, the cap, the tabletop failing
   (502, the server stays up), the feature off;
 - the session manager: one per account, a cap;
-- the not-read list: `recordUnread` logs a count, and a failed game hands its list on once.
+- the not-read list: logged, handed on once however the game ends, and stored with source `playtest`.
 
-`scripts/live-play-test.js` covers the driver, including the `'able'` respond mode (spells, abilities, triggers,
-attacks, the human responding) and that batch simulation is byte-identical.
+`scripts/live-play-test.js` covers the driver: whole random games against the stream, the AIs never reading the
+person's hidden cards, the rules cases (refusals, targets, ward, auras, combat order, planeswalkers, crew, blocks, the
+by-hand hatch, elimination), stops and settings through the worker, and that batch simulation is byte-identical.
+
+The tabletop side has its own tests (`server/src/playtest.test.ts`) and `scripts/playtest-shots.mjs` there.
 
 ## Known gaps
 
-- **The adapter is still v1** (see the status above): the person plays their own cards by hand and the engine's new
-  prompts take their defaults.
-- **Priority points not asked yet:** an AI player's declare-blockers step, its end step and upkeep with an empty stack.
-  Free spells in the person's hand cannot be seen by the bots, so they do not make a respond strip appear.
-- **The engine picks whom each attacker goes at after the combat window**, so the before-blockers strip names attackers
-  only.
-- **Attack taxes on the person's attacks** (Propaganda-likes) are paid by the engine from their untapped lands without
-  asking; the table shows the lands tapped and a line says so.
-- **Blockers are not filtered for legality** in the picker (a creature without flying or reach can be picked against a
-  flyer; the engine then ignores that block).
-- **Instants and sorceries the person casts** are read as casts when they leave the hand. A cast in the same moment as
-  a draw can be missed and is then picked up as a board change only.
-- **The panel log** does not always scroll to its last line at the end of a game.
+- **Ward** is resolved as it triggers (the trigger is shown going on the stack and resolving), with no priority window
+  in between. Ward costs other than mana or life are not read (they go on the not-read list).
+- **Combat choreography, stack arrows and damage flashes** are not drawn: combat is rings and lines; P/T changes and
+  damage marked are lines only.
 - **Long games are not tidy:** a big AI board overflows its mat's rows.
-- **The person's hidden hand:** the bots see its size only. The engine's view of the person's hand is its own guess.
-- **Single server process:** sessions live in the archive process. A restart ends them, and the cap is per process.
+- **Single server process:** sessions live in the archive process. A restart ends them, and the cap is per process. An
+  abandoned table holds its slot until the tabletop's 15-minute rule closes it.
+- **The person's choices the engine cannot offer** (some costs it does not model) are refused with "cast it by hand"
+  and go on the not-read list; the by-hand hatch is the way through.

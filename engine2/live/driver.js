@@ -56,6 +56,7 @@ class LiveTable extends Table {
     const D = this.D;
     if (!D.S.live) return super.fight(ag, att, block);
     const before = [att].concat(block.blockers).map(o => [o, o.damage || 0, o.zone]);
+    D.S.sync();                                   // what happened before this fight is shown before it
     const through = super.fight(ag, att, block);
     D.fightOp(ag, att, block, before, through);
     return through;
@@ -133,7 +134,8 @@ function playLive(config, port) {
   // The engine's narration: every line is a checkpoint for the stream.
   const log = T.log;
   log.push = function (e) { const r = Array.prototype.push.call(this, e); D.S.onNote(e); return r; };
-  D.S.onLine = (seat, raw) => { if (/^attack with /.test(raw) && T.games[seat] && T.games[seat].combat) { D.stepOp(T.games[seat], 'attackers'); D.attackOp(T.games[seat]); return true; } return false; };
+  D.S.onLine = (seat, raw) => { if (/^.+ hits .+ for \d+ \(loyalty \d+\)$/.test(raw)) return true;            // said by the combat_damage op
+    if (/^attack with /.test(raw) && T.games[seat] && T.games[seat].combat) { D.stepOp(T.games[seat], 'attackers'); D.attackOp(T.games[seat]); return true; } return false; };
   D.S.onTurn = seat => D.stepOp(T.games[seat], 'untap');
   // What every deck's cards are, for the not-read list.
   for (const st of seats) for (const d of st.deck.unique.concat(st.deck.commander ? [st.deck.commander] : [])) if (!D.cards.has(d.name)) D.cards.set(d.name, { oracle_id: (d.ir && d.ir.oracle_id) || null, text: d.text || '' });
@@ -153,6 +155,29 @@ function playLive(config, port) {
     const cp = g.combatPhase, yt = g.yourTurn;
     g.combatPhase = function () { const r = cp.apply(this, arguments); if (!this.over) D.stepOp(this, 'end_combat'); return r; };
     g.yourTurn = function () { const r = yt.apply(this, arguments); if (!this.over && !this.eliminated) D.stepOp(this, 'cleanup'); return r; };
+    // An Aura whose creature left the battlefield goes to its owner's graveyard (rule 704.5m), so "when this is put
+    // into a graveyard from the battlefield" (Rancor) triggers. Live tables only: batch simulation leaves it be.
+    const sba = g.sba;
+    g.sba = function () {
+      const r = sba.apply(this, arguments);
+      if (!D.S || !D.S.live || this.over) return r;
+      const loose = this.bf.filter(o => o.def.isAura && !o.pacifies && (o.attachedTo ? o.attachedTo.zone !== 'battlefield' : !!o.lastHost));
+      if (!loose.length) return r;
+      for (const o of loose) { o.attachedTo = null; this.move(o, 'graveyard'); }
+      return sba.apply(this, arguments);
+    };
+    // Combat damage to a planeswalker (game.js takes it off its loyalty): a combat_damage op before the loyalty change.
+    const md = g.modDamage;
+    g.modDamage = function (n, src) {
+      const r = md.apply(this, arguments);
+      const walker = D.S && D.S.live && src && this.combat && this.combat.attackers.includes(src) && this.walkerPlan && this.walkerPlan.get(src);
+      if (walker && walker.zone === 'battlefield' && walker.home && walker.counters && walker.counters.loyalty > 0) {
+        D.S.sync();
+        D.S.push({ type: 'combat_damage', seat: this.seat, attacker: D.ref(src), to: { kind: 'planeswalker', seat: walker.home.seat, card: D.ref(walker) }, amount: r,
+          text: `${src.def.name} deals ${r} combat damage to ${walker.home === D.H ? 'your' : D.S.who(walker.home.seat) + "'s"} ${walker.def.name}`, weight: 0.5 });
+      }
+      return r;
+    };
     // Combat damage to a player (or their planeswalker's controller): an op naming the attacker and the player.
     const dmg = g.damageOpp;
     g.damageOpp = function (opp, n, info) { const r = dmg.apply(this, arguments); if (info && info.combat && D.S.live && opp && opp.game) D.combatHitOp(this, info.src, opp.game, n); return r; };
@@ -568,6 +593,7 @@ function makeDriver(c, port, hs) {
       const defs = D.defenders(g);
       if (!defs.length) return [];
       const plainDefs = defs.map(d => { const o = Object.assign({}, d); delete o._; return o; });
+      D.stepOp(g, 'attackers');                                       // the step is shown before the person is asked
       let error = null;
       for (let tries = 0; tries < 4; tries++) {
         if (!ev) {
@@ -822,6 +848,46 @@ function makeDriver(c, port, hs) {
       if (!S || !S.live) return;
       if (item.kind === 'spell') { S.castItems.push(item); S.sync(); S.flush(); }
       else D.abilityOp(item, 'push');
+      if (!item.copy && !item.ward) D.ward(item);
+    },
+    /**
+     * Ward (live tables only; batch simulation treats it as moot): a permanent with ward that a spell or ability
+     * of an opponent targets triggers, and the spell or ability is countered unless its controller pays the ward
+     * cost. The trigger is shown going on the stack and resolving at once (nobody gets priority in between).
+     */
+    ward(item) {
+      const T = D.T, payer = item.g, ctx = item.ctx;
+      if (!payer || !ctx || !ctx.picked || !ctx.picked.size) return;
+      const warded = [];
+      for (const xs of ctx.picked.values()) for (const x of xs || []) {
+        if (!x || x.kind || x.zone !== 'battlefield' || !x.home || x.home === payer || warded.includes(x)) continue;
+        if (x.home.hasKw(x, 'ward')) warded.push(x);
+      }
+      for (const x of warded) {
+        if (T.stack.indexOf(item) < 0) return;                                  // already countered by an earlier ward
+        const h = x.home, raw = String(x.def.keywords.get('ward') || '');
+        const txt = raw + ' ' + String(x.def.text || '');
+        const m = /^\s*\{?(\d+)\}?\s*$/.exec(raw) || /\bward\s*(?:—|-)?\s*\{(\d+)\}/i.exec(txt) || /\bward (\d+)\b/i.exec(txt);
+        const life = /\bward\s*(?:—|-)\s*pay (\d+) life\b/i.exec(txt);
+        if (!m && !life) { D.unreadAdd('skip', h, x.def.name, 'ward cost not read: ' + (raw || 'none').slice(0, 40)); continue; }
+        const what = item.kind === 'spell' ? item.obj.def.name : (item.label || 'that ability');
+        const trig = { kind: 'ability', trigger: true, ward: true, g: h, src: x, label: x.def.name + ' (ward)', ctx: { picked: new Map() } };
+        D.abilityOp(trig, 'push');
+        let paid = false;
+        if (life) {
+          const n = +life[1];
+          const yes = payer.you.life > n && (payer === D.H ? D.yesno({ what: 'ward', card: x, amount: n, text: `${x.def.name} has ward: pay ${n} life, or ${what} is countered?`, dflt: true }) : payer.you.life > n + 5);
+          if (yes) { payer.loseLife(n); paid = true; }
+        } else {
+          const n = +m[1], plan = L.payPlan(payer, { generic: n, pips: [] }, null);
+          const yes = !!plan && (payer === D.H ? D.yesno({ what: 'ward', card: x, amount: n, text: `${x.def.name} has ward {${n}}: pay {${n}}, or ${what} is countered?`, dflt: true }) : true);
+          if (yes && plan) { payer.pay(plan); paid = true; }
+        }
+        if (!paid && item.kind === 'spell') T.counter(item, h);
+        else if (!paid) { const i = T.stack.indexOf(item); if (i >= 0) T.stack.splice(i, 1); }
+        D.abilityOp(trig, 'resolve');
+        D.S.sync(); D.S.push({ type: 'say', seat: h.seat, weight: 0.6, text: paid ? `${payer === D.H ? "You pay" : D.S.who(payer.seat) + " pays"} for ${x.def.name}'s ward` : `${x.def.name}'s ward counters ${what}` }); D.S.flush();
+      }
     },
     // ── steps, stops and structural ops ──────────────────────────────────────
     /** A step or phase of `g`'s turn begins: one small op (each at most once per turn and combat). */
@@ -857,10 +923,12 @@ function makeDriver(c, port, hs) {
     /** A blocked attacker and its blockers dealt damage to each other. */
     fightOp(ag, att, block, before, through) {
       const S = D.S, dg = block.dg;
-      const hurt = before.map(([o, d0, z0]) => ({ card: D.ref(o), seat: o === att ? ag.seat : dg.seat, damage: o.zone === z0 ? Math.max(0, (o.damage || 0) - d0) : null, dies: o.zone !== z0 && o.zone !== 'battlefield' }));
-      S.sync();
+      const lethal = o => o.zone === 'battlefield' && (o.home || ag).isCreature(o) && (o.damage || 0) >= (o.home || ag).chars(o).toughness && !(o.home || ag).hasKw(o, 'indestructible');
+      const hurt = before.map(([o, d0, z0]) => ({ card: D.ref(o), seat: o === att ? ag.seat : dg.seat, damage: o.zone === z0 ? Math.max(0, (o.damage || 0) - d0) : null, dies: (o.zone !== z0 && o.zone !== 'battlefield') || lethal(o) }));
+      // The fight first (who dealt what, who dies), then the damage marked on each creature (the next sync).
       S.push({ type: 'combat_damage', seat: ag.seat, attacker: D.ref(att), blockers: block.blockers.map(D.ref), dealt: hurt, through: through || 0,
         text: `${att.def.name} and ${block.blockers.map(b => b.def.name).join(' + ')} deal combat damage${hurt.some(h => h.dies) ? ' (' + hurt.filter(h => h.dies).map(h => h.card.name + ' dies').join(', ') + ')' : ''}${through > 0 ? '; ' + through + ' tramples over' : ''}`, weight: 1 });
+      S.sync();
       S.flush();
     },
     /** Combat damage to a player. */
@@ -987,7 +1055,7 @@ function makeDriver(c, port, hs) {
       const plan = L.payPlan(g, { generic: n, pips: [] }, null);
       if (!plan) { viewer.note(`    you cannot pay {${n}}`); return false; }
       const yes = D.ask({ kind: 'pay', amount: n, reason: info.kind || 'tax', source: viewer.seat, default: { pay: false },
-        text: `${S.who(viewer.seat)}: pay {${n}}${info.kind === 'counter' ? ' or your spell is countered' : info.kind === 'cast' ? ' more for your spell' : info.kind === 'draw' ? ' or ' + S.who(viewer.seat) + ' draws a card' : ''}?` }, a => !!(a && (a.pay === true || a.yes === true)));
+        text: `${S.who(viewer.seat)}${info.src && info.src.def ? "'s " + info.src.def.name : ''}: pay {${n}}${info.kind === 'counter' ? ' or your spell is countered' : info.kind === 'draw' ? ' or ' + S.who(viewer.seat) + ' draws a card' : ' to stop it'}?` }, a => !!(a && (a.pay === true || a.yes === true)));
       if (!yes) { viewer.note(`    you do not pay {${n}}`); return false; }
       g.pay(plan);
       viewer.note(`    you pay {${n}}`);

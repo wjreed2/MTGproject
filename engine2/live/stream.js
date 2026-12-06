@@ -20,6 +20,15 @@ const { WEIGHT, HIDDEN } = require('./protocol');
 const keyOf = o => (o.stolen && o.stolen.card ? keyOf(o.stolen.card) : (o.home ? o.home.seat : 'x') + ':' + o.id);
 const SCAN_ZONES = ['command', 'battlefield', 'graveyard', 'exile', 'hand', 'library'];
 
+const STATUS_WORDS = { goaded: 'goaded', exerted: 'exerted', "doesn't untap": 'kept from untapping', 'no abilities': 'without its abilities' };
+/** What the rules say about a permanent that is not printed on it or counted: goaded, exerted, stripped of its abilities. */
+function statusOf(o) {
+  const out = [];
+  if (o.goad && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) out.push('goaded');
+  if (o.frozen) out.push(o.exerted ? 'exerted' : "doesn't untap");
+  if (o.neutered) out.push('no abilities');
+  return out.join(',');
+}
 function countersOf(o) {
   if (!o.counters) return '';
   const ks = Object.keys(o.counters).filter(k => o.counters[k]).sort();
@@ -58,7 +67,7 @@ class Stream {
     const bf = zone === 'battlefield';
     let pt = '';
     if (bf && g.isCreature(o)) { const ch = g.chars(o); pt = ch.power + '/' + ch.toughness; }
-    return { seat: g.seat, zone, obj: o, name: o.def.name, token: !!o.isToken, tapped: bf ? !!o.tapped : false, counters: bf ? countersOf(o) : '', pt, damage: bf ? o.damage || 0 : 0,
+    return { seat: g.seat, zone, obj: o, name: o.def.name, token: !!o.isToken, tapped: bf ? !!o.tapped : false, counters: bf ? countersOf(o) : '', pt, damage: bf ? o.damage || 0 : 0, status: bf ? statusOf(o) : '',
       attachedTo: bf ? (o.attachedTo ? keyOf(o.attachedTo) : o.pacifies && o.pacifies.zone === 'battlefield' ? keyOf(o.pacifies) : null) : null };
   }
   scan() {
@@ -161,7 +170,7 @@ class Stream {
       if (!p) {
         if (c.zone === 'battlefield' && c.token) ops.push(mark(this.tokenOp(c, k), k));
         else ops.push(mark(this.moveOp(k, null, c), k));
-        if (c.zone === 'battlefield') { prev.set(k, Object.assign({}, c, { counters: '', attachedTo: null, pt: '', damage: 0 })); this.after(k, prev.get(k), c, ops, taps, deferTaps, mark); }
+        if (c.zone === 'battlefield') { prev.set(k, Object.assign({}, c, { counters: '', attachedTo: null, pt: '', damage: 0, status: '' })); this.after(k, prev.get(k), c, ops, taps, deferTaps, mark); }
         else prev.set(k, c);
         continue;
       }
@@ -176,7 +185,7 @@ class Stream {
           prev.set(k, np); this.after(k, np, c, ops, taps, false, mark);
           continue;
         } else ops.push(mark(this.moveOp(k, p, c, castBy.get(k)), k));
-        if (c.zone === 'battlefield' && p.zone !== 'battlefield') { prev.set(k, Object.assign({}, c, { tapped: c.tapped, counters: '', attachedTo: null, pt: '', damage: 0 })); this.after(k, prev.get(k), c, ops, taps, deferTaps, mark); continue; }
+        if (c.zone === 'battlefield' && p.zone !== 'battlefield') { prev.set(k, Object.assign({}, c, { tapped: c.tapped, counters: '', attachedTo: null, pt: '', damage: 0, status: '' })); this.after(k, prev.get(k), c, ops, taps, deferTaps, mark); continue; }
         prev.set(k, c);
         continue;
       }
@@ -220,7 +229,7 @@ class Stream {
     });
     ops.push(...outs);                // a player is out after the damage that put them out
     // Cards drawn, then cards moving, then what changed on the cards that stayed, then taps, then life.
-    const RANK = { draw: 0, drawn: 0, hidden: 0, move: 1, cast: 1, token: 1, control: 1, transform: 2, counters: 2, attach: 2, tap: 3 };
+    const RANK = { draw: 0, drawn: 0, hidden: 0, move: 1, cast: 1, token: 1, control: 1, transform: 2, counters: 2, attach: 2, status: 2, tap: 3 };
     ops.forEach((op, i) => { op._i = i; });
     ops.sort((a, b) => ((RANK[a.type] != null ? RANK[a.type] : 4) - (RANK[b.type] != null ? RANK[b.type] : 4)) || a._i - b._i);
     for (const op of ops) { delete op._i; this.push(op); }
@@ -257,6 +266,14 @@ class Stream {
       ops.push(mark({ type: 'pt', seat: c.seat, card: this.ref(c, k, true), power: pw, toughness: tg, weight: p.pt ? 0.5 : 0, text: `${this.whose(c.seat)[0].toUpperCase() + this.whose(c.seat).slice(1)} ${c.name} is ${c.pt}${p.pt ? ' (was ' + p.pt + ')' : ''}` }, k));
     }
     p.pt = c.pt;
+    if ((p.status || '') !== c.status) {
+      const now = c.status ? c.status.split(',') : [], was = p.status ? p.status.split(',') : [];
+      const on = now.filter(x => !was.includes(x)), off = was.filter(x => !now.includes(x));
+      const who = this.whose(c.seat)[0].toUpperCase() + this.whose(c.seat).slice(1);
+      ops.push(mark({ type: 'status', seat: c.seat, card: this.ref(c, k, true), status: now, weight: on.length ? 0.6 : 0,
+        text: `${who} ${c.name} ${[on.length ? 'is ' + on.map(x => STATUS_WORDS[x] || x).join(' and ') : '', off.length ? 'is no longer ' + off.map(x => STATUS_WORDS[x] || x).join(' or ') : ''].filter(Boolean).join('; ')}` }, k));
+      p.status = c.status;
+    }
     if ((p.damage || 0) !== c.damage) {
       ops.push(mark({ type: 'damage', seat: c.seat, card: this.ref(c, k, true), damage: c.damage, delta: c.damage - (p.damage || 0), weight: c.damage > (p.damage || 0) ? 0.5 : 0,
         text: c.damage > (p.damage || 0) ? `${this.whose(c.seat)[0].toUpperCase() + this.whose(c.seat).slice(1)} ${c.name} is dealt ${c.damage - (p.damage || 0)} damage` : `${this.whose(c.seat)[0].toUpperCase() + this.whose(c.seat).slice(1)} ${c.name} has no damage marked` }, k));

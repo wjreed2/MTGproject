@@ -150,6 +150,11 @@ class FakeRoom {
       }
       case 'card.tap': for (const id of m.ids) if (this.objects[id]) this.objects[id].tapped = !!m.tapped; break;
       case 'tracker.adjust': { const t = this.objects[m.id]; if (t) t.values[m.index] += m.delta; break; }
+      case 'counter.add': {
+        const c = Object.values(this.objects).find(o => o.kind === 'counter' && o.on === m.cardId && o.type === m.type && (o.label || null) === (m.label || null));
+        if (c) { c.value += m.delta; if (c.value <= 0) delete this.objects[c.id]; } else if (m.delta > 0) { const id = nid('k'); this.objects[id] = { id, kind: 'counter', on: m.cardId, type: m.type, label: m.label || null, value: m.delta }; }
+        break;
+      }
       case 'turn.pass': {
         const a = this.turn.activeSeat;
         this.turn = { activeSeat: a == null ? seat : (a + 3) % 4, turnNumber: this.turn.turnNumber + 1 };
@@ -268,6 +273,17 @@ setInterval(() => {}, 1000);
   await sleep(30);
   check('poison: shown for that seat', room.shows.some(s => s.players && s.players[String(P.tabOf(2))] && s.players[String(P.tabOf(2))].poison === 3));
 
+  // counters and status words: counters as the table's own, status words (goaded…) as labelled counters beside them
+  {
+    const on = () => Object.values(room.objects).filter(o => o.kind === 'counter' && o.on === mountain.id).map(o => (o.label || o.type) + '=' + o.value).sort().join(',');
+    await A.emit({ type: 'counters', seat: 0, card: { key: '0:6', name: 'Mountain' }, counters: { '+1/+1': 2 }, text: 'x', weight: 1 });
+    await A.emit({ type: 'status', seat: 0, card: { key: '0:6', name: 'Mountain' }, status: ['goaded', 'no abilities'], text: 'x', weight: 1 });
+    check('status: goaded and "no abilities" become labelled counters on the card, next to its real counters', on() === 'Goaded=1,No abilities=1,p1p1=2', on());
+    await A.emit({ type: 'counters', seat: 0, card: { key: '0:6', name: 'Mountain' }, counters: { '+1/+1': 1 }, text: 'x', weight: 1 });
+    check('…a counters op leaves the status labels alone', on() === 'Goaded=1,No abilities=1,p1p1=1', on());
+    await A.emit({ type: 'status', seat: 0, card: { key: '0:6', name: 'Mountain' }, status: [], text: 'x', weight: 1 });
+    check('…and status [] takes them off, leaving the counters', on() === 'p1p1=1', on());
+  }
   await sleep(400);
   check('no echo: the adapter\'s own moves come back as nothing from the person', sent.length === 0, sent);
 
@@ -335,6 +351,30 @@ setInterval(() => {}, 1000);
     await until(() => room.hands[0].some(c => c.face.name === 'Llanowar Elves'), 3000);
     check('refused by the rules: the reason goes to the person, the card back to their hand', room.hands[0].some(c => c.face.name === 'Llanowar Elves') && !room.objects[e2] && engine.some(m => m.k === 'refused' && /needs \{G\}/.test(m.text)));
     check('…never said to the table', !says(room).some(s => /needs \{G\}/.test(s.text)));
+
+    // a modal card whose only legal play is its land face (a spell // land, the spell not affordable): played as the land
+    ret = null;
+    const mdfc = [{ id: 'land:1:1:back', type: 'play_land', card: { key: '1:1', name: 'Giant Growth' }, label: 'Play the back face', cost: '', speed: 'sorcery' }];
+    p = A.next({ kind: 'turn', seat: 1, round: 1, phase: 'main1', legal: mdfc, pool: [], mana: 0, landsLeft: 1, canAttack: false, stops: { mine: [], theirs: [] } }).then(r => { ret = r; });
+    await nextWait(engine, 'turn');
+    const gg = A.handIds.get('1:1');
+    person.send({ t: 'hand.play', cardId: gg, x: 0.1, z: 0.3, faceUp: true });
+    await until(() => ret, 3000); await p;
+    check('a non-land card whose only legal play is its land face, dragged out: play_land, that action', ret && ret.type === 'play_land' && ret.id === 'land:1:1:back' && ret.card.key === '1:1', ret);
+    await A.emit({ type: 'refused', seat: 1, private: true, intent: 'play_land', card: ret.card, text: 'test: back to the hand', weight: 0 });
+    await until(() => room.hands[0].some(c => c.face.name === 'Giant Growth'), 3000);
+    // a spell cast in the only mode the engine allows (an alternative cost): that action's id goes with the cast
+    ret = null;
+    const alt = [{ id: 'cast:1:1:free', type: 'cast', card: { key: '1:1', name: 'Giant Growth' }, label: 'Cast Giant Growth without paying its mana cost', cost: '', speed: 'instant' }];
+    p = A.next({ kind: 'turn', seat: 1, round: 1, phase: 'main1', legal: alt, pool: [], mana: 0, landsLeft: 0, canAttack: false, stops: { mine: [], theirs: [] } }).then(r => { ret = r; });
+    await nextWait(engine, 'turn');
+    person.send({ t: 'hand.play', cardId: A.handIds.get('1:1'), x: 0.1, z: 0.3, faceUp: true });
+    await until(() => ret, 3000); await p;
+    check('…and a spell whose legal cast is another mode: cast, with that action\'s id', ret && ret.type === 'cast' && ret.id === 'cast:1:1:free', ret);
+    const hopt = A.option({ key: '1:1', name: 'Giant Growth', zone: 'hand', seat: 1 });
+    check('a card in the person\'s hand offered in a choice: its hand id and its picture (the strip shows it as a chip)', hopt && hopt.id === A.handIds.get('1:1') && /Giant%20Growth\.jpg$/.test(hopt.img || ''), hopt);
+    await A.emit({ type: 'refused', seat: 1, private: true, intent: 'cast', card: ret.card, text: 'test: back to the hand', weight: 0 });
+    await until(() => room.hands[0].some(c => c.face.name === 'Giant Growth'), 3000);
 
     // the strip: pass, pass until end of turn
     ret = null;

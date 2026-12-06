@@ -91,6 +91,8 @@
  *   counters    { card: CardRef, counters: {kind: n} }      absolute: the card's counters are now exactly these (loyalty too)
  *   pt          { card: CardRef, power, toughness }         a creature's current power / toughness (weight 0 when it first appears)
  *   damage      { card: CardRef, damage, delta }            damage marked on a creature now (0 at cleanup)
+ *   status      { card: CardRef, status: string[] }         absolute: what the rules say of a permanent beyond its counters
+ *                                                            ('goaded', 'exerted', "doesn't untap", 'no abilities'); [] when none
  *   attach      { card: CardRef, to: CardRef|null }         an Aura / Equipment is now attached to `to`
  *   transform   { card: CardRef, name }                     the card now shows this face / copies this card
  *   control     { card: CardRef, fromSeat, toSeat, tapped, counters }   a permanent changes controller (stays on the battlefield; its state as it arrives)
@@ -103,8 +105,9 @@
  *               seat = the attacking player; `update: true` re-sends the list (a creature put onto the battlefield attacking)
  *   blocks      { attacker: seat, blocks: [{ attacker: CardRef, blockers: CardRef[] }] }    seat = the defending player
  *   combat_damage { attacker: CardRef, blockers?: CardRef[], dealt?: [{ card: CardRef, seat, damage, dies }], through?,
- *                   to?: { kind: 'player', seat }, amount? }   one attacker's combat damage: to its blockers (dealt, with
- *               trample `through`), or to a player (to / amount). Planeswalker combat damage shows as its `counters` op.
+ *                   to?: { kind: 'player', seat } | { kind: 'planeswalker', seat, card: CardRef }, amount? }
+ *               one attacker's combat damage: to its blockers (dealt, with trample `through`; first, then each creature's
+ *               `damage` op), or to a player or a planeswalker (to / amount; a planeswalker's `counters` op follows).
  *   refused     { intent, card, private: true }             an intent the person sent was refused; text = the one-line reason
  *   eliminated  { reason }
  *   game_over   { winner: seat|null, reason }
@@ -199,7 +202,7 @@
 
 const WEIGHT = { game_start: 0, turn: 3, say: 1, draw: 1, hidden: 1, move: 2, cast: 4, token: 2, tap: 1, counters: 1, attach: 1, transform: 2,
   control: 3, life: 1, poison: 1, cmd_damage: 1, attack: 4, blocks: 3, eliminated: 5, game_over: 5,
-  step: 0.2, shuffle: 1, trigger: 1, ability: 1, resolve: 0.5, combat_damage: 2, pt: 0.5, damage: 0.5, player_counters: 1, designations: 1, drawn: 0, hand: 0, refused: 0 };
+  step: 0.2, shuffle: 1, trigger: 1, ability: 1, resolve: 0.5, combat_damage: 2, pt: 0.5, damage: 0.5, status: 0.6, player_counters: 1, designations: 1, drawn: 0, hand: 0, refused: 0 };
 const HIDDEN = new Set(['hand', 'library']);
 const PUBLIC_ZONES = ['battlefield', 'graveyard', 'exile', 'command', 'stack', 'phased'];
 
@@ -267,7 +270,7 @@ function applyOp(m, op) {
       break;
     }
     case 'game_over': m.over = true; break;
-    default: break;      // say, step, attack, blocks, trigger, ability, resolve, combat_damage, pt, damage, refused, drawn, hand: shown, not tracked here
+    default: break;      // say, step, attack, blocks, trigger, ability, resolve, combat_damage, pt, damage, status, refused, drawn, hand: shown, not tracked here
   }
   return m;
 }

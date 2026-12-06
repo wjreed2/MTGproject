@@ -1255,7 +1255,10 @@ function removal(g, e, ctx, act) {
     const cands = g.foreignBf().filter(o => F.matches(g, anyone, o, ctx.src) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && !(e.op === 'destroy' && g.hasKw(o, 'indestructible')));
     // "Exile X target creatures": X of them.
     const xT = e.n && e.n.kind === 'x' && /\bx target\b/i.test(e.text || '') ? Math.max(1, ctx.x || 0) : 0;
-    return g.pilot.chooseEnemyTargets(g, cands, xT || (e.target && e.target.n_targets) || 1, e.op);
+    // Every legal target, the caster's own permanents too unless it says an opponent's (a pilot that offers the
+    // choice to a person shows them all; the AI pilot picks among the opponents' as before).
+    const legal = theirsOnly ? null : () => cands.concat(g.bf.filter(o => !g.hasKw(o, 'shroud') && F.matches(g, anyone, o, ctx.src)));
+    return g.pilot.chooseEnemyTargets(g, cands, xT || (e.target && e.target.n_targets) || 1, e.op, legal);
   });
   let did = false;
   for (const o of picks) {

@@ -1,6 +1,6 @@
 # 29 — Playtest pod: the live-play driver (engine2/live)
 
-**Status:** v2. The engine runs the rules for every seat, the person's included. There is a complete terminal client, a scripted-person test over hundreds of games, and a worker wrapper. The tabletop side has not been moved to v2 yet: MTG Archive's Playtest vs AI ([30-playtest-vs-ai.md](./30-playtest-vs-ai.md)) still drives the person's seat by hand, and every new prompt takes its default there (see `TODO(tabletop)` in `lib/playtest/tabletop-adapter.js`).
+**Status:** v2. The engine runs the rules for every seat, the person's included. There is a complete terminal client, a scripted-person test over hundreds of games, and a worker wrapper. MTG Archive's Playtest vs AI ([30-playtest-vs-ai.md](./30-playtest-vs-ai.md)) runs on it: the person plays through the tabletop and every prompt reaches them in the engine strip.
 
 The live driver lets a person play one seat of a four-player Commander game against three of the sim engine's AI pilots ([27-goldfish-sim.md](./27-goldfish-sim.md), `engine2/sim/`).
 
@@ -197,8 +197,10 @@ Every state change is an op, in the order the rules make them. Each op has a pla
 - **Combat.**
   - `attack` names each attacker's target (a player or a planeswalker).
   - `blocks` names the blocker placement.
-  - `combat_damage` gives, per attacker, the damage to each blocker (and whether it dies) and any trample through, or the damage to a player.
+  - The declare-attackers `step` op comes before the person is asked to declare attackers.
+  - `combat_damage` gives, per attacker, the damage to each blocker (and whether it dies) and any trample through, or the damage to a player or a planeswalker. A fight's op comes first, then the `damage` op of each creature; a planeswalker's op comes before its `counters` (loyalty) op.
 - **Creatures.** `pt` gives a creature's current power and toughness (on entering, and on every change). `damage` gives its marked damage.
+- **Status.** `status` gives, absolutely, what the rules say of a permanent beyond its counters: `goaded`, `exerted`, `doesn't untap`, `no abilities` (an empty list when none).
 - **Players.** Every player value is absolute:
   - `life`;
   - `poison`;
@@ -215,9 +217,8 @@ Every state change is an op, in the order the rules make them. Each op has a pla
 
 **What is still narration only** (a `say` line, no structured op):
 
-- **Rules-changing statics.** Static effects that change rules or abilities ("loses all abilities", "can't block", goad, exert) show up only through their results.
-- **Planeswalker combat damage.** It is a `counters` op (the new loyalty) plus the narration, not a `combat_damage` op.
-- **Mana pool.** Mana added to a pool shows in the person's prompts (`pool`), not as an op.
+- **Other rules-changing statics.** "Can't block", "can't attack" and the like show up through their results (and an Aura that does it sits on its host).
+- **Mana pool.** Mana added to a pool shows in the person's turn and priority prompts (`pool`, shown in the strip), not as an op.
 
 ## The not-read list
 
@@ -236,7 +237,7 @@ Where the list turns up:
 - **Abnormal end:** on the rejection (`error.unread`) and from `session.unread()`.
 - **During play:** to `adapter.unread(rows)` as the list grows.
 
-The archive session hands it to `recordUnread(rows)` (`lib/playtest/session.js`). For now that logs a count. `TODO(sim-unread)`: store it through `lib/sim-unread.js` once those branches merge.
+The archive session hands it to `recordUnread(rows)` (`lib/playtest/session.js`), which logs a count and stores the rows through `lib/sim-unread.js` with source `playtest` (table `sim_unread_effects`).
 
 ## Live caps
 
@@ -259,7 +260,7 @@ Each is inert on a batch table:
 - **`effects.js`.**
   - `capOf` (live caps).
   - The `anyTargetDamage` hook, so "any target" damage is asked of the person (players and planeswalkers included).
-  - The `chooseEnemyTargets` legal thunk.
+  - The `chooseEnemyTargets` legal thunk (removal that is not "an opponent's" also lists the caster's own permanents).
   - `chooseMay` / `mayCast` / `chooseMayPay` / `chooseUnless` (optional effects asked).
   - Kicked filters.
   - The any-target and players-only conditions read the effect text.
@@ -267,6 +268,7 @@ Each is inert on a batch table:
   - `capOf`.
   - Miracle and madness casts asked (`mayCast`).
   - `chooseLifeX`.
+  - `exerted` is set beside `frozen` (and cleared with it) so the stream can say "exerted".
 - **`table.js`.** The actions cap.
 - **`filter.js`.** `kicked`.
 - **`cards.js`.** Echo and cumulative upkeep asked (`chooseMayPay`), and paid from the person's plan.
@@ -339,11 +341,22 @@ Prompts are answered inline. Enter takes the default. Piped stdin works, and the
   - On an abnormal end it is on the error and in `session.unread()`.
 - **Batch unchanged.** `tracePod` gives identical traces before and after the live driver runs.
 
+## Live-only rules
+
+These run on a live table only (the driver wraps the games; batch simulation is untouched):
+
+- **No legal target, no cast.** A spell whose effect needs one permanent target (destroy, exile, bounce, tap, pump, …
+  "target creature") is not in `legalActions` and is refused with "there is no legal target for it" when nothing on
+  any battlefield can be targeted (shroud; an opponent's hexproof or protection).
+- **Ward.** A spell or ability that targets an opponent's permanent with ward {N} or "ward—pay N life" is countered
+  unless its controller pays: the person is asked (yes/no, default pay when they can); an AI pays when it can. The
+  ward trigger is shown going on the stack and resolving.
+- **Auras without a creature** go to the graveyard (state-based action), so "when this is put into a graveyard from
+  the battlefield" (Rancor) triggers.
+- **A goad Aura** is offered on the opponents' creatures too, as a "can't attack" Aura is.
+
 ## Known gaps
 
-- **Targets with no legal choice.** A targeted spell can be cast when it has no legal target; it then does nothing. Example: Rapid Hybridization with no creature.
-- **Own creatures as removal targets.** "Destroy target creature" style removal offers only opponents' creatures, as the AI pilot's target code does.
-- **Ward** is not modelled.
-- **Some one-off card behaviours are missing.** Example: Rancor returning to hand.
+- **Ward** resolves at once, with no priority window between its trigger and its resolution; ward costs other than mana
+  or life go on the not-read list.
 - **Narration-only changes.** See "What is still narration only" above.
-- **The tabletop client** has not been moved to v2: docs/30.

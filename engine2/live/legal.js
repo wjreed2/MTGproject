@@ -14,6 +14,7 @@
 
 const { parseCost, cloneCost, planPayment } = require('../sim/mana');
 const { keyOf } = require('./stream');
+const F = require('../sim/filter');
 
 const SORCERY_ABILITY = /\bactivate (?:this ability )?only as a sorcery\b|\bactivate only during your turn\b|^equip\b|^reconfigure\b|^station\b|^level up\b/i;
 const ALT_LISTED = ['flashback', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'overload'];
@@ -53,6 +54,46 @@ function quietly(g, fn) {
 
 /** A spell that counters a spell (it is aimed at one on the stack as it is cast). */
 const countersSpell = def => (def.statics || []).some(rec => ((rec.a && rec.a.effects) || []).some(e => e.op === 'counter_spell'));
+
+// ── targets ─────────────────────────────────────────────────────────────────
+// A spell with a required target can't be cast without a legal one (rule 601.2c). The ops whose single
+// target is a permanent on the battlefield; "any target" damage can always aim at a player.
+const TARGET_OPS = new Set(['destroy', 'exile', 'bounce', 'tuck', 'tap', 'untap', 'gain_control', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'damage', 'fight']);
+/** The effects of a spell that each need one permanent target to be cast at all. */
+function requiredTargets(def) {
+  const out = [];
+  if (!def || def.isPermanent) return out;                                  // an Aura's host is chosen another way
+  for (const rec of def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+    if (!TARGET_OPS.has(e.op) || !e.target || e.target.up_to) continue;
+    const f = e.target.object, text = String(e.text || '');
+    if (!f || f.all || f.or_self || (f.zone && f.zone !== 'battlefield') || (e.zone_from && e.zone_from !== 'battlefield')) continue;
+    if (!/\btarget\b/i.test(text) || /\bup to\b|\bany (number|target)\b|\bor player\b|\bplayer or\b/i.test(text)) continue;
+    out.push(e);
+  }
+  return out;
+}
+/** Could this permanent be the target of a spell the person casts? (Hexproof and protection only stop opponents.) */
+function targetable(g, o) {
+  if (!o || o.zone !== 'battlefield') return false;
+  const h = o.home || g;
+  if (h.hasKw(o, 'shroud')) return false;
+  return h === g || !(h.hasKw(o, 'hexproof') || h.hasKw(o, 'protection'));
+}
+/** The reason `def` can't be cast now for want of a legal target, or null. */
+function noTargetReason(g, def, obj) {
+  if (def && g.table && countersSpell(def) && !g.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && it.obj !== obj)) return `${def.name}: there is no spell on the stack to counter`;
+  const need = requiredTargets(def);
+  if (!need.length || !g.table) return null;
+  const all = g.bf.concat(g.foreignBf());
+  for (const e of need) {
+    const f = e.target.object, theirs = f.controller === 'opp' || /\b(an opponent controls|you don'?t control)\b/i.test(String(e.text || '')), mine = f.controller === 'you';
+    const pool = theirs ? g.foreignBf() : mine ? g.bf : all;
+    const any = Object.assign({}, f, { controller: null });
+    const ok = pool.some(o => targetable(g, o) && quietly(g, () => { try { return F.matches(g, any, o, obj); } catch (_) { return false; } }));
+    if (!ok) return `${def.name}: there is no legal target for it (${String(e.text || e.op).replace(/\.$/, '').slice(0, 60)})`;
+  }
+  return null;
+}
 
 /** Every way to start casting a spell the person has: [{ obj, mode, def }]. */
 function castCandidates(g) {
@@ -125,6 +166,7 @@ function legalActions(g, opts) {
     if (!inst && !sorcery) continue;
     const info = quietly(g, () => { try { return g.castable(c.obj, c.mode); } catch (_) { return null; } });
     if (!info) continue;
+    if (noTargetReason(g, c.def, c.obj)) continue;
     const xMax = c.def && c.def.cost && c.def.cost.x ? info.x : 0;
     const kick = kickerCost(c.def);
     const name = c.def ? c.def.name : c.obj.def.name;
@@ -237,6 +279,8 @@ function whyNotCast(g, obj, mode) {
   if (def.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') return `${name} has no mana cost: it can only be cast another way`;
   for (const r of def.restrictions || []) if (r.kind === 'cast_only_if') return `${name}: ${String(r.text || 'a casting restriction').slice(0, 80)} (the engine does not check this — cast it by hand)`;
   if (T.cantCast(g, obj)) { const l = T.locksOn(g).find(x => /silence|sorcery_only|no_even/.test(x.l.kind)); return `you can't cast ${name} now${l ? ' (' + l.o.def.name + ')' : ''}`; }
+  const nt = noTargetReason(g, def, obj);
+  if (nt) return nt;
   const cost = quietly(g, () => g.spellCost(obj, mode));
   if (cost.life && cost.life >= g.you.life) return `${name} costs ${cost.life} life and you have ${g.you.life}`;
   for (const ac of def.additional || []) {
@@ -312,4 +356,4 @@ function tapForMana(g, obj, colour) {
   return null;
 }
 
-module.exports = { countersSpell, legalActions, plain, unplayable, whyNotCast, whyNotAbility, payPlan, tapForMana, sorceryTiming, instantSpell, kickerCost, costText, quietly, castCandidates, SORCERY_ABILITY };
+module.exports = { countersSpell, noTargetReason, requiredTargets, targetable, legalActions, plain, unplayable, whyNotCast, whyNotAbility, payPlan, tapForMana, sorceryTiming, instantSpell, kickerCost, costText, quietly, castCandidates, SORCERY_ABILITY };

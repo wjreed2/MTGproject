@@ -231,7 +231,7 @@ function makeHumanPilot(D) {
       });
     },
     chooseAuraHost(g, aura) {
-      const T = g.table, harm = /enchanted creature [^.]*?(can'?t attack|can'?t block|loses all (other )?abilities|doesn'?t untap)/i.test(aura.def.text || '');
+      const T = g.table, harm = /enchanted creature [^.]*?(can'?t attack|can'?t block|loses all (other )?abilities|doesn'?t untap|is goaded)/i.test(aura.def.text || '');
       const own = g.bf.filter(o => g.isCreature(o));
       const theirs = T && harm ? g.foreignBf().filter(o => o.home.isCreature(o) && !o.pacified && !o.home.hasKw(o, 'hexproof') && !o.home.hasKw(o, 'shroud')) : [];
       const cands = own.concat(theirs);

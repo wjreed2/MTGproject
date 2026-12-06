@@ -474,6 +474,93 @@ for (const playOn of [true, false]) {
   check('live caps raised on a live table only', T.games[0].capOf('permanents', 200) === LIVE_CAPS.permanents && T.liveCaps.actions === LIVE_CAPS.actions && !!batch);
 }
 
+// 3k. a spell with a required target and no legal one is refused (and not offered as castable); "destroy target
+// creature" offers the person's own creatures too.
+const murder = made({ name: 'Test Murder', types: ['instant'], cost: '{R}', abilities: [{ kind: 'static', effects: [{ op: 'destroy', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, text: 'Destroy target creature.' }], text: 'Destroy target creature.' }] });
+{
+  let offered = true;
+  const { A } = scenario(deckOf([murder], 'Mountain'), deckOf([], 'Island'), { 0: { battlefield: ['Mountain'], hand: ['Test Murder'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.c) { A.c = 1; offered = ctx.legal.some(a => a.card.name === 'Test Murder'); return { type: 'cast', card: { name: 'Test Murder' } }; } return null; } }, { maxTurns: 1 });
+  check('a targeted spell with no legal target is refused with the reason, and not in the legal list', !offered && refusals(A).some(t => /Test Murder: there is no legal target/.test(t)), { offered, refused: refusals(A) });
+}
+{
+  let offered = true;
+  const { A } = scenario(deckOf(['Counterspell'], 'Island'), deckOf([], 'Mountain'), { 0: { battlefield: ['Island', 'Island'], hand: ['Counterspell'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.c) { A.c = 1; offered = ctx.legal.some(a => a.card.name === 'Counterspell'); return { type: 'cast', card: { name: 'Counterspell' } }; } return null; } }, { maxTurns: 1 });
+  check('…a counterspell with no spell on the stack likewise', !offered && refusals(A).some(t => /Counterspell: there is no spell on the stack to counter/.test(t)), { offered, refused: refusals(A) });
+}
+{
+  let prompt = null;
+  const { T } = scenario(deckOf([murder, CARDS.bear], 'Mountain'), deckOf([CARDS.ogre], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Test Bear'], hand: ['Test Murder'] }, 1: { battlefield: ['Test Ogre'] } },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.c) { A.c = 1; return { type: 'cast', card: { name: 'Test Murder' } }; } return null; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'targets') { prompt = p; return { choose: [p.options.find(o => o.name === 'Test Bear').key] }; } return null; } }, { maxTurns: 1 });
+  check('"destroy target creature" offers the person\'s own creatures as well as the AI\'s, and destroys the one chosen', prompt && prompt.options.map(o => o.name).sort().join() === 'Test Bear,Test Ogre' && at(T, 0, 'Test Bear') === 'graveyard' && at(T, 1, 'Test Ogre') === 'battlefield', prompt && prompt.options.map(o => o.name));
+}
+
+// 3l. ward: targeting an AI creature with ward asks the person to pay; not paying counters the spell.
+for (const pay of [true, false]) {
+  const warded = made({ name: 'Test Warded', types: ['creature'], cost: '{1}{U}', pt: [2, 2], keywords: [{ name: 'Ward', param: '{2}' }], text: 'Ward {2}' });
+  let asked = null;
+  const { A, T } = scenario(deckOf([murder], 'Mountain'), deckOf([warded], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain'], hand: ['Test Murder'] }, 1: { battlefield: ['Test Warded'] } },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.c) { A.c = 1; return { type: 'cast', card: { name: 'Test Murder' } }; } return null; },
+      ask(p) { if (p.what === 'ward') { asked = p; return { yes: pay }; } return null; } }, { maxTurns: 1 });
+  const shown = A.ops.some(op => op.type === 'trigger' && op.card && op.card.name === 'Test Warded') && A.ops.some(op => op.type === 'say' && /ward/.test(op.text));
+  check(`ward {2} is asked and shown as a trigger (${pay ? 'paid: the creature is destroyed' : 'not paid: the spell is countered'})`, asked && asked.amount === 2 && shown && at(T, 1, 'Test Warded') === (pay ? 'graveyard' : 'battlefield') && at(T, 0, 'Test Murder') === 'graveyard',
+    { asked: asked && asked.text, warded: at(T, 1, 'Test Warded'), shown });
+}
+
+// 3m. an Aura whose creature dies goes to the graveyard, so Rancor comes back to its owner's hand.
+{
+  const greenMurder = Object.assign({}, murder, { row: Object.assign({}, murder.row, { mana_cost: '{G}' }), ir: Object.assign({}, murder.ir, { faces: [Object.assign({}, murder.ir.faces[0], { mana_cost: '{G}' })] }) });
+  const { T, A } = scenario(deckOf([greenMurder, CARDS.bear, 'Rancor'], 'Forest'), deckOf([CARDS.ogre], 'Island'),
+    { 0: { battlefield: ['Forest', 'Forest', 'Forest', 'Test Bear'], hand: ['Test Murder', 'Rancor'] }, 1: { battlefield: ['Test Ogre'] } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1') return null;
+        if (!A.r) { A.r = 1; return { type: 'cast', card: { name: 'Rancor' } }; }
+        if (!A.m) { A.m = 1; return { type: 'cast', card: { name: 'Test Murder' } }; }
+        return null; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'targets') { const b = p.options.find(o => o.name === 'Test Bear'); return b ? { choose: [b.key] } : null; } return null; } }, { maxTurns: 1 });
+  check('an Aura left without its creature goes to the graveyard; Rancor returns to its owner\'s hand', at(T, 0, 'Test Bear') === 'graveyard' && at(T, 0, 'Rancor') === 'hand' && A.ops.some(op => op.type === 'trigger' && op.card && op.card.name === 'Rancor'), { rancor: at(T, 0, 'Rancor') });
+}
+
+// 3n. goaded / without abilities: a status op on the creature (not only a line of narration).
+{
+  const impetus = made({ name: 'Test Impetus', types: ['enchantment'], sub: ['Aura'], cost: '{R}', text: 'Enchant creature\nEnchanted creature gets +2/+2 and is goaded.', abilities: [{ kind: 'static', applies_to: { text: 'enchanted creature' }, effects: [{ op: 'pump', pump: { p: 2, t: 2 }, duration: 'permanent', text: 'Enchanted creature gets +2/+2' }], text: 'Enchanted creature gets +2/+2 and is goaded.' }], keywords: [{ name: 'Enchant', param: 'creature' }] });
+  const blank = made({ name: 'Test Blank', types: ['enchantment'], sub: ['Aura'], cost: '{R}', text: 'Enchant creature\nEnchanted creature loses all abilities.', keywords: [{ name: 'Enchant', param: 'creature' }] });
+  const asks = [];
+  const { A } = scenario(deckOf([impetus, blank, CARDS.bear], 'Mountain'), [deckOf([CARDS.ogre], 'Island'), deckOf([CARDS.flyer], 'Island')],
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Test Bear'], hand: ['Test Impetus', 'Test Blank'] }, 1: { battlefield: ['Test Ogre'] }, 2: { battlefield: ['Test Flyer'] } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1') return null;
+        if (!A.r) { A.r = 1; return { type: 'cast', card: { name: 'Test Impetus' } }; }
+        if (!A.b) { A.b = 1; return { type: 'cast', card: { name: 'Test Blank' } }; }
+        return null; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'aura_host') { asks.push(p.options.map(o => o.name)); return { choose: [p.options.find(o => o.name === 'Test Ogre').key] }; } return null; } }, { maxTurns: 1 });
+  const st = A.ops.filter(op => op.type === 'status' && op.card.name === 'Test Ogre').map(op => op.status.join('+'));
+  check('a goad Aura can go on an AI creature; goaded and "no abilities" are status ops on it', asks.length === 2 && asks[0].includes('Test Ogre') && st.includes('goaded') && st.includes('goaded+no abilities'), { asks, st });
+}
+
+// 3o. combat ops in order: the declare-attackers step before the person is asked; a fight before the damage marked on
+// each creature; combat damage to a planeswalker as a combat_damage op before its loyalty changes.
+{
+  let stepFirst = null;
+  scenario(deckOf([CARDS.brute], 'Mountain'), deckOf([CARDS.bear], 'Forest'), { 0: { battlefield: ['Test Brute'] }, 1: { battlefield: ['Test Bear'] } },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.att) { A.att = true; return { type: 'attack' }; } return null; },
+      ask(p, A) { if (p.kind === 'attackers' && stepFirst == null) { const last = A.ops.filter(op => op.type === 'step').pop(); stepFirst = !!last && last.step === 'attackers'; } return null; } }, { maxTurns: 1 });
+  check('the declare-attackers step op comes before the person is asked to declare attackers', stepFirst === true, stepFirst);
+  const { A } = scenario(deckOf([CARDS.bear, CARDS.brute], 'Forest'), deckOf([CARDS.ogre], 'Mountain'), { 0: { battlefield: ['Test Bear'] }, 1: { battlefield: ['Test Ogre'] } },
+    { ask(p) { if (p.kind === 'blocks') return { blocks: [{ attacker: p.attackers[0].key, blockers: [p.blockers[0].key] }] }; return null; } }, { maxTurns: 2 });
+  const i = A.ops.findIndex(op => op.type === 'combat_damage' && op.blockers), d = A.ops.findIndex(op => op.type === 'damage' && op.card.name === 'Test Bear');
+  check('a fight is one combat_damage op (saying who dies) before the damage marked on each creature', i >= 0 && d > i && /Test Bear dies/.test(A.ops[i].text), A.ops[i] && A.ops[i].text);
+  const r = scenario(deckOf([CARDS.brute], 'Mountain'), deckOf([CARDS.walker], 'Plains'), { 0: { battlefield: ['Test Brute'] }, 1: { battlefield: ['Test Walker'] } },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.att) { A.att = true; return { type: 'attack' }; } return null; },
+      ask(p) { if (p.kind === 'attackers') return { attacks: [{ card: p.attackers[0].key, target: p.defenders.find(x => x.kind === 'planeswalker').key }] }; return null; } }, { maxTurns: 1 });
+  const ci = r.A.ops.findIndex(op => op.type === 'combat_damage' && op.to && op.to.kind === 'planeswalker'), li = r.A.ops.findIndex(op => op.type === 'counters' && op.card.name === 'Test Walker' && op.counters.loyalty === 1);
+  check('combat damage to a planeswalker is a combat_damage op, before its loyalty counters change', ci >= 0 && li > ci && r.A.ops[ci].amount === 3 && r.A.ops[ci].to.card.name === 'Test Walker', { ci, li });
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {
@@ -562,6 +649,18 @@ console.log('worker and batch');
     const s3 = runLive({ human, opponents, seed: 11, humanSeat: 0 }, A3);
     let err = null; try { await s3.done; } catch (e) { err = e; }
     check('on an abnormal end the error and session.unread() carry the not-read list so far', !!err && Array.isArray(err.unread) && err.unread.length > 0 && s3.unread().length === err.unread.length, err ? { msg: err.message, n: err.unread && err.unread.length, s: s3.unread().length } : 'no error');
+  }
+  // Settings sent unasked through the worker, while the AI players are acting: a stop on their upkeep from then on.
+  {
+    let send = null, sentAt = null, before = 0, after = 0;
+    const A4 = makeReasonableHuman({ seed: 13 });
+    const ans = A4.answer;
+    A4.answer = p => { if (p.kind === 'priority' && p.forced && p.step === 'upkeep' && p.active !== 1) { if (sentAt == null) before++; else after++; } return ans(p); };
+    const em = A4.emit;
+    A4.emit = op => { em(op); if (sentAt == null && op.type === 'turn' && op.round === 2 && op.seat !== 1 && send) { sentAt = op.round; setTimeout(() => send({ type: 'settings', stop: { step: 'upkeep', whose: 'theirs', on: true } }), 0); } };
+    A4.attach = s => { send = s; };
+    await runLive({ human, opponents, seed: 13, humanSeat: 1, maxTurns: 6 }, A4).done;
+    check('through the worker, a stop switched on unasked while the AI players act applies from then on', sentAt != null && before === 0 && after > 0, { sentAt, before, after });
   }
   const after = [1, 2].map(seed => sim.tracePod(batchPod, { seed }).lines.join('\n'));
   check('batch traces identical before and after loading and running the live driver', after.every((t, k) => t === batchBefore[k]));
