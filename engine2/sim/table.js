@@ -31,6 +31,23 @@ const UNBLOCKABLE = ['unblockable', 'shadow', 'horsemanship', 'fear', 'intimidat
 // Rules a permanent sets for other players, read from its text once per card.
 const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
 const COLOUR = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+/**
+ * Combat damage from `src` (controlled by sg) to the creature `victim` (controlled by vg) — or to a
+ * player when victim is null — is prevented: a fog this turn (Spore Frog, Moonmist, Arachnogenesis),
+ * Fog Bank's "dealt to and dealt by this creature", Dolmen Gate's "attacking creatures you control",
+ * or protection from the source.
+ */
+function preventsCombat(T, sg, src, vg, victim) {
+  const f = T.fog;
+  if (f && f.key === T.turnId() && !(f.except && f.except(sg, src))) return true;
+  const st = src.def._fogBy != null ? src.def._fogBy : (src.def._fogBy = /prevent all combat damage that would be dealt (to and dealt by|by) this creature/i.test(src.def.text || ''));
+  if (st && !src.neutered) return true;
+  if (!victim) return false;
+  const vt = victim.def._fogTo != null ? victim.def._fogTo : (victim.def._fogTo = /prevent all combat damage that would be dealt to (and dealt by )?this creature/i.test(victim.def.text || ''));
+  if (vt && !victim.neutered) return true;
+  if (victim.attacking && vg.bf.some(o => (o.def._gate != null ? o.def._gate : (o.def._gate = /prevent all combat damage that would be dealt to attacking creatures you control/i.test(o.def.text || ''))) && !o.neutered && !o.phasedOut)) return true;
+  return protectedFrom(vg, victim, src);
+}
 /** Does `obj` (in game g) have protection from `from`? Its own text and what its Auras and Equipment grant. */
 function protectedFrom(g, obj, from) {
   const texts = [];
@@ -118,6 +135,9 @@ class Table {
       for (let k = 1; k < this.games.length; k++) g.opps.push(this.proxy(g, this.games[(g.seat + k) % this.games.length]));
     }
   }
+  /** This turn, for "this turn" table-wide effects (fogs). */
+  prevents(sg, src, vg, victim) { return preventsCombat(this, sg, src, vg, victim); }
+  turnId() { return this.round + ':' + (this.active ? this.active.seat : -1); }
   note(text) { if (this.opts.trace) this.log.push({ turn: this.round, phase: 'table', text }); }
 
   // An opponent as one seat sees another: the real numbers, read and written through.
@@ -319,7 +339,7 @@ class Table {
           const top = this.stack[this.stack.length - 1];
           v.note(top ? `responds to ${top.g === v ? 'their own' : top.g.name + "'s"} ${top.kind === 'spell' ? top.obj.def.name : top.label + (top.trigger ? ' trigger' : ' ability')}:`
             : this.step === 'attackers' ? `after ${this.active.name} declares attackers:` : this.step === 'blockers' ? 'after blockers are declared:' : this.step === 'end' ? `at the end of ${this.active === v ? 'their own' : this.active.name + "'s"} turn:` : 'at instant speed:');
-          v.cast(act.obj, act.info, { target: act.target || null, aim: act.aim || null });
+          if (act.rec) v.activate(act.obj, act.rec, act.info); else v.cast(act.obj, act.info, { target: act.target || null, aim: act.aim || null });
           this.holder = v; acted = true;
           break;
         }
@@ -438,22 +458,22 @@ class Table {
     const A = ag.chars(att), ak = A.keywords;
     const strikesFirst = k => k.has('first strike') || k.has('double strike');
     const a = { p: Math.max(0, A.power), t: A.toughness, dmg: att.damage, dt: false, dead: false, dealt: 0 };
-    const bs = block.blockers.filter(b => b.zone === 'battlefield').map(b => { const B = dg.chars(b); return { b, p: Math.max(0, B.power), t: B.toughness, k: B.keywords, dmg: b.damage, dt: false, dead: false, dealt: 0 }; });
+    const bs = block.blockers.filter(b => b.zone === 'battlefield').map(b => { const B = dg.chars(b); return { b, p: Math.max(0, B.power), t: B.toughness, k: B.keywords, dmg: b.damage, dt: false, dead: false, dealt: 0, safe: preventsCombat(this, ag, att, dg, b) }; });
     let through = 0;
     const step = first => {
       const aHits = !a.dead && (first ? strikesFirst(ak) : (!strikesFirst(ak) || ak.has('double strike')));
       const hitters = bs.filter(x => !x.dead && (first ? strikesFirst(x.k) : (!strikesFirst(x.k) || x.k.has('double strike'))));
       let back = 0, dt = false;
-      for (const x of hitters) { back += x.p; x.dealt += x.p; if (x.p > 0 && x.k.has('deathtouch')) dt = true; }
+      for (const x of hitters) { if (x.p <= 0 || preventsCombat(this, dg, x.b, ag, att)) continue; back += x.p; x.dealt += x.p; if (x.k.has('deathtouch')) dt = true; }
       if (aHits) {
         let power = a.p;
         const live = bs.filter(x => !x.dead);
         live.forEach((x, i) => {
           const need = ak.has('deathtouch') ? 1 : Math.max(1, x.t - x.dmg);
           const give = i === live.length - 1 && !ak.has('trample') ? power : Math.min(power, need);
-          if (give > 0) { x.dmg += give; a.dealt += give; power -= give; if (ak.has('deathtouch')) x.dt = true; }
+          if (give > 0) { power -= give; if (!x.safe) { x.dmg += give; a.dealt += give; if (ak.has('deathtouch')) x.dt = true; } }
         });
-        if (ak.has('trample') && power > 0) through += power;
+        if (ak.has('trample') && power > 0 && !preventsCombat(this, ag, att, dg, null)) through += power;
       }
       if (back > 0) { a.dmg += back; if (dt) a.dt = true; }
       for (const x of bs) if (!x.dead && (x.dmg >= x.t || x.dt) && !x.k.has('indestructible')) x.dead = true;
@@ -518,4 +538,4 @@ class Table {
   }
 }
 
-module.exports = { Table };
+module.exports = { Table, preventsCombat };

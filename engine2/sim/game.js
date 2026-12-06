@@ -264,7 +264,7 @@ class Game {
         if (R.classifyStatic(rec, e)) continue;
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each' && pumpFromText(e.text || rec.a.text) && F.quantity(this, e.n && (e.n.kind !== 'variable' || e.n.formula) ? e.n : { kind: 'variable', formula: (/\bfor each (.+?)\.?$/i.exec(e.text || rec.a.text || '') || ['', ''])[0] }, { src: obj }, null) != null) continue;
-        if (!STATIC_OPS.has(e.op) && !(e.op === 'skip_step' && /^skip your draw step\.?$/i.test(String(e.text || '').trim()))) this.skip(d.name, 'static ' + e.op + ': ' + (e.text || rec.a.text || '').slice(0, 80));   // the draw step skip is read in the draw step
+        if (!STATIC_OPS.has(e.op) && !(e.op === 'skip_step' && /^skip your draw step\.?$/i.test(String(e.text || '').trim())) && !/^prevent all (noncombat )?damage that would be dealt to you\b/i.test(String(e.text || '').trim())) this.skip(d.name, 'static ' + e.op + ': ' + (e.text || rec.a.text || '').slice(0, 80));   // the draw step skip is read in the draw step
         else if (e.op === 'pump' && !e.pump && !pumpFromText(e.text)) this.skip(d.name, 'static pump with a formula: ' + (e.text || rec.a.text || '').slice(0, 80));
         else if (e.op === 'pump' && e.n && e.n.kind === 'variable' && F.quantity(this, e.n, { src: obj }, null) == null) this.skip(d.name, 'static pump with a formula: ' + (e.n.formula || '').slice(0, 80));
       }
@@ -661,9 +661,18 @@ class Game {
   focusOpp() { let best = null; for (const o of this.opps) if (!o.dead && (!best || o.life < best.life)) best = o; return best; }
   damageOpp(opp, n, info) {
     if (!opp || opp.dead || n <= 0) return;
-    // "Prevent all damage that would be dealt to you." (Solitary Confinement) — damage only, not loss of life.
-    if (info && info.damage && opp.game && opp.game.bf.some(o => (o.def._shield == null ? (o.def._shield = /prevent all damage that would be dealt to you\./i.test(o.def.text || '')) : o.def._shield) && !o.neutered && !o.phasedOut)) return;
-    if (info && info.damage && opp.game && opp.game.you.protected) return;
+    if (info && info.damage && opp.game) {
+      if (opp.game.you.protected) return;
+      // The damaged player's prevention: Solitary Confinement (all), The Wanderer (noncombat), Gisela (half, rounded up).
+      n = preventedTo(opp.game, n, info);
+      if (n <= 0) return;
+      // "If a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards." (The Mindskinner)
+      if (this.bf.some(o => (o.def._skinner != null ? o.def._skinner : (o.def._skinner = /if a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards/i.test(o.def.text || ''))) && !o.neutered && !o.phasedOut)) {
+        for (const p of this.livingOpps()) { if (p.game) p.game.mill(n); else p.library -= n; this.checkOpp(p); }
+        this.note(`    the damage is prevented; each opponent mills ${n}`);
+        return;
+      }
+    }
     if (info && info.damage) n = this.modDamage(n, info.src);
     // "If an opponent would lose life during your turn, they lose twice that much life instead" (Bloodletter of Aclazotz).
     let lost = n;
@@ -2206,6 +2215,7 @@ class Game {
         const opp = this.pilot.chooseDefender(this, o, dmg);
         if (!opp) break;
         if (blocks && blocks.has(o)) { dmg = this.table.fight(this, o, blocks.get(o)); if (dmg <= 0) continue; }
+        else if (dmg > 0 && this.table && opp.game && this.table.prevents(this, o, opp.game, null)) { this.note(`    ${o.def.name}'s combat damage is prevented`); continue; }
         // Sent at a planeswalker rather than its controller: the damage comes off its loyalty.
         const walker = dmg > 0 && this.walkerPlan && this.walkerPlan.get(o);
         if (walker && walker.zone === 'battlefield' && walker.home && walker.counters && walker.counters.loyalty > 0) {
@@ -2236,6 +2246,22 @@ class Game {
     this.combat = null; this.dirty();
     if (this.afterCombat.length) { for (const fn of this.afterCombat.splice(0)) fn(); this.flush(); }
   }
+}
+
+// Damage about to be dealt to the player of game vg, after their prevention effects.
+const PREVENT_TO = [
+  [/prevent all damage that would be dealt to you\./i, () => 0],
+  [/prevent all noncombat damage that would be dealt to you\b/i, (n, info) => (info.combat ? n : 0)],
+  [/if a source would deal damage to you or a permanent you control, prevent half that damage, rounded up/i, n => Math.floor(n / 2)],
+];
+function preventedTo(vg, n, info) {
+  for (const o of vg.bf) {
+    if (o.neutered || o.phasedOut) continue;
+    const d = o.def;
+    if (d._prevTo === undefined) d._prevTo = PREVENT_TO.filter(([re]) => re.test(d.text || '')).map(([, f]) => f);
+    for (const f of d._prevTo) n = f(n, info);
+  }
+  return n;
 }
 
 // "Spend this mana only to cast …": which spells the mana may pay for. Unreadable = none.

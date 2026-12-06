@@ -1435,6 +1435,7 @@ function makePilot(options) {
       if (!v.active) return null;
       if (v.step === 'blockers' && v.fights) {
         const fs = v.fights, mine = g === fs.ag;
+        if (!mine && ex('fog')) { const f = P.chooseFog(g, fs); if (f) return f; }
         if (!mine && ![...fs.blocks.values()].some(b => b.dg === g)) return null;
         const pairs = [...fs.blocks].filter(([a]) => a.zone === 'battlefield').map(([att, block]) => ({ att, block }));
         const unblocked = mine ? fs.assign.filter(([a, p]) => a.zone === 'battlefield' && p && !p.dead && !fs.blocks.has(a)).map(([att, opp]) => ({ att, opp })) : [];
@@ -1443,6 +1444,25 @@ function makePilot(options) {
       if (g === v.active) return null;
       if (v.step === 'attackers') return P.instantAction(g, { kind: 'attack', active: v.active });
       if (v.step === 'end') return P.instantAction(g, { kind: 'end', active: v.active, next: g.table.nextLiving(v.active) === g });
+      return null;
+    },
+    /**
+     * Another player's attackers are blocked: a fog (an instant, or Spore Frog's sacrifice) when the
+     * combat damage coming at us is lethal, or most of our life, or would kill several of our creatures.
+     */
+    chooseFog(g, fs) {
+      if (g.table.fog && g.table.fog.key === g.table.turnId()) return null;
+      const FOG = /prevent all combat damage that would be dealt this turn/i;
+      let incoming = 0, cmd = 0, losses = 0;
+      for (const [att, p] of fs.assign) {
+        if (att.zone !== 'battlefield' || !p || p.game !== g) continue;
+        const ch = fs.ag.chars(att), n = Math.max(0, ch.power) * (ch.keywords.has('double strike') ? 2 : 1);
+        if (fs.blocks.has(att)) { const r = g.table.duel(fs.ag, att, fs.blocks.get(att), false); incoming += r.through; losses += r.killed.reduce((s, b) => s + threat(g, b), 0); continue; }
+        incoming += n; if (att.isCommander) cmd = Math.max(cmd, n + (p.cmdDmg || 0));
+      }
+      if (!(incoming >= g.you.life || cmd >= 21 || (incoming >= 7 && incoming * 2 >= g.you.life) || losses >= 8)) return null;
+      for (const o of g.you.hand) if (!o.def.isPermanent && FOG.test(o.def.text || '')) { const info = g.castable(o, 'hand'); if (info) return { obj: o, info }; }
+      for (const o of g.bf) for (const rec of o.def.activated) if (FOG.test(rec.a.text || '')) { const info = g.activatable(o, rec); if (info) return { obj: o, rec, info }; }
       return null;
     },
     /**

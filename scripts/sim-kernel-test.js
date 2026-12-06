@@ -1689,5 +1689,54 @@ console.log('Ashaya: nontoken creatures are Forest lands');
   check('…once it is not sick it taps for G', !!sb && JSON.stringify(sb.options || sb.units).includes('"G"'), sb && JSON.stringify(sb.options || sb.units));
 }
 
+console.log('combat damage prevention: Fog Bank, Dolmen Gate, fogs, protection');
+{
+  const { Table } = require('../engine2/sim/table');
+  const run = require('../engine2/sim/effects').run;
+  const cr = (name, p, t, sub, extra) => card(name, Object.assign({ mana_cost: '{1}', types: T(['Creature'], sub || ['Bear']), colors: ['G'], pt: { power: String(p), toughness: String(t) } }, extra || {}));
+  const bank = cr('Test Fog Bank', 0, 2, ['Wall'], { abilities: [{ kind: 'replacement', replaces: { event: 'combat_damage', scope: { or_self: true } }, effects: [{ op: 'restriction', text: 'Prevent all combat damage that would be dealt to and dealt by this creature.' }], text: 'Prevent all combat damage that would be dealt to and dealt by this creature.' }] });
+  const ox = cr('Test Ox', 3, 3), wolf = cr('Test Wolf', 3, 3, ['Wolf']);
+  const knight = cr('Test White Knight', 2, 2, ['Knight'], { colors: ['W'], keywords: [{ name: 'Protection', param: 'from green' }] });
+  knight.row = { oracle_text: 'Protection from green' };
+  const gate = card('Test Gate', { mana_cost: '{2}', types: T(['Artifact']), abilities: [{ kind: 'replacement', replaces: { event: 'deal_combat_damage', scope: { controller: 'you', types: ['creature'] } }, effects: [{ op: 'damage', n: { kind: 'fixed', value: 0 } }], text: 'Prevent all combat damage that would be dealt to attacking creatures you control.' }] });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([bank, ox, wolf, knight, gate].map(c => Object.assign(c, { qty: 2 }))) });
+  const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g, h] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = g;
+  const put = (gg, name) => { const o = gg.you.library.find(x => x.def.name === name); gg.move(o, 'battlefield'); o.sick = false; gg.flush(); return o; };
+  const a = put(g, 'Test Ox'); a.attacking = true;
+  const fb = put(h, 'Test Fog Bank');
+  let r = t.duel(g, a, { dg: h, blockers: [fb] }, false);
+  check('Fog Bank blocks a 3/3: neither dies', !r.attDies && !r.killed.length, [r.attDies, r.killed.map(x => x.def.name), r.through]);
+  const w = put(h, 'Test White Knight');
+  r = t.duel(g, a, { dg: h, blockers: [w] }, false);
+  check('protection from green: the green attacker deals it no damage', !r.killed.includes(w), [r.attDies, r.killed.map(x => x.def.name), r.through]);
+  const ox2 = put(h, 'Test Ox');
+  r = t.duel(g, a, { dg: h, blockers: [ox2] }, false);
+  check('without prevention two 3/3s trade', r.attDies && r.killed.includes(ox2), [r.attDies, r.killed.map(x => x.def.name), r.through]);
+  put(g, 'Test Gate');
+  r = t.duel(g, a, { dg: h, blockers: [ox2] }, false);
+  check('Dolmen Gate: the attacker survives, the blocker still dies', !r.attDies && r.killed.includes(ox2), [r.attDies, r.killed.map(x => x.def.name), r.through]);
+  check('no fog yet: an unblocked attacker\'s damage is not prevented', !t.prevents(g, a, h, null));
+  run(h, [{ op: 'restriction', text: 'Prevent all combat damage that would be dealt this turn by creatures other than Werewolves and Wolves.' }], { src: fb, spell: true });
+  const wf = put(g, 'Test Wolf');
+  check('Moonmist: a non-Wolf\'s combat damage is prevented this turn', t.prevents(g, a, h, null));
+  check('…a Wolf\'s is not', !t.prevents(g, wf, h, null));
+  t.active = h;
+  check('…and the fog ends with the turn', !t.prevents(g, a, h, null));
+  t.active = g;
+  const hp = g.opps.find(p => p.game === h);
+  const half = put(h, 'Test Gate'); half.def = Object.assign({}, half.def, { text: 'If a source would deal damage to you or a permanent you control, prevent half that damage, rounded up.', _prevTo: undefined });
+  const l0 = h.you.life; g.damageOpp(hp, 5, { damage: true, src: a });
+  check('Gisela: half of 5 damage, rounded up, is prevented', h.you.life === l0 - 2, [l0, h.you.life]);
+  const l1 = h.you.life; g.damageOpp(hp, 3, null);
+  check('…loss of life is not damage', h.you.life === l1 - 3, [l1, h.you.life]);
+  const skin = put(g, 'Test Gate'); skin.def = Object.assign({}, skin.def, { text: 'If a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards.', _skinner: undefined });
+  const l2 = h.you.life, lib = h.you.library.length; g.damageOpp(hp, 4, { damage: true, src: a });
+  check('The Mindskinner: no damage, the opponent mills (half of 4 after Gisela) instead', h.you.life === l2 && h.you.library.length === lib - 2, [l2, h.you.life, lib, h.you.library.length]);
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

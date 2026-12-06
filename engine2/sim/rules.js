@@ -32,6 +32,10 @@ function classifyReplacement(rec) {
     const veh = /except it'?s a vehicle artifact with crew (\d+) and it loses all other card types/.exec(text);
     return { kind: 'clone', filter, whose, vehicleCrew: veh ? +veh[1] : null, notLegendary: /isn'?t legendary|not legendary/.test(text) };
   }
+  // Fog Bank: "Prevent all combat damage that would be dealt to and dealt by this creature" — read in combat (table.js preventsCombat).
+  if (/^prevent all combat damage that would be dealt (to and dealt by|by) (this creature|~)\.?$/.test(lc(a.text).trim())) return { kind: 'combat_prevent' };
+  // Read where damage is dealt to a player (game.js preventedTo / damageOpp).
+  if (/^(if a source you control would deal damage to an opponent, prevent that damage and each opponent mills|if a source would deal damage to you or a permanent you control, prevent half that damage)/.test(lc(a.text))) return { kind: 'damage_prevent' };
   // Damage prevention only ever protects you or your creatures from opponents who do nothing.
   if (/^prevent all (combat )?damage that would be dealt to /.test(lc(a.text)) && !/dealt by/.test(lc(a.text))) return { kind: 'moot' };
   // "If you would create a Treasure, instead create those tokens plus an additional Treasure." — only for that kind of token.

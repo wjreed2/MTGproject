@@ -1599,6 +1599,18 @@ function run(g, list, ctx) {
     // Bending: the data spells it several ways (a keyword on a counter effect, a granted ability, bare text).
     const eb = EARTHBEND.exec((e.keyword ? e.keyword + ' ' + (e.keyword_param || '') + ' ' : '') + (e.text || ''));
     if (eb && e.op !== 'modal' && e.op !== 'branch') { const d0 = earthbend(g, /x/i.test(eb[1]) ? (ctx.x || 0) : +eb[1], ctx); ctx.prevDid = d0; any = any || d0; continue; }
+    // A fog: "Prevent all combat damage that would be dealt this turn [by non-Spider creatures / by creatures other than Werewolves and Wolves]."
+    { const fm = /prevent all combat damage that would be dealt this turn(?: by (non-([a-z]+) creatures|creatures other than ([a-z]+(?: and [a-z]+)*)))?/i.exec(e.text || '');
+      if (fm && e.op !== 'modal' && e.op !== 'branch') {
+        let d0 = false;
+        if (g.table && !ctx.announcing) {
+          const spared = (fm[2] || fm[3] || '').toLowerCase().split(/ and /).filter(Boolean).map(w => w.replace(/ves$/, 'f').replace(/s$/, ''));
+          g.table.fog = { key: g.table.turnId(), except: spared.length ? (sg, src) => spared.some(w => src.def.subLc.includes(w)) : null };
+          g.note('    all combat damage this turn is prevented' + (spared.length ? ' except by ' + spared.join('/') + 's' : ''));
+          d0 = true;
+        }
+        ctx.prevDid = d0; any = any || d0; continue;
+      } }
     if (e.op === 'restriction' && /^airbend\b/i.test(e.text || '')) { const d0 = !!OPS.exile(g, Object.assign({}, e, { op: 'exile', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1, up_to: true } }), ctx); ctx.prevDid = d0; any = any || d0; continue; }
     // "Each player chooses a creature they control. Destroy the rest." (Divine Reckoning)
     if (e.op === 'destroy' && /each player chooses a creature they control\. destroy the rest/i.test(e.text || '')) {
