@@ -2022,5 +2022,26 @@ console.log('Cataclysmic Gearhulk: each player keeps one of each type');
   check('one artifact, one creature, one enchantment kept; the rest sacrificed', JSON.stringify(left) === JSON.stringify(['Test Aura Field', 'Test Ox', 'Test Rock']), left);
 }
 
+console.log('Single Combat; Reconnaissance needs an attacker; equip commander');
+{
+  const E = require('../engine2/sim/effects');
+  const cr = card('Test Ox', { mana_cost: '{2}{G}', types: T(['Creature'], ['Ox']), colors: ['G'], pt: { power: '3', toughness: '3' } }, { qty: 3 });
+  const rec = card('Test Recon', { mana_cost: '{W}', types: T(['Enchantment']), oracle_text: '{0}: Remove target attacking creature you control from combat and untap it.',
+    abilities: [{ kind: 'activated', cost: { mana: '{0}' }, activation_limit: 'any_time', effects: [{ op: 'untap', target: { who: 'any', object: { types: ['creature'], controller: 'you' }, n_targets: 1 }, text: 'untap it' }], text: '{0}: Remove target attacking creature you control from combat and untap it.' }] });
+  const plate = card('Test Plate', { mana_cost: '{1}', types: T(['Artifact'], ['Equipment']), oracle_text: 'Equip commander {3}',
+    abilities: [{ kind: 'activated', cost: { mana: '{3}' }, activation_limit: 'sorcery_only', effects: [{ op: 'attach', target: { who: 'any', object: { types: ['creature'], controller: 'you' } }, text: 'Equip commander {3}' }], text: 'Equip commander {3}' }] });
+  const { g, put } = table(Object.assign({}, synth, { cards: synth.cards.concat([cr, rec, plate]) }));
+  const oxen = ['Test Ox', 'Test Ox', 'Test Ox'].map(n => put(n));
+  const r = put('Test Recon'), pl = put('Test Plate');
+  check('Reconnaissance: no attacking creature, so it cannot be activated', g.activatable(r, r.def.activated[0]) === null);
+  oxen[0].attacking = true;
+  check('…and can with one attacking', g.activatable(r, r.def.activated[0]) !== null);
+  oxen[0].attacking = false;
+  E.run(g, [{ op: 'attach', target: { who: 'any', object: { types: ['creature'], controller: 'you' } }, text: 'Equip commander {3}' }], { src: pl });
+  check('equip commander: not attached to a creature that is not the commander', !pl.attachedTo || pl.attachedTo.isCommander, pl.attachedTo && pl.attachedTo.def.name);
+  E.run(g, [{ op: 'sacrifice_forced', target: { who: 'each_player', object: { types: ['creature', 'planeswalker'], all: true } }, text: 'Each player chooses a creature or planeswalker they control, then sacrifices the rest.' }], { src: g.bf[0], trigger: true });
+  check('Single Combat: one creature kept', g.bf.filter(o => g.isCreature(o)).length === 1, g.bf.filter(o => g.isCreature(o)).map(o => o.def.name));
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

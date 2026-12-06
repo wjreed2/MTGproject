@@ -1028,7 +1028,9 @@ const OPS = {
     if (src && !wearable(src)) src = (ctx.last || []).find(wearable) || (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null);
     if (!src || src.zone !== 'battlefield') return false;
     const f = e.target && e.target.object;
-    const cands = g.bf.filter(o => g.isCreature(o) && o !== src && F.matches(g, f, o, src));
+    // "Equip commander" / "Equip legendary creature": only that kind of creature.
+    const eq = /^equip (commander|legendary creature)\b/i.exec(String(e.text || '').trim());
+    const cands = g.bf.filter(o => g.isCreature(o) && o !== src && F.matches(g, f, o, src) && (!eq || (/commander/i.test(eq[1]) ? o.isCommander : o.def.isLegendary)));
     const that = ctx.evt && ctx.evt.obj && ctx.evt.obj !== src && /\bthat creature\b/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) && cands.includes(ctx.evt.obj) ? ctx.evt.obj : null;
     // An Aura that just returned a creature (Animate Dead, Necromancy) goes on that creature and no other.
     const raised = !e.target || !e.target.object ? (ctx.last || []).find(o => o !== src && o.zone === 'battlefield' && g.isCreature(o)) : null;
@@ -1770,6 +1772,23 @@ function runList(g, list, ctx) {
           for (const k of kinds) { const o = ranked.find(x => !keep.has(x) && (k === 'creature' ? h.isCreature(x) : x.def.types.has(k))); if (o) keep.add(o); }
           if (keep.size) g.note(`    ${h.name} keeps ${[...keep].map(o => o.def.name).join(', ')}`);
           for (const o of cands) if (!keep.has(o) && o.zone === 'battlefield' && h.sacrifice(o)) gone++;
+        }
+        if (g.table) g.table.crossDirty = true;
+        ctx.prevDid = gone > 0; any = any || gone > 0; continue;
+      } }
+    // "Each player chooses a creature or planeswalker they control, then sacrifices the rest." (Single Combat)
+    { const sm = /each player chooses an? (creature|planeswalker)(?: or (creature|planeswalker))? they control, then sacrifices the rest/i.exec(e.text || '');
+      if (sm && (e.op === 'sacrifice_forced' || e.op === 'destroy' || !OPS[e.op])) {
+        if (ctx.announcing) { ctx.prevDid = false; continue; }
+        const kinds = [sm[1], sm[2]].filter(Boolean).map(k => k.toLowerCase());
+        const fits = (h, o) => kinds.some(k => k === 'creature' ? h.isCreature(o) : o.def.types.has(k));
+        let gone = 0;
+        for (const h of [g].concat(g.livingOpps().map(p => p.game)).filter(Boolean)) {
+          const cands = h.bf.filter(o => fits(h, o));
+          if (!cands.length) continue;
+          const keep = h.pilot.chooseSacrifice(h, cands, cands.length).slice().reverse()[0];   // the most valuable stays
+          g.note(`    ${h.name} keeps ${keep.def.name}`);
+          for (const o of cands) if (o !== keep && o.zone === 'battlefield' && h.sacrifice(o)) gone++;
         }
         if (g.table) g.table.crossDirty = true;
         ctx.prevDid = gone > 0; any = any || gone > 0; continue;

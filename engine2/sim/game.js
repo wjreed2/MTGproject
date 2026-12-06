@@ -1567,6 +1567,11 @@ class Game {
   activatable(obj, rec) {
     const a = rec.a, c = a.cost || {};
     if (obj.zone !== 'battlefield' || (!rec.granted && !this.active(obj, rec))) return null;
+    // "Remove target attacking creature you control from combat" (Reconnaissance): no legal target outside combat.
+    { const tm = /\btarget attacking creature( you control)?\b/i.exec(a.text || '');
+      if (tm && !(tm[1] ? this.bf : this.bf.concat(this.foreignBf())).some(o => o.attacking && this.isCreature(o))) return null; }
+    // "Equip commander {3}" (Commander's Plate): only while a commander is there to wear it.
+    if (/^equip commander\b/i.test(String(a.text || '').trim()) && !this.bf.some(o => o.isCommander && o !== obj.attachedTo && this.isCreature(o))) return null;
     let tapOther = null, extra = null;
     if (rec.levelUp) { if ((obj.level || 1) !== rec.levelUp - 1) return null; }
     else if (c.other && /^tap (an untapped|another untapped|another) creature you control$/i.test(String(c.other).trim())) {
