@@ -23,6 +23,10 @@ function interpretText(text) {
   });
   eat(/\battached to (a|an|that) (creature|permanent)\b/g, (g, o) => !!o.attachedTo);
   eat(/\b(milled|revealed) this way\b/g);
+  // Face-down permanents (morph, manifest, cloak): "that was turned face up this turn" (Kaust), "face-down", "face-up".
+  eat(/\b(?:that was |that were )?turned face up this turn\b/g, (g, o) => o.turnedUpKey === g.turnKey);
+  eat(/\bface[- ]down\b/g, (g, o) => !!o.faceDown);
+  eat(/\bface[- ]up\b/g, (g, o) => !o.faceDown);
   eat(/\b(?:a spell )?with cascade\b/g, (g, o) => o.def.keywords.has('cascade') || /(^|\n)cascade\b/i.test(o.def.text || ''));                                   // which cards: the caller narrows to ctx.milled / ctx.revealed
   eat(/\b(?:(?:if it |that )?has|with) mutate\b/g, (g, o) => o.def.keywords.has('mutate') || o.def.alternative.some(x => x.name === 'mutate') || !!(o.merged && o.merged.length));
   eat(/\byour first instant spell each turn\b/g, (g, o) => o.def.types.has('instant') && g._instKey === g.turnKey && g._instN === 1);   // Kalamax
@@ -137,6 +141,7 @@ function matches(g, f, obj, src, ref, opts) {
       else if (t === 'token') ok = ok || !!obj.isToken;
       else if (t.startsWith('non')) { if (d.types.has(t.replace(/^non-?/, ''))) return false; ok = true; }
       else if (t === 'creature') ok = ok || (obj.zone === 'battlefield' ? g.isCreature(obj) : d.isCreature);
+      else if (t === 'land') ok = ok || d.isLand || (obj.zone === 'battlefield' && !!g.isLandObj && g.isLandObj(obj));
       else ok = ok || d.types.has(t);
     }
     if (!ok) return false;
@@ -340,7 +345,7 @@ function quantity(g, n, ctx, dflt) {
   if (/^all( of them)?$/.test(f.trim())) return Infinity;
   if (src && /(\bits|'s|this creature'?s?|~'s) power\b/.test(f) && !/greatest|total|equipped|enchanted|sacrificed|target/.test(f)) return Math.max(0, g.chars(src).power);
   if (/number of creatures you control/.test(f)) return g.bf.filter(o => o.def.isCreature).length;
-  if (/number of lands you control/.test(f)) return g.bf.filter(o => o.def.isLand).length;
+  if (/number of lands you control/.test(f)) return g.landCount();
   if (/number of artifacts you control/.test(f)) return g.bf.filter(o => o.def.types.has('artifact')).length;
   if (/number of opponents/.test(f)) return g.opps.filter(o => !o.dead).length;
   if (src && /^(this creature'?s?|its|~'s) toughness$/.test(f.trim())) return Math.max(0, g.chars(src).toughness);
@@ -385,6 +390,7 @@ function quantity(g, n, ctx, dflt) {
     if (/^the power of target creature you control$/.test(ft)) return Math.max(0, ...g.bf.filter(o => g.isCreature(o)).map(o => g.chars(o).power));
     if (/^the life that player lost this turn$/.test(ft)) { const os = evt && evt.opp ? [evt.opp] : g.livingOpps(); return Math.max(0, ...os.map(o => (o.lostKey === g.turnKey ? o.lostTurn : 0))); }
     if (/^(?:for each |the number of )cards? you'?ve drawn this turn$/.test(ft)) return g.you.drawnThisTurn || 0;
+    if (/^the number of cards put into (their|your) graveyard from anywhere this turn$/.test(ft)) { const h = /their/.test(ft) && g.thatOpp && g.thatOpp.game ? g.thatOpp.game : g; return h.gyInKey === h.turnKey ? h.gyInTurn || 0 : 0; }
     if (/^for each poison counter (its controller has|your opponents have|that player has)$/.test(ft)) return g.livingOpps().reduce((k, o) => k + (o.poison || 0), 0);
     if ((q = /^(\d+) plus the number of cards named ([a-z' ,-]+) in your graveyard$/.exec(ft))) return +q[1] + g.you.graveyard.filter(o => lc(o.def.name) === q[2].trim()).length;
     if (/^(x, where x is )?the number of outlaws you control$/.test(ft)) return g.bf.filter(o => ['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'].some(w => o.def.subLc.includes(w))).length;
@@ -414,7 +420,7 @@ function metricValue(g, name, src, ctx) {
   if (/^draw_count_this_turn$|^cards_drawn_this_turn$/.test(name)) return ctx && ctx.evt && ctx.evt.index != null ? ctx.evt.index : g.you.drawnThisTurn;
   switch (name) {
     case 'creatures_you_control': return bf.filter(o => o.def.isCreature).length;
-    case 'lands_you_control': return bf.filter(o => o.def.isLand).length;
+    case 'lands_you_control': return g.landCount ? g.landCount() : bf.filter(o => o.def.isLand).length;
     case 'artifacts_you_control': return bf.filter(o => o.def.types.has('artifact')).length;
     case 'enchantments_you_control': return bf.filter(o => o.def.types.has('enchantment')).length;
     case 'permanents_you_control': return bf.length;
@@ -675,6 +681,7 @@ function condition(g, cond, ctx) {
   if (/^if it didn'?t have decayed$/.test(t)) return !(ctx && ctx.evt && ctx.evt.obj && ((ctx.evt.obj.lastKw && ctx.evt.obj.lastKw.has('decayed')) || ctx.evt.obj.def.keywords.has('decayed')));
   if (/^if you didn'?t cast it from your hand$/.test(t)) return !(src && src.castFromHand);
   if (/^if you attacked this turn$/.test(t)) return !!g.attackedThisTurn;
+  if (/^(at the beginning of )?enchanted player'?s first upkeep each turn$/.test(t)) return !!(ctx && ctx.src && ctx.src.enchantsPlayer);   // the trigger already waits for that player's upkeep, once a turn
   if (/^if a creature died this turn$/.test(t)) return g.diedThisTurn > 0;
   if (/you draw your second card each turn/.test(t)) return !!(ctx && ctx.evt && ctx.evt.index === 2);
   {

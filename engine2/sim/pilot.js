@@ -296,6 +296,8 @@ function makePilot(options) {
     for (const o of x.bf) if (!o.def.isLand && !o.isToken) { const pr = profile(x, o.def); v += (pr.engine ? 2 : 0) + Math.min(3, Math.max(0, pr.value) * 0.2) + (x.comboPieces && x.comboPieces.has(o.def.name) ? 5 : 0); }
     return v;
   }
+  // A player under "whenever enchanted player is attacked" (Curse of Opulence): attacking them pays.
+  const cursedAttacked = (g, p) => !!(g.table && g.table.curses) && g.table.games.some(x => !x.eliminated && x.bf.some(o => o.enchantsPlayer === p.game && /enchanted player is attacked/i.test(o.def.text || '')));
   const boardPower = game => game.bf.reduce((n, o) => n + (game.isCreature(o) ? Math.max(0, game.chars(o).power) : 0), 0);
   const sweepShape = d => spellEffects(d).some(x => (/^(destroy|exile|sacrifice_forced)$/.test(x.op) || (x.op === 'pump' && ((x.pump && x.pump.t <= -2 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || ''))))) && x.target && x.target.object && x.target.object.all
     && x.target.object.controller !== 'you' && x.target.object.controller !== 'opp' && (x.target.object.types || []).some(t => /creature|permanent/i.test(t)));
@@ -644,8 +646,33 @@ function makePilot(options) {
       const pr = priority(g, { def: back, isCommander: false }), info = pr > 0 && g.castable(o, 'back');
       if (info) out.push({ obj: o, info: Object.assign(info, { exileAfter: true }), pr });
     }
+    if (ex('morph')) {
+      // Morph / megamorph / disguise: face down for {3} when the card itself is out of reach, or when turning it
+      // face up later is the point (a "when this is turned face up" ability, or a cheap way into a big creature).
+      for (const o of g.you.hand) {
+        if (!g.morphInfo(o.def)) continue;
+        const pr = o.def.isLand ? 20 : priority(g, o);
+        if (pr <= 0) continue;
+        const info = g.castable(o, 'facedown'); if (!info) continue;
+        if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) continue;
+        const m = g.morphInfo(o.def), up = m.cost.generic + m.cost.pips.length, flip = flipValue(o.def);
+        const normal = out.find(x => x.obj === o);
+        if (normal && !flip && up + 3 >= o.def.mv) continue;                     // casting it face up is as good
+        out.push({ obj: o, info, pr: normal ? pr + (flip ? 4 : -4) : Math.max(1, pr - (flip ? 2 : 10)) });
+      }
+      // Turning one face up: cheaper than casting the card, and it is already in play (before combat, so it attacks as itself).
+      for (const f of g.faceUpOptions()) {
+        const real = f.obj.faceDown.def;
+        const pr = real.isLand ? 15 : priority(g, { def: real, isCommander: false, zone: 'hand' });
+        if (pr <= 0 && !flipValue(real)) continue;
+        if (reserve && avail - f.cost.generic - f.cost.pips.length < reserve) continue;
+        out.push({ obj: f.obj, info: { mode: 'faceup', opt: f, cost: f.cost, plan: f.plan }, pr: Math.max(pr, 30) + 6 + (flipValue(real) ? 6 : 0) });
+      }
+    }
     return out;
   }
+  // A card whose turning face up does something of its own.
+  const flipValue = d => d.triggers.some(r => /\bis turned face up\b/i.test(r.a.text || '')) || d.replacements.some(r => /\bturned face up\b/i.test(r.a.text || ''));
 
   function abilityOptions(g) {
     const out = [];
@@ -684,6 +711,7 @@ function makePilot(options) {
         // "{0}: If this creature is tapped, …" (Eater of the Dead): nothing happens while the condition is false.
         if (effs.length === 1 && effs[0].op === 'branch' && effs[0].condition && F.condition(g, effs[0].condition, { src: obj }) !== true) continue;
         if (effs.some(e => e.op === 'phase_out')) continue;        // phasing your own creature out is a response, not a main-phase play
+        if (effs.some(e => e.op === 'transform_flip') && /\bface[- ]down\b/i.test(a.text || '')) continue;   // Kaust: used in combat (combatFlips)
         const untapOnly = effs.every(e => e.op === 'untap');
         if (untapOnly) {
           // Worth it only to re-use a tapped creature's tap ability (Krenko + Thousand-Year Elixir).
@@ -859,7 +887,7 @@ function makePilot(options) {
         else if (ex('trade') && !freeKill.length && !a.isCommander && killers.every(b => threat(p.game, b) >= threat(g, a) * P.trade)) score = 4;   // any block is a trade we are happy with
         else score = -Infinity;
         if (score > -Infinity) {
-          score += (dying.has(p) ? 3 : 0) + (p === leader && ex('lead') ? P.lead : 0) + (p.life <= total ? 8 : 0) + g.rng() * 2 - tax * 4;
+          score += (cursedAttacked(g, p) ? 2 : 0) + (dying.has(p) ? 3 : 0) + (p === leader && ex('lead') ? P.lead : 0) + (p.life <= total ? 8 : 0) + g.rng() * 2 - tax * 4;
           if (a.isCommander && (p.cmdDmg || 0) + ap >= 21) score += 40;
           else if (a.isCommander && (p.cmdDmg || 0) >= 10) score += 4;
         }
@@ -1229,6 +1257,35 @@ function makePilot(options) {
      * indestructible creature survives anyway, so the choice goes to the best of the others; the commander
      * (back to the command zone for more tax) and engines (abilities) count above raw size.
      */
+    /** "Enchant player": a curse on an opponent (the one we attack most for "is attacked", the shortest library for mill), anything else on us. */
+    choosePlayerForAura(g, aura) {
+      const d = aura.def, t = d.text || '';
+      const opps = g.livingOpps();
+      if (!opps.length || (!d.subtypes.includes('Curse') && !/enchanted player (loses|mills|is attacked|draws)/i.test(t))) return g;
+      if (/\bmills?\b/i.test(t)) return opps.slice().sort((a, b) => a.library - b.library)[0].game;
+      if (/is attacked/i.test(t)) return opps.slice().sort((a, b) => boardPower(a.game) - boardPower(b.game) || a.life - b.life)[0].game;
+      return opps.slice().sort((a, b) => playerThreat(g, b) - playerThreat(g, a))[0].game;
+    },
+    /** Which face-down permanent to turn face up for free: the best real card, a creature first. */
+    chooseFlip(g, cands) {
+      const v = o => { const d = o.faceDown.def; return (d.isCreature ? 20 + (d.basePower || 0) + (d.baseToughness || 0) : 0) + (flipValue(d) ? 8 : 0) + d.mv; };
+      return cands.slice().sort((a, b) => v(b) - v(a))[0] || null;
+    },
+    /** Which card to manifest: a creature card that is cheap to turn face up; from hand, the card the hand needs least. */
+    chooseManifest(g, cands, fromHand) {
+      if (!cands.length) return null;
+      const v = o => (o.def.isCreature ? 30 - Math.max(0, o.def.mv - 4) * 3 : 0) + (fromHand ? -keepValue(g, o) / 4 : 0);
+      return cands.slice().sort((a, b) => v(b) - v(a))[0];
+    },
+    /** In combat, after attackers: free "turn target face-down attacking creature face up" abilities (Kaust). */
+    combatFlips(g) {
+      for (const obj of g.bf.slice()) for (const rec of obj.def.activated) {
+        if (!(rec.a.effects || []).some(e => e.op === 'transform_flip') || !/\bface[- ]down\b/i.test(rec.a.text || '')) continue;
+        if (!g.bf.some(o => o.faceDown && o.attacking && o.faceDown.def.isCreature)) return;
+        const info = g.activatable(obj, rec);
+        if (info && info.cost.generic + info.cost.pips.length === 0) g.activate(obj, rec, info);
+      }
+    },
     chooseKeep(g, cs) {
       const mortal = cs.filter(o => !g.hasKw(o, 'indestructible'));
       const pool = mortal.length ? mortal : cs;

@@ -1547,5 +1547,147 @@ console.log('kicker, offspring, buyback, goad, milled this way');
   check('"two cards that share all their card types were milled this way"', c1 === true && c2 === false, [c1, c2]);
 }
 
+console.log('face-down permanents: morph, megamorph, disguise, manifest, cloak');
+{
+  const kw = (name, param) => ({ name, param: param == null ? null : String(param) });
+  const { Table } = require('../engine2/sim/table');
+  const drawOnUp = { kind: 'triggered', trigger: { event: 'transforms', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'When this creature is turned face up, draw a card.' };
+  const morph = card('Test Morpher', { mana_cost: '{5}{G}', types: T(['Creature'], ['Beast']), colors: ['G'], pt: { power: '5', toughness: '5' }, keywords: [kw('Morph', '{2}{G}')], abilities: [drawOnUp] });
+  const mega = card('Test Megamorpher', { mana_cost: '{1}{G}', types: T(['Creature'], ['Elf']), colors: ['G'], pt: { power: '2', toughness: '1' }, keywords: [kw('Megamorph', '{G}')] });
+  const hydra = card('Test Hooded', { mana_cost: '{X}{G}{G}', types: T(['Creature'], ['Hydra']), colors: ['G'], pt: { power: '0', toughness: '0' }, keywords: [kw('Morph', '{3}')],
+    abilities: [{ kind: 'replacement', replaces: { event: 'transforms' }, effects: [{ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'fixed', value: 5 }, target: { who: 'you', object: { or_self: true } } }], text: 'As this creature is turned face up, put five +1/+1 counters on it.' }] });
+  const watcher = card('Test Mastery', { mana_cost: '{1}{W}', types: T(['Enchantment']), colors: ['W'], abilities: [
+    { kind: 'triggered', trigger: { event: 'transforms', subject: { types: ['permanent'], controller: 'you' }, controller_scope: 'you' }, effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 3 }, target: { who: 'you' } }], text: 'Whenever a permanent you control is turned face up, you gain 3 life.' },
+    { kind: 'activated', cost: { mana: '{1}' }, effects: [{ op: 'play_from_zone', zone_from: 'library', zone_to: 'battlefield', target: { who: 'you' }, text: 'Manifest the top card of your library.' }], text: '{1}: Manifest the top card of your library.' }] });
+  const flipper = card('Test Kaust', { mana_cost: '{G}', types: T(['Creature'], ['Dryad']), colors: ['G'], pt: { power: '1', toughness: '1' }, abilities: [
+    { kind: 'activated', cost: { tap: true }, effects: [{ op: 'transform_flip', target: { who: 'you', object: { controller: 'you', types: ['creature'], text: 'face-down attacking creature' }, n_targets: 1 } }], text: '{T}: Turn target face-down attacking creature you control face up.' }] });
+  const rock = card('Test Rock', { mana_cost: '{3}', types: T(['Artifact']) });
+  const forest = Object.assign(card('Forest', { types: T(['Land'], ['Forest'], ['Basic']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'G' }], text: '{T}: Add {G}.' }] }), { qty: 10 });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([Object.assign(morph, { qty: 2 }), Object.assign(mega, { qty: 3 }), hydra, watcher, flipper, rock, forest]) });
+  const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = g;
+  const put = (name, zone) => { const o = g.you.library.find(x => x.def.name === name); g.move(o, zone || 'battlefield'); o.sick = false; g.flush(); return o; };
+  const drain = () => { while (t.stack && t.stack.length) { const it = t.stack.pop(); it.resolve(); g.flush(); } };
+  const untap = () => { for (const o of g.bf) o.tapped = false; g.dirty(); };
+  for (let i = 0; i < 6; i++) put('Forest');
+  const m = put('Test Morpher', 'hand');
+  const fi = g.castable(m, 'facedown');
+  check('morph: castable face down for {3}', !!fi && fi.cost.generic === 3 && fi.cost.pips.length === 0, fi && fi.cost);
+  g.cast(m, fi); g.flush(); drain();
+  check('…it is a nameless colourless 2/2 with no abilities', m.zone === 'battlefield' && m.def.faceDown && g.chars(m).power === 2 && g.chars(m).toughness === 2 && !m.def.colors.length && !m.def.triggers.length, [m.zone, m.def.name, g.chars(m).power]);
+  const mi = put('Test Mastery');
+  const life = g.you.life, hand = g.you.hand.length;
+  const up = g.faceUpOptions().find(o => o.obj === m);
+  check('morph: turning it up costs its morph cost', !!up && up.cost.generic === 2 && up.cost.pips.join() === 'G', up && up.cost);
+  g.cast(m, { mode: 'faceup', opt: up }); drain();
+  check('…it is the real card again, with its own size', !m.faceDown && m.def.name === 'Test Morpher' && g.chars(m).power === 5, [m.def.name, g.chars(m).power]);
+  check('"when this creature is turned face up" fires (draw), and so does "whenever a permanent you control is turned face up"', g.you.hand.length === hand + 1 && g.you.life === life + 3, [hand, g.you.hand.length, life, g.you.life]);
+  untap();
+  const mg = put('Test Megamorpher', 'hand'); g.cast(mg, g.castable(mg, 'facedown')); g.flush(); drain();
+  const hy = put('Test Hooded', 'hand'); g.cast(hy, g.castable(hy, 'facedown')); g.flush(); drain();
+  untap();
+  g.turnFaceUp(mg, 'megamorph'); g.turnFaceUp(hy, 'morph'); drain();
+  check('megamorph: a +1/+1 counter as it turns up', g.chars(mg).power === 3 && (mg.counters || {})['+1/+1'] === 1, g.chars(mg));
+  check('"as this creature is turned face up, put five +1/+1 counters on it"', g.chars(hy).power === 5, g.chars(hy));
+  // A face-down permanent leaving the battlefield is the real card again.
+  const m2 = put('Test Megamorpher');
+  g.putFaceDown(m2, 'manifest'); g.move(m2, 'graveyard'); g.flush();
+  check('a face-down permanent goes to the graveyard as itself', m2.zone === 'graveyard' && m2.def.name === 'Test Megamorpher' && !m2.faceDown);
+  // Manifest: the top card, face down; a creature card can be turned up for its mana cost, anything else cannot.
+  const lib = g.you.library, rk = lib.find(x => x.def.name === 'Test Rock'); lib.splice(lib.indexOf(rk), 1); lib.unshift(rk);
+  const mrec = mi.def.activated[0];
+  g.activate(mi, mrec, g.activatable(mi, mrec)); drain();
+  check('manifest: the top card enters face down as a 2/2', rk.zone === 'battlefield' && rk.faceDown && g.isCreature(rk), [rk.zone, !!rk.faceDown]);
+  check('…a manifested noncreature card cannot be turned face up', g.faceUpCost(rk) === null);
+  const m3 = put('Test Megamorpher', 'library'); lib.splice(lib.indexOf(m3), 1); lib.unshift(m3);
+  untap(); g.activate(mi, mrec, g.activatable(mi, mrec)); drain();
+  const u3 = g.faceUpCost(m3);
+  check('…a manifested creature card with megamorph turns up for its megamorph cost', !!u3 && u3.kind === 'megamorph', u3);
+  // Kaust: a free flip of a face-down attacker.
+  const k = put('Test Kaust');
+  const fd = put('Test Morpher'); g.putFaceDown(fd, 'morph'); fd.attacking = true;
+  g.activate(k, k.def.activated[0], g.activatable(k, k.def.activated[0])); drain();
+  check('"turn target face-down attacking creature you control face up" (Kaust)', !fd.faceDown && fd.def.name === 'Test Morpher' && fd.turnedUpKey === g.turnKey);
+  check('"that was turned face up this turn" reads it', F.matches(g, { types: ['creature'], text: 'that was turned face up this turn' }, fd, k) && !F.matches(g, { types: ['creature'], text: 'that was turned face up this turn' }, k, k));
+}
+
+console.log('enchant player: curses and Paradox Haze');
+{
+  const kw = (name, param) => ({ name, param: param == null ? null : String(param) });
+  const { Table } = require('../engine2/sim/table');
+  const gold = { name: 'Gold', types: 'Artifact', abilities_text: 'Sacrifice this token: Add one mana of any color.', predefined: true };
+  const opul = card('Test Opulence', { mana_cost: '{R}', types: T(['Enchantment'], ['Aura', 'Curse']), colors: ['R'], keywords: [kw('Enchant', 'player')], abilities: [
+    { kind: 'static', effects: [{ op: 'attach', target: { who: 'any' }, text: 'Enchant player' }], text: 'Enchant player' },
+    { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'any' }, effects: [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, target: { who: 'any' }, token: gold, text: 'create a Gold token' }], text: 'Whenever enchanted player is attacked, create a Gold token.' },
+    { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'opponent' }, effects: [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, target: { who: 'any' }, token: gold, text: 'does the same' }], text: 'Each opponent attacking that player does the same.' }] });
+  const fool = card('Test Fool', { mana_cost: '{4}{B}{B}', types: T(['Enchantment'], ['Aura', 'Curse']), colors: ['B'], keywords: [kw('Enchant', 'player')], abilities: [
+    { kind: 'triggered', trigger: { event: 'draw', subject: { text: 'enchanted player' }, controller_scope: 'any' }, effects: [{ op: 'drain', n: { kind: 'fixed', value: 2 }, target: { who: 'target_player', object: { text: 'enchanted player' } } }], text: 'Whenever enchanted player draws a card, they lose 2 life and you gain 2 life.' }] });
+  const haze = card('Test Haze', { mana_cost: '{2}{U}', types: T(['Enchantment'], ['Aura']), colors: ['U'], keywords: [kw('Enchant', 'player')], abilities: [
+    { kind: 'triggered', trigger: { event: 'upkeep', controller_scope: 'any', condition: { text: "enchanted player's first upkeep each turn" }, once_each_turn: true }, effects: [{ op: 'skip_step', target: { who: 'target_player' }, text: 'that player gets an additional upkeep step after this step.' }], text: "At the beginning of enchanted player's first upkeep each turn, that player gets an additional upkeep step after this step." }] });
+  const ping = card('Test Upkeeper', { mana_cost: '{1}', types: T(['Artifact']), abilities: [
+    { kind: 'triggered', trigger: { event: 'upkeep', controller_scope: 'you' }, effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'At the beginning of your upkeep, you gain 1 life.' }] });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([opul, fool, haze, ping]) });
+  const seats = [0, 1, 2].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g, h, k] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = g;
+  const drain = () => { while (t.stack && t.stack.length) { const it = t.stack.pop(); it.resolve(); g.flush(); } };
+  const resolveAura = (gg, name, who) => { const o = gg.you.library.find(x => x.def.name === name); gg.pilot.choosePlayerForAura = () => who; gg.move(o, 'stack'); gg._resolveSpell(o, { mode: 'hand' }, { src: o }); gg.flush(); drain(); return o; };
+  const op = resolveAura(g, 'Test Opulence', h);
+  check('a curse enchants the chosen player', op.zone === 'battlefield' && op.enchantsPlayer === h);
+  const golds = x => x.bf.filter(o => o.def.name === 'Gold').length;
+  g.emit('player_attacked', { opp: g.opps.find(p => p.game === h), controller: 'you' }); g.flush(); drain();
+  check('"whenever enchanted player is attacked": the curse\'s controller attacking them gets a Gold', golds(g) === 1 && golds(k) === 0, [golds(g), golds(k)]);
+  t.active = k;
+  k.emit('player_attacked', { opp: k.opps.find(p => p.game === h), controller: 'you' }); k.flush(); g.flush(); drain();
+  check('…an opponent attacking that player: both get a Gold', golds(g) === 2 && golds(k) === 1, [golds(g), golds(k)]);
+  k.emit('player_attacked', { opp: k.opps.find(p => p.game === g), controller: 'you' }); k.flush(); g.flush(); drain();
+  check('…attacking someone else does nothing', golds(g) === 2 && golds(k) === 1, [golds(g), golds(k)]);
+  t.active = g;
+  resolveAura(g, 'Test Fool', k);
+  const lk = k.you.life, lg = g.you.life;
+  h.draw(1); h.flush(); g.flush(); drain();
+  check('"whenever enchanted player draws": another player drawing does nothing', k.you.life === lk && g.you.life === lg);
+  k.draw(1); k.flush(); g.flush(); drain();
+  check('…the enchanted player drawing: they lose 2, you gain 2', k.you.life === lk - 2 && g.you.life === lg + 2, [k.you.life, g.you.life]);
+  resolveAura(g, 'Test Haze', g);
+  const pu = g.you.library.find(x => x.def.name === 'Test Upkeeper'); g.move(pu, 'battlefield'); g.flush();
+  const l0 = g.you.life;
+  g.turnSeq = 2; g.turnKey = 'y2'; g.emit('upkeep'); g.flush(); drain(); g.flush(); drain();
+  check('Paradox Haze on yourself: an additional upkeep, so upkeep triggers twice', g.you.life === l0 + 2, [l0, g.you.life]);
+  t.eliminate(k, 'test');
+  g.sba();
+  check('a curse on a player who leaves the game goes to the graveyard', g.you.graveyard.some(o => o.def.name === 'Test Fool'));
+}
+
+console.log('Ashaya: nontoken creatures are Forest lands');
+{
+  const ash = card('Test Ashaya', { mana_cost: '{3}{G}{G}', types: T(['Creature'], ['Elemental']), colors: ['G'], pt: { power: '*', toughness: '*' }, abilities: [
+    { kind: 'static', applies_to: { or_self: true }, effects: [{ op: 'set_pt', n: { kind: 'count', of: { types: ['land'], controller: 'you' } }, text: "Ashaya's power and toughness are each equal to the number of lands you control." }], text: "Ashaya's power and toughness are each equal to the number of lands you control." },
+    { kind: 'static', applies_to: { types: ['creature'], controller: 'you', token: false }, effects: [{ op: 'grant_ability', text: 'Nontoken creatures you control are Forest lands in addition to their other types.' }], text: 'Nontoken creatures you control are Forest lands in addition to their other types.' }] });
+  const bear = card('Test Bear', { mana_cost: '{1}{G}', types: T(['Creature'], ['Bear']), colors: ['G'], pt: { power: '2', toughness: '2' } });
+  const lf = card('Test Landfall', { mana_cost: '{1}', types: T(['Artifact']), abilities: [
+    { kind: 'triggered', trigger: { event: 'landfall', controller_scope: 'you' }, effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Whenever a land you control enters, you gain 1 life.' }] });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([ash, bear, lf]) });
+  const { g, put: put0 } = table(deck);
+  const put = (name, ready) => put0(name, 'battlefield', ready);
+  put('Test Landfall');
+  const lands0 = g.landCount();
+  const a = put('Test Ashaya');
+  check('Ashaya counts itself as a land', g.landCount() === lands0 + 1 && g.chars(a).power === lands0 + 1, [lands0, g.landCount(), g.chars(a).power]);
+  const l0 = g.you.life;
+  const b = put('Test Bear', false);
+  check('a nontoken creature entering is a land entering (landfall)', g.you.life === l0 + 1, [l0, g.you.life]);
+  const src = id => g.sources().find(s => s.id === id);
+  check('a summoning-sick creature-land cannot tap for mana', !src(b.id));
+  b.sick = false; g.dirty();
+  const sb = src(b.id);
+  check('…once it is not sick it taps for G', !!sb && JSON.stringify(sb.options || sb.units).includes('"G"'), sb && JSON.stringify(sb.options || sb.units));
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -87,7 +87,7 @@ class Game {
     this.skipCounts.set(k, (this.skipCounts.get(k) || 0) + 1);
   }
   /** A card got the chance to run its text this game (cast, entered, or an ability of it resolved). */
-  exercise(def) { if (def && def.name) this.exercised.set(def.name, def.oracleId || null); }
+  exercise(def) { if (def && def.name && !def.faceDown) this.exercised.set(def.name, def.oracleId || null); }
   /**
    * Everything this seat's engine did not read this game, with card identity, in one place:
    * [{ name, oracle_id, reason, count }]. Used by the batch report and the live playtest
@@ -248,7 +248,7 @@ class Game {
     if (d.otherFaces.length && !d.backDef && !d.prepDef) this.skip(name, 'other face not played (' + d.layout + ')');
     if (d.ptFallback || (d.backDef && d.backDef.ptFallback)) this.skip(name, 'power/toughness from the hand-kept fallback (engine2/sim/face-pt.json): the catalog row has no face stats — run scripts/backfill-face-stats.js');
     if (d.isVehicle && !d.crew) this.skip(name, 'vehicle with no readable crew cost (never crewed)');
-    for (const rec of d.replacements) if (!this._simpleReplacement(rec) && !R.classifyReplacement(rec) && !(d.isLand && /enters? (the battlefield )?tapped/i.test(rec.a.text || ''))) this.skip(d.name, 'replacement effect: ' + (rec.a.text || '').slice(0, 80));
+    for (const rec of d.replacements) if (!this._simpleReplacement(rec) && !R.classifyReplacement(rec) && !faceUpReplacement(rec) && !(d.isLand && /enters? (the battlefield )?tapped/i.test(rec.a.text || ''))) this.skip(d.name, 'replacement effect: ' + (rec.a.text || '').slice(0, 80));
     for (const r of d.restrictions) if (r.kind === 'cast_only_if') this.skip(d.name, 'cast restriction: ' + r.text);
     if (!d.isPermanent) return;
     for (const rec of d.statics) {
@@ -259,6 +259,7 @@ class Game {
         if (/^\s*start your engines!?\s*(start your engines!?\s*)?$|has all activated abilities of all [a-z]+ cards in (your graveyard|all graveyards)|as you cascade, you may put a land card|nonland permanent cards in your graveyard have retrace|nonartifact spells you cast have improvise|choose a background|^partner with\b/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // pilot castOptions / castable; deck-building
         if (/^(choose a background|partner with [^.]+|partner)\.?$/i.test(String(e.text || rec.a.text || '').replace(/\s*\(.*$/, '').trim())) continue;   // deck-building, nothing in play
         if (STATIC_MOOT.has(e.op) || (e.op === 'restriction' && d.notCreatureWhile)) continue;
+        if (e.op === 'attach' && /^enchant /i.test(String(e.text || rec.a.text || '').trim())) continue;     // what it enchants: chosen as it resolves
         if (e.op === 'cost_reduction' && !rec.a.applies_to && !(e.target && e.target.object) && (scopeFromText(e.text || rec.a.text) || /this spell costs/i.test((e.text || '') + (rec.a.text || '')))) continue;
         if (R.classifyStatic(rec, e)) continue;
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
@@ -306,6 +307,7 @@ class Game {
           else if (k.kind === 'trigger_extra') r.triggerExtra.push(k);
           else if (k.kind === 'attack_trigger_extra') r.attackTrigExtra = (r.attackTrigExtra || 0) + 1;
           else if (k.kind === 'land_type') r.landUnits.push(k.unit);
+          else if (k.kind === 'creature_forests') r.creatureForests = true;
           else if (k.kind === 'grant_mana') r.grantMana.push(Object.assign({ src: obj }, k));
           else if (k.kind === 'cast_from') { r.castFrom.push(Object.assign({ src: obj, id: obj.id + ':' + rec.idx }, k)); if (k.lands && k.zone === 'library') r.landsFromTop = true; if (k.lands && k.zone === 'graveyard') r.landsFromGraveyard = true; }
           else if (k.kind === 'grant_trigger') r.grantTriggers.push(Object.assign({ src: obj }, k));
@@ -415,6 +417,9 @@ class Game {
       obj.attachedTo = null; obj.tapped = false; obj.damage = 0; obj.mods = null; obj.counters = null; obj.attacking = false; obj.sick = false; obj.used = null;
       if (this.combat) { const i = this.combat.attackers.indexOf(obj); if (i >= 0) this.combat.attackers.splice(i, 1); }
     }
+    // A face-down permanent (or spell) is revealed as it goes anywhere else; what saw it leave saw a 2/2 with no abilities.
+    let fdLeft = null;
+    if (obj.faceDown && to !== 'battlefield' && to !== 'stack') { if (from === 'battlefield') fdLeft = obj.def; obj.def = obj.faceDown.def; obj.faceDown = null; }
     this.dirty();
     if (obj.isToken && to !== 'battlefield') {
       obj.zone = 'gone';
@@ -425,12 +430,13 @@ class Game {
     if (to === 'stack') return true;
     if (to === 'library') { if (opts.bottom) this.you.library.push(obj); else this.you.library.unshift(obj); }
     else this.you[to].push(obj);
+    if (to === 'graveyard') { if (this.gyInKey !== this.turnKey) { this.gyInKey = this.turnKey; this.gyInTurn = 0; } this.gyInTurn++; }
     if (to === 'graveyard' && this._gyWatch !== false) this.emit('to_graveyard', { obj });
     // "…or a creature card is put into a graveyard from anywhere other than the battlefield, or a creature card leaves your graveyard" (Syr Konrad).
     if (obj.def.isCreature && to === 'graveyard' && from !== 'battlefield') this.emit('creature_card_gy', { obj });
     if (obj.def.isCreature && from === 'graveyard' && to !== 'graveyard') this._emit('creature_leaves_gy', { obj });
     if (from === 'graveyard' && to !== 'graveyard' && !this._gyLeft && this._refresh().trig.length) { const q = this.queue.length; this._emit('leaves_gy', { obj }); if (this.queue.length > q) this._gyLeft = true; }
-    if (from === 'battlefield') { if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); }
+    if (from === 'battlefield') { const real = obj.def; if (fdLeft) obj.def = fdLeft; if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); if (fdLeft) obj.def = real; }
     if (to === 'battlefield') this._entered(obj, Object.assign({}, opts, { from }));
     if (quake && obj.zone === to) { this.note(`    ${obj.def.name} returns tapped (earthbent)`); this.move(obj, 'battlefield'); if (obj.zone === 'battlefield') { obj.tapped = true; this.dirty(); } }
     if (comeback && obj.zone === 'graveyard') {
@@ -503,7 +509,7 @@ class Game {
     if (this.bf.length > MAX_PERMANENTS) this.skip(d.name, 'permanent cap reached');
     this.emit('etb', { obj, from: opts.from });
     if (d.subtypes.includes('Saga')) this._lore(obj);
-    if (d.isLand) this.emit('landfall', { obj });
+    if (d.isLand || (d.isCreature && !obj.isToken && this.isLandObj(obj))) this.emit('landfall', { obj });
     if (obj.isToken) { this.tokensThisTurn++; for (const sub of d.subLc) this.knownSubs.add(sub); this.emit('token_created', { obj }); }
   }
   /** Does this permanent enter tapped? `dry`: only predict (the pilot choosing a land) — pay nothing, log nothing. */
@@ -695,6 +701,7 @@ class Game {
         if (!o.def.isLegendary || o.isToken && !o.def.isLegendary) continue;
         if (seen.has(o.def.name)) { this.move(o, 'graveyard'); changed = true; } else seen.set(o.def.name, o);
       }
+      for (const o of this.bf.slice()) if (o.enchantsPlayer && o.enchantsPlayer !== this && o.enchantsPlayer.eliminated) { this.move(o, 'graveyard'); changed = true; }
       for (const o of this.bf.slice()) if (o.def.isAura && !o.attachedTo && o.def.auraNeedsHost && !(o.pacifies && o.pacifies.zone === 'battlefield')) { this.move(o, 'graveyard'); changed = true; }
       for (const o of this.bf.slice()) if (o.pacifies && o.pacifies.zone !== 'battlefield' && o.zone === 'battlefield') { this.move(o, 'graveyard'); changed = true; }
       for (const o of this.bf.slice()) if (o.def.isPlaneswalker && o.counters && o.counters.loyalty != null && o.counters.loyalty <= 0) { this.note(`    ${o.def.name} has no loyalty left`); this.move(o, 'graveyard'); changed = true; }
@@ -735,7 +742,14 @@ class Game {
         if (tr.controller_scope === 'opponent' && evt.controller !== 'opp') continue;
         // An opponent's draw / spell / permanent only counts for abilities that say so.
         if (evt.controller === 'opp' && tr.controller_scope !== 'opponent' && tr.controller_scope !== 'any' && tr.controller_scope !== 'each' && !(tr.subject && tr.subject.controller === 'opp')) continue;
-        const sub = tr.subject;
+        let sub = tr.subject;
+        // "Whenever enchanted player draws / is attacked", "at the beginning of enchanted player's upkeep": that player's events only.
+        if (src.enchantsPlayer && /\b(whenever|when|at the beginning of) enchanted player'?s?\b|\battacking that player\b/i.test(rec.a.text || '')) {
+          const who = event === 'player_attacked' ? (evt.controller === 'you' ? evt.opp && evt.opp.game : evt.victim) : evt.controller === 'you' ? this : evt.opp && evt.opp.game;
+          if (who !== src.enchantsPlayer) continue;
+          if (sub && sub.text) sub = Object.assign({}, sub, { text: null });
+          if (sub && !sub.types && !sub.sub && !sub.or_self) sub = null;
+        }
         if (event === 'cast_spell' && sub) {
           // "Whenever you cast a spell from your graveyard / from your library": only casts from there.
           if ((sub.zone === 'graveyard' || sub.zone === 'library' || sub.zone === 'exile') && evt.from !== sub.zone) continue;
@@ -749,6 +763,8 @@ class Game {
         // "When this artifact enters": its own arrival only, whatever types the subject lists (Contagion Engine).
         if (sub && sub.or_self && evt.obj && evt.obj !== src && (event === 'etb' || event === 'dies' || event === 'ltb') && /^when(?:ever)? this [a-z]+ (?:enters|dies|leaves|is put)\b/i.test(rec.a.text || '')) continue;
         if (alias === 'mutates' && evt.obj !== src) continue;                // "whenever this creature mutates": only itself
+        // "When this creature is turned face up": only itself; "whenever a permanent you control is turned face up": any that fits.
+        if (alias === 'turned_face_up' && sub && (sub.or_self ? evt.obj !== src : !F.matches(this, Object.assign({}, sub, { text: null }), evt.obj, src))) continue;
         if (evt.obj && !alias && !gyEvt) {
           if (selfOnly || (!sub && OBJECT_EVENTS.has(event))) { if (evt.obj !== src) continue; }
           else if (sub && !F.matches(this, sub, evt.obj, src, evt.obj)) continue;
@@ -972,6 +988,9 @@ class Game {
     }
     return null;
   }
+  // A land on the battlefield, counting nontoken creatures under Ashaya's "are Forest lands" static.
+  isLandObj(o) { return o.def.isLand || (!o.isToken && o.def.isCreature && o.zone === 'battlefield' && !!this.rules().creatureForests); }
+  landCount() { return this.bf.filter(o => this.isLandObj(o)).length; }
   canTapForCost(obj) { return !obj.tapped && (!obj.def.isCreature || !obj.sick || this.hasKw(obj, 'haste')); }
   sources() {
     const c = this._refresh();
@@ -982,7 +1001,7 @@ class Game {
       const d = obj.def;
       if (d.tokenMana) { out.push({ id: obj.id, obj, units: rules.treasureDouble && /treasure/i.test(d.name) ? [this.identity, this.identity] : [this.identity], oneShot: true }); continue; }
       const grants = rules.grantMana.length ? rules.grantMana.filter(k => (k.attached ? k.src.attachedTo === obj : F.matches(this, k.filter, obj, k.src))) : [];
-      const typed = d.isLand ? rules.landUnits : [];
+      const typed = d.isLand ? rules.landUnits : (rules.creatureForests && d.isCreature && !obj.isToken && obj.zone === 'battlefield') ? (this.canTapForCost(obj) ? ['G', ...rules.landUnits] : []) : [];
       if (!d.manaAbilities.length && !d.intrinsicMana.length && !grants.length && !typed.length) continue;
       const options = [];
       let oneShot = false;
@@ -1176,6 +1195,15 @@ class Game {
       obj.def = front;
       return r ? Object.assign(r, { mode: 'back' }) : null;
     }
+    // Morph / megamorph / disguise: face down from hand for {3}, as a 2/2 creature spell with no name or mana cost.
+    if (mode === 'facedown') {
+      const m = obj.zone === 'hand' && morphOf(obj.def);
+      if (!m || (this.table && this.table.cantCast(this, obj))) return null;
+      const cost = parseCost('{3}');
+      if (this.table) cost.generic += this.table.spellTax(this, obj);
+      const plan = this.planPay(cost, obj);
+      return plan ? { cost, plan, x: 0, mode, delve: 0, convoke: [], kicks: 0, spree: null, buyback: false, morph: m.kind } : null;
+    }
     const d = obj.def;
     if (d.isLand) return null;
     if (ALT_MODES.has(mode) && !d.alternative.some(a => a.name === mode)) return null;
@@ -1276,7 +1304,10 @@ class Game {
       .sort((a, b) => (this.isCreature(a) ? this.chars(a).power : 0) - (this.isCreature(b) ? this.chars(b).power : 0));
   }
   cast(obj, info, opts) {
+    if (info.mode === 'faceup') return this.payFaceUp(info.opt);          // turning a face-down permanent up is not a spell
     const castFrom = obj.zone;   // hand, graveyard, library, exile, command — "whenever you cast a spell from your graveyard" cares
+    const realName = obj.def.name;
+    if (info.mode === 'facedown') this.putFaceDown(obj, info.morph);
     if (castFrom === 'hand' && (info.mode === 'hand' || info.mode == null) && info.cost.generic + info.cost.pips.length === 0 && obj.def.mv > 0 && this.monolithKey !== this.turnKey && isColourless(obj.def) && this.bf.some(o => monolith(o.def))) { this.monolithKey = this.turnKey; this.note(`    Darksteel Monolith: ${obj.def.name} for {0}`); }
     // Suspend: pay the suspend cost and exile it with time counters; it is cast for free when the last one comes off.
     if (info.mode === 'suspend') {
@@ -1318,6 +1349,7 @@ class Game {
     if (info.mode === 'jumpstart') { for (const o of this.pilot.chooseDiscard(this, 1, obj)) this.discard(o); info.exileAfter = true; }
     if (info.mode === 'command' || (info.mode === 'mutate' && castFrom === 'command')) { this.you.commanderCasts++; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
     obj.kicked = info.kicks || 0; obj.castFromHand = castFrom === 'hand';
+    if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`); else
     this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.mode === 'free' ? ' without paying its mana cost' : info.mode === 'overload' ? ' with overload' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++;
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
@@ -1370,7 +1402,13 @@ class Game {
       if (info.mode === 'evoke') this.sacrifice(obj);
       else if (info.mode === 'dash') { obj.sick = false; this.endStep.push(() => { if (obj.zone === 'battlefield') { this.note(`${d.name} returns to hand (dash)`); this.move(obj, 'hand'); } }); }
       else if (info.mode === 'blitz') { obj.sick = false; this.endStep.push(() => { if (obj.zone === 'battlefield') { this.sacrifice(obj); this.draw(1); } }); }
-      if (d.isAura) {
+      if (d.isAura && enchantsPlayer(d)) {
+        // "Enchant player" (curses, Paradox Haze): the Aura is attached to a player, chosen as it resolves.
+        const who = this.pilot.choosePlayerForAura ? this.pilot.choosePlayerForAura(this, obj) : this;
+        obj.enchantsPlayer = who || this;
+        if (this.table) this.table.curses = true;
+        this.note(`    ${d.name} enchants ${obj.enchantsPlayer === this ? 'its controller' : obj.enchantsPlayer.name || 'an opponent'}`);
+      } else if (d.isAura) {
         const host = this.pilot.chooseAuraHost(this, obj);
         if (host && host.home && host.home !== this && /enchanted creature [^.]*\bis goaded\b/i.test(d.text || '')) {
           host.home.goad(host, this); host.goad.aura = obj; obj.goads = host;
@@ -1881,6 +1919,75 @@ class Game {
     this.emit('transforms', { obj });
     return true;
   }
+  // ── face-down permanents: morph, megamorph, disguise, manifest, cloak ───────
+  /**
+   * Put a card face down: it is a nameless, colourless 2/2 creature with no abilities (with ward {2} for
+   * disguise and cloak) until it is turned face up. `how` is 'morph', 'megamorph', 'disguise', 'manifest' or 'cloak'.
+   */
+  putFaceDown(obj, how) {
+    if (obj.faceDown) return;
+    obj.faceDown = { def: obj.def, how };
+    obj.def = faceDownDef(how === 'disguise' || how === 'cloak');
+    this.dirty();
+  }
+  /** Morph / megamorph / disguise on a card: { kind, cost } (the cost to turn it face up), or null. */
+  morphInfo(def) { return morphOf(def); }
+  /** What turning this face-down permanent face up costs: { kind, cost }, or null when it cannot be. */
+  faceUpCost(obj) {
+    const fd = obj.faceDown;
+    if (!fd || obj.zone !== 'battlefield') return null;
+    const m = morphOf(fd.def);
+    if (m) return m;
+    // A manifested or cloaked creature card: for its mana cost.
+    if ((fd.how === 'manifest' || fd.how === 'cloak') && fd.def.isCreature && !fd.def.cost.x && !fd.def.noCost) return { kind: fd.how, cost: fd.def.cost };
+    return null;
+  }
+  /** Face-down permanents that could be turned face up now, with the payment. */
+  faceUpOptions() {
+    const out = [];
+    for (const o of this.bf) {
+      if (!o.faceDown) continue;
+      const u = this.faceUpCost(o);
+      const plan = u && this.planPay(u.cost);
+      if (plan) out.push({ obj: o, kind: u.kind, cost: u.cost, plan });
+    }
+    return out;
+  }
+  /**
+   * Turn a face-down permanent face up (a special action: no stack, and it does not enter again). Megamorph
+   * adds a +1/+1 counter; "as this is turned face up" replacements apply; "when this is turned face up" triggers.
+   */
+  turnFaceUp(obj, how) {
+    if (!obj.faceDown || obj.zone !== 'battlefield') return false;
+    const real = obj.faceDown.def;
+    obj.faceDown = null; obj.def = real; obj.turnedUpKey = this.turnKey;
+    this.dirty();
+    if (this.table && crossDef(real)) this.table.crossDirty = true;
+    this.note(`    ${real.name} is turned face up${how ? ' (' + how + ')' : ''}`);
+    this.exercise(real); this.audit(obj);
+    if (how === 'megamorph') this.addCounter(obj, '+1/+1', 1);
+    for (const rec of real.replacements) if (faceUpReplacement(rec)) effects.run(this, rec.a.effects, { src: obj, abilityText: rec.a.text || '' });
+    this.emit('turned_face_up', { obj });
+    return true;
+  }
+  /** Pay to turn a face-down permanent face up. */
+  payFaceUp(opt) {
+    if (!opt.obj.faceDown || opt.obj.zone !== 'battlefield') return false;
+    this.note(`turn ${opt.obj.faceDown.def.name} face up for ${opt.cost.generic + opt.cost.pips.length} (${opt.kind})`);
+    this.pay(opt.plan); this.turnMana += opt.cost.generic + opt.cost.pips.length;
+    this.turnFaceUp(opt.obj, opt.kind);
+    this.flush();
+    return true;
+  }
+  /** Manifest / cloak: put a card (the top of the library unless given) onto the battlefield face down. */
+  manifest(card, cloak) {
+    card = card || this.you.library[0];
+    if (!card || this.bf.length >= MAX_PERMANENTS) return null;
+    this.putFaceDown(card, cloak ? 'cloak' : 'manifest');
+    this.note(`    ${cloak ? 'cloak' : 'manifest'} a card (a face-down 2/2)`);
+    this.move(card, 'battlefield');
+    return card.zone === 'battlefield' ? card : null;
+  }
   /** Cycling: pay, discard this card, draw. */
   cycle(obj, cost, plan) {
     this.note(`cycle ${obj.def.name}`);
@@ -2068,10 +2175,14 @@ class Game {
       }
       this.emit('you_attack', { amount: attackers.length });
       this.emit('player_attacks', { amount: attackers.length, controller: 'you' });
+      // Each player attacked this combat ("whenever enchanted player is attacked").
+      if (this.table && this.attackPlan) { const seen = new Set(); for (const o of attackers) { const p = this.attackPlan.get(o); if (p && !p.dead && !seen.has(p)) { seen.add(p); this.emit('player_attacked', { opp: p, controller: 'you' }); } } }
       // Declare-attackers step: attack triggers resolve and every player gets priority
       // (at a real table: removal on an attacker, a flash blocker).
       if (this.table) this.table.step = 'attackers';
       this.flush();
+      // Free flips of face-down attackers (Kaust, Eyes of the Glade), before blockers are declared.
+      if (this.pilot.combatFlips && !this.over && this.bf.some(o => o.faceDown && o.attacking)) { this.pilot.combatFlips(this); this.flush(); }
       // Nothing blocks in a goldfish, so every attacker is unblocked: ninjas may swap in.
       if (!this.table && this.pilot.ninjutsu && !this.over) this.pilot.ninjutsu(this);
       // Damage. The pilot points each attacker at an opponent; at a real table that player may block.
@@ -2195,10 +2306,40 @@ function aliasOf(rec) {
   else if (/put into your graveyard from anywhere/i.test(String((rec.a.trigger.subject && rec.a.trigger.subject.text) || '') + ' ' + t)) a = 'to_graveyard';
   else if (/^one or more cards leave your graveyard$/.test(t.trim())) a = 'leaves_gy';
   else if (/^whenever this creature mutates\b/i.test(String(rec.a.text || '').trim())) a = 'mutates';
+  else if (/\bis turned face up\b/i.test(String(rec.a.text || ''))) a = 'turned_face_up';
+  else if (/^(whenever enchanted player is attacked|each opponent attacking that player does the same)\b/i.test(String(rec.a.text || '').trim())) a = 'player_attacked';
   else if (/^whenever day becomes night or night becomes day\b/i.test(String(rec.a.text || '').trim())) a = 'daynight';
   else if (/^whenever you attack\b/.test(t.trim()) || /^(?:[a-z ]+ — )?whenever you attack\b/i.test(String(rec.a.text || '').trim())) a = 'you_attack';
   return (rec._alias = a);
 }
+
+// "Enchant player": a curse or Paradox Haze.
+function enchantsPlayer(d) { return d._enPlayer != null ? d._enPlayer : (d._enPlayer = /^player$/i.test(String(d.keywords.get('enchant') || '').trim()) || /(^|\n)enchant player\b/i.test(d.text || '')); }
+// A face-down permanent's characteristics: one def each, with and without ward {2}.
+let FD_DEFS = null;
+function faceDownDef(ward) {
+  if (!FD_DEFS) {
+    const base = tokenDef({ name: 'face-down creature', types: 'Creature', pt: '2/2' });
+    const mk = w => Object.assign({}, base, { name: 'face-down creature', isToken: false, layout: 'normal', subtypes: [], subLc: [], colors: [], text: '', faceDown: true,
+      keywords: new Map(w ? [['ward', '{2}']] : []) });
+    FD_DEFS = [mk(false), mk(true)];
+  }
+  return FD_DEFS[ward ? 1 : 0];
+}
+// Morph / megamorph / disguise: { kind, cost } of turning it face up, from the keyword or the card's own costs.
+function morphOf(def) {
+  if (!def || def._morph !== undefined) return def ? def._morph : null;
+  let out = null;
+  for (const k of ['megamorph', 'morph', 'disguise']) {
+    let p = def.keywords && def.keywords.get(k);
+    if (!(p && /\{/.test(p))) for (const a of (def.alternative || []).concat(def.additional || [])) { const m = new RegExp('^' + k + '\\s*((?:\\{[^}]+\\})+)', 'i').exec(String(a.text || '').trim()); if (m) { p = m[1]; break; } }
+    if (!(p && /\{/.test(p)) && def.keywords && def.keywords.has(k)) { const m = new RegExp('(?:^|\\n)' + k + ' ((?:\\{[^}]+\\})+)', 'i').exec(def.text || ''); p = m ? m[1] : null; }
+    if (p && /\{/.test(p)) { out = { kind: k, cost: parseCost(p) }; break; }
+  }
+  return (def._morph = out);
+}
+// "As this creature is turned face up, …" (Hooded Hydra's five counters).
+function faceUpReplacement(rec) { return /\bas (this (creature|permanent)|it|~) is turned face up\b/i.test(rec.a.text || ''); }
 
 // "+1/+1" / "+X/+0" out of an effect's own text, when the IR left the numbers there.
 function pumpFromText(text) {

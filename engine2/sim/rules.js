@@ -103,6 +103,8 @@ function classifyStatic(rec, e) {
     // "If a creature attacking causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time" (Isshin).
     if (/if a creature attacking causes a triggered ability of a permanent you control to trigger/.test(lc(e.condition && e.condition.text) + ' ' + text)) return { kind: 'attack_trigger_extra' };
     // "Each land is a Swamp in addition to its other land types."
+    // "Nontoken creatures you control are Forest lands in addition to their other types" (Ashaya).
+    if (/nontoken creatures you control are forest lands in addition/.test(text)) return { kind: 'creature_forests' };
     m = /each land is an? (plains|island|swamp|mountain|forest) in addition/.exec(text);
     if (m) return { kind: 'land_type', unit: { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' }[m[1]] };
     // "If an artifact or creature entering causes a triggered ability of a permanent you control to trigger, it triggers an additional time."

@@ -850,6 +850,8 @@ const OPS = {
   },
 
   search_library(g, e, ctx) {
+    // "Manifest the top card of your library" filed as a search (Ugin's Mastery).
+    if (/\b(manifest|cloak)\b/i.test((e.keyword || '') + ' ' + (e.text || ''))) return OPS.play_from_zone(g, Object.assign({}, e, { op: 'play_from_zone', zone_from: 'library', zone_to: 'battlefield', target: { who: 'you' } }), ctx);
     if (side(e, ctx, 'you') !== 'you') return false;
     if (g.table && g.table.locked(g, 'no_search')) { g.note('    (cannot search: ' + g.table.locked(g, 'no_search')[0].o.def.name + ')'); return false; }
     // "Its controller may search their library…" (Path to Exile, Ghost Quarter): the player who lost the
@@ -914,6 +916,15 @@ const OPS = {
     // "It becomes night" / "it becomes day": the table's day/night (Table#setDayNight).
     const dn = /\b(?:it )?becomes? (night|day)\b/i.exec(e.text || '');
     if (dn && !e.target) { if (!g.table) return false; g.table.setDayNight(dn[1].toLowerCase()); return true; }
+    // "Turn target face-down (attacking) creature you control face up" (Kaust): free, for the one worth most.
+    const fdText = ((e.target && e.target.object && e.target.object.text) || '') + ' ' + (e.text || '') + ' ' + (ctx.abilityText || '');
+    if (/\bface[- ]down\b/i.test(fdText) && /\bface up\b/i.test((e.text || '') + ' ' + (ctx.abilityText || ''))) {
+      if (ctx.announcing) return false;
+      const att = /\battacking\b/i.test(fdText);
+      const cands = g.bf.filter(x => x.faceDown && (!att || x.attacking));
+      const pick = ctx.flipTarget && cands.includes(ctx.flipTarget) ? ctx.flipTarget : (g.pilot.chooseFlip ? g.pilot.chooseFlip(g, cands) : cands[0]);
+      return !!pick && g.turnFaceUp(pick, cardName(ctx));
+    }
     const o = ctx.src;
     if (!o || o.zone !== 'battlefield') return false;
     if (!o.frontDef && !o.def.backDef) return skip(g, ctx, 'transform (no other face in the card data)');
@@ -974,6 +985,29 @@ const OPS = {
     const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null });
     const from = e.zone_from, to = e.zone_to;
     if (side(e, ctx, 'you') !== 'you') return false;
+    // Manifest / cloak / manifest dread: the top card (or a card from hand) onto the battlefield face down as a 2/2.
+    { const mt = /\b(manifest dread|manifests?|cloaks?)\b/i.exec((e.keyword || '') + ' ' + (e.text || ''));
+      if (mt && (!to || to === 'battlefield')) {
+        if (ctx.announcing) return false;
+        const cloak = /^cloak/i.test(mt[1]);
+        if (/dread/i.test(mt[1])) {
+          // Manifest dread: look at the top two, manifest one, the other goes to the graveyard.
+          const top = g.you.library.slice(0, 2);
+          if (!top.length) return false;
+          const pick = g.pilot.chooseManifest ? g.pilot.chooseManifest(g, top) : top[0];
+          const made = g.manifest(pick, false);
+          for (const o of top) if (o !== pick && o.zone === 'library') g.move(o, 'graveyard');
+          return !!made;
+        }
+        if (from === 'hand') {
+          const pick = g.pilot.chooseManifest ? g.pilot.chooseManifest(g, g.you.hand.slice(), true) : g.you.hand[0];
+          return !!(pick && g.manifest(pick, cloak));
+        }
+        const n = Math.max(1, (e.n && F.quantity(g, e.n, ctx, 1)) || (/\btop two\b/i.test(e.text || '') ? 2 : 1));
+        let any = false;
+        for (let i = 0; i < n && g.you.library.length; i++) if (g.manifest(null, cloak)) any = true;
+        return any;
+      } }
     if (from === 'hand' && to === 'battlefield') {
       // "Put it onto the battlefield" about the card just revealed / looked at.
     if (from === 'library' && to === 'battlefield' && !ctx.revealed && ctx.last && ctx.last.length && ctx.last.every(o => o.zone === 'library')) ctx.revealed = ctx.last;
@@ -1547,7 +1581,21 @@ function run(g, list, ctx) {
       if (r === null) { g.skip(cardName(ctx), 'condition: ' + e.condition.text); ctx.prevDid = false; continue; }
       if (!r) { ctx.prevDid = false; continue; }
     }
-    g.thatOpp = (ctx.evt && ctx.evt.opp) || null;
+    // "That player" / "target player" on an Aura that enchants a player (a curse) is the enchanted player.
+    { const ep = ctx.src && ctx.src.enchantsPlayer; g.thatOpp = ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || null; }
+    // Curse of Opulence: "Each opponent attacking that player does the same" — the attacker gets the Gold.
+    if (e.op === 'create_token' && /^each opponent attacking that player does the same/i.test(String(ctx.abilityText || '').trim())) {
+      const h = ctx.evt && ctx.evt.controller === 'opp' && ctx.evt.opp && ctx.evt.opp.game;
+      const d0 = !!h && !h.eliminated && !ctx.announcing && !!OPS.create_token(h, Object.assign({}, e, { target: { who: 'you' } }), { src: ctx.src, phantom: false });
+      ctx.prevDid = d0; any = any || d0; continue;
+    }
+    // Paradox Haze: "that player gets an additional upkeep step after this step".
+    if (e.op === 'skip_step' && /\badditional upkeep step\b/i.test(e.text || '')) {
+      const ep = (ctx.src && ctx.src.enchantsPlayer) || g;
+      if (ctx.announcing || ep !== g) { ctx.prevDid = false; continue; }
+      g.note('    an additional upkeep step'); g.emit('upkeep');
+      ctx.prevDid = true; any = true; continue;
+    }
     // Bending: the data spells it several ways (a keyword on a counter effect, a granted ability, bare text).
     const eb = EARTHBEND.exec((e.keyword ? e.keyword + ' ' + (e.keyword_param || '') + ' ' : '') + (e.text || ''));
     if (eb && e.op !== 'modal' && e.op !== 'branch') { const d0 = earthbend(g, /x/i.test(eb[1]) ? (ctx.x || 0) : +eb[1], ctx); ctx.prevDid = d0; any = any || d0; continue; }
