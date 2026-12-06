@@ -34,6 +34,7 @@ function classifyReplacement(rec) {
   }
   // Fog Bank: "Prevent all combat damage that would be dealt to and dealt by this creature" — read in combat (table.js preventsCombat).
   if (/^prevent all combat damage that would be dealt (to and dealt by|by) (this creature|~)\.?$/.test(lc(a.text).trim())) return { kind: 'combat_prevent' };
+  if (/^if you would gain life, you gain that much life plus (\d+|one|two) instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#gainLife
   // Read where damage is dealt to a player (game.js preventedTo / damageOpp).
   if (/^(if a source you control would deal damage to an opponent, prevent that damage and each opponent mills|if a source would deal damage to you or a permanent you control, prevent half that damage)/.test(lc(a.text))) return { kind: 'damage_prevent' };
   // Damage prevention only ever protects you or your creatures from opponents who do nothing.
@@ -84,6 +85,9 @@ function classifyStatic(rec, e) {
   const text = lc(e.text) + ' ' + lc(a.text);
   const f = (e.target && e.target.object) || a.applies_to || {};
   const types = (f.types || []).map(lc);
+  // Read where they apply: granted prowl (Game#prowlCost), doubled room abilities (effects venture),
+  // Ranar's free foretell (castable 'foretell_exile').
+  if (/\bspells you cast have prowl \{|room abilities of dungeons you own trigger an additional time|the first card you foretell each turn costs \{0\}/.test(text)) return { kind: 'read_elsewhere' };
   // "If an artifact or creature entering causes a triggered ability of a permanent you control to trigger, it triggers an additional time."
   if (e.op === 'grant_ability' || e.op === 'branch') {
     const ct = lc(e.condition && e.condition.text) + ' ' + text + ' ' + (e.sub || []).map(x => lc(x.text)).join(' ');

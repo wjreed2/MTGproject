@@ -660,7 +660,7 @@ const OPS = {
     if (n > 0) g.note(`    create ${n > 1 ? n + '× ' : ''}${def.name}${def.hasPT ? ` ${def.basePower}/${def.baseToughness}` : ''} token${n > 1 ? 's' : ''}`);
     for (let i = 0; i < n; i++) {
       const o = g.createToken(def, { tapped: !!attacking });
-      if (!o) { g.skip(cardName(ctx), 'permanent cap reached'); break; }
+      if (!o) break;                                        // a cap: createToken recorded it once this game
       if (attacking && o.zone === 'battlefield') {
         o.attacking = true; g.combat.attackers.push(o);
         // "…attacking that player": the one its maker is attacking; "for each opponent… attacking that player": one each.

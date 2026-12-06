@@ -705,8 +705,11 @@ class Game {
     if (!this.livingOpps().length) this.win('all opponents eliminated');
   }
   loseLifeOpp(opp, n) { this.damageOpp(opp, n, null); }
-  gainLife(n) { if (this.shielded) return; if (n > 0 && this.table && this.table.locked(this, 'no_lifegain')) return; if (n > 0) { this.you.life += n; this.lifeGainTurn = (this.lifeGainTurn || 0) + n; this.emit('lifegain', { amount: n }); } }
-  loseLife(n) { if (this.shielded) return; if (n > 0) { this.you.life -= n; this.emit('lifeloss', { amount: n }); if (this.you.life <= 0) this.lose('life total reached 0'); } }
+  gainLife(n) { if (this.shielded) return; if (n > 0 && this.table && this.table.locked(this, 'no_lifegain')) return;
+    // "If you would gain life, you gain that much life plus 1 instead." (Angel of Vitality, Trudge Garden-style)
+    if (n > 0) for (const o of this.bf) { if (o.def._plusLife === undefined) { const m = /if you would gain life, you gain that much life plus (\d+|one|two) instead/i.exec(o.def.text || ''); o.def._plusLife = m ? ({ one: 1, two: 2 }[m[1].toLowerCase()] || +m[1]) : 0; } if (o.def._plusLife && !o.neutered && !o.phasedOut) n += o.def._plusLife; }
+    if (n > 0) { this.you.life += n; this.lifeGainTurn = (this.lifeGainTurn || 0) + n; this.emit('lifegain', { amount: n }); } }
+  loseLife(n) { if (this.shielded) return; if (n > 0) { this.markLoss(n); this.you.life -= n; this.emit('lifeloss', { amount: n }); if (this.you.life <= 0) this.lose('life total reached 0'); } }
   win(reason) { if (this.table) return this.table.declare(this, reason); if (this.over) return; this.over = true; this.won = true; this.winTurn = this.turn; this.winReason = reason; this.note(`WIN — ${reason}`); }
   lose(reason) { if (this.table) return this.table.eliminate(this, reason); if (this.over) return; this.over = true; this.won = false; this.winReason = reason; this.note(`LOSS — ${reason}`); }
 
@@ -1028,6 +1031,9 @@ class Game {
     }
     return null;
   }
+  // Life this player lost this turn (whoever's turn it is), for "if you didn't lose life this turn".
+  markLoss(n) { const k = this.table ? this.table.turnId() : this.turnKey; if (this.lossKey !== k) { this.lossKey = k; this.lossTurn = 0; } this.lossTurn += n; }
+  lostThisTurn() { return this.lossKey === (this.table ? this.table.turnId() : this.turnKey) ? this.lossTurn : 0; }
   // A land on the battlefield, counting nontoken creatures under Ashaya's "are Forest lands" static.
   isLandObj(o) { return o.def.isLand || (!o.isToken && o.def.isCreature && o.zone === 'battlefield' && !!this.rules().creatureForests); }
   landCount() { return this.bf.filter(o => this.isLandObj(o)).length; }

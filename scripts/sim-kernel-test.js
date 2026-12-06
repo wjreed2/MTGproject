@@ -1888,5 +1888,32 @@ console.log('conditional enters-tapped');
   check('"you may have this land enter tapped": it enters untapped (no bonus)', !b.tapped, b.tapped);
 }
 
+console.log('eleventh-round conditions: life lost this turn, cast from hand, gain life plus one');
+{
+  const { Table } = require('../engine2/sim/table');
+  const Fm = require('../engine2/sim/filter');
+  const angel = card('Test Vitality', { mana_cost: '{2}{W}', types: T(['Creature'], ['Angel']), colors: ['W'], pt: { power: '2', toughness: '2' } }, { row: { oracle_text: 'Flying\nIf you would gain life, you gain that much life plus 1 instead.' } });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([angel]) });
+  const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g, h] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = g;
+  const c = (text, ctx) => Fm.condition(g, { text }, ctx || {});
+  check('"if you didn\'t lose life this turn": true before any loss', c("if you didn't lose life this turn") === true);
+  check('"if an opponent lost 2 or more life this turn": false at first', c('if an opponent lost 2 or more life this turn') === false);
+  g.loseLifeOpp(g.opps.find(p => p.game === h), 2);
+  check('…true once an opponent lost 2', c('if an opponent lost 2 or more life this turn') === true);
+  h.loseLifeOpp(h.opps.find(p => p.game === g), 1);
+  check('"if you didn\'t lose life this turn": false after losing 1', c("if you didn't lose life this turn") === false);
+  t.active = h;
+  check('…true again on the next turn', c("if you didn't lose life this turn") === true);
+  t.active = g;
+  check('"if this spell was cast from your hand"', c('If this spell was cast from your hand', { src: { castFrom: 'hand' } }) === true && c('If this spell was cast from your hand', { src: { castFrom: 'graveyard' } }) === false);
+  const o = g.you.library.find(x => x.def.name === 'Test Vitality'); g.move(o, 'battlefield'); g.flush();
+  const l0 = g.you.life; g.gainLife(3);
+  check('Angel of Vitality: gain 3 becomes gain 4', g.you.life === l0 + 4, [l0, g.you.life]);
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

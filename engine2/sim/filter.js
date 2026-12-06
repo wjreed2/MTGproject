@@ -460,7 +460,8 @@ function condition(g, cond, ctx) {
     // Madness: "if it has madness" (Anje), "if this spell's / its madness cost was paid".
     if (/^if it has madness$/.test(t)) { const o = about0; return !!(o && o.def.alternative.some(a => a.name === 'madness')); }
     if (/^if (this spell'?s|its) madness cost was paid$/.test(t)) { const o = (ctx && ctx.src) || about0; return !!(o && o.castMode === 'madness'); }
-    if (/^one or more cards are put into exile from your hand\b/.test(t)) return true;   // read by the trigger's alias (exiled_from_hand)
+    if (/^one or more cards are put into exile from your hand\b/.test(t)) return true;
+    if (/^whenever the ring tempts you$/.test(t)) return true;   // the trigger's alias (ring_tempts) is the condition   // read by the trigger's alias (exiled_from_hand)
     if (/^if the gift was promised$|^for each target beyond the first$/.test(t)) return false;   // costs and side games nobody here pays or plays
     if (/^if both targets are still legal as this ability resolves$/.test(t)) return true;
     if (/^if an? (creature|permanent|artifact|enchantment) is destroyed this way$/.test(t)) return !!(ctx && ctx.removed);
@@ -627,7 +628,15 @@ function condition(g, cond, ctx) {
     if (hm) return hm[2] === 'more' ? g.you.life >= +hm[1] : g.you.life <= +hm[1];
     hm = /^if x is (\d+) or (more|less)$/.exec(t);
     if (hm && ctx && ctx.x != null) return hm[2] === 'more' ? ctx.x >= +hm[1] : ctx.x <= +hm[1];
-    if (/^if you haven'?t cast a spell this turn$/.test(t)) return g.you.spellsThisTurn === 0;
+    if (/^if you (haven'?t|didn'?t) cast a spell this turn$/.test(t)) return g.you.spellsThisTurn === 0;
+    { const lm = /^if an opponent lost (\d+|two|three|four|five) or more life this turn$/.exec(t);
+      if (lm) { const n = num(lm[1]); return g.livingOpps().some(p => (p.game ? p.game.lostThisTurn() : (p.lostKey === g.turnKey ? p.lostTurn : 0)) >= n); } }
+    if (/^if you (didn'?t|haven'?t) (?:lose|lost) life this turn$/.test(t)) return g.lostThisTurn() === 0;
+    if (/^if that player has no cards in hand$/.test(t)) { const ev = (ctx && ctx.evt) || {}; return ev.opp ? (ev.opp.game ? ev.opp.game.you.hand.length : ev.opp.hand) === 0 : g.you.hand.length === 0; }
+    if (/^if that player controls more lands than you$/.test(t)) { const ev = (ctx && ctx.evt) || {}; if (!ev.opp) return false; const mine = g.landCount(); return (ev.opp.game ? ev.opp.game.landCount() : ev.opp.lands) > mine; }
+    if (/^if (?:one or more )?(?:of the )?players? being attacked (?:are|is) poisoned$/.test(t)) { const ps = g.attackPlan ? [...new Set(g.attackPlan.values())] : g.livingOpps(); return ps.some(p => p && (p.poison || 0) > 0); }
+    if (/^if this spell was cast from your hand$/.test(t)) { const o = ctx && ctx.src; return !!o && o.castFrom === 'hand'; }
+    if (/^if this creature hasn'?t been exerted this turn$/.test(t)) { const o = ctx && ctx.src; return !(o && o.exertedKey === g.turnKey); }
     if (/^if your library has no cards in it$/.test(t)) return g.you.library.length === 0;
     if (/^if it'?s your main phase$/.test(t)) return g.phase === 'main1' || g.phase === 'main2';
     if (/^if it'?s the first combat phase of the turn$/.test(t)) return !!g.combat && g.combat.index === 0;
