@@ -18,6 +18,8 @@ const F = require('../sim/filter');
 
 const SORCERY_ABILITY = /\bactivate (?:this ability )?only as a sorcery\b|\bactivate only during your turn\b|^equip\b|^reconfigure\b|^station\b|^level up\b/i;
 const ALT_LISTED = ['flashback', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'overload'];
+/** Ability costs beyond mana, tap, life, counters and sacrifice that the engine pays (game.js activatable). */
+const MODELLED_OTHER = /^tap (an untapped|another untapped|another) creature you control$|^tap (\w+) untapped ([a-z]+) you control$|^(exhaust|waterbend)$|^exert this (land|creature|artifact|permanent)$|^exile this (creature|artifact|enchantment|permanent|card)$|^exile (an?|one) ([a-z ]+?) cards? from your (graveyard|hand)$|^activate only if this creature attacked this turn\.?$/i;
 
 const costText = c => {
   if (!c) return '{0}';
@@ -104,8 +106,15 @@ function castCandidates(g) {
     const back = o.def.backDef;
     if (back && !back.isLand && (o.def.layout === 'modal_dfc' || o.def.layout === 'split' || o.def.layout === 'adventure') && !back.keywords.has('aftermath')) add(o, 'back');
     for (const a of o.def.alternative || []) if (ALT_LISTED.includes(a.name) && a.name !== 'flashback') add(o, a.name);
+    // "If you control a commander, you may cast this spell without paying its mana cost" (Deflecting Swat, Deadly Rollick)
+    if ((o.def.alternative || []).some(a => a.name === 'free_condition' && (!a.cost || /^\{0\}$/.test(a.cost)) && freeConditionMet(g, o, a))) add(o, 'free');
   }
-  for (const o of g.you.command) if (o.isCommander || o === g.commander) add(o, 'command');
+  for (const o of g.you.command) if (o.isCommander || o === g.commander) {
+    add(o, 'command');
+    // A modal double-faced commander: either face may be cast from the command zone (the tax is owed either way).
+    const back = o.def.backDef;
+    if (back && !back.isLand && o.def.layout === 'modal_dfc') add(o, 'command_back');
+  }
   for (const o of g.you.graveyard) {
     if ((o.def.alternative || []).some(a => a.name === 'flashback')) add(o, 'flashback');
     if (o.def.castSelfFrom && o.def.castSelfFrom.includes('graveyard') && !o.def.isLand) add(o, 'hand');
@@ -122,6 +131,34 @@ function castCandidates(g) {
   return out;
 }
 
+/** The name of one face ("Sink into Stupor", not "Sink into Stupor // Soporific Springs"). */
+const faceName = d => String((d && d.name) || '').split(' // ')[0];
+const MODE_WORD = { flashback: 'flashback', evoke: 'evoke', dash: 'dash', blitz: 'blitz', spectacle: 'spectacle', suspend: 'suspend', overload: 'overload', free: 'without paying its mana cost', exile: 'from exile' };
+/**
+ * g.castable for one way of casting, live modes included: 'command_back' is the back face of a modal double-faced
+ * commander cast from the command zone (the sim casts it as 'back'; the commander tax is added here and counted when
+ * it is cast: see the driver's castIntent).
+ */
+function castInfo(g, obj, mode) {
+  if (mode !== 'command_back') return g.castable(obj, mode);
+  if (obj.zone !== 'command') return null;
+  const r = g.castable(obj, 'back');
+  if (!r) return null;
+  const cost = cloneCost(r.cost); cost.generic += 2 * g.you.commanderCasts;
+  if (r.x && obj.def.backDef.cost && obj.def.backDef.cost.x) { /* X spells: the engine's own X already used the spare mana */ }
+  const plan = g.planPay(cost, obj);
+  if (!plan) return null;
+  return Object.assign({}, r, { cost, plan, mode: 'back', commanderBack: true });
+}
+
+/** A "you may cast it without paying its mana cost if …" condition that holds now (read, never guessed). */
+function freeConditionMet(g, obj, alt) {
+  const t = String((alt.condition && alt.condition.text) || alt.text || '');
+  if (/\bcontrol a commander\b/i.test(t)) return g.bf.some(o => o.isCommander || o === g.commander);
+  if (!alt.condition) return false;
+  return quietly(g, () => { try { return F.condition(g, alt.condition, { src: obj }) === true; } catch (_) { return false; } });
+}
+
 /** Lands the person could play now: [{ obj, back }]. */
 function landCandidates(g) {
   if (!sorceryTiming(g) || g.you.landsPlayed >= g.landPlays()) return [];
@@ -129,7 +166,9 @@ function landCandidates(g) {
   const r = g.rules();
   for (const o of g.you.hand) {
     if (o.def.isLand) out.push({ obj: o });
-    else if (o.def.backDef && o.def.backDef.isLand) out.push({ obj: o, back: true });
+    // a modal double-faced card with a land face: its back (a pathway land has two land faces: either one)
+    if (o.def.backDef && o.def.backDef.isLand && o.def.layout === 'modal_dfc') out.push({ obj: o, back: true });
+    else if (!o.def.isLand && o.def.backDef && o.def.backDef.isLand) out.push({ obj: o, back: true });
   }
   for (const o of g.you.exile) if (o.def.isLand && o.playableUntil >= g.turnSeq) out.push({ obj: o });
   const top = g.you.library[0];
@@ -157,22 +196,22 @@ function legalActions(g, opts) {
   const card = (x, zone) => ({ key: keyOf(x), name: x.def.name, zone: zone || x.zone });
   // Lands.
   if (sorcery) for (const l of landCandidates(g)) {
-    const name = l.back ? l.obj.def.backDef.name : l.obj.def.name;
-    out.push({ id: 'land:' + keyOf(l.obj) + (l.back ? ':back' : ''), type: 'play_land', card: card(l.obj), back: !!l.back, label: `Play ${name}${l.obj.zone !== 'hand' ? ' from your ' + l.obj.zone : ''}`, cost: '', speed: 'sorcery', _: { obj: l.obj, back: !!l.back } });
+    const name = faceName(l.back ? l.obj.def.backDef : l.obj.def);
+    out.push({ id: 'land:' + keyOf(l.obj) + (l.back ? ':back' : ''), type: 'play_land', card: card(l.obj), back: !!l.back, face: l.back ? 'back' : 'front', label: `Play ${name}${l.obj.zone !== 'hand' ? ' from your ' + l.obj.zone : ''}${l.back ? ' (land side)' : ''}`, cost: '', speed: 'sorcery', _: { obj: l.obj, back: !!l.back } });
   }
   // Spells.
   for (const c of castCandidates(g)) {
     const inst = instantSpell(g, c.def);
     if (!inst && !sorcery) continue;
-    const info = quietly(g, () => { try { return g.castable(c.obj, c.mode); } catch (_) { return null; } });
+    const info = quietly(g, () => { try { return castInfo(g, c.obj, c.mode); } catch (_) { return null; } });
     if (!info) continue;
     if (noTargetReason(g, c.def, c.obj)) continue;
     const xMax = c.def && c.def.cost && c.def.cost.x ? info.x : 0;
     const kick = kickerCost(c.def);
-    const name = c.def ? c.def.name : c.obj.def.name;
-    const modeTxt = c.mode === 'hand' || c.mode === 'back' ? (c.obj.zone !== 'hand' ? ' from your ' + c.obj.zone : '') : c.mode === 'command' ? ' from the command zone' : c.mode === 'exile' ? ' from exile' : ' (' + c.mode + ')';
+    const name = faceName(c.def || c.obj.def);
+    const modeTxt = c.mode === 'hand' || c.mode === 'back' ? (c.obj.zone !== 'hand' ? ' from your ' + c.obj.zone : '') : c.mode === 'command' || c.mode === 'command_back' ? ' from the command zone' : c.mode === 'exile' ? ' from exile' : ' (' + (MODE_WORD[c.mode] || c.mode) + ')';
     const base = cloneCost(info.cost); if (xMax && c.def.cost.x) base.generic -= xMax * c.def.cost.x;
-    out.push({ id: 'cast:' + keyOf(c.obj) + ':' + c.mode, type: 'cast', card: card(c.obj), mode: c.mode, label: `Cast ${name}${modeTxt}`, cost: costText(base) + (xMax ? ' + {X}' : ''), speed: inst ? 'instant' : 'sorcery',
+    out.push({ id: 'cast:' + keyOf(c.obj) + ':' + c.mode, type: 'cast', card: card(c.obj), mode: c.mode, face: c.mode === 'back' || c.mode === 'command_back' ? 'back' : 'front', label: `Cast ${name}${modeTxt}`, cost: costText(base) + (xMax ? ' + {X}' : ''), speed: inst ? 'instant' : 'sorcery',
       x: xMax ? { min: 1, max: xMax } : undefined, kicker: kick ? costText(kick) : undefined, counters: c.def && countersSpell(c.def) ? true : undefined, _: { obj: c.obj, mode: c.mode, info, mark: c.mark, exileAfter: c.exileAfter } });
   }
   // Activated abilities of permanents.
@@ -236,7 +275,7 @@ function unplayable(g) {
   const out = [];
   for (const obj of g.bf) for (const rec of abilityRecs(g, obj)) {
     const c = rec.a.cost || {};
-    if (c.untap_symbol || (c.other && !/^tap (an untapped|another untapped|another) creature you control$|^tap (\w+) untapped ([a-z]+) you control$|^(exhaust|waterbend)$/i.test(String(c.other).trim())))
+    if (c.untap_symbol || (c.other && !MODELLED_OTHER.test(String(c.other).trim())))
       out.push({ card: { key: keyOf(obj), name: obj.def.name }, text: String(rec.a.text || '').slice(0, 90), reason: 'cost not modelled: ' + (c.other || '{Q}') });
   }
   return out;
@@ -265,23 +304,27 @@ function manaReason(g, cost, spendOn) {
 
 /** The reason casting `obj` (in `mode`) is refused right now, or null when it is allowed. */
 function whyNotCast(g, obj, mode) {
-  const T = g.table, def = mode === 'back' && obj.def.backDef ? obj.def.backDef : obj.def;
+  const T = g.table, def = (mode === 'back' || mode === 'command_back') && obj.def.backDef ? obj.def.backDef : obj.def;
   const name = def.name;
   if (def.isLand) return `${name} is a land: play it instead`;
-  const zoneOk = { hand: ['hand', 'graveyard', 'exile', 'library'], back: ['hand', 'graveyard', 'exile'], command: ['command'], flashback: ['graveyard'], exile: ['exile'], free: ['graveyard', 'library', 'exile', 'hand'] }[mode] || ['hand'];
+  const zoneOk = { hand: ['hand', 'graveyard', 'exile', 'library'], back: ['hand', 'graveyard', 'exile'], command: ['command'], command_back: ['command'], flashback: ['graveyard'], exile: ['exile'], free: ['graveyard', 'library', 'exile', 'hand'] }[mode] || ['hand'];
   if (!zoneOk.includes(obj.zone)) return `${name} is in your ${obj.zone}, not somewhere you can cast it from${mode !== 'hand' ? ' that way' : ''}`;
   if (!instantSpell(g, def) && !sorceryTiming(g)) {
     if (T.active !== g) return `${name} is a sorcery-speed spell: only in your own main phase`;
     if (T.stack.length) return `${name} is a sorcery-speed spell: the stack must be empty`;
     return `${name} is a sorcery-speed spell: only in a main phase`;
   }
-  if (def.isPermanent && def.isLegendary && g.bf.some(o => o.def.name === def.name)) return `you already control ${def.name} (legendary)`;
   if (def.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') return `${name} has no mana cost: it can only be cast another way`;
   for (const r of def.restrictions || []) if (r.kind === 'cast_only_if') return `${name}: ${String(r.text || 'a casting restriction').slice(0, 80)} (the engine does not check this — cast it by hand)`;
   if (T.cantCast(g, obj)) { const l = T.locksOn(g).find(x => /silence|sorcery_only|no_even/.test(x.l.kind)); return `you can't cast ${name} now${l ? ' (' + l.o.def.name + ')' : ''}`; }
   const nt = noTargetReason(g, def, obj);
   if (nt) return nt;
-  const cost = quietly(g, () => g.spellCost(obj, mode));
+  let cost;
+  if (mode === 'command_back') {                       // the back face's cost, plus the commander tax
+    const front = obj.def; obj.def = front.backDef;
+    try { cost = quietly(g, () => g.spellCost(obj, 'hand')); } finally { obj.def = front; }
+    cost.generic += 2 * g.you.commanderCasts;
+  } else cost = quietly(g, () => g.spellCost(obj, mode));
   if (cost.life && cost.life >= g.you.life) return `${name} costs ${cost.life} life and you have ${g.you.life}`;
   for (const ac of def.additional || []) {
     if (ac.kind === 'kicker' || /you may/i.test(ac.text || '')) continue;
@@ -299,7 +342,7 @@ function whyNotAbility(g, obj, rec) {
   const a = rec.a, c = a.cost || {}, name = obj.def.name;
   if (obj.zone !== 'battlefield') return `${name} is not on the battlefield`;
   if (SORCERY_ABILITY.test(String(a.text || '')) && !sorceryTiming(g)) return `${name}'s ability is sorcery-speed: only in your own main phase with an empty stack`;
-  if (c.untap_symbol || (c.other && !/^tap |^(exhaust|waterbend)$/i.test(String(c.other).trim()))) return `Engine can't play ${name}'s ability (its cost "${c.other || '{Q}'}" is not modelled) — do it by hand`;
+  if (c.untap_symbol || (c.other && !MODELLED_OTHER.test(String(c.other).trim()))) return `Engine can't play ${name}'s ability (its cost "${c.other || '{Q}'}" is not modelled) — do it by hand`;
   if (c.tap && obj.tapped) return `${name} is tapped`;
   if (c.tap && obj.def.isCreature && obj.sick && !g.hasKw(obj, 'haste')) return `${name} has summoning sickness ({T} abilities wait a turn)`;
   if (c.remove_counter && !((obj.counters || {})[c.remove_counter] > 0)) return `${name} has no ${c.remove_counter} counter to remove`;
@@ -356,4 +399,4 @@ function tapForMana(g, obj, colour) {
   return null;
 }
 
-module.exports = { countersSpell, noTargetReason, requiredTargets, targetable, legalActions, plain, unplayable, whyNotCast, whyNotAbility, payPlan, tapForMana, sorceryTiming, instantSpell, kickerCost, costText, quietly, castCandidates, SORCERY_ABILITY };
+module.exports = { castInfo, faceName, MODELLED_OTHER, countersSpell, noTargetReason, requiredTargets, targetable, legalActions, plain, unplayable, whyNotCast, whyNotAbility, payPlan, tapForMana, sorceryTiming, instantSpell, kickerCost, costText, quietly, castCandidates, SORCERY_ABILITY };

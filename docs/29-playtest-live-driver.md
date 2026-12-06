@@ -84,7 +84,13 @@ The engine runs the turn: untap, upkeep (triggers), draw. In each main phase it 
 - an `id` to send back;
 - a `label`, the `cost` and the `speed`;
 - the X range and kicker, when the spell has them;
-- `counters: true` on a counterspell.
+- `counters: true` on a counterspell;
+- `face: 'back' | 'front'` on a modal double-faced card's plays, so a table can show the face.
+
+One card can have several entries: a modal double-faced card's spell and its land side, both lands of a pathway, a
+spell and its evoke, a spell with a "free if …" alternative whose condition holds (`mode: 'free'`), a modal
+commander's front and back from the command zone (`command_back`, commander tax on both). The table offers the choice
+from this list; nothing else decides what a card can do.
 
 **Intents** (shapes in `protocol.js`):
 
@@ -117,7 +123,7 @@ An intent that is not legal now is **refused**: a private `refused` op carrying 
 - **Attack taxes.** Taxes such as Ghostly Prison are asked per attacker (`yesno`, `what: 'attack_tax'`).
 - **Crew.** Crew is an action in `legal`. The person chooses which creatures crew.
 - **Ninjutsu.** A `ninjutsu` prompt is offered after blockers when they have a ninja and an unblocked attacker.
-- **Blocks.** The `blocks` prompt carries a `legal` matrix: attacker → the blockers that may block it (flying, reach, menace, "can't block", and so on).
+- **Blocks.** The `blocks` prompt carries a `legal` matrix: attacker → the blockers that may block it (flying, reach, menace, "can't block", and so on), `why` (attacker → blocker → the reason it can't, "Grizzly Bears can't block Serra Angel (it has flying)") and `menace` (the attackers that need two or more blockers).
   - An illegal block is refused with the reason and asked again, up to four times. After that it falls back to no blocks.
 - **Blocking information.** The before-blockers information (`attack` op, `blocks` prompt, priority at declare-attackers) names each attacker's target.
 
@@ -130,9 +136,18 @@ An intent that is not legal now is **refused**: a private `refused` op carrying 
   - modes;
   - X and "pay any amount" numbers;
   - which cards to discard, sacrifice, put on the bottom or search for;
-  - mulligans;
-  - who to damage ("any target" includes players and planeswalkers).
-- **Prompt kinds.** `choose`, `yesno`, `x`, `number`, `modes`, `mulligan`, `pay` and `discard_or_life`, each with `what` and `purpose` saying why it is asked.
+  - mulligans (London; the first in a multiplayer game is free) and the cards to bottom;
+  - who to damage: "any target" offers every living player, the person included (`{ self: true }`), and the
+    creatures, planeswalkers and battles its wording allows (`anyTargetKinds`: "player or planeswalker", "creature or
+    player", "an opponent controls", hexproof, shroud, protection); damage to "target creature" alone is asked the
+    same way, among every legal creature;
+  - which player, for "target player draws / mills / loses life / gains life / discards / sacrifices"
+    (`chooseTargetPlayer`);
+  - the order of their own triggers that trigger together, when they differ (`orderTriggers`, `what: 'order'`);
+  - which legendary permanent to keep under the legend rule (`chooseLegend`, `what: 'legend'`);
+  - whether their commander goes to the command zone instead of the graveyard, exile, hand or library
+    (`what: 'commander_zone'`).
+- **Prompt kinds.** `choose`, `yesno`, `x`, `number`, `modes`, `mulligan`, `pay` and `discard_or_life`, each with `what` and `purpose` saying why it is asked. A target prompt says in words what the target is for ("choose a target to destroy"); engine op names never reach the person.
 - **Prompts from AI effects.** These go to the person too: a sacrifice, a discard, a tax (Rhystic Study), "discard or lose life".
 
 ### Priority
@@ -259,7 +274,8 @@ Each is inert on a batch table:
 
 - **`effects.js`.**
   - `capOf` (live caps).
-  - The `anyTargetDamage` hook, so "any target" damage is asked of the person (players and planeswalkers included).
+  - The `anyTargetDamage` hook, so "any target" damage is asked of the person (players, the person included, and planeswalkers and battles), and single "target creature / planeswalker / battle" damage too.
+  - `livePlayerTarget`: "target player" draws, mills, life and discards asked (`chooseTargetPlayer`).
   - The `chooseEnemyTargets` legal thunk (removal that is not "an opponent's" also lists the caster's own permanents).
   - `chooseMay` / `mayCast` / `chooseMayPay` / `chooseUnless` (optional effects asked).
   - Kicked filters.
@@ -269,7 +285,8 @@ Each is inert on a batch table:
   - Miracle and madness casts asked (`mayCast`).
   - `chooseLifeX`.
   - `exerted` is set beside `frozen` (and cleared with it) so the stream can say "exerted".
-- **`table.js`.** The actions cap.
+  - The legend rule asks `chooseLegend` when the pilot has it (else the first one stays, as before).
+- **`table.js`.** The actions cap; `orderTriggers` before the queue is put on the stack, when the pilot has it.
 - **`filter.js`.** `kicked`.
 - **`cards.js`.** Echo and cumulative upkeep asked (`chooseMayPay`), and paid from the person's plan.
 

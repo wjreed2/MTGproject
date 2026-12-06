@@ -696,7 +696,12 @@ class Game {
       const seen = new Map();
       for (const o of this.bf.slice()) {
         if (!o.def.isLegendary || o.isToken && !o.def.isLegendary) continue;
-        if (seen.has(o.def.name)) { this.move(o, 'graveyard'); changed = true; } else seen.set(o.def.name, o);
+        if (seen.has(o.def.name)) {
+          // the legend rule: the controller keeps one (a live pilot chooses; otherwise the one there first stays)
+          const first = seen.get(o.def.name), keep = this.pilot.chooseLegend ? this.pilot.chooseLegend(this, [first, o]) || first : first;
+          if (keep === o) seen.set(o.def.name, o);
+          this.move(keep === o ? first : o, 'graveyard'); changed = true;
+        } else seen.set(o.def.name, o);
       }
       for (const o of this.bf.slice()) if (o.def.isAura && !o.attachedTo && o.def.auraNeedsHost && !(o.pacifies && o.pacifies.zone === 'battlefield')) { this.move(o, 'graveyard'); changed = true; }
       for (const o of this.bf.slice()) if (o.pacifies && o.pacifies.zone !== 'battlefield' && o.zone === 'battlefield') { this.move(o, 'graveyard'); changed = true; }

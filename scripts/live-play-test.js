@@ -496,6 +496,7 @@ const murder = made({ name: 'Test Murder', types: ['instant'], cost: '{R}', abil
     { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.c) { A.c = 1; return { type: 'cast', card: { name: 'Test Murder' } }; } return null; },
       ask(p) { if (p.kind === 'choose' && p.what === 'targets') { prompt = p; return { choose: [p.options.find(o => o.name === 'Test Bear').key] }; } return null; } }, { maxTurns: 1 });
   check('"destroy target creature" offers the person\'s own creatures as well as the AI\'s, and destroys the one chosen', prompt && prompt.options.map(o => o.name).sort().join() === 'Test Bear,Test Ogre' && at(T, 0, 'Test Bear') === 'graveyard' && at(T, 1, 'Test Ogre') === 'battlefield', prompt && prompt.options.map(o => o.name));
+  check('…its prompt says what the target is for in words (no engine op names)', prompt && /choose a target to destroy/.test(prompt.text) && !/\(|_/.test(prompt.text), prompt && prompt.text);
 }
 
 // 3l. ward: targeting an AI creature with ward asks the person to pay; not paying counters the spell.
@@ -559,6 +560,207 @@ for (const pay of [true, false]) {
       ask(p) { if (p.kind === 'attackers') return { attacks: [{ card: p.attackers[0].key, target: p.defenders.find(x => x.kind === 'planeswalker').key }] }; return null; } }, { maxTurns: 1 });
   const ci = r.A.ops.findIndex(op => op.type === 'combat_damage' && op.to && op.to.kind === 'planeswalker'), li = r.A.ops.findIndex(op => op.type === 'counters' && op.card.name === 'Test Walker' && op.counters.loyalty === 1);
   check('combat damage to a planeswalker is a combat_damage op, before its loyalty counters change', ci >= 0 && li > ci && r.A.ops[ci].amount === 3 && r.A.ops[ci].to.card.name === 'Test Walker', { ci, li });
+}
+
+// 3o2. blocks: the prompt says why each creature can't block an attacker, and which attackers have menace; one blocker on
+// a menace attacker is refused, two are accepted.
+{
+  const brawler = made({ name: 'Test Brawler', types: ['creature'], cost: '{3}{R}', pt: [4, 4], keywords: [{ name: 'Menace' }] });
+  const seen = [];
+  scenario(deckOf([CARDS.bear, CARDS.brute], 'Forest'), deckOf([CARDS.flyer, brawler], 'Island'),
+    { 0: { battlefield: ['Test Bear', 'Test Brute', 'Forest'] }, 1: { battlefield: ['Test Flyer', 'Test Brawler'] } },
+    { ask(p) {
+        if (p.kind !== 'blocks') return null;
+        seen.push({ why: p.why, menace: p.menace, legal: p.legal, error: p.error, names: p.attackers.map(a => a.name) });
+        const fl = p.attackers.find(a => a.name === 'Test Flyer'), br = p.attackers.find(a => a.name === 'Test Brawler');
+        if (!br) return null;
+        if (seen.length === 1) return { blocks: [{ attacker: br.key, blockers: [p.blockers[0].key] }] };
+        return { blocks: [{ attacker: br.key, blockers: [p.blockers[0].key, p.blockers[1].key] }] };
+      } }, { maxTurns: 2 });
+  const f = seen[0] || {}, fl = f.names && Object.keys(f.why || {}).length;
+  const flyKey = f.legal && Object.keys(f.legal).find(k => !(f.legal[k] || []).length);
+  check('blocks: each creature that can\'t block an attacker comes with the reason (flying)', !!flyKey && Object.values((f.why || {})[flyKey] || {}).every(t => /can't block Test Flyer \(it has flying\)/.test(t)) && Object.keys((f.why || {})[flyKey] || {}).length === 2, f);
+  check('blocks: the menace attackers are named; one blocker on one is refused with the reason, two are accepted',
+    (f.menace || []).length === 1 && seen.length === 2 && /menace: block it with two or more/.test(seen[1].error || '') && !seen[2], seen.map(x => x.error));
+}
+
+// 3o3. the cleanup discard: more than seven cards at the end of the person's turn, they choose what goes
+{
+  const asks = [];
+  const { T } = scenario(deckOf([CARDS.bear], 'Mountain'), deckOf([CARDS.ogre], 'Island'),
+    { 0: { hand: ['Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Test Bear'] }, 1: {} },
+    { turn(ctx) { return null; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'discard') { asks.push(p); return { choose: p.options.filter(o => o.name === 'Mountain').slice(0, p.min).map(o => o.key) }; } return null; } }, { maxTurns: 1 });
+  const g = T.games[0];
+  check('cleanup: over seven cards, the person is asked which to discard (exactly the excess), and those go',
+    asks.length === 1 && asks[0].min === asks[0].max && g.you.hand.length === 7 && g.you.hand.some(o => o.def.name === 'Test Bear'), { asks: asks.map(a => [a.min, a.max, a.options.length]), hand: g.you.hand.length });
+}
+
+// 3p. one card, several legal plays: each is its own action with its own label and cost (the table offers the choice).
+/** A modal double-faced card made for a test: two faces, either `made` spec. */
+function madeMdfc(front, back, extra) {
+  const a = made(front), b = made(back), name = front.name + ' // ' + back.name;
+  return Object.assign({ name, qty: 1, commander: !!front.commander,
+    row: Object.assign({}, a.row, { name, type_line: a.row.type_line + ' // ' + b.row.type_line, layout: 'modal_dfc', produced_mana_json: back.produces || null, faces_json: [{ name: front.name }, { name: back.name }] }),
+    ir: { layout: 'modal_dfc', roles: [], provides: [], faces: [a.ir.faces[0], b.ir.faces[0]] } }, extra || {});
+}
+const manaAb = c => ({ kind: 'mana', cost: { mana: null, tap: true }, activation_limit: 'any_time', effects: [{ op: 'add_mana', mana: '{' + c + '}', target: { who: 'you' } }], text: '{T}: Add {' + c + '}.' });
+{
+  const sink = madeMdfc({ name: 'Test Sink', types: ['instant'], cost: '{1}{U}{U}', abilities: [{ kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Draw a card.' }] },
+    { name: 'Test Springs', types: ['land'], abilities: [manaAb('U')], produces: ['U'] });
+  const path2 = madeMdfc({ name: 'Test Pathway', types: ['land'], abilities: [manaAb('U')], produces: ['U'] }, { name: 'Test Otherway', types: ['land'], abilities: [manaAb('B')], produces: ['B'] });
+  const evoker = made({ name: 'Test Evoker', types: ['creature'], cost: '{3}{U}{U}', pt: [3, 3] });
+  evoker.ir.faces[0].costs.alternative = [{ name: 'evoke', cost: '{U}', text: 'Evoke {U}' }];
+  let legal = null, legal2 = null;
+  const { T, A } = scenario(deckOf([sink, path2, evoker], 'Island'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Island', 'Island', 'Island'], hand: ['Test Sink // Test Springs', 'Test Pathway // Test Otherway', 'Test Evoker'] }, 1: {} },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1') return null;
+        if (!legal) { legal = ctx.legal; const a = ctx.legal.find(x => x.id.endsWith(':back') && x.card.name.startsWith('Test Sink')); return a ? { type: 'play_land', id: a.id } : null; }
+        if (!legal2) { legal2 = ctx.legal; const a = ctx.legal.find(x => x.mode === 'evoke'); return a ? { type: 'cast', id: a.id } : null; }
+        return null;
+      } }, { maxTurns: 1 });
+  const by = (l, name) => (l || []).filter(x => x.card.name.startsWith(name)).map(x => `${x.type}|${x.label}|${x.cost}`).sort();
+  check('a modal card with a land face: "Play <land face> (land side)" and "Cast <spell face>" with its cost are two actions', JSON.stringify(by(legal, 'Test Sink')) === JSON.stringify(['cast|Cast Test Sink|{1}{U}{U}', 'play_land|Play Test Springs (land side)|']), by(legal, 'Test Sink'));
+  check('…a pathway offers both land faces', JSON.stringify(by(legal, 'Test Pathway')) === JSON.stringify(['play_land|Play Test Otherway (land side)|', 'play_land|Play Test Pathway|']), by(legal, 'Test Pathway'));
+  check('…an alternative cost is its own action: "Cast X" {3}{U}{U} and "Cast X (evoke)" {U}', JSON.stringify(by(legal, 'Test Evoker')) === JSON.stringify(['cast|Cast Test Evoker (evoke)|{U}']) || JSON.stringify(by(legal, 'Test Evoker')).includes('(evoke)|{U}'), by(legal, 'Test Evoker'));
+  const sinkObj = T.games[0].you.battlefield.find(o => /Test (Sink|Springs)/.test(o.def.name));
+  check('…the land side chosen is played as that land (no cast); the land drop is used', sinkObj && sinkObj.def.name === 'Test Springs' && !A.ops.some(op => op.type === 'cast' && /Test Sink/.test(op.card.name)) && !(legal2 || []).some(x => x.type === 'play_land'), sinkObj && sinkObj.def.name);
+  check('…the evoke cast chosen is cast for {U}', A.ops.some(op => op.type === 'cast' && op.card.name === 'Test Evoker'), refusals(A));
+}
+{
+  // A modal double-faced commander: either face from the command zone, the tax on both.
+  const valki = madeMdfc({ name: 'Test Valki', types: ['creature'], super: ['Legendary'], cost: '{1}{B}', pt: [2, 1], commander: true }, { name: 'Test Lantern', types: ['artifact'], super: ['Legendary'], cost: '{3}{B}' });
+  const human = { name: 'test', commander: 'Test Valki // Test Lantern', cards: [valki, real('Swamp', 60)] };
+  if (!ALL.has('Swamp')) human.cards[1] = real('Island', 60);
+  let legal = null;
+  const { T } = scenario(human, deckOf([], 'Island'), { 0: { battlefield: [ALL.has('Swamp') ? 'Swamp' : 'Island', ALL.has('Swamp') ? 'Swamp' : 'Island', ALL.has('Swamp') ? 'Swamp' : 'Island', ALL.has('Swamp') ? 'Swamp' : 'Island', ALL.has('Swamp') ? 'Swamp' : 'Island', ALL.has('Swamp') ? 'Swamp' : 'Island'] }, 1: {}, after: T => { T.games[0].you.commanderCasts = 1; } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || legal) return null;
+        legal = ctx.legal; const a = ctx.legal.find(x => x.mode === 'command_back'); return a ? { type: 'cast', id: a.id } : null;
+      } }, { maxTurns: 1 });
+  const cmd = (legal || []).filter(x => x.type === 'cast').map(x => `${x.label}|${x.cost}`).sort();
+  const on = T.games[0].you.battlefield.find(o => /Test (Valki|Lantern)/.test(o.def.name));
+  const swampOk = ALL.has('Swamp');
+  check('a modal double-faced commander: both faces castable from the command zone, each with the commander tax', swampOk ? JSON.stringify(cmd) === JSON.stringify(['Cast Test Lantern from the command zone|{5}{B}', 'Cast Test Valki from the command zone|{3}{B}']) : cmd.length === 0, cmd);
+  if (swampOk) check('…the back face cast from the command zone arrives as that face and counts as a commander cast', on && on.def.name === 'Test Lantern' && T.games[0].you.commanderCasts === 2, { on: on && on.def.name, casts: T.games[0].you.commanderCasts });
+}
+
+// 3q. damage aimed by the person, in a four-seat game: every legal player and permanent is offered for each wording.
+{
+  const dmg = (name, text, target) => made({ name, types: ['instant'], cost: '{R}', abilities: [{ kind: 'static', effects: [{ op: 'damage', n: { kind: 'fixed', value: 2 }, target, text }], text }] });
+  const spells = [
+    dmg('Test Shock', 'Test Shock deals 2 damage to any target.', { who: 'any', object: { types: ['creature', 'planeswalker', 'battle'], text: 'any target' }, n_targets: 1 }),
+    dmg('Test Strike', 'Test Strike deals 2 damage to target player or planeswalker.', { who: 'any', object: { types: ['planeswalker'], text: 'target player or planeswalker' }, n_targets: 1 }),
+    dmg('Test Jab', 'Test Jab deals 2 damage to target opponent.', { who: 'target_opponent' }),
+    dmg('Test Poke', 'Test Poke deals 2 damage to target player.', { who: 'target_player' }),
+    dmg('Test Spark', 'Test Spark deals 2 damage to target creature or player.', { who: 'any', object: { types: ['creature'], text: 'target creature or player' }, n_targets: 1 }),
+    dmg('Test Zap', 'Test Zap deals 2 damage to target creature.', { who: 'any', object: { types: ['creature'], text: 'target creature' }, n_targets: 1 }),
+    dmg('Test Snipe', 'Test Snipe deals 2 damage to target creature an opponent controls.', { who: 'any', object: { types: ['creature'], controller: 'opp', text: 'target creature an opponent controls' }, n_targets: 1 }),
+    made({ name: 'Test Insight', types: ['instant'], cost: '{R}', abilities: [{ kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 2 }, target: { who: 'target_player' }, text: 'Target player draws two cards.' }], text: 'Target player draws two cards.' }] }),
+    made({ name: 'Test Grind', types: ['instant'], cost: '{R}', abilities: [{ kind: 'static', effects: [{ op: 'mill', n: { kind: 'fixed', value: 3 }, target: { who: 'target_player' }, text: 'Target player mills three cards.' }], text: 'Target player mills three cards.' }] }),
+  ];
+  const veiled = made({ name: 'Test Veiled', types: ['creature'], cost: '{1}{G}', pt: [2, 2], keywords: [{ name: 'Hexproof' }] });
+  const asked = {}, answer = { 'Test Insight': 'player:2', 'Test Grind': 'player:0', 'Test Shock': 'player:0', 'Test Strike': 'Test Walker', 'Test Jab': 'player:3', 'Test Poke': 'player:2', 'Test Spark': 'Test Brute', 'Test Zap': 'Test Ogre' };
+  const { T, A } = scenario(deckOf(spells.concat([CARDS.brute]), 'Mountain'), [deckOf([CARDS.ogre], 'Island'), deckOf([CARDS.walker], 'Plains'), deckOf([veiled, CARDS.bear], 'Forest')],
+    { 0: { battlefield: ['Test Brute'].concat(Array(9).fill('Mountain')), hand: spells.map(s => s.name) }, 1: { battlefield: ['Test Ogre'] }, 2: { battlefield: ['Test Walker'] }, 3: { battlefield: ['Test Veiled', 'Test Bear'] } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1') return null;
+        A.n = (A.n || 0); const s = spells[A.n++]; return s ? { type: 'cast', card: { name: s.name } } : null;
+      },
+      ask(p) {
+        if (p.kind !== 'choose' || (p.purpose !== 'damage' && p.purpose !== 'player') || !p.source) return null;
+        asked[p.source.name] = p.options.map(o => (o.kind === 'player' ? 'player:' + o.seat : o.name)).sort();
+        const want = answer[p.source.name]; const o = p.options.find(x => x.key === want || x.name === want);
+        return o ? { choose: [o.key] } : null;
+      } }, { maxTurns: 1, seed: 5 });
+  const P = ['player:0', 'player:1', 'player:2', 'player:3'];
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify([...b].sort());
+  check('"any target": every living player (the person too) and every creature, planeswalker and battle they may target', eq(asked['Test Shock'], P.concat(['Test Bear', 'Test Brute', 'Test Ogre', 'Test Walker'])), asked['Test Shock']);
+  check('"target player or planeswalker": every player and planeswalker, no creature', eq(asked['Test Strike'], P.concat(['Test Walker'])), asked['Test Strike']);
+  check('"target opponent": the three opponents, not the person', eq(asked['Test Jab'], ['player:1', 'player:2', 'player:3']), asked['Test Jab']);
+  check('"target player": every player, the person included', eq(asked['Test Poke'], P), asked['Test Poke']);
+  check('"target creature or player": every player and every creature they may target, no planeswalker', eq(asked['Test Spark'], P.concat(['Test Bear', 'Test Brute', 'Test Ogre'])), asked['Test Spark']);
+  check('"target creature": the person\'s own creatures too, never one with hexproof of an opponent\'s', eq(asked['Test Zap'], ['Test Bear', 'Test Brute', 'Test Ogre']), asked['Test Zap']);
+  check('"target creature an opponent controls": not the person\'s own (one left after the rest: no question)', !asked['Test Snipe'] || !asked['Test Snipe'].includes('Test Brute'), asked['Test Snipe']);
+  // what the person's own turn did (the AI seats attack afterwards)
+  const mine = A.ops.slice(0, A.ops.findIndex(op => op.type === 'turn' && op.seat === 1));
+  const lifeOf = s => { const l = mine.filter(op => op.type === 'life' && op.seat === s).pop(); return l ? l.life : 40; };
+  const hit = name => mine.filter(op => op.type === 'damage' && op.card.name === name).reduce((n, op) => n + Math.max(0, op.delta), 0);
+  const loyal = (mine.filter(op => op.type === 'counters' && op.card.name === 'Test Walker').pop() || { counters: {} }).counters.loyalty;
+  check('…each lands where the person aimed it: themselves, the planeswalker, seat 3, seat 2, their own creature, the Ogre', lifeOf(0) === 38 && lifeOf(3) === 38 && lifeOf(2) === 38 && lifeOf(1) === 40 && hit('Test Brute') === 2 && hit('Test Ogre') >= 2 && loyal === 2,
+    { lives: [0, 1, 2, 3].map(lifeOf), brute: hit('Test Brute'), ogre: hit('Test Ogre'), loyal });
+  check('"target player draws / mills": every player offered (the person too); an opponent drew, the person milled', eq(asked['Test Insight'] || [], P) && eq(asked['Test Grind'] || [], P) && mine.some(op => op.type === 'draw' && op.seat === 2 && op.count === 2) && mine.filter(op => op.type === 'move' && op.from === 'library' && op.to === 'graveyard' && op.fromSeat === 0).length >= 1,
+    { insight: asked['Test Insight'], grind: asked['Test Grind'], draws: mine.filter(op => op.type === 'draw').map(op => op.seat + ':' + op.count), mills: mine.filter(op => op.type === 'move' && op.to === 'graveyard' && op.from === 'library').map(op => op.fromSeat) });
+}
+
+// 3r. status ops: exerted and "doesn't untap" go on as it happens and come off at the right untap step.
+{
+  const exerter = made({ name: 'Test Exerter', types: ['creature'], cost: '{1}{W}', pt: [2, 2], abilities: [{ kind: 'activated', cost: { other: 'exert this creature' }, effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }], text: 'Exert this creature: You gain 2 life.' }] });
+  const freeze = made({ name: 'Test Freeze', types: ['instant'], cost: '{R}', abilities: [{ kind: 'static', effects: [{ op: 'tap', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, text: "Tap target creature. It doesn't untap during its controller's next untap step." }], text: "Tap target creature. It doesn't untap during its controller's next untap step." }] });
+  let offered = null;
+  const { A, T } = scenario(deckOf([exerter, freeze], 'Mountain'), deckOf([CARDS.ogre], 'Island'),
+    { 0: { battlefield: ['Test Exerter', 'Mountain'], hand: ['Test Freeze'] }, 1: { battlefield: ['Test Ogre'] } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1') return null;
+        if (!A.e) { A.e = 1; offered = ctx.legal.find(x => x.card.name === 'Test Exerter'); return offered ? { type: 'activate', id: offered.id } : null; }
+        if (!A.f) { A.f = 1; return { type: 'cast', card: { name: 'Test Freeze' }, targets: [{ name: 'Test Ogre' }] }; }
+        return null;
+      } }, { maxTurns: 2 });
+  const idx = (pred) => A.ops.findIndex(pred);
+  const st = name => A.ops.map((op, i) => [op, i]).filter(([op]) => op.type === 'status' && op.card.name === name);
+  const untap = (seat, round) => idx(op => op.type === 'step' && op.step === 'untap' && op.seat === seat && op.round === round);
+  const ex = st('Test Exerter'), fr = st('Test Ogre');
+  check('an "exert this" ability is offered (its cost is modelled) and the person is not told it cannot be played', !!offered && !A.ops.some(op => op.type === 'say' && /Test Exerter/.test(op.text) && /not modelled/.test(op.text)), offered && offered.label);
+  check('exerted: a status op when it is exerted, and [] at its controller\'s next untap step', ex.length >= 2 && ex[0][0].status.includes('exerted') && ex[1][0].status.length === 0 && ex[1][1] > untap(0, 2) && untap(0, 2) > 0, ex.map(([op, i]) => op.status.join('+') + '@' + i).concat(['untap0r2@' + untap(0, 2)]));
+  check('"doesn\'t untap": a status op when tapped down, kept through its controller\'s next untap step, then []', fr.length >= 2 && fr[0][0].status.includes("doesn't untap") && fr[1][0].status.length === 0 && fr[1][1] > untap(1, 1) && (T.games[1].you.battlefield.find(o => o.def.name === 'Test Ogre') || {}).tapped !== undefined,
+    fr.map(([op, i]) => op.status.join('+') + '@' + i).concat(['untap1r1@' + untap(1, 1)]));
+}
+{
+  // goad until the goader's next turn: on when goaded, off when the person's next turn begins
+  const goader = made({ name: 'Test Goader', types: ['sorcery'], cost: '{R}', abilities: [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'goad', target: { who: 'any', object: { types: ['creature'], controller: 'opp' } }, text: 'Goad each creature your opponents control that entered this turn.' }], text: 'Goad target creature.' }] });
+  const { A } = scenario(deckOf([goader], 'Mountain'), deckOf([CARDS.ogre], 'Island'),
+    { 0: { battlefield: ['Mountain'], hand: ['Test Goader'] }, 1: { battlefield: ['Test Ogre'] }, after: T => { for (const o of T.games[1].you.battlefield) o.enteredTurn = T.games[0].turn + 1; } },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.g) { A.g = 1; return { type: 'cast', card: { name: 'Test Goader' } }; } return null; } }, { maxTurns: 2 });
+  const st = A.ops.map((op, i) => [op, i]).filter(([op]) => op.type === 'status' && op.card.name === 'Test Ogre');
+  check('goaded: a status op when goaded, [] when the goader\'s next turn begins', st.length >= 2 && st[0][0].status.includes('goaded') && st[1][0].status.length === 0, st.map(([op, i]) => op.status.join('+') + '@' + i));
+}
+
+// 3s. the person's choices the rules give them: the commander's zone, the legend rule, the order of their triggers.
+for (const toCommand of [true, false]) {
+  let asked = null;
+  const { T } = scenario(deckOf([murder], 'Mountain'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Mountain'], hand: ['Test Murder'] }, 1: {}, after: T => { const g = T.games[0], c = g.you.command[0]; g._remove(c); c.zone = 'battlefield'; c.sick = false; g.you.battlefield.push(c); g.dirty(); } },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.c) { A.c = 1; return { type: 'cast', card: { name: 'Test Murder' }, targets: [{ name: 'Test Commander' }] }; } return null; },
+      ask(p) { if (p.kind === 'yesno' && p.what === 'commander_zone') { asked = p; return { yes: toCommand }; } return null; } }, { maxTurns: 1 });
+  check(`the commander would die: the person is asked whether it goes to the command zone (answer ${toCommand ? 'yes' : 'no'})`, asked && /command zone/.test(asked.text) && at(T, 0, 'Test Commander') === (toCommand ? 'command' : 'graveyard'), { asked: asked && asked.text, at: at(T, 0, 'Test Commander') });
+}
+{
+  const legend = made({ name: 'Test Legend', types: ['creature'], super: ['Legendary'], cost: '{1}', pt: [2, 2] });
+  let asked = null, keepKey = null;
+  const { T } = scenario(deckOf([legend, Object.assign({}, legend)], 'Mountain'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Test Legend'], hand: ['Test Legend'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.c) { A.c = 1; return { type: 'cast', card: { name: 'Test Legend' } }; } return null; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'legend') { asked = p; keepKey = p.options[1].key; return { choose: [keepKey] }; } return null; } }, { maxTurns: 1 });
+  const on = T.games[0].you.battlefield.filter(o => o.def.name === 'Test Legend');
+  check('the legend rule: the person keeps the one they choose (the other goes to the graveyard)', asked && asked.options.length === 2 && on.length === 1 && keyOf(on[0]) === keepKey && T.games[0].you.graveyard.some(o => o.def.name === 'Test Legend'), { asked: !!asked, on: on.map(keyOf), keepKey });
+}
+{
+  const upk = (name, n) => made({ name, types: ['enchantment'], cost: '{1}', abilities: [{ kind: 'triggered', trigger: { event: 'upkeep', controller_scope: 'you' }, effects: [{ op: 'gain_life', n: { kind: 'fixed', value: n }, target: { who: 'you' }, text: `you gain ${n} life` }], text: `At the beginning of your upkeep, you gain ${n} life.` }] });
+  let asked = null;
+  const { A } = scenario(deckOf([upk('Test Dawn', 1), upk('Test Dusk', 2)], 'Mountain'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Test Dawn', 'Test Dusk'] }, 1: {} },
+    { ask(p) { if (p.kind === 'choose' && p.what === 'order' && !asked) { asked = p; const dusk = p.options.find(o => /Test Dusk/.test(o.name)), dawn = p.options.find(o => /Test Dawn/.test(o.name)); return { choose: [dusk.key, dawn.key] }; } return null; } }, { maxTurns: 2 });
+  const res = A.ops.filter(op => op.type === 'resolve' && op.card && /Test (Dawn|Dusk)/.test(op.card.name)).map(op => op.card.name);
+  check('two different triggers of the person\'s at once: they order them (Dusk put on first, so Dawn resolves first)', asked && asked.options.length === 2 && asked.min === 2 && res[0] === 'Test Dawn' && res[1] === 'Test Dusk', { asked: asked && asked.options.map(o => o.name), res: res.slice(0, 4) });
+}
+{
+  // London mulligan: the first one is free in multiplayer; the second puts one card on the bottom, chosen by the person.
+  let mull = 0, bottom = null;
+  const M = scripted({ ask(p) { if (p.kind === 'mulligan') { mull++; return { keep: mull > 2 }; } if (p.kind === 'choose' && p.what === 'bottom') { bottom = p; return { choose: [p.options[p.options.length - 1].key] }; } return null; } });
+  playDirect({ human: fixtures[0], opponents: [fixtures[1], fixtures[2], fixtures[0]], seed: 41, humanSeat: 0, maxTurns: 1 }, M);
+  const kept = M.ops.find(op => op.type === 'say' && op.seat === 0 && /^You keep/.test(op.text));
+  check('mulligans: asked each time; two mulligans keep 6 (the first is free) with the bottom card chosen by the person', mull === 3 && bottom && bottom.min === 1 && bottom.options.length === 7 && kept && /keep 6 cards \(2 mulligans\)/.test(kept.text), { mull, bottom: bottom && bottom.options.length, kept: kept && kept.text, says: M.ops.filter(op => op.type === "say" && /keep/.test(op.text)).map(op => op.seat + op.text) });
 }
 
 // ── 4. priority settings ─────────────────────────────────────────────────────

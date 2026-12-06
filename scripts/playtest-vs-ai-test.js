@@ -376,6 +376,38 @@ setInterval(() => {}, 1000);
     await A.emit({ type: 'refused', seat: 1, private: true, intent: 'cast', card: ret.card, text: 'test: back to the hand', weight: 0 });
     await until(() => room.hands[0].some(c => c.face.name === 'Giant Growth'), 3000);
 
+    // a card with two legal plays (a modal card: its land side and its spell side): put down, the strip offers both
+    // with the face's picture and cost; the one picked is played; "put back" returns it to the hand
+    for (const pickLand of [true, false, null]) {
+      ret = null;
+      const two = [{ id: 'land:1:1:back', type: 'play_land', card: { key: '1:1', name: 'Giant Growth' }, face: 'back', label: 'Play Forest Side (land side)', cost: '', speed: 'sorcery' },
+        { id: 'cast:1:1:hand', type: 'cast', card: { key: '1:1', name: 'Giant Growth' }, face: 'front', label: 'Cast Giant Growth', cost: '{G}', speed: 'instant' }];
+      p = A.next({ kind: 'turn', seat: 1, round: 1, phase: 'main1', legal: two, pool: [], mana: 1, landsLeft: 1, canAttack: false, stops: { mine: [], theirs: [] } }).then(r => { ret = r; });
+      await nextWait(engine, 'turn');
+      const gid = A.handIds.get('1:1');
+      person.send({ t: 'hand.play', cardId: gid, x: 0.1, z: 0.3, faceUp: true });
+      await until(() => engine.some(m => m.k === 'state' && m.state.how && m.state.how.card === gid), 3000);
+      const how = (engine.filter(m => m.k === 'state' && m.state.how).slice(-1)[0] || { state: {} }).state.how;
+      if (pickLand === true) {
+        check('a card with a land side and a spell side put down: nothing played yet, the strip offers both ways (label, cost, picture)', !ret && how && how.options.length === 2 && how.options.some(o => o.type === 'play_land' && /land side/.test(o.label)) && how.options.some(o => o.type === 'cast' && o.cost === '{G}') && how.options.every(o => /^https:/.test(o.img || '')) && !!room.objects[gid], how);
+      }
+      if (pickLand === null) {
+        act(person, { kind: 'unplay' });
+        await until(() => room.hands[0].some(c => c.face.name === 'Giant Growth'), 3000);
+        check('…"put back": the card returns to the hand and the main phase still waits', !ret && room.hands[0].some(c => c.face.name === 'Giant Growth') && !engine.filter(m => m.k === 'state').slice(-1)[0].state.how, ret);
+        const w2 = engine.filter(m => m.k === 'state').slice(-1)[0].state.wait;
+        act(person, { kind: 'reply', id: w2.id, answer: { pass: true } });
+        await until(() => ret, 3000); await p;
+        continue;
+      }
+      const o = how.options.find(x => (pickLand ? x.type === 'play_land' : x.type === 'cast'));
+      act(person, { kind: 'intent', intent: { type: o.type, action: o.action, card: gid } });
+      await until(() => ret, 3000); await p;
+      check(`…picking "${o.label}": that action, with the card's key`, ret && ret.id === o.action && ret.type === o.type && ret.card.key === '1:1', ret);
+      await A.emit({ type: 'refused', seat: 1, private: true, intent: ret.type, card: ret.card, text: 'test: back to the hand', weight: 0 });
+      await until(() => room.hands[0].some(c => c.face.name === 'Giant Growth'), 3000);
+    }
+
     // the strip: pass, pass until end of turn
     ret = null;
     p = A.next({ kind: 'turn', seat: 1, round: 1, phase: 'main2', legal: [], pool: [], mana: 0, landsLeft: 0, canAttack: false, stops: { mine: [], theirs: [] } }).then(r => { ret = r; });
@@ -485,9 +517,10 @@ setInterval(() => {}, 1000);
 
     // blocks: the legal matrix goes to the table; the answer is grouped per attacker
     ret = null;
-    p = A.ask({ kind: 'blocks', source: 0, attackers: [{ key: '0:100', name: 'Commander 0', seat: 0, zone: 'battlefield', from: 0, target: { kind: 'player', seat: 1 }, menace: false }], blockers: [{ key: '1:200', name: 'Grizzly Bears', seat: 1, zone: 'battlefield', ext: P.bears.id }], legal: { '0:100': ['1:200'] }, suggested: [], text: 'Bot 0 attacks you. Declare blockers.', default: { blocks: [] } }).then(r => { ret = r; });
+    p = A.ask({ kind: 'blocks', source: 0, attackers: [{ key: '0:100', name: 'Commander 0', seat: 0, zone: 'battlefield', from: 0, target: { kind: 'player', seat: 1 }, menace: false }], blockers: [{ key: '1:200', name: 'Grizzly Bears', seat: 1, zone: 'battlefield', ext: P.bears.id }], legal: { '0:100': ['1:200'] }, why: { '0:100': { '1:201': 'Wall can\'t block Commander 0 (it has flying)' + 'x'.repeat(300) } }, menace: ['0:100'], suggested: [], text: 'Bot 0 attacks you. Declare blockers.', default: { blocks: [] } }).then(r => { ret = r; });
     w = await nextWait(engine, 'blocks');
     check('blocks: attackers and blockers by table id, the legal matrix and what each attacker attacks', w.attackers[0].id === cmd[0].id && w.blockers[0].id === P.bears.id && JSON.stringify(w.legal) === '{"0:100":["1:200"]}' && w.aims['0:100'] === 'player:1', w);
+    check('…why a creature can\'t block (capped) and the menace attackers go with it', /^Wall can't block Commander 0 \(it has flying\)x+$/.test(w.why['0:100']['1:201']) && w.why['0:100']['1:201'].length === 200 && JSON.stringify(w.menace) === '["0:100"]', w.why);
     act(person, { kind: 'reply', id: w.id, answer: { blocks: [{ attacker: '0:100', blocker: '1:200' }] } }); await until(() => ret, 2000);
     check('…the blocks back as the engine\'s shape', JSON.stringify(ret) === JSON.stringify({ blocks: [{ attacker: '0:100', blockers: ['1:200'] }] }), ret);
 

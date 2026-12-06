@@ -149,17 +149,23 @@ Everything is in the **engine strip** (bottom right, over the wood, never a dial
 
 | to | the person |
 |----|------------|
-| play a land | drags it (or double-clicks it) out of the hand onto the table: `play_land`. A card dragged out of the hand becomes the engine's legal play for it, with that action's id: a modal card whose only legal play is its land face is played as the land, a spell castable only another way (an alternative cost) is cast that way. With both a cast and a land play legal, the drag casts |
-| cast a spell | drags it out of the hand, the commander out of the command zone, or a flashback card out of the graveyard: `cast`. Payment is chosen by the engine and the lands it taps are shown tapping; mana already floating goes first |
+| play a land | drags it (or double-clicks it) out of the hand onto the table: `play_land`. A card dragged out of the hand becomes the engine's legal play for it, with that action's id. With one legal play it just happens (a modal card whose only legal play is its land face is played as the land, a spell castable only another way is cast that way). With more than one (a modal double-faced card's spell or its land side, a pathway's two lands, a spell or its evoke or free alternative), the card stays where it was put and the strip asks which, one chip per way with the face's picture and cost, plus **Put it back** (`state.how`; the act `unplay`). The engine's legal-actions list is the only source of the ways |
+| cast a spell | drags it out of the hand, the commander out of the command zone (a modal double-faced commander: either face, the tax on both), or a flashback card out of the graveyard: `cast`. Payment is chosen by the engine and the lands it taps are shown tapping; mana already floating goes first |
 | tap for mana | double-clicks a land of theirs on the table: `tap_mana` (the mana floats; the strip shows it) |
 | activate | clicks a permanent: a menu of its abilities in the strip (crew among them); ninjutsu is asked in the strip when an attacker is unblocked |
-| target, choose | clicks a ringed card on the table, or a name chip in the strip (players, cards off the table) |
+| target, choose | clicks a ringed card on the table, or a name chip in the strip (players, cards off the table). "Any target" offers every living player, the person too (as **You**), and every creature, planeswalker and battle the wording and hexproof, shroud and protection allow; "target player or planeswalker" offers no creatures, "target creature or player" no planeswalkers, "target creature an opponent controls" only theirs. "Target player draws / mills / loses life / gains life / discards / sacrifices" asks which player (the person included) |
 | attack | **Attack** in the strip, a defender chip or a planeswalker on the table, then their creatures |
-| block | clicks an attacker, then one of their creatures; a blocker the rules do not allow is ignored; **No blocks** in one click |
+| block | clicks an attacker, then one of their creatures on the table or its chip in the strip. A creature that may not block that attacker is a marked chip whose hover text says why, and picking it says why ("Grizzly Bears can't block Serra Angel (it has flying)") without taking it. A menace attacker with one blocker holds **Block** back with a line saying two are needed. **No blocks** in one click |
 | pass | Space, or **Pass**; **Pass until end of turn** in the strip or the panel |
 | respond | just acts: casting an instant or activating while an AI spell or ability is on the stack is the response |
 | stop at a step | the panel's **Stops** popover: per step, on their own turn and on the others', all off by default, changeable at any time |
 | fix something by hand | when the engine cannot play a card it asks "engine or by hand"; by hand, they move the cards and turn the dials, then **Done** |
+
+Other questions the person is asked, each with the AI's own answer as the default: the order of their triggers that
+trigger together (when they differ), which legendary permanent to keep under the legend rule, whether their commander
+goes to the command zone instead of the graveyard, exile, hand or library, mulligans (London; the first in a
+multiplayer game is free) and which cards go to the bottom, the cleanup discard, "you may" (default: the AI's choice).
+Prompt texts say what a target is for in words ("choose a target to destroy"), never an engine op name.
 
 A play the rules refuse is put back where it came from and the reason shows above the strip ("Serra Angel needs
 {3}{W}{W}; you have 2 mana available"). Cards in hand that can be played now, and permanents with an ability usable now, have a
@@ -221,11 +227,15 @@ open its menu, **Playtest vs AI**.
 - the endpoints: signed out, someone else's deck, not Commander, no commander, link off, the cap, the tabletop failing
   (502, the server stays up), the feature off;
 - the session manager: one per account, a cap;
-- the not-read list: logged, handed on once however the game ends, and stored with source `playtest`.
+- the not-read list: logged, handed on once however the game ends, and stored with source `playtest`;
+- two ways to play one card (the strip's choice, a pick, put back); a block's reasons and menace passed to the strip.
 
 `scripts/live-play-test.js` covers the driver: whole random games against the stream, the AIs never reading the
-person's hidden cards, the rules cases (refusals, targets, ward, auras, combat order, planeswalkers, crew, blocks, the
-by-hand hatch, elimination), stops and settings through the worker, and that batch simulation is byte-identical.
+person's hidden cards, the rules cases (refusals, targets, ward, auras, combat order, planeswalkers, crew, blocks and
+their reasons, menace, the by-hand hatch, elimination), modal double-faced cards, pathways, evoke and free casts, a
+modal commander's back face with tax, four-seat "any target" and "target player" wordings, status ops (exerted,
+doesn't untap, goaded) set and cleared on time, the commander-zone choice, the legend rule, trigger order, London
+mulligans, stops and settings through the worker, and that batch simulation is byte-identical.
 
 The tabletop side has its own tests (`server/src/playtest.test.ts`) and `scripts/playtest-shots.mjs` there.
 

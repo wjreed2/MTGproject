@@ -270,6 +270,8 @@ const OPS = {
     const atCreature = !!f && (f.types || []).some(t => /creature|planeswalker|permanent|battle/i.test(t)) && !/\bplayer\b|any target/i.test(text);
     // Live play: a person aims "any target" / "target player" damage themselves (only a live pilot has the hook).
     if (g.pilot.chooseAnyTarget && g.table && !atCreature && !(f && f.all) && (ANY_TARGET.test(text) || (who === 'any' && !f))) return anyTargetDamage(g, e, ctx, n, who);
+    // …and "deals N damage to target creature / planeswalker / battle": every legal one offered, theirs included.
+    if (g.pilot.chooseAnyTarget && g.table && atCreature && !f.all && !((e.target && e.target.n_targets) > 1) && LIVE_PERM_TARGET.test(e.text || '') && !/\bup to\b|\beach\b/i.test(e.text || '')) return anyTargetDamage(g, e, ctx, n, who);
     if (ctx.announcing && !(atCreature && !f.all && g.table)) return false;
     const hit = opps => { for (const o of opps) g.damageOpp(o, n, { src: ctx.src, damage: true }); };
     if (who === 'each_opponent') hit(g.livingOpps());
@@ -1441,20 +1443,31 @@ function braidsEnd(g, ctx) {
 // Live play only (a pilot with chooseAnyTarget): "deals N damage to any target / target player", aimed by the person.
 const ANY_TARGET = /\bany target\b|\btarget (?:creature or player|player or planeswalker|opponent or planeswalker|creature or planeswalker|player|opponent)\b/i;
 const LIVE_MAY = /^you may (?!pay\b|draw\b|discard\b|sacrifice\b|cast\b)/i;
+const LIVE_PERM_TARGET = /\btarget (?:creature|planeswalker|battle)\b/i;
+const LIVE_TP_OPS = new Set(['draw', 'mill', 'lose_life', 'gain_life', 'discard', 'sacrifice_forced']);
+/** The person aims a "target player" effect: the effect as it applies to the player they chose (once per effect). */
+function livePlayerTarget(g, e, ctx) {
+  let pick = ctx.tpPick && ctx.tpPick.get(e);
+  if (pick === undefined) { pick = g.pilot.chooseTargetPlayer(g, ctx, e) || null; (ctx.tpPick = ctx.tpPick || new Map()).set(e, pick); }
+  if (!pick) return e;
+  return Object.assign({}, e, { target: Object.assign({}, e.target, { who: pick.self ? 'you' : 'target_opponent' }) });
+}
 function anyTargetDamage(g, e, ctx, n, who) {
   const playersOnly = who === 'target_opponent' || who === 'target_player' || (!!e.text && !/any target|creature|planeswalker/i.test(e.text));
   let pick = ctx.anyPick && ctx.anyPick.get(e);
   if (pick === undefined) {
-    pick = g.pilot.chooseAnyTarget(g, ctx, { n, text: e.text || '', playersOnly }) || null;
+    pick = g.pilot.chooseAnyTarget(g, ctx, { n, text: e.text || '', playersOnly, who, filter: (e.target && e.target.object) || null }) || null;
     (ctx.anyPick = ctx.anyPick || new Map()).set(e, pick);
     if (pick && pick.obj && ctx.announcing) ctx.picked.set(e, [pick.obj]);
   }
   if (ctx.announcing || !pick) return false;
   if (pick.opp) { if (pick.opp.dead) return false; g.damageOpp(pick.opp, n, { src: ctx.src, damage: true }); return n > 0; }
+  if (pick.self) { if (g.eliminated) return false; g.note(`    ${n} damage to ${g.name}`); g.loseLife(n); return n > 0; }
   const o = pick.obj, h = o && o.home;
   if (!o || !legalTarget(g, o) || !h) return false;
-  if (h.isCreature(o)) o.damage += n;
+  if (h.isCreature(o)) { o.damage += n; ctx.damaged = [o]; }
   else if (o.counters && o.counters.loyalty != null) o.counters.loyalty = Math.max(0, o.counters.loyalty - n);
+  else if (o.counters && o.counters.defense != null) o.counters.defense = Math.max(0, o.counters.defense - n);
   g.note(`    ${n} damage to ${h === g ? '' : h.name + "'s "}${o.def.name}`);
   h.dirty(); g.dirty(); h.sba(); g.sba(); if (g.table) g.table.settle();
   return n > 0;
@@ -1470,6 +1483,8 @@ function run(g, list, ctx) {
     if (g.over) break;
     if (ctx.skipNext) { ctx.skipNext = false; continue; }      // already applied as part of the effect before it
     ctx.next = list[list.indexOf(e) + 1] || null;
+    // Live play: "target player draws / mills / loses life …" — the person says which player, themselves included.
+    if (g.pilot.chooseTargetPlayer && g.table && e.target && e.target.who === 'target_player' && LIVE_TP_OPS.has(e.op) && !ctx.announcing) e = livePlayerTarget(g, e, ctx);
     // "…create a 1/1 Insect. If you control six or more lands, create a copy instead": the second replaces the first.
     { const nx = ctx.next; if (nx && nx.condition && /\binstead\b/i.test((nx.text || '') + ' ' + (nx.condition.text || '')) && !/^otherwise/i.test(String(nx.condition.text || '').trim()) && F.condition(g, nx.condition, ctx) === true) { ctx.prevDid = false; continue; } }
     // "You may pay {3}. If you do, …": pay it or go without what follows.

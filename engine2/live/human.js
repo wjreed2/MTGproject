@@ -22,6 +22,13 @@ const { payPlan } = require('./legal');
 
 const PUBLIC = ['battlefield', 'graveyard', 'exile', 'command'];
 const SEARCH = ['hand', 'battlefield', 'graveyard', 'exile', 'command', 'library'];
+/** What a target is for, in words (the engine's op names are not shown to the person). */
+const PURPOSE = { damage: 'to deal damage to', destroy: 'to destroy', exile: 'to exile', bounce: 'to return to hand', tap: 'to tap', untap: 'to untap', pump: 'to boost',
+  grant_keyword: 'to give an ability to', grant_ability: 'to give an ability to', counters: 'to put counters on', add_counters: 'to put counters on', remove_counters: 'to take counters from',
+  gain_control: 'to gain control of', copy: 'to copy', attach: 'to attach to', fight: 'to fight', protect: 'to protect', phase_out: 'to phase out', sacrifice: 'to sacrifice',
+  set_pt: 'to change the power and toughness of', regenerate: 'to regenerate', blink: 'to flicker', flicker: 'to flicker', goad: 'to goad', transform: 'to transform', debuff: 'to shrink',
+  cant_block: 'that can\'t block', cant_attack: 'that can\'t attack', return: 'to return', reanimate: 'to return to the battlefield', mill: 'to mill', loot: 'to loot' };
+const purposeWord = op => (op ? PURPOSE[op] || 'for ' + String(op).replace(/_/g, ' ') : '');
 const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
 const nameMatches = (o, name) => { const n = norm(name); return !!n && (norm(o.def.name) === n || (o.frontDef && norm(o.frontDef.name) === n) || (o.def.backDef && norm(o.def.backDef.name) === n) || norm(o.def.name).split(' // ')[0] === n); };
 
@@ -47,6 +54,17 @@ class HumanGame extends Game {
   /** Which card is asking (for prompt text): set as a trigger or ability is put on the stack and as it resolves. */
   _triggerCtx(q) { this.liveSrc = q.src; return super._triggerCtx(q); }
   _ability(src, label, effs, ctx) { const was = this.liveSrc; this.liveSrc = src; try { return super._ability(src, label, effs, ctx); } finally { this.liveSrc = was; } }
+  /**
+   * A second legendary permanent of the same name may be cast (the legend rule then lets the person keep one); the
+   * engine's AI never does it, so its castable() refuses: the twins are set aside while it looks.
+   */
+  castable(obj, mode) {
+    const d = (mode === 'back' || mode === 'command_back') && obj.def.backDef ? obj.def.backDef : obj.def;
+    if (!this.live || !d.isPermanent || !d.isLegendary) return super.castable(obj, mode);
+    const bf = this.you.battlefield, out = [];
+    for (let i = bf.length - 1; i >= 0; i--) if (bf[i].def.name === d.name) out.push([i, bf.splice(i, 1)[0]]);
+    try { return super.castable(obj, mode); } finally { for (const [i, o] of out.reverse()) bf.splice(i, 0, o); }
+  }
   /** "Target opponent" / "target player": the person says which (once per spell or ability). */
   targetOpp() {
     if (this.thatOpp && !this.thatOpp.dead) return this.thatOpp;
@@ -54,6 +72,19 @@ class HumanGame extends Game {
   }
   /** A payment plan that keeps the rest of the hand castable (effects.js may-pay hook). */
   livePlan(cost, plan) { return payPlan(this, cost, null) || plan; }
+  /**
+   * The commander would go to a graveyard, exile, a hand or a library: the person says whether it goes to the command
+   * zone instead (rule 903.9). The default is the command zone.
+   */
+  move(obj, to, opts) {
+    const D = this.live;
+    if (D && D.S && D.S.live && obj && obj.isCommander && obj.zone !== 'command' && obj.zone !== 'limbo' && ['graveyard', 'exile', 'hand', 'library'].includes(to) && !this.eliminated) {
+      const where = { graveyard: 'into your graveyard', exile: 'into exile', hand: 'into your hand', library: 'into your library' }[to];
+      const yes = D.yesno({ what: 'commander_zone', card: obj, text: `${obj.def.name} would go ${where}. Put it into the command zone instead?`, dflt: true, yesWord: 'Command zone', noWord: to === 'exile' ? 'Exile' : to === 'hand' ? 'Hand' : to === 'library' ? 'Library' : 'Graveyard' });
+      if (!yes) { obj.isCommander = false; try { return super.move(obj, to, opts); } finally { obj.isCommander = true; } }
+    }
+    return super.move(obj, to, opts);
+  }
   /** Shock lands: the person decides whether to pay the life. Everything else about entering tapped is the rules'. */
   _entersTapped(obj, dry) {
     if (dry || !this.live) return super._entersTapped(obj, dry);
@@ -193,20 +224,20 @@ function makeHumanPilot(D) {
       if (n <= 0 || !cands.length) return [];
       const min = purpose === 'copy' ? 0 : Math.min(n, 1);
       if (min && cands.length === 1 && n >= 1) return cands.slice();
-      return D.choose({ what: 'targets', purpose, text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a creature' : 'up to ' + n + ' creatures'}${purpose ? ' (' + purpose + ')' : ''}`, cands, min, max: n, dflt: ai.chooseCreatures(g, cands, n, purpose, ctx), source: ctx && ctx.src });
+      return D.choose({ what: 'targets', purpose, text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a creature' : 'up to ' + n + ' creatures'}${purpose ? ' ' + purposeWord(purpose) : ''}`, cands, min, max: n, dflt: ai.chooseCreatures(g, cands, n, purpose, ctx), source: ctx && ctx.src });
     },
     chooseOwnTargets(g, cands, max, info) {
       if (!cands.length || max <= 0) return [];
       const min = info && info.optional ? 0 : 1;
       if (min && cands.length === 1) return cands.slice();
-      return D.choose({ what: 'targets', purpose: info && info.op, text: `${info && info.src ? info.src.def.name + ': c' : 'C'}hoose ${max === 1 ? 'one of your permanents' : 'up to ' + max + ' of your permanents'}${info && info.op ? ' (' + info.op + ')' : ''}`, cands, min, max, dflt: ai.chooseOwnTargets(g, cands, max, info || {}), source: info && info.src });
+      return D.choose({ what: 'targets', purpose: info && info.op, text: `${info && info.src ? info.src.def.name + ': c' : 'C'}hoose ${max === 1 ? 'one of your permanents' : 'up to ' + max + ' of your permanents'}${info && info.op ? ' ' + purposeWord(info.op) : ''}`, cands, min, max, dflt: ai.chooseOwnTargets(g, cands, max, info || {}), source: info && info.src });
     },
     chooseEnemyTargets(g, cands, n, op, legal) {
       const all = legal ? legal() : cands;
       if (!all.length || n <= 0) return [];
       if (all.length === 1 && n >= 1) return all.slice();
       const src = g.liveSrc || null;
-      return D.choose({ what: 'targets', purpose: op, text: `${src ? src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a target' : 'up to ' + n + ' targets'} (${op})`, cands: all, min: 1, max: n, dflt: ai.chooseEnemyTargets(g, cands, n, op), source: src });
+      return D.choose({ what: 'targets', purpose: op, text: `${src ? src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a target' : 'up to ' + n + ' targets'} ${purposeWord(op)}`, cands: all, min: 1, max: n, dflt: ai.chooseEnemyTargets(g, cands, n, op), source: src });
     },
     chooseUntap(g, cands, n) {
       if (!cands.length || n <= 0) return [];
@@ -274,6 +305,13 @@ function makeHumanPilot(D) {
       return false;
     },
     chooseAnyTarget(g, ctx, w) { return D.chooseAnyTarget(g, ctx, w); },
+    chooseTargetPlayer(g, ctx, e) { return D.chooseTargetPlayer(g, ctx, e); },
+    // ── the legend rule, and the order of their own triggers (table.js / game.js hooks: live pilots only) ──
+    chooseLegend(g, both) {
+      const pick = D.choose({ what: 'legend', text: `The legend rule: you control two ${both[0].def.name}. Keep which one? (the other goes to the graveyard)`, cands: both, min: 1, max: 1, dflt: [both[0]] });
+      return pick[0] || both[0];
+    },
+    orderTriggers(g, queue) { D.orderTriggers(g, queue); },
     chooseLifeX(g, obj, dflt) { return D.askNumber({ what: 'life_x', card: obj, text: `${obj.def.name}: pay how much life (X)?`, min: 0, max: Math.max(0, g.you.life - 1), dflt }); },
     // ── the AI's own response logic: never used for the person (they act through priority) ─
     chooseCounter() { return null; },

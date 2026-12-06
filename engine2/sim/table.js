@@ -288,6 +288,7 @@ class Table {
       this.crossDirty = false;
       let any = false;
       for (const g of this.orderFrom(this.active)) {
+        if (g.queue.length > 1 && g.pilot.orderTriggers) g.pilot.orderTriggers(g, g.queue);      // live play: the person orders their own triggers
         while (g.queue.length && !this.over) {
           const q = g.queue.shift();
           if (++this.triggers > MAX_TRIGGERS) { for (const x of this.games) x.queue.length = 0; g.skip('(kernel)', 'trigger cap reached — possible infinite loop'); this.note('  (stopped: more than ' + MAX_TRIGGERS + ' triggers without a pause — a loop the sim does not resolve)'); break; }

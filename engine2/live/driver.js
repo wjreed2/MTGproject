@@ -22,6 +22,7 @@ const { parseCost, cloneCost } = require('../sim/mana');
 const { Stream, keyOf } = require('./stream');
 const { HumanGame, makeHumanPilot, defResolver, nameMatches } = require('./human');
 const L = require('./legal');
+const F = require('../sim/filter');
 
 const ZONES = ['battlefield', 'graveyard', 'exile', 'command', 'hand', 'library'];
 const STEP_WINDOWS = ['upkeep', 'draw', 'combat', 'attackers', 'blockers', 'damage', 'end'];
@@ -316,7 +317,7 @@ function makeDriver(c, port, hs) {
       if (want === 'cast') {
         if (ev.mode) return cands.find(x => x.mode === ev.mode) || null;
         // A named back face means that face; otherwise the plain cast first.
-        const back = r.name && cands.find(x => x.mode === 'back' && x._.obj.def.backDef && nameMatches({ def: x._.obj.def.backDef }, r.name) && !nameMatches({ def: x._.obj.def }, r.name));
+        const back = r.name && cands.find(x => (x.mode === 'back' || x.mode === 'command_back') && x._.obj.def.backDef && nameMatches({ def: x._.obj.def.backDef }, r.name) && !nameMatches({ def: x._.obj.def }, r.name));
         return back || cands.find(x => x.mode === 'hand' || x.mode === 'command') || cands[0];
       }
       if (want === 'activate') {
@@ -366,7 +367,7 @@ function makeDriver(c, port, hs) {
     },
     /** A cast intent, made ready: X, kicker, how to pay, and its pre-chosen targets / modes. */
     castIntent(g, ev, action) {
-      const a = action._, obj = a.obj, def = a.mode === 'back' && obj.def.backDef ? obj.def.backDef : obj.def;
+      const a = action._, obj = a.obj, def = (a.mode === 'back' || a.mode === 'command_back') && obj.def.backDef ? obj.def.backDef : obj.def;
       const base = a.info, cost = cloneCost(base.cost);
       let x = base.x || 0;
       if (action.x) {
@@ -400,6 +401,7 @@ function makeDriver(c, port, hs) {
         obj.liveKicked = kicked;
         D.pre = { targets: ev.targets || null, modes: ev.modes || null };
         try { HumanGame.prototype.cast.call(g, obj, info, { aim }); } finally { D.pre = null; }
+        if (base.commanderBack) { g.you.commanderCasts++; if (g.stats.commanderTurn == null) g.stats.commanderTurn = g.turn; }
       };
       return { act: { obj, info: { liveAct: run }, run } };
     },
@@ -653,13 +655,16 @@ function makeDriver(c, port, hs) {
       const legal = {};
       for (const a of attackers) legal[keyOf(a)] = cands.filter(b => T.canBlock(g, b, ag, a)).map(keyOf);
       if (!Object.values(legal).some(xs => xs.length)) return out;                   // nothing can block: no question
+      // why each creature that can't block an attacker can't (shown when the person picks it), and who has menace
+      const why = {};
+      for (const a of attackers) for (const b of cands) if (!legal[keyOf(a)].includes(keyOf(b))) (why[keyOf(a)] = why[keyOf(a)] || {})[keyOf(b)] = `${b.def.name} can't block ${a.def.name}${D.blockReason(g, b, ag, a) || ''}`;
       let suggested = [];
       try { suggested = [...D.pilot.ai.chooseBlocks(g, attackers, info)].map(([a, bs]) => ({ attacker: keyOf(a), blockers: bs.map(keyOf) })); } catch (_) { suggested = []; }
       const one = !!T.locked(g, 'one_blocker');
       let error = null;
       for (let tries = 0; tries < 4; tries++) {
         const ans = D.ask({ kind: 'blocks', source: ag.seat, attackers: attackers.map(a => Object.assign(D.opt(a), { from: ag.seat, target: D.attackTarget(ag, a), menace: ag.hasKw(a, 'menace') })),
-          blockers: cands.map(o => D.opt(o)), legal, suggested, error, default: { blocks: [] },
+          blockers: cands.map(o => D.opt(o)), legal, why, menace: attackers.filter(a => ag.hasKw(a, 'menace')).map(keyOf), suggested, error, default: { blocks: [] },
           text: `${D.S.who(ag.seat)} attacks you with ${attackers.map(a => { const ch = ag.chars(a); return `${a.def.name} ${ch.power}/${ch.toughness}`; }).join(', ')}. Declare blockers${error ? ' — ' + error : ''}.` });
         if (!ans || ans.default) return out;
         const errs = [], used = new Set(), plan = new Map();
@@ -989,8 +994,25 @@ function makeDriver(c, port, hs) {
         return got.length >= min && got.length <= max ? got : dflt;
       });
     },
+    /**
+     * Several triggers of the person's at once: they say the order they go on the stack (the last one put on resolves
+     * first). Identical triggers (the same card's) are not asked about. The default is the engine's order.
+     */
+    orderTriggers(g, queue) {
+      if (!D.S || !D.S.live || queue.length < 2 || queue.length > 12) return;
+      const label = q => `${q.src && q.src.def ? q.src.def.name : 'a trigger'}${q.rec && q.rec.a && q.rec.a.text ? ': ' + String(q.rec.a.text).replace(/^(when|whenever|at)\b[^,]*,\s*/i, '').slice(0, 70) : ''}`;
+      if (new Set(queue.map(label)).size < 2) return;
+      const options = queue.map((q, i) => ({ key: 'trigger:' + i, name: label(q), seat: g.seat, zone: 'trigger' }));
+      const order = D.ask({ kind: 'choose', what: 'order', purpose: 'trigger_order', min: queue.length, max: queue.length, options, default: { choose: options.map(o => o.key) },
+        text: `Your ${queue.length} triggers go on the stack: pick them in order, first on first (the last one you pick resolves first)` }, a => {
+        const ks = [...new Set([].concat((a && a.choose) || []))].filter(k => options.some(o => o.key === k));
+        return ks.length === queue.length ? ks.map(k => +k.split(':')[1]) : options.map((_, i) => i);
+      });
+      const was = queue.slice();
+      queue.length = 0; for (const i of order) queue.push(was[i]);
+    },
     yesno(spec) {
-      return D.ask({ kind: 'yesno', what: spec.what, card: spec.card ? D.ref(spec.card) : null, amount: spec.amount, private: !!spec.private, default: { yes: !!spec.dflt }, text: spec.text },
+      return D.ask({ kind: 'yesno', what: spec.what, card: spec.card ? D.ref(spec.card) : null, amount: spec.amount, private: !!spec.private, default: { yes: !!spec.dflt }, text: spec.text, yesWord: spec.yesWord, noWord: spec.noWord },
         a => (a && typeof a.yes === 'boolean' ? a.yes : a && typeof a.pay === 'boolean' ? a.pay : !!spec.dflt));
     },
     askNumber(spec) {
@@ -1025,30 +1047,66 @@ function makeDriver(c, port, hs) {
       if (key) D.oppChoice.set(key, pick);
       return pick;
     },
-    /** "Any target": a player, a creature or a planeswalker. Returns { opp } or { obj }. */
+    /**
+     * Damage aimed by the person: "any target", "target player or planeswalker", "target creature or player", "target
+     * player", "target opponent" … Every legal one is offered: each living opponent, the person themselves where a
+     * player may be targeted (not for "target opponent"), and each creature / planeswalker / battle the wording allows
+     * (an opponent's with hexproof, shroud or protection excepted). Returns { opp } | { self: true } | { obj }.
+     */
     chooseAnyTarget(g, ctx, w) {
+      const k = anyTargetKinds(w.text, w.who, w.playersOnly);
       const opps = g.livingOpps();
-      const players = opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life, _: { opp: p } }));
-      const perms = [];
-      if (!w.playersOnly) for (const h of D.T.games) if (!h.eliminated) for (const o of h.bf) {
-        if (!(h.isCreature(o) || o.def.types.has('planeswalker'))) continue;
+      const players = k.players ? opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life, _: { opp: p } })) : [];
+      if (k.players === 'all' && !g.eliminated) players.push({ key: 'player:' + g.seat, kind: 'player', seat: g.seat, name: g.name, life: g.you.life, _: { self: true } });
+      const perms = [], txt = String(w.text || '');
+      // "target creature an opponent controls" / "…you control", "target creature with flying": the wording's own filter
+      const theirs = /\b(an opponent controls|you don'?t control)\b/i.test(txt) || (w.filter && w.filter.controller === 'opp'), mine = !theirs && (/\btarget [^.]*\byou control\b/i.test(txt) || (w.filter && w.filter.controller === 'you'));
+      const fit = o => { if (!w.filter || k.players) return true; const any = Object.assign({}, w.filter, { controller: null }); try { return L.quietly(g, () => F.matches(g, any, o, ctx && ctx.src)); } catch (_) { return true; } };
+      if (k.creatures || k.walkers || k.battles) for (const h of D.T.games) if (!h.eliminated) for (const o of h.bf) {
+        const ok = (k.creatures && h.isCreature(o)) || (k.walkers && o.def.types.has('planeswalker')) || (k.battles && o.def.types.has('battle'));
+        if (!ok || (theirs && h === g) || (mine && h !== g) || !fit(o)) continue;
         if (h !== g && (h.hasKw(o, 'hexproof') || h.hasKw(o, 'shroud') || h.hasKw(o, 'protection'))) continue;
+        if (h === g && h.hasKw(o, 'shroud')) continue;
         perms.push(Object.assign(D.opt(o), { _: { obj: o } }));
       }
       const all = players.concat(perms);
       if (!all.length) return null;
       const pre = D.pre && D.pre.targets ? [].concat(D.pre.targets) : null;
-      if (pre) for (const t of pre) { const k = typeof t === 'string' ? t : t && (t.key || (t.seat != null ? 'player:' + t.seat : null)); const x = all.find(y => y.key === k || (typeof t === 'number' && y.key === 'player:' + t)); if (x) { D.pre.targets = pre.filter(y => y !== t); return x._; } }
-      const dfltOpp = g.focusOpp() || opps[0];
-      const dflt = dfltOpp ? 'player:' + dfltOpp.game.seat : all[0].key;
+      if (pre) for (const t of pre) { const key = typeof t === 'string' ? t : t && (t.key || (t.seat != null ? 'player:' + t.seat : null)); const x = all.find(y => y.key === key || (typeof t === 'number' && y.key === 'player:' + t)); if (x) { D.pre.targets = pre.filter(y => y !== t); return x._; } }
+      const dfltOpp = k.players === 'all' || k.players === 'opps' ? g.focusOpp() || opps[0] : null;
+      // without a player to aim at: the AI's kind of pick, the biggest of theirs this kills, else the biggest of theirs
+      const foes = perms.filter(x => x._.obj.home !== g), pw = x => (x.power || 0) + (x.loyalty || 0);
+      const kill = foes.filter(x => x.toughness != null && x.toughness - (x._.obj.damage || 0) <= w.n).sort((a, b) => pw(b) - pw(a))[0];
+      const dflt = dfltOpp ? 'player:' + dfltOpp.game.seat : (kill || foes.sort((a, b) => pw(b) - pw(a))[0] || all[0]).key;
       if (all.length === 1) return all[0]._;
       const strip = x => { const o = Object.assign({}, x); delete o._; return o; };
       return D.ask({ kind: 'choose', what: 'targets', purpose: 'damage', min: 1, max: 1, source: ctx && ctx.src ? D.ref(ctx.src) : null, options: all.map(strip), default: { choose: [dflt] },
-        text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}${w.n} damage to ${w.playersOnly ? 'which player' : 'any target'}?` }, a => {
-        const k = a && [].concat(a.choose || [])[0];
-        const x = all.find(y => y.key === k || (typeof k === 'number' && y.key === 'player:' + k) || (typeof k === 'string' && y.name.toLowerCase() === k.toLowerCase())) || all.find(y => y.key === dflt);
+        text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}${w.n} damage to ${k.desc}?` }, a => {
+        const key = a && [].concat(a.choose || [])[0];
+        const x = all.find(y => y.key === key || (typeof key === 'number' && y.key === 'player:' + key) || (typeof key === 'string' && y.name.toLowerCase() === key.toLowerCase())) || all.find(y => y.key === dflt);
         return x._;
       });
+    },
+    /**
+     * "Target player draws / mills / loses life …": which player, the person included. The AI's reading is the default
+     * (themselves for what helps — draw, gain life — an opponent for what hurts). Returns { self } | { opp }.
+     */
+    chooseTargetPlayer(g, ctx, e) {
+      const opps = g.livingOpps();
+      const good = e.op === 'draw' || e.op === 'gain_life';
+      const dflt = good ? 'player:' + g.seat : 'player:' + ((g.focusOpp() || opps[0] || { game: g }).game.seat);
+      const options = [{ key: 'player:' + g.seat, kind: 'player', seat: g.seat, name: g.name, life: g.you.life }].concat(opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })));
+      const src = (ctx && ctx.src) || g.liveSrc;
+      const pickKey = D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, source: src ? D.ref(src) : null, options, default: { choose: [dflt] },
+        text: `${src ? src.def.name + ': ' : ''}${String(e.text || 'target player').replace(/\.$/, '').slice(0, 80)}: which player?` }, a => {
+        const k = a && [].concat(a.choose || [])[0];
+        return options.find(o => o.key === k || (typeof k === 'number' && o.seat === k)) ? (options.find(o => o.key === k) || options.find(o => o.seat === k)).key : dflt;
+      });
+      if (pickKey === 'player:' + g.seat) return { self: true };
+      const opp = opps.find(p => 'player:' + p.game.seat === pickKey);
+      if (!opp) return null;
+      if (D.resolving) D.oppChoice.set(D.resolving, opp);
+      return { opp };
     },
     askPay(viewer, opp, n, info) {
       const g = opp.game, S = D.S;
@@ -1146,6 +1204,26 @@ function makeDriver(c, port, hs) {
   return D;
 }
 
+/**
+ * What a damage effect's wording lets it hit: { players: 'all' | 'opps' | null, creatures, walkers, battles, desc }.
+ * "any target" is every player, creature, planeswalker and battle; "target player or planeswalker" names its kinds;
+ * "target opponent" is the opponents only. `who` (the effect's target.who) decides when the text names none.
+ */
+function anyTargetKinds(text, who, playersOnly) {
+  const t = String(text || '').toLowerCase();
+  if (/\bany (?:other )?target\b/.test(t)) return { players: 'all', creatures: true, walkers: true, battles: true, desc: 'any target' };
+  const m = /\btarget ((?:creature|player|opponent|planeswalker|battle)(?:(?:,? or |, )(?:creature|player|opponent|planeswalker|battle))*)\b/.exec(t);
+  if (m) {
+    const ws = m[1];
+    const k = { players: /\bplayer\b/.test(ws) ? 'all' : /\bopponent\b/.test(ws) ? 'opps' : null, creatures: /\bcreature\b/.test(ws), walkers: /\bplaneswalker\b/.test(ws), battles: /\bbattle\b/.test(ws) };
+    k.desc = k.players && !k.creatures && !k.walkers && !k.battles ? (k.players === 'all' ? 'which player' : 'which opponent') : 'target ' + ws;
+    return k;
+  }
+  if (who === 'target_opponent') return { players: 'opps', desc: 'which opponent' };
+  if (who === 'target_player' || playersOnly) return { players: 'all', desc: 'which player' };
+  return { players: 'all', creatures: true, walkers: true, battles: true, desc: 'any target' };
+}
+
 /** Stops as { mine: Set, theirs: Set } from { mine: [...], theirs: [...] } or a plain list (both). */
 function normStops(x) {
   const pick = a => new Set([].concat(a || []).filter(s => STOP_STEPS.includes(s)));
@@ -1177,4 +1255,4 @@ function playDirect(config, adapter) {
   return playLive(config, port);
 }
 
-module.exports = { playLive, playDirect, directPort, LiveTable, LIVE_CAPS, STEP_WINDOWS, STOP_STEPS, STEPS };
+module.exports = { playLive, playDirect, directPort, LiveTable, LIVE_CAPS, STEP_WINDOWS, STOP_STEPS, STEPS, anyTargetKinds };
