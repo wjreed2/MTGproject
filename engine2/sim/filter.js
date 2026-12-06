@@ -22,6 +22,7 @@ function interpretText(text) {
     return g.bf.some(x => x.attachedTo === o && (eq ? x.def.isEquipment : x.def.isAura));
   });
   eat(/\battached to (a|an|that) (creature|permanent)\b/g, (g, o) => !!o.attachedTo);
+  eat(/\b(?:(?:if it |that )?has|with) mutate\b/g, (g, o) => o.def.keywords.has('mutate') || o.def.alternative.some(x => x.name === 'mutate') || !!(o.merged && o.merged.length));
   eat(/\byour first instant spell each turn\b/g, (g, o) => o.def.types.has('instant') && g._instKey === g.turnKey && g._instN === 1);   // Kalamax
   eat(/\battached to (it|this creature|this permanent)\b/g, (g, o, src) => !!src && o.attachedTo === src);
   eat(/\bfrom anywhere other than (their|your) hand\b/g, (g, o) => !!o.castFrom && o.castFrom !== 'hand');   // Ghostly Pilferer
@@ -610,6 +611,14 @@ function condition(g, cond, ctx) {
     if (/^if it'?s the first combat phase of the turn$/.test(t)) return !!g.combat && g.combat.index === 0;
     if (/^if an opponent lost life this turn$/.test(t)) return (g.oppLossTurn || 0) > 0;
     if (/^max speed$/.test(t)) return (g.speed || 0) >= 4;
+    // "if you control three or more Wolves and/or Werewolves"
+    hm = /^if you control (\w+) or more ([a-z]+) and\/or ([a-z]+)$/.exec(t);
+    if (hm && num(hm[1]) != null) { const sg = w => w.replace(/ves$/, 'f').replace(/ies$/, 'y').replace(/s$/, ''); const a = sg(hm[2]), b = sg(hm[3]); return g.bf.filter(o => o.def.subLc.includes(a) || o.def.subLc.includes(b)).length >= num(hm[1]); }
+    // "As long as there are four or more lore counters among Sagas you control" (Tom Bombadil)
+    hm = /^(?:as long as )?there are (\w+) or more ([a-z+/0-9-]+) counters among ([a-z]+?)s? you control$/.exec(t);
+    if (hm && num(hm[1]) != null) { const k = hm[2], what = hm[3]; return g.bf.filter(o => o.def.subLc.includes(what) || o.def.types.has(what)).reduce((n, o) => n + ((o.counters || {})[k] || 0), 0) >= num(hm[1]); }
+    if (/^if it'?s night$/.test(t)) return !!g.table && g.table.dayNight === 'night';
+    if (/^if it'?s day$/.test(t)) return !!g.table && g.table.dayNight === 'day';
     hm = /^if a player lost (\d+) or more life this turn$/.exec(t);
     if (hm) return g.opps.some(o => (o.lostKey === g.turnKey ? o.lostTurn : 0) >= +hm[1]);
     if (/^(activate only )?if you have no cards in hand\.?$/.test(t)) return g.you.hand.length === 0;

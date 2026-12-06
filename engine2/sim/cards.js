@@ -15,7 +15,7 @@ const KEYWORDS_MODELLED = new Set(['decayed', 'living weapon', 'for mirrodin!', 
   'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
   'crew', 'persist', 'undying', 'delve', 'affinity', 'convoke', 'ascend', 'storm',
   'evolve', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
-  'aftermath', 'improvise', 'retrace', 'jump-start', 'rebound', 'myriad', 'devour', 'boast', 'hideaway', 'changeling', 'soulbond', 'desertwalk', 'start your engines!', 'max speed']);
+  'aftermath', 'improvise', 'retrace', 'jump-start', 'rebound', 'myriad', 'devour', 'boast', 'hideaway', 'changeling', 'soulbond', 'desertwalk', 'start your engines!', 'max speed', 'cascade', 'mutate']);
 const KEYWORDS_MOOT = new Set(['trample', 'menace', 'reach', 'first strike', 'deathtouch', 'hexproof', 'shroud', 'ward',
   'protection', 'fear', 'intimidate', 'skulk', 'shadow', 'horsemanship', 'flanking', 'unblockable', 'goad',
   'islandwalk', 'mountainwalk', 'swampwalk', 'forestwalk', 'plainswalk', 'landwalk', 'regenerate', 'enchant',
@@ -126,7 +126,7 @@ function buildDef(entry) {
   def.backDef = null;
   const TWO_HALVES = def.layout === 'split' || def.layout === 'adventure';   // either half may be cast: split cards, Rooms, adventures
   if (face && def.otherFaces.length && (def.layout === 'transform' || def.layout === 'modal_dfc' || TWO_HALVES) && !entry.isBack) {
-    const back = buildDef({ name: TWO_HALVES ? (def.otherFaces[0].face_name || String(entry.name).split(' // ')[1] || entry.name + ' (other half)') : entry.name + ' (back face)', qty: 1, row: { faces_json: row.faces_json }, faceIndex: 1, isBack: true, ir: { layout: 'normal', faces: [def.otherFaces[0]], roles: [], provides: [] } });
+    const back = buildDef({ name: TWO_HALVES ? (def.otherFaces[0].face_name || String(entry.name).split(' // ')[1] || entry.name + ' (other half)') : (def.otherFaces[0].face_name || String(entry.name).split(' // ')[1] || entry.name + ' (back face)'), qty: 1, row: { faces_json: row.faces_json }, faceIndex: 1, isBack: true, ir: { layout: 'normal', faces: [def.otherFaces[0]], roles: [], provides: [] } });
     back.isBack = true; back.frontName = entry.name; back.layout = def.layout;
     def.backDef = back;
     // A Room: two doors on one permanent. With both unlocked it has the abilities of both halves.
@@ -169,6 +169,8 @@ function finishDef(def) {
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
   def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.ninjutsu = null;
   def.isVehicle = def.subtypes.includes('Vehicle') && !def.types.has('creature');
+  // "Thranduil has all activated abilities of all Elf cards in your graveyard" / Mirran Safehouse's "…of all land cards in all graveyards".
+  { const m = /\bhas all activated abilities of all ([a-z]+) cards in (your graveyard|all graveyards)/i.exec(def.text || ''); def.inherits = m ? { what: m[1].toLowerCase(), all: /^all/i.test(m[2]) } : null; }
   def.isPlaneswalker = def.types.has('planeswalker');
   def.crew = def.isVehicle ? parseInt(def.keywords.get('crew'), 10) || null : null;
   let level = 0;                                     // Class enchantments: abilities after "Level N" need that level

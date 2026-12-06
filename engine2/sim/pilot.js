@@ -601,6 +601,16 @@ function makePilot(options) {
         break;
       }
     }
+    // Mutate: onto a creature already in play — the merged creature can attack now if the host could,
+    // and "whenever this creature mutates" fires. Preferred over the ordinary cast when a host exists.
+    for (const o of g.you.hand.concat(g.you.command)) {
+      if (!o.def.alternative.some(a => a.name === 'mutate')) continue;
+      const pr = priority(g, o); if (pr <= 0) continue;
+      const info = g.castable(o, 'mutate'); if (!info) continue;
+      if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) continue;
+      const i = out.findIndex(x => x.obj === o); if (i >= 0) out.splice(i, 1);
+      out.push({ obj: o, info, pr: pr + 3 });
+    }
     // The other face of a modal double-faced card, when that is the better (or only) thing to cast.
     for (const o of g.you.hand) {
       const back = o.def.backDef;
@@ -640,7 +650,7 @@ function makePilot(options) {
   function abilityOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
-    const anyGrants = g.rules().grantActivated.length > 0;
+    const anyGrants = g.rules().grantActivated.length > 0 || g.bf.some(o => o.def.inherits);
     for (const obj of g.bf.slice()) {
       if (CARDS && (lesson(obj) || {}).activate === false) continue;
       const recs = anyGrants ? obj.def.activated.concat(g.grantedAbilities(obj)) : obj.def.activated;
@@ -1208,6 +1218,10 @@ function makePilot(options) {
       const picks = opts.filter(o => o.v > 0).slice(0, Math.max(1, e.modes.choose || 1));
       return (picks.length ? picks : opts.slice(0, 1)).map(o => o.i);
     },
+    /** Satya's copy: keep it for its mana value in energy when that leaves some energy for the rest of the deck. */
+    keepTokenForEnergy(g, o, need) { const e = (g.you.pcounters || {}).energy || 0; return e >= need && (e - need >= 2 || o.def.mv >= 4); },
+    /** Cast what cascade hit? Yes, unless it would do nothing now (a counterspell with nothing to counter…). */
+    castCascade(g, obj) { return obj.def.isPermanent || priority(g, obj) > 0; },
     /** Spree: the modes worth their extra cost ("+ {1} —"), best first, as far as the spare mana goes. */
     chooseSpree(g, obj, e, spare) {
       const { parseCost } = require('./mana');

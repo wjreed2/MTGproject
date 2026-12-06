@@ -362,6 +362,27 @@ class Table {
   }
 
   // ── combat ─────────────────────────────────────────────────────────────────
+  /**
+   * Day and night: once a daybound permanent appears it is day. As a turn begins, day becomes night if
+   * the previous turn's player cast no spells that turn, and night becomes day if they cast two or more.
+   * Daybound permanents are their front faces by day, nightbound ones their back faces by night.
+   */
+  dayNightStep(prev) {
+    if (!this.dayNight || !prev) return;
+    const n = prev.you.spellsThisTurn || 0;
+    if (this.dayNight === 'day' && n === 0) this.setDayNight('night');
+    else if (this.dayNight === 'night' && n >= 2) this.setDayNight('day');
+  }
+  setDayNight(x) {
+    if (this.dayNight === x) return;
+    this.dayNight = x;
+    this.note(`  it becomes ${x}`);
+    for (const g of this.games) for (const o of g.bf.slice()) {
+      const kw = o.def.keywords;
+      if (x === 'night' && kw.has('daybound') && o.def.backDef && !o.frontDef) g.transform(o);
+      else if (x === 'day' && kw.has('nightbound') && o.frontDef) g.transform(o);
+    }
+  }
   canBlock(dg, blocker, ag, attacker) {
     if (blocker.tapped || !dg.isCreature(blocker) || blocker.zone !== 'battlefield') return false;
     if (blocker.def.mv % 2 === 0 && this.locked(dg, 'no_even_block')) return false;
@@ -459,6 +480,7 @@ class Table {
       for (const g of this.games) {
         if (this.over) break;
         if (g.eliminated) continue;
+        this.dayNightStep(this.active);
         this.active = g;
         g.you.protected = false;                                 // "protection from everything until your next turn" ends here
         for (const v of this.games) {

@@ -1427,5 +1427,70 @@ console.log('additional costs, spree, speed, mana abilities with extra costs');
   check('a max speed mana ability works at speed 4', g.sources().some(s => s.obj === rc && s.units.length === 3), g.sources().filter(s => s.obj === rc).map(s => s.units));
 }
 
+console.log('mutate, cascade, day and night, inherited abilities');
+{
+  const kw = (name, param) => ({ name, param: param == null ? null : String(param) });
+  const { Table } = require('../engine2/sim/table');
+  const draw1 = { kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Draw a card.' };
+  const mut = card('Test Mutant', { mana_cost: '{3}{G}', types: T(['Creature'], ['Beast']), colors: ['G'], pt: { power: '5', toughness: '5' }, keywords: [kw('Mutate', '{1}{G}')],
+    costs: { additional: [], alternative: [{ name: 'mutate', cost: '{1}{G}', text: 'Mutate {1}{G}' }] },
+    abilities: [{ kind: 'triggered', trigger: { event: 'transforms', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Whenever this creature mutates, draw a card.' }] });
+  const base = card('Test Pup', { mana_cost: '{G}', types: T(['Creature'], ['Dog']), colors: ['G'], pt: { power: '1', toughness: '1' }, keywords: [kw('Vigilance')] });
+  const human = card('Test Farmer', { mana_cost: '{G}', types: T(['Creature'], ['Human']), colors: ['G'], pt: { power: '1', toughness: '1' } });
+  const casc = card('Test Cascader', { mana_cost: '{4}{G}', types: T(['Creature'], ['Elemental']), colors: ['G'], pt: { power: '4', toughness: '4' }, keywords: [kw('Cascade')] });
+  const cheap = card('Test Cantrip', { mana_cost: '{1}{G}', types: T(['Sorcery']), colors: ['G'], abilities: [draw1] });
+  const wolf = { name: 'Test Wolfling', qty: 1, row: {}, ir: { layout: 'transform', roles: [], provides: [], faces: [
+    face({ face_name: 'Test Wolfling', mana_cost: '{1}{G}', types: T(['Creature'], ['Human', 'Werewolf']), colors: ['G'], pt: { power: '2', toughness: '2' }, keywords: [kw('Daybound')] }),
+    face({ face_name: 'Test Nightwolf', types: T(['Creature'], ['Werewolf']), colors: ['G'], pt: { power: '4', toughness: '4' }, keywords: [kw('Nightbound')] })] } };
+  const elfA = card('Test Elf Mystic', { mana_cost: '{1}{G}', types: T(['Creature'], ['Elf']), colors: ['G'], pt: { power: '1', toughness: '1' }, abilities: [
+    { kind: 'activated', cost: { mana: '{1}' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: '{1}: Draw a card.' }] });
+  const king = card('Test Elf King', { mana_cost: '{2}{G}', types: T(['Creature'], ['Elf']), colors: ['G'], pt: { power: '3', toughness: '3' }, abilities: [
+    { kind: 'static', effects: [{ op: 'grant_ability', text: 'Test Elf King has all activated abilities of all Elf cards in your graveyard.' }], text: 'Test Elf King has all activated abilities of all Elf cards in your graveyard.' }] });
+  const forest = Object.assign(card('Forest', { types: T(['Land'], ['Forest'], ['Basic']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'G' }], text: '{T}: Add {G}.' }] }), { qty: 8 });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([mut, base, human, casc, cheap, wolf, elfA, king, forest]) });
+  const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g, h] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = g;
+  const put = (gg, name, zone) => { const o = gg.you.library.find(x => x.def.name === name); gg.move(o, zone || 'battlefield'); o.sick = false; gg.flush(); return o; };
+  for (let i = 0; i < 5; i++) put(g, 'Forest');
+  const fm = put(g, 'Test Farmer');
+  const m = put(g, 'Test Mutant', 'hand');
+  check('mutate: no non-Human creature, no mutate cast', g.castable(m, 'mutate') === null);
+  const pup = put(g, 'Test Pup');
+  const mi = g.castable(m, 'mutate');
+  check('mutate: castable for its mutate cost onto a non-Human', !!mi && mi.cost.generic + mi.cost.pips.length === 2, mi && mi.cost);
+  const hand0 = g.you.hand.length;
+  g.cast(m, mi); t.resolveStack ? t.resolveStack() : null; g.flush();
+  while (t.stack && t.stack.length) { const it = t.stack.pop(); it.resolve(); g.flush(); }
+  check('mutate: one permanent, the bigger card on top, abilities of both', pup.zone === 'battlefield' && m.zone === 'merged' && g.chars(pup).power === 5 && g.hasKw(pup, 'vigilance'), [m.zone, g.chars(pup).power]);
+  check('"whenever this creature mutates" fires', g.you.hand.length === hand0 - 1 + 1, [hand0, g.you.hand.length]);
+  g.move(pup, 'graveyard'); g.flush();
+  check('when it leaves, both cards go to the graveyard, each its own card again', pup.zone === 'graveyard' && m.zone === 'graveyard' && pup.def.name === 'Test Pup', [pup.zone, m.zone, pup.def.name]);
+  check('the Human was never a mutate target', fm.zone === 'battlefield');
+  // Cascade: the first nonland card with lesser mana value is cast free; the rest go to the bottom.
+  for (const o of g.bf) o.tapped = false; g.dirty();
+  const cs = put(g, 'Test Cascader', 'hand');
+  const tip = g.you.library.find(x => x.def.name === 'Test Cantrip');
+  const lib = g.you.library; lib.splice(lib.indexOf(tip), 1); const fx = lib.find(x => x.def.name === 'Forest'); lib.splice(lib.indexOf(fx), 1); lib.unshift(fx, tip);
+  const ci = g.castable(cs, 'hand');
+  g.cast(cs, ci); g.flush();
+  while (t.stack && t.stack.length) { const it = t.stack.pop(); it.resolve(); g.flush(); }
+  check('cascade: exiles past the land, casts the cheaper spell for free', tip.zone === 'graveyard' && fx.zone === 'library' && g.you.library[g.you.library.length - 1] === fx, [tip.zone, fx.zone]);
+  // Day and night.
+  const w = put(g, 'Test Wolfling');
+  check('a daybound permanent makes it day', t.dayNight === 'day');
+  g.you.spellsThisTurn = 0; t.dayNightStep(g);
+  check('a turn with no spells makes it night, and daybound transforms', t.dayNight === 'night' && w.def.name === 'Test Nightwolf' && g.chars(w).power === 4, [t.dayNight, w.def.name]);
+  g.you.spellsThisTurn = 2; t.dayNightStep(g);
+  check('two spells in a turn make it day again', t.dayNight === 'day' && w.def.name === 'Test Wolfling');
+  // Inherited activated abilities.
+  const k = put(g, 'Test Elf King');
+  check('no Elf in the graveyard, no borrowed abilities', g.grantedAbilities(k).length === 0);
+  put(g, 'Test Elf Mystic', 'graveyard');
+  check('an Elf card in the graveyard lends its activated ability', g.grantedAbilities(k).some(r => /draw a card/i.test(r.a.text)));
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

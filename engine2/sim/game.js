@@ -21,7 +21,7 @@ const START_LIFE = 40, OPPONENTS = 3, MAX_HAND = 7;
 const KEYWORD_COUNTERS = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'trample', 'vigilance']);
 const MAX_MANA_PER_SOURCE = 60, MAX_COUNTERS = 1e9;
 const PERMANENT_TYPE_SET = new Set(['artifact', 'creature', 'enchantment', 'planeswalker', 'battle']);
-const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'overload']);
+const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'overload', 'mutate']);
 // Overload: every "target" becomes "each".
 const overloaded = effs => (effs || []).map(e => e.target && e.target.object && e.target.n_targets ? Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: null, up_to: false, object: Object.assign({}, e.target.object, { all: true }) }) }) : e);
 const MAX_PERMANENTS = 300, MAX_TRIGGERING_COPIES = 64, MAX_TRIGGERS_PER_FLUSH = 20000;
@@ -256,7 +256,7 @@ class Game {
         if (/no maximum hand size/i.test((e.text || '') + (rec.a.text || ''))) continue;
         if (/during each other player'?s untap step/i.test((e.text || '') + ' ' + (rec.a.text || '')) && /untap (all (permanents|artifacts|creatures|lands) you control|this (creature|land|artifact|permanent)|enchanted (land|creature|permanent))/i.test(d.text || '')) continue;   // Game._othersUntap
         if (/activate the loyalty abilities of planeswalkers you control twice each turn/i.test(e.text || rec.a.text || '')) continue;   // loyaltyOptions
-        if (/nonland permanent cards in your graveyard have retrace|nonartifact spells you cast have improvise|choose a background|^partner with\b/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // pilot castOptions / castable; deck-building
+        if (/has all activated abilities of all [a-z]+ cards in (your graveyard|all graveyards)|as you cascade, you may put a land card|nonland permanent cards in your graveyard have retrace|nonartifact spells you cast have improvise|choose a background|^partner with\b/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // pilot castOptions / castable; deck-building
         if (/^(choose a background|partner with [^.]+|partner)\.?$/i.test(String(e.text || rec.a.text || '').replace(/\s*\(.*$/, '').trim())) continue;   // deck-building, nothing in play
         if (STATIC_MOOT.has(e.op) || (e.op === 'restriction' && d.notCreatureWhile)) continue;
         if (e.op === 'cost_reduction' && !rec.a.applies_to && !(e.target && e.target.object) && (scopeFromText(e.text || rec.a.text) || /this spell costs/i.test((e.text || '') + (rec.a.text || '')))) continue;
@@ -334,6 +334,14 @@ class Game {
       if (k.attached ? k.src.attachedTo !== obj : !F.matches(this, k.filter, obj, k.src)) continue;
       out.push({ a: { cost: k.cost, effects: k.effects, text: k.text }, idx: k.idx, granted: true });
     }
+    const inh = obj.def.inherits;
+    if (inh) {
+      const gys = inh.all && this.table ? [this.you.graveyard].concat(this.opps.filter(p => p.game && !p.dead).map(p => p.game.you.graveyard)) : [this.you.graveyard];
+      for (const gy of gys) for (const c of gy) {
+        if (!(c.def.subLc.includes(inh.what) || c.def.types.has(inh.what))) continue;
+        for (const rec of c.def.activated) if (!rec.levelUp) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
+      }
+    }
     return out;
   }
   landPlays() { return this.you.landPlays + this.rules().extraLands; }
@@ -352,6 +360,14 @@ class Game {
   move(obj, to, opts) {
     opts = opts || {};
     const from = obj.zone;
+    // A mutated permanent is several cards: when it leaves, each goes to the same zone, and it is its own card again.
+    if (from === 'battlefield' && to !== 'battlefield' && obj.merged && obj.merged.length) {
+      const cards = obj.merged; obj.merged = null;
+      if (obj.ownDef) { obj.def = obj.ownDef; obj.ownDef = null; }
+      const r = this.move(obj, to, opts);
+      for (const c of cards) { c.zone = 'limbo'; this.move(c, to === 'command' ? 'graveyard' : to); }
+      return r;
+    }
     if (from === to && to !== 'library') return true;
     if (from === 'exile') obj.onAdventure = false;
     if (to === 'graveyard' && obj.def.isCreature && !obj.isToken) this.gyCreatureKey = this.turnKey;
@@ -464,6 +480,10 @@ class Game {
       const t = this.createToken(tokenDef(germ ? { name: 'Phyrexian Germ', types: 'Creature — Phyrexian Germ', pt: '0/0', colors: ['B'] } : { name: 'Rebel', types: 'Creature — Rebel', pt: '2/2', colors: ['R'] }), { tapped: false });
       if (t) { obj.attachedTo = t; this.dirty(); this.note(`    ${germ ? 'living weapon' : 'for Mirrodin!'}: ${t.def.name} token carries ${d.name}`); }
     }
+    if (this.table && (d.keywords.has('daybound') || d.keywords.has('nightbound'))) {
+      if (!this.table.dayNight) this.table.setDayNight('day');
+      else if (this.table.dayNight === 'night' && d.keywords.has('daybound') && d.backDef && !obj.frontDef) this.transform(obj);
+    }
     if (d.keywords.has('start your engines!') && !this.speed) { this.speed = 1; this.note('    start your engines! (speed 1)'); }
     // Devour N ("Devour Food 3"): as it enters, sacrifice any number of them; N +1/+1 counters for each.
     if (d.keywords.has('devour')) {
@@ -493,7 +513,8 @@ class Game {
     if (!texts.length) for (const rec of obj.def.statics) if (/^(this \w+|it) enters? (the battlefield )?tapped/i.test(String(rec.a.text || '').trim())) texts.push(rec.a.text);
     if (texts.length && obj.def.isLand && this.rules().landsUntapped) return false;
     for (const text of texts) {
-      const t = text.toLowerCase();
+      // "If you don't, it enters tapped." alone: the choice is in the sentence before it (shock lands).
+      const t = (/^if you don'?t\b/i.test(String(text || '').trim()) ? (obj.def.text || text) : text).toLowerCase();
       // "You may reveal an Island or Mountain card from your hand. If you don't, this land enters tapped."
       const rv = /reveal an? ([a-z]+)(?:(?:,| or|, or) (?:an? )?([a-z]+))?(?:(?:,| or|, or) (?:an? )?([a-z]+))? card from your hand/.exec(t);
       if (rv) { const subs = rv.slice(1).filter(Boolean); if (this.you.hand.some(o => o !== obj && subs.some(sb => o.def.subLc.includes(sb)))) continue; return true; }
@@ -726,6 +747,7 @@ class Game {
         if (alias === 'to_graveyard' && sub && !F.matches(this, Object.assign({}, sub, { text: null, zone: null, controller: null }), evt.obj, src)) continue;
         // "When this artifact enters": its own arrival only, whatever types the subject lists (Contagion Engine).
         if (sub && sub.or_self && evt.obj && evt.obj !== src && (event === 'etb' || event === 'dies' || event === 'ltb') && /^when(?:ever)? this [a-z]+ (?:enters|dies|leaves|is put)\b/i.test(rec.a.text || '')) continue;
+        if (alias === 'mutates' && evt.obj !== src) continue;                // "whenever this creature mutates": only itself
         if (evt.obj && !alias && !gyEvt) {
           if (selfOnly || (!sub && OBJECT_EVENTS.has(event))) { if (evt.obj !== src) continue; }
           else if (sub && !F.matches(this, sub, evt.obj, src, evt.obj)) continue;
@@ -823,6 +845,66 @@ class Game {
   }
 
   // ── mana ──────────────────────────────────────────────────────────────────
+  /**
+   * Cascade: exile from the top until a nonland card with lesser mana value; cast it free (the pilot
+   * declines only a card that would do nothing), then the rest go to the bottom in a random order.
+   * "As you cascade, you may put a land card from among the exiled cards onto the battlefield tapped" (Averna).
+   */
+  cascade(obj) {
+    const mv = obj.def.mv, exiled = [];
+    let hit = null;
+    while (this.you.library.length) {
+      const c = this.you.library[0];
+      this.move(c, 'exile'); exiled.push(c);
+      if (!c.def.isLand && c.def.mv < mv) { hit = c; break; }
+    }
+    this.note(`    cascade: exiles ${exiled.length} card${exiled.length === 1 ? '' : 's'}${hit ? ', hits ' + hit.def.name : ', no hit'}`);
+    if (this.bf.some(o => /as you cascade, you may put a land card from among the exiled cards onto the battlefield tapped/i.test(o.def.text || ''))) {
+      const land = exiled.find(c => c.def.isLand && c.zone === 'exile');
+      if (land) { this.note(`    …puts ${land.def.name} onto the battlefield tapped`); this.move(land, 'battlefield', { tapped: true }); }
+    }
+    if (hit) {
+      const info = this.castable(hit, 'free');
+      if (info && (!this.pilot.castCascade || this.pilot.castCascade(this, hit))) { hit.castFree = true; this.cast(hit, info); }
+    }
+    const rest = exiled.filter(c => c.zone === 'exile');
+    this.shuffle(rest);
+    for (const c of rest) this.move(c, 'library', { bottom: true });
+    this.flush();
+  }
+  /** Mutate: the best non-Human creature you own to merge with (the commander counts). */
+  mutateHost(obj) {
+    if (obj.def.isHuman) return null;
+    const ok = o => o !== obj && o.zone === 'battlefield' && this.isCreature(o) && !o.def.subLc.includes('human') && !(o.home && o.home !== this) && !o.stolen;
+    const c = this.bf.filter(ok);
+    if (!c.length) return null;
+    return c.sort((a, b) => (b.isCommander ? 3 : 0) + this.chars(b).power + (b.sick ? 0 : 2) - ((a.isCommander ? 3 : 0) + this.chars(a).power + (a.sick ? 0 : 2)))[0];
+  }
+  /**
+   * A mutating creature spell resolves: if its target is still a non-Human creature, the two merge into
+   * one permanent with the characteristics of the card on top and the abilities of both. The bigger card
+   * goes on top. Returns false when the target is gone (then it enters as a creature on its own).
+   */
+  mutate(obj) {
+    const host = obj.mutateOnto; obj.mutateOnto = null;
+    if (!host || host.zone !== 'battlefield' || !this.isCreature(host) || host.def.subLc.includes('human')) { this.note(`    ${obj.def.name}'s mutate target is gone; it enters on its own`); return false; }
+    const under = host.def, card = obj.def;
+    const onTop = (card.basePower || 0) + (card.baseToughness || 0) >= (under.basePower || 0) + (under.baseToughness || 0);
+    const top = onTop ? card : under, bottom = onTop ? under : card;
+    const merged = Object.create(top);
+    for (const k of ['statics', 'triggers', 'activated', 'manaAbilities', 'replacements', 'loyaltyAbilities']) merged[k] = (top[k] || []).concat((bottom[k] || []).filter(r => !(top[k] || []).includes(r)));
+    merged.keywords = new Map([...(bottom.keywords || []), ...(top.keywords || [])]);
+    merged.text = (top.text || '') + '\n' + (bottom.text || '');
+    merged.mutatedFrom = [top, bottom];
+    if (!host.ownDef) host.ownDef = host.def;
+    host.def = merged;
+    this._remove(obj); obj.zone = 'merged';
+    (host.merged = host.merged || []).push(obj);
+    this.dirty();
+    this.note(`    ${card.name} mutates onto ${under.name} (${top.name} on top)`);
+    this.emit('mutates', { obj: host });
+    return true;
+  }
   /**
    * The extra cost of a mana ability, paid when its mana is used: "Remove three +1/+1 counters from it",
    * "Remove a charge counter from this land", "Tap an untapped creature you control", "Tap two untapped
@@ -1006,7 +1088,7 @@ class Game {
     if (mode === 'exile' && obj.airbent) base = parseCost('{2}');                  // airbent: its owner may cast it for {2}
     if (obj.anyMana && base && base.pips && base.pips.length) { base = cloneCost(base); base.generic += base.pips.length; base.pips = []; }   // "mana of any type can be spent to cast it"
     const cost = cloneCost(base);
-    if (mode === 'command') cost.generic += 2 * this.you.commanderCasts;
+    if (mode === 'command' || (mode === 'mutate' && obj.zone === 'command')) cost.generic += 2 * this.you.commanderCasts;
     let cut = 0;
     const ctx = { src: null };
     for (const src of this._refresh().statics) for (const rec of src.def.statics) for (const e of rec.a.effects || []) {
@@ -1057,6 +1139,7 @@ class Game {
     if (d.isLand) return null;
     if (ALT_MODES.has(mode) && !d.alternative.some(a => a.name === mode)) return null;
     if (mode === 'spectacle' && !(this.oppLossTurn > 0)) return null;
+    if (mode === 'mutate' && !this.mutateHost(obj)) return null;                                  // mutate: onto a non-Human creature you own
     if (d.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') { if (!d.alternative.some(a => a.name === 'suspend')) this.skip(d.name, 'no mana cost (special cast only) — never cast'); return null; }
     if (d.isPermanent && d.isLegendary && this.bf.some(o => o.def.name === d.name)) return null;
     for (const r of d.restrictions) if (r.kind === 'cast_only_if') return null;
@@ -1153,6 +1236,7 @@ class Game {
     { const byId = new Map(this.sources().map(s => [s.id, s.obj])); obj.paidWith = info.plan.tap.map(id => byId.get(id)).filter(Boolean); }
     obj.castFrom = castFrom;
     this.exercise(d);
+    if (info.mode === 'mutate') { obj.mutateOnto = this.mutateHost(obj); if (obj.mutateOnto) this.note(`    mutating onto ${obj.mutateOnto.def.name}`); }
     this.pay(info.plan);
     if (info.cost.life) this.loseLife(info.cost.life);
     if (info.delve) for (const o of this.you.graveyard.slice().sort((a, b) => (a.def.isCreature ? 1 : 0) - (b.def.isCreature ? 1 : 0)).slice(0, info.delve)) this.move(o, 'exile');
@@ -1173,7 +1257,7 @@ class Game {
     obj.spreePicks = info.spree ? info.spree.picks : null;
     if (info.mode === 'retrace') { const land = this.pilot.chooseDiscard(this, 1, obj, { only: o => o.def.isLand }); for (const o of land) this.discard(o); }
     if (info.mode === 'jumpstart') { for (const o of this.pilot.chooseDiscard(this, 1, obj)) this.discard(o); info.exileAfter = true; }
-    if (info.mode === 'command') { this.you.commanderCasts++; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
+    if (info.mode === 'command' || (info.mode === 'mutate' && castFrom === 'command')) { this.you.commanderCasts++; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
     obj.kicked = info.kicks || 0; obj.castFromHand = castFrom === 'hand';
     this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.mode === 'free' ? ' without paying its mana cost' : info.mode === 'overload' ? ' with overload' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++;
@@ -1199,6 +1283,8 @@ class Game {
     if (info.mode === 'exile') obj.playableUntil = 0;                         // the permission is used up: it cannot be cast from exile again
     if (d.types.has('instant')) { if (this._instKey !== this.turnKey) { this._instKey = this.turnKey; this._instN = 0; } this._instN++; }
     this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom });
+    // Cascade (once per instance — Maelstrom Wanderer's "Cascade, cascade" is two).
+    { const n = cascadeCount(d); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
     if (castFrom === 'exile') this.emit('play_from_exile', { obj });
     this.casting = null;
     if (!d.isCreature) for (const o of this.bf) if (o.def.isCreature && this.hasKw(o, 'prowess')) this.addMod(o, { p: 1, t: 1, until: 'eot' });
@@ -1217,6 +1303,7 @@ class Game {
   }
   _resolveSpell(obj, info, ctx) {
     const d = obj.def;
+    if (info.mode === 'mutate' && this.mutate(obj)) return;
     if (d.isPermanent) {
       this.move(obj, 'battlefield', { x: info.x });
       obj.wasCast = true;
@@ -2018,6 +2105,12 @@ function revealCost(ac) {
   const ok = o => words.every(w => w === 'colorless' ? !(o.def.colors || []).length : COLOUR_WORD[w] ? (o.def.colors || []).includes(COLOUR_WORD[w]) : TYPES.includes(w) ? o.def.types.has(w) : o.def.subLc.includes(w));
   return (ac._reveal = { ok, orPay: m[2] != null ? +m[2] : null });
 }
+// Cascade instances: the keyword, or a "Cascade, cascade" line.
+const cascadeCount = d => {
+  if (d._cascade != null) return d._cascade;
+  const line = String(d.text || '').split('\n').find(l => /^cascade\b/i.test(l.trim()));
+  return (d._cascade = line ? (line.match(/\bcascade\b/gi) || []).length : d.keywords.has('cascade') ? 1 : 0);
+};
 const statuary = d => (d._statuary == null ? (d._statuary = /nonartifact spells you cast have improvise/i.test(d.text || '')) : d._statuary);
 const isColourless = d => !d.isLand && !(d.cost && d.cost.pips && d.cost.pips.some(p => /[WUBRG]/.test(String(p))));
 function konrad(rec, event) {
@@ -2037,6 +2130,7 @@ function aliasOf(rec) {
   else if (/^a spell or ability you control counters a spell$/.test(t.trim())) a = 'countered_spell';   // Prosper: lands count too
   else if (/put into your graveyard from anywhere/i.test(String((rec.a.trigger.subject && rec.a.trigger.subject.text) || '') + ' ' + t)) a = 'to_graveyard';
   else if (/^one or more cards leave your graveyard$/.test(t.trim())) a = 'leaves_gy';
+  else if (/^whenever this creature mutates\b/i.test(String(rec.a.text || '').trim())) a = 'mutates';
   else if (/^whenever you attack\b/.test(t.trim()) || /^(?:[a-z ]+ — )?whenever you attack\b/i.test(String(rec.a.text || '').trim())) a = 'you_attack';
   return (rec._alias = a);
 }

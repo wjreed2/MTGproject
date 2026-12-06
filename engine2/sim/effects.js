@@ -652,6 +652,11 @@ const OPS = {
     }
     return n > 0;
   },
+  clone(g, e, ctx) {
+    // "Create a [tapped and attacking] token that's a copy of …": a token copy.
+    if (/\btoken that'?s a copy of\b/i.test((e.text || '') + ' ' + (ctx.abilityText || ''))) return OPS.copy_permanent(g, e, ctx);
+    return skip(g, ctx, 'clone not modelled: ' + String(e.text || '').slice(0, 80));
+  },
   copy_permanent(g, e, ctx) {
     const f = Object.assign({}, e.target && e.target.object);
     let cands = g.bf.filter(o => F.matches(g, f, o, ctx.src) && !o.def.isLand);
@@ -679,6 +684,14 @@ const OPS = {
     }
     g.note(`    create a token copy of ${orig.def.name}`);
     ctx.copyMade = true;
+    // Satya: "At the beginning of the next end step, exile it unless you pay an amount of {E} equal to its mana value."
+    if (/exile (it|that token|the token) unless you pay an amount of \{e\} equal to its mana value|unless you pay an amount of \{e\} equal to its mana value/i.test(at)) {
+      const made = ctx.last.slice();
+      g.endStep.push(() => { for (const o of made) { if (o.zone !== 'battlefield') continue; const pc = g.you.pcounters || {}, need = o.def.mv || 0;
+        if ((pc.energy || 0) >= need && g.pilot.keepTokenForEnergy ? g.pilot.keepTokenForEnergy(g, o, need) : false) { pc.energy -= need; g.note(`    pays ${need} energy to keep ${o.def.name}`); } else g.move(o, 'exile'); } });
+      ctx.energyExileHandled = true;
+      return ctx.last.length > 0;
+    }
     // "At end of combat, exile this token" / "Exile it at the beginning of the next end step."
     const gone = ctx.last.slice(), leave = () => { for (const o of gone) if (o.zone === 'battlefield') g.move(o, 'exile'); };
     if (/at end of combat, (exile|sacrifice)|(exile|sacrifice) (it|that token|those tokens|them|the token) at end of combat/i.test(at)) (g.combat ? g.afterCombat : g.endStep).push(leave);
@@ -865,6 +878,9 @@ const OPS = {
     return fromGraveyard(g, e, ctx, 'battlefield');
   },
   transform_flip(g, e, ctx) {
+    // "It becomes night" / "it becomes day": the table's day/night (Table#setDayNight).
+    const dn = /\b(?:it )?becomes? (night|day)\b/i.exec(e.text || '');
+    if (dn && !e.target) { if (!g.table) return false; g.table.setDayNight(dn[1].toLowerCase()); return true; }
     const o = ctx.src;
     if (!o || o.zone !== 'battlefield') return false;
     if (!o.frontDef && !o.def.backDef) return skip(g, ctx, 'transform (no other face in the card data)');
@@ -1455,6 +1471,9 @@ function run(g, list, ctx) {
       } else ctx.prevDid = false;
       continue;
     }
+    if (ctx.energyExileHandled && e.condition && /unless you pay an amount of \{e\} equal to its mana value/i.test(e.condition.text || '')) { ctx.prevDid = true; continue; }
+    // Cascade written out as a triggered ability ("Cascade, cascade"): it is played as the spell is cast (Game#cascade).
+    if (e.op === 'play_from_zone' && /exile cards from the top of your library until you exile a nonland card that costs less/i.test(e.text || '')) { ctx.prevDid = true; continue; }
     // "Exile target creature if its power is less than or equal to the revealed card's power" (Titan's Presence):
     // the revealed card (an additional cost) caps which creature is worth targeting.
     if (e.condition && e.target && e.target.object && /^if its (power|toughness) is less than or equal to the revealed card'?s \1$/i.test(String(e.condition.text || '').trim())) {
