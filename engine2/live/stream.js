@@ -11,7 +11,9 @@
 //
 // Hidden information: hand and library are hidden zones. A card entering them, or moving between
 // them, is published as a count; it is named only when it comes from or goes to a public zone.
-// The engine's narration is redacted the same way (see `finishSay`).
+// The engine's narration is redacted the same way (see `finishSay`). The person's own hidden cards
+// are named only in *private* ops (`private: true`: `drawn`, `hand`), which a table shows to that
+// person alone.
 
 const { WEIGHT, HIDDEN } = require('./protocol');
 
@@ -49,11 +51,14 @@ class Stream {
     this.buf = []; this.notes = []; this.seq = 0; this.live = false;
     this.publicEver = new Set();     // names that have been seen in a public zone
     this.deferTaps = false; this.echo = null; this.castItems = []; this.ops = 0;
+    this.handSig = null; this.onLine = null;
   }
   // ── reading the engine ────────────────────────────────────────────────────
   entry(g, zone, o) {
     const bf = zone === 'battlefield';
-    return { seat: g.seat, zone, obj: o, name: o.def.name, token: !!o.isToken, tapped: bf ? !!o.tapped : false, counters: bf ? countersOf(o) : '',
+    let pt = '';
+    if (bf && g.isCreature(o)) { const ch = g.chars(o); pt = ch.power + '/' + ch.toughness; }
+    return { seat: g.seat, zone, obj: o, name: o.def.name, token: !!o.isToken, tapped: bf ? !!o.tapped : false, counters: bf ? countersOf(o) : '', pt, damage: bf ? o.damage || 0 : 0,
       attachedTo: bf ? (o.attachedTo ? keyOf(o.attachedTo) : o.pacifies && o.pacifies.zone === 'battlefield' ? keyOf(o.pacifies) : null) : null };
   }
   scan() {
@@ -75,14 +80,15 @@ class Stream {
     return cur;
   }
   seatStats() {
-    const out = this.T.games.map(g => ({ life: g.you.life, poison: g.you.poison || 0, out: !!g.eliminated, cmd: {} }));
+    const pc = g => { const c = g.you.pcounters || {}, o = {}; for (const k of Object.keys(c).sort()) if (c[k]) o[k] = c[k]; return o; };
+    const out = this.T.games.map(g => ({ life: g.you.life, poison: g.you.poison || 0, out: !!g.eliminated, cmd: {}, pc: JSON.stringify(pc(g)), des: (g.you.monarch ? 'monarch' : '') + (g.you.blessing ? ',blessing' : '') }));
     for (const g of this.T.games) for (const p of g.opps) if (p.cmdDmg) out[p.game.seat].cmd[g.seat] = p.cmdDmg;
     return out;
   }
   /** Take the engine's current state as published, without emitting anything (setup; the human's own actions). */
   absorb(filter) {
     const cur = this.scan();
-    for (const [k, e] of cur) if (!filter || filter(e, this.model.get(k))) { this.model.set(k, e); if (!HIDDEN.has(e.zone) && !this.guessed(e)) this.publicEver.add(e.name); }
+    for (const [k, e] of cur) if (!filter || filter(e, this.model.get(k))) { this.model.set(k, e); if (!HIDDEN.has(e.zone)) this.publicEver.add(e.name); }
     for (const [k, e] of [...this.model]) if (!cur.has(k) && (!filter || filter(null, e))) this.model.delete(k);
     const st = this.seatStats();
     st.forEach((s, i) => { if (!filter || filter({ seat: i, stats: true }, null)) this.stats[i] = s; else if (!this.stats[i]) this.stats[i] = s; });
@@ -98,12 +104,9 @@ class Stream {
     return this.T.games.some(x => x !== g && x.name.split(',')[0] === short) ? `${short} (seat ${seat + 1})` : short;
   }
   whose(seat) { return seat === this.human ? 'your' : this.who(seat) + "'s"; }
-  /** Is this card's name a guess (a human card in a hidden zone the human never named)? */
-  guessed(e) { return e.seat === this.human && e.obj && !e.obj.known && !e.obj.isToken; }
   ref(e, key, reveal) {
     const r = { key };
-    if (reveal && !this.guessed(e)) r.name = e.name;
-    else if (this.guessed(e) && e.obj && e.obj.def) r.guess = e.obj.def.name;     // the engine's guess at one of the human's unseen cards: a hint, never a fact
+    if (reveal) r.name = e.name;
     if (e.token) r.token = true;
     if (e.obj && e.obj.extId) r.ext = e.obj.extId;
     return r;
@@ -120,16 +123,17 @@ class Stream {
     if (seat != null && entry.phase !== 'table' && /^(↳ .* triggers|cast |activate |responds |attack with |.+ \(loyalty \d+\):|.+ — chapter )/.test(raw)) this.lastSeat = seat;
     if (/^── Turn \d+/.test(raw)) this.deferTaps = false;
     this.sync();
-    if (/^── Turn \d+/.test(raw) && !this.hold) { this.push({ type: 'turn', seat, round: this.T.round, text: `Turn ${this.T.round}: ${seat === this.human ? 'your turn' : this.who(seat) + "'s turn"}${/extra/.test(raw) ? ' (extra turn)' : ''}` }); this.flush(); return; }
+    if (/^── Turn \d+/.test(raw) && !this.hold) { this.push({ type: 'turn', seat, round: this.T.round, text: `Turn ${this.T.round}: ${seat === this.human ? 'your turn' : this.who(seat) + "'s turn"}${/extra/.test(raw) ? ' (extra turn)' : ''}` }); this.flush(); if (this.onTurn) this.onTurn(seat); return; }
     if (/^keep \d+ \(/.test(raw)) return;
+    if (this.onLine && seat != null && this.onLine(seat, raw, entry)) return;      // the driver turned it into a structural op
     this.notes.push({ seat, raw, table: entry.phase === 'table' });
     this.deferTaps = true;                        // mana tapped before "cast X" is shown after it
   }
-  /** Names that must not be printed right now: cards only ever seen in a hidden zone, and the human's unknown cards. */
+  /** Names that must not be printed right now: cards only ever seen in a hidden zone. */
   forbidden(cur) {
     const out = new Set(), pub = new Set(this.publicEver);
-    for (const e of cur.values()) if (!HIDDEN.has(e.zone) && !this.guessed(e)) pub.add(e.name);
-    for (const e of cur.values()) if ((HIDDEN.has(e.zone) || this.guessed(e)) && !pub.has(e.name)) out.add(e.name);
+    for (const e of cur.values()) if (!HIDDEN.has(e.zone)) pub.add(e.name);
+    for (const e of cur.values()) if (HIDDEN.has(e.zone) && !pub.has(e.name)) out.add(e.name);
     return out;
   }
   finishSay(n, bad) {
@@ -148,31 +152,31 @@ class Stream {
     const cur = this.scan();
     if (this.notes.length) { const bad = this.forbidden(cur); for (const n of this.notes.splice(0)) this.push(this.finishSay(n, bad)); }
     const deferTaps = this.deferTaps; this.deferTaps = false;
-    const prev = this.model, ops = [], taps = new Map(), hidden = new Map();
+    const prev = this.model, ops = [], taps = new Map(), hidden = new Map(), drawn = [];
     const castBy = new Map(this.castItems.splice(0).map(it => [keyOf(it.obj), it]));
     const echo = this.echo;
-    const mark = (op, key) => { if (echo && echo.has(key)) { op.echo = true; echo.delete(key); } return op; };
+    const mark = (op, key) => { if (this.echoAll) op.echo = true; else if (echo && echo.has(key)) { op.echo = true; echo.delete(key); } return op; };
     for (const [k, c] of cur) {
       const p = prev.get(k);
       if (!p) {
         if (c.zone === 'battlefield' && c.token) ops.push(mark(this.tokenOp(c, k), k));
         else ops.push(mark(this.moveOp(k, null, c), k));
-        if (c.zone === 'battlefield') { prev.set(k, Object.assign({}, c, { counters: '', attachedTo: null })); this.after(k, prev.get(k), c, ops, taps, deferTaps, mark); }
+        if (c.zone === 'battlefield') { prev.set(k, Object.assign({}, c, { counters: '', attachedTo: null, pt: '', damage: 0 })); this.after(k, prev.get(k), c, ops, taps, deferTaps, mark); }
         else prev.set(k, c);
         continue;
       }
       if (c.pending && !castBy.has(k)) continue;           // cast but not on the stack yet: shown when it is (with its targets)
       if (p.zone !== c.zone || p.seat !== c.seat) {
         if (HIDDEN.has(p.zone) && HIDDEN.has(c.zone)) {
-          if (c.pending && !castBy.has(k)) continue;           // cast but not on the stack yet: shown when it is (with its targets)
-      if (p.zone !== c.zone || p.seat !== c.seat) { const hk = c.seat + ':' + p.zone + '>' + c.zone; hidden.set(hk, (hidden.get(hk) || 0) + 1); }
+          const hk = c.seat + ':' + p.zone + '>' + c.zone; hidden.set(hk, (hidden.get(hk) || 0) + 1);
+          if (c.seat === this.human && c.zone === 'hand') drawn.push({ key: k, name: c.name, from: p.zone });
         } else if (p.zone === 'battlefield' && c.zone === 'battlefield') {
           ops.push(mark(this.controlOp(k, p, c), k));
           const np = Object.assign({}, p, { seat: c.seat, obj: c.obj, tapped: c.tapped, counters: c.counters });
           prev.set(k, np); this.after(k, np, c, ops, taps, false, mark);
           continue;
         } else ops.push(mark(this.moveOp(k, p, c, castBy.get(k)), k));
-        if (c.zone === 'battlefield' && p.zone !== 'battlefield') { prev.set(k, Object.assign({}, c, { tapped: c.tapped, counters: '', attachedTo: null })); this.after(k, prev.get(k), c, ops, taps, deferTaps, mark); continue; }
+        if (c.zone === 'battlefield' && p.zone !== 'battlefield') { prev.set(k, Object.assign({}, c, { tapped: c.tapped, counters: '', attachedTo: null, pt: '', damage: 0 })); this.after(k, prev.get(k), c, ops, taps, deferTaps, mark); continue; }
         prev.set(k, c);
         continue;
       }
@@ -188,7 +192,12 @@ class Stream {
     }
     for (const [hk, n] of hidden) {
       const [s, rest] = hk.split(':'), [from, to] = rest.split('>'), seat = +s;
-      if (from === 'library' && to === 'hand') ops.push({ type: 'draw', seat, count: n, hidden: true, text: `${this.who(seat)} ${seat === this.human ? 'draw' : 'draws'} ${plural(n, 'card')}` });
+      if (from === 'library' && to === 'hand') {
+        ops.push({ type: 'draw', seat, count: n, hidden: true, text: `${this.who(seat)} ${seat === this.human ? 'draw' : 'draws'} ${plural(n, 'card')}` });
+        // The person sees what they drew (or searched for): a private op, for their eyes only.
+        const mine = seat === this.human ? drawn.filter(d => d.from === 'library') : [];
+        if (mine.length) ops.push({ type: 'drawn', private: true, seat, from: 'library', cards: mine.map(d => ({ key: d.key, name: d.name })), weight: 0, text: `You draw ${summarise(mine.map(d => d.name))}` });
+      }
       else ops.push({ type: 'hidden', seat, from, to, count: n, hidden: true, text: `${this.who(seat)} ${seat === this.human ? 'put' : 'puts'} ${plural(n, 'card')} from ${seat === this.human ? 'your' : 'their'} ${from} into ${seat === this.human ? 'your' : 'their'} ${to}` });
     }
     for (const [hk, keys] of taps) {
@@ -198,21 +207,34 @@ class Stream {
       ops.push({ type: 'tap', seat, keys, tapped, names, text });
     }
     // Life, poison, commander damage, eliminations.
-    const st = this.seatStats();
+    const st = this.seatStats(), outs = [];
     st.forEach((s, i) => {
       const p = this.stats[i] || s;
-      if (s.out && !p.out) { ops.push({ type: 'eliminated', seat: i, reason: this.T.games[i].winReason || '', text: `${this.who(i)} ${i === this.human ? 'are' : 'is'} out of the game (${this.T.games[i].winReason || 'eliminated'})` }); this.dropSeat(i); }
-      if (s.life !== p.life) { const d = s.life - p.life; const op = { type: 'life', seat: i, life: s.life, delta: d, text: `${this.who(i)}: life ${p.life} → ${s.life} (${d > 0 ? '+' : '−'}${Math.abs(d)})` }; if (echo && echo.has('life:' + i)) { op.echo = true; echo.delete('life:' + i); } ops.push(op); }
-      if (s.poison !== p.poison) ops.push({ type: 'poison', seat: i, poison: s.poison, text: `${this.who(i)}: ${s.poison} poison counter${s.poison === 1 ? '' : 's'}` });
+      if (s.out && !p.out) { outs.push({ type: 'eliminated', seat: i, reason: this.T.games[i].winReason || '', text: `${this.who(i)} ${i === this.human ? 'are' : 'is'} out of the game (${this.T.games[i].winReason || 'eliminated'})` }); this.dropSeat(i); }
+      if (s.life !== p.life) { const d = s.life - p.life; const op = { type: 'life', seat: i, life: s.life, delta: d, text: `${this.who(i)}: life ${p.life} → ${s.life} (${d > 0 ? '+' : '−'}${Math.abs(d)})` }; if (this.echoAll) op.echo = true; else if (echo && echo.has('life:' + i)) { op.echo = true; echo.delete('life:' + i); } ops.push(op); }
+      if (s.poison !== p.poison) ops.push(Object.assign({ type: 'poison', seat: i, poison: s.poison, text: `${this.who(i)}: ${s.poison} poison counter${s.poison === 1 ? '' : 's'}` }, this.echoAll ? { echo: true } : {}));
+      if (s.pc !== (p.pc || '{}')) { const cs = JSON.parse(s.pc); ops.push({ type: 'player_counters', seat: i, counters: cs, text: `${this.who(i)}: ${Object.keys(cs).length ? Object.entries(cs).map(([k, v]) => v + ' ' + k).join(', ') : 'no player counters'}` }); }
+      if (s.des !== (p.des || '')) { const d = { monarch: /monarch/.test(s.des), blessing: /blessing/.test(s.des) }; ops.push({ type: 'designations', seat: i, monarch: d.monarch, blessing: d.blessing, text: `${this.who(i)}: ${[d.monarch && 'the monarch', d.blessing && "the city's blessing"].filter(Boolean).join(', ') || (p.des && /monarch/.test(p.des) ? 'no longer the monarch' : 'no designations')}` }); }
       for (const f in s.cmd) if (s.cmd[f] !== (p.cmd[f] || 0)) ops.push({ type: 'cmd_damage', seat: i, fromSeat: +f, total: s.cmd[f], text: `${this.who(i)} ${i === this.human ? 'have' : 'has'} taken ${s.cmd[f]} commander damage from ${this.who(+f)}` });
       this.stats[i] = s;
     });
+    ops.push(...outs);                // a player is out after the damage that put them out
     // Cards drawn, then cards moving, then what changed on the cards that stayed, then taps, then life.
-    const RANK = { draw: 0, hidden: 0, move: 1, cast: 1, token: 1, control: 1, transform: 2, counters: 2, attach: 2, tap: 3 };
+    const RANK = { draw: 0, drawn: 0, hidden: 0, move: 1, cast: 1, token: 1, control: 1, transform: 2, counters: 2, attach: 2, tap: 3 };
     ops.forEach((op, i) => { op._i = i; });
     ops.sort((a, b) => ((RANK[a.type] != null ? RANK[a.type] : 4) - (RANK[b.type] != null ? RANK[b.type] : 4)) || a._i - b._i);
     for (const op of ops) { delete op._i; this.push(op); }
-    for (const [k, e] of cur) if (!HIDDEN.has(e.zone) && !this.guessed(e)) this.publicEver.add(e.name);
+    for (const [k, e] of cur) if (!HIDDEN.has(e.zone)) this.publicEver.add(e.name);
+    this.handOp();
+  }
+  /** The person's hand, by name, whenever it changes: a private op (absolute — the table may just show it). */
+  handOp() {
+    if (this.human == null || !this.T.games[this.human] || this.T.games[this.human].eliminated) return;
+    const hand = this.T.games[this.human].you.hand.map(o => ({ key: keyOf(o), name: o.def.name }));
+    const sig = hand.map(c => c.key).join(',');
+    if (sig === this.handSig) return;
+    this.handSig = sig;
+    this.push({ type: 'hand', private: true, seat: this.human, cards: hand, weight: 0, text: `Your hand: ${hand.length ? summarise(hand.map(c => c.name)) : 'empty'}` });
   }
   dropSeat(i) { for (const [k, e] of [...this.model]) if (e.seat === i) this.model.delete(k); }
   /** Battlefield changes to a card that stayed there: tapped, counters, attachment, face. */
@@ -229,6 +251,16 @@ class Stream {
       ops.push(mark({ type: 'attach', seat: c.seat, card: this.ref(c, k, true), to: host ? this.ref(host, c.attachedTo, true) : c.attachedTo ? { key: c.attachedTo } : null,
         text: host ? `${c.name} is attached to ${host.seat === c.seat ? '' : this.whose(host.seat) + ' '}${host.name}` : `${c.name} is no longer attached` }, k));
       p.attachedTo = c.attachedTo;
+    }
+    if (p.pt !== c.pt && c.pt) {
+      const [pw, tg] = c.pt.split('/').map(Number);
+      ops.push(mark({ type: 'pt', seat: c.seat, card: this.ref(c, k, true), power: pw, toughness: tg, weight: p.pt ? 0.5 : 0, text: `${this.whose(c.seat)[0].toUpperCase() + this.whose(c.seat).slice(1)} ${c.name} is ${c.pt}${p.pt ? ' (was ' + p.pt + ')' : ''}` }, k));
+    }
+    p.pt = c.pt;
+    if ((p.damage || 0) !== c.damage) {
+      ops.push(mark({ type: 'damage', seat: c.seat, card: this.ref(c, k, true), damage: c.damage, delta: c.damage - (p.damage || 0), weight: c.damage > (p.damage || 0) ? 0.5 : 0,
+        text: c.damage > (p.damage || 0) ? `${this.whose(c.seat)[0].toUpperCase() + this.whose(c.seat).slice(1)} ${c.name} is dealt ${c.damage - (p.damage || 0)} damage` : `${this.whose(c.seat)[0].toUpperCase() + this.whose(c.seat).slice(1)} ${c.name} has no damage marked` }, k));
+      p.damage = c.damage;
     }
     if (p.tapped !== c.tapped && !deferTaps) {
       const hk = c.seat + ':' + (c.tapped ? 1 : 0);
@@ -342,6 +374,9 @@ class Stream {
 /** A spell's targets as card references (with a label for the op's text). */
 function targetsOf(item, S) {
   const out = [];
+  if (item.ctx && item.ctx.anyPick) for (const p of item.ctx.anyPick.values()) if (p && p.opp && p.opp.game) {
+    const s = p.opp.game.seat; out.push({ key: 'player:' + s, player: s, name: p.opp.game.name, label: s === S.human ? 'you' : S.who(s) });
+  }
   if (!item.ctx || !item.ctx.picked) return out;
   for (const xs of item.ctx.picked.values()) for (const x of xs) {
     const o = x.kind ? x.obj : x;

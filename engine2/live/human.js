@@ -1,56 +1,81 @@
 'use strict';
-// engine2/live — the human's seat.
+// engine2/live — the person's seat.
 //
-// The human seat is an ordinary `Game` built from the human's deck, so the AI seats see a real
-// opponent: its life, creatures, graveyard, hand size, the spells it casts and the creatures that
-// enter and die. But the engine never plays it:
+// The person's seat is an ordinary engine `Game` built from their deck. The engine runs it by the
+// rules exactly as it runs an AI seat — its library order and hand, timing and legality, payment,
+// targets, the stack, priority, resolution and its own triggers — except that every decision the
+// engine would hand to a pilot is the person's. The pilot here never guesses for them: each method
+// either asks (a prompt whose default is what the AI pilot would have done, so a prompt that times
+// out or is withdrawn cannot hang the game), or is forced by the rules (one legal choice, nothing to
+// choose from), or is the person's own intent (their turn: play a land, cast, activate, attack, pass).
 //
-//   • its own turn is the human's: the driver waits for inward events instead of running a pilot;
-//   • its own triggered abilities never fire and its spells never resolve their effects — the
-//     human does what their cards say at the table and reports the result;
-//   • what is in its hand and library is unknown: those zones hold the right NUMBER of cards from
-//     the deck, picked at random. They are never named in an operation (`known` is false) until
-//     the human names one (casting it, discarding it, reporting it on the battlefield).
-//
-// What the AI seats do to it (destroy a creature, make it discard, deal damage) happens to this
-// mirror and is published as operations for the human's seat.
+// `HumanGame` is that Game with a few person-facing overrides: shock lands ask about the life,
+// "target opponent" asks which one, the engine's "not modelled" notes become a plain op line
+// ("Engine can't play Foo's ability — do it by hand"), and the escape hatch (`reconcile`) lets the
+// table correct the person's own zones by hand.
 
 const { Game } = require('../sim/game');
 const { buildDef, tokenDef } = require('../sim/cards');
 const { makePilot } = require('../sim/pilot');
-const { parseCost } = require('../sim/mana');
 const { keyOf } = require('./stream');
+const { payPlan } = require('./legal');
 
 const PUBLIC = ['battlefield', 'graveyard', 'exile', 'command'];
 const SEARCH = ['hand', 'battlefield', 'graveyard', 'exile', 'command', 'library'];
 const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
-const nameMatches = (o, name) => { const n = norm(name); return norm(o.def.name) === n || (o.frontDef && norm(o.frontDef.name) === n) || (o.def.backDef && norm(o.def.backDef.name) === n) || norm(o.def.name).split(' // ')[0] === n; };
+const nameMatches = (o, name) => { const n = norm(name); return !!n && (norm(o.def.name) === n || (o.frontDef && norm(o.frontDef.name) === n) || (o.def.backDef && norm(o.def.backDef.name) === n) || norm(o.def.name).split(' // ')[0] === n); };
 
 class HumanGame extends Game {
-  /** Turn an already-built seat into the human's seat. */
+  /** Turn an already-built seat into the person's seat. */
   static adopt(g, D) {
     Object.setPrototypeOf(g, HumanGame.prototype);
-    g.live = D; g.isHuman = true; g.payForUntapped = false; g.combatIndex = 0; g.attackPlan = null;
-    if (g.commander) g.commander.known = true;
+    g.live = D; g.isHuman = true; g.combatIndex = 0; g.attackPlan = null;
     return g;
   }
-  setup() {
-    // The human shuffles and draws (and mulligans) at the table; the mirror holds seven unknown cards.
-    this.shuffle(this.you.library);
-    this.draw(7, { silent: true });
-    this.stats.mulligans = 0;
+  /** The engine's "not modelled" notes: collected while the legal-action list is computed, an op line otherwise. */
+  skip(name, reason) {
+    super.skip(name, reason);
+    if (this.quiet || !this.live) return;
+    this.live.engineGap(name, reason);
   }
-  /** The human's own triggered abilities are the human's to resolve: nothing queues here. Events still reach the other seats. */
-  _emit() {}
+  /** An instant-speed activation the person chose at priority (table.js calls `cast` with what `respond` returned). */
+  cast(obj, info, opts) {
+    if (info && info.liveAct) return info.liveAct();
+    const was = this.liveSrc; this.liveSrc = obj;
+    try { return super.cast(obj, info, opts); } finally { this.liveSrc = was; }
+  }
+  /** Which card is asking (for prompt text): set as a trigger or ability is put on the stack and as it resolves. */
+  _triggerCtx(q) { this.liveSrc = q.src; return super._triggerCtx(q); }
+  _ability(src, label, effs, ctx) { const was = this.liveSrc; this.liveSrc = src; try { return super._ability(src, label, effs, ctx); } finally { this.liveSrc = was; } }
+  /** "Target opponent" / "target player": the person says which (once per spell or ability). */
+  targetOpp() {
+    if (this.thatOpp && !this.thatOpp.dead) return this.thatOpp;
+    return this.live ? this.live.chooseOpponent(this) : super.targetOpp();
+  }
+  /** A payment plan that keeps the rest of the hand castable (effects.js may-pay hook). */
+  livePlan(cost, plan) { return payPlan(this, cost, null) || plan; }
+  /** Shock lands: the person decides whether to pay the life. Everything else about entering tapped is the rules'. */
+  _entersTapped(obj, dry) {
+    if (dry || !this.live) return super._entersTapped(obj, dry);
+    const texts = obj.def.restrictions.filter(r => r.kind === 'enters_tapped').map(r => String(r.text || '').toLowerCase());
+    const pay = texts.length === 1 && /you may pay (\d+) life/.exec(texts[0]);
+    if (!pay || (obj.def.isLand && this.rules().landsUntapped)) return super._entersTapped(obj, dry);
+    const n = +pay[1];
+    if (this.you.life <= n) return true;
+    const yes = this.live.yesno({ what: 'shock', text: `${obj.def.name}: pay ${n} life so it enters untapped?`, card: obj, dflt: this.you.life > 10 + n });
+    if (!yes) return true;
+    this.you.life -= n;
+    this.note(`    pay ${n} life: ${obj.def.name} enters untapped`);
+    return false;
+  }
 
-  // ── finding the human's cards ──────────────────────────────────────────────
+  // ── the escape hatch: the table corrects the person's own zones ───────────
   allObjs() {
     const out = [];
     for (const z of SEARCH) for (const o of this.you[z]) out.push(o);
     for (const it of this.table.stack) if (it.kind === 'spell' && it.g === this && it.obj.zone === 'stack') out.push(it.obj);
     return out;
   }
-  /** A card the table refers to: by the driver's key, then the table's id. */
   findCard(ref, used) {
     if (!ref) return null;
     const all = this.allObjs();
@@ -61,22 +86,15 @@ class HumanGame extends Game {
   findByName(name, zones, used) {
     for (const z of zones) {
       const arr = z === 'stack' ? this.allObjs().filter(o => o.zone === 'stack') : this.you[z];
-      // A card the table has not given an id to first (an unbound mirror card), then any.
-      const cand = arr.filter(o => nameMatches(o, name) && !(used && used.has(o)));
-      const o = cand.find(x => x.extId == null) || cand[0];
+      const o = arr.find(x => nameMatches(x, name) && !(used && used.has(x)));
       if (o) return o;
     }
     return null;
   }
   bind(o, ref) {
-    if (ref && ref.id != null) {
-      for (const x of this.allObjs()) if (x !== o && x.extId === String(ref.id)) x.extId = null;
-      o.extId = String(ref.id);
-    }
-    o.known = true;
+    if (ref && ref.id != null) { for (const x of this.allObjs()) if (x !== o && x.extId === String(ref.id)) x.extId = null; o.extId = String(ref.id); }
     return o;
   }
-  /** Put a card in a zone with no events (corrections, hidden zones). */
   quietMove(o, zone) {
     if (o.zone === zone) return;
     this._remove(o);
@@ -86,153 +104,28 @@ class HumanGame extends Game {
     this.you[zone].push(o);
     this.dirty();
   }
-  /**
-   * The table says this card is something else (the engine guessed which of the human's unseen
-   * cards it was, and guessed wrong): it becomes the named card. Its identity is swapped with an
-   * unseen card of that name, so the deck's contents stay the same.
-   */
-  rename(o, ref) {
-    const other = ['library', 'hand'].map(z => this.you[z].find(x => x !== o && !x.known && nameMatches(x, ref.name))).find(Boolean);
-    if (other) { const d = o.def; o.def = other.def; other.def = d; }
-    else o.def = ref.token ? tokenDef({ name: ref.name, types: ref.typeLine ? String(ref.typeLine).replace(/^Token\s+/i, '') : null, pt: ref.pt || null }) : this.live.defFor(ref.name, ref);
-    o.frontDef = null;
-    this.dirty();
-  }
-  /** A card that is not in the mirror at all: a token, or a card from outside the deck. */
   conjure(ref) {
-    let def = null;
-    if (ref.token) def = tokenDef({ name: ref.name, types: ref.typeLine ? String(ref.typeLine).replace(/^Token\s+/i, '') : null, pt: ref.pt || null, abilities_text: ref.text || '' });
-    else def = this.live.defFor(ref.name, ref);
+    const def = ref.token ? tokenDef({ name: ref.name, types: ref.typeLine ? String(ref.typeLine).replace(/^Token\s+/i, '') : null, pt: ref.pt || null, abilities_text: ref.text || '' }) : this.live.defFor(ref.name, ref);
     const o = this.newObj(def, 'limbo');
     o.isToken = !!ref.token;
     return this.bind(o, ref);
   }
   /**
-   * The human names a card they are using from `zones` (hand first): find it in the mirror. A
-   * card the mirror has in the library while the human holds it swaps places with an unknown
-   * card in the mirror's hand, so the counts stay right.
+   * "The person's board is now …" (the `board` escape event): make the engine's zones match, firing the
+   * events a real change would. Cards the engine has elsewhere move; cards it does not know are created.
    */
-  materialize(ref, zones) {
-    let o = this.findCard(ref);
-    if (!o) o = this.findByName(ref.name, zones);
-    if (!o) o = this.findByName(ref.name, SEARCH.filter(z => !zones.includes(z)));
-    if (!o) { o = this.conjure(ref); this.quietMove(o, zones[0] === 'command' ? 'command' : zones[0]); }
-    if (zones[0] === 'hand' && o.zone === 'library') {
-      const swap = this.you.hand.filter(x => !x.known);
-      const h = swap[Math.floor(this.rng() * swap.length)];
-      const li = this.you.library.indexOf(o);
-      if (h) { const hi = this.you.hand.indexOf(h); this.you.library[li] = h; h.zone = 'library'; this.you.hand[hi] = o; o.zone = 'hand'; }
-      else this.quietMove(o, 'hand');
-      this.dirty();
-    }
-    return this.bind(o, ref);
-  }
-
-  // ── the human's turn ───────────────────────────────────────────────────────
-  yourTurn(extra) {
-    const D = this.live;
-    this.turnSeq = (this.turnSeq || 0) + 1; this.turnKey = 'y' + this.turnSeq;
-    this.turnDamage = 0; this.turnCasts = 0; this.turnMana = 0; this.combatIndex = 0;
-    this._phase('untap');
-    this.note(`── Turn ${this.turn}${extra ? ' (extra turn)' : ''} ──`);
-    this.you.landsPlayed = 0; this.you.spellsThisTurn = 0; this.you.creatureSpellsThisTurn = 0; this.extraCombats = 0;
-    this.you.drawnThisTurn = 0; this.diedThisTurn = 0; this.attackedThisTurn = false; this.castNames = new Set();
-    this.oppLossTurn = 0; this.tokensThisTurn = 0; this.lifeGainTurn = 0;
-    for (const p of this.opps) if (!p.dead && p.game !== this) p.game._othersUntap();
-    D.humanDid(() => {
-      for (const o of this.bf) { if (o.frozen) o.frozen = false; else o.tapped = false; o.sick = false; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'next_turn'); }
-      if (this.shielded) this.shielded = false;
-      if (this.phased && this.phased.length) for (const o of this.phased.splice(0)) if (o.zone === 'phased') { o.zone = 'battlefield'; this.you.battlefield.push(o); }
-      this.dirty();
-    });
-    this.emit('turn_begins'); this.flush();
-    this._phase('upkeep'); this.emit('upkeep');
-    if (this.table.nextUpkeep.length) for (const fn of this.table.nextUpkeep.splice(0)) fn();
-    this.flush();
-    this._phase('draw'); this.emit('draw_step');
-    if (this.you.library.length) D.humanDid(() => this.draw(1, { drawStep: true }));
-    this.flush();
-    if (this.over) return this._endTurnStats();
-    this._phase('main1'); this.emit('precombat_main'); this.flush();
-    D.humanTurn(this);
-    if (!this.over) {
-      this._phase('end'); this.emit('end_step'); this.flush();
-      for (const fn of this.endStep.splice(0)) fn();
-      this.flush();
-      for (const o of this.bf) { o.damage = 0; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'eot'); }
-      this.dirty(); this.flush();
-    }
-    this.emptyPool();
-    this._endTurnStats();
-  }
-
-  /** The table calls `cast` for a response the human pilot returned: that is the human's spell going on the stack. */
-  cast(obj, info, opts) {
-    if (info && info.live) return this.liveCast(info.live, obj);
-    // Never the engine's to cast the human's cards (a miracle on a drawn card, madness on a discard…).
-    this.live.unexpected['cast ' + ((info && info.mode) || '')] = (this.live.unexpected['cast ' + ((info && info.mode) || '')] || 0) + 1;
-  }
-  /** The human casts a spell: it goes on the stack (the AI seats see it and may respond) and, if it resolves, to its zone. */
-  liveCast(ev, pre) {
-    const D = this.live, ref = ev.card || {};
-    const isCmd = this.commander && (ref.key === keyOf(this.commander) || (ref.name && nameMatches(this.commander, ref.name)));
-    const from = ev.from || (isCmd && this.commander.zone === 'command' ? 'command' : 'hand');
-    let obj = pre || null;
-    // Targets the human named: AI permanents (by key) or spells on the stack.
-    const targets = [];
-    for (const t of ev.targets || []) { const o = D.findAny(t); if (o && o !== obj) targets.push(o); }
-    D.humanDid(() => {
-      if (!obj) obj = this.materialize(ref, from === 'command' ? ['command', 'hand'] : [from, 'hand', 'library', 'graveyard', 'exile']);
-      if (obj.zone === 'battlefield' || obj.zone === 'stack') { obj = null; return; }      // already in play: not a cast
-      this.move(obj, 'stack');
-      this.you.spellsThisTurn++; this.turnCasts++; this.castNames.add(obj.def.name);
-      if (obj.def.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
-      if (from === 'command') this.you.commanderCasts++;
-      const e = targetEffect(obj.def);
-      const ctx = { src: obj, spell: true, x: ev.x || 0, picked: new Map(targets.length ? [[e, targets]] : []), announced: new Set(targets.length ? [e] : []) };
-      this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from });
-      const o = obj;
-      this.table.push({ kind: 'spell', g: this, obj: o, info: { mode: from === 'command' ? 'command' : 'hand', cost: parseCost(''), x: ev.x || 0 }, effs: [], ctx, aim: null, live: true,
-        resolve: () => { if (o.zone !== 'stack') return; this.move(o, o.def.isPermanent ? 'battlefield' : 'graveyard'); if (o.zone === 'battlefield') o.wasCast = true; } });
-    });
-    if (!obj) return;
-    D.echoCast(this, obj, from, targets);
-    this.flush();
-  }
-  /** The human attacks: the AI seats block, combat damage is dealt by the engine. */
-  liveAttack(ev) {
-    const D = this.live, plan = new Map();
-    for (const a of ev.attackers || []) {
-      const o = this.findCard(a.card) || this.findByName((a.card || {}).name, ['battlefield']);
-      if (!o || o.zone !== 'battlefield' || !this.isCreature(o) || plan.has(o)) continue;
-      this.bind(o, a.card);
-      const opp = this.opps.find(p => p.game.seat === a.seat && !p.dead) || this.opps.find(p => !p.dead);
-      if (opp) plan.set(o, opp);
-    }
-    if (!plan.size) return;
-    D.humanDid(() => { for (const o of plan.keys()) if (!this.hasKw(o, 'vigilance')) o.tapped = true; this.dirty(); });
-    this.attackPlan = plan; this.liveAttackers = [...plan.keys()];
-    this.combatPhase(this.combatIndex++);
-    this.attackPlan = null; this.liveAttackers = null;
-    this._phase('main2');
-  }
-  /** "The human's board is now …": make the mirror match, firing the events a real change would. */
   reconcile(ev) {
     const quiet = !!ev.quiet, zones = PUBLIC.filter(z => Array.isArray(ev[z]));
     const used = new Set(), plan = [];
     for (const z of zones) for (const bc of ev[z]) { const o = this.findCard(bc, used); if (o) used.add(o); plan.push([o, z, bc]); }
     for (const p of plan) if (!p[0]) { const o = this.findByName(p[2].name, [p[1], 'battlefield', 'graveyard', 'exile', 'command', 'stack', 'hand', 'library'], used); if (o) { used.add(o); p[0] = o; } }
     for (const p of plan) if (!p[0]) { p[0] = this.conjure(Object.assign({}, p[2], { token: !!p[2].token })); used.add(p[0]); }
-    // What the mirror has in those zones that the table does not: it left (a token ceases; a card goes back to hand, or library if the hand is full).
     for (const z of zones) for (const o of this.you[z].slice()) {
       if (used.has(o)) continue;
       if (o.isToken) { if (quiet) this.quietMove(o, 'gone'); else this.move(o, z === 'battlefield' ? 'graveyard' : 'exile'); continue; }
-      const to = ev.hand != null && this.you.hand.length >= ev.hand ? 'library' : 'hand';
-      if (quiet || o.zone !== 'battlefield') this.quietMove(o, to); else this.move(o, to);
-      o.known = false;
+      if (quiet || o.zone !== 'battlefield') this.quietMove(o, 'hand'); else this.move(o, 'hand');
     }
     for (const [o, z, bc] of plan) {
-      if (bc.name && !nameMatches(o, bc.name)) this.rename(o, bc);
       this.bind(o, bc);
       if (o.zone !== z) {
         if (o.zone === 'limbo') {
@@ -249,94 +142,150 @@ class HumanGame extends Game {
     for (const [o, , bc] of plan) if (o.zone === 'battlefield' && bc.attachedTo != null) { const h = this.findCard(typeof bc.attachedTo === 'object' ? bc.attachedTo : /:/.test(bc.attachedTo) ? { key: bc.attachedTo } : { id: bc.attachedTo }); o.attachedTo = h && h.zone === 'battlefield' ? h : null; }
     if (ev.life != null) this.you.life = +ev.life;
     if (ev.poison != null) this.you.poison = +ev.poison;
-    if (ev.hand != null) {
-      const n = Math.max(0, +ev.hand);
-      while (this.you.hand.length > n) { const o = this.you.hand.find(x => !x.known) || this.you.hand[0]; o.known = false; this.quietMove(o, 'library'); }
-      while (this.you.hand.length < n && this.you.library.length) { const o = this.you.library[0]; this.quietMove(o, 'hand'); }
-    }
-    if (ev.library != null) { const n = Math.max(0, +ev.library); while (this.you.library.length > n) this.quietMove(this.you.library[this.you.library.length - 1], 'gone'); }
     this.dirty();
   }
 }
 
-/** The effect a human's targeted spell aims (for the AI deciding whether to protect what it targets). */
-function targetEffect(def) {
-  const walk = list => { for (const e of list || []) { if (e.target && e.target.object) return e; const s = walk(e.sub) || (e.modes && e.modes.options && e.modes.options.map(walk).find(Boolean)); if (s) return s; } return null; };
-  for (const rec of def.statics || []) { const e = walk(rec.a.effects); if (e) return e; }
-  return { op: /\bdestroy\b/i.test(def.text || '') ? 'destroy' : /\bexile\b/i.test(def.text || '') ? 'exile' : /damage/i.test(def.text || '') ? 'damage' : 'target', target: { object: {} } };
-}
-
 /**
- * The human seat's pilot. Each method is one of:
- *   (a) not the engine's to decide — the human does it at the table (their turn, their spells, their abilities);
- *   (b) a question for the human through the adapter;
- *   (c) a default, without asking (decisions about the human's own effects never reach here, since
- *       the engine does not resolve them; these exist so an unforeseen call cannot throw).
- * See docs/29-playtest-live-driver.md for the table.
+ * The person's pilot. Every method is a prompt (default: the AI pilot's pick), a rule-forced outcome,
+ * or the person's own intent (see the driver: mainPhase, respond, attackers, blocks, ninjutsu).
  */
 function makeHumanPilot(D) {
-  const fallback = makePilot({ interaction: 'fire' });
-  const seen = name => { D.unexpected[name] = (D.unexpected[name] || 0) + 1; };
-  const pick = (cands, answer, n) => {
-    const out = [];
-    for (const a of [].concat(answer || [])) {
-      const r = typeof a === 'string' ? (/:/.test(a) ? { key: a } : { name: a, id: a }) : a;
-      const o = cands.find(x => !out.includes(x) && ((r.key && keyOf(x) === r.key) || (r.id != null && x.extId === String(r.id)) || (r.name && nameMatches(x, r.name))));
-      if (o) out.push(o);
-      if (out.length >= n) break;
-    }
-    return out;
-  };
+  const ai = makePilot({ interaction: 'fire' });
+  const forced = (cands, n) => cands.length <= n;          // nothing to choose: all of them
   const P = {
-    // (a) the human's own turn and mulligans
-    mainPhase() {},
-    keepHand() { return true; },
-    chooseBottom() { return []; },
-    wantsDredge() { return false; },
-    chooseAttackers(g) { return g.liveAttackers ? g.liveAttackers.slice() : []; },
+    ai,
+    // ── the person's own turn and windows (driver.js) ─────────────────────────
+    mainPhase(g) { D.mainPhase(g); },
+    respond(g, v) { return D.priority(g, v); },
+    chooseAttackers(g) { return D.declareAttackers(g); },
     chooseDefender(g, a) { return (g.attackPlan && g.attackPlan.get(a)) || null; },
-
-    // (b) questions
-    chooseBlocks(g, attackers, info) { return D.askBlocks(g, attackers, info); },
-    chooseSacrifice(g, cands, n, src) {
-      if (!cands.length || n <= 0) return [];
-      if (src && src.home === g) { seen('chooseSacrifice(own)'); return fallback.chooseSacrifice(g, cands, n, src); }
-      const ans = D.ask({ kind: 'sacrifice', n, source: D.sourceSeat(), options: cands.map(o => D.cardInfo(o)),
-        text: `${D.sourceName()}: sacrifice ${n === 1 ? 'a permanent' : n + ' permanents'} — choose ${n === 1 ? 'one' : n} of: ${cands.map(o => o.def.name).join(', ')}` });
-      const chosen = pick(cands, ans && ans.choose, n);
-      for (const o of fallback.chooseSacrifice(g, cands.filter(x => !chosen.includes(x)), n - chosen.length, src)) chosen.push(o);
-      return chosen;
+    chooseBlocks(g, attackers, info) { return D.declareBlocks(g, attackers, info); },
+    ninjutsu(g) { D.ninjutsuStep(g); },
+    crew() {},                                               // crewing is an activation in the legal list
+    // ── mulligans ──────────────────────────────────────────────────────────
+    keepHand(g, hand, mulligans) {
+      if (mulligans >= 3) return true;
+      return D.ask({ kind: 'mulligan', mulligans, hand: hand.map(o => D.opt(o)), private: true, default: { keep: true },
+        text: `Your opening hand${mulligans ? ' after ' + mulligans + ' mulligan' + (mulligans === 1 ? '' : 's') : ''}: ${hand.map(o => o.def.name).join(', ')}. Keep it?` }, a => (a && a.keep === false ? false : true));
     },
+    chooseBottom(g, n) { return D.choose({ what: 'bottom', text: `Put ${n} card${n === 1 ? '' : 's'} from your hand on the bottom of your library`, cands: g.you.hand.slice(), min: n, max: n, dflt: ai.chooseBottom(g, n), private: true }); },
+    wantsDredge(g, obj) { return D.yesno({ what: 'dredge', text: `Dredge ${obj.def.name} instead of drawing?`, card: obj, dflt: false }); },
+    // ── cards the rules make the person choose ─────────────────────────────
     chooseDiscard(g, n, except) {
-      if (n <= 0 || !g.you.hand.length) return [];
-      const ans = D.ask({ kind: 'discard', n, source: D.sourceSeat(), text: `${D.sourceName()}: discard ${n === 1 ? 'a card' : n + ' cards'} (your choice)` });
-      const out = [];
-      D.humanDid(() => {
-        for (const a of [].concat((ans && ans.cards) || []).slice(0, n)) {
-          const r = typeof a === 'string' ? { name: a } : a;
-          const o = g.materialize(r, ['hand']);
-          if (o && o.zone === 'hand' && !out.includes(o) && o !== except) out.push(o);
-        }
-      });
-      for (const o of g.you.hand) { if (out.length >= n) break; if (!out.includes(o) && o !== except && !o.known) out.push(o); }
-      for (const o of g.you.hand) { if (out.length >= n) break; if (!out.includes(o) && o !== except) out.push(o); }
-      return out;
+      const cands = g.you.hand.filter(o => o !== except);
+      if (n <= 0 || !cands.length) return [];
+      if (forced(cands, n)) return cands.slice(0, n);
+      return D.choose({ what: 'discard', text: `Discard ${n === 1 ? 'a card' : n + ' cards'}`, cands, min: n, max: n, dflt: ai.chooseDiscard(g, n, except), private: true });
     },
-    respond(g, v) { return D.humanPriority(g, v); },
-
-    // (c) defaults: decisions about the human's own effects, which the engine never resolves
-    crew: undefined, ninjutsu: undefined,
+    chooseSacrifice(g, cands, n, src) {
+      if (n <= 0 || !cands.length) return [];
+      if (forced(cands, n)) return cands.slice(0, n);
+      return D.choose({ what: 'sacrifice', text: `Sacrifice ${n === 1 ? 'a permanent' : n + ' permanents'}${src ? ' (' + src.def.name + ')' : ''}`, cands, min: n, max: n, dflt: ai.chooseSacrifice(g, cands, n, src) });
+    },
+    chooseCards(g, cands, n, to) {
+      if (n <= 0 || !cands.length) return [];
+      const fromLibrary = cands.every(o => o.zone === 'library');
+      if (!fromLibrary && forced(cands, n)) return cands.slice(0, n);
+      return D.choose({ what: 'cards', text: `Choose ${n === 1 ? 'a card' : 'up to ' + n + ' cards'}${to ? ' (to your ' + to + ')' : ''}`, cands, min: fromLibrary ? 0 : n, max: n, dflt: ai.chooseCards(g, cands, n, to), private: cands.some(o => o.zone === 'library' || o.zone === 'hand') });
+    },
+    chooseCreatures(g, cands, n, purpose, ctx) {
+      if (n <= 0 || !cands.length) return [];
+      const min = purpose === 'copy' ? 0 : Math.min(n, 1);
+      if (min && cands.length === 1 && n >= 1) return cands.slice();
+      return D.choose({ what: 'targets', purpose, text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a creature' : 'up to ' + n + ' creatures'}${purpose ? ' (' + purpose + ')' : ''}`, cands, min, max: n, dflt: ai.chooseCreatures(g, cands, n, purpose, ctx), source: ctx && ctx.src });
+    },
+    chooseOwnTargets(g, cands, max, info) {
+      if (!cands.length || max <= 0) return [];
+      const min = info && info.optional ? 0 : 1;
+      if (min && cands.length === 1) return cands.slice();
+      return D.choose({ what: 'targets', purpose: info && info.op, text: `${info && info.src ? info.src.def.name + ': c' : 'C'}hoose ${max === 1 ? 'one of your permanents' : 'up to ' + max + ' of your permanents'}${info && info.op ? ' (' + info.op + ')' : ''}`, cands, min, max, dflt: ai.chooseOwnTargets(g, cands, max, info || {}), source: info && info.src });
+    },
+    chooseEnemyTargets(g, cands, n, op, legal) {
+      const all = legal ? legal() : cands;
+      if (!all.length || n <= 0) return [];
+      if (all.length === 1 && n >= 1) return all.slice();
+      const src = g.liveSrc || null;
+      return D.choose({ what: 'targets', purpose: op, text: `${src ? src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a target' : 'up to ' + n + ' targets'} (${op})`, cands: all, min: 1, max: n, dflt: ai.chooseEnemyTargets(g, cands, n, op), source: src });
+    },
+    chooseUntap(g, cands, n) {
+      if (!cands.length || n <= 0) return [];
+      if (forced(cands, n)) return cands.slice();
+      return D.choose({ what: 'untap', text: `Untap ${n === 1 ? 'a permanent' : 'up to ' + n + ' permanents'}`, cands, min: 0, max: n, dflt: ai.chooseUntap(g, cands, n) });
+    },
+    chooseExileFromGraveyard(g, cands, n) {
+      if (!cands.length || n <= 0) return [];
+      if (forced(cands, n)) return cands.slice(0, n);
+      return D.choose({ what: 'exile_graveyard', text: `Exile ${n === 1 ? 'a card' : n + ' cards'} from your graveyard`, cands, min: n, max: n, dflt: ai.chooseExileFromGraveyard(g, cands, n) });
+    },
+    chooseModes(g, e, ctx) {
+      const opts = (e.modes && e.modes.options) || [];
+      const k = Math.max(1, (e.modes && e.modes.choose) || 1);
+      if (opts.length <= k) return opts.map((_, i) => i);
+      const dflt = ai.chooseModes(g, e, ctx);
+      const texts = opts.map((o, i) => (o.map(x => x.text || x.op).join(' ').trim() || 'mode ' + (i + 1)).slice(0, 120));
+      return D.ask({ kind: 'modes', card: ctx && ctx.src ? D.opt(ctx.src) : null, min: k, max: k, options: texts.map((text, index) => ({ index, text })), default: { modes: dflt },
+        text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${k === 1 ? 'one mode' : k + ' modes'}` }, a => {
+        const picks = [...new Set([].concat((a && a.modes) || []).map(Number).filter(i => i >= 0 && i < opts.length))];
+        return picks.length === k ? picks : dflt;
+      });
+    },
+    chooseAuraHost(g, aura) {
+      const T = g.table, harm = /enchanted creature [^.]*?(can'?t attack|can'?t block|loses all (other )?abilities|doesn'?t untap)/i.test(aura.def.text || '');
+      const own = g.bf.filter(o => g.isCreature(o));
+      const theirs = T && harm ? g.foreignBf().filter(o => o.home.isCreature(o) && !o.pacified && !o.home.hasKw(o, 'hexproof') && !o.home.hasKw(o, 'shroud')) : [];
+      const cands = own.concat(theirs);
+      if (!cands.length) return null;
+      if (cands.length === 1) return cands[0];
+      const d = ai.chooseAuraHost(g, aura);
+      return D.choose({ what: 'aura_host', text: `${aura.def.name}: enchant which creature?`, cands, min: 1, max: 1, dflt: d ? [d] : [cands[0]], source: aura })[0] || null;
+    },
+    keepOnTop(g, obj) { return D.yesno({ what: 'scry', private: true, card: obj, text: `${obj.def.name} is on top of your library. Keep it there? (no: away)`, dflt: ai.keepOnTop(g, obj) }); },
+    declineDraw(g, n) { return !D.yesno({ what: 'may_draw', text: `Draw ${n === 1 ? 'a card' : n + ' cards'}?`, dflt: !ai.declineDraw(g, n) }); },
+    wantsDiscard(g, n) { return D.yesno({ what: 'may_discard', text: `Discard ${n === 1 ? 'a card' : n + ' cards'} (to get what follows)?`, dflt: ai.wantsDiscard(g, n) }); },
+    // ── "may" and "unless" (effects.js hooks: only a live pilot has them) ───
+    chooseMay(g, ctx, text) { return D.yesno({ what: 'may', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}${String(text || 'you may').replace(/^\s*you may /i, 'you may ')}?`, dflt: true }); },
+    mayCast(g, obj, why) { return D.yesno({ what: 'may_cast', card: obj, private: obj.zone === 'library' || obj.zone === 'hand', text: why === 'free' ? `Cast ${obj.def.name} without paying its mana cost?` : `Cast ${obj.def.name} for its ${why} cost?`, dflt: ai.priority(g, obj) > 0 }); },
+    chooseMayPay(g, ctx, w) {
+      const what = [w.mana, w.life ? w.life + ' life' : ''].filter(Boolean).join(' and ');
+      return D.yesno({ what: 'may_pay', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}pay ${what}?`, dflt: !w.life || g.you.life > w.life + 10 });
+    },
+    chooseUnless(g, ctx, w) {
+      const name = ctx && ctx.src ? ctx.src.def.name : 'It';
+      if (w.discard) {
+        if (g.you.hand.length < w.discard) return false;
+        if (!D.yesno({ what: 'unless', card: ctx && ctx.src, text: `${name}: discard ${w.discard === 1 ? 'a card' : w.discard + ' cards'} (otherwise: ${w.text.replace(/^unless you [^,.]*[,.]?\s*/i, '') || 'it happens'})?`, dflt: true })) return false;
+        for (const o of P.chooseDiscard(g, w.discard)) g.discard(o);
+        return true;
+      }
+      if (w.mana) {
+        const { parseCost } = require('../sim/mana');
+        const cost = parseCost(w.mana);
+        const plan = cost.x ? null : payPlan(g, cost, null);
+        if (!plan || !D.yesno({ what: 'unless', card: ctx && ctx.src, text: `${name}: pay ${w.mana}? (otherwise the effect happens)`, dflt: true })) return false;
+        g.pay(plan); g.note(`    pays ${w.mana}`);
+        return true;
+      }
+      if (w.life) {
+        if (g.you.life <= w.life || !D.yesno({ what: 'unless', card: ctx && ctx.src, text: `${name}: pay ${w.life} life? (otherwise the effect happens)`, dflt: g.you.life > w.life + 10 })) return false;
+        g.loseLife(w.life);
+        return true;
+      }
+      return false;
+    },
+    chooseAnyTarget(g, ctx, w) { return D.chooseAnyTarget(g, ctx, w); },
+    chooseLifeX(g, obj, dflt) { return D.askNumber({ what: 'life_x', card: obj, text: `${obj.def.name}: pay how much life (X)?`, min: 0, max: Math.max(0, g.you.life - 1), dflt }); },
+    // ── the AI's own response logic: never used for the person (they act through priority) ─
+    chooseCounter() { return null; },
+    chooseProtection() { return null; },
+    instantAction() { return null; },
+    chooseTrick() { return null; },
+    priority(g, obj) { return ai.priority(g, obj); },
   };
-  for (const k of ['chooseCards', 'chooseCreatures', 'wantsDiscard', 'chooseExileFromGraveyard', 'chooseOwnTargets', 'chooseUntap', 'chooseModes', 'chooseAuraHost',
-    'keepOnTop', 'declineDraw', 'chooseCounter', 'chooseProtection', 'chooseEnemyTargets', 'instantAction', 'chooseTrick', 'priority']) {
-    if (!fallback[k]) continue;
-    P[k] = (...args) => { if (k !== 'priority') seen(k); return fallback[k](...args); };
-  }
-  delete P.crew; delete P.ninjutsu;
   return P;
 }
 
-/** A card definition by name for the human's seat: their deck first, then the adapter's catalog, then a bare card. */
+/** A card definition by name for the person's seat: their deck first, then the adapter's catalog, then a bare card. */
 function defResolver(deck, lookup) {
   const byName = new Map();
   for (const d of deck.unique.concat(deck.commander ? [deck.commander] : [])) byName.set(norm(d.name), d);

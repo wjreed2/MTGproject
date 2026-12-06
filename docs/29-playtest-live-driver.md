@@ -1,238 +1,349 @@
 # 29 — Playtest pod: the live-play driver (engine2/live)
 
-**Status:** v1 is in place: a terminal client, a scripted-human test, and a worker wrapper. The tabletop client is MTG Archive's Playtest vs AI ([30-playtest-vs-ai.md](./30-playtest-vs-ai.md)).
+**Status:** v2. The engine runs the rules for every seat, the person's included. There is a complete terminal client, a scripted-person test over hundreds of games, and a worker wrapper. The tabletop side has not been moved to v2 yet: MTG Archive's Playtest vs AI ([30-playtest-vs-ai.md](./30-playtest-vs-ai.md)) still drives the person's seat by hand, and every new prompt takes its default there (see `TODO(tabletop)` in `lib/playtest/tabletop-adapter.js`).
 
-The live driver lets a person play one seat of a four-player Commander game. The other three seats are played by the sim engine's AI pilots ([27-goldfish-sim.md](./27-goldfish-sim.md), `engine2/sim/`).
+The live driver lets a person play one seat of a four-player Commander game against three of the sim engine's AI pilots ([27-goldfish-sim.md](./27-goldfish-sim.md), `engine2/sim/`).
 
-The person plays as they would at a paper table. They move their own cards, decide their own spells and abilities, and send only a few explicit signals. Every AI action is shown as a narrated operation and paced at human speed.
+**What v2 changed.** In v1 the person moved their own cards and the engine took their word for it. In v2 the person's seat is a real engine `Game` whose pilot is the person:
+
+- they say what they want to do (an *intent*: play this land, cast this spell, activate that, attack);
+- the engine checks timing and cost, taps their mana, asks for targets, modes, X and additional costs, and puts the spell or ability on the stack;
+- it resolves under the same rules as the AI seats' spells, and every choice the rules give the person comes to them as a prompt.
 
 ## Principles (decided)
 
-- The AI bots are ordinary table players. They have no special view of the human's hidden cards.
-- The whole feature can be removed. Nothing in `engine2/sim/` was edited for it:
-  - `LiveTable` subclasses `Table`;
-  - the human seat's `Game` is re-prototyped to `HumanGame`;
-  - the engine's narration is captured by patching `table.log.push` on the instance.
-  - Batch simulation (`simulatePod`, `tracePod`) is byte-identical. `scripts/live-play-test.js` checks this on every `npm test`.
-- Everything a bot does reaches the client as an operation with a one-line English `text`. Its `weight` tells the client how long to pause.
-- The engine stays synchronous. The blocking points (prompts, waiting for the human) block on a `SharedArrayBuffer` inside a worker thread (`runLive`), or call a synchronous adapter directly (`playDirect`, used by the tests).
+- **The AI pilots are ordinary players.** They never look at the person's hidden cards. A test swaps the person's hand and library around every AI decision and checks that the game does not change.
+- **Every prompt has a default.** For a choice the rules give, the default is the AI pilot's own pick. Not answering (a closed tab, a timeout, an answer that does not fit) is always safe.
+- **The seam is plain JSON**, documented in one file: `engine2/live/protocol.js`.
+- **Batch simulation is unchanged.** `simulatePod` and `tracePod` give byte-identical output. `scripts/live-play-test.js` checks this on every `npm test`.
+  - Every hook in `engine2/sim` is inert on a batch table: it is gated on a pilot method the AI pilot does not have, or on `table.liveCaps`.
+  - The hunks are listed under "engine2/sim hooks" below.
+- **The engine stays synchronous.** Blocking points (prompts, waiting for the person) either block on a `SharedArrayBuffer` inside a worker (`runLive`), or call a synchronous adapter directly (`playDirect`, used by the tests).
 
 ## Files
 
 | File | What it is |
 |------|------------|
-| `engine2/live/protocol.js` | **The seam, documented in one place:** op types, prompt kinds, inward events, the adapter interface, plus the reference replay model `emptyModel` / `applyOp` / `modelSeat` |
-| `engine2/live/driver.js` | `LiveTable`, `playLive(config, port)`, `playDirect(config, adapter)`, `directPort` |
-| `engine2/live/stream.js` | `Stream`: diffs the engine state at checkpoints into ops, coalesces them, and redacts hidden names |
-| `engine2/live/human.js` | `HumanGame` (the human seat as a mirror of the physical table), `makeHumanPilot`, and reconcile |
-| `engine2/live/worker.js` | `runLive(config, adapter)` → `{ done, send(ev), stop() }`. The engine runs in a worker and the adapter may be async |
-| `engine2/live/human-table.js` | `HumanTable`: the human's physical cards, used by the two adapters below |
-| `engine2/live/fake-adapter.js` | `makeScriptedHuman(snapshot, opts)`: a synchronous scripted human that plays, attacks, meddles with AI cards and answers prompts |
-| `engine2/live/terminal-adapter.js` | `makeTerminalAdapter(snapshot, opts)`: a text client with readline and pacing |
+| `engine2/live/protocol.js` | **The seam:** every op, prompt, intent, setting and the not-read row, plus the reference replay model (`emptyModel` / `applyOp` / `modelSeat`) |
+| `engine2/live/driver.js` | `LiveTable`, `playLive(config, port)`, `playDirect(config, adapter)`; the person's turn, priority, stops, combat prompts, the by-hand hatch, the not-read list |
+| `engine2/live/human.js` | `HumanGame` (the person's seat) and `makeHumanPilot`: every pilot call becomes a prompt whose default is the AI's pick |
+| `engine2/live/legal.js` | What the person may do now (`legalActions`), why not (`whyNot`), how they pay (`payPlan`, `tapForMana`) |
+| `engine2/live/stream.js` | `Stream`: diffs the engine state at checkpoints into ops, coalesces them, redacts hidden names |
+| `engine2/live/worker.js` | `runLive(config, adapter)` → `{ done, send(ev), stop(), unread() }`. The engine runs in a worker; the adapter may be async |
+| `engine2/live/fake-adapter.js` | `makeRandomHuman` (legal random play, some illegal tries, some by-hand changes) and `makeReasonableHuman` (plays to win, simply) |
+| `engine2/live/terminal-adapter.js` | `makeTerminalAdapter`: a text client with readline and pacing |
 | `engine2/live/opponents.js` | `pickOpponents(human, candidates, { seed, count = 3 })` |
 | `scripts/playtest-cli.js` | Play a game in the terminal |
 | `scripts/live-play-test.js` | The test (part of `npm test`) |
 
-## The seam
-
-### Starting a game
+## Starting a game
 
 ```js
 const { runLive } = require('./engine2/live/worker');
-const s = runLive({ human, opponents, seed, humanSeat: 0, respond: 'spells', maxTurns: 40 }, adapter);
-s.send({ type: 'set_life', seat: 2, life: 30 });   // unasked events, any time
-const result = await s.done;  // { winner, winnerName, humanSeat, humanWon, reason, rounds, seats, ops, prompts, unexpected }
+const s = runLive({ human, opponents, seed, humanSeat: 0 }, adapter);
+s.send({ type: 'settings', stop: { step: 'end', whose: 'theirs', on: true } });   // unasked events, any time
+const r = await s.done;
+// r = { winner, winnerName, humanSeat, humanWon, humanOut, humanOutReason, reason, rounds, seats, ops, prompts, refused, gaps, unread }
 ```
 
-- `human` and `opponents` are sim snapshots (`scripts/sim-snapshot-deck.js`).
-- `respond` decides which AI spells give the human a chance to respond:
-  - `'spells'` (default): every AI spell;
-  - `'targeting'`: only spells that target the human's cards;
-  - `'able'`: every point a player at a real table gets priority on something an AI seat did: its spell, its activated
-    or triggered ability on the stack, and its declare-attackers step (before blockers; the engine picks whom each
-    attacker goes at only after this step, so the prompt names the attackers, not the defenders). Each prompt says
-    which with `item: 'spell' | 'ability' | 'trigger' | 'combat'`, and `card` (or `attackers` for combat). The adapter
-    decides from the table whether the human could respond at all and answers at once, unseen, when not
-    (MTG Archive's tabletop adapter does; see docs/30-playtest-vs-ai.md);
-  - `'never'`.
+| config | default | meaning |
+|--------|---------|---------|
+| `human`, `opponents` | | sim snapshots (`scripts/sim-snapshot-deck.js`) |
+| `humanSeat` | 0 | where the person sits in turn order |
+| `seed`, `maxTurns` | 1, 40 | |
+| `respond` | `'able'` | `'never'` turns every priority window off |
+| `stops` | none | `{ mine: [step…], theirs: [step…] }`: steps to stop at even with nothing to do (below) |
+| `ownStack` | true | priority on their own spells and abilities too |
+| `autoPass` | true | pass for them on a trigger identical to one they passed this turn |
+| `playOn` | true | after the person is out, the AI seats play on to the end |
+| `caps` | | overrides of the live caps |
 
-### Adapter interface
+## Adapter interface
 
 ```
 emit(op)          show one operation; resolve when its pause is over
-ask(prompt)       answer a prompt; null or undefined means the prompt's default
-next?(ctx)        the engine is waiting for the human; return the next inward event.
-                  ctx = { kind: 'turn' | 'respond', seat, round }
-lookup?(name)     snapshot entry ({ name, row, ir }) for a card outside the human's deck (tokens, conjured cards)
+ask(prompt)       answer a prompt; null / undefined = the prompt's default
+next?(ctx)        the engine waits for the person: return their next intent.
+                  ctx = { kind: 'turn', phase, legal, pool, mana, landsLeft, canAttack, manual, stops }
+                      | { kind: 'manual', text }   (the by-hand hatch)
+lookup?(name)     a snapshot entry for a card outside the person's deck
+unread?(rows)     the not-read list so far (fire and forget)
 ```
 
-- Under `runLive`, any method may return a promise.
-- Under `playDirect`, methods must answer synchronously; returning a promise throws.
-- Events that nobody asked for go through `session.send(ev)` (worker) or `adapter.poll()` (direct). They are applied at the next checkpoint.
+- Under `runLive`, any method may return a promise. Under `playDirect` they must answer synchronously.
+- Events sent unasked (`session.send`) are applied at the next moment the engine can.
 
-### Operations (driver → client)
+## The person's seat
 
-Every op carries these base fields:
+### Their turn
 
-- `seq`
-- `type`
-- `seat`
-- `text`: a readable line
-- `weight`: 0–5
-- `echo`: present when the human already did this at the table, so the client only logs it
-- `hidden`: present when only counts are given
+The engine runs the turn: untap, upkeep (triggers), draw. In each main phase it calls `next({ kind: 'turn', legal, … })` until they pass.
 
-| type | fields |
-|------|--------|
-| `game_start` | `seats: [{ seat, name, human, life, hand, library, commander: CardRef[] }]` |
-| `turn` | `round` (`seat` = whose turn) |
-| `say` | none; this is narration (the engine's own play-by-play, redacted) |
-| `draw` | `count`, `hidden: true` |
-| `hidden` | `from`, `to`, `count`: unseen moves between hand and library |
-| `move` | `card`, `cards?`, `from`, `to`, `fromSeat`, `toSeat`, `tapped?` |
-| `cast` | the move fields with `to: 'stack'`, plus `targets: CardRef[]` |
-| `token` | `cards: [{ key, name, typeLine, pt, colors, text, tapped }]` |
-| `tap` | `keys`, `tapped`, `names` |
-| `counters` | `card`, `counters` (absolute: the card's counters are now exactly these) |
-| `attach` | `card`, `to` (a CardRef, or null) |
-| `transform` | `card`, `name` |
-| `control` | `card`, `fromSeat`, `toSeat`, `tapped`, `counters` |
-| `life` | `life`, `delta` |
-| `poison` | `poison` |
-| `cmd_damage` | `fromSeat`, `total` |
-| `attack` | `attackers: [{ card, defender, power, toughness, keywords }]` |
-| `blocks` | `attacker` (the attacking seat), `blocks: [{ attacker, blockers }]`; `seat` = the defending player |
-| `eliminated` | `reason` |
-| `game_over` | `winner`, `reason` |
+`legal` is every land drop, spell and activated ability they could start now. Each entry has:
 
-**CardRef** = `{ key, name?, ext?, token?, guess? }`.
+- an `id` to send back;
+- a `label`, the `cost` and the `speed`;
+- the X range and kicker, when the spell has them;
+- `counters: true` on a counterspell.
 
-- `key` is the driver's stable id: `homeSeat:objectId`. A stolen card keeps its key.
-- `name` is left out whenever the card is hidden from the other players.
-- `ext` is the table's own id for one of the human's cards, once known.
-- `guess` appears only on refs to the human's own cards. It names the mirror's placeholder; see the known gaps.
+**Intents** (shapes in `protocol.js`):
+
+- `play_land`, `cast`, `activate` and `tap_mana`;
+- `attack`, from the first main phase;
+- `pass`, optionally `until: 'end_of_turn'`.
+
+A cast or activation may name its targets, modes, X, kicker and the lands to tap. Anything not named is asked.
+
+An intent that is not legal now is **refused**: a private `refused` op carrying a one-line reason, and nothing changes. For example:
+
+- "You can play a land only in a main phase with an empty stack"
+- "Wrath of God is a sorcery-speed spell: only in your own main phase"
+- "needs {2}{W}{W}; …" when they cannot pay
+
+**Mana and costs:**
+
+- **Payment.** It is colour-aware. Lands they tapped beforehand (`tap_mana`) go first. Then the engine picks sources that keep the rest of their hand castable.
+- **Additional and alternative costs.** Kicker, X, flashback, evoke, dash, blitz, overload, commander tax and sacrifice costs go through the engine's own cost code.
+- **Echo and cumulative upkeep.** These ask yes/no.
+
+### Combat
+
+- **Attackers.** `attack` (or the first main phase ending with creatures able to attack) gives an `attackers` prompt. It lists:
+  - the able creatures;
+  - every defender: each opponent, and each opponent's planeswalker with loyalty;
+  - each defender's attack tax;
+  - the engine's suggestion.
+- **Refused attacks.** An illegal declaration (a creature that can't attack, a bad target) is refused with the reason and asked again.
+- **Attack taxes.** Taxes such as Ghostly Prison are asked per attacker (`yesno`, `what: 'attack_tax'`).
+- **Crew.** Crew is an action in `legal`. The person chooses which creatures crew.
+- **Ninjutsu.** A `ninjutsu` prompt is offered after blockers when they have a ninja and an unblocked attacker.
+- **Blocks.** The `blocks` prompt carries a `legal` matrix: attacker → the blockers that may block it (flying, reach, menace, "can't block", and so on).
+  - An illegal block is refused with the reason and asked again, up to four times. After that it falls back to no blocks.
+- **Blocking information.** The before-blockers information (`attack` op, `blocks` prompt, priority at declare-attackers) names each attacker's target.
+
+### Triggers and choices
+
+- **Triggers.** The person's triggers fire and resolve like anyone's.
+- **When the person is asked.** Only where the rules give them a choice:
+  - targets;
+  - "may" (yes/no);
+  - modes;
+  - X and "pay any amount" numbers;
+  - which cards to discard, sacrifice, put on the bottom or search for;
+  - mulligans;
+  - who to damage ("any target" includes players and planeswalkers).
+- **Prompt kinds.** `choose`, `yesno`, `x`, `number`, `modes`, `mulligan`, `pay` and `discard_or_life`, each with `what` and `purpose` saying why it is asked.
+- **Prompts from AI effects.** These go to the person too: a sacrifice, a discard, a tax (Rhystic Study), "discard or lose life".
+
+### Priority
+
+A `priority` prompt opens whenever a player at a real table would get priority, **and** either:
+
+- the person could act there (`legal`, at instant speed, is not empty); or
+- they set a stop at that step (`forced: true`).
+
+Otherwise they pass, unseen. That is counted as `priority_skip`.
+
+- **Where windows open.** On every spell, activated ability and trigger on the stack (theirs too, unless `ownStack: false`), once per item. On empty-stack steps: upkeep, draw, beginning of combat, declare attackers, declare blockers, combat damage and end step.
+- **What the prompt carries.** The whole stack (top first, with what each item points at), `legal` and the mana pool. It also carries the stops and, at declare attackers, each attacker's target.
+- **Answers.**
+  - `pass`.
+  - `pass` with `until: 'end_of_turn'`: nothing more is asked until the next turn, except a choice the rules force.
+  - An intent: an instant, an ability, `tap_mana`.
+- **Countering.** A counterspell aims at the spell they choose (`choose`, `purpose: 'counter_spell'`). The default is the top of the stack.
+- **Auto-pass.** With `autoPass`, a trigger identical to one they passed this turn is passed again for them. This avoids a landfall chain asking dozens of times. It is counted as `priority_autopass`.
+
+### Stops
+
+The person can ask to stop at any step, separately for their own turn and for opponents' turns:
+
+- steps: upkeep, draw, main1, combat, attackers, blockers, damage, main2, end;
+- all are off by default;
+- set them with the `stops` config, or mid-game with the `settings` event: `{ stops: { mine, theirs } }`, or `{ stop: { step, whose: 'mine'|'theirs', on } }`.
+
+A stop opens a priority window at that step even when they have nothing to do (`forced: true`). The current stops are in every turn context and priority prompt (`stops: { mine, theirs, steps }`).
+
+### The by-hand hatch
+
+Some cards the engine cannot fully play: no rules data, or an effect it skips. When one of the person's spells or abilities would resolve, the person is asked (`manual`):
+
+- **before** resolving: let the engine do what it can, or resolve it by hand;
+- **after** the engine skipped part: fix it up by hand, or not.
+
+By hand, the driver waits for corrections until `done`. Corrections are:
+
+- `board`: the person's own zones as they should be;
+- `ai_card`: move, tap or add counters to an AI seat's card;
+- `set_life`: any seat's life.
+
+Their ops come back marked `echo`.
+
+These corrections can also be sent at any time. Every use goes into the not-read list.
+
+### After the person is out
+
+With `playOn` (the default), the AI seats play on to the end. The result says `humanOut`, `humanOutReason` and the real `winner`. With `playOn: false`, the game ends there.
+
+## Operations
+
+Every state change is an op, in the order the rules make them. Each op has a plain-English `text` and a `weight` (the pause).
+
+- **Op types.** The full list is in `protocol.js`.
+- **Steps.** Every step and phase of every seat's turn is a `step` op: untap, upkeep, draw, main1, combat, attackers, blockers, damage, end_combat, main2, end, cleanup. Each has weight 0.2, so a table can animate a phase strip.
+- **Movement.**
+  - `move` and `cast` name the card, from and to (zone and seat).
+  - `cast` names what the spell targets, players included.
+  - `trigger` and `ability` (on the stack, with targets) and `resolve` (off it) bracket every triggered and activated ability.
+- **Combat.**
+  - `attack` names each attacker's target (a player or a planeswalker).
+  - `blocks` names the blocker placement.
+  - `combat_damage` gives, per attacker, the damage to each blocker (and whether it dies) and any trample through, or the damage to a player.
+- **Creatures.** `pt` gives a creature's current power and toughness (on entering, and on every change). `damage` gives its marked damage.
+- **Players.** Every player value is absolute:
+  - `life`;
+  - `poison`;
+  - `player_counters` (energy, experience, …);
+  - `designations` (monarch, city's blessing);
+  - `cmd_damage`.
+- **Private ops.** These are for the person only: `drawn` and `hand` (their own cards) and `refused`.
 
 **Stream behaviour:**
 
-- The stream diffs the engine at these checkpoints: every engine note, every push to the stack, every prompt, every turn, and game end.
-- Ops from one checkpoint are ordered draw → move/cast/token/control → counters/attach → tap → life.
-- A spell's mana taps are shown after its "cast" line.
-- A coalescing buffer merges repeats: "untaps 7× Forest", "creates 5× Goblin", life deltas, and identical says (×N). It flushes at every turn, cast, attack, blocks, prompt and game end.
+- The stream diffs the engine at checkpoints: every engine note, every push to the stack, every prompt, every step and turn, and game end.
+- A coalescing buffer merges repeats ("untaps 7× Forest"). It flushes at every turn, cast, attack, blocks, prompt and game end.
+- The stream is replayable. Applying every op with `applyOp` gives every seat's public zones, tapped state, counters, life and poison, plus hand and library counts, for the person's seat as well. The test checks this at every turn.
 
-The stream is replayable. Applying every op with `applyOp` to `emptyModel()` gives exactly the AI seats' public zones, tapped state, counters, life and poison, plus their hand and library counts. The test checks this at every turn end.
+**What is still narration only** (a `say` line, no structured op):
 
-### Prompts (driver asks, client answers)
+- **Rules-changing statics.** Static effects that change rules or abilities ("loses all abilities", "can't block", goad, exert) show up only through their results.
+- **Planeswalker combat damage.** It is a `counters` op (the new loyalty) plus the narration, not a `combat_damage` op.
+- **Mana pool.** Mana added to a pool shows in the person's prompts (`pool`), not as an op.
 
-Every prompt has `{ id, kind, seat, text, source }`.
+## The not-read list
 
-| kind | asked when | answer | default |
-|------|-----------|--------|---------|
-| `respond` | an AI spell (or, with `'able'`, ability, trigger or attack) gives the human priority; see `respond` config | `{ respond, cast? }`. If `respond` is true, the driver takes events until a `cast` or `done` (a `board` among them is applied first, so a target or source the human removed is gone before the item resolves) | let it resolve |
-| `blocks` | AI creatures attack the human | `{ blocks: [{ attacker: key, blockers: [key / ext / name] }] }` | no blocks |
-| `sacrifice` | an AI effect makes the human sacrifice | `{ choose: [key / ext / name] }` | the engine's pick |
-| `discard` | an AI effect makes the human discard | `{ cards: [name] }` | an unnamed card of the human's choice |
-| `pay` | a tax (Rhystic Study style) | `{ pay }` | no |
-| `discard_or_life` | a "discard or lose life" punisher | `{ discard }` | lose the life |
+Everything the engine could not read or play in a game is returned as one merged list. Each row is `{ oracle_id, name, text, reason, count, kind, seats }`.
 
-### Inward events (client → driver)
+| kind | what |
+|------|------|
+| `skip` | the engine skipped part of a card, for any seat |
+| `manual` | the person resolved one of their cards by hand, or fixed one up |
+| `by_hand` | an escape-hatch change (named for the card being resolved, if any) |
+| `unrepresentable` | a choice or cost the engine could not put to the person |
 
-A card reference in an event is `{ key?, id?, name }`. `id` is the table's own id, and `name` is always given.
+Where the list turns up:
 
-| type | fields | meaning |
-|------|--------|---------|
-| `board` | `life?, poison?, hand?: n, library?: n, battlefield?, graveyard?, exile?, command?, quiet?` | The human's zones as they are now. Only the zones given are reconciled. A board card is `{ id?, key?, name, tapped?, counters?, token?, pt?, typeLine?, attachedTo? }` |
-| `play_land` | `card` | land from hand to the battlefield |
-| `cast` | `card, from?, targets?, x?` | the human casts. The AI seats may respond. The human then carries out the effect themselves |
-| `activate` | `card, text?` | narration only |
-| `attack` | `attackers: [{ card, seat }]` | the AI seats block, and the engine fights the combat |
-| `pass` | none | end of the human's turn |
-| `done` | none | end of a respond window |
-| `ai_card` | `key, to?, tapped?, counters?, quiet?` | the human moved, tapped, or put counters on an AI card. It comes back once as an `echo` op |
-| `set_life` | `seat, life` | any seat's life, set at the table |
-| `concede` | none | the human concedes |
+- **Normal end:** `result.unread`.
+- **Abnormal end:** on the rejection (`error.unread`) and from `session.unread()`.
+- **During play:** to `adapter.unread(rows)` as the list grows.
 
-### Reconcile: the table is the truth
+The archive session hands it to `recordUnread(rows)` (`lib/playtest/session.js`). For now that logs a count. `TODO(sim-unread)`: store it through `lib/sim-unread.js` once those branches merge.
 
-- **The human's mirror.** `HumanGame` keeps a mirror of the human's seat so that the engine's AI pilots have something to look at: blockers, removal targets, threat assessment.
-- **`board` events.** The mirror is rewritten to match the report.
-  - Cards are matched by table id, then driver key, then name.
-  - Unknown cards are conjured from the deck, or from `lookup`.
-  - Reporting the same board twice changes nothing.
-- **Hidden cards.** The mirror's hand and library hold placeholder cards from the deck list (`known = false`). Their names are never published. When the table names a card, a placeholder is swapped for it.
-- **`ai_card` and `set_life`.** These change AI state directly. The driver emits the change once as an `echo` op, so every client's model stays in step.
-- **What the driver ignores.** Bot-caused changes to the human's own seat must **not** be sent back. The driver already made them, and the client applies them from the ops.
+## Live caps
 
-## The human seat: which pilot calls reach the human
+A live table raises a few batch safety caps:
 
-The engine asks a seat's pilot whenever a choice is made. For the human seat, each call is handled in one of three ways.
+| cap | value |
+|-----|-------|
+| permanents | 500 |
+| copies of a triggering card | 128 |
+| spell copies | 100 |
+| token copies | 100 |
+| actions a turn | 300 |
 
-| (a) the human does it physically (never asked) | (b) prompt | (c) sensible default (falls back to the AI pilot; counted in `result.unexpected`) |
-|---|---|---|
-| `mainPhase` (their whole turn: lands, spells, abilities) | `chooseBlocks` → `blocks` | `chooseCards` (searches and picks inside the human's own effects that the engine runs) |
-| `keepHand` / `chooseBottom` (mulligans at the table) | `chooseSacrifice` → `sacrifice` (AI source) | `chooseCreatures`, `wantsDiscard`, `chooseExileFromGraveyard` |
-| `wantsDredge` | `chooseDiscard` → `discard` | `chooseOwnTargets`, `chooseUntap`, `chooseModes`, `chooseAuraHost` |
-| `chooseAttackers` / `chooseDefender` (the `attack` event) | `respond` → `respond` | `keepOnTop`, `declineDraw`, `chooseCounter`, `chooseProtection` |
-| the human's own triggers (not fired by the engine) | Table `payTax` → `pay` | `chooseEnemyTargets`, `instantAction`, `chooseTrick`, `priority` |
-| | Table `discardInstead` → `discard_or_life` | |
+When a cap bites there is an op line ("… (a live-play limit)"). Batch tables keep their caps.
 
-**Column (c) in practice.** These calls almost never happen. Across 400 scripted games there were 21 `chooseCards`, 2 `keepOnTop`, 1 `chooseCreatures`, 1 `chooseEnemyTargets` and 1 miracle the engine tried to cast; the miracle was ignored.
+## engine2/sim hooks
 
-**Why they happen.** The engine still runs a few things for the human seat: replacement effects and AI spells that tell the human to search or choose. The prompts are deliberately limited to the six above.
+Each is inert on a batch table:
+
+- **`effects.js`.**
+  - `capOf` (live caps).
+  - The `anyTargetDamage` hook, so "any target" damage is asked of the person (players and planeswalkers included).
+  - The `chooseEnemyTargets` legal thunk.
+  - `chooseMay` / `mayCast` / `chooseMayPay` / `chooseUnless` (optional effects asked).
+  - Kicked filters.
+  - The any-target and players-only conditions read the effect text.
+- **`game.js`.**
+  - `capOf`.
+  - Miracle and madness casts asked (`mayCast`).
+  - `chooseLifeX`.
+- **`table.js`.** The actions cap.
+- **`filter.js`.** `kicked`.
+- **`cards.js`.** Echo and cumulative upkeep asked (`chooseMayPay`), and paid from the person's plan.
 
 ## Running it in a terminal
 
 ```
 node scripts/playtest-cli.js --deck engine2/sim/fixtures/krenko-goblins.json --seed 11
-node scripts/playtest-cli.js --deck my.json --pool <dir of snapshots> --seat 2 --pace 200 --respond targeting
-node scripts/playtest-cli.js --deck my.json --auto --pace 0     # watch a scripted human play your seat
+node scripts/playtest-cli.js --deck my.json --pool <dir of snapshots> --seat 2 --pace 200 --stops end
+node scripts/playtest-cli.js --deck my.json --auto reasonable --pace 0     # watch a scripted person play your seat
 ```
 
-**Choosing opponents.**
+Flags:
 
-- With no `--opponents a,b,c` and no `--pool dir`, the AI seats play the committed fixtures.
-- `pickOpponents` chooses three decks that differ in colour identity, never the human's commander.
-- With only three fixtures in the pool, a deck may repeat.
+- `--opponents a,b,c` or `--pool dir`. Without either, the fixtures are used.
+- `--seed`, `--seat 1-4`, `--pace ms`.
+- `--respond able|never`.
+- `--stops a,b`: these steps on both sides.
+- `--max-turns`, `--auto reasonable|random`, `--no-play-on`.
 
-**At your turn:**
+Commands:
 
-- `play <land>`
-- `cast <card> [-> target]`
-- `attack all -> <player>`
-- `kill|exile|bounce <their permanent>`
-- `life <player> <n>`
-- `draw`, `discard`, `sac`, `tap`, `token`
-- `hand`, `board`, `pass`, `concede`, `help`
+- **Playing:** `<n>` (an action from the list), `play <land>`, `cast <card> [x=N] [kick] [-> target, …] [tap source, …]`, `activate <card> [n]`, `crew <vehicle>`, `tap <land> [colour]`, `attack`.
+- **Passing:** `pass`, `pass turn`.
+- **Stops:** `stop <step> [mine|theirs] [off]`, `stops`.
+- **Looking:** `hand`, `board`, `legal`.
+- **Leaving:** `concede`.
+- **By hand:** `kill|exile|bounce <theirs>`, `life <player> <n>`, `token <name> [p/t]`, `done`.
 
-Prompts are answered inline (`y/n`, blocker lists, card names). Piped stdin works; typed lines are echoed.
+Prompts are answered inline. Enter takes the default. Piped stdin works, and the default is used once it runs out.
 
 ## Tests
 
-`node scripts/live-play-test.js` (run by `npm test`; `LIVE_GAMES` and `LIVE_POOL` override the default of 50 games on the fixtures) checks:
+`node scripts/live-play-test.js` runs as part of `npm test`. `LIVE_GAMES` (default 200), `LIVE_REASONABLE`, `LIVE_SCRAMBLE` and `LIVE_POOL` set the sizes and the deck pool. It checks the following.
 
-- **Whole games.**
-  - 50 seeds of a scripted human against three AI seats play to completion without throwing.
-  - At every turn end, the op stream replays to each AI seat's public state exactly.
-  - No op names a card that has only been in an AI hand or library, or one of the human's unseen placeholders.
-  - After every `board` event, the mirror matches the human's table.
-- **Reconcile.**
-  - The human removes an AI permanent, and it comes back as an echo.
-  - The human sets an AI's life.
-  - The human's board is replaced, ids are bound, and nothing is published back.
-  - The same board twice changes nothing.
-- **Opponent picker.** It returns three decks, none with the human's commander, varied, and deterministic for a seed.
-- **Worker vs direct.** A game through the worker emits the same ops as in-thread.
-- **Batch unchanged.** `tracePod` gives identical traces before and after the live driver is loaded and run.
+- **Random games.** A legal random person plays against three AI seats.
+  - Every game plays to the end without throwing.
+  - At every turn, the op stream replays every seat exactly, invariants hold, and no op or prompt names a hidden card.
+  - Private ops go to the person only, and every prompt has a default.
+  - Priority is never offered with nothing to do, unless at a stop, and never after "pass until end of turn".
+  - Every attack op names a target.
+  - Steps come in rules order.
+  - Trigger, ability, resolve, combat-damage, P/T and damage ops occur.
+  - The not-read list has well-formed rows.
+- **Reasonable games.** A reasonable person wins some.
+- **No peeking.** The person's hidden cards are scrambled around every AI decision, and the games play out identically.
+- **Rules cases** on staged tables with made-up cards:
+  - refusals with reasons;
+  - Lightning Bolt aimed at a player;
+  - countering an AI spell;
+  - an ETB trigger's target asked;
+  - an attack tax answered yes and no;
+  - attacking a planeswalker;
+  - crew;
+  - an illegal block refused and re-asked;
+  - a card without rules data resolved by hand;
+  - play-on after elimination (and off);
+  - poison and player counters;
+  - live caps.
+- **Priority settings.**
+  - Stops force windows at exactly the chosen steps.
+  - A mid-game `settings` event turns one on.
+  - No window is forced by default.
+  - `respond: 'never'` opens no window.
+- **Escape hatch.** A by-hand token and life change come back as echoes.
+- **Opponent picker.**
+- **Worker vs direct.**
+  - A game through the worker emits the same ops as in-thread.
+  - The not-read list comes back the same.
+  - On an abnormal end it is on the error and in `session.unread()`.
+- **Batch unchanged.** `tracePod` gives identical traces before and after the live driver runs.
 
 ## Known gaps
 
-- **The engine does not resolve the human's spells or abilities.** A human `cast` goes on the stack so the AIs can respond. When it resolves, it only moves the card to the battlefield or graveyard. The human carries out the effect at the table and reports it with `ai_card`, `set_life` and `board`. `activate` is narration only.
-- **The human's own triggered abilities never fire in the engine.** Events are still forwarded, so AI cards still see them.
-- **Hidden placeholders.** Until the table names a card, the human's hand and library are placeholders from the deck list. When the engine moves one of them (for example a Path to Exile land search), the op carries a `guess` hint, and the client should replace it with the real card. A later `board` report renames the placeholder.
-- **Column (c) picks are the engine's, not the human's.** Examples are which land an AI's Path to Exile fetches for the human, and the human's own madness or miracle. They are rare; a prompt could be added per call later.
-- **The game ends when the human is eliminated or concedes.** The remaining AI seats do not play it out. `result.winner` is null in that case.
-- **The human's attacks hit players only.** There is no attacking planeswalkers, crew or ninjutsu for the human seat.
-- **Counters placed before the engine's narration line show just before that line.**
-- **`respond: 'spells'` asks on every AI spell, about 30 prompts a game; `'able'` about 85 (most are triggers).** An adapter using `'able'` must pass for the human when they could not respond, and should let them pass on repeats and on the rest of a turn (the tabletop adapter does both).
-- **Clients must not echo bot-caused changes back.** They are already applied, and sending them would double them.
-- **The scripted test human is weak.** It won 8 of 400 pool games. It exists to exercise the protocol, not to play well.
-- **The tabletop client (piece C)** is MTG Archive's Playtest vs AI: docs/30-playtest-vs-ai.md.
+- **Targets with no legal choice.** A targeted spell can be cast when it has no legal target; it then does nothing. Example: Rapid Hybridization with no creature.
+- **Own creatures as removal targets.** "Destroy target creature" style removal offers only opponents' creatures, as the AI pilot's target code does.
+- **Ward** is not modelled.
+- **Some one-off card behaviours are missing.** Example: Rancor returning to hand.
+- **Narration-only changes.** See "What is still narration only" above.
+- **The tabletop client** has not been moved to v2: docs/30.

@@ -312,7 +312,7 @@ class Table {
         if (this.over) break;
         let acted = false;
         for (const v of this.orderFrom(this.holder && !this.holder.eliminated ? this.holder : this.active)) {
-          if (actions >= 60 || !v.pilot.respond) continue;
+          if (actions >= ((this.liveCaps && this.liveCaps.actions) || 60) || !v.pilot.respond) continue;
           const act = v.pilot.respond(v, { stack: this.stack, top: this.stack[this.stack.length - 1] || null, active: this.active, step: this.step, fights: this.fights });
           if (!act) continue;                                // passes priority
           actions++;

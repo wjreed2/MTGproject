@@ -428,7 +428,7 @@ class Game {
       if (t) { obj.attachedTo = t; this.dirty(); this.note(`    ${germ ? 'living weapon' : 'for Mirrodin!'}: ${t.def.name} token carries ${d.name}`); }
     }
     this.audit(obj);
-    if (this.bf.length > MAX_PERMANENTS) this.skip(d.name, 'permanent cap reached');
+    if (this.bf.length > this.capOf('permanents', MAX_PERMANENTS)) this.skip(d.name, 'permanent cap reached');
     this.emit('etb', { obj });
     if (d.subtypes.includes('Saga')) this._lore(obj);
     if (d.isLand) this.emit('landfall', { obj });
@@ -502,7 +502,7 @@ class Game {
       // Miracle: the first card drawn this turn may be cast for its miracle cost as it is drawn.
       if (!(opts && opts.silent) && this.you.drawnThisTurn === 1 && c.zone === 'hand' && c.def.alternative.some(a => a.name === 'miracle') && !this.over) {
         const mi = this.castable(c, 'miracle');
-        if (mi) { this.note('miracle: ' + c.def.name + ' is the first card drawn this turn'); this.cast(c, mi); }
+        if (mi && (!this.pilot.mayCast || this.pilot.mayCast(this, c, 'miracle'))) { this.note('miracle: ' + c.def.name + ' is the first card drawn this turn'); this.cast(c, mi); }
       }
     }
   }
@@ -510,7 +510,7 @@ class Game {
     if (obj.zone !== 'hand') return;
     this.note(`discard ${obj.def.name}`); this.move(obj, 'graveyard'); this.emit('discard', { obj });
     // Madness: cast it for its madness cost as it is discarded.
-    if (obj.def.alternative.some(a => a.name === 'madness') && obj.zone === 'graveyard') { const info = this.castable(obj, 'madness'); if (info) this.cast(obj, info); }
+    if (obj.def.alternative.some(a => a.name === 'madness') && obj.zone === 'graveyard') { const info = this.castable(obj, 'madness'); if (info && (!this.pilot.mayCast || this.pilot.mayCast(this, obj, 'madness'))) this.cast(obj, info); }
   }
   mill(n) {
     // "If an opponent would mill one or more cards, they mill twice that many cards instead." (Bruvac)
@@ -521,17 +521,20 @@ class Game {
   sacrifice(obj) { if (obj.zone !== 'battlefield') return false; if (!this.sacTurn || this.sacTurn.key !== this.turnKey) this.sacTurn = { key: this.turnKey, words: new Set() }; for (const w of obj.def.subLc.concat([...obj.def.types])) this.sacTurn.words.add(w); this.note(`sacrifice ${obj.def.name}`); this.move(obj, 'graveyard'); this.emit('sacrifice', { obj }); return true; }
   destroy(obj) { if (obj.zone !== 'battlefield' || this.hasKw(obj, 'indestructible')) return false; this.move(obj, 'graveyard'); return true; }
   createToken(def, opts) {
-    if (this.bf.length >= MAX_PERMANENTS) return null;
+    if (this.bf.length >= this.capOf('permanents', MAX_PERMANENTS)) return null;
     // Token copies that trigger themselves double every time (Scute Swarm): a few dozen already decide the game.
     if (def.triggers && def.triggers.length && !def.isToken) {
       let same = 0; for (const x of this.bf) if (x.isToken && x.def === def) same++;
-      if (same >= MAX_TRIGGERING_COPIES) { this.skip(def.name, 'token copies with triggers capped at ' + MAX_TRIGGERING_COPIES); return null; }
+      const cap = this.capOf('triggeringCopies', MAX_TRIGGERING_COPIES);
+      if (same >= cap) { this.skip(def.name, 'token copies with triggers capped at ' + cap); return null; }
     }
     const o = this.newObj(def, 'gone'); o.isToken = true;
     this.you.battlefield.push(o); o.zone = 'battlefield'; this.dirty();
     this._entered(o, opts || {});
     return o;
   }
+  /** A batch cap, raised for a live table (engine2/live sets table.liveCaps; a batch table has none). */
+  capOf(k, d) { return (this.table && this.table.liveCaps && this.table.liveCaps[k]) || d; }
   addCounter(obj, kind, n) {
     if (obj.zone !== 'battlefield' || !n) return;
     if (n > 0) { const r = this.rules(); n = n * r.counterMult + r.counterAdd; }
@@ -1050,7 +1053,7 @@ class Game {
     if (!info.x && this.table && /additional cost[^.]*pay x life/i.test(d.text || '')) {
       const ts = this.foreignBf().filter(o => o.home.isCreature(o)).map(o => o.home.chars(o).toughness - (o.damage || 0)).sort((a, b) => b - a);
       const cap = Math.max(0, this.you.life - 8);
-      const x = Math.min(cap, ts.find(t => t <= cap) || 0);
+      const x = this.pilot.chooseLifeX ? this.pilot.chooseLifeX(this, obj, Math.min(cap, ts.find(t => t <= cap) || 0)) : Math.min(cap, ts.find(t => t <= cap) || 0);
       if (x > 0) { info.x = x; this.loseLife(x); this.note(`    pays ${x} life (X=${x})`); }
     }
     obj.manaSpent = info.cost ? info.cost.generic + info.cost.pips.length : 0; obj.paidX = info.x || 0;

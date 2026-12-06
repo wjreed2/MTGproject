@@ -1,123 +1,193 @@
 'use strict';
-// engine2/live — a scripted human, as a synchronous adapter: for tests and for running a live
-// game without a person. It keeps its cards in a HumanTable, replays every operation into the
-// reference model (protocol.js `applyOp`), and on its turn plays a land, casts what it can pay
-// for, now and then removes an AI permanent or changes an AI life total "by hand", attacks with
-// what can attack, reports its board and passes. It answers every prompt.
+// engine2/live — scripted people, as synchronous adapters: for tests and for running a live game
+// without a person. Both replay every operation into the reference model (protocol.js `applyOp`)
+// and answer only from what a person at that seat could see: the public ops, their private ops
+// (`hand`, `drawn`), and the prompts themselves.
+//
+//   makeRandomHuman      a "legal random" person: every intent and answer is drawn at random from
+//                        what the prompt or the legal-actions list offers (now and then something
+//                        illegal, to be refused, and now and then a change made by hand).
+//   makeReasonableHuman  plays lands, casts the most expensive spell it can, plays loyalty abilities,
+//                        counters an opponent's spell when it can, attacks and blocks as the engine
+//                        suggests, and takes the default everywhere else.
 
-const { HumanTable } = require('./human-table');
 const { emptyModel, applyOp } = require('./protocol');
 const { mulberry32 } = require('../sim/run');
 
-/**
- * @param {object} snapshot  the human's deck
- * @param {object} opts { seat, seed, meddle (0–1: how often it moves AI cards / life by hand, default 0.25),
- *                        respondRate (default 0.08), onOp(op, adapter), onAsk(prompt)?, onAnswer(prompt, answer)? }
- */
-function makeScriptedHuman(snapshot, opts) {
-  const o = Object.assign({ seed: 1, meddle: 0.25, respondRate: 0.08 }, opts);
-  const rng = mulberry32((o.seed * 7919) >>> 0);
-  const table = new HumanTable(snapshot, { seat: o.seat, rng });
+function base(o) {
   const model = emptyModel();
-  let send = null, plan = null;
   const A = {
-    table, model, events: [], prompts: [], opCount: 0,
-    attach(s) { send = s; },
+    model, ops: [], prompts: [], events: [], hand: [], seat: o.seat, send: null, opCount: 0,
+    attach(s) { A.send = s; },
     emit(op) {
       A.opCount++;
+      if (o.keepOps) A.ops.push(op);
       applyOp(model, op);
-      table.applyOp(op);
-      if (op.type === 'game_start') table.start();
+      if (op.type === 'hand' && op.seat === A.seat) A.hand = op.cards.slice();
+      if (op.type === 'game_start' && A.seat == null) { const h = op.seats.find(s => s.human); if (h) A.seat = h.seat; }
       if (o.onOp) o.onOp(op, A);
-      // Things the human does without being asked, applied at the next moment they can be.
-      if (send && op.type === 'turn' && op.seat !== o.seat) {
-        if (rng() < 0.15) send(Object.assign({}, table.board()));
-        if (rng() < o.meddle * 0.3) { const k = pickAi(c => c.zone === 'battlefield'); if (k) send({ type: 'ai_card', key: k.key, counters: { '+1/+1': 1 + Math.floor(rng() * 2) } }); }
-      }
     },
     ask(p) {
-      if (o.onAsk) o.onAsk(p);
-      const a = A._ask(p);
-      if (o.onAnswer) o.onAnswer(p, a);
+      if (o.onAsk) o.onAsk(p, A);
+      A.prompts.push(p.kind);
+      const a = A.answer(p);
+      if (o.onAnswer) o.onAnswer(p, a, A);
       return a;
     },
-    _ask(p) {
-      A.prompts.push(p.kind);
-      switch (p.kind) {
-        case 'blocks': {
-          const used = new Set(), out = [];
-          const inc = p.attackers.reduce((n, a) => n + Math.max(0, a.power), 0);
-          for (const a of p.attackers.slice().sort((x, y) => y.power - x.power)) {
-            const b = p.blockers.find(x => !used.has(x.key) && x.toughness > a.power) || (table.life - inc <= 6 ? p.blockers.find(x => !used.has(x.key)) : null);
-            if (b) { used.add(b.key); out.push({ attacker: a.key, blockers: [b.ext || b.key] }); }
-          }
-          return { blocks: out };
-        }
-        case 'sacrifice': return { choose: p.options.slice().sort((x, y) => (y.token ? 1 : 0) - (x.token ? 1 : 0)).slice(0, p.n).map(x => x.ext || x.key) };
-        case 'discard': return rng() < 0.7 ? { cards: table.inZone('hand').slice().sort((x, y) => x.mv - y.mv).slice(0, p.n).map(c => ({ id: c.id, name: c.name })) } : null;
-        case 'pay': if (table.untappedLands().length >= p.amount && rng() < 0.7) { table.tapLands(p.amount); return { pay: true }; } return { pay: false };
-        case 'discard_or_life': return { discard: rng() < 0.5 };
-        case 'respond': {
-          if (rng() >= o.respondRate) return { respond: false };
-          const inst = table.inZone('hand').find(c => /\bInstant\b/.test(c.typeLine) && c.mv <= table.untappedLands().length);
-          if (inst) return { respond: true, cast: table.cast(inst, p.card ? [p.card.key] : []) };
-          return { respond: true };
-        }
-        default: return null;
-      }
-    },
     next(ctx) {
-      if (ctx.kind === 'respond') return { type: 'done' };
-      if (!plan || plan.round !== ctx.round) {
-        plan = { round: ctx.round, steps: ['board', 'land', 'cast', 'cast', 'cast', 'meddle', 'attack', 'cast', 'board', 'pass'] };
-        table.untapAll(); table.draw(1);            // untap and draw: the human does these at the table
-      }
-      for (;;) {
-        const step = plan.steps.shift() || 'pass';
-        const ev = act(step);
-        if (ev) { A.events.push(ev.type); return ev; }
-      }
+      const ev = A.intent(ctx);
+      A.events.push(ev ? ev.type : 'default');
+      if (o.onNext) o.onNext(ctx, ev, A);
+      return ev;
     },
-    lookup() { return null; },
   };
-  const ais = () => model.seats.filter(s => s && !s.human && !s.eliminated);
-  function pickAi(filter) {
-    const cands = [];
-    for (const s of ais()) for (const [k, c] of s.zones.battlefield) if (filter(Object.assign({ zone: 'battlefield' }, c))) cands.push({ key: k, seat: s.seat, card: c });
-    return cands.length ? cands[Math.floor(rng() * cands.length)] : null;
-  }
-  function act(step) {
-    switch (step) {
-      case 'board': return table.board();
-      case 'land': { const c = table.inZone('hand').find(x => x.isLand); return c ? table.playLand(c) : null; }
-      case 'cast': {
-        const mana = table.untappedLands().length;
-        const cmd = table.inZone('command').find(x => x.mv <= mana);
-        const c = cmd || table.inZone('hand').filter(x => !x.isLand && x.mv <= mana).sort((a, b) => b.mv - a.mv)[0];
-        if (!c) return null;
-        let targets = null;
-        if (/(destroy|exile) target (creature|nonland permanent|permanent|artifact|enchantment)/i.test(c.text || '')) { const t = pickAi(() => true); if (t) { targets = [t.key]; plan.steps.unshift({ kill: t.key }); } }
-        return table.cast(c, targets);
-      }
-      case 'meddle': {
-        if (rng() < o.meddle) { const t = pickAi(() => true); if (t) return { type: 'ai_card', key: t.key, to: rng() < 0.5 ? 'graveyard' : 'exile' }; }
-        if (rng() < o.meddle * 0.4) { const s = ais()[Math.floor(rng() * ais().length)]; if (s) return { type: 'set_life', seat: s.seat, life: s.life - 3 }; }
-        return null;
-      }
-      case 'attack': {
-        const atk = table.inZone('battlefield').filter(c => table.canAttack(c));
-        const live = ais();
-        if (!atk.length || !live.length || rng() < 0.2) return null;
-        const target = live[Math.floor(rng() * live.length)].seat;
-        return table.attack(atk.map(c => ({ card: table.ref(c), seat: target })));
-      }
-      case 'pass': return { type: 'pass' };
-      default:
-        if (step && step.kill) { const at = model.where.get(step.kill); return at && at.zone === 'battlefield' ? { type: 'ai_card', key: step.kill, to: 'graveyard' } : null; }
-        return null;
-    }
-  }
   return A;
 }
 
-module.exports = { makeScriptedHuman };
+/** A random subset of `xs` of size between min and max. */
+function subset(rng, xs, min, max) {
+  const pool = xs.slice(), out = [];
+  const hi = Math.max(min, Math.min(max, xs.length));
+  const n = min + Math.floor(rng() * (hi - min + 1));
+  while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+  return out;
+}
+
+/**
+ * A legal random person.
+ * @param {object} opts { seed, seat?, act (0–1: how eager to act, default 0.6), meddle (0–1: changes by hand, default 0.1),
+ *                        illegal (0–1: how often it tries something illegal, default 0.05), keepOps, onOp, onAsk, onAnswer, onNext }
+ */
+function makeRandomHuman(opts) {
+  const o = Object.assign({ seed: 1, act: 0.6, meddle: 0.1, illegal: 0.05 }, opts);
+  const rng = mulberry32((o.seed * 7919 + 17) >>> 0);
+  const pick = xs => xs[Math.floor(rng() * xs.length)];
+  const A = base(o);
+  let phaseActs = 0, lastPhase = null;
+  const aiSeats = () => A.model.seats.filter(s => s && !s.human && !s.eliminated);
+  const aiPermanent = () => { const ks = []; for (const s of aiSeats()) for (const k of s.zones.battlefield.keys()) ks.push(k); return ks.length ? pick(ks) : null; };
+  const meddle = () => {
+    const r = rng();
+    if (r < 0.4) { const k = aiPermanent(); if (k) return { type: 'ai_card', key: k, counters: { '+1/+1': 1 + Math.floor(rng() * 2) } }; }
+    if (r < 0.7) { const s = aiSeats(); if (s.length) { const x = pick(s); return { type: 'set_life', seat: x.seat, life: Math.max(1, x.life - 1 - Math.floor(rng() * 3)) }; } }
+    if (r < 0.85) { const k = aiPermanent(); if (k) return { type: 'ai_card', key: k, tapped: rng() < 0.5 }; }
+    return { type: 'settings', autoPass: rng() < 0.8 };
+  };
+  const illegalIntent = () => {
+    const r = rng();
+    if (r < 0.4 && A.hand.length) return { type: 'cast', card: { name: pick(A.hand).name } };
+    if (r < 0.7 && A.hand.length) return { type: 'play_land', card: { key: pick(A.hand).key } };
+    return { type: 'cast', card: { name: 'Not A Real Card' } };
+  };
+  const fromAction = a => {
+    const ev = { type: a.type, id: a.id };
+    if (a.x && rng() < 0.5) ev.x = a.x.min + Math.floor(rng() * (a.x.max - a.x.min + 1));
+    if (a.kicker && rng() < 0.5) ev.kick = rng() < 0.5;
+    return ev;
+  };
+  A.intent = ctx => {
+    if (ctx.kind === 'manual') return rng() < 0.3 ? meddle() : { type: 'done' };
+    if (ctx.kind !== 'turn') return rng() < 0.5 ? { type: 'pass' } : null;
+    const ph = ctx.round + ':' + ctx.phase;
+    if (ph !== lastPhase) { lastPhase = ph; phaseActs = 0; }
+    if (++phaseActs > 14) return { type: 'pass' };
+    if (rng() < o.meddle * 0.3) return meddle();
+    if (rng() < o.illegal) return illegalIntent();
+    const lands = ctx.legal.filter(a => a.type === 'play_land');
+    if (lands.length && rng() < 0.85) return fromAction(pick(lands));
+    if (ctx.canAttack && rng() < 0.15) return { type: 'attack' };
+    if (ctx.legal.length && rng() < o.act) return fromAction(pick(ctx.legal));
+    if (rng() < 0.02) return { type: 'pass', until: 'end_of_turn' };
+    return { type: 'pass' };
+  };
+  A.answer = p => {
+    if (rng() < 0.05) return null;                                    // no answer (withdrawn / timed out): the default
+    switch (p.kind) {
+      case 'priority': {
+        if (rng() < 0.02) return { type: 'pass', until: 'end_of_turn' };
+        if (rng() < o.illegal) return illegalIntent();
+        if (p.legal.length && rng() < o.act * 0.5) return fromAction(pick(p.legal));
+        return { type: 'pass' };
+      }
+      case 'choose': {
+        if (rng() < o.illegal) return { choose: ['nonsense'] };
+        return { choose: subset(rng, p.options, p.min, p.max).map(x => x.key) };
+      }
+      case 'yesno': return { yes: rng() < 0.5 };
+      case 'x': case 'number': return { value: p.min + Math.floor(rng() * (p.max - p.min + 1)) };
+      case 'modes': return { modes: subset(rng, p.options, p.min, p.max).map(x => x.index) };
+      case 'mulligan': return { keep: rng() < 0.8 };
+      case 'attackers': {
+        if (rng() < 0.3) return { attacks: [] };
+        const atts = subset(rng, p.attackers, 0, p.attackers.length);
+        return { attacks: atts.map(a => ({ card: a.key, target: rng() < o.illegal ? 'player:99' : pick(p.defenders).key })) };
+      }
+      case 'blocks': {
+        const out = [], used = new Set();
+        for (const a of p.attackers) {
+          if (rng() < 0.5) continue;
+          const legal = (p.legal[a.key] || []).filter(k => !used.has(k));
+          const pool = rng() < o.illegal ? p.blockers.map(b => b.key).filter(k => !used.has(k)) : legal;
+          if (!pool.length) continue;
+          const n = a.menace ? Math.min(pool.length, 2) : 1;
+          const bs = subset(rng, pool, n, n);
+          bs.forEach(k => used.add(k));
+          out.push({ attacker: a.key, blockers: bs });
+        }
+        return { blocks: out };
+      }
+      case 'pay': return { pay: rng() < 0.5 };
+      case 'discard_or_life': return { discard: rng() < 0.5 };
+      case 'ninjutsu': return rng() < 0.5 && p.ninjas.length ? { ninja: pick(p.ninjas).key, returning: pick(p.unblocked).key } : { ninja: null };
+      case 'manual': return p.phase === 'before' ? { mode: rng() < 0.5 ? 'manual' : 'engine' } : { fix: rng() < 0.3 };
+      default: return null;
+    }
+  };
+  return A;
+}
+
+/**
+ * A reasonable person: plays its lands and its most expensive castable spell each main phase, uses
+ * its planeswalkers' plus abilities, counters an opponent's spell when it can, attacks and blocks as
+ * the engine suggests (the suggestion comes with the prompt, as advice any player could ask for),
+ * and takes the default everywhere else.
+ * @param {object} opts { seed?, seat?, counter (default true), keepOps, onOp, onAsk, onAnswer, onNext }
+ */
+function makeReasonableHuman(opts) {
+  const o = Object.assign({ counter: true }, opts);
+  const A = base(o);
+  const mv = a => { const m = /\{(\d+)\}/.exec(a.cost || ''); return (m ? +m[1] : 0) + ((a.cost || '').match(/\{[WUBRGC]\}/g) || []).length; };
+  let attacked = null;
+  const used = new Set();
+  A.intent = ctx => {
+    if (ctx.kind !== 'turn') return { type: 'done' };
+    const land = ctx.legal.find(a => a.type === 'play_land' && !a.back) || ctx.legal.find(a => a.type === 'play_land');
+    if (land) return { type: 'play_land', id: land.id };
+    const loyalty = ctx.legal.find(a => a.type === 'activate' && /^L/.test(String(a.ability)) && /^\+/.test(a.cost));
+    if (loyalty) return { type: 'activate', id: loyalty.id };
+    const casts = ctx.legal.filter(a => a.type === 'cast' && !a.counters).sort((x, y) => mv(y) - mv(x));
+    // A creature's own tap ability (Krenko, a looter) once a turn, after spells: in the second main phase.
+    const tapAb = ctx.phase === 'main2' && !casts.length && ctx.legal.find(a => a.type === 'activate' && a.speed === 'instant' && /\{T\}/.test(a.label) && !used.has(ctx.round + a.id));
+    if (tapAb) { used.add(ctx.round + tapAb.id); return { type: 'activate', id: tapAb.id }; }
+    if (casts.length) { const a = casts[0]; return a.x ? { type: 'cast', id: a.id, x: a.x.max } : { type: 'cast', id: a.id }; }
+    if (ctx.phase === 'main1' && ctx.canAttack && attacked !== ctx.round) { attacked = ctx.round; return { type: 'attack' }; }
+    return { type: 'pass' };
+  };
+  A.answer = p => {
+    switch (p.kind) {
+      case 'priority': {
+        if (o.counter && p.reason === 'stack' && p.item === 'spell' && p.source !== A.seat) {
+          const c = p.legal.find(a => a.counters);
+          if (c) return { type: 'cast', id: c.id };
+        }
+        return { type: 'pass' };
+      }
+      case 'attackers': return { attacks: p.suggested || [] };
+      case 'blocks': return { blocks: p.suggested || [] };
+      default: return null;
+    }
+  };
+  return A;
+}
+
+module.exports = { makeRandomHuman, makeReasonableHuman };

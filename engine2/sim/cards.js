@@ -220,7 +220,9 @@ function keywordTriggers(def) {
   };
   const payOrSacrifice = (g, src, cost, what) => {
     if (src.zone !== 'battlefield') return;
-    const plan = cost ? g.planPay(cost) : null;
+    let plan = cost ? (g.livePlan ? g.livePlan(cost) : g.planPay(cost)) : null;
+    // Live play: the person decides whether to pay (only a live pilot has chooseMayPay).
+    if (plan && g.pilot.chooseMayPay && !g.pilot.chooseMayPay(g, { src }, { mana: (cost.generic ? '{' + cost.generic + '}' : '') + cost.pips.map(p => '{' + p + '}').join('') + ' (' + what + ')' })) plan = null;
     if (plan) { g.pay(plan); g.note(`    pay ${what} for ${src.def.name}`); } else { g.note(`    ${what} not paid`); g.sacrifice(src); }
   };
   if (kw.has('evolve')) {

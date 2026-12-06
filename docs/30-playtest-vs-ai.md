@@ -2,6 +2,14 @@
 
 **Status:** v1, run end to end in a browser against the local tabletop. Off unless both sides are configured.
 
+**The engine now runs the person's seat too** (driver v2, [29-playtest-live-driver.md](./29-playtest-live-driver.md)):
+their spells, abilities, triggers, combat and priority, with a prompt at every choice and a structured op for every
+state change, step by step. This tabletop adapter has not been moved over yet. Until it is, it handles the v1 ops and
+prompts it knows, and every new prompt (priority, choose, yes/no, X, modes, attackers, mulligan, manual, ninjutsu)
+takes its default: the AI pilot's pick, or pass. The new ops (step, trigger, ability, resolve, combat_damage, pt,
+damage, player_counters, designations, refused, drawn, hand) are no-ops here. The places to change are marked
+`TODO(tabletop)` in `lib/playtest/tabletop-adapter.js`; the shapes are in `engine2/live/protocol.js`.
+
 From a deck's menu, **Playtest vs AI** opens a four-seat Commander table on the tabletop app (TableTopSim). The person
 sits at one seat with the open deck. Three AI players sit at the others. They are played by the sim engine
 ([29-playtest-live-driver.md](./29-playtest-live-driver.md)) and move real cards on the table at human speed.
@@ -68,6 +76,14 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
 6. **Game over.** When the person is out (or it is called after 40 rounds) the result is said; the table stays up for
    10 minutes for a look, then the bots leave. If the person leaves, the tabletop closes the bots' sockets with 4410
    after 15 minutes and the session ends at once.
+
+## The not-read list
+
+At the end of a game, however it ends (game over, an error, the person leaving), the session hands the driver's
+not-read list to `recordUnread(rows)` in `lib/playtest/session.js`, once. A row is `{ oracle_id, name, text, reason,
+count }` (plus `kind` and `seats`): what the engine skipped for any seat, what the person did by hand, and choices it
+could not represent. For now it logs a count; `TODO(sim-unread)`: store the rows through `lib/sim-unread.js` (upsert)
+once that branch is merged, for the sim work queue.
 
 ## Pacing
 
@@ -209,13 +225,16 @@ open its menu, **Playtest vs AI**.
   repeats passed; blockers mapped back to engine keys; reconnect with the resume token; 4410 ends it;
 - the endpoints: signed out, someone else's deck, not Commander, no commander, link off, the cap, the tabletop failing
   (502, the server stays up), the feature off;
-- the session manager: one per account, a cap.
+- the session manager: one per account, a cap;
+- the not-read list: `recordUnread` logs a count, and a failed game hands its list on once.
 
 `scripts/live-play-test.js` covers the driver, including the `'able'` respond mode (spells, abilities, triggers,
 attacks, the human responding) and that batch simulation is byte-identical.
 
 ## Known gaps
 
+- **The adapter is still v1** (see the status above): the person plays their own cards by hand and the engine's new
+  prompts take their defaults.
 - **Priority points not asked yet:** an AI player's declare-blockers step, its end step and upkeep with an empty stack.
   Free spells in the person's hand cannot be seen by the bots, so they do not make a respond strip appear.
 - **The engine picks whom each attacker goes at after the combat window**, so the before-blockers strip names attackers

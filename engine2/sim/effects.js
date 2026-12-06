@@ -10,6 +10,8 @@ const { parseProduced, parseCost } = require('./mana');
 const { tokenDef } = require('./cards');
 
 const MAX_TOKENS_PER_EFFECT = 1000, MAX_REPEAT = 200, MAX_SPELL_COPIES = 40;
+// Live play (engine2/live) may raise a cap for its table; a batch table has no liveCaps.
+const capOf = (g, k, d) => (g.table && g.table.liveCaps && g.table.liveCaps[k]) || d;
 const FROM_REVEALED = /\bof them\b|\bfrom among\b|revealed this way|\bthose cards\b|\bone of those\b|\bthe rest\b/i;
 
 const cardName = ctx => (ctx.src ? (ctx.src.def.frontName || ctx.src.def.name) : '(unknown)');
@@ -235,6 +237,8 @@ const OPS = {
     const text = ((f && f.text) || '') + ' ' + (e.text || '');
     ctx.amount = n;
     const atCreature = !!f && (f.types || []).some(t => /creature|planeswalker|permanent|battle/i.test(t)) && !/\bplayer\b|any target/i.test(text);
+    // Live play: a person aims "any target" / "target player" damage themselves (only a live pilot has the hook).
+    if (g.pilot.chooseAnyTarget && g.table && !atCreature && !(f && f.all) && (ANY_TARGET.test(text) || (who === 'any' && !f))) return anyTargetDamage(g, e, ctx, n, who);
     if (ctx.announcing && !(atCreature && !f.all && g.table)) return false;
     const hit = opps => { for (const o of opps) g.damageOpp(o, n, { src: ctx.src, damage: true }); };
     if (who === 'each_opponent') hit(g.livingOpps());
@@ -250,8 +254,9 @@ const OPS = {
       else {
         // One target: the best creature this much damage kills, else nothing worth a card.
         hitList = chosen(g, e, ctx, () => {
-          const cands = g.foreignBf().filter(o => g.isCreature(o) && F.matches(g, anyone, o, ctx.src) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && g.chars(o).toughness - o.damage <= n);
-          return g.pilot.chooseEnemyTargets(g, cands, (e.target && e.target.n_targets) || 1, 'damage');
+          const legal = () => g.foreignBf().filter(o => g.isCreature(o) && F.matches(g, anyone, o, ctx.src) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud'));
+          const cands = legal().filter(o => g.chars(o).toughness - o.damage <= n);
+          return g.pilot.chooseEnemyTargets(g, cands, (e.target && e.target.n_targets) || 1, 'damage', legal);
         });
         if (ctx.announcing) return false;
         for (const o of hitList) g.note(`    ${n} damage to ${o.home.name}'s ${o.def.name}`);
@@ -482,7 +487,10 @@ const OPS = {
     if (n == null) return skip(g, ctx, 'sacrifice amount');
     let cands = F.select(g, f, ctx.src);
     // "You may sacrifice a Zombie. If you do, draw a card": only something cheap — never the card offering it, a commander or a real creature.
-    if (/\byou may sacrifice\b/i.test(e.text || '') && !ctx.activated) { cands = cands.filter(o => o !== ctx.src && !o.isCommander && (o.isToken || (o.def.mv <= 1 && !o.def.manaAbilities.length))); if (!cands.length) return false; }
+    if (/\byou may sacrifice\b/i.test(e.text || '') && !ctx.activated) {
+      if (g.pilot.chooseMay) { if (!cands.length || !g.pilot.chooseMay(g, ctx, e.text)) return false; }
+      else { cands = cands.filter(o => o !== ctx.src && !o.isCommander && (o.isToken || (o.def.mv <= 1 && !o.def.manaAbilities.length))); if (!cands.length) return false; }
+    }
     const picks = f.all ? cands : g.pilot.chooseSacrifice(g, cands, Math.min(n, cands.length), ctx.src);
     for (const o of picks) g.sacrifice(o);
     ctx.amount = picks.length;                     // "…search for up to that many" (Scapeshift)
@@ -507,8 +515,8 @@ const OPS = {
     if (!mine) return false;
     const lethal = o => g.chars(mine).keywords.has('deathtouch') ? pw(mine) > 0 : g.chars(o).toughness - o.damage <= pw(mine);
     const picks = chosen(g, e, ctx, () => {
-      const cands = g.foreignBf().filter(o => g.isCreature(o) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && lethal(o));
-      return g.pilot.chooseEnemyTargets(g, cands, 1, 'damage');
+      const legal = () => g.foreignBf().filter(o => g.isCreature(o) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud'));
+      return g.pilot.chooseEnemyTargets(g, legal().filter(lethal), 1, 'damage', legal);
     });
     if (ctx.announcing) return false;
     for (const o of picks) {
@@ -654,7 +662,7 @@ const OPS = {
     ctx.last = [];
     const at = ctx.abilityText || e.text || '';
     const attacking = /tapped and attacking/i.test(at) && g.combat;
-    for (let i = 0; i < Math.min(n * g.rules().tokenMult, 40); i++) {
+    for (let i = 0; i < Math.min(n * g.rules().tokenMult, capOf(g, 'tokenCopies', 40)); i++) {
       const o = g.createToken(orig.frontDef || orig.def, { tapped: !!attacking });
       if (!o) break;
       if (attacking && o.zone === 'battlefield') { o.attacking = true; g.combat.attackers.push(o); }
@@ -694,7 +702,7 @@ const OPS = {
         const picks = chosen(g, e, ctx, () => {
           const cands = g.foreignBf().filter(o => hit(o) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud'));
           const dies = cands.filter(o => o.home.chars(o).toughness - (o.damage || 0) + t <= 0);
-          return g.pilot.chooseEnemyTargets(g, dies.length ? dies : cands, 1, 'destroy');
+          return g.pilot.chooseEnemyTargets(g, dies.length ? dies : cands, 1, 'destroy', () => cands);
         });
         for (const o of picks) { put(o); g.note(`    ${o.home.name}'s ${o.def.name} gets ${p}/${t}`); }
         if (picks.length) { g.sba(); g.table.settle(); }
@@ -926,7 +934,7 @@ const OPS = {
       const order = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv);
       for (const o of order) {
         if (n >= max || g.over) break;
-        if (g.pilot.priority(g, o) <= 0) continue;
+        if (g.pilot.mayCast ? !g.pilot.mayCast(g, o, 'free') : g.pilot.priority(g, o) <= 0) continue;
         const info = g.castable(o, 'free');
         if (!info) continue;
         if (opts && opts.exileAfter) info.exileAfter = true;
@@ -1058,7 +1066,7 @@ const OPS = {
     const d = orig.frontDef && !orig.def.isBack ? orig.frontDef : orig.def;
     // "…for each other creature you control that the spell could target. Each copy targets a different one."
     let aims = [null];
-    if (/for each other creature you control/i.test(at)) aims = g.bf.filter(o => o !== ctx.src && g.isCreature(o)).slice(0, MAX_SPELL_COPIES);     // each copy is its own spell on the stack: a hundred of them on a full board takes minutes and decides nothing
+    if (/for each other creature you control/i.test(at)) aims = g.bf.filter(o => o !== ctx.src && g.isCreature(o)).slice(0, capOf(g, 'spellCopies', MAX_SPELL_COPIES));     // each copy is its own spell on the stack: a hundred of them on a full board takes minutes and decides nothing
     else { const n = F.quantity(g, e.n, ctx, 1); aims = Array(Math.min(n || 1, 20)).fill(null); }
     if (!aims.length) return false;
     const origItem = T && T.stack.find(x => x.obj === orig);
@@ -1275,6 +1283,16 @@ function mayPay(g, ctx, list) {
   const out = { at: m.index, paid: false };
   const cost = m[1] ? parseCost(m[1].toUpperCase()) : null, life = +m[2] || 0;
   if (cost && cost.x) return out;
+  // Live play: the person decides (and pays) for their own ability.
+  if (g.pilot.chooseMayPay) {
+    const plan = cost ? g.planPay(cost) : null;
+    if ((cost && !plan) || (life && g.you.life <= life) || !g.pilot.chooseMayPay(g, ctx, { mana: m[1] ? m[1].toUpperCase() : null, life })) return out;
+    if (plan) g.pay(g.livePlan ? g.livePlan(cost, plan) : plan);
+    if (life) g.loseLife(life);
+    g.note(`    pays ${m[1] ? m[1].toUpperCase() : ''}${m[1] && life ? ' and ' : ''}${life ? life + ' life' : ''}`);
+    out.paid = true;
+    return out;
+  }
   // Paying to untap a mana source is only worth it when the mana it makes exceeds the price (Mana Vault's {4} is not).
   if (cost && ctx.src && (list || []).every(e => e.op !== 'untap' || (e.target && e.target.object && e.target.object.or_self))
       && (list || []).some(e => e.op === 'untap') && (list || []).filter(e => e.op !== 'untap').length === 0
@@ -1335,6 +1353,28 @@ function braidsEnd(g, ctx) {
   return true;
 }
 
+// Live play only (a pilot with chooseAnyTarget): "deals N damage to any target / target player", aimed by the person.
+const ANY_TARGET = /\bany target\b|\btarget (?:creature or player|player or planeswalker|opponent or planeswalker|creature or planeswalker|player|opponent)\b/i;
+const LIVE_MAY = /^you may (?!pay\b|draw\b|discard\b|sacrifice\b|cast\b)/i;
+function anyTargetDamage(g, e, ctx, n, who) {
+  const playersOnly = who === 'target_opponent' || who === 'target_player' || (!!e.text && !/any target|creature|planeswalker/i.test(e.text));
+  let pick = ctx.anyPick && ctx.anyPick.get(e);
+  if (pick === undefined) {
+    pick = g.pilot.chooseAnyTarget(g, ctx, { n, text: e.text || '', playersOnly }) || null;
+    (ctx.anyPick = ctx.anyPick || new Map()).set(e, pick);
+    if (pick && pick.obj && ctx.announcing) ctx.picked.set(e, [pick.obj]);
+  }
+  if (ctx.announcing || !pick) return false;
+  if (pick.opp) { if (pick.opp.dead) return false; g.damageOpp(pick.opp, n, { src: ctx.src, damage: true }); return n > 0; }
+  const o = pick.obj, h = o && o.home;
+  if (!o || !legalTarget(g, o) || !h) return false;
+  if (h.isCreature(o)) o.damage += n;
+  else if (o.counters && o.counters.loyalty != null) o.counters.loyalty = Math.max(0, o.counters.loyalty - n);
+  g.note(`    ${n} damage to ${h === g ? '' : h.name + "'s "}${o.def.name}`);
+  h.dirty(); g.dirty(); h.sba(); g.sba(); if (g.table) g.table.settle();
+  return n > 0;
+}
+
 /** Run an effect list. Returns true if anything happened. */
 function run(g, list, ctx) {
   if (ctx.trigger && !ctx.announcing && list && list.length && BRAIDS.test(ctx.abilityText || '') && list[0].op === 'sacrifice_forced') return braidsEnd(g, ctx);
@@ -1364,6 +1404,7 @@ function run(g, list, ctx) {
     // "You may sacrifice this land. If you do, …": the sacrifice is the price.
     if (e.condition && /^you may sacrifice (this \w+|it)\b/i.test(String(e.condition.text || '').trim())) {
       if (!ctx.src || ctx.src.zone !== 'battlefield') { ctx.prevDid = false; continue; }
+      if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, e.condition.text)) { ctx.prevDid = false; continue; }
       g.sacrifice(ctx.src);
     }
     // "Sacrifice this unless you discard a card / pay {2} / pay 2 life": pay when able, and nothing happens.
@@ -1406,7 +1447,8 @@ function run(g, list, ctx) {
       if (um) {
         unlessDone = true;
         let paid = false;
-        if (um[1]) { const k = F.WORD_NUM[um[1].toLowerCase()] || 1; if (g.you.hand.length >= k) { for (const o of g.pilot.chooseDiscard(g, k)) g.discard(o); paid = true; } }
+        if (g.pilot.chooseUnless) paid = g.pilot.chooseUnless(g, ctx, { discard: um[1] ? F.WORD_NUM[um[1].toLowerCase()] || 1 : 0, mana: um[2] ? um[2].toUpperCase() : null, life: um[3] ? +um[3] : 0, text: e.condition.text });
+        else if (um[1]) { const k = F.WORD_NUM[um[1].toLowerCase()] || 1; if (g.you.hand.length >= k) { for (const o of g.pilot.chooseDiscard(g, k)) g.discard(o); paid = true; } }
         else if (um[2]) { const cost = parseCost(um[2].toUpperCase()), plan = cost.x ? null : g.planPay(cost); if (plan) { g.pay(plan); g.note(`    pays ${um[2].toUpperCase()}`); paid = true; } }
         else if (um[3] && g.you.life > +um[3] + 10) { g.loseLife(+um[3]); paid = true; }
         if (paid) { ctx.prevDid = false; continue; }
@@ -1445,6 +1487,8 @@ function run(g, list, ctx) {
       if (r === null) { g.skip(cardName(ctx), 'condition: ' + e.condition.text); ctx.prevDid = false; continue; }
       if (!r) { ctx.prevDid = false; continue; }
     }
+    // Live play: "you may …" is the person's to decide (the batch pilot always does it).
+    if (g.pilot.chooseMay && !ctx.announcing && LIVE_MAY.test(e.text || '') && e.op !== 'modal' && e.op !== 'branch' && !g.pilot.chooseMay(g, ctx, e.text)) { ctx.prevDid = false; continue; }
     g.thatOpp = (ctx.evt && ctx.evt.opp) || null;
     // Bending: the data spells it several ways (a keyword on a counter effect, a granted ability, bare text).
     const eb = EARTHBEND.exec((e.keyword ? e.keyword + ' ' + (e.keyword_param || '') + ' ' : '') + (e.text || ''));
@@ -1519,7 +1563,7 @@ function run(g, list, ctx) {
         while (g.you.library.length) { const c = g.you.library[0]; g.move(c, 'exile'); if (!c.def.isLand && c.def.mv <= n) { hit = c; break; } seen.push(c); }
         for (const c of seen) if (c.zone === 'exile') g.move(c, 'library', { bottom: true });
         if (hit) {
-          const info = g.pilot.priority(g, hit) > 0 ? g.castable(hit, 'free') : null;
+          const info = (g.pilot.mayCast ? g.pilot.mayCast(g, hit, 'free') : g.pilot.priority(g, hit) > 0) ? g.castable(hit, 'free') : null;
           g.note(`    discover ${n}: ${hit.def.name}`);
           if (info) { hit.castFree = true; g.cast(hit, info); } else g.move(hit, 'hand');
         }

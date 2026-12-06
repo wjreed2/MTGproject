@@ -416,6 +416,19 @@ setInterval(() => {}, 1000);
     } finally { Session.prototype.start = orig; }
   }
 
+  // ── the not-read list is handed on once per game, however it ends ──
+  {
+    const { Session, recordUnread } = require('../lib/playtest/session');
+    const rows = [{ oracle_id: 'x', name: 'Odd Card', text: 'Do something odd.', reason: 'no IR', count: 2 }];
+    const lines = [];
+    check('recordUnread logs a count of the rows', recordUnread(rows, l => lines.push(l)) === 1 && /1 card effects \(2 times\)/.test(lines[0]), lines);
+    const s = new Session({ id: 'u1', accountId: 9, seed: 1, opponents: [], log: l => lines.push(l) });
+    s.live = { unread: () => rows, stop() {} };
+    s.fail(Object.assign(new Error('boom'), { unread: rows }));
+    s.end('test');
+    check('a failed game records its not-read list once (fail, then end)', lines.filter(l => /not read:/.test(l)).length === 2, lines);
+  }
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

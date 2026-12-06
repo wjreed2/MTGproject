@@ -614,7 +614,7 @@ function condition(g, cond, ctx) {
   }
   let nth = /\b(first|second|third) time (?:this ability has resolved )?this turn\b|^if it'?s the (first|second|third) time$/.exec(t);
   if (nth && ctx && ctx.resolveCount != null) return ctx.resolveCount === { first: 1, second: 2, third: 3 }[nth[1] || nth[2]];
-  if (/\bkicked\b/.test(t)) return false;
+  if (/\bkicked\b/.test(t)) return !!(src && src.liveKicked);         // kicker is chosen only in live play (engine2/live)
   if (/enters untapped/.test(t)) return !!src && !src.tapped;
   const last = (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.revealed && ctx.revealed.length === 1 && ctx.revealed[0]) || null;
   // "If it's a creature or planeswalker card" about the card just revealed.

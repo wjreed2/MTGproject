@@ -1,213 +1,289 @@
 'use strict';
-// engine2/live — a terminal table: prints every operation one line at a time with a pause, asks
-// the human's prompts on the console, and turns typed commands into inward events. The human's
-// own cards live in a HumanTable (the terminal is their physical table). For runLive (async).
+// engine2/live — a terminal table. Prints every operation one line at a time with a pause, shows
+// the person's legal actions, asks every prompt on the console, and turns typed commands into
+// intents. The engine runs the rules for the person's seat: the terminal only says what they want.
+// For runLive (asynchronous); piped input works as well as a keyboard (one answer per line; when
+// the input runs out every question takes its default).
 //
-// Typed on your turn (names may be abbreviated; "#3" picks by number from the last list shown):
-//   hand | board | help
-//   play <land>                       cast <card> [-> <target>, <target>]      activate <card> [what it does]
-//   attack <creature>, <creature> -> <player>   (attack all -> <player>; groups separated by ';')
-//   kill | exile | bounce <AI permanent>        (you removed it: "I Swords Krenko")
-//   draw [n] | discard <card> | sac <own permanent> | tap <own permanent> | untap <own permanent>
-//   token <name> [p/t]                life <n> | life <player> <n>             pass | concede
+// On your turn and in a priority window (names may be abbreviated; a bare number picks from the
+// last numbered list):
+//   <n>                              do legal action n
+//   play <land>                      cast <card> [x=N] [kick] [-> <target>, <target>] [tap <source>, <source>]
+//   activate <card> [<n>]            crew <vehicle>          tap <land> [W|U|B|R|G|C]   (float mana first)
+//   attack                           (then: "1,2 -> b; 3 -> a", "all -> b", "s" for the engine's suggestion)
+//   pass | pass turn (pass until end of turn) | hand | board | legal | help | concede
+//   by hand (the escape hatch): kill|exile|bounce <their permanent> · life <player> <n> · token <name> [p/t] · done
 
 const readline = require('readline');
-const { HumanTable } = require('./human-table');
 const { emptyModel, applyOp } = require('./protocol');
-const { makeScriptedHuman } = require('./fake-adapter');
-const { mulberry32 } = require('../sim/run');
+const { makeRandomHuman, makeReasonableHuman } = require('./fake-adapter');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 
 /**
- * @param {object} snapshot the human's deck
- * @param {object} opts { seat, seed, paceMs (pause per unit of op weight, default 350), input, output, auto (a scripted human plays, you watch) }
+ * @param {object} opts { seat, seed, paceMs (pause per unit of op weight, default 350), input, output,
+ *                        auto: false | 'reasonable' | 'random' (a scripted person plays your seat, you watch) }
  */
-function makeTerminalAdapter(snapshot, opts) {
+function makeTerminalAdapter(opts) {
   const o = Object.assign({ seed: 1, paceMs: 350, input: process.stdin, output: process.stdout, auto: false }, opts);
   const out = s => o.output.write(s + '\n');
-  const bot = o.auto ? makeScriptedHuman(snapshot, { seat: o.seat, seed: o.seed }) : null;
-  const table = bot ? bot.table : new HumanTable(snapshot, { seat: o.seat, rng: mulberry32(o.seed * 31 + 7) });
+  const bot = o.auto ? (o.auto === 'random' ? makeRandomHuman : makeReasonableHuman)({ seat: o.seat, seed: o.seed }) : null;
   const model = bot ? bot.model : emptyModel();
+  let hand = [];
   // Input: a queue of lines, so piped (scripted) input works as well as a keyboard.
   const lines = [], waiting = [];
-  let eof = false, lastList = [];
+  let eof = false;
   if (!bot) {
     const rl = readline.createInterface({ input: o.input, terminal: false });
     rl.on('line', l => { if (waiting.length) waiting.shift()(l); else lines.push(l); });
     rl.on('close', () => { eof = true; while (waiting.length) waiting.shift()(null); });
   }
-  const ask = async q => {
+  const read = async q => {
     o.output.write(q);
     const l = lines.length ? lines.shift() : eof ? null : await new Promise(r => waiting.push(r));
-    if (l == null) { out('(input ended)'); return null; }
+    if (l == null) { out('(no input: default)'); return null; }
     if (!o.output.isTTY) out(l);                  // echo scripted input so a transcript reads like a session
-    return l.trim();
+    return l.replace(/#.*$/, '').trim();          // "# comments" in a script
   };
-  const who = s => (s === o.seat ? 'you' : ((model.seats[s] && model.seats[s].name) || 'seat ' + (s + 1)).split(',')[0]);
-  const players = () => model.seats.filter(s => s && !s.human && !s.eliminated);
-  const findPlayer = t => { t = String(t || '').trim().toLowerCase(); if (/^\d$/.test(t)) return players().find(s => s.seat === +t - 1) || null; return players().find(s => s.name.toLowerCase().startsWith(t)) || players().find(s => s.name.toLowerCase().includes(t)) || null; };
-  const pickFrom = (list, t, nameOf) => {
+  const players = () => model.seats.filter(s => s && !s.eliminated);
+  const playerKey = t => {
+    t = String(t || '').trim().toLowerCase();
+    if (!t) return null;
+    if (t === 'me' || t === 'you' || t === 'myself') return 'player:' + o.seat;
+    if (/^(seat ?)?\d$/.test(t)) { const s = players().find(x => x.seat === +t.replace(/\D/g, '') - 1); return s ? 'player:' + s.seat : null; }
+    const s = players().find(x => x.name.toLowerCase().startsWith(t)) || players().find(x => x.name.toLowerCase().includes(t));
+    return s ? 'player:' + s.seat : null;
+  };
+  const pick = (list, t, nameOf) => {
     t = String(t || '').trim().toLowerCase();
     if (!t) return null;
     const m = /^#?(\d+)$/.exec(t);
     if (m && list[+m[1] - 1]) return list[+m[1] - 1];
     return list.find(x => nameOf(x).toLowerCase() === t) || list.find(x => nameOf(x).toLowerCase().startsWith(t)) || list.find(x => nameOf(x).toLowerCase().includes(t)) || null;
   };
-  const aiPermanents = () => { const r = []; for (const s of players()) for (const [k, c] of s.zones.battlefield) r.push({ key: k, name: c.name, seat: s.seat, tapped: c.tapped }); return r; };
-  const showHand = () => { lastList = table.inZone('hand'); out('  Your hand: ' + (lastList.map((c, i) => `#${i + 1} ${c.name}${c.isLand ? ' (land)' : ' (' + c.mv + ')'}`).join(', ') || 'empty')); };
+  const permanents = () => { const r = []; for (const s of players()) for (const [k, c] of s.zones.battlefield) r.push({ key: k, name: c.name, seat: s.seat }); return r; };
+  /** A target typed by name: "player 2" / a player's name, else a permanent (theirs first), else the name itself. */
+  const target = t => {
+    const s = String(t).trim();
+    const pm = /^(?:player|seat)\s*(\d)$/i.exec(s);
+    if (pm) return playerKey(pm[1]);
+    const perms = permanents().sort((a, b) => (a.seat === o.seat) - (b.seat === o.seat));
+    const p = pick(perms, s, x => x.name);
+    if (p) return p.key;
+    return playerKey(s) || s;
+  };
+  const fmt = c => c.name + (c.token ? ' token' : '') + (c.tapped ? ' (T)' : '') + (Object.keys(c.counters || {}).length ? ' [' + Object.entries(c.counters).map(([k, n]) => n + ' ' + k).join(', ') + ']' : '');
+  const showHand = () => out('  Your hand: ' + (hand.map(c => c.name).join(', ') || 'empty'));
   const showBoard = () => {
     for (const s of model.seats) {
       if (!s) continue;
-      if (s.human) {
-        const bf = table.inZone('battlefield').map(c => c.name + (c.token ? ' token' : '') + (c.tapped ? ' (T)' : '') + (Object.keys(c.counters).length ? ' [' + Object.entries(c.counters).map(([k, n]) => n + ' ' + k).join(', ') + ']' : ''));
-        out(`  You — life ${table.life}${table.poison ? ', poison ' + table.poison : ''}, hand ${table.z.hand.length}, library ${table.z.library.length}, graveyard ${table.z.graveyard.length}: ${bf.join(', ') || 'no permanents'}`);
-        continue;
-      }
-      if (s.eliminated) { out(`  ${s.name} — out`); continue; }
-      const bf = [...s.zones.battlefield.values()].map(c => c.name + (c.token ? ' token' : '') + (c.tapped ? ' (T)' : '') + (Object.keys(c.counters || {}).length ? ' [' + Object.entries(c.counters).map(([k, n]) => n + ' ' + k).join(', ') + ']' : ''));
-      out(`  ${s.seat + 1}. ${s.name} — life ${s.life}${s.poison ? ', poison ' + s.poison : ''}, hand ${s.hand}, library ${s.library}, graveyard ${s.zones.graveyard.size}: ${summ(bf) || 'no permanents'}`);
+      if (s.eliminated) { out(`  ${s.seat + 1}. ${s.name} — out`); continue; }
+      const bf = [...s.zones.battlefield.values()].map(fmt);
+      out(`  ${s.seat + 1}. ${s.seat === o.seat ? 'You' : s.name} — life ${s.life}${s.poison ? ', poison ' + s.poison : ''}, hand ${s.hand}, library ${s.library}, graveyard ${s.zones.graveyard.size}: ${summ(bf) || 'no permanents'}`);
     }
   };
+  const showLegal = legal => {
+    if (!legal.length) { out('    (nothing you can do right now but pass)'); return; }
+    legal.forEach((a, i) => out(`    ${i + 1}. ${a.label}${a.cost ? '  ' + a.cost : ''}${a.x ? '  (X up to ' + a.x.max + ')' : ''}${a.kicker ? '  (kicker ' + a.kicker + ')' : ''}`));
+  };
+  let send = null;                                       // session.send, for settings typed at a prompt
   const HELP = [
-    'On your turn:  play <land> · cast <card> [-> <target>] · attack <creature>, … -> <player> (attack all -> <player>) · activate <card> [text]',
-    '               kill|exile|bounce <their permanent> · draw [n] · discard <card> · sac <yours> · tap|untap <yours> · token <name> [p/t]',
-    '               life <n> · life <player> <n> · hand · board · pass · concede          (names may be abbreviated; #n picks from the last list)',
+    '  <n> · play <land> · cast <card> [x=N] [kick] [-> target, …] [tap source, …] · activate <card> [n] · crew <vehicle> · tap <land> [colour]',
+    '  stop <step> [mine|theirs] [off] (steps: upkeep draw main1 combat attackers blockers damage main2 end) · stops',
+    '  attack · pass · pass turn · hand · board · legal · concede      by hand: kill|exile|bounce <theirs> · life <player> <n> · token <name> [p/t] · done',
   ];
+  /** A typed command as an intent (or null: show something and ask again). */
+  const parse = (l, ctx) => {
+    let m0;
+    if (l == null) return { type: ctx.kind === 'manual' ? 'done' : 'pass' };
+    if (!l || /^(pass|p|ok|done|d)$/i.test(l)) return { type: ctx.kind === 'manual' ? 'done' : 'pass' };
+    if (/^pass (turn|eot|until)/i.test(l)) return { type: 'pass', until: 'end_of_turn' };
+    if (/^help$/i.test(l)) { out(HELP.join('\n')); return null; }
+    if (/^hand$/i.test(l)) { showHand(); return null; }
+    if (/^board$/i.test(l)) { showBoard(); return null; }
+    if (/^legal$/i.test(l)) { showLegal(ctx.legal || []); return null; }
+    if (/^concede$/i.test(l)) return { type: 'concede' };
+    if (/^stops$/i.test(l)) { const st = ctx.stops || { mine: [], theirs: [] }; out(`    stops — your turn: ${st.mine.join(', ') || 'none'}; opponents' turns: ${st.theirs.join(', ') || 'none'}`); return null; }
+    if ((m0 = /^stop (\w+)(?: (mine|theirs|both))?( off)?$/i.exec(l))) {
+      const whose = (m0[2] || 'both').toLowerCase(), on = !m0[3];
+      const evs = (whose === 'both' ? ['mine', 'theirs'] : [whose]).map(w => ({ type: 'settings', stop: { step: m0[1].toLowerCase(), whose: w, on } }));
+      if (send) evs.forEach(e => send(e)); else return evs[0];
+      out(`    ${on ? 'stopping' : 'not stopping'} at ${m0[1]} (${whose})`); return null;
+    }
+    if (/^attack\b/i.test(l)) return { type: 'attack' };
+    let m;
+    if ((m = /^#?(\d+)$/.exec(l))) { const a = (ctx.legal || [])[+m[1] - 1]; if (!a) { out('    no such action'); return null; } return { type: a.type, id: a.id }; }
+    if ((m = /^play (.+)$/i.exec(l))) return { type: 'play_land', card: { name: m[1].trim() } };
+    if ((m = /^crew (.+)$/i.exec(l))) { const a = (ctx.legal || []).find(x => x.ability === 'crew' && x.card.name.toLowerCase().startsWith(m[1].trim().toLowerCase())); return a ? { type: 'activate', id: a.id } : { type: 'activate', card: { name: m[1].trim() }, ability: 'crew' }; }
+    if ((m = /^tap (.+?)(?:\s+([WUBRGC]))?$/i.exec(l))) return { type: 'tap_mana', cards: [{ name: m[1].trim() }], color: m[2] ? m[2].toUpperCase() : undefined };
+    if ((m = /^(activate|act|use) (.+?)(?:\s+(\d+))?$/i.exec(l))) {
+      const name = m[2].trim().toLowerCase();
+      const acts = (ctx.legal || []).filter(a => a.type === 'activate' && a.card.name.toLowerCase().startsWith(name));
+      const a = m[3] ? acts[+m[3] - 1] : acts[0];
+      return a ? { type: 'activate', id: a.id } : { type: 'activate', card: { name: m[2].trim() } };
+    }
+    if ((m = /^cast (.+)$/i.exec(l))) {
+      let rest = m[1];
+      const ev = { type: 'cast' };
+      const tap = /\s+tap\s+(.+)$/i.exec(rest); if (tap) { ev.tap = tap[1].split(',').map(s => ({ name: s.trim() })); rest = rest.slice(0, tap.index); }
+      const arrow = rest.split(/\s*->\s*/);
+      if (arrow[1]) ev.targets = arrow[1].split(',').map(target);
+      rest = arrow[0];
+      const x = /\s+x=(\d+)/i.exec(rest); if (x) { ev.x = +x[1]; rest = rest.replace(x[0], ''); }
+      if (/\s+kick(ed)?\b/i.test(rest)) { ev.kick = true; rest = rest.replace(/\s+kick(ed)?\b/i, ''); }
+      ev.card = { name: rest.trim() };
+      const alt = /\s+\((flashback|evoke|dash|blitz|overload|command)\)$/i.exec(ev.card.name); if (alt) { ev.mode = alt[1].toLowerCase(); ev.card.name = ev.card.name.slice(0, alt.index); }
+      return ev;
+    }
+    if ((m = /^(kill|exile|bounce) (.+)$/i.exec(l))) {
+      const p = pick(permanents().filter(x => x.seat !== o.seat), m[2], x => x.name);
+      if (!p) { out('    no such permanent of theirs'); return null; }
+      return { type: 'ai_card', key: p.key, to: { kill: 'graveyard', exile: 'exile', bounce: 'hand' }[m[1].toLowerCase()] };
+    }
+    if ((m = /^life (.+?) (-?\d+)$/i.exec(l))) { const pk = playerKey(m[1]); if (!pk) { out('    no such player'); return null; } return { type: 'set_life', seat: +pk.split(':')[1], life: +m[2] }; }
+    if ((m = /^token (.+?)(?:\s+(\d+\/\d+))?$/i.exec(l))) {
+      const mine = model.seats[o.seat];
+      const bf = [...mine.zones.battlefield.values()].map(c => ({ key: c.key, name: c.name, tapped: c.tapped, counters: c.counters, token: c.token }));
+      return { type: 'board', battlefield: bf.concat([{ id: 't' + Date.now(), name: m[1].trim(), token: true, pt: m[2] || null, typeLine: m[2] ? 'Token Creature' : 'Token' }]) };
+    }
+    out('    ? (type help)');
+    return null;
+  };
+  /** Answer by numbers or names from a list: "1,3", "goblin, elf". */
+  const listAnswer = (l, options) => String(l || '').split(/[,;]/).map(t => pick(options, t, x => x.name)).filter(Boolean);
 
   const A = {
-    table, model,
-    attach() {},
+    model,
+    attach(fn) { send = fn; },
     async emit(op) {
-      if (bot) bot.emit(op); else { applyOp(model, op); table.applyOp(op); if (op.type === 'game_start') table.start(); }
-      const mine = (op.seat === o.seat || op.toSeat === o.seat) && !op.echo && op.type !== 'turn' && op.type !== 'say';
-      if (op.type === 'turn') {
-        out('');
-        out(`═══ ${op.text} ═══`);
-        if (op.seat === o.seat && !bot) {
-          table.untapAll();
-          const before = table.z.hand.length; table.draw(1);
-          out(`  You untap${table.z.hand.length > before ? ' and draw ' + table.inZone('hand')[table.z.hand.length - 1].name : ''}.`);
-          showBoard(); showHand();
-          A.pendingBoard = true;
-        }
-      } else if (op.type === 'game_start') { out(op.text); if (!bot) { showHand(); out(HELP.join('\n')); } }
+      if (bot) bot.emit(op); else applyOp(model, op);
+      if (op.type === 'hand' && op.seat === o.seat) { hand = op.cards; return; }     // shown on request and at your turn
+      if (op.type === 'turn') { out(''); out(`═══ ${op.text} ═══`); }
+      else if (op.type === 'game_start') { out(op.text); if (!bot) out(HELP.join('\n')); }
       else if (op.type === 'game_over') out(`\n*** ${op.text} ***`);
-      else out(`${mine ? '  ! ' : op.type === 'say' ? '    ' : '  » '}${op.text}${op.echo ? '  (done at the table)' : ''}`);
+      else if (op.type === 'refused') out(`  ✗ ${op.text}`);
+      else out(`${op.private ? '  (you) ' : op.type === 'say' ? '    ' : '  » '}${op.text}${op.echo ? '  (done by hand)' : ''}`);
       if (o.paceMs && op.weight && !op.echo) await sleep(op.weight * o.paceMs);
     },
     async ask(p) {
-      if (bot) { const a = bot.ask(p); out(`  ? ${p.text}\n    → ${JSON.stringify(a)}`); return a; }
+      if (bot) {
+        const a = bot.ask(p);
+        if (p.kind !== 'priority' || (a && a.type !== 'pass')) out(`  ? ${p.text}\n    → ${short(a, p)}`);
+        return a;
+      }
       out(`  ? ${p.text}`);
       switch (p.kind) {
+        case 'priority': {
+          if (p.stack && p.stack.length > 1) out('    stack (top first): ' + p.stack.map(s => s.label + (s.targets.length ? ' → ' + s.targets.map(t => t.label).join(', ') : '')).join(' · '));
+          showLegal(p.legal);
+          for (;;) { const l = await read('    respond with (number / cast … / pass / pass turn) > '); const ev = parse(l, { kind: 'priority', legal: p.legal, stops: p.stops }); if (ev) return ev; }
+        }
+        case 'choose': {
+          p.options.forEach((x, i) => out(`      ${i + 1}. ${optText(x, model, o.seat)}`));
+          const d = p.default && p.default.choose ? p.options.filter(x => p.default.choose.includes(x.key)).map(x => x.name).join(', ') : '';
+          const l = await read(`    choose ${p.min === p.max ? p.min : p.min + '–' + p.max} (numbers or names; enter: ${d || 'none'}) > `);
+          if (!l) return null;
+          return { choose: listAnswer(l, p.options).map(x => x.key) };
+        }
+        case 'yesno': case 'pay': case 'discard_or_life': {
+          const l = await read(`    ${p.kind === 'discard_or_life' ? '(d)iscard or lose (l)ife' : 'y/n'} (enter: default) > `);
+          if (!l) return null;
+          if (p.kind === 'discard_or_life') return { discard: /^d/i.test(l) };
+          return p.kind === 'pay' ? { pay: /^y/i.test(l) } : { yes: /^y/i.test(l) };
+        }
+        case 'mulligan': { const l = await read('    keep? (y/n) > '); return l ? { keep: !/^n|^m/i.test(l) } : null; }
+        case 'x': case 'number': { const l = await read(`    ${p.min}–${p.max} (enter: ${p.default.value}) > `); return l && /^\d+$/.test(l) ? { value: +l } : null; }
+        case 'modes': {
+          p.options.forEach(x => out(`      ${x.index + 1}. ${x.text}`));
+          const l = await read(`    choose ${p.min} (numbers) > `);
+          return l ? { modes: l.split(/[,\s]+/).filter(Boolean).map(n => +n - 1) } : null;
+        }
+        case 'attackers': {
+          p.attackers.forEach((a, i) => out(`      ${i + 1}. ${a.name} ${a.power}/${a.toughness}${(a.keywords || []).length ? ' (' + a.keywords.join(', ') + ')' : ''}`));
+          p.defenders.forEach((d, i) => out(`      ${LETTERS[i]}. ${d.kind === 'player' ? d.name + ' (life ' + d.life + ')' : d.name + ' (loyalty ' + d.loyalty + ')'}${d.tax ? ' — tax {' + d.tax + '} each' : ''}`));
+          if (p.suggested && p.suggested.length) out(`      s. the engine's suggestion: ${p.suggested.map(x => (p.attackers.find(a => a.key === x.card) || {}).name + ' → ' + (p.defenders.find(d => d.key === x.target) || {}).name).join(', ')}`);
+          const l = await read('    attack ("1,2 -> a; 3 -> b", "all -> a", "s", enter: none) > ');
+          if (!l) return { attacks: [] };
+          if (/^s$/i.test(l)) return { attacks: p.suggested || [] };
+          const attacks = [];
+          for (const grp of l.split(';')) {
+            const [who, whom] = grp.split(/\s*->\s*/);
+            const d = whom && (p.defenders[LETTERS.indexOf(whom.trim().toLowerCase())] || pick(p.defenders, whom, x => x.name));
+            const as = /^all$/i.test((who || '').trim()) ? p.attackers : listAnswer(who, p.attackers);
+            for (const a of as) attacks.push({ card: a.key, target: d ? d.key : null });
+          }
+          return { attacks };
+        }
         case 'blocks': {
-          p.attackers.forEach((a, i) => out(`      attacker ${i + 1}: ${a.name} ${a.power}/${a.toughness}${a.keywords.length ? ' (' + a.keywords.join(', ') + ')' : ''}`));
-          p.blockers.forEach((b, i) => out(`      your ${i + 1}: ${b.name} ${b.power}/${b.toughness}`));
-          const l = await ask('    blocks ("1=2" attacker 1 blocked by your 2, "1=2+3, 2=1", or enter for none) > ');
+          p.attackers.forEach((a, i) => out(`      ${i + 1}. ${a.name} ${a.power}/${a.toughness}${(a.keywords || []).length ? ' (' + a.keywords.join(', ') + ')' : ''} → ${a.target ? (a.target.seat === o.seat && a.target.kind === 'player' ? 'you' : a.target.name) : '?'}`));
+          p.blockers.forEach((b, i) => out(`      ${LETTERS[i]}. ${b.name} ${b.power}/${b.toughness}  can block: ${p.attackers.map((a, k) => ((p.legal[a.key] || []).includes(b.key) ? k + 1 : null)).filter(Boolean).join(',') || '—'}`));
+          const l = await read('    blocks ("a -> 1; b+c -> 2", "s" suggestion, enter: none) > ');
+          if (!l) return { blocks: [] };
+          if (/^s$/i.test(l)) return { blocks: p.suggested || [] };
           const blocks = [];
-          for (const part of String(l || '').split(/[,;]/)) {
-            const m = /^\s*(\S+)\s*=\s*(.+)$/.exec(part);
-            if (!m) continue;
-            const a = pickFrom(p.attackers, m[1], x => x.name); if (!a) continue;
-            const bl = m[2].split('+').map(t => pickFrom(p.blockers, t, x => x.name)).filter(Boolean);
-            if (bl.length) blocks.push({ attacker: a.key, blockers: bl.map(b => b.ext || b.key) });
+          for (const grp of l.split(';')) {
+            const [bs, a] = grp.split(/\s*->\s*/);
+            const att = a && pick(p.attackers, a, x => x.name);
+            const bl = String(bs || '').split(/[+,]/).map(t => p.blockers[LETTERS.indexOf(t.trim().toLowerCase())] || pick(p.blockers, t, x => x.name)).filter(Boolean);
+            if (att && bl.length) blocks.push({ attacker: att.key, blockers: bl.map(b => b.key) });
           }
           return { blocks };
         }
-        case 'sacrifice': {
-          p.options.forEach((x, i) => out(`      ${i + 1}: ${x.name}`));
-          const l = await ask(`    sacrifice which? > `);
-          const picks = String(l || '').split(/[,;]/).map(t => pickFrom(p.options, t, x => x.name)).filter(Boolean);
-          return { choose: picks.map(x => x.ext || x.key) };
+        case 'ninjutsu': {
+          p.ninjas.forEach((x, i) => out(`      ${i + 1}. ${x.name} (${x.cost})`));
+          p.unblocked.forEach((x, i) => out(`      ${LETTERS[i]}. return ${x.name}`));
+          const l = await read('    ninja and attacker ("1 a", enter: no) > ');
+          const m = /^(\d+)\s*([a-z])$/i.exec(l || '');
+          return m ? { ninja: (p.ninjas[+m[1] - 1] || {}).key, returning: (p.unblocked[LETTERS.indexOf(m[2].toLowerCase())] || {}).key } : { ninja: null };
         }
-        case 'discard': {
-          showHand();
-          const l = await ask(`    discard which ${p.n === 1 ? 'card' : p.n + ' cards'}? > `);
-          const hand = table.inZone('hand');
-          const picks = String(l || '').split(/[,;]/).map(t => pickFrom(hand, t, c => c.name)).filter(Boolean).slice(0, p.n);
-          return { cards: picks.map(c => ({ id: c.id, name: c.name })) };
+        case 'manual': {
+          out(`    oracle: ${p.oracle}`);
+          if (p.phase === 'before') { const l = await read('    (e)ngine resolves what it can, or (h)and? > '); return { mode: /^h/i.test(l || '') ? 'manual' : 'engine' }; }
+          const l = await read('    fix it by hand now? (y/n) > '); return { fix: /^y/i.test(l || '') };
         }
-        case 'pay': { const l = await ask('    pay? (y/n) > '); const y = /^y/i.test(l || ''); if (y) table.tapLands(p.amount); return { pay: y }; }
-        case 'discard_or_life': { const l = await ask('    (d)iscard or lose (l)ife? > '); return { discard: /^d/i.test(l || '') }; }
-        case 'respond': { const l = await ask('    respond? (y/n) > '); return { respond: /^y/i.test(l || '') }; }
         default: return null;
       }
     },
     async next(ctx) {
-      if (bot) { const e = bot.next(ctx); if (e.type !== 'board') out(`  (you) ${JSON.stringify(e).slice(0, 160)}`); return e; }
-      if (A.pendingBoard) { A.pendingBoard = false; return table.board(); }
+      if (bot) {
+        const e = bot.next(ctx);
+        if (e && e.type !== 'pass' && e.type !== 'done') out(`  (you) ${intentText(e, ctx)}`);
+        return e;
+      }
+      if (ctx.kind === 'manual') out(`  ${ctx.text}: kill|exile|bounce <theirs>, life <player> <n>, token <name> [p/t]; done when finished`);
+      else if (ctx.kind === 'turn') {
+        out(`  — your ${ctx.phase === 'main1' ? 'first' : 'second'} main phase · mana available ${ctx.mana}${ctx.pool.length ? ' · floating ' + ctx.pool.join('') : ''}${ctx.landsLeft ? ' · land drop left' : ''}${ctx.canAttack ? ' · "attack" to go to combat' : ''}`);
+        showHand(); showLegal(ctx.legal);
+      }
       for (;;) {
-        const l = await ask(ctx.kind === 'respond' ? '  respond> (cast <card> [-> target] · done) ' : `  turn ${ctx.round}> `);
-        if (l == null) return { type: ctx.kind === 'respond' ? 'done' : 'pass' };
-        const ev = command(l, ctx);
+        const l = await read(ctx.kind === 'manual' ? '  by hand > ' : '  > ');
+        const ev = parse(l, ctx);
         if (ev) return ev;
       }
     },
   };
-  function command(l, ctx) {
-    const m = /^(\S+)\s*(.*)$/.exec(l);
-    if (!m) return null;
-    const verb = m[1].toLowerCase(), rest = m[2].trim();
-    const own = z => table.inZone(z);
-    switch (verb) {
-      case 'help': case '?': out(HELP.join('\n')); return null;
-      case 'hand': case 'h': showHand(); return null;
-      case 'board': case 'b': showBoard(); return null;
-      case 'pass': case 'end': case 'p': return { type: ctx.kind === 'respond' ? 'done' : 'pass' };
-      case 'done': return { type: 'done' };
-      case 'concede': return { type: 'concede' };
-      case 'play': case 'land': {
-        const c = pickFrom(own('hand').filter(x => x.isLand), rest, x => x.name) || pickFrom(own('hand'), rest, x => x.name);
-        if (!c) { out('    no such card in your hand'); return null; }
-        return table.playLand(c);
-      }
-      case 'cast': {
-        const [what, tg] = rest.split(/\s*->\s*/);
-        const c = pickFrom(own('hand').concat(own('command')), what, x => x.name);
-        if (!c) { out('    no such card in your hand or command zone'); return null; }
-        const targets = [];
-        for (const t of String(tg || '').split(',').filter(s => s.trim())) { const p = pickFrom(aiPermanents(), t, x => x.name); if (p) targets.push(p.key); else out(`    (no permanent "${t.trim()}" at the table — cast without that target)`); }
-        return table.cast(c, targets);
-      }
-      case 'attack': {
-        const list = [];
-        for (const group of rest.split(';')) {
-          const [cs, pl] = group.split(/\s*->\s*/);
-          const p = findPlayer(pl);
-          if (!p) { out(`    who? (${players().map(s => (s.seat + 1) + '. ' + s.name).join(', ')})`); return null; }
-          const able = own('battlefield').filter(c => table.canAttack(c) || (c.isCreature && !c.tapped));
-          const picks = /^all$/i.test((cs || '').trim()) ? able.filter(c => table.canAttack(c)) : String(cs || '').split(',').map(t => pickFrom(able, t, x => x.name)).filter(Boolean);
-          for (const c of picks) if (!list.some(x => x.card.id === c.id)) list.push({ card: table.ref(c), seat: p.seat });
-        }
-        if (!list.length) { out('    no creatures that can attack'); return null; }
-        return table.attack(list);
-      }
-      case 'activate': { const [nm, ...txt] = rest.split(/\s*:\s*|\s+-\s+/); const c = pickFrom(own('battlefield'), nm, x => x.name); return { type: 'activate', card: c ? table.ref(c) : { name: nm }, text: txt.join(': ') || undefined }; }
-      case 'kill': case 'destroy': case 'exile': case 'bounce': {
-        const p = pickFrom(aiPermanents(), rest, x => x.name);
-        if (!p) { out('    no such permanent at the table'); return null; }
-        return { type: 'ai_card', key: p.key, to: verb === 'exile' ? 'exile' : verb === 'bounce' ? 'hand' : 'graveyard' };
-      }
-      case 'draw': table.draw(Math.max(1, +rest || 1)); showHand(); return table.board();
-      case 'discard': { const c = pickFrom(own('hand'), rest, x => x.name); if (!c) return null; table.put(c.id, 'graveyard'); return table.board(); }
-      case 'sac': case 'die': { const c = pickFrom(own('battlefield'), rest, x => x.name); if (!c) return null; table.put(c.id, c.commander ? 'command' : 'graveyard'); return table.board(); }
-      case 'tap': case 'untap': { const c = pickFrom(own('battlefield'), rest, x => x.name); if (!c) return null; c.tapped = verb === 'tap'; return table.board(); }
-      case 'token': {
-        const mm = /^(.*?)(?:\s+(\d+\/\d+))?$/.exec(rest);
-        const c = table.make({ name: mm[1] || 'Token', typeLine: 'Token Creature — ' + (mm[1] || 'Token'), pt: mm[2] || null, token: true });
-        table.z.battlefield.push(c.id); c.zone = 'battlefield'; c.entered = table.round;
-        return table.board();
-      }
-      case 'life': {
-        const parts = rest.split(/\s+/);
-        if (parts.length >= 2) { const p = findPlayer(parts.slice(0, -1).join(' ')); if (p) return { type: 'set_life', seat: p.seat, life: +parts[parts.length - 1] }; out('    who?'); return null; }
-        table.life = +parts[0]; return table.board();
-      }
-      default: out(`    ? "${verb}" — type help`); return null;
-    }
-  }
   return A;
 }
 function summ(names) { const m = new Map(); for (const n of names) m.set(n, (m.get(n) || 0) + 1); return [...m].map(([n, k]) => (k > 1 ? `${k}× ${n}` : n)).join(', '); }
+function optText(x, model, seat) {
+  if (x.kind === 'player') return `${x.seat === seat ? 'you' : x.name} (player, life ${x.life})`;
+  const owner = x.seat === seat ? 'yours' : model.seats[x.seat] ? model.seats[x.seat].name.split(',')[0] + "'s" : '';
+  return `${x.name}${x.token ? ' token' : ''}${x.power != null ? ' ' + x.power + '/' + x.toughness : ''}${x.loyalty != null ? ' (loyalty ' + x.loyalty + ')' : ''}${x.zone && x.zone !== 'battlefield' ? ' in ' + x.zone : ''}${owner ? ' — ' + owner : ''}${x.tapped ? ' (T)' : ''}`;
+}
+function short(a, p) {
+  if (a == null) return 'default';
+  const name = k => { const x = (p.options || p.attackers || []).find(y => y.key === k) || (p.defenders || []).find(y => y.key === k) || (p.blockers || []).find(y => y.key === k); return x ? x.name : k; };
+  if (a.choose) return a.choose.map(name).join(', ') || 'none';
+  if (a.attacks) return a.attacks.map(x => name(x.card) + ' → ' + name(x.target)).join(', ') || 'no attack';
+  if (a.blocks) return a.blocks.map(b => b.blockers.map(name).join(' + ') + ' blocks ' + name(b.attacker)).join('; ') || 'no blocks';
+  if (a.type) return a.type + (a.id ? ' ' + ((p.legal || []).find(x => x.id === a.id) || {}).label : '');
+  return JSON.stringify(a);
+}
+function intentText(e, ctx) {
+  const a = e.id && (ctx.legal || []).find(x => x.id === e.id);
+  if (a) return a.label + (e.x ? ' (X=' + e.x + ')' : '');
+  return e.type + (e.card ? ' ' + e.card.name : '');
+}
 
 module.exports = { makeTerminalAdapter };
