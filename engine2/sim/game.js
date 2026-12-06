@@ -39,9 +39,10 @@ class Game {
     this.pilot = this.opts.pilot;
     this.identity = deck.identity || 'C';
     this.chosenType = deck.chosenType || null;
+    this.deckDefs = deck.unique || [];
     this.uid = 0; this.epoch = 0; this._cache = { epoch: -1 };
     this.turn = 0; this.phase = 'setup'; this.over = false; this.won = false; this.winTurn = null; this.winReason = null;
-    this.skips = new Map(); this.audited = new Set(); this.log = [];
+    this.skips = new Map(); this.skipCounts = new Map(); this.exercised = new Map(); this.audited = new Set(); this.log = [];
     this.queue = []; this.endStep = []; this.afterCombat = []; this.extraCombats = 0; this.combat = null;
     this.stats = { damageByTurn: [], castByTurn: [], manaSpentByTurn: [], mulligans: 0, commanderTurn: null };
     this.you = { life: START_LIFE, library: [], hand: [], battlefield: [], graveyard: [], exile: [], command: [],
@@ -82,6 +83,23 @@ class Game {
     let s = this.skips.get(name);
     if (!s) this.skips.set(name, (s = new Set()));
     s.add(reason);
+    const k = name + '\u0001' + reason;
+    this.skipCounts.set(k, (this.skipCounts.get(k) || 0) + 1);
+  }
+  /** A card got the chance to run its text this game (cast, entered, or an ability of it resolved). */
+  exercise(def) { if (def && def.name) this.exercised.set(def.name, def.oracleId || null); }
+  /**
+   * Everything this seat's engine did not read this game, with card identity, in one place:
+   * [{ name, oracle_id, reason, count }]. Used by the batch report and the live playtest
+   * (lib/sim-unread.js) alike. `exercised` lists the cards that had the chance to run.
+   */
+  unread() {
+    const ids = new Map();
+    for (const d of this.deckDefs || []) if (d && d.oracleId) ids.set(d.name, d.oracleId);
+    for (const [n, id] of this.exercised) if (id) ids.set(n, id);
+    const rows = [];
+    for (const [k, count] of this.skipCounts) { const i = k.indexOf('\u0001'); const name = k.slice(0, i); rows.push({ name, oracle_id: ids.get(name) || null, reason: k.slice(i + 1), count }); }
+    return { rows, exercised: [...this.exercised].map(([name, oracle_id]) => ({ name, oracle_id: oracle_id || ids.get(name) || null })) };
   }
   /** Is this ability switched on? (Class enchantments gate abilities behind their level.) */
   active(obj, rec) { return !obj.neutered && (!rec.minLevel || (obj.level || 1) >= rec.minLevel); }
@@ -295,6 +313,7 @@ class Game {
         }
       }
     }
+    if (r.tokenMult > 64 || r.counterMult > 64 || r.proliferateMult > 8) this.skip('(kernel)', 'token/counter/proliferate multiplier capped (64/64/8)');
     r.tokenMult = Math.min(r.tokenMult, 64); r.counterMult = Math.min(r.counterMult, 64); r.proliferateMult = Math.min(r.proliferateMult, 8);
     return r;
   }
@@ -305,6 +324,7 @@ class Game {
       if (m.colors && !(srcObj && (srcObj.def.colors || []).some(c => m.colors.includes(c)))) continue;
       add += m.add; mult *= m.mult;
     }
+    if (mult > 64) this.skip(srcObj ? srcObj.def.name : '(kernel)', 'damage multiplier capped at 64');
     return (n + add) * Math.min(mult, 64);
   }
   /** Abilities other permanents grant to this one ("Creatures you control have '{T}: …'"). */
@@ -405,6 +425,7 @@ class Game {
     return true;
   }
   _entered(obj, opts) {
+    this.exercise(obj.def);
     if (obj.def.entersPrepared) obj.prepared = true;
     // "You may have this enter as a copy of a creature you control": it is that card while it stays.
     if (!obj.frontDef && !obj.isToken) for (const rec of obj.def.replacements) {
@@ -552,7 +573,7 @@ class Game {
   sacrifice(obj) { if (obj.zone !== 'battlefield') return false; if (!this.sacTurn || this.sacTurn.key !== this.turnKey) this.sacTurn = { key: this.turnKey, words: new Set() }; for (const w of obj.def.subLc.concat([...obj.def.types])) this.sacTurn.words.add(w); this.note(`sacrifice ${obj.def.name}`); this.move(obj, 'graveyard'); this.emit('sacrifice', { obj }); return true; }
   destroy(obj) { if (obj.zone !== 'battlefield' || this.hasKw(obj, 'indestructible')) return false; this.move(obj, 'graveyard'); return true; }
   createToken(def, opts) {
-    if (this.bf.length >= MAX_PERMANENTS) return null;
+    if (this.bf.length >= MAX_PERMANENTS) { this.skip(def.name, 'permanent cap reached (token not made)'); return null; }
     // Token copies that trigger themselves double every time (Scute Swarm): a few dozen already decide the game.
     if (def.triggers && def.triggers.length && !def.isToken) {
       let same = 0; for (const x of this.bf) if (x.isToken && x.def === def) same++;
@@ -777,6 +798,7 @@ class Game {
     return ctx;
   }
   _resolveTrigger({ src, rec }, ctx) {
+    if (src && src.def) this.exercise(src.def);
     // An "if" clause is checked again as the ability resolves.
     const tc = rec.a.trigger.condition;
     if (this.table && tc && !konrad(rec, 'creature_card_gy') && F.condition(this, tc, ctx) !== true) return;
@@ -881,7 +903,7 @@ class Game {
           const ctx = { src: obj };
           if (e.condition) { const r = F.condition(this, e.condition, ctx); if (r !== true) { if (r === null) this.skip(d.name, 'mana condition: ' + e.condition.text); ok = false; break; } }
           let n = F.quantity(this, e.n, ctx, 1);
-          if (n > MAX_MANA_PER_SOURCE) n = MAX_MANA_PER_SOURCE;                  // more than any turn can spend
+          if (n > MAX_MANA_PER_SOURCE) { n = MAX_MANA_PER_SOURCE; this.skip(d.name, 'mana from one source capped at ' + MAX_MANA_PER_SOURCE); }                  // more than any turn can spend
           if (n == null || !Number.isFinite(n)) { this.skip(d.name, 'mana amount: ' + ((e.n && e.n.formula) || e.text || '')); ok = false; break; }
           const u = parseProduced(e.mana, n, this.identity);
           if (!u) { this.skip(d.name, 'mana type: ' + e.mana); ok = false; break; }
@@ -1130,6 +1152,7 @@ class Game {
     // Which permanents' mana paid for it ("when that mana is spent to cast…", "if mana from a Treasure was spent").
     { const byId = new Map(this.sources().map(s => [s.id, s.obj])); obj.paidWith = info.plan.tap.map(id => byId.get(id)).filter(Boolean); }
     obj.castFrom = castFrom;
+    this.exercise(d);
     this.pay(info.plan);
     if (info.cost.life) this.loseLife(info.cost.life);
     if (info.delve) for (const o of this.you.graveyard.slice().sort((a, b) => (a.def.isCreature ? 1 : 0) - (b.def.isCreature ? 1 : 0)).slice(0, info.delve)) this.move(o, 'exile');
@@ -1336,6 +1359,7 @@ class Game {
     return { plan, x, sac, cost, tapOther, extra, selfSac: !!sac && sac.length === 1 && sac[0] === obj && ((!c.sacrifice.types && !c.sacrifice.sub) || /\bsacrifice this\b/i.test(a.text || '')) };
   }
   activate(obj, rec, info) {
+    this.exercise(obj.def);
     const a = rec.a, c = a.cost || {};
     obj.used['a' + rec.idx] = this.turnKey;
     const nk = 'n' + rec.idx + ':' + this.turnKey; obj.used[nk] = (obj.used[nk] || 0) + 1;
@@ -1562,6 +1586,7 @@ class Game {
     return fodder;
   }
   activateLoyalty(obj, rec) {
+    this.exercise(obj.def);
     obj.used = obj.used || {}; if (obj.used.pw === this.turnKey) obj.used.pw2 = this.turnKey; obj.used.pw = this.turnKey; this.loyaltyKey = this.turnKey;
     const c = obj.counters = obj.counters || {};
     c.loyalty = (c.loyalty || 0) + rec.loyalty;

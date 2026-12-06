@@ -231,6 +231,7 @@ function simulatePod(fixtures, options) {
   const decks = fixtures.map(fx => ({ name: fx.name, commander: fx.commander, wins: 0, games: 0, bySeat: Array.from({ length: n }, () => ({ games: 0, wins: 0 })), winTurns: [], outFirst: 0, outTurns: [], comboGames: 0, skips: new Map() }));
   const loaded = fixtures.map(fx => { const pl = o.usePlan === false ? { links: null } : planLinks(fx); return { deck: loadDeck(fx), plan: pl.links, combos: pl.combos, name: fx.commander || fx.name }; });
   let draws = 0; const lengths = [];
+  const unread = new Map(), exercised = new Map();      // what the engine did not read, and which cards had the chance to run
   for (let gi = 0; gi < o.games; gi++) {
     const rng = mulberry32(o.seed * 100003 + gi);
     // Rotate the seating, and shuffle who sits next to whom every n games.
@@ -247,12 +248,16 @@ function simulatePod(fixtures, options) {
       const d = decks[order[seat]];
       if (x.combosOut && x.combosOut.size) d.comboGames++;
       for (const [name, reasons] of x.skips) { let s = d.skips.get(name); if (!s) d.skips.set(name, s = { games: 0, reasons: new Set() }); s.games++; for (const r of reasons) if (s.reasons.size < 3) s.reasons.add(r); }
+      const u = x.unread();
+      for (const r of u.rows) { const k = r.name + '\u0001' + r.reason; const a = unread.get(k); if (a) { a.count += r.count; a.games++; if (!a.oracle_id) a.oracle_id = r.oracle_id; } else unread.set(k, Object.assign({}, r, { games: 1 })); }
+      for (const e of u.exercised) { const a = exercised.get(e.name); if (a) a.games++; else exercised.set(e.name, { name: e.name, oracle_id: e.oracle_id, games: 1 }); }
     });
     lengths.push(t.round);
   }
   const med = a => (a.length ? a.slice().sort((x, y) => x - y)[a.length >> 1] : null);
   return {
     games: o.games, seed: o.seed, maxTurns: o.maxTurns, draws, medianLength: med(lengths), ms: Date.now() - t0,
+    unread: { rows: [...unread.values()], exercised: [...exercised.values()] },
     bySeat: Array.from({ length: n }, (_, s) => { const w = decks.reduce((a, d) => a + d.bySeat[s].wins, 0); return { seat: s + 1, wins: w, rate: w / o.games }; }),
     decks: decks.map(d => ({ name: d.name, commander: d.commander, games: d.games, wins: d.wins, winRate: d.wins / Math.max(1, d.games), medianWinTurn: med(d.winTurns), winTurns: d.winTurns, comboGames: d.comboGames,
       skips: [...d.skips].map(([name, s]) => ({ name, games: s.games, reasons: [...s.reasons] })), outFirst: d.outFirst / Math.max(1, d.games), bySeat: d.bySeat.map(s => ({ games: s.games, wins: s.wins, rate: s.wins / Math.max(1, s.games) })) })),

@@ -1077,7 +1077,7 @@ const OPS = {
     // "…for each other creature you control that the spell could target. Each copy targets a different one."
     let aims = [null];
     if (/for each other creature you control/i.test(at)) aims = g.bf.filter(o => o !== ctx.src && g.isCreature(o)).slice(0, MAX_SPELL_COPIES);     // each copy is its own spell on the stack: a hundred of them on a full board takes minutes and decides nothing
-    else { const n = F.quantity(g, e.n, ctx, 1); aims = Array(Math.min(n || 1, 20)).fill(null); }
+    else { const n = F.quantity(g, e.n, ctx, 1); if (n > MAX_SPELL_COPIES) g.skip(cardName(ctx), 'spell copies capped at ' + MAX_SPELL_COPIES); aims = Array(Math.min(n || 1, MAX_SPELL_COPIES)).fill(null); }
     if (!aims.length) return false;
     const origItem = T && T.stack.find(x => x.obj === orig);
     g.note(`    copy ${d.name}${aims.length > 1 ? ' ×' + aims.length : ''}`);
@@ -1111,7 +1111,7 @@ const OPS = {
   repeat_for_each(g, e, ctx) {
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null) return skip(g, ctx, 'repeat count: ' + ((e.n && e.n.formula) || e.text || ''));
-    n = Math.min(n, MAX_REPEAT);
+    if (n > MAX_REPEAT) { skip(g, ctx, 'repeat count capped at ' + MAX_REPEAT); n = MAX_REPEAT; }
     ctx.parentText = e.text || ctx.parentText;
     let did = false;
     for (let i = 0; i < n && !g.over; i++) did = run(g, e.sub || [], ctx) || did;
