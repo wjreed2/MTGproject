@@ -450,6 +450,9 @@ class Game {
     this.exercise(obj.def);
     // "As this enters, choose a color" (Flickering Ward, Caged Sun, Heraldic Banner): remembered on the permanent.
     if (obj.def._chooseColour === undefined) obj.def._chooseColour = /\bas [^.\n]*? enters(?: the battlefield)?, choose a colou?r\b/i.test(obj.def.text || '');
+    // "As this enters, choose a creature type" (Cavern of Souls, Herald's Horn, Urza's Incubator): chosen for this permanent.
+    if (obj.def._chooseType === undefined) obj.def._chooseType = /\bas [^.\n]*? enters(?: the battlefield)?, choose a creature type\b/i.test(obj.def.text || '');
+    if (obj.def._chooseType) { obj.chosenType = this.pilot.chooseCreatureType ? this.pilot.chooseCreatureType(this, obj) : this.chosenType; if (obj.chosenType) this.note(`    ${obj.def.name}: chooses ${obj.chosenType}`); }
     if (obj.def._chooseColour) { obj.chosenColor = this.pilot.chooseColor ? this.pilot.chooseColor(this, obj) : (this.identity[0] || null); if (obj.chosenColor) this.note(`    ${obj.def.name}: chooses ${obj.chosenColor}`); }
     if (obj.def.entersPrepared) obj.prepared = true;
     // "You may have this enter as a copy of a creature you control": it is that card while it stays.
@@ -509,7 +512,7 @@ class Game {
       if (mate) { obj.pairedWith = mate; mate.pairedWith = obj; this.dirty(); this.note(`    ${d.name} is paired with ${mate.def.name}`); }
     }
     this.audit(obj);
-    if (this.bf.length > MAX_PERMANENTS) this.skip(d.name, 'permanent cap reached');
+    if (this.bf.length > MAX_PERMANENTS && !(this.capped && this.capped.has('(bf)'))) { (this.capped = this.capped || new Set()).add('(bf)'); this.skip(d.name, 'permanent cap reached'); }
     this.emit('etb', { obj, from: opts.from });
     if (d.subtypes.includes('Saga')) this._lore(obj);
     if (d.isLand || (d.isCreature && !obj.isToken && this.isLandObj(obj))) this.emit('landfall', { obj });
@@ -544,6 +547,11 @@ class Game {
       if (m) { const n = { two: 2, three: 3, four: 4 }[m[1]]; if (this.bf.filter(o => o !== obj && o.def.isLand).length >= n) return true; continue; }
       m = /unless you control (two|three) or fewer other lands/.exec(t);
       if (m) { const n = { two: 2, three: 3 }[m[1]]; if (this.bf.filter(o => o !== obj && o.def.isLand).length <= n) continue; return true; }
+      // "You may have this land enter tapped. If you do, …" (Mariposa Military Base): untapped, without the bonus.
+      if (/^you may have (this|it|~)[a-z ]* enter tapped\b/.test(t.trim())) continue;
+      // Any other "unless <condition>": the condition reader decides; unreadable falls back to tapped.
+      m = /\bunless (.+?)\.?$/.exec(t.split('\n')[0]);
+      if (m) { const r = F.condition(this, { text: 'if ' + m[1] }, { src: obj }); if (r === true) continue; if (r === false) return true; }
       if (/unless|you may|if /.test(t)) { if (!dry) this.skip(obj.def.name, 'conditional enters-tapped (assumed tapped): ' + text.slice(0, 70)); return true; }
       return true;
     }
@@ -604,11 +612,13 @@ class Game {
   sacrifice(obj) { if (obj.zone !== 'battlefield') return false; if (!this.sacTurn || this.sacTurn.key !== this.turnKey) this.sacTurn = { key: this.turnKey, words: new Set() }; for (const w of obj.def.subLc.concat([...obj.def.types])) this.sacTurn.words.add(w); this.note(`sacrifice ${obj.def.name}`); this.move(obj, 'graveyard'); this.emit('sacrifice', { obj }); return true; }
   destroy(obj) { if (obj.zone !== 'battlefield' || this.hasKw(obj, 'indestructible')) return false; this.move(obj, 'graveyard'); return true; }
   createToken(def, opts) {
-    if (this.bf.length >= MAX_PERMANENTS) { this.skip(def.name, 'permanent cap reached (token not made)'); return null; }
+    // Caps, recorded once a game: past them no more tokens are made (the board already decides the game).
+    const capped = why => { this.capped = this.capped || new Set(); if (!this.capped.has(def.name + why)) { this.capped.add(def.name + why); this.skip(def.name, why); this.note(`    (${def.name}: ${why})`); } return null; };
+    if (this.bf.length >= MAX_PERMANENTS) return capped('permanent cap reached (token not made)');
     // Token copies that trigger themselves double every time (Scute Swarm): a few dozen already decide the game.
     if (def.triggers && def.triggers.length && !def.isToken) {
       let same = 0; for (const x of this.bf) if (x.isToken && x.def === def) same++;
-      if (same >= MAX_TRIGGERING_COPIES) { this.skip(def.name, 'token copies with triggers capped at ' + MAX_TRIGGERING_COPIES); return null; }
+      if (same >= MAX_TRIGGERING_COPIES) return capped('token copies with triggers capped at ' + MAX_TRIGGERING_COPIES);
     }
     const o = this.newObj(def, 'gone'); o.isToken = true;
     this.you.battlefield.push(o); o.zone = 'battlefield'; this.dirty();
@@ -1372,7 +1382,7 @@ class Game {
     const spent = info.cost.generic + info.cost.pips.length;
     // Which permanents' mana paid for it ("when that mana is spent to cast…", "if mana from a Treasure was spent").
     { const byId = new Map(this.sources().map(s => [s.id, s.obj])); obj.paidWith = info.plan.tap.map(id => byId.get(id)).filter(Boolean); }
-    obj.castFrom = castFrom;
+    obj.castFrom = castFrom; obj.castMode = info.mode || 'hand';
     this.exercise(d);
     if (info.mode === 'mutate') { obj.mutateOnto = this.mutateHost(obj); if (obj.mutateOnto) this.note(`    mutating onto ${obj.mutateOnto.def.name}`); }
     this.pay(info.plan);

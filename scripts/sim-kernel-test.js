@@ -1868,5 +1868,25 @@ console.log('prowl');
   check('…not a spell that shares no creature type', !g.castable(e, 'prowl'));
 }
 
+console.log('choose a creature type, per permanent');
+{
+  const gob = card('Test Goblin', { mana_cost: '{R}', types: T(['Creature'], ['Goblin']), colors: ['R'], pt: { power: '1', toughness: '1' } }, { qty: 6 });
+  const elf = card('Test Elf', { mana_cost: '{G}', types: T(['Creature'], ['Elf']), colors: ['G'], pt: { power: '1', toughness: '1' } }, { qty: 2 });
+  const horn = card('Test Horn', { mana_cost: '{3}', types: T(['Artifact']), abilities: [{ kind: 'static', applies_to: { types: ['creature'], controller: 'you', text: 'of the chosen type' }, effects: [{ op: 'pump', pump: { p: 1, t: 1 } }], text: 'Creatures you control of the chosen type get +1/+1.' }] }, { row: { oracle_text: 'As this artifact enters, choose a creature type.\nCreatures you control of the chosen type get +1/+1.' } });
+  const { g, put } = table(Object.assign({}, synth, { cards: synth.cards.concat([gob, elf, horn]) }));
+  const e = put('Test Elf'), gb = put('Test Goblin');
+  const h = put('Test Horn');
+  check('the creature type chosen is the one most of the deck\'s creatures share', h.chosenType === 'goblin', h.chosenType);
+  check('…and "of the chosen type" reads that permanent\'s choice', g.chars(gb).power === 2 && g.chars(e).power === 1, [g.chars(gb).power, g.chars(e).power]);
+}
+
+console.log('conditional enters-tapped');
+{
+  const base = card('Test Base', { types: T(['Land']), abilities: [{ kind: 'replacement', replaces: { event: 'etb', scope: { or_self: true } }, effects: [{ op: 'put_counter', counter_kind: 'rad', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }], text: 'You may have this land enter tapped. If you do, you get two rad counters.' }] });
+  const { g, put } = table(Object.assign({}, synth, { cards: synth.cards.concat([base]) }));
+  const b = put('Test Base');
+  check('"you may have this land enter tapped": it enters untapped (no bonus)', !b.tapped, b.tapped);
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -74,7 +74,7 @@ function interpretText(text) {
   eat(/\b(shares?|sharing) (a|at least one) creature type with (it|that creature|your commander)\b/g, (g, o, src, ref) => {
     const r = /commander/.test(key) ? g.commander : (ref || src);
     return !!r && r.def.subLc.some(s => o.def.subLc.includes(s)); });
-  eat(/\bof the chosen type\b|\bchosen type\b/g, (g, o) => !!g.chosenType && o.def.subLc.includes(g.chosenType));
+  eat(/\bof the chosen type\b|\bchosen type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !!t && o.def.subLc.includes(t); });
   eat(/\bof the chosen colou?r\b|\bchosen colou?r\b/g, (g, o, src) => (src && src.chosenColor ? o.def.colors.includes(src.chosenColor) : o.def.colors.some(c => g.identity.includes(c))));
   const kw = /\bwith (flying|haste|trample|menace|reach|vigilance|defender|lifelink|deathtouch|first strike|double strike|flash|infect)\b/g;
   let m;
@@ -455,6 +455,9 @@ function condition(g, cond, ctx) {
     const last0 = (ctx && ctx.last && ctx.last[0]) || null;
     if (/^if you'?ve completed a dungeon$/.test(t)) return (g.dungeonsDone || 0) > 0;
     if (/^the first card you foretell each turn$/.test(t)) return g.foretellKey !== g.turnKey;
+    // Madness: "if it has madness" (Anje), "if this spell's / its madness cost was paid".
+    if (/^if it has madness$/.test(t)) { const o = about0; return !!(o && o.def.alternative.some(a => a.name === 'madness')); }
+    if (/^if (this spell'?s|its) madness cost was paid$/.test(t)) { const o = (ctx && ctx.src) || about0; return !!(o && o.castMode === 'madness'); }
     if (/^one or more cards are put into exile from your hand\b/.test(t)) return true;   // read by the trigger's alias (exiled_from_hand)
     if (/^if the gift was promised$|^for each target beyond the first$/.test(t)) return false;   // costs and side games nobody here pays or plays
     if (/^if both targets are still legal as this ability resolves$/.test(t)) return true;

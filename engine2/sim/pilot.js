@@ -1294,6 +1294,21 @@ function makePilot(options) {
       }
       return best;
     },
+    /**
+     * "Choose a creature type": the type most of our creatures still to come (library, hand) and on the
+     * battlefield share, the commander's counting double — usually the deck's tribe.
+     */
+    chooseCreatureType(g, obj) {
+      const n = new Map();
+      const add = (o, w) => { if (o.def.isCreature) for (const s of o.def.subLc) n.set(s, (n.get(s) || 0) + w); };
+      for (const o of g.you.library) add(o, 1);
+      for (const o of g.you.hand) add(o, 1.5);
+      for (const o of g.bf) add(o, 1);
+      for (const o of g.you.command) add(o, 3);
+      let best = g.chosenType, bv = best ? (n.get(best) || 0) : -1;
+      for (const [s, v] of n) if (v > bv) { bv = v; best = s; }
+      return best;
+    },
     chooseColor(g, obj) {
       const n = { W: 0, U: 0, B: 0, R: 0, G: 0 };
       if (/protection from the chosen colou?r/i.test(obj.def.text || '')) {
