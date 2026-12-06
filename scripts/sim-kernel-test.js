@@ -1948,5 +1948,36 @@ console.log('graveyard to library, mutate counts');
   check('"the number of times this creature has mutated" counts the merged cards', Fm.quantity(g, { kind: 'variable', formula: 'the number of times this creature has mutated' }, { src: { merged: [1, 2] } }, null) === 2);
 }
 
+console.log('behold, blight');
+{
+  const { Table } = require('../engine2/sim/table');
+  const E = require('../engine2/sim/effects');
+  const champ = card('Test Champions', { mana_cost: '{3}{G}', types: T(['Creature'], ['Elf', 'Warrior']), colors: ['G'], pt: { power: '6', toughness: '6' }, keywords: [{ name: 'Behold', param: null }],
+    costs: { additional: [{ kind: 'other', text: 'As an additional cost to cast this spell, behold an Elf and exile it.' }], alternative: [] },
+    abilities: [{ kind: 'triggered', trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'bounce', zone_from: 'exile', zone_to: 'hand', target: { who: 'owner', object: { zone: 'exile' }, n_targets: 1 }, text: "return the exiled card to its owner's hand" }], text: "When this creature leaves the battlefield, return the exiled card to its owner's hand." }] });
+  const elf = card('Test Elf', { mana_cost: '{G}', types: T(['Creature'], ['Elf']), colors: ['G'], pt: { power: '1', toughness: '1' } }, { qty: 2 });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([champ, elf, card('Forest', { types: T(['Land'], ['Forest'], ['Basic']) }, { qty: 6 })]) });
+  const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g, h] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = g;
+  const put = (gg, name, zone) => { const o = gg.you.library.find(x => x.def.name === name); gg.move(o, zone || 'battlefield'); o.sick = false; gg.flush(); return o; };
+  for (let i = 0; i < 4; i++) put(g, 'Forest');
+  const c = put(g, 'Test Champions', 'hand');
+  check('behold: no Elf to behold, no cast', !g.castable(c, 'hand'));
+  const e1 = put(g, 'Test Elf', 'hand');
+  const info = g.castable(c, 'hand');
+  check('…an Elf card in hand: castable', !!info);
+  g.cast(c, info); g.flush(); while (t.stack.length) { t.stack.pop().resolve(); g.flush(); }
+  check('…the beheld Elf is exiled with it', e1.zone === 'exile' && c.beheld === e1, [e1.zone]);
+  g.destroy(c); g.flush(); while (t.stack.length) { t.stack.pop().resolve(); g.flush(); }
+  check('…and returns to hand when it leaves', e1.zone === 'hand', e1.zone);
+  const victim = put(h, 'Test Elf');
+  E.run(g, [{ op: 'put_counter', counter_kind: '-1/-1', n: { kind: 'fixed', value: 1 }, target: { who: 'each_opponent' }, text: 'each opponent blights 1' }], { src: c, trigger: true }); h.flush();
+  const bl = h.bf.filter(o => h.isCreature(o) && (o.counters || {})['-1/-1'] === 1).length + h.you.graveyard.filter(o => o.def.isCreature).length;
+  check('"each opponent blights 1": a -1/-1 counter on one of their creatures', bl === 1, bl);
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

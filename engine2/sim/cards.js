@@ -21,7 +21,7 @@ const KEYWORDS_MOOT = new Set(['trample', 'menace', 'reach', 'first strike', 'de
   'protection', 'fear', 'intimidate', 'skulk', 'shadow', 'horsemanship', 'flanking', 'unblockable', 'goad',
   'islandwalk', 'mountainwalk', 'swampwalk', 'forestwalk', 'plainswalk', 'landwalk', 'regenerate', 'enchant',
   'scry', 'surveil', 'treasure', 'food', 'clue', 'mill', 'fight', 'kicker', 'multikicker', 'overload', 'foretell',
-  'banding', 'bushido', 'rampage', 'provoke', 'partner', "doctor's companion", 'prowl', 'eminence', 'changeling', 'devoid', 'manifest', 'investigate',
+  'banding', 'bushido', 'rampage', 'provoke', 'partner', "doctor's companion", 'prowl', 'behold', 'blight', 'eminence', 'changeling', 'devoid', 'manifest', 'investigate',
   'explore', 'proliferate', 'transform', 'daybound', 'nightbound', 'landfall', 'magecraft', 'raid', 'morbid',
   'threshold', 'delirium', 'metalcraft', 'constellation', 'heroic', 'battalion', 'pack tactics', 'exert', 'mentor',
   'max speed', 'start your engines!', 'choose a background', 'friends forever', 'lieutenant', 'revolt', 'ferocious',

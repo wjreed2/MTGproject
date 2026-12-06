@@ -1031,6 +1031,14 @@ class Game {
     }
     return null;
   }
+  /** Behold: from hand the least useful matching card; on the battlefield (when it must be exiled) only a token or a spare one. */
+  beholdPick(bc, obj) {
+    const is = o => o !== obj && (o.def.subLc.includes(bc.sub) || o.def.types.has(bc.sub));
+    const hand = this.you.hand.filter(is);
+    if (hand.length) return this.pilot.chooseDiscard(this, 1, obj, { only: is })[0] || hand[0];
+    const bf = this.bf.filter(o => is(o) && !o.isCommander && (!bc.exile || o.isToken || o.def.mv <= 2)).sort((a, b) => (a.isToken ? 0 : 1) - (b.isToken ? 0 : 1) || a.def.mv - b.def.mv);
+    return bf[0] || null;
+  }
   // Rad counters, at the beginning of the precombat main phase: mill that many; for each nonland card milled,
   // lose 1 life and a rad counter.
   radStep() {
@@ -1294,6 +1302,7 @@ class Game {
         const rc = revealCost(ac);
         if (!this.you.hand.some(o => o !== obj && rc.ok(o))) { if (rc.orPay == null) return null; cost.generic += rc.orPay; }
       }
+      else if (beholdCost(ac)) { if (!this.beholdPick(beholdCost(ac), obj)) return null; }       // "behold an Elf [and exile it]"
       else { this.skip(d.name, 'additional cost not modelled (never cast): ' + (ac.text || ac.kind)); return null; }
     }
     // Buyback: pay it when the spare mana allows, and the spell returns to hand as it resolves.
@@ -1422,6 +1431,10 @@ class Game {
       else if (revealCost(ac)) {
         const rc = revealCost(ac), shown = this.you.hand.filter(o => o !== obj && rc.ok(o)).sort((a, b) => (b.def.basePower || 0) - (a.def.basePower || 0))[0];
         if (shown) { obj.revealed = shown; this.note(`    reveals ${shown.def.name}`); }
+      }
+      else if (beholdCost(ac)) {
+        const bc = beholdCost(ac), pick = this.beholdPick(bc, obj);
+        if (pick) { this.note(`    beholds ${pick.def.name}${bc.exile ? ' and exiles it' : ''}`); if (bc.exile) { this.move(pick, 'exile'); obj.beheld = pick; } else obj.revealed = pick; }
       }
     }
     obj.spreePicks = info.spree ? info.spree.picks : null;
@@ -2392,6 +2405,12 @@ const monolith = d => (d._monolith == null ? (d._monolith = /once each turn, you
 const oathOfTeferi = d => (d._oath == null ? (d._oath = /activate the loyalty abilities of planeswalkers you control twice each turn/i.test(d.text || '')) : d._oath);
 // "reveal a colorless creature card from your hand", "reveal a Dinosaur card from your hand or pay {1}".
 const COLOUR_WORD = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+// "Behold a/an <type> [and exile it]": choose a <type> you control or reveal a <type> card from your hand.
+function beholdCost(ac) {
+  if (ac._behold !== undefined) return ac._behold;
+  const m = /^(?:as an additional cost to cast this spell, )?behold (?:a|an) ([a-z]+)( and exile it)?\.?$/i.exec(String(ac.text || '').trim());
+  return (ac._behold = m ? { sub: m[1].toLowerCase(), exile: !!m[2] } : null);
+}
 function revealCost(ac) {
   if (ac._reveal !== undefined) return ac._reveal;
   const m = /^(?:as an additional cost to cast this spell, )?reveal (?:a|an) ([a-z ]+?) card from your hand(?: or pay \{(\d+)\})?\.?$/i.exec(String(ac.text || '').trim());

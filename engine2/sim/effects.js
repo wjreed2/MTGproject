@@ -341,7 +341,16 @@ const OPS = {
 
   // ── removal family: only your own board exists ────────────────────────────
   destroy(g, e, ctx) { return removal(g, e, ctx, (o, h) => (h || g).destroy(o)); },
-  bounce(g, e, ctx) { return removal(g, e, ctx, (o, h) => (h || g).move(o, o.isCommander && h && h !== g ? 'command' : 'hand')); },
+  bounce(g, e, ctx) {
+    // "Return the exiled card to its owner's hand" (Champions of the Perfect): the card it beheld and exiled.
+    if (e.zone_from === 'exile' && /\bthe exiled card\b/i.test(e.text || '') && ctx.src && ctx.src.beheld) {
+      if (ctx.announcing) return false;
+      const o = ctx.src.beheld; ctx.src.beheld = null;
+      if (o.zone !== 'exile') return false;
+      g.move(o, 'hand'); g.note(`    ${o.def.name} returns to hand`); return true;
+    }
+    return removal(g, e, ctx, (o, h) => (h || g).move(o, o.isCommander && h && h !== g ? 'command' : 'hand'));
+  },
   exile(g, e, ctx) {
     // "Exile it at the beginning of the next end step" (Whip of Erebos): the thing this ability just brought back.
     if (/^exile (it|them|that creature) at the beginning of the next end step/i.test(e.text || '')) {
@@ -819,6 +828,20 @@ const OPS = {
     if (n == null && e.n && e.n.kind === 'x' && !e.n.formula) n = 0;       // "enters with X counters" when it was not cast: X is 0
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
     // Counters a player gets (experience, energy): kept on the player.
+    // Blight N: that player puts N -1/-1 counters on a creature they control ("each opponent blights 1", High Perfect Morcant).
+    if (kind === '-1/-1' && /\bblights? (\d+|x)\b/i.test(e.text || '') && !(e.target && e.target.object)) {
+      if (ctx.announcing) return false;
+      const who = (e.target && e.target.who) || 'you';
+      const games = who === 'you' ? [g] : who === 'each_player' || who === 'all' ? [g].concat(g.livingOpps().map(p => p.game)) : oppsFor(g, side(e, ctx, 'opp1')).map(p => p.game);
+      let any = false;
+      for (const h of games) {
+        if (!h) continue;
+        const cs = h.bf.filter(o => h.isCreature(o));
+        const pick = cs.length ? h.pilot.chooseSacrifice(h, cs, 1)[0] : null;
+        if (pick) { h.addCounter(pick, '-1/-1', n); h.note(`    ${pick.def.name} gets ${n} -1/-1 counter${n > 1 ? 's' : ''} (blight)`); h.sba(); any = true; }
+      }
+      return any;
+    }
     // Rad counters go to whichever players the effect names (each player, each opponent, a target player).
     if (/^rad$/i.test(kind) && !(e.target && e.target.object) && g.table) {
       if (ctx.announcing) return false;
