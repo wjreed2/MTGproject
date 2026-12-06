@@ -1455,6 +1455,16 @@ function run(g, list, ctx) {
       } else ctx.prevDid = false;
       continue;
     }
+    // "Exile target creature if its power is less than or equal to the revealed card's power" (Titan's Presence):
+    // the revealed card (an additional cost) caps which creature is worth targeting.
+    if (e.condition && e.target && e.target.object && /^if its (power|toughness) is less than or equal to the revealed card'?s \1$/i.test(String(e.condition.text || '').trim())) {
+      const rv = ctx.src && ctx.src.revealed, pt = /toughness/i.test(e.condition.text) ? 'toughness' : 'power';
+      if (!rv) { ctx.prevDid = false; continue; }
+      const cap = Math.max(0, pt === 'power' ? (rv.def.basePower || 0) : (rv.def.baseToughness || 0));
+      const capped = Object.assign({}, e, { condition: null, target: Object.assign({}, e.target, { object: Object.assign({}, e.target.object, { [pt + '_cmp']: { op: '<=', n: cap } }) }) });
+      const did = run(g, [capped], ctx); any = any || did; ctx.prevDid = did;
+      continue;
+    }
     if (e.condition && !tax && !unlessDone) {
       // "Otherwise" is the other arm of the condition just before it.
       const otherwise = /^otherwise\b/i.test(String(e.condition.text || '').trim());

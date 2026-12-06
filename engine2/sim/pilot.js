@@ -1198,6 +1198,8 @@ function makePilot(options) {
       return cands.slice().sort((a, b) => score(b) - score(a)).slice(0, n);
     },
     chooseModes(g, e, ctx) {
+      // Spree: the modes were chosen, and paid for, as the spell was cast.
+      if (ctx && ctx.src && ctx.src.spreePicks && ctx.src.def.keywords.has('spree')) return ctx.src.spreePicks;
       // A Treasure is mana and fixing; a Food is 3 life for {2}: between otherwise equal modes take the Treasure,
       // unless the deck is one that eats (a permanent out that cares about Food).
       const foodDeck = g.bf.some(o => /\bfood\b/i.test(o.def.text || '') && !/create a food token\.?$/i.test((o.def.text || '').trim()) && o.def.name !== (ctx.src && ctx.src.def.name));
@@ -1205,6 +1207,24 @@ function makePilot(options) {
       const opts = e.modes.options.map((o, i) => ({ i, v: effects.estimate(g, o, ctx) + tie(o) })).sort((a, b) => b.v - a.v);
       const picks = opts.filter(o => o.v > 0).slice(0, Math.max(1, e.modes.choose || 1));
       return (picks.length ? picks : opts.slice(0, 1)).map(o => o.i);
+    },
+    /** Spree: the modes worth their extra cost ("+ {1} —"), best first, as far as the spare mana goes. */
+    chooseSpree(g, obj, e, spare) {
+      const { parseCost } = require('./mana');
+      const opts = e.modes.options.map((o, i) => {
+        const m = /^\+\s*((?:\{[^}]+\})+)\s*[—-]/.exec(String((o[0] && o[0].text) || '').trim());
+        const c = m ? parseCost(m[1]) : null;
+        return { i, c, v: c ? effects.estimate(g, o, { src: obj, spell: true }) : -Infinity };
+      });
+      if (opts.some(o => !o.c)) { g.skip(obj.def.name, 'spree mode cost unreadable (never cast)'); return null; }
+      const picks = [], cost = { generic: 0, pips: [] };
+      let left = spare;
+      for (const o of opts.filter(o => o.v > 0.5).sort((a, b) => b.v - a.v)) {
+        const n = o.c.generic + o.c.pips.length;
+        if (n > left) continue;
+        left -= n; picks.push(o.i); cost.generic += o.c.generic; cost.pips.push(...o.c.pips);
+      }
+      return { picks: picks.sort((a, b) => a - b), cost };
     },
     chooseAuraHost(g, aura) {
       // A removal Aura (Pacifism, Darksteel Mutation…): the most dangerous creature an opponent controls.

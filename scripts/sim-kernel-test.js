@@ -1359,5 +1359,73 @@ console.log('keyword mechanics closed in the tenth round');
   check('an emblem goes to the player, not onto the battlefield', g.bf.length === before && (g.emblems || []).length === 1, [g.bf.length - before, (g.emblems || []).length]);
 }
 
+console.log('additional costs, spree, speed, mana abilities with extra costs');
+{
+  const kw = (name, param) => ({ name, param: param == null ? null : String(param) });
+  const destroyArt = { op: 'destroy', target: { who: 'any', object: { types: ['artifact'] }, n_targets: 1 }, text: '+ {1} — Destroy target artifact.' };
+  const drawOne = { op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: '+ {2} — Draw a card.' };
+  const raid = card('Test Raid', { mana_cost: '{W}', types: T(['Sorcery']), colors: ['W'], keywords: [kw('Spree')], costs: { additional: [{ kind: 'other', text: 'Spree (Choose one or more additional costs.)' }], alternative: [] },
+    abilities: [{ kind: 'static', effects: [{ op: 'modal', modes: { choose: 2, options: [[destroyArt], [drawOne]] } }], text: 'Spree' }] });
+  const migrate = card('Test Migration', { mana_cost: '{1}{G}', types: T(['Sorcery']), colors: ['G'], costs: { additional: [{ kind: 'other', text: 'reveal a Dinosaur card from your hand or pay {1}' }], alternative: [] },
+    abilities: [{ kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Draw a card.' }] });
+  const dino = card('Test Dino', { mana_cost: '{5}{G}', types: T(['Creature'], ['Dinosaur']), colors: ['G'], pt: { power: '6', toughness: '6' } });
+  const blood = card('Test Blood', { mana_cost: '{1}{B}', types: T(['Sorcery']), colors: ['B'], costs: { additional: [{ kind: 'tap_untapped', n: 1, what: { types: ['creature'], sub: ['Vampire'], controller: 'you', tapped: false }, text: 'tap an untapped Vampire you control' }], alternative: [] },
+    abilities: [{ kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Draw a card.' }] });
+  const vamp = card('Test Vampire', { mana_cost: '{B}', types: T(['Creature'], ['Vampire']), colors: ['B'], pt: { power: '1', toughness: '1' } });
+  const kin = card('Test Steam-Kin', { mana_cost: '{1}{R}', types: T(['Creature'], ['Elemental']), colors: ['R'], pt: { power: '1', toughness: '1' }, abilities: [
+    { kind: 'mana', cost: { remove_counter: 'three +1/+1 counters' }, effects: [{ op: 'add_mana', mana: '{R}{R}{R}' }], text: 'Remove three +1/+1 counters from this creature: Add {R}{R}{R}.' }] });
+  const sentinel = card('Test Sentinel', { mana_cost: '{G}', types: T(['Creature'], ['Elf']), colors: ['G'], pt: { power: '1', toughness: '2' }, abilities: [
+    { kind: 'mana', cost: { tap: true, other: 'Tap an untapped creature you control' }, effects: [{ op: 'add_mana', mana: 'one mana of any color' }], text: '{T}, Tap an untapped creature you control: Add one mana of any color.' }] });
+  const racer = card('Test Racer', { mana_cost: '{2}{R}', types: T(['Creature'], ['Goblin']), colors: ['R'], pt: { power: '2', toughness: '2' }, keywords: [kw('Start your engines!'), kw('Max speed')], abilities: [
+    { kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'R', n: { kind: 'fixed', value: 3 }, condition: { text: 'Max speed' } }], text: 'Max speed — {T}: Add {R}{R}{R}.' }] });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([raid, migrate, dino, blood, vamp, kin, sentinel, racer, card('Test Ox', { mana_cost: '{G}', types: T(['Creature'], ['Ox']), pt: { power: '1', toughness: '1' } }),
+    card('Test Relic', { mana_cost: '{3}', types: T(['Artifact']) }),
+    Object.assign(card('Test Prism', { types: T(['Land']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'one mana of any color' }], text: '{T}: Add one mana of any color.' }] }), { qty: 4 })]) });
+  const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const { Table } = require('../engine2/sim/table');
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g, h] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  const put = (gg, name, zone) => { const o = gg.you.library.find(x => x.def.name === name); gg.move(o, zone || 'battlefield'); o.sick = false; gg.flush(); return o; };
+  const untapAll = () => { for (const o of g.bf) o.tapped = false; g.dirty(); };
+  put(g, 'Test Prism'); put(g, 'Test Prism'); put(g, 'Test Prism');
+  put(h, 'Test Relic');
+  const r = put(g, 'Test Raid', 'hand');
+  const ri = g.castable(r, 'hand');
+  check('spree: with {W}+2 spare it buys the mode worth paying for', !!ri && ri.spree && ri.spree.picks.length >= 1 && ri.cost.generic >= 1, ri && ri.spree);
+  const mig = put(g, 'Test Migration', 'hand');
+  const mi = g.castable(mig, 'hand');
+  check('reveal a Dinosaur or pay {1}: with no Dinosaur in hand it costs {1} more', !!mi && mi.cost.generic === 2, mi && mi.cost);
+  put(g, 'Test Dino', 'hand');
+  const mi2 = g.castable(mig, 'hand');
+  check('…and its printed cost with one to reveal', !!mi2 && mi2.cost.generic === 1, mi2 && mi2.cost);
+  const bl = put(g, 'Test Blood', 'hand');
+  check('tap an untapped Vampire: not castable without one', g.castable(bl, 'hand') === null);
+  const v = put(g, 'Test Vampire');
+  const bi = g.castable(bl, 'hand');
+  check('…castable with one', !!bi);
+  if (bi) { g.cast(bl, bi); g.flush(); check('…and the Vampire is tapped to cast it', v.tapped === true); }
+  untapAll();
+  const k = put(g, 'Test Steam-Kin');
+  const before = g.available();
+  k.counters = { '+1/+1': 3 }; g.dirty();
+  check('remove three +1/+1 counters: {R}{R}{R} counts as mana', g.available() === before + 3, [before, g.available()]);
+  const sen = put(g, 'Test Sentinel');
+  const ox = put(g, 'Test Ox');
+  check('a mana ability that taps another untapped creature is used', g.sources().some(s => s.obj === sen));
+  const plan7 = g.planPay(parseCost('{7}'), null);
+  g.pay(plan7);
+  check('paying with them removes the counters and taps the helper', (k.counters['+1/+1'] || 0) === 0 && (ox.tapped || v.tapped) && sen.tapped && !k.tapped, [JSON.stringify(k.counters), ox.tapped, v.tapped, k.tapped]);
+  // Speed: starts at 1, rises once a turn when an opponent loses life on your turn, max 4.
+  untapAll();
+  const rc = put(g, 'Test Racer');
+  check('start your engines! sets speed 1', g.speed === 1);
+  t.active = g;
+  for (let i = 2; i <= 6; i++) { g.turnKey = 'y' + i; g.damageOpp(g.opps[0], 1, { damage: true, src: rc }); g.damageOpp(g.opps[0], 1, { damage: true, src: rc }); }
+  check('speed rises once a turn and stops at 4', g.speed === 4, g.speed);
+  g.dirty();
+  check('a max speed mana ability works at speed 4', g.sources().some(s => s.obj === rc && s.units.length === 3), g.sources().filter(s => s.obj === rc).map(s => s.units));
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

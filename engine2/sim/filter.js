@@ -609,6 +609,7 @@ function condition(g, cond, ctx) {
     if (/^if it'?s your main phase$/.test(t)) return g.phase === 'main1' || g.phase === 'main2';
     if (/^if it'?s the first combat phase of the turn$/.test(t)) return !!g.combat && g.combat.index === 0;
     if (/^if an opponent lost life this turn$/.test(t)) return (g.oppLossTurn || 0) > 0;
+    if (/^max speed$/.test(t)) return (g.speed || 0) >= 4;
     hm = /^if a player lost (\d+) or more life this turn$/.exec(t);
     if (hm) return g.opps.some(o => (o.lostKey === g.turnKey ? o.lostTurn : 0) >= +hm[1]);
     if (/^(activate only )?if you have no cards in hand\.?$/.test(t)) return g.you.hand.length === 0;
