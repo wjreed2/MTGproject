@@ -491,8 +491,16 @@ function makePilot(options) {
   const wantsHost = d => { const en = d.keywords.get('enchant') || ''; return /creature/i.test(en) && !/card in a graveyard/i.test(en) && !d.roles.has('spot_removal') && !d.roles.has('stax'); };
 
   // How much we want to keep / fetch a card (hand management, tutors, scry).
+  // The n cards we would discard (not `except`) are all worth little: madness to cast, lands we don't need.
+  function cheapDiscard(g, except, n) {
+    const hand = g.you.hand.filter(o => o !== except);
+    if (hand.length < n) return false;
+    return hand.map(o => keepValue(g, o)).sort((a, b) => a - b).slice(0, n).every(v => v <= 5);
+  }
   function keepValue(g, obj) {
     const d = obj.def;
+    // Madness: discarding it is casting it, cheaper — when the mana is there.
+    if (ex('madness') && obj.zone === 'hand' && d.alternative.some(a => a.name === 'madness') && g.castable(obj, 'madness')) return 0;
     const lands = landsInPlay(g), handLands = g.you.hand.filter(o => o.def.isLand && o !== obj).length;
     if (d.isLand) return lands + handLands < 5 ? 70 : lands + handLands < 8 ? 20 : 3;
     if (held(g, obj)) return 35;                                // a response: worth keeping though never cast in a main phase
@@ -716,7 +724,9 @@ function makePilot(options) {
         if (c.sacrifice && !fetch && !rampSac && !answerSac) continue;
         // Not when drawing or milling yourself would run the library out.
         if (effs.some(e => e.op === 'draw' || (e.op === 'mill' && e.target && e.target.who !== 'target_player' && e.target.who !== 'each_opponent' && e.target.who !== 'target_opponent')) && (g.you.library.length <= 20 || wouldDeck(g, 2))) continue;
-        if (c.discard || (c.life && !(fetch && c.life <= 2 && g.you.life > 10))) continue;
+        // A discard cost (Anje, rummaging): only with cards to spare — madness cards we can then cast, extra lands.
+        if (c.discard && !(ex('loot') && typeof c.discard === 'number' && effs.some(e => e.op === 'draw') && cheapDiscard(g, obj, c.discard))) continue;
+        if (c.life && !(fetch && c.life <= 2 && g.you.life > 10)) continue;
         const isAttach = effs.some(e => e.op === 'attach');
         if (isAttach && obj.attachedTo) continue;
         if (isAttach && !g.bf.some(o => g.isCreature(o) && o !== obj)) continue;
