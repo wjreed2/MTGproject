@@ -1031,6 +1031,16 @@ class Game {
     }
     return null;
   }
+  // Rad counters, at the beginning of the precombat main phase: mill that many; for each nonland card milled,
+  // lose 1 life and a rad counter.
+  radStep() {
+    const pc = this.you.pcounters;
+    if (!pc || !(pc.rad > 0) || this.over) return;
+    const before = this.you.graveyard.length; this.mill(pc.rad);
+    const nonland = this.you.graveyard.slice(before).filter(o => !o.def.isLand).length;
+    this.note(`  rad: mill ${pc.rad}, ${nonland} nonland — lose ${nonland} life`);
+    if (nonland) { pc.rad -= nonland; this.loseLife(nonland); this.emit('rad_lost', { amount: nonland }); }
+  }
   // Life this player lost this turn (whoever's turn it is), for "if you didn't lose life this turn".
   markLoss(n) { const k = this.table ? this.table.turnId() : this.turnKey; if (this.lossKey !== k) { this.lossKey = k; this.lossTurn = 0; } this.lossTurn += n; }
   lostThisTurn() { return this.lossKey === (this.table ? this.table.turnId() : this.turnKey) ? this.lossTurn : 0; }
@@ -2141,7 +2151,9 @@ class Game {
     else { this.emit('draw_step'); this.draw(1, { drawStep: true }); }
     this.flush();
     if (this.over) return this._endTurnStats();
-    this._phase('main1'); this.emit('precombat_main'); this.flush();
+    this._phase('main1');
+    this.radStep();
+    this.emit('precombat_main'); this.flush();
     for (const o of this.bf.filter(x => x.def.subtypes.includes('Saga'))) this._lore(o);
     if (this.paradigms) for (const [name, p] of this.paradigms) {
       if (p.from === this.turnSeq || this.over) continue;

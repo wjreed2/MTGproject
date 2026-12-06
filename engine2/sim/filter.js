@@ -61,6 +61,7 @@ function interpretText(text) {
   eat(/\bmulticolou?red\b/g, (g, o) => (o.def.colors || []).length > 1);
   for (const [w, c] of [['white', 'W'], ['blue', 'U'], ['black', 'B'], ['red', 'R'], ['green', 'G']]) eat(new RegExp('\\b' + w + '\\b', 'g'), (g, o) => (o.def.colors || []).includes(c));
   eat(/\bcommanders?\b/g, (g, o) => !!o.isCommander);
+  eat(/^\s*one or more\b(?=[a-z\s-]*\bcards?\s*$)/g, null);                     // "whenever one or more nonland cards are milled": each card's event
   eat(/\bwith (a|an|one or more) ([a-z0-9+\/-]+) counters? on (it|them)\b/g, null);
   { const cm = /\bwith (?:a|an|one or more) ([a-z0-9+\/-]+) counters? on (?:it|them)\b/.exec(key); if (cm) preds.push((g, o) => ((o.counters || {})[cm[1]] || 0) > 0); }
   eat(/\bwith counters on (it|them)\b/g, (g, o) => !!o.counters && Object.values(o.counters).some(v => v > 0));
@@ -344,6 +345,8 @@ function quantity(g, n, ctx, dflt) {
   cm = /^twice x$/.exec(f.trim());
   if (cm) return ctx && ctx.x != null ? 2 * ctx.x : null;
   if (/(that card'?s|its|the revealed card'?s|the exiled card'?s) mana value/.test(f) && ctx && ctx.last && ctx.last[0]) return ctx.last[0].def.mv;
+  // "the number of nonland cards milled this way" on a mill trigger: each card is its own event.
+  if (/^(?:x is )?the number of (non-?land )?cards milled this way$/.test(f.trim()) && ctx && ctx.evt && ctx.evt.event === 'mill' && ctx.evt.obj) return /non-?land/.test(f) && ctx.evt.obj.def.isLand ? 0 : 1;
   if (/^all( of them)?$/.test(f.trim())) return Infinity;
   if (src && /(\bits|'s|this creature'?s?|~'s) power\b/.test(f) && !/greatest|total|equipped|enchanted|sacrificed|target/.test(f)) return Math.max(0, g.chars(src).power);
   if (/number of creatures you control/.test(f)) return g.bf.filter(o => o.def.isCreature).length;

@@ -801,6 +801,15 @@ const OPS = {
     if (n == null && e.n && e.n.kind === 'x' && !e.n.formula) n = 0;       // "enters with X counters" when it was not cast: X is 0
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
     // Counters a player gets (experience, energy): kept on the player.
+    // Rad counters go to whichever players the effect names (each player, each opponent, a target player).
+    if (/^rad$/i.test(kind) && !(e.target && e.target.object) && g.table) {
+      if (ctx.announcing) return false;
+      const who = (e.target && e.target.who) || 'you';
+      const games = who === 'each_player' || who === 'all' ? [g].concat(g.livingOpps().map(p => p.game)) : who === 'you' ? [g] : oppsFor(g, side(e, ctx, 'opp1')).map(p => p.game);
+      for (const h of games) if (h) { h.you.pcounters = h.you.pcounters || {}; h.you.pcounters.rad = (h.you.pcounters.rad || 0) + n; }
+      g.note(`    ${games.length > 1 ? games.length + ' players get' : (games[0] === g ? 'you get' : (games[0] ? games[0].name : '') + ' gets')} ${n} rad counter${n > 1 ? 's' : ''}`);
+      return true;
+    }
     if (/^(experience|energy|rad|ticket)$/i.test(kind) && !(e.target && e.target.object)) {
       if (ctx.announcing) return false;
       const pc = g.you.pcounters = g.you.pcounters || {};

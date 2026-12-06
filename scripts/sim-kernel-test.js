@@ -1915,5 +1915,26 @@ console.log('eleventh-round conditions: life lost this turn, cast from hand, gai
   check('Angel of Vitality: gain 3 becomes gain 4', g.you.life === l0 + 4, [l0, g.you.life]);
 }
 
+console.log('rad counters');
+{
+  const { Table } = require('../engine2/sim/table');
+  const E = require('../engine2/sim/effects');
+  const spell = card('Test Spell', { mana_cost: '{1}', types: T(['Artifact']) }, { qty: 30 });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([spell]) });
+  const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g, h] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = g;
+  E.run(g, [{ op: 'put_counter', counter_kind: 'rad', n: { kind: 'fixed', value: 2 }, target: { who: 'each_opponent' } }], { src: g.you.library[0], spell: true });
+  check('"each opponent gets two rad counters": on the opponent, not on you', (h.you.pcounters || {}).rad === 2 && !((g.you.pcounters || {}).rad), [h.you.pcounters, g.you.pcounters]);
+  h.you.library.sort((a, b) => (a.def.isLand ? 1 : 0) - (b.def.isLand ? 1 : 0));   // nonland cards on top
+  const l0 = h.you.life, gy = h.you.graveyard.length;
+  h.turnKey = 'h1'; t.active = h; h.phase = 'beginning'; h.flush();
+  // The precombat main phase start: rad mills, nonland cards cost life and a counter each.
+  const pc = h.you.pcounters; h.radStep();
+  check('rad: mill that many, lose 1 life and a counter per nonland card', h.you.graveyard.length === gy + 2 && h.you.life === l0 - 2 && pc.rad === 0, [h.you.graveyard.length - gy, l0 - h.you.life, pc.rad]);
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
