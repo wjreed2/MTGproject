@@ -362,6 +362,11 @@ class Game {
   move(obj, to, opts) {
     opts = opts || {};
     const from = obj.zone;
+    // "…until this leaves the battlefield": what it exiled comes back under its owner's control.
+    if (from === 'battlefield' && to !== 'battlefield' && obj.exileUntil) {
+      const back = obj.exileUntil; obj.exileUntil = null;
+      for (const { o, h } of back) if (o.zone === 'exile' && !h.eliminated) { h.move(o, o.def.isPermanent ? 'battlefield' : 'hand'); h.note(`    ${o.def.name} returns (${obj.def.name} left the battlefield)`); }
+    }
     // A mutated permanent is several cards: when it leaves, each goes to the same zone, and it is its own card again.
     if (from === 'battlefield' && to !== 'battlefield' && obj.merged && obj.merged.length) {
       const cards = obj.merged; obj.merged = null;

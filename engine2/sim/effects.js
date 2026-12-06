@@ -1585,6 +1585,19 @@ function runList(g, list, ctx) {
     if (g.over) break;
     if (ctx.skipNext) { ctx.skipNext = false; continue; }      // already applied as part of the effect before it
     ctx.next = list[list.indexOf(e) + 1] || null;
+    // "Exile target … until this <permanent> leaves the battlefield" (White Auracite, Phantom Steed): exiled now,
+    // back onto the battlefield under its owner's control when the source leaves (Game#move).
+    if (e.op === 'exile' && e.condition && /^until (this|~)[a-z ]* leaves the battlefield$/i.test(String(e.condition.text || '').trim()) && e.zone_from !== 'hand' && ctx.src) {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const games = g.table ? g.table.games : [g];
+      const before = games.map(h => new Set(h.you.exile));
+      const d0 = !!OPS.exile(g, Object.assign({}, e, { condition: undefined, duration: undefined }), ctx);
+      const taken = [];
+      games.forEach((h, i) => { for (const o of h.you.exile) if (!before[i].has(o) && o !== ctx.src) taken.push({ o, h }); });
+      if (taken.length && ctx.src.zone === 'battlefield') ctx.src.exileUntil = (ctx.src.exileUntil || []).concat(taken);
+      else for (const { o, h } of taken) h.move(o, 'battlefield');          // the source already left: back at once
+      ctx.prevDid = d0; any = any || d0; continue;
+    }
     // "…create a 1/1 Insect. If you control six or more lands, create a copy instead": the second replaces the first.
     { const nx = ctx.next; if (nx && nx.condition && /\binstead\b/i.test((nx.text || '') + ' ' + (nx.condition.text || '')) && !/^otherwise/i.test(String(nx.condition.text || '').trim()) && F.condition(g, nx.condition, ctx) === true) { ctx.prevDid = false; continue; } }
     // "You may pay {3}. If you do, …": pay it or go without what follows.

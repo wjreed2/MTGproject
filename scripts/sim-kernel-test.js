@@ -1979,5 +1979,24 @@ console.log('behold, blight');
   check('"each opponent blights 1": a -1/-1 counter on one of their creatures', bl === 1, bl);
 }
 
+console.log('exile until this leaves the battlefield');
+{
+  const { Table } = require('../engine2/sim/table');
+  const aur = card('Test Auracite', { mana_cost: '{2}{W}', types: T(['Artifact']), abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'exile', target: { who: 'any', object: { types: ['permanent'], controller: 'opp', text: 'nonland permanent' }, n_targets: 1 }, duration: 'while_condition', condition: { text: 'until this artifact leaves the battlefield' }, text: 'exile target nonland permanent an opponent controls until this artifact leaves the battlefield' }], text: 'When this artifact enters, exile target nonland permanent an opponent controls until this artifact leaves the battlefield.' }] });
+  const ox = card('Test Ox', { mana_cost: '{2}{G}', types: T(['Creature'], ['Ox']), colors: ['G'], pt: { power: '3', toughness: '3' } });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([aur, ox]) });
+  const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g, h] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = g;
+  const put = (gg, name) => { const o = gg.you.library.find(x => x.def.name === name); gg.move(o, 'battlefield'); o.sick = false; gg.flush(); return o; };
+  const v = put(h, 'Test Ox');
+  const a = put(g, 'Test Auracite');
+  check('"exile … until this artifact leaves": the opponent\'s permanent is exiled', v.zone === 'exile', v.zone);
+  g.destroy(a); g.flush();
+  check('…and returns to its owner\'s battlefield when the artifact leaves', v.zone === 'battlefield' && h.bf.includes(v), v.zone);
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
