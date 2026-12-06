@@ -291,7 +291,9 @@ function makeDriver(c, port, hs) {
       const T = D.T;
       if (ev.type === 'tap_mana') {
         for (const r of [].concat(ev.cards || ev.card || [])) {
-          const o = D.findOwn(g, r, ['battlefield']);
+          // by name only: an untapped source of that name (the first one found may be tapped already)
+          const byName = r && typeof r === 'object' && !r.key && !r.id && r.name ? g.sources().map(x => x.obj).find(x => x.zone === 'battlefield' && nameMatches(x, r.name)) : null;
+          const o = byName || D.findOwn(g, r, ['battlefield']);
           const why = o ? L.tapForMana(g, o, ev.color) : `You don't control ${(r && r.name) || 'that'}`;
           if (why) D.refuse(why, ev);
         }
@@ -500,6 +502,9 @@ function makeDriver(c, port, hs) {
       for (let guard = 0; guard < 50 && !T.over; guard++) {
         const legal = L.legalActions(g, { instantOnly: true });
         if (!legal.length && !window.forced) { D.count('priority_skip'); return null; }        // nothing they could do: passed for them, unseen
+        // a land's own ability (a fetch land, a utility land) does not open a window by itself, or a deck with fetch
+        // lands would stop at every step; it is there in any window that opens, and a stop opens one
+        if (guard === 0 && !window.forced && legal.every(a => a.type === 'activate' && a._ && a._.obj && a._.obj.def.isLand)) { D.count('priority_skip'); return null; }
         const ans = D.ask(D.priorityPrompt(g, v, window, legal));
         const ev = D.normalizeAnswer(ans);
         if (!ev || ev.type === 'pass') {

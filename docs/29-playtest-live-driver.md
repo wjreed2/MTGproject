@@ -157,7 +157,9 @@ A `priority` prompt opens whenever a player at a real table would get priority, 
 - the person could act there (`legal`, at instant speed, is not empty); or
 - they set a stop at that step (`forced: true`).
 
-Otherwise they pass, unseen. That is counted as `priority_skip`.
+Otherwise they pass, unseen. That is counted as `priority_skip`. A land's own ability (a fetch land, a utility land)
+does not open a window by itself, or a deck with fetch lands would stop at every step; it is offered in any window that
+opens, and a stop opens one.
 
 - **Where windows open.** On every spell, activated ability and trigger on the stack (theirs too, unless `ownStack: false`), once per item. On empty-stack steps: upkeep, draw, beginning of combat, declare attackers, declare blockers, combat damage and end step.
 - **What the prompt carries.** The whole stack (top first, with what each item points at), `legal` and the mana pool. It also carries the stops and, at declare attackers, each attacker's target.

@@ -460,6 +460,7 @@ for (const playOn of [true, false]) {
   const emit = A.emit; A.emit = op => { emit(op); if (op.type === 'eliminated' && op.seat === 0) outAt = A.ops.length; };
   const res = playDirect({ human: fixtures[0], opponents: [fixtures[1], fixtures[2], fixtures[0]], seed: 21, humanSeat: 0, maxTurns: 30, playOn }, A);
   const after = outAt == null ? [] : A.ops.slice(outAt);
+  if (playOn && res.winner != null) check('the winner is announced once (the game_over op), not twice', A.ops.filter(op => /\bwins\b/.test(op.text || '')).length === 1, A.ops.filter(op => /\bwins\b/.test(op.text || '')).map(op => op.type + ': ' + op.text));
   if (playOn) check('after the person is out the AI seats play on to the end', res.humanOut && after.filter(op => op.type === 'turn').length >= 3 && after.some(op => op.type === 'game_over') && res.winner !== 0, { out: res.humanOut, turnsAfter: after.filter(op => op.type === 'turn').length, reason: res.reason });
   else check('…and with playOn: false the playtest ends there', res.humanOut && after.filter(op => op.type === 'turn').length === 0 && /you are out/.test(res.reason), { reason: res.reason, turnsAfter: after.filter(op => op.type === 'turn').length });
 }
@@ -596,6 +597,35 @@ for (const pay of [true, false]) {
     asks.length === 1 && asks[0].min === asks[0].max && g.you.hand.length === 7 && g.you.hand.some(o => o.def.name === 'Test Bear'), { asks: asks.map(a => [a.min, a.max, a.options.length]), hand: g.you.hand.length });
 }
 
+// 3o4. the person's own turn: summoning sickness and haste, the mana pool emptying between steps, priority with their
+// own spell on the stack, "you may" with no answer taking the default.
+{
+  const hasty = made({ name: 'Test Hasty', types: ['creature'], cost: '{R}', pt: [2, 1], keywords: [{ name: 'Haste' }] });
+  const shock = made({ name: 'Test Zap', types: ['instant'], cost: '{R}', abilities: [{ kind: 'static', effects: [{ op: 'damage', n: { kind: 'fixed', value: 1 }, target: { who: 'target_opponent' }, text: 'Test Zap deals 1 damage to target opponent.' }], text: 'Test Zap deals 1 damage to target opponent.' }], text: 'Test Zap deals 1 damage to target opponent.' });
+  let able = null, poolMain2 = null, poolMain1 = null, ownPriority = null;
+  const { A } = scenario(deckOf([CARDS.bear, hasty, shock, shock], 'Mountain'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain'], hand: ['Test Bear', 'Test Hasty', 'Test Zap', 'Test Zap'] }, 1: {} },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1) return null;
+        if (ctx.phase === 'main1') {
+          if (!A.b) { A.b = 1; return { type: 'cast', card: { name: 'Test Bear' } }; }
+          if (!A.h) { A.h = 1; return { type: 'cast', card: { name: 'Test Hasty' } }; }
+          if (!A.z) { A.z = 1; return { type: 'cast', card: { name: 'Test Zap' } }; }
+          if (!A.t) { A.t = 1; return { type: 'tap_mana', card: { name: 'Mountain' } }; }
+          if (poolMain1 == null) poolMain1 = (ctx.pool || []).join('');
+          if (!A.a) { A.a = 1; return { type: 'attack' }; }
+        }
+        if (ctx.phase === 'main2' && poolMain2 == null) poolMain2 = (ctx.pool || []).join('');
+        return null; },
+      ask(p) {
+        if (p.kind === 'attackers' && !able) { able = p.attackers.map(a => a.name); return { attacks: [] }; }
+        if (p.kind === 'priority' && p.active === 0 && ownPriority == null && /Test Zap/.test(p.text || '')) ownPriority = p.text;
+        return null; } }, { maxTurns: 1 });
+  check('summoning sickness: a creature cast this turn cannot attack; one with haste can', able && able.includes('Test Hasty') && !able.includes('Test Bear'), able);
+  check('mana tapped ahead floats in its step and is gone in the next (the pool empties between steps)', poolMain1 === 'R' && poolMain2 === '', { poolMain1, poolMain2, refused: refusals(A) });
+  check('with their own spell on the stack and an instant they could cast, the person gets priority (it says so)', !!ownPriority, ownPriority);
+}
+
 // 3p. one card, several legal plays: each is its own action with its own label and cost (the table offers the choice).
 /** A modal double-faced card made for a test: two faces, either `made` spec. */
 function madeMdfc(front, back, extra) {
@@ -644,6 +674,21 @@ const manaAb = c => ({ kind: 'mana', cost: { mana: null, tap: true }, activation
   const swampOk = ALL.has('Swamp');
   check('a modal double-faced commander: both faces castable from the command zone, each with the commander tax', swampOk ? JSON.stringify(cmd) === JSON.stringify(['Cast Test Lantern from the command zone|{5}{B}', 'Cast Test Valki from the command zone|{3}{B}']) : cmd.length === 0, cmd);
   if (swampOk) check('…the back face cast from the command zone arrives as that face and counts as a commander cast', on && on.def.name === 'Test Lantern' && T.games[0].you.commanderCasts === 2, { on: on && on.def.name, casts: T.games[0].you.commanderCasts });
+}
+
+// 3o5. a land's own ability does not open a priority window by itself (fetch lands would stop every step); with a stop
+// the window opens and the ability is in it
+{
+  const spring = made({ name: 'Test Spring', types: ['land'], abilities: [manaAb('G'), { kind: 'activated', cost: { mana: '{1}', tap: true }, effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: '{1}, {T}: You gain 1 life.' }], text: '{T}: Add {G}.\n{1}, {T}: You gain 1 life.' });
+  const run = stops => {
+    const seen = [];
+    scenario(deckOf([spring], 'Forest'), deckOf([], 'Island'), { 0: { battlefield: ['Test Spring', 'Forest', 'Forest'] }, 1: {} },
+      { ask(p) { if (p.kind === 'priority' && p.active === 1) seen.push({ step: p.step, forced: p.forced, legal: (p.legal || []).map(a => a.label) }); return null; } }, Object.assign({ maxTurns: 2 }, stops ? { stops } : {}));
+    return seen;
+  };
+  const plain = run(null), stopped = run({ mine: [], theirs: ['upkeep'] });
+  check('a land ability alone opens no priority window on the others\' turns', plain.length === 0, plain);
+  check('…with a stop there, the window opens and offers it', stopped.some(x => x.step === 'upkeep' && x.legal.some(l => /Test Spring: \{1\}, \{T\}: You gain 1 life/.test(l))), stopped);
 }
 
 // 3q. damage aimed by the person, in a four-seat game: every legal player and permanent is offered for each wording.

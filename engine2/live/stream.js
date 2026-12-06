@@ -134,6 +134,7 @@ class Stream {
     this.sync();
     if (/^── Turn \d+/.test(raw) && !this.hold) { this.push({ type: 'turn', seat, round: this.T.round, text: `Turn ${this.T.round}: ${seat === this.human ? 'your turn' : this.who(seat) + "'s turn"}${/extra/.test(raw) ? ' (extra turn)' : ''}` }); this.flush(); if (this.onTurn) this.onTurn(seat); return; }
     if (/^keep \d+ \(/.test(raw)) return;
+    if (/^★ .+ wins on turn \d+/.test(raw)) return;                  // the game_over op says it (once)
     if (this.onLine && seat != null && this.onLine(seat, raw, entry)) return;      // the driver turned it into a structural op
     this.notes.push({ seat, raw, table: entry.phase === 'table' });
     this.deferTaps = true;                        // mana tapped before "cast X" is shown after it

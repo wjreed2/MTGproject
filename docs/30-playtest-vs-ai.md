@@ -235,7 +235,9 @@ person's hidden cards, the rules cases (refusals, targets, ward, auras, combat o
 their reasons, menace, the by-hand hatch, elimination), modal double-faced cards, pathways, evoke and free casts, a
 modal commander's back face with tax, four-seat "any target" and "target player" wordings, status ops (exerted,
 doesn't untap, goaded) set and cleared on time, the commander-zone choice, the legend rule, trigger order, London
-mulligans, stops and settings through the worker, and that batch simulation is byte-identical.
+mulligans, the cleanup discard, summoning sickness and haste, the mana pool emptying between steps, priority with
+their own spell on the stack, land abilities not opening priority windows by themselves, stops and settings through
+the worker, and that batch simulation is byte-identical.
 
 The tabletop side has its own tests (`server/src/playtest.test.ts`) and `scripts/playtest-shots.mjs` there.
 
