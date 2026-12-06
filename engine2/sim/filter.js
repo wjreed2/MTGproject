@@ -80,6 +80,8 @@ function interpretText(text) {
   let m;
   while ((m = kw.exec(key))) { const k = m[1]; preds.push((g, o) => g.hadKw(o, k)); }
   rest = rest.replace(kw, ' ');
+  // "with mana value X or less" / "with mana value X": X of the spell or ability resolving (or the kicker X its source was cast with).
+  eat(/\b(?:each )?with mana value x( or less)?\b|\bmana value x( or less)?\b/g, (g, o, src) => { const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : null); if (x == null) return false; return /or less/.test(key) ? o.def.mv <= x : o.def.mv === x; });
   { // "with power or toughness 4 or greater", "with power 2 or less"
     const m = /\bwith (power or toughness|power|toughness) (\d+) or (greater|less)\b/.exec(rest);
     if (m) {

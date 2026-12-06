@@ -1304,7 +1304,7 @@ class Game {
       cost.generic += x * cost.x;
     }
     // Multikicker: as many kicks as the spare mana pays for; a card that is nothing unkicked waits for one.
-    let kicks = 0;
+    let kicks = 0, kickX = 0;
     const mk = d.keywords.get('multikicker');
     if (mk && mode !== 'free') {
       const kc = parseCost(mk), per = kc.generic + kc.pips.length;
@@ -1323,6 +1323,12 @@ class Game {
       const km = kt && /\{[^}]+\}(?:\{[^}]+\})*/.exec(kt);
       if (km) {
         const kc = parseCost(km[0]), spare = this.available(obj) - cost.generic - cost.pips.length;
+        // Kicker {X} (Thieving Skydiver): X as large as the best target it reaches — an opponent's artifact.
+        if (kc.x) {
+          const room = spare - kc.generic - kc.pips.length;
+          const best = this.foreignBf().filter(o => o.def.types.has('artifact') && o.def.mv <= room).reduce((m, o) => Math.max(m, o.def.mv), -1);
+          if (best >= 1) { kc.generic += best; kc.x = 0; kickX = best; } else kc.generic = Infinity;
+        }
         if (spare >= kc.generic + kc.pips.length) { cost.generic += kc.generic; cost.pips.push(...kc.pips); kicks = 1; kickCost = kc; }
       }
     }
@@ -1342,10 +1348,10 @@ class Game {
       convoke = idle.slice(0, cost.generic); cost.generic -= convoke.length;
     }
     let plan = this.planPay(cost, obj);
-    if (!plan && kickCost) { cost.generic -= kickCost.generic; for (const p of kickCost.pips) cost.pips.splice(cost.pips.indexOf(p), 1); kicks = 0; kickCost = null; plan = this.planPay(cost, obj); }
+    if (!plan && kickCost) { cost.generic -= kickCost.generic; for (const p of kickCost.pips) cost.pips.splice(cost.pips.indexOf(p), 1); kicks = 0; kickX = 0; kickCost = null; plan = this.planPay(cost, obj); }
     if (!plan && buyback) { cost.generic -= buyback.generic; for (const p of buyback.pips) cost.pips.splice(cost.pips.indexOf(p), 1); buyback = null; plan = this.planPay(cost, obj); }
     if (!plan) return null;
-    return { cost, plan, x, mode, delve, convoke, kicks, spree, buyback: !!buyback };
+    return { cost, plan, x, mode, delve, convoke, kicks, kickX, spree, buyback: !!buyback };
   }
   /** Untapped permanents that can be tapped for "As an additional cost, tap an untapped Vampire you control". */
   tapCostPicks(ac, obj) {
@@ -1406,7 +1412,7 @@ class Game {
     if (info.mode === 'retrace') { const land = this.pilot.chooseDiscard(this, 1, obj, { only: o => o.def.isLand }); for (const o of land) this.discard(o); }
     if (info.mode === 'jumpstart') { for (const o of this.pilot.chooseDiscard(this, 1, obj)) this.discard(o); info.exileAfter = true; }
     if (info.mode === 'command' || (info.mode === 'mutate' && castFrom === 'command')) { this.you.commanderCasts++; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
-    obj.kicked = info.kicks || 0; obj.castFromHand = castFrom === 'hand';
+    obj.kicked = info.kicks || 0; obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0;
     if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`); else
     this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.mode === 'free' ? ' without paying its mana cost' : info.mode === 'overload' ? ' with overload' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++;

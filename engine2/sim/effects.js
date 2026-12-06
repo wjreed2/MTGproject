@@ -916,6 +916,14 @@ const OPS = {
     // "It becomes night" / "it becomes day": the table's day/night (Table#setDayNight).
     const dn = /\b(?:it )?becomes? (night|day)\b/i.exec(e.text || '');
     if (dn && !e.target) { if (!g.table) return false; g.table.setDayNight(dn[1].toLowerCase()); return true; }
+    // "It becomes night. Then transform any number of Human Werewolves you control." (Tovolar): night, then every one still front face up.
+    if (/\btransform (any number of|all|each)\b/i.test(e.text || '') && e.target && e.target.object) {
+      if (ctx.announcing) return false;
+      if (dn && g.table) g.table.setDayNight(dn[1].toLowerCase());
+      let n = 0;
+      for (const x of g.bf.slice()) if (x.def.backDef && !x.frontDef && F.matches(g, Object.assign({}, e.target.object, { controller: undefined }), x, ctx.src) && g.transform(x)) n++;
+      return n > 0 || !!dn;
+    }
     // "Turn target face-down (attacking) creature you control face up" (Kaust): free, for the one worth most.
     const fdText = ((e.target && e.target.object && e.target.object.text) || '') + ' ' + (e.text || '') + ' ' + (ctx.abilityText || '');
     if (/\bface[- ]down\b/i.test(fdText) && /\bface up\b/i.test((e.text || '') + ' ' + (ctx.abilityText || ''))) {
@@ -1512,7 +1520,13 @@ function braidsEnd(g, ctx) {
 }
 
 /** Run an effect list. Returns true if anything happened. */
+// X for "mana value X" filters while this list runs: the spell's or ability's X, else its source's paid X.
 function run(g, list, ctx) {
+  const was = g._runX;
+  g._runX = ctx.x != null && ctx.x !== 0 ? ctx.x : (ctx.src && ctx.src.xPaid ? ctx.src.xPaid : (ctx.x != null ? ctx.x : was));
+  try { return runList(g, list, ctx); } finally { g._runX = was; }
+}
+function runList(g, list, ctx) {
   if (ctx.trigger && !ctx.announcing && list && list.length && BRAIDS.test(ctx.abilityText || '') && list[0].op === 'sacrifice_forced') return braidsEnd(g, ctx);
   if (ctx.trigger && !ctx.announcing && list && list.length && WINTER.test(ctx.abilityText || '') && list[0].op === 'exile') return winterReturn(g);
   let any = false;
