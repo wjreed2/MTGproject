@@ -1762,5 +1762,37 @@ console.log('choose a color: Flickering Ward, Heraldic Banner');
   check('Heraldic Banner chooses the deck\'s own main colour', b.chosenColor === 'G', b.chosenColor);
 }
 
+console.log('venture into the dungeon, the initiative');
+{
+  const { Table } = require('../engine2/sim/table');
+  const E = require('../engine2/sim/effects'), Fm = require('../engine2/sim/filter');
+  const map = card('Test Map', { mana_cost: '{3}', types: T(['Artifact']), abilities: [{ kind: 'activated', cost: { mana: '{3}', tap: true }, effects: [{ op: 'modal', modes: { choose: 1, options: [] }, text: 'Venture into the dungeon.' }], text: '{3}, {T}: Venture into the dungeon.' }] });
+  const hama = card('Test Hama', { mana_cost: '{2}{W}', types: T(['Creature'], ['Human']), colors: ['W'], pt: { power: '2', toughness: '3' } }, { row: { oracle_text: 'Room abilities of dungeons you own trigger an additional time.' } });
+  const ox = card('Test Ox', { mana_cost: '{2}{G}', types: T(['Creature'], ['Ox']), colors: ['G'], pt: { power: '3', toughness: '3' } });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([map, hama, ox]) });
+  const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g, h] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = g;
+  const put = (gg, name) => { const o = gg.you.library.find(x => x.def.name === name); gg.move(o, 'battlefield'); o.sick = false; gg.flush(); return o; };
+  const m = put(g, 'Test Map');
+  const ven = () => { E.run(g, m.def.activated[0].a.effects, { src: m, activated: true }); g.flush(); };
+  ven();
+  check('venture: into Lost Mine of Phandelver, room 1 done', g.dungeon && g.dungeon.name === 'Lost Mine of Phandelver' && g.dungeon.room === 1, g.dungeon);
+  check('"if you\'ve completed a dungeon": not yet', Fm.condition(g, { text: "If you've completed a dungeon" }, { src: m }) === false);
+  const lh = h.you.life, lg = g.you.life;
+  ven(); put(g, 'Test Hama'); ven();
+  check('Hama Pashar: the Dark Pool room triggers twice (each opponent loses 2, you gain 2)', h.you.life === lh - 2 && g.you.life === lg + 2, [lh, h.you.life, lg, g.you.life]);
+  const hand = g.you.hand.length; ven();
+  check('the last room draws (twice) and completes the dungeon', g.you.hand.length === hand + 2 && !g.dungeon && g.dungeonsDone === 1, [hand, g.you.hand.length, g.dungeonsDone]);
+  check('…"if you\'ve completed a dungeon" now holds', Fm.condition(g, { text: "If you've completed a dungeon" }, { src: m }) === true);
+  E.run(h, [{ op: 'grant_ability', target: { who: 'you' }, text: 'you take the initiative' }], { src: h.you.command[0], trigger: true });
+  check('taking the initiative ventures into Undercity', t.initiative === h && h.dungeon && h.dungeon.name === 'Undercity' && h.dungeon.room === 1, h.dungeon);
+  const a = put(g, 'Test Ox');
+  g.damageOpp(g.opps.find(p => p.game === h), 3, { combat: true, damage: true, src: a });
+  check('combat damage to the player with the initiative takes it', t.initiative === g && !!g.dungeon, [t.initiative && t.initiative.name]);
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

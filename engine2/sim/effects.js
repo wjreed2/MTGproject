@@ -1373,6 +1373,53 @@ function extraLandThisTurn(g, e, ctx) {
   g.note(`    may play ${n > 1 ? n + ' additional lands' : 'an additional land'} this turn`);
   return true;
 }
+// ── Dungeons ─────────────────────────────────────────────────────────────────
+// Each dungeon is the path a player takes through it (a fixed, sensible branch at each fork), each
+// room a list of IR effects. Simplified: room abilities resolve at once rather than going on the stack.
+const TREASURE = { name: 'Treasure', types: 'Artifact — Treasure', abilities_text: '{T}, Sacrifice this artifact: Add one mana of any color.', predefined: true };
+const ONE = { kind: 'fixed', value: 1 };
+const DUNGEONS = {
+  'Lost Mine of Phandelver': [
+    [{ op: 'scry', n: ONE, target: { who: 'you' } }],                                                              // Cave Entrance
+    [{ op: 'create_token', n: ONE, token: TREASURE, target: { who: 'you' } }],                                      // Mine Tunnels
+    [{ op: 'drain', n: ONE, target: { who: 'each_opponent' }, text: 'Each opponent loses 1 life and you gain 1 life.' }],   // Dark Pool
+    [{ op: 'draw', n: ONE, target: { who: 'you' } }],                                                              // Temple of Dumathoin
+  ],
+  Undercity: [
+    [{ op: 'search_library', target: { who: 'you', object: { types: ['land'], supertypes: ['basic'], text: 'basic land' } }, zone_to: 'hand', text: 'Search your library for a basic land card, reveal it, put it into your hand' }],   // Secret Entrance
+    [{ op: 'put_counter', n: { kind: 'fixed', value: 2 }, counter_kind: '+1/+1', target: { who: 'any', object: { types: ['creature'], controller: 'you' }, n_targets: 1 } }],   // Forge
+    [{ op: 'lose_life', n: { kind: 'fixed', value: 5 }, target: { who: 'target_player' }, text: 'Target player loses 5 life.' }],   // Trap!
+    [{ op: 'draw', n: ONE, target: { who: 'you' } }],                                                              // Archives
+    [{ op: 'search_library', target: { who: 'you', object: { types: ['creature'] } }, zone_to: 'battlefield', text: 'put a creature card onto the battlefield' }],   // Throne of the Dead Three (simplified)
+  ],
+};
+function venture(g, which, ctx) {
+  let d = g.dungeon;
+  if (!d) d = g.dungeon = { name: which || 'Lost Mine of Phandelver', room: 0 };
+  const rooms = DUNGEONS[d.name];
+  const room = rooms[d.room];
+  g.note(`    ventures into ${d.name}: room ${d.room + 1} of ${rooms.length}`);
+  // "Room abilities of dungeons you own trigger an additional time" (Hama Pashar, Sefris's deck).
+  const times = 1 + g.bf.filter(o => !o.neutered && /room abilities of dungeons you own trigger an additional time/i.test(o.def.text || '')).length;
+  for (let k = 0; k < times && !g.over; k++) run(g, room, { src: ctx.src, trigger: true, activated: true });
+  d.room++;
+  g.ventures = (g.ventures || 0) + 1;
+  g.emit('venture', {});
+  if (d.room >= rooms.length) {
+    g.dungeon = null; g.dungeonsDone = (g.dungeonsDone || 0) + 1;
+    g.note(`    completes ${d.name}`);
+    g.emit('dungeon_completed', {});
+  }
+  return true;
+}
+// "You take the initiative": venture into Undercity now and at each of your upkeeps while you have it;
+// combat damage to you takes it (game.js damageOpp).
+function takeInitiative(g, ctx) {
+  if (g.table) { const was = g.table.initiative; g.table.initiative = g; if (was !== g) g.note('    takes the initiative'); }
+  else g.initiative = true;
+  return venture(g, g.dungeon ? null : 'Undercity', ctx);
+}
+
 // "…equal to that card's mana value" / "its toughness": about the thing the effect before this one moved or removed.
 function refQty(e, ctx) {
   const m = /^(?:equal to )?(?:that (?:card|creature|permanent)'?s|its) (mana value|power|toughness)$/i.exec(String((e.n && e.n.formula) || '').trim());
@@ -1611,6 +1658,12 @@ function run(g, list, ctx) {
         }
         ctx.prevDid = d0; any = any || d0; continue;
       } }
+    // "Venture into the dungeon" / "you take the initiative", whatever op the extractor gave it.
+    { const vt = String(e.text || '').trim();
+      if (e.op !== 'modal' || !(e.modes && e.modes.options && e.modes.options.length)) {
+        if (/^venture into the dungeon\.?$/i.test(vt) || (/^venture into the dungeon$/i.test(String(e.keyword || '')) && !vt)) { const d0 = !ctx.announcing && venture(g, null, ctx); ctx.prevDid = d0; any = any || d0; continue; }
+        if (/^you take the initiative\.?$/i.test(vt)) { const d0 = !ctx.announcing && takeInitiative(g, ctx); ctx.prevDid = d0; any = any || d0; continue; }
+      } }
     if (e.op === 'restriction' && /^airbend\b/i.test(e.text || '')) { const d0 = !!OPS.exile(g, Object.assign({}, e, { op: 'exile', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1, up_to: true } }), ctx); ctx.prevDid = d0; any = any || d0; continue; }
     // "Each player chooses a creature they control. Destroy the rest." (Divine Reckoning)
     if (e.op === 'destroy' && /each player chooses a creature they control\. destroy the rest/i.test(e.text || '')) {
@@ -1779,6 +1832,7 @@ function estimate(g, list, ctx) {
       const ok = hid.zone === 'exile' && (!cond || F.condition(g, cond, { src: ctx.src }) === true);
       v += ok ? 4 + (hid.def.mv || 0) : -5; continue;
     }
+    if (/^(venture into the dungeon|you take the initiative)\.?$/i.test(String(e.text || '').trim())) { v += 2.5; continue; }
     switch (e.op) {
       case 'create_token': if (s !== 'opps' && s !== 'opp1' && !(ctx && ctx.phantomList)) v += 3; break;
       case 'copy_permanent': v += 3; break;
@@ -1829,4 +1883,4 @@ function graveyardReady(g, list, ctx, min) {
   });
 }
 
-module.exports = { run, estimate, isPhantom, announce, fizzles, legalTarget, graveyardReady, OPS };
+module.exports = { run, estimate, isPhantom, announce, fizzles, legalTarget, graveyardReady, OPS, venture, takeInitiative };

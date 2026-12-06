@@ -684,6 +684,8 @@ class Game {
     // Speed: once each of your turns an opponent loses life, it goes up by one, to at most 4 ("max speed").
     if (!(info && info.infect) && lost > 0 && this.speed && this.speed < 4 && this.speedKey !== this.turnKey && (!this.table || this.table.active === this)) { this.speed++; this.speedKey = this.turnKey; this.note(`    your speed is ${this.speed}`); }
     if (info && info.commander) opp.cmdDmg += n;
+    // Combat damage to the player with the initiative takes it.
+    if (info && info.combat && this.table && opp.game && this.table.initiative === opp.game && !this.over) effects.takeInitiative(this, { src: info.src });
     this.turnDamage += n;
     if (!(info && info.infect)) this.emit('lifeloss', { controller: 'opp', amount: n, opp });
     this.checkOpp(opp);
@@ -2053,6 +2055,7 @@ class Game {
     if (this.phased && this.phased.length) { for (const o of this.phased.splice(0)) if (o.zone === 'phased') { o.zone = 'battlefield'; this.you.battlefield.push(o); this.note(`${o.def.name} phases in`); } this.dirty(); if (this.table) this.table.crossDirty = true; }
     this.emit('turn_begins'); this.flush();
     this._phase('upkeep'); this.emit('upkeep');
+    if ((this.table ? this.table.initiative === this : this.initiative) && !this.over) { this.note('  the initiative: venture into Undercity'); effects.venture(this, 'Undercity', { src: this.you.command[0] || this.bf[0] }); }
     // Suspended cards: a time counter comes off; at none, the card is cast without paying its mana cost.
     if (this.suspended && this.suspended.length) for (const o of this.suspended.slice()) {
       if (o.zone !== 'exile') { this.suspended = this.suspended.filter(x => x !== o); continue; }
@@ -2338,6 +2341,8 @@ function aliasOf(rec) {
   else if (/\bis turned face up\b/i.test(String(rec.a.text || ''))) a = 'turned_face_up';
   else if (/^(whenever enchanted player is attacked|each opponent attacking that player does the same)\b/i.test(String(rec.a.text || '').trim())) a = 'player_attacked';
   else if (/^whenever day becomes night or night becomes day\b/i.test(String(rec.a.text || '').trim())) a = 'daynight';
+  else if (/^(?:[a-z ]+ — )?whenever you complete a dungeon\b/i.test(String(rec.a.text || '').trim())) a = 'dungeon_completed';
+  else if (/^whenever you venture into the dungeon\b/i.test(String(rec.a.text || '').trim())) a = 'venture';
   else if (/^whenever you attack\b/.test(t.trim()) || /^(?:[a-z ]+ — )?whenever you attack\b/i.test(String(rec.a.text || '').trim())) a = 'you_attack';
   return (rec._alias = a);
 }

@@ -453,7 +453,8 @@ function condition(g, cond, ctx) {
   {
     const about0 = (ctx && ctx.obj) || (ctx && ctx.evt && ctx.evt.obj) || null;
     const last0 = (ctx && ctx.last && ctx.last[0]) || null;
-    if (/^if the gift was promised$|^if you'?ve completed a dungeon$|^for each target beyond the first$/.test(t)) return false;   // costs and side games nobody here pays or plays
+    if (/^if you'?ve completed a dungeon$/.test(t)) return (g.dungeonsDone || 0) > 0;
+    if (/^if the gift was promised$|^for each target beyond the first$/.test(t)) return false;   // costs and side games nobody here pays or plays
     if (/^if both targets are still legal as this ability resolves$/.test(t)) return true;
     if (/^if an? (creature|permanent|artifact|enchantment) is destroyed this way$/.test(t)) return !!(ctx && ctx.removed);
     if (/^each player who can'?t$/.test(t)) return false;
