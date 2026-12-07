@@ -323,6 +323,7 @@ class Table {
           if (++this.triggers > MAX_TRIGGERS) { for (const x of this.games) x.queue.length = 0; g.skip('(kernel)', 'trigger cap reached — possible infinite loop'); this.note('  (stopped: more than ' + MAX_TRIGGERS + ' triggers without a pause — a loop the sim does not resolve)'); break; }
           const ctx = g._triggerCtx(q);
           if (!ctx) continue;
+          if (this.loopShortcut(g, q)) break;
           effects.announce(g, q.rec.a.effects, ctx);
           this.stack.push({ kind: 'ability', trigger: true, g, src: q.src, label: q.src.def.name, effs: q.rec.a.effects || [], ctx, resolve: () => g._resolveTrigger(q, ctx) });
           any = true;
@@ -331,10 +332,41 @@ class Table {
       if (!any) break;
     }
   }
+  /**
+   * Triggers that set each other off with no end (Sanguine Bond and Exquisite Blood): when the same short cycle of
+   * triggers has come round six times in a row and every lap took life from the controller's opponents while the
+   * controller lost none, the loop is a kill — taken as a player would ("I repeat this"), not run trigger by trigger.
+   */
+  loopShortcut(g, q) {
+    const opp = () => g.livingOpps().reduce((n, p) => n + Math.max(0, p.life), 0);
+    const sig = (this._loop = this._loop || []);
+    sig.push({ k: g.seat + ':' + q.src.id + ':' + q.rec.idx, opp: opp(), me: g.you.life, g });
+    if (sig.length > 64) sig.splice(0, sig.length - 64);
+    for (let p = 1; p <= 4; p++) {
+      const laps = 6, w = p * laps;
+      if (sig.length < w) break;
+      const tail = sig.slice(-w);
+      if (tail.some(x => x.g !== g)) continue;
+      let periodic = true;
+      for (let i = p; i < w; i++) if (tail[i].k !== tail[i - p].k) { periodic = false; break; }
+      if (!periodic) continue;
+      let falling = true;
+      for (let l = 1; l < laps; l++) if (!(tail[l * p].opp < tail[(l - 1) * p].opp) || tail[l * p].me < tail[(l - 1) * p].me) { falling = false; break; }
+      if (!falling) continue;
+      const names = [...new Set(tail.slice(0, p).map(x => x.k))].map(k => { const id = +k.split(':')[1]; const o = g.bf.find(b => b.id === id); return o ? o.def.name : '?'; });
+      this.note(`[${this.games.indexOf(g) + 1}] loop: ${names.join(' and ')} trigger each other with no end — repeated until each opponent is out`);
+      g.comboKill = { name: names.join(' + '), by: 'loop' };
+      for (const p2 of g.livingOpps()) g.loseLifeOpp(p2, Math.max(0, p2.life));
+      for (const x of this.games) x.queue.length = 0;
+      this.stack.length = 0; this._loop = [];
+      return true;
+    }
+    return false;
+  }
   /** Run the stack until it is empty and every player has passed. */
   run() {
     if (this.running || this.over) return;
-    this.running = true; this.triggers = 0;
+    this.running = true; this.triggers = 0; this._loop = [];
     let actions = 0;
     try {
       for (let guard = 0; guard < 200000 && !this.over; guard++) {

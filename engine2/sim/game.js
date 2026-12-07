@@ -40,6 +40,7 @@ class Game {
     this.identity = deck.identity || 'C';
     this.chosenType = deck.chosenType || null;
     this.deckDefs = deck.unique || [];
+    this.deckRef = deck;
     this.uid = 0; this.epoch = 0; this._cache = { epoch: -1 };
     this.turn = 0; this.phase = 'setup'; this.over = false; this.won = false; this.winTurn = null; this.winReason = null;
     this.skips = new Map(); this.skipCounts = new Map(); this.exercised = new Map(); this.audited = new Set(); this.log = [];
@@ -340,13 +341,24 @@ class Game {
       out.push({ a: { cost: k.cost, effects: k.effects, text: k.text }, idx: k.idx, granted: true });
     }
     const inh = obj.def.inherits;
-    if (inh) {
-      const gys = inh.all && this.table ? [this.you.graveyard].concat(this.opps.filter(p => p.game && !p.dead).map(p => p.game.you.graveyard)) : [this.you.graveyard];
-      for (const gy of gys) for (const c of gy) {
-        if (!(c.def.subLc.includes(inh.what) || c.def.types.has(inh.what))) continue;
-        for (const rec of c.def.activated) if (!rec.levelUp) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
-      }
-    }
+    if (inh) for (const c of this.inheritFrom(obj)) for (const rec of c.def.activated) if (!rec.levelUp) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
+    return out;
+  }
+  /** The cards whose activated abilities `obj` has ("Thranduil has all activated abilities of all Elf cards in your graveyard"). */
+  inheritFrom(obj) {
+    const inh = obj.def.inherits;
+    if (!inh) return [];
+    const gys = inh.all && this.table ? [this.you.graveyard].concat(this.opps.filter(p => p.game && !p.dead).map(p => p.game.you.graveyard)) : [this.you.graveyard];
+    const out = [];
+    for (const gy of gys) for (const c of gy) if (c.def.subLc.includes(inh.what) || c.def.types.has(inh.what)) out.push(c);
+    return out;
+  }
+  /** Mana abilities, the inherited ones included (Thranduil with Elvish Archdruid in the graveyard). */
+  manaRecs(obj) {
+    const d = obj.def;
+    if (!d.inherits) return d.manaAbilities;
+    const out = d.manaAbilities.slice();
+    for (const c of this.inheritFrom(obj)) for (const rec of c.def.manaAbilities) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
     return out;
   }
   landPlays() { return this.you.landPlays + this.rules().extraLands; }
@@ -1097,7 +1109,8 @@ class Game {
       if (d.tokenMana) { out.push({ id: obj.id, obj, units: rules.treasureDouble && /treasure/i.test(d.name) ? [this.identity, this.identity] : [this.identity], oneShot: true }); continue; }
       const grants = rules.grantMana.length ? rules.grantMana.filter(k => (k.attached ? k.src.attachedTo === obj : F.matches(this, k.filter, obj, k.src))) : [];
       const typed = d.isLand ? rules.landUnits : (rules.creatureForests && d.isCreature && !obj.isToken && obj.zone === 'battlefield') ? (this.canTapForCost(obj) ? ['G', ...rules.landUnits] : []) : [];
-      if (!d.manaAbilities.length && !d.intrinsicMana.length && !grants.length && !typed.length) continue;
+      const manaRecs = d.inherits ? this.manaRecs(obj) : d.manaAbilities;
+      if (!manaRecs.length && !d.intrinsicMana.length && !grants.length && !typed.length) continue;
       const options = [];
       let oneShot = false;
       for (const u of typed) if (!obj.tapped) options.push({ units: [u], input: 0, life: 0 });
@@ -1106,9 +1119,9 @@ class Game {
         options.push({ units: (k.any ? Array(k.n).fill(this.identity) : k.units), input: 0, life: 0 });
       }
       for (const u of d.intrinsicMana) if (!obj.tapped) options.push({ units: [u], input: 0, life: 0 });
-      for (const rec of d.manaAbilities) {
+      for (const rec of manaRecs) {
         const cost = rec.a.cost || {};
-        if (!this.active(obj, rec)) continue;
+        if (!rec.granted && !this.active(obj, rec)) continue;
         const mc = cost.mana ? parseCost(cost.mana) : null;
         // "{1}, {T}: Add {B}{R}" (Signets) is a source with an input; anything stranger is left unused.
         // Removing counters or tapping other untapped permanents is paid when the mana is used (`extra`).
@@ -1622,6 +1635,8 @@ class Game {
     else if (c.other && /^(exhaust|waterbend)$/i.test(String(c.other).trim())) { if (/exhaust/i.test(c.other) && obj.exhausted && obj.exhausted[rec.idx]) return null; }
     else if (c.other && /^activate only if this creature attacked this turn\.?$/i.test(String(c.other).trim())) { if (obj.attackedKey !== this.turnKey) return null; }   // boast
     else if (c.other && /^exert this (land|creature|artifact|permanent)$/i.test(String(c.other).trim())) extra = { exert: true };
+    // "Put a -1/-1 counter on this creature: Untap this creature." (Devoted Druid): not when it would die of it.
+    else if (c.other && /^put an? -1\/-1 counter on (this creature|it|~)$/i.test(String(c.other).trim())) { const ch = this.chars(obj); if (ch.toughness - (obj.damage || 0) <= 1 && !(this.pilot.willDie && this.pilot.willDie(this, obj))) return null; extra = { counterSelf: true }; }
     else if (c.other && /^exile this (creature|artifact|enchantment|permanent|card)$/i.test(String(c.other).trim())) extra = { exileSelf: true };
     else if (c.other && /^exile (an?|one) ([a-z ]+?) cards? from your (graveyard|hand)$/i.test(String(c.other).trim())) {
       const m = /^exile (?:an?|one) ([a-z ]+?) cards? from your (graveyard|hand)$/i.exec(String(c.other).trim());
@@ -1639,7 +1654,8 @@ class Game {
     else if (c.other || c.untap_symbol) { this.skip(obj.def.name, 'ability cost not modelled: ' + (c.other || '{Q}')); return null; }
     // "Activate only if you have no cards in hand" / "…if you created a token this turn".
     { const m = /\bactivate only (if [^.]+)\./i.exec(a.text || ''); if (m && F.condition(this, { text: 'Activate only ' + m[1] }, { src: obj }) === false) return null; }
-    const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter;
+    // A free ability once a turn; one with a real cost (a -1/-1 counter: Devoted Druid) as often as it is paid.
+    const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter && !(extra && extra.counterSelf);
     obj.used = obj.used || {};
     if (a.activation_limit === 'once_each_turn' || empty) { if (obj.used['a' + rec.idx] === this.turnKey) return null; }
     if ((obj.used['n' + rec.idx + ':' + this.turnKey] || 0) >= 40) return null;
@@ -1696,6 +1712,7 @@ class Game {
     if (ex && ex.forge) { this.forgeKey = this.turnKey; this.note('    equip for {0} (Forge Anew)'); }
     if (/^equip\b/i.test(a.text || '')) this.forgeKey = this.forgeKey === this.turnKey ? this.forgeKey : this.turnKey;   // only the first equip each turn is free
     if (ex && ex.exert) { obj.frozen = true; this.note(`    ${obj.def.name} is exerted`); }
+    if (ex && ex.counterSelf) this.addCounter(obj, '-1/-1', 1);
     if (ex && ex.exileCard && (ex.exileCard.zone === 'graveyard' || ex.exileCard.zone === 'hand')) { this.note(`    exile ${ex.exileCard.def.name}`); this.move(ex.exileCard, 'exile'); }
     if (ex && ex.life) this.loseLife(ex.life);
     if (ex && ex.exileSelf) { this.move(obj, 'exile'); }

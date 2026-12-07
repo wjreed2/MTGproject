@@ -2129,5 +2129,70 @@ console.log('trigger doubling: Veyran, Harmonic Prodigy; Marchesa; Light-Paws');
   check('…and true when that one was cast', F.condition(g, { text: 'if you cast it' }, { src: lp, evt: { event: 'etb', obj: entered } }) === true);
 }
 
+console.log('combo plans: a loop found in the deck\'s semantics, run once and shortcut');
+{
+  const COMBO = require('../engine2/sim/combo');
+  const { Table } = require('../engine2/sim/table');
+  const elf = (name, mana, pt, abilities, extra) => card(name, { mana_cost: mana, types: T(['Creature'], ['Elf', 'Druid']), colors: ['G'], pt: { power: String(pt[0]), toughness: String(pt[1]) }, abilities }, extra);
+  const host = card('Test Elvenking', { mana_cost: '{2}{B}{G}{U}', types: T(['Creature'], ['Elf', 'Noble'], ['Legendary']), colors: ['B', 'G', 'U'], pt: { power: '5', toughness: '6' }, abilities: [] },
+    { commander: true, row: { oracle_text: 'Test Elvenking has all activated abilities of all Elf cards in your graveyard.', color_identity_json: ['B', 'G', 'U'] } });
+  const druid = elf('Test Druid', '{1}{G}', [0, 2], [
+    { kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'G' }], text: '{T}: Add {G}.' },
+    { kind: 'activated', cost: { tap: false, other: 'Put a -1/-1 counter on this creature' }, activation_limit: 'any_time', effects: [{ op: 'untap', target: { who: 'you', object: { or_self: true } } }], text: 'Put a -1/-1 counter on this creature: Untap this creature.' }]);
+  const mag = elf('Test Magistrate', '{3}{G}', [2, 2], [
+    { kind: 'activated', cost: { tap: true }, effects: [{ op: 'put_counter', n: { kind: 'count', of: { types: ['creature'], sub: ['Elf'], controller: 'you' } }, counter_kind: '+1/+1', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 } }], text: '{T}: Put a +1/+1 counter on target creature for each Elf you control.' }]);
+  const perfect = elf('Test Perfect', '{2}{G}', [2, 2], [
+    { kind: 'activated', cost: { mana: '{G}', tap: true }, activation_limit: 'any_time', effects: [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Elf Warrior', types: 'Creature', pt: '1/1', colors: ['G'] }, target: { who: 'you' } }], text: '{G}, {T}: Create a 1/1 green Elf Warrior creature token.' }]);
+  const lath = elf('Test Lathril', '{2}{B}{G}', [2, 3], [
+    { kind: 'activated', cost: { tap: true, other: 'Tap ten untapped Elves you control' }, effects: [{ op: 'drain', n: { kind: 'fixed', value: 10 }, target: { who: 'each_opponent' } }], text: '{T}, Tap ten untapped Elves you control: Each opponent loses 10 life and you gain 10 life.' }]);
+  const forest = card('Forest', { types: T(['Land'], ['Forest'], ['Basic']) }, { qty: 20 });
+  const fx = { name: 'Test Elves', commander: 'Test Elvenking', cards: [host, druid, mag, perfect, lath, forest] };
+  const deck = sim.loadDeck(fx);
+  const plans = COMBO.detectCombos(deck);
+  check('found: the Elvenking with the Druid (untap), the Magistrate (counters), the Perfect (tokens), Lathril (kill) in the graveyard', plans.length === 1 && plans[0].need.join() === 'untap,counters,tokens,kill', plans[0] && plans[0].need);
+  check('…with two Elves in play (the Magistrate\'s +2 pays the Druid\'s -1 with one to spare)', plans[0] && plans[0].elvesNeeded === 2, plans[0] && plans[0].elvesNeeded);
+  const noKill = sim.loadDeck({ name: 'x', commander: 'Test Elvenking', cards: [host, druid, mag, perfect, forest] });
+  check('no kill in the deck: no plan', COMBO.detectCombos(noKill).length === 0);
+  const noCtr = sim.loadDeck({ name: 'y', commander: 'Test Elvenking', cards: [host, druid, perfect, lath, forest] });
+  check('no counter engine: the Druid\'s untap runs out, no plan', COMBO.detectCombos(noCtr).length === 0);
+  // At a table: pieces in the graveyard, the host ready, one more Elf — it goes off and wins.
+  const seats = [0, 1].map(i => ({ deck: sim.loadDeck(i ? Object.assign({}, synth) : fx), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g, h] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = g;
+  for (const n of ['Test Druid', 'Test Magistrate', 'Test Perfect', 'Test Lathril']) g.move(g.you.library.find(o => o.def.name === n), 'graveyard');
+  for (let i = 0; i < 3; i++) { const f = g.you.library.find(o => o.def.name === 'Forest'); g.move(f, 'battlefield'); }
+  g.move(g.commander, 'battlefield'); g.commander.sick = false;
+  check('the host has the inherited mana ability (the Druid\'s {T}: Add {G})', g.manaRecs(g.commander).some(r => r.from === 'Test Druid'));
+  const plan = COMBO.detectCombos(g.deckRef)[0];
+  const st = COMBO.planState(g, plan);
+  check('ready: pieces in the graveyard, the host can tap, a token can make the second Elf', st.ready, st);
+  const lifeBefore = h.you.life;
+  const went = COMBO.goOff(g, plan);
+  check('goes off: one real cycle (counters, untap, a token, untap), then the kill repeated', went && ((g.commander.counters || {})['+1/+1'] || 0) >= 1 && g.bf.some(o => o.isToken), g.commander.counters);
+  check('…and the opponent is out', h.eliminated || h.you.life <= 0, [lifeBefore, h.you.life]);
+  check('the paid untap (a -1/-1 counter) can be used more than once a turn', (g.commander.counters || {})['-1/-1'] >= 2, g.commander.counters);
+}
+
+console.log('a trigger loop that drains (Sanguine Bond and Exquisite Blood) is shortcut as a kill');
+{
+  const { Table } = require('../engine2/sim/table');
+  const bond = card('Test Bond', { mana_cost: '{3}{B}{B}', types: T(['Enchantment']), colors: ['B'], abilities: [
+    { kind: 'triggered', trigger: { event: 'lifegain', controller_scope: 'you' }, effects: [{ op: 'lose_life', n: { kind: 'variable', formula: 'that much' }, target: { who: 'target_opponent' } }], text: 'Whenever you gain life, target opponent loses that much life.' }] });
+  const blood = card('Test Blood', { mana_cost: '{4}{B}', types: T(['Enchantment']), colors: ['B'], abilities: [
+    { kind: 'triggered', trigger: { event: 'lifeloss', controller_scope: 'opponent' }, effects: [{ op: 'gain_life', n: { kind: 'variable', formula: 'that much' }, target: { who: 'you' } }], text: 'Whenever an opponent loses life, you gain that much life.' }] });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([bond, blood]) });
+  const seats = [0, 1, 2].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = g;
+  for (const n of ['Test Bond', 'Test Blood']) g.move(g.you.library.find(o => o.def.name === n), 'battlefield');
+  g.gainLife(1); g.flush();
+  check('the loop ends with every opponent out, as a shortcut', t.games.slice(1).every(x => x.eliminated), t.games.map(x => x.you.life));
+  check('…well under the trigger cap', !g.skips.has('(kernel)'), [...g.skips.keys()]);
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
