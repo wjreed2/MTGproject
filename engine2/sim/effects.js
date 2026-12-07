@@ -815,6 +815,22 @@ const OPS = {
     return skip(g, ctx, 'clone not modelled: ' + String(e.text || '').slice(0, 80));
   },
   copy_permanent(g, e, ctx) {
+    // Saheeli's ultimate: "For each artifact you control, create a token that's a copy of it. Those tokens gain haste. Exile those tokens at the beginning of the next end step."
+    { const fe = /for each (non[a-z]+ )?([a-z]+) you control, create a token that'?s a copy of it/i.exec((e.text || '') + ' ' + (ctx.abilityText || ''));
+      if (fe) {
+        if (ctx.announcing) return false;
+        // The ultimate's IR can split into several effects that each carry the whole ability text: run it once.
+        if (ctx._copyEachDone) return true;
+        ctx._copyEachDone = true;
+        const at = (ctx.abilityText || '') + ' ' + (e.text || ''), kind = fe[2].toLowerCase().replace(/s$/, '');
+        const srcs = g.bf.filter(o => (o.def.types.has(kind) || o.def.subLc.includes(kind) || (kind === 'creature' && g.isCreature(o))) && !(fe[1] && o.def.types.has(fe[1].trim().slice(3))));
+        const made = [];
+        for (const o of srcs.slice(0, 40)) { const t = g.createToken(o.frontDef || o.def, {}); if (t) { if (/gain haste/i.test(at)) t.sick = false; made.push(t); } }
+        if (made.length && /exile those tokens at the beginning of the next end step/i.test(at)) g.endStep.push(() => { for (const t of made) if (t.zone === 'battlefield') g.move(t, 'exile'); });
+        if (made.length) g.note(`    ${made.length} token copies of your ${kind}s`);
+        ctx.last = made;
+        return made.length > 0;
+      } }
     const f = Object.assign({}, e.target && e.target.object);
     let cands = g.bf.filter(o => F.matches(g, f, o, ctx.src) && !o.def.isLand);
     // "…copy of target creature" / "…a creature an opponent controls": theirs are fair game too.
@@ -2082,6 +2098,16 @@ function runList(g, list, ctx) {
         rollDice(g, rm, ctx);
         if (e.op === 'reveal' || e.op === 'scry' || /^roll\b[^.]*\.?$/i.test(String(e.text || '').trim())) { ctx.prevDid = true; any = true; continue; }
       } }
+    // "Return target Vehicle card … It gains haste. Return it to its owner's hand at the beginning of your next end step." (Greasefang):
+    // "it" is what came back — nothing when nothing did (never the source itself).
+    if (ctx.revived && !(e.target && e.target.object) && /^(it|return it|they|return them)\b/i.test(String(e.text || '').trim()) && (e.op === 'grant_keyword' || e.op === 'bounce')) {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const back = ctx.revived.filter(o => o.zone === 'battlefield');
+      if (back.length && e.op === 'grant_keyword' && /haste/i.test(e.keyword || '')) for (const o of back) o.sick = false;
+      else if (back.length && e.op === 'grant_keyword') OPS.grant_keyword(g, Object.assign({}, e, { target: undefined }), Object.assign({}, ctx, { src: back[0] }));
+      if (back.length && e.op === 'bounce') { if (/end step/i.test(e.text || '')) g.endStep.push(() => { for (const o of back) if (o.zone === 'battlefield') g.move(o, 'hand'); }); else for (const o of back) g.move(o, 'hand'); }
+      ctx.prevDid = back.length > 0; any = any || back.length > 0; continue;
+    }
     // Shared Animosity: "it gets +1/+0 until end of turn for each other attacking creature that shares a creature type with it".
     if (e.op === 'repeat_for_each' && e.n && e.n.of && /shares a creature type with it/i.test(e.n.of.text || '') && (e.sub || []).length === 1 && e.sub[0].op === 'pump' && e.sub[0].pump) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
@@ -2179,6 +2205,7 @@ function runList(g, list, ctx) {
     else if (!fn) g.skip(cardName(ctx), `${e.op} not modelled` + (e.text ? ': ' + e.text.slice(0, 80) : ''));
     else did = !!fn(g, e, ctx);
     ctx.prevDid = did;
+    if (e.op === 'reanimate' && !ctx.announcing) ctx.revived = did ? [].concat(ctx.last || []).filter(o => o && o.zone === 'battlefield') : [];
     any = any || did;
     // "You may sacrifice another creature. When you do, choose two —" (Caesar): nothing more unless it was done.
     if (!did && !ctx.announcing && /^you may\b/i.test(String(e.text || '').trim()) && /\.\s*when you do\b/i.test(ctx.abilityText || '')) break;

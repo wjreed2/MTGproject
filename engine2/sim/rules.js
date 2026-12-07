@@ -125,6 +125,7 @@ function classifyReplacement(rec) {
   if (/^prevent all combat damage that would be dealt (to and dealt by|by) (this creature|~)\.?$/.test(lc(a.text).trim())) return { kind: 'combat_prevent' };
   if (/^if you would gain life, you gain that much life plus (\d+|one|two) instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#gainLife
   if (/^if this [a-z]+ would enter(?: the battlefield)?, you may discard a land card instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#move (Mox Diamond)
+  if (/^if it'?s neither day nor night, it becomes day as /.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#move (Vadrik, The Celestus)
   if (/\beach other (non-?[a-z]+ )?([a-z]+ )?creature you control( of the chosen type)? enters with an additional \+1\/\+1 counter on it/.test(text)) return { kind: 'read_elsewhere' };   // Game#move
   // Read where damage is dealt to a player (game.js preventedTo / damageOpp).
   if (/^(if a source you control would deal damage to an opponent, prevent that damage and each opponent mills|if a source would deal damage to you or a permanent you control, prevent half that damage)/.test(lc(a.text))) return { kind: 'damage_prevent' };
@@ -152,6 +153,8 @@ function classifyReplacement(rec) {
   if (/counter/.test(ev) && e.op === 'put_counter' && scope && scope.controller === 'you' && (scope.types || []).map(lc).includes('creature') && /twice that many/.test(formula)) return { kind: 'counter_mult', k: 2 };
   // "If one or more creature tokens would be created under your control, three times that many …" (Ojer Taq): read as for every token.
   if (/token/.test(ev) && e.op === 'create_token' && scope && scope.controller === 'you' && /^three times that many$/.test(formula.trim())) return { kind: 'token_mult', k: 3 };
+  // Hardened Scales, Ozolith: "that many plus one" on your creatures (and artifacts).
+  if (/counter/.test(ev) && e.op === 'put_counter' && scope && scope.controller === 'you' && /^that many plus (one|1)$/.test(formula.trim())) return { kind: 'counter_add', k: 1 };
   if (!plainScope(scope)) return null;
   if (/token/.test(ev) && e.op === 'create_token') {
     if (/twice that many|double/.test(formula)) return { kind: 'token_mult', k: 2 };
@@ -281,7 +284,7 @@ function classifyStatic(rec, e) {
     let m;
     if (/^you may play lands from your graveyard\.?$/.test(t)) return { kind: 'lands_from_graveyard' };
     // "You may cast Goblin spells from the top of your library." / "…play lands and cast creature and enchantment spells from the top…"
-    if ((m = /you may (play lands and )?cast ([a-z, ]+?) spells from the top of your library/.exec(t))) {
+    if ((m = /(?:you may |^)(play lands and )?cast ([a-z, ]+?) spells from the top of your library/.exec(t))) {
       const words = m[2].split(/,? and |, | or /).map(w => w.trim()).filter(Boolean);
       return { kind: 'cast_from', zone: 'library', lands: !!m[1], test: typeTest(words) };
     }

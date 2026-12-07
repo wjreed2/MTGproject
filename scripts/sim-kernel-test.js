@@ -2658,6 +2658,71 @@ console.log('p13 trigger events: exiled, put_into_graveyard, leaves_graveyard, m
   check('main_phase fires on the first main phase', life() === l0 + 1);
 }
 
+console.log('night batch 3: party, Swarmlord, counters and mana multipliers, Volo, day/night');
+{
+  const F = require('../engine2/sim/filter');
+  const E = require('../engine2/sim/effects');
+  const mk = (n, sub) => card('Test ' + n, { mana_cost: '{1}{W}', types: T(['Creature'], sub), colors: ['W'], pt: { power: '1', toughness: '1' } });
+  const scales = card('Test Scales', { mana_cost: '{G}', types: T(['Enchantment']), colors: ['G'], abilities: [{ kind: 'replacement', replaces: { event: 'counter_placed', scope: { types: ['creature'], controller: 'you' } }, effects: [{ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'variable', formula: 'that many plus one' }, target: { who: 'you', object: { types: ['creature'], controller: 'you' } } }], text: 'If one or more +1/+1 counters would be put on a creature you control, that many plus one +1/+1 counters are put on it instead.' }] });
+  const nyx = card('Test Nyx', { mana_cost: '{4}{G}{G}{G}', types: T(['Creature'], ['Avatar']), colors: ['G'], pt: { power: '5', toughness: '5' } }, { row: { oracle_text: 'Trample\nIf you tap a permanent for mana, it produces three times as much of that mana instead.' } });
+  const mtn = card('Mountain', { types: T(['Land'], ['Mountain'], ['Basic']) }, { qty: 10 });
+  const { g, put } = table({ name: 'B3', cards: [mk('Cleric', ['Human', 'Cleric']), mk('Rogue', ['Elf', 'Rogue']), mk('Warrior', ['Orc', 'Warrior']), mk('Wizard', ['Human', 'Wizard']), mk('Both', ['Human', 'Cleric', 'Wizard']), scales, nyx, mtn] });
+  put('Test Cleric'); put('Test Both'); put('Test Rogue');
+  check('party: Cleric, Cleric-Wizard, Rogue → 3 (the Cleric-Wizard fills Wizard)', F.partySize(g) === 3, F.partySize(g));
+  check('…not a full party yet', F.condition(g, { text: 'if you have a full party' }, {}) === false);
+  put('Test Warrior');
+  check('…with a Warrior: a full party', F.condition(g, { text: 'if you have a full party' }, {}) === true);
+  g.you.commanderCasts = 3;
+  check('The Swarmlord: two counters for each commander cast (3 casts → 6)', F.quantity(g, { kind: 'variable', formula: "two +1/+1 counters for each time you've cast your commander from the command zone this game" }, {}) === 6);
+  const w = g.bf.find(o => o.def.name === 'Test Warrior');
+  put('Test Scales'); g.addCounter(w, '+1/+1', 1);
+  check('Hardened Scales: one counter becomes two', w.counters['+1/+1'] === 2, w.counters);
+  put('Mountain'); const m0 = g.available();
+  put('Test Nyx');
+  check('Nyxbloom Ancient: a Mountain makes three', g.available() === m0 * 3, [m0, g.available()]);
+  // A lore counter from an effect (Satsuki) reaches the Saga's next chapter.
+  {
+    const ch = (roman, n) => ({ kind: 'triggered', trigger: { event: 'saga_chapter', condition: { text: roman } }, effects: [{ op: 'gain_life', n: { kind: 'fixed', value: n }, target: { who: 'you' } }], text: roman + ' — You gain ' + n + ' life.' });
+    const saga = card('Test Saga', { mana_cost: '{1}{G}', types: T(['Enchantment'], ['Saga']), colors: ['G'], abilities: [ch('I', 1), ch('II', 10), ch('III', 100)] });
+    const { g: gs, put: ps } = table({ name: 'SG', cards: [saga, card('Forest', { types: T(['Land'], ['Forest'], ['Basic']) }, { qty: 10 })] });
+    const l0 = gs.you.life; const sg = ps('Test Saga');
+    const l1 = gs.you.life;
+    gs.addCounter(sg, 'lore', 1); gs.flush();
+    check('a lore counter from an effect triggers chapter II', gs.you.life === l1 + 10 && sg.counters.lore === 2, [l0, l1, gs.you.life]);
+  }
+  // Greasefang: "return target Vehicle card … It gains haste. Return it to its owner's hand at the beginning of your next end step."
+  {
+    const gf = card('Test Greasefang', { mana_cost: '{1}{W}{B}', types: T(['Creature'], ['Rat', 'Pilot'], ['Legendary']), colors: ['W', 'B'], pt: { power: '4', toughness: '3' } });
+    const veh = card('Test Vehicle', { mana_cost: '{4}', types: T(['Artifact'], ['Vehicle']), pt: { power: '6', toughness: '6' } });
+    const effs = [{ op: 'reanimate', target: { who: 'you', object: { types: ['artifact'], sub: ['Vehicle'], controller: 'you', zone: 'graveyard' }, n_targets: 1 }, zone_from: 'graveyard', zone_to: 'battlefield', text: 'return target Vehicle card from your graveyard to the battlefield' },
+      { op: 'grant_keyword', keyword: 'Haste', duration: 'permanent', text: 'It gains haste.' },
+      { op: 'bounce', zone_from: 'battlefield', zone_to: 'hand', text: "Return it to its owner's hand at the beginning of your next end step." }];
+    const { g: gg, put: pg, find: fg } = table({ name: 'GF', cards: [gf, veh, mtn] });
+    const boss = pg('Test Greasefang', 'battlefield', false);
+    E.run(gg, effs, { src: boss, trigger: true, abilityText: 'At the beginning of combat on your turn, return target Vehicle card from your graveyard to the battlefield. It gains haste. Return it to its owner\'s hand at the beginning of your next end step.' });
+    check('Greasefang with no Vehicle in the graveyard: it neither gains haste nor goes to hand', boss.sick && boss.zone === 'battlefield' && !gg.endStep.length);
+    const v = fg('Test Vehicle'); gg.move(v, 'graveyard');
+    E.run(gg, effs, { src: boss, trigger: true });
+    check('…with one: the Vehicle returns with haste', v.zone === 'battlefield' && !v.sick);
+    for (const f of gg.endStep.splice(0)) f();
+    check('…and goes to hand at the end step', v.zone === 'hand' && boss.zone === 'battlefield', [v.zone, boss.zone]);
+  }
+  // Saheeli's ultimate: a token copy of each artifact you control (never an opponent's permanent), exiled at the end step.
+  {
+    const rock = card('Test Rock', { mana_cost: '{2}', types: T(['Artifact']) }, { qty: 2 });
+    const { g: gh, put: ph } = table({ name: 'SH', cards: [rock, mtn] });
+    ph('Test Rock'); ph('Test Rock');
+    E.run(gh, [{ op: 'copy_permanent', target: { who: 'you', object: { types: ['artifact'], controller: 'you' } }, text: "For each artifact you control, create a token that's a copy of it. Those tokens gain haste. Exile those tokens at the beginning of the next end step." }], { src: null });
+    check("Saheeli's ultimate: one copy of each artifact you control", gh.bf.filter(o => o.isToken && o.def.name === 'Test Rock').length === 2);
+    for (const f of gh.endStep.splice(0)) f();
+    check('…exiled at the end step', gh.bf.filter(o => o.isToken).length === 0);
+  }
+  // Volo: the cast creature spell shares no type with your creatures or creature cards in your graveyard.
+  const sp = { def: { subLc: ['dragon'], isCreature: true } }, sp2 = { def: { subLc: ['human'], isCreature: true } };
+  check('Volo: a Dragon shares no type with these Humans/Elves/Orcs', F.condition(g, { text: "that doesn't share a creature type with a creature you control or a creature card in your graveyard" }, { evt: { obj: sp } }) === true);
+  check('…a Human does', F.condition(g, { text: "that doesn't share a creature type with a creature you control or a creature card in your graveyard" }, { evt: { obj: sp2 } }) === false);
+}
+
 console.log('two-card loops: detected from semantics (Sanguine Bond + Exquisite Blood; Gravecrawler + Phyrexian Altar + a death drain), the altar loop run as a kill');
 {
   const COMBO = require('../engine2/sim/combo');

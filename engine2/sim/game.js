@@ -678,7 +678,9 @@ class Game {
   }
   addCounter(obj, kind, n) {
     if (obj.zone !== 'battlefield' || !n) return;
-    if (n > 0) { const r = this.rules(); n = n * r.counterMult + r.counterAdd; }
+    // A lore counter put on a Saga by an effect (Satsuki, proliferate) reaches its next chapter.
+    if (kind === 'lore' && n > 0 && obj.def.triggers.some(r => r.a.trigger.event === 'saga_chapter')) { for (let i = 0; i < Math.min(n, 7) && obj.zone === 'battlefield'; i++) this._lore(obj); return; }
+    if (n > 0) { const r = this.rules(); n = n * r.counterMult + (kind === '+1/+1' ? r.counterAdd : 0); }      // Hardened Scales adds to +1/+1 counters only
     const c = obj.counters = obj.counters || {};
     c[kind] = Math.min(MAX_COUNTERS, Math.max(0, (c[kind] || 0) + n));
     this.dirty();
@@ -1183,6 +1185,7 @@ class Game {
     if (c.sources) return c.sources;
     const out = c.sources = [];
     const rules = this.rules();
+    const triple = this._rulesText('nyxbloom', /if you tap a permanent for mana, it produces three times as much of that mana instead/i);
     const landDouble = this._rulesText('landDouble', /whenever you tap a land for mana, add (one|an additional) mana of any type that land produced/i);
     for (const obj of this.bf) {
       const d = obj.def;
@@ -1268,6 +1271,8 @@ class Game {
         if (rules.lantern && d.isLand && pick.units.length === 1) pick = { units: [this.identity], input: pick.input, inputPips: pick.inputPips, life: pick.life };
         // "Whenever you tap a land for mana, add one mana of any type that land produced" (Mirari's Wake, Zendikar Resurgent): each land makes double.
         if (d.isLand && !pick.input && pick.units.length === 1 && landDouble) pick = Object.assign({}, pick, { units: pick.units.concat(pick.units) });
+        // Nyxbloom Ancient: "if you tap a permanent for mana, it produces three times as much of that mana instead".
+        if (triple && !pick.input && !oneShot && pick.units.length) pick = Object.assign({}, pick, { units: [].concat(pick.units, pick.units, pick.units) });
         return { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: pick.life, oneShot: oneShot && options.length === 1, extra: pick.extra || null, noTap: !!pick.noTap };
       };
       // Mana with a spending restriction is offered only for spells it may pay for (`sourcesFor`).
@@ -2016,7 +2021,7 @@ class Game {
     }
     this.flush();
     // Sacrificed once the last chapter has left the stack (here: by the end of the turn at the latest).
-    if (n >= last) this.endStep.push(() => { if (obj.zone === 'battlefield' && (obj.counters || {}).lore >= last) { this.note(`${obj.def.name} is sacrificed (last chapter)`); this.sacrifice(obj); } });
+    if (n >= last) this.endStep.push(() => { if (obj.zone === 'battlefield' && obj.def.triggers.some(r => r.a.trigger.event === 'saga_chapter') && (obj.counters || {}).lore >= last) { this.note(`${obj.def.name} is sacrificed (last chapter)`); this.sacrifice(obj); } });
   }
 
   // ── sacrifice outlets ─────────────────────────────────────────────────────

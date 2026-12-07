@@ -1230,3 +1230,58 @@ first: 1 = 1; layout `normal`): Bandage. It awaits a production push.
   spells cast with no legal creature target; Augury Adept-style free casts charged; Nezahal not chosen;
   Manufactor's extra tokens; Champion of Lambholt's block restriction; a dice spell's own result text.
 - Three cards in batch 3 have no semantics (see there).
+
+## Twelfth round — night batch 3: ten more decks (2026-12-07)
+
+Four precons (Tyranid Swarm, Exquisite Invention, Party Time, Peace Offering) and six user lists
+(Greasefang, Gwenna, Lonis, Vadrik, Volo, Satsuki): 324 distinct cards new to the engine, 27–60% per deck.
+Putrid Imp, Searing Touch and Seething Anger have no semantics; they were left unextracted on the
+coordinator's instruction and run as vanilla cards.
+
+| Deck | Win rate before → after (240 games, 4-player) |
+|---|---|
+| Swarmlord (precon) | 16.7% → 10.8% |
+| Saheeli, the Gifted (precon) | 35.4% → 51.3% |
+| Nalia (precon) | 15.0% → 26.3% |
+| Ms. Bumbleflower (precon) | 52.5% → 35.0% |
+| Greasefang | 6.3% → 7.5% |
+| Gwenna | 50.0% → 37.9% |
+| Lonis | 3.3% → 2.9% |
+| Vadrik | 12.1% → 6.7% |
+| Volo | 32.1% → 42.1% |
+| Satsuki | 27.1% → 25.0% |
+
+### Fixed (each with a kernel check, 524 → 538)
+
+- Party: `partySize`, "full party" condition, party-count quantities; Nalia's top-of-library casts.
+- Swarmlord: counters for each time you've cast your commander.
+- Hardened Scales / Ozolith-style "that many plus one" counter replacement (your +1/+1 counters only).
+- Nyxbloom Ancient triples mana; day/night "if it's neither day nor night, it becomes day".
+- Sagas: lore counters (Satsuki, proliferate) fire chapters per counter; the last-chapter sacrifice
+  checks the permanent is still a Saga.
+- Greasefang: haste and the end-step return apply only to the vehicle it revived.
+- Saheeli's ultimate: one token copy per artifact, haste, exiled at end step (and only once when the
+  IR splits the ability into several effects; the first version doubled 4 → 8 → 16 → 32).
+- Volo: "doesn't share a creature type" predicate and condition; copies confirmed in traces.
+
+### Measured
+
+- Skips over 400 games: 140 cards / 158 rows / 94.3 calls a game → 180 / 202 / 90.6 (more cards
+  now reach the engine, so more distinct skips show up).
+- Crash sweeps (b1, b2, b3, pool7, 240 games each): 0 throws.
+- Judge, seed 303 (before fixes): mean 8.31, 71 engine suspicions; most fixed above.
+  Seed 304 (after): mean 8.3 over 316 turns, 43 engine suspicions.
+
+### Still open (batch 3)
+
+- Ravenous / X-counter creatures (Aberrant, Sporocyst, Tervigon, Mawloc) enter with no counters and die;
+  modular on cast X; adapt with no counters; Skulker squids; Fanatic of Rhonas-style ETB counters.
+- Cost reduction per creature type and for the first creature spell; Vadrik's X reduction by power;
+  Nexos's X-only mana; Gwenna's mana restriction; spree and gift costs unread; Bone Shards paid both costs.
+- Cascade granting, Raid Champion, "sacrifice all but one" (party-keeping), Rise and Shine overload,
+  Tribute to the World Tree counters, Terastodon, offspring tokens.
+- Modal DFC lands transformed into creatures vanish (Branch of Boseiju-style); Spark Double copying Scute Swarm.
+- "Each player loses a third of their life" ETB; Juggernaut must attack; one copy per prior spell (storm-like
+  copy counts); Wild Growth-style aura mana; Avenger of Zendikar not returned from flicker exile.
+- Batch 4 was not run: the usage limit and then the coordinator's stop instruction came first.
+  Decks through the sim: 64 pool + 30 night = 94 of the 100 target.
