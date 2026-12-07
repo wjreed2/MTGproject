@@ -117,7 +117,7 @@ class FakeRoom {
       case 'card.toZone': if (m.zone === 'command') { for (const id of m.ids) { const o = this.objects[id]; if (o) Object.assign(o, at(m.seat, 0.319, 0.199), { tapped: false }); } } else for (const c of this.lift(m.ids)) this.libs[this.pileOf(m.seat, m.zone).id].unshift({ id: nid('c'), face: c.face }); break;
       case 'obj.move': for (const mv of m.moves) { const o = this.objects[mv.id]; if (o) Object.assign(o, { x: mv.x, z: mv.z, rot: mv.rot }); } break;
       case 'card.spawn': { const o = { id: nid('t'), kind: 'card', owner: seat, faceUp: true, face: m.face, isToken: !!m.isToken, tapped: false, x: m.x, z: m.z, rot: 0, order: ++this.seq }; this.objects[o.id] = o; break; }
-      case 'playtest.spot': { const rowV = { land: 0.185, creature: 0.075, other: -0.04, stack: -0.36 }[m.row] || 0; const n = Object.values(this.objects).filter(o => o.kind === 'card' && o.owner === seat).length; reply({ k: 'spots', row: m.row, spots: [...Array(m.count || 1)].map((_, i) => at(seat, -0.3 + 0.095 * ((n + i) % 7), -rowV)) }); break; }
+      case 'playtest.spot': if (m.name && m.row === 'land') { const base = Object.values(this.objects).filter(o => o.kind === 'card' && o.owner === seat && o.face && o.face.name === m.name && !(m.apart || []).includes(o.id)).sort((a, b) => a.order - b.order)[0]; if (base) { reply({ k: 'spots', row: m.row, spots: [{ x: base.x + 0.012, z: base.z + 0.011, rot: base.rot }] }); break; } } { const rowV = { land: 0.185, creature: 0.075, other: -0.04, stack: -0.36 }[m.row] || 0; const n = Object.values(this.objects).filter(o => o.kind === 'card' && o.owner === seat).length; reply({ k: 'spots', row: m.row, spots: [...Array(m.count || 1)].map((_, i) => at(seat, -0.3 + 0.095 * ((n + i) % 7), -rowV)) }); break; }
       case 'playtest.read': reply({ k: 'piles', piles: Object.values(this.objects).filter(o => o.kind === 'pile' && o.faceUp).map(o => ({ pileId: o.id, owner: o.owner, role: o.role, cards: this.libs[o.id].map(c => c.face), ids: this.libs[o.id].map(c => c.id) })) }); break;
       case 'playtest.library': { const lib = this.pileOf(seat, 'library'); reply({ k: 'library', libraryId: lib.id, cards: this.libs[lib.id].map(c => ({ id: c.id, name: c.face.name, imageUrl: c.face.imageUrl })) }); break; }
       case 'playtest.arrange': {
@@ -330,6 +330,25 @@ setInterval(() => {}, 1000);
     await A.emit({ type: 'attach', seat: 0, card: { key: '0:43', name: 'Curse of Opulence' }, to: { key: 'player:2', player: 2 }, text: 'Curse of Opulence enchants Bot 2', weight: 1 });
     const cu2 = room.objects[A.ids.get('0:43')];
     check('…a second curse on the same player lies beside the first, not on it', !!cu2 && Math.hypot(cu2.x - trk.x, cu2.z - trk.z) < 0.3 && Math.hypot(cu2.x - cu.x, cu2.z - cu.z) > 0.02, cu2 && { cu: [cu.x, cu.z], cu2: [cu2.x, cu2.z] });
+    // an Aura on a land fanned with its copies: the land takes a slot of its own, the Aura tucked under it; a second
+    // Aura further out; the next copy of that land fans onto the plain one, never onto the enchanted one
+    const pl = k => ({ type: 'move', seat: 0, card: { key: k, name: 'Plains' }, cards: [{ key: k, name: 'Plains' }], from: 'hand', to: 'battlefield', fromSeat: 0, toSeat: 0, text: 'Bot 0 plays Plains', weight: 2 });
+    const aura = (k, host) => [{ type: 'move', seat: 0, card: { key: k, name: 'Wild Growth' }, cards: [{ key: k, name: 'Wild Growth' }], from: 'hand', to: 'battlefield', fromSeat: 0, toSeat: 0, text: 'Bot 0 puts Wild Growth onto the battlefield', weight: 2 },
+      { type: 'attach', seat: 0, card: { key: k, name: 'Wild Growth' }, to: { key: host, name: 'Plains' }, text: 'Wild Growth enchants Plains', weight: 1 }];
+    for (const [i, f] of [face('Plains', 'Basic Land — Plains', '({T}: Add {W}.)'), face('Plains', 'Basic Land — Plains', '({T}: Add {W}.)'), face('Plains', 'Basic Land — Plains', '({T}: Add {W}.)'), face('Wild Growth', 'Enchantment — Aura', 'Enchant land'), face('Wild Growth', 'Enchantment — Aura', 'Enchant land')].entries()) room.hands[P.tabOf(0)].push({ id: 'hx' + i, face: f });
+    room.flush(); await sleep(20);
+    await A.emit(pl('0:50')); await A.emit(pl('0:51'));
+    const m0 = room.objects[A.ids.get('0:50')], m1 = room.objects[A.ids.get('0:51')], d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+    const fanBefore = d(m0, m1);
+    for (const op of aura('0:52', '0:51')) await A.emit(op);
+    const w1 = room.objects[A.ids.get('0:52')];
+    check('an Aura on a land fanned with its copies: the land moves to a slot of its own, the Aura tucked just under it', fanBefore < 0.03 && d(m0, m1) > 0.09 && d(w1, m1) < 0.05 && d(w1, m1) > 0.02, { fanBefore, apart: d(m0, m1), tuck: d(w1, m1) });
+    for (const op of aura('0:53', '0:51')) await A.emit(op);
+    const w2 = room.objects[A.ids.get('0:53')];
+    check('…a second Aura on it lies a little further out, both names showing', d(w2, m1) < 0.09 && d(w2, w1) > 0.015 && d(w2, m1) > d(w1, m1), { w1: d(w1, m1), w2: d(w2, m1) });
+    await A.emit(pl('0:54'));
+    const m2 = room.objects[A.ids.get('0:54')];
+    check('…the next Plains fans onto the plain one, not onto the enchanted one', d(m2, m0) < 0.03 && d(m2, m1) > 0.05, { plain: d(m2, m0), enchanted: d(m2, m1) });
     await A.emit({ type: 'designations', seat: 2, monarch: false, blessing: false, initiative: true, ring: 2, dayNight: 'night', text: 'Bot 2: the initiative', weight: 1 });
     await sleep(30);
     const sh = room.shows.slice().reverse().find(x => x.players && x.players[String(P.tabOf(2))]);
