@@ -106,7 +106,8 @@ const ALT_COST_NAMES = [
   'flashback', 'jumpstart', 'foretell', 'overload', 'evoke', 'madness', 'escape',
   'disturb', 'dash', 'blitz', 'emerge', 'mutate', 'prototype', 'spectacle', 'surge',
   'miracle', 'suspend', 'plot', 'impending', 'bestow', 'awaken', 'cleave',
-  'free_condition',   // "you may cast ~ without paying its mana cost if …"
+  'free_condition',   // "you may cast ~ without paying its mana cost if …" — a CONDITION, nothing is paid
+  'substitute_cost',  // "you may <sacrifice/exile/discard/return/pay life> rather than pay this spell's mana cost" — payment in pay[]
   'other',
 ];
 
