@@ -410,6 +410,7 @@ function quantity(g, n, ctx, dflt) {
     if (/^up to that many$/.test(ft) && ctx && ctx.amount != null) return ctx.amount;
     if (/^the result of a d20 roll$/.test(ft)) return 1 + Math.floor(g.rng() * 20);
     if (/^x, where x is less than or equal to the amount of life you gained$/.test(ft) && evt && evt.amount != null) return evt.amount;
+    if (/^(x, where x is )?the amount of life you gained$/.test(ft) && evt && evt.amount != null) return evt.amount;
     if (/^(for each |the number of )(other )?(enchantment|artifact|creature|land)s? on the battlefield$/.test(ft)) {
       const w = /(enchantment|artifact|creature|land)/.exec(ft)[1], other = /other/.test(ft);
       return g.bf.concat(g.foreignBf()).filter(o => (w === 'creature' ? g.isCreature(o) : o.def.types.has(w)) && !(other && o === src)).length;

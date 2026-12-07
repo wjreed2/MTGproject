@@ -306,6 +306,8 @@ class Game {
           else if (k.kind === 'treasure_double') r.treasureDouble = true;
           else if (k.kind === 'trigger_extra') r.triggerExtra.push(k);
           else if (k.kind === 'attack_trigger_extra') r.attackTrigExtra = (r.attackTrigExtra || 0) + 1;
+          else if (k.kind === 'spell_trigger_extra') r.spellTrigExtra = (r.spellTrigExtra || 0) + 1;
+          else if (k.kind === 'src_trigger_extra') (r.srcTrigExtra || (r.srcTrigExtra = [])).push(Object.assign({ src: obj }, k));
           else if (k.kind === 'land_type') r.landUnits.push(k.unit);
           else if (k.kind === 'creature_forests') r.creatureForests = true;
           else if (k.kind === 'grant_mana') r.grantMana.push(Object.assign({ src: obj }, k));
@@ -826,6 +828,13 @@ class Game {
         if (rec.gy && src.zone !== 'graveyard') continue;
         this.queue.push({ src, rec, evt });
         if ((event === 'attack' || event === 'you_attack') && onBf && evt.controller !== 'opp') for (let i = this.rules().attackTrigExtra || 0; i > 0; i--) this.queue.push({ src, rec, evt });
+        // Veyran: an instant or sorcery you cast makes your permanents' triggers happen again.
+        if (event === 'cast_spell' && onBf && evt.controller === 'you' && evt.obj && (evt.obj.def.types.has('instant') || evt.obj.def.types.has('sorcery'))) for (let i = this.rules().spellTrigExtra || 0; i > 0; i--) this.queue.push({ src, rec, evt });
+        // Harmonic Prodigy, Wizard's Staff, Delney: this source's triggers happen again.
+        if (onBf && this.rules().srcTrigExtra) for (const x of this.rules().srcTrigExtra) {
+          if (x.another && x.src === src) continue;
+          if (x.attached ? x.src.attachedTo === src : F.matches(this, x.filter, src, x.src)) this.queue.push({ src, rec, evt });
+        }
         // Panharmonicon and friends: a permanent entering makes the trigger happen again.
         if ((event === 'etb' || event === 'landfall') && evt.obj && onBf) {
           for (const x of this.rules().triggerExtra) {
@@ -835,10 +844,20 @@ class Game {
       }
     }
     // Triggers an Equipment, Aura or lord gives a creature in quotation marks: they are the creature's own.
+    // "Whenever you gain life" / "whenever you cast a spell that shares a creature type with this creature",
+    // given to creatures: each creature that has it triggers.
+    if (evt.controller === 'you') {
+      const gts = this.rules().grantTriggers;
+      for (const k of gts) {
+        if (!k.holder || k.event !== event || k.src.neutered) continue;
+        const holders = k.attached ? (k.src.attachedTo && k.src.attachedTo.zone === 'battlefield' && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(this, k.filter, o, k.src));
+        for (const h of holders) this.queue.push({ src: h, rec: k.rec, evt });
+      }
+    }
     if (evt.obj && evt.controller === 'you' && evt.obj.home === this) {
       const gts = this.rules().grantTriggers;
       for (const k of gts) {
-        if (k.event !== event || k.src.neutered) continue;
+        if (k.holder || k.event !== event || k.src.neutered) continue;
         const on = k.attached ? (k.src.attachedTo === evt.obj || (event === 'dies' && k.src.lastHost === evt.obj && k.src.lastHostKey === this.turnKey)) : F.matches(this, k.filter, evt.obj, k.src);
         if (on) this.queue.push({ src: evt.obj, rec: k.rec, evt });
       }

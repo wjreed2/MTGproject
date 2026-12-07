@@ -361,7 +361,15 @@ function tokenDef(spec) {
     colors: spec.colors || [], keywords: new Map(TOKEN_KEYWORDS.filter(k => text.includes(k)).map(k => [k, null])),
     abilities: [], restrictions: [], additional: [], alternative: [], otherFaces: [], ...tl,
   };
-  const tokAbs = spec.abilities_text ? tokenAbilities(spec.abilities_text) : [];
+  let tokAbs = spec.abilities_text ? tokenAbilities(spec.abilities_text) : [];
+  // One triggered or activated ability in the granted-ability grammar ("Whenever you cast a noncreature spell,
+  // this token deals 1 damage to each opponent."): compiled from its text.
+  if (!tokAbs && spec.abilities_text && !/\n/.test(spec.abilities_text.trim())) {
+    const kwFree = String(spec.abilities_text).replace(/\([^)]*\)/g, '').trim();
+    const cg = require('./rules').compileGranted(kwFree);
+    if (cg && cg.trigger) tokAbs = [{ kind: 'triggered', trigger: Object.assign({}, cg.trigger, cg.holder ? {} : { subject: { or_self: true } }), effects: cg.effects, text: kwFree }];
+    else if (cg && cg.cost) tokAbs = [{ kind: 'activated', cost: cg.cost, effects: cg.effects, text: kwFree }];
+  }
   if (tokAbs && tokAbs.length) def.abilities = tokAbs;
   { const tx = /\btoxic (\d+)\b/i.exec(spec.abilities_text || ''); if (tx) def.keywords.set('toxic', tx[1]); }
   { const sm = /^\*\/\*$/.test(String(spec.pt || '').trim()) && /power and toughness are each equal to (the number of [^."]+)/i.exec(spec.abilities_text || ''); if (sm) { def.starPT = sm[1]; def.hasPT = true; } }
