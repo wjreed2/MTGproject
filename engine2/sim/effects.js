@@ -136,6 +136,8 @@ function fizzles(g, ctx) {
   return true;
 }
 
+/** An effect whose sentence starts "It …" / "That creature …" and names no target of its own. */
+function isAnaphor(e) { const t = String((e && e.text) || '').trim(); return /^(it|that creature)\b/i.test(t) && !/\btarget\b/i.test(t); }
 function ownTargets(g, e, ctx, opts) {
   const f = e.target && e.target.object;
   const who = e.target && e.target.who;
@@ -157,13 +159,16 @@ function ownTargets(g, e, ctx, opts) {
   // "…onto that planeswalker" in an ability that targets nothing: the permanent the trigger is about.
   if (ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && !/\btarget\b/i.test(ctx.abilityText || '')
       && /\bthat (creature|planeswalker|permanent|artifact|enchantment|land)\b/i.test(e.text || '') && !g.isForeign(ctx.evt.obj) && F.matches(g, f, ctx.evt.obj, ctx.src, ctx.evt.obj)) return untargeted([ctx.evt.obj]);
+  // "Put a +1/+1 counter on target creature. It gains flying until end of turn." (Ms. Bumbleflower): "it" is what the
+  // effect before it targeted, not a second target.
+  if (isAnaphor(e) && ctx.aimed && ctx.aimed.length) { const was = ctx.aimed; return chosen(g, e, ctx, () => was.filter(o => o.zone === 'battlefield')); }
   return chosen(g, e, ctx, () => {
     const cands = pool().filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj));
     if (!cands.length) return [];
     const n = (e.target && e.target.n_targets) || 1;
     // Cast in response to help one particular permanent.
-    if (ctx.want && n === 1 && cands.includes(ctx.want)) return [ctx.want];
-    return g.pilot.chooseCreatures(g, cands, n, e.op, ctx);
+    if (ctx.want && n === 1 && cands.includes(ctx.want)) return (ctx.aimed = [ctx.want]);
+    return (ctx.aimed = g.pilot.chooseCreatures(g, cands, n, e.op, ctx));
   });
 }
 
@@ -603,7 +608,7 @@ const OPS = {
         const og = p.game;
         let cands = og.bf.filter(o => F.matches(og, Object.assign({}, f, { controller: null }), o, null));
         if (optional) { if (any || g.table.active !== g) break; cands = cands.filter(o => o.isToken && og.chars(o).power <= 1); if (!cands.length) continue; }
-        for (const o of (f.all ? cands : og.pilot.chooseSacrifice(og, cands, Math.min(k, cands.length), null))) { og.sacrifice(o); any = true; }
+        for (const o of (f.all ? cands : og.pilot.chooseSacrifice(og, cands, Math.min(k, cands.length), ctx.src || null))) { og.sacrifice(o); any = true; }   // the source: the person's question names it
       }
       g.table.settle();
       if (s !== 'all') return any;
@@ -938,7 +943,7 @@ const OPS = {
     }
     if (kw === 'prepared') { if (!ctx.src || ctx.src.zone !== 'battlefield' || !ctx.src.def.prepDef) return false; ctx.src.prepared = true; g.dirty(); return true; }
     // "That token gains haste" — the thing this ability just made.
-    const targets = ctx.last && ctx.last.length && /\b(it|that token|those tokens|the token|except it)\b/i.test(e.text || '') ? ctx.last.filter(o => o.zone === 'battlefield') : ownTargets(g, e, ctx);
+    const targets = !(isAnaphor(e) && ctx.aimed && ctx.aimed.length) && ctx.last && ctx.last.length && /\b(it|that token|those tokens|the token|except it)\b/i.test(e.text || '') ? ctx.last.filter(o => o.zone === 'battlefield') : ownTargets(g, e, ctx);
     for (const o of targets) g.addMod(o, { kw, until: untilOf(e) });
     return targets.length > 0;
   },
@@ -2102,9 +2107,10 @@ function anyTargetDamage(g, e, ctx, n, who) {
 /** Run an effect list. Returns true if anything happened. */
 // X for "mana value X" filters while this list runs: the spell's or ability's X, else its source's paid X.
 function run(g, list, ctx) {
-  const was = g._runX;
+  const was = g._runX, holder = g.table || g, srcWas = holder.runSrc;
   g._runX = ctx.x != null && ctx.x !== 0 ? ctx.x : (ctx.src && ctx.src.xPaid ? ctx.src.xPaid : (ctx.x != null ? ctx.x : was));
-  try { return runList(g, list, ctx); } finally { g._runX = was; }
+  if (ctx.src && ctx.src.def) holder.runSrc = ctx.src;            // the card whose effect is running: tokens made now remember it (Game#createToken)
+  try { return runList(g, list, ctx); } finally { g._runX = was; holder.runSrc = srcWas; }
 }
 function runList(g, list, ctx) {
   if (ctx.trigger && !ctx.announcing && list && list.length && BRAIDS.test(ctx.abilityText || '') && list[0].op === 'sacrifice_forced') return braidsEnd(g, ctx);

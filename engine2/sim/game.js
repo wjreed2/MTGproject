@@ -602,7 +602,10 @@ class Game {
       const pay = /you may pay (\d+) life/.exec(t);
       if (pay) { if (this.you.life > 10 + (+pay[1]) && this.payForUntapped !== false) { if (!dry) this.you.life -= +pay[1]; continue; } return true; }
       if (/unless you have two or more opponents/.test(t)) { if (this.livingOpps().length >= 2) continue; return true; }
-      let m = /unless you control (?:an? |two or more |three or more )?(?:other )?([a-z]+)/.exec(t);
+      // Fast lands (Seachrome Coast): read before the subtype rule below, which would take "two" for a land type.
+      let m = /unless you control (two|three) or fewer other lands/.exec(t);
+      if (m) { const n = { two: 2, three: 3 }[m[1]]; if (this.bf.filter(o => o !== obj && o.def.isLand).length <= n) continue; return true; }
+      m = /unless you control (?:an? |two or more |three or more )?(?:other )?([a-z]+)/.exec(t);
       if (m) {
         const need = /two or more/.test(t) ? 2 : /three or more/.test(t) ? 3 : 1;
         const sub = m[1].replace(/s$/, '');
@@ -612,8 +615,6 @@ class Game {
       }
       m = /if you control (two|three|four) or more other lands/.exec(t);
       if (m) { const n = { two: 2, three: 3, four: 4 }[m[1]]; if (this.bf.filter(o => o !== obj && o.def.isLand).length >= n) return true; continue; }
-      m = /unless you control (two|three) or fewer other lands/.exec(t);
-      if (m) { const n = { two: 2, three: 3 }[m[1]]; if (this.bf.filter(o => o !== obj && o.def.isLand).length <= n) continue; return true; }
       // "You may have this land enter tapped. If you do, …" (Mariposa Military Base): untapped, without the bonus.
       if (/^you may have (this|it|~)[a-z ]* enter tapped\b/.test(t.trim())) continue;
       // Any other "unless <condition>": the condition reader decides; unreadable falls back to tapped.
@@ -697,6 +698,8 @@ class Game {
       if (same >= cap) return capped('token copies with triggers capped at ' + cap);
     }
     const o = this.newObj(def, 'gone'); o.isToken = true;
+    // The card that made it (the table shows that card's own token: Vren's Rat, not another set's 1/1 Rat).
+    { const by = (this.table || this).runSrc; const bd = by && (by.frontDef || by.def); if (bd && bd.name && !bd.isToken) o.madeBy = bd.name; }
     this.you.battlefield.push(o); o.zone = 'battlefield'; this.dirty();
     this._entered(o, opts || {});
     return o;
@@ -801,7 +804,16 @@ class Game {
         if (!this.isCreature(o) || o.zone !== 'battlefield') continue;
         const ch = this.chars(o);
         if (ch.toughness <= 0 && o.def.ptUnknown) { this.skip(o.def.frontName || o.def.name, 'power/toughness missing from the card data'); continue; }
-        if (ch.toughness <= 0) { this.move(o, 'graveyard'); changed = true; }
+        if (ch.toughness <= 0) {
+          // Said before it moves, so a live table shows it reaching the battlefield and why it died (Spore Frog under
+          // M.O.D.O.K.'s "creatures your opponents control get -1/-1"), not a card going from the stack to exile.
+          if (this.opts.trace) {
+            const all = this.table ? this.table.games.filter(h => !h.eliminated).flatMap(h => h.bf) : this.bf;
+            const why = [...new Set(all.filter(x => x !== o && /\bget -\d+\/-\d+/i.test(x.def.text || '')).map(x => x.def.name))].slice(0, 3);
+            this.note(`${o.def.name} dies: its toughness is ${ch.toughness}${why.length ? ' (' + why.join(', ') + ')' : ''}`);
+          }
+          this.move(o, 'graveyard'); changed = true;
+        }
         else if (o.damage >= ch.toughness && !ch.keywords.has('indestructible')) { if (!this.regenerate(o)) this.move(o, 'graveyard'); changed = true; }
       }
       // The other checks in one pass (one copy of the battlefield, not five).

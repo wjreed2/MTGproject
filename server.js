@@ -4680,7 +4680,9 @@ app.delete('/api/decks/:id/share-link', requireAuth, async (req, res) => {
 // (docs/30-playtest-vs-ai.md). Off unless TABLETOP_URL and PLAYTEST_SECRET are both set.
 const { playtestRouter } = require(path.join(__dirname, 'lib', 'playtest', 'routes.js'));
 const { SessionManager: PlaytestSessions } = require(path.join(__dirname, 'lib', 'playtest', 'session.js'));
-const playtestSessions = new PlaytestSessions({ max: Math.max(1, parseInt(process.env.PLAYTEST_MAX_SESSIONS || '4', 10) || 4), store: require('./lib/playtest/session').simUnreadStore(db) });
+// One engine log per game (lib/playtest/game-log.js), the newest 200 kept: PLAYTEST_LOG_DIR, else logs/playtest here; "off" for none.
+const playtestLogDir = process.env.PLAYTEST_LOG_DIR === 'off' ? null : (process.env.PLAYTEST_LOG_DIR || path.join(__dirname, 'logs', 'playtest'));
+const playtestSessions = new PlaytestSessions({ max: Math.max(1, parseInt(process.env.PLAYTEST_MAX_SESSIONS || '4', 10) || 4), store: require('./lib/playtest/session').simUnreadStore(db), logDir: playtestLogDir });
 const playtestLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 6,

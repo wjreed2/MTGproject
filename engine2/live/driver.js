@@ -1149,7 +1149,7 @@ function makeDriver(c, port, hs) {
         if (got.length >= min && got.length) { D.pre.targets = D.pre.targets.filter(t => !got.some(o => D.refMatches(o, t))); return got; }
       }
       return D.ask({ kind: 'choose', what: spec.what, purpose: spec.purpose || null, source: spec.source ? D.ref(spec.source) : null, min, max, private: !!spec.private,
-        options: cands.map(o => D.opt(o)), default: { choose: dflt.map(keyOf) }, text: spec.text }, a => {
+        options: cands.map(o => D.opt(o)), default: { choose: dflt.map(keyOf) }, ...(spec.suggest === false ? { suggest: false } : {}), text: spec.text }, a => {
         const got = D.pickFrom(cands, a && a.choose, max);
         return got.length >= min && got.length <= max ? got : dflt;
       });

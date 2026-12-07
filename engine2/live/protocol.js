@@ -38,6 +38,8 @@
  * @property {string|null} pt    "1/1", null for non-creatures
  * @property {string[]} colors   ['R']
  * @property {string} text       rules text, '' when vanilla
+ * @property {string|null} from the card that made it (its own token is shown), null when unknown
+ * @property {boolean} [copy]  a token copy of a card (Darkstar Augur's copy of itself): shown as that card
  * @property {boolean} tapped
  *
  * @typedef {object} Action      one thing the person may do now (the "legal actions" list; legal.js)

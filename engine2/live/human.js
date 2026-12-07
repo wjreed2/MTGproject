@@ -236,7 +236,11 @@ function makeHumanPilot(D) {
     chooseSacrifice(g, cands, n, src) {
       if (n <= 0 || !cands.length) return [];
       if (forced(cands, n)) return cands.slice(0, n);
-      return D.choose({ what: 'sacrifice', text: `Sacrifice ${n === 1 ? 'a permanent' : n + ' permanents'}${src ? ' (' + src.def.name + ')' : ''}`, cands, min: n, max: n, dflt: ai.chooseSacrifice(g, cands, n, src) });
+      // Named by what is asked for ("a creature") and by the card asking, and nothing chosen in advance: the person
+      // picks what to lose (the engine's pick is still a button, and the answer when none comes).
+      const kind = cands.every(o => g.isCreature(o)) ? ['a creature', 'creatures'] : cands.every(o => o.def.isLand) ? ['a land', 'lands'] : cands.every(o => o.def.types.has('artifact')) ? ['an artifact', 'artifacts'] : ['a permanent', 'permanents'];
+      const why = src && src.def ? `${src.def.name}${src.home && src.home !== g ? ` (${src.home.name}'s)` : ''}: ` : '';
+      return D.choose({ what: 'sacrifice', text: `${why}sacrifice ${n === 1 ? kind[0] : n + ' ' + kind[1]}`.replace(/^s/, 'S'), cands, min: n, max: n, dflt: ai.chooseSacrifice(g, cands, n, src), suggest: false });
     },
     chooseCards(g, cands, n, to) {
       if (n <= 0 || !cands.length) return [];

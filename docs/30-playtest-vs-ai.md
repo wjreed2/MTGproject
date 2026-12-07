@@ -44,6 +44,7 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
 | `lib/playtest/routes.js` | `GET /api/playtest/status`, `POST /api/playtest/start`; `playtestConfig(env)` |
 | `lib/playtest/decks.js` | Load a deck (owner only), coverage checks with plain reasons, opponent choice, decklist text |
 | `lib/playtest/session.js` | `Session` (one table, three bots and the controller, one game) and `SessionManager` (a cap, one per account); the not-read list to `lib/sim-unread.js` |
+| `lib/playtest/game-log.js` | One game's engine log: the seed and decks, every op with its caption, every question to the person and the answer, the person's plays. To check a report from a game against what the engine did |
 | `lib/playtest/table-client.js` | One bot's socket: welcome + patches → its copy of the table, private replies, reconnect, 4410 |
 | `lib/playtest/tabletop-adapter.js` | The adapter between `engine2/live` and the table: ops → intents, says and show updates; prompts → engine waits for the person; the person's gestures and answers → intents and events |
 | `lib/sim-snapshot.js` | `snapshotDeck(db, deck)` (was in `scripts/sim-snapshot-deck.js`, which now uses it) |
@@ -226,6 +227,7 @@ thin outline. AI sockets never see the person's hand, library or engine messages
 | `APP_URL` | the archive's public URL (the share link the tabletop fetches is built from it) |
 | `PLAYTEST_MAX_SESSIONS` | tables at once (default 4) |
 | `PLAYTEST_DEBUG_OPS` | log every op and board report (development) |
+| `PLAYTEST_LOG_DIR` | where each game's engine log goes (default `logs/playtest` in the checkout, gitignored; `off` for none). One file per game, the newest 200 kept |
 
 Without `TABLETOP_URL` or a 16+ character `PLAYTEST_SECRET`, every `/api/playtest` route answers 404 (status says
 `enabled: false`) and the menu entry stays hidden.
