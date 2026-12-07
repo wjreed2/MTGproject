@@ -443,7 +443,7 @@ function landCandidates(g) {
   for (const o of g.you.exile) if (o.def.isLand && o.playableUntil >= g.turnSeq) out.push({ obj: o });
   const top = g.you.library[0];
   if (r.landsFromTop && top && top.def.isLand) out.push({ obj: top });
-  if (r.landsFromGraveyard && (r.gyLandFree || g.gyLandKey !== g.turnKey)) for (const o of g.you.graveyard) if (o.def.isLand) out.push({ obj: o });
+  for (const o of g.gyLands()) out.push({ obj: o });
   return out;
 }
 

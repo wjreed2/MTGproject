@@ -712,7 +712,7 @@ function makePilot(options) {
     // Lands from the top of the library or the graveyard cost no card from hand: take those first.
     const top = g.you.library[0];
     if (rules.landsFromTop && top && top.def.isLand) lands = [top];
-    else if (rules.landsFromGraveyard && (rules.gyLandFree || g.gyLandKey !== g.turnKey) && g.you.graveyard.some(o => o.def.isLand)) lands = g.you.graveyard.filter(o => o.def.isLand);
+    else if (g.gyLands().length) lands = g.gyLands();
     if (!lands.length) {
       // A modal double-faced card with a land on the back: play it as a land when short on lands.
       const backs = g.you.hand.filter(o => o.def.backDef && o.def.backDef.isLand && o.def.layout === 'modal_dfc');      // a transforming card's land back is never played from hand

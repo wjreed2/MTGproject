@@ -86,6 +86,7 @@ function interpretText(text) {
     return !!r && r.def.subLc.some(s => o.def.subLc.includes(s)); });
   // "Destroy all creatures that aren't of the chosen type" (Kindred Judgment, Crippling Fear): the rest.
   eat(/\b(?:that|which) (?:aren'?t|isn'?t|are not|is not) of the chosen type\b|\bnot of the chosen type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !t || !o.def.subLc.includes(t); });
+  eat(/\bof that (?:creature )?type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !!t && o.def.subLc.includes(t); });   // "choose a creature type. Other permanents … of that type" (Selfless Safewright)
   eat(/\bof the chosen type\b|\bchosen type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !!t && o.def.subLc.includes(t); });
   eat(/\bof the chosen colou?r\b|\bchosen colou?r\b/g, (g, o, src) => (src && src.chosenColor ? o.def.colors.includes(src.chosenColor) : o.def.colors.some(c => g.identity.includes(c))));
   const kw = /\bwith (flying|haste|trample|menace|reach|vigilance|defender|lifelink|deathtouch|first strike|double strike|flash|infect)\b/g;

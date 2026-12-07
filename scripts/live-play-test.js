@@ -1340,6 +1340,38 @@ for (const c of require('./fixtures/playtest-cards.json').cards) if (!ALL.has(c.
     { ar: ar && T.games[2].chars(ar), gi: gi && T.games[1].chars(gi) });
 }
 
+{
+  // Kagha: a land milled this turn is a legal "Play … from your graveyard" for the person, once; one milled before is not.
+  let legal = null, legal2 = null, TT = null;
+  const { T, A } = scenario(deckOf(['Kagha, Shadow Archdruid'], 'Forest'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Forest', 'Forest', 'Kagha, Shadow Archdruid'], hand: [] }, 1: {},
+      after: t => { TT = t; const g = t.games[0], fs = g.you.library.filter(o => o.def.name === 'Forest').slice(0, 2); g.move(fs[0], 'graveyard'); g.move(fs[1], 'graveyard'); fs[0].fromLibKey = 'y' + ((g.turnSeq || 0) + 1); fs[1].fromLibKey = 'long ago'; g.dirty(); } },   // the first: milled "this turn" (the turn about to begin)
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1) return null;
+        const g = TT.games[0];
+        if (!legal) { legal = ctx.legal; const a = ctx.legal.find(x => x.type === 'play_land' && /from your graveyard/.test(x.label)); return a ? { type: 'land', id: a.id } : null; }
+        if (!legal2) legal2 = ctx.legal;
+        return null;
+      } }, { maxTurns: 1 });
+  const gyPlays = (legal || []).filter(x => x.type === 'play_land' && /from your graveyard/.test(x.label));
+  check('Kagha: the person may play a Forest milled this turn from the graveyard (one offer: the one milled long ago is not)', gyPlays.length === 1 && gyPlays[0].label === 'Play Forest from your graveyard', (legal || []).map(x => x.label));
+  check('…played, and no second graveyard play is offered that turn', T.games[0].bf.filter(o => o.def.name === 'Forest').length === 3 && !(legal2 || []).some(x => /from your graveyard/.test(x.label)), { forests: T.games[0].bf.filter(o => o.def.name === 'Forest').length, refused: refusals(A), legal2: (legal2 || []).map(x => x.label) });
+}
+{
+  // Lluwen: "Discard a land card" as a cost: the person picks among the land cards in hand only.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['Lluwen, Imperfect Naturalist', 'Grizzly Bears', 'Swamp'], 'Forest'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Lluwen, Imperfect Naturalist'], hand: ['Swamp', 'Grizzly Bears'] }, 1: {} },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.done) return null;
+        const a = ctx.legal.find(x => x.type === 'activate' && /Worm/.test(x.label + ' ' + (x.text || '')));
+        A.done = 1; return a ? { type: 'activate', id: a.id } : null;
+      },
+      ask(p) { if (p.kind === 'choose' && /discard/i.test(p.what || p.purpose || p.text || '')) { asked = p; return { choose: [p.options[0].key] }; } return null; } }, { maxTurns: 1 });
+  const worms = T.games[0].bf.filter(o => o.isToken && o.def.name === 'Worm').length;
+  check('Lluwen: activated by the person; the land discard is paid (Swamp) and Worms come; the Bears stay in hand', at(T, 0, 'Swamp') === 'graveyard' && at(T, 0, 'Grizzly Bears') === 'hand' && worms >= 1, { swamp: at(T, 0, 'Swamp'), bears: at(T, 0, 'Grizzly Bears'), worms, asked: asked && asked.options, refused: refusals(A) });
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

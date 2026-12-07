@@ -353,7 +353,7 @@ class Game {
           else if (k.kind === 'creature_forests') r.creatureForests = true;
           else if (k.kind === 'mana_persists') r.manaPersists = r.manaPersists === 'all' || !k.colors ? 'all' : (r.manaPersists || '') + k.colors.join('');
           else if (k.kind === 'grant_mana') r.grantMana.push(Object.assign({ src: obj }, k));
-          else if (k.kind === 'cast_from') { r.castFrom.push(Object.assign({ src: obj, id: obj.id + ':' + rec.idx }, k)); if (k.lands && k.zone === 'library') r.landsFromTop = true; if (k.lands && k.zone === 'graveyard') r.landsFromGraveyard = true; }
+          else if (k.kind === 'cast_from') { const cf = Object.assign({ src: obj, id: obj.id + ':' + rec.idx }, k); r.castFrom.push(cf); if (k.lands && k.zone === 'library') r.landsFromTop = true; if (k.lands && k.zone === 'graveyard') { if (k.landsOwn) (r.gyLandPerms = r.gyLandPerms || []).push(cf); else r.landsFromGraveyard = true; } }
           else if (k.kind === 'grant_trigger') r.grantTriggers.push(Object.assign({ src: obj }, k));
           else if (k.kind === 'grant_activated') r.grantActivated.push(Object.assign({ src: obj, idx: 'g' + obj.id + ':' + rec.idx }, k));
         }
@@ -474,6 +474,7 @@ class Game {
     if (from === 'battlefield') { obj.lastAnimSub0 = obj.animated && obj.animated.sub; obj.earthbent = false; obj.animated = null; obj.setT = null; obj.wasNonCreature = !!obj.notCreature; obj.notCreature = false; }
     if (from === 'exile' && to !== 'exile') obj.airbent = false;
     this._remove(obj);
+    if (to === 'graveyard') obj.fromLibKey = from === 'library' ? this.turnKey : null;   // "put there from your library this turn" (Kagha)
     if (from === 'battlefield') {
       if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
       for (const o of this.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; o.lastHostKey = this.turnKey; o.lastHostEntry = obj.bfEntries || 0; }
@@ -1917,11 +1918,29 @@ class Game {
     const run = () => { for (const rec of pd.statics) effects.run(this, rec.a.effects, { src: obj, spell: true, x: 0 }); };
     if (this.table) { this.table.push({ kind: 'ability', g: this, src: obj, label: pd.name, effs: [], ctx: { src: obj }, resolve: run }); this.flush(); } else { run(); this.flush(); }
   }
+  /**
+   * Lands this player may play from the graveyard now: every one under a standing permission (Crucible of Worlds; one a
+   * turn for Muldrotha), and those a narrower one allows (Kagha: a land milled this turn, sharing its once a turn).
+   */
+  gyLands() {
+    const r = this.rules(), out = new Set();
+    if (r.landsFromGraveyard && (r.gyLandFree || this.gyLandKey !== this.turnKey)) for (const o of this.you.graveyard) if (o.def.isLand) out.add(o);
+    for (const k of r.gyLandPerms || []) {
+      if (k.yourTurn && this.phase === 'opp') continue;
+      if (k.once && (k.src.used || {})['cf' + k.id] === this.turnKey) continue;
+      for (const o of this.you.graveyard) if (o.def.isLand && (!k.objTest || k.objTest(o, this))) out.add(o);
+    }
+    return [...out];
+  }
   playLand(obj, opts) {
     // A modal double-faced card played as its land face.
     if (opts && opts.back && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
     this.note(`play ${obj.def.name}${obj.zone !== 'hand' ? ' from ' + obj.zone : ''}`);
-    if (obj.zone === 'graveyard') this.gyLandKey = this.turnKey;
+    if (obj.zone === 'graveyard') {
+      const r = this.rules();
+      if (r.landsFromGraveyard && (r.gyLandFree || this.gyLandKey !== this.turnKey)) this.gyLandKey = this.turnKey;
+      else { const k = (r.gyLandPerms || []).find(x => (!x.objTest || x.objTest(obj, this)) && (x.src.used || {})['cf' + x.id] !== this.turnKey); if (k) { k.src.used = k.src.used || {}; k.src.used['cf' + k.id] = this.turnKey; } }
+    }
     const fromExile = obj.zone === 'exile';
     this.you.landsPlayed++;
     this.move(obj, 'battlefield');
@@ -1988,6 +2007,17 @@ class Game {
       extra = { exileCard: pick };
       }
     }
+    // "Discard a land card" / "Discard a creature card" / "Discard two cards" (Lluwen, and Thranduil borrowing her ability):
+    // a discard of a kind, from the hand. The pilot (or the person, at a live table) picks among the cards that qualify.
+    else if (c.other && /^discard (an?|one|two|three|x) ?((?:non)?[a-z]+(?: or [a-z]+)?)? cards?$/i.test(String(c.other).trim())) {
+      const m = /^discard (an?|one|two|three|x) ?((?:non)?[a-z]+(?: or [a-z]+)?)? cards?$/i.exec(String(c.other).trim());
+      const n = { a: 1, an: 1, one: 1, two: 2, three: 3 }[m[1].toLowerCase()];
+      if (!n) { this.skip(obj.def.name, 'ability cost not modelled: ' + c.other); return null; }
+      const words = (m[2] || '').toLowerCase().split(/\s+or\s+/).filter(Boolean);
+      const only = o => !words.length || words.some(w => w === 'nonland' ? !o.def.isLand : w === 'land' ? o.def.isLand : o.def.types.has(w) || o.def.subLc.includes(w));
+      if (this.you.hand.filter(only).length < n) return null;
+      extra = { discardN: n, discardOnly: words.length ? only : null };
+    }
     else if (c.other && /^pay life equal to the number of colou?rs in your commanders?'? colou?r identity$/i.test(String(c.other).trim())) { const n = (this.identity || '').replace(/C/g, '').length; if (this.you.life <= n + 10) return null; extra = { life: n }; }
     else if (c.other || c.untap_symbol) { this.skip(obj.def.name, 'ability cost not modelled: ' + (c.other || '{Q}')); return null; }
     // "Activate only if you have no cards in hand" / "…if you created a token this turn".
@@ -1999,7 +2029,7 @@ class Game {
     if ((obj.used['n' + rec.idx + ':' + this.turnKey] || 0) >= 40) return null;
     if (c.tap && !this.canTapForCost(obj)) return null;
     if (c.remove_counter && !((obj.counters || {})[c.remove_counter] > 0)) return null;
-    if (c.discard && this.you.hand.length < c.discard) return null;
+    if (c.discard && !(extra && extra.discardN) && this.you.hand.length < c.discard) return null;
     if (c.life && this.you.life <= c.life) return null;
     let sac = null;
     if (c.sacrifice) {
@@ -2043,7 +2073,9 @@ class Game {
     if (c.tap) { obj.tapped = true; this.dirty(); this.tappedNow(obj); }
     if (info.tapOther) { for (const o of [].concat(info.tapOther)) o.tapped = true; this.dirty(); this.tappedNow([].concat(info.tapOther)); }
     if (c.life) this.loseLife(c.life);
-    if (c.discard) for (const o of this.pilot.chooseDiscard(this, c.discard)) this.discard(o);
+    const ex0 = info.extra;
+    if (ex0 && ex0.discardN) for (const o of this.pilot.chooseDiscard(this, ex0.discardN, null, ex0.discardOnly ? { only: ex0.discardOnly } : undefined)) this.discard(o);
+    else if (c.discard) for (const o of this.pilot.chooseDiscard(this, c.discard)) this.discard(o);
     if (c.remove_counter) this.addCounter(obj, c.remove_counter, -1);
     if (c.other && /exhaust/i.test(c.other)) (obj.exhausted = obj.exhausted || {})[rec.idx] = true;
     const ex = info.extra;
@@ -2093,7 +2125,7 @@ class Game {
       if (k.yourTurn && this.phase === 'opp') continue;
       const pool = k.zone === 'library' ? (top ? [top] : []) : this.you.graveyard;
       for (const o of pool) {
-        if (o.def.isLand || !k.test(o.def)) continue;
+        if (o.def.isLand || !k.test(o.def) || (k.objTest && !k.objTest(o, this))) continue;
         const keys = k.perType ? [...o.def.types].filter(t => PERMANENT_TYPE_SET.has(t)).map(t => 'cf' + k.id + ':' + t) : k.once ? ['cf' + k.id] : [];
         const key = keys.find(x => src.used[x] !== this.turnKey);
         if (keys.length && !key) continue;

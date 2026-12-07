@@ -437,6 +437,11 @@ function classifyStatic(rec, e) {
     if ((m = /you may (play lands and )?cast spells from the top of your library/.exec(t))) return { kind: 'cast_from', zone: 'library', lands: !!m[1], test: () => true, life: /pay life equal to its mana value rather than/.test(lc(a.text) + ' ' + t) };
     // "Once during each of your turns, you may cast a Dragon creature spell from your graveyard."
     if ((m = /you may cast an? ([a-z]+)(?: (creature|permanent))? spell from your graveyard/.exec(t))) return { kind: 'cast_from', zone: 'graveyard', once: /once (during )?each/.test(lc(a.text) + ' ' + t), yourTurn: true, test: typeTest([m[1]]) };
+    // "Once during each of your turns, you may play a land or cast a permanent spell from among cards in your graveyard
+    // that were put there from your library this turn" (Kagha, Shadow Archdruid): one card a turn, land or spell, and only
+    // a card milled this turn (Game#move stamps it, fromLibKey).
+    if (/once during each of your turns, you may play a land or cast a permanent spell from among cards in your graveyard that were put there from your library this turn/.test(lc(a.text) + ' ' + t))
+      return { kind: 'cast_from', zone: 'graveyard', once: true, yourTurn: true, lands: true, landsOwn: true, test: d => d.isPermanent, objTest: (o, g) => o.fromLibKey === g.turnKey };
     // Muldrotha: a land, and one permanent spell of each permanent type, from the graveyard each turn.
     if (/cast a permanent spell of each permanent type from your graveyard/.test(lc(a.text) + ' ' + t)) return { kind: 'cast_from', zone: 'graveyard', perType: true, yourTurn: true, lands: true, test: d => d.isPermanent };
     if (/you may cast this card from your graveyard/.test(t) || (e.target == null && /^(graveyard|exile)$/.test(e.zone_from || '') && /this card/.test(lc(a.text)))) return { kind: 'moot' };   // read at load: def.castSelfFrom

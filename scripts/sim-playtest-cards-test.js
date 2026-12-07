@@ -91,5 +91,79 @@ console.log('Kindred Judgment — choose a creature type, destroy all creatures 
   check('…nothing is skipped', !skipsOf(g[0], 'Kindred Judgment').length, skipsOf(g[0], 'Kindred Judgment'));
 }
 
+console.log('Kagha, Shadow Archdruid — once a turn, a land or permanent spell milled this turn, from the graveyard');
+{
+  const { g, put } = pod([['Kagha, Shadow Archdruid', 'Llanowar Elves', 'Hill Giant'], []]);
+  const me = g[0];
+  put(me, 'Kagha, Shadow Archdruid');
+  for (let i = 0; i < 3; i++) put(me, 'Forest');
+  const old = me.you.library.find(o => o.def.name === 'Plains');
+  me.move(old, 'graveyard'); old.fromLibKey = 'earlier';               // milled on an earlier turn
+  const elf = me.you.library.find(o => o.def.name === 'Llanowar Elves'), forest = me.you.library.find(o => o.def.name === 'Forest');
+  me.move(elf, 'graveyard'); me.move(forest, 'graveyard'); me.flush();    // milled now
+  me.you.landsPlayed = 0;
+  const gl = me.gyLands();
+  check('a land milled this turn may be played from the graveyard; one milled earlier may not', gl.includes(forest) && !gl.includes(old), gl.map(o => o.def.name));
+  const opts = me.castFromOptions().map(x => x.obj);
+  check('…and a permanent spell milled this turn may be cast from there (Llanowar Elves)', opts.includes(elf), opts.map(o => o.def.name));
+  me.playLand(forest);
+  check('play the Forest from the graveyard: it is on the battlefield', forest.zone === 'battlefield');
+  check('…that was the once this turn: no more lands or spells from the graveyard through Kagha', !me.gyLands().length && !me.castFromOptions().some(x => x.obj === elf), { lands: me.gyLands().map(o => o.def.name), spells: me.castFromOptions().map(x => x.obj.def.name) });
+  check('…nothing is skipped', !skipsOf(me, 'Kagha, Shadow Archdruid').length, skipsOf(me, 'Kagha, Shadow Archdruid'));
+}
+
+console.log('Lluwen — "{2}{B/G}{B/G}{B/G}, {T}, Discard a land card": a Worm for each land card in your graveyard');
+{
+  const { g, put } = pod([['Lluwen, Imperfect Naturalist', 'Thranduil, the Elvenking'], []]);
+  const me = g[0];
+  for (let i = 0; i < 5; i++) put(me, 'Forest');
+  const ll = put(me, 'Lluwen, Imperfect Naturalist');
+  for (const o of me.you.hand.splice(0)) me.you.library.push(o), o.zone = 'library';
+  const giant = me.you.library.find(o => o.def.name === 'Grizzly Bears') || null;
+  const swamp = me.you.library.find(o => o.def.name === 'Swamp'); me.move(swamp, 'hand');
+  const p1 = me.you.library.find(o => o.def.name === 'Plains'); me.move(p1, 'graveyard');
+  const rec = ll.def.activated.find(r => /Worm/.test(r.a.text || ''));
+  me.dirty();
+  const info = me.activatable(ll, rec);
+  check('activatable with a land card in hand', !!info, skipsOf(me, 'Lluwen, Imperfect Naturalist'));
+  const worms0 = me.bf.filter(o => o.isToken).length;
+  if (info) { me.activate(ll, rec, info); me.flush(); }
+  const landsInGy = me.you.graveyard.filter(o => o.def.isLand).length;
+  check('…the Swamp is discarded as the cost, then a Worm for each land card in the graveyard (the Swamp counts)', swamp.zone === 'graveyard' && landsInGy >= 2 && me.bf.filter(o => o.isToken && o.def.name === 'Worm').length - worms0 === landsInGy, { swamp: swamp.zone, landsInGy, worms: me.bf.filter(o => o.isToken).length - worms0 });
+  const bear = me.you.library.find(o => o.def.name === 'Grizzly Bears'); if (bear) me.move(bear, 'hand');
+  ll.tapped = false; me.dirty();
+  check('…with no land card in hand, it can\'t be activated (a nonland card is no use)', !me.activatable(ll, rec));
+  check('…nothing is skipped', !skipsOf(me, 'Lluwen, Imperfect Naturalist').length, skipsOf(me, 'Lluwen, Imperfect Naturalist'));
+}
+
+console.log('Thranduil, the Elvenking — has the activated abilities of Elf cards in your graveyard (Lluwen\'s, with its discard cost)');
+{
+  const { g, put } = pod([['Lluwen, Imperfect Naturalist', 'Thranduil, the Elvenking'], []]);
+  const me = g[0];
+  for (let i = 0; i < 6; i++) put(me, 'Forest');
+  const th = put(me, 'Thranduil, the Elvenking');
+  const ll = ['library', 'hand'].map(z => me.you[z].find(o => o.def.name === 'Lluwen, Imperfect Naturalist')).find(Boolean); me.move(ll, 'graveyard');
+  for (const o of me.you.hand.filter(o => !o.def.isLand)) { me.you.hand.splice(me.you.hand.indexOf(o), 1); me.you.library.push(o); o.zone = 'library'; }
+  const sw = me.you.library.find(o => o.def.name === 'Swamp'); me.move(sw, 'hand');
+  me.dirty();
+  const recs = me.grantedAbilities(th).filter(r => /Worm/.test(r.a.text || ''));
+  check('with Lluwen in the graveyard, Thranduil has her Worm ability', recs.length === 1 && recs[0].from === 'Lluwen, Imperfect Naturalist', me.grantedAbilities(th).map(r => r.a.text));
+  const inf = recs[0] && me.activatable(th, recs[0]);
+  const worms0 = me.bf.filter(o => o.isToken).length;
+  if (inf) { me.activate(th, recs[0], inf); me.flush(); }
+  check('…activated: the Swamp is discarded as its cost and Worms come', !!inf && sw.zone === 'graveyard' && me.bf.filter(o => o.isToken && o.def.name === 'Worm').length > worms0, { inf: !!inf, sw: sw.zone, skips: skipsOf(me, 'Thranduil, the Elvenking') });
+}
+
+console.log('Selfless Safewright — choose a creature type; other permanents of it gain hexproof and indestructible');
+{
+  const { g, put } = pod([['Selfless Safewright', 'Llanowar Elves', 'Hill Giant'], []], { pilot: { chooseCreatureType: () => 'elf' } });
+  const me = g[0];
+  const elf = put(me, 'Llanowar Elves'), giant = put(me, 'Hill Giant');
+  const sw = put(me, 'Selfless Safewright');
+  check('Elf chosen: the Llanowar Elves gains hexproof and indestructible', me.hasKw(elf, 'hexproof') && me.hasKw(elf, 'indestructible'), [...me.chars(elf).keywords]);
+  check('…the Hill Giant (a Giant) does not', !me.hasKw(giant, 'hexproof') && !me.hasKw(giant, 'indestructible'));
+  check('…nothing is skipped', !skipsOf(me, 'Selfless Safewright').length, skipsOf(me, 'Selfless Safewright'));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
