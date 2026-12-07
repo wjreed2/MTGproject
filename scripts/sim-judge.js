@@ -73,6 +73,7 @@ const SYSTEM = [
   '- engine_suspect: the log shows something that looks like a simulator or rules error rather than a choice — a card doing nothing it should, an illegal play, an impossible number. Use this instead of blaming the pilot.',
   '- other: anything else, explained in the note.',
   'In `card`, give the exact card name from the log that the misplay is about (empty if none). Severity: 1 minor, 2 clear, 3 game-changing. Notes: at most 25 words, concrete.',
+  'A line "combo plan: assembling …" means that pilot is deliberately playing for a combo and names what it still waits for. Holding its commander or the combo\'s host back, keeping creatures home ("kept home (no free attack)"), and discarding or milling the named pieces are the plan, not misplays — judge instead whether it digs for the missing pieces well and goes off as soon as it can. A line "combo: …" or "loop: …" is the combo being executed as a shortcut (one real cycle, then repeated); it is not an engine error.',
   'The log is terse: an effect that prints nothing is not proof nothing happened, and hidden information (opponents\' hands) stays hidden. Do not invent misplays to fill space — most ordinary turns deserve 8–10 and an empty list. Use your knowledge of what the named cards actually do.',
   'Return one entry for every turn number you are given, in order.',
 ].join('\n');
