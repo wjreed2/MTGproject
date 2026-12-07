@@ -1156,3 +1156,77 @@ Phyrexian Altar + Diregraf Captain). Flagged in the 64-deck pool: Edgar (pair), 
   Sisay's tutoring choices.
 - Umbra armor is listed as a keyword but not applied; damage redirection (Pariah, With Great Power) unread —
   both would cut Light-Paws, still the pool's top deck.
+
+## Twelfth round — night batch 2: ten more decks (2026-12-07)
+
+Same method as batch 1 (own pod group `sim4/b2`, lists in the scratchpad only; "% new" against the 64-deck
+pool and batch 1; 60 pods × 4 games per deck, par 25%). "Before" is c41730d (batch 1's commit), "after" this commit.
+
+| deck | source | archetype | % new | win rate before → after |
+|---|---|---|---|---|
+| Caesar, Legion's Emperor | precon, Hail, Caesar (Fallout 2024) | tokens, sacrifice modes | 61.6 | 19.6% → 7.9% |
+| Éowyn, Shieldmaiden | precon, Riders of Rohan (LotR 2023) | Humans, attack triggers | 53.1 | 26.7% → 37.1% |
+| Brimaz, Blight of Oreskos | precon, Growing Threat (March of the Machine 2023) | incubate, battles | 49.4 | 16.3% → 16.7% |
+| Terra, Herald of Hope | precon, Revival Trance (Final Fantasy 2025) | reanimation, mill | 46.7 | 25.4% → 18.8% |
+| Mr. House, President and CEO | EDHREC average | dice | 44.0 | 10.0% → 12.5% |
+| Aragorn, the Uniter | EDHREC average | four-colour spells | 41.4 | 26.3% → 25.8% |
+| Feather, the Redeemed | EDHREC average | heroic, recast spells | 40.5 | 18.3% → 36.7% |
+| Anim Pakal, Thousandth Moon | EDHREC average | Gnome go-wide aggro | 35.9 | 75.8% → 67.5% |
+| Rhys the Redeemed | EDHREC average | token doubling | 35.4 | 31.7% → 28.3% |
+| Jhoira of the Ghitu | EDHREC average | suspend | 34.6 | 12.9% → 15.4% |
+
+330 distinct cards were new. One had no semantics and was extracted locally, run `sim-night-b2` (dry run
+first: 1 = 1; layout `normal`): Bandage. It awaits a production push.
+
+- **Anim Pakal at 68%** (over 45%): read in traces. Its trigger is read as printed (a counter, then that many
+  tapped-and-attacking Gnomes, only for non-Gnome attacks), and Rosie Cotton / Reckless Fireweaver / Arabella
+  do what they say. The batch's other decks are slow and rarely block a wide board early. Plausible; watch it.
+- **Caesar fell** 20 → 8: his attack trigger made two modes for free — the "you may sacrifice another
+  creature. When you do" was ignored (fixed). **Feather** doubled: its recursion and heroic were missing.
+
+### Fixed (each with a kernel check)
+
+- **This-turn logs**: "if another Human entered the battlefield under your control this turn" (Éowyn), "if a
+  Phyrexian died under your control this turn" (Brimaz) — `Game#turnLog`.
+- **Incubate**: one Incubator with N counters (the extraction sometimes wrote N tokens — Brimaz made seven
+  Germs' worth), and "{2}: Transform" makes a 0/0 Phyrexian artifact creature.
+- **Suspend from Jhoira**: "{2}, exile a nonland card from your hand: four time counters, it gains suspend" —
+  the pilot suspends a card it cannot cast soon; it is cast free when the counters run out.
+- **Squad** (Fallout): paid from spare mana (at most twice); that many token copies. Cards with squad were
+  never cast before.
+- **Dice**: "roll a six-sided die", "roll X dice", "for each Bobblehead", "for each even/odd result", "if you
+  rolled 6 exactly seven times", Barbarian Class / Wyll's extra die, and "whenever you roll a 4 or higher"
+  (Mr. House) for d6 and d20 rolls.
+- **Heroic and Feather**: "whenever you cast a spell that targets this creature / a creature you control"
+  fired for every spell; it checks the spell's targets now. Feather's spells are exiled as they resolve and
+  return at the end step.
+- "You may … When you do" stops when the first part is declined (Caesar).
+- **Omniscience**; **Mirari's Wake / Zendikar Resurgent** land mana doubling; **Ojer Taq**'s tripled tokens;
+  **Shared Animosity**; **Millikin** ("{T}, mill a card"); "your second card each turn" (Prince Imrahil).
+- A transforming card's land back (Ojer Taq // Temple of Civilization) is no longer played from hand.
+- Exiling from an opponent's graveyard tells "if it was a creature card" what was exiled (General's Enforcer
+  made Soldiers off sorceries).
+- **New trigger events (prompt p13)**: `exiled` (emitted on any move to exile), `put_into_graveyard` (as the
+  kernel's `to_graveyard`), `leaves_graveyard` (as `leaves_gy`), `main_phase` (first main phase; both with
+  "each main phase"); `turned_face_up` and `mutates` were already emitted under those names. Left unmapped:
+  `exploits` (exploit itself is not modelled), `explores` (explore is read through its effects, no event),
+  `level_up`, `activates_ability`, `state_trigger`, `commits_crime`.
+
+### Measured
+
+- Skips (400 games, seed 17): 133 cards / 171 rows / 49.2 calls a game → 117 / 149 / 32.0.
+- Crash sweeps: batch 320 games, 64-deck pool 320, batch 1 160: 0 throws.
+- Speed on the 64-deck pool, same session: start-of-night engine 12.92 games/s, this commit 12.6 (−2.4%;
+  the `listens()` gate and a per-deck check in `combatPower` won back about a point).
+- Kernel checks 496 → 524.
+- **Judge** (10 covered games, every deck ≥ 4): mean turn score 8.29 over 343 turns, 60 engine suspicions.
+  37 were real and are fixed above (Feather's recursion 8, incubate 5, Mr. House's d20 rolls 5, Caesar 4,
+  Shared Animosity 4, Omniscience 3, Mirari's Wake 3, General's Enforcer 2, heroic, Blasphemous Act counted as
+  targeting, Ojer Taq's land back).
+
+### Still open (batch 2)
+
+- Zealous Conscripts / exchange-of-control effects keep the creature home; Victimize cast with one target;
+  spells cast with no legal creature target; Augury Adept-style free casts charged; Nezahal not chosen;
+  Manufactor's extra tokens; Champion of Lambholt's block restriction; a dice spell's own result text.
+- Three cards in batch 3 have no semantics (see there).

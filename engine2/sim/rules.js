@@ -150,6 +150,8 @@ function classifyReplacement(rec) {
   }
   // "…on a creature, Spacecraft, or Planet you control": creatures are what the kernel puts counters on.
   if (/counter/.test(ev) && e.op === 'put_counter' && scope && scope.controller === 'you' && (scope.types || []).map(lc).includes('creature') && /twice that many/.test(formula)) return { kind: 'counter_mult', k: 2 };
+  // "If one or more creature tokens would be created under your control, three times that many …" (Ojer Taq): read as for every token.
+  if (/token/.test(ev) && e.op === 'create_token' && scope && scope.controller === 'you' && /^three times that many$/.test(formula.trim())) return { kind: 'token_mult', k: 3 };
   if (!plainScope(scope)) return null;
   if (/token/.test(ev) && e.op === 'create_token') {
     if (/twice that many|double/.test(formula)) return { kind: 'token_mult', k: 2 };

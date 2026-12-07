@@ -423,6 +423,7 @@ function quantity(g, n, ctx, dflt) {
     if (/^for each of that spell'?s colou?rs$/.test(ft) && evt && evt.obj) return (evt.obj.def.colors || []).length;
     if (/^up to that many$/.test(ft) && ctx && ctx.amount != null) return ctx.amount;
     if (/^the result of a d20 roll$/.test(ft)) return 1 + Math.floor(g.rng() * 20);
+    { const eo = /^for each (even|odd) result$/.exec(ft); if (eo) return ctx && ctx.dice ? ctx.dice.filter(r => (r % 2 === 0) === (eo[1] === 'even')).length : 0; }
     if (/^x, where x is less than or equal to the amount of life you gained$/.test(ft) && evt && evt.amount != null) return evt.amount;
     if (/^(x, where x is )?the amount of life you gained$/.test(ft) && evt && evt.amount != null) return evt.amount;
     if (/^(for each |the number of )(other )?(enchantment|artifact|creature|land)s? on the battlefield$/.test(ft)) {
@@ -529,7 +530,7 @@ function condition(g, cond, ctx) {
     if (t === 'otherwise') return !(ctx && ctx.prevDid);
     // A d20 result table: "1—14 | …", "15—20 | …". One roll for the whole ability.
     const dm = /^(\d+)\s*[—–-]\s*(\d+)$/.exec(t) || /^(\d+)$/.exec(t);
-    if (dm && ctx && (/—|–|-/.test(t) || (ctx.d20 != null && !dm[2]) || /\bd20\b/i.test(ctx.abilityText || (ctx.src && ctx.src.def.text) || ''))) { if (!dm[2]) dm[2] = dm[1]; if (ctx.d20 == null) { ctx.d20 = 1 + Math.floor(g.rng() * 20); g.note('    rolled ' + ctx.d20); } return ctx.d20 >= +dm[1] && ctx.d20 <= +dm[2]; }
+    if (dm && ctx && (/—|–|-/.test(t) || (ctx.d20 != null && !dm[2]) || /\bd20\b/i.test(ctx.abilityText || (ctx.src && ctx.src.def.text) || ''))) { if (!dm[2]) dm[2] = dm[1]; if (ctx.d20 == null) { ctx.d20 = 1 + Math.floor(g.rng() * 20); g.note('    rolled ' + ctx.d20); if (g.emit) g.emit('die_roll', { amount: ctx.d20, controller: 'you' }); } return ctx.d20 >= +dm[1] && ctx.d20 <= +dm[2]; }
     // "If it's a Mount", "if that enchantment is an Aura", "if the token is an Aura", "if equipped creature is a Vampire".
     let sm = /^if (it'?s|it is|that (?:creature|card|enchantment|permanent|artifact|token|spell) is|the token is|equipped creature is|enchanted creature is) an? ([a-z]+)$/.exec(t);
     if (sm) {
@@ -744,7 +745,24 @@ function condition(g, cond, ctx) {
   if (/^if you attacked this turn$/.test(t)) return !!g.attackedThisTurn;
   if (/^(at the beginning of )?enchanted player'?s first upkeep each turn$/.test(t)) return !!(ctx && ctx.src && ctx.src.enchantsPlayer);   // the trigger already waits for that player's upkeep, once a turn
   if (/^if a creature died this turn$/.test(t)) return g.diedThisTurn > 0;
-  if (/you draw your second card each turn/.test(t)) return !!(ctx && ctx.evt && ctx.evt.index === 2);
+  {
+    // Dice: "whenever you roll a 4 or higher", "if you rolled 6 or higher", "if you rolled 6 exactly seven times".
+    const rh = /^(?:whenever you roll|if you rolled) (?:a )?(\d+) or higher$/.exec(t);
+    if (rh) { const r = ctx && ctx.evt && ctx.evt.event === 'die_roll' ? ctx.evt.amount : ctx && ctx.dice ? Math.max(0, ...ctx.dice) : null; return r == null ? null : r >= +rh[1]; }
+    const rx = /^if you rolled (\d+) exactly (\w+) times$/.exec(t);
+    if (rx) return !!(ctx && ctx.dice) && ctx.dice.filter(r => r === +rx[1]).length === (WORD_NUM[rx[2]] || +rx[2]);
+    if (/^whenever you roll (one or more dice|a die)$/.test(t)) return true;
+  }
+  {
+    // "if another Human entered the battlefield under your control this turn" (Éowyn), "if a Phyrexian died under your control this turn" (Brimaz).
+    const et = /^if (another |an? |one or more )?(nontoken )?(?:([a-z]+?)s? )?(?:creatures? )?(entered the battlefield|entered|died) under your control this turn$/.exec(t);
+    if (et && g.turnLog) {
+      const kind = /died/.test(et[4]) ? 'died' : 'entered', sub = et[3] && !/^(creature|permanent)$/.test(et[3]) ? et[3] : null;
+      const hits = g.turnLog(kind).filter(x => (!et[2] || !x.token) && (!sub || x.def.subLc.includes(sub) || x.sub === sub) && !(et[1] === 'another ' && src && x.obj === src));
+      return hits.length > 0;
+    }
+  }
+  if (/you draw your second card each turn|^your second card each turn$/.test(t)) return !!(ctx && ctx.evt && ctx.evt.index === 2);
   {
     // "a player draws their second card / casts their second spell during their turn": you on your turn, an opponent on theirs.
     const pm = /^(?:whenever )?a player (?:draws|casts) their (first|second|third) (?:card|spell) during their turn$/.exec(t);

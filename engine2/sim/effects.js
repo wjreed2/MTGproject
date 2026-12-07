@@ -303,6 +303,15 @@ const OPS = {
     } else hit([g.targetOpp()].filter(Boolean));
     return n > 0;
   },
+  /** An Incubator token transformed: a 0/0 Phyrexian artifact creature with its counters. */
+  incubate_flip(g, e, ctx) {
+    const o = ctx.src;
+    if (ctx.announcing || !o || o.zone !== 'battlefield' || g.isCreature(o)) return false;
+    o.animated = { p: 0, t: 0, kw: [], until: null, sub: 'phyrexian' }; g.dirty();
+    g.note(`    the Incubator transforms: a ${g.chars(o).power}/${g.chars(o).toughness} Phyrexian`);
+    g.emit('transforms', { obj: o });
+    return true;
+  },
   gain_life(g, e, ctx) {
     // "Exchange your life total with this creature's toughness" (Tree of Redemption): worth it only while the toughness is higher.
     if (/\bexchange your life total with (this creature|[^.]*?)'s toughness/i.test((e.n && e.n.formula) || e.text || '')) {
@@ -440,11 +449,11 @@ const OPS = {
         const worth = c => (c.def.isCreature ? 3 : 0) + c.def.mv + (c.def.alternative.some(a => a.name === 'flashback') || c.def.gyAbilities.length ? 4 : 0);
         const ff2 = Object.assign({}, f, { zone: null, controller: null, all: null });
         const whole = (f && f.all) || /\b(target player'?s|that player'?s|their|each opponent'?s|all) graveyards?\b/i.test(e.text || '') && (!(e.target && e.target.n_targets) || !f || /^exile (target player|that player|target opponent)'?s graveyard\.?$/i.test((e.text || '').trim()));
-        let did = 0;
+        let did = 0; ctx.last = [];
         for (const p of (every ? opps : [opps.sort((a, b) => b.game.you.graveyard.reduce((n, c) => n + worth(c), 0) - a.game.you.graveyard.reduce((n, c) => n + worth(c), 0))[0]])) {
           const cands = p.game.you.graveyard.filter(c => F.matches(p.game, ff2, c, null)).sort((a, b) => worth(b) - worth(a));
           const take = whole ? cands : cands.slice(0, (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1);
-          for (const c of take) { p.game.move(c, 'exile'); did++; }
+          for (const c of take) { p.game.move(c, 'exile'); did++; ctx.last.push(c); }      // "if it was a creature card" reads the card taken
           if (take.length) g.note(`    exile ${take.length === 1 ? take[0].def.name : take.length + ' cards'} from ${p.game.name}'s graveyard`);
         }
         return did > 0;
@@ -698,6 +707,24 @@ const OPS = {
 
   create_token(g, e, ctx) {
     if (!e.token) return skip(g, ctx, 'token with no description');
+    // Incubate N: ONE Incubator token with N +1/+1 counters (the extraction sometimes writes N tokens).
+    if (/^incubator$/i.test(String(e.token.name || '').trim()) || /\bincubate\b/i.test(e.text || '')) {
+      if (ctx.announcing) return false;
+      const n = F.quantity(g, e.n, ctx, 1);
+      if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'incubate amount');
+      const o = g.createToken(tokenDef({ name: 'Incubator', types: 'Artifact — Incubator', abilities_text: '{2}: Transform this artifact. It transforms into a 0/0 Phyrexian artifact creature.' }), {});
+      if (o && n > 0) g.addCounter(o, '+1/+1', n);
+      if (o) g.note(`    incubate ${n}`);
+      return !!o;
+    }
+    // Squad: "when this creature enters, create that many tokens that are copies of it" — one per squad payment.
+    if (/\btokens? that are copies of it\b/i.test(e.text || '') && e.n && /^that many$/i.test(String(e.n.formula || '').trim()) && ctx.src) {
+      if (ctx.announcing) return false;
+      const k = ctx.src.squadPaid || 0;
+      for (let i = 0; i < Math.min(k * g.rules().tokenMult, 40); i++) if (!g.createToken(ctx.src.frontDef || ctx.src.def, {})) break;
+      if (k) g.note(`    squad: ${k} token cop${k > 1 ? 'ies' : 'y'} of ${ctx.src.def.name}`);
+      return k > 0;
+    }
     // "Create a token that's a copy of target creature" written as a token named "Copy" (Rite of Replication): a real copy.
     if (/^copy$/i.test(String(e.token.name || '').trim()) && !e.token.pt) {
       if (e.target && e.target.object) return OPS.copy_permanent(g, e, ctx);
@@ -1444,6 +1471,28 @@ function animateLand(g, e, ctx) {
   return true;
 }
 
+const DICE = /\broll (a|an|one|two|three|four|five|six|seven|x|\d+) (four|six|eight|ten|twelve|twenty)-sided dic?e\b(?: plus an additional [a-z-]+ die for each ([^.]+?))?(?: for each ([^.]+?))?(?:\.|,|$)/i;
+const SIDES = { four: 4, six: 6, eight: 8, ten: 10, twelve: 12, twenty: 20 };
+/** Roll the dice an effect names; results on ctx.dice, one die_roll event each (Mr. House, Clown Car, Luck Bobblehead). */
+function rollDice(g, m, ctx) {
+  const w = m[1].toLowerCase();
+  let n = /^x$/.test(w) ? (ctx.x || (ctx.src && ctx.src.xPaid) || 0) : (F.WORD_NUM[w] || (w === 'a' || w === 'an' ? 1 : +w) || 1);
+  const per = m[4] || null;
+  if (per) { const k = /^(?:an? |each )?([a-z]+?)s? you control$/i.exec(per.trim()); n = k ? g.bf.filter(o => o.def.subLc.includes(k[1].toLowerCase()) || o.def.types.has(k[1].toLowerCase())).length : n; }
+  if (m[3] && /treasure/i.test(m[3])) n += ctx.treasureMana || 0;
+  const sides = SIDES[m[2].toLowerCase()] || 6;
+  // "If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll" (Barbarian Class, Wyll).
+  const extra = g.bf.some(o => /instead roll that many dice plus one and ignore the lowest roll/i.test(o.def.text || '')) ? 1 : 0;
+  let rolls = [];
+  for (let i = 0; i < n + extra; i++) rolls.push(1 + Math.floor(g.rng() * sides));
+  if (extra) { rolls.sort((a, b) => a - b); rolls = rolls.slice(1); }
+  ctx.dice = rolls;
+  if (sides === 20 && rolls.length && ctx.d20 == null) ctx.d20 = Math.max(...rolls);                  // the d20 result tables read this one
+  g.note(`    rolled ${rolls.join(', ') || 'nothing'} (d${sides})`);
+  for (const r of rolls) g.emit('die_roll', { amount: r, controller: 'you' });
+  return rolls;
+}
+
 const EARTHBEND = /\bearthbend (\d+|x)\b/i;
 /** Earthbend N: a land you control becomes a 0/0 haste creature (still a land) with N +1/+1 counters; it returns tapped when it dies or is exiled. */
 function earthbend(g, n, ctx) {
@@ -2026,6 +2075,29 @@ function runList(g, list, ctx) {
       }
       ctx.prevDid = did; any = any || did; continue;
     }
+    // Dice: "roll a six-sided die", "roll X six-sided dice", "roll a six-sided die for each Bobblehead you control".
+    { const rm = e.op !== 'modal' && e.op !== 'branch' && !ctx.dice && DICE.exec(e.text || '');
+      if (rm) {
+        if (ctx.announcing) { ctx.prevDid = false; continue; }
+        rollDice(g, rm, ctx);
+        if (e.op === 'reveal' || e.op === 'scry' || /^roll\b[^.]*\.?$/i.test(String(e.text || '').trim())) { ctx.prevDid = true; any = true; continue; }
+      } }
+    // Shared Animosity: "it gets +1/+0 until end of turn for each other attacking creature that shares a creature type with it".
+    if (e.op === 'repeat_for_each' && e.n && e.n.of && /shares a creature type with it/i.test(e.n.of.text || '') && (e.sub || []).length === 1 && e.sub[0].op === 'pump' && e.sub[0].pump) {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const it = ctx.evt && ctx.evt.obj;
+      const att = (g.combat && g.combat.attackers) || [];
+      const k = it && it.zone === 'battlefield' ? att.filter(o => o !== it && o.zone === 'battlefield' && o.def.subLc.some(x => it.def.subLc.includes(x))).length : 0;
+      if (k) { g.addMod(it, { p: (e.sub[0].pump.p || 0) * k, t: (e.sub[0].pump.t || 0) * k, until: untilOf(e.sub[0]) }); g.note(`    ${it.def.name} gets +${(e.sub[0].pump.p || 0) * k}/+${(e.sub[0].pump.t || 0) * k}`); }
+      ctx.prevDid = k > 0; any = any || k > 0; continue;
+    }
+    // Feather: "exile that card instead of putting it into your graveyard as it resolves. If you do, return it to your hand at the beginning of the next end step."
+    if (e.op === 'exile' && e.zone_from === 'stack' && /instead of putting it into (?:your|its owner's) graveyard as it resolves/i.test(e.text || '')) {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const sp = ctx.evt && ctx.evt.obj;
+      if (sp && sp.zone === 'stack') { sp.featherBack = true; if (ctx.next && /return it to your hand/i.test(ctx.next.text || '')) ctx.skipNext = true; }
+      ctx.prevDid = !!sp; any = any || !!sp; continue;
+    }
     // Amass N: put N +1/+1 counters on an Army you control; without one, make a 0/0 Army first.
     { const amBranch = e.op === 'branch' && /\barmy\b/i.test((e.condition && e.condition.text) || '');      // "amass Slivers 2" split into "if you don't control an Army, create a 0/0" + the counters
       const am = e.op !== 'modal' && (e.op !== 'branch' || amBranch) && /\bamass (?:([a-z]+) )?(\d+|x)\b/i.exec(e.text || '');
@@ -2108,6 +2180,8 @@ function runList(g, list, ctx) {
     else did = !!fn(g, e, ctx);
     ctx.prevDid = did;
     any = any || did;
+    // "You may sacrifice another creature. When you do, choose two —" (Caesar): nothing more unless it was done.
+    if (!did && !ctx.announcing && /^you may\b/i.test(String(e.text || '').trim()) && /\.\s*when you do\b/i.test(ctx.abilityText || '')) break;
   }
   return any;
 }
@@ -2129,6 +2203,7 @@ function estimate(g, list, ctx) {
       v += ok ? 4 + (hid.def.mv || 0) : -5; continue;
     }
     if (/^(venture into the dungeon|you take the initiative|(then )?the ring tempts you)\.?$/i.test(String(e.text || '').trim())) { v += 2.5; continue; }
+    if (e.op === 'incubate_flip') { const o = ctx && ctx.src; v += o && !g.isCreature(o) && o.counters && o.counters['+1/+1'] > 0 ? 3 : -5; continue; }
     if (e.op === 'gain_life' && /\bexchange your life total with\b/i.test(e.text || '')) { const o = ctx && ctx.src; v += o && o.zone === 'battlefield' && g.isCreature(o) && g.chars(o).toughness > g.you.life ? 3 : -5; continue; }
     switch (e.op) {
       case 'create_token': if (s !== 'opps' && s !== 'opp1' && !(ctx && ctx.phantomList)) v += 3; break;

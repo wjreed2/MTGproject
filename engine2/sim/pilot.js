@@ -711,7 +711,7 @@ function makePilot(options) {
     else if (rules.landsFromGraveyard && (rules.gyLandFree || g.gyLandKey !== g.turnKey) && g.you.graveyard.some(o => o.def.isLand)) lands = g.you.graveyard.filter(o => o.def.isLand);
     if (!lands.length) {
       // A modal double-faced card with a land on the back: play it as a land when short on lands.
-      const backs = g.you.hand.filter(o => o.def.backDef && o.def.backDef.isLand);
+      const backs = g.you.hand.filter(o => o.def.backDef && o.def.backDef.isLand && o.def.layout === 'modal_dfc');      // a transforming card's land back is never played from hand
       if (!backs.length) return false;
       backs.sort((a, b) => priority(g, a) - priority(g, b));
       if (landsInPlay(g) >= 6 && priority(g, backs[0]) > 0) return false;

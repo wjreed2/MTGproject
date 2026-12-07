@@ -338,6 +338,8 @@ function tokenAbilities(text) {
   take(/this (?:token|creature) gets \+(\d+)\/\+(\d+) for each other ([a-z]+) you control\.?/i, m => ({ kind: 'static', layer: { layer: 7, sublayer: 'c' },
     effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, n: { kind: 'count', of: { sub: [m[3].charAt(0).toUpperCase() + m[3].slice(1).toLowerCase()], controller: 'you', other: true } }, duration: 'permanent' }] }));
   take(/equip (\{[^}]+\})\.?/i, m => ({ kind: 'activated', cost: { mana: m[1] }, effects: [{ op: 'attach', target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 } }] }));
+  // Incubator: "{2}: Transform this token/artifact. It transforms into a 0/0 Phyrexian artifact creature."
+  take(/(\{[^}]+\}): transform this (?:token|artifact)\.?(?: it transforms into a 0\/0 phyrexian artifact creature\.?)?/i, m => ({ kind: 'activated', cost: { mana: m[1] }, effects: [{ op: 'incubate_flip', text: 'Transform this token: a 0/0 Phyrexian artifact creature.' }] }));
   take(/this token can'?t block\.?/i, () => null);                                         // read from the text by the blocking rules
   take(/this token'?s power and toughness are each equal to [^.]+\.?/i, () => null);       // starPT
   take(/\btoxic \d+\b/i, () => null);

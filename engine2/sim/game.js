@@ -441,7 +441,7 @@ class Game {
     if (wasCreature && to === 'exile' && this.table) this.table.noteExiled(this);
     // An earthbent land that dies or is exiled comes back tapped, a plain land again.
     const quake = from === 'battlefield' && obj.earthbent && !obj.isToken && (to === 'graveyard' || to === 'exile');
-    if (from === 'battlefield') { obj.earthbent = false; obj.animated = null; obj.setT = null; obj.wasNonCreature = !!obj.notCreature; obj.notCreature = false; }
+    if (from === 'battlefield') { obj.lastAnimSub0 = obj.animated && obj.animated.sub; obj.earthbent = false; obj.animated = null; obj.setT = null; obj.wasNonCreature = !!obj.notCreature; obj.notCreature = false; }
     if (from === 'exile' && to !== 'exile') obj.airbent = false;
     this._remove(obj);
     if (from === 'battlefield') {
@@ -449,7 +449,7 @@ class Game {
       for (const o of this.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; o.lastHostKey = this.turnKey; }
       if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }       // a double-faced card is its front face everywhere else
       obj.level = 0; obj.wasCast = false; obj.castFromHand = false; obj.crewedKey = null; obj.unlocked = false;
-      if (wasCreature && to === 'graveyard') this.diedThisTurn++;
+      if (wasCreature && to === 'graveyard') { this.diedThisTurn++; this.turnLog('died').push({ def: obj.def, obj, token: !!obj.isToken, sub: obj.lastAnimSub0 || null }); }
       if (to === 'hand') this.toHandKey = this.turnKey;
       obj.attachedTo = null; obj.tapped = false; obj.damage = 0; obj.mods = null; obj.counters = null; obj.attacking = false; obj.sick = false; obj.used = null; obj.suspected = false;
       if (this.combat) { const i = this.combat.attackers.indexOf(obj); if (i >= 0) this.combat.attackers.splice(i, 1); }
@@ -469,6 +469,7 @@ class Game {
     else this.you[to].push(obj);
     if (to === 'graveyard') { if (this.gyInKey !== this.turnKey) { this.gyInKey = this.turnKey; this.gyInTurn = 0; } this.gyInTurn++; }
     if (to === 'graveyard' && this._gyWatch !== false) this.emit('to_graveyard', { obj });
+    if (to === 'exile' && from !== 'exile' && this.listens('exiled')) this.emit('exiled', { obj, from });            // "whenever a card is put into exile" (p13 event)
     // "…or a creature card is put into a graveyard from anywhere other than the battlefield, or a creature card leaves your graveyard" (Syr Konrad).
     if (obj.def.isCreature && to === 'graveyard' && from !== 'battlefield') this.emit('creature_card_gy', { obj });
     if (obj.def.isCreature && from === 'graveyard' && to !== 'graveyard') this._emit('creature_leaves_gy', { obj });
@@ -512,6 +513,7 @@ class Game {
       this.note(`    ${obj.frontDef.name} enters as a copy of ${base.name}`);
       break;
     }
+    if (obj.def.isCreature) this.turnLog('entered').push({ def: obj.def, obj, token: !!obj.isToken });
     obj.sick = true; obj.enteredTurn = this.turn; obj.tapped = !!opts.tapped || this._entersTapped(obj);
     if (!obj.tapped && this.table) { const et = this.table.locked(this, 'enter_tapped'); if (et && et.some(x => x.l.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t))))) obj.tapped = true; }
     if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
@@ -794,10 +796,20 @@ class Game {
   // ── events & triggers ─────────────────────────────────────────────────────
   /** "Whenever a Dwarf you control becomes tapped" (Magda): only worth emitting when such a trigger is in play. */
   tappedNow(list) {
-    const c = this._refresh();
-    if (c.tapTrig === undefined) c.tapTrig = c.trig.some(o => o.def.triggers.some(r => r.a.trigger && r.a.trigger.event === 'becomes_tapped'));
-    if (!c.tapTrig) return;
+    if (!this.listens('becomes_tapped')) return;
     for (const o of [].concat(list)) if (o && o.zone === 'battlefield' && o.tapped) this.emit('becomes_tapped', { obj: o, controller: 'you' });
+  }
+  /** What entered and what died under your control during the current turn (whoever's turn it is). */
+  turnLog(kind) { const k = this.table ? this.table.turnId() : this.turnKey; if (!this._tl || this._tl.k !== k) this._tl = { k, died: [], entered: [] }; return this._tl[kind]; }
+  /** Does any trigger at the table wait for this event? (Cheap gate for events most games never use.) */
+  listens(ev) {
+    // From the decks' cards, once a game (tokens and granted triggers aside: none use these events).
+    for (const h of this.table ? this.table.games : [this]) {
+      if (h.eliminated) continue;
+      if (!h._evs) { const y = h.you; h._evs = new Set(); for (const x of [].concat(y.library, y.hand, y.battlefield, y.command, y.graveyard, y.exile)) for (const r of x.def.triggers) if (r.a.trigger) h._evs.add(r.a.trigger.event); }
+      if (h._evs.has(ev)) return true;
+    }
+    return false;
   }
   emit(event, payload) {
     this._emit(event, payload);
@@ -826,7 +838,7 @@ class Game {
         if (!this.active(src, rec)) continue;
         const alias = aliasOf(rec);
         if (alias) { if (alias !== event) continue; }
-        else if (tr.event !== event && !(tr.event === 'deals_damage' && event === 'deal_combat_damage') && !(gyEvt && konrad(rec, event))) continue;
+        else if (tr.event !== event && SAME_EVENT[tr.event] !== event && !(tr.event === 'main_phase' && event === 'postcombat_main' && /\bmain phases\b|each main phase/i.test(rec.a.text || '')) && !(tr.event === 'deals_damage' && event === 'deal_combat_damage') && !(gyEvt && konrad(rec, event))) continue;
         if (tr.controller_scope === 'you' && evt.controller !== 'you') continue;
         if (tr.controller_scope === 'opponent' && evt.controller !== 'opp') continue;
         // An opponent's draw / spell / permanent only counts for abilities that say so.
@@ -846,6 +858,11 @@ class Game {
           if (sub.or_self && evt.obj === src && sub.types && sub.types.length && !sub.types.some(t => src.def.types.has(String(t).toLowerCase()))) continue;
         }
         if (event === 'discard' && !evt.cycled && /^when you cycle\b/i.test(rec.a.text || '')) continue;      // a cycling trigger, not any discard
+        // Heroic and Feather: "whenever you cast a spell that targets this creature / a creature you control" — only such spells.
+        if (event === 'cast_spell' && evt.controller === 'you') {
+          const tt = spellTargetsClause(rec, src);
+          if (tt && !(evt.targets || []).some(x => (tt === 'self' ? x === src : this.bf.includes(x) && this.isCreature(x)))) continue;
+        }
         // "Whenever you put a lore counter on a Saga" (Sigurd): that kind of counter only — not the +1/+1 counter its own effect puts.
         if (event === 'counter_placed' && evt.kind) {
           const m = /^(?:whenever|when)\b[^,]*?(\+1\/\+1|-1\/-1|\b[a-z]+) counters?\b/i.exec(String(rec.a.text || '').replace(/^[^—]*— /, ''));
@@ -957,7 +974,7 @@ class Game {
     src.used = src.used || {};                                 // the source may have left the battlefield since
     ctx.resolveCount = src.used[rk] = (src.used[rk] || 0) + 1;
     if (this.opts.trace && !src.def.isToken) this.note(`  ↳ ${src.def.name} triggers (${rec.keyword ? rec.a.text.toLowerCase() : aliasOf(rec) || rec.a.trigger.event})`);
-    if (aliasOf(rec) === 'leaves_gy') this._gyLeft = false;
+    if (aliasOf(rec) === 'leaves_gy' || rec.a.trigger.event === 'leaves_graveyard') this._gyLeft = false;
     if (rec.run) rec.run(this, ctx); else effects.run(this, rec.a.effects, ctx);
     this.sba();
   }
@@ -1085,6 +1102,11 @@ class Game {
       if ((pc.energy || 0) < n) return false;
       return () => { pc.energy -= n; mark(); };
     }
+    // "{T}, Mill a card: Add {C}" (Millikin): while the library is deep enough.
+    if (!cost.remove_counter && /^mill (a|one) card$/i.test(String(cost.other || '').trim())) {
+      if (this.you.library.length < 15) return false;
+      return () => { const c = this.you.library[0]; if (c) this.move(c, 'graveyard'); mark(); };
+    }
     if (cost.remove_counter && !cost.other) {
       const m = /^(?:(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) )?(\+1\/\+1|[a-z]+)(?: counters?)?(?: from (?:it|this [a-z]+))?\.?$/i.exec(String(cost.remove_counter).trim());
       if (!m) return null;
@@ -1144,7 +1166,12 @@ class Game {
   landCount() { return this.bf.filter(o => this.isLandObj(o)).length; }
   canTapForCost(obj) { return !obj.tapped && (!obj.def.isCreature || !obj.sick || this.hasKw(obj, 'haste') || this._hasteActs()); }
   /** The combat damage a creature assigns: its power, or its toughness under "Each creature you control assigns combat damage equal to its toughness rather than its power" (Felothar, Doran). */
-  combatPower(o) { const ch = this.chars(o); return this._rulesText('byToughness', /(each creature you control|each creature) assigns combat damage equal to its toughness rather than its power/i) || (o.def._selfByT != null ? o.def._selfByT : (o.def._selfByT = /^this creature assigns combat damage equal to its toughness rather than its power/im.test(o.def.text || ''))) ? ch.toughness : ch.power; }
+  combatPower(o) {
+    if (this._byT === undefined) { const y = this.you; this._byT = [].concat(y.library, y.hand, y.battlefield, y.command, y.graveyard, y.exile).some(x => /assigns combat damage equal to its toughness/i.test(x.def.text || '')); }
+    const ch = this.chars(o);
+    if (!this._byT) return (o.def._selfByT != null ? o.def._selfByT : (o.def._selfByT = /^this creature assigns combat damage equal to its toughness rather than its power/im.test(o.def.text || ''))) ? ch.toughness : ch.power;
+    return this._rulesText('byToughness', /(each creature you control|each creature) assigns combat damage equal to its toughness rather than its power/i) || (o.def._selfByT != null ? o.def._selfByT : (o.def._selfByT = /^this creature assigns combat damage equal to its toughness rather than its power/im.test(o.def.text || ''))) ? ch.toughness : ch.power;
+  }
   /** Creatures that may attack despite defender: "Creatures you control can attack as though they didn't have defender". */
   defenderMayAttack() { return this._rulesText('defAttack', /creatures you control can attack as though they didn'?t have defender/i); }
   /** Is a permanent with this text on the battlefield (any seat for "each creature" texts is not needed: yours)? Cached per board. */
@@ -1156,6 +1183,7 @@ class Game {
     if (c.sources) return c.sources;
     const out = c.sources = [];
     const rules = this.rules();
+    const landDouble = this._rulesText('landDouble', /whenever you tap a land for mana, add (one|an additional) mana of any type that land produced/i);
     for (const obj of this.bf) {
       const d = obj.def;
       if (d.tokenMana) { out.push({ id: obj.id, obj, units: rules.treasureDouble && /treasure/i.test(d.name) ? [this.identity, this.identity] : [this.identity], oneShot: true }); continue; }
@@ -1238,6 +1266,8 @@ class Game {
           pick = opts.slice().sort((a, b) => net(b) - net(a) || a.life - b.life || (a.input + (a.inputPips || []).length) - (b.input + (b.inputPips || []).length))[0];
         }
         if (rules.lantern && d.isLand && pick.units.length === 1) pick = { units: [this.identity], input: pick.input, inputPips: pick.inputPips, life: pick.life };
+        // "Whenever you tap a land for mana, add one mana of any type that land produced" (Mirari's Wake, Zendikar Resurgent): each land makes double.
+        if (d.isLand && !pick.input && pick.units.length === 1 && landDouble) pick = Object.assign({}, pick, { units: pick.units.concat(pick.units) });
         return { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: pick.life, oneShot: oneShot && options.length === 1, extra: pick.extra || null, noTap: !!pick.noTap };
       };
       // Mana with a spending restriction is offered only for spells it may pay for (`sourcesFor`).
@@ -1318,6 +1348,7 @@ class Game {
     if ((mode === 'hand' || mode === 'command' || mode == null) && d.isCreature && d.mv <= 3 && this.table && this.table.locked(this, 'aluren')) base = parseCost('');
     // Darksteel Monolith: once each turn, {0} for a colourless spell cast from hand — kept for one worth it.
     if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && this.monolithKey !== this.turnKey && isColourless(d) && this.bf.some(o => monolith(o.def)) && this.monolithPick() === obj) base = parseCost('');
+    if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && this.bf.length && this._rulesText('omni', /\byou may cast spells from your hand without paying their mana costs\b/i)) base = parseCost('');   // Omniscience
     if (mode === 'exile' && obj.airbent) base = parseCost('{2}');                  // airbent: its owner may cast it for {2}
     if (obj.anyMana && base && base.pips && base.pips.length) { base = cloneCost(base); base.generic += base.pips.length; base.pips = []; }   // "mana of any type can be spent to cast it"
     const cost = cloneCost(base);
@@ -1412,6 +1443,7 @@ class Game {
       else if (ac.kind === 'tap_untapped') { if (this.tapCostPicks(ac, obj).length < n) return null; }
       else if (/^spree\b/i.test(ac.text || '')) continue;                                          // the mode costs are added below
       else if (/^buyback\b/i.test(ac.text || '')) continue;                                        // optional: paid below when the mana allows
+      else if (/^squad\b/i.test(ac.text || '')) continue;                                          // optional: paid below
       else if (revealCost(ac)) {                                                                  // "reveal a Dinosaur card from your hand [or pay {1}]"
         const rc = revealCost(ac);
         if (!this.you.hand.some(o => o !== obj && rc.ok(o))) { if (rc.orPay == null) return null; cost.generic += rc.orPay; }
@@ -1454,6 +1486,19 @@ class Game {
         cost.generic += kicks * kc.generic; for (let i = 0; i < kicks; i++) cost.pips.push(...kc.pips);
       }
     }
+    // Squad {N}: pay it any number of times; that many token copies enter with it. Paid from spare mana, at most twice.
+    let squad = 0, squadCost = null;
+    if (mode !== 'free' && d.isCreature) {
+      const sac = d.additional.find(ac => /^squad\s*\{/i.test(String(ac.text || '').trim()) || /\bpay ((?:\{[^}]+\})+) any number of times\b/i.test(ac.text || ''));
+      const sq = sac && (/^squad\s*((?:\{[^}]+\})+)/i.exec(String(sac.text).trim()) || /\bpay ((?:\{[^}]+\})+) any number of times\b/i.exec(sac.text));
+      if (sq) {
+        const kc = parseCost(sq[1]), per = kc.generic + kc.pips.length;
+        if (per > 0) {
+          squad = Math.min(2, Math.max(0, Math.floor((this.available(obj) - cost.generic - cost.pips.length) / per)));
+          if (squad) { cost.generic += squad * kc.generic; for (let i = 0; i < squad; i++) cost.pips.push(...kc.pips); squadCost = { kc, n: squad }; }
+        }
+      }
+    }
     // Kicker / offspring (one optional extra cost): paid when the spare mana allows it.
     let kickCost = null;
     if (!kicks && mode !== 'free' && (d.additional.length || d.keywords.has('kicker'))) {
@@ -1487,10 +1532,11 @@ class Game {
       convoke = idle.slice(0, cost.generic); cost.generic -= convoke.length;
     }
     let plan = this.planPay(cost, obj);
+    if (!plan && squadCost) { cost.generic -= squadCost.n * squadCost.kc.generic; for (let i = 0; i < squadCost.n; i++) for (const p of squadCost.kc.pips) cost.pips.splice(cost.pips.indexOf(p), 1); squad = 0; squadCost = null; plan = this.planPay(cost, obj); }
     if (!plan && kickCost) { cost.generic -= kickCost.generic; for (const p of kickCost.pips) cost.pips.splice(cost.pips.indexOf(p), 1); kicks = 0; kickX = 0; kickCost = null; plan = this.planPay(cost, obj); }
     if (!plan && buyback) { cost.generic -= buyback.generic; for (const p of buyback.pips) cost.pips.splice(cost.pips.indexOf(p), 1); buyback = null; plan = this.planPay(cost, obj); }
     if (!plan) return null;
-    return { cost, plan, x, mode, delve, convoke, kicks, kickX, spree, buyback: !!buyback };
+    return { cost, plan, x, mode, delve, convoke, kicks, kickX, spree, buyback: !!buyback, squad };
   }
   /** Untapped permanents that can be tapped for "As an additional cost, tap an untapped Vampire you control". */
   tapCostPicks(ac, obj) {
@@ -1555,7 +1601,7 @@ class Game {
     if (info.mode === 'retrace') { const land = this.pilot.chooseDiscard(this, 1, obj, { only: o => o.def.isLand }); for (const o of land) this.discard(o); }
     if (info.mode === 'jumpstart') { for (const o of this.pilot.chooseDiscard(this, 1, obj)) this.discard(o); info.exileAfter = true; }
     if (info.mode === 'command' || (info.mode === 'mutate' && castFrom === 'command')) { this.you.commanderCasts++; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
-    obj.kicked = info.kicks || 0; obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0;
+    obj.kicked = info.kicks || 0; obj.squadPaid = info.squad || 0; obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0;
     if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`); else
     this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.mode === 'free' ? ' without paying its mana cost' : info.mode === 'overload' ? ' with overload' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++;
@@ -1580,7 +1626,7 @@ class Game {
     }
     if (info.mode === 'exile') obj.playableUntil = 0;                         // the permission is used up: it cannot be cast from exile again
     if (d.types.has('instant')) { if (this._instKey !== this.turnKey) { this._instKey = this.turnKey; this._instN = 0; } this._instN++; }
-    this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom });
+    this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom, targets: pre && pre.picked ? [...pre.picked.values()].flat().filter(x => x && !x.kind) : [] });
     // Cascade (once per instance — Maelstrom Wanderer's "Cascade, cascade" is two).
     { const n = cascadeCount(d); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
     if (castFrom === 'exile') this.emit('play_from_exile', { obj });
@@ -1649,6 +1695,8 @@ class Game {
       const rebound = !fizzled && d.keywords.has('rebound') && obj.castFrom === 'hand' && obj.zone === 'stack';
       if (rebound) { this.move(obj, 'exile'); this.note(`    ${d.name} is exiled (rebound)`); (this.atUpkeep = this.atUpkeep || []).push(() => { if (obj.zone !== 'exile') return; const ri = this.castable(obj, 'free'); if (ri && this.pilot.priority(this, obj) > 0) { this.note(`${d.name} rebounds`); obj.castFree = true; this.cast(obj, ri); } else this.move(obj, 'graveyard'); }); }
       if (info.buyback && obj.zone === 'stack' && !fizzled) { this.note(`    ${d.name} returns to hand (buyback)`); this.move(obj, 'hand'); }
+      // Feather: exiled as it resolves, back to hand at the beginning of the next end step.
+      if (obj.featherBack && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback') { obj.featherBack = false; this.move(obj, 'exile'); if (obj.zone === 'exile') { this.note(`    ${d.name} is exiled; it returns to hand at the end step`); this.endStep.push(() => { if (obj.zone === 'exile') this.move(obj, 'hand'); }); } }
       if (obj.zone === 'stack') this.move(obj, paradigm || info.mode === 'flashback' || info.exileAfter || ctx.selfExile ? 'exile' : 'graveyard');   // a card played from exile (impulse draw) goes to the graveyard like any other
     }
   }
@@ -1717,10 +1765,19 @@ class Game {
       const zone = this.you[m[2].toLowerCase()];
       const cands = zone.filter(o => o !== obj && ok(o));
       if (!cands.length) return null;
+      // Jhoira: "exile a nonland card from your hand: put four time counters on it; it gains suspend" — a big spell cast later for free.
+      const sus = m[2].toLowerCase() === 'hand' && (a.effects || []).some(e => e.op === 'put_counter' && /time/i.test(e.counter_kind || ''));
+      if (sus) {
+        const lands = this.bf.filter(o => o.def.isLand).length;
+        const big = cands.filter(o => !o.def.isLand && o.def.mv >= Math.max(4, lands + 2)).sort((x, y) => y.def.mv - x.def.mv)[0];
+        if (!big) return null;
+        extra = { exileCard: big, suspendIt: true };
+      } else {
       const pick = m[2].toLowerCase() === 'hand' ? this.pilot.chooseDiscard(this, 1, null, { only: ok })[0] : this.pilot.chooseExileFromGraveyard(this, cands, 1)[0];
       if (!pick) return null;
       if (m[2].toLowerCase() === 'hand' && !this.pilot.wantsDiscard(this, 1)) return null;    // a card the hand needs is not exiled for this
       extra = { exileCard: pick };
+      }
     }
     else if (c.other && /^pay life equal to the number of colou?rs in your commanders?'? colou?r identity$/i.test(String(c.other).trim())) { const n = (this.identity || '').replace(/C/g, '').length; if (this.you.life <= n + 10) return null; extra = { life: n }; }
     else if (c.other || c.untap_symbol) { this.skip(obj.def.name, 'ability cost not modelled: ' + (c.other || '{Q}')); return null; }
@@ -1791,6 +1848,14 @@ class Game {
     if (WATERBEND.test(a.text || '')) this.bend('water');
     let sacd = null;
     if (info.sac) for (const o of (info.selfSac ? [obj] : this.pilot.chooseSacrifice(this, info.sac, 1, obj))) { sacd = o; this.sacrifice(o); }
+    if (ex && ex.suspendIt && ex.exileCard.zone === 'exile') {
+      const tc = (a.effects || []).find(e => e.op === 'put_counter' && /time/i.test(e.counter_kind || ''));
+      const n = Math.max(1, F.quantity(this, tc.n, { src: obj }, 4) || 4), card = ex.exileCard;
+      card.suspend = n; this.suspended = (this.suspended || []).concat(card);
+      this.note(`    ${card.def.name} is suspended (${n} time counters)`);
+      this.flush();
+      return;
+    }
     if (rec.levelUp) { obj.level = rec.levelUp; this.dirty(); }
     else this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, activated: true, abilityText: a.text || '', sacrificed: sacd });
     this.flush();
@@ -2590,6 +2655,21 @@ function konrad(rec, event) {
   if (rec._konrad == null) { const t = rec.a.text || ''; rec._konrad = (/creature card is put into a graveyard from anywhere other than the battlefield/i.test(t) ? 1 : 0) + (/creature card leaves your graveyard/i.test(t) ? 2 : 0); }
   return event === 'creature_card_gy' ? !!(rec._konrad & 1) : !!(rec._konrad & 2);
 }
+/** "…a spell that targets ~ / this creature" → 'self'; "…that targets a creature you control" → 'own'; else null. */
+function spellTargetsClause(rec, src) {
+  if (rec._stc !== undefined) return rec._stc;
+  const t = String(rec.a.text || '').replace(/^[^—]*— /, '');
+  let r = null;
+  if (/^whenever you cast (?:an? )?[a-z ]*spells? that targets? /i.test(t)) {
+    const nm = String(src.def.name || '').split(',')[0].toLowerCase();
+    const rest = t.toLowerCase();
+    if (/targets? (this creature|this permanent|~)\b/.test(rest) || (nm && rest.includes('targets ' + nm)) || (nm && rest.includes('target ' + nm))) r = 'self';
+    else if (/targets? (?:one or more )?(?:a )?creatures? you control/.test(rest)) r = 'own';
+  }
+  return (rec._stc = r);
+}
+// Trigger events the extraction names one way and the kernel emits another (vocabulary p13).
+const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();
@@ -2612,6 +2692,7 @@ function aliasOf(rec) {
   else if (/^whenever one or more cards are put into exile from your hand\b/i.test(String(rec.a.text || '').trim())) a = 'exiled_from_hand';
   else if (/^whenever you foretell a card\b/i.test(String(rec.a.text || '').trim())) a = 'foretold';
   else if (/^whenever the ring tempts you\b/i.test(String(rec.a.text || '').trim())) a = 'ring_tempts';
+  else if (/^(?:[a-z ]+ — )?whenever you roll (a die|one or more dice|a \d+|dice|a natural)/i.test(String(rec.a.text || '').trim()) || /^whenever you roll\b/.test(t.trim())) a = 'die_roll';
   else if (/^whenever you attack\b/.test(t.trim()) || /^(?:[a-z ]+ — )?whenever you attack\b/i.test(String(rec.a.text || '').trim())) a = 'you_attack';
   return (rec._alias = a);
 }
