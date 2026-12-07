@@ -158,6 +158,7 @@ async function openPlaytestVsAi() {
       const err = new Error((j && j.error) || 'Could not set up the table right now. Try again in a moment.');
       err.explain = res.status === 422 || res.status === 409 || (j && j.reason === 'pool');
       err.problems = j && j.reason === 'cards' ? j.problems : null;
+      err.pool = !!(j && j.reason === 'pool');
       throw err;
     }
     if (j.note) showNotif(j.note);
@@ -176,7 +177,7 @@ async function openPlaytestVsAi() {
     if (win && !win.closed) win.close();
     // A deck that cannot be playtested yet gets the reason in full; anything else is a toast.
     if (e.problems && e.problems.length) _ptaShowProblems(e.problems);
-    else if (e.explain) showConfirmModal({ title: 'This deck cannot be playtested yet', body: `<p>${escapeHtml(e.message)}</p>`, okLabel: 'OK', cancelLabel: 'Close' });
+    else if (e.explain) showConfirmModal({ title: e.pool ? 'No AI opponents available yet' : 'This deck cannot be playtested yet', body: `<p>${escapeHtml(e.message)}</p>`, okLabel: 'OK', cancelLabel: 'Close' });
     else showNotif(e.message || 'Could not set up the table', true);
   } finally {
     _ptaBusy = false;
