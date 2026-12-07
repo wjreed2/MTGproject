@@ -39,6 +39,10 @@ const skip = (g, ctx, why) => { g.skip(cardName(ctx), why); return false; };
 /** Who an effect points at: 'you' | 'opps' | 'opp1' | 'all' | 'none'. */
 function side(e, ctx, dflt) {
   const w = e.target && e.target.who;
+  // "At the beginning of each player's upkeep, that player sacrifices …" (Braids, Cabal Minion): the player whose upkeep it is,
+  // not a chosen opponent.
+  if (w === 'target_player' && ctx.trigger && ctx.evt && ctx.evt.event === 'upkeep' && /^that player\b/i.test(String(e.text || '').trim()))
+    return ctx.evt.controller === 'opp' ? (ctx.evt.opp && !ctx.evt.opp.dead ? 'that' : 'none') : 'you';
   switch (w) {
     case 'you': return 'you';
     case 'each_player': return 'all';
@@ -1448,6 +1452,10 @@ const OPS = {
     // "If it's night, it becomes day. Otherwise, it becomes night." (The Celestus): the branch is the change itself.
     const dn = !(e.sub || []).length && /^(?:then )?it becomes (day|night)\b/i.exec(String(e.text || '').trim());
     if (dn) { if (!g.table) return false; g.table.setDayNight(dn[1].toLowerCase()); return true; }
+    // "If you control six or more enchantments, instead you may put …" filed BEFORE the effect it replaces (Composer of
+    // Spring): the branch held, so the plain effect after it does not happen too.
+    const nx = ctx.next;
+    if (nx && !nx.condition && /\binstead\b/i.test(e.text || '') && (e.sub || []).some(x => x.op === nx.op)) { const r = (ctx.parentText = e.text || ctx.parentText, run(g, e.sub || [], ctx)); ctx.skipNext = true; return r; }
     ctx.parentText = e.text || ctx.parentText; return run(g, e.sub || [], ctx);
   },
   repeat_for_each(g, e, ctx) {

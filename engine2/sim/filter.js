@@ -508,6 +508,11 @@ function condition(g, cond, ctx) {
   if (mm) { const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
   const t = lc(cond.text);
   if (/^(you may|may )/.test(t) || t === 'may') return true;
+  // "As long as it's equipped" (Merry, Esquire of Rohan): the source wears an Equipment.
+  if (src && /^as long as (?:it'?s|this creature is|~ is) equipped$/.test(t)) return src.zone === 'battlefield' && (src.home || g).bf.some(o => o.attachedTo === src && o.def.isEquipment);
+  // "If Jor Kadeen's power is 4 or greater" / "if its power is …": the source's own power.
+  { const pm = src && /^(?:if|as long as) (.+?)(?:'s|’s)? power is (\w+) or (greater|less)$/.exec(t);
+    if (pm && num(pm[2]) != null) { const who = pm[1], nm = lc(src.def.name); if (who === 'its' || who === 'this creature' || who === '~' || nm === who || nm.split(',')[0] === who) { const p = (src.home || g).chars(src).power; return pm[3] === 'greater' ? p >= num(pm[2]) : p <= num(pm[2]); } } }
   {
     const about0 = (ctx && ctx.obj) || (ctx && ctx.evt && ctx.evt.obj) || null;
     const last0 = (ctx && ctx.last && ctx.last[0]) || null;
