@@ -169,7 +169,7 @@ On the first 28 decks the two brackets agree for 5, the deck is slower than its 
 
 ### Expert pilots
 
-`makePilot({ skill })` — `'expert'` is the default; `'basic'` is the earlier pilot, kept so the two can be compared. `simulatePod(decks, { skills: [...] })` sets it per deck. `'expert-attack'`, `'expert-mull-counter'` and so on are expert with those parts switched back to basic, for measuring what each part is worth (parts: `attack`, `kill`, `crack`, `lead`, `trade`, `dork`, `dblock`, `chump`, `threat`, `pthreat`, `counter`, `mull`, `mana`, `sweep`, `target`).
+`makePilot({ skill })` — `'expert'` is the default; `'basic'` is the earlier pilot, kept so the two can be compared. `simulatePod(decks, { skills: [...] })` sets it per deck. `'expert-attack'`, `'expert-mull-counter'` and so on are expert with those parts switched back to basic, for measuring what each part is worth (parts: `attack`, `kill`, `crack`, `lead`, `trade`, `dork`, `dblock`, `chump`, `threat`, `pthreat`, `counter`, `mull`, `mana`, `sweep`, `target`; at a live playtest table only: `emerge`, `warp`, `exert`, `venture` — docs/30).
 
 What an expert does differently:
 

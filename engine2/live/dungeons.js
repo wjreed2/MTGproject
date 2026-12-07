@@ -70,7 +70,7 @@ function ventureLive(g, which, ctx, ask) {
     let name = which === 'Undercity' ? 'Undercity' : null;
     if (!name) {
       const dflt = 0;
-      const i = ask.pickOne({ what: 'dungeon', card: ctx && ctx.src, text: 'Venture into the dungeon: choose a dungeon', options: CHOOSABLE.map(x => `${x}: ${MAPS[x].map(r => r.name).join(' → ')}`), dflt });
+      const i = ask.pickOne({ what: 'dungeon', card: ctx && ctx.src, text: 'Venture into the dungeon: choose a dungeon', options: CHOOSABLE.map(x => `${x}: ${MAPS[x].map(r => r.name).join(' → ')}`), dflt, names: CHOOSABLE });
       name = CHOOSABLE[i] || CHOOSABLE[dflt];
     }
     d = g.dungeon = { name, room: 0, live: true };
@@ -82,7 +82,7 @@ function ventureLive(g, which, ctx, ask) {
     roomIx = next[0];
     if (next.length > 1) {
       const rooms = MAPS[d.name];
-      const i = ask.pickOne({ what: 'room', card: ctx && ctx.src, text: `${d.name}: from ${here.name}, venture into which room?`, options: next.map(k => `${rooms[k].name}: ${rooms[k].text}`), dflt: 0 });
+      const i = ask.pickOne({ what: 'room', card: ctx && ctx.src, text: `${d.name}: from ${here.name}, venture into which room?`, options: next.map(k => `${rooms[k].name}: ${rooms[k].text}`), dflt: 0, rooms: next.map(k => rooms[k]) });
       roomIx = next[i] != null ? next[i] : next[0];
     }
     d.room = roomIx;

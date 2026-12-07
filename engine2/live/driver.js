@@ -20,7 +20,8 @@ const { loadDeck, planLinks, mulberry32 } = require('../sim/run');
 const { makePilot } = require('../sim/pilot');
 const { parseCost, cloneCost } = require('../sim/mana');
 const { Stream, keyOf } = require('./stream');
-const { HumanGame, makeHumanPilot, defResolver, nameMatches } = require('./human');
+const { HumanGame, makeHumanPilot, defResolver, nameMatches, exertGate } = require('./human');
+const DG = require('./dungeons');
 const L = require('./legal');
 const F = require('../sim/filter');
 
@@ -140,6 +141,7 @@ function playLive(config, port) {
   D.S.onTurn = seat => D.stepOp(T.games[seat], 'untap');
   // What every deck's cards are, for the not-read list.
   for (const st of seats) for (const d of st.deck.unique.concat(st.deck.commander ? [st.deck.commander] : [])) if (!D.cards.has(d.name)) D.cards.set(d.name, { oracle_id: (d.ir && d.ir.oracle_id) || null, text: d.text || '' });
+  for (const g of T.games) if (g !== H) D.aiLive(g);
   for (const g of T.games) {
     // Everything the engine skips, at any seat, goes on the not-read list; a cap that bites is said in an op line.
     const sk = g.skip;
@@ -455,6 +457,61 @@ function makeDriver(c, port, hs) {
       };
       return { act: { obj, info: { liveAct: run }, run } };
     },
+    /**
+     * An AI seat at a live table also emerges, warps, exerts and picks its dungeon rooms (the batch sim does none of these),
+     * each when its pilot says it is worth it (pilot.js emergeWanted / warpWanted / exertWanted / chooseDungeon / chooseRoom,
+     * ablation keys emerge, warp, exert, venture). Everything is said on the table like any other play.
+     */
+    aiLive(g) {
+      const pl = g.pilot;
+      if (!pl || pl.aiLive) return;
+      pl.aiLive = true;
+      const mp = pl.mainPhase;
+      pl.mainPhase = function (gg) { if (D.S && D.S.live && !gg.over && !gg.eliminated) D.aiAltCasts(gg); return mp.apply(this, arguments); };
+      const ca = pl.chooseAttackers;
+      pl.chooseAttackers = function (gg) { const out = ca.apply(this, arguments); if (D.S && D.S.live) D.aiExert(gg, out); return out; };
+      pl.venture = (gg, which, ctx) => DG.ventureLive(gg, which, ctx, { pickOne: spec => (spec.what === 'dungeon' ? pl.chooseDungeon(gg, spec.names, DG.MAPS) : pl.chooseRoom(gg, spec.rooms || [])) || 0 });
+      const rt = g._resolveTrigger, tc = g._triggerCtx;
+      g._resolveTrigger = function (q, ctx) { const x = exertGate(this, q); return x === false ? undefined : rt.call(this, x || q, ctx); };
+      g._triggerCtx = function (q) { const x = exertGate(this, q); return x === false ? null : tc.call(this, x || q); };
+    },
+    /** The AI's emerge and warp casts, before its pilot plays the rest of its main phase. */
+    aiAltCasts(g) {
+      for (let guard = 0; guard < 4; guard++) {
+        let did = false;
+        for (const obj of g.you.hand.slice()) {
+          if (g.over || obj.zone !== 'hand') continue;
+          for (const mode of ['emerge', 'warp']) {
+            if (!L.altOf(obj.def, mode) || !L.sorceryTiming(g)) continue;
+            const info = L.quietly(g, () => L.altInfo(g, obj, mode));
+            if (!info) continue;
+            const want = mode === 'emerge' ? g.pilot.emergeWanted(g, obj, info.sac) : g.pilot.warpWanted(g, obj);
+            if (!want) continue;
+            const sac = info.sac;
+            const cast = Object.assign({}, info); delete cast.sac; delete cast.liveMode;
+            if (sac && sac.zone === 'battlefield') { g.note(`emerge: sacrifice ${sac.def.name} (mana value ${sac.def.mv || 0}) to cast ${obj.def.name}`); g.sacrifice(sac); }
+            else if (mode === 'warp') g.note(`cast ${obj.def.name} for its warp cost`);
+            g.cast(obj, cast); g.flush();
+            if (mode === 'warp') D.warp(g, obj);
+            did = true; break;
+          }
+          if (did) break;
+        }
+        if (!did) return;
+      }
+    },
+    /** The AI's attackers that may be exerted: exerted when its pilot says the bonus beats the missed untap. */
+    aiExert(g, attackers) {
+      for (const a of attackers || []) {
+        if (!exertOption(g, a)) continue;
+        const p = g.attackPlan && g.attackPlan.get ? g.attackPlan.get(a) : null;
+        const target = p && p.game ? { life: p.game.you.life } : null;
+        if (!g.pilot.exertWanted(g, a, target, attackers)) continue;
+        a.frozen = true; a.exerted = true; a.exertedKey = g.turnKey; a.exertNow = g.turnKey + ':' + (g.combat ? g.combat.index : 0);
+        g.note(`    ${a.def.name} is exerted as it attacks`);
+        g.dirty();
+      }
+    },
     /** One part of a cost paid instead of the mana cost (life is in the cast's own cost). */
     paySubst(g, spell, part, objs) {
       for (const o of objs) {
@@ -475,7 +532,7 @@ function makeDriver(c, port, hs) {
         obj.warpTok = null;
         g.note(`${obj.def.name} is exiled (warp); it may be cast from exile on a later turn`);
         g.move(obj, 'exile');
-        if (obj.zone === 'exile') obj.warpedAt = L.turnMark(g);
+        if (obj.zone === 'exile') { obj.warpedAt = L.turnMark(g); if (g !== D.H) obj.playableUntil = Infinity; }      // an AI seat's pilot casts it from exile later
       });
     },
     /** How to pay: the sources the person named, else the plan that keeps their hand castable. Floating mana goes first either way. */

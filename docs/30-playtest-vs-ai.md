@@ -184,6 +184,17 @@ first), which player their curse enchants (each opponent or themselves), their R
 whether to cast a card with madness as they discard it, which card to manifest, which face-down creature to turn up,
 whether to exert each attacker that may be exerted (**Exert** / **Don't exert**, with what exerting does), which
 creature "goad target creature" goads, and on venturing, which dungeon to enter and which room at each fork.
+The AI seats at a live table also emerge (when the reduced cost brings a spell down now and the creature sacrificed is
+worth less), warp (a creature with an enters or attack ability, or haste, a turn early; cast again from exile later),
+exert as they attack (when the attack can be lethal or nobody can punish the open board) and pick their dungeon and
+rooms by value (the shortest dungeon for a deck that cares about completing one). Each is said on the table ("emerge:
+sacrifice …", "… is exerted as it attacks", "ventures into …"), and each is an ablation key (`expert-emerge`,
+`expert-warp`, `expert-exert`, `expert-venture`). An AI's "when you do" exert bonus applies only when it exerted.
+"Sacrifice a creature or discard a card" (Bone Shards) is a choice of one: the person picks, the AI pays the cheaper.
+A spell whose effect needs a target is neither offered nor cast by an AI with none there (Pitfall Trap with no
+attacker). Extraplanar Lens asks which land to imprint; lands of that name then make one more of the type they made,
+for every player. "One mana of any type that land produced" and Mana Reflection's doubling are of the one type the land
+made on that tap ({W}{W} or {U}{U} from a {W}/{U} land, never {W}{U}).
 A land Aura (Utopia Sprawl, Wild Growth, Fertile Ground…) asks which of their lands it enchants (only lands of the
 kind it names: "Enchant Forest" offers Forests) and, for Utopia Sprawl, the colour once as it enters; the colour then
 shows on the card as a "Chosen: green" label. It stays attached, never taps, and goes to the graveyard when the land
@@ -335,10 +346,7 @@ actions, and keeps a fog for an opponent's combat.
 - **Long games are not tidy:** a big AI board overflows its mat's rows.
 - **Single server process:** sessions live in the archive process. A restart ends them, and the cap is per process. An
   abandoned table holds its slot until the tabletop's 15-minute rule closes it.
-- **The AI players still do not emerge, warp, exert as they attack or pick dungeon rooms**: those are offered to the
-  person only (the sim's own pilots play as before, so batch results are unchanged). "Free if …" conditions the
-  engine does not read are not offered.
-- **Mana rules not read:** Extraplanar Lens (the imprinted land's name is not tracked); "of any type that land
-  produced" gives a land with several colours one mana of any of them, not only the one it made.
+- **"Free if …" conditions the engine does not read are not offered**, to the person or the AI seats; the AI seats do
+  not cast "rather than pay its mana cost" alternatives at all.
 - **The person's choices the engine cannot offer** (some costs it does not model) are refused with "cast it by hand"
   and go on the not-read list; the by-hand hatch is the way through.

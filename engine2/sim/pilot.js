@@ -1537,6 +1537,55 @@ function makePilot(options) {
       for (const [s, v] of n) if (v > bv) { bv = v; best = s; }
       return best;
     },
+    // ── alternative casts and attack choices a live table offers the AI seats (engine2/live/driver.js asks these) ──
+    /**
+     * Emerge (ex('emerge')): when the reduced cost brings the spell down now (it can't be cast the ordinary way) and the
+     * creature sacrificed is worth less than what the spell gains: a token or a small creature, never the commander.
+     */
+    emergeWanted(g, obj, sac) {
+      if (!ex('emerge') || !sac || sac.isCommander || priority(g, obj) <= 0) return false;
+      if (g.castable(obj, 'hand')) return false;
+      const worth = sac.isToken ? 0 : (sac.def.mv || 0) + Math.max(0, g.chars(sac).power) / 2 + (sac.def.triggers.some(r => r.a.trigger && r.a.trigger.event === 'dies') ? -1 : 0);
+      return worth < (obj.def.mv || 0) - 2;
+    },
+    /**
+     * Warp (ex('warp')): a turn or more early, for a creature whose entering, haste or attack is worth having for a turn
+     * (it is exiled at the end step and cast again later from exile).
+     */
+    warpWanted(g, obj) {
+      if (!ex('warp') || priority(g, obj) <= 0 || g.castable(obj, 'hand')) return false;
+      const d = obj.def;
+      const etb = d.triggers.some(r => r.a.trigger && (r.a.trigger.event === 'etb' || r.a.trigger.event === 'attack'));
+      return etb || d.keywords.has('haste') || /\bwhen (this creature|~|it) enters\b/i.test(d.text || '');
+    },
+    /**
+     * Exert as it attacks (ex('exert')): when the bonus is worth the missed untap: this attack can be lethal to the player
+     * it is aimed at, or nobody at the table has the power to punish an open board next turn.
+     */
+    exertWanted(g, a, target, attackers) {
+      if (!ex('exert')) return false;
+      const atk = (attackers || (g.combat && g.combat.attackers) || []).reduce((n, o) => n + Math.max(0, g.chars(o).power), 0);
+      if (target && target.life != null && target.life <= atk + 2) return true;
+      const theirs = g.table ? Math.max(0, ...g.livingOpps().map(p => boardPower(p.game))) : 0;
+      return theirs * 3 < g.you.life;
+    },
+    /** Venture (ex('venture')): the dungeon and, at each fork, the room worth most on this board. */
+    chooseDungeon(g, names, maps) {
+      if (!ex('venture')) return 0;
+      // a deck that cares about completing one: the shortest; otherwise the most value per room
+      const finish = g.bf.concat(g.you.hand, g.you.library).some(o => /completed a dungeon/i.test(o.def.text || ''));
+      const len = n => { let k = 0, i = 0; while (maps[n][i] && maps[n][i].next.length) { i = maps[n][i].next[0]; k++; } return k; };
+      const val = n => maps[n].reduce((t, r) => t + Math.max(0, effects.estimate(g, r.effects || [], {})), 0) / maps[n].length;
+      let best = 0;
+      for (let i = 1; i < names.length; i++) if (finish ? len(names[i]) < len(names[best]) : val(names[i]) > val(names[best])) best = i;
+      return best;
+    },
+    chooseRoom(g, rooms) {
+      if (!ex('venture')) return 0;
+      let best = 0, bv = -Infinity;
+      rooms.forEach((r, i) => { const v = effects.estimate(g, r.effects || [], {}); if (v > bv) { bv = v; best = i; } });
+      return best;
+    },
     chooseColor(g, obj) {
       const n = { W: 0, U: 0, B: 0, R: 0, G: 0 };
       if (/protection from the chosen colou?r/i.test(obj.def.text || '')) {

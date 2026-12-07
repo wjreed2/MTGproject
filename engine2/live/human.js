@@ -454,4 +454,4 @@ function defResolver(deck, lookup) {
   };
 }
 
-module.exports = { HumanGame, makeHumanPilot, defResolver, nameMatches };
+module.exports = { HumanGame, makeHumanPilot, defResolver, nameMatches, exertGate };

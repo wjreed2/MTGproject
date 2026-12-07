@@ -1074,6 +1074,41 @@ for (const toCommand of [true, false]) {
       ask(p) { if (p.kind === 'modes' && p.what === 'additional_cost') { ask = p; return { modes: [p.options.findIndex(o => /^Discard/.test(o.text))] }; } return null; } }, { maxTurns: 1 });
   check('Bone Shards-style "sacrifice a creature or discard a card": the person is asked which; discarding keeps the creature', !!ask && ask.options.length === 2 && at(T, 0, 'Test Bear') === 'graveyard' && at(T, 0, 'Test Brute') === 'battlefield' && at(T, 0, 'Test Shards') === 'graveyard', { ask: ask && ask.options.map(o => o.text), bear: at(T, 0, 'Test Bear'), brute: at(T, 0, 'Test Brute') });
 }
+// AI seats at a live table emerge, warp, exert and choose dungeon rooms when their pilot says so; each has an ablation key.
+{
+  const fiendAI = () => { const f = made({ name: 'Test Deep Fiend', types: ['creature'], cost: '{5}{U}{U}', colors: ['U'], pt: [5, 6], text: 'Emerge {5}{U}{U}' }); f.ir.faces[0].costs.alternative = [{ name: 'emerge', cost: '{5}{U}{U}', text: 'Emerge {5}{U}{U}', zone_cast_from: 'hand' }]; return f; };
+  const runE = skill => scenario(deckOf([], 'Island'), deckOf([fiendAI(), 'brute'], 'Island'),
+    { 0: {}, 1: { battlefield: ['Island', 'Island', 'Island', 'Island', 'Test Brute'], hand: ['Test Deep Fiend'] } }, {}, { maxTurns: 1, skill });
+  const e1 = runE(undefined), e0 = runE('expert-emerge');
+  check('an AI seat emerges when the reduced cost brings the spell down now: the Brute is sacrificed, the Fiend enters, and the table is told', at(e1.T, 1, 'Test Deep Fiend') === 'battlefield' && at(e1.T, 1, 'Test Brute') === 'graveyard' && e1.A.ops.some(op => /emerge: sacrifice Test Brute/.test(op.text || '')), { fiend: at(e1.T, 1, 'Test Deep Fiend'), brute: at(e1.T, 1, 'Test Brute') });
+  check('…ablation "expert-emerge": it does not', at(e0.T, 1, 'Test Deep Fiend') === 'hand' && at(e0.T, 1, 'Test Brute') === 'battlefield');
+
+  const warperAI = () => { const w = made({ name: 'Test Warp Scout', types: ['creature'], cost: '{3}{R}', colors: ['R'], pt: [2, 2], text: 'Warp {R}\nWhen this creature enters, you gain 3 life.',
+    abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 3 }, target: { who: 'you' } }], text: 'When this creature enters, you gain 3 life.' }] });
+    w.ir.faces[0].costs.alternative = [{ name: 'other', cost: '{R}', text: 'Warp {R}', zone_cast_from: 'hand' }]; return w; };
+  const runW = skill => scenario(deckOf([], 'Island'), deckOf([warperAI()], 'Mountain'),
+    { 0: {}, 1: { battlefield: ['Mountain'], hand: ['Test Warp Scout'] } }, {}, { maxTurns: 1, skill });
+  const w1 = runW(undefined), w0 = runW('expert-warp');
+  const scout = w1.T.games[1].you.exile.find(o => o.def.name === 'Test Warp Scout');
+  check('an AI seat warps a creature with an enters ability a turn early: cast for {R}, its life gain, exiled at the end step, castable from exile later', !!scout && w1.T.games[1].you.life === 43 && scout.playableUntil === Infinity && w1.A.ops.some(op => /warp/.test(op.text || '') && /Test Warp Scout/.test(op.text || '')), { zone: at(w1.T, 1, 'Test Warp Scout'), life: w1.T.games[1].you.life });
+  check('…ablation "expert-warp": it waits', at(w0.T, 1, 'Test Warp Scout') === 'hand');
+
+  const champAI = () => made({ name: 'Test Exert Champ', types: ['creature'], cost: '{2}{R}', pt: [3, 3], abilities: [{ kind: 'triggered', trigger: { event: 'attack', subject: { or_self: true }, controller_scope: 'you', condition: { text: 'You may exert this creature as it attacks' } },
+    effects: [{ op: 'pump', pump: { p: 2, t: 0 }, duration: 'eot' }], text: 'You may exert this creature as it attacks. When you do, it gets +2/+0 until end of turn.' }] });
+  const runX = skill => scenario(deckOf([], 'Island'), deckOf([champAI()], 'Mountain'),
+    { 0: { life: 5 }, 1: { battlefield: ['Test Exert Champ'] } }, { ask(p) { return p.kind === 'blocks' ? { blocks: [] } : null; } }, { maxTurns: 1, skill });
+  const x1 = runX(undefined), x0 = runX('expert-exert');
+  check('an AI seat exerts when the bonus makes the attack lethal: the table is told, and the person (5 life) takes 5', x1.A.ops.some(op => /Test Exert Champ is exerted/.test(op.text || '')) && x1.T.games[0].you.life <= 0, { life: x1.T.games[0].you.life, said: x1.A.ops.filter(op => /exert/i.test(op.text || '')).map(op => op.text) });
+  check('…ablation "expert-exert": not exerted, no bonus (3 damage)', !x0.A.ops.some(op => /is exerted/.test(op.text || '')) && x0.T.games[0].you.life === 2, x0.T.games[0].you.life);
+
+  const delverAI = () => made({ name: 'Test Delver AI', types: ['creature'], cost: '{1}', pt: [1, 1], abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you' },
+    effects: [{ op: 'venture', target: { who: 'you' } }], text: 'When this creature enters, venture into the dungeon.' }] });
+  const v1 = scenario(deckOf([], 'Island'), deckOf([delverAI()], 'Mountain'), { 0: {}, 1: { battlefield: ['Mountain'], hand: ['Test Delver AI'] } }, {}, { maxTurns: 1 });
+  const vg = v1.T.games[1];
+  check('an AI seat ventures with its own pick of dungeon (a live dungeon, room by room), and the table is told', !!vg.dungeon && vg.dungeon.live === true && v1.A.ops.some(op => /ventures into /.test(op.text || '')), { d: vg.dungeon, said: v1.A.ops.filter(op => /venture/.test(op.text || '')).map(op => op.text) });
+  const g0 = v1.T.games[1], maps = require('../engine2/live/dungeons').MAPS;
+  check('…its room pick at a fork is the room worth most (Mad Mage-style choice: a draw over nothing), and "expert-venture" takes the first', g0.pilot.chooseRoom(g0, [{ effects: [] }, { effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }] }]) === 1 && require('../engine2/sim').makePilot({ skill: 'expert-venture' }).chooseRoom(g0, [{ effects: [] }, { effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }] }]) === 0 && !!maps['Lost Mine of Phandelver']);
+}
 {
   // Utopia Sprawl at a live table: cast onto the Forest the person picks, the colour asked once and shown on the card;
   // each time that Forest is tapped for mana the extra mana lands in the pool at once; it falls off with the Forest.
