@@ -204,7 +204,7 @@ function seatsFor(fixtures, order, usePlan, skill, opts) {
   return order.map(i => {
     const fx = fixtures[i];
     const plan = usePlan === false ? { links: null } : planLinks(fx);
-    return { deck: loadDeck(fx), name: fx.commander || fx.name, pilot: makePilot({ interaction: 'fire', planLinks: plan.links, combos: plan.combos, skill: skill, params: paramsFor(opts || {}, fx, i) }), index: i };
+    return { deck: loadDeck(fx), name: fx.commander || fx.name, pilot: makePilot({ interaction: 'fire', planLinks: plan.links, combos: plan.combos, skill: opts && opts.skills ? opts.skills[i] : skill, params: paramsFor(opts || {}, fx, i) }), index: i };
   });
 }
 
