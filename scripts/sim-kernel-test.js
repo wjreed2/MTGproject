@@ -2160,6 +2160,17 @@ console.log('Sigurd: a lore counter, not any counter; boast only after attacking
   check('…and is once it has', !!g.activatable(s1, boast));
 }
 
+console.log('a fetch land whose search names the land only in its text (Escape Tunnel)');
+{
+  const tun = card('Test Tunnel', { types: T(['Land']), abilities: [
+    { kind: 'activated', cost: { tap: true, sacrifice: { types: ['land'], or_self: true } }, activation_limit: 'any_time', effects: [{ op: 'search_library', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, zone_from: 'library', zone_to: 'battlefield', text: 'Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.' }], text: '{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.' }] });
+  const { g, put } = table(Object.assign({}, synth, { cards: synth.cards.concat([tun]) }));
+  const t1 = put('Test Tunnel');
+  const lands0 = g.bf.filter(o => o.def.isLand).length;
+  g.pilot.mainPhase(g);
+  check('the pilot cracks it for a basic land', t1.zone === 'graveyard' && g.bf.filter(o => o.def.isLand && o.def.types.has('land')).length === lands0, [t1.zone, g.bf.map(o => o.def.name)]);
+}
+
 console.log('combo plans: a loop found in the deck\'s semantics, run once and shortcut');
 {
   const COMBO = require('../engine2/sim/combo');

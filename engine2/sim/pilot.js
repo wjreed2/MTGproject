@@ -428,7 +428,7 @@ function makePilot(options) {
     const st = comboState(g);
     if (st.ready) return;
     const want = st.missing.map(m => m.any.map(d => d.name).slice(0, 3).join(' or ')).join('; ');
-    g.note(`combo plan: assembling ${plan.host.name}'s loop — ${want ? 'still wanted in the graveyard: ' + want : 'pieces in the graveyard'}${st.host ? (st.hostReady ? '' : `; ${plan.host.name} can't tap yet`) : `; holding ${plan.host.name} until then`}${st.enough ? '' : `; needs ${plan.elvesNeeded} ${plan.tribe}s in play`}`);
+    g.note(`combo plan: assembling ${plan.host.name}'s loop — ${want ? 'still wanted in the graveyard: ' + want : 'pieces in the graveyard'}${st.host ? (st.hostReady ? '' : `; ${plan.host.name} can't tap yet`) : `; holding ${plan.host.name} until then`}${st.enough ? '' : `; needs ${plan.elvesNeeded} ${!plan.tribe ? 'creatures' : /f$/.test(plan.tribe) ? plan.tribe.slice(0, -1) + 'ves' : plan.tribe + 's'} in play`}`);
   }
 
   /** Attacks while on a combo plan: only the free ones — nothing can block it, or it finishes a player. Never the host. */
@@ -800,12 +800,13 @@ function makePilot(options) {
         }
         // Never sacrifice other permanents for value, never cash in a permanent for a card —
         // except a land that turns itself into another land (fetch lands, Evolving Wilds).
-        const fetch = obj.def.isLand && c.sacrifice && /\bsacrifice this\b/i.test(a.text || '')
-          && effs.some(e => e.op === 'search_library' && e.target && e.target.object && (e.target.object.types || []).includes('land'));
+        // The land searched for is in the object's types, or only in the text ("a basic land card": Escape Tunnel).
+        const findsLand = e => e.op === 'search_library' && ((e.target && e.target.object && (e.target.object.types || []).includes('land')) || /\bsearch your library for an? (basic )?(land|plains|island|swamp|mountain|forest)\b/i.test(e.text || ''));
+        const fetch = obj.def.isLand && c.sacrifice && /\bsacrifice this\b/i.test(a.text || '') && effs.some(findsLand);
         // …and a permanent built to be cashed in: Wayfarer's Bauble, Burnished Hart and Sakura-Tribe Elder for lands,
         // Seal of Primordium or Haywire Mite when an opponent has something worth the trade.
         const selfSac = ex('cashin') && c.sacrifice && c.sacrifice.or_self && !obj.isCommander;
-        const rampSac = selfSac && effs.some(e => e.op === 'search_library' && e.zone_to === 'battlefield' && e.target && e.target.object && (e.target.object.types || []).includes('land'));
+        const rampSac = selfSac && effs.some(e => findsLand(e) && e.zone_to === 'battlefield');
         const answerSac = selfSac && g.table && effs.length === 1 && (effs[0].op === 'destroy' || effs[0].op === 'exile') && effects.isPhantom(effs[0])
           && g.foreignBf().some(o => F.matches(g, Object.assign({}, effs[0].target.object, { controller: null }), o, obj) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && threat(g, o) >= 6);
         // A combo deck: a sacrifice outlet that puts a wanted piece into the graveyard.
