@@ -671,3 +671,202 @@ Note: on 2026-12-06 an accidental `semantics-extract.js --help` started a full l
 stopped and marked aborted, but 79 staples (Sol Ring, Command Tower, Arcane Signet, the shock and fetch lands,
 Rhystic Study, Cyclonic Rift, Swords to Plowshares, Demonic Tutor, Counterspell, …) were re-extracted in the
 LOCAL `card_semantics` only. The deck snapshots used here predate that and are unaffected.
+
+## Eleventh round: ten more decks, the open rules list, two covered judge rounds (2026-12-06)
+
+### Ten more decks (59 in the pool)
+
+Five official precons and five EDHREC average decks, picked for commanders and mechanics the pool lacked.
+Lists live in the scratchpad only (not committed); every list was checked at 100 cards.
+
+| deck | source | plan | cards new to the pool | win rate before → after (240 games) |
+|---|---|---|---|---|
+| Kaust, Eyes of the Glade | precon, Deadly Disguise (MKM Commander 2024) | face-down creatures | 48 | 4.6% → 6.3% |
+| Sefris of the Hidden Ways | precon, Dungeons of Death (AFR Commander 2021) | venture, reanimation | 49 | 8.8% → 11.3% |
+| Ranar the Ever-Watchful | precon, Phantom Premonition (Kaldheim Commander 2021) | foretell, Spirits | 53 | 14.6% → 16.3% |
+| Temmet, Naktamun's Will | precon, Eternal Might (Aetherdrift Commander 2025) | Zombies, eternalize | 42 | 20.0% → 17.9% |
+| Anje Falkenrath | precon, Merciless Rage (Commander 2019) | madness, rummaging | 57 | 2.1% → 4.6% |
+| Y'shtola, Night's Blessed | EDHREC average | noncreature spells, drain | 33 | 37.9% → 37.1% |
+| Giada, Font of Hope | EDHREC average | Angels, counters | 45 | 49.6% → 50.8% |
+| Sauron, the Dark Lord | EDHREC average | the Ring, amass | 36 | 11.3% → 22.1% |
+| Kaalia of the Vast | EDHREC average | creatures put in attacking | 19 | 32.1% → 34.2% |
+| The Wise Mothman | EDHREC average | rad counters, mill | 38 | 7.1% → 27.9% |
+| Thranduil (user deck, already in the pool) | | behold, blight | | 8.3% → 6.7% |
+| Otrimi, the Ever-Playful (already in the pool) | | mutate | | 7.1% → 7.9% |
+
+"Before" is the engine at the start of the round; "after" is af75a8c, before the round-15 fixes (`wrall.sh`, 60 pods each,
+fixed seeds). At 240 games one standard error is about ±3 points, so only the moves of 5 points or more
+mean anything: Sauron (the Ring), Mothman (rad counters).
+
+- **Low** (under 12%): Kaust (a weak precon; mana-screwed in the games read), Sefris (slow; its d20 Revivify and Rod of Absorption are still unread), Anje (rummages now,
+  but the list is a precon built around a commander that discards its hand), Thranduil and Otrimi (below).
+- **High** (over 45%): Giada. An EDHREC average Angel deck with a strong commander; its skipped cards (Folk
+  Hero's grant, Metropolis Reformer, Herald of War's cost reduction) would make it stronger, not weaker. Read
+  as plausible.
+
+400 distinct cards were new to the pool. Two had no semantics and were extracted locally (Lyra, Archangel of
+Dawn and Niko Defies Destiny, run `sim-newdecks-1206b`, `--cards-from-decks` on a directory holding only the
+missing names, dry run first). The 49 earlier decks were re-snapshotted from the local DB (106 cards' IR
+changed; none had to be kept from the old snapshot).
+
+### Closed from the open list
+
+Each mechanic is handled generically, with a kernel check (`scripts/sim-kernel-test.js`, 384 → 410 checks
+this round).
+
+- **Face-down permanents** — morph, megamorph, disguise, manifest, cloak, manifest dread. Cast face down for
+  {3} (plus table taxes) as a nameless, colourless 2/2 (ward {2} for disguise and cloak); turned face up for the
+  printed cost at any time it pays to (attackers flipped before blocks, Kaust's free flip), megamorph's
+  counter, "when turned face up" triggers and face-up replacements. Manifest and cloak from library or hand
+  (Ugin's Mastery, Mastery of the Unseen, Veiled Ascension). A face-down card that leaves the battlefield is
+  itself again.
+- **Enchant player (curses)** — the Aura attaches to a player the pilot picks; "whenever enchanted player …"
+  triggers check that player; Curse of Opulence's "each opponent attacking that player does the same";
+  Paradox Haze's extra upkeep. A curse on an eliminated player goes to the graveyard.
+- **Ashaya** — nontoken creatures you control are Forest lands: they tap for G (not while summoning sick),
+  count as lands and cause landfall.
+- **Damage prevention** — fogs (Spore Frog, Moonmist and Arachnogenesis with their creature-type exceptions)
+  prevent combat damage for the turn, and the pilot casts or activates one on another player's turn when the
+  damage coming at it is lethal or most of its life; Fog Bank, Dolmen Gate and protection prevent combat
+  damage in a fight; damage to a player: Solitary Confinement, The Wanderer (noncombat), Gisela (half),
+  The Mindskinner (damage becomes mill). "Prevent the next N damage": no card in the pool has it.
+- **"As this enters, choose a colour"** — remembered on the permanent: protection from the chosen colour
+  (Flickering Ward) takes the colour most other players' permanents are, anything else the deck's main colour.
+- **Creature-type choice** (was: one tribe per deck) — chosen per permanent from the creatures still to come.
+- **Conditional enters-tapped** (was: always tapped) — "you may have this land enter tapped" enters untapped;
+  other "unless" clauses go through the condition reader; only an unreadable one falls back to tapped.
+- **Eternalize / embalm** — a Zombie token copy from the graveyard at sorcery speed (4/4 black / white).
+- **Foretell** — exiled face down for {2} (Ranar: the first each turn for {0}); cast on a later turn for the
+  foretell cost; Ranar's "cards put into exile from your hand" trigger.
+- **Prowl** — the card's own or granted (Hunting Velociraptor), after a creature sharing a type dealt combat
+  damage to a player.
+- **Venture into the dungeon / the initiative** — a fixed, sensible path through Lost Mine of Phandelver
+  (Undercity for the initiative); room abilities run at once rather than on the stack (simplification);
+  completing a dungeon counts and triggers; Hama Pashar doubles rooms; the initiative ventures at its holder's
+  upkeep and passes on combat damage.
+- **Doctor's companion** — deck building only.
+- **The Ring tempts you** — levels 1–4 with a Ring-bearer the pilot picks (best attacker): evasion from bigger
+  blockers, loot on attack, blockers sacrificed, 3-life drain on combat damage.
+- **Madness** — "if it has madness" / "if its madness cost was paid"; the pilot now rummages (Anje) when the
+  card discarded is a madness card it can cast or a spare land (A/B below).
+- **Rad counters** — given to the players the effect names; milled at each precombat main phase.
+- **Behold / blight** (Thranduil's deck) — behold an Elf as a cost (exiled and returned for Champions of the
+  Perfect); blight N as -1/-1 counters on a creature that player chooses.
+- **Scute Swarm caps** — the outcome is unchanged (copies stop at 64, permanents at 300) but each cap is now
+  recorded once a game (a note in the log and one worklist row), not once per token: 52,466 skip calls in one
+  run became one row per game. The swarm hits the copy cap in about 9 of 400 games (seed 17); those games are
+  already decided.
+- **Re-extraction leftovers handled in the engine** — Tovolar's "it becomes night, then transform any number
+  of Human Werewolves" (night, then every one); "mana value X (or less)" filters read the X of what resolves or
+  the X its source was cast with (Dance of the Manse, Thieving Skydiver's kicker {X}, which now picks X for
+  the best artifact it can take).
+- **Also from the worklist** — exile until the source leaves (White Auracite, Phantom Steed); Mortuary Mire
+  and graveyard-into-library; Cataclysmic Gearhulk (a judge engine suspicion, real); life lost this turn per
+  player ("if you didn't lose life this turn", "an opponent lost 2 or more"); Angel of Vitality; Righteous
+  Valkyrie; mutate counts; more trigger conditions.
+
+### Re-extracted locally (await a production push)
+
+Nine cards with wrong stored semantics were re-extracted in the LOCAL DB (run `sim-reextract-1206`, then
+`sim-reextract-1206-tov`). Each result was read:
+
+- **Fixed at the source**: Shadowblood Ridge, Orzhov Signet, Selesnya Sanctuary (`add_mana` no longer has
+  `n = 2`); Tovolar, Dire Overlord (the transform names Human Werewolves). Push these four.
+- **Extractor reproduced or worsened the error — old rows restored, engine handling kept**: Agate Instigator
+  (lost its offspring trigger), Thieving Skydiver (`mv_cmp <= 0`), Rendmaw (lost its cast trigger), HELIOS One
+  (flagged, X still unbound), Dance of the Manse (X still unbound). Nothing to push.
+- **Incident**: the first Tovolar re-extraction resolved the front-face name to the art-series row
+  "Tovolar, Dire Overlord // Tovolar, Dire Overlord" and wrote a semantics row for it; that row was deleted
+  and the real card re-extracted by its full name.
+- **New cards extracted locally**: Lyra, Archangel of Dawn; Niko Defies Destiny. Push with the four above.
+
+### Art-series rows
+
+`semantics-extract.js` (`--cards-from-decks`) and `semantics-deck-sweep.js` resolved a front-face name with
+`LIKE 'Name // %' LIMIT 1` and could land on an art-series "Card // Card" row (the Tovolar incident). Both now
+sort real cards first, and an exact-name match prefers the real card. The other name lookups: the snapshot
+script was fixed last round; `server.js` `/api/decks/suggest-types` already orders art series last;
+`/api/deck-map`, `/api/decks/analyze` and `analyze-wizard` (`name = ? OR name LIKE ?`, colour identity only)
+and `scripts/lib/edhrec-stats-core.js` / `seed-test-decks-account.js` still use the bare `LIKE … LIMIT 1`.
+There is no shared resolver: each query carries its own fix. A shared helper would be the right place.
+
+### Measured
+
+- **Skips** (`skm`, pool of 59, 400 games, seed 17): before the round 420 cards with a skip, 495
+  card×reason rows, 72.2 skip calls per game; after (af75a8c) 342 cards, 397 rows, 46.8 calls per game.
+- **Worklist** (local `sim_unread`, `sim-unread-report.js`, 300 pods, seed 21): first run of the round on
+  17a9942: open 443 → 547 (new decks add rows), 78 marked fixed. Final run on 64c3da1: open 553 → 503,
+  58 marked fixed, fixed in total 212. Then 15 rows marked wontfix by hand: the 14 "permanent cap reached"
+  rows (the deliberate safety caps) and Foraging Wickermaw (a colour filter). Open after that: 488.
+- **Thranduil** (6.7%): behold (the Elf cost of Champions of the Perfect) and blight were not read; now they
+  are. The rate did not move, inside noise. In the games read it attacks aggressively; its remaining unread text
+  is rare. A pilot and list problem, not a rules gap.
+- **Otrimi** (7.9%): the mutate text gaps ("if it has mutate", mutate counts) are read now. The games read show
+  colour screw (a four-colour mana base with few fixers) and a slow plan. Not an engine bug.
+- **Unspent mana** (`unspent.js`, end-of-turn breakdown): 1.28 mana unspent per turn on the final engine,
+  1.24 on the base. 8% of turns end with a castable card in hand, 6 of those 8 points instants or flash
+  held up. The judge's high unspent-mana counts were mostly holding instants and one-use mana (Treasure)
+  kept, which the judge could not see. The judge's end-of-turn line now marks held instants, `saved` one-use
+  mana and the colours the unspent mana can make, and the rule tells it that held instant mana is not waste.
+- **Pilot A/B** (6 shards × 40 pods × 8 games = 1,920 games, expert against expert without the feature):
+  - `loot` + `madness` (rummage with spare lands or castable madness cards; madness cards are worth nothing
+    to keep): 953 with, 962 without — neutral, kept (Anje 2.1% → 4.6%).
+  - `walkerminus` (a planeswalker with only minus abilities uses them): 957 with, 961 without — neutral,
+    kept (Ashiok was never activated).
+- **Speed** (200 pods = 800 games, base and final run side by side, three pairs, the machine loaded by
+  other work): 10.42 / 10.42 / 10.68 games/s base, 10.06 / 9.98 / 10.24 final — 4.0% slower, inside the 5%
+  limit. Profile: `_chars` 8%, `F.matches` 5%, state-based actions 4%. Cheap win taken: the state-based
+  checks did five loops over five copies of the battlefield; now one (about 1% faster, four side-by-side
+  pairs).
+- **Checks**: kernel 410 passed (was 384), crash sweep `crash.js 300` on the 59 decks 0 throws, full
+  `npm test` passed.
+
+### Judge rounds 14 and 15
+
+36 games each, sonnet, `--cover` (new `lib/sim-cover.js`: every one of the 59 decks seated two or three
+times, no deck twice in a pod), seeds 41 and 42. Different pods, so not paired with rounds 12 and 13.
+
+| per 100 turns | r12 | r13 | r14 | r15 |
+|---|---|---|---|---|
+| mean turn score | 7.53 | 7.68 | 7.88 | 7.86 |
+| all misplays | 30.2 | 29.3 | 23.4 | 25.8 |
+| engine_suspect | 0.0 | 0.7 | 0.2 | 0.3 |
+| unspent_mana | 12.3 | 10.0 | 6.7 | 8.3 |
+| should_have_cast | 5.2 | 6.3 | 5.1 | 5.3 |
+| bad_attack | 3.3 | 3.4 | 2.3 | 2.9 |
+| sequencing | 1.1 | 1.1 | 1.2 | 1.5 |
+
+Rounds 14 and 15 already had the new end-of-turn line (held instants, one-use mana), so their unspent-mana
+rate is not on the same footing as 12 and 13.
+
+Engine suspicions, each reproduced from the dumped game (`--dump`):
+- r14: Cataclysmic Gearhulk sacrificed everything (twice) — real, fixed (3f45a3c). Muldrotha attacking the
+  turn it came down — false: Concordant Crossroads gives haste.
+- r15: Single Combat sacrificed every creature, the caster's commander too — real, fixed. Reconnaissance
+  activated 40 times with nothing attacking — real, fixed (an ability that targets an attacking creature
+  needs one). Commander's Plate's "equip commander" put on a non-commander — real, fixed. Kernel checks for
+  each; "equip legendary creature" (Blackblade Reforged) gets the same activation check.
+- Several should-have-cast notes (Omnath, Otrimi, Avacyn's Pilgrim) were colour screw on inspection: the card
+  could not be cast with the colours in play.
+
+The most frequent pilot notes are still scattered single cases: unspent mana with an empty or uncastable
+hand, a two-drop not cast while colour-screwed, a huge board not attacking into Propaganda taxes. None repeats
+often enough to justify a pilot change beyond the two A/B-tested above.
+
+### Still open, and why
+
+- **Single Combat's "players can't cast creature or planeswalker spells until the end of your next turn"**:
+  not read (the sacrifice is).
+- **Destiny Spinner** animating lands (set_pt on a land), **Syphon Mind** "card discarded this way",
+  **Ripples of Potential** "had a counter put on them this way": the top open rows by games after the final
+  run; each needs a new "this way" tracker or land animation.
+- **Revivify** (d20 with a count of creatures that died this turn), **Rod of Absorption** (exile instead of
+  graveyard for every spell), **Necrotic Sliver** and other granted activated abilities: one card each.
+- **Static grants of abilities** (Drana and Linvala, Dancer's Chakrams, Maskwood Nexus, Rhet-Tomb Mystic's
+  cycling): the largest skip class left (111 calls in 400 games, 28 cards); each is its own subsystem.
+- **Room abilities** run at once rather than on the stack, and the dungeon path is fixed, not chosen.
+- **Thranduil and Otrimi**: pilot and list, not rules (above).
+- **Art-series lookups**: fixed in the two extraction scripts; four other queries still use a bare
+  `LIKE … LIMIT 1` (listed above). A shared resolver would close them all.
+- **Production**: the four re-extracted cards and the two new ones are in the LOCAL DB only and wait for a
+  production push (not done this round; production was off limits).
