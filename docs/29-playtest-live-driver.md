@@ -337,6 +337,15 @@ Each is inert on a batch table:
 - **`table.js`.** The actions cap; `orderTriggers` before the queue is put on the stack, when the pilot has it;
   `confirmLoop` before a trigger loop is shortcut, when the pilot has it (declined: not asked again for that loop).
 - **`filter.js`.** `kicked`.
+- **Mana from the rules (not live-only: the batch sim plays the same).** `cards.js` reads each "whenever … is tapped
+  for mana, add …" trigger into `def.manaBonus` (scope: enchanted / a land / a basic land / a land type, whose: you /
+  opponent / any; mana: fixed, chosen colour, any colour, a type the land produced; Vorinclex's "doesn't untap" as
+  `freeze`), "twice / three times as much" into `def.manaMult`, and a land Aura's enchant restriction into
+  `def.enchantLand`. `game.js` `manaBonuses()` (every seat's permanents, cached on the table epoch) and
+  `manaBonusFor()` add that mana to the tapped permanent's own in `sources()`, so the estimate, the payment plan and
+  `tapForMana` agree; `manaTapped()` notes it and sets `frozen`. The old shortcut that made a land Aura a mana source of
+  its own is gone. `pilot.js` puts a land Aura on its least-loaded matching land and does not cast one with no host;
+  a goldfish curse no longer reads an imaginary opponent's board.
 - **`cards.js`.** Echo and cumulative upkeep asked (`chooseMayPay`), and paid from the person's plan.
 
 ## Running it in a terminal

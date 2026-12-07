@@ -184,6 +184,15 @@ first), which player their curse enchants (each opponent or themselves), their R
 whether to cast a card with madness as they discard it, which card to manifest, which face-down creature to turn up,
 whether to exert each attacker that may be exerted (**Exert** / **Don't exert**, with what exerting does), which
 creature "goad target creature" goads, and on venturing, which dungeon to enter and which room at each fork.
+A land Aura (Utopia Sprawl, Wild Growth, Fertile Ground…) asks which of their lands it enchants (only lands of the
+kind it names: "Enchant Forest" offers Forests) and, for Utopia Sprawl, the colour once as it enters; the colour then
+shows on the card as a "Chosen: green" label. It stays attached, never taps, and goes to the graveyard when the land
+leaves. Each time that land is tapped for mana (by a payment or by a double-click) the extra mana goes straight into
+the pool. The same holds for every "whenever … is tapped for mana, add …" rule on any seat (Mirari's Wake, Zendikar
+Resurgent, Crypt Ghast, Nissa, Heartbeat of Spring / Mana Flare / Dictate of Karametra for every player, Gauntlet of
+Power and Caged Sun for the chosen colour, Market Festival's two of any colours) and for Mana Reflection / Nyxbloom
+Ancient (twice / three times); an opponent's Vorinclex keeps the land from untapping. "You have N mana available"
+counts all of it.
 A fog is an instant like any other: offered in the priority strip once attackers are declared, and the creatures it
 shields carry a "Damage prevented" label for the turn. When the person's own triggers loop with no end (Sanguine Bond
 and Exquisite Blood), they are asked: **Repeat to the end** (each opponent loses until they are out) or **One at a
@@ -329,5 +338,7 @@ actions, and keeps a fog for an opponent's combat.
 - **The AI players still do not emerge, warp, exert as they attack or pick dungeon rooms**: those are offered to the
   person only (the sim's own pilots play as before, so batch results are unchanged). "Free if …" conditions the
   engine does not read are not offered.
+- **Mana rules not read:** Extraplanar Lens (the imprinted land's name is not tracked); "of any type that land
+  produced" gives a land with several colours one mana of any of them, not only the one it made.
 - **The person's choices the engine cannot offer** (some costs it does not model) are refused with "cast it by hand"
   and go on the not-read list; the by-hand hatch is the way through.
