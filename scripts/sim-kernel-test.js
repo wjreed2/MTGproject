@@ -697,6 +697,23 @@ console.log('a four-player table');
     big = toHand(g[0], 'Test Titan'); toHand(g[1], 'Test Leak');
     g[0].cast(big, g[0].castable(big, 'hand'));
     check('a tax counter is paid off when the mana is there', big.zone === 'battlefield' && g[0].bf.filter(o => o.tapped).length === 9, [big.zone, g[0].bf.filter(o => o.tapped).length]);
+    {
+      // Mental Misstep counters only mana value 1; Mindbreak Trap exiles spells (a counter, never a permanent).
+      const miss = instant('Test Misstep', '{U}', [{ op: 'counter_spell', target: { who: 'any', object: { types: ['spell'], mv_cmp: { op: '=', n: 1 } }, n_targets: 1 } }], 'Counter target spell with mana value 1.');
+      const trap = instant('Test Trap', '{2}{U}', [{ op: 'exile', n: { kind: 'variable', formula: 'any number' }, target: { who: 'any', object: { types: ['spell'] }, n_targets: null, up_to: true } }], 'Exile any number of target spells.');
+      const deck3 = Object.assign({}, synth, { cards: synth.cards.concat([miss, trap, titan]) });
+      const mk3 = () => { const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck3), name: 'P' + (i + 1), pilot: sim.makePilot({ interaction: 'fire' }) })); const t3 = new Table(seats, { rng: sim.mulberry32(5), trace: true }); for (const x of t3.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; } return t3.games; };
+      const th = (x, name) => { const o = x.you.library.find(c => c.def.name === name); x.move(o, 'hand'); return o; };
+      const ld = (x, n) => { for (let i = 0; i < n; i++) x.move(x.you.library.find(c => c.def.name === 'Island') || x.you.library.find(c => c.def.name === 'Swamp'), 'battlefield'); x.flush(); };
+      let g3 = mk3(); ld(g3[0], 8); ld(g3[1], 3);
+      let tt = th(g3[0], 'Test Titan'); const ms = th(g3[1], 'Test Misstep');
+      g3[0].cast(tt, g3[0].castable(tt, 'hand'));
+      check('"counter target spell with mana value 1" does not counter a six-drop', tt.zone === 'battlefield' && ms.zone === 'hand', [tt.zone, ms.zone]);
+      g3 = mk3(); ld(g3[0], 8); ld(g3[1], 3);
+      tt = th(g3[0], 'Test Titan'); const tp = th(g3[1], 'Test Trap');
+      g3[0].cast(tt, g3[0].castable(tt, 'hand'));
+      check('"exile any number of target spells": stops the spell, leaves the permanent', tp.zone === 'graveyard' && tt.zone !== 'battlefield' && g3[0].bf.length === 8, [tp.zone, tt.zone, g3[0].bf.length]);
+    }
     ({ t, g, toHand, lands } = mk2());
     lands(g[0], 8); lands(g[1], 2);
     big = toHand(g[0], 'Test Titan'); toHand(g[1], 'Test Leak');
@@ -2234,6 +2251,446 @@ console.log('a trigger loop that drains (Sanguine Bond and Exquisite Blood) is s
   g.gainLife(1); g.flush();
   check('the loop ends with every opponent out, as a shortcut', t.games.slice(1).every(x => x.eliminated), t.games.map(x => x.you.life));
   check('…well under the trigger cap', !g.skips.has('(kernel)'), [...g.skips.keys()]);
+}
+
+console.log('untap locks: "doesn\'t untap during your untap step", Intruder Alarm across the table, and its untap-all trigger');
+{
+  const { Table } = require('../engine2/sim/table');
+  const vault = card('Test Vault', { mana_cost: '{1}', types: T(['Artifact']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: '{C}{C}{C}' }], text: '{T}: Add {C}{C}{C}.' }] },
+    { row: { oracle_text: 'This artifact doesn\'t untap during your untap step.\n{T}: Add {C}{C}{C}.' } });
+  const alarm = card('Test Alarm', { mana_cost: '{2}{U}', types: T(['Enchantment']), colors: ['U'], abilities: [
+    { kind: 'static', effects: [{ op: 'restriction', target: { who: 'any', object: { types: ['creature'], all: true } }, text: 'Creatures don\'t untap during their controllers\' untap steps.' }], text: 'Creatures don\'t untap during their controllers\' untap steps.' },
+    { kind: 'triggered', trigger: { event: 'etb', subject: { types: ['creature'], controller: 'any' }, controller_scope: 'any' }, effects: [{ op: 'untap', target: { who: 'any', object: { types: ['creature'], all: true } }, text: 'untap all creatures' }], text: 'Whenever a creature enters, untap all creatures.' }] },
+    { row: { oracle_text: 'Creatures don\'t untap during their controllers\' untap steps.\nWhenever a creature enters, untap all creatures.' } });
+  const bear = card('Test Bear', { mana_cost: '{1}{G}', types: T(['Creature'], ['Bear']), colors: ['G'], pt: { power: '2', toughness: '2' }, abilities: [] }, { qty: 4 });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([vault, alarm, bear]) });
+  const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g, h] = t.games;
+  const put = (x, n) => { const o = x.you.library.find(c => c.def.name === n); x.move(o, 'battlefield'); o.sick = false; return o; };
+  const v = put(g, 'Test Vault'), b1 = put(g, 'Test Bear'), b2 = put(h, 'Test Bear');
+  v.tapped = true; b1.tapped = true; b2.tapped = true;
+  let held = g._untapLocks();
+  check('a "doesn\'t untap during your untap step" artifact stays tapped', held(v) === true);
+  check('…while a creature untaps as usual', held(b1) === false);
+  const al = put(h, 'Test Alarm');
+  held = g._untapLocks();
+  check('Intruder Alarm (another seat\'s) keeps my creatures tapped in my untap step', held(b1) === true && held(v) === true);
+  check('…and its controller\'s creatures too', h._untapLocks()(b2) === true);
+  t.active = g; g.phase = 'main1';
+  const b3 = g.you.library.find(c => c.def.name === 'Test Bear'); g.move(b3, 'battlefield'); g.flush(); h.flush(); if (t.settle) t.settle(); g.flush(); h.flush();
+  check('a creature entering untaps all creatures, every player\'s', b1.tapped === false && b2.tapped === false, [b1.tapped, b2.tapped]);
+  void al;
+}
+
+console.log('combo plans: the Intruder Alarm route (a token untaps everything; token maker and kill on two creatures)');
+{
+  const COMBO = require('../engine2/sim/combo');
+  const { Table } = require('../engine2/sim/table');
+  const elf = (name, mana, pt, abilities, extra) => card(name, { mana_cost: mana, types: T(['Creature'], ['Elf', 'Druid']), colors: ['G'], pt: { power: String(pt[0]), toughness: String(pt[1]) }, abilities }, extra);
+  const host = card('Test Elvenking', { mana_cost: '{2}{B}{G}{U}', types: T(['Creature'], ['Elf', 'Noble'], ['Legendary']), colors: ['B', 'G', 'U'], pt: { power: '5', toughness: '6' }, abilities: [] },
+    { commander: true, row: { oracle_text: 'Test Elvenking has all activated abilities of all Elf cards in your graveyard.', color_identity_json: ['B', 'G', 'U'] } });
+  const dork = elf('Test Dork', '{G}', [1, 1], [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'G' }], text: '{T}: Add {G}.' }]);
+  const perfect = elf('Test Perfect', '{2}{G}', [2, 2], [
+    { kind: 'activated', cost: { mana: '{G}', tap: true }, activation_limit: 'any_time', effects: [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Elf Warrior', types: 'Creature', pt: '1/1', colors: ['G'] }, target: { who: 'you' } }], text: '{G}, {T}: Create a 1/1 green Elf Warrior creature token.' }]);
+  const lath = elf('Test Lathril', '{2}{B}{G}', [2, 3], [
+    { kind: 'activated', cost: { tap: true, other: 'Tap ten untapped Elves you control' }, effects: [{ op: 'drain', n: { kind: 'fixed', value: 10 }, target: { who: 'each_opponent' } }], text: '{T}, Tap ten untapped Elves you control: Each opponent loses 10 life and you gain 10 life.' }]);
+  const alarm = card('Test Alarm', { mana_cost: '{2}{U}', types: T(['Enchantment']), colors: ['U'], abilities: [
+    { kind: 'triggered', trigger: { event: 'etb', subject: { types: ['creature'], controller: 'any' }, controller_scope: 'any' }, effects: [{ op: 'untap', target: { who: 'any', object: { types: ['creature'], all: true } }, text: 'untap all creatures' }], text: 'Whenever a creature enters, untap all creatures.' }] },
+    { row: { oracle_text: 'Creatures don\'t untap during their controllers\' untap steps.\nWhenever a creature enters, untap all creatures.' } });
+  const forest = card('Forest', { types: T(['Land'], ['Forest'], ['Basic']) }, { qty: 20 });
+  const island = card('Island', { types: T(['Land'], ['Island'], ['Basic']) }, { qty: 5 });
+  const fx = { name: 'Test Alarm Elves', commander: 'Test Elvenking', cards: [host, dork, perfect, lath, alarm, forest, island] };
+  const plans = COMBO.detectCombos(sim.loadDeck(fx));
+  const ap = plans.find(p => p.kind === 'alarm');
+  check('found from semantics: the Alarm, the Perfect (tokens), Lathril (kill), with no Druid or Magistrate', !!ap && ap.alarm[0].name === 'Test Alarm' && ap.tokens.some(m => m.from.name === 'Test Perfect') && ap.kills.some(m => m.from.name === 'Test Lathril'), plans.map(p => p.kind || 'inherit'));
+  check('…and the Alarm counts as an "untap all creatures on entering" card', COMBO.isAlarm(sim.loadDeck(fx).unique.find(d => d.name === 'Test Alarm')));
+  const seats = [0, 1].map(i => ({ deck: sim.loadDeck(fx), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g, h] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = g;
+  const plan = COMBO.detectCombos(g.deckRef).find(p => p.kind === 'alarm');
+  g.move(g.you.library.find(o => o.def.name === 'Test Perfect'), 'graveyard');
+  for (let i = 0; i < 4; i++) g.move(g.you.library.find(o => o.def.name === (i ? 'Forest' : 'Island')), 'battlefield');
+  g.move(g.commander, 'battlefield'); g.commander.sick = false;
+  const la = g.you.library.find(o => o.def.name === 'Test Lathril'); g.move(la, 'battlefield'); la.sick = false;
+  let st = COMBO.planState(g, plan);
+  check('not ready without a mana creature for the token\'s {G} each lap, nor the Alarm', !st.ready && st.missing.some(m => m.role === 'alarm'), st.missing);
+  const dk = g.you.library.find(o => o.def.name === 'Test Dork'); g.move(dk, 'battlefield'); dk.sick = false;
+  g.move(g.you.library.find(o => o.def.name === 'Test Alarm'), 'hand');
+  st = COMBO.planState(g, plan);
+  check('ready: the Alarm in hand with mana to cast it and pay a lap, the Perfect in the graveyard, Lathril in play, a dork', st.ready, st.missing);
+  const life0 = h.you.life;
+  const went = COMBO.goOff(g, plan);
+  check('goes off: casts the Alarm, one real token untaps everything, the kill repeats', went && g.bf.some(o => o.def.name === 'Test Alarm') && g.bf.some(o => o.isToken), g.bf.map(o => o.def.name));
+  check('…and the opponent is out, not a loop run to a cap', (h.eliminated || h.you.life <= 0) && !g.skips.has('(kernel)'), [life0, h.you.life]);
+}
+
+console.log('night batch 1: coin flips, Krark, copies of copiers, Sisay, Jyoti, encore grants, enters-with counters, strife, Mirror Box, haste activations');
+{
+  const { Table } = require('../engine2/sim/table');
+  const F = require('../engine2/sim/filter');
+  const E = require('../engine2/sim/effects');
+  const cr = (name, mana, sub, pt, abilities, extra) => card(name, { mana_cost: mana, types: T(['Creature'], sub, (extra && extra.sup) || []), colors: (extra && extra.colors) || ['R'], pt: { power: String(pt[0]), toughness: String(pt[1]) }, abilities }, extra && extra.more);
+  const krark = cr('Test Krark', '{1}{R}', ['Goblin'], [2, 2], [{ kind: 'triggered', trigger: { event: 'cast_spell', subject: { types: ['instant', 'sorcery'] }, controller_scope: 'you' }, effects: [
+    { op: 'branch', condition: { text: 'If you lose the flip' }, sub: [{ op: 'bounce', zone_to: 'hand', target: { who: 'any', object: { types: ['spell'] }, n_targets: 1 }, text: 'return that spell to its owner\'s hand' }], text: 'If you lose the flip, return that spell to its owner\'s hand.' },
+    { op: 'branch', condition: { text: 'If you win the flip' }, sub: [{ op: 'copy_spell', target: { who: 'you' }, text: 'copy that spell' }], text: 'If you win the flip, copy that spell.' }], text: 'Whenever you cast an instant or sorcery spell, flip a coin. If you lose the flip, return that spell to its owner\'s hand. If you win the flip, copy that spell.' }]);
+  const bolt = card('Test Shock', { mana_cost: '{R}', types: T(['Instant']), colors: ['R'], abilities: [{ kind: 'static', effects: [{ op: 'damage', n: { kind: 'fixed', value: 2 }, target: { who: 'each_opponent' } }], text: 'Test Shock deals 2 damage to each opponent.' }] }, { qty: 4 });
+  const rev = card('Test Reverberate', { mana_cost: '{R}{R}', types: T(['Instant']), colors: ['R'], abilities: [{ kind: 'static', effects: [{ op: 'copy_spell', target: { who: 'any', object: { types: ['instant', 'sorcery'] }, n_targets: 1 }, text: 'Copy target instant or sorcery spell. You may choose new targets for the copy.' }], text: 'Copy target instant or sorcery spell.' }] });
+  const mtn = card('Mountain', { types: T(['Land'], ['Mountain'], ['Basic']) }, { qty: 30 });
+  const fx = { name: 'Flips', commander: 'Test Krark', cards: [Object.assign(krark, { commander: true }), bolt, rev, mtn] };
+  const mk = (seed) => { const seats = [0, 1].map(i => ({ deck: sim.loadDeck(fx), name: 'P' + (i + 1), pilot: sim.makePilot({}) })); const t = new Table(seats, { rng: sim.mulberry32(seed), trace: true }); for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; } t.active = t.games[0]; return t; };
+  let lost = 0, won = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const t = mk(seed), [g, h] = t.games;
+    for (let i = 0; i < 3; i++) g.move(g.you.library.find(o => o.def.name === 'Mountain'), 'battlefield');
+    g.move(g.commander, 'battlefield');
+    const sp = g.you.library.find(o => o.def.name === 'Test Shock'); g.move(sp, 'hand');
+    const life0 = h.you.life;
+    g.cast(sp, g.castable(sp, 'hand')); t.settle && t.settle(); g.flush();
+    const txt = t.log.map(l => l.text).join('\n');
+    if (/coin flip: lost/.test(txt)) { lost++; if (sp.zone !== 'hand' || h.you.life !== life0) { check('a lost flip returns the spell to its owner\'s hand, unresolved', false, [sp.zone, life0, h.you.life]); break; } }
+    if (/coin flip: won/.test(txt)) { won++; if (h.you.life !== life0 - 4) { check('a won flip copies the spell (2 + 2 damage)', false, [life0, h.you.life]); break; } }
+  }
+  check('Krark: lost flips bounce the spell itself (never an opponent\'s creature), won flips copy it — both seen in 12 seeds', lost > 0 && won > 0, [lost, won]);
+  const t2 = mk(3), [g2, h2] = t2.games;
+  for (let i = 0; i < 5; i++) g2.move(g2.you.library.find(o => o.def.name === 'Mountain'), 'battlefield');
+  const s2 = g2.you.library.find(o => o.def.name === 'Test Shock'); g2.move(s2, 'hand');
+  const r2 = g2.you.library.find(o => o.def.name === 'Test Reverberate'); g2.move(r2, 'hand');
+  // On the stack: the Shock, then Reverberate. A copy of Reverberate resolving (no trigger names its target) must copy the Shock.
+  g2.move(s2, 'stack'); g2.move(r2, 'stack');
+  t2.stack.push({ kind: 'spell', g: g2, obj: s2, effs: s2.def.statics.flatMap(r => r.a.effects), ctx: {} });
+  t2.stack.push({ kind: 'spell', g: g2, obj: r2, effs: r2.def.statics.flatMap(r => r.a.effects), ctx: {} });
+  const shadow = g2.newObj(r2.def, 'gone'); shadow.isCopy = true;
+  E.OPS.copy_spell(g2, r2.def.statics[0].a.effects[0], { src: shadow, spell: true });
+  const top = t2.stack[t2.stack.length - 1];
+  check('a copy of a spell-copier copies the spell below, never the copier itself (that chain never ends)', top.copy && top.obj.def.name === 'Test Shock', top.obj.def.name);
+
+  // Sisay: colours among other legendary permanents; "mana value less than Sisay's power".
+  const sisay = cr('Test Sisay', '{2}{W}', ['Human'], [2, 2], [], { colors: ['W'], sup: ['Legendary'] });
+  const legU = cr('Test Legend U', '{U}', ['Wizard'], [1, 1], [], { colors: ['U'], sup: ['Legendary'] });
+  const legBG = cr('Test Legend BG', '{B}{G}', ['Elf'], [1, 1], [], { colors: ['B', 'G'], sup: ['Legendary'] });
+  const plain = cr('Test Plain', '{1}', ['Bear'], [1, 1], [], { colors: ['U'] });
+  const { g: gs, put: ps } = table({ name: 'S', commander: 'Test Sisay', cards: [Object.assign(sisay, { commander: true }), legU, legBG, plain, mtn] });
+  const so = ps('Test Sisay'); ps('Test Legend U'); ps('Test Legend BG'); ps('Test Plain');
+  check('Sisay counts colours among other legendary permanents (U, B, G = 3; a nonlegendary blue one adds nothing)', F.quantity(gs, { kind: 'count', of: { types: ['permanent'], controller: 'you', other: true, text: 'legendary, counted by color' } }, { src: so }) === 3);
+  check('"with mana value less than Sisay\'s power"', F.matches(gs, { text: "legendary permanent card with mana value less than Test Sisay's power" }, gs.bf.find(o => o.def.name === 'Test Legend U'), so) === (1 < gs.chars(so).power));
+
+  // Jyoti's count; half X.
+  gs.you.commanderCasts = 3;
+  check('"for each time you\'ve cast your commander from the command zone this game"', F.quantity(gs, { kind: 'variable', formula: "for each time you've cast your commander from the command zone this game" }, { src: so }) === 3);
+  check('"half X, rounded down"', F.quantity(gs, { kind: 'variable', formula: 'half X, rounded down' }, { src: so, x: 5 }) === 2);
+
+  // Encore granted to Slivers in the graveyard; enters-with counters for others.
+  const mother = cr('Test Gravemother', '{W}{U}{B}{R}{G}', ['Sliver'], [6, 6], [], { sup: ['Legendary'], more: { row: { oracle_text: 'Each Sliver creature card in your graveyard has encore {X}, where X is its mana value.' } } });
+  const sliver = cr('Test Sliver', '{2}', ['Sliver'], [2, 2], [], { more: { qty: 2 } });
+  const mimic = cr('Test Mimic', '{2}', ['Shapeshifter'], [2, 1], [], { more: { row: { oracle_text: 'Each other Sliver creature you control enters with an additional +1/+1 counter on it.' } } });
+  const { g: ge, put: pe } = table({ name: 'E', commander: 'Test Gravemother', cards: [Object.assign(mother, { commander: true }), sliver, mimic, mtn] });
+  pe('Test Gravemother'); for (let i = 0; i < 3; i++) pe('Mountain');
+  pe('Test Sliver', 'graveyard');
+  check('Sliver Gravemother: a Sliver card in the graveyard has encore {its mana value}', ge.graveyardKeywordOptions().some(o => o.kind === 'encore' && o.obj.def.name === 'Test Sliver' && o.cost.generic === 2));
+  pe('Test Mimic');
+  const sl2 = pe('Test Sliver');
+  check('"each other Sliver creature you control enters with an additional +1/+1 counter"', (sl2.counters || {})['+1/+1'] === 1, sl2.counters);
+
+  // Crescendo of War counts strife counters on itself, not on the creature it pumps; Mirror Box names.
+  const cres = card('Test Crescendo', { mana_cost: '{3}{W}', types: T(['Enchantment']), colors: ['W'], abilities: [{ kind: 'static', applies_to: { types: ['creature'], text: 'attacking', all: true }, effects: [{ op: 'pump', pump: { p: 1, t: 0 }, n: { kind: 'count', of: { text: 'strife counter on this enchantment' } }, duration: 'while_condition' }], text: 'Attacking creatures get +1/+0 for each strife counter on this enchantment.' }] });
+  const bear = cr('Test Bear', '{1}{G}', ['Bear'], [2, 2], [], { more: { qty: 3 } });
+  const { g: gc, put: pc } = table({ name: 'C', cards: [cres, bear, mtn] });
+  const cz = pc('Test Crescendo'); cz.counters = { strife: 3 }; const b1 = gc.bf.find(o => o.def.name === 'Test Bear') || pc('Test Bear');
+  b1.attacking = true; gc.dirty();
+  check('Crescendo of War: +1/+0 per strife counter on the enchantment (3)', gc.chars(b1).power === 5, gc.chars(b1));
+  const b2 = gc.you.library.find(o => o.def.name === 'Test Bear'); gc.move(b2, 'battlefield'); gc.flush();
+  check('"with the same name as that creature" (Mirror Box): matches a namesake, not another creature', F.matches(gc, { text: 'with the same name as that creature' }, b2, b1) && !F.matches(gc, { text: 'with the same name as that creature' }, cz, b1));
+
+  // "Target land you control becomes a 3/3 creature with haste until end of turn. It's still a land."
+  {
+    const { g: gl, put: pl } = table({ name: 'L', cards: [bear, mtn] });
+    const land = pl('Mountain');
+    const ctx = { src: land };
+    check('a plain land is not a creature', !gl.isCreature(land));
+    const eff = { op: 'set_pt', pump: { p: 3, t: 3 }, target: { who: 'you', object: { types: ['land'], controller: 'you' }, n_targets: 1 }, text: 'Target land you control becomes a 3/3 Elemental creature with haste until end of turn. It\'s still a land.' };
+    E.animateLand(gl, eff, ctx);
+    check('"target land you control becomes a 3/3 … with haste": the land is a 3/3 haste creature', gl.isCreature(land) && gl.chars(land).power === 3 && gl.chars(land).toughness === 3 && gl.chars(land).keywords.has('haste'));
+    gl.turnKey = 'later'; if (gl.table) gl.table.round += 1; gl.dirty();
+    check('…and only until end of turn', !gl.isCreature(land));
+  }
+  // Starnheim Aspirant: "Angel spells you cast cost {2} less to cast if you had another Angel enter … this turn" — the condition the extraction drops.
+  {
+    const asp = cr('Test Aspirant', '{2}{W}', ['Human', 'Cleric'], [2, 2], [{ kind: 'static', effects: [{ op: 'cost_reduction', n: { kind: 'fixed', value: 2 }, target: { who: 'you' }, text: 'Angel spells you cast cost {2} less to cast.' }], applies_to: { sub: ['Angel'] }, text: 'Angel spells you cast cost {2} less to cast.' }],
+      { colors: ['W'], more: { row: { oracle_text: 'Angel spells you cast cost {2} less to cast if you had another Angel enter the battlefield under your control this turn.' } } });
+    const angel = cr('Test Angel', '{3}{W}', ['Angel'], [3, 3], [], { colors: ['W'], more: { qty: 2 } });
+    const { g: ga, put: pa, find: fa } = table({ name: 'A', cards: [asp, angel, mtn] });
+    pa('Test Aspirant');
+    const a1 = fa('Test Angel');
+    check('Aspirant: no Angel entered this turn — full price', ga.spellCost(a1, 'hand').generic === 3);
+    const a2 = pa('Test Angel'); void a2;
+    check('…another Angel entered this turn — {2} less', ga.spellCost(fa('Test Angel'), 'hand').generic === 1);
+  }
+  // Magda: "Whenever a Dwarf you control becomes tapped, create a Treasure token." — tapped to attack or for a {T} cost.
+  {
+    const magda = cr('Test Magda', '{1}{R}', ['Dwarf'], [2, 1], [{ kind: 'triggered', trigger: { event: 'becomes_tapped', subject: { sub: ['Dwarf'], controller: 'you' }, controller_scope: 'you' }, effects: [{ op: 'create_token', token: { name: 'Treasure', types: 'Artifact — Treasure', predefined: true, abilities_text: '{T}, Sacrifice this artifact: Add one mana of any color.' }, target: { who: 'you' } }], text: 'Whenever a Dwarf you control becomes tapped, create a Treasure token.' }]);
+    const { g: gm, put: pm } = table({ name: 'M', cards: [magda, bear, mtn] });
+    const m = pm('Test Magda'); pm('Test Bear');
+    const treas = () => gm.bf.filter(o => o.isToken && /Treasure/.test(o.def.name)).length;
+    m.tapped = true; gm.tappedNow([m]); gm.flush();
+    check('Magda: a Dwarf becoming tapped makes a Treasure', treas() === 1);
+    const b = gm.bf.find(o => o.def.name === 'Test Bear'); b.tapped = true; gm.tappedNow([b]); gm.flush();
+    check('…a non-Dwarf does not', treas() === 1);
+  }
+  // A blink of your own commander (Displacer Kitten, Planar Incision): it goes to exile and comes back, not to the command zone.
+  {
+    const { g: gk, put: pk } = table({ name: 'K', cards: [bear, mtn] });
+    const cmd = pk('Test Bear'); cmd.isCommander = true;
+    E.run(gk, [{ op: 'exile', target: { who: 'you', object: { controller: 'you', types: ['permanent'] }, n_targets: 1 }, zone_to: 'exile', text: 'exile up to one target nonland permanent you control' },
+      { op: 'reanimate', zone_from: 'exile', zone_to: 'battlefield', target: { who: 'you', object: { zone: 'exile', text: 'that card' }, n_targets: 1 }, text: 'then return that card to the battlefield under its owner\'s control' }], { src: cmd });
+    check('blinking your commander: back on the battlefield, not in the command zone', cmd.zone === 'battlefield');
+    E.run(gk, [{ op: 'exile', target: { who: 'you', object: { controller: 'you', types: ['permanent'] }, n_targets: 1 }, zone_to: 'exile', text: 'exile target permanent you control' }], { src: cmd });
+    check('…a plain exile still sends it to the command zone', cmd.zone === 'command');
+  }
+  // Mox Amber: mana only of colours among your legendary creatures and planeswalkers.
+  {
+    const amber = card('Test Amber', { mana_cost: '{0}', types: T(['Artifact'], [], ['Legendary']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'any color among legendary creatures and planeswalkers you control', target: { who: 'you' } }], text: '{T}: Add one mana of any color among legendary creatures and planeswalkers you control.' }] });
+    const leg = cr('Test Legend', '{1}{G}', ['Elf'], [2, 2], [], { colors: ['G'], sup: ['Legendary'] });
+    const { g: gx, put: px } = table({ name: 'X', cards: [amber, leg, mtn] });
+    px('Test Amber');
+    const amberMana = () => gx.sources().filter(s => s.obj.def.name === 'Test Amber').flatMap(s => s.units).join('');
+    check('Mox Amber with no legendary creature: no mana', amberMana() === '');
+    px('Test Legend');
+    check('…with a green legend: green', amberMana() === 'G');
+  }
+  // "Amass Slivers 2" split by the extraction into "if you don't control an Army, create a 0/0" + two counters (Lazotep Sliver).
+  {
+    const { g: ga2, put: pa2 } = table({ name: 'AM', cards: [bear, mtn] });
+    const src = pa2('Test Bear');
+    E.run(ga2, [{ op: 'branch', condition: { text: "If you don't control an Army" }, sub: [{ op: 'create_token', token: { name: 'Sliver Army', types: 'Creature — Army Sliver', pt: '0/0', colors: ['B'] }, text: 'create a 0/0 black Sliver Army creature token first' }], text: 'amass Slivers 2' },
+      { op: 'put_counter', n: { kind: 'fixed', value: 2 }, counter_kind: '+1/+1', target: { who: 'you', object: { sub: ['Army'] } }, text: 'put two +1/+1 counters on an Army you control' }], { src, trigger: true });
+    ga2.flush();
+    const army = ga2.bf.find(o => o.def.subLc.includes('army'));
+    check('amass Slivers 2 (split): a 2/2 Sliver Army survives', !!army && ga2.chars(army).power === 2 && army.def.subLc.includes('sliver'), army && ga2.chars(army));
+  }
+  // Towering Titan: "X is the total toughness of other creatures you control".
+  {
+    const { g: gt, put: pt2 } = table({ name: 'TT', cards: [bear, mtn] });
+    const b1 = pt2('Test Bear');
+    check('"the total toughness of other creatures you control"', F.quantity(gt, { kind: 'variable', formula: 'the total toughness of other creatures you control' }, { src: null }) === gt.chars(b1).toughness);
+  }
+  // Rite of Replication: "create a token that's a copy of target creature" written as a token named "Copy".
+  {
+    const { g: gr, put: pr } = table({ name: 'RR', cards: [bear, mtn] });
+    pr('Test Bear');
+    E.run(gr, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Copy', types: 'Creature', predefined: false }, target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, text: "Create a token that's a copy of target creature." }], { src: null, spell: true });
+    gr.flush();
+    check('a "Copy" token is a copy of the creature, not a 0/0 that dies', gr.bf.filter(o => o.isToken && o.def.name === 'Test Bear').length === 1);
+  }
+  // The Enduring cycle: back from the graveyard as an enchantment, not a creature; not again when it dies as one.
+  {
+    const endur = cr('Test Enduring', '{1}{G}{G}', ['Elk', 'Glimmer'], [3, 3], [{ kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you', condition: { text: 'if it was a creature' } }, effects: [{ op: 'reanimate', target: { who: 'you', object: { or_self: true, zone: 'graveyard' } }, zone_from: 'graveyard', zone_to: 'battlefield', text: "return it to the battlefield under its owner's control. It's an enchantment. (It's not a creature.)" }], text: "When this dies, if it was a creature, return it to the battlefield under its owner's control. It's an enchantment." }], { colors: ['G'] });
+    const { g: ge, put: pe } = table({ name: 'EN', cards: [endur, mtn] });
+    const en = pe('Test Enduring');
+    ge.destroy ? ge.destroy(en) : ge.move(en, 'graveyard'); ge.flush();
+    check('Enduring: dies, comes back as a non-creature enchantment', en.zone === 'battlefield' && !ge.isCreature(en), en.zone);
+    ge.move(en, 'graveyard'); ge.flush();
+    check('…and stays in the graveyard when it dies as the enchantment', en.zone === 'graveyard', en.zone);
+  }
+  // Shang-Chi: a summoning-sick creature can pay {T}.
+  const shang = cr('Test Shang', '{1}{G}', ['Human'], [2, 2], [], { more: { row: { oracle_text: 'You may activate abilities of creatures you control as though those creatures had haste.' } } });
+  const { g: gh, put: ph } = table({ name: 'H', cards: [shang, bear, mtn] });
+  const fresh = ph('Test Bear', 'battlefield', false);
+  check('a summoning-sick creature cannot pay {T}…', !gh.canTapForCost(fresh));
+  ph('Test Shang');
+  check('…but can with "activate abilities … as though those creatures had haste"', gh.canTapForCost(fresh));
+}
+
+console.log('night batch 2: this-turn logs, incubate, suspend, dice, second card');
+{
+  const F = require('../engine2/sim/filter');
+  const E = require('../engine2/sim/effects');
+  const bear = card('Test Bear', { mana_cost: '{1}{G}', types: T(['Creature'], ['Bear']), colors: ['G'], pt: { power: '2', toughness: '2' } }, { qty: 3 });
+  const mtn = card('Mountain', { types: T(['Land'], ['Mountain'], ['Basic']) }, { qty: 10 });
+  const { g, put } = table({ name: 'B2', cards: [bear, mtn] });
+  const b1 = put('Test Bear');
+  const c = text => F.condition(g, { text }, { src: b1 });
+  check('"if another Bear entered the battlefield under your control this turn": not for itself', c('if another Bear entered the battlefield under your control this turn') === false);
+  const b2 = put('Test Bear');
+  check('…true once a second Bear entered', c('if another Bear entered the battlefield under your control this turn') === true);
+  check('"if a Bear died under your control this turn": not yet', c('if a Bear died under your control this turn') === false);
+  g.move(b2, 'graveyard'); g.flush();
+  check('…true after one died', c('if a Bear died under your control this turn') === true);
+  // Incubate: "{2}: Transform this artifact" makes a 0/0 Phyrexian artifact creature with its counters; its death counts as a Phyrexian's.
+  const inc = g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Incubator', types: 'Artifact — Incubator', abilities_text: '{2}: Transform this artifact. It transforms into a 0/0 Phyrexian artifact creature.' }), {});
+  g.addCounter(inc, '+1/+1', 3);
+  check('an Incubator token is not a creature, and its transform is read', !g.isCreature(inc) && inc.def.abilities.some(a => (a.effects || []).some(e => e.op === 'incubate_flip')));
+  E.run(g, [{ op: 'incubate_flip' }], { src: inc });
+  check('…transformed: a 3/3 creature', g.isCreature(inc) && g.chars(inc).power === 3);
+  g.move(inc, 'graveyard'); g.flush();
+  check('…and when it dies, "if a Phyrexian died under your control this turn"', c('if a Phyrexian died under your control this turn') === true);
+  // Jhoira: "{2}, Exile a nonland card from your hand: Put four time counters on the exiled card. If it doesn't have suspend, it gains suspend."
+  {
+    const jh = card('Test Jhoira', { mana_cost: '{1}{U}{R}', types: T(['Creature'], ['Human', 'Wizard'], ['Legendary']), colors: ['U', 'R'], pt: { power: '3', toughness: '3' }, abilities: [{ kind: 'activated', cost: { mana: '{2}', other: 'Exile a nonland card from your hand' }, effects: [
+      { op: 'put_counter', counter_kind: 'time', n: { kind: 'fixed', value: 4 }, target: { who: 'you', object: { zone: 'exile' } }, text: 'Put four time counters on the exiled card.' },
+      { op: 'branch', condition: { text: "If it doesn't have suspend" }, sub: [{ op: 'grant_ability', keyword: 'suspend' }], text: "If it doesn't have suspend, it gains suspend." }], text: "{2}, Exile a nonland card from your hand: Put four time counters on the exiled card. If it doesn't have suspend, it gains suspend." }] });
+    const big = card('Test Colossus', { mana_cost: '{9}', types: T(['Creature'], ['Golem']), pt: { power: '9', toughness: '9' } });
+    const { g: gj, put: pj, find: fj } = table({ name: 'JH', cards: [jh, big, mtn] });
+    pj('Mountain'); pj('Mountain');
+    const j = pj('Test Jhoira'); const col = fj('Test Colossus'); gj.move(col, 'hand');
+    const rec = j.def.activated[0], info = gj.activatable(j, rec);
+    check('Jhoira: a nine-drop in hand can be suspended', !!info);
+    if (info) gj.activate(j, rec, info);
+    check('…exiled with four time counters, waiting to be cast free', col.zone === 'exile' && col.suspend === 4 && (gj.suspended || []).includes(col), [col.zone, col.suspend]);
+  }
+  // Dice: "{4}, {T}: Roll a six-sided die" with "whenever you roll a 4 or higher, create a 3/3 Robot" (Mr. House).
+  {
+    const house = card('Test House', { mana_cost: '{3}{R}{W}{B}', types: T(['Creature'], ['Human'], ['Legendary']), colors: ['R', 'W', 'B'], pt: { power: '0', toughness: '4' }, abilities: [
+      { kind: 'triggered', trigger: { event: 'counter_placed', controller_scope: 'you', condition: { text: 'Whenever you roll a 4 or higher' } }, effects: [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Robot', types: 'Artifact Creature', pt: '3/3' }, target: { who: 'you' } }], text: 'Whenever you roll a 4 or higher, create a 3/3 colorless Robot artifact creature token.' }] });
+    const { g: gd, put: pd } = table({ name: 'DI', cards: [house, mtn] });
+    pd('Test House');
+    let robots = 0, rolls = [];
+    for (let i = 0; i < 12; i++) { const ctx = { src: null }; E.run(gd, [{ op: 'reveal', target: { who: 'you' }, text: 'Roll a six-sided die.' }], ctx); gd.flush(); rolls = rolls.concat(ctx.dice || []); }
+    robots = gd.bf.filter(o => o.def.name === 'Robot').length;
+    check('rolling a d6: one die each time; a Robot for each 4 or higher', rolls.length === 12 && robots === rolls.filter(r => r >= 4).length, [rolls.join(','), robots]);
+    const ctx2 = { src: null, dice: [1, 2, 3, 6, 6] };
+    check('"for each even result" counts the even dice', F.quantity(gd, { kind: 'variable', formula: 'for each even result' }, ctx2) === 3);
+  }
+  // Millikin: "{T}, Mill a card: Add {C}." — a mana source that mills when used.
+  {
+    const mk = card('Test Millikin', { mana_cost: '{2}', types: T(['Artifact', 'Creature'], ['Construct']), pt: { power: '0', toughness: '1' }, abilities: [{ kind: 'mana', cost: { tap: true, other: 'Mill a card' }, effects: [{ op: 'add_mana', mana: '{C}' }], text: '{T}, Mill a card: Add {C}.' }] });
+    const { g: gm, put: pm } = table({ name: 'MK', cards: [mk, card('Mountain', { types: T(['Land'], ['Mountain'], ['Basic']) }, { qty: 30 })] });
+    pm('Test Millikin');
+    const src = gm.sources().find(x => x.obj.def.name === 'Test Millikin');
+    check('Millikin is a mana source', !!src);
+    const gy0 = gm.you.graveyard.length; if (src && src.extra) src.extra();
+    check('…that mills a card when used', gm.you.graveyard.length === gy0 + 1);
+  }
+  // Heroic and Feather: only a spell that targets the creature (or a creature you control) triggers them;
+  // Feather's spells go to exile as they resolve and come back to hand at the end step.
+  {
+    const { Table } = require('../engine2/sim/table');
+    const fe = card('Test Feather', { mana_cost: '{R}{W}{U}', types: T(['Creature'], ['Sphinx'], ['Legendary']), colors: ['R', 'W', 'U'], pt: { power: '3', toughness: '4' }, abilities: [{ kind: 'triggered', trigger: { event: 'cast_spell', subject: { types: ['instant', 'sorcery'], controller: 'you', text: 'that targets a creature you control' }, controller_scope: 'you' }, effects: [
+      { op: 'exile', zone_from: 'stack', zone_to: 'exile', text: 'exile that card instead of putting it into your graveyard as it resolves' },
+      { op: 'bounce', zone_from: 'exile', zone_to: 'hand', duration: 'eot', text: 'If you do, return it to your hand at the beginning of the next end step.' }],
+      text: 'Whenever you cast an instant or sorcery spell that targets a creature you control, exile that card instead of putting it into your graveyard as it resolves. If you do, return it to your hand at the beginning of the next end step.' }] });
+    const hero = card('Test Phalanx', { mana_cost: '{W}{W}', types: T(['Creature'], ['Human', 'Soldier']), colors: ['W'], pt: { power: '1', toughness: '1' }, abilities: [{ kind: 'triggered', keyword: null, trigger: { event: 'cast_spell', controller_scope: 'you' }, effects: [{ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { types: ['creature'], controller: 'you', all: true } } }], text: 'Heroic — Whenever you cast a spell that targets Test Phalanx, put a +1/+1 counter on each creature you control.' }] });
+    const pump = card('Test Pump', { mana_cost: '{W}', types: T(['Instant']), colors: ['W'], abilities: [{ kind: 'static', effects: [{ op: 'pump', pump: { p: 2, t: 2 }, duration: 'eot', target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 } }], text: 'Target creature you control gets +2/+2 until end of turn.' }] });
+    const shock = card('Test Ping', { mana_cost: '{R}', types: T(['Instant']), colors: ['R'], abilities: [{ kind: 'static', effects: [{ op: 'damage', n: { kind: 'fixed', value: 1 }, target: { who: 'each_opponent' } }], text: 'Test Ping deals 1 damage to each opponent.' }] });
+    const plains = card('Plains', { types: T(['Land'], ['Plains'], ['Basic']) }, { qty: 20 });
+    const fx = { name: 'FH', cards: [fe, hero, pump, shock, plains, card('Mountain', { types: T(['Land'], ['Mountain'], ['Basic']) }, { qty: 10 })] };
+    const seats = [0, 1].map(i => ({ deck: sim.loadDeck(fx), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+    const t = new Table(seats, { rng: sim.mulberry32(4), trace: true });
+    for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+    t.active = t.games[0];
+    const g = t.games[0];
+    const take = n => g.you.library.find(o => o.def.name === n);
+    for (let i = 0; i < 3; i++) g.move(take('Plains'), 'battlefield'); g.move(take('Mountain'), 'battlefield');
+    const ph = take('Test Phalanx'); g.move(ph, 'battlefield'); g.move(take('Test Feather'), 'battlefield'); g.flush();
+    const sp = take('Test Ping'); g.move(sp, 'hand'); g.cast(sp, g.castable(sp, 'hand')); t.settle(); g.flush();
+    check('heroic: a spell that targets nothing does not trigger it', !(ph.counters && ph.counters['+1/+1']));
+    check('Feather: a spell that targets no creature goes to the graveyard', sp.zone === 'graveyard', sp.zone);
+    const pu = take('Test Pump'); g.move(pu, 'hand'); g.cast(pu, g.castable(pu, 'hand')); t.settle(); g.flush();
+    check('Feather: a spell that targets your creature is exiled as it resolves', pu.zone === 'exile', pu.zone);
+    for (const f of g.endStep.splice(0)) f();
+    check('…and is back in hand at the end step', pu.zone === 'hand', pu.zone);
+  }
+  // Omniscience: spells from hand cost nothing.
+  {
+    const om = card('Test Omni', { mana_cost: '{7}{U}{U}{U}', types: T(['Enchantment']), colors: ['U'] }, { row: { oracle_text: 'You may cast spells from your hand without paying their mana costs.' } });
+    const big = card('Test Colossus', { mana_cost: '{9}', types: T(['Creature'], ['Golem']), pt: { power: '9', toughness: '9' } });
+    const { g: gw, put: pw, find: fw } = table({ name: 'OM', cards: [om, big, mtn] });
+    const c = fw('Test Colossus'); gw.move(c, 'hand');
+    check('without Omniscience a nine-drop costs 9', gw.spellCost(c, 'hand').generic === 9);
+    pw('Test Omni');
+    check('…with it, nothing', gw.spellCost(c, 'hand').generic === 0 && gw.spellCost(c, 'hand').pips.length === 0);
+  }
+  // Mirari's Wake: lands make double.
+  {
+    const wake = card('Test Wake', { mana_cost: '{3}{G}{W}', types: T(['Enchantment']), colors: ['G', 'W'] }, { row: { oracle_text: 'Creatures you control get +1/+1.\nWhenever you tap a land for mana, add one mana of any type that land produced.' } });
+    const { g: gk, put: pk } = table({ name: 'WK', cards: [wake, mtn] });
+    pk('Mountain'); pk('Mountain');
+    check('two Mountains: 2 mana', gk.available() === 2);
+    pk('Test Wake');
+    check('…with Mirari\'s Wake: 4', gk.available() === 4, gk.available());
+  }
+  // Shared Animosity: +1/+0 for each other attacker sharing a creature type.
+  {
+    const kn = card('Test Knight', { mana_cost: '{1}{W}', types: T(['Creature'], ['Human', 'Knight']), colors: ['W'], pt: { power: '2', toughness: '2' } }, { qty: 3 });
+    const { g: ga, put: pa } = table({ name: 'SA', cards: [kn, mtn] });
+    const k1 = pa('Test Knight'), k2 = pa('Test Knight'), k3 = pa('Test Knight');
+    ga.combat = { attackers: [k1, k2, k3] };
+    E.run(ga, [{ op: 'repeat_for_each', n: { kind: 'count', of: { types: ['creature'], controller: 'you', other: true, text: 'other attacking creature that shares a creature type with it' } }, sub: [{ op: 'pump', pump: { p: 1, t: 0 }, duration: 'eot' }] }], { src: null, trigger: true, evt: { obj: k1 } });
+    check('Shared Animosity: an attacking Knight with two other Knights gets +2/+0', ga.chars(k1).power === 4, ga.chars(k1).power);
+    ga.combat = null;
+  }
+  // Ojer Taq: "three times that many of those tokens are created instead".
+  {
+    const oj = card('Test Ojer', { mana_cost: '{4}{W}{W}', types: T(['Creature'], ['God'], ['Legendary']), colors: ['W'], pt: { power: '6', toughness: '6' }, abilities: [{ kind: 'replacement', replaces: { event: 'token_created', scope: { controller: 'you', types: ['creature'] } }, effects: [{ op: 'create_token', n: { kind: 'variable', formula: 'three times that many' } }], text: 'If one or more creature tokens would be created under your control, three times that many of those tokens are created instead.' }] });
+    const { g: go, put: po } = table({ name: 'OJ', cards: [oj, mtn] });
+    po('Test Ojer');
+    check('Ojer Taq: tokens tripled', go.rules().tokenMult === 3, go.rules().tokenMult);
+  }
+  // Squad {2}: paid from spare mana; that many token copies enter with it.
+  {
+    const sq = card('Test Ganger', { mana_cost: '{2}{R}', types: T(['Creature'], ['Human']), colors: ['R'], pt: { power: '2', toughness: '2' }, costs: { additional: [{ kind: 'other', text: 'Squad {2}' }], alternative: [] },
+      abilities: [{ kind: 'triggered', trigger: { event: 'etb', controller_scope: 'you', subject: { or_self: true } }, effects: [{ op: 'create_token', n: { kind: 'variable', formula: 'that many' }, target: { who: 'you' }, token: { name: 'Test Ganger', types: 'Creature', pt: '2/2' }, text: 'create that many tokens that are copies of it' }], text: 'When this creature enters, create that many tokens that are copies of it.' }] });
+    const { g: gs, put: ps, find: fs2 } = table({ name: 'SQ', cards: [sq, mtn] });
+    for (let i = 0; i < 7; i++) ps('Mountain');
+    const o = fs2('Test Ganger'); gs.move(o, 'hand');
+    const info = gs.castable(o, 'hand');
+    check('Squad {2} with seven lands: castable, paid twice', !!info && info.squad === 2, info && info.squad);
+    gs.cast(o, info); gs.flush();
+    check('…two token copies enter with it', gs.bf.filter(x => x.def.name === 'Test Ganger').length === 3);
+  }
+}
+
+console.log('p13 trigger events: exiled, put_into_graveyard, leaves_graveyard, main_phase');
+{
+  const mk = (name, ev, sub) => card(name, { mana_cost: '{2}', types: T(['Enchantment']), abilities: [{ kind: 'triggered', trigger: Object.assign({ event: ev, controller_scope: 'you' }, sub ? { subject: sub } : {}), effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Whenever ' + ev + ', you gain 1 life.' }] });
+  const bear = card('Test Bear', { mana_cost: '{1}{G}', types: T(['Creature'], ['Bear']), colors: ['G'], pt: { power: '2', toughness: '2' } }, { qty: 4 });
+  const mtn = card('Mountain', { types: T(['Land'], ['Mountain'], ['Basic']) }, { qty: 10 });
+  const { g, put } = table({ name: 'EV', cards: [mk('Test Exiled', 'exiled', { controller: 'you' }), mk('Test Gy', 'put_into_graveyard', { controller: 'you' }), mk('Test Leaves', 'leaves_graveyard'), mk('Test Main', 'main_phase'), bear, mtn] });
+  ['Test Exiled', 'Test Gy', 'Test Leaves', 'Test Main'].forEach(n => put(n));
+  const life = () => g.you.life;
+  let l0 = life(); const b = put('Test Bear'); g.move(b, 'graveyard'); g.flush();
+  check('put_into_graveyard fires (as to_graveyard)', life() > l0);
+  l0 = life(); g.move(b, 'exile'); g.flush();
+  check('exiled fires; leaves_graveyard fires', life() >= l0 + 2, life() - l0);
+  l0 = life(); g.emit('precombat_main'); g.flush();
+  check('main_phase fires on the first main phase', life() === l0 + 1);
+}
+
+console.log('two-card loops: detected from semantics (Sanguine Bond + Exquisite Blood; Gravecrawler + Phyrexian Altar + a death drain), the altar loop run as a kill');
+{
+  const COMBO = require('../engine2/sim/combo');
+  const { Table } = require('../engine2/sim/table');
+  const bond = card('Test Bond', { mana_cost: '{3}{B}{B}', types: T(['Enchantment']), colors: ['B'], abilities: [
+    { kind: 'triggered', trigger: { event: 'lifegain', controller_scope: 'you' }, effects: [{ op: 'lose_life', n: { kind: 'variable', formula: 'that much' }, target: { who: 'target_opponent' } }], text: 'Whenever you gain life, target opponent loses that much life.' }] });
+  const blood = card('Test Blood', { mana_cost: '{4}{B}', types: T(['Enchantment']), colors: ['B'], abilities: [
+    { kind: 'triggered', trigger: { event: 'lifeloss', controller_scope: 'opponent' }, effects: [{ op: 'gain_life', n: { kind: 'variable', formula: 'that much' }, target: { who: 'you' } }], text: 'Whenever an opponent loses life, you gain that much life.' }] });
+  const crawler = card('Test Crawler', { mana_cost: '{B}', types: T(['Creature'], ['Zombie']), colors: ['B'], pt: { power: '2', toughness: '1' }, abilities: [
+    { kind: 'static', effects: [{ op: 'play_from_zone', zone_from: 'graveyard', condition: { text: 'as long as you control a Zombie' }, text: 'You may cast this card from your graveyard as long as you control a Zombie.' }], text: 'You may cast this card from your graveyard as long as you control a Zombie.' }] },
+    { row: { oracle_text: 'You may cast this card from your graveyard as long as you control a Zombie.' } });
+  const altar = card('Test Altar', { mana_cost: '{3}', types: T(['Artifact']), abilities: [{ kind: 'mana', cost: { sacrifice: { types: ['creature'] } }, effects: [{ op: 'add_mana', mana: 'one mana of any color' }], text: 'Sacrifice a creature: Add one mana of any color.' }] });
+  const captain = card('Test Captain', { mana_cost: '{1}{U}{B}', types: T(['Creature'], ['Zombie', 'Soldier']), colors: ['U', 'B'], pt: { power: '2', toughness: '2' }, abilities: [
+    { kind: 'triggered', trigger: { event: 'dies', subject: { sub: ['Zombie'], controller: 'you', other: true }, controller_scope: 'you' }, effects: [{ op: 'lose_life', n: { kind: 'fixed', value: 1 }, target: { who: 'target_opponent' } }], text: 'Whenever another Zombie you control dies, target opponent loses 1 life.' }] });
+  const sw = card('Swamp', { types: T(['Land'], ['Swamp'], ['Basic']) }, { qty: 20 });
+  const both = sim.loadDeck({ name: 'P', cards: [bond, blood, sw] });
+  check('Sanguine Bond + Exquisite Blood: a pair plan', COMBO.detectPairs(both).some(p => p.kind === 'pair'));
+  check('…but not with only one half', COMBO.detectPairs(sim.loadDeck({ name: 'Q', cards: [bond, sw] })).length === 0);
+  const fx = { name: 'Z', cards: [crawler, altar, captain, sw] };
+  const pl = COMBO.detectPairs(sim.loadDeck(fx)).find(p => p.kind === 'altar');
+  check('Gravecrawler + Phyrexian Altar + a Zombie-death drain: an altar plan', !!pl && pl.recur.name === 'Test Crawler');
+  check('…not with an outlet that makes only colourless for a {B} creature', COMBO.detectPairs(sim.loadDeck({ name: 'Z2', cards: [crawler, captain, sw, card('Test Ashnod', { mana_cost: '{3}', types: T(['Artifact']), abilities: [{ kind: 'mana', cost: { sacrifice: { types: ['creature'] } }, effects: [{ op: 'add_mana', mana: 'CC' }], text: 'Sacrifice a creature: Add {C}{C}.' }] })] })).length === 0);
+  const seats = [0, 1].map(i => ({ deck: sim.loadDeck(fx), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g, h] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = g;
+  for (const n of ['Test Altar', 'Test Captain', 'Test Crawler']) { const o = g.you.library.find(c => c.def.name === n); g.move(o, 'battlefield'); o.sick = false; }
+  g.move(g.you.library.find(c => c.def.name === 'Swamp'), 'battlefield');
+  const plan = COMBO.detectPairs(g.deckRef).find(p => p.kind === 'altar');
+  check('ready: the Crawler, the Altar, the Captain (and so a Zombie) in play', COMBO.pairState(g, plan).ready);
+  const went = COMBO.goOffAltar(g, plan);
+  check('goes off: one real sacrifice drains, then the loop is shortcut to a kill', went && (h.eliminated || h.you.life <= 0), [h.you.life]);
 }
 
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);

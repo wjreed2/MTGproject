@@ -43,6 +43,16 @@ const TRIGGER_EVENTS = [
   'gains_ability_word_bonus', // ability-word style "at ... if condition" triggers
   'saga_chapter',       // chapter ability of a Saga (chapter number in condition)
   'turn_begins', 'turn_ends',
+  // p13 (2026-12 extraction audit): events the model used to file under a nearest token.
+  'exiled',             // a card/permanent is put into exile ("dies or is put into exile" = dies + exiled)
+  'put_into_graveyard', // put into a graveyard FROM ANYWHERE (not only the battlefield)
+  'leaves_graveyard',   // a card leaves a graveyard
+  'main_phase',         // "at the beginning of your (first/second/each) main phase" — which one in condition
+  'activates_ability',  // a player activates an ability
+  'state_trigger',      // "when you control no …" / "when ~ has N or more counters" — the state in condition
+  'exploits', 'explores', 'mutates', 'commits_crime',
+  'turned_face_up',
+  'level_up',           // Class "becomes level N" / level-up reached — level in condition
 ];
 
 const TRIGGER_CONTROLLER_SCOPES = ['you', 'opponent', 'any'];

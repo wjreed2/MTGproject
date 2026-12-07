@@ -124,6 +124,8 @@ function classifyReplacement(rec) {
   // Fog Bank: "Prevent all combat damage that would be dealt to and dealt by this creature" — read in combat (table.js preventsCombat).
   if (/^prevent all combat damage that would be dealt (to and dealt by|by) (this creature|~)\.?$/.test(lc(a.text).trim())) return { kind: 'combat_prevent' };
   if (/^if you would gain life, you gain that much life plus (\d+|one|two) instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#gainLife
+  if (/^if this [a-z]+ would enter(?: the battlefield)?, you may discard a land card instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#move (Mox Diamond)
+  if (/\beach other (non-?[a-z]+ )?([a-z]+ )?creature you control( of the chosen type)? enters with an additional \+1\/\+1 counter on it/.test(text)) return { kind: 'read_elsewhere' };   // Game#move
   // Read where damage is dealt to a player (game.js preventedTo / damageOpp).
   if (/^(if a source you control would deal damage to an opponent, prevent that damage and each opponent mills|if a source would deal damage to you or a permanent you control, prevent half that damage)/.test(lc(a.text))) return { kind: 'damage_prevent' };
   // Damage prevention only ever protects you or your creatures from opponents who do nothing.
@@ -148,6 +150,8 @@ function classifyReplacement(rec) {
   }
   // "…on a creature, Spacecraft, or Planet you control": creatures are what the kernel puts counters on.
   if (/counter/.test(ev) && e.op === 'put_counter' && scope && scope.controller === 'you' && (scope.types || []).map(lc).includes('creature') && /twice that many/.test(formula)) return { kind: 'counter_mult', k: 2 };
+  // "If one or more creature tokens would be created under your control, three times that many …" (Ojer Taq): read as for every token.
+  if (/token/.test(ev) && e.op === 'create_token' && scope && scope.controller === 'you' && /^three times that many$/.test(formula.trim())) return { kind: 'token_mult', k: 3 };
   if (!plainScope(scope)) return null;
   if (/token/.test(ev) && e.op === 'create_token') {
     if (/twice that many|double/.test(formula)) return { kind: 'token_mult', k: 2 };

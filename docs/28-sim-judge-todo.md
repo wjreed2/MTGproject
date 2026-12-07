@@ -1032,3 +1032,201 @@ open boards); Marina's notes asked for blockers over Rooms; Marchesa and Nelly f
 - **Grant rows left** (47): Ichormoon Gauntlet's loyalty abilities, Birgi's boast twice, conspire and replicate
   grants, type grants (Angelic Destiny) — each its own subsystem.
 - **Light-Paws at 73%**: watch it (above).
+
+## Twelfth round — night batch 1: ten new decks as their own pod group (2026-12-06)
+
+Ten decks not in any pool, drawn into pods only with each other (`sim4/b1`, scratchpad only; lists are not
+committed). "% new" is the share of each deck's nonbasic cards not in the 64-deck pool. Win rates are within
+the batch (60 pods × 4 games each, fixed seeds, par 25%, one standard error about ±3 points); "before" is the
+start-of-night engine (3636279), "after" is this commit.
+
+| deck | source | archetype | % new | win rate before → after |
+|---|---|---|---|---|
+| Hakbal of the Surging Soul | EDHREC average | Merfolk explore | 54.3 | 31.7% → 30.4% |
+| Kinnan, Bonder Prodigy | EDHREC average | mana engines | 49.5 | 19.2% → 11.7% |
+| Krark, the Thumbless | EDHREC average | coin flips, spell copies | 47.1 | 5.0% → 10.8% |
+| Magda, Brazen Outlaw | EDHREC average | Dwarves, Treasure | 67.9 | 12.9% → 12.1% |
+| Sisay, Weatherlight Captain | EDHREC average | five-colour legends | 44.1 | 5.0% → 5.0% |
+| Felothar the Steadfast | precon, Abzan Armor (Tarkir: Dragonstorm Commander 2025) | defenders | 57.3 | 54.2% → 55.0% |
+| Sliver Gravemother | precon, Sliver Swarm (Commander Masters 2023) | Slivers, encore | 58.4 | 38.8% → 39.2% |
+| Szarekh, the Silent King | precon, Necron Dynasties (Warhammer 40,000 2022) | artifact mill/recursion | 70.0 | 41.3% → 37.5% |
+| Zedruu the Greathearted | precon, Political Puppets (Commander 2011) | donate, politics | 66.7 | 23.8% → 27.5% |
+| Jyoti, Moag Ancient | the owner's own list | clones, land creatures | 68.1 | 10.4% → 13.3% |
+
+438 distinct cards were new. Twenty had no semantics and were extracted locally, run `sim-night-b1`
+(`--cards-from-decks` on a directory holding only those names, dry run first: 20 = 20; all layout `normal`):
+Mox Diamond, Tropical Island, Bayou, Savannah, Scrubland, Taiga, Tundra, Underground Sea, Volcanic Island,
+Transmute Artifact, Samut Hazoret's Champion, Court Hussar, Jötun Grunt, Plumeveil, Lash Out, Murmurs from
+Beyond, Crescendo of War, Death by Dragons, Trade Secrets, Gardenize. They await a production push.
+
+- **Felothar at 55%** (over the 45% line): read in traces. Defenders attack and deal damage by toughness
+  (Felothar's own text, now read), so the deck's walls are its army; Tree of Redemption was doubling its
+  life every turn (fixed below, it barely moved the rate) and Sidar Kondo's block restriction was missing
+  (fixed). What is left looks like the deck: big walls the batch's decks cannot block profitably.
+- **Kinnan fell** 19 → 12: Mox Amber made mana with no legend and Mental Misstep countered anything; both
+  fixed. **Sisay at 5%**: she does tutor, but mostly legendary lands (her power is low early); the deck's
+  real lines (Sisay into the five-colour legends that grow her) are slow here. Open.
+
+### Fixed (each with a kernel check)
+
+- **Untap locks.** Intruder Alarm, Mana Vault, Basalt Monolith and "doesn't untap during its controller's
+  untap step" auras: `Game#_untapLocks`, across seats. "Untap all creatures" untaps every player's.
+- **Coin flips** (Krark and others): "if you win/lose the flip", "flip until you lose", two-coins-ignore-one.
+  Krark's lost flip returns the spell to hand (it used to bounce an opponent's creature).
+- **Spell copies**: a copy of a copier no longer copies itself forever (Reverberate chains), with a 300-a-turn
+  guard; storm counts every player's spells this turn, and a storm counterspell's copies tax the same spell
+  (Flusterstorm).
+- Counts and filters: Sisay's "legendary, counted by color" and "mana value less than Sisay's power",
+  "half X rounded down/up", "times you've cast your commander", "the total toughness of other creatures",
+  "milled this way" for Szarekh, Mirror Box's "same name", Lotho's "second spell each turn", "blocking",
+  "attacking you", Crescendo of War counting its own strife counters.
+- **Granted encore** (Sliver Gravemother), and each encore token attacks its own opponent.
+- "Each other [type] creature you control enters with an additional +1/+1 counter"; Mox Diamond's discard;
+  Chrome Mox's imprint and colours; Mox Amber's colours from your legends.
+- **Defenders**: "can attack as though it didn't have defender", "assigns combat damage equal to its
+  toughness" (Felothar, Arcades-style), used by the pilot's attack/block maths too. Shang-Chi / Tyvar's
+  "activate abilities as though those creatures had haste".
+- **Lands that become creatures** (`set_pt` on a land: Tatyova, Embodiment of Insight, Destiny Spinner):
+  until end of turn or for good, with their keywords.
+- **Magda**: "whenever a Dwarf you control becomes tapped" now fires (attacks, crew, {T} costs, convoke,
+  mana).
+- **Tree of Redemption** exchanged nothing and gained life equal to its life total (40 → 80 → 160…): a real
+  exchange now, used only when the toughness is higher.
+- **Blinking your own commander** (Displacer Kitten, Planar Incision) sent it to the command zone; it comes
+  back now. **Rite of Replication**'s "Copy" token was a 0/0 that died; it copies the creature (and the kicked
+  five). **The Enduring cycle** comes back as an enchantment, not a creature.
+- **Mindbreak Trap** exiled permanents: it exiles spells. **Mental Misstep** checks mana value 1. **Swan Song**
+  gives the spell's controller the Bird. **Vow of Duty** ("can't attack you") was cast on opponents as a
+  Pacifism; it is a pump aura. **Reins of Power** took every opponent's creatures; one opponent's now.
+- **Lazotep Sliver**'s amass, split by the extraction into a 0/0 token plus counters, made a token that died.
+- **Starnheim Aspirant** lost its "if you had another Angel enter this turn" clause (Giada's deck): read.
+
+### Thranduil: the owner's notes, and the Intruder Alarm route
+
+The owner's play: hold Thranduil until the pieces are set, then cast him with haste (boots) or a turn ahead
+of the expected assembly; other lines are Elves into Lathril's tap-ten, or a big trample Thranduil; and
+Intruder Alarm with Imperious Perfect is a second route. All built from the cards' semantics, none by name:
+
+- **Commander timing** (`expert-early` turns it off): the owner's rule — hold while far, cast one turn ahead
+  of the expected assembly, or on the go-off turn with a haste source (boots preferred). Measured 400 games
+  each in random pods on the 64-deck pool: casting early (the old behaviour) **12.5%** wins, 41 go-offs;
+  the owner's rule **6.8%**, 20 go-offs, Thranduil cast in only 70 of 400 games. The owner's rule is worse here,
+  plainly: Thranduil's own attack/loot trigger is the deck's main digger (Devoted Druid was in the library
+  in 46 of 100 sampled endings), so holding him starves the dig. Casting early stays the default.
+- **Digging for the bottleneck** (`expert-selfbin`): a wanted piece in hand that can bin itself (Devoted Druid
+  with its -1/-1 untap) is cast and killed. 12.5% vs 12.0% off; Druid-missing endings 229 → 179 of 400.
+- **Alternative lines** (`expert-altline`): Elves + Lathril's tap-ten, and the commander attacking when
+  lethal with trample/unblockable. Rarely fire (0–1 tap-ten wins, 4–8 lethal attacks per 400): no measurable
+  change.
+- **Intruder Alarm route** (`expert-alarm`): Intruder Alarm (read in full: no creature untaps normally, for
+  every player; any creature entering untaps all) plus Imperious Perfect inherited from the graveyard plus a
+  mana creature paying {G} each lap, finished by Lathril. Detected from semantics as a second piece set; the
+  pilot counts whichever route is closer, digs for Alarm, and goes off as a shortcut win (kernel check: it
+  kills without hitting a cap). In 400 games it **never assembled**: 12.0% without it vs 12.5% with it,
+  inside noise. The route needs Alarm (one card) plus most of the first route's pieces.
+
+### Two-card loops
+
+Detected from semantics, no names: lifegain → opponent loses "that much" + opponent loses → gain "that much"
+(Sanguine Bond / Vito with Exquisite Blood / Bloodthirsty Conqueror), and a creature castable from the
+graveyard + a creature-sac mana outlet making its colour + a death drain that sees it (Gravecrawler +
+Phyrexian Altar + Diregraf Captain). Flagged in the 64-deck pool: Edgar (pair), Wilhelt (altar); Thranduil
+(inherit + alarm); nothing else in the pool or batch 1 (no false positives found in either). Edgar 43.5% →
+46.3% with the digging on, Wilhelt 8.8% → 10.3% (400 games each, `expert-pairs` off vs on).
+
+### Measured
+
+- Skips in the batch (400 games, seed 17): 186 cards / 230 card×reason rows / 4,016 skip calls a game →
+  153 / 188 / 88.5. (Sisay's unread count formula alone was 1.2M calls.)
+- Crash sweeps: 64-deck pool 400 games, batch 240 games: 0 throws.
+- Pilot A/B on the 64-deck pool (1,920 games, all new keys off vs on): 957 vs 959 wins, neutral.
+- Speed on the 64-deck pool: 13.16 games/s at the start of the night, 12.97 now (−1.4%).
+- Kernel checks 449 → 496.
+- **Judge** (10 covered games, every deck ≥ 4, sonnet): mean turn score 7.83 over 351 turns, 56 engine
+  suspicions. Read against the dumps: 36 were real and are fixed above (Tree of Redemption 7, Magda 7, Sidar
+  Kondo 4, blinked commanders 3, Swan Song 2, Mindbreak Trap 2, Vow 2, Mox Amber 2, encore targets 2, Rite of
+  Replication 2, Mental Misstep, Flusterstorm, Reins, Towering Titan, Lazotep amass, Enduring). The other 20
+  are open (below) or were the judge misreading the log.
+
+### Still open (batch 1)
+
+- Prime Speaker Zegana's counters; Finale of Devastation X=2 found nothing; Jötun Grunt's cumulative upkeep
+  (cards from graveyards) is never paid; Metallic Mimic's chosen type with Merfolk Sovereign; Derevi's
+  command-zone ability while on the battlefield; Reins of Power's exchange (only the taking half is read);
+  Sisay's tutoring choices.
+- Umbra armor is listed as a keyword but not applied; damage redirection (Pariah, With Great Power) unread —
+  both would cut Light-Paws, still the pool's top deck.
+
+## Twelfth round — night batch 2: ten more decks (2026-12-07)
+
+Same method as batch 1 (own pod group `sim4/b2`, lists in the scratchpad only; "% new" against the 64-deck
+pool and batch 1; 60 pods × 4 games per deck, par 25%). "Before" is c41730d (batch 1's commit), "after" this commit.
+
+| deck | source | archetype | % new | win rate before → after |
+|---|---|---|---|---|
+| Caesar, Legion's Emperor | precon, Hail, Caesar (Fallout 2024) | tokens, sacrifice modes | 61.6 | 19.6% → 7.9% |
+| Éowyn, Shieldmaiden | precon, Riders of Rohan (LotR 2023) | Humans, attack triggers | 53.1 | 26.7% → 37.1% |
+| Brimaz, Blight of Oreskos | precon, Growing Threat (March of the Machine 2023) | incubate, battles | 49.4 | 16.3% → 16.7% |
+| Terra, Herald of Hope | precon, Revival Trance (Final Fantasy 2025) | reanimation, mill | 46.7 | 25.4% → 18.8% |
+| Mr. House, President and CEO | EDHREC average | dice | 44.0 | 10.0% → 12.5% |
+| Aragorn, the Uniter | EDHREC average | four-colour spells | 41.4 | 26.3% → 25.8% |
+| Feather, the Redeemed | EDHREC average | heroic, recast spells | 40.5 | 18.3% → 36.7% |
+| Anim Pakal, Thousandth Moon | EDHREC average | Gnome go-wide aggro | 35.9 | 75.8% → 67.5% |
+| Rhys the Redeemed | EDHREC average | token doubling | 35.4 | 31.7% → 28.3% |
+| Jhoira of the Ghitu | EDHREC average | suspend | 34.6 | 12.9% → 15.4% |
+
+330 distinct cards were new. One had no semantics and was extracted locally, run `sim-night-b2` (dry run
+first: 1 = 1; layout `normal`): Bandage. It awaits a production push.
+
+- **Anim Pakal at 68%** (over 45%): read in traces. Its trigger is read as printed (a counter, then that many
+  tapped-and-attacking Gnomes, only for non-Gnome attacks), and Rosie Cotton / Reckless Fireweaver / Arabella
+  do what they say. The batch's other decks are slow and rarely block a wide board early. Plausible; watch it.
+- **Caesar fell** 20 → 8: his attack trigger made two modes for free — the "you may sacrifice another
+  creature. When you do" was ignored (fixed). **Feather** doubled: its recursion and heroic were missing.
+
+### Fixed (each with a kernel check)
+
+- **This-turn logs**: "if another Human entered the battlefield under your control this turn" (Éowyn), "if a
+  Phyrexian died under your control this turn" (Brimaz) — `Game#turnLog`.
+- **Incubate**: one Incubator with N counters (the extraction sometimes wrote N tokens — Brimaz made seven
+  Germs' worth), and "{2}: Transform" makes a 0/0 Phyrexian artifact creature.
+- **Suspend from Jhoira**: "{2}, exile a nonland card from your hand: four time counters, it gains suspend" —
+  the pilot suspends a card it cannot cast soon; it is cast free when the counters run out.
+- **Squad** (Fallout): paid from spare mana (at most twice); that many token copies. Cards with squad were
+  never cast before.
+- **Dice**: "roll a six-sided die", "roll X dice", "for each Bobblehead", "for each even/odd result", "if you
+  rolled 6 exactly seven times", Barbarian Class / Wyll's extra die, and "whenever you roll a 4 or higher"
+  (Mr. House) for d6 and d20 rolls.
+- **Heroic and Feather**: "whenever you cast a spell that targets this creature / a creature you control"
+  fired for every spell; it checks the spell's targets now. Feather's spells are exiled as they resolve and
+  return at the end step.
+- "You may … When you do" stops when the first part is declined (Caesar).
+- **Omniscience**; **Mirari's Wake / Zendikar Resurgent** land mana doubling; **Ojer Taq**'s tripled tokens;
+  **Shared Animosity**; **Millikin** ("{T}, mill a card"); "your second card each turn" (Prince Imrahil).
+- A transforming card's land back (Ojer Taq // Temple of Civilization) is no longer played from hand.
+- Exiling from an opponent's graveyard tells "if it was a creature card" what was exiled (General's Enforcer
+  made Soldiers off sorceries).
+- **New trigger events (prompt p13)**: `exiled` (emitted on any move to exile), `put_into_graveyard` (as the
+  kernel's `to_graveyard`), `leaves_graveyard` (as `leaves_gy`), `main_phase` (first main phase; both with
+  "each main phase"); `turned_face_up` and `mutates` were already emitted under those names. Left unmapped:
+  `exploits` (exploit itself is not modelled), `explores` (explore is read through its effects, no event),
+  `level_up`, `activates_ability`, `state_trigger`, `commits_crime`.
+
+### Measured
+
+- Skips (400 games, seed 17): 133 cards / 171 rows / 49.2 calls a game → 117 / 149 / 32.0.
+- Crash sweeps: batch 320 games, 64-deck pool 320, batch 1 160: 0 throws.
+- Speed on the 64-deck pool, same session: start-of-night engine 12.92 games/s, this commit 12.6 (−2.4%;
+  the `listens()` gate and a per-deck check in `combatPower` won back about a point).
+- Kernel checks 496 → 524.
+- **Judge** (10 covered games, every deck ≥ 4): mean turn score 8.29 over 343 turns, 60 engine suspicions.
+  37 were real and are fixed above (Feather's recursion 8, incubate 5, Mr. House's d20 rolls 5, Caesar 4,
+  Shared Animosity 4, Omniscience 3, Mirari's Wake 3, General's Enforcer 2, heroic, Blasphemous Act counted as
+  targeting, Ojer Taq's land back).
+
+### Still open (batch 2)
+
+- Zealous Conscripts / exchange-of-control effects keep the creature home; Victimize cast with one target;
+  spells cast with no legal creature target; Augury Adept-style free casts charged; Nezahal not chosen;
+  Manufactor's extra tokens; Champion of Lambholt's block restriction; a dice spell's own result text.
+- Three cards in batch 3 have no semantics (see there).

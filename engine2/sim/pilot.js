@@ -156,7 +156,7 @@ function makePilot(options) {
   // ── responses: counterspells and protection, held for the other players' turns ───
   const isInstant = d => d.types.has('instant') || d.keywords.has('flash');
   const spellEffects = d => d.statics.flatMap(rec => rec.a.effects || []);
-  const counterEffect = d => (isInstant(d) ? spellEffects(d).find(e => e.op === 'counter_spell') : null);
+  const counterEffect = d => (isInstant(d) ? spellEffects(d).find(e => e.op === 'counter_spell' || (e.op === 'exile' && e.target && e.target.object && (e.target.object.types || []).length && e.target.object.types.every(t => t === 'spell'))) : null);
   const PROTECT_KW = /^(hexproof|indestructible|shroud|protection)$/i;
   // { mass, kws } when the card is an instant that protects your own permanents, else null.
   function protection(d) {
@@ -181,6 +181,8 @@ function makePilot(options) {
     const kinds = ((f && f.sub) || []).map(t => String(t).toLowerCase()).filter(t => /^(instant|sorcery|creature|artifact|enchantment|planeswalker)$/.test(t));
     if (kinds.length && !kinds.some(t => spell.def.types.has(t))) return false;
     if (f && /\binstant or sorcery\b/i.test(f.text || '') && spell.def.isPermanent) return false;
+    // "Counter target spell with mana value 1" (Mental Misstep).
+    if (f && f.mv_cmp && f.mv_cmp.n != null) { const v = spell.def.mv, n = +f.mv_cmp.n, op = f.mv_cmp.op; if (!(op === '=' ? v === n : op === '<=' ? v <= n : op === '>=' ? v >= n : op === '<' ? v < n : op === '>' ? v > n : true)) return false; }
     return true;
   }
   // How much the table should fear this spell resolving.
@@ -278,7 +280,7 @@ function makePilot(options) {
   // ── a real table: threat, blocks, attacks ───────────────────────────────────
   // How much a permanent is worth removing / how much its owner wants to keep it.
   const threat = (g, o) => {
-    let v = (o.isCommander ? 6 : 0) + (o.isToken ? 0.5 : o.def.mv) + (g.isCreature(o) ? Math.max(0, g.chars(o).power) * 0.75 : 0) + (o.def.isLand ? -4 : 0);
+    let v = (o.isCommander ? 6 : 0) + (o.isToken ? 0.5 : o.def.mv) + (g.isCreature(o) ? Math.max(0, (o.home || g).combatPower ? (o.home || g).combatPower(o) : g.chars(o).power) * 0.75 : 0) + (o.def.isLand ? -4 : 0);
     if (!ex('threat') || o.def.isLand || o.isToken) return v;
     // What it does: an engine or a combo piece outranks a bigger body.
     const p = profile(g, o.def);
@@ -300,7 +302,7 @@ function makePilot(options) {
   }
   // A player under "whenever enchanted player is attacked" (Curse of Opulence): attacking them pays.
   const cursedAttacked = (g, p) => !!(g.table && g.table.curses) && g.table.games.some(x => !x.eliminated && x.bf.some(o => o.enchantsPlayer === p.game && /enchanted player is attacked/i.test(o.def.text || '')));
-  const boardPower = game => game.bf.reduce((n, o) => n + (game.isCreature(o) ? Math.max(0, game.chars(o).power) : 0), 0);
+  const boardPower = game => game.bf.reduce((n, o) => n + (game.isCreature(o) ? Math.max(0, game.combatPower(o)) : 0), 0);
   const sweepShape = d => spellEffects(d).some(x => (/^(destroy|exile|sacrifice_forced)$/.test(x.op) || (x.op === 'pump' && ((x.pump && x.pump.t <= -2 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || ''))))) && x.target && x.target.object && x.target.object.all
     && x.target.object.controller !== 'you' && x.target.object.controller !== 'opp' && (x.target.object.types || []).some(t => /creature|permanent/i.test(t)));
   // Power a sweeper removes from our board and from the opponents', reading its filter and (for damage) its size.
@@ -387,19 +389,43 @@ function makePilot(options) {
     g._combo = plans.length && COMBO.playsCombo(g.deckRef) ? plans[0] : null;
     return g._combo;
   }
+  /** Where the closest of the deck's plans stands (a ready one first, then the fewest pieces missing). */
   function comboState(g) {
     const plan = comboPlan(g);
     if (!plan) return null;
     if (g._comboSt && g._comboSt.epoch === g.epoch) return g._comboSt.st;
-    const st = COMBO.planState(g, plan);
+    const all = COMBO.detectCombos(g.deckRef).filter(p => p.host.name === plan.host.name && (p.kind !== 'alarm' || ex('alarm')));
+    // Distance: a piece still to bin counts 1; a piece that must be drawn and kept (the Alarm, not in hand) counts 2.
+    const dist = s1 => s1.missing.reduce((k, m) => k + (m.zone === 'hand' ? 2 : 1), 0);
+    let st = null; const states = [];
+    for (const p of all) {
+      const s1 = COMBO.planState(g, p); s1.plan = p; states.push(s1);
+      if (!st || (s1.ready && !st.ready) || (s1.ready === st.ready && dist(s1) < dist(st))) st = s1;
+    }
+    // Every plan's pieces stay wanted (the routes share their finisher; binning the main line's pieces never hurts the other):
+    // the missing list the pilot works from is the union, the closest plan first.
+    if (!st.ready) { const seen = new Set(st.missing.map(m => m.role + ':' + m.zone)); st = Object.assign({}, st, { missing: st.missing.slice() }); for (const s2 of states) if (s2.plan !== st.plan) for (const m of s2.missing) { const k = m.role + ':' + m.zone + ':' + m.any.map(d => d.name).join('|'); if (!seen.has(k) && !st.missing.some(x => x.any.map(d => d.name).join('|') === m.any.map(d => d.name).join('|'))) { seen.add(k); st.missing.push(Object.assign({ far: true }, m)); } } st.closest = dist(states.find(x => x.plan === st.plan)); }
+    st.own = states.find(x => x.plan === st.plan).missing;
+    st.wantAll = [];
     g._comboSt = { epoch: g.epoch, st };
     return st;
   }
+  /** Two-card loops (combo.js detectPairs): dug for and cast, the altar loop run as a kill; the deck keeps attacking as it does. */
+  function pairStates(g) {
+    if (!ex('pairs') || !g || !g.deckRef || !g.table) return [];
+    if (g._pairSt && g._pairSt.epoch === g.epoch) return g._pairSt.list;
+    const list = COMBO.detectPairs(g.deckRef).map(plan => Object.assign(COMBO.pairState(g, plan), { plan }));
+    g._pairSt = { epoch: g.epoch, list };
+    return list;
+  }
+  const pairWant = (g, d) => { let v = 0; for (const st of pairStates(g)) if (st.missing.some(m => m.any.some(x => x.name === d.name))) v = Math.max(v, st.missing.length === 1 ? 300 : 120); return v; };
+  /** A card that is a piece of the plan to be held in hand until the plan goes off (Intruder Alarm). */
+  const comboHeld = (g, d) => { const plan = comboPlan(g); if (!plan) return false; return COMBO.detectCombos(g.deckRef).some(p => p.kind === 'alarm' && p.alarm.some(x => x.name === d.name)); };
   const isHost = (g, d) => { const p = comboPlan(g); return !!p && (d === p.host || d.name === p.host.name); };
   /** A card the plan wants in the graveyard that is not there yet. */
-  const comboWanted = (g, d) => { const st = comboState(g); return !!st && st.missing.some(m => m.any.some(x => x.name === d.name)); };
+  const comboWanted = (g, d) => { const st = comboState(g); return !!st && st.missing.some(m => m.zone !== 'hand' && m.any.some(x => x.name === d.name)) && !comboHeld(g, d); };
   /** How much a wanted piece is worth fetching: the missing roles it fills, more for a role only it fills. */
-  const comboWant = (g, d) => { const st = comboState(g); if (!st) return 0; let v = 0; for (const m of st.missing) if (m.any.some(x => x.name === d.name)) v += 100 + (m.any.length === 1 ? 200 : 0); return v; };
+  const comboWant = (g, d) => { const st = comboState(g); if (!st) return 0; let v = 0; for (const m of st.missing.concat(st.wantAll || [])) if (m.any.some(x => x.name === d.name)) v += (m.far ? 0.5 : 1) * (100 + (m.any.length === 1 ? 200 : 0)); return v; };
   /** A host whose own triggers draw and discard (looting): it digs for its pieces, with at least two cards that set it off in the deck. */
   function setupEngine(g, d) {
     if (d._setup != null) return d._setup;
@@ -420,6 +446,66 @@ function makePilot(options) {
     }
     return (d._digs = v);
   }
+  /** Haste for the host on the go-off turn: a haste-granting permanent in play, or one in hand (Swiftfoot Boots, Lightning Greaves). */
+  const grantsHaste = d => d._grHaste != null ? d._grHaste : (d._grHaste = (d.statics || []).some(r => (r.a.effects || []).some(e => e.op === 'grant_keyword' && /^haste$/i.test(e.keyword || ''))));
+  const hasteSource = g => g.bf.find(o => !g.isCreature(o) && grantsHaste(o.def)) || g.you.hand.find(o => !o.def.isLand && !o.def.isCreature && grantsHaste(o.def)) || null;
+  /**
+   * Can the one piece still missing get where it must be by next turn? In hand with a way to discard it, or a card that
+   * moves it (a tutor, entomb, self-mill, a looter) in hand or on the battlefield — or on the battlefield with a way to
+   * sacrifice it.
+   */
+  function nearlyThere(g, st) {
+    const own = st.own || st.missing;
+    if (!own.length) return true;
+    if (own.length > 1) return false;
+    const m = own[0];
+    if (m.zone === 'hand') return true;
+    const names = new Set(m.any.map(d => d.name));
+    const movers = g.you.hand.concat(g.bf).filter(o => digs(o.def) >= 3 || (o.zone === 'battlefield' && (o.def.activated || []).some(r => r.a.cost && r.a.cost.discard)));
+    if (g.you.hand.some(o => names.has(o.def.name)) && (movers.length || g.bf.some(o => (o.def.activated || []).some(r => r.a.cost && r.a.cost.discard)))) return true;
+    if (g.bf.some(o => names.has(o.def.name)) && g.bf.some(o => (o.def.activated || []).some(r => r.a.cost && r.a.cost.sacrifice))) return true;
+    return movers.some(o => (o.def.abilities || []).some(a => flat(a.effects || []).some(e => e.op === 'search_library' || (e.op === 'mill' && (!e.target || e.target.who === 'you')))));
+  }
+  /**
+   * When to cast the combo's host. Default (ex('early')): held, unless the host is itself the deck's best digger (its loot
+   * trigger), then cast early. 'expert-early' is the owner's practice: held while the plan is far; with a haste source at
+   * hand it waits for every piece and comes down on the go-off turn (the boots protect it too); without one it comes down
+   * a turn ahead — when the last piece can be in place by next turn. Measured on Thranduil (docs/28, night batch 1):
+   * casting early wins more, because Thranduil's own loot trigger is how the deck bins its pieces.
+   */
+  function hostPriority(g, obj, st) {
+    if (!(st.own || st.missing).length) return 200;
+    if (!ex('early')) {
+      if (hasteSource(g)) return 0;
+      return nearlyThere(g, st) ? Math.max(1, priority0(g, obj)) : 0;
+    }
+    return (ex('combohost') && setupEngine(g, obj.def)) ? priority0(g, obj) : 0;
+  }
+  /**
+   * Alternative lines, by distance to a win (ex('altline')): going wide for a "tap N untapped <tribe>" kill already in
+   * play (Lathril with ten Elves), or the host attacking for lethal commander damage. Returns 'wide', 'big' or null.
+   */
+  function altLine(g) {
+    if (!ex('altline')) return null;
+    const plan = comboPlan(g);
+    if (!plan || !plan.tribe) return null;
+    const killer = g.bf.find(o => g.isCreature(o) && (o.def.activated || []).some(r => { const m = COMBO.modelAbility({ a: r.a }, false, plan.tribe); return m && m.role === 'kill' && m.tapOthers && m.tapOthersWhat === plan.tribe; }));
+    if (killer) {
+      const tribeN = g.bf.filter(o => g.isCreature(o) && o !== killer && (o.def.subLc.includes(plan.tribe) || o.def.changeling)).length;
+      const st = comboState(g);
+      if (tribeN >= 6 || (st && (st.own || st.missing).length >= 2)) return 'wide';
+    }
+    return null;
+  }
+  /** Once on the battlefield, can this card get itself into the graveyard? Its own "-1/-1 counter on it" cost (toughness 2 or
+   *  less), a sacrifice-itself ability, or a creature sacrifice outlet already in play; and nothing in hand discards it. */
+  function selfBins(g, d) {
+    if (!d.isCreature) return false;
+    if (g.bf.some(o => (o.def.activated || []).some(r => r.a.cost && r.a.cost.discard))) return false;   // a discard outlet does it cheaper
+    const own = (d.activated || []).some(r => r.a.cost && ((/-1\/-1 counter on (this creature|it)/i.test(String(r.a.cost.other || '')) && (d.baseToughness == null ? 2 : d.baseToughness) <= 2) || (r.a.cost.sacrifice && r.a.cost.sacrifice.or_self)));
+    if (own) return true;
+    return g.bf.some(o => (o.def.activated || []).concat(o.def.manaAbilities || []).some(r => r.a.cost && r.a.cost.sacrifice && !r.a.cost.sacrifice.or_self && (r.a.cost.sacrifice.types || []).map(t => String(t).toLowerCase()).includes('creature')));
+  }
   /** Say once a turn where the plan stands, so a reader (and the judge) sees why the commander waits. */
   function comboNote(g) {
     const plan = comboPlan(g);
@@ -427,8 +513,8 @@ function makePilot(options) {
     g._comboNoted = g.turnKey;
     const st = comboState(g);
     if (st.ready) return;
-    const want = st.missing.map(m => m.any.map(d => d.name).slice(0, 3).join(' or ')).join('; ');
-    g.note(`combo plan: assembling ${plan.host.name}'s loop — ${want ? 'still wanted in the graveyard: ' + want : 'pieces in the graveyard'}${st.host ? (st.hostReady ? '' : `; ${plan.host.name} can't tap yet`) : `; holding ${plan.host.name} until then`}${st.enough ? '' : `; needs ${plan.elvesNeeded} ${!plan.tribe ? 'creatures' : /f$/.test(plan.tribe) ? plan.tribe.slice(0, -1) + 'ves' : plan.tribe + 's'} in play`}`);
+    const want = st.missing.map(m => m.any.map(d => d.name).slice(0, 3).join(' or ') + (m.zone === 'hand' ? ' (in hand, cast as it goes off)' : '')).join('; ');
+    g.note(`combo plan: assembling ${plan.host.name}'s loop${st.plan && st.plan.kind === 'alarm' ? ' (the ' + st.plan.alarm[0].name + ' route)' : ''} — ${want ? 'still wanted in the graveyard: ' + want : 'pieces in the graveyard'}${st.host ? (st.hostReady ? '' : `; ${plan.host.name} can't tap yet`) : `; holding ${plan.host.name} until then`}${st.enough ? '' : `; needs ${plan.elvesNeeded} ${!plan.tribe ? 'creatures' : /f$/.test(plan.tribe) ? plan.tribe.slice(0, -1) + 'ves' : plan.tribe + 's'} in play`}`);
   }
 
   /** Attacks while on a combo plan: only the free ones — nothing can block it, or it finishes a player. Never the host. */
@@ -437,9 +523,19 @@ function makePilot(options) {
     const cands = list || g.bf.filter(o => g.isCreature(o) && canAttack(g, o));
     const plan = g.attackPlan = g.attackPlan || new Map();
     const out = [];
+    const wide = altLine(g) === 'wide', pl = comboPlan(g);
     for (const a of cands) {
-      if (isHost(g, a.def)) continue;
-      const ap = Math.max(0, g.chars(a).power);
+      if (isHost(g, a.def)) {
+        // The other line: the host attacks when its damage finishes a player (life or 21 commander damage) and nothing can stop it.
+        if (!ex('altline')) continue;
+        const hp = Math.max(0, g.combatPower(a)), tr = g.hasKw(a, 'trample');
+        const vic = opps.filter(p => !p.dead && T.attackTax(g, p.game) === 0 && (hp >= p.life || (a.isCommander && (p.cmdDmg || 0) + hp >= 21))
+          && (tr || !p.game.bf.some(b => p.game.isCreature(b) && !b.tapped && T.canBlock(p.game, b, g, a)))).sort((x, y) => x.life - y.life)[0];
+        if (vic) { plan.set(a, vic); out.push(a); }
+        continue;
+      }
+      if (wide && pl.tribe && (a.def.subLc.includes(pl.tribe) || a.def.changeling)) continue;   // the tribe stays home for the tap-ten kill
+      const ap = Math.max(0, g.combatPower(a));
       if (ap <= 0) continue;
       const pref = plan.get(a);
       const ok = (pref ? [pref] : opps).filter(p => !p.dead && (!p.game.bf.some(b => p.game.isCreature(b) && !b.tapped && T.canBlock(p.game, b, g, a)) || p.life <= ap) && T.attackTax(g, p.game) === 0);
@@ -461,10 +557,17 @@ function makePilot(options) {
       const st = comboState(g);
       // Hold it until the pieces are in the graveyard — unless it is itself how they get there (a loot trigger: Thranduil's
       // "whenever another legendary Elf enters, draw two, then discard"), with something to set it off.
-      if (isHost(g, obj.def)) return !st.missing.length ? 200 : (ex('combohost') && setupEngine(g, obj.def)) ? priority0(g, obj) : 0;
-      if (st.missing.length && comboWanted(g, obj.def) && g.you.hand.includes(obj)) return 0;   // it belongs in the graveyard
+      if (isHost(g, obj.def)) return hostPriority(g, obj, st);
+      // It belongs in the graveyard: kept out of play — unless it can put itself there once cast (Devoted Druid's -1/-1
+      // untaps; a creature with a sacrifice outlet in play), the one way a piece stuck in hand gets binned without a discard.
+      if (st.missing.length && comboWanted(g, obj.def) && g.you.hand.includes(obj)) return ex('selfbin') && selfBins(g, obj.def) ? Math.max(1, priority0(g, obj)) + 20 : 0;
+      if (comboHeld(g, obj.def) && !st.ready) return 0;   // Intruder Alarm locks our own creatures too: cast it as the loop starts
     }
-    const v0 = priority0(g, obj), l = lesson(obj);
+    // Mox Diamond: only with a land to spare (one is still wanted for this turn's land drop).
+    if (/if this [a-z]+ would enter(?: the battlefield)?, you may discard a land card instead/i.test(obj.def.text || '') && g.you.hand.filter(o => o.def.isLand).length < (g.you.landsPlayed > 0 ? 1 : 2)) return 0;
+    let v0 = priority0(g, obj); const l = lesson(obj);
+    if (v0 > 0 && comboPlan(g) && obj.def.isCreature && comboPlan(g).tribe && obj.def.subLc.includes(comboPlan(g).tribe) && altLine(g) === 'wide') v0 += 15;
+    if (v0 > 0 && g.you && g.you.hand.includes(obj)) { const pw = pairWant(g, obj.def); if (pw) v0 += pw >= 300 ? 20 : 6; }
     const v = v0 > 0 && comboPlan(g) && comboState(g).missing.length && digs(obj.def) ? v0 + 8 * digs(obj.def) : v0;
     // A spell that only brings a card back needs a card to bring back.
     if (v > 0 && !obj.def.isPermanent && g.you && !effects.graveyardReady(g, spellEffects(obj.def), { src: obj }, ex('reanim') && landsInPlay(g) < 7 ? 4 : 0)) return 0;
@@ -573,7 +676,7 @@ function makePilot(options) {
     if (s > 0 && links) { if (links.has('amplifier')) s += 10; if (links.has('converter')) s += 8; if (links.has('fuel')) s += 4; if (links.has('critical')) s += 6; }
     return s;
   }
-  const shutsDown = d => d.isAura && /creature/i.test(d.keywords.get('enchant') || '') && /enchanted creature [^.]*?(can'?t attack|can'?t block|loses all (other )?abilities|doesn'?t untap)/i.test(d.text || '');
+  const shutsDown = d => d.isAura && /creature/i.test(d.keywords.get('enchant') || '') && /enchanted creature [^.]*?(can'?t attack(?! you\b)|can'?t block|loses all (other )?abilities|doesn'?t untap)/i.test(d.text || '');   // not the Vows: "can't attack you"
   const wantsHost = d => { const en = d.keywords.get('enchant') || ''; return /creature/i.test(en) && !/card in a graveyard/i.test(en) && !d.roles.has('spot_removal') && !d.roles.has('stax'); };
 
   // How much we want to keep / fetch a card (hand management, tutors, scry).
@@ -608,7 +711,7 @@ function makePilot(options) {
     else if (rules.landsFromGraveyard && (rules.gyLandFree || g.gyLandKey !== g.turnKey) && g.you.graveyard.some(o => o.def.isLand)) lands = g.you.graveyard.filter(o => o.def.isLand);
     if (!lands.length) {
       // A modal double-faced card with a land on the back: play it as a land when short on lands.
-      const backs = g.you.hand.filter(o => o.def.backDef && o.def.backDef.isLand);
+      const backs = g.you.hand.filter(o => o.def.backDef && o.def.backDef.isLand && o.def.layout === 'modal_dfc');      // a transforming card's land back is never played from hand
       if (!backs.length) return false;
       backs.sort((a, b) => priority(g, a) - priority(g, b));
       if (landsInPlay(g) >= 6 && priority(g, backs[0]) > 0) return false;
@@ -821,7 +924,8 @@ function makePilot(options) {
         if (c.discard && !comboDisc && !(ex('loot') && typeof c.discard === 'number' && effs.some(e => e.op === 'draw') && cheapDiscard(g, obj, c.discard))) continue;
         if (c.life && !(fetch && c.life <= 2 && g.you.life > 10)) continue;
         const isAttach = effs.some(e => e.op === 'attach');
-        if (isAttach && obj.attachedTo) continue;
+        const hasteHost = isAttach && comboPlan(g) && grantsHaste(obj.def) && g.bf.find(o => isHost(g, o.def) && o.sick && o !== obj.attachedTo && (comboState(g).own || comboState(g).missing).length === 0);
+        if (isAttach && obj.attachedTo && !hasteHost) continue;
         if (isAttach && !g.bf.some(o => g.isCreature(o) && o !== obj)) continue;
         if (!effs.length) continue;
         // "{0}: If this creature is tapped, …" (Eater of the Dead): nothing happens while the condition is false.
@@ -861,7 +965,7 @@ function makePilot(options) {
   }
   const hasTapAbility = (g, o) => o.def.activated.some(r => r.a.cost && r.a.cost.tap && effects.estimate(g, r.a.effects, { src: o }) > 0)
     || (ex('swarm') && o.def.manaAbilities.some(r => r.a.cost && r.a.cost.tap));
-  const canAttack = (g, o) => !o.tapped && (!o.sick || g.hasKw(o, 'haste')) && !g.hasKw(o, 'defender') && !o.def.cantAttack && !o.pacified;
+  const canAttack = (g, o) => !o.tapped && (!o.sick || g.hasKw(o, 'haste')) && (!g.hasKw(o, 'defender') || g.defenderMayAttack()) && !o.def.cantAttack && !o.pacified;
 
   // Planeswalkers: the most useful loyalty ability that does not throw the walker away for little.
   function loyaltyOption(g) {
@@ -931,7 +1035,7 @@ function makePilot(options) {
    */
   function expertAttack(g) {
     const T = g.table, plan = g.attackPlan = new Map();
-    const dmg = a => { const c = g.chars(a); return Math.max(0, c.power) * (c.keywords.has('double strike') ? 2 : 1); };
+    const dmg = a => { const c = g.chars(a); return Math.max(0, g.combatPower(a)) * (c.keywords.has('double strike') ? 2 : 1); };
     const all = g.bf.filter(o => g.isCreature(o) && canAttack(g, o) && dmg(o) > 0).sort((a, b) => dmg(b) - dmg(a));
     // A player no damage can reach (Solitary Confinement) is not worth attacking.
     const opps = g.livingOpps().filter(p => !p.game.you.protected && !p.game.bf.some(o => /prevent all damage that would be dealt to you\./i.test(o.def.text || '')));
@@ -972,7 +1076,7 @@ function makePilot(options) {
     // An attacker that a blocker simply stops (toughness above its power, no trample) achieves nothing and ends up tapped.
     const walled = (p, a, bl, ap, A) => !A.keywords.has('trample') && !A.keywords.has('deathtouch') && bl.some(b => p.game.chars(b).toughness - b.damage > ap);
     // Under pressure: some opponent's creatures add up to half our life or more.
-    const pressure = opps.some(p => p.game.bf.reduce((n, o) => n + (p.game.isCreature(o) ? Math.max(0, p.game.chars(o).power) : 0), 0) * 2 >= g.you.life);
+    const pressure = opps.some(p => p.game.bf.reduce((n, o) => n + (p.game.isCreature(o) ? Math.max(0, p.game.combatPower(o)) : 0), 0) * 2 >= g.you.life);
     // 2. The rest: where each one gets through, leaning on the most dangerous player.
     const cand = [];
     const total = pool.reduce((n, a) => n + dmg(a), 0);
@@ -1161,9 +1265,10 @@ function makePilot(options) {
     g.comboPieces = comboNames; g.comboNear = name => comboBonus(g, name) >= 60;
     for (let guard = 0; guard < 1500 && !g.over; guard++) {
       comboWatch(g);
+      if (g._pairFail !== g.turnKey) { const ap = pairStates(g).find(x => x.ready && x.plan.kind === 'altar'); if (ap) { g._pairFail = g.turnKey; if (COMBO.goOffAltar(g, ap.plan)) { if (g.over) break; continue; } } }
       if (comboPlan(g) && g._comboFail !== g.turnKey) {
         const st = comboState(g);
-        if (st.ready) { if (COMBO.goOff(g, comboPlan(g))) { g._comboWon = g.turnKey; if (g.over) break; continue; } g._comboFail = g.turnKey; }
+        if (st.ready) { if (COMBO.goOff(g, st.plan || comboPlan(g))) { g._comboWon = g.turnKey; if (g.over) break; continue; } g._comboFail = g.turnKey; }
         else comboNote(g);
       }
       if (ex('payoff') && g.you.landsPlayed < g.landPlays() && g.you.hand.some(o => o.def.isLand)) {
@@ -1289,7 +1394,7 @@ function makePilot(options) {
       return cands.slice().sort((a, b) => worth(a) - worth(b)).slice(0, n);
     },
     chooseCards(g, cands, n, to) {
-      const want = o => !comboPlan(g) ? 0 : comboWanted(g, o.def) ? 1000 + comboWant(g, o.def) : (to !== 'graveyard' && isHost(g, o.def) && o.zone !== 'battlefield' && !g.bf.some(x => isHost(g, x.def))) ? 900 : 0;
+      const want = o => !comboPlan(g) ? (to !== 'graveyard' ? pairWant(g, o.def) : 0) : comboWanted(g, o.def) ? 1000 + comboWant(g, o.def) : (to !== 'graveyard' && isHost(g, o.def) && o.zone !== 'battlefield' && !g.bf.some(x => isHost(g, x.def))) ? 900 : (to !== 'graveyard' && comboWant(g, o.def) > 0) ? 600 + comboWant(g, o.def) : 0;
       const score = o => want(o) + (o.def.isLand ? (to === 'battlefield' ? 75 : keepValue(g, o)) : keepValue(g, o) + (to === 'battlefield' ? o.def.mv * 3 : 0));
       return cands.slice().sort((a, b) => score(b) - score(a)).slice(0, n);
     },
@@ -1301,6 +1406,7 @@ function makePilot(options) {
         if (purpose === 'copy') return o.def.triggers.reduce((s, r) => s + (r.a.trigger.event === 'etb' ? effects.estimate(g, r.a.effects, {}) * 3 : 0), 0) + profile(g, o.def).value;
         // "Whenever you cast a spell that targets only this creature, copy it for each other creature" (Zada): aim there.
         const fanOut = /spell that targets only /i.test(o.def.text || '') ? 500 : 0;
+        if (purpose === 'attach' && ctx && ctx.src && grantsHaste(ctx.src.def) && comboPlan(g) && isHost(g, o.def) && o.sick) return 2000;
         return fanOut + (canAttack(g, o) ? 100 : 0) + (o.isCommander ? 20 : 0) + g.chars(o).power + (o.isToken ? 0 : 2);
       };
       return cands.slice().sort((a, b) => score(b) - score(a)).filter(o => score(o) > -1000).slice(0, n);
@@ -1725,7 +1831,7 @@ function makePilot(options) {
         }
       }
       if (w.role === 'attack') {
-        const dmg = a => { const c = g.chars(a); return Math.max(0, c.power) * (c.keywords.has('double strike') ? 2 : 1); };
+        const dmg = a => { const c = g.chars(a); return Math.max(0, g.combatPower(a)) * (c.keywords.has('double strike') ? 2 : 1); };
         for (const { att, opp } of w.unblocked) {
           const total = w.unblocked.filter(u => u.opp === opp).reduce((n, u) => n + dmg(u.att), 0);
           for (const c of cards) {
@@ -1746,7 +1852,7 @@ function makePilot(options) {
       const ag = info.attacker, T = info.table, out = new Map();
       const free = g.bf.filter(o => g.isCreature(o) && !o.tapped);
       const used = new Set();
-      const stat = a => { const c = ag.chars(a); return { p: Math.max(0, c.power) * (c.keywords.has('double strike') ? 2 : 1), t: c.toughness - a.damage, k: c.keywords }; };
+      const stat = a => { const c = ag.chars(a); return { p: Math.max(0, ag.combatPower(a)) * (c.keywords.has('double strike') ? 2 : 1), t: c.toughness - a.damage, k: c.keywords }; };
       const order = attackers.slice().sort((a, b) => stat(b).p - stat(a).p);
       const able = a => free.filter(b => !used.has(b) && T.canBlock(g, b, ag, a));
       for (const a of order) {
@@ -1755,7 +1861,7 @@ function makePilot(options) {
         let pick = null, pickScore = -Infinity;
         for (const b of able(a)) {
           const B = g.chars(b);
-          const kills = B.power >= A.t || (B.keywords.has('deathtouch') && B.power > 0);
+          const bp = g.combatPower(b); const kills = bp >= A.t || (B.keywords.has('deathtouch') && bp > 0);
           const dies = (A.p >= B.toughness - b.damage || (A.k.has('deathtouch') && A.p > 0)) && !B.keywords.has('indestructible');
           const firstStrikeSaves = (B.keywords.has('first strike') || B.keywords.has('double strike')) && kills && !(A.k.has('first strike') || A.k.has('double strike'));
           let score = -Infinity;
@@ -1815,7 +1921,7 @@ function makePilot(options) {
         const opps = g.livingOpps();
         if (!mine.length || !opps.length) return [];
         const blockersOf = new Map(opps.map(p => [p, p.game.bf.filter(o => p.game.isCreature(o) && !o.tapped)]));
-        const totalPower = mine.reduce((n, o) => n + Math.max(0, g.chars(o).power), 0);
+        const totalPower = mine.reduce((n, o) => n + Math.max(0, g.combatPower(o)), 0);
         const leader = opps.slice().sort((a, b) => (boardPower(b.game) + b.life / 4) - (boardPower(a.game) + a.life / 4))[0];
         // Under pressure (someone could kill us within two of their turns): the better blockers stay home.
         const pressure = Math.max(...opps.map(p => boardPower(p.game)));
@@ -1855,7 +1961,7 @@ function makePilot(options) {
       // swing so wide that the draws empty the library — unless the swing wins the game.
       const f = forcedDraws(g);
       if (f.hit > 0 && all.length) {
-        const lethal = all.reduce((n, o) => n + Math.max(0, g.chars(o).power), 0) >= g.livingOpps().reduce((n, o) => n + o.life, 0) + 2 * all.length;
+        const lethal = all.reduce((n, o) => n + Math.max(0, g.combatPower(o)), 0) >= g.livingOpps().reduce((n, o) => n + o.life, 0) + 2 * all.length;
         const room = g.you.library.length - 2 * f.turn - 1;  // keep this turn's other draws and next turn's
         const safe = Math.max(0, Math.floor(room / f.hit));
         if (!lethal && safe < all.length) return all.slice(0, safe);

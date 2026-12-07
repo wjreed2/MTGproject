@@ -471,6 +471,8 @@ class Table {
     if (/can'?t block\b/i.test(blocker.def.text || '') && !/can'?t block (creatures|more)/i.test(blocker.def.text || '')) return false;
     if (/can'?t be blocked\.?(\n|$)/i.test(attacker.def.text || '')) return false;
     if (a.has('flying') && !b.has('flying') && !b.has('reach')) return false;
+    // Sidar Kondo: "Creatures your opponents control without flying or reach can't block creatures with power 2 or less."
+    if (!b.has('flying') && !b.has('reach') && ag.chars(attacker).power <= 2 && ag._rulesText('sidar', /creatures your opponents control without flying or reach can'?t block creatures with power 2 or less/i)) return false;
     // Landwalk (islandwalk, desertwalk…), fear, intimidate, skulk, shadow.
     for (const k of a) { const lw = /^([a-z]+)walk$/.exec(k); if (lw && lw[1] !== 'plane' && dg.bf.some(o => o.def.isLand && (lw[1] === 'land' || o.def.subLc.includes(lw[1])))) return false; }
     const bc = blocker.def.colors || [], isArt = blocker.def.types.has('artifact');
@@ -493,7 +495,7 @@ class Table {
         if (one === 'used') break;
         let legal = bl.filter(b => this.canBlock(dg, b, ag, att));
         if (one && legal.length) { legal = legal.slice(0, 1); one = 'used'; }
-        if (legal.length && !(ag.hasKw(att, 'menace') && legal.length < 2)) { out.set(att, { dg, blockers: legal }); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
+        if (legal.length && !(ag.hasKw(att, 'menace') && legal.length < 2)) { out.set(att, { dg, blockers: legal }); for (const b of legal) b.blocking = ag.turnKey; dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
       }
     }
     return out;
@@ -508,8 +510,8 @@ class Table {
     const dg = block.dg;
     const A = ag.chars(att), ak = A.keywords;
     const strikesFirst = k => k.has('first strike') || k.has('double strike');
-    const a = { p: Math.max(0, A.power), t: A.toughness, dmg: att.damage, dt: false, dead: false, dealt: 0 };
-    const bs = block.blockers.filter(b => b.zone === 'battlefield').map(b => { const B = dg.chars(b); return { b, p: Math.max(0, B.power), t: B.toughness, k: B.keywords, dmg: b.damage, dt: false, dead: false, dealt: 0, safe: preventsCombat(this, ag, att, dg, b) }; });
+    const a = { p: Math.max(0, ag.combatPower(att)), t: A.toughness, dmg: att.damage, dt: false, dead: false, dealt: 0 };
+    const bs = block.blockers.filter(b => b.zone === 'battlefield').map(b => { const B = dg.chars(b); return { b, p: Math.max(0, dg.combatPower(b)), t: B.toughness, k: B.keywords, dmg: b.damage, dt: false, dead: false, dealt: 0, safe: preventsCombat(this, ag, att, dg, b) }; });
     let through = 0;
     const step = first => {
       const aHits = !a.dead && (first ? strikesFirst(ak) : (!strikesFirst(ak) || ak.has('double strike')));

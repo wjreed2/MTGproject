@@ -22,6 +22,10 @@ function interpretText(text) {
     return g.bf.some(x => x.attachedTo === o && (eq ? x.def.isEquipment : x.def.isAura));
   });
   eat(/\battached to (a|an|that) (creature|permanent)\b/g, (g, o) => !!o.attachedTo);
+  eat(/\b(?:a player )?casts? their second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);   // Lotho: the spell is its caster's second this turn
+  eat(/\bwith the same name as that creature\b/g, (g, o, src) => !!src && o.def.name === src.def.name);   // Mirror Box: src is the creature pumped
+  eat(/\b(?:from )?among the cards milled this way\b/g, null);              // the candidates are the milled cards (effects: ctx.milled)
+  eat(/\bartifact creature card or vehicle card\b/g, (g, o) => (o.def.types.has('artifact') && o.def.isCreature) || o.def.subLc.includes('vehicle'));
   eat(/\b(milled|revealed) this way\b/g);
   // Face-down permanents (morph, manifest, cloak): "that was turned face up this turn" (Kaust), "face-down", "face-up".
   eat(/\b(?:that was |that were )?turned face up this turn\b/g, (g, o) => o.turnedUpKey === g.turnKey);
@@ -69,7 +73,10 @@ function interpretText(text) {
   eat(/\bhistoric\b/g, (g, o) => o.def.isLegendary || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'));
   eat(/\bthat attacked this turn\b/g, (g, o) => o.attackedKey === g.turnKey);
   eat(/\bother attacking\b/g, (g, o, src, ref) => !!o.attacking && o !== (ref || src));
+  // "attacking you or a planeswalker you control" (Soul Snare): an attacker whose controller sent it at this player.
+  eat(/\b(?:that'?s )?attacking you(?: or a planeswalker you control)?\b/g, (g, o) => { const h = o.home || g; const p = o.attacking && h.attackPlan && h.attackPlan.get(o); return !!p && (p.game === g); });
   eat(/\battacking\b/g, (g, o) => !!o.attacking);
+  eat(/\bblocking\b/g, (g, o) => !!o.blocking && !!g.table && !!g.table.active && o.blocking === g.table.active.turnKey && !!g.table.active.combat);
   eat(/\buntapped\b/g, (g, o) => !o.tapped);
   eat(/\btapped\b/g, (g, o) => !!o.tapped);
   eat(/\b(shares?|sharing) (a|at least one) creature type with (it|that creature|your commander)\b/g, (g, o, src, ref) => {
@@ -91,6 +98,8 @@ function interpretText(text) {
       rest = rest.replace(m[0], ' ');
     }
   }
+  // Sisay: "with mana value less than Sisay's power" — the source's power now.
+  eat(/\bwith mana value less than [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv < g.chars(src).power);
   eat(/\bof (their|your|his or her|its controller'?s) choice\b/g, null);
   eat(/\bthe rest\b/g, null);
   eat(/\b(this creature and the creature it'?s paired with|both creatures)\b/g, (g, o, src) => !!src && (o === src || (o === src.pairedWith && !!src.pairedWith && src.pairedWith.zone === 'battlefield')));   // soulbond
@@ -293,9 +302,11 @@ function quantity(g, n, ctx, dflt) {
     // "…for each permanent destroyed this way": what the effect before it removed.
     if (/\b(destroyed|exiled|sacrificed) this way\b/i.test(of.text || '') && ctx && ctx.removedAll) return ctx.removedAll.length;
     if (/^each opponent who can'?t discard a card$/i.test(of.text || '')) return (ctx && ctx.couldntDiscard) || 0;
-    { const cm = /^([a-z+/0-9-]+) counters on (?:this|it) ?[a-z]*$/i.exec(String(of.text || '').trim()); if (cm && ctx && ctx.src) return ((ctx.src.counters || {})[cm[1].toLowerCase()]) || 0; }
+    { const cm = /^([a-z+/0-9-]+) counters? on (?:this|it) ?([a-z]*)$/i.exec(String(of.text || '').trim()); if (cm && ctx && ctx.src) { const on = ctx.staticSrc && cm[2] && !/creature/i.test(cm[2]) ? ctx.staticSrc : ctx.src; return ((on.counters || {})[cm[1].toLowerCase()]) || 0; } }
     // "…the number of cards in your opponents' graveyards" (Consuming Aberration): the real graveyards at a table.
     if (g.table && of.zone === 'graveyard' && of.controller === 'opp') return g.livingOpps().reduce((a, p) => a + (p.game ? p.game.you.graveyard.filter(o => !of.types || !of.types.length || of.types.some(t => o.def.types.has(String(t).toLowerCase()))).length : 0), 0);
+    // Sisay: "for each color among other legendary permanents you control".
+    if (/^legendary,? counted by colou?r$/i.test(String(of.text || '').trim())) { const os = select(g, Object.assign({}, of, { text: 'legendary' }), ctx && ctx.src, null); return new Set(os.flatMap(o => o.def.colors || [])).size; }
     let k = select(g, of, ctx && ctx.src, ctx && ctx.evt && ctx.evt.obj).length;
     // "…for each creature on the battlefield": everyone's, at a table.
     if (g.table && of.all && !of.controller && (!of.zone || of.zone === 'battlefield')) k += g.foreignBf().filter(o => matches(g, of, o, ctx && ctx.src)).length;
@@ -303,6 +314,8 @@ function quantity(g, n, ctx, dflt) {
   }
   const f = lc(n.formula);
   const src = ctx && ctx.src;
+  if (/^(?:for each time |the number of times )you'?ve cast your commander from the command zone this game$/.test(f.trim())) return g.you.commanderCasts || 0;
+  { const hx = /^half x, rounded (down|up)$/.exec(f.trim()); if (hx) { const x = ctx && ctx.x != null ? ctx.x : src && src.paidX != null ? src.paidX : null; if (x == null) return null; return hx[1] === 'down' ? Math.floor(x / 2) : Math.ceil(x / 2); } }
   if (/cards? in your hand/.test(f)) return g.you.hand.length;
   { const hm = /^half the number of ([a-z]+?)s? you control, rounded (down|up)$/.exec(f.trim()); if (hm) { const w = hm[1], k = g.bf.filter(o => o.def.subLc.includes(w) || (w === 'creature' && g.isCreature(o)) || o.def.types.has(w)).length; return hm[2] === 'down' ? Math.floor(k / 2) : Math.ceil(k / 2); } }
   if (/^(?:draw a card )?for each opponent who controls fewer creatures than you$/.test(f.trim())) { const mine = g.bf.filter(o => g.isCreature(o)).length; return g.table ? g.livingOpps().filter(p => p.game && p.game.bf.filter(o => p.game.isCreature(o)).length < mine).length : 0; }
@@ -326,6 +339,7 @@ function quantity(g, n, ctx, dflt) {
   if (/^(x, )?where x is the difference$/.test(f.trim()) && ctx && ctx.src && /starting life total/i.test(ctx.src.def.text || '')) return Math.max(0, 40 - g.you.life);   // Shadow of Mortality
   if (/your life total/.test(f)) return g.you.life;
   if (/^(x, where x is )?the total power of (other )?creatures you control$/.test(f.trim())) return g.bf.filter(o => g.isCreature(o) && !(/other/.test(f) && o === src)).reduce((k, o) => k + Math.max(0, g.chars(o).power), 0);
+  if (/^(x, where x is )?the total toughness of (other )?creatures you control$/.test(f.trim())) return g.bf.filter(o => g.isCreature(o) && !(/other/.test(f) && o === src)).reduce((k, o) => k + Math.max(0, g.chars(o).toughness), 0);
   if (/any number/.test(f)) return Infinity;
   if (/^one mana\b/.test(f.trim())) return 1;
   if (/\bthat (many|much)\b|damage dealt this way|the damage dealt/.test(f) && ctx && ctx.evt && ctx.evt.amount != null) return ctx.evt.amount;
@@ -409,6 +423,7 @@ function quantity(g, n, ctx, dflt) {
     if (/^for each of that spell'?s colou?rs$/.test(ft) && evt && evt.obj) return (evt.obj.def.colors || []).length;
     if (/^up to that many$/.test(ft) && ctx && ctx.amount != null) return ctx.amount;
     if (/^the result of a d20 roll$/.test(ft)) return 1 + Math.floor(g.rng() * 20);
+    { const eo = /^for each (even|odd) result$/.exec(ft); if (eo) return ctx && ctx.dice ? ctx.dice.filter(r => (r % 2 === 0) === (eo[1] === 'even')).length : 0; }
     if (/^x, where x is less than or equal to the amount of life you gained$/.test(ft) && evt && evt.amount != null) return evt.amount;
     if (/^(x, where x is )?the amount of life you gained$/.test(ft) && evt && evt.amount != null) return evt.amount;
     if (/^(for each |the number of )(other )?(enchantment|artifact|creature|land)s? on the battlefield$/.test(ft)) {
@@ -496,10 +511,26 @@ function condition(g, cond, ctx) {
         return m[1] === 'less than or equal to' ? v <= n : m[1] === 'less than' ? v < n : m[1] === 'greater than or equal to' ? v >= n : m[1] === 'greater than' ? v > n : v === n;
       }
     }
+    { // Coin flips: one flip (or "flip until you lose a flip", stopping at two wins) per resolution; Krark's Thumb makes a win 3 in 4.
+      const m = /^if you (win|lose) (?:the|a|that) (?:coin )?flip$/.exec(t) || /^if you win (one|two|three) or more (?:coin )?flips$/.exec(t);
+      if (m && ctx) {
+        if (!ctx.coin) {
+          const p = g.bf.some(o => /instead flip two coins and ignore one/i.test(o.def.text || '')) ? 0.75 : 0.5;
+          const until = /flip a coin until you lose a flip/i.test(ctx.abilityText || (src && src.def.text) || '');
+          let w = 0, lost = false;
+          do { if (g.rng() < p) w++; else { lost = true; break; } } while (until && w < 2);
+          ctx.coin = { w, lost };
+          g.note(`    coin flip: ${lost ? (w ? w + ' won, then lost' : 'lost') : 'won' + (w > 1 ? ' ' + w : '')}`);
+        }
+        if (m[1] === 'lose') return ctx.coin.lost;
+        if (m[1] === 'win') return !ctx.coin.lost;
+        return !ctx.coin.lost && ctx.coin.w >= num(m[1]);
+      }
+    }
     if (t === 'otherwise') return !(ctx && ctx.prevDid);
     // A d20 result table: "1—14 | …", "15—20 | …". One roll for the whole ability.
     const dm = /^(\d+)\s*[—–-]\s*(\d+)$/.exec(t) || /^(\d+)$/.exec(t);
-    if (dm && ctx && (/—|–|-/.test(t) || (ctx.d20 != null && !dm[2]) || /\bd20\b/i.test(ctx.abilityText || (ctx.src && ctx.src.def.text) || ''))) { if (!dm[2]) dm[2] = dm[1]; if (ctx.d20 == null) { ctx.d20 = 1 + Math.floor(g.rng() * 20); g.note('    rolled ' + ctx.d20); } return ctx.d20 >= +dm[1] && ctx.d20 <= +dm[2]; }
+    if (dm && ctx && (/—|–|-/.test(t) || (ctx.d20 != null && !dm[2]) || /\bd20\b/i.test(ctx.abilityText || (ctx.src && ctx.src.def.text) || ''))) { if (!dm[2]) dm[2] = dm[1]; if (ctx.d20 == null) { ctx.d20 = 1 + Math.floor(g.rng() * 20); g.note('    rolled ' + ctx.d20); if (g.emit) g.emit('die_roll', { amount: ctx.d20, controller: 'you' }); } return ctx.d20 >= +dm[1] && ctx.d20 <= +dm[2]; }
     // "If it's a Mount", "if that enchantment is an Aura", "if the token is an Aura", "if equipped creature is a Vampire".
     let sm = /^if (it'?s|it is|that (?:creature|card|enchantment|permanent|artifact|token|spell) is|the token is|equipped creature is|enchanted creature is) an? ([a-z]+)$/.exec(t);
     if (sm) {
@@ -565,7 +596,7 @@ function condition(g, cond, ctx) {
     if (/^your first spell during each opponent'?s turn$/.test(t)) return (T ? T.active !== g : g.phase === 'opp') && ev.index === 1;
     if (/^your first spell each turn$/.test(t)) return ev.index === 1;
     if (/^a player casts their second spell each turn$/.test(t)) return ev.index === 2;
-    if (/^if it'?s not their turn$/.test(t)) return T ? (ev.controller === 'opp' ? !!ev.opp && T.active !== ev.opp.game : T.active !== g) : ev.controller === 'opp';
+    if (/^if it(?:'?s not| isn'?t) (?:their|that player'?s) turn$/.test(t)) return T ? (ev.controller === 'opp' ? !!ev.opp && T.active !== ev.opp.game : T.active !== g) : ev.controller === 'opp';
     if (/^if a permanent was put into your hand from the battlefield this turn$/.test(t)) return g.toHandKey === g.turnKey;
     { const dm = /^if (\w+) or more creatures died this turn$/.exec(t); if (dm && num(dm[1]) != null) return (T ? T.games.reduce((k, x) => k + (x.eliminated ? 0 : x.diedThisTurn || 0), 0) : g.diedThisTurn) >= num(dm[1]); }
     { const gm = /^(?:if )?there are (\w+) or more (permanent )?cards in your graveyard$/.exec(t); if (gm && num(gm[1]) != null) return g.you.graveyard.filter(o => !gm[2] || o.def.isPermanent).length >= num(gm[1]); }
@@ -714,7 +745,24 @@ function condition(g, cond, ctx) {
   if (/^if you attacked this turn$/.test(t)) return !!g.attackedThisTurn;
   if (/^(at the beginning of )?enchanted player'?s first upkeep each turn$/.test(t)) return !!(ctx && ctx.src && ctx.src.enchantsPlayer);   // the trigger already waits for that player's upkeep, once a turn
   if (/^if a creature died this turn$/.test(t)) return g.diedThisTurn > 0;
-  if (/you draw your second card each turn/.test(t)) return !!(ctx && ctx.evt && ctx.evt.index === 2);
+  {
+    // Dice: "whenever you roll a 4 or higher", "if you rolled 6 or higher", "if you rolled 6 exactly seven times".
+    const rh = /^(?:whenever you roll|if you rolled) (?:a )?(\d+) or higher$/.exec(t);
+    if (rh) { const r = ctx && ctx.evt && ctx.evt.event === 'die_roll' ? ctx.evt.amount : ctx && ctx.dice ? Math.max(0, ...ctx.dice) : null; return r == null ? null : r >= +rh[1]; }
+    const rx = /^if you rolled (\d+) exactly (\w+) times$/.exec(t);
+    if (rx) return !!(ctx && ctx.dice) && ctx.dice.filter(r => r === +rx[1]).length === (WORD_NUM[rx[2]] || +rx[2]);
+    if (/^whenever you roll (one or more dice|a die)$/.test(t)) return true;
+  }
+  {
+    // "if another Human entered the battlefield under your control this turn" (Éowyn), "if a Phyrexian died under your control this turn" (Brimaz).
+    const et = /^if (another |an? |one or more )?(nontoken )?(?:([a-z]+?)s? )?(?:creatures? )?(entered the battlefield|entered|died) under your control this turn$/.exec(t);
+    if (et && g.turnLog) {
+      const kind = /died/.test(et[4]) ? 'died' : 'entered', sub = et[3] && !/^(creature|permanent)$/.test(et[3]) ? et[3] : null;
+      const hits = g.turnLog(kind).filter(x => (!et[2] || !x.token) && (!sub || x.def.subLc.includes(sub) || x.sub === sub) && !(et[1] === 'another ' && src && x.obj === src));
+      return hits.length > 0;
+    }
+  }
+  if (/you draw your second card each turn|^your second card each turn$/.test(t)) return !!(ctx && ctx.evt && ctx.evt.index === 2);
   {
     // "a player draws their second card / casts their second spell during their turn": you on your turn, an opponent on theirs.
     const pm = /^(?:whenever )?a player (?:draws|casts) their (first|second|third) (?:card|spell) during their turn$/.exec(t);

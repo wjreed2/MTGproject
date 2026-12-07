@@ -120,6 +120,14 @@ function solve(models, E, P) {
 }
 
 // ── a deck's combo plans ────────────────────────────────────────────────────
+/** "Whenever a creature enters, untap all creatures" (Intruder Alarm). */
+function isAlarm(d) {
+  return !!d && !d.isCreature && (d.triggers || []).some(r => {
+    const t = r.a && r.a.trigger, f = t && t.subject;
+    return t && t.event === 'etb' && f && (f.types || []).map(lc).includes('creature') && !f.or_self
+      && (r.a.effects || []).some(e => e.op === 'untap' && e.target && e.target.object && e.target.object.all && (e.target.object.types || []).map(lc).includes('creature') && e.target.object.controller !== 'opp');
+  });
+}
 function detectCombos(deck) {
   if (deck._combos) return deck._combos;
   const plans = [];
@@ -160,7 +168,29 @@ function detectCombos(deck) {
       + `, then ${sol.kill.from.name} again and again`;
     plans.push({ host, zone: 'graveyard', tribe, pieces, need, elvesNeeded: E, sol, line, commander: host === deck.commander });
   }
-  plans.sort((a, b) => (b.commander ? 1 : 0) - (a.commander ? 1 : 0) || a.need.length - b.need.length);
+  // The same host with an "untap every creature whenever a creature enters" permanent (Intruder Alarm): each token the
+  // host (or the token maker itself, on the battlefield) makes untaps everything, so no counter-paid untap is needed.
+  // The token maker and the kill must sit on two different creatures (the kill taps its user; the next token untaps it),
+  // and the token's mana comes from a mana creature that untaps with the rest.
+  for (const host of hosts) {
+    const alarms = all.filter(isAlarm);
+    if (!alarms.length) continue;
+    const what = host.inherits.what;
+    const tribe = host.subLc.includes(what) ? what : (host.subLc[0] || null);
+    const donors = all.filter(d => d !== host && (d.subLc.includes(what) || d.types.has(what)));
+    const models = [];
+    for (const d of [host].concat(donors)) for (const rec of d.activated) { const m = modelAbility(rec, false, tribe); if (m && m.tap && (m.role === 'tokens' || m.role === 'kill')) { m.from = d; models.push(m); } }
+    const toks = models.filter(m => m.role === 'tokens'), kills = models.filter(m => m.role === 'kill' && (!m.tapOthers || m.tapOthersWhat === tribe));
+    if (!toks.length || !kills.length) continue;
+    const mana = all.filter(d => d.isCreature && !d.isLand && (d.manaAbilities || []).some(r => r.a && r.a.cost && r.a.cost.tap));
+    if (!mana.length) continue;
+    const tokMana = Math.min(...toks.map(m => m.mana));
+    const line = `${alarms[0].name} on the battlefield: ${host.name} (or the card itself, in play) makes a token with ${toks.map(m => m.from.name).join(' / ')} — every creature untaps — and ${kills.map(m => m.from.name).join(' / ')} kills again and again (${tokMana ? 'the token\'s mana from a mana creature that untaps each lap' : 'no mana needed'})`;
+    plans.push({ kind: 'alarm', host, zone: 'graveyard', tribe, alarm: alarms, tokens: toks, kills, manaCreatures: mana, tokMana,
+      pieces: { alarm: alarms, tokens: toks.map(m => m.from).filter(d => d !== host), kill: kills.map(m => m.from).filter(d => d !== host) },
+      need: ['alarm', 'tokens', 'kill'], elvesNeeded: 1, sol: { kill: kills[0], tokens: toks[0], untap: { from: alarms[0], counterCost: 0, mana: 0 } }, line, commander: host === deck.commander });
+  }
+  plans.sort((a, b) => (b.commander ? 1 : 0) - (a.commander ? 1 : 0) || (a.kind === 'alarm' ? 1 : 0) - (b.kind === 'alarm' ? 1 : 0) || a.need.length - b.need.length);
   deck._combos = plans;
   return plans;
 }
@@ -183,8 +213,96 @@ function playsCombo(deck) {
   return r;
 }
 
+// ── two-card loops (no host) ────────────────────────────────────────────────
+// Read from the deck's semantics, for digging and casting only (the deck keeps its own way of attacking):
+//   • 'pair'  — "whenever you gain life, an opponent loses that much" with "whenever an opponent loses life, you gain that
+//     much" (Sanguine Bond / Vito with Exquisite Blood / Bloodthirsty Conqueror). Both on the battlefield, any life change
+//     starts the loop, and Table.loopShortcut ends it as a kill.
+//   • 'altar' — a creature that can be cast from the graveyard, a sacrifice outlet that makes at least its mana back, and a
+//     "whenever a creature dies, opponents lose life" drain (Gravecrawler + Phyrexian Altar + Blood Artist): unbounded
+//     casts and deaths, so unbounded drain. goOffAltar runs one lap for real and shortcuts the rest.
+const thatMuch = e => /that much/i.test(String((e.n && e.n.formula) || e.text || ''));
+function detectPairs(deck) {
+  if (deck._pairs) return deck._pairs;
+  const all = (deck.unique || deck.defs || []).slice();
+  if (deck.commander && !all.includes(deck.commander)) all.unshift(deck.commander);
+  const out = [];
+  const gain = all.filter(d => (d.triggers || []).some(r => r.a.trigger && r.a.trigger.event === 'lifegain' && r.a.trigger.controller_scope !== 'opponent'
+    && (r.a.effects || []).some(e => /^(lose_life|damage|drain)$/.test(e.op) && thatMuch(e) && e.target && /opponent|each_opponent|target_player/.test(e.target.who || ''))));
+  const loss = all.filter(d => (d.triggers || []).some(r => r.a.trigger && r.a.trigger.event === 'lifeloss' && (r.a.trigger.controller_scope === 'opponent' || (r.a.trigger.subject && r.a.trigger.subject.controller === 'opp'))
+    && (r.a.effects || []).some(e => e.op === 'gain_life' && thatMuch(e))));
+  if (gain.length && loss.length) out.push({ kind: 'pair', zone: 'battlefield', pieces: { gain, loss }, need: ['gain', 'loss'],
+    line: `${gain.map(d => d.name).join(' / ')} with ${loss.map(d => d.name).join(' / ')}: each life gained makes an opponent lose it, which gains it again` });
+  const recur = all.filter(d => d.isCreature && (d.statics || []).some(r => (r.a.effects || []).some(e => e.op === 'play_from_zone' && e.zone_from === 'graveyard' && /cast (this card|it|~)/i.test(e.text || r.a.text || ''))));
+  const outlets = all.filter(d => (d.manaAbilities || []).some(r => r.a.cost && r.a.cost.sacrifice && ((r.a.cost.sacrifice.types || []).map(lc).includes('creature')) && (r.a.effects || []).some(e => e.op === 'add_mana')));
+  const drainsFor = rc => all.filter(d => d !== rc && (d.triggers || []).some(r => r.a.trigger && r.a.trigger.event === 'dies' && r.a.trigger.subject && ((r.a.trigger.subject.types || []).map(lc).includes('creature') || (r.a.trigger.subject.sub || []).map(lc).some(t => rc.subLc.includes(t))) && r.a.trigger.subject.controller !== 'opp' && !r.a.trigger.subject.token
+    && (r.a.effects || []).some(e => /^(drain|lose_life|damage)$/.test(e.op) && e.target && /each_opponent|target_player|target_opponent/.test(e.target.who || '') && e.n && e.n.kind === 'fixed' && e.n.value > 0)));
+  const outMana = d => { const r = d.manaAbilities.find(x => x.a.cost && x.a.cost.sacrifice); const e = r && r.a.effects.find(x => x.op === 'add_mana'); const m = String((e && e.mana) || ''); return /any colou?r/i.test(m) ? { n: 1, any: true } : { n: Math.max(1, (m.match(/[WUBRGC]/g) || []).length), any: false }; };
+  for (const rc of recur) {
+    const ok = outlets.filter(o => { const om = outMana(o); return om.n >= rc.mv && (om.any || !/[WUBRG]/.test(String(rc.mana_cost || rc.cost && rc.cost.raw || ''))); });
+    const drains = drainsFor(rc);
+    if (!ok.length || !drains.length) continue;
+    out.push({ kind: 'altar', zone: 'battlefield', recur: rc, pieces: { recur: [rc], outlet: ok, drain: drains }, need: ['recur', 'outlet', 'drain'],
+      line: `${rc.name} cast from the graveyard again and again, sacrificed to ${ok.map(d => d.name).join(' / ')} for its own mana, each death draining through ${drains.map(d => d.name).join(' / ')}` });
+  }
+  deck._pairs = out;
+  return out;
+}
+/** Where a two-card plan stands. 'recur' is in place anywhere but the library; the rest on the battlefield. */
+function pairState(g, plan) {
+  const on = names => g.bf.find(o => names.some(d => d.name === o.def.name));
+  const missing = [];
+  for (const r of plan.need) {
+    const any = plan.pieces[r];
+    const here = r === 'recur' ? (on(any) || g.you.graveyard.find(o => any.some(d => d.name === o.def.name)) || g.you.hand.find(o => any.some(d => d.name === o.def.name))) : on(any);
+    if (!here) missing.push({ role: r, any, zone: 'battlefield' });
+  }
+  let ready = !missing.length;
+  if (ready && plan.kind === 'altar') {
+    // Cast from the graveyard needs its condition ("as long as you control a Zombie") and the first cast's mana.
+    const rc = g.bf.find(o => o.def.name === plan.recur.name) || g.you.graveyard.find(o => o.def.name === plan.recur.name);
+    const kin = (plan.recur.subLc || []).find(t => new RegExp('control an? ' + t + '\\b', 'i').test(plan.recur.text || ''));
+    if (!rc || (kin && !g.bf.some(o => o !== rc && g.isCreature(o) && o.def.subLc.includes(kin)))) ready = false;
+    else if (rc.zone !== 'battlefield' && g.available() < plan.recur.mv) ready = false;
+  }
+  if (plan.kind === 'pair') ready = false;   // nothing to do: the loop runs when life changes (Table.loopShortcut)
+  return { ready, missing, kind: plan.kind };
+}
+/** The altar loop: one real lap (sacrifice for mana, the drain triggers), then the rest as a shortcut. */
+function goOffAltar(g, plan) {
+  const st = pairState(g, plan);
+  if (!st.ready) return false;
+  g.note(`combo: ${plan.line}`);
+  let rc = g.bf.find(o => o.def.name === plan.recur.name);
+  if (!rc) {
+    const c = g.you.graveyard.find(o => o.def.name === plan.recur.name);
+    const info = c && g.castable(c, 'graveyard');
+    if (!info) { g.note('    combo: it cannot be cast from the graveyard — not going off'); return false; }
+    g.cast(c, info); if (g.table && g.table.settle) g.table.settle(); g.flush();
+    rc = g.bf.find(o => o.def.name === plan.recur.name);
+    if (!rc) { g.note('    combo: it did not resolve — stopping'); return false; }
+  }
+  const drainObjs = g.bf.filter(o => plan.pieces.drain.some(d => d.name === o.def.name));
+  const lives0 = (g.livingOpps ? g.livingOpps() : []).map(p => p.life);
+  g.sacrifice(rc); g.flush(); if (g.table && g.table.settle) g.table.settle();
+  const lives1 = (g.livingOpps ? g.livingOpps() : []).map(p => p.life);
+  if (rc.zone !== 'graveyard' || !drainObjs.length || lives1.join() === lives0.join()) { g.note('    combo: the lap drained nothing — stopping'); return false; }
+  const opps = g.livingOpps ? g.livingOpps() : [];
+  const reps = Math.min(400, opps.reduce((k, p) => k + Math.max(0, p.life), 0));
+  g.note(`    combo: the loop repeats (${plan.recur.name} cast from the graveyard with the mana its sacrifice made; ${drainObjs.map(o => o.def.name).join(', ')} drain each time)`);
+  g.comboKill = { name: plan.recur.name + ' loop', by: drainObjs[0].def.name };
+  for (let i = 0; i < reps && !g.over; i++) {
+    if (!(g.livingOpps ? g.livingOpps() : []).length) break;
+    for (const d of drainObjs) { if (d.zone !== 'battlefield') continue; const rec = d.def.triggers.find(r => r.a.trigger && r.a.trigger.event === 'dies'); if (rec) g._ability(d, d.def.name, rec.a.effects, { src: d, quiet: true }); }
+    if (g.table) g.table.settle && g.table.settle();
+  }
+  g.flush();
+  return true;
+}
+
 /** Where the game stands on a plan: what is missing, and can it go off now. */
 function planState(g, plan) {
+  if (plan.kind === 'alarm') return alarmState(g, plan);
   const gyNames = new Set(g.you.graveyard.map(o => o.def.name));
   const missing = [];
   for (const r of plan.need) if (!plan.pieces[r].some(d => gyNames.has(d.name))) missing.push({ role: r, any: plan.pieces[r] });
@@ -196,11 +314,89 @@ function planState(g, plan) {
 }
 
 /**
+ * The Intruder Alarm variant: the Alarm in play (or in hand with the mana to cast it and still make the first token),
+ * a token maker and a kill on two different untapped creatures able to tap (the host's from the graveyard, or the card
+ * itself on the battlefield), and a mana creature able to tap for the token's mana each lap.
+ */
+function alarmState(g, plan) {
+  const gyNames = new Set(g.you.graveyard.map(o => o.def.name));
+  const host = g.bf.find(o => o.def === plan.host || o.def.name === plan.host.name);
+  const hostReady = !!host && !host.tapped && g.canTapForCost(host);
+  const alarmOn = g.bf.find(o => plan.alarm.some(d => d.name === o.def.name));
+  const alarmHand = !alarmOn && g.you.hand.find(o => plan.alarm.some(d => d.name === o.def.name));
+  const users = role => {
+    const ms = role === 'tokens' ? plan.tokens : plan.kills, out = [];
+    for (const m of ms) {
+      if (m.from === plan.host || gyNames.has(m.from.name)) { if (hostReady) out.push({ obj: host, m }); }
+      for (const o of g.bf) if (o.def.name === m.from.name && o !== host && !o.tapped && g.canTapForCost(o)) out.push({ obj: o, m });
+    }
+    return out;
+  };
+  const tu = users('tokens'), ku = users('kill');
+  let pair = null;
+  for (const t of tu) { for (const k of ku) if (k.obj !== t.obj) { pair = { tok: t, kill: k }; break; } if (pair) break; }
+  const used = pair ? [pair.tok.obj, pair.kill.obj] : [];
+  const dork = g.bf.find(o => g.isCreature(o) && !used.includes(o) && !o.tapped && g.canTapForCost(o) && (g.manaRecs ? g.manaRecs(o) : o.def.manaAbilities).some(r => r.a && r.a.cost && r.a.cost.tap));
+  const missing = [];
+  if (!alarmOn && !alarmHand) missing.push({ role: 'alarm', any: plan.alarm, zone: 'hand' });
+  const hostOk = !!host || g.you.command.some(o => o.def.name === plan.host.name) || g.you.hand.some(o => o.def.name === plan.host.name);
+  // Pieces the host can use from the graveyard, or the cards themselves on the battlefield.
+  const have = (ms) => ms.some(m => (m.from === plan.host ? hostOk : gyNames.has(m.from.name) || g.bf.some(o => o.def.name === m.from.name)));
+  if (!have(plan.tokens)) missing.push({ role: 'tokens', any: plan.pieces.tokens, zone: 'graveyard' });
+  if (!have(plan.kills)) missing.push({ role: 'kill', any: plan.pieces.kill, zone: 'graveyard' });
+  const manaOk = !plan.tokMana || !!dork;
+  const castOk = !!alarmOn || (!!alarmHand && g.available() >= alarmHand.def.mv + plan.tokMana && !!g.castable(alarmHand, 'hand'));
+  const ready = !missing.length && !!pair && manaOk && castOk;
+  return { ready, missing, host, hostReady, tribeCount: 0, enough: manaOk, pair, dork, alarmOn, alarmHand, kind: 'alarm' };
+}
+
+/** Run the Alarm loop: cast the Alarm if needed, one real token (everything untaps), then the kill as a shortcut. */
+function goOffAlarm(g, plan) {
+  let st = alarmState(g, plan);
+  if (!st.ready) return false;
+  g.note(`combo: ${plan.line}`);
+  if (!st.alarmOn) {
+    const info = g.castable(st.alarmHand, 'hand');
+    if (!info) { g.note('    combo: the Alarm cannot be cast — not going off'); return false; }
+    g.cast(st.alarmHand, info);
+    if (g.table && g.table.settle) g.table.settle();
+    g.flush();
+    st = alarmState(g, plan);
+    if (!st.alarmOn || !st.pair) { g.note('    combo: the Alarm did not resolve — stopping'); return false; }
+  }
+  const { tok, kill } = st.pair;
+  const recOf = (u) => { const recs = u.obj === st.host ? g.grantedAbilities(u.obj).concat(u.obj.def.activated) : u.obj.def.activated; return recs.find(r => r.from === u.m.from.name || (r.a && r.a.text === u.m.rec.a.text)); };
+  const tr = recOf(tok), kr = recOf(kill);
+  if (!tr || !kr) { g.note('    combo: a piece lacks its ability — not going off'); return false; }
+  const ti = g.activatable(tok.obj, tr);
+  if (!ti) { g.note('    combo: the token ability cannot be activated'); return false; }
+  const n0 = g.bf.length;
+  g.activate(tok.obj, tr, ti);
+  if (g.table && g.table.settle) g.table.settle();
+  g.flush();
+  if (g.bf.length <= n0) { g.note('    combo: no token came — stopping'); return false; }
+  if (tok.obj.tapped) { g.note('    combo: the Alarm did not untap the token maker — stopping'); return false; }
+  const each = kill.m.out.k;
+  const opps = g.livingOpps ? g.livingOpps() : [];
+  const reps = Math.max(1, ...opps.map(p => Math.ceil((p.life || p.game && p.game.you.life || 0) / each)));
+  g.note(`    combo: the loop repeats (${tok.m.from.name} makes a token, ${plan.alarm[0].name} untaps everything, ${st.dork ? st.dork.def.name + ' pays the mana, ' : ''}${kill.m.from.name} fires); ${kill.m.from.name} ${reps} time${reps > 1 ? 's' : ''}`);
+  g.comboKill = { name: plan.host.name + ' + ' + plan.alarm[0].name, by: kill.m.from.name };
+  for (let i = 0; i < reps && !g.over; i++) {
+    if (!(g.livingOpps ? g.livingOpps() : []).length) break;
+    g._ability(kill.obj, kill.m.from.name, kill.m.rec.a.effects, { src: kill.obj, activated: true, abilityText: kill.m.rec.a.text || '', quiet: true });
+    if (g.table) g.table.settle && g.table.settle();
+  }
+  g.flush();
+  return true;
+}
+
+/**
  * Run the loop. Every step is taken once through the engine (the abilities must be there and do
  * what the plan says), then the loop is shortcut — as a player would: "I do this N times" — and the
  * kill is repeated until every opponent is out.
  */
 function goOff(g, plan) {
+  if (plan.kind === 'alarm') return goOffAlarm(g, plan);
   const st = planState(g, plan);
   if (!st.ready) return false;
   const host = st.host;
@@ -246,4 +442,4 @@ function goOff(g, plan) {
   return true;
 }
 
-module.exports = { detectCombos, playsCombo, planState, goOff, modelAbility, solve };
+module.exports = { detectCombos, playsCombo, planState, goOff, modelAbility, solve, isAlarm, detectPairs, pairState, goOffAltar };
