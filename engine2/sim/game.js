@@ -728,15 +728,21 @@ class Game {
         if (ch.toughness <= 0) { this.move(o, 'graveyard'); changed = true; }
         else if (o.damage >= ch.toughness && !ch.keywords.has('indestructible')) { this.move(o, 'graveyard'); changed = true; }
       }
-      const seen = new Map();
+      // The other checks in one pass (one copy of the battlefield, not five).
+      let seen = null;
       for (const o of this.bf.slice()) {
-        if (!o.def.isLegendary || o.isToken && !o.def.isLegendary) continue;
-        if (seen.has(o.def.name)) { this.move(o, 'graveyard'); changed = true; } else seen.set(o.def.name, o);
+        if (o.zone !== 'battlefield') continue;
+        const d = o.def;
+        if (d.isLegendary) {
+          if (!seen) seen = new Set();
+          if (seen.has(d.name)) { this.move(o, 'graveyard'); changed = true; continue; }
+          seen.add(d.name);
+        }
+        if (o.enchantsPlayer && o.enchantsPlayer !== this && o.enchantsPlayer.eliminated) { this.move(o, 'graveyard'); changed = true; continue; }
+        if (d.isAura && !o.attachedTo && d.auraNeedsHost && !(o.pacifies && o.pacifies.zone === 'battlefield')) { this.move(o, 'graveyard'); changed = true; continue; }
+        if (o.pacifies && o.pacifies.zone !== 'battlefield') { this.move(o, 'graveyard'); changed = true; continue; }
+        if (d.isPlaneswalker && o.counters && o.counters.loyalty != null && o.counters.loyalty <= 0) { this.note(`    ${d.name} has no loyalty left`); this.move(o, 'graveyard'); changed = true; }
       }
-      for (const o of this.bf.slice()) if (o.enchantsPlayer && o.enchantsPlayer !== this && o.enchantsPlayer.eliminated) { this.move(o, 'graveyard'); changed = true; }
-      for (const o of this.bf.slice()) if (o.def.isAura && !o.attachedTo && o.def.auraNeedsHost && !(o.pacifies && o.pacifies.zone === 'battlefield')) { this.move(o, 'graveyard'); changed = true; }
-      for (const o of this.bf.slice()) if (o.pacifies && o.pacifies.zone !== 'battlefield' && o.zone === 'battlefield') { this.move(o, 'graveyard'); changed = true; }
-      for (const o of this.bf.slice()) if (o.def.isPlaneswalker && o.counters && o.counters.loyalty != null && o.counters.loyalty <= 0) { this.note(`    ${o.def.name} has no loyalty left`); this.move(o, 'graveyard'); changed = true; }
       if (!changed) break;
     }
   }
