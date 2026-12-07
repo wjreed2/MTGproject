@@ -1158,7 +1158,8 @@ const OPS = {
         let cands = pool, max = e.n && e.n.kind === 'fixed' ? e.n.value : /\ba spell\b/i.test(e.text || '') ? 1 : 99;
         // "An opponent chooses a nonland card exiled this way. You may cast … the other cards": they take the best one away.
         if (/an opponent chooses a nonland card exiled this way/i.test(at)) { const worst = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv)[0]; cands = cands.filter(o => o !== worst); }
-        return castFree(cands, max) > 0;
+        // "Copy it, and you may cast the copy" (Mizzix's Mastery): the card itself stays in exile afterwards.
+        return castFree(cands, max, { exileAfter: /\bcast (the|that) cop(y|ies)\b/i.test(at) }) > 0;
       }
       // "Pay life equal to its mana value rather than paying its mana cost" (Nashi): one of them, for life.
       if (/pay life equal to its mana value rather than/i.test(at) || /play one of those cards/i.test(e.text || '')) {
@@ -1262,6 +1263,10 @@ const OPS = {
       return true;
     }
     let orig = ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'stack' ? ctx.evt.obj : null;
+    // "Copy it" for a spell that has already left the stack: nothing to copy (not the next spell down).
+    if (!orig && ctx.evt && ctx.evt.obj && ctx.evt.event === 'cast_spell') return false;
+    // "Exile … card from your graveyard. Copy it, and you may cast the copy" (Mizzix's Mastery): "it" is the exiled card, cast by the next clause — never the spell on the stack.
+    if (!orig && /^copy (it|that card|them)\b/i.test(String(e.text || '').trim()) && ctx.last && ctx.last.some(o => o.zone === 'exile' || o.zone === 'graveyard')) return false;
     const T = g.table;
     if (!orig && T) { const it = T.stack.slice().reverse().find(x => x.kind === 'spell' && x.g === g && !x.obj.def.isPermanent && !x.copy); orig = it && it.obj; }
     if (!orig || orig === ctx.src) return false;

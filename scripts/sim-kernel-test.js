@@ -2129,6 +2129,18 @@ console.log('trigger doubling: Veyran, Harmonic Prodigy; Marchesa; Light-Paws');
   check('…and true when that one was cast', F.condition(g, { text: 'if you cast it' }, { src: lp, evt: { event: 'etb', obj: entered } }) === true);
 }
 
+console.log('copy it: the spell meant, not the one below it on the stack');
+{
+  const { OPS } = require('../engine2/sim/effects');
+  const g = { note() {}, skip() {}, table: { stack: [] } };
+  const mastery = { def: { name: 'Mastery', isPermanent: false }, zone: 'stack' };
+  g.table.stack.push({ kind: 'spell', g, obj: mastery });
+  const brainstorm = { def: { name: 'Brainstorm', isPermanent: false }, zone: 'exile' };
+  check('Mizzix\'s Mastery: "copy it" of a card exiled from the graveyard copies no spell (the next clause casts it)', OPS.copy_spell(g, { op: 'copy_spell', text: 'copy it' }, { src: { def: mastery.def }, spell: true, last: [brainstorm] }) === false);
+  const gone = { def: { name: 'Probe', isPermanent: false }, zone: 'graveyard' };
+  check('Thousand-Year Storm: a cast spell that already resolved is not replaced by the spell under it', OPS.copy_spell(g, { op: 'copy_spell', text: 'copy it' }, { src: { def: { name: 'Storm' } }, trigger: true, evt: { event: 'cast_spell', obj: gone } }) === false);
+}
+
 console.log('combo plans: a loop found in the deck\'s semantics, run once and shortcut');
 {
   const COMBO = require('../engine2/sim/combo');
