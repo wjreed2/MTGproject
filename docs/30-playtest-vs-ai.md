@@ -42,7 +42,9 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
 | File | What it is |
 |------|------------|
 | `lib/playtest/routes.js` | `GET /api/playtest/status`, `POST /api/playtest/start` (`deckId`, `opponents` 1–3, `bracket` 1–4 or none); `playtestConfig(env)` |
-| `lib/playtest/decks.js` | Load a deck (owner only), coverage checks with plain reasons, opponent choice, decklist text |
+| `lib/playtest/decks.js` | Load a deck (owner only), the structural checks, the judged opponent pool and choice, decklist text; `listHash` |
+| `lib/playtest/deck-check.js` | The deck check: can the engine process every card (static pass + short sweep), cached in `playtest_deck_checks`; plain reasons per card |
+| `engine2/fixtures/judged-decks.json` | The judged house decks (by fixture basename): only these sit as opponents |
 | `lib/playtest/session.js` | `Session` (one table, three bots and the controller, one game) and `SessionManager` (a cap, one per account); the not-read list to `lib/sim-unread.js` |
 | `lib/playtest/game-log.js` | One game's engine log: the seed and decks, every op with its caption, every question to the person and the answer, the person's plays. To check a report from a game against what the engine did |
 | `lib/playtest/table-client.js` | One bot's socket: welcome + patches → its copy of the table, private replies, reconnect, 4410 |
@@ -57,15 +59,34 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
    feature is on). The click opens a new tab at once, so no popup blocker stops it, and shows "Preparing your table".
 2. **Checks** (`POST /api/playtest/start`, signed-in owner only, 6 a minute):
    - the deck must be the caller's own (404 otherwise; another user's decks are never loaded);
-   - Commander format, a commander set, at least 60 cards (422 with a plain reason);
-   - the AI players must be able to read it: at least 80% of its non-land cards have semantics and at most 5 cards are
-     unknown (422, naming a few of the cards they cannot read yet);
+   - Commander format, a commander set and known to the catalogue, a full deck of 100 cards (422 with a plain reason);
+   - **the deck check** (`lib/playtest/deck-check.js`): the rules engine must be able to process every card. A card
+     blocks the start when the catalogue does not know it, it has no semantics ("no card data yet"), or the engine
+     skips or cannot resolve any of its text ("the engine can't yet do: <the card's own sentence, verbatim>"). Two
+     passes: a static one (everything `Game#audit` records for the card, and every effect op nothing in
+     `engine2/sim/effects.js` reads) and a short headless sweep (up to 24 fast games, 12 turns, a 15 s budget, the
+     deck in a pod of approved opponents, or of every house deck the engine reads when fewer than three are approved;
+     the deck's own seat's `Game#skip` records, a throw, or a loop the kernel stopped). Approximations made on purpose
+     (token and copy caps, a halved pile) and the kept P/T table do not block. 422 `{ reason: 'cards', problems:
+     [{ card, reasons }] }`; the deck menu lists every card with its reasons. Each blocking record also goes to the
+     not-read worklist (`lib/sim-unread.js`, source `playtest`). The result is kept in `playtest_deck_checks` per
+     (account, deck) with the deck's list hash (`listHash`: sha1 of its sorted "qty name" lines and commander) and the
+     engine revision (`engineRev`: a hash of `engine2/sim` and `engine2/live`), so it runs once per deck version and
+     again after an engine change: about 2–4 s for a 100-card deck. The same check runs alone from the deck menu,
+     **Check for Playtest vs AI** (`POST /api/playtest/check`);
    - the deck's share link: made if the deck has none; 409 if the owner switched it off ("turn the link on in Share");
    - a free table: at most `PLAYTEST_MAX_SESSIONS` (default 4) at once, one per account (a new one replaces the old).
 3. **Opponents.** Before the table is made, the deck menu asks how many AI opponents (1, 2 or 3; default 3) and of
    which bracket (Any, or 1–4; default Any), remembered in that browser. They are drawn at random from one pool: the
-   same user's other Commander decks the engine can play (at least 97% of non-land cards with semantics, nothing
-   unknown, the commander readable; up to 12 are checked) and the house pool (the public lists in
+   same user's other Commander decks that are **judged** — a `playtest_deck_checks` row with `judged_at` set and
+   `list_hash` equal to the deck's current list hash, so editing a deck un-judges it — and pass the deck check (up to
+   12) and the **judged** house pool: a house deck sits at a table only with an entry with a `judged` date in
+   `engine2/fixtures/judged-decks.json` (`{ "version": 1, "decks": { "<fixture basename>": { "swept", "judged",
+   "round" } } }`, kept outside `engine2/fixtures/decks/`, which is read as decks) and a clean static check. Never is a
+   seat filled with an un-judged deck: with fewer approved decks than asked for, the table has fewer AI players and the
+   reply says so (`note`); with none, the start is refused ("No opponent decks have been checked and approved …",
+   503 `reason: 'pool'`). The setup dialog shows how many approved opponents there are (`GET /api/playtest/pool`). The
+   house pool (the public lists in
    `engine2/fixtures/decks`: EDHREC-average lists and printed precons, the sim judge's pools minus anyone's own decks,
    88 lists of which 86 play; snapshotted from the catalogue, the committed sim fixtures when the catalogue has none).
    The person's own decks are not preferred: they used to be taken first, so the same two decks sat at every table.
@@ -288,7 +309,14 @@ open its menu, **Playtest vs AI**.
   (turn, priority, choose, yes/no, pay, X, modes, mulligan, attackers, blocks, manual / fix) and its answer; stops and
   "pass until end of turn"; pacing, pause and step; reconnect with the resume token; 4410 ends it;
 - the endpoints: signed out, someone else's deck, not Commander, no commander, link off, the cap, the tabletop failing
-  (502, the server stays up), the feature off;
+  (502, the server stays up), the feature off; a deck the engine cannot play (422, every card listed, no table); the
+  deck menu's check; fewer approved opponents (fewer AI seats, said) and none (refused); the pool count;
+
+`node scripts/playtest-deck-check-test.js` (in `npm test`): the list hash; a card with no semantics and an unknown card
+are named ("no card data yet"); an effect the engine cannot do is quoted from the card, with no op names, and reaches
+the worklist; a clean deck passes; the cache is used on a second start and dropped by a list change or a new engine
+revision; over 60 seeds an un-judged house deck is never picked and a judged one is; an own deck edited after judging,
+or judged but not playable, is not picked; one judged for its current list is.
 - the session manager: one per account, a cap;
 - the not-read list: logged, handed on once however the game ends, and stored with source `playtest`;
 - two ways to play one card (the strip's choice, a pick, put back); a block's reasons and menace passed to the strip;

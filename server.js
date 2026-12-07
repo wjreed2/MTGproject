@@ -13674,6 +13674,7 @@ async function start() {
       await ensureTradeHistoryTable();
       await ensureAppChangelogTable();
       await require('./lib/sim-unread').ensureSimUnreadTable(db());
+      await require('./lib/playtest/deck-check').ensureDeckChecksTable(db());
       await ensureConditionalKeywordsTable();
       await ensureMetricKeysTable();
       await ensureNormalizedDeckSchema();

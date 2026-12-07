@@ -807,7 +807,7 @@ setInterval(() => {}, 1000);
       'd-modern': { id: 'd-modern', name: 'Modern', format: 'modern', commander: null, cards: [], shareToken: 'x', linkOff: false, account: 7 },
       'd-off': { id: 'd-off', name: 'Link off', format: 'commander', commander: 'Krenko, Mob Boss', cards: [], shareToken: null, linkOff: true, account: 7 },
     };
-    const snapOk = { name: 'Goblins', commander: 'Krenko, Mob Boss', cards: [{ name: 'Krenko, Mob Boss', qty: 1, commander: true, row: { type_line: 'Legendary Creature' }, ir: {} }, ...[...Array(98)].map((_, i) => ({ name: 'C' + i, qty: 1, row: { type_line: i < 60 ? 'Creature' : 'Basic Land' }, ir: {} }))] };
+    const snapOk = { name: 'Goblins', commander: 'Krenko, Mob Boss', cards: [{ name: 'Krenko, Mob Boss', qty: 1, commander: true, row: { type_line: 'Legendary Creature' }, ir: {} }, ...[...Array(99)].map((_, i) => ({ name: 'C' + i, qty: 1, row: { type_line: i < 60 ? 'Creature' : 'Basic Land' }, ir: {} }))] };
     const env = { TABLETOP_URL: 'http://table.test', PLAYTEST_SECRET: 'sixteen-chars-or-more' };
     const started = [];
     const manager = { hasRoom: () => true, start: async o => { started.push(o); return { url: 'http://table.test/?room=ABC' }; } };
@@ -819,11 +819,13 @@ setInterval(() => {}, 1000);
       db, requireAuth, baseUrl: () => 'https://archive.test', manager, env,
       load: async (_db, account, id) => (decks[id] && decks[id].account === account ? decks[id] : null),
       snapshot: async () => snapOk,
-      choose: async (_db, _a, _d, _h, _s, opts) => { chose.push(opts); return [1, 2, 3].slice(0, (opts && opts.count) || 3).map(i => ({ commander: 'Opp ' + i + ', The Test', origin: i === 1 ? 'own' : 'house', cards: [], bracket: opts && opts.bracket })); },
+      choose: async (_db, _a, _d, _h, _s, opts) => { chose.push(opts); return [1, 2, 3].slice(0, Math.min(poolSize, (opts && opts.count) || 3)).map(i => ({ commander: 'Opp ' + i + ', The Test', origin: i === 1 ? 'own' : 'house', cards: [], bracket: opts && opts.bracket })); },
+      check: async (_db, a) => { checked.push(a); return deckCheck; },
+      poolCount: async () => ({ total: poolSize, house: poolSize, own: 0 }),
       gameChangers: async () => { if (gcFail) throw new Error('scryfall down'); return ['Sol Ring', 'rhystic study']; },
     }));
-    const chose = [];
-    let gcFail = false;
+    const chose = [], checked = [];
+    let gcFail = false, poolSize = 3, deckCheck = { ok: true, problems: [], cached: true, ms: 1 };
     const server = http.createServer(app);
     await new Promise(r => server.listen(0, r));
     const base = `http://127.0.0.1:${server.address().port}/api/playtest`;
@@ -860,6 +862,25 @@ setInterval(() => {}, 1000);
     r = await post({ deckId: 'd-own', opponents: 2, bracket: 4 }, 7);
     check('…the Game Changer list unavailable: the game still starts (no list handed on)', r.status === 200 && r.body.opponents.length === 2 && chose[chose.length - 1].gameChangers === null, r.body);
     gcFail = false;
+    // the deck check: every card the engine can play, or the start is refused with each card and why
+    check('start: the deck is checked before the table (the person\'s own deck, by its id and list)', checked.some(c => c.accountId === 7 && c.deck.id === 'd-own' && !!c.snap) && !checked.some(c => c.deck.id === 'd-nocmd'));
+    deckCheck = { ok: false, cached: false, ms: 5, problems: [{ card: 'Nonesuch', reasons: ['no card data yet'] }, { card: 'Frobnicator', reasons: ["the engine can't yet do: When this creature enters, frobnicate target creature."] }] };
+    const before = started.length;
+    r = await post({ deckId: 'd-own' }, 7);
+    check('start: a card the engine cannot play → 422, every card listed with its reason, no table made', r.status === 422 && r.body.reason === 'cards' && r.body.problems.length === 2 && r.body.problems[1].reasons[0].includes('frobnicate') && /Nonesuch/.test(r.body.error) && started.length === before, r.body);
+    const ck = await fetch(base + '/check', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-account': '7' }, body: JSON.stringify({ deckId: 'd-own', force: true }) }).then(x => x.json());
+    check('check (the deck menu): the same list, without starting a table; force is passed on', ck.ok === false && ck.problems.length === 2 && checked[checked.length - 1].force === true && started.length === before, ck);
+    deckCheck = { ok: true, problems: [], cached: true, ms: 1 };
+    // the judged pool: fewer approved opponents than asked → fewer AI seats, said; none → refused
+    poolSize = 1;
+    r = await post({ deckId: 'd-own', opponents: 3 }, 7);
+    check('start: only one approved opponent → a table with one AI player, and the reply says why', r.status === 200 && r.body.opponents.length === 1 && /Only one approved opponent deck is available, so your table has one AI player/.test(r.body.note || ''), r.body);
+    poolSize = 0;
+    r = await post({ deckId: 'd-own' }, 7);
+    check('start: no approved opponent at all → refused with a plain message, no table', r.status === 503 && r.body.reason === 'pool' && /No opponent decks have been checked and approved/.test(r.body.error), r.body);
+    const pc = await fetch(base + '/pool?deckId=d-own', { headers: { 'x-account': '7' } }).then(x => x.json());
+    check('pool: how many approved opponents there are, for the setup dialog', pc.total === 0, pc);
+    poolSize = 3;
     manager.hasRoom = () => false;
     r = await post({ deckId: 'd-own' }, 7);
     check('start: every table in use → 503', r.status === 503);

@@ -4,6 +4,9 @@
 // seats the AI players and answers with the table's URL. The new tab is opened on the Start click
 // itself (so no popup blocker stops it), shows progress, and is sent to the table once it is ready.
 // The entry is shown only when the server has the feature switched on (GET /api/playtest/status).
+// Before a table, the server checks that the rules engine can play every card of the deck (cached per deck version;
+// a few seconds when it runs): a deck it cannot is listed card by card with the reason. The same check runs on its own
+// from the deck menu ("Check for Playtest vs AI"). The setup says how many approved opponents there are.
 
 let _ptaBusy = false;
 const PTA_PREFS_KEY = 'playtestAi.setup';
@@ -25,26 +28,58 @@ function _ptaPrefs() {
 }
 function _ptaSavePrefs(p) { try { localStorage.setItem(PTA_PREFS_KEY, JSON.stringify(p)); } catch (_) { /* private window */ } }
 
-function _ptaSetupBody(prefs) {
+function _ptaSetupBody(prefs, pool) {
   const seg = (name, items, cur) => `<div class="view-toggle pta-setup-toggle" role="group" data-pta="${name}">${items.map(it =>
     `<button type="button" class="${String(it.v) === String(cur) ? 'active' : ''}" data-v="${escapeHtml(String(it.v))}" title="${escapeHtml(it.title)}" aria-pressed="${String(it.v) === String(cur)}">${escapeHtml(it.label)}</button>`).join('')}</div>`;
   return `<div class="pta-setup">
     <div class="pta-setup-row"><div class="pta-setup-label">Opponents</div>${seg('opponents', [1, 2, 3].map(n => ({ v: n, label: String(n), title: n === 1 ? 'One AI opponent' : `${n} AI opponents` })), prefs.opponents)}</div>
     <div class="pta-setup-row"><div class="pta-setup-label">Bracket</div>${seg('bracket', PTA_BRACKETS, prefs.bracket)}</div>
-    <p class="pta-setup-note">Opponents are chosen at random from your other Commander decks and the house decks the AI can play. A bracket is read from Game Changers; when there are not enough decks of it, the nearest bracket fills in.</p>
+    <p class="pta-setup-note">${_ptaPoolLine(pool)}</p>
+    <p class="pta-setup-note">Opponents are chosen at random from the approved decks: house decks and your own decks that have been checked and judged. A bracket is read from Game Changers; when there are not enough decks of it, the nearest bracket fills in. With fewer approved decks than you ask for, the table has fewer AI players.</p>
   </div>`;
 }
 
+/** "N approved opponent decks are available" for the setup (pool: GET /api/playtest/pool, or null when unknown). */
+function _ptaPoolLine(pool) {
+  if (!pool || typeof pool.total !== 'number') return 'Counting the approved opponent decks&hellip;';
+  if (!pool.total) return '<strong>No approved opponent decks yet.</strong> A table cannot be set up until at least one has been checked and judged.';
+  return `<strong>${escapeHtml(String(pool.total))} approved opponent deck${pool.total === 1 ? ' is' : 's are'} available</strong>${pool.own ? ` (${escapeHtml(String(pool.own))} of them yours)` : ''}.`;
+}
+async function _ptaPool(deckId) {
+  try {
+    const r = await fetch('/api/playtest/pool?deckId=' + encodeURIComponent(deckId || ''), { credentials: 'include' });
+    return r.ok ? await r.json() : null;
+  } catch (_) { return null; }
+}
+
+/** The cards the engine cannot play yet, card by card (escaped), for a modal body. */
+function _ptaProblemsBody(problems, lead) {
+  const list = (problems || []).map(p => `<li class="pta-problem"><div class="pta-problem-card">${escapeHtml(p.card)}</div><ul class="pta-problem-reasons">${(p.reasons || []).map(r => `<li>${escapeHtml(r)}</li>`).join('')}</ul></li>`).join('');
+  return `<div class="pta-problems"><p class="pta-setup-note">${escapeHtml(lead)}</p><ul class="pta-problem-list">${list}</ul></div>`;
+}
+function _ptaShowProblems(problems) {
+  const n = (problems || []).length;
+  return showConfirmModal({
+    title: 'This deck cannot be playtested yet',
+    body: _ptaProblemsBody(problems, `The rules engine cannot play ${n === 1 ? 'this card' : `these ${n} cards`} yet, so a table cannot start with this deck. They have been noted for fixing.`),
+    okLabel: 'OK', cancelLabel: 'Close',
+  });
+}
+
 /** The setup modal: resolves { opponents, bracket } or null. Opens the table's tab on the Start click itself (`win`). */
-async function _ptaAskSetup(deckName) {
+async function _ptaAskSetup(deckName, deckId) {
   const prefs = _ptaPrefs();
   const ok = document.getElementById('confirmModalOk');
   const out = { win: null };
   // window.open must run inside the click, not after the modal's promise settles, or a popup blocker stops it
   const grab = () => { try { out.win = window.open('', '_blank'); } catch (_) { out.win = null; } };
   if (ok) ok.addEventListener('click', grab, { once: true });
-  const pending = showConfirmModal({ title: `Playtest ${deckName} vs AI`, body: _ptaSetupBody(prefs), okLabel: 'Start' });
+  const pending = showConfirmModal({ title: `Playtest ${deckName} vs AI`, body: _ptaSetupBody(prefs, null), okLabel: 'Start' });
   const body = document.getElementById('confirmModalBody');
+  _ptaPool(deckId).then(pool => {
+    const el = body && body.querySelector('.pta-setup-note');
+    if (el && document.getElementById('confirmModal').classList.contains('open')) el.innerHTML = _ptaPoolLine(pool || { total: null });
+  });
   const onPick = e => {
     const b = e.target.closest('.pta-setup-toggle button');
     if (!b) return;
@@ -70,6 +105,7 @@ async function refreshPlaytestVsAiEntry() {
     const on = !!(j && j.enabled);
     btn.hidden = !on;
     btn.style.display = on ? '' : 'none';
+    refreshPlaytestCheckEntry(on);
   } catch (_) { /* stays hidden */ }
 }
 
@@ -89,7 +125,7 @@ function _ptaProgressPage(win, deckName, count) {
 </style></head><body><main>
   <h1>Preparing your table</h1>
   <p id="m">${escapeHtml(deckName)} against ${count === 1 ? 'one AI player' : count === 2 ? 'two AI players' : 'three AI players'}</p>
-  <p id="s">Choosing opponents and loading their decks&hellip;</p>
+  <p id="s">Checking that the rules engine can play every card in your deck&hellip;</p>
   <div class="bar"><i></i></div>
 </main></body></html>`);
     win.document.close();
@@ -105,7 +141,7 @@ async function openPlaytestVsAi() {
   if (btn) btn.disabled = true;
   let win = null;
   try {
-    const setup = await _ptaAskSetup(deck.name || 'your deck');
+    const setup = await _ptaAskSetup(deck.name || 'your deck', deck.id);
     if (!setup) return;
     win = setup.win;
     if (win) _ptaProgressPage(win, deck.name || 'Your deck', setup.opponents);
@@ -120,9 +156,11 @@ async function openPlaytestVsAi() {
     try { j = await res.json(); } catch (_) { j = null; }
     if (!res.ok || !j || !j.url) {
       const err = new Error((j && j.error) || 'Could not set up the table right now. Try again in a moment.');
-      err.explain = res.status === 422 || res.status === 409;
+      err.explain = res.status === 422 || res.status === 409 || (j && j.reason === 'pool');
+      err.problems = j && j.reason === 'cards' ? j.problems : null;
       throw err;
     }
+    if (j.note) showNotif(j.note);
     if (win && !win.closed) {
       win.location.href = j.url;
     } else {
@@ -137,12 +175,36 @@ async function openPlaytestVsAi() {
   } catch (e) {
     if (win && !win.closed) win.close();
     // A deck that cannot be playtested yet gets the reason in full; anything else is a toast.
-    if (e.explain) showConfirmModal({ title: 'This deck cannot be playtested yet', body: `<p>${escapeHtml(e.message)}</p>`, okLabel: 'OK', cancelLabel: 'Close' });
+    if (e.problems && e.problems.length) _ptaShowProblems(e.problems);
+    else if (e.explain) showConfirmModal({ title: 'This deck cannot be playtested yet', body: `<p>${escapeHtml(e.message)}</p>`, okLabel: 'OK', cancelLabel: 'Close' });
     else showNotif(e.message || 'Could not set up the table', true);
   } finally {
     _ptaBusy = false;
     if (btn) btn.disabled = false;
   }
+}
+
+/** The deck menu's "Check for Playtest vs AI": the deck check alone (cached per deck version), its result in a modal. */
+async function checkDeckForPlaytest() {
+  const deck = typeof getActiveDeck === 'function' ? getActiveDeck() : null;
+  if (!deck) { showNotif('Select a deck first', true); return; }
+  if (_ptaBusy) return;
+  _ptaBusy = true;
+  showNotif('Checking your deck…');
+  try {
+    const res = await fetch('/api/playtest/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ deckId: deck.id }) });
+    let j = null;
+    try { j = await res.json(); } catch (_) { j = null; }
+    if (!res.ok || !j) { showNotif((j && j.error) || 'Could not check the deck right now', true); return; }
+    if (j.error) { showConfirmModal({ title: 'This deck cannot be playtested yet', body: `<p>${escapeHtml(j.error)}</p>`, okLabel: 'OK', cancelLabel: 'Close' }); return; }
+    if (j.ok) showConfirmModal({ title: 'Ready for Playtest vs AI', body: `<p>The rules engine can play every card in ${escapeHtml(deck.name || 'this deck')}.</p>`, okLabel: 'OK', cancelLabel: 'Close' });
+    else _ptaShowProblems(j.problems);
+  } finally { _ptaBusy = false; }
+}
+
+async function refreshPlaytestCheckEntry(on) {
+  const b = document.getElementById('deckPlaytestCheckBtn');
+  if (b) { b.hidden = !on; b.style.display = on ? '' : 'none'; }
 }
 
 if (typeof document !== 'undefined') {

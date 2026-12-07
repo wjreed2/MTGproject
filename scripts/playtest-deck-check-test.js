@@ -1,0 +1,155 @@
+#!/usr/bin/env node
+'use strict';
+// The Playtest vs AI deck check and opponent gate (lib/playtest/deck-check.js, lib/playtest/decks.js):
+// every card must be one the engine can play; only judged decks sit as opponents. No DB: an in-memory stand-in.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const DC = require('../lib/playtest/deck-check');
+const D = require('../lib/playtest/decks');
+
+let pass = 0, fail = 0;
+const check = (label, ok, info) => { if (ok) { pass++; console.log('  ✓ ' + label); } else { fail++; console.log('  ✗ ' + label + (info !== undefined ? '  — ' + JSON.stringify(info).slice(0, 400) : '')); } };
+const FX = path.join(__dirname, '..', 'engine2', 'sim', 'fixtures');
+const L = f => JSON.parse(fs.readFileSync(path.join(FX, f), 'utf8'));
+const talrand = L('talrand-spellslinger.json'), sythis = L('sythis-enchantress.json'), krenko = L('krenko-goblins.json');
+const sparring = [talrand, sythis, krenko];
+const cmd = talrand.cards.find(c => c.commander), island = talrand.cards.find(c => c.name === 'Island');
+const clean = () => ({ name: 'Clean', commander: cmd.name, cards: [cmd, Object.assign({}, island, { qty: 99 })] });
+
+/** An in-memory db: playtest_deck_checks, decks / deck_cards, and the snapshot's card rows (from the fixtures). */
+function fakeDb(o) {
+  const checks = o.checks || new Map();            // 'acct|deck' → row
+  const rows = new Map();
+  for (const fx of sparring) for (const c of fx.cards) if (c.row) rows.set(c.row.name, Object.assign({}, c.row, { ir_json: c.ir ? JSON.stringify(c.ir) : null, status: 'valid' }));
+  const db = {
+    checks,
+    async query(sql, p) {
+      if (/^SHOW COLUMNS/.test(sql)) return [[{ Field: 'checked_at' }, { Field: 'engine_rev' }, { Field: 'problems' }]];
+      if (/CREATE TABLE/.test(sql)) return [[]];
+      if (/^SELECT list_hash, checked_at/.test(sql)) { const r = checks.get(p[0] + '|' + p[1]); return [r ? [r] : []]; }
+      if (/^INSERT INTO playtest_deck_checks/.test(sql)) {
+        const k = p[0] + '|' + p[1], old = checks.get(k) || {};
+        const same = old.list_hash === p[2];
+        checks.set(k, { account_id: p[0], deck_id: p[1], list_hash: p[2], checked_at: p[3], engine_rev: p[4], problems: p[5], judged_at: same ? old.judged_at : null, swept_at: same ? old.swept_at : null });
+        return [{ affectedRows: 1 }];
+      }
+      if (/SELECT deck_id, list_hash FROM playtest_deck_checks/.test(sql)) return [[...checks.values()].filter(r => r.account_id === p[0] && r.judged_at != null && r.deck_id !== p[1])];
+      if (/SELECT COUNT\(\*\) AS n FROM playtest_deck_checks/.test(sql)) return [[{ n: [...checks.values()].filter(r => r.account_id === p[0] && r.judged_at != null && r.deck_id !== p[1]).length }]];
+      if (/FROM decks WHERE account_id = \? AND id = \?/.test(sql)) { const d = (o.decks || {})[p[1]]; return [d ? [{ id: p[1], name: d.name, format: 'commander', data: JSON.stringify({ name: d.name, format: 'commander', commander: d.commander }), share_token: null, share_link_off: 0 }] : []]; }
+      if (/FROM deck_cards/.test(sql)) { const d = (o.decks || {})[p[1]]; return [d ? d.cards.map(c => ({ card_data: JSON.stringify({ name: c.name, qty: c.qty, isCommander: c.name === d.commander }) })) : []]; }
+      if (/FROM scryfall_oracle_cards/.test(sql)) { const names = [].concat(p[0]); return [names.map(n => rows.get(n)).filter(Boolean)]; }
+      throw new Error('fake db: ' + sql.slice(0, 80));
+    },
+  };
+  return db;
+}
+
+(async () => {
+  console.log('the list hash');
+  {
+    const a = { commander: 'Talrand, Sky Summoner', cards: [{ name: 'Island', qty: 99 }, { name: 'Talrand, Sky Summoner', qty: 1 }] };
+    const b = { commander: 'talrand, sky summoner', cards: [{ name: 'Talrand, Sky Summoner', qty: 1 }, { name: 'island', qty: 98 }, { name: 'Island', qty: 1 }] };
+    check('the same list in another order, case or split hashes the same', DC.listHash(a) === DC.listHash(b));
+    check('a changed count changes it', DC.listHash(a) !== DC.listHash({ commander: a.commander, cards: [{ name: 'Island', qty: 98 }, a.cards[1]] }));
+    check('a changed commander changes it', DC.listHash(a) !== DC.listHash(Object.assign({}, a, { commander: 'Someone Else' })));
+    check('decks.js exports the same hash (for the judging agent)', D.listHash === DC.listHash);
+  }
+
+  console.log('the deck check');
+  {
+    const ok = DC.checkSnapshot(clean(), sparring, { games: 6 });
+    check('a clean deck passes: no problems, the sweep ran', ok.ok && ok.problems.length === 0 && ok.games > 0, ok.problems);
+    const noIr = clean();
+    noIr.cards.push(Object.assign({}, talrand.cards.find(c => c.name === 'Counterspell'), { ir: null, qty: 1 }));
+    const r1 = DC.checkSnapshot(noIr, sparring, { games: 4 });
+    check('a card with no semantics blocks the deck and is named: "no card data yet"', !r1.ok && r1.problems.length === 1 && r1.problems[0].card === 'Counterspell' && r1.problems[0].reasons[0] === 'no card data yet', r1.problems);
+    const unknown = clean();
+    unknown.cards.push({ name: 'Not A Real Card', qty: 1, row: null, ir: null });
+    const r2 = DC.checkSnapshot(unknown, sparring, { games: 4 });
+    check('a card the catalogue does not know blocks too, the same plain reason', !r2.ok && r2.problems.some(p => p.card === 'Not A Real Card' && p.reasons[0] === 'no card data yet'), r2.problems);
+    const oracle = 'Flying\nWhen this creature enters, frobnicate target creature an opponent controls.';
+    const odd = clean();
+    odd.cards.push({ name: 'Test Frobnicator', qty: 1, row: { oracle_id: 'test-frob', name: 'Test Frobnicator', type_line: 'Creature — Test', oracle_text: oracle, mana_cost: '{1}{U}', cmc: 2, power: '1', toughness: '1', keywords_json: '["Flying"]', layout: 'normal' },
+      ir: { faces: [{ face_name: 'Test Frobnicator', types: { super: [], card: ['Creature'], sub: ['Test'] }, mana_cost: '{1}{U}', mana_value: 2, colors: ['U'], pt: { power: '1', toughness: '1' }, costs: { additional: [], alternative: [] }, keywords: [{ name: 'Flying' }],
+        abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true } }, effects: [{ op: 'frobnicate', target: { who: 'any', n_targets: 1, object: { types: ['creature'], controller: 'opp' } }, text: 'frobnicate target creature an opponent controls' }], text: 'When this creature enters, frobnicate target creature an opponent controls.' }], restrictions: [] }] } });
+    const r3 = DC.checkSnapshot(odd, sparring, { games: 4 });
+    const p3 = r3.problems.find(p => p.card === 'Test Frobnicator');
+    check('a card with an effect the engine cannot do blocks the deck, quoting the card\'s own sentence', !r3.ok && p3 && p3.reasons.includes("the engine can't yet do: When this creature enters, frobnicate target creature an opponent controls."), r3.problems);
+    check('…and no internal op name in what the person reads', !JSON.stringify(r3.problems).includes('not modelled') && !/\bop\b|frobnicate not/.test(JSON.stringify(r3.problems)));
+    check('…the engine\'s own record goes to the not-read worklist', r3.raw.some(x => x.name === 'Test Frobnicator' && /frobnicate not modelled/.test(x.reason) && x.oracle_id === 'test-frob'), r3.raw);
+    check('plain reasons: approximations (a token cap) do not block', DC.plainReason('token count capped at 200', '') === null && DC.plainReason('pile choice approximated (kept the better half): x', '') === null);
+    check('plain reasons: a keyword is quoted from its line of the card', DC.plainReason('keyword: sneak', 'Sneak {1}{R}{R} (You may cast this…)\nFlying') === "the engine can't yet do: Sneak {1}{R}{R}");
+  }
+
+  console.log('the cached check');
+  {
+    const db = fakeDb({});
+    const snap = clean();
+    const deck = { id: 'd1', commander: snap.commander, cards: [{ name: cmd.name, qty: 1 }, { name: 'Island', qty: 99 }] };
+    let swept = 0;
+    const sp = async () => { swept++; return sparring; };
+    DC._setRev('rev-a');
+    const a = await DC.checkDeck(db, { accountId: 5, deck, snap, sparring: sp, sweep: { games: 4 } });
+    const b = await DC.checkDeck(db, { accountId: 5, deck, snap, sparring: sp, sweep: { games: 4 } });
+    check('the first start checks the deck; the second uses the stored result', a.ok && !a.cached && b.ok && b.cached && swept === 1, { a, b, swept });
+    const edited = Object.assign({}, deck, { cards: [{ name: cmd.name, qty: 1 }, { name: 'Island', qty: 98 }, { name: 'Counterspell', qty: 1 }] });
+    const c = await DC.checkDeck(db, { accountId: 5, deck: edited, snap, sparring: sp, sweep: { games: 4 } });
+    check('an edited list is checked again', !c.cached && swept === 2);
+    DC._setRev('rev-b');
+    const e = await DC.checkDeck(db, { accountId: 5, deck: edited, snap, sparring: sp, sweep: { games: 4 } });
+    check('a new engine revision is checked again', !e.cached && swept === 3);
+    const blocked = await DC.checkDeck(db, { accountId: 5, deck: { id: 'd2', commander: snap.commander, cards: [] }, snap: (() => { const s = clean(); s.cards.push(Object.assign({}, talrand.cards.find(x => x.name === 'Counterspell'), { ir: null })); return s; })(), sparring: sp, unread: async rows => { blocked.sent = rows; } });
+    const again = await DC.checkDeck(db, { accountId: 5, deck: { id: 'd2', commander: snap.commander, cards: [] }, snap: clean(), sparring: sp });
+    check('a blocked result is stored with its cards, and comes back from the cache the same', !blocked.ok && again.cached && !again.ok && again.problems[0].card === 'Counterspell', again);
+    DC._setRev(null);
+  }
+
+  console.log('the opponent gate');
+  {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pt-gate-'));
+    const house = path.join(tmp, 'house'), fixtures = path.join(tmp, 'fixtures');
+    fs.mkdirSync(house); fs.mkdirSync(fixtures);
+    // two processable decks: one judged, one not (named by their fixture basename in the manifest)
+    const mk = (cmdName, name) => { const s = clean(); s.name = name; s.commander = cmdName; s.cards[0] = Object.assign({}, s.cards[0], { name: cmdName }); return s; };
+    fs.writeFileSync(path.join(fixtures, 'judged-one.json'), JSON.stringify(Object.assign(clean(), { name: 'Judged' })));
+    fs.writeFileSync(path.join(fixtures, 'unjudged-two.json'), JSON.stringify(sythis));
+    const manifest = path.join(tmp, 'judged-decks.json');
+    fs.writeFileSync(manifest, JSON.stringify({ version: 1, decks: { 'judged-one': { swept: '2026-12-07', judged: '2026-12-07', round: 'test' }, 'unjudged-two': { swept: '2026-12-07' } } }));
+    D._setPaths({ houseDir: house, fixtureDir: fixtures, manifest });
+    const db = fakeDb({});
+    const human = { name: 'Me', commander: 'Krenko, Mob Boss', cards: krenko.cards };
+    let unjudged = 0, judged = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const got = await D.chooseOpponents(db, 9, 'mine', human, seed, { count: 3 });
+      for (const g of got) { if (g.commander === sythis.commander) unjudged++; if (g.commander === cmd.name) judged++; }
+    }
+    check('over 60 seeds an un-judged house deck is never picked; the judged one always is', unjudged === 0 && judged === 60, { unjudged, judged });
+    const n = await D.opponentPoolCount(db, 9, 'mine');
+    check('the pool count says how many judged opponents there are', n.total === 1 && n.house === 1 && n.own === 0, n);
+    // the user's own deck: judged for an older list → not picked; judged for this list → picked
+    const ownList = { name: 'Sythis', commander: sythis.commander, cards: sythis.cards.map(c => ({ name: c.name, qty: c.qty || 1 })) };
+    const oldHash = DC.listHash({ commander: ownList.commander, cards: ownList.cards.slice(1) });
+    const checks = new Map([['9|own1', { account_id: 9, deck_id: 'own1', list_hash: oldHash, judged_at: 1, checked_at: null }]]);
+    const db2 = fakeDb({ checks, decks: { own1: ownList } });
+    let picks = (await D.chooseOpponents(db2, 9, 'mine', human, 3, { count: 3 })).map(x => x.commander);
+    check('an own deck edited after it was judged is not picked', !picks.includes(sythis.commander) && picks.length === 1, picks);
+    // judged for this very list, but the engine cannot play one of its cards → still not picked
+    checks.get('9|own1').list_hash = DC.listHash(ownList);
+    picks = (await D.chooseOpponents(db2, 9, 'mine', human, 3, { count: 3, sparring: async () => sparring })).map(x => x.commander);
+    check('an own deck judged for its list but with a card the engine cannot play is not picked either', !picks.includes(sythis.commander), picks);
+    // no judged house deck at all, and an own deck judged for this very list that the engine can play: it is the one
+    fs.writeFileSync(manifest, JSON.stringify({ version: 1, decks: {} }));
+    D._setPaths({ manifest });
+    const cleanList = { name: 'Islands', commander: cmd.name, cards: [{ name: cmd.name, qty: 1 }, { name: 'Island', qty: 99 }] };
+    const db3 = fakeDb({ checks: new Map([['9|own2', { account_id: 9, deck_id: 'own2', list_hash: DC.listHash(cleanList), judged_at: 1, checked_at: null }]]), decks: { own2: cleanList } });
+    picks = await D.chooseOpponents(db3, 9, 'mine', human, 3, { count: 3, sparring: async () => sparring, sweep: { games: 4 } });
+    check('an own deck judged for its current list and playable by the engine is picked (one seat: nothing else is eligible)', picks.length === 1 && picks[0].commander === cmd.name && picks[0].origin === 'own', picks.map(x => [x.commander, x.origin]));
+    check('…with no judged house deck the pool is empty but for it', (await D.opponentPoolCount(db3, 9, 'mine')).total === 1);
+    D._setPaths({ houseDir: path.join(__dirname, '..', 'engine2', 'fixtures', 'decks'), fixtureDir: FX, manifest: path.join(__dirname, '..', 'engine2', 'fixtures', 'judged-decks.json') });
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

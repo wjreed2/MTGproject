@@ -16674,3 +16674,8 @@ body.glass-mode .set-browse-card { background: rgba(255,255,255,0.06); }
 .pta-setup-label { font-size: .78rem; color: var(--text3); }
 .pta-setup-toggle button { min-width: 40px; min-height: 34px; text-align: center; }
 .pta-setup-note { margin: 2px 0 0; font-size: .78rem; color: var(--text3); line-height: 1.5; }
+.pta-problems { display: flex; flex-direction: column; gap: 10px; }
+.pta-problem-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: min(52vh, 460px); overflow-y: auto; }
+.pta-problem { padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg2); }
+.pta-problem-card { font-weight: 600; font-size: .86rem; color: var(--text); }
+.pta-problem-reasons { margin: 4px 0 0; padding-left: 16px; font-size: .78rem; color: var(--text2); line-height: 1.45; }
