@@ -277,6 +277,29 @@ spell it can cast, the commander, the engine's suggested attacks and blocks, "yo
 - Not-read rows stored: about 60 distinct card effects, all engine coverage (replacement effects, clones, set P/T,
   morph and megamorph, bestow, "choose a color", some filters and conditions), on AI and person cards alike.
 
+### After the engine's newer rules (games 31–49)
+
+19 more games, the same way, with pool decks chosen for the new mechanics as the person's deck or the AIs' (Kaust
+disguise, Ranar foretell, Temmet eternalize, Anje madness, Sauron Ring, Marchesa monarch, Sefris venture, Nelly goad,
+Edgar, Tovolar day/night), and five with a stacked test deck of public cards (curses, Holy Day, Take the Bait, Timeless
+Dragon) to reach curses and fogs on purpose. The player now also takes a card's face-down or foretell way every other
+time it is offered, casts from exile through the card's menu, turns face-down creatures face up, uses the graveyard
+actions, and keeps a fog for an opponent's combat.
+
+- Results: 2 wins, 17 losses; 6 to 12 rounds, 8 to 20 minutes. No stalls, crashes, refusals or page errors.
+- Seen working for the person: casting face down (disguise, megamorph) with the private "your face-down spell is …"
+  line, a face-down card turned face up from its menu, foretell (laid face down, the private "Foretold …" line), the
+  colour (Thriving Moor) and creature type (Maskwood Nexus, Cavern of Souls) questions, the Ring-bearer, madness, the
+  curse's player (the two curses lie by that player's life counter), Holy Day cast from the priority strip in an AI's
+  combat. AIs' face-down cards showed as card backs with no name to the person; monarch, the Ring's level and day/night
+  showed in the panel.
+- Fixed from them: an ability that turns a face-down attacking creature face up (Kaust) was offered with no such
+  creature; a curse lay under the commander-damage dials beside the life counter; a "you may" question ended in ".?".
+- Not reached in a browser (covered by `live-play-test`): eternalize/embalm (no such card reached a graveyard), a loop
+  prompt, an engine-driven exert. Once, the suggested blocks against one attacker were not set by the player (the
+  attacker had been turned face up that combat; the adapter maps such a card correctly, tested, and it did not recur).
+- The curse's player is asked as the curse enters, not as it is cast (how the engine models auras that enchant a player).
+
 ## Known gaps
 
 - **Ward** is resolved as it triggers (the trigger is shown going on the stack and resolving), with no priority window
