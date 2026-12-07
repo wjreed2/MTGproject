@@ -109,6 +109,12 @@ the panel). Weightless ops (bookkeeping lines) do not wait.
 
 The person's own ops wait a third as long (×0.35): they did it, they need no time to take it in.
 
+**Runs of one trigger** (Shared Animosity once per attacking goblin, the same creature's trigger for each token): every
+trigger is still its own op, going on and coming off the stack in order, but a repeat of the one just shown (in the same
+step: going on the stack, resolving, or the engine's "X triggers" line) waits `REPEAT_PACE` (0.12) of its pause and is
+not said. When the run ends one line says how many ("You: Shared Animosity trigger ×9 on the stack"), with every card
+it is about ringed.
+
 The panel's **Pause** holds the AI players after their current action; **Step** lets one more visible action through.
 A question waits for the person whatever the pace.
 
@@ -160,12 +166,13 @@ Everything is in the **engine strip** (bottom right, over the wood, never a dial
 | attack | **Attack** in the strip, a defender chip or a planeswalker on the table, then their creatures (on the table, or their chips in the strip) |
 | block | clicks an attacker (on the table, or its chip), then one of their creatures on the table or its chip in the strip. A creature that may not block that attacker is a marked chip whose hover text says why, and picking it says why ("Grizzly Bears can't block Serra Angel (it has flying)") without taking it. A menace attacker with one blocker holds **Block** back with a line saying two are needed. **No blocks** in one click |
 | pass | Space, or **Pass**; **Pass until end of turn** in the strip or the panel |
+| be asked for priority, or not | **Ask me for priority** in the panel (on by default: priority wherever they could act). Off (**Auto-pass**, also in the strip at a priority question), the engine passes for them except at their stops (driver `respond: 'stops'`); they switch it on again when they may want to do something. A spell or ability they start while nothing is asked goes to the engine and is taken at its next window |
 | respond | just acts: casting an instant or activating while an AI spell or ability is on the stack is the response |
 | stop at a step | the panel's **Stops** popover: per step, on their own turn and on the others', all off by default, changeable at any time |
 | fix something by hand | when the engine cannot play a card it asks "engine or by hand"; by hand, they move the cards and turn the dials, then **Done** |
 
 Other questions the person is asked, each with the AI's own answer as the default: the order of their triggers that
-trigger together (when they differ), which legendary permanent to keep under the legend rule, whether their commander
+trigger together (when they differ; identical ones are one choice, "Shared Animosity … (×9)", and go on together), which legendary permanent to keep under the legend rule, whether their commander
 goes to the command zone instead of the graveyard, exile, hand or library, mulligans (London; the first in a
 multiplayer game is free) and which cards go to the bottom, the cleanup discard, "you may" (default: the AI's choice),
 the colour or creature type a permanent names as it enters (a list in the strip; for a type, the types in their deck

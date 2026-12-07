@@ -13,7 +13,7 @@ const assert = require('assert');
 const http = require('http');
 const express = require('express');
 const { TableClient } = require('../lib/playtest/table-client');
-const { TabletopAdapter, activatedAbilities, PACE_BASE_MS, PAUSE } = require('../lib/playtest/tabletop-adapter');
+const { TabletopAdapter, activatedAbilities, PACE_BASE_MS, PAUSE, REPEAT_PACE } = require('../lib/playtest/tabletop-adapter');
 const { seatMap, SessionManager } = require('../lib/playtest/session');
 const { playtestRouter, playtestConfig } = require('../lib/playtest/routes');
 
@@ -538,6 +538,29 @@ setInterval(() => {}, 1000);
     await until(() => (engine.filter(m => m.k === 'state').slice(-1)[0].state.stops.mine || []).includes('upkeep'), 2000);
     check('…and shown back in the state', engine.filter(m => m.k === 'state').slice(-1)[0].state.stops.mine.includes('upkeep'));
 
+    // asking for priority, or not: the strip's toggle
+    check('priority is asked by default (shown in the state)', engine.filter(m => m.k === 'state').slice(-1)[0].state.priority === 'ask');
+    let k3 = sent.length;
+    act(person, { kind: 'priority', on: false });
+    await until(() => sent.length > k3, 2000);
+    check('"ask me for priority" off: settings { respond: "stops" } to the driver', sent.slice(k3).some(e => e.type === 'settings' && e.respond === 'stops'), sent.slice(k3));
+    await until(() => engine.filter(m => m.k === 'state').slice(-1)[0].state.priority === 'auto', 2000);
+    check('…and shown back in the state', engine.filter(m => m.k === 'state').slice(-1)[0].state.priority === 'auto');
+    k3 = sent.length;
+    act(person, { kind: 'intent', intent: { type: 'activate', action: 'act:1:2#0', card: A.ids.get('1:2') } });
+    await until(() => sent.length > k3, 2000);
+    check('…a play with nothing asked goes to the driver (taken at its next window), not refused', sent.slice(k3).some(e => e.type === 'activate' && e.id === 'act:1:2#0'), sent.slice(k3));
+    act(person, { kind: 'priority', on: true });
+    await until(() => sent.slice(k3).some(e => e.type === 'settings' && e.respond === 'able'), 2000);
+    check('…on again: settings { respond: "able" }', sent.slice(k3).some(e => e.type === 'settings' && e.respond === 'able'));
+    ret = null; p = A.ask({ kind: 'priority', reason: 'stack', active: 0, stack: [], legal: [], text: 'Bot 0\'s spell is on the stack. You have priority.', default: { type: 'pass' } }).then(r => { ret = r; });
+    w = await nextWait(engine, 'priority');
+    act(person, { kind: 'priority', on: false });
+    await until(() => ret, 2000);
+    check('…switched off while asked: that question is passed', !!ret && !!(ret.pass || ret.type === 'pass'), ret);
+    act(person, { kind: 'priority', on: true });
+    await sleep(30);
+
     // yes / no, numbers, modes, mulligan
     ret = null; p = A.ask({ kind: 'pay', amount: 2, reason: 'Rhystic Study', source: 0, text: 'Pay {1}?', default: { pay: false } }).then(r => { ret = r; });
     w = await nextWait(engine, 'yesno'); act(person, { kind: 'reply', id: w.id, answer: { yes: true } }); await until(() => ret, 2000);
@@ -621,6 +644,23 @@ setInterval(() => {}, 1000);
     await until(() => done2, 2000);
     check('resume: it goes on', done2);
     A.o.paceScale = 0;
+
+    // one trigger again and again (Shared Animosity per attacker): every op, but quick, and one line for the run
+    await A.emit({ type: 'step', seat: 0, step: 'attackers', round: 1, text: 'attackers', weight: 0.2 });
+    const trig = { type: 'trigger', seat: 0, card: { key: '0:300', name: 'Shared Animosity' }, targets: [], text: 'Bot 0: Shared Animosity trigger goes on the stack', weight: 1 };
+    const s0 = says(room).length;
+    for (let i = 0; i < 6; i++) await A.emit(Object.assign({}, trig));
+    await sleep(30);
+    check('a run of one trigger: only its first is said while it runs', says(room).length - s0 === 1, says(room).slice(s0).map(x => x.text));
+    A.o.paceScale = 1;
+    check('…its repeats wait a fraction of the usual pause', REPEAT_PACE < 0.2 && A.pauseMs(trig) > 0);
+    A.o.paceScale = 0;
+    await A.emit({ type: 'resolve', seat: 0, item: 'trigger', card: trig.card, text: 'Shared Animosity trigger resolves', weight: 0.5 });
+    await sleep(30);
+    const sum = says(room).slice(s0).map(x => x.text);
+    check('…and when it ends, one line says how many', sum.length === 2 && /Shared Animosity trigger ×6 on the stack/.test(sum[1]), sum);
+    await A.emit({ type: 'step', seat: 0, step: 'blockers', round: 1, text: 'blockers', weight: 0.2 });
+    check('a new step starts afresh: the same trigger is not a repeat', A.repeatOf(trig) === false);
   }
 
   console.log('adapter: what counts as a mana source');
