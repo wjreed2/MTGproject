@@ -822,9 +822,10 @@ for (const toCommand of [true, false]) {
 // its status, the person's own infinite loop.
 {
   const hidden = made({ name: 'Test Hidden', types: ['creature'], cost: '{4}{G}{G}', pt: [5, 5], keywords: [{ name: 'Morph', param: '{1}{G}' }], text: 'Morph {1}{G}' });
+  const seer = made({ name: 'Test Seer', types: ['creature'], cost: '{2}{G}', pt: [2, 2], abilities: [{ kind: 'activated', cost: { tap: true }, effects: [{ op: 'transform_flip', target: { who: 'any', object: { types: ['creature'], controller: 'you' }, n_targets: 1 }, text: 'Turn target face-down attacking creature you control face up.' }], text: '{T}: Turn target face-down attacking creature you control face up.' }] });
   let legal1 = null, legal2 = null, legal3 = null;
-  const { T, A } = scenario(deckOf([hidden], 'Forest'), deckOf([], 'Island'),
-    { 0: { battlefield: ['Forest', 'Forest', 'Forest', 'Forest', 'Forest'], hand: ['Test Hidden'] }, 1: {} },
+  const { T, A } = scenario(deckOf([hidden, seer], 'Forest'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Test Seer'], hand: ['Test Hidden'] }, 1: {} },
     { turn(ctx) {
         if (ctx.kind !== 'turn' || ctx.phase !== 'main1') return null;
         if (ctx.round === 1 && !legal1) { legal1 = ctx.legal; const a = ctx.legal.find(x => x.mode === 'facedown'); return a ? { type: 'cast', id: a.id } : null; }
@@ -833,6 +834,7 @@ for (const toCommand of [true, false]) {
         return null;
       } }, { maxTurns: 3 });
   const fd = (legal1 || []).find(x => x.mode === 'facedown');
+  check('an ability that turns a face-down attacking creature face up is not offered with no such creature (Kaust)', !(legal1 || []).some(x => /Test Seer/.test(x.label)) && !(legal3 || []).some(x => /Test Seer/.test(x.label)), (legal1 || []).map(x => x.label));
   check('morph: "Cast X face down (morph)" for {3} is a legal action beside the ordinary cast', !!fd && fd.label === 'Cast Test Hidden face down (morph)' && fd.cost === '{3}' && fd.speed === 'sorcery', (legal1 || []).map(x => x.label + '|' + x.cost));
   const pub = A.ops.filter(op => !op.private), priv = A.ops.filter(op => op.private);
   const castOp = pub.find(op => op.type === 'cast' && op.card && op.card.faceDown);

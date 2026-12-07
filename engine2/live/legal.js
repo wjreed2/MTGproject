@@ -166,6 +166,33 @@ function freeConditionMet(g, obj, alt) {
   return quietly(g, () => { try { return F.condition(g, alt.condition, { src: obj }) === true; } catch (_) { return false; } });
 }
 
+/**
+ * The reason an activated ability can't be activated now for want of a legal target, or null: "turn target face-down
+ * (attacking) creature face up" needs one (Kaust), and an ability whose single permanent target (destroy, tap, pump, …)
+ * matches nothing on any battlefield.
+ */
+function abilityNoTarget(g, obj, rec) {
+  const text = String((rec.a && rec.a.text) || '');
+  const fd = /\btarget face-down (attacking )?creature( you control)?\b/i.exec(text);
+  if (fd) {
+    const pool = fd[2] ? g.bf : g.bf.concat(g.foreignBf ? g.foreignBf() : []);
+    if (!pool.some(o => o.faceDown && (!fd[1] || o.attacking))) return `${obj.def.name}: there is no face-down ${fd[1] ? 'attacking ' : ''}creature to target`;
+    return null;
+  }
+  if (!g.table) return null;
+  for (const e of (rec.a && rec.a.effects) || []) {
+    if (!TARGET_OPS.has(e.op) || !e.target || e.target.up_to) continue;
+    const f = e.target.object, t = String(e.text || '');
+    if (!f || f.all || f.or_self || (f.zone && f.zone !== 'battlefield') || (e.zone_from && e.zone_from !== 'battlefield')) continue;
+    if (!/\btarget\b/i.test(t) || /\bup to\b|\bany (number|target)\b|\bor player\b|\bplayer or\b/i.test(t)) continue;
+    const theirs = f.controller === 'opp' || /\b(an opponent controls|you don'?t control)\b/i.test(t), mine = f.controller === 'you';
+    const pool = theirs ? g.foreignBf() : mine ? g.bf : g.bf.concat(g.foreignBf());
+    const any = Object.assign({}, f, { controller: null });
+    if (!pool.some(o => targetable(g, o) && quietly(g, () => { try { return F.matches(g, any, o, obj); } catch (_) { return true; } }))) return `${obj.def.name}: there is no legal target for its ability (${t.replace(/\.$/, '').slice(0, 60)})`;
+  }
+  return null;
+}
+
 /** Lands the person could play now: [{ obj, back }]. */
 function landCandidates(g) {
   if (!sorceryTiming(g) || g.you.landsPlayed >= g.landPlays()) return [];
@@ -237,6 +264,7 @@ function legalActions(g, opts) {
       if (slow && !sorcery) continue;
       const info = quietly(g, () => { try { return g.activatable(obj, rec); } catch (_) { return null; } });
       if (!info) continue;
+      if (abilityNoTarget(g, obj, rec)) continue;
       out.push({ id: 'act:' + abilityId(obj, rec), type: 'activate', card: card(obj), ability: abilityId(obj, rec), label: `${obj.def.name}: ${text.slice(0, 80)}`, cost: costText(info.cost), speed: slow ? 'sorcery' : 'instant',
         x: info.x ? { min: 1, max: info.x } : undefined, _: { kind: 'ability', obj, rec, info } });
     }
@@ -359,6 +387,8 @@ function whyNotAbility(g, obj, rec) {
   if (SORCERY_ABILITY.test(String(a.text || '')) && !sorceryTiming(g)) return `${name}'s ability is sorcery-speed: only in your own main phase with an empty stack`;
   if (c.untap_symbol || (c.other && !MODELLED_OTHER.test(String(c.other).trim()))) return `Engine can't play ${name}'s ability (its cost "${c.other || '{Q}'}" is not modelled) — do it by hand`;
   if (c.tap && obj.tapped) return `${name} is tapped`;
+  const nt = abilityNoTarget(g, obj, rec);
+  if (nt) return nt;
   if (c.tap && obj.def.isCreature && obj.sick && !g.hasKw(obj, 'haste')) return `${name} has summoning sickness ({T} abilities wait a turn)`;
   if (c.remove_counter && !((obj.counters || {})[c.remove_counter] > 0)) return `${name} has no ${c.remove_counter} counter to remove`;
   if (c.life && g.you.life <= c.life) return `${name}'s ability costs ${c.life} life`;
