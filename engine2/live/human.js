@@ -41,6 +41,8 @@ class HumanGame extends Game {
   }
   /** The engine's "not modelled" notes: collected while the legal-action list is computed, an op line otherwise. */
   skip(name, reason) {
+    // (the live driver casts emerge and warp itself: legal.js / driver.js; the person's copy is not a gap)
+    if (/^keyword: (emerge|warp)$/i.test(String(reason || ''))) return;
     super.skip(name, reason);
     if (this.quiet || !this.live) return;
     this.live.engineGap(name, reason);
@@ -52,7 +54,12 @@ class HumanGame extends Game {
     try { return super.cast(obj, info, opts); } finally { this.liveSrc = was; }
   }
   /** Which card is asking (for prompt text): set as a trigger or ability is put on the stack and as it resolves. */
-  _triggerCtx(q) { this.liveSrc = q.src; return super._triggerCtx(q); }
+  _triggerCtx(q) {
+    this.liveSrc = q.src;
+    const x = exertGate(this, q);
+    return x === false ? null : super._triggerCtx(x || q);
+  }
+  _resolveTrigger(q, ctx) { const x = exertGate(this, q); return x === false ? undefined : super._resolveTrigger(x || q, ctx); }
   _ability(src, label, effs, ctx) { const was = this.liveSrc; this.liveSrc = src; try { return super._ability(src, label, effs, ctx); } finally { this.liveSrc = was; } }
   /**
    * A second legendary permanent of the same name may be cast (the legend rule then lets the person keep one); the
@@ -178,6 +185,22 @@ class HumanGame extends Game {
 }
 
 /**
+ * An attack trigger that is the "when you do" of "you may exert this creature as it attacks": it happens only when the
+ * person exerted that creature in this combat (driver exertStep). Returns false (it does not trigger), a copy of the
+ * trigger without its "you may exert …" / "if it hasn't been exerted" condition (that was settled as it attacked), or
+ * null for any other trigger.
+ */
+function exertGate(g, q) {
+  const rec = q && q.rec, src = q && q.src, tr = rec && rec.a && rec.a.trigger;
+  if (!tr || tr.event !== 'attack' || !src || !src.def) return null;
+  const text = String(rec.a.text || ''), cond = String((tr.condition && tr.condition.text) || '');
+  const own = /\bexert\b/i.test(text + ' ' + cond) || (/^when you do\b/i.test(text.trim()) && /\byou may exert (?:this creature|it) as it attacks\b/i.test(src.def.text || ''));
+  if (!own) return null;
+  if (src.exertNow !== g.turnKey + ':' + (g.combat ? g.combat.index : 0)) return false;
+  return Object.assign({}, q, { rec: Object.assign({}, rec, { a: Object.assign({}, rec.a, { trigger: Object.assign({}, tr, { condition: null }) }) }) });
+}
+
+/**
  * The person's pilot. Every method is a prompt (default: the AI pilot's pick), a rule-forced outcome,
  * or the person's own intent (see the driver: mainPhase, respond, attackers, blocks, ninjutsu).
  */
@@ -239,6 +262,15 @@ function makeHumanPilot(D) {
       if (all.length === 1 && n >= 1) return all.slice();
       const src = g.liveSrc || null;
       return D.choose({ what: 'targets', purpose: op, text: `${src ? src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a target' : 'up to ' + n + ' targets'} ${purposeWord(op)}`, cands: all, min: 1, max: n, dflt: ai.chooseEnemyTargets(g, cands, n, op), source: src });
+    },
+    /** Venture into the dungeon: the person chooses the dungeon and the room at each fork (dungeons.js). */
+    venture(g, which, ctx) { return require('./dungeons').ventureLive(g, which, ctx, D); },
+    /** "Goad target creature": which (the AI's pick is the default; "you may" / "up to" allows none). */
+    chooseGoad(g, cands, n, dflt, info) {
+      const src = (info && info.src) || g.liveSrc || null;
+      const min = info && info.may ? 0 : Math.min(1, n);
+      if (min && cands.length <= n) return cands.slice(0, n);
+      return D.choose({ what: 'targets', purpose: 'goad', text: `${src ? src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a creature' : 'up to ' + n + ' creatures'} to goad (it attacks each combat, and someone other than you if able)`, cands, min, max: n, dflt, source: src });
     },
     chooseUntap(g, cands, n) {
       if (!cands.length || n <= 0) return [];

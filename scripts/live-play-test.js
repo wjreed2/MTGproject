@@ -935,6 +935,197 @@ for (const toCommand of [true, false]) {
   check('a fog is offered in the priority strip once attackers are declared, and cast there prevents the combat damage', !!offered && !early.some(op => op.type === 'life' && op.seat === 0) && early.some(op => op.type === 'say' && /combat damage is prevented/.test(op.text)) && at(T, 0, 'Test Fog') === 'graveyard', { offered: offered && offered.legal.map(x => x.label), life: T.games[0].you.life });
   check('…the creatures it shields show it (status "damage prevented") for the turn', A.ops.some(op => op.type === 'status' && op.card.name === 'Test Ogre' && op.status.includes('damage prevented')), A.ops.filter(op => op.type === 'status').map(op => op.text));
 }
+// Alternative costs the sim does not cast itself, offered to the person as cast modes of their own; and the
+// choices the person makes as things resolve (exert, goad, venture).
+{
+  // Emerge: the person chooses the creature to sacrifice; the cost is reduced by its mana value.
+  const fiend = made({ name: 'Test Fiend', types: ['creature'], cost: '{5}{U}{U}', pt: [5, 6], text: 'Emerge {5}{U}{U}' });
+  fiend.ir.faces[0].costs.alternative = [{ name: 'emerge', cost: '{5}{U}{U}', text: 'Emerge {5}{U}{U}', zone_cast_from: 'hand' }];
+  let legal = null, ask = null;
+  const { T } = scenario(deckOf([fiend, 'bear', 'brute'], 'Island'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Island', 'Island', 'Island', 'Island', 'Island', 'Test Bear', 'Test Brute'], hand: ['Test Fiend'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.phase === 'main1' && ctx.round === 1 && !A.r) { A.r = 1; legal = ctx.legal; return { type: 'cast', card: { name: 'Test Fiend' }, mode: 'emerge' }; } return null; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'sacrifice' && p.purpose === 'emerge') { ask = p; return { choose: [p.options.find(o => o.name === 'Test Brute').key] }; } return null; } }, { maxTurns: 1 });
+  const g = T.games[0], islands = g.bf.filter(o => o.def.name === 'Island');
+  check('emerge is a cast mode of its own when a creature could be sacrificed', (legal || []).some(x => x.card.name === 'Test Fiend' && x.mode === 'emerge' && /emerge/.test(x.label)), (legal || []).filter(x => x.card.name === 'Test Fiend'));
+  check('…the person picks the creature to sacrifice (both creatures offered)', !!ask && ask.options.length === 2, ask && ask.options.map(o => o.name));
+  check('…the chosen creature is sacrificed, the other stays, and the cost is reduced by its mana value ({2}{U}{U}: one Island left untapped)',
+    at(T, 0, 'Test Fiend') === 'battlefield' && at(T, 0, 'Test Brute') === 'graveyard' && at(T, 0, 'Test Bear') === 'battlefield' && islands.filter(o => !o.tapped).length === 1, { fiend: at(T, 0, 'Test Fiend'), brute: at(T, 0, 'Test Brute'), untapped: islands.filter(o => !o.tapped).length });
+}
+{
+  // Warp: cast for the warp cost; exiled at the next end step; castable from exile on a later turn, not the same one.
+  const warper = made({ name: 'Test Warper', types: ['creature'], cost: '{3}{R}', pt: [3, 3], text: 'Warp {R}' });
+  warper.ir.faces[0].costs.alternative = [{ name: 'other', cost: '{R}', text: 'Warp {R}', zone_cast_from: 'hand' }];
+  const seen = {};
+  let TT = null;
+  const { T } = scenario(deckOf([warper], 'Mountain'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain', 'Mountain'], hand: ['Test Warper'] }, 1: {}, after: t => { TT = t; } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn') return null;
+        const fromExile = ctx.legal.find(x => x.card.name === 'Test Warper' && x.mode === 'exile');
+        if (ctx.round === 1 && ctx.phase === 'main1' && !A.r) { A.r = 1; seen.warp = ctx.legal.find(x => x.card.name === 'Test Warper' && x.mode === 'warp'); return seen.warp ? { type: 'cast', id: seen.warp.id } : null; }
+        if (ctx.round === 1 && ctx.phase === 'main2') { seen.sameTurn = !!fromExile; seen.zone1 = at(TT, 0, 'Test Warper'); }
+        if (ctx.round === 2 && ctx.phase === 'main1' && !A.r2) { A.r2 = 1; seen.zone2 = at(TT, 0, 'Test Warper'); seen.later = !!fromExile; return fromExile ? { type: 'cast', id: fromExile.id } : null; }
+        return null; } }, { maxTurns: 2 });
+  check('warp is offered as a cast mode from hand, and cast for it the creature enters', !!seen.warp && /warp/.test(seen.warp.label) && seen.zone1 === 'battlefield', seen);
+  check('…the warped card is exiled at the end step, and cannot be cast from exile that same turn', seen.sameTurn === false && seen.zone2 === 'exile', seen);
+  check('…on a later turn it is castable from exile, for its mana cost', seen.later === true && at(T, 0, 'Test Warper') === 'battlefield' && T.games[0].bf.filter(o => o.def.name === 'Mountain' && o.tapped).length === 4, { seen, at: at(T, 0, 'Test Warper') });
+}
+{
+  // Exert as it attacks: asked per creature; yes applies the "when you do" and it does not untap next untap step.
+  const champ = () => made({ name: 'Test Champion', types: ['creature'], cost: '{2}{R}', pt: [3, 3], abilities: [{ kind: 'triggered', trigger: { event: 'attack', subject: { or_self: true }, controller_scope: 'you', condition: { text: 'You may exert this creature as it attacks' } },
+    effects: [{ op: 'pump', pump: { p: 2, t: 0 }, duration: 'eot' }], text: 'You may exert this creature as it attacks. When you do, it gets +2/+0 until end of turn.' }] });
+  const run = exert => {
+    let asked = null, tappedNext = null, TT = null;
+    const { T } = scenario(deckOf([champ()], 'Mountain'), deckOf([], 'Island'),
+      { 0: { battlefield: ['Test Champion'] }, 1: {}, after: t => { TT = t; } },
+      { turn(ctx) { if (ctx.kind === 'turn' && ctx.round === 2 && ctx.phase === 'main1' && tappedNext == null) tappedNext = !!TT.games[0].bf.find(o => o.def.name === 'Test Champion').tapped; return null; },
+        ask(p, A) {
+          if (p.kind === 'attackers' && !A.att) { A.att = 1; return { attacks: [{ card: p.attackers[0].key, target: 'player:1' }] }; }
+          if (p.kind === 'attackers') return { attacks: [] };
+          if (p.kind === 'yesno' && p.what === 'exert') { asked = p; return { yes: exert }; }
+          return null; } }, { maxTurns: 2 });
+    return { asked: asked && asked.text, tappedNext, life: T.games[1].you.life };
+  };
+  const y = run(true), n = run(false);
+  check('exert: the person is asked as the creature attacks; the prompt says what exerting does', !!y.asked && /Exert Test Champion/.test(y.asked) && /\+2\/\+0/.test(y.asked), y.asked);
+  check('…exerted: the "when you do" applies (5 damage) and it stays tapped through the next untap step', y.life === 35 && y.tappedNext === true, y);
+  check('…not exerted: no bonus (3 damage) and it untaps as normal', !!n.asked && n.life === 37 && n.tappedNext === false, n);
+}
+{
+  // Goad target creature: the person picks (the AI would have picked the biggest).
+  const goader = made({ name: 'Test Goader', types: ['creature'], cost: '{1}{R}', pt: [2, 2], abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you' },
+    effects: [{ op: 'grant_keyword', keyword: 'Goad', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 } }], text: 'When this creature enters, goad target creature.' }] });
+  let ask = null;
+  const { T } = scenario(deckOf([goader], 'Mountain'), deckOf(['ogre', 'bear'], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Mountain'], hand: ['Test Goader'] }, 1: { battlefield: ['Test Ogre', 'Test Bear'] } },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.phase === 'main1' && ctx.round === 1 && !A.r) { A.r = 1; return { type: 'cast', card: { name: 'Test Goader' } }; } return null; },
+      ask(p) { if (p.kind === 'choose' && p.purpose === 'goad') { ask = p; return { choose: [p.options.find(o => o.name === 'Test Bear').key] }; } return null; } }, { maxTurns: 1 });
+  const bf1 = T.games[1].bf, bear = bf1.find(o => o.def.name === 'Test Bear'), ogre = bf1.find(o => o.def.name === 'Test Ogre');
+  check('goad: the person chooses which creature is goaded (offered both; the AI default was the Ogre)', !!ask && ask.options.length === 2 && (ask.default.choose || [])[0] === ask.options.find(o => o.name === 'Test Ogre').key, ask && { o: ask.options.map(o => o.name), d: ask.default });
+  check('…the chosen creature is goaded, the other is not', !!bear && !!bear.goad && !!ogre && !ogre.goad, { bear: bear && bear.goad, ogre: ogre && ogre.goad });
+}
+{
+  // "If <condition>, you may pay {G} rather than pay this spell's mana cost" (the Traps): offered only when the condition holds.
+  const trap = made({ name: 'Test Trap', types: ['instant'], cost: '{3}{G}{G}', abilities: [{ kind: 'static', effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 5 }, target: { who: 'you' }, text: 'You gain 5 life.' }], text: 'You gain 5 life.' }] });
+  trap.ir.faces[0].costs.alternative = [{ name: 'free_condition', cost: '{G}', text: "If it's not your turn, you may pay {G} rather than pay this spell's mana cost.", condition: { text: "If it's not your turn" } }];
+  let mine = null, theirs = null;
+  const { T } = scenario(deckOf([trap], 'Forest'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Forest'], hand: ['Test Trap'] }, 1: {} },
+    { turn(ctx) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !mine) mine = ctx.legal.filter(x => x.card.name === 'Test Trap'); return null; },
+      ask(p) { if (p.kind === 'priority' && p.active === 1 && !theirs) { theirs = (p.legal || []).filter(x => x.card.name === 'Test Trap'); const a = theirs.find(x => x.mode === 'alt'); return a ? { type: 'cast', id: a.id } : null; } return null; } }, { maxTurns: 2 });
+  check('a conditional alternative cost is not offered while its condition is false (on your own turn)', Array.isArray(mine) && !mine.some(x => x.mode === 'alt'), mine);
+  check('…offered when it holds (an opponent\'s turn), labelled with the condition, and cast for {G}', (theirs || []).some(x => x.mode === 'alt' && /not your turn/.test(x.label)) && at(T, 0, 'Test Trap') === 'graveyard' && T.games[0].you.life === 45, { theirs, life: T.games[0].you.life });
+}
+{
+  // Venture: the person chooses the dungeon, then the room at each fork.
+  const delver = made({ name: 'Test Delver', types: ['creature'], cost: '{1}', pt: [1, 1], qty: 2, abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you' },
+    effects: [{ op: 'put_counter', n: { kind: 'fixed', value: 1 }, counter_kind: 'dungeon', target: { who: 'you' }, text: 'venture into the dungeon' }], text: 'When this creature enters, venture into the dungeon.' }] });
+  const asks = [];
+  const { T } = scenario(deckOf([delver], 'Mountain'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Mountain'], hand: ['Test Delver', 'Test Delver'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.phase === 'main1' && ctx.round === 1 && (A.r || 0) < 2) { A.r = (A.r || 0) + 1; return { type: 'cast', card: { name: 'Test Delver' } }; } return null; },
+      ask(p) {
+        if (p.kind === 'modes' && p.what === 'dungeon') { asks.push(p); return { modes: [p.options.findIndex(o => /^Lost Mine/.test(o.text))] }; }
+        if (p.kind === 'modes' && p.what === 'room') { asks.push(p); return { modes: [p.options.findIndex(o => /^Goblin Lair/.test(o.text))] }; }
+        return null; } }, { maxTurns: 1 });
+  const g = T.games[0];
+  check('venture: the person is asked which dungeon to enter (three choices)', !!asks[0] && asks[0].what === 'dungeon' && asks[0].options.length === 3, asks.map(a => a.what));
+  check('…and which room at a fork; the chosen room\'s ability resolves (Goblin Lair: a Goblin token)', !!asks[1] && asks[1].what === 'room' && asks[1].options.length === 2 && !!g.dungeon && g.dungeon.name === 'Lost Mine of Phandelver' && g.dungeon.room === 1 && g.bf.some(o => o.isToken && /Goblin/.test(o.def.name)), { d: g.dungeon, toks: g.bf.filter(o => o.isToken).map(o => o.def.name) });
+}
+{
+  // A cost paid instead of the mana cost (the Flares, Force of Will): offered only when it can be paid, and paid.
+  const gain = n => [{ kind: 'static', effects: [{ op: 'gain_life', n: { kind: 'fixed', value: n }, target: { who: 'you' }, text: `You gain ${n} life.` }], text: `You gain ${n} life.` }];
+  const flare = made({ name: 'Test Flare', types: ['sorcery'], cost: '{1}{U}{U}', colors: ['U'], abilities: gain(3) });
+  flare.ir.faces[0].costs.alternative = [{ cost: null, name: 'free_condition', text: "sacrifice a nontoken blue creature rather than pay this spell's mana cost", condition: { text: "You may sacrifice a nontoken blue creature rather than pay this spell's mana cost." } }];
+  const drake = made({ name: 'Test Drake', types: ['creature'], cost: '{1}{U}', colors: ['U'], pt: [2, 2] });
+  const runFlare = bf => {
+    let legal = null;
+    const { T } = scenario(deckOf([flare, drake, 'brute'], 'Island'), deckOf([], 'Island'),
+      { 0: { battlefield: bf, hand: ['Test Flare'] }, 1: {} },
+      { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.phase === 'main1' && ctx.round === 1 && !A.r) { A.r = 1; legal = ctx.legal.filter(x => x.card.name === 'Test Flare'); const s = legal.find(x => x.mode === 'subst'); return s ? { type: 'cast', id: s.id } : null; } return null; } }, { maxTurns: 1 });
+    return { legal, T };
+  };
+  const no = runFlare(['Island', 'Island', 'Test Brute']);
+  check('Flare-style "sacrifice a nontoken blue creature rather than pay": not offered (nor as a free cast) without such a creature', Array.isArray(no.legal) && !no.legal.some(x => x.mode === 'subst' || x.mode === 'free'), no.legal);
+  const yes = runFlare(['Island', 'Test Drake', 'Test Brute']);
+  check('…offered with one, labelled with the cost; cast, the blue creature is sacrificed (the red one stays), no mana spent',
+    (yes.legal || []).some(x => x.mode === 'subst' && /sacrifice a nontoken blue creature instead/.test(x.label)) && at(yes.T, 0, 'Test Drake') === 'graveyard' && at(yes.T, 0, 'Test Brute') === 'battlefield' && yes.T.games[0].you.life === 43 && !yes.T.games[0].bf.some(o => o.def.name === 'Island' && o.tapped),
+    { legal: yes.legal, drake: at(yes.T, 0, 'Test Drake'), life: yes.T.games[0].you.life });
+}
+{
+  // Force of Will: pay 1 life and exile a blue card from hand; the person picks which card.
+  const will = made({ name: 'Test Will', types: ['instant'], cost: '{3}{U}{U}', colors: ['U'], abilities: [{ kind: 'static', effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 2 }, target: { who: 'you' }, text: 'You gain 2 life.' }], text: 'You gain 2 life.' }] });
+  will.ir.faces[0].costs.alternative = [{ cost: null, name: 'other', text: "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.", condition: null }];
+  const blueA = made({ name: 'Test Blue A', types: ['sorcery'], cost: '{U}', colors: ['U'] }), blueB = made({ name: 'Test Blue B', types: ['sorcery'], cost: '{2}{U}', colors: ['U'] });
+  let ask = null, legal = null;
+  const { T } = scenario(deckOf([will, blueA, blueB], 'Island'), deckOf([], 'Island'),
+    { 0: { battlefield: [], hand: ['Test Will', 'Test Blue A', 'Test Blue B'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.phase === 'main1' && ctx.round === 1 && !A.r) { A.r = 1; legal = ctx.legal.filter(x => x.card.name === 'Test Will'); const s = legal.find(x => x.mode === 'subst'); return s ? { type: 'cast', id: s.id } : null; } return null; },
+      ask(p) { if (p.kind === 'choose' && p.purpose === 'alternative_cost') { ask = p; return { choose: [p.options.find(o => o.name === 'Test Blue B').key] }; } return null; } }, { maxTurns: 1 });
+  check('Force of Will-style: offered with no lands; the person picks the blue card to exile (privately)', !!ask && ask.what === 'exile' && ask.private === true && ask.options.length === 2 && (legal || []).some(x => x.mode === 'subst'), ask && { what: ask.what, o: ask.options.map(o => o.name) });
+  check('…the picked card is exiled, the other stays, and 1 life is paid (40 - 1 + 2)', at(T, 0, 'Test Blue B') === 'exile' && at(T, 0, 'Test Blue A') === 'hand' && T.games[0].you.life === 41, { b: at(T, 0, 'Test Blue B'), a: at(T, 0, 'Test Blue A'), life: T.games[0].you.life });
+}
+{
+  // A substitute cost the engine does not read ("discard an Island card and another card") is never offered, never free.
+  const foil = made({ name: 'Test Foil', types: ['instant'], cost: '{2}{U}{U}', colors: ['U'], abilities: [{ kind: 'static', effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'You gain 1 life.' }] });
+  foil.ir.faces[0].costs.alternative = [{ cost: null, name: 'free_condition', text: "You may discard an Island card and another card rather than pay this spell's mana cost.", condition: null }];
+  let legal = null;
+  scenario(deckOf([foil], 'Island'), deckOf([], 'Island'),
+    { 0: { battlefield: [], hand: ['Test Foil', 'Island', 'Island'] }, 1: {} },
+    { turn(ctx) { if (ctx.kind === 'turn' && ctx.phase === 'main1' && ctx.round === 1 && !legal) legal = ctx.legal.filter(x => x.card.name === 'Test Foil'); return null; } }, { maxTurns: 1 });
+  check('an alternative cost that is not read is not offered at all (no free cast on a guess)', Array.isArray(legal) && legal.length === 0, legal);
+}
+{
+  // The same, in the structured form (IR p15: substitute_cost with pay[]), which is read in preference to the text.
+  const gain = n => [{ kind: 'static', effects: [{ op: 'gain_life', n: { kind: 'fixed', value: n }, target: { who: 'you' }, text: `You gain ${n} life.` }], text: `You gain ${n} life.` }];
+  const flare = made({ name: 'Test Flare P15', types: ['sorcery'], cost: '{1}{U}{U}', colors: ['U'], abilities: gain(3) });
+  flare.ir.faces[0].costs.alternative = [{ name: 'substitute_cost', pay: [{ kind: 'sacrifice', n: 1, what: { types: ['creature'], colors: ['U'], token: false, controller: 'you' } }], text: "You may sacrifice a nontoken blue creature rather than pay this spell's mana cost." }];
+  const will = made({ name: 'Test Will P15', types: ['instant'], cost: '{3}{U}{U}', colors: ['U'], abilities: gain(2) });
+  will.ir.faces[0].costs.alternative = [{ name: 'substitute_cost', pay: [{ kind: 'pay_life', n: 1 }, { kind: 'exile_from_hand', n: 1, what: { colors: ['U'], other: true, zone: 'hand', controller: 'you' } }], text: "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost." }];
+  const odd = made({ name: 'Test Odd P15', types: ['instant'], cost: '{2}{G}', colors: ['G'], abilities: gain(1) });
+  odd.ir.faces[0].costs.alternative = [{ name: 'substitute_cost', pay: [{ kind: 'other', n: 3, text: 'have an opponent gain 3 life' }], text: "rather than pay this spell's mana cost, you may have an opponent gain 3 life" }];
+  const bare = made({ name: 'Test Bare P15', types: ['instant'], cost: '{2}{U}', colors: ['U'], abilities: gain(1) });
+  bare.ir.faces[0].costs.alternative = [{ name: 'substitute_cost', pay: [], cost: null, text: "You may cast this spell for nothing." }];
+  const drake = made({ name: 'Test Drake P15', types: ['creature'], cost: '{1}{U}', colors: ['U'], pt: [2, 2] });
+  const blue = made({ name: 'Test Blue P15', types: ['sorcery'], cost: '{U}', colors: ['U'] });
+  const run = (bf, hand) => {
+    let legal = null;
+    const { T } = scenario(deckOf([flare, will, odd, bare, drake, blue, 'brute'], 'Island'), deckOf([], 'Island'),
+      { 0: { battlefield: bf, hand }, 1: {} },
+      { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.phase === 'main1' && ctx.round === 1 && !A.r) { A.r = 1; legal = ctx.legal.filter(x => /P15/.test(x.card.name)); const s = legal.find(x => x.mode === 'subst' && /Flare/.test(x.card.name)) || legal.find(x => x.mode === 'subst'); return s ? { type: 'cast', id: s.id } : null; } return null; } }, { maxTurns: 1 });
+    return { legal, T };
+  };
+  const a = run(['Test Brute'], ['Test Flare P15', 'Test Odd P15', 'Test Bare P15']);
+  check('p15 form: a Flare is not offered without a nontoken blue creature; an unread payment ("have an opponent gain 3 life") and an empty pay[] with no cost or condition are never offered',
+    Array.isArray(a.legal) && a.legal.length === 0, a.legal);
+  const b = run(['Test Drake P15', 'Test Brute'], ['Test Flare P15']);
+  check('p15 form: with a nontoken blue creature the Flare is offered, and casting it sacrifices that creature', (b.legal || []).some(x => x.mode === 'subst') && at(b.T, 0, 'Test Drake P15') === 'graveyard' && b.T.games[0].you.life === 43, { legal: b.legal, life: b.T.games[0].you.life });
+  const c = run([], ['Test Will P15', 'Test Blue P15']);
+  check('p15 form: Force of Will exiles the blue card (the only one: not asked) and pays 1 life', (c.legal || []).some(x => x.mode === 'subst' && /exile a blue card/.test(x.label)) && at(c.T, 0, 'Test Blue P15') === 'exile' && c.T.games[0].you.life === 41, { legal: c.legal, life: c.T.games[0].you.life });
+}
+{
+  // The vocab v7 form ({ op: 'venture' }) asks the same.
+  const v7 = made({ name: 'Test Delver V7', types: ['creature'], cost: '{1}', pt: [1, 1], abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you' },
+    effects: [{ op: 'venture', target: { who: 'you' } }], text: 'When this creature enters, venture into the dungeon.' }] });
+  let asked = null;
+  const { T } = scenario(deckOf([v7], 'Mountain'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Mountain'], hand: ['Test Delver V7'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.phase === 'main1' && ctx.round === 1 && !A.r) { A.r = 1; return { type: 'cast', card: { name: 'Test Delver V7' } }; } return null; },
+      ask(p) { if (p.kind === 'modes' && p.what === 'dungeon') { asked = p; return { modes: [p.options.findIndex(o => /^Tomb of Annihilation/.test(o.text))] }; } return null; } }, { maxTurns: 1 });
+  check('venture as a vocab v7 op: the dungeon is asked and entered', !!asked && !!T.games[0].dungeon && T.games[0].dungeon.name === 'Tomb of Annihilation', T.games[0].dungeon);
+}
+{
+  // A spell aimed at a spell (Misdirection) is not offered with nothing on the stack, whatever its cost.
+  const mis = made({ name: 'Test Misdirect', types: ['instant'], cost: '{3}{U}{U}', colors: ['U'], abilities: [{ kind: 'static', effects: [{ op: 'other', text: 'Change the target of target spell with a single target.' }], text: 'Change the target of target spell with a single target.' }] });
+  mis.ir.faces[0].costs.alternative = [{ name: 'substitute_cost', pay: [{ kind: 'exile_from_hand', n: 1, what: { colors: ['U'], other: true, zone: 'hand', controller: 'you' } }], text: "You may exile a blue card from your hand rather than pay this spell's mana cost." }];
+  const blue = made({ name: 'Test Blue M', types: ['sorcery'], cost: '{U}', colors: ['U'] });
+  let legal = null;
+  const { T } = scenario(deckOf([mis, blue], 'Island'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Island', 'Island', 'Island', 'Island', 'Island'], hand: ['Test Misdirect', 'Test Blue M'] }, 1: {} },
+    { turn(ctx) { if (ctx.kind === 'turn' && ctx.phase === 'main1' && ctx.round === 1 && !legal) legal = ctx.legal.filter(x => x.card.name === 'Test Misdirect'); return null; } }, { maxTurns: 1 });
+  check('"target spell" with an empty stack: not offered either way (no card exiled for nothing)', Array.isArray(legal) && legal.length === 0 && at(T, 0, 'Test Blue M') === 'hand', legal);
+}
 {
   // The person's own loop: asked before it is shortcut; "one at a time" keeps the game going.
   const H = require('../engine2/live/human');

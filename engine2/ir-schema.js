@@ -214,6 +214,15 @@ const faceSchema = {
             cost:           { type: ['string', 'null'] },
             condition:      { ...conditionSchema, type: ['object', 'null'] },
             zone_cast_from: { type: ['string', 'null'], enum: [...vocab.ZONES, null] },
+            // Non-mana payments of this alternative cost (substitute_cost, and riders like "Warp—{B}, Pay 2 life").
+            pay:            { type: 'array', items: { type: 'object', additionalProperties: false,
+              properties: {
+                kind: { type: 'string', enum: vocab.ADDITIONAL_COST_KINDS },
+                n:    { type: ['number', 'null'] },
+                what: { ...objectFilterSchema, type: ['object', 'null'] },
+                text: { type: ['string', 'null'] },
+              },
+              required: ['kind'] } },
             text:           { type: ['string', 'null'] },
           },
           required: ['name'] } },

@@ -335,6 +335,9 @@ function validateCardIR(ir, cardRow) {
     }
     for (const c of face?.costs?.alternative || []) {
       if (!vocab.inVocab('ALT_COST_NAMES', c?.name)) ctx.hard('vocab', `unknown alternative cost "${c?.name}"`);
+      for (const pz of c?.pay || []) if (!vocab.inVocab('ADDITIONAL_COST_KINDS', pz?.kind)) ctx.hard('vocab', `unknown alternative-cost payment kind "${pz?.kind}"`);
+      if (c?.name === 'substitute_cost' && !(c.pay || []).length && !c.cost) ctx.soft('alt_cost_unpaid', 'substitute_cost with neither pay[] nor cost');
+      if (c?.name === 'free_condition' && /rather than pay/i.test(String(c.text || '') + ' ' + String(c.condition?.text || '')) && !/without paying/i.test(String(c.text || ''))) ctx.soft('alt_cost_unpaid', 'free_condition on a "rather than pay" clause — should be substitute_cost with pay[]');
       if (c?.text) anchors.push(normText(c.text));
     }
     if (face?.cdf?.formula) anchors.push(normText(face.cdf.formula));

@@ -899,6 +899,7 @@ const OPS = {
   grant_keyword(g, e, ctx) {
     if (!e.keyword) return false;
     const kw = String(e.keyword).toLowerCase();
+    if (kw === 'goad') return OPS.goad(g, e, ctx);                       // "goad target creature" filed as a keyword grant (pre-v7)
     // "You gain protection from everything until your next turn" (The One Ring): no damage reaches you, and nobody attacks you.
     if (kw === 'protection' && /from everything/i.test(e.keyword_param || e.text || '') && /\byou gain\b/i.test(e.text || '')) {
       if (ctx.announcing) return false;
@@ -1159,8 +1160,36 @@ const OPS = {
       return true;
     }
     if (/additional lands? this turn/i.test(text)) return extraLandThisTurn(g, e, ctx);
+    if (/^(then )?goad (target|each|all|up to|that|it\b|them\b)/i.test(text.trim())) return OPS.goad(g, e, ctx);   // pre-v7 goad as a grant
     return skip(g, ctx, (/emblem/i.test(text) ? 'emblem' : 'grant_ability') + ' not modelled: ' + text.slice(0, 80));
   },
+  goad(g, e, ctx) {
+    if (!g.table || ctx.announcing) return false;
+    const f = Object.assign({}, (e.target && e.target.object) || {}, { controller: null, text: null });
+    const at = (e.text || '') + ' ' + ((e.target && e.target.object && e.target.object.text) || '');
+    const forever = e.duration === 'permanent' || /rest of the game/i.test(at + ' ' + (ctx.abilityText || ''));
+    const foreignCreature = o => o && o.zone === 'battlefield' && g.isForeign(o) && (o.home || g).isCreature(o);
+    let hit = [];
+    if (/\b(it|that creature|those creatures|them)\b/i.test(at) && !/\btarget\b/i.test(e.text || '')) {
+      hit = [].concat(ctx.last || [], ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : []).filter(foreignCreature).slice(0, 1);
+    }
+    if (!hit.length && e.target && e.target.object && e.target.object.all) {
+      f.all = null;
+      hit = g.foreignBf().filter(o => (o.home || g).isCreature(o) && F.matches(g, f, o, ctx.src));
+    } else if (!hit.length) {
+      const n = (e.target && e.target.n_targets) || 1;
+      const cands = g.foreignBf().filter(o => (o.home || g).isCreature(o) && !o.goad && F.matches(g, f, o, ctx.src) && !(o.home || g).hasKw(o, 'hexproof') && !(o.home || g).hasKw(o, 'shroud'));
+      hit = cands.sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power).slice(0, n);
+      // live play: the person picks which (the AI's pick above is the default)
+      if (g.pilot.chooseGoad && cands.length) hit = g.pilot.chooseGoad(g, cands, n, hit, { src: ctx.src, may: /\b(you may|up to)\b/i.test(at) });
+    }
+    for (const o of hit) o.home.goad(o, g, forever);
+    if (hit.length) g.note(`    goads ${hit.length > 1 ? hit.length + ' creatures' : hit[0].home.name + "'s " + hit[0].def.name}`);
+    return hit.length > 0;
+  },
+  // vocab v7 ops (as on the engine2-sim branch): venture and the initiative as ops of their own
+  take_initiative(g, e, ctx) { return !ctx.announcing && side(e, ctx, 'you') === 'you' && takeInitiative(g, ctx); },
+  venture(g, e, ctx) { return !ctx.announcing && venture(g, /undercity/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) ? 'Undercity' : null, ctx); },
 
   attach(g, e, ctx) {
     let src = ctx.src;
@@ -1438,6 +1467,7 @@ const OPS = {
 
   // Resolving these changes nothing a goldfish can observe.
   restriction(g, e, ctx) {
+    if (/^(you may |then |and )?goad (target|each|all|up to|that|it\b|them\b)/i.test(String(e.text || '').trim())) return OPS.goad(g, e, ctx);   // pre-v7 goad as a restriction
     // "Players can't cast creature or planeswalker spells until the end of your next turn" (Single Combat).
     const cb = /^(players|your opponents|each opponent) can'?t cast ([a-z]+)(?: or ([a-z]+))? spells until the end of your next turn\.?$/i.exec(String(e.text || '').trim());
     if (cb && g.table) {
@@ -1681,6 +1711,7 @@ const DUNGEONS = {
   ],
 };
 function venture(g, which, ctx) {
+  if (g.pilot.venture) return g.pilot.venture(g, which, ctx);           // live play: the person picks the dungeon and each room (engine2/live/dungeons.js)
   let d = g.dungeon;
   if (!d) d = g.dungeon = { name: which || 'Lost Mine of Phandelver', room: 0 };
   const rooms = DUNGEONS[d.name];

@@ -89,7 +89,25 @@ The engine runs the turn: untap, upkeep (triggers), draw. In each main phase it 
 - `faceDown: true` on a way that puts the card face down (morph, foretell), `faceUp: true` on turning one up.
 
 One card can have several entries: a modal double-faced card's spell and its land side, both lands of a pathway, a
-spell and its evoke, a spell with a "free if …" alternative whose condition holds (`mode: 'free'`), a modal
+spell and its evoke, a spell with a "free if …" alternative whose condition holds (`mode: 'free'`), a spell with a
+conditional alternative mana cost whose condition holds (the Traps: `mode: 'alt'`, labelled with the condition; the
+conditions read are in `legal.js` `altCondition`), a cost paid instead of the mana cost (`mode: 'subst'`: "sacrifice a
+nontoken blue creature / exile a blue card from your hand / pay 1 life and … / return an Island you control / discard a
+Plains card / tap an untapped creature you control rather than pay this spell's mana cost", with its "If …"
+condition; `legal.js` `substOf`). The structured form (IR p15: `substitute_cost` with `pay[]`) is read first:
+`pay[].kind` `sacrifice`, `exile_from_hand`, `return_to_hand`, `discard`, `tap_untapped` and `pay_life`, with the
+`what` filters types, colour, token, subtype (and any mana still owed in `cost`); any other kind or filter (graveyard
+exile, "with mana value X", keywords) is not offered. Older rows (`free_condition` / `other` worded "… rather than pay
+this spell's mana cost") are read from their text. A `substitute_cost` with an empty `pay[]` is a Trap: its mana cost
+is `alt`, a `{0}` / no cost with a condition is `free`, and with neither it is not offered. It is offered only when every part is read and can be paid now (the spell never pays
+for itself; nontoken and colour are checked), the person picks what pays each part when there is a choice
+(`what: 'sacrifice' | 'exile' | 'return' | 'discard' | 'tap'`, `purpose: 'alternative_cost'`; exile and discard are
+private), and it is paid as the spell is cast. A substitute cost that is not read, or an unread condition, is never
+offered, and `mode: 'free'` is only "cast it without paying its mana cost" / "pay {0}". (The sim's own pilots never
+cast with these alternative costs at all.) Then emerge (`mode: 'emerge'`, when a creature could be sacrificed; the
+intent may name it as `sacrifice`, else the person is asked, `what: 'sacrifice'`, `purpose: 'emerge'`; the cost is
+the emerge cost less that creature's mana value), warp (`mode: 'warp'`: the card is exiled at the next end step and
+is then `mode: 'exile'`, castable for its mana cost from exile on a later turn), a modal
 commander's front and back from the command zone (`command_back`, commander tax on both), a morph / megamorph /
 disguise card face down for {3} (`facedown`, sorcery speed), foretelling it for {2} on their own turn
 (`foretell_exile`, a special action) and casting a foretold card on a later turn (`foretell`), prowl (`prowl`). Turning
@@ -157,6 +175,13 @@ An intent that is not legal now is **refused**: a private `refused` op carrying 
   - which player their curse enchants (`choosePlayerForAura`, `purpose: 'enchant_player'`: each opponent or themselves);
   - their Ring-bearer (`chooseRingBearer`, `what: 'ring_bearer'`), the card to manifest (`chooseManifest`), the
     face-down creature to turn up (`chooseFlip`); a card with madness as they discard it (`mayCast`, as before);
+  - exert as a creature attacks ("you may exert this creature as it attacks"): a `yesno` per such attacker
+    (`what: 'exert'`, default no) once attackers are declared; or `exert: [card refs]` on the `attack` intent. Exerted,
+    its "when you do" trigger happens (and only then) and it does not untap in its controller's next untap step;
+  - which creature "goad target creature" goads (`chooseGoad`, `purpose: 'goad'`, the AI's pick as the default);
+  - venture into the dungeon (`venture`, `dungeons.js`): which dungeon to enter (`modes`, `what: 'dungeon'`: Lost Mine
+    of Phandelver, Tomb of Annihilation, Dungeon of the Mad Mage; the initiative always enters Undercity) and which
+    room at each fork (`what: 'room'`). The default is the engine's own path;
   - their own loop with no end (`confirmLoop`, `what: 'loop'`): repeat it until every opponent is out (the default),
     or keep resolving the triggers one at a time (then it is not asked again for that loop).
   A "choose a card from your hand" with a filter (behold) offers only the matching cards (`chooseDiscard`'s `only`).
@@ -395,6 +420,12 @@ These run on a live table only (the driver wraps the games; batch simulation is 
 - **Auras without a creature** go to the graveyard (state-based action), so "when this is put into a graveyard from
   the battlefield" (Rancor) triggers.
 - **A goad Aura** is offered on the opponents' creatures too, as a "can't attack" Aura is.
+
+**Hooks in `engine2/sim`** (inert in batch play: they run only for a pilot that has the method, which only the live
+pilot has): `effects.js` `OPS.goad` calls `pilot.chooseGoad` (and "goad target creature" filed as a keyword grant,
+an ability grant or a restriction is routed to `OPS.goad`); `effects.js` `venture` hands over to `pilot.venture`.
+Emerge, warp, the Traps' alternative costs and attack-exert are live-only (`legal.js`, `driver.js`, `human.js`): the
+sim's own pilots never cast or exert that way.
 
 ## Known gaps
 

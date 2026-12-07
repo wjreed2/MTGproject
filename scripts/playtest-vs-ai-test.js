@@ -258,6 +258,11 @@ setInterval(() => {}, 1000);
   await sleep(30);
   const sayCast = says(room).slice(-1)[0];
   check('…then one say, after the move, naming the card and its target to ring, by the AI player who did it', sayCast && /casts Lightning Bolt/.test(sayCast.text) && sayCast.ids.includes(bolt.id) && sayCast.ids.includes(P.bears.id) && sayCast.by === b0.me, sayCast);
+  // An AI seat's line about the person names them as they sat down (the table shows their seat under that name).
+  await A.emit({ type: 'say', seat: 0, text: 'Bot 0 attacks: Goblin 2/2 → you (your life: 40)', weight: 1 });
+  await sleep(30);
+  const sayYou = says(room).slice(-1)[0];
+  check('an AI seat\'s caption about the person uses their chosen name, not "you"', A.personName() === 'Ana' && A.namedPerson('Goblin → you; your life') === "Goblin → Ana; Ana's life" && !!sayYou && /→ Ana \(Ana's life: 40\)/.test(sayYou.text), sayYou && sayYou.text);
 
   await A.emit({ type: 'move', seat: 0, card: { key: '0:6', name: 'Mountain' }, cards: [{ key: '0:6', name: 'Mountain' }], from: 'hand', to: 'battlefield', fromSeat: 0, toSeat: 0, text: 'Bot 0 plays Mountain', weight: 2 });
   const mountain = Object.values(room.objects).find(o => o.kind === 'card' && o.face.name === 'Mountain');

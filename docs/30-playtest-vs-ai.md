@@ -67,7 +67,13 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
    Picked by `engine2/live/opponents.js` with a random seed. No deck list is committed or sent anywhere but the table.
 4. **The table.** The archive makes a four-seat long table, the three bots join, sit and load their decks (decklist
    text), and the tab is sent to the table's URL. The person's seat is 0 (near left). Their deck comes in through the
-   share link, imported by the tabletop page itself.
+   share link, imported by the tabletop page itself. The table's URL opens the tabletop's own lobby in its playtest
+   form first (`&playtest=1`): the person's name (prefilled with their archive display name, else username), their
+   colour (the tabletop's colour picker), and, when the tabletop has emailed backups on, the same optional backup email
+   as making a table; then **Sit down**. The form lives in the tabletop because the tabletop owns these fields (its
+   colours, its 24-character name rule, its backup email and where that address is kept); the archive sends only the
+   name to prefill. No AI player wears the person's colour (the tabletop moves it), and AI captions that mention the
+   person use the name they chose ("Krenko attacks: Goblin 1/1 → Ana"), coloured as their seat.
 5. **The game.** Once the person sits with their deck on the table, the engine starts. Their controller shuffles their
    library and deals their opening hand where they see it; the mulligan is asked in the strip. The person's engine seat
    is never first, so an AI player opens. Every action, the person's own included, happens on the table through the
@@ -132,7 +138,7 @@ seats act through their bot; the person's seat and table-wide things through the
 | `status` | goaded, exerted, "doesn't untap", no abilities, Ring-bearer, "damage prevented" (a fog this turn): a labelled counter each on the card (never read back as a counter) |
 | `attach` | the aura or equipment tucked under its host; a curse (an Aura that enchants a player) beside that player's life dial |
 | `transform` | `card.transform`; a face-down permanent turned face up (`faceUp`) is flipped where it lies (`card.flip`) |
-| face down | a card cast face down (morph, megamorph, disguise) or manifested is played face down (`hand.play` with `faceUp: false`, or flipped after `pile.take`); a foretold card is laid face down beside its owner's other cards instead of going into the exile pile (where its face would show), and flipped up when it is cast. The tabletop sends a face-down card's face to nobody, the AI sockets included. Ops name it "face-down creature" / "foretold card"; the card's real name rides only in the ref's `real` field, for the adapter to find the physical card, and is never said or shown. The person is told privately what theirs are (a line in the strip: "Your face-down creature is Hooded Hydra (morph)") |
+| face down | a card cast face down (morph, megamorph, disguise) or manifested is played face down (`hand.play` with `faceUp: false`, or flipped after `pile.take`); a foretold card is laid face down beside its owner's other cards instead of going into the exile pile (where its face would show), and flipped up when it is cast. The tabletop sends a face-down card's face to nobody but the person seated at its owner's seat (the rules let a player look at their own face-down cards): their card has the gold "only you see this" edge and holding Alt over it shows its face. The AI sockets, the rules engine and anyone else get a card back. Ops name it "face-down creature" / "foretold card"; the card's real name rides only in the ref's `real` field, for the adapter to find the physical card, and is never said or shown. The person is told privately what theirs are (a line in the strip: "Your face-down creature is Hooded Hydra (morph)") |
 | `control` | the card moved to its new controller's side |
 | `life`, `cmd_damage` | the life / commander-damage dial turned |
 | `poison`, `player_counters`, `designations` | the panel's Game section, per seat (the tabletop has no poison dial): poison, player counters, the monarch, the initiative, the Ring's level ("the Ring (2 of 4)"), the city's blessing; day or night for the table ("It is night") |
@@ -151,7 +157,12 @@ Everything is in the **engine strip** (bottom right, over the wood, never a dial
 | to | the person |
 |----|------------|
 | play a land | drags it (or double-clicks it) out of the hand onto the table: `play_land`. A card dragged out of the hand becomes the engine's legal play for it, with that action's id. With one legal play it just happens (a modal card whose only legal play is its land face is played as the land, a spell castable only another way is cast that way). With more than one (a modal double-faced card's spell or its land side, a pathway's two lands, a spell or its evoke or free alternative), the card stays where it was put and the strip asks which, one chip per way with the face's picture and cost, plus **Put it back** (`state.how`; the act `unplay`). The engine's legal-actions list is the only source of the ways |
-| cast a spell | drags it out of the hand, the commander out of the command zone (a modal double-faced commander: either face, the tax on both), or a flashback card out of the graveyard: `cast`. Payment is chosen by the engine and the lands it taps are shown tapping; mana already floating goes first. The ways to play a card include **Cast X face down (morph / megamorph / disguise)** for {3}, **Foretell X (exile it face down)** for {2} on their own turn, and **Cast X (prowl)**; a foretold card is cast on a later turn from the table (it lies there face down) as **Cast X (foretold)**. A card put down face down means its face-down way |
+| cast a spell | drags it out of the hand, the commander out of the command zone (a modal double-faced commander: either face, the tax on both), or a flashback card out of the graveyard: `cast`. Payment is chosen by the engine and the lands it taps are shown tapping; mana already floating goes first. The ways to play a card include **Cast X face down (morph / megamorph / disguise)** for {3}, **Foretell X (exile it face down)** for {2} on their own turn, **Cast X (prowl)**, **Cast X (emerge: sacrifice a creature)** (then which creature, in the strip; the cost
+is less its mana value), **Cast X (warp)** (exiled at the next end step, then castable from exile on a later turn from
+its menu) when its condition holds, a Trap's **Cast X (three or more creatures are attacking)**, and, when it can be paid, a
+cost paid instead of the mana cost: **Cast Flare of Denial (sacrifice a nontoken blue creature instead of its mana
+cost)**, **Cast Force of Will (pay 1 life and exile a blue card from your hand instead of its mana cost)** (which card,
+in the strip); a foretold card is cast on a later turn from the table (it lies there face down) as **Cast X (foretold)**. A card put down face down means its face-down way |
 | turn a card face up | clicks their face-down creature: **Turn X face up (morph)** in its menu, any time they have priority (a special action: no stack) |
 | use the graveyard | unearth, encore, eternalize and embalm are actions at sorcery speed in the strip (**Eternalize X**) |
 | tap for mana | double-clicks a land of theirs on the table: `tap_mana` (the mana floats; the strip shows it) |
@@ -170,7 +181,9 @@ goes to the command zone instead of the graveyard, exile, hand or library, mulli
 multiplayer game is free) and which cards go to the bottom, the cleanup discard, "you may" (default: the AI's choice),
 the colour or creature type a permanent names as it enters (a list in the strip; for a type, the types in their deck
 first), which player their curse enchants (each opponent or themselves), their Ring-bearer when the Ring tempts them,
-whether to cast a card with madness as they discard it, which card to manifest, which face-down creature to turn up.
+whether to cast a card with madness as they discard it, which card to manifest, which face-down creature to turn up,
+whether to exert each attacker that may be exerted (**Exert** / **Don't exert**, with what exerting does), which
+creature "goad target creature" goads, and on venturing, which dungeon to enter and which room at each fork.
 A fog is an instant like any other: offered in the priority strip once attackers are declared, and the creatures it
 shields carry a "Damage prevented" label for the turn. When the person's own triggers loop with no end (Sanguine Bond
 and Exquisite Blood), they are asked: **Repeat to the end** (each opponent loses until they are out) or **One at a
@@ -255,7 +268,11 @@ the worker, and that batch simulation is byte-identical. The newer rules for the
 face up (and that no public op or line names a face-down or foretold card), foretell and casting the foretold card,
 a colour and a creature type chosen as a permanent enters, a curse's player, the Ring-bearer (with its status and the
 seat's Ring level), madness, eternalize, a fog cast in the priority strip and its status, the person's own loop asked
-about, an AI's loop said plainly.
+about, an AI's loop said plainly; emerge (the sacrifice asked, the cost reduced), warp (exiled at the end step, cast
+from exile on a later turn), exert as it attacks (asked; the bonus and the skipped untap only when exerted), the goad
+target chosen, a Trap's conditional cost offered only when its condition holds, and venture (the dungeon and the room
+at a fork chosen), and substitute costs (a Flare not offered without a nontoken creature of its colour, offered and
+paid with one; Force of Will's card picked, exiled, and its life paid; an unread substitute never offered). `playtest-vs-ai-test.js` also checks that an AI's caption about the person uses their chosen name.
 
 The tabletop side has its own tests (`server/src/playtest.test.ts`) and `scripts/playtest-shots.mjs` there.
 
@@ -309,11 +326,8 @@ actions, and keeps a fog for an opponent's combat.
 - **Long games are not tidy:** a big AI board overflows its mat's rows.
 - **Single server process:** sessions live in the archive process. A restart ends them, and the cap is per process. An
   abandoned table holds its slot until the tabletop's 15-minute rule closes it.
-- **Mechanics the engine does not model are not offered to the person either:** emerge, warp, "free if …"
-  alternatives with a mana cost, attack-exert ("you may exert it as it attacks") and "goad target creature". Venture
-  offers no choice: the engine models one dungeon path (Lost Mine of Phandelver, Undercity for the initiative), so there
-  is nothing to ask.
-- **A face-down card is hidden from its owner at the table too** (the tabletop has no "look at your own face-down
-  card"): the strip's line, the face-up action's label and the turn-face-up menu name it for them.
+- **The AI players still do not emerge, warp, exert as they attack or pick dungeon rooms**: those are offered to the
+  person only (the sim's own pilots play as before, so batch results are unchanged). "Free if …" conditions the
+  engine does not read are not offered.
 - **The person's choices the engine cannot offer** (some costs it does not model) are refused with "cast it by hand"
   and go on the not-read list; the by-hand hatch is the way through.

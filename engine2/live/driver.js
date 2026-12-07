@@ -370,7 +370,38 @@ function makeDriver(c, port, hs) {
     /** A cast intent, made ready: X, kicker, how to pay, and its pre-chosen targets / modes. */
     castIntent(g, ev, action) {
       const a = action._, obj = a.obj, def = (a.mode === 'back' || a.mode === 'command_back') && obj.def.backDef ? obj.def.backDef : obj.def;
-      const base = a.info, cost = cloneCost(base.cost);
+      let base = a.info;
+      // Emerge: which creature is sacrificed (the cost is reduced by its mana value). Only those that leave it payable are offered.
+      let sac = null;
+      if (a.mode === 'emerge') {
+        const fits = L.emergeCands(g).filter(o => L.quietly(g, () => L.altInfo(g, obj, 'emerge', o)));
+        if (!fits.length) { D.refuse(L.whyNotCast(g, obj, 'emerge') || `${def.name}: no creature to sacrifice for emerge`, ev); return null; }
+        const named = ev.sacrifice ? fits.find(o => D.refMatches(o, ev.sacrifice)) : null;
+        sac = named || (fits.length === 1 ? fits[0] : D.choose({ what: 'sacrifice', purpose: 'emerge', text: `Emerge ${def.name}: sacrifice which creature? (the emerge cost ${L.costText(L.altCost(L.altOf(obj.def, 'emerge')))} is reduced by its mana value)`, cands: fits, min: 1, max: 1, dflt: base.sac && fits.includes(base.sac) ? [base.sac] : [fits[0]], source: obj })[0]) || fits[0];
+        base = L.altInfo(g, obj, 'emerge', sac);
+        if (!base) { D.refuse(`${def.name}: emerge sacrificing ${sac.def.name} cannot be paid`, ev); return null; }
+      }
+      // A cost paid instead of the mana cost (the Flares, Force of Will, Daze): what pays each part, the person's pick
+      // when there is a choice. Paid as the spell is cast (run), never skipped.
+      let subst = null;
+      if (a.mode === 'subst') {
+        const sb = L.substOf(obj.def), used = new Set();
+        subst = [];
+        for (const part of sb.parts) {
+          if (part.kind === 'life') continue;
+          const cands = L.substCands(g, obj, part).filter(o => !used.has(o));
+          if (cands.length < part.n) { D.refuse(L.whyNotCast(g, obj, 'subst') || `${def.name}: you cannot ${part.text} now`, ev); return null; }
+          // default: the least worth losing (tokens and lands aside, the smallest mana value)
+          const dflt = cands.slice().sort((x, y) => (x.def.mv || 0) - (y.def.mv || 0)).slice(0, part.n);
+          const what = { sacrifice: 'sacrifice', exile: 'exile', return: 'return', discard: 'discard', tap: 'tap' }[part.kind];
+          const picks = cands.length === part.n ? cands : D.choose({ what, purpose: 'alternative_cost', text: `${def.name}: ${part.text} instead of its mana cost: which?`, cands, min: part.n, max: part.n, dflt, source: obj, private: part.kind === 'exile' || part.kind === 'discard' });
+          const got = (picks || []).filter(o => cands.includes(o)).slice(0, part.n);
+          for (const o of dflt) if (got.length < part.n && !got.includes(o)) got.push(o);
+          for (const o of got) used.add(o);
+          subst.push({ part, objs: got });
+        }
+      }
+      const cost = cloneCost(base.cost);
       let x = base.x || 0;
       if (action.x) {
         const max = action.x.max;
@@ -386,9 +417,10 @@ function makeDriver(c, port, hs) {
           if (kicked) { cost.generic = with2.generic; cost.pips = with2.pips; }
         }
       }
-      const plan = D.planFrom(g, ev, cost, obj);
+      const plan = D.planFrom(g, ev, cost, obj, sac ? s => s.obj !== sac : null);
       if (!plan) { D.refuse(`${def.name}: ${ev.tap ? 'the sources you named do not pay ' + L.costText(cost) : 'needs ' + L.costText(cost) + ' and that cannot be paid'}`, ev); return null; }
       const info = Object.assign({}, base, { cost, plan, x });
+      delete info.sac; delete info.liveMode;
       if (kicked) info.kicks = 1;                   // the sim's own kicker count ("for each time it was kicked")
       if (a.exileAfter) info.exileAfter = true;
       // A counterspell is aimed at a spell on the stack as it is cast.
@@ -401,11 +433,40 @@ function makeDriver(c, port, hs) {
       const run = () => {
         if (a.mark) a.mark();
         obj.liveKicked = kicked;
+        if (sac && sac.zone === 'battlefield') { g.note(`emerge: sacrifice ${sac.def.name} (mana value ${sac.def.mv || 0})`); g.sacrifice(sac); }
+        // the cost paid instead of its mana cost (paid as it is cast: the cast resolves the priority round itself).
+        // The spell is still in hand here, so the line names only what pays.
+        for (const { part, objs } of subst || []) D.paySubst(g, obj, part, objs);
+        if (a.mode === 'exile' && obj.warpedAt) obj.warpedAt = null;          // cast from exile after its warp: the permission is used
         D.pre = { targets: ev.targets || null, modes: ev.modes || null };
         try { HumanGame.prototype.cast.call(g, obj, info, { aim }); } finally { D.pre = null; }
         if (base.commanderBack) { g.you.commanderCasts++; if (g.stats.commanderTurn == null) g.stats.commanderTurn = g.turn; }
+        if (a.mode === 'warp') D.warp(g, obj);
       };
       return { act: { obj, info: { liveAct: run }, run } };
+    },
+    /** One part of a cost paid instead of the mana cost (life is in the cast's own cost). */
+    paySubst(g, spell, part, objs) {
+      for (const o of objs) {
+        if (part.kind === 'sacrifice' && o.zone === 'battlefield') { g.note(`sacrifice ${o.def.name} instead of paying a mana cost`); g.sacrifice(o); }
+        else if (part.kind === 'exile' && o.zone === 'hand') { g.note(`exile ${o.def.name} from hand instead of paying a mana cost`); g.move(o, 'exile'); }
+        else if (part.kind === 'return' && o.zone === 'battlefield') { g.note(`return ${o.def.name} to hand instead of paying a mana cost`); g.move(o, 'hand'); }
+        else if (part.kind === 'discard' && o.zone === 'hand') { g.note(`discard ${o.def.name} instead of paying a mana cost`); g.discard(o); }
+        else if (part.kind === 'tap' && o.zone === 'battlefield') { o.tapped = true; g.dirty(); if (g.tappedNow) g.tappedNow([o]); g.note(`tap ${o.def.name} instead of paying a mana cost`); }
+      }
+    },
+    /** Warp: the permanent is exiled at the beginning of the next end step, and may be cast from exile on a later turn. */
+    warp(g, obj) {
+      const T = D.T, tok = (D.warpN = (D.warpN || 0) + 1);
+      obj.warpTok = tok;
+      g.note(`    ${obj.def.name} was cast for its warp cost: it is exiled at the beginning of the next end step`);
+      (T.active || g).endStep.push(() => {
+        if (obj.zone !== 'battlefield' || obj.warpTok !== tok || g.eliminated || !g.bf.includes(obj)) return;
+        obj.warpTok = null;
+        g.note(`${obj.def.name} is exiled (warp); it may be cast from exile on a later turn`);
+        g.move(obj, 'exile');
+        if (obj.zone === 'exile') obj.warpedAt = L.turnMark(g);
+      });
     },
     /** How to pay: the sources the person named, else the plan that keeps their hand castable. Floating mana goes first either way. */
     planFrom(g, ev, cost, spendOn, filter) {
@@ -631,6 +692,8 @@ function makeDriver(c, port, hs) {
         if (picks.size > 1 && D.T.locked(g, 'one_attacker')) errs.push(`only one creature can attack each combat (${D.T.locked(g, 'one_attacker')[0].o.def.name})`);
         if (errs.length && tries < 3) { error = errs.join('; '); D.refuse('Attack: ' + error, { type: 'attack' }); ev = null; continue; }
         for (const [o, d] of picks) { g.attackPlan.set(o, d._.opp); if (d._.walker) g.walkerPlan.set(o, d._.walker); }
+        // "You may exert it as it attacks": named with the declaration (`exert: [card…]`), else asked once taxes are paid.
+        D.exertWanted = ev.exert != null ? new Set([...picks.keys()].filter(o => [].concat(ev.exert).some(t => D.refMatches(o, typeof t === 'object' && t && t.card ? t.card : t)))) : null;
         return [...picks.keys()];
       }
       return [];
@@ -658,7 +721,25 @@ function makeDriver(c, port, hs) {
         g.note(`  pay {${n}} for ${a.def.name} to attack ${p.game.name}`);
         out.push(a);
       }
+      D.exertStep(g, out);
       return out;
+    },
+    /**
+     * "You may exert this creature as it attacks. When you do, …" (rule 701.39): for each attacker that has it, the
+     * person says whether to exert it (named with the declaration, else a yes / no each, default no). An exerted
+     * creature won't untap during their next untap step; its "when you do" trigger fires (human.js exertGate).
+     */
+    exertStep(g, attackers) {
+      const wanted = D.exertWanted; D.exertWanted = null;
+      for (const a of attackers) {
+        const opt = exertOption(g, a);
+        if (!opt) continue;
+        const yes = wanted ? wanted.has(a) : D.yesno({ what: 'exert', card: a, text: `Exert ${a.def.name} as it attacks?${opt.does ? ' When you do: ' + opt.does + '.' : ''} (It won't untap during your next untap step.)`, dflt: false, yesWord: 'Exert', noWord: "Don't exert" });
+        if (!yes) continue;
+        a.frozen = true; a.exerted = true; a.exertedKey = g.turnKey; a.exertNow = g.turnKey + ':' + (g.combat ? g.combat.index : 0);
+        g.note(`    ${a.def.name} is exerted`);
+        g.dirty();
+      }
     },
     /** Blocks, as the defending player: a matrix of what may block what; an illegal declaration is refused and asked again. */
     declareBlocks(g, attackers, info) {
@@ -1250,6 +1331,14 @@ function normStops(x) {
   return { mine: pick(x.mine), theirs: pick(x.theirs) };
 }
 const KW_SHOWN = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'trample', 'vigilance', 'menace', 'reach', 'indestructible', 'hexproof', 'haste', 'infect', 'unblockable', 'shadow', 'fear', 'intimidate', 'defender']);
+/** Does this attacker have "you may exert it as it attacks" (and may it now)? { does: what "when you do" does } or null. */
+function exertOption(g, o) {
+  const t = String(o.def.text || '');
+  if (!/\byou may exert (?:this creature|it|[^.]{1,40}?) as it attacks\b/i.test(t)) return null;
+  if (/if this creature hasn'?t been exerted this turn/i.test(t) && o.exertedKey === g.turnKey) return null;
+  const m = /when you do, ([^.]+(?:\.[^.(]*)?)/i.exec(t);
+  return { does: m ? m[1].replace(/\.\s*$/, '').trim().slice(0, 160) : '' };
+}
 function summ(names) { const m = new Map(); for (const n of names) m.set(n, (m.get(n) || 0) + 1); return [...m].map(([n, k]) => (k > 1 ? `${k}× ${n}` : n)).join(', '); }
 
 /** A port over a synchronous adapter (no worker): tests and scripts. `send(event)` queues an event the person did unasked. */
@@ -1273,4 +1362,4 @@ function playDirect(config, adapter) {
   return playLive(config, port);
 }
 
-module.exports = { playLive, playDirect, directPort, LiveTable, LIVE_CAPS, STEP_WINDOWS, STOP_STEPS, STEPS, anyTargetKinds };
+module.exports = { exertOption, playLive, playDirect, directPort, LiveTable, LIVE_CAPS, STEP_WINDOWS, STOP_STEPS, STEPS, anyTargetKinds };
