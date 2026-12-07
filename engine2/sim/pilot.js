@@ -51,7 +51,7 @@ function makePilot(options) {
     if (def._prof) return def._prof;
     const p = { ramp: false, value: 0, sweeper: false, engine: false };
     if (def.isLand) return (def._prof = p);
-    p.ramp = RAMP_ROLES.some(r => def.roles.has(r)) || def.axes.has('mana.ramp_land') || (def.isPermanent && def.manaAbilities.length > 0);
+    p.ramp = RAMP_ROLES.some(r => def.roles.has(r)) || def.axes.has('mana.ramp_land') || (def.isPermanent && (def.manaAbilities.length > 0 || (def.manaBonus || []).some(sp => !sp.freeze) || def.manaMult > 1));
     p.engine = ENGINE_ROLES.some(r => def.roles.has(r));
     let v = 0;
     if (def.isPermanent) {
@@ -59,7 +59,7 @@ function makePilot(options) {
       for (const rec of def.activated) v += Math.max(0, effects.estimate(g, rec.a.effects, {})) / 2;
       for (const rec of def.statics) for (const e of rec.a.effects || []) if (e.op === 'pump' || e.op === 'grant_keyword' || e.op === 'cost_reduction') v += 1;
       if (def.isCreature) v += 1 + Math.max(0, def.basePower || 0) / 2;
-      if (def.manaAbilities.length) v += 2;
+      if (def.manaAbilities.length || (def.manaBonus || []).some(sp => !sp.freeze) || def.manaMult > 1) v += 2;
     } else {
       const phantomList = def.statics.some(rec => (rec.a.effects || []).some(effects.isPhantom));
       for (const rec of def.statics) v += effects.estimate(g, rec.a.effects, { phantomList });
@@ -305,7 +305,7 @@ function makePilot(options) {
   }
   // A player under "whenever enchanted player is attacked" (Curse of Opulence): attacking them pays.
   const cursedAttacked = (g, p) => !!(g.table && g.table.curses) && g.table.games.some(x => !x.eliminated && x.bf.some(o => o.enchantsPlayer === p.game && /enchanted player is attacked/i.test(o.def.text || '')));
-  const boardPower = game => game.bf.reduce((n, o) => n + (game.isCreature(o) ? Math.max(0, game.combatPower(o)) : 0), 0);
+  const boardPower = game => !game ? 0 : game.bf.reduce((n, o) => n + (game.isCreature(o) ? Math.max(0, game.combatPower(o)) : 0), 0);
   const sweepShape = d => spellEffects(d).some(x => (/^(destroy|exile|sacrifice_forced)$/.test(x.op) || (x.op === 'pump' && ((x.pump && x.pump.t <= -2 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || ''))))) && x.target && x.target.object && x.target.object.all
     && x.target.object.controller !== 'you' && x.target.object.controller !== 'opp' && (x.target.object.types || []).some(t => /creature|permanent/i.test(t)));
   // Power a sweeper removes from our board and from the opponents', reading its filter and (for damage) its size.
@@ -661,7 +661,7 @@ function makePilot(options) {
     if (d.isAura && shutsDown(d)) { if (!g.table) return -1; const t = g.foreignBf().filter(o => g.isCreature(o) && !o.pacified && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud')); return t.some(o => threat(g, o) >= 5) ? 45 : -1; }
     if (d.isAura && wantsHost(d) && !g.bf.some(o => g.isCreature(o))) return -1;
     if (d.isAura && /creature card in a graveyard/i.test(d.keywords.get('enchant') || '') && !g.you.graveyard.some(o => o.def.isCreature)) return -1;      // Animate Dead with nothing to raise
-    if (d.landAura && !g.bf.some(o => o.def.isLand && (d.landAura === 'land' || o.def.subLc.includes(d.landAura)))) return -1;
+    if (d.enchantLand && !landAuraHosts(g, d).length) return -1;     // Utopia Sprawl with no Forest
     let s;
     // A commander already taxed {4} or more is no longer the automatic best play: a strong card from hand at its real price can beat it.
     if (obj.isCommander) s = P.commander - (ex('tax') && g.you && obj.zone === 'command' ? Math.max(0, g.you.commanderCasts - 1) * 15 : 0);
@@ -680,6 +680,7 @@ function makePilot(options) {
     return s;
   }
   const shutsDown = d => d.isAura && /creature/i.test(d.keywords.get('enchant') || '') && /enchanted creature [^.]*?(can'?t attack(?! you\b)|can'?t block|loses all (other )?abilities|doesn'?t untap)/i.test(d.text || '');   // not the Vows: "can't attack you"
+  const landAuraHosts = (g, d) => g.bf.filter(o => g.isLandObj(o) && (d.enchantLand === 'land' || (d.enchantLand === 'basic land' ? o.def.supertypes.has('basic') : o.def.subLc.includes(d.enchantLand))) && !g.hasKw(o, 'shroud'));
   const wantsHost = d => { const en = d.keywords.get('enchant') || ''; return /creature/i.test(en) && !/card in a graveyard/i.test(en) && !d.roles.has('spot_removal') && !d.roles.has('stax'); };
 
   // How much we want to keep / fetch a card (hand management, tutors, scry).
@@ -1608,6 +1609,12 @@ function makePilot(options) {
       if (g.table && shutsDown(aura.def)) {
         const cands = g.foreignBf().filter(o => g.isCreature(o) && !o.pacified && !o.neutered && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud'));
         return cands.sort((a, b) => threat(g, b) - threat(g, a))[0] || null;
+      }
+      // A land Aura (Utopia Sprawl, Wild Growth): on a land of ours it may enchant, one not already carrying one, untapped first.
+      if (aura.def.enchantLand) {
+        const cands = landAuraHosts(g, aura.def);
+        const load = o => g.bf.filter(x => x.attachedTo === o && x.def.isAura).length;
+        return cands.sort((a, b) => load(a) - load(b) || (a.tapped ? 1 : 0) - (b.tapped ? 1 : 0))[0] || null;
       }
       if (!wantsHost(aura.def)) return null;
       const cands = g.bf.filter(o => g.isCreature(o));

@@ -292,6 +292,9 @@ setInterval(() => {}, 1000);
     check('…a counters op leaves the status labels alone', on() === 'Goaded=1,No abilities=1,p1p1=1', on());
     await A.emit({ type: 'status', seat: 0, card: { key: '0:6', name: 'Mountain' }, status: [], text: 'x', weight: 1 });
     check('…and status [] takes them off, leaving the counters', on() === 'p1p1=1', on());
+    await A.emit({ type: 'status', seat: 0, card: { key: '0:6', name: 'Mountain' }, status: ['chosen green'], text: 'x', weight: 1 });
+    check('…a colour chosen as it entered (Utopia Sprawl) shows on the card as "Chosen: green"', on() === 'Chosen: green=1,p1p1=1', on());
+    await A.emit({ type: 'status', seat: 0, card: { key: '0:6', name: 'Mountain' }, status: [], text: 'x', weight: 1 });
   }
   // face down: morph cast from an AI's hand, turned face up; a foretold card; a curse by its player; designations
   {

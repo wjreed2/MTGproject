@@ -437,8 +437,10 @@ console.log('counters, draw replacements and not decking yourself');
   check('no skip logged for the draw replacement', !g.skips.has('Test King'), [...g.skips]);
 
   ({ g, put, find } = mk());
-  put('Forest'); const aura = put('Test Sprawl');
-  check('a land Aura counts as one more mana while its land is there', g.available() === 2 && !g.skips.has('Test Sprawl'), [g.available(), [...g.skips]]);
+  const fo = put('Forest'); const aura = put('Test Sprawl');
+  check('a land Aura that enchants nothing adds nothing (it is not a mana source of its own)', g.available() === 1 && !g.sources().some(s => s.obj === aura), g.available());
+  aura.attachedTo = fo; g.dirty();
+  check('a land Aura counts as one more mana while it enchants its land', g.available() === 2 && !g.skips.has('Test Sprawl'), [g.available(), [...g.skips]]);
 
   // The pilot and forced draws.
   ({ g, put, find } = mk());
@@ -2612,6 +2614,54 @@ console.log('night batch 2: this-turn logs, incubate, suspend, dice, second card
     check('two Mountains: 2 mana', gk.available() === 2);
     pk('Test Wake');
     check('…with Mirari\'s Wake: 4', gk.available() === 4, gk.available());
+  }
+  // Land Auras and "tapped for mana" rules (Utopia Sprawl, Wild Growth, Fertile Ground, Mirari's Wake, Mana Reflection):
+  // the Aura is cast onto a land and stays there, never taps, and its mana comes with the land's.
+  {
+    const sy = fixture('sythis-enchantress');
+    const { g: gu, put: pu, find: fu } = table(sy, { chooseColor: () => 'U' });
+    const f1 = pu('Forest'); pu('Plains');
+    const sprawl = fu('Utopia Sprawl'); gu.move(sprawl, 'hand');
+    const info = gu.castable(sprawl, 'hand');
+    check('Utopia Sprawl with a Forest in play: castable', !!info);
+    gu.cast(sprawl, info); gu.flush();
+    check('…enters attached to the Forest, the colour chosen as it enters (blue)', sprawl.zone === 'battlefield' && sprawl.attachedTo === f1 && sprawl.chosenColor === 'U', { zone: sprawl.zone, on: sprawl.attachedTo && sprawl.attachedTo.def.name, c: sprawl.chosenColor });
+    check('…the Aura is not a mana source of its own (it never taps)', !gu.sources().some(x => x.obj === sprawl) && !sprawl.tapped);
+    f1.tapped = false; gu.bf.forEach(o => { if (o.def.isLand) o.tapped = false; }); gu.you.pool = []; gu.dirty();
+    const sF = gu.sources().find(x => x.obj === f1);
+    check('…the enchanted Forest makes {G} plus one blue', !!sF && sF.units.join() === 'G,U', sF && sF.units);
+    const plan = gu.planPay(parseCost('{G}')); gu.pay(Object.assign({}, plan, { tap: [f1.id], poolAfter: ['U'] }));
+    check('…tapped to pay {G}: the blue floats in the pool at once, the Aura stays untapped', f1.tapped && !sprawl.tapped && gu.you.pool.join() === 'U', { pool: gu.you.pool, aura: sprawl.tapped });
+    f1.tapped = false; gu.you.pool = []; gu.dirty();
+    check('…untapped (an Arbor Elf) and tapped again: the bonus again', (gu.sources().find(x => x.obj === f1) || { units: [] }).units.join() === 'G,U');
+    gu.move(f1, 'graveyard'); gu.flush();
+    check('…the Forest leaves: the Aura enchants nothing and adds nothing', !sprawl.attachedTo && gu.available() === 1, { on: !!sprawl.attachedTo, avail: gu.available() });
+  }
+  {
+    const sy = fixture('sythis-enchantress');
+    const { g: gw, put: pw, find: fw } = table(sy);
+    const pl = pw('Plains'); pw('Forest');
+    const wg = fw('Wild Growth'); gw.move(wg, 'hand'); gw.cast(wg, gw.castable(wg, 'hand')); gw.flush();
+    gw.bf.forEach(o => { if (o.def.isLand) o.tapped = false; }); gw.you.pool = []; gw.dirty();
+    check('Wild Growth on a Plains (Enchant land): {W} plus {G}', wg.attachedTo === pl && (gw.sources().find(x => x.obj === pl) || { units: [] }).units.join() === 'W,G', gw.sources().map(x => x.units));
+    const fg = fw('Fertile Ground'); gw.move(fg, 'battlefield'); fg.attachedTo = pl; gw.dirty();
+    const u = (gw.sources().find(x => x.obj === pl) || { units: [] }).units;
+    check('Fertile Ground as well: one more mana of any colour (the payer picks)', u.length === 3 && u[2].length > 1 && u[2].includes('G') && u[2].includes('W'), u);
+  }
+  {
+    const sy = fixture('sythis-enchantress');
+    const { g: gm, put: pm } = table(sy);
+    pm('Forest'); pm('Plains');
+    check('two lands: 2 mana', gm.available() === 2);
+    pm("Mirari's Wake");
+    check("Mirari's Wake (the card's own rule): each land makes one more of a type it made → 4", gm.available() === 4, gm.available());
+    const refl = card('Test Reflection', { mana_cost: '{4}{G}{G}', types: T(['Enchantment']), colors: ['G'], abilities: [{ kind: 'replacement', effects: [{ op: 'add_mana', n: { kind: 'variable', formula: 'twice as much of that mana' } }], text: 'If you tap a permanent for mana, it produces twice as much of that mana instead.' }] });
+    const fo2 = card('Forest', { types: T(['Land'], ['Forest'], ['Basic']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'G' }], text: '{T}: Add {G}.' }] }, { qty: 5 });
+    const { g: gr, put: pr } = table({ name: 'MR', cards: [refl, fo2] });
+    const f = pr('Forest');
+    check('one Forest: {G}', gr.sources().find(x => x.obj === f).units.join() === 'G');
+    pr('Test Reflection');
+    check('Mana Reflection: the Forest makes {G}{G}', gr.sources().find(x => x.obj === f).units.join() === 'G,G', gr.sources().find(x => x.obj === f).units);
   }
   // Shared Animosity: +1/+0 for each other attacker sharing a creature type.
   {

@@ -82,11 +82,18 @@ function targetable(g, o) {
   return h === g || !(h.hasKw(o, 'hexproof') || h.hasKw(o, 'protection'));
 }
 /** The reason `def` can't be cast now for want of a legal target, or null. */
+/** The lands of yours a land Aura may enchant ("Enchant Forest" needs a Forest). */
+function landHosts(g, def) {
+  const k = def.enchantLand;
+  return g.bf.filter(o => g.isLandObj(o) && (k === 'land' || (k === 'basic land' ? o.def.supertypes.has('basic') : o.def.subLc.includes(k))) && !g.hasKw(o, 'shroud'));
+}
 function noTargetReason(g, def, obj) {
   if (def && g.table && countersSpell(def) && !g.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && it.obj !== obj)) return `${def.name}: there is no spell on the stack to counter`;
   // An instant or sorcery aimed at a spell (Misdirection, Redirect, copy target instant or sorcery spell): only with one on the stack.
   if (def && g.table && (def.types.has('instant') || def.types.has('sorcery')) && /\btarget (?:[a-z]+ (?:or [a-z]+ )?)?spell\b(?! or ability)/i.test(def.text || '')
     && !g.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && it.obj !== obj)) return `${def.name}: there is no spell on the stack to target`;
+  // An Aura for a land (Utopia Sprawl: "Enchant Forest"): only with such a land of yours to put it on.
+  if (def && def.isAura && def.enchantLand && !landHosts(g, def).length) return `${def.name}: you control no ${def.enchantLand === 'land' ? 'land' : def.enchantLand === 'basic land' ? 'basic land' : def.enchantLand[0].toUpperCase() + def.enchantLand.slice(1)} to enchant`;
   const need = requiredTargets(def);
   if (!need.length || !g.table) return null;
   const all = g.bf.concat(g.foreignBf());
@@ -690,8 +697,9 @@ function tapForMana(g, obj, colour) {
   if (s.oneShot) g.sacrifice(obj); else obj.tapped = true;
   g.you.pool = g.you.pool.concat(units);
   g.note(`tap ${obj.def.name} for mana (${units.map(u => (u.length > 1 ? '{' + u.split('').join('/') + '}' : '{' + u + '}')).join('')} floating)`);
+  if (!s.oneShot) g.manaTapped(s);
   g.dirty();
   return null;
 }
 
-module.exports = { substOf, substCands, substInfo, substReady, altInfo, altOf, altCost, emergeCands, turnMark, ALT_LIVE, castInfo, faceName, MODELLED_OTHER, countersSpell, noTargetReason, requiredTargets, targetable, legalActions, plain, unplayable, whyNotCast, whyNotAbility, payPlan, tapForMana, sorceryTiming, instantSpell, kickerCost, costText, quietly, castCandidates, SORCERY_ABILITY };
+module.exports = { landHosts, substOf, substCands, substInfo, substReady, altInfo, altOf, altCost, emergeCands, turnMark, ALT_LIVE, castInfo, faceName, MODELLED_OTHER, countersSpell, noTargetReason, requiredTargets, targetable, legalActions, plain, unplayable, whyNotCast, whyNotAbility, payPlan, tapForMana, sorceryTiming, instantSpell, kickerCost, costText, quietly, castCandidates, SORCERY_ABILITY };

@@ -1054,6 +1054,50 @@ for (const toCommand of [true, false]) {
     { legal: yes.legal, drake: at(yes.T, 0, 'Test Drake'), life: yes.T.games[0].you.life });
 }
 {
+  // Utopia Sprawl at a live table: cast onto the Forest the person picks, the colour asked once and shown on the card;
+  // each time that Forest is tapped for mana the extra mana lands in the pool at once; it falls off with the Forest.
+  const seen = { hostAsk: null, colourAsks: 0, pool: [], pool2: [], frozen: null };
+  let TT = null, host = null;
+  const { A } = scenario(deckOf(['Utopia Sprawl'], 'Forest'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Forest', 'Forest', 'Forest'], hand: ['Utopia Sprawl'] }, 1: {}, after: t => { TT = t; } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1') return null;
+        const g = TT.games[0], us = g.bf.find(o => o.def.name === 'Utopia Sprawl');
+        if (!A.r) { A.r = 1; return { type: 'cast', card: { name: 'Utopia Sprawl' } }; }
+        if (A.r === 1 && us && us.attachedTo) { A.r = 2; host = us.attachedTo; g.you.pool = []; return { type: 'tap_mana', card: { key: '0:' + host.id } }; }
+        if (A.r === 2) { A.r = 3; seen.pool = g.you.pool.slice(); host.tapped = false; g.you.pool = []; g.dirty(); return { type: 'tap_mana', card: { key: '0:' + host.id } }; }
+        if (A.r === 3) { A.r = 4; seen.pool2 = g.you.pool.slice(); g.you.pool = []; g.move(host, 'graveyard'); g.sba(); return null; }
+        return null; },
+      ask(p) {
+        if (p.kind === 'choose' && p.what === 'aura_host') { seen.hostAsk = p; return { choose: [p.options[1].key] }; }
+        if (p.kind === 'modes' && /Utopia Sprawl: choose a colou?r/.test(p.text || '')) { seen.colourAsks++; return { modes: [p.options.findIndex(o => o.text === 'blue')] }; }
+        return null; } }, { maxTurns: 1 });
+  const g = TT.games[0], us = g.you.graveyard.concat(g.bf).find(o => o.def.name === 'Utopia Sprawl');
+  check('Utopia Sprawl: the person picks which Forest (all three offered) and the colour, asked once', !!seen.hostAsk && seen.hostAsk.options.length === 3 && seen.colourAsks === 1 && us.chosenColor === 'U', { host: seen.hostAsk && seen.hostAsk.options.length, asks: seen.colourAsks, c: us && us.chosenColor });
+  check('…the table is told: attached to the Forest, and the chosen colour shown on the card', A.ops.some(op => op.type === 'attach' && op.card.name === 'Utopia Sprawl' && op.to && op.to.name === 'Forest') && A.ops.some(op => op.type === 'status' && op.card.name === 'Utopia Sprawl' && op.status.includes('chosen blue')), A.ops.filter(op => op.type === 'attach' || op.type === 'status').map(op => op.text));
+  check('…tapping that Forest for mana: {G} and one blue straight into the pool; untapped and tapped again: both again', seen.pool.join() === 'G,U' && seen.pool2.join() === 'G,U', seen);
+  check('…the Forest leaves the battlefield: the Aura goes to the graveyard', us.zone === 'graveyard', us.zone);
+}
+{
+  // Mana Flare-style rules on an opponent's permanent reach the person's lands; Vorinclex's other half keeps them tapped.
+  const flareAll = made({ name: 'Test Heartbeat', types: ['enchantment'], cost: '{2}{G}{G}', colors: ['G'], abilities: [{ kind: 'triggered', trigger: { event: 'tapped_for_mana', subject: { types: ['land'], controller: 'any' }, controller_scope: 'any' }, effects: [{ op: 'add_mana', n: { kind: 'fixed', value: 1 }, target: { who: 'any' }, text: 'that player adds one mana of any type that land produced.' }], text: 'Whenever a player taps a land for mana, that player adds one mana of any type that land produced.' }] });
+  const vor = made({ name: 'Test Vorinclex', types: ['creature'], cost: '{6}{G}{G}', colors: ['G'], pt: [7, 6], abilities: [
+    { kind: 'triggered', trigger: { event: 'tapped_for_mana', subject: { types: ['land'] }, controller_scope: 'you' }, effects: [{ op: 'add_mana', n: { kind: 'fixed', value: 1 }, mana: 'any type that land produced' }], text: 'Whenever you tap a land for mana, add one mana of any type that land produced.' },
+    { kind: 'triggered', trigger: { event: 'tapped_for_mana', subject: { types: ['land'], controller: 'opp' }, controller_scope: 'opponent' }, effects: [{ op: 'restriction', restriction_kind: 'cant_untap', target: { who: 'controller', object: { types: ['land'], text: 'that land' } }, text: "that land doesn't untap during its controller's next untap step" }], text: "Whenever an opponent taps a land for mana, that land doesn't untap during its controller's next untap step." }] });
+  let TT = null, pool = null, avail = null;
+  scenario(deckOf([], 'Forest'), deckOf([flareAll, vor], 'Island'),
+    { 0: { battlefield: ['Forest'] }, 1: { battlefield: ['Island', 'Test Heartbeat', 'Test Vorinclex'] }, after: t => { TT = t; } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1') return null;
+        const g = TT.games[0];
+        if (!A.r) { A.r = 1; avail = g.available(); g.you.pool = []; return { type: 'tap_mana', card: { name: 'Forest' } }; }
+        if (A.r === 1) { A.r = 2; pool = g.you.pool.slice(); }
+        return null; } }, { maxTurns: 1 });
+  const g0 = TT.games[0], g1 = TT.games[1], fo = g0.bf.find(o => o.def.name === 'Forest'), isl = g1.bf.find(o => o.def.name === 'Island');
+  check("an opponent's Heartbeat of Spring: the person's Forest makes {G}{G}, and the can-I-afford count agrees (2)", (pool || []).join() === 'G,G' && avail === 2, { pool, avail });
+  check("…an opponent's Vorinclex: that Forest doesn't untap in its controller's next untap step; Vorinclex's own Island makes three (Heartbeat and Vorinclex)", fo.frozen === true && (g1.sources().find(x => x.obj === isl) || { units: [] }).units.length === 3, { frozen: fo.frozen, isl: (g1.sources().find(x => x.obj === isl) || {}).units });
+}
+{
   // Force of Will: pay 1 life and exile a blue card from hand; the person picks which card.
   const will = made({ name: 'Test Will', types: ['instant'], cost: '{3}{U}{U}', colors: ['U'], abilities: [{ kind: 'static', effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 2 }, target: { who: 'you' }, text: 'You gain 2 life.' }], text: 'You gain 2 life.' }] });
   will.ir.faces[0].costs.alternative = [{ cost: null, name: 'other', text: "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.", condition: null }];

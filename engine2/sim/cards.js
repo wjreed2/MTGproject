@@ -204,19 +204,34 @@ function finishDef(def) {
     else if (a.kind === 'replacement') def.replacements.push(rec);
     else def.statics.push(rec);
   });
-  // Land Auras that add mana when the land is tapped (Utopia Sprawl, Wild Growth): played as a
-  // mana source of their own that needs such a land in play.
-  if (def.subtypes.includes('Aura')) {
-    const en = /^enchant (forest|plains|island|swamp|mountain|land)\b/i.exec(String(def.keywords.get('enchant') || '')) ||
-      /^enchant (forest|plains|island|swamp|mountain|land)\b/i.exec((def.statics.map(r => r.a.text || '').find(t => /^enchant /i.test(t)) || ''));
-    const tr = def.triggers.find(r => r.a.trigger.event === 'tapped_for_mana' && (r.a.effects || []).length === 1 && r.a.effects[0].op === 'add_mana');
-    if (en && tr) {
-      const e = tr.a.effects[0];
-      def.landAura = lc(en[1]);
-      def.manaAbilities.push({ a: { kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: /chosen|any/i.test(e.mana || '') ? 'any' : e.mana, n: e.n }], text: tr.a.text }, idx: tr.idx, hostLand: def.landAura });
-      def.triggers = def.triggers.filter(r => r !== tr);
-      def.statics = def.statics.filter(r => !/^enchant /i.test(r.a.text || '') && !/choose a colou?r/i.test(r.a.text || ''));
-    }
+  // "Whenever <a land> is tapped for mana, add …" (Utopia Sprawl, Wild Growth, Mirari's Wake, Mana Flare, Crypt Ghast,
+  // Gauntlet of Power) and "if you tap a permanent for mana, it produces twice / three times as much" (Mana Reflection,
+  // Nyxbloom Ancient): triggered mana abilities, so no stack — read here as a rule of the source (`manaBonus`, `manaMult`)
+  // that Game.sources() adds to what the tapped permanent makes. A land Aura keeps its enchant ability and is cast onto a land.
+  def.manaBonus = []; def.manaMult = 1;
+  for (const rec of def.triggers.slice()) {
+    if (rec.a.trigger.event !== 'tapped_for_mana') continue;
+    const sp = manaBonusSpec(def, rec.a);
+    if (!sp) continue;
+    def.manaBonus.push(sp);
+    def.triggers = def.triggers.filter(r => r !== rec);
+  }
+  for (const m of String(def.text || '').matchAll(/if you tap a permanent for mana, it produces (twice|three times) as much of that mana instead/gi)) def.manaMult *= m[1].toLowerCase() === 'twice' ? 2 : 3;
+  // Rows whose IR lost the trigger: the printed line alone (Mirari's Wake, Zendikar Resurgent).
+  if (!def.manaBonus.length) for (const line of String(def.text || '').split('\n')) {
+    if (!/^whenever (you tap a land|a player taps a land) for mana, (that player )?adds? (one|an additional) mana of any type that land produced\.?$/i.test(line.trim())) continue;
+    const sp = manaBonusSpec(def, { text: line.trim(), trigger: { event: 'tapped_for_mana', subject: {} }, effects: [{ op: 'add_mana', mana: 'one mana of any type that land produced' }] });
+    if (sp) def.manaBonus.push(sp);
+  }
+  // "As this enters, choose a color." on a line of its own is a choice made as it enters (Game._entered), not an effect:
+  // older rows wrote it as a modal add_mana static, newer ones as a `choose` replacement.
+  const choosing = r => /^as this [a-z ]*?enters(?: the battlefield)?, choose a colou?r\.?$/i.test(String(r.a.text || '').trim());
+  def.statics = def.statics.filter(r => !choosing(r)); def.replacements = def.replacements.filter(r => !choosing(r));
+  if (def.isAura) {
+    const en = /^enchant (forest|plains|island|swamp|mountain|land|basic land)\b/i.exec(String(def.keywords.get('enchant') || '').replace(/^(?!enchant )/i, 'enchant ')) ||
+      /^enchant (forest|plains|island|swamp|mountain|land|basic land)\b/i.exec((def.statics.map(r => r.a.text || '').find(t => /^enchant /i.test(t)) || '')) ||
+      /^enchant (forest|plains|island|swamp|mountain|land|basic land)\s*$/im.exec(def.text || '');
+    if (en) def.enchantLand = lc(en[1]);
   }
   // "~ isn't a creature as long as …" (Theros gods): creature-ness is conditional.
   def.notCreatureWhile = null;
@@ -231,6 +246,40 @@ function finishDef(def) {
   if (def.isLand && lc(def.name) === 'wastes') def.intrinsicMana = ['C'];
   keywordTriggers(def);
   return def;
+}
+
+/**
+ * A "tapped for mana → add mana" trigger as a rule: { attached, sub, basic, permanent, whose: you|opp|any, kind: same|chosen|any|fixed,
+ * units, n, ofChosen, freeze }. Null when it is not read (the trigger then stays an ordinary trigger, which never fires).
+ */
+function manaBonusSpec(def, a) {
+  const t = a.text || '', tl = lc(t), sub = (a.trigger.subject || {});
+  const sp = { text: t, attached: /\benchanted (land|forest|plains|island|swamp|mountain)\b/i.test(t) || /^enchanted /i.test(sub.text || ''),
+    sub: null, basic: /\bbasic land\b/i.test(t), permanent: /\btaps? a permanent\b|\bpermanent is tapped\b/i.test(t), whose: 'any', n: 1, units: null, kind: null,
+    ofChosen: /(tapped for|add one or more) mana of the chosen colou?r/i.test(t), sameName: /same name as the exiled card/i.test(t) };
+  const sm = /\b(?:a|an|enchanted) (forest|plains|island|swamp|mountain)\b/i.exec(t);
+  if (sm) sp.sub = lc(sm[1]);
+  if (/^whenever you tap\b|^whenever a land'?s ability causes you\b/i.test(t) || a.trigger.controller_scope === 'you' && !sp.attached) sp.whose = 'you';
+  else if (/^whenever an opponent taps\b/i.test(t) || a.trigger.controller_scope === 'opponent') sp.whose = 'opp';
+  const effs = a.effects || [];
+  // Vorinclex's other half: "that land doesn't untap during its controller's next untap step".
+  if (effs.length && effs.every(e => e.op !== 'add_mana') && /doesn'?t untap during its controller'?s next untap step/i.test(t)) { sp.freeze = true; return sp; }
+  const e = effs.length === 1 && effs[0].op === 'add_mana' ? effs[0] : null;
+  if (!e) return null;
+  const m = String(e.mana || '') + ' ' + (e.text || '') + ' ' + t.replace(/^[^,]*,\s*/, '');
+  const n = e.n && e.n.kind === 'fixed' ? +e.n.value : null;
+  if (/any type that land produced/i.test(m)) { sp.kind = 'same'; sp.n = n || 1; }
+  else if (/(of )?the chosen colou?r|of that colou?r/i.test(m)) { sp.kind = 'chosen'; sp.n = n || 1; }
+  else if (/any combination of colou?rs|any colou?r|\bany\b/i.test(m)) { sp.kind = 'any'; sp.n = n || (/\btwo\b/i.test(m) ? 2 : 1); }
+  else {
+    // the pips may be in the mana field, as a bare letter, or only in the text: counted once, from the first that has them
+    const pipsOf = x => (String(x || '').match(/\{([WUBRGC])\}/gi) || []).map(y => y[1].toUpperCase());
+    const once = pipsOf(e.mana).length ? pipsOf(e.mana) : /^[WUBRGC]$/i.test(String(e.mana || '').trim()) ? [String(e.mana).trim().toUpperCase()] : pipsOf(e.text).length ? pipsOf(e.text) : pipsOf(t.replace(/^[^,]*,/, ''));
+    if (!once.length) return null;
+    sp.kind = 'fixed'; sp.units = once; sp.n = once.length;
+  }
+  if (sp.sameName) return null;                     // Extraplanar Lens: the imprinted land is not tracked
+  return sp;
 }
 
 // Keyword abilities that are triggered abilities in the rules, written out as triggers the

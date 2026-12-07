@@ -18,7 +18,7 @@ const { Game } = require('../sim/game');
 const { buildDef, tokenDef } = require('../sim/cards');
 const { makePilot } = require('../sim/pilot');
 const { keyOf } = require('./stream');
-const { payPlan } = require('./legal');
+const { payPlan, landHosts } = require('./legal');
 
 const PUBLIC = ['battlefield', 'graveyard', 'exile', 'command'];
 const SEARCH = ['hand', 'battlefield', 'graveyard', 'exile', 'command', 'library'];
@@ -295,6 +295,13 @@ function makeHumanPilot(D) {
       });
     },
     chooseAuraHost(g, aura) {
+      if (aura.def.enchantLand) {
+        // A land Aura (Utopia Sprawl: "Enchant Forest"): one of their lands it may enchant.
+        const lands = landHosts(g, aura.def);
+        if (lands.length <= 1) return lands[0] || null;
+        const d = ai.chooseAuraHost(g, aura);
+        return D.choose({ what: 'aura_host', text: `${aura.def.name}: enchant which ${aura.def.enchantLand === 'land' ? 'land' : aura.def.enchantLand}?`, cands: lands, min: 1, max: 1, dflt: d ? [d] : [lands[0]], source: aura })[0] || null;
+      }
       const T = g.table, harm = /enchanted creature [^.]*?(can'?t attack|can'?t block|loses all (other )?abilities|doesn'?t untap|is goaded)/i.test(aura.def.text || '');
       const own = g.bf.filter(o => g.isCreature(o));
       const theirs = T && harm ? g.foreignBf().filter(o => o.home.isCreature(o) && !o.pacified && !o.home.hasKw(o, 'hexproof') && !o.home.hasKw(o, 'shroud')) : [];

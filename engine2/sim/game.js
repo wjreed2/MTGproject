@@ -1213,13 +1213,53 @@ class Game {
   _rulesText(key, re) { const c = this._refresh(); if (c[key] == null) c[key] = this.bf.some(o => { const d = o.def; d._rt = d._rt || {}; if (d._rt[key] == null) d._rt[key] = re.test(d.text || ''); return d._rt[key]; }); return c[key]; }
   /** "You may activate abilities of creatures you control as though those creatures had haste" (Shang-Chi, Tyvar). */
   _hasteActs() { const c = this._refresh(); if (c.hasteActs == null) c.hasteActs = this.bf.some(o => (o.def._hasteAct != null ? o.def._hasteAct : (o.def._hasteAct = /you may activate abilities of creatures you control as though those creatures had haste/i.test(o.def.text || '')))); return c.hasteActs; }
+  /**
+   * Mana rules on every seat's permanents (cards.js manaBonus: Utopia Sprawl, Mirari's Wake, Mana Flare, Crypt Ghast, Vorinclex),
+   * as [{ src, home, sp }], with a signature so a seat's mana sources are worked out again when one of them changes.
+   */
+  manaBonuses() {
+    const T = this.table, holder = T || this, key = T ? T.epoch : this.epoch;
+    if (holder._manaBonus && holder._manaBonus.key === key) return holder._manaBonus;
+    const list = [];
+    for (const h of T ? T.games.filter(x => !x.eliminated) : [this]) for (const o of h.bf) for (const sp of o.def.manaBonus || []) list.push({ src: o, home: h, sp });
+    const sig = list.map(x => x.home.seat + ':' + x.src.id + ':' + (x.src.attachedTo ? x.src.attachedTo.id : '') + ':' + (x.src.chosenColor || '')).join(',');
+    return (holder._manaBonus = { key, list, sig });
+  }
+  /** The mana the rules add when `obj` is tapped for `units` (triggered mana abilities: straight into the pool), and whether it is kept from untapping. */
+  manaBonusFor(obj, units) {
+    const out = [], from = [];
+    let freeze = false;
+    const land = this.isLandObj(obj), basic = obj.def.supertypes && obj.def.supertypes.has('basic');
+    for (const { src, home, sp } of this.manaBonuses().list) {
+      if (src.zone !== 'battlefield') continue;
+      if (sp.attached) { if (src.attachedTo !== obj) continue; }
+      else {
+        if (!sp.permanent && !land) continue;
+        if (sp.sub && !obj.def.subLc.includes(sp.sub)) continue;
+        if (sp.basic && !basic) continue;
+        if (sp.whose === 'you' ? home !== this : sp.whose === 'opp' ? home === this : false) continue;
+      }
+      if (sp.freeze) { freeze = true; continue; }
+      const col = src.chosenColor;
+      if (sp.ofChosen && !(col && units.some(u => u.includes(col)))) continue;
+      let add;
+      if (sp.kind === 'same') add = Array(sp.n).fill([...new Set(units.join('').split(''))].join('') || 'C');
+      else if (sp.kind === 'chosen') add = Array(sp.n).fill(col || (this.identity && this.identity.length ? this.identity : 'C'));     // no colour on record (put in play by a test or an effect): any of theirs
+      else if (sp.kind === 'any') add = Array(sp.n).fill(this.identity && this.identity.length ? this.identity : 'C');
+      else add = sp.units.slice();
+      out.push(...add); from.push(src.def.name);
+    }
+    return { units: out, from, freeze };
+  }
   sources() {
     const c = this._refresh();
-    if (c.sources) return c.sources;
+    const mb = this.manaBonuses();
+    if (c.sources && c.sourcesSig === mb.sig) return c.sources;
+    c.sourcesSig = mb.sig;
     const out = c.sources = [];
     const rules = this.rules();
-    const triple = this._rulesText('nyxbloom', /if you tap a permanent for mana, it produces three times as much of that mana instead/i);
-    const landDouble = this._rulesText('landDouble', /whenever you tap a land for mana, add (one|an additional) mana of any type that land produced/i);
+    // "If you tap a permanent for mana, it produces twice / three times as much" (Mana Reflection, Nyxbloom Ancient).
+    const mult = this.bf.reduce((m, o) => m * (o.def.manaMult || 1), 1);
     for (const obj of this.bf) {
       const d = obj.def;
       if (d.tokenMana) { out.push({ id: obj.id, obj, units: rules.treasureDouble && /treasure/i.test(d.name) ? [this.identity, this.identity] : [this.identity], oneShot: true }); continue; }
@@ -1254,7 +1294,6 @@ class Game {
         if (sac && (sac.types || sac.sub) && !/^this\b/i.test(sac.text || '') && !/\bsacrifice this\b/i.test(rec.a.text || '')) continue;   // a sacrifice outlet: used through sacOutlets(), not as a plain mana source
         if (!cost.tap && !sac && !extra) { if (!d.isLand) { this.skip(d.name, 'mana ability with no tap cost (unused)'); continue; } }
         if ((cost.tap || !extra) && !this.canTapForCost(obj)) continue;
-        if (rec.hostLand && !this.bf.some(o => o.def.isLand && (rec.hostLand === 'land' || o.def.subLc.includes(rec.hostLand)))) continue;
         // Chrome Mox: "one mana of any of the exiled card's colors" — nothing until a card is imprinted, then only its colours.
         if (/exiled card'?s colou?rs/i.test(rec.a.text || '')) {
           const cs = obj.imprinted ? (obj.imprinted.def.colors || []).filter(x => /[WUBRG]/.test(x)) : [];
@@ -1302,11 +1341,16 @@ class Game {
           pick = opts.slice().sort((a, b) => net(b) - net(a) || a.life - b.life || (a.input + (a.inputPips || []).length) - (b.input + (b.inputPips || []).length))[0];
         }
         if (rules.lantern && d.isLand && pick.units.length === 1) pick = { units: [this.identity], input: pick.input, inputPips: pick.inputPips, life: pick.life };
-        // "Whenever you tap a land for mana, add one mana of any type that land produced" (Mirari's Wake, Zendikar Resurgent): each land makes double.
-        if (d.isLand && !pick.input && pick.units.length === 1 && landDouble) pick = Object.assign({}, pick, { units: pick.units.concat(pick.units) });
-        // Nyxbloom Ancient: "if you tap a permanent for mana, it produces three times as much of that mana instead".
-        if (triple && !pick.input && !oneShot && pick.units.length) pick = Object.assign({}, pick, { units: [].concat(pick.units, pick.units, pick.units) });
-        return { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: pick.life, oneShot: oneShot && options.length === 1, extra: pick.extra || null, noTap: !!pick.noTap };
+        // Tapped for mana: Mana Reflection / Nyxbloom multiply what it makes; Utopia Sprawl, Mirari's Wake, Mana Flare… add theirs.
+        let bonus = null;
+        if (!pick.input && !oneShot && !pick.noTap && pick.units.length) {
+          const made = pick.units;
+          if (mult > 1) pick = Object.assign({}, pick, { units: [].concat(...Array(mult).fill(made)) });
+          bonus = this.manaBonusFor(obj, made);
+          if (bonus.units.length) pick = Object.assign({}, pick, { units: pick.units.concat(bonus.units) });
+        }
+        return { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: pick.life, oneShot: oneShot && options.length === 1, extra: pick.extra || null, noTap: !!pick.noTap,
+          bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze), mult: mult > 1 && !pick.input && !oneShot && !pick.noTap ? mult : 1 };
       };
       // Mana with a spending restriction is offered only for spells it may pay for (`sourcesFor`).
       const free = choose(options.filter(o => !o.only)), limited = options.filter(o => o.only);
@@ -1335,10 +1379,15 @@ class Game {
     const byId = new Map(this.sources().map(s => [s.id, s]));
     for (const s of this.sources()) if (s.limited && !s.units.length) byId.set(s.id, s.limited[0].pick);
     let life = 0;
-    for (const id of plan.tap) { const s = byId.get(id); if (!s) continue; life += s.life || 0; if (s.extra) s.extra(); if (s.oneShot) this.sacrifice(s.obj); else if (!s.noTap) { s.obj.tapped = true; if (this.isCreature(s.obj)) this.tappedNow(s.obj); } }
+    for (const id of plan.tap) { const s = byId.get(id); if (!s) continue; life += s.life || 0; if (s.extra) s.extra(); if (s.oneShot) this.sacrifice(s.obj); else if (!s.noTap) { s.obj.tapped = true; if (this.isCreature(s.obj)) this.tappedNow(s.obj); this.manaTapped(s); } }
     if (life) this.loseLife(life);
     this.you.pool = plan.poolAfter;
     this.dirty();
+  }
+  /** After a source with extra mana from the rules is tapped: say where the mana came from; Vorinclex keeps the land from untapping. */
+  manaTapped(s) {
+    if (s.bonusFrom) this.note(`    ${s.bonusFrom.join(', ')}: more mana as ${s.obj.def.name} is tapped`);
+    if (s.freeze && !s.obj.frozen) { s.obj.frozen = true; this.note(`    ${s.obj.def.name} doesn't untap during its controller's next untap step`); }
   }
   /** There is one monarch at the table. */
   becomeMonarch() {

@@ -20,7 +20,8 @@ const { WEIGHT, HIDDEN } = require('./protocol');
 const keyOf = o => (o.stolen && o.stolen.card ? keyOf(o.stolen.card) : (o.home ? o.home.seat : 'x') + ':' + o.id);
 const SCAN_ZONES = ['command', 'battlefield', 'graveyard', 'exile', 'hand', 'library'];
 
-const STATUS_WORDS = { goaded: 'goaded', exerted: 'exerted', "doesn't untap": 'kept from untapping', 'no abilities': 'without its abilities', 'ring-bearer': 'the Ring-bearer', 'damage prevented': 'shielded from combat damage this turn' };
+const COLOUR_WORD = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
+const STATUS_WORDS = { 'chosen white': 'set to white', 'chosen blue': 'set to blue', 'chosen black': 'set to black', 'chosen red': 'set to red', 'chosen green': 'set to green', goaded: 'goaded', exerted: 'exerted', "doesn't untap": 'kept from untapping', 'no abilities': 'without its abilities', 'ring-bearer': 'the Ring-bearer', 'damage prevented': 'shielded from combat damage this turn' };
 /**
  * What the rules say about a permanent that is not printed on it or counted: goaded, exerted, stripped of its abilities,
  * the Ring-bearer, shielded by a fog this turn.
@@ -30,6 +31,7 @@ function statusOf(o, g) {
   if (o.goad && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) out.push('goaded');
   if (o.frozen) out.push(o.exerted ? 'exerted' : "doesn't untap");
   if (o.neutered) out.push('no abilities');
+  if (o.chosenColor && COLOUR_WORD[o.chosenColor]) out.push('chosen ' + COLOUR_WORD[o.chosenColor]);     // "as this enters, choose a color" (Utopia Sprawl)
   if (g && g.ringBearer === o) out.push('ring-bearer');
   const T = g && g.table, f = T && T.fog;
   if (f && f.key === T.turnId() && g.isCreature(o) && !(f.except && f.except(g, o))) out.push('damage prevented');
