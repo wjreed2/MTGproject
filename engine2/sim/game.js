@@ -184,6 +184,20 @@ class Game {
     }
     return ch;
   }
+  /**
+   * A static's condition for _chars. One about the controller's board only ("as long as you control seven or more
+   * enchantments", "your devotion to blue is less than five") is the same for every creature it covers, so it is
+   * worked out once per epoch and source (Hallowed Haunting cost 2.4M condition calls in one game).
+   */
+  _staticCond(c, cond, ctx) {
+    const t = cond.text;
+    if (cond._boardOnly === undefined) cond._boardOnly = !!t && /^as long as (?:you control|your devotion to)\b/i.test(t) && !/\b(?:it|its|this|enchanted|equipped|that)\b/i.test(t);
+    if (!cond._boardOnly || !ctx.src) return F.condition(this, cond, ctx);
+    const m = c.cond || (c.cond = new Map()), k = ctx.src.id + '\u0001' + t;
+    let r = m.get(k);
+    if (r === undefined) { r = F.condition(this, cond, ctx); m.set(k, r); }
+    return r;
+  }
   _chars(obj) {
     const c = this._refresh();
     let ch = c.chars.get(obj.id);
@@ -207,7 +221,7 @@ class Game {
       const { src, e } = ce;
       if (ce.self ? src !== obj : !F.matches(this, ce.filter, obj, src, null, { basePT: true })) continue;
       ctx.obj = obj;
-      if (e.condition) { ctx.src = src; if (F.condition(this, e.condition, ctx) !== true) continue; }
+      if (e.condition) { ctx.src = src; if (this._staticCond(c, e.condition, ctx) !== true) continue; }
       ctx.src = src;
       if (e.op === 'grant_keyword') { if (e.keyword) ch.keywords.add(String(e.keyword).toLowerCase()); continue; }
       if (e.op === 'set_pt') {
@@ -462,7 +476,7 @@ class Game {
     this._remove(obj);
     if (from === 'battlefield') {
       if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
-      for (const o of this.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; o.lastHostKey = this.turnKey; }
+      for (const o of this.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; o.lastHostKey = this.turnKey; o.lastHostEntry = obj.bfEntries || 0; }
       if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }       // a double-faced card is its front face everywhere else
       obj.level = 0; obj.wasCast = false; obj.castFromHand = false; obj.crewedKey = null; obj.unlocked = false;
       if (wasCreature && to === 'graveyard') { this.diedThisTurn++; this.turnLog('died').push({ def: obj.def, obj, token: !!obj.isToken, sub: obj.lastAnimSub0 || null }); }
@@ -491,7 +505,8 @@ class Game {
     if (obj.def.isCreature && from === 'graveyard' && to !== 'graveyard') this._emit('creature_leaves_gy', { obj });
     if (from === 'graveyard' && to !== 'graveyard' && !this._gyLeft && this._refresh().trig.length) { const q = this.queue.length; this._emit('leaves_gy', { obj }); if (this.queue.length > q) this._gyLeft = true; }
     if (from === 'battlefield') { const real = obj.def; if (fdLeft) obj.def = fdLeft; if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); if (fdLeft) obj.def = real; }
-    if (to === 'battlefield') this._entered(obj, Object.assign({}, opts, { from }));
+    // A permanent that returns is a new object: what was attached to it before no longer sees it (Kaya's Ghostform returned it once).
+    if (to === 'battlefield') { obj.bfEntries = (obj.bfEntries || 0) + 1; this._entered(obj, Object.assign({}, opts, { from })); }
     if (quake && obj.zone === to) { this.note(`    ${obj.def.name} returns tapped (earthbent)`); this.move(obj, 'battlefield'); if (obj.zone === 'battlefield') { obj.tapped = true; this.dirty(); } }
     if (comeback && obj.zone === 'graveyard') {
       this.note(`    ${obj.def.name} returns (${comeback === '-1/-1' ? 'persist' : 'undying'})`);
@@ -976,7 +991,7 @@ class Game {
       const gts = this.rules().grantTriggers;
       for (const k of gts) {
         if (k.holder || k.event !== event || k.src.neutered) continue;
-        const on = k.attached ? (k.src.attachedTo === evt.obj || (event === 'dies' && k.src.lastHost === evt.obj && k.src.lastHostKey === this.turnKey)) : F.matches(this, k.filter, evt.obj, k.src);
+        const on = k.attached ? (k.src.attachedTo === evt.obj || (event === 'dies' && k.src.lastHost === evt.obj && k.src.lastHostKey === this.turnKey && k.src.lastHostEntry === (evt.obj.bfEntries || 0))) : F.matches(this, k.filter, evt.obj, k.src);
         if (on) this.queue.push({ src: evt.obj, rec: k.rec, evt });
       }
     }
@@ -1797,6 +1812,7 @@ class Game {
     this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.mode === 'free' ? ' without paying its mana cost' : info.mode === 'overload' ? ' with overload' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++;
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
+    if (d.types.has('instant') || d.types.has('sorcery')) this.you.instSorcSpellsThisTurn = (this.you.instSorcSpellsThisTurn || 0) + 1;
     // "As an additional cost, pay X life" (Toxic Deluge): enough to kill the largest creature an opponent has, while keeping a cushion.
     if (!info.x && this.table && /additional cost[^.]*pay x life/i.test(d.text || '')) {
       const ts = this.foreignBf().filter(o => o.home.isCreature(o)).map(o => o.home.chars(o).toughness - (o.damage || 0)).sort((a, b) => b - a);
@@ -2172,6 +2188,8 @@ class Game {
     const out = [];
     for (const obj of this.bf) {
       if (!obj.def.isRoom || obj.unlocked) continue;
+      // A clone of a Room keeps its own card in frontDef (Clever Impersonator): it is not a door to unlock here.
+      if (obj.frontDef && !obj.frontDef.isRoom) continue;
       const locked = obj.frontDef ? obj.frontDef : obj.def.backDef;
       if (!locked) continue;
       const plan = this.planPay(locked.cost);
@@ -2445,7 +2463,8 @@ class Game {
   putFaceDown(obj, how) {
     if (obj.faceDown) return;
     obj.faceDown = { def: obj.def, how };
-    obj.def = faceDownDef(how === 'disguise' || how === 'cloak');
+    // Yedora, Grave Gardener: face down, "It's a Forest land" (a nameless land that taps for {G}, not a 2/2).
+    obj.def = how === 'forest' ? faceDownForestDef() : faceDownDef(how === 'disguise' || how === 'cloak');
     this.dirty();
   }
   /** Morph / megamorph / disguise on a card: { kind, cost } (the cost to turn it face up), or null. */
@@ -2549,7 +2568,7 @@ class Game {
     this.turnDamage = 0; this.turnCasts = 0; this.turnMana = 0;
     this._phase('untap');
     this.note(`── Turn ${this.turn}${extra ? ' (extra turn)' : ''} ──`);
-    this.you.landsPlayed = 0; this.you.spellsThisTurn = 0; this.you.creatureSpellsThisTurn = 0; this.extraCombats = 0;
+    this.you.landsPlayed = 0; this.you.spellsThisTurn = 0; this.you.creatureSpellsThisTurn = 0; this.you.instSorcSpellsThisTurn = 0; this.extraCombats = 0;
     this.you.drawnThisTurn = 0; this.diedThisTurn = 0; this.attackedThisTurn = false; this.castNames = new Set();
     this.oppLossTurn = 0; this.tokensThisTurn = 0; this.lifeGainTurn = 0;
     if (this.table) for (const p of this.opps) if (!p.dead && p.game !== this) p.game._othersUntap();
@@ -2926,6 +2945,11 @@ function faceDownDef(ward) {
     FD_DEFS = [mk(false), mk(true)];
   }
   return FD_DEFS[ward ? 1 : 0];
+}
+let FD_FOREST = null;
+function faceDownForestDef() {
+  if (!FD_FOREST) FD_FOREST = Object.assign(tokenDef({ name: 'face-down Forest', types: 'Land — Forest' }), { isToken: false, layout: 'normal', colors: [], text: '', faceDown: true });
+  return FD_FOREST;
 }
 // Morph / megamorph / disguise: { kind, cost } of turning it face up, from the keyword or the card's own costs.
 function morphOf(def) {

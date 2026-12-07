@@ -17,7 +17,7 @@ function interpretText(text) {
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
   // "Equipped creature" on an Equipment/Aura is the thing it is attached to; anywhere else it is any creature wearing one.
   eat(/\b(equipped|enchanted|fortified)(?: (creature|permanent|land|artifact|planeswalker))?\b/g, (g, o, src) => {
-    if (src && (src.def.isEquipment || src.def.isAura || src.attachedTo)) return src.attachedTo === o || (o.zone !== 'battlefield' && src.lastHost === o && src.lastHostKey === g.turnKey);   // "whenever equipped creature dies"
+    if (src && (src.def.isEquipment || src.def.isAura || src.attachedTo)) return src.attachedTo === o || (o.zone !== 'battlefield' && src.lastHost === o && src.lastHostKey === g.turnKey && src.lastHostEntry === (o.bfEntries || 0));   // "whenever equipped creature dies"
     const eq = /equipped/.test(key);
     return g.bf.some(x => x.attachedTo === o && (eq ? x.def.isEquipment : x.def.isAura));
   });

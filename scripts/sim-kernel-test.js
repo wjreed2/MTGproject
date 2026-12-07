@@ -580,6 +580,11 @@ console.log('rules found wrong by the sampled-turn audit');
   const host = bl.attachedTo; hb = g.you.hand.length;
   g.destroy(host); g.flush();
   check('"whenever equipped creature dies" sees the creature it was on', g.you.hand.length === hb + 2, [hb, g.you.hand.length]);
+  // The same card back on the battlefield is a new object: it dying again is not "equipped creature dies"
+  // (Kaya's Ghostform returned a creature that kept dying to a -1/-1 static, 20,000 times in one turn).
+  g.move(host, 'battlefield'); g.flush(); hb = g.you.hand.length;
+  g.destroy(host); g.flush();
+  check('…but not again once the card has returned and died unequipped', g.you.hand.length === hb, [hb, g.you.hand.length]);
 }
 
 {
@@ -3123,6 +3128,87 @@ console.log('playtest reports — fast lands, Riot Control, "it" after a targete
   const ctx = { src: bu, trigger: true };
   E.announce(g[0], bu.def.triggers[0].a.effects, ctx); E.run(g[0], bu.def.triggers[0].a.effects, ctx);
   check('"Put a +1/+1 counter on target creature. It gains flying": one target, and it gets both', asked === 1 && (b1.counters || {})['+1/+1'] === 1 && g[0].hasKw(b1, 'flying') && !g[0].hasKw(bu, 'flying'), { asked, counters: b1.counters });
+}
+
+{
+  // A board-only static condition is worked out once per epoch (Game#_staticCond); it must still follow the board.
+  const cond = { text: 'As long as you control three or more enchantments', metric: 'enchantment_count>=3' };
+  const haunt = card('Test Haunting', { mana_cost: '{2}{W}', types: T(['Enchantment']), colors: ['W'], abilities: [{ kind: 'static', applies_to: { types: ['creature'], controller: 'you', all: true },
+    effects: [{ op: 'grant_keyword', keyword: 'Flying', duration: 'while_condition', condition: cond }], text: 'As long as you control three or more enchantments, creatures you control have flying.' }] });
+  const glyph = card('Test Glyph', { mana_cost: '{W}', types: T(['Enchantment']), colors: ['W'] }, { qty: 3 });
+  const ox = card('Test Ox', { mana_cost: '{1}{W}', types: T(['Creature'], ['Ox']), colors: ['W'], pt: { power: '2', toughness: '2' } }, { qty: 3 });
+  const plains = card('Plains', { types: T(['Land'], ['Plains'], ['Basic']) }, { qty: 20 });
+  const { g, put } = table({ name: 'H', cards: [haunt, glyph, ox, plains] });
+  const [o1, o2] = [put('Test Ox'), put('Test Ox')]; put('Test Haunting'); put('Test Glyph');
+  const fly = () => [o1, o2].map(o => g.chars(o).keywords.has('flying')).join();
+  check('board-only static condition, two enchantments: no flying on either creature', fly() === 'false,false', fly());
+  put('Test Glyph');
+  check('…a third enchantment: both fly (the cached answer follows the board)', fly() === 'true,true', fly());
+  g.destroy(g.bf.find(o => o.def.name === 'Test Glyph')); g.flush();
+  check('…and lose it again when one leaves', fly() === 'false,false', fly());
+  // A clone of a Room (Clever Impersonator copying Moldering Gym // Weight Room) keeps its own card in frontDef:
+  // it is not offered as a door to unlock (unlocking it read the clone's card as a Room half and crashed).
+  for (let i = 0; i < 3; i++) put('Plains');
+  const [d1, d2] = [put('Test Glyph'), put('Test Ox')];
+  const door = Object.assign({}, d1.def, { name: 'Test Door', cost: { generic: 1, pips: [] }, isRoom: true });
+  const room = Object.assign({}, d1.def, { name: 'Test Room', isRoom: true, backDef: door, bothDef: Object.assign({}, d1.def, { name: 'Test Room (both)' }) });
+  d1.def = room; d2.frontDef = d2.def; d2.def = room;
+  const opts = g.unlockOptions();
+  check('a Room offers its locked door; a clone of the Room does not', opts.length === 1 && opts[0].obj === d1, opts.map(o => o.obj.def.name + '/' + (o.obj === d2 ? 'clone' : 'room')));
+}
+{
+  const E = require('../engine2/sim/effects');
+  const curio = card('Test Curiosity', { mana_cost: '{2}{U}{U}', types: T(['Enchantment', 'Creature'], ['Cat']), colors: ['U'], pt: { power: '4', toughness: '3' } });
+  const big = card('Test Big', { mana_cost: '{5}{B}', types: T(['Creature'], ['Horror']), colors: ['B'], pt: { power: '6', toughness: '6' } });
+  const small = card('Test Small', { mana_cost: '{B}', types: T(['Creature'], ['Rat']), colors: ['B'], pt: { power: '1', toughness: '1' } });
+  const swamp = card('Swamp', { types: T(['Land'], ['Swamp'], ['Basic']) }, { qty: 20 });
+  const { g, put } = table({ name: 'R', cards: [curio, big, small, swamp] });
+  // The Enduring cycle filed as return_from_gy (Enduring Curiosity's row): back as an enchantment, so an edict cannot take it
+  // again and again (with Fleshbag Marauder and Tergrid that was 20,000 triggers in one turn).
+  const cu = put('Test Curiosity'); g.move(cu, 'graveyard');
+  E.run(g, [{ op: 'return_from_gy', zone_from: 'graveyard', zone_to: 'battlefield', target: { who: 'owner' }, text: "return it to the battlefield under its owner's control. It's an enchantment." }], { src: cu, trigger: true, evt: { obj: cu } });
+  check('Enduring (return_from_gy form): back on the battlefield, not a creature', cu.zone === 'battlefield' && !g.isCreature(cu), [cu.zone, g.isCreature(cu)]);
+  // "Put that card from a graveyard onto the battlefield" (Tergrid), with no effect text: that card, not the best one in your graveyard.
+  const tergrid = [{ op: 'reanimate', zone_from: 'graveyard', zone_to: 'battlefield', target: { who: 'any', object: { text: 'that card' }, n_targets: 1 } }];
+  const bg = put('Test Big', 'graveyard'), sm = put('Test Small', 'graveyard');
+  E.run(g, tergrid, { src: cu, trigger: true, evt: { obj: sm } });
+  check('reanimate "that card" (target text only) returns the event card', sm.zone === 'battlefield' && bg.zone === 'graveyard', [sm.zone, bg.zone]);
+  // …and when that card is another player's (an opponent sacrificed it), not a card of your own instead.
+  const { Table } = require('../engine2/sim/table');
+  const fx = { name: 'R2', cards: [big, small, swamp] };
+  const t2 = new Table([0, 1].map(i => ({ deck: sim.loadDeck(fx), name: 'P' + (i + 1), pilot: sim.makePilot({}) })), { rng: sim.mulberry32(5), trace: true });
+  const [ga, gb] = t2.games;
+  const mine = ga.you.library.find(c => c.def.name === 'Test Big'); ga.move(mine, 'graveyard');
+  const theirs = gb.you.library.find(c => c.def.name === 'Test Small'); gb.move(theirs, 'graveyard');
+  E.run(ga, tergrid, { src: ga.you.library.find(c => c.def.name === 'Test Small'), trigger: true, evt: { obj: theirs } });
+  check("…an opponent's card: a logged skip, and none of your own comes back", mine.zone === 'graveyard' && theirs.zone === 'graveyard', [mine.zone, theirs.zone]);
+}
+{
+  // Thousand-Year Storm: one copy per other instant or sorcery you cast before it this turn (the stack count copied 300 times).
+  const E = require('../engine2/sim/effects');
+  const shock = card('Test Shock', { mana_cost: '{R}', types: T(['Instant']), colors: ['R'], abilities: [{ kind: 'static', effects: [{ op: 'damage', n: { kind: 'fixed', value: 2 }, target: { who: 'any_target', n_targets: 1 } }], text: 'Test Shock deals 2 damage to any target.' }] }, { qty: 4 });
+  const mtn = card('Mountain', { types: T(['Land'], ['Mountain'], ['Basic']) }, { qty: 20 });
+  const { g } = table({ name: 'S', cards: [shock, mtn] });
+  const storm = [{ op: 'copy_spell', n: { kind: 'count', of: { controller: 'you', types: ['instant', 'sorcery'], zone: 'stack', text: "other instant and sorcery spell you've cast before it this turn" } }, text: "copy it for each other instant and sorcery spell you've cast before it this turn. You may choose new targets for the copies." }];
+  const copies = n => { const sp = g.you.library.find(o => o.def.name === 'Test Shock'); sp.zone = 'stack'; g.you.instSorcSpellsThisTurn = n; const l0 = g.log.length;
+    E.run(g, storm, { src: null, trigger: true, abilityText: "Whenever you cast an instant or sorcery spell, copy it for each other instant and sorcery spell you've cast before it this turn.", evt: { obj: sp, event: 'cast_spell' } });
+    const line = g.log.slice(l0).map(x => x.text).find(t => /copy Test Shock/.test(t)); sp.zone = 'library'; return line ? (/×(\d+)/.exec(line) || [0, 1])[1] * 1 : 0; };
+  check('Thousand-Year Storm: the first spell of the turn is not copied', copies(1) === 0);
+  const c3 = copies(3);
+  check('…the third is copied twice', c3 === 2, c3);
+}
+{
+  // Yedora, Grave Gardener: "return it to the battlefield face down … It's a Forest land" — a land, not the creature again
+  // (Sakura-Tribe Elder came back as itself and was sacrificed 13,000 times in one turn).
+  const E = require('../engine2/sim/effects');
+  const elder = card('Test Elder', { mana_cost: '{1}{G}', types: T(['Creature'], ['Snake', 'Shaman']), colors: ['G'], pt: { power: '1', toughness: '1' } });
+  const fst = card('Forest', { types: T(['Land'], ['Forest'], ['Basic']) }, { qty: 20 });
+  const { g, put } = table({ name: 'Y', cards: [elder, fst] });
+  const el = put('Test Elder'); g.move(el, 'graveyard');
+  E.run(g, [{ op: 'reanimate', n: { kind: 'fixed', value: 1 }, target: { who: 'owner', object: { types: ['creature'], controller: 'you', other: true, token: false, zone: 'graveyard' } }, zone_from: 'graveyard', zone_to: 'battlefield', text: "you may return it to the battlefield face down under its owner's control. It's a Forest land." }], { src: null, trigger: true, evt: { obj: el } });
+  check('Yedora: the card comes back face down as a Forest land that taps for {G}', el.zone === 'battlefield' && el.def.isLand && !g.isCreature(el) && el.def.intrinsicMana.join() === 'G', [el.zone, el.def.name, g.isCreature(el)]);
+  g.move(el, 'graveyard');
+  check('…and is itself again once it leaves', el.def.name === 'Test Elder' && !el.faceDown, el.def.name);
 }
 
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);

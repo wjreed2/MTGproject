@@ -1097,7 +1097,11 @@ const OPS = {
   look_at(g, e, ctx) { return peek(g, e, ctx); },
   scry(g, e, ctx) { return scryLike(g, e, ctx, 'library'); },
   surveil(g, e, ctx) { return scryLike(g, e, ctx, 'graveyard'); },
-  return_from_gy(g, e, ctx) { return fromGraveyard(g, e, ctx, e.zone_to || 'hand'); },
+  return_from_gy(g, e, ctx) {
+    // The Enduring cycle filed as return_from_gy (Enduring Curiosity): back as an enchantment, as reanimate reads it.
+    if (e.zone_to === 'battlefield' && /\bit'?s not a creature\b|\bit'?s an enchantment\b/i.test(e.text || '')) return OPS.reanimate(g, e, ctx);
+    return fromGraveyard(g, e, ctx, e.zone_to || 'hand');
+  },
   reanimate(g, e, ctx) {
     // The second half of a blink: "…then return it to the battlefield".
     if (e.zone_from === 'exile' || (ctx.exiled && /\b(it|them|that card|those cards|each of them)\b/i.test(e.text || ''))) {
@@ -1432,6 +1436,9 @@ const OPS = {
     // "…for each other creature you control that the spell could target. Each copy targets a different one."
     let aims = [null];
     if (/for each other creature you control/i.test(at)) aims = g.bf.filter(o => o !== ctx.src && g.isCreature(o)).slice(0, capOf(g, 'spellCopies', MAX_SPELL_COPIES));     // each copy is its own spell on the stack: a hundred of them on a full board takes minutes at a real table
+    // Thousand-Year Storm: "for each other instant and sorcery spell you've cast before it this turn" (the count over the
+    // stack read every instant and sorcery anywhere, and copied 300 times).
+    else if (/for each other instant (?:and|or) sorcery spells? you'?ve cast before it this turn/i.test(at)) { const n = Math.max(0, (g.you.instSorcSpellsThisTurn || 1) - 1); if (!n) return false; aims = Array(Math.min(n, capOf(g, 'spellCopies', MAX_SPELL_COPIES))).fill(null); }
     else { const n = F.quantity(g, e.n, ctx, 1); const capN = capOf(g, 'spellCopies', MAX_SPELL_COPIES); if (n > capN) g.skip(cardName(ctx), 'spell copies capped at ' + capN); aims = Array(Math.min(n || 1, capN)).fill(null); }
     if (!aims.length) return false;
     const origItem = T && T.stack.find(x => x.obj === orig);
@@ -1885,9 +1892,13 @@ function fromGraveyard(g, e, ctx, to) {
     return false;
   }
   // "Whenever a creature … dies, return it to the battlefield [with a flying counter on it]": that card, nothing else.
-  const it = ctx.evt && ctx.evt.obj && /^(?:you may )?(?:return|put) (?:it|that card|that creature)\b/i.test((e.text || '').trim()) ? ctx.evt.obj : null;
+  // (Also when only the target says so: Tergrid's "put that card from a graveyard" has no effect text, and used to return
+  // the best creature from its own graveyard instead.)
+  const it = ctx.evt && ctx.evt.obj && (/^(?:you may )?(?:return|put) (?:it|that card|that creature)\b/i.test((e.text || '').trim()) || /^(?:it|that card|that creature)$/i.test(String(f.text || '').trim())) ? ctx.evt.obj : null;
   if (it) {
     if (it.zone !== 'graveyard' || it.isToken) return false;
+    if (g.isForeign && g.isForeign(it)) { g.skip(ctx.src ? ctx.src.def.name : '(kernel)', "another player's card from their graveyard onto your battlefield"); return false; }
+    if (to === 'battlefield' && /\bface down\b[^.]*\.\s*it'?s an? forest land\b/i.test(e.text || '')) g.putFaceDown(it, 'forest');
     const opts = {};
     const nx = ctx.next;
     if (to === 'battlefield' && nx && nx.op === 'put_counter' && /^with\b/i.test((nx.text || '').trim())) {
