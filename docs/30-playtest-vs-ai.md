@@ -64,8 +64,9 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
 3. **Opponents.** Before the table is made, the deck menu asks how many AI opponents (1, 2 or 3; default 3) and of
    which bracket (Any, or 1–4; default Any), remembered in that browser. They are drawn at random from one pool: the
    same user's other Commander decks the engine can play (at least 97% of non-land cards with semantics, nothing
-   unknown, the commander readable; up to 12 are checked) and the house pool (the public EDHREC-average lists in
-   `engine2/fixtures/decks`, snapshotted from the catalogue; the committed sim fixtures when the catalogue has none).
+   unknown, the commander readable; up to 12 are checked) and the house pool (the public lists in
+   `engine2/fixtures/decks`: EDHREC-average lists and printed precons, the sim judge's pools minus anyone's own decks,
+   88 lists of which 86 play; snapshotted from the catalogue, the committed sim fixtures when the catalogue has none).
    The person's own decks are not preferred: they used to be taken first, so the same two decks sat at every table.
    A deck's bracket is read from Game Changers (`bracketOf`: none 2, one to three 3, four or more 4; the house lists
    weakened on purpose, `weak-*.json`, with none are 1 and come to the table only at bracket 1 or 2), from the same
@@ -150,8 +151,8 @@ seats act through their bot; the person's seat and table-wide things through the
 | `control` | the card moved to its new controller's side |
 | `life`, `cmd_damage` | the life / commander-damage dial turned |
 | `poison`, `player_counters`, `designations` | the panel's Game section, per seat (the tabletop has no poison dial): poison, player counters, the monarch, the initiative, the Ring's level ("the Ring (2 of 4)"), the city's blessing; day or night for the table ("It is night") |
-| `trigger`, `ability`, `resolve` | a line, with its source and targets ringed |
-| `attack`, `blocks`, `combat_damage` | no move: the attackers, blockers, defending planeswalker or life dial are ringed and the line says who goes at whom |
+| `trigger`, `ability`, `resolve` | a line, with its source and targets ringed; `cast`, `trigger`, `ability`, `resolve` and moves off the stack also keep `playtest.show {stack}` (top first: spell or ability, controller, its text, targets), which the table draws as a stack panel and arrows from the top item to its targets |
+| `attack`, `blocks`, `combat_damage` | no move: the attackers, blockers, defending planeswalker or life dial are ringed and the line says who goes at whom; `playtest.show {combat}` carries who attacks whom and who blocks what, drawn as arrows in the attacker's / blocker's colour, cleared when combat's steps end |
 | `eliminated`, `game_over`, `say` | a line only. Engine lines another op already shows are dropped |
 | `pt`, `damage` | nothing on the table (the line, when it has weight) |
 
@@ -330,8 +331,8 @@ actions, and keeps a fog for an opponent's combat.
 
 - **Ward** is resolved as it triggers (the trigger is shown going on the stack and resolving), with no priority window
   in between. Ward costs other than mana or life are not read (they go on the not-read list).
-- **Combat choreography, stack arrows and damage flashes** are not drawn: combat is rings and lines; P/T changes and
-  damage marked are lines only.
+- **Combat choreography and damage flashes** are not drawn: combat is arrows, rings and lines (cards do not move to
+  attack); P/T changes and damage marked are lines only.
 - **Long games are not tidy:** a big AI board overflows its mat's rows.
 - **Single server process:** sessions live in the archive process. A restart ends them, and the cap is per process. An
   abandoned table holds its slot until the tabletop's 15-minute rule closes it.

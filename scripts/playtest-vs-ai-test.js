@@ -258,6 +258,37 @@ setInterval(() => {}, 1000);
   await sleep(30);
   const sayCast = says(room).slice(-1)[0];
   check('…then one say, after the move, naming the card and its target to ring, by the AI player who did it', sayCast && /casts Lightning Bolt/.test(sayCast.text) && sayCast.ids.includes(bolt.id) && sayCast.ids.includes(P.bears.id) && sayCast.by === b0.me, sayCast);
+  // the stack and combat as everyone sees them (playtest.show): on as cast / triggered, off as they resolve
+  {
+    const lastShow = k => { for (let i = room.shows.length - 1; i >= 0; i--) if (k in room.shows[i]) return room.shows[i][k]; return undefined; };
+    let stk = lastShow('stack');
+    check('stack: a spell cast is shown on it, with its card on the table, its controller\'s seat and what it targets', stk && stk.length === 1 && stk[0].kind === 'spell' && stk[0].name === 'Lightning Bolt' && stk[0].id === bolt.id && stk[0].seat === tab0 && stk[0].targets.length === 1 && stk[0].targets[0].id === P.bears.id, stk);
+    await A.emit({ type: 'trigger', seat: 2, card: { key: '2:100', name: 'Commander 2' }, targets: [{ key: 'player:0', name: 'Bot 0' }], text: 'Bot 2: Commander 2\'s trigger (deal 2 damage) targeting Bot 0 goes on the stack', weight: 1 });
+    await sleep(20);
+    stk = lastShow('stack');
+    check('…a trigger goes on top, saying what it does, pointing at a player by their table seat', stk.length === 2 && stk[0].kind === 'trigger' && stk[0].id === cmd[2].id && stk[0].seat === P.tabOf(2) && /deal 2 damage/.test(stk[0].text) && !/goes on the stack|targeting/.test(stk[0].text) && stk[0].targets[0].seat === tab0 && stk[1].name === 'Lightning Bolt', stk);
+    await A.emit({ type: 'resolve', seat: 2, item: 'trigger', card: { key: '2:100', name: 'Commander 2' }, text: 'Commander 2 trigger resolves', weight: 0.5 });
+    await sleep(20);
+    stk = lastShow('stack');
+    check('…and comes off as it resolves', stk.length === 1 && stk[0].name === 'Lightning Bolt', stk);
+    await A.emit({ type: 'move', seat: 0, card: { key: '0:5', name: 'Lightning Bolt' }, cards: [{ key: '0:5', name: 'Lightning Bolt' }], from: 'stack', to: 'graveyard', fromSeat: 0, toSeat: 0, text: 'Lightning Bolt resolves', weight: 2 });
+    await sleep(20);
+    check('…a spell comes off as it leaves the stack', lastShow('stack').length === 0, lastShow('stack'));
+    await A.emit({ type: 'attack', seat: 0, attackers: [{ card: { key: '0:100', name: 'Commander 0' }, defender: 2, target: { kind: 'player', seat: 2, key: 'player:2', name: 'Bot 2' }, power: 2, toughness: 2, keywords: [] }], text: 'Bot 0 attacks', weight: 3 });
+    await sleep(20);
+    let cb = lastShow('combat');
+    check('combat: each attacker and the table seat of the player it attacks', cb && cb.attackers.length === 1 && cb.attackers[0].id === cmd[0].id && cb.attackers[0].seat === P.tabOf(2) && cb.blocks.length === 0, cb);
+    await A.emit({ type: 'blocks', seat: 2, attacker: 0, blocks: [{ attacker: { key: '0:100', name: 'Commander 0' }, blockers: [{ key: '2:100', name: 'Commander 2' }] }], text: 'Bot 2 blocks', weight: 2 });
+    await sleep(20);
+    cb = lastShow('combat');
+    check('…then the blocks: which of the defender\'s creatures block which attacker', cb.blocks.length === 1 && cb.blocks[0].attacker === cmd[0].id && cb.blocks[0].blockers[0] === cmd[2].id, cb);
+    await A.emit({ type: 'step', seat: 0, step: 'damage', round: 1, text: 'combat damage', weight: 0.2 });
+    await sleep(20);
+    check('…kept through combat damage', lastShow('combat') && lastShow('combat').attackers.length === 1);
+    await A.emit({ type: 'step', seat: 0, step: 'end_combat', round: 1, text: 'end of combat', weight: 0.2 });
+    await sleep(20);
+    check('…and gone at the end of combat', lastShow('combat') === null, lastShow('combat'));
+  }
   // An AI seat's line about the person names them as they sat down (the table shows their seat under that name).
   await A.emit({ type: 'say', seat: 0, text: 'Bot 0 attacks: Goblin 2/2 → you (your life: 40)', weight: 1 });
   await sleep(30);
