@@ -1372,6 +1372,37 @@ for (const c of require('./fixtures/playtest-cards.json').cards) if (!ALL.has(c.
   check('Lluwen: activated by the person; the land discard is paid (Swamp) and Worms come; the Bears stay in hand', at(T, 0, 'Swamp') === 'graveyard' && at(T, 0, 'Grizzly Bears') === 'hand' && worms >= 1, { swamp: at(T, 0, 'Swamp'), bears: at(T, 0, 'Grizzly Bears'), worms, asked: asked && asked.options, refused: refusals(A) });
 }
 
+{
+  // Necrodominance: at the person's end step they name how much life to pay, then draw that many.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['Necrodominance'], 'Swamp'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Swamp', 'Swamp', 'Swamp', 'Necrodominance'], hand: [] }, 1: {} },
+    { ask(p) { if (p.kind === 'number' && /pay any amount of life/i.test(p.text)) { asked = p; return { value: 3 }; } return null; } }, { maxTurns: 1 });
+  const g = T.games[0];
+  check('Necrodominance: the person is asked how much life to pay (0 up to their life less one)', !!asked && asked.min === 0 && asked.max === 39, { asked, refused: refusals(A) });
+  check('…paid 3: three cards drawn, 3 life gone (no draw step under Necrodominance)', g.you.life === 37 && g.you.hand.length === 3, { life: g.you.life, hand: g.you.hand.length });
+}
+{
+  // Clackbridge Troll under an AI: at its combat the person (its opponent) is asked whether to sacrifice a creature.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['Hill Giant'], 'Forest'), [deckOf(['Clackbridge Troll'], 'Swamp')],
+    { 0: { battlefield: ['Forest', 'Hill Giant'], hand: [] }, 1: { battlefield: ['Swamp', 'Swamp', 'Swamp', 'Swamp', 'Swamp', 'Clackbridge Troll'] } },
+    { ask(p) { if (p.kind === 'yesno' && /sacrifice a creature of your choice/i.test(p.text)) { asked = p; return { yes: true }; } if (p.kind === 'choose' && /sacrific/i.test((p.what || '') + ' ' + (p.text || ''))) return { choose: [p.options[0].key] }; return null; } }, { maxTurns: 2 });
+  const tr = T.games[1].bf.find(o => o.def.name === 'Clackbridge Troll');
+  check('Clackbridge Troll (an AI\'s): at its combat the person is asked whether to sacrifice a creature', !!asked && /taps it, gains 3 life and draws a card/.test(asked.text), { asked, refused: refusals(A) });
+  check('…the person said yes: their Hill Giant is gone and the Troll\'s controller gained 3', at(T, 0, 'Hill Giant') !== 'battlefield' && T.games[1].you.life >= 43 && !!tr, { giant: at(T, 0, 'Hill Giant'), life: T.games[1].you.life });
+}
+{
+  // Gemstone Caverns: the person is not the starting player; asked whether to begin with it, then which card to exile.
+  let asked = null, exiled = null;
+  const { T, A } = scenario(deckOf(['Gemstone Caverns', 'Hill Giant', 'Grizzly Bears'], 'Forest'), [deckOf([], 'Island')],
+    { 0: {}, 1: { hand: ['Gemstone Caverns', 'Hill Giant', 'Grizzly Bears', 'Forest'] } },
+    { ask(p) { if (p.kind === 'yesno' && /opening hand: begin the game with it/i.test(p.text)) { asked = p; return { yes: true }; } if (p.kind === 'choose' && p.what === 'exile') { exiled = p; return { choose: [p.options.find(o => o.name === 'Grizzly Bears').key] }; } return null; } }, { maxTurns: 1, humanSeat: 1 });
+  const g = T.games.find(x => x.isHuman), gc = g.bf.find(o => o.def.name === 'Gemstone Caverns');
+  check('Gemstone Caverns: the person (second in turn order) is asked to begin with it', !!asked, { refused: refusals(A), prompts: A.prompts.map(p => p.kind + ':' + (p.text || '').slice(0, 60)) });
+  check('…it starts on the battlefield with a luck counter; the card they picked (Grizzly Bears) is exiled', !!gc && (gc.counters || {}).luck === 1 && !!exiled && g.you.exile.some(o => o.def.name === 'Grizzly Bears'), { gc: gc && gc.counters, exile: g.you.exile.map(o => o.def.name) });
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

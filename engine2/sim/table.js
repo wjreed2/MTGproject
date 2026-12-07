@@ -232,6 +232,25 @@ class Table {
     viewer.note(`    ${og.name} pays {${n}}`);
     return true;
   }
+  /**
+   * "Any opponent may sacrifice a creature of their choice. If a player does, …" (Clackbridge Troll): does `opp` sacrifice
+   * one (and which)? An AI seat gives up a creature it can spare: a token or a creature with mana value 2 or less and power
+   * 1 or less, never its commander. Returns whether it did.
+   */
+  oppMaySacrifice(viewer, opp, what, src) {
+    const og = opp.game;
+    if (!og || og.eliminated) return false;
+    const kind = String(what || 'creature').replace(/s$/, '');
+    const cands = og.bf.filter(o => (kind === 'creature' ? og.isCreature(o) : o.def.types.has(kind) || o.def.subLc.includes(kind)) && !o.phasedOut);
+    if (!cands.length) return false;
+    const spare = cands.filter(o => !o.isCommander && (o.isToken || (o.def.mv <= 2 && og.chars(o).power <= 1)));
+    if (!spare.length) return false;
+    const pick = og.pilot.chooseSacrifice(og, spare, 1)[0];
+    if (!pick) return false;
+    og.sacrifice(pick); og.flush();
+    viewer.note(`    ${og.name} sacrifices ${pick.def.name}${src ? ' to ' + src.def.name : ''}`);
+    return true;
+  }
   discardInstead(viewer, opp, cards, life) {
     const og = opp.game;
     if (!this.policy.discardInstead(null, { hand: og.you.hand.length, life: og.you.life }, cards, life)) return false;
@@ -563,6 +582,7 @@ class Table {
   play() {
     this.timeline = [];
     for (const g of this.games) { g.turn = 0; g.setup(); }
+    for (const g of this.games) g.openingHandActions(g === this.games[0]);     // Gemstone Caverns, Leylines: the first seat starts
     const opening = this.log.length;
     for (this.round = 1; this.round <= this.opts.maxTurns; this.round++) {
       for (const g of this.games) {

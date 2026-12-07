@@ -1386,6 +1386,12 @@ function makePilot(options) {
       return true;
     },
     chooseBottom(g, n) { return g.you.hand.slice().sort((a, b) => keepValue(g, a) - keepValue(g, b)).slice(0, n); },
+    /** "Pay any amount of life. If you do, draw that many cards" (Necrodominance): fill the hand to its maximum, keeping 15 life and half of it. */
+    chooseLifeToPay(g, ctx) {
+      const want = Math.max(0, (g.maxHandSize ? g.maxHandSize() : 7) - g.you.hand.length);
+      const spare = Math.max(0, Math.min(g.you.life - 15, Math.floor(g.you.life / 2)));
+      return Math.min(want, spare, Math.max(0, g.you.library.length - 3));
+    },
     chooseDiscard(g, n, except, opts) {
       return g.you.hand.filter(o => o !== except && (!opts || !opts.only || opts.only(o))).sort((a, b) => keepValue(g, a) - keepValue(g, b) || b.def.mv - a.def.mv).slice(0, n);
     },

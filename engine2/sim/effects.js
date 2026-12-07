@@ -357,6 +357,16 @@ const OPS = {
       for (const o of oppsFor(g, side(e, ctx, 'opp1') === 'you' ? 'opp1' : side(e, ctx, 'opp1'))) g.loseLifeOpp(o, up ? Math.ceil(o.life / 2) : Math.floor(o.life / 2));
       return true;
     }
+    // "You may pay any amount of life. If you do, draw that many cards." (Necrodominance): the pilot names the amount
+    // (the person, at a live table); "that many" is it.
+    if (e.n && /^any amount of life$/i.test(String(e.n.formula || '').trim()) && side(e, ctx, 'you') === 'you') {
+      if (ctx.announcing) return false;
+      const k = Math.max(0, Math.min(g.you.life - 1, Math.floor(g.pilot.chooseLifeToPay ? g.pilot.chooseLifeToPay(g, ctx) : 0)));
+      ctx.amount = k;
+      if (k <= 0) { g.note('    pays no life'); return false; }
+      g.loseLife(k); g.note(`    pays ${k} life`);
+      return true;
+    }
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null) n = refQty(e, ctx);
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
@@ -1224,6 +1234,26 @@ const OPS = {
       for (const x of e.sub) did = !!OPS[x.op](g, Object.assign({}, x, { target: e.target, duration: e.duration || x.duration, text: x.text || text }), ctx) || did;
       return did;
     }
+    // A granted triggered ability, in quotation marks ('Target creature gets +2/+0 and gains "When this creature dies,
+    // return it to the battlefield tapped …"' — Fake Your Own Death): the creature carries the trigger (obj.gained) until
+    // the end of the turn (or for good); Game#emit fires it from there, dying included. "Target creature gets … and
+    // gains …" is one target: the one the effect beside it picked.
+    if (e.granted && e.granted.kind === 'triggered' && e.granted.event && (e.sub || []).length && /^(eot|permanent)$/.test(untilOf(e))) {
+      if (ctx.announcing) return false;
+      const same = k => k !== e && k.target && JSON.stringify(k.target) === JSON.stringify(e.target);
+      let hosts = null;
+      if (ctx.picked) for (const [k, xs] of ctx.picked) if (same(k)) { hosts = xs.filter(x => x && !x.kind && x.zone === 'battlefield'); break; }
+      if (!hosts && ctx.aimed && ctx.aimed.length) hosts = ctx.aimed.filter(o => o.zone === 'battlefield');
+      if (!hosts) hosts = ownTargets(g, e, ctx);
+      if (!hosts.length) return false;
+      const T = g.table, until = untilOf(e) === 'permanent' ? null : (T ? T.turnId() : g.turnKey);
+      const rec = { a: { kind: 'triggered', trigger: { event: e.granted.event, subject: { or_self: true } }, effects: e.sub, text: text }, idx: 'gained:' + (ctx.src ? ctx.src.id : 0) + ':' + e.granted.event, granted: true };
+      for (const o of hosts) {
+        (o.gained = o.gained || []).push({ event: e.granted.event, rec, until, entry: o.bfEntries || 0, by: g });
+        g.note(`    ${o.def.name} gains "${text.slice(0, 70)}${text.length > 70 ? '…' : ''}"${until ? ' until end of turn' : ''}`);
+      }
+      return true;
+    }
     if (e.granted) return skip(g, ctx, 'granted ' + e.granted.kind + ' ability on resolution not modelled: ' + (text || (ctx.abilityText || '')).slice(0, 80));
     return skip(g, ctx, (/emblem/i.test(text) ? 'emblem' : 'grant_ability') + ' not modelled: ' + text.slice(0, 80));
   },
@@ -1943,6 +1973,7 @@ function fromGraveyard(g, e, ctx, to) {
     if (g.isForeign && g.isForeign(it)) { g.skip(ctx.src ? ctx.src.def.name : '(kernel)', "another player's card from their graveyard onto your battlefield"); return false; }
     if (to === 'battlefield' && /\bface down\b[^.]*\.\s*it'?s an? forest land\b/i.test(e.text || '')) g.putFaceDown(it, 'forest');
     const opts = {};
+    if (to === 'battlefield' && /\b(?:battlefield|it) tapped\b/i.test(e.text || '')) opts.tapped = true;      // "return it to the battlefield tapped" (Fake Your Own Death)
     const nx = ctx.next;
     if (to === 'battlefield' && nx && nx.op === 'put_counter' && /^with\b/i.test((nx.text || '').trim())) {
       const k = F.quantity(g, nx.n, ctx, 1) || 1;
@@ -2229,6 +2260,17 @@ function runList(g, list, ctx) {
         e = Object.assign({}, e, { condition: null });
       }
     }
+    // "Any opponent may sacrifice a creature of their choice. If a player does, tap this creature, you gain 3 life, and you
+    // draw a card." (Clackbridge Troll): each opponent in turn order may; the first who does sets it off (Table#oppMaySacrifice:
+    // the AI when it has a creature it can spare, the person at a live table when they say so).
+    { const ms = e.condition && /^any opponent may sacrifice (?:a|an) ([a-z ]+?) of their choice[;.,]? ?if (?:a player|one|they|an opponent) does$/i.exec(String(e.condition.text || '').trim());
+      if (ms) {
+        if (ctx.announcing || !g.table) { ctx.prevDid = false; continue; }
+        const what = ms[1].toLowerCase();
+        const who = g.livingOpps().find(p => g.table.oppMaySacrifice(g, p, what, ctx.src));
+        if (!who) { ctx.prevDid = false; continue; }
+        e = Object.assign({}, e, { condition: null });
+      } }
     // "You may pay {X}, where X is less than or equal to the amount of life you gained. If you do, draw X cards" (Well of Lost Dreams).
     if (e.condition && /^you may pay \{x\}\. if you do$/i.test(String(e.condition.text || '').trim())) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
@@ -2568,7 +2610,7 @@ function runList(g, list, ctx) {
     else {
       // "Choose a creature type. Destroy all creatures that aren't of the chosen type." (Kindred Judgment): a spell's
       // choice, made as it resolves (the pilot's, or the person's at a live table), kept on the spell for the filters.
-      if (!ctx.announcing && ctx.src && !ctx.typeChosen && ((e.op === 'choose' && e.choice === 'creature_type') || (/(?:^|\. )choose a creature type\b/i.test(e.text || '') && !/\bas [^.]*\benters\b/i.test(e.text || '')))) {
+      if (!ctx.announcing && ctx.src && !ctx.typeChosen && ((e.op === 'choose' && e.choice === 'creature_type') || (/(?:^|\. )choose a creature type\b/i.test(e.text || ctx.abilityText || (ctx.spell && ctx.src.def.text) || '') && !/\bas [^.]*\benters\b/i.test(e.text || ctx.abilityText || (ctx.spell && ctx.src.def.text) || '')))) {
         ctx.typeChosen = true;
         ctx.src.chosenType = g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, ctx.src) : g.chosenType;
         if (ctx.src.chosenType) g.note(`    ${ctx.src.def.name}: chooses ${ctx.src.chosenType}`);

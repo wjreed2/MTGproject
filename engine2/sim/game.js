@@ -29,6 +29,10 @@ const STATIC_OPS = new Set(['pump', 'grant_keyword', 'set_pt', 'cost_reduction']
 // Static ops that cannot change a goldfish result (they only constrain or inform).
 const STATIC_MOOT = new Set(['restriction', 'cost_increase', 'reveal', 'look_at']);
 
+// "If a card [or token] would be put into your / a / an opponent's graveyard from anywhere, exile it instead."
+const WORDN = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const GY_EXILE = /if a card( or token)? would be put into (your|a|an opponent'?s) graveyard from anywhere, exile it instead/i;
+
 class Game {
   constructor(deck, opts) {
     this.opts = Object.assign({ maxTurns: 20, interaction: 'hold', trace: false, opponents: 'typical' }, opts);
@@ -293,7 +297,7 @@ class Game {
         if (/creature cards? in your graveyard ha(s|ve) encore/i.test(e.text || rec.a.text || '')) continue;   // graveyardKeywordOptions
         if (/^you may activate abilities of creatures you control as though those creatures had haste\.?$/i.test(String(e.text || rec.a.text || '').trim())) continue;   // canTapForCost
         if (/assigns combat damage equal to its toughness rather than its power|can attack as though they didn'?t have defender/i.test(String(e.text || rec.a.text || ''))) continue;   // combatPower, defenderMayAttack
-        if (/^\s*start your engines!?\s*(start your engines!?\s*)?$|has all activated abilities of all [a-z]+ cards in (your graveyard|all graveyards)|as you cascade, you may put a land card|nonland permanent cards in your graveyard have retrace|nonartifact spells you cast have improvise|choose a background|^partner with\b/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // pilot castOptions / castable; deck-building
+        if (/^\s*start your engines!?\s*(start your engines!?\s*)?$|has all activated abilities of all [a-z]+ cards in (your graveyard|all graveyards)|if this card is in your opening hand[^.]*you may begin the game with|as you cascade, you may put a land card|nonland permanent cards in your graveyard have retrace|nonartifact spells you cast have improvise|choose a background|^partner with\b/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // pilot castOptions / castable; deck-building
         if (/^(choose a background|partner with [^.]+|partner)\.?$/i.test(String(e.text || rec.a.text || '').replace(/\s*\(.*$/, '').trim())) continue;   // deck-building, nothing in play
         if ((e.op === 'restriction' || e.op === 'change_type') && d.notCreatureWhile && /isn'?t a creature/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // a god's devotion clause: Game#isCreature
         // v7: a restriction with a kind is read where the kernel honours it, or logged — never silently moot.
@@ -402,7 +406,22 @@ class Game {
     return out;
   }
   landPlays() { return this.you.landPlays + this.rules().extraLands; }
+  /** "Your maximum hand size is five" (Necrodominance): the smallest such number among this player's permanents, else seven. */
+  maxHandSize() {
+    let n = MAX_HAND;
+    for (const o of this.bf) { if (o.neutered) continue; const d = o.def; if (d._maxHand === undefined) { const m = /\byour maximum hand size is (\w+)\b/i.exec(d.text || ''); d._maxHand = m ? (WORDN[m[1].toLowerCase()] != null ? WORDN[m[1].toLowerCase()] : +m[1]) : null; } if (d._maxHand != null && Number.isFinite(d._maxHand)) n = Math.min(n, d._maxHand); }
+    return n;
+  }
+  /** Does a "would be put into a graveyard, exile it instead" replacement send `obj` (going to this player's graveyard) to exile? */
+  gyExiled(obj) {
+    const kinds = g => { const out = []; for (const o of g.bf) { if (o.neutered || o.phasedOut) continue; const d = o.def; if (d._gyx === undefined) { const m = GY_EXILE.exec(d.text || ''); d._gyx = m ? { tokens: !!m[1], whose: m[2].toLowerCase().replace(/'/g, '') } : null; } if (d._gyx) out.push(d._gyx); } return out; };
+    const card = k => k.tokens || !obj.isToken;
+    if (kinds(this).some(k => card(k) && (k.whose === 'your' || k.whose === 'a'))) return true;
+    for (const p of this.opps || []) { const og = p.game; if (!og || og.eliminated) continue; if (kinds(og).some(k => card(k) && (k.whose === 'a' || k.whose === 'an opponents'))) return true; }
+    return false;
+  }
   _simpleReplacement(rec) {
+    if (GY_EXILE.test(rec.a.text || '')) return true;                  // Game#move: Necrodominance, Rest in Peace, Leyline of the Void
     const ev = String((rec.a.replaces && rec.a.replaces.event) || '').toLowerCase();
     const effs = rec.a.effects || [];
     return /etb|enter/.test(ev) && effs.length > 0 && effs.every(e => (e.op === 'put_counter' && (!e.target || !e.target.object || e.target.object.or_self)) || e.op === 'tap');
@@ -467,6 +486,9 @@ class Game {
     }
     const wasCreature = from === 'battlefield' && this.isCreature(obj);
     // "If a creature an opponent controls would die, exile it instead" (Vren, the Relentless) — and the table counts creatures exiled this turn.
+    // "If a card or token would be put into your graveyard from anywhere, exile it instead" (Necrodominance), "…into a
+    // graveyard…" (Rest in Peace), "If a card would be put into an opponent's graveyard…" (Leyline of the Void).
+    if (to === 'graveyard' && this.gyExiled(obj)) { to = 'exile'; comeback = null; }
     if (wasCreature && to === 'graveyard' && this.table && this.opps.some(p => p.game && !p.game.eliminated && p.game.bf.some(o => (o.def._vren == null ? (o.def._vren = /if a creature an opponent controls would die, exile it instead/i.test(o.def.text || '')) : o.def._vren) && !o.neutered))) { to = 'exile'; comeback = null; }
     if (wasCreature && to === 'exile' && this.table) this.table.noteExiled(this);
     // An earthbent land that dies or is exiled comes back tapped, a plain land again.
@@ -990,6 +1012,13 @@ class Game {
         for (const h of holders) this.queue.push({ src: h, rec: k.rec, evt });
       }
     }
+    // A trigger the object gained on its own (a spell gave it, in quotation marks: Fake Your Own Death): this battlefield
+    // stay of it only, and only while it lasts. "When this creature dies" fires from the graveyard, as the trigger looks back.
+    if (evt.obj && evt.obj.gained && evt.obj.gained.length && (evt.obj.home || this) === this) {
+      const now = this.table ? this.table.turnId() : this.turnKey;
+      evt.obj.gained = evt.obj.gained.filter(k => k.until == null || k.until === now);
+      for (const k of evt.obj.gained) if (k.event === event && k.entry === (evt.obj.bfEntries || 0)) this.queue.push({ src: evt.obj, rec: k.rec, evt });
+    }
     if (evt.obj && evt.controller === 'you' && evt.obj.home === this) {
       const gts = this.rules().grantTriggers;
       for (const k of gts) {
@@ -1374,6 +1403,19 @@ class Game {
             const each = e.modes.options.map(o => parseProduced(o[0].mana, F.quantity(this, o[0].n, { src: obj }, 1), this.identity));
             if (each.every(u => u && u.length === 1)) { units.push([...new Set(each.map(u => u[0]).join('').split(''))].join('')); continue; }
             if (each[0]) { units = units.concat(each.slice().sort((x, y) => y.length - x.length)[0]); continue; }
+          }
+          // "{T}: Add {C}. If Gemstone Caverns has a luck counter on it, instead add one mana of any color.": with the
+          // counter, the branch's mana replaces what came before it.
+          if (e.op === 'branch' && e.condition && (e.sub || []).length && e.sub.every(x => x.op === 'add_mana')) {
+            const cm = /^if (?:it|this (?:land|artifact|permanent)|~|(.+?)) has an? ([a-z+\/0-9-]+) counters? on it$/i.exec(String(e.condition.text || '').trim());
+            if (cm && (!cm[1] || cm[1].toLowerCase() === String(d.name).toLowerCase())) {
+              if (((obj.counters || {})[cm[2].toLowerCase()] || 0) > 0) {
+                const alt = [];
+                for (const x of e.sub) { const u = parseProduced(x.mana, F.quantity(this, x.n, { src: obj }, 1), this.identity); if (u) alt.push(...u); }
+                if (alt.length) units = alt;
+              }
+              continue;
+            }
           }
           // Riders are not mana: "Spend this mana only to cast…" limits it; a painland's damage is not paid here.
           if (e.op !== 'add_mana') { if (/spend this mana only/i.test(e.text || '')) only = spendOnly(e.text); else if (e.op === 'restriction' && e.restriction_kind === 'spend_only') only = spendOnly((/spend this mana only[^.]*/i.exec(rec.a.text || '') || [''])[0]); else if (e.op === 'damage' && d.manaAbilities.length === 1 && e.target && e.target.who === 'you') pain += F.quantity(this, e.n, { src: obj }, 0) || 0; continue; }
@@ -2585,8 +2627,33 @@ class Game {
     this.stats.mulligans = mull;
     this.note(`keep ${this.you.hand.length} (${mull} mulligan${mull === 1 ? '' : 's'}): ${this.you.hand.map(c => c.def.name).join(', ')}`);
   }
+  /**
+   * "If this card is in your opening hand [and you're not the starting player], you may begin the game with it on the
+   * battlefield [with a luck counter on it. If you do, exile a card from your hand.]" (Gemstone Caverns, the Leylines):
+   * after mulligans, before the first turn. The pilot says whether (pilot.beginWithWanted; the person, at a live table).
+   */
+  openingHandActions(starting) {
+    for (const o of this.you.hand.slice()) {
+      const t = o.def.text || '', nm = String(o.def.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const m = new RegExp("if this card is in your opening hand(,? and you'?re not the starting player)?, you may begin the game with (?:it|this card|" + nm + ") on the battlefield( with an? ([a-z]+) counter on it)?(\\. if you do, exile a card from your hand)?", 'i').exec(t);
+      if (!m || o.zone !== 'hand') continue;
+      if (m[1] && starting) continue;
+      const exileOne = !!m[4];
+      if (exileOne && this.you.hand.length < 2) continue;
+      if (this.pilot.beginWithWanted && !this.pilot.beginWithWanted(this, o, exileOne)) continue;
+      this.move(o, 'battlefield', m[2] ? { withCounters: { [m[3].toLowerCase()]: 1 } } : {});
+      o.sick = false;
+      this.note(`${o.def.name} begins the game on the battlefield${m[2] ? ' with a ' + m[3].toLowerCase() + ' counter' : ''}`);
+      if (exileOne) {
+        const x = this.pilot.chooseDiscard(this, 1, o, { only: () => true, purpose: 'exile' })[0];
+        if (x) { this.move(x, 'exile'); this.note(`    exiles ${x.def.name} from hand`); }
+      }
+    }
+    this.flush();
+  }
   play() {
     this.setup();
+    this.openingHandActions(true);
     for (this.turn = 1; this.turn <= this.opts.maxTurns && !this.over; this.turn++) {
       this.yourTurn(false);
       while (this.you.extraTurns > 0 && !this.over) { this.you.extraTurns--; this.yourTurn(true); }
@@ -2652,7 +2719,7 @@ class Game {
       for (const fn of this.endStep.splice(0)) fn();
       this.flush();
       const hl = this.table && this.table.locked(this, 'hand_minus');
-      const maxHand = Math.max(0, MAX_HAND - (hl ? hl.reduce((n, x) => n + x.l.n, 0) : 0));
+      const maxHand = Math.max(0, this.maxHandSize() - (hl ? hl.reduce((n, x) => n + x.l.n, 0) : 0));
       if (!this.you.noMaxHand && this.you.hand.length > maxHand) for (const o of this.pilot.chooseDiscard(this, this.you.hand.length - maxHand)) this.discard(o);
       for (const o of this.bf) { o.damage = 0; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'eot'); }
       for (const o of this.you.exile.slice()) if (o.playableUntil && o.playableUntil <= this.turnSeq) o.playableUntil = 0;

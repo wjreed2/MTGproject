@@ -226,12 +226,23 @@ function makeHumanPilot(D) {
     chooseBottom(g, n) { return D.choose({ what: 'bottom', text: `Put ${n} card${n === 1 ? '' : 's'} from your hand on the bottom of your library`, cands: g.you.hand.slice(), min: n, max: n, dflt: ai.chooseBottom(g, n), private: true }); },
     wantsDredge(g, obj) { return D.yesno({ what: 'dredge', text: `Dredge ${obj.def.name} instead of drawing?`, card: obj, dflt: false }); },
     // ── cards the rules make the person choose ─────────────────────────────
+    /** "Pay any amount of life. If you do, draw that many cards" (Necrodominance): the person names the amount. */
+    chooseLifeToPay(g, ctx) {
+      const dflt = ai.chooseLifeToPay(g, ctx);
+      return D.askNumber({ what: 'life', card: ctx && ctx.src, min: 0, max: Math.max(0, g.you.life - 1), dflt,
+        text: `${ctx && ctx.src ? ctx.src.def.name + ': p' : 'P'}ay any amount of life (you have ${g.you.life}), then draw that many cards` });
+    },
+    /** "You may begin the game with it on the battlefield" (Gemstone Caverns, a Leyline): the person says. */
+    beginWithWanted(g, obj, exileOne) {
+      return D.yesno({ what: 'begin_with', card: obj, dflt: true, yesWord: 'Begin with it', noWord: 'Keep it in hand',
+        text: `${obj.def.name} is in your opening hand: begin the game with it on the battlefield${exileOne ? ' (then exile a card from your hand)' : ''}?` });
+    },
     chooseDiscard(g, n, except, opts) {
       const only = opts && opts.only;
       const cands = g.you.hand.filter(o => o !== except && (!only || only(o)));
       if (n <= 0 || !cands.length) return [];
       if (forced(cands, n)) return cands.slice(0, n);
-      return D.choose({ what: 'discard', text: `${only ? 'Choose' : 'Discard'} ${n === 1 ? 'a card' : n + ' cards'}${only ? ' from your hand' : ''}`, cands, min: n, max: n, dflt: ai.chooseDiscard(g, n, except, opts), private: true });
+      return D.choose({ what: opts && opts.purpose === 'exile' ? 'exile' : 'discard', text: `${opts && opts.purpose === 'exile' ? 'Exile' : only ? 'Choose' : 'Discard'} ${n === 1 ? 'a card' : n + ' cards'}${only ? ' from your hand' : ''}`, cands, min: n, max: n, dflt: ai.chooseDiscard(g, n, except, opts), private: true });
     },
     chooseSacrifice(g, cands, n, src) {
       if (n <= 0 || !cands.length) return [];

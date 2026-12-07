@@ -81,6 +81,10 @@ class LiveTable extends Table {
     if (opp && opp.game && opp.game.isHuman && this.D.S.live) return this.D.askPay(viewer, opp, n, info || {});
     return super.payTax(viewer, opp, n, info);
   }
+  oppMaySacrifice(viewer, opp, what, src) {
+    if (opp && opp.game && opp.game.isHuman && this.D.S.live) return this.D.askMaySacrifice(viewer, opp, what, src);
+    return super.oppMaySacrifice(viewer, opp, what, src);
+  }
   discardInstead(viewer, opp, cards, life) {
     if (opp && opp.game && opp.game.isHuman && this.D.S.live) return this.D.askDiscardOrLife(viewer, opp, cards, life);
     return super.discardInstead(viewer, opp, cards, life);
@@ -1276,6 +1280,21 @@ function makeDriver(c, port, hs) {
       if (!yes) { viewer.note(`    you do not pay {${n}}`); return false; }
       g.pay(plan);
       viewer.note(`    you pay {${n}}`);
+      return true;
+    },
+    /** "Any opponent may sacrifice a creature of their choice. If a player does, …": the person says yes and picks one, or no. */
+    askMaySacrifice(viewer, opp, what, src) {
+      const og = opp.game, S = D.S;
+      const kind = String(what || 'creature').replace(/s$/, '');
+      const cands = og.bf.filter(o => (kind === 'creature' ? og.isCreature(o) : o.def.types.has(kind) || o.def.subLc.includes(kind)) && !o.phasedOut);
+      if (!cands.length) return false;
+      const name = src ? src.def.name : S.who(viewer.seat);
+      const what2 = src && /tap this creature, you gain 3 life, and you draw a card/i.test(src.def.text || '') ? `${S.who(viewer.seat)} taps it, gains 3 life and draws a card` : `${S.who(viewer.seat)} gets what ${name} says`;
+      if (!D.yesno({ what: 'may_sacrifice', card: src || null, text: `${name}: sacrifice a ${kind} of your choice? If you do, ${what2}.`, yesWord: 'Sacrifice one', noWord: 'No', dflt: false })) return false;
+      const pick = og.pilot.chooseSacrifice(og, cands, 1)[0];
+      if (!pick) return false;
+      og.sacrifice(pick); og.flush();
+      viewer.note(`    ${og.name} sacrifices ${pick.def.name}${src ? ' to ' + src.def.name : ''}`);
       return true;
     },
     askDiscardOrLife(viewer, opp, cards, life) {

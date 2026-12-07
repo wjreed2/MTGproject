@@ -44,6 +44,12 @@ function interpretText(text) {
   eat(/\bthat (each )?have different names\b/g, null);
   eat(/\bthat (doesn'?t|don'?t) have the same name as another (permanent|creature) you control\b/g, (g, o) => !g.bf.some(x => x !== o && x.def.name === o.def.name));
   eat(/\bthat (aren'?t|isn'?t) legendary\b/g, (g, o) => !o.def.isLegendary);
+  // "Each creature that isn't an Insect, Rat, Spider, or Squirrel" (Swarmyard Massacre): none of those creature types.
+  { const nt = /\b(?:that )?(?:isn'?t|aren'?t|is not|are not) (?:an? )?((?:[a-z-]+, )*[a-z-]+,? (?:or|and(?:\/or)?) (?:an? )?[a-z-]+|[a-z-]+)(?=\s*$| that\b| you\b|,)/.exec(rest);
+    if (nt && !/\b(legendary|tapped|attacking|blocking|of the chosen type)\b/.test(nt[0])) {
+      const words = nt[1].split(/,? (?:or|and(?:\/or)?) |, /).map(w => w.replace(/^an? /, '').trim()).filter(Boolean).map(w => w.replace(/(ie)s$/, 'y').replace(/(?<!s)s$/, ''));
+      if (words.length) { preds.push((g, o) => !words.some(w => o.def.subLc.includes(w) || o.def.types.has(w))); rest = rest.replace(nt[0], ' '); }
+    } }
   eat(/\bthat entered (the battlefield )?this turn\b/g, (g, o) => o.enteredTurn === g.turn);
   eat(/\b(a card )?played from exile\b/g, (g, o) => o.castFrom === 'exile' || o.zone === 'exile');           // Prosper (lands: the play_from_exile event)
   eat(/\bfrom anywhere other than (their|your) hand\b/g, (g, o) => !!o.castFrom && o.castFrom !== 'hand');   // Ghostly Pilferer
