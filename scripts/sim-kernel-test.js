@@ -2039,6 +2039,7 @@ console.log('Single Combat; Reconnaissance needs an attacker; equip commander');
   oxen[0].attacking = false;
   E.run(g, [{ op: 'attach', target: { who: 'any', object: { types: ['creature'], controller: 'you' } }, text: 'Equip commander {3}' }], { src: pl });
   check('equip commander: not attached to a creature that is not the commander', !pl.attachedTo || pl.attachedTo.isCommander, pl.attachedTo && pl.attachedTo.def.name);
+  check('…and cannot be activated with no commander on the battlefield', g.bf.some(o => o.isCommander) || g.activatable(pl, pl.def.activated[0]) === null);
   E.run(g, [{ op: 'sacrifice_forced', target: { who: 'each_player', object: { types: ['creature', 'planeswalker'], all: true } }, text: 'Each player chooses a creature or planeswalker they control, then sacrifices the rest.' }], { src: g.bf[0], trigger: true });
   check('Single Combat: one creature kept', g.bf.filter(o => g.isCreature(o)).length === 1, g.bf.filter(o => g.isCreature(o)).map(o => o.def.name));
 }

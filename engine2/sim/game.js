@@ -1577,7 +1577,9 @@ class Game {
     { const tm = /\btarget attacking creature( you control)?\b/i.exec(a.text || '');
       if (tm && !(tm[1] ? this.bf : this.bf.concat(this.foreignBf())).some(o => o.attacking && this.isCreature(o))) return null; }
     // "Equip commander {3}" (Commander's Plate): only while a commander is there to wear it.
-    if (/^equip commander\b/i.test(String(a.text || '').trim()) && !this.bf.some(o => o.isCommander && o !== obj.attachedTo && this.isCreature(o))) return null;
+    // …and "Equip legendary creature {3}" (Blackblade Reforged) only while a legendary creature is.
+    { const eq = /^equip (commander|legendary creature)\b/i.exec(String(a.text || '').trim());
+      if (eq && !this.bf.some(o => (/commander/i.test(eq[1]) ? o.isCommander : o.def.isLegendary) && o !== obj && o !== obj.attachedTo && this.isCreature(o))) return null; }
     let tapOther = null, extra = null;
     if (rec.levelUp) { if ((obj.level || 1) !== rec.levelUp - 1) return null; }
     else if (c.other && /^tap (an untapped|another untapped|another) creature you control$/i.test(String(c.other).trim())) {
