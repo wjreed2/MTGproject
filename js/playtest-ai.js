@@ -71,9 +71,11 @@ async function _ptaAskSetup(deckName, deckId) {
   const prefs = _ptaPrefs();
   const ok = document.getElementById('confirmModalOk');
   const out = { win: null };
-  // window.open must run inside the click, not after the modal's promise settles, or a popup blocker stops it
+  // window.open must run inside the click, not after the modal's promise settles, or a popup blocker stops it.
+  // Capture phase: the button's inline onclick settles the modal, and the continuation below (run as a microtask
+  // between listeners) removes this listener, so a plain listener would never fire.
   const grab = () => { try { out.win = window.open('', '_blank'); } catch (_) { out.win = null; } };
-  if (ok) ok.addEventListener('click', grab, { once: true });
+  if (ok) ok.addEventListener('click', grab, { once: true, capture: true });
   const pending = showConfirmModal({ title: `Playtest ${deckName} vs AI`, body: _ptaSetupBody(prefs, null), okLabel: 'Start' });
   const body = document.getElementById('confirmModalBody');
   _ptaPool(deckId).then(pool => {
@@ -90,7 +92,7 @@ async function _ptaAskSetup(deckName, deckId) {
   if (body) body.addEventListener('click', onPick);
   const go = await pending;
   if (body) body.removeEventListener('click', onPick);
-  if (ok) ok.removeEventListener('click', grab);
+  if (ok) ok.removeEventListener('click', grab, { capture: true });
   if (!go) { if (out.win) try { out.win.close(); } catch (_) { /* gone */ } return null; }
   _ptaSavePrefs(prefs);
   return { opponents: prefs.opponents, bracket: prefs.bracket ? +prefs.bracket : null, win: out.win };
