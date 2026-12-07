@@ -41,11 +41,13 @@ const COLOUR_NAME = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
 function preventsCombat(T, sg, src, vg, victim) {
   const f = T.fog;
   if (f && f.key === T.turnId() && !(f.except && f.except(sg, src))) return true;
+  if (src.preventByKey === T.turnId()) return true;                   // a v7 prevent_damage on the damage this creature deals
   const st = src.def._fogBy != null ? src.def._fogBy : (src.def._fogBy = /prevent all combat damage that would be dealt (to and dealt by|by) this creature/i.test(src.def.text || ''));
   if (st && !src.neutered) return true;
   if (!victim) return false;
   const vt = victim.def._fogTo != null ? victim.def._fogTo : (victim.def._fogTo = /prevent all combat damage that would be dealt to (and dealt by )?this creature/i.test(victim.def.text || ''));
   if (vt && !victim.neutered) return true;
+  if (victim.preventKey === T.turnId()) return true;                 // a v7 prevent_damage aimed at this creature, this turn
   if (victim.attacking && vg.bf.some(o => (o.def._gate != null ? o.def._gate : (o.def._gate = /prevent all combat damage that would be dealt to attacking creatures you control/i.test(o.def.text || ''))) && !o.neutered && !o.phasedOut)) return true;
   return protectedFrom(vg, victim, src);
 }
@@ -89,6 +91,8 @@ const LOCKS = [
   [/your opponents can'?t block with creatures with even mana values/i, () => ({ kind: 'no_even_block' })],
   [/permanents entering (?:the battlefield )?don'?t cause abilities of permanents your opponents control to trigger/i, () => ({ kind: 'no_etb_trig' })],
 ];
+/** The lock kinds a piece of text sets (rules.js classifyRestriction: a v7 restriction read here). */
+function lockKinds(text) { const out = []; for (const [re, fn] of LOCKS) { const m = re.exec(String(text || '')); if (m) out.push(fn(m, String(text || '')).kind); } return out; }
 function locksOf(def) {
   if (def._locks) return def._locks;
   const out = [], text = def.isPermanent && !def.isToken ? String(def.text || def.statics.map(r => r.a.text || '').join('\n')) : '';
@@ -259,7 +263,11 @@ class Table {
       if (l.kind === 'no_even' && obj.def.mv % 2 === 0) return true;
     }
     // Single Combat: a ban for a while, not a permanent's rule.
-    if (this.castBans) for (const b of this.castBans) if ((!b.opps || b.by !== g) && b.types.some(t => obj.def.types.has(t))) return true;
+    if (this.castBans) for (const b of this.castBans) {
+      if (b.turn && b.turn !== this.turnId()) continue;                            // "this turn" only
+      if (b.only ? b.only !== g : (b.opps && b.by === g)) continue;
+      if (!b.types || !b.types.length || b.types.some(t => (t.startsWith('non') ? !obj.def.types.has(t.slice(3)) : obj.def.types.has(t)))) return true;
+    }
     return false;
   }
   /** Extra generic mana seat `g` pays for this spell (Aura of Silence, Thalia). */
@@ -403,6 +411,7 @@ class Table {
   /** "Can't be countered", on the card itself or granted by its controller's permanents (Destiny Spinner). */
   uncounterable(item) {
     const d = item.obj.def;
+    if (item.obj.uncounterable || (item.g.uncounterableKey && item.g.uncounterableKey === this.turnId())) return true;   // a v7 one-shot cant_be_countered
     if (/can'?t be countered/i.test(d.text || '') && !/spells? you control can'?t be countered/i.test(d.text || '')) return true;
     for (const o of item.g.bf) {
       const m = /((?:[a-z]+(?:,? (?:and|or) [a-z]+)* )?)spells you control can'?t be countered/i.exec(o.def.text || '');
@@ -463,6 +472,7 @@ class Table {
     const a = ag.chars(attacker).keywords, b = dg.chars(blocker).keywords;
     if (UNBLOCKABLE.some(k => a.has(k))) return false;
     if (b.has('decayed')) return false;                         // decayed: can't block
+    if (b.has('cant_block')) return false;                      // a v7 restriction (rules.js restrictionKeywords)
     if (blocker.pacified) return false;
     if (blocker.suspected) return false;                                   // suspected: menace, and can't block
     if (blocker.coward && attacker.def.subLc.includes('warrior') && ag.bf.some(o => /cowards can'?t block warriors/i.test(o.def.text || ''))) return false;
@@ -561,7 +571,7 @@ class Table {
         this.dayNightStep(this.active);
         for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura) o.goad = null;
         this.active = g;
-        if (this.castBans) this.castBans = this.castBans.filter(b => !(b.by === g && this.round >= b.round + 2) && !b.by.eliminated);
+        if (this.castBans) this.castBans = this.castBans.filter(b => !(b.by === g && this.round >= b.round + 2) && !b.by.eliminated && !(b.turn && b.turn !== this.turnId()));
         g.you.protected = false;                                 // "protection from everything until your next turn" ends here
         for (const v of this.games) {
           v.turn = this.round;
@@ -592,4 +602,4 @@ class Table {
   }
 }
 
-module.exports = { Table, preventsCombat };
+module.exports = { Table, preventsCombat, lockKinds };

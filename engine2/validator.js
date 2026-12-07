@@ -107,6 +107,9 @@ function walkEffects(effects, depth, ctx) {
   for (const ef of effects) {
     if (!ef || typeof ef !== 'object') { ctx.hard('vocab', 'non-object effect node'); continue; }
     if (!vocab.isOp(ef.op)) { ctx.hard('vocab', `unknown effect op "${ef.op}"`); continue; }
+    if (ef.restriction_kind != null && !vocab.inVocab('EFFECT_RESTRICTION_KINDS', ef.restriction_kind)) ctx.hard('vocab', `unknown effect restriction_kind "${ef.restriction_kind}"`);
+    if (ef.choice != null && !vocab.inVocab('CHOICE_KINDS', ef.choice)) ctx.hard('vocab', `unknown choice kind "${ef.choice}"`);
+    if (ef.granted && ef.granted.event != null && !vocab.isTriggerEvent(ef.granted.event)) ctx.hard('vocab', `unknown granted trigger event "${ef.granted.event}"`);
     if (depth > irSchema.MAX_EFFECT_DEPTH) ctx.soft('effect_depth', `effect nesting exceeds depth ${irSchema.MAX_EFFECT_DEPTH} (op ${ef.op})`);
     if (ef.n) {
       if (!vocab.inVocab('N_KINDS', ef.n.kind)) ctx.hard('vocab', `unknown n.kind "${ef.n.kind}"`);

@@ -23,6 +23,8 @@ function interpretText(text) {
   });
   eat(/\battached to (a|an|that) (creature|permanent)\b/g, (g, o) => !!o.attachedTo);
   eat(/\b(?:a player )?casts? their second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);   // Lotho: the spell is its caster's second this turn
+  // Radagast, Volo: "that doesn't share a creature type with a creature you control [or a creature card in your graveyard]".
+  eat(/\b(?:that )?doesn'?t share a creature type with a creature you control(?: or a creature card in your graveyard)?\b/g, (g, o) => !sharesType(g, o, /graveyard/.test(key)));
   eat(/\bwith the same name as that creature\b/g, (g, o, src) => !!src && o.def.name === src.def.name);   // Mirror Box: src is the creature pumped
   eat(/\b(?:from )?among the cards milled this way\b/g, null);              // the candidates are the milled cards (effects: ctx.milled)
   eat(/\bartifact creature card or vehicle card\b/g, (g, o) => (o.def.types.has('artifact') && o.def.isCreature) || o.def.subLc.includes('vehicle'));
@@ -66,8 +68,8 @@ function interpretText(text) {
   for (const [w, c] of [['white', 'W'], ['blue', 'U'], ['black', 'B'], ['red', 'R'], ['green', 'G']]) eat(new RegExp('\\b' + w + '\\b', 'g'), (g, o) => (o.def.colors || []).includes(c));
   eat(/\bcommanders?\b/g, (g, o) => !!o.isCommander);
   eat(/^\s*one or more\b(?=[a-z\s-]*\bcards?\s*$)/g, null);                     // "whenever one or more nonland cards are milled": each card's event
-  eat(/\bwith (a|an|one or more) ([a-z0-9+\/-]+) counters? on (it|them)\b/g, null);
-  { const cm = /\bwith (?:a|an|one or more) ([a-z0-9+\/-]+) counters? on (?:it|them)\b/.exec(key); if (cm) preds.push((g, o) => ((o.counters || {})[cm[1]] || 0) > 0); }
+  eat(/\bwith (a |an |one or more )?(?!no )([a-z0-9+\/-]+) counters? on (it|them)\b/g, null);
+  { const cm = /\bwith (?:a |an |one or more )?(?!no )([a-z0-9+\/-]+) counters? on (?:it|them)\b/.exec(key); if (cm) preds.push((g, o) => ((o.counters || {})[cm[1]] || 0) > 0); }
   eat(/\bwith counters on (it|them)\b/g, (g, o) => !!o.counters && Object.values(o.counters).some(v => v > 0));
   eat(/\bthat attacked(?: this turn)?\b/g, (g, o) => o.attackedKey === g.turnKey);
   eat(/\bhistoric\b/g, (g, o) => o.def.isLegendary || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'));
@@ -135,6 +137,19 @@ const cmp = (v, c) => c.op === '<=' ? v <= c.n : c.op === '>=' ? v >= c.n : c.op
  * Does `obj` satisfy ObjectFilter `f`? `src` is the card bearing the ability, `ref` the
  * event object ("it"). opts.basePT uses printed P/T (to avoid recursion from statics).
  */
+/**
+ * Flip for an ability: one flip (or "flip until you lose a flip", stopping at two wins) per resolution; Krark's Thumb
+ * makes a win 3 in 4. The result is kept on ctx.coin for the ability's "if you win / lose the flip" clauses.
+ */
+function flipCoins(g, ctx, src) {
+  const p = g.bf.some(o => /instead flip two coins and ignore one/i.test(o.def.text || '')) ? 0.75 : 0.5;
+  const until = /flip a coin until you lose a flip/i.test(ctx.abilityText || (src && src.def.text) || '');
+  let w = 0, lost = false;
+  do { if (g.rng() < p) w++; else { lost = true; break; } } while (until && w < 2);
+  ctx.coin = { w, lost };
+  g.note(`    coin flip: ${lost ? (w ? w + ' won, then lost' : 'lost') : 'won' + (w > 1 ? ' ' + w : '')}`);
+  return ctx.coin;
+}
 function matches(g, f, obj, src, ref, opts) {
   if (!f) return true;
   if (f.or_self && obj === src) return true;
@@ -287,6 +302,22 @@ function zoneOf(g, f, dflt) {
 }
 function select(g, f, src, ref, dfltZone) { return zoneOf(g, f, dfltZone).filter(o => matches(g, f, o, src, ref)); }
 
+function sharesType(g, o, gy) {
+  const mine = o.def.subLc; if (!mine.length) return false;
+  const hit = x => x !== o && x.def.subLc.some(t => mine.includes(t));
+  return g.bf.some(x => g.isCreature(x) && hit(x)) || (gy && g.you.graveyard.some(x => x.def.isCreature && hit(x)));
+}
+/** Your party: up to one each of Cleric, Rogue, Warrior and Wizard among your creatures (the best assignment). */
+const PARTY = ['cleric', 'rogue', 'warrior', 'wizard'];
+function partySize(g) {
+  const sig = new Map();
+  for (const o of g.bf) { if (!g.isCreature(o)) continue; const r = PARTY.filter(p => o.def.subLc.includes(p)); if (!r.length) continue; const k = r.join(); if ((sig.get(k) || []).length < 4) sig.set(k, (sig.get(k) || []).concat([r])); }
+  const cs = [].concat(...sig.values()).slice(0, 16);         // at most four per class combination: enough to find the best party
+  let best = 0;
+  const go = (i, used, n) => { if (n > best) best = n; if (best === 4 || i >= cs.length) return; for (const p of cs[i]) if (!used.has(p)) { used.add(p); go(i + 1, used, n + 1); used.delete(p); } go(i + 1, used, n); };
+  go(0, new Set(), 0);
+  return best;
+}
 const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
   eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, twenty: 20 };
 
@@ -315,6 +346,8 @@ function quantity(g, n, ctx, dflt) {
   const f = lc(n.formula);
   const src = ctx && ctx.src;
   if (/^(?:for each time |the number of times )you'?ve cast your commander from the command zone this game$/.test(f.trim())) return g.you.commanderCasts || 0;
+  if (/^(?:x, where x is )?the number of creatures in your party$|^for each creature in your party$/.test(f.trim())) return partySize(g);
+  { const cc = /^(\w+) \+1\/\+1 counters? for each time you'?ve cast your commander from the command zone this game$/.exec(f.trim()); if (cc) return (WORD_NUM[cc[1]] || +cc[1] || 1) * (g.you.commanderCasts || 0); }   // The Swarmlord
   { const hx = /^half x, rounded (down|up)$/.exec(f.trim()); if (hx) { const x = ctx && ctx.x != null ? ctx.x : src && src.paidX != null ? src.paidX : null; if (x == null) return null; return hx[1] === 'down' ? Math.floor(x / 2) : Math.ceil(x / 2); } }
   if (/cards? in your hand/.test(f)) return g.you.hand.length;
   { const hm = /^half the number of ([a-z]+?)s? you control, rounded (down|up)$/.exec(f.trim()); if (hm) { const w = hm[1], k = g.bf.filter(o => o.def.subLc.includes(w) || (w === 'creature' && g.isCreature(o)) || o.def.types.has(w)).length; return hm[2] === 'down' ? Math.floor(k / 2) : Math.ceil(k / 2); } }
@@ -514,14 +547,7 @@ function condition(g, cond, ctx) {
     { // Coin flips: one flip (or "flip until you lose a flip", stopping at two wins) per resolution; Krark's Thumb makes a win 3 in 4.
       const m = /^if you (win|lose) (?:the|a|that) (?:coin )?flip$/.exec(t) || /^if you win (one|two|three) or more (?:coin )?flips$/.exec(t);
       if (m && ctx) {
-        if (!ctx.coin) {
-          const p = g.bf.some(o => /instead flip two coins and ignore one/i.test(o.def.text || '')) ? 0.75 : 0.5;
-          const until = /flip a coin until you lose a flip/i.test(ctx.abilityText || (src && src.def.text) || '');
-          let w = 0, lost = false;
-          do { if (g.rng() < p) w++; else { lost = true; break; } } while (until && w < 2);
-          ctx.coin = { w, lost };
-          g.note(`    coin flip: ${lost ? (w ? w + ' won, then lost' : 'lost') : 'won' + (w > 1 ? ' ' + w : '')}`);
-        }
+        if (!ctx.coin) flipCoins(g, ctx, src);
         if (m[1] === 'lose') return ctx.coin.lost;
         if (m[1] === 'win') return !ctx.coin.lost;
         return !ctx.coin.lost && ctx.coin.w >= num(m[1]);
@@ -745,6 +771,8 @@ function condition(g, cond, ctx) {
   if (/^if you attacked this turn$/.test(t)) return !!g.attackedThisTurn;
   if (/^(at the beginning of )?enchanted player'?s first upkeep each turn$/.test(t)) return !!(ctx && ctx.src && ctx.src.enchantsPlayer);   // the trigger already waits for that player's upkeep, once a turn
   if (/^if a creature died this turn$/.test(t)) return g.diedThisTurn > 0;
+  if (/^(?:if |as long as )?you have a full party$/.test(t)) return partySize(g) === 4;
+  { const vs = /^(?:if )?(?:that spell |it |that )?doesn'?t share a creature type with a creature you control( or a creature card in your graveyard)?$/.exec(t); if (vs) { const sp = ctx && ctx.evt && ctx.evt.obj; return sp ? !sharesType(g, sp, !!vs[1]) : null; } }
   {
     // Dice: "whenever you roll a 4 or higher", "if you rolled 6 or higher", "if you rolled 6 exactly seven times".
     const rh = /^(?:whenever you roll|if you rolled) (?:a )?(\d+) or higher$/.exec(t);
@@ -813,4 +841,4 @@ function condition(g, cond, ctx) {
   return null;
 }
 
-module.exports = { matches, select, quantity, condition, interpretText, WORD_NUM };
+module.exports = { matches, select, quantity, condition, interpretText, WORD_NUM, partySize, flipCoins };
