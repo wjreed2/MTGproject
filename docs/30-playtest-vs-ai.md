@@ -41,7 +41,7 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
 
 | File | What it is |
 |------|------------|
-| `lib/playtest/routes.js` | `GET /api/playtest/status`, `POST /api/playtest/start`; `playtestConfig(env)` |
+| `lib/playtest/routes.js` | `GET /api/playtest/status`, `POST /api/playtest/start` (`deckId`, `opponents` 1–3, `bracket` 1–4 or none); `playtestConfig(env)` |
 | `lib/playtest/decks.js` | Load a deck (owner only), coverage checks with plain reasons, opponent choice, decklist text |
 | `lib/playtest/session.js` | `Session` (one table, three bots and the controller, one game) and `SessionManager` (a cap, one per account); the not-read list to `lib/sim-unread.js` |
 | `lib/playtest/table-client.js` | One bot's socket: welcome + patches → its copy of the table, private replies, reconnect, 4410 |
@@ -61,11 +61,19 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
      unknown (422, naming a few of the cards they cannot read yet);
    - the deck's share link: made if the deck has none; 409 if the owner switched it off ("turn the link on in Share");
    - a free table: at most `PLAYTEST_MAX_SESSIONS` (default 4) at once, one per account (a new one replaces the old).
-3. **Opponents.** First the same user's other Commander decks the engine can play (at least 97% of non-land cards with
-   semantics, nothing unknown, the commander readable; up to 12 are checked), then the house pool (the public
-   EDHREC-average lists in `engine2/fixtures/decks`, snapshotted from the catalogue), then the committed sim fixtures.
-   Picked by `engine2/live/opponents.js` with a random seed. No deck list is committed or sent anywhere but the table.
-4. **The table.** The archive makes a four-seat long table, the three bots join, sit and load their decks (decklist
+3. **Opponents.** Before the table is made, the deck menu asks how many AI opponents (1, 2 or 3; default 3) and of
+   which bracket (Any, or 1–4; default Any), remembered in that browser. They are drawn at random from one pool: the
+   same user's other Commander decks the engine can play (at least 97% of non-land cards with semantics, nothing
+   unknown, the commander readable; up to 12 are checked) and the house pool (the public EDHREC-average lists in
+   `engine2/fixtures/decks`, snapshotted from the catalogue; the committed sim fixtures when the catalogue has none).
+   The person's own decks are not preferred: they used to be taken first, so the same two decks sat at every table.
+   A deck's bracket is read from Game Changers (`bracketOf`: none 2, one to three 3, four or more 4; the house lists
+   weakened on purpose, `weak-*.json`, with none are 1 and come to the table only at bracket 1 or 2), from the same
+   cached Scryfall list as `/api/scryfall/game-changers`. Mass land denial, extra turns and early combos are not read,
+   so it is a floor. With a bracket, decks of it come first, then the nearest brackets when there are too few; if the
+   Game Changer list cannot be fetched, the opponents are of any bracket. Picked by `engine2/live/opponents.js` with a
+   random seed. No deck list is committed or sent anywhere but the table.
+4. **The table.** The archive makes a long table of two to four seats (the person and one seat per opponent), the bots join, sit and load their decks (decklist
    text), and the tab is sent to the table's URL. The person's seat is 0 (near left). Their deck comes in through the
    share link, imported by the tabletop page itself. The table's URL opens the tabletop's own lobby in its playtest
    form first (`&playtest=1`): the person's name (prefilled with their archive display name, else username), their
@@ -192,8 +200,9 @@ loop — … The loop is repeated until every opponent is out of the game.").
 Prompt texts say what a target is for in words ("choose a target to destroy"), never an engine op name.
 
 A play the rules refuse is put back where it came from and the reason shows above the strip ("Serra Angel needs
-{3}{W}{W}; you have 2 mana available"). Cards in hand that can be played now, and permanents with an ability usable now, have a
-thin outline. AI sockets never see the person's hand, library or engine messages.
+{3}{W}{W}; you have 2 mana available"). Cards in hand that can be played now have a short green bar along the top of the part of
+the card that shows (an outline round each whole card stacked up where the hand overlaps); permanents with an ability
+usable now have a thin outline. AI sockets never see the person's hand, library or engine messages.
 
 ## Environment
 
@@ -326,8 +335,11 @@ actions, and keeps a fog for an opponent's combat.
 - **Long games are not tidy:** a big AI board overflows its mat's rows.
 - **Single server process:** sessions live in the archive process. A restart ends them, and the cap is per process. An
   abandoned table holds its slot until the tabletop's 15-minute rule closes it.
-- **The AI players still do not emerge, warp, exert as they attack or pick dungeon rooms**: those are offered to the
-  person only (the sim's own pilots play as before, so batch results are unchanged). "Free if …" conditions the
+- **The AI players still do not emerge, warp or pick dungeon rooms**: those are offered to the person only. They do
+  exert as they attack (always, when they may): `Game._exertGate`, the same gate the person's "Exert / Don't exert"
+  answer goes through. This changes batch results for decks with exert cards. Before it, an AI's Combat Celebrant
+  took an extra combat every combat up to the sim's cap of six, because nothing was exerted and every extra combat
+  untapped every creature; an extra combat now untaps only what its card says. "Free if …" conditions the
   engine does not read are not offered.
 - **The person's choices the engine cannot offer** (some costs it does not model) are refused with "cast it by hand"
   and go on the not-read list; the by-hand hatch is the way through.

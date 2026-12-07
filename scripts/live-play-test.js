@@ -45,7 +45,7 @@ const { makeRandomHuman, makeReasonableHuman } = require('../engine2/live/fake-a
 const { runLive } = require('../engine2/live/worker');
 const { modelSeat, emptyModel, applyOp } = require('../engine2/live/protocol');
 const { keyOf } = require('../engine2/live/stream');
-const { pickOpponents } = require('../engine2/live/opponents');
+const { pickOpponents, bracketOf } = require('../engine2/live/opponents');
 const { loadDeck } = require('../engine2/sim/run');
 
 // ── the engine's public state, read independently of the stream ─────────────
@@ -993,6 +993,37 @@ for (const toCommand of [true, false]) {
   check('…not exerted: no bonus (3 damage) and it untaps as normal', !!n.asked && n.life === 37 && n.tappedNext === false, n);
 }
 {
+  // Combat Celebrant (its catalogue IR): exerted as it attacks, "untap all other creatures … an additional combat
+  // phase". Two combats, not one per attack: it stays tapped for the second, is not exerted again that turn, and
+  // stays tapped through its next untap step. On the AI's seat too (the AI exerts it; it used to take combats
+  // until the cap, since every extra combat untapped every creature and nothing was exerted).
+  const celebrant = () => made({ name: 'Combat Celebrant', types: ['creature'], sub: ['Human', 'Warrior'], cost: '{2}{R}', pt: [4, 1], keywords: [{ name: 'Exert', param: null }],
+    abilities: [{ kind: 'triggered', trigger: { event: 'attack', subject: { or_self: true }, controller_scope: 'you', condition: { text: "If this creature hasn't been exerted this turn" }, once_each_turn: false }, cost: { other: 'exert' },
+      effects: [{ op: 'untap', target: { who: 'you', object: { types: ['creature'], controller: 'you', other: true, all: true } }, text: 'untap all other creatures you control' },
+        { op: 'extra_combat', n: { kind: 'fixed', value: 1 }, text: 'after this phase, there is an additional combat phase' }],
+      text: "If this creature hasn't been exerted this turn, you may exert it as it attacks. When you do, untap all other creatures you control and after this phase, there is an additional combat phase." }] });
+  const run = aiSeat => {
+    const seat = aiSeat ? 1 : 0, mine = deckOf([celebrant(), CARDS.bear, CARDS.brute], 'Mountain'), theirs = deckOf([], 'Island');
+    const { A, T } = scenario(aiSeat ? theirs : mine, aiSeat ? mine : theirs,
+      { [seat]: { battlefield: ['Combat Celebrant', 'Test Bear', 'Test Brute'] }, [1 - seat]: {} },
+      { ask(p) { if (p.kind === 'attackers') return { attacks: p.attackers.map(a => ({ card: a.key, target: 'player:1' })) }; if (p.kind === 'yesno' && p.what === 'exert') return { yes: true }; return null; } },
+      { maxTurns: 2 });
+    // per turn of that seat: how many combats it attacked in, and whether Celebrant was among the attackers of each
+    const turns = [];
+    let cur = null;
+    for (const op of A.ops) {
+      if (op.type === 'turn') cur = op.seat === seat ? (turns.push([]), turns[turns.length - 1]) : null;
+      if (op.type === 'attack' && cur && op.seat === seat) cur.push(op.attackers.some(a => a.card.name === 'Combat Celebrant'));
+    }
+    return { turns, opp: T.games[1 - seat].you.life };
+  };
+  for (const aiSeat of [false, true]) {
+    const r = run(aiSeat), who = aiSeat ? 'the AI' : 'the person';
+    check(`Combat Celebrant (${who}): two combats on its turn, it attacks in the first only`, JSON.stringify(r.turns[0]) === '[true,false]', r.turns);
+    check(`…(${who}) exerted: it does not untap the next turn, so that turn has one combat without it`, JSON.stringify(r.turns[1]) === '[false]', r.turns);
+  }
+}
+{
   // Goad target creature: the person picks (the AI would have picked the biggest).
   const goader = made({ name: 'Test Goader', types: ['creature'], cost: '{1}{R}', pt: [2, 2], abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you' },
     effects: [{ op: 'grant_keyword', keyword: 'Goad', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 } }], text: 'When this creature enters, goad target creature.' }] });
@@ -1205,6 +1236,22 @@ console.log('opponents');
   check('three opponents, none with the person\'s commander', picks.length === Math.min(3, decks.length - 1) && picks.every(p => p.commander !== decks[0].commander), picks.map(p => p.commander));
   check('three different decks', new Set(picks.map(p => p.commander)).size === picks.length);
   check('deterministic for a seed', JSON.stringify(pickOpponents(decks[0], decks, { seed: 3 }).map(p => p.commander)) === JSON.stringify(picks.map(p => p.commander)));
+  // at random from the whole pool: over many seeds every candidate turns up, none every time
+  const many = Array.from({ length: 12 }, (_, i) => Object.assign({}, decks[i % decks.length], { commander: 'Pool ' + i, bracket: 1 + (i % 4) }));
+  const seenCount = new Map();
+  for (let seed = 1; seed <= 200; seed++) for (const p of pickOpponents(decks[0], many, { seed })) seenCount.set(p.commander, (seenCount.get(p.commander) || 0) + 1);
+  check('opponents at random: every deck in the pool is picked across seeds, none in every game', seenCount.size === 12 && Math.max(...seenCount.values()) < 120, [...seenCount.values()]);
+  check('one or two opponents when asked', pickOpponents(decks[0], many, { seed: 5, count: 1 }).length === 1 && pickOpponents(decks[0], many, { seed: 5, count: 2 }).length === 2);
+  const b3 = pickOpponents(decks[0], many, { seed: 9, bracket: 3 });
+  check('a bracket asked for: decks of that bracket', b3.length === 3 && b3.every(p => p.bracket === 3), b3.map(p => p.bracket));
+  const few = many.filter(p => p.bracket !== 1 || p.commander === 'Pool 0');
+  const b1 = pickOpponents(decks[0], few, { seed: 9, bracket: 1 });
+  check('…too few of it: the one there is, then the nearest bracket', b1[0].bracket === 1 && b1.slice(1).every(p => p.bracket === 2), b1.map(p => p.bracket));
+  const gc = new Set(['sol ring', 'rhystic study', 'cyclonic rift', 'demonic tutor']);
+  const list = names => ({ cards: names.map(name => ({ name })) });
+  check('bracket from Game Changers: none 2, one to three 3, four or more 4, a weakened list with none 1, unknown list null',
+    bracketOf(list(['Forest']), gc) === 2 && bracketOf(list(['Rhystic Study']), gc) === 3 && bracketOf(list(['Sol Ring', 'Rhystic Study', 'Cyclonic Rift', 'Demonic Tutor']), gc) === 4
+      && bracketOf(Object.assign(list(['Forest']), { weak: true }), gc) === 1 && bracketOf(list(['Sol Ring']), null) === null);
 }
 
 // ── 7. worker path, batch untouched ──────────────────────────────────────────

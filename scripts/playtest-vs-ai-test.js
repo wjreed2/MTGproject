@@ -677,8 +677,11 @@ setInterval(() => {}, 1000);
       db, requireAuth, baseUrl: () => 'https://archive.test', manager, env,
       load: async (_db, account, id) => (decks[id] && decks[id].account === account ? decks[id] : null),
       snapshot: async () => snapOk,
-      choose: async () => [1, 2, 3].map(i => ({ commander: 'Opp ' + i + ', The Test', origin: i === 1 ? 'own' : 'house', cards: [] })),
+      choose: async (_db, _a, _d, _h, _s, opts) => { chose.push(opts); return [1, 2, 3].slice(0, (opts && opts.count) || 3).map(i => ({ commander: 'Opp ' + i + ', The Test', origin: i === 1 ? 'own' : 'house', cards: [], bracket: opts && opts.bracket })); },
+      gameChangers: async () => { if (gcFail) throw new Error('scryfall down'); return ['Sol Ring', 'rhystic study']; },
     }));
+    const chose = [];
+    let gcFail = false;
     const server = http.createServer(app);
     await new Promise(r => server.listen(0, r));
     const base = `http://127.0.0.1:${server.address().port}/api/playtest`;
@@ -702,6 +705,19 @@ setInterval(() => {}, 1000);
     check('start: the owner gets the table\'s URL and the opponents', r.status === 200 && r.body.url === 'http://table.test/?room=ABC' && r.body.opponents.length === 3 && r.body.opponents[0].yours === true, r.body);
     const o = started[0] || {};
     check('…the session gets the deck link, the account and the tabletop config', o.accountId === 7 && o.deckLink === 'https://archive.test/d/tok123' && o.tabletopUrl === 'http://table.test' && o.secret === env.PLAYTEST_SECRET && o.humanName === 'Ana', o);
+    check('…three opponents of any bracket by default; no Game Changer list fetched for that', chose[0] && chose[0].count === 3 && chose[0].bracket === null && chose[0].gameChangers === null, chose[0]);
+    for (const bad of [{ opponents: 0 }, { opponents: 4 }, { opponents: 'two' }, { bracket: 5 }, { bracket: 0 }, { bracket: 2.5 }]) {
+      r = await post(Object.assign({ deckId: 'd-own' }, bad), 7);
+      check(`start: ${JSON.stringify(bad)} → 400 with a plain reason`, r.status === 400 && /opponent|bracket/i.test(r.body.error), r);
+    }
+    r = await post({ deckId: 'd-own', opponents: 1, bracket: 3 }, 7);
+    const last = chose[chose.length - 1];
+    check('start: one opponent at bracket 3 → chosen with that count and bracket and the Game Changers (lower case); the session gets one deck; the reply carries the bracket',
+      r.status === 200 && last.count === 1 && last.bracket === 3 && last.gameChangers.has('sol ring') && last.gameChangers.has('rhystic study') && started[started.length - 1].opponents.length === 1 && r.body.opponents.length === 1 && r.body.opponents[0].bracket === 3, { r: r.body, last });
+    gcFail = true;
+    r = await post({ deckId: 'd-own', opponents: 2, bracket: 4 }, 7);
+    check('…the Game Changer list unavailable: the game still starts (no list handed on)', r.status === 200 && r.body.opponents.length === 2 && chose[chose.length - 1].gameChangers === null, r.body);
+    gcFail = false;
     manager.hasRoom = () => false;
     r = await post({ deckId: 'd-own' }, 7);
     check('start: every table in use → 503', r.status === 503);
@@ -737,6 +753,25 @@ setInterval(() => {}, 1000);
       m.stopAll();
       check('stopAll ends every session', m.size === 0);
     } finally { Session.prototype.start = orig; }
+  }
+
+  console.log('sessions: one to three opponents');
+  {
+    const { Session } = require('../lib/playtest/session');
+    for (const n of [1, 2, 3]) {
+      let body = null;
+      const opponents = [...Array(n)].map((_, i) => ({ commander: 'Opp ' + i, cards: [] }));
+      const shapes = [];
+      for (let seed = 1; seed <= 6; seed++) {
+        const s = new Session({ id: 'n' + n, accountId: 1, seed, opponents, tabletopUrl: 'http://t', secret: 's',
+          fetch: async (url, init) => { body = JSON.parse(init.body); return { ok: false, status: 500 }; } });
+        await s.start().catch(() => null);
+        const eng = [...Array(n + 1).keys()];
+        shapes.push({ seats: body.seatCount, h: s.h, tabs: eng.map(e => s.tabOf(e)).sort().join(','), back: eng.every(e => s.engOf(s.tabOf(e)) === e), mine: s.tabOf(s.h) });
+      }
+      check(`${n} opponent${n > 1 ? 's' : ''}: a ${n + 1}-seat table; the person never first, at table seat 0; engine and table seats map one to one`,
+        shapes.every(x => x.seats === n + 1 && x.h >= 1 && x.h <= n && x.tabs === [...Array(n + 1).keys()].join(',') && x.back && x.mine === 0), shapes);
+    }
   }
 
   // ── the not-read list is handed on once per game, however it ends ──
