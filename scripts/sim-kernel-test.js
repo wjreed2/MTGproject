@@ -2141,6 +2141,25 @@ console.log('copy it: the spell meant, not the one below it on the stack');
   check('Thousand-Year Storm: a cast spell that already resolved is not replaced by the spell under it', OPS.copy_spell(g, { op: 'copy_spell', text: 'copy it' }, { src: { def: { name: 'Storm' } }, trigger: true, evt: { event: 'cast_spell', obj: gone } }) === false);
 }
 
+console.log('Sigurd: a lore counter, not any counter; boast only after attacking');
+{
+  const sig = card('Test Sigurd', { mana_cost: '{1}{R}{W}', types: T(['Creature'], ['Human', 'Warrior'], ['Legendary']), colors: ['R', 'W'], pt: { power: '3', toughness: '3' }, abilities: [
+    { kind: 'triggered', trigger: { event: 'counter_placed', subject: { sub: ['Saga'], controller: 'you' }, controller_scope: 'you' }, effects: [{ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'fixed', value: 1 }, target: { who: 'any', up_to: true, object: { types: ['creature'], other: true }, n_targets: 1 } }], text: 'Whenever you put a lore counter on a Saga you control, put a +1/+1 counter on up to one other target creature.' },
+    { kind: 'activated', cost: { mana: '{1}' }, activation_limit: 'once_each_turn', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Boast — {1}: Draw a card. (Activate only if this creature attacked this turn and only once each turn.)' }] });
+  const saga = card('Test Saga Creature', { mana_cost: '{2}{W}', types: T(['Enchantment', 'Creature'], ['Saga', 'Spirit']), colors: ['W'], pt: { power: '2', toughness: '2' }, abilities: [] });
+  const { g, put, lands } = table(Object.assign({}, synth, { cards: synth.cards.concat([sig, saga]) }));
+  for (let i = 0; i < 2; i++) put('Island');
+  const s1 = put('Test Sigurd'), sc = put('Test Saga Creature');
+  g.addCounter(sc, '+1/+1', 1); g.flush();
+  check('a +1/+1 counter on a Saga does not trigger it (its own counter used to set it off without end)', (sc.counters['+1/+1'] || 0) === 1, sc.counters);
+  g.addCounter(sc, 'lore', 1); g.flush();
+  check('a lore counter does', (sc.counters['+1/+1'] || 0) === 2, sc.counters);
+  const boast = s1.def.activated[0];
+  check('boast is not offered before it attacked', !g.activatable(s1, boast));
+  s1.attackedKey = g.turnKey;
+  check('…and is once it has', !!g.activatable(s1, boast));
+}
+
 console.log('combo plans: a loop found in the deck\'s semantics, run once and shortcut');
 {
   const COMBO = require('../engine2/sim/combo');

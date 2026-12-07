@@ -123,6 +123,8 @@ function parseJudge(stdout) {
 
 async function judgeGame(job, cwd) {
   const text = gameText(job.trace, job.pod);
+  // A game whose log ran away (a loop the sim cut off at its trigger cap) is too long to pass as an argument: report it, judge the rest.
+  if (text.length > 400000) { console.error('  game ' + job.id + ' not judged: its log is ' + Math.round(text.length / 1000) + ' kB (look for "(stopped: …)" in a --dump)'); return null; }
   const args = runner.buildClaudeArgs({ userMessage: 'Judge this game. There are ' + job.trace.turns.length + ' turns (#1 to #' + job.trace.turns.length + ').\n\n' + text, systemPrompt: SYSTEM, schemaJson: SCHEMA, model: MODEL });
   for (let attempt = 0; attempt < 2; attempt++) {
     const r = await runner.callClaude(args, cwd, 600000);
