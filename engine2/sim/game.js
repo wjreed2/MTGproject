@@ -1547,7 +1547,7 @@ class Game {
       if (!F.matches(this, filter, obj, src)) continue;
       ctx.src = src;
       let amt = e.n ? F.quantity(this, e.n, ctx, 1) : (e.mana ? parseCost(e.mana).generic : 1);
-      if (amt == null || !Number.isFinite(amt)) { this.skip(src.def.name, 'cost reduction amount'); continue; }
+      if (amt == null || !Number.isFinite(amt)) { this.skip(src.def.name, 'cost reduction amount: ' + String(e.text || rec.a.text || '').slice(0, 160)); continue; }
       cut += amt;
     }
     for (const rec of d.statics) for (const e of rec.a.effects || []) {
@@ -1555,7 +1555,7 @@ class Game {
       // "…if <condition>": only when the condition can be read and holds.
       if (e.condition && e.condition.text && !/for each|where x is/i.test(e.condition.text)) { const r = F.condition(this, e.condition, { src: obj }); if (r !== true) { if (r === null) this.skip(d.name, 'cost reduction condition: ' + e.condition.text.slice(0, 80)); continue; } }
       let amt = F.quantity(this, e.n, { src: obj }, 1);
-      if (amt == null || !Number.isFinite(amt)) { this.skip(d.name, 'cost reduction amount'); continue; }
+      if (amt == null || !Number.isFinite(amt)) { this.skip(d.name, 'cost reduction amount: ' + String(e.text || rec.a.text || '').slice(0, 160)); continue; }
       const per = /^\s*\{(\d+)\} less[^.]*for each/i.exec((e.n && e.n.formula) || '');
       if (per) amt *= +per[1];
       cut += amt;

@@ -64,10 +64,16 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
      blocks the start when the catalogue does not know it, it has no semantics ("no card data yet"), or the engine
      skips or cannot resolve any of its text ("the engine can't yet do: <the card's own sentence, verbatim>"). Two
      passes: a static one (everything `Game#audit` records for the card, and every effect op nothing in
-     `engine2/sim/effects.js` reads) and a short headless sweep (up to 24 fast games, 12 turns, a 15 s budget, the
-     deck in a pod of approved opponents, or of every house deck the engine reads when fewer than three are approved;
-     the deck's own seat's `Game#skip` records, a throw, or a loop the kernel stopped). Approximations made on purpose
-     (token and copy caps, a halved pile) and the kept P/T table do not block. 422 `{ reason: 'cards', problems:
+     `engine2/sim/effects.js` reads) and a short headless sweep (24 fast games, 12 turns, the deck in a pod of
+     approved opponents, or of every house deck the engine reads when fewer than three are approved; the deck's own
+     seat's `Game#skip` records, a throw, or a loop the kernel stopped). The sweep is steady: its seed comes from the
+     list hash, the sparring decks are taken in name order, and the game count does not depend on the clock (a 120 s
+     guard only stops a runaway, with a log line), so one deck version always gets the same verdict. Approximations
+     made on purpose (token and copy caps, a halved pile), the kept P/T table, and the engine's own safety caps (mana
+     from one source, the permanent count, multipliers, repeat counts) do not block; a cap is logged as a note. A
+     trigger loop still blocks. Every "can't yet do" reason is a whole sentence of the card's oracle text (a double-
+     faced card's from its faces): an engine record's fragment gives the sentence that holds it, and a record with no
+     matching sentence gives the card's whole text, never an engine label. 422 `{ reason: 'cards', problems:
      [{ card, reasons }] }`; the deck menu lists every card with its reasons. Each blocking record also goes to the
      not-read worklist (`lib/sim-unread.js`, source `playtest`). The result is kept in `playtest_deck_checks` per
      (account, deck) with the deck's list hash (`listHash`: sha1 of its sorted "qty name" lines and commander) and the

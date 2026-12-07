@@ -36,7 +36,9 @@ function factOrFiction(g, cards) {
   g.note(`    piles: ${pileA.map(o => o.def.name).join(', ') || '—'} | ${pileB.map(o => o.def.name).join(', ') || '—'} → takes ${pick.map(o => o.def.name).join(', ') || 'nothing'}`);
   return pick;
 }
-const skip = (g, ctx, why) => { g.skip(cardName(ctx), why); return false; };
+// A record names the clause it is about: the effect's own text (ctx.effText, set as each effect runs) when the reason
+// does not already quote one, so the deck check can show the card's words rather than an engine label.
+const skip = (g, ctx, why) => { g.skip(cardName(ctx), /:/.test(why) || !ctx || !ctx.effText ? why : `${why}: ${String(ctx.effText).slice(0, 160)}`); return false; };
 
 /** Who an effect points at: 'you' | 'opps' | 'opp1' | 'all' | 'none'. */
 function side(e, ctx, dflt) {
@@ -2530,7 +2532,7 @@ function runList(g, list, ctx) {
     }
     else if (!fn && e.op === 'set_pt' && (did = animateLand(g, e, ctx)) !== null) did = !!did;
     else if (!fn) g.skip(cardName(ctx), `${e.op} not modelled` + (e.text ? ': ' + e.text.slice(0, 80) : ''));
-    else did = !!fn(g, e, ctx);
+    else { const t0 = ctx.effText; ctx.effText = e.text || ctx.parentText || t0; try { did = !!fn(g, e, ctx); } finally { ctx.effText = t0; } }
     ctx.prevDid = did;
     if (e.op === 'reanimate' && !ctx.announcing) ctx.revived = did ? [].concat(ctx.last || []).filter(o => o && o.zone === 'battlefield') : [];
     any = any || did;

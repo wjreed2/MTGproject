@@ -80,6 +80,26 @@ function fakeDb(o) {
     check('…the engine\'s own record goes to the not-read worklist', r3.raw.some(x => x.name === 'Test Frobnicator' && /frobnicate not modelled/.test(x.reason) && x.oracle_id === 'test-frob'), r3.raw);
     check('plain reasons: approximations (a token cap) do not block', DC.plainReason('token count capped at 200', '') === null && DC.plainReason('pile choice approximated (kept the better half): x', '') === null);
     check('plain reasons: a keyword is quoted from its line of the card', DC.plainReason('keyword: sneak', 'Sneak {1}{R}{R} (You may cast this…)\nFlying') === "the engine can't yet do: Sneak {1}{R}{R}");
+    // steady: the same deck version gets the same verdict, every time and in every process
+    const seedFrom = DC.listHash({ commander: cmd.name, cards: noIr.cards });
+    const a = DC.checkSnapshot(odd, sparring, { games: 6, seedFrom }), b = DC.checkSnapshot(odd, sparring.slice().reverse(), { games: 6, seedFrom });
+    check('steady: the same deck and list hash give the same verdict (sparring order does not matter)', JSON.stringify(a.problems) === JSON.stringify(b.problems) && a.games === 6 && b.games === 6, [a.problems, b.problems]);
+    // truthful: the engine's own safety caps never block, a loop still does
+    check('a safety cap is not a card the engine cannot do: mana, permanents, multipliers, repeat counts', ['mana from one source capped at 60', 'permanent cap reached', 'damage multiplier capped at 64', 'repeat count capped at 50: x', 'token/counter/proliferate multiplier capped (64/64/8)'].every(r => DC.plainReason(r, 'Some text.') === null));
+    const capped = DC.problemsOf(clean(), [new Map([[cmd.name, new Set(['mana from one source capped at 60'])]])]);
+    check('…it is logged as a note, not a problem', capped.problems.length === 0 && capped.notes.length === 1 && /capped at 60/.test(capped.notes[0]), capped);
+    check('…a trigger loop still blocks', !!DC.plainReason('trigger cap reached — possible infinite loop', ''));
+    // truthful: every reason quotes a whole sentence of the card, never an engine label or a fragment
+    const myth = "Your commander costs {1} less to cast for each time it's been cast from the command zone this game.\nWhenever your commander is put into the command zone from anywhere, draw a card.";
+    check('an engine label ("cost reduction amount: …") gives the card\'s sentence', DC.plainReason("cost reduction amount: your commander costs {1} less to cast for each time it's been cast from the command zone this game", myth) === "the engine can't yet do: Your commander costs {1} less to cast for each time it's been cast from the command zone this game.");
+    check('a bare label with no text gives the card\'s own words, not the label', !/cost reduction amount/.test(DC.plainReason('cost reduction amount', myth)) && DC.plainReason('cost reduction amount', myth).includes('Your commander costs {1} less'));
+    const whale = { oracle_text: null, faces_json: [{ name: 'Horned Loch-Whale', oracle_text: "Flash\nWard {2}\nThis creature enters tapped unless it's your turn.\nWhenever this creature attacks, it gets +2/+0 until end of turn." }, { name: 'Lagoon Breach', oracle_text: 'The owner of target nonland permanent puts it on the top or bottom of their library.' }] };
+    check('a fragment ("unless it\'s your turn") gives the whole sentence, from a double-faced card\'s faces', DC.plainReason("condition: unless it's your turn", DC.oracleOf(whale)) === "the engine can't yet do: This creature enters tapped unless it's your turn.");
+    const { cardName } = require('../lib/sim-snapshot');
+    check('a reversible printing ("Hallowed Fountain // Hallowed Fountain") resolves to the single card; a real double-faced name is kept', cardName('Hallowed Fountain // Hallowed Fountain') === 'Hallowed Fountain' && cardName('Horned Loch-Whale // Lagoon Breach') === 'Horned Loch-Whale // Lagoon Breach' && cardName('Island') === 'Island');
+    check('sentences stay whole across quoted abilities and reminder text', JSON.stringify(DC.sentencesOf('Equipped creature has "{T}: Add {C}. Draw a card." (Reminder. Text.)\nFlying')) === JSON.stringify(['Equipped creature has "{T}: Add {C}. Draw a card." (Reminder. Text.)', 'Flying']), DC.sentencesOf('Equipped creature has "{T}: Add {C}. Draw a card." (Reminder. Text.)\nFlying'));
+    const every = [r1, r2, r3, a].flatMap(r => r.problems.flatMap(p => p.reasons)).filter(x => x.startsWith("the engine can't yet do: "));
+    check('every "can\'t yet do" reason in these checks is a sentence of the card (ends like one)', every.length > 0 && every.every(x => /[.!?)"]$|^the engine can't yet do: [A-Z][^:]*\S$/.test(x)), every);
   }
 
   console.log('the cached check');
