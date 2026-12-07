@@ -390,6 +390,21 @@ const at = (T, seat, name) => { for (const z of ['battlefield', 'graveyard', 'ex
   check('…and resolves on the one they chose (not the engine\'s pick)', at(T, 1, 'Test Bear') === 'graveyard' && at(T, 1, 'Test Ogre') === 'battlefield', { bear: at(T, 1, 'Test Bear'), ogre: at(T, 1, 'Test Ogre') });
 }
 
+// 3c'. A 1/1 cast under "creatures your opponents control get -1/-1" (Spore Frog under M.O.D.O.K.): the table sees it
+// reach the battlefield, then why it dies — not a card going straight from the stack to the graveyard.
+{
+  const frog = made({ name: 'Test Frog', types: ['creature'], sub: ['Frog'], cost: '{G}', pt: [1, 1] });
+  const shrinker = made({ name: 'Test Shrinker', types: ['creature'], cost: '{3}{B}{B}', pt: [2, 2], abilities: [{ kind: 'static', applies_to: { types: ['creature'], controller: 'opp', all: true },
+    effects: [{ op: 'pump', pump: { p: -1, t: -1 }, duration: 'while_condition' }], text: 'Creatures your opponents control get -1/-1.' }] });
+  const { A, T } = scenario(deckOf([frog], 'Forest'), deckOf([shrinker], 'Island'),
+    { 0: { battlefield: ['Forest'], hand: ['Test Frog'] }, 1: { battlefield: ['Test Shrinker'] } },
+    { turn(ctx) { const a = ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && ctx.legal.find(x => x.card.name === 'Test Frog'); return a ? { type: 'cast', id: a.id } : null; } }, { maxTurns: 1 });
+  const ops = A.ops.filter(op => (op.type === 'move' && (op.card || {}).name === 'Test Frog') || (op.type === 'say' && /Test Frog dies/.test(op.text)));
+  const toBf = ops.findIndex(op => op.type === 'move' && op.to === 'battlefield'), said = ops.findIndex(op => op.type === 'say'), gone = ops.findIndex(op => op.type === 'move' && op.from === 'battlefield' && op.to === 'graveyard');
+  check('a creature that dies as it enters is shown on the battlefield first, then why it died, then leaving', at(T, 0, 'Test Frog') === 'graveyard' && toBf >= 0 && said > toBf && gone > said && /toughness is 0 \(Test Shrinker\)/.test(ops[said].text),
+    ops.map(op => op.type + ':' + (op.from || '') + '>' + (op.to || '') + (op.text ? ' ' + op.text : '')));
+}
+
 // 3d. attack tax (Ghostly Prison): asked; yes pays and attacks, no stays home.
 for (const pay of [true, false]) {
   let taxAsk = null;

@@ -767,6 +767,33 @@ setInterval(() => {}, 1000);
     check('the not-read list is stored in sim_unread_effects with source "playtest", rows merged, no user or deck in it', !!up && up.vals.includes('playtest') && up.vals.filter(v => v === 'Odd Card').length === 1 && up.vals.includes(3), up && up.vals);
   }
 
+  console.log('engine log');
+  {
+    const fs = require('fs'), os = require('os'), path = require('path');
+    const { Session } = require('../lib/playtest/session');
+    const { GameLog } = require('../lib/playtest/game-log');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ptlog-'));
+    const s = new Session({ id: 'g1', accountId: 3, seed: 42, logDir: dir, human: { commander: 'Ms. Bumbleflower', name: 'Bumble' }, opponents: [{ commander: 'Vren, the Relentless' }, { commander: 'Ingris Stingerquill' }, { commander: 'Helga, Skittish Seer' }], log: () => {} });
+    s.code = 'ABC123';
+    const seen = [];
+    s.adapter = { emit: op => seen.push(op.type), ask: async () => ({ choose: ['0:5'] }), inward: () => true };
+    s.openGameLog();
+    s.adapter.emit({ type: 'move', seat: 0, card: { name: 'Spore Frog' }, from: 'stack', to: 'battlefield', fromSeat: 0, toSeat: 0, text: 'Spore Frog resolves' });
+    s.adapter.emit({ type: 'say', seat: 0, text: 'You: Spore Frog dies: its toughness is 0 (M.O.D.O.K.)' });
+    s.adapter.emit({ type: 'token', seat: 1, cards: [{ name: 'Rat', pt: '1/1', from: 'Vren, the Relentless' }], text: 'Vren creates Rat token 1/1' });
+    await s.adapter.ask({ kind: 'choose', what: 'sacrifice', text: "Rankle and Torbran (Ingris Stingerquill's): sacrifice a creature", options: [{ key: '0:5', name: 'Spore Frog' }], default: { choose: ['0:5'] } });
+    s.adapter.inward({ type: 'cast', card: { name: 'Riot Control' } });
+    s.end('test');
+    const files = fs.readdirSync(dir), text = files.length ? fs.readFileSync(path.join(dir, files[0]), 'utf8') : '';
+    check('each game writes one engine log, named by the table code, with the seed and seats first', files.length === 1 && /-ABC123\.log$/.test(files[0]) && /# seed: 42/.test(text) && /Vren, the Relentless/.test(text), files);
+    check('…every op (and the op still reaches the table), each question with its answer, the person\'s plays, how it ended',
+      seen.join() === 'move,say,token' && /Spore Frog: stack → battlefield/.test(text) && /toughness is 0 \(M\.O\.D\.O\.K\.\)/.test(text) && /Rat 1\/1 from Vren/.test(text)
+      && /\? choose\/sacrifice: Rankle and Torbran/.test(text) && /→ \{"choose":\["0:5"\]\}/.test(text) && /person .*Riot Control/.test(text) && /ended: test/.test(text), text);
+    for (let i = 0; i < 5; i++) new GameLog(dir, 'K' + i, {}, { keep: 3 }).close();
+    check('only the newest logs are kept', fs.readdirSync(dir).length === 3, fs.readdirSync(dir));
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+
   console.log('token pictures');
   {
     const { tokenFace, tokenTextHint } = require('../lib/playtest/session');

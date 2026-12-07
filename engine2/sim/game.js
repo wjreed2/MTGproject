@@ -804,7 +804,16 @@ class Game {
         if (!this.isCreature(o) || o.zone !== 'battlefield') continue;
         const ch = this.chars(o);
         if (ch.toughness <= 0 && o.def.ptUnknown) { this.skip(o.def.frontName || o.def.name, 'power/toughness missing from the card data'); continue; }
-        if (ch.toughness <= 0) { this.move(o, 'graveyard'); changed = true; }
+        if (ch.toughness <= 0) {
+          // Said before it moves, so a live table shows it reaching the battlefield and why it died (Spore Frog under
+          // M.O.D.O.K.'s "creatures your opponents control get -1/-1"), not a card going from the stack to exile.
+          if (this.opts.trace) {
+            const all = this.table ? this.table.games.filter(h => !h.eliminated).flatMap(h => h.bf) : this.bf;
+            const why = [...new Set(all.filter(x => x !== o && /\bget -\d+\/-\d+/i.test(x.def.text || '')).map(x => x.def.name))].slice(0, 3);
+            this.note(`${o.def.name} dies: its toughness is ${ch.toughness}${why.length ? ' (' + why.join(', ') + ')' : ''}`);
+          }
+          this.move(o, 'graveyard'); changed = true;
+        }
         else if (o.damage >= ch.toughness && !ch.keywords.has('indestructible')) { if (!this.regenerate(o)) this.move(o, 'graveyard'); changed = true; }
       }
       // The other checks in one pass (one copy of the battlefield, not five).
