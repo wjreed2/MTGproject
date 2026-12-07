@@ -7,7 +7,8 @@
 // cannot drift between pipeline runs. Additive changes bump VOCAB_VERSION; breaking shape
 // changes to the IR itself bump IR_VERSION (in ir-schema.js).
 
-const VOCAB_VERSION = 6; // v6: + damage.amplifier, trigger.copy, combat.keyword_grant, mana.ramp_permanent, heroic.payoff, toughness.matters, body.high_toughness, facedown.source/matters, snow.source/matters, keyword.matters, exile.matters, party.matters, cycling.source/payoff, burn.spell/payoff (2026-09-30 corpus audit; scripts/semantics-p11-targets.js lists pre-v6 rows to re-extract)
+const VOCAB_VERSION = 7; // v7: structured forms for the old text-only catch-alls (2026-12 audit §5.2): effect restriction_kind, prevent_damage, change_type, goad, monarch/initiative/venture, regenerate, extra_trigger, choose, roll_die/flip_coin, granted-ability shape
+// v6 was: // v6: + damage.amplifier, trigger.copy, combat.keyword_grant, mana.ramp_permanent, heroic.payoff, toughness.matters, body.high_toughness, facedown.source/matters, snow.source/matters, keyword.matters, exile.matters, party.matters, cycling.source/payoff, burn.spell/payoff (2026-09-30 corpus audit; scripts/semantics-p11-targets.js lists pre-v6 rows to re-extract)
 // v5: + vehicle.body, crew.source, vehicles.matter (gameplan directions; scripts/semantics-backfill-vehicles.js derives them for pre-v5 rows)
 // v4: + combat.goad, mill.opponent, mill.matters (precon-audit F1 gaps; pre-v4 rows lack them until re-extraction)
 
@@ -24,7 +25,32 @@ const EFFECT_OPS = [
   'skip_step', 'win_game', 'lose_game', 'cant_lose', 'phase_out', 'transform_flip',
   'attach', 'gain_control', 'play_from_zone', 'cost_reduction', 'cost_increase',
   'restriction', 'modal', 'branch', 'repeat_for_each',
+  // v7 — each used to be a text-only 'restriction'/'grant_ability'
+  'prevent_damage',     // n = amount (omit n for "all"); combat_only; target = what is protected / whose damage
+  'change_type',        // "becomes a …", "is … in addition to its other types", colour changes, "loses all abilities" → becomes{}
+  'goad', 'become_monarch', 'take_initiative', 'venture',
+  'regenerate',
+  'extra_trigger',      // "that ability triggers an additional time" — target/filter = whose triggers, condition = which
+  'choose',             // "choose a colour / creature type / card name / player / number" → choice
+  'roll_die', 'flip_coin', // sides on roll_die; outcomes as modes.options (or sub for win/lose the flip)
 ];
+
+// Effect-level restriction kinds (Effect.restriction_kind on op 'restriction').
+const EFFECT_RESTRICTION_KINDS = [
+  'cant_be_blocked', 'cant_block', 'cant_attack', 'cant_attack_or_block', 'must_attack', 'must_block',
+  'must_be_blocked', 'blocked_only_by',   // evasion riders: "can't be blocked except by …" (the exception in target/text)
+  'cant_untap',          // "doesn't untap during its controller's untap step"
+  'cant_be_countered', 'cant_be_targeted', 'cant_be_sacrificed', 'cant_be_destroyed',
+  'cant_cast', 'cant_activate', 'cant_gain_life', 'cant_lose_life', 'cant_search', 'cant_draw',
+  'cant_play_lands', 'max_one_spell', 'cast_timing',
+  'players_cant',        // any other "players/opponents can't …"
+  'loses_abilities',
+  'spend_only',          // mana rider: "spend this mana only …"
+  'mana_persists',       // "you don't lose this mana as steps and phases end"
+  'enters_tapped', 'no_max_hand_size',
+  'other',
+];
+const CHOICE_KINDS = ['color', 'creature_type', 'card_type', 'card_name', 'player', 'opponent', 'number', 'basic_land_type', 'other'];
 
 // ── Trigger events ───────────────────────────────────────────────────────────
 const TRIGGER_EVENTS = [
@@ -337,6 +363,8 @@ const _sets = {
   CRITICALITIES: new Set(CRITICALITIES),
   ABILITY_KINDS: new Set(ABILITY_KINDS),
   RESTRICTION_KINDS: new Set(RESTRICTION_KINDS),
+  EFFECT_RESTRICTION_KINDS: new Set(EFFECT_RESTRICTION_KINDS),
+  CHOICE_KINDS: new Set(CHOICE_KINDS),
   ALT_COST_NAMES: new Set(ALT_COST_NAMES),
   ADDITIONAL_COST_KINDS: new Set(ADDITIONAL_COST_KINDS),
   ACTIVATED_COST_KINDS: new Set(ACTIVATED_COST_KINDS),
@@ -372,7 +400,7 @@ module.exports = {
   VOCAB_VERSION,
   EFFECT_OPS, TRIGGER_EVENTS, TRIGGER_CONTROLLER_SCOPES,
   ZONES, LIBRARY_POSITIONS, DURATIONS, RATES, CRITICALITIES,
-  ABILITY_KINDS, ACTIVATION_LIMITS, RESTRICTION_KINDS,
+  ABILITY_KINDS, ACTIVATION_LIMITS, RESTRICTION_KINDS, EFFECT_RESTRICTION_KINDS, CHOICE_KINDS,
   ALT_COST_NAMES, ADDITIONAL_COST_KINDS, ACTIVATED_COST_KINDS,
   WINCON_KINDS, N_KINDS, TARGET_WHO, EXCLUDED_LAYOUTS, ROLES,
   AXES, AXIS_TOKENS, SYNTHESIZED_PROVIDE_AXES,

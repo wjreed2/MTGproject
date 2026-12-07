@@ -10,7 +10,7 @@ const vocab = require('./vocab');
 const irSchema = require('./ir-schema');
 const powerTier = require('./power-tier');
 
-const PROMPT_VERSION = 'p13'; // p13: compound triggers split, reminder-text rule for un-opped keyword actions, new-mechanic glossary, trigger subject/filter-word rules, new trigger events (2026-12 150-card audit). p12: power_tier 1–10 (engine2/power-tier.js). p11: payoff-vs-enabler direction, self-only effects, tap≠removal, earned wincons, missing antis, vocab v6 axes (2026-09-30 corpus audit). p10: vehicle.body / vehicles.matter / crew.source (needs-only). p9: synthesized axes are NEEDS-only; tribal.synergy provides "chosen type" vs null-changer split (p8: draw-vs-loot + conditional riders)
+const PROMPT_VERSION = 'p14'; // p14: vocab v7 — structured restriction_kind, prevent_damage, change_type, goad/monarch/initiative/venture, regenerate, extra_trigger, choose, dice/coins, granted-ability shape (no more text-only catch-alls). p13: compound triggers split, reminder-text rule for un-opped keyword actions, new-mechanic glossary, trigger subject/filter-word rules, new trigger events (2026-12 150-card audit). p12: power_tier 1–10 (engine2/power-tier.js). p11: payoff-vs-enabler direction, self-only effects, tap≠removal, earned wincons, missing antis, vocab v6 axes (2026-09-30 corpus audit). p10: vehicle.body / vehicles.matter / crew.source (needs-only). p9: synthesized axes are NEEDS-only; tribal.synergy provides "chosen type" vs null-changer split (p8: draw-vs-loot + conditional riders)
 
 // Few-shot examples come straight from the golden fixtures so prompt and validator can
 // never disagree about what "good" looks like.
@@ -52,7 +52,7 @@ FaceIR: { face_name, types: {super, card, sub}, mana_cost, mana_value, colors, p
 
 Ability: { kind, trigger?, cost?, activation_limit?, layer?, applies_to?, replaces?, effects: [Effect...], text }
 
-Effect: { op, n?, target?, zone_from?, zone_to?, duration?, counter_kind?, keyword?, pump?, mana?, token?, condition?, modes?, sub?, text? }
+Effect: { op, n?, target?, zone_from?, zone_to?, duration?, counter_kind?, keyword?, pump?, mana?, token?, condition?, modes?, sub?, restriction_kind?, combat_only?, becomes?, choice?, sides?, granted?, text? }
 
 # Hard rules (validator-enforced — violations reject the card)
 1. NEVER invent numbers. Every fixed quantity must appear in the card's oracle text (as digits or the words one…ten). "X" is {"kind":"x"}. Counting effects are {"kind":"count","of":<filter>}. Formulas are {"kind":"variable","formula":"<verbatim phrase>"}.
@@ -79,6 +79,15 @@ Effect: { op, n?, target?, zone_from?, zone_to?, duration?, counter_kind?, keywo
   - "Warp {cost}": costs.alternative name \`other\`, text "Warp {cost}", zone_cast_from hand; put "exiled at the beginning of the next end step; may be cast from exile on a later turn" in that entry's text residue.
   - "Station" (tap another creature you control: put charge counters equal to its power; sorcery speed): an activated ability with that cost and a put_counter of counter_kind "charge" with n {"kind":"variable","formula":"its power"}; "N+" threshold abilities carry "N or more charge counters" as condition.
   - "Exploit" (when this enters, you may sacrifice a creature): the "When this creature exploits a creature" ability is event \`exploits\` with subject {"or_self":true}.
+- NO TEXT-ONLY CATCH-ALLS. "restriction" and "grant_ability" must carry structure; "text" is residue on top of it, never the whole meaning:
+  - op "restriction" ALWAYS has restriction_kind from the list below, plus target (who/what is restricted) and duration. "can't be blocked" → cant_be_blocked; "can't be blocked except by …" → blocked_only_by (exception in text); "doesn't untap during its controller's untap step" → cant_untap; "can't attack or block" → cant_attack_or_block; "players can't gain life" → cant_gain_life with target who; "can't cast …"/"can't activate …" → cant_cast / cant_activate with the class in target.object; "loses all abilities" alone → loses_abilities; "Spend this mana only to …" → spend_only; "you don't lose this mana as steps and phases end" → mana_persists. Use "other" only when no kind fits.
+  - Damage prevention is op "prevent_damage": n = the amount (omit n when ALL damage is prevented), combat_only true for combat damage, target = the protected permanent/player (or the source whose damage is prevented), duration as printed.
+  - Type/colour changes are op "change_type" with becomes {types, sub, colors, in_addition, loses_abilities} — "becomes a 0/1 Frog and loses all abilities" = change_type becomes {types:["creature"],sub:["Frog"],loses_abilities:true} PLUS set_pt 0/1; "is every creature type" → sub ["all"]; "lands are Swamps in addition to their other types" → becomes {sub:["Swamp"],in_addition:true}.
+  - "goad" (target = goaded creature(s)), "become_monarch", "take_initiative", "venture" (text names the dungeon when one is named), "regenerate" (target) are their own ops.
+  - "… triggers an additional time" is op "extra_trigger": target.object / condition say WHICH triggers (e.g. object {types:["artifact","creature"]} + condition "entering the battlefield causes a triggered ability of a permanent you control to trigger").
+  - "choose a colour / creature type / card name / player / number" is op "choose" with choice; later effects refer to it as "chosen colour"/"chosen type" in filter text or param.
+  - Dice and coins: "roll_die" with sides (20, 6…) and the result table as modes {choose:1, options:[[effects for the first range], …]} with each range's "text" on its first effect; "flip_coin" with the win-the-flip effects in sub and any lose-the-flip effects as a following branch.
+  - A quoted GRANTED ability ("has/gains '…'", tokens excluded — those live on token.abilities) is op "grant_ability" with target = who gets it, granted {kind, event (triggered), cost_mana/cost_tap/cost_other (activated/mana)}, and the quoted ability's own effects in sub. The effect "text" is the quoted ability verbatim. Never leave sub empty when the quoted ability does something an op can express.
 - modal: {"op":"modal","modes":{"choose":N,"options":[[Effect...],...]}}. branch: condition + sub. repeat_for_each: n.of + sub. Max nesting depth 3 — flatten deeper structure into "text" residue.
 - ObjectFilter fields: types (lowercase card types incl. "spell"/"permanent"), sub (subtypes as printed), controller ("you"/"opp"/"any"), other, or_self, tapped, token, all ("all/each" — no targeting), zone, power_cmp/toughness_cmp/mv_cmp ({op,n}), colors, named, text (residue).
 - "any target" → target {"who":"any","n_targets":1} with no object filter.
@@ -128,6 +137,8 @@ Effect: { op, n?, target?, zone_from?, zone_to?, duration?, counter_kind?, keywo
 
 # Vocabulary (closed lists — no other tokens exist)
 Effect ops: ${fmtList(vocab.EFFECT_OPS)}
+Effect restriction kinds: ${fmtList(vocab.EFFECT_RESTRICTION_KINDS)}
+Choice kinds: ${fmtList(vocab.CHOICE_KINDS)}
 Trigger events: ${fmtList(vocab.TRIGGER_EVENTS)}
 Zones: ${fmtList(vocab.ZONES)} · Durations: ${fmtList(vocab.DURATIONS)}
 Roles: ${fmtList(vocab.ROLES)}
