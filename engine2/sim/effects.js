@@ -8,6 +8,7 @@
 const F = require('./filter');
 const { parseProduced, parseCost } = require('./mana');
 const { tokenDef } = require('./cards');
+const R = require('./rules');
 
 const MAX_TOKENS_PER_EFFECT = 1000, MAX_REPEAT = 200, MAX_SPELL_COPIES = 40;
 const FROM_REVEALED = /\bof them\b|\bfrom among\b|revealed this way|milled this way|\bthose cards\b|\bone of those\b|\bthe rest\b/i;
@@ -905,6 +906,7 @@ const OPS = {
   grant_keyword(g, e, ctx) {
     if (!e.keyword) return false;
     const kw = String(e.keyword).toLowerCase();
+    if (kw === 'goad') return OPS.goad(g, e, ctx);                       // "goad target creature" filed as a keyword grant (pre-v7)
     // "You gain protection from everything until your next turn" (The One Ring): no damage reaches you, and nobody attacks you.
     if (kw === 'protection' && /from everything/i.test(e.keyword_param || e.text || '') && /\byou gain\b/i.test(e.text || '')) {
       if (ctx.announcing) return false;
@@ -1165,6 +1167,15 @@ const OPS = {
       return true;
     }
     if (/additional lands? this turn/i.test(text)) return extraLandThisTurn(g, e, ctx);
+    if (/^(then )?goad (target|each|all|up to|that|it\b|them\b)/i.test(text.trim())) return OPS.goad(g, e, ctx);   // pre-v7 goad as a grant
+    // v7: a granted static ability until end of turn ('Target creature gains "This creature can't be blocked" until end of turn'):
+    // its effects, aimed where the grant is.
+    if (e.granted && e.granted.kind === 'static' && (e.sub || []).length && e.sub.every(x => (x.op === 'pump' && x.pump) || (x.op === 'grant_keyword' && x.keyword) || R.restrictionKeywords(x, { text })) && !e.sub.some(x => x.condition)) {
+      let did = false;
+      for (const x of e.sub) did = !!OPS[x.op](g, Object.assign({}, x, { target: e.target, duration: e.duration || x.duration, text: x.text || text }), ctx) || did;
+      return did;
+    }
+    if (e.granted) return skip(g, ctx, 'granted ' + e.granted.kind + ' ability on resolution not modelled: ' + (text || (ctx.abilityText || '')).slice(0, 80));
     return skip(g, ctx, (/emblem/i.test(text) ? 'emblem' : 'grant_ability') + ' not modelled: ' + text.slice(0, 80));
   },
 
@@ -1453,16 +1464,217 @@ const OPS = {
       g.note(`    ${/^players/i.test(cb[1]) ? 'players' : 'opponents'} can't cast ${types.join(' or ')} spells until the end of ${g.name}'s next turn`);
       return true;
     }
-    return extraLandThisTurn(g, e, ctx);
+    if (extraLandThisTurn(g, e, ctx)) return true;
+    if (e.restriction_kind && e.restriction_kind !== 'other') return restrictOnce(g, e, ctx, e.restriction_kind);
+    return false;
+  },
+
+  // ── vocab v7 ops: each used to be a text-only restriction / grant_ability ──
+  prevent_damage(g, e, ctx) {
+    if (ctx.announcing || !g.table) return false;                 // a goldfish takes no damage
+    const T = g.table, f = e.target && e.target.object, who = e.target && e.target.who;
+    const at = (e.text || '') + ' ' + (ctx.abilityText || '');
+    if (e.n) return skip(g, ctx, 'damage prevention shield of a set amount: ' + (e.text || ctx.abilityText || '').slice(0, 80));
+    // "Prevent all combat damage that would be dealt by target creature this turn": that creature deals none.
+    if (/dealt by (?:target|that|enchanted) creature/i.test(at) && f && !f.all) {
+      const cands = g.foreignBf().filter(o => (o.home || g).isCreature(o) && !(o.home || g).hasKw(o, 'hexproof') && !(o.home || g).hasKw(o, 'shroud'));
+      const [o] = g.pilot.chooseEnemyTargets(g, cands, 1, 'tap');
+      if (!o) return false;
+      o.preventByKey = T.turnId(); g.note(`    damage ${o.home.name}'s ${o.def.name} would deal this turn is prevented`);
+      return true;
+    }
+    // Damage to you (and your planeswalkers) this turn.
+    if (who === 'you' || (f && f.controller === 'you' && !(f.types || []).includes('creature') && !f.all && !f.n_targets)) {
+      g.preventAll = { key: T.turnId(), combat: !!e.combat_only };
+      g.note(`    all ${e.combat_only ? 'combat ' : ''}damage that would be dealt to ${g.name} this turn is prevented`);
+      return true;
+    }
+    // One creature of yours.
+    if (f && !f.all && (e.target.n_targets || /\btarget\b/i.test(e.text || ''))) {
+      const [o] = ownTargets(g, e, ctx);
+      if (!o) return false;
+      o.preventKey = T.turnId(); g.note(`    damage that would be dealt to ${o.def.name} this turn is prevented`);
+      return true;
+    }
+    // Everything else is a fog: all combat damage this turn (spared creature types read from the text).
+    return setFog(g, at);
+  },
+  change_type(g, e, ctx) {
+    const b = e.becomes || {}, f = e.target && e.target.object;
+    const types = (b.types || []).map(x => String(x).toLowerCase());
+    // A land becoming a creature (manlands, Nissa): the P/T comes from the set_pt beside it, else from the words.
+    const landish = (f && (f.types || []).map(x => String(x).toLowerCase()).includes('land')) || ((!f || f.or_self) && ctx.src && ctx.src.def.isLand) || /\blands?\b/i.test(e.text || '');
+    if (types.includes('creature') && landish) {
+      // "… becomes an X/X Elemental creature …": the set_pt beside it carries the size; this effect carries what it lands on.
+      const sp = ctx.next && ctx.next.op === 'set_pt' ? ctx.next : null;
+      const merged = Object.assign({}, e, sp ? { pump: sp.pump, n: sp.n, duration: sp.duration || e.duration } : {}, { target: e.target || (sp && sp.target), text: e.text && /\d+\/\d+|x\/x/i.test(e.text) ? e.text + ' ' + (ctx.abilityText || '') : (ctx.abilityText || e.text || '') });
+      const r = animateLand(g, merged, ctx);
+      if (r !== null) { if (sp) ctx.skipNext = true; return !!r; }
+    }
+    return skip(g, ctx, 'type/colour change not modelled: ' + (e.text || ctx.abilityText || JSON.stringify(b)).slice(0, 80));
+  },
+  goad(g, e, ctx) {
+    if (!g.table || ctx.announcing) return false;
+    const f = Object.assign({}, (e.target && e.target.object) || {}, { controller: null, text: null });
+    const at = (e.text || '') + ' ' + ((e.target && e.target.object && e.target.object.text) || '');
+    const forever = e.duration === 'permanent' || /rest of the game/i.test(at + ' ' + (ctx.abilityText || ''));
+    const foreignCreature = o => o && o.zone === 'battlefield' && g.isForeign(o) && (o.home || g).isCreature(o);
+    let hit = [];
+    if (/\b(it|that creature|those creatures|them)\b/i.test(at) && !/\btarget\b/i.test(e.text || '')) {
+      hit = [].concat(ctx.last || [], ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : []).filter(foreignCreature).slice(0, 1);
+    }
+    if (!hit.length && e.target && e.target.object && e.target.object.all) {
+      f.all = null;
+      hit = g.foreignBf().filter(o => (o.home || g).isCreature(o) && F.matches(g, f, o, ctx.src));
+    } else if (!hit.length) {
+      const n = (e.target && e.target.n_targets) || 1;
+      const cands = g.foreignBf().filter(o => (o.home || g).isCreature(o) && !o.goad && F.matches(g, f, o, ctx.src) && !(o.home || g).hasKw(o, 'hexproof') && !(o.home || g).hasKw(o, 'shroud'));
+      hit = cands.sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power).slice(0, n);
+    }
+    for (const o of hit) o.home.goad(o, g, forever);
+    if (hit.length) g.note(`    goads ${hit.length > 1 ? hit.length + ' creatures' : hit[0].home.name + "'s " + hit[0].def.name}`);
+    return hit.length > 0;
+  },
+  become_monarch(g, e, ctx) { if (ctx.announcing || side(e, ctx, 'you') !== 'you') return false; g.becomeMonarch(); return true; },
+  take_initiative(g, e, ctx) { return !ctx.announcing && side(e, ctx, 'you') === 'you' && takeInitiative(g, ctx); },
+  venture(g, e, ctx) { return !ctx.announcing && venture(g, /undercity/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) ? 'Undercity' : null, ctx); },
+  regenerate(g, e, ctx) {
+    if (ctx.announcing) return false;
+    const f = e.target && e.target.object;
+    if (f && f.controller === 'opp') return false;
+    const key = g.table ? g.table.turnId() : g.turnKey;
+    const list = ownTargets(g, e, ctx);
+    for (const o of list) { o.regen = o.regen && o.regen.key === key ? { key, n: o.regen.n + 1 } : { key, n: 1 }; }
+    if (list.length) g.note(`    regeneration shield on ${list.map(o => o.def.name).join(', ')}`);
+    return list.length > 0;
+  },
+  extra_trigger(g, e, ctx) { return skip(g, ctx, 'extra trigger on resolution not modelled: ' + (e.text || ctx.abilityText || '').slice(0, 80)); },
+  choose(g, e, ctx) {
+    // "The Ring tempts you" filed as a choice of Ring-bearer.
+    if (/\bthe ring tempts you\b/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) && /ring-bearer|ring tempts you/i.test(e.text || '')) return !ctx.announcing && ringTempts(g);
+    // The kernel plays with the deck's own colour and creature type chosen (run.loadDeck), and aims "that player" at its usual target.
+    if (R.CHOICES_ASSUMED.has(e.choice) || e.choice === 'player' || e.choice === 'opponent') return true;
+    return skip(g, ctx, 'choice not modelled (' + (e.choice || '?') + '): ' + (e.text || ctx.abilityText || '').slice(0, 60));
+  },
+  roll_die(g, e, ctx) {
+    if (ctx.announcing) return false;
+    const at = (e.text || '') + ' ' + (ctx.abilityText || '');
+    const sides = e.sides || +((/\bd(\d+)\b/i.exec(at) || [])[1]) || SIDES[((/\b(four|six|eight|ten|twelve|twenty)-sided\b/i.exec(at) || [])[1] || '').toLowerCase()] || 6;
+    let n = e.n ? F.quantity(g, e.n, ctx, 1) : 1;
+    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'number of dice: ' + ((e.n && e.n.formula) || at).slice(0, 60));
+    const rolls = rollDiceN(g, Math.min(n, 60), sides, ctx);
+    const opts = e.modes && e.modes.options;
+    if (!opts || !opts.length) return true;                 // the result is read by what follows ("equal to the result")
+    // The result table: each option's first effect carries its range ("1—9 | …", "20 | …").
+    const range = o => { const m = /^\s*(\d+)\s*(?:[—–-]\s*(\d+)|(\+))?\s*\|/.exec(String((o && o[0] && o[0].text) || '')); return m ? [+m[1], m[2] ? +m[2] : m[3] ? Infinity : +m[1]] : null; };
+    const rs = opts.map(range);
+    if (!rs.every(Boolean)) return skip(g, ctx, 'die result table unreadable');
+    const r = rolls.length ? Math.max(...rolls) : 0;
+    const i = rs.findIndex(([lo, hi]) => r >= lo && r <= hi);
+    if (i < 0) return true;
+    run(g, opts[i], ctx);
+    return true;
+  },
+  flip_coin(g, e, ctx) {
+    if (ctx.announcing) return false;
+    const c = F.flipCoins(g, ctx, ctx.src);
+    if (!c.lost && (e.sub || []).length) run(g, e.sub, ctx);
+    return true;
   }, cost_reduction() { return false; }, cost_increase() { return false; }, cant_lose() { return false; },
 };
+
+/**
+ * A v7 restriction on resolution ("target creature can't block this turn", "spells you control can't be countered this turn",
+ * "that creature doesn't untap during its controller's next untap step"). What the kernel does not model is a logged skip.
+ */
+function restrictOnce(g, e, ctx, k) {
+  const text = e.text || ctx.abilityText || '';
+  const kws = R.restrictionKeywords(e, { text: ctx.abilityText });
+  if (kws) {
+    if (ctx.announcing) return false;
+    const harm = kws.includes('cant_block') || kws.includes('cant_attack');
+    const hit = restrictionTargets(g, e, ctx, harm);
+    for (const o of hit) for (const kw of kws) (o.home || g).addMod(o, { kw, until: untilOf(e) });
+    if (hit.length) { g.note(`    ${hit.length > 1 ? hit.length + ' creatures' : (g.isForeign(hit[0]) ? hit[0].home.name + "'s " : '') + hit[0].def.name}: ${kws.join(', ').replace(/_/g, ' ')}`); if (g.table) g.table.crossDirty = true; }
+    return hit.length > 0;
+  }
+  switch (k) {
+    case 'cant_untap': {
+      if (ctx.announcing) return false;
+      // "Tap target creature. It doesn't untap during its controller's next untap step": the tap already froze it.
+      if (/\btap\b/i.test(ctx.abilityText || '') && /(doesn'?t|don'?t) untap/i.test(ctx.abilityText || '') && ctx.prevDid != null && !/^(this|~)\b/i.test(text.trim())) return !!ctx.prevDid;
+      const lasting = e.duration === 'permanent' || e.duration === 'while_condition' || /for as long as/i.test(text);
+      const f = e.target && e.target.object;
+      const hit = !f || (f.or_self && !f.types) ? (ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : []) : restrictionTargets(g, e, ctx, true, true);
+      for (const o of hit) { if (lasting) o.untapLock = { src: ctx.src }; else o.frozen = true; (o.home || g).dirty(); }
+      if (hit.length) g.note(`    ${hit.length > 1 ? hit.length + ' permanents' : hit[0].def.name} won't untap${lasting ? ' while ' + cardName(ctx) + ' stays' : ' during the next untap step'}`);
+      return hit.length > 0;
+    }
+    case 'cant_be_countered': {
+      if (ctx.announcing) return false;
+      const sp = ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'stack' ? ctx.evt.obj : null;
+      if (sp && /\b(it|that spell|the spell)\b/i.test(text)) { sp.uncounterable = true; return true; }
+      if (g.table) g.uncounterableKey = g.table.turnId();
+      return true;
+    }
+    case 'cant_cast': {
+      if (ctx.announcing || !g.table) return false;
+      const T = g.table, f = (e.target && e.target.object) || {}, who = e.target && e.target.who;
+      const types = (f.types || []).map(t => String(t).toLowerCase()).filter(t => t !== 'spell' && t !== 'card');
+      const ban = { types, by: g, round: T.round, opps: who !== 'each_player' && who !== 'you', only: who === 'you' ? g : who === 'target_opponent' ? (g.targetOpp() || {}).game || null : null };
+      if (e.duration === 'until_your_next_turn') ban.round = T.round - 1;            // ends as your next turn begins
+      else if (!e.duration || e.duration === 'eot') ban.turn = T.turnId();
+      else return skip(g, ctx, 'cast ban of this duration (' + e.duration + '): ' + text.slice(0, 60));
+      if (who === 'target_opponent' && !ban.only) return false;
+      (T.castBans || (T.castBans = [])).push(ban);
+      g.note(`    ${ban.only ? (ban.only === g ? g.name : ban.only.name) : ban.opps ? 'opponents' : 'players'} can't cast ${types.length ? types.join(' or ') + ' ' : ''}spells ${ban.turn ? 'this turn' : 'until ' + g.name + "'s next turn"}`);
+      return true;
+    }
+    case 'mana_persists': {
+      const syms = ((ctx.abilityText || '').match(/\{[WUBRG]\}/g) || []).map(x => x[1]);
+      g.persistTurn = { key: g.turnKey, colors: syms.length ? syms.join('') : 'all' };
+      return true;
+    }
+    case 'spend_only':
+      return skip(g, ctx, 'spend-only rider on mana a spell or ability adds: the mana is not restricted');
+    default:
+      return skip(g, ctx, 'restriction (' + k + ') on resolution not modelled: ' + text.slice(0, 70));
+  }
+}
+/** What a one-shot restriction lands on: your own creatures for a benefit, the other players' for a hindrance. */
+function restrictionTargets(g, e, ctx, harm, anyPermanent) {
+  const f = (e.target && e.target.object) || null;
+  const text = (e.text || '') + ' ' + ((f && f.text) || '');
+  const isC = o => anyPermanent || (o.home || g).isCreature(o);
+  if (!f || (f.or_self && !f.types && !f.sub && !f.text)) return ctx.src && ctx.src.zone === 'battlefield' && isC(ctx.src) ? [ctx.src] : [];
+  // "it" / "that creature": the permanent the ability is about.
+  if (/\b(it|that creature|those creatures|that permanent)\b/i.test(text) && !/\btarget\b/i.test(e.text || '')) {
+    const it = [].concat(ctx.last || [], ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : []).filter(o => o && o.zone === 'battlefield' && isC(o));
+    if (it.length) return it.slice(0, 1);
+  }
+  const any = Object.assign({}, f, { controller: null, all: null, text: /\b(you don'?t control|your opponents control|an opponent controls)\b/i.test(f.text || '') ? null : f.text });
+  const theirs = f.controller === 'opp' || /\b(you don'?t control|your opponents control|an opponent controls|defending player controls)\b/i.test(f.text || '');
+  if (f.all) {
+    const mine = theirs ? [] : g.bf.filter(o => isC(o) && F.matches(g, any, o, ctx.src));
+    const others = f.controller === 'you' || !g.table ? [] : g.foreignBf().filter(o => isC(o) && F.matches(g, any, o, ctx.src));
+    return harm ? others.concat(f.controller ? [] : mine) : mine.concat(f.controller === 'any' ? others : []);
+  }
+  const n = (e.target && e.target.n_targets) || 1;
+  if (harm || theirs) {
+    if (!g.table) return [];
+    const cands = g.foreignBf().filter(o => isC(o) && F.matches(g, any, o, ctx.src) && !(o.home || g).hasKw(o, 'hexproof') && !(o.home || g).hasKw(o, 'shroud'));
+    return g.pilot.chooseEnemyTargets(g, cands, n, 'tap');
+  }
+  return ownTargets(g, e, ctx, { creatures: !anyPermanent });
+}
 
 /** "Target land you control becomes a 3/3 Elemental creature with haste until end of turn. It's still a land." */
 const KW_WORDS = ['haste', 'vigilance', 'trample', 'flying', 'reach', 'menace', 'hexproof', 'indestructible', 'first strike', 'deathtouch', 'lifelink'];
 function animateLand(g, e, ctx) {
   const text = String(e.text || '');
   const f = e.target && e.target.object;
-  const landish = (f && (f.types || []).includes('land')) || /\b(target|that|this|each|all|up to \w+ target) lands?\b/i.test(text);
+  const landish = (f && (f.types || []).includes('land')) || /\b(target|that|this|each|all|up to \w+ target) lands?\b/i.test(text)
+    || (f && f.or_self && !f.types && ctx.src && ctx.src.def.isLand && !ctx.src.def.isCreature);      // v7: "this land becomes a 2/2 …" as set_pt on itself, words elsewhere
   if (!landish || (f && f.controller === 'opp')) return null;
   if (ctx.announcing) return false;
   const m = /becomes? (?:an? )?(\d+|x)\/(\d+|x)\b/i.exec(text);
@@ -1472,7 +1684,7 @@ function animateLand(g, e, ctx) {
   const kw = KW_WORDS.filter(k => new RegExp('\\bwith\\b[^.]*\\b' + k + '\\b', 'i').test(text));
   const until = /until end of turn/i.test(text) || e.duration === 'eot' ? (g.table ? g.table.turnId() : g.turnKey) : null;
   let lands;
-  if (/\bthis land\b/i.test(text) && ctx.src && ctx.src.zone === 'battlefield' && ctx.src.def.isLand) lands = [ctx.src];
+  if ((/\bthis land\b/i.test(text) || (f && f.or_self && !f.types && !f.sub)) && ctx.src && ctx.src.zone === 'battlefield' && ctx.src.def.isLand) lands = [ctx.src];
   else if (/\b(that land|it)\b/i.test(text) && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && ctx.evt.obj.def.isLand && g.bf.includes(ctx.evt.obj)) lands = [ctx.evt.obj];
   else {
     const basic = o => (/^(snow-covered )?(plains|island|swamp|mountain|forest|wastes)$/i.test(o.def.name) ? 1 : 0);
@@ -1487,6 +1699,17 @@ function animateLand(g, e, ctx) {
   return true;
 }
 
+// A fog: "Prevent all combat damage that would be dealt this turn [by non-Spider creatures / by creatures other than Werewolves and Wolves]."
+const FOG = /prevent all combat damage that would be dealt this turn(?: by (non-([a-z]+) creatures|creatures other than ([a-z]+(?: and [a-z]+)*)))?/i;
+function setFog(g, text) {
+  if (!g.table) return false;
+  const fm = FOG.exec(text || '') || [];
+  const spared = (fm[2] || fm[3] || '').toLowerCase().split(/ and /).filter(Boolean).map(w => w.replace(/ves$/, 'f').replace(/s$/, ''));
+  g.table.fog = { key: g.table.turnId(), except: spared.length ? (sg, src) => spared.some(w => src.def.subLc.includes(w)) : null };
+  g.note('    all combat damage this turn is prevented' + (spared.length ? ' except by ' + spared.join('/') + 's' : ''));
+  return true;
+}
+
 const DICE = /\broll (a|an|one|two|three|four|five|six|seven|x|\d+) (four|six|eight|ten|twelve|twenty)-sided dic?e\b(?: plus an additional [a-z-]+ die for each ([^.]+?))?(?: for each ([^.]+?))?(?:\.|,|$)/i;
 const SIDES = { four: 4, six: 6, eight: 8, ten: 10, twelve: 12, twenty: 20 };
 /** Roll the dice an effect names; results on ctx.dice, one die_roll event each (Mr. House, Clown Car, Luck Bobblehead). */
@@ -1496,7 +1719,9 @@ function rollDice(g, m, ctx) {
   const per = m[4] || null;
   if (per) { const k = /^(?:an? |each )?([a-z]+?)s? you control$/i.exec(per.trim()); n = k ? g.bf.filter(o => o.def.subLc.includes(k[1].toLowerCase()) || o.def.types.has(k[1].toLowerCase())).length : n; }
   if (m[3] && /treasure/i.test(m[3])) n += ctx.treasureMana || 0;
-  const sides = SIDES[m[2].toLowerCase()] || 6;
+  return rollDiceN(g, n, SIDES[m[2].toLowerCase()] || 6, ctx);
+}
+function rollDiceN(g, n, sides, ctx) {
   // "If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll" (Barbarian Class, Wyll).
   const extra = g.bf.some(o => /instead roll that many dice plus one and ignore the lowest roll/i.test(o.def.text || '')) ? 1 : 0;
   let rolls = [];
@@ -1969,17 +2194,10 @@ function runList(g, list, ctx) {
     const eb = EARTHBEND.exec((e.keyword ? e.keyword + ' ' + (e.keyword_param || '') + ' ' : '') + (e.text || ''));
     if (eb && e.op !== 'modal' && e.op !== 'branch') { const d0 = earthbend(g, /x/i.test(eb[1]) ? (ctx.x || 0) : +eb[1], ctx); ctx.prevDid = d0; any = any || d0; continue; }
     // A fog: "Prevent all combat damage that would be dealt this turn [by non-Spider creatures / by creatures other than Werewolves and Wolves]."
-    { const fm = /prevent all combat damage that would be dealt this turn(?: by (non-([a-z]+) creatures|creatures other than ([a-z]+(?: and [a-z]+)*)))?/i.exec(e.text || '');
-      if (fm && e.op !== 'modal' && e.op !== 'branch') {
-        let d0 = false;
-        if (g.table && !ctx.announcing) {
-          const spared = (fm[2] || fm[3] || '').toLowerCase().split(/ and /).filter(Boolean).map(w => w.replace(/ves$/, 'f').replace(/s$/, ''));
-          g.table.fog = { key: g.table.turnId(), except: spared.length ? (sg, src) => spared.some(w => src.def.subLc.includes(w)) : null };
-          g.note('    all combat damage this turn is prevented' + (spared.length ? ' except by ' + spared.join('/') + 's' : ''));
-          d0 = true;
-        }
-        ctx.prevDid = d0; any = any || d0; continue;
-      } }
+    if (FOG.test(e.text || '') && e.op !== 'modal' && e.op !== 'branch') {
+      const d0 = !!g.table && !ctx.announcing && setFog(g, e.text);
+      ctx.prevDid = d0; any = any || d0; continue;
+    }
     // "Venture into the dungeon" / "you take the initiative", whatever op the extractor gave it.
     { const vt = String(e.text || '').trim();
       if (e.op !== 'modal' || !(e.modes && e.modes.options && e.modes.options.length)) {
@@ -1990,6 +2208,11 @@ function runList(g, list, ctx) {
     if (e.op === 'restriction' && /^airbend\b/i.test(e.text || '')) { const d0 = !!OPS.exile(g, Object.assign({}, e, { op: 'exile', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1, up_to: true } }), ctx); ctx.prevDid = d0; any = any || d0; continue; }
     // "Each player chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland
     // permanents they control, then sacrifices the rest." (Cataclysmic Gearhulk, Cataclysm-style)
+    // v7 splits "Each player chooses …, then sacrifices / destroy the rest" into choose + the removal of "the rest": read them as one.
+    const restOf = x => x && /\bthe rest\b/i.test((x.text || '') + ' ' + ((x.target && x.target.object && x.target.object.text) || '') + ' ' + ((x.n && x.n.formula) || ''));
+    const chooseRest = e.op === 'choose' && ctx.next && (ctx.next.op === 'sacrifice_forced' || ctx.next.op === 'destroy') && restOf(ctx.next)
+      ? (e.text || '').replace(/\.\s*$/, '') + (ctx.next.op === 'destroy' ? '. Destroy the rest' : ', then sacrifices the rest') : null;
+    if (chooseRest) { e = Object.assign({}, e, { op: ctx.next.op, text: chooseRest }); ctx.skipNext = true; }
     { const cm = /each player chooses (an? [a-z, ]+?) from among the nonland permanents they control, then sacrifices the rest/i.exec(e.text || '');
       if (cm && (e.op === 'sacrifice_forced' || e.op === 'destroy' || !OPS[e.op])) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
@@ -2092,7 +2315,7 @@ function runList(g, list, ctx) {
       ctx.prevDid = did; any = any || did; continue;
     }
     // Dice: "roll a six-sided die", "roll X six-sided dice", "roll a six-sided die for each Bobblehead you control".
-    { const rm = e.op !== 'modal' && e.op !== 'branch' && !ctx.dice && DICE.exec(e.text || '');
+    { const rm = e.op !== 'modal' && e.op !== 'branch' && e.op !== 'roll_die' && !ctx.dice && DICE.exec(e.text || '');
       if (rm) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         rollDice(g, rm, ctx);
@@ -2248,6 +2471,11 @@ function estimate(g, list, ctx) {
       case 'add_mana': case 'untap': case 'play_from_zone': case 'proliferate': v += 1; break;
       case 'extra_turn': v += 6; break;
       case 'grant_ability': if (/monarch/i.test(e.text || '')) v += 2; break;
+      case 'become_monarch': if (s == null || s === 'you') v += 2; break;
+      case 'take_initiative': case 'venture': v += 2.5; break;
+      case 'goad': if (g.table) v += 1; break;
+      case 'roll_die': { const os = (e.modes && e.modes.options) || []; if (os.length) v += os.reduce((t, o) => t + estimate(g, o, ctx), 0) / os.length; break; }
+      case 'flip_coin': v += 0.5 * estimate(g, e.sub, ctx); break;
       case 'transform_flip': v += 0.5; break;
       case 'win_game': v += 100; break;
       case 'scry': case 'surveil': case 'gain_life': case 'mill': case 'attach': v += 0.25; break;

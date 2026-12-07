@@ -137,6 +137,19 @@ const cmp = (v, c) => c.op === '<=' ? v <= c.n : c.op === '>=' ? v >= c.n : c.op
  * Does `obj` satisfy ObjectFilter `f`? `src` is the card bearing the ability, `ref` the
  * event object ("it"). opts.basePT uses printed P/T (to avoid recursion from statics).
  */
+/**
+ * Flip for an ability: one flip (or "flip until you lose a flip", stopping at two wins) per resolution; Krark's Thumb
+ * makes a win 3 in 4. The result is kept on ctx.coin for the ability's "if you win / lose the flip" clauses.
+ */
+function flipCoins(g, ctx, src) {
+  const p = g.bf.some(o => /instead flip two coins and ignore one/i.test(o.def.text || '')) ? 0.75 : 0.5;
+  const until = /flip a coin until you lose a flip/i.test(ctx.abilityText || (src && src.def.text) || '');
+  let w = 0, lost = false;
+  do { if (g.rng() < p) w++; else { lost = true; break; } } while (until && w < 2);
+  ctx.coin = { w, lost };
+  g.note(`    coin flip: ${lost ? (w ? w + ' won, then lost' : 'lost') : 'won' + (w > 1 ? ' ' + w : '')}`);
+  return ctx.coin;
+}
 function matches(g, f, obj, src, ref, opts) {
   if (!f) return true;
   if (f.or_self && obj === src) return true;
@@ -534,14 +547,7 @@ function condition(g, cond, ctx) {
     { // Coin flips: one flip (or "flip until you lose a flip", stopping at two wins) per resolution; Krark's Thumb makes a win 3 in 4.
       const m = /^if you (win|lose) (?:the|a|that) (?:coin )?flip$/.exec(t) || /^if you win (one|two|three) or more (?:coin )?flips$/.exec(t);
       if (m && ctx) {
-        if (!ctx.coin) {
-          const p = g.bf.some(o => /instead flip two coins and ignore one/i.test(o.def.text || '')) ? 0.75 : 0.5;
-          const until = /flip a coin until you lose a flip/i.test(ctx.abilityText || (src && src.def.text) || '');
-          let w = 0, lost = false;
-          do { if (g.rng() < p) w++; else { lost = true; break; } } while (until && w < 2);
-          ctx.coin = { w, lost };
-          g.note(`    coin flip: ${lost ? (w ? w + ' won, then lost' : 'lost') : 'won' + (w > 1 ? ' ' + w : '')}`);
-        }
+        if (!ctx.coin) flipCoins(g, ctx, src);
         if (m[1] === 'lose') return ctx.coin.lost;
         if (m[1] === 'win') return !ctx.coin.lost;
         return !ctx.coin.lost && ctx.coin.w >= num(m[1]);
@@ -831,4 +837,4 @@ function condition(g, cond, ctx) {
   return null;
 }
 
-module.exports = { matches, select, quantity, condition, interpretText, WORD_NUM, partySize };
+module.exports = { matches, select, quantity, condition, interpretText, WORD_NUM, partySize, flipCoins };

@@ -2758,5 +2758,199 @@ console.log('two-card loops: detected from semantics (Sanguine Bond + Exquisite 
   check('goes off: one real sacrifice drains, then the loop is shortcut to a kill', went && (h.eliminated || h.you.life <= 0), [h.you.life]);
 }
 
+console.log('vocab v7 structured effects: restriction kinds, prevent_damage, change_type, goad, monarch/initiative/venture, regenerate, extra_trigger, choose, dice/coins, granted abilities, mana riders');
+{
+  const { Table } = require('../engine2/sim/table');
+  const E = require('../engine2/sim/effects');
+  const R = require('../engine2/sim/rules');
+  const cr = (name, p, t, sub, extra) => card(name, Object.assign({ mana_cost: '{1}', types: T(['Creature'], sub || ['Bear']), colors: ['G'], pt: { power: String(p), toughness: String(t) } }, extra || {}), { qty: 3 });
+  const st = (effects, text, extra) => Object.assign({ kind: 'static', effects, text }, extra || {});
+  // New-form statics carry no effect text: the structure alone has to do the work.
+  const sneak = cr('Test Sneak', 2, 1, ['Rogue'], { abilities: [st([{ op: 'restriction', restriction_kind: 'cant_be_blocked', duration: 'while_condition' }], "This creature can't be blocked.", { applies_to: { or_self: true } })] });
+  const sneakOld = cr('Test Old Sneak', 2, 1, ['Rogue'], { abilities: [st([{ op: 'restriction', text: "This creature can't be blocked." }], "This creature can't be blocked.")] });
+  sneakOld.row = { oracle_text: "This creature can't be blocked." };
+  const partial = cr('Test Wall Dodger', 2, 2, ['Rogue'], { abilities: [st([{ op: 'restriction', restriction_kind: 'cant_be_blocked', text: "can't be blocked by Walls" }], "This creature can't be blocked by Walls.", { applies_to: { or_self: true } })] });
+  const coward = cr('Test Coward', 3, 3, ['Goblin'], { abilities: [st([{ op: 'restriction', restriction_kind: 'cant_block', duration: 'while_condition' }], "This creature can't block.", { applies_to: { or_self: true } })] });
+  const pacifist = cr('Test Pacifist', 4, 4, ['Monk'], { abilities: [st([{ op: 'restriction', restriction_kind: 'cant_attack_or_block' }], "This creature can't attack or block.", { applies_to: { or_self: true } })] });
+  const lord = card('Test Shadow Lord', { mana_cost: '{2}', types: T(['Enchantment']), abilities: [st([{ op: 'restriction', restriction_kind: 'cant_be_blocked', target: { who: 'any', object: { types: ['creature'], controller: 'you', all: true, power_cmp: { op: '<=', n: 2 } } } }], "Creatures you control with power 2 or less can't be blocked.")] }, { qty: 2 });
+  const ox = Object.assign(cr('Test Ox', 3, 3, ['Ox']), { qty: 12 });
+  const tunnel = card('Test Tunnel', { types: T(['Land']), abilities: [{ kind: 'activated', cost: { tap: true, other: 'Sacrifice this land' }, effects: [{ op: 'restriction', restriction_kind: 'cant_be_blocked', target: { who: 'any', n_targets: 1, object: { types: ['creature'], power_cmp: { op: '<=', n: 2 } } }, duration: 'eot' }], text: "{T}, Sacrifice this land: Target creature with power 2 or less can't be blocked this turn." }] }, { qty: 2 });
+  const hush = card('Test Hush', { mana_cost: '{W}', types: T(['Enchantment']), abilities: [st([{ op: 'restriction', restriction_kind: 'cant_gain_life', target: { who: 'each_opponent' } }], "Your opponents can't gain life.")] }, { qty: 2 });
+  const plat = card('Test Platinum', { mana_cost: '{8}', types: T(['Artifact']), abilities: [st([{ op: 'restriction', restriction_kind: 'cant_lose_life', target: { who: 'you' } }], "Your life total can't change.")] }, { qty: 2 });
+  const knot = card('Test Waterknot', { mana_cost: '{1}{U}{U}', types: T(['Enchantment'], ['Aura']), keywords: [{ name: 'Enchant', param: 'creature' }], abilities: [st([{ op: 'restriction', restriction_kind: 'cant_untap', duration: 'while_condition' }], "Enchanted creature doesn't untap during its controller's untap step.", { applies_to: { text: 'enchanted creature' } })] }, { qty: 2 });
+  const orb = card('Test Orb', { mana_cost: '{3}', types: T(['Artifact']), abilities: [st([{ op: 'restriction', restriction_kind: 'cant_untap', n: { kind: 'fixed', value: 2 }, duration: 'while_condition', condition: { text: 'As long as this artifact is untapped' } }], "As long as this artifact is untapped, players can't untap more than two permanents during their untap steps.")] }, { qty: 2 });
+  const mutation = card('Test Mutation', { mana_cost: '{1}{W}', types: T(['Enchantment'], ['Aura']), keywords: [{ name: 'Enchant', param: 'creature' }], abilities: [st([{ op: 'change_type', becomes: { types: ['artifact', 'creature'], sub: ['Insect'], loses_abilities: true }, duration: 'while_condition' }, { op: 'set_pt', pump: { p: 0, t: 1 }, duration: 'while_condition' }], 'Enchanted creature is an Insect artifact creature with base power and toughness 0/1 and has indestructible, and it loses all other abilities, card types, and creature types.', { applies_to: { text: 'enchanted creature' } })] }, { qty: 2 });
+  const vault = card('Test Vault', { types: T(['Land']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: '{C}' }], text: '{T}: Add {C}.' },
+    { kind: 'activated', cost: { mana: '{1}' }, effects: [{ op: 'change_type', becomes: { types: ['creature'], sub: ['all'], in_addition: true }, target: { who: 'you', object: { or_self: true } }, duration: 'eot' }, { op: 'set_pt', pump: { p: 2, t: 2 }, target: { who: 'you', object: { or_self: true } }, duration: 'eot' }], text: "{1}: This land becomes a 2/2 creature with all creature types until end of turn. It's still a land." }] }, { qty: 2 });
+  const sedge = cr('Test Sedge Sliver', 2, 2, ['Sliver'], { abilities: [
+    st([{ op: 'grant_ability', target: { who: 'any', object: { types: ['creature'], sub: ['Sliver'], all: true } }, granted: { kind: 'static' }, duration: 'while_condition', sub: [{ op: 'pump', pump: { p: 1, t: 1 }, condition: { text: 'as long as you control a Swamp' } }], text: 'This creature gets +1/+1 as long as you control a Swamp.' }], 'All Sliver creatures have "This creature gets +1/+1 as long as you control a Swamp."', { applies_to: { types: ['creature'], sub: ['Sliver'], all: true } }),
+    st([{ op: 'grant_ability', target: { who: 'any', object: { types: ['permanent'], sub: ['Sliver'], all: true } }, granted: { kind: 'activated', cost_mana: '{B}' }, sub: [{ op: 'regenerate', target: { who: 'controller', object: { or_self: true } } }], text: '{B}: Regenerate this permanent.' }], 'All Slivers have "{B}: Regenerate this permanent."', { applies_to: { sub: ['Sliver'], types: ['permanent'], all: true } })] });
+  const helm = card('Test Helm', { mana_cost: '{1}', types: T(['Artifact'], ['Equipment']), abilities: [st([{ op: 'grant_ability', granted: { kind: 'triggered', event: 'deals_damage' }, sub: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Whenever this creature deals damage to an opponent, draw a card.' }], 'Equipped creature has "Whenever this creature deals damage to an opponent, draw a card."', { applies_to: { text: 'equipped creature' } })] }, { qty: 2 });
+  const fangorn = card('Test Fangorn', { mana_cost: '{4}{G}', types: T(['Enchantment']), abilities: [st([{ op: 'restriction', restriction_kind: 'mana_persists', duration: 'while_condition' }], "You don't lose unspent green mana as steps and phases end.")] }, { qty: 2 });
+  const panh = card('Test Panharmonicon', { mana_cost: '{4}', types: T(['Artifact']), abilities: [st([{ op: 'extra_trigger', target: { who: 'you', object: { types: ['artifact', 'creature'] } }, condition: { text: 'entering the battlefield causes a triggered ability of a permanent you control to trigger' } }], 'If an artifact or creature entering the battlefield causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.')] }, { qty: 2 });
+  const kindred = card('Test Kindred', { mana_cost: '{3}{U}', types: T(['Enchantment']), abilities: [{ kind: 'replacement', replaces: { event: 'etb', scope: { or_self: true } }, effects: [{ op: 'choose', choice: 'creature_type' }], text: 'As this enchantment enters, choose a creature type.' }] }, { qty: 2 });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([sneak, sneakOld, partial, coward, pacifist, lord, ox, tunnel, hush, plat, knot, orb, mutation, vault, sedge, helm, fangorn, panh, kindred]) });
+  const seats = [0, 1, 2].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(9), trace: true });
+  const [g, h, k] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = g; t.round = 1;
+  const put = (gg, name) => { const o = gg.you.library.concat(gg.you.hand).find(x => x.def.name === name); gg.move(o, 'battlefield'); o.sick = false; gg.flush(); return o; };
+  const blocker = put(h, 'Test Ox');
+  // ── restriction kinds as keywords ──
+  const sn = put(g, 'Test Sneak');
+  check('cant_be_blocked (new form, no effect text): no blocker can block it', !t.canBlock(h, blocker, g, sn));
+  const so = put(g, 'Test Old Sneak');
+  check('…old form (text only): still unblockable from the card text', !t.canBlock(h, blocker, g, so));
+  const pd = put(g, 'Test Wall Dodger');
+  check('…"can\'t be blocked by Walls" is partial: an Ox may block it', t.canBlock(h, blocker, g, pd));
+  check('…and that partial kind is a logged static skip', R.classifyStatic(pd.def.statics[0], pd.def.statics[0].a.effects[0]) === null);
+  const cw = put(h, 'Test Coward');
+  check('cant_block (new form): it may not block', !t.canBlock(h, cw, g, put(g, 'Test Ox')));
+  const pc = put(g, 'Test Pacifist');
+  check('cant_attack_or_block: it can neither attack nor block', g.hasKw(pc, 'cant_attack') && !t.canBlock(g, pc, h, blocker));
+  const ox1 = g.bf.find(o => o.def.name === 'Test Ox');
+  check('…a creature without it still can block', t.canBlock(g, ox1, h, blocker));
+  put(g, 'Test Shadow Lord');
+  const ox2 = put(g, 'Test Ox'); g.dirty();
+  check('lord form: "creatures you control with power 2 or less can\'t be blocked" — the 2/2 Dodger now is', !t.canBlock(h, blocker, g, pd));
+  check('…the 3/3 Ox is not', t.canBlock(h, blocker, g, ox2));
+  const tun = put(g, 'Test Tunnel');
+  const scout = put(g, 'Test Scout');
+  const ok = E.run(g, tun.def.activated[0].a.effects, { src: tun, activated: true, abilityText: tun.def.activated[0].a.text });
+  check('one-shot cant_be_blocked (Escape Tunnel IR, no effect text): a creature of yours is unblockable this turn', ok && g.bf.filter(o => g.hasKw(o, 'unblockable')).length >= 1);
+  const marked = g.bf.filter(o => (o.mods || []).some(m => m.kw === 'unblockable'));
+  t.active = h; for (const v of t.games) for (const o of v.bf) if (o.mods) o.mods = o.mods.filter(m => m.until !== 'eot'); for (const v of t.games) v.dirty();
+  check('…until end of turn', marked.length === 1 && !(marked[0].mods || []).some(m => m.kw === 'unblockable'));
+  t.active = g;
+  E.run(g, [{ op: 'restriction', restriction_kind: 'cant_block', target: { who: 'any', n_targets: 1, object: { types: ['creature'] } }, duration: 'eot', text: "Target creature can't block this turn." }], { src: scout, spell: true });
+  check('one-shot cant_block aims at another player\'s creature', [blocker, cw].concat(k.bf).some(o => o.home && o.home !== g && (o.mods || []).some(m => m.kw === 'cant_block')));
+  // ── static player restrictions: read by the table's locks, or logged ──
+  const hs = put(g, 'Test Hush');
+  check('cant_gain_life ("your opponents can\'t gain life") is read by the table lock', (R.classifyStatic(hs.def.statics[0], hs.def.statics[0].a.effects[0]) || {}).kind === 'read_elsewhere');
+  const pl = put(g, 'Test Platinum'); g.audit(pl);
+  check('cant_lose_life is not modelled: an explicit static skip, not silence', [...(g.skips.get('Test Platinum') || [])].some(r => /static restriction \(cant_lose_life\)/.test(r)), [...(g.skips.get('Test Platinum') || [])]);
+  const knot0 = put(g, 'Test Waterknot'); const orb0 = put(g, 'Test Orb');
+  check('cant_untap on an Aura ("enchanted creature doesn\'t untap") is read by the untap step', (R.classifyStatic(knot0.def.statics[0], knot0.def.statics[0].a.effects[0]) || {}).kind === 'read_elsewhere');
+  check('Static Orb\'s "can\'t untap more than two" is a logged skip', R.classifyStatic(orb0.def.statics[0], orb0.def.statics[0].a.effects[0]) === null);
+  const mu = put(g, 'Test Mutation');
+  check('change_type on an Aura that blanks its host is read where the Aura enchants', (R.classifyStatic(mu.def.statics[0], mu.def.statics[0].a.effects[0]) || {}).kind === 'read_elsewhere');
+  // ── one-shot untap lock, countering, cast bans ──
+  const victim = put(h, 'Test Ox'); victim.tapped = true;
+  E.run(g, [{ op: 'restriction', restriction_kind: 'cant_untap', target: { who: 'any', n_targets: 1, object: { types: ['creature'] } }, text: "Target creature doesn't untap during its controller's next untap step." }], { src: scout, spell: true, abilityText: "Target creature doesn't untap during its controller's next untap step." });
+  check('one-shot cant_untap: another player\'s creature is frozen through its next untap', t.games.some(v => v !== g && v.bf.some(o => o.frozen)));
+  E.run(g, [{ op: 'restriction', restriction_kind: 'cant_be_countered', target: { who: 'you', object: { types: ['spell'], controller: 'you', all: true } }, duration: 'eot' }], { src: scout, spell: true, abilityText: "Spells you control can't be countered this turn." });
+  const myOx = g.you.library.find(o => o.def.name === 'Test Ox');
+  check('one-shot cant_be_countered: your spells this turn can\'t be countered', t.uncounterable({ obj: myOx, g }));
+  E.run(g, [{ op: 'restriction', restriction_kind: 'cant_cast', target: { who: 'each_opponent', object: { types: ['creature', 'spell'] } }, duration: 'eot' }], { src: scout, spell: true, abilityText: "Your opponents can't cast creature spells this turn." });
+  const hOx = h.you.library.find(o => o.def.name === 'Test Ox');
+  check('one-shot cant_cast (new form): opponents can\'t cast creature spells this turn', t.cantCast(h, hOx) && !t.cantCast(g, myOx));
+  check('…other spells are fine', !t.cantCast(h, h.you.library.find(o => o.def.name === 'Test Signet')));
+  t.active = h;
+  check('…and the ban ends with the turn', !t.cantCast(h, hOx));
+  t.active = g;
+  // ── prevent_damage ──
+  const runner = put(h, 'Test Ox'); runner.attacking = true;
+  E.run(g, [{ op: 'prevent_damage', combat_only: true, duration: 'eot' }], { src: scout, spell: true, abilityText: 'Prevent all combat damage that would be dealt this turn.' });
+  check('prevent_damage with no protected target (new form) is a fog', t.prevents(h, runner, g, null));
+  t.fog = null;
+  E.run(g, [{ op: 'restriction', text: 'Prevent all combat damage that would be dealt this turn.' }], { src: scout, spell: true });
+  check('…the old text-only form still is', t.prevents(h, runner, g, null));
+  t.fog = null;
+  E.run(g, [{ op: 'prevent_damage', target: { who: 'you' }, duration: 'eot' }], { src: scout, spell: true, abilityText: 'Prevent all damage that would be dealt to you this turn.' });
+  const gp = h.opps.find(p => p.game === g), l0 = g.you.life;
+  h.damageOpp(gp, 5, { damage: true, combat: true, src: runner });
+  check('prevent_damage to you: no damage reaches you this turn', g.you.life === l0, [l0, g.you.life]);
+  const l1 = g.you.life; h.damageOpp(gp, 2, null);
+  check('…loss of life is not damage', g.you.life === l1 - 2);
+  E.run(g, [{ op: 'prevent_damage', n: { kind: 'fixed', value: 3 }, target: { who: 'any', n_targets: 1 } }], { src: scout, spell: true, abilityText: 'Prevent the next 3 damage that would be dealt to any target this turn.' });
+  check('…"prevent the next 3 damage" is a logged skip', [...(g.skips.get('Test Scout') || [])].some(r => /prevention shield/.test(r)));
+  // ── change_type: a manland ──
+  const vt = put(g, 'Test Vault');
+  E.run(g, vt.def.activated[0].a.effects, { src: vt, activated: true, abilityText: vt.def.activated[0].a.text });
+  check('change_type + set_pt on a land (manland, v7 form): it is a 2/2 creature this turn', g.isCreature(vt) && g.chars(vt).power === 2 && g.chars(vt).toughness === 2, [g.chars(vt), vt.animated, t.turnId(), vt.mods]);
+  // ── goad ──
+  const big = put(k, 'Test Ox'); big.addedPower = 0;
+  E.run(g, [{ op: 'goad', target: { who: 'any', n_targets: 1, object: { types: ['creature'] } } }], { src: scout, trigger: true });
+  check('goad (v7 op): another player\'s creature is goaded by you', t.games.some(v => v !== g && v.bf.some(o => o.goad && o.goad.by === g)));
+  for (const v of t.games) for (const o of v.bf) o.goad = null;
+  E.run(g, [{ op: 'goad', target: { who: 'any', object: { types: ['creature'], all: true, text: "creatures you don't control" } }, duration: 'until_your_next_turn' }], { src: scout, spell: true });
+  const others = t.games.filter(v => v !== g).flatMap(v => v.bf.filter(o => v.isCreature(o)));
+  check('goad all creatures you don\'t control: every one of them, none of yours', others.length > 1 && others.every(o => o.goad && o.goad.by === g) && !g.bf.some(o => o.goad));
+  for (const v of t.games) for (const o of v.bf) o.goad = null;
+  E.run(g, [{ op: 'grant_keyword', keyword: 'Goad', target: { who: 'any', n_targets: 1, object: { types: ['creature'] } }, text: 'goad target creature' }], { src: scout, trigger: true });
+  check('…the pre-v7 form (goad as a keyword grant) goads too', t.games.some(v => v !== g && v.bf.some(o => o.goad && o.goad.by === g)));
+  // ── monarch / initiative / venture ──
+  E.run(g, [{ op: 'become_monarch', target: { who: 'you' } }], { src: scout, trigger: true });
+  check('become_monarch: you are the monarch', g.you.monarch === true);
+  const lib0 = g.you.hand.length;
+  E.run(g, [{ op: 'take_initiative', target: { who: 'you' } }], { src: scout, trigger: true });
+  check('take_initiative: you have it and venture into Undercity', t.initiative === g && g.dungeon && /Undercity/.test(g.dungeon.name || ''), [t.initiative && t.initiative.name, g.dungeon && g.dungeon.name]);
+  const room0 = g.dungeon ? g.dungeon.room : -1;
+  E.run(g, [{ op: 'venture' }], { src: scout, trigger: true });
+  check('venture: one room further', g.dungeon && g.dungeon.room === room0 + 1, [room0, g.dungeon && g.dungeon.room]);
+  void lib0;
+  // ── regenerate ──
+  const reg = put(g, 'Test Ox');
+  E.run(g, [{ op: 'regenerate', target: { who: 'you', object: { or_self: true } } }], { src: reg, activated: true });
+  check('regenerate: a shield this turn', reg.regen && reg.regen.n === 1);
+  check('…destroy is replaced: it stays, tapped', g.destroy(reg) === false && reg.zone === 'battlefield' && reg.tapped);
+  check('…one shield, one regeneration', g.destroy(reg) === true && reg.zone !== 'battlefield');
+  const reg2 = put(g, 'Test Ox');
+  E.run(g, [{ op: 'regenerate' }], { src: reg2, activated: true });
+  reg2.damage = 5; g.dirty(); g.sba();
+  check('…lethal damage too: the shield removes the damage', reg2.zone === 'battlefield' && !reg2.damage);
+  // ── extra_trigger, choose ──
+  const ph = put(g, 'Test Panharmonicon');
+  const kph = R.classifyStatic(ph.def.statics[0], ph.def.statics[0].a.effects[0]);
+  check('extra_trigger (v7) with the entering types structured: Panharmonicon', kph && kph.kind === 'trigger_extra' && kph.types.join() === 'artifact,creature', kph);
+  const kd = put(g, 'Test Kindred'); const s0 = g.skips.size; g.audit(kd);
+  check('choose a creature type as it enters (op choose): moot, nothing skipped', g.skips.size === s0, [...g.skips.keys()].slice(-3));
+  const skipped = (gg, re) => [...gg.skips.values()].some(set => [...set].some(r => re.test(r)));
+  check('choose a card name on resolution is a logged skip', E.run(g, [{ op: 'choose', choice: 'card_name' }], { src: scout, spell: true }) === false && skipped(g, /choice not modelled \(card_name\)/));
+  // ── dice and coins ──
+  const cone = [{ op: 'roll_die', sides: 20, modes: { choose: 1, options: [
+    [{ op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: '1—9 | You gain 1 life.' }],
+    [{ op: 'gain_life', n: { kind: 'fixed', value: 10 }, target: { who: 'you' }, text: '10—19 | You gain 10 life.' }],
+    [{ op: 'gain_life', n: { kind: 'fixed', value: 100 }, target: { who: 'you' }, text: '20 | You gain 100 life.' }]] } }];
+  const seen = new Set();
+  for (let i = 0; i < 40; i++) { const lf = g.you.life, cx = { src: scout, spell: true }; E.run(g, cone, cx); const d = g.you.life - lf; seen.add(d); if (!(cx.d20 >= 1 && cx.d20 <= 20) || d !== (cx.d20 <= 9 ? 1 : cx.d20 <= 19 ? 10 : 100)) { seen.add('bad'); break; } }
+  check('roll_die d20 with a result table: the row for the roll, every time', !seen.has('bad') && seen.has(1) && seen.has(10), [...seen]);
+  let won = 0, lost = 0;
+  for (let i = 0; i < 40; i++) { const cx = { src: scout, spell: true }; const before = g.you.hand.length;
+    E.run(g, [{ op: 'flip_coin', sub: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }] }, { op: 'branch', condition: { text: 'If you lose the flip' }, sub: [{ op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }] }], cx);
+    if (cx.coin && !cx.coin.lost && g.you.hand.length === before + 1) won++; else if (cx.coin && cx.coin.lost && g.you.hand.length === before) lost++; }
+  check('flip_coin: the win effects in sub on a win; the "if you lose the flip" branch reads the same flip', won > 5 && lost > 5 && won + lost === 40, [won, lost]);
+  // ── granted abilities (structured) ──
+  const sl = put(g, 'Test Sedge Sliver');
+  const p0 = g.chars(sl).power;
+  put(g, 'Swamp'); g.dirty();
+  check('granted static (Sedge Sliver): Slivers get +1/+1 once you control a Swamp', g.chars(sl).power === p0 + 1, [p0, g.chars(sl).power]);
+  check('granted activated ability ({B}: Regenerate) is on every Sliver', g.grantedAbilities(sl).some(x => (x.a.effects || []).some(e => e.op === 'regenerate')));
+  const hm = put(g, 'Test Helm'); const holder = put(g, 'Test Ox'); hm.attachedTo = holder; g.dirty();
+  const k0 = g.rules().grantTriggers.find(x => x.src === hm);
+  check('granted trigger (Helm, deals_damage): read as combat damage to a player on the equipped creature', k0 && k0.attached && k0.event === 'deal_combat_damage', k0 && k0.event);
+  const hand0 = g.you.hand.length;
+  g.emit('deal_combat_damage', { obj: holder, amount: 3, opp: g.opps[0], controller: 'you' }); g.flush();
+  check('…and it draws when the creature connects', g.you.hand.length === hand0 + 1, [hand0, g.you.hand.length]);
+  // ── mana riders ──
+  put(g, 'Test Fangorn');
+  g.you.pool = ['G', 'R']; g._phase('combat');
+  check('mana_persists (Fangorn): unspent green mana survives the phase, red does not', g.you.pool.join() === 'G', g.you.pool);
+  g._phase('main1'); g.you.pool = [];
+  E.run(g, [{ op: 'add_mana', mana: '{R}' }, { op: 'restriction', restriction_kind: 'mana_persists', duration: 'eot' }], { src: scout, trigger: true, abilityText: "Whenever you cast a spell, add {R}. Until end of turn, you don't lose this mana as steps and phases end." });
+  g.you.pool = ['R', 'U']; g._phase('combat');
+  check('one-shot mana_persists (Birgi): the red mana floats this turn', g.you.pool.includes('R') && !g.you.pool.includes('U'), g.you.pool);
+  g.you.pool = [];
+}
+{
+  const R = require('../engine2/sim/rules');
+  const ley = { a: { kind: 'static', text: 'Each land you control is every basic land type in addition to its other types.' } };
+  const lk = R.classifyStatic(ley, { op: 'change_type', target: { who: 'you', object: { types: ['land'], all: true, controller: 'you' } }, becomes: { types: ['land'], sub: ['plains', 'island', 'swamp', 'mountain', 'forest'], in_addition: true }, text: ley.a.text }) || {};
+  check('change_type to several basic land types (Leyline of the Guildpact) is a land_type rule with every unit', lk.kind === 'land_type' && (lk.units || []).join('') === 'WUBRG', lk);
+  const mim = { a: { kind: 'static', text: 'Metallic Mimic is the chosen type in addition to its other types.' } };
+  check('"is the chosen type" (Metallic Mimic) stays a logged skip', R.classifyStatic(mim, { op: 'change_type', target: { who: 'self' }, becomes: { sub: ['chosen type'], in_addition: true }, text: mim.a.text }) === null);
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

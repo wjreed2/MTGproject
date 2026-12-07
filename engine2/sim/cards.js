@@ -221,7 +221,7 @@ function finishDef(def) {
   // "~ isn't a creature as long as …" (Theros gods): creature-ness is conditional.
   def.notCreatureWhile = null;
   for (const rec of def.statics) for (const e of rec.a.effects || []) {
-    if (e.op === 'restriction' && /isn'?t a creature/i.test((e.text || '') + (rec.a.text || '')) && e.condition) def.notCreatureWhile = e.condition;
+    if ((e.op === 'restriction' || e.op === 'change_type') && /isn'?t a creature/i.test((e.text || '') + (rec.a.text || '')) && (e.condition || rec.a.condition)) def.notCreatureWhile = e.condition || rec.a.condition;
   }
   // "This creature can't attack …" about itself (not a Propaganda-style rule for opponents).
   const selfName = lc(def.name).split(',')[0];

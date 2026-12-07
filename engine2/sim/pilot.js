@@ -11,6 +11,7 @@
 const effects = require('./effects');
 const F = require('./filter');
 const { parseCost, parseProduced } = require('./mana');
+const RULES = require('./rules');
 
 const ENGINE_ROLES = ['card_draw', 'token_maker', 'wincon', 'anthem', 'tribal_lord', 'cost_reducer', 'extra_combat', 'copy', 'tutor'];
 const RAMP_ROLES = ['ramp', 'mana_rock', 'mana_dork'];
@@ -163,7 +164,9 @@ function makePilot(options) {
     if (d._prot !== undefined) return d._prot;
     let out = null;
     if (isInstant(d) && !d.isPermanent) {
-      const es = spellEffects(d).filter(e => e.op === 'grant_keyword' && PROTECT_KW.test(e.keyword || '') && e.target && e.target.object && e.target.object.controller === 'you');
+      // v7: "can't be destroyed" / "can't be the target …" restrictions read as the keywords they amount to.
+      const asKw = e => { const k = e.op === 'restriction' ? RULES.restrictionKeywords(e, { text: d.text }) : null; return k && PROTECT_KW.test(k[0]) ? Object.assign({}, e, { op: 'grant_keyword', keyword: k[0] }) : e; };
+      const es = spellEffects(d).map(asKw).filter(e => e.op === 'grant_keyword' && PROTECT_KW.test(e.keyword || '') && e.target && e.target.object && e.target.object.controller === 'you');
       if (es.length) out = { mass: es.every(e => e.target.object.all), kws: new Set(es.map(e => String(e.keyword).toLowerCase())), types: (es[0].target.object.types || []).map(t => String(t).toLowerCase()) };
     }
     return (d._prot = out);
@@ -965,7 +968,7 @@ function makePilot(options) {
   }
   const hasTapAbility = (g, o) => o.def.activated.some(r => r.a.cost && r.a.cost.tap && effects.estimate(g, r.a.effects, { src: o }) > 0)
     || (ex('swarm') && o.def.manaAbilities.some(r => r.a.cost && r.a.cost.tap));
-  const canAttack = (g, o) => !o.tapped && (!o.sick || g.hasKw(o, 'haste')) && (!g.hasKw(o, 'defender') || g.defenderMayAttack()) && !o.def.cantAttack && !o.pacified;
+  const canAttack = (g, o) => !o.tapped && (!o.sick || g.hasKw(o, 'haste')) && (!g.hasKw(o, 'defender') || g.defenderMayAttack()) && !o.def.cantAttack && !o.pacified && !g.hasKw(o, 'cant_attack');
 
   // Planeswalkers: the most useful loyalty ability that does not throw the walker away for little.
   function loyaltyOption(g) {
@@ -1125,7 +1128,7 @@ function makePilot(options) {
     }
     // 3. The swing back: would any one opponent who survives kill us through the blockers we leave home?
     const survivors = opps.filter(p => !dying.has(p));
-    const attackPower = p => p.game.bf.filter(o => p.game.isCreature(o) && !p.game.hasKw(o, 'defender') && !o.def.cantAttack).map(o => { const c = p.game.chars(o); return Math.max(0, c.power) * (c.keywords.has('double strike') ? 2 : 1); }).sort((x, y) => y - x);
+    const attackPower = p => p.game.bf.filter(o => p.game.isCreature(o) && !p.game.hasKw(o, 'defender') && !p.game.hasKw(o, 'cant_attack') && !o.def.cantAttack).map(o => { const c = p.game.chars(o); return Math.max(0, c.power) * (c.keywords.has('double strike') ? 2 : 1); }).sort((x, y) => y - x);
     const swings = survivors.map(attackPower);
     const dead = home => swings.some(ps => ps.slice(home).reduce((n, v) => n + v, 0) * P.guard >= g.you.life);
     const stays = a => g.chars(a).keywords.has('vigilance');
@@ -1136,7 +1139,7 @@ function makePilot(options) {
     if (ex('evasion') && survivors.length && crowd <= 160) {
       // Who can block what: a ground creature kept home does nothing against fliers, so it is not kept home for them.
       const pw = (p, o) => { const c = p.game.chars(o); return Math.max(0, c.power) * (c.keywords.has('double strike') ? 2 : 1); };
-      const theirs = new Map(survivors.map(p => [p, p.game.bf.filter(o => p.game.isCreature(o) && !p.game.hasKw(o, 'defender') && !o.def.cantAttack && pw(p, o) > 0).sort((x, y) => pw(p, y) - pw(p, x))]));
+      const theirs = new Map(survivors.map(p => [p, p.game.bf.filter(o => p.game.isCreature(o) && !p.game.hasKw(o, 'defender') && !p.game.hasKw(o, 'cant_attack') && !o.def.cantAttack && pw(p, o) > 0).sort((x, y) => pw(p, y) - pw(p, x))]));
       const swing = (p, home) => { const free = home.slice(); let n = 0; for (const a of theirs.get(p)) { const k = free.findIndex(b => T.canBlock(g, b, p.game, a)); if (k >= 0) free.splice(k, 1); else n += pw(p, a); } return n; };
       const worst = home => Math.max(0, ...survivors.map(p => swing(p, home)));
       const homeList = () => g.bf.filter(o => g.isCreature(o) && !o.tapped && (stays(o) || (!plan.has(o) && !cand.some(c => c.a === o))));
