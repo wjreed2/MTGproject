@@ -20,7 +20,7 @@ const { loadDeck, planLinks, mulberry32 } = require('../sim/run');
 const { makePilot } = require('../sim/pilot');
 const { parseCost, cloneCost } = require('../sim/mana');
 const { Stream, keyOf } = require('./stream');
-const { HumanGame, makeHumanPilot, defResolver, nameMatches, exertGate } = require('./human');
+const { HumanGame, makeHumanPilot, defResolver, nameMatches } = require('./human');
 const DG = require('./dungeons');
 const L = require('./legal');
 const F = require('../sim/filter');
@@ -472,12 +472,8 @@ function makeDriver(c, port, hs) {
       pl.aiLive = true;
       const mp = pl.mainPhase;
       pl.mainPhase = function (gg) { if (D.S && D.S.live && !gg.over && !gg.eliminated) D.aiAltCasts(gg); return mp.apply(this, arguments); };
-      const ca = pl.chooseAttackers;
-      pl.chooseAttackers = function (gg) { const out = ca.apply(this, arguments); if (D.S && D.S.live) D.aiExert(gg, out); return out; };
       pl.venture = (gg, which, ctx) => DG.ventureLive(gg, which, ctx, { pickOne: spec => (spec.what === 'dungeon' ? pl.chooseDungeon(gg, spec.names, DG.MAPS) : pl.chooseRoom(gg, spec.rooms || [])) || 0 });
-      const rt = g._resolveTrigger, tc = g._triggerCtx;
-      g._resolveTrigger = function (q, ctx) { const x = exertGate(this, q); return x === false ? undefined : rt.call(this, x || q, ctx); };
-      g._triggerCtx = function (q) { const x = exertGate(this, q); return x === false ? null : tc.call(this, x || q); };
+      // (exert: Game._exertGate asks the pilot, in the batch sim too)
     },
     /** The AI's emerge and warp casts, before its pilot plays the rest of its main phase. */
     aiAltCasts(g) {
@@ -502,18 +498,6 @@ function makeDriver(c, port, hs) {
           if (did) break;
         }
         if (!did) return;
-      }
-    },
-    /** The AI's attackers that may be exerted: exerted when its pilot says the bonus beats the missed untap. */
-    aiExert(g, attackers) {
-      for (const a of attackers || []) {
-        if (!exertOption(g, a)) continue;
-        const p = g.attackPlan && g.attackPlan.get ? g.attackPlan.get(a) : null;
-        const target = p && p.game ? { life: p.game.you.life } : null;
-        if (!g.pilot.exertWanted(g, a, target, attackers)) continue;
-        a.frozen = true; a.exerted = true; a.exertedKey = g.turnKey; a.exertNow = g.turnKey + ':' + (g.combat ? g.combat.index : 0);
-        g.note(`    ${a.def.name} is exerted as it attacks`);
-        g.dirty();
       }
     },
     /** One part of a cost paid instead of the mana cost (life is in the cast's own cost). */

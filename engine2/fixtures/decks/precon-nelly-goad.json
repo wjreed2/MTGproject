@@ -1,0 +1,347 @@
+{
+  "name": "Blame Game (MKM Commander 2024)",
+  "commander": "Nelly Borca, Impulsive Accuser",
+  "source": "precon",
+  "cards": [
+    {
+      "name": "Access Tunnel",
+      "qty": 1
+    },
+    {
+      "name": "Ash Barrens",
+      "qty": 1
+    },
+    {
+      "name": "Boros Garrison",
+      "qty": 1
+    },
+    {
+      "name": "Castle Ardenvale",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Escape Tunnel",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Furycalm Snarl",
+      "qty": 1
+    },
+    {
+      "name": "Kher Keep",
+      "qty": 1
+    },
+    {
+      "name": "Labyrinth of Skophos",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 7
+    },
+    {
+      "name": "Myriad Landscape",
+      "qty": 1
+    },
+    {
+      "name": "Needle Spires",
+      "qty": 1
+    },
+    {
+      "name": "Plains",
+      "qty": 9
+    },
+    {
+      "name": "Reliquary Tower",
+      "qty": 1
+    },
+    {
+      "name": "Rogue's Passage",
+      "qty": 1
+    },
+    {
+      "name": "Scavenger Grounds",
+      "qty": 1
+    },
+    {
+      "name": "Slayers' Stronghold",
+      "qty": 1
+    },
+    {
+      "name": "Sunhome, Fortress of the Legion",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Triumph",
+      "qty": 1
+    },
+    {
+      "name": "Temple of the False God",
+      "qty": 1
+    },
+    {
+      "name": "Throne of the High City",
+      "qty": 1
+    },
+    {
+      "name": "War Room",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Bloodthirsty Blade",
+      "qty": 1
+    },
+    {
+      "name": "Fellwar Stone",
+      "qty": 1
+    },
+    {
+      "name": "Mind Stone",
+      "qty": 1
+    },
+    {
+      "name": "Ransom Note",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Conviction",
+      "qty": 1
+    },
+    {
+      "name": "Thought Vessel",
+      "qty": 1
+    },
+    {
+      "name": "Tome of Legends",
+      "qty": 1
+    },
+    {
+      "name": "Agitator Ant",
+      "qty": 1
+    },
+    {
+      "name": "Ancient Stone Idol",
+      "qty": 1
+    },
+    {
+      "name": "Angel of the Ruins",
+      "qty": 1
+    },
+    {
+      "name": "Anya, Merciless Angel",
+      "qty": 1
+    },
+    {
+      "name": "Boros Reckoner",
+      "qty": 1
+    },
+    {
+      "name": "Brash Taunter",
+      "qty": 1
+    },
+    {
+      "name": "Darien, King of Kjeldor",
+      "qty": 1
+    },
+    {
+      "name": "Etali, Primal Storm",
+      "qty": 1
+    },
+    {
+      "name": "Feather, Radiant Arbiter",
+      "qty": 1
+    },
+    {
+      "name": "Fiendish Duo",
+      "qty": 1
+    },
+    {
+      "name": "Frontier Warmonger",
+      "qty": 1
+    },
+    {
+      "name": "Gisela, Blade of Goldnight",
+      "qty": 1
+    },
+    {
+      "name": "Havoc Eater",
+      "qty": 1
+    },
+    {
+      "name": "Kazuul, Tyrant of the Cliffs",
+      "qty": 1
+    },
+    {
+      "name": "Keeper of the Accord",
+      "qty": 1
+    },
+    {
+      "name": "Loran of the Third Path",
+      "qty": 1
+    },
+    {
+      "name": "Orzhov Advokist",
+      "qty": 1
+    },
+    {
+      "name": "Otherworldly Escort",
+      "qty": 1
+    },
+    {
+      "name": "Selfless Squire",
+      "qty": 1
+    },
+    {
+      "name": "Solemn Simulacrum",
+      "qty": 1
+    },
+    {
+      "name": "Stalking Leonin",
+      "qty": 1
+    },
+    {
+      "name": "Steel Hellkite",
+      "qty": 1
+    },
+    {
+      "name": "Sun Titan",
+      "qty": 1
+    },
+    {
+      "name": "Vengeful Ancestor",
+      "qty": 1
+    },
+    {
+      "name": "Wall of Omens",
+      "qty": 1
+    },
+    {
+      "name": "Windborn Muse",
+      "qty": 1
+    },
+    {
+      "name": "Curse of Opulence",
+      "qty": 1
+    },
+    {
+      "name": "Duelist's Heritage",
+      "qty": 1
+    },
+    {
+      "name": "Ghostly Prison",
+      "qty": 1
+    },
+    {
+      "name": "Hot Pursuit",
+      "qty": 1
+    },
+    {
+      "name": "Martial Impetus",
+      "qty": 1
+    },
+    {
+      "name": "Redemption Arc",
+      "qty": 1
+    },
+    {
+      "name": "Rite of the Raging Storm",
+      "qty": 1
+    },
+    {
+      "name": "Seal of Cleansing",
+      "qty": 1
+    },
+    {
+      "name": "Shiny Impetus",
+      "qty": 1
+    },
+    {
+      "name": "Smuggler's Share",
+      "qty": 1
+    },
+    {
+      "name": "Soul Snare",
+      "qty": 1
+    },
+    {
+      "name": "Trouble in Pairs",
+      "qty": 1
+    },
+    {
+      "name": "Vow of Duty",
+      "qty": 1
+    },
+    {
+      "name": "Vow of Lightning",
+      "qty": 1
+    },
+    {
+      "name": "Comeuppance",
+      "qty": 1
+    },
+    {
+      "name": "Deflecting Palm",
+      "qty": 1
+    },
+    {
+      "name": "Gideon's Sacrifice",
+      "qty": 1
+    },
+    {
+      "name": "Immortal Obligation",
+      "qty": 1
+    },
+    {
+      "name": "Take the Bait",
+      "qty": 1
+    },
+    {
+      "name": "Disrupt Decorum",
+      "qty": 1
+    },
+    {
+      "name": "Mob Verdict",
+      "qty": 1
+    },
+    {
+      "name": "Prisoner's Dilemma",
+      "qty": 1
+    },
+    {
+      "name": "Promise of Loyalty",
+      "qty": 1
+    },
+    {
+      "name": "Sevinne's Reclamation",
+      "qty": 1
+    },
+    {
+      "name": "Spectacular Showdown",
+      "qty": 1
+    },
+    {
+      "name": "Winds of Rath",
+      "qty": 1
+    },
+    {
+      "name": "Elspeth, Sun's Champion",
+      "qty": 1
+    }
+  ]
+}

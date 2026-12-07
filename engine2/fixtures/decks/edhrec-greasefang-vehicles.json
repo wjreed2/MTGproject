@@ -1,0 +1,335 @@
+{
+  "name": "Greasefang, Okiba Boss (EDHREC average)",
+  "commander": "Greasefang, Okiba Boss",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Aerial Surveyor",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Cultivator's Caravan",
+      "qty": 1
+    },
+    {
+      "name": "Cybership",
+      "qty": 1
+    },
+    {
+      "name": "Demonic Junker",
+      "qty": 1
+    },
+    {
+      "name": "Key to the City",
+      "qty": 1
+    },
+    {
+      "name": "Knight Paladin",
+      "qty": 1
+    },
+    {
+      "name": "Mole Module",
+      "qty": 1
+    },
+    {
+      "name": "N'Yami-Class Mother Ship",
+      "qty": 1
+    },
+    {
+      "name": "Nautiloid Ship",
+      "qty": 1
+    },
+    {
+      "name": "Orzhov Signet",
+      "qty": 1
+    },
+    {
+      "name": "Parhelion II",
+      "qty": 1
+    },
+    {
+      "name": "Peacewalker Colossus",
+      "qty": 1
+    },
+    {
+      "name": "Reaver Titan",
+      "qty": 1
+    },
+    {
+      "name": "Reckoner Bankbuster",
+      "qty": 1
+    },
+    {
+      "name": "Rolling Hamsphere",
+      "qty": 1
+    },
+    {
+      "name": "Salvation Engine",
+      "qty": 1
+    },
+    {
+      "name": "Skysovereign, Consul Flagship",
+      "qty": 1
+    },
+    {
+      "name": "Smuggler's Copter",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Surgehacker Mech",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Hierarchy",
+      "qty": 1
+    },
+    {
+      "name": "The Prydwen, Steel Flagship",
+      "qty": 1
+    },
+    {
+      "name": "The Regalia",
+      "qty": 1
+    },
+    {
+      "name": "Thunderhawk Gunship",
+      "qty": 1
+    },
+    {
+      "name": "Valor's Flagship",
+      "qty": 1
+    },
+    {
+      "name": "Weatherlight",
+      "qty": 1
+    },
+    {
+      "name": "Bojuka Bog",
+      "qty": 1
+    },
+    {
+      "name": "Brightclimb Pathway",
+      "qty": 1
+    },
+    {
+      "name": "Buried Ruin",
+      "qty": 1
+    },
+    {
+      "name": "Caves of Koilos",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Fetid Heath",
+      "qty": 1
+    },
+    {
+      "name": "Geier Reach Sanitarium",
+      "qty": 1
+    },
+    {
+      "name": "Godless Shrine",
+      "qty": 1
+    },
+    {
+      "name": "Isolated Chapel",
+      "qty": 1
+    },
+    {
+      "name": "Mech Hangar",
+      "qty": 1
+    },
+    {
+      "name": "Orzhov Basilica",
+      "qty": 1
+    },
+    {
+      "name": "Plains",
+      "qty": 9
+    },
+    {
+      "name": "Shadowy Backstreet",
+      "qty": 1
+    },
+    {
+      "name": "Shattered Sanctum",
+      "qty": 1
+    },
+    {
+      "name": "Shineshadow Snarl",
+      "qty": 1
+    },
+    {
+      "name": "Swamp",
+      "qty": 10
+    },
+    {
+      "name": "Tainted Field",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Silence",
+      "qty": 1
+    },
+    {
+      "name": "Vault of Champions",
+      "qty": 1
+    },
+    {
+      "name": "Aeronaut Admiral",
+      "qty": 1
+    },
+    {
+      "name": "Armix, Filigree Thrasher",
+      "qty": 1
+    },
+    {
+      "name": "Braids, Arisen Nightmare",
+      "qty": 1
+    },
+    {
+      "name": "Cynical Loner",
+      "qty": 1
+    },
+    {
+      "name": "Dockside Chef",
+      "qty": 1
+    },
+    {
+      "name": "Foundry Inspector",
+      "qty": 1
+    },
+    {
+      "name": "Giant Ox",
+      "qty": 1
+    },
+    {
+      "name": "Hotshot Mechanic",
+      "qty": 1
+    },
+    {
+      "name": "Imotekh the Stormlord",
+      "qty": 1
+    },
+    {
+      "name": "Interface Ace",
+      "qty": 1
+    },
+    {
+      "name": "King Macar, the Gold-Cursed",
+      "qty": 1
+    },
+    {
+      "name": "Kitsune Ace",
+      "qty": 1
+    },
+    {
+      "name": "Losheel, Clockwork Scholar",
+      "qty": 1
+    },
+    {
+      "name": "Oriq Loremage",
+      "qty": 1
+    },
+    {
+      "name": "Oswald Fiddlebender",
+      "qty": 1
+    },
+    {
+      "name": "Putrid Imp",
+      "qty": 1
+    },
+    {
+      "name": "Sram, Senior Edificer",
+      "qty": 1
+    },
+    {
+      "name": "Vile Entomber",
+      "qty": 1
+    },
+    {
+      "name": "Born to Drive",
+      "qty": 1
+    },
+    {
+      "name": "Okiba Reckoner Raid",
+      "qty": 1
+    },
+    {
+      "name": "Ripples of Undeath",
+      "qty": 1
+    },
+    {
+      "name": "Bitter Triumph",
+      "qty": 1
+    },
+    {
+      "name": "Deadly Dispute",
+      "qty": 1
+    },
+    {
+      "name": "Dispatch",
+      "qty": 1
+    },
+    {
+      "name": "Entomb",
+      "qty": 1
+    },
+    {
+      "name": "Path to Exile",
+      "qty": 1
+    },
+    {
+      "name": "Reckoner's Bargain",
+      "qty": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "qty": 1
+    },
+    {
+      "name": "Village Rites",
+      "qty": 1
+    },
+    {
+      "name": "Bone Shards",
+      "qty": 1
+    },
+    {
+      "name": "Damn",
+      "qty": 1
+    },
+    {
+      "name": "From Father to Son",
+      "qty": 1
+    },
+    {
+      "name": "Lively Dirge",
+      "qty": 1
+    },
+    {
+      "name": "Morbid Curiosity",
+      "qty": 1
+    },
+    {
+      "name": "Rite of Oblivion",
+      "qty": 1
+    },
+    {
+      "name": "Unmarked Grave",
+      "qty": 1
+    }
+  ]
+}

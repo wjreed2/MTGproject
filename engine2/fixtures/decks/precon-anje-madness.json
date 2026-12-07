@@ -1,0 +1,331 @@
+{
+  "name": "Merciless Rage (Commander 2019)",
+  "commander": "Anje Falkenrath",
+  "source": "precon",
+  "cards": [
+    {
+      "name": "Akoum Refuge",
+      "qty": 1
+    },
+    {
+      "name": "Ash Barrens",
+      "qty": 1
+    },
+    {
+      "name": "Barren Moor",
+      "qty": 1
+    },
+    {
+      "name": "Bloodfell Caves",
+      "qty": 1
+    },
+    {
+      "name": "Cinder Barrens",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Drownyard Temple",
+      "qty": 1
+    },
+    {
+      "name": "Evolving Wilds",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Forgotten Cave",
+      "qty": 1
+    },
+    {
+      "name": "Geier Reach Sanitarium",
+      "qty": 1
+    },
+    {
+      "name": "Memorial to Folly",
+      "qty": 1
+    },
+    {
+      "name": "Mortuary Mire",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 10
+    },
+    {
+      "name": "Myriad Landscape",
+      "qty": 1
+    },
+    {
+      "name": "Rakdos Carnarium",
+      "qty": 1
+    },
+    {
+      "name": "Rakdos Guildgate",
+      "qty": 1
+    },
+    {
+      "name": "Rix Maadi, Dungeon Palace",
+      "qty": 1
+    },
+    {
+      "name": "Sanctum of Eternity",
+      "qty": 1
+    },
+    {
+      "name": "Swamp",
+      "qty": 10
+    },
+    {
+      "name": "Temple of the False God",
+      "qty": 1
+    },
+    {
+      "name": "Terramorphic Expanse",
+      "qty": 1
+    },
+    {
+      "name": "Aeon Engine",
+      "qty": 1
+    },
+    {
+      "name": "Armillary Sphere",
+      "qty": 1
+    },
+    {
+      "name": "Bloodthirsty Blade",
+      "qty": 1
+    },
+    {
+      "name": "Grimoire of the Dead",
+      "qty": 1
+    },
+    {
+      "name": "Hedron Archive",
+      "qty": 1
+    },
+    {
+      "name": "Key to the City",
+      "qty": 1
+    },
+    {
+      "name": "Rakdos Locket",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Anje's Ravager",
+      "qty": 1
+    },
+    {
+      "name": "Archfiend of Spite",
+      "qty": 1
+    },
+    {
+      "name": "Asylum Visitor",
+      "qty": 1
+    },
+    {
+      "name": "Big Game Hunter",
+      "qty": 1
+    },
+    {
+      "name": "Bloodhall Priest",
+      "qty": 1
+    },
+    {
+      "name": "Bone Miser",
+      "qty": 1
+    },
+    {
+      "name": "Chainer, Nightmare Adept",
+      "qty": 1
+    },
+    {
+      "name": "Champion of Stray Souls",
+      "qty": 1
+    },
+    {
+      "name": "Doomed Necromancer",
+      "qty": 1
+    },
+    {
+      "name": "Flayer of the Hatebound",
+      "qty": 1
+    },
+    {
+      "name": "Geth, Lord of the Vault",
+      "qty": 1
+    },
+    {
+      "name": "Gorgon Recluse",
+      "qty": 1
+    },
+    {
+      "name": "Grave Scrabbler",
+      "qty": 1
+    },
+    {
+      "name": "Greven, Predator Captain",
+      "qty": 1
+    },
+    {
+      "name": "K'rrik, Son of Yawgmoth",
+      "qty": 1
+    },
+    {
+      "name": "Magus of the Wheel",
+      "qty": 1
+    },
+    {
+      "name": "Meteor Golem",
+      "qty": 1
+    },
+    {
+      "name": "Nightshade Assassin",
+      "qty": 1
+    },
+    {
+      "name": "Overseer of the Damned",
+      "qty": 1
+    },
+    {
+      "name": "Plaguecrafter",
+      "qty": 1
+    },
+    {
+      "name": "Sanitarium Skeleton",
+      "qty": 1
+    },
+    {
+      "name": "Scaretiller",
+      "qty": 1
+    },
+    {
+      "name": "Skyfire Phoenix",
+      "qty": 1
+    },
+    {
+      "name": "Solemn Simulacrum",
+      "qty": 1
+    },
+    {
+      "name": "Soul of Innistrad",
+      "qty": 1
+    },
+    {
+      "name": "Squee, Goblin Nabob",
+      "qty": 1
+    },
+    {
+      "name": "Stromkirk Occultist",
+      "qty": 1
+    },
+    {
+      "name": "Wildfire Devils",
+      "qty": 1
+    },
+    {
+      "name": "Chaos Warp",
+      "qty": 1
+    },
+    {
+      "name": "Dark Withering",
+      "qty": 1
+    },
+    {
+      "name": "Fiery Temper",
+      "qty": 1
+    },
+    {
+      "name": "Violent Eruption",
+      "qty": 1
+    },
+    {
+      "name": "Alchemist's Greeting",
+      "qty": 1
+    },
+    {
+      "name": "Avacyn's Judgment",
+      "qty": 1
+    },
+    {
+      "name": "Beacon of Unrest",
+      "qty": 1
+    },
+    {
+      "name": "Boneyard Parley",
+      "qty": 1
+    },
+    {
+      "name": "Call to the Netherworld",
+      "qty": 1
+    },
+    {
+      "name": "From Under the Floorboards",
+      "qty": 1
+    },
+    {
+      "name": "Hate Mirage",
+      "qty": 1
+    },
+    {
+      "name": "In Garruk's Wake",
+      "qty": 1
+    },
+    {
+      "name": "Malevolent Whispers",
+      "qty": 1
+    },
+    {
+      "name": "Mire in Misery",
+      "qty": 1
+    },
+    {
+      "name": "Murderous Compulsion",
+      "qty": 1
+    },
+    {
+      "name": "Nightmare Unmaking",
+      "qty": 1
+    },
+    {
+      "name": "Curse of Fool's Wisdom",
+      "qty": 1
+    },
+    {
+      "name": "Faith of the Devoted",
+      "qty": 1
+    },
+    {
+      "name": "Hedonist's Trove",
+      "qty": 1
+    },
+    {
+      "name": "The Eldest Reborn",
+      "qty": 1
+    },
+    {
+      "name": "Warstorm Surge",
+      "qty": 1
+    },
+    {
+      "name": "Zombie Infestation",
+      "qty": 1
+    },
+    {
+      "name": "Ob Nixilis Reignited",
+      "qty": 1
+    }
+  ]
+}

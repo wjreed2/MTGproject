@@ -1,0 +1,327 @@
+{
+  "name": "Rhys the Redeemed (EDHREC average)",
+  "commander": "Rhys the Redeemed",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Eldrazi Monument",
+      "qty": 1
+    },
+    {
+      "name": "Halo Fountain",
+      "qty": 1
+    },
+    {
+      "name": "Idol of Oblivion",
+      "qty": 1
+    },
+    {
+      "name": "Lightning Greaves",
+      "qty": 1
+    },
+    {
+      "name": "Skullclamp",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Bountiful Promenade",
+      "qty": 1
+    },
+    {
+      "name": "Brushland",
+      "qty": 1
+    },
+    {
+      "name": "Canopy Vista",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Forest",
+      "qty": 12
+    },
+    {
+      "name": "Fortified Village",
+      "qty": 1
+    },
+    {
+      "name": "Gavony Township",
+      "qty": 1
+    },
+    {
+      "name": "Overgrown Farmland",
+      "qty": 1
+    },
+    {
+      "name": "Plains",
+      "qty": 9
+    },
+    {
+      "name": "Reliquary Tower",
+      "qty": 1
+    },
+    {
+      "name": "Selesnya Sanctuary",
+      "qty": 1
+    },
+    {
+      "name": "Sunpetal Grove",
+      "qty": 1
+    },
+    {
+      "name": "Temple Garden",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Plenty",
+      "qty": 1
+    },
+    {
+      "name": "Windswept Heath",
+      "qty": 1
+    },
+    {
+      "name": "Wirewood Lodge",
+      "qty": 1
+    },
+    {
+      "name": "Avacyn's Pilgrim",
+      "qty": 1
+    },
+    {
+      "name": "Beast Whisperer",
+      "qty": 1
+    },
+    {
+      "name": "Champion of Lambholt",
+      "qty": 1
+    },
+    {
+      "name": "Circle of Dreams Druid",
+      "qty": 1
+    },
+    {
+      "name": "Craterhoof Behemoth",
+      "qty": 1
+    },
+    {
+      "name": "Elvish Archdruid",
+      "qty": 1
+    },
+    {
+      "name": "Elvish Mystic",
+      "qty": 1
+    },
+    {
+      "name": "Elvish Warmaster",
+      "qty": 1
+    },
+    {
+      "name": "Emmara Tandris",
+      "qty": 1
+    },
+    {
+      "name": "Essence Warden",
+      "qty": 1
+    },
+    {
+      "name": "Ezuri, Renegade Leader",
+      "qty": 1
+    },
+    {
+      "name": "Fyndhorn Elves",
+      "qty": 1
+    },
+    {
+      "name": "Imperious Perfect",
+      "qty": 1
+    },
+    {
+      "name": "Jaheira, Friend of the Forest",
+      "qty": 1
+    },
+    {
+      "name": "Leaf-Crowned Visionary",
+      "qty": 1
+    },
+    {
+      "name": "Llanowar Elves",
+      "qty": 1
+    },
+    {
+      "name": "Marwyn, the Nurturer",
+      "qty": 1
+    },
+    {
+      "name": "Mentor of the Meek",
+      "qty": 1
+    },
+    {
+      "name": "Mondrak, Glory Dominus",
+      "qty": 1
+    },
+    {
+      "name": "Ojer Taq, Deepest Foundation",
+      "qty": 1
+    },
+    {
+      "name": "Priest of Titania",
+      "qty": 1
+    },
+    {
+      "name": "Queen Allenal of Ruadach",
+      "qty": 1
+    },
+    {
+      "name": "Reclamation Sage",
+      "qty": 1
+    },
+    {
+      "name": "Scute Swarm",
+      "qty": 1
+    },
+    {
+      "name": "Seedborn Muse",
+      "qty": 1
+    },
+    {
+      "name": "Soul Warden",
+      "qty": 1
+    },
+    {
+      "name": "Trostani, Selesnya's Voice",
+      "qty": 1
+    },
+    {
+      "name": "Anointed Procession",
+      "qty": 1
+    },
+    {
+      "name": "Aura Shards",
+      "qty": 1
+    },
+    {
+      "name": "Beastmaster Ascension",
+      "qty": 1
+    },
+    {
+      "name": "Cathars' Crusade",
+      "qty": 1
+    },
+    {
+      "name": "Cryptolith Rite",
+      "qty": 1
+    },
+    {
+      "name": "Divine Visitation",
+      "qty": 1
+    },
+    {
+      "name": "Doubling Season",
+      "qty": 1
+    },
+    {
+      "name": "Growing Rites of Itlimoc",
+      "qty": 1
+    },
+    {
+      "name": "Intangible Virtue",
+      "qty": 1
+    },
+    {
+      "name": "Mirari's Wake",
+      "qty": 1
+    },
+    {
+      "name": "Parallel Lives",
+      "qty": 1
+    },
+    {
+      "name": "Beast Within",
+      "qty": 1
+    },
+    {
+      "name": "Generous Gift",
+      "qty": 1
+    },
+    {
+      "name": "Heroic Intervention",
+      "qty": 1
+    },
+    {
+      "name": "March of the Multitudes",
+      "qty": 1
+    },
+    {
+      "name": "Path to Exile",
+      "qty": 1
+    },
+    {
+      "name": "Rootborn Defenses",
+      "qty": 1
+    },
+    {
+      "name": "Second Harvest",
+      "qty": 1
+    },
+    {
+      "name": "Secure the Wastes",
+      "qty": 1
+    },
+    {
+      "name": "Sundering Growth",
+      "qty": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "qty": 1
+    },
+    {
+      "name": "Elspeth, Storm Slayer",
+      "qty": 1
+    },
+    {
+      "name": "Cultivate",
+      "qty": 1
+    },
+    {
+      "name": "Elvish Promenade",
+      "qty": 1
+    },
+    {
+      "name": "Hour of Reckoning",
+      "qty": 1
+    },
+    {
+      "name": "Kodama's Reach",
+      "qty": 1
+    },
+    {
+      "name": "Nature's Lore",
+      "qty": 1
+    },
+    {
+      "name": "Rampant Growth",
+      "qty": 1
+    },
+    {
+      "name": "Shamanic Revelation",
+      "qty": 1
+    },
+    {
+      "name": "Three Visits",
+      "qty": 1
+    }
+  ]
+}

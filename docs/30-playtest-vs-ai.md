@@ -41,7 +41,7 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
 
 | File | What it is |
 |------|------------|
-| `lib/playtest/routes.js` | `GET /api/playtest/status`, `POST /api/playtest/start`; `playtestConfig(env)` |
+| `lib/playtest/routes.js` | `GET /api/playtest/status`, `POST /api/playtest/start` (`deckId`, `opponents` 1–3, `bracket` 1–4 or none); `playtestConfig(env)` |
 | `lib/playtest/decks.js` | Load a deck (owner only), coverage checks with plain reasons, opponent choice, decklist text |
 | `lib/playtest/session.js` | `Session` (one table, three bots and the controller, one game) and `SessionManager` (a cap, one per account); the not-read list to `lib/sim-unread.js` |
 | `lib/playtest/game-log.js` | One game's engine log: the seed and decks, every op with its caption, every question to the person and the answer, the person's plays. To check a report from a game against what the engine did |
@@ -62,11 +62,20 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
      unknown (422, naming a few of the cards they cannot read yet);
    - the deck's share link: made if the deck has none; 409 if the owner switched it off ("turn the link on in Share");
    - a free table: at most `PLAYTEST_MAX_SESSIONS` (default 4) at once, one per account (a new one replaces the old).
-3. **Opponents.** First the same user's other Commander decks the engine can play (at least 97% of non-land cards with
-   semantics, nothing unknown, the commander readable; up to 12 are checked), then the house pool (the public
-   EDHREC-average lists in `engine2/fixtures/decks`, snapshotted from the catalogue), then the committed sim fixtures.
-   Picked by `engine2/live/opponents.js` with a random seed. No deck list is committed or sent anywhere but the table.
-4. **The table.** The archive makes a four-seat long table, the three bots join, sit and load their decks (decklist
+3. **Opponents.** Before the table is made, the deck menu asks how many AI opponents (1, 2 or 3; default 3) and of
+   which bracket (Any, or 1–4; default Any), remembered in that browser. They are drawn at random from one pool: the
+   same user's other Commander decks the engine can play (at least 97% of non-land cards with semantics, nothing
+   unknown, the commander readable; up to 12 are checked) and the house pool (the public lists in
+   `engine2/fixtures/decks`: EDHREC-average lists and printed precons, the sim judge's pools minus anyone's own decks,
+   88 lists of which 86 play; snapshotted from the catalogue, the committed sim fixtures when the catalogue has none).
+   The person's own decks are not preferred: they used to be taken first, so the same two decks sat at every table.
+   A deck's bracket is read from Game Changers (`bracketOf`: none 2, one to three 3, four or more 4; the house lists
+   weakened on purpose, `weak-*.json`, with none are 1 and come to the table only at bracket 1 or 2), from the same
+   cached Scryfall list as `/api/scryfall/game-changers`. Mass land denial, extra turns and early combos are not read,
+   so it is a floor. With a bracket, decks of it come first, then the nearest brackets when there are too few; if the
+   Game Changer list cannot be fetched, the opponents are of any bracket. Picked by `engine2/live/opponents.js` with a
+   random seed. No deck list is committed or sent anywhere but the table.
+4. **The table.** The archive makes a long table of two to four seats (the person and one seat per opponent), the bots join, sit and load their decks (decklist
    text), and the tab is sent to the table's URL. The person's seat is 0 (near left). Their deck comes in through the
    share link, imported by the tabletop page itself. The table's URL opens the tabletop's own lobby in its playtest
    form first (`&playtest=1`): the person's name (prefilled with their archive display name, else username), their
@@ -149,8 +158,8 @@ seats act through their bot; the person's seat and table-wide things through the
 | `control` | the card moved to its new controller's side |
 | `life`, `cmd_damage` | the life / commander-damage dial turned; a life change is also a number rising off the dial (red down, green up) |
 | `poison`, `player_counters`, `designations` | the panel's Game section, per seat (the tabletop has no poison dial): poison, player counters, the monarch, the initiative, the Ring's level ("the Ring (2 of 4)"), the city's blessing; day or night for the table ("It is night") |
-| `trigger`, `ability`, `resolve` | a line, with its source and targets ringed |
-| `attack`, `blocks`, `combat_damage` | no move: the attackers, blockers, defending planeswalker or life dial are ringed and the line says who goes at whom. The combat is also the table's `show.combat`: an arrow from each attacker to what it attacks and a link from each blocker, and the combat panel with every card in the fight as its picture, for every seat to read. It is cleared after the damage step (and at a new turn). `combat_damage` marks each creature or planeswalker hit with its number |
+| `trigger`, `ability`, `resolve` | a line, with its source and targets ringed; `cast`, `trigger`, `ability`, `resolve` and moves off the stack also keep `playtest.show {stack}` (top first: spell or ability, controller, its text, targets), which the table draws as a stack panel and arrows from the top item to its targets |
+| `attack`, `blocks`, `combat_damage` | no move: the attackers, blockers, defending planeswalker or life dial are ringed and the line says who goes at whom. The combat is also the table's `playtest.show {combat}` (kept by engine key in `trackShow`, so a card that reaches the table later still shows; a creature leaving the battlefield drops out): an arrow from each attacker to what it attacks and a link from each blocker, and the combat panel with every card in the fight as its picture, for every seat to read. It is cleared when combat's steps end (and at a new turn). `combat_damage` marks each creature or planeswalker hit with its number |
 | `eliminated`, `game_over`, `say` | a line only. Engine lines another op already shows are dropped |
 | `pt`, `damage` | nothing on the table (the line, when it has weight) |
 
@@ -220,8 +229,9 @@ loop — … The loop is repeated until every opponent is out of the game.").
 Prompt texts say what a target is for in words ("choose a target to destroy"), never an engine op name.
 
 A play the rules refuse is put back where it came from and the reason shows above the strip ("Serra Angel needs
-{3}{W}{W}; you have 2 mana available"). Cards in hand that can be played now, and permanents with an ability usable now, have a
-thin outline. AI sockets never see the person's hand, library or engine messages.
+{3}{W}{W}; you have 2 mana available"). Cards in hand that can be played now have a short green bar along the top of the part of
+the card that shows (an outline round each whole card stacked up where the hand overlaps); permanents with an ability
+usable now have a thin outline. AI sockets never see the person's hand, library or engine messages.
 
 ## Environment
 
@@ -350,12 +360,16 @@ actions, and keeps a fog for an opponent's combat.
 
 - **Ward** is resolved as it triggers (the trigger is shown going on the stack and resolving), with no priority window
   in between. Ward costs other than mana or life are not read (they go on the not-read list).
-- **Combat choreography, stack arrows and damage flashes** are not drawn: combat is rings and lines; P/T changes and
-  damage marked are lines only.
+- **Combat choreography and damage flashes** are not drawn: combat is arrows, rings and lines (cards do not move to
+  attack); P/T changes and damage marked are lines only.
 - **Long games are not tidy:** a big AI board overflows its mat's rows.
 - **Single server process:** sessions live in the archive process. A restart ends them, and the cap is per process. An
   abandoned table holds its slot until the tabletop's 15-minute rule closes it.
-- **"Free if …" conditions the engine does not read are not offered**, to the person or the AI seats; the AI seats do
-  not cast "rather than pay its mana cost" alternatives at all.
+- **"Free if …" conditions the engine does not read are not offered**, to the person or the AI seats.
+- **AI exert** goes through `Game._exertGate` (the batch sim too): the pilot's `exertWanted` decides (ablation key
+  `exert`), the "when you do" trigger happens only in a combat the creature was exerted in, and the person's
+  "Exert / Don't exert" answer goes through the same gate (HumanGame). Before it, an AI's Combat Celebrant took an extra
+  combat every combat up to the sim's cap of six, because nothing was exerted and every extra combat untapped every
+  creature; an extra combat now untaps only what its card says. This changes batch results for decks with exert cards.
 - **The person's choices the engine cannot offer** (some costs it does not model) are refused with "cast it by hand"
   and go on the not-read list; the by-hand hatch is the way through.

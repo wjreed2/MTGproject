@@ -4690,7 +4690,12 @@ const playtestLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many playtest requests — try again in a minute' },
 });
-app.use('/api/playtest', playtestRouter({ db, requireAuth, baseUrl: appBaseUrl, manager: playtestSessions, limiter: playtestLimiter }));
+app.use('/api/playtest', playtestRouter({ db, requireAuth, baseUrl: appBaseUrl, manager: playtestSessions, limiter: playtestLimiter,
+  // the opponents' brackets read the same cached Game Changer list as /api/scryfall/game-changers
+  gameChangers: async () => {
+    if (!_gameChangerCache || Date.now() - _gameChangerCache.fetchedAt >= GAME_CHANGER_CACHE_MS) _gameChangerCache = await fetchGameChangerIndexFromScryfall();
+    return _gameChangerCache.names;
+  } }));
 
 app.put('/api/decks', requireAuth, async (req, res) => {
   const decks = req.body;

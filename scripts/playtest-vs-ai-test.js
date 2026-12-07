@@ -258,6 +258,37 @@ setInterval(() => {}, 1000);
   await sleep(30);
   const sayCast = says(room).slice(-1)[0];
   check('…then one say, after the move, naming the card and its target to ring, by the AI player who did it', sayCast && /casts Lightning Bolt/.test(sayCast.text) && sayCast.ids.includes(bolt.id) && sayCast.ids.includes(P.bears.id) && sayCast.by === b0.me, sayCast);
+  // the stack and combat as everyone sees them (playtest.show): on as cast / triggered, off as they resolve
+  {
+    const lastShow = k => { for (let i = room.shows.length - 1; i >= 0; i--) if (k in room.shows[i]) return room.shows[i][k]; return undefined; };
+    let stk = lastShow('stack');
+    check('stack: a spell cast is shown on it, with its card on the table, its controller\'s seat and what it targets', stk && stk.length === 1 && stk[0].kind === 'spell' && stk[0].name === 'Lightning Bolt' && stk[0].id === bolt.id && stk[0].seat === tab0 && stk[0].targets.length === 1 && stk[0].targets[0].id === P.bears.id, stk);
+    await A.emit({ type: 'trigger', seat: 2, card: { key: '2:100', name: 'Commander 2' }, targets: [{ key: 'player:0', name: 'Bot 0' }], text: 'Bot 2: Commander 2\'s trigger (deal 2 damage) targeting Bot 0 goes on the stack', weight: 1 });
+    await sleep(20);
+    stk = lastShow('stack');
+    check('…a trigger goes on top, saying what it does, pointing at a player by their table seat', stk.length === 2 && stk[0].kind === 'trigger' && stk[0].id === cmd[2].id && stk[0].seat === P.tabOf(2) && /deal 2 damage/.test(stk[0].text) && !/goes on the stack|targeting/.test(stk[0].text) && stk[0].targets[0].seat === tab0 && stk[1].name === 'Lightning Bolt', stk);
+    await A.emit({ type: 'resolve', seat: 2, item: 'trigger', card: { key: '2:100', name: 'Commander 2' }, text: 'Commander 2 trigger resolves', weight: 0.5 });
+    await sleep(20);
+    stk = lastShow('stack');
+    check('…and comes off as it resolves', stk.length === 1 && stk[0].name === 'Lightning Bolt', stk);
+    await A.emit({ type: 'move', seat: 0, card: { key: '0:5', name: 'Lightning Bolt' }, cards: [{ key: '0:5', name: 'Lightning Bolt' }], from: 'stack', to: 'graveyard', fromSeat: 0, toSeat: 0, text: 'Lightning Bolt resolves', weight: 2 });
+    await sleep(20);
+    check('…a spell comes off as it leaves the stack', lastShow('stack').length === 0, lastShow('stack'));
+    await A.emit({ type: 'attack', seat: 0, attackers: [{ card: { key: '0:100', name: 'Commander 0' }, defender: 2, target: { kind: 'player', seat: 2, key: 'player:2', name: 'Bot 2' }, power: 2, toughness: 2, keywords: [] }], text: 'Bot 0 attacks', weight: 3 });
+    await sleep(20);
+    let cb = lastShow('combat');
+    check('combat: each attacker and the table seat of the player it attacks', cb && cb.attackers.length === 1 && cb.attackers[0].id === cmd[0].id && cb.attackers[0].seat === P.tabOf(2) && cb.blocks.length === 0, cb);
+    await A.emit({ type: 'blocks', seat: 2, attacker: 0, blocks: [{ attacker: { key: '0:100', name: 'Commander 0' }, blockers: [{ key: '2:100', name: 'Commander 2' }] }], text: 'Bot 2 blocks', weight: 2 });
+    await sleep(20);
+    cb = lastShow('combat');
+    check('…then the blocks: which of the defender\'s creatures block which attacker', cb.blocks.length === 1 && cb.blocks[0].attacker === cmd[0].id && cb.blocks[0].blockers[0] === cmd[2].id, cb);
+    await A.emit({ type: 'step', seat: 0, step: 'damage', round: 1, text: 'combat damage', weight: 0.2 });
+    await sleep(20);
+    check('…kept through combat damage', lastShow('combat') && lastShow('combat').attackers.length === 1);
+    await A.emit({ type: 'step', seat: 0, step: 'end_combat', round: 1, text: 'end of combat', weight: 0.2 });
+    await sleep(20);
+    check('…and gone at the end of combat', lastShow('combat') === null, lastShow('combat'));
+  }
   // An AI seat's line about the person names them as they sat down (the table shows their seat under that name).
   await A.emit({ type: 'say', seat: 0, text: 'Bot 0 attacks: Goblin 2/2 → you (your life: 40)', weight: 1 });
   await sleep(30);
@@ -788,8 +819,11 @@ setInterval(() => {}, 1000);
       db, requireAuth, baseUrl: () => 'https://archive.test', manager, env,
       load: async (_db, account, id) => (decks[id] && decks[id].account === account ? decks[id] : null),
       snapshot: async () => snapOk,
-      choose: async () => [1, 2, 3].map(i => ({ commander: 'Opp ' + i + ', The Test', origin: i === 1 ? 'own' : 'house', cards: [] })),
+      choose: async (_db, _a, _d, _h, _s, opts) => { chose.push(opts); return [1, 2, 3].slice(0, (opts && opts.count) || 3).map(i => ({ commander: 'Opp ' + i + ', The Test', origin: i === 1 ? 'own' : 'house', cards: [], bracket: opts && opts.bracket })); },
+      gameChangers: async () => { if (gcFail) throw new Error('scryfall down'); return ['Sol Ring', 'rhystic study']; },
     }));
+    const chose = [];
+    let gcFail = false;
     const server = http.createServer(app);
     await new Promise(r => server.listen(0, r));
     const base = `http://127.0.0.1:${server.address().port}/api/playtest`;
@@ -813,6 +847,19 @@ setInterval(() => {}, 1000);
     check('start: the owner gets the table\'s URL and the opponents', r.status === 200 && r.body.url === 'http://table.test/?room=ABC' && r.body.opponents.length === 3 && r.body.opponents[0].yours === true, r.body);
     const o = started[0] || {};
     check('…the session gets the deck link, the account and the tabletop config', o.accountId === 7 && o.deckLink === 'https://archive.test/d/tok123' && o.tabletopUrl === 'http://table.test' && o.secret === env.PLAYTEST_SECRET && o.humanName === 'Ana', o);
+    check('…three opponents of any bracket by default; no Game Changer list fetched for that', chose[0] && chose[0].count === 3 && chose[0].bracket === null && chose[0].gameChangers === null, chose[0]);
+    for (const bad of [{ opponents: 0 }, { opponents: 4 }, { opponents: 'two' }, { bracket: 5 }, { bracket: 0 }, { bracket: 2.5 }]) {
+      r = await post(Object.assign({ deckId: 'd-own' }, bad), 7);
+      check(`start: ${JSON.stringify(bad)} → 400 with a plain reason`, r.status === 400 && /opponent|bracket/i.test(r.body.error), r);
+    }
+    r = await post({ deckId: 'd-own', opponents: 1, bracket: 3 }, 7);
+    const last = chose[chose.length - 1];
+    check('start: one opponent at bracket 3 → chosen with that count and bracket and the Game Changers (lower case); the session gets one deck; the reply carries the bracket',
+      r.status === 200 && last.count === 1 && last.bracket === 3 && last.gameChangers.has('sol ring') && last.gameChangers.has('rhystic study') && started[started.length - 1].opponents.length === 1 && r.body.opponents.length === 1 && r.body.opponents[0].bracket === 3, { r: r.body, last });
+    gcFail = true;
+    r = await post({ deckId: 'd-own', opponents: 2, bracket: 4 }, 7);
+    check('…the Game Changer list unavailable: the game still starts (no list handed on)', r.status === 200 && r.body.opponents.length === 2 && chose[chose.length - 1].gameChangers === null, r.body);
+    gcFail = false;
     manager.hasRoom = () => false;
     r = await post({ deckId: 'd-own' }, 7);
     check('start: every table in use → 503', r.status === 503);
@@ -848,6 +895,25 @@ setInterval(() => {}, 1000);
       m.stopAll();
       check('stopAll ends every session', m.size === 0);
     } finally { Session.prototype.start = orig; }
+  }
+
+  console.log('sessions: one to three opponents');
+  {
+    const { Session } = require('../lib/playtest/session');
+    for (const n of [1, 2, 3]) {
+      let body = null;
+      const opponents = [...Array(n)].map((_, i) => ({ commander: 'Opp ' + i, cards: [] }));
+      const shapes = [];
+      for (let seed = 1; seed <= 6; seed++) {
+        const s = new Session({ id: 'n' + n, accountId: 1, seed, opponents, tabletopUrl: 'http://t', secret: 's',
+          fetch: async (url, init) => { body = JSON.parse(init.body); return { ok: false, status: 500 }; } });
+        await s.start().catch(() => null);
+        const eng = [...Array(n + 1).keys()];
+        shapes.push({ seats: body.seatCount, h: s.h, tabs: eng.map(e => s.tabOf(e)).sort().join(','), back: eng.every(e => s.engOf(s.tabOf(e)) === e), mine: s.tabOf(s.h) });
+      }
+      check(`${n} opponent${n > 1 ? 's' : ''}: a ${n + 1}-seat table; the person never first, at table seat 0; engine and table seats map one to one`,
+        shapes.every(x => x.seats === n + 1 && x.h >= 1 && x.h <= n && x.tabs === [...Array(n + 1).keys()].join(',') && x.back && x.mine === 0), shapes);
+    }
   }
 
   // ── the not-read list is handed on once per game, however it ends ──

@@ -16667,3 +16667,10 @@ body.glass-mode .set-browse-card { background: rgba(255,255,255,0.06); }
 @media (min-width: 769px) {
   #tab-decks .suggest-targets-btn { width: auto; padding: 0 12px 0 10px; gap: 6px; }
 }
+
+/* Playtest vs AI: the setup step (opponents, bracket) in the confirm modal — js/playtest-ai.js */
+.pta-setup { display: flex; flex-direction: column; gap: 12px; }
+.pta-setup-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pta-setup-label { font-size: .78rem; color: var(--text3); }
+.pta-setup-toggle button { min-width: 40px; min-height: 34px; text-align: center; }
+.pta-setup-note { margin: 2px 0 0; font-size: .78rem; color: var(--text3); line-height: 1.5; }

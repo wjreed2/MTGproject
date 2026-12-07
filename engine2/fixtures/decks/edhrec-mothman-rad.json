@@ -1,0 +1,363 @@
+{
+  "name": "The Wise Mothman (EDHREC average)",
+  "commander": "The Wise Mothman",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Altar of the Brood",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Mesmeric Orb",
+      "qty": 1
+    },
+    {
+      "name": "Mindcrank",
+      "qty": 1
+    },
+    {
+      "name": "Nuka-Nuke Launcher",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Curiosity",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Dominance",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Resilience",
+      "qty": 1
+    },
+    {
+      "name": "The Water Crystal",
+      "qty": 1
+    },
+    {
+      "name": "Breeding Pool",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Darkwater Catacombs",
+      "qty": 1
+    },
+    {
+      "name": "Drowned Catacomb",
+      "qty": 1
+    },
+    {
+      "name": "Evolving Wilds",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Forest",
+      "qty": 5
+    },
+    {
+      "name": "Hinterland Harbor",
+      "qty": 1
+    },
+    {
+      "name": "Island",
+      "qty": 4
+    },
+    {
+      "name": "Mariposa Military Base",
+      "qty": 1
+    },
+    {
+      "name": "Mortuary Mire",
+      "qty": 1
+    },
+    {
+      "name": "Opulent Palace",
+      "qty": 1
+    },
+    {
+      "name": "Overflowing Basin",
+      "qty": 1
+    },
+    {
+      "name": "Overgrown Tomb",
+      "qty": 1
+    },
+    {
+      "name": "Path of Ancestry",
+      "qty": 1
+    },
+    {
+      "name": "Sunken Hollow",
+      "qty": 1
+    },
+    {
+      "name": "Swamp",
+      "qty": 4
+    },
+    {
+      "name": "Tainted Isle",
+      "qty": 1
+    },
+    {
+      "name": "Tainted Wood",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Deceit",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Malady",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Mystery",
+      "qty": 1
+    },
+    {
+      "name": "Viridescent Bog",
+      "qty": 1
+    },
+    {
+      "name": "Watery Grave",
+      "qty": 1
+    },
+    {
+      "name": "Woodland Cemetery",
+      "qty": 1
+    },
+    {
+      "name": "Agent Frank Horrigan",
+      "qty": 1
+    },
+    {
+      "name": "Alpha Deathclaw",
+      "qty": 1
+    },
+    {
+      "name": "Bloatfly Swarm",
+      "qty": 1
+    },
+    {
+      "name": "Cathedral Acolyte",
+      "qty": 1
+    },
+    {
+      "name": "Corpsejack Menace",
+      "qty": 1
+    },
+    {
+      "name": "Evolution Sage",
+      "qty": 1
+    },
+    {
+      "name": "Evolution Witness",
+      "qty": 1
+    },
+    {
+      "name": "Feral Ghoul",
+      "qty": 1
+    },
+    {
+      "name": "Glowing One",
+      "qty": 1
+    },
+    {
+      "name": "Hancock, Ghoulish Mayor",
+      "qty": 1
+    },
+    {
+      "name": "Infesting Radroach",
+      "qty": 1
+    },
+    {
+      "name": "Kami of Whispered Hopes",
+      "qty": 1
+    },
+    {
+      "name": "Marcus, Mutant Mayor",
+      "qty": 1
+    },
+    {
+      "name": "Mirelurk Queen",
+      "qty": 1
+    },
+    {
+      "name": "Muldrotha, the Gravetide",
+      "qty": 1
+    },
+    {
+      "name": "Nightkin Ambusher",
+      "qty": 1
+    },
+    {
+      "name": "Rampaging Yao Guai",
+      "qty": 1
+    },
+    {
+      "name": "Raul, Trouble Shooter",
+      "qty": 1
+    },
+    {
+      "name": "Ruin Crab",
+      "qty": 1
+    },
+    {
+      "name": "Screeching Scorchbeast",
+      "qty": 1
+    },
+    {
+      "name": "Strong, the Brutish Thespian",
+      "qty": 1
+    },
+    {
+      "name": "Syr Konrad, the Grim",
+      "qty": 1
+    },
+    {
+      "name": "Tato Farmer",
+      "qty": 1
+    },
+    {
+      "name": "The Master, Transcendent",
+      "qty": 1
+    },
+    {
+      "name": "Thrummingbird",
+      "qty": 1
+    },
+    {
+      "name": "Vexing Radgull",
+      "qty": 1
+    },
+    {
+      "name": "Winding Constrictor",
+      "qty": 1
+    },
+    {
+      "name": "Bloodchief Ascension",
+      "qty": 1
+    },
+    {
+      "name": "Branching Evolution",
+      "qty": 1
+    },
+    {
+      "name": "Fraying Sanity",
+      "qty": 1
+    },
+    {
+      "name": "Guardian Project",
+      "qty": 1
+    },
+    {
+      "name": "Hardened Scales",
+      "qty": 1
+    },
+    {
+      "name": "Inexorable Tide",
+      "qty": 1
+    },
+    {
+      "name": "Struggle for Project Purity",
+      "qty": 1
+    },
+    {
+      "name": "Vault 12: The Necropolis",
+      "qty": 1
+    },
+    {
+      "name": "Assassin's Trophy",
+      "qty": 1
+    },
+    {
+      "name": "Atomize",
+      "qty": 1
+    },
+    {
+      "name": "Contaminated Drink",
+      "qty": 1
+    },
+    {
+      "name": "Counterspell",
+      "qty": 1
+    },
+    {
+      "name": "Heroic Intervention",
+      "qty": 1
+    },
+    {
+      "name": "Inspiring Call",
+      "qty": 1
+    },
+    {
+      "name": "Mutational Advantage",
+      "qty": 1
+    },
+    {
+      "name": "Putrefy",
+      "qty": 1
+    },
+    {
+      "name": "Radstorm",
+      "qty": 1
+    },
+    {
+      "name": "Ripples of Potential",
+      "qty": 1
+    },
+    {
+      "name": "Casualties of War",
+      "qty": 1
+    },
+    {
+      "name": "Cultivate",
+      "qty": 1
+    },
+    {
+      "name": "Farseek",
+      "qty": 1
+    },
+    {
+      "name": "Find // Finality",
+      "qty": 1
+    },
+    {
+      "name": "Maddening Cacophony",
+      "qty": 1
+    },
+    {
+      "name": "Nature's Lore",
+      "qty": 1
+    },
+    {
+      "name": "Nuclear Fallout",
+      "qty": 1
+    },
+    {
+      "name": "Rampant Growth",
+      "qty": 1
+    },
+    {
+      "name": "Reanimate",
+      "qty": 1
+    }
+  ]
+}
