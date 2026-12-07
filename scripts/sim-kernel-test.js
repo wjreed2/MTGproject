@@ -2044,5 +2044,90 @@ console.log('Single Combat; Reconnaissance needs an attacker; equip commander');
   check('Single Combat: one creature kept', g.bf.filter(o => g.isCreature(o)).length === 1, g.bf.filter(o => g.isCreature(o)).map(o => o.def.name));
 }
 
+console.log('granted abilities compiled from their text');
+{
+  const R = require('../engine2/sim/rules');
+  const cg = R.compileGranted('has "Whenever you gain life, put that many +1/+1 counters on this creature."');
+  check('"whenever you gain life, put that many +1/+1 counters": a lifegain trigger for the creature that has it', cg && cg.holder && cg.trigger.event === 'lifegain' && cg.effects[0].op === 'put_counter', cg);
+  const tr = R.compileGranted('"Whenever this creature deals combat damage to a player or planeswalker, create that many Treasure tokens."');
+  check('"…deals combat damage…, create that many Treasure tokens"', tr && tr.trigger.event === 'deal_combat_damage' && tr.effects[0].op === 'create_token' && tr.effects[0].n.formula === 'that many', tr);
+  const al = R.compileGranted('Whenever this creature attacks alone, it gets +X/+X until end of turn, where X is the number of nonland permanents you control.');
+  check('"attacks alone": an attack trigger with a check', al && al.trigger.event === 'attack' && typeof al.check === 'function' && al.effects[0].op === 'pump');
+  const fh = R.compileGranted('Whenever you cast a spell that shares a creature type with this creature, draw a card. This ability triggers only once each turn.');
+  check('"…shares a creature type…, draw a card. This ability triggers only once each turn."', fh && fh.trigger.event === 'cast_spell' && fh.trigger.once_each_turn && fh.effects[0].op === 'draw');
+  check('an effect outside the grammar is not guessed', R.compileGranted('"Whenever this creature attacks, it deals 7 damage to target creature defending player controls."') === null);
+  const act = R.compileGranted('"{T}: Create a Treasure token."');
+  check('"{T}: Create a Treasure token." is an activated ability', act && act.cost.tap && act.effects[0].op === 'create_token');
+  const wiz = require('../engine2/sim/cards').tokenDef({ name: 'Test Wizard', types: 'Creature — Wizard', pt: '0/1', colors: ['B'], abilities_text: 'Whenever you cast a noncreature spell, this token deals 1 damage to each opponent.' });
+  check('a token\'s "whenever you cast a noncreature spell, this token deals 1 damage to each opponent" is a real trigger', !wiz.unmodelledText && wiz.triggers.length === 1 && wiz.triggers[0].a.trigger.event === 'cast_spell');
+  // In play: an Aura granting the lifegain trigger.
+  const promise = card('Test Promise', { mana_cost: '{2}{W}', types: T(['Enchantment'], ['Aura']), colors: ['W'], abilities: [
+    { kind: 'static', effects: [{ op: 'attach', target: { who: 'any' }, text: 'Enchant creature' }], text: 'Enchant creature' },
+    { kind: 'static', effects: [{ op: 'grant_ability', duration: 'permanent', text: 'has "Whenever you gain life, put that many +1/+1 counters on this creature."' }], text: 'Enchanted creature has "Whenever you gain life, put that many +1/+1 counters on this creature."' }] });
+  const ox = card('Test Ox', { mana_cost: '{2}{G}', types: T(['Creature'], ['Ox']), colors: ['G'], pt: { power: '3', toughness: '3' } });
+  const { g, put } = table(Object.assign({}, synth, { cards: synth.cards.concat([promise, ox]) }));
+  const o = put('Test Ox'), a = put('Test Promise');
+  a.attachedTo = o; g.dirty();
+  g.gainLife(3); g.flush();
+  check('enchanted creature gets that many counters when you gain life', ((o.counters || {})['+1/+1'] || 0) === 3, o.counters);
+}
+
+console.log('suspect, goad all suspected; Single Combat\'s cast ban');
+{
+  const E = require('../engine2/sim/effects');
+  const { Table } = require('../engine2/sim/table');
+  const ox = card('Test Ox', { mana_cost: '{2}{G}', types: T(['Creature'], ['Ox']), colors: ['G'], pt: { power: '3', toughness: '3' } }, { qty: 2 });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([ox]) });
+  const seats = [0, 1, 2].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const [g, h] = t.games;
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = g; t.round = 1;
+  const big = h.you.library.find(x => x.def.name === 'Test Ox'); h.move(big, 'battlefield'); big.sick = false;
+  E.run(g, [{ op: 'grant_ability', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, text: 'suspect target creature' },
+    { op: 'grant_ability', target: { who: 'any', object: { all: true, text: 'suspected creatures' } }, text: 'Then goad all suspected creatures.' }], { src: g.commander, trigger: true });
+  check('suspect: another player\'s creature is suspected and has menace', big.suspected && h.chars(big).keywords.has('menace'));
+  check('…and can\'t block', t.canBlock(h, big, g, g.commander) === false);
+  check('goad all suspected creatures: it is goaded by the suspecting player', big.goad && big.goad.by === g);
+  E.run(g, [{ op: 'restriction', target: { who: 'each_player' }, duration: 'until_your_next_turn', text: "Players can't cast creature or planeswalker spells until the end of your next turn." }], { src: g.commander, trigger: true });
+  const spell = h.you.library.find(x => x.def.name === 'Test Ox');
+  check('Single Combat: no player can cast a creature spell', t.cantCast(h, spell) && t.cantCast(g, spell));
+  check('…but other spells are fine', !t.cantCast(h, h.you.library.find(x => x.def.name === 'Test Signet')));
+  t.castBans = t.castBans.filter(b => !(b.by === g && 3 >= b.round + 2));
+  check('the ban ends after the caster\'s next turn', !t.castBans.length);
+}
+
+console.log('trigger doubling: Veyran, Harmonic Prodigy; Marchesa; Light-Paws');
+{
+  const R = require('../engine2/sim/rules');
+  const vey = { a: { text: 'If you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.' } };
+  check('Veyran reads as spell_trigger_extra', (R.classifyStatic(vey, { op: 'branch', condition: { text: 'If you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger' } }) || {}).kind === 'spell_trigger_extra');
+  const pro = { a: { applies_to: { sub: ['Shaman', 'Wizard'], controller: 'you' }, text: 'If a triggered ability of a Shaman or another Wizard you control triggers, that ability triggers an additional time.' } };
+  const k = R.classifyStatic(pro, { op: 'grant_ability', text: pro.a.text });
+  check('Harmonic Prodigy: Shamans and other Wizards', k && k.kind === 'src_trigger_extra' && k.another && k.filter.sub.includes('Wizard'), k);
+  const caster = card('Test Mage', { mana_cost: '{1}{U}', types: T(['Creature'], ['Human', 'Wizard']), colors: ['U'], pt: { power: '1', toughness: '1' }, abilities: [
+    { kind: 'triggered', trigger: { event: 'cast_spell', controller_scope: 'you', subject: { types: ['instant', 'sorcery'] } }, effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Whenever you cast an instant or sorcery spell, you gain 1 life.' }] });
+  const veyran = card('Test Veyran', { mana_cost: '{1}{U}{R}', types: T(['Creature'], ['Efreet']), colors: ['U', 'R'], pt: { power: '2', toughness: '2' }, abilities: [
+    { kind: 'static', effects: [{ op: 'branch', condition: { text: 'If you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger' }, sub: [{ op: 'copy_spell', text: 'that ability triggers an additional time.' }] }], text: vey.a.text }] });
+  const bolt = card('Test Shock', { mana_cost: '{R}', types: T(['Instant']), colors: ['R'], abilities: [{ kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Draw a card.' }] });
+  const mon = card('Test Marchesa', { mana_cost: '{1}{R}{W}{B}', types: T(['Creature'], ['Human']), colors: ['R', 'W', 'B'], pt: { power: '3', toughness: '3' }, abilities: [
+    { kind: 'triggered', trigger: { event: 'upkeep', controller_scope: 'you', condition: { text: 'if an opponent is the monarch' } }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'At the beginning of your upkeep, if an opponent is the monarch, draw a card.' }] });
+  const { g, put } = table(Object.assign({}, synth, { cards: synth.cards.concat([caster, veyran, bolt, mon]) }));
+  put('Test Mage'); const life = g.you.life;
+  const sp = g.you.library.find(x => x.def.name === 'Test Shock');
+  g.emit('cast_spell', { obj: sp }); g.flush();
+  check('without Veyran: one trigger', g.you.life === life + 1, g.you.life - life);
+  put('Test Veyran');
+  g.emit('cast_spell', { obj: sp }); g.flush();
+  check('with Veyran: the trigger happens twice', g.you.life === life + 3, g.you.life - life);
+  const F = require('../engine2/sim/filter');
+  check('"if an opponent is the monarch": false while nobody is', F.condition(g, { text: 'if an opponent is the monarch' }, { src: g.bf[0] }) === false);
+  const lp = g.bf.find(o => o.def.name === 'Test Veyran'), entered = g.bf.find(o => o.def.name === 'Test Mage');
+  lp.wasCast = true; entered.wasCast = false;
+  check('Light-Paws\' "whenever an Aura enters, if you cast it": "it" is what entered, not the source', F.condition(g, { text: 'if you cast it' }, { src: lp, evt: { event: 'etb', obj: entered } }) === false);
+  entered.wasCast = true;
+  check('…and true when that one was cast', F.condition(g, { text: 'if you cast it' }, { src: lp, evt: { event: 'etb', obj: entered } }) === true);
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

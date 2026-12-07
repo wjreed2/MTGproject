@@ -925,10 +925,21 @@ const OPS = {
         f.mv_cmp = { op: '<=', n: xm[1] ? +xm[1] + sac.def.mv : (ctx.x || 0) };
         f.text = (f.text || '').replace(xm[0], '').trim() || null;
       } }
+    // "…an Aura card with mana value less than or equal to that Aura" (Light-Paws): the one whose arrival triggered this.
+    { const tm = /\s*with mana value less than or equal to that ([a-z]+)\b/i.exec(f.text || '');
+      if (tm) {
+        const ref = ctx.evt && ctx.evt.obj;
+        if (!ref) return skip(g, ctx, 'search: no "that ' + tm[1] + '" on record');
+        f.mv_cmp = { op: '<=', n: ref.def.mv };
+        f.text = (f.text || '').replace(tm[0], '').trim() || null;
+      } }
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null) return skip(g, ctx, 'search amount: ' + ((e.n && e.n.formula) || ''));
     if (!Number.isFinite(n)) n = 3;
     let cands = g.you.library.filter(o => F.matches(g, f, o, ctx.src));
+    // "…and with a different name than each Aura you control".
+    { const dn = /with a different name than each ([a-z]+) you control/i.exec(e.text || '');
+      if (dn) { const w = dn[1].toLowerCase(), names = new Set(g.bf.filter(o => o.def.subLc.includes(w) || o.def.types.has(w)).map(o => o.def.name)); cands = cands.filter(o => !names.has(o.def.name)); } }
     // "…put all land cards revealed this way into your hand": only from the cards just revealed.
     const among = ctx.revealed && /revealed this way|from among|\bof them\b|those cards/i.test(e.text || '');
     if (among) cands = cands.filter(o => ctx.revealed.includes(o));
@@ -999,6 +1010,27 @@ const OPS = {
       if (hit.length) g.note(`    goads ${hit.length} creature${hit.length > 1 ? 's' : ''}`);
       return hit.length > 0;
     }
+    // Suspect (Murders at Karlov Manor): "suspect target creature" — it has menace and can't block for as long as
+    // it is suspected. Nelly Borca suspects another player's best attacker, then "goad all suspected creatures".
+    if (/^(then )?suspect (up to one )?(target creature|it|that creature)\b/i.test(text.trim())) {
+      if (ctx.announcing) return false;
+      let o = /\btarget\b/i.test(text) ? null : (ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? ctx.evt.obj : (ctx.last || [])[0]);
+      if (!o && g.table) {
+        const cands = g.foreignBf().filter(x => (x.home || g).isCreature(x) && !x.suspected && !(x.home || g).hasKw(x, 'hexproof') && !(x.home || g).hasKw(x, 'shroud'));
+        o = cands.sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power)[0] || null;
+      }
+      if (!o || o.zone !== 'battlefield') return false;
+      o.suspected = true; (o.home || g).dirty(); g.dirty();
+      g.note(`    suspect ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name}`);
+      return true;
+    }
+    if (/^(then )?goad all suspected creatures\.?$/i.test(text.trim())) {
+      if (!g.table || ctx.announcing) return false;
+      const hit = g.foreignBf().filter(o => o.suspected && (o.home || g).isCreature(o));
+      for (const o of hit) o.home.goad(o, g);
+      if (hit.length) g.note(`    goads ${hit.length} suspected creature${hit.length > 1 ? 's' : ''}`);
+      return hit.length > 0;
+    }
     if (/\bbecomes? the monarch\b/i.test(text)) {
       if (side(e, ctx, 'you') !== 'you') return false;
       g.becomeMonarch();
@@ -1027,6 +1059,15 @@ const OPS = {
     // "it" is the Equipment the ability made or is about, never the card with the ability.
     if (src && !wearable(src)) src = (ctx.last || []).find(wearable) || (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null);
     if (!src || src.zone !== 'battlefield') return false;
+    // "Put that card onto the battlefield attached to Light-Paws": the card with the ability wears it.
+    if (ctx.src && ctx.src !== src && ctx.src.zone === 'battlefield' && g.isCreature(ctx.src)) {
+      const nm = String(ctx.src.def.name).toLowerCase().split(',')[0];
+      if (String(e.text || '').toLowerCase().includes('attached to ' + nm) || /\battached to this creature\b/i.test(e.text || '')) {
+        src.attachedTo = ctx.src; g.dirty();
+        g.note(`    attach ${src.def.name} to ${ctx.src.def.name}`);
+        return true;
+      }
+    }
     const f = e.target && e.target.object;
     // "Equip commander" / "Equip legendary creature": only that kind of creature.
     const eq = /^equip (commander|legendary creature)\b/i.exec(String(e.text || '').trim());
@@ -1276,7 +1317,18 @@ const OPS = {
   },
 
   // Resolving these changes nothing a goldfish can observe.
-  restriction(g, e, ctx) { return extraLandThisTurn(g, e, ctx); }, cost_reduction() { return false; }, cost_increase() { return false; }, cant_lose() { return false; },
+  restriction(g, e, ctx) {
+    // "Players can't cast creature or planeswalker spells until the end of your next turn" (Single Combat).
+    const cb = /^(players|your opponents|each opponent) can'?t cast ([a-z]+)(?: or ([a-z]+))? spells until the end of your next turn\.?$/i.exec(String(e.text || '').trim());
+    if (cb && g.table) {
+      if (ctx.announcing) return false;
+      const types = [cb[2], cb[3]].filter(Boolean).map(w => w.toLowerCase());
+      (g.table.castBans || (g.table.castBans = [])).push({ types, by: g, round: g.table.round, opps: !/^players/i.test(cb[1]) });
+      g.note(`    ${/^players/i.test(cb[1]) ? 'players' : 'opponents'} can't cast ${types.join(' or ')} spells until the end of ${g.name}'s next turn`);
+      return true;
+    }
+    return extraLandThisTurn(g, e, ctx);
+  }, cost_reduction() { return false; }, cost_increase() { return false; }, cant_lose() { return false; },
 };
 
 const EARTHBEND = /\bearthbend (\d+|x)\b/i;

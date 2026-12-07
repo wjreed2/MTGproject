@@ -258,6 +258,8 @@ class Table {
       if (l.kind === 'sorcery_only' && (this.active !== g || (this.depth || 0) > 0 || !!g.combat || g.phase === 'end')) return true;
       if (l.kind === 'no_even' && obj.def.mv % 2 === 0) return true;
     }
+    // Single Combat: a ban for a while, not a permanent's rule.
+    if (this.castBans) for (const b of this.castBans) if ((!b.opps || b.by !== g) && b.types.some(t => obj.def.types.has(t))) return true;
     return false;
   }
   /** Extra generic mana seat `g` pays for this spell (Aura of Silence, Thalia). */
@@ -423,6 +425,7 @@ class Table {
     if (UNBLOCKABLE.some(k => a.has(k))) return false;
     if (b.has('decayed')) return false;                         // decayed: can't block
     if (blocker.pacified) return false;
+    if (blocker.suspected) return false;                                   // suspected: menace, and can't block
     if (blocker.coward && attacker.def.subLc.includes('warrior') && ag.bf.some(o => /cowards can'?t block warriors/i.test(o.def.text || ''))) return false;
     if (protectedFrom(ag, attacker, blocker)) return false;
     if (ag.ringBearer === attacker && ag.ringLevel >= 1 && dg.chars(blocker).power > ag.chars(attacker).power) return false;   // the Ring, level 1
@@ -517,6 +520,7 @@ class Table {
         this.dayNightStep(this.active);
         for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura) o.goad = null;
         this.active = g;
+        if (this.castBans) this.castBans = this.castBans.filter(b => !(b.by === g && this.round >= b.round + 2) && !b.by.eliminated);
         g.you.protected = false;                                 // "protection from everything until your next turn" ends here
         for (const v of this.games) {
           v.turn = this.round;

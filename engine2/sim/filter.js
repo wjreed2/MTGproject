@@ -700,11 +700,14 @@ function condition(g, cond, ctx) {
     if (hm && !/\bthat\b|same name|for each|more .* than/.test(hm[1])) { const r = controlClause(g, hm[1], src); if (r != null) return r; }
   }
   if (/you'?re not the monarch|you aren'?t the monarch/.test(t)) return !g.you.monarch;
+  // "If an opponent is the monarch" (Queen Marchesa).
+  if (/an opponent is the monarch/.test(t)) return (g.opps || []).some(p => p.game && !p.dead && p.game.you.monarch);
   if (/you'?re the monarch|you are the monarch/.test(t) || lc(cond.metric) === 'is_monarch') return !!g.you.monarch;
   if (/city'?s blessing/.test(t)) { if (g.bf.length >= 10) g.you.blessing = true; return !!g.you.blessing; }
   if (/^(during|as long as it'?s|if it'?s) your turn$/.test(t)) return g.phase !== 'opp';
   { const yt = /^(?:as long as|if) it'?s your turn and (.+)$/.exec(t); if (yt) { if (g.phase === 'opp') return false; return condition(g, { text: 'as long as ' + yt[1] }, ctx); } }
-  if (/^if you cast it( from your hand)?$/.test(t)) return !!(src && src.wasCast);
+  // "Whenever an Aura you control enters, if you cast it" (Light-Paws): "it" is what entered, not the source.
+  if (/^if you cast it( from your hand)?$/.test(t)) { const it = ctx && ctx.evt && ctx.evt.obj && ctx.evt.event === 'etb' ? ctx.evt.obj : src; return !!(it && it.wasCast && (!/from your hand/.test(t) || it.castFrom === 'hand')); }
   { const pa = /^(?:whenever )?a player attacks with (\w+) or more creatures$/.exec(t); if (pa) return !!(ctx && ctx.evt && (ctx.evt.amount || 0) >= (WORD_NUM[pa[1]] || +pa[1] || 99)); }
   if (/^if it didn'?t have decayed$/.test(t)) return !(ctx && ctx.evt && ctx.evt.obj && ((ctx.evt.obj.lastKw && ctx.evt.obj.lastKw.has('decayed')) || ctx.evt.obj.def.keywords.has('decayed')));
   if (/^if you didn'?t cast it from your hand$/.test(t)) return !(src && src.castFromHand);
