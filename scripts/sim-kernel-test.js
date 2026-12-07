@@ -3210,6 +3210,43 @@ console.log('playtest reports — fast lands, Riot Control, "it" after a targete
   g.move(el, 'graveyard');
   check('…and is itself again once it leaves', el.def.name === 'Test Elder' && !el.faceDown, el.def.name);
 }
+{
+  // Braids, Cabal Minion: "At the beginning of each player's upkeep, that player sacrifices …" — the player whose upkeep it is.
+  const E = require('../engine2/sim/effects');
+  const { Table } = require('../engine2/sim/table');
+  const fst = card('Forest', { types: T(['Land'], ['Forest'], ['Basic']) }, { qty: 20 });
+  const t3 = new Table([0, 1, 2].map(i => ({ deck: sim.loadDeck({ name: 'B', cards: [fst] }), name: 'P' + (i + 1), pilot: sim.makePilot({}) })), { rng: sim.mulberry32(9), trace: true });
+  for (const x of t3.games) for (let i = 0; i < 2; i++) x.move(x.you.library[0], 'battlefield');
+  const [ba, bb, bc] = t3.games; t3.active = bb;
+  const braids = [{ op: 'sacrifice_forced', target: { who: 'target_player', object: { types: ['artifact', 'creature', 'land'], text: 'of their choice' }, n_targets: 1 }, text: 'that player sacrifices an artifact, creature, or land of their choice.' }];
+  const lands = () => t3.games.map(x => x.bf.length).join();
+  E.run(ba, braids, { src: null, trigger: true, evt: { event: 'upkeep', controller: 'opp', opp: ba.opps.find(p => p.game === bb) } });
+  check("Braids on an opponent's upkeep: that opponent sacrifices, no one else", lands() === '2,1,2', lands());
+  E.run(ba, braids, { src: null, trigger: true, evt: { event: 'upkeep', controller: 'you' } });
+  check('…on its controller\'s own upkeep: its controller sacrifices', lands() === '1,1,2', lands());
+  // An "instead" branch filed before the effect it replaces (Composer of Spring): one or the other, not both.
+  const gain = n => ({ op: 'gain_life', n: { kind: 'fixed', value: n }, target: { who: 'you' } });
+  const insteadFirst = c => [{ op: 'branch', condition: { text: c }, sub: [gain(5)], text: c + ', instead you gain 5 life.' }, gain(1)];
+  let l0 = ba.you.life; E.run(ba, insteadFirst('If you control a Forest'), { src: null, trigger: true });
+  check('"instead" branch first, condition true: only the branch', ba.you.life === l0 + 5, ba.you.life - l0);
+  l0 = ba.you.life; E.run(ba, insteadFirst('If you control a Mountain'), { src: null, trigger: true });
+  check('…condition false: only the plain effect', ba.you.life === l0 + 1, ba.you.life - l0);
+}
+{
+  // Conditions on the source itself: "as long as it's equipped" (Merry), "if Jor Kadeen's power is 4 or greater".
+  const F = require('../engine2/sim/filter');
+  const jor = card('Test Kadeen, Goldwarden', { mana_cost: '{R}{W}', types: T(['Creature'], ['Human'], ['Legendary']), colors: ['R', 'W'], pt: { power: '2', toughness: '2' } });
+  const axe = card('Test Axe', { mana_cost: '{1}', types: T(['Artifact'], ['Equipment']) });
+  const pl = card('Plains', { types: T(['Land'], ['Plains'], ['Basic']) }, { qty: 20 });
+  const { g, put } = table({ name: 'J', cards: [jor, axe, pl] });
+  const k = put('Test Kadeen, Goldwarden'), ax = put('Test Axe');
+  const eq = () => F.condition(g, { text: "as long as it's equipped" }, { src: k });
+  check("\"as long as it's equipped\": false bare", eq() === false);
+  ax.attachedTo = k; g.dirty();
+  check('…true with an Equipment on it', eq() === true);
+  const pw = n => F.condition(g, { text: `if Test Kadeen's power is ${n} or greater` }, { src: k });
+  check('"if <name>\'s power is N or greater" reads the source\'s power', pw('two') === true && pw(4) === false, [pw('two'), pw(4)]);
+}
 
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

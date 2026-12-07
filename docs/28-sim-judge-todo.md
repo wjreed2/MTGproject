@@ -1368,3 +1368,205 @@ Pools rebuilt with the 1,423 p14 rows present at the time (1,367 of 10,293 pool 
 - Granted abilities with sacrifice costs, on unknown events, loyalty abilities, and grants on resolution.
 - Vocab gaps reported, not changed: no restriction kind for "loses <keyword>" (Colossus Hammer files it
   as `loses_abilities`), no field for a restriction's "unless" condition, no structured "chosen type".
+
+## Fourteenth round — house pool (2026-12-07)
+
+Every deck that can be an AI opponent in Playtest vs AI was put through the sim's checks: the 88 house lists
+(`engine2/fixtures/decks` on the playtest branch: 27 here plus 61 added there) and the owner's nine decks.
+Pools are in the scratchpad only (owner lists are never committed). The manifest of which house decks have been
+judged is `engine2/fixtures/judged-decks.json`.
+
+### Already judged?
+
+A house deck counts as judged when a deck with the same commander and ≥95% of the same list sat in an earlier
+judged pool (snap3, the 64-deck pool of judge round 16, night batches 1–3). **All 88 match at 100%**, so no house
+deck needed a first judge round. The owner's Thranduil, Jyoti, Vren, Ingris and Helga lists also match at 100%;
+owner decks A–D (four others) had never been judged (owner deck A shares its commander with a precon, 73% overlap).
+
+### Step 1–2 on all 97: crash sweep, unread report, coverage, win rates
+
+- **Coverage (the playtest `opponentOk` rule).** 86 house decks pass. Two fail and are not marked judged
+  (listed under `excluded` in the manifest): `weak-gornog-warriors` has 92 cards (91 + commander; needs 95), and
+  `edhrec-vadrik-spells` is at 96.9% (Searing Touch and Seething Anger have no semantics; needs 97%). Owner decks:
+  seven pass; owner deck D has 93 cards (left out at the owner's request as an incomplete deck) and owner deck C
+  has one card the catalogue does not know (its list names "Hallowed Fountain // Hallowed Fountain").
+- **Sweeps** (coverage-balanced pods of four from all 97, four games a pod, seeds fixed):
+
+| sweep | engine | games | throws | loops (kernel caps) | slow pods (>20 s) |
+|---|---|---|---|---|---|
+| 1 (seeds 41–48) | b56709e | 6,400 | 0 | 1 (Kaya's Ghostform) | 1 (Hallowed Haunting) |
+| 2 (seeds 51–58) | b56709e + first fixes | 4,792 | 2 (Room clone) | 3 (Tergrid + Enduring Curiosity, Thousand-Year Storm, Yedora) | 1 |
+| 3 (seeds 61–66) | 8f63168 | 6,000 | 0 | 0 | 0 |
+| 2 again (51–58) | 8f63168 | 4,800 | 0 | 0 | 0 |
+| 4 (seeds 71–78) | 8f63168 + batch fixes | 4,800 | 0 | 0 | 1 (Scute Swarm at the permanent cap, below) |
+| 5 (seeds 81–88) | this commit | 4,800 | 0 | 0 | 0 |
+
+  Sweep 1 having no throw was luck of the seeds: the Room crash was there before this round.
+- **Unread text**: summed over decks, 1,441 distinct skipped cards / 1,758 card×reason rows in sweep 1 →
+  1,326 / 1,607 in sweep 5 (fewer games in sweep 5, so not a like-for-like count).
+- **Win rates** (sweep 1 before the fixes, sweep 5 after; about 260 and 200 games per deck, par about 25%, one
+  standard error 3 points; pods are drawn from all 97 decks, the weakened `weak-*` lists included):
+
+| deck | cov % | opponentOk | judged (round) | WR before → after | skipped cards | flag |
+|---|---|---|---|---|---|---|
+| atraxa-counters | 100 | yes | 2026-12-06 (r16) | 59.6 → 68.4 | 6 | high |
+| chulane-blink | 100 | yes | 2026-12-06 (r16) | 36.9 → 37.7 | 4 |  |
+| edgar-vampires | 100 | yes | 2026-12-06 (r16) | 48.1 → 53 | 5 | high |
+| edhrec-animpakal-gnomes | 100 | yes | 2026-12-07 (n2) | 52.7 → 56.6 | 8 | high |
+| edhrec-aragorn-uniter | 100 | yes | 2026-12-07 (n2) | 28.8 → 25 | 12 |  |
+| edhrec-feather-heroic | 100 | yes | 2026-12-07 (n2) | 38.1 → 37.5 | 12 |  |
+| edhrec-giada-angels | 100 | yes | 2026-12-06 (r16) | 59.2 → 49.5 | 13 | high |
+| edhrec-greasefang-vehicles | 98.4 | yes | 2026-12-07 (n3) | 6.9 → 7 | 17 | low |
+| edhrec-gwenna-counters | 100 | yes | 2026-12-07 (n3) | 36.3 → 37.5 | 12 |  |
+| edhrec-hakbal-explore | 100 | yes | 2026-12-06 (n1) | 20.8 → 23.5 | 15 |  |
+| edhrec-isshin-attacks | 100 | yes | 2026-12-06 (r16) | 24.6 → 23 | 16 |  |
+| edhrec-jhoira-suspend | 100 | yes | 2026-12-07 (n2) | 12.7 → 12.8 | 18 |  |
+| edhrec-kaalia-cheat | 100 | yes | 2026-12-06 (r16) | 33.6 → 33.9 | 11 |  |
+| edhrec-kinnan-mana | 100 | yes | 2026-12-06 (n1) | 8.1 → 8.5 | 25 |  |
+| edhrec-krark-coinflip | 100 | yes | 2026-12-06 (n1) | 4.9 → 3.4 | 16 | low |
+| edhrec-lightpaws-auras | 100 | yes | 2026-12-06 (r16) | 78.1 → 85.5 | 13 | high |
+| edhrec-lonis-clues | 100 | yes | 2026-12-07 (n3) | 3.1 → 3.6 | 20 | low |
+| edhrec-maelstrom-cascade | 100 | yes | 2026-12-06 (r16) | 40.9 → 40.3 | 28 |  |
+| edhrec-magda-outlaws | 100 | yes | 2026-12-06 (n1) | 6.5 → 7 | 17 | low |
+| edhrec-marchesa-monarch | 100 | yes | 2026-12-06 (r16) | 24.2 → 19.5 | 18 |  |
+| edhrec-marina-rooms | 100 | yes | 2026-12-06 (r16) | 8.5 → 8.9 | 11 |  |
+| edhrec-mothman-rad | 100 | yes | 2026-12-06 (r16) | 36.2 → 26.6 | 19 |  |
+| edhrec-mrhouse-dice | 100 | yes | 2026-12-07 (n2) | 13.6 → 13.7 | 30 |  |
+| edhrec-otrimi-mutate | 100 | yes | 2026-12-06 (r16) | 12.3 → 12.5 | 16 |  |
+| edhrec-pantlaza-dinosaurs | 100 | yes | 2026-12-06 (r16) | 40.4 → 34 | 15 |  |
+| edhrec-prosper-exile | 100 | yes | 2026-12-06 (r16) | 25.8 → 25.5 | 26 |  |
+| edhrec-rhys-tokens | 100 | yes | 2026-12-07 (n2) | 32.6 → 30.1 | 16 |  |
+| edhrec-satsuki-sagas | 100 | yes | 2026-12-07 (n3) | 30.6 → 34.2 | 26 |  |
+| edhrec-satya-energy | 100 | yes | 2026-12-06 (r16) | 21.5 → 14.1 | 30 |  |
+| edhrec-sauron-ring | 100 | yes | 2026-12-06 (r16) | 27.3 → 21.5 | 13 |  |
+| edhrec-sisay-legends | 100 | yes | 2026-12-06 (n1) | 3 → 3.1 | 12 | low |
+| edhrec-tergrid-discard | 100 | yes | 2026-12-06 (r16) | 26.9 → 17.7 | 5 |  |
+| edhrec-tom-bombadil-sagas | 100 | yes | 2026-12-06 (r16) | 14.9 → 11.5 | 20 |  |
+| edhrec-tovolar-werewolves | 100 | yes | 2026-12-06 (r16) | 22.8 → 26.5 | 24 |  |
+| edhrec-vadrik-spells | 96.9 | **no** | — | 10.3 → 10.3 | 11 |  |
+| edhrec-veyran-magecraft | 100 | yes | 2026-12-06 (r16) | 26.9 → 28.4 | 6 |  |
+| edhrec-volo-clones | 100 | yes | 2026-12-07 (n3) | 39 → 40.3 | 14 |  |
+| edhrec-wilhelt-zombies | 100 | yes | 2026-12-06 (r16) | 13.8 → 10.2 | 6 |  |
+| edhrec-yshtola-drain | 100 | yes | 2026-12-06 (r16) | 45.4 → 55.9 | 14 | high |
+| grazilaxx-scholar | 100 | yes | 2026-12-06 (r16) | 34.9 → 35.2 | 4 |  |
+| guff-superfriends | 100 | yes | 2026-12-06 (r16) | 25 → 21.1 | 13 |  |
+| korvold-aristocrats | 100 | yes | 2026-12-06 (r16) | 14.6 → 20 | 1 |  |
+| kozilek-eldrazi | 100 | yes | 2026-12-06 (r16) | 22 → 23 | 14 |  |
+| krenko-goblins | 100 | yes | 2026-12-06 (r16) | 50 → 52.6 | 12 | high |
+| meren-reanimator | 100 | yes | 2026-12-06 (r16) | 27.3 → 31.1 | 1 |  |
+| muldrotha-graveyard | 100 | yes | 2026-12-06 (r16) | 21.6 → 23.5 | 4 |  |
+| obeka-upkeep | 100 | yes | 2026-12-06 (r16) | 23.1 → 20.4 | 34 |  |
+| omnath-landfall | 100 | yes | 2026-12-06 (r16) | 49.2 → 45.4 | 16 | high |
+| phenax-mill | 100 | yes | 2026-12-06 (r16) | 14.2 → 16.1 | 7 |  |
+| precon-anje-madness | 100 | yes | 2026-12-06 (r16) | 7.6 → 10.3 | 12 |  |
+| precon-brimaz-battles | 100 | yes | 2026-12-07 (n2) | 14.6 → 15.3 | 7 |  |
+| precon-bumbleflower-grouphug | 100 | yes | 2026-12-07 (n3) | 29.6 → 28 | 13 |  |
+| precon-caesar-legion | 100 | yes | 2026-12-07 (n2) | 9.1 → 9.8 | 22 |  |
+| precon-daretti-artifacts | 100 | yes | 2026-12-06 (r16) | 5.3 → 5.2 | 6 | low |
+| precon-eowyn-rohan | 100 | yes | 2026-12-07 (n2) | 31.6 → 34.6 | 15 |  |
+| precon-felothar-defenders | 100 | yes | 2026-12-06 (n1) | 23.1 → 29.6 | 10 |  |
+| precon-gravemother-slivers | 100 | yes | 2026-12-06 (n1) | 20.1 → 21.1 | 15 |  |
+| precon-kalamax-copy | 100 | yes | 2026-12-06 (r16) | 6.7 → 6.6 | 18 | low |
+| precon-kaust-disguise | 100 | yes | 2026-12-06 (r16) | 8.3 → 9.2 | 12 |  |
+| precon-kotori-vehicles | 100 | yes | 2026-12-06 (r16) | 17.3 → 14.8 | 14 |  |
+| precon-lathril-elves | 100 | yes | 2026-12-06 (r16) | 30.4 → 31.4 | 2 |  |
+| precon-nalia-party | 100 | yes | 2026-12-07 (n3) | 30.3 → 25.5 | 20 |  |
+| precon-nelly-goad | 100 | yes | 2026-12-06 (r16) | 11.4 → 9.2 | 30 |  |
+| precon-ranar-foretell | 100 | yes | 2026-12-06 (r16) | 19.7 → 22.5 | 10 |  |
+| precon-saheeli-artifacts | 100 | yes | 2026-12-07 (n3) | 21.1 → 14 | 12 |  |
+| precon-sefris-venture | 100 | yes | 2026-12-06 (r16) | 10.2 → 9.4 | 23 |  |
+| precon-swarmlord-tyranids | 100 | yes | 2026-12-07 (n3) | 10.2 → 8.5 | 15 |  |
+| precon-szarekh-necrons | 100 | yes | 2026-12-06 (n1) | 21.9 → 27.5 | 17 |  |
+| precon-temmet-eternalize | 100 | yes | 2026-12-06 (r16) | 24.3 → 18 | 10 |  |
+| precon-terra-revival | 100 | yes | 2026-12-07 (n2) | 16.5 → 12.5 | 28 |  |
+| precon-ulalek-eldrazi | 100 | yes | 2026-12-06 (r16) | 24.6 → 31.1 | 12 |  |
+| precon-winter-delirium | 100 | yes | 2026-12-06 (r16) | 45.4 → 49 | 8 | high |
+| precon-yuma-deserts | 100 | yes | 2026-12-06 (r16) | 15.9 → 21.4 | 6 |  |
+| precon-zedruu-politics | 100 | yes | 2026-12-06 (n1) | 10.5 → 10 | 25 |  |
+| rakdos-chaos | 100 | yes | 2026-12-06 (r16) | 31.1 → 33.3 | 6 |  |
+| sram-voltron | 100 | yes | 2026-12-06 (r16) | 27.7 → 28.1 | 4 |  |
+| sythis-enchantress | 100 | yes | 2026-12-06 (r16) | 60.2 → 61.7 | 1 | high |
+| talrand-spellslinger | 100 | yes | 2026-12-06 (r16) | 31.3 → 31 | 2 |  |
+| ur-dragon-dragons | 100 | yes | 2026-12-06 (r16) | 45.7 → 45.6 | 9 | high |
+| weak-gornog-warriors | 100 | **no** | — | 1.2 → 1.5 | 9 | low |
+| weak-karlach-combat | 100 | yes | 2026-12-06 (r16) | 29.5 → 29.6 | 10 |  |
+| weak-rev-theft | 100 | yes | 2026-12-06 (r16) | 26.4 → 27.6 | 53 |  |
+| weak-samwise-food | 100 | yes | 2026-12-06 (r16) | 5.8 → 10.6 | 9 |  |
+| weak-titania-lands | 100 | yes | 2026-12-06 (r16) | 41.5 → 29.7 | 13 |  |
+| weak-treebeard-lifegain | 100 | yes | 2026-12-06 (r16) | 17.9 → 12.5 | 4 |  |
+| xyris-wheels | 100 | yes | 2026-12-06 (r16) | 45.8 → 46.9 | 3 | high |
+| yuriko-ninjas | 100 | yes | 2026-12-06 (r16) | 34.8 → 31.7 | 15 |  |
+| zada-copy | 100 | yes | 2026-12-06 (r16) | 10.2 → 21.9 | 11 |  |
+
+  Read in traces (12 traced games each, the deck in seat 1 of random pods):
+  - **Low.** Sisay, Lonis, Krark, Magda, Greasefang, Daretti and Kalamax lose by turns 6–11 without a working
+    plan: their commander is cast on curve and recast often (Magda 29 times in 12 games) but the payoffs are slow
+    or unread (Sisay's legend tutoring, Lonis's clue engine, Daretti's −2 loop, Kalamax copying). Already on the
+    open list from earlier rounds; nothing new broke. `weak-gornog-warriors` and `weak-samwise-food` are weak on
+    purpose (bracket 1–2 only). Owner deck B is the weakest owner deck (2–4%); owner deck D (8%) is out.
+  - **High.** Light-Paws (78–86%) wins on turns 6–8 by commander damage: it tutors an Aura per Aura cast and the
+    pilots rarely remove an enchanted commander; umbra armor and damage redirection are still unread (open since
+    batch 1). Atraxa, Sythis, Giada, Y'shtola, Anim Pakal, Krenko, Edgar, Omnath, Winter, Xyris and The Ur-Dragon
+    sit at 45–68%; their traces show the decks' own plans working (counters + proliferate, enchantress draw, Angels,
+    drain, go-wide Goblins/Gnomes, landfall). Nothing in their traces was a rules error; the gap is the weak half
+    of the pool (pilots that do not interact enough) more than these decks.
+
+### Fixed from the sweeps (each with a kernel check)
+
+- **Kaya's Ghostform loop**: an Aura or Equipment kept seeing "its" creature die after the card had come back as a
+  new object (same turn). `Game#move` counts battlefield entries (`bfEntries`); `lastHost` must match it.
+- **Room clones crashed** in `Game#unlock`: a clone of a Room (Clever Impersonator) keeps its own card in
+  `frontDef`, which unlock read as a Room half. Clones are no longer offered as doors.
+- **Enduring Curiosity** filed as `return_from_gy` (not `reanimate`) came back as a creature: with Fleshbag
+  Marauder and Tergrid it looped 20,000 triggers. The Enduring text now goes through the same path either way.
+- **Tergrid** returned its controller's best creature from their own graveyard when an opponent sacrificed:
+  "that card" in the target text only now means the event's card; an opponent's card is a logged skip
+  (cross-player reanimation is not modelled).
+- **Thousand-Year Storm** copied 300 times (the count read every instant and sorcery on the stack); it counts
+  the instants and sorceries you cast before it this turn (`you.instSorcSpellsThisTurn`).
+- **Yedora, Grave Gardener** returned the creature as itself; Sakura-Tribe Elder was sacrificed 13,000 times in a
+  turn. It comes back face down as a Forest land (`putFaceDown(obj, 'forest')`).
+- **Speed**: a static condition about the controller's board only ("as long as you control seven or more
+  enchantments") is cached per epoch and source; one Sythis game went from 30 s to 3 s.
+
+### Judge round (batch 1 of this round)
+
+No house deck needed one, so the batch was owner decks A, B, C (never judged) and D (already running when the
+owner asked to leave it out; its findings are not used), with Vren, Tergrid, Marina, Sythis, Kaust and Veyran
+(decks touched by the fixes above) to fill the pods. `sim-judge.js --games 10 --cover --seed 1401`, sonnet.
+
+- Mean turn score **8.09** over 341 turns; **50** engine suspicions (42 outside owner deck D).
+  Per deck: Sythis 9.2, owner deck B 8.5, Kaust 8.5, Marina 8.3, Veyran 8.0, owner deck A 7.9, owner deck C 7.7,
+  Tergrid 7.5, Vren 7.0.
+- Fixed from it (kernel checks):
+  - **Braids, Cabal Minion** made a chosen opponent sacrifice on every upkeep: "that player" on an upkeep
+    trigger is the player whose upkeep it is (5 suspicions).
+  - **Composer of Spring**'s "instead" branch, filed before the effect it replaces, ran both (two permanents a
+    trigger; 3 suspicions). An "instead" branch now replaces the plain effect that follows it.
+  - From the sweep's unread report: "as long as it's equipped" (Merry, Esquire of Rohan) and "if <name>'s power is
+    N or greater" (Jor Kadeen) are read.
+- Read and judged wrong: Vren's lone Rat at 3/3 (Vren is a Rat, and another Rat was in play).
+- Open from the batch: Overgrowth / Wild Growth-style Aura mana; Marina's lands animated as X/X for
+  enchantments (0/0, they die); Mirror Room's token copy and the enchantment return on unlock; Kaust's turned-up
+  land search; Dark Deal discarding whole hands; Swan Song-style exile until end step (owner deck B); Ral's damage and
+  Veyran's magecraft pump with copies; Reflecting Pool / Exotic Orchard producing mana with no source; a
+  Wicked Role unattached; Akroan Horse's control exchange on ETB; Floodpits Drowner's stun ignored by a tap
+  ability; Reversal-style "return to hand" with a copy; ward not charged on one target; an additional cost
+  charged twice (In Garruk's Wake); Shadow Rift cast with no creature to target.
+
+### Still open (this round)
+
+- Scute Swarm grows to the 300-permanent cap and the pod stalls to turn 25 (10 s a game, combat checks over
+  ~300 creatures): not a loop, but slow; a cheaper `canBlock` / `protectedFrom` would fix the time.
+- The two excluded house decks need their lists fixed (Gornog: 8 cards short) or semantics for Searing Touch and
+  Seething Anger (not extracted: no extraction this round).
+- Card clauses still unread from the sweep's unread report (owner decks included): Crystal Barricade (static "prevent all noncombat damage"),
+  Cursed Mirror (enters as a copy), Parting Gust (gift), Sword of Wealth and Power ("when you next cast an
+  instant or sorcery this turn"), The Dominion Bracelet (granted {15} ability), Unstable Glyphbridge // Sandswirl
+  Wanderglyph (per-player choice, exile-two cost), Your Temple Is Under Attack (pray for protection / strike a
+  deal modes).
+- Light-Paws stays the pool's top deck by a wide margin (open since batch 1).
+
+### Measured
+
+- Kernel checks 590 → 609. `npm test`, smoke and integration tests pass.
