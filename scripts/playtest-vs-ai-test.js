@@ -188,7 +188,7 @@ function fakeWs(room) {
 async function pod(opts = {}) {
   const room = new FakeRoom(), WS = fakeWs(room);
   const h = 1, { tabOf, engOf } = seatMap(h);        // engine seat e at table seat (1 - e) mod 4: the person (e1) at table seat 0
-  const deck = n => [face('Lightning Bolt', 'Instant', 'Lightning Bolt deals 3 damage to any target.'), face('Mountain', 'Basic Land — Mountain', '({T}: Add {R}.)'), face('Goblin Guide', 'Creature — Goblin Scout', 'Haste'), face('Hooded Hydra', 'Creature — Snake Hydra', 'Morph {3}{G}{G}'), face('Saw It Coming', 'Instant', 'Counter target spell.\nForetell {1}{U}'), face('Curse of Opulence', 'Enchantment — Aura Curse', 'Enchant player'), ...[...Array(20)].map((_, i) => face('Filler ' + n + '-' + i, 'Sorcery', ''))];
+  const deck = n => [face('Lightning Bolt', 'Instant', 'Lightning Bolt deals 3 damage to any target.'), face('Mountain', 'Basic Land — Mountain', '({T}: Add {R}.)'), face('Goblin Guide', 'Creature — Goblin Scout', 'Haste'), face('Hooded Hydra', 'Creature — Snake Hydra', 'Morph {3}{G}{G}'), face('Saw It Coming', 'Instant', 'Counter target spell.\nForetell {1}{U}'), face('Curse of Opulence', 'Enchantment — Aura Curse', 'Enchant player'), face('Curse of Opulence', 'Enchantment — Aura Curse', 'Enchant player'), ...[...Array(20)].map((_, i) => face('Filler ' + n + '-' + i, 'Sorcery', ''))];
   const bots = new Map(), cmd = {};
   for (const e of [0, 2, 3]) {
     const t = tabOf(e);
@@ -303,6 +303,10 @@ setInterval(() => {}, 1000);
     check('…resolving, it stays face down on the battlefield', room.objects[fdId] && room.objects[fdId].faceUp === false);
     await A.emit({ type: 'transform', seat: 0, card: { key: '0:40', name: 'Hooded Hydra' }, name: 'Hooded Hydra', faceUp: true, text: "Bot 0's face-down creature is turned face up: Hooded Hydra", weight: 1 });
     check('…turned face up (a transform op with faceUp): the card is flipped where it lies', room.objects[fdId] && room.objects[fdId].faceUp === true);
+    const asAttacker = A.option({ key: '0:40', name: 'Hooded Hydra', zone: 'battlefield', seat: 0, power: 5, toughness: 5 });
+    check('…and as an attacker afterwards (a blocks wait) it is that card on the table', asAttacker && asAttacker.id === fdId, asAttacker);
+    const asFaceDown = A.option({ key: '0:40', name: 'face-down creature', zone: 'battlefield', seat: 0, power: 2, toughness: 2 });
+    check('…a face-down creature as an option is found by its key', asFaceDown && asFaceDown.id === fdId, asFaceDown);
     // a foretold card: face down beside the others (not into the exile pile, where its face would show); cast later, face up
     await A.emit({ type: 'move', seat: 0, card: { key: '0:41', name: 'foretold card', faceDown: true, real: 'Saw It Coming', how: 'foretell' }, cards: [{ key: '0:41', name: 'foretold card', faceDown: true, real: 'Saw It Coming', how: 'foretell' }], from: 'hand', to: 'exile', fromSeat: 0, toSeat: 0, text: 'Bot 0 exiles foretold card from their hand', weight: 2 });
     const fId = A.ids.get('0:41');
@@ -314,6 +318,10 @@ setInterval(() => {}, 1000);
     await A.emit({ type: 'attach', seat: 0, card: { key: '0:42', name: 'Curse of Opulence' }, to: { key: 'player:2', player: 2 }, text: 'Curse of Opulence enchants Bot 2', weight: 1 });
     const cu = room.objects[A.ids.get('0:42')], trk = room.objects['trk-life-' + P.tabOf(2)];
     check('a curse: moved beside the life counter of the player it enchants', !!cu && !!trk && Math.hypot(cu.x - trk.x, cu.z - trk.z) < 0.2, cu && trk && { cu: [cu.x, cu.z], trk: [trk.x, trk.z] });
+    await A.emit({ type: 'move', seat: 0, card: { key: '0:43', name: 'Curse of Opulence' }, cards: [{ key: '0:43', name: 'Curse of Opulence' }], from: 'hand', to: 'battlefield', fromSeat: 0, toSeat: 0, text: 'Bot 0 puts Curse of Opulence onto the battlefield', weight: 2 });
+    await A.emit({ type: 'attach', seat: 0, card: { key: '0:43', name: 'Curse of Opulence' }, to: { key: 'player:2', player: 2 }, text: 'Curse of Opulence enchants Bot 2', weight: 1 });
+    const cu2 = room.objects[A.ids.get('0:43')];
+    check('…a second curse on the same player lies beside the first, not on it', !!cu2 && Math.hypot(cu2.x - trk.x, cu2.z - trk.z) < 0.3 && Math.hypot(cu2.x - cu.x, cu2.z - cu.z) > 0.02, cu2 && { cu: [cu.x, cu.z], cu2: [cu2.x, cu2.z] });
     await A.emit({ type: 'designations', seat: 2, monarch: false, blessing: false, initiative: true, ring: 2, dayNight: 'night', text: 'Bot 2: the initiative', weight: 1 });
     await sleep(30);
     const sh = room.shows.slice().reverse().find(x => x.players && x.players[String(P.tabOf(2))]);

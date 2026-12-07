@@ -941,6 +941,8 @@ for (const toCommand of [true, false]) {
   const D0 = { yesno: s => { D0.asked = s; return false; } };
   const P = H.makeHumanPilot(D0);
   check('their own infinite loop: the person is asked (shortcut it, or keep resolving one at a time) — no silent end', P.confirmLoop({}, ['Test Bond', 'Test Blood']) === false && /Infinite loop: your Test Bond and Test Blood/.test(D0.asked.text) && D0.asked.dflt === true, D0.asked);
+  P.chooseMay({}, { src: { def: { name: 'Angel of Sanctions' } } }, 'you may exile target nonland permanent an opponent controls until this creature leaves the battlefield.');
+  check('a "you may" question ends in one question mark, not ".?" (seen in a browser game)', D0.asked.text === 'Angel of Sanctions: you may exile target nonland permanent an opponent controls until this creature leaves the battlefield?', D0.asked.text);
   const { Stream } = require('../engine2/live/stream');
   const S = new Stream({ games: [{ name: 'Krenko, Mob Boss' }, { name: 'Sythis' }] }, { emit() {} }, { human: 1 });
   const said = S.finishSay({ seat: 0, raw: 'loop: Sanguine Bond and Exquisite Blood trigger each other with no end — repeated until each opponent is out' }, new Set());
