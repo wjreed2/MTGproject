@@ -203,11 +203,12 @@ function makeHumanPilot(D) {
     chooseBottom(g, n) { return D.choose({ what: 'bottom', text: `Put ${n} card${n === 1 ? '' : 's'} from your hand on the bottom of your library`, cands: g.you.hand.slice(), min: n, max: n, dflt: ai.chooseBottom(g, n), private: true }); },
     wantsDredge(g, obj) { return D.yesno({ what: 'dredge', text: `Dredge ${obj.def.name} instead of drawing?`, card: obj, dflt: false }); },
     // ── cards the rules make the person choose ─────────────────────────────
-    chooseDiscard(g, n, except) {
-      const cands = g.you.hand.filter(o => o !== except);
+    chooseDiscard(g, n, except, opts) {
+      const only = opts && opts.only;
+      const cands = g.you.hand.filter(o => o !== except && (!only || only(o)));
       if (n <= 0 || !cands.length) return [];
       if (forced(cands, n)) return cands.slice(0, n);
-      return D.choose({ what: 'discard', text: `Discard ${n === 1 ? 'a card' : n + ' cards'}`, cands, min: n, max: n, dflt: ai.chooseDiscard(g, n, except), private: true });
+      return D.choose({ what: 'discard', text: `${only ? 'Choose' : 'Discard'} ${n === 1 ? 'a card' : n + ' cards'}${only ? ' from your hand' : ''}`, cands, min: n, max: n, dflt: ai.chooseDiscard(g, n, except, opts), private: true });
     },
     chooseSacrifice(g, cands, n, src) {
       if (n <= 0 || !cands.length) return [];
@@ -312,6 +313,67 @@ function makeHumanPilot(D) {
       return pick[0] || both[0];
     },
     orderTriggers(g, queue) { D.orderTriggers(g, queue); },
+    // ── choices the newer rules ask for (game.js / effects.js hooks) ─────────
+    /** "As this enters, choose a color." */
+    chooseColor(g, obj) {
+      const dflt = ai.chooseColor(g, obj), list = ['W', 'U', 'B', 'R', 'G'], word = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
+      const i = D.pickOne({ card: obj, text: `${obj.def.name}: choose a colour`, options: list.map(c => word[c]), dflt: Math.max(0, list.indexOf(dflt)) });
+      return list[i] || dflt;
+    },
+    /** "As this enters, choose a creature type": the types in their deck first, most common first. */
+    chooseCreatureType(g, obj) {
+      const dflt = ai.chooseCreatureType(g, obj);
+      const n = new Map();
+      for (const o of g.you.library.concat(g.you.hand, g.bf, g.you.command, g.you.graveyard)) if (o.def.isCreature) for (const t of o.def.subLc) n.set(t, (n.get(t) || 0) + 1);
+      const types = [...n].sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 11);
+      for (const t of ['human', 'elf', 'goblin', 'zombie', 'dragon', 'wizard', 'soldier', 'merfolk', 'vampire', 'angel']) if (types.length < 12 && !types.includes(t)) types.push(t);
+      if (dflt && !types.includes(dflt)) types.unshift(dflt);
+      const cap = t => t.replace(/(^|[ -])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+      const i = D.pickOne({ card: obj, text: `${obj.def.name}: choose a creature type`, options: types.map(cap), dflt: Math.max(0, types.indexOf(dflt)) });
+      return types[i] || dflt;
+    },
+    /** "Enchant player" (a curse): which player it enchants. */
+    choosePlayerForAura(g, aura) {
+      const dflt = ai.choosePlayerForAura(g, aura) || g;
+      const opps = g.livingOpps();
+      if (!opps.length) return g;
+      const options = opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life, _: p.game }))
+        .concat([{ key: 'player:' + g.seat, kind: 'player', seat: g.seat, name: g.name, life: g.you.life, _: g }]);
+      const strip = x => { const o = Object.assign({}, x); delete o._; return o; };
+      return D.ask({ kind: 'choose', what: 'targets', purpose: 'enchant_player', min: 1, max: 1, source: D.ref(aura), options: options.map(strip), default: { choose: ['player:' + dflt.seat] },
+        text: `${aura.def.name}: enchant which player?` }, a => {
+        const k = a && [].concat(a.choose || [])[0];
+        const x = options.find(o => o.key === k || (typeof k === 'number' && o.seat === k));
+        return x ? x._ : dflt;
+      });
+    },
+    /** The Ring tempts you: which creature is the Ring-bearer. */
+    chooseRingBearer(g, cands) {
+      if (!cands.length) return null;
+      if (cands.length === 1) return cands[0];
+      const d = ai.chooseRingBearer(g, cands);
+      return D.choose({ what: 'ring_bearer', text: 'The Ring tempts you: choose your Ring-bearer', cands, min: 1, max: 1, dflt: d ? [d] : [cands[0]] })[0] || d || cands[0];
+    },
+    /** Manifest / cloak from several cards: which one goes onto the battlefield face down. */
+    chooseManifest(g, cands, fromHand) {
+      if (!cands.length) return null;
+      if (cands.length === 1) return cands[0];
+      const d = ai.chooseManifest(g, cands, fromHand);
+      return D.choose({ what: 'manifest', text: `Choose a card to put onto the battlefield face down`, cands, min: 1, max: 1, dflt: d ? [d] : [cands[0]], private: true })[0] || d || cands[0];
+    },
+    /** "Turn a face-down creature face up": which one. */
+    chooseFlip(g, cands) {
+      if (!cands.length) return null;
+      if (cands.length === 1) return cands[0];
+      const d = ai.chooseFlip(g, cands);
+      return D.choose({ what: 'flip', text: 'Turn which face-down creature face up?', cands, min: 1, max: 1, dflt: d ? [d] : [cands[0]] })[0] || d || cands[0];
+    },
+    /** Their own triggers loop with no end, draining every opponent: shortcut it (the default), or keep resolving them one by one. */
+    confirmLoop(g, names) {
+      return D.yesno({ what: 'loop', text: `Infinite loop: your ${names.join(' and ')} trigger each other with no end, and every lap costs your opponents life. Repeat it until every opponent is out? (No: keep resolving the triggers one at a time)`, dflt: true, yesWord: 'Repeat to the end', noWord: 'One at a time' });
+    },
+    /** A "-1/-1 counter on this creature" cost that would kill it: theirs to pay (the rules allow it). */
+    willDie() { return true; },
     chooseLifeX(g, obj, dflt) { return D.askNumber({ what: 'life_x', card: obj, text: `${obj.def.name}: pay how much life (X)?`, min: 0, max: Math.max(0, g.you.life - 1), dflt }); },
     // ── the AI's own response logic: never used for the person (they act through priority) ─
     chooseCounter() { return null; },

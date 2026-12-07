@@ -20,14 +20,26 @@ const { WEIGHT, HIDDEN } = require('./protocol');
 const keyOf = o => (o.stolen && o.stolen.card ? keyOf(o.stolen.card) : (o.home ? o.home.seat : 'x') + ':' + o.id);
 const SCAN_ZONES = ['command', 'battlefield', 'graveyard', 'exile', 'hand', 'library'];
 
-const STATUS_WORDS = { goaded: 'goaded', exerted: 'exerted', "doesn't untap": 'kept from untapping', 'no abilities': 'without its abilities' };
-/** What the rules say about a permanent that is not printed on it or counted: goaded, exerted, stripped of its abilities. */
-function statusOf(o) {
+const STATUS_WORDS = { goaded: 'goaded', exerted: 'exerted', "doesn't untap": 'kept from untapping', 'no abilities': 'without its abilities', 'ring-bearer': 'the Ring-bearer', 'damage prevented': 'shielded from combat damage this turn' };
+/**
+ * What the rules say about a permanent that is not printed on it or counted: goaded, exerted, stripped of its abilities,
+ * the Ring-bearer, shielded by a fog this turn.
+ */
+function statusOf(o, g) {
   const out = [];
   if (o.goad && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) out.push('goaded');
   if (o.frozen) out.push(o.exerted ? 'exerted' : "doesn't untap");
   if (o.neutered) out.push('no abilities');
+  if (g && g.ringBearer === o) out.push('ring-bearer');
+  const T = g && g.table, f = T && T.fog;
+  if (f && f.key === T.turnId() && g.isCreature(o) && !(f.except && f.except(g, o))) out.push('damage prevented');
   return out.join(',');
+}
+/** The card a face-down permanent (or a foretold card in exile) really is: the engine's own, never put in what the table says. */
+function hiddenFace(o, zone) {
+  if (o.faceDown && o.faceDown.def) return { real: o.faceDown.def.name, how: o.faceDown.how || 'morph' };
+  if (zone === 'exile' && o.foretold) return { real: o.def.name, how: 'foretell' };
+  return null;
 }
 function countersOf(o) {
   if (!o.counters) return '';
@@ -67,8 +79,11 @@ class Stream {
     const bf = zone === 'battlefield';
     let pt = '';
     if (bf && g.isCreature(o)) { const ch = g.chars(o); pt = ch.power + '/' + ch.toughness; }
-    return { seat: g.seat, zone, obj: o, name: o.def.name, token: !!o.isToken, tapped: bf ? !!o.tapped : false, counters: bf ? countersOf(o) : '', pt, damage: bf ? o.damage || 0 : 0, status: bf ? statusOf(o) : '',
-      attachedTo: bf ? (o.attachedTo ? keyOf(o.attachedTo) : o.pacifies && o.pacifies.zone === 'battlefield' ? keyOf(o.pacifies) : null) : null };
+    const hf = hiddenFace(o, zone);
+    // a curse: the player it enchants ("player:N")
+    const ep = bf && o.enchantsPlayer && o.enchantsPlayer.seat != null && !o.enchantsPlayer.eliminated ? 'player:' + o.enchantsPlayer.seat : null;
+    return { seat: g.seat, zone, obj: o, name: hf && hf.how === 'foretell' ? 'foretold card' : o.def.name, token: !!o.isToken, tapped: bf ? !!o.tapped : false, counters: bf ? countersOf(o) : '', pt, damage: bf ? o.damage || 0 : 0, status: bf ? statusOf(o, g) : '',
+      attachedTo: bf ? (o.attachedTo ? keyOf(o.attachedTo) : o.pacifies && o.pacifies.zone === 'battlefield' ? keyOf(o.pacifies) : ep) : null, fd: hf ? hf.real : null, fdHow: hf ? hf.how : null };
   }
   scan() {
     const cur = new Map();
@@ -90,7 +105,9 @@ class Stream {
   }
   seatStats() {
     const pc = g => { const c = g.you.pcounters || {}, o = {}; for (const k of Object.keys(c).sort()) if (c[k]) o[k] = c[k]; return o; };
-    const out = this.T.games.map(g => ({ life: g.you.life, poison: g.you.poison || 0, out: !!g.eliminated, cmd: {}, pc: JSON.stringify(pc(g)), des: (g.you.monarch ? 'monarch' : '') + (g.you.blessing ? ',blessing' : '') }));
+    const T = this.T;
+    const out = this.T.games.map(g => ({ life: g.you.life, poison: g.you.poison || 0, out: !!g.eliminated, cmd: {}, pc: JSON.stringify(pc(g)),
+      des: [g.you.monarch ? 'monarch' : '', g.you.blessing ? 'blessing' : '', T.initiative === g ? 'initiative' : '', g.ringLevel ? 'ring' + g.ringLevel : '', g.seat === this.human && T.dayNight ? T.dayNight : ''].filter(Boolean).join(',') }));
     for (const g of this.T.games) for (const p of g.opps) if (p.cmdDmg) out[p.game.seat].cmd[g.seat] = p.cmdDmg;
     return out;
   }
@@ -118,6 +135,8 @@ class Stream {
     if (reveal) r.name = e.name;
     if (e.token) r.token = true;
     if (e.obj && e.obj.extId) r.ext = e.obj.extId;
+    // Face down: the table lays it face down; `real` is for the adapter to find the card (never said or shown).
+    if (e.fd) { r.faceDown = true; r.real = e.fd; r.how = e.fdHow; }
     return r;
   }
 
@@ -150,6 +169,9 @@ class Stream {
     let t = n.raw;
     for (const name of [...bad].sort((a, b) => b.length - a.length)) if (t.includes(name)) t = t.split(name).join('a card');
     t = t.replace(/^↳ /, '');
+    // a loop with no end, shortcut: said plainly, and loud enough to be read before the game ends
+    if (/^loop: /.test(t)) return { type: 'say', seat: n.seat, raw: t, text: `${n.seat == null ? '' : this.who(n.seat) + ': '}infinite loop — ${t.replace(/^loop: /, '').replace(/ — repeated until each opponent is out$/, '')}. The loop is repeated until every opponent is out of the game.`, weight: 5 };
+    if (/^combo: the loop repeats\b/.test(t.trim()) || /^combo: (?!the loop)/.test(t)) return { type: 'say', seat: n.seat, raw: t, text: `${n.seat == null ? '' : this.who(n.seat) + ': '}${t.trim().replace(/^combo: the loop repeats/, 'goes infinite: the loop repeats').replace(/^combo: /, 'combo — ')}`, weight: 5 };
     const who = n.seat == null ? '' : this.who(n.seat) + ': ';
     const w = n.table ? (/^— after turn/.test(t) ? 0 : 5) : /^(cast|activate|attack with|responds|unlock|ninjutsu|crew|play)\b/.test(t) ? 2 : 1;
     return { type: 'say', seat: n.seat, raw: t, text: who + t, weight: w };
@@ -160,7 +182,12 @@ class Stream {
   sync() {
     if (!this.live || this.hold) return;
     const cur = this.scan();
-    if (this.notes.length) { const bad = this.forbidden(cur); for (const n of this.notes.splice(0)) this.push(this.finishSay(n, bad)); }
+    if (this.notes.length) {
+      const bad = this.forbidden(cur);
+      // what a face-down card or a foretold one really is stays unsaid while it is hidden
+      for (const e of cur.values()) if (e.fd) bad.add(e.fd);
+      for (const n of this.notes.splice(0)) this.push(this.finishSay(n, bad));
+    }
     const deferTaps = this.deferTaps; this.deferTaps = false;
     const prev = this.model, ops = [], taps = new Map(), hidden = new Map(), drawn = [];
     const castBy = new Map(this.castItems.splice(0).map(it => [keyOf(it.obj), it]));
@@ -224,7 +251,13 @@ class Stream {
       if (s.life !== p.life) { const d = s.life - p.life; const op = { type: 'life', seat: i, life: s.life, delta: d, text: `${this.who(i)}: life ${p.life} → ${s.life} (${d > 0 ? '+' : '−'}${Math.abs(d)})` }; if (this.echoAll) op.echo = true; else if (echo && echo.has('life:' + i)) { op.echo = true; echo.delete('life:' + i); } ops.push(op); }
       if (s.poison !== p.poison) ops.push(Object.assign({ type: 'poison', seat: i, poison: s.poison, text: `${this.who(i)}: ${s.poison} poison counter${s.poison === 1 ? '' : 's'}` }, this.echoAll ? { echo: true } : {}));
       if (s.pc !== (p.pc || '{}')) { const cs = JSON.parse(s.pc); ops.push({ type: 'player_counters', seat: i, counters: cs, text: `${this.who(i)}: ${Object.keys(cs).length ? Object.entries(cs).map(([k, v]) => v + ' ' + k).join(', ') : 'no player counters'}` }); }
-      if (s.des !== (p.des || '')) { const d = { monarch: /monarch/.test(s.des), blessing: /blessing/.test(s.des) }; ops.push({ type: 'designations', seat: i, monarch: d.monarch, blessing: d.blessing, text: `${this.who(i)}: ${[d.monarch && 'the monarch', d.blessing && "the city's blessing"].filter(Boolean).join(', ') || (p.des && /monarch/.test(p.des) ? 'no longer the monarch' : 'no designations')}` }); }
+      if (s.des !== (p.des || '')) {
+        const has = w => s.des.split(',').includes(w), ring = +((/ring(\d)/.exec(s.des) || [])[1] || 0), dn = has('day') ? 'day' : has('night') ? 'night' : null;
+        const d = { monarch: has('monarch'), blessing: has('blessing'), initiative: has('initiative') };
+        const bits = [d.monarch && 'the monarch', d.blessing && "the city's blessing", d.initiative && 'the initiative', ring && `tempted by the Ring (level ${ring})`].filter(Boolean);
+        const lost = [p.des && /monarch/.test(p.des) && !d.monarch && 'no longer the monarch', p.des && /initiative/.test(p.des) && !d.initiative && 'no longer has the initiative'].filter(Boolean);
+        ops.push({ type: 'designations', seat: i, monarch: d.monarch, blessing: d.blessing, initiative: d.initiative, ring, dayNight: dn, text: `${this.who(i)}: ${bits.concat(lost).join(', ') || 'no designations'}${dn && !(p.des || '').includes(dn) ? ` (it is ${dn})` : ''}` });
+      }
       for (const f in s.cmd) if (s.cmd[f] !== (p.cmd[f] || 0)) ops.push({ type: 'cmd_damage', seat: i, fromSeat: +f, total: s.cmd[f], text: `${this.who(i)} ${i === this.human ? 'have' : 'has'} taken ${s.cmd[f]} commander damage from ${this.who(+f)}` });
       this.stats[i] = s;
     });
@@ -235,6 +268,12 @@ class Stream {
     ops.sort((a, b) => ((RANK[a.type] != null ? RANK[a.type] : 4) - (RANK[b.type] != null ? RANK[b.type] : 4)) || a._i - b._i);
     for (const op of ops) { delete op._i; this.push(op); }
     for (const [k, e] of cur) if (!HIDDEN.has(e.zone)) this.publicEver.add(e.name);
+    // The person knows their own face-down cards: a private line as one goes face down.
+    const fdSeen = this.fdSeen || (this.fdSeen = new Set());
+    for (const [k, e] of cur) if (e.fd && e.seat === this.human && !HIDDEN.has(e.zone) && !fdSeen.has(k + '|' + e.fd)) {
+      fdSeen.add(k + '|' + e.fd);
+      this.push({ type: 'facedown', private: true, seat: this.human, card: { key: k, name: e.fd }, how: e.fdHow, weight: 0, text: e.fdHow === 'foretell' ? `Foretold (face down in your exile): ${e.fd}` : `Your face-down ${e.zone === 'stack' ? 'spell' : 'creature'} is ${e.fd} (${e.fdHow})` });
+    }
     this.handOp();
   }
   /** The person's hand, by name, whenever it changes: a private op (absolute — the table may just show it). */
@@ -249,7 +288,13 @@ class Stream {
   dropSeat(i) { for (const [k, e] of [...this.model]) if (e.seat === i) this.model.delete(k); }
   /** Battlefield changes to a card that stayed there: tapped, counters, attachment, face. */
   after(k, p, c, ops, taps, deferTaps, mark) {
-    if (p.name !== c.name) { ops.push(mark({ type: 'transform', seat: c.seat, card: this.ref(c, k, true), name: c.name, text: `${this.whose(c.seat)[0].toUpperCase() + this.whose(c.seat).slice(1)} ${p.name} becomes ${c.name}` }, k)); p.name = c.name; }
+    if (p.name !== c.name || !!p.fd !== !!c.fd) {
+      const W = this.whose(c.seat)[0].toUpperCase() + this.whose(c.seat).slice(1);
+      const up = p.fd && !c.fd, down = !p.fd && c.fd;
+      ops.push(mark({ type: 'transform', seat: c.seat, card: this.ref(c, k, true), name: c.name, ...(up ? { faceUp: true } : down ? { faceDown: true } : {}),
+        text: up ? `${W} face-down creature is turned face up: ${c.name}` : down ? `${W} ${p.name} is turned face down` : `${W} ${p.name} becomes ${c.name}` }, k));
+      p.name = c.name; p.fd = c.fd; p.fdHow = c.fdHow;
+    }
     if (p.counters !== c.counters) {
       const cs = c.counters ? Object.fromEntries(JSON.parse(c.counters)) : {};
       const desc = Object.keys(cs).length ? Object.entries(cs).map(([kind, n]) => `${n} ${kind} counter${n === 1 ? '' : 's'}`).join(', ') : 'no counters';
@@ -257,9 +302,9 @@ class Stream {
       p.counters = c.counters;
     }
     if (p.attachedTo !== c.attachedTo) {
-      const host = c.attachedTo ? this.model.get(c.attachedTo) : null;
-      ops.push(mark({ type: 'attach', seat: c.seat, card: this.ref(c, k, true), to: host ? this.ref(host, c.attachedTo, true) : c.attachedTo ? { key: c.attachedTo } : null,
-        text: host ? `${c.name} is attached to ${host.seat === c.seat ? '' : this.whose(host.seat) + ' '}${host.name}` : `${c.name} is no longer attached` }, k));
+      const host = c.attachedTo ? this.model.get(c.attachedTo) : null, pl = /^player:(\d+)$/.exec(c.attachedTo || '');
+      ops.push(mark({ type: 'attach', seat: c.seat, card: this.ref(c, k, true), to: host ? this.ref(host, c.attachedTo, true) : pl ? { key: c.attachedTo, player: +pl[1] } : c.attachedTo ? { key: c.attachedTo } : null,
+        text: host ? `${c.name} is attached to ${host.seat === c.seat ? '' : this.whose(host.seat) + ' '}${host.name}` : pl ? `${c.name} enchants ${+pl[1] === this.human ? 'you' : this.who(+pl[1])}` : `${c.name} is no longer attached` }, k));
       p.attachedTo = c.attachedTo;
     }
     if (p.pt !== c.pt && c.pt) {

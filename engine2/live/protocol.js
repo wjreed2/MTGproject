@@ -78,6 +78,10 @@
  *   draw        { count, hidden: true }                     seat draws `count` cards
  *   drawn       { from, cards: CardRef[], private: true }   …which, for the person, are these
  *   hand        { cards: CardRef[], private: true }         the person's whole hand, after any change to it
+ *   facedown    { card: { key, name }, how, private: true }  what one of the person's face-down cards (morph, manifest, a
+ *               foretold card in exile) really is. Everyone else only ever sees "face-down creature" / "foretold card":
+ *               a CardRef of a face-down card carries faceDown: true, how, and `real` (the adapter's own, to find the
+ *               physical card; never said, shown or sent to a client), and narration never names it.
  *   hidden      { from, to, count, hidden: true }           cards moved between hand and library unseen (put back, shuffled in)
  *   shuffle     { }                                         seat's library is shuffled (during the game; a mulligan's too)
  *   move        { card: CardRef, from: Zone, to: Zone, fromSeat, toSeat, tapped? }   a card changes zone (and maybe seat)
@@ -92,14 +96,19 @@
  *   pt          { card: CardRef, power, toughness }         a creature's current power / toughness (weight 0 when it first appears)
  *   damage      { card: CardRef, damage, delta }            damage marked on a creature now (0 at cleanup)
  *   status      { card: CardRef, status: string[] }         absolute: what the rules say of a permanent beyond its counters
- *                                                            ('goaded', 'exerted', "doesn't untap", 'no abilities'); [] when none
- *   attach      { card: CardRef, to: CardRef|null }         an Aura / Equipment is now attached to `to`
- *   transform   { card: CardRef, name }                     the card now shows this face / copies this card
+ *                                                            ('goaded', 'exerted', "doesn't untap", 'no abilities', 'ring-bearer',
+ *                                                            'damage prevented' — a fog this turn); [] when none
+ *   attach      { card: CardRef, to: CardRef|{ key: 'player:s', player: s }|null }   an Aura / Equipment is now attached to
+ *               `to` (a curse: the player it enchants)
+ *   transform   { card: CardRef, name, faceUp?, faceDown? }  the card now shows this face / copies this card; faceUp: a
+ *               face-down permanent was turned face up (faceDown: the other way)
  *   control     { card: CardRef, fromSeat, toSeat, tapped, counters }   a permanent changes controller (stays on the battlefield; its state as it arrives)
  *   life        { life, delta }
  *   poison      { poison }                                  absolute
  *   player_counters { counters: {kind: n} }                 absolute: energy, experience, rad, … (poison has its own op)
- *   designations { monarch, blessing }                    absolute: whether `seat` is the monarch / has the city's blessing
+ *   designations { monarch, blessing, initiative, ring, dayNight }   absolute: whether `seat` is the monarch, has the city's
+ *               blessing, has the initiative; how far the Ring has tempted them (0–4); dayNight ('day'|'night'|null, on the
+ *               person's seat only: it is the table's)
  *   cmd_damage  { fromSeat, total }                          commander damage `seat` has taken from `fromSeat`'s commander
  *   attack      { attackers: [{ card: CardRef, defender: seat, target: { kind: 'player'|'planeswalker', seat, key, name }, power, toughness, keywords }], update? }
  *               seat = the attacking player; `update: true` re-sends the list (a creature put onto the battlefield attacking)
@@ -202,7 +211,7 @@
 
 const WEIGHT = { game_start: 0, turn: 3, say: 1, draw: 1, hidden: 1, move: 2, cast: 4, token: 2, tap: 1, counters: 1, attach: 1, transform: 2,
   control: 3, life: 1, poison: 1, cmd_damage: 1, attack: 4, blocks: 3, eliminated: 5, game_over: 5,
-  step: 0.2, shuffle: 1, trigger: 1, ability: 1, resolve: 0.5, combat_damage: 2, pt: 0.5, damage: 0.5, status: 0.6, player_counters: 1, designations: 1, drawn: 0, hand: 0, refused: 0 };
+  step: 0.2, shuffle: 1, trigger: 1, ability: 1, resolve: 0.5, combat_damage: 2, pt: 0.5, damage: 0.5, status: 0.6, player_counters: 1, designations: 1, drawn: 0, hand: 0, facedown: 0, refused: 0 };
 const HIDDEN = new Set(['hand', 'library']);
 const PUBLIC_ZONES = ['battlefield', 'graveyard', 'exile', 'command', 'stack', 'phased'];
 

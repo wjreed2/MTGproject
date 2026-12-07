@@ -85,12 +85,17 @@ The engine runs the turn: untap, upkeep (triggers), draw. In each main phase it 
 - a `label`, the `cost` and the `speed`;
 - the X range and kicker, when the spell has them;
 - `counters: true` on a counterspell;
-- `face: 'back' | 'front'` on a modal double-faced card's plays, so a table can show the face.
+- `face: 'back' | 'front'` on a modal double-faced card's plays, so a table can show the face;
+- `faceDown: true` on a way that puts the card face down (morph, foretell), `faceUp: true` on turning one up.
 
 One card can have several entries: a modal double-faced card's spell and its land side, both lands of a pathway, a
 spell and its evoke, a spell with a "free if …" alternative whose condition holds (`mode: 'free'`), a modal
-commander's front and back from the command zone (`command_back`, commander tax on both). The table offers the choice
-from this list; nothing else decides what a card can do.
+commander's front and back from the command zone (`command_back`, commander tax on both), a morph / megamorph /
+disguise card face down for {3} (`facedown`, sorcery speed), foretelling it for {2} on their own turn
+(`foretell_exile`, a special action) and casting a foretold card on a later turn (`foretell`), prowl (`prowl`). Turning
+a face-down permanent face up is an `activate` with `ability: 'faceup'` at instant speed (a special action, no stack);
+unearth, encore, eternalize and embalm are `activate` actions from the graveyard at sorcery speed. The table offers the
+choice from this list; nothing else decides what a card can do.
 
 **Intents** (shapes in `protocol.js`):
 
@@ -146,7 +151,15 @@ An intent that is not legal now is **refused**: a private `refused` op carrying 
   - the order of their own triggers that trigger together, when they differ (`orderTriggers`, `what: 'order'`);
   - which legendary permanent to keep under the legend rule (`chooseLegend`, `what: 'legend'`);
   - whether their commander goes to the command zone instead of the graveyard, exile, hand or library
-    (`what: 'commander_zone'`).
+    (`what: 'commander_zone'`);
+  - the colour (`chooseColor`) or creature type (`chooseCreatureType`, the types of their deck first) a permanent
+    names as it enters: a `modes` prompt with one word per option;
+  - which player their curse enchants (`choosePlayerForAura`, `purpose: 'enchant_player'`: each opponent or themselves);
+  - their Ring-bearer (`chooseRingBearer`, `what: 'ring_bearer'`), the card to manifest (`chooseManifest`), the
+    face-down creature to turn up (`chooseFlip`); a card with madness as they discard it (`mayCast`, as before);
+  - their own loop with no end (`confirmLoop`, `what: 'loop'`): repeat it until every opponent is out (the default),
+    or keep resolving the triggers one at a time (then it is not asked again for that loop).
+  A "choose a card from your hand" with a filter (behold) offers only the matching cards (`chooseDiscard`'s `only`).
 - **Prompt kinds.** `choose`, `yesno`, `x`, `number`, `modes`, `mulligan`, `pay` and `discard_or_life`, each with `what` and `purpose` saying why it is asked. A target prompt says in words what the target is for ("choose a target to destroy"); engine op names never reach the person.
 - **Prompts from AI effects.** These go to the person too: a sacrifice, a discard, a tax (Rhystic Study), "discard or lose life".
 
@@ -217,14 +230,21 @@ Every state change is an op, in the order the rules make them. Each op has a pla
   - The declare-attackers `step` op comes before the person is asked to declare attackers.
   - `combat_damage` gives, per attacker, the damage to each blocker (and whether it dies) and any trample through, or the damage to a player or a planeswalker. A fight's op comes first, then the `damage` op of each creature; a planeswalker's op comes before its `counters` (loyalty) op.
 - **Creatures.** `pt` gives a creature's current power and toughness (on entering, and on every change). `damage` gives its marked damage.
-- **Status.** `status` gives, absolutely, what the rules say of a permanent beyond its counters: `goaded`, `exerted`, `doesn't untap`, `no abilities` (an empty list when none).
+- **Status.** `status` gives, absolutely, what the rules say of a permanent beyond its counters: `goaded`, `exerted`, `doesn't untap`, `no abilities`, `ring-bearer`, `damage prevented` (a fog this turn; an empty list when none).
+- **Face down.** A face-down permanent or spell (morph, manifest, cloak) is published as "face-down creature", a
+  foretold card in exile as "foretold card"; its ref carries `faceDown`, `how` and `real` (the adapter's own, to find
+  the physical card: never said or shown), and narration never names it while it is hidden. A private `facedown` op
+  tells the person what theirs is. Turned face up, a `transform` op with `faceUp: true`.
+- **Curses.** An Aura that enchants a player is `attach`ed to `{ key: 'player:N', player: N }`.
+- **Loops.** An AI's loop or combo that goes infinite is said plainly at weight 5 before the game ends ("infinite loop —
+  … The loop is repeated until every opponent is out of the game.").
 - **Players.** Every player value is absolute:
   - `life`;
   - `poison`;
   - `player_counters` (energy, experience, …);
-  - `designations` (monarch, city's blessing);
+  - `designations` (monarch, city's blessing, initiative, the Ring's level; day or night on the person's seat);
   - `cmd_damage`.
-- **Private ops.** These are for the person only: `drawn` and `hand` (their own cards) and `refused`.
+- **Private ops.** These are for the person only: `drawn`, `hand` and `facedown` (their own cards) and `refused`.
 
 **Stream behaviour:**
 
@@ -287,8 +307,10 @@ Each is inert on a batch table:
   - Miracle and madness casts asked (`mayCast`).
   - `chooseLifeX`.
   - `exerted` is set beside `frozen` (and cleared with it) so the stream can say "exerted".
-  - The legend rule asks `chooseLegend` when the pilot has it (else the first one stays, as before).
-- **`table.js`.** The actions cap; `orderTriggers` before the queue is put on the stack, when the pilot has it.
+  - The legend rule asks `chooseLegend` when the pilot has it (else the first one stays, as before). Since the sim's
+    one-pass state-based checks, it is asked inside that pass; the batch keeps the first one, as before.
+- **`table.js`.** The actions cap; `orderTriggers` before the queue is put on the stack, when the pilot has it;
+  `confirmLoop` before a trigger loop is shortcut, when the pilot has it (declined: not asked again for that loop).
 - **`filter.js`.** `kicked`.
 - **`cards.js`.** Echo and cumulative upkeep asked (`chooseMayPay`), and paid from the person's plan.
 

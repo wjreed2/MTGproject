@@ -63,7 +63,10 @@ class FakeRoom {
     const seat = this.seatOf(ws), hands = {};
     for (const s of Object.keys(this.hands)) hands[s] = Object.assign({ seat: +s, count: this.hands[s].length }, +s === seat ? { cards: this.hands[s].map(c => ({ id: c.id, face: c.face })) } : {});
     for (const id of Object.keys(this.libs)) if (this.objects[id]) this.objects[id].count = this.libs[id].length;
-    return { objects: JSON.parse(JSON.stringify(this.objects)), players: JSON.parse(JSON.stringify(this.players)), hands, turn: Object.assign({}, this.turn), settings: { seatCount: 4, tableShape: 'long' }, log: [] };
+    // (as the tabletop projects it: a face-down card's face goes to nobody)
+    const objects = JSON.parse(JSON.stringify(this.objects));
+    for (const o of Object.values(objects)) if (o.kind === 'card' && o.faceUp === false) o.face = null;
+    return { objects, players: JSON.parse(JSON.stringify(this.players)), hands, turn: Object.assign({}, this.turn), settings: { seatCount: 4, tableShape: 'long' }, log: [] };
   }
   to(ws, m) { if (ws.readyState === 1) setImmediate(() => ws.onmessage && ws.onmessage({ data: JSON.stringify(m) })); }
   pt(m) { for (const ws of this.sockets) this.to(ws, { t: 'playtest', m }); }
@@ -145,9 +148,10 @@ class FakeRoom {
         const h = this.hands[seat], i = h.findIndex(c => c.id === m.cardId);
         if (i < 0) break;
         const [c] = h.splice(i, 1);
-        this.objects[c.id] = { id: c.id, kind: 'card', owner: seat, faceUp: true, face: c.face, tapped: false, x: m.x, z: m.z, rot: m.rot || 0, order: 1 };
+        this.objects[c.id] = { id: c.id, kind: 'card', owner: seat, faceUp: m.faceUp !== false, face: c.face, tapped: false, x: m.x, z: m.z, rot: m.rot || 0, order: 1 };
         break;
       }
+      case 'card.flip': for (const id of m.ids) { const o = this.objects[id]; if (o && o.kind === 'card') o.faceUp = m.faceUp == null ? !o.faceUp : !!m.faceUp; } break;
       case 'card.tap': for (const id of m.ids) if (this.objects[id]) this.objects[id].tapped = !!m.tapped; break;
       case 'tracker.adjust': { const t = this.objects[m.id]; if (t) t.values[m.index] += m.delta; break; }
       case 'counter.add': {
@@ -184,7 +188,7 @@ function fakeWs(room) {
 async function pod(opts = {}) {
   const room = new FakeRoom(), WS = fakeWs(room);
   const h = 1, { tabOf, engOf } = seatMap(h);        // engine seat e at table seat (1 - e) mod 4: the person (e1) at table seat 0
-  const deck = n => [face('Lightning Bolt', 'Instant', 'Lightning Bolt deals 3 damage to any target.'), face('Mountain', 'Basic Land — Mountain', '({T}: Add {R}.)'), face('Goblin Guide', 'Creature — Goblin Scout', 'Haste'), ...[...Array(20)].map((_, i) => face('Filler ' + n + '-' + i, 'Sorcery', ''))];
+  const deck = n => [face('Lightning Bolt', 'Instant', 'Lightning Bolt deals 3 damage to any target.'), face('Mountain', 'Basic Land — Mountain', '({T}: Add {R}.)'), face('Goblin Guide', 'Creature — Goblin Scout', 'Haste'), face('Hooded Hydra', 'Creature — Snake Hydra', 'Morph {3}{G}{G}'), face('Saw It Coming', 'Instant', 'Counter target spell.\nForetell {1}{U}'), face('Curse of Opulence', 'Enchantment — Aura Curse', 'Enchant player'), ...[...Array(20)].map((_, i) => face('Filler ' + n + '-' + i, 'Sorcery', ''))];
   const bots = new Map(), cmd = {};
   for (const e of [0, 2, 3]) {
     const t = tabOf(e);
@@ -283,6 +287,41 @@ setInterval(() => {}, 1000);
     check('…a counters op leaves the status labels alone', on() === 'Goaded=1,No abilities=1,p1p1=1', on());
     await A.emit({ type: 'status', seat: 0, card: { key: '0:6', name: 'Mountain' }, status: [], text: 'x', weight: 1 });
     check('…and status [] takes them off, leaving the counters', on() === 'p1p1=1', on());
+  }
+  // face down: morph cast from an AI's hand, turned face up; a foretold card; a curse by its player; designations
+  {
+    n = room.intents.length;
+    await A.emit({ type: 'cast', seat: 0, card: { key: '0:40', name: 'face-down creature', faceDown: true, real: 'Hooded Hydra', how: 'morph' }, cards: [{ key: '0:40', name: 'face-down creature', faceDown: true, real: 'Hooded Hydra', how: 'morph' }], from: 'hand', to: 'stack', fromSeat: 0, toSeat: 0, targets: [], text: 'Bot 0: cast a card face down (morph) for 3', weight: 4 });
+    const fdId = A.ids.get('0:40'), fdObj = room.objects[fdId];
+    const play = room.intents.slice(n).find(i => i.t === 'hand.play');
+    check('face down: the card the engine means is found in that AI\'s hand and played face down (hand.play faceUp: false)', !!fdObj && fdObj.face.name === 'Hooded Hydra' && fdObj.faceUp === false && play && play.faceUp === false, { play, fd: fdObj && { up: fdObj.faceUp } });
+    await sleep(40);
+    const seenBy = [...bots.values()].filter(b => b !== b0).concat([person]).map(b => b.view && b.view.objects[fdId] ? b.view.objects[fdId].face : 'missing');
+    check('…what the other AI sockets and the person receive of it: a card with no face', seenBy.every(f => f === null), seenBy);
+    check('…and nothing said at the table names it', !says(room).some(x => /Hooded Hydra/.test(x.text)), says(room).slice(-2));
+    await A.emit({ type: 'move', seat: 0, card: { key: '0:40', name: 'face-down creature', faceDown: true, real: 'Hooded Hydra', how: 'morph' }, cards: [{ key: '0:40', name: 'face-down creature', faceDown: true, real: 'Hooded Hydra', how: 'morph' }], from: 'stack', to: 'battlefield', fromSeat: 0, toSeat: 0, text: 'face-down creature resolves', weight: 2 });
+    check('…resolving, it stays face down on the battlefield', room.objects[fdId] && room.objects[fdId].faceUp === false);
+    await A.emit({ type: 'transform', seat: 0, card: { key: '0:40', name: 'Hooded Hydra' }, name: 'Hooded Hydra', faceUp: true, text: "Bot 0's face-down creature is turned face up: Hooded Hydra", weight: 1 });
+    check('…turned face up (a transform op with faceUp): the card is flipped where it lies', room.objects[fdId] && room.objects[fdId].faceUp === true);
+    // a foretold card: face down beside the others (not into the exile pile, where its face would show); cast later, face up
+    await A.emit({ type: 'move', seat: 0, card: { key: '0:41', name: 'foretold card', faceDown: true, real: 'Saw It Coming', how: 'foretell' }, cards: [{ key: '0:41', name: 'foretold card', faceDown: true, real: 'Saw It Coming', how: 'foretell' }], from: 'hand', to: 'exile', fromSeat: 0, toSeat: 0, text: 'Bot 0 exiles foretold card from their hand', weight: 2 });
+    const fId = A.ids.get('0:41');
+    check('foretold: the card is laid face down on the table, not put in the exile pile', !!fId && room.objects[fId] && room.objects[fId].faceUp === false && room.objects[fId].face.name === 'Saw It Coming', fId && room.objects[fId]);
+    await A.emit({ type: 'cast', seat: 0, card: { key: '0:41', name: 'Saw It Coming' }, cards: [{ key: '0:41', name: 'Saw It Coming' }], from: 'exile', to: 'stack', fromSeat: 0, toSeat: 0, targets: [], text: 'Bot 0 casts Saw It Coming from their exile', weight: 4 });
+    check('…cast from exile later: onto the stack, face up', room.objects[fId] && room.objects[fId].faceUp === true);
+    // a curse beside the life counter of the player it enchants
+    await A.emit({ type: 'move', seat: 0, card: { key: '0:42', name: 'Curse of Opulence' }, cards: [{ key: '0:42', name: 'Curse of Opulence' }], from: 'hand', to: 'battlefield', fromSeat: 0, toSeat: 0, text: 'Bot 0 puts Curse of Opulence onto the battlefield', weight: 2 });
+    await A.emit({ type: 'attach', seat: 0, card: { key: '0:42', name: 'Curse of Opulence' }, to: { key: 'player:2', player: 2 }, text: 'Curse of Opulence enchants Bot 2', weight: 1 });
+    const cu = room.objects[A.ids.get('0:42')], trk = room.objects['trk-life-' + P.tabOf(2)];
+    check('a curse: moved beside the life counter of the player it enchants', !!cu && !!trk && Math.hypot(cu.x - trk.x, cu.z - trk.z) < 0.2, cu && trk && { cu: [cu.x, cu.z], trk: [trk.x, trk.z] });
+    await A.emit({ type: 'designations', seat: 2, monarch: false, blessing: false, initiative: true, ring: 2, dayNight: 'night', text: 'Bot 2: the initiative', weight: 1 });
+    await sleep(30);
+    const sh = room.shows.slice().reverse().find(x => x.players && x.players[String(P.tabOf(2))]);
+    check('designations: the initiative and the Ring\'s level go to the table\'s show for that seat; day/night for the table', !!sh && sh.players[String(P.tabOf(2))].initiative === true && sh.players[String(P.tabOf(2))].ring === 2 && sh.dayNight === 'night', sh);
+    // a fog's shield and the Ring-bearer as labels on the card
+    await A.emit({ type: 'status', seat: 0, card: { key: '0:40', name: 'Hooded Hydra' }, status: ['ring-bearer', 'damage prevented'], text: 'x', weight: 1 });
+    const lab = Object.values(room.objects).filter(o => o.kind === 'counter' && o.on === fdId).map(o => o.label).sort().join(',');
+    check('status: the Ring-bearer and a fog\'s "damage prevented" are labels on the card', lab === 'Damage prevented,Ring-bearer', lab);
   }
   await sleep(400);
   check('no echo: the adapter\'s own moves come back as nothing from the person', sent.length === 0, sent);

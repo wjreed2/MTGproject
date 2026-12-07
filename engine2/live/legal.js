@@ -108,6 +108,12 @@ function castCandidates(g) {
     for (const a of o.def.alternative || []) if (ALT_LISTED.includes(a.name) && a.name !== 'flashback') add(o, a.name);
     // "If you control a commander, you may cast this spell without paying its mana cost" (Deflecting Swat, Deadly Rollick)
     if ((o.def.alternative || []).some(a => a.name === 'free_condition' && (!a.cost || /^\{0\}$/.test(a.cost)) && freeConditionMet(g, o, a))) add(o, 'free');
+    // Morph / megamorph / disguise: face down for {3}, a nameless 2/2 (turned face up later for its cost).
+    if (g.morphInfo && g.morphInfo(o.def)) add(o, 'facedown', { faceDown: true });
+    // Foretell: exiled face down for {2} during your turn (a special action), cast on a later turn for the foretell cost.
+    if ((o.def.alternative || []).some(a => a.name === 'foretell')) add(o, 'foretell_exile');
+    // Prowl: once a creature sharing a type with it dealt combat damage to a player this turn.
+    if (g.prowlCost && quietly(g, () => g.prowlCost(o))) add(o, 'prowl');
   }
   for (const o of g.you.command) if (o.isCommander || o === g.commander) {
     add(o, 'command');
@@ -122,6 +128,7 @@ function castCandidates(g) {
     if (back && back.keywords.has('aftermath')) add(o, 'back', { exileAfter: true });
   }
   for (const o of g.you.exile) {
+    if (o.foretold) { add(o, 'foretell'); continue; }
     if (o.def.isLand) continue;
     if (o.playableUntil >= g.turnSeq) add(o, 'exile');
     if (o.onAdventure) add(o, 'hand');
@@ -133,7 +140,7 @@ function castCandidates(g) {
 
 /** The name of one face ("Sink into Stupor", not "Sink into Stupor // Soporific Springs"). */
 const faceName = d => String((d && d.name) || '').split(' // ')[0];
-const MODE_WORD = { flashback: 'flashback', evoke: 'evoke', dash: 'dash', blitz: 'blitz', spectacle: 'spectacle', suspend: 'suspend', overload: 'overload', free: 'without paying its mana cost', exile: 'from exile' };
+const MODE_WORD = { facedown: 'face down', foretell: 'foretold', prowl: 'prowl', madness: 'madness', flashback: 'flashback', evoke: 'evoke', dash: 'dash', blitz: 'blitz', spectacle: 'spectacle', suspend: 'suspend', overload: 'overload', free: 'without paying its mana cost', exile: 'from exile' };
 /**
  * g.castable for one way of casting, live modes included: 'command_back' is the back face of a modal double-faced
  * commander cast from the command zone (the sim casts it as 'back'; the commander tax is added here and counted when
@@ -201,18 +208,26 @@ function legalActions(g, opts) {
   }
   // Spells.
   for (const c of castCandidates(g)) {
-    const inst = instantSpell(g, c.def);
+    // Face down it is a 2/2 creature spell (sorcery speed); foretelling is a special action any time you have priority on your turn.
+    const special = c.mode === 'foretell_exile', fd = c.mode === 'facedown';
+    const inst = special ? T.active === g : fd ? false : instantSpell(g, c.def);
     if (!inst && !sorcery) continue;
     const info = quietly(g, () => { try { return castInfo(g, c.obj, c.mode); } catch (_) { return null; } });
     if (!info) continue;
-    if (noTargetReason(g, c.def, c.obj)) continue;
-    const xMax = c.def && c.def.cost && c.def.cost.x ? info.x : 0;
-    const kick = kickerCost(c.def);
+    if (!special && !fd && noTargetReason(g, c.def, c.obj)) continue;
+    const xMax = !special && !fd && c.def && c.def.cost && c.def.cost.x ? info.x : 0;
+    const kick = special || fd ? null : kickerCost(c.def);
     const name = faceName(c.def || c.obj.def);
-    const modeTxt = c.mode === 'hand' || c.mode === 'back' ? (c.obj.zone !== 'hand' ? ' from your ' + c.obj.zone : '') : c.mode === 'command' || c.mode === 'command_back' ? ' from the command zone' : c.mode === 'exile' ? ' from exile' : ' (' + (MODE_WORD[c.mode] || c.mode) + ')';
+    const modeTxt = c.mode === 'hand' || c.mode === 'back' ? (c.obj.zone !== 'hand' ? ' from your ' + c.obj.zone : '') : c.mode === 'command' || c.mode === 'command_back' ? ' from the command zone' : c.mode === 'exile' ? ' from exile'
+      : fd ? ` face down (${info.morph || 'morph'})` : ' (' + (MODE_WORD[c.mode] || c.mode) + ')';
     const base = cloneCost(info.cost); if (xMax && c.def.cost.x) base.generic -= xMax * c.def.cost.x;
-    out.push({ id: 'cast:' + keyOf(c.obj) + ':' + c.mode, type: 'cast', card: card(c.obj), mode: c.mode, face: c.mode === 'back' || c.mode === 'command_back' ? 'back' : 'front', label: `Cast ${name}${modeTxt}`, cost: costText(base) + (xMax ? ' + {X}' : ''), speed: inst ? 'instant' : 'sorcery',
-      x: xMax ? { min: 1, max: xMax } : undefined, kicker: kick ? costText(kick) : undefined, counters: c.def && countersSpell(c.def) ? true : undefined, _: { obj: c.obj, mode: c.mode, info, mark: c.mark, exileAfter: c.exileAfter } });
+    out.push({ id: 'cast:' + keyOf(c.obj) + ':' + c.mode, type: 'cast', card: card(c.obj), mode: c.mode, face: c.mode === 'back' || c.mode === 'command_back' ? 'back' : 'front', label: special ? `Foretell ${name} (exile it face down)` : `Cast ${name}${modeTxt}`, cost: costText(base) + (xMax ? ' + {X}' : ''), speed: inst ? 'instant' : 'sorcery',
+      x: xMax ? { min: 1, max: xMax } : undefined, kicker: kick ? costText(kick) : undefined, counters: !special && !fd && c.def && countersSpell(c.def) ? true : undefined, faceDown: fd || special ? true : undefined, _: { obj: c.obj, mode: c.mode, info, mark: c.mark, exileAfter: c.exileAfter } });
+  }
+  // Turning a face-down permanent face up: a special action, any time they have priority.
+  for (const f of quietly(g, () => (g.faceUpOptions ? g.faceUpOptions() : []))) {
+    const real = f.obj.faceDown.def;
+    out.push({ id: 'act:' + keyOf(f.obj) + '#faceup', type: 'activate', card: { key: keyOf(f.obj), name: real.name, zone: 'battlefield' }, ability: 'faceup', label: `Turn ${faceName(real)} face up (${f.kind})`, cost: costText(f.cost), speed: 'instant', faceUp: true, _: { kind: 'faceup', obj: f.obj, opt: f } });
   }
   // Activated abilities of permanents.
   for (const obj of g.bf.slice()) {
@@ -307,7 +322,7 @@ function whyNotCast(g, obj, mode) {
   const T = g.table, def = (mode === 'back' || mode === 'command_back') && obj.def.backDef ? obj.def.backDef : obj.def;
   const name = def.name;
   if (def.isLand) return `${name} is a land: play it instead`;
-  const zoneOk = { hand: ['hand', 'graveyard', 'exile', 'library'], back: ['hand', 'graveyard', 'exile'], command: ['command'], command_back: ['command'], flashback: ['graveyard'], exile: ['exile'], free: ['graveyard', 'library', 'exile', 'hand'] }[mode] || ['hand'];
+  const zoneOk = { hand: ['hand', 'graveyard', 'exile', 'library'], back: ['hand', 'graveyard', 'exile'], command: ['command'], command_back: ['command'], flashback: ['graveyard'], exile: ['exile'], foretell: ['exile'], free: ['graveyard', 'library', 'exile', 'hand'] }[mode] || ['hand'];
   if (!zoneOk.includes(obj.zone)) return `${name} is in your ${obj.zone}, not somewhere you can cast it from${mode !== 'hand' ? ' that way' : ''}`;
   if (!instantSpell(g, def) && !sorceryTiming(g)) {
     if (T.active !== g) return `${name} is a sorcery-speed spell: only in your own main phase`;

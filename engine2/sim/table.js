@@ -355,6 +355,12 @@ class Table {
       for (let l = 1; l < laps; l++) if (!(tail[l * p].opp < tail[(l - 1) * p].opp) || tail[l * p].me < tail[(l - 1) * p].me) { falling = false; break; }
       if (!falling) continue;
       const names = [...new Set(tail.slice(0, p).map(x => x.k))].map(k => { const id = +k.split(':')[1]; const o = g.bf.find(b => b.id === id); return o ? o.def.name : '?'; });
+      // Live play: the person's own loop is theirs to shortcut (or to keep resolving one trigger at a time).
+      if (g.pilot.confirmLoop) {
+        const lk = names.join('|');
+        if (this._loopDeclined === lk) return false;
+        if (!g.pilot.confirmLoop(g, names)) { this._loopDeclined = lk; return false; }
+      }
       this.note(`[${this.games.indexOf(g) + 1}] loop: ${names.join(' and ')} trigger each other with no end — repeated until each opponent is out`);
       g.comboKill = { name: names.join(' + '), by: 'loop' };
       for (const p2 of g.livingOpps()) g.loseLifeOpp(p2, Math.max(0, p2.life));

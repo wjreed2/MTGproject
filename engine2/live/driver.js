@@ -393,7 +393,7 @@ function makeDriver(c, port, hs) {
       if (a.exileAfter) info.exileAfter = true;
       // A counterspell is aimed at a spell on the stack as it is cast.
       let aim = null;
-      if (L.countersSpell(def)) {
+      if (a.mode !== 'facedown' && a.mode !== 'foretell_exile' && L.countersSpell(def)) {
         const spells = D.T.stack.filter(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack');
         if (!spells.length) { D.refuse(`${def.name}: there is no spell on the stack to counter`, ev); return null; }
         aim = D.chooseStack(spells, ev.targets, `${def.name}: counter which spell?`);
@@ -453,6 +453,13 @@ function makeDriver(c, port, hs) {
         case 'cycle': run = () => g.cycle(obj, a.cost, a.plan); break;
         case 'graveyard': run = () => g.activateFromGraveyard(obj, a.rec, a.info); break;
         case 'gykw': run = () => g.useGraveyardKeyword(a.opt); break;
+        case 'faceup': {
+          // turned face up (a special action: no stack); paid the way the person named, else the plan that keeps the hand castable
+          const plan = D.planFrom(g, ev, a.opt.cost, null);
+          if (!plan) { D.refuse(`${a.opt.obj.faceDown ? a.opt.obj.faceDown.def.name : obj.def.name}: turning it face up needs ${L.costText(a.opt.cost)}`, ev); return null; }
+          run = () => g.payFaceUp(Object.assign({}, a.opt, { plan }));
+          break;
+        }
         default: return null;
       }
       return { act: { obj, info: { liveAct: run }, run } };
@@ -1019,6 +1026,12 @@ function makeDriver(c, port, hs) {
     yesno(spec) {
       return D.ask({ kind: 'yesno', what: spec.what, card: spec.card ? D.ref(spec.card) : null, amount: spec.amount, private: !!spec.private, default: { yes: !!spec.dflt }, text: spec.text, yesWord: spec.yesWord, noWord: spec.noWord },
         a => (a && typeof a.yes === 'boolean' ? a.yes : a && typeof a.pay === 'boolean' ? a.pay : !!spec.dflt));
+    },
+    /** One of a few words (a colour, a creature type): the strip's list of options. Returns the index picked. */
+    pickOne(spec) {
+      const opts = spec.options.map(String);
+      return D.ask({ kind: 'modes', what: spec.what || 'word', card: spec.card ? D.ref(spec.card) : null, min: 1, max: 1, options: opts.map((text, index) => ({ index, text })), default: { modes: [spec.dflt] }, text: spec.text },
+        a => { const i = Number([].concat((a && a.modes) || [])[0]); return Number.isInteger(i) && i >= 0 && i < opts.length ? i : spec.dflt; });
     },
     askNumber(spec) {
       return D.ask({ kind: spec.what === 'x' ? 'x' : 'number', what: spec.what, card: spec.card ? D.ref(spec.card) : null, min: spec.min, max: spec.max, default: { value: spec.dflt }, text: spec.text },

@@ -51,8 +51,9 @@ const { loadDeck } = require('../engine2/sim/run');
 // ── the engine's public state, read independently of the stream ─────────────
 function engineSeat(T, s) {
   const g = T.games[s], counters = o => { const c = {}; for (const k of Object.keys(o.counters || {}).sort()) if (o.counters[k]) c[k] = o.counters[k]; return c; };
-  const card = (o, bf) => ({ key: keyOf(o), name: o.def.name, tapped: bf ? !!o.tapped : false, counters: bf ? counters(o) : {},
-    attachedTo: bf ? (o.attachedTo ? keyOf(o.attachedTo) : o.pacifies && o.pacifies.zone === 'battlefield' ? keyOf(o.pacifies) : null) : null });
+  // (a foretold card lies face down in exile: public as "foretold card"; a curse is attached to the player it enchants)
+  const card = (o, bf) => ({ key: keyOf(o), name: o.zone === 'exile' && o.foretold ? 'foretold card' : o.def.name, tapped: bf ? !!o.tapped : false, counters: bf ? counters(o) : {},
+    attachedTo: bf ? (o.attachedTo ? keyOf(o.attachedTo) : o.pacifies && o.pacifies.zone === 'battlefield' ? keyOf(o.pacifies) : o.enchantsPlayer && o.enchantsPlayer.seat != null && !o.enchantsPlayer.eliminated ? 'player:' + o.enchantsPlayer.seat : null) : null });
   const zones = {};
   for (const z of ['battlefield', 'graveyard', 'exile', 'command']) zones[z] = g.you[z].filter(o => !(o.stolen && z === 'exile' && o.stolen.held)).map(o => card(o, z === 'battlefield'));
   zones.stack = T.stack.filter(it => it.kind === 'spell' && !it.copy && it.g === g && it.obj.zone === 'stack').map(it => card(it.obj, false));
@@ -98,13 +99,16 @@ function checkedGame(human, opponents, seed, humanSeat, make, cfg, adapterOpts) 
   const names = () => {
     const hidden = new Set(), mine = new Set();
     for (const g of T.games) {               // eliminated seats too: what was public stays public
-      for (const z of ['battlefield', 'graveyard', 'exile', 'command']) for (const o of g.you[z]) publicEver.add(o.def.name);
+      for (const z of ['battlefield', 'graveyard', 'exile', 'command']) for (const o of g.you[z]) if (!(z === 'exile' && o.foretold)) publicEver.add(o.def.name);
     }
     for (const it of T.stack) if (it.obj && it.obj.def) publicEver.add(it.obj.def.name);
     for (const g of T.games) {
       if (g.eliminated) continue;
       for (const z of ['hand', 'library']) for (const o of g.you[z]) if (!BASICS.has(o.def.name)) (g.isHuman ? mine : hidden).add(o.def.name);
+      // face down (morph, manifest) or foretold: hidden as surely as a card in hand
+      for (const o of g.you.battlefield.concat(g.you.exile)) { const real = o.faceDown ? o.faceDown.def.name : o.zone === 'exile' && o.foretold ? o.def.name : null; if (real && !BASICS.has(real)) (g.isHuman ? mine : hidden).add(real); }
     }
+    for (const it of T.stack) if (it.obj && it.obj.faceDown) (it.g.isHuman ? mine : hidden).add(it.obj.faceDown.def.name);
     return { hidden, mine };
   };
   // Names the reader may see are cut out of the text first (longest first: "Bonehoard Dracosaur" is not "Bonehoard").
@@ -116,11 +120,13 @@ function checkedGame(human, opponents, seed, humanSeat, make, cfg, adapterOpts) 
       // An ability activated from a hidden zone (ninjutsu, cycling, channel) is announced: its source is public from then on.
       if ((op.type === 'ability' || op.type === 'trigger') && op.card && op.card.name) publicEver.add(op.card.name);
       if ((op.type === 'move' || op.type === 'cast') && op.to && !['hand', 'library', 'gone'].includes(op.to)) for (const c of op.cards || [op.card]) if (c.name) publicEver.add(c.name);
+      // (a face-down card's `real` is the adapter's own, to find the physical card; it is never said or shown — the rest of the op is checked)
+      const seen = JSON.stringify(op, (k, v) => (k === 'real' ? undefined : v));
       if (op.private) {
         if (op.seat !== humanSeat) note(`seed ${seed} private op for seat ${op.seat}: ${op.text}`);
-        for (const n of leaks(JSON.stringify(op), minus(hidden, mine), mine)) note(`seed ${seed} private op ${op.seq} names an AI's hidden card "${n}": ${op.text}`);
+        for (const n of leaks(seen, minus(hidden, mine), mine)) note(`seed ${seed} private op ${op.seq} names an AI's hidden card "${n}": ${op.text}`);
       } else {
-        for (const n of leaks(JSON.stringify(op), new Set([...hidden, ...mine]))) note(`seed ${seed} op ${op.seq} names hidden card "${n}": ${op.text}`);
+        for (const n of leaks(seen, new Set([...hidden, ...mine]))) note(`seed ${seed} op ${op.seq} names hidden card "${n}": ${op.text}`);
       }
       if (op.type === 'turn') passEotTurn = null;
       if (op.type === 'turn' || op.type === 'game_over') {
@@ -160,7 +166,10 @@ function checkedGame(human, opponents, seed, humanSeat, make, cfg, adapterOpts) 
   }));
   let result = null;
   // A card that passes through a public zone between two checkpoints (discarded, then returned to hand) was seen by everyone.
-  const seeMoves = t => { for (const g of t.games) { const mv = g.move; g.move = function (o) { const was = o && o.zone; const r = mv.apply(this, arguments); if (o && o.def && (SEEN_ZONES.has(was) || SEEN_ZONES.has(o.zone))) publicEver.add(o.def.name); return r; }; } };
+  // (a card foretold goes to exile face down: not seen)
+  const seeMoves = t => { for (const g of t.games) { const mv = g.move, cast = g.cast; let foretelling = null;
+    g.cast = function (o, info) { foretelling = info && info.mode === 'foretell_exile' ? o : null; try { return cast.apply(this, arguments); } finally { foretelling = null; } };
+    g.move = function (o) { const was = o && o.zone; const r = mv.apply(this, arguments); if (o && o.def && o !== foretelling && !(o.zone === 'exile' && o.foretold) && (SEEN_ZONES.has(was) || SEEN_ZONES.has(o.zone))) publicEver.add(o.def.name); return r; }; } };
   try { result = playDirect(Object.assign({ human, opponents, seed, humanSeat, maxTurns: 30, onTable: (t, d) => { T = t; D = d; seeMoves(t); } }, cfg || {}), A); }
   catch (e) { problems.unshift(`seed ${seed} threw: ${e.stack.split('\n').slice(0, 5).join(' | ')}`); }
   return { result, problems, A, T, D, turns, prompts: promptsSeen, opsSeen };
@@ -806,6 +815,134 @@ for (const toCommand of [true, false]) {
   playDirect({ human: fixtures[0], opponents: [fixtures[1], fixtures[2], fixtures[0]], seed: 41, humanSeat: 0, maxTurns: 1 }, M);
   const kept = M.ops.find(op => op.type === 'say' && op.seat === 0 && /^You keep/.test(op.text));
   check('mulligans: asked each time; two mulligans keep 6 (the first is free) with the bottom card chosen by the person', mull === 3 && bottom && bottom.min === 1 && bottom.options.length === 7 && kept && /keep 6 cards \(2 mulligans\)/.test(kept.text), { mull, bottom: bottom && bottom.options.length, kept: kept && kept.text, says: M.ops.filter(op => op.type === "say" && /keep/.test(op.text)).map(op => op.seat + op.text) });
+}
+
+// 3r. the newer rules for the person's seat: face down (morph) and face up, foretell, a colour and a creature type
+// chosen as a permanent enters, a curse's player, the Ring-bearer, madness, eternalize, a fog in the priority strip and
+// its status, the person's own infinite loop.
+{
+  const hidden = made({ name: 'Test Hidden', types: ['creature'], cost: '{4}{G}{G}', pt: [5, 5], keywords: [{ name: 'Morph', param: '{1}{G}' }], text: 'Morph {1}{G}' });
+  let legal1 = null, legal2 = null, legal3 = null;
+  const { T, A } = scenario(deckOf([hidden], 'Forest'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Forest', 'Forest', 'Forest', 'Forest', 'Forest'], hand: ['Test Hidden'] }, 1: {} },
+    { turn(ctx) {
+        if (ctx.kind !== 'turn' || ctx.phase !== 'main1') return null;
+        if (ctx.round === 1 && !legal1) { legal1 = ctx.legal; const a = ctx.legal.find(x => x.mode === 'facedown'); return a ? { type: 'cast', id: a.id } : null; }
+        if (ctx.round === 1 && !legal2) { legal2 = ctx.legal; return null; }
+        if (ctx.round === 2 && !legal3) { legal3 = ctx.legal; const a = ctx.legal.find(x => x.ability === 'faceup'); return a ? { type: 'activate', id: a.id } : null; }
+        return null;
+      } }, { maxTurns: 3 });
+  const fd = (legal1 || []).find(x => x.mode === 'facedown');
+  check('morph: "Cast X face down (morph)" for {3} is a legal action beside the ordinary cast', !!fd && fd.label === 'Cast Test Hidden face down (morph)' && fd.cost === '{3}' && fd.speed === 'sorcery', (legal1 || []).map(x => x.label + '|' + x.cost));
+  const pub = A.ops.filter(op => !op.private), priv = A.ops.filter(op => op.private);
+  const castOp = pub.find(op => op.type === 'cast' && op.card && op.card.faceDown);
+  check('…cast face down, the table is told "face-down creature" only; the real name is in no public line, only in the ref\'s adapter-only `real`',
+    !!castOp && castOp.card.name === 'face-down creature' && castOp.card.real === 'Test Hidden' && !pub.some(op => op.seq < (pub.find(o => /face up/.test(o.text || '')) || { seq: 1e9 }).seq && JSON.stringify(op, (k, v) => (k === 'real' ? undefined : v)).includes('Test Hidden')), castOp);
+  check('…the person is told privately what their face-down creature is', priv.some(op => op.type === 'facedown' && op.card.name === 'Test Hidden' && /Test Hidden \(morph\)/.test(op.text)), priv.filter(op => op.type === 'facedown'));
+  const up = (legal3 || []).find(x => x.ability === 'faceup');
+  check('…turning it face up is a legal action at instant speed with its morph cost, named for the person', !!up && up.label === 'Turn Test Hidden face up (morph)' && up.cost === '{1}{G}' && up.speed === 'instant', (legal3 || []).map(x => x.label + '|' + x.cost));
+  const tr = pub.find(op => op.type === 'transform' && op.faceUp);
+  const obj = T.games[0].you.battlefield.find(o => o.def.name === 'Test Hidden');
+  check('…turned face up: a transform op with faceUp, and the engine has the real 5/5', !!tr && tr.name === 'Test Hidden' && obj && !obj.faceDown && T.games[0].chars(obj).power === 5, { tr, refused: refusals(A) });
+}
+{
+  const omen = made({ name: 'Test Omen', types: ['instant'], cost: '{2}{U}{U}', abilities: [{ kind: 'static', effects: [{ op: 'draw', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }], text: 'Draw two cards.' }], text: 'Draw two cards.\nForetell {U}' });
+  omen.ir.faces[0].costs.alternative = [{ name: 'foretell', cost: '{U}', text: 'Foretell {U}' }];
+  let legal1 = null, legal2 = null;
+  const { T, A } = scenario(deckOf([omen], 'Island'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Island', 'Island', 'Island'], hand: ['Test Omen'] }, 1: {} },
+    { turn(ctx) {
+        if (ctx.kind !== 'turn' || ctx.phase !== 'main1') return null;
+        if (ctx.round === 1 && !legal1) { legal1 = ctx.legal; const a = ctx.legal.find(x => x.mode === 'foretell_exile'); return a ? { type: 'cast', id: a.id } : null; }
+        if (ctx.round === 2 && !legal2) { legal2 = ctx.legal; const a = ctx.legal.find(x => x.mode === 'foretell'); return a ? { type: 'cast', id: a.id } : null; }
+        return null;
+      } }, { maxTurns: 3 });
+  const fe = (legal1 || []).find(x => x.mode === 'foretell_exile'), fc = (legal2 || []).find(x => x.mode === 'foretell');
+  check('foretell: "Foretell X (exile it face down)" for {2} is a way to play the card in hand', !!fe && fe.label === 'Foretell Test Omen (exile it face down)' && fe.cost === '{2}', (legal1 || []).map(x => x.label + '|' + x.cost));
+  const ex = A.ops.find(op => op.type === 'move' && op.to === 'exile' && op.from === 'hand');
+  check('…the table sees a "foretold card" go to exile, never its name', !!ex && ex.card.name === 'foretold card' && ex.card.faceDown, ex);
+  check('…on a later turn "Cast X (foretold)" for its foretell cost, from exile', !!fc && fc.cost === '{U}' && fc.label === 'Cast Test Omen (foretold)' && at(T, 0, 'Test Omen') === 'graveyard', { fc, refused: refusals(A) });
+}
+{
+  const banner = made({ name: 'Test Banner', types: ['artifact'], cost: '{1}', text: 'As this artifact enters, choose a color.' });
+  const totem = made({ name: 'Test Totem', types: ['artifact'], cost: '{1}', text: 'As this artifact enters, choose a creature type.' });
+  const curse = made({ name: 'Test Curse', types: ['enchantment'], sub: ['Aura', 'Curse'], cost: '{1}', keywords: [{ name: 'Enchant', param: 'player' }], text: 'Enchant player\nEnchanted player can\'t gain life.' });
+  const asks = [];
+  const bear = made({ name: 'Test Bear', types: ['creature'], sub: ['Bear'], cost: '{1}{G}', pt: [2, 2] });
+  const { T, A } = scenario(deckOf([banner, totem, curse, bear, Object.assign({}, bear), Object.assign({}, bear)], 'Forest'), [deckOf([], 'Island'), deckOf([], 'Island'), deckOf([], 'Island')],
+    { 0: { battlefield: ['Forest', 'Forest', 'Forest', 'Forest'], hand: ['Test Banner', 'Test Totem', 'Test Curse'] }, 1: {}, 2: {}, 3: {} },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1) return null;
+        for (const n of ['Test Banner', 'Test Totem', 'Test Curse']) if (!A[n]) { A[n] = 1; return { type: 'cast', card: { name: n } }; }
+        return null;
+      },
+      ask(p) {
+        if (p.kind === 'modes' && /choose a colou?r/.test(p.text)) { asks.push(p); return { modes: [p.options.findIndex(o => o.text === 'red')] }; }
+        if (p.kind === 'modes' && /creature type/.test(p.text)) { asks.push(p); return { modes: [p.options.findIndex(o => o.text === 'Bear')] }; }
+        if (p.kind === 'choose' && p.purpose === 'enchant_player') { asks.push(p); return { choose: ['player:2'] }; }
+        return null;
+      } }, { maxTurns: 1 });
+  const g = T.games[0], b = g.bf.find(o => o.def.name === 'Test Banner'), t = g.bf.find(o => o.def.name === 'Test Totem'), c = g.bf.find(o => o.def.name === 'Test Curse');
+  check('"as this enters, choose a color": the person picks from the five colours (the strip\'s list)', asks.some(p => p.options.length === 5) && b && b.chosenColor === 'R', { asks: asks.map(p => p.text), chosen: b && b.chosenColor });
+  check('"…choose a creature type": the types of their deck first; the pick is kept', asks.some(p => /creature type/.test(p.text) && p.options[0].text === 'Bear') && t && t.chosenType === 'bear', { opts: (asks.find(p => /creature type/.test(p.text)) || {}).options, chosen: t && t.chosenType });
+  const att = A.ops.find(op => op.type === 'attach' && op.card.name === 'Test Curse');
+  check('a curse: the person picks which player it enchants (each opponent, or themselves); the table is told it is attached to that player', c && c.enchantsPlayer === T.games[2] && !!att && att.to && att.to.player === 2 && /enchants /.test(att.text),
+    { opts: (asks.find(p => p.purpose === 'enchant_player') || {}).options, att, refused: refusals(A) });
+}
+{
+  const tempt = made({ name: 'Test Tempt', types: ['sorcery'], cost: '{1}', abilities: [{ kind: 'static', effects: [{ op: 'ring_tempts', text: 'The Ring tempts you.' }], text: 'The Ring tempts you.' }], text: 'The Ring tempts you.' });
+  let ask = null;
+  const { T, A } = scenario(deckOf([tempt, CARDS.bear, CARDS.brute], 'Mountain'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Test Bear', 'Test Brute'], hand: ['Test Tempt'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.phase === 'main1' && ctx.round === 1 && !A.t) { A.t = 1; return { type: 'cast', card: { name: 'Test Tempt' } }; } return null; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'ring_bearer') { ask = p; return { choose: [p.options.find(o => o.name === 'Test Bear').key] }; } return null; } }, { maxTurns: 1 });
+  const g = T.games[0];
+  check('the Ring tempts you: the person chooses the Ring-bearer', !!ask && g.ringBearer && g.ringBearer.def.name === 'Test Bear', { ask: ask && ask.options.map(o => o.name), rb: g.ringBearer && g.ringBearer.def.name });
+  check('…the Ring-bearer is shown (a status) and the seat is "tempted by the Ring"', A.ops.some(op => op.type === 'status' && op.card.name === 'Test Bear' && op.status.includes('ring-bearer')) && A.ops.some(op => op.type === 'designations' && op.seat === 0 && op.ring === 1),
+    A.ops.filter(op => op.type === 'status' || op.type === 'designations').map(op => op.text));
+}
+{
+  const mad = made({ name: 'Test Madcap', types: ['creature'], cost: '{3}{R}{R}', pt: [4, 4], text: 'Madness {R}' });
+  mad.ir.faces[0].costs.alternative = [{ name: 'madness', cost: '{R}', text: 'Madness {R}' }];
+  const loot = made({ name: 'Test Rummage', types: ['sorcery'], cost: '{R}', abilities: [{ kind: 'static', effects: [{ op: 'discard', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Discard a card.' }], text: 'Discard a card.' }], text: 'Discard a card.' });
+  let asked = null;
+  const { T } = scenario(deckOf([mad, loot], 'Mountain'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Mountain'], hand: ['Test Rummage', 'Test Madcap'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.phase === 'main1' && ctx.round === 1 && !A.r) { A.r = 1; return { type: 'cast', card: { name: 'Test Rummage' } }; } return null; },
+      ask(p) { if (p.kind === 'yesno' && /madness/.test(p.text)) { asked = p; return { yes: true }; } return null; } }, { maxTurns: 1 });
+  check('madness: discarded, the person is asked whether to cast it for its madness cost; yes casts it', !!asked && at(T, 0, 'Test Madcap') === 'battlefield', { asked: asked && asked.text, at: at(T, 0, 'Test Madcap') });
+}
+{
+  const mummy = made({ name: 'Test Mummy', types: ['creature'], sub: ['Human'], cost: '{1}{B}', pt: [2, 2], keywords: [{ name: 'Eternalize', param: '{2}{B}' }], text: 'Eternalize {2}{B}' });
+  let legal = null;
+  const { T } = scenario(deckOf([mummy], 'Swamp' in {} ? 'Swamp' : 'Island'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Island', 'Island', 'Island'], hand: [] }, 1: {}, after: T => { const g = T.games[0], o = g.you.library.find(x => x.def.name === 'Test Mummy'); g._remove(o); o.zone = 'graveyard'; g.you.graveyard.push(o); g.planPay = (c) => Object.getPrototypeOf(Object.getPrototypeOf(g)).planPay.call(g, Object.assign({}, c, { pips: c.pips.map(() => 'U') })); } },
+    { turn(ctx) { if (ctx.kind === 'turn' && ctx.phase === 'main1' && ctx.round === 1 && !legal) { legal = ctx.legal; const a = ctx.legal.find(x => x.ability === 'eternalize'); return a ? { type: 'activate', id: a.id } : null; } return null; } }, { maxTurns: 1 });
+  const tok = T.games[0].bf.find(o => o.isToken && /Test Mummy/.test(o.def.name));
+  check('eternalize from the graveyard is a legal action at sorcery speed; taken, a 4/4 black Zombie token copy', (legal || []).some(x => x.label === 'Eternalize Test Mummy' && x.speed === 'sorcery') && !!tok && T.games[0].chars(tok).power === 4, (legal || []).map(x => x.label));
+}
+{
+  const fog = made({ name: 'Test Fog', types: ['instant'], cost: '{G}', abilities: [{ kind: 'static', effects: [{ op: 'prevent_damage', text: 'Prevent all combat damage that would be dealt this turn.' }], text: 'Prevent all combat damage that would be dealt this turn.' }], text: 'Prevent all combat damage that would be dealt this turn.' });
+  let offered = null;
+  const { T, A } = scenario(deckOf([fog], 'Forest'), deckOf([CARDS.ogre], 'Island'),
+    { 0: { battlefield: ['Forest'], hand: ['Test Fog'] }, 1: { battlefield: ['Test Ogre'] } },
+    { ask(p) {
+        if (p.kind === 'priority' && p.active === 1 && (p.step === 'attackers' || p.step === 'blockers') && !offered) { offered = p; const a = (p.legal || []).find(x => x.card.name === 'Test Fog'); return a ? { type: 'cast', id: a.id } : null; }
+        return null; } }, { maxTurns: 2 });
+  const turn2 = A.ops.findIndex(op => op.type === 'turn' && op.round === 2), early = A.ops.slice(0, turn2 < 0 ? A.ops.length : turn2);
+  check('a fog is offered in the priority strip once attackers are declared, and cast there prevents the combat damage', !!offered && !early.some(op => op.type === 'life' && op.seat === 0) && early.some(op => op.type === 'say' && /combat damage is prevented/.test(op.text)) && at(T, 0, 'Test Fog') === 'graveyard', { offered: offered && offered.legal.map(x => x.label), life: T.games[0].you.life });
+  check('…the creatures it shields show it (status "damage prevented") for the turn', A.ops.some(op => op.type === 'status' && op.card.name === 'Test Ogre' && op.status.includes('damage prevented')), A.ops.filter(op => op.type === 'status').map(op => op.text));
+}
+{
+  // The person's own loop: asked before it is shortcut; "one at a time" keeps the game going.
+  const H = require('../engine2/live/human');
+  const D0 = { yesno: s => { D0.asked = s; return false; } };
+  const P = H.makeHumanPilot(D0);
+  check('their own infinite loop: the person is asked (shortcut it, or keep resolving one at a time) — no silent end', P.confirmLoop({}, ['Test Bond', 'Test Blood']) === false && /Infinite loop: your Test Bond and Test Blood/.test(D0.asked.text) && D0.asked.dflt === true, D0.asked);
+  const { Stream } = require('../engine2/live/stream');
+  const S = new Stream({ games: [{ name: 'Krenko, Mob Boss' }, { name: 'Sythis' }] }, { emit() {} }, { human: 1 });
+  const said = S.finishSay({ seat: 0, raw: 'loop: Sanguine Bond and Exquisite Blood trigger each other with no end — repeated until each opponent is out' }, new Set());
+  check('an AI\'s infinite loop is said plainly and loudly before the game ends', /^Krenko: infinite loop — Sanguine Bond and Exquisite Blood trigger each other with no end\. The loop is repeated until every opponent is out of the game\.$/.test(said.text) && said.weight === 5, said);
 }
 
 // ── 4. priority settings ─────────────────────────────────────────────────────
