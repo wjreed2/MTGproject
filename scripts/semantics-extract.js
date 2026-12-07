@@ -98,14 +98,16 @@ async function selectDeckUnionCards(db, decksDir) {
   const found = new Map();
   for (const chunk of core.groupItems(list, 500)) {
     const [rows] = await db.query(
-      `SELECT oracle_id, name FROM scryfall_oracle_cards WHERE name IN (${chunk.map(() => '?').join(',')})`, chunk);
+      `SELECT oracle_id, name, (layout IN ('art_series','token','double_faced_token','emblem','vanguard','scheme','planar')) AS junk FROM scryfall_oracle_cards WHERE name IN (${chunk.map(() => '?').join(',')})
+        ORDER BY junk DESC`, chunk);
+    // Art-series and token rows can share a real card's name: the real card (sorted last) wins.
     for (const r of rows) found.set(r.name, r.oracle_id);
   }
   // Deck sources use front-face names for DFCs ("Malakir Rebirth" vs "… // Malakir Mire")
   const unresolved = list.filter(n => !found.has(n));
   for (const n of unresolved) {
     const [rows] = await db.query(
-      `SELECT oracle_id, name FROM scryfall_oracle_cards WHERE name LIKE ? LIMIT 1`, [`${n} // %`]);
+      `SELECT oracle_id, name FROM scryfall_oracle_cards WHERE name LIKE ? ORDER BY (layout IN ('art_series','token','double_faced_token','emblem','vanguard','scheme','planar')) ASC LIMIT 1`, [`${n} // %`]);   // never a "Card // Card" art-series row
     if (rows.length) found.set(n, rows[0].oracle_id);
   }
   const missing = list.filter(n => !found.has(n));

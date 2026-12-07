@@ -14,13 +14,14 @@ const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planesw
 const KEYWORDS_MODELLED = new Set(['decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'toxic',
   'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
   'crew', 'persist', 'undying', 'delve', 'affinity', 'convoke', 'ascend', 'storm',
-  'evolve', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
-  'aftermath', 'improvise', 'retrace', 'jump-start', 'rebound', 'myriad', 'devour', 'boast', 'hideaway', 'changeling', 'soulbond', 'desertwalk', 'start your engines!', 'max speed', 'cascade', 'mutate']);
+  'evolve', 'eternalize', 'embalm', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
+  'aftermath', 'improvise', 'retrace', 'jump-start', 'rebound', 'myriad', 'devour', 'boast', 'hideaway', 'changeling', 'soulbond', 'desertwalk', 'start your engines!', 'max speed', 'cascade', 'mutate',
+  'morph', 'megamorph', 'disguise', 'manifest', 'cloak', 'manifest dread']);
 const KEYWORDS_MOOT = new Set(['trample', 'menace', 'reach', 'first strike', 'deathtouch', 'hexproof', 'shroud', 'ward',
   'protection', 'fear', 'intimidate', 'skulk', 'shadow', 'horsemanship', 'flanking', 'unblockable', 'goad',
   'islandwalk', 'mountainwalk', 'swampwalk', 'forestwalk', 'plainswalk', 'landwalk', 'regenerate', 'enchant',
   'scry', 'surveil', 'treasure', 'food', 'clue', 'mill', 'fight', 'kicker', 'multikicker', 'overload', 'foretell',
-  'banding', 'bushido', 'rampage', 'provoke', 'partner', 'eminence', 'changeling', 'devoid', 'manifest', 'investigate',
+  'banding', 'bushido', 'rampage', 'provoke', 'partner', "doctor's companion", 'prowl', 'behold', 'blight', 'eminence', 'changeling', 'devoid', 'manifest', 'investigate',
   'explore', 'proliferate', 'transform', 'daybound', 'nightbound', 'landfall', 'magecraft', 'raid', 'morbid',
   'threshold', 'delirium', 'metalcraft', 'constellation', 'heroic', 'battalion', 'pack tactics', 'exert', 'mentor',
   'max speed', 'start your engines!', 'choose a background', 'friends forever', 'lieutenant', 'revolt', 'ferocious',
@@ -362,7 +363,15 @@ function tokenDef(spec) {
     colors: spec.colors || [], keywords: new Map(TOKEN_KEYWORDS.filter(k => text.includes(k)).map(k => [k, null])),
     abilities: [], restrictions: [], additional: [], alternative: [], otherFaces: [], ...tl,
   };
-  const tokAbs = spec.abilities_text ? tokenAbilities(spec.abilities_text) : [];
+  let tokAbs = spec.abilities_text ? tokenAbilities(spec.abilities_text) : [];
+  // One triggered or activated ability in the granted-ability grammar ("Whenever you cast a noncreature spell,
+  // this token deals 1 damage to each opponent."): compiled from its text.
+  if (!tokAbs && spec.abilities_text && !/\n/.test(spec.abilities_text.trim())) {
+    const kwFree = String(spec.abilities_text).replace(/\([^)]*\)/g, '').trim();
+    const cg = require('./rules').compileGranted(kwFree);
+    if (cg && cg.trigger) tokAbs = [{ kind: 'triggered', trigger: Object.assign({}, cg.trigger, cg.holder ? {} : { subject: { or_self: true } }), effects: cg.effects, text: kwFree }];
+    else if (cg && cg.cost) tokAbs = [{ kind: 'activated', cost: cg.cost, effects: cg.effects, text: kwFree }];
+  }
   if (tokAbs && tokAbs.length) def.abilities = tokAbs;
   { const tx = /\btoxic (\d+)\b/i.exec(spec.abilities_text || ''); if (tx) def.keywords.set('toxic', tx[1]); }
   { const sm = /^\*\/\*$/.test(String(spec.pt || '').trim()) && /power and toughness are each equal to (the number of [^."]+)/i.exec(spec.abilities_text || ''); if (sm) { def.starPT = sm[1]; def.hasPT = true; } }

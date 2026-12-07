@@ -11,6 +11,95 @@ const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
 const plainScope = s => !s || Object.keys(s).every(k => k === 'controller' || s[k] == null || s[k] === false || (k === 'text' && /^(a |any )?sources? you control$/i.test(s[k])));
 const { parseCost, parseProduced } = require('./mana');
 
+// ── Granted abilities the IR left as text ("Enchanted creature has 'Whenever this creature…'") ──
+// A small, closed grammar: a trigger or cost the kernel has an event for, and effects made of the
+// clauses below. Anything else returns null and stays a logged skip.
+const NUMW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
+const numOf = w => (NUMW[w] != null ? NUMW[w] : /^\d+$/.test(w) ? +w : null);
+const SELF = { who: 'you', object: { or_self: true } };
+const PREDEF_TOKENS = {
+  treasure: '{T}, Sacrifice this token: Add one mana of any color.',
+  food: '{2}, {T}, Sacrifice this token: You gain 3 life.',
+  clue: '{2}, Sacrifice this token: Draw a card.',
+};
+function compileEffect(c) {
+  let m;
+  c = c.trim().replace(/\.$/, '');
+  if ((m = /^(?:you )?draw (a|an|one|two|three|\d+) cards?$/.exec(c))) return { op: 'draw', n: { kind: 'fixed', value: numOf(m[1]) }, target: { who: 'you' }, text: c };
+  if ((m = /^(?:you )?create (a|an|one|two|three|\d+|that many) (tapped )?(treasure|food|clue) tokens?$/.exec(c))) {
+    const n = m[1] === 'that many' ? { kind: 'variable', formula: 'that many' } : { kind: 'fixed', value: numOf(m[1]) };
+    const name = m[3][0].toUpperCase() + m[3].slice(1);
+    return { op: 'create_token', n, target: { who: 'you' }, zone_to: 'battlefield', token: { name, types: 'Artifact', pt: null, colors: [], abilities_text: PREDEF_TOKENS[m[3]], predefined: true, tapped: !!m[2] }, text: c };
+  }
+  if ((m = /^put (a|an|one|two|three|\d+|that many) \+1\/\+1 counters? on (?:it|this creature|this permanent)$/.exec(c)))
+    return { op: 'put_counter', counter_kind: '+1/+1', n: m[1] === 'that many' ? { kind: 'variable', formula: 'that many' } : { kind: 'fixed', value: numOf(m[1]) }, target: SELF, text: c };
+  if ((m = /^(?:it|this creature) gets \+(\d+)\/\+(\d+) until end of turn$/.exec(c))) return { op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'eot', target: SELF, text: c };
+  if ((m = /^(?:it|this creature) gets \+x\/\+x until end of turn, where x is (.+)$/.exec(c))) return { op: 'pump', n: { kind: 'variable', formula: m[1] }, duration: 'eot', target: SELF, text: c };
+  if ((m = /^each opponent loses (\d+) life$/.exec(c))) return { op: 'lose_life', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' }, text: c };
+  if ((m = /^each opponent loses (\d+) life and you gain (\d+) life$/.exec(c)) && m[1] === m[2]) return { op: 'drain', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' }, text: c };
+  if ((m = /^(?:it|this creature) deals (\d+) damage to each opponent$/.exec(c))) return { op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' }, text: c };
+  if ((m = /^you gain (\d+) life$/.exec(c))) return { op: 'gain_life', n: { kind: 'fixed', value: +m[1] }, target: { who: 'you' }, text: c };
+  if (/^untap (?:it|this creature|this permanent)$/.test(c)) return { op: 'untap', target: SELF, text: c };
+  if (/^proliferate$/.test(c)) return { op: 'proliferate', text: c };
+  if ((m = /^(scry|surveil) (\d+)$/.exec(c))) return { op: m[1], n: { kind: 'fixed', value: +m[2] }, text: c };
+  if ((m = /^destroy target (permanent|creature|artifact|enchantment|nonland permanent)$/.exec(c)))
+    return { op: 'destroy', target: { who: 'any', object: { types: [m[1] === 'nonland permanent' ? 'permanent' : m[1]], nonland: m[1] === 'nonland permanent' || undefined }, n_targets: 1 }, text: c };
+  return null;
+}
+function compileEffects(body) {
+  const parts = body.trim().replace(/\.$/, '').split(/\.\s+|,? then |, and (?=untap|put|draw|create)| and (?=put|draw|create|untap)/);
+  const out = [];
+  for (const p of parts) { if (!p.trim()) continue; const x = compileEffect(p); if (!x) return null; out.push(x); }
+  return out.length ? out : null;
+}
+/** The ability text inside the quotation marks, or the whole text when the IR already stripped them. */
+function grantedText(t) {
+  t = String(t || '');
+  const q = /"([^"]+)"/.exec(t);
+  return lc(q ? q[1] : t).trim();
+}
+/** Compile a granted ability: { trigger, effects, check?, holder? } | { cost, effects } | null. */
+function compileGranted(raw) {
+  let t = grantedText(raw).replace(/\bthis token\b/g, 'this creature');
+  let once = false;
+  t = t.replace(/\s*this ability triggers only once each turn\.?$/, () => { once = true; return ''; }).trim();
+  let m = /^when(?:ever)? (?:this creature|this permanent|it) (attacks alone|attacks|dies|deals combat damage to a player(?: or planeswalker)?|deals damage to (?:a player|an opponent)|enters)\b,? (.+)$/.exec(t);
+  if (m) {
+    const effects = compileEffects(m[2]);
+    if (!effects) return null;
+    const event = /^attacks/.test(m[1]) ? 'attack' : m[1] === 'dies' ? 'dies' : /^deals/.test(m[1]) ? 'deal_combat_damage' : 'etb';
+    const check = m[1] === 'attacks alone' ? (g) => !!(g.combat && g.combat.attackers && g.combat.attackers.length === 1) : null;
+    return { trigger: { event, subject: { or_self: true }, controller_scope: 'you', once_each_turn: once }, effects, check };
+  }
+  // "Whenever you cast a noncreature / an instant or sorcery spell" (the Wizard tokens, granted magecraft-style triggers).
+  m = /^whenever you cast an? (noncreature|instant or sorcery|creature|artifact|enchantment) spell,? (.+)$/.exec(t);
+  if (m) {
+    const effects = compileEffects(m[2]);
+    if (!effects) return null;
+    const types = m[1] === 'instant or sorcery' ? ['instant', 'sorcery'] : [m[1]];
+    const fits = d => types.some(x => x.startsWith('non') ? !d.types.has(x.slice(3)) : d.types.has(x));
+    return { holder: true, trigger: { event: 'cast_spell', subject: { types }, controller_scope: 'you', once_each_turn: once }, effects, check: (g, ctx) => !!(ctx.evt && ctx.evt.obj && fits(ctx.evt.obj.def)) };
+  }
+  // Events about the player, not the creature: every creature that has the ability triggers.
+  m = /^whenever you (gain life|cast a spell that shares a creature type with this creature),? (.+)$/.exec(t);
+  if (m) {
+    const effects = compileEffects(m[2]);
+    if (!effects) return null;
+    if (m[1] === 'gain life') return { holder: true, trigger: { event: 'lifegain', controller_scope: 'you', once_each_turn: once }, effects };
+    const check = (g, ctx) => { const sp = ctx.evt && ctx.evt.obj, me = ctx.src; return !!(sp && me && sp !== me && (sp.def.subLc || []).some(x => (me.def.subLc || []).includes(x))); };
+    return { holder: true, trigger: { event: 'cast_spell', controller_scope: 'you', once_each_turn: once }, effects, check };
+  }
+  m = /^((?:\{[^}]+\}(?:, )?)+): (.+)$/.exec(t);
+  if (m) {
+    const syms = m[1].match(/\{[^}]+\}/g) || [];
+    if (syms.some(x => x === '{q}')) return null;
+    const effects = compileEffects(m[2]);
+    if (!effects) return null;
+    return { cost: { tap: syms.includes('{t}'), mana: syms.filter(x => x !== '{t}').join('').toUpperCase() || null }, effects };
+  }
+  return null;
+}
+
 /** Classify a replacement ability → { kind, … } | null. */
 function classifyReplacement(rec) {
   const a = rec.a, effs = a.effects || [], e = effs[0] || {};
@@ -20,7 +109,7 @@ function classifyReplacement(rec) {
   const formula = lc(e.n && e.n.formula);
   if (scope && scope.controller === 'opp') return { kind: 'moot' };           // changes only what opponents do
   // "As Morophon enters, choose a creature type": the deck's own tribe is assumed chosen (run.loadDeck chosenType).
-  if ((/as (this|~|it)[a-z ]* enters, choose a (creature type|colou?r)/.test(text) || /^as [a-z0-9 ,'-]+ enters(?: the battlefield)?, choose a (creature type|colou?r)\.?$/.test(lc(a.text).split('\n')[0].trim())) && effs.every(x => x.op === 'restriction')) return { kind: 'moot' };
+  if ((/as (this|~|it)[a-z ]* enters, choose a (creature type|colou?r)/.test(text) || /^as [a-z0-9 ,'-]+ enters(?: the battlefield)?, choose a (creature type|colou?r)\.?$/.test(lc(a.text).split('\n')[0].trim())) && effs.every(x => x.op === 'restriction' || (x.op === 'reveal' && /choose a colou?r/i.test(x.text || '')) || /chosen colou?r/i.test((x.keyword_param || '') + ' ' + (x.text || '')))) return { kind: 'moot' };
   if (ev === 'etb' && scope && (scope.types || []).map(lc).join() === 'land' && /lands you control enter untapped/.test(text)) return { kind: 'lands_untapped' };
   if (/^if you would proliferate, proliferate twice instead/.test(lc(a.text))) return { kind: 'proliferate_mult', k: 2 };
   // "You may have this enter as a copy of a creature you control."
@@ -32,6 +121,11 @@ function classifyReplacement(rec) {
     const veh = /except it'?s a vehicle artifact with crew (\d+) and it loses all other card types/.exec(text);
     return { kind: 'clone', filter, whose, vehicleCrew: veh ? +veh[1] : null, notLegendary: /isn'?t legendary|not legendary/.test(text) };
   }
+  // Fog Bank: "Prevent all combat damage that would be dealt to and dealt by this creature" — read in combat (table.js preventsCombat).
+  if (/^prevent all combat damage that would be dealt (to and dealt by|by) (this creature|~)\.?$/.test(lc(a.text).trim())) return { kind: 'combat_prevent' };
+  if (/^if you would gain life, you gain that much life plus (\d+|one|two) instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#gainLife
+  // Read where damage is dealt to a player (game.js preventedTo / damageOpp).
+  if (/^(if a source you control would deal damage to an opponent, prevent that damage and each opponent mills|if a source would deal damage to you or a permanent you control, prevent half that damage)/.test(lc(a.text))) return { kind: 'damage_prevent' };
   // Damage prevention only ever protects you or your creatures from opponents who do nothing.
   if (/^prevent all (combat )?damage that would be dealt to /.test(lc(a.text)) && !/dealt by/.test(lc(a.text))) return { kind: 'moot' };
   // "If you would create a Treasure, instead create those tokens plus an additional Treasure." — only for that kind of token.
@@ -80,10 +174,26 @@ function classifyStatic(rec, e) {
   const text = lc(e.text) + ' ' + lc(a.text);
   const f = (e.target && e.target.object) || a.applies_to || {};
   const types = (f.types || []).map(lc);
+  // Read where they apply: granted prowl (Game#prowlCost), doubled room abilities (effects venture),
+  // Ranar's free foretell (castable 'foretell_exile').
+  if (/\bspells you cast have prowl \{|room abilities of dungeons you own trigger an additional time|the first card you foretell each turn costs \{0\}/.test(text)) return { kind: 'read_elsewhere' };
   // "If an artifact or creature entering causes a triggered ability of a permanent you control to trigger, it triggers an additional time."
   if (e.op === 'grant_ability' || e.op === 'branch') {
     const ct = lc(e.condition && e.condition.text) + ' ' + text + ' ' + (e.sub || []).map(x => lc(x.text)).join(' ');
     if (/if a creature attacking causes a triggered ability of a permanent you control to trigger/.test(ct)) return { kind: 'attack_trigger_extra' };   // Isshin
+    // Veyran: "If you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger, …"
+    if (/if you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger/.test(ct)) return { kind: 'spell_trigger_extra' };
+    // "If a triggered ability of a Shaman or another Wizard you control / equipped creature / a creature you control with
+    // power 2 or less triggers, that ability triggers an additional time" (Harmonic Prodigy, Wizard's Staff, Delney).
+    { const sm = /if a triggered ability of (.+?) triggers, that ability triggers an additional time/.exec(lc(a.text) + ' ' + lc(e.text));
+      if (sm) {
+        const attached = /\b(equipped|enchanted) creature\b/.test(sm[1]);
+        const base = Object.assign({}, a.applies_to || (e.target && e.target.object) || {});
+        if (!attached && !base.types && !base.sub && !base.colors && !base.power_cmp) return null;
+        if (base.text && (base.types || base.sub || base.colors || base.power_cmp)) delete base.text;
+        delete base.all;
+        return { kind: 'src_trigger_extra', attached, filter: attached ? null : base, another: /\banother\b/.test(sm[1]) };
+      } }
     const tm = /if an? ([a-z ]+?) entering(?: the battlefield)?(?: under your control)? causes a triggered ability of a permanent you control to trigger/.exec(ct);
     if (tm && /additional time/.test(ct)) {
       const words = tm[1].split(/\s+or\s+(?:an? )?/).map(w => w.trim());
@@ -103,6 +213,8 @@ function classifyStatic(rec, e) {
     // "If a creature attacking causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time" (Isshin).
     if (/if a creature attacking causes a triggered ability of a permanent you control to trigger/.test(lc(e.condition && e.condition.text) + ' ' + text)) return { kind: 'attack_trigger_extra' };
     // "Each land is a Swamp in addition to its other land types."
+    // "Nontoken creatures you control are Forest lands in addition to their other types" (Ashaya).
+    if (/nontoken creatures you control are forest lands in addition/.test(text)) return { kind: 'creature_forests' };
     m = /each land is an? (plains|island|swamp|mountain|forest) in addition/.exec(text);
     if (m) return { kind: 'land_type', unit: { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' }[m[1]] };
     // "If an artifact or creature entering causes a triggered ability of a permanent you control to trigger, it triggers an additional time."
@@ -112,6 +224,19 @@ function classifyStatic(rec, e) {
       const words = m[1].split(/\s+or\s+(?:an? )?/).map(w => w.trim());
       if (words.every(w => ['artifact', 'creature', 'land', 'enchantment', 'permanent', 'planeswalker'].includes(w))) return { kind: 'trigger_extra', types: words };
       return null;
+    }
+    // A granted ability the IR left as text: compiled from the quoted words (compileGranted).
+    if (!(e.sub && e.sub.length) && !/\bsacrifice\b/.test(lc(e.text))) {
+      const cg = compileGranted(e.text || a.text);
+      if (cg) {
+        const before = lc(String(a.text || '').split('"')[0]);
+        const attached = /\b(enchanted|equipped) (creature|permanent|land|artifact)\b/.test(before) || /\b(enchanted|equipped) (creature|land|permanent|artifact)\b/.test(lc(f.text));
+        const filter = attached ? null : (Object.keys(f).length ? f : null);
+        if (attached || filter) {
+          if (cg.trigger) return { kind: 'grant_trigger', filter, attached, event: cg.trigger.event, holder: !!cg.holder, rec: { granted: true, idx: 'gt:' + grantedText(e.text || a.text).slice(0, 60), check: cg.check || undefined, a: { trigger: cg.trigger, effects: cg.effects, text: grantedText(e.text || a.text) } } };
+          if (cg.cost) return { kind: 'grant_activated', filter, attached, cost: cg.cost, effects: cg.effects, text: grantedText(e.text || a.text) };
+        }
+      }
     }
     // A granted trigger: 'has "Whenever this creature attacks, create a Treasure token."'
     {
@@ -170,4 +295,4 @@ function classifyStatic(rec, e) {
   return null;
 }
 
-module.exports = { classifyReplacement, classifyStatic };
+module.exports = { classifyReplacement, classifyStatic, compileGranted };

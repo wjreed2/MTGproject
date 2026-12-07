@@ -23,6 +23,10 @@ function interpretText(text) {
   });
   eat(/\battached to (a|an|that) (creature|permanent)\b/g, (g, o) => !!o.attachedTo);
   eat(/\b(milled|revealed) this way\b/g);
+  // Face-down permanents (morph, manifest, cloak): "that was turned face up this turn" (Kaust), "face-down", "face-up".
+  eat(/\b(?:that was |that were )?turned face up this turn\b/g, (g, o) => o.turnedUpKey === g.turnKey);
+  eat(/\bface[- ]down\b/g, (g, o) => !!o.faceDown);
+  eat(/\bface[- ]up\b/g, (g, o) => !o.faceDown);
   eat(/\b(?:a spell )?with cascade\b/g, (g, o) => o.def.keywords.has('cascade') || /(^|\n)cascade\b/i.test(o.def.text || ''));                                   // which cards: the caller narrows to ctx.milled / ctx.revealed
   eat(/\b(?:(?:if it |that )?has|with) mutate\b/g, (g, o) => o.def.keywords.has('mutate') || o.def.alternative.some(x => x.name === 'mutate') || !!(o.merged && o.merged.length));
   eat(/\byour first instant spell each turn\b/g, (g, o) => o.def.types.has('instant') && g._instKey === g.turnKey && g._instN === 1);   // Kalamax
@@ -57,6 +61,7 @@ function interpretText(text) {
   eat(/\bmulticolou?red\b/g, (g, o) => (o.def.colors || []).length > 1);
   for (const [w, c] of [['white', 'W'], ['blue', 'U'], ['black', 'B'], ['red', 'R'], ['green', 'G']]) eat(new RegExp('\\b' + w + '\\b', 'g'), (g, o) => (o.def.colors || []).includes(c));
   eat(/\bcommanders?\b/g, (g, o) => !!o.isCommander);
+  eat(/^\s*one or more\b(?=[a-z\s-]*\bcards?\s*$)/g, null);                     // "whenever one or more nonland cards are milled": each card's event
   eat(/\bwith (a|an|one or more) ([a-z0-9+\/-]+) counters? on (it|them)\b/g, null);
   { const cm = /\bwith (?:a|an|one or more) ([a-z0-9+\/-]+) counters? on (?:it|them)\b/.exec(key); if (cm) preds.push((g, o) => ((o.counters || {})[cm[1]] || 0) > 0); }
   eat(/\bwith counters on (it|them)\b/g, (g, o) => !!o.counters && Object.values(o.counters).some(v => v > 0));
@@ -70,12 +75,14 @@ function interpretText(text) {
   eat(/\b(shares?|sharing) (a|at least one) creature type with (it|that creature|your commander)\b/g, (g, o, src, ref) => {
     const r = /commander/.test(key) ? g.commander : (ref || src);
     return !!r && r.def.subLc.some(s => o.def.subLc.includes(s)); });
-  eat(/\bof the chosen type\b|\bchosen type\b/g, (g, o) => !!g.chosenType && o.def.subLc.includes(g.chosenType));
-  eat(/\bof the chosen colou?r\b|\bchosen colou?r\b/g, (g, o) => o.def.colors.some(c => g.identity.includes(c)));
+  eat(/\bof the chosen type\b|\bchosen type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !!t && o.def.subLc.includes(t); });
+  eat(/\bof the chosen colou?r\b|\bchosen colou?r\b/g, (g, o, src) => (src && src.chosenColor ? o.def.colors.includes(src.chosenColor) : o.def.colors.some(c => g.identity.includes(c))));
   const kw = /\bwith (flying|haste|trample|menace|reach|vigilance|defender|lifelink|deathtouch|first strike|double strike|flash|infect)\b/g;
   let m;
   while ((m = kw.exec(key))) { const k = m[1]; preds.push((g, o) => g.hadKw(o, k)); }
   rest = rest.replace(kw, ' ');
+  // "with mana value X or less" / "with mana value X": X of the spell or ability resolving (or the kicker X its source was cast with).
+  eat(/\b(?:each )?with mana value x( or less)?\b|\bmana value x( or less)?\b/g, (g, o, src) => { const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : null); if (x == null) return false; return /or less/.test(key) ? o.def.mv <= x : o.def.mv === x; });
   { // "with power or toughness 4 or greater", "with power 2 or less"
     const m = /\bwith (power or toughness|power|toughness) (\d+) or (greater|less)\b/.exec(rest);
     if (m) {
@@ -137,6 +144,7 @@ function matches(g, f, obj, src, ref, opts) {
       else if (t === 'token') ok = ok || !!obj.isToken;
       else if (t.startsWith('non')) { if (d.types.has(t.replace(/^non-?/, ''))) return false; ok = true; }
       else if (t === 'creature') ok = ok || (obj.zone === 'battlefield' ? g.isCreature(obj) : d.isCreature);
+      else if (t === 'land') ok = ok || d.isLand || (obj.zone === 'battlefield' && !!g.isLandObj && g.isLandObj(obj));
       else ok = ok || d.types.has(t);
     }
     if (!ok) return false;
@@ -337,10 +345,14 @@ function quantity(g, n, ctx, dflt) {
   cm = /^twice x$/.exec(f.trim());
   if (cm) return ctx && ctx.x != null ? 2 * ctx.x : null;
   if (/(that card'?s|its|the revealed card'?s|the exiled card'?s) mana value/.test(f) && ctx && ctx.last && ctx.last[0]) return ctx.last[0].def.mv;
+  // Mutate: "the number of times this creature has mutated".
+  if (/^(?:x is )?the number of times (?:this creature|it|~) has mutated$/.test(f.trim())) { const o = ctx && ctx.src; return o && o.merged ? o.merged.length : 0; }
+  // "the number of nonland cards milled this way" on a mill trigger: each card is its own event.
+  if (/^(?:x is )?the number of (non-?land )?cards milled this way$/.test(f.trim()) && ctx && ctx.evt && ctx.evt.event === 'mill' && ctx.evt.obj) return /non-?land/.test(f) && ctx.evt.obj.def.isLand ? 0 : 1;
   if (/^all( of them)?$/.test(f.trim())) return Infinity;
   if (src && /(\bits|'s|this creature'?s?|~'s) power\b/.test(f) && !/greatest|total|equipped|enchanted|sacrificed|target/.test(f)) return Math.max(0, g.chars(src).power);
   if (/number of creatures you control/.test(f)) return g.bf.filter(o => o.def.isCreature).length;
-  if (/number of lands you control/.test(f)) return g.bf.filter(o => o.def.isLand).length;
+  if (/number of lands you control/.test(f)) return g.landCount();
   if (/number of artifacts you control/.test(f)) return g.bf.filter(o => o.def.types.has('artifact')).length;
   if (/number of opponents/.test(f)) return g.opps.filter(o => !o.dead).length;
   if (src && /^(this creature'?s?|its|~'s) toughness$/.test(f.trim())) return Math.max(0, g.chars(src).toughness);
@@ -385,6 +397,9 @@ function quantity(g, n, ctx, dflt) {
     if (/^the power of target creature you control$/.test(ft)) return Math.max(0, ...g.bf.filter(o => g.isCreature(o)).map(o => g.chars(o).power));
     if (/^the life that player lost this turn$/.test(ft)) { const os = evt && evt.opp ? [evt.opp] : g.livingOpps(); return Math.max(0, ...os.map(o => (o.lostKey === g.turnKey ? o.lostTurn : 0))); }
     if (/^(?:for each |the number of )cards? you'?ve drawn this turn$/.test(ft)) return g.you.drawnThisTurn || 0;
+    // "life equal to that creature's toughness" (Righteous Valkyrie): the creature the trigger is about.
+    if ((q = /^(?:equal to )?that creature'?s (power|toughness)$/.exec(ft)) && evt && evt.obj) { const o = evt.obj, h = o.home || (o.oppOwned ? null : g); const ch = h && o.zone === 'battlefield' ? h.chars(o) : { power: o.def.basePower || 0, toughness: o.def.baseToughness || 0 }; return Math.max(0, ch[q[1]]); }
+    if (/^the number of cards put into (their|your) graveyard from anywhere this turn$/.test(ft)) { const h = /their/.test(ft) && g.thatOpp && g.thatOpp.game ? g.thatOpp.game : g; return h.gyInKey === h.turnKey ? h.gyInTurn || 0 : 0; }
     if (/^for each poison counter (its controller has|your opponents have|that player has)$/.test(ft)) return g.livingOpps().reduce((k, o) => k + (o.poison || 0), 0);
     if ((q = /^(\d+) plus the number of cards named ([a-z' ,-]+) in your graveyard$/.exec(ft))) return +q[1] + g.you.graveyard.filter(o => lc(o.def.name) === q[2].trim()).length;
     if (/^(x, where x is )?the number of outlaws you control$/.test(ft)) return g.bf.filter(o => ['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'].some(w => o.def.subLc.includes(w))).length;
@@ -395,6 +410,7 @@ function quantity(g, n, ctx, dflt) {
     if (/^up to that many$/.test(ft) && ctx && ctx.amount != null) return ctx.amount;
     if (/^the result of a d20 roll$/.test(ft)) return 1 + Math.floor(g.rng() * 20);
     if (/^x, where x is less than or equal to the amount of life you gained$/.test(ft) && evt && evt.amount != null) return evt.amount;
+    if (/^(x, where x is )?the amount of life you gained$/.test(ft) && evt && evt.amount != null) return evt.amount;
     if (/^(for each |the number of )(other )?(enchantment|artifact|creature|land)s? on the battlefield$/.test(ft)) {
       const w = /(enchantment|artifact|creature|land)/.exec(ft)[1], other = /other/.test(ft);
       return g.bf.concat(g.foreignBf()).filter(o => (w === 'creature' ? g.isCreature(o) : o.def.types.has(w)) && !(other && o === src)).length;
@@ -414,7 +430,7 @@ function metricValue(g, name, src, ctx) {
   if (/^draw_count_this_turn$|^cards_drawn_this_turn$/.test(name)) return ctx && ctx.evt && ctx.evt.index != null ? ctx.evt.index : g.you.drawnThisTurn;
   switch (name) {
     case 'creatures_you_control': return bf.filter(o => o.def.isCreature).length;
-    case 'lands_you_control': return bf.filter(o => o.def.isLand).length;
+    case 'lands_you_control': return g.landCount ? g.landCount() : bf.filter(o => o.def.isLand).length;
     case 'artifacts_you_control': return bf.filter(o => o.def.types.has('artifact')).length;
     case 'enchantments_you_control': return bf.filter(o => o.def.types.has('enchantment')).length;
     case 'permanents_you_control': return bf.length;
@@ -447,7 +463,16 @@ function condition(g, cond, ctx) {
   {
     const about0 = (ctx && ctx.obj) || (ctx && ctx.evt && ctx.evt.obj) || null;
     const last0 = (ctx && ctx.last && ctx.last[0]) || null;
-    if (/^if the gift was promised$|^if you'?ve completed a dungeon$|^for each target beyond the first$/.test(t)) return false;   // costs and side games nobody here pays or plays
+    if (/^if you'?ve completed a dungeon$/.test(t)) return (g.dungeonsDone || 0) > 0;
+    if (/^the first card you foretell each turn$/.test(t)) return g.foretellKey !== g.turnKey;
+    // Madness: "if it has madness" (Anje), "if this spell's / its madness cost was paid".
+    if (/^if it has madness$/.test(t)) { const o = about0; return !!(o && o.def.alternative.some(a => a.name === 'madness')); }
+    if (/^if (this spell'?s|its) madness cost was paid$/.test(t)) { const o = (ctx && ctx.src) || about0; return !!(o && o.castMode === 'madness'); }
+    if (/^one or more cards are put into exile from your hand\b/.test(t)) return true;
+    if (/^whenever the ring tempts you$/.test(t)) return true;   // the trigger's alias (ring_tempts) is the condition
+    if (/^(?:whenever this creature )?mutates$/.test(t)) return true;   // the trigger's alias (mutates) is the condition
+    if (/^if it has mutate$/.test(t)) { const o = about0; return !!(o && (o.def.alternative.some(a => a.name === 'mutate') || o.def.keywords.has('mutate'))); }   // read by the trigger's alias (exiled_from_hand)
+    if (/^if the gift was promised$|^for each target beyond the first$/.test(t)) return false;   // costs and side games nobody here pays or plays
     if (/^if both targets are still legal as this ability resolves$/.test(t)) return true;
     if (/^if an? (creature|permanent|artifact|enchantment) is destroyed this way$/.test(t)) return !!(ctx && ctx.removed);
     if (/^each player who can'?t$/.test(t)) return false;
@@ -613,7 +638,16 @@ function condition(g, cond, ctx) {
     if (hm) return hm[2] === 'more' ? g.you.life >= +hm[1] : g.you.life <= +hm[1];
     hm = /^if x is (\d+) or (more|less)$/.exec(t);
     if (hm && ctx && ctx.x != null) return hm[2] === 'more' ? ctx.x >= +hm[1] : ctx.x <= +hm[1];
-    if (/^if you haven'?t cast a spell this turn$/.test(t)) return g.you.spellsThisTurn === 0;
+    if (/^if you (haven'?t|didn'?t) cast a spell this turn$/.test(t)) return g.you.spellsThisTurn === 0;
+    { const sl = /^as long as you have at least (\d+) life more than your starting life total$/.exec(t); if (sl) return g.you.life >= 40 + +sl[1]; }
+    { const lm = /^if an opponent lost (\d+|two|three|four|five) or more life this turn$/.exec(t);
+      if (lm) { const n = num(lm[1]); return g.livingOpps().some(p => (p.game ? p.game.lostThisTurn() : (p.lostKey === g.turnKey ? p.lostTurn : 0)) >= n); } }
+    if (/^if you (didn'?t|haven'?t) (?:lose|lost) life this turn$/.test(t)) return g.lostThisTurn() === 0;
+    if (/^if that player has no cards in hand$/.test(t)) { const ev = (ctx && ctx.evt) || {}; return ev.opp ? (ev.opp.game ? ev.opp.game.you.hand.length : ev.opp.hand) === 0 : g.you.hand.length === 0; }
+    if (/^if that player controls more lands than you$/.test(t)) { const ev = (ctx && ctx.evt) || {}; if (!ev.opp) return false; const mine = g.landCount(); return (ev.opp.game ? ev.opp.game.landCount() : ev.opp.lands) > mine; }
+    if (/^if (?:one or more )?(?:of the )?players? being attacked (?:are|is) poisoned$/.test(t)) { const ps = g.attackPlan ? [...new Set(g.attackPlan.values())] : g.livingOpps(); return ps.some(p => p && (p.poison || 0) > 0); }
+    if (/^if this spell was cast from your hand$/.test(t)) { const o = ctx && ctx.src; return !!o && o.castFrom === 'hand'; }
+    if (/^if this creature hasn'?t been exerted this turn$/.test(t)) { const o = ctx && ctx.src; return !(o && o.exertedKey === g.turnKey); }
     if (/^if your library has no cards in it$/.test(t)) return g.you.library.length === 0;
     if (/^if it'?s your main phase$/.test(t)) return g.phase === 'main1' || g.phase === 'main2';
     if (/^if it'?s the first combat phase of the turn$/.test(t)) return !!g.combat && g.combat.index === 0;
@@ -666,15 +700,19 @@ function condition(g, cond, ctx) {
     if (hm && !/\bthat\b|same name|for each|more .* than/.test(hm[1])) { const r = controlClause(g, hm[1], src); if (r != null) return r; }
   }
   if (/you'?re not the monarch|you aren'?t the monarch/.test(t)) return !g.you.monarch;
+  // "If an opponent is the monarch" (Queen Marchesa).
+  if (/an opponent is the monarch/.test(t)) return (g.opps || []).some(p => p.game && !p.dead && p.game.you.monarch);
   if (/you'?re the monarch|you are the monarch/.test(t) || lc(cond.metric) === 'is_monarch') return !!g.you.monarch;
   if (/city'?s blessing/.test(t)) { if (g.bf.length >= 10) g.you.blessing = true; return !!g.you.blessing; }
   if (/^(during|as long as it'?s|if it'?s) your turn$/.test(t)) return g.phase !== 'opp';
   { const yt = /^(?:as long as|if) it'?s your turn and (.+)$/.exec(t); if (yt) { if (g.phase === 'opp') return false; return condition(g, { text: 'as long as ' + yt[1] }, ctx); } }
-  if (/^if you cast it( from your hand)?$/.test(t)) return !!(src && src.wasCast);
+  // "Whenever an Aura you control enters, if you cast it" (Light-Paws): "it" is what entered, not the source.
+  if (/^if you cast it( from your hand)?$/.test(t)) { const it = ctx && ctx.evt && ctx.evt.obj && ctx.evt.event === 'etb' ? ctx.evt.obj : src; return !!(it && it.wasCast && (!/from your hand/.test(t) || it.castFrom === 'hand')); }
   { const pa = /^(?:whenever )?a player attacks with (\w+) or more creatures$/.exec(t); if (pa) return !!(ctx && ctx.evt && (ctx.evt.amount || 0) >= (WORD_NUM[pa[1]] || +pa[1] || 99)); }
   if (/^if it didn'?t have decayed$/.test(t)) return !(ctx && ctx.evt && ctx.evt.obj && ((ctx.evt.obj.lastKw && ctx.evt.obj.lastKw.has('decayed')) || ctx.evt.obj.def.keywords.has('decayed')));
   if (/^if you didn'?t cast it from your hand$/.test(t)) return !(src && src.castFromHand);
   if (/^if you attacked this turn$/.test(t)) return !!g.attackedThisTurn;
+  if (/^(at the beginning of )?enchanted player'?s first upkeep each turn$/.test(t)) return !!(ctx && ctx.src && ctx.src.enchantsPlayer);   // the trigger already waits for that player's upkeep, once a turn
   if (/^if a creature died this turn$/.test(t)) return g.diedThisTurn > 0;
   if (/you draw your second card each turn/.test(t)) return !!(ctx && ctx.evt && ctx.evt.index === 2);
   {

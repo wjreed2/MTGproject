@@ -24,18 +24,36 @@ const effects = require('./effects');
 
 const MAX_TRIGGERS = 20000;
 
-const FORWARDED = new Set(['creature_card_gy', 'player_attacks', 'cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
-  'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain']);
+const FORWARDED = new Set(['creature_card_gy', 'player_attacks', 'player_attacked', 'cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
+  'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain', 'mill']);
 const UNBLOCKABLE = ['unblockable', 'shadow', 'horsemanship', 'fear', 'intimidate'];
 
 // Rules a permanent sets for other players, read from its text once per card.
 const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
 const COLOUR = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+const COLOUR_NAME = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
+/**
+ * Combat damage from `src` (controlled by sg) to the creature `victim` (controlled by vg) — or to a
+ * player when victim is null — is prevented: a fog this turn (Spore Frog, Moonmist, Arachnogenesis),
+ * Fog Bank's "dealt to and dealt by this creature", Dolmen Gate's "attacking creatures you control",
+ * or protection from the source.
+ */
+function preventsCombat(T, sg, src, vg, victim) {
+  const f = T.fog;
+  if (f && f.key === T.turnId() && !(f.except && f.except(sg, src))) return true;
+  const st = src.def._fogBy != null ? src.def._fogBy : (src.def._fogBy = /prevent all combat damage that would be dealt (to and dealt by|by) this creature/i.test(src.def.text || ''));
+  if (st && !src.neutered) return true;
+  if (!victim) return false;
+  const vt = victim.def._fogTo != null ? victim.def._fogTo : (victim.def._fogTo = /prevent all combat damage that would be dealt to (and dealt by )?this creature/i.test(victim.def.text || ''));
+  if (vt && !victim.neutered) return true;
+  if (victim.attacking && vg.bf.some(o => (o.def._gate != null ? o.def._gate : (o.def._gate = /prevent all combat damage that would be dealt to attacking creatures you control/i.test(o.def.text || ''))) && !o.neutered && !o.phasedOut)) return true;
+  return protectedFrom(vg, victim, src);
+}
 /** Does `obj` (in game g) have protection from `from`? Its own text and what its Auras and Equipment grant. */
 function protectedFrom(g, obj, from) {
   const texts = [];
   for (const line of String(obj.def.text || '').split('\n')) if (!/^(equipped|enchanted) /i.test(line)) texts.push(line);
-  for (const a of g.bf) if (a.attachedTo === obj) for (const line of String(a.def.text || '').split('\n')) if (/^(equipped|enchanted) creature/i.test(line)) texts.push(line);
+  for (const a of g.bf) if (a.attachedTo === obj) for (const line of String(a.def.text || '').split('\n')) if (/^(equipped|enchanted) creature/i.test(line)) texts.push(a.chosenColor ? line.replace(/the chosen colou?r/i, COLOUR_NAME[a.chosenColor]) : line);
   const fc = from.def.colors || [];
   for (const t of texts) {
     const re = /protection from ([^.\n]+)/ig; let m;
@@ -86,10 +104,17 @@ function turnDetail(table, g) {
     const c = x.isCreature(o) ? x.chars(o) : null;
     return o.def.name + (o.isToken ? ' token' : '') + (c ? ' ' + c.power + '/' + c.toughness : '') + (o.tapped ? ' (tapped)' : '');
   }));
-  let mana = 0; try { mana = g.eliminated ? 0 : g.available(); } catch (_) { mana = 0; }
+  let mana = 0, saved = 0;
+  const colours = new Set();
+  try {
+    mana = g.eliminated ? 0 : g.available();
+    if (!g.eliminated) for (const s of g.sources()) { if (s.oneShot) saved += s.units.length; for (const u of s.units || []) for (const c of String(u)) if ('WUBRGC'.includes(c)) colours.add(c); }
+  } catch (_) { mana = 0; }
+  // Instants and flash cards are marked: mana kept up for them on the other players' turns is a choice, not waste.
+  const fast = o => o.def.types.has('instant') || o.def.keywords.has('flash');
   return {
-    mana, lands: g.bf.filter(o => o.def.isLand).length,
-    hand: g.eliminated ? [] : g.you.hand.map(o => o.def.name + (o.def.isLand ? ' (land)' : ' (' + o.def.mv + ')')),
+    mana, saved, colours: 'WUBRGC'.split('').filter(c => colours.has(c)).join(''), lands: g.bf.filter(o => o.def.isLand).length,
+    hand: g.eliminated ? [] : g.you.hand.map(o => o.def.name + (o.def.isLand ? ' (land)' : ' (' + (fast(o) ? 'instant, ' : '') + o.def.mv + ')')),
     command: g.eliminated ? [] : g.you.command.map(o => o.def.name),
     boards: table.games.map(x => (x.eliminated ? null : { lands: x.bf.filter(o => o.def.isLand).length, permanents: board(x), graveyard: x.you.graveyard.length })),
   };
@@ -118,6 +143,9 @@ class Table {
       for (let k = 1; k < this.games.length; k++) g.opps.push(this.proxy(g, this.games[(g.seat + k) % this.games.length]));
     }
   }
+  /** This turn, for "this turn" table-wide effects (fogs). */
+  prevents(sg, src, vg, victim) { return preventsCombat(this, sg, src, vg, victim); }
+  turnId() { return this.round + ':' + (this.active ? this.active.seat : -1); }
   note(text) { if (this.opts.trace) this.log.push({ turn: this.round, phase: 'table', text }); }
 
   // An opponent as one seat sees another: the real numbers, read and written through.
@@ -125,7 +153,7 @@ class Table {
     const table = this;
     return {
       i: other.seat, game: other, cmdDmg: 0, lostTurn: 0, lostKey: null, drawnTurn: 0, spellsTurn: 0,
-      get life() { return other.you.life; }, set life(v) { if (!other.shielded) other.you.life = v; },
+      get life() { return other.you.life; }, set life(v) { if (!other.shielded) { if (v < other.you.life) other.markLoss(other.you.life - v); other.you.life = v; } },
       get poison() { return other.you.poison || 0; }, set poison(v) { other.you.poison = v; },
       get library() { return other.you.library.length; },
       set library(v) { for (let k = other.you.library.length - v; k > 0 && other.you.library.length; k--) other.move(other.you.library[0], 'graveyard'); },
@@ -230,6 +258,8 @@ class Table {
       if (l.kind === 'sorcery_only' && (this.active !== g || (this.depth || 0) > 0 || !!g.combat || g.phase === 'end')) return true;
       if (l.kind === 'no_even' && obj.def.mv % 2 === 0) return true;
     }
+    // Single Combat: a ban for a while, not a permanent's rule.
+    if (this.castBans) for (const b of this.castBans) if ((!b.opps || b.by !== g) && b.types.some(t => obj.def.types.has(t))) return true;
     return false;
   }
   /** Extra generic mana seat `g` pays for this spell (Aura of Silence, Thalia). */
@@ -294,6 +324,7 @@ class Table {
           if (++this.triggers > MAX_TRIGGERS) { for (const x of this.games) x.queue.length = 0; g.skip('(kernel)', 'trigger cap reached — possible infinite loop'); this.note('  (stopped: more than ' + MAX_TRIGGERS + ' triggers without a pause — a loop the sim does not resolve)'); break; }
           const ctx = g._triggerCtx(q);
           if (!ctx) continue;
+          if (this.loopShortcut(g, q)) break;
           effects.announce(g, q.rec.a.effects, ctx);
           this.stack.push({ kind: 'ability', trigger: true, g, src: q.src, label: q.src.def.name, effs: q.rec.a.effects || [], ctx, resolve: () => g._resolveTrigger(q, ctx) });
           any = true;
@@ -302,10 +333,41 @@ class Table {
       if (!any) break;
     }
   }
+  /**
+   * Triggers that set each other off with no end (Sanguine Bond and Exquisite Blood): when the same short cycle of
+   * triggers has come round six times in a row and every lap took life from the controller's opponents while the
+   * controller lost none, the loop is a kill — taken as a player would ("I repeat this"), not run trigger by trigger.
+   */
+  loopShortcut(g, q) {
+    const opp = () => g.livingOpps().reduce((n, p) => n + Math.max(0, p.life), 0);
+    const sig = (this._loop = this._loop || []);
+    sig.push({ k: g.seat + ':' + q.src.id + ':' + q.rec.idx, opp: opp(), me: g.you.life, g });
+    if (sig.length > 64) sig.splice(0, sig.length - 64);
+    for (let p = 1; p <= 4; p++) {
+      const laps = 6, w = p * laps;
+      if (sig.length < w) break;
+      const tail = sig.slice(-w);
+      if (tail.some(x => x.g !== g)) continue;
+      let periodic = true;
+      for (let i = p; i < w; i++) if (tail[i].k !== tail[i - p].k) { periodic = false; break; }
+      if (!periodic) continue;
+      let falling = true;
+      for (let l = 1; l < laps; l++) if (!(tail[l * p].opp < tail[(l - 1) * p].opp) || tail[l * p].me < tail[(l - 1) * p].me) { falling = false; break; }
+      if (!falling) continue;
+      const names = [...new Set(tail.slice(0, p).map(x => x.k))].map(k => { const id = +k.split(':')[1]; const o = g.bf.find(b => b.id === id); return o ? o.def.name : '?'; });
+      this.note(`[${this.games.indexOf(g) + 1}] loop: ${names.join(' and ')} trigger each other with no end — repeated until each opponent is out`);
+      g.comboKill = { name: names.join(' + '), by: 'loop' };
+      for (const p2 of g.livingOpps()) g.loseLifeOpp(p2, Math.max(0, p2.life));
+      for (const x of this.games) x.queue.length = 0;
+      this.stack.length = 0; this._loop = [];
+      return true;
+    }
+    return false;
+  }
   /** Run the stack until it is empty and every player has passed. */
   run() {
     if (this.running || this.over) return;
-    this.running = true; this.triggers = 0;
+    this.running = true; this.triggers = 0; this._loop = [];
     let actions = 0;
     try {
       for (let guard = 0; guard < 200000 && !this.over; guard++) {
@@ -320,7 +382,7 @@ class Table {
           const top = this.stack[this.stack.length - 1];
           v.note(top ? `responds to ${top.g === v ? 'their own' : top.g.name + "'s"} ${top.kind === 'spell' ? top.obj.def.name : top.label + (top.trigger ? ' trigger' : ' ability')}:`
             : this.step === 'attackers' ? `after ${this.active.name} declares attackers:` : this.step === 'blockers' ? 'after blockers are declared:' : this.step === 'end' ? `at the end of ${this.active === v ? 'their own' : this.active.name + "'s"} turn:` : 'at instant speed:');
-          v.cast(act.obj, act.info, { target: act.target || null, aim: act.aim || null });
+          if (act.rec) v.activate(act.obj, act.rec, act.info); else v.cast(act.obj, act.info, { target: act.target || null, aim: act.aim || null });
           this.holder = v; acted = true;
           break;
         }
@@ -396,8 +458,10 @@ class Table {
     if (UNBLOCKABLE.some(k => a.has(k))) return false;
     if (b.has('decayed')) return false;                         // decayed: can't block
     if (blocker.pacified) return false;
+    if (blocker.suspected) return false;                                   // suspected: menace, and can't block
     if (blocker.coward && attacker.def.subLc.includes('warrior') && ag.bf.some(o => /cowards can'?t block warriors/i.test(o.def.text || ''))) return false;
     if (protectedFrom(ag, attacker, blocker)) return false;
+    if (ag.ringBearer === attacker && ag.ringLevel >= 1 && dg.chars(blocker).power > ag.chars(attacker).power) return false;   // the Ring, level 1
     if (/can'?t block\b/i.test(blocker.def.text || '') && !/can'?t block (creatures|more)/i.test(blocker.def.text || '')) return false;
     if (/can'?t be blocked\.?(\n|$)/i.test(attacker.def.text || '')) return false;
     if (a.has('flying') && !b.has('flying') && !b.has('reach')) return false;
@@ -439,22 +503,22 @@ class Table {
     const A = ag.chars(att), ak = A.keywords;
     const strikesFirst = k => k.has('first strike') || k.has('double strike');
     const a = { p: Math.max(0, A.power), t: A.toughness, dmg: att.damage, dt: false, dead: false, dealt: 0 };
-    const bs = block.blockers.filter(b => b.zone === 'battlefield').map(b => { const B = dg.chars(b); return { b, p: Math.max(0, B.power), t: B.toughness, k: B.keywords, dmg: b.damage, dt: false, dead: false, dealt: 0 }; });
+    const bs = block.blockers.filter(b => b.zone === 'battlefield').map(b => { const B = dg.chars(b); return { b, p: Math.max(0, B.power), t: B.toughness, k: B.keywords, dmg: b.damage, dt: false, dead: false, dealt: 0, safe: preventsCombat(this, ag, att, dg, b) }; });
     let through = 0;
     const step = first => {
       const aHits = !a.dead && (first ? strikesFirst(ak) : (!strikesFirst(ak) || ak.has('double strike')));
       const hitters = bs.filter(x => !x.dead && (first ? strikesFirst(x.k) : (!strikesFirst(x.k) || x.k.has('double strike'))));
       let back = 0, dt = false;
-      for (const x of hitters) { back += x.p; x.dealt += x.p; if (x.p > 0 && x.k.has('deathtouch')) dt = true; }
+      for (const x of hitters) { if (x.p <= 0 || preventsCombat(this, dg, x.b, ag, att)) continue; back += x.p; x.dealt += x.p; if (x.k.has('deathtouch')) dt = true; }
       if (aHits) {
         let power = a.p;
         const live = bs.filter(x => !x.dead);
         live.forEach((x, i) => {
           const need = ak.has('deathtouch') ? 1 : Math.max(1, x.t - x.dmg);
           const give = i === live.length - 1 && !ak.has('trample') ? power : Math.min(power, need);
-          if (give > 0) { x.dmg += give; a.dealt += give; power -= give; if (ak.has('deathtouch')) x.dt = true; }
+          if (give > 0) { power -= give; if (!x.safe) { x.dmg += give; a.dealt += give; if (ak.has('deathtouch')) x.dt = true; } }
         });
-        if (ak.has('trample') && power > 0) through += power;
+        if (ak.has('trample') && power > 0 && !preventsCombat(this, ag, att, dg, null)) through += power;
       }
       if (back > 0) { a.dmg += back; if (dt) a.dt = true; }
       for (const x of bs) if (!x.dead && (x.dmg >= x.t || x.dt) && !x.k.has('indestructible')) x.dead = true;
@@ -489,6 +553,7 @@ class Table {
         this.dayNightStep(this.active);
         for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura) o.goad = null;
         this.active = g;
+        if (this.castBans) this.castBans = this.castBans.filter(b => !(b.by === g && this.round >= b.round + 2) && !b.by.eliminated);
         g.you.protected = false;                                 // "protection from everything until your next turn" ends here
         for (const v of this.games) {
           v.turn = this.round;
@@ -519,4 +584,4 @@ class Table {
   }
 }
 
-module.exports = { Table };
+module.exports = { Table, preventsCombat };

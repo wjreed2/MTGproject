@@ -55,7 +55,7 @@ async function resolveIRs(db, names) {
     const [rows] = await db.query(
       `SELECT s.ir_json FROM scryfall_oracle_cards c
        JOIN card_semantics s ON s.oracle_id = c.oracle_id
-       WHERE c.name LIKE ? LIMIT 1`, [`${n} // %`]);
+       WHERE c.name LIKE ? ORDER BY (c.layout IN ('art_series','token','double_faced_token','emblem','vanguard','scheme','planar')) ASC LIMIT 1`, [`${n} // %`]);
     if (rows.length) out.set(n, JSON.parse(rows[0].ir_json));
   }
   return out;

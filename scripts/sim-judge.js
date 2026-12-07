@@ -9,6 +9,7 @@
  *
  *     node scripts/sim-judge.js --dir <decks> --out judge.json [--games 8] [--decks a,b]
  *                               [--model sonnet] [--jobs 3] [--learned learned.json] [--seed 1]
+ *                               [--cover]   (pods balanced so every deck sits in about 4 × games / decks games)
  *
  * Step 2, learn:  turn the judge's repeated complaints into candidate lessons per deck — a
  *   pilot setting ("stop holding mana back") or a card note ("leave this ability alone",
@@ -30,6 +31,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const sim = require('../engine2/sim');
+const { coverPods } = require('../lib/sim-cover');
 const runner = require('./lib/semantics-runner-core');
 
 const arg = (name, dflt) => { const i = process.argv.indexOf(name); return i >= 0 && process.argv[i + 1] != null ? process.argv[i + 1] : dflt; };
@@ -57,7 +59,7 @@ const SYSTEM = [
   'You are shown one four-player Commander game played by automated pilots in a simulator, one player-turn at a time.',
   'For every player-turn, give a score from 0 to 10 for the quality of that player\'s decisions: 10 means you see no better line with what the player could know; 5 a clear inefficiency; 0–2 a blunder that throws away the game or a key resource. Judge decisions, never luck. A turn with nothing useful available that does nothing is a 10.',
   'List each misplay you can point to. Use exactly one category per misplay:',
-  '- unspent_mana: mana left over while a card in hand (or the commander in the command zone) was affordable and worth casting.',
+  '- unspent_mana: mana left over while a card in hand (or the commander in the command zone) was affordable and worth casting. Mana kept up for an instant or flash card in hand (marked "instant") to use on the other players\' turns is not unspent.',
   '- missed_land_drop: held a land and did not play one.',
   '- wasted_activation: an activated or loyalty ability used for no benefit, or at a real cost for nothing.',
   '- pointless_cast: a spell cast when it could do nothing useful, or far too early.',
@@ -71,6 +73,7 @@ const SYSTEM = [
   '- engine_suspect: the log shows something that looks like a simulator or rules error rather than a choice — a card doing nothing it should, an illegal play, an impossible number. Use this instead of blaming the pilot.',
   '- other: anything else, explained in the note.',
   'In `card`, give the exact card name from the log that the misplay is about (empty if none). Severity: 1 minor, 2 clear, 3 game-changing. Notes: at most 25 words, concrete.',
+  'A line "combo plan: assembling …" means that pilot is deliberately playing for a combo and names what it still waits for. Holding its commander or the combo\'s host back, keeping creatures home ("kept home (no free attack)"), and discarding or milling the named pieces are the plan, not misplays — judge instead whether it digs for the missing pieces well and goes off as soon as it can. A line "combo: …" or "loop: …" is the combo being executed as a shortcut (one real cycle, then repeated); it is not an engine error.',
   'The log is terse: an effect that prints nothing is not proof nothing happened, and hidden information (opponents\' hands) stays hidden. Do not invent misplays to fill space — most ordinary turns deserve 8–10 and an empty list. Use your knowledge of what the named cards actually do.',
   'Return one entry for every turn number you are given, in order.',
 ].join('\n');
@@ -100,7 +103,7 @@ function gameText(t, pod) {
     const d = u.detail || {};
     L.push('', '=== Turn #' + (i + 1) + ' — round ' + u.round + ', ' + seatName(u.seat) + ' ===');
     L.push(...u.lines);
-    L.push('End of turn for ' + seatName(u.seat) + ': unspent mana ' + (d.mana || 0) + ' of ' + (d.lands || 0) + ' lands · hand: ' + ((d.hand || []).join(', ') || 'empty')
+    L.push('End of turn for ' + seatName(u.seat) + ': unspent mana ' + (d.mana || 0) + (d.mana && d.colours ? ' [colours it can make: ' + d.colours + ']' : '') + (d.saved ? ' (' + d.saved + ' of it from Treasures and other one-use sources, kept for later)' : '') + ', ' + (d.lands || 0) + ' lands · hand: ' + ((d.hand || []).join(', ') || 'empty')
       + (d.command && d.command.length ? ' · in command zone: ' + d.command.join(', ') : ''));
     (d.boards || []).forEach((b, s) => L.push('  ' + seatName(s) + ': ' + (b ? 'life ' + u.life[s] + ', ' + b.lands + ' lands, hand ' + u.hand[s] + ', graveyard ' + b.graveyard + ' — ' + (b.permanents.join(', ') || 'no other permanents') : 'eliminated')));
   });
@@ -120,6 +123,8 @@ function parseJudge(stdout) {
 
 async function judgeGame(job, cwd) {
   const text = gameText(job.trace, job.pod);
+  // A game whose log ran away (a loop the sim cut off at its trigger cap) is too long to pass as an argument: report it, judge the rest.
+  if (text.length > 400000) { console.error('  game ' + job.id + ' not judged: its log is ' + Math.round(text.length / 1000) + ' kB (look for "(stopped: …)" in a --dump)'); return null; }
   const args = runner.buildClaudeArgs({ userMessage: 'Judge this game. There are ' + job.trace.turns.length + ' turns (#1 to #' + job.trace.turns.length + ').\n\n' + text, systemPrompt: SYSTEM, schemaJson: SCHEMA, model: MODEL });
   for (let attempt = 0; attempt < 2; attempt++) {
     const r = await runner.callClaude(args, cwd, 600000);
@@ -140,10 +145,11 @@ async function judge() {
   const jobs = [];
   const focus = want.length ? pool.filter(d => want.includes(d.slug)) : null;
   if (want.length && focus.length !== want.length) throw new Error('unknown deck in --decks');
+  const covered = process.argv.includes('--cover') && !focus ? coverPods(pool, GAMES, rng) : null;
   for (let k = 0; k < GAMES; k++) {
     const first = focus ? focus[k % focus.length] : null;
-    const rest = shuffle(pool.filter(d => d !== first), rng);
-    const pod = first ? [first, rest[0], rest[1], rest[2]] : rest.slice(0, 4);
+    const rest = covered ? null : shuffle(pool.filter(d => d !== first), rng);
+    const pod = covered ? covered[k] : first ? [first, rest[0], rest[1], rest[2]] : rest.slice(0, 4);
     const order = [0, 1, 2, 3].map(i => (i + k) % 4);
     const trace = sim.tracePod(pod, { seed: SEED * 1000 + k, order, learned });
     jobs.push({ id: k + 1, pod, trace });
