@@ -515,6 +515,13 @@ setInterval(() => {}, 1000);
     act(person, { kind: 'reply', id: w.id, answer: { keys: ['0:999'] } });
     await until(() => ret, 3000);
     check('…and keys that were not offered are dropped', JSON.stringify(ret) === JSON.stringify({ choose: [] }), ret);
+    // what the person loses (an opponent's "each player sacrifices a creature"): nothing picked in advance
+    ret = null;
+    p = A.ask({ kind: 'choose', what: 'sacrifice', min: 1, max: 1, suggest: false, text: "Rankle and Torbran (Bot 2's): sacrifice a creature", options: [{ key: '0:100', name: 'Commander 0', seat: 0, zone: 'battlefield' }], default: { choose: ['0:100'] } }).then(r => { ret = r; });
+    w = await nextWait(engine, 'choose');
+    check('a sacrifice question names the card asking and has no pick made in advance', !w.hint && /Rankle and Torbran/.test(w.text), w);
+    act(person, { kind: 'reply', id: w.id, answer: { keys: ['0:100'] } });
+    await until(() => ret, 3000); await p;
     // a card of theirs in the graveyard (not on the table): a picture
     room.libs[room.pileOf(0, 'graveyard').id].push({ id: nid('c'), face: face('Raise Dead', 'Sorcery', '') });
     ret = null;
@@ -777,6 +784,20 @@ setInterval(() => {}, 1000);
       check("Vren's Rat is looked up by its rules text first", rat && rat.imageUrl === 'https://x/vren-rat.jpg' && /o:"\+1\/\+1 for each other Rat you control"/.test(asked[0]), asked);
       const tr = await tokenFace('http://tt', 'Treasure', null, 'Token Artifact — Treasure', [], 'test-only text so the cache misses');
       check('a Treasure is never pictured by a double-faced "Dinosaur // Treasure" token', tr && tr.imageUrl === 'https://x/treasure.jpg', tr);
+      asked.length = 0;
+      global.fetch = async url => { asked.push(url); return { ok: true, json: async () => ({ cards: /tokens=1/.test(url) ? [{ name: 'Bird', typeLine: 'Token Creature — Bird', imageUrl: 'https://x/bird.jpg' }] : [{ name: 'Darkstar Augur', typeLine: 'Creature — Bat Warlock', imageUrl: 'https://x/augur.jpg' }] }) }; };
+      const cp = await tokenFace('http://tt', 'Darkstar Augur', '2/2', 'Token Creature — Bat Warlock', ['B'], '', 'Darkstar Augur', true);
+      check('a token copy of a card is pictured as that card, not as some token', cp && cp.imageUrl === 'https://x/augur.jpg' && !/tokens=1/.test(asked[0]), asked);
+      // the card that made it: Scryfall's related token, then the tabletop's search for exactly that printing
+      asked.length = 0;
+      global.fetch = async url => {
+        asked.push(url);
+        if (/cards\/named/.test(url)) return { ok: true, json: async () => ({ all_parts: [{ component: 'token', name: 'Rat', uri: 'https://api.scryfall.com/cards/r1' }, { component: 'combo_piece', name: 'Vren, the Relentless', uri: 'x' }] }) };
+        if (/cards\/r1/.test(url)) return { ok: true, json: async () => ({ set: 'tblb', collector_number: '13', power: '1', toughness: '1', colors: ['B'] }) };
+        return { ok: true, json: async () => ({ cards: /e:tblb cn:13/.test(decodeURIComponent(url)) ? [{ name: 'Rat', typeLine: 'Token Creature — Rat', imageUrl: 'https://x/tblb-13.jpg' }] : [] }) };
+      };
+      const vr = await tokenFace('http://tt', 'Rat', '1/1', 'Token Creature — Rat', ['B'], 'x-cache-miss', 'Vren, the Relentless', false);
+      check("a token is pictured as the exact token the card that made it makes (Scryfall's related parts)", vr && vr.imageUrl === 'https://x/tblb-13.jpg', asked);
     } finally { global.fetch = realFetch; }
   }
 

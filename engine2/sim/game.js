@@ -698,6 +698,8 @@ class Game {
       if (same >= cap) return capped('token copies with triggers capped at ' + cap);
     }
     const o = this.newObj(def, 'gone'); o.isToken = true;
+    // The card that made it (the table shows that card's own token: Vren's Rat, not another set's 1/1 Rat).
+    { const by = (this.table || this).runSrc; const bd = by && (by.frontDef || by.def); if (bd && bd.name && !bd.isToken) o.madeBy = bd.name; }
     this.you.battlefield.push(o); o.zone = 'battlefield'; this.dirty();
     this._entered(o, opts || {});
     return o;

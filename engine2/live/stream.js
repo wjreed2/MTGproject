@@ -335,7 +335,7 @@ class Stream {
   }
   tokenOp(c, k) {
     const d = c.obj.def, pt = d.basePower != null || d.baseToughness != null ? `${d.basePower == null ? '*' : d.basePower}/${d.baseToughness == null ? '*' : d.baseToughness}` : null;
-    const t = { key: k, name: d.name, typeLine: 'Token ' + typeLine(d), pt, colors: (d.colors || []).slice(), text: d.text || '', tapped: !!c.tapped };
+    const t = { key: k, name: d.name, typeLine: 'Token ' + typeLine(d), pt, colors: (d.colors || []).slice(), text: d.text || '', from: c.obj.madeBy || null, ...(d.isToken ? {} : { copy: true }), tapped: !!c.tapped };
     return { type: 'token', seat: c.seat, cards: [t], text: `${this.who(c.seat)} ${c.seat === this.human ? 'create' : 'creates'} ${d.name} token${pt ? ' ' + pt : ''}` };
   }
   controlOp(k, p, c) {

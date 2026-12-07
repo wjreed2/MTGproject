@@ -2990,6 +2990,19 @@ console.log('playtest reports — fast lands, Riot Control, "it" after a targete
   const rc = g[0].you.library.find(x => x.def.name === 'Test Riot'), life0 = g[0].you.life;
   for (const rec of rc.def.statics) E.run(g[0], rec.a.effects, { src: rc, spell: true });
   check("Riot Control gains 1 life for each creature the other players control (not your own)", g[0].you.life - life0 === 3, g[0].you.life - life0);
+  // Tokens remember the card that made them (the table shows that card's own token), the other players' too.
+  ({ g, put } = mk());
+  const mint = g[2].you.library.find(x => x.def.name === 'Test Bumble');
+  E.run(g[2], [{ op: 'create_token', target: { who: 'each_player' }, token: { name: 'Treasure', types: 'Artifact — Treasure', abilities_text: '{T}, Sacrifice this artifact: Add one mana of any color.' }, text: 'Each player creates a Treasure token.' }], { src: mint, trigger: true });
+  const tr0 = g[0].bf.find(o => o.isToken), tr2 = g[2].bf.find(o => o.isToken);
+  check('a token made by a card remembers it, on every player\'s battlefield', tr0 && tr2 && tr0.madeBy === 'Test Bumble' && tr2.madeBy === 'Test Bumble', [tr0 && tr0.madeBy, tr2 && tr2.madeBy]);
+  // An opponent's "each player sacrifices a creature": each player is asked, and the question names the card.
+  ({ g, put } = mk());
+  put(g[0], 'Test Bear'); put(g[0], 'Test Bumble');
+  const asker = g[2].you.library.find(x => x.def.name === 'Test Bumble');
+  let seen = null; const sac0 = g[0].pilot.chooseSacrifice; g[0].pilot.chooseSacrifice = function (h, c, n, src) { seen = src; return sac0.apply(this, arguments); };
+  E.run(g[2], [{ op: 'sacrifice_forced', target: { who: 'each_player', object: { types: ['creature'] } }, text: 'Each player sacrifices a creature of their choice.' }], { src: asker, trigger: true });
+  check("each player's own choice of sacrifice is told which card asks", seen === asker);
   ({ g, put } = mk());
   const b1 = put(g[0], 'Test Bear'), bu = put(g[0], 'Test Bumble');
   let asked = 0;

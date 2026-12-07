@@ -595,7 +595,7 @@ const OPS = {
         const og = p.game;
         let cands = og.bf.filter(o => F.matches(og, Object.assign({}, f, { controller: null }), o, null));
         if (optional) { if (any || g.table.active !== g) break; cands = cands.filter(o => o.isToken && og.chars(o).power <= 1); if (!cands.length) continue; }
-        for (const o of (f.all ? cands : og.pilot.chooseSacrifice(og, cands, Math.min(k, cands.length), null))) { og.sacrifice(o); any = true; }
+        for (const o of (f.all ? cands : og.pilot.chooseSacrifice(og, cands, Math.min(k, cands.length), ctx.src || null))) { og.sacrifice(o); any = true; }   // the source: the person's question names it
       }
       g.table.settle();
       if (s !== 'all') return any;
@@ -2094,9 +2094,10 @@ function anyTargetDamage(g, e, ctx, n, who) {
 /** Run an effect list. Returns true if anything happened. */
 // X for "mana value X" filters while this list runs: the spell's or ability's X, else its source's paid X.
 function run(g, list, ctx) {
-  const was = g._runX;
+  const was = g._runX, holder = g.table || g, srcWas = holder.runSrc;
   g._runX = ctx.x != null && ctx.x !== 0 ? ctx.x : (ctx.src && ctx.src.xPaid ? ctx.src.xPaid : (ctx.x != null ? ctx.x : was));
-  try { return runList(g, list, ctx); } finally { g._runX = was; }
+  if (ctx.src && ctx.src.def) holder.runSrc = ctx.src;            // the card whose effect is running: tokens made now remember it (Game#createToken)
+  try { return runList(g, list, ctx); } finally { g._runX = was; holder.runSrc = srcWas; }
 }
 function runList(g, list, ctx) {
   if (ctx.trigger && !ctx.announcing && list && list.length && BRAIDS.test(ctx.abilityText || '') && list[0].op === 'sacrifice_forced') return braidsEnd(g, ctx);
