@@ -1,0 +1,395 @@
+{
+  "name": "Sisay, Weatherlight Captain (EDHREC average)",
+  "commander": "Sisay, Weatherlight Captain",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Agatha's Soul Cauldron",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Chrome Mox",
+      "qty": 1
+    },
+    {
+      "name": "Fellwar Stone",
+      "qty": 1
+    },
+    {
+      "name": "Lotus Petal",
+      "qty": 1
+    },
+    {
+      "name": "Mana Vault",
+      "qty": 1
+    },
+    {
+      "name": "Mox Amber",
+      "qty": 1
+    },
+    {
+      "name": "Mox Diamond",
+      "qty": 1
+    },
+    {
+      "name": "Relic of Legends",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Arid Mesa",
+      "qty": 1
+    },
+    {
+      "name": "Bayou",
+      "qty": 1
+    },
+    {
+      "name": "Boseiju, Who Endures",
+      "qty": 1
+    },
+    {
+      "name": "City of Brass",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Flooded Strand",
+      "qty": 1
+    },
+    {
+      "name": "Forest",
+      "qty": 2
+    },
+    {
+      "name": "Gaea's Cradle",
+      "qty": 1
+    },
+    {
+      "name": "Gemstone Caverns",
+      "qty": 1
+    },
+    {
+      "name": "Island",
+      "qty": 1
+    },
+    {
+      "name": "Mana Confluence",
+      "qty": 1
+    },
+    {
+      "name": "Marsh Flats",
+      "qty": 1
+    },
+    {
+      "name": "Misty Rainforest",
+      "qty": 1
+    },
+    {
+      "name": "Mount Doom",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 1
+    },
+    {
+      "name": "Otawara, Soaring City",
+      "qty": 1
+    },
+    {
+      "name": "Plains",
+      "qty": 2
+    },
+    {
+      "name": "Polluted Delta",
+      "qty": 1
+    },
+    {
+      "name": "Savannah",
+      "qty": 1
+    },
+    {
+      "name": "Scalding Tarn",
+      "qty": 1
+    },
+    {
+      "name": "Scrubland",
+      "qty": 1
+    },
+    {
+      "name": "Swamp",
+      "qty": 1
+    },
+    {
+      "name": "Taiga",
+      "qty": 1
+    },
+    {
+      "name": "Tropical Island",
+      "qty": 1
+    },
+    {
+      "name": "Tundra",
+      "qty": 1
+    },
+    {
+      "name": "Underground Sea",
+      "qty": 1
+    },
+    {
+      "name": "Verdant Catacombs",
+      "qty": 1
+    },
+    {
+      "name": "Volcanic Island",
+      "qty": 1
+    },
+    {
+      "name": "Windswept Heath",
+      "qty": 1
+    },
+    {
+      "name": "Wooded Foothills",
+      "qty": 1
+    },
+    {
+      "name": "Birds of Paradise",
+      "qty": 1
+    },
+    {
+      "name": "Bloom Tender",
+      "qty": 1
+    },
+    {
+      "name": "Deadpool, Trading Card",
+      "qty": 1
+    },
+    {
+      "name": "Deathrite Shaman",
+      "qty": 1
+    },
+    {
+      "name": "Delighted Halfling",
+      "qty": 1
+    },
+    {
+      "name": "Derevi, Empyrial Tactician",
+      "qty": 1
+    },
+    {
+      "name": "Emiel the Blessed",
+      "qty": 1
+    },
+    {
+      "name": "Enduring Vitality",
+      "qty": 1
+    },
+    {
+      "name": "Ertai Resurrected",
+      "qty": 1
+    },
+    {
+      "name": "Esika, God of the Tree",
+      "qty": 1
+    },
+    {
+      "name": "Esper Sentinel",
+      "qty": 1
+    },
+    {
+      "name": "Faeburrow Elder",
+      "qty": 1
+    },
+    {
+      "name": "Ignoble Hierarch",
+      "qty": 1
+    },
+    {
+      "name": "Ioreth of the Healing House",
+      "qty": 1
+    },
+    {
+      "name": "Kinnan, Bonder Prodigy",
+      "qty": 1
+    },
+    {
+      "name": "Kutzil, Malamet Exemplar",
+      "qty": 1
+    },
+    {
+      "name": "Lavinia, Azorius Renegade",
+      "qty": 1
+    },
+    {
+      "name": "Lotho, Corrupt Shirriff",
+      "qty": 1
+    },
+    {
+      "name": "Marvin, Murderous Mimic",
+      "qty": 1
+    },
+    {
+      "name": "Noble Hierarch",
+      "qty": 1
+    },
+    {
+      "name": "Orcish Bowmasters",
+      "qty": 1
+    },
+    {
+      "name": "Ragavan, Nimble Pilferer",
+      "qty": 1
+    },
+    {
+      "name": "Samut, Hazoret's Champion",
+      "qty": 1
+    },
+    {
+      "name": "Selvala, Heart of the Wilds",
+      "qty": 1
+    },
+    {
+      "name": "Shang-Chi, Master of Kung Fu",
+      "qty": 1
+    },
+    {
+      "name": "Tam, Mindful First-Year",
+      "qty": 1
+    },
+    {
+      "name": "Tataru Taru",
+      "qty": 1
+    },
+    {
+      "name": "The Cabbage Merchant",
+      "qty": 1
+    },
+    {
+      "name": "Cultist of the Absolute",
+      "qty": 1
+    },
+    {
+      "name": "Gleaming Splendor",
+      "qty": 1
+    },
+    {
+      "name": "Mystic Remora",
+      "qty": 1
+    },
+    {
+      "name": "Oath of Teferi",
+      "qty": 1
+    },
+    {
+      "name": "Rhystic Study",
+      "qty": 1
+    },
+    {
+      "name": "Smothering Tithe",
+      "qty": 1
+    },
+    {
+      "name": "Touch the Spirit Realm",
+      "qty": 1
+    },
+    {
+      "name": "Abrupt Decay",
+      "qty": 1
+    },
+    {
+      "name": "Deflecting Swat",
+      "qty": 1
+    },
+    {
+      "name": "Enlightened Tutor",
+      "qty": 1
+    },
+    {
+      "name": "Fierce Guardianship",
+      "qty": 1
+    },
+    {
+      "name": "Flusterstorm",
+      "qty": 1
+    },
+    {
+      "name": "Force of Will",
+      "qty": 1
+    },
+    {
+      "name": "Mental Misstep",
+      "qty": 1
+    },
+    {
+      "name": "Mindbreak Trap",
+      "qty": 1
+    },
+    {
+      "name": "Silence",
+      "qty": 1
+    },
+    {
+      "name": "Swan Song",
+      "qty": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "qty": 1
+    },
+    {
+      "name": "Vampiric Tutor",
+      "qty": 1
+    },
+    {
+      "name": "Dihada, Binder of Wills",
+      "qty": 1
+    },
+    {
+      "name": "Nicol Bolas, Dragon-God",
+      "qty": 1
+    },
+    {
+      "name": "Teferi, Time Raveler",
+      "qty": 1
+    },
+    {
+      "name": "Tyvar, Jubilant Brawler",
+      "qty": 1
+    },
+    {
+      "name": "Cultivate",
+      "qty": 1
+    },
+    {
+      "name": "Demonic Tutor",
+      "qty": 1
+    },
+    {
+      "name": "Farseek",
+      "qty": 1
+    },
+    {
+      "name": "Primevals' Glorious Rebirth",
+      "qty": 1
+    },
+    {
+      "name": "Urza's Ruinous Blast",
+      "qty": 1
+    }
+  ]
+}

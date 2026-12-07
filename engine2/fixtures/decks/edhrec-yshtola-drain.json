@@ -1,0 +1,367 @@
+{
+  "name": "Y'shtola, Night's Blessed (EDHREC average)",
+  "commander": "Y'shtola, Night's Blessed",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Archaeomancer's Map",
+      "qty": 1
+    },
+    {
+      "name": "Bolas's Citadel",
+      "qty": 1
+    },
+    {
+      "name": "Dancer's Chakrams",
+      "qty": 1
+    },
+    {
+      "name": "Decanter of Endless Water",
+      "qty": 1
+    },
+    {
+      "name": "Fellwar Stone",
+      "qty": 1
+    },
+    {
+      "name": "Relic of Legends",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Dominance",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Hierarchy",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Progress",
+      "qty": 1
+    },
+    {
+      "name": "Thought Vessel",
+      "qty": 1
+    },
+    {
+      "name": "White Auracite",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Sanctum",
+      "qty": 1
+    },
+    {
+      "name": "Choked Estuary",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Darkwater Catacombs",
+      "qty": 1
+    },
+    {
+      "name": "Drowned Catacomb",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Fetid Heath",
+      "qty": 1
+    },
+    {
+      "name": "Flooded Strand",
+      "qty": 1
+    },
+    {
+      "name": "Glacial Fortress",
+      "qty": 1
+    },
+    {
+      "name": "Godless Shrine",
+      "qty": 1
+    },
+    {
+      "name": "Hallowed Fountain",
+      "qty": 1
+    },
+    {
+      "name": "Island",
+      "qty": 5
+    },
+    {
+      "name": "Isolated Chapel",
+      "qty": 1
+    },
+    {
+      "name": "Marsh Flats",
+      "qty": 1
+    },
+    {
+      "name": "Path of Ancestry",
+      "qty": 1
+    },
+    {
+      "name": "Plains",
+      "qty": 3
+    },
+    {
+      "name": "Polluted Delta",
+      "qty": 1
+    },
+    {
+      "name": "Port Town",
+      "qty": 1
+    },
+    {
+      "name": "Prairie Stream",
+      "qty": 1
+    },
+    {
+      "name": "Raffine's Tower",
+      "qty": 1
+    },
+    {
+      "name": "Reliquary Tower",
+      "qty": 1
+    },
+    {
+      "name": "Sunken Hollow",
+      "qty": 1
+    },
+    {
+      "name": "Sunken Ruins",
+      "qty": 1
+    },
+    {
+      "name": "Swamp",
+      "qty": 4
+    },
+    {
+      "name": "Underground River",
+      "qty": 1
+    },
+    {
+      "name": "Watery Grave",
+      "qty": 1
+    },
+    {
+      "name": "Alisaie Leveilleur",
+      "qty": 1
+    },
+    {
+      "name": "Alphinaud Leveilleur",
+      "qty": 1
+    },
+    {
+      "name": "Archmage Emeritus",
+      "qty": 1
+    },
+    {
+      "name": "Baleful Strix",
+      "qty": 1
+    },
+    {
+      "name": "Delney, Streetwise Lookout",
+      "qty": 1
+    },
+    {
+      "name": "Emet-Selch of the Third Seat",
+      "qty": 1
+    },
+    {
+      "name": "Fandaniel, Telophoroi Ascian",
+      "qty": 1
+    },
+    {
+      "name": "G'raha Tia, Scion Reborn",
+      "qty": 1
+    },
+    {
+      "name": "Kambal, Consul of Allocation",
+      "qty": 1
+    },
+    {
+      "name": "Lotho, Corrupt Shirriff",
+      "qty": 1
+    },
+    {
+      "name": "Lyse Hext",
+      "qty": 1
+    },
+    {
+      "name": "Papalymo Totolymo",
+      "qty": 1
+    },
+    {
+      "name": "Sheoldred, the Apocalypse",
+      "qty": 1
+    },
+    {
+      "name": "Tataru Taru",
+      "qty": 1
+    },
+    {
+      "name": "Vito, Thorn of the Dusk Rose",
+      "qty": 1
+    },
+    {
+      "name": "Authority of the Consuls",
+      "qty": 1
+    },
+    {
+      "name": "Black Market Connections",
+      "qty": 1
+    },
+    {
+      "name": "Bloodchief Ascension",
+      "qty": 1
+    },
+    {
+      "name": "Curiosity",
+      "qty": 1
+    },
+    {
+      "name": "Ghostly Prison",
+      "qty": 1
+    },
+    {
+      "name": "Helm of the Ghastlord",
+      "qty": 1
+    },
+    {
+      "name": "Ophidian Eye",
+      "qty": 1
+    },
+    {
+      "name": "Propaganda",
+      "qty": 1
+    },
+    {
+      "name": "Rhystic Study",
+      "qty": 1
+    },
+    {
+      "name": "Smothering Tithe",
+      "qty": 1
+    },
+    {
+      "name": "Anguished Unmaking",
+      "qty": 1
+    },
+    {
+      "name": "Counterspell",
+      "qty": 1
+    },
+    {
+      "name": "Deadly Rollick",
+      "qty": 1
+    },
+    {
+      "name": "Dig Through Time",
+      "qty": 1
+    },
+    {
+      "name": "Dismember",
+      "qty": 1
+    },
+    {
+      "name": "Fierce Guardianship",
+      "qty": 1
+    },
+    {
+      "name": "Force of Negation",
+      "qty": 1
+    },
+    {
+      "name": "Frantic Search",
+      "qty": 1
+    },
+    {
+      "name": "Lethal Scheme",
+      "qty": 1
+    },
+    {
+      "name": "Rewind",
+      "qty": 1
+    },
+    {
+      "name": "Sink into Stupor",
+      "qty": 1
+    },
+    {
+      "name": "Snuff Out",
+      "qty": 1
+    },
+    {
+      "name": "Stroke of Midnight",
+      "qty": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "qty": 1
+    },
+    {
+      "name": "Transpose",
+      "qty": 1
+    },
+    {
+      "name": "Unwind",
+      "qty": 1
+    },
+    {
+      "name": "Void Rend",
+      "qty": 1
+    },
+    {
+      "name": "Teferi, Time Raveler",
+      "qty": 1
+    },
+    {
+      "name": "Circle of Power",
+      "qty": 1
+    },
+    {
+      "name": "Cleansing Nova",
+      "qty": 1
+    },
+    {
+      "name": "Exsanguinate",
+      "qty": 1
+    },
+    {
+      "name": "Irenicus's Vile Duplication",
+      "qty": 1
+    },
+    {
+      "name": "Risky Shortcut",
+      "qty": 1
+    },
+    {
+      "name": "Syphon Mind",
+      "qty": 1
+    },
+    {
+      "name": "Toxic Deluge",
+      "qty": 1
+    },
+    {
+      "name": "Vindicate",
+      "qty": 1
+    }
+  ]
+}

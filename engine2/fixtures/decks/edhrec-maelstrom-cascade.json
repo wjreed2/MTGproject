@@ -1,0 +1,347 @@
+{
+  "name": "Maelstrom Wanderer (EDHREC average)",
+  "commander": "Maelstrom Wanderer",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Chimil, the Inner Sun",
+      "qty": 1
+    },
+    {
+      "name": "Crystal Shard",
+      "qty": 1
+    },
+    {
+      "name": "Gilded Lotus",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Thran Dynamo",
+      "qty": 1
+    },
+    {
+      "name": "Breeding Pool",
+      "qty": 1
+    },
+    {
+      "name": "Cinder Glade",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Dreamroot Cascade",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Forest",
+      "qty": 7
+    },
+    {
+      "name": "Frontier Bivouac",
+      "qty": 1
+    },
+    {
+      "name": "Hinterland Harbor",
+      "qty": 1
+    },
+    {
+      "name": "Island",
+      "qty": 5
+    },
+    {
+      "name": "Karplusan Forest",
+      "qty": 1
+    },
+    {
+      "name": "Ketria Triome",
+      "qty": 1
+    },
+    {
+      "name": "Misty Rainforest",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 5
+    },
+    {
+      "name": "Rejuvenating Springs",
+      "qty": 1
+    },
+    {
+      "name": "Rootbound Crag",
+      "qty": 1
+    },
+    {
+      "name": "Scalding Tarn",
+      "qty": 1
+    },
+    {
+      "name": "Shivan Reef",
+      "qty": 1
+    },
+    {
+      "name": "Spire Garden",
+      "qty": 1
+    },
+    {
+      "name": "Steam Vents",
+      "qty": 1
+    },
+    {
+      "name": "Stomping Ground",
+      "qty": 1
+    },
+    {
+      "name": "Sulfur Falls",
+      "qty": 1
+    },
+    {
+      "name": "Training Center",
+      "qty": 1
+    },
+    {
+      "name": "Wooded Foothills",
+      "qty": 1
+    },
+    {
+      "name": "Yavimaya Coast",
+      "qty": 1
+    },
+    {
+      "name": "Annoyed Altisaur",
+      "qty": 1
+    },
+    {
+      "name": "Apex Devastator",
+      "qty": 1
+    },
+    {
+      "name": "Aurora Phoenix",
+      "qty": 1
+    },
+    {
+      "name": "Averna, the Chaos Bloom",
+      "qty": 1
+    },
+    {
+      "name": "Birds of Paradise",
+      "qty": 1
+    },
+    {
+      "name": "Bloodbraid Elf",
+      "qty": 1
+    },
+    {
+      "name": "Etali, Primal Conqueror",
+      "qty": 1
+    },
+    {
+      "name": "Etali, Primal Storm",
+      "qty": 1
+    },
+    {
+      "name": "Eternal Witness",
+      "qty": 1
+    },
+    {
+      "name": "Etherium-Horn Sorcerer",
+      "qty": 1
+    },
+    {
+      "name": "Fanatic of Rhonas",
+      "qty": 1
+    },
+    {
+      "name": "Goreclaw, Terror of Qal Sisma",
+      "qty": 1
+    },
+    {
+      "name": "Gwenna, Eyes of Gaea",
+      "qty": 1
+    },
+    {
+      "name": "Hullbreaker Horror",
+      "qty": 1
+    },
+    {
+      "name": "Imoti, Celebrant of Bounty",
+      "qty": 1
+    },
+    {
+      "name": "Kodama of the East Tree",
+      "qty": 1
+    },
+    {
+      "name": "Koma, Cosmos Serpent",
+      "qty": 1
+    },
+    {
+      "name": "Pathbreaker Ibex",
+      "qty": 1
+    },
+    {
+      "name": "Quandrix, the Proof",
+      "qty": 1
+    },
+    {
+      "name": "Sakashima's Protege",
+      "qty": 1
+    },
+    {
+      "name": "Sakura-Tribe Elder",
+      "qty": 1
+    },
+    {
+      "name": "Selvala, Heart of the Wilds",
+      "qty": 1
+    },
+    {
+      "name": "Shardless Agent",
+      "qty": 1
+    },
+    {
+      "name": "Somberwald Sage",
+      "qty": 1
+    },
+    {
+      "name": "Surrak Dragonclaw",
+      "qty": 1
+    },
+    {
+      "name": "Temur Battlecrier",
+      "qty": 1
+    },
+    {
+      "name": "Temur Sabertooth",
+      "qty": 1
+    },
+    {
+      "name": "Terror of the Peaks",
+      "qty": 1
+    },
+    {
+      "name": "Thryx, the Sudden Storm",
+      "qty": 1
+    },
+    {
+      "name": "Trumpeting Carnosaur",
+      "qty": 1
+    },
+    {
+      "name": "Garruk's Uprising",
+      "qty": 1
+    },
+    {
+      "name": "Monstrous Vortex",
+      "qty": 1
+    },
+    {
+      "name": "Sunbird's Invocation",
+      "qty": 1
+    },
+    {
+      "name": "Temur Ascendancy",
+      "qty": 1
+    },
+    {
+      "name": "Up the Beanstalk",
+      "qty": 1
+    },
+    {
+      "name": "Warstorm Surge",
+      "qty": 1
+    },
+    {
+      "name": "Beast Within",
+      "qty": 1
+    },
+    {
+      "name": "Brainstorm",
+      "qty": 1
+    },
+    {
+      "name": "Chaos Warp",
+      "qty": 1
+    },
+    {
+      "name": "Growth Spiral",
+      "qty": 1
+    },
+    {
+      "name": "Natural Reclamation",
+      "qty": 1
+    },
+    {
+      "name": "Release to the Wind",
+      "qty": 1
+    },
+    {
+      "name": "Kiora, Behemoth Beckoner",
+      "qty": 1
+    },
+    {
+      "name": "Blasphemous Act",
+      "qty": 1
+    },
+    {
+      "name": "Call Forth the Tempest",
+      "qty": 1
+    },
+    {
+      "name": "Cultivate",
+      "qty": 1
+    },
+    {
+      "name": "Farseek",
+      "qty": 1
+    },
+    {
+      "name": "Genesis Ultimatum",
+      "qty": 1
+    },
+    {
+      "name": "Hit the Mother Lode",
+      "qty": 1
+    },
+    {
+      "name": "Kodama's Reach",
+      "qty": 1
+    },
+    {
+      "name": "Nature's Lore",
+      "qty": 1
+    },
+    {
+      "name": "Rampant Growth",
+      "qty": 1
+    },
+    {
+      "name": "Rishkar's Expertise",
+      "qty": 1
+    },
+    {
+      "name": "Skyshroud Claim",
+      "qty": 1
+    },
+    {
+      "name": "Three Visits",
+      "qty": 1
+    }
+  ]
+}

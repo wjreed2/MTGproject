@@ -1,0 +1,339 @@
+{
+  "name": "Dungeons of Death (AFR Commander 2021)",
+  "commander": "Sefris of the Hidden Ways",
+  "source": "precon",
+  "cards": [
+    {
+      "name": "Arcane Sanctum",
+      "qty": 1
+    },
+    {
+      "name": "Azorius Chancery",
+      "qty": 1
+    },
+    {
+      "name": "Choked Estuary",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Darkwater Catacombs",
+      "qty": 1
+    },
+    {
+      "name": "Dimir Aqueduct",
+      "qty": 1
+    },
+    {
+      "name": "Esper Panorama",
+      "qty": 1
+    },
+    {
+      "name": "Evolving Wilds",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Geier Reach Sanitarium",
+      "qty": 1
+    },
+    {
+      "name": "High Market",
+      "qty": 1
+    },
+    {
+      "name": "Island",
+      "qty": 5
+    },
+    {
+      "name": "Nimbus Maze",
+      "qty": 1
+    },
+    {
+      "name": "Orzhov Basilica",
+      "qty": 1
+    },
+    {
+      "name": "Plains",
+      "qty": 7
+    },
+    {
+      "name": "Port Town",
+      "qty": 1
+    },
+    {
+      "name": "Prairie Stream",
+      "qty": 1
+    },
+    {
+      "name": "Sunken Hollow",
+      "qty": 1
+    },
+    {
+      "name": "Swamp",
+      "qty": 7
+    },
+    {
+      "name": "Terramorphic Expanse",
+      "qty": 1
+    },
+    {
+      "name": "Thriving Heath",
+      "qty": 1
+    },
+    {
+      "name": "Thriving Isle",
+      "qty": 1
+    },
+    {
+      "name": "Thriving Moor",
+      "qty": 1
+    },
+    {
+      "name": "Despark",
+      "qty": 1
+    },
+    {
+      "name": "Forbidden Alchemy",
+      "qty": 1
+    },
+    {
+      "name": "Grave Endeavor",
+      "qty": 1
+    },
+    {
+      "name": "Revivify",
+      "qty": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "qty": 1
+    },
+    {
+      "name": "Utter End",
+      "qty": 1
+    },
+    {
+      "name": "Vanish into Memory",
+      "qty": 1
+    },
+    {
+      "name": "Ashen Rider",
+      "qty": 1
+    },
+    {
+      "name": "Baleful Strix",
+      "qty": 1
+    },
+    {
+      "name": "Burnished Hart",
+      "qty": 1
+    },
+    {
+      "name": "Cataclysmic Gearhulk",
+      "qty": 1
+    },
+    {
+      "name": "Champion of Wits",
+      "qty": 1
+    },
+    {
+      "name": "Clay Golem",
+      "qty": 1
+    },
+    {
+      "name": "Cloudblazer",
+      "qty": 1
+    },
+    {
+      "name": "Curator of Mysteries",
+      "qty": 1
+    },
+    {
+      "name": "Doomed Necromancer",
+      "qty": 1
+    },
+    {
+      "name": "Eternal Dragon",
+      "qty": 1
+    },
+    {
+      "name": "Hama Pashar, Ruin Seeker",
+      "qty": 1
+    },
+    {
+      "name": "Hostage Taker",
+      "qty": 1
+    },
+    {
+      "name": "Karmic Guide",
+      "qty": 1
+    },
+    {
+      "name": "Merfolk Looter",
+      "qty": 1
+    },
+    {
+      "name": "Meteor Golem",
+      "qty": 1
+    },
+    {
+      "name": "Midnight Pathlighter",
+      "qty": 1
+    },
+    {
+      "name": "Minn, Wily Illusionist",
+      "qty": 1
+    },
+    {
+      "name": "Mulldrifter",
+      "qty": 1
+    },
+    {
+      "name": "Murder of Crows",
+      "qty": 1
+    },
+    {
+      "name": "Necrotic Sliver",
+      "qty": 1
+    },
+    {
+      "name": "Nihiloor",
+      "qty": 1
+    },
+    {
+      "name": "Obsessive Stitcher",
+      "qty": 1
+    },
+    {
+      "name": "Phantasmal Image",
+      "qty": 1
+    },
+    {
+      "name": "Phantom Steed",
+      "qty": 1
+    },
+    {
+      "name": "Plaguecrafter",
+      "qty": 1
+    },
+    {
+      "name": "Radiant Solar",
+      "qty": 1
+    },
+    {
+      "name": "Reassembling Skeleton",
+      "qty": 1
+    },
+    {
+      "name": "Ronom Unicorn",
+      "qty": 1
+    },
+    {
+      "name": "Shriekmaw",
+      "qty": 1
+    },
+    {
+      "name": "Solemn Simulacrum",
+      "qty": 1
+    },
+    {
+      "name": "Sun Titan",
+      "qty": 1
+    },
+    {
+      "name": "Sunblast Angel",
+      "qty": 1
+    },
+    {
+      "name": "Wall of Omens",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Bucknard's Everfull Purse",
+      "qty": 1
+    },
+    {
+      "name": "Commander's Sphere",
+      "qty": 1
+    },
+    {
+      "name": "Component Pouch",
+      "qty": 1
+    },
+    {
+      "name": "Dungeon Map",
+      "qty": 1
+    },
+    {
+      "name": "Fellwar Stone",
+      "qty": 1
+    },
+    {
+      "name": "Immovable Rod",
+      "qty": 1
+    },
+    {
+      "name": "Lightning Greaves",
+      "qty": 1
+    },
+    {
+      "name": "Rod of Absorption",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Wand of Orcus",
+      "qty": 1
+    },
+    {
+      "name": "Wayfarer's Bauble",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Endeavor",
+      "qty": 1
+    },
+    {
+      "name": "Extract Brain",
+      "qty": 1
+    },
+    {
+      "name": "Necromantic Selection",
+      "qty": 1
+    },
+    {
+      "name": "Unburial Rites",
+      "qty": 1
+    },
+    {
+      "name": "Victimize",
+      "qty": 1
+    },
+    {
+      "name": "Minimus Containment",
+      "qty": 1
+    },
+    {
+      "name": "Propaganda",
+      "qty": 1
+    },
+    {
+      "name": "Thorough Investigation",
+      "qty": 1
+    }
+  ]
+}
