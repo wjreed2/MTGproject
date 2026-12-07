@@ -84,6 +84,8 @@ function interpretText(text) {
   eat(/\b(shares?|sharing) (a|at least one) creature type with (it|that creature|your commander)\b/g, (g, o, src, ref) => {
     const r = /commander/.test(key) ? g.commander : (ref || src);
     return !!r && r.def.subLc.some(s => o.def.subLc.includes(s)); });
+  // "Destroy all creatures that aren't of the chosen type" (Kindred Judgment, Crippling Fear): the rest.
+  eat(/\b(?:that|which) (?:aren'?t|isn'?t|are not|is not) of the chosen type\b|\bnot of the chosen type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !t || !o.def.subLc.includes(t); });
   eat(/\bof the chosen type\b|\bchosen type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !!t && o.def.subLc.includes(t); });
   eat(/\bof the chosen colou?r\b|\bchosen colou?r\b/g, (g, o, src) => (src && src.chosenColor ? o.def.colors.includes(src.chosenColor) : o.def.colors.some(c => g.identity.includes(c))));
   const kw = /\bwith (flying|haste|trample|menace|reach|vigilance|defender|lifelink|deathtouch|first strike|double strike|flash|infect)\b/g;
@@ -458,6 +460,8 @@ function quantity(g, n, ctx, dflt) {
     if (/^for each of that spell'?s colou?rs$/.test(ft) && evt && evt.obj) return (evt.obj.def.colors || []).length;
     if (/^up to that many$/.test(ft) && ctx && ctx.amount != null) return ctx.amount;
     if (/^the result of a d20 roll$/.test(ft)) return 1 + Math.floor(g.rng() * 20);
+    // "Roll a d20. You create a number of … equal to the result" (Ancient Gold Dragon): the roll just made (rollDiceN keeps it).
+    if (/^(?:a number of [^,]*?)?(?:equal to )?the result(?: of (?:that|the) roll)?$/.test(ft) && ctx && ctx.dice && ctx.dice.length) return ctx.dice.reduce((a, b) => Math.max(a, b), 0);
     { const eo = /^for each (even|odd) result$/.exec(ft); if (eo) return ctx && ctx.dice ? ctx.dice.filter(r => (r % 2 === 0) === (eo[1] === 'even')).length : 0; }
     if (/^x, where x is less than or equal to the amount of life you gained$/.test(ft) && evt && evt.amount != null) return evt.amount;
     if (/^(x, where x is )?the amount of life you gained$/.test(ft) && evt && evt.amount != null) return evt.amount;

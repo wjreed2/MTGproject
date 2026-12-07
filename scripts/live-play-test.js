@@ -1312,6 +1312,34 @@ for (const respond of ['able', 'stops']) {
   check('an AI\'s infinite loop is said plainly and loudly before the game ends', /^Krenko: infinite loop — Sanguine Bond and Exquisite Blood trigger each other with no end\. The loop is repeated until every opponent is out of the game\.$/.test(said.text) && said.weight === 5, said);
 }
 
+// 3z. cards a Playtest vs AI deck check blocked, now working at the person's seat (real rows from
+// scripts/fixtures/playtest-cards.json; the AI side of each is in scripts/sim-playtest-cards-test.js).
+for (const c of require('./fixtures/playtest-cards.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // Kindred Judgment: the person names the creature type as it resolves; every creature not of it is destroyed.
+  const asks = [];
+  const { T, A } = scenario(deckOf(['Kindred Judgment', 'Llanowar Elves', 'Grizzly Bears'], 'Plains'), [deckOf(['Hill Giant', 'Llanowar Elves'], 'Island')],
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Plains', 'Plains', 'Plains', 'Plains', 'Llanowar Elves', 'Grizzly Bears'], hand: ['Kindred Judgment'] }, 1: { battlefield: ['Hill Giant', 'Llanowar Elves'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.kj) return null; A.kj = 1; return { type: 'cast', card: { name: 'Kindred Judgment' } }; },
+      ask(p) { if (p.kind === 'modes' && /creature type/.test(p.text)) { asks.push(p); return { modes: [p.options.findIndex(o => o.text === 'Elf')] }; } return null; } }, { maxTurns: 1 });
+  const where = (i, n) => { const g = T.games[i]; return g.bf.some(o => o.def.name === n) ? 'battlefield' : g.you.graveyard.some(o => o.def.name === n) ? 'graveyard' : 'elsewhere'; };
+  check('Kindred Judgment: the person is asked for a creature type as it resolves, the types of their deck first', asks.length === 1 && asks[0].options.some(o => o.text === 'Elf'), { asks: asks.map(p => p.text), refused: refusals(A) });
+  check('…Elf named: both Elves stay, the Bears and the Hill Giant are destroyed', where(0, 'Llanowar Elves') === 'battlefield' && where(1, 'Llanowar Elves') === 'battlefield' && where(0, 'Grizzly Bears') === 'graveyard' && where(1, 'Hill Giant') === 'graveyard',
+    ['Llanowar Elves', 'Grizzly Bears'].map(n => where(0, n)).concat(['Llanowar Elves', 'Hill Giant'].map(n => where(1, n))));
+}
+{
+  // Curious Colossus: the person picks the target opponent; that player's creatures lose all abilities and are 1/1.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['Curious Colossus'], 'Plains'), [deckOf(['Hill Giant'], 'Island'), deckOf(['Elvish Archdruid'], 'Island'), deckOf([], 'Island')],
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Plains', 'Plains', 'Plains', 'Plains'], hand: ['Curious Colossus'] }, 1: { battlefield: ['Hill Giant'] }, 2: { battlefield: ['Elvish Archdruid'] }, 3: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.cc) return null; A.cc = 1; return { type: 'cast', card: { name: 'Curious Colossus' } }; },
+      ask(p) { if (p.kind === 'choose' && p.purpose === 'player') { asked = p; return { choose: ['player:2'] }; } return null; } }, { maxTurns: 1 });
+  const ar = T.games[2].bf.find(o => o.def.name === 'Elvish Archdruid'), gi = T.games[1].bf.find(o => o.def.name === 'Hill Giant');
+  check('Curious Colossus: the person picks which opponent', !!asked && asked.options.length === 3, { asked, refused: refusals(A) });
+  check('…that opponent\'s creature loses all abilities and is 1/1; the other opponent\'s is untouched', !!ar && !!ar.neutered && T.games[2].chars(ar).power === 1 && T.games[2].chars(ar).toughness === 1 && !!gi && !gi.neutered && T.games[1].chars(gi).power === 3,
+    { ar: ar && T.games[2].chars(ar), gi: gi && T.games[1].chars(gi) });
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

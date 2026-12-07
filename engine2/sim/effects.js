@@ -967,6 +967,17 @@ const OPS = {
       if (ts.length) { g.note(`    double the counters on ${ts.length > 3 ? ts.length + ' permanents' : ts.map(o => o.def.name).join(', ')}`); g.sba(); }
       return ts.length > 0;
     }
+    // "When this creature leaves the battlefield, put its counters on target creature you control" (Broodguard Elite):
+    // each kind of counter it had (last known, as it left), that many of each.
+    if (/^(?:its|this creature's|that creature's) counters$/i.test(((e.n && e.n.formula) || '').trim()) && !e.counter_kind && ctx.src) {
+      const had = ctx.src.zone === 'battlefield' ? ctx.src.counters : ctx.src.lastCounters;
+      const kinds = Object.entries(had || {}).filter(([, v]) => v > 0);
+      if (!kinds.length) return false;
+      if (ctx.announcing) return OPS.put_counter(g, Object.assign({}, e, { n: { kind: 'fixed', value: kinds[0][1] }, counter_kind: kinds[0][0] }), ctx);
+      let any = false;
+      for (const [k, v] of kinds) any = OPS.put_counter(g, Object.assign({}, e, { n: { kind: 'fixed', value: v }, counter_kind: k }), ctx) || any;
+      return any;
+    }
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null && e.n && e.n.kind === 'x' && !e.n.formula) n = 0;       // "enters with X counters" when it was not cast: X is 0
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
@@ -1556,6 +1567,28 @@ const OPS = {
       const merged = Object.assign({}, e, sp ? { pump: sp.pump, n: sp.n, duration: sp.duration || e.duration } : {}, { target: e.target || (sp && sp.target), text: e.text && /\d+\/\d+|x\/x/i.test(e.text) ? e.text + ' ' + (ctx.abilityText || '') : (ctx.abilityText || e.text || '') });
       const r = animateLand(g, merged, ctx);
       if (r !== null) { if (sp) ctx.skipNext = true; return !!r; }
+    }
+    // "Each creature target opponent controls loses all abilities, becomes a Coward … and has base power and toughness
+    // 1/1" (Curious Colossus): for good, on the creatures there now. The base P/T comes from the set_pt beside it.
+    if (b.loses_abilities && f && f.all && f.controller === 'opp' && (!e.duration || e.duration === 'permanent') && g.table) {
+      if (ctx.announcing) return false;
+      const sp = ctx.next && ctx.next.op === 'set_pt' && ctx.next.pump && (!ctx.next.duration || ctx.next.duration === 'permanent') ? ctx.next : null;
+      const p = sp ? +sp.pump.p : null, t = sp ? +sp.pump.t : null;
+      const sub = (b.sub || []).map(x => String(x).toLowerCase());
+      const flt = Object.assign({}, f, { controller: null, all: false });
+      let k = 0;
+      for (const pl of oppsFor(g, side(e, ctx, 'opp1'))) {
+        const h = pl.game;
+        if (!h) continue;
+        for (const o of h.bf.filter(x => h.isCreature(x) && F.matches(h, flt, x, ctx.src))) {
+          o.neutered = { by: ctx.src, p: Number.isFinite(p) ? p : null, t: Number.isFinite(t) ? t : null, sub };
+          k++;
+        }
+        h.dirty();
+        g.note(`    ${h.name}'s creatures lose all abilities${sp ? ` and are ${p}/${t}` : ''}${sub.length ? ` (${sub.join(', ')})` : ''}`);
+      }
+      if (sp) ctx.skipNext = true;
+      return k > 0;
     }
     return skip(g, ctx, 'type/colour change not modelled: ' + (e.text || ctx.abilityText || JSON.stringify(b)).slice(0, 80));
   },
@@ -2532,7 +2565,16 @@ function runList(g, list, ctx) {
     }
     else if (!fn && e.op === 'set_pt' && (did = animateLand(g, e, ctx)) !== null) did = !!did;
     else if (!fn) g.skip(cardName(ctx), `${e.op} not modelled` + (e.text ? ': ' + e.text.slice(0, 80) : ''));
-    else { const t0 = ctx.effText; ctx.effText = e.text || ctx.parentText || t0; try { did = !!fn(g, e, ctx); } finally { ctx.effText = t0; } }
+    else {
+      // "Choose a creature type. Destroy all creatures that aren't of the chosen type." (Kindred Judgment): a spell's
+      // choice, made as it resolves (the pilot's, or the person's at a live table), kept on the spell for the filters.
+      if (!ctx.announcing && ctx.src && !ctx.typeChosen && /(?:^|\. )choose a creature type\b/i.test(e.text || '') && !/\benters\b/i.test(e.text || '')) {
+        ctx.typeChosen = true;
+        ctx.src.chosenType = g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, ctx.src) : g.chosenType;
+        if (ctx.src.chosenType) g.note(`    ${ctx.src.def.name}: chooses ${ctx.src.chosenType}`);
+      }
+      const t0 = ctx.effText; ctx.effText = e.text || ctx.parentText || t0; try { did = !!fn(g, e, ctx); } finally { ctx.effText = t0; }
+    }
     ctx.prevDid = did;
     if (e.op === 'reanimate' && !ctx.announcing) ctx.revived = did ? [].concat(ctx.last || []).filter(o => o && o.zone === 'battlefield') : [];
     any = any || did;
