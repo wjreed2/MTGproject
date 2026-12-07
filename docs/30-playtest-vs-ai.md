@@ -154,8 +154,8 @@ Everything is in the **engine strip** (bottom right, over the wood, never a dial
 | tap for mana | double-clicks a land of theirs on the table: `tap_mana` (the mana floats; the strip shows it) |
 | activate | clicks a permanent: a menu of its abilities in the strip (crew among them); ninjutsu is asked in the strip when an attacker is unblocked |
 | target, choose | clicks a ringed card on the table, or a name chip in the strip (players, cards off the table). "Any target" offers every living player, the person too (as **You**), and every creature, planeswalker and battle the wording and hexproof, shroud and protection allow; "target player or planeswalker" offers no creatures, "target creature or player" no planeswalkers, "target creature an opponent controls" only theirs. "Target player draws / mills / loses life / gains life / discards / sacrifices" asks which player (the person included) |
-| attack | **Attack** in the strip, a defender chip or a planeswalker on the table, then their creatures |
-| block | clicks an attacker, then one of their creatures on the table or its chip in the strip. A creature that may not block that attacker is a marked chip whose hover text says why, and picking it says why ("Grizzly Bears can't block Serra Angel (it has flying)") without taking it. A menace attacker with one blocker holds **Block** back with a line saying two are needed. **No blocks** in one click |
+| attack | **Attack** in the strip, a defender chip or a planeswalker on the table, then their creatures (on the table, or their chips in the strip) |
+| block | clicks an attacker (on the table, or its chip), then one of their creatures on the table or its chip in the strip. A creature that may not block that attacker is a marked chip whose hover text says why, and picking it says why ("Grizzly Bears can't block Serra Angel (it has flying)") without taking it. A menace attacker with one blocker holds **Block** back with a line saying two are needed. **No blocks** in one click |
 | pass | Space, or **Pass**; **Pass until end of turn** in the strip or the panel |
 | respond | just acts: casting an instant or activating while an AI spell or ability is on the stack is the response |
 | stop at a step | the panel's **Stops** popover: per step, on their own turn and on the others', all off by default, changeable at any time |
@@ -241,6 +241,24 @@ the worker, and that batch simulation is byte-identical.
 
 The tabletop side has its own tests (`server/src/playtest.test.ts`) and `scripts/playtest-shots.mjs` there.
 
+## Unassisted browser games (2026-12-06)
+
+A scripted player drove 28 whole games through the real UI only (deck menu, drags from the hand, clicks on the table,
+the strip, Space), at Faster pace, four at a time, to their natural end: 8 person decks (Krenko, Talrand, Omnath,
+Sythis, Isshin, Lathril, Pantlaza, Winter) against fixture AIs. It plays sensibly, not well: a land a turn, the biggest
+spell it can cast, the commander, the engine's suggested attacks and blocks, "you may" yes, otherwise pass.
+
+- Results: 3 wins, 25 losses; 6 to 19 rounds, 9 to 37 minutes. No stalls, no crashes, no page errors.
+- Fixed from them: fetch lands opened a priority window at every step (148 in one game); "play a land" was offered
+  with no land in hand; target prompts showed engine op names ("(grant_keyword)"); the winner was announced twice;
+  the log came unstuck on a resize; the strip covered the hand in narrow windows; attackers and blockers on a crowded
+  board (a pile of tokens) could not be clicked reliably (now also chips in the strip); tap-for-mana by name picked a
+  tapped land.
+- Refusals seen (30, all in early games) were the player grabbing the wrong card in a crowded hand (the refusal was
+  right each time); none after it aimed with the hand's own hit test.
+- Not-read rows stored: about 60 distinct card effects, all engine coverage (replacement effects, clones, set P/T,
+  morph and megamorph, bestow, "choose a color", some filters and conditions), on AI and person cards alike.
+
 ## Known gaps
 
 - **Ward** is resolved as it triggers (the trigger is shown going on the stack and resolving), with no priority window
@@ -250,5 +268,9 @@ The tabletop side has its own tests (`server/src/playtest.test.ts`) and `scripts
 - **Long games are not tidy:** a big AI board overflows its mat's rows.
 - **Single server process:** sessions live in the archive process. A restart ends them, and the cap is per process. An
   abandoned table holds its slot until the tabletop's 15-minute rule closes it.
+- **Mechanics the engine does not model are not offered to the person either:** face-down cards (morph, megamorph,
+  disguise, cloak, manifest), "as this enters, choose a color / creature type", curses (Aura "enchant player"),
+  foretell, emerge, warp, "free if …" alternatives with a mana cost, attack-exert ("you may exert it as it attacks")
+  and "goad target creature".
 - **The person's choices the engine cannot offer** (some costs it does not model) are refused with "cast it by hand"
   and go on the not-read list; the by-hand hatch is the way through.
