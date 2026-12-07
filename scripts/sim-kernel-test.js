@@ -2954,5 +2954,50 @@ console.log('vocab v7 structured effects: restriction kinds, prevent_damage, cha
   check('"is the chosen type" (Metallic Mimic) stays a logged skip', R.classifyStatic(mim, { op: 'change_type', target: { who: 'self' }, becomes: { sub: ['chosen type'], in_addition: true }, text: mim.a.text }) === null);
 }
 
+console.log('playtest reports — fast lands, Riot Control, "it" after a targeted counter');
+{
+  const { Table } = require('../engine2/sim/table');
+  const E = require('../engine2/sim/effects');
+  const land = (name, text, abilities) => card(name, { types: T(['Land']), abilities: abilities || [] }, { row: { oracle_text: text } });
+  const fast = land('Test Coast', 'This land enters tapped unless you control two or fewer other lands.\n{T}: Add {W} or {U}.', [
+    { kind: 'replacement', effects: [{ op: 'restriction', restriction_kind: 'enters_tapped', target: { who: 'you', object: { or_self: true } }, condition: { text: 'unless you control two or fewer other lands' } }], text: 'This land enters tapped unless you control two or fewer other lands.' },
+    { kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: '{W} or {U}' }], text: '{T}: Add {W} or {U}.' }]);
+  const riot = card('Test Riot', { mana_cost: '{2}{W}', types: T(['Instant']), colors: ['W'], abilities: [{ kind: 'static', effects: [
+    { op: 'gain_life', n: { kind: 'count', of: { types: ['creature'], controller: 'opp' } }, target: { who: 'you' } },
+    { op: 'prevent_damage', target: { who: 'you' }, duration: 'eot' }], text: 'You gain 1 life for each creature your opponents control. Prevent all damage that would be dealt to you this turn.' }] });
+  const bumble = card('Test Bumble', { mana_cost: '{1}{G}{W}{U}', types: T(['Creature'], ['Rabbit']), colors: ['G', 'W', 'U'], pt: { power: '1', toughness: '5' }, abilities: [
+    { kind: 'triggered', trigger: { event: 'cast_spell', subject: { types: ['spell'], controller: 'you' }, controller_scope: 'you' }, effects: [
+      { op: 'put_counter', n: { kind: 'fixed', value: 1 }, counter_kind: '+1/+1', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, text: 'Put a +1/+1 counter on target creature.' },
+      { op: 'grant_keyword', keyword: 'Flying', duration: 'eot', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, text: 'It gains flying until end of turn.' }],
+      text: 'Whenever you cast a spell, put a +1/+1 counter on target creature. It gains flying until end of turn.' }] });
+  const bear = card('Test Bear', { mana_cost: '{1}{G}', types: T(['Creature'], ['Bear']), colors: ['G'], pt: { power: '2', toughness: '2' } });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([fast, riot, bumble, Object.assign({}, bear, { qty: 2 })]) });
+  const mk = () => {
+    const seats = [0, 1, 2, 3].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({ interaction: 'fire' }) }));
+    const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+    for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+    const put = (h, name) => { const o = h.you.library.find(x => x.def.name === name); h.move(o, 'battlefield'); o.sick = false; h.flush(); return o; };
+    return { g: t.games, put };
+  };
+  let { g, put } = mk();
+  put(g[0], 'Island');
+  check('a fast land with one other land enters untapped', put(g[0], 'Test Coast').tapped === false);
+  ({ g, put } = mk());
+  put(g[0], 'Island'); put(g[0], 'Swamp'); put(g[0], 'Island');
+  check('…and with three other lands, tapped', put(g[0], 'Test Coast').tapped === true);
+  ({ g, put } = mk());
+  put(g[1], 'Test Bear'); put(g[2], 'Test Bear'); put(g[3], 'Test Bear'); put(g[0], 'Test Bear');
+  const rc = g[0].you.library.find(x => x.def.name === 'Test Riot'), life0 = g[0].you.life;
+  for (const rec of rc.def.statics) E.run(g[0], rec.a.effects, { src: rc, spell: true });
+  check("Riot Control gains 1 life for each creature the other players control (not your own)", g[0].you.life - life0 === 3, g[0].you.life - life0);
+  ({ g, put } = mk());
+  const b1 = put(g[0], 'Test Bear'), bu = put(g[0], 'Test Bumble');
+  let asked = 0;
+  g[0].pilot.chooseCreatures = (h, cands) => { asked++; return [cands.includes(b1) ? b1 : cands[0]]; };
+  const ctx = { src: bu, trigger: true };
+  E.announce(g[0], bu.def.triggers[0].a.effects, ctx); E.run(g[0], bu.def.triggers[0].a.effects, ctx);
+  check('"Put a +1/+1 counter on target creature. It gains flying": one target, and it gets both', asked === 1 && (b1.counters || {})['+1/+1'] === 1 && g[0].hasKw(b1, 'flying') && !g[0].hasKw(bu, 'flying'), { asked, counters: b1.counters });
+}
+
 console.log(`\nsim kernel: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

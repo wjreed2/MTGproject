@@ -602,7 +602,10 @@ class Game {
       const pay = /you may pay (\d+) life/.exec(t);
       if (pay) { if (this.you.life > 10 + (+pay[1]) && this.payForUntapped !== false) { if (!dry) this.you.life -= +pay[1]; continue; } return true; }
       if (/unless you have two or more opponents/.test(t)) { if (this.livingOpps().length >= 2) continue; return true; }
-      let m = /unless you control (?:an? |two or more |three or more )?(?:other )?([a-z]+)/.exec(t);
+      // Fast lands (Seachrome Coast): read before the subtype rule below, which would take "two" for a land type.
+      let m = /unless you control (two|three) or fewer other lands/.exec(t);
+      if (m) { const n = { two: 2, three: 3 }[m[1]]; if (this.bf.filter(o => o !== obj && o.def.isLand).length <= n) continue; return true; }
+      m = /unless you control (?:an? |two or more |three or more )?(?:other )?([a-z]+)/.exec(t);
       if (m) {
         const need = /two or more/.test(t) ? 2 : /three or more/.test(t) ? 3 : 1;
         const sub = m[1].replace(/s$/, '');
@@ -612,8 +615,6 @@ class Game {
       }
       m = /if you control (two|three|four) or more other lands/.exec(t);
       if (m) { const n = { two: 2, three: 3, four: 4 }[m[1]]; if (this.bf.filter(o => o !== obj && o.def.isLand).length >= n) return true; continue; }
-      m = /unless you control (two|three) or fewer other lands/.exec(t);
-      if (m) { const n = { two: 2, three: 3 }[m[1]]; if (this.bf.filter(o => o !== obj && o.def.isLand).length <= n) continue; return true; }
       // "You may have this land enter tapped. If you do, …" (Mariposa Military Base): untapped, without the bonus.
       if (/^you may have (this|it|~)[a-z ]* enter tapped\b/.test(t.trim())) continue;
       // Any other "unless <condition>": the condition reader decides; unreadable falls back to tapped.

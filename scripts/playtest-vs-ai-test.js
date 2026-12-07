@@ -760,6 +760,26 @@ setInterval(() => {}, 1000);
     check('the not-read list is stored in sim_unread_effects with source "playtest", rows merged, no user or deck in it', !!up && up.vals.includes('playtest') && up.vals.filter(v => v === 'Odd Card').length === 1 && up.vals.includes(3), up && up.vals);
   }
 
+  console.log('token pictures');
+  {
+    const { tokenFace, tokenTextHint } = require('../lib/playtest/session');
+    check("a token's rules text becomes an oracle search hint without its subject", tokenTextHint('This token gets +1/+1 for each other Rat you control.') === '+1/+1 for each other Rat you control' && tokenTextHint('') === '');
+    const asked = [];
+    const results = {
+      rat: [{ name: 'Rat', typeLine: 'Token Creature — Rat', imageUrl: 'https://x/vren-rat.jpg' }],
+      treasure: [{ name: 'Dinosaur // Treasure', typeLine: 'Token Creature — Dinosaur // Token Artifact — Treasure', imageUrl: 'https://x/dino.jpg' },
+        { name: 'Treasure', typeLine: 'Token Artifact — Treasure', imageUrl: 'https://x/treasure.jpg' }],
+    };
+    const realFetch = global.fetch;
+    global.fetch = async url => { const q = decodeURIComponent(/q=([^&]*)/.exec(url)[1]); asked.push(q); return { ok: true, json: async () => ({ cards: /Rat/.test(q) ? (/o:"/.test(q) ? results.rat : []) : results.treasure }) }; };
+    try {
+      const rat = await tokenFace('http://tt', 'Rat', '1/1', 'Token Creature — Rat', ['B'], 'This token gets +1/+1 for each other Rat you control.');
+      check("Vren's Rat is looked up by its rules text first", rat && rat.imageUrl === 'https://x/vren-rat.jpg' && /o:"\+1\/\+1 for each other Rat you control"/.test(asked[0]), asked);
+      const tr = await tokenFace('http://tt', 'Treasure', null, 'Token Artifact — Treasure', [], 'test-only text so the cache misses');
+      check('a Treasure is never pictured by a double-faced "Dinosaur // Treasure" token', tr && tr.imageUrl === 'https://x/treasure.jpg', tr);
+    } finally { global.fetch = realFetch; }
+  }
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

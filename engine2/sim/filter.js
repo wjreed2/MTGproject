@@ -338,6 +338,8 @@ function quantity(g, n, ctx, dflt) {
     if (g.table && of.zone === 'graveyard' && of.controller === 'opp') return g.livingOpps().reduce((a, p) => a + (p.game ? p.game.you.graveyard.filter(o => !of.types || !of.types.length || of.types.some(t => o.def.types.has(String(t).toLowerCase()))).length : 0), 0);
     // Sisay: "for each color among other legendary permanents you control".
     if (/^legendary,? counted by colou?r$/i.test(String(of.text || '').trim())) { const os = select(g, Object.assign({}, of, { text: 'legendary' }), ctx && ctx.src, null); return new Set(os.flatMap(o => o.def.colors || [])).size; }
+    // "…for each creature your opponents control" (Riot Control): the other players' battlefields at a table.
+    if (g.table && of.controller === 'opp' && (!of.zone || of.zone === 'battlefield')) return g.foreignBf().filter(o => matches(g, of, o, ctx && ctx.src, ctx && ctx.evt && ctx.evt.obj)).length;
     let k = select(g, of, ctx && ctx.src, ctx && ctx.evt && ctx.evt.obj).length;
     // "…for each creature on the battlefield": everyone's, at a table.
     if (g.table && of.all && !of.controller && (!of.zone || of.zone === 'battlefield')) k += g.foreignBf().filter(o => matches(g, of, o, ctx && ctx.src)).length;
