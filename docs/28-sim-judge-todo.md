@@ -870,3 +870,165 @@ often enough to justify a pilot change beyond the two A/B-tested above.
   `LIKE … LIMIT 1` (listed above). A shared resolver would close them all.
 - **Production**: the four re-extracted cards and the two new ones are in the LOCAL DB only and wait for a
   production push (not done this round; production was off limits).
+
+## Eleventh round, second part: five more decks, granted abilities, combo plans, judge round 16 (2026-12-06)
+
+### Five more decks (64 in the pool)
+
+Picked for mechanics the pool lacked and little overlap with it. Lists live in the scratchpad only.
+
+| deck | source | why | cards new to the pool | win rate before → final (240 games) |
+|---|---|---|---|---|
+| Nelly Borca, Impulsive Accuser | precon, Blame Game (MKM Commander 2024) | goad, suspect | 45 | 7.9% → 6.7% |
+| Light-Paws, Emperor's Voice | EDHREC average (12.8k decks) | Aura tutoring chains | 39 | 19.6% → 72.9% |
+| Queen Marchesa | EDHREC average (21.8k decks) | the monarch | 25 | 13.8% → 15.4% |
+| Veyran, Voice of Duality | EDHREC average (11.7k decks) | magecraft, trigger doubling | 27 | 15.4% → 26.7% |
+| Marina Vendrell | EDHREC average (13.4k decks) | Rooms (unlock) | 42 | 10.8% → 10.4% |
+
+168 distinct cards were new. One had no semantics and was extracted locally (Shadow Rift, run
+`sim-newdecks-1206c`, `--cards-from-decks` on a directory holding only that name, dry run first: 1 card).
+"Final" is 6c3d9d1 (`wrall5.sh`, 60 pods each, fixed seeds; one standard error is about ±3 points).
+
+- **Light-Paws at 73% is high.** The jump is the search fix below: each Aura cast fetches an Aura with
+  mana value up to the cast one's, and that one triggers again. The constraint was checked in traces (All That
+  Glitters, mana value 2, fetches Daybreak Coronet, 2) and Light-Paws does get removed in some games. The chain
+  is how the deck is built; the opponents in random pods rarely answer a lone 3/3 before it is suited up.
+  Plausible, but the highest rate in the pool: watch it.
+- **Veyran** (+11 points): Veyran's doubling and the Wizards' text are read now.
+- **Nelly, Marina**: low, inside noise. Nelly is a goad precon with little to win with itself; Marina's Rooms were
+  already read.
+
+### Closed
+
+- **Single Combat's cast ban** — "players can't cast creature or planeswalker spells until the end of your
+  next turn" (and "your opponents can't cast X spells"): a table-wide ban that ends after the caster's next turn
+  or when the caster leaves.
+- **Static grants of abilities, read from their text** (the largest skip class). A granted ability in
+  quotation marks is compiled from its text: triggers (this creature attacks / attacks alone / dies / enters /
+  deals combat damage to a player; whenever you cast a kind of spell, gain life, cast a spell sharing a creature
+  type; "only once each turn"), costs (mana, {T}) and the common effects (draw, Treasure / Food / Clue, +1/+1
+  counters, pump, drain, damage to each opponent, gain life, untap, proliferate, scry, surveil, destroy target).
+  Token abilities that the token table did not know (the Wizards Veyran's deck makes) use the same reader.
+  Measured (pool of 64, 400 games, seed 17): grant rows 58 → 47, skip calls 388 → 224.
+- **Trigger doublers** — Veyran (an instant or sorcery cast or copied), Harmonic Prodigy, Wizard's Staff,
+  Delney (a source's triggers happen again).
+- **Suspect** — menace and can't block until the next suspicion ends; "goad all suspected creatures".
+- **Searches** — "with mana value less than or equal to that Aura's" and "with a different name than each
+  Aura you control" (Light-Paws); "attached to Light-Paws".
+- **Conditions** — "if an opponent is the monarch" (Marchesa); "if you cast it" reads the permanent that
+  entered, not the source.
+- **Found while measuring and judging**:
+  - *Mizzix's Mastery* "copy it, and you may cast the copy" copied the Mastery itself (the spell on the stack)
+    rather than the exiled card, and every copy did the same: a game that never ended (an A/B shard hung).
+    Thousand-Year Storm did the same when its spell had already resolved. Fixed; copies cast this way leave the
+    card in exile.
+  - *Sigurd, Jarl of Ravensthorpe* triggered on any counter on a Saga, so its own +1/+1 counter on a Saga
+    creature set it off up to the 20,000-trigger cap (a 2 MB judge log). Counter triggers now read the kind;
+    boast is read from the reminder text.
+  - *Escape Tunnel, Krosan Verge, Esper Panorama, Wight of the Reliquary* name the land they fetch only in
+    text; the pilot never cracked them.
+
+Kernel checks: 410 → 449.
+
+### Combo plans (pilot key `combo`)
+
+The owner, on Thranduil: "you really just want to wait till you get all combo pieces in the gy and then cast
+him and go infinite. single combats aren't really worth it."
+
+**The line.** Thranduil, the Elvenking has the activated abilities of every Elf card in the graveyard. With
+Devoted Druid, Immaculate Magistrate, Imperious Perfect and Lathril, Blade of the Elves there, and Thranduil plus
+one other Elf on the battlefield:
+1. Thranduil taps for {G} (Druid) and untaps by taking a -1/-1 counter (Druid);
+2. Magistrate's ability puts a +1/+1 counter per Elf (2 or more) on Thranduil, more than the -1/-1 it pays —
+   every lap nets mana and toughness: unbounded mana;
+3. Perfect's {G}, {T}: an Elf token each lap: unbounded Elves;
+4. Lathril's {T}, tap ten untapped Elves: each opponent loses 10 and you gain 10 — repeat until the table is dead.
+
+**What the engine needed.** Inherited mana abilities (Druid's {T}: add {G} on Thranduil); "put a -1/-1 counter
+on this creature" as a payable, repeatable cost (not once a turn, not when it would kill); a loop that is
+recognised and taken as a kill rather than run thousands of times.
+
+**Detection** (`engine2/sim/combo.js`, at game start, from the deck's own semantics — no external lists).
+Commander-centred first: a creature that inherits abilities, and the deck's cards of that type. Each ability
+is modelled as a role (untap, mana, counters, tokens, kill) and a small solver looks for an untapper paid for by
+a counter engine with surplus (or a mana engine with net mana), plus a kill; a kill that taps creatures needs a
+token maker. The plan records the state it needs (each role's pieces in the graveyard, the host ready to tap,
+enough of the tribe). A deck "plays combo" when it has a plan and fewer than 10 efficient attackers.
+
+**The pilot on a plan.** Wanted pieces go to the graveyard (discarded to loot and rummage costs, sacrificed,
+chosen first by tutors and loot, kept out of hand); attacks only when free (no possible blocker, or it finishes a
+player), the host never attacks; graveyard hate is the first removal target; it goes off at the first turn the
+state is met: the first laps run for real, then the kill as a shortcut ("combo: … the loop repeats"). The host is
+held until it can go off, unless it is the deck's best setup engine (`combohost`: its own draw-and-discard trigger
+plus two or more legendary Elves to set it off) — then it comes down early to dig. The trace notes once a turn
+"combo plan: assembling … still wanted in the graveyard: …; holding …".
+
+**Loops between triggers** (`Table.loopShortcut`): the same cycle of one player's triggers six times in a row,
+each lap taking life from every opponent and none from its controller, ends the game (Sanguine Bond with
+Exquisite Blood in Edgar's deck now ends in six laps instead of the trigger cap).
+
+**Measured** (final commit):
+- Flagged decks: Thranduil only, for the line above. Over the 64 decks there were no false positives.
+- Misses (decks with a known combo that the detector does not plan for): Edgar (Sanguine Bond or Vito or
+  Bloodthirsty Conqueror with Exquisite Blood — the loop resolves when it happens, but the pilot does not dig
+  for it), Wilhelt (Gravecrawler with Phyrexian Altar — infinite mana that still needs an outlet), Veyran
+  (Thousand-Year Storm with Mizzix's Mastery — big, not infinite). The detector reads only one shape (an
+  inheriting host); two-card trigger loops are the next shape to add.
+- A/B, 1,920 random-pod games (6 × 40 pods × 8), expert against expert without `combo`: 958 against 960 —
+  neutral (only one deck changes its play).
+- Thranduil, 400 games each: without combo play 8.8%, with it 14.0%; holding the commander strictly until
+  the pieces are in (`expert-combohost`) 7.3% — so the commander comes down early to dig, against the
+  owner's first instinct; its own loot trigger is the deck's best way to bin pieces.
+- How often it goes off (100 traced games): all pieces in the graveyard in 8, gone off in 7 (all 7 won), at
+  round 9.0 on average; Thranduil cast in 92 games, round 5.0 on average. Games end around round 8.
+- What stops it: Devoted Druid not in the graveyard in 65 of the 93 games without a go-off, then Immaculate
+  Magistrate (25). At game end the Druid was still in the library in 43 of 100 games and in hand in 10: four
+  single copies in 99 cards seldom all reach the graveyard by round 8. More self-mill would be a list change.
+
+### Measured (final commit 6c3d9d1)
+
+- **Skips** (`skm`, pool of 64, 400 games, seed 17): before this part 404 cards, 474 rows, 185.5 calls a game;
+  final 387 cards, 455 rows, 152.7 calls a game.
+- **Speed** (150 pods = 600 games a run, f89ac35 and final side by side): on the 59 decks the first part
+  ended with, 13.19 / 13.98 games/s at f89ac35 and 13.32 / 13.93 final — unchanged (the limit was 2% beyond
+  the first part's end). On the 64 decks the final engine is 16–20% faster (8.67 / 8.86 / 10.16 against
+  10.34 / 11.56 / 12.15), because games that used to run to the trigger cap (Sigurd, trigger loops) now end.
+- **Checks**: kernel 449 passed; crash sweep `crash.js 300` on the 64 decks 0 throws; full `npm test` passed.
+
+### Judge round 16
+
+40 games, sonnet, `--cover` over the 64 decks (each seated two or three times), seed 44. A first run was
+stopped by a 2 MB game log (Sigurd, above); the judge now skips such a game with a note, and the round was
+rerun after the fix.
+
+| per 100 turns | r14 | r15 | r16 |
+|---|---|---|---|
+| mean turn score | 7.88 | 7.86 | 7.46 |
+| all misplays | 23.4 | 25.8 | 31.6 |
+| engine_suspect | 0.2 | 0.3 | 0.0 |
+| unspent_mana | 6.7 | 8.3 | 12.2 |
+| should_have_cast | 5.1 | 5.3 | 4.7 |
+| bad_attack | 2.3 | 2.9 | 2.8 |
+
+Different pods and five new decks, so not paired with 14 and 15. The rise in unspent mana is concentrated in
+Xyris (11 of 15 turns), Rakdos and Vren; read in the dumps, Xyris's were colour screw (no red source with an
+all-red hand), and Rakdos's in one game were a two-land hand (the others were not read). No engine suspicions were raised. One note led to a fix (Nelly
+on four lands making two mana: Escape Tunnel never cracked).
+
+Thranduil was seated in two games. The judge did not mark holding the commander or keeping creatures home
+as misplays; its notes were about Ripples of Undeath paying 3 life a turn while under pressure. Neither game
+assembled the pieces.
+New decks: Light-Paws scored 8.9 (one note, about the opponents not answering it); Veyran 6.5 (attacks into
+open boards); Marina's notes asked for blockers over Rooms; Marchesa and Nelly few notes.
+
+### Re-extracted locally (await a production push)
+
+- Shadow Rift (new; no semantics before). Push with the six from the first part.
+
+### Still open
+
+- **Combo shapes beyond an inheriting host**: two-card trigger loops (Edgar), infinite mana plus an outlet
+  (Wilhelt). The loop shortcut resolves them when they happen; the pilot does not yet dig for them.
+- **Grant rows left** (47): Ichormoon Gauntlet's loyalty abilities, Birgi's boast twice, conspire and replicate
+  grants, type grants (Angelic Destiny) — each its own subsystem.
+- **Light-Paws at 73%**: watch it (above).
