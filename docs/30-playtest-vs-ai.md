@@ -131,7 +131,7 @@ seats act through their bot; the person's seat and table-wide things through the
 | `hand` (private) | the person's physical hand is made to match the engine's (cards it lacks drawn by name, extra ones put back) |
 | `shuffle` | `pile.shuffle` of that library |
 | `cast`, `move` from a hand or library | `playtest.arrange` (the physical card becomes the one the engine means), then `hand.play` / `pile.take` to a free spot (`playtest.spot`: land, creature, other, or the stack strip) |
-| `move` to graveyard / exile / hand / command | `card.toZone` / `card.toHand`; out of a graveyard or exile, `playtest.read` then `pile.take` |
+| `move` to graveyard / exile / hand / command | `card.toZone` / `card.toHand`; out of a graveyard or exile, `playtest.read` then `pile.take`. Off the battlefield, the card is marked first where it lies (a flash): a creature or planeswalker to a graveyard **dies** (red burst; other permanents go quietly, a Treasure cracked is no event), anything to exile is **exiled** (a pale lift), to a hand or library **returned**; then `LEAVE_LEAD` (0.28 × the pace) before it moves, so the mark is seen on the card |
 | `token` | `card.spawn` with the token's picture from the tabletop's card search |
 | `tap` | one `card.tap` for all the cards of the op |
 | `counters` | `counter.add` by the difference |
@@ -140,10 +140,10 @@ seats act through their bot; the person's seat and table-wide things through the
 | `transform` | `card.transform`; a face-down permanent turned face up (`faceUp`) is flipped where it lies (`card.flip`) |
 | face down | a card cast face down (morph, megamorph, disguise) or manifested is played face down (`hand.play` with `faceUp: false`, or flipped after `pile.take`); a foretold card is laid face down beside its owner's other cards instead of going into the exile pile (where its face would show), and flipped up when it is cast. The tabletop sends a face-down card's face to nobody, the AI sockets included. Ops name it "face-down creature" / "foretold card"; the card's real name rides only in the ref's `real` field, for the adapter to find the physical card, and is never said or shown. The person is told privately what theirs are (a line in the strip: "Your face-down creature is Hooded Hydra (morph)") |
 | `control` | the card moved to its new controller's side |
-| `life`, `cmd_damage` | the life / commander-damage dial turned |
+| `life`, `cmd_damage` | the life / commander-damage dial turned; a life change is also a number rising off the dial (red down, green up) |
 | `poison`, `player_counters`, `designations` | the panel's Game section, per seat (the tabletop has no poison dial): poison, player counters, the monarch, the initiative, the Ring's level ("the Ring (2 of 4)"), the city's blessing; day or night for the table ("It is night") |
 | `trigger`, `ability`, `resolve` | a line, with its source and targets ringed |
-| `attack`, `blocks`, `combat_damage` | no move: the attackers, blockers, defending planeswalker or life dial are ringed and the line says who goes at whom |
+| `attack`, `blocks`, `combat_damage` | no move: the attackers, blockers, defending planeswalker or life dial are ringed and the line says who goes at whom. The combat is also the table's `show.combat`: an arrow from each attacker to what it attacks and a link from each blocker, and the combat panel with every card in the fight as its picture, for every seat to read. It is cleared after the damage step (and at a new turn). `combat_damage` marks each creature or planeswalker hit with its number |
 | `eliminated`, `game_over`, `say` | a line only. Engine lines another op already shows are dropped |
 | `pt`, `damage` | nothing on the table (the line, when it has weight) |
 

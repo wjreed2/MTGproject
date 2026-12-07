@@ -39,7 +39,7 @@ class FakeRoom {
   constructor() {
     this.sockets = new Set(); this.players = {}; this.objects = {}; this.hands = { 0: [], 1: [], 2: [], 3: [] };
     this.libs = {}; this.turn = { activeSeat: null, turnNumber: 0 }; this.state = { on: true, ai: [], pace: { speed: 'normal', paused: false, steps: 0 }, prompt: null, signal: null };
-    this.intents = []; this.seq = 0; this.shows = []; this.shuffles = [];
+    this.intents = []; this.seq = 0; this.shows = []; this.flashes = []; this.shuffles = [];
     for (let s = 0; s < 4; s++) {
       this.objects['trk-life-' + s] = { id: 'trk-life-' + s, kind: 'tracker', owner: s, values: [40], x: 0, z: 0, rot: 0 };
       this.objects['trk-cmd-' + s] = { id: 'trk-cmd-' + s, kind: 'tracker', owner: s, values: [0, 0, 0, 0], x: 0, z: 0, rot: 0 };
@@ -169,7 +169,7 @@ class FakeRoom {
       // the controller's private channel: only to the people at its seat; their acts only to the controller
       case 'playtest.engine': for (const w of this.sockets) if (!w.ai && w.ctlSeat == null && this.players[w.pid] && this.players[w.pid].seat === ws.ctlSeat) this.to(w, { t: 'playtest', m: { k: 'engine', m: m.m } }); return;
       case 'playtest.act': for (const w of this.sockets) if (w.ctlSeat != null && w.ctlSeat === seat) this.to(w, { t: 'playtest', m: { k: 'act', by: ws.pid, a: m.a } }); return;
-      case 'playtest.show': this.shows.push(m.show); return;
+      case 'playtest.show': if (m.show) this.shows.push(m.show); if (m.flash) this.flashes.push(...m.flash); return;
       default: break;
     }
     this.flush();
@@ -276,6 +276,48 @@ setInterval(() => {}, 1000);
   await A.emit({ type: 'poison', seat: 2, poison: 3, text: 'Bot 2: 3 poison counters', weight: 1 });
   await sleep(30);
   check('poison: shown for that seat', room.shows.some(s => s.players && s.players[String(P.tabOf(2))] && s.players[String(P.tabOf(2))].poison === 3));
+  check('life: a change is a number flashed on that seat\'s dial (−3)', room.flashes.some(f => f.seat === P.tabOf(2) && f.text === '-3' && f.tone === 'damage'), room.flashes);
+
+  // combat everyone sees: who attacks whom, the blocks, the hits; and how each permanent leaves (dies, exiled, returned)
+  {
+    const ogre = room.card(P.tabOf(0), face('Test Ogre', 'Creature — Ogre', ''), 0.1, 0.075);
+    const knight = room.card(P.tabOf(2), face('Test Knight', 'Creature — Knight', ''), 0.1, 0.075);
+    const relic = room.card(P.tabOf(2), face('Test Relic', 'Artifact', ''), 0.2, -0.075);
+    const squire = room.card(P.tabOf(2), face('Test Squire', 'Creature — Human', ''), 0.3, 0.075);
+    room.flush(); await sleep(30);
+    const ref = (o, key) => ({ key, name: o.face.name, ext: o.id });
+    const lastCombat = () => room.shows.filter(s => s.combat !== undefined).slice(-1)[0];
+    await A.emit({ type: 'step', seat: 0, step: 'attackers', round: 2, text: 'attackers', weight: 0.2 });
+    await A.emit({ type: 'attack', seat: 0, attackers: [{ card: ref(ogre, '0:70'), defender: 2, target: { kind: 'player', seat: 2, key: 'player:2', name: 'Bot 2' }, power: 5, toughness: 5, keywords: [] }], text: 'Bot 0 attacks Bot 2 with Test Ogre', weight: 4 });
+    await sleep(30);
+    let cb = lastCombat();
+    check('attack: the combat is shown to everyone, each attacker with the seat it attacks', cb && cb.combat && cb.combat.attackers.length === 1 && cb.combat.attackers[0].id === ogre.id && cb.combat.attackers[0].seat === P.tabOf(2), cb);
+    await A.emit({ type: 'blocks', seat: 2, attacker: 0, blocks: [{ attacker: ref(ogre, '0:70'), blockers: [ref(knight, '2:71')] }], text: 'Bot 2 blocks Test Ogre with Test Knight', weight: 3 });
+    await sleep(30);
+    cb = lastCombat();
+    check('blocks: added to the combat shown, attacker by attacker', cb.combat && cb.combat.blocks.length === 1 && cb.combat.blocks[0].attacker === ogre.id && cb.combat.blocks[0].blockers[0] === knight.id, cb);
+    let f0 = room.flashes.length;
+    await A.emit({ type: 'combat_damage', seat: 0, attacker: ref(ogre, '0:70'), blockers: [ref(knight, '2:71')], dealt: [{ card: ref(knight, '2:71'), seat: 2, damage: 5, dies: true }, { card: ref(ogre, '0:70'), seat: 0, damage: 2, dies: false }], text: 'Test Ogre and Test Knight fight', weight: 2 });
+    await sleep(30);
+    check('combat damage: a number on each creature hit', room.flashes.slice(f0).some(f => f.id === knight.id && f.text === '-5') && room.flashes.slice(f0).some(f => f.id === ogre.id && f.text === '-2'), room.flashes.slice(f0));
+    // the mark must reach the table while the card is still where it lies: record whether it was there at the move
+    f0 = room.flashes.length;
+    const n0 = room.intents.length;
+    await A.emit({ type: 'move', seat: 2, card: ref(knight, '2:71'), cards: [ref(knight, '2:71')], from: 'battlefield', to: 'graveyard', fromSeat: 2, toSeat: 2, text: 'Test Knight dies', weight: 2 });
+    const dies = room.flashes.slice(f0).find(f => f.id === knight.id);
+    check('a creature to its graveyard: a "dies" mark on it, and it goes', dies && dies.tone === 'dies' && dies.text === 'Dies' && room.intents.slice(n0).some(i => i.t === 'card.toZone'), { dies, intents: room.intents.slice(n0).map(i => i.t) });
+    f0 = room.flashes.length;
+    await A.emit({ type: 'move', seat: 2, card: ref(relic, '2:72'), cards: [ref(relic, '2:72')], from: 'battlefield', to: 'graveyard', fromSeat: 2, toSeat: 2, text: 'Bot 2 sacrifices Test Relic', weight: 2 });
+    check('…an artifact to the graveyard goes quietly (a Treasure cracked is no event)', !room.flashes.slice(f0).some(f => f.id === relic.id), room.flashes.slice(f0));
+    await A.emit({ type: 'move', seat: 0, card: ref(ogre, '0:70'), cards: [ref(ogre, '0:70')], from: 'battlefield', to: 'exile', fromSeat: 0, toSeat: 0, text: 'Test Ogre is exiled', weight: 2 });
+    check('…exiled: an "exile" mark, not a death', room.flashes.slice(f0).some(f => f.id === ogre.id && f.tone === 'exile' && f.text === 'Exiled'), room.flashes.slice(f0));
+    await A.emit({ type: 'move', seat: 2, card: ref(squire, '2:73'), cards: [ref(squire, '2:73')], from: 'battlefield', to: 'hand', fromSeat: 2, toSeat: 2, text: 'Test Squire returns to its owner\'s hand', weight: 2 });
+    check('…returned to a hand: a "bounce" mark', room.flashes.slice(f0).some(f => f.id === squire.id && f.tone === 'bounce'), room.flashes.slice(f0));
+    await A.emit({ type: 'step', seat: 0, step: 'end_combat', round: 2, text: 'end of combat', weight: 0.2 });
+    await sleep(30);
+    cb = lastCombat();
+    check('end of combat: the combat shown is cleared', cb && cb.combat === null, cb);
+  }
 
   // counters and status words: counters as the table's own, status words (goaded…) as labelled counters beside them
   {
