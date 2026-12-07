@@ -353,6 +353,7 @@ class Stream {
     const op = { type: 'move', seat: fromSeat, card, cards: [card], from, to, fromSeat, toSeat };
     if (to === 'battlefield' && c.obj && c.obj.tapped) op.tapped = true;
     if (castItem && to === 'stack') {
+      if (c.obj) c.obj.countered = false;
       op.type = 'cast';
       op.targets = targetsOf(castItem, this);
       const tg = op.targets.length ? ' targeting ' + op.targets.map(t => t.label).join(', ') : '';
@@ -365,7 +366,7 @@ class Stream {
     if (!from) text = `${nm} appears in ${this.whose(toSeat)} ${to}`;
     else if (to === 'gone') text = `${wz[0].toUpperCase() + wz.slice(1)} ${nm} ${from === 'battlefield' ? 'leaves the battlefield' : 'leaves the ' + from} (removed from the game)`;
     else if (from === 'stack' && to === 'battlefield') text = `${nm} resolves: onto ${this.whose(toSeat)} battlefield`;
-    else if (from === 'stack' && to === 'graveyard') text = `${nm} resolves${p && p.obj && p.obj.def && p.obj.def.isPermanent ? '' : ''} → ${this.whose(toSeat)} graveyard`;
+    else if (from === 'stack' && to === 'graveyard') text = c.obj && c.obj.countered ? `${nm} is countered → ${this.whose(toSeat)} graveyard` : `${nm} resolves → ${this.whose(toSeat)} graveyard`;
     else if (from === 'stack') text = `${nm} leaves the stack → ${this.whose(toSeat)} ${to}`;
     else if (from === 'hand' && to === 'battlefield') text = c.obj && c.obj.def.isLand ? `${W} play${s} ${nm}` : `${W} put${s} ${nm} onto the battlefield`;
     else if (from === 'battlefield' && to === 'graveyard') text = `${wz[0].toUpperCase() + wz.slice(1)} ${nm} ${c.obj && c.obj.def && (c.obj.def.isCreature) ? 'dies' : 'goes to the graveyard'}${on}`;

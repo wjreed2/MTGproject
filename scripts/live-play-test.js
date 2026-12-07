@@ -377,6 +377,7 @@ const at = (T, seat, name) => { for (const z of ['battlefield', 'graveyard', 'ex
     { ask(p) { if (p.kind === 'priority' && p.reason === 'stack' && p.item === 'spell' && p.source === 1 && !countered) { const c = p.legal.find(a => a.counters); if (c) { countered = p.card; return { type: 'cast', id: c.id }; } } return null; } }, { maxTurns: 2 });
   check('the person counters an AI spell from a priority window', countered && countered.name === 'Test Ogre' && at(T, 1, 'Test Ogre') === 'graveyard' && at(T, 0, 'Counterspell') === 'graveyard', { countered, ogre: at(T, 1, 'Test Ogre') });
   check('…and the cast op named the spell before the window', A.ops.some(op => op.type === 'cast' && op.card.name === 'Test Ogre'));
+  check('…the table says the Ogre is countered (not that it resolves); the Counterspell resolves', A.ops.some(op => op.type === 'move' && /Test Ogre is countered → /.test(op.text)) && !A.ops.some(op => /Test Ogre resolves/.test(op.text || '')) && A.ops.some(op => /Counterspell resolves → /.test(op.text || '')), A.ops.filter(op => /Ogre|Counterspell/.test(op.text || '')).map(op => op.text));
 }
 
 // 3c. the person's ETB trigger with a target: asked, and the chosen creature dies.

@@ -194,6 +194,9 @@ function playLive(config, port) {
       D.S.flush();
     };
   }
+  // A countered spell goes to the graveyard without resolving: the stream says so (not "resolves").
+  const counter = T.counter;
+  T.counter = function (item) { const r = counter.apply(this, arguments); if (r && item && item.obj) item.obj.countered = true; return r; };
   if (c.onTable) c.onTable(T, D);
   try { T.play(); }
   catch (e) { e.unread = D.unreadRows(); if (port.unread) try { port.unread(e.unread); } catch (_) { /* gone */ } throw e; }
