@@ -56,10 +56,10 @@ class HumanGame extends Game {
   /** Which card is asking (for prompt text): set as a trigger or ability is put on the stack and as it resolves. */
   _triggerCtx(q) {
     this.liveSrc = q.src;
-    const x = exertGate(this, q);
-    return x === false ? null : super._triggerCtx(x || q);
+    return super._triggerCtx(q);
   }
-  _resolveTrigger(q, ctx) { const x = exertGate(this, q); return x === false ? undefined : super._resolveTrigger(x || q, ctx); }
+  /** The person said whether to exert as the creature attacked (driver exertStep): not the AI's choice (Game._exertGate). */
+  _exertGate(q) { return exertGate(this, q); }
   _ability(src, label, effs, ctx) { const was = this.liveSrc; this.liveSrc = src; try { return super._ability(src, label, effs, ctx); } finally { this.liveSrc = was; } }
   /**
    * A second legendary permanent of the same name may be cast (the legend rule then lets the person keep one); the

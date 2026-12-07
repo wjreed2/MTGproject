@@ -985,7 +985,10 @@ class Game {
     this.sba();
   }
   /** A trigger is about to go on the stack: check "only once each turn" and its "if" clause. Returns its context, or null. */
-  _triggerCtx({ src, rec, evt }) {
+  _triggerCtx(q) {
+    const x = this._exertGate(q);
+    if (x === false) return null;
+    const { src, rec, evt } = x || q;
     const ctx = { src, evt, trigger: true, abilityText: rec.a.text || '' };
     const tc = rec.a.trigger.condition;
     src.used = src.used || {};
@@ -999,7 +1002,26 @@ class Game {
     if (rec.a.trigger.once_each_turn) src.used['t' + rec.idx] = this.turnKey;
     return ctx;
   }
-  _resolveTrigger({ src, rec }, ctx) {
+  /**
+   * "You may exert this creature as it attacks. When you do, …" (rule 701.39). The AI exerts it whenever it may
+   * (not again this turn when the card says "if it hasn't been exerted this turn"); the "when you do" trigger happens
+   * only in a combat the creature was exerted in. Returns false (it does not trigger), a copy of the trigger with its
+   * exert condition settled, or null for any other trigger. HumanGame asks the person instead (driver exertStep).
+   */
+  _exertGate(q) {
+    if (!exertTrigger(q)) return null;
+    const src = q.src, now = this.turnKey + ':' + (this.combat ? this.combat.index : 0);
+    if (src.exertNow !== now) {
+      if (src.exertedKey === this.turnKey && exertOncePerTurn(q)) return false;
+      src.frozen = true; src.exerted = true; src.exertedKey = this.turnKey; src.exertNow = now;
+      this.note(`    ${src.def.name} is exerted`); this.dirty();
+    }
+    return exertSettled(q);
+  }
+  _resolveTrigger(q, ctx) {
+    const x = this._exertGate(q);
+    if (x === false) return;
+    const { src, rec } = x || q;
     if (src && src.def) this.exercise(src.def);
     // An "if" clause is checked again as the ability resolves.
     const tc = rec.a.trigger.condition;
@@ -2509,7 +2531,8 @@ class Game {
   combatPhase(index) {
     this._phase('combat');
     this.combat = { attackers: [], index };
-    if (index > 0) { for (const o of this.bf) if (o.def.isCreature || o.def.isVehicle) o.tapped = false; this.dirty(); }
+    // (an additional combat untaps nothing by itself: the cards that give one say what they untap, e.g. Combat
+    // Celebrant "untap all other creatures you control", and that is in their effects)
     this.emit('begin_combat'); this.flush();
     if (this.over) { this.combat = null; return; }
     if (this.pilot.crew) this.pilot.crew(this);
@@ -2667,6 +2690,17 @@ function crossDef(def) {
 const isEminence = rec => /in the command zone/i.test(((rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text) || '') + ' ' + (rec.a.effects || []).map(e => (e.condition && e.condition.text) || '').join(' '));
 
 const WATERBEND = /^(?:exhaust — )?waterbend \{/i;
+/** An attack trigger that is the "when you do" of "you may exert this creature as it attacks" (Game._exertGate). */
+function exertTrigger(q) {
+  const rec = q && q.rec, src = q && q.src, tr = rec && rec.a && rec.a.trigger;
+  if (!tr || tr.event !== 'attack' || !src || !src.def) return false;
+  const text = String(rec.a.text || ''), cond = String((tr.condition && tr.condition.text) || '');
+  return /\bexert\b/i.test(text + ' ' + cond) || (/^when you do\b/i.test(text.trim()) && /\byou may exert (?:this creature|it) as it attacks\b/i.test(src.def.text || ''));
+}
+/** "If this creature hasn't been exerted this turn, you may exert it as it attacks" (Combat Celebrant). */
+const exertOncePerTurn = q => /hasn'?t been exerted this turn/i.test(String(q.rec.a.text || '') + ' ' + String((q.rec.a.trigger.condition && q.rec.a.trigger.condition.text) || '') + ' ' + String(q.src.def.text || ''));
+/** The trigger without its "you may exert …" / "if it hasn't been exerted" condition: that was settled as it attacked. */
+const exertSettled = q => Object.assign({}, q, { rec: Object.assign({}, q.rec, { a: Object.assign({}, q.rec.a, { trigger: Object.assign({}, q.rec.a.trigger, { condition: null }) }) }) });
 
 // Triggers whose timing lives in their condition text rather than their event.
 // Syr Konrad's other two halves: a creature card reaching any graveyard from off the battlefield, or leaving yours.
