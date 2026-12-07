@@ -824,6 +824,32 @@ for (const toCommand of [true, false]) {
   const res = A.ops.filter(op => op.type === 'resolve' && op.card && /Test (Dawn|Dusk)/.test(op.card.name)).map(op => op.card.name);
   check('two different triggers of the person\'s at once: they order them (Dusk put on first, so Dawn resolves first)', asked && asked.options.length === 2 && asked.min === 2 && res[0] === 'Test Dawn' && res[1] === 'Test Dusk', { asked: asked && asked.options.map(o => o.name), res: res.slice(0, 4) });
 }
+// Many identical triggers (Shared Animosity once per attacking goblin) with one other: the person orders two groups,
+// not every trigger; each group goes on the stack together and every trigger still resolves, in stack order.
+// With priority set to auto-pass ('stops'), they are asked only at their stops.
+const goblins = ['Goblin Instigator', 'Goblin Chieftain', 'Goblin Piledriver', 'Goblin Warchief', 'Goblin Matron', 'Goblin Lackey'];
+for (const respond of ['able', 'stops']) {
+  let order = null;
+  const { A } = scenario(deckOf(['Krenko, Mob Boss', 'Shared Animosity', ...goblins, 'Goblin Bombardment'], 'Mountain'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Shared Animosity', 'Krenko, Mob Boss', 'Goblin Bombardment', ...goblins, 'Mountain', 'Mountain', 'Mountain'] }, 1: { battlefield: ['Island'], life: 200 } },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.phase === 'main1' && ctx.canAttack && !A.c) { A.c = 1; return { type: 'attack' }; } return null; },
+      ask(p) {
+        if (p.kind === 'attackers') return { attacks: p.attackers.map(a => ({ card: a.key, target: 'player:1' })) };
+        if (p.kind === 'choose' && p.what === 'order') { order = p; return { choose: p.options.map(o => o.key).reverse() }; }
+        return null;
+      } }, { maxTurns: 1, respond, stops: { mine: ['end'], theirs: [] } });
+  const pushed = A.ops.filter(op => op.type === 'trigger' && op.card && op.card.name === 'Shared Animosity').length;
+  const resolved = A.ops.filter(op => op.type === 'resolve' && op.card && op.card.name === 'Shared Animosity').length;
+  const asks = A.prompts.filter(p => p.kind === 'priority');
+  if (respond === 'able') {
+    check('identical triggers are ordered as one group: two choices for seven attackers\' triggers, the count in its name', order && order.options.length === 2 && order.min === 2 && order.options.some(o => /Shared Animosity.*\(×7\)/.test(o.name)), order && order.options.map(o => o.name));
+    check('…and every one of them still goes on the stack and resolves', pushed === 7 && resolved === 7, { pushed, resolved });
+    check('…asking for priority (the default): a sacrifice outlet opens windows at each step', asks.length > 3, asks.length);
+  } else {
+    check('priority on auto-pass (respond "stops"): asked only at their stop', asks.length === 1 && asks[0].step === 'end' && asks[0].forced, asks.map(p => p.step || p.reason));
+    check('…the triggers still all resolve', pushed === 7 && resolved === 7, { pushed, resolved });
+  }
+}
 {
   // London mulligan: the first one is free in multiplayer; the second puts one card on the bottom, chosen by the person.
   let mull = 0, bottom = null;

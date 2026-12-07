@@ -13,7 +13,7 @@ const assert = require('assert');
 const http = require('http');
 const express = require('express');
 const { TableClient } = require('../lib/playtest/table-client');
-const { TabletopAdapter, activatedAbilities, PACE_BASE_MS, PAUSE } = require('../lib/playtest/tabletop-adapter');
+const { TabletopAdapter, activatedAbilities, PACE_BASE_MS, PAUSE, REPEAT_PACE } = require('../lib/playtest/tabletop-adapter');
 const { seatMap, SessionManager } = require('../lib/playtest/session');
 const { playtestRouter, playtestConfig } = require('../lib/playtest/routes');
 
@@ -39,7 +39,7 @@ class FakeRoom {
   constructor() {
     this.sockets = new Set(); this.players = {}; this.objects = {}; this.hands = { 0: [], 1: [], 2: [], 3: [] };
     this.libs = {}; this.turn = { activeSeat: null, turnNumber: 0 }; this.state = { on: true, ai: [], pace: { speed: 'normal', paused: false, steps: 0 }, prompt: null, signal: null };
-    this.intents = []; this.seq = 0; this.shows = []; this.shuffles = [];
+    this.intents = []; this.seq = 0; this.shows = []; this.flashes = []; this.shuffles = [];
     for (let s = 0; s < 4; s++) {
       this.objects['trk-life-' + s] = { id: 'trk-life-' + s, kind: 'tracker', owner: s, values: [40], x: 0, z: 0, rot: 0 };
       this.objects['trk-cmd-' + s] = { id: 'trk-cmd-' + s, kind: 'tracker', owner: s, values: [0, 0, 0, 0], x: 0, z: 0, rot: 0 };
@@ -169,7 +169,7 @@ class FakeRoom {
       // the controller's private channel: only to the people at its seat; their acts only to the controller
       case 'playtest.engine': for (const w of this.sockets) if (!w.ai && w.ctlSeat == null && this.players[w.pid] && this.players[w.pid].seat === ws.ctlSeat) this.to(w, { t: 'playtest', m: { k: 'engine', m: m.m } }); return;
       case 'playtest.act': for (const w of this.sockets) if (w.ctlSeat != null && w.ctlSeat === seat) this.to(w, { t: 'playtest', m: { k: 'act', by: ws.pid, a: m.a } }); return;
-      case 'playtest.show': this.shows.push(m.show); return;
+      case 'playtest.show': if (m.show) this.shows.push(m.show); if (m.flash) this.flashes.push(...m.flash); return;
       default: break;
     }
     this.flush();
@@ -281,6 +281,48 @@ setInterval(() => {}, 1000);
   await A.emit({ type: 'poison', seat: 2, poison: 3, text: 'Bot 2: 3 poison counters', weight: 1 });
   await sleep(30);
   check('poison: shown for that seat', room.shows.some(s => s.players && s.players[String(P.tabOf(2))] && s.players[String(P.tabOf(2))].poison === 3));
+  check('life: a change is a number flashed on that seat\'s dial (−3)', room.flashes.some(f => f.seat === P.tabOf(2) && f.text === '-3' && f.tone === 'damage'), room.flashes);
+
+  // combat everyone sees: who attacks whom, the blocks, the hits; and how each permanent leaves (dies, exiled, returned)
+  {
+    const ogre = room.card(P.tabOf(0), face('Test Ogre', 'Creature — Ogre', ''), 0.1, 0.075);
+    const knight = room.card(P.tabOf(2), face('Test Knight', 'Creature — Knight', ''), 0.1, 0.075);
+    const relic = room.card(P.tabOf(2), face('Test Relic', 'Artifact', ''), 0.2, -0.075);
+    const squire = room.card(P.tabOf(2), face('Test Squire', 'Creature — Human', ''), 0.3, 0.075);
+    room.flush(); await sleep(30);
+    const ref = (o, key) => ({ key, name: o.face.name, ext: o.id });
+    const lastCombat = () => room.shows.filter(s => s.combat !== undefined).slice(-1)[0];
+    await A.emit({ type: 'step', seat: 0, step: 'attackers', round: 2, text: 'attackers', weight: 0.2 });
+    await A.emit({ type: 'attack', seat: 0, attackers: [{ card: ref(ogre, '0:70'), defender: 2, target: { kind: 'player', seat: 2, key: 'player:2', name: 'Bot 2' }, power: 5, toughness: 5, keywords: [] }], text: 'Bot 0 attacks Bot 2 with Test Ogre', weight: 4 });
+    await sleep(30);
+    let cb = lastCombat();
+    check('attack: the combat is shown to everyone, each attacker with the seat it attacks', cb && cb.combat && cb.combat.attackers.length === 1 && cb.combat.attackers[0].id === ogre.id && cb.combat.attackers[0].seat === P.tabOf(2), cb);
+    await A.emit({ type: 'blocks', seat: 2, attacker: 0, blocks: [{ attacker: ref(ogre, '0:70'), blockers: [ref(knight, '2:71')] }], text: 'Bot 2 blocks Test Ogre with Test Knight', weight: 3 });
+    await sleep(30);
+    cb = lastCombat();
+    check('blocks: added to the combat shown, attacker by attacker', cb.combat && cb.combat.blocks.length === 1 && cb.combat.blocks[0].attacker === ogre.id && cb.combat.blocks[0].blockers[0] === knight.id, cb);
+    let f0 = room.flashes.length;
+    await A.emit({ type: 'combat_damage', seat: 0, attacker: ref(ogre, '0:70'), blockers: [ref(knight, '2:71')], dealt: [{ card: ref(knight, '2:71'), seat: 2, damage: 5, dies: true }, { card: ref(ogre, '0:70'), seat: 0, damage: 2, dies: false }], text: 'Test Ogre and Test Knight fight', weight: 2 });
+    await sleep(30);
+    check('combat damage: a number on each creature hit', room.flashes.slice(f0).some(f => f.id === knight.id && f.text === '-5') && room.flashes.slice(f0).some(f => f.id === ogre.id && f.text === '-2'), room.flashes.slice(f0));
+    // the mark must reach the table while the card is still where it lies: record whether it was there at the move
+    f0 = room.flashes.length;
+    const n0 = room.intents.length;
+    await A.emit({ type: 'move', seat: 2, card: ref(knight, '2:71'), cards: [ref(knight, '2:71')], from: 'battlefield', to: 'graveyard', fromSeat: 2, toSeat: 2, text: 'Test Knight dies', weight: 2 });
+    const dies = room.flashes.slice(f0).find(f => f.id === knight.id);
+    check('a creature to its graveyard: a "dies" mark on it, and it goes', dies && dies.tone === 'dies' && dies.text === 'Dies' && room.intents.slice(n0).some(i => i.t === 'card.toZone'), { dies, intents: room.intents.slice(n0).map(i => i.t) });
+    f0 = room.flashes.length;
+    await A.emit({ type: 'move', seat: 2, card: ref(relic, '2:72'), cards: [ref(relic, '2:72')], from: 'battlefield', to: 'graveyard', fromSeat: 2, toSeat: 2, text: 'Bot 2 sacrifices Test Relic', weight: 2 });
+    check('…an artifact to the graveyard goes quietly (a Treasure cracked is no event)', !room.flashes.slice(f0).some(f => f.id === relic.id), room.flashes.slice(f0));
+    await A.emit({ type: 'move', seat: 0, card: ref(ogre, '0:70'), cards: [ref(ogre, '0:70')], from: 'battlefield', to: 'exile', fromSeat: 0, toSeat: 0, text: 'Test Ogre is exiled', weight: 2 });
+    check('…exiled: an "exile" mark, not a death', room.flashes.slice(f0).some(f => f.id === ogre.id && f.tone === 'exile' && f.text === 'Exiled'), room.flashes.slice(f0));
+    await A.emit({ type: 'move', seat: 2, card: ref(squire, '2:73'), cards: [ref(squire, '2:73')], from: 'battlefield', to: 'hand', fromSeat: 2, toSeat: 2, text: 'Test Squire returns to its owner\'s hand', weight: 2 });
+    check('…returned to a hand: a "bounce" mark', room.flashes.slice(f0).some(f => f.id === squire.id && f.tone === 'bounce'), room.flashes.slice(f0));
+    await A.emit({ type: 'step', seat: 0, step: 'end_combat', round: 2, text: 'end of combat', weight: 0.2 });
+    await sleep(30);
+    cb = lastCombat();
+    check('end of combat: the combat shown is cleared', cb && cb.combat === null, cb);
+  }
 
   // counters and status words: counters as the table's own, status words (goaded…) as labelled counters beside them
   {
@@ -572,6 +614,29 @@ setInterval(() => {}, 1000);
     await until(() => (engine.filter(m => m.k === 'state').slice(-1)[0].state.stops.mine || []).includes('upkeep'), 2000);
     check('…and shown back in the state', engine.filter(m => m.k === 'state').slice(-1)[0].state.stops.mine.includes('upkeep'));
 
+    // asking for priority, or not: the strip's toggle
+    check('priority is asked by default (shown in the state)', engine.filter(m => m.k === 'state').slice(-1)[0].state.priority === 'ask');
+    let k3 = sent.length;
+    act(person, { kind: 'priority', on: false });
+    await until(() => sent.length > k3, 2000);
+    check('"ask me for priority" off: settings { respond: "stops" } to the driver', sent.slice(k3).some(e => e.type === 'settings' && e.respond === 'stops'), sent.slice(k3));
+    await until(() => engine.filter(m => m.k === 'state').slice(-1)[0].state.priority === 'auto', 2000);
+    check('…and shown back in the state', engine.filter(m => m.k === 'state').slice(-1)[0].state.priority === 'auto');
+    k3 = sent.length;
+    act(person, { kind: 'intent', intent: { type: 'activate', action: 'act:1:2#0', card: A.ids.get('1:2') } });
+    await until(() => sent.length > k3, 2000);
+    check('…a play with nothing asked goes to the driver (taken at its next window), not refused', sent.slice(k3).some(e => e.type === 'activate' && e.id === 'act:1:2#0'), sent.slice(k3));
+    act(person, { kind: 'priority', on: true });
+    await until(() => sent.slice(k3).some(e => e.type === 'settings' && e.respond === 'able'), 2000);
+    check('…on again: settings { respond: "able" }', sent.slice(k3).some(e => e.type === 'settings' && e.respond === 'able'));
+    ret = null; p = A.ask({ kind: 'priority', reason: 'stack', active: 0, stack: [], legal: [], text: 'Bot 0\'s spell is on the stack. You have priority.', default: { type: 'pass' } }).then(r => { ret = r; });
+    w = await nextWait(engine, 'priority');
+    act(person, { kind: 'priority', on: false });
+    await until(() => ret, 2000);
+    check('…switched off while asked: that question is passed', !!ret && !!(ret.pass || ret.type === 'pass'), ret);
+    act(person, { kind: 'priority', on: true });
+    await sleep(30);
+
     // yes / no, numbers, modes, mulligan
     ret = null; p = A.ask({ kind: 'pay', amount: 2, reason: 'Rhystic Study', source: 0, text: 'Pay {1}?', default: { pay: false } }).then(r => { ret = r; });
     w = await nextWait(engine, 'yesno'); act(person, { kind: 'reply', id: w.id, answer: { yes: true } }); await until(() => ret, 2000);
@@ -655,6 +720,23 @@ setInterval(() => {}, 1000);
     await until(() => done2, 2000);
     check('resume: it goes on', done2);
     A.o.paceScale = 0;
+
+    // one trigger again and again (Shared Animosity per attacker): every op, but quick, and one line for the run
+    await A.emit({ type: 'step', seat: 0, step: 'attackers', round: 1, text: 'attackers', weight: 0.2 });
+    const trig = { type: 'trigger', seat: 0, card: { key: '0:300', name: 'Shared Animosity' }, targets: [], text: 'Bot 0: Shared Animosity trigger goes on the stack', weight: 1 };
+    const s0 = says(room).length;
+    for (let i = 0; i < 6; i++) await A.emit(Object.assign({}, trig));
+    await sleep(30);
+    check('a run of one trigger: only its first is said while it runs', says(room).length - s0 === 1, says(room).slice(s0).map(x => x.text));
+    A.o.paceScale = 1;
+    check('…its repeats wait a fraction of the usual pause', REPEAT_PACE < 0.2 && A.pauseMs(trig) > 0);
+    A.o.paceScale = 0;
+    await A.emit({ type: 'resolve', seat: 0, item: 'trigger', card: trig.card, text: 'Shared Animosity trigger resolves', weight: 0.5 });
+    await sleep(30);
+    const sum = says(room).slice(s0).map(x => x.text);
+    check('…and when it ends, one line says how many', sum.length === 2 && /Shared Animosity trigger ×6 on the stack/.test(sum[1]), sum);
+    await A.emit({ type: 'step', seat: 0, step: 'blockers', round: 1, text: 'blockers', weight: 0.2 });
+    check('a new step starts afresh: the same trigger is not a repeat', A.repeatOf(trig) === false);
   }
 
   console.log('adapter: what counts as a mana source');

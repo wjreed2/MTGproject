@@ -102,7 +102,10 @@ class LiveTable extends Table {
  *   seed        rng seed (shuffles and AI choices)
  *   maxTurns    rounds before the game is called a draw (default 40)
  *   respond     'never' turns every priority window off (the person only acts on their own turn);
- *               anything else (default 'able') gives them priority at every window where they could act
+ *               'stops' (auto-pass) asks only at their stops: everywhere else it passes for them, and a play they
+ *               make unasked (a card dragged, an ability clicked) is taken at the next window;
+ *               anything else (default 'able') gives them priority at every window where they could act.
+ *               Changed in play with the settings event { respond }.
  *   stops       steps to stop at even when the person has nothing obvious to do: { mine: [...], theirs: [...] }
  *               of 'upkeep','draw','main1','combat','attackers','blockers','damage','main2','end' (all off by
  *               default; a plain list means both). Without a stop, a step opens a window only if they could act.
@@ -264,6 +267,7 @@ function makeDriver(c, port, hs) {
           if (ev.stop) { const w = ev.stop.whose === 'theirs' ? 'theirs' : 'mine', st = D.stops[w]; if (STOP_STEPS.includes(ev.stop.step)) { if (ev.stop.on === false) st.delete(ev.stop.step); else st.add(ev.stop.step); } }
           if (ev.ownStack !== undefined) c.ownStack = !!ev.ownStack;
           if (ev.autoPass !== undefined) c.autoPass = !!ev.autoPass;
+          if (ev.respond === 'able' || ev.respond === 'stops') c.respond = ev.respond;
           if (ev.passUntil === 'end_of_turn') { D.passUntil = D.turnId(); D.passMain = false; }
           if (ev.passUntil === null) D.passUntil = null;
           return true;
@@ -616,6 +620,7 @@ function makeDriver(c, port, hs) {
       if (top) {
         if (top.liveOffered) return null;
         top.liveOffered = true;
+        if (c.respond === 'stops') { D.count('priority_auto'); return null; }   // auto-pass: they act by doing it (the queue above)
         if (top.g === g && !c.ownStack) return null;
         if (D.passing()) return null;
         const sig = top.trigger ? (top.g.seat + ':' + (top.src && top.src.def ? top.src.def.name : top.label)) : null;
@@ -626,6 +631,7 @@ function makeDriver(c, port, hs) {
         if (!v.active) return null;
         const forced = D.stopOn(v.active, step);
         if (!STEP_WINDOWS.includes(step) && !forced) return null;
+        if (c.respond === 'stops' && !forced) { D.count('priority_auto'); return null; }
         if ((step === 'main1' || step === 'main2') && v.active === g) return null;     // their own main phase: the turn prompt is the stop
         const key = D.turnId() + ':' + step + ':' + (v.active.combat ? v.active.combat.index : '');
         if (D.seenSteps.has(key)) return null;
@@ -1156,20 +1162,23 @@ function makeDriver(c, port, hs) {
     },
     /**
      * Several triggers of the person's at once: they say the order they go on the stack (the last one put on resolves
-     * first). Identical triggers (the same card's) are not asked about. The default is the engine's order.
+     * first). Identical triggers (the same card's, the same words: Shared Animosity once per attacker) are one group:
+     * their order among themselves changes nothing, so the person orders the groups and each group goes on the stack
+     * together, in the engine's order. Not asked when there is only one group. The default is the engine's order.
      */
     orderTriggers(g, queue) {
-      if (!D.S || !D.S.live || queue.length < 2 || queue.length > 12) return;
+      if (!D.S || !D.S.live || queue.length < 2) return;
       const label = q => `${q.src && q.src.def ? q.src.def.name : 'a trigger'}${q.rec && q.rec.a && q.rec.a.text ? ': ' + String(q.rec.a.text).replace(/^(when|whenever|at)\b[^,]*,\s*/i, '').slice(0, 70) : ''}`;
-      if (new Set(queue.map(label)).size < 2) return;
-      const options = queue.map((q, i) => ({ key: 'trigger:' + i, name: label(q), seat: g.seat, zone: 'trigger' }));
-      const order = D.ask({ kind: 'choose', what: 'order', purpose: 'trigger_order', min: queue.length, max: queue.length, options, default: { choose: options.map(o => o.key) },
-        text: `Your ${queue.length} triggers go on the stack: pick them in order, first on first (the last one you pick resolves first)` }, a => {
+      const groups = [];
+      for (const q of queue) { const l = label(q), gr = groups.find(x => x.label === l); if (gr) gr.items.push(q); else groups.push({ label: l, items: [q] }); }
+      if (groups.length < 2 || groups.length > 12) return;
+      const options = groups.map((gr, i) => ({ key: 'trigger:' + i, name: gr.items.length > 1 ? `${gr.label} (×${gr.items.length})` : gr.label, seat: g.seat, zone: 'trigger' }));
+      const order = D.ask({ kind: 'choose', what: 'order', purpose: 'trigger_order', min: groups.length, max: groups.length, options, default: { choose: options.map(o => o.key) },
+        text: `Your ${queue.length} triggers go on the stack: pick them in order, first on first (the last one you pick resolves first)${groups.length < queue.length ? '. Identical triggers go on together' : ''}` }, a => {
         const ks = [...new Set([].concat((a && a.choose) || []))].filter(k => options.some(o => o.key === k));
-        return ks.length === queue.length ? ks.map(k => +k.split(':')[1]) : options.map((_, i) => i);
+        return ks.length === groups.length ? ks.map(k => +k.split(':')[1]) : options.map((_, i) => i);
       });
-      const was = queue.slice();
-      queue.length = 0; for (const i of order) queue.push(was[i]);
+      queue.length = 0; for (const i of order) queue.push(...groups[i].items);
     },
     yesno(spec) {
       return D.ask({ kind: 'yesno', what: spec.what, card: spec.card ? D.ref(spec.card) : null, amount: spec.amount, private: !!spec.private, default: { yes: !!spec.dflt }, text: spec.text, yesWord: spec.yesWord, noWord: spec.noWord },
