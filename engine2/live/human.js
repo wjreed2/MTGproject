@@ -353,6 +353,18 @@ function makeHumanPilot(D) {
     },
     orderTriggers(g, queue) { D.orderTriggers(g, queue); },
     // ── choices the newer rules ask for (game.js / effects.js hooks) ─────────
+    /** Imprint a land (Extraplanar Lens): which land of theirs, or none ("you may"). */
+    chooseImprint(g, src, lands, dflt) {
+      if (!D.yesno({ what: 'may', card: src, text: `${src.def.name}: exile a land you control (its name is the one ${src.def.name} works for)?`, dflt: !!dflt })) return null;
+      return D.choose({ what: 'imprint', text: `${src.def.name}: exile which land?`, cands: lands, min: 1, max: 1, dflt: [dflt || lands[0]], source: src })[0] || null;
+    },
+    /** "Sacrifice a creature or discard a card" (Bone Shards): which one to pay. */
+    chooseAdditionalCost(g, obj, list, dflt) {
+      const word = ac => ({ sacrifice: 'Sacrifice', discard: 'Discard', pay_life: 'Pay life', tap_untapped: 'Tap' })[ac.kind] || ac.kind;
+      const say = ac => { const n = ac.n || 1; return ac.kind === 'sacrifice' ? `Sacrifice ${n === 1 ? 'a' : n} ${(ac.what && ac.what.types && ac.what.types[0]) || 'permanent'}${n === 1 ? '' : 's'}` : ac.kind === 'discard' ? `Discard ${n === 1 ? 'a card' : n + ' cards'}` : ac.kind === 'pay_life' ? `Pay ${n} life` : word(ac); };
+      const i = D.pickOne({ card: obj, what: 'additional_cost', text: `${obj.def.name}: pay which additional cost?`, options: list.map(say), dflt: Math.max(0, list.indexOf(dflt)) });
+      return list[i] || dflt;
+    },
     /** "As this enters, choose a color." */
     chooseColor(g, obj) {
       const dflt = ai.chooseColor(g, obj), list = ['W', 'U', 'B', 'R', 'G'], word = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };

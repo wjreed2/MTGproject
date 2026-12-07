@@ -1228,6 +1228,7 @@ class Game {
   /** The mana the rules add when `obj` is tapped for `units` (triggered mana abilities: straight into the pool), and whether it is kept from untapping. */
   manaBonusFor(obj, units) {
     const out = [], from = [];
+    let same = 0;
     let freeze = false;
     const land = this.isLandObj(obj), basic = obj.def.supertypes && obj.def.supertypes.has('basic');
     for (const { src, home, sp } of this.manaBonuses().list) {
@@ -1239,17 +1240,18 @@ class Game {
         if (sp.basic && !basic) continue;
         if (sp.whose === 'you' ? home !== this : sp.whose === 'opp' ? home === this : false) continue;
       }
+      if (sp.sameName && !(src.imprinted && src.imprinted.def.name === obj.def.name)) continue;     // Extraplanar Lens
       if (sp.freeze) { freeze = true; continue; }
       const col = src.chosenColor;
       if (sp.ofChosen && !(col && units.some(u => u.includes(col)))) continue;
       let add;
-      if (sp.kind === 'same') add = Array(sp.n).fill([...new Set(units.join('').split(''))].join('') || 'C');
+      if (sp.kind === 'same') { same += sp.n; from.push(src.def.name); continue; }      // of the type the land made on this tap: filled in by the caller
       else if (sp.kind === 'chosen') add = Array(sp.n).fill(col || (this.identity && this.identity.length ? this.identity : 'C'));     // no colour on record (put in play by a test or an effect): any of theirs
       else if (sp.kind === 'any') add = Array(sp.n).fill(this.identity && this.identity.length ? this.identity : 'C');
       else add = sp.units.slice();
       out.push(...add); from.push(src.def.name);
     }
-    return { units: out, from, freeze };
+    return { units: out, same, from, freeze };
   }
   sources() {
     const c = this._refresh();
@@ -1342,15 +1344,19 @@ class Game {
         }
         if (rules.lantern && d.isLand && pick.units.length === 1) pick = { units: [this.identity], input: pick.input, inputPips: pick.inputPips, life: pick.life };
         // Tapped for mana: Mana Reflection / Nyxbloom multiply what it makes; Utopia Sprawl, Mirari's Wake, Mana Flare… add theirs.
-        let bonus = null;
+        let bonus = null, linked = null;
         if (!pick.input && !oneShot && !pick.noTap && pick.units.length) {
           const made = pick.units;
-          if (mult > 1) pick = Object.assign({}, pick, { units: [].concat(...Array(mult).fill(made)) });
           bonus = this.manaBonusFor(obj, made);
-          if (bonus.units.length) pick = Object.assign({}, pick, { units: pick.units.concat(bonus.units) });
+          const other = bonus.units, same = bonus.same;
+          // What the land makes on this tap, multiplied (Mana Reflection) and with "one mana of any type that land produced" (Mirari's Wake):
+          // all of the one type it made. A land with a choice ({W} or {U}) is one colour per tap: `linked` builds the units for a colour.
+          const build = made1 => [].concat(...Array(mult).fill(made1), Array(same).fill(made1[0]), other);
+          if ((mult > 1 || same) && made.length === 1 && made[0].length > 1) linked = { colours: made[0], build: c => build([c]) };
+          pick = Object.assign({}, pick, { units: linked ? build([made[0][0]]) : [].concat(...Array(mult).fill(made), same ? Array(same).fill(made.length === 1 ? made[0] : [...new Set(made.join('').split(''))].join('')) : [], other) });
         }
         return { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: pick.life, oneShot: oneShot && options.length === 1, extra: pick.extra || null, noTap: !!pick.noTap,
-          bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze), mult: mult > 1 && !pick.input && !oneShot && !pick.noTap ? mult : 1 };
+          bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze), mult: mult > 1 && !pick.input && !oneShot && !pick.noTap ? mult : 1, linked };
       };
       // Mana with a spending restriction is offered only for spells it may pay for (`sourcesFor`).
       const free = choose(options.filter(o => !o.only)), limited = options.filter(o => o.only);
@@ -1359,8 +1365,18 @@ class Game {
       entry.limited = limited.map(o => ({ only: o.only, pick: choose((free ? options.filter(x => !x.only) : []).concat([o])) }));
       out.push(entry);
     }
+    // A land that makes one colour of a choice, with its extra mana of that type: by default the colour the other sources make least.
+    for (let i = 0; i < out.length; i++) {
+      const s = out[i];
+      if (!s || !s.linked) continue;
+      const have = c => out.reduce((n, x) => n + (x === s ? 0 : x.units.filter(u => u.includes(c)).length), 0);
+      const c = s.linked.colours.split('').sort((a, b) => have(a) - have(b))[0];
+      out[i] = Object.assign({}, s, { units: s.linked.build(c) });
+    }
     return out;
   }
+  /** A source whose tap is one colour of a choice (see `linked` in sources()) made of colour `c`, or itself. */
+  linkedAs(s, c) { return s.linked && s.linked.colours.includes(c) ? Object.assign({}, s, { units: s.linked.build(c) }) : s; }
   /** Mana sources usable for `spendOn` (a spell being cast), or for anything else when it is null. */
   sourcesFor(spendOn) {
     const all = this.sources();
@@ -1374,7 +1390,18 @@ class Game {
     return out;
   }
   available(spendOn) { let n = this.you.pool.length; for (const s of this.sourcesFor(spendOn || null)) n += s.units.length - (s.input || 0) - (s.inputPips || []).length; return n; }
-  planPay(cost, spendOn) { return planPayment(cost, this.you.pool, this.sourcesFor(spendOn || null)); }
+  planPay(cost, spendOn) {
+    const src = this.sourcesFor(spendOn || null);
+    const p = planPayment(cost, this.you.pool, src);
+    if (p || !src.some(s => s.linked)) return p;
+    // Lands whose extra mana is "of the type it produced": one colour per tap. Try each colour the cost asks for, for all of them,
+    // then one land at a time.
+    const want = [...new Set(cost.pips.join('').split('').filter(c => /[WUBRG]/.test(c)))];
+    for (const c of want) { const q = planPayment(cost, this.you.pool, src.map(s => this.linkedAs(s, c))); if (q) return q; }
+    const linked = src.filter(s => s.linked);
+    for (const c of want) for (const l of linked) { const q = planPayment(cost, this.you.pool, src.map(s => (s === l ? this.linkedAs(s, c) : s))); if (q) return q; }
+    return null;
+  }
   pay(plan) {
     const byId = new Map(this.sources().map(s => [s.id, s]));
     for (const s of this.sources()) if (s.limited && !s.units.length) byId.set(s.id, s.limited[0].pick);
@@ -1527,7 +1554,10 @@ class Game {
     if (this.table && this.table.cantCast(this, obj)) return null;
     const cost = this.spellCost(obj, mode);
     if (cost.life && cost.life >= this.you.life) return null;
-    for (const ac of d.additional) {
+    for (const grp of addlGroups(d)) {
+      // "Sacrifice a creature or discard a card" (Bone Shards): a choice of one, castable when either can be paid.
+      if (grp.length > 1) { if (!grp.some(ac => this.addlPayable(ac, obj))) return null; continue; }
+      const ac = grp[0];
       if (ac.kind === 'kicker' || /you may/i.test(ac.text || '')) continue;
       const n = ac.n || 1;
       if (ac.kind === 'sacrifice') { if (F.select(this, ac.what || {}, obj).filter(o => o !== obj).length < n) return null; }
@@ -1631,6 +1661,26 @@ class Game {
     if (!plan) return null;
     return { cost, plan, x, mode, delve, convoke, kicks, kickX, spree, buyback: !!buyback, squad };
   }
+  /** Can one simple additional cost (sacrifice, discard, pay life, tap) be paid for `obj`? */
+  addlPayable(ac, obj) {
+    const n = ac.n || 1;
+    if (ac.kind === 'sacrifice') return F.select(this, ac.what || {}, obj).filter(o => o !== obj).length >= n;
+    if (ac.kind === 'discard') return this.you.hand.filter(o => o !== obj).length >= n;
+    if (ac.kind === 'pay_life') return this.you.life > n;
+    if (ac.kind === 'tap_untapped') return this.tapCostPicks(ac, obj).length >= n;
+    return false;
+  }
+  /** Of costs joined by "or", the one that costs least: a token or a cheap creature to sacrifice, a spare land to discard. */
+  addlCheapest(list, obj) {
+    const lands = this.bf.filter(o => o.def.isLand).length;
+    const price = ac => {
+      if (ac.kind === 'sacrifice') return Math.min(...F.select(this, ac.what || {}, obj).filter(o => o !== obj).map(o => (o.isToken ? 0 : o.isCommander ? 50 : (o.def.mv || 0) + 1)));
+      if (ac.kind === 'discard') return Math.min(...this.you.hand.filter(o => o !== obj).map(o => (o.def.isLand ? (lands >= 5 ? 0 : 4) : (o.def.mv || 0) + 1)));
+      if (ac.kind === 'pay_life') return (ac.n || 1) / 2;
+      return 1;
+    };
+    return list.slice().sort((a, b) => price(a) - price(b))[0] || null;
+  }
   /** Untapped permanents that can be tapped for "As an additional cost, tap an untapped Vampire you control". */
   tapCostPicks(ac, obj) {
     const what = Object.assign({}, ac.what || {}, { tapped: undefined });
@@ -1674,7 +1724,15 @@ class Game {
     if (info.delve) for (const o of this.you.graveyard.slice().sort((a, b) => (a.def.isCreature ? 1 : 0) - (b.def.isCreature ? 1 : 0)).slice(0, info.delve)) this.move(o, 'exile');
     if (info.convoke && info.convoke.length) { for (const o of info.convoke) o.tapped = true; this.dirty(); this.tappedNow(info.convoke); }
     this.castNames.add(d.name);
-    for (const ac of d.additional) {
+    for (const grp of addlGroups(d)) {
+      let ac = grp[0];
+      if (grp.length > 1) {
+        const ok = grp.filter(x => this.addlPayable(x, obj));
+        const dflt = this.addlCheapest(ok, obj);
+        ac = ok.length > 1 && this.pilot.chooseAdditionalCost ? this.pilot.chooseAdditionalCost(this, obj, ok, dflt) || dflt : dflt;
+        if (!ac) continue;
+        this.note(`    ${d.name}: pays ${String(ac.kind).replace(/_/g, ' ')} as its additional cost`);
+      }
       if (ac.kind === 'kicker' || /you may/i.test(ac.text || '')) continue;
       const n = ac.n || 1;
       if (ac.kind === 'sacrifice') for (const o of this.pilot.chooseSacrifice(this, F.select(this, ac.what || {}, obj).filter(o => o !== obj), n)) { obj.sacrificedFor = o; this.sacrifice(o); }
@@ -2728,6 +2786,19 @@ function beholdCost(ac) {
   if (ac._behold !== undefined) return ac._behold;
   const m = /^(?:as an additional cost to cast this spell, )?behold (?:a|an) ([a-z]+)( and exile it)?\.?$/i.exec(String(ac.text || '').trim());
   return (ac._behold = m ? { sub: m[1].toLowerCase(), exile: !!m[2] } : null);
+}
+/** Additional costs in groups: entries that share one "X or Y" text are a choice of one (Bone Shards), the rest stand alone. */
+function addlGroups(d) {
+  if (d._addlGroups) return d._addlGroups;
+  const out = [], byText = new Map();
+  for (const ac of d.additional || []) {
+    const t = String(ac.text || '').trim().toLowerCase();
+    const shared = t && /\bor\b/.test(t) && (d.additional || []).filter(x => String(x.text || '').trim().toLowerCase() === t).length > 1;
+    if (shared && byText.has(t)) { byText.get(t).push(ac); continue; }
+    const g = [ac]; if (shared) byText.set(t, g); out.push(g);
+  }
+  Object.defineProperty(d, '_addlGroups', { value: out, enumerable: false, configurable: true });
+  return out;
 }
 function revealCost(ac) {
   if (ac._reveal !== undefined) return ac._reveal;

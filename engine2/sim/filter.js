@@ -511,7 +511,7 @@ function condition(g, cond, ctx) {
   {
     const about0 = (ctx && ctx.obj) || (ctx && ctx.evt && ctx.evt.obj) || null;
     const last0 = (ctx && ctx.last && ctx.last[0]) || null;
-    if (/^if you'?ve completed a dungeon$/.test(t)) return (g.dungeonsDone || 0) > 0;
+    if (/^(if|as long as) you'?ve completed a dungeon$/.test(t)) return (g.dungeonsDone || 0) > 0;
     if (/^the first card you foretell each turn$/.test(t)) return g.foretellKey !== g.turnKey;
     // Madness: "if it has madness" (Anje), "if this spell's / its madness cost was paid".
     if (/^if it has madness$/.test(t)) { const o = about0; return !!(o && o.def.alternative.some(a => a.name === 'madness')); }

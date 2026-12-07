@@ -278,7 +278,7 @@ function manaBonusSpec(def, a) {
     if (!once.length) return null;
     sp.kind = 'fixed'; sp.units = once; sp.n = once.length;
   }
-  if (sp.sameName) return null;                     // Extraplanar Lens: the imprinted land is not tracked
+  if (sp.sameName && sp.kind !== 'same') return null;     // Extraplanar Lens: "one mana of any type that land produced", for the imprinted land's name
   return sp;
 }
 

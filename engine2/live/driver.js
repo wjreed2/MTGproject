@@ -158,6 +158,13 @@ function playLive(config, port) {
     g.yourTurn = function () { const r = yt.apply(this, arguments); if (!this.over && !this.eliminated) D.stepOp(this, 'cleanup'); return r; };
     // An Aura whose creature left the battlefield goes to its owner's graveyard (rule 704.5m), so "when this is put
     // into a graveyard from the battlefield" (Rancor) triggers. Live tables only: batch simulation leaves it be.
+    // A spell whose effect needs a target is not cast with none there (Pitfall Trap with no attacker): AI seats and the person alike.
+    const castable = g.castable;
+    g.castable = function (obj, mode) {
+      const r = castable.apply(this, arguments);
+      if (!r || !D.S || !D.S.live || !obj || !obj.def || obj.def.isPermanent || mode === 'facedown' || mode === 'back') return r;
+      return L.noTargetReason(this, obj.def, obj) ? null : r;
+    };
     const sba = g.sba;
     g.sba = function () {
       const r = sba.apply(this, arguments);

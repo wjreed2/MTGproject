@@ -1055,6 +1055,26 @@ for (const toCommand of [true, false]) {
     { legal: yes.legal, drake: at(yes.T, 0, 'Test Drake'), life: yes.T.games[0].you.life });
 }
 {
+  // A spell whose effect needs a target is not offered (to the person) or cast (by an AI seat) with none there: Pitfall Trap with no attacker.
+  const pit = made({ name: 'Test Pitfall', types: ['instant'], cost: '{2}{W}', colors: ['W'], abilities: [{ kind: 'static', effects: [{ op: 'destroy', target: { who: 'any', n_targets: 1, object: { types: ['creature'], text: 'attacking, without flying' } } }], text: 'Destroy target attacking creature without flying.' }] });
+  let mine = null, aiCan = null, TT = null;
+  scenario(deckOf([pit, 'brute'], 'Plains'), deckOf([pit, 'brute'], 'Plains'),
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Test Brute'], hand: ['Test Pitfall'] }, 1: { battlefield: ['Plains', 'Plains', 'Plains'], hand: ['Test Pitfall'] }, after: t => { TT = t; } },
+    { turn(ctx) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !mine) { mine = ctx.legal.filter(x => x.card.name === 'Test Pitfall'); const g1 = TT.games[1]; aiCan = g1.castable(g1.you.hand.find(o => o.def.name === 'Test Pitfall'), 'hand'); } return null; } }, { maxTurns: 1 });
+  check('Pitfall Trap-style "destroy target attacking creature" with no attacker: not offered to the person, and not castable for an AI seat', Array.isArray(mine) && mine.length === 0 && !aiCan, { mine, aiCan: !!aiCan });
+}
+{
+  // "Sacrifice a creature or discard a card" (Bone Shards): the person picks which one; only that one is paid.
+  const shards = made({ name: 'Test Shards', types: ['sorcery'], cost: '{U}', colors: ['U'], abilities: [{ kind: 'static', effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'You gain 1 life.' }] });
+  shards.ir.faces[0].costs.additional = [{ kind: 'sacrifice', n: null, what: { types: ['creature'], controller: 'you' }, text: 'sacrifice a creature or discard a card' }, { kind: 'discard', n: 1, text: 'sacrifice a creature or discard a card' }];
+  let ask = null;
+  const { T } = scenario(deckOf([shards, 'brute', 'bear'], 'Island'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Island', 'Test Brute'], hand: ['Test Shards', 'Test Bear'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.r) { A.r = 1; return { type: 'cast', card: { name: 'Test Shards' } }; } return null; },
+      ask(p) { if (p.kind === 'modes' && p.what === 'additional_cost') { ask = p; return { modes: [p.options.findIndex(o => /^Discard/.test(o.text))] }; } return null; } }, { maxTurns: 1 });
+  check('Bone Shards-style "sacrifice a creature or discard a card": the person is asked which; discarding keeps the creature', !!ask && ask.options.length === 2 && at(T, 0, 'Test Bear') === 'graveyard' && at(T, 0, 'Test Brute') === 'battlefield' && at(T, 0, 'Test Shards') === 'graveyard', { ask: ask && ask.options.map(o => o.text), bear: at(T, 0, 'Test Bear'), brute: at(T, 0, 'Test Brute') });
+}
+{
   // Utopia Sprawl at a live table: cast onto the Forest the person picks, the colour asked once and shown on the card;
   // each time that Forest is tapped for mana the extra mana lands in the pool at once; it falls off with the Forest.
   const seen = { hostAsk: null, colourAsks: 0, pool: [], pool2: [], frozen: null };

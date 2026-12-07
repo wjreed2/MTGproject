@@ -67,7 +67,7 @@ function requiredTargets(def) {
   if (!def || def.isPermanent) return out;                                  // an Aura's host is chosen another way
   for (const rec of def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
     if (!TARGET_OPS.has(e.op) || !e.target || e.target.up_to) continue;
-    const f = e.target.object, text = String(e.text || '');
+    const f = e.target.object, text = String(e.text || (rec.a && rec.a.effects && rec.a.effects.length === 1 ? rec.a.text : '') || '');
     if (!f || f.all || f.or_self || (f.zone && f.zone !== 'battlefield') || (e.zone_from && e.zone_from !== 'battlefield')) continue;
     if (!/\btarget\b/i.test(text) || /\bup to\b|\bany (number|target)\b|\bor player\b|\bplayer or\b/i.test(text)) continue;
     out.push(e);
@@ -628,6 +628,13 @@ function whyNotCast(g, obj, mode) {
   if (cost.life && cost.life >= g.you.life) return `${name} costs ${cost.life} life and you have ${g.you.life}`;
   for (const ac of def.additional || []) {
     if (ac.kind === 'kicker' || /you may/i.test(ac.text || '')) continue;
+    // "sacrifice a creature or discard a card": a choice of one (game.js addlGroups), checked as a group
+    const t = String(ac.text || '').trim().toLowerCase();
+    if (/\bor\b/.test(t) && (def.additional || []).filter(x => String(x.text || '').trim().toLowerCase() === t).length > 1) {
+      const grp = def.additional.filter(x => String(x.text || '').trim().toLowerCase() === t);
+      if (ac === grp[0] && !grp.some(x => g.addlPayable(x, obj))) return `${name} needs you to ${t.replace(/\.$/, '')}`;
+      continue;
+    }
     const n = ac.n || 1;
     if (ac.kind === 'discard' && g.you.hand.filter(o => o !== obj).length < n) return `${name} needs you to discard ${n} other card${n === 1 ? '' : 's'}`;
     if (ac.kind === 'pay_life' && g.you.life <= n) return `${name} needs ${n} life`;
@@ -692,7 +699,7 @@ function tapForMana(g, obj, colour) {
   if ((s.input || 0) || (s.inputPips || []).length) return `${obj.def.name} needs mana put into it: the engine uses it when you pay`;
   if (!s.units.length) return `${obj.def.name} makes mana only for certain spells: the engine uses it when you pay for one`;
   let units = s.units.slice();
-  if (colour) { const c = String(colour).toUpperCase(); units = units.map(u => (u.includes(c) ? c : u)); }
+  if (colour) { const c = String(colour).toUpperCase(); units = (s.linked && s.linked.colours.includes(c) ? s.linked.build(c) : units).map(u => (u.includes(c) ? c : u)); }
   if (s.life) g.loseLife(s.life);
   if (s.oneShot) g.sacrifice(obj); else obj.tapped = true;
   g.you.pool = g.you.pool.concat(units);

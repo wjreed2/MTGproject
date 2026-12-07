@@ -395,6 +395,19 @@ const OPS = {
     return removal(g, e, ctx, (o, h) => (h || g).move(o, o.isCommander && h && h !== g ? 'command' : 'hand'));
   },
   exile(g, e, ctx) {
+    // Imprint a land (Extraplanar Lens): "you may exile target land you control"; the name is what its mana rule reads.
+    if (ctx.src && /^imprint\b[^.]*exile target land you control/i.test(ctx.abilityText || '')) {
+      if (ctx.announcing) return false;
+      const lands = g.bf.filter(o => o.def.isLand && o !== ctx.src);
+      if (!lands.length) return false;
+      const many = o => g.bf.concat(g.you.library, g.you.hand).filter(x => x.def.name === o.def.name).length;
+      const dflt = lands.slice().sort((a, b) => many(b) - many(a))[0];
+      const pick = g.pilot.chooseImprint ? g.pilot.chooseImprint(g, ctx.src, lands, many(dflt) >= 4 ? dflt : null) : (many(dflt) >= 4 ? dflt : null);
+      if (!pick) return false;
+      g.move(pick, 'exile'); ctx.src.imprinted = pick; g.dirty();
+      g.note(`    imprint ${pick.def.name} on ${ctx.src.def.name}`);
+      return true;
+    }
     // "Exile it at the beginning of the next end step" (Whip of Erebos): the thing this ability just brought back.
     if (/^exile (it|them|that creature) at the beginning of the next end step/i.test(e.text || '')) {
       if (ctx.announcing) return false;

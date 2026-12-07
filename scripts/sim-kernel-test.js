@@ -2663,6 +2663,69 @@ console.log('night batch 2: this-turn logs, incubate, suspend, dice, second card
     pr('Test Reflection');
     check('Mana Reflection: the Forest makes {G}{G}', gr.sources().find(x => x.obj === f).units.join() === 'G,G', gr.sources().find(x => x.obj === f).units);
   }
+  // "One mana of any type that land produced" is the type it made on that tap: a {W}-or-{U} land makes {W}{W} or {U}{U}, never {W}{U}.
+  {
+    const dual = card('Test Dual', { types: T(['Land']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: '{W} or {U}' }], text: '{T}: Add {W} or {U}.' }] });
+    const wake = card('Test Wake', { mana_cost: '{3}{G}{W}', types: T(['Enchantment']), colors: ['G', 'W'] }, { row: { oracle_text: 'Whenever you tap a land for mana, add one mana of any type that land produced.' } });
+    const { g: gd, put: pd } = table({ name: 'DU', cards: [dual, wake] });
+    const d = pd('Test Dual'); pd('Test Wake');
+    const u = gd.sources().find(x => x.obj === d).units;
+    check("Mirari's Wake on a {W}/{U} land: two of one colour", u.length === 2 && u[0] === u[1] && /^[WU]$/.test(u[0]), u);
+    check('…pays {W}{W}, and pays {U}{U}', !!gd.planPay(parseCost('{W}{W}')) && !!gd.planPay(parseCost('{U}{U}')));
+    check('…but not {W}{U} (one tap is one type)', !gd.planPay(parseCost('{W}{U}')));
+    const refl = card('Test Reflection', { mana_cost: '{4}{G}{G}', types: T(['Enchantment']), colors: ['G'] }, { row: { oracle_text: 'If you tap a permanent for mana, it produces twice as much of that mana instead.' } });
+    const { g: gr, put: pr } = table({ name: 'DR', cards: [dual, refl] });
+    pr('Test Dual'); pr('Test Reflection');
+    check('Mana Reflection on a {W}/{U} land: {W}{W} or {U}{U}, not {W}{U}', !!gr.planPay(parseCost('{U}{U}')) && !gr.planPay(parseCost('{W}{U}')));
+  }
+  // Extraplanar Lens: imprint a land; lands with that name make one more of the type they made.
+  {
+    const lens = card('Test Lens', { mana_cost: '{3}', types: T(['Artifact']), abilities: [
+      { kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'exile', target: { who: 'you', object: { types: ['land'], controller: 'you' }, n_targets: 1 }, text: 'you may exile target land you control' }], text: 'Imprint — When this artifact enters, you may exile target land you control.' },
+      { kind: 'triggered', trigger: { event: 'tapped_for_mana', subject: { types: ['land'], text: 'land with the same name as the exiled card' }, controller_scope: 'any' }, effects: [{ op: 'add_mana', target: { who: 'controller' }, text: 'its controller adds one mana of any type that land produced' }], text: 'Whenever a land with the same name as the exiled card is tapped for mana, its controller adds one mana of any type that land produced.' }] });
+    const fo = card('Forest', { types: T(['Land'], ['Forest'], ['Basic']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'G' }], text: '{T}: Add {G}.' }] }, { qty: 20 });
+    const pl = card('Plains', { types: T(['Land'], ['Plains'], ['Basic']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'W' }], text: '{T}: Add {W}.' }] }, { qty: 3 });
+    const { g: gl, put: pl2 } = table({ name: 'LE', cards: [lens, fo, pl] });
+    const f1 = pl2('Forest'); pl2('Forest'); const p1 = pl2('Plains');
+    pl2('Test Lens'); gl.flush();
+    const lensObj = gl.bf.find(o => o.def.name === 'Test Lens');
+    check('Extraplanar Lens imprints a Forest (the name it has most of) as it enters', lensObj.imprinted && lensObj.imprinted.def.name === 'Forest' && lensObj.imprinted.zone === 'exile', lensObj.imprinted && lensObj.imprinted.def.name);
+    const left = gl.bf.find(o => o.def.name === 'Forest');
+    check('…a Forest then makes {G}{G}; a Plains still {W}', gl.sources().find(x => x.obj === left).units.join() === 'G,G' && gl.sources().find(x => x.obj === p1).units.join() === 'W', gl.sources().map(x => x.obj.def.name + ':' + x.units.join('')));
+  }
+  // "Sacrifice a creature or discard a card" (Bone Shards): one of the two, never both; the cheaper one.
+  {
+    const shards = card('Test Shards', { mana_cost: '{B}', types: T(['Sorcery']), colors: ['B'], costs: { additional: [{ kind: 'sacrifice', n: null, what: { types: ['creature'], controller: 'you' }, text: 'sacrifice a creature or discard a card' }, { kind: 'discard', n: 1, text: 'sacrifice a creature or discard a card' }], alternative: [] },
+      abilities: [{ kind: 'static', effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'You gain 1 life.' }] });
+    const sw = card('Swamp', { types: T(['Land'], ['Swamp'], ['Basic']), abilities: [{ kind: 'mana', cost: { tap: true }, effects: [{ op: 'add_mana', mana: 'B' }], text: '{T}: Add {B}.' }] }, { qty: 20 });
+    const ogre = card('Test Ogre', { mana_cost: '{4}{B}', types: T(['Creature'], ['Ogre']), colors: ['B'], pt: { power: '5', toughness: '5' } });
+    const run = (bf, hand) => {
+      const { g, put, find } = table({ name: 'BS', cards: [shards, sw, ogre] });
+      for (const n of bf) put(n);
+      for (const n of hand) { const o = find(n); g.move(o, 'hand'); }
+      const o = find('Test Shards'); g.move(o, 'hand');
+      const info = g.castable(o, 'hand');
+      if (info) { g.cast(o, info); g.flush(); }
+      return { g, info, ogre: g.bf.concat(g.you.graveyard, g.you.hand).find(x => x.def.name === 'Test Ogre'), hand: g.you.hand.length };
+    };
+    const a = run(['Swamp', 'Test Ogre'], []);
+    check('Bone Shards with a creature and an empty hand: castable, the creature is sacrificed', !!a.info && a.ogre.zone === 'graveyard');
+    const b = run(['Swamp'], ['Swamp']);
+    check('…with no creature and a card in hand: castable, the card is discarded (not both)', !!b.info && b.hand === 0 && b.g.you.graveyard.some(x => x.def.name === 'Swamp'));
+    const c = run(['Swamp', 'Swamp', 'Swamp', 'Swamp', 'Swamp', 'Test Ogre'], ['Swamp']);
+    check('…with both: one is paid, the cheaper (a spare land, the Ogre stays)', !!c.info && c.ogre.zone === 'battlefield' && c.hand === 0, { ogre: c.ogre.zone, hand: c.hand });
+    const d = run(['Swamp'], []);
+    check('…with neither: not castable', !d.info);
+  }
+  // "As long as you've completed a dungeon, this creature has double strike" (Gloom Stalker).
+  {
+    const gs = card('Test Stalker', { mana_cost: '{2}{W}', types: T(['Creature'], ['Dwarf', 'Ranger']), colors: ['W'], pt: { power: '2', toughness: '3' }, abilities: [{ kind: 'static', effects: [{ op: 'grant_keyword', keyword: 'double strike', duration: 'while_condition', condition: { text: "As long as you've completed a dungeon" } }], text: "As long as you've completed a dungeon, this creature has double strike." }] });
+    const { g, put } = table({ name: 'GS', cards: [gs, mtn] });
+    const o = put('Test Stalker');
+    check('Gloom Stalker: no double strike before a dungeon is completed', !g.hasKw(o, 'double strike'));
+    g.dungeonsDone = 1; g.dirty();
+    check('…double strike once one is', g.hasKw(o, 'double strike'));
+  }
   // Shared Animosity: +1/+0 for each other attacker sharing a creature type.
   {
     const kn = card('Test Knight', { mana_cost: '{1}{W}', types: T(['Creature'], ['Human', 'Knight']), colors: ['W'], pt: { power: '2', toughness: '2' } }, { qty: 3 });
