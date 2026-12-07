@@ -98,6 +98,8 @@ console.log('kernel — conservative when it cannot read something');
   check('…and is logged against the card', [...(g.skips.get('Goblin Lackey') || [])].some(r => r.startsWith('filter:')));
   check('unknown condition is null (not true)', F.condition(g, { text: 'if an opponent cast two or more spells last turn' }, { src: lackey }) === null);
   check('a bare "this card" filter matches nothing else', F.matches(g, { or_self: true }, put('Goblin King'), lackey) === false);
+  const counted = put('Goblin Chieftain'); counted.counters = { '+1/+1': 1 };
+  check('"with +1/+1 counters on them" (no article, v7 Herald of Secret Streams) reads the counters', F.matches(g, { types: ['creature'], text: 'with +1/+1 counters on them' }, counted, null) === true && F.matches(g, { types: ['creature'], text: 'with +1/+1 counters on them' }, lackey, null) === false);
   const bc = put('Battle Cry Goblin');
   bc.attacking = true; g.emit('attack', { obj: bc }); g.flush();
   check('a trigger whose condition is not met does nothing ("attacked with total power 6 or greater")', tokens(g).length === 0);

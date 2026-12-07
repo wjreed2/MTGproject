@@ -1285,3 +1285,86 @@ coordinator's instruction and run as vanilla cards.
   copy counts); Wild Growth-style aura mana; Avenger of Zendikar not returned from flicker exile.
 - Batch 4 was not run: the usage limit and then the coordinator's stop instruction came first.
   Decks through the sim: 64 pool + 30 night = 94 of the 100 target.
+
+## Thirteenth round — vocab v7 structured effects (2026-12-07)
+
+Vocab v7 / prompt p14 (commit 8efa687) moved text-only catch-alls into structured forms. The sim now
+reads them; rows extracted before p14 keep running through the old text paths, which stay as the fallback.
+
+### Read structurally
+
+- **Restriction kinds.** `cant_be_blocked`, `cant_block`, `cant_attack`, `cant_attack_or_block`,
+  `cant_be_destroyed`, `cant_be_targeted` become keywords (unblockable, cant_block, cant_attack,
+  indestructible, hexproof/shroud) on whatever the static or the one-shot covers — but only when the text
+  has no "unless / except / by creatures with …" tail. Combat (`canBlock`), the pilot's attack choice,
+  goad and the pilot's protection check honour them. `cant_untap` goes through the untap locks (a one-shot
+  freezes the target, or locks it while its source stays). `cant_be_countered` (static or "this turn"),
+  `cant_cast` (one-shot bans with a turn, a player and a type), `mana_persists` (Kruphix-style statics
+  and Birgi-style one-shots: the named colours survive the step change), `no_max_hand_size`,
+  `enters_tapped` and the table-lock texts (Silent Arbiter, Void Winnower …) are
+  read where the old text paths read them. `spend_only` on a mana ability still restricts that mana.
+- **prevent_damage**: "prevent all (combat) damage this turn" fogs; "dealt by target creature" and "to
+  target creature you control" one-turn shields; "prevent all damage that would be dealt to you" for the
+  turn. Static Fog Bank / Dolmen Gate / protection-from-damage texts stay on their old readers.
+- **change_type**: land → creature animation (Destiny Spinner, manlands; the following `set_pt` merges in),
+  "is every basic land type" (Leyline of the Guildpact: every unit), single-type land statics, Auras that
+  blank their host, gods' "isn't a creature".
+- **goad** (aura "is goaded", one-shots on a target, "each creature your opponents control"),
+  **become_monarch**, **take_initiative**, **venture** (Undercity when named), **regenerate** (a
+  shield used by destroy and lethal damage), **choose** (colour / creature type / basic land type / card
+  type / player are assumed choices; "the Ring tempts you"; choose-then-"the rest" sacrifices like
+  Single Combat), **roll_die** (sides and result tables from the options), **flip_coin** (sub on a win),
+  **extra_trigger** (statics: Panharmonicon / Veyran / Isshin family).
+- **grant_ability with `granted`**: static grants become granted keywords; triggered grants with a known
+  object or player event become grant triggers; mana grants (Cryptolith Rite, Chromatic Lantern) become
+  granted mana abilities unless the mana is spend-restricted; `{T}`/mana-cost activated grants. A grant's
+  "as long as …" condition is checked. One-shot static grants run their sub effects on the target.
+- Analysis side: `ir-lints.js` self-only-protection counts `prevent_damage` / `regenerate` on others and
+  the protective restriction kinds. `gameplan.js`, `rules.js` (engine2), `interactions.js` and the rules
+  backfill / audit scripts match on oracle text or ops that v7 kept, so nothing stopped matching; the one
+  loss is that an old-form monarch filed as a triggered `grant_ability` no longer counts as "borrowed".
+
+### Explicit skips (logged, not silent)
+
+`blocked_only_by`, `must_attack` / `must_block` / `must_be_blocked`, `cant_activate`, `cant_search`,
+`cant_draw`, `cant_play_lands`, `max_one_spell`, `cast_timing`, `players_cant`, `loses_abilities`
+(except Aura neuters), `cant_lose_life`, `cant_be_sacrificed`, `other`; any restriction with an
+"unless / except" tail; prevention shields of a set amount; static `prevent_damage` outside the known
+texts; `change_type` that changes colour or non-land types (Blood Moon, Starfield of Nyx, Biotransference,
+Maskwood Nexus, "is the chosen type" — Metallic Mimic, Roaming Throne); one-shot `extra_trigger`;
+choices of other kinds (`other`, card name); granted triggers on unknown events (dealt damage, cast a
+spell); granted activated abilities with a non-mana, non-tap cost (Necrotic Sliver); granted loyalty
+abilities; granted triggered / mana / activated abilities given on resolution (Urza's Saga chapters,
+Fake Your Own Death, Tamiyo).
+
+### Measured (100 pods crash seed 21, 100 pods skip seed 17, 240 games per deck WR; 124 decks)
+
+Pools rebuilt with the 1,423 p14 rows present at the time (1,367 of 10,293 pool entries, 574 cards).
+
+| Run | Throws | Skip cards (sum of 5 pools) | card×reason |
+|---|---|---|---|
+| A: old code, old IR | 0 | 819 | 959 |
+| B: new code, old IR | 0 | 818 | 958 |
+| D: old code, v7 IR | 0 | 1,032 | 1,251 |
+| C: new code, v7 IR | 0 | 933 | 1,129 |
+
+- A → B: identical win rates (mean |ΔWR| ≤ 0.1): the text fallback is intact.
+- D → C: three decks moved more than 10 points, all back toward A: Isshin 17.1 → 32.1 (A 27.1), Obeka
+  9.2 → 19.6 (A 20.8), Titania lands 29.6 → 40.0 (A 37.5). Old code dropped extra-trigger and
+  extra-land statics once v7 refiled them.
+- A → C: no deck moved more than 10 points (largest Sram +9.6, Muldrotha −8.8; mean |ΔWR| 1.9–2.7 per pool).
+- C still has more skips than A: mostly reworded filter / condition text in the new rows and
+  restrictions that used to be silently moot and are now logged. The call count grows because of new
+  filter texts (Dream Devourer "nonland card without foretell", Triarch Stalker, Tribute to the World Tree).
+- After the runs: the filter now reads "with +1/+1 counters on them" without an article (Herald of Secret
+  Streams, 6,225 skip calls in b1 run C). Checked with a 40-pod crash sweep on b1 and pool7 (0 throws);
+  the tables above were not re-run.
+
+### Still open
+
+- Chosen-type change_type; Blood Moon-style land type replacement; colour changes.
+- `must_attack` (Legion Warboss, Chaos Dragon) and `blocked_only_by` (Delney, Shifting Sliver) in combat.
+- `cant_activate` (Linvala), conditional restrictions ("unless you control seven or more lands").
+- Granted abilities with sacrifice costs, on unknown events, loyalty abilities, and grants on resolution.
+- Vocab gaps reported, not changed: no restriction kind for "loses <keyword>" (Colossus Hammer files it
+  as `loses_abilities`), no field for a restriction's "unless" condition, no structured "chosen type".
