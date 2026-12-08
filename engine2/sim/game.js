@@ -283,7 +283,7 @@ class Game {
   hasKw(obj, kw) { return this.chars(obj).keywords.has(kw); }
   ownerOf(obj) { return obj.home && obj.home !== this ? obj.home : this; }
   /** As hasKw, but for something that has just left the battlefield, as it last was there. */
-  hadKw(obj, kw) { return obj.zone !== 'battlefield' && obj.lastKw ? obj.lastKw.has(kw) : this.hasKw(obj, kw); }
+  hadKw(obj, kw) { return obj.zone !== 'battlefield' && obj.lastKw && obj.lastKwMove === obj.moves ? obj.lastKw.has(kw) : this.hasKw(obj, kw); }
   /** Is this object a creature right now? (Gods are not until their devotion is met.) */
   /** A land animated by "becomes an N/N creature": until end of turn (the table's turn) or for good. */
   landAnimated(obj) { const a = obj.animated; return !!a && (!a.until || a.until === (this.table ? this.table.turnId() : this.turnKey)); }
@@ -520,6 +520,10 @@ class Game {
       return r;
     }
     if (from === to && to !== 'library') return true;
+    // Each zone change makes a new object (400.7): `moves` counts them. Last-known keywords, for "whenever a creature with
+    // flying dies" (603.10): good while the card stays where it went (Game#hadKw).
+    obj.moves = (obj.moves || 0) + 1;
+    if (obj.zone === 'battlefield' && to !== 'battlefield') { const lk = this.chars(obj); obj.lastKw = new Set(lk.keywords); obj.lastPower = lk.power; obj.lastKwMove = obj.moves; }
     if (from === 'exile') obj.onAdventure = false;
     if (to === 'graveyard') { const k = from === 'battlefield' ? this.dmgKey() : null; obj.gyFromBf = k; if (obj.ownerCard && obj.ownerCard.card) obj.ownerCard.card.gyFromBf = k; }   // "put there from the battlefield this turn"
     if (to === 'graveyard' && obj.def.isCreature && !obj.isToken) this.gyCreatureKey = this.turnKey;
@@ -539,8 +543,6 @@ class Game {
     // The commander goes back to the command zone instead of a graveyard / exile / hand / library.
     if (obj.isCommander && from !== 'command' && to !== 'battlefield' && to !== 'stack' && to !== 'command' && !(to === 'exile' && opts && opts.blink)) to = 'command';
     if (obj.unearthed && from === 'battlefield' && to !== 'battlefield') { obj.unearthed = false; if (to !== 'exile') to = 'exile'; }
-    // Last-known keywords, for "whenever a creature without flying dies".
-    if (obj.zone === 'battlefield' && to !== 'battlefield') { const lk = this.chars(obj); obj.lastKw = new Set(lk.keywords); obj.lastPower = lk.power; }
     // Persist / undying: read before the object forgets its counters.
     let comeback = null;
     if (from === 'battlefield' && to === 'graveyard' && !obj.isToken && this.isCreature(obj)) {
@@ -601,7 +603,7 @@ class Game {
     if (from === 'graveyard' && to !== 'graveyard' && !this._gyLeft && this._refresh().trig.length) { const q = this.queue.length; this._emit('leaves_gy', { obj }); if (this.queue.length > q) this._gyLeft = true; }
     if (from === 'battlefield') { const real = obj.def; if (fdLeft) obj.def = fdLeft; if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); if (fdLeft) obj.def = real; }
     // A permanent that returns is a new object: what was attached to it before no longer sees it (Kaya's Ghostform returned it once).
-    if (to === 'battlefield') { obj.bfEntries = (obj.bfEntries || 0) + 1; obj.hurtKey = obj.hurtBy = obj.dealtKey = null;   /* a new object (400.7): no damage history */ this._entered(obj, Object.assign({}, opts, { from })); }
+    if (to === 'battlefield') { obj.bfEntries = (obj.bfEntries || 0) + 1; obj.hurtKey = obj.hurtBy = obj.dealtKey = obj.defending = null;   /* a new object (400.7): no damage history */ this._entered(obj, Object.assign({}, opts, { from })); }
     if (quake && obj.zone === to) { this.note(`    ${obj.def.name} returns tapped (earthbent)`); this.move(obj, 'battlefield'); if (obj.zone === 'battlefield') { obj.tapped = true; this.dirty(); } }
     if (comeback && obj.zone === 'graveyard') {
       this.note(`    ${obj.def.name} returns (${comeback === '-1/-1' ? 'persist' : 'undying'})`);
@@ -813,7 +815,7 @@ class Game {
     if (this.table && n > 0) for (const p of this.opps) if (!p.dead && p.game) for (const o of p.game.bf) if (o.def._crystal == null ? (o.def._crystal = /if an opponent would mill one or more cards, they mill that many cards plus four/i.test(o.def.text || '')) : o.def._crystal) n += 4;
     for (let i = 0; i < n; i++) { const c = this.you.library[0]; if (!c) return; this.move(c, 'graveyard'); this.emit('mill', { obj: c }); } }
   sacrifice(obj) { if (obj.zone !== 'battlefield') return false; if (!this.sacTurn || this.sacTurn.key !== this.turnKey) this.sacTurn = { key: this.turnKey, words: new Set() }; for (const w of obj.def.subLc.concat([...obj.def.types])) this.sacTurn.words.add(w); this.note(`sacrifice ${obj.def.name}`); this.move(obj, 'graveyard'); this.emit('sacrifice', { obj }); return true; }
-  destroy(obj) { if (obj.zone !== 'battlefield' || this.hasKw(obj, 'indestructible')) return false; if (this.regenerate(obj)) return false; this.move(obj, 'graveyard'); return true; }
+  destroy(obj, opts) { if (obj.zone !== 'battlefield' || this.hasKw(obj, 'indestructible')) return false; if (!(opts && opts.noRegen) && this.regenerate(obj)) return false; this.move(obj, 'graveyard'); return true; }
   /** A regeneration shield this turn (v7 op regenerate): the next destruction taps it, removes its damage and takes it out of combat. */
   regenerate(obj) {
     const key = this.table ? this.table.turnId() : this.turnKey;
@@ -1413,6 +1415,21 @@ class Game {
     if (how && how.deathtouch) o.deathtouched = true;
     h.dirty();
   }
+  /**
+   * Damage to a noncreature planeswalker (loyalty counters) or battle (defense counters) from `src` (120.3c, 120.3h): it is
+   * recorded as damage this turn (Game#noteDamage: "a planeswalker that was dealt damage this turn"), and a source with
+   * lifelink gains its controller that much life (702.15b). Returns the damage dealt.
+   */
+  damagePermanent(o, n, src) {
+    if (!(n > 0) || !o || o.zone !== 'battlefield' || !o.counters) return 0;
+    const k = o.counters.loyalty != null ? 'loyalty' : o.counters.defense != null ? 'defense' : null;
+    if (!k) return 0;
+    o.counters[k] = Math.max(0, o.counters[k] - n);
+    this.noteDamage(o, src);
+    if (src && this.srcKw(src).has('lifelink')) ((src.home && src.home.you) ? src.home : this).gainLife(n);
+    (o.home || this).dirty();
+    return n;
+  }
   /** Damage to you from `src`: poison counters from a source with infect (120.3b), else life loss. Returns the amount. */
   damageYou(n, src) {
     if (!(n > 0) || this.shielded) return 0;
@@ -1423,6 +1440,8 @@ class Game {
     if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).gainLife(n);
     return n;
   }
+  /** 508.5a: the player an attacking creature attacks (or whose planeswalker it attacks), as it became an attacker this turn. */
+  noteDefending(o) { const p = this.attackPlan && this.attackPlan.get(o); o.defending = p && p.game ? { game: p.game, turn: this.dmgKey() } : null; }
   /** The key of "this turn" for the facts below (a Table's turn; a lone Game's own). */
   dmgKey() { return this.table ? this.table.turnId() : this.turnKey; }
   /**
@@ -1615,6 +1634,7 @@ class Game {
   canTapForCost(obj) { return !obj.tapped && (!obj.def.isCreature || !obj.sick || this.hasKw(obj, 'haste') || this._hasteActs()); }
   /** The combat damage a creature assigns: its power, or its toughness under "Each creature you control assigns combat damage equal to its toughness rather than its power" (Felothar, Doran). */
   combatPower(o) {
+    if (o.noCombatDmg && o.noCombatDmg === this.dmgKey()) return 0;               // "assigns no combat damage this turn"
     if (this._byT === undefined) { const y = this.you; this._byT = [].concat(y.library, y.hand, y.battlefield, y.command, y.graveyard, y.exile).some(x => /assigns combat damage equal to its toughness/i.test(x.def.text || '')); }
     const ch = this.chars(o);
     if (!this._byT) return (o.def._selfByT != null ? o.def._selfByT : (o.def._selfByT = /^this creature assigns combat damage equal to its toughness rather than its power/im.test(o.def.text || ''))) ? ch.toughness : ch.power;
@@ -2386,19 +2406,19 @@ class Game {
     if (host) effects.pin(this, pre, AURA_KEY, [host]);
   }
   /** Is the Aura spell's target still legal as it resolves? (A card in a graveyard: still there.) */
-  _auraLegal(obj, pick) {
+  _auraLegal(obj, pick, ctx) {
     if (pick.player) return pick.player === this ? !this.eliminated : !pick.player.eliminated;
     const h = pick.host;
     if (!h) return true;                           // it had no target: as before (nothing to enchant)
-    if (h.zone === 'graveyard') return effects.legalTarget(this, h) && (h.home || this).you.graveyard.includes(h);
-    if (!effects.legalTarget(this, h)) return false;
+    if (h.zone === 'graveyard') return effects.legalTarget(this, h, ctx) && (h.home || this).you.graveyard.includes(h);
+    if (!effects.legalTarget(this, h, ctx)) return false;
     const d = obj.def, hh = h.home || this;
     return d.enchantLand ? !!h.def.isLand : !/creature/i.test(String(d.keywords.get('enchant') || '')) || hh.isCreature(h);
   }
   _resolveSpell(obj, info, ctx) {
     const d = obj.def;
     // An Aura spell whose target is gone does not resolve (rule 608.3b): it goes to its owner's graveyard.
-    if (d.isAura && ctx && ctx.auraPick && !this._auraLegal(obj, ctx.auraPick)) {
+    if (d.isAura && ctx && ctx.auraPick && !this._auraLegal(obj, ctx.auraPick, ctx)) {
       this.note(`    ${d.name} fizzles (no legal target)`);
       if (obj.zone === 'stack') this.move(obj, 'graveyard');
       return;
@@ -3067,7 +3087,7 @@ class Game {
     const arrive = () => {
       if (!this.combat || (ninja.zone !== 'hand' && ninja.zone !== 'command' && !(opt && opt.sneak && ninja.zone === 'graveyard'))) return;
       this.move(ninja, 'battlefield', { tapped: true });
-      if (ninja.zone === 'battlefield') { ninja.attacking = true; ninja.ninjutsuKey = this.turnKey; this.combat.attackers.push(ninja); if (at && this.attackPlan) this.attackPlan.set(ninja, at); }
+      if (ninja.zone === 'battlefield') { ninja.attacking = true; ninja.ninjutsuKey = this.turnKey; this.combat.attackers.push(ninja); if (at && this.attackPlan) { this.attackPlan.set(ninja, at); this.noteDefending(ninja); } }
       if (ninja.isCommander && this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn;
       this.dirty();
     };
@@ -3364,6 +3384,7 @@ class Game {
       for (const o of attackers) { o.attacking = true; o.attacksTurn = (o.attackedKey === this.turnKey ? o.attacksTurn || 0 : 0) + 1; o.attackedKey = this.turnKey; if (!this.hasKw(o, 'vigilance')) o.tapped = true; }
       this.tappedNow(attackers.filter(o => o.tapped));
       this.combat.attackers = attackers.slice(); this.combat.declared = attackers.slice();   // 506.5: tokens put onto the battlefield attacking were not declared
+      for (const o of attackers) this.noteDefending(o);
       // Myriad: a token copy attacking each other opponent, exiled at end of combat.
       if (this.table && this.attackPlan) for (const o of attackers.slice()) {
         if (!this.hasKw(o, 'myriad') || o.isToken) continue;
@@ -3372,7 +3393,7 @@ class Game {
           if (p === at) continue;
           const t = this.createToken(o.frontDef || o.def, { tapped: true });
           if (!t) break;
-          t.attacking = true; t.attackedKey = this.turnKey; this.combat.attackers.push(t); attackers.push(t); this.attackPlan.set(t, p); made.push(t);
+          t.attacking = true; t.attackedKey = this.turnKey; this.combat.attackers.push(t); attackers.push(t); this.attackPlan.set(t, p); this.noteDefending(t); made.push(t);
         }
         if (made.length) { this.note(`    myriad: ${made.length} token cop${made.length > 1 ? 'ies' : 'y'} of ${o.def.name} attack the other opponents`); this.afterCombat.push(() => { for (const t of made) if (t.zone === 'battlefield') this.move(t, 'exile'); }); }
       }
@@ -3406,6 +3427,10 @@ class Game {
       const hits = [];
       const assign = this.table ? this.combat.attackers.filter(o => o.zone === 'battlefield').map(o => [o, this.pilot.chooseDefender(this, o, Math.max(0, this.combatPower(o)))]) : null;
       const blocks = this.table ? this.table.declareBlocks(this, assign) : null;
+      // 509.1h / 509.2: each attacking creature no creature blocks is unblocked — "whenever this creature attacks and isn't
+      // blocked" (Necrite, Floral Spuzzem) triggers as blockers are declared.
+      if (!this.over) for (const o of this.combat.attackers) if (o.zone === 'battlefield' && o.attacking && !(blocks && blocks.has(o))) this.emit('unblocked', { obj: o, opp: (this.attackPlan && this.attackPlan.get(o)) || undefined });
+      if (!blocks && !this.over) this.flush();
       if (blocks && !this.over) {
         // Declare-blockers step: priority again (combat tricks), then ninjas swap in for unblocked attackers.
         this.combat.blocked = new Set(blocks.keys());
@@ -3431,7 +3456,7 @@ class Game {
         const walker = dmg > 0 && this.walkerPlan && this.walkerPlan.get(o);
         if (walker && walker.zone === 'battlefield' && walker.home && walker.counters && walker.counters.loyalty > 0) {
           dmg = this.modDamage(dmg, o, { combat: true, perm: true });
-          walker.counters.loyalty -= dmg;
+          walker.counters.loyalty -= dmg; this.noteDamage(walker, o);
           this.note(`    ${o.def.name} hits ${walker.home.name}'s ${walker.def.name} for ${dmg} (loyalty ${Math.max(0, walker.counters.loyalty)})`);
           walker.home.dirty(); walker.home.sba();
           if (ch.keywords.has('lifelink')) this.gainLife(dmg);

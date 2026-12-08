@@ -8,6 +8,7 @@ const lc = s => String(s || '').toLowerCase();
 const NEUTRAL = /\b(a|an|the|target|targets|card|cards|spell|spells|permanent|permanents|creature|creatures|you control|you own|your|up to (one|two|three|four|five|x|\d+)|one|two|three|another|each|all|any|number of|of|that|this|it|its|on the battlefield|from your graveyard|in your graveyard|from your hand|in your library|land|lands|artifact|artifacts|enchantment|enchantments|token|tokens|player|players|planeswalker|planeswalkers|or|and|with|other|you cast|and\/or|each|among)\b/g;
 
 const SUPERTYPES = new Set(['basic', 'legendary', 'snow', 'world']);
+const KW_SUB = new Set(['flying', 'shadow', 'trample', 'haste', 'reach', 'vigilance', 'defender', 'lifelink', 'deathtouch', 'menace', 'first strike', 'double strike', 'infect', 'wither', 'toxic', 'horsemanship', 'flanking', 'fear', 'intimidate', 'skulk', 'hexproof', 'indestructible', 'flash', 'exalted', 'persist', 'undying']);
 const textCache = new Map();
 function interpretText(text) {
   const key = lc(text).trim();
@@ -31,11 +32,15 @@ function interpretText(text) {
   // Sonic: "each creature you control with flash or haste".
   { const KW = '(flash|haste|flying|trample|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike)';
     const m = new RegExp('\\bwith ' + KW + ' or ' + KW + '\\b').exec(rest);
-    if (m) eat(new RegExp('\\bwith ' + KW + ' or ' + KW + '\\b', 'g'), (g, o) => { const h = o.home || g; return h.hasKw(o, m[1]) || h.hasKw(o, m[2]); }); }
-  // "creature with toxic / shadow / …": it has that keyword now (layers, counters and granted abilities included).
-  { const KW2 = '(flying|haste|trample|menace|reach|vigilance|defender|lifelink|deathtouch|first strike|double strike|flash|infect|wither|toxic|shadow|hexproof|indestructible|skulk|fear|intimidate|horsemanship|flanking|ward|prowess|persist|undying|unleash|exalted)';
-    const m = new RegExp('\\bwith ' + KW2 + '\\b').exec(rest);
-    if (m) eat(new RegExp('\\bwith ' + KW2 + '\\b', 'g'), (g, o) => (o.home || g).hasKw(o, m[1])); }
+    if (m) eat(new RegExp('\\bwith ' + KW + ' or ' + KW + '\\b', 'g'), (g, o, src, ref) => kwOf(g, o, m[1], ref) || kwOf(g, o, m[2], ref)); }
+  // "creature with toxic / shadow / …": it has that keyword (layers, counters and granted abilities included); each "with"
+  // its own keyword. The event's object that has left the battlefield is read as it last was there (603.10: "whenever a
+  // creature with flying dies" sees flying it had been granted).
+  { const KW2 = '(flying|haste|trample|menace|reach|vigilance|defender|lifelink|deathtouch|first strike|double strike|flash|infect|wither|toxic|shadow|hexproof|indestructible|skulk|fear|intimidate|horsemanship|flanking|ward|prowess|persist|undying|unleash|exalted|modular)';
+    const re = new RegExp('\\bwith ' + KW2 + '\\b', 'g');
+    let m;
+    while ((m = re.exec(rest))) { const k = m[1]; preds.push((g, o, src, ref) => kwOf(g, o, k, ref)); }
+    rest = rest.replace(re, ' '); }
   eat(/\b(?:a player )?casts? their second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);   // Lotho: the spell is its caster's second this turn
   // Radagast, Volo: "that doesn't share a creature type with a creature you control [or a creature card in your graveyard]".
   eat(/\b(?:that )?doesn'?t share a creature type with a creature you control(?: or a creature card in your graveyard)?\b/g, (g, o) => !sharesType(g, o, /graveyard/.test(key)));
@@ -67,13 +72,14 @@ function interpretText(text) {
     eat(/\b(?:that|which) dealt damage this turn\b/g, (g, o) => o.dealtKey === turnOf(g));                       // "creature that dealt damage this turn"
     eat(/\b(?:(?:that|which) )?(?:was |were )?dealt damage this turn\b/g, (g, o) => o.hurtKey === turnOf(g)); }   // "creature that was dealt damage this turn"
   // Combat (506): "defending player controls" is whoever the attacking creature (or the creature the Equipment is on) is attacking.
-  eat(/\bdefending player controls\b/g, (g, o, src) => {
-    const att = src && (src.def.isEquipment || src.def.isAura ? src.attachedTo : src);
-    const ag = att && (att.home || g), plan = ag && ag.attackPlan && ag.attackPlan.get(att);
-    // no attacking creature: a permanent's own ability can't be on the stack then; a spell (Yare) is not read
-    if (!plan || !att.attacking) { if (src && src.zone === 'stack') g.skip(src.def.frontName || src.def.name, 'filter: defending player controls (no attacking creature to say who)'); return false; }
-    return !plan.dead && (o.home || g) === plan.game;
+  // The player is fixed as the ability goes on the stack (effects.js pinDefending → g._runDef), else worked out now.
+  eat(/\bdefending player controls\b/g, (g, o, src, ref) => {
+    const d = g._runDef !== undefined ? g._runDef : defendingGame(g, src, ref);
+    if (d === 'many') { if (src) g.skip(src.def.frontName || src.def.name, 'filter: defending player controls (several defending players: the choice of one is not modelled)'); return false; }
+    return !!d && !d.eliminated && (o.home || g) === d;
   });
+  // Jackdaw Savior: "…another target creature card with lesser mana value [than the creature that died]": the event's creature.
+  eat(/\b(?:with )?(?:a )?lesser mana value(?: than (?:the creature that died|that creature|it))?\b/g, (g, o, src, ref) => !!ref && o !== ref && o.def.mv < ref.def.mv);
   // 506.5: a creature attacks alone if it is the only creature declared as an attacker.
   eat(/\battacks alone\b/g, (g, o) => { const h = o.home || g, c = h.combat; return !!c && !!o.attacking && (c.declared || c.attackers).length === 1 && (c.declared || c.attackers)[0] === o; });
   // Cards put into a graveyard from the battlefield this turn (Game#move records it).
@@ -154,11 +160,7 @@ function interpretText(text) {
   eat(/\bof that (?:creature )?type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !!t && o.def.subLc.includes(t); });   // "choose a creature type. Other permanents … of that type" (Selfless Safewright)
   eat(/\bof the chosen type\b|\bchosen type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !!t && o.def.subLc.includes(t); });
   eat(/\bof the chosen colou?r\b|\bchosen colou?r\b/g, (g, o, src) => (src && src.chosenColor ? o.def.colors.includes(src.chosenColor) : o.def.colors.some(c => g.identity.includes(c))));
-  const kw = /\bwith (flying|haste|trample|menace|reach|vigilance|defender|lifelink|deathtouch|first strike|double strike|flash|infect|wither|toxic|modular)\b/g;
   let m;
-  const kwKey = key.replace(/\bwith (flash|haste|flying|trample|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike) or (flash|haste|flying|trample|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike)\b/g, ' ');   // "with X or Y": read above
-  while ((m = kw.exec(kwKey))) { const k = m[1]; preds.push((g, o) => g.hadKw(o, k)); }
-  rest = rest.replace(kw, ' ');
   // "with mana value X or less" / "with mana value X": X of the spell or ability resolving (or the kicker X its source was cast with).
   eat(/\b(?:with )?(power|toughness) x or less\b(?!,? where)/g, (g, o, src) => { const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : src && src.paidX != null ? src.paidX : null); if (x == null) return false; const w = /toughness x or less/.test(key) ? 'toughness' : 'power'; return (g.chars ? g.chars(o)[w] : o.def[w]) <= x; });   // Zero Point Ballad
   eat(/\b(?:each )?with mana value x( or less)?\b|\bmana value x( or less)?\b/g, (g, o, src) => { const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : null); if (x == null) return false; return /or less/.test(key) ? o.def.mv <= x : o.def.mv === x; });
@@ -198,7 +200,7 @@ function interpretText(text) {
   if (/\bwith toughness greater than its power\b/.test(key)) { preds.push((g, o) => { const ch = g.chars(o); return ch.toughness > ch.power; }); rest = rest.replace(/\bwith toughness greater than its power\b/, ' '); }
   if (/\bwith power greater than its toughness\b/.test(key)) { preds.push((g, o) => { const ch = g.chars(o); return ch.power > ch.toughness; }); rest = rest.replace(/\bwith power greater than its toughness\b/, ' '); }
   const kwNo = /\bwithout (flying|haste|defender)\b/g;
-  while ((m = kwNo.exec(key))) { const k = m[1]; preds.push((g, o) => !g.hadKw(o, k)); }
+  while ((m = kwNo.exec(key))) { const k = m[1]; preds.push((g, o, src, ref) => !kwOf(g, o, k, ref)); }
   rest = rest.replace(kwNo, ' ');
   // "non-Vampire", "non-Human": not that subtype.
   const nonSub = [];
@@ -213,6 +215,35 @@ function interpretText(text) {
   return out;
 }
 
+/**
+ * Does `o` have keyword `k`? On the battlefield: as it is now. The event's own object (`ref`) once it has left the
+ * battlefield: as it last existed there (603.10, Game#hadKw), until it moves again. Any other card: its own characteristics.
+ */
+/**
+ * The defending player (a Game) an ability of `src` means (508.5, 508.5a): the player the attacking creature it refers to was
+ * attacking as it was declared an attacker this turn (`o.defending`, set by Game#combatPhase; kept after the creature leaves
+ * combat or the battlefield) — the source itself, the creature an Equipment or Aura of it is attached to, or the event's
+ * creature ("whenever a creature you control attacks alone, … defending player"). Otherwise the only player being
+ * attacked this combat; 'many' when there are several (its controller would choose one); null outside combat.
+ */
+function defendingGame(g, src, ref) {
+  const T = g.table;
+  if (!T) return null;
+  const now = T.turnId();
+  const rec = o => (o && o.defending && o.defending.turn === now ? o.defending.game : null);
+  const att = src && src.def && (src.def.isEquipment || src.def.isAura) ? (src.attachedTo || (src.lastHostKey === g.turnKey ? src.lastHost : null)) : src;
+  const a = rec(att) || rec(ref);
+  if (a) return a;
+  const ag = T.active, c = ag && ag.combat;
+  if (!c) return null;
+  const games = new Set((c.declared || c.attackers || []).map(x => rec(x)).filter(Boolean));
+  return games.size === 1 ? [...games][0] : games.size ? 'many' : null;
+}
+function kwOf(g, o, k, ref) {
+  const h = o.home && o.home.chars ? o.home : g;
+  if (o.zone !== 'battlefield' && o === ref) return h.hadKw(o, k);
+  return h.hasKw(o, k);
+}
 const cmp = (v, c) => c.op === '<=' ? v <= c.n : c.op === '>=' ? v >= c.n : c.op === '<' ? v < c.n : c.op === '>' ? v > c.n : v === c.n;
 
 /**
@@ -260,8 +291,10 @@ function matches(g, f, obj, src, ref, opts) {
   if (f.sub && f.sub.length) {
     // Supertypes sometimes arrive in the subtype list ("basic land" as sub: ["Basic"]): each one is required,
     // and the real subtypes are any-of.
-    const all = f.sub.map(lc), sup = all.filter(s => SUPERTYPES.has(s)), want = all.filter(s => !SUPERTYPES.has(s));
+    // A keyword there ("a creature with flying" as sub: ["Flying"], Soulcatcher) is a keyword it must have.
+    const all = f.sub.map(lc), sup = all.filter(s => SUPERTYPES.has(s)), kws = all.filter(s => KW_SUB.has(s)), want = all.filter(s => !SUPERTYPES.has(s) && !KW_SUB.has(s));
     if (sup.some(s => !(d.supertypes && d.supertypes.has(s)))) return false;
+    if (kws.some(k => !kwOf(g, obj, k, ref))) return false;
     if (want.length && !want.some(s => (d.subLc.includes(s) && !(obj.subSwap && obj.subSwap.from === s)) || d.types.has(s) || (s === 'coward' && obj.coward)) && !(extraSubs(g, obj).some(s => want.includes(s)))) return false;
   }
   if (f.tapped != null && !!obj.tapped !== !!f.tapped) return false;
@@ -1097,4 +1130,4 @@ function condition(g, cond, ctx) {
   return null;
 }
 
-module.exports = { matches, select, quantity, condition, interpretText, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub };
+module.exports = { defendingGame, matches, select, quantity, condition, interpretText, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub };
