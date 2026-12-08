@@ -242,7 +242,7 @@ const VERIFIED = new Set([
   // outlast
   "Ainok Bond-Kin", "Abzan Falconer", "Mer-Ek Nightblade", "Abzan Battle Priest", "Tuskguard Captain", "Longshot Squad", "Envoy of the Ancestors",
   "Herald of Anafenza", "Salt Road Patrol", "Disowned Ancestor",
-  "Voice of Victory", "Dragonback Lancer", "Shock Brigade", "Dalkovan Packbeasts", "Nightblade Brigade", "Avenger of the Fallen", "Venerated Stormsinger",
+  "Voice of Victory", "Dragonback Lancer", "Shock Brigade", "Dalkovan Packbeasts", "Nightblade Brigade", "Avenger of the Fallen", "Venerated Stormsinger", "Stadium Headliner",
 ]);
 const KEYS = ['fabricate', 'mobilize', 'offspring', 'squad', 'backup', 'outlast', 'partner with'];
 function audit(def) {

@@ -505,5 +505,23 @@ console.log('Partner with (702.124j): target player (chosen as it goes on the st
   check('Impetuous Protege stays flagged: "+X/+0, X the greatest power among tapped creatures your opponents control" is not read', skipsOf(me, 'Impetuous Protege').some(r => /pump amount/.test(r)), skipsOf(me, 'Impetuous Protege'));
 }
 
+
+console.log('Mobilize: Stadium Headliner — its Warrior, then "{1}{R}, Sacrifice this creature: It deals damage equal to the number of creatures you control to target creature"');
+{
+  const { t, g, put } = pod([['Stadium Headliner', 'Llanowar Elves x2'], ['Hill Giant']]);
+  const me = g[0], op = g[1];
+  const sh = put(me, 'Stadium Headliner'); put(me, 'Llanowar Elves'); put(me, 'Llanowar Elves');
+  const wurm = put(op, 'Hill Giant'); op.addCounter(wurm, '+1/+1', 1);   // 4/4: survives 3 damage
+  attackWith(t, me, [[sh, op]]);
+  check('Stadium Headliner attacks: one Warrior token', me.bf.filter(o => o.isToken && o.def.name === 'Warrior').length === 1, me.bf.filter(o => o.def.name === 'Warrior').length);
+  me.phase = 'main2'; lands(me, put, 'Mountain', 2);
+  const n = me.bf.filter(o => me.isCreature(o)).length;      // Headliner, two Elves, the Warrior = 4
+  me.pilot.chooseEnemyTargets = (gg, c, k, why, legal) => (legal ? legal() : c).filter(o => o === wurm).slice(0, k);   // the AI aims only at what it kills
+  const rec = sh.def.activated.find(r => /sacrifice this creature/i.test(r.a.text || '')), info = rec && me.activatable(sh, rec);
+  if (info) { me.activate(sh, rec, info); me.flush(); t.settle(); }
+  check(`sacrificed; ${n - 1} damage (the creatures you control as it resolves: it is gone) to Hill Giant (4/4): 3 damage marked`, n - 1 === 3 && sh.zone === 'graveyard' && wurm.zone === 'battlefield' && wurm.damage === 3, [n, sh.zone, wurm.zone, wurm.damage]);
+  check('Stadium Headliner: no audit gap', !skipsOf(me, 'Stadium Headliner').length, skipsOf(me, 'Stadium Headliner'));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
