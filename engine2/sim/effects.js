@@ -10,6 +10,7 @@ const F = require('./filter');
 const { parseProduced, parseCost } = require('./mana');
 const { tokenDef, copyFace } = require('./cards');
 const R = require('./rules');
+const COV = require('./coverage');
 
 const MAX_TOKENS_PER_EFFECT = 1000, MAX_REPEAT = 200, MAX_SPELL_COPIES = 40;
 // Live play (engine2/live) may raise a cap for its table; a batch table has no liveCaps.
@@ -3368,6 +3369,8 @@ function runList(g, list, ctx) {
   if (ctx.phantom == null) ctx.phantom = (list || []).some(isPhantom);
   const wantThose = (list || []).some(function has(x) { return isThose(x) || (x && x.sub && x.sub.some(has)); });
   for (let e of list || []) {
+    const covFr = COV.COV.on ? COV.enter(g, e, ctx) : null;     // effect coverage (card pass, off by default): engine2/sim/coverage.js
+    try {
     if (g.over) break;
     if (ctx.replaceNext && ctx.replaceNext.from === e) { e = ctx.replaceNext.to; ctx.replaceNext = null; }
     if (wantThose && !ctx.announcing) { if (isThose(e)) e = thoseOp(g, e, ctx); else noteThose(g, e, ctx); }
@@ -3991,6 +3994,7 @@ function runList(g, list, ctx) {
     any = any || did;
     // "You may sacrifice another creature. When you do, choose two —" (Caesar): nothing more unless it was done.
     if (!did && !ctx.announcing && /^you may\b/i.test(String(e.text || '').trim()) && /\.\s*when you do\b/i.test(ctx.abilityText || '')) break;
+    } finally { if (covFr) COV.leave(covFr, ctx); }
   }
   return any;
 }
@@ -4140,5 +4144,8 @@ for (const op of ['reanimate', 'return_from_gy', 'gain_control']) {
     return r;
   };
 }
+
+// Effect coverage (off unless the card pass turns it on): every op, last of all, so it sees the wrappers above.
+COV.wrapOps(OPS);
 
 module.exports = { copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, graveyardReady, OPS, venture, takeInitiative, ringTempts, animateLand };

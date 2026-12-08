@@ -14,6 +14,7 @@ const { parseCost, cloneCost, parseProduced, planPayment, spentNeeds, costsFor }
 const { tokenDef, copyFace, KEYWORDS_MODELLED, KEYWORDS_MOOT } = require('./cards');
 const F = require('./filter');
 const effects = require('./effects');
+const COV = require('./coverage');
 const AURA_KEY = { op: 'aura_target' };          // an Aura spell's target in its ctx.picked / ctx.tpPick
 const R = require('./rules');
 const { makeOpponent } = require('./opponent');
@@ -159,6 +160,8 @@ class Game {
       const a = rec.a;
       if (!this.active(src, rec)) continue;
       if (src.zone !== 'battlefield' && !isEminence(rec) && !(src.zone === 'graveyard' && isGyStatic(rec))) continue;
+      const n0 = out.length;
+      try {
       const sibCond = (a.effects || []).map(x => x.condition).find(Boolean);
       for (let e of a.effects || []) {
         // "…, he's a 3/4 Ninja creature and has hexproof": one condition, filed on the first effect only (Kaito).
@@ -202,6 +205,7 @@ class Game {
         // "All creatures…" / "creatures your opponents control…" reach the other seats at a table.
         out.push({ src, e, filter, self: !filter, cross: !!filter && (filter.controller === 'opp' || filter.controller === 'any') });
       }
+      } finally { for (let i = n0; i < out.length; i++) out[i].rec = rec; if (COV.COV.on && out.length > n0) COV.staticListed(src, rec, this); }   // effect coverage (coverage.js)
     }
     return out;
   }
@@ -224,6 +228,7 @@ class Game {
       const e = ce.e;
       if (!F.matches(sg, ce.filter, obj, ce.src, null, { basePT: true })) continue;
       if (e.condition && F.condition(sg, e.condition, { src: ce.src, obj }) !== true) continue;
+      if (COV.COV.on) COV.staticHit(ce.src, ce.rec, sg);
       if (e.op === 'grant_keyword') { if (e.keyword) ch.keywords.add(String(e.keyword).toLowerCase()); continue; }
       if (e.op !== 'pump') continue;
       const pump = e.pump || pumpFromText(e.text || '');
@@ -278,6 +283,7 @@ class Game {
       ctx.obj = obj;
       if (e.condition) { ctx.src = src; if (this._staticCond(c, e.condition, ctx) !== true) continue; }
       ctx.src = src;
+      if (COV.COV.on) COV.staticHit(src, ce.rec, this);
       if (e.op === 'grant_keyword') { if (e.keyword) ch.keywords.add(String(e.keyword).toLowerCase()); continue; }
       if (e.op === 'set_pt') {
         if (src !== obj || !e.n) continue;
