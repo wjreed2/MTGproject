@@ -493,6 +493,7 @@ class Game {
     opts = opts || {};
     const from = obj.zone;
     if (obj.escaped && to !== 'stack' && to !== 'battlefield') obj.escaped = false;   // a new object: it no longer "escaped"
+    if (from === 'graveyard' && to !== 'graveyard') obj.gyCastUntil = 0;                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
     if (obj.chosenMode && from === 'battlefield' && to !== 'battlefield') obj.chosenMode = null;   // the Sieges: chosen again as it enters
     // Mox Diamond: "If this artifact would enter, you may discard a land card instead. If you do, put it onto the battlefield.
     // If you don't, put it into its owner's graveyard."
@@ -1020,7 +1021,7 @@ class Game {
     const evt = payload || {};
     evt.event = event; evt.controller = evt.controller || 'you';
     // A delayed trigger ("When you next cast an instant or sorcery spell this turn, copy that spell", Sword of Wealth and Power).
-    if (event === 'cast_spell' && evt.controller === 'you' && evt.obj && this.delayedCast && this.delayedCast.length) {
+    if (event === 'cast_spell' && evt.controller === 'you' && evt.obj && !evt.copy && this.delayedCast && this.delayedCast.length) {
       const now = this.table ? this.table.turnId() : this.turnKey;
       this.delayedCast = this.delayedCast.filter(d => d.turn === now);
       const i = this.delayedCast.findIndex(d => d.types.some(t => evt.obj.def.types.has(t)));
@@ -1042,6 +1043,8 @@ class Game {
         const alias = aliasOf(rec);
         if (alias) { if (alias !== event) continue; }
         else if (tr.event !== event && SAME_EVENT[tr.event] !== event && !(tr.event === 'main_phase' && event === 'postcombat_main' && /\bmain phases\b|each main phase/i.test(rec.a.text || '')) && !(tr.event === 'deals_damage' && event === 'deal_combat_damage') && !(gyEvt && konrad(rec, event))) continue;
+        // A copy of a spell is not cast: only "whenever you cast or copy …" / "…, or copy thereof" hears it.
+        if (evt.copy && !COPY_TRIG.test(rec.a.text || '')) continue;
         if (tr.controller_scope === 'you' && evt.controller !== 'you') continue;
         if (tr.controller_scope === 'opponent' && evt.controller !== 'opp') continue;
         // An opponent's draw / spell / permanent only counts for abilities that say so.
@@ -1126,6 +1129,7 @@ class Game {
       const gts = this.rules().grantTriggers;
       for (const k of gts) {
         if (!k.holder || k.event !== event || k.src.neutered) continue;
+        if (evt.copy && !COPY_TRIG.test((k.rec && k.rec.a && k.rec.a.text) || '')) continue;
         const holders = k.attached ? (k.src.attachedTo && k.src.attachedTo.zone === 'battlefield' && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(this, k.filter, o, k.src));
         for (const h of holders) this.queue.push({ src: h, rec: k.rec, evt });
       }
@@ -1141,6 +1145,7 @@ class Game {
       const gts = this.rules().grantTriggers;
       for (const k of gts) {
         if (k.holder || k.event !== event || k.src.neutered) continue;
+        if (evt.copy && !COPY_TRIG.test((k.rec && k.rec.a && k.rec.a.text) || '')) continue;
         const on = k.attached ? (k.src.attachedTo === evt.obj || (event === 'dies' && k.src.lastHost === evt.obj && k.src.lastHostKey === this.turnKey && k.src.lastHostEntry === (evt.obj.bfEntries || 0))) : F.matches(this, k.filter, evt.obj, k.src);
         if (on) this.queue.push({ src: evt.obj, rec: k.rec, evt });
       }
@@ -1594,6 +1599,12 @@ class Game {
         if (cost.life && this.you.life <= 12 + cost.life) continue;
         const sac = cost.sacrifice;
         if (sac && (sac.types || sac.sub) && !/^this\b/i.test(sac.text || '') && !/\bsacrifice this\b/i.test(rec.a.text || '')) continue;   // a sacrifice outlet: used through sacOutlets(), not as a plain mana source
+        // "{0}: Add X mana … Activate only during your turn and only once each turn." (Vivi Ornitier): no tap, once a turn.
+        if (!cost.tap && !sac && !extra && rec.a.activation_limit === 'once_each_turn' && (!mc || mc.mv === 0)) {
+          if (obj.manaOnceKey === this.turnKey) continue;
+          if (/\bactivate only during your turn\b/i.test(rec.a.text || '') && (this.table ? this.table.active !== this : this.phase === 'opp')) continue;
+          extra = () => { obj.manaOnceKey = this.turnKey; this.note(`    ${d.name}: mana, once this turn`); };
+        }
         if (!cost.tap && !sac && !extra) { if (!d.isLand) { this.skip(d.name, 'mana ability with no tap cost (unused)'); continue; } }
         if ((cost.tap || !extra) && !this.canTapForCost(obj)) continue;
         // Chrome Mox: "one mana of any of the exiled card's colors" — nothing until a card is imprinted, then only its colours.
@@ -1829,6 +1840,20 @@ class Game {
     return cost;
   }
   /** Can `obj` be cast now? Returns { cost, plan, x, mode } or null. */
+  /**
+   * Spree: each mode's added cost ("+ {2} — Mill four cards…"), in the order of the modes — from the mode's own text, else
+   * from the card's lines that start "+ {…} —" (the data often keeps only the effect's words on the mode). null for a
+   * mode whose cost cannot be read.
+   */
+  spreeCosts(d, e) {
+    const opts = (e && e.modes && e.modes.options) || [];
+    const lines = String(d.text || '').split(/\n+/).map(l => /^\+\s*((?:\{[^}]+\})+)\s*[—-]/.exec(l.trim())).filter(Boolean).map(m => m[1]);
+    return opts.map((o, i) => {
+      const m = /^\+\s*((?:\{[^}]+\})+)\s*[—-]/.exec(String((o[0] && o[0].text) || '').trim());
+      const raw = m ? m[1] : lines.length === opts.length ? lines[i] : null;
+      return raw ? parseCost(raw.toUpperCase()) : null;
+    });
+  }
   castable(obj, mode) {
     if (mode === 'back') {                                       // the other face of a modal double-faced card
       if (!obj.def.backDef || obj.frontDef) return null;
@@ -2369,7 +2394,8 @@ class Game {
     else if (c.other && /^pay life equal to the number of colou?rs in your commanders?'? colou?r identity$/i.test(String(c.other).trim())) { const n = (this.identity || '').replace(/C/g, '').length; if (this.you.life <= n + 10) return null; extra = { life: n }; }
     else if (c.other || c.untap_symbol) { this.skip(obj.def.name, 'ability cost not modelled: ' + (c.other || '{Q}')); return null; }
     // "Activate only if you have no cards in hand" / "…if you created a token this turn".
-    { const m = /\bactivate only (if [^.]+)\./i.exec(a.text || ''); if (m && F.condition(this, { text: 'Activate only ' + m[1] }, { src: obj }) === false) return null; }
+    { const m = /\bactivate only (?:during your turn and only )?(if [^.]+)\./i.exec(a.text || ''); if (m && F.condition(this, { text: 'Activate only ' + m[1] }, { src: obj }) === false) return null; }
+    if (/\bactivate only during your turn\b/i.test(a.text || '') && (this.table ? this.table.active !== this : this.phase === 'opp')) return null;
     // A free ability once a turn; one with a real cost (a -1/-1 counter: Devoted Druid) as often as it is paid.
     const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter && !(extra && extra.counterSelf);
     obj.used = obj.used || {};
@@ -2508,6 +2534,12 @@ class Game {
         if (k.life && this.you.life <= o.def.mv + 8) continue;
         out.push({ obj: o, info, mark: () => { if (key) src.used[key] = this.turnKey; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv); } } });
       }
+    }
+    // "You may cast target Zombie creature card from your graveyard this turn" (Zul Ashur): that card, this turn, for its cost.
+    for (const o of this.you.graveyard) {
+      if (!(o.gyCastUntil >= this.turnSeq)) continue;
+      const info = this.castable(o, 'hand');
+      if (info) out.push({ obj: o, info, mark: () => { o.gyCastUntil = 0; } });
     }
     // "You may cast this card from your graveyard (or from exile)."
     for (const o of this.you.graveyard.concat(this.you.exile)) {
@@ -3366,6 +3398,8 @@ function spellTargetsClause(rec, src) {
   }
   return (rec._stc = r);
 }
+// "Whenever you cast or copy an instant or sorcery spell" (magecraft), "…spell, or copy thereof": they hear a spell copy too.
+const COPY_TRIG = /\bcast or copy\b|\bor (?:a )?cop(?:y|ies) (?:thereof|of (?:it|one|that spell))\b/i;
 // Trigger events the extraction names one way and the kernel emits another (vocabulary p13).
 const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };
 function aliasOf(rec) {

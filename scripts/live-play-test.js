@@ -1374,6 +1374,52 @@ for (const respond of ['able', 'stops']) {
 // 3z. cards a Playtest vs AI deck check blocked, now working at the person's seat (real rows from
 // scripts/fixtures/playtest-cards.json; the AI side of each is in scripts/sim-playtest-cards-test.js).
 for (const c of require('./fixtures/playtest-cards.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+// (house-pool cards, second batch: the AI side of each is in scripts/sim-playtest-cards-2-test.js)
+{
+  // Smuggler's Surprise (the person's): spree — asked which modes as it is cast; only "+ {1} — hexproof and indestructible"
+  // is chosen, so it costs {G}{1} and their Nyxbloom Ancient (power 5) gains both.
+  let asked = null, TT = null, seen = null;
+  const { T, A } = scenario(deckOf(["Smuggler's Surprise", 'Craw Wurm'], 'Forest'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Craw Wurm'], hand: ["Smuggler's Surprise"] }, 1: {}, after(t) { TT = t; } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1) return null;
+        if (!A.s) { A.s = 1; return { type: 'cast', card: { name: "Smuggler's Surprise" } }; }
+        if (!seen) { const g = TT.games[0], cw = g.bf.find(o => o.def.name === 'Craw Wurm'); seen = { hex: g.hasKw(cw, 'hexproof'), ind: g.hasKw(cw, 'indestructible'), tapped: g.bf.filter(o => o.def.name === 'Forest' && o.tapped).length }; }
+        return null; },
+      ask(p) { if (p.kind === 'modes' && !asked) { asked = p; return { modes: [2] }; } return null; } }, { maxTurns: 1 });
+  check("Smuggler's Surprise (the person's): asked for one or more modes with their costs; only the third: two lands paid, the Craw Wurm has hexproof and indestructible", !!asked && asked.min === 1 && asked.max === 3 && /^\+ \{1\} — Creatures you control with power 4/.test(asked.options[2].text) && at(T, 0, "Smuggler's Surprise") === 'graveyard' && !!seen && seen.hex && seen.ind && seen.tapped === 2,
+    { asked: asked && asked.options.map(o => o.text), seen, where: at(T, 0, "Smuggler's Surprise"), refused: refusals(A) });
+}
+{
+  // Zul Ashur, Lich Lord (the person's): {T}, and they pick which Zombie card in their graveyard may be cast this turn
+  // (the Vengeful Dead, not the Headless Rider); then they cast it from the graveyard.
+  let asked = null, offered = null;
+  const { T, A } = scenario(deckOf(['Zul Ashur, Lich Lord', 'Headless Rider', 'Vengeful Dead'], 'Swamp'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Swamp', 'Swamp', 'Swamp', 'Swamp', 'Zul Ashur, Lich Lord'], graveyard: ['Headless Rider', 'Vengeful Dead'] }, 1: {} },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1) return null;
+        if (!A.z) { const z = ctx.legal.find(a => a.type === 'activate' && /Zul Ashur/.test(a.label)); if (!z) return null; A.z = 1; return { type: 'activate', id: z.id }; }
+        if (!A.c) { offered = ctx.legal.filter(a => a.type === 'cast' && a.card && /Headless Rider|Vengeful Dead/.test(a.card.name)).map(a => a.card.name); const c = ctx.legal.find(a => a.type === 'cast' && a.card && a.card.name === 'Vengeful Dead'); if (!c) return null; A.c = 1; return { type: 'cast', id: c.id }; }
+        return null; },
+      ask(p) { if (p.kind === 'choose' && p.options && p.options.some(o => o.name === 'Vengeful Dead') && p.options.some(o => o.name === 'Headless Rider')) { asked = p; return { choose: [p.options.find(o => o.name === 'Vengeful Dead').key] }; } return null; } }, { maxTurns: 1 });
+  check('Zul Ashur (the person\'s): asked which Zombie card; only the Vengeful Dead is offered to cast from the graveyard, and it is cast', !!asked && JSON.stringify(offered) === '["Vengeful Dead"]' && at(T, 0, 'Vengeful Dead') === 'battlefield' && at(T, 0, 'Headless Rider') === 'graveyard',
+    { asked: asked && asked.options.map(o => o.name), offered, vd: at(T, 0, 'Vengeful Dead'), refused: refusals(A) });
+}
+{
+  // Ram Through (the person's): they aim it at the AI's Hill Giant, then are asked which of their creatures deals the
+  // damage — the Grizzly Bears, not the Craw Wurm the AI would pick: 2 damage, the Giant lives.
+  let askedMine = null;
+  const { T, A } = scenario(deckOf(['Ram Through', 'Craw Wurm', 'Grizzly Bears'], 'Forest'), [deckOf(['Hill Giant'], 'Island')],
+    { 0: { battlefield: ['Forest', 'Forest', 'Craw Wurm', 'Grizzly Bears'], hand: ['Ram Through'] }, 1: { battlefield: ['Hill Giant'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.r) return null; A.r = 1; return { type: 'cast', card: { name: 'Ram Through' } }; },
+      ask(p) {
+        if (p.kind === 'choose' && p.options && p.options.some(o => o.name === 'Hill Giant')) return { choose: [p.options.find(o => o.name === 'Hill Giant').key] };
+        if (p.kind === 'choose' && p.options && p.options.some(o => o.name === 'Grizzly Bears') && p.options.some(o => o.name === 'Craw Wurm')) { askedMine = p; return { choose: [p.options.find(o => o.name === 'Grizzly Bears').key] }; }
+        return null; } }, { maxTurns: 1 });
+  const said = T.games[0].log.map(l => l.text || String(l)).filter(l => /deals \d+ damage to .*Hill Giant/.test(l));
+  check('Ram Through (the person\'s): asked which of their creatures deals the damage; the Grizzly Bears deal 2 to the Hill Giant, which lives', !!askedMine && said.length === 1 && /Grizzly Bears deals 2 damage/.test(said[0]) && at(T, 1, 'Hill Giant') === 'battlefield',
+    { asked: askedMine && askedMine.options.map(o => o.name), said, refused: refusals(A) });
+}
 {
   // Kindred Judgment: the person names the creature type as it resolves; every creature not of it is destroyed.
   const asks = [];

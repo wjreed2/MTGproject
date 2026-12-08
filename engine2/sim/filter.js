@@ -71,6 +71,11 @@ function interpretText(text) {
       const words = nt[1].split(/,? (?:or|and(?:\/or)?) |, /).map(w => w.replace(/^an? /, '').trim()).filter(Boolean).map(w => w.replace(/(ie)s$/, 'y').replace(/(?<!s)s$/, ''));
       if (words.length) { preds.push((g, o) => !words.some(w => o.def.subLc.includes(w) || o.def.types.has(w) || extraSubs(o.home || g, o).includes(w))); rest = rest.replace(nt[0], ' '); }
     } }
+  // "Whenever you cast or copy an instant or sorcery spell" (magecraft), "…spell, or copy thereof" (Ral): a copy made on the
+  // stack is its own event (copy_spell emits cast_spell with copy: true, which only these triggers hear — Game#_emit).
+  eat(/\bcast or copy\b/g, null);
+  eat(/,? or (?:a )?cop(?:y|ies) (?:thereof|of (?:it|one|that spell))\b/g, null);
+  eat(/\binstant or sorcery\b/g, (g, o) => o.def.types.has('instant') || o.def.types.has('sorcery'));
   eat(/\bthat entered (the battlefield )?this turn\b/g, (g, o) => o.enteredTurn === g.turn);
   eat(/\b(a card )?played from exile\b/g, (g, o) => o.castFrom === 'exile' || o.zone === 'exile');           // Prosper (lands: the play_from_exile event)
   eat(/\bfrom anywhere other than (their|your) hand\b/g, (g, o) => !!o.castFrom && o.castFrom !== 'hand');   // Ghostly Pilferer
@@ -922,6 +927,9 @@ function condition(g, cond, ctx) {
     if (/^if you gained life this turn$/.test(t)) return (g.lifeGainTurn || 0) > 0;
     hm = /there are (\w+) or more (instant and\/or sorcery|creature|land|instant|sorcery|artifact|enchantment) cards in your graveyard$/.exec(t);
     if (hm && num(hm[1]) != null) { const ws = hm[2].split(/ and\/or /); return g.you.graveyard.filter(o => ws.some(w => o.def.types.has(w))).length >= num(hm[1]); }
+    // "Activate only … if there are at least three Zombie creature cards in your graveyard" (Tomb Tyrant).
+    hm = /^(?:activate )?(?:only )?if there are at least (\w+) ([a-z-]+ )?(creature|land|instant|sorcery|artifact|enchantment) cards in your graveyard$/.exec(t);
+    if (hm && num(hm[1]) != null) { const sub = hm[2] ? hm[2].trim() : null; return g.you.graveyard.filter(o => o.def.types.has(hm[3]) && (!sub || o.def.subLc.includes(sub))).length >= num(hm[1]); }
     hm = /there are (\w+) or more card types among cards in your graveyard$/.exec(t);
     if (hm && num(hm[1]) != null) return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size >= num(hm[1]);
     // "If you control six or more lands", "Activate only if you control a Swamp or a Mountain."

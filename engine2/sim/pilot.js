@@ -1729,10 +1729,9 @@ function makePilot(options) {
     castCascade(g, obj) { return obj.def.isPermanent || priority(g, obj) > 0; },
     /** Spree: the modes worth their extra cost ("+ {1} —"), best first, as far as the spare mana goes. */
     chooseSpree(g, obj, e, spare) {
-      const { parseCost } = require('./mana');
+      const costs = g.spreeCosts(obj.def, e);
       const opts = e.modes.options.map((o, i) => {
-        const m = /^\+\s*((?:\{[^}]+\})+)\s*[—-]/.exec(String((o[0] && o[0].text) || '').trim());
-        const c = m ? parseCost(m[1]) : null;
+        const c = costs[i];
         return { i, c, v: c ? effects.estimate(g, o, { src: obj, spell: true }) : -Infinity };
       });
       if (opts.some(o => !o.c)) { g.skip(obj.def.name, 'spree mode cost unreadable (never cast)'); return null; }
@@ -1794,7 +1793,7 @@ function makePilot(options) {
       // A counterspell: only the player whose spell it would stop fights back.
       let hitsMine = 0;
       if (ex('counter') && !aim && item.ctx && item.ctx.picked) for (const [e, xs] of item.ctx.picked) for (const x of xs) if (!x.kind && x.home === g && x.zone === 'battlefield' && REMOVES.has(e.op)) hitsMine = Math.max(hitsMine, threat(g, x));
-      if (hitsMine < 9 && (aim ? aim.g !== g || spellThreat(g, aim.obj) < 5 : spellThreat(g, spell) < 5)) return null;
+      if (hitsMine < 9 && (aim ? aim.g !== g || !aim.obj || spellThreat(g, aim.obj) < 5 : spellThreat(g, spell) < 5)) return null;   // (a spell aimed at an ability on the stack: no card of ours to save)
       if (g.table.uncounterable(item)) return null;
       let best = null;
       for (const o of g.you.hand) {

@@ -320,6 +320,8 @@ const OPS = {
     return n > 0;
   },
   damage(g, e, ctx) {
+    // "Target creature you control deals damage equal to its power to target creature you don't control" (Ram Through): a bite.
+    if (BITE.test(String(e.text || '').trim())) return bite(g, e, ctx);
     // "…damage to target player equal to the number of cards in that player's hand" (Vicious Shadows): the amount
     // follows the player picked — the person picks (live), the AI takes the fullest hand.
     if (/^(?:equal to )?the number of cards in (?:that player'?s|their) hand$/i.test(String((e.n && e.n.formula) || '').trim()) && e.target && /^target_(player|opponent)$/.test(e.target.who || '')) {
@@ -1250,6 +1252,24 @@ const OPS = {
   },
 
   search_library(g, e, ctx) {
+    // Tempting offer (Tempt with Discovery): "Each opponent may search their library for a land card and put it onto the
+    // battlefield." Each opponent decides (the person at a live table is asked; an AI seat takes the land while it is short
+    // of lands); ctx.tempted counts those who did, for "for each opponent who searches a library this way".
+    if (e.target && e.target.who === 'each_opponent' && /^each opponent may search their library for an? ([a-z ]+?) card and put it onto the battlefield\.?$/i.test(String(e.text || '').trim())) {
+      if (ctx.announcing || !g.table) return false;
+      const what = /for an? ([a-z ]+?) card/i.exec(e.text)[1].toLowerCase();
+      ctx.tempted = 0;
+      for (const p of g.livingOpps()) {
+        const h = p.game;
+        const ty = /^(land|creature|artifact|enchantment)$/.test(what) ? { types: [what] } : { text: what + ' card' };
+        if (!h || h.eliminated || !h.you.library.some(o => F.matches(h, ty, o, null))) continue;
+        const yes = h.pilot.chooseMay ? h.pilot.chooseMay(h, { src: ctx.src }, `search your library for a ${what} card and put it onto the battlefield`) : h.bf.filter(o => o.def.isLand).length < 9;
+        if (!yes) { g.note(`    ${h.name} declines`); continue; }
+        ctx.tempted++;
+        OPS.search_library(h, Object.assign({}, e, { target: { who: 'you', object: ty }, text: `Search your library for a ${what} card and put it onto the battlefield.` }), { src: ctx.src });
+      }
+      return ctx.tempted > 0;
+    }
     // "Manifest the top card of your library" filed as a search (Ugin's Mastery).
     if (/\b(manifest|cloak)\b/i.test((e.keyword || '') + ' ' + (e.text || ''))) return OPS.play_from_zone(g, Object.assign({}, e, { op: 'play_from_zone', zone_from: 'library', zone_to: 'battlefield', target: { who: 'you' } }), ctx);
     if (side(e, ctx, 'you') !== 'you') return false;
@@ -1266,6 +1286,9 @@ const OPS = {
     if (!f.text && !Object.keys(f).some(k => f[k] != null && !(Array.isArray(f[k]) && !f[k].length))) {
       const m = /\blibrary for (?:a|an|one|two|three|x|up to \w+) ([^,.]+?) cards?\b( with (?:mana value|power|toughness) [^,.]*?(?: or (?:greater|less))?(?=[,.]| and | then |$))?/i.exec(e.text || '');
       if (m) f.text = m[1] + (m[2] || '');
+      // "a land card", "a basic land card", "a creature card": the card type itself (the words alone would match any card).
+      const ty = m && /^(?:(basic) )?(land|creature|artifact|enchantment|instant|sorcery|planeswalker|battle)$/i.exec(m[1].trim());
+      if (ty) { f.types = [ty[2].toLowerCase()]; if (ty[1]) f.sub = ['Basic']; f.text = m[2] ? m[2].trim() : null; }
     }
     // "…a creature card with mana value X or less" (Chord of Calling), "…where X is 2 plus the sacrificed creature's mana value" (Eldritch Evolution).
     { const xm = /\b(?:with )?mana value x or less(?:, where x is (\d+) plus the sacrificed creature'?s mana value)?/i.exec(f.text || '');
@@ -1692,6 +1715,19 @@ const OPS = {
         return true;
       }
     }
+    // "You may cast target Zombie creature card from your graveyard this turn" (Zul Ashur): a permission on that card, for
+    // this turn, cast later for its mana cost (Game#castFromOptions). The AI aims at the best one it could pay for.
+    if (from === 'graveyard' && !free && (e.duration === 'eot' || /\bthis turn\b/i.test(e.text || '')) && /^you may cast target\b/i.test(String(e.text || '').trim()) && !/(that player|an opponent|target opponent|target player)'?s graveyard/i.test(at)) {
+      const pool = g.you.graveyard.filter(o => !o.def.isLand && F.matches(g, Object.assign({}, f, { text: null }), o, ctx.src));
+      if (ctx.announcing) return false;
+      let o;
+      if (g.pilot.chooseAnyTarget && g.table) o = g.pilot.chooseCards(g, pool, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose a card you may cast from your graveyard this turn`)[0];   // the person, at a live table
+      else { const ok = pool.filter(c => c.def.mv <= g.available() && g.pilot.priority(g, c) > 0).sort((a, b) => b.def.mv - a.def.mv); o = (ok.length ? ok : pool.slice().sort((a, b) => b.def.mv - a.def.mv))[0]; }
+      if (!o || o.zone !== 'graveyard') return false;
+      o.gyCastUntil = g.turnSeq;
+      g.note(`    may cast ${o.def.name} from the graveyard this turn`);
+      return true;
+    }
     // "You may cast target instant or sorcery card … from your graveyard without paying its mana cost. If it would go to your graveyard, exile it instead."
     if (from === 'graveyard' && free && !ctx.announcing && !/(that player|an opponent|target opponent|target player)'?s graveyard/i.test(at)) {
       const pw = /mana value less than or equal to (this creature'?s|its) power/i.test(at) && ctx.src ? g.chars(ctx.src).power : null;
@@ -1790,6 +1826,8 @@ const OPS = {
         g.wantTarget = cctx.want; for (const rec of d.statics) announce(g, rec.a.effects, cctx); g.wantTarget = null;
         T.push({ kind: 'spell', copy: true, g, obj: shadow, info: {}, effs: d.statics.flatMap(rec => rec.a.effects || []), ctx: cctx, aim: cctx.aim, resolve: runIt });
       } else runIt();
+      // "Whenever you cast or copy an instant or sorcery spell" (magecraft, Ral): the copy is an event of its own.
+      g.emit('cast_spell', { obj: shadow, copy: true, from: 'copy', targets: [] });
     }
     // "Whenever you copy an instant spell, …" (Kalamax).
     if (!d.isPermanent) for (const o of g.bf.slice()) for (const rec of o.def.triggers) {
@@ -1828,7 +1866,8 @@ const OPS = {
       ctx.itsPower = dealers.reduce((k, o) => k + Math.max(0, g.chars(o).power), 0);
       try { return run(g, e.sub, ctx); } finally { ctx.itsPower = null; }
     }
-    let n = F.quantity(g, e.n, ctx, 1);
+    // Tempting offer: "For each opponent who searches a library this way, …" — those who took the offer (search_library).
+    let n = e.n && e.n.of && /^opponents? who (?:searches|search) a library this way$/i.test(String(e.n.of.text || '').trim()) ? (ctx.tempted || 0) : F.quantity(g, e.n, ctx, 1);
     if (n == null) return skip(g, ctx, 'repeat count: ' + ((e.n && e.n.formula) || e.text || ''));
     if (n > MAX_REPEAT) { skip(g, ctx, 'repeat count capped at ' + MAX_REPEAT); n = MAX_REPEAT; }
     ctx.parentText = e.text || ctx.parentText;
@@ -2543,12 +2582,57 @@ function fromGraveyard(g, e, ctx, to) {
   let n = (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
   if (e.target && e.target.object && e.target.object.all) n = cands.length;
   if (!Number.isFinite(n)) n = cands.length;
-  const picks = g.pilot.chooseCards(g, cands, Math.min(n, cands.length), to);
+  // "Return a Zombie creature card at random from your graveyard" (Tomb Tyrant): nobody chooses.
+  const picks = /\bat random\b/i.test(e.text || '') ? randomPick(g, cands, Math.min(n, cands.length)) : g.pilot.chooseCards(g, cands, Math.min(n, cands.length), to);
   ctx.last = picks;
   for (const o of picks) g.move(o, to === 'library' ? 'library' : to === 'battlefield' ? 'battlefield' : 'hand');
   if (picks.length) g.note(`    return ${picks.map(o => o.def.name).join(', ')} → ${to}`);
   return picks.length > 0;
 }
+
+const BITE = /^target creature you control deals damage equal to its power to (?:another )?target creature(?: or planeswalker)? (?:you don'?t control|an opponent controls)\.?$/i;
+/**
+ * A one-way "bite": one of your creatures deals damage equal to its power to one of theirs. "If the creature you control
+ * has trample, excess damage is dealt to that creature's controller instead" (the next clause, Ram Through): with
+ * trample, lethal damage to the creature and the rest to its controller. The AI bites with its strongest creature; the
+ * person picks theirs at a live table (and, as with any target, theirs).
+ */
+function bite(g, e, ctx) {
+  const T = g.table;
+  if (!T) return false;
+  const pw = o => Math.max(0, g.chars(o).power);
+  const own = () => g.bf.filter(o => g.isCreature(o)).sort((a, b) => pw(b) - pw(a));
+  if (!own().length) return false;
+  const picks = chosen(g, e, ctx, () => {
+    const best = own()[0];
+    const legal = () => g.foreignBf().filter(o => g.isCreature(o) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud'));
+    const lethal = o => g.chars(best).keywords.has('deathtouch') ? pw(best) > 0 : g.chars(o).toughness - o.damage <= pw(best);
+    return g.pilot.chooseEnemyTargets(g, legal().filter(lethal), 1, 'damage', legal);
+  });
+  const nx = ctx.next;
+  const trampleNext = !!nx && nx.op === 'branch' && /\bhas trample\b/i.test(String((nx.condition && nx.condition.text) || '')) && /\bexcess damage\b/i.test(nx.text || '');
+  if (trampleNext) ctx.skipNext = true;
+  if (ctx.announcing) return false;
+  const o = picks[0];
+  if (!o || o.zone !== 'battlefield') return false;
+  const mine = g.pilot.chooseAnyTarget && own().length > 1 ? g.pilot.chooseCreatures(g, own(), 1, 'bite', ctx)[0] : own()[0];
+  if (!mine) return false;
+  const n = pw(mine), dt = g.chars(mine).keywords.has('deathtouch');
+  let toIt = n, excess = 0;
+  if (trampleNext && g.hasKw(mine, 'trample')) {
+    const lethal = dt ? Math.min(n, 1) : Math.max(0, (o.home || g).chars(o).toughness - (o.damage || 0));
+    toIt = Math.min(n, lethal); excess = n - toIt;
+  }
+  ctx.amount = n;
+  g.note(`    ${mine.def.name} deals ${toIt} damage to ${o.home.name}'s ${o.def.name}${excess ? `, ${excess} to ${o.home.name}` : ''}`);
+  if (toIt > 0) o.damage += g.shieldCreature(o, dt ? 999 : toIt);
+  if (excess > 0) { const p = g.opps.find(x => x.game === o.home); if (p) g.damageOpp(p, excess, { src: mine, damage: true }); }
+  g.dirty(); g.sba(); T.settle();
+  return true;
+}
+
+/** `n` of `cands` at random (the game's own rng, so a seeded game is the same game). */
+function randomPick(g, cands, n) { const pool = cands.slice(), out = []; while (out.length < n && pool.length) out.push(pool.splice(Math.floor(g.rng() * pool.length), 1)[0]); return out; }
 
 // "You may play an additional land this turn" (Explore, Escape to the Wilds).
 function extraLandThisTurn(g, e, ctx) {
