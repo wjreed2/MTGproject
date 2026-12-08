@@ -1643,6 +1643,13 @@ function makePilot(options) {
     },
     /** Which opponent's ability on the stack to counter (Tishana's Tidebinder): a permanent's over a bare trigger, the newest first. */
     /** "When this creature enters, counter target spell" (Mystic Snake, Transcendent Dragon): of opponents' spells, the most threatening. */
+    /** "Choose target creature. When that creature dies this turn, …" (Rushed Rebirth, Fatal Fissure): one of ours most likely to
+     *  die (damaged, attacking or blocking, then the cheapest), else an opponent's biggest. */
+    chooseDelayedDies(g, cands) {
+      const mine = cands.filter(o => (o.home || g) === g), risk = o => (o.damage > 0 ? 2 : 0) + (o.attacking || o.blocking ? 1 : 0);
+      if (mine.length) return mine.slice().sort((a, b) => risk(b) - risk(a) || a.def.mv - b.def.mv)[0];
+      return cands.slice().sort((a, b) => b.def.mv - a.def.mv)[0] || null;
+    },
     /** Hinder: "on your choice of the top or bottom of its owner's library" — an opponent's card to the bottom, ours on top. */
     tuckOnTop(g, obj, owner) { return owner === g; },
     chooseStackSpell(g, items) {

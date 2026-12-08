@@ -1400,6 +1400,18 @@ for (const top of [true, false]) {
     { countered, asked: asked && asked.text, went, zone: at(T, 1, 'Hill Giant') });
 }
 {
+  // Rushed Rebirth (the person's): "Choose target creature" — asked which; the chosen one (their Llanowar Elves, not the
+  // Craw Wurm the AI would pick) carries the "when it dies this turn" trigger.
+  let asked = null, TT = null;
+  scenario(deckOf(['Rushed Rebirth', 'Craw Wurm', 'Llanowar Elves', 'Forest'], 'Swamp'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Swamp', 'Forest', 'Craw Wurm', 'Llanowar Elves'], hand: ['Rushed Rebirth'] }, 1: {}, after(t) { TT = t; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.r) return null; A.r = 1; return { type: 'cast', card: { name: 'Rushed Rebirth' } }; },
+      ask(p) { if (p.kind === 'choose' && p.purpose === 'delayed_dies' && !asked) { asked = p; return { choose: [p.options.find(o => o.name === 'Llanowar Elves').key] }; } return null; } }, { maxTurns: 1 });
+  const me = TT && TT.games[0], el = me && me.bf.find(o => o.def.name === 'Llanowar Elves'), cw = me && me.bf.find(o => o.def.name === 'Craw Wurm');
+  check('Rushed Rebirth (the person\'s): asked which creature; the Llanowar Elves carries the trigger, the Craw Wurm does not', !!asked && asked.options.some(o => o.name === 'Craw Wurm') && !!el && !!(el.whenDies && el.whenDies.length) && !!cw && !(cw.whenDies && cw.whenDies.length),
+    { asked: asked && asked.options.map(o => o.name), el: !!(el && el.whenDies), cw: !!(cw && cw.whenDies) });
+}
+{
   // Smuggler's Surprise (the person's): spree — asked which modes as it is cast; only "+ {1} — hexproof and indestructible"
   // is chosen, so it costs {G}{1} and their Nyxbloom Ancient (power 5) gains both.
   let asked = null, TT = null, seen = null;
