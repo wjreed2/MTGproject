@@ -1225,10 +1225,14 @@ const OPS = {
     if (f && f.all && !f.controller && g.table) for (const h of g.table.games) if (h !== g && !h.eliminated) { let k = 0; const un = []; for (const o of h.bf) if (o.tapped && F.matches(h, f, o, null)) { o.tapped = false; k++; un.push(o); } if (k) h.dirty(); g.untappedNow(un); }
     cands = cands.filter(o => o.tapped);
     let n = f && f.all ? cands.length : (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
-    const picks = targeted ? chosen(g, e, ctx, () => (cands.length ? g.pilot.chooseUntap(g, cands, Math.min(n, cands.length)) : [])) : cands.length ? g.pilot.chooseUntap(g, cands, Math.min(n, cands.length)) : [];
+    // "Untap target land / permanent" with no controller named (Oboro Breezecaller): any one on the battlefield, tapped or
+    // not, is a legal target (115.1); the person chooses among all of them. The AI still untaps a tapped one of its own.
+    const anyOne = targeted && g.isHuman && g.table && f && !f.controller && !f.or_self;
+    const all = anyOne ? g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o)) : cands;
+    const picks = targeted ? chosen(g, e, ctx, () => (all.length ? g.pilot.chooseUntap(g, all, Math.min(n, all.length)) : [])) : cands.length ? g.pilot.chooseUntap(g, cands, Math.min(n, cands.length)) : [];
     if (ctx.announcing || !picks.length) return false;
-    for (const o of picks) o.tapped = false;
-    g.dirty(); g.untappedNow(picks);
+    for (const o of picks) { o.tapped = false; if (o.home && o.home !== g) { o.home.dirty(); o.home.untappedNow([o]); } }
+    g.dirty(); g.untappedNow(picks.filter(o => !o.home || o.home === g));
     return picks.length > 0;
   },
 

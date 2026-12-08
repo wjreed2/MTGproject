@@ -288,10 +288,19 @@ function makeHumanPilot(D) {
       if (min && cands.length <= n) return cands.slice(0, n);
       return D.choose({ what: 'targets', purpose: 'goad', text: `${src ? src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a creature' : 'up to ' + n + ' creatures'} to goad (it attacks each combat, and someone other than you if able)`, cands, min, max: n, dflt, source: src });
     },
+    /** Moonbow Illusionist: "target land" — any land on the battlefield it can target; the AI's pick (an opponent's untapped land) is the default. */
+    chooseLandToChange(g, ctx) {
+      const cands = g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && (o.home || g).isLandObj(o) && !(g.isForeign(o) && ((o.home || g).hasKw(o, 'hexproof') || (o.home || g).hasKw(o, 'shroud'))));
+      if (!cands.length) return null;
+      const d = ai.chooseLandToChange(g, ctx);
+      const r = D.choose({ what: 'targets', purpose: 'land_type', text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the target land (it becomes the basic land type of your choice until end of turn)`, cands, min: 1, max: 1, dflt: d ? [d] : [cands[0]] });
+      return (r && r[0]) || null;
+    },
     chooseUntap(g, cands, n) {
       if (!cands.length || n <= 0) return [];
       if (forced(cands, n)) return cands.slice();
-      return D.choose({ what: 'untap', text: `Untap ${n === 1 ? 'a permanent' : 'up to ' + n + ' permanents'}`, cands, min: 0, max: n, dflt: ai.chooseUntap(g, cands, n) });
+      const own = cands.filter(o => o.tapped && !g.isForeign(o));                     // the AI's pick: a tapped one of its own
+      return D.choose({ what: 'untap', text: `Untap ${n === 1 ? 'a permanent' : 'up to ' + n + ' permanents'}`, cands, min: 0, max: n, dflt: own.length ? ai.chooseUntap(g, own, n) : [] });
     },
     chooseExileFromGraveyard(g, cands, n) {
       if (!cands.length || n <= 0) return [];
