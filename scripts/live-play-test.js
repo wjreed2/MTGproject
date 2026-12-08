@@ -2152,6 +2152,33 @@ for (const colour of ['red', 'green']) {
   check('…the cast shows that player as its target; that player discards two, the other none', !!cast && (cast.targets || []).some(t => t.key === 'player:2') && h2 === 0 && h1 === 2, { targets: cast && cast.targets, h1, h2, refused: refusals(A) });
 }
 
+// (F1 cards: the AI side of each is in scripts/sim-playtest-f1-test.js)
+for (const c of require('./fixtures/playtest-cards-f1.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+for (const two of [false, true]) {
+  // Akrasan Squire (the person's): exalted triggers only when the person's creature attacks alone.
+  const { T } = scenario(deckOf(['Akrasan Squire', 'Hill Giant', 'Llanowar Elves'], 'Plains'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Akrasan Squire', 'Hill Giant', 'Llanowar Elves'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.att) return null; A.att = true;
+      return { type: 'attack', attacks: [{ card: { name: 'Hill Giant' }, target: 'player:1' }].concat(two ? [{ card: { name: 'Llanowar Elves' }, target: 'player:1' }] : []) }; } }, { maxTurns: 1 });
+  check(`Akrasan Squire (the person's): ${two ? 'Giant and Elves attack: no exalted, 3 + 1 damage' : 'the Giant attacks alone: exalted +1/+1, 4 damage'}`, T.games[1].you.life === 40 - 4, T.games[1].you.life);
+}
+{
+  // Twist Allegiance (the person's): "You and target opponent each gain control of all creatures the other controls until
+  // end of turn. Untap those creatures. Those creatures gain haste until end of turn." The person picks the second opponent.
+  const asks = [];
+  const { T } = scenario(deckOf(['Twist Allegiance', 'Hill Giant'], 'Mountain'), [deckOf(['Llanowar Elves'], 'Forest'), deckOf(['Craw Wurm'], 'Forest')],
+    { 0: { battlefield: ['Hill Giant', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain'], hand: ['Twist Allegiance'] }, 1: { battlefield: ['Llanowar Elves'] }, 2: { battlefield: ['Craw Wurm'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Twist Allegiance' } }; },
+      ask(p) {
+        if (p.kind !== 'choose' || p.what !== 'targets' || p.purpose !== 'player') return null;
+        asks.push((p.options || []).map(o => o.key));
+        return { choose: ['player:2'] };
+      } }, { maxTurns: 1 });
+  check("Twist Allegiance (the person's): asked which opponent; the Craw Wurm (theirs) was mine this turn and back with them after it; the Elves never moved",
+    asks.length === 1 && asks[0].includes('player:1') && asks[0].includes('player:2') && T.games[2].bf.some(o => o.def.name === 'Craw Wurm') && T.games[0].bf.some(o => o.def.name === 'Hill Giant') && T.games[1].bf.some(o => o.def.name === 'Llanowar Elves')
+    && T.log.some(l => /gain control of .*'s Craw Wurm until end of turn/.test(l.text || '')) && !T.log.some(l => /gain control of .*Llanowar Elves/.test(l.text || '')), { asks, log: T.log.map(l => l.text || '').filter(t => /Twist|control/.test(t)).slice(0, 6) });
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {
