@@ -1367,7 +1367,8 @@ class Game {
   /** Goad: the creature attacks each combat if able, and a player other than the one who goaded it if able. */
   goad(o, by, forever) { o.goad = { by, forever: !!forever }; this.dirty(); }
   forceGoaded(attackers) {
-    const must = o => !!o.mustAttack && !!this.table && o.mustAttack === this.table.turnId();   // Bident of Thassa: attacks this turn if able
+    const T = this.table, mustAll = !!T && (T.mustAttackRules || []).some(x => x.key === T.turnId() && x.seats.has(this.seat));
+    const must = () => mustAll;   // Bident of Thassa: this player's creatures attack this turn if able (effects restriction)
     const goaded = this.bf.filter(o => ((o.goad && o.goad.by !== this && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) || this.gambitNow(o) || must(o)) && this.isCreature(o) && !o.tapped
       && (!o.sick || this.hasKw(o, 'haste')) && (!this.hasKw(o, 'defender') || this.defenderMayAttack()) && !o.pacified && !this.hasKw(o, 'cant_attack'));
     // Encore: each token copy attacks the opponent it was made for, if able.
@@ -1798,6 +1799,7 @@ class Game {
     const cost = cloneCost(base);
     if (mode === 'command' || (mode === 'mutate' && obj.zone === 'command')) cost.generic += 2 * this.you.commanderCasts;
     let cut = 0;
+    const pipCut = [];
     const ctx = { src: null };
     for (const src of this._refresh().statics) for (const rec of src.def.statics) for (const e of rec.a.effects || []) {
       if (e.op !== 'cost_reduction' || /this spell costs|^affinity for /i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;
@@ -1815,6 +1817,8 @@ class Game {
       }
       if (!F.matches(this, filter, obj, src)) continue;
       ctx.src = src;
+      // "…cost {U} less" / "{1}{U} less": the coloured part comes off the coloured requirement (601.2f), never the generic.
+      { const cs = cutSymbols(e, rec); if (cs) { if (/\bfor each\b/i.test(((e.n && e.n.formula) || '') + ' ' + (e.text || ''))) { this.skip(src.def.name, 'coloured cost reduction for each: ' + String(e.text || rec.a.text || '').slice(0, 120)); continue; } cut += cs.generic; pipCut.push(...cs.pips); continue; } }
       let amt = e.n ? F.quantity(this, e.n, ctx, 1) : (e.mana ? parseCost(e.mana).generic : 1);
       if (amt == null || !Number.isFinite(amt)) { this.skip(src.def.name, 'cost reduction amount: ' + String(e.text || rec.a.text || '').slice(0, 160)); continue; }
       cut += amt;
@@ -1823,6 +1827,7 @@ class Game {
       if (e.op !== 'cost_reduction' || !/this spell costs|^affinity for /i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;
       // "…if <condition>": only when the condition can be read and holds.
       if (e.condition && e.condition.text && !/for each|where x is/i.test(e.condition.text)) { const r = F.condition(this, e.condition, { src: obj }); if (r !== true) { if (r === null) this.skip(d.name, 'cost reduction condition: ' + e.condition.text.slice(0, 80)); continue; } }
+      { const cs = cutSymbols(e, rec); if (cs) { if (/\bfor each\b/i.test(((e.n && e.n.formula) || '') + ' ' + (e.text || '') + ' ' + (rec.a.text || ''))) { this.skip(d.name, 'coloured cost reduction for each: ' + String(e.text || rec.a.text || '').slice(0, 120)); continue; } cut += cs.generic; pipCut.push(...cs.pips); continue; } }
       let amt = F.quantity(this, e.n, { src: obj }, 1);
       if (amt == null || !Number.isFinite(amt)) { this.skip(d.name, 'cost reduction amount: ' + String(e.text || rec.a.text || '').slice(0, 160)); continue; }
       const per = /^\s*\{(\d+)\} less[^.]*for each/i.exec((e.n && e.n.formula) || '');
@@ -1836,6 +1841,8 @@ class Game {
       else this.skip(d.name, 'affinity with no readable subject');
     }
     cost.generic = Math.max(0, cost.generic - cut);
+    // each coloured symbol off one pip of that colour (a hybrid pip that can be paid with it), if there is one; else nothing
+    for (const p of pipCut) { let i = cost.pips.indexOf(p); if (i < 0) i = cost.pips.findIndex(x => x.length > 1 && x.includes(p)); if (i >= 0) cost.pips.splice(i, 1); }
     if (this.table) cost.generic += this.table.spellTax(this, obj);            // "spells your opponents cast cost {2} more"
     return cost;
   }
@@ -3463,6 +3470,16 @@ function morphOf(def) {
 }
 // "As this creature is turned face up, …" (Hooded Hydra's five counters).
 function faceUpReplacement(rec) { return /\bas (this (creature|permanent)|it|~) is turned face up\b/i.test(rec.a.text || ''); }
+
+/** A cost reduction that names coloured mana ("costs {1}{U} less", mana "{U}"): { generic, pips }, else null. */
+function cutSymbols(e, rec) {
+  const m = /[WUBRGC]/i.test(String(e.mana || '').replace(/[{}\d\s]/g, '')) ? e.mana : (/\bcosts? ((?:\{[^}]+\})+) less\b/i.exec((e.text || '') + ' ' + ((rec && rec.a.text) || '')) || [])[1];
+  if (!m) return null;
+  const syms = (String(m).match(/\{([^}]+)\}/g) || []).map(x => x.slice(1, -1).toUpperCase());
+  const pips = syms.filter(x => /^[WUBRGC]$/.test(x));
+  if (!pips.length) return null;
+  return { generic: syms.filter(x => /^\d+$/.test(x)).reduce((k, x) => k + +x, 0), pips };
+}
 
 // "+1/+1" / "+X/+0" out of an effect's own text, when the IR left the numbers there.
 function pumpFromText(text) {

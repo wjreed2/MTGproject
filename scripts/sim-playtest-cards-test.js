@@ -498,12 +498,13 @@ const runEnd = g => { const fs = g.endStep.splice(0); for (const f of fs) f(); g
   // Brush Off: {1}{U} less while an opponent's instant or sorcery is on the stack.
   const { t, g, put } = pod([['Brush Off'], ['Lightning Bolt']]);
   const me = g[0], bo = me.you.library.find(o => o.def.name === 'Brush Off');
-  const full = me.spellCost(bo).generic;
+  const c0 = me.spellCost(bo), full = [c0.generic, c0.pips.join('')];
   const bolt = g[1].you.library.find(o => o.def.name === 'Lightning Bolt');
   t.stack.push({ kind: 'spell', g: g[1], obj: bolt, effs: [], ctx: {} });
-  const cut = me.spellCost(bo).generic;
+  const c1 = me.spellCost(bo), cut = [c1.generic, c1.pips.join('')];
   t.stack.length = 0;
-  check('Brush Off: costs one generic less with an opponent\'s instant on the stack', cut === full - 1 && !skipsOf(me, 'Brush Off').length, { full, cut, skips: skipsOf(me, 'Brush Off') });
+  // {2}{U}{U} → {1}{U}: one generic and one blue come off
+  check('Brush Off: {2}{U}{U} costs {1}{U} with an opponent\'s instant on the stack (the {U} comes off the blue)', full.join() === '2,UU' && cut.join() === '1,U' && !skipsOf(me, 'Brush Off').length, { full, cut, skips: skipsOf(me, 'Brush Off') });
 }
 
 console.log("Ingris's cards");
@@ -1457,7 +1458,9 @@ console.log('Every card tried — owner-deck cards the per-card pass found');
   const me = g[0]; put(me, 'Island'); put(me, 'Island'); const bd = put(me, 'Bident of Thassa'); const hg = put(g[1], 'Hill Giant');
   const rec = bd.def.activated[0], info = rec && me.activatable(bd, rec);
   if (info) { me.activate(bd, rec, info); me.flush(); }
+  const gb = put(g[1], 'Grizzly Bears');   // arrives after the ability resolved: bound too (611.2c)
   const forced = g[1].forceGoaded([]);
+  check('…a creature of theirs arriving later this turn must attack too', forced.includes(gb), forced.map(o => o.def.name));
   check('Bident of Thassa: their Hill Giant attacks this turn (forced), at a player', !!info && forced.includes(hg) && !!g[1].attackPlan.get(hg) && !skipsOf(me, 'Bident of Thassa').length, { info: !!info, forced: forced.map(o => o.def.name), skips: skipsOf(me, 'Bident of Thassa') });
   t.turnId = () => 'later';
   check('…on a later turn it is free again', !g[1].forceGoaded([]).includes(hg));
@@ -1577,6 +1580,14 @@ console.log('Every card tried — owner-deck cards the per-card pass found');
   const hg = put(g[1], 'Hill Giant', 'hand');
   let threw = null; try { me.pilot.chooseCounter(me, { kind: 'spell', g: g[1], obj: hg, ctx: {}, aim: { kind: 'ability', g: me } }); } catch (e) { threw = e.message; }
   check('a counterspell check on a spell aimed at an ability does not throw (Vraska sweep crash)', !threw, threw);
+}
+
+{
+  // Coloured cost reductions take coloured pips, never generic: Edgewalker makes Vivisection Evangelist {3}{W}{B} → {3}.
+  const { g, put } = pod([['Edgewalker', 'Vivisection Evangelist'], []]);
+  const me = g[0]; put(me, 'Edgewalker');
+  const ve = put(me, 'Vivisection Evangelist', 'hand'), c = me.spellCost(ve);
+  check('Edgewalker: Vivisection Evangelist {3}{W}{B} costs {3}', c.generic === 3 && c.pips.length === 0 && !skipsOf(me, 'Edgewalker').length, { c: [c.generic, c.pips], skips: skipsOf(me, 'Edgewalker') });
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

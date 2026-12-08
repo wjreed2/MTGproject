@@ -1894,10 +1894,11 @@ const OPS = {
     // (Game#forceGoaded sends it, at whoever its controller picks, the AI's or the person's).
     if ((e.restriction_kind === 'must_attack' || !e.restriction_kind) && /\bcreatures your opponents control attack this turn if able\b/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) && g.table) {
       if (ctx.announcing) return false;
-      const k = g.table.turnId(); let n = 0;
-      for (const p of g.livingOpps()) { const h = p.game; if (!h) continue; for (const o of h.bf) if (h.isCreature(o)) { o.mustAttack = k; n++; } h.dirty(); }
-      g.note(`    the opponents' creatures attack this turn if able (${n})`);
-      return n > 0;
+      // a rule for this turn over those players' creatures, the ones that arrive later included (611.2c: it changes no characteristic)
+      const T = g.table, k = T.turnId(), seats = g.livingOpps().map(p => p.game && p.game.seat).filter(x => x != null);
+      (T.mustAttackRules = (T.mustAttackRules || []).filter(x => x.key === k)).push({ key: k, seats: new Set(seats), by: g });
+      g.note(`    the opponents' creatures attack this turn if able`);
+      return seats.length > 0;
     }
     // Sandswirl Wanderglyph: "they can't attack you or planeswalkers you control this turn" — the opponent whose spell
     // triggered it (Game#mayAttackAt reads attackBar).
