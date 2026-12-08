@@ -445,5 +445,22 @@ console.log('\nflagged, not played wrong: events the kernel never emits, flankin
   check('Battlegrace Angel: the lone Giant (4/4 with exalted) gains lifelink: I gain 4', me.you.life - l === 4, me.you.life - l);
 }
 
+console.log('\nJarl of the Forsaken, Verazol');
+for (const hit of [true, false]) {
+  // Jarl of the Forsaken: "When Jarl enters, destroy target creature or planeswalker an opponent controls that was dealt damage this turn."
+  const { t, g, put } = pod([['Jarl of the Forsaken', 'Shock'], ['Rowan, Fearless Sparkmage']], { pilot: aimFirst });
+  const me = g[0], op = g[1]; const rw = put(op, 'Rowan, Fearless Sparkmage'); rw.counters = { loyalty: 5 }; lands(me, put, 'Swamp', 4); lands(me, put, 'Mountain', 1);
+  if (hit) me.damagePermanent(rw, 1, null);
+  castFrom(me, put, 'Jarl of the Forsaken'); t.settle(); me.flush();
+  check(`Jarl of the Forsaken: ${hit ? 'Rowan was dealt damage this turn: destroyed' : 'Rowan undamaged: stays'}`, (rw.zone === 'graveyard') === hit, { z: rw.zone, sk: skipsOf(me, 'Jarl of the Forsaken') });
+}
+{
+  // Verazol: "Whenever you cast a kicked spell, you may remove two +1/+1 counters from Verazol. If you do, copy that spell."
+  const { g, put } = pod([['Verazol, the Split Current', 'Burst Lightning'], ['Craw Wurm']]);
+  const me = g[0], op = g[1]; lands(me, put, 'Mountain', 5); const c = put(me, 'Verazol, the Split Current', 'battlefield', { withCounters: { '+1/+1': 4 } }); me.pilot.mayDo = () => true;
+  const l = op.you.life; const bl = put(me, 'Burst Lightning', 'hand'); const info = me.castable(bl, 'hand'); me.cast(bl, info); me.flush(); op.flush();
+  check('Verazol: kicked Burst Lightning: two counters removed, the copy deals 4 more (8 to the opponent)', plus(c) === 2 && l - op.you.life === 8, { c: plus(c), l: l - op.you.life });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

@@ -2108,6 +2108,7 @@ const OPS = {
     for (const aim of aims) {
       if (d.isPermanent) { g.createToken(d, {}); continue; }
       const shadow = g.newObj(d, 'gone'); shadow.isCopy = true;
+      if (orig && orig.kicked) shadow.kicked = orig.kicked;   // a copy copies the choices made casting it: kicked (707.10)
       const cctx = { src: shadow, x: origItem ? origItem.ctx.x : ctx.x, spell: true, want: aim || (origItem && origItem.ctx.want) || null, aim: origItem ? origItem.ctx.aim : null };
       const runIt = () => { if (fizzles(g, cctx)) return; for (const rec of d.statics) run(g, rec.a.effects, cctx); };
       if (T) {
