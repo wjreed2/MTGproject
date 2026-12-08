@@ -410,6 +410,11 @@ function makeHumanPilot(D) {
       const pick = D.chooseStack(list, null, `${src ? src.def.name + ': c' : 'C'}ounter which ability? (${items.map(it => it.label || it.src.def.name).join(', ')})`);
       return (pick && pick.it) || dflt;
     },
+    /** "Choose target creature. When that creature dies this turn, …": which creature. */
+    chooseDelayedDies(g, cands, src) {
+      const dflt = ai.chooseDelayedDies(g, cands, src);
+      return D.choose({ what: 'targets', purpose: 'delayed_dies', text: `${src ? src.def.name + ': c' : 'C'}hoose a creature. When it dies this turn, the rest happens.`, cands, min: 1, max: 1, dflt: [dflt], source: src })[0] || dflt;
+    },
     /** Hinder: the countered card on top of its owner's library (yes) or the bottom (no). */
     tuckOnTop(g, obj, owner) { return D.yesno({ what: 'tuck', card: obj, text: `Put ${obj.def.name} on top of ${owner === g ? 'your' : owner.name + "'s"} library? (no: the bottom)`, dflt: ai.tuckOnTop(g, obj, owner) }); },
     /** "When this creature enters, counter target spell": which spell on the stack. */

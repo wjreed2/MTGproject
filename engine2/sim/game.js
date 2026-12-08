@@ -1020,6 +1020,11 @@ class Game {
     if ((event === 'etb' || event === 'landfall') && this.table && this.table.locked(this, 'no_etb_trig')) return;
     const evt = payload || {};
     evt.event = event; evt.controller = evt.controller || 'you';
+    // "When that creature dies this turn, …" (Searing Blood, Kelsien, Felonious Rage): set on the creature by effects.js.
+    if (event === 'dies' && evt.obj && evt.obj.whenDies) {
+      const w = evt.obj.whenDies, now = this.table ? this.table.turnId() : this.turnKey; evt.obj.whenDies = null;
+      for (const d of w) if (d.turn === now) d.fn(evt.obj);
+    }
     // A delayed trigger ("When you next cast an instant or sorcery spell this turn, copy that spell", Sword of Wealth and Power).
     if (event === 'cast_spell' && evt.controller === 'you' && evt.obj && !evt.copy && this.delayedCast && this.delayedCast.length) {
       const now = this.table ? this.table.turnId() : this.turnKey;
@@ -2118,6 +2123,7 @@ class Game {
     { const byId = new Map(this.sources().map(s => [s.id, s.obj])); obj.paidWith = info.plan.tap.map(id => byId.get(id)).filter(Boolean); }
     obj.spentAs = info.mode === 'free' ? [] : (info.plan.spentAs || []).slice();     // "if {G} was spent to cast this spell" (filter.js)
     obj.castFrom = castFrom; obj.castMode = info.mode || 'hand';
+    obj.castInMain = (!this.table || this.table.active === this) && /^main/.test(this.phase || '');   // addendum (filter.js)
     this.exercise(d);
     if (info.mode === 'mutate') { obj.mutateOnto = this.mutateHost(obj); if (obj.mutateOnto) this.note(`    mutating onto ${obj.mutateOnto.def.name}`); }
     this.pay(info.plan);

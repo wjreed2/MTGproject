@@ -2870,6 +2870,7 @@ function runList(g, list, ctx) {
   if (ctx.phantom == null) ctx.phantom = (list || []).some(isPhantom);
   for (let e of list || []) {
     if (g.over) break;
+    if (ctx.replaceNext && ctx.replaceNext.from === e) { e = ctx.replaceNext.to; ctx.replaceNext = null; }
     // Expel the Interlopers: "Choose a number between 0 and 10." — chosen as the spell resolves, kept on the spell for the filter.
     if (!ctx.announcing && ctx.src && ctx.src.chosenNumberKey !== ctx && ctx.spell) { const cn = /^choose a number between (\d+) and (\d+)\./i.exec(String(ctx.src.def.text || '').trim());
       if (cn) { ctx.src.chosenNumberKey = ctx; ctx.src.chosenNumber = g.pilot.chooseNumber ? g.pilot.chooseNumber(g, ctx.src, +cn[1], +cn[2], ctx) : +cn[2]; g.note(`    ${ctx.src.def.name}: chooses ${ctx.src.chosenNumber}`); } }
@@ -2938,7 +2939,15 @@ function runList(g, list, ctx) {
       ctx.prevDid = d0; any = any || d0; continue;
     }
     // "…create a 1/1 Insect. If you control six or more lands, create a copy instead": the second replaces the first.
-    { const nx = ctx.next; if (nx && nx.condition && /\binstead\b/i.test((nx.text || '') + ' ' + (nx.condition.text || '') + ' ' + (nx.op === 'branch' && nx.sub && nx.sub.length === 1 ? nx.sub[0].text || '' : '')) && !/^otherwise/i.test(String(nx.condition.text || '').trim()) && F.condition(g, nx.condition, ctx) === true) { ctx.prevDid = false; continue; } }
+    { const nx = ctx.next; if (nx && nx.condition && /\binstead\b/i.test((nx.text || '') + ' ' + (nx.condition.text || '') + ' ' + (nx.op === 'branch' && nx.sub && nx.sub.length === 1 ? nx.sub[0].text || '' : '')) && !/^otherwise/i.test(String(nx.condition.text || '').trim()) && F.condition(g, nx.condition, ctx) === true) {
+        // "Target creature gets +2/+2. If …, that creature gets +4/+4 instead" (Might of Old Krosa): the replacement, with no
+        // target of its own, acts on what this one chose.
+        const picks = ctx.picked && ctx.picked.get(e), one = nx.op === 'branch' && nx.sub && nx.sub.length === 1 ? nx.sub[0] : nx;
+        if (picks && picks.length && e.target && !one.target && one.op === e.op) {
+          const sub = Object.assign({}, one, { target: e.target }), rep = one === nx ? sub : Object.assign({}, nx, { sub: [sub] });
+          ctx.picked.set(sub, picks); (ctx.announced = ctx.announced || new Set()).add(sub); ctx.replaceNext = { from: nx, to: rep };
+        }
+        ctx.prevDid = false; continue; } }
     // "You may pay {3}. If you do, …": pay it or go without what follows.
     if (ctx.mayPay === undefined) ctx.mayPay = mayPay(g, ctx, list);
     if (ctx.mayPay && ctx.mayPay.paid === false && afterMayPay(e, ctx)) { ctx.prevDid = false; continue; }
@@ -3113,6 +3122,40 @@ function runList(g, list, ctx) {
     if (e.condition && /^at the beginning of (the|your) next (end step|upkeep)$/i.test(String(e.condition.text || '').trim()) && (e.op === 'sacrifice_forced' || e.op === 'exile') && ctx.last && ctx.last.length && /\b(it|them|that token|those tokens|the token)\b/i.test(e.text || '') && /next (end step|upkeep)/i.test(e.text || '')) {
       const did = run(g, [Object.assign({}, e, { condition: null })], ctx); any = any || did; ctx.prevDid = did;
       continue;
+    }
+    // "Put a +1/+1 counter on target creature. If that's another creature, it gains …" (Archpriest of Shadows, Guardian
+    // Scalelord): the creature an earlier part of this ability chose is not this one.
+    if (e.condition && /^if that'?s another creature$/i.test(String(e.condition.text || '').trim())) {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      let that = null;
+      if (ctx.picked) for (const b of list.slice(0, Math.max(0, list.indexOf(e)))) for (const o of ctx.picked.get(b) || []) if (o && !o.kind && o.def) that = o;
+      if (!that && ctx.last) that = ctx.last.find(o => o && o.def) || null;
+      if (!that || that === ctx.src) { ctx.prevDid = false; continue; }
+      ctx.last = [that]; ctx.aimed = [that];
+      e = Object.assign({}, e, { condition: null }, e.target ? {} : { target: { who: 'any', object: { types: ['creature'], other: true, text: 'that creature' } } });   // backup: "it" is that creature
+    }
+    // "When that creature dies this turn, …" (Searing Blood, Kelsien, Felonious Rage, Make Your Mark): a delayed trigger on
+    // the creature an earlier part of this ability chose; it runs as that creature dies, this turn only, with it as "it".
+    if (e.condition && /^when that creature dies this turn$/i.test(String(e.condition.text || '').trim())) {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const before = list.slice(0, Math.max(0, list.indexOf(e))), crit = o => o && !o.kind && o.def && o.zone === 'battlefield' && (o.home || g).isCreature(o);
+      let that = null, gone = null;
+      if (ctx.picked) for (const b of before) for (const o of ctx.picked.get(b) || []) { if (crit(o)) that = o; else if (o && !o.kind && o.def && o.def.isCreature && o.zone === 'graveyard') gone = o; }
+      if (!that && /^choose target creature\b/i.test(String(e.text || ''))) { const all = [g, ...(g.table ? g.table.games.filter(x => x !== g && !x.eliminated) : [])].flatMap(x => x.bf.filter(o => x.isCreature(o)));
+        that = all.length ? (g.pilot.chooseDelayedDies ? g.pilot.chooseDelayedDies(g, all, ctx.src) : null) : null; }
+      if (!that && ctx.last) that = ctx.last.find(crit) || null;
+      if (!that && !gone) { ctx.prevDid = false; continue; }
+      const clip = t => String(t || '').replace(/^(?:choose (?:another )?target [^.]*\.\s*)?when that creature dies this turn,\s*/i, '');
+      const later = e.op === 'branch' ? (e.sub || []).map(x => Object.assign({}, x, { text: clip(x.text) })) : [Object.assign({}, e, { condition: null, text: clip(e.text) })];
+      const name = cardName(ctx), tid = g.table ? g.table.turnId() : g.turnKey;
+      const fn = dead => {
+        if (g.eliminated || g.over) return;
+        g.note(`  ↳ ${name}: ${dead.def.name} died this turn`);
+        run(g, later, Object.assign({}, ctx, { next: null, prevDid: undefined, skipNext: false, last: [dead], picked: new Map(), evt: { obj: dead, opp: dead.home && dead.home !== g && g.opps ? g.opps.find(p => p.game === dead.home) : null } }));
+      };
+      if (!that) fn(gone);                                       // it already died as this resolved (Searing Blood's 2 damage)
+      else (that.whenDies = that.whenDies || []).push({ turn: tid, fn });
+      ctx.prevDid = true; any = true; continue;
     }
     // "If that spell is countered this way, put it on top of its owner's library / exile it / return it to its owner's hand
     // instead of into that player's graveyard" (Memory Lapse, Dissipate, Remand): the countered card goes there rather than the

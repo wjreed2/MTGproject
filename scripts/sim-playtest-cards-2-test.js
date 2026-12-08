@@ -366,5 +366,79 @@ for (const [spell, n] of [['Fell the Mighty', 10], ['Opt', 3]]) {
   check(`Exhibition Tidecaller: casting ${spell} (${n === 10 ? 'five mana' : 'one mana'}) mills ${n}`, gy() - b === n && !skipsOf(me, 'Exhibition Tidecaller').length, { milled: gy() - b, skips: skipsOf(me, 'Exhibition Tidecaller') });
 }
 
+console.log('"When that creature dies this turn, …"');
+{
+  const { g, put } = pod([['Searing Blood', 'Mountain x2'], ['Llanowar Elves']]);
+  const me = g[0], op = g[1]; lands(me, put, 'Mountain', 2); const el = put(op, 'Llanowar Elves');
+  const l0 = op.you.life; const { info } = castFrom(me, put, 'Searing Blood');
+  check('Searing Blood kills the Llanowar Elves: 3 damage to its controller', !!info && el.zone === 'graveyard' && l0 - op.you.life === 3 && !skipsOf(me, 'Searing Blood').length, { el: el.zone, lost: l0 - op.you.life, skips: skipsOf(me, 'Searing Blood'), log: me.log.map(l => l.text).slice(-6) });
+}
+{
+  const { g, put } = pod([['Searing Blood', 'Mountain x2'], ['Hill Giant']]);
+  const me = g[0], op = g[1]; lands(me, put, 'Mountain', 2); const hg = put(op, 'Hill Giant');
+  const l0 = op.you.life; castFrom(me, put, 'Searing Blood');
+  check('Searing Blood on a Hill Giant that lives: no damage to its controller', hg.zone === 'battlefield' && op.you.life === l0, { hg: hg.zone, life: op.you.life - l0 });
+}
+{
+  const { t, g, put } = pod([['Felonious Rage', 'Craw Wurm', 'Mountain x2'], []]);
+  const me = g[0]; lands(me, put, 'Mountain', 2); const cw = put(me, 'Craw Wurm');
+  castFrom(me, put, 'Felonious Rage');
+  const pumped = me.chars(cw).power;
+  me.sacrifice(cw); me.flush();
+  check('Felonious Rage: +2/+0 now; when the Craw Wurm dies this turn, a 2/2 Detective', pumped === 8 && me.bf.some(o => o.isToken && /Detective/.test(o.def.name + ' ' + [...(o.def.subLc || [])].join(' '))) && !skipsOf(me, 'Felonious Rage').length,
+    { pumped, bf: me.bf.map(o => o.def.name), skips: skipsOf(me, 'Felonious Rage') });
+  // a later turn: nothing more
+  const { g: g2, put: put2 } = pod([['Felonious Rage', 'Craw Wurm', 'Mountain x2'], []]);
+  const m2 = g2[0]; lands(m2, put2, 'Mountain', 2); const cw2 = put2(m2, 'Craw Wurm'); castFrom(m2, put2, 'Felonious Rage');
+  m2.table.round++;
+  m2.sacrifice(cw2); m2.flush();
+  check('…dying on a later turn makes no Detective', !m2.bf.some(o => o.isToken), m2.bf.map(o => o.def.name));
+}
+{
+  // Rushed Rebirth: chooses our Craw Wurm; when it dies, a creature card with lesser mana value (Llanowar Elves) enters tapped.
+  const { g, put } = pod([['Rushed Rebirth', 'Craw Wurm', 'Llanowar Elves', 'Swamp', 'Forest'], []]);
+  const me = g[0]; put(me, 'Swamp'); put(me, 'Forest'); const cw = put(me, 'Craw Wurm');
+  castFrom(me, put, 'Rushed Rebirth');
+  me.sacrifice(cw); me.flush();
+  const el = me.bf.find(o => o.def.name === 'Llanowar Elves');
+  check('Rushed Rebirth: the Craw Wurm dies; Llanowar Elves comes from the library tapped', !!el && el.tapped && !skipsOf(me, 'Rushed Rebirth').length, { bf: me.bf.map(o => o.def.name), skips: skipsOf(me, 'Rushed Rebirth') });
+}
+
+console.log('Backup — "If that\'s another creature, it gains …"');
+{
+  const { g, put } = pod([['Cragsmasher Yeti', 'Craw Wurm'], []]);
+  const me = g[0], cw = put(me, 'Craw Wurm'); cw.summoningSick = false; const y = put(me, 'Cragsmasher Yeti');
+  me.flush();
+  const on = [cw, y].find(o => ((o.counters || {})['+1/+1'] || 0) === 2);
+  check('Cragsmasher Yeti backup 2 on the Craw Wurm: two counters, and the Wurm gains trample this turn', on === cw && me.hasKw(cw, 'trample') && !skipsOf(me, 'Cragsmasher Yeti').length, { on: on && on.def.name, trample: me.hasKw(cw, 'trample'), skips: skipsOf(me, 'Cragsmasher Yeti') });
+}
+{
+  const { g, put } = pod([['Consuming Aetherborn'], []]);
+  const me = g[0], ca = put(me, 'Consuming Aetherborn');
+  me.flush();
+  check('Consuming Aetherborn alone: the counter goes on itself, and "if that\'s another creature" grants nothing extra (no skip)', ((ca.counters || {})['+1/+1'] || 0) === 1 && !skipsOf(me, 'Consuming Aetherborn').length, { c: ca.counters, skips: skipsOf(me, 'Consuming Aetherborn') });
+}
+{
+  const { g, put } = pod([['Consuming Aetherborn', 'Craw Wurm'], []]);
+  const me = g[0], cw = put(me, 'Craw Wurm'); const ca = put(me, 'Consuming Aetherborn');
+  me.flush();
+  check('Consuming Aetherborn backup on the Craw Wurm: it gains lifelink', ((cw.counters || {})['+1/+1'] || 0) === 1 && me.hasKw(cw, 'lifelink'), { c: cw.counters, ll: me.hasKw(cw, 'lifelink') });
+}
+
+console.log('Addendum — "If you cast this spell during your main phase"');
+for (const main of [true, false]) {
+  const { t, g, put } = pod([['Might of Old Krosa', 'Craw Wurm', 'Forest'], []]);
+  const me = g[0]; put(me, 'Forest'); const cw = put(me, 'Craw Wurm');
+  if (!main) { t.active = g[1]; for (const x of g) x.dirty(); }
+  const { info } = castFrom(me, put, 'Might of Old Krosa');
+  check(`Might of Old Krosa ${main ? 'in our main phase: +4/+4 instead' : "on an opponent's turn: +2/+2"}`, !!info && me.chars(cw).power === (main ? 10 : 8) && !skipsOf(me, 'Might of Old Krosa').length, { p: me.chars(cw).power, skips: skipsOf(me, 'Might of Old Krosa') });
+}
+{
+  const { g, put } = pod([["Arrester's Zeal", 'Craw Wurm', 'Plains'], []]);
+  const me = g[0]; put(me, 'Plains'); const cw = put(me, 'Craw Wurm');
+  castFrom(me, put, "Arrester's Zeal");
+  check("Arrester's Zeal in our main phase: +2/+2 and flying", me.chars(cw).power === 8 && me.hasKw(cw, 'flying'), { p: me.chars(cw).power, fl: me.hasKw(cw, 'flying') });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

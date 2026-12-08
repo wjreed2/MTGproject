@@ -918,6 +918,8 @@ function condition(g, cond, ctx) {
     if (/^if this creature hasn'?t been exerted this turn$/.test(t)) { const o = ctx && ctx.src; return !(o && o.exertedKey === g.turnKey); }
     if (/^if your library has no cards in it$/.test(t)) return g.you.library.length === 0;
     if (/^if it'?s your main phase$/.test(t)) return g.phase === 'main1' || g.phase === 'main2';
+    // Addendum: "If you cast this spell during your main phase" — recorded as it was cast (Game#cast).
+    if (/^(?:addendum — )?if you cast this spell during your main phase$/.test(t) && src) return !!src.castInMain;
     if (/^if it'?s the first combat phase of the turn$/.test(t)) return !!g.combat && g.combat.index === 0;
     if (/^if an opponent lost life this turn$/.test(t)) return (g.oppLossTurn || 0) > 0;
     if (/^max speed$/.test(t)) return (g.speed || 0) >= 4;
