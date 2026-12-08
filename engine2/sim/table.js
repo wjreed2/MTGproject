@@ -244,6 +244,7 @@ class Table {
       if (!any) break;
     }
     for (const g of this.living()) if (g.you.life <= 0 || (g.you.poison || 0) >= 10) this.eliminate(g, g.you.life <= 0 ? 'life total reached 0' : 'ten poison counters');
+    for (const g of this.living()) g.stateTriggers();                // 603.8, checked with the state-based actions
   }
 
   /** "Unless that player pays {n}": the player decides with, and pays from, their real mana. */
@@ -398,7 +399,7 @@ class Table {
           if (this.loopShortcut(g, q)) break;
           effects.announce(g, q.rec.a.effects, ctx);
           g.becameTargets(g.aimedBy(ctx), null, ctx);
-          this.stack.push({ kind: 'ability', trigger: true, g, src: q.src, label: q.src.def.name, effs: q.rec.a.effects || [], ctx, resolve: () => g._resolveTrigger(q, ctx) });
+          this.stack.push({ kind: 'ability', trigger: true, q, g, src: q.src, label: q.src.def.name, effs: q.rec.a.effects || [], ctx, resolve: () => g._resolveTrigger(q, ctx) });
           any = true;
         }
       }

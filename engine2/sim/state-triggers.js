@@ -1,0 +1,63 @@
+'use strict';
+// engine2/sim — state-triggered abilities (CR 603.8): "When you control no Islands, sacrifice this creature."
+//
+// A state trigger triggers as soon as the game state matches its condition, and does not trigger again until the ability
+// has resolved, been countered or otherwise left the stack (Game#stateTriggers checks after every state-based-action check,
+// skipping a source whose ability is still waiting or on the stack). `read(rec, def)` turns the condition into a test
+// (g, src) → bool, or null when the wording is not understood (Game#audit then keeps the card blocking).
+
+let F = null;
+const lc = s => String(s || '').toLowerCase();
+const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const num = w => (NUM[w] != null ? NUM[w] : /^\d+$/.test(w) ? +w : null);
+const SUBS = new Set(require('./subtypes.json'));
+const TYPES = new Set(['creature', 'artifact', 'enchantment', 'land', 'planeswalker']);
+
+/** The state of the trigger's head ("you control no islands"), or null. */
+function stateOf(rec) {
+  const t = lc(rec.a && rec.a.text).replace(/\([^)]*\)/g, '').trim();
+  const m = /^when (.+?), (?!if\b)/.exec(t);
+  return m ? m[1].trim() : null;
+}
+/** "islands" → test(o) for permanents of that type / subtype. */
+function kindTest(w) {
+  const sg = w.replace(/s$/, '');
+  if (TYPES.has(sg)) return (g, o) => (sg === 'creature' ? (o.home || g).isCreature(o) : sg === 'land' ? !!o.def.isLand : o.def.types.has(sg));
+  if (SUBS.has(sg)) return (g, o) => { if (!F) F = require('./filter'); return F.hasSub(o.home || g, o, sg); };
+  return null;
+}
+
+function read(rec, def) {
+  if (rec._stRead !== undefined) return rec._stRead;
+  return (rec._stRead = readState(rec, def));
+}
+function readState(rec, def) {
+  const s = stateOf(rec);
+  if (!s) return null;
+  const all = g => (g.table ? g.table.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf);
+  let m;
+  // "you control no Islands" / "you control no other creatures"
+  if ((m = /^you control no (other )?([a-z]+)$/.exec(s))) { const k = kindTest(m[2]); if (!k) return null; const other = !!m[1]; return (g, src) => !g.bf.some(o => (!other || o !== src) && !o.phasedOut && k(g, o)); }
+  // "there are no creatures on the battlefield"
+  if ((m = /^there are no ([a-z]+) on the battlefield$/.exec(s))) { const k = kindTest(m[1]); if (!k) return null; return g => !all(g).some(o => !o.phasedOut && k(g, o)); }
+  // "this creature's power is 7 or greater"
+  if ((m = /^this creature's (power|toughness) is (\w+) or (greater|less)$/.exec(s))) { const n = num(m[2]); if (n == null) return null; return (g, src) => { const v = g.chars(src)[m[1]]; return m[3] === 'greater' ? v >= n : v <= n; }; }
+  // "you have 10 or less life"
+  if ((m = /^you have (\w+) or (less|more) life$/.exec(s))) { const n = num(m[1]); if (n == null) return null; return g => (m[2] === 'less' ? g.you.life <= n : g.you.life >= n); }
+  // "this enchantment has no +1/+1 counters on it"
+  if ((m = /^this (?:creature|artifact|enchantment|permanent|land) has no ([^ ]+) counters on it$/.exec(s))) { const k = m[1]; return (g, src) => !((src.counters || {})[k] > 0); }
+  // "there are nine or more incarnation counters on this enchantment"
+  if ((m = /^there are (\w+) or more ([^ ]+) counters on this (?:creature|artifact|enchantment|permanent|land)$/.exec(s))) { const n = num(m[1]), k = m[2]; if (n == null) return null; return (g, src) => ((src.counters || {})[k] || 0) >= n; }
+  return null;
+}
+/** The trigger's condition only restates its state (the IR files "When you control no Islands" as the condition). */
+function condRead(rec) {
+  const c = lc(rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text).trim().replace(/[.,]$/, '').replace(/^(whenever|when) /, '');
+  const s = stateOf(rec);
+  return !c || (!!s && (s === c || s.includes(c) || c.includes(s)) && !/\bif\b/.test(c));
+}
+
+// Cards whose state triggers (and every other sentence) a kernel scenario has played (scripts/sim-playtest-ev2-test.js).
+const VERIFIED = new Set(['Emperor Crocodile', 'Covetous Dragon', 'Synod Centurion', 'Tethered Griffin', 'Barbarian Outcast']);
+
+module.exports = { VERIFIED, read, condRead, stateOf };

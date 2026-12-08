@@ -462,5 +462,73 @@ for (const [name, [[kw, n], others]] of Object.entries(VANILLA)) {
   check('rampage 2: one of three blockers gone before it resolves: +2/+2 (one beyond the first)', m.length === 1 && m[0].p === 2, m);
 }
 
+console.log('603.8 state triggers: trigger when the state holds, not again while waiting or on the stack');
+{
+  // Emperor Crocodile: "When you control no other creatures, sacrifice this creature."
+  const { t, g, put } = pod([['Emperor Crocodile', 'Raging Goblin'], []]);
+  const me = g[0];
+  const rg = put(me, 'Raging Goblin'), ec = put(me, 'Emperor Crocodile');
+  check('Emperor Crocodile: with another creature, nothing triggers', ec.zone === 'battlefield' && !me.queue.length);
+  // the Goblin goes; hold the trigger on the stack and check again: it does not trigger a second time
+  t.running = true; me.sacrifice(rg); me.sba(); t.collect();
+  const onStack = t.stack.filter(it => it.q && it.q.src === ec).length;
+  me.sba(); t.settle();
+  const again = me.queue.filter(q => q.src === ec).length + t.stack.filter(it => it.q && it.q.src === ec).length;
+  check('Emperor Crocodile: the state holds: one trigger on the stack, no second one while it waits (603.8)', onStack === 1 && again === 1, { onStack, again });
+  // the trigger leaves the stack without resolving (countered): the state still holds, so it triggers again
+  t.stack.splice(t.stack.findIndex(it => it.q && it.q.src === ec), 1);
+  me.sba();
+  check('Emperor Crocodile: its trigger countered, the state still holds: it triggers again', me.queue.filter(q => q.src === ec).length === 1);
+  t.running = false; t.run();
+  check('Emperor Crocodile: the trigger resolves: it is sacrificed', ec.zone === 'graveyard', ec.zone);
+}
+for (const [name, other, what, keep] of [['Covetous Dragon', 'Ornithopter', 'artifacts', 'flying'], ['Synod Centurion', 'Ornithopter', 'other artifacts', null], ['Tethered Griffin', 'Pacifism', 'enchantments', 'flying']]) {
+  const { t, g, put } = pod([[name, other, 'Hill Giant'], []]);
+  const me = g[0];
+  const o = put(me, other, 'battlefield', other === 'Pacifism' ? { attachTo: put(me, 'Hill Giant') } : undefined), c = put(me, name);
+  me.sba(); me.flush();
+  check(name + ': with ' + other + ', it stays' + (keep ? ' (' + keep + ')' : ''), c.zone === 'battlefield' && (!keep || me.hasKw(c, keep)), { z: c.zone, sk: SK(me, name) });
+  me.move(o, 'graveyard'); me.sba(); me.flush();
+  check(name + ': you control no ' + what + ': it is sacrificed', c.zone === 'graveyard', c.zone);
+}
+{
+  // Phyrexian Devourer: "When this creature's power is 7 or greater, sacrifice it. Exile the top card of your library: Put X
+  // +1/+1 counters on this creature, where X is the exiled card's mana value."
+  const { t, g, put } = pod([['Phyrexian Devourer', 'Engulfing Slagwurm', 'Hill Giant'], []]);
+  const me = g[0];
+  const pd = put(me, 'Phyrexian Devourer');
+  const lib = me.you.library, hg = lib.find(o => o.def.name === 'Hill Giant'), sw = lib.find(o => o.def.name === 'Engulfing Slagwurm');
+  lib.splice(lib.indexOf(hg), 1); lib.splice(lib.indexOf(sw), 1); lib.unshift(hg, sw);
+  // NOT verified: the cost "Exile the top card of your library" is not read (the card stays blocking). The state trigger alone:
+  check('Phyrexian Devourer: its activated ability (cost "exile the top card of your library") cannot be activated: not verified', !me.activatable(pd, recOf(pd, 'Exile the top card')));
+  me.addCounter(pd, '+1/+1', 5); me.sba(); me.flush();
+  check('Phyrexian Devourer (state trigger only): 6/6: nothing', pd.zone === 'battlefield', pd.zone);
+  me.addCounter(pd, '+1/+1', 1); me.sba(); me.flush();
+  check('Phyrexian Devourer: power 7: the state trigger sacrifices it', pd.zone === 'graveyard', pd.zone);
+}
+
+{
+  // Barbarian Outcast: "When you control no Swamps, sacrifice this creature."
+  const { t, g, put } = pod([['Barbarian Outcast', 'Swamp x2'], []]);
+  const me = g[0];
+  const sw = put(me, 'Swamp'), bo = put(me, 'Barbarian Outcast');
+  check('Barbarian Outcast: with a Swamp it stays', bo.zone === 'battlefield' && !SK(me, 'Barbarian Outcast').length, SK(me, 'Barbarian Outcast'));
+  me.move(sw, 'graveyard'); me.sba(); me.flush();
+  check('Barbarian Outcast: no Swamps: sacrificed', bo.zone === 'graveyard', bo.zone);
+}
+console.log('side-freed by this task (verified here)');
+for (const win of [true, false]) {
+  // Boompile: "{T}: Flip a coin. If you win the flip, destroy all nonland permanents."
+  const { t, g, put } = pod([['Boompile', 'Hill Giant', 'Ornithopter'], ['Memnite', 'Pacifism']]);
+  const me = g[0], op = g[1];
+  const hg = put(me, 'Hill Giant'), orn = put(me, 'Ornithopter'), mm = put(op, 'Memnite'), bp = put(me, 'Boompile');
+  lands(me, put, 'Island', 1);
+  me.rng = () => (win ? 0 : 0.99);
+  act(me, bp, 'Flip a coin');
+  const gone = [hg, orn, mm, bp].map(o => o.zone);
+  if (win) check('Boompile, flip won: every nonland permanent (its own, the opponent\'s, Boompile) destroyed; lands stay', gone.every(z => z === 'graveyard') && me.bf.some(o => o.def.isLand), { gone, sk: SK(me, 'Boompile') });
+  else check('Boompile, flip lost: nothing destroyed; it is tapped', gone.every(z => z === 'battlefield') && bp.tapped, gone);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

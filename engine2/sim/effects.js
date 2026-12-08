@@ -3920,7 +3920,7 @@ function runList(g, list, ctx) {
     // hand" (Random Encounter), the creatures "those creatures" named as it resolved.)
     // "Destroy that creature at end of combat" (Deathgazer, Dread Specter), the timing filed as its condition: a delayed trigger at
     // the end of this combat, about the same object (400.7: not if it left the battlefield meanwhile).
-    if (e.condition && /^at end of combat$/i.test(String(e.condition.text || '').trim())) {
+    if (e.condition && /^at end of combat$/i.test(String(e.condition.text || '').trim()) && (e.op === 'destroy' || e.op === 'exile' || e.op === 'bounce') && /^(?:destroy|exile|return) (?:that creature|it)\b/i.test(String(e.text || '').trim())) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const lat = Object.assign({}, e, { condition: null, text: String(e.text || '').replace(/\s*at end of combat\b/i, '').trim() });
       const src = ctx.src, carry = carryOf(ctx), text = String(e.text || ctx.abilityText || '').trim();
