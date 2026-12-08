@@ -2839,6 +2839,36 @@ for (const c of require('./fixtures/playtest-cards-k7d.json').cards) if (!ALL.ha
   check('Fabrication Foundry: the person chooses the artifacts to exile (Memnite + Bauble, X = 1) and returns Sol Ring (Mind Stone not offered)', asks.some(p => p.what === 'exile') && g0.bf.some(o => o.def.name === 'Sol Ring') && !g0.bf.some(o => o.def.name === 'Mind Stone') && g0.you.exile.length === 2, { bf: g0.bf.map(o => o.def.name), ex: g0.you.exile.map(o => o.def.name) });
 }
 
+{
+  // Station (702.184): the person stations Galvanizing Sawship by tapping Hill Giant (asked: Hill Giant or Llanowar Elves);
+  // three charge counters make it a 6/5 flier with haste (3+), and it attacks that turn.
+  let TT = null; const asks = []; const seen = {};
+  scenario(deckOf(['Galvanizing Sawship', 'Hill Giant', 'Llanowar Elves'], 'Mountain'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Galvanizing Sawship', 'Hill Giant', 'Llanowar Elves'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1) return null;
+        if (ctx.phase === 'main1' && !A.s) { A.s = 1; const s = ctx.legal.find(a => /Galvanizing Sawship/.test(a.label) && /Station/.test(a.label)); return s ? { type: 'activate', id: s.id } : null; }
+        if (ctx.phase === 'main1' && A.s && !A.a && !TT.stack.length) { A.a = 1; const g0 = TT.games[0], gs = g0.bf.find(o => o.def.name === 'Galvanizing Sawship'); seen.c = (gs.counters || {}).charge; seen.cr = g0.isCreature(gs); seen.l0 = TT.games[1].you.life; return { type: 'attack', attacks: [{ card: { name: 'Galvanizing Sawship' }, target: 'player:1' }] }; }
+        if (ctx.phase === 'main2' && !A.m) { A.m = 1; seen.l1 = TT.games[1].you.life; }
+        return null; },
+      ask(p) { asks.push(p); if (p.what === 'tap') return { choose: [p.options.find(o => o.name === 'Hill Giant').key] }; return null; } }, { maxTurns: 1 });
+  check('Station: the person is asked which creature to tap (Hill Giant or Llanowar Elves; not the Sawship)', asks.some(p => p.what === 'tap' && p.options.length === 2 && !p.options.some(o => o.name === 'Galvanizing Sawship')), asks.map(p => p.what));
+  check('…Hill Giant (power 3): three charge counters; at 3+ the Sawship is a creature and attacks with haste for 6', seen.c === 3 && seen.cr && seen.l0 - seen.l1 === 6, seen);
+}
+
+{
+  // Craft (702.167): the person crafts Oteclan Landmark and picks the material: Mind Stone on the battlefield rather than the
+  // default (Sol Ring in the graveyard). It returns as Oteclan Levitator.
+  let TT = null; const asks = [];
+  scenario(deckOf(['Oteclan Landmark', 'Sol Ring', 'Mind Stone'], 'Plains'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Oteclan Landmark', 'Mind Stone'], graveyard: ['Sol Ring'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.did) return null; A.did = true; const s = ctx.legal.find(a => /Oteclan Landmark/.test(a.label) && /Craft/.test(a.label)); return s ? { type: 'activate', id: s.id } : null; },
+      ask(p) { asks.push(p); if (p.what === 'craft') return { choose: [p.options.find(o => o.name === 'Mind Stone').key] }; return null; } }, { maxTurns: 1 });
+  const g0 = TT.games[0], q = asks.find(p => p.what === 'craft');
+  check('Craft: the person is asked for the material among their artifacts and graveyard (Sol Ring and Mind Stone offered)', !!q && q.options.some(o => o.name === 'Sol Ring') && q.options.some(o => o.name === 'Mind Stone'), q && q.options.map(o => o.name));
+  check('…Mind Stone exiled, Sol Ring stays in the graveyard; Oteclan Levitator on the battlefield', g0.you.exile.some(o => o.def.name === 'Mind Stone') && g0.you.graveyard.some(o => o.def.name === 'Sol Ring') && g0.bf.some(o => o.def.name === 'Oteclan Levitator'), g0.bf.map(o => o.def.name));
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

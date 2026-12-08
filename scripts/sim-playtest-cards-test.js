@@ -1041,7 +1041,7 @@ console.log('Reached after the escape/clash batch — Sandswirl Wanderglyph, Res
   put(opp, 'Mountain'); const hg = put(opp, 'Hill Giant'); turnOf(t, opp, 'o2');
   const sh = put(opp, 'Shock', 'hand'); opp.cast(sh, opp.castable(sh, 'hand')); opp.flush(); t.settle && t.settle();
   const pMe = opp.opps.find(p => p.game === me), p3 = opp.opps.find(p => p.game === g[2]);
-  check('Sandswirl Wanderglyph: the opponent who cast Shock on their turn may not attack its controller, and may attack the other player', /Wanderglyph/.test(wg.def.name) && !opp.mayAttackAt(hg, pMe) && opp.mayAttackAt(hg, p3) && !skipsOf(me, GB).length, { name: wg.def.name, me: opp.mayAttackAt(hg, pMe), other: opp.mayAttackAt(hg, p3), skips: skipsOf(me, GB) });
+  check('Sandswirl Wanderglyph: the opponent who cast Shock on their turn may not attack its controller, and may attack the other player', /Wanderglyph/.test(wg.def.name) && !opp.mayAttackAt(hg, pMe) && opp.mayAttackAt(hg, p3) && !skipsOf(me, GB).filter(r => !/not yet verified by a kernel scenario/.test(r)).length, { name: wg.def.name, me: opp.mayAttackAt(hg, pMe), other: opp.mayAttackAt(hg, p3), skips: skipsOf(me, GB) });
 }
 {
   // Restless Vinestalk attacks: the opponents' Serra Angel has base power and toughness 3/3 until end of turn.

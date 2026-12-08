@@ -18,6 +18,7 @@ const BE = require('./block-events');
 const WARD = require('./ward');
 const ROLES = require('./roles');
 const K7C = require('./k7c');
+const K7D = require('./k7d');
 const ST = require('./state-triggers');
 const effects = require('./effects');
 const COV = require('./coverage');
@@ -167,6 +168,7 @@ class Game {
   /** Is this ability switched on? (Class enchantments gate abilities behind their level.) */
   active(obj, rec) {
     if (obj.neutered || (rec.minLevel && (obj.level || 1) < rec.minLevel)) return false;
+    if (rec.stationN && !K7D.charged(obj, rec.stationN)) return false;          // station symbol {N+} (721.2a)
     // "As this enchantment enters, choose Mardu or Jeskai. • Mardu — … • Jeskai — …" (the Sieges): only the chosen one.
     if (obj.def._named === undefined) obj.def._named = namedModes(obj.def);
     if (obj.def._named) { const m = /^\s*•\s*([a-z][a-z ]*?) —/i.exec(rec.a.text || ''); if (m && obj.def._named.includes(m[1].toLowerCase())) return obj.chosenMode === m[1].toLowerCase(); }
@@ -379,6 +381,7 @@ class Game {
     if (obj.home && obj.home !== this) return obj.home.isCreature(obj);
     const d = obj.def;
     if (d.isVehicle) return obj.zone === 'battlefield' && obj.crewedKey === this.turnKey;
+    if (d.stationCreatureAt != null) return K7D.stationCreature(obj);                    // station: an artifact creature at N+ (721.2b)
     if (obj.earthbent && obj.zone === 'battlefield') return true;
     if (obj.animated && obj.zone === 'battlefield' && this.landAnimated(obj)) return true;
     if (!d.isCreature) { const yc = F.yourTurnCreature(d); return !!yc && obj.zone === 'battlefield' && F.condition(this, yc.cond, { src: obj }) === true; }   // Kaito
@@ -440,6 +443,7 @@ class Game {
     else if (!(d.exploreUnread || []).length && actionEventCard(d) && !ACTION_VERIFIED.has(d.frontName || d.name) && !ACTION_VERIFIED.has(name))
       this.skip(name, 'explore / exploit / library search trigger: not yet verified by a kernel scenario');
     for (const r of WARD.audit(d)) this.skip(name, r);                     // ward (ward.js): every sentence naming ward is read, or recorded
+    for (const r of K7D.audit(d)) this.skip(name, r);                      // K7d keywords (k7d.js)
     for (const r of K7C.audit(d)) this.skip(name, r);                      // K7c keywords (k7c.js): unread wordings, cards not yet verified
     for (const r of ROLES.audit(d)) this.skip(name, r);                    // Role tokens (roles.js): the sentences that make one are read, or recorded
     if (!d.isPermanent) return;
@@ -3434,12 +3438,25 @@ class Game {
     let tapOther = null, extra = null, tapCands = null;
     const gyc = c.other ? parseGyExileCost(c.other) : null;
     if (rec.levelUp) { if ((obj.level || 1) !== rec.levelUp - 1) return null; }
+    // Craft (702.167, k7d.js): exile this and the materials; a legal set must exist now.
+    else if (rec.craft) {
+      const cands = K7D.craftCands(this, obj, rec.craft), dflt = K7D.craftDefault(this, rec.craft, cands);
+      if (!dflt) return null;
+      extra = { craftSpec: rec.craft, craftCands: cands, craftDflt: dflt };
+    }
     else if (c.other && /^tap (an untapped|another untapped|another) creature you control$/i.test(String(c.other).trim())) {
       // Tap a creature that was not going to attack anyway (summoning-sick first), else the weakest.
       // Station ("put charge counters equal to its power"): the strongest of those instead, never one with no power.
       const station = /^station\b/i.test(String(a.text || '').trim());
       const all = this.bf.filter(o => o !== obj && this.isCreature(o) && !o.tapped);
+      // The AI stations (K7d): not past its highest striation; before combat only with creatures that would not attack
+      // (summoning-sick, defender); after combat with any. The person's choice is free (tapCands: all).
+      if (station && !this.isHuman) {
+        const top = Math.max(0, ...((obj.def.stationTiers || []).map(t => t.n)));
+        if (top && K7D.charged(obj, top)) return null;
+      }
       const cands = all.filter(o => !station || this.chars(o).power > 0)
+        .filter(o => !station || this.isHuman || this.phase === 'main2' || o.sick || this.hasKw(o, 'defender'))
         .sort((a, b) => (b.sick ? 1 : 0) - (a.sick ? 1 : 0) || (station ? this.chars(b).power - this.chars(a).power : this.chars(a).power - this.chars(b).power));
       if (!cands.length) return null;
       tapOther = cands[0]; tapCands = { n: 1, cands: all };
@@ -3697,6 +3714,18 @@ class Game {
     }
     if (ex && ex.sacSelfToo) this.sacrifice(obj);
     if (info.sac) for (const o of (info.selfSac ? [obj] : this.pilot.chooseSacrifice(this, info.sac, 1, obj))) { sacd = o; this.sacrifice(o); }
+    if (ex0 && ex0.craftSpec) {
+      // Craft: the materials (the person picks: human.js chooseCraft), then this permanent, exiled as the cost (702.167a);
+      // the cards exiled are what "the exiled cards used to craft it" means (702.167c).
+      const live = ex0.craftCands.filter(o => o.zone === 'battlefield' || o.zone === 'graveyard');
+      let pick = (this.pilot.chooseCraft ? this.pilot.chooseCraft(this, obj, ex0.craftSpec, live, ex0.craftDflt.filter(o => live.includes(o))) : null) || [];
+      pick = pick.filter(o => live.includes(o));
+      if (!K7D.craftOk(this, ex0.craftSpec, pick)) pick = K7D.craftDefault(this, ex0.craftSpec, live) || [];
+      this.note(`    craft: exiles ${obj.def.name} and ${pick.map(o => o.def.name).join(', ')}`);
+      for (const o of pick) this.move(o, 'exile');
+      this.move(obj, 'exile');
+      obj.craftedWith = pick.slice();
+    }
     if (ex0 && ex0.exileArtX) {
       const live = ex0.exileArtX.cands.filter(o => o.zone === 'battlefield');
       let pick = (this.pilot.chooseExileArtX ? this.pilot.chooseExileArtX(this, live, obj) : null) || [];
@@ -4672,6 +4701,8 @@ function striveCost(d) {
 // K7: cards without a plot cost whose "it becomes plotted" is modelled (effects.js plotted()).
 const PLOT_READ = new Set([]);
 const K2_WRONG = {
+  // K7d: found while verifying craft
+  'Visage of Dread // Dread Osseosaur': '"You choose an artifact or creature card from it. That player discards that card": the opponent discards a card of their own choice, of any type',
   // C1 (card-pass tables built from the card's text): parts that now run in the card pass but do the wrong thing (kernel scenarios)
   'Two-Handed Axe // Sweeping Cleave': '"Whenever equipped creature attacks, double its power until end of turn": the equipped creature\'s power is not doubled',
   'The Council of Four': '"Whenever a player casts their second spell during their turn": it triggers on the first spell too',

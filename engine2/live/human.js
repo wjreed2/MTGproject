@@ -677,6 +677,16 @@ function makeHumanPilot(D) {
       }
       return dflt;
     },
+    /** Craft (702.167): the person picks the materials from their permanents and graveyard (asked again if not a legal set). */
+    chooseCraft(g, obj, spec, cands, dflt) {
+      const K7D = require('../sim/k7d');
+      if (cands.length === dflt.length && !spec.orMore) return dflt;
+      for (let i = 0; i < 3; i++) {
+        const picks = D.choose({ what: 'craft', purpose: 'cost', text: `${obj.def.name}: craft with ${spec.text}: exile which (from your permanents and/or graveyard)?`, cands, min: spec.each ? spec.each.length : spec.n, max: spec.orMore ? cands.length : (spec.each ? spec.each.length : spec.n), dflt, source: obj }) || [];
+        if (K7D.craftOk(g, spec, picks)) return picks;
+      }
+      return dflt;
+    },
     chooseKeep(g, cs, src) {
       return D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose the creature you keep (the rest are lost)`, cands: cs, min: 1, max: 1, dflt: [ai.chooseKeep(g, cs)], source: src })[0] || ai.chooseKeep(g, cs);
     },
