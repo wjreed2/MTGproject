@@ -134,9 +134,50 @@ function planOnce(cost, pool, sources) {
   units.forEach((x, i) => { if (!spent[i] && (!x.src || used.has(x.src))) poolAfter.push(x.u); });
   // What was spent, unit by unit, as the colours each could have been (a pip's unit only as that pip's colours):
   // "if {G} was spent to cast this spell", "if at least three red mana was spent".
-  const spentAs = [];
-  units.forEach((x, i) => { if (!spent[i]) return; const p = owner[i] !== -1 ? pips[owner[i]] : null; spentAs.push(p ? [...x.u].filter(c => p.includes(c)).join('') || x.u : x.u); });
-  return { tap: [...used].map(s => s.id), poolAfter, spentAs };
+  // spentUnits: each unit spent, with the pip it paid (null: generic) and its source id (null: floating mana). Game#cast
+  // settles each into the one colour it was spent as (Game#settleSpent).
+  const spentUnits = [];
+  units.forEach((x, i) => { if (spent[i]) spentUnits.push({ u: x.u, pip: owner[i] !== -1 ? pips[owner[i]] : null, src: x.src ? x.src.id : null }); });
+  return { tap: [...used].map(s => s.id), poolAfter, spentUnits };
 }
 
-module.exports = { COLORS, parseCost, cloneCost, parseProduced, planPayment, unitPays };
+const COLOUR_WORD = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: 'C' };
+const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
+/**
+ * What a card's text wants the mana spent on it to be: "if {G} was spent to cast this spell" → [{ c: 'G', n: 1 }], "if at
+ * least three red mana was spent" (adamant) → [{ c: 'R', n: 3 }], "at least three mana of the same color" → [{ same: 3 }].
+ * Each entry is one condition. Cached on the def.
+ */
+function spentNeeds(def) {
+  if (!def) return [];
+  if (def._spentNeeds) return def._spentNeeds;
+  const t = String(def.text || '').toLowerCase(), out = [];
+  for (const m of t.matchAll(/if ((?:\{[wubrgc]\})+) (?:was|were) spent to cast (?:it|this spell)/g)) { const cs = m[1].match(/[wubrgc]/g).map(c => c.toUpperCase()); out.push({ all: cs }); }
+  for (const m of t.matchAll(/at least (\w+) (white|blue|black|red|green|colorless) mana was spent to cast (?:it|this spell)/g)) { const n = NUMW[m[1]] || +m[1]; if (n) out.push({ c: COLOUR_WORD[m[2]], n }); }
+  for (const m of t.matchAll(/at least (\w+) mana of the same colou?r was spent to cast (?:it|this spell)/g)) { const n = NUMW[m[1]] || +m[1]; if (n) out.push({ same: n }); }
+  def._spentNeeds = out;
+  return out;
+}
+/** `cost` made stricter so a payment of it meets `need` (generic and hybrid turned into that colour), or null. */
+function costFor(cost, need) {
+  const want = need.all ? need.all.reduce((m, c) => (m[c] = (m[c] || 0) + 1, m), {}) : { [need.c]: need.n };
+  const c = cloneCost(cost);
+  for (const col of Object.keys(want)) {
+    let have = c.pips.filter(p => p === col).length;
+    for (let i = 0; i < c.pips.length && have < want[col]; i++) if (c.pips[i].length > 1 && c.pips[i].includes(col)) { c.pips[i] = col; have++; }
+    while (have < want[col] && c.generic > 0) { c.generic--; c.pips.push(col); have++; }
+    if (have < want[col]) return null;
+  }
+  return c;
+}
+/** Stricter versions of `cost` to try first so the payment meets the card's own mana-spent conditions (all of them, then each). */
+function costsFor(def, cost) {
+  const needs = spentNeeds(def), out = [];
+  if (!needs.length) return out;
+  const expand = n => n.same ? ['W', 'U', 'B', 'R', 'G'].map(c => ({ c, n: n.same })) : [n];
+  if (needs.length > 1) { let c = cost; for (const n of needs) { if (!c) break; c = n.same ? null : costFor(c, n); } if (c) out.push(c); }
+  for (const n of needs) for (const v of expand(n)) { const c = costFor(cost, v); if (c) out.push(c); }
+  return out;
+}
+
+module.exports = { COLORS, parseCost, cloneCost, parseProduced, planPayment, unitPays, spentNeeds, costsFor };

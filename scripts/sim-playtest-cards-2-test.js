@@ -180,6 +180,17 @@ console.log('Ram Through — a one-way bite; with trample the excess goes to tha
   castFrom(me, put, 'Ram Through');
   check('Nyxbloom Ancient (5, trample): 3 to their Hill Giant, the excess 2 to its controller', gb.zone === 'graveyard' && l0 - g[1].you.life === 2, { gb: gb.zone, lost: l0 - g[1].you.life });
 }
+{
+  // Both targets are chosen as it is cast: the Craw Wurm (the bigger) is ours; it is sacrificed before Ram Through
+  // resolves, so no creature of ours deals damage — the Hill Giant is not chosen instead.
+  const { t, g, put } = pod([['Ram Through', 'Hill Giant', 'Craw Wurm', 'Forest x2'], ['Llanowar Elves']]);
+  const me = g[0]; lands(me, put, 'Forest', 2);
+  put(me, 'Hill Giant'); const cw = put(me, 'Craw Wurm'); const le = put(g[1], 'Llanowar Elves');
+  const o = put(me, 'Ram Through', 'hand'); const info = me.castable(o, 'hand');
+  t.running = true; me.cast(o, info); const onStack = t.stack.some(it => it.obj === o);   // held on the stack (as if a player had priority)
+  me.sacrifice(cw); t.running = false; t.run(); me.flush();
+  check('Ram Through: its own-creature target (the Craw Wurm) is chosen on cast; gone at resolution, the Elves take no damage', onStack && le.zone === 'battlefield' && !le.damage, { onStack, le: le.zone, dmg: le.damage, log: me.log.map(l => l.text).slice(-4) });
+}
 
 console.log('Tempt with Discovery — each opponent may search too; you search again for each who did');
 {
@@ -241,7 +252,9 @@ console.log('Delayed effects: "at the beginning of the next end step / the next 
   const h0 = me.you.hand.length, rec = mb.def.activated[0], info = me.activatable(mb, rec);
   if (info) { me.activate(mb, rec, info); me.flush(); }
   check("Mishra's Bauble: nothing drawn now", !!info && me.you.hand.length === h0 && mb.zone === 'graveyard', { info: !!info, d: me.you.hand.length - h0 });
-  for (const fn of t.nextUpkeep.splice(0)) fn();
+  me.runAt(t.nextUpkeep);
+  check('…at the next upkeep it triggers: a delayed trigger of the Bauble waits to go on the stack (nothing drawn yet)', me.queue.length === 1 && me.queue[0].src === mb && me.you.hand.length === h0, me.queue.length);
+  me.flush();
   check('…a card drawn at the beginning of the next upkeep', me.you.hand.length === h0 + 1 && !skipsOf(me, "Mishra's Bauble").length, { d: me.you.hand.length - h0, skips: skipsOf(me, "Mishra's Bauble") });
 }
 {
@@ -250,7 +263,7 @@ console.log('Delayed effects: "at the beginning of the next end step / the next 
   const hg = put(me, 'Hill Giant'), le = put(me, 'Llanowar Elves');
   castFrom(me, put, 'Ghostway');
   check('Ghostway: each creature you control is exiled', hg.zone === 'exile' && le.zone === 'exile', [hg.zone, le.zone]);
-  for (const fn of t.active.endStep.splice(0)) fn();
+  me.runAt(me.endStep); me.flush();
   check('…and both return at the beginning of the next end step', hg.zone === 'battlefield' && le.zone === 'battlefield' && !skipsOf(me, 'Ghostway').length, { z: [hg.zone, le.zone], skips: skipsOf(me, 'Ghostway') });
 }
 {
@@ -259,8 +272,22 @@ console.log('Delayed effects: "at the beginning of the next end step / the next 
   const h0 = me.you.hand.length;
   castFrom(me, put, 'Ideas Unbound');
   check('Ideas Unbound: three cards drawn now', me.you.hand.length === h0 + 3, me.you.hand.length - h0);
-  for (const fn of t.active.endStep.splice(0)) fn();
+  me.runAt(me.endStep); me.flush();
   check('…three discarded at the beginning of the next end step', me.you.hand.length === h0 && !skipsOf(me, 'Ideas Unbound').length, { d: me.you.hand.length - h0, skips: skipsOf(me, 'Ideas Unbound') });
+}
+{
+  // A delayed trigger uses the stack: at the end step Ideas Unbound's discard goes on it with its source, the opponent
+  // responds with Stifle ("counter target activated or triggered ability"), and nothing is discarded.
+  const { t, g, put } = pod([['Ideas Unbound', 'Island x2'], ['Stifle', 'Island']]);
+  const me = g[0], op = g[1]; lands(me, put, 'Island', 2); put(op, 'Island');
+  const h0 = me.you.hand.length; castFrom(me, put, 'Ideas Unbound');
+  const st = put(op, 'Stifle', 'hand');
+  me.runAt(me.endStep); t.collect();
+  const top = t.stack[t.stack.length - 1];
+  check('Ideas Unbound\'s end-step discard is a trigger on the stack, its source named', !!top && top.kind === 'ability' && top.trigger && top.src.def.name === 'Ideas Unbound', top && { kind: top.kind, label: top.label });
+  const info = op.castable(st, 'hand'); if (info) op.cast(st, info);
+  t.run();
+  check('…the opponent counters it with Stifle: the three cards stay in hand', !!info && st.zone === 'graveyard' && me.you.hand.length === h0 + 3, { info: !!info, st: st.zone, hand: me.you.hand.length - h0 });
 }
 {
   // cast on another player's turn, "the next end step" is that turn's (the active player's)
@@ -318,6 +345,24 @@ function counterIt(name, islands, opMountains, pilot) {
   t.settle && t.settle(); op.flush(); me.flush();
   check('Transcendent Dragon: the Hill Giant is countered and exiled, then cast by us for free', !!info && td.zone === 'battlefield' && me.bf.some(o => o.def.name === 'Hill Giant') && !skipsOf(me, 'Transcendent Dragon').length,
     { td: td.zone, hg: hg.zone, mine: me.bf.map(o => o.def.name), skips: skipsOf(me, 'Transcendent Dragon'), log: me.log.map(l => l.text).slice(-8) });
+}
+
+{
+  // A targeting trigger chooses its target as it goes on the stack, and fizzles if the target is gone when it resolves:
+  // Transcendent Dragon's trigger aims at the Hill Giant spell; that spell is countered by something else first.
+  const { t, g, put } = pod([['Transcendent Dragon', 'Island x6'], ['Hill Giant', 'Mountain x4']]);
+  const me = g[0], op = g[1]; lands(me, put, 'Island', 6);
+  const td = put(me, 'Transcendent Dragon', 'hand');
+  const hg = put(op, 'Hill Giant', 'hand'); t.active = op;
+  op.move(hg, 'stack'); const item = { kind: 'spell', g: op, obj: hg, label: 'Hill Giant', ctx: {}, resolve: () => op.move(hg, 'battlefield') }; t.stack.push(item);
+  t.running = true;
+  const info = me.castable(td, 'hand'); me.cast(td, info);
+  t.stack.pop().resolve(); t.collect();                                 // the Dragon resolves; its trigger goes on the stack
+  const trig = t.stack[t.stack.length - 1], aimed = trig && trig.ctx && trig.ctx.picked && [...trig.ctx.picked.values()].flat();
+  check('Transcendent Dragon: the trigger is on the stack above the Hill Giant, already aimed at it', !!trig && trig.trigger && trig.src === td && !!aimed && aimed.includes(item), { trig: trig && trig.label, aimed: aimed && aimed.map(x => x.label) });
+  t.counter(item, op);                                                  // the Hill Giant leaves the stack first
+  t.running = false; t.run(); me.flush();
+  check('…the Hill Giant was countered by something else: the trigger fizzles (the Giant stays in the graveyard, not exiled, not cast)', hg.zone === 'graveyard' && !me.bf.some(o => o.def.name === 'Hill Giant') && me.log.some(l => /fizzles/.test(l.text || '')), { hg: hg.zone, log: me.log.map(l => l.text).slice(-4) });
 }
 
 console.log('Threshold and descend — "as long as there are N or more (permanent) cards in your graveyard"');
@@ -438,6 +483,71 @@ for (const main of [true, false]) {
   const me = g[0]; put(me, 'Plains'); const cw = put(me, 'Craw Wurm');
   castFrom(me, put, "Arrester's Zeal");
   check("Arrester's Zeal in our main phase: +2/+2 and flying", me.chars(cw).power === 8 && me.hasKw(cw, 'flying'), { p: me.chars(cw).power, fl: me.hasKw(cw, 'flying') });
+}
+
+console.log('Mana spent: recorded as it is paid, one colour per unit; the AI pays to meet its own spell\'s condition');
+{
+  // Slaying Fire ({2}{R}) with two Islands and three Mountains: paid {R}{R}{R} so adamant is met — 4 damage.
+  const { g, put } = pod([['Slaying Fire', 'Mountain x3', 'Island x2'], []]);
+  const me = g[0]; lands(me, put, 'Island', 2); lands(me, put, 'Mountain', 3);
+  const l0 = g[1].you.life; const { o, info } = castFrom(me, put, 'Slaying Fire');
+  check('Slaying Fire with Islands and Mountains: the AI pays three red (adamant), 4 damage; the record says R, R, R', !!info && l0 - g[1].you.life === 4 && JSON.stringify(o.spentAs) === '["R","R","R"]', { lost: l0 - g[1].you.life, spent: o.spentAs });
+}
+{
+  const { g, put } = pod([['Henge Walker', 'Mountain x3', 'Island x2'], []]);
+  const me = g[0]; lands(me, put, 'Island', 2); lands(me, put, 'Mountain', 3);
+  const { o } = castFrom(me, put, 'Henge Walker');
+  check('Henge Walker: three Mountains paid (three of the same colour): it enters with a +1/+1 counter', ((o.counters || {})['+1/+1'] || 0) === 1, { c: o.counters, spent: o.spentAs });
+}
+for (const [second, want] of [['Island', false], ['Plains', true]]) {
+  // Batwing Brume ({1}{W/B}) with a Scrubland: the Scrubland's mana is spent as ONE colour. With an Island it pays the
+  // hybrid as white (the Island can't), so no black was spent: nobody loses life. With a Plains, white and black both.
+  const { g, put } = pod([['Batwing Brume', 'Scrubland', second, 'Craw Wurm'], []]);
+  const me = g[0]; put(me, 'Scrubland'); put(me, second); const cw = put(me, 'Craw Wurm'); cw.attacking = true;
+  const { o, info } = castFrom(me, put, 'Batwing Brume');
+  const F = require('../engine2/sim/filter'), was = c => F.condition(me, { text: `if {${c}} was spent to cast this spell` }, { src: o });
+  check(`Batwing Brume with a Scrubland and a${second === 'Island' ? 'n Island: spent as {W} only — "if {B} was spent" is false' : ' Plains: {W} and {B} both spent'}`, !!info && was('W') === true && was('B') === want, { spent: o.spentAs, W: was('W'), B: was('B') });
+}
+{
+  // Floating mana tapped ahead is spent first, keeps its source, and its colour is the one chosen as it is spent.
+  const L = require('../engine2/live/legal');
+  const { g, put } = pod([['Slaying Fire', 'Taiga', 'Mountain x3'], []]);
+  const me = g[0]; const tg = put(me, 'Taiga'); const ms = [put(me, 'Mountain'), put(me, 'Mountain'), put(me, 'Mountain')];
+  L.tapForMana(me, tg); L.tapForMana(me, ms[0]); L.tapForMana(me, ms[1]);
+  const pool0 = me.you.pool.slice();
+  const l0 = g[1].you.life; const { o, info } = castFrom(me, put, 'Slaying Fire');
+  check('tapped ahead (Taiga with no colour named, two Mountains): Slaying Fire is paid from the floating mana, the third Mountain stays untapped', !!info && JSON.stringify(pool0) === '["RG","R","R"]' && !ms[2].tapped && me.you.pool.length === 0, { pool0, untapped: !ms[2].tapped, pool: me.you.pool });
+  check('…the Taiga\'s mana is spent as red: three red, 4 damage; the Taiga and the Mountains are named as what paid', l0 - g[1].you.life === 4 && JSON.stringify(o.spentAs) === '["R","R","R"]' && o.paidWith.includes(tg), { lost: l0 - g[1].you.life, spent: o.spentAs, paid: (o.paidWith || []).map(x => x.def.name) });
+  L.tapForMana(me, ms[2]); me.emptyPool();
+  check('…mana left floating is gone when the step ends (with its source records)', me.you.pool.length === 0 && !(me.you.floatSrc || []).length, { pool: me.you.pool, f: me.you.floatSrc });
+}
+
+console.log('"Counter target spell unless its controller pays {X}": the AI weighs the spell against the mana\'s other use');
+for (const wurm of [false, true]) {
+  // Their Hill Giant (worth about 3.4) is hit by Syncopate X=1 on their turn, six Forests untapped. With nothing else to
+  // do with the mana they pay {1}. With a Craw Wurm in hand (worth about 5.1) that six mana casts and five does not, they
+  // keep the mana: the Giant is countered.
+  const { t, g, put } = pod([['Syncopate', 'Island x6'], ['Hill Giant', 'Craw Wurm', 'Forest x6']]);
+  const me = g[0], op = g[1]; lands(me, put, 'Island', 2); lands(op, put, 'Forest', 6);
+  if (wurm) put(op, 'Craw Wurm', 'hand');
+  const cs = put(me, 'Syncopate', 'hand'); const hg = put(op, 'Hill Giant', 'hand'); t.active = op; for (const x of g) x.phase = 'main1';
+  op.move(hg, 'stack'); const item = { kind: 'spell', g: op, obj: hg, label: 'Hill Giant', ctx: {}, resolve: () => op.move(hg, 'battlefield') }; t.stack.push(item);
+  const info = me.castable(cs, 'hand'); if (info) { me.cast(cs, info, { aim: item, x: 1 }); me.flush(); }
+  t.settle && t.settle(); op.flush(); me.flush();
+  check(`Syncopate X=1 on their Hill Giant, ${wurm ? 'Craw Wurm in hand: they keep the mana, the Giant is exiled' : 'nothing else in hand: they pay {1}, the Giant resolves'}`, !!info && hg.zone === (wurm ? 'exile' : 'battlefield'), { hg: hg.zone, log: me.log.map(l => l.text).slice(-3) });
+}
+{
+  // Our own upkeep-type cost: Gateway Plaza "sacrifice it unless you pay {1}" with six Forests out (the Plaza is the
+  // seventh land: worth 1.5). Nothing else to cast: pay {1} and keep it. A Craw Wurm in hand (worth about 5.1) that six
+  // mana casts and five does not: keep the mana, the Plaza is sacrificed.
+  for (const big of [false, true]) {
+    const { g, put } = pod([['Gateway Plaza', 'Craw Wurm', 'Forest x6'], []]);
+    const me = g[0]; lands(me, put, 'Forest', 6);
+    if (big) put(me, 'Craw Wurm', 'hand');
+    const gp = put(me, 'Gateway Plaza', 'hand'); me.playLand ? me.playLand(gp) : me.move(gp, 'battlefield'); me.flush();
+    const alt = big ? 'Craw Wurm in hand' : 'nothing else';
+    check(`Gateway Plaza (AI), ${alt}: ${big ? 'not paid, sacrificed' : 'paid {1}, kept'}`, gp.zone === (big ? 'graveyard' : 'battlefield'), { gp: gp.zone, log: me.log.map(l => l.text).slice(-3) });
+  }
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -12,7 +12,7 @@
 //
 // Nothing here changes the game except `tapForMana` and the payment helpers.
 
-const { parseCost, cloneCost, planPayment } = require('../sim/mana');
+const { parseCost, cloneCost, planPayment, costsFor } = require('../sim/mana');
 const { keyOf } = require('./stream');
 const F = require('../sim/filter');
 
@@ -55,7 +55,14 @@ function quietly(g, fn) {
 }
 
 /** A spell that counters a spell (it is aimed at one on the stack as it is cast). */
-const countersSpell = def => (def.statics || []).some(rec => ((rec.a && rec.a.effects) || []).some(e => e.op === 'counter_spell'));
+const ABILITY_COUNTER = /activated or triggered ability|target (?:activated|triggered) ability/i;
+const counterOps = def => (def.statics || []).flatMap(rec => ((rec.a && rec.a.effects) || []).filter(e => e.op === 'counter_spell'));
+const aimsAtAbility = e => ABILITY_COUNTER.test(String((e.target && e.target.object && e.target.object.text) || e.text || ''));
+const countersSpell = def => counterOps(def).some(e => !aimsAtAbility(e));
+/** Stifle: "counter target activated or triggered ability" (aimed at an ability on the stack as it is cast). */
+const countersAbility = def => { const es = counterOps(def); return es.length > 0 && es.every(aimsAtAbility); };
+/** The abilities on the stack an ability-counter may aim at: any player's, mana abilities never use the stack. */
+const stackAbilities = (T, obj) => T.stack.filter(it => it.kind === 'ability' && it.src && it.src.def && !it.manaAbility && it.src !== obj);
 
 // ── targets ─────────────────────────────────────────────────────────────────
 // A spell with a required target can't be cast without a legal one (rule 601.2c). The ops whose single
@@ -88,6 +95,7 @@ function landHosts(g, def) {
   return g.bf.filter(o => g.isLandObj(o) && (k === 'land' || (k === 'basic land' ? o.def.supertypes.has('basic') : o.def.subLc.includes(k))) && !g.hasKw(o, 'shroud'));
 }
 function noTargetReason(g, def, obj) {
+  if (def && g.table && countersAbility(def) && !stackAbilities(g.table, obj).length) return `${def.name}: there is no ability on the stack to counter`;
   if (def && g.table && countersSpell(def) && !g.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && it.obj !== obj)) return `${def.name}: there is no spell on the stack to counter`;
   // An instant or sorcery aimed at a spell (Misdirection, Redirect, copy target instant or sorcery spell): only with one on the stack.
   if (def && g.table && (def.types.has('instant') || def.types.has('sorcery')) && /\btarget (?:[a-z]+ (?:or [a-z]+ )?)?spell\b(?! or ability)/i.test(def.text || '')
@@ -678,7 +686,14 @@ function whyNotAbility(g, obj, rec) {
 function payPlan(g, cost, spendOn, srcFilter) {
   let srcs = g.sourcesFor(spendOn || null);
   if (srcFilter) srcs = srcs.filter(srcFilter);
-  const base = planPayment(cost, g.you.pool, srcs);
+  // A spell whose effect depends on the mana spent on it (adamant, "if {G} was spent"): a payment that meets it, when one does.
+  let base = null;
+  // The sources are chosen to meet it; the colour each unit is spent as is still the person's (Game#settleSpent asks).
+  if (spendOn && spendOn.def) for (const c2 of costsFor(spendOn.def, cost)) {
+    const strong = planPayment(c2, g.you.pool, srcs);
+    if (strong) { base = planPayment(cost, g.you.pool, srcs.filter(s => strong.tap.includes(s.id))) || strong; srcs = srcs.filter(s => strong.tap.includes(s.id)); break; }
+  }
+  if (!base) base = planPayment(cost, g.you.pool, srcs);
   if (!base) return null;
   const others = g.you.hand.filter(o => o !== spendOn && !o.def.isLand && o.def.cost);
   if (!others.length || !base.tap.length) return base;
@@ -709,10 +724,11 @@ function tapForMana(g, obj, colour) {
   if (s.life) g.loseLife(s.life);
   if (s.oneShot) g.sacrifice(obj); else obj.tapped = true;
   g.you.pool = g.you.pool.concat(units);
+  g.you.floatSrc = (g.you.floatSrc || []).concat(units.map(u => ({ u, obj })));     // where floating mana came from (Game#settleSpent)
   g.note(`tap ${obj.def.name} for mana (${units.map(u => (u.length > 1 ? '{' + u.split('').join('/') + '}' : '{' + u + '}')).join('')} floating)`);
   if (!s.oneShot) g.manaTapped(s);
   g.dirty();
   return null;
 }
 
-module.exports = { landHosts, substOf, substCands, substInfo, substReady, altInfo, altOf, altCost, emergeCands, turnMark, ALT_LIVE, castInfo, faceName, MODELLED_OTHER, countersSpell, noTargetReason, requiredTargets, targetable, legalActions, plain, unplayable, whyNotCast, whyNotAbility, payPlan, tapForMana, sorceryTiming, instantSpell, kickerCost, costText, quietly, castCandidates, SORCERY_ABILITY };
+module.exports = { countersAbility, stackAbilities, landHosts, substOf, substCands, substInfo, substReady, altInfo, altOf, altCost, emergeCands, turnMark, ALT_LIVE, castInfo, faceName, MODELLED_OTHER, countersSpell, noTargetReason, requiredTargets, targetable, legalActions, plain, unplayable, whyNotCast, whyNotAbility, payPlan, tapForMana, sorceryTiming, instantSpell, kickerCost, costText, quietly, castCandidates, SORCERY_ABILITY };

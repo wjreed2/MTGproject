@@ -1412,6 +1412,54 @@ for (const top of [true, false]) {
     { asked: asked && asked.options.map(o => o.name), el: !!(el && el.whenDies), cw: !!(cw && cw.whenDies) });
 }
 {
+  // A delayed trigger on the stack (Ideas Unbound's end-step discard, the person's own): at the end step it is on the
+  // stack with its source and the person gets priority; they Stifle it, so they keep the three cards.
+  let seen = null, cast = false, TT = null;
+  scenario(deckOf(['Ideas Unbound', 'Stifle'], 'Island'), [deckOf([], 'Mountain')],
+    { 0: { battlefield: ['Island', 'Island', 'Island'], hand: ['Ideas Unbound', 'Stifle'] }, 1: {}, after(t) { TT = t; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.i) return null; A.i = 1; return { type: 'cast', card: { name: 'Ideas Unbound' } }; },
+      ask(p) {
+        if (p.kind === 'priority' && p.reason === 'stack' && !cast && (p.stack || []).some(s => s.kind === 'trigger' && s.card && s.card.name === 'Ideas Unbound')) {
+          seen = p.stack.map(s => s.kind + ':' + (s.card && s.card.name)); const c = p.legal.find(a => a.card && a.card.name === 'Stifle');
+          if (c) { cast = true; return { type: 'cast', id: c.id }; }
+        }
+        return null; } }, { maxTurns: 1 });
+  const me = TT && TT.games[0];
+  check('Ideas Unbound (the person\'s): the end-step discard goes on the stack as a trigger, the person may respond; Stifle counters it and the three cards stay', !!seen && cast && !!me && me.you.hand.length >= 3 && me.you.graveyard.some(o => o.def.name === 'Stifle'),
+    { seen, cast, hand: me && me.you.hand.length, gy: me && me.you.graveyard.map(o => o.def.name) });
+}
+for (const colour of ['red', 'green']) {
+  // Mana tapped ahead (the person's): a Taiga with no colour named and two Mountains float; Slaying Fire is paid from that
+  // pool (the third Mountain stays untapped), and they are asked what the Taiga's mana was spent as — red makes three red
+  // mana (adamant: 4 damage), green leaves two (3 damage).
+  let asked = null, TT = null, untapped = null;
+  scenario(deckOf(['Slaying Fire', 'Taiga'], 'Mountain'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Taiga', 'Mountain', 'Mountain', 'Mountain'], hand: ['Slaying Fire'] }, 1: {}, after(t) { TT = t; } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1) return null;
+        if (!A.t) { A.t = 1; return { type: 'tap_mana', cards: [{ name: 'Taiga' }, { name: 'Mountain' }, { name: 'Mountain' }] }; }
+        if (!A.c) { A.c = 1; return { type: 'cast', card: { name: 'Slaying Fire' }, targets: ['player:1'] }; }
+        if (untapped == null) untapped = TT.games[0].bf.filter(o => o.def.name === 'Mountain' && !o.tapped).length;
+        return null; },
+      ask(p) { if (p.what === 'spend_colour') { asked = p; return { modes: [p.options.findIndex(o => o.text === colour)] }; } return null; } }, { maxTurns: 1 });
+  const lost = TT ? 40 - TT.games[1].you.life : null;      // START_LIFE
+  check(`tapped ahead (the person's): Slaying Fire is paid from the floating mana (one Mountain left untapped); asked the Taiga's colour, ${colour}: ${colour === 'red' ? 4 : 3} damage`, !!asked && untapped === 1 && lost === (colour === 'red' ? 4 : 3),
+    { asked: asked && asked.text, untapped, lost });
+}
+{
+  // Mana tapped ahead and not spent is gone when the step ends.
+  let seen = null, TT = null;
+  scenario(deckOf([], 'Mountain'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Mountain', 'Mountain'] }, 1: {}, after(t) { TT = t; } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1) return null;
+        if (ctx.phase === 'main1' && !A.t) { A.t = 1; return { type: 'tap_mana', cards: [{ name: 'Mountain' }] }; }
+        if (ctx.phase === 'main1' && A.t === 1) { A.t = 2; seen = { main1: TT.games[0].you.pool.slice() }; }
+        if (ctx.phase === 'main2' && seen && !seen.main2) seen.main2 = TT.games[0].you.pool.slice();
+        return null; } }, { maxTurns: 1 });
+  check('tapped ahead and not spent: the {R} floats in the main phase and is gone in the next one', !!seen && JSON.stringify(seen.main1) === '["R"]' && JSON.stringify(seen.main2) === '[]', seen);
+}
+{
   // Smuggler's Surprise (the person's): spree — asked which modes as it is cast; only "+ {1} — hexproof and indestructible"
   // is chosen, so it costs {G}{1} and their Nyxbloom Ancient (power 5) gains both.
   let asked = null, TT = null, seen = null;
@@ -1444,16 +1492,16 @@ for (const top of [true, false]) {
 {
   // Ram Through (the person's): they aim it at the AI's Hill Giant, then are asked which of their creatures deals the
   // damage — the Grizzly Bears, not the Craw Wurm the AI would pick: 2 damage, the Giant lives.
-  let askedMine = null;
+  let askedMine = null, AA = null, resolvedFirst = null;
   const { T, A } = scenario(deckOf(['Ram Through', 'Craw Wurm', 'Grizzly Bears'], 'Forest'), [deckOf(['Hill Giant'], 'Island')],
     { 0: { battlefield: ['Forest', 'Forest', 'Craw Wurm', 'Grizzly Bears'], hand: ['Ram Through'] }, 1: { battlefield: ['Hill Giant'] } },
-    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.r) return null; A.r = 1; return { type: 'cast', card: { name: 'Ram Through' } }; },
+    { turn(ctx, A) { AA = A; if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.r) return null; A.r = 1; return { type: 'cast', card: { name: 'Ram Through' } }; },
       ask(p) {
         if (p.kind === 'choose' && p.options && p.options.some(o => o.name === 'Hill Giant')) return { choose: [p.options.find(o => o.name === 'Hill Giant').key] };
-        if (p.kind === 'choose' && p.options && p.options.some(o => o.name === 'Grizzly Bears') && p.options.some(o => o.name === 'Craw Wurm')) { askedMine = p; return { choose: [p.options.find(o => o.name === 'Grizzly Bears').key] }; }
+        if (p.kind === 'choose' && p.options && p.options.some(o => o.name === 'Grizzly Bears') && p.options.some(o => o.name === 'Craw Wurm')) { askedMine = p; resolvedFirst = !!AA && AA.ops.some(op => /Ram Through resolves|deals \d+ damage to/.test(op.text || '')); return { choose: [p.options.find(o => o.name === 'Grizzly Bears').key] }; }
         return null; } }, { maxTurns: 1 });
   const said = T.games[0].log.map(l => l.text || String(l)).filter(l => /deals \d+ damage to .*Hill Giant/.test(l));
-  check('Ram Through (the person\'s): asked which of their creatures deals the damage; the Grizzly Bears deal 2 to the Hill Giant, which lives', !!askedMine && said.length === 1 && /Grizzly Bears deals 2 damage/.test(said[0]) && at(T, 1, 'Hill Giant') === 'battlefield',
+  check('Ram Through (the person\'s): asked which of their creatures deals the damage (as it is cast, before it resolves); the Grizzly Bears deal 2 to the Hill Giant, which lives', !!askedMine && resolvedFirst === false && said.length === 1 && /Grizzly Bears deals 2 damage/.test(said[0]) && at(T, 1, 'Hill Giant') === 'battlefield',
     { asked: askedMine && askedMine.options.map(o => o.name), said, refused: refusals(A) });
 }
 {

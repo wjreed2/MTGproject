@@ -10,7 +10,7 @@
 // every state change is narrated through `note()` — the seam a future tabletop UI or a
 // human pilot plugs into.
 
-const { parseCost, cloneCost, parseProduced, planPayment } = require('./mana');
+const { parseCost, cloneCost, parseProduced, planPayment, spentNeeds, costsFor } = require('./mana');
 const { tokenDef, KEYWORDS_MODELLED, KEYWORDS_MOOT } = require('./cards');
 const F = require('./filter');
 const effects = require('./effects');
@@ -1008,6 +1008,28 @@ class Game {
     }
     return false;
   }
+  /**
+   * A delayed triggered ability (rule 603.7): "at the beginning of the next end step, …", "when that creature dies this
+   * turn, …", dash, unearth, rebound. When its moment comes (`runAt`, the "dies" event) it is queued like any trigger: at a
+   * table it goes on the stack with its source, its targets chosen then (effects.announce), players may respond and an
+   * ability-counter can counter it; it fizzles if its targets are gone. `body`: { effects, carry (what the effect that made it
+   * knew: ctx.last, the cards exiled …), evt } or { run(ctx) } for an engine-made one.
+   */
+  queueDelayed(src, text, body) {
+    const rec = { a: { kind: 'triggered', trigger: { event: 'delayed' }, effects: body.effects || [], text: text || 'delayed trigger' }, idx: 'delayed', granted: true, delayed: true };
+    if (body.run) rec.run = (g, ctx) => body.run(ctx);
+    this.queue.push({ src, rec, evt: Object.assign({}, body.evt || {}), carry: body.carry || null });
+  }
+  /** Mark an end-step / upkeep / after-combat function as a delayed trigger of `src` (runAt queues it instead of calling it). */
+  delayed(fn, src, text) { fn.delayedBy = { g: this, src, text }; return fn; }
+  /** Run (or queue, for a delayed trigger) what waits for this moment. */
+  runAt(list) {
+    for (const fn of list.splice(0)) {
+      const d = fn.delayedBy;
+      if (d && d.src) { if (!d.g.eliminated) d.g.queueDelayed(d.src, d.text, { run: () => fn() }); }
+      else fn();
+    }
+  }
   emit(event, payload) {
     this._emit(event, payload);
     // The other players at the table see it as an opponent's.
@@ -1177,6 +1199,7 @@ class Game {
     if (x === false) return null;
     const { src, rec, evt } = x || q;
     const ctx = { src, evt, trigger: true, abilityText: rec.a.text || '' };
+    if (q.carry) { ctx.carried = true; for (const k of Object.keys(q.carry)) if (ctx[k] === undefined) ctx[k] = q.carry[k]; }   // a delayed trigger: what its maker knew
     const tc = rec.a.trigger.condition;
     src.used = src.used || {};
     if (rec.a.trigger.once_each_turn && src.used['t' + rec.idx] === this.turnKey) return null;
@@ -1732,6 +1755,12 @@ class Game {
   }
   available(spendOn) { let n = this.you.pool.length; for (const s of this.sourcesFor(spendOn || null)) n += s.units.length - (s.input || 0) - (s.inputPips || []).length; return n; }
   planPay(cost, spendOn) {
+    // A spell whose effect depends on the mana spent on it (adamant, "if {G} was spent"): a payment that meets it, when one does.
+    // (The person's seat chooses the sources in legal.js payPlan, and the colours as they are spent: not forced here.)
+    if (spendOn && spendOn.def && !this.pilot.asksSpendColour && spentNeeds(spendOn.def).length) for (const c2 of costsFor(spendOn.def, cost)) { const q = this._planPay(c2, spendOn); if (q) return q; }
+    return this._planPay(cost, spendOn);
+  }
+  _planPay(cost, spendOn) {
     const src = this.sourcesFor(spendOn || null);
     const p = planPayment(cost, this.you.pool, src);
     if (p || !src.some(s => s.linked)) return p;
@@ -1743,7 +1772,37 @@ class Game {
     for (const c of want) for (const l of linked) { const q = planPayment(cost, this.you.pool, src.map(s => (s === l ? this.linkedAs(s, c) : s))); if (q) return q; }
     return null;
   }
+  /**
+   * The mana a spell was cast with, as it is paid: one colour per unit ('G', 'C' …). A unit that could be more than one
+   * colour (a dual land's, floating mana tapped without naming one, Treasure) is the colour its payer spends it as: when the
+   * spell cares (spentNeeds), the pilot chooses (the person is asked; the AI picks what meets its spell's condition), else
+   * the first it could be. Floating mana tapped ahead (legal.js tapForMana) also names its sources in obj.paidWith.
+   */
+  settleSpent(obj, plan, cost) {
+    const units = plan.spentUnits || [], needs = spentNeeds(obj.def), out = [];
+    // The person's seat: any colour of a unit is theirs to choose as long as the spent mana still pays the cost.
+    const free = this.pilot.asksSpendColour && cost && needs.length;
+    const pays = (i, c) => !!planPayment({ generic: cost.generic, pips: cost.pips }, units.map((x, j) => (j === i ? c : j < i ? out[j] : x.u)), []);
+    const taken = this._takeFloat(plan);
+    for (const f of taken) if (f.obj && obj.paidWith && !obj.paidWith.includes(f.obj)) obj.paidWith.push(f.obj);
+    for (const [i, x] of units.entries()) {
+      let opts = free ? [...x.u].filter(c => pays(i, c)) : (x.pip && x.pip !== 'C' ? [...x.u].filter(c => x.pip.includes(c)) : [...x.u]);
+      if (!opts.length) opts = [...x.u];
+      opts = [...new Set(opts.filter(c => c === 'C' || 'WUBRG'.includes(c)))];
+      const c = opts.length > 1 && needs.length && this.pilot.chooseSpendColour ? this.pilot.chooseSpendColour(this, obj, opts, needs, out.slice(), x) || opts[0] : opts[0];
+      out.push(c);
+    }
+    return out;
+  }
+  /** The floating mana a payment spends, matched to where it was tapped from (legal.js tapForMana): those records, removed. */
+  _takeFloat(plan) {
+    if (plan._float) return plan._float;
+    const float = this.you.floatSrc || [], got = [];
+    for (const x of plan.spentUnits || []) if (x.src == null) { const k = float.findIndex(f => f.u === x.u); if (k >= 0) got.push(float.splice(k, 1)[0]); }
+    return (plan._float = got);
+  }
   pay(plan) {
+    this._takeFloat(plan);
     const byId = new Map(this.sources().map(s => [s.id, s]));
     for (const s of this.sources()) if (s.limited && !s.units.length) byId.set(s.id, s.limited[0].pick);
     let life = 0;
@@ -1791,11 +1850,12 @@ class Game {
     return false;
   }
   emptyPool() {
-    if (!this.you.pool.length) return;
+    if (!this.you.pool.length) { if (this.you.floatSrc && this.you.floatSrc.length) this.you.floatSrc = []; return; }
     // "You don't lose unspent green mana as steps and phases end" (Fangorn, Omnath), "…this mana" until end of turn (Birgi).
     const keep = this.rules().manaPersists, turn = this.persistTurn && this.persistTurn.key === this.turnKey ? this.persistTurn.colors : null;
     const kept = keep || turn ? this.you.pool.filter(u => keep === 'all' || turn === 'all' || [...String(u)].every(c => (keep && keep.includes(c)) || (turn && turn !== 'all' && turn.includes(c)))) : [];
     this.you.pool = kept; this.dirty();
+    if (this.you.floatSrc) { const left = kept.slice(); this.you.floatSrc = this.you.floatSrc.filter(f => { const k = left.indexOf(f.u); if (k < 0) return false; left.splice(k, 1); return true; }); }
   }
 
   // ── casting ───────────────────────────────────────────────────────────────
@@ -2121,7 +2181,7 @@ class Game {
     const spent = info.cost.generic + info.cost.pips.length;
     // Which permanents' mana paid for it ("when that mana is spent to cast…", "if mana from a Treasure was spent").
     { const byId = new Map(this.sources().map(s => [s.id, s.obj])); obj.paidWith = info.plan.tap.map(id => byId.get(id)).filter(Boolean); }
-    obj.spentAs = info.mode === 'free' ? [] : (info.plan.spentAs || []).slice();     // "if {G} was spent to cast this spell" (filter.js)
+    obj.spentAs = info.mode === 'free' ? [] : this.settleSpent(obj, info.plan, info.cost);     // "if {G} was spent to cast this spell" (filter.js)
     obj.castFrom = castFrom; obj.castMode = info.mode || 'hand';
     obj.castInMain = (!this.table || this.table.active === this) && /^main/.test(this.phase || '');   // addendum (filter.js)
     this.exercise(d);
@@ -2242,8 +2302,8 @@ class Game {
       obj.wasCast = true;
       // Evoke: sacrificed as it enters. Dash: haste, back to hand at end of turn. Blitz: haste, sacrificed at end of turn, a card when it dies.
       if (info.mode === 'evoke') this.sacrifice(obj);
-      else if (info.mode === 'dash') { obj.sick = false; this.endStep.push(() => { if (obj.zone === 'battlefield') { this.note(`${d.name} returns to hand (dash)`); this.move(obj, 'hand'); } }); }
-      else if (info.mode === 'blitz') { obj.sick = false; this.endStep.push(() => { if (obj.zone === 'battlefield') { this.sacrifice(obj); this.draw(1); } }); }
+      else if (info.mode === 'dash') { obj.sick = false; this.endStep.push(this.delayed(() => { if (obj.zone === 'battlefield') { this.note(`${d.name} returns to hand (dash)`); this.move(obj, 'hand'); } }, obj, 'Dash — return it to its owner\'s hand at the beginning of the next end step')); }
+      else if (info.mode === 'blitz') { obj.sick = false; this.endStep.push(this.delayed(() => { if (obj.zone === 'battlefield') { this.sacrifice(obj); this.draw(1); } }, obj, 'Blitz — sacrifice it at the beginning of the next end step')); }
       if (d.isAura && enchantsPlayer(d)) {
         // "Enchant player" (curses, Paradox Haze): the Aura is attached to a player, chosen as it resolves.
         const who = this.pilot.choosePlayerForAura ? this.pilot.choosePlayerForAura(this, obj) : this;
@@ -2285,10 +2345,10 @@ class Game {
       const paradigm = d.keywords.has('paradigm') && !fizzled;
       if (paradigm) { this.paradigms = this.paradigms || new Map(); if (!this.paradigms.has(d.name)) this.paradigms.set(d.name, { obj, from: this.turnSeq }); }
       const rebound = !fizzled && d.keywords.has('rebound') && obj.castFrom === 'hand' && obj.zone === 'stack';
-      if (rebound) { this.move(obj, 'exile'); this.note(`    ${d.name} is exiled (rebound)`); (this.atUpkeep = this.atUpkeep || []).push(() => { if (obj.zone !== 'exile') return; const ri = this.castable(obj, 'free'); if (ri && this.pilot.priority(this, obj) > 0) { this.note(`${d.name} rebounds`); obj.castFree = true; this.cast(obj, ri); } else this.move(obj, 'graveyard'); }); }
+      if (rebound) { this.move(obj, 'exile'); this.note(`    ${d.name} is exiled (rebound)`); (this.atUpkeep = this.atUpkeep || []).push(this.delayed(() => { if (obj.zone !== 'exile') return; const ri = this.castable(obj, 'free'); if (ri && this.pilot.priority(this, obj) > 0) { this.note(`${d.name} rebounds`); obj.castFree = true; this.cast(obj, ri); } else this.move(obj, 'graveyard'); }, obj, 'Rebound — at the beginning of your next upkeep, you may cast it from exile')); }
       if (info.buyback && obj.zone === 'stack' && !fizzled) { this.note(`    ${d.name} returns to hand (buyback)`); this.move(obj, 'hand'); }
       // Feather: exiled as it resolves, back to hand at the beginning of the next end step.
-      if (obj.featherBack && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback') { obj.featherBack = false; this.move(obj, 'exile'); if (obj.zone === 'exile') { this.note(`    ${d.name} is exiled; it returns to hand at the end step`); this.endStep.push(() => { if (obj.zone === 'exile') this.move(obj, 'hand'); }); } }
+      if (obj.featherBack && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback') { obj.featherBack = false; this.move(obj, 'exile'); if (obj.zone === 'exile') { this.note(`    ${d.name} is exiled; it returns to hand at the end step`); this.endStep.push(this.delayed(() => { if (obj.zone === 'exile') this.move(obj, 'hand'); }, obj, 'Return it to its owner\'s hand at the beginning of the next end step')); } }
       if (obj.zone === 'stack') this.move(obj, paradigm || info.mode === 'flashback' || info.mode === 'escape' || info.exileAfter || ctx.selfExile ? 'exile' : 'graveyard');   // a card played from exile (impulse draw) goes to the graveyard like any other
     }
   }
@@ -2846,7 +2906,7 @@ class Game {
     if (o.kind === 'unearth') {
       this.note('unearth ' + d.name + ': back with haste, exiled at the end step');
       this.move(obj, 'battlefield'); obj.sick = false; obj.unearthed = true;
-      this.endStep.push(() => { if (obj.zone === 'battlefield' && obj.unearthed) { this.note(d.name + ' is exiled (unearth)'); this.move(obj, 'exile'); } });
+      this.endStep.push(this.delayed(() => { if (obj.zone === 'battlefield' && obj.unearthed) { this.note(d.name + ' is exiled (unearth)'); this.move(obj, 'exile'); } }, obj, 'Unearth — exile it at the beginning of the next end step'));
     } else if (o.kind === 'eternalize' || o.kind === 'embalm') {
       // A token copy, except it's a black 4/4 (eternalize) or white (embalm) Zombie with no mana cost.
       const et = o.kind === 'eternalize';
@@ -2865,7 +2925,7 @@ class Game {
       const made = [];
       const foes = this.table ? this.livingOpps() : [];
       for (let i = 0; i < n; i++) { const t = this.createToken(d, {}); if (t) { t.sick = false; t.encoreAt = foes[i] || null; t.encoreKey = this.turnKey; made.push(t); } }   // each attacks its own opponent this turn
-      this.endStep.push(() => { for (const t of made) if (t.zone === 'battlefield') this.sacrifice(t); });
+      this.endStep.push(this.delayed(() => { for (const t of made) if (t.zone === 'battlefield') this.sacrifice(t); }, obj, 'Encore — sacrifice them at the beginning of the next end step'));
     }
     this.flush();
     return true;
@@ -3092,8 +3152,8 @@ class Game {
       if (info) { this.note(`${o.def.name} comes off suspend`); this.cast(o, info); }
     }
     if (this.emblems) for (const em of this.emblems) { const m = /at the beginning of your upkeep, this emblem deals (\d+) damage to you/i.exec(em.text || ''); if (m) { this.note(`emblem (${em.from}): ${m[1]} damage`); this.loseLife(+m[1]); } }
-    if (this.atUpkeep && this.atUpkeep.length) for (const fn of this.atUpkeep.splice(0)) fn();        // "…at the beginning of the next upkeep"
-    if (this.table && this.table.nextUpkeep.length) for (const fn of this.table.nextUpkeep.splice(0)) fn();
+    if (this.atUpkeep && this.atUpkeep.length) this.runAt(this.atUpkeep);        // "…at the beginning of the next upkeep"
+    if (this.table && this.table.nextUpkeep.length) this.runAt(this.table.nextUpkeep);
     this.flush();
     this._phase('draw');
     // "Skip your draw step."
@@ -3118,7 +3178,7 @@ class Game {
     if (!this.over) {
       this._phase('end'); this.emit('end_step'); this.flush();
       if (this.you.monarch && !this.over) { this.note('    monarch: draw a card'); this.draw(1); this.flush(); }
-      for (const fn of this.endStep.splice(0)) fn();
+      this.runAt(this.endStep);
       this.flush();
       const hl = this.table && this.table.locked(this, 'hand_minus');
       const maxHand = Math.max(0, this.maxHandSize() - (hl ? hl.reduce((n, x) => n + x.l.n, 0) : 0));
@@ -3294,7 +3354,7 @@ class Game {
     for (const o of this.bf.slice()) if (o.attacking && this.hasKw(o, 'decayed')) { this.note(`    ${o.def.name} is sacrificed (decayed)`); this.sacrifice(o); }
     for (const o of this.bf) o.attacking = false;
     this.combat = null; this.dirty();
-    if (this.afterCombat.length) { for (const fn of this.afterCombat.splice(0)) fn(); this.flush(); }
+    if (this.afterCombat.length) { this.runAt(this.afterCombat); this.flush(); }
   }
 }
 
