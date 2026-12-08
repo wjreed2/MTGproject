@@ -3689,11 +3689,10 @@ class Game {
     }
     // "Activate only if you have no cards in hand" / "…if you created a token this turn".
     // (the printed line, when the data cut its "Activate only if …" sentence off: Temple of the Dead)
-    const aText = a.text && !/\bactivate only\b/i.test(a.text) ? (String((obj.def.faceText || '') + '\n' + (obj.def.text || '')).split('\n').find(l => l.startsWith(String(a.text).trim()) && /\bactivate only\b/i.test(l)) || a.text) : (a.text || '');
-    { const m = /\bactivate only (?:during your turn and only |as a sorcery and only )?(if [^.]+?)(?: and only as a sorcery)?\./i.exec(aText); if (m && F.condition(this, { text: 'Activate only ' + m[1] }, { src: obj }) === false) return null; }
+    if (this.activationCondition(obj, a) === false) return null;
     if (!this.upkeepOnly(a)) return null;
     // "Activate only as a sorcery": your turn, a main phase, the stack empty (602.5d).
-    if ((a.activation_limit === 'sorcery_only' || /\bactivate (?:this ability )?only as a sorcery\b|\band only as a sorcery\b/i.test(aText)) && this.table && !(this.table.active === this && (this.phase === 'main1' || this.phase === 'main2') && this.table.stack.length === 0 && !this.combat)) return null;
+    if ((a.activation_limit === 'sorcery_only' || /\bactivate (?:this ability )?only as a sorcery\b|\band only as a sorcery\b/i.test(this.printedAbilityText(obj, a))) && this.table && !(this.table.active === this && (this.phase === 'main1' || this.phase === 'main2') && this.table.stack.length === 0 && !this.combat)) return null;
     if (/\bactivate only during your turn\b/i.test(a.text || '') && (this.table ? this.table.active !== this : this.phase === 'opp')) return null;
     // A free ability once a turn; one with a real cost (a -1/-1 counter: Devoted Druid) as often as it is paid.
     const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter && !tapOther && !(extra && (extra.counterSelf || extra.discardRandom || extra.returnLand || extra.gyExile || extra.discardHand || extra.exileSelf));
@@ -4151,6 +4150,7 @@ class Game {
   }
   handActivatable(obj, rec) {
     if (obj.zone !== 'hand' || (this.table && this.table.splitSecond())) return null;         // split second (702.61a)
+    if (this.activationCondition(obj, rec.a) === false) return null;
     const cost = parseCost((rec.a.cost || {}).mana);
     if (cost.x) return null;
     if (cost.phy.length) { this.skip(obj.def.name, 'Phyrexian mana in an ability activated from the hand is not paid'); return null; }
@@ -4173,9 +4173,27 @@ class Game {
     if (!m || !this.table) return true;
     return this.table.step === 'upkeep' && (this.table.active === this) === /^your$/i.test(m[1]);
   }
+  /** An ability's printed line: the data's text, or the face's own Oracle line when the data cut an "Activate only …" sentence off (Temple of the Dead). */
+  printedAbilityText(obj, a) {
+    const t = String(a.text || '');
+    if (!t || /\bactivate only\b/i.test(t)) return t;
+    return String((obj.def.faceText || '') + '\n' + (obj.def.text || '')).split('\n').find(l => l.startsWith(t.trim()) && /\bactivate only\b/i.test(l)) || t;
+  }
+  /**
+   * "Activate only if …" (602.5b): true when it holds or there is none, false when it does not. A condition the engine cannot
+   * read is NOT allowed through: the ability cannot be activated and the card is flagged (Game#skip), so the deck check sees it.
+   */
+  activationCondition(obj, a) {
+    const m = /\bactivate (?:this ability )?only (?:during your turn and only |as a sorcery and only )?(if [^.]+?)(?: and only [^.]*)?\./i.exec(this.printedAbilityText(obj, a));
+    if (!m) return true;
+    const r = F.condition(this, { text: 'Activate only ' + m[1] }, { src: obj });
+    if (r === null) { this.skip(obj.def.name, 'activation condition not read: Activate only ' + m[1]); return false; }
+    return r;
+  }
   graveyardActivatable(obj, rec) {
     if (obj.zone !== 'graveyard' || (this.table && this.table.splitSecond())) return null;    // split second (702.61a)
     if (!this.upkeepOnly(rec.a)) return null;
+    if (this.activationCondition(obj, rec.a) === false) return null;
     const cost = parseCost((rec.a.cost || {}).mana);
     if (cost.x) return null;
     if (cost.phy.length) { this.skip(obj.def.name, 'Phyrexian mana in an ability activated from the graveyard is not paid'); return null; }

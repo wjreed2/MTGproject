@@ -372,5 +372,36 @@ console.log('Rose Room Treasurer');
   check('an opponent\'s creature entering: no trigger', tokens(me, 'Treasure').length === n1, tokens(me, 'Treasure').length - n1);
   check('nothing flagged', !skipsOf(me, 'Rose Room Treasurer').length, skipsOf(me, 'Rose Room Treasurer'));
 }
+
+// ───────────────────────────── Activation conditions (shared; Greenhilt Trainee in Thranduil's deck) ─────────────────────────────
+console.log('Greenhilt Trainee — "{T}: Target creature gets +4/+4 until end of turn. Activate only if this creature\'s power is 4 or greater."');
+{
+  const { t, g, put } = pod([['Greenhilt Trainee', 'Hill Giant'], ['Craw Wurm']]);
+  const me = g[0];
+  lands(me, put, 'Forest', 4);
+  const gt = put(me, 'Greenhilt Trainee'), gi = put(me, 'Hill Giant');
+  t.active = me; me.phase = 'main1';
+  const r = gt.def.activated[0];
+  check('a 2/3: power 2 — it cannot be activated', pt(gt) === '2/3' && !me.activatable(gt, r), pt(gt));
+  me.addCounter(gt, '+1/+1', 1); me.dirty();
+  check('power 3: still not', !me.activatable(gt, r), pt(gt));
+  me.addCounter(gt, '+1/+1', 1); me.dirty();
+  const info = me.activatable(gt, r);
+  check('power 4 (two +1/+1 counters): it can be activated', !!info, pt(gt));
+  me.pilot.chooseOwnTargets = (gg, c) => c.includes(gi) ? [gi] : [];
+  me.pilot.chooseEnemyTargets = (gg, c, n, why, legal) => ((legal ? legal() : c).includes(gi) ? [gi] : []);
+  if (info) { me.activate(gt, r, info); resolveAll(t, me); }
+  check('"{T}: Target creature gets +4/+4 until end of turn": Hill Giant 7/7, the Trainee tapped', pt(gi) === '7/7' && gt.tapped, { gi: pt(gi), tapped: gt.tapped });
+  check('nothing flagged', !skipsOf(me, 'Greenhilt Trainee').length, skipsOf(me, 'Greenhilt Trainee'));
+}
+console.log('An "Activate only if …" condition the engine cannot read: the ability cannot be activated, and the card is flagged');
+{
+  const { t, g, put } = pod([['Greenhilt Trainee'], ['Craw Wurm']]);
+  const me = g[0];
+  const gt = put(me, 'Greenhilt Trainee');
+  const a = { text: '{T}: Draw a card. Activate only if the moon is full.' };
+  check('Game#activationCondition: false (not allowed through), and a gap is recorded for the card', me.activationCondition(gt, a) === false && skipsOf(me, 'Greenhilt Trainee').some(x => /activation condition not read/.test(x)), skipsOf(me, 'Greenhilt Trainee'));
+  check('no condition at all: true', me.activationCondition(gt, { text: '{T}: Draw a card.' }) === true);
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
