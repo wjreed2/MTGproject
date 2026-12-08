@@ -2238,6 +2238,8 @@ function makePilot(options) {
       }
       return best || cands.slice(0, 1);
     },
+    /** Craft: the default set (graveyard cards first, then tokens, then the cheapest permanents; the minimum number). */
+    chooseCraft(g, obj, spec, cands, dflt) { return dflt; },
     chooseKeep(g, cs) {
       const mortal = cs.filter(o => !g.hasKw(o, 'indestructible'));
       const pool = mortal.length ? mortal : cs;
