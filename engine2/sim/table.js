@@ -544,7 +544,8 @@ class Table {
     if ((attacker.mods || []).some(m => m.noBlockColor && (blocker.def.colors || []).includes(m.noBlockColor))) return false;   // Skrelv: "can't be blocked by creatures of that color"
     if (ag.ringBearer === attacker && ag.ringLevel >= 1 && dg.chars(blocker).power > ag.chars(attacker).power) return false;   // the Ring, level 1
     if (/can'?t block\b/i.test(blocker.def.text || '') && !/can'?t block (creatures|more)/i.test(blocker.def.text || '')) return false;
-    if (/can'?t be blocked\.?(\n|$)/i.test(attacker.def.text || '')) return false;
+    if (!attacker.def.levelUp && /can'?t be blocked\.?(\n|$)/i.test(attacker.def.text || '')) return false;   // a leveler's is a level-gated keyword (k7e.js)
+    if (a.has('blocked_only_by_black') && !(blocker.def.colors || []).includes('B')) return false;           // "can't be blocked except by black creatures" (Zulaport Enforcer)
     // "This creature can't be blocked by creatures with power N or less" (Elegant Edgecrafters, Rust-Shield Rampager): printed on the attacker.
     { const m = !attacker.neutered && /\bthis creature can'?t be blocked by creatures with power (\d+) or less\b/i.exec(attacker.def.faceText || attacker.def.text || ''); if (m && dg.chars(blocker).power <= +m[1]) return false; }
     if (a.has('flying') && !b.has('flying') && !b.has('reach')) return false;
