@@ -677,6 +677,11 @@ function makeHumanPilot(D) {
       if (!max) return 0;
       return D.askNumber({ what: 'mana_amount', card: src, text: `${src ? src.def.name + ': p' : 'P'}ay how much {${color}}? (up to ${max}; 0 for none)`, min: 0, max, dflt: max });
     },
+    /** "You may pay {X}. When you do, …" (Rose Room Treasurer): how much X. */
+    choosePayX(g, src, max, why) {
+      if (!max) return 0;
+      return D.askNumber({ what: 'pay_x', card: src, text: `${src ? src.def.name + ': y' : 'Y'}ou may pay {X} (up to ${max}; 0 for none). If you do, ${why || 'it happens'} (X = what you pay).`, min: 0, max, dflt: ai.choosePayX ? ai.choosePayX(g, src, max, why) : 0 });
+    },
     /** Restless Vinestalk: up to n creatures that have base power and toughness p/t this turn. */
     chooseBasePT(g, cands, n, pt, src, mine) {
       if (!cands.length) return [];

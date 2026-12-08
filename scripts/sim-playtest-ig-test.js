@@ -1,0 +1,376 @@
+#!/usr/bin/env node
+'use strict';
+// engine2/sim (IG): the owner's Ingris Stingerquill deck, card by card. Each card that was "unproven" in the strict deck
+// check is played here sentence by sentence through the kernel at a small table, asserting what its Oracle text says (no
+// DB; `npm test`). Rows + CardIRs: scripts/fixtures/playtest-cards-ig.json (then playtest-cards.json for the rest).
+
+const sim = require('../engine2/sim');
+const { Table } = require('../engine2/sim/table');
+const F = require('../engine2/sim/filter');
+const fx = require('./fixtures/playtest-cards-ig.json').cards.concat(require('./fixtures/playtest-cards.json').cards, require('./fixtures/playtest-cards-jy.json').cards, require('./fixtures/playtest-cards-h1.json').cards);
+const skipsOf = (g, n) => [...((g.skips && g.skips.get(n)) || [])];
+
+let passed = 0, failed = 0;
+function check(label, cond, detail) {
+  if (cond) { passed++; console.log(`  ✓ ${label}`); }
+  else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? ` — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); }
+}
+const row = name => { const c = fx.find(x => x.name === name || x.name.split(' // ')[0] === name); if (!c) throw new Error('no fixture row: ' + name); return c; };
+const deckOf = names => ({ name: 'T', commander: 'Grizzly Bears', cards: [...new Set(['Grizzly Bears', ...names])].map(n => { const m = / x(\d+)$/.exec(n); return Object.assign({}, row(m ? n.slice(0, m.index) : n), { qty: m ? +m[1] : 1 }); }).concat(['Forest', 'Plains', 'Island', 'Swamp', 'Mountain'].map(n => Object.assign({}, row(n), { qty: 12 }))) });
+function pod(lists, o) {
+  const seats = lists.map((names, i) => ({ deck: sim.loadDeck(deckOf(names)), name: 'P' + (i + 1), pilot: Object.assign(sim.makePilot({ interaction: 'fire' }), (o && o.pilot) || {}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = t.games[0];
+  const put = (g, name, zone, mo) => { const ob = ['library', 'hand', 'command', 'graveyard'].map(z => g.you[z].find(x => x.def.name === name || x.def.name.split(' // ')[0] === name)).find(Boolean); if (!ob) throw new Error('not in deck: ' + name); g.move(ob, zone || 'battlefield', mo); ob.sick = false; g.flush(); return ob; };
+  return { t, g: t.games, put };
+}
+const lands = (g, put, name, n) => { const out = []; for (let i = 0; i < n; i++) out.push(put(g, name)); return out; };
+const tokens = (g, n) => g.bf.filter(o => o.isToken && (!n || o.def.name === n));
+const logOf = g => g.log.map(l => l.text || String(l));
+const pt = o => { const c = (o.home).chars(o); return c.power + '/' + c.toughness; };
+const ctr = (o, k) => ((o.counters || {})[k || '+1/+1'] || 0);
+function attackWith(t, ag, pairs, blocks) {
+  const pOf = h => ag.opps.find(p => p.game === h);
+  for (const x of t.games) x.pilot.chooseBlocks = () => (x !== ag && blocks ? blocks : new Map());
+  let once = true;
+  ag.pilot.chooseAttackers = h => { if (!once) return []; once = false; h.attackPlan = new Map(pairs.map(([a, d]) => [a, pOf(d)])); return pairs.map(x => x[0]); };
+  ag.pilot.chooseDefender = (h, a) => h.attackPlan && h.attackPlan.get(a);
+  t.active = ag; ag.extraCombats = 0; ag.phase = 'combat';
+  ag.combatPhase(0);
+  ag.flush(); t.settle(); ag.flush();
+  ag.phase = 'main2';
+}
+/** Cast `name` from hand; `aim` = what its own-target / any-target / Aura choice falls on. Returns { o, info, cands }. */
+function cast(t, g, put, name, aim, o2) {
+  const seen = { own: null, any: null, copy: null };
+  const one = c => (aim && c.includes(aim) ? [aim] : []);
+  g.pilot.chooseOwnTargets = (gg, c) => { seen.own = c.slice(); return one(c); };
+  g.pilot.chooseEnemyTargets = (gg, c, n, why, legal) => { const l = legal ? legal() : c; seen.any = l.slice(); return one(l); };
+  g.pilot.chooseCreatures = (gg, c) => { seen.copy = c.slice(); return one(c); };
+  g.pilot.chooseAuraHost = () => aim || null;
+  const o = put(g, name, 'hand');
+  const was = t.active; if (!(o2 && o2.keepActive)) t.active = g;
+  const info = g.castable(o, 'hand'), lib = g.you.library.length;
+  if (info) { g.cast(o, info); g.flush(); if (t.run) t.run(); for (const x of t.games) x.flush(); }
+  t.active = was;
+  return { o, info, seen, drew: lib - g.you.library.length };
+}
+const names = l => (l || []).map(o => o.def.name).sort();
+console.log('module: IG (Ingris deck)');
+const pushes = t => { const seen = []; const p0 = t.push.bind(t); t.push = it => { seen.push(it); return p0(it); }; return seen; };
+const resolveAll = (t, g) => { for (const x of t.games) x.flush(); t.settle(); t.run(); for (const x of t.games) x.flush(); };
+const toTop = (g, name) => { const o = g.you.library.find(x => x.def.name === name); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); return o; };
+
+// ───────────────────────────── Aclazotz, Deepest Betrayal // Temple of the Dead ─────────────────────────────
+console.log('Aclazotz, Deepest Betrayal // Temple of the Dead');
+{
+  const { t, g, put } = pod([['Aclazotz, Deepest Betrayal', 'Hill Giant'], ['Craw Wurm', 'Forest x3'], ['Hill Giant']]);
+  const me = g[0], op = g[1], op2 = g[2];
+  lands(me, put, 'Swamp', 6);
+  const a = put(me, 'Aclazotz, Deepest Betrayal');
+  check('"Flying, lifelink": a 4/4 with both', pt(a) === '4/4' && me.hasKw(a, 'flying') && me.hasKw(a, 'lifelink'), pt(a));
+  for (const x of [op, op2]) for (const o of x.you.hand.slice()) x.move(o, 'library');
+  const forest = put(op, 'Forest', 'hand');
+  const h0 = me.you.hand.length, l0 = me.you.life;
+  attackWith(t, me, [[a, op]]);
+  check('"Whenever Aclazotz attacks, each opponent discards a card": the opponent with a card discards it', forest.zone === 'graveyard' && op.you.hand.length === 0, forest.zone);
+  check('"For each opponent who can\'t, you draw a card": the opponent with an empty hand could not — one card drawn', me.you.hand.length - h0 === 1, me.you.hand.length - h0);
+  check('"Whenever an opponent discards a land card, create a 1/1 black Bat creature token with flying"', tokens(me, 'Bat').length === 1 && pt(tokens(me, 'Bat')[0]) === '1/1' && me.hasKw(tokens(me, 'Bat')[0], 'flying') && (tokens(me, 'Bat')[0].def.colors || []).join() === 'B', tokens(me).map(o => o.def.name));
+  check('lifelink: its 4 combat damage gains 4 life', me.you.life === l0 + 4 && op.you.life === 36, [me.you.life, op.you.life]);
+  // a nonland discard makes no Bat
+  const wurm = put(op, 'Craw Wurm', 'hand'); a.tapped = false;
+  attackWith(t, me, [[a, op2]]);
+  check('…a nonland card discarded (Craw Wurm): no Bat', wurm.zone === 'graveyard' && tokens(me, 'Bat').length === 1, tokens(me, 'Bat').length);
+  me.destroy(a); resolveAll(t, me);
+  check('"When Aclazotz dies, return it to the battlefield tapped and transformed": Temple of the Dead, tapped, a land, not a creature', a.zone === 'battlefield' && !!a.frontDef && a.def.name === 'Temple of the Dead' && a.tapped && !me.isCreature(a) && me.isLandObj(a), { z: a.zone, n: a.def.name, t: a.tapped });
+  a.tapped = false;
+  const mana = a.def.manaAbilities.length;
+  check('Temple of the Dead: "{T}: Add {B}"', mana === 1 && /Add \{B\}/.test(a.def.manaAbilities[0].a.text), mana);
+  const tr = a.def.activated.find(r => /Transform/.test(r.a.text));
+  for (const x of g) while (x.you.hand.length < 2) x.move(x.you.library[0], 'hand');
+  t.active = me; me.phase = 'main1';
+  check('"Activate only if a player has one or fewer cards in hand": every hand has two — it cannot be activated', !me.activatable(a, tr), g.map(x => x.you.hand.length));
+  op2.move(op2.you.hand[0], 'library');
+  me.phase = 'main1'; t.active = op;
+  check('"…and only as a sorcery": not on an opponent\'s turn', !me.activatable(a, tr));
+  t.active = me;
+  const info = me.activatable(a, tr);
+  check('an opponent has one card: it can be activated in your main phase', !!info);
+  if (info) { me.activate(a, tr, info); resolveAll(t, me); }
+  check('"{2}{B}, {T}: Transform this land": Aclazotz again (a 4/4 creature)', !a.frontDef && me.isCreature(a) && pt(a) === '4/4', a.def.name);
+  check('nothing flagged', !skipsOf(me, a.def.name).length, skipsOf(me, a.def.name));
+}
+
+// ───────────────────────────── Blackbloom Rogue // Blackbloom Bog ─────────────────────────────
+console.log('Blackbloom Rogue // Blackbloom Bog');
+{
+  const { t, g, put } = pod([['Blackbloom Rogue', 'Hill Giant'], ['Craw Wurm'], ['Hill Giant']]);
+  const me = g[0], op = g[1], op2 = g[2];
+  const r = put(me, 'Blackbloom Rogue');
+  check('"Menace": a 2/2 with menace', pt(r) === '2/2' && me.hasKw(r, 'menace'), pt(r));
+  for (let i = 0; i < 9; i++) me.move(me.you.library[0], 'graveyard');
+  for (let i = 0; i < 7; i++) op.move(op.you.library[0], 'graveyard');
+  for (let i = 0; i < 7; i++) op2.move(op2.you.library[0], 'graveyard');
+  me.dirty();
+  check('"+3/+0 as long as an opponent has eight or more cards in their graveyard": your own nine and two opponents with seven each — still 2/2', pt(r) === '2/2', pt(r));
+  op2.move(op2.you.library[0], 'graveyard'); me.dirty();
+  check('one opponent reaches eight: 5/2', pt(r) === '5/2', pt(r));
+  op2.move(op2.you.graveyard[0], 'library'); me.dirty();
+  check('back to seven: 2/2 again', pt(r) === '2/2', pt(r));
+  const { g: g2, put: put2 } = pod([['Blackbloom Rogue'], ['Craw Wurm']]);
+  const bog = put2(g2[0], 'Blackbloom Rogue', 'hand'); const info = g2[0].castable(bog, 'back');
+  check('Blackbloom Bog (the back face) can be played as a land', !!info || !!(g2[0].playLand && bog.def.backDef && bog.def.backDef.isLand), !!info);
+  const bd = bog.def.backDef; g2[0].phase = 'main1'; g2[0].playLand(bog, { back: true });
+  check('played as Blackbloom Bog: it enters tapped', bog.zone === 'battlefield' && bog.def.name === 'Blackbloom Bog' && bog.tapped === true, { z: bog.zone, t: bog.tapped });
+  check('Blackbloom Bog: "This land enters tapped. {T}: Add {B}." (the back face\'s printed text and mana ability)', !!bd && /this land enters tapped/i.test((bd.faceText || '') + (bd.text || '')) && bd.manaAbilities.length === 1, bd && bd.faceText);
+}
+
+// ───────────────────────────── Bloodline Recollector // Ancestral Craving ─────────────────────────────
+console.log('Bloodline Recollector // Ancestral Craving — prepared');
+{
+  const { t, g, put } = pod([['Bloodline Recollector', 'Memnite x4', 'Hill Giant'], ['Craw Wurm', 'Memnite x3']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Swamp', 4);
+  const br = put(me, 'Bloodline Recollector');
+  const ms = me.you.library.filter(o => o.def.name === 'Memnite'), om = op.you.library.filter(o => o.def.name === 'Memnite');
+  for (const m of ms.slice(0, 2)) { me.move(m, 'battlefield'); me.move(m, 'graveyard'); }
+  t.active = me; me.emit('end_step'); resolveAll(t, me);
+  check('two creatures died this turn: not prepared at the end step', !br.prepared);
+  op.move(om[0], 'battlefield'); op.move(om[0], 'graveyard'); op.flush();
+  t.active = op; op.emit('end_step'); resolveAll(t, me);
+  check('"At the beginning of each end step" (an opponent\'s too), "if three or more creatures died this turn" (any player\'s): it becomes prepared', !!br.prepared, logOf(me).slice(-2));
+  const seen = pushes(t), l0 = me.you.life, lib = me.you.library.length;
+  let casts = 0; const em = me.emit.bind(me); me.emit = (ev, p) => { if (ev === 'cast_spell') casts++; return em(ev, p); };
+  me.pilot.chooseTargetPlayer = () => ({ opp: me.opps[0] });
+  const ol = op.you.life, oh = op.you.hand.length, olib = op.you.library.length;
+  t.active = me; me.phase = 'main1';
+  me.castPrepared(br, me.planPay(br.def.prepDef.cost)); resolveAll(t, me);
+  check('"you may cast a copy of its spell": Ancestral Craving is CAST (a spell on the stack, "whenever you cast" sees it)', casts === 1 && seen.some(it => it.kind === 'spell' && it.obj && it.obj.def.name === 'Ancestral Craving'), { casts, kinds: seen.map(i => i.kind) });
+  check('"Target player draws three cards and loses 3 life": the one target player (the opponent) does both', op.you.library.length === olib - 3 && op.you.hand.length === oh + 3 && op.you.life === ol - 3 && me.you.life === l0 && me.you.library.length === lib, { ol: ol - op.you.life, od: olib - op.you.library.length, me: me.you.life });
+  check('"Doing so unprepares it"; the copy ceases to exist (not in the graveyard)', !br.prepared && !me.you.graveyard.some(o => o.def.name === 'Ancestral Craving'), br.prepared);
+  me.pilot.chooseTargetPlayer = () => ({ self: true });
+  br.prepared = true; const ml = me.you.life, mh = me.you.hand.length;
+  me.castPrepared(br, me.planPay(br.def.prepDef.cost)); resolveAll(t, me);
+  check('aimed at yourself: you draw three and lose 3', me.you.hand.length === mh + 3 && me.you.life === ml - 3, [me.you.hand.length - mh, ml - me.you.life]);
+  check('nothing flagged', !skipsOf(me, br.def.name).length, skipsOf(me, br.def.name));
+}
+
+// ───────────────────────────── Curse of Opulence ─────────────────────────────
+console.log('Curse of Opulence');
+{
+  const { t, g, put } = pod([['Curse of Opulence', 'Hill Giant'], ['Craw Wurm', 'Memnite'], ['Hill Giant']]);
+  const me = g[0], op = g[1], op2 = g[2];
+  lands(me, put, 'Mountain', 2);
+  me.pilot.choosePlayerForAura = () => op2;
+  const r = cast(t, me, put, 'Curse of Opulence');
+  check('"Enchant player": {R}, it enchants the chosen player', !!r.info && r.info.cost.mv === 1 && r.o.enchantsPlayer === op2, r.o.zone);
+  const gold = h => tokens(h, 'Gold').length;
+  const wurm = put(op, 'Craw Wurm'), mem = put(op, 'Memnite');
+  attackWith(t, op, [[wurm, op2]]);
+  check('"Whenever enchanted player is attacked, create a Gold token": the Curse\'s controller gets one', gold(me) === 1, gold(me));
+  check('"Each opponent attacking that player does the same": the attacking opponent gets one too; the attacked player none', gold(op) === 1 && gold(op2) === 0, [gold(op), gold(op2)]);
+  attackWith(t, op, [[mem, me]]);
+  check('another player attacked (you): nothing', gold(me) === 1 && gold(op) === 1, [gold(me), gold(op)]);
+  const gh = put(me, 'Hill Giant'); attackWith(t, me, [[gh, op2]]);
+  check('you attack the enchanted player: one Gold for you, none for the opponent who did not attack', gold(me) === 2 && gold(op) === 1, [gold(me), gold(op)]);
+  const gt = tokens(me, 'Gold')[0];
+  check('a Gold token: an artifact with "Sacrifice this token: Add one mana of any color."', [...gt.def.types].join() === 'artifact' && /sacrifice this token: add one mana of any colou?r/i.test(gt.def.text || ''), gt.def.text);
+  check('nothing flagged', !skipsOf(me, 'Curse of Opulence').length && !skipsOf(op, 'Curse of Opulence').length);
+}
+
+// ───────────────────────────── Darkstar Augur ─────────────────────────────
+console.log('Darkstar Augur');
+{
+  const { t, g, put } = pod([['Darkstar Augur x2', 'Hill Giant', 'Craw Wurm'], ['Memnite']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Swamp', 6);
+  const a = put(me, 'Darkstar Augur');
+  check('"Flying": a 2/3 flier', pt(a) === '2/3' && me.hasKw(a, 'flying'), pt(a));
+  const wurm = toTop(me, 'Craw Wurm'), l0 = me.you.life;
+  t.active = me; me.emit('upkeep'); resolveAll(t, me);
+  check('"At the beginning of your upkeep, reveal the top card of your library and put that card into your hand"', wurm.zone === 'hand', wurm.zone);
+  check('"You lose life equal to its mana value": Craw Wurm, 6', me.you.life === l0 - 6, l0 - me.you.life);
+  const sw = toTop(me, 'Swamp'), l1 = me.you.life;
+  me.emit('upkeep'); resolveAll(t, me);
+  check('a land on top: into your hand, no life lost (mana value 0)', sw.zone === 'hand' && me.you.life === l1, me.you.life - l1);
+  const l2 = me.you.life, lib = me.you.library.length;
+  t.active = op; op.emit('upkeep'); resolveAll(t, me);
+  check('not on an opponent\'s upkeep', me.you.life === l2 && me.you.library.length === lib);
+  // Offspring {B}: an additional {B}; a 1/1 token copy when it enters
+  t.active = me; me.phase = 'main1';
+  me.pilot.wantsOptional = () => 1;
+  const r = cast(t, me, put, 'Darkstar Augur');
+  const tok = tokens(me, 'Darkstar Augur');
+  check('"Offspring {B}": paid ({2}{B}{B} in all), a 1/1 token copy of it enters', !!r.info && tok.length === 1 && pt(tok[0]) === '1/1' && me.hasKw(tok[0], 'flying'), { n: tok.length, pt: tok[0] && pt(tok[0]), mv: r.info && r.info.cost.mv });
+  check('nothing flagged', !skipsOf(me, 'Darkstar Augur').length, skipsOf(me, 'Darkstar Augur'));
+}
+
+// ───────────────────────────── Full Throttle ─────────────────────────────
+console.log('Full Throttle');
+{
+  const { t, g, put } = pod([['Full Throttle', 'Hill Giant', 'Memnite'], ['Craw Wurm']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Mountain', 6);
+  const gi = put(me, 'Hill Giant'), mm = put(me, 'Memnite');
+  mm.tapped = true;
+  const r = cast(t, me, put, 'Full Throttle');
+  check('"After this main phase, there are two additional combat phases": cast in the first main phase, two more combats', !!r.info && me.extraCombats === 2, me.extraCombats);
+  const seen = pushes(t);
+  attackWith(t, me, [[gi, op]]);
+  check('first combat: Hill Giant attacks (tapped after)', op.you.life === 37 && gi.tapped, op.you.life);
+  attackWith(t, me, [[gi, op]]);
+  check('"At the beginning of each combat this turn, untap all creatures that attacked this turn": a trigger on the stack; Hill Giant untaps and attacks again', op.you.life === 34 && logOf(me).filter(l => /Full Throttle triggers \(delayed\)/.test(l)).length === 2, { life: op.you.life, labels: seen.map(i => i.label) });
+  check('a creature that did not attack (tapped Memnite) stays tapped', mm.tapped === true);
+  check('nothing flagged', !skipsOf(me, 'Full Throttle').length, skipsOf(me, 'Full Throttle'));
+}
+{
+  // cast in the second main phase: the two combats come after it (the whole turn played by the engine)
+  const { t, g, put } = pod([['Full Throttle', 'Hill Giant'], ['Craw Wurm']]);
+  const me = g[0];
+  lands(me, put, 'Mountain', 6);
+  me.phase = 'main2'; t.active = me;
+  const r = cast(t, me, put, 'Full Throttle');
+  check('cast in the second main phase: two additional combat phases after it', !!r.info && me.extraPost === 2, me.extraPost);
+}
+
+// ───────────────────────────── Ninja Teen ─────────────────────────────
+console.log('Ninja Teen — a Class');
+{
+  const { t, g, put } = pod([['Ninja Teen', 'Hill Giant', 'Craw Wurm', 'Memnite'], ['Hill Giant']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Swamp', 12);
+  const nt = put(me, 'Ninja Teen'), gi = put(me, 'Hill Giant');
+  const L2 = nt.def.activated.find(r => r.levelUp === 2), L3 = nt.def.activated.find(r => r.levelUp === 3);
+  t.active = me; me.phase = 'main1';
+  check('level 1: creatures get nothing; Level 3 cannot be gained before level 2', (nt.level || 1) === 1 && pt(gi) === '3/3' && !me.hasKw(gi, 'menace') && !me.activatable(nt, L3), pt(gi));
+  const l0 = op.you.life;
+  me.destroy(put(me, 'Memnite')); resolveAll(t, me);
+  check('"Whenever a creature you control leaves the battlefield, each opponent loses 1 life"', op.you.life === l0 - 1, l0 - op.you.life);
+  me.move(gi, 'hand'); resolveAll(t, me);
+  check('…bounced to hand counts too (leaves the battlefield)', op.you.life === l0 - 2, l0 - op.you.life);
+  const gi2 = put(me, 'Hill Giant');
+  t.active = op;
+  check('"{1}{B}: Level 2" only as a sorcery (not on an opponent\'s turn)', !me.activatable(nt, L2));
+  t.active = me;
+  const seen = pushes(t);
+  me.activate(nt, L2, me.activatable(nt, L2)); resolveAll(t, me);
+  check('"{1}{B}: Level 2": an activated ability that uses the stack (716.2a), level 2 on resolution', nt.level === 2 && seen.some(it => it.kind === 'ability' && it.src === nt), { lvl: nt.level, items: seen.map(i => i.kind + ':' + (i.label || '')) });
+  check('"Creatures you control get +1/+0 and have menace" at level 2', pt(gi2) === '4/3' && me.hasKw(gi2, 'menace') && !op.hasKw(op.bf.find(o => o.def.name === 'Hill Giant') || put(op, 'Hill Giant'), 'menace'), pt(gi2));
+  check('level 2 cannot be gained again', !me.activatable(nt, L2));
+  me.activate(nt, L3, me.activatable(nt, L3)); resolveAll(t, me);
+  check('"{B}: Level 3"', nt.level === 3);
+  const wurm = put(me, 'Craw Wurm', 'graveyard');
+  gi2.sick = false; me.phase = 'combat'; me.combat = { attackers: [gi2], blocked: new Set() }; gi2.attacking = true; me.attackPlan = new Map([[gi2, me.opps[0]]]);
+  const opt = me.ninjutsuOptions().find(o => o.obj === wurm);
+  check('"Creature cards in your graveyard have sneak {3}{B}"', !!opt && opt.sneak && opt.cost.mv === 4, opt && opt.cost);
+  let casts = 0; const em = me.emit.bind(me); me.emit = (ev, p) => { if (ev === 'cast_spell') casts++; return em(ev, p); };
+  const seen2 = pushes(t);
+  if (opt) { me.ninjutsu(wurm, gi2, opt); resolveAll(t, me); }
+  check('"You may cast creature spells from your graveyard using their sneak abilities": Craw Wurm is CAST (a spell on the stack), the unblocked Hill Giant returns to hand', casts === 1 && seen2.some(it => it.kind === 'spell' && it.obj === wurm) && gi2.zone === 'hand', { casts, kinds: seen2.map(i => i.kind), gi: gi2.zone });
+  check('…and it enters tapped and attacking', wurm.zone === 'battlefield' && wurm.tapped && wurm.attacking, { z: wurm.zone, t: wurm.tapped, a: wurm.attacking });
+  check('nothing flagged', !skipsOf(me, 'Ninja Teen').length, skipsOf(me, 'Ninja Teen'));
+}
+
+// ───────────────────────────── Ojer Axonil, Deepest Might // Temple of Power ─────────────────────────────
+console.log('Ojer Axonil, Deepest Might // Temple of Power');
+{
+  const { t, g, put } = pod([['Ojer Axonil, Deepest Might', 'Shock x4', 'Hill Giant'], ['Craw Wurm']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Mountain', 12);
+  const oj = put(me, 'Ojer Axonil, Deepest Might'), wurm = put(op, 'Craw Wurm');
+  check('"Trample": a 4/4 trampler', pt(oj) === '4/4' && me.hasKw(oj, 'trample'), pt(oj));
+  me.pilot.chooseAnyTarget = () => ({ opp: me.opps[0] });
+  let l = op.you.life; cast(t, me, put, 'Shock');
+  check('"If a red source you control would deal noncombat damage less than Ojer Axonil\'s power to an opponent, it deals damage equal to his power instead": Shock deals 4', l - op.you.life === 4, l - op.you.life);
+  me.pilot.chooseAnyTarget = () => ({ obj: wurm });
+  cast(t, me, put, 'Shock');
+  check('…not to a creature: Shock deals 2 to Craw Wurm', wurm.damage === 2, wurm.damage);
+  me.destroy(oj); resolveAll(t, me);
+  check('"When Ojer Axonil dies, return it to the battlefield tapped and transformed": Temple of Power, tapped', oj.zone === 'battlefield' && oj.def.name === 'Temple of Power' && oj.tapped && !me.isCreature(oj), { n: oj.def.name, t: oj.tapped });
+  check('Temple of Power: "{T}: Add {R}"', oj.def.manaAbilities.length === 1 && /Add \{R\}/.test(oj.def.manaAbilities[0].a.text));
+}
+{
+  const { t, g, put } = pod([['Ojer Axonil, Deepest Might', 'Shock x4', 'Darkstar Augur'], ['Craw Wurm']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Mountain', 12);
+  const oj = put(me, 'Ojer Axonil, Deepest Might'); me.destroy(oj); resolveAll(t, me);
+  oj.tapped = false; t.active = me; me.phase = 'main1';
+  const tr = oj.def.activated.find(r => /Transform/.test(r.a.text));
+  me.pilot.chooseAnyTarget = () => ({ opp: me.opps[0] });
+  check('"Activate only if red sources you controlled dealt 4 or more noncombat damage this turn": none yet — no', !me.activatable(oj, tr));
+  cast(t, me, put, 'Shock');
+  check('one Shock (2): still no', !me.activatable(oj, tr), me.redNc);
+  cast(t, me, put, 'Shock');
+  check('two Shocks (4): it can be activated', !!me.activatable(oj, tr), me.redNc);
+  t.active = op;
+  check('"…and only as a sorcery": not on an opponent\'s turn', !me.activatable(oj, tr));
+  t.active = me;
+  me.activate(oj, tr, me.activatable(oj, tr)); resolveAll(t, me);
+  check('"{2}{R}, {T}: Transform this land": Ojer Axonil again', !oj.frontDef && me.isCreature(oj) && pt(oj) === '4/4', oj.def.name);
+  check('nothing flagged', !skipsOf(me, oj.def.name).length, skipsOf(me, oj.def.name));
+}
+
+// ───────────────────────────── Postmortem Professor ─────────────────────────────
+console.log('Postmortem Professor');
+{
+  const { t, g, put } = pod([['Postmortem Professor', 'Lightning Bolt', 'Hill Giant', 'Divination'], ['Memnite']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Swamp', 4);
+  const p = put(me, 'Postmortem Professor');
+  const mem = put(op, 'Memnite');
+  const hg = put(me, 'Hill Giant', 'hand'); me.move(hg, 'battlefield'); hg.sick = false;
+  check('"This creature can\'t block" (a Hill Giant beside it can)', !t.canBlock(me, p, op, mem) && !!t.canBlock(me, hg, op, mem));
+  me.move(hg, 'graveyard');
+  const ol = op.you.life, ml = me.you.life;
+  attackWith(t, op, [[mem, me]]);
+  check('…it does not block an attacking Memnite (you take 1)', me.you.life === ml - 1, ml - me.you.life);
+  const ml2 = me.you.life;
+  attackWith(t, me, [[p, op]]);
+  check('"Whenever this creature attacks, each opponent loses 1 life and you gain 1 life" (plus its 2 combat damage)', op.you.life === ol - 3 && me.you.life === ml2 + 1, [ol - op.you.life, me.you.life - ml2]);
+  me.move(p, 'graveyard'); put(me, 'Hill Giant', 'graveyard');
+  const rec = p.def.gyAbilities[0];
+  check('the ability works from the graveyard only (not a battlefield ability)', !!rec && !p.def.activated.some(r => /Return this card/.test(r.a.text || '')));
+  check('no instant or sorcery card in the graveyard (only a creature card): it cannot be activated', !me.graveyardActivatable(p, rec));
+  const bolt = put(me, 'Lightning Bolt', 'graveyard'), div = put(me, 'Divination', 'graveyard');
+  let offered = null; me.pilot.chooseExileFromGraveyard = (gg, c, n) => { offered = names(c); return [div]; };
+  const info = me.graveyardActivatable(p, rec);
+  check('with an instant and a sorcery there: it can be activated', !!info);
+  me.activateFromGraveyard(p, rec, info); resolveAll(t, me);
+  check('"Exile an instant or sorcery card from your graveyard" (the cost): the chosen one (Divination) is exiled; the Bolt stays', div.zone === 'exile' && bolt.zone === 'graveyard' && offered.join() === ['Divination', 'Lightning Bolt'].join(), { offered, div: div.zone, bolt: bolt.zone });
+  check('"Return this card from your graveyard to the battlefield"', p.zone === 'battlefield', p.zone);
+  check('nothing flagged', !skipsOf(me, 'Postmortem Professor').length, skipsOf(me, 'Postmortem Professor'));
+}
+
+// ───────────────────────────── Rose Room Treasurer ─────────────────────────────
+console.log('Rose Room Treasurer');
+{
+  const { t, g, put } = pod([['Rose Room Treasurer', 'Memnite x5'], ['Craw Wurm']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Mountain', 3);
+  const rr = put(me, 'Rose Room Treasurer'), wurm = put(op, 'Craw Wurm');
+  const ms = me.you.library.filter(o => o.def.name === 'Memnite');
+  const enter = m => { me.move(m, 'battlefield'); resolveAll(t, me); };
+  enter(ms[0]);
+  check('"Whenever another creature you control enters, create a Treasure token if this is the first … time"', tokens(me, 'Treasure').length === 1, tokens(me, 'Treasure').length);
+  enter(ms[1]);
+  check('"…or second time this ability has resolved this turn": a second Treasure', tokens(me, 'Treasure').length === 2);
+  let asked = null; me.pilot.choosePayX = (gg, src, max) => { asked = max; return 4; };
+  me.pilot.chooseAnyTarget = () => ({ obj: wurm });
+  const seen = pushes(t);
+  enter(ms[2]);
+  check('"Otherwise, you may pay {X}": the third time, no Treasure; X offered up to all you can pay (3 lands + 2 Treasures = 5)', tokens(me, 'Treasure').length <= 2 && asked === 5, { asked, tr: tokens(me, 'Treasure').length });
+  check('"When you do, this creature deals X damage to any target": a reflexive trigger on the stack; 4 damage kills Craw Wurm (6/4)', wurm.zone === 'graveyard' && logOf(me).some(l => /Rose Room Treasurer triggers \(delayed\)/.test(l)), { z: wurm.zone, labels: seen.map(i => i.label) });
+  me.pilot.choosePayX = () => 0; const l = op.you.life;
+  enter(ms[3]);
+  check('declined (X = 0): nothing happens', op.you.life === l && tokens(me, 'Treasure').length <= 2);
+  me.turnKey = 'y2'; for (const o of me.bf) o.tapped = false; me.dirty();
+  const n0 = tokens(me, 'Treasure').length;
+  enter(ms[4]);
+  check('a new turn: Treasure again', tokens(me, 'Treasure').length === n0 + 1, tokens(me, 'Treasure').length - n0);
+  const n1 = tokens(me, 'Treasure').length; op.move(op.you.library[0], 'hand'); const om = put(op, 'Craw Wurm', 'graveyard'); op.move(om, 'battlefield'); resolveAll(t, me);
+  check('an opponent\'s creature entering: no trigger', tokens(me, 'Treasure').length === n1, tokens(me, 'Treasure').length - n1);
+  check('nothing flagged', !skipsOf(me, 'Rose Room Treasurer').length, skipsOf(me, 'Rose Room Treasurer'));
+}
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

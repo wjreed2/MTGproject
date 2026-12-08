@@ -3054,6 +3054,44 @@ for (const two of [true, false]) {
   check('…casting Divination asks "discard a card?"; yes: Memnite is discarded and a card drawn', !!mayQ && at(T, 0, 'Memnite') === 'graveyard', { q: !!mayQ, mem: at(T, 0, 'Memnite') });
 }
 
+// (IG cards, the owner's Ingris deck: where the person chooses or pays — Rose Room Treasurer's {X} and its target,
+// Postmortem Professor's graveyard ability and the card its cost exiles, a Class level-up; AI side and every sentence in
+// scripts/sim-playtest-ig-test.js)
+for (const f of ['ig', 'jy']) for (const c of require('./fixtures/playtest-cards-' + f + '.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+for (const x of [2, 0]) {
+  // Rose Room Treasurer: two Treasures, then the third time "you may pay {X}" — the person says how much; "when you do" its
+  // target is theirs to choose (an opponent's Memnite offered).
+  let TT = null; const asks = [];
+  scenario(deckOf(['Rose Room Treasurer', 'Memnite', 'Memnite', 'Memnite'], 'Mountain'), deckOf(['Memnite'], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain', 'Rose Room Treasurer'], hand: ['Memnite', 'Memnite', 'Memnite'] }, 1: { battlefield: ['Memnite'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || (A.c || 0) >= 3) return null; A.c = (A.c || 0) + 1; return { type: 'cast', card: { name: 'Memnite' } }; },
+      ask(p) { asks.push(p); if (p.kind === 'number' && p.what === 'pay_x') return { value: x }; if (p.kind === 'choose' && /Rose Room/.test(p.text || '') ) { const o = (p.options || []).find(y => y.name === 'Memnite' && y.seat === 1) || (p.options || []).find(y => y.name === 'Memnite' && !/your/i.test(y.label || '')); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const q = asks.find(p => p.kind === 'number' && p.what === 'pay_x');
+  const treas = TT.games[0].bf.filter(o => o.def.name === 'Treasure').length;
+  if (x) check('Rose Room Treasurer: the first two creatures entering make Treasures; the third time the person is asked how much {X} to pay (up to all their mana: 3 lands + 2 Treasures = 5), and pays 2', !!q && q.max === 5 && q.min === 0, { q: q && { min: q.min, max: q.max }, treas });
+  if (x) check('…"when you do" (a trigger): they choose the target — the opponent\'s Memnite takes 2 and dies', at(TT, 1, 'Memnite') === 'graveyard', { m: at(TT, 1, 'Memnite'), asks: asks.map(p => p.kind + ':' + (p.what || '')) });
+  else check('Rose Room Treasurer: paying 0 — nothing happens (the opponent\'s Memnite lives), two Treasures made', !!q && at(TT, 1, 'Memnite') === 'battlefield' && treas === 2, { m: at(TT, 1, 'Memnite'), treas });
+}
+{
+  // Postmortem Professor: activated from the graveyard; the person picks which instant or sorcery card the cost exiles.
+  let TT = null; const asks = []; let offered = null;
+  scenario(deckOf(['Postmortem Professor', 'Lightning Bolt', 'Divination', 'Hill Giant'], 'Swamp'), deckOf(['Memnite'], 'Island'),
+    { 0: { battlefield: ['Swamp', 'Swamp'], graveyard: ['Postmortem Professor', 'Lightning Bolt', 'Divination', 'Hill Giant'] }, 1: {}, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; offered = ctx.legal.find(a => /Postmortem Professor \(from graveyard\)/.test(a.label)); return offered ? { type: 'activate', id: offered.id } : null; },
+      ask(p) { asks.push(p); if (p.kind === 'choose' && p.what === 'exile_graveyard') { const o = p.options.find(y => y.name === 'Lightning Bolt'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const q = asks.find(p => p.kind === 'choose' && p.what === 'exile_graveyard');
+  check('Postmortem Professor: offered from the graveyard; the person is asked which instant or sorcery card to exile (Bolt and Divination, not Hill Giant)', !!offered && !!q && q.options.map(o => o.name).sort().join() === 'Divination,Lightning Bolt', { offered: !!offered, opts: q && q.options.map(o => o.name) });
+  check('…the Bolt they picked is exiled, Divination stays, and the Professor returns to the battlefield', at(TT, 0, 'Lightning Bolt') === 'exile' && at(TT, 0, 'Divination') === 'graveyard' && at(TT, 0, 'Postmortem Professor') === 'battlefield', ['Lightning Bolt', 'Divination', 'Postmortem Professor'].map(n => at(TT, 0, n)));
+}
+{
+  // Ninja Teen: "{1}{B}: Level 2" offered to the person as a sorcery-speed action; it resolves (via the stack) to level 2.
+  let TT = null; let offered = null;
+  scenario(deckOf(['Ninja Teen', 'Hill Giant'], 'Swamp'), deckOf(['Memnite'], 'Island'),
+    { 0: { battlefield: ['Swamp', 'Swamp', 'Ninja Teen', 'Hill Giant'] }, 1: {}, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; offered = ctx.legal.find(a => /Ninja Teen/.test(a.label) && /Level 2/.test(a.label)); return offered ? { type: 'activate', id: offered.id } : null; } }, { maxTurns: 1 });
+  const nt = TT.games[0].bf.find(o => o.def.name === 'Ninja Teen'), gi = TT.games[0].bf.find(o => o.def.name === 'Hill Giant');
+  check('Ninja Teen: the person can gain level 2 ({1}{B}, sorcery speed); then their creatures get +1/+0 and menace', !!offered && offered.speed === 'sorcery' && nt && nt.level === 2 && TT.games[0].chars(gi).power === 4 && TT.games[0].hasKw(gi, 'menace'), { offered: !!offered, lvl: nt && nt.level });
+}
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

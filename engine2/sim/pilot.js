@@ -2215,6 +2215,8 @@ function makePilot(options) {
     },
     /** "You may pay any amount of {R}" (Leyline Tyrant): all of it — the mana is otherwise unspent at a death. */
     chooseManaAmount(g, src, color, max) { return max; },
+    /** "You may pay {X}. When you do, …" (Rose Room Treasurer): how much X (0 = decline). The AI pays all it can. */
+    choosePayX(g, src, max, why) { return max; },
     /** Restless Vinestalk: whose creature gets base P/T p/t this turn — the opponents' biggest it shrinks, else nothing. */
     chooseBasePT(g, cands, n, pt, src, mine) {
       const size = o => { const ch = (o.home || g).chars(o); return ch.power + ch.toughness; };
