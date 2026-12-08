@@ -1373,7 +1373,10 @@ const OPS = {
     // A shrink ("gets -2/-2", "-X/-X"): it is aimed at the creatures it would hurt, opponents' included.
     const minusX = !e.pump && /-X\/-X/i.test(e.text || '');
     if (minusX) { p = -Math.abs(p); t = -Math.abs(t); }
-    if (g.table && t < 0 && p <= 0) {
+    // "gets -X/-0 … where X is the number of cards in your hand" (Oboro Envoy): X on each side as the text signs it.
+    const xpt = !e.pump && !minusX && /\bgets? ([+-])X\/([+-])(X|\d+)\b/i.exec(e.text || '');
+    if (xpt) { const x = Math.abs(p); p = (xpt[1] === '-' ? -1 : 1) * x; t = (xpt[2] === '-' ? -1 : 1) * (/^x$/i.test(xpt[3]) ? x : +xpt[3]); }
+    if (g.table && (t < 0 || p < 0) && p <= 0 && t <= 0) {
       const f = (e.target && e.target.object) || {}, any = Object.assign({}, f, { controller: null, all: null });
       const hit = o => (o.home || g).isCreature(o) && F.matches(g, any, o, ctx.src);
       const put = o => (o.home || g).addMod(o, { p, t, until: untilOf(e) });
@@ -1391,7 +1394,9 @@ const OPS = {
         const picks = chosen(g, e, ctx, () => {
           const cands = g.foreignBf().filter(o => hit(o) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud'));
           const dies = cands.filter(o => o.home.chars(o).toughness - (o.damage || 0) + t <= 0);
-          return g.pilot.chooseEnemyTargets(g, dies.length ? dies : cands, 1, 'destroy', () => cands);
+          // a creature that only loses power: the one with the most to lose
+          const pool = dies.length ? dies : t < 0 ? cands : cands.slice().sort((a, b) => b.home.chars(b).power - a.home.chars(a).power);
+          return g.pilot.chooseEnemyTargets(g, pool, 1, 'destroy', () => cands);
         });
         for (const o of picks) { put(o); g.note(`    ${o.home.name}'s ${o.def.name} gets ${p}/${t}`); }
         if (picks.length) { g.sba(); g.table.settle(); }
@@ -1432,6 +1437,14 @@ const OPS = {
     if (kw === 'prepared') { if (!ctx.src || ctx.src.zone !== 'battlefield' || !ctx.src.def.prepDef) return false; ctx.src.prepared = true; g.dirty(); return true; }
     // "That token gains haste" — the thing this ability just made.
     const targets = !(isAnaphor(e) && ctx.aimed && ctx.aimed.length) && ctx.last && ctx.last.length && (/\b(it|that token|those tokens|the token|except it)\b/i.test(e.text || '') || (/^that creature gains\b/i.test(String(e.text || '').trim()) && (!(e.target && e.target.object) || /^that creature$/i.test(String(e.target.object.text || '').trim())))) ? ctx.last.filter(o => o.zone === 'battlefield') : ownTargets(g, e, ctx);
+    // "…gains protection from white until end of turn" (Hell-Bent Raider): a colour-limited protection, read where damage and blocking are
+    // decided (table.protectedFrom, Game#damageCreature). It is NOT the coarse 'protection' keyword (that stops every opponent's targeting).
+    const pm = kw === 'protection' ? /^from (white|blue|black|red|green)$/i.exec(String(e.keyword_param || '').trim()) : null;
+    if (pm) {
+      if (!ctx.announcing && targets.length) g.skip(cardName(ctx), 'protection from a colour granted by an effect: being untargetable by sources of that colour, and Auras/Equipment of that colour falling off, are not modelled (only damage and blocking)');
+      for (const o of targets) g.addMod(o, { prot: 'from ' + pm[1].toLowerCase(), until: untilOf(e) });
+      return targets.length > 0;
+    }
     for (const o of targets) g.addMod(o, { kw, until: untilOf(e) });
     return targets.length > 0;
   },
@@ -2340,6 +2353,20 @@ const OPS = {
       o.noCombatDmg = g.dmgKey(); g.note(`    ${o.def.name} assigns no combat damage this turn`);
       return true;
     }
+    // Trench Behemoth: "Landfall — target creature an opponent controls attacks during its controller's next combat phase if able."
+    // Chosen as the trigger goes on the stack; from then on it must attack in the first combat phase its controller begins (Game#forceGoaded).
+    if (e.restriction_kind === 'must_attack' && /^attacks during its controller'?s next combat phase if able\.?$/i.test(String(e.text || '').trim()) && g.table) {
+      const f = (e.target && e.target.object) || {};
+      const [o] = chosen(g, e, ctx, () => {
+        const cands = g.foreignBf().filter(x => (x.home || g).isCreature(x) && !(x.home || g).hasKw(x, 'hexproof') && !(x.home || g).hasKw(x, 'shroud') && F.matches(g, Object.assign({}, f, { controller: null }), x, ctx.src));
+        return cands.length && g.pilot.chooseMustAttackTarget ? [g.pilot.chooseMustAttackTarget(g, cands)].filter(Boolean) : cands.slice(0, 1);
+      });
+      if (ctx.announcing || !o || o.zone !== 'battlefield') return false;
+      const h = o.home || g;
+      o.mustAttackAfter = h.combatsBegun || 0; h.dirty();
+      g.note(`    ${h.name}'s ${o.def.name} must attack in its controller's next combat phase if able`);
+      return true;
+    }
     // Bident of Thassa: "Creatures your opponents control attack this turn if able" — each of theirs now, for this turn
     // (Game#forceGoaded sends it, at whoever its controller picks, the AI's or the person's).
     if ((e.restriction_kind === 'must_attack' || !e.restriction_kind) && /\bcreatures your opponents control attack this turn if able\b/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) && g.table) {
@@ -2517,6 +2544,19 @@ const OPS = {
     // the creature it returned, and nothing else).
     if (/^it loses "enchant creature card in a graveyard" and gains "enchant creature put onto the battlefield with (this aura|~)\.?"$/i.test(String(e.text || '').trim())
       && ctx.next && ctx.next.op === 'reanimate') return !ctx.announcing;
+    // "Target land becomes the basic land type of your choice until end of turn" (Moonbow Illusionist; 305.7): the land stops being its
+    // other land types and abilities and is the chosen basic land type, with that type's mana ability, until end of turn.
+    if ((b.sub || []).some(x => /^chosen basic land type$/i.test(String(x))) && f && (f.types || []).map(x => String(x).toLowerCase()).includes('land') && !f.all && !f.or_self) {
+      const pick = () => g.pilot.chooseLandToChange ? g.pilot.chooseLandToChange(g, ctx) : [];
+      const [land] = chosen(g, e, ctx, () => { const l = pick(); return l ? [l] : []; });
+      if (ctx.announcing) return false;
+      const type = ctx.chosenLandType;
+      if (!land || !type) return false;
+      (land.home || g).addMod(land, { landType: type, until: untilOf(e) });
+      g.note(`    ${land.def.name} becomes a ${type[0].toUpperCase() + type.slice(1)} until end of turn`);
+      (g.table || g).crossDirty = true; (land.home || g).dirty(); g.dirty();
+      return true;
+    }
     return skip(g, ctx, 'type/colour change not modelled: ' + (e.text || ctx.abilityText || JSON.stringify(b)).slice(0, 80));
   },
   goad(g, e, ctx) {
@@ -2558,6 +2598,15 @@ const OPS = {
   },
   extra_trigger(g, e, ctx) { return skip(g, ctx, 'extra trigger on resolution not modelled: ' + (e.text || ctx.abilityText || '').slice(0, 80)); },
   choose(g, e, ctx) {
+    // "…the basic land type of your choice" (Moonbow Illusionist): chosen as the ability resolves; the land it will change was picked when it went on the stack.
+    if (e.choice === 'basic_land_type') {
+      if (ctx.announcing) return false;
+      const aimed = ctx.picked ? [...ctx.picked.values()].flat().find(x => x && !x.kind && x.def && x.def.isLand) : null;
+      const t = g.pilot.chooseBasicLandType ? g.pilot.chooseBasicLandType(g, aimed, ctx) : null;
+      if (!t) return false;
+      ctx.chosenLandType = String(t).toLowerCase(); g.note(`    chooses ${t}`);
+      return true;
+    }
     // Hydroelectric Specimen: "you may change the target of target instant or sorcery spell with a single target to this creature".
     if (/change the target of target instant or sorcery spell with a single target to this creature/i.test(e.text || '')) {
       if (!g.table || !ctx.src || ctx.src.zone !== 'battlefield') return false;
@@ -3591,6 +3640,23 @@ function runList(g, list, ctx) {
       if (!needs) { o.tapped = true; h.dirty(); g.note(`    ${h.name} taps ${o.def.name}`); ctx.prevDid = false; continue; }
       e = Object.assign({}, e, { condition: null });
     }
+    // Barbarian Bully: "…unless a player has this creature deal 4 damage to them." Each player, in turn order from the active
+    // player, may; the first who does takes the damage (dealt by the creature: infect, lifelink, prevention apply) and the effect
+    // does not happen. The AI never does (pilot.chooseUnlessDamage); the person is asked (human.js).
+    { const bm = e.condition && /^unless a player has this creature deal (\d+|one|two|three|four|five|six|seven|eight|nine|ten) damage to them$/i.exec(String(e.condition.text || '').trim());
+      if (bm) {
+        if (ctx.announcing || !g.table || !ctx.src) { ctx.prevDid = false; continue; }
+        const T = g.table, n = F.WORD_NUM[bm[1].toLowerCase()] || +bm[1];
+        const at = Math.max(0, T.games.indexOf(T.active)), order = T.games.slice(at).concat(T.games.slice(0, at)).filter(h => !h.eliminated && !h.dead);
+        let took = null;
+        for (const h of order) if (h.pilot.chooseUnlessDamage && h.pilot.chooseUnlessDamage(h, ctx, { n, src: ctx.src })) { took = h; break; }
+        if (took) {
+          g.note(`    ${took.name} has ${ctx.src.def.name} deal ${n} damage to them`);
+          if (took === g) g.damageYou(n, ctx.src); else g.damageOpp(g.opps.find(p => p.game === took), n, { src: ctx.src, damage: true });
+          ctx.prevDid = false; continue;
+        }
+        e = Object.assign({}, e, { condition: null });
+      } }
     let unlessDone = false;
     if (e.condition && !tax) {
       const ct = String(e.condition.text || '').trim().replace(/\s*\((?:one|two|three|four|five|\w+) energy counters?\)/i, '');

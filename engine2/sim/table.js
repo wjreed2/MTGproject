@@ -26,7 +26,7 @@ const effects = require('./effects');
 const MAX_TRIGGERS = 20000;
 
 const FORWARDED = new Set(['creature_card_gy', 'player_attacks', 'player_attacked', 'cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
-  'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain', 'mill', 'becomes_tapped', 'tapped_for_mana', 'becomes_untapped']);
+  'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain', 'mill', 'becomes_tapped', 'tapped_for_mana', 'becomes_untapped', 'ltb']);
 const UNBLOCKABLE = ['unblockable'];   // shadow, horsemanship, fear, intimidate: blockable by some creatures (canBlock)
 
 // Rules a permanent sets for other players, read from its text once per card.
@@ -57,8 +57,10 @@ function preventsCombat(T, sg, src, vg, victim) {
 /** Does `obj` (in game g) have protection from `from`? Its own text and what its Auras and Equipment grant. */
 function protectedFrom(g, obj, from) {
   const texts = [];
-  for (const line of String(obj.def.text || '').split('\n')) if (!/^(equipped|enchanted) /i.test(line)) texts.push(line);
+  // Its own protection is a keyword line ("Flying, protection from red"), not an ability that merely says the words (Hell-Bent Raider's "gains protection from white").
+  for (const line of String(obj.def.text || '').split('\n')) if (/^(?:[a-z' -]+,\s*)*protection from /i.test(line) && !/:/.test(line.split(/protection from/i)[0])) texts.push(line);
   for (const a of g.bf) if (a.attachedTo === obj) for (const line of String(a.def.text || '').split('\n')) if (/^(equipped|enchanted) creature/i.test(line)) texts.push(a.chosenColor ? line.replace(/the chosen colou?r/i, COLOUR_NAME[a.chosenColor]) : line);
+  for (const m of obj.mods || []) if (m.prot) texts.push('protection ' + m.prot);        // granted until end of turn (Hell-Bent Raider)
   const fc = from.def.colors || [];
   for (const t of texts) {
     const re = /protection from ([^.\n]+)/ig; let m;
@@ -695,4 +697,4 @@ class Table {
 /** "This creature / <its name> can block only creatures with flying." on the card's own text. */
 const blockOnlyFliers = d => { const n = String(d.name || '').split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return new RegExp('(?:^|\\n)(?:this creature|' + n + ') can block only creatures with flying\\.?(?:\\n|$)', 'i').test(d.faceText || d.text || ''); };
 
-module.exports = { Table, preventsCombat, lockKinds };
+module.exports = { Table, preventsCombat, lockKinds, protectedFrom };

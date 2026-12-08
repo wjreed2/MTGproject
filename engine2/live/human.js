@@ -366,6 +366,17 @@ function makeHumanPilot(D) {
       const d = ai.chooseCipherHost(g, card, cands);
       return D.choose({ what: 'cipher', text: `${card.def.name} (cipher): exile it encoded on a creature you control? Whenever that creature deals combat damage to a player, you may cast a copy of it without paying its mana cost. (Choose none to put it into your graveyard)`, cands, min: 0, max: 1, dflt: d ? [d] : [], source: card })[0] || null;
     },
+    /** Trench Behemoth's landfall: which creature an opponent controls is made to attack. */
+    chooseMustAttackTarget(g, cands) {
+      if (forced(cands, 1)) return cands[0];
+      const r = D.choose({ what: 'targets', purpose: 'must_attack', text: 'Choose a creature an opponent controls: it attacks during its controller\'s next combat phase if able', cands, min: 1, max: 1, dflt: [ai.chooseMustAttackTarget(g, cands)], source: g.liveSrc });
+      return (r && r[0]) || ai.chooseMustAttackTarget(g, cands);
+    },
+    /** A creature that must attack (Trench Behemoth's landfall): whom it attacks is its controller's choice. */
+    chooseForcedDefender(g, o, cands, dflt) {
+      return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, source: D.ref(o), options: cands.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })), default: { choose: ['player:' + dflt.game.seat] },
+        text: `${o.def.name} must attack this combat: whom does it attack?` }, a => { const k = a && [].concat(a.choose || [])[0]; return cands.find(p => k === 'player:' + p.game.seat || String(k) === String(p.game.seat)) || dflt; });
+    },
     /** A splice cost "An opponent gains 5 life" (Roar of Jukai): which opponent. */
     chooseLifeGiftOpp(g, opps, n, label) {
       if (opps.length <= 1) return opps[0] || null;
@@ -382,6 +393,23 @@ function makeHumanPilot(D) {
     chooseBounceCost(g, cands, n, obj, label) {
       if (forced(cands, n)) return cands.slice(0, n);
       return D.choose({ what: 'return', text: `${label}: return which ${n === 1 ? 'creature' : n + ' creatures'} to its owner's hand?`, cands, min: n, max: n, dflt: cands.slice().sort((a, b) => (a.def.mv || 0) - (b.def.mv || 0)).slice(0, n), source: obj });
+    },
+    /** A cost "Return a land you control to its owner's hand" (Meloku, the Soratami): which land (a tapped one first by default). */
+    chooseReturnLand(g, cands, obj) {
+      if (forced(cands, 1)) return cands[0];
+      const d = ai.chooseReturnLand(g, cands, obj);
+      const r = D.choose({ what: 'return', text: `${obj.def.name}: return which land to its owner's hand?`, cands, min: 1, max: 1, dflt: [d], source: obj });
+      return (r && r[0]) || d;
+    },
+    /** "…the basic land type of your choice" (Moonbow Illusionist): the person names it. */
+    chooseBasicLandType(g, land, ctx) {
+      const types = ['plains', 'island', 'swamp', 'mountain', 'forest'], d = ai.chooseBasicLandType(g, land, ctx);
+      const i = D.pickOne({ card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}choose a basic land type${land ? ' for ' + land.def.name : ''}`, options: ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'], dflt: Math.max(0, types.indexOf(d)) });
+      return types[i] || d;
+    },
+    /** "…unless a player has this creature deal N damage to them" (Barbarian Bully): any player may, the person is asked. */
+    chooseUnlessDamage(g, ctx, w) {
+      return D.yesno({ what: 'unless', card: w.src, text: `${w.src.def.name}: have it deal ${w.n} damage to you to stop its effect?`, dflt: false });
     },
     keepOnTop(g, obj) { return D.yesno({ what: 'scry', private: true, card: obj, text: `${obj.def.name} is on top of your library. Keep it there? (no: away)`, dflt: ai.keepOnTop(g, obj) }); },
     declineDraw(g, n) { return !D.yesno({ what: 'may_draw', text: `Draw ${n === 1 ? 'a card' : n + ' cards'}?`, dflt: !ai.declineDraw(g, n) }); },

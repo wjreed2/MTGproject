@@ -1009,7 +1009,14 @@ function makePilot(options) {
         // …and on a combo plan, a discard that puts a wanted piece in the graveyard, or pays for a tutor.
         const comboDisc = c.discard && comboPlan(g) && comboState(g).missing.length && typeof c.discard === 'number'
           && (g.you.hand.some(o => comboWanted(g, o.def)) || (effs.some(e => e.op === 'search_library') && cheapDiscard(g, obj, c.discard)));
-        if (c.discard && !comboDisc && !(ex('loot') && typeof c.discard === 'number' && effs.some(e => e.op === 'draw') && cheapDiscard(g, obj, c.discard))) continue;
+        // "Discard a card at random": the card is not ours to pick, so only when EVERY card in hand is one we would let go (cheapDiscard
+        // on the whole hand: spare lands, madness cards, dead cards). Never with an empty hand (it cannot be paid).
+        const randDisc = /^discard a card at random$/i.test(String(c.other || '').trim());
+        if (randDisc && !(g.you.hand.length && cheapDiscard(g, null, g.you.hand.length))) continue;
+        // "Return a land you control to its owner's hand": only while a land drop is still unused this turn, so the land can be replayed
+        // at once (the ability costs a land's worth of tempo, never a land); and never the last land.
+        if (/^return a land you control to its owner'?s hand$/i.test(String(c.other || '').trim()) && !(g.you.landsPlayed < g.landPlays() && g.bf.filter(o => g.isLandObj(o)).length > 1)) continue;
+        if (c.discard && !comboDisc && !randDisc && !(ex('loot') && typeof c.discard === 'number' && effs.some(e => e.op === 'draw') && cheapDiscard(g, obj, c.discard))) continue;
         if (c.life && !(fetch && c.life <= 2 && g.you.life > 10)) continue;
         const isAttach = effs.some(e => e.op === 'attach');
         const hasteHost = isAttach && comboPlan(g) && grantsHaste(obj.def) && g.bf.find(o => isHost(g, o.def) && o.sick && o !== obj.attachedTo && (comboState(g).own || comboState(g).missing).length === 0);
@@ -1479,6 +1486,53 @@ function makePilot(options) {
     chooseDiscard(g, n, except, opts) {
       return g.you.hand.filter(o => o !== except && (!opts || !opts.only || opts.only(o))).sort((a, b) => keepValue(g, a) - keepValue(g, b) || b.def.mv - a.def.mv).slice(0, n);
     },
+    /**
+     * The land returned to its owner's hand to pay "Return a land you control to its owner's hand" (Meloku, the Soratami): a land
+     * already tapped for this very cost first (nothing is lost by it), then the one that matters least: never the only source of a
+     * colour the hand still needs, nonbasics and lands carrying our Auras last. Ties: the cheapest.
+     */
+    chooseReturnLand(g, cands, src) {
+      const colours = o => { const set = new Set(); for (const u of (o.def.intrinsicMana || [])) if (/^[WUBRG]$/.test(u)) set.add(u);
+        for (const r of (o.def.manaAbilities || [])) for (const m of String((r.a && r.a.text) || '').matchAll(/\{([WUBRG])\}/g)) set.add(m[1]); return set; };
+      const need = new Set(); for (const h of g.you.hand) if (!h.def.isLand) for (const p of ((h.def.cost && h.def.cost.pips) || [])) for (const ch of String(p)) if (/^[WUBRG]$/.test(ch)) need.add(ch);
+      const score = o => {
+        let v = o.tapped ? 0 : 100;
+        const mine = colours(o);
+        for (const col of mine) if (!cands.some(x => x !== o && colours(x).has(col))) v += need.has(col) ? 60 : 10;      // the only source of a colour
+        if (!o.def.supertypes || !o.def.supertypes.has('basic')) v += 30;
+        v += 25 * g.bf.filter(a => a.attachedTo === o).length;
+        v += Object.values(o.counters || {}).reduce((s, n) => s + (+n || 0), 0) * 5;
+        return v;
+      };
+      return cands.slice().sort((a, b) => score(a) - score(b))[0];
+    },
+    /**
+     * "Target land becomes the basic land type of your choice": the land to change (only reached when this is activated at all) and the type.
+     * Policy: an opponent's untapped land (its colour taken away), else none; the type is the one that opponent's other lands make least.
+     */
+    chooseLandToChange(g, ctx) {
+      const c = g.foreignBf().filter(o => (o.home || g).isLandObj(o) && !o.tapped && !(o.home || g).hasKw(o, 'hexproof') && !(o.home || g).hasKw(o, 'shroud'));
+      return c[0] || null;
+    },
+    chooseBasicLandType(g, land, ctx) {
+      const types = ['plains', 'island', 'swamp', 'mountain', 'forest'];
+      if (!land) return types[0];
+      const h = land.home || g, cur = F.subsOf(h, land)[0];
+      const count = t => h.bf.filter(o => o !== land && h.isLandObj(o) && F.hasSub(h, o, t)).length;
+      return types.filter(t => t !== cur).sort((a, b) => count(a) - count(b))[0];
+    },
+    /**
+     * "Target creature an opponent controls attacks during its controller's next combat phase if able" (Trench Behemoth): the creature we can
+     * kill when it attacks (one of our untapped creatures blocks and deals lethal damage), the most threatening of those; else the one whose
+     * absence as a blocker costs them most (the strongest): it is tapped from attacking.
+     */
+    chooseMustAttackTarget(g, cands) {
+      const mine = g.bf.filter(o => g.isCreature(o) && !o.tapped);
+      const killable = o => { const h = o.home || g, ch = h.chars(o); return mine.some(m => g.chars(m).power >= ch.toughness - (o.damage || 0) && !h.hasKw(o, 'first strike') && !h.hasKw(o, 'trample') && !h.hasKw(o, 'flying')); };
+      return cands.slice().sort((a, b) => (killable(b) ? 1 : 0) - (killable(a) ? 1 : 0) || threat(g, b) - threat(g, a))[0];
+    },
+    /** "…unless a player has this creature deal N damage to them" (Barbarian Bully): the AI never takes it (a pump is not worth life). */
+    chooseUnlessDamage(g, ctx, w) { return false; },
     chooseSacrifice(g, cands, n, src) {
       // A creature grown with counters (an Army, a +1/+1 engine) is worth its counters; a decayed token is the cheapest
       // thing to give up (it can't block and leaves after attacking anyway).

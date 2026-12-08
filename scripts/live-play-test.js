@@ -2446,6 +2446,40 @@ for (const haste of [true, false]) {
   check(`Zhur-Taa Goblin (the person's): asked riot; ${haste ? 'haste: it attacks this turn for 2' : '+1/+1 counter: a 3/3 that cannot attack this turn'}`, !!rq && !!zg && (haste ? TT.games[1].you.life === 38 : TT.games[1].you.life === 40 && (zg.counters || {})['+1/+1'] === 1), [rq && rq.text, TT.games[1].you.life, zg && zg.counters]);
 }
 
+// Sonnet A: the costs "Discard a card at random" and "Return a land you control to its owner's hand" at the person's seat
+// (scripts/sim-playtest-sonnet-a-test.js is the kernel side).
+for (const c of require('./fixtures/playtest-cards-sa.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // Pyromancy (the person's): the random discard is part of the cost, not a prompt; its mana value is the damage.
+  let TT = null; const asks = [];
+  const { A } = scenario(deckOf(['Pyromancy', 'Hill Giant', 'Shock', 'Llanowar Elves'], 'Mountain'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Pyromancy', 'Mountain', 'Mountain', 'Mountain'], hand: ['Hill Giant', 'Shock', 'Llanowar Elves'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.r) return null; A.r = 1; const a = ctx.legal.find(x => /Pyromancy: \{3\}, Discard a card at random/.test(x.label)); return a ? { type: 'activate', id: a.id, targets: ['player:1'] } : null; },
+      ask(p) { asks.push(p); return null; } }, { maxTurns: 1 });
+    const g = TT.games[0], gone = g.you.graveyard.map(o => o.def.name), mv = g.you.graveyard[0] ? g.you.graveyard[0].def.mv : -1;
+  check('Pyromancy (the person\'s): one card of the hand is discarded at random as the cost, with no prompt for it', gone.length === 1 && g.you.hand.length === 3 && !asks.some(p => p.what === 'discard'), { gone, asks: asks.map(p => p.what), refused: refusals(A) });
+  check('…the table shows it ("Pyromancy: discards X at random") and the damage equals that card\'s mana value', A.ops.some(op => new RegExp('Pyromancy: discards ' + gone[0] + ' at random').test(op.text || '')) && TT.games[1].you.life === 40 - mv, { life: TT.games[1].you.life, gone });
+}
+{
+  // Meloku (the person's): asked which land to return (any of theirs, tapped or not); it goes to their hand; the Illusion arrives.
+  let TT = null; const asks = [];
+  const { A } = scenario(deckOf(['Meloku the Clouded Mirror', 'Forest', 'Mountain'], 'Island'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Meloku the Clouded Mirror', 'Island', 'Forest', 'Mountain'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.r) return null; A.r = 1; const a = ctx.legal.find(x => /Meloku the Clouded Mirror: \{1\}, Return a land/.test(x.label)); return a ? { type: 'activate', id: a.id } : null; },
+      ask(p) { asks.push(p); if (p.kind === 'choose' && p.what === 'return') { const o = p.options.find(x => x.name === 'Forest'); return { choose: [o.key] }; } return null; } }, { maxTurns: 1 });
+  const g = TT.games[0], q = asks.find(p => p.what === 'return');
+  check('Meloku (the person\'s): asked which land to return: all three lands offered, exactly one to pick', !!q && q.min === 1 && q.max === 1 && ['Island', 'Forest', 'Mountain'].every(n => q.options.some(o => o.name === n)), q && [q.min, q.max, q.options.map(o => o.name)]);
+  check('…the Forest the person picked is back in their hand (the Island/Mountain stay), and a 1/1 flying Illusion appeared', g.you.hand.some(o => o.def.name === 'Forest') && g.bf.filter(o => o.def.isLand).map(o => o.def.name).sort().join() === 'Island,Mountain' && g.bf.some(o => o.isToken && o.def.name === 'Illusion'), { hand: g.you.hand.map(o => o.def.name), bf: g.bf.map(o => o.def.name) });
+}
+{
+  // with one land there is nothing to choose: no prompt
+  const asks = [];
+  const { T } = scenario(deckOf(['Meloku the Clouded Mirror', 'Forest', 'Mountain'], 'Island'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Meloku the Clouded Mirror', 'Island'] }, 1: { battlefield: ['Island'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.r) return null; A.r = 1; const a = ctx.legal.find(x => /Meloku the Clouded Mirror: \{1\}, Return a land/.test(x.label)); return a ? { type: 'activate', id: a.id } : null; },
+      ask(p) { asks.push(p); return null; } }, { maxTurns: 1 });
+  check('Meloku (the person\'s) with one land: it is the one returned (tapped for the {1} first): no prompt', !asks.some(p => p.what === 'return') && T.games[0].you.hand.some(o => o.def.name === 'Island') && T.games[0].bf.some(o => o.isToken), asks.map(p => p.what));
+}
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

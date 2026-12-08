@@ -1611,6 +1611,8 @@ class Game {
    */
   damageCreature(o, n, src) {
     if (!(n > 0) || !o || o.zone !== 'battlefield') return 0;
+    // Protection (702.16e): damage from a source of a quality it is protected from is prevented (the creature's text, Auras, Equipment, granted).
+    if (src && src.def && (o.home || this) && require('./table').protectedFrom(o.home || this, o, src)) { this.note(`    damage from ${src.def.name} to ${o.def.name} is prevented (protection)`); return 0; }
     n = this.shieldCreature(o, n);
     if (!(n > 0)) return 0;
     this.noteDealt(src, o, null, n, false);
@@ -1824,10 +1826,15 @@ class Game {
   forceGoaded(attackers) {
     const T = this.table, mustAll = !!T && (T.mustAttackRules || []).some(x => x.key === T.turnId() && x.seats.has(this.seat));
     const must = () => mustAll;   // Bident of Thassa: this player's creatures attack this turn if able (effects restriction)
-    const goaded = this.bf.filter(o => ((o.goad && o.goad.by !== this && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) || this.gambitNow(o) || must(o)) && this.isCreature(o) && !o.tapped
+    // Trench Behemoth's landfall: "attacks during its controller's next combat phase if able" — the first combat phase begun after it was chosen.
+    const nextCombat = o => o.mustAttackAfter != null && this.combatsBegun > o.mustAttackAfter;
+    const goaded = this.bf.filter(o => ((o.goad && o.goad.by !== this && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) || this.gambitNow(o) || must(o) || nextCombat(o)) && this.isCreature(o) && !o.tapped
       && (!o.sick || this.hasKw(o, 'haste')) && (!this.hasKw(o, 'defender') || this.defenderMayAttack()) && !o.pacified && !this.hasKw(o, 'cant_attack'));
     // Encore: each token copy attacks the opponent it was made for, if able.
     const enc = this.bf.filter(o => o.encoreAt && o.encoreKey === this.turnKey && !o.encoreAt.dead && this.isCreature(o) && !o.tapped && !o.pacified);
+    // That combat phase is the one it had to attack in, if able, whether or not it could (it is then spent).
+    const spent = this.bf.filter(nextCombat);
+    for (const o of spent) o.mustAttackAfter = null;
     if (!goaded.length && !enc.length) return attackers;
     const out = attackers.slice();
     this.attackPlan = this.attackPlan || new Map();
@@ -1836,7 +1843,10 @@ class Game {
       const gb = this.gambitNow(o), gd = o.goad && o.goad.by !== this ? o.goad : null, by = gb ? gb.by : gd ? gd.by : null;
       const living = this.livingOpps(), others = living.filter(p => p.game !== by);
       if (gb && !others.length) continue;                    // a Gambit creature with no one else to attack stays home
-      const pick = (others.length ? others : living).slice().sort((a, b) => a.life - b.life)[0];
+      const cands = others.length ? others : living;
+      const dflt = cands.slice().sort((a, b) => a.life - b.life)[0];
+      // whom it attacks is its controller's choice (the person is asked when there is more than one)
+      const pick = dflt && cands.length > 1 && !gb && this.pilot.chooseForcedDefender ? this.pilot.chooseForcedDefender(this, o, cands, dflt) || dflt : dflt;
       if (!pick) continue;
       if (!out.includes(o)) out.push(o);
       const cur = this.attackPlan.get(o);
@@ -2027,6 +2037,8 @@ class Game {
       if (d.tokenMana) { out.push({ id: obj.id, obj, units: rules.treasureDouble && /treasure/i.test(d.name) ? [this.identity, this.identity] : [this.identity], oneShot: true }); continue; }
       // Imprisoned in the Moon: "a colorless land with '{T}: Add {C}'" and nothing else.
       if (obj.neutered && obj.neutered.land) { if (!obj.tapped) out.push({ id: obj.id, obj, units: ['C'] }); continue; }
+      // A land set to a basic land type until end of turn (Moonbow Illusionist, 305.7): only that type's mana ability.
+      { const lt = obj.mods && obj.mods.find(m => m.landType); if (lt && d.isLand) { const u = { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' }[lt.landType]; if (u && !obj.tapped) out.push({ id: obj.id, obj, units: [u] }); continue; } }
       const grants = rules.grantMana.length ? rules.grantMana.filter(k => (k.attached ? k.src.attachedTo === obj : F.matches(this, k.filter, obj, k.src))) : [];
       const typed = d.isLand ? rules.landUnits : (rules.creatureForests && d.isCreature && !obj.isToken && obj.zone === 'battlefield') ? (this.canTapForCost(obj) ? ['G', ...rules.landUnits] : []) : [];
       const manaRecs = d.inherits || obj.gainedMana ? this.manaRecs(obj) : d.manaAbilities;
@@ -3213,12 +3225,24 @@ class Game {
       c = Object.assign({}, c, { sacrifice: null });
     }
     else if (c.other && /^pay life equal to the number of colou?rs in your commanders?'? colou?r identity$/i.test(String(c.other).trim())) { const n = (this.identity || '').replace(/C/g, '').length; if (this.you.life <= n + 10) return null; extra = { life: n }; }
+    // "Discard a card at random" (Amok, Pyromancy, Mage il-Vec, …): the game's rng picks the card as the cost is paid (activate);
+    // with no card in hand the cost cannot be paid, so the ability cannot be activated (602.2b, 118.3).
+    else if (c.other && /^discard a card at random$/i.test(String(c.other).trim())) { if (!this.you.hand.length) return null; extra = { discardRandom: true }; }
+    // "Return a land you control to its owner's hand" (Meloku, the Soratami, …): with no land to return it cannot be activated.
+    else if (c.other && /^return a land you control to its owner'?s hand$/i.test(String(c.other).trim())) { if (!this.returnLandCands().length) return null; extra = { returnLand: true }; }
+    // "Sacrifice this enchantment" (Pyromania): the record also carries it as the sacrifice cost, paid below.
+    else if (c.other && c.sacrifice && /^sacrifice this (creature|artifact|enchantment|permanent|land)$/i.test(String(c.other).trim())) { /* c.sacrifice */ }
     else if (c.other || c.untap_symbol) { this.skip(obj.def.name, 'ability cost not modelled: ' + (c.other || '{Q}')); return null; }
+    // A cost that costs a card or a land is never paid for an ability with no legal target (602.2b: targets are chosen first; none, no activation).
+    if (extra && (extra.discardRandom || extra.returnLand)) {
+      if (!this.targetsAvailable(a.effects, obj)) return null;
+      if ((a.effects || []).some(e => e.op === 'counter_spell') && !(this.table && this.table.stack.some(it => it.kind === 'spell' && it.obj !== obj))) return null;
+    }
     // "Activate only if you have no cards in hand" / "…if you created a token this turn".
     { const m = /\bactivate only (?:during your turn and only )?(if [^.]+)\./i.exec(a.text || ''); if (m && F.condition(this, { text: 'Activate only ' + m[1] }, { src: obj }) === false) return null; }
     if (/\bactivate only during your turn\b/i.test(a.text || '') && (this.table ? this.table.active !== this : this.phase === 'opp')) return null;
     // A free ability once a turn; one with a real cost (a -1/-1 counter: Devoted Druid) as often as it is paid.
-    const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter && !(extra && extra.counterSelf);
+    const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter && !(extra && (extra.counterSelf || extra.discardRandom || extra.returnLand));
     obj.used = obj.used || {};
     if (a.activation_limit === 'once_each_turn' || empty) {
       // Birgi: "Creatures you control can boast twice during each of your turns rather than once."
@@ -3271,6 +3295,8 @@ class Game {
     if (!plan) return null;
     return { plan, x, sac, cost, tapOther, tapCands, extra, selfSac: !!sac && sac.length === 1 && sac[0] === obj && ((!c.sacrifice.types && !c.sacrifice.sub) || /\bsacrifice this\b/i.test(a.text || '')) };
   }
+  /** The lands this player controls (tapped or not): what "Return a land you control to its owner's hand" can return. */
+  returnLandCands() { return this.bf.filter(o => o.zone === 'battlefield' && this.isLandObj(o)); }
   activate(obj, rec, info) {
     this.exercise(obj.def);
     const a = rec.a, c = a.cost || {};
@@ -3286,9 +3312,33 @@ class Game {
     if (info.tapOther) { for (const o of [].concat(info.tapOther)) o.tapped = true; this.dirty(); this.tappedNow([].concat(info.tapOther)); }
     if (c.life) this.loseLife(c.life);
     const ex0 = info.extra;
-    if (ex0 && ex0.discardN) for (const o of this.pilot.chooseDiscard(this, ex0.discardN, null, ex0.discardOnly ? { only: ex0.discardOnly } : undefined)) this.discard(o);
+    let costDiscarded = null, costReturned = null;
+    if (ex0 && ex0.discardRandom) {
+      // Not a choice: the game's rng picks from the hand as the cost is paid; the card is a real discard (madness, "whenever you
+      // discard") and the ability reads it (ctx.discarded: Pyromancy's mana value, Stormscale Anarch's colours).
+      const hand = this.you.hand;
+      if (hand.length) { const o = hand[Math.floor(this.rng() * hand.length)]; this.note(`    ${obj.def.name}: discards ${o.def.name} at random`); this.discard(o); costDiscarded = o; }
+    } else if (ex0 && ex0.discardN) for (const o of this.pilot.chooseDiscard(this, ex0.discardN, null, ex0.discardOnly ? { only: ex0.discardOnly } : undefined)) this.discard(o);
     else if (c.discard) for (const o of this.pilot.chooseDiscard(this, c.discard)) this.discard(o);
     if (c.remove_counter) this.addCounter(obj, c.remove_counter, -1);
+    if (ex0 && ex0.returnLand) {
+      // The person (or the AI) picks the land as the cost is paid: any land they control, tapped or not, including one tapped for
+      // this very cost. It goes to its OWNER's hand (a stolen land goes home); what it was is remembered for the ability.
+      const cands = this.returnLandCands();
+      const pick = cands.length > 1 && this.pilot.chooseReturnLand ? this.pilot.chooseReturnLand(this, cands, obj) : cands[0];
+      const land = cands.includes(pick) ? pick : cands[0];
+      if (land) {
+        // "had a nonbasic land type" (Wonderscape Sage), as the land was on the battlefield: a printed subtype of a land that is no creature is a
+        // land type; of a land creature (Dryad Arbor) only the known nonbasic land types count; so do added ones.
+        const BASIC = ['plains', 'island', 'swamp', 'mountain', 'forest'], KNOWN = ['cave', 'desert', 'gate', 'lair', 'locus', 'mine', 'power-plant', 'sphere', 'tower', 'town', "urza's"];
+        const known = w => KNOWN.includes(w) || w.startsWith("urza's");
+        const printed = land.def.subLc.filter(w => !BASIC.includes(w) && (land.def.isCreature ? known(w) : true));
+        const added = F.subsOf(this, land).filter(w => !land.def.subLc.includes(w) && known(w));
+        costReturned = { obj: land, nonbasic: printed.length + added.length > 0, name: land.def.name };
+        this.note(`    ${obj.def.name}: returns ${land.def.name} to its owner's hand`);
+        this.move(land, 'hand');
+      }
+    }
     if (c.other && /exhaust/i.test(c.other)) (obj.exhausted = obj.exhausted || {})[rec.idx] = true;
     const ex = info.extra;
     if (ex && ex.forge) { this.forgeKey = this.turnKey; this.note('    equip for {0} (Forge Anew)'); }
@@ -3319,7 +3369,7 @@ class Game {
     }
     if (rec.levelUp) { obj.level = rec.levelUp; this.dirty(); this.emit('level_up', { obj, level: rec.levelUp }); }   // "When this Class becomes level 2" 
     else this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, activated: true, abilityText: a.text || '', sacrificed: sacd, costTapped,
-      equipHost: (ex && ex.equipHost) || info.equipHost || null });
+      equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [costDiscarded] : undefined, returnedLand: costReturned });
     this.flush();
   }
 
@@ -3977,6 +4027,7 @@ class Game {
   }
   combatPhase(index) {
     this._phase('combat');
+    this.combatsBegun = (this.combatsBegun || 0) + 1;                        // "attacks during its controller's next combat phase if able" counts these
     this.combat = { attackers: [], index };
     // (an additional combat untaps nothing by itself: the cards that give one say what they untap, e.g. Combat
     // Celebrant "untap all other creatures you control", and that is in their effects)
