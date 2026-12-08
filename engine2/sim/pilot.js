@@ -1861,7 +1861,7 @@ function makePilot(options) {
     /** "Enchant player": a curse on an opponent (the one we attack most for "is attacked", the shortest library for mill), anything else on us. */
     choosePlayerForAura(g, aura) {
       const d = aura.def, t = d.text || '';
-      const opps = g.livingOpps();
+      const opps = g.targetableOpps ? g.targetableOpps() : g.livingOpps();     // an Aura spell targets: not an opponent with hexproof
       if (!opps.length || (!d.subtypes.includes('Curse') && !/enchanted player (loses|mills|is attacked|draws)/i.test(t))) return g;
       if (/\bmills?\b/i.test(t)) return opps.slice().sort((a, b) => a.library - b.library)[0].game;
       if (/is attacked/i.test(t)) return opps.slice().sort((a, b) => boardPower(a.game) - boardPower(b.game) || a.life - b.life)[0].game;
@@ -2094,19 +2094,27 @@ function makePilot(options) {
      * ours, moved to the best thing of an opponent's it can take (the caster's own first). `aim`: the spell it was cast at.
      */
     /** Redirect Lightning / Deflecting Swat as it is cast: the spell or ability it targets (its new target comes on resolution). */
-    chooseRetargetItem(g, opts, src, aim) { const p = this.chooseRetarget(g, opts, src, aim); return p ? p.it : null; },
+    chooseRetargetItem(g, opts, src, aim) {
+      const p = this.chooseRetarget(g, opts, src, aim);
+      if (p) return p.it;
+      // cast anyway (the card pass, or a person's choice to cast it): the latest opponent's spell or ability it can take
+      const theirs = opts.filter(o => o.it.g !== g);
+      return aim && opts.some(o => o.it === aim) ? aim : (theirs.length ? theirs[theirs.length - 1].it : null);
+    },
     /** Hydroelectric Specimen's trigger as it goes on the stack: the spell it targets. */
     chooseRedirectItem(g, items) { return this.chooseRedirect(g, items); },
     chooseRetarget(g, opts, src, aim) {
-      const mine = o => (o.home || g) === g;
+      // a target is a permanent or { player } (effects.retargetAims)
+      const ctl = o => (o.player ? o.player : (o.home || g)), mine = o => ctl(o) === g;
+      const val = o => (o.player ? 2.5 : threat(g, o));
       let best = null;
       for (const { it, aims } of opts) {
         if (it.g === g) continue;
         if (aim && it !== aim) continue;
         for (const a of aims) {
           if (!mine(a.was)) continue;
-          const to = a.cands.filter(o => !mine(o)).sort((x, y) => ((y.home === it.g ? 1 : 0) - (x.home === it.g ? 1 : 0)) || (threat(g, y) - threat(g, x)))[0];
-          if (to && (!best || threat(g, a.was) > threat(g, best.was))) best = { it, k: a.k, was: a.was, to };
+          const to = a.cands.filter(o => !mine(o)).sort((x, y) => ((ctl(y) === it.g ? 1 : 0) - (ctl(x) === it.g ? 1 : 0)) || (val(y) - val(x)))[0];
+          if (to && (!best || val(a.was) > val(best.was))) best = { it, k: a.k, was: a.was, to };
         }
       }
       return best;

@@ -3004,6 +3004,56 @@ for (const yes of [true, false]) {
   check(`Joint Exploration, kicked: the person is asked whether to put a land card onto the battlefield (${yes ? 'yes: a fourth land, and the land drop is still unused' : 'no: it stays in hand'})`, !!q && landsNow === (yes ? 4 : 3) && TT.games[0].you.landsPlayed === 0, { q: !!q, landsNow, played: TT.games[0].you.landsPlayed, asks: asks.map(p => (p.what || p.kind) + ':' + (p.text || '')) });
 }
 
+// (VR cards, the owner's Vraska deck: where the person chooses — Redirect Lightning at a spell aimed at a player, Flame of Anor's
+// one or two modes, Artist's Talent's level-ups and its "you may discard"; AI side and every sentence in scripts/sim-playtest-vr-test.js)
+for (const c of require('./fixtures/playtest-cards-vr.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // The AI's Lightning Bolt aimed at the person: they answer with Redirect Lightning; "change the target" is not a "may" (no
+  // yes/no); the new target may be a player — the AI itself — or a creature.
+  let newAsk = null, mayAsk = null, life0 = null;
+  const { T, A } = scenario(deckOf(['Redirect Lightning', 'Grizzly Bears'], 'Mountain'), [deckOf(['Lightning Bolt', 'Ornithopter'], 'Mountain')],
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain', 'Grizzly Bears'], hand: ['Redirect Lightning'] }, 1: { battlefield: ['Mountain', 'Ornithopter'], hand: ['Lightning Bolt'] }, after(T) { T.games[1].pilot.chooseAnyTarget = undefined; } },
+    { ask(p, A) {
+        if (p.kind === 'priority' && p.reason === 'stack' && p.item === 'spell' && p.source === 1 && p.card && p.card.name === 'Lightning Bolt' && !A.r) { const c = p.legal.find(x => x.card && x.card.name === 'Redirect Lightning'); if (c) { A.r = 1; life0 = A.T ? null : null; return { type: 'cast', id: c.id }; } }
+        if (p.kind === 'priority') return { type: 'pass' };
+        if (p.kind === 'modes' && p.what === 'additional_cost') return { modes: [p.options.findIndex(o => /\{2\}/.test(o.text))] };
+        if (p.kind === 'yesno' && /new target/i.test(p.text || '')) { mayAsk = p; return { yes: true }; }
+        if (p.kind === 'choose' && p.purpose === 'retarget') { newAsk = p; const o = p.options.find(x => x.kind === 'player' && x.seat === 1); return o ? { choose: [o.key] } : null; }
+        return null; } }, { maxTurns: 2 });
+  const boltAtMe = A.ops.some(op => op.type === 'cast' && op.card && op.card.name === 'Lightning Bolt');
+  check('Redirect Lightning (the person\'s) at the AI\'s Bolt aimed at them: no "may" question; the new target list holds players (the AI) and creatures (the AI\'s Ornithopter)', boltAtMe && !mayAsk && !!newAsk && newAsk.options.some(o => o.kind === 'player' && o.seat === 1) && newAsk.options.some(o => o.name === 'Ornithopter') && !newAsk.options.some(o => o.kind === 'player' && o.seat === 0),
+    { bolt: boltAtMe, may: !!mayAsk, opts: newAsk && newAsk.options.map(o => o.name || o.kind + o.seat), refused: refusals(A) });
+  check('…sent at the AI: the AI loses 3, the person loses nothing (paid {2}, not life)', T.games[1].you.life === 37 && T.games[0].you.life === 40, { ai: T.games[1].you.life, me: T.games[0].you.life });
+}
+for (const two of [true, false]) {
+  // Flame of Anor with a Wizard (Prodigal Sorcerer): the person is asked for one or two modes.
+  let q = null;
+  const { T, A } = scenario(deckOf(['Flame of Anor', 'Prodigal Sorcerer', 'Island'], 'Mountain'), [deckOf(['Sol Ring', 'Hill Giant'], 'Island')],
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Island', 'Prodigal Sorcerer'], hand: ['Flame of Anor'] }, 1: { battlefield: ['Sol Ring', 'Hill Giant'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Flame of Anor' } }; },
+      ask(p) { if (p.kind === 'modes') { q = p; return { modes: two ? [1, 2] : [1] }; } if (p.kind === 'choose' && p.what === 'targets') { const o = p.options.find(x => x.name === 'Sol Ring') || p.options.find(x => x.name === 'Hill Giant'); const want = p.options.find(x => /Sol Ring/.test(x.name)) && /artifact/i.test(p.text || '') ? p.options.find(x => x.name === 'Sol Ring') : p.options.find(x => x.name === 'Hill Giant') || o; return want ? { choose: [want.key] } : null; } return null; } }, { maxTurns: 1 });
+  check(`Flame of Anor with a Wizard (the person's): asked for one or two modes (min 1, max 2); ${two ? 'two: Sol Ring destroyed and Hill Giant dealt 5' : 'one: only Sol Ring destroyed'}`, !!q && q.min === 1 && q.max === 2 && at(T, 1, 'Sol Ring') === 'graveyard' && at(T, 1, 'Hill Giant') === (two ? 'graveyard' : 'battlefield'),
+    { q: q && [q.min, q.max], ring: at(T, 1, 'Sol Ring'), giant: at(T, 1, 'Hill Giant'), refused: refusals(A) });
+}
+{
+  // Artist's Talent: Level 2 is offered as an activation (sorcery speed) and goes on the stack; casting a noncreature spell then
+  // asks "discard a card?" — yes discards and draws.
+  let mayQ = null;
+  const { T, A } = scenario(deckOf(["Artist's Talent", 'Divination', 'Memnite', real('Mountain', 6)], 'Island'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain', 'Island', 'Island', 'Island', "Artist's Talent"], hand: ['Divination', 'Memnite'] }, 1: {} },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1') return null;
+        if (!A.c) { const l = ctx.legal.find(x => /Level 2/.test(x.label || '')); A.c = 1; A.lvl = l || null; return l ? { type: 'activate', id: l.id } : null; }
+        if (A.c === 1) { A.c = 2; return { type: 'cast', card: { name: 'Divination' } }; }
+        return null; },
+      ask(p) { if (p.kind === 'yesno' && p.what === 'may_discard') { mayQ = p; return { yes: true }; } if (p.kind === 'choose' && p.what === 'discard') { const o = p.options.find(x => x.name === 'Memnite'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const at0 = T.games[0].bf.find(o => o.def.name === "Artist's Talent");
+  const lvlOp = A.ops.findIndex(op => op.type === 'activate' && /Artist's Talent/.test(JSON.stringify(op)));
+  check("Artist's Talent (the person's): Level 2 is offered in their main phase, used, and it reaches level 2", !!A.lvl && at0 && at0.level === 2, { lvl: !!A.lvl, level: at0 && at0.level, refused: refusals(A) });
+  check('…with level 2 Divination costs {1}{U} (two lands of the six left after the {2}{R} level-up and the spell: one untapped)', T.games[0].bf.filter(o => o.def.isLand && !o.tapped).length === 1, T.games[0].bf.filter(o => o.def.isLand && !o.tapped).length);
+  check('…casting Divination asks "discard a card?"; yes: Memnite is discarded and a card drawn', !!mayQ && at(T, 0, 'Memnite') === 'graveyard', { q: !!mayQ, mem: at(T, 0, 'Memnite') });
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

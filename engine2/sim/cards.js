@@ -566,7 +566,9 @@ function finishDef(def) {
     const c = a.cost || {}, other = String(c.other || '').trim();
     // "{2}{R}: Level 2": in the cost, or (newer IR) as the whole ability text with a level counter as its effect
     const lvl = /^level (\d+)$/i.exec(other) || (a.kind === 'activated' && /^(?:\{[^}]+\})+: level (\d+)\.?$/i.exec(String(a.text || '').trim()));
-    if (lvl) { level = +lvl[1]; rec.levelUp = level; def.activated.push(rec); return; }
+    // 716.2a: "[Cost]: Level N" means "[Cost]: This Class's level becomes N. Activate only if this Class is level N-1 and only
+    // as a sorcery." An activated ability that uses the stack: its one effect is class_level (the data filed a level counter).
+    if (lvl) { level = +lvl[1]; rec.levelUp = level; if (!(a.effects && a.effects.length === 1 && a.effects[0].op === 'class_level')) a.effects = [{ op: 'class_level', level, text: String(a.text || '').replace(/^(?:\{[^}]+\})+:\s*/, '') }]; def.activated.push(rec); return; }
     if (level > 1) rec.minLevel = level;
     const loy = def.isPlaneswalker && a.kind === 'activated' ? /^([+\-−–]?)\s*(\d+|x)$/i.exec(other) : null;
     if (loy) { rec.loyalty = /x/i.test(loy[2]) ? NaN : (loy[1] && loy[1] !== '+' ? -1 : 1) * +loy[2]; def.loyaltyAbilities.push(rec); return; }

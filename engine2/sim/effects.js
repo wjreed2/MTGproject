@@ -377,21 +377,23 @@ const playerWho = e => { const w = e && e.target && e.target.who; return w === '
 // With no text of its own (older IR), "target_player" is the extractor's reading of "target player" — unless an effect before
 // it in the same ability already chose one (then it is "that player": announce's tpFollow).
 const playerTargeted = (e, ctx) => !!playerWho(e) && (TP_TEXT.test(e.text || '') || (!e.text && (!ctx || ctx.tpLast === undefined)));
-const playerLegal = (g, p) => !!p && (p.self ? !g.eliminated : !!p.opp && !p.opp.dead);
+// An opponent with hexproof (702.11b) is not a legal target of this player's spells and abilities, on choice or on resolution.
+const playerLegal = (g, p) => !!p && (p.self ? !g.eliminated : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof());
 /** The player an effect targets: chosen on announce (`ai` gives the AI's pick), read back on resolution. */
 function chosenPlayer(g, e, ctx, ai) {
   if (ctx.tpPick && ctx.tpPick.has(e)) return ctx.tpPick.get(e);
   if (!g.table || !ctx.announcing) return undefined;
   const who = playerWho(e) || 'target_opponent';
   let pick = null;
-  const was = g.thatOpp;
-  g.thatOpp = thatOppOf(g, ctx);
+  const was = g.thatOpp, wasT = g.tpTargeting;
+  g.thatOpp = thatOppOf(g, ctx); g.tpTargeting = true;
   try {
     if (who === 'target_player' && g.pilot.chooseTargetPlayer) pick = g.pilot.chooseTargetPlayer(g, ctx, e, { self: aiSelf(e, ctx) }) || null;
     else if (ai && !(who === 'target_opponent' && g.pilot.chooseTargetPlayer)) pick = ai() || null;
     else if (who === 'target_player' && aiSelf(e, ctx)) pick = { self: true };
     else { const o = g.targetOpp(); pick = o ? { opp: o } : null; }
-  } finally { g.thatOpp = was; }
+  } finally { g.thatOpp = was; g.tpTargeting = wasT; }
+  if (pick && pick.opp && !playerLegal(g, pick)) pick = null;      // hexproof: not a legal choice
   (ctx.tpPick = ctx.tpPick || new Map()).set(e, pick);
   ctx.tpLast = pick; ctx.announced.add(e);
   return pick;
@@ -417,6 +419,88 @@ function isTargeted(e) {
 }
 /** An effect whose sentence starts "It …" / "That creature …" and names no target of its own. */
 function isAnaphor(e) { const t = String((e && e.text) || '').trim(); return /^(it|that creature)\b/i.test(t) && !/\btarget\b/i.test(t); }
+// ── changing a spell's target (Redirect Lightning, Deflecting Swat; 115.7) ──────────────────────────────────
+// A target is a permanent (ctx.picked) or a player (ctx.tpPick for the AI's "target player", ctx.anyPick for a live any-target
+// pick). A player as a new target is { player: <Game> }.
+const isPlayerAim = x => !!(x && x.player);
+/** A stack item's object: the spell, or an ability's source. */
+const stackObj = it => (it && (it.obj || it.src)) || null;
+const aimName = (g, x) => (isPlayerAim(x) ? x.player.name : (x.home && x.home !== g ? x.home.name + "'s " : '') + x.def.name);
+/** How many targets the stack item has (objects and players). */
+function targetCount(it) {
+  const c = it.ctx || {}; let n = 0;
+  if (c.picked) for (const [k, xs] of c.picked) for (const x of xs) if (x && !(c.anyPick && c.anyPick.has(k) && !(c.anyPick.get(k) || {}).obj)) n++;
+  if (c.tpPick) for (const [k, p] of c.tpPick) if (p && !(c.tpFollow && c.tpFollow.has(k))) n++;
+  if (c.anyPick) for (const [k, p] of c.anyPick) if (p && (p.opp || p.self) && !(c.tpPick && c.tpPick.has(k))) n++;
+  return n;
+}
+/** The player a { self } / { opp } pick of the stack item's controller means. */
+const pickGame = (ig, p) => (p ? (p.self ? ig : p.opp ? p.opp.game : null) : null);
+/** Kinds of target an effect's words allow (any target / target creature or player / target player …). */
+function aimKinds(e) {
+  const t = String((e && e.text) || '').toLowerCase() + ' ' + String((e && e.target && e.target.object && e.target.object.text) || '').toLowerCase(), who = e && e.target && e.target.who;
+  if (/\bany (?:other )?target\b/.test(t) || (who === 'any' && !(e.target && e.target.object) && !t.trim())) return { players: 'all', creatures: true, walkers: true, battles: true };
+  const m = /\btarget ((?:creature|player|opponent|planeswalker|battle)(?:(?:,? or |, )(?:creature|player|opponent|planeswalker|battle))*)\b/.exec(t);
+  if (m && /\bplayer\b|\bopponent\b/.test(m[1])) return { players: /\bplayer\b/.test(m[1]) ? 'all' : 'opps', creatures: /\bcreature\b/.test(m[1]), walkers: /\bplaneswalker\b/.test(m[1]), battles: /\bbattle\b/.test(m[1]) };
+  return { players: who === 'target_opponent' ? 'opps' : 'all', creatures: false, walkers: false, battles: false };
+}
+/** Words that allow players and permanents alike ("any target", "target creature or player", or an IR any-target with no words). */
+const anyWords = k => /\bany (?:other )?target\b|\btarget (?:creature|player|opponent|planeswalker|battle)(?:,? or )/i.test(String(k.text || '') + ' ' + String((k.target && k.target.object && k.target.object.text) || '') + (k.target && k.target.who === 'any' && !k.target.object ? ' any target' : ''));
+/** Players the controller `ig` of a spell may target with it: living, and (an opponent) without hexproof. */
+function playerCands(ig, k) { return ig.table.games.filter(h => !h.eliminated && (h === ig ? k.players === 'all' : !h.playerHexproof())).map(h => ({ player: h })); }
+/** Each target of the stack item that could change: { k, was, cands } (cands: other legal targets for that spell). */
+function retargetAims(g, it) {
+  const c = it.ctx || {}, ig = it.g, T = g.table, out = [];
+  if (!c || !ig) return out;
+  const so = stackObj(it);
+  // a permanent of a kind the words allow: "any target" = creature, planeswalker or battle; else the effect's own filter
+  const kindOk = (k, o) => { const kk = aimKinds(k); if (!(kk.creatures || kk.walkers || kk.battles) || !anyWords(k)) return true; return (kk.creatures && (o.home || ig).isCreature(o)) || (kk.walkers && o.def.types.has('planeswalker')) || (kk.battles && o.def.types.has('battle')); };
+  const permCands = (k, was, f) => T.games.filter(h => !h.eliminated).flatMap(h => h.bf).filter(o => o !== was && o !== so && legalTarget(ig, o) && !hexFromBlocks(ig, o, so) && kindOk(k, o) && F.matches(ig, Object.assign({}, f || {}, { text: null, controller: (f && f.controller) || null }), o, so));
+  if (c.picked) for (const [k, xs] of c.picked) {
+    if (!k || !k.target || xs.length !== 1 || !xs[0] || xs[0].kind || xs[0].zone !== 'battlefield') continue;
+    const was = xs[0], f = k.target.object || {};
+    let cands = permCands(k, was, f);
+    // damage to "any target" / "target creature or player" now on a permanent may move to a player too
+    if (k.op === 'damage' && anyWords(k)) { const kk = aimKinds(k); if (kk.players) cands = cands.concat(playerCands(ig, kk).filter(x => kk.players === 'all' || x.player !== ig)); }
+    out.push({ k, was, cands });
+  }
+  const playerAims = [];
+  if (c.tpPick) for (const [k, p] of c.tpPick) if (p && !(c.tpFollow && c.tpFollow.has(k))) playerAims.push([k, p]);
+  if (c.anyPick) for (const [k, p] of c.anyPick) if (p && (p.opp || p.self) && !(c.tpPick && c.tpPick.has(k))) playerAims.push([k, p]);
+  for (const [k, p] of playerAims) {
+    const wasG = pickGame(ig, p); if (!wasG) continue;
+    const kk = aimKinds(k);
+    let cands = playerCands(ig, kk).filter(x => x.player !== wasG && (kk.players === 'all' || x.player !== ig));
+    if (k.op === 'damage' && (kk.creatures || kk.walkers || kk.battles)) cands = cands.concat(T.games.filter(h => !h.eliminated).flatMap(h => h.bf).filter(o => o !== so && legalTarget(ig, o) && !hexFromBlocks(ig, o, so) && ((kk.creatures && (o.home || ig).isCreature(o)) || (kk.walkers && o.def.types.has('planeswalker')) || (kk.battles && o.def.types.has('battle')))));
+    out.push({ k, was: { player: wasG }, cands });
+  }
+  return out;
+}
+/** The AI's pick when it must change a target it doesn't care about: an opponent's thing (the spell's controller's first), else anything. */
+function leastBad(g, it, cands) {
+  const own = x => (isPlayerAim(x) ? x.player : (x.home || g)) === g;
+  return cands.find(x => !own(x) && (isPlayerAim(x) ? x.player : x.home) === it.g) || cands.find(x => !own(x)) || cands[0];
+}
+/** Move the stack item's target `k` from `was` to `to` (a permanent or { player }). */
+function setRetarget(g, pick) {
+  const { it, k, was, to } = pick, c = it.ctx, ig = it.g;
+  const asPick = h => (h === ig ? { self: true } : { opp: ig.opps.find(p => p.game === h) });
+  if (isPlayerAim(to)) {
+    if (c.picked) c.picked.delete(k);
+    if (c.tpPick && c.tpPick.has(k)) c.tpPick.set(k, asPick(to.player));
+    else (c.anyPick = c.anyPick || new Map()).set(k, asPick(to.player));
+  } else {
+    (c.picked = c.picked || new Map()).set(k, [to]); notePick(to, c);
+    if (c.tpPick && c.tpPick.has(k)) c.tpPick.delete(k);
+    if ((c.anyPick && c.anyPick.has(k)) || isPlayerAim(was)) (c.anyPick = c.anyPick || new Map()).set(k, { obj: to });
+    if (c.announced) c.announced.add(k);
+  }
+  if (!isPlayerAim(was) && c.aimed && c.aimed.includes(was)) c.aimed = isPlayerAim(to) ? c.aimed.filter(o => o !== was) : c.aimed.map(o => (o === was ? to : o));
+  g.note(`    ${stackObj(it).def.name}${it.kind === 'spell' ? '' : "'s ability"} now targets ${aimName(g, to)} (was ${aimName(g, was)})`);
+  if (!isPlayerAim(to)) ig.becameTargets([to], it.kind === 'spell' ? it.obj : null, c);   // the new target becomes a target of that spell or ability
+}
+/** "Permanents you control gain hexproof" (Surge of Salvation): every permanent of the filter, not only creatures. */
+const permWide = e => { const f = e && e.target && e.target.object; return !!(f && f.all && (f.types || []).map(x => String(x).toLowerCase()).includes('permanent')); };
 function ownTargets(g, e, ctx, opts) {
   const f = e.target && e.target.object;
   const who = e.target && e.target.who;
@@ -638,6 +722,8 @@ const OPS = {
     const text = ((f && f.text) || '') + ' ' + (e.text || '');
     ctx.amount = n;
     const atCreature = !!f && (f.types || []).some(t => /creature|planeswalker|permanent|battle/i.test(t)) && !/\bplayer\b|any target/i.test(text);
+    // A pick moved by Redirect Lightning to a creature or player (setRetarget writes ctx.anyPick): read it whoever aims.
+    if (!ctx.announcing && g.table && ctx.anyPick && ctx.anyPick.has(e) && !(ctx.tpPick && ctx.tpPick.has(e))) return anyTargetDamage(g, e, ctx, n, who);
     // Live play: a person aims "any target" / "target player" damage themselves (only a live pilot has the hook).
     if (g.pilot.chooseAnyTarget && g.table && !atCreature && !(f && f.all) && (ANY_TARGET.test(text) || (who === 'any' && !f))) return anyTargetDamage(g, e, ctx, n, who);
     // …and "deals N damage to target creature / planeswalker / battle": every legal one offered, theirs included.
@@ -645,7 +731,7 @@ const OPS = {
     const hit = opps => { for (const o of opps) g.damageOpp(o, n, { src: ctx.src, damage: true }); };
     // "…to target player", "…to any target" aimed at a player: the player is chosen as it goes on the stack (the AI aims at
     // the opponent it is after), and gone from the game by then, it takes nothing.
-    if (g.table && !atCreature && !(f && f.all) && (who === 'target_opponent' || who === 'target_player' || ANY_TARGET.test(text)) && !(f && /\bdamage to it\.?$/i.test(e.text || ''))) {
+    if (g.table && !atCreature && !(f && f.all) && (who === 'target_opponent' || who === 'target_player' || ANY_TARGET.test(text) || (who === 'any' && !f && !String(e.text || '').trim() && e.target && e.target.n_targets === 1)) && !(f && /\bdamage to it\.?$/i.test(e.text || ''))) {
       const p = chosenPlayer(g, e, ctx, () => { const o = g.targetOpp(); return o ? { opp: o } : null; });
       if (ctx.announcing) return false;
       if (p !== undefined) {
@@ -1671,9 +1757,16 @@ const OPS = {
       g.you.protected = true; g.note('    you have protection from everything until your next turn');
       return true;
     }
+    // "You gain hexproof until end of turn" (Surge of Salvation; 702.11b): the player, not a permanent.
+    if ((kw === 'hexproof' || kw === 'shroud') && !String(e.keyword_param || '').trim() && e.target && e.target.who === 'you' && !e.target.object && /^\s*you (?:gain|have) (?:hexproof|shroud)\b|^\s*you and permanents you control gain hexproof\b/i.test(e.text || ctx.abilityText || '')) {
+      if (ctx.announcing) return false;
+      if (kw === 'shroud' || untilOf(e) !== 'eot' || !g.table) { skip(g, ctx, 'player ' + kw + ' other than "until end of turn" hexproof: not modelled'); return false; }
+      g.youHexproof = g.table.turnId(); g.note(`    ${g.name} has hexproof until end of turn`);
+      return true;
+    }
     if (kw === 'prepared') { if (!ctx.src || ctx.src.zone !== 'battlefield' || !ctx.src.def.prepDef) return false; ctx.src.prepared = true; g.dirty(); return true; }
     // "That token gains haste" — the thing this ability just made.
-    const targets = !(isAnaphor(e) && ctx.aimed && ctx.aimed.length) && ctx.last && ctx.last.length && (/\b(it|that token|those tokens|the token|except it)\b/i.test(e.text || '') || (/^that creature gains\b/i.test(String(e.text || '').trim()) && (!(e.target && e.target.object) || /^that creature$/i.test(String(e.target.object.text || '').trim())))) ? ctx.last.filter(o => o.zone === 'battlefield') : ownTargets(g, e, ctx);
+    const targets = !(isAnaphor(e) && ctx.aimed && ctx.aimed.length) && ctx.last && ctx.last.length && (/\b(it|that token|those tokens|the token|except it)\b/i.test(e.text || '') || (/^that creature gains\b/i.test(String(e.text || '').trim()) && (!(e.target && e.target.object) || /^that creature$/i.test(String(e.target.object.text || '').trim())))) ? ctx.last.filter(o => o.zone === 'battlefield') : ownTargets(g, e, ctx, permWide(e) ? { creatures: false } : undefined);
     // "…gains protection from white until end of turn" (Hell-Bent Raider): a colour-limited protection, read where damage and blocking are
     // decided (table.protectedFrom, Game#damageCreature). It is NOT the coarse 'protection' keyword (that stops every opponent's targeting).
     const pm = kw === 'protection' ? /^from (white|blue|black|red|green)$/i.exec(String(e.keyword_param || '').trim()) : null;
@@ -2634,6 +2727,16 @@ const OPS = {
     g.note(`    awaken ${n}: ${land.def.name} gets ${n} +1/+1 counter${n === 1 ? '' : 's'} and is a 0/0 Elemental creature with haste (still a land): ${g.chars(land).power}/${g.chars(land).toughness}`);
     return true;
   },
+  /** A Class's "Level N" ability resolving (716.2a): this Class's level becomes N ("When this Class becomes level N" triggers). */
+  class_level(g, e, ctx) {
+    if (ctx.announcing) return false;
+    const o = ctx.src, n = +e.level;
+    if (!o || o.zone !== 'battlefield' || !Number.isFinite(n)) return false;     // the Class left: nothing
+    o.level = n; g.dirty();
+    g.note(`    ${o.def.name} becomes level ${n}`);
+    g.emit('level_up', { obj: o, level: n });
+    return true;
+  },
   modal(g, e, ctx) {
     if (!e.modes || !e.modes.options) return false;
     const picks = (ctx.modePicks && ctx.modePicks.get(e)) || entwinedModes(e, ctx) || g.pilot.chooseModes(g, moreModes(g, e, ctx.next), ctx);      // chosen on announcement at a table
@@ -2803,6 +2906,16 @@ const OPS = {
       const [o] = /dealt by target creature/i.test(at) ? chosen(g, e, ctx, pick) : ctx.announcing ? [] : pick();
       if (ctx.announcing || !o) return false;
       o.preventByKey = T.turnId(); g.note(`    damage ${o.home.name}'s ${o.def.name} would deal this turn is prevented`);
+      return true;
+    }
+    // "Prevent all damage that black and/or red sources would deal to creatures you control this turn" (Surge of Salvation):
+    // any damage, combat or not, from a source of one of those colours to a creature you control as it would be dealt.
+    const cs = /damage that ((?:(?:white|blue|black|red|green)(?:,? (?:and\/or|or|and) )?)+) sources would deal\b(?: to creatures you control this turn)?/i.exec(at);
+    if (cs && f && f.all && f.controller === 'you' && (f.types || []).map(x => String(x).toLowerCase()).includes('creature')) {
+      if (ctx.announcing) return false;
+      const colours = [...cs[1].toLowerCase().matchAll(/white|blue|black|red|green/g)].map(m => COLOUR_OF[m[0]]);
+      (g.colourShields = (g.colourShields || []).filter(x => x.key === T.turnId())).push({ key: T.turnId(), colours });
+      g.note(`    damage ${cs[1].toLowerCase()} sources would deal to ${g.name}'s creatures this turn is prevented`);
       return true;
     }
     // Damage to you (and your planeswalkers) this turn.
@@ -2983,29 +3096,25 @@ const OPS = {
     // [with a single target]": one target of a spell on the stack moves to another the same spell could take.
     { const rm = /^(?:you may )?(?:change the target of|choose new targets for) target (spell or ability|spell|instant or sorcery spell)( with a single target)?\.?$/i.exec(String(e.text || '').trim());
       if (rm && g.table) {
-        const T = g.table, single = !!rm[2], kind = rm[1].toLowerCase();
-        const aims = it => (it.ctx && it.ctx.picked ? [...it.ctx.picked].filter(([k, xs]) => k && k.target && xs.length === 1 && xs[0] && !xs[0].kind && xs[0].zone === 'battlefield') : []);
-        const candsFor = (it, k, was) => T.games.filter(h => !h.eliminated).flatMap(h => h.bf).filter(o => o !== was && o !== it.obj && legalTarget(it.g, o) && F.matches(it.g, Object.assign({}, k.target.object || {}, { text: null }), o, it.obj));
-        const items = T.stack.filter(it => it.obj !== ctx.src && (it.kind === 'spell' || kind === 'spell or ability') && it.obj && (kind !== 'instant or sorcery spell' || it.obj.def.types.has('instant') || it.obj.def.types.has('sorcery')) && (() => {
+        const T = g.table, single = !!rm[2], kind = rm[1].toLowerCase(), may = /^you may\b/i.test(String(e.text || '').trim());
+        const aims = it => retargetAims(g, it);
+        const items = T.stack.filter(it => stackObj(it) && it.obj !== ctx.src && (it.kind === 'spell' || kind === 'spell or ability') && (kind !== 'instant or sorcery spell' || (it.kind === 'spell' && (it.obj.def.types.has('instant') || it.obj.def.types.has('sorcery')))) && (() => {
           const xs = aims(it); if (!xs.length) return false;
-          if (single && [...it.ctx.picked.values()].flat().filter(Boolean).length !== 1) return false;
-          return xs.some(([k, ys]) => candsFor(it, k, ys[0]).length > 0);
+          if (single && targetCount(it) !== 1) return false;               // "with a single target" (115.7a): exactly one target, a player counted
+          return xs.some(a => a.cands.length > 0);
         })());
-        const opts = items.map(it => ({ it, aims: aims(it).map(([k, ys]) => ({ k, was: ys[0], cands: candsFor(it, k, ys[0]) })).filter(a => a.cands.length) }));
+        const opts = items.map(it => ({ it, aims: aims(it).filter(a => a.cands.length) }));
         // The spell (or ability) is this one's target, chosen as it is cast; its new target is chosen as this resolves.
         const [aimed] = chosen(g, e, ctx, () => { if (!items.length) return []; const p = g.pilot.chooseRetargetItem ? g.pilot.chooseRetargetItem(g, opts, ctx.src, ctx.aim || null) : (g.pilot.chooseRetarget ? (g.pilot.chooseRetarget(g, opts, ctx.src, ctx.aim || null) || {}).it : null); return p ? [p] : []; });
         if (ctx.announcing) return false;
         const was0 = ctx.announced && ctx.announced.has(e);
         const opts1 = was0 ? opts.filter(o => o.it === aimed) : opts;
-        if (!opts1.length) return false;
-        const pick = g.pilot.chooseRetarget ? g.pilot.chooseRetarget(g, opts1, ctx.src, was0 ? aimed : ctx.aim || null) : null;
+        if (!opts1.length) { if (was0 && aimed) g.note(`    ${stackObj(aimed).def.name}: no other legal target, its target stays`); return false; }
+        let pick = g.pilot.chooseRetarget ? g.pilot.chooseRetarget(g, opts1, ctx.src, was0 ? aimed : ctx.aim || null) : null;
+        // "Change the target" is not optional (115.7a): with another legal target, it changes — the AI's least bad one
+        if ((!pick || !pick.to) && !may) { const o = opts1[0], a = o.aims[0]; pick = { it: o.it, k: a.k, was: a.was, to: leastBad(g, o.it, a.cands) }; }
         if (!pick || !pick.to) return false;
-        const { it, k, was, to } = pick;
-        it.ctx.picked.set(k, [to]);
-        const ap = it.ctx.anyPick && it.ctx.anyPick.get(k); if (ap && ap.obj === was) it.ctx.anyPick.set(k, Object.assign({}, ap, { obj: to }));
-        if (it.ctx.aimed && it.ctx.aimed.includes(was)) it.ctx.aimed = it.ctx.aimed.map(o => (o === was ? to : o));
-        g.note(`    ${it.obj.def.name} now targets ${to.home && to.home !== it.g ? to.home.name + "'s " : ''}${to.def.name} (was ${was.def.name})`);
-        it.g.becameTargets([to], it.kind === 'spell' ? it.obj : null, it.ctx);   // the new target becomes a target of that spell or ability
+        setRetarget(g, pick);
         return true;
       } }
     // Unstable Glyphbridge: "for each player, choose a creature with power 2 or less that player controls. Then destroy all
@@ -3828,10 +3937,11 @@ function anyTargetDamage(g, e, ctx, n, who) {
     if (pick && pick.obj && ctx.announcing) { ctx.picked.set(e, [pick.obj]); notePick(pick.obj, ctx); }
   }
   if (ctx.announcing || !pick) return false;
-  if (pick.opp) { if (pick.opp.dead) return false; g.damageOpp(pick.opp, n, { src: ctx.src, damage: true }); return n > 0; }
+  if (pick.opp) { if (pick.opp.dead || pick.opp.game.playerHexproof()) return false; g.damageOpp(pick.opp, n, { src: ctx.src, damage: true }); return n > 0; }
   if (pick.self) { if (g.eliminated) return false; g.note(`    ${n} damage to ${g.name}`); g.damageYou(n, ctx.src); return n > 0; }
   const o = pick.obj, h = o && o.home;
   if (!o || !legalTarget(g, o, ctx) || !h) return false;
+  if (h !== g) n = g.modDamage(n, ctx.src, { perm: true });                     // "…or a permanent an opponent controls" (Artist's Talent)
   if (h.isCreature(o)) { dieExileMark(g, ctx, [o]); g.damageCreature(o, n, ctx.src); ctx.damaged = [o]; }
   else g.damagePermanent(o, n, ctx.src);                                          // a planeswalker or battle
   g.note(`    ${n} damage to ${h === g ? '' : h.name + "'s "}${o.def.name}`);
@@ -4275,7 +4385,12 @@ function runList(g, list, ctx) {
         else (g.table ? g.table.nextUpkeep : (g.atUpkeep = g.atUpkeep || [])).push(fn);
         ctx.prevDid = true; any = true; continue;
       } }
-    if (e.op === 'branch' && e.condition && MORE_MODES.test(String(e.condition.text || '').trim())) continue;   // read by the modes before it (moreModes)
+    if (e.op === 'branch' && e.condition && MORE_MODES.test(String(e.condition.text || '').trim())) {     // read by the modes before it (moreModes)
+      // it took effect only when a second mode was chosen (and the modes ran): coverage sees the clause then
+      const pm = list[list.indexOf(e) - 1], mp = pm && ctx.modePicks && ctx.modePicks.get(pm);
+      if (COV.COV.on && !ctx.announcing && pm && pm.op === 'modal' && mp && mp.length > Math.max(1, (pm.modes && pm.modes.choose) || 1)) COV.paid(e, g);
+      continue;
+    }
     if (e.condition && !tax && !unlessDone && !(ctx.activated && /^(?:activate )?only (?:if|during)\b/i.test(String(e.condition.text || '').trim()))) {   // ("…and only if", "Activate only during your upkeep": an activation condition, checked as it was activated)
       // "Otherwise" is the other arm of the condition just before it.
       const otherwise = /^otherwise\b/i.test(String(e.condition.text || '').trim());

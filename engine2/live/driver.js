@@ -1363,10 +1363,11 @@ function makeDriver(c, port, hs) {
     },
     /** "Target opponent" / "target player": which one (once per spell or ability). */
     chooseOpponent(g) {
-      const opps = g.livingOpps();
+      // choosing a target (effects.chosenPlayer): an opponent with hexproof is not offered (702.11b)
+      const opps = g.tpTargeting ? g.targetableOpps() : g.livingOpps();
       if (!opps.length) return null;
       const key = D.resolving;
-      if (key && D.oppChoice.has(key) && !D.oppChoice.get(key).dead) return D.oppChoice.get(key);
+      if (key && D.oppChoice.has(key) && !D.oppChoice.get(key).dead && opps.includes(D.oppChoice.get(key))) return D.oppChoice.get(key);
       let pick = opps[0];
       if (opps.length > 1) {
         const dflt = g.focusOpp() || opps[0];
@@ -1388,7 +1389,7 @@ function makeDriver(c, port, hs) {
      */
     chooseAnyTarget(g, ctx, w) {
       const k = anyTargetKinds(w.text, w.who, w.playersOnly);
-      const opps = g.livingOpps();
+      const opps = g.targetableOpps();                 // an opponent with hexproof can't be targeted (702.11b)
       const players = k.players ? opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life, _: { opp: p } })) : [];
       if (k.players === 'all' && !g.eliminated) players.push({ key: 'player:' + g.seat, kind: 'player', seat: g.seat, name: g.name, life: g.you.life, _: { self: true } });
       const perms = [], txt = String(w.text || '');
@@ -1425,7 +1426,7 @@ function makeDriver(c, port, hs) {
      * (themselves for what helps — draw, gain life — an opponent for what hurts). Returns { self } | { opp }.
      */
     chooseTargetPlayer(g, ctx, e, hint) {
-      const opps = g.livingOpps();
+      const opps = g.targetableOpps();                 // an opponent with hexproof can't be targeted (702.11b)
       const good = hint ? !!hint.self : e.op === 'draw' || e.op === 'gain_life';
       const dflt = good ? 'player:' + g.seat : 'player:' + ((g.focusOpp() || opps[0] || { game: g }).game.seat);
       const options = [{ key: 'player:' + g.seat, kind: 'player', seat: g.seat, name: g.name, life: g.you.life }].concat(opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })));

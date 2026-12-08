@@ -1125,7 +1125,21 @@ class Game {
     for (const [p, o] of [[this, mine], [h, theirs]]) if (p && o && o.zone === 'library' && !p.pilot.keepOnTop(p, o)) { p.move(o, 'hand'); p.move(o, 'library', { bottom: true }); }
     return won;
   }
-  targetOpp() { return this.thatOpp && !this.thatOpp.dead ? this.thatOpp : this.focusOpp(); }
+  targetOpp() {
+    // While a target is being chosen (effects.chosenPlayer sets tpTargeting): only an opponent who can be targeted (702.11b).
+    if (this.tpTargeting) {
+      if (this.thatOpp && !this.thatOpp.dead && !this.thatOpp.game.playerHexproof()) return this.thatOpp;
+      let best = null; for (const o of this.opps) if (!o.dead && !o.game.playerHexproof() && (!best || o.life < best.life)) best = o; return best;
+    }
+    return this.thatOpp && !this.thatOpp.dead ? this.thatOpp : this.focusOpp();
+  }
+  /**
+   * "You have hexproof" / "You gain hexproof until end of turn" (702.11b): this player can't be the target of spells or
+   * abilities their opponents control. `youHexproof` = the turn key it lasts through (Surge of Salvation).
+   */
+  playerHexproof() { return !!(this.youHexproof && this.table && this.youHexproof === this.table.turnId()); }
+  /** The opponents this player may target now (an opponent with hexproof is not one). */
+  targetableOpps() { return this.livingOpps().filter(p => !p.game.playerHexproof()); }
   /** An opponent draws cards (their draw step, or one of your effects). */
   oppDraw(opp, n, info) {
     if (!opp || opp.dead || n <= 0) return;
@@ -1263,6 +1277,19 @@ class Game {
           this.move(o, 'graveyard'); changed = true;
         }
         else if ((o.damage >= ch.toughness || dt) && !ch.keywords.has('indestructible')) { if (!this.umbraSave(o, this.regenShield(o)) && !this.regenerate(o)) this.move(o, 'graveyard'); changed = true; }   // 704.5g/h: destroyed
+      }
+      // 704.5s / 714.4: a Saga with at least as many lore counters as its final chapter number, and no chapter ability of its own
+      // that has triggered but not yet left the stack, is sacrificed (Urza's Saga: right after chapter III resolves).
+      for (const o of this.bf.slice()) {
+        if (o.zone !== 'battlefield' || !o.def.subtypes.includes('Saga') || o.neutered || o.blank) continue;
+        const ch = o.def.triggers.filter(r => r.a.trigger && r.a.trigger.event === 'saga_chapter');
+        if (!ch.length) continue;
+        const last = Math.max(...ch.flatMap(r => chapterNums(r)));
+        if (!Number.isFinite(last) || ((o.counters || {}).lore || 0) < last) continue;
+        const pending = (this.table ? this.table.stack : []).some(it => it.ctx && it.ctx.sagaChapter === o) || this.queue.some(q => q.src === o && q.rec && q.rec.a && q.rec.a.trigger && q.rec.a.trigger.event === 'saga_chapter');
+        if (pending) continue;
+        this.note(`${o.def.name} is sacrificed (last chapter)`);
+        this.sacrifice(o); changed = true;
       }
       // The other checks in one pass (one copy of the battlefield, not five).
       let seen = null;
@@ -1795,6 +1822,7 @@ class Game {
     if (!(n > 0) || !o || o.zone !== 'battlefield') return 0;
     // Protection (702.16e): damage from a source of a quality it is protected from is prevented (the creature's text, Auras, Equipment, granted).
     if (src && src.def && (o.home || this) && require('./table').protectedFrom(o.home || this, o, src)) { this.note(`    damage from ${src.def.name} to ${o.def.name} is prevented (protection)`); return 0; }
+    if (src && src.def && require('./table').colourShield(o.home || this, o, src)) { this.note(`    damage from ${src.def.name} to ${o.def.name} is prevented`); return 0; }
     n = this.shieldCreature(o, n);
     if (!(n > 0)) return 0;
     this.noteDealt(src, o, null, n, false);
@@ -2373,14 +2401,14 @@ class Game {
           units = units.concat(u);
         }
         if (!ok || units.length <= input + inputPips.length) continue;
-        options.push({ units, input, inputPips, life: (cost.life || 0) + pain, only, extra: extra || null, noTap: !!extra && !cost.tap });
+        options.push({ units, input, inputPips, life: (cost.life || 0) + pain, only, extra: extra || null, noTap: !!extra && !cost.tap, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null });
         if (sac) oneShot = true;
       }
       if (!options.length) continue;
       const choose = opts => {
         if (!opts.length) return null;
         let pick;
-        if (opts.every(o => o.units.length === 1 && !o.input && !o.life && !o.extra)) pick = { units: [[...new Set(opts.map(o => o.units[0]).join('').split(''))].join('')], input: 0, life: 0 };
+        if (opts.every(o => o.units.length === 1 && !o.input && !o.life && !o.extra)) pick = { units: [[...new Set(opts.map(o => o.units[0]).join('').split(''))].join('')], input: 0, life: 0, gainedRec: opts.length === 1 ? opts[0].gainedRec || null : null };   // (one option only: then the mana is that ability's)
         else {
           const net = o => o.units.length - o.input - (o.inputPips || []).length;
           // A land that taps for one mana with no strings is kept simple; the filter ability is used only when it nets more.
@@ -2399,7 +2427,7 @@ class Game {
           if ((mult > 1 || same) && made.length === 1 && made[0].length > 1) linked = { colours: made[0], build: c => build([c]) };
           pick = Object.assign({}, pick, { units: linked ? build([made[0][0]]) : [].concat(...Array(mult).fill(made), same ? Array(same).fill(made.length === 1 ? made[0] : [...new Set(made.join('').split(''))].join('')) : [], other) });
         }
-        return { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: pick.life, oneShot: oneShot && options.length === 1, extra: pick.extra || null, noTap: !!pick.noTap,
+        return { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: pick.life, oneShot: oneShot && options.length === 1, extra: pick.extra || null, noTap: !!pick.noTap, gainedRec: pick.gainedRec || null,
           bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze), mult: mult > 1 && !pick.input && !oneShot && !pick.noTap ? mult : 1, linked };
       };
       // Mana with a spending restriction is offered only for spells it may pay for (`sourcesFor`).
@@ -2517,6 +2545,8 @@ class Game {
     // a trigger that adds no mana is an ordinary triggered ability (605.1b), on the stack when a player next gets priority.
     // (Those that add mana are the source's manaBonus, cards.js; an unread one is flagged by Game#audit.)
     if (s.obj && this.listens('tapped_for_mana')) this.emit('tapped_for_mana', { obj: s.obj, controller: 'you' });
+    // a mana ability the permanent gained itself (Urza's Saga's "{T}: Add {C}") produced this mana: coverage sees its effect run
+    if (COV.COV.on && s.gainedRec) for (const e of s.gainedRec.a.effects || []) COV.paid(e, this);
   }
   /** There is one monarch at the table. */
   becomeMonarch() {
@@ -3863,8 +3893,7 @@ class Game {
       this.flush();
       return;
     }
-    if (rec.levelUp) { obj.level = rec.levelUp; this.dirty(); this.emit('level_up', { obj, level: rec.levelUp }); }   // "When this Class becomes level 2" 
-    else this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, activated: true, abilityText: a.text || '', sacrificed: sacd, costTapped,
+    this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, activated: true, abilityText: a.text || '', sacrificed: sacd, costTapped,
       equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [costDiscarded] : undefined, returnedLand: costReturned });
     if (rec.outlast) this.emit('outlast', { obj, controller: 'you' });   // "Whenever you activate this creature's outlast ability" (K7c)
     this.flush();
@@ -4036,7 +4065,7 @@ class Game {
     const last = Math.max(...chapters.flatMap(c => c.at));
     for (const c of chapters) if (c.at.includes(n)) {
       this.note(`${obj.def.name} — chapter ${ROMAN[n]}`);
-      this._ability(obj, obj.def.name, c.r.a.effects, { src: obj, abilityText: c.r.a.text || '' });
+      this._ability(obj, obj.def.name, c.r.a.effects, { src: obj, abilityText: c.r.a.text || '', sagaChapter: obj });
     }
     this.flush();
     // Sacrificed once the last chapter has left the stack (here: by the end of the turn at the latest).
