@@ -403,5 +403,28 @@ console.log('An "Activate only if …" condition the engine cannot read: the abi
   check('Game#activationCondition: false (not allowed through), and a gap is recorded for the card', me.activationCondition(gt, a) === false && skipsOf(me, 'Greenhilt Trainee').some(x => /activation condition not read/.test(x)), skipsOf(me, 'Greenhilt Trainee'));
   check('no condition at all: true', me.activationCondition(gt, { text: '{T}: Draw a card.' }) === true);
 }
+
+// ───────────────────────────── Tempt with Vengeance ─────────────────────────────
+console.log('Tempt with Vengeance — "Tempting offer — Create X 1/1 red Elemental creature tokens with haste. Each opponent may create X 1/1 red Elemental creature tokens with haste. For each opponent who does, create X 1/1 red Elemental creature tokens with haste."');
+for (const accept of [[true, false], [true, true], [false, false]]) {
+  const { t, g, put } = pod([['Tempt with Vengeance'], ['Craw Wurm'], ['Hill Giant']]);
+  const me = g[0], op = g[1], op2 = g[2];
+  lands(me, put, 'Mountain', 3);
+  const asked = [];
+  op.pilot.chooseMay = (h, c, text) => { asked.push(['op', text]); return accept[0]; };
+  op2.pilot.chooseMay = (h, c, text) => { asked.push(['op2', text]); return accept[1]; };
+  me.pilot.chooseX = () => 2; me.pilot.xFor = () => 2;
+  const o = put(me, 'Tempt with Vengeance', 'hand'); t.active = me;
+  const info = me.castable(o, 'hand'); if (info) info.x = 2;
+  if (info) { me.cast(o, info); resolveAll(t, me); }
+  const el = h => tokens(h, 'Elemental');
+  const n = accept.filter(Boolean).length;
+  const label = accept.map(a => (a ? 'accepts' : 'declines')).join(', ');
+  check(`X = 2, opponents ${label}: each opponent is asked`, asked.length === 2 && /create X 1\/1 red Elemental creature tokens with haste/i.test(asked[0][1]), asked);
+  check(`…you get 2 + 2 for each who does (${2 + 2 * n}); each accepting opponent gets 2, a declining one none`, el(me).length === 2 + 2 * n && el(op).length === (accept[0] ? 2 : 0) && el(op2).length === (accept[1] ? 2 : 0), [el(me).length, el(op).length, el(op2).length]);
+  const tk = el(me)[0];
+  check('…1/1 red Elementals with haste', !!tk && pt(tk) === '1/1' && me.hasKw(tk, 'haste') && (tk.def.colors || []).join() === 'R', tk && pt(tk));
+  if (!accept[0] && !accept[1]) check('nothing flagged', !skipsOf(me, 'Tempt with Vengeance').length, skipsOf(me, 'Tempt with Vengeance'));
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

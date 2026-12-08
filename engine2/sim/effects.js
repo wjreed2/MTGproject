@@ -2686,7 +2686,7 @@ const OPS = {
       return did;
     }
     // Tempting offer: "For each opponent who searches a library this way, …" — those who took the offer (search_library).
-    let n = e.n && e.n.of && /^opponents? who (?:searches|search) a library this way$/i.test(String(e.n.of.text || '').trim()) ? (ctx.tempted || 0) : F.quantity(g, e.n, ctx, 1);
+    let n = e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim()) ? (ctx.tempted || 0) : F.quantity(g, e.n, ctx, 1);
     if (n == null) return skip(g, ctx, 'repeat count: ' + ((e.n && e.n.formula) || e.text || ''));
     if (n > MAX_REPEAT) { skip(g, ctx, 'repeat count capped at ' + MAX_REPEAT); n = MAX_REPEAT; }
     ctx.parentText = e.text || ctx.parentText;
@@ -3957,6 +3957,26 @@ function runList(g, list, ctx) {
       if (nx && nx.op === 'transform_flip') COV.paid(nx, g);     // (the transform is done: it entered back face up)
       h.note(`    ${card.frontDef.name} returns to the battlefield tapped and transformed: ${card.def.name}`); h.audit(card);
       ctx.last = [card]; ctx.prevDid = true; any = true; continue;
+    }
+    // Tempting offer (Tempt with Vengeance): "Each opponent may create X 1/1 red Elemental creature tokens with haste." Each
+    // opponent decides in turn order (the person is asked); those who do make the tokens; ctx.tempted counts them for "For each
+    // opponent who does, create X …".
+    if (e.op === 'create_token' && e.target && e.target.who === 'each_opponent' && /^each opponent may create\b/i.test(String(e.text || '').trim())) {
+      if (ctx.announcing || !g.table) { ctx.prevDid = false; continue; }
+      ctx.tempted = 0;
+      const what = String(e.text).trim().replace(/^each opponent may /i, '').replace(/\.$/, '');
+      const xs = ctx.x != null ? ' (X = ' + ctx.x + ')' : '';
+      for (const p of g.livingOpps()) {
+        const h = p.game;
+        if (!h || h.eliminated) continue;
+        const yes = h.pilot.chooseMay ? h.pilot.chooseMay(h, { src: ctx.src }, what + xs) : (h.pilot.acceptTemptingTokens ? h.pilot.acceptTemptingTokens(h, ctx.x || 0) : (ctx.x || 0) <= 2);
+        if (!yes) { g.note(`    ${h.name} declines`); continue; }
+        ctx.tempted++;
+        const cp = Object.assign({}, e, { condition: null, target: { who: 'you' } }); COV.alias(cp, e);
+        OPS.create_token(h, cp, { src: ctx.src, x: ctx.x, spell: ctx.spell });
+        h.flush();
+      }
+      ctx.prevDid = ctx.tempted > 0; any = any || ctx.tempted > 0; continue;
     }
     // Rose Room Treasurer: "Otherwise, you may pay {X}. When you do, this creature deals X damage to any target." The other arm of
     // the condition before it; X is chosen and paid as this ability resolves, then the reflexive trigger (603.12) goes on the
