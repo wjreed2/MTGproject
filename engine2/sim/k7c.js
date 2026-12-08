@@ -36,12 +36,106 @@ function parse(def) {
     else def.k7cUnread = (def.k7cUnread || []).concat('mobilize: number not read');
     strip(def, kwOwn('mobilize'));
   }
+  if (kw.has('backup')) backupParse(def);
+  // Partner with [name] (702.124j): "When this permanent enters, target player may put [name] into their hand from their
+  // library, then shuffle." (The deck-building half does nothing in play.)
+  if (kw.has('partner with')) {
+    const nm = (String(kw.get('partner with') || '').trim() || printedLine(def, 'partner with') || '').replace(/\.$/, '').trim();
+    strip(def, kwOwn('partner with'));
+    def.statics = def.statics.filter(r => !/^partner with\b/i.test(String(r.a.text || '').trim()));
+    if (nm) def.partnerWith = /^itself$/i.test(nm) ? (def.frontName || def.name) : nm;
+    else def.k7cUnread = (def.k7cUnread || []).concat('partner with: name not read');
+  }
+  // Outlast [cost] (702.107a): "[Cost], {T}: Put a +1/+1 counter on this creature. Activate only as a sorcery." Built here;
+  // "Whenever you activate this creature's outlast ability" (Herald of Anafenza) is the event 'outlast' (Game#activate).
+  if (kw.has('outlast')) {
+    const raw = String(kw.get('outlast') || '').trim() || printedLine(def, 'outlast') || '';
+    const cost = /^((?:\{[^}]+\})+)$/.exec(raw.replace(/\s+/g, ''));
+    strip(def, kwOwn('outlast'));
+    if (!cost) def.k7cUnread = (def.k7cUnread || []).concat('outlast: cost not read: ' + raw);
+    else def.activated.push({ a: { kind: 'activated', cost: { mana: cost[1].toUpperCase(), tap: true }, activation_limit: 'sorcery_only',
+      effects: [{ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { or_self: true } }, text: 'Put a +1/+1 counter on this creature' }],
+      text: `Outlast ${cost[1]} (${cost[1]}, {T}: Put a +1/+1 counter on this creature. Activate only as a sorcery.)` }, idx: 'outlast', outlast: true });
+    for (const r of def.triggers) if (/^whenever you activate this creature'?s outlast ability\b/i.test(String(r.a.text || '').trim())) r.a = Object.assign({}, r.a, { trigger: { event: 'outlast', subject: { or_self: true }, controller_scope: 'you' } });
+  }
+  // A granted outlast ("Other Sliver creatures you control have outlast {2}"): not modelled.
+  if (/\b(?:have|has) outlast\b/i.test(String(def.text || ''))) def.k7cUnread = (def.k7cUnread || []).concat('granted outlast ("… have outlast"): not modelled');
   for (const k of ['offspring', 'squad']) {
     if (!kw.has(k)) continue;
     // "create that many tokens that are copies of it" / "create a 1/1 token copy of it": the trigger is the keyword's own.
     const own = new RegExp('^\\s*' + k + '\\b|^when this creature enters, (?:if its offspring cost was paid, )?create (?:a 1/1 token copy of it|that many tokens that are copies of it)', 'i');
     strip(def, own);
   }
+}
+
+const normLine = t => String(t || '').replace(/\s*\([^)]*\)/g, '').replace(/\.$/, '').replace(/\s+/g, ' ').trim().toLowerCase();
+/**
+ * Backup N (702.165a): "When this creature enters, put N +1/+1 counters on target creature. If that's another creature, it
+ * also gains the non-backup abilities of this creature printed below this one until end of turn." Read from the printed
+ * text: each line below the backup line is a keyword line (each word a keyword of the card), or one of the card's own
+ * triggered or activated abilities (its record in the card data). Anything else (a static ability) is not granted by the
+ * kernel: the card is flagged. Several instances on one line (Conclave Sledge-Captain) each grant the lines below.
+ */
+function backupParse(def) {
+  const lines = String(def.faceText || def.text || '').split('\n');
+  const i = lines.findIndex(l => /^\s*backup \d+/i.test(l));
+  strip(def, kwOwn('backup'));
+  if (i < 0) { def.k7cUnread = (def.k7cUnread || []).concat('backup: line not read'); return; }
+  const ns = [...lines[i].replace(/\([^)]*\)/g, '').matchAll(/\bbackup (\d+)/gi)].map(m => +m[1]);
+  const grants = { kws: [], trig: [], acts: [] }, unread = [];
+  for (const raw of lines.slice(i + 1)) {
+    const line = normLine(raw);
+    if (!line) continue;
+    const words = line.split(/,\s*/);
+    if (words.every(w => def.keywords.has(w))) { grants.kws.push(...words); continue; }
+    const same = r => { const t = normLine(r.a && r.a.text); return t === line || t.replace(/^[a-z' -]+ — /, '') === line.replace(/^[a-z' -]+ — /, ''); };
+    const tr = def.triggers.find(same), ac = def.activated.find(same);
+    if (tr) grants.trig.push(tr); else if (ac) grants.acts.push(ac); else unread.push(raw.replace(/\s*\([^)]*\)/g, '').trim());
+  }
+  def.backup = { ns, grants };
+  if (unread.length) def.k7cUnread = (def.k7cUnread || []).concat('backup: granting this ability is not modelled: ' + unread.join(' / ').slice(0, 90));
+}
+function backupRec(def, n) {
+  return { a: { kind: 'triggered', trigger: { event: 'etb', controller_scope: 'you' }, effects: [{ op: 'backup', n, grants: def.backup.grants, text: `put ${n} +1/+1 counter${n === 1 ? '' : 's'} on target creature` }],
+    text: `Backup ${n} — put ${n} +1/+1 counter${n === 1 ? '' : 's'} on target creature; if that's another creature, it gains the abilities below until end of turn` }, idx: 'backup', keyword: true,
+    check: g => { const { legalTarget } = require('./effects'); return g.bf.concat(g.foreignBf()).some(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && legalTarget(g, o)); } };
+}
+/** effects.js OPS.backup (announced: the target is chosen as the trigger goes on the stack). */
+function backupOp(g, e, ctx, chosen, legalTarget) {
+  const src = ctx.src;
+  const cands = () => g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && legalTarget(g, o));
+  const picks = chosen(g, e, ctx, () => { const c = cands(); return c.length ? g.pilot.chooseCreatures(g, c, 1, 'backup', ctx) : []; });
+  if (ctx.announcing) return false;
+  const o = picks[0];
+  if (!o || o.zone !== 'battlefield') return false;
+  const h = o.home || g;
+  h.addCounter(o, '+1/+1', e.n);
+  g.note(`    backup ${e.n}: ${e.n} +1/+1 counter${e.n === 1 ? '' : 's'} on ${o.def.name}`);
+  if (o === src) return true;
+  const G = e.grants, now = g.table ? g.table.turnId() : g.turnKey, entry = o.bfEntries || 0, got = [];
+  for (const k of G.kws) { h.addMod(o, { kw: k, until: 'eot' }); got.push(k); }
+  for (const r of G.trig) { (o.gained = o.gained || []).push({ event: r.a.trigger.event, rec: Object.assign({}, r, { granted: true }), until: now, entry, by: g }); got.push('"' + String(r.a.text || '').slice(0, 50) + '"'); }
+  for (const r of G.acts) { o.gainedActs = (o.gainedActs || []).concat([Object.assign({}, r, { granted: true, until: now, entry, idx: 'backup:' + r.idx })]); got.push('"' + String(r.a.text || '').slice(0, 50) + '"'); }
+  h.dirty();
+  if (got.length) g.note(`    ${o.def.name} gains ${got.join(', ')} until end of turn`);
+  return true;
+}
+
+function partnerRec(name) {
+  const text = `target player may put ${name} into their hand from their library, then shuffle`;
+  return { a: { kind: 'triggered', trigger: { event: 'etb', controller_scope: 'you' }, effects: [{ op: 'partner_with', name, target: { who: 'target_player', n_targets: 1 }, text }], text: `Partner with ${name} — ${text}` }, idx: 'partner with', keyword: true };
+}
+/** effects.js OPS.partner_with: the player chosen as it went on the stack (runList set who / thatOpp) may take the card. */
+function partnerOp(g, e, ctx) {
+  if (ctx.announcing) return false;
+  const p = e.target && e.target.who === 'you' ? g : (g.thatOpp && !g.thatOpp.dead ? g.thatOpp.game : null);
+  if (!p || p.eliminated) return false;
+  const card = p.you.library.find(o => (o.def.frontName || o.def.name) === e.name || o.def.name === e.name);
+  const yes = card && (p.pilot.choosePartnerWith ? p.pilot.choosePartnerWith(p, e.name, card) : true);
+  if (yes) { p.move(card, 'hand'); p.note(`    ${p.name} reveals ${e.name} and puts it into their hand`); }
+  else p.note(`    ${p.name} ${card ? 'does not take' : 'has no'} ${e.name}${card ? '' : ' in their library'}`);
+  p.shuffle(p.you.library);
+  return true;
 }
 
 /** The person / AI choice for fabricate: 'counters' or 'tokens'. */
@@ -121,6 +215,9 @@ function entered(g, obj) {
   if (obj.offspringPaid && !obj.neutered) g.queue.push({ src: obj, rec: OFFSPRING_REC, evt: evt(1) });
   if (obj.squadPaid > 0 && !obj.neutered) g.queue.push({ src: obj, rec: SQUAD_REC, evt: evt(obj.squadPaid) });
   obj.offspringPaid = false; obj.squadPaid = 0;
+  if (d.partnerWith && !obj.neutered) g.queue.push({ src: obj, rec: partnerRec(d.partnerWith), evt: evt(0) });
+  // Backup: one trigger per instance; 603.3d — with no creature to target it is not put on the stack (the creature itself is one).
+  if (d.backup && !obj.neutered) for (const n of d.backup.ns) g.queue.push({ src: obj, rec: backupRec(d, n), evt: evt(n) });
 }
 /** Game#combatPhase: each declared attacker's "whenever this creature attacks" keyword triggers. */
 function attacks(g, o) {
@@ -136,10 +233,18 @@ const VERIFIED = new Set([
   "Imperial Hullbreachers", "Wasteland Raider", "Ruthless Radrat", "Thrill-Kill Disciple", "Ultramarines Honour Guard", "Powder Ganger", "Sicarian Infiltrator",
   // offspring
   "Prosperous Bandit", "Iridescent Vinelasher", "Intrepid Rabbit", "Darkstar Augur", "Steampath Charger", "Agate Instigator",
+  // partner with
+  "Lore Weaver", "Ley Weaver", "Proud Mentor",
   // mobilize
+  // backup
+  "Boon-Bringer Valkyrie", "Sigiled Sentinel", "Golden-Scale Aeronaut", "Redcap Heelslasher", "Fearless Skald", "Serpent-Blade Assailant",
+  "Consuming Aetherborn", "Saiba Cryptomancer", "Cragsmasher Yeti", "Bola Slinger", "Scorn-Blade Berserker", "Conclave Sledge-Captain",
+  // outlast
+  "Ainok Bond-Kin", "Abzan Falconer", "Mer-Ek Nightblade", "Abzan Battle Priest", "Tuskguard Captain", "Longshot Squad", "Envoy of the Ancestors",
+  "Herald of Anafenza", "Salt Road Patrol", "Disowned Ancestor",
   "Voice of Victory", "Dragonback Lancer", "Shock Brigade", "Dalkovan Packbeasts", "Nightblade Brigade", "Avenger of the Fallen", "Venerated Stormsinger",
 ]);
-const KEYS = ['fabricate', 'mobilize', 'offspring', 'squad'];
+const KEYS = ['fabricate', 'mobilize', 'offspring', 'squad', 'backup', 'outlast', 'partner with'];
 function audit(def) {
   const out = (def.k7cUnread || []).slice();
   const name = def.frontName || def.name;
@@ -147,4 +252,4 @@ function audit(def) {
   return out;
 }
 
-module.exports = { parse, entered, attacks, audit, VERIFIED, FABRICATE_REC, MOBILIZE_REC, OFFSPRING_REC, SQUAD_REC };
+module.exports = { backupOp, partnerOp, parse, entered, attacks, audit, VERIFIED, FABRICATE_REC, MOBILIZE_REC, OFFSPRING_REC, SQUAD_REC };

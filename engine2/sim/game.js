@@ -554,7 +554,7 @@ class Game {
       out.push({ a: { cost: k.cost, effects: k.effects, text: k.text }, idx: k.idx, granted: true });
     }
     // abilities it gained itself ("I — This Saga gains '{2}, {T}: Create …'", Urza's Saga)
-    if (obj.gainedActs) for (const rec of obj.gainedActs) out.push(rec);
+    if (obj.gainedActs) { const now = this.table ? this.table.turnId() : this.turnKey; for (const rec of obj.gainedActs) if (rec.until == null || (rec.until === now && rec.entry === (obj.bfEntries || 0))) out.push(rec); }   // backup's grants last until end of turn (K7c)
     const inh = obj.def.inherits;
     if (inh) for (const c of this.inheritFrom(obj)) for (const rec of c.def.activated) if (!rec.levelUp) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
     return out;
@@ -3648,6 +3648,7 @@ class Game {
     if (rec.levelUp) { obj.level = rec.levelUp; this.dirty(); this.emit('level_up', { obj, level: rec.levelUp }); }   // "When this Class becomes level 2" 
     else this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, activated: true, abilityText: a.text || '', sacrificed: sacd, costTapped,
       equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [costDiscarded] : undefined, returnedLand: costReturned });
+    if (rec.outlast) this.emit('outlast', { obj, controller: 'you' });   // "Whenever you activate this creature's outlast ability" (K7c)
     this.flush();
   }
 
@@ -4827,7 +4828,7 @@ function restatedCond(rec) {
 const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };
 // Every event Game#emit / #_emit is called with (keep in step), plus those read another way: saga chapters
 // (Game#addCounter), "deals damage" / "is dealt damage" (Game#dispatchDamage, damage-events.js).
-const KERNEL_EVENTS = new Set(['activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
+const KERNEL_EVENTS = new Set(['outlast', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
   'combat_damage_to_you', 'counter_placed', 'countered_spell', 'creature_card_gy', 'creature_leaves_gy', 'daynight', 'deal_combat_damage',
   'die_roll', 'dies', 'discard', 'draw', 'draw_step', 'dungeon_completed', 'end_step', 'etb', 'exiled', 'exiled_from_hand', 'foretold',
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',

@@ -303,5 +303,207 @@ console.log('Mobilize X (Avenger of the Fallen): X = creature cards in your grav
   for (const n of ['Avenger of the Fallen', 'Dragonback Lancer', 'Shock Brigade']) check(n + ': no audit gap', !skipsOf(me, n).length, skipsOf(me, n));
 }
 
+
+const endTurn = (t, g) => { for (const x of t.games) for (const o of x.bf) { o.damage = 0; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'eot'); } t.round++; for (const x of t.games) { x.turnSeq++; x.turnKey = 'y' + x.turnSeq; } t.active = g; g.phase = 'main1'; for (const o of g.bf) o.tapped = false; g.dirty(); };
+
+console.log('Backup (702.165): counters on target creature chosen as it goes on the stack; another creature gains the abilities below until end of turn');
+{
+  const { t, g, put } = pod([['Boon-Bringer Valkyrie', 'Hill Giant', 'Sigiled Sentinel', 'Golden-Scale Aeronaut', 'Redcap Heelslasher', 'Fearless Skald', 'Serpent-Blade Assailant', 'Consuming Aetherborn'], ['Llanowar Elves']]);
+  const me = g[0], op = g[1];
+  const giant = put(me, 'Hill Giant');
+  const bb = put(me, 'Boon-Bringer Valkyrie');
+  check('Boon-Bringer Valkyrie: no audit gap', !skipsOf(me, 'Boon-Bringer Valkyrie').length, skipsOf(me, 'Boon-Bringer Valkyrie'));
+  check('AI: the counter goes on Hill Giant (it can attack now), not on the Valkyrie', ctr(giant) === 1 && ctr(bb) === 0, [ctr(giant), ctr(bb)]);
+  check('Hill Giant gains flying, first strike, lifelink until end of turn', ['flying', 'first strike', 'lifelink'].every(k => me.hasKw(giant, k)), [...me.chars(giant).keywords]);
+  check('the Valkyrie: flying, first strike, lifelink', ['flying', 'first strike', 'lifelink'].every(k => me.hasKw(bb, k)), null);
+  endTurn(t, me);
+  check('next turn: the keywords are gone, the counter stays', !me.hasKw(giant, 'flying') && !me.hasKw(giant, 'lifelink') && ctr(giant) === 1, [...me.chars(giant).keywords]);
+  // targeting itself: counters only
+  me.pilot.chooseCreatures = (gg, c, n, why, ctx) => (why === 'backup' ? [ctx.src] : []);
+  const ss = put(me, 'Sigiled Sentinel');
+  check('Sigiled Sentinel targeting itself: a +1/+1 counter, vigilance its own', ctr(ss) === 1 && me.hasKw(ss, 'vigilance'), ctr(ss));
+  // each keyword-line backup card: the keyword granted to Hill Giant
+  me.pilot.chooseCreatures = (gg, c, n, why, ctx) => (why === 'backup' ? [giant] : []);
+  for (const [n, k] of [['Golden-Scale Aeronaut', 'flying'], ['Redcap Heelslasher', 'first strike'], ['Fearless Skald', 'double strike'], ['Serpent-Blade Assailant', 'deathtouch'], ['Consuming Aetherborn', 'lifelink']]) {
+    const c0 = ctr(giant), o = put(me, n);
+    check(`${n}: Hill Giant gets a +1/+1 counter and ${k} until end of turn; ${n} has ${k}; no audit gap`, ctr(giant) === c0 + 1 && me.hasKw(giant, k) && me.hasKw(o, k) && !skipsOf(me, n).length, [ctr(giant) - c0, me.hasKw(giant, k), skipsOf(me, n)]);
+  }
+  endTurn(t, me);
+  check('…all gone at the next turn', !['flying', 'first strike', 'double strike', 'deathtouch', 'lifelink'].some(k => me.hasKw(giant, k)), [...me.chars(giant).keywords]);
+}
+
+console.log('Backup: the target chosen on the stack is rechecked; a creature an opponent controls can be the target');
+{
+  const { t, g, put } = pod([['Saiba Cryptomancer', 'Cragsmasher Yeti', "Death-Greeter's Champion", 'Hill Giant'], ['Llanowar Elves', 'Grizzly Bears']]);
+  const me = g[0], op = g[1];
+  const giant = put(me, 'Hill Giant'), elf = put(op, 'Llanowar Elves');
+  me.pilot.chooseCreatures = (gg, c, n, why) => (why === 'backup' ? c.filter(o => o === elf) : []);
+  const sc = put(me, 'Saiba Cryptomancer');
+  check('Saiba Cryptomancer at the opponent\'s Llanowar Elves: a +1/+1 counter and hexproof on it until end of turn', ctr(elf) === 1 && op.hasKw(elf, 'hexproof') && me.hasKw(sc, 'hexproof') && me.hasKw(sc, 'flash'), [ctr(elf), op.hasKw(elf, 'hexproof')]);
+  // a target gone before resolution: the trigger does nothing
+  me.pilot.chooseCreatures = (gg, c, n, why) => (why === 'backup' ? [giant] : []);
+  const y = me.you.library.find(x => x.def.name === 'Cragsmasher Yeti');
+  me.move(y, 'battlefield'); y.sick = false; t.collect ? t.collect() : null;
+  const item = t.stack.find(it => it.src === y || (it.label || '').includes('Cragsmasher'));
+  check('Cragsmasher Yeti: its backup trigger on the stack with Hill Giant as the target', !!item, t.stack.map(it => it.label));
+  me.move(giant, 'hand');
+  t.run ? t.run() : me.flush(); me.flush(); t.settle();
+  check('…Hill Giant gone: the trigger does nothing (no counters anywhere)', ctr(y) === 0 && !me.bf.some(o => ctr(o) > 0 && o !== y), me.bf.map(o => o.def.name + ':' + ctr(o)));
+  check('Cragsmasher Yeti: trample; no audit gap', me.hasKw(y, 'trample') && !skipsOf(me, 'Cragsmasher Yeti').length, skipsOf(me, 'Cragsmasher Yeti'));
+  { // Mountaincycling {2}: from the hand, {2} and discard it: search for a Mountain card, put it into the hand
+    const y2 = me.you.library.find(x => x.def.name === 'Cragsmasher Yeti') || y; if (y2 !== y) me.move(y2, 'hand'); else { me.move(y, 'hand'); }
+    lands(me, put, 'Swamp', 2);
+    const rec = y2.def.handAbilities.find(r => /mountaincycling/i.test(r.a.text || '')) || y2.def.handAbilities[0];
+    const info = rec && me.handActivatable(y2, rec), m0 = me.you.hand.filter(o => o.def.name === 'Mountain').length;
+    if (info) { me.activateFromHand(y2, rec, info); me.flush(); t.settle(); }
+    check('Cragsmasher Yeti: mountaincycling {2} — discarded, a Mountain card put into the hand', y2.zone === 'graveyard' && me.you.hand.filter(o => o.def.name === 'Mountain').length === m0 + 1, [y2.zone, rec && rec.a.text, me.you.hand.filter(o => o.def.name === 'Mountain').length - m0]); }
+  const dg = me.you.library.find(x => x.def.name === "Death-Greeter's Champion");
+  me.move(dg, 'hand'); for (const o of me.bf) o.tapped = false;
+  lands(me, put, 'Mountain', 4);
+  const dinfo = me.castable(dg, 'dash');
+  check("Death-Greeter's Champion: castable for dash {3}{R}", !!dinfo && dinfo.cost.generic === 3, dinfo && dinfo.cost);
+}
+
+console.log('Backup: triggered and activated abilities granted until end of turn (Bola Slinger, Scorn-Blade Berserker, Conclave Sledge-Captain)');
+{
+  const { t, g, put } = pod([['Bola Slinger', 'Scorn-Blade Berserker', 'Conclave Sledge-Captain', 'Hill Giant', 'Raging Goblin'], ['Llanowar Elves', 'Ornithopter']]);
+  const me = g[0], op = g[1];
+  const giant = put(me, 'Hill Giant'), elf = put(op, 'Llanowar Elves');
+  me.pilot.chooseCreatures = (gg, c, n, why) => (why === 'backup' ? [giant] : []);
+  put(me, 'Bola Slinger');
+  check('Bola Slinger: no audit gap; Hill Giant has a counter', !skipsOf(me, 'Bola Slinger').length && ctr(giant) === 1, skipsOf(me, 'Bola Slinger'));
+  me.pilot.chooseEnemyTargets = (gg, c, n) => c.filter(o => o === elf).slice(0, n);
+  attackWith(t, me, [[giant, op]]);
+  check('Hill Giant attacks: its granted "whenever this creature attacks, tap target artifact or creature" tapped Llanowar Elves', elf.tapped, elf.tapped);
+  me.phase = 'main2';
+  const gob = put(me, 'Raging Goblin');
+  me.pilot.chooseCreatures = (gg, c, n, why) => (why === 'backup' ? [gob] : []);
+  const sb = put(me, 'Scorn-Blade Berserker');
+  const rec = me.grantedAbilities(gob).find(r => /draw a card/i.test(r.a.text || ''));
+  check('Scorn-Blade Berserker: Raging Goblin gains "{1}, Sacrifice this creature: Draw a card" this turn', !!rec, me.grantedAbilities(gob).map(r => r.a.text));
+  lands(me, put, 'Swamp', 1);
+  const h0 = me.you.hand.length, info = rec && me.activatable(gob, rec);
+  if (info) { me.activate(gob, rec, info); me.flush(); t.settle(); }
+  check('…activated: the Goblin is sacrificed, a card drawn', gob.zone === 'graveyard' && me.you.hand.length === h0 + 1, [gob.zone, me.you.hand.length - h0]);
+  const sbRec = sb.def.activated.find(r => /draw a card/i.test(r.a.text || ''));
+  check('Scorn-Blade Berserker has the ability itself', !!sbRec && !skipsOf(me, 'Scorn-Blade Berserker').length, skipsOf(me, 'Scorn-Blade Berserker'));
+  endTurn(t, me);
+  const gob2 = me.bf.find(o => o.def.name === 'Hill Giant');
+  check('the granted triggered ability is gone next turn (Hill Giant has none)', !(gob2.gained || []).some(k => k.until === t.turnId()), (gob2.gained || []).length);
+  // Conclave Sledge-Captain: three backup triggers; each may target a different creature
+  let k = 0; const picks = [giant, giant, null];
+  me.pilot.chooseCreatures = (gg, c, n, why, ctx) => (why === 'backup' ? [picks[k++] || ctx.src] : []);
+  lands(me, put, 'Forest', 6);
+  const cs = put(me, 'Conclave Sledge-Captain');
+  check('Conclave Sledge-Captain: three backup 1 triggers — two counters on Hill Giant, one on itself', ctr(giant) === 3 && ctr(cs) === 1, [ctr(giant), ctr(cs)]);
+  check('Hill Giant has trample (granted)', me.hasKw(giant, 'trample'), [...me.chars(giant).keywords]);
+  const c0 = ctr(giant), l0 = op.you.life;
+  attackWith(t, me, [[giant, op]]);
+  const dealt = l0 - op.you.life;
+  check('…the granted "whenever this creature deals combat damage to a player, put that many +1/+1 counters on it" — twice (one per backup instance that targeted it)', dealt === 6 && ctr(giant) === c0 + 2 * dealt, [dealt, c0, ctr(giant)]);
+  check('Conclave Sledge-Captain: no audit gap', !skipsOf(me, 'Conclave Sledge-Captain').length, skipsOf(me, 'Conclave Sledge-Captain'));
+}
+
+console.log('Outlast (702.107): {cost}, {T}: a +1/+1 counter, sorcery speed; the "with a +1/+1 counter" lords; Herald of Anafenza');
+{
+  const { t, g, put } = pod([['Ainok Bond-Kin', 'Abzan Falconer', 'Herald of Anafenza', 'Salt Road Patrol', 'Mer-Ek Nightblade', 'Abzan Battle Priest', 'Tuskguard Captain', 'Longshot Squad', 'Envoy of the Ancestors', 'Disowned Ancestor', 'Hill Giant'], ['Llanowar Elves']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Plains', 4);
+  const ab = put(me, 'Ainok Bond-Kin');
+  const rec = ab.def.activated.find(r => r.outlast);
+  check('Ainok Bond-Kin: an outlast {1}{W} ability (no audit gap)', !!rec && rec.a.cost.mana === '{1}{W}' && !skipsOf(me, 'Ainok Bond-Kin').length, [rec && rec.a.cost, skipsOf(me, 'Ainok Bond-Kin')]);
+  t.active = op;
+  check('…not activatable on another player\'s turn (sorcery speed)', !me.activatable(ab, rec), null);
+  t.active = me; me.phase = 'combat'; me.combat = { attackers: [], declared: [], blocked: new Map() };
+  check('…not during combat', !me.activatable(ab, rec), null);
+  me.combat = null; me.phase = 'main2';
+  const info = me.activatable(ab, rec);
+  me.activate(ab, rec, info); me.flush(); t.settle();
+  check('…activated in a main phase: tapped, a +1/+1 counter', ab.tapped && ctr(ab) === 1, [ab.tapped, ctr(ab)]);
+  check('Ainok Bond-Kin: each creature you control with a +1/+1 counter has first strike (itself now)', me.hasKw(ab, 'first strike'), null);
+  const giant = put(me, 'Hill Giant');
+  check('…Hill Giant without a counter: no first strike', !me.hasKw(giant, 'first strike'), null);
+  me.addCounter(giant, '+1/+1', 1);
+  for (const [n, k] of [['Abzan Falconer', 'flying'], ['Mer-Ek Nightblade', 'deathtouch'], ['Abzan Battle Priest', 'lifelink'], ['Tuskguard Captain', 'trample'], ['Longshot Squad', 'reach'], ['Envoy of the Ancestors', 'lifelink']]) {
+    const o = put(me, n);
+    check(`${n}: Hill Giant (a +1/+1 counter) has ${k}; ${n} itself (none) does not${n === 'Longshot Squad' ? ' (reach: printed on it too? no)' : ''}; no audit gap`, me.hasKw(giant, k) && !skipsOf(me, n).length && o.def.activated.some(r => r.outlast), [me.hasKw(giant, k), skipsOf(me, n)]);
+    me.move(o, 'graveyard'); me.flush();
+  }
+  for (const o of me.bf) o.tapped = false;
+  const her = put(me, 'Herald of Anafenza');
+  const hr = her.def.activated.find(r => r.outlast), hinfo = me.activatable(her, hr);
+  const w0 = me.bf.filter(o => o.isToken && o.def.name === 'Warrior').length;
+  me.activate(her, hr, hinfo); me.flush(); t.settle();
+  check('Herald of Anafenza: activating its outlast creates a 1/1 white Warrior, and the counter', me.bf.filter(o => o.isToken && o.def.name === 'Warrior').length === w0 + 1 && ctr(her) === 1, [me.bf.filter(o => o.isToken && o.def.name === 'Warrior').length - w0, ctr(her)]);
+  her.tapped = false; me.tappedNow && me.tappedNow([her]); me.emit('becomes_tapped', { obj: her }); me.flush(); t.settle();
+  check('…tapping it otherwise does not', me.bf.filter(o => o.isToken && o.def.name === 'Warrior').length === w0 + 1, me.bf.filter(o => o.isToken && o.def.name === 'Warrior').length - w0);
+  for (const n of ['Herald of Anafenza']) check(n + ': no audit gap', !skipsOf(me, n).length, skipsOf(me, n));
+  for (const o of me.bf) o.tapped = false;
+  lands(me, put, 'Swamp', 2);
+  for (const n of ['Salt Road Patrol', 'Disowned Ancestor']) {
+    const o = put(me, n), r = o.def.activated.find(x => x.outlast), i2 = me.activatable(o, r);
+    if (i2) { me.activate(o, r, i2); me.flush(); t.settle(); }
+    check(`${n}: outlast puts a +1/+1 counter on it; no audit gap`, ctr(o) === 1 && !skipsOf(me, n).length, [ctr(o), skipsOf(me, n)]);
+  }
+}
+
+console.log('Outlast, the AI: only after combat (or when it could not attack anyway)');
+{
+  const { t, g, put } = pod([['Salt Road Patrol'], ['Llanowar Elves']]);
+  const me = g[0];
+  lands(me, put, 'Plains', 2);
+  const sp = put(me, 'Salt Road Patrol');
+  me.you.hand.length = 0;
+  me.phase = 'main1'; me.pilot.mainPhase(me); me.flush(); t.settle();
+  check('first main phase, able to attack: the AI does not tap it for outlast', !sp.tapped && ctr(sp) === 0, [sp.tapped, ctr(sp)]);
+  me.phase = 'main2'; me.pilot.mainPhase(me); me.flush(); t.settle();
+  check('second main phase: the AI activates outlast ({1}{W}, a +1/+1 counter)', sp.tapped && ctr(sp) === 1, [sp.tapped, ctr(sp)]);
+}
+
+
+console.log('Partner with (702.124j): target player (chosen as it goes on the stack) may put the partner into their hand, then shuffle');
+{
+  const { t, g, put } = pod([['Lore Weaver', 'Ley Weaver', 'Proud Mentor', 'Impetuous Protege', 'Hill Giant'], ['Blaring Recruiter', 'Llanowar Elves']]);
+  const me = g[0], op = g[1];
+  const lw = put(me, 'Lore Weaver');
+  check('Lore Weaver: the AI targets itself; Ley Weaver from the library into the hand', me.you.hand.some(o => o.def.name === 'Ley Weaver'), me.you.hand.map(o => o.def.name));
+  check('Lore Weaver: no audit gap', !skipsOf(me, 'Lore Weaver').length, skipsOf(me, 'Lore Weaver'));
+  // the trigger's target is on the stack item; a player chosen who has no such card: nothing, a shuffle
+  me.pilot.chooseTargetPlayer = () => ({ opp: me.opps[0] });
+  const lib0 = op.you.library.map(o => o.id).join();
+  const pm = me.you.library.find(x => x.def.name === 'Proud Mentor'); me.move(pm, 'battlefield'); pm.sick = false;
+  t.collect(); const item = t.stack.find(it => it.src === pm);
+  check('Proud Mentor: the partner trigger is on the stack with its target player chosen (an opponent here)', !!item && item.ctx && item.ctx.tpPick && [...item.ctx.tpPick.values()][0] && [...item.ctx.tpPick.values()][0].opp === me.opps[0], t.stack.map(it => it.label));
+  t.run ? t.run() : null; me.flush(); t.settle();
+  check('…the opponent has no Impetuous Protege: nothing to hand; their library shuffled; ours untouched', !op.you.hand.some(o => o.def.name === 'Impetuous Protege') && me.you.library.some(o => o.def.name === 'Impetuous Protege') && op.you.library.map(o => o.id).join() !== lib0, op.you.hand.map(o => o.def.name));
+  // Ley Weaver: {T}: Untap two target lands. Lore Weaver: {5}{U}{U}: Target player draws two cards.
+  lands(me, put, 'Island', 7);
+  const isl = me.bf.filter(o => o.def.name === 'Island');
+  const lrec = lw.def.activated[0], linfo = me.activatable(lw, lrec), h0 = me.you.hand.length;
+  me.pilot.chooseTargetPlayer = () => ({ self: true });
+  if (linfo) { me.activate(lw, lrec, linfo); me.flush(); t.settle(); }
+  check('Lore Weaver: {5}{U}{U}: target player (itself) draws two cards', me.you.hand.length === h0 + 2, me.you.hand.length - h0);
+  const ley = put(me, 'Ley Weaver');
+  const tappedIs = isl.filter(o => o.tapped).slice(0, 2);
+  me.pilot.chooseFriendlyTargets = (gg, c, n) => c.filter(o => tappedIs.includes(o)).slice(0, n);
+  me.pilot.chooseUntap = (gg, c, n) => c.filter(o => tappedIs.includes(o)).slice(0, n);
+  const yrec = ley.def.activated[0], yinfo = me.activatable(ley, yrec);
+  if (yinfo) { me.activate(ley, yrec, yinfo); me.flush(); t.settle(); }
+  check('Ley Weaver: {T}: untap two target lands', tappedIs.length === 2 && tappedIs.every(o => !o.tapped) && ley.tapped, tappedIs.map(o => o.tapped));
+  check('Ley Weaver entering: its partner trigger (Lore Weaver is on the battlefield, not in the library: nothing); no audit gap', !skipsOf(me, 'Ley Weaver').length, skipsOf(me, 'Ley Weaver'));
+  // Proud Mentor: {W}, {T}: tap target creature. Impetuous Protege: attacks → +X/+0, X = greatest power among tapped opposing creatures
+  lands(me, put, 'Plains', 1);
+  const giantOp = put(op, 'Llanowar Elves');
+  me.pilot.chooseEnemyTargets = (gg, c, n) => c.filter(o => o === giantOp).slice(0, n);
+  me.pilot.chooseTargets = me.pilot.chooseEnemyTargets;
+  const prec = pm.def.activated[0], pinfo = me.activatable(pm, prec);
+  if (pinfo) { me.activate(pm, prec, pinfo); me.flush(); t.settle(); }
+  check('Proud Mentor: {W}, {T}: tap target creature (Llanowar Elves)', giantOp.tapped, giantOp.tapped);
+  const ip = put(me, 'Impetuous Protege');
+  check('Proud Mentor: no audit gap', !skipsOf(me, 'Proud Mentor').length, skipsOf(me, 'Proud Mentor'));
+  attackWith(t, me, [[ip, op]]);
+  check('Impetuous Protege stays flagged: "+X/+0, X the greatest power among tapped creatures your opponents control" is not read', skipsOf(me, 'Impetuous Protege').some(r => /pump amount/.test(r)), skipsOf(me, 'Impetuous Protege'));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

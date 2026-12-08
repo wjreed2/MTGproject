@@ -2733,6 +2733,51 @@ for (const c of require('./fixtures/playtest-cards-k7c.json').cards) if (!ALL.ha
   check('…sacrificed at the beginning of the next end step', !TT.games[0].bf.some(o => o.def.name === 'Warrior'), TT.games[0].bf.map(o => o.def.name));
 }
 
+{
+  // Backup (702.165): the person casts Boon-Bringer Valkyrie with Hill Giant out; asked for the target as the trigger goes on
+  // the stack, picks Hill Giant: a +1/+1 counter, flying, first strike and lifelink until end of turn.
+  let TT = null; const asks = [], seen = {};
+  scenario(deckOf(['Boon-Bringer Valkyrie', 'Hill Giant'], 'Plains'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Plains', 'Plains', 'Hill Giant'], hand: ['Boon-Bringer Valkyrie'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1) return null;
+        if (ctx.phase === 'main1' && !A.c) { A.c = 1; return { type: 'cast', card: { name: 'Boon-Bringer Valkyrie' } }; }
+        if (A.c && !seen.kw && TT && !TT.stack.length) { const g0 = TT.games[0], hg = g0.bf.find(o => o.def.name === 'Hill Giant'); if (hg && (hg.counters || {})['+1/+1']) seen.kw = ['flying', 'first strike', 'lifelink'].filter(k => g0.hasKw(hg, k)); }
+        return null; },
+      ask(p) { asks.push(p); if (p.what === 'targets' && p.purpose === 'backup') { const o = p.options.find(x => /Hill Giant/.test(x.name)); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const q = asks.find(p => p.purpose === 'backup'), g0 = TT.games[0], hg = g0.bf.find(o => o.def.name === 'Hill Giant');
+  check('Boon-Bringer Valkyrie: the person picks the backup target (Hill Giant, the Valkyrie offered too)', !!q && q.options.some(o => /Boon-Bringer/.test(o.name)) && (hg.counters || {})['+1/+1'] === 1, [q && q.options.map(o => o.name), hg.counters]);
+  check('…Hill Giant had flying, first strike and lifelink that turn', (seen.kw || []).length === 3, seen.kw);
+}
+{
+  // Outlast (702.107): the person activates Salt Road Patrol's outlast {1}{W} in the first main phase: tapped, a +1/+1 counter.
+  let TT = null; const seen = {};
+  scenario(deckOf(['Salt Road Patrol'], 'Plains'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Plains', 'Plains', 'Salt Road Patrol'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; for (const o of T.games[0].bf) o.sick = false; } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null;
+        const act = ctx.legal.find(a => a.card && a.card.name === 'Salt Road Patrol' && /outlast/i.test(a.label || a.text || ''));
+        seen.act = act && (act.label || act.text); A.c = 1;
+        return act ? { type: 'activate', id: act.id } : null; },
+      ask() { return null; } }, { maxTurns: 1 });
+  const sp = TT.games[0].bf.find(o => o.def.name === 'Salt Road Patrol');
+  check('Salt Road Patrol: outlast offered to the person and activated — a +1/+1 counter', !!seen.act && (sp.counters || {})['+1/+1'] === 1, [seen.act, sp.counters]);
+}
+
+{
+  // Partner with (702.124j): the person casts Lore Weaver; the target player is asked as the trigger goes on the stack (the
+  // person picks themself), then whether to put Ley Weaver into their hand: yes.
+  let TT = null; const asks = [];
+  scenario(deckOf(['Lore Weaver', 'Ley Weaver'], 'Island'), deckOf([], 'Forest'),
+    { 0: { battlefield: ['Island', 'Island', 'Island', 'Island'], hand: ['Lore Weaver'] }, 1: { battlefield: ['Forest'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.c) { A.c = 1; return { type: 'cast', card: { name: 'Lore Weaver' } }; } return null; },
+      ask(p) { asks.push(p);
+        if (p.what === 'targets' && p.purpose === 'player') { const o = p.options.find(x => x.seat === 0) || p.options.find(x => /player:0/.test(x.key)); return o ? { choose: [o.key] } : null; }
+        if (p.what === 'partner_with') return { yes: true }; return null; } }, { maxTurns: 1 });
+  const g0 = TT.games[0];
+  check('Lore Weaver: the person chose the target player and took Ley Weaver from the library', asks.some(p => p.what === 'partner_with') && g0.you.hand.some(o => o.def.name === 'Ley Weaver'), [asks.map(p => p.what + ':' + (p.purpose || '')), g0.you.hand.map(o => o.def.name)]);
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

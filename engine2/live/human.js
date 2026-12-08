@@ -23,7 +23,7 @@ const { payPlan, landHosts } = require('./legal');
 const PUBLIC = ['battlefield', 'graveyard', 'exile', 'command'];
 const SEARCH = ['hand', 'battlefield', 'graveyard', 'exile', 'command', 'library'];
 /** What a target is for, in words (the engine's op names are not shown to the person). */
-const PURPOSE = { bite: 'to deal the damage', damage: 'to deal damage to', destroy: 'to destroy', exile: 'to exile', bounce: 'to return to hand', tap: 'to tap', untap: 'to untap', pump: 'to boost',
+const PURPOSE = { backup: 'to get the backup counters (another creature also gains its abilities until end of turn)', bite: 'to deal the damage', damage: 'to deal damage to', destroy: 'to destroy', exile: 'to exile', bounce: 'to return to hand', tap: 'to tap', untap: 'to untap', pump: 'to boost',
   grant_keyword: 'to give an ability to', grant_ability: 'to give an ability to', counters: 'to put counters on', add_counters: 'to put counters on', remove_counters: 'to take counters from',
   gain_control: 'to gain control of', copy: 'to copy', attach: 'to attach to', fight: 'to fight', protect: 'to protect', phase_out: 'to phase out', sacrifice: 'to sacrifice',
   set_pt: 'to change the power and toughness of', regenerate: 'to regenerate', blink: 'to flicker', flicker: 'to flicker', goad: 'to goad', transform: 'to transform', debuff: 'to shrink',
@@ -391,6 +391,8 @@ function makeHumanPilot(D) {
       const yes = D.yesno({ what: 'fabricate', card: src, text: `${src.def.name} — fabricate ${n}: put ${n} +1/+1 counter${n === 1 ? '' : 's'} on it, or create ${n} 1/1 Servo artifact creature token${n === 1 ? '' : 's'}?`, dflt: ai.chooseFabricate(g, src, n) === 'counters', yesWord: `${n} +1/+1 counter${n === 1 ? '' : 's'}`, noWord: `${n} Servo${n === 1 ? '' : 's'}` });
       return yes ? 'counters' : 'tokens';
     },
+    /** Partner with (702.124j): put the named card from the library into hand? */
+    choosePartnerWith(g, name, card) { return D.yesno({ what: 'partner_with', card, text: `Partner with: put ${name} from your library into your hand (then shuffle)?`, dflt: true }); },
     /** A token put onto the battlefield attacking (mobilize, 508.4): which player it attacks. */
     chooseTokenDefender(g, tok, opps, dflt) {
       if (opps.length <= 1) return opps[0] || dflt;

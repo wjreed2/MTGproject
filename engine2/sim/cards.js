@@ -20,7 +20,7 @@ const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'livin
   'buyback', 'replicate', 'entwine', 'fuse', 'awaken', 'splice', 'cipher', 'casualty',
   'split second', 'battle cry', 'mentor', 'training', 'bloodthirst', 'afflict', 'enlist', 'umbra armor', 'totem armor', 'read ahead',
   'plot', 'monstrosity', 'riot', 'ravenous', 'bargain', 'harmonize', 'freerunning', 'impending',   // K7b: Game#castable
-  'fabricate', 'mobilize', 'offspring', 'squad',   // K7c: k7c.js
+  'fabricate', 'mobilize', 'offspring', 'squad', 'backup', 'outlast', 'partner with',   // K7c: k7c.js
   'flanking', 'bushido', 'rampage', 'exploit',   // EV2 (below); exploit: Game#_entered + EXPLOIT_REC
   'ward']);   // W1: ward.js (a trigger per instance from Game#becameTargets)   // EV2: Game#dispatchBlocks   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
 // Keywords that need nothing of their own here (KM1 audit): the evasion / protection keywords are read where they apply
@@ -63,8 +63,8 @@ const KEYWORDS_UNREAD = new Map([
 // text starts with the keyword, "Fabricate 2 (When this creature enters, …)"). A card whose data only names the keyword
 // is recorded "keyword: <name>" by Game#audit.
 const KEYWORDS_SPELLED = new Map([
-  ['backup', 'triggered'], ['job select', 'triggered'],
-  ['partner with', 'triggered'], ['outlast', 'activated'], ['craft', 'activated'], ['bloodrush', 'activated'],
+  ['job select', 'triggered'],
+ ['craft', 'activated'], ['bloodrush', 'activated'],
   ['reinforce', 'activated'], ['station', 'activated'],
 ]);
 /** Does the card data spell keyword `k` out as an ability of its own (KEYWORDS_SPELLED)? */

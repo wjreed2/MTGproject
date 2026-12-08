@@ -99,7 +99,7 @@ function isPhantom(e) {
 // picked on the spot.
 // The ops whose targets are chosen as the spell or ability goes on the stack (announce): each returns before doing anything
 // when ctx.announcing, having put its picks in ctx.picked (chosen()).
-const ANNOUNCE_OPS = new Set(['create_token', 'awaken', 'destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell',
+const ANNOUNCE_OPS = new Set(['backup', 'create_token', 'awaken', 'destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell',
   'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor']);
 // …and the ops announced only when the effect names a target of its own (isTargeted): their other forms act on resolution.
 const ANNOUNCE_TARGETED = new Set(['return_from_gy', 'reanimate', 'untap', 'restriction', 'attach', 'set_pt', 'change_type', 'prevent_damage', 'copy_permanent', 'clone', 'choose', 'copy_spell']);
@@ -313,7 +313,7 @@ function fizzles(g, ctx) {
 // own: "Target player draws two cards, then discards a card") is the same player (ctx.tpLast).
 const TP_TEXT = /\btarget (?:player|opponent)s?\b/i;
 // The ops whose "target player" the AI points at itself (side(e, ctx, 'you') reads target_player as you): the rest at an opponent.
-const PLAYER_SELF_OPS = new Set(['draw', 'gain_life', 'search_library', 'create_token', 'extra_turn', 'win_game', 'become_monarch', 'take_initiative',
+const PLAYER_SELF_OPS = new Set(['partner_with', 'draw', 'gain_life', 'search_library', 'create_token', 'extra_turn', 'win_game', 'become_monarch', 'take_initiative',
   'untap', 'scry', 'surveil', 'add_mana', 'play_from_zone', 'grant_ability', 'investigate', 'proliferate', 'venture', 'look_at', 'reveal', 'tuck']);
 // …but one "target player" the ability also makes discard, sacrifice, lose permanents … is an opponent (Thoughtseize: reveal, then
 // discard). Life is not counted: "target player draws two cards and loses 2 life" (Sign in Blood) is the AI's own draw.
@@ -1660,6 +1660,8 @@ const OPS = {
    * and the AI declines when only an opponent's creature could be targeted.
    */
   /** Mentor (702.134a): the target is chosen on the stack and checked again on resolution (still attacking, lesser power). */
+  backup(g, e, ctx) { return require('./k7c').backupOp(g, e, ctx, chosen, legalTarget); },   // K7c (702.165)
+  partner_with(g, e, ctx) { return require('./k7c').partnerOp(g, e, ctx); },                  // K7c (702.124j)
   mentor(g, e, ctx) {
     const src = ctx.src;
     const picks = chosen(g, e, ctx, () => { const c = mentorTargets(g, src); return c.length ? g.pilot.chooseCreatures(g, c, 1, 'counters', ctx) : []; });

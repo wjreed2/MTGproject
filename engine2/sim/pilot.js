@@ -1040,6 +1040,14 @@ function makePilot(options) {
       for (const rec of recs) {
         const a = rec.a, c = a.cost || {};
         const effs = a.effects || [];
+        // Outlast (702.107, K7c): tap the creature for a counter only when it would not attack this turn anyway — after
+        // combat (second main phase), or summoning sick without haste — and the mana is spare (cheapest ability last).
+        if (rec.outlast) {
+          if (obj.tapped || !(g.phase === 'main2' || (obj.sick && !g.hasKw(obj, 'haste')) || g.hasKw(obj, 'defender'))) continue;
+          const info = g.activatable(obj, rec);
+          if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj, rec, info, v: 1 / (1 + info.cost.generic + info.cost.pips.length) });
+          continue;
+        }
         if (rec.levelUp) {                                       // Class: level up when it can be afforded
           const info = g.activatable(obj, rec);
           if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj, rec, info, v: 1.5 / (1 + info.cost.generic + info.cost.pips.length) });
@@ -1607,6 +1615,14 @@ function makePilot(options) {
       return cands.slice().sort((a, b) => score(b) - score(a)).slice(0, n);
     },
     chooseCreatures(g, cands, n, purpose, ctx) {
+      // Backup (702.165, K7c): on our turn before combat, another creature of ours that can attack now — the one with the
+      // most power (it gets the counters and the abilities) — else the creature with backup itself (the counters stay).
+      if (purpose === 'backup') {
+        const src = ctx && ctx.src, T = g.table, early = (!T || T.active === g) && (g.phase === 'main1' || g.phase === 'upkeep' || g.phase === 'draw');
+        const can = o => o !== src && !g.isForeign(o) && !o.tapped && (!o.sick || g.hasKw(o, 'haste')) && !g.hasKw(o, 'defender') && g.chars(o).power > 0;
+        const best = early ? cands.filter(can).sort((a, b) => g.chars(b).power - g.chars(a).power)[0] : null;
+        return [best || (cands.includes(src) ? src : cands.filter(o => !g.isForeign(o))[0] || cands[0])].filter(Boolean);
+      }
       const copier = ctx && ctx.src ? ctx.src.def.name : null;
       const score = o => {
         // Copying another copy of the copier only breeds more copiers.
@@ -2101,6 +2117,8 @@ function makePilot(options) {
       const kws = ['flying', 'trample', 'menace', 'shadow', 'horsemanship', 'fear', 'intimidate', 'unblockable', 'lifelink', 'double strike', 'infect', 'toxic'];
       return kws.some(k => g.hasKw(src, k)) || src.cantBeBlocked || /\bthis creature can'?t be blocked\b/i.test(src.def.text || '') ? 'counters' : 'tokens';
     },
+    /** Partner with (702.124j): the named card is taken when it is in the library (it is the partner the deck was built with). */
+    choosePartnerWith(g, name, card) { return !!card; },
     /** A token put onto the battlefield attacking (mobilize): the player its maker attacks. */
     chooseTokenDefender(g, tok, opps, dflt) { return dflt; },
     /** Read ahead (702.155): the chapter to start at — the first, unless a later one is worth more on its own (here: the first). */
