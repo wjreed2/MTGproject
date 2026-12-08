@@ -1642,6 +1642,12 @@ function makePilot(options) {
       return best ? [[best, have]] : [];
     },
     /** Which opponent's ability on the stack to counter (Tishana's Tidebinder): a permanent's over a bare trigger, the newest first. */
+    /** "When this creature enters, counter target spell" (Mystic Snake, Transcendent Dragon): of opponents' spells, the most threatening. */
+    /** Hinder: "on your choice of the top or bottom of its owner's library" — an opponent's card to the bottom, ours on top. */
+    tuckOnTop(g, obj, owner) { return owner === g; },
+    chooseStackSpell(g, items) {
+      return items.slice().sort((a, b) => spellThreat(g, b.obj) - spellThreat(g, a.obj))[0] || null;
+    },
     chooseStackAbility(g, items) {
       const perm = it => it.src && it.src.zone === 'battlefield' && (it.src.def.isCreature || it.src.def.types.has('artifact') || it.src.def.isPlaneswalker);
       return items.slice().reverse().sort((a, b) => (perm(b) ? 1 : 0) - (perm(a) ? 1 : 0))[0] || null;

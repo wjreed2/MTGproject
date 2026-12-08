@@ -1375,6 +1375,30 @@ for (const respond of ['able', 'stops']) {
 // scripts/fixtures/playtest-cards.json; the AI side of each is in scripts/sim-playtest-cards-test.js).
 for (const c of require('./fixtures/playtest-cards.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
 // (house-pool cards, second batch: the AI side of each is in scripts/sim-playtest-cards-2-test.js)
+for (const pay of [true, false]) {
+  // "…unless you pay {1}" (Gateway Plaza, the person's): asked whether to pay; yes taps the Plains and keeps it, no sacrifices it.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['Gateway Plaza'], 'Plains'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Plains'], hand: ['Gateway Plaza'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.p) return null; A.p = 1; return { type: 'play_land', card: { name: 'Gateway Plaza' } }; },
+      ask(p) { if (p.kind === 'yesno' && p.what === 'unless') { asked = p; return { yes: pay }; } return null; } }, { maxTurns: 1 });
+  check(`"unless you pay {1}" (Gateway Plaza, the person's): asked to pay {1}; ${pay ? 'yes: it stays' : 'no: it is sacrificed'}`, !!asked && /\{1\}/.test(asked.text) && at(T, 0, 'Gateway Plaza') === (pay ? 'battlefield' : 'graveyard'),
+    { asked: asked && asked.text, where: at(T, 0, 'Gateway Plaza'), refused: refusals(A) });
+}
+for (const top of [true, false]) {
+  // Hinder (the person's) counters the AI's Hill Giant: "your choice of the top or bottom of its owner's library" — asked.
+  let asked = null, countered = null;
+  const { T } = scenario(deckOf(['Hinder'], 'Island'), deckOf(['Hill Giant'], 'Mountain'),
+    { 0: { battlefield: ['Island', 'Island', 'Island'], hand: ['Hinder'] }, 1: { battlefield: ['Mountain', 'Mountain', 'Mountain', 'Mountain'], hand: ['Hill Giant'] } },
+    { ask(p) {
+        if (p.kind === 'priority' && p.reason === 'stack' && p.item === 'spell' && p.source === 1 && !countered) { const c = p.legal.find(a => a.counters); if (c) { countered = p.card; return { type: 'cast', id: c.id }; } }
+        if (p.kind === 'yesno' && p.what === 'tuck') { asked = p; return { yes: top }; }
+        return null; } }, { maxTurns: 2 });
+  // (on top it is drawn again next turn: the table's own line says where it went)
+  const went = T.games[1].log.map(l => l.text || '').find(t => /Hill Giant goes to the (top|bottom) of its owner's library instead/.test(t));
+  check(`Hinder (the person's): asked top or bottom for the countered Hill Giant; ${top ? 'top' : 'bottom'} of its owner's library`, !!countered && !!asked && /Hill Giant/.test(asked.text) && !!went && went.includes(top ? 'the top' : 'the bottom'),
+    { countered, asked: asked && asked.text, went, zone: at(T, 1, 'Hill Giant') });
+}
 {
   // Smuggler's Surprise (the person's): spree — asked which modes as it is cast; only "+ {1} — hexproof and indestructible"
   // is chosen, so it costs {G}{1} and their Nyxbloom Ancient (power 5) gains both.

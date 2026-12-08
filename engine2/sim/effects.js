@@ -71,8 +71,10 @@ function oppTax(g, e, ctx) {
   const cost = parseCost(m[1].toUpperCase());
   let n = cost.generic + cost.pips.length;
   if (cost.x) {
-    if (!/x is (this creature'?s|its|~'s) power/i.test(text) || !ctx.src) return { n: null };
-    n += cost.x * Math.max(0, g.chars(ctx.src).power);
+    // "Counter target spell unless its controller pays {X}" (Syncopate, Power Sink): the X this spell was cast with.
+    if (!/\bx is\b/i.test(text) && ctx.spell && (ctx.x != null || (ctx.src && ctx.src.xPaid != null))) n += cost.x * Math.max(0, ctx.x != null ? ctx.x : ctx.src.xPaid);
+    else if (!/x is (this creature'?s|its|~'s) power/i.test(text) || !ctx.src) return { n: null };
+    else n += cost.x * Math.max(0, g.chars(ctx.src).power);
   }
   return { n };
 }
@@ -773,13 +775,23 @@ const OPS = {
     }
     if (ctx.announcing) { if (ctx.aim) ctx.picked.set(e, [ctx.aim]); return false; }
     // The spell it was aimed at as it was cast (a second counter clause — "instead counter target spell" — shares the aim).
-    const item = (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0]) || ctx.aim || null;
+    let item = (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0]) || ctx.aim || null;
+    // A triggered ability ("When this creature enters, counter target spell" — Mystic Snake): a spell on the stack now.
+    if (!item && g.table && !ctx.spell && ctx.src) {
+      const want = ((e.target && e.target.object && e.target.object.types) || []).map(t => String(t).toLowerCase()).filter(t => /^(creature|instant|sorcery|artifact|enchantment|planeswalker|battle)$/.test(t));
+      const cands = g.table.stack.filter(it => it.kind === 'spell' && it.g !== g && it.obj && it.obj !== ctx.src && (!want.length || want.some(t => it.obj.def.types.has(t))) && !g.table.uncounterable(it));
+      item = cands.length ? (g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, cands, ctx.src) : cands[cands.length - 1]) : null;
+      if (item && ctx.picked) ctx.picked.set(e, [item]);
+    }
     if (!g.table || !item || g.table.stack.indexOf(item) < 0) return false;
     // "Counter target creature spell": the card types it names must match (the aim was picked for the whole spell).
     { const want = ((e.target && e.target.object && e.target.object.types) || []).map(t => String(t).toLowerCase()).filter(t => /^(creature|instant|sorcery|artifact|enchantment|planeswalker|battle)$/.test(t));
       if (want.length && item.kind === 'spell' && item.obj && !want.some(t => item.obj.def.types.has(t))) return false; }
     if (item.g && item.g !== g) { ctx.thatController = item.g; ctx.removed = item.obj; }      // "its controller creates a 2/2 Bird" (Swan Song)
-    return g.table.counter(item, g);
+    const ok = g.table.counter(item, g);
+    // "If that spell is countered this way, …" (Memory Lapse, Dissipate, Remand): the card it was, where it went.
+    if (ok && item.kind === 'spell' && !item.copy && item.obj) ctx.countered = { obj: item.obj, g: item.g };
+    return ok;
   },
   /** One of your creatures and one of theirs deal damage equal to their power to each other. */
   fight(g, e, ctx) {
@@ -2913,7 +2925,7 @@ function runList(g, list, ctx) {
       ctx.prevDid = d0; any = any || d0; continue;
     }
     // "…create a 1/1 Insect. If you control six or more lands, create a copy instead": the second replaces the first.
-    { const nx = ctx.next; if (nx && nx.condition && /\binstead\b/i.test((nx.text || '') + ' ' + (nx.condition.text || '')) && !/^otherwise/i.test(String(nx.condition.text || '').trim()) && F.condition(g, nx.condition, ctx) === true) { ctx.prevDid = false; continue; } }
+    { const nx = ctx.next; if (nx && nx.condition && /\binstead\b/i.test((nx.text || '') + ' ' + (nx.condition.text || '') + ' ' + (nx.op === 'branch' && nx.sub && nx.sub.length === 1 ? nx.sub[0].text || '' : '')) && !/^otherwise/i.test(String(nx.condition.text || '').trim()) && F.condition(g, nx.condition, ctx) === true) { ctx.prevDid = false; continue; } }
     // "You may pay {3}. If you do, …": pay it or go without what follows.
     if (ctx.mayPay === undefined) ctx.mayPay = mayPay(g, ctx, list);
     if (ctx.mayPay && ctx.mayPay.paid === false && afterMayPay(e, ctx)) { ctx.prevDid = false; continue; }
@@ -2981,8 +2993,25 @@ function runList(g, list, ctx) {
     }
     let unlessDone = false;
     if (e.condition && !tax) {
-      const um = /^unless you (?:discard (a|an|one|two|three) cards?|pay ((?:\{[^}]+\})+)|pay (\d+) life|sacrifice an? (land|creature|artifact|enchantment|permanent))\b/i.exec(String(e.condition.text || '').trim());
-      if (um) {
+      const ct = String(e.condition.text || '').trim().replace(/\s*\((?:one|two|three|four|five|\w+) energy counters?\)/i, '');
+      const um = /^unless you (?:discard (a|an|one|two|three) cards?|pay ((?:\{[^}]+\})+)(?: for each [^.,]+)?|pay (\d+) life|sacrifice an? (land|creature|artifact|enchantment|permanent))(?![a-z])/i.exec(ct);
+      const each = um ? /^unless you pay (?:\{[^}]+\})+ for each ([^.,]+)/i.exec(ct) : null;
+      if (um && um[2] && ct.slice(um[0].length).replace(/^[.\s]+/, '')) { g.skip(cardName(ctx), 'condition: ' + e.condition.text); ctx.prevDid = false; continue; }   // "…{10}. This cost is reduced…": a cost read only whole
+      if (um && um[2]) {
+        // "unless you pay {1} for each card in your hand" (Megatherium): the cost times the count; {E} is energy (Static Prison).
+        let mana = um[2].toUpperCase();
+        if (each) { const k = F.quantity(g, { kind: 'variable', formula: 'for each ' + each[1] }, ctx, null); if (k == null) { g.skip(cardName(ctx), 'condition: ' + e.condition.text); ctx.prevDid = false; continue; } mana = k > 0 ? mana.repeat(k) : ''; }
+        const en = (mana.match(/\{E\}/g) || []).length;
+        if (en) {
+          if (ctx.announcing) { ctx.prevDid = false; continue; }
+          const pc = g.you.pcounters = g.you.pcounters || {};
+          const pay = (pc.energy || 0) >= en && (g.pilot.chooseUnless ? g.pilot.chooseUnless(g, ctx, { energy: en, text: e.condition.text }) : true);
+          if (pay) { pc.energy -= en; g.note(`    pays ${en} energy`); ctx.prevDid = false; continue; }
+          e = Object.assign({}, e, { condition: null });
+        } else if (!mana) { ctx.prevDid = false; continue; }      // a cost of nothing: paid
+        else um[2] = mana;
+      }
+      if (um && e.condition) {
         unlessDone = true;
         let paid = false;
         // "Sacrifice The Gitrog Monster unless you sacrifice a land": the one to give up, if there is one (never the source).
@@ -3072,6 +3101,46 @@ function runList(g, list, ctx) {
       const did = run(g, [Object.assign({}, e, { condition: null })], ctx); any = any || did; ctx.prevDid = did;
       continue;
     }
+    // "If that spell is countered this way, put it on top of its owner's library / exile it / return it to its owner's hand
+    // instead of into that player's graveyard" (Memory Lapse, Dissipate, Remand): the countered card goes there rather than the
+    // graveyard. Anything else the clause says ("then you may cast it", "its controller may put a creature card …") runs with
+    // the countered card as "it".
+    if (e.condition && /^if that spell is countered this way$/i.test(String(e.condition.text || '').trim())) {
+      const k = ctx.countered;
+      if (ctx.announcing || !k) { ctx.prevDid = false; continue; }
+      const sub = e.op === 'branch' && (e.sub || e.subs || []), ops = sub && sub.length ? sub : [Object.assign({}, e, { op: e.op === 'branch' ? 'noop' : e.op, condition: null })], rest = [];
+      for (const s of ops) {
+        const t = String(s.text || (ops.length === 1 && e.text) || '');
+        if (!/\binstead\b/i.test(t)) { rest.push(s); continue; }
+        const o = k.obj, owner = k.g;
+        if (o.zone !== 'graveyard') continue;                       // a commander its owner sent to the command zone
+        let to = null, bottom = false;
+        if (/\bexile\b/i.test(t)) to = 'exile';
+        else if (/\bhand\b/i.test(t)) to = 'hand';
+        else if (/top or bottom/i.test(t)) { to = 'library'; bottom = !(g.pilot.tuckOnTop ? g.pilot.tuckOnTop(g, o, owner) : owner === g); }   // your choice
+        else if (/\bbottom\b/i.test(t)) { to = 'library'; bottom = true; }
+        else if (/\btop\b/i.test(t)) to = 'library';
+        if (!to) { g.skip(cardName(ctx), 'condition: if that spell is countered this way, ' + t.slice(0, 60)); continue; }
+        owner.move(o, to, { bottom });
+        owner.note(`    ${o.def.name} goes to ${to === 'library' ? (bottom ? 'the bottom of ' : 'the top of ') + 'its owner\'s library' : to === 'hand' ? 'its owner\'s hand' : 'exile'} instead`);
+      }
+      ctx.last = [k.obj];
+      if (rest.length) run(g, rest, Object.assign(ctx, { prevDid: undefined }));
+      ctx.prevDid = true; any = true; continue;
+    }
+    // A delayed effect: "Draw a card at the beginning of the next turn's upkeep" (Mishra's Bauble), "Return those cards …
+    // at the beginning of the next end step" (Ghostway), "Discard three cards at the beginning of the next end step" (Ideas
+    // Unbound). Run then — the next end step whoever's turn it is (Table#active), the next upkeep whoever's — with what this
+    // effect knew now (the cards exiled, the tokens made).
+    { const dl = e.condition && /^at the beginning of (?:the|your) next (end step|turn'?s upkeep|upkeep)$/i.exec(String(e.condition.text || '').trim());
+      if (dl) {
+        if (ctx.announcing) { ctx.prevDid = false; continue; }
+        const later = Object.assign({}, e, { condition: null, text: String(e.text || '').replace(/\s*at the beginning of (?:the|your) next (?:end step|turn'?s upkeep|upkeep)/i, '') }), c2 = Object.assign({}, ctx, { next: null, prevDid: undefined, skipNext: false });
+        const fn = () => { if (g.eliminated || g.over) return; g.note(`  ↳ ${cardName(c2)}: ${String(e.text || '').replace(/\s*at the beginning of the next[^.]*/i, '').slice(0, 80)}`); run(g, [later], c2); g.flush(); };
+        if (/end step/i.test(dl[1])) ((g.table && g.table.active) || g).endStep.push(fn);
+        else (g.table ? g.table.nextUpkeep : (g.atUpkeep = g.atUpkeep || [])).push(fn);
+        ctx.prevDid = true; any = true; continue;
+      } }
     if (e.op === 'branch' && e.condition && MORE_MODES.test(String(e.condition.text || '').trim())) continue;   // read by the modes before it (moreModes)
     if (e.condition && !tax && !unlessDone) {
       // "Otherwise" is the other arm of the condition just before it.

@@ -194,5 +194,177 @@ console.log('Tempt with Discovery — each opponent may search too; you search a
   check('…nothing is skipped', !skipsOf(me, 'Tempt with Discovery').length, skipsOf(me, 'Tempt with Discovery'));
 }
 
+console.log('"…unless you pay {…}": any mana cost, "for each …" counts, and energy');
+{
+  const { g, put } = pod([['Gateway Plaza', 'Plains x2'], []]);
+  const me = g[0]; put(me, 'Plains');
+  const gp = put(me, 'Gateway Plaza');
+  check('Gateway Plaza with an untapped Plains: {1} is paid, it stays', gp.zone === 'battlefield' && me.bf.some(o => o.def.name === 'Plains' && o.tapped) && !skipsOf(me, 'Gateway Plaza').length, { zone: gp.zone, skips: skipsOf(me, 'Gateway Plaza') });
+}
+{
+  const { g, put } = pod([['Gateway Plaza'], []]);
+  const gp = put(g[0], 'Gateway Plaza');
+  check('…with no mana: sacrificed', gp.zone === 'graveyard', gp.zone);
+}
+{
+  const { g, put } = pod([['Krosan Cloudscraper', 'Forest x2'], []]);
+  const me = g[0]; const kc = put(me, 'Krosan Cloudscraper');
+  fire(me, kc, 0, { event: 'upkeep' });
+  check('Krosan Cloudscraper, upkeep, no {G}{G}: sacrificed', kc.zone === 'graveyard' && !skipsOf(me, 'Krosan Cloudscraper').length, { zone: kc.zone, skips: skipsOf(me, 'Krosan Cloudscraper') });
+}
+{
+  const { g, put } = pod([['Krosan Cloudscraper', 'Forest x2'], []]);
+  const me = g[0]; lands(me, put, 'Forest', 2); const kc = put(me, 'Krosan Cloudscraper');
+  fire(me, kc, 0, { event: 'upkeep' });
+  check('…with {G}{G}: paid, it stays', kc.zone === 'battlefield' && me.bf.filter(o => o.def.name === 'Forest' && o.tapped).length === 2, kc.zone);
+}
+{
+  const { g, put } = pod([['Megatherium', 'Opt', 'Shock', 'Forest x3'], []]);
+  const me = g[0]; lands(me, put, 'Forest', 3); put(me, 'Opt', 'hand'); put(me, 'Shock', 'hand');
+  const mg = put(me, 'Megatherium');
+  check('Megatherium with two cards in hand: {1} for each — two lands tapped, it stays', mg.zone === 'battlefield' && me.bf.filter(o => o.def.name === 'Forest' && o.tapped).length === 2 && !skipsOf(me, 'Megatherium').length, { zone: mg.zone, skips: skipsOf(me, 'Megatherium') });
+}
+{
+  const { g, put } = pod([['Static Prison'], []]);
+  const me = g[0]; const sp = put(me, 'Static Prison');
+  me.you.pcounters = { energy: 1 };
+  fire(me, sp, 1, { event: 'turn_begins' });
+  check('Static Prison with 1 energy: {E} is paid (energy 0), it stays', sp.zone === 'battlefield' && me.you.pcounters.energy === 0 && !skipsOf(me, 'Static Prison').length, { zone: sp.zone, e: me.you.pcounters, skips: skipsOf(me, 'Static Prison') });
+  fire(me, sp, 1, { event: 'turn_begins' });
+  check('…with none: sacrificed', sp.zone === 'graveyard', sp.zone);
+}
+
+console.log('Delayed effects: "at the beginning of the next end step / the next turn\'s upkeep"');
+{
+  const { t, g, put } = pod([["Mishra's Bauble"], []]);
+  const me = g[0]; const mb = put(me, "Mishra's Bauble");
+  const h0 = me.you.hand.length, rec = mb.def.activated[0], info = me.activatable(mb, rec);
+  if (info) { me.activate(mb, rec, info); me.flush(); }
+  check("Mishra's Bauble: nothing drawn now", !!info && me.you.hand.length === h0 && mb.zone === 'graveyard', { info: !!info, d: me.you.hand.length - h0 });
+  for (const fn of t.nextUpkeep.splice(0)) fn();
+  check('…a card drawn at the beginning of the next upkeep', me.you.hand.length === h0 + 1 && !skipsOf(me, "Mishra's Bauble").length, { d: me.you.hand.length - h0, skips: skipsOf(me, "Mishra's Bauble") });
+}
+{
+  const { t, g, put } = pod([['Ghostway', 'Hill Giant', 'Llanowar Elves', 'Plains x3'], []]);
+  const me = g[0]; lands(me, put, 'Plains', 3);
+  const hg = put(me, 'Hill Giant'), le = put(me, 'Llanowar Elves');
+  castFrom(me, put, 'Ghostway');
+  check('Ghostway: each creature you control is exiled', hg.zone === 'exile' && le.zone === 'exile', [hg.zone, le.zone]);
+  for (const fn of t.active.endStep.splice(0)) fn();
+  check('…and both return at the beginning of the next end step', hg.zone === 'battlefield' && le.zone === 'battlefield' && !skipsOf(me, 'Ghostway').length, { z: [hg.zone, le.zone], skips: skipsOf(me, 'Ghostway') });
+}
+{
+  const { t, g, put } = pod([['Ideas Unbound', 'Island x2'], []]);
+  const me = g[0]; lands(me, put, 'Island', 2);
+  const h0 = me.you.hand.length;
+  castFrom(me, put, 'Ideas Unbound');
+  check('Ideas Unbound: three cards drawn now', me.you.hand.length === h0 + 3, me.you.hand.length - h0);
+  for (const fn of t.active.endStep.splice(0)) fn();
+  check('…three discarded at the beginning of the next end step', me.you.hand.length === h0 && !skipsOf(me, 'Ideas Unbound').length, { d: me.you.hand.length - h0, skips: skipsOf(me, 'Ideas Unbound') });
+}
+{
+  // cast on another player's turn, "the next end step" is that turn's (the active player's)
+  const { t, g, put } = pod([['Ideas Unbound', 'Island x2'], []]);
+  const me = g[0]; lands(me, put, 'Island', 2); t.active = g[1];
+  const o = put(me, 'Ideas Unbound', 'hand'); me.cast(o, me.castable(o, 'free')); me.flush();
+  check('…cast during an opponent\'s turn: the discard waits for that turn\'s end step', g[1].endStep.length === 1 && !me.endStep.length, [g[1].endStep.length, me.endStep.length]);
+}
+
+console.log('"If that spell is countered this way, … instead of into that player\'s graveyard"');
+/** Their Hill Giant on the stack; we cast `name` at it with Islands enough. Returns the giant and what we saw. */
+function counterIt(name, islands, opMountains, pilot) {
+  const { t, g, put } = pod([[name, 'Island x6'], ['Hill Giant', 'Mountain x4']], pilot ? { pilot } : undefined);
+  const me = g[0], op = g[1]; lands(me, put, 'Island', islands); lands(op, put, 'Mountain', opMountains || 0);
+  const cs = put(me, name, 'hand');
+  const hg = put(op, 'Hill Giant', 'hand'); t.active = op;
+  op.move(hg, 'stack'); const item = { kind: 'spell', g: op, obj: hg, label: 'Hill Giant', ctx: {}, resolve: () => op.move(hg, 'battlefield') }; t.stack.push(item);
+  const info = me.castable(cs, 'hand'); if (info) { me.cast(cs, info, { aim: item, x: 1 }); me.flush(); }
+  t.settle && t.settle(); op.flush(); me.flush();
+  return { me, op, hg, info, skips: skipsOf(me, name) };
+}
+{
+  const r = counterIt('Memory Lapse', 2);
+  check('Memory Lapse: the Hill Giant goes on top of its owner\'s library, not the graveyard', !!r.info && r.hg.zone === 'library' && r.op.you.library[0] === r.hg && !r.skips.length, { zone: r.hg.zone, skips: r.skips });
+}
+{
+  const r = counterIt('Dissipate', 3);
+  check('Dissipate: the Hill Giant is exiled instead', !!r.info && r.hg.zone === 'exile' && !r.skips.length, { zone: r.hg.zone, skips: r.skips });
+}
+{
+  const r = counterIt('Remand', 2);
+  check('Remand: the Hill Giant returns to its owner\'s hand, and Remand draws a card', !!r.info && r.hg.zone === 'hand' && r.op.you.hand.includes(r.hg) && r.me.you.hand.length === 1 && !r.skips.length, { zone: r.hg.zone, skips: r.skips, hand: r.me.you.hand.length });
+}
+{
+  const r = counterIt('Hinder', 3);
+  check('Hinder: an opponent\'s spell goes to the bottom of their library (our choice of top or bottom)', !!r.info && r.hg.zone === 'library' && r.op.you.library[r.op.you.library.length - 1] === r.hg && !r.skips.length, { zone: r.hg.zone, skips: r.skips });
+}
+{
+  // Syncopate X=1 — they have no mana to pay: countered and exiled. With mana to pay, they pay: nothing is moved.
+  const r = counterIt('Syncopate', 2, 0);
+  check('Syncopate X=1, unpaid: the Hill Giant is exiled', !!r.info && r.hg.zone === 'exile' && !r.skips.length, { zone: r.hg.zone, skips: r.skips });
+  const r2 = counterIt('Syncopate', 2, 4);
+  check('Syncopate X=1, paid: the Hill Giant is not countered, so it is not exiled', r2.hg.zone !== 'exile' && r2.hg.zone !== 'graveyard', { zone: r2.hg.zone, skips: r2.skips });
+}
+
+{
+  // Transcendent Dragon (flash): cast in response to their Hill Giant; as it enters it counters the giant, exiles it, and we
+  // may cast it without paying its mana cost.
+  const { t, g, put } = pod([['Transcendent Dragon', 'Island x6'], ['Hill Giant', 'Mountain x4']]);
+  const me = g[0], op = g[1]; lands(me, put, 'Island', 6);
+  const td = put(me, 'Transcendent Dragon', 'hand');
+  const hg = put(op, 'Hill Giant', 'hand'); t.active = op;
+  op.move(hg, 'stack'); const item = { kind: 'spell', g: op, obj: hg, label: 'Hill Giant', ctx: {}, resolve: () => op.move(hg, 'battlefield') }; t.stack.push(item);
+  const info = me.castable(td, 'hand'); if (info) { me.cast(td, info); me.flush(); }
+  t.settle && t.settle(); op.flush(); me.flush();
+  check('Transcendent Dragon: the Hill Giant is countered and exiled, then cast by us for free', !!info && td.zone === 'battlefield' && me.bf.some(o => o.def.name === 'Hill Giant') && !skipsOf(me, 'Transcendent Dragon').length,
+    { td: td.zone, hg: hg.zone, mine: me.bf.map(o => o.def.name), skips: skipsOf(me, 'Transcendent Dragon'), log: me.log.map(l => l.text).slice(-8) });
+}
+
+console.log('Threshold and descend — "as long as there are N or more (permanent) cards in your graveyard"');
+{
+  const { g, put } = pod([['Werebear', 'Dreadwing Scavenger', 'Island x7'], []]);
+  const me = g[0], wb = put(me, 'Werebear'), ds = put(me, 'Dreadwing Scavenger');
+  const before = [me.chars(wb).power, me.chars(wb).toughness, me.chars(ds).power, me.hasKw(ds, 'deathtouch')];
+  while (me.you.graveyard.length < 6) put(me, 'Island', 'graveyard');
+  me.dirty(); const six = me.chars(wb).power;
+  put(me, 'Island', 'graveyard'); me.dirty();
+  check('Werebear: 1/1 with six cards in the graveyard, 4/4 with seven', before[0] === 1 && six === 1 && me.chars(wb).power === 4 && me.chars(wb).toughness === 4, { before, six, gy: me.you.graveyard.length, now: [me.chars(wb).power, me.chars(wb).toughness] });
+  check('Dreadwing Scavenger: +1/+1 and deathtouch at seven', before[2] === 2 && !before[3] && me.chars(ds).power === 3 && me.hasKw(ds, 'deathtouch'), { before, now: [me.chars(ds).power, me.hasKw(ds, 'deathtouch')] });
+  check('…nothing is skipped', !skipsOf(me, 'Werebear').length && !skipsOf(me, 'Dreadwing Scavenger').length, [skipsOf(me, 'Werebear'), skipsOf(me, 'Dreadwing Scavenger')]);
+}
+{
+  // Descend 4 counts permanent cards only: four Shocks don't, four Islands do.
+  const { g, put } = pod([['Basking Capybara', 'Echo of Dusk', 'Shock x4', 'Island x4'], []]);
+  const me = g[0], bc = put(me, 'Basking Capybara'), ed = put(me, 'Echo of Dusk');
+  for (let i = 0; i < 4; i++) put(me, 'Shock', 'graveyard');
+  me.dirty(); const spells = [me.chars(bc).power, me.hasKw(ed, 'lifelink')];
+  for (let i = 0; i < 4; i++) put(me, 'Island', 'graveyard');
+  me.dirty();
+  check('Basking Capybara: four Shocks in the graveyard are not permanent cards (1 power); four Islands are (4 power)', spells[0] === 1 && me.chars(bc).power === 4, { spells, now: me.chars(bc).power });
+  check('Echo of Dusk: +1/+1 and lifelink with four permanent cards', !spells[1] && me.hasKw(ed, 'lifelink') && me.chars(ed).power === 3, { spells, now: [me.chars(ed).power, me.hasKw(ed, 'lifelink')] });
+}
+{
+  const { g, put } = pod([['Mindwhisker', 'Island x7'], ['Hill Giant']]);
+  const me = g[0], op = g[1]; put(me, 'Mindwhisker'); const hg = put(op, 'Hill Giant');
+  for (let i = 0; i < 7; i++) put(me, 'Island', 'graveyard');
+  me.dirty(); op.dirty();
+  check("Mindwhisker at seven: the opponents' Hill Giant gets -1/-0", op.chars(hg).power === 2, op.chars(hg).power);
+}
+
+console.log('"If {R} / at least three red mana / five or more mana was spent to cast this spell"');
+for (const [lands3, want] of [[['Mountain', 'Mountain', 'Mountain'], 4], [['Island', 'Island', 'Mountain'], 3]]) {
+  const { g, put } = pod([['Slaying Fire', 'Mountain x3', 'Island x2'], []]);
+  const me = g[0]; for (const l of lands3) put(me, l);
+  const l0 = g[1].you.life; const { info } = castFrom(me, put, 'Slaying Fire');
+  check(`Slaying Fire paid with ${lands3.join(', ')}: ${want} damage`, !!info && l0 - g[1].you.life === want && !skipsOf(me, 'Slaying Fire').length, { lost: l0 - g[1].you.life, skips: skipsOf(me, 'Slaying Fire') });
+}
+for (const [spell, n] of [['Fell the Mighty', 10], ['Opt', 3]]) {
+  const { g, put } = pod([['Exhibition Tidecaller', spell, 'Plains x5', 'Island x2'], ['Island x14']]);
+  const me = g[0]; put(me, 'Exhibition Tidecaller'); lands(me, put, 'Plains', 5); put(me, 'Island');
+  const gy = () => g.reduce((k, x) => k + x.you.graveyard.filter(o => o.def.name === 'Island').length, 0), b = gy();
+  castFrom(me, put, spell);
+  check(`Exhibition Tidecaller: casting ${spell} (${n === 10 ? 'five mana' : 'one mana'}) mills ${n}`, gy() - b === n && !skipsOf(me, 'Exhibition Tidecaller').length, { milled: gy() - b, skips: skipsOf(me, 'Exhibition Tidecaller') });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

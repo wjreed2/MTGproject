@@ -2098,6 +2098,7 @@ class Game {
     const spent = info.cost.generic + info.cost.pips.length;
     // Which permanents' mana paid for it ("when that mana is spent to cast…", "if mana from a Treasure was spent").
     { const byId = new Map(this.sources().map(s => [s.id, s.obj])); obj.paidWith = info.plan.tap.map(id => byId.get(id)).filter(Boolean); }
+    obj.spentAs = info.mode === 'free' ? [] : (info.plan.spentAs || []).slice();     // "if {G} was spent to cast this spell" (filter.js)
     obj.castFrom = castFrom; obj.castMode = info.mode || 'hand';
     this.exercise(d);
     if (info.mode === 'mutate') { obj.mutateOnto = this.mutateHost(obj); if (obj.mutateOnto) this.note(`    mutating onto ${obj.mutateOnto.def.name}`); }

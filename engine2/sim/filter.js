@@ -606,8 +606,21 @@ function condition(g, cond, ctx) {
   const metric = lc(cond.metric).replace(/\s+/g, '');
   const mm = /^([a-z0-9_+\/]+)(>=|<=|==|=|>|<)(\d+)$/.exec(metric);
   if (mm) { const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
-  const t = lc(cond.text);
+  const t = lc(cond.text).trim().replace(/[.,]$/, '');
   if (/^(you may|may )/.test(t) || t === 'may') return true;
+  // Threshold and its kin: "as long as there are seven or more cards in your graveyard" (Werebear), "… four or more
+  // permanent cards" / "… three or more Lesson cards" / "… four or more historic cards", "… no cards in your graveyard",
+  // "… five or more mana values among cards in your graveyard" (Hedge Whisperer).
+  { const gy = /^(?:(?:activate )?(?:only )?(?:if|as long as) )?there are (no|\w+)(?: or more)? ((?:[a-z-]+(?: and\/or [a-z-]+)? )*?)cards in your graveyard$/.exec(t);
+    if (gy && (gy[1] === 'no' || num(gy[1]) != null)) {
+      const ws = gy[2].trim() ? gy[2].trim().split(/ and\/or | /) : [];
+      const one = (o, w) => w === 'permanent' ? o.def.isPermanent : w === 'historic' ? (o.def.isLegendary || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'))
+        : w === 'nonland' ? !o.def.isLand : o.def.types.has(w) || o.def.subLc.includes(w) || o.def.subLc.includes(w.replace(/s$/, ''));
+      const n = g.you.graveyard.filter(o => !ws.length || (/ and\/or /.test(gy[2]) ? ws.some(w => one(o, w)) : ws.every(w => one(o, w)))).length;
+      return gy[1] === 'no' ? n === 0 : n >= num(gy[1]);
+    } }
+  { const mv = /^(?:(?:if|as long as) )?there are (\w+) or more mana values among cards in your graveyard$/.exec(t);
+    if (mv && num(mv[1]) != null) return new Set(g.you.graveyard.map(o => o.def.mv || 0)).size >= num(mv[1]); }
   { const nm = /^(?:if )?([a-z]+) (?:was|is) chosen$/.exec(t); if (nm && src && src.def._named && src.def._named.includes(nm[1])) return src.chosenMode === nm[1]; }   // the Sieges: Game#active
   // Meld (Mishra, Claimed by Gix): never without the other half attacking; with it, not modelled (null: logged).
   { const md = /^if (.+?) and a creature named (.+?) are attacking, and you both own and control them$/.exec(t); if (md) return g.bf.some(o => lc(o.def.name) === md[2] && o.attacking) ? null : false; }
@@ -760,6 +773,21 @@ function condition(g, cond, ctx) {
       return !!(eo && src && (eo.paidWith || []).includes(src) && eo.def.isCreature && g.commander && g.commander.def.subLc.some(s => eo.def.subLc.includes(s)));
     // Lapis Orb of Dragonkind: "When you spend this mana to cast a Dragon creature spell" — its own mana paid for the spell (the subject filter says which).
     if (/^when you spend this mana to cast an? [a-z ]+ spell$/.test(t)) return !!(eo && src && (eo.paidWith || []).includes(src));
+    // "If five or more mana was spent to cast that spell" / "unless …" (Molten-Core Maestro): what its cast cost (Game#cast).
+    { const ms = /^(if|unless) (?:at least )?(\w+)(?: or more)? mana was spent to cast (?:it|that spell|this spell)$/.exec(t);
+      if (ms && num(ms[2]) != null) { const o = eo || src; if (o) { const ok = (o.manaSpent || 0) >= num(ms[2]); return ms[1] === 'if' ? ok : !ok; } } }
+    // "If {G} was spent to cast this spell" / "If at least three red mana was spent to cast this spell": the units the
+    // payment used that could have been that colour (Game#cast spentAs).
+    { const cs = /^(?:adamant — )?if (?:((?:\{[wubrgc]\})+)|at least (\w+) (white|blue|black|red|green|colorless) mana|at least (\w+) mana of the same colou?r) was spent to cast (?:it|this spell|that spell)$/.exec(t);
+      const o = cs && ((src && src.spentAs ? src : null) || eo || src);
+      if (cs && o) {
+        const units = o.spentAs || [], has = (c, k) => units.filter(u => u.includes(c)).length >= k;
+        if (cs[4]) { const k = num(cs[4]); if (k != null) return 'WUBRG'.split('').some(c => has(c, k)); }
+        else if (cs[2]) { const k = num(cs[2]); if (k != null) return has({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: 'C' }[cs[3]], k); }
+        else { // "{B}{R}": each colour from a different unit
+          const want = cs[1].match(/[wubrgc]/g).map(c => c.toUpperCase()), used = new Set();
+          return want.every(c => { const i = units.findIndex((u, j) => !used.has(j) && u.includes(c)); if (i < 0) return false; used.add(i); return true; });
+        } } }
     if (/^if mana from a treasure was spent to cast (it|that spell|this spell)$/.test(t)) { const o = eo || src; return !!(o && (o.paidWith || []).some(p => p.def.subLc.includes('treasure'))); }
     // Connive: "If you discarded a nonland card, put a +1/+1 counter on this creature" — the card the discard just before took.
     { const dm = /^if you discarded an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card(?: this way)?$/.exec(t); if (dm && ctx && ctx.discarded) return ctx.discarded.some(o => !dm[2] || (dm[1] ? !o.def.types.has(dm[2]) : o.def.types.has(dm[2]))); }
