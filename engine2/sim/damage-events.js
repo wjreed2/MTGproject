@@ -270,4 +270,4 @@ function synthTry(g, src, rec, sp, wide) {
   return null;
 }
 
-module.exports = { spec, instances, condRead, synth, headOf };
+module.exports = { spec, instances, condRead, synth, headOf, selector, anySelector };

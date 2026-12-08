@@ -19,7 +19,8 @@ const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'livin
   'morph', 'megamorph', 'disguise', 'manifest', 'cloak', 'manifest dread', 'bestow', 'disturb', 'prototype', 'exalted',
   'buyback', 'replicate', 'entwine', 'fuse', 'awaken', 'splice', 'cipher', 'casualty',
   'split second', 'battle cry', 'mentor', 'training', 'bloodthirst', 'afflict', 'enlist', 'umbra armor', 'totem armor', 'read ahead',
-  'plot', 'monstrosity', 'riot', 'ravenous', 'bargain']);   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
+  'plot', 'monstrosity', 'riot', 'ravenous', 'bargain',
+  'flanking', 'bushido', 'rampage']);   // EV2: Game#dispatchBlocks   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
 // Keywords that need nothing of their own here (KM1 audit): the evasion / protection keywords are read where they apply
 // (Table#canBlock, targeting, damage), keyword actions are ops of the card data's effects (scry, amass, populate …),
 // ability words label an ability the card data carries itself, and the deck-building ones (partner …) do nothing in play.
@@ -54,8 +55,6 @@ const KEYWORDS_MOOT = new Set([
 // beside each is what is missing.
 const KEYWORDS_UNREAD = new Map([
   ['banding', 'bands when attacking, and the controller of a creature in a band assigns combat damage (702.22)'],
-  ['bushido', 'gets +N/+N when it blocks or becomes blocked (702.45)'],
-  ['rampage', 'gets +N/+N for each creature blocking it beyond the first (702.23)'],
   ['compleated', 'enters with two fewer loyalty counters for each Phyrexian symbol paid with life (702.150)'],
   ['freerunning', 'the freerunning alternative cost (702.173): never offered'],
   ['impending', 'the impending alternative cost (702.176): never offered'],
@@ -524,6 +523,10 @@ function finishDef(def) {
     else if (a.kind === 'replacement') def.replacements.push(rec);
     else def.statics.push(rec);
   });
+  // Equip {N} the card data names only as a keyword (Wand of Orcus): the equip ability (702.6a), "attach to target creature
+  // you control; activate only as a sorcery", as the data spells it out on other Equipment.
+  { const p = def.isEquipment && def.keywords.has('equip') ? String(def.keywords.get('equip') || '').trim() : '';
+    if (/^(?:\{[^}]+\})+$/.test(p) && !def.activated.some(r => /^equip\b/i.test(String(r.a.text || '')))) def.activated.push({ a: { kind: 'activated', cost: { mana: p }, effects: [{ op: 'attach', target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 } }], text: 'Equip ' + p }, idx: 'equip-kw' }); }
   // "Whenever <a land> is tapped for mana, add …" (Utopia Sprawl, Wild Growth, Mirari's Wake, Mana Flare, Crypt Ghast,
   // Gauntlet of Power) and "if you tap a permanent for mana, it produces twice / three times as much" (Mana Reflection,
   // Nyxbloom Ancient): triggered mana abilities, so no stack — read here as a rule of the source (`manaBonus`, `manaMult`)
@@ -681,6 +684,8 @@ function keywordTriggers(def) {
     for (const k of ['replacements', 'triggers', 'statics']) def[k] = def[k].filter(r => r.keyword || !/^bloodthirst\b/i.test(String(r.a.text || '').trim()));
   }
   // Afflict N (702.130a): Game#combatPhase queues it as blockers are declared; the card data's own copy goes.
+  // Flanking, bushido, rampage: Game#dispatchBlocks queues them (one per instance); the card data's own copy goes.
+  for (const k of ['flanking', 'bushido', 'rampage']) if (kw.has(k)) def.triggers = def.triggers.filter(r => r.keyword || !new RegExp('^(?:art )?' + k + '\\b', 'i').test(String(r.a.text || '').trim()));
   if (kw.has('afflict')) def.triggers = def.triggers.filter(r => r.keyword || !/^afflict\b/i.test(String(r.a.text || '').trim()));
   // Enlist (Game#enlist), umbra armor (Game#umbraSave), read ahead (Game#move): read from the keyword; the data's copy goes.
   for (const [k, re] of [['enlist', /^enlist\b/i], ['umbra armor', /^(?:umbra|totem) armor\b/i], ['totem armor', /^(?:umbra|totem) armor\b/i], ['read ahead', /^read ahead\b/i]])
