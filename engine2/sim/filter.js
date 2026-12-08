@@ -449,6 +449,9 @@ const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six:
 /** Resolve an IR quantity to a number, or null when it cannot be read (caller skips + logs). */
 function quantity(g, n, ctx, dflt) {
   if (!n) return dflt === undefined ? 1 : dflt;
+  // Join forces: "starting with you, each player may pay any amount of mana … X is the total amount of mana paid this way"
+  // (Minds Aglow): the payments are made once, as it resolves (Game#joinForces), before anything uses X.
+  if (/\btotal amount of mana paid this way\b/i.test(String(n.formula || ''))) return ctx && g.joinForces ? g.joinForces(ctx) : null;
   if (n.kind === 'fixed') return n.value == null ? (dflt === undefined ? 1 : dflt) : n.value;
   // X on a permanent that was cast with X ("When this enters, create X tokens"): what was paid.
   if (n.kind === 'x' && !(ctx && ctx.x != null) && !n.formula && ctx && ctx.src && ctx.src.paidX != null) return ctx.src.paidX;

@@ -531,6 +531,9 @@ function makeHumanPilot(D) {
       const r = D.choose({ what: 'umbra', text: `${obj.def.name} would be destroyed: destroy which Aura with umbra armor instead?${canRegen ? ' (or choose none to regenerate it)' : ''}`, cands: auras, min: canRegen ? 0 : 1, max: 1, dflt: [auras[0]], source: obj });
       return (r && r[0]) || null;
     },
+    chooseJoinForces(g, src, max, caster) {
+      return D.askNumber({ what: 'join_forces', card: src, text: `${src ? src.def.name + ': ' : ''}join forces — pay how much mana? (0 to ${max}; every player gets X = the total paid)`, min: 0, max, dflt: ai.chooseJoinForces(g, src, max, caster) });
+    },
     chooseNumber(g, src, lo, hi) {
       return D.askNumber({ what: 'chosen_number', card: src, text: `${src.def.name}: choose a number between ${lo} and ${hi}`, min: lo, max: hi, dflt: ai.chooseNumber(g, src, lo, hi) });
     },

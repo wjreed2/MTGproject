@@ -393,6 +393,7 @@ class Game {
     // "is dealt damage", "becomes untapped", state triggers…): logged, so the card does not pass while it does nothing.
     for (const rec of d.triggers) {
       const ev = rec.a && rec.a.trigger && rec.a.trigger.event;
+      if (ev === 'becomes_untapped' && rec.a.text && !/\buntap/i.test(String(rec.a.text).split(',')[0])) { this.skip(name, 'trigger text does not say "untap" but is filed as becomes_untapped: ' + String(rec.a.text).slice(0, 80)); continue; }
       if (ev === 'tapped_for_mana' && ((rec.a.effects || []).some(e => e.op === 'add_mana') || /\badds?\b[^.]*\bmana\b|\badd \{/i.test(String(rec.a.text || '').replace(/^[^,]*,/, '')))) { this.skip(name, 'mana-adding "tapped for mana" trigger not read: ' + String(rec.a.text || '').slice(0, 80)); continue; }
       if ((ev === 'deals_damage' || ev === 'dealt_damage') && !rec.keyword && !DE.spec(rec, d)) { this.skip(name, 'damage trigger not read: ' + String(rec.a.text || '').slice(0, 80)); continue; }
       if (!ev || rec.keyword || aliasOf(rec) || KERNEL_EVENTS.has(ev) || SAME_EVENT[ev]) continue;
@@ -1140,6 +1141,36 @@ class Game {
   tappedNow(list) {
     if (!this.listens('becomes_tapped')) return;
     for (const o of [].concat(list)) if (o && o.zone === 'battlefield' && o.tapped) this.emit('becomes_tapped', { obj: o, controller: 'you' });
+  }
+  /**
+   * Join forces (Minds Aglow, Collective Voyage, Alliance of Arms, Shared Trauma): starting with the spell's controller and in
+   * turn order, each player may pay any amount of mana (pilot.chooseJoinForces; the person is asked how much). Paid once
+   * per resolution (ctx.joinForces); returns the total.
+   */
+  joinForces(ctx) {
+    if (ctx.joinForces != null) return ctx.joinForces;
+    if (ctx.announcing) return 0;
+    let total = 0;
+    for (const h of this.table ? this.table.orderFrom(this) : [this]) {
+      if (h.eliminated) continue;
+      const max = h.available();
+      const want = Math.max(0, Math.min(max, (h.pilot.chooseJoinForces ? h.pilot.chooseJoinForces(h, ctx.src, max, this) : (h === this ? max : 0)) | 0));
+      if (!want) { this.note(`    ${h.name} pays no mana`); continue; }
+      const plan = planPayment({ generic: want, pips: [] }, h.you.pool, h.sourcesFor(null));
+      if (!plan) continue;
+      h.pay(plan); h.you.pool = plan.poolAfter;
+      total += want; this.note(`    ${h.name} pays {${want}}`);
+    }
+    return (ctx.joinForces = total);
+  }
+  /**
+   * "Whenever this creature becomes untapped" (inspired, Mesmeric Orb): each permanent that was just untapped, from its
+   * controller's seat (every seat hears it). Every untap goes through here: the untap step, the untap op, "untap during each
+   * other player's untap step".
+   */
+  untappedNow(list) {
+    if (!this.listens('becomes_untapped')) return;
+    for (const o of [].concat(list)) if (o && o.zone === 'battlefield' && !o.tapped) (o.home && o.home.you ? o.home : this).emit('becomes_untapped', { obj: o, controller: 'you' });
   }
   /** What entered and what died under your control during the current turn (whoever's turn it is). */
   turnLog(kind) { const k = this.table ? this.table.turnId() : this.turnKey; if (!this._tl || this._tl.k !== k) this._tl = { k, died: [], entered: [] }; return this._tl[kind]; }
@@ -3315,8 +3346,10 @@ class Game {
       if (!m) continue;
       let n = 0;
       const w = (m[2] || '').toLowerCase();
-      if (w) { for (const o of this.bf) if (o.tapped && (w === 'permanents' || (w === 'artifacts' && o.def.types.has('artifact')) || (w === 'creatures' && this.isCreature(o)) || (w === 'lands' && o.def.isLand))) { o.tapped = false; n++; } }
-      else { const o = /^enchanted/i.test(m[1]) || src.def.isAura ? src.attachedTo : src; if (o && o.tapped) { o.tapped = false; n++; } }
+      const un = [];
+      if (w) { for (const o of this.bf) if (o.tapped && (w === 'permanents' || (w === 'artifacts' && o.def.types.has('artifact')) || (w === 'creatures' && this.isCreature(o)) || (w === 'lands' && o.def.isLand))) { o.tapped = false; n++; un.push(o); } }
+      else { const o = /^enchanted/i.test(m[1]) || src.def.isAura ? src.attachedTo : src; if (o && o.tapped) { o.tapped = false; n++; un.push(o); } }
+      this.untappedNow(un);
       if (n) { this.dirty(); this.note(`${src.def.name}: untap ${n} permanent${n === 1 ? '' : 's'} during another player's untap step`); }
     }
   }
@@ -3782,8 +3815,10 @@ class Game {
     this.oppLossTurn = 0; this.tokensThisTurn = 0; this.lifeGainTurn = 0;
     if (this.table) for (const p of this.opps) if (!p.dead && p.game !== this) p.game._othersUntap();
     const held = this._untapLocks();
+    const was = this.bf.filter(o => o.tapped);
     for (const o of this.bf) { if (o.frozen) { o.frozen = false; o.exerted = false; } else if (!(o.tapped && held(o))) o.tapped = false; o.sick = false; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'next_turn'); }
     this.dirty();
+    this.untappedNow(was);
     if (this.shielded) { this.shielded = false; this.note('permanents phase back in'); }
     if (this.phased && this.phased.length) { for (const o of this.phased.splice(0)) if (o.zone === 'phased') { o.zone = 'battlefield'; this.you.battlefield.push(o); this.note(`${o.def.name} phases in`); } this.dirty(); if (this.table) this.table.crossDirty = true; }
     this.emit('turn_begins'); this.flush();
@@ -4316,7 +4351,7 @@ const KERNEL_EVENTS = new Set(['activates_ability', 'attack', 'becomes_tapped', 
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
   'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
   'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
-  'saga_chapter', 'deals_damage', 'dealt_damage', 'tapped_for_mana']);
+  'saga_chapter', 'deals_damage', 'dealt_damage', 'tapped_for_mana', 'becomes_untapped']);
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();

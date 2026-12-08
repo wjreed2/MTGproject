@@ -1903,6 +1903,8 @@ function makePilot(options) {
     chooseReadAhead(g, saga, last) { return 1; },
     /** Umbra armor with a regeneration shield too (616.1): keep the Aura and regenerate when it can. */
     chooseUmbra(g, obj, auras, canRegen) { return canRegen ? null : auras[0]; },
+    /** Join forces: the player who cast it pays everything it can; another seat pays nothing (it would feed everyone). */
+    chooseJoinForces(g, src, max, caster) { return g === caster ? max : 0; },
     chooseNumber(g, src, lo, hi) {
       const all = g.bf.concat(g.table ? g.foreignBf() : []).filter(o => (o.home || g).isCreature(o) && !(o.home || g).hasKw(o, 'indestructible'));
       let best = hi, bestV = -Infinity;

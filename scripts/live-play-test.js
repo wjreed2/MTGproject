@@ -2380,6 +2380,21 @@ for (const c of require('./fixtures/playtest-cards-ev1.json').cards) if (!ALL.ha
     asks.length === 1 && !asks[0].includes('player:0') && sp(2) === 1 && sp(1) === 0 && T.games[0].bf.some(o => o.def.name === 'Llanowar Elves'), { asks, s1: sp(1), s2: sp(2) });
 }
 
+{
+  // Minds Aglow (the person's): "Join forces — Starting with you, each player may pay any amount of mana. Each player draws X
+  // cards, where X is the total amount of mana paid this way." The person has 4 lands left after casting it and pays 2;
+  // the AI opponents pay nothing, so every player draws 2.
+  let asked = null;
+  const { T } = scenario(deckOf(['Minds Aglow'], 'Island'), [deckOf([], 'Forest'), deckOf([], 'Forest')],
+    { 0: { battlefield: ['Island', 'Island', 'Island', 'Island', 'Island'], hand: ['Minds Aglow'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Minds Aglow' } }; },
+      ask(p) { if (p.kind === 'number' && p.what === 'join_forces') { asked = p; return { value: 2 }; } return null; } }, { maxTurns: 1 });
+  const me = T.games[0];
+  check("Minds Aglow (the person's): asked how much mana to pay (0-4); pays 2; Minds Aglow resolved; two Islands still untapped",
+    !!asked && asked.min === 0 && asked.max === 4 && me.you.graveyard.some(c => c.def.name === 'Minds Aglow') && me.bf.filter(o => o.def.name === 'Island' && !o.tapped).length === 2,
+    { asked: asked && { min: asked.min, max: asked.max }, untapped: me.bf.filter(o => o.def.name === 'Island' && !o.tapped).length });
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

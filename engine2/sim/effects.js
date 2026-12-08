@@ -1143,8 +1143,9 @@ const OPS = {
   untap(g, e, ctx) {
     if (ctx.removedAttackers && /^those attacking creatures$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) {
       if (ctx.announcing) return false;
-      for (const o of ctx.removedAttackers) if (o.zone === 'battlefield') o.tapped = false;
-      ctx.removedFrom.dirty();
+      const un = ctx.removedAttackers.filter(o => o.zone === 'battlefield' && o.tapped);
+      for (const o of un) o.tapped = false;
+      ctx.removedFrom.dirty(); g.untappedNow(un);
       return ctx.removedAttackers.length > 0;
     }
     // "…attacks alone, … untap that creature" (Finest Hour): the event's creature.
@@ -1152,7 +1153,7 @@ const OPS = {
       if (ctx.announcing) return false;
       const o = ctx.evt.obj;
       if (o.zone !== 'battlefield' || !o.tapped) return false;
-      o.tapped = false; (o.home || g).dirty(); g.note(`    untap ${o.def.name}`);
+      o.tapped = false; (o.home || g).dirty(); g.note(`    untap ${o.def.name}`); g.untappedNow(o);
       return true;
     }
     // "Exile target creature card from a graveyard and untap this creature": no card to exile, no untap.
@@ -1169,13 +1170,13 @@ const OPS = {
     else if (worn) cands = ctx.src && ctx.src.attachedTo ? [ctx.src.attachedTo] : [];
     else cands = g.bf.filter(o => o.tapped && F.matches(g, f, o, ctx.src));
     // "Untap all creatures" (no controller named): every player's, not just yours (Intruder Alarm).
-    if (f && f.all && !f.controller && g.table) for (const h of g.table.games) if (h !== g && !h.eliminated) { let k = 0; for (const o of h.bf) if (o.tapped && F.matches(h, f, o, null)) { o.tapped = false; k++; } if (k) h.dirty(); }
+    if (f && f.all && !f.controller && g.table) for (const h of g.table.games) if (h !== g && !h.eliminated) { let k = 0; const un = []; for (const o of h.bf) if (o.tapped && F.matches(h, f, o, null)) { o.tapped = false; k++; un.push(o); } if (k) h.dirty(); g.untappedNow(un); }
     cands = cands.filter(o => o.tapped);
     let n = f && f.all ? cands.length : (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
     const picks = targeted ? chosen(g, e, ctx, () => (cands.length ? g.pilot.chooseUntap(g, cands, Math.min(n, cands.length)) : [])) : cands.length ? g.pilot.chooseUntap(g, cands, Math.min(n, cands.length)) : [];
     if (ctx.announcing || !picks.length) return false;
     for (const o of picks) o.tapped = false;
-    g.dirty();
+    g.dirty(); g.untappedNow(picks);
     return picks.length > 0;
   },
 

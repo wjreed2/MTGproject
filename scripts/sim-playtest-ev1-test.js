@@ -269,5 +269,47 @@ console.log('"whenever you tap … for mana" that adds no mana: an ordinary trig
   check('…casting a {1}{G} spell with the Druid and a Mountain: 1 damage to each opponent; Firecat loses one counter (the Mountain)', !!info && zd.tapped && g[2].you.life === 39 && (sf.counters['+1/+1'] || 0) === 2, { info: !!info, zt: zd.tapped, l2: g[2].you.life, c: sf.counters });
 }
 
+
+console.log('"becomes untapped": the untap step, an untap effect; every seat hears it');
+{
+  // Mesmeric Orb: "Whenever a permanent becomes untapped, that permanent's controller mills a card."
+  const { t, g, put } = pod([['Mesmeric Orb', 'Pheres-Band Tromper'], ['Hill Giant']]);
+  const me = g[0], op = g[1];
+  put(me, 'Mesmeric Orb'); const pt = put(me, 'Pheres-Band Tromper'); const hg = put(op, 'Hill Giant');
+  const lm = [put(me, 'Forest'), put(me, 'Forest')]; const lo = put(op, 'Island');
+  for (const o of [pt, hg, lo].concat(lm)) o.tapped = true; me.dirty(); op.dirty();
+  const g0 = me.you.graveyard.length, og0 = op.you.graveyard.length;
+  t.active = me; me.yourTurn(); me.flush(); t.settle(); me.flush(); op.flush();
+  check('Mesmeric Orb: my untap step untaps three of mine: I mill three; the opponent\'s tapped permanents stay tapped, they mill none', me.you.graveyard.length - g0 === 3 && op.you.graveyard.length === og0 && hg.tapped, { me: me.you.graveyard.length - g0, op: op.you.graveyard.length - og0 });
+  check('Pheres-Band Tromper (inspired): it untapped: a +1/+1 counter', plus(pt) === 1, plus(pt));
+  t.active = op; op.yourTurn(); op.flush(); t.settle(); me.flush(); op.flush();
+  check("Mesmeric Orb: the opponent's untap step untaps two of theirs: they mill two (my Orb's trigger, their cards)", op.you.graveyard.length - og0 === 2 && me.you.graveyard.length - g0 === 3, { op: op.you.graveyard.length - og0, me: me.you.graveyard.length - g0 });
+}
+{
+  // Wake Thrasher: "Whenever a permanent you control becomes untapped, this creature gets +1/+1 until end of turn." An untap
+  // effect (Intruder Alarm's "untap all creatures"? — here a plain untap op) counts; an opponent's permanent does not.
+  const { t, g, put } = pod([['Wake Thrasher', 'Hill Giant'], ['Hill Giant']]);
+  const me = g[0], op = g[1];
+  const wt = put(me, 'Wake Thrasher'), mine = put(me, 'Hill Giant'), theirs = put(op, 'Hill Giant');
+  mine.tapped = true; theirs.tapped = true;
+  const p0 = me.chars(wt).power;
+  const E = require('../engine2/sim/effects');
+  E.run(me, [{ op: 'untap', target: { who: 'any', object: { types: ['creature'], all: true } }, text: 'Untap all creatures.' }], { src: wt, spell: true }); me.flush(); t.settle(); me.flush();
+  check('Wake Thrasher: "untap all creatures" untaps my Giant and theirs: +1/+1 once (only mine counts)', !mine.tapped && !theirs.tapped && me.chars(wt).power === p0 + 1, { m: mine.tapped, th: theirs.tapped, d: me.chars(wt).power - p0 });
+}
+
+
+console.log('join forces (Minds Aglow): each player may pay any amount of mana, starting with the caster');
+{
+  const { t, g, put } = pod([['Minds Aglow'], ['Hill Giant'], ['Hill Giant']]);
+  const me = g[0], o1 = g[1], o2 = g[2];
+  lands(me, put, 'Island', 5); lands(o1, put, 'Forest', 2); lands(o2, put, 'Forest', 3);
+  o1.pilot.chooseJoinForces = (h, src, max) => max;            // the first opponent joins in with both its lands
+  const h = [me, o1, o2].map(handN);
+  const { info } = castFrom(me, put, 'Minds Aglow'); t.settle(); me.flush();
+  const d = [me, o1, o2].map((x, i) => handN(x) - h[i]);
+  check('Minds Aglow: I pay my other 4, the first opponent pays 2, the second none: every player draws 6', !!info && d[0] === 6 - 0 && d[1] === 6 && d[2] === 6 && o1.bf.filter(o => o.def.isLand && o.tapped).length === 2 && !skipsOf(me, 'Minds Aglow').length, { d, sk: skipsOf(me, 'Minds Aglow') });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
