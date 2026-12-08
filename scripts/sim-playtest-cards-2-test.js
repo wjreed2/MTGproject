@@ -674,6 +674,91 @@ console.log('Targets chosen as a spell or ability goes on the stack (rule 601.2c
     finish(t, me);
     check('Lava Spike: the player is chosen on cast; that player gone, the other opponent takes nothing', !!aimed && other.you.life === l0, { p, l0, now: other.you.life });
   }
+  {
+    // Vicious Shadows: the player is chosen as the trigger goes on the stack (the AI: the fullest hand then); the damage is
+    // that player's hand as it resolves — not another player's.
+    const { t, g, put } = pod([['Vicious Shadows', 'Llanowar Elves'], ['Hill Giant', 'Swamp', 'Plains'], ['Forest', 'Island']]);
+    const me = g[0]; put(me, 'Vicious Shadows'); const le = put(me, 'Llanowar Elves');
+    for (const n of ['Hill Giant', 'Swamp', 'Plains']) put(g[1], n, 'hand');
+    for (const n of ['Forest', 'Island']) put(g[2], n, 'hand');
+    t.running = true; me.destroy(le); t.collect();
+    const it = t.stack.find(x => x.src && x.src.def.name === 'Vicious Shadows');
+    const p = players(it)[0];
+    for (const o of g[1].you.hand.slice()) g[1].discard(o);          // the fullest hand empties in response
+    const l1 = g[1].you.life, l2 = g[2].you.life;
+    finish(t, me);
+    check('Vicious Shadows: the player (the fullest hand) is chosen as the trigger goes on the stack', !!p && p.opp && p.opp.game === g[1], p);
+    check('…their hand emptied in response: they take 0, and the other opponent is not hit instead', g[1].you.life === l1 && g[2].you.life === l2, { l1: l1 - g[1].you.life, l2: l2 - g[2].you.life });
+  }
+  {
+    // Clavileño: "target attacking Vampire that isn't a Demon" is chosen as the attack trigger goes on the stack.
+    const { t, g, put } = pod([['Clavileño, First of the Blessed', 'Vampire Nighthawk x2'], []]);
+    const me = g[0]; const cl = put(me, 'Clavileño, First of the Blessed');
+    const vs = me.you.library.filter(o => o.def.name === 'Vampire Nighthawk').concat(me.you.hand.filter(o => o.def.name === 'Vampire Nighthawk'));
+    for (const v of vs) { me.move(v, 'battlefield'); v.sick = false; v.attacking = true; }
+    me.flush();
+    t.running = true; me.queue.push({ src: cl, rec: cl.def.triggers[0], evt: { obj: vs[0], controller: 'you' } }); t.collect();
+    const it = t.stack.find(x => x.src === cl);
+    const [x] = objs(it);
+    if (x) me.move(x, 'graveyard');
+    finish(t, me);
+    const F = require('../engine2/sim/filter');
+    const other = vs.find(v => v !== x);
+    check('Clavileño: the Vampire is chosen as the trigger goes on the stack; gone in response, the other does not become a Demon', !!x && !!other && !F.matches(me, { sub: ['Demon'] }, other, cl), { x: x && x.zone });
+  }
+  {
+    // Deflecting Swat: the spell it targets is chosen as it is cast; that spell gone before it resolves, Swat does nothing.
+    const { t, g, put } = pod([['Deflecting Swat', 'Hill Giant', 'Mountain x3'], ['Lightning Bolt', 'Mountain']]);
+    const me = g[0], op = g[1]; lands(me, put, 'Mountain', 3); const hg = put(me, 'Hill Giant'); lands(op, put, 'Mountain', 1);
+    const bolt = put(op, 'Lightning Bolt', 'hand');
+    // The AI's Bolt at our Hill Giant, put on the stack by hand (the AI pilot aims Bolt at a player).
+    const k = bolt.def.statics[0].a.effects[0];
+    op.move(bolt, 'stack');
+    const bi = { kind: 'spell', g: op, obj: bolt, label: 'Lightning Bolt', ctx: { src: bolt, spell: true, picked: new Map([[k, [hg]]]), announced: new Set([k]) }, resolve: () => {} };
+    t.running = true; t.stack.push(bi);
+    const sw = put(me, 'Deflecting Swat', 'hand'); me.cast(sw, me.castable(sw, 'hand'), { aim: bi });
+    const si = t.stack.find(x => x.obj === sw);
+    const [x] = objs(si);
+    t.stack.splice(t.stack.indexOf(bi), 1); op.move(bolt, 'graveyard');
+    finish(t, me);
+    check('Deflecting Swat: its target (the Bolt) is on the stack item; the Bolt gone, Swat fizzles', x === bi && me.log.some(l => /Deflecting Swat fizzles/.test(l.text || '')), { x: x && x.label, log: me.log.map(l => l.text).slice(-3) });
+  }
+  {
+    // Volo: "target permanent you control named Volo's Journal" is chosen as the ability is activated; gone, no cards.
+    const { t, g, put } = pod([['Volo, Itinerant Scholar', 'Llanowar Elves', 'Forest x6'], []]);
+    const me = g[0]; lands(me, put, 'Forest', 6); const vo = put(me, 'Volo, Itinerant Scholar');
+    const jr = me.bf.find(o => o.def.name === "Volo's Journal");
+    const c = put(me, 'Llanowar Elves', 'hand'); me.cast(c, me.castable(c, 'hand')); me.flush(); vo.sick = false;
+    const rec = vo.def.activated[0], h0 = me.you.hand.length;
+    t.running = true; me.activate(vo, rec, me.activatable(vo, rec));
+    const it = t.stack.find(x => x.src === vo);
+    const [x] = objs(it);
+    me.move(jr, 'graveyard');
+    finish(t, me);
+    check("Volo: the Journal is the ability's target on the stack; gone in response, nothing is drawn", x === jr && me.you.hand.length === h0, { x: x && x.def.name, drew: me.you.hand.length - h0 });
+  }
+  {
+    // "Target land you control becomes an X/X Elemental creature …" (Destiny Spinner): the land is chosen as the ability is
+    // activated, and becomes a creature of the size the clause beside it gives.
+    const { t, g, put } = pod([['Destiny Spinner', 'Forest x5'], []]);
+    const me = g[0]; lands(me, put, 'Forest', 5); const ds = put(me, 'Destiny Spinner');
+    const rec = ds.def.activated[0];
+    t.running = true; me.activate(ds, rec, me.activatable(ds, rec));
+    const it = t.stack.find(x => x.src === ds);
+    const [x] = objs(it);
+    finish(t, me);
+    check('Destiny Spinner: the land is chosen on activation and becomes a 1/1 creature (one enchantment)', !!x && x.def.isLand && me.isCreature(x) && me.chars(x).power === 1, { x: x && x.def.name, cr: x && me.isCreature(x), p: x && me.chars(x).power });
+  }
+  {
+    // A token copy of target creature you control (Cackling Counterpart): the creature gone, no token.
+    const { t, g, put } = pod([['Cackling Counterpart', 'Hill Giant', 'Island x3'], []]);
+    const me = g[0]; lands(me, put, 'Island', 3); const hg = put(me, 'Hill Giant');
+    const it = held(t, me, put(me, 'Cackling Counterpart', 'hand'));
+    const [x] = objs(it);
+    me.move(hg, 'graveyard');
+    finish(t, me);
+    check('Cackling Counterpart: the creature to copy is chosen on cast; gone in response, no token is made', x === hg && !me.bf.some(o => o.isToken && o.def.name === 'Hill Giant'), { x: x && x.def.name });
+  }
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

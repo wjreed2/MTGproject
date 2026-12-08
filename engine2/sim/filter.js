@@ -36,6 +36,10 @@ function interpretText(text) {
   { const KW = '(flash|haste|flying|trample|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike)';
     const m = new RegExp('\\bwith ' + KW + ' or ' + KW + '\\b').exec(rest);
     if (m) eat(new RegExp('\\bwith ' + KW + ' or ' + KW + '\\b', 'g'), (g, o) => { const h = o.home || g; return h.hasKw(o, m[1]) || h.hasKw(o, m[2]); }); }
+  // "creature with toxic / shadow / …": it has that keyword now (layers, counters and granted abilities included).
+  { const KW2 = '(flying|haste|trample|menace|reach|vigilance|defender|lifelink|deathtouch|first strike|double strike|flash|infect|wither|toxic|shadow|hexproof|indestructible|skulk|fear|intimidate|horsemanship|flanking|ward|prowess|persist|undying|unleash|exalted)';
+    const m = new RegExp('\\bwith ' + KW2 + '\\b').exec(rest);
+    if (m) eat(new RegExp('\\bwith ' + KW2 + '\\b', 'g'), (g, o) => (o.home || g).hasKw(o, m[1])); }
   eat(/\b(?:a player )?casts? their second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);   // Lotho: the spell is its caster's second this turn
   // Radagast, Volo: "that doesn't share a creature type with a creature you control [or a creature card in your graveyard]".
   eat(/\b(?:that )?doesn'?t share a creature type with a creature you control(?: or a creature card in your graveyard)?\b/g, (g, o) => !sharesType(g, o, /graveyard/.test(key)));
@@ -54,6 +58,35 @@ function interpretText(text) {
   eat(/\b(milled|revealed) this way\b/g);
   // Face-down permanents (morph, manifest, cloak): "that was turned face up this turn" (Kaust), "face-down", "face-up".
   eat(/\b(?:that was |that were )?turned face up this turn\b/g, (g, o) => o.turnedUpKey === g.turnKey);
+  // Damage this turn (120): recorded by Game#hurt / noteDamage. "dealt damage by this creature this turn" is per source.
+  { const turnOf = g => (g.table ? g.table.turnId() : g.turnKey);
+    const by = /\b(?:was |were )?dealt damage by (?!(?:an?|any|each|target|another|that|those|one|two|three)\b)(this creature|this permanent|~|[a-z][a-z' ,-]*?) this turn\b/.exec(rest);
+    if (by) eat(/\b(?:was |were )?dealt damage by (?:this creature|this permanent|~|[a-z][a-z' ,-]*?) this turn\b/g, (g, o, src) => {
+      if (!src || o.hurtKey !== turnOf(g)) return false;
+      const who = by[1];
+      const ok = /^(this creature|this permanent|~)$/.test(who) || lc(src.def.name) === who || lc(src.def.name).split(',')[0] === who;
+      if (!ok) { g.skip(src.def.frontName || src.def.name, 'filter: dealt damage by ' + who + ' this turn'); return false; }
+      return (o.hurtBy || []).some(h => h.src === src && h.entry === (src.bfEntries || 0));
+    });
+    eat(/\b(?:that|which) dealt damage this turn\b/g, (g, o) => o.dealtKey === turnOf(g));                       // "creature that dealt damage this turn"
+    eat(/\b(?:(?:that|which) )?(?:was |were )?dealt damage this turn\b/g, (g, o) => o.hurtKey === turnOf(g)); }   // "creature that was dealt damage this turn"
+  // Combat (506): "defending player controls" is whoever the attacking creature (or the creature the Equipment is on) is attacking.
+  eat(/\bdefending player controls\b/g, (g, o, src) => {
+    const att = src && (src.def.isEquipment || src.def.isAura ? src.attachedTo : src);
+    const ag = att && (att.home || g), plan = ag && ag.attackPlan && ag.attackPlan.get(att);
+    // no attacking creature: a permanent's own ability can't be on the stack then; a spell (Yare) is not read
+    if (!plan || !att.attacking) { if (src && src.zone === 'stack') g.skip(src.def.frontName || src.def.name, 'filter: defending player controls (no attacking creature to say who)'); return false; }
+    return !plan.dead && (o.home || g) === plan.game;
+  });
+  // 506.5: a creature attacks alone if it is the only creature declared as an attacker.
+  eat(/\battacks alone\b/g, (g, o) => { const h = o.home || g, c = h.combat; return !!c && !!o.attacking && (c.declared || c.attackers).length === 1 && (c.declared || c.attackers)[0] === o; });
+  // Cards put into a graveyard from the battlefield this turn (Game#move records it).
+  eat(/\b(?:(?:that|which) )?(?:was |were )?put there from the battlefield this turn\b/g, (g, o) => o.zone === 'graveyard' && o.gyFromBf === (g.table ? g.table.turnId() : g.turnKey));
+  // Bolster (701.39): the creature with the least toughness among the creatures you control (ties: all of them qualify, the effect picks one).
+  eat(/\b(?:an? )?(?:creature )?(?:with )?(?:the )?(?:least|lowest) toughness among creatures you control(?: \(chosen, not targeted\))?/g, (g, o) => { const t = g.chars(o).toughness; return g.bf.every(x => !g.isCreature(x) || g.chars(x).toughness >= t); });
+  // "Whenever you cast a kicked spell": it was cast with its kicker paid (Game#cast records the times on obj.kicked).
+  eat(/\bkicked\b/g, (g, o) => (o.kicked || 0) > 0);
+  eat(/\b(?:up to )?x target\b/g, null);   // "Tap X target creatures": the count is the effect's
   eat(/\bface[- ]down\b/g, (g, o) => !!o.faceDown);
   eat(/\bface[- ]up\b/g, (g, o) => !o.faceDown);
   eat(/\b(?:a spell )?with cascade\b/g, (g, o) => o.def.keywords.has('cascade') || /(^|\n)cascade\b/i.test(o.def.text || ''));                                   // which cards: the caller narrows to ctx.milled / ctx.revealed
@@ -148,6 +181,8 @@ function interpretText(text) {
   // Kutzil: "one or more creatures you control each with power greater than its base power deals combat damage to a player"
   eat(/\b(?:one or more creatures you control )?each with power greater than its base power\b/g, (g, o) => o.def.basePower != null && g.chars(o).power > o.def.basePower);
   eat(/\bdeals? combat damage to a player\b/g, null);
+  // Yasova Dragonclaw: "…with power less than Yasova Dragonclaw's power" — the creature's power against the source's, now.
+  eat(/\b(?:with )?power less than [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && (o.home || g).chars(o).power < g.chars(src).power);
   eat(/\bwith mana value less than [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv < g.chars(src).power);
   // Loot, Exuberant Explorer: "…with mana value less than or equal to the number of lands you control"
   eat(/\b(?:with )?mana value less than or equal to the number of lands you control\b/g, (g, o) => o.def.mv <= (g.landCount ? g.landCount() : g.bf.filter(x => x.def.isLand).length));
@@ -204,6 +239,8 @@ function flipCoins(g, ctx, src) {
 function matches(g, f, obj, src, ref, opts) {
   if (!f) return true;
   if (f.or_self && obj === src) return true;
+  // "Those creatures" / "them": exactly the objects an earlier effect of this ability acted on (effects.js thoseOp).
+  if (f.among && (!f.among.includes(obj) || (f.amongAt && (obj.bfEntries || 0) !== f.amongAt.get(obj)))) return false;
   // A bare "this card" filter matches nothing else.
   if (f.or_self && !f.types && !f.sub && !f.text && !f.named && f.token == null && !f.colors && !f.mv_cmp && !f.power_cmp && !f.toughness_cmp) return false;
   // Opponents have no board; the only things of theirs that exist are the stand-ins for what they cast.
@@ -384,6 +421,7 @@ function quantity(g, n, ctx, dflt) {
     // Volo: "a card for each creature type noted for target permanent you control named Volo's Journal" — the types the
     // Journal noted (Game#cast), the fullest one of that name.
     { const vm = /^creature types? noted for (?:target )?permanent you control named (.+)$/i.exec(String(of.text || '').trim());
+      if (vm && ctx && ctx.picked && ctx.picked.has(n)) { const j = ctx.picked.get(n).find(o => o.zone === 'battlefield'); return j ? (j.noted || []).length : 0; }   // the Journal it targeted
       if (vm) return g.bf.filter(o => lc(o.def.name) === lc(vm[1])).reduce((k, o) => Math.max(k, (o.noted || []).length), 0); }
     // "…for each permanent destroyed this way": what the effect before it removed.
     if (/\b(destroyed|exiled|sacrificed) this way\b/i.test(of.text || '') && ctx && ctx.removedAll) return ctx.removedAll.length;

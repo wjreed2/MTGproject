@@ -102,6 +102,7 @@ class Game {
   /** Every permanent the other living players control. */
   foreignBf() { const out = []; if (this.table) for (const p of this.opps) if (!p.dead && !p.game.shielded) for (const o of p.game.bf) out.push(o); return out; }
   skip(name, reason) {
+    if (this.quietSkips) return;            // effects.announce reading an untargeted clause ahead of time: not a gap of its own
     let s = this.skips.get(name);
     if (!s) this.skips.set(name, (s = new Set()));
     s.add(reason);
@@ -541,6 +542,7 @@ class Game {
     }
     if (from === to && to !== 'library') return true;
     if (from === 'exile') obj.onAdventure = false;
+    if (to === 'graveyard') { const k = from === 'battlefield' ? this.dmgKey() : null; obj.gyFromBf = k; if (obj.ownerCard && obj.ownerCard.card) obj.ownerCard.card.gyFromBf = k; }   // "put there from the battlefield this turn"
     if (to === 'graveyard' && obj.def.isCreature && !obj.isToken) this.gyCreatureKey = this.turnKey;
     // Something taken from another player: when it leaves the battlefield, the card goes to its owner's zone.
     if (obj.stolen && obj.stolen.held && from === 'exile' && (to === 'stack' || to === 'battlefield')) { const { from: h, card } = obj.stolen; if (card.zone === 'exile') { h._remove(card); card.zone = 'limbo'; } obj.stolen.held = false; }
@@ -627,7 +629,7 @@ class Game {
     if (from === 'battlefield') { const real = obj.def; if (fdLeft) obj.def = fdLeft; if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); if (fdLeft) obj.def = real; }
     // A permanent that returns is a new object: what was attached to it before no longer sees it (Kaya's Ghostform returned it once).
     if (to === 'battlefield' && opts.attachTo) obj.attachedTo = opts.attachTo;                  // an Aura or Equipment put onto the battlefield attached
-    if (to === 'battlefield') { obj.bfEntries = (obj.bfEntries || 0) + 1; this._entered(obj, Object.assign({}, opts, { from })); }
+    if (to === 'battlefield') { obj.bfEntries = (obj.bfEntries || 0) + 1; obj.hurtKey = obj.hurtBy = obj.dealtKey = null;   /* a new object (400.7): no damage history */ this._entered(obj, Object.assign({}, opts, { from })); }
     if (quake && obj.zone === to) { this.note(`    ${obj.def.name} returns tapped (earthbent)`); this.move(obj, 'battlefield'); if (obj.zone === 'battlefield') { obj.tapped = true; this.dirty(); } }
     if (comeback && obj.zone === 'graveyard') {
       this.note(`    ${obj.def.name} returns (${comeback === '-1/-1' ? 'persist' : 'undying'})`);
@@ -954,6 +956,7 @@ class Game {
         return 0;
       }
     }
+    if (info && info.damage && info.src) info.src.dealtKey = this.dmgKey();   // "a creature that dealt damage this turn": to a player counts too
     if (info && info.damage) n = this.modDamage(n, info.src, { combat: !!info.combat });
     // "If an opponent would lose life during your turn, they lose twice that much life instead" (Bloodletter of Aclazotz).
     let lost = n;
@@ -1431,6 +1434,7 @@ class Game {
     if (!(n > 0) || !o || o.zone !== 'battlefield') return 0;
     n = this.shieldCreature(o, n);
     if (!(n > 0)) return 0;
+    this.noteDamage(o, src);
     const kw = this.srcKw(src);
     this.markDamage(o, n, { counters: kw.has('infect') || kw.has('wither'), deathtouch: kw.has('deathtouch') });
     // Lifelink (702.15b): damage dealt by the source makes its controller gain that much life, whatever it is dealt to.
@@ -1452,11 +1456,24 @@ class Game {
   /** Damage to you from `src`: poison counters from a source with infect (120.3b), else life loss. Returns the amount. */
   damageYou(n, src) {
     if (!(n > 0) || this.shielded) return 0;
+    if (src) src.dealtKey = this.dmgKey();
     const kw = this.srcKw(src);
     if (kw.has('infect')) { this.you.poison = (this.you.poison || 0) + n; this.dirty(); this.note(`    ${this.name} gets ${n} poison counter${n > 1 ? 's' : ''}`); }
     else this.loseLife(n);
     if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).gainLife(n);
     return n;
+  }
+  /** The key of "this turn" for the facts below (a Table's turn; a lone Game's own). */
+  dmgKey() { return this.table ? this.table.turnId() : this.turnKey; }
+  /**
+   * `src` dealt damage to the creature `o` that got through prevention (Game#damageCreature, Table#duel). Records the facts
+   * "was dealt damage this turn" (o.hurtKey), "dealt damage by <src> this turn" (o.hurtBy) and "dealt damage this
+   * turn" (src.dealtKey), which outlive the damage itself and the object's death, and end with the turn.
+   */
+  noteDamage(o, src) {
+    const key = this.dmgKey();
+    if (o) { if (o.hurtKey !== key) { o.hurtKey = key; o.hurtBy = []; } if (src) o.hurtBy.push({ src, entry: src.bfEntries || 0 }); }
+    if (src) src.dealtKey = key;
   }
   shieldCreature(o, n) {
     if (!(n > 0)) return n;
@@ -3414,7 +3431,7 @@ class Game {
     if (attackers.length) {
       for (const o of attackers) { o.attacking = true; o.attacksTurn = (o.attackedKey === this.turnKey ? o.attacksTurn || 0 : 0) + 1; o.attackedKey = this.turnKey; if (!this.hasKw(o, 'vigilance')) o.tapped = true; }
       this.tappedNow(attackers.filter(o => o.tapped));
-      this.combat.attackers = attackers.slice();
+      this.combat.attackers = attackers.slice(); this.combat.declared = attackers.slice();   // 506.5: tokens put onto the battlefield attacking were not declared
       // Myriad: a token copy attacking each other opponent, exiled at end of combat.
       if (this.table && this.attackPlan) for (const o of attackers.slice()) {
         if (!this.hasKw(o, 'myriad') || o.isToken) continue;

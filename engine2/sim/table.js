@@ -602,6 +602,8 @@ class Table {
     const toAtt = a.dmg - (att.damage || 0) + a.wc;
     if (att.counters && att.counters.loyalty != null && toAtt > 0) att.counters.loyalty = Math.max(0, att.counters.loyalty - toAtt);
     // Game#markDamage: marked damage or -1/-1 counters; deathtouch destroys at the next state-based check.
+    for (const x of bs) if (x.dmg > (x.b.damage || 0) || x.wc > 0) ag.noteDamage(x.b, att);          // the attacker dealt damage to each blocker it hurt
+    if (a.dmg > (att.damage || 0) || a.wc > 0) for (const x of bs) if (x.dealt > 0) dg.noteDamage(att, x.b);   // …and each blocker that hit it
     ag.markDamage(att, a.dmg - (att.damage || 0), null);
     ag.markDamage(att, a.wc, { counters: true });
     if (a.dt) att.deathtouched = true;
