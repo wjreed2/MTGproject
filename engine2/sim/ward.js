@@ -329,7 +329,7 @@ function audit(def) {
         if (!r) { out.push('ward: not read: ' + s.slice(0, 80)); continue; }
         const e = (function find(list) { for (const e of list || []) { if (isWard(e)) return e; const f = find(e.sub) || (e.modes && e.modes.options || []).map(find).find(Boolean); if (f) return f; } return null; })(r.a.effects);
         if (!grantedCost(e, r.a.text)) out.push('ward: cost not read: ' + s.slice(0, 80));
-        else if (r.a.kind !== 'static' && !(e.op === 'grant_keyword' && GRANT_VERIFIED.has(def.frontName || def.name))) out.push('ward: granted by an ability, not verified by a kernel scenario: ' + s.slice(0, 80));
+        else if (!d.statics.includes(r) && !(e.op === 'grant_keyword' && GRANT_VERIFIED.has(def.frontName || def.name))) out.push('ward: granted by an ability, not verified by a kernel scenario: ' + s.slice(0, 80));
       }
     }
   }

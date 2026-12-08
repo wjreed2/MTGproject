@@ -613,7 +613,7 @@ function wardRecords(def) {
   const W = require('./ward');
   delete def.ward;
   const wardish = e => W.isWard(e) || e.op === 'counter_spell' || (e.op === 'discard' && /ward/i.test(e.text || ''));
-  const kwLine = t => { const l = String(t || '').replace(/\s*\([^)]*\)/g, '').trim(); return /\bward\b/i.test(l) && W.printedLines(l).length > 0 && !/\b(has|have|gets?|gains?)\b/i.test(l); };
+  const kwLine = t => { const l = String(t || '').replace(/\s*\([^)]*\)/g, '').trim(); return /\bward\b/i.test(l) && W.printedLines(l).length > 0; };
   for (const k of ['statics', 'triggers', 'activated', 'replacements']) {
     def[k] = def[k].filter(r => {
       if (!kwLine(r.a.text)) return true;
