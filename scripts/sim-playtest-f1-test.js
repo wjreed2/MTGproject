@@ -462,5 +462,37 @@ for (const hit of [true, false]) {
   check('Verazol: kicked Burst Lightning: two counters removed, the copy deals 4 more (8 to the opponent)', plus(c) === 2 && l - op.you.life === 8, { c: plus(c), l: l - op.you.life });
 }
 
+console.log('\nside-freed cards');
+{
+  // Rot Wolf: infect; "Whenever a creature dealt damage by Rot Wolf this turn dies, you may draw a card."
+  const { t, g, put } = pod([['Rot Wolf', 'Murder'], ['Llanowar Elves']], { pilot: aimFirst });
+  const me = g[0], op = g[1]; const rw = put(me, 'Rot Wolf'); const el = put(op, 'Llanowar Elves'); lands(me, put, 'Swamp', 3); me.pilot.mayDo = () => true;
+  const h = me.you.hand.length; me.damageCreature(el, 1, rw); t.settle(); me.flush();
+  check('Rot Wolf: its infect damage is a -1/-1 counter, the 1/1 Elves die, and I draw a card', el.zone === 'graveyard' && me.you.hand.length - h === 1, { z: el.zone, d: me.you.hand.length - h, sk: skipsOf(me, 'Rot Wolf') });
+}
+{
+  // Baron Sengir: "... put a +2/+2 counter on Baron Sengir."
+  const { t, g, put } = pod([['Baron Sengir', 'Murder'], ['Hill Giant']], { pilot: aimFirst });
+  const me = g[0], op = g[1]; const bs = put(me, 'Baron Sengir'); const v = put(op, 'Hill Giant'); lands(me, put, 'Swamp', 3);
+  me.damageCreature(v, 1, bs); castFrom(me, put, 'Murder'); t.settle(); me.flush();
+  check('Baron Sengir: a creature it damaged this turn dies: +2/+2 counter (5/5 → 7/7)', me.chars(bs).power === 7 && me.chars(bs).toughness === 7, [me.chars(bs).power, me.chars(bs).toughness]);
+}
+for (const swamp of [true, false]) {
+  // Bog Wraith: "Swampwalk (This creature can't be blocked as long as defending player controls a Swamp.)"
+  const { t, g, put } = pod([['Bog Wraith'], ['Hill Giant']]);
+  const me = g[0], op = g[1]; const bw = put(me, 'Bog Wraith'); const hg = put(op, 'Hill Giant'); if (swamp) put(op, 'Swamp');
+  op.pilot._blocks = (h, atts) => new Map([[bw, [hg]]]);
+  const l = op.you.life; attackWith(t, me, [[bw, op]]);
+  check(`Bog Wraith: ${swamp ? 'the defender has a Swamp: the block is not allowed, 3 damage' : 'no Swamp: blocked by the Giant'}`, swamp ? l - op.you.life === 3 : l === op.you.life, l - op.you.life);
+}
+{
+  // Silverwing Squadron: P/T = creatures you control; "Whenever this creature attacks, create ... 2/2 Knight tokens ... equal to the number of opponents you have."
+  const { t, g, put } = pod([['Silverwing Squadron'], [], []]);
+  const me = g[0]; const ss = put(me, 'Silverwing Squadron');
+  attackWith(t, me, [[ss, g[1]]]);
+  const k = me.bf.filter(o => o.isToken && /Knight/.test(o.def.name));
+  check('Silverwing Squadron attacks with two opponents: two 2/2 Knights; it is then 3/3', k.length === 2 && me.chars(ss).power === 3, { k: k.length, p: me.chars(ss).power });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

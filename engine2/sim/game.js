@@ -268,7 +268,9 @@ class Game {
     // A token whose size is "the number of Spirits you control".
     if (d.starPT) { const k = F.quantity(this, { kind: 'variable', formula: d.starPT }, { src: obj }, null); if (k != null && Number.isFinite(k)) ch.power = ch.toughness = k; }
     if (obj.counters) for (const k in obj.counters) if (obj.counters[k] > 0 && KEYWORD_COUNTERS.has(k)) ch.keywords.add(k);   // flying counter, trample counter…
-    const plus = obj.counters ? (obj.counters['+1/+1'] || 0) - (obj.counters['-1/-1'] || 0) : 0;
+    // P/T counters (122.1a): +1/+1, -1/-1, and the older +2/+2, +1/+0, -0/-1… each kind adds its own numbers.
+    let plusP = 0, plusT = 0;
+    if (obj.counters) for (const k in obj.counters) { const m = obj.counters[k] > 0 && /^([+-]\d+)\/([+-]\d+)$/.exec(k); if (m) { plusP += obj.counters[k] * +m[1]; plusT += obj.counters[k] * +m[2]; } }
     const ctx = { src: null };
     for (const ce of this.continuous()) {
       const { src, e } = ce;
@@ -292,7 +294,7 @@ class Game {
       if (e.n) { k = F.quantity(this, e.n, ctx, 1); if (k == null || !Number.isFinite(k)) continue; }
       ch.power += pump.p * k; ch.toughness += pump.t * k;
     }
-    ch.power += plus; ch.toughness += plus;
+    ch.power += plusP; ch.toughness += plusT;
     if (obj.mods) for (const m of obj.mods) { ch.power += m.p || 0; ch.toughness += m.t || 0; if (m.kw) ch.keywords.add(m.kw); }
     if (obj.mods) for (const m of obj.mods) if (m.loseKw) for (const k of m.loseKw) ch.keywords.delete(k);      // Shadowspear: lost after every gain
     for (const ce of this.continuous()) if (ce.e.op === 'lose_gain' && ch.keywords.has(ce.e.lose) && F.matches(this, ce.filter, obj, ce.src, null, { basePT: true })) { ch.keywords.delete(ce.e.lose); ch.keywords.add(ce.e.gain); }
