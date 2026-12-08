@@ -2589,6 +2589,19 @@ for (const pay of [true, false]) {
     { opts: asked && asked.options.map(o => o.text), hg: at(TT, 0, 'Hill Giant'), ti: at(TT, 1, 'Titania, Rugged Rumbler') });
 }
 
+{
+  // Role tokens (Witch's Mark, the person's): "Create a Wicked Role token attached to up to one target creature you control."
+  // The person is asked which creature as the spell is cast, and picks Grizzly Bears over the AI's default (Hill Giant).
+  let tp = null, TT = null;
+  scenario(deckOf(["Witch's Mark", 'Hill Giant', 'Grizzly Bears'], 'Mountain'), deckOf(['Grizzly Bears'], 'Forest'),
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Hill Giant', 'Grizzly Bears'], hand: ["Witch's Mark"] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.c) { A.c = 1; return { type: 'cast', card: { name: "Witch's Mark" } }; } return null; },
+      ask(p) { if (p.what === 'targets' && !tp) { tp = p; const o = p.options.find(x => /Grizzly Bears/.test(x.name)); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const g0 = TT.games[0], role = g0.bf.find(o => o.def.role === 'wicked'), host = role && role.attachedTo;
+  check("Witch's Mark (the person's): asked which creature gets the Wicked Role (Hill Giant and Grizzly Bears offered); picks Grizzly Bears: a 3/3 with the Role",
+    !!tp && tp.options.length === 2 && !!host && host.def.name === 'Grizzly Bears' && g0.chars(host).power === 3, { opts: tp && tp.options.map(o => o.name), host: host && host.def.name });
+}
+
 // (EV2 cards: blocks as trigger events; the AI side is in scripts/sim-playtest-ev2-test.js)
 for (const c of require('./fixtures/playtest-cards-ev2.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
 {

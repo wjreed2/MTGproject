@@ -378,8 +378,9 @@ for (const bg of [false, true]) {
   untapAll(me); treasure(me);
   me.pilot.chooseEnemyTargets = (gg, c, n, why, legal) => (legal ? legal() : c).filter(o => o === giant).slice(0, n);
   castIt(me, put, 'Diminisher Witch');
-  // The Role is not attached to the target: the card stays flagged with that reason (truthful skip, not a pass).
-  check('Diminisher Witch stays flagged: Role not attached', skipsOf(me, 'Diminisher Witch').some(w => /Role/.test(w)), skipsOf(me, 'Diminisher Witch'));
+  // W1 (roles.js): the Cursed Role is attached to the target — the Hill Giant has base power and toughness 1/1.
+  { const role = me.bf.find(o => o.def.role === 'cursed');
+    check('Diminisher Witch bargained: a Cursed Role attached to the Hill Giant (1/1); not flagged', !!role && role.attachedTo === giant && op.chars(giant).power === 1 && op.chars(giant).toughness === 1 && !skipsOf(me, 'Diminisher Witch').some(w => /Role/.test(w)), [role && role.attachedTo && role.attachedTo.def.name, op.chars(giant), skipsOf(me, 'Diminisher Witch')]); }
 }
 {
   // Ice Out: {1}{U}{U}, bargained {U}{U}: counter target spell.

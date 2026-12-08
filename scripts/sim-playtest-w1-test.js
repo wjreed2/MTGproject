@@ -566,5 +566,115 @@ console.log('Ward granted by an ability: Hall of Storm Giants (until end of turn
   check('Swords with {1} left: countered', alive(ms), ms.zone);
 }
 
+
+// ── Role tokens (111.10j–r, 303.4i, 704.5y): roles.js ────────────────────────────────────────────────────────────────
+console.log('\nRole tokens');
+const ROLESM = require('../engine2/sim/roles');
+const rolesOf = g => g.bf.filter(o => o.def.role);
+const roleOn = (g, host) => rolesOf(g).filter(r => r.attachedTo === host).map(r => r.def.role);
+const ch = o => o.home.chars(o);
+const settleAll = (t, me) => { me.flush(); t.settle(); me.flush(); };
+{
+  const { t, g: [me, op], put } = pod([['Monstrous Rage', 'Cursed Courtier', "Witch's Mark", 'Charmed Clothier', 'Ellivere of the Wild Court', 'Gylwain, Casting Director', 'Shatter the Oath'], ['Grizzly Bears', 'Swords to Plowshares']]);
+  lands(me, put, 'Mountain', 6); lands(me, put, 'Plains', 6); lands(me, put, 'Swamp', 6); lands(me, put, 'Forest', 6); lands(op, put, 'Plains', 3);
+  const bear = put(me, 'Grizzly Bears');
+  // Monstrous Rage: "Target creature gets +2/+0 until end of turn. Create a Monster Role token attached to it."
+  castAt(me, put, 'Monstrous Rage', bear);
+  check('Monstrous Rage: a Monster Role attached to the target; 2/2 +2/+0 +1/+1 = 5/3 with trample', roleOn(me, bear).join() === 'monster' && ch(bear).power === 5 && ch(bear).toughness === 3 && ch(bear).keywords.has('trample'), [roleOn(me, bear), ch(bear).power, ch(bear).toughness]);
+  const monster = rolesOf(me)[0];
+  check('…the Role is a token Enchantment — Aura Role', monster.isToken && monster.def.isAura && monster.def.types.has('enchantment') && F_sub(me, monster, 'role'));
+  // Cursed Courtier: "When this creature enters, create a Cursed Role token attached to it." (base 1/1)
+  const cc = put(me, 'Cursed Courtier');
+  check('Cursed Courtier: a Cursed Role on itself: base power and toughness 1/1', roleOn(me, cc).join() === 'cursed' && ch(cc).power === 1 && ch(cc).toughness === 1, [ch(cc).power, ch(cc).toughness]);
+  // Witch's Mark on the bear: 704.5y — the Monster Role goes; only the newest (Wicked) stays.
+  const sp = put(me, "Witch's Mark", 'hand'); me.pilot.chooseCreatures = (gg, c, n) => c.filter(o => o === bear).slice(0, n);
+  me.cast(sp, me.castable(sp, 'hand'), {}); settleAll(t, me);
+  check("Witch's Mark on the bear: 704.5y — only the newest Role (Wicked) stays; the Monster Role is gone", roleOn(me, bear).join() === 'wicked' && monster.zone !== 'battlefield' && ch(bear).power === 5 && !ch(bear).keywords.has('trample'), [roleOn(me, bear), monster.zone, ch(bear).power]);
+  // Charmed Clothier: Royal Role on another target creature you control: +1/+1 and ward {1}.
+  me.pilot.chooseCreatures = (gg, c, n) => c.filter(o => o === cc).slice(0, n);
+  put(me, 'Charmed Clothier');
+  check('Charmed Clothier: a Royal Role on Cursed Courtier replaces its Cursed Role (704.5y): printed size +1/+1, ward {1}', roleOn(me, cc).join() === 'royal' && ch(cc).power === cc.def.basePower + 1 && W.instances(me, cc).some(i => i.cost && i.cost.text === '{1}'), [roleOn(me, cc), ch(cc).power]);
+  // …the Royal Role's ward: the opponent's Swords to Plowshares with no mana left over is countered.
+  untapAll(op); for (const l of op.bf.filter(o => o.def.isLand).slice(1)) l.tapped = true; op.dirty();
+  castAt(op, put, 'Swords to Plowshares', cc);
+  check("…Royal Role's ward {1}: the opponent's Swords with nothing left to pay is countered", alive(cc), cc.zone);
+  // Ellivere: Virtuous Role (+1/+1 for each enchantment you control).
+  me.pilot.chooseCreatures = (gg, c, n) => c.filter(o => o === bear).slice(0, n);
+  const el = put(me, 'Ellivere of the Wild Court');
+  const ench = me.bf.filter(o => o.def.types.has('enchantment')).length;
+  check(`Ellivere: a Virtuous Role on the bear (newest; Wicked goes): +1/+1 for each of ${ench} enchantments`, roleOn(me, bear).join() === 'virtuous' && ch(bear).power === 2 + 2 + ench, [roleOn(me, bear), ch(bear).power, ench]);
+  // Gylwain: the mode's "attached to that creature": the creature that entered (Gylwain itself).
+  me.pilot.chooseModes = () => [2];
+  const gy = put(me, 'Gylwain, Casting Director');
+  check('Gylwain enters: mode 3 — a Monster Role attached to "that creature" (Gylwain)', roleOn(me, gy).join() === 'monster', roleOn(me, gy));
+  check('No Role sentence of these cards flagged', ['Monstrous Rage', 'Cursed Courtier', "Witch's Mark", 'Charmed Clothier', 'Ellivere of the Wild Court', 'Gylwain, Casting Director'].every(n => !skipsOf(me, n).some(x => /role/i.test(x))), ['Monstrous Rage', 'Gylwain, Casting Director'].map(n => skipsOf(me, n)));
+}
+{
+  // Wicked: "When this token is put into a graveyard from the battlefield, each opponent loses 1 life." Shatter the Oath.
+  const { t, g: [me, op], put } = pod([['Shatter the Oath', 'Hill Giant'], ['Grizzly Bears']]);
+  lands(me, put, 'Swamp', 6); lands(me, put, 'Plains', 4);
+  const hg = put(me, 'Hill Giant'), ob = put(op, 'Grizzly Bears');
+  const sp = put(me, 'Shatter the Oath', 'hand');
+  me.pilot.chooseEnemyTargets = (gg, c, n) => c.filter(o => o === ob).slice(0, n); me.pilot.chooseTargets = me.pilot.chooseEnemyTargets;
+  me.pilot.chooseCreatures = (gg, c, n) => c.filter(o => o === hg).slice(0, n);
+  me.cast(sp, me.castable(sp, 'hand'), {}); settleAll(t, me);
+  check('Shatter the Oath: destroys the target; a Wicked Role on Hill Giant (+1/+1)', ob.zone !== 'battlefield' && roleOn(me, hg).join() === 'wicked' && ch(hg).power === 4, [ob.zone, roleOn(me, hg)]);
+  const l0 = op.you.life, wk = rolesOf(me)[0];
+  me.move(hg, 'graveyard'); settleAll(t, me);
+  check('…Hill Giant dies: the Wicked Role goes to the graveyard (704.5m) and the opponent loses 1 life', wk.zone !== 'battlefield' && op.you.life === l0 - 1, [wk.zone, l0, op.you.life]);
+}
+{
+  // Embereth Veteran: "{1}, Sacrifice this creature: Create a Young Hero Role token attached to another target creature."
+  // — on the opponent's creature (any creature); its controller's attack triggers the Young Hero's counter (toughness ≤ 3).
+  const { t, g: [me, op], put } = pod([['Embereth Veteran', 'Living Lectern'], ['Grizzly Bears', 'Hill Giant']]);
+  lands(me, put, 'Mountain', 4); lands(me, put, 'Island', 4);
+  const ob = put(op, 'Grizzly Bears'), bear = put(me, 'Grizzly Bears');
+  const ev = put(me, 'Embereth Veteran');
+  me.pilot.chooseCreatures = (gg, c, n) => c.filter(o => o === ob).slice(0, n);
+  const pick = []; const cc0 = me.pilot.chooseCreatures; me.pilot.chooseCreatures = (gg, c, n, p, x) => { pick.push(c.map(o => o.home.name + ':' + o.def.name)); return cc0(gg, c, n, p, x); };
+  me.isHuman = true;        // the person's choice: every legal creature is offered (another target creature: not the Veteran)
+  me.activate(ev, ev.def.activated[0], me.activatable(ev, ev.def.activated[0])); settleAll(t, me);
+  me.isHuman = false;
+  check("Embereth Veteran: a Young Hero Role on the opponent's Grizzly Bears (the Veteran is not offered: it is sacrificed / \"another\")", roleOn(me, ob).join() === 'young hero' && pick.length === 1 && pick[0].length === 2 && !pick[0].some(x => /Veteran/.test(x)), pick);
+  attackWith(t, op, [[ob, me]]);
+  check("…the opponent's Bears attack: Young Hero's trigger (its controller's) puts a +1/+1 counter (toughness 2 ≤ 3)", (ob.counters || {})['+1/+1'] === 1, ob.counters);
+  // Living Lectern: Sorcerer Role on up to one other target creature you control; attacks: scry 1.
+  nextTurn(t, me); me.combat = null;
+  const ll = put(me, 'Living Lectern'); me.pilot.chooseCreatures = (gg, c, n) => c.filter(o => o === bear).slice(0, n);
+  me.activate(ll, ll.def.activated[0], me.activatable(ll, ll.def.activated[0])); settleAll(t, me);
+  check('Living Lectern: a Sorcerer Role on the Bears (3/3)', roleOn(me, bear).join() === 'sorcerer' && ch(bear).power === 3, roleOn(me, bear));
+  const n0 = me.log.length; attackWith(t, me, [[bear, op]]);
+  check('…the Bears attack: the Sorcerer Role\'s "whenever this creature attacks, scry 1" triggers', /Grizzly Bears triggers \(attack\)/.test(logSince(me, n0)), logSince(me, n0).slice(0, 200));
+}
+{
+  // Return Triumphant: "Return target creature card … to the battlefield. Create a Young Hero Role token attached to it."
+  // Spiteful Hexmage: "create a Cursed Role token attached to target creature you control" (the AI: its weakest).
+  const { t, g: [me, op], put } = pod([['Return Triumphant', 'Spiteful Hexmage', 'Hill Giant'], ['Grizzly Bears']]);
+  lands(me, put, 'Plains', 4); lands(me, put, 'Swamp', 4);
+  const hg = put(me, 'Hill Giant');
+  const hx = put(me, 'Spiteful Hexmage', 'graveyard');
+  castAt(me, put, 'Return Triumphant', hx);
+  check('Return Triumphant: the Hexmage returns to the battlefield with a Young Hero Role attached to it', hx.zone === 'battlefield' && rolesOf(me).length >= 1 && rolesOf(me).some(r => r.def.role === 'young hero' && r.attachedTo === hx), rolesOf(me).map(r => r.def.role + '->' + r.attachedTo.def.name));
+}
+{
+  // 303.4i: no creature to attach it to — the token is not created. Royal Treatment's target gone before it resolves.
+  const { t, g: [me, op], put } = pod([['Royal Treatment'], ['Swords to Plowshares']]);
+  lands(me, put, 'Forest', 2); lands(op, put, 'Plains', 2);
+  const bear = put(me, 'Grizzly Bears');
+  const sp = put(me, 'Royal Treatment', 'hand');
+  me.pilot.chooseOwnTargets = me.pilot.chooseCreatures = (gg, c, n) => c.filter(o => o === bear).slice(0, n);
+  me.cast(sp, me.castable(sp, 'hand'), {});
+  me.move(bear, 'exile');            // the target leaves before Royal Treatment resolves
+  settleAll(t, me);
+  check('Royal Treatment with its target gone: no Royal Role is created (303.4i / the spell has no legal target)', rolesOf(me).length === 0 && !me.bf.some(o => o.def.name === 'Royal'), rolesOf(me).length);
+}
+{
+  // The deck check: the Role sentences the kernel does not read are recorded, not passed.
+  const aud = n => ROLESM.audit(require('../engine2/sim/cards').buildDef(row(n))), flagged = n => aud(n).some(x => /^Role token: not read/.test(x));
+  check('Role audit: "for each" Roles (Asinine Antics, Become Brutes, Twisted Sewer-Witch), Roles granted in quotes (Not Dead After All, Giant Inheritance) are flagged',
+    ['Asinine Antics', 'Become Brutes', 'Twisted Sewer-Witch', 'Not Dead After All', 'Giant Inheritance'].every(flagged), ['Asinine Antics', 'Giant Inheritance'].map(aud));
+  check('…Unassuming Sage ("If you do, create … attached to it") and Curse of the Werefox are read', !flagged('Unassuming Sage') && !flagged('Curse of the Werefox'));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
