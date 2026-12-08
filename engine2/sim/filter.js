@@ -578,6 +578,7 @@ function condition(g, cond, ctx) {
         const is = o => dc[2] === 'nonland' ? !o.def.isLand : o.def.types.has(dc[2]); return dc[1] === 'was' ? xs.some(is) : !xs.some(is); } }
     // Goro-Goro: "Activate only if you control an attacking modified creature" (counters, Equipment, or your Auras on it).
     if (/^(?:activate only )?if you control an attacking modified creature$/.test(t)) return g.bf.some(o => o.attacking && g.isCreature(o) && g.isModified(o));
+    if (/^(attacking|blocking)$/.test(t) && ctx && ctx.obj) return t === 'attacking' ? !!ctx.obj.attacking : !!ctx.obj.blocking;   // "Attacking Elves you control have …": the creature it covers
     if (/^unless it'?s your turn$/.test(t)) return g.table ? g.table.active !== g : g.phase === 'opp';   // "enters tapped unless it's your turn"
     // Phelia: "If it entered under your control" — the card just returned is on your battlefield.
     if (/^if it entered under your control$/.test(t)) { const o = ctx && ctx.last && ctx.last[0]; return !!o && o.zone === 'battlefield' && (o.home || g) === g && g.bf.includes(o); }

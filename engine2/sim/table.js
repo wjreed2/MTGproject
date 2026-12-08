@@ -48,7 +48,9 @@ function preventsCombat(T, sg, src, vg, victim) {
   const vt = victim.def._fogTo != null ? victim.def._fogTo : (victim.def._fogTo = /prevent all combat damage that would be dealt to (and dealt by )?this creature/i.test(victim.def.text || ''));
   if (vt && !victim.neutered) return true;
   if (victim.preventKey === T.turnId()) return true;                 // a v7 prevent_damage aimed at this creature, this turn
-  if (victim.attacking && vg.bf.some(o => (o.def._gate != null ? o.def._gate : (o.def._gate = /prevent all combat damage that would be dealt to attacking creatures you control/i.test(o.def.text || ''))) && !o.neutered && !o.phasedOut)) return true;
+  if (victim.attacking && vg.bf.some(o => (o.def._gate != null ? o.def._gate : (o.def._gate = /prevent all (?:combat )?damage that would be dealt to attacking creatures you control/i.test(o.def.text || ''))) && !o.neutered && !o.phasedOut)) return true;
+  // Losheel: "…to attacking artifact creatures you control".
+  if (victim.attacking && victim.def.types.has('artifact') && vg.bf.some(o => (o.def._gateArt != null ? o.def._gateArt : (o.def._gateArt = /prevent all combat damage that would be dealt to attacking artifact creatures you control/i.test(o.def.text || ''))) && !o.neutered && !o.phasedOut)) return true;
   return protectedFrom(vg, victim, src);
 }
 /** Does `obj` (in game g) have protection from `from`? Its own text and what its Auras and Equipment grant. */

@@ -843,5 +843,44 @@ console.log("Sami's cards — prevented noncombat damage, a copy until end of tu
   check('Cursed Mirror: a Serra Angel with haste as it enters; itself again at the cleanup', as.name === 'Serra Angel' && as.haste && as.creature && cm.def.name === 'Cursed Mirror' && !skipsOf(me, 'Cursed Mirror').length, { as, after: cm.def.name, skips: skipsOf(me, 'Cursed Mirror') });
 }
 
+console.log('House pool — Vows, Decimate, doubled life, attacking Elves, Fish to Shark');
+{
+  // Vow of Duty on an opponent's creature: it can't attack the Vow's controller, only someone else.
+  const { t, g, put } = pod([['Vow of Duty'], ['Hill Giant'], []]);
+  const me = g[0], hg = put(g[1], 'Hill Giant'), vow = put(me, 'Vow of Duty');
+  vow.attachedTo = hg; me.dirty(); g[1].dirty();
+  const pOf = h => g[1].opps.find(p => p.game === h);
+  check('Vow of Duty: the enchanted Hill Giant may not attack the Vow\'s controller, may attack the third player', !g[1].mayAttackAt(hg, pOf(me)) && g[1].mayAttackAt(hg, pOf(g[2])) && !skipsOf(me, 'Vow of Duty').length, skipsOf(me, 'Vow of Duty'));
+}
+{
+  // Decimate: castable only with an artifact, a creature, an enchantment and a land to aim at.
+  const { g, put } = pod([['Decimate'], ['Hill Giant', 'Vow of Duty', 'Twinning Staff']]);
+  const me = g[0]; for (const n of ['Forest', 'Forest', 'Mountain', 'Mountain']) put(me, n);
+  const dc = put(me, 'Decimate', 'hand');
+  put(g[1], 'Hill Giant'); put(g[1], 'Vow of Duty');
+  const without = !!me.castable(dc, 'hand');
+  put(g[1], 'Twinning Staff');
+  check('Decimate: not castable with no artifact anywhere; castable once there is one', !without && !!me.castable(dc, 'hand') && !skipsOf(me, 'Decimate').length, { without, skips: skipsOf(me, 'Decimate') });
+}
+{
+  const { g, put } = pod([['Rhox Faithmender'], []]);
+  const me = g[0]; put(me, 'Rhox Faithmender'); const l = me.you.life; me.gainLife(3);
+  check('Rhox Faithmender: gaining 3 life gains 6', me.you.life - l === 6 && !skipsOf(me, 'Rhox Faithmender').length, me.you.life - l);
+}
+{
+  const { g, put } = pod([['Elderfang Venom', 'Llanowar Elves'], []]);
+  const me = g[0]; put(me, 'Elderfang Venom'); const el = put(me, 'Llanowar Elves');
+  const before = me.hasKw(el, 'deathtouch'); el.attacking = true; me.dirty();
+  check('Elderfang Venom: an Elf has deathtouch only while attacking', !before && me.hasKw(el, 'deathtouch') && !skipsOf(me, 'Elderfang Venom').length, { before, after: me.hasKw(el, 'deathtouch'), skips: skipsOf(me, 'Elderfang Venom') });
+}
+{
+  // Fisher's Talent at level 2: a Fish token is a 3/3 Shark instead.
+  const { g, put } = pod([["Fisher's Talent"], []]);
+  const me = g[0], ft = put(me, "Fisher's Talent"); ft.level = 2; me.dirty();
+  require('../engine2/sim/effects').run(me, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Fish', types: 'Creature — Fish', pt: '1/1', colors: ['U'] } }], { src: ft });
+  const tk = me.bf.filter(o => o.isToken).map(o => o.def.name + ' ' + me.chars(o).power);
+  check("Fisher's Talent level 2: the Fish is a 3/3 Shark", tk.length === 1 && tk[0] === 'Shark 3' && !skipsOf(me, "Fisher's Talent").length, { tk, skips: skipsOf(me, "Fisher's Talent") });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

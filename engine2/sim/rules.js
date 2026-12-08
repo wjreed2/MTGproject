@@ -127,7 +127,9 @@ function classifyRestriction(rec, e) {
   const a = rec.a, k = e.restriction_kind;
   const at = lc(a.text), et = lc(e.text), t = (et + ' ' + at).trim();
   if (restrictionKeywords(e, a)) return { kind: 'kw_restriction' };                 // Game#continuous
-  if (lockKinds(a.text).length) return { kind: 'read_elsewhere' };                   // a rule for the table (table.js LOCKS): Silent Arbiter, Void Winnower…
+  if (lockKinds(a.text).length) return { kind: 'read_elsewhere' };
+  // The Vows: "Enchanted creature … can't attack you or planeswalkers you control" — Game#mayAttackAt.
+  if ((k === 'cant_attack' || k === 'cant_attack_or_block') && /enchanted creature [^.]*can'?t attack you(?: or planeswalkers you control)?\./.test(lc(a.text) + '.') && !/can'?t block/.test(t)) return { kind: 'read_elsewhere' };                   // a rule for the table (table.js LOCKS): Silent Arbiter, Void Winnower…
   switch (k) {
     // Game#_untapLocks reads the card's text: itself, what its Aura enchants, or a table-wide lock.
     case 'cant_untap':
@@ -211,6 +213,8 @@ function classifyReplacement(rec) {
   const ev = lc(a.replaces && a.replaces.event);
   const scope = a.replaces && a.replaces.scope;
   const text = lc(a.text) + ' ' + lc(e.text);
+  if (/if you would copy a spell one or more times, instead copy it that many times plus an additional time/.test(text)) return { kind: 'read_elsewhere' };
+  if (/if you would gain life, you gain twice that much life instead/.test(text)) return { kind: 'read_elsewhere' };   // Game#gainLife (Rhox Faithmender)   // effects copy_spell (Twinning Staff)
   const formula = lc(e.n && e.n.formula);
   if (scope && scope.controller === 'opp') return { kind: 'moot' };           // changes only what opponents do
   // "As Morophon enters, choose a creature type": the deck's own tribe is assumed chosen (run.loadDeck chosenType).
@@ -245,6 +249,9 @@ function classifyReplacement(rec) {
   // "If one or more artifact tokens would be created under your control, that many 5/5 red Dragon creature tokens with
   // flying are created instead" (Draconic Visitor): tokens of that type become those.
   { const tr = /^if one or more ([a-z]+) tokens would be created under your control, that many .+ are created instead\.?$/.exec(lc(a.text).trim());
+    if (tr && effs.length === 1 && e.op === 'create_token' && e.token) return { kind: 'token_replace', type: tr[1], token: e.token }; }
+  // "If you would create a Fish token, create a 3/3 blue Shark creature token instead" (Fisher's Talent, by Class level).
+  { const tr = /^if you would create an? ([a-z]+) token, create an? .+ token instead\.?$/.exec(lc(a.text).trim());
     if (tr && effs.length === 1 && e.op === 'create_token' && e.token) return { kind: 'token_replace', type: tr[1], token: e.token }; }
   // "If you would create a Treasure, instead create those tokens plus an additional Treasure." — only for that kind of token.
   if (/token/.test(ev) && effs.length > 0 && effs.every(x => x.op === 'create_token' && x.token && (!x.n || x.n.kind === 'fixed'))) {
@@ -321,7 +328,7 @@ function classifyStatic(rec, e) {
     const at = lc(a.text);
     // Read where damage is dealt: game.js preventedTo (to you), table.js preventsCombat (this creature / attacking creatures).
     if (/prevent all damage that would be dealt to you\.|prevent all noncombat damage that would be dealt to you\b|prevent half that damage/.test(at)) return { kind: 'read_elsewhere' };
-    if (/prevent all combat damage that would be dealt (to and dealt by|by|to) this creature|prevent all combat damage that would be dealt to attacking creatures you control/.test(at)) return { kind: 'read_elsewhere' };
+    if (/prevent all combat damage that would be dealt (to and dealt by|by|to) this creature|prevent all (?:combat )?damage that would be dealt to attacking (?:artifact )?creatures you control/.test(at)) return { kind: 'read_elsewhere' };
     return null;
   }
   if (e.op === 'goad') return /enchanted creature [^.]*\bis goaded\b/.test(lc(a.text)) ? { kind: 'read_elsewhere' } : null;   // Game#cast: the Aura goads its host
@@ -338,6 +345,7 @@ function classifyStatic(rec, e) {
     return null;
   }
   // "If an artifact or creature entering causes a triggered ability of a permanent you control to trigger, it triggers an additional time."
+  if (/creatures you control can boast twice during each of your turns rather than once/.test(text)) return { kind: 'read_elsewhere' };   // Game#activatable (Birgi)
   if (e.op === 'grant_ability' || e.op === 'branch' || e.op === 'extra_trigger') {
     const ct = lc(e.condition && e.condition.text) + ' ' + text + ' ' + (e.sub || []).map(x => lc(x.text)).join(' ');
     if (/if a creature attacking causes a triggered ability of a permanent you control to trigger/.test(ct)) return { kind: 'attack_trigger_extra' };   // Isshin

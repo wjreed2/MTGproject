@@ -892,7 +892,12 @@ const OPS = {
     const selfCopy = ctx.src && !ctx.src.def.isToken && /token that'?s a copy of (this creature|this permanent|it\b)/i.test((e.text || '') + ' ' + (ctx.parentText || ''));
     let def = selfCopy ? (ctx.src.frontDef || ctx.src.def) : tokenDef(e.token);
     // "…that many 5/5 red Dragons are created instead" (Draconic Visitor): an artifact token becomes the replacement.
-    for (const x of rules.tokenReplace) if (def.types.has(x.type)) { g.note(`    ${def.name} token${n > 1 ? 's' : ''} become${n > 1 ? '' : 's'} ${x.token.name}`); def = tokenDef(x.token); break; }
+    // (chained: a Fish becomes a Shark, and a Shark an Octopus, when both are in play)
+    for (let pass = 0, seen = new Set(); pass < 4; pass++) {
+      const x = rules.tokenReplace.find(r => !seen.has(r) && (def.types.has(r.type) || (def.subLc || []).includes(r.type)));
+      if (!x) break; seen.add(x);
+      g.note(`    ${def.name} token${n > 1 ? 's' : ''} become${n > 1 ? '' : 's'} ${x.token.name}`); def = tokenDef(x.token);
+    }
     const attacking = /tapped and attacking/i.test((e.text || ctx.parentText || '') + ' ' + ((e.token && e.token.abilities_text) || '')) && g.combat;
     if (ctx.copyMade && e.token && e.token.name === 'Copy Token') return false;      // the copy was already made by the effect that chose what to copy
     ctx.last = [];
@@ -1649,6 +1654,9 @@ const OPS = {
     else if (/for each other instant (?:and|or) sorcery spells? you'?ve cast before it this turn/i.test(at)) { const n = Math.max(0, (g.you.instSorcSpellsThisTurn || 1) - 1); if (!n) return false; aims = Array(Math.min(n, capOf(g, 'spellCopies', MAX_SPELL_COPIES))).fill(null); }
     else { const n = F.quantity(g, e.n, ctx, 1); const capN = capOf(g, 'spellCopies', MAX_SPELL_COPIES); if (n > capN) g.skip(cardName(ctx), 'spell copies capped at ' + capN); aims = Array(Math.min(n || 1, capN)).fill(null); }
     if (!aims.length) return false;
+    // Twinning Staff: "If you would copy a spell one or more times, instead copy it that many times plus an additional time."
+    { const k = g.bf.filter(o => !o.neutered && (o.def._twin !== undefined ? o.def._twin : (o.def._twin = /if you would copy a spell one or more times, instead copy it that many times plus an additional time/i.test(o.def.text || '')))).length;
+      for (let i = 0; i < k; i++) aims.push(null); }
     const origItem = T && T.stack.find(x => x.obj === orig);
     // Loop guard: copies that keep making copies (a chain the rules would let a player stop) end after 300 in a turn.
     if (g._copyTurn !== g.turnKey) { g._copyTurn = g.turnKey; g._copyN = 0; }

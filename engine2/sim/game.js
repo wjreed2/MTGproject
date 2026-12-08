@@ -154,6 +154,12 @@ class Game {
           continue;
         }
         if (e.op !== 'pump' && e.op !== 'grant_keyword' && e.op !== 'set_pt') continue;
+        // "Attacking Elves you control have deathtouch" (Elderfang Venom) with no target in the data, on a noncreature:
+        // the subject is read off the text — that subtype of yours, attacking ones when it says so (condition "Attacking").
+        if (!filter && e.op === 'grant_keyword' && !src.def.isCreature && !src.def.isAura && !src.def.isEquipment) {
+          const sm = /^(?:(attacking|blocking) )?([a-z]+?)(?:e?s)? you control have ([a-z ]+)\.?$/i.exec(String(a.text || '').trim());
+          if (sm && !/^(creature|permanent|land|artifact)$/i.test(sm[2])) { out.push({ src, e, filter: { types: ['creature'], sub: [sm[2][0].toUpperCase() + sm[2].slice(1).toLowerCase()], controller: 'you' }, self: false, cross: false }); continue; }
+        }
         // "this creature gets…" with no filter: applies to the source itself.
         // "All creatures…" / "creatures your opponents control…" reach the other seats at a table.
         out.push({ src, e, filter, self: !filter, cross: !!filter && (filter.controller === 'opp' || filter.controller === 'any') });
@@ -288,7 +294,7 @@ class Game {
     if (d.ptFallback || (d.backDef && d.backDef.ptFallback)) this.skip(name, 'power/toughness from the hand-kept fallback (engine2/sim/face-pt.json): the catalog row has no face stats — run scripts/backfill-face-stats.js');
     if (d.isVehicle && !d.crew) this.skip(name, 'vehicle with no readable crew cost (never crewed)');
     for (const rec of d.replacements) if (!this._simpleReplacement(rec) && !R.classifyReplacement(rec) && !faceUpReplacement(rec) && !(d.isLand && /enters? (the battlefield )?tapped/i.test(rec.a.text || ''))) this.skip(d.name, 'replacement effect: ' + (rec.a.text || '').slice(0, 80));
-    for (const r of d.restrictions) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim())) this.skip(d.name, 'cast restriction: ' + r.text);   // "Activate only …": the ability's (Game#activatable)
+    for (const r of d.restrictions) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim()) && !ALL_TARGETS.test(r.text || '')) this.skip(d.name, 'cast restriction: ' + r.text);   // "Activate only …": the ability's (Game#activatable)
     if (!d.isPermanent) return;
     for (const rec of d.statics) {
       for (const e of rec.a.effects || []) {
@@ -867,6 +873,8 @@ class Game {
   gainLife(n) { if (this.shielded) return; if (n > 0 && this.table && this.table.locked(this, 'no_lifegain')) return;
     // "If you would gain life, you gain that much life plus 1 instead." (Angel of Vitality, Trudge Garden-style)
     if (n > 0) for (const o of this.bf) { if (o.def._plusLife === undefined) { const m = /if you would gain life, you gain that much life plus (\d+|one|two) instead/i.exec(o.def.text || ''); o.def._plusLife = m ? ({ one: 1, two: 2 }[m[1].toLowerCase()] || +m[1]) : 0; } if (o.def._plusLife && !o.neutered && !o.phasedOut) n += o.def._plusLife; }
+    // "If you would gain life, you gain twice that much life instead." (Rhox Faithmender, Boon Reflection): each doubles.
+    if (n > 0) for (const o of this.bf) if (!o.neutered && !o.phasedOut && (o.def._twiceLife !== undefined ? o.def._twiceLife : (o.def._twiceLife = /if you would gain life, you gain twice that much life instead/i.test(o.def.text || '')))) n *= 2;
     if (n > 0) { this.you.life += n; this.lifeGainTurn = (this.lifeGainTurn || 0) + n; this.emit('lifegain', { amount: n }); } }
   loseLife(n) { if (this.shielded) return; if (n > 0) { this.markLoss(n); this.you.life -= n; this.emit('lifeloss', { amount: n }); if (this.you.life <= 0) this.lose('life total reached 0'); } }
   win(reason) { if (this.table) return this.table.declare(this, reason); if (this.over) return; this.over = true; this.won = true; this.winTurn = this.turn; this.winReason = reason; this.note(`WIN — ${reason}`); }
@@ -1213,6 +1221,18 @@ class Game {
     if (/during your turn/.test(t) && !mine) return false;
     return true;
   }
+  /** Decimate: every "target X" of the spell has something on the battlefield it may point at (a different one each). */
+  allTargetsLegal(obj) {
+    const effs = (obj.def.statics || []).flatMap(r => (r.a && r.a.effects) || []).filter(e => e.target && e.target.object && !e.target.object.all && e.target.n_targets);
+    const used = new Set(), all = this.bf.concat(this.foreignBf());
+    for (const e of effs) {
+      const f = Object.assign({}, e.target.object, { all: false });
+      const ok = all.find(o => !used.has(o) && F.matches(o.home || this, Object.assign({}, f, { controller: null }), o, obj) && !((o.home && o.home !== this) && (this.hasKw(o, 'hexproof') || this.hasKw(o, 'shroud'))));
+      if (!ok) return false;
+      used.add(ok);
+    }
+    return true;
+  }
   /** Strive: what its extra targets could be — the first "any number of target" effect's candidates worth it. */
   striveCands(obj) {
     const e = (obj.def.statics || []).flatMap(r => (r.a && r.a.effects) || []).find(x => x.target && x.target.object && !x.target.object.all);
@@ -1228,7 +1248,8 @@ class Game {
   shieldCreature(o, n) {
     if (!(n > 0)) return n;
     const h = o.home || this;
-    const by = h.bf.find(x => x !== o && !x.neutered && (x.def._barricade !== undefined ? x.def._barricade : (x.def._barricade = /\bprevent all noncombat damage that would be dealt to other creatures you control\b/i.test(x.def.text || ''))));
+    const by = h.bf.find(x => x !== o && !x.neutered && (x.def._barricade !== undefined ? x.def._barricade : (x.def._barricade = /\bprevent all noncombat damage that would be dealt to other creatures you control\b/i.test(x.def.text || ''))))
+      || (o.attacking ? h.bf.find(x => !x.neutered && /\bprevent all damage that would be dealt to attacking creatures you control\b/i.test(x.def.text || '')) : null);   // Iroas
     if (!by) return n;
     this.note(`    ${by.def.name} prevents ${n} damage to ${o.def.name}`);
     return 0;
@@ -1243,7 +1264,10 @@ class Game {
     const v = o.vowAgainst;
     if (v && p && p.game === v.by && ((o.counters || {})[v.counter] || 0) > 0) return false;
     const gb = this.gambitNow(o);
-    return !(gb && p && p.game === gb.by);
+    if (gb && p && p.game === gb.by) return false;
+    // A Vow (Vow of Duty): an Aura of that player's on it says it can't attack them.
+    if (p && p.game && p.game.bf.some(x => x.attachedTo === o && x.def.isAura && !x.neutered && (x.def._vow !== undefined ? x.def._vow : (x.def._vow = /enchanted creature [^.]*can'?t attack you\b/i.test(x.def.text || ''))))) return false;
+    return true;
   }
   /** Illusionist's Gambit: this combat, the creature attacks if able, and not the player who cast it. */
   gambitNow(o) { const gb = o.gambit; return gb && gb.turn === this.turnKey && this.combat && this.combat.index === gb.idx ? gb : null; }
@@ -1760,7 +1784,10 @@ class Game {
     if (mode === 'mutate' && !this.mutateHost(obj)) return null;                                  // mutate: onto a non-Human creature you own
     if (d.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') { if (!d.alternative.some(a => a.name === 'suspend')) this.skip(d.name, 'no mana cost (special cast only) — never cast'); return null; }
     if (d.isPermanent && d.isLegendary && this.bf.some(o => o.def.name === d.name)) return null;
-    for (const r of d.restrictions) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim())) return null;
+    for (const r of d.restrictions) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim())) {
+      if (ALL_TARGETS.test(r.text || '')) { if (!this.allTargetsLegal(obj)) return null; continue; }
+      return null;
+    }
     for (const r of d.restrictions) if (r.kind === 'cast_timing' && !this.castTimingOk(r.text)) return null;
     if (this.table && this.table.cantCast(this, obj)) return null;
     const cost = this.spellCost(obj, mode);
@@ -2191,7 +2218,11 @@ class Game {
     // A free ability once a turn; one with a real cost (a -1/-1 counter: Devoted Druid) as often as it is paid.
     const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter && !(extra && extra.counterSelf);
     obj.used = obj.used || {};
-    if (a.activation_limit === 'once_each_turn' || empty) { if (obj.used['a' + rec.idx] === this.turnKey) return null; }
+    if (a.activation_limit === 'once_each_turn' || empty) {
+      // Birgi: "Creatures you control can boast twice during each of your turns rather than once."
+      const twice = /^boast\b|\(activate only if this creature attacked this turn/i.test(a.text || '') && this.isCreature(obj) && this.bf.some(o => !o.neutered && /creatures you control can boast twice during each of your turns/i.test(o.def.text || ''));
+      if (twice ? (obj.used['n' + rec.idx + ':' + this.turnKey] || 0) >= 2 : obj.used['a' + rec.idx] === this.turnKey) return null;
+    }
     if ((obj.used['n' + rec.idx + ':' + this.turnKey] || 0) >= 40) return null;
     if (c.tap && !this.canTapForCost(obj)) return null;
     if (c.remove_counter && !((obj.counters || {})[c.remove_counter] > 0)) return null;
@@ -3090,6 +3121,7 @@ function beholdCost(ac) {
   return (ac._behold = m ? { sub: m[1].toLowerCase(), exile: !!m[2] } : null);
 }
 /** Additional costs in groups: entries that share one "X or Y" text are a choice of one (Bone Shards), the rest stand alone. */
+const ALL_TARGETS = /you can'?t cast this spell unless you have legal choices for all its targets/i;
 function striveCost(d) {
   if (d._strive !== undefined) return d._strive;
   const ac = (d.additional || []).find(x => /^strive\b/i.test(String(x.text || '').trim()));
