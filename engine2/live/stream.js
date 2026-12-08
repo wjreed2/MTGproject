@@ -440,8 +440,10 @@ class Stream {
 /** A spell's targets as card references (with a label for the op's text). */
 function targetsOf(item, S) {
   const out = [];
-  if (item.ctx && item.ctx.anyPick) for (const p of item.ctx.anyPick.values()) if (p && p.opp && p.opp.game) {
-    const s = p.opp.game.seat; out.push({ key: 'player:' + s, player: s, name: p.opp.game.name, label: s === S.human ? 'you' : S.who(s) });
+  if (item.ctx) for (const m of [item.ctx.anyPick, item.ctx.tpPick]) if (m) for (const p of m.values()) {
+    const h = p && (p.opp ? p.opp.game : p.self ? item.g : null);
+    if (!h || out.some(t => t.key === 'player:' + h.seat)) continue;
+    const s = h.seat; out.push({ key: 'player:' + s, player: s, name: h.name, label: s === S.human ? 'you' : S.who(s) });
   }
   if (!item.ctx || !item.ctx.picked) return out;
   for (const xs of item.ctx.picked.values()) for (const x of xs) {

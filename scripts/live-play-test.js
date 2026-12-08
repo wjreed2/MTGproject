@@ -2069,6 +2069,44 @@ for (const colour of ['red', 'green']) {
     { asked: asked && asked.options.map(o => o.name), shock: at(T, 0, 'Shock'), life: T.games[1].you.life, refused: refusals(A) });
 }
 
+{
+  // Animate Dead (the person's): its target, a creature card in a graveyard, is chosen as the Aura is cast — they pick the
+  // AI's Craw Wurm over their own Hill Giant; the cast shows it as the target; nothing is asked again as it resolves.
+  const asks = [];
+  const { T, A } = scenario(deckOf(['Animate Dead', 'Hill Giant', 'Swamp'], 'Swamp'), [deckOf(['Craw Wurm'], 'Island')],
+    { 0: { battlefield: ['Swamp', 'Swamp'], hand: ['Animate Dead'], graveyard: ['Hill Giant'] }, 1: { graveyard: ['Craw Wurm'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Animate Dead' } }; },
+      ask(p, A) {
+        if (p.kind !== 'choose' || !(p.what === 'aura_host' || p.what === 'targets' || p.what === 'cards')) return null;
+        asks.push({ what: p.what, at: A.ops.length, names: (p.options || []).map(o => o.name) });
+        const o = (p.options || []).find(x => x.name === 'Craw Wurm');
+        return o ? { choose: [o.key] } : null;
+      } }, { maxTurns: 1 });
+  const castAt = A.ops.findIndex(op => op.type === 'cast' && op.card && op.card.name === 'Animate Dead');
+  const cast = A.ops[castAt];
+  check("Animate Dead (the person's): asked for the creature card as it is cast (both graveyards offered), before the cast goes on the stack", asks.length === 1 && asks[0].at <= castAt && asks[0].names.includes('Craw Wurm') && asks[0].names.includes('Hill Giant'), { asks, castAt });
+  check('…the cast shows the Craw Wurm as its target; it comes back under their control and nothing more is asked', !!cast && (cast.targets || []).some(t => t.name === 'Craw Wurm') && T.games[0].bf.some(o => o.def.name === 'Craw Wurm') && at(T, 0, 'Hill Giant') === 'graveyard' && asks.length === 1,
+    { targets: cast && cast.targets, bf: T.games[0].bf.map(o => o.def.name), asks: asks.length, refused: refusals(A) });
+}
+
+{
+  // Mind Rot (the person's): "target player" is asked as it is cast, shown on the cast, and that player discards.
+  const asks = [];
+  const { T, A } = scenario(deckOf(['Mind Rot', 'Swamp'], 'Swamp'), [deckOf(['Hill Giant', 'Llanowar Elves'], 'Island'), deckOf(['Craw Wurm', 'Sol Ring'], 'Forest')],
+    { 0: { battlefield: ['Swamp', 'Swamp', 'Swamp'], hand: ['Mind Rot'] }, 1: { hand: ['Hill Giant', 'Llanowar Elves'] }, 2: { hand: ['Craw Wurm', 'Sol Ring'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Mind Rot' } }; },
+      ask(p, A) {
+        if (p.kind !== 'choose' || p.what !== 'targets' || p.purpose !== 'player') return null;
+        asks.push({ at: A.ops.length, keys: (p.options || []).map(o => o.key) });
+        return { choose: ['player:2'] };
+      } }, { maxTurns: 1 });
+  const castAt = A.ops.findIndex(op => op.type === 'cast' && op.card && op.card.name === 'Mind Rot');
+  const cast = A.ops[castAt];
+  const h2 = T.games[2].you.hand.filter(o => ['Craw Wurm', 'Sol Ring'].includes(o.def.name)).length, h1 = T.games[1].you.hand.filter(o => ['Hill Giant', 'Llanowar Elves'].includes(o.def.name)).length;
+  check("Mind Rot (the person's): asked which player as it is cast (themselves included), once", asks.length === 1 && asks[0].at <= castAt && asks[0].keys.includes('player:0') && asks[0].keys.includes('player:2'), { asks, castAt });
+  check('…the cast shows that player as its target; that player discards two, the other none', !!cast && (cast.targets || []).some(t => t.key === 'player:2') && h2 === 0 && h1 === 2, { targets: cast && cast.targets, h1, h2, refused: refusals(A) });
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

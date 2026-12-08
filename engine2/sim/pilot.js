@@ -710,6 +710,8 @@ function makePilot(options) {
   }
   const shutsDown = d => d.isAura && /creature/i.test(d.keywords.get('enchant') || '') && (/enchanted creature [^.]*?(can'?t attack(?! you\b)|can'?t block|loses all (other )?abilities|doesn'?t untap)/i.test(d.text || '') || /enchanted permanent is a colou?rless land [^.]*loses all other card types and abilities/i.test(d.text || ''));   // not the Vows: "can't attack you"
   const landAuraHosts = (g, d) => g.bf.filter(o => g.isLandObj(o) && (d.enchantLand === 'land' || (d.enchantLand === 'basic land' ? o.def.supertypes.has('basic') : o.def.subLc.includes(d.enchantLand))) && !g.hasKw(o, 'shroud'));
+  /** The creature cards in every graveyard an "enchant creature card in a graveyard" Aura may target. */
+  const graveCreatureCards = (g, aura) => [g.you.graveyard].concat(g.table ? g.livingOpps().map(p => p.game.you.graveyard) : []).flat().filter(o => o !== aura && o.def.isCreature);
   const wantsHost = d => { const en = d.keywords.get('enchant') || ''; return /creature/i.test(en) && !/card in a graveyard/i.test(en) && !d.roles.has('spot_removal') && !d.roles.has('stax'); };
 
   // How much we want to keep / fetch a card (hand management, tutors, scry).
@@ -1819,6 +1821,11 @@ function makePilot(options) {
       return { picks: picks.sort((a, b) => a - b), cost };
     },
     chooseAuraHost(g, aura) {
+      // "Enchant creature card in a graveyard" (Animate Dead, Dance of the Dead): the card it will bring back, from any graveyard.
+      if (/enchant creature card in a graveyard/i.test(aura.def.text || '')) {
+        const cands = graveCreatureCards(g, aura);
+        return cands.length ? this.chooseCards(g, cands, 1, 'battlefield')[0] || null : null;
+      }
       // A goad Aura (the Impetus cycle): on an opponent's biggest creature, which must then attack someone else.
       if (g.table && aura.def.isAura && /enchanted creature [^.]*\bis goaded\b/i.test(aura.def.text || '')) {
         const cands = g.foreignBf().filter(o => o.home.isCreature(o) && !o.goad && !o.home.hasKw(o, 'hexproof') && !o.home.hasKw(o, 'shroud'));

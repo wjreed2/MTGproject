@@ -550,5 +550,131 @@ for (const wurm of [false, true]) {
   }
 }
 
+console.log('Targets chosen as a spell or ability goes on the stack (rule 601.2c), rechecked as it resolves (608.2b)');
+{
+  const held = (t, me, o) => { const info = me.castable(o, 'hand'); t.running = true; me.cast(o, info); return t.stack.find(it => it.obj === o); };
+  const finish = (t, me) => { t.running = false; t.run(); me.flush(); };
+  const objs = it => (it && it.ctx.picked ? [...it.ctx.picked.values()].flat() : []);
+  const players = it => (it && it.ctx.tpPick ? [...it.ctx.tpPick.values()].filter(Boolean) : []);
+  {
+    // Target player: chosen on cast; that player gone from the game before it resolves, and the spell does nothing.
+    const { t, g, put } = pod([['Mind Rot', 'Swamp x3'], ['Hill Giant', 'Llanowar Elves', 'Island'], ['Craw Wurm']]);
+    const me = g[0]; lands(me, put, 'Swamp', 3);
+    for (const n of ['Hill Giant', 'Llanowar Elves', 'Island']) put(g[1], n, 'hand');
+    put(g[2], 'Craw Wurm', 'hand');
+    const it = held(t, me, put(me, 'Mind Rot', 'hand'));
+    const p = players(it)[0], aimed = p && p.opp && p.opp.game;
+    const k = aimed ? aimed.you.hand.length : -1;
+    if (aimed) t.eliminate(aimed, 'conceded');
+    const others = g.filter(h => h !== me && h !== aimed).map(h => h.you.hand.length);
+    finish(t, me);
+    check('Mind Rot: the player is chosen as it is cast (on the stack item)', !!aimed, players(it));
+    check('…that player leaves the game in response: no one discards, the spell fizzles', aimed && aimed.you.hand.length === k && g.filter(h => h !== me && h !== aimed).map(h => h.you.hand.length).join() === others.join() && me.log.some(l => /Mind Rot fizzles/.test(l.text || '')), { k, now: aimed && aimed.you.hand.length, log: me.log.map(l => l.text).slice(-3) });
+  }
+  {
+    // "Target player draws two cards and loses 2 life": one target; the second clause is the same player.
+    const { t, g, put } = pod([['Sign in Blood', 'Swamp x2', 'Hill Giant', 'Craw Wurm'], []]);
+    const me = g[0]; lands(me, put, 'Swamp', 2);
+    const it = held(t, me, put(me, 'Sign in Blood', 'hand'));
+    const h0 = me.you.hand.length, l0 = me.you.life, n = players(it).length;
+    finish(t, me);
+    check('Sign in Blood: one target player, chosen on cast (the AI: itself); it draws 2 and loses 2', n === 1 && players(it)[0].self && me.you.hand.length === h0 + 2 && l0 - me.you.life === 2, { n, hand: me.you.hand.length - h0, lost: l0 - me.you.life });
+  }
+  {
+    // A graveyard target: removed in response, nothing else is returned instead.
+    const { t, g, put } = pod([['Raise Dead', 'Hill Giant', 'Llanowar Elves', 'Swamp'], []]);
+    const me = g[0]; lands(me, put, 'Swamp', 1);
+    const hg = put(me, 'Hill Giant', 'graveyard'); const le = put(me, 'Llanowar Elves', 'graveyard');
+    const it = held(t, me, put(me, 'Raise Dead', 'hand'));
+    const [x] = objs(it), other = x === hg ? le : hg;
+    if (x) me.move(x, 'exile');
+    finish(t, me);
+    check('Raise Dead: the creature card is chosen on cast; exiled in response, Raise Dead fizzles and returns nothing else', !!x && x.zone === 'exile' && other.zone === 'graveyard' && !me.you.hand.some(o => o.def.isCreature), { x: x && x.def.name, other: other.zone });
+  }
+  {
+    // Two targets, one gone: the other still comes back.
+    const { t, g, put } = pod([['Morbid Plunder', 'Hill Giant', 'Llanowar Elves', 'Craw Wurm', 'Swamp x3'], []]);
+    const me = g[0]; lands(me, put, 'Swamp', 3);
+    for (const n of ['Hill Giant', 'Llanowar Elves', 'Craw Wurm']) put(me, n, 'graveyard');
+    const it = held(t, me, put(me, 'Morbid Plunder', 'hand'));
+    const xs = objs(it);
+    if (xs.length === 2) me.move(xs[0], 'exile');
+    finish(t, me);
+    check('Morbid Plunder: two creature cards chosen on cast; one exiled in response, the other still returns to hand (and no third)', xs.length === 2 && xs[0].zone === 'exile' && xs[1].zone === 'hand' && me.you.hand.filter(o => o.def.isCreature).length === 1, { xs: xs.map(o => o.def.name + ':' + o.zone) });
+  }
+  {
+    // Animate Dead targets a creature card in a graveyard as the Aura spell is cast.
+    const { t, g, put } = pod([['Animate Dead', 'Hill Giant', 'Swamp x2'], ['Craw Wurm']]);
+    const me = g[0]; lands(me, put, 'Swamp', 2);
+    const hg = put(me, 'Hill Giant', 'graveyard'); const cw = put(g[1], 'Craw Wurm', 'graveyard');
+    const ad = put(me, 'Animate Dead', 'hand');
+    const it = held(t, me, ad);
+    const [x] = objs(it);
+    if (x) (x === cw ? g[1] : me).move(x, 'exile');
+    finish(t, me);
+    check('Animate Dead: its target (a creature card in a graveyard) is chosen as it is cast', !!x && (x === cw || x === hg), objs(it).map(o => o.def.name));
+    check('…exiled in response: the Aura spell fizzles to the graveyard and nothing is returned', ad.zone === 'graveyard' && !me.bf.some(o => o.def.isCreature) && [hg, cw].filter(o => o !== x).every(o => o.zone === 'graveyard'), { ad: ad.zone, bf: me.bf.map(o => o.def.name) });
+  }
+  {
+    // …and when it resolves, the card it targeted is the one returned (here the opponent's Craw Wurm, the better card).
+    const { t, g, put } = pod([['Animate Dead', 'Llanowar Elves', 'Swamp x2'], ['Craw Wurm']]);
+    const me = g[0]; lands(me, put, 'Swamp', 2);
+    put(me, 'Llanowar Elves', 'graveyard'); put(g[1], 'Craw Wurm', 'graveyard');
+    const ad = put(me, 'Animate Dead', 'hand');
+    const it = held(t, me, ad); const [x] = objs(it);
+    finish(t, me);
+    const back = me.bf.find(o => o.def.isCreature);
+    check('Animate Dead: the card targeted on cast is the one that returns, with the Aura on it', !!x && !!back && back.def.name === x.def.name && ad.attachedTo === back, { x: x && x.def.name, back: back && back.def.name });
+  }
+  {
+    // Untap target permanent (an activated ability): chosen as it is activated.
+    const { t, g, put } = pod([['Ley Druid', 'Forest x2'], []]);
+    const me = g[0]; const f1 = put(me, 'Forest'); const ld = put(me, 'Ley Druid');
+    f1.tapped = true;
+    const rec = ld.def.activated[0];
+    t.running = true; me.activate(ld, rec, me.activatable(ld, rec));
+    const it = t.stack[t.stack.length - 1];
+    const [x] = objs(it);
+    finish(t, me);
+    check('Ley Druid: the land to untap is chosen as the ability is activated, and untapped', x === f1 && !f1.tapped, { x: x && x.def.name, tapped: f1.tapped });
+  }
+  {
+    // A restriction on one target creature: "Target creature can't be blocked this turn" (Rogue's Passage).
+    const { t, g, put } = pod([["Rogue's Passage", 'Hill Giant', 'Llanowar Elves', 'Forest x4'], []]);
+    const me = g[0]; lands(me, put, 'Forest', 4); const rp = put(me, "Rogue's Passage"); const hg = put(me, 'Hill Giant'); const le = put(me, 'Llanowar Elves');
+    const rec = rp.def.activated.find(r => /blocked/i.test(r.a.text || ''));
+    t.running = true; me.activate(rp, rec, me.activatable(rp, rec));
+    const it = t.stack[t.stack.length - 1];
+    const [x] = objs(it);
+    if (x) me.move(x, 'graveyard');
+    const other = x === hg ? le : hg;
+    finish(t, me);
+    check("Rogue's Passage: the creature is chosen as it is activated; gone in response, the other creature gets nothing", !!x && !(me.chars(other).keywords.has('unblockable') || me.chars(other).keywords.has('cant_be_blocked')) && me.log.some(l => /fizzles/.test(l.text || '')), { x: x && x.def.name, log: me.log.map(l => l.text).slice(-3) });
+  }
+  {
+    // Equip: the creature is the ability's target, on the stack item; gone in response, nothing is equipped.
+    const { t, g, put } = pod([['Shadowspear', 'Hill Giant', 'Llanowar Elves', 'Forest x2'], []]);
+    const me = g[0]; lands(me, put, 'Forest', 2); const bs = put(me, 'Shadowspear'); put(me, 'Hill Giant'); put(me, 'Llanowar Elves');
+    const rec = bs.def.activated.find(r => /^equip/i.test(String(r.a.text || '')));
+    t.running = true; me.activate(bs, rec, me.activatable(bs, rec));
+    const it = t.stack[t.stack.length - 1];
+    const [x] = objs(it);
+    if (x) me.move(x, 'graveyard');
+    finish(t, me);
+    check('Shadowspear: the creature to equip is on the stack item; gone in response, Shadowspear stays unattached', !!x && !bs.attachedTo, { x: x && x.def.name, att: bs.attachedTo && bs.attachedTo.def.name });
+  }
+  {
+    // "Target player or planeswalker" damage (Lava Spike): the player is chosen on cast; out of the game, no damage.
+    const { t, g, put } = pod([['Lava Spike', 'Mountain'], [], []]);
+    const me = g[0]; lands(me, put, 'Mountain', 1);
+    const it = held(t, me, put(me, 'Lava Spike', 'hand'));
+    const p = players(it)[0], aimed = p && p.opp && p.opp.game, other = g.find(h => h !== me && h !== aimed);
+    const l0 = other.you.life;
+    if (aimed) t.eliminate(aimed, 'conceded');
+    finish(t, me);
+    check('Lava Spike: the player is chosen on cast; that player gone, the other opponent takes nothing', !!aimed && other.you.life === l0, { p, l0, now: other.you.life });
+  }
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

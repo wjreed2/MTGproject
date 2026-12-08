@@ -14,6 +14,7 @@ const { parseCost, cloneCost, parseProduced, planPayment, spentNeeds, costsFor }
 const { tokenDef, KEYWORDS_MODELLED, KEYWORDS_MOOT } = require('./cards');
 const F = require('./filter');
 const effects = require('./effects');
+const AURA_KEY = { op: 'aura_target' };          // an Aura spell's target in its ctx.picked / ctx.tpPick
 const R = require('./rules');
 const { makeOpponent } = require('./opponent');
 
@@ -2310,6 +2311,8 @@ class Game {
     if (this.table) {
       pre = { src: obj, x: info.x, spell: true, want: (opts && opts.target) || null, aim: (opts && opts.aim) || null };
       if (!d.isPermanent && info.mode !== 'overload') { this.wantTarget = pre.want; for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); this.wantTarget = null; }
+      // An Aura spell targets what it will enchant (rule 303.4a): a permanent, a player, or (Animate Dead) a card in a graveyard.
+      else if (d.isAura && !info.bestow && info.mode !== 'bestow') this._auraTarget(obj, pre);
       this.casting = { obj, ctx: pre };
     }
     if (info.mode === 'exile') obj.playableUntil = 0;                         // the permission is used up: it cannot be cast from exile again
@@ -2349,8 +2352,40 @@ class Game {
     this._resolveSpell(obj, info, { src: obj, x: info.x, spell: true });
     this.flush();
   }
+  /** An Aura spell's target, chosen as it is cast (kept on the spell's ctx: `auraPick`, and in picked/tpPick for the stack). */
+  _auraTarget(obj, pre) {
+    const d = obj.def;
+    if (enchantsPlayer(d)) {
+      const who = (this.pilot.choosePlayerForAura ? this.pilot.choosePlayerForAura(this, obj) : this) || this;
+      pre.auraPick = { player: who };
+      const opp = who !== this && this.opps ? this.opps.find(p => p.game === who) : null;
+      (pre.tpPick = new Map()).set(AURA_KEY, who === this ? { self: true } : opp ? { opp } : null);
+      return;
+    }
+    this.wantTarget = pre.want;
+    let host;
+    try { host = this.pilot.chooseAuraHost(this, obj) || null; } finally { this.wantTarget = null; }
+    pre.auraPick = { host };
+    if (host) effects.pin(this, pre, AURA_KEY, [host]);
+  }
+  /** Is the Aura spell's target still legal as it resolves? (A card in a graveyard: still there.) */
+  _auraLegal(obj, pick) {
+    if (pick.player) return pick.player === this ? !this.eliminated : !pick.player.eliminated;
+    const h = pick.host;
+    if (!h) return true;                           // it had no target: as before (nothing to enchant)
+    if (h.zone === 'graveyard') return effects.legalTarget(this, h) && (h.home || this).you.graveyard.includes(h);
+    if (!effects.legalTarget(this, h)) return false;
+    const d = obj.def, hh = h.home || this;
+    return d.enchantLand ? !!h.def.isLand : !/creature/i.test(String(d.keywords.get('enchant') || '')) || hh.isCreature(h);
+  }
   _resolveSpell(obj, info, ctx) {
     const d = obj.def;
+    // An Aura spell whose target is gone does not resolve (rule 608.3b): it goes to its owner's graveyard.
+    if (d.isAura && ctx && ctx.auraPick && !this._auraLegal(obj, ctx.auraPick)) {
+      this.note(`    ${d.name} fizzles (no legal target)`);
+      if (obj.zone === 'stack') this.move(obj, 'graveyard');
+      return;
+    }
     if (info.mode === 'mutate' && this.mutate(obj)) return;
     if (d.isPermanent) {
       this.move(obj, 'battlefield', { x: info.x });
@@ -2361,13 +2396,14 @@ class Game {
       else if (info.mode === 'blitz') { obj.sick = false; this.endStep.push(this.delayed(() => { if (obj.zone === 'battlefield') { this.sacrifice(obj); this.draw(1); } }, obj, 'Blitz — sacrifice it at the beginning of the next end step')); }
       if (d.isAura && enchantsPlayer(d)) {
         // "Enchant player" (curses, Paradox Haze): the Aura is attached to a player, chosen as it resolves.
-        const who = this.pilot.choosePlayerForAura ? this.pilot.choosePlayerForAura(this, obj) : this;
+        const who = ctx && ctx.auraPick ? ctx.auraPick.player : this.pilot.choosePlayerForAura ? this.pilot.choosePlayerForAura(this, obj) : this;
         obj.enchantsPlayer = who || this;
         if (this.table) this.table.curses = true;
         this.note(`    ${d.name} enchants ${obj.enchantsPlayer === this ? 'its controller' : obj.enchantsPlayer.name || 'an opponent'}`);
       } else if (d.isAura) {
-        const host = this.pilot.chooseAuraHost(this, obj);
-        if (host && host.home && host.home !== this && /enchanted creature [^.]*\bis goaded\b/i.test(d.text || '')) {
+        const host = ctx && ctx.auraPick ? ctx.auraPick.host : this.pilot.chooseAuraHost(this, obj);
+        if (host && host.zone === 'graveyard') obj.enchantsCard = host;       // Animate Dead: the card it was cast at
+        else if (host && host.home && host.home !== this && /enchanted creature [^.]*\bis goaded\b/i.test(d.text || '')) {
           host.home.goad(host, this); host.goad.aura = obj; obj.goads = host;
           this.note(`    ${d.name} enchants ${host.home.name}'s ${host.def.name}: it is goaded`);
         } else if (host && host.home && host.home !== this) {

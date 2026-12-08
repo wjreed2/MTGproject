@@ -323,6 +323,13 @@ function makeHumanPilot(D) {
       return i == null ? null : { picks: [i], cost: { generic: cs[i].generic, pips: cs[i].pips.slice() } };
     },
     chooseAuraHost(g, aura) {
+      if (/enchant creature card in a graveyard/i.test(aura.def.text || '')) {
+        // Animate Dead: a creature card in any graveyard, chosen as the Aura is cast.
+        const cards = [g.you.graveyard].concat(g.table ? g.livingOpps().map(p => p.game.you.graveyard) : []).flat().filter(o => o !== aura && o.def.isCreature);
+        if (!cards.length) return null;
+        const d = ai.chooseAuraHost(g, aura);
+        return D.choose({ what: 'aura_host', text: `${aura.def.name}: enchant which creature card in a graveyard?`, cands: cards, min: 1, max: 1, dflt: d ? [d] : [cards[0]], source: aura })[0] || null;
+      }
       if (aura.def.enchantLand) {
         // A land Aura (Utopia Sprawl: "Enchant Forest"): one of their lands it may enchant.
         const lands = landHosts(g, aura.def);

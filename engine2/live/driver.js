@@ -767,7 +767,10 @@ function makeDriver(c, port, hs) {
         if (!o || !o.def || targets.some(t => t.key === keyOf(o))) continue;
         targets.push({ key: keyOf(o), name: o.def.name, label: (o.home === D.H ? 'your ' : o.home && o.home !== it.g ? D.S.whose(o.home.seat) + ' ' : '') + o.def.name });
       }
-      if (it.ctx && it.ctx.anyPick) for (const p of it.ctx.anyPick.values()) if (p && p.opp) targets.push({ key: 'player:' + p.opp.game.seat, name: p.opp.game.name, label: p.opp.game === D.H ? 'you' : D.S.who(p.opp.game.seat) });
+      if (it.ctx) for (const m of [it.ctx.anyPick, it.ctx.tpPick]) if (m) for (const p of m.values()) {
+        const h = p && (p.opp ? p.opp.game : p.self ? it.g : null);
+        if (h && !targets.some(t => t.key === 'player:' + h.seat)) targets.push({ key: 'player:' + h.seat, name: h.name, label: h === D.H ? 'you' : D.S.who(h.seat) });
+      }
       const kind = it.kind === 'spell' ? 'spell' : it.trigger ? 'trigger' : 'ability';
       const name = src ? src.def.name : String(it.label || 'an ability');
       return { kind, seat: it.g.seat, card: src ? D.ref(src) : null, label: kind === 'spell' ? name : kind === 'trigger' ? name + ' trigger' : name + ' ability', targets };
@@ -1329,9 +1332,9 @@ function makeDriver(c, port, hs) {
      * "Target player draws / mills / loses life …": which player, the person included. The AI's reading is the default
      * (themselves for what helps — draw, gain life — an opponent for what hurts). Returns { self } | { opp }.
      */
-    chooseTargetPlayer(g, ctx, e) {
+    chooseTargetPlayer(g, ctx, e, hint) {
       const opps = g.livingOpps();
-      const good = e.op === 'draw' || e.op === 'gain_life';
+      const good = hint ? !!hint.self : e.op === 'draw' || e.op === 'gain_life';
       const dflt = good ? 'player:' + g.seat : 'player:' + ((g.focusOpp() || opps[0] || { game: g }).game.seat);
       const options = [{ key: 'player:' + g.seat, kind: 'player', seat: g.seat, name: g.name, life: g.you.life }].concat(opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })));
       const src = (ctx && ctx.src) || g.liveSrc;
