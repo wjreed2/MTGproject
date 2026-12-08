@@ -393,6 +393,7 @@ class Game {
     // "is dealt damage", "becomes untapped", state triggers…): logged, so the card does not pass while it does nothing.
     for (const rec of d.triggers) {
       const ev = rec.a && rec.a.trigger && rec.a.trigger.event;
+      if (ev === 'tapped_for_mana' && ((rec.a.effects || []).some(e => e.op === 'add_mana') || /\badds?\b[^.]*\bmana\b|\badd \{/i.test(String(rec.a.text || '').replace(/^[^,]*,/, '')))) { this.skip(name, 'mana-adding "tapped for mana" trigger not read: ' + String(rec.a.text || '').slice(0, 80)); continue; }
       if ((ev === 'deals_damage' || ev === 'dealt_damage') && !rec.keyword && !DE.spec(rec, d)) { this.skip(name, 'damage trigger not read: ' + String(rec.a.text || '').slice(0, 80)); continue; }
       if (!ev || rec.keyword || aliasOf(rec) || KERNEL_EVENTS.has(ev) || SAME_EVENT[ev]) continue;
       this.skip(name, 'trigger event never happens in play (' + ev + '): ' + String(rec.a.text || '').slice(0, 80));
@@ -2165,6 +2166,10 @@ class Game {
   manaTapped(s) {
     if (s.bonusFrom) this.note(`    ${s.bonusFrom.join(', ')}: more mana as ${s.obj.def.name} is tapped`);
     if (s.freeze && !s.obj.frozen) { s.obj.frozen = true; this.note(`    ${s.obj.def.name} doesn't untap during its controller's next untap step`); }
+    // "Whenever you tap this land for mana, target opponent creates a 1/1 Spirit" (Forbidden Orchard), Manabarbs, War's Toll:
+    // a trigger that adds no mana is an ordinary triggered ability (605.1b), on the stack when a player next gets priority.
+    // (Those that add mana are the source's manaBonus, cards.js; an unread one is flagged by Game#audit.)
+    if (s.obj && this.listens('tapped_for_mana')) this.emit('tapped_for_mana', { obj: s.obj, controller: 'you' });
   }
   /** There is one monarch at the table. */
   becomeMonarch() {
@@ -4311,7 +4316,7 @@ const KERNEL_EVENTS = new Set(['activates_ability', 'attack', 'becomes_tapped', 
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
   'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
   'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
-  'saga_chapter', 'deals_damage', 'dealt_damage']);
+  'saga_chapter', 'deals_damage', 'dealt_damage', 'tapped_for_mana']);
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();

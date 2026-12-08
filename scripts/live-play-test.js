@@ -2364,6 +2364,22 @@ for (const c of require('./fixtures/playtest-cards-ev1.json').cards) if (!ALL.ha
   check("The Elder Dragon War (the person's): asked for a chapter 1 to 3; chapter III: a 4/4 Dragon, no damage dealt", asks.length === 1 && asks[0][0] === 1 && asks[0][1] === 3 && g.bf.some(o => o.isToken && /Dragon/.test(o.def.name)) && at(T, 1, 'Raging Goblin') === 'battlefield' && T.games[1].you.life === 40,
     { asks, toks: g.bf.filter(o => o.isToken).map(o => o.def.name), gob: at(T, 1, 'Raging Goblin'), life: T.games[1].you.life });
 }
+{
+  // Forbidden Orchard (the person's): "Whenever you tap this land for mana, target opponent creates a 1/1 colorless Spirit
+  // creature token." Paying for Llanowar Elves taps it; the trigger goes on the stack and the person picks the second opponent.
+  const asks = [];
+  const { T } = scenario(deckOf(['Forbidden Orchard', 'Llanowar Elves'], 'Forest'), [deckOf([], 'Island'), deckOf([], 'Island')],
+    { 0: { battlefield: ['Forbidden Orchard'], hand: ['Llanowar Elves'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Llanowar Elves' } }; },
+      ask(p) {
+        if (p.kind === 'choose' && (p.options || []).some(o => o.key === 'player:2')) { asks.push((p.options || []).map(o => o.key)); return { choose: ['player:2'] }; }
+        return null;
+      } }, { maxTurns: 1 });
+  const sp = i => T.games[i].bf.filter(o => o.isToken && /Spirit/.test(o.def.name)).length;
+  check("Forbidden Orchard (the person's): tapped to pay; asked which opponent (not themselves); that one gets a 1/1 Spirit",
+    asks.length === 1 && !asks[0].includes('player:0') && sp(2) === 1 && sp(1) === 0 && T.games[0].bf.some(o => o.def.name === 'Llanowar Elves'), { asks, s1: sp(1), s2: sp(2) });
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

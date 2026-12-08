@@ -232,5 +232,42 @@ console.log('"by a single source", "a source you control … to an opponent", "f
   check('Death Pits of Rath: Shock deals 2 to a 5/5 (Phyrexian Obliterator): destroyed', po.zone === 'graveyard', { po: po.zone });
 }
 
+
+console.log('"whenever you tap … for mana" that adds no mana: an ordinary trigger on the stack (605.1b)');
+{
+  // Forbidden Orchard: "Whenever you tap this land for mana, target opponent creates a 1/1 colorless Spirit creature token."
+  const { t, g, put } = pod([['Forbidden Orchard', 'Llanowar Elves'], [], []]);
+  const me = g[0], o1 = g[1], o2 = g[2];
+  put(me, 'Forbidden Orchard');
+  const spirits = h => h.bf.filter(o => o.isToken && /spirit/i.test(o.def.name)).length;
+  castFrom(me, put, 'Llanowar Elves'); t.settle(); me.flush(); t.settle();
+  check('Forbidden Orchard tapped to pay for Llanowar Elves: one opponent gets one 1/1 Spirit, nobody else', spirits(o1) + spirits(o2) === 1 && spirits(me) === 0, [spirits(me), spirits(o1), spirits(o2)]);
+}
+{
+  // Manabarbs: "Whenever a player taps a land for mana, this enchantment deals 1 damage to that player." (not a target)
+  // Price of Glory: "Whenever a player taps a land for mana, if it's not that player's turn, destroy that land."
+  const { t, g, put } = pod([['Manabarbs', 'Price of Glory'], ['Shock x2']]);
+  const me = g[0], op = g[1];
+  put(me, 'Manabarbs'); put(me, 'Price of Glory');
+  const m1 = put(op, 'Mountain'); aimAt(op, op.opps.find(p => p.game === me) && me);
+  const l0 = op.you.life, m0 = me.you.life;
+  t.active = op; castFrom(op, put, 'Shock'); t.settle(); me.flush(); op.flush(); t.settle();
+  check("Manabarbs: the opponent taps a Mountain on their turn: 1 damage to them (not to me); Price of Glory: it's their turn, the land stays", op.you.life === l0 - 1 && me.you.life === m0 - 2 && m1.zone === 'battlefield', { op: l0 - op.you.life, me: m0 - me.you.life, m1: m1.zone });
+  m1.tapped = false;
+  t.active = me; castFrom(op, put, 'Shock'); t.settle(); me.flush(); op.flush(); t.settle();
+  check("…the same on my turn: 1 more damage to them, and Price of Glory destroys the Mountain", op.you.life === l0 - 2 && m1.zone === 'graveyard', { op: l0 - op.you.life, m1: m1.zone });
+}
+{
+  // Zhur-Taa Druid: "Whenever you tap this creature for mana, it deals 1 damage to each opponent." Savage Firecat: "Whenever
+  // you tap a land for mana, remove a +1/+1 counter from this creature."
+  const { t, g, put } = pod([['Zhur-Taa Druid', 'Savage Firecat'], [], []]);
+  const me = g[0];
+  put(me, 'Zhur-Taa Druid'); const sf = put(me, 'Savage Firecat'); sf.counters = { '+1/+1': 3 }; me.dirty();
+  const zd = me.bf.find(o => o.def.name === 'Zhur-Taa Druid'); const mt = put(me, 'Mountain');
+  const gs = put(me, 'Grizzly Bears', 'hand'); const info = me.castable(gs, 'hand');
+  if (info) { me.cast(gs, info); me.flush(); t.settle(); me.flush(); t.settle(); }
+  check('…casting a {1}{G} spell with the Druid and a Mountain: 1 damage to each opponent; Firecat loses one counter (the Mountain)', !!info && zd.tapped && g[2].you.life === 39 && (sf.counters['+1/+1'] || 0) === 2, { info: !!info, zt: zd.tapped, l2: g[2].you.life, c: sf.counters });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

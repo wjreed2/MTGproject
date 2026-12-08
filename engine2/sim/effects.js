@@ -2874,6 +2874,12 @@ function earthbend(g, n, ctx) {
 function removal(g, e, ctx, act) {
   const f = e.target && e.target.object;
   if (e.zone_from && e.zone_from !== 'battlefield') return false;
+  // "Destroy that land" with no object in the data (Price of Glory): the trigger's event object, still on the battlefield.
+  if (!f && ctx.trigger && ctx.evt && ctx.evt.obj && /^(?:destroy|exile|return) that (land|creature|artifact|enchantment|permanent)\b/i.test(String(e.text || '').trim())) {
+    if (ctx.announcing) return false;
+    const o = ctx.evt.obj; if (o.zone !== 'battlefield') return false;
+    act(o, o.home && o.home !== g ? o.home : undefined); return true;
+  }
   if (!f) return false;
   if (f.or_self && !f.types && !f.sub) { if (ctx.announcing) return false; if (ctx.src && ctx.src.zone === 'battlefield') { act(ctx.src); return true; } return false; }
   if (e.target.who === 'controller' && ctx.trigger && ctx.evt && /\bthat player (returns|sacrifices|exiles)\b/i.test(e.text || '')) {
