@@ -244,7 +244,10 @@ class Table {
     const have = og.available();
     const state = { mana: have, spellsTurn: og.you.spellsThisTurn, i: og.seat };
     const fake = { actingOpp: this.active === og ? state : null, rng: this.rng };
-    if (!this.policy.payTax(fake, state, n, info || {})) { viewer.note(`    ${og.name} does not pay {${n}}`); return false; }
+    // An AI seat's own decision (pilot.payUnless: what it loses against the mana's best other use); else the silent policy.
+    const mine = og.pilot.payUnless ? og.pilot.payUnless(og, n, Object.assign({ who: 'opp' }, info || {})) : undefined;
+    const yes = mine !== undefined ? mine : this.policy.payTax(fake, state, n, info || {});
+    if (!yes) { viewer.note(`    ${og.name} does not pay {${n}}`); return false; }
     const plan = planPayment({ generic: n, pips: [] }, og.you.pool, og.sourcesFor(null));
     if (!plan) { viewer.note(`    ${og.name} cannot pay {${n}}`); return false; }
     og.pay(plan); og.you.pool = plan.poolAfter;

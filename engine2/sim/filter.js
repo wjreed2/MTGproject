@@ -783,7 +783,7 @@ function condition(g, cond, ctx) {
     { const ms = /^(if|unless) (?:at least )?(\w+)(?: or more)? mana was spent to cast (?:it|that spell|this spell)$/.exec(t);
       if (ms && num(ms[2]) != null) { const o = eo || src; if (o) { const ok = (o.manaSpent || 0) >= num(ms[2]); return ms[1] === 'if' ? ok : !ok; } } }
     // "If {G} was spent to cast this spell" / "If at least three red mana was spent to cast this spell": the units the
-    // payment used that could have been that colour (Game#cast spentAs).
+    // payment spent as that colour (Game#settleSpent: one colour per unit, chosen as it was paid).
     { const cs = /^(?:adamant — )?if (?:((?:\{[wubrgc]\})+)|at least (\w+) (white|blue|black|red|green|colorless) mana|at least (\w+) mana of the same colou?r) was spent to cast (?:it|this spell|that spell)$/.exec(t);
       const o = cs && ((src && src.spentAs ? src : null) || eo || src);
       if (cs && o) {

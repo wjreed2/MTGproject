@@ -209,6 +209,32 @@ function makePilot(options) {
     if (pieces && pieces.has(d.name)) v += spell.home.comboNear && spell.home.comboNear(d.name) ? 10 : 3;
     return v;
   }
+  // ── "unless … pays": what is lost against what the mana could do instead ─────
+  function unlessLoss(g, info) {
+    if (info.kind === 'counter' && info.spell) return spellThreat(g, info.spell);
+    const e = info.effect || {}, op = e.op, amt = e.n && e.n.kind === 'fixed' ? e.n.value : 1, src = info.src;
+    const permValue = o => o.def.isLand ? (g.landCount() < 7 ? 4 : 1.5) : threat(g, o);
+    if (info.who === 'self') {
+      if (/^(sacrifice|sacrifice_forced|destroy|exile|bounce|tuck)$/.test(op) && src && src.zone === 'battlefield') return permValue(src);
+      if (op === 'damage' || op === 'lose_life') return g.you.life - amt <= 0 ? 99 : amt / 3;
+      if (op === 'discard') return 1.5 * amt;
+      return 1.5;
+    }
+    if (op === 'damage' || op === 'lose_life') return g.you.life - amt <= 0 ? 99 : amt / 3;
+    if (op === 'draw' || op === 'create_token') return 1.5 * amt;
+    return 1.5;
+  }
+  function manaAlt(g, n) {
+    const have = g.available(), mine = !g.table || g.table.active === g;
+    let best = 0;
+    for (const o of g.you.hand) {
+      const d = o.def;
+      if (d.isLand || !d.cost || (!mine && !(d.types.has('instant') || d.keywords.has('flash')))) continue;
+      if (have - n >= d.mv || !g.castable(o, 'hand')) continue;
+      best = Math.max(best, spellThreat(g, o));
+    }
+    return best;
+  }
   // ── instant speed: removal held for the right moment, combat tricks, flash ────
   const REMOVES = new Set(['destroy', 'exile', 'bounce', 'tuck']);
   /** Cheap instant-speed spot removal: worth holding for an attack or the end of an opponent's turn. */
@@ -1650,14 +1676,49 @@ function makePilot(options) {
       if (mine.length) return mine.slice().sort((a, b) => risk(b) - risk(a) || a.def.mv - b.def.mv)[0];
       return cands.slice().sort((a, b) => b.def.mv - a.def.mv)[0] || null;
     },
+    /**
+     * Which colour a unit of mana that could be several is spent as, for a spell whose effect depends on it (adamant, "if
+     * {G} was spent"): the colour the spell's conditions still need most; for "N of the same colour", the colour already
+     * spent most. Deterministic: ties go to the first option.
+     */
+    chooseSpendColour(g, obj, opts, needs, sofar) {
+      const count = c => sofar.filter(x => x === c).length;
+      let best = opts[0], score = -1;
+      for (const c of opts) {
+        let sc = 0;
+        for (const n of needs) {
+          if (n.all && n.all.includes(c)) sc += count(c) < n.all.filter(x => x === c).length ? 10 : 0;
+          if (n.c === c) sc += count(c) < n.n ? 10 : 0;
+          if (n.same) sc += 1 + count(c);
+        }
+        if (sc > score) { best = c; score = sc; }
+      }
+      return best;
+    },
+    /**
+     * "…unless [this player] pays {N}" (pilot ablation key unless): pay when what is lost unpaid is worth more than the
+     * mana's best other use this turn. Lost (unlessLoss): our spell being countered = its threat (spellThreat); our
+     * permanent sacrificed / exiled / bounced = its threat (a land: 4 while we have under seven, else 1.5); life = a third
+     * per point (all of it when it would kill us); a card or token for an opponent = 1.5 each; anything else 1.5. Best
+     * other use (manaAlt): the most valuable spell in hand we could cast now but not after paying (on another player's turn
+     * only instants and flash: held-up interaction), by spellThreat; 0 when none. Ties: don't pay.
+     */
+    payUnless(g, n, info) {
+      if (!ex('unless')) return undefined;          // a plain pilot: the table's silent policy (opponent.js), or pay when able
+      if (!(n > 0)) return true;
+      if (g.available() < n) return false;
+      return unlessLoss(g, info || {}) > manaAlt(g, n);
+    },
     /** Hinder: "on your choice of the top or bottom of its owner's library" — an opponent's card to the bottom, ours on top. */
     tuckOnTop(g, obj, owner) { return owner === g; },
     chooseStackSpell(g, items) {
-      return items.slice().sort((a, b) => spellThreat(g, b.obj) - spellThreat(g, a.obj))[0] || null;
+      const theirs = items.filter(it => it.g !== g && !(g.table && g.table.uncounterable(it)));
+      return theirs.slice().sort((a, b) => spellThreat(g, b.obj) - spellThreat(g, a.obj))[0] || null;
     },
     chooseStackAbility(g, items) {
       const perm = it => it.src && it.src.zone === 'battlefield' && (it.src.def.isCreature || it.src.def.types.has('artifact') || it.src.def.isPlaneswalker);
-      return items.slice().reverse().sort((a, b) => (perm(b) ? 1 : 0) - (perm(a) ? 1 : 0))[0] || null;
+      const theirs = items.filter(it => it.g !== g);
+      return (theirs.length ? theirs : []).slice().reverse().sort((a, b) => (perm(b) ? 1 : 0) - (perm(a) ? 1 : 0))[0] || null;
     },
     /** Hydroelectric Specimen: redirect an opponent's spell aimed at one of our creatures (the most valuable) onto the Specimen. */
     /**

@@ -497,6 +497,13 @@ function makeHumanPilot(D) {
       const i = D.pickOne({ card: obj, what: 'additional_cost', text: `${obj.def.name}: pay which additional cost?`, options: list.map(say), dflt: Math.max(0, list.indexOf(dflt)) });
       return list[i] || dflt;
     },
+    asksSpendColour: true,
+    /** The colour a unit of mana that could be several is spent as, when the spell being cast cares (Game#settleSpent). */
+    chooseSpendColour(g, obj, opts, needs, sofar, unit) {
+      const dflt = ai.chooseSpendColour(g, obj, opts, needs, sofar), word = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green', C: 'colorless' };
+      const i = D.pickOne({ what: 'spend_colour', card: obj, text: `${obj.def.name}: spend this {${[...unit.u].join('/')}} mana as which colour?`, options: opts.map(c => word[c] || c), dflt: Math.max(0, opts.indexOf(dflt)) });
+      return opts[i] || dflt;
+    },
     /** "As this enters, choose a color." */
     chooseColor(g, obj) {
       const dflt = ai.chooseColor(g, obj), list = ['W', 'U', 'B', 'R', 'G'], word = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
