@@ -45,6 +45,8 @@ function interpretText(text) {
     let m;
     while ((m = re.exec(rest))) { const k = m[1]; preds.push((g, o, src, ref) => kwOf(g, o, k, ref)); }
     rest = rest.replace(re, ' '); }
+  // Tameshi: "noncreature permanents returned to hand" (an ltb event; the permanent is in a hand now).
+  eat(/\b(?:are |is )?returned to (?:their owners?'? |its owner'?s |your |a )?hands?\b/g, (g, o) => o.zone === 'hand');
   eat(/\b(?:a player )?casts? their second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);   // Lotho: the spell is its caster's second this turn
   // Radagast, Volo: "that doesn't share a creature type with a creature you control [or a creature card in your graveyard]".
   eat(/\b(?:that )?doesn'?t share a creature type with a creature you control(?: or a creature card in your graveyard)?\b/g, (g, o) => !sharesType(g, o, /graveyard/.test(key)));
@@ -589,6 +591,8 @@ function quantity(g, n, ctx, dflt) {
     if (/^(?:for each |the number of )colou?rs? among permanents you control$/.test(ft)) return new Set(g.bf.flatMap(o => o.def.colors || [])).size;
     if (/^twice that (much|many)$/.test(ft)) { const v = ctx && ctx.amount != null ? ctx.amount : evt && evt.amount != null ? evt.amount : null; return v == null ? null : 2 * v; }
     if ((q = /^the sacrificed (?:creature|permanent)'?s (power|toughness|mana value)$/.exec(ft))) { const o = ctx && ctx.sacrificed; if (!o) return null; return q[1] === 'mana value' ? o.def.mv : q[1] === 'power' ? Math.max(0, o.lastPower != null ? o.lastPower : o.def.basePower || 0) : Math.max(0, o.def.baseToughness || 0); }
+    // "…equal to the mana value of the discarded card" (Pyromancy): the card the cost discarded at random (Game#activate ctx.discarded).
+    if (/^(equal to )?the mana value of the discarded card$/.test(ft)) { const d = ctx && ctx.discarded && ctx.discarded[0]; return d ? d.def.mv || 0 : null; }
     if (/^(equal to )?(that (permanent|creature|card|spell)'?s|its) mana value$/.test(ft)) { const o = (ctx && ctx.removed) || (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.discarded) || (evt && evt.obj) || null; if (o) return o.def.mv || 0; }
     if (/^the power of target creature you control$/.test(ft)) return Math.max(0, ...g.bf.filter(o => g.isCreature(o)).map(o => g.chars(o).power));
     if (/^the life that player lost this turn$/.test(ft)) { const os = evt && evt.opp ? [evt.opp] : g.livingOpps(); return Math.max(0, ...os.map(o => (o.lostKey === g.turnKey ? o.lostTurn : 0))); }
@@ -690,6 +694,8 @@ function extraSubs(g, obj) {
 }
 /** A permanent's creature/land subtypes as they are now: printed, less one a text change replaced (New Blood), plus the added ones. */
 function subsOf(g, obj) {
+  const lt = obj.mods && obj.zone === 'battlefield' ? obj.mods.find(m => m.landType) : null;
+  if (lt && obj.def.isLand) return [lt.landType];                 // 305.7: it is the chosen basic land type and no other land type
   const d = obj.def, sw = obj.subSwap, base = sw ? d.subLc.filter(s => s !== sw.from) : d.subLc, ex = extraSubs(g, obj);
   return ex.length ? base.concat(ex) : base;
 }
@@ -755,6 +761,11 @@ function condition(g, cond, ctx) {
     // Gift: promised (or not) as the spell was cast (Game#cast, pilot.chooseGift).
     if (/^(?:you may promise an opponent a gift as you cast this spell\. if you do|if the gift was promised|if the gift wasn'?t promised)$/.test(t)) { const s = ctx && ctx.src; const p = !!(s && s.gift); return /wasn'?t/.test(t) ? !p : p; }
     if (/^for each target beyond the first$/.test(t)) return false;
+    // Stormscale Anarch: "If the discarded card was multicolored" (the card its cost discarded at random).
+    { const dm = /^if the discarded card was (multicolou?red|monocolou?red|colou?rless)$/.exec(t);
+      if (dm) { const d = ctx && ctx.discarded && ctx.discarded[0]; if (!d) return false; const n = g.colorCount(d); return /^multi/.test(dm[1]) ? n > 1 : /^mono/.test(dm[1]) ? n === 1 : n === 0; } }
+    // Wonderscape Sage: "Then discard a card unless that land had a nonbasic land type" (the land its cost returned, as it was on the battlefield).
+    if (/^unless that land had a nonbasic land type$/.test(t)) { const r = ctx && ctx.returnedLand; if (!r) return null; return !r.nonbasic; }
     // Grab the Prize: "If the discarded card wasn't a land card" — the card discarded to cast it (or by the clause before).
     { const dc = /^if the discarded card (was|wasn'?t) an? (land|creature|nonland) card$/.exec(t);
       if (dc) { const xs = (ctx && ctx.discarded && ctx.discarded.length ? ctx.discarded : (src && src.discardedFor)) || []; if (!xs.length) return false;
