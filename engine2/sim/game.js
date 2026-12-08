@@ -295,6 +295,8 @@ class Game {
         if (/during each other player'?s untap step/i.test((e.text || '') + ' ' + (rec.a.text || '')) && /untap (all (permanents|artifacts|creatures|lands) you control|this (creature|land|artifact|permanent)|enchanted (land|creature|permanent))/i.test(d.text || '')) continue;   // Game._othersUntap
         if (/activate the loyalty abilities of planeswalkers you control twice each turn/i.test(e.text || rec.a.text || '')) continue;   // loyaltyOptions
         if (/creature cards? in your graveyard ha(s|ve) encore/i.test(e.text || rec.a.text || '')) continue;   // graveyardKeywordOptions
+        if (/^start your engines!?$/i.test(String(rec.a.text || '').trim())) continue;   // speed: Game#move (as it enters) and #damageOpp
+        if (/creature cards in your graveyard have sneak|cast creature spells from your graveyard using their sneak abilities/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // Ninja Teen: Game#ninjutsuOptions
         if (/^you may activate abilities of creatures you control as though those creatures had haste\.?$/i.test(String(e.text || rec.a.text || '').trim())) continue;   // canTapForCost
         if (/assigns combat damage equal to its toughness rather than its power|can attack as though they didn'?t have defender/i.test(String(e.text || rec.a.text || ''))) continue;   // combatPower, defenderMayAttack
         if (/^\s*start your engines!?\s*(start your engines!?\s*)?$|has all activated abilities of all [a-z]+ cards in (your graveyard|all graveyards)|if this card is in your opening hand[^.]*you may begin the game with|enchanted permanent is a colou?rless land with|^\{t\}: add \{c\}$|as you cascade, you may put a land card|nonland permanent cards in your graveyard have retrace|nonartifact spells you cast have improvise|choose a background|^partner with\b/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // pilot castOptions / castable; deck-building
@@ -332,7 +334,7 @@ class Game {
         else if (k.kind === 'token_replace') r.tokenReplace.push(k);
         else if (k.kind === 'counter_mult') r.counterMult *= k.k;
         else if (k.kind === 'counter_add') r.counterAdd += k.k;
-        else if (k.kind === 'damage_mod') r.damageMods.push(Object.assign({ obj }, k));
+        else if (k.kind === 'damage_mod') { if (!k.maxSpeed || (this.speed || 0) >= 4) r.damageMods.push(Object.assign({ obj }, k)); }
         else if (k.kind === 'labman') r.labman = d.name;
         else if (k.kind === 'draw_instead') { if (k.firstEachTurn) r.drawFirst.push({ obj, n: k.n }); else r.drawMult *= k.n; }
         else if (k.kind === 'token_set') r.tokenSets.push(k);
@@ -372,7 +374,10 @@ class Game {
   modDamage(n, srcObj, o) {
     if (!(n > 0)) return n;
     let add = 0, mult = 1;
+    // a floor first ("…less than Ojer Axonil's power … deals damage equal to its power instead"): to opponents only
+    for (const m of this.rules().damageMods) if (m.floorPower && !(o && (o.combat || o.perm)) && (!m.colors || (srcObj && (srcObj.def.colors || []).some(c => m.colors.includes(c)))) && m.obj && m.obj.zone === 'battlefield') n = Math.max(n, this.chars(m.obj).power);
     for (const m of this.rules().damageMods) {
+      if (m.floorPower) continue;
       if (m.colors && !(srcObj && (srcObj.def.colors || []).some(c => m.colors.includes(c)))) continue;
       if (m.noncombat && o && o.combat) continue;
       if (o && o.perm && !m.perms) continue;
@@ -512,6 +517,8 @@ class Game {
       if (wasCreature && to === 'graveyard') { this.diedThisTurn++; this.turnLog('died').push({ def: obj.def, obj, token: !!obj.isToken, sub: obj.lastAnimSub0 || null }); }
       if (to === 'hand') this.toHandKey = this.turnKey;
       if (obj.neutered && !obj.neutered.aura) obj.neutered = null;               // a new object: what Curious Colossus did is gone
+      // "…until this creature leaves the battlefield" (Deep-Cavern Bat): what it held goes back to its owner's hand.
+      if (obj.heldUntilLeaves) { const held = obj.heldUntilLeaves; obj.heldUntilLeaves = null; for (const h of held) if (h.card.zone === 'exile') { h.home.move(h.card, 'hand'); this.note(`    ${h.card.def.name} returns to ${h.home.name}'s hand`); } }
       obj.gainedActs = obj.gainedMana = null;                                      // abilities it gained itself (Urza's Saga) leave with it
       obj.lastCounters = obj.counters ? Object.assign({}, obj.counters) : null;    // last known: "put its counters on …" (Broodguard Elite)
       obj.attachedTo = null; obj.tapped = false; obj.damage = 0; obj.mods = null; obj.counters = null; obj.attacking = false; obj.sick = false; obj.used = null; obj.suspected = false;
@@ -594,6 +601,15 @@ class Game {
       if (k.sub && !obj.def.subLc.includes(k.sub)) continue;
       if (k.chosen) { const t = src.chosenType || this.chosenType; if (!t || !obj.def.subLc.includes(t)) continue; }
       obj.counters = obj.counters || {}; obj.counters['+1/+1'] = (obj.counters['+1/+1'] || 0) + 1;
+    }
+    // "Other creatures you control enter with an additional +1/+1 counter on them for each opponent who lost life this turn" (Gev).
+    if (this.isCreature(obj)) for (const src of this.bf) {
+      if (src === obj || src.neutered) continue;
+      const sd = src.def;
+      if (sd._etbPerLoss === undefined) sd._etbPerLoss = /\bother creatures you control enter with an additional \+1\/\+1 counter on them for each opponent who lost life this turn\b/i.test(sd.text || '');
+      if (!sd._etbPerLoss) continue;
+      const k = this.table ? this.livingOpps().filter(p => p.game && p.game.lostThisTurn() > 0).length : ((this.oppLossTurn || 0) > 0 ? 1 : 0);
+      if (k > 0) { obj.counters = obj.counters || {}; obj.counters['+1/+1'] = (obj.counters['+1/+1'] || 0) + k; }
     }
     obj.echoDone = false;   // "returns with a flying counter on it"
     const d = obj.def;
@@ -824,7 +840,7 @@ class Game {
     if (!(info && info.infect) && (!this.table || this.table.active === this)) for (const o of this.bf) if ((o.def._bleed == null ? (o.def._bleed = /if an opponent would lose life during your turn, they lose twice that much life instead/i.test(o.def.text || '')) : o.def._bleed) && !o.neutered) lost *= 2;
     if (info && info.infect) opp.poison += n; else { opp.life -= lost; this.oppLossTurn += n; opp.lostTurn = (opp.lostKey === this.turnKey ? opp.lostTurn : 0) + n; opp.lostKey = this.turnKey; }
     // Speed: once each of your turns an opponent loses life, it goes up by one, to at most 4 ("max speed").
-    if (!(info && info.infect) && lost > 0 && this.speed && this.speed < 4 && this.speedKey !== this.turnKey && (!this.table || this.table.active === this)) { this.speed++; this.speedKey = this.turnKey; this.note(`    your speed is ${this.speed}`); }
+    if (!(info && info.infect) && lost > 0 && this.speed && this.speed < 4 && this.speedKey !== this.turnKey && (!this.table || this.table.active === this)) { this.speed++; this.speedKey = this.turnKey; this.dirty(); this.note(`    your speed is ${this.speed}`); }
     if (info && info.commander) opp.cmdDmg += n;
     // Combat damage to the player with the initiative takes it.
     if (info && info.combat && this.table && opp.game && this.table.initiative === opp.game && !this.over) effects.takeInitiative(this, { src: info.src });
@@ -2502,29 +2518,35 @@ class Game {
     if (!this.combat || !this.combat.attackers.length) return [];
     const cands = this.you.hand.filter(o => o.def.ninjutsu);
     if (this.commander && this.commander.zone === 'command' && this.commander.def.ninjutsu && this.commander.def.ninjutsu.commander) cands.push(this.commander);
+    // Ninja Teen at level 3: creature cards in your graveyard have sneak, castable from there.
+    const gyS = this.bf.find(o => o.def.gySneak && !o.neutered && (o.level || 1) >= 3);
+    if (gyS) for (const o of this.you.graveyard) if (o.def.isCreature) cands.push(o);
     const out = [];
     for (const obj of cands) {
       if (obj.def.isLegendary && this.bf.some(o => o.def.name === obj.def.name)) continue;
-      const cost = cloneCost(obj.def.ninjutsu.cost); cost.generic = Math.max(0, cost.generic - this.abilityCut('ninjutsu'));
+      const base = obj.zone === 'graveyard' ? gyS.def.gySneak.cost : obj.def.ninjutsu.cost;
+      const cost = cloneCost(base); cost.generic = Math.max(0, cost.generic - this.abilityCut('ninjutsu'));
       const plan = this.planPay(cost);
-      if (plan) out.push({ obj, plan, cost });
+      if (plan) out.push({ obj, plan, cost, sneak: obj.zone === 'graveyard' || !!obj.def.ninjutsu.sneak });
     }
     return out;
   }
   ninjutsu(ninja, returning, opt) {
     if (!this.combat || this.combat.attackers.indexOf(returning) < 0) return false;
-    this.note(`ninjutsu: ${ninja.def.name} swaps in for ${returning.def.name}`);
+    this.note(`${opt && opt.sneak ? 'sneak' : 'ninjutsu'}: ${ninja.def.name} swaps in for ${returning.def.name}`);
     this.pay(opt.plan); this.turnMana += opt.cost.generic + opt.cost.pips.length;
     const at = this.attackPlan && this.attackPlan.get(returning);
     this.move(returning, 'hand');
     const arrive = () => {
-      if (!this.combat || (ninja.zone !== 'hand' && ninja.zone !== 'command')) return;
+      if (!this.combat || (ninja.zone !== 'hand' && ninja.zone !== 'command' && !(opt && opt.sneak && ninja.zone === 'graveyard'))) return;
       this.move(ninja, 'battlefield', { tapped: true });
       if (ninja.zone === 'battlefield') { ninja.attacking = true; ninja.ninjutsuKey = this.turnKey; this.combat.attackers.push(ninja); if (at && this.attackPlan) this.attackPlan.set(ninja, at); }
       if (ninja.isCommander && this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn;
       this.dirty();
     };
-    if (this.table) this.table.push({ kind: 'ability', g: this, src: ninja, label: ninja.def.name + ' (ninjutsu)', effs: [], ctx: {}, resolve: arrive }); else arrive();
+    // Sneak casts it: "whenever you cast" sees it (a spell on the stack, then onto the battlefield attacking).
+    if (opt && opt.sneak) { this.turnCasts++; this.you.spellsThisTurn++; ninja.wasCast = true; this.emit('cast_spell', { obj: ninja, index: this.you.spellsThisTurn, from: ninja.zone }); }
+    if (this.table) this.table.push({ kind: 'ability', g: this, src: ninja, label: ninja.def.name + (opt && opt.sneak ? ' (sneak)' : ' (ninjutsu)'), effs: [], ctx: {}, resolve: arrive }); else arrive();
     this.dirty(); this.flush();
     return true;
   }

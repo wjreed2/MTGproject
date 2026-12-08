@@ -862,7 +862,8 @@ function makeDriver(c, port, hs) {
         const unblocked = g.combat.attackers.filter(o => o.zone === 'battlefield' && o.ninjutsuKey !== g.turnKey && !(g.combat.blocked && g.combat.blocked.has(o)));
         if (!opts.length || !unblocked.length) return;
         const ans = D.ask({ kind: 'ninjutsu', ninjas: opts.map(o => Object.assign(D.opt(o.obj), { cost: L.costText(o.cost) })), unblocked: unblocked.map(o => D.opt(o)), default: { ninja: null }, private: true,
-          text: `Ninjutsu: return an unblocked attacker to put ${opts.map(o => o.obj.def.name).join(' or ')} onto the battlefield attacking?` });
+          text: opts.every(o => o.sneak) ? `Sneak: return an unblocked attacker to cast ${opts.map(o => o.obj.def.name).join(' or ')} for its sneak cost, entering tapped and attacking?`
+            : `${opts.some(o => o.sneak) ? 'Ninjutsu or sneak' : 'Ninjutsu'}: return an unblocked attacker to put ${opts.map(o => o.obj.def.name).join(' or ')} onto the battlefield attacking?` });
         if (!ans || ans.default || !ans.ninja) return;
         const opt = opts.find(o => keyOf(o.obj) === (ans.ninja.key || ans.ninja) || nameMatches(o.obj, ans.ninja.name || ans.ninja));
         const back = unblocked.find(o => keyOf(o) === (ans.returning && (ans.returning.key || ans.returning)) || (ans.returning && nameMatches(o, ans.returning.name || ans.returning))) || unblocked[0];

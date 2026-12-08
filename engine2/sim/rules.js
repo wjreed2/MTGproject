@@ -236,6 +236,7 @@ function classifyReplacement(rec) {
   if (/^if this [a-z]+ would enter(?: the battlefield)?, you may discard a land card instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#move (Mox Diamond)
   if (/^if it'?s neither day nor night, it becomes day as /.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#move (Vadrik, The Celestus)
   if (/\beach other (non-?[a-z]+ )?([a-z]+ )?creature you control( of the chosen type)? enters with an additional \+1\/\+1 counter on it/.test(text)) return { kind: 'read_elsewhere' };   // Game#move
+  if (/\bother creatures you control enter with an additional \+1\/\+1 counter on them for each opponent who lost life this turn\b/.test(text)) return { kind: 'read_elsewhere' };   // Game#move (Gev)
   // Read where damage is dealt to a player (game.js preventedTo / damageOpp).
   if (/^(if a source you control would deal damage to an opponent, prevent that damage and each opponent mills|if a source would deal damage to you or a permanent you control, prevent half that damage)/.test(lc(a.text))) return { kind: 'damage_prevent' };
   // Damage prevention only ever protects you or your creatures from opponents who do nothing.
@@ -257,10 +258,14 @@ function classifyReplacement(rec) {
   }
   // "…to an opponent or a permanent an opponent controls" (Artist's Talent, Hawkeye, Thor): their permanents too;
   // "noncombat damage": not combat damage; "another source": not this one; "plus X, where X is <its> power".
-  const OPP_PERM = /^(?:noncombat )?damage to an opponent or a permanent an opponent controls$/i;
+  // Ojer Axonil: "If a red source you control would deal an amount of noncombat damage less than Ojer Axonil's power to an
+  // opponent, that source deals damage equal to Ojer Axonil's power instead."
+  if (/^if a (white|blue|black|red|green) source you control would deal an amount of noncombat damage less than [a-z' ,-]+'s power to an opponent, that source deals damage equal to [a-z' ,-]+'s power instead\.?$/.test(lc(a.text).trim()))
+    return { kind: 'damage_mod', mult: 1, add: 0, floorPower: true, noncombat: true, colors: [{ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[/^if a ([a-z]+)/.exec(lc(a.text).trim())[1]]] };
+  const OPP_PERM = /^(?:noncombat )?damage to an opponent or a permanent an opponent controls$|^a source you control dealing damage to an opponent or a permanent an opponent controls$/i;
   if (/damage/.test(ev) && e.op === 'damage' && scope && Object.keys(scope).every(k => k === 'controller' || k === 'colors' || k === 'other' || scope[k] == null || (k === 'text' && (/sources? you control/i.test(scope[k]) || OPP_PERM.test(String(scope[k]).trim()))))) {
     const colors = scope.colors && scope.colors.length ? scope.colors : null;
-    const extra = { noncombat: /\bnoncombat damage\b/.test(text), perms: /permanent an opponent controls/.test(text), other: !!scope.other || /\banother source\b/.test(text) };
+    const extra = { noncombat: /\bnoncombat damage\b/.test(text), perms: /permanent an opponent controls/.test(text), other: !!scope.other || /\banother source\b/.test(text), maxSpeed: /^max speed\b/.test(lc(a.text).trim()) || /max speed/.test(lc(e.condition && e.condition.text)) };
     let m;
     if (/triple/.test(formula)) return Object.assign({ kind: 'damage_mod', mult: 3, add: 0, colors }, extra);
     if (/double|twice/.test(formula)) return Object.assign({ kind: 'damage_mod', mult: 2, add: 0, colors }, extra);

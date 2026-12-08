@@ -2430,6 +2430,22 @@ function runList(g, list, ctx) {
       const did = run(g, [capped], ctx); any = any || did; ctx.prevDid = did;
       continue;
     }
+    // Deep-Cavern Bat: "look at target opponent's hand. You may exile a nonland card from it until this creature leaves the
+    // battlefield": their best nonland card, back to their hand when the Bat leaves (Game#move).
+    if (e.op === 'exile' && e.zone_from === 'hand' && e.condition && /^until (this creature|~|it) leaves the battlefield$/i.test(String(e.condition.text || '').trim())) {
+      if (ctx.announcing) continue;
+      const T = g.table, opp = T && ((ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp) || g.targetOpp());
+      const og = opp && opp.game, src = ctx.src;
+      const cands = og ? og.you.hand.filter(o => !o.def.isLand) : [];
+      const [pick] = cands.length && src && src.zone === 'battlefield' ? g.pilot.chooseCards(g, cands, 1) : [];
+      if (pick) {
+        og.move(pick, 'exile');
+        (src.heldUntilLeaves = src.heldUntilLeaves || []).push({ card: pick, home: og, entry: src.bfEntries || 0 });
+        g.note(`    exiles ${pick.def.name} from ${og.name}'s hand until ${src.def.name} leaves`);
+        any = true; ctx.prevDid = true;
+      } else ctx.prevDid = false;
+      continue;
+    }
     // "When you next cast an instant or sorcery spell this turn, copy that spell": a delayed trigger, set up now (Game#_emit).
     { const nx = e.condition && /^when you next cast an? ([a-z]+)(?: or ([a-z]+))? spell this turn$/i.exec(String(e.condition.text || '').trim());
       if (nx && !ctx.announcing) {

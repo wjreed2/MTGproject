@@ -506,5 +506,89 @@ const runEnd = g => { const fs = g.endStep.splice(0); for (const f of fs) f(); g
   check('Brush Off: costs one generic less with an opponent\'s instant on the stack', cut === full - 1 && !skipsOf(me, 'Brush Off').length, { full, cut, skips: skipsOf(me, 'Brush Off') });
 }
 
+console.log("Ingris's cards");
+{
+  // Alesha: Raid — at your end step, if you attacked, return a creature card with mana value up to her power.
+  const { g, put } = pod([['Alesha, Who Laughs at Fate', 'Grizzly Bears', 'Hill Giant'], []]);
+  const me = g[0], al = put(me, 'Alesha, Who Laughs at Fate');
+  put(me, 'Grizzly Bears', 'graveyard'); put(me, 'Hill Giant', 'graveyard');
+  me.attackedThisTurn = true; me.attackedKey = me.turnKey;
+  fire(me, al, al.def.triggers.findIndex(r => r.a.trigger.event === 'end_step'), { event: 'end_step' });
+  const p = me.chars(al).power;
+  check(`Alesha (power ${p}): the Grizzly Bears (mana value 2) come back; the Hill Giant (4) does not`, me.bf.some(o => o.def.name === 'Grizzly Bears') === (p >= 2) && !me.bf.some(o => o.def.name === 'Hill Giant') && !skipsOf(me, 'Alesha, Who Laughs at Fate').length, { p, bf: me.bf.map(o => o.def.name), skips: skipsOf(me, 'Alesha, Who Laughs at Fate') });
+}
+{
+  // Blackbloom Rogue: +3/+0 while an opponent has eight or more cards in their graveyard.
+  const { g, put } = pod([['Blackbloom Rogue // Blackbloom Bog'], []]);
+  const me = g[0], br = put(me, me.you.library.find(o => /Blackbloom/.test(o.def.name)).def.name);
+  const p0 = me.chars(br).power;
+  for (const o of g[1].you.library.slice(0, 8)) g[1].move(o, 'graveyard');
+  me.dirty();
+  check('Blackbloom Rogue: +3/+0 once an opponent has eight cards in their graveyard', me.chars(br).power === p0 + 3 && !skipsOf(me, br.def.name).length, { p0, p: me.chars(br).power, skips: skipsOf(me, br.def.name) });
+}
+{
+  // Deep-Cavern Bat: exiles an opponent's best nonland card from hand until it leaves.
+  const { g, put } = pod([['Deep-Cavern Bat'], ['Hill Giant']]);
+  const me = g[0];
+  g[1].you.hand.length = 0; put(g[1], 'Hill Giant', 'hand'); put(g[1], 'Island', 'hand');
+  const bat = put(me, 'Deep-Cavern Bat');
+  fire(me, bat, bat.def.triggers.findIndex(r => r.a.trigger.event === 'etb'), { event: 'etb', obj: bat });
+  const gone = g[1].you.exile.some(o => o.def.name === 'Hill Giant') && g[1].you.hand.some(o => o.def.name === 'Island');
+  me.move(bat, 'graveyard'); me.flush();
+  check('Deep-Cavern Bat: their Hill Giant is exiled (not the Island) and returns to their hand when the Bat leaves', gone && g[1].you.hand.some(o => o.def.name === 'Hill Giant') && !skipsOf(me, 'Deep-Cavern Bat').length, { gone, hand: g[1].you.hand.map(o => o.def.name), skips: skipsOf(me, 'Deep-Cavern Bat') });
+}
+{
+  // Far Fortune: at max speed, damage to an opponent is one more.
+  const { g, put } = pod([['Far Fortune, End Boss', 'Shock'], []]);
+  const me = g[0]; put(me, 'Far Fortune, End Boss');
+  const shock = me.you.library.find(o => o.def.name === 'Shock');
+  me.speed = 3; me.dirty(); let l0 = g[1].you.life; me.damageOpp(me.opps[0], 2, { src: shock, damage: true }); const d3 = l0 - g[1].you.life;
+  me.speed = 4; me.dirty(); l0 = g[1].you.life; me.damageOpp(me.opps[0], 2, { src: shock, damage: true }); const d4 = l0 - g[1].you.life;
+  check('Far Fortune: 2 damage is 2 at speed 3 and 3 at max speed', d3 === 2 && d4 === 3 && !skipsOf(me, 'Far Fortune, End Boss').length, { d3, d4, skips: skipsOf(me, 'Far Fortune, End Boss') });
+}
+{
+  // Gev: other creatures enter with a +1/+1 counter for each opponent who lost life this turn.
+  const { g, put } = pod([['Gev, Scaled Scorch', 'Grizzly Bears', 'Hill Giant'], [], []]);
+  const me = g[0]; put(me, 'Gev, Scaled Scorch');
+  const b = put(me, 'Grizzly Bears');
+  me.damageOpp(me.opps[0], 1, { damage: true });
+  const h = put(me, 'Hill Giant');
+  check('Gev: the Bears (no one had lost life) enter plain; after an opponent loses life, the Hill Giant enters with a +1/+1 counter', !((b.counters || {})['+1/+1']) && (h.counters || {})['+1/+1'] === 1 && !skipsOf(me, 'Gev, Scaled Scorch').length, { b: b.counters, h: h.counters, skips: skipsOf(me, 'Gev, Scaled Scorch') });
+}
+{
+  // Grenzo: a creature of yours deals combat damage to a player: a mode (goad one of theirs, or their top card to cast).
+  const { g, put } = pod([['Grenzo, Havoc Raiser', 'Grizzly Bears'], ['Hill Giant']]);
+  const me = g[0], gz = put(me, 'Grenzo, Havoc Raiser'), b = put(me, 'Grizzly Bears'); put(g[1], 'Hill Giant');
+  const ex0 = g[1].you.exile.length;
+  fire(me, gz, 0, { event: 'deal_combat_damage', obj: b, amount: 2, opp: me.opps[0] });
+  const giant = g[1].bf.find(o => o.def.name === 'Hill Giant');
+  check('Grenzo: on combat damage to a player, a mode happens (their creature goaded or their top card exiled), nothing skipped', ((giant && giant.goad) || g[1].you.exile.length > ex0) && !skipsOf(me, 'Grenzo, Havoc Raiser').length, { goad: giant && giant.goad, exiled: g[1].you.exile.length - ex0, skips: skipsOf(me, 'Grenzo, Havoc Raiser') });
+}
+{
+  // Sneak (Raphael) and Ninja Teen's level 3: cast by returning an unblocked attacker; from the graveyard with Ninja Teen.
+  const { g, put } = pod([['Raphael, the Nightwatcher', 'Ninja Teen', 'Grizzly Bears', 'Hill Giant'], []]);
+  const me = g[0];
+  for (let i = 0; i < 7; i++) put(me, 'Mountain');
+  put(me, 'Raphael, the Nightwatcher', 'hand');
+  const b = put(me, 'Hill Giant');                    // (not the Bears: the deck's commander would go to the command zone)
+  me.combat = { attackers: [b], blocked: new Set() }; b.attacking = true;
+  let casts = 0; const em = me.emit.bind(me); me.emit = (ev, p) => { if (ev === 'cast_spell') casts++; return em(ev, p); };
+  const opts = me.ninjutsuOptions(), ra = opts.find(o => o.obj.def.name === 'Raphael, the Nightwatcher');
+  if (ra) me.ninjutsu(ra.obj, b, ra);
+  const raph = me.bf.find(o => o.def.name === 'Raphael, the Nightwatcher');
+  check('Raphael: sneak returns the unblocked Hill Giant and he enters tapped and attacking, cast', !!ra && !!raph && raph.attacking && raph.tapped && b.zone === 'hand' && casts === 1, { opts: opts.map(o => o.obj.def.name), raph: raph && { a: raph.attacking, t: raph.tapped }, giant: b.zone, casts });
+  const nt = put(me, 'Ninja Teen'); me.move(b, 'graveyard'); for (let i = 0; i < 4; i++) put(me, 'Swamp');
+  nt.level = 3; me.dirty();
+  check('Ninja Teen at level 3: a creature card in the graveyard can be cast by sneak', me.ninjutsuOptions().some(o => o.obj.def.name === 'Hill Giant' && o.sneak) && !skipsOf(me, 'Ninja Teen').length, { opts: me.ninjutsuOptions().map(o => o.obj.def.name), skips: skipsOf(me, 'Ninja Teen') });
+}
+{
+  // Ojer Axonil: a red source's noncombat damage to an opponent is at least Ojer's power.
+  const { g, put } = pod([['Ojer Axonil, Deepest Might // Temple of Power', 'Shock'], []]);
+  const me = g[0], oj = put(me, me.you.library.find(o => /^Ojer Axonil/.test(o.def.name)).def.name);
+  const shock = me.you.library.find(o => o.def.name === 'Shock');
+  const l0 = g[1].you.life; me.damageOpp(me.opps[0], 2, { src: shock, damage: true });
+  check(`Ojer Axonil (power ${me.chars(oj).power}): Shock's 2 to an opponent becomes ${me.chars(oj).power}`, l0 - g[1].you.life === me.chars(oj).power && !skipsOf(me, oj.def.name).length, { dealt: l0 - g[1].you.life, skips: skipsOf(me, oj.def.name) });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

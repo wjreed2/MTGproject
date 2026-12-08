@@ -1448,6 +1448,30 @@ for (const c of require('./fixtures/playtest-cards.json').cards) if (!ALL.has(c.
   check("Urza's Saga (the person's): chapter II's Construct ability is offered and makes a Construct", !!offered && offered.length === 1 && g.bf.some(o => o.isToken && o.def.name === 'Construct'), { offered: offered && offered.map(x => x.label), bf: g.bf.map(o => o.def.name), refused: refusals(A) });
 }
 
+{
+  // Deep-Cavern Bat cast by the person: they see the opponent's hand and pick the card to exile until the Bat leaves.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['Deep-Cavern Bat'], 'Swamp'), [deckOf(['Hill Giant', 'Lightning Bolt'], 'Island')],
+    { 0: { battlefield: ['Swamp', 'Swamp'], hand: ['Deep-Cavern Bat'] }, 1: { hand: ['Hill Giant', 'Lightning Bolt', 'Island'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.db) return null; A.db = 1; return { type: 'cast', card: { name: 'Deep-Cavern Bat' } }; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'cards' && p.options.some(o => o.name === 'Lightning Bolt')) { asked = p; return { choose: [p.options.find(o => o.name === 'Lightning Bolt').key] }; } return null; } }, { maxTurns: 1 });
+  check('Deep-Cavern Bat (the person\'s): offered the opponent\'s nonland cards only; the Lightning Bolt they pick is exiled', !!asked && !asked.options.some(o => o.name === 'Island') && at(T, 1, 'Lightning Bolt') === 'exile' && at(T, 1, 'Hill Giant') === 'hand',
+    { asked: asked && asked.options.map(o => o.name), bolt: at(T, 1, 'Lightning Bolt'), refused: refusals(A) });
+}
+{
+  // Sneak at the person's seat: Raphael is offered after blockers; the unblocked Hill Giant goes back, he comes in attacking.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['Raphael, the Nightwatcher', 'Hill Giant'], 'Mountain'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain', 'Hill Giant'], hand: ['Raphael, the Nightwatcher'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.att) { A.att = true; return { type: 'attack' }; } return null; },
+      ask(p) {
+        if (p.kind === 'attackers') return { attacks: [{ card: p.attackers.find(a => a.name === 'Hill Giant').key, target: p.defenders.find(d => d.kind === 'player').key }] };
+        if (p.kind === 'ninjutsu') { asked = p; return { ninja: p.ninjas[0].key, returning: p.unblocked[0].key }; }
+        return null; } }, { maxTurns: 1 });
+  const raph = T.games[0].bf.find(o => o.def.name === 'Raphael, the Nightwatcher');
+  check('Sneak (the person\'s): asked as "Sneak"; the Hill Giant returns to hand and Raphael is on the battlefield', !!asked && /^Sneak:/.test(asked.text) && at(T, 0, 'Hill Giant') === 'hand' && !!raph, { text: asked && asked.text, giant: at(T, 0, 'Hill Giant'), raph: !!raph, life: T.games[1].you.life, refused: refusals(A) });
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

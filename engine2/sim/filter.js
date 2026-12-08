@@ -116,6 +116,8 @@ function interpretText(text) {
   { const mc = /\bwith mana cost ((?:\{[^}]+\})+)(?: or ((?:\{[^}]+\})+))?/.exec(rest);
     if (mc) { const ok = [mc[1], mc[2]].filter(Boolean).map(x => x.toUpperCase()); eat(/\bwith mana cost ((?:\{[^}]+\})+)(?: or ((?:\{[^}]+\})+))?/g, (g, o) => ok.includes(String((o.def.cost && o.def.cost.raw) || '').toUpperCase())); } }
   eat(/\bwith mana value less than [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv < g.chars(src).power);
+  // Alesha: "…with mana value less than or equal to Alesha's power"
+  eat(/\b(?:with )?mana value less than or equal to [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv <= g.chars(src).power);
   eat(/\bof (their|your|his or her|its controller'?s) choice\b/g, null);
   eat(/\bthe rest\b/g, null);
   eat(/\b(this creature and the creature it'?s paired with|both creatures)\b/g, (g, o, src) => !!src && (o === src || (o === src.pairedWith && !!src.pairedWith && src.pairedWith.zone === 'battlefield')));   // soulbond
@@ -663,6 +665,11 @@ function condition(g, cond, ctx) {
       if (tm) return false; }
     // A Class's "Level 2" section, filed as a condition: the Class is at that level or higher.
     { const lv = /^level (\d+)$/.exec(t); if (lv) { const o = ctx && (ctx.staticSrc || ctx.src); return !!o && (o.level || 1) >= +lv[1]; } }
+    // Blackbloom Rogue: "as long as an opponent has eight or more cards in their graveyard"
+    { const gm = /^(?:as long as|if) an opponent has (\w+) or more cards in (?:their|his or her) graveyard$/.exec(t); if (gm) { const n = num(gm[1]); return T ? g.livingOpps().some(p => p.game && p.game.you.graveyard.length >= n) : false; } }
+    // Grenzo: "Whenever a creature you control deals combat damage to a player" filed with its tail as the condition: the
+    // combat damage event is to a player (an opponent) here.
+    if (/^deals combat damage to a player$/.test(t) && ev.event === 'deal_combat_damage') return !!ev.opp;
     if (/^if an opponent discarded a card this turn$/.test(t)) return T ? T.discardedThisTurn(g, true) : false;
     if (/^if a player discarded a card this turn$/.test(t)) return T ? T.discardedThisTurn(g, false) : g.discardKey === g.turnKey;
     if (/^your first spell during each opponent'?s turn$/.test(t)) return (T ? T.active !== g : g.phase === 'opp') && ev.index === 1;
