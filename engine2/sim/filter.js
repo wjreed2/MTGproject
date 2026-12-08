@@ -711,6 +711,7 @@ function condition(g, cond, ctx) {
   if (mm) { const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
   const t = lc(cond.text).trim().replace(/[.,]$/, '');
   if (/^(you may|may )/.test(t) || t === 'may') return true;
+  if (/^if this spell'?s (freerunning|harmonize|impending) cost was paid$/.test(t)) return !!(src && src.castMode === /^if this spell'?s (\w+)/.exec(t)[1]);   // K7b (Game#cast: obj.castMode)
   if (/^(?:then )?if (?:this spell|it|this creature|[a-z][a-z' ,-]*?) (?:was|is) bargained$/.test(t) || /^if it'?s bargained$/.test(t)) return !!(src && src.bargained);   // 702.166b
   // Threshold and its kin: "as long as there are seven or more cards in your graveyard" (Werebear), "… four or more
   // permanent cards" / "… three or more Lesson cards" / "… four or more historic cards", "… no cards in your graveyard",

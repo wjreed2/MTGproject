@@ -1305,7 +1305,10 @@ const OPS = {
     if (n > MAX_TOKENS_PER_EFFECT) { n = MAX_TOKENS_PER_EFFECT; g.skip(cardName(ctx), 'token count capped at ' + MAX_TOKENS_PER_EFFECT); }
     // "Create a token that's a copy of this creature": the real card, abilities and all.
     const selfCopy = ctx.src && !ctx.src.def.isToken && /(?:token that'?s a copy|tokens that are copies) of (this creature|this permanent|it\b)/i.test((e.text || '') + ' ' + (ctx.parentText || ''));
-    let def = selfCopy ? copyFace(ctx.src.frontDef || ctx.src.def) : tokenDef(e.token);
+    // "a … colorless land token named Everywhere that is every basic land type" (Overlord of the Hauntwoods): a land with all
+    // five basic land types (so their mana abilities, 305.6), colourless.
+    const everyBasic = /\bland token named ([a-z' -]+?) that is every basic land type\b/i.exec(e.text || '');
+    let def = selfCopy ? copyFace(ctx.src.frontDef || ctx.src.def) : everyBasic ? tokenDef({ name: everyBasic[1].replace(/\b\w/g, c => c.toUpperCase()), types: 'Land — Plains Island Swamp Mountain Forest', colors: [] }) : tokenDef(e.token);
     if (xHand) def = Object.assign(Object.create(def), { basePower: g.you.hand.length, baseToughness: g.you.hand.length, hasPT: true });
     if (xMany) def = Object.assign(Object.create(def), { basePower: ctx.x, baseToughness: ctx.x, hasPT: true });
     if (xTok) { const X = Math.max(0, (ctx.x != null && ctx.x !== 0 ? ctx.x : (ctx.src && ctx.src.xPaid)) || 0); def = Object.assign(Object.create(def), { basePower: X, baseToughness: X, hasPT: true }); }

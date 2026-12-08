@@ -19,7 +19,7 @@ const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'livin
   'morph', 'megamorph', 'disguise', 'manifest', 'cloak', 'manifest dread', 'bestow', 'disturb', 'prototype', 'exalted',
   'buyback', 'replicate', 'entwine', 'fuse', 'awaken', 'splice', 'cipher', 'casualty',
   'split second', 'battle cry', 'mentor', 'training', 'bloodthirst', 'afflict', 'enlist', 'umbra armor', 'totem armor', 'read ahead',
-  'plot', 'monstrosity', 'riot', 'ravenous', 'bargain',
+  'plot', 'monstrosity', 'riot', 'ravenous', 'bargain', 'harmonize', 'freerunning', 'impending',   // K7b: Game#castable
   'flanking', 'bushido', 'rampage']);   // EV2: Game#dispatchBlocks   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
 // Keywords that need nothing of their own here (KM1 audit): the evasion / protection keywords are read where they apply
 // (Table#canBlock, targeting, damage), keyword actions are ops of the card data's effects (scry, amass, populate …),
@@ -56,9 +56,6 @@ const KEYWORDS_MOOT = new Set([
 const KEYWORDS_UNREAD = new Map([
   ['banding', 'bands when attacking, and the controller of a creature in a band assigns combat damage (702.22)'],
   ['compleated', 'enters with two fewer loyalty counters for each Phyrexian symbol paid with life (702.150)'],
-  ['freerunning', 'the freerunning alternative cost (702.173): never offered'],
-  ['impending', 'the impending alternative cost (702.176): never offered'],
-  ['harmonize', 'cast from the graveyard for its harmonize cost (702.180): never offered'],
 ]);
 // Keyword abilities the kernel runs only from the card data's own spelled-out ability (an ability of this kind whose
 // text starts with the keyword, "Fabricate 2 (When this creature enters, …)"). A card whose data only names the keyword
@@ -305,8 +302,41 @@ function ravenousOptions(def) {
   const own = r => /^ravenous\b/i.test(String(r.a.text || '').trim()) || /^(?:when this creature enters, )?if x is 5 or more, draw a card\.?$/i.test(String(r.a.text || '').trim());
   def.triggers = def.triggers.filter(r => !own(r)); def.statics = def.statics.filter(r => !own(r)); def.replacements = def.replacements.filter(r => !own(r));
 }
+/**
+ * Harmonize (702.180), freerunning (702.173), impending (702.176), K7b: alternative costs read from the keyword's
+ * parameter, else the printed line. `def.harmonize` / `def.freerunning` = the mana cost ('{4}{R}'); `def.impending` =
+ * { n, cost }. Game#castable modes 'harmonize' (from the graveyard, tapping up to one creature: Game#harmonizeCands),
+ * 'freerunning' (Game#freerunOk), 'impending' (Game#_resolveSpell: time counters; Game#isCreature; IMPENDING trigger
+ * below). The data's own records for these lines are taken out. A cost not read: def.optUnread (Game#audit flags it).
+ */
+function altKeywordOptions(def) {
+  def.harmonize = def.freerunning = def.impending = null;
+  const own = String(def.faceText || def.text || '');
+  const mana = s => (s && /^(?:\{[^}]+\})+$/.test(String(s).trim()) ? String(s).trim().toUpperCase() : null);
+  const drop = re => {
+    def.alternative = (def.alternative || []).filter(a => !re.test(String(a.text || a.name || '').trim()) && !re.test(String(a.name || '')));
+    for (const z of ['triggers', 'statics', 'replacements', 'additional']) def[z] = (def[z] || []).filter(r => r.keyword || !re.test(String(r.a ? r.a.text || '' : r.text || '').trim()));
+  };
+  for (const k of ['harmonize', 'freerunning']) {
+    if (!def.keywords.has(k)) continue;
+    const m = new RegExp('(?:^|\\n)' + k + '\\s*((?:\\{[^}]+\\})+)', 'i').exec(own);
+    def[k] = mana(def.keywords.get(k)) || (m ? m[1].toUpperCase() : null);
+    if (!def[k]) def.optUnread = (def.optUnread || []).concat(k + ' cost not read: ' + (def.keywords.get(k) || '(none)'));
+    drop(new RegExp('^' + k + '\\b|\\bits ' + k + ' cost if\\b', 'i'));
+  }
+  if (def.keywords.has('impending')) {
+    const re = /^\s*(\d+)\s*[—–-]\s*((?:\{[^}]+\})+)\s*$/;
+    let src = String(def.keywords.get('impending') || '');
+    if (!re.test(src)) src = (/(?:^|\n)impending\s*([^\n(]+)/i.exec(own) || [])[1] || src;
+    const m = re.exec(src.trim());
+    def.impending = m ? { n: +m[1], cost: m[2].toUpperCase() } : null;
+    if (!def.impending) def.optUnread = (def.optUnread || []).concat('impending cost not read: ' + (src || '(none)'));
+    drop(/^impending\b/i);
+  }
+}
 function castOptions(def, entry) {
   def.opt = {};
+  altKeywordOptions(def);
   for (const kw of ['buyback', 'replicate', 'entwine']) {
     if (!def.keywords.has(kw) && !(def.additional || []).some(x => new RegExp('^' + kw + '\\b', 'i').test(String(x.text || '').trim()))) continue;
     const t = kwCostText(def, kw);
@@ -696,6 +726,17 @@ function keywordTriggers(def) {
       const s = ctx.src; if (s.zone !== 'battlefield') return;
       g.addCounter(s, 'time', -1);
       if (!((s.counters || {}).time > 0)) { g.note(`    ${s.def.name} vanishes`); g.sacrifice(s); }
+    });
+  }
+  // Impending (702.176a): "At the beginning of your end step, if this permanent's impending cost was paid and it has a time
+  // counter on it, remove a time counter from it" (an intervening if: checked as it triggers and as it resolves).
+  if (kw.has('impending')) {
+    const has = (g, ctx) => ctx.src.zone === 'battlefield' && !!ctx.src.impending && ((ctx.src.counters || {}).time || 0) > 0;
+    add('end_step', null, 'Impending', has, (g, ctx) => {
+      if (!has(g, ctx)) return;
+      const s = ctx.src; g.addCounter(s, 'time', -1); g.dirty();
+      const left = (s.counters || {}).time || 0;
+      g.note(`    ${s.def.name}: a time counter comes off (${left} left)${left ? '' : '; it is a creature now'}`);
     });
   }
   if (kw.has('cumulative upkeep')) {

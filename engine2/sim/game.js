@@ -29,7 +29,7 @@ const MAX_MANA_PER_SOURCE = 60, MAX_COUNTERS = 1e9;
 const PERMANENT_TYPE_SET = new Set(['artifact', 'creature', 'enchantment', 'planeswalker', 'battle']);
 const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'overload', 'mutate', 'foretell', 'bestow', 'awaken']);
 // Ways to cast a card that a commander may use from the command zone (the commander tax is owed on each).
-const COMMAND_MODES = new Set(['command', 'mutate', 'bestow', 'prototype']);
+const COMMAND_MODES = new Set(['command', 'mutate', 'bestow', 'prototype', 'freerunning', 'impending']);
 // Overload: every "target" becomes "each".
 const overloaded = effs => (effs || []).map(e => e.target && e.target.object && e.target.n_targets ? Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: null, up_to: false, object: Object.assign({}, e.target.object, { all: true }) }) }) : e);
 const MAX_PERMANENTS = 300, MAX_TRIGGERING_COPIES = 64, MAX_TRIGGERS_PER_FLUSH = 20000;
@@ -362,6 +362,7 @@ class Game {
     if (obj.animated && obj.zone === 'battlefield' && this.landAnimated(obj)) return true;
     if (!d.isCreature) { const yc = F.yourTurnCreature(d); return !!yc && obj.zone === 'battlefield' && F.condition(this, yc.cond, { src: obj }) === true; }   // Kaito
     if (obj.notCreature && obj.zone === 'battlefield') return false;                   // the Enduring cycle, back as an enchantment
+    if (obj.impending && obj.zone === 'battlefield' && ((obj.counters || {}).time || 0) > 0) return false;   // impending (702.176a)
     if (obj.attachedTo && d.keywords.has('reconfigure')) return false;                 // "While attached, this isn't a creature."
     if (d.notCreatureWhile && obj.zone === 'battlefield') return F.condition(this, d.notCreatureWhile, { src: obj }) === false;
     return true;
@@ -621,6 +622,9 @@ class Game {
       return r;
     }
     if (from === to && to !== 'library') return true;
+    // Harmonize / flashback paid (Game#cast): exiled instead of going anywhere else as it leaves the stack (702.180a, 702.34a).
+    if (from === 'stack' && obj.stackExile) { obj.stackExile = false; if (to !== 'exile' && !obj.castCopy) { this.note(`    ${obj.def.name} is exiled instead (it was cast for its ${obj.castMode === 'harmonize' ? 'harmonize' : 'flashback'} cost)`); to = 'exile'; } }
+    if (from === 'battlefield') obj.impending = false;                        // impending: only "this permanent's" cost was paid
     // A copy of a card cast as a spell (cipher, 707.12) ceases to exist once it leaves the stack (a permanent's copy: a token).
     if (obj.castCopy && from === 'stack' && to !== 'battlefield') { this._remove(obj); obj.zone = 'gone'; return false; }
     if (obj.castCopy && from === 'stack' && to === 'battlefield') obj.isToken = true;
@@ -2429,6 +2433,8 @@ class Game {
     let base = d.cost;
     if (mode === 'flashback' || mode === 'escape' || ALT_MODES.has(mode)) { const alt = d.alternative.find(a => a.name === mode); base = !alt && mode === 'flashback' && this.hasFlashback(obj) ? d.cost : parseCost(alt && alt.cost); }   // granted flashback: its mana cost
     if (mode === 'free') base = parseCost('');
+    if (mode === 'harmonize' || mode === 'freerunning') base = parseCost(d[mode] || '');      // K7b: paid rather than its mana cost
+    if (mode === 'impending') base = parseCost((d.impending && d.impending.cost) || '');
     if (mode === 'prowl') base = parseCost(this.prowlCost(obj));
     // Aluren: any player may cast creature spells with mana value 3 or less without paying their mana costs (commander tax is still owed).
     if ((mode === 'hand' || mode === 'command' || mode == null) && d.isCreature && d.mv <= 3 && this.table && this.table.locked(this, 'aluren')) base = parseCost('');
@@ -2575,6 +2581,11 @@ class Game {
     if (mode === 'flashback' && !this.hasFlashback(obj)) return null;                               // its own flashback, or one granted this turn
     if (mode === 'foretell' && !(obj.zone === 'exile' && obj.foretold && obj.foretold !== this.turnKey)) return null;   // cast on a later turn
     if (mode === 'prowl' && !this.prowlCost(obj)) return null;
+    // Harmonize (702.180a): from its owner's graveyard. Freerunning (702.173a): once a player was dealt combat damage this
+    // turn by an Assassin or a commander of ours. Impending (702.176a): any time it could be cast. (K7b)
+    if (mode === 'harmonize' && !(d.harmonize && obj.zone === 'graveyard' && this.you.graveyard.includes(obj))) return null;
+    if (mode === 'freerunning' && !(d.freerunning && this.freerunOk() && (obj.zone === 'hand' || obj.zone === 'command'))) return null;
+    if (mode === 'impending' && !(d.impending && (obj.zone === 'hand' || obj.zone === 'command'))) return null;
     if (mode === 'spectacle' && !(this.oppLossTurn > 0)) return null;
     if (mode === 'mutate' && !this.mutateHost(obj)) return null;                                  // mutate: onto a non-Human creature you own
     // Escape: from the graveyard, for the escape cost and exiling N other cards from the graveyard.
@@ -2676,9 +2687,20 @@ class Game {
       if (!spree || !spree.picks.length) return null;
       cost.generic += spree.cost.generic; cost.pips.push(...spree.cost.pips);
     }
+    // Harmonize (702.180a-b): up to one untapped creature of ours is chosen now and tapped as the cost is paid; the total
+    // cost (X included) is reduced by generic mana equal to its power (taken off below). The AI: pilot.chooseHarmonize;
+    // the person: castIntent. The creature is kept out of the mana plan.
+    let harmonizeTap = null, harmonizePow = 0;
+    if (mode === 'harmonize') {
+      const cands = this.harmonizeCands(obj);
+      // (a pilot with no rule of its own, the person's: the greatest power, so the action is offered when it can be paid
+      // that way; the person picks the creature, or none, in the live driver's castIntent)
+      const pick = this.pilot.chooseHarmonize ? this.pilot.chooseHarmonize(this, obj, cands, cost) : cands.slice().sort((p, q) => this.chars(q).power - this.chars(p).power)[0];
+      if (pick && cands.includes(pick)) { harmonizeTap = pick; harmonizePow = Math.max(0, this.chars(pick).power); this._reserve = new Set([...(this._reserve || []), pick]); }
+    }
     let x = 0;
     if (cost.x) {
-      const spare = this.available(obj) - cost.generic - cost.pips.length;
+      const spare = this.available(obj) - cost.generic - cost.pips.length + harmonizePow;
       x = Math.floor(spare / cost.x);
       // (X may be 0 by the rules; the AI never casts an X spell for nothing. The person's seat sets xMin 0: human.js.)
       if (x < (this.xMin != null ? this.xMin : 1)) return null;
@@ -2728,6 +2750,10 @@ class Game {
         if (spare >= kc.generic + kc.pips.length) { cost.generic += kc.generic; cost.pips.push(...kc.pips); kicks = 1; kickCost = kc; }
       }
     }
+    // Harmonize (702.180a-b): up to one untapped creature of ours is chosen now and tapped as the cost is paid; the total
+    // cost is reduced by generic mana equal to its power. The AI: pilot.chooseHarmonize; the person: castIntent.
+    let harmonizeCut = 0;
+    if (harmonizeTap) { harmonizeCut = Math.min(cost.generic, harmonizePow); cost.generic -= harmonizeCut; }
     // Delve: exile cards from the graveyard for generic. Convoke: tap creatures that are not going to attack.
     let delve = 0, convoke = [];
     if (mode === 'retrace' && !this.you.hand.some(o => o.def.isLand)) return null;                 // retrace: discard a land card as well
@@ -2757,8 +2783,12 @@ class Game {
       const plan2 = this.planPay(cost2, obj);
       if (plan2) lifeOr = { ac: orMana.ac, cost: cost2, plan: plan2 };
     }
-    return { cost, plan, x, mode, delve, convoke, kicks, kickX, spree, buyback: !!buyback, entwine: !!entwine, replicate, squad, strive, lifeOr, splice, casualty, bargain, bargainPick };
+    return { cost, plan, x, mode, delve, convoke, kicks, kickX, spree, buyback: !!buyback, entwine: !!entwine, replicate, squad, strive, lifeOr, splice, casualty, bargain, bargainPick, harmonizeTap, harmonizeCut };
   }
+  /** Freerunning (702.173a): was a player dealt combat damage this turn by an Assassin creature or a commander under our control? */
+  freerunOk() { return this.freerunKey === this.turnKey; }
+  /** Harmonize (702.180a): the untapped creatures we control that could be tapped for it (summoning sickness does not matter). */
+  harmonizeCands(obj) { return this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.tapped && this.isCreature(o)); }
   /** Can the parts of an optional cost other than mana be paid `times` times for `obj`? (Life: 119.4, a total at least the payment.) */
   optPartsOk(spec, obj, times) {
     const k = times || 1;
@@ -2967,6 +2997,13 @@ class Game {
     if (info.mode === 'mutate') { obj.mutateOnto = this.mutateHost(obj); if (obj.mutateOnto) this.note(`    mutating onto ${obj.mutateOnto.def.name}`); }
     this.pay(info.plan);
     if (info.cost.life) this.loseLife(info.cost.life);
+    // Harmonize (702.180b): the creature chosen is tapped as the total cost is paid. Harmonize and flashback (702.34a): if
+    // that cost was paid, the card is exiled instead of going anywhere else any time it would leave the stack (Game#move).
+    obj.stackExile = info.mode === 'harmonize' || info.mode === 'flashback';
+    if (info.mode === 'harmonize' && info.harmonizeTap) {
+      const t = info.harmonizeTap;
+      if (t.zone === 'battlefield' && this.bf.includes(t) && !t.tapped) { t.tapped = true; this.dirty(); this.note(`    ${obj.def.name} (harmonize): taps ${t.def.name}, {${info.harmonizeCut || 0}} less`); this.tappedNow([t]); }
+    }
     // Optional costs (K2): the parts other than mana, paid with the rest of the cost (601.2h).
     obj.buyback = !!info.buyback; obj.entwined = !!info.entwine; obj.replicated = info.replicate || 0;
     // Bargain: the permanent chosen with the cost (castable / the person's castIntent), else the pilot's pick now.
@@ -3148,7 +3185,12 @@ class Game {
     if (d.isPermanent) {
       // An Aura spell enters attached to its target (303.4a): our own creature or land here (an opponent's: below).
       const into = d.isAura && !enchantsPlayer(d) && ctx && ctx.auraPick && ctx.auraPick.host && ctx.auraPick.host.zone === 'battlefield' && (ctx.auraPick.host.home || this) === this ? ctx.auraPick.host : null;
-      this.move(obj, 'battlefield', { x: info.x, attachTo: into });
+      // Impending (702.176a): its impending cost was paid, so it enters with N time counters (and is not a creature while
+      // it has one: Game#isCreature; the end step trigger: cards.js keywordTriggers).
+      const imp = info.mode === 'impending' && d.impending;
+      obj.impending = !!imp;
+      if (imp) this.note(`    ${d.name} enters with ${imp.n} time counter${imp.n === 1 ? '' : 's'} (impending): not a creature until the last is removed`);
+      this.move(obj, 'battlefield', { x: info.x, attachTo: into, withCounters: imp ? { time: imp.n } : undefined });
       obj.wasCast = true;
       // Evoke: sacrificed as it enters. Dash: haste, back to hand at end of turn. Blitz: haste, sacrificed at end of turn, a card when it dies.
       if (info.mode === 'evoke') this.sacrifice(obj);
@@ -4367,6 +4409,8 @@ class Game {
           if (!(n > 0)) continue;
           if (toxic && !opp.dead) { opp.poison += parseInt(toxic, 10) || 1; this.checkOpp(opp); }
           hits.push([o, n, opp]);
+          // Freerunning (702.173a): a player was dealt combat damage this turn by an Assassin creature or a commander we control.
+          if (F.hasSub(this, o, 'assassin') || o.isCommander || (o.stolen && o.stolen.card && o.stolen.card.isCommander)) this.freerunKey = this.turnKey;
         }
       } });
       if (this.table) { this.table.step = 'damage'; this.table.settle(); }
@@ -4502,6 +4546,12 @@ function striveCost(d) {
 // K7: cards without a plot cost whose "it becomes plotted" is modelled (effects.js plotted()).
 const PLOT_READ = new Set([]);
 const K2_WRONG = {
+  // K7b (harmonize cards): sentences other than harmonize that the kernel does not play right
+  'Winternight Stories': '"Then discard two cards unless you discard a creature card": the choice is made as the spell is cast (a mode), before the three cards are drawn; it is the player\'s choice on resolution, after drawing',
+  'Viewpoint Synchronization': '"Search your library for up to three basic land cards … Put two of them onto the battlefield tapped and the other into your hand": six lands are found (three to hand, then two to the battlefield, then one more to hand)',
+  'Petty Larceny': '"You may play those cards for as long as they remain exiled, and mana of any type can be spent to cast them": the two cards exiled from the opponent\'s library are never offered to its caster',
+  'Overpowering Attack': '"If it\'s your main phase, there is an additional combat phase after this phase, followed by an additional main phase": none is given in the second main phase (only before combat)',
+  'Glacial Dragonhunt': '"When you discard a nonland card this way, … deals 3 damage to target creature": a reflexive trigger, its target chosen after the discard; here the target is chosen as the spell is cast',
   // K7 (bargain cards): sentences other than bargain that the kernel does not play right
   'Farsight Ritual': '"Look at the top four (bargained: eight) cards … Put two of them into your hand": the top two are drawn, with no choice among those looked at, so bargaining changes nothing',
   'Back for Seconds': '"If this spell was bargained, you may put one of those cards with mana value 4 or less onto the battlefield instead": the other returned card does not reach the hand (bargained, Hill Giant and Serra Angel targeted: only the Giant came back)',
