@@ -1584,6 +1584,18 @@ for (const c of require('./fixtures/playtest-cards.json').cards) if (!ALL.has(c.
     { asked: asked && asked.text, giant: c('Hill Giant'), ancient: c('Forgotten Ancient'), refused: refusals(A) });
 }
 
+{
+  // Unstable Glyphbridge cast by the person: they choose which creature of power 2 or less survives for each player.
+  const asked = [];
+  const GB = 'Unstable Glyphbridge // Sandswirl Wanderglyph';
+  const { T, A } = scenario(deckOf([GB, 'Grizzly Bears', 'Llanowar Elves'], 'Plains'), [deckOf(['Grizzly Bears', 'Hill Giant'], 'Island')],
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Plains', 'Plains', 'Grizzly Bears', 'Llanowar Elves'], hand: [GB] }, 1: { battlefield: ['Grizzly Bears', 'Hill Giant'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.gb) return null; A.gb = 1; return { type: 'cast', card: { name: GB } }; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'keep') { asked.push(p); const o = p.options.find(o => o.name === 'Llanowar Elves') || p.options[0]; return { choose: [o.key] }; } return null; } }, { maxTurns: 1 });
+  check('Unstable Glyphbridge (the person\'s): asked once per player; their pick, the Llanowar Elves, survives and their Grizzly Bears die; the Hill Giant dies too', asked.length === 2 && at(T, 0, 'Llanowar Elves') === 'battlefield' && at(T, 0, 'Grizzly Bears') === 'graveyard' && at(T, 1, 'Hill Giant') === 'graveyard' && at(T, 1, 'Grizzly Bears') === 'battlefield',
+    { asked: asked.map(p => p.options.map(o => o.name)), elves: at(T, 0, 'Llanowar Elves'), bears: at(T, 0, 'Grizzly Bears'), giant: at(T, 1, 'Hill Giant'), refused: refusals(A) });
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

@@ -2181,6 +2181,13 @@ class Game {
       if (cands.length < n) return null;
       tapOther = cands.slice(0, n); tapCands = { n, cands };
     }
+    else if (c.other && /^exile this artifact, exile another artifact you control or an artifact card from your graveyard$/i.test(String(c.other).trim())) {
+      // Craft with artifact: this and one other artifact (a card from the graveyard first, else the least of yours in play).
+      const gy = this.you.graveyard.filter(o => o.def.types.has('artifact')).sort((a, b) => a.def.mv - b.def.mv)[0];
+      const bf = this.bf.filter(o => o !== obj && o.def.types.has('artifact') && !o.isToken).sort((a, b) => a.def.mv - b.def.mv)[0] || this.bf.find(o => o !== obj && o.def.types.has('artifact'));
+      if (!gy && !bf) return null;
+      extra = gy ? { exileSelf: true, exileCard: gy, craft: true } : { exileSelf: true, exileMat: bf, craft: true };
+    }
     else if (c.other && /^(exhaust|waterbend)$/i.test(String(c.other).trim())) { if (/exhaust/i.test(c.other) && obj.exhausted && obj.exhausted[rec.idx]) return null; }
     else if (c.other && /^activate only if this creature attacked this turn\.?$/i.test(String(c.other).trim())) { if (obj.attackedKey !== this.turnKey) return null; }   // boast
     else if (/^boast\b|\(activate only if this creature attacked this turn/i.test(a.text || '') && obj.attackedKey !== this.turnKey) return null;   // boast, the condition only in the reminder text
@@ -2304,6 +2311,7 @@ class Game {
     if (ex && ex.counterSelf) this.addCounter(obj, '-1/-1', 1);
     if (ex && ex.exileCard && (ex.exileCard.zone === 'graveyard' || ex.exileCard.zone === 'hand')) { this.note(`    exile ${ex.exileCard.def.name}`); this.move(ex.exileCard, 'exile'); }
     if (ex && ex.life) this.loseLife(ex.life);
+    if (ex && ex.exileMat && ex.exileMat.zone === 'battlefield') { this.note(`    exile ${ex.exileMat.def.name}`); this.move(ex.exileMat, 'exile'); }
     if (ex && ex.exileSelf) { this.move(obj, 'exile'); }
     if (WATERBEND.test(a.text || '')) this.bend('water');
     let sacd = null;

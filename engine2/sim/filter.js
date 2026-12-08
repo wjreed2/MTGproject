@@ -32,7 +32,9 @@ function interpretText(text) {
   // Radagast, Volo: "that doesn't share a creature type with a creature you control [or a creature card in your graveyard]".
   eat(/\b(?:that )?doesn'?t share a creature type with a creature you control(?: or a creature card in your graveyard)?\b/g, (g, o) => !sharesType(g, o, /graveyard/.test(key)));
   eat(/\bwith the same name as that creature\b/g, (g, o, src) => !!src && o.def.name === src.def.name);   // Mirror Box: src is the creature pumped
-  eat(/\b(?:from )?among the cards milled this way\b/g, null);              // the candidates are the milled cards (effects: ctx.milled)
+  eat(/\b(?:from )?among the cards milled this way\b/g, null);
+  eat(/\bput into a graveyard this way\b/g, null);                       // the cards the destroy just before sent there (effects fromGraveyard: ctx.wentToGy)
+  eat(/\b(?:any number of )?(?:target )?creature cards with total mana value x or less\b/g, (g, o) => !!o.def.isCreature);   // the total: effects fromGraveyard              // the candidates are the milled cards (effects: ctx.milled)
   eat(/\bartifact creature card or vehicle card\b/g, (g, o) => (o.def.types.has('artifact') && o.def.isCreature) || o.def.subLc.includes('vehicle'));
   eat(/\b(milled|revealed) this way\b/g);
   // Face-down permanents (morph, manifest, cloak): "that was turned face up this turn" (Kaust), "face-down", "face-up".
@@ -109,6 +111,7 @@ function interpretText(text) {
   while ((m = kw.exec(kwKey))) { const k = m[1]; preds.push((g, o) => g.hadKw(o, k)); }
   rest = rest.replace(kw, ' ');
   // "with mana value X or less" / "with mana value X": X of the spell or ability resolving (or the kicker X its source was cast with).
+  eat(/\b(?:with )?(power|toughness) x or less\b(?!,? where)/g, (g, o, src) => { const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : src && src.paidX != null ? src.paidX : null); if (x == null) return false; const w = /toughness x or less/.test(key) ? 'toughness' : 'power'; return (g.chars ? g.chars(o)[w] : o.def[w]) <= x; });   // Zero Point Ballad
   eat(/\b(?:each )?with mana value x( or less)?\b|\bmana value x( or less)?\b/g, (g, o, src) => { const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : null); if (x == null) return false; return /or less/.test(key) ? o.def.mv <= x : o.def.mv === x; });
   { // "with power or toughness 4 or greater", "with power 2 or less"
     const m = /\bwith (power or toughness|power|toughness) (\d+) or (greater|less)\b/.exec(rest);
@@ -687,6 +690,8 @@ function condition(g, cond, ctx) {
     // Path of Ancestry: its own mana paid for a creature spell sharing a type with the commander.
     if (/^when that mana is spent to cast a creature spell that shares a creature type with your commander$/.test(t))
       return !!(eo && src && (eo.paidWith || []).includes(src) && eo.def.isCreature && g.commander && g.commander.def.subLc.some(s => eo.def.subLc.includes(s)));
+    // Lapis Orb of Dragonkind: "When you spend this mana to cast a Dragon creature spell" — its own mana paid for the spell (the subject filter says which).
+    if (/^when you spend this mana to cast an? [a-z ]+ spell$/.test(t)) return !!(eo && src && (eo.paidWith || []).includes(src));
     if (/^if mana from a treasure was spent to cast (it|that spell|this spell)$/.test(t)) { const o = eo || src; return !!(o && (o.paidWith || []).some(p => p.def.subLc.includes('treasure'))); }
     // Connive: "If you discarded a nonland card, put a +1/+1 counter on this creature" — the card the discard just before took.
     { const dm = /^if you discarded an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card(?: this way)?$/.exec(t); if (dm && ctx && ctx.discarded) return ctx.discarded.some(o => !dm[2] || (dm[1] ? !o.def.types.has(dm[2]) : o.def.types.has(dm[2]))); }

@@ -882,5 +882,61 @@ console.log('House pool — Vows, Decimate, doubled life, attacking Elves, Fish 
   check("Fisher's Talent level 2: the Fish is a 3/3 Shark", tk.length === 1 && tk[0] === 'Shark 3' && !skipsOf(me, "Fisher's Talent").length, { tk, skips: skipsOf(me, "Fisher's Talent") });
 }
 
+console.log('After the Helga merge — Zero Point Ballad, Ancient Brass Dragon, Glyphbridge and craft, Lapis Orb, Hydroelectric Specimen');
+{
+  // Zero Point Ballad with X = 6: everything with toughness 6 or less dies; one of those cards (an opponent's here) comes back as yours.
+  const { g, put } = pod([['Zero Point Ballad', 'Grizzly Bears'], ['Hill Giant']]);
+  const me = g[0]; put(me, 'Grizzly Bears'); const hg = put(g[1], 'Hill Giant');
+  require('../engine2/sim/effects').run(me, me.you.library.concat(me.you.hand).find(o => o.def.name === 'Zero Point Ballad').def.statics[0].a.effects, { src: me.you.library.find(o => o.def.name === 'Zero Point Ballad'), x: 6, spell: true });
+  const mine = me.bf.filter(o => me.isCreature(o)).map(o => o.def.name);
+  check('Zero Point Ballad (X = 6): both die, and one creature card put into a graveyard this way returns under its caster\'s control', mine.length === 1 && !g[1].bf.some(o => o.def.name === 'Hill Giant' && o.zone === 'battlefield') && !skipsOf(me, 'Zero Point Ballad').length, { mine, skips: skipsOf(me, 'Zero Point Ballad') });
+}
+{
+  // Ancient Brass Dragon: the d20 result caps the total mana value of creature cards returned from any graveyard.
+  const { g, put } = pod([['Ancient Brass Dragon', 'Grizzly Bears'], ['Hill Giant', 'Shivan Dragon']]);
+  const me = g[0], ad = put(me, 'Ancient Brass Dragon');
+  put(me, 'Grizzly Bears', 'graveyard'); put(g[1], 'Hill Giant', 'graveyard'); put(g[1], 'Shivan Dragon', 'graveyard');
+  const bf0 = me.bf.length; fire(me, ad, 0, { event: 'deal_combat_damage', amount: 7 });
+  const roll = (me.log || []).map(l => l.text || String(l)).reverse().find(l => /rolled \d+ \(d20\)/.test(l)); const x = roll ? +/rolled (\d+)/.exec(roll)[1] : null;
+  const back = me.bf.slice(bf0).filter(o => me.isCreature(o));
+  const mv = back.reduce((n, o) => n + o.def.mv, 0);
+  check('Ancient Brass Dragon: creature cards from any graveyard come back, total mana value at most the roll', x != null && mv <= x && (x < 2 || back.length > 0) && !skipsOf(me, 'Ancient Brass Dragon').length, { x, back: back.map(o => o.def.name), skips: skipsOf(me, 'Ancient Brass Dragon') });
+}
+{
+  // Unstable Glyphbridge: one creature of power 2 or less per player survives; the rest are destroyed. Craft turns it over.
+  const { t, g, put } = pod([['Unstable Glyphbridge // Sandswirl Wanderglyph', 'Grizzly Bears', 'Hill Giant', 'Ornithopter'], ['Llanowar Elves', 'Serra Angel']]);
+  const me = g[0], nm = me.you.library.find(o => /^Unstable Glyphbridge/.test(o.def.name)).def.name;
+  const gb_ = put(me, 'Grizzly Bears'), hg = put(me, 'Hill Giant'), el = put(g[1], 'Llanowar Elves'), sa = put(g[1], 'Serra Angel');
+  const ub = me.you.library.find(o => o.def.name === nm);
+  require('../engine2/sim/effects').run(me, ub.def.triggers[0].a.effects, { src: ub, trigger: true });
+  check('Unstable Glyphbridge: the Bears and the Elves (power 2 or less, one each) live; the Hill Giant and Serra Angel die', gb_.zone === 'battlefield' && el.zone === 'battlefield' && hg.zone !== 'battlefield' && sa.zone !== 'battlefield' && !skipsOf(me, nm).length, { bears: gb_.zone, elves: el.zone, giant: hg.zone, angel: sa.zone, skips: skipsOf(me, nm) });
+  for (let i = 0; i < 5; i++) put(me, 'Plains'); put(me, 'Ornithopter');
+  const u = put(me, nm); const rec = u.def.activated.find(r => /craft/i.test(r.a.text || ''));
+  const info = me.activatable(u, rec); if (info) { me.activate(u, rec, info); me.flush(); }
+  check('…craft with artifact: it and the Ornithopter are exiled, and it returns as Sandswirl Wanderglyph', !!info && u.zone === 'battlefield' && /Wanderglyph/.test(u.def.name) && me.you.exile.some(o => o.def.name === 'Ornithopter'), { info: !!info, zone: u.zone, name: u.def.name });
+}
+{
+  // Lapis Orb of Dragonkind: scry 2 only when its own mana paid for a Dragon.
+  const { g, put } = pod([['Lapis Orb of Dragonkind', 'Shivan Dragon', 'Grizzly Bears', 'Hill Giant', 'Ornithopter'], []]);
+  const me = g[0], lo = put(me, 'Lapis Orb of Dragonkind'); let looked = 0; const kt = me.pilot.keepOnTop.bind(me.pilot); me.pilot.keepOnTop = (h, o) => { looked++; return kt(h, o); }; for (let i = 0; i < 5; i++) put(me, 'Mountain');
+  const sd = put(me, 'Shivan Dragon', 'hand'); const info = me.castable(sd, 'hand'); me.cast(sd, info); me.flush();
+  const paidByOrb = (sd.paidWith || []).includes(lo), scried = looked === 2;
+  check('Lapis Orb: its mana pays for the Shivan Dragon and it scries 2', paidByOrb && scried && !skipsOf(me, 'Lapis Orb of Dragonkind').length, { paidByOrb, scried, skips: skipsOf(me, 'Lapis Orb of Dragonkind') });
+}
+{
+  // Hydroelectric Specimen: the opponent's Shock at our Hill Giant now targets the Specimen.
+  const { t, g, put } = pod([['Hydroelectric Specimen // Hydroelectric Laboratory', 'Hill Giant'], ['Shock']]);
+  const me = g[0], opp = g[1], hg = put(me, 'Hill Giant'); put(opp, 'Mountain'); t.active = opp;
+  opp.pilot.chooseAnyTarget = () => ({ obj: hg });
+  const nm = me.you.library.find(o => /^Hydroelectric Specimen/.test(o.def.name)).def.name;
+  me.pilot.respond = (h, v) => null;
+  const sh = put(opp, 'Shock', 'hand'); opp.pilot.respond = () => null;
+  // cast Shock, then (with it on the stack) the Specimen enters
+  const T = t; const origPush = T.push.bind(T); let spec = null;
+  T.push = it => { origPush(it); if (it.obj === sh && !spec) spec = put(me, nm); };
+  opp.cast(sh, opp.castable(sh, 'hand')); opp.flush(); T.push = origPush;
+  check('Hydroelectric Specimen: the Shock aimed at the Hill Giant hits the Specimen instead', !!spec && hg.damage === 0 && (spec.damage === 2 || spec.zone !== 'battlefield') && !skipsOf(me, nm).length, { giant: hg.damage, spec: spec && spec.damage, skips: skipsOf(me, nm) });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -16,7 +16,7 @@ const { parseCost, cloneCost, planPayment } = require('../sim/mana');
 const { keyOf } = require('./stream');
 const F = require('../sim/filter');
 
-const SORCERY_ABILITY = /\bactivate (?:this ability )?only as a sorcery\b|\bactivate only during your turn\b|^equip\b|^reconfigure\b|^station\b|^level up\b/i;
+const SORCERY_ABILITY = /\bactivate (?:this ability )?only as a sorcery\b|\bactivate only during your turn\b|^equip\b|^reconfigure\b|^station\b|^level up\b|^craft with\b/i;
 const ALT_LISTED = ['flashback', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'overload'];
 /** Ability costs beyond mana, tap, life, counters and sacrifice that the engine pays (game.js activatable). */
 const MODELLED_OTHER = /^tap (an untapped|another untapped|another) creature you control$|^tap (\w+) untapped ([a-z]+) you control$|^(exhaust|waterbend)$|^exert this (land|creature|artifact|permanent)$|^exile this (creature|artifact|enchantment|permanent|card)$|^exile (an?|one) ([a-z ]+?) cards? from your (graveyard|hand)$|^activate only if this creature attacked this turn\.?$/i;

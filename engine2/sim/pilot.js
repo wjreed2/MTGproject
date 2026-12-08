@@ -1643,6 +1643,16 @@ function makePilot(options) {
       const perm = it => it.src && it.src.zone === 'battlefield' && (it.src.def.isCreature || it.src.def.types.has('artifact') || it.src.def.isPlaneswalker);
       return items.slice().reverse().sort((a, b) => (perm(b) ? 1 : 0) - (perm(a) ? 1 : 0))[0] || null;
     },
+    /** Hydroelectric Specimen: redirect an opponent's spell aimed at one of our creatures (the most valuable) onto the Specimen. */
+    chooseRedirect(g, items) {
+      const hit = it => [...it.ctx.picked.values()].flat()[0];
+      return items.filter(it => it.g !== g && g.bf.includes(hit(it))).sort((a, b) => threat(g, hit(b)) - threat(g, hit(a)))[0] || null;
+    },
+    /** Unstable Glyphbridge: which creature of `h`'s survives — your best, an opponent's least. */
+    chooseSpared(g, h, cands) {
+      if (h === g) return this.chooseKeep(g, cands);
+      return cands.slice().sort((a, b) => threat(g, a) - threat(g, b))[0] || null;
+    },
     chooseKeep(g, cs) {
       const mortal = cs.filter(o => !g.hasKw(o, 'indestructible'));
       const pool = mortal.length ? mortal : cs;

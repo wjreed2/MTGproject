@@ -433,7 +433,15 @@ const OPS = {
   },
 
   // ── removal family: only your own board exists ────────────────────────────
-  destroy(g, e, ctx) { return removal(g, e, ctx, (o, h) => (h || g).destroy(o)); },
+  destroy(g, e, ctx) {
+    if (ctx.spared && /\bexcept creatures chosen this way\b/i.test((e.target && e.target.object && e.target.object.text) || '')) {
+      if (ctx.announcing) return false;
+      let n = 0;
+      for (const h of [g].concat(g.livingOpps().map(p => p.game))) for (const o of h.bf.filter(x => h.isCreature(x) && !ctx.spared.includes(x))) if (h.destroy(o)) n++;
+      if (g.table) g.table.settle();
+      return n > 0;
+    }
+    return removal(g, e, ctx, (o, h) => { const r = (h || g).destroy(o); if (o.zone === 'graveyard' && !o.isToken) (ctx.wentToGy = ctx.wentToGy || []).push(o); return r; }); },   // "put into a graveyard this way" (Zero Point Ballad)
   bounce(g, e, ctx) {
     // "Return the exiled card to its owner's hand" (Champions of the Perfect): the card it beheld and exiled.
     if (e.zone_from === 'exile' && /\bthe exiled card\b/i.test(e.text || '') && ctx.src && ctx.src.beheld) {
@@ -1289,6 +1297,16 @@ const OPS = {
     return fromGraveyard(g, e, ctx, 'battlefield');
   },
   transform_flip(g, e, ctx) {
+    // Craft: "Return this card transformed under its owner's control" — from exile, its back face up.
+    if (e.zone_from === 'exile' && e.zone_to === 'battlefield' && /return this card transformed/i.test(e.text || '')) {
+      const o = ctx.src;
+      if (ctx.announcing || !o || o.zone !== 'exile' || !(o.frontDef || o.def).backDef) return false;
+      if (o.frontDef) { o.def = o.frontDef; o.frontDef = null; }
+      const back = o.def.backDef; o.frontDef = o.def; o.def = back;
+      g.move(o, 'battlefield'); if (o.zone !== 'battlefield') { o.def = o.frontDef; o.frontDef = null; return false; }
+      g.note(`    ${o.frontDef.name} returns transformed: ${o.def.name}`);
+      return true;
+    }
     // "It becomes night" / "it becomes day": the table's day/night (Table#setDayNight).
     const dn = /\b(?:it )?becomes? (night|day)\b/i.exec(e.text || '');
     if (dn && !e.target) { if (!g.table) return false; g.table.setDayNight(dn[1].toLowerCase()); return true; }
@@ -1897,6 +1915,35 @@ const OPS = {
   },
   extra_trigger(g, e, ctx) { return skip(g, ctx, 'extra trigger on resolution not modelled: ' + (e.text || ctx.abilityText || '').slice(0, 80)); },
   choose(g, e, ctx) {
+    // Hydroelectric Specimen: "you may change the target of target instant or sorcery spell with a single target to this creature".
+    if (/change the target of target instant or sorcery spell with a single target to this creature/i.test(e.text || '')) {
+      if (ctx.announcing || !g.table || !ctx.src || ctx.src.zone !== 'battlefield') return false;
+      const me = ctx.src;
+      const items = g.table.stack.filter(it => it.kind === 'spell' && !it.obj.def.isPermanent && it.ctx && it.ctx.picked && (() => {
+        const xs = [...it.ctx.picked.values()].flat().filter(Boolean);
+        return xs.length === 1 && !xs[0].kind && xs[0] !== me && xs[0].zone === 'battlefield' && (xs[0].home || it.g).isCreature(xs[0]);
+      })());
+      if (!items.length) return false;
+      const it = g.pilot.chooseRedirect ? g.pilot.chooseRedirect(g, items, me) : null;
+      if (!it) return false;
+      for (const [k, xs] of it.ctx.picked) if (xs.length === 1 && !xs[0].kind) { it.ctx.picked.set(k, [me]); const ap = it.ctx.anyPick && it.ctx.anyPick.get(k); if (ap && ap.obj === xs[0]) it.ctx.anyPick.set(k, Object.assign({}, ap, { obj: me }));   // a live 'any target' pick
+        g.note(`    ${it.obj.def.name} now targets ${me.def.name} (was ${xs[0].def.name})`); }
+      return true;
+    }
+    // Unstable Glyphbridge: "for each player, choose a creature with power 2 or less that player controls. Then destroy all
+    // creatures except creatures chosen this way." The caster chooses for every player (ctx.spared); the destroy reads it.
+    { const cm = /^for each player, choose a creature with power (\d+) or less that player controls$/i.exec(String(e.text || '').trim());
+      if (cm && g.table) {
+        if (ctx.announcing) return false;
+        ctx.spared = [];
+        for (const h of [g].concat(g.livingOpps().map(p => p.game))) {
+          const cands = h.bf.filter(o => h.isCreature(o) && h.chars(o).power <= +cm[1]);
+          if (!cands.length) continue;
+          const pick = g.pilot.chooseSpared ? g.pilot.chooseSpared(g, h, cands, ctx.src) : cands[0];
+          if (pick) { ctx.spared.push(pick); g.note(`    ${h.name}'s ${pick.def.name} is chosen`); }
+        }
+        return true;
+      } }
     // "The Ring tempts you" filed as a choice of Ring-bearer.
     if (/\bthe ring tempts you\b/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) && /ring-bearer|ring tempts you/i.test(e.text || '')) return !ctx.announcing && ringTempts(g);
     // The kernel plays with the deck's own colour and creature type chosen (run.loadDeck), and aims "that player" at its usual target.
@@ -2237,6 +2284,32 @@ function fromGraveyard(g, e, ctx, to) {
     return true;
   }
   if (to === 'battlefield' && !(f.types && f.types.length) && !f.sub) f.types = ['creature'];
+  // "Return a creature card put into a graveyard this way … under your control" (Zero Point Ballad) / "any number of target
+  // creature cards with total mana value X or less from graveyards" (Ancient Brass Dragon): any player's graveyard; an
+  // opponent's card comes onto your battlefield as yours (Game#borrow), the card itself going home when it leaves.
+  { const thisWay = /\bput into a graveyard this way\b/i.test((f.text || '') + ' ' + (e.text || '')), fromAll = /\bfrom graveyards\b|\bfrom all graveyards\b/i.test(e.text || '');
+    if ((thisWay || fromAll) && to === 'battlefield' && !ctx.announcing) {
+      const ff = Object.assign({}, f, { text: null });
+      const pool = thisWay ? (ctx.wentToGy || []).filter(o => o.zone === 'graveyard') : [g.you.graveyard].concat(g.table ? g.livingOpps().map(p => p.game.you.graveyard) : []).flat();
+      const cands = pool.filter(o => o !== ctx.src && o.def.isPermanent && F.matches(o.home || g, ff, o, ctx.src));
+      // "with total mana value X or less": as many as fit under X, the biggest first.
+      const tm = /total mana value x or less/i.test((e.target.object.text || '') + ' ' + (e.text || '')) ? F.quantity(g, e.n, ctx, null) : null;
+      let picks;
+      if (tm != null) {
+        const ranked = g.pilot.chooseCards(g, cands.slice(), cands.length, 'battlefield'); picks = []; let left = tm;
+        for (const o of ranked) if (o.def.mv <= left) { picks.push(o); left -= o.def.mv; }
+      } else picks = g.pilot.chooseCards(g, cands, Math.min((e.n && F.quantity(g, e.n, ctx, 1)) || 1, cands.length), 'battlefield');
+      ctx.last = [];
+      for (const o of picks) {
+        const owner = [g].concat(g.table ? g.livingOpps().map(p => p.game) : []).find(h => h.you.graveyard.includes(o));
+        if (!owner) continue;
+        if (owner === g) { g.move(o, 'battlefield'); ctx.last.push(o); continue; }
+        const p = g.borrow(owner, o, 'quiet'); if (!p) continue;
+        g.move(p, 'battlefield'); ctx.last.push(p);
+      }
+      if (ctx.last.length) g.note(`    onto the battlefield under your control: ${ctx.last.map(o => o.def.name).join(', ')}`);
+      return ctx.last.length > 0;
+    } }
   let cands = g.you.graveyard.filter(o => o !== ctx.src && (to !== 'battlefield' || o.def.isPermanent) && F.matches(g, f, o, ctx.src));
   if (ctx.milled && FROM_REVEALED.test(e.text || '')) cands = cands.filter(o => ctx.milled.includes(o));   // "a card from among those cards"
   let n = (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;

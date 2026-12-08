@@ -390,6 +390,17 @@ function makeHumanPilot(D) {
       const pick = D.chooseStack(list, null, `${src ? src.def.name + ': c' : 'C'}ounter which ability? (${items.map(it => it.label || it.src.def.name).join(', ')})`);
       return (pick && pick.it) || dflt;
     },
+    /** Hydroelectric Specimen: which spell (if any) now targets it. */
+    chooseRedirect(g, items, src) {
+      const dflt = ai.chooseRedirect(g, items);
+      if (!D.yesno({ what: 'may', card: src, text: `${src.def.name}: change the target of a spell on the stack to ${src.def.name}?`, dflt: !!dflt })) return null;
+      const pick = D.chooseStack(items, null, `${src.def.name}: which spell?`);
+      return pick || dflt;
+    },
+    /** Unstable Glyphbridge: which creature of that player's survives. */
+    chooseSpared(g, h, cands, src) {
+      return D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose ${h === g ? 'your' : h.name + "'s"} creature that survives (power 2 or less)`, cands, min: 1, max: 1, dflt: [ai.chooseSpared(g, h, cands)], source: src })[0] || ai.chooseSpared(g, h, cands);
+    },
     /** "Each player chooses a creature they control" (Divine Reckoning, Promise of Loyalty): the one you keep; the rest go. */
     chooseKeep(g, cs, src) {
       return D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose the creature you keep (the rest are lost)`, cands: cs, min: 1, max: 1, dflt: [ai.chooseKeep(g, cs)], source: src })[0] || ai.chooseKeep(g, cs);
