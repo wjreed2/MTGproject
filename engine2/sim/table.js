@@ -18,6 +18,7 @@
 // Not carried across seats (logged honestly in docs/27-goldfish-sim.md): theft and politics.
 
 const { Game } = require('./game');
+const F = require('./filter');
 const { makeOpponent } = require('./opponent');
 const { planPayment } = require('./mana');
 const effects = require('./effects');
@@ -259,7 +260,7 @@ class Table {
     const og = opp.game;
     if (!og || og.eliminated) return false;
     const kind = String(what || 'creature').replace(/s$/, '');
-    const cands = og.bf.filter(o => (kind === 'creature' ? og.isCreature(o) : o.def.types.has(kind) || o.def.subLc.includes(kind)) && !o.phasedOut);
+    const cands = og.bf.filter(o => (kind === 'creature' ? og.isCreature(o) : o.def.types.has(kind) || F.hasSub(og, o, kind)) && !o.phasedOut);
     if (!cands.length) return false;
     const spare = cands.filter(o => !o.isCommander && (o.isToken || (o.def.mv <= 2 && og.chars(o).power <= 1)));
     if (!spare.length) return false;
@@ -371,6 +372,7 @@ class Table {
           if (!ctx) continue;
           if (this.loopShortcut(g, q)) break;
           effects.announce(g, q.rec.a.effects, ctx);
+          g.becameTargets(g.aimedBy(ctx), null);
           this.stack.push({ kind: 'ability', trigger: true, g, src: q.src, label: q.src.def.name, effs: q.rec.a.effects || [], ctx, resolve: () => g._resolveTrigger(q, ctx) });
           any = true;
         }
@@ -512,7 +514,7 @@ class Table {
     if (b.has('cant_block')) return false;                      // a v7 restriction (rules.js restrictionKeywords)
     if (blocker.pacified) return false;
     if (blocker.suspected) return false;                                   // suspected: menace, and can't block
-    if (blocker.coward && attacker.def.subLc.includes('warrior') && ag.bf.some(o => /cowards can'?t block warriors/i.test(o.def.text || ''))) return false;
+    if (blocker.coward && F.hasSub(ag, attacker, 'warrior') && ag.bf.some(o => /cowards can'?t block warriors/i.test(o.def.text || ''))) return false;
     if (protectedFrom(ag, attacker, blocker)) return false;
     if (ag.ringBearer === attacker && ag.ringLevel >= 1 && dg.chars(blocker).power > ag.chars(attacker).power) return false;   // the Ring, level 1
     if (/can'?t block\b/i.test(blocker.def.text || '') && !/can'?t block (creatures|more)/i.test(blocker.def.text || '')) return false;
@@ -521,7 +523,7 @@ class Table {
     // Sidar Kondo: "Creatures your opponents control without flying or reach can't block creatures with power 2 or less."
     if (!b.has('flying') && !b.has('reach') && ag.chars(attacker).power <= 2 && ag._rulesText('sidar', /creatures your opponents control without flying or reach can'?t block creatures with power 2 or less/i)) return false;
     // Landwalk (islandwalk, desertwalk…), fear, intimidate, skulk, shadow.
-    for (const k of a) { const lw = /^([a-z]+)walk$/.exec(k); if (lw && lw[1] !== 'plane' && dg.bf.some(o => o.def.isLand && (lw[1] === 'land' || o.def.subLc.includes(lw[1])))) return false; }
+    for (const k of a) { const lw = /^([a-z]+)walk$/.exec(k); if (lw && lw[1] !== 'plane' && dg.bf.some(o => o.def.isLand && (lw[1] === 'land' || F.hasSub(dg, o, lw[1])))) return false; }
     const bc = blocker.def.colors || [], isArt = blocker.def.types.has('artifact');
     if (a.has('fear') && !isArt && !bc.includes('B')) return false;
     if (a.has('intimidate') && !isArt && !bc.some(x => (attacker.def.colors || []).includes(x))) return false;

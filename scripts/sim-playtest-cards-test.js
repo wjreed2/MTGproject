@@ -1421,6 +1421,20 @@ console.log('Every card tried — owner-deck cards the per-card pass found');
   check("Serpent's Soul-Jar: the dead Elves are exiled with it; for 2 life the Llanowar Elves is cast from exile", le.zone === 'battlefield' && em.zone === 'exile' && !!info && !!c1 && life0 - me.you.life === 2 && !skipsOf(me, "Serpent's Soul-Jar").length, { le: le.zone, em: em.zone, info: !!info, c1: !!c1, life: life0 - me.you.life, skips: skipsOf(me, "Serpent's Soul-Jar") });
   check('…and the Elvish Mystic, the second, may not be cast now (the one creature spell is used)', em.zone === 'exile' && !(em.playableUntil >= me.turnSeq), { zone: em.zone, until: em.playableUntil });
 }
+{
+  // Serpent's Soul-Jar: an Elf of an opponent's that we control dies — their card, from their graveyard, is exiled with the
+  // Jar and we may cast it (the card stays theirs: a stand-in on our side, as for any borrowed card).
+  const { g, put } = pod([["Serpent's Soul-Jar", 'Forest x2'], ['Llanowar Elves']]);
+  const me = g[0], op = g[1]; put(me, 'Forest'); put(me, 'Forest'); const sj = put(me, "Serpent's Soul-Jar");
+  const theirs = put(op, 'Llanowar Elves'); const n = me.takeControl(theirs, {}); me.flush();
+  me.destroy(n); me.flush();
+  const ex = me.you.exile.find(o => o.def.name === 'Llanowar Elves');
+  const rec = sj.def.activated.find(r => /cast a creature spell/i.test(r.a.text || '')), info = rec && me.activatable(sj, rec);
+  if (info) { me.activate(sj, rec, info); me.flush(); }
+  const c1 = ex && me.castable(ex, 'exile'); if (c1) { me.cast(ex, c1); me.flush(); }
+  check("Serpent's Soul-Jar: an opponent's Elf we controlled dies — their card is exiled with the Jar and we cast it", !!ex && ex.exiledWith === sj && theirs.zone === 'limbo' && !!c1 && me.bf.some(o => o.def.name === 'Llanowar Elves') && !skipsOf(me, "Serpent's Soul-Jar").length,
+    { ex: !!ex, mark: !!(ex && ex.exiledWith === sj), theirs: theirs.zone, c1: !!c1, skips: skipsOf(me, "Serpent's Soul-Jar") });
+}
 
 {
   // Goldspan Dragon: our Giant Growth on it makes a Treasure (an opponent's spell at it: scripts/live-play-test.js).
@@ -1430,6 +1444,14 @@ console.log('Every card tried — owner-deck cards the per-card pass found');
   const gg = put(me, 'Giant Growth', 'hand'); me.cast(gg, me.castable(gg, 'hand')); me.flush();
   const t1 = tre();
   check('Goldspan Dragon: our Giant Growth on it makes a Treasure', t1 === 1 && !skipsOf(me, 'Goldspan Dragon').length, { t1, skips: skipsOf(me, 'Goldspan Dragon') });
+}
+{
+  // Goldspan Dragon: a copy of the spell aimed at it targets it too (707.10c): Swarm Intelligence copies our Giant Growth, two Treasures.
+  const { g, put } = pod([['Goldspan Dragon', 'Giant Growth', 'Swarm Intelligence', 'Forest'], []]);
+  const me = g[0]; put(me, 'Forest'); put(me, 'Swarm Intelligence'); put(me, 'Goldspan Dragon');
+  const tre = () => me.bf.filter(o => o.def.subLc && o.def.subLc.includes('treasure')).length;
+  const gg = put(me, 'Giant Growth', 'hand'); me.cast(gg, me.castable(gg, 'hand')); me.flush();
+  check('Goldspan Dragon: a copy of the Giant Growth aimed at it is a second targeting (two Treasures)', tre() === 2 && !skipsOf(me, 'Goldspan Dragon').length, { t: tre(), skips: skipsOf(me, 'Goldspan Dragon') });
 }
 {
   // Rishkar's Expertise: draw for the greatest power (the Hill Giant's 3), then cast the Craw Wurm (6) — no: only mana value
@@ -1549,7 +1571,7 @@ console.log('Every card tried — owner-deck cards the per-card pass found');
 {
   // New Blood (tap an untapped Vampire as an extra cost): we take their Llanowar Elves (an Elf Druid); one of its types
   // becomes Vampire.
-  const { g, put } = pod([['New Blood', 'Vampire Nighthawk', 'Swamp x4'], ['Llanowar Elves']]);
+  const { g, put } = pod([['New Blood x2', 'Vampire Nighthawk', 'Swamp x4'], ['Llanowar Elves']]);
   const me = g[0]; for (let i = 0; i < 4; i++) put(me, 'Swamp'); const vn = put(me, 'Vampire Nighthawk'); put(g[1], 'Llanowar Elves');
   const nb = put(me, 'New Blood', 'hand'), info = me.castable(nb, 'hand');
   if (info) { me.cast(nb, info); me.flush(); }
@@ -1557,6 +1579,12 @@ console.log('Every card tried — owner-deck cards the per-card pass found');
   const F = require('../engine2/sim/filter');
   check('New Blood: the Llanowar Elves are ours and a Vampire, the Nighthawk tapped to pay', !!info && !!el && F.matches(me, { sub: ['Vampire'] }, el, nb) && vn.tapped && !skipsOf(me, 'New Blood').length,
     { info: !!info, el: !!el, vamp: el && F.matches(me, { sub: ['Vampire'] }, el, nb), tapped: vn.tapped, skips: skipsOf(me, 'New Blood') });
+  // Its type line reads Vampire everywhere, costs included: a second New Blood taps the Elves (the Nighthawk is tapped).
+  const swapped = el && el.subSwap && el.subSwap.from;
+  for (const o of me.bf) if (o.def.isLand) o.tapped = false;
+  const nb2 = put(me, 'New Blood', 'hand'), info2 = el && me.castable(nb2, 'hand');
+  check('…its type line has Vampire for the replaced type, and a second New Blood can tap it as its untapped Vampire', !!swapped && !F.hasSub(me, el, swapped) && F.hasSub(me, el, 'vampire') && !!info2,
+    { swapped, subs: el && F.subsOf(me, el), info2: !!info2 });
 }
 
 {

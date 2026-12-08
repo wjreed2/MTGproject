@@ -102,7 +102,7 @@ function moreModes(g, e, next) {
   const m = next && next.op === 'branch' && next.condition && MORE_MODES.exec(String(next.condition.text || '').trim());
   if (!m || !e.modes || (e.modes.choose || 1) >= 2) return e;
   const w = m[1].toLowerCase();
-  if (!g.bf.some(o => o.def.subLc.includes(w) || o.def.types.has(w) || extraSubsOf(g, o).includes(w))) return e;
+  if (!g.bf.some(o => F.hasSub(g, o, w) || o.def.types.has(w))) return e;
   return Object.assign({}, e, { modes: Object.assign({}, e.modes, { choose: 2, upTo: true }) });
 }
 const extraSubsOf = (g, o) => (F.extraSubs ? F.extraSubs(g, o) : []);
@@ -526,6 +526,15 @@ const OPS = {
       return true;
     }
     // "Whenever an Elf you control dies, exile it" (Serpent's Soul-Jar): the card the trigger is about, from its graveyard.
+    // A creature of another player's that we controlled went to its owner's graveyard: that card, exiled by us (and kept
+    // as ours to use — "cards exiled with this artifact" — through a stand-in, as borrow() does).
+    { const ev = ctx.trigger && ctx.evt && ctx.evt.obj, oc = ev && ev.zone === 'gone' && ev.ownerCard;
+      if (oc && oc.card.zone === 'graveyard' && /^exile (?:it|that card|that creature)\.?$/i.test(String(e.text || '').trim())) {
+        if (ctx.announcing) return false;
+        const n = g.borrow(oc.h, oc.card); if (!n) return false;
+        ctx.last = [n]; g.note(`    exile ${oc.card.def.name} from ${oc.h.name}'s graveyard`);
+        return true;
+      } }
     if (/^exile (?:it|that card|that creature)\.?$/i.test(String(e.text || '').trim()) && ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj !== ctx.src && ctx.evt.obj.zone === 'graveyard') {
       if (ctx.announcing) return false;
       const o = ctx.evt.obj, h = o.home || g;
@@ -1014,7 +1023,7 @@ const OPS = {
         if (ctx._copyEachDone) return true;
         ctx._copyEachDone = true;
         const at = (ctx.abilityText || '') + ' ' + (e.text || ''), kind = fe[2].toLowerCase().replace(/s$/, '');
-        const srcs = g.bf.filter(o => (o.def.types.has(kind) || o.def.subLc.includes(kind) || (kind === 'creature' && g.isCreature(o))) && !(fe[1] && o.def.types.has(fe[1].trim().slice(3))));
+        const srcs = g.bf.filter(o => (o.def.types.has(kind) || F.hasSub(g, o, kind) || (kind === 'creature' && g.isCreature(o))) && !(fe[1] && o.def.types.has(fe[1].trim().slice(3))));
         const made = [];
         for (const o of srcs.slice(0, 40)) { const t = g.createToken(o.frontDef || o.def, {}); if (t) { if (/gain haste/i.test(at)) t.sick = false; made.push(t); } }
         if (made.length && /exile those tokens at the beginning of the next end step/i.test(at)) g.endStep.push(() => { for (const t of made) if (t.zone === 'battlefield') g.move(t, 'exile'); });
@@ -1324,7 +1333,7 @@ const OPS = {
     let cands = g.you.library.filter(o => F.matches(g, f, o, ctx.src));
     // "…and with a different name than each Aura you control".
     { const dn = /with a different name than each ([a-z]+) you control/i.exec(e.text || '');
-      if (dn) { const w = dn[1].toLowerCase(), names = new Set(g.bf.filter(o => o.def.subLc.includes(w) || o.def.types.has(w)).map(o => o.def.name)); cands = cands.filter(o => !names.has(o.def.name)); } }
+      if (dn) { const w = dn[1].toLowerCase(), names = new Set(g.bf.filter(o => F.hasSub(g, o, w) || o.def.types.has(w)).map(o => o.def.name)); cands = cands.filter(o => !names.has(o.def.name)); } }
     // "…put all land cards revealed this way into your hand": only from the cards just revealed.
     const among = ctx.revealed && /revealed this way|from among|\bof them\b|those cards/i.test(e.text || '');
     if (among) cands = cands.filter(o => ctx.revealed.includes(o));
@@ -1798,6 +1807,7 @@ const OPS = {
       g.note(`    copy ${it.label}'s ability`);
       const c2 = Object.assign({}, it.ctx, { picked: null, announced: null, announcing: false });
       announce(g, it.effs, c2);
+      g.becameTargets(g.aimedBy(c2), null);
       T0.push({ kind: 'ability', g, src: it.src, label: it.label + ' (copy)', effs: it.effs, ctx: c2, copy: true, resolve: () => { if (fizzles(g, c2)) return; run(g, it.effs, c2); g.sba(); } });
       return true;
     }
@@ -1836,6 +1846,7 @@ const OPS = {
       const runIt = () => { if (fizzles(g, cctx)) return; for (const rec of d.statics) run(g, rec.a.effects, cctx); };
       if (T) {
         g.wantTarget = cctx.want; for (const rec of d.statics) announce(g, rec.a.effects, cctx); g.wantTarget = null;
+        g.becameTargets(g.aimedBy(cctx), shadow);   // a copy's targets are chosen too (707.10c)
         T.push({ kind: 'spell', copy: true, g, obj: shadow, info: {}, effs: d.statics.flatMap(rec => rec.a.effects || []), ctx: cctx, aim: cctx.aim, resolve: runIt });
       } else runIt();
       // "Whenever you cast or copy an instant or sorcery spell" (magecraft, Ral): the copy is an event of its own.
@@ -2141,6 +2152,7 @@ const OPS = {
         const ap = it.ctx.anyPick && it.ctx.anyPick.get(k); if (ap && ap.obj === was) it.ctx.anyPick.set(k, Object.assign({}, ap, { obj: to }));
         if (it.ctx.aimed && it.ctx.aimed.includes(was)) it.ctx.aimed = it.ctx.aimed.map(o => (o === was ? to : o));
         g.note(`    ${it.obj.def.name} now targets ${to.home && to.home !== it.g ? to.home.name + "'s " : ''}${to.def.name} (was ${was.def.name})`);
+        it.g.becameTargets([to], it.kind === 'spell' ? it.obj : null);   // the new target becomes a target of that spell or ability
         return true;
       } }
     // Unstable Glyphbridge: "for each player, choose a creature with power 2 or less that player controls. Then destroy all
@@ -2362,7 +2374,7 @@ function setFog(g, text) {
   if (!g.table) return false;
   const fm = FOG.exec(text || '') || [];
   const spared = (fm[2] || fm[3] || '').toLowerCase().split(/ and /).filter(Boolean).map(w => w.replace(/ves$/, 'f').replace(/s$/, ''));
-  g.table.fog = { key: g.table.turnId(), except: spared.length ? (sg, src) => spared.some(w => src.def.subLc.includes(w)) : null };
+  g.table.fog = { key: g.table.turnId(), except: spared.length ? (sg, src) => spared.some(w => (src.zone === 'battlefield' ? F.hasSub(sg, src, w) : src.def.subLc.includes(w))) : null };
   g.note('    all combat damage this turn is prevented' + (spared.length ? ' except by ' + spared.join('/') + 's' : ''));
   return true;
 }
@@ -2374,7 +2386,7 @@ function rollDice(g, m, ctx) {
   const w = m[1].toLowerCase();
   let n = /^x$/.test(w) ? (ctx.x || (ctx.src && ctx.src.xPaid) || 0) : (F.WORD_NUM[w] || (w === 'a' || w === 'an' ? 1 : +w) || 1);
   const per = m[4] || null;
-  if (per) { const k = /^(?:an? |each )?([a-z]+?)s? you control$/i.exec(per.trim()); n = k ? g.bf.filter(o => o.def.subLc.includes(k[1].toLowerCase()) || o.def.types.has(k[1].toLowerCase())).length : n; }
+  if (per) { const k = /^(?:an? |each )?([a-z]+?)s? you control$/i.exec(per.trim()); n = k ? g.bf.filter(o => F.hasSub(g, o, k[1].toLowerCase()) || o.def.types.has(k[1].toLowerCase())).length : n; }
   if (m[3] && /treasure/i.test(m[3])) n += ctx.treasureMana || 0;
   return rollDiceN(g, n, SIDES[m[2].toLowerCase()] || 6, ctx);
 }
@@ -3315,7 +3327,7 @@ function runList(g, list, ctx) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const it = ctx.evt && ctx.evt.obj;
       const att = (g.combat && g.combat.attackers) || [];
-      const k = it && it.zone === 'battlefield' ? att.filter(o => o !== it && o.zone === 'battlefield' && o.def.subLc.some(x => it.def.subLc.includes(x))).length : 0;
+      const k = it && it.zone === 'battlefield' ? att.filter(o => o !== it && o.zone === 'battlefield' && F.subsOf(g, o).some(x => F.hasSub(g, it, x))).length : 0;
       if (k) { g.addMod(it, { p: (e.sub[0].pump.p || 0) * k, t: (e.sub[0].pump.t || 0) * k, until: untilOf(e.sub[0]) }); g.note(`    ${it.def.name} gets +${(e.sub[0].pump.p || 0) * k}/+${(e.sub[0].pump.t || 0) * k}`); }
       ctx.prevDid = k > 0; any = any || k > 0; continue;
     }
@@ -3332,7 +3344,7 @@ function runList(g, list, ctx) {
       if (am) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         const n = /x/i.test(am[2]) ? (ctx.x || 0) : +am[2];
-        let army = g.bf.find(o => o.def.subLc.includes('army'));
+        let army = g.bf.find(o => F.hasSub(g, o, 'army'));
         if (!army) { const kind = am[1] ? am[1].charAt(0).toUpperCase() + am[1].slice(1).toLowerCase().replace(/s$/, '') : 'Zombie'; army = g.createToken(tokenDef({ name: kind + ' Army', types: 'Creature — ' + kind + ' Army', pt: '0/0', colors: ['B'] })); }
         if (army && n > 0) { g.addCounter(army, '+1/+1', n); g.note(`    amass ${n}: Army is ${g.chars(army).power}/${g.chars(army).toughness}`); }
         if (amBranch && ctx.next && ctx.next.op === 'put_counter') ctx.skipNext = true;
@@ -3359,7 +3371,7 @@ function runList(g, list, ctx) {
     if (e.op === 'repeat_for_each' && /for each color, put a \+1\/\+1 counter on an? (\w+) you control of that color/i.test(e.text || '')) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const sub = /on an? (\w+) you control of that color/i.exec(e.text)[1].toLowerCase();
-      const pool = g.bf.filter(o => g.isCreature(o) && o.def.subLc.includes(sub));
+      const pool = g.bf.filter(o => g.isCreature(o) && F.hasSub(g, o, sub));
       const used = new Set();
       // One Dragon per colour, a different one each time where there is a choice: single-coloured ones are placed first.
       for (const col of ['W', 'U', 'B', 'R', 'G'].sort((a, b) => pool.filter(o => (o.def.colors || []).includes(a)).length - pool.filter(o => (o.def.colors || []).includes(b)).length)) {

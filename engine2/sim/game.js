@@ -522,7 +522,7 @@ class Game {
     if (obj.stolen && obj.stolen.held && from === 'exile' && (to === 'stack' || to === 'battlefield')) { const { from: h, card } = obj.stolen; if (card.zone === 'exile') { h._remove(card); card.zone = 'limbo'; } obj.stolen.held = false; }
     if (obj.stolen && to !== 'battlefield' && to !== 'stack' && !(from === to)) {
       const { from: h, card } = obj.stolen;
-      this._remove(obj); obj.zone = 'gone'; obj.stolen = null;
+      this._remove(obj); obj.zone = 'gone'; obj.stolen = null; obj.ownerCard = { h, card };   // what a "dies" trigger's "it" now is
       if (from === 'battlefield') { for (const o of this.bf) if (o.attachedTo === obj) o.attachedTo = null;
       if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); }
       if (card.zone === 'exile' && to === 'exile') { this.dirty(); return false; }
@@ -687,7 +687,7 @@ class Game {
     // Devour N ("Devour Food 3"): as it enters, sacrifice any number of them; N +1/+1 counters for each.
     if (d.keywords.has('devour')) {
       const dm = /^(?:([a-z]+) )?(\d+)$/i.exec(String(d.keywords.get('devour') || '1').trim()), kind = dm && dm[1] ? dm[1].toLowerCase() : null, k = dm ? +dm[2] : 1;
-      const fodder = this.bf.filter(o => o !== obj && !o.isCommander && (kind ? o.def.subLc.includes(kind) || o.def.types.has(kind) : this.isCreature(o) && o.isToken && this.chars(o).power < k && !o.def.manaAbilities.length));
+      const fodder = this.bf.filter(o => o !== obj && !o.isCommander && (kind ? F.hasSub(this, o, kind) || o.def.types.has(kind) : this.isCreature(o) && o.isToken && this.chars(o).power < k && !o.def.manaAbilities.length));
       if (fodder.length) { this.note(`    ${d.name} devours ${fodder.length}`); for (const o of fodder) this.sacrifice(o); obj.counters = obj.counters || {}; obj.counters['+1/+1'] = (obj.counters['+1/+1'] || 0) + k * fodder.length; this.dirty(); }
     }
     // Soulbond: pair with an unpaired creature as either enters.
@@ -728,7 +728,7 @@ class Game {
       if (m) {
         const need = /two or more/.test(t) ? 2 : /three or more/.test(t) ? 3 : 1;
         const sub = m[1].replace(/s$/, '');
-        const have = this.bf.filter(o => o !== obj && (o.def.subLc.includes(sub) || (sub === 'land' && o.def.isLand) || (sub === 'basic' && o.def.supertypes.has('basic')))).length;
+        const have = this.bf.filter(o => o !== obj && (F.hasSub(this, o, sub) || (sub === 'land' && o.def.isLand) || (sub === 'basic' && o.def.supertypes.has('basic')))).length;
         if (have >= need) continue;
         return true;
       }
@@ -1223,11 +1223,22 @@ class Game {
     if (rec.run) rec.run(this, ctx); else effects.run(this, rec.a.effects, ctx);
     this.sba();
   }
+  /**
+   * "Whenever this creature becomes the target of a spell [or ability]" (Goldspan Dragon): each permanent a spell, an
+   * ability, a copy or a change of target now aims at, on its own side. `spell` is the spell object, or null for an ability.
+   */
+  becameTargets(objs, spell) {
+    if (!objs || !objs.length || !this.listens('becomes_target')) return;
+    for (const x of new Set(objs)) if (x && !x.kind && x.zone === 'battlefield' && x.def) { const h = x.home || this; h.emit('becomes_target', { obj: x, controller: 'you', spell: spell || null, caster: this }); }
+  }
+  /** The permanents an announced ctx aims at. */
+  aimedBy(ctx) { return ctx && ctx.picked ? [...ctx.picked.values()].flat().filter(x => x && !x.kind) : []; }
   /** An activated ability: at a table it goes on the stack; in a goldfish it resolves at once. */
   _ability(src, label, effs, ctx) {
     const T = this.table;
     if (!T) { effects.run(this, effs, ctx); return; }
     effects.announce(this, effs, ctx);
+    this.becameTargets(this.aimedBy(ctx), null);
     T.push({ kind: 'ability', g: this, src, label, effs, ctx, resolve: () => {
       if (effects.fizzles(this, ctx)) { this.note(`    ${label}'s ability fizzles (no legal target)`); return; }
       effects.run(this, effs, ctx); this.sba();
@@ -1393,7 +1404,7 @@ class Game {
   /** Mutate: the best non-Human creature you own to merge with (the commander counts). */
   mutateHost(obj) {
     if (obj.def.isHuman) return null;
-    const ok = o => o !== obj && o.zone === 'battlefield' && this.isCreature(o) && !o.def.subLc.includes('human') && !(o.home && o.home !== this) && !o.stolen;
+    const ok = o => o !== obj && o.zone === 'battlefield' && this.isCreature(o) && !F.hasSub(this, o, 'human') && !(o.home && o.home !== this) && !o.stolen;
     const c = this.bf.filter(ok);
     if (!c.length) return null;
     return c.sort((a, b) => (b.isCommander ? 3 : 0) + this.chars(b).power + (b.sick ? 0 : 2) - ((a.isCommander ? 3 : 0) + this.chars(a).power + (a.sick ? 0 : 2)))[0];
@@ -1405,7 +1416,7 @@ class Game {
    */
   mutate(obj) {
     const host = obj.mutateOnto; obj.mutateOnto = null;
-    if (!host || host.zone !== 'battlefield' || !this.isCreature(host) || host.def.subLc.includes('human')) { this.note(`    ${obj.def.name}'s mutate target is gone; it enters on its own`); return false; }
+    if (!host || host.zone !== 'battlefield' || !this.isCreature(host) || F.hasSub(this, host, 'human')) { this.note(`    ${obj.def.name}'s mutate target is gone; it enters on its own`); return false; }
     const under = host.def, card = obj.def;
     const onTop = (card.basePower || 0) + (card.baseToughness || 0) >= (under.basePower || 0) + (under.baseToughness || 0);
     const top = onTop ? card : under, bottom = onTop ? under : card;
@@ -1453,7 +1464,7 @@ class Game {
     const t = /^tap (an|one|two|three|\d+) untapped ([a-z ]+?) you control$/i.exec(String(cost.other || '').trim());
     if (t && !cost.remove_counter) {
       const n = F.WORD_NUM[t[1].toLowerCase()] || +t[1] || 1, what = t[2].toLowerCase().replace(/s$/, '');
-      const ok = o => o !== obj && !o.tapped && (what === 'creature' ? this.isCreature(o) : o.def.subLc.includes(what) || o.def.types.has(what) || o.def.name.toLowerCase() === what)
+      const ok = o => o !== obj && !o.tapped && (what === 'creature' ? this.isCreature(o) : F.hasSub(this, o, what) || o.def.types.has(what) || o.def.name.toLowerCase() === what)
         && !o.def.manaAbilities.length && !o.def.tokenMana;     // tapping as a cost (not {T}) ignores summoning sickness
       if (this.bf.filter(ok).length < n) return false;
       return () => { const pick = this.bf.filter(ok).sort((a, b) => (this.isCreature(a) ? this.chars(a).power : -1) - (this.isCreature(b) ? this.chars(b).power : -1)).slice(0, n); for (const o of pick) o.tapped = true; mark(); this.dirty(); };
@@ -1478,7 +1489,7 @@ class Game {
   }
   /** Behold: from hand the least useful matching card; on the battlefield (when it must be exiled) only a token or a spare one. */
   beholdPick(bc, obj) {
-    const is = o => o !== obj && (o.def.subLc.includes(bc.sub) || o.def.types.has(bc.sub));
+    const is = o => o !== obj && (F.hasSub(this, o, bc.sub) || o.def.types.has(bc.sub));
     const hand = this.you.hand.filter(is);
     if (hand.length) return this.pilot.chooseDiscard(this, 1, obj, { only: is })[0] || hand[0];
     const bf = this.bf.filter(o => is(o) && !o.isCommander && (!bc.exile || o.isToken || o.def.mv <= 2)).sort((a, b) => (a.isToken ? 0 : 1) - (b.isToken ? 0 : 1) || a.def.mv - b.def.mv);
@@ -1813,7 +1824,7 @@ class Game {
       if (!e.condition) {
         if (src.def._hadEnter === undefined) { const m = /cost \{\d+\} less to cast if you had another ([a-z]+) enter the battlefield under your control this turn/i.exec(src.def.text || ''); src.def._hadEnter = m ? m[1].toLowerCase() : null; }
         const kin = src.def._hadEnter;
-        if (kin && !this.bf.some(o => o !== src && o.enteredTurn === this.turn && (!this.table || this.table.active === this) && this.isCreature(o) && o.def.subLc.includes(kin))) continue;
+        if (kin && !this.bf.some(o => o !== src && o.enteredTurn === this.turn && (!this.table || this.table.active === this) && this.isCreature(o) && F.hasSub(this, o, kin))) continue;
       }
       if (!F.matches(this, filter, obj, src)) continue;
       ctx.src = src;
@@ -1837,7 +1848,7 @@ class Game {
     // Affinity for <something>: one less for each you control.
     if (d.keywords.has('affinity')) {
       const w = String(d.keywords.get('affinity') || '').toLowerCase().replace(/^for\s+/, '').trim().replace(/s$/, '');
-      if (w) cut += this.bf.filter(o => o.def.subLc.includes(w) || o.def.types.has(w)).length;
+      if (w) cut += this.bf.filter(o => F.hasSub(this, o, w) || o.def.types.has(w)).length;
       else this.skip(d.name, 'affinity with no readable subject');
     }
     cost.generic = Math.max(0, cost.generic - cut);
@@ -2186,14 +2197,19 @@ class Game {
     const aimed = pre && pre.picked ? [...pre.picked.values()].flat().filter(x => x && !x.kind) : [];
     this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom, targets: aimed });
     // Volo's Journal: "Whenever you cast a creature spell, note one of its creature types that hasn't been noted" — kept on the Journal.
+    // A triggered ability: it goes on the stack above the spell and the type is chosen as it resolves.
     if (d.isCreature) for (const j of this.bf) if (/note one of its creature types that hasn'?t been noted for/i.test(j.def.text || '')) {
-      const fresh = d.subLc.filter(t => !(j.noted || []).includes(t));
-      if (!fresh.length) continue;
-      const t = fresh.length > 1 && this.pilot.chooseNoteType ? this.pilot.chooseNoteType(this, j, fresh) : fresh[0];
-      (j.noted = j.noted || []).push(t); this.note(`    ${j.def.name} notes ${t} (${j.noted.length})`);
+      if (!d.subLc.some(t => !(j.noted || []).includes(t))) continue;
+      const noteIt = () => {
+        const fresh = d.subLc.filter(t => !(j.noted || []).includes(t));
+        if (!fresh.length) return;
+        const t = fresh.length > 1 && this.pilot.chooseNoteType ? this.pilot.chooseNoteType(this, j, fresh) : fresh[0];
+        (j.noted = j.noted || []).push(t); this.note(`    ${j.def.name} notes ${t} (${j.noted.length})`);
+      };
+      if (this.table) this.table.stack.push({ kind: 'ability', trigger: true, g: this, src: j, label: j.def.name, effs: [], ctx: { src: j, trigger: true }, resolve: noteIt });
+      else noteIt();
     }
-    // "Whenever this creature becomes the target of a spell" (Goldspan Dragon): each permanent the spell aims at, on its own side.
-    if (aimed.length && this.listens('becomes_target')) for (const x of new Set(aimed)) if (x.zone === 'battlefield' && x.def) { const h = x.home || this; h.emit('becomes_target', { obj: x, controller: 'you', spell: obj, caster: this }); }
+    this.becameTargets(aimed, obj);
     // Cascade (once per instance — Maelstrom Wanderer's "Cascade, cascade" is two).
     { const n = cascadeCount(d); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
     if (castFrom === 'exile') this.emit('play_from_exile', { obj });
@@ -2338,7 +2354,7 @@ class Game {
       const n = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }[m[1].toLowerCase()] || (/^\d+$/.test(m[1]) ? +m[1] : null);
       if (!n) { this.skip(obj.def.name, 'ability cost not modelled: ' + c.other); return null; }
       const w = m[2].toLowerCase(), one = w === 'elves' ? 'elf' : w === 'creatures' ? null : w.replace(/s$/, '');
-      const cands = this.bf.filter(o => o !== obj && !o.tapped && (one ? o.def.subLc.includes(one) || o.def.types.has(one) : this.isCreature(o)))
+      const cands = this.bf.filter(o => o !== obj && !o.tapped && (one ? F.hasSub(this, o, one) || o.def.types.has(one) : this.isCreature(o)))
         .sort((a, b) => (b.sick ? 1 : 0) - (a.sick ? 1 : 0) || this.chars(a).power - this.chars(b).power);
       if (cands.length < n) return null;
       tapOther = cands.slice(0, n); tapCands = { n, cands };
@@ -3263,7 +3279,7 @@ class Game {
       { const hitG = [...new Set(hits.map(h => h[2] && h[2].game).filter(Boolean))];
         for (const v of hitG) if (!v.eliminated) { const me = v.opps.find(p => p.game === this); v.emit('combat_damage_to_you', { controller: 'opp', opp: me, victim: v, fwd: true, amount: hits.filter(h => h[2] && h[2].game === v).reduce((n, h) => n + h[1], 0) }); } }
       // Prowl: the creature types that dealt combat damage to a player this turn.
-      if (hits.length) { if (this.prowlKey !== this.turnKey) { this.prowlKey = this.turnKey; this.prowlSubs = new Set(); } for (const [o] of hits) for (const s of o.def.subLc) this.prowlSubs.add(s); }
+      if (hits.length) { if (this.prowlKey !== this.turnKey) { this.prowlKey = this.turnKey; this.prowlSubs = new Set(); } for (const [o] of hits) for (const s of F.subsOf(this, o)) this.prowlSubs.add(s); }
       // The Ring, level 4: whenever your Ring-bearer deals combat damage to a player, each opponent loses 3 life.
       if (this.ringLevel >= 4 && this.ringBearer && hits.some(([o]) => o === this.ringBearer)) { this.note('    the Ring: each opponent loses 3 life'); for (const p of this.livingOpps()) this.loseLifeOpp(p, 3); }
       this.flush();

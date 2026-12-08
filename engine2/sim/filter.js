@@ -600,6 +600,12 @@ function extraSubs(g, obj) {
   if (d.isLand) { const h = obj.home || g; const r = h.rules && h.rules(); if (r && r.landSubs && r.landSubs.length) out.push(...r.landSubs); }
   return out;
 }
+/** A permanent's creature/land subtypes as they are now: printed, less one a text change replaced (New Blood), plus the added ones. */
+function subsOf(g, obj) {
+  const d = obj.def, sw = obj.subSwap, base = sw ? d.subLc.filter(s => s !== sw.from) : d.subLc, ex = extraSubs(g, obj);
+  return ex.length ? base.concat(ex) : base;
+}
+function hasSub(g, obj, s) { return subsOf(g, obj).includes(s); }
 function condition(g, cond, ctx) {
   if (!cond) return true;
   const src = ctx && ctx.src;
@@ -1051,4 +1057,4 @@ function condition(g, cond, ctx) {
   return null;
 }
 
-module.exports = { matches, select, quantity, condition, interpretText, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs };
+module.exports = { matches, select, quantity, condition, interpretText, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub };
