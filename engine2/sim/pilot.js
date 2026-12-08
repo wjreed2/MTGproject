@@ -1567,8 +1567,49 @@ function makePilot(options) {
      * - Replicate: as many copies as the spare mana pays, at most 3 (2 with other spells in hand); never for a spell that
      *   counters (there is one spell to aim at) or for one with no effect worth repeating.
      */
-    wantsOptional(g, obj, kind, spec, max) {
+    /**
+     * Splice, cipher, casualty (K3), the AI's rules:
+     * - Splice (wantsOptional 'splice', `card` the splice card): spliced when the card's own effects are worth something
+     *   (effects.estimate > 0) and the spare mana pays it (castable checks); splicing keeps the card, so it is preferred to
+     *   casting it. Other parts: never "return a creature to hand" (it costs a card's worth of tempo); "exile N cards from
+     *   your graveyard" only with N + 2 there; "an opponent gains N life" when the spliced effect is worth more than 1;
+     *   life, discard and sacrifice as for the K2 costs below; tapping a creature is paid.
+     * - Casualty (chooseCasualty): the least valuable eligible creature (tokens first, then the smallest mana value; never a
+     *   commander), and only when it is worth less than the spell (its mana value at most the spell's) and the copy is worth
+     *   having (estimate > 0; never a counterspell's copy with one spell to aim at). Casualty X (Ob Nixilis): the creature
+     *   with the most power among those cheap enough (the copy's loyalty), power 1 or more.
+     * - Cipher (chooseCipherHost): the creature most likely to connect: evasion (flying, shadow, menace, horsemanship,
+     *   fear, intimidate, can't be blocked) first, then power; a defender or a 0-power creature only when nothing else.
+     * - "An opponent gains N life" (chooseLifeGiftOpp): the opponent with the most life.
+     */
+    chooseCasualty(g, obj, cands) {
+      const d = obj.def, c = d.casualty;
+      if (!c) return null;
+      const effs = d.statics.flatMap(r => r.a.effects || []);
+      if (effs.some(e => e.op === 'counter_spell') && !(g.table && g.table.stack.filter(it => it.kind === 'spell' && it.g !== g).length > 1)) return null;
+      if (!d.isPermanent && effects.estimate(g, effs, { src: obj, spell: true }) <= 0) return null;
+      const worth = o => (o.isCommander ? 99 : o.isToken ? 0 : (o.def.mv || 0));
+      const ok = cands.filter(o => !o.isCommander && worth(o) <= Math.max(1, d.mv || 0));
+      if (!ok.length) return null;
+      if (c.n === 'X') { const best = ok.slice().sort((a, b) => g.chars(b).power - g.chars(a).power || worth(a) - worth(b))[0]; return g.chars(best).power >= 1 ? best : null; }
+      return ok.slice().sort((a, b) => worth(a) - worth(b) || g.chars(a).power - g.chars(b).power)[0];
+    },
+    chooseCipherHost(g, card, cands) {
+      const evade = o => ['flying', 'shadow', 'menace', 'horsemanship', 'fear', 'intimidate', 'unblockable'].some(k => g.hasKw(o, k)) || !!(o.cantBeBlocked);
+      const score = o => (g.hasKw(o, 'defender') ? -100 : 0) + (evade(o) ? 20 : 0) + Math.max(0, g.chars(o).power) * 2 + (g.chars(o).power > 0 ? 5 : 0) - (o.isToken ? 1 : 0);
+      return cands.slice().sort((a, b) => score(b) - score(a))[0] || null;
+    },
+    chooseLifeGiftOpp(g, opps) { return opps.slice().sort((a, b) => b.game.you.life - a.game.you.life)[0] || null; },
+    wantsOptional(g, obj, kind, spec, max, card) {
       const d = obj.def;
+      if (kind === 'splice') {
+        if (!card) return 0;
+        const v = effects.estimate(g, card.def.statics.flatMap(r => r.a.effects || []), { src: obj, spell: true });
+        if (!(v > 0)) return 0;
+        return spec.parts.every(p => p.kind === 'return' ? false : p.kind === 'exile_gy' ? g.you.graveyard.filter(o => o !== obj).length >= p.n + 2
+          : p.kind === 'opp_life' ? v > 1 : p.kind === 'life' ? g.you.life - p.n >= 15 : p.kind === 'discard' ? g.you.hand.filter(o => o !== obj && o !== card).length >= p.n + 2
+          : p.kind === 'sacrifice' ? g.bf.filter(o => o.def.isLand).length - p.n >= 7 : true) ? 1 : 0;
+      }
       const partsOk = k => spec.parts.every(p => {
         const n = p.n * k;
         if (p.kind === 'life') return g.you.life - n >= 15;

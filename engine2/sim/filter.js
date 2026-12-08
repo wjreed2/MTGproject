@@ -153,6 +153,8 @@ function interpretText(text) {
   // "attacking you or a planeswalker you control" (Soul Snare): an attacker whose controller sent it at this player.
   eat(/\b(?:that'?s )?attacking you(?: or a planeswalker you control)?\b/g, (g, o) => { const h = o.home || g; const p = o.attacking && h.attackPlan && h.attackPlan.get(o); return !!p && (p.game === g); });
   eat(/\battacking\b/g, (g, o) => !!o.attacking);
+  // "each blocked creature" (509.1h: an attacking creature that became blocked this combat stays blocked)
+  eat(/(?<!un)\bblocked\b(?! by)/g, (g, o) => { const h = o.home || g; return !!o.attacking && !!h.combat && !!h.combat.blocked && h.combat.blocked.has(o); });
   eat(/\bblocking\b/g, (g, o) => !!o.blocking && !!g.table && !!g.table.active && o.blocking === g.table.active.turnKey && !!g.table.active.combat);
   eat(/\buntapped\b/g, (g, o) => !o.tapped);
   eat(/\btapped\b/g, (g, o) => !!o.tapped);

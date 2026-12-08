@@ -2210,6 +2210,53 @@ for (const colour of ['red', 'green']) {
   check('Ruinous Path for its awaken cost: the person picks the land (the Forest)', asks.some(p => p.purpose === 'awaken') && fo && (fo.counters || {})['+1/+1'] === 4, [asks.map(p => p.purpose || p.what), fo && fo.counters]);
   check('…the Forest is a 4/4 Elemental creature with haste, still a land; the Giant is destroyed; the table says awaken', fo && g.isCreature(fo) && g.isLandObj(fo) && g.chars(fo).power === 4 && g.chars(fo).keywords.has('haste') && at(TT, 1, 'Hill Giant') === 'graveyard' && A.ops.some(op => /cast Ruinous Path for its awaken cost/.test(op.text || '')), fo && [g.chars(fo), at(TT, 1, 'Hill Giant')]);
 }
+// K3: splice, cipher, casualty at the person's seat (scripts/sim-playtest-k3-test.js is the kernel side).
+for (const c of require('./fixtures/playtest-cards-k3.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // Splice: Glacial Ray cast with the other Glacial Ray spliced onto it; it stays in hand; each text's target chosen on cast.
+  let TT = null, legal = null; const asks = [];
+  const { A } = scenario(deckOf(['Glacial Ray', 'Glacial Ray'], 'Mountain'), deckOf(['Hill Giant'], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain', 'Mountain'], hand: ['Glacial Ray', 'Glacial Ray'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.r) return null; A.r = 1; legal = ctx.legal.filter(a => a.card.name === 'Glacial Ray'); return { type: 'cast', card: { name: 'Glacial Ray' } }; },
+      ask(p) { asks.push(p); if (p.kind === 'choose' && p.what === 'splice') return { choose: p.options.map(o => o.key) }; if (p.kind === 'choose') { const o = p.options.find(x => x.key === 'player:1'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const g = TT.games[0], sq = asks.find(p => p.what === 'splice');
+  check('Glacial Ray: the action lists the splice card; the person is asked which cards to splice (cost shown)', (legal || []).some(a => (a.splice || []).some(x => /Glacial Ray \(Splice onto Arcane \{1\}\{R\}\)/.test(x))) && !!sq && sq.min === 0 && /\{1\}\{R\}/.test(sq.text || ''), [legal && legal.map(a => a.splice), sq && sq.text]);
+  check('…spliced: two target choices, 2 + 2 damage to the opponent; one Glacial Ray stays in hand; the table says it was spliced', asks.filter(p => p.kind === 'choose' && p.what !== 'splice').length === 2 && TT.games[1].you.life === 36 && g.you.hand.filter(o => o.def.name === 'Glacial Ray').length === 1 && A.ops.some(op => /cast Glacial Ray with Glacial Ray spliced onto it/.test(op.text || '')), [TT.games[1].you.life, g.you.hand.map(o => o.def.name), A.ops.filter(op => op.type === 'cast').map(op => op.text)]);
+}
+{
+  // Cipher: Shadow Slice encoded on Serra Angel (the person picks); the Angel connects: the person may cast a copy.
+  let TT = null; const asks = [];
+  const { A } = scenario(deckOf(['Shadow Slice', 'Serra Angel', 'Grizzly Bears'], 'Swamp'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Swamp', 'Swamp', 'Swamp', 'Swamp', 'Swamp', 'Serra Angel', 'Grizzly Bears'], hand: ['Shadow Slice'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1') return null;
+        if (!A.r) { A.r = 1; return { type: 'cast', card: { name: 'Shadow Slice' } }; }
+        if (A.r === 1) { A.r = 2; return { type: 'attack', attacks: [{ card: { name: 'Serra Angel' }, target: 'player:1' }] }; }
+        return null; },
+      ask(p) { asks.push(p); if (p.kind === 'choose' && p.what === 'cipher') { const o = p.options.find(x => x.name === 'Serra Angel'); return { choose: [o.key] }; } if (p.kind === 'yesno' && p.what === 'may_cast') return { yes: true }; if (p.kind === 'choose') { const o = p.options.find(x => x.key === 'player:1'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const cq = asks.find(p => p.what === 'cipher'), mq = asks.find(p => p.what === 'may_cast');
+  check('Shadow Slice: the person is asked which creature to encode it on (or none): both creatures offered', !!cq && cq.min === 0 && cq.options.some(o => o.name === 'Serra Angel') && cq.options.some(o => o.name === 'Grizzly Bears'), cq && [cq.min, cq.options.map(o => o.name)]);
+  check('…Serra Angel deals combat damage: asked to cast a copy free; 3 + 4 + 3 = 10 life lost; the table shows the encoding and the copy', !!mq && TT.games[1].you.life === 30 && A.ops.some(op => /encoded on Serra Angel/.test(op.text || '')) && A.ops.some(op => /Shadow Slice without paying its mana cost/.test(op.text || '')), [TT.games[1].you.life, mq && mq.text, A.ops.filter(op => /Shadow Slice/.test(op.text || '')).map(op => op.text)]);
+}
+{
+  // Casualty 2: Light 'Em Up. Only creatures with power 2 or greater are offered; the copy's target is chosen again.
+  let TT = null; const asks = [];
+  const { A } = scenario(deckOf(["Light 'Em Up", 'Hill Giant', 'Raging Goblin'], 'Mountain'), deckOf(['Llanowar Elves', 'Ornithopter'], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Hill Giant', 'Raging Goblin'], hand: ["Light 'Em Up"] }, 1: { battlefield: ['Island', 'Llanowar Elves', 'Ornithopter'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.r) return null; A.r = 1; return { type: 'cast', card: { name: "Light 'Em Up" } }; },
+      ask(p) { asks.push(p); if (p.kind === 'choose' && p.what === 'casualty') { const o = p.options.find(x => x.name === 'Hill Giant'); return { choose: [o.key] }; }
+        if (p.kind === 'choose') { const n = asks.filter(q => q.kind === 'choose' && q.what !== 'casualty').length; const o = p.options.find(x => x.name === (n === 1 ? 'Llanowar Elves' : 'Ornithopter')); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const kq = asks.find(p => p.what === 'casualty');
+  check("Light 'Em Up: asked for casualty 2 — Hill Giant offered, Raging Goblin (power 1) not", !!kq && kq.min === 0 && kq.options.some(o => o.name === 'Hill Giant') && !kq.options.some(o => o.name === 'Raging Goblin'), kq && kq.options.map(o => o.name));
+  check('…the Giant is sacrificed; the spell and its copy (new target) kill the Elves and the Ornithopter; the table says casualty', at(TT, 0, 'Hill Giant') === 'graveyard' && at(TT, 1, 'Llanowar Elves') === 'graveyard' && at(TT, 1, 'Ornithopter') === 'graveyard' && A.ops.some(op => /casualty paid/.test(op.text || '')), [at(TT, 0, 'Hill Giant'), at(TT, 1, 'Llanowar Elves'), at(TT, 1, 'Ornithopter'), asks.map(p => p.what)]);
+}
+{
+  // Casualty with a creature of too little power named in the intent: refused, with the reason.
+  const { A } = scenario(deckOf(["Light 'Em Up", 'Raging Goblin'], 'Mountain'), deckOf(['Llanowar Elves'], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Raging Goblin'], hand: ["Light 'Em Up"] }, 1: { battlefield: ['Island', 'Llanowar Elves'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.r) return null; A.r = 1; return { type: 'cast', card: { name: "Light 'Em Up" }, casualty: { name: 'Raging Goblin' } }; },
+      ask(p) { return null; } }, { maxTurns: 1 });
+  check("Light 'Em Up with casualty naming Raging Goblin (power 1): refused, saying why", refusals(A).some(r => /casualty 2 needs a creature you control with power 2 or greater \(Raging Goblin has power 1\)/.test(r)), refusals(A));
+}
 // (F1 cards: the AI side of each is in scripts/sim-playtest-f1-test.js)
 for (const c of require('./fixtures/playtest-cards-f1.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
 for (const two of [false, true]) {

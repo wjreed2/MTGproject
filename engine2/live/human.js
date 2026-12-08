@@ -359,6 +359,30 @@ function makeHumanPilot(D) {
       const d = ai.chooseAuraHost(g, aura);
       return D.choose({ what: 'aura_host', text: `${aura.def.name}: enchant which creature?`, cands, min: 1, max: 1, dflt: d ? [d] : [cands[0]], source: aura })[0] || null;
     },
+    // ── splice / cipher costs and choices (K3) ──────────────────────────────
+    /** Cipher (702.99a): "you may exile this spell card encoded on a creature you control" — which one, or none. */
+    chooseCipherHost(g, card, cands) {
+      if (!cands.length) return null;
+      const d = ai.chooseCipherHost(g, card, cands);
+      return D.choose({ what: 'cipher', text: `${card.def.name} (cipher): exile it encoded on a creature you control? Whenever that creature deals combat damage to a player, you may cast a copy of it without paying its mana cost. (Choose none to put it into your graveyard)`, cands, min: 0, max: 1, dflt: d ? [d] : [], source: card })[0] || null;
+    },
+    /** A splice cost "An opponent gains 5 life" (Roar of Jukai): which opponent. */
+    chooseLifeGiftOpp(g, opps, n, label) {
+      if (opps.length <= 1) return opps[0] || null;
+      const dflt = ai.chooseLifeGiftOpp(g, opps) || opps[0];
+      return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, options: opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })), default: { choose: ['player:' + dflt.game.seat] },
+        text: `${label}: which opponent gains ${n} life?` }, a => { const k = a && [].concat(a.choose || [])[0]; return opps.find(p => k === 'player:' + p.game.seat || String(k) === String(p.game.seat)) || dflt; });
+    },
+    /** A cost "Tap an untapped white creature you control" (splice): which. */
+    chooseTapCost(g, cands, n, obj, label) {
+      if (forced(cands, n)) return cands.slice(0, n);
+      return D.choose({ what: 'tap', text: `${label}: tap ${n === 1 ? 'which creature' : n + ' creatures'}?`, cands, min: n, max: n, dflt: cands.slice(0, n), source: obj });
+    },
+    /** A cost "Return a blue creature you control to its owner's hand" (splice): which. */
+    chooseBounceCost(g, cands, n, obj, label) {
+      if (forced(cands, n)) return cands.slice(0, n);
+      return D.choose({ what: 'return', text: `${label}: return which ${n === 1 ? 'creature' : n + ' creatures'} to its owner's hand?`, cands, min: n, max: n, dflt: cands.slice().sort((a, b) => (a.def.mv || 0) - (b.def.mv || 0)).slice(0, n), source: obj });
+    },
     keepOnTop(g, obj) { return D.yesno({ what: 'scry', private: true, card: obj, text: `${obj.def.name} is on top of your library. Keep it there? (no: away)`, dflt: ai.keepOnTop(g, obj) }); },
     declineDraw(g, n) { return !D.yesno({ what: 'may_draw', text: `Draw ${n === 1 ? 'a card' : n + ' cards'}?`, dflt: !ai.declineDraw(g, n) }); },
     wantsDiscard(g, n) { return D.yesno({ what: 'may_discard', text: `Discard ${n === 1 ? 'a card' : n + ' cards'} (to get what follows)?`, dflt: ai.wantsDiscard(g, n) }); },

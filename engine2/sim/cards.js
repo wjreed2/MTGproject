@@ -17,7 +17,7 @@ const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'livin
   'evolve', 'eternalize', 'embalm', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
   'aftermath', 'improvise', 'retrace', 'jump-start', 'rebound', 'myriad', 'devour', 'boast', 'hideaway', 'changeling', 'soulbond', 'desertwalk', 'start your engines!', 'max speed', 'cascade', 'mutate',
   'morph', 'megamorph', 'disguise', 'manifest', 'cloak', 'manifest dread', 'bestow', 'disturb', 'prototype', 'exalted',
-  'buyback', 'replicate', 'entwine', 'fuse', 'awaken']);
+  'buyback', 'replicate', 'entwine', 'fuse', 'awaken', 'splice', 'cipher', 'casualty']);
 const KEYWORDS_MOOT = new Set(['trample', 'menace', 'reach', 'first strike', 'deathtouch', 'hexproof', 'shroud', 'ward',
   'protection', 'fear', 'intimidate', 'skulk', 'shadow', 'horsemanship', 'unblockable', 'goad',
   'islandwalk', 'mountainwalk', 'swampwalk', 'forestwalk', 'plainswalk', 'landwalk', 'regenerate', 'enchant',
@@ -165,6 +165,7 @@ function buildDef(entry) {
 }
 
 const NUMW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+const COLOUR_LETTER = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 /**
  * An optional cost read from a keyword's words (buyback, replicate, entwine): `{ mana, parts, text }` — `mana` the mana
  * part (parseCost), `parts` the rest: { kind: 'life'|'energy'|'sacrifice'|'discard'|'tap', n, what?, random? }. null when
@@ -185,6 +186,15 @@ function parseOptCost(raw) {
       const w = lc(m[2]).replace(/s$/, ''), basic = { plain: 'Plains', island: 'Island', swamp: 'Swamp', mountain: 'Mountain', forest: 'Forest' }[w];
       out.parts.push({ kind: 'sacrifice', n: NUMW[lc(m[1])], what: basic ? { sub: [basic], controller: 'you' } : { types: [w], controller: 'you' } }); continue;
     }
+    // splice costs (702.47): "Return a blue creature you control to its owner's hand", "Exile four cards from your
+    // graveyard", "An opponent gains 5 life", "Tap an untapped white creature you control"
+    if ((m = /^return (a|an|one|two) (?:(white|blue|black|red|green) )?(creature|artifact|land|permanent)s? you control to its owner'?s hand$/i.exec(p))) {
+      const what = { types: [lc(m[3])], controller: 'you' }; if (m[2]) what.colors = [COLOUR_LETTER[lc(m[2])]];
+      out.parts.push({ kind: 'return', n: NUMW[lc(m[1])], what }); continue;
+    }
+    if ((m = /^exile (a|one|two|three|four|five|six) cards? from your graveyard$/i.exec(p))) { out.parts.push({ kind: 'exile_gy', n: NUMW[lc(m[1])] }); continue; }
+    if ((m = /^an opponent gains (\d+) life$/i.exec(p))) { out.parts.push({ kind: 'opp_life', n: +m[1] }); continue; }
+    if ((m = /^tap an untapped (white|blue|black|red|green) creature you control$/i.exec(p))) { out.parts.push({ kind: 'tap', n: 1, what: { types: ['creature'], colors: [COLOUR_LETTER[lc(m[1])]], controller: 'you' } }); continue; }
     if ((m = /^tap an untapped ([A-Za-z]+) you control$/i.exec(p))) {
       const w = m[1];
       out.parts.push({ kind: 'tap', n: 1, what: /^(creature|artifact|land)$/i.test(w) ? { types: [lc(w)], controller: 'you' } : { sub: [w[0].toUpperCase() + w.slice(1).toLowerCase()], controller: 'you' } }); continue;
@@ -226,6 +236,7 @@ function castOptions(def, entry) {
     // Buyback as a clause of the spell ("…if the buyback cost was paid, put it into your hand"): applied by the kernel.
     if (kw === 'buyback') for (const r of def.statics) if (r.a.effects) r.a.effects = r.a.effects.filter(e => !/buyback cost was paid/i.test(String((e.condition && e.condition.text) || '')));
   }
+  spliceCipherCasualty(def, entry);
   def.fuseDef = null;
   if (def.keywords.has('fuse') && def.layout === 'split' && def.backDef && !entry.isBack) {
     const L = def, Rt = def.backDef, cost = parseCost('');
@@ -260,6 +271,56 @@ function castOptions(def, entry) {
   }
 }
 
+/** Deep copy of IR effect data (plain objects and arrays; anything else kept as it is). */
+function cloneIR(x) {
+  if (Array.isArray(x)) return x.map(cloneIR);
+  if (x && typeof x === 'object' && Object.getPrototypeOf(x) === Object.prototype) { const o = {}; for (const k of Object.keys(x)) o[k] = cloneIR(x[k]); return o; }
+  return x;
+}
+const KW_LINE = { splice: /^splice onto\b/i, cipher: /^cipher\b/i, casualty: /^casualty\b/i };
+const KW_WORDS = { splice: /splice cost|\bsplice onto\b|add this card'?s effects to/i, cipher: /encoded (?:card|on a creature)|\bcipher\b/i, casualty: /\bcasualty\b|sacrifice a creature with power \w+ or greater\. when you do|when you do, copy this spell/i };
+/**
+ * Splice (702.47), cipher (702.99), casualty (702.153) (K3). The kernel runs them itself (Game#castable / #cast /
+ * #_resolveSpell); the IR's own lines for them (a static "copy_spell", an alternative or additional cost "Splice onto
+ * Arcane {1}{R}", a branch "Casualty 1 (…)", a trigger on the encoded creature) are taken out here.
+ * - `def.splice` = { onto: 'arcane' | 'instant or sorcery', cost: parseOptCost, text } (unread: def.optUnread).
+ * - `def.cipher` = true for an instant or sorcery with cipher.
+ * - `def.casualty` = { n: number | 'X', obx } — obx: "The copy isn't legendary and has starting loyalty X" (Ob Nixilis).
+ */
+function spliceCipherCasualty(def, entry) {
+  def.splice = null; def.cipher = false; def.casualty = null;
+  const own = String(def.faceText || def.text || '');
+  const unread = r => { def.optUnread = (def.optUnread || []).concat(r); };
+  const strip = kw => {
+    const line = r => KW_LINE[kw].test(String((r.a ? r.a.text : r.text) || '').trim());
+    const eff = e => KW_LINE[kw].test(String(e.text || '').trim()) || KW_LINE[kw].test(String((e.condition && e.condition.text) || '').trim()) || KW_WORDS[kw].test(String(e.text || '')) || KW_WORDS[kw].test(String((e.condition && e.condition.text) || ''));
+    // a record that is the keyword line goes, unless it also carries other effects (a static holding the whole text box)
+    const only = r => line(r) && !(r.a && r.a.effects && r.a.effects.some(e => !eff(e) && e.op !== 'copy_spell' && !(e.op === 'branch' && (e.sub || []).every(z => z.op === 'copy_spell'))));
+    for (const k of ['statics', 'triggers', 'replacements', 'activated']) if (def[k]) def[k] = def[k].filter(r => !only(r)).map(r => (r.a && r.a.effects && r.a.effects.some(eff) ? Object.assign({}, r, { a: Object.assign({}, r.a, { effects: r.a.effects.filter(e => !eff(e)) }) }) : r)).filter(r => !(r.a && r.a.effects && !r.a.effects.length && k === 'statics'));
+    for (const k of ['additional', 'alternative', 'restrictions']) if (def[k]) def[k] = def[k].filter(r => !line(r) && !KW_WORDS[kw].test(String(r.text || '')));
+  };
+  if (def.keywords.has('splice') || /(?:^|\n)splice onto\b/i.test(own)) {
+    strip('splice');
+    const m = /(?:^|\n)splice onto (arcane|instant or sorcery)\s*(?:[—–-]\s*)?([^\n(]+)/i.exec(own);
+    const cost = m && parseOptCost(m[2].trim());
+    if (m && cost) def.splice = { onto: lc(m[1]), cost, text: 'Splice onto ' + m[1] + (/^\{/.test(cost.text) ? ' ' : '—') + cost.text };
+    else unread('splice not read: ' + ((/(?:^|\n)(splice onto[^\n(]*)/i.exec(own) || [])[1] || '(none)').trim());
+  }
+  if (def.keywords.has('cipher') || /(?:^|\n)cipher\b/i.test(own)) {
+    strip('cipher');
+    if (def.types.has('instant') || def.types.has('sorcery')) def.cipher = true; else unread('cipher on a card that is not an instant or sorcery');
+  }
+  if (def.keywords.has('casualty') || /(?:^|\n)casualty\b/i.test(own)) {
+    strip('casualty');
+    const m = /(?:^|\n)casualty (\d+|x)\b/i.exec(own);
+    if (!m) unread('casualty not read');
+    else if (/^x$/i.test(m[1])) {
+      // "Casualty X. The copy isn't legendary and has starting loyalty X." — X is the sacrificed creature's power
+      if (/casualty x\. the copy isn'?t legendary and has starting loyalty x\./i.test(own) && def.types.has('planeswalker')) def.casualty = { n: 'X', obx: true };
+      else unread('casualty X not read: ' + own.split('\n')[0]);
+    } else def.casualty = { n: +m[1] };
+  }
+}
 /**
  * The other forms a card can be cast in, each a def of its own whose `formBase` is the card (Game#move turns a permanent
  * or spell back into its card as it leaves the battlefield or the stack):
@@ -358,7 +419,8 @@ function finishDef(def) {
       const ts = f.types.map(lc), other2 = ts.find(t => t === 'artifact' || t === 'enchantment' || t === 'land');
       if (ts.includes('creature') && other2 && new RegExp('\\b' + other2 + ' creatures?\\b', 'i').test(a.text || '') && !new RegExp('\\b' + other2 + '(s)?(,| or| and) (a |an )?creatures?\\b', 'i').test(a.text || '')) f.typesAll = true;
     }
-    if (isManaAbility(a)) def.manaAbilities.push(rec);
+    // a spell's "Add {R}{R}{R}" (Desperate Ritual) is its effect, not a mana ability (605.1: only activated or triggered abilities are)
+    if (isManaAbility(a) && !(a.kind === 'mana' && !a.cost && (def.types.has('instant') || def.types.has('sorcery')))) def.manaAbilities.push(rec);
     else if (a.kind === 'triggered' || a.kind === 'ward_like') { if (a.trigger) def.triggers.push(rec); }
     else if (a.kind === 'activated') def.activated.push(rec);
     else if (a.kind === 'replacement') def.replacements.push(rec);
@@ -618,4 +680,4 @@ function tokenDef(spec) {
   return def;
 }
 
-module.exports = { parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT };
+module.exports = { cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT };

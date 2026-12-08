@@ -165,7 +165,7 @@ function entwinedModes(e, ctx) {
  * trigger; "cast or copy" ones do hear it). Each copy has its targets chosen anew (the person is asked; the original's are
  * the default). A copy of a permanent spell resolves into a token (608.3f).
  */
-function copyStackSpell(g, item, n, why) {
+function copyStackSpell(g, item, n, why, opts) {
   const T = g.table, orig = item.obj, d = copyFace(orig.def);
   if (!n || n < 1) return false;
   n = Math.min(n, capOf(g, 'spellCopies', MAX_SPELL_COPIES));
@@ -176,8 +176,17 @@ function copyStackSpell(g, item, n, why) {
     for (const k of ['kicked', 'xPaid', 'castX', 'paidX', 'entwined', 'spentAs', 'manaSpent', 'castMode', 'spreePicks', 'striveTargets', 'gift']) shadow[k] = orig[k];
     const ic = item.ctx || {};
     const cctx = { src: shadow, x: ic.x, spell: true, want: ic.want || null, aim: ic.aim || null };
+    // A copy of a counterspell may have a new target (707.10c): the spell it counters is chosen again among the spells on
+    // the stack (AI: one not yet aimed at first, the original's otherwise; the person is asked: D.chooseStack).
+    if (T && ic.aim && ic.aim.kind === 'spell' && d.statics.some(r => (r.a.effects || []).some(e => e.op === 'counter_spell'))) {
+      const cands = T.stack.filter(it => it.kind === 'spell' && it !== item && it.obj && it.obj.zone === 'stack' && !(it.copy && it.obj === shadow));
+      const fresh = cands.filter(it => !spread.has(it));
+      const pool = g.pilot.chooseStackSpell && g.pilot.chooseStackSpell.length >= 3 ? cands : (fresh.length ? fresh : cands);
+      const pick = pool.length > 1 && g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, pool, shadow) : null;
+      if (pick && cands.includes(pick)) { cctx.aim = pick; spread.add(pick); }
+    }
     if (ic.modePicks) cctx.modePicks = new Map(ic.modePicks);
-    const runIt = d.isPermanent ? () => { g.note(`    the copy of ${d.name} becomes a token`); g.createToken(d, {}); }
+    const runIt = d.isPermanent ? () => { g.note(`    the copy of ${d.name} becomes a token`); g.createToken(opts && opts.tokenDef ? opts.tokenDef(d) : d, {}); }
       : () => { if (fizzles(g, cctx)) { g.note(`    the copy of ${d.name} fizzles (no legal target)`); return; } for (const rec of d.statics) run(g, rec.a.effects, cctx); };
     if (T) {
       if (!d.isPermanent) {
@@ -233,7 +242,8 @@ function announce(g, list, ctx) {
         { const vm = e.n && e.n.of && /^creature types? noted for target permanent you control named (.+)$/i.exec(String(e.n.of.text || '').trim());
           if (vm && !ctx.announced.has(e.n)) { const js = g.bf.filter(o => String(o.def.name).toLowerCase() === vm[1].toLowerCase()).sort((a, b) => (b.noted || []).length - (a.noted || []).length).slice(0, 1); if (js.length) pin(g, ctx, e.n, js); } }
         const fbGrant = e.op === 'grant_ability' && /^flashback$/i.test(String(e.keyword || '')) && isTargeted(e);     // Snapcaster Mage
-        if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || fbGrant) && !isThose(e) && !isBolster(e)) {
+        // "That creature gains haste" after a clause that returned it (Goryo's Vengeance): no target of its own (it reads ctx.last / ctx.aimed on resolution)
+        if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || fbGrant) && !isThose(e) && !isBolster(e) && !(isAnaphor(e) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {
           ctx.announced.add(e);
           // A clause with no target of its own is only looked at here; what it can't read is recorded when it resolves.
           const quiet = !isTargeted(e) && !playerTargeted(e, ctx), was = g.quietSkips;
@@ -244,9 +254,13 @@ function announce(g, list, ctx) {
           if (depth && !ctx.picked.has(e) && !(ctx.tpPick && ctx.tpPick.has(e)) && !(ctx.anyPick && ctx.anyPick.has(e))) ctx.announced.delete(e);        // nothing to pick yet (it refers to an earlier result): decided on resolution
         }
         // "Target player …" / "target opponent …": the player, whatever the op.
-        if (playerTargeted(e, ctx) && !(ctx.anyPick && ctx.anyPick.has(e)) && !(ctx.tpPick && ctx.tpPick.has(e))) {
+        // the IR's second effect of one sentence ("Target player draws seven cards and loses 7 life": both filed with that
+        // sentence as their text) is about the same target player, not a second one
+        const same = playerTargeted(e, ctx) && e.text && ctx.tpPick ? es.slice(0, es.indexOf(e)).reverse().find(x => x.text === e.text && ctx.tpPick.has(x)) : null;
+        if (same && !(ctx.tpPick.has(e))) (ctx.tpFollow = ctx.tpFollow || new Map()).set(e, ctx.tpPick.get(same));
+        else if (playerTargeted(e, ctx) && !(ctx.anyPick && ctx.anyPick.has(e)) && !(ctx.tpPick && ctx.tpPick.has(e))) {
           // the effects after it about the same player ("…reveals their hand … That player discards that card")
-          const rest = es.slice(es.indexOf(e) + 1), stop = rest.findIndex(x => TP_TEXT.test(x.text || ''));
+          const rest = es.slice(es.indexOf(e) + 1), stop = rest.findIndex(x => TP_TEXT.test(x.text || '') && x.text !== e.text);
           ctx.tpChain = (stop < 0 ? rest : rest.slice(0, stop)).filter(x => playerWho(x)).map(x => x.op);
           try { chosenPlayer(g, e, ctx); } finally { ctx.tpChain = null; }
         }
@@ -316,6 +330,8 @@ function isTargeted(e) {
   if (!t) return false;
   const words = (e.text || '') + ' ' + ((t.object && t.object.text) || '');
   if (/\btargets?\b/i.test(words)) return true;
+  // "…then you may return a creature card from your graveyard to your hand" (Dig Up the Body): chosen on resolution, not a target
+  if (/\b(?:return|put) (?:a|an|one) [a-z ]*?cards? from your graveyard\b/i.test(String(e.text || ''))) return false;
   // "Destroy those creatures instead" (Twinstrike): the ones an earlier clause targeted, not targets of its own.
   if (/^(?:those|that|these|this|the|it|them)\b/i.test(String((t.object && t.object.text) || '').trim())) return false;
   return !!t.n_targets;
@@ -1384,7 +1400,7 @@ const OPS = {
     }
     if (kw === 'prepared') { if (!ctx.src || ctx.src.zone !== 'battlefield' || !ctx.src.def.prepDef) return false; ctx.src.prepared = true; g.dirty(); return true; }
     // "That token gains haste" — the thing this ability just made.
-    const targets = !(isAnaphor(e) && ctx.aimed && ctx.aimed.length) && ctx.last && ctx.last.length && (/\b(it|that token|those tokens|the token|except it)\b/i.test(e.text || '') || (/^that creature gains\b/i.test(String(e.text || '').trim()) && !(e.target && e.target.object))) ? ctx.last.filter(o => o.zone === 'battlefield') : ownTargets(g, e, ctx);
+    const targets = !(isAnaphor(e) && ctx.aimed && ctx.aimed.length) && ctx.last && ctx.last.length && (/\b(it|that token|those tokens|the token|except it)\b/i.test(e.text || '') || (/^that creature gains\b/i.test(String(e.text || '').trim()) && (!(e.target && e.target.object) || /^that creature$/i.test(String(e.target.object.text || '').trim())))) ? ctx.last.filter(o => o.zone === 'battlefield') : ownTargets(g, e, ctx);
     for (const o of targets) g.addMod(o, { kw, until: untilOf(e) });
     return targets.length > 0;
   },

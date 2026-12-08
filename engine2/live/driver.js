@@ -470,6 +470,38 @@ function makeDriver(c, port, hs) {
           }
         }
       }
+      // Splice (702.47, K3): which cards in hand to reveal and splice onto it, each adding its splice cost (also when cast
+      // without paying its mana cost). Only cards whose cost (with the others chosen) can be paid and whose targets are there.
+      let splice = [];
+      { const cands = g.spliceCands(obj, def);
+        if (cands.length) {
+          const fits = picks => { const c = cloneCost(cost); for (const o of picks) { c.generic += o.def.splice.cost.mana.generic; c.pips.push(...o.def.splice.cost.mana.pips); } return L.payPlan(g, c, obj) && g.optPartsOkAll(picks.map(o => o.def.splice.cost), obj) ? c : null; };
+          const ok = cands.filter(o => fits([o]));
+          if (ok.length) {
+            let picks;
+            if (ev.splice != null) {
+              picks = [].concat(ev.splice).map(r => cands.find(o => D.refMatches(o, r))).filter(Boolean);
+              if (picks.length !== [].concat(ev.splice).length) { D.refuse(`${def.name}: only cards in your hand with splice onto ${def.subLc.includes('arcane') ? 'Arcane or onto instant or sorcery' : 'instant or sorcery'} can be spliced onto it`, ev); return null; }
+            } else picks = D.choose({ what: 'splice', text: `${def.name}: splice cards from your hand onto it? Each stays in your hand; its effects are added to the spell. ${ok.map(o => o.def.name + ' (' + o.def.splice.cost.text + ')').join(', ')}`, cands: ok, min: 0, max: ok.length, dflt: [], source: obj });
+            picks = [...new Set(picks || [])];
+            const c = fits(picks);
+            if (picks.length && !c) { D.refuse(`${def.name}: the splice costs of ${picks.map(o => o.def.name).join(' and ')} cannot all be paid`, ev); return null; }
+            if (c) { cost.generic = c.generic; cost.pips = c.pips; splice = picks; }
+          }
+        } }
+      // Casualty N (702.153): sacrifice a creature with power N or greater as it is cast to copy it (or none).
+      let casualty = null;
+      if (def.casualty) {
+        const cands = g.casualtyCands(obj, def);
+        const n = def.casualty.n;
+        if (ev.casualty != null && ev.casualty !== false) {
+          const named = g.bf.find(o => D.refMatches(o, ev.casualty));
+          if (!named || !cands.includes(named)) { D.refuse(`${def.name}: casualty ${n} needs a creature you control with power ${n === 'X' ? '0' : n} or greater${named ? ` (${named.def.name} has power ${g.isCreature(named) ? g.chars(named).power : 'none'})` : ''}`, ev); return null; }
+          casualty = named;
+        } else if (ev.casualty == null && cands.length) {
+          casualty = D.choose({ what: 'casualty', text: `${def.name}: casualty ${n} — sacrifice a creature with power ${n === 'X' ? 'X (the copy has starting loyalty X)' : n + ' or greater'} to copy this spell? (Choose none to cast it alone)`, cands, min: 0, max: 1, dflt: [], source: obj })[0] || null;
+        }
+      }
       // Spree: which modes, each adding its cost (the AI's picks are the default); at least one.
       let spree = base.spree || null;
       if (spree && a.mode !== 'free') {
@@ -503,7 +535,7 @@ function makeDriver(c, port, hs) {
       const info = Object.assign({}, base, { cost, plan, x });
       delete info.sac; delete info.liveMode;
       if (action.kicker) info.kicks = kicked ? 1 : 0;   // the sim's own kicker count ("for each time it was kicked")
-      info.buyback = optB; info.entwine = optE; info.replicate = optR;
+      info.buyback = optB; info.entwine = optE; info.replicate = optR; info.splice = splice; info.casualty = casualty;
       if (spree) info.spree = spree;
       info.strive = strive;
       if (a.exileAfter) info.exileAfter = true;
