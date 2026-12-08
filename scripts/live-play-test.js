@@ -2632,6 +2632,58 @@ for (const c of require('./fixtures/playtest-cards-ev2.json').cards) if (!ALL.ha
   check("Goblin Cadets (the person's): blocked by seat 1, the person picks the target opponent (seat 2), who gains control of it",
     asks.length === 1 && T.games[2].bf.some(o => o.def.name === 'Goblin Cadets') && !T.games[0].bf.some(o => o.def.name === 'Goblin Cadets'), { asks, s2: T.games[2].bf.map(o => o.def.name) });
 }
+{
+  // Vulturous Aven (the person's): "Exploit. When this creature exploits a creature, you draw two cards and you lose 2 life."
+  // As exploit resolves the person is asked which creature to sacrifice (or none) and picks Memnite over Hill Giant.
+  const asks = [];
+  const { T } = scenario(deckOf(['Vulturous Aven', 'Memnite', 'Hill Giant'], 'Swamp'), [deckOf([], 'Mountain')],
+    { 0: { battlefield: ['Memnite', 'Hill Giant', 'Swamp', 'Swamp', 'Swamp', 'Swamp'], hand: ['Vulturous Aven'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.cast) return null; A.cast = true; return { type: 'cast', card: { name: 'Vulturous Aven' } }; },
+      ask(p) {
+        if (p.kind === 'choose' && p.what === 'exploit') { asks.push(p.options.map(o => o.name).sort().join(',') + ' min ' + p.min); return { choose: [p.options.find(o => o.name === 'Memnite').key] }; }
+        return null; } }, { maxTurns: 1 });
+  const g0 = T.games[0];
+  check("Vulturous Aven (the person's): asked which creature to exploit (none allowed); Memnite sacrificed, Hill Giant stays; draws two, loses 2",
+    asks.length === 1 && /Memnite/.test(asks[0]) && /Hill Giant/.test(asks[0]) && at(T, 0, 'Memnite') === 'graveyard' && at(T, 0, 'Hill Giant') === 'battlefield' && g0.you.life === 38,
+    { asks, m: at(T, 0, 'Memnite'), life: g0.you.life });
+}
+{
+  // Merfolk Branchwalker (the person's): "When this creature enters, it explores." A nonland card is revealed: the person is
+  // asked whether it goes to the graveyard and says yes.
+  const asks = [];
+  const { T } = scenario(deckOf(['Merfolk Branchwalker', 'Hill Giant', 'Gray Ogre', 'Memnite'], 'Forest'), [deckOf([], 'Mountain')],
+    { 0: { battlefield: ['Forest', 'Forest'], hand: ['Merfolk Branchwalker'], bottom: ['Forest'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.cast) return null; A.cast = true; return { type: 'cast', card: { name: 'Merfolk Branchwalker' } }; },
+      ask(p) { if (p.kind === 'yesno' && p.what === 'explore') { asks.push(p.text); return { yes: true }; } return null; } }, { maxTurns: 1 });
+  const g0 = T.games[0], mb = g0.bf.find(o => o.def.name === 'Merfolk Branchwalker');
+  check("Merfolk Branchwalker (the person's): explores a nonland card; the person is asked and puts it into the graveyard; a +1/+1 counter",
+    asks.length === 1 && !!mb && (mb.counters || {})['+1/+1'] === 1 && g0.you.graveyard.some(o => ['Hill Giant', 'Gray Ogre', 'Memnite'].includes(o.def.name)), { asks, c: mb && mb.counters, gy: g0.you.graveyard.map(o => o.def.name) });
+}
+// (Sonnet audit fixes, EV2 step 6: Oboro Breezecaller / Moonbow Illusionist target any land, the person choosing)
+{
+  // Oboro Breezecaller (the person's): "{2}, Return a land you control to its owner's hand: Untap target land." Every land on
+  // the battlefield is offered (the opponent's, untapped ones too); the person untaps the opponent's tapped Mountain.
+  let q = null;
+  const { T } = scenario(deckOf(['Oboro Breezecaller'], 'Island'), [deckOf([], 'Mountain')],
+    { 0: { battlefield: ['Oboro Breezecaller', 'Island', 'Island', 'Island'] }, 1: { battlefield: ['Mountain', 'Mountain'] },
+      after(T) { T.games[1].bf.find(o => o.def.name === 'Mountain').tapped = true; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.did) return null; A.did = true; const a = ctx.legal.find(x => /Oboro Breezecaller/.test(x.label) && /Untap/i.test(x.label)); return a ? { type: 'activate', id: a.id } : null; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'untap') { q = p; const o = p.options.find(x => x.name === 'Mountain' && x.tapped) || p.options.find(x => x.name === 'Mountain'); return { choose: [o.key] }; } return null; } }, { maxTurns: 1 });
+  const ms = T.games[1].bf.filter(o => o.def.name === 'Mountain');
+  check("Oboro Breezecaller (the person's): asked among every land (the opponent's untapped one too); the opponent's Mountain is untapped",
+    !!q && q.options.filter(o => o.name === 'Mountain').length === 2 && q.options.some(o => o.name === 'Island') && ms.every(o => !o.tapped), { opts: q && q.options.map(o => o.name), t: ms.map(o => o.tapped) });
+}
+{
+  // Moonbow Illusionist (the person's): "{2}, Return a land you control to its owner's hand: Target land becomes the basic land
+  // type of your choice until end of turn." The person is asked for the target among all lands and picks their own Island.
+  let q = null;
+  const { T } = scenario(deckOf(['Moonbow Illusionist'], 'Island'), [deckOf([], 'Mountain')],
+    { 0: { battlefield: ['Moonbow Illusionist', 'Island', 'Island', 'Island', 'Island'] }, 1: { battlefield: ['Mountain'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.did) return null; A.did = true; const a = ctx.legal.find(x => /Moonbow Illusionist/.test(x.label)); return a ? { type: 'activate', id: a.id } : null; },
+      ask(p) { if (p.kind === 'choose' && p.purpose === 'land_type') { q = p; return { choose: [p.options.find(x => x.name === 'Island').key] }; } return null; } }, { maxTurns: 1 });
+  check("Moonbow Illusionist (the person's): asked for the target land among all lands (theirs and the opponent's); picks their own Island",
+    !!q && q.options.some(o => o.name === 'Mountain') && q.options.some(o => o.name === 'Island') && T.games[1].bf.some(o => o.def.name === 'Mountain'), { opts: q && q.options.map(o => o.name) });
+}
 
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');

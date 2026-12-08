@@ -2071,6 +2071,14 @@ function makePilot(options) {
       const best = cands.filter(o => g.chars(o).power > 0).sort((a, b) => g.chars(b).power - g.chars(a).power)[0];
       return best && (untappedLeft > 1 || !g.table) ? best : null;
     },
+    /**
+     * Exploit (702.110a): "you may sacrifice a creature" as the trigger resolves — the cheapest creature it has (chooseSacrifice's
+     * order), only when that is a token or a creature of mana value 2 or less and not its commander; else none.
+     */
+    chooseExploit(g, src, cands) {
+      const pick = this.chooseSacrifice(g, cands.filter(o => !o.isCommander), 1, src)[0];
+      return pick && pick !== src && (pick.isToken || pick.def.mv <= 2) ? pick : null;
+    },
     /** Read ahead (702.155): the chapter to start at — the first, unless a later one is worth more on its own (here: the first). */
     chooseReadAhead(g, saga, last) { return 1; },
     /**
@@ -2183,6 +2191,8 @@ function makePilot(options) {
       const cands = g.bf.filter(o => g.isCreature(o));
       return cands.sort((a, b) => (b.isCommander ? 50 : 0) + g.chars(b).power - (a.isCommander ? 50 : 0) - g.chars(a).power)[0] || null;
     },
+    /** Explore (701.44a): the revealed nonland card goes to the graveyard unless it is one worth drawing next (keepOnTop). */
+    chooseExploreGraveyard(g, explorer, card) { return !this.keepOnTop(g, card); },
     keepOnTop(g, obj) {
       if (obj.def.isLand) return landsInPlay(g) + g.you.hand.filter(o => o.def.isLand).length < 5;
       return priority(g, obj) > 0 && obj.def.mv <= landsInPlay(g) + 2;

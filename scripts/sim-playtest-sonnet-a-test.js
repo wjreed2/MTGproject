@@ -429,6 +429,18 @@ console.log('Oboro Breezecaller: Flying. {2}, Return a land you control to its o
   act(me, src, 0);
   check('Oboro Breezecaller: target land returned as the cost: the ability finds no legal target (the land is in hand, still tapped state irrelevant)', forest.zone === 'hand');
 }
+{
+  // The person's Oboro (a human seat): "target land" is any land, any controller, tapped or not; the person chooses (here an
+  // opponent's tapped Island). The AI's own pick stays a tapped land of its own.
+  const S = setup2('Oboro Breezecaller', { lands: { Island: 3 }, hand: ['Shock'], theirs: ['Island'] }); const { t, me, op, put, src } = S;
+  const theirs = put(op, 'Island'); theirs.tapped = true; op.dirty();
+  me.isHuman = true; let offered = null;
+  me.pilot.chooseUntap = (gg, c) => { offered = c.slice(); return c.includes(theirs) ? [theirs] : []; };
+  keepLand(me, 'Island');
+  act(me, src, 0);
+  check("Oboro Breezecaller (the person's): every land is offered, the opponent's too; the opponent's tapped Island is untapped",
+    !!offered && offered.includes(theirs) && offered.some(o => !o.tapped) && !theirs.tapped, { n: offered && offered.length, t: theirs.tapped });
+}
 
 console.log('Trench Behemoth: Return a land you control to its owner\'s hand: Untap this creature. It gains hexproof until end of turn. Landfall: target creature an opponent controls attacks during its controller\'s next combat phase if able.');
 {

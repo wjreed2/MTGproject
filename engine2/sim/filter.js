@@ -728,6 +728,9 @@ function condition(g, cond, ctx) {
     } }
   { const mv = /^(?:(?:if|as long as) )?there are (\w+) or more mana values among cards in your graveyard$/.exec(t);
     if (mv && num(mv[1]) != null) return new Set(g.you.graveyard.map(o => o.def.mv || 0)).size >= num(mv[1]); }
+  // Henry Wu: "If the exploited creature had power 3 or greater" — its last known power, kept on the 'exploits' event (EXPLOIT_REC).
+  { const ex = /^if the exploited creature had (power|toughness) (\d+) or (greater|less)$/.exec(t);
+    if (ex && ctx && ctx.evt && ctx.evt.event === 'exploits') { const v = ctx.evt[ex[1] === 'power' ? 'otherPower' : 'otherToughness']; return v != null && (ex[3] === 'greater' ? v >= +ex[2] : v <= +ex[2]); } }
   { const nm = /^(?:if )?([a-z]+) (?:was|is) chosen$/.exec(t); if (nm && src && src.def._named && src.def._named.includes(nm[1])) return src.chosenMode === nm[1]; }   // the Sieges: Game#active
   // Meld (Mishra, Claimed by Gix): never without the other half attacking; with it, not modelled (null: logged).
   { const md = /^if (.+?) and a creature named (.+?) are attacking, and you both own and control them$/.exec(t); if (md) return g.bf.some(o => lc(o.def.name) === md[2] && o.attacking) ? null : false; }
