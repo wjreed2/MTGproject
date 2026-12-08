@@ -348,5 +348,51 @@ console.log('read ahead (702.155): choose a chapter as it enters; only that chap
   check('The Cruelty of Gix at chapter II: search (a card to hand) and lose 3 life; chapter I did not happen', (o.counters || {}).lore === 2 && me.you.life === life0 - 3, { lore: o.counters, life: me.you.life });
 }
 
+console.log('three cards the coverage run found wrong');
+{
+  // Rally the Ancestors cast on an opponent's turn: "Exile those creatures at the beginning of your next upkeep" waits for
+  // the caster's own upkeep (not the next player's); "Exile Rally the Ancestors."
+  const { t, g, put } = pod([['Rally the Ancestors', 'Raging Goblin', 'Hill Giant', 'Craw Wurm'], [], []]);
+  const me = g[0], op = g[1]; lands(me, put, 'Plains', 6);
+  const rg = put(me, 'Raging Goblin', 'graveyard'), hg = put(me, 'Hill Giant', 'graveyard'), cw = put(me, 'Craw Wurm', 'graveyard');
+  t.active = op;
+  const ra = put(me, 'Rally the Ancestors', 'hand'); const info = me.castable(ra, 'hand');
+  me.cast(ra, info); me.flush();
+  check('Rally the Ancestors (X=4): the Goblin and the Giant return, not the Craw Wurm (mana value 6); Rally is exiled', rg.zone === 'battlefield' && hg.zone === 'battlefield' && cw.zone === 'graveyard' && ra.zone === 'exile', [info && info.x, rg.zone, hg.zone, cw.zone, ra.zone]);
+  check("…the exile waits for the caster's own upkeep (not the table's next upkeep)", (me.atUpkeep || []).length === 1 && t.nextUpkeep.length === 0, [(me.atUpkeep || []).length, t.nextUpkeep.length]);
+  me.runAt(me.atUpkeep); me.flush();
+  check('…at that upkeep they are exiled', rg.zone === 'exile' && hg.zone === 'exile', [rg.zone, hg.zone]);
+}
+{
+  // Roost of Drakes: "When this enchantment enters, if it was kicked, create a 2/2 blue Drake creature token with flying."
+  const { t, g, put } = pod([['Roost of Drakes'], []]);
+  const me = g[0]; lands(me, put, 'Island', 4);
+  const ro = put(me, 'Roost of Drakes', 'hand'); const info = me.castable(ro, 'hand');
+  me.cast(ro, info); me.flush();
+  check('Roost of Drakes kicked ({U} + {2}{U}): a 2/2 flying Drake, no "if it was kicked" record', info.kicks === 1 && me.bf.filter(o => o.isToken && /Drake/.test(o.def.name)).length === 1 && !skipsOf(me, 'Roost of Drakes').length, [info.kicks, me.bf.filter(o => o.isToken).length, skipsOf(me, 'Roost of Drakes')]);
+}
+{
+  const { t, g, put } = pod([['Roost of Drakes'], []]);
+  const me = g[0]; lands(me, put, 'Island', 1);
+  const ro = put(me, 'Roost of Drakes', 'hand'); const info = me.castable(ro, 'hand');
+  me.cast(ro, info); me.flush();
+  check('Roost of Drakes not kicked: no Drake', !info.kicks && ro.zone === 'battlefield' && !me.bf.some(o => o.isToken), [info.kicks, me.bf.filter(o => o.isToken).length]);
+}
+{
+  // Enduring Victory: "Destroy target attacking or blocking creature. Bolster 1."
+  const { t, g, put } = pod([['Enduring Victory', 'Raging Goblin', 'Hill Giant'], ['Craw Wurm', 'Serra Angel']]);
+  const me = g[0], op = g[1]; lands(me, put, 'Plains', 5); const rg = put(me, 'Raging Goblin'), hg = put(me, 'Hill Giant');
+  const cw = put(op, 'Craw Wurm'), sa = put(op, 'Serra Angel');
+  const ev = put(me, 'Enduring Victory', 'hand');
+  const L = require('../engine2/live/legal');
+  check("Enduring Victory: no legal target while nothing attacks or blocks (the person's seat is told so)", !!L.noTargetReason(me, ev.def, ev), L.noTargetReason(me, ev.def, ev));
+  cw.attacking = true; t.active = op; op.combat = { attackers: [cw], declared: [cw] };
+  me.pilot.chooseEnemyTargets = (gg, c, n) => { me._ev = c.map(o => o.def.name).sort().join(','); return c.slice(0, n); };
+  const info = me.castable(ev, 'hand');
+  if (info) { me.cast(ev, info); me.flush(); }
+  check('the attacking Craw Wurm is the only legal target (not the Serra Angel at home); it is destroyed', me._ev === 'Craw Wurm' && cw.zone === 'graveyard' && sa.zone === 'battlefield', [me._ev, cw.zone]);
+  check('…bolster 1: a +1/+1 counter on my creature with the least toughness (Raging Goblin)', plus(rg) === 1 && plus(hg) === 0, [plus(rg), plus(hg)]);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

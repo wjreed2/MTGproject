@@ -72,9 +72,10 @@ const TARGET_OPS = new Set(['destroy', 'exile', 'bounce', 'tuck', 'tap', 'untap'
 function requiredTargets(def) {
   const out = [];
   if (!def || def.isPermanent) return out;                                  // an Aura's host is chosen another way
-  for (const rec of def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+  for (const rec of def.statics || []) for (const [i, e] of ((rec.a && rec.a.effects) || []).entries()) {
     if (!TARGET_OPS.has(e.op) || !e.target || e.target.up_to) continue;
-    const f = e.target.object, text = String(e.text || (rec.a && rec.a.effects && rec.a.effects.length === 1 ? rec.a.text : '') || '');
+    // its own words; else the ability's (one effect), or the first sentence for the first effect (Enduring Victory)
+    const f = e.target.object, text = String(e.text || (rec.a && rec.a.effects && rec.a.effects.length === 1 ? rec.a.text : i === 0 ? (/^[^.]*\./.exec(String((rec.a && rec.a.text) || '')) || [''])[0] : '') || '');
     if (!f || f.all || f.or_self || (f.zone && f.zone !== 'battlefield') || (e.zone_from && e.zone_from !== 'battlefield')) continue;
     if (!/\btarget\b/i.test(text) || /\bup to\b|\bany (number|target)\b|\bor player\b|\bplayer or\b/i.test(text)) continue;
     out.push(e);

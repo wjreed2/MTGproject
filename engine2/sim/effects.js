@@ -140,6 +140,7 @@ function later(g, ctx, when, fn) {
   const f = g.delayed(fn, src, text);
   if (when === 'combat') (g.combat ? g.afterCombat : ((g.table && g.table.active) || g).endStep).push(f);
   else if (when === 'upkeep') (g.table ? g.table.nextUpkeep : (g.atUpkeep = g.atUpkeep || [])).push(f);
+  else if (when === 'yourUpkeep') (g.atUpkeep = g.atUpkeep || []).push(f);                 // "your next upkeep": this player's own (Game upkeep)
   else ((g.table && g.table.active) || g).endStep.push(f);
 }
 /** What a delayed trigger keeps of the effect that made it (the cards it exiled, what it made, X …): not its targets or flow. */
@@ -978,7 +979,7 @@ const OPS = {
     // "Sacrifice it at the beginning of the next end step" — the thing this ability just made.
     if (ctx.last && ctx.last.length && /\b(it|them|that token|those tokens|the token)\b/i.test(e.text || '')) {
       const victims = ctx.last.slice();
-      if (/beginning of (the|your) next upkeep/i.test(e.text || '')) later(g, ctx, 'upkeep', () => { for (const o of victims) g.sacrifice(o); });
+      if (/beginning of (the|your) next upkeep/i.test(e.text || '')) later(g, ctx, /\byour next upkeep/i.test(e.text || '') ? 'yourUpkeep' : 'upkeep', () => { for (const o of victims) g.sacrifice(o); });
       else if (/end step|end of turn/i.test(e.text || '') || e.duration === 'eot') later(g, ctx, 'end', () => { for (const o of victims) g.sacrifice(o); });
       else for (const o of victims) g.sacrifice(o);
       return true;
@@ -3738,14 +3739,18 @@ function runList(g, list, ctx) {
     // effect knew now (the cards exiled, the tokens made).
     // (Also with the timing only in its text: "At the beginning of the next end step, return those creatures to their owner's
     // hand" (Random Encounter), the creatures "those creatures" named as it resolved.)
-    { const dl = (e.condition && /^at the beginning of (?:the|your) next (end step|turn'?s upkeep|upkeep)$/i.exec(String(e.condition.text || '').trim()))
-        || (!e.condition && e.op !== 'branch' && e.op !== 'modal' && /^at the beginning of (?:the|your) next (end step|turn'?s upkeep|upkeep), /i.exec(String(e.text || '').trim()));
+    { const dl = (e.condition && /^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep)$/i.exec(String(e.condition.text || '').trim()))
+        || (!e.condition && e.op !== 'branch' && e.op !== 'modal' && /^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep), /i.exec(String(e.text || '').trim()));
       if (dl) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         const later = Object.assign({}, e, { condition: null, duration: e.condition ? e.duration : undefined, text: String(e.text || '').trim().replace(/^at the beginning of (?:the|your) next (?:end step|turn'?s upkeep|upkeep), (\w)/i, (m0, c) => c.toUpperCase()).replace(/\s*at the beginning of (?:the|your) next (?:end step|turn'?s upkeep|upkeep)/i, '') });
         const src = ctx.src, carry = carryOf(ctx), text = String(e.text || ctx.abilityText || '').trim();
         const fn = () => { if (!g.eliminated && !g.over && src) g.queueDelayed(src, text, { effects: [later], carry }); };
-        if (/end step/i.test(dl[1])) ((g.table && g.table.active) || g).endStep.push(fn);
+        // "your next upkeep / end step" is this player's own (Rally the Ancestors cast on another player's turn); "the next" is
+        // whoever's comes first.
+        const yours = /^your$/i.test(dl[1]);
+        if (/end step/i.test(dl[2])) (yours ? g : ((g.table && g.table.active) || g)).endStep.push(fn);
+        else if (yours) (g.atUpkeep = g.atUpkeep || []).push(fn);
         else (g.table ? g.table.nextUpkeep : (g.atUpkeep = g.atUpkeep || [])).push(fn);
         ctx.prevDid = true; any = true; continue;
       } }

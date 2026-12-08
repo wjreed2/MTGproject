@@ -100,7 +100,7 @@ console.log('Rally the Ancestors — "Return each creature card with mana value 
   const back = [hg, cw, elf].filter(o => o.zone === 'battlefield');
   check('Rally returned the creatures within X, and only those', back.length >= 1 && back.length < 3 && !(cw.zone === 'battlefield' && hg.zone !== 'battlefield'), back.map(o => o.def.name));
   const bystander = put(me, 'Hill Giant', 'battlefield');        // already there before the upkeep: not "those creatures"
-  me.runAt(t.nextUpkeep); me.flush();
+  me.runAt(me.atUpkeep || []); me.flush();                       // "your next upkeep": the caster's own upkeep queue
   check('at the next upkeep the returned creatures are exiled, the bystander stays', back.every(o => o.zone === 'exile') && bystander.zone === 'battlefield', { back: back.map(o => o.zone), by: bystander.zone });
 }
 

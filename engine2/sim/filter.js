@@ -152,6 +152,8 @@ function interpretText(text) {
   eat(/\bother attacking\b/g, (g, o, src, ref) => !!o.attacking && o !== (ref || src));
   // "attacking you or a planeswalker you control" (Soul Snare): an attacker whose controller sent it at this player.
   eat(/\b(?:that'?s )?attacking you(?: or a planeswalker you control)?\b/g, (g, o) => { const h = o.home || g; const p = o.attacking && h.attackPlan && h.attackPlan.get(o); return !!p && (p.game === g); });
+  // "target attacking or blocking creature" (Enduring Victory): either one (eaten whole, before the two words alone).
+  eat(/\battacking or blocking\b/g, (g, o) => !!o.attacking || (!!o.blocking && !!g.table && !!g.table.active && o.blocking === g.table.active.turnKey && !!g.table.active.combat));
   eat(/\battacking\b/g, (g, o) => !!o.attacking);
   // "each blocked creature" (509.1h: an attacking creature that became blocked this combat stays blocked)
   eat(/(?<!un)\bblocked\b(?! by)/g, (g, o) => { const h = o.home || g; return !!o.attacking && !!h.combat && !!h.combat.blocked && h.combat.blocked.has(o); });
@@ -725,7 +727,8 @@ function condition(g, cond, ctx) {
   { const sm = /^whenever (a player casts their|you cast your|an opponent casts their) (second|third) spell each turn$/.exec(t);
     if (sm && ctx && ctx.evt && ctx.evt.index != null) { const want = sm[2] === 'second' ? 2 : 3; if (sm[1].startsWith('you') && ctx.evt.controller !== 'you') return false; if (sm[1].startsWith('an opponent') && ctx.evt.controller === 'you') return false; return ctx.evt.index === want; } }
   // "If that creature is a Bird, Frog, Otter, or Rat" (Splash Portal): the creature the effect before it was about.
-  { const tm = /^if (?:that creature|it) (?:is|was) (?:an? )?((?:[a-z-]+, )*[a-z-]+,? (?:or|and) (?:an? )?[a-z-]+|[a-z-]+)$/.exec(t);
+  // ("if it was kicked" is the spell's kicker, read below: Roost of Drakes)
+  { const tm = !/^if (?:that creature|it) (?:is|was) kicked$/.test(t) && /^if (?:that creature|it) (?:is|was) (?:an? )?((?:[a-z-]+, )*[a-z-]+,? (?:or|and) (?:an? )?[a-z-]+|[a-z-]+)$/.exec(t);
     if (tm && ctx) { const o = (ctx.last && ctx.last[0]) || (ctx.aimed && ctx.aimed[0]) || (ctx.evt && ctx.evt.obj) || null; if (o && o.def) { const ws = tm[1].split(/,? (?:or|and) |, /).map(w => w.replace(/^an? /, '').trim()); return ws.some(w => o.def.subLc.includes(w) || o.def.types.has(w)); } } }
   // "As long as it's equipped" (Merry, Esquire of Rohan): the source wears an Equipment.
   if (src && /^as long as (?:it'?s|this creature is|~ is) equipped$/.test(t)) return src.zone === 'battlefield' && (src.home || g).bf.some(o => o.attachedTo === src && o.def.isEquipment);
