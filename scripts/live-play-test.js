@@ -345,7 +345,7 @@ function scenario(human, ai, spec, person, cfg) {
   let T = null, D = null;
   const st = stager(spec);
   const A = scripted(person);
-  const res = playDirect(Object.assign({ human, opponents: [].concat(ai), seed: 11, humanSeat: 0, maxTurns: 6, onTable: (t, d) => { T = t; D = d; st(t, d); } }, cfg || {}), A);
+  const res = playDirect(Object.assign({ human, opponents: [].concat(ai), seed: 11, humanSeat: 0, maxTurns: 6, onTable: (t, d) => { T = t; D = d; A.T = t; st(t, d); } }, cfg || {}), A);
   return { res, A, T, D };
 }
 const refusals = A => A.ops.filter(op => op.type === 'refused').map(op => op.text);
@@ -2596,6 +2596,56 @@ console.log('worker and batch');
     A4.attach = s => { send = s; };
     await runLive({ human, opponents, seed: 13, humanSeat: 1, maxTurns: 6 }, A4).done;
     check('through the worker, a stop switched on unasked while the AI players act applies from then on', sentAt != null && before === 0 && after > 0, { sentAt, before, after });
+  }
+  // Ability costs that exile cards from the graveyard, or discard the hand (scripts/sim-playtest-sonnet-b-test.js is the kernel side).
+  for (const c of require('./fixtures/playtest-cards-sb.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+  {
+    // Grim Lavamancer (the person's): {R}, {T}, Exile two cards from your graveyard. They are asked which two of the three
+    // (the Swamp and the Forest, not the Island); both leave the graveyard for exile; the Lavamancer taps and the ability
+    // is on the stack with the cost already paid.
+    let asked = null;
+    const { T, A } = scenario(deckOf(['Grim Lavamancer', 'Island', 'Swamp', 'Forest'], 'Mountain'), [deckOf([], 'Island')],
+      { 0: { battlefield: ['Mountain', 'Grim Lavamancer'], graveyard: ['Island', 'Swamp', 'Forest'] }, 1: {} },
+      { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.did) return null; const a = ctx.legal.find(x => x.type === 'activate' && /Grim Lavamancer/.test(x.label)); if (!a) return null; A.did = true; return { type: 'activate', id: a.id }; },
+        ask(p) {
+          if (p.kind === 'choose' && p.options && p.options.some(o => o.name === 'Swamp') && p.options.some(o => o.name === 'Island') && p.options.some(o => o.name === 'Forest')) { asked = p; return { choose: [p.options.find(o => o.name === 'Swamp').key, p.options.find(o => o.name === 'Forest').key] }; }
+          return null; } }, { maxTurns: 1 });
+    check('Grim Lavamancer (the person\'s): asked which two graveyard cards to exile, the Swamp and Forest are exiled and the Island stays', !!asked && asked.min === 2 && asked.max === 2 && at(T, 0, 'Swamp') === 'exile' && at(T, 0, 'Forest') === 'exile' && at(T, 0, 'Island') === 'graveyard',
+      { asked: asked && { min: asked.min, max: asked.max, o: asked.options.map(o => o.name) }, s: at(T, 0, 'Swamp'), f: at(T, 0, 'Forest'), i: at(T, 0, 'Island'), refused: refusals(A) });
+    check('…and 2 damage was dealt (the opponent is at 38)', T.games[1].you.life === 38, T.games[1].you.life);
+  }
+  {
+    // too few cards: the Lavamancer is not offered with one card in the graveyard
+    let offered = true;
+    scenario(deckOf(['Grim Lavamancer', 'Island'], 'Mountain'), [deckOf([], 'Island')],
+      { 0: { battlefield: ['Mountain', 'Grim Lavamancer'], graveyard: ['Island'] }, 1: {} },
+      { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.did) return null; A.did = true; offered = ctx.legal.some(x => x.type === 'activate' && /Grim Lavamancer/.test(x.label)); return null; } }, { maxTurns: 1 });
+    check('Grim Lavamancer with one card in the graveyard is not in the legal actions', !offered);
+  }
+  {
+    // Necropolis Fiend (the person's): X is asked (limited by the graveyard and the mana), then the cards
+    let xAsk = null, cardAsk = null;
+    const { T, A } = scenario(deckOf(['Necropolis Fiend', 'Island', 'Swamp', 'Forest', 'Plains'], 'Swamp'), [deckOf(['Hill Giant'], 'Island')],
+      { 0: { battlefield: ['Swamp', 'Swamp', 'Swamp', 'Necropolis Fiend'], graveyard: ['Island', 'Swamp', 'Forest', 'Plains'] }, 1: { battlefield: ['Hill Giant'] } },
+      { turn(ctx, A) { if (A.did && ctx.kind === 'turn' && ctx.phase === 'main1' && A.seen == null) A.seen = A.T.games[1].bf.filter(o => o.def.name === 'Hill Giant').map(o => A.T.games[1].chars(o).toughness); if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.did) return null; const a = ctx.legal.find(x => x.type === 'activate' && /Necropolis Fiend/.test(x.label) && x.x); if (!a) return null; A.did = true; A.legal = a; return { type: 'activate', id: a.id }; },
+        ask(p) {
+          if (p.kind === 'x') { xAsk = p; return { value: 2 }; }
+          if (p.kind === 'choose' && p.options && p.options.some(o => o.name === 'Forest') && p.options.length === 4) { cardAsk = p; return { choose: [p.options.find(o => o.name === 'Forest').key, p.options.find(o => o.name === 'Plains').key] }; }
+          if (p.kind === 'choose' && p.options && p.options.some(o => o.name === 'Hill Giant')) return { choose: [p.options.find(o => o.name === 'Hill Giant').key] };
+          return null; } }, { maxTurns: 1 });
+    check('Necropolis Fiend (the person\'s): X is asked (1 to 3, the Swamps), then which 2 cards; Forest and Plains exiled, {2} paid, the Giant (3/3) is 1/1', !!xAsk && xAsk.max === 3 && !!cardAsk && cardAsk.min === 2 && at(T, 0, 'Forest') === 'exile' && at(T, 0, 'Plains') === 'exile' && at(T, 0, 'Island') === 'graveyard'
+      && A.seen && A.seen[0] === 1 && T.games[0].bf.filter(o => o.def.isLand && !o.tapped).length === 1,
+      { x: xAsk && xAsk.max, c: cardAsk && cardAsk.min, f: at(T, 0, 'Forest'), p: at(T, 0, 'Plains'), i: at(T, 0, 'Island'), tough: A.seen, untapped: T.games[0].bf.filter(o => o.def.isLand && !o.tapped).length, refused: refusals(A) });
+  }
+  {
+    // Slate of Ancestry (the person's): {4}, {T}, Discard your hand: the whole hand is discarded (no choice offered), then a card for each creature
+    let askedDiscard = false;
+    const { T, A } = scenario(deckOf(['Slate of Ancestry', 'Hill Giant', 'Elvish Mystic', 'Island', 'Swamp'], 'Plains'), [deckOf([], 'Island')],
+      { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Plains', 'Slate of Ancestry', 'Hill Giant', 'Elvish Mystic'], hand: ['Island', 'Swamp'] }, 1: {} },
+      { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.did) return null; const a = ctx.legal.find(x => x.type === 'activate' && /Slate of Ancestry/.test(x.label)); if (!a) return null; A.did = true; return { type: 'activate', id: a.id }; },
+        ask(p) { if (p.kind === 'choose' && /discard/i.test(p.what || '')) askedDiscard = true; return null; } }, { maxTurns: 1 });
+    check('Slate of Ancestry (the person\'s): the hand (Island, Swamp) is discarded without being asked which, and two cards are drawn (two creatures)', !askedDiscard && at(T, 0, 'Island') === 'graveyard' && at(T, 0, 'Swamp') === 'graveyard' && T.games[0].you.hand.length === 2,
+      { asked: askedDiscard, hand: T.games[0].you.hand.map(o => o.def.name), refused: refusals(A) });
   }
   const after = [1, 2].map(seed => sim.tracePod(batchPod, { seed }).lines.join('\n'));
   check('batch traces identical before and after loading and running the live driver', after.every((t, k) => t === batchBefore[k]));

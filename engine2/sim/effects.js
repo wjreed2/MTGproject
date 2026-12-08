@@ -283,6 +283,19 @@ function announce(g, list, ctx) {
   }
 }
 /** Did it have targets, and are they all illegal now? (Objects in ctx.picked, players in ctx.tpPick.) */
+/**
+ * Is this spell on the stack a legal target for "counter target <red instant or sorcery | noncreature> spell"? The types and
+ * colours the target names, and its "non…" words ("noncreature").
+ */
+function counterFits(e, it) {
+  if (!it || it.kind !== 'spell' || !it.obj || !it.obj.def) return true;
+  const f = (e.target && e.target.object) || {}, d = it.obj.def;
+  const want = (f.types || []).map(t => String(t).toLowerCase()).filter(t => /^(creature|instant|sorcery|artifact|enchantment|planeswalker|battle|land)$/.test(t));
+  if (want.length && !want.some(t => d.types.has(t))) return false;
+  for (const m of String(f.text || '').toLowerCase().matchAll(/\bnon([a-z]+)\b/g)) if (d.types.has(m[1])) return false;
+  if ((f.colors || []).length && !f.colors.some(c => (d.colors || []).includes(c))) return false;
+  return true;
+}
 function fizzles(g, ctx) {
   const objs = ctx.picked ? [...ctx.picked.values()] : [], players = ctx.tpPick ? [...ctx.tpPick.values()].filter(Boolean) : [];
   if (!objs.some(xs => xs.length) && !players.length) return false;
@@ -705,6 +718,14 @@ const OPS = {
     if (regenNext && !ctx.announcing) ctx.skipNext = true;
     return removal(g, e, ctx, (o, h) => { const r = (h || g).destroy(o, noRegen ? { noRegen } : undefined); if (o.zone === 'graveyard' && !o.isToken) (ctx.wentToGy = ctx.wentToGy || []).push(o); return r; }); },   // "put into a graveyard this way" (Zero Point Ballad)
   bounce(g, e, ctx) {
+    // "Put all cards exiled with this enchantment into their owners' hands" (Connecting the Dots, Bomat Courier, Kyren Archive):
+    // what its own exile marked (exiledWith, below), wherever the source is now (it was sacrificed as a cost).
+    if (e.zone_from === 'exile' && /\ball cards exiled with (?:this (?:artifact|creature|enchantment|permanent)|~)\b/i.test(((e.target && e.target.object && e.target.object.text) || '') + ' ' + (e.text || ''))) {
+      if (ctx.announcing) return false;
+      const cards = g.you.exile.filter(o => o.exiledWith === ctx.src);
+      for (const o of cards) { g.note(`    ${o.def.name} returns to hand`); g.move(o, 'hand'); }
+      return cards.length > 0;
+    }
     // "Return the exiled card to its owner's hand" (Champions of the Perfect): the card it beheld and exiled.
     if (e.zone_from === 'exile' && /\bthe exiled card\b/i.test(e.text || '') && ctx.src && ctx.src.beheld) {
       if (ctx.announcing) return false;
@@ -1029,7 +1050,7 @@ const OPS = {
       // A triggered or activated ability ("When this creature enters, counter target spell": Mystic Snake): any spell on the
       // stack the text allows, your own included (the AI's pilot picks an opponent's).
       if (T && !ctx.spell) {
-        const cands = T.stack.filter(it => it.kind === 'spell' && it.obj && it.obj !== ctx.src && (!want.length || want.some(t => it.obj.def.types.has(t))));
+        const cands = T.stack.filter(it => it.kind === 'spell' && it.obj && it.obj !== ctx.src && counterFits(e, it));
         const it = cands.length ? (g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, cands, ctx.src) : cands[cands.length - 1]) : null;
         if (it) ctx.picked.set(e, [it]);
       }
@@ -1040,7 +1061,7 @@ const OPS = {
     if (!g.table || !item || g.table.stack.indexOf(item) < 0) return false;
     // "Counter target creature spell": the card types it names must match (the aim was picked for the whole spell).
     { const want = ((e.target && e.target.object && e.target.object.types) || []).map(t => String(t).toLowerCase()).filter(t => /^(creature|instant|sorcery|artifact|enchantment|planeswalker|battle)$/.test(t));
-      if (want.length && item.kind === 'spell' && item.obj && !want.some(t => item.obj.def.types.has(t))) return false; }
+      if (item.kind === 'spell' && item.obj && !counterFits(e, item)) return false; }
     if (item.g && item.g !== g) { ctx.thatController = item.g; ctx.removed = item.obj; }      // "its controller creates a 2/2 Bird" (Swan Song)
     const ok = g.table.counter(item, g);
     // "If that spell is countered this way, …" (Memory Lapse, Dissipate, Remand): the card it was, where it went.
@@ -1723,6 +1744,9 @@ const OPS = {
   return_from_gy(g, e, ctx) {
     // The Enduring cycle filed as return_from_gy (Enduring Curiosity): back as an enchantment, as reanimate reads it.
     if (e.zone_to === 'battlefield' && /\bit'?s not a creature\b|\bit'?s an enchantment\b/i.test(e.text || '')) return OPS.reanimate(g, e, ctx);
+    // The second half of a blink filed as a return from exile (Fleeting Spirit: "Exile this creature. Return it to the battlefield
+    // under its owner's control at the beginning of the next end step"): what the exile before it took comes back.
+    if (e.zone_from === 'exile' && e.zone_to === 'battlefield' && /^return (?:it|them|that card|those cards)\b/i.test(String(e.text || '').trim()) && (ctx.exiled || []).length) return OPS.reanimate(g, e, ctx);
     return fromGraveyard(g, e, ctx, e.zone_to || 'hand');
   },
   reanimate(g, e, ctx) {
@@ -1876,6 +1900,17 @@ const OPS = {
       for (const x of e.sub) did = !!OPS[x.op](g, Object.assign({}, x, { target: e.target, duration: e.duration || x.duration, text: x.text || text }), ctx) || did;
       return did;
     }
+    // "Until end of turn, whenever a creature you control with power 2 or less deals combat damage to a player, draw a card"
+    // (Subira): the player has the trigger until the turn ends (Game#emit untilEotWhen).
+    { const m = /^whenever a creature you control (?:with power (\d+) or less )?deals combat damage to a player, .+$/i.exec(String(text).trim());
+      if (m && e.granted && e.granted.kind === 'triggered' && e.granted.event === 'deal_combat_damage' && (e.sub || []).length && untilOf(e) === 'eot' && side(e, ctx, 'you') === 'you') {
+        if (ctx.announcing) return false;
+        const max = m[1] != null ? +m[1] : Infinity, now = g.table ? g.table.turnId() : g.turnKey;
+        const rec = { a: { kind: 'triggered', trigger: { event: 'deal_combat_damage', subject: { or_self: true } }, effects: e.sub, text }, idx: 'whenever:' + (ctx.src ? ctx.src.id : 0), granted: true };
+        (g.untilEotWhen = g.untilEotWhen || []).push({ turn: now, src: ctx.src, rec, test: evt => { const o = evt.obj, p = o.zone === 'battlefield' ? g.chars(o).power : o.lastPower; return (o.home || g) === g && p <= max; } });
+        g.note(`    until end of turn: ${text.slice(0, 90)}`);
+        return true;
+      } }
     // A granted triggered ability, in quotation marks ('Target creature gets +2/+0 and gains "When this creature dies,
     // return it to the battlefield tapped …"' — Fake Your Own Death): the creature carries the trigger (obj.gained) until
     // the end of the turn (or for good); Game#emit fires it from there, dying included. "Target creature gets … and
@@ -3851,7 +3886,7 @@ function runList(g, list, ctx) {
         ctx.prevDid = true; any = true; continue;
       } }
     if (e.op === 'branch' && e.condition && MORE_MODES.test(String(e.condition.text || '').trim())) continue;   // read by the modes before it (moreModes)
-    if (e.condition && !tax && !unlessDone) {
+    if (e.condition && !tax && !unlessDone && !(ctx.activated && /^(?:activate )?only (?:if|during)\b/i.test(String(e.condition.text || '').trim()))) {   // ("…and only if", "Activate only during your upkeep": an activation condition, checked as it was activated)
       // "Otherwise" is the other arm of the condition just before it.
       const otherwise = /^otherwise\b/i.test(String(e.condition.text || '').trim());
       const r = ctx.mayPay && ctx.mayPay.paid && /^(if|when) (you|they) do\b/i.test(String(e.condition.text || '').trim()) ? true
@@ -4303,4 +4338,4 @@ for (const op of ['reanimate', 'return_from_gy', 'gain_control']) {
 // Effect coverage (off unless the card pass turns it on): every op, last of all, so it sees the wrappers above.
 COV.wrapOps(OPS);
 
-module.exports = { copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, OPS, venture, takeInitiative, ringTempts, animateLand };
+module.exports = { copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };

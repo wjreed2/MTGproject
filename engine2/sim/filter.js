@@ -773,6 +773,7 @@ function condition(g, cond, ctx) {
     // Goro-Goro: "Activate only if you control an attacking modified creature" (counters, Equipment, or your Auras on it).
     if (/^(?:activate only )?if you control an attacking modified creature$/.test(t)) return g.bf.some(o => o.attacking && g.isCreature(o) && g.isModified(o));
     if (/^(attacking|blocking)$/.test(t) && ctx && ctx.obj) return t === 'attacking' ? !!ctx.obj.attacking : !!ctx.obj.blocking;   // "Attacking Elves you control have …": the creature it covers
+    if (/^unless you control a legendary creature$/.test(t)) return !g.bf.some(o => o !== (src || null) && g.isCreature(o) && o.def.isLegendary);   // Mines of Moria: the tap applies unless one is there
     if (/^unless it'?s your turn$/.test(t)) return g.table ? g.table.active !== g : g.phase === 'opp';   // "enters tapped unless it's your turn"
     // Phelia: "If it entered under your control" — the card just returned is on your battlefield.
     if (/^if it entered under your control$/.test(t)) { const o = ctx && ctx.last && ctx.last[0]; return !!o && o.zone === 'battlefield' && (o.home || g) === g && g.bf.includes(o); }
@@ -1065,6 +1066,9 @@ function condition(g, cond, ctx) {
     hm = /^if you gained (\d+) or more life this turn$/.exec(t);
     if (hm) return (g.lifeGainTurn || 0) >= +hm[1];
     if (/^if you gained life this turn$/.test(t)) return (g.lifeGainTurn || 0) > 0;
+    // Threshold, "Activate only if there are seven or more cards in your graveyard" (Cabal Inquisitor).
+    hm = /^(?:activate )?(?:only )?if there are (\w+) or more cards in your graveyard$/.exec(t);
+    if (hm && num(hm[1]) != null) return g.you.graveyard.length >= num(hm[1]);
     hm = /there are (\w+) or more (instant and\/or sorcery|creature|land|instant|sorcery|artifact|enchantment) cards in your graveyard$/.exec(t);
     if (hm && num(hm[1]) != null) { const ws = hm[2].split(/ and\/or /); return g.you.graveyard.filter(o => ws.some(w => o.def.types.has(w))).length >= num(hm[1]); }
     // "Activate only … if there are at least three Zombie creature cards in your graveyard" (Tomb Tyrant).

@@ -38,6 +38,23 @@ const STATIC_MOOT = new Set(['restriction', 'cost_increase', 'reveal', 'look_at'
 // "If a card [or token] would be put into your / a / an opponent's graveyard from anywhere, exile it instead."
 const WORDN = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 /** An equip ability that costs {1} less for each colour of its target (Dragonfire Blade). */
+/**
+ * "Exile three cards from your graveyard" / "Exile X creature cards from your graveyard" / "Exile two cards from your
+ * graveyard and this creature" as an ability cost: { n | x, kind, self }. null = not this shape; { bad } = a kind of
+ * card it cannot read (stays flagged).
+ */
+const GY_EXILE_COST = /^exile (a|an|one|another|two|three|four|five|six|seven|eight|nine|ten|x|\d+)(?: (other))? ?([a-z]*?) ?cards? from your graveyard( and this (?:creature|artifact|enchantment|permanent))?$/i;
+const GY_KINDS = new Set(['creature', 'artifact', 'land', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'legendary']);
+function parseGyExileCost(text) {
+  const m = GY_EXILE_COST.exec(String(text || '').trim());
+  if (!m) return null;
+  const w = m[1].toLowerCase(), kind = (m[3] || '').toLowerCase();
+  if (kind && !GY_KINDS.has(kind)) return { bad: true };
+  if (w === 'x') return { x: true, kind, self: !!m[4] };
+  const n = w === 'another' ? 1 : { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }[w] || +w;
+  return { n, kind, self: !!m[4] };
+}
+const gyKindOk = (kind, o) => !kind || (kind === 'legendary' ? !!o.def.isLegendary : o.def.types.has(kind));
 const EQUIP_COLOR_CUT = /costs? \{1\} less to activate for each colou?r of the creature it targets/i;
 const GY_EXILE = /if a card( or token)? would be put into (your|a|an opponent'?s) graveyard from anywhere, exile it instead/i;
 /**
@@ -851,6 +868,8 @@ class Game {
       // Fast lands (Seachrome Coast): read before the subtype rule below, which would take "two" for a land type.
       let m = /unless you control (two|three) or fewer other lands/.exec(t);
       if (m) { const n = { two: 2, three: 3 }[m[1]]; if (this.bf.filter(o => o !== obj && o.def.isLand).length <= n) continue; return true; }
+      // Mines of Moria: "unless you control a legendary creature" (a type word and a supertype, not a creature type).
+      if (/unless you control a legendary creature\b/.test(t)) { if (this.bf.some(o => o !== obj && this.isCreature(o) && o.def.isLegendary)) continue; return true; }
       m = /unless you control (?:an? |two or more |three or more )?(?:other )?([a-z]+)/.exec(t);
       if (m) {
         const need = /two or more/.test(t) ? 2 : /three or more/.test(t) ? 3 : 1;
@@ -1256,6 +1275,13 @@ class Game {
       this.delayedCast = this.delayedCast.filter(d => d.turn === now);
       const i = this.delayedCast.findIndex(d => d.types.some(t => evt.obj.def.types.has(t)));
       if (i >= 0) { const d = this.delayedCast.splice(i, 1)[0]; this.queue.push({ src: d.src, rec: d.rec, evt }); }
+    }
+    // "Until end of turn, whenever a creature you control [with power 2 or less] deals combat damage to a player, …" (Subira):
+    // a standing trigger of the player's until the turn ends; each hit puts one on the stack.
+    if (event === 'deal_combat_damage' && evt.obj && evt.opp && this.untilEotWhen && this.untilEotWhen.length) {
+      const now = this.table ? this.table.turnId() : this.turnKey;
+      this.untilEotWhen = this.untilEotWhen.filter(d => d.turn === now);
+      for (const d of this.untilEotWhen) if (d.test(evt)) this.queue.push({ src: d.src, rec: d.rec, evt });
     }
     const c = this._refresh();
     const sources = c.trig;
@@ -3145,7 +3171,18 @@ class Game {
     // …and "Equip legendary creature {3}" (Blackblade Reforged) only while a legendary creature is.
     { const eq = /^equip (commander|legendary creature)\b/i.exec(String(a.text || '').trim());
       if (eq && !this.bf.some(o => (/commander/i.test(eq[1]) ? o.isCommander : o.def.isLegendary) && o !== obj && o !== obj.attachedTo && this.isCreature(o))) return null; }
+    // "Counter target noncreature spell" / "…target red instant or sorcery spell": no such spell on the stack, no activation.
+    { const cs = (a.effects || []).find(e => e.op === 'counter_spell' && !/activated or triggered ability|target (?:activated|triggered) ability/i.test(String((e.target && e.target.object && e.target.object.text) || e.text || '')));
+      if (cs && this.table && !this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && effects.counterFits(cs, it))) return null; }
+    // An activated ability with a target ("Destroy target black creature", "Another target creature with power 2 or less …"): with no
+    // creature that could be its target there is no activation (601.2c).
+    { const te = (a.effects || []).find(e => e.target && e.target.n_targets && e.target.object && e.target.who === 'any' && (e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature' && !e.target.object.all && !e.target.object.zone);
+      if (te && this.table && !this.bf.concat(this.foreignBf()).some(o => (o.home || this).isCreature(o) && (!te.target.object.other || o !== obj) && F.matches(this, Object.assign({}, te.target.object, { controller: null, other: false }), o, obj) && effects.legalTarget(this, o, { src: obj }))) return null; }
+    // "Activate only during your turn, before attackers are declared" (Goblin Firestarter).
+    if (/\bactivate only during your turn, before attackers are declared\b/i.test((a.text || '') + ' ' + (obj.def.activated.length === 1 ? obj.def.text || '' : '')) &&   // (the IR text may stop before the restriction)
+       this.table && !(this.table.active === this && (['untap', 'upkeep', 'draw', 'main1'].includes(this.phase) || (this.phase === 'combat' && !(this.combat && this.combat.declared))))) return null;
     let tapOther = null, extra = null, tapCands = null;
+    const gyc = c.other ? parseGyExileCost(c.other) : null;
     if (rec.levelUp) { if ((obj.level || 1) !== rec.levelUp - 1) return null; }
     else if (c.other && /^tap (an untapped|another untapped|another) creature you control$/i.test(String(c.other).trim())) {
       // Tap a creature that was not going to attack anyway (summoning-sick first), else the weakest.
@@ -3182,6 +3219,19 @@ class Game {
     // "Put a -1/-1 counter on this creature: Untap this creature." (Devoted Druid): not when it would die of it.
     else if (c.other && /^put an? -1\/-1 counter on (this creature|it|~)$/i.test(String(c.other).trim())) { const ch = this.chars(obj); if (ch.toughness - (obj.damage || 0) <= 1 && !(this.pilot.willDie && this.pilot.willDie(this, obj))) return null; extra = { counterSelf: true }; }
     else if (c.other && /^exile this (creature|artifact|enchantment|permanent|card)$/i.test(String(c.other).trim())) extra = { exileSelf: true };
+    // "Sacrifice this creature" named again in the cost's words (the data also carries it as the sacrifice itself); with a
+    // second thing named (Kyscu Drake: "…and a creature named Spitting Drake") this one is paid in addition to it.
+    else if (c.other && c.sacrifice && /^sacrifice (this (creature|artifact|enchantment|permanent|land)|~)$/i.test(String(c.other).trim())) {
+      if (!(c.sacrifice.or_self || /^this\b/i.test(c.sacrifice.text || ''))) extra = { sacSelfToo: true };
+    }
+    // "Discard your hand": paid with any hand, an empty one too (nothing is discarded).
+    else if (c.other && /^discard your hand$/i.test(String(c.other).trim())) extra = { discardHand: true };
+    // "Exile N cards from your graveyard" (of a kind; "…and this creature"; X, chosen as it is activated).
+    else if (gyc && !gyc.bad) {
+      const cands = this.you.graveyard.filter(o => o !== obj && gyKindOk(gyc.kind, o));
+      if (!gyc.x && cands.length < gyc.n) return null;                       // too few cards: it cannot be activated
+      extra = { gyExile: { n: gyc.n, x: !!gyc.x, kind: gyc.kind, cands }, exileSelf: gyc.self };
+    }
     else if (c.other && /^exile (an?|one) ([a-z ]+?) cards? from your (graveyard|hand)$/i.test(String(c.other).trim())) {
       const m = /^exile (?:an?|one) ([a-z ]+?) cards? from your (graveyard|hand)$/i.exec(String(c.other).trim());
       const words = m[1].toLowerCase().split(/\s+or\s+|\s+/).filter(w => w !== 'card');
@@ -3239,10 +3289,13 @@ class Game {
       if ((a.effects || []).some(e => e.op === 'counter_spell') && !(this.table && this.table.stack.some(it => it.kind === 'spell' && it.obj !== obj))) return null;
     }
     // "Activate only if you have no cards in hand" / "…if you created a token this turn".
-    { const m = /\bactivate only (?:during your turn and only )?(if [^.]+)\./i.exec(a.text || ''); if (m && F.condition(this, { text: 'Activate only ' + m[1] }, { src: obj }) === false) return null; }
+    { const m = /\bactivate only (?:during your turn and only |as a sorcery and only )?(if [^.]+)\./i.exec(a.text || ''); if (m && F.condition(this, { text: 'Activate only ' + m[1] }, { src: obj }) === false) return null; }
+    if (!this.upkeepOnly(a)) return null;
+    // "Activate only as a sorcery": your turn, a main phase, the stack empty (602.5d).
+    if ((a.activation_limit === 'sorcery_only' || /\bactivate (?:this ability )?only as a sorcery\b/i.test(a.text || '')) && this.table && !(this.table.active === this && (this.phase === 'main1' || this.phase === 'main2') && this.table.stack.length === 0 && !this.combat)) return null;
     if (/\bactivate only during your turn\b/i.test(a.text || '') && (this.table ? this.table.active !== this : this.phase === 'opp')) return null;
     // A free ability once a turn; one with a real cost (a -1/-1 counter: Devoted Druid) as often as it is paid.
-    const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter && !(extra && (extra.counterSelf || extra.discardRandom || extra.returnLand));
+    const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter && !(extra && (extra.counterSelf || extra.discardRandom || extra.returnLand || extra.gyExile || extra.discardHand || extra.exileSelf));
     obj.used = obj.used || {};
     if (a.activation_limit === 'once_each_turn' || empty) {
       // Birgi: "Creatures you control can boast twice during each of your turns rather than once."
@@ -3279,7 +3332,14 @@ class Game {
       }
     }
     let x = 0;
-    if (cost.x) { x = Math.floor((this.available() - cost.generic - cost.pips.length - (c.tap && this.sourcesFor(null).some(s => s.obj === obj) ? 1 : 0)) / cost.x); if (x < 1) return null; cost.generic += x * cost.x; }
+    const gyX = extra && extra.gyExile && extra.gyExile.x ? extra.gyExile : null;    // "Exile X cards from your graveyard"
+    if (cost.x) {
+      x = Math.floor((this.available() - cost.generic - cost.pips.length - (c.tap && this.sourcesFor(null).some(s => s.obj === obj) ? 1 : 0)) / cost.x);
+      if (gyX) x = Math.min(x, gyX.cands.length);
+      if (gyX && this.pilot.chooseGyX) x = this.pilot.chooseGyX(this, obj, a, x, gyX);
+      if (x < (gyX && !this.pilot.chooseGyX ? 0 : 1)) return null; cost.generic += x * cost.x;
+    }
+    else if (gyX) { x = gyX.cands.length; if (this.pilot.chooseGyX) { x = this.pilot.chooseGyX(this, obj, a, x, gyX); if (!(x >= 1)) return null; } }
     // Tapping the source for its own ability removes it as a mana source.
     const srcs = c.tap ? this.sourcesFor(null).filter(s => s.obj !== obj) : this.sourcesFor(null);
     let plan = planPayment(cost, this.you.pool, srcs);
@@ -3313,6 +3373,15 @@ class Game {
     if (c.life) this.loseLife(c.life);
     const ex0 = info.extra;
     let costDiscarded = null, costReturned = null;
+    // "Exile N cards from your graveyard": the cards the pilot (the person) picks, exiled for real as the ability is activated.
+    if (ex0 && ex0.gyExile) {
+      const gy = ex0.gyExile, n = gy.x ? Math.max(0, info.x || 0) : gy.n, cands = gy.cands.filter(o => o.zone === 'graveyard');
+      const picks = n ? (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n) : [];
+      for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
+      if (picks.length) this.note(`    exile ${picks.map(o => o.def.name).join(', ')} from the graveyard`);
+      for (const o of picks) this.move(o, 'exile');
+    }
+    if (ex0 && ex0.discardHand) for (const o of this.you.hand.slice()) this.discard(o);
     if (ex0 && ex0.discardRandom) {
       // Not a choice: the game's rng picks from the hand as the cost is paid; the card is a real discard (madness, "whenever you
       // discard") and the ability reads it (ctx.discarded: Pyromancy's mana value, Stormscale Anarch's colours).
@@ -3358,6 +3427,7 @@ class Game {
       for (const o of gone) this.sacrifice(o);
       this.note(`    sacrifices ${gone.length} ${ex.sacKind}${gone.length === 1 ? '' : 's'} (X=${info.x})`);
     }
+    if (ex && ex.sacSelfToo) this.sacrifice(obj);
     if (info.sac) for (const o of (info.selfSac ? [obj] : this.pilot.chooseSacrifice(this, info.sac, 1, obj))) { sacd = o; this.sacrifice(o); }
     if (ex && ex.suspendIt && ex.exileCard.zone === 'exile') {
       const tc = (a.effects || []).find(e => e.op === 'put_counter' && /time/i.test(e.counter_kind || ''));
@@ -3656,8 +3726,15 @@ class Game {
     this.flush();
   }
   /** "Exile this card from your graveyard: …". */
+  /** "Activate only during your upkeep": the table's step and whose turn it is (false: not now). */
+  upkeepOnly(a) {
+    const m = /\bactivate (?:this ability )?only during (your|an opponent'?s|each opponent'?s) upkeep\b/i.exec((a && a.text) || '');
+    if (!m || !this.table) return true;
+    return this.table.step === 'upkeep' && (this.table.active === this) === /^your$/i.test(m[1]);
+  }
   graveyardActivatable(obj, rec) {
     if (obj.zone !== 'graveyard' || (this.table && this.table.splitSecond())) return null;    // split second (702.61a)
+    if (!this.upkeepOnly(rec.a)) return null;
     const cost = parseCost((rec.a.cost || {}).mana);
     if (cost.x) return null;
     const plan = this.planPay(cost);
@@ -4296,6 +4373,25 @@ function striveCost(d) {
 // K7: cards without a plot cost whose "it becomes plotted" is modelled (effects.js plotted()).
 const PLOT_READ = new Set([]);
 const K2_WRONG = {
+  // Kernel scenarios (scripts/sim-playtest-sonnet-b-test.js) check every sentence of these three, but the card pass cannot yet reach one part, so by the coverage rule they stay flagged
+  'Subira, Tulzidi Caravanner': 'every sentence is checked by a kernel scenario, but the card pass never reaches the "draw a card" part (needs a creature that deals combat damage to a player), so it is not proved to run there',
+  'Unyaro Griffin': 'every sentence is checked by a kernel scenario, but the card pass has no red instant or sorcery on the stack to counter, so the counter part is not proved to run there',
+  'Kyscu Drake': 'every sentence is checked by a kernel scenario, but the card pass has no Spitting Drake to put the +1/+1 counter on, so the counter part is not proved to run there',
+  // Cards whose "Exile ... from your graveyard" cost the kernel now pays, but whose other sentences have no scenario yet: kept flagged
+  'Winter, Cursed Rider': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
+  'Bone Dragon': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
+  'Scrapheap Scrounger': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
+  'Ludevic, Necrogenius': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
+  'Salvage Titan': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
+  'Despoiler of Souls': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
+  'Drudge Spell': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
+  'Cryptwailing': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
+  'Gallia, Tragic Host': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
+  // Sonnet B (exile-from-graveyard / discard-hand / sacrifice costs): sentences other than the cost that the kernel does not play right
+  'Psychic Frog': '"Whenever this creature deals combat damage to a player or planeswalker, draw a card": damage to a planeswalker draws nothing (no combat-damage event is emitted for it)',
+  'Embereth Veteran': '"Create a Young Hero Role token attached to another target creature": the Role token is made but not attached to the target, and what it grants is not given (Role Auras are not modelled)',
+  'Rubble Rouser': '"{T}, Exile a card from your graveyard: Add {R}. When you do, this creature deals 1 damage to each opponent": a mana ability with a reflexive trigger is not modelled (here it uses the stack and cannot pay a cost as it is paid)',
+  "Sigarda, Heron's Grace": '"You and Humans you control have hexproof": hexproof for the player is not modelled (opponents can still target you)',
   'Grab the Reins': 'mode 2: damage equal to the sacrificed creature\'s power is not dealt (its power is not carried after the sacrifice)',
   'Blinding Beam': 'mode 2: "creatures don\'t untap during target player\'s next untap step" freezes that player\'s non-creature permanents too',
   "Abuna's Chant": 'mode 2: "prevent the next 5 damage that would be dealt to target creature this turn" has no target and does nothing',

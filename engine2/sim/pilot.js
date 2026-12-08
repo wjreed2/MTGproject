@@ -973,6 +973,11 @@ function makePilot(options) {
   // A card whose turning face up does something of its own.
   const flipValue = d => d.triggers.some(r => /\bis turned face up\b/i.test(r.a.text || '')) || d.replacements.some(r => /\bturned face up\b/i.test(r.a.text || ''));
 
+  /** Graveyard cards the AI can spare: not ones it can cast or use from there (flashback, escape, graveyard abilities) or a combo wants. */
+  const gySpare = (g, cands) => cands.filter(o => !(o.def.alternative.length || o.def.gyAbilities.length || o.def.castSelfFrom || (comboPlan(g) && comboWanted(g, o.def))));
+  /** Immortal Coil: with no cards in the graveyard you lose, so never exile the last one. */
+  const gyLossGuard = g => g.bf.some(o => /when there are no cards in your graveyard, you lose the game/i.test(o.def.text || ''));
+
   function abilityOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
@@ -1051,6 +1056,10 @@ function makePilot(options) {
         if (effs.every(e => e.op === 'pump' || e.op === 'grant_keyword') && !g.bf.some(o => g.isCreature(o) && canAttack(g, o))) continue;
         const info = g.activatable(obj, rec);
         if (!info) continue;
+        // Exiling from the graveyard: only cards it can spare (and never the last one under Immortal Coil).
+        if (info.extra && info.extra.gyExile && !info.extra.gyExile.x && gySpare(g, info.extra.gyExile.cands).length < info.extra.gyExile.n + (gyLossGuard(g) ? 1 : 0)) continue;
+        // Discarding the hand: only a hand with nothing in it worth keeping.
+        if (info.extra && info.extra.discardHand && g.you.hand.length && !g.pilot.wantsDiscard(g, g.you.hand.length)) continue;
         const mana = info.cost.generic + info.cost.pips.length;
         if (reserve && mana && avail - mana < reserve) continue;
         out.push({ obj, rec, info, v: v / (1 + mana) + (c.tap && !mana ? 1 : 0) });
@@ -1565,8 +1574,24 @@ function makePilot(options) {
     /** May this permanent pay a cost that kills it? Only a combo piece the plan wants in the graveyard. */
     willDie(g, obj) { return !!comboPlan(g) && comboWanted(g, obj.def); },
     wantsDiscard(g, n) { return g.you.hand.filter(o => keepValue(g, o) <= 3).length >= n; },
+    /**
+     * "Exile X cards from your graveyard: target creature gets -X/-X": X is the toughness left on the opposing creature
+     * worth killing most (the one chooseEnemyTargets would aim at), if that many spare graveyard cards can pay it; else 0 (the
+     * ability is not used). Any other X ability is not used.
+     */
+    chooseGyX(g, obj, a, max, gy) {
+      const cap = Math.min(max, gySpare(g, gy.cands).length - (gyLossGuard(g) ? 1 : 0));
+      if (cap < 1) return 0;
+      const e = (a.effects || []).find(x => x.op === 'pump' && /-X\/-X/i.test(x.text || ''));
+      if (!e || !g.table) return 0;
+      const left = o => o.home.chars(o).toughness - (o.damage || 0);
+      const cands = g.foreignBf().filter(o => o.home.isCreature(o) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && left(o) >= 1 && left(o) <= cap);
+      if (!cands.length) return 0;
+      const pick = this.chooseEnemyTargets(g, cands, 1, 'destroy', () => cands)[0];
+      return pick ? left(pick) : 0;
+    },
     chooseExileFromGraveyard(g, cands, n) {
-      const worth = o => (o.def.alternative.some(a => a.name === 'flashback') ? 50 : 0) + (o.def.gyAbilities.length ? 50 : 0) + (o.def.isCreature ? 5 : 0) + o.def.mv;
+      const worth = o => (o.def.alternative.some(a => a.name === 'flashback') ? 50 : 0) + (o.def.gyAbilities.length ? 50 : 0) + (o.def.alternative.length || o.def.castSelfFrom || (comboPlan(g) && comboWanted(g, o.def)) ? 100 : 0) + (o.def.isCreature ? 5 : 0) + o.def.mv;
       return cands.slice().sort((a, b) => worth(a) - worth(b)).slice(0, n);
     },
     /**
