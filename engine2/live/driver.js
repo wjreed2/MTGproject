@@ -444,6 +444,23 @@ function makeDriver(c, port, hs) {
           if (kicked) { cost.generic = with2.generic; cost.pips = with2.pips; }
         }
       }
+      // Spree: which modes, each adding its cost (the AI's picks are the default); at least one.
+      let spree = base.spree || null;
+      if (spree && a.mode !== 'free') {
+        const m = def.abilities.flatMap(ab => ab.effects || []).find(e => e.op === 'modal' && e.modes && e.modes.options);
+        const cs = m ? g.spreeCosts(def, m) : [];
+        if (m && cs.every(Boolean)) {
+          for (const i of spree.picks) { cost.generic -= cs[i].generic; for (const p of cs[i].pips) { const j = cost.pips.indexOf(p); if (j >= 0) cost.pips.splice(j, 1); } }
+          const texts = m.modes.options.map((o, i) => `+ ${L.costText(cs[i])} — ${(o.map(z => z.text).filter(Boolean).join(' ') || o.map(z => z.op).join(' ')).trim()}`.slice(0, 140));
+          const ok = picks => { const c = cloneCost(cost); for (const i of picks) { c.generic += cs[i].generic; c.pips.push(...cs[i].pips); } return L.payPlan(g, c, obj) ? c : null; };
+          let picks = ev.modes ? [].concat(ev.modes).map(Number).filter(i => i >= 0 && i < cs.length) : null;
+          if (!picks || !picks.length || !ok(picks)) picks = D.ask({ kind: 'modes', card: D.opt(obj), min: 1, max: cs.length, options: texts.map((text, index) => ({ index, text })), default: { modes: spree.picks },
+            text: `${def.name}: choose one or more modes (each adds its cost)` }, ans => { const p = [...new Set([].concat((ans && ans.modes) || []).map(Number).filter(i => i >= 0 && i < cs.length))]; return p.length && ok(p) ? p : spree.picks; });
+          picks = [...new Set(picks)].sort((x, y) => x - y);
+          const c2 = ok(picks) || ok(spree.picks);
+          if (c2) { cost.generic = c2.generic; cost.pips = c2.pips; spree = { picks: ok(picks) ? picks : spree.picks, cost: null }; }
+        }
+      }
       // Strive: how many targets beyond the first (each costs more); the AI's count is the default.
       let strive = 0;
       { const sv = g.striveCost(def);
@@ -460,6 +477,7 @@ function makeDriver(c, port, hs) {
       const info = Object.assign({}, base, { cost, plan, x });
       delete info.sac; delete info.liveMode;
       if (kicked) info.kicks = 1;                   // the sim's own kicker count ("for each time it was kicked")
+      if (spree) info.spree = spree;
       info.strive = strive;
       if (a.exileAfter) info.exileAfter = true;
       // A counterspell is aimed at a spell on the stack as it is cast.

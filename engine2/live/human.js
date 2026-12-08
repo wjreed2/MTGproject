@@ -23,7 +23,7 @@ const { payPlan, landHosts } = require('./legal');
 const PUBLIC = ['battlefield', 'graveyard', 'exile', 'command'];
 const SEARCH = ['hand', 'battlefield', 'graveyard', 'exile', 'command', 'library'];
 /** What a target is for, in words (the engine's op names are not shown to the person). */
-const PURPOSE = { damage: 'to deal damage to', destroy: 'to destroy', exile: 'to exile', bounce: 'to return to hand', tap: 'to tap', untap: 'to untap', pump: 'to boost',
+const PURPOSE = { bite: 'to deal the damage', damage: 'to deal damage to', destroy: 'to destroy', exile: 'to exile', bounce: 'to return to hand', tap: 'to tap', untap: 'to untap', pump: 'to boost',
   grant_keyword: 'to give an ability to', grant_ability: 'to give an ability to', counters: 'to put counters on', add_counters: 'to put counters on', remove_counters: 'to take counters from',
   gain_control: 'to gain control of', copy: 'to copy', attach: 'to attach to', fight: 'to fight', protect: 'to protect', phase_out: 'to phase out', sacrifice: 'to sacrifice',
   set_pt: 'to change the power and toughness of', regenerate: 'to regenerate', blink: 'to flicker', flicker: 'to flicker', goad: 'to goad', transform: 'to transform', debuff: 'to shrink',
@@ -254,11 +254,11 @@ function makeHumanPilot(D) {
       const why = src && src.def ? `${src.def.name}${src.home && src.home !== g ? ` (${src.home.name}'s)` : ''}: ` : '';
       return D.choose({ what: 'sacrifice', text: `${why}sacrifice ${n === 1 ? kind[0] : n + ' ' + kind[1]}`.replace(/^s/, 'S'), cands, min: n, max: n, dflt: ai.chooseSacrifice(g, cands, n, src), suggest: false });
     },
-    chooseCards(g, cands, n, to) {
+    chooseCards(g, cands, n, to, ask) {
       if (n <= 0 || !cands.length) return [];
       const fromLibrary = cands.every(o => o.zone === 'library');
       if (!fromLibrary && forced(cands, n)) return cands.slice(0, n);
-      return D.choose({ what: 'cards', text: `Choose ${n === 1 ? 'a card' : 'up to ' + n + ' cards'}${to ? ' (to your ' + to + ')' : ''}`, cands, min: fromLibrary ? 0 : n, max: n, dflt: ai.chooseCards(g, cands, n, to), private: cands.some(o => o.zone === 'library' || o.zone === 'hand') });
+      return D.choose({ what: 'cards', text: ask || `Choose ${n === 1 ? 'a card' : 'up to ' + n + ' cards'}${to ? ' (to your ' + to + ')' : ''}`, cands, min: fromLibrary ? 0 : n, max: n, dflt: ai.chooseCards(g, cands, n, to), private: cands.some(o => o.zone === 'library' || o.zone === 'hand') });
     },
     chooseCreatures(g, cands, n, purpose, ctx) {
       if (n <= 0 || !cands.length) return [];
@@ -299,6 +299,7 @@ function makeHumanPilot(D) {
       return D.choose({ what: 'exile_graveyard', text: `Exile ${n === 1 ? 'a card' : n + ' cards'} from your graveyard`, cands, min: n, max: n, dflt: ai.chooseExileFromGraveyard(g, cands, n) });
     },
     chooseModes(g, e, ctx) {
+      if (ctx && ctx.src && ctx.src.spreePicks && ctx.src.def.keywords.has('spree')) return ctx.src.spreePicks;   // chosen as it was cast (driver castIntent)
       const opts = (e.modes && e.modes.options) || [];
       const k = Math.max(1, (e.modes && e.modes.choose) || 1);
       if (opts.length <= k) return opts.map((_, i) => i);
@@ -310,6 +311,16 @@ function makeHumanPilot(D) {
         const picks = [...new Set([].concat((a && a.modes) || []).map(Number).filter(i => i >= 0 && i < opts.length))];
         return picks.length >= lo && picks.length <= k ? picks : dflt;
       });
+    },
+    // Spree: the person picks the modes as the spell is cast (driver castIntent). Here — when the engine asks whether the
+    // card can be cast at all — the AI's modes, else the cheapest one the spare mana pays, so the card is offered.
+    chooseSpree(g, obj, e, spare) {
+      const r = ai.chooseSpree(g, obj, e, spare);
+      if (r && r.picks.length) return r;
+      const cs = g.spreeCosts(obj.def, e);
+      if (cs.some(c => !c)) return null;
+      const i = cs.map((c, k) => k).filter(k => cs[k].generic + cs[k].pips.length <= spare).sort((x, y) => (cs[x].generic + cs[x].pips.length) - (cs[y].generic + cs[y].pips.length))[0];
+      return i == null ? null : { picks: [i], cost: { generic: cs[i].generic, pips: cs[i].pips.slice() } };
     },
     chooseAuraHost(g, aura) {
       if (aura.def.enchantLand) {
