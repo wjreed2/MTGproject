@@ -182,6 +182,8 @@ function finishDef(def) {
   let level = 0;                                     // Class enchantments: abilities after "Level N" need that level
   def.abilities.forEach((a, idx) => {
     const rec = { a, idx };
+    // "Sacrifice this creature" filed as an unread cost (Caustic Caterpillar, Seal of Cleansing): the sacrifice-itself cost
+    if (a.cost && !a.cost.sacrifice && /^sacrifice (this|~) ?(creature|enchantment|artifact|permanent|land|equipment|aura|vehicle)?$/i.test(String(a.cost.other || '').trim())) a.cost = Object.assign({}, a.cost, { sacrifice: { or_self: true }, other: null });
     const c = a.cost || {}, other = String(c.other || '').trim();
     // "{2}{R}: Level 2": in the cost, or (newer IR) as the whole ability text with a level counter as its effect
     const lvl = /^level (\d+)$/i.exec(other) || (a.kind === 'activated' && /^(?:\{[^}]+\})+: level (\d+)\.?$/i.exec(String(a.text || '').trim()));

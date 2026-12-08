@@ -174,6 +174,8 @@ function ownTargets(g, e, ctx, opts) {
     if (f || who === 'you' || who == null) return untargeted(ctx.src && ctx.src.zone === 'battlefield' && (!creatureOnly || g.isCreature(ctx.src)) ? [ctx.src] : []);
   }
   if (f && /\b(equipped|enchanted) (creature|permanent)\b/i.test(f.text || '')) return untargeted(ctx.src && ctx.src.attachedTo ? [ctx.src.attachedTo] : []);
+  // "…on the creature that entered" (Tribute to the World Tree): the trigger's own creature, not a target.
+  if (f && /^the (creature|permanent|artifact|land) that entered$/i.test(String(f.text || '').trim())) return untargeted(ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? [ctx.evt.obj] : []);
   // "…onto that planeswalker" in an ability that targets nothing: the permanent the trigger is about.
   if (ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && !/\btarget\b/i.test(ctx.abilityText || '')
       && /\bthat (creature|planeswalker|permanent|artifact|enchantment|land)\b/i.test(e.text || '') && !g.isForeign(ctx.evt.obj) && F.matches(g, f, ctx.evt.obj, ctx.src, ctx.evt.obj)) return untargeted([ctx.evt.obj]);
@@ -318,6 +320,21 @@ const OPS = {
     return n > 0;
   },
   damage(g, e, ctx) {
+    // "…damage to target player equal to the number of cards in that player's hand" (Vicious Shadows): the amount
+    // follows the player picked — the person picks (live), the AI takes the fullest hand.
+    if (/^(?:equal to )?the number of cards in (?:that player'?s|their) hand$/i.test(String((e.n && e.n.formula) || '').trim()) && e.target && /^target_(player|opponent)$/.test(e.target.who || '')) {
+      if (ctx.announcing) return false;
+      const handOf = p => (p.game ? p.game.you.hand.length : (p.hand || 0));
+      let pick;
+      if (g.pilot.chooseAnyTarget && g.table) pick = g.pilot.chooseAnyTarget(g, ctx, { n: 'X', text: e.text || '', playersOnly: true, who: e.target.who, filter: null }) || null;
+      else { const o = g.livingOpps().slice().sort((a, b) => handOf(b) - handOf(a))[0]; pick = o ? { opp: o } : null; }
+      if (!pick) return false;
+      if (pick.self) { const k = g.you.hand.length; if (k) { g.note(`    ${k} damage to ${g.name}`); g.loseLife(k); } return k > 0; }
+      if (!pick.opp || pick.opp.dead) return false;
+      const k = handOf(pick.opp); ctx.amount = k;
+      if (k > 0) g.damageOpp(pick.opp, k, { src: ctx.src, damage: true });
+      return k > 0;
+    }
     const n = F.quantity(g, e.n, ctx, 1);
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'damage amount: ' + ((e.n && e.n.formula) || e.text || ''));
     const f = e.target && e.target.object, who = e.target && e.target.who;
@@ -503,6 +520,15 @@ const OPS = {
       if (!v.length) return false;
       g.endStep.push(() => { for (const o of v) if (o.zone === 'battlefield') { g.note(`    exile ${o.def.name}`); g.move(o, 'exile'); } });
       return true;
+    }
+    // "Whenever an Elf you control dies, exile it" (Serpent's Soul-Jar): the card the trigger is about, from its graveyard.
+    if (/^exile (?:it|that card|that creature)\.?$/i.test(String(e.text || '').trim()) && ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj !== ctx.src && ctx.evt.obj.zone === 'graveyard') {
+      if (ctx.announcing) return false;
+      const o = ctx.evt.obj, h = o.home || g;
+      if (o.isToken) return false;
+      h.move(o, 'exile'); ctx.last = [o];
+      g.note(`    exile ${o.def.name} from the graveyard`);
+      return o.zone === 'exile';
     }
     const f = e.target && e.target.object;
     const from = e.zone_from || (f && f.zone);
@@ -1486,7 +1512,7 @@ const OPS = {
     const cands = g.bf.filter(o => g.isCreature(o) && o !== src && F.matches(g, f, o, src) && (!eq || (/commander/i.test(eq[1]) ? o.isCommander : o.def.isLegendary)));
     const that = ctx.evt && ctx.evt.obj && ctx.evt.obj !== src && /\bthat creature\b/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) && cands.includes(ctx.evt.obj) ? ctx.evt.obj : null;
     // An Aura that just returned a creature (Animate Dead, Necromancy) goes on that creature and no other.
-    const raised = !e.target || !e.target.object ? (ctx.last || []).find(o => o !== src && o.zone === 'battlefield' && g.isCreature(o)) : null;
+    const raised = !e.target || !e.target.object || (e.target.object.or_self && /\bto it\.?$/i.test(String(e.text || '').trim())) ? (ctx.last || []).find(o => o !== src && o.zone === 'battlefield' && g.isCreature(o)) : null;
     if (src.def.isAura && /creature card in a graveyard/i.test(src.def.text || '') && !raised) return false;
     // Equip: the creature targeted as it was activated (its cost may have depended on it: Dragonfire Blade); gone, or no
     // longer a legal target, and the ability does nothing.
@@ -1557,7 +1583,9 @@ const OPS = {
     }
     if (from === 'library' && to === 'battlefield' && ctx.revealed) {
       const ff = e.n && e.n.kind === 'count' ? Object.assign({}, e.n.of, { zone: null, controller: null }) : f;
-      const picks = ctx.revealed.filter(o => o.zone === 'library' && o.def.isPermanent && F.matches(g, ff, o, ctx.src));
+      let picks = ctx.revealed.filter(o => o.zone === 'library' && o.def.isPermanent && F.matches(g, ff, o, ctx.src));
+      // "You may reveal a creature card … from among them and put it onto the battlefield" (Loot): one of them, chosen.
+      if (picks.length > 1 && /\b(?:you may (?:reveal|put) )?(?:a|an|one|up to one) [a-z ]*?card\b[^.]*\bfrom among them\b/i.test(e.text || '')) picks = g.pilot.chooseCards(g, picks, 1, 'battlefield');
       for (const o of picks) g.move(o, 'battlefield');
       ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
       if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
@@ -1582,10 +1610,12 @@ const OPS = {
       return n;
     };
     // "You may cast a noncreature spell from your hand without paying its mana cost" (Yue).
-    if (from === 'hand' && to === 'stack' && /from your hand without paying its mana cost/i.test(at)) {
+    // "…a spell with mana value 5 or less from your hand without paying its mana cost" (Rishkar's / Kari Zev's Expertise):
+    // the filter's own mana value cap.
+    if (from === 'hand' && (to === 'stack' || !to) && /from your hand without paying its mana cost/i.test(e.text || at)) {
       if (ctx.announcing) return false;
-      const nc = /\bnoncreature spell\b/i.test(at);
-      return castFree(g.you.hand.filter(o => !nc || !o.def.isCreature), 1) > 0;
+      const nc = /\bnoncreature spell\b/i.test(e.text || at), ff = Object.assign({}, f, { text: null });
+      return castFree(g.you.hand.filter(o => (!nc || !o.def.isCreature) && F.matches(g, ff, o, ctx.src)), 1) > 0;
     }
     // "Look at the top seven cards … You may cast an instant or sorcery spell with mana value less than or equal to
     // Velomachus Lorehold's power from among them without paying its mana cost" — the cards just looked at.
@@ -1595,6 +1625,17 @@ const OPS = {
       const cands = seen.filter(o => !o.def.isLand && F.matches(g, Object.assign({}, f, { text: null }), o, ctx.src) && (pw == null || o.def.mv <= pw));
       return castFree(cands, 1) > 0;
     }
+    // "Until end of turn, you may cast a creature spell from among cards exiled with this artifact" (Serpent's Soul-Jar):
+    // the cards its own exile marked (exiledWith, below); one of them, this turn.
+    { const ew = /from among (?:the )?cards exiled with (?:this (?:artifact|creature|enchantment|permanent)|~)/i.test(e.text || '');
+      if (ew && from === 'exile' && !free) {
+        if (ctx.announcing) return false;
+        const pool = g.you.exile.filter(o => o.exiledWith === ctx.src && !o.def.isLand && F.matches(g, Object.assign({}, f, { text: null }), o, ctx.src));
+        const grp = {};
+        for (const o of pool) { o.playableUntil = /until end of turn/i.test(e.text || '') || e.duration === 'eot' ? g.turnSeq : Infinity; o.playGroup = /\ba (?:creature )?spell\b/i.test(e.text || '') ? grp : null; if (anyMana) o.anyMana = true; }
+        if (pool.length) g.note(`    may cast ${/\ba (?:creature )?spell\b/i.test(e.text || '') ? 'one of' : ''} ${pool.map(o => o.def.name).join(', ')} from exile this turn`);
+        return pool.length > 0;
+      } }
     if (from === 'exile' && ctx.last && ctx.last.length) {
       const pool = ctx.last.filter(o => o.zone === 'exile');
       if (free) {
@@ -1796,6 +1837,15 @@ const OPS = {
 
   // Resolving these changes nothing a goldfish can observe.
   restriction(g, e, ctx) {
+    // Bident of Thassa: "Creatures your opponents control attack this turn if able" — each of theirs now, for this turn
+    // (Game#forceGoaded sends it, at whoever its controller picks, the AI's or the person's).
+    if ((e.restriction_kind === 'must_attack' || !e.restriction_kind) && /\bcreatures your opponents control attack this turn if able\b/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) && g.table) {
+      if (ctx.announcing) return false;
+      const k = g.table.turnId(); let n = 0;
+      for (const p of g.livingOpps()) { const h = p.game; if (!h) continue; for (const o of h.bf) if (h.isCreature(o)) { o.mustAttack = k; n++; } h.dirty(); }
+      g.note(`    the opponents' creatures attack this turn if able (${n})`);
+      return n > 0;
+    }
     // Sandswirl Wanderglyph: "they can't attack you or planeswalkers you control this turn" — the opponent whose spell
     // triggered it (Game#mayAttackAt reads attackBar).
     if (e.restriction_kind === 'cant_attack' && /\bthey can'?t attack you or planeswalkers you control\b/i.test(((e.target && e.target.object && e.target.object.text) || '') + ' ' + (e.text || '') + ' ' + (ctx.abilityText || '')) && ctx.evt && ctx.evt.opp) {
@@ -1922,6 +1972,11 @@ const OPS = {
       if (sp) ctx.skipNext = true;
       return k > 0;
     }
+    // Animate Dead / Dance of the Dead: "it loses 'enchant creature card in a graveyard' and gains 'enchant creature put onto
+    // the battlefield with this Aura'" — the reanimate and the attach right after it are that change (the Aura ends up on
+    // the creature it returned, and nothing else).
+    if (/^it loses "enchant creature card in a graveyard" and gains "enchant creature put onto the battlefield with (this aura|~)\.?"$/i.test(String(e.text || '').trim())
+      && ctx.next && ctx.next.op === 'reanimate') return !ctx.announcing;
     return skip(g, ctx, 'type/colour change not modelled: ' + (e.text || ctx.abilityText || JSON.stringify(b)).slice(0, 80));
   },
   goad(g, e, ctx) {
@@ -2046,7 +2101,14 @@ const OPS = {
     const c = F.flipCoins(g, ctx, ctx.src);
     if (!c.lost && (e.sub || []).length) run(g, e.sub, ctx);
     return true;
-  }, cost_reduction() { return false; }, cost_increase() { return false; }, cant_lose() { return false; },
+  },
+  // Kari Zev's Expertise: "You may cast a spell with mana value 2 or less from your hand without paying its mana cost",
+  // filed as a cost reduction in a spell: the free cast, as the play permission reads it.
+  cost_reduction(g, e, ctx) {
+    const m = /^you may cast a spell with mana value (\d+) or less from your hand without paying its mana cost\.?$/i.exec(String(e.text || '').trim());
+    if (!m || !(ctx.spell || ctx.trigger || ctx.activated)) return false;
+    return OPS.play_from_zone(g, { op: 'play_from_zone', zone_from: 'hand', target: { who: 'you', object: { mv_cmp: { op: '<=', n: +m[1] } } }, text: e.text }, ctx);
+  }, cost_increase() { return false; }, cant_lose() { return false; },
 };
 
 /**
@@ -2339,7 +2401,8 @@ function removal(g, e, ctx, act) {
 
 function peek(g, e, ctx) {
   const f = e.target && e.target.object;
-  const lib = e.zone_from === 'library' || (f && f.zone === 'library') || /top .* of your library/i.test(e.text || '');
+  // (a look_at filed without its own words — Loot, Exuberant Explorer — reads the ability's: "Look at the top six cards of your library")
+  const lib = e.zone_from === 'library' || (f && f.zone === 'library') || /top .* of your library/i.test(e.text || '') || (!e.text && e.op === 'look_at' && /(?:^|:\s*)look at the top (?:\w+ )?cards? of your library\b/i.test(String(ctx.abilityText || '').trim()));
   if (!lib || side(e, ctx, 'you') !== 'you') return false;
   if (/(that player|an opponent|target opponent|each opponent)'?s library/i.test((e.text || '') + ' ' + (ctx.abilityText || ''))) return false;   // not your own library
   let n = F.quantity(g, e.n, ctx, null);
@@ -2402,7 +2465,10 @@ function fromGraveyard(g, e, ctx, to) {
   // "Return a creature card put into a graveyard this way … under your control" (Zero Point Ballad) / "any number of target
   // creature cards with total mana value X or less from graveyards" (Ancient Brass Dragon): any player's graveyard; an
   // opponent's card comes onto your battlefield as yours (Game#borrow), the card itself going home when it leaves.
-  { const thisWay = /\bput into a graveyard this way\b/i.test((f.text || '') + ' ' + (e.text || '')), fromAll = /\bfrom graveyards\b|\bfrom all graveyards\b/i.test(e.text || '');
+  // Animate Dead / Dance of the Dead: "Return enchanted creature card" — the Aura's enchant is "creature card in a
+  // graveyard": any player's.
+  const auraRaise = to === 'battlefield' && !!ctx.src && ctx.src.def.isAura && /enchant creature card in a graveyard/i.test(ctx.src.def.text || '') && /^enchanted creature card$/i.test(String(f.text || '').trim());
+  { const thisWay = /\bput into a graveyard this way\b/i.test((f.text || '') + ' ' + (e.text || '')), fromAll = auraRaise || /\bfrom graveyards\b|\bfrom all graveyards\b/i.test(e.text || '');
     if ((thisWay || fromAll) && to === 'battlefield' && !ctx.announcing) {
       const ff = Object.assign({}, f, { text: null });
       const pool = thisWay ? (ctx.wentToGy || []).filter(o => o.zone === 'graveyard') : [g.you.graveyard].concat(g.table ? g.livingOpps().map(p => p.game.you.graveyard) : []).flat();
@@ -3215,5 +3281,15 @@ function graveyardReady(g, list, ctx, min) {
     return g.you.graveyard.some(c => c !== src && F.matches(g, f, c, src) && (!min || e.op !== 'reanimate' || c.def.mv >= min));
   });
 }
+
+// "…cards exiled with this artifact" (Serpent's Soul-Jar): what an exile by such a source put there is marked as its.
+{ const exile0 = OPS.exile;
+  OPS.exile = function (g, e, ctx) {
+    const marks = !ctx.announcing && ctx.src && /\bexiled with (?:this (?:artifact|creature|enchantment|permanent)|~)\b/i.test(ctx.src.def.text || '');
+    const before = marks ? new Set(g.you.exile) : null;
+    const r = exile0.call(this, g, e, ctx);
+    if (marks) for (const o of g.you.exile) if (!before.has(o)) o.exiledWith = ctx.src;
+    return r;
+  }; }
 
 module.exports = { run, estimate, isPhantom, announce, fizzles, legalTarget, graveyardReady, OPS, venture, takeInitiative, ringTempts, animateLand };

@@ -1362,7 +1362,8 @@ class Game {
   /** Goad: the creature attacks each combat if able, and a player other than the one who goaded it if able. */
   goad(o, by, forever) { o.goad = { by, forever: !!forever }; this.dirty(); }
   forceGoaded(attackers) {
-    const goaded = this.bf.filter(o => ((o.goad && o.goad.by !== this && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) || this.gambitNow(o)) && this.isCreature(o) && !o.tapped
+    const must = o => !!o.mustAttack && !!this.table && o.mustAttack === this.table.turnId();   // Bident of Thassa: attacks this turn if able
+    const goaded = this.bf.filter(o => ((o.goad && o.goad.by !== this && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) || this.gambitNow(o) || must(o)) && this.isCreature(o) && !o.tapped
       && (!o.sick || this.hasKw(o, 'haste')) && (!this.hasKw(o, 'defender') || this.defenderMayAttack()) && !o.pacified && !this.hasKw(o, 'cant_attack'));
     // Encore: each token copy attacks the opponent it was made for, if able.
     const enc = this.bf.filter(o => o.encoreAt && o.encoreKey === this.turnKey && !o.encoreAt.dead && this.isCreature(o) && !o.tapped && !o.pacified);
@@ -1371,7 +1372,7 @@ class Game {
     this.attackPlan = this.attackPlan || new Map();
     for (const o of enc) { if (!out.includes(o)) out.push(o); this.attackPlan.set(o, o.encoreAt); }
     for (const o of goaded) {
-      const gb = this.gambitNow(o), by = gb ? gb.by : o.goad.by;
+      const gb = this.gambitNow(o), gd = o.goad && o.goad.by !== this ? o.goad : null, by = gb ? gb.by : gd ? gd.by : null;
       const living = this.livingOpps(), others = living.filter(p => p.game !== by);
       if (gb && !others.length) continue;                    // a Gambit creature with no one else to attack stays home
       const pick = (others.length ? others : living).slice().sort((a, b) => a.life - b.life)[0];
@@ -2144,8 +2145,12 @@ class Game {
       this.casting = { obj, ctx: pre };
     }
     if (info.mode === 'exile') obj.playableUntil = 0;                         // the permission is used up: it cannot be cast from exile again
+    if (info.mode === 'exile' && obj.playGroup) { for (const o of this.you.exile) if (o.playGroup === obj.playGroup) o.playableUntil = 0; obj.playGroup = null; }   // "a creature spell from among them": one
     if (d.types.has('instant')) { if (this._instKey !== this.turnKey) { this._instKey = this.turnKey; this._instN = 0; } this._instN++; }
-    this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom, targets: pre && pre.picked ? [...pre.picked.values()].flat().filter(x => x && !x.kind) : [] });
+    const aimed = pre && pre.picked ? [...pre.picked.values()].flat().filter(x => x && !x.kind) : [];
+    this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom, targets: aimed });
+    // "Whenever this creature becomes the target of a spell" (Goldspan Dragon): each permanent the spell aims at, on its own side.
+    if (aimed.length && this.listens('becomes_target')) for (const x of new Set(aimed)) if (x.zone === 'battlefield' && x.def) { const h = x.home || this; h.emit('becomes_target', { obj: x, controller: 'you', spell: obj, caster: this }); }
     // Cascade (once per instance — Maelstrom Wanderer's "Cascade, cascade" is two).
     { const n = cascadeCount(d); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
     if (castFrom === 'exile') this.emit('play_from_exile', { obj });

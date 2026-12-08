@@ -15,6 +15,10 @@ function interpretText(text) {
   let rest = key;
   const preds = [];
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
+  // Winds of Rath: "creatures that aren't enchanted" — no Aura on it, whoever's (ahead of the plain 'enchanted' below, which would eat the word)
+  { const ench = (g, o) => (g.table ? g.table.games.flatMap(h => h.bf) : g.bf).some(x => x.attachedTo === o && x.def.isAura);
+    eat(/\b(?:that|which) (?:aren'?t|isn'?t|are not|is not) enchanted\b/g, (g, o) => !ench(g, o));
+    eat(/\b(?:that|which) (?:are|is) enchanted\b/g, (g, o) => ench(g, o)); }
   // "Equipped creature" on an Equipment/Aura is the thing it is attached to; anywhere else it is any creature wearing one.
   eat(/\b(equipped|enchanted|fortified)(?: (creature|permanent|land|artifact|planeswalker))?\b/g, (g, o, src) => {
     if (src && (src.def.isEquipment || src.def.isAura || src.attachedTo)) return src.attachedTo === o || (o.zone !== 'battlefield' && src.lastHost === o && src.lastHostKey === g.turnKey && src.lastHostEntry === (o.bfEntries || 0));   // "whenever equipped creature dies"
@@ -37,6 +41,8 @@ function interpretText(text) {
   eat(/\bwith power greater than or equal to the chosen number\b/g, (g, o, src) => !!src && src.chosenNumber != null && (o.home || g).chars(o).power >= src.chosenNumber);   // Expel the Interlopers
   // Flourishing Defenses: "-1/-1 counter placed on a creature" — the counter's kind is the trigger's own check (Game#_emit)
   eat(/(?:-1\/-1|\+1\/\+1|\b[a-z]+) counters? (?:is |are )?(?:placed|put) on (?:a|an|one or more) creatures?\b/g, (g, o) => o.zone !== 'battlefield' || (o.home || g).isCreature(o));
+  // Tribute to the World Tree: "put two +1/+1 counters on the creature that entered" — the trigger's own creature
+  eat(/\bthe (?:creature|permanent|artifact|land) that entered\b/g, (g, o, src, ref) => !ref || o === ref);
   eat(/\bexcept for tokens you control\b/g, (g, o) => !(o.isToken && !(g.isForeign ? g.isForeign(o) : o.oppOwned)));   // Ajani Unrelenting −3
   eat(/\bone or more tokens you control\b/g, (g, o) => !!o.isToken && !(g.isForeign ? g.isForeign(o) : o.oppOwned));   // Caretaker's Talent (the trigger batches "one or more")                       // the cards the destroy just before sent there (effects fromGraveyard: ctx.wentToGy)
   eat(/\b(?:any number of )?(?:target )?creature cards with total mana value x or less\b/g, (g, o) => !!o.def.isCreature);   // the total: effects fromGraveyard              // the candidates are the milled cards (effects: ctx.milled)
@@ -134,6 +140,8 @@ function interpretText(text) {
   eat(/\b(?:one or more creatures you control )?each with power greater than its base power\b/g, (g, o) => o.def.basePower != null && g.chars(o).power > o.def.basePower);
   eat(/\bdeals? combat damage to a player\b/g, null);
   eat(/\bwith mana value less than [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv < g.chars(src).power);
+  // Loot, Exuberant Explorer: "…with mana value less than or equal to the number of lands you control"
+  eat(/\b(?:with )?mana value less than or equal to the number of lands you control\b/g, (g, o) => o.def.mv <= (g.landCount ? g.landCount() : g.bf.filter(x => x.def.isLand).length));
   // Alesha: "…with mana value less than or equal to Alesha's power"
   eat(/\b(?:with )?mana value less than or equal to [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv <= g.chars(src).power);
   eat(/\bof (their|your|his or her|its controller'?s) choice\b/g, null);
@@ -609,7 +617,9 @@ function condition(g, cond, ctx) {
   if (src && /^as long as (?:it'?s|this creature is|~ is) equipped$/.test(t)) return src.zone === 'battlefield' && (src.home || g).bf.some(o => o.attachedTo === src && o.def.isEquipment);
   // "If Jor Kadeen's power is 4 or greater" / "if its power is …": the source's own power.
   { const pm = src && /^(?:if|as long as) (.+?)(?:'s|’s)? power is (\w+) or (greater|less)$/.exec(t);
-    if (pm && num(pm[2]) != null) { const who = pm[1], nm = lc(src.def.name); if (who === 'its' || who === 'this creature' || who === '~' || nm === who || nm.split(',')[0] === who) { const p = (src.home || g).chars(src).power; return pm[3] === 'greater' ? p >= num(pm[2]) : p <= num(pm[2]); } } }
+    // (a non-creature's "its" — Tribute to the World Tree — is the creature its trigger is about: that one's power, below)
+    const evo = ctx && (ctx.obj || (ctx.evt && ctx.evt.obj)), itsOther = pm && pm[1] === 'its' && !src.def.isCreature && evo && evo !== src;
+    if (pm && num(pm[2]) != null && !itsOther) { const who = pm[1], nm = lc(src.def.name); if (who === 'its' || who === 'this creature' || who === '~' || nm === who || nm.split(',')[0] === who) { const p = (src.home || g).chars(src).power; return pm[3] === 'greater' ? p >= num(pm[2]) : p <= num(pm[2]); } } }
   {
     const about0 = (ctx && ctx.obj) || (ctx && ctx.evt && ctx.evt.obj) || null;
     const last0 = (ctx && ctx.last && ctx.last[0]) || null;
@@ -754,6 +764,9 @@ function condition(g, cond, ctx) {
     // Grenzo: "Whenever a creature you control deals combat damage to a player" filed with its tail as the condition: the
     // combat damage event is to a player (an opponent) here.
     if (/^deals combat damage to a player$/.test(t) && ev.event === 'deal_combat_damage') return !!ev.opp;
+    // Goldspan Dragon: "…or becomes the target of a spell" — Game#cast emits becomes_target for each permanent a spell aims at.
+    if (/^becomes the target of a spell$/.test(t)) return ev.event === 'becomes_target' ? !!ev.spell : null;
+    if (/^becomes the target of a spell or ability$/.test(t)) return ev.event === 'becomes_target' ? true : null;
     if (/^if an opponent discarded a card this turn$/.test(t)) return T ? T.discardedThisTurn(g, true) : false;
     if (/^if a player discarded a card this turn$/.test(t)) return T ? T.discardedThisTurn(g, false) : g.discardKey === g.turnKey;
     if (/^your first spell during each opponent'?s turn$/.test(t)) return (T ? T.active !== g : g.phase === 'opp') && ev.index === 1;
@@ -773,6 +786,9 @@ function condition(g, cond, ctx) {
     { const dm = /^if (\w+) or more creatures died this turn$/.exec(t); if (dm && num(dm[1]) != null) return (T ? T.games.reduce((k, x) => k + (x.eliminated ? 0 : x.diedThisTurn || 0), 0) : g.diedThisTurn) >= num(dm[1]); }
     { const gm = /^(?:if )?there are (\w+) or more (permanent )?cards in your graveyard$/.exec(t); if (gm && num(gm[1]) != null) return g.you.graveyard.filter(o => !gm[2] || o.def.isPermanent).length >= num(gm[1]); }
     { const cf = /^if this spell was cast from (?:a |your )?(graveyard|exile)$/.exec(t); if (cf && src) return src.castFrom === cf[1]; }
+    // Kari Zev's Expertise: the free cast's "mana value 2 or less" filed as a condition — the cap is the effect's own (effects cost_reduction).
+    if (/^mana value \d+ or less$/.test(t) && src && /cast a spell with mana value \d+ or less from your hand without paying its mana cost/i.test(src.def.text || '')) return true;
+    if (/^if this spell was foretold$/.test(t)) return !!src && src.castMode === 'foretell';   // Poison the Cup
     if (/^attacks for the first time each turn$/.test(t)) return !g.combat || g.combat.index === 0;
     if (/^attacks alone$/.test(t)) return !!g.combat && g.combat.attackers.length === 1;
     if (/^if defending player controls more lands than you$/.test(t)) { const p = (src && g.attackPlan && g.attackPlan.get(src)) || ev.opp; const mine = g.bf.filter(o => o.def.isLand).length; return p ? (p.game ? p.game.bf.filter(o => o.def.isLand).length : p.lands || 0) > mine : null; }

@@ -1714,6 +1714,102 @@ for (const c of require('./fixtures/playtest-cards.json').cards) if (!ALL.has(c.
 }
 
 {
+  // Vicious Shadows (the person's): their Shock kills the AI's Llanowar Elves; they aim the Shadows at the AI, who takes as
+  // much as the cards in the AI's hand.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['Vicious Shadows', 'Shock'], 'Mountain'), [deckOf(['Llanowar Elves', 'Hill Giant'], 'Forest')],
+    { 0: { battlefield: ['Mountain', 'Vicious Shadows'], hand: ['Shock'] }, 1: { battlefield: ['Llanowar Elves'], hand: ['Forest', 'Forest', 'Hill Giant'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.v) return null; A.v = 1; return { type: 'cast', card: { name: 'Shock' } }; },
+      ask(p) {
+        if (p.kind !== 'choose' || p.what !== 'targets' || !p.source) return null;
+        if (p.source.name === 'Shock') { const el = p.options.find(o => o.name === 'Llanowar Elves'); return el ? { choose: [el.key] } : null; }
+        if (p.source.name === 'Vicious Shadows') { asked = p; const ai = p.options.find(o => o.kind === 'player' && o.seat === 1); return { choose: [ai.key] }; }
+        return null; } }, { maxTurns: 1 });
+  const lost = 40 - T.games[1].you.life, hand = T.games[1].you.hand.length;   // the AI's three cards, unplayed on the person's turn
+  check('Vicious Shadows (the person\'s): the Elves die, they are asked which player, and the AI takes damage equal to its hand (3)', !!asked && at(T, 1, 'Llanowar Elves') === 'graveyard' && hand === 3 && lost === 3 && asked.options.every(o => o.kind === 'player'),
+    { asked: asked && asked.options.map(o => o.kind + '@' + o.seat), hand, lost, elves: at(T, 1, 'Llanowar Elves'), refused: refusals(A) });
+}
+
+{
+  // Animate Dead (the person's): they choose from every graveyard — the AI's Hill Giant, not their own Bears — and it
+  // comes back under their control with the Aura on it.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['Animate Dead', 'Grizzly Bears'], 'Swamp'), [deckOf(['Hill Giant'], 'Island')],
+    { 0: { battlefield: ['Swamp', 'Swamp'], hand: ['Animate Dead'], graveyard: ['Grizzly Bears'] }, 1: { graveyard: ['Hill Giant'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.ad) return null; A.ad = 1; return { type: 'cast', card: { name: 'Animate Dead' } }; },
+      ask(p) { if (p.kind === 'choose' && p.options && p.options.some(o => o.name === 'Hill Giant')) { asked = p; return { choose: [p.options.find(o => o.name === 'Hill Giant').key] }; } return null; } }, { maxTurns: 1 });
+  const g = T.games[0], hg = g.bf.find(o => o.def.name === 'Hill Giant'), ad = g.bf.find(o => o.def.name === 'Animate Dead');
+  check('Animate Dead (the person\'s): offered both graveyards, the AI\'s Hill Giant chosen; it is theirs now, a 2/3 with the Aura on it', !!asked && asked.options.some(o => o.name === 'Grizzly Bears') && !!hg && !!ad && ad.attachedTo === hg && g.chars(hg).power === 2,
+    { asked: asked && asked.options.map(o => o.name), hg: !!hg, att: ad && ad.attachedTo && ad.attachedTo.def.name, refused: refusals(A) });
+}
+
+{
+  // Loot, Exuberant Explorer (the person's): of the top six, they pick the Hill Giant over the Craw Wurm; it comes onto the battlefield.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['Loot, Exuberant Explorer', 'Hill Giant', 'Craw Wurm'], 'Forest'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Loot, Exuberant Explorer'] }, 1: {},
+      after(T) { const lib = T.games[0].you.library; for (const n of ['Craw Wurm', 'Hill Giant']) { const o = lib.find(x => x.def.name === n); lib.splice(lib.indexOf(o), 1); lib.unshift(o); } const f = lib.find(x => x.def.name === 'Forest'); lib.splice(lib.indexOf(f), 1); lib.unshift(f); } },   // (a Forest on top for the draw step)
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.lt) return null; const l = ctx.legal.find(a => /Loot, Exuberant Explorer/.test(a.label) && /Look at the top six/i.test(a.label + ' ' + (a.text || ''))) || ctx.legal.find(a => a.type === 'activate' && /Loot/.test(a.label)); if (!l) return null; A.lt = 1; return { type: 'activate', id: l.id }; },
+      ask(p) { if (p.kind === 'choose' && p.options && p.options.some(o => o.name === 'Hill Giant') && p.options.some(o => o.name === 'Craw Wurm')) { asked = p; return { choose: [p.options.find(o => o.name === 'Hill Giant').key] }; } return null; } }, { maxTurns: 1 });
+  check('Loot, Exuberant Explorer (the person\'s): asked which creature from the top six; the Hill Giant (not the Craw Wurm) comes onto the battlefield', !!asked && at(T, 0, 'Hill Giant') === 'battlefield' && at(T, 0, 'Craw Wurm') === 'library',
+    { asked: asked && asked.options.map(o => o.name), giant: at(T, 0, 'Hill Giant'), wurm: at(T, 0, 'Craw Wurm'), refused: refusals(A) });
+}
+
+{
+  // Serpent's Soul-Jar (the person's): their Llanowar Elves and Elvish Mystic were exiled with it; {T}, pay 2 life, and they
+  // are offered both from exile — they cast the Elves, and the Mystic is no longer offered.
+  let offered = null, after = null;
+  const { T, A } = scenario(deckOf(["Serpent's Soul-Jar", 'Llanowar Elves', 'Elvish Mystic'], 'Forest'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Forest', 'Forest', "Serpent's Soul-Jar"] }, 1: {},
+      after(T) { const g = T.games[0], jar = g.bf.find(o => o.def.name === "Serpent's Soul-Jar");
+        for (const n of ['Llanowar Elves', 'Elvish Mystic']) { const o = g.you.library.find(x => x.def.name === n); g._remove(o); o.zone = 'exile'; g.you.exile.push(o); o.exiledWith = jar; } } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1) return null;
+        const cast = n => ctx.legal.find(a => a.type === 'cast' && a.card && a.card.name === n);
+        if (!A.sj) { const j = ctx.legal.find(a => a.type === 'activate' && /Serpent's Soul-Jar/.test(a.label)); if (!j) return null; A.sj = 1; return { type: 'activate', id: j.id }; }
+        if (!A.le) { offered = ['Llanowar Elves', 'Elvish Mystic'].filter(cast); const c = cast('Llanowar Elves'); if (!c) return null; A.le = 1; return { type: 'cast', id: c.id }; }
+        if (after == null) after = ['Llanowar Elves', 'Elvish Mystic'].filter(cast);
+        return null; } }, { maxTurns: 1 });
+  check("Serpent's Soul-Jar (the person's): after paying 2 life both exiled Elves are offered; the Llanowar Elves is cast, then the Mystic is not offered", !!offered && offered.length === 2 && at(T, 0, 'Llanowar Elves') === 'battlefield' && Array.isArray(after) && !after.length && T.games[0].you.life === 38,
+    { offered, after, elves: at(T, 0, 'Llanowar Elves'), life: T.games[0].you.life, refused: refusals(A) });
+}
+
+{
+  // Rishkar's Expertise (the person's): asked spell by spell, the Craw Wurm (6) never offered; they decline the Hill Giant and
+  // take the Llanowar Elves.
+  const asked = [];
+  const { T, A } = scenario(deckOf(["Rishkar's Expertise", 'Hill Giant', 'Craw Wurm', 'Llanowar Elves'], 'Forest'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest'], hand: ["Rishkar's Expertise", 'Hill Giant', 'Craw Wurm', 'Llanowar Elves'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.re) return null; A.re = 1; return { type: 'cast', card: { name: "Rishkar's Expertise" } }; },
+      ask(p) { if (p.kind === 'yesno' && p.what === 'may_cast') { asked.push(p.card && p.card.name); return { yes: !!p.card && p.card.name === 'Llanowar Elves' }; } return null; } }, { maxTurns: 1 });
+  check("Rishkar's Expertise (the person's): asked which spell to cast free; the Craw Wurm (mana value 6) is never offered, the Llanowar Elves is cast", asked.includes('Llanowar Elves') && !asked.includes('Craw Wurm') && at(T, 0, 'Llanowar Elves') === 'battlefield' && at(T, 0, 'Hill Giant') === 'hand',
+    { asked, elves: at(T, 0, 'Llanowar Elves'), giant: at(T, 0, 'Hill Giant'), refused: refusals(A) });
+}
+{
+  // Goldspan Dragon (the AI's): the person's Shock aimed at it gives the AI a Treasure.
+  const { T, A } = scenario(deckOf(['Shock'], 'Mountain'), [deckOf(['Goldspan Dragon'], 'Mountain')],
+    { 0: { battlefield: ['Mountain'], hand: ['Shock'] }, 1: { battlefield: ['Goldspan Dragon'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.s) return null; A.s = 1; return { type: 'cast', card: { name: 'Shock' } }; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'targets' && p.source && p.source.name === 'Shock') { const gd = p.options.find(o => o.name === 'Goldspan Dragon'); return gd ? { choose: [gd.key] } : null; } return null; } }, { maxTurns: 1 });
+  const tre = T.games[1].bf.filter(o => o.def.subLc && o.def.subLc.includes('treasure')).length;
+  check('Goldspan Dragon (the AI\'s): the person\'s Shock at it makes the AI a Treasure', tre >= 1, { tre, refused: refusals(A) });
+}
+
+{
+  // Bident of Thassa (the person's): on the AI's turn, before combat, they activate it — the AI's Hill Giant, facing their
+  // Craw Wurm, has to attack.
+  let used = false;
+  const { T, A } = scenario(deckOf(['Bident of Thassa', 'Craw Wurm'], 'Island'), [deckOf(['Hill Giant'], 'Mountain')],
+    { 0: { battlefield: ['Island', 'Island', 'Bident of Thassa', 'Craw Wurm'] }, 1: { battlefield: ['Hill Giant', 'Mountain'] } },
+    { ask(p) {
+        if (p.kind !== 'priority' || p.active !== 1 || used || !/upkeep|draw|main1|beginning_of_combat/.test(p.step || p.phase || '')) return null;
+        const b = (p.legal || []).find(a => a.type === 'activate' && /Bident of Thassa/.test(a.label)); if (!b) return null;
+        used = true; return { type: 'activate', id: b.id }; } }, { maxTurns: 2 });
+  const hg = T.games[1].you.battlefield.concat(T.games[1].you.graveyard).find(o => o.def.name === 'Hill Giant');
+  check('Bident of Thassa (the person\'s): activated on the AI\'s turn, the AI\'s Hill Giant attacks', used && !!hg && !!hg.attackedKey, { used, attacked: hg && hg.attackedKey, refused: refusals(A) });
+}
+
+{
   // Flame of Anor (the person's) with a Wizard: they may choose two modes — 5 to the AI's Hill Giant and destroy its Sol Ring.
   let asked = null;
   const { T, A } = scenario(deckOf(['Flame of Anor', 'Talrand, Sky Summoner', 'Island'], 'Mountain'), [deckOf(['Hill Giant', 'Sol Ring'], 'Island')],

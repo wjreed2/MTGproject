@@ -663,7 +663,7 @@ function makePilot(options) {
     }
     if (d.isAura && shutsDown(d)) { if (!g.table) return -1; const t = g.foreignBf().filter(o => g.isCreature(o) && !o.pacified && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud')); return t.some(o => threat(g, o) >= 5) ? 45 : -1; }
     if (d.isAura && wantsHost(d) && !g.bf.some(o => g.isCreature(o))) return -1;
-    if (d.isAura && /creature card in a graveyard/i.test(d.keywords.get('enchant') || '') && !g.you.graveyard.some(o => o.def.isCreature)) return -1;      // Animate Dead with nothing to raise
+    if (d.isAura && /creature card in a graveyard/i.test(d.keywords.get('enchant') || '') && ![g].concat(g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).some(h => h.you.graveyard.some(o => o.def.isCreature))) return -1;      // Animate Dead with nothing to raise (any graveyard)
     if (d.enchantLand && !landAuraHosts(g, d).length) return -1;     // Utopia Sprawl with no Forest
     let s;
     // A commander already taxed {4} or more is no longer the automatic best play: a strong card from hand at its real price can beat it.

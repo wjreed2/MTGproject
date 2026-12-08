@@ -1332,5 +1332,136 @@ console.log('Every card tried — owner-deck cards the per-card pass found');
   check('Ketria Triome: cycled for {3}, it goes to the graveyard and a card is drawn', !!info && kt.zone === 'graveyard' && me.you.hand.length === h0 && !skipsOf(me, 'Ketria Triome').length, { info: !!info, zone: kt.zone, hand: me.you.hand.length - h0, skips: skipsOf(me, 'Ketria Triome') });
 }
 
+{
+  // Caustic Caterpillar / Seal of Cleansing: "Sacrifice this creature / enchantment" read as the sacrifice-itself cost.
+  for (const [nm, lands] of [['Caustic Caterpillar', ['Forest', 'Forest']], ['Seal of Cleansing', []]]) {
+    const { g, put } = pod([[nm, 'Forest x2'], ['Pacifism']]);
+    const me = g[0]; for (const l of lands) put(me, l); const cc = put(me, nm); const pa = put(g[1], 'Pacifism');
+    const rec = cc.def.activated[0], info = rec && me.activatable(cc, rec);
+    if (info) { me.activate(cc, rec, info); me.flush(); }
+    check(nm + ': sacrificed as the cost, it destroys the opponent\'s Pacifism', !!info && cc.zone === 'graveyard' && pa.zone === 'graveyard' && !skipsOf(me, nm).length, { info: !!info, me: cc.zone, pa: pa.zone, skips: skipsOf(me, nm) });
+  }
+}
+{
+  // Winds of Rath: our enchanted Grizzly Bears lives; the opponent's Hill Giant, wearing nothing, is destroyed.
+  const { g, put } = pod([['Winds of Rath', 'Grizzly Bears', 'Pacifism', 'Plains x5'], ['Hill Giant']]);
+  const me = g[0]; for (let i = 0; i < 5; i++) put(me, 'Plains'); const gb = put(me, 'Grizzly Bears'); const pa = put(me, 'Pacifism'); pa.attachedTo = gb; me.dirty();
+  const hg = put(g[1], 'Hill Giant'); const w = put(me, 'Winds of Rath', 'hand'), info = me.castable(w, 'hand');
+  if (info) { me.cast(w, info); me.flush(); }
+  check('Winds of Rath: the enchanted Bears stays, the bare Hill Giant dies', !!info && gb.zone === 'battlefield' && hg.zone === 'graveyard' && !skipsOf(me, 'Winds of Rath').length, { info: !!info, gb: gb.zone, hg: hg.zone, skips: skipsOf(me, 'Winds of Rath') });
+}
+{
+  // Poison the Cup: cast from hand it only destroys; foretold and cast on a later turn it also scries 2.
+  const scried = me => me.scryLooks > 0, spy = me => { me.scryLooks = 0; const k = me.pilot.keepOnTop; me.pilot.keepOnTop = function () { me.scryLooks++; return k.apply(this, arguments); }; };
+  { const { g, put } = pod([['Poison the Cup', 'Swamp x3'], ['Hill Giant']]);
+    const me = g[0]; for (let i = 0; i < 3; i++) put(me, 'Swamp'); const hg = put(g[1], 'Hill Giant'); const pc = put(me, 'Poison the Cup', 'hand'); spy(me);
+    me.cast(pc, me.castable(pc, 'hand')); me.flush();
+    check('Poison the Cup from hand: the Hill Giant dies, no scry', hg.zone === 'graveyard' && !scried(me) && !skipsOf(me, 'Poison the Cup').length, { hg: hg.zone, skips: skipsOf(me, 'Poison the Cup') }); }
+  { const { g, put } = pod([['Poison the Cup', 'Swamp x3', 'Island x3'], ['Hill Giant']]);
+    const me = g[0]; for (let i = 0; i < 3; i++) put(me, 'Swamp'); const hg = put(g[1], 'Hill Giant'); const pc = put(me, 'Poison the Cup', 'hand'); spy(me);
+    const fx = me.castable(pc, 'foretell_exile'); if (fx) { me.cast(pc, fx); me.flush(); }
+    me.turnKey = 'y2'; me.untapAll ? me.untapAll() : me.bf.forEach(o => { o.tapped = false; });
+    const info = me.castable(pc, 'foretell'); if (info) { me.cast(pc, info); me.flush(); }
+    check('Poison the Cup foretold: the Hill Giant dies and we scry 2', !!fx && !!info && hg.zone === 'graveyard' && scried(me) && !skipsOf(me, 'Poison the Cup').length, { fx: !!fx, info: !!info, hg: hg.zone, skips: skipsOf(me, 'Poison the Cup') }); }
+}
+{
+  // Tribute to the World Tree: a 2/2 entering gets two +1/+1 counters; a 3/3 entering draws a card instead.
+  const { g, put } = pod([['Tribute to the World Tree', 'Grizzly Bears', 'Hill Giant', 'Forest'], []]);
+  const me = g[0]; put(me, 'Tribute to the World Tree');
+  const gb = put(me, 'Grizzly Bears'); const h0 = me.you.hand.length; const hg = put(me, 'Hill Giant');
+  check('Tribute to the World Tree: the Bears gets two +1/+1 counters, the Hill Giant draws a card', ((gb.counters || {})['+1/+1'] || 0) === 2 && !((hg.counters || {})['+1/+1']) && me.you.hand.length === h0 + 1 && !skipsOf(me, 'Tribute to the World Tree').length, { gb: gb.counters, hg: hg.counters, drew: me.you.hand.length - h0, skips: skipsOf(me, 'Tribute to the World Tree') });
+}
+{
+  // Vicious Shadows: a creature dies — the opponent holding three cards takes 3.
+  const { g, put } = pod([['Vicious Shadows', 'Grizzly Bears', 'Llanowar Elves'], ['Hill Giant', 'Swamp', 'Plains', 'Forest']]);
+  const me = g[0]; put(me, 'Vicious Shadows'); const gb = put(me, 'Llanowar Elves');
+  for (const n of ['Swamp', 'Plains', 'Forest']) put(g[1], n, 'hand');
+  const k = g[1].you.hand.length, life0 = g[1].you.life;
+  me.destroy(gb); me.flush();
+  check('Vicious Shadows: a creature dies, the opponent takes damage equal to their hand', k >= 3 && life0 - g[1].you.life === k && !skipsOf(me, 'Vicious Shadows').length, { k, lost: life0 - g[1].you.life, skips: skipsOf(me, 'Vicious Shadows') });
+}
+
+{
+  // Animate Dead: the opponent's Hill Giant comes back under our control, a 2/3 with the Aura on it; the Aura leaving
+  // takes the Giant with it.
+  const { g, put } = pod([['Animate Dead', 'Swamp x2', 'Grizzly Bears'], ['Hill Giant', 'Llanowar Elves']]);
+  const me = g[0]; put(me, 'Swamp'); put(me, 'Swamp'); const hg = put(g[1], 'Hill Giant', 'graveyard');
+  const ad = put(me, 'Animate Dead', 'hand'), info = me.castable(ad, 'hand');
+  if (info) { me.cast(ad, info); me.flush(); }
+  const mine = me.bf.find(o => o.def.name === 'Hill Giant');
+  check('Animate Dead: their Hill Giant returns under our control as a 2/3, with Animate Dead attached', !!info && !!mine && ad.attachedTo === mine && me.chars(mine).power === 2 && me.chars(mine).toughness === 3 && !skipsOf(me, 'Animate Dead').length, { info: !!info, mine: !!mine, att: ad.attachedTo && ad.attachedTo.def.name, pt: mine && me.chars(mine), skips: skipsOf(me, 'Animate Dead') });
+  if (mine) { me.destroy(ad); me.flush(); }
+  check('…the Aura destroyed, the Giant is sacrificed', !!mine && mine.zone !== 'battlefield', mine && mine.zone);
+}
+
+{
+  // Loot, Exuberant Explorer: {4}{G}{G}, {T} with six lands — of the top six, the Hill Giant (4) comes onto the battlefield,
+  // the Craw Wurm (6) could too but one is the limit; the rest go to the bottom.
+  const { g, put } = pod([['Loot, Exuberant Explorer', 'Forest x6', 'Hill Giant', 'Llanowar Elves', 'Craw Wurm'], []]);
+  const me = g[0]; for (let i = 0; i < 6; i++) put(me, 'Forest'); const lt = put(me, 'Loot, Exuberant Explorer');
+  const top = ['Hill Giant', 'Island', 'Llanowar Elves', 'Island', 'Craw Wurm', 'Island'].map(n => { const o = me.you.library.find(x => x.def.name === n && !x._top); o._top = 1; return o; });
+  me.you.library = top.concat(me.you.library.filter(o => !top.includes(o)));
+  const rec = lt.def.activated[0], info = rec && me.activatable(lt, rec);
+  if (info) { me.activate(lt, rec, info); me.flush(); }
+  const onto = top.filter(o => o.zone === 'battlefield').map(o => o.def.name);
+  check('Loot, Exuberant Explorer: one creature (mana value ≤ six lands) from the top six onto the battlefield, the rest to the bottom', !!info && onto.length === 1 && !me.you.library.slice(0, 5).some(o => top.includes(o)) && !skipsOf(me, 'Loot, Exuberant Explorer').length, { info: !!info, onto, skips: skipsOf(me, 'Loot, Exuberant Explorer') });
+}
+
+{
+  // Serpent's Soul-Jar: our Llanowar Elves and Elvish Mystic die and are exiled with it; {T}, pay 2 life: one of them may be
+  // cast from exile this turn — the second is not.
+  const { g, put } = pod([["Serpent's Soul-Jar", 'Llanowar Elves', 'Elvish Mystic', 'Forest x2'], []]);
+  const me = g[0]; put(me, 'Forest'); put(me, 'Forest'); const sj = put(me, "Serpent's Soul-Jar");
+  const le = put(me, 'Llanowar Elves'), em = put(me, 'Elvish Mystic');
+  me.destroy(le); me.flush(); me.destroy(em); me.flush();
+  const life0 = me.you.life, rec = sj.def.activated.find(r => /cast a creature spell/i.test(r.a.text || '')), info = rec && me.activatable(sj, rec);
+  if (info) { me.activate(sj, rec, info); me.flush(); }
+  const c1 = me.castable(le, 'exile'); if (c1) { me.cast(le, c1); me.flush(); }
+  check("Serpent's Soul-Jar: the dead Elves are exiled with it; for 2 life the Llanowar Elves is cast from exile", le.zone === 'battlefield' && em.zone === 'exile' && !!info && !!c1 && life0 - me.you.life === 2 && !skipsOf(me, "Serpent's Soul-Jar").length, { le: le.zone, em: em.zone, info: !!info, c1: !!c1, life: life0 - me.you.life, skips: skipsOf(me, "Serpent's Soul-Jar") });
+  check('…and the Elvish Mystic, the second, may not be cast now (the one creature spell is used)', em.zone === 'exile' && !(em.playableUntil >= me.turnSeq), { zone: em.zone, until: em.playableUntil });
+}
+
+{
+  // Goldspan Dragon: our Giant Growth on it makes a Treasure (an opponent's spell at it: scripts/live-play-test.js).
+  const { g, put } = pod([['Goldspan Dragon', 'Giant Growth', 'Forest'], []]);
+  const me = g[0]; put(me, 'Forest'); const gd = put(me, 'Goldspan Dragon');
+  const tre = () => me.bf.filter(o => o.def.subLc && o.def.subLc.includes('treasure')).length;
+  const gg = put(me, 'Giant Growth', 'hand'); me.cast(gg, me.castable(gg, 'hand')); me.flush();
+  const t1 = tre();
+  check('Goldspan Dragon: our Giant Growth on it makes a Treasure', t1 === 1 && !skipsOf(me, 'Goldspan Dragon').length, { t1, skips: skipsOf(me, 'Goldspan Dragon') });
+}
+{
+  // Rishkar's Expertise: draw for the greatest power (the Hill Giant's 3), then cast the Craw Wurm (6) — no: only mana value
+  // 5 or less, so the Hill Giant from hand is cast free.
+  const { g, put } = pod([["Rishkar's Expertise", 'Hill Giant', 'Craw Wurm', 'Llanowar Elves', 'Forest x6'], []]);
+  const me = g[0]; for (let i = 0; i < 6; i++) put(me, 'Forest'); put(me, 'Hill Giant');
+  const cw = put(me, 'Craw Wurm', 'hand'), le = put(me, 'Llanowar Elves', 'hand');
+  const re = put(me, "Rishkar's Expertise", 'hand'), info = me.castable(re, 'hand');
+  const h0 = me.you.hand.length;
+  if (info) { me.cast(re, info); me.flush(); }
+  check("Rishkar's Expertise: draws 3, and a spell of mana value 5 or less is cast free — never the Craw Wurm (6)", !!info && cw.zone === 'hand' && me.you.hand.length - h0 === 3 - 1 - 1 && me.log.some(l => /without paying its mana cost/.test(l.text || '')) && !skipsOf(me, "Rishkar's Expertise").length,
+    { info: !!info, cw: cw.zone, le: le.zone, hand: me.you.hand.length - h0, log: me.log.map(l => l.text).slice(-6), skips: skipsOf(me, "Rishkar's Expertise") });
+}
+{
+  // Kari Zev's Expertise: take their Hill Giant until end of turn, then cast the Llanowar Elves (mana value 1) from hand free.
+  const { g, put } = pod([["Kari Zev's Expertise", 'Llanowar Elves', 'Mountain x3'], ['Hill Giant']]);
+  const me = g[0]; for (let i = 0; i < 3; i++) put(me, 'Mountain'); put(g[1], 'Hill Giant');
+  const le = put(me, 'Llanowar Elves', 'hand'), kz = put(me, "Kari Zev's Expertise", 'hand'), info = me.castable(kz, 'hand');
+  if (info) { me.cast(kz, info); me.flush(); }
+  check("Kari Zev's Expertise: the Llanowar Elves is cast from hand without paying", !!info && le.zone === 'battlefield' && !skipsOf(me, "Kari Zev's Expertise").length, { info: !!info, le: le.zone, skips: skipsOf(me, "Kari Zev's Expertise") });
+}
+
+{
+  // Bident of Thassa {1}{U}, {T}: the opponent's Hill Giant (which their pilot would keep home) must attack this turn.
+  const { t, g, put } = pod([['Bident of Thassa', 'Island x2'], ['Hill Giant']]);
+  const me = g[0]; put(me, 'Island'); put(me, 'Island'); const bd = put(me, 'Bident of Thassa'); const hg = put(g[1], 'Hill Giant');
+  const rec = bd.def.activated[0], info = rec && me.activatable(bd, rec);
+  if (info) { me.activate(bd, rec, info); me.flush(); }
+  const forced = g[1].forceGoaded([]);
+  check('Bident of Thassa: their Hill Giant attacks this turn (forced), at a player', !!info && forced.includes(hg) && !!g[1].attackPlan.get(hg) && !skipsOf(me, 'Bident of Thassa').length, { info: !!info, forced: forced.map(o => o.def.name), skips: skipsOf(me, 'Bident of Thassa') });
+  t.turnId = () => 'later';
+  check('…on a later turn it is free again', !g[1].forceGoaded([]).includes(hg));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
