@@ -2342,6 +2342,28 @@ for (const c of require('./fixtures/playtest-cards-ev1.json').cards) if (!ALL.ha
     seen.join() === 'cast,she-hulk-target,may,cast,she-hulk-target,may' && T.games[1].you.life === 38 && g0.you.graveyard.some(o => o.def.name === 'Hill Giant'), { seen, life: T.games[1].you.life, log: T.log.map(l => l.text || '').filter(t => /She-Hulk|Shock|damage/.test(t)).slice(0, 12) });
 }
 
+{
+  // Enlist (the person's Coalition Warbrute): asked as it attacks; the person enlists Hill Giant (tapped, +3/+0).
+  const asks = [];
+  const { T } = scenario(deckOf(['Coalition Warbrute', 'Hill Giant'], 'Mountain'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Coalition Warbrute', 'Hill Giant'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.att) return null; A.att = true;
+      return { type: 'attack', attacks: [{ card: { name: 'Coalition Warbrute' }, target: 'player:1' }] }; },
+      ask(p) { if (p.kind !== 'choose' || p.what !== 'enlist') return null; asks.push(p.options.map(o => o.name).join(',')); return { choose: [p.options.find(o => o.name === 'Hill Giant').key] }; } }, { maxTurns: 1 });
+  const hg = T.games[0].bf.find(o => o.def.name === 'Hill Giant');
+  check("Coalition Warbrute (the person's): asked to enlist; Hill Giant enlisted (tapped), 6 trample damage", asks.length === 1 && asks[0] === 'Hill Giant' && hg.tapped && T.games[1].you.life === 34, { asks, tapped: hg.tapped, life: T.games[1].you.life });
+}
+{
+  // Read ahead (the person's The Elder Dragon War): asked for the chapter; chapter III makes the Dragon and nothing else.
+  const asks = [];
+  const { T } = scenario(deckOf(['The Elder Dragon War', 'Hill Giant'], 'Mountain'), [deckOf(['Raging Goblin'], 'Island')],
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain', 'Mountain', 'Hill Giant'], hand: ['The Elder Dragon War'] }, 1: { battlefield: ['Raging Goblin'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'The Elder Dragon War' } }; },
+      ask(p) { if (p.kind !== 'number' || p.what !== 'read_ahead') return null; asks.push([p.min, p.max]); return { value: 3 }; } }, { maxTurns: 1 });
+  const g = T.games[0];
+  check("The Elder Dragon War (the person's): asked for a chapter 1 to 3; chapter III: a 4/4 Dragon, no damage dealt", asks.length === 1 && asks[0][0] === 1 && asks[0][1] === 3 && g.bf.some(o => o.isToken && /Dragon/.test(o.def.name)) && at(T, 1, 'Raging Goblin') === 'battlefield' && T.games[1].you.life === 40,
+    { asks, toks: g.bf.filter(o => o.isToken).map(o => o.def.name), gob: at(T, 1, 'Raging Goblin'), life: T.games[1].you.life });
+}
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

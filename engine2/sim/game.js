@@ -358,6 +358,8 @@ class Game {
     if (d.noIR) { if (!(d.isLand && d.supertypes.has('basic'))) this.skip(name, 'no card semantics — played as a blank card'); return; }
     for (const k of d.keywords.keys()) {
       if (k === 'modular' && !d.modular) { this.skip(name, 'keyword: modular (' + (d.keywords.get(k) || 'no number') + ')'); continue; }   // Modular—Sunburst
+      if ((k === 'bloodthirst' && !d.bloodthirst) || (k === 'afflict' && !(afflictN(d) > 0))) { this.skip(name, 'keyword: ' + k); continue; }   // no number read
+      if (k === 'bloodthirst' && /\bgains? bloodthirst\b/i.test(d.text || '')) { this.skip(name, 'keyword: bloodthirst (given to a spell: not modelled)'); continue; }
       if (KEYWORDS_SPELLED.has(k)) { if (!keywordSpelled(d, k)) this.skip(name, 'keyword: ' + k); continue; }   // run from the card data's own ability (cards.js)
       if (KEYWORDS_MODELLED.has(k) || KEYWORDS_MOOT.has(k)) continue;
       if (/cycling$/.test(k) && (d.handAbilities.length || d.keywords.get('cycling'))) continue;
@@ -731,6 +733,12 @@ class Game {
     if (opts.withCounters) { obj.counters = Object.assign(obj.counters || {}, opts.withCounters); }
     if (obj.def.entersWith) obj.counters = Object.assign(obj.counters || {}, obj.def.entersWith);        // vanishing N
     if (obj.def.modular) this.addCounter(obj, '+1/+1', obj.def.modular);     // modular N: enters with N +1/+1 counters (122.6: they are "put" on it)
+    // Bloodthirst N (702.54a): "If an opponent was dealt damage this turn, this permanent enters with N +1/+1 counters on it."
+    // Bloodthirst X (702.54c): "… enters with X +1/+1 counters on it, where X is the damage dealt to your opponents this turn."
+    if (obj.def.bloodthirst && this.oppDamagedThisTurn()) {
+      const n = obj.def.bloodthirst === 'X' ? this.oppDamageThisTurn() : obj.def.bloodthirst;
+      this.addCounter(obj, '+1/+1', n); this.note(`    bloodthirst: ${obj.def.name} enters with ${n} +1/+1 counter${n > 1 ? 's' : ''}`);
+    }
     // "Each other creature you control [of the chosen type] enters with an additional +1/+1 counter on it" (Metallic Mimic, Grumgully).
     if (this.isCreature(obj)) for (const src of this.bf) {
       if (src === obj) continue;
@@ -789,7 +797,16 @@ class Game {
     this.audit(obj);
     if (this.bf.length > this.capOf('permanents', MAX_PERMANENTS) && !(this.capped && this.capped.has('(bf)'))) { (this.capped = this.capped || new Set()).add('(bf)'); this.skip(d.name, 'permanent cap reached'); }
     this.emit('etb', { obj, from: opts.from });
-    if (d.subtypes.includes('Saga')) this._lore(obj);
+    if (d.subtypes.includes('Saga')) {
+      // Read ahead (702.155a, 714.3a): its controller chooses a chapter; it enters with that many lore counters and only
+      // that chapter (none below it) triggers.
+      if (d.keywords.has('read ahead')) {
+        const last = sagaLast(d);
+        const k = last > 1 && this.pilot.chooseReadAhead ? Math.max(1, Math.min(last, this.pilot.chooseReadAhead(this, obj, last) || 1)) : 1;
+        if (k > 1) { (obj.counters = obj.counters || {}).lore = k - 1; this.note(`    read ahead: ${d.name} starts at chapter ${k}`); }
+      }
+      this._lore(obj);
+    }
     if (d.isLand || (d.isCreature && !obj.isToken && this.isLandObj(obj))) this.emit('landfall', { obj });
     if (obj.isToken) { this.tokensThisTurn++; for (const sub of d.subLc) this.knownSubs.add(sub); this.emit('token_created', { obj }); }
   }
@@ -896,7 +913,15 @@ class Game {
     if (this.table && n > 0) for (const p of this.opps) if (!p.dead && p.game) for (const o of p.game.bf) if (o.def._crystal == null ? (o.def._crystal = /if an opponent would mill one or more cards, they mill that many cards plus four/i.test(o.def.text || '')) : o.def._crystal) n += 4;
     for (let i = 0; i < n; i++) { const c = this.you.library[0]; if (!c) return; this.move(c, 'graveyard'); this.emit('mill', { obj: c }); } }
   sacrifice(obj) { if (obj.zone !== 'battlefield') return false; if (!this.sacTurn || this.sacTurn.key !== this.turnKey) this.sacTurn = { key: this.turnKey, words: new Set() }; for (const w of obj.def.subLc.concat([...obj.def.types])) this.sacTurn.words.add(w); this.note(`sacrifice ${obj.def.name}`); this.move(obj, 'graveyard'); this.emit('sacrifice', { obj }); return true; }
-  destroy(obj, opts) { if (obj.zone !== 'battlefield' || this.hasKw(obj, 'indestructible')) return false; if (!(opts && opts.noRegen) && this.regenerate(obj)) return false; this.move(obj, 'graveyard'); return true; }
+  destroy(obj, opts) {
+    if (obj.zone !== 'battlefield' || this.hasKw(obj, 'indestructible')) return false;
+    const regen = !(opts && opts.noRegen) && this.regenShield(obj);
+    if (this.umbraSave(obj, regen)) return false;                                // umbra armor (702.89a)
+    if (regen && this.regenerate(obj)) return false;
+    this.move(obj, 'graveyard'); return true;
+  }
+  /** Has it a regeneration shield that would apply now? */
+  regenShield(obj) { const key = this.table ? this.table.turnId() : this.turnKey; return !!(obj.regen && obj.regen.key === key && obj.regen.n > 0); }
   /** A regeneration shield this turn (v7 op regenerate): the next destruction taps it, removes its damage and takes it out of combat. */
   regenerate(obj) {
     const key = this.table ? this.table.turnId() : this.turnKey;
@@ -1014,6 +1039,7 @@ class Game {
     if (info && info.damage && info.src) info.src.dealtKey = this.dmgKey();   // "a creature that dealt damage this turn": to a player counts too
     if (info && info.damage) n = this.modDamage(n, info.src, { combat: !!info.combat });
     if (info && info.damage) this.noteDealt(info.src, null, opp.game || opp, n, !!info.combat, info.step);
+    if (info && info.damage && n > 0) hurt(opp.game ? opp.game.you : opp, this.dmgKey(), n);   // "was dealt damage this turn" (bloodthirst)
     // "If an opponent would lose life during your turn, they lose twice that much life instead" (Bloodletter of Aclazotz).
     let lost = n;
     if (!(info && info.infect) && (!this.table || this.table.active === this)) for (const o of this.bf) if ((o.def._bleed == null ? (o.def._bleed = /if an opponent would lose life during your turn, they lose twice that much life instead/i.test(o.def.text || '')) : o.def._bleed) && !o.neutered) lost *= 2;
@@ -1073,7 +1099,7 @@ class Game {
           }
           this.move(o, 'graveyard'); changed = true;
         }
-        else if ((o.damage >= ch.toughness || dt) && !ch.keywords.has('indestructible')) { if (!this.regenerate(o)) this.move(o, 'graveyard'); changed = true; }
+        else if ((o.damage >= ch.toughness || dt) && !ch.keywords.has('indestructible')) { if (!this.umbraSave(o, this.regenShield(o)) && !this.regenerate(o)) this.move(o, 'graveyard'); changed = true; }   // 704.5g/h: destroyed
       }
       // The other checks in one pass (one copy of the battlefield, not five).
       let seen = null;
@@ -1560,6 +1586,7 @@ class Game {
   damageYou(n, src) {
     if (!(n > 0) || this.shielded) return 0;
     this.noteDealt(src, null, this, n, false);
+    hurt(this.you, this.dmgKey(), n);
     if (src) src.dealtKey = this.dmgKey();
     const kw = this.srcKw(src);
     if (kw.has('infect')) { this.you.poison = (this.you.poison || 0) + n; this.dirty(); this.note(`    ${this.name} gets ${n} poison counter${n > 1 ? 's' : ''}`); }
@@ -1630,6 +1657,48 @@ class Game {
   }
   /** 508.5a: the player an attacking creature attacks (or whose planeswalker it attacks), as it became an attacker this turn. */
   noteDefending(o) { const p = this.attackPlan && this.attackPlan.get(o); o.defending = p && p.game ? { game: p.game, turn: this.dmgKey() } : null; }
+  /**
+   * Enlist (702.154a, c): as the attackers are declared, each attacker with enlist (once per instance) may tap an untapped
+   * creature its controller controls that was not chosen to attack and has haste or has been theirs since the turn
+   * began; no creature is enlisted twice. The pilot chooses (the person is asked: human.js chooseEnlist). "When you do"
+   * is a reflexive trigger (ENLIST_REC).
+   */
+  enlist(attackers) {
+    const used = new Set();
+    for (const o of attackers) {
+      if (o.zone !== 'battlefield' || !this.hasKw(o, 'enlist')) continue;
+      for (let i = this.kwInstances(o, 'enlist'); i > 0; i--) {
+        const cands = this.bf.filter(c => c !== o && !c.attacking && !c.tapped && !used.has(c) && this.isCreature(c) && (!c.sick || this.hasKw(c, 'haste')));
+        if (!cands.length || !this.pilot.chooseEnlist) break;
+        const c = this.pilot.chooseEnlist(this, o, cands);
+        if (!c || !cands.includes(c)) break;
+        used.add(c); c.tapped = true; this.tappedNow([c]); this.dirty();
+        this.note(`    ${o.def.name} enlists ${c.def.name} (tapped)`);
+        this.queue.push({ src: o, rec: ENLIST_REC, evt: { obj: o, controller: 'you', event: 'attack', enlisted: c } });
+      }
+    }
+  }
+  /**
+   * Umbra armor (702.89a): "If enchanted permanent would be destroyed, instead remove all damage marked on it and destroy
+   * this Aura." Returns true when one of its Auras replaced the destruction. With a regeneration shield as well, the
+   * permanent's controller chooses which replacement applies (616.1): pilot.chooseUmbra (null = regenerate).
+   */
+  umbraSave(obj, canRegen) {
+    const auras = [];
+    for (const h of this.table ? this.table.games : [this]) for (const a of h.bf) if (a.attachedTo === obj && a.zone === 'battlefield' && (h.hasKw(a, 'umbra armor') || h.hasKw(a, 'totem armor'))) auras.push(a);
+    if (!auras.length) return false;
+    const ctl = obj.home && obj.home.pilot ? obj.home : this;                     // the enchanted permanent's controller chooses (616.1)
+    const pick = auras.length === 1 && !canRegen ? auras[0] : (ctl.pilot.chooseUmbra ? ctl.pilot.chooseUmbra(ctl, obj, auras, canRegen) : auras[0]);
+    if (!pick) return false;
+    obj.damage = 0; obj.deathtouched = false; this.dirty();
+    this.note(`    ${pick.def.name}'s umbra armor: ${obj.def.name} is not destroyed; ${pick.def.name} is destroyed instead`);
+    (pick.home || this).destroy(pick);
+    return true;
+  }
+  /** Was an opponent of this player dealt damage this turn (bloodthirst, 702.54a)? Combat or not, by any source. */
+  oppDamagedThisTurn() { return this.oppDamageThisTurn() > 0; }
+  /** The damage dealt to this player's opponents this turn (bloodthirst X, 702.54c). */
+  oppDamageThisTurn() { const k = this.dmgKey(); return this.livingOpps().reduce((s, p) => { const r = p.game ? p.game.you : p; return s + (r.hurtKey === k ? r.hurtN || 0 : 0); }, 0); }
   /** The key of "this turn" for the facts below (a Table's turn; a lone Game's own). */
   dmgKey() { return this.table ? this.table.turnId() : this.turnKey; }
   /**
@@ -3316,7 +3385,7 @@ class Game {
   _lore(obj) {
     if (obj.zone !== 'battlefield' || this.over) return;
     const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
-    const chapters = obj.def.triggers.filter(r => r.a.trigger.event === 'saga_chapter').map(r => ({ r, at: String((r.a.trigger.condition || {}).text || '').split(/[^IV]+/).map(x => ROMAN.indexOf(x)).filter(x => x > 0) }));
+    const chapters = obj.def.triggers.filter(r => r.a.trigger.event === 'saga_chapter').map(r => ({ r, at: chapterNums(r) }));
     if (!chapters.length) return;
     const cs = obj.counters = obj.counters || {};
     const n = cs.lore = (cs.lore || 0) + 1; this.dirty();
@@ -3829,6 +3898,7 @@ class Game {
       this.tappedNow(attackers.filter(o => o.tapped));
       this.combat.attackers = attackers.slice(); this.combat.declared = attackers.slice();   // 506.5: tokens put onto the battlefield attacking were not declared
       for (const o of attackers) this.noteDefending(o);
+      this.enlist(attackers);
       // Myriad: a token copy attacking each other opponent, exiled at end of combat.
       if (this.table && this.attackPlan) for (const o of attackers.slice()) {
         if (!this.hasKw(o, 'myriad') || o.isToken) continue;
@@ -3891,6 +3961,11 @@ class Game {
       if (!this.over) for (const o of this.combat.attackers) if (o.zone === 'battlefield' && o.attacking && !(blocks && blocks.has(o))) this.emit('unblocked', { obj: o, opp: (this.attackPlan && this.attackPlan.get(o)) || undefined });
       if (!blocks && !this.over) this.flush();
       if (blocks && !this.over) {
+        // Afflict N (702.130a): "Whenever this creature becomes blocked, defending player loses N life."
+        for (const [o, b] of blocks) {
+          const n = o.zone === 'battlefield' && this.hasKw(o, 'afflict') ? afflictN(o.def) : 0;
+          if (n > 0) this.queue.push({ src: o, rec: AFFLICT_REC, evt: { obj: o, controller: 'you', event: 'becomes_blocked', n, dg: b.dg } });
+        }
         // Declare-blockers step: priority again (combat tricks), then ninjas swap in for unblocked attackers.
         this.combat.blocked = new Set(blocks.keys());
         this.table.fights = { ag: this, assign, blocks };
@@ -4171,6 +4246,45 @@ const BATTLE_CRY_REC = { a: { kind: 'triggered', trigger: { event: 'attack', con
 // The target is chosen as it goes on the stack (effects.js OPS.mentor); with none it is not put on the stack (603.3d).
 const MENTOR_REC = { a: { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you' }, effects: [{ op: 'mentor', text: 'put a +1/+1 counter on target attacking creature with lesser power' }], text: 'Mentor' },
   idx: 'mentor', keyword: true, check: (g, ctx) => require('./effects').mentorTargets(g, ctx.src).length > 0 };
+// Afflict N (702.130a): the defending player (the one whose creatures blocked it) loses N life.
+/** Afflict N's number: the keyword's parameter, else the printed "Afflict N". */
+function afflictN(d) { return parseInt(d.keywords.get('afflict'), 10) || parseInt((/\bafflict (\d+)/i.exec(d.text || '') || [])[1], 10) || 0; }
+/** Damage dealt to a player (its record `r`) this turn `k`: the fact and the total (bloodthirst). */
+function hurt(r, k, n) { if (r.hurtKey !== k) { r.hurtKey = k; r.hurtN = 0; } r.hurtN += n; }
+/**
+ * The chapter numbers of a Saga's chapter ability: from its condition ("I, II"), else from the "II — …" its text starts
+ * with (The Cruelty of Gix's data has no condition: its chapters never triggered before KM1).
+ */
+function chapterNums(r) {
+  const R = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+  const nums = s => String(s || '').split(/[^IV]+/).map(x => R.indexOf(x)).filter(x => x > 0);
+  const c = nums((r.a.trigger.condition || {}).text);
+  if (c.length) return c;
+  const m = /^\s*((?:[IV]+)(?:\s*,\s*[IV]+)*)\s*[—–-]/.exec(String(r.a.text || ''));
+  return m ? nums(m[1]) : [];
+}
+/** A Saga's final chapter number (714.2b). */
+function sagaLast(d) {
+  const at = d.triggers.filter(r => r.a.trigger.event === 'saga_chapter').flatMap(chapterNums);
+  return at.length ? Math.max(...at) : 1;
+}
+const AFFLICT_REC = { a: { kind: 'triggered', trigger: { event: 'becomes_blocked', controller_scope: 'you' }, effects: [], text: 'Afflict' }, idx: 'afflict', keyword: true,
+  run: (g, ctx) => {
+    const e = ctx.evt, p = e && e.dg && g.opps.find(x => x.game === e.dg);
+    if (!p || p.dead) return;
+    g.note(`    afflict ${e.n}: ${e.dg.name} loses ${e.n} life`);
+    g.loseLifeOpp(p, e.n);
+  } };
+// Enlist (702.154a): "When you do, this creature gets +X/+0 until end of turn, where X is the tapped creature's power" —
+// a reflexive trigger; X is read as it resolves (the enlisted creature's last known power if it has left).
+const ENLIST_REC = { a: { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you' }, effects: [], text: 'Enlist' }, idx: 'enlist', keyword: true,
+  run: (g, ctx) => {
+    const o = ctx.evt.obj, c = ctx.evt.enlisted;
+    if (!o || o.zone !== 'battlefield') return;
+    const x = c.zone === 'battlefield' ? (c.home || g).chars(c).power : (c.lastPower || 0);
+    g.addMod(o, { p: x, t: 0, until: 'eot' });
+    g.note(`    enlist: ${o.def.name} gets +${x}/+0`);
+  } };
 // Training (702.149a): "… put a +1/+1 counter on this creature."
 const TRAINING_REC = { a: { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you' }, effects: [], text: 'Training' }, idx: 'training', keyword: true,
   run: (g, ctx) => { const s = ctx.src; if (s.zone !== 'battlefield') return; g.addCounter(s, '+1/+1', 1); g.note(`    training: a +1/+1 counter on ${s.def.name}`); } };

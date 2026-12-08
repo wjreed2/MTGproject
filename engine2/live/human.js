@@ -516,6 +516,21 @@ function makeHumanPilot(D) {
     chooseSacX(g, src, ex) {
       return D.askNumber({ what: 'sacrifice_x', card: src, text: `${src.def.name}: sacrifice how many ${ex.sacKind}s (X, 1 to ${ex.sacXMax})?`, min: 1, max: ex.sacXMax, dflt: ex.sacXDflt });
     },
+    /** Enlist: tap one of these to add its power to the attacker, or none. */
+    chooseEnlist(g, attacker, cands) {
+      const r = D.choose({ what: 'enlist', text: `${attacker.def.name} has enlist: tap a non-attacking creature to add its power until end of turn? (or choose none)`, cands, min: 0, max: 1, dflt: ai.chooseEnlist(g, attacker, cands), source: attacker });
+      return (r && r[0]) || null;
+    },
+    /** Read ahead: which chapter the Saga starts at. */
+    chooseReadAhead(g, saga, last) {
+      return D.askNumber({ what: 'read_ahead', card: saga, text: `${saga.def.name} (read ahead): start at which chapter (1 to ${last})? Lower chapters won't trigger.`, min: 1, max: last, dflt: ai.chooseReadAhead(g, saga, last) });
+    },
+    /** Umbra armor: which Aura is destroyed instead, or regenerate (null) when a shield is there too. */
+    chooseUmbra(g, obj, auras, canRegen) {
+      if (!canRegen && auras.length === 1) return auras[0];
+      const r = D.choose({ what: 'umbra', text: `${obj.def.name} would be destroyed: destroy which Aura with umbra armor instead?${canRegen ? ' (or choose none to regenerate it)' : ''}`, cands: auras, min: canRegen ? 0 : 1, max: 1, dflt: [auras[0]], source: obj });
+      return (r && r[0]) || null;
+    },
     chooseNumber(g, src, lo, hi) {
       return D.askNumber({ what: 'chosen_number', card: src, text: `${src.def.name}: choose a number between ${lo} and ${hi}`, min: lo, max: hi, dflt: ai.chooseNumber(g, src, lo, hi) });
     },

@@ -18,7 +18,7 @@ const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'livin
   'aftermath', 'improvise', 'retrace', 'jump-start', 'rebound', 'myriad', 'devour', 'boast', 'hideaway', 'changeling', 'soulbond', 'desertwalk', 'start your engines!', 'max speed', 'cascade', 'mutate',
   'morph', 'megamorph', 'disguise', 'manifest', 'cloak', 'manifest dread', 'bestow', 'disturb', 'prototype', 'exalted',
   'buyback', 'replicate', 'entwine', 'fuse', 'awaken', 'splice', 'cipher', 'casualty',
-  'split second', 'battle cry', 'mentor', 'training']);   // KM1: Table#splitSecond; Game#combatPhase
+  'split second', 'battle cry', 'mentor', 'training', 'bloodthirst', 'afflict', 'enlist', 'umbra armor', 'totem armor', 'read ahead']);   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
 // Keywords that need nothing of their own here (KM1 audit): the evasion / protection keywords are read where they apply
 // (Table#canBlock, targeting, damage), keyword actions are ops of the card data's effects (scry, amass, populate …),
 // ability words label an ability the card data carries itself, and the deck-building ones (partner …) do nothing in play.
@@ -64,12 +64,6 @@ const KEYWORDS_UNREAD = new Map([
   ['freerunning', 'the freerunning alternative cost (702.173): never offered'],
   ['impending', 'the impending alternative cost (702.176): never offered'],
   ['harmonize', 'cast from the graveyard for its harmonize cost (702.180): never offered'],
-  ['bloodthirst', 'enters with N +1/+1 counters if an opponent was dealt damage this turn (702.54)'],
-  ['afflict', 'whenever it becomes blocked, the defending player loses N life (702.130)'],
-  ['enlist', 'as it attacks, tap a non-attacking creature to add its power (702.154)'],
-  ['umbra armor', 'if the enchanted creature would be destroyed, remove all damage from it and destroy this Aura instead (702.89)'],
-  ['totem armor', 'if the enchanted creature would be destroyed, remove all damage from it and destroy this Aura instead (702.89)'],
-  ['read ahead', 'choose a chapter as it enters; lower chapters don\'t trigger (702.155)'],
 ]);
 // Keyword abilities the kernel runs only from the card data's own spelled-out ability (an ability of this kind whose
 // text starts with the keyword, "Fabricate 2 (When this creature enters, …)"). A card whose data only names the keyword
@@ -620,6 +614,17 @@ function keywordTriggers(def) {
       effects: [{ op: 'modular', text: 'you may put a +1/+1 counter on target artifact creature for each +1/+1 counter on this permanent' }], text: 'Modular' },
       idx: idx++, keyword: true, check: anyTarget });
   }
+  // Bloodthirst N (702.54a): read as the permanent enters (Game#move); the card data's own copy of it goes.
+  { const p = String(kw.get('bloodthirst') || (/\bbloodthirst (\d+|x)\b/i.exec(def.text || '') || [])[1] || '').trim().toUpperCase();
+    if (kw.has('bloodthirst') && /^(\d+|X)$/.test(p)) def.bloodthirst = p === 'X' ? 'X' : +p; }
+  if (def.bloodthirst) {
+    for (const k of ['replacements', 'triggers', 'statics']) def[k] = def[k].filter(r => r.keyword || !/^bloodthirst\b/i.test(String(r.a.text || '').trim()));
+  }
+  // Afflict N (702.130a): Game#combatPhase queues it as blockers are declared; the card data's own copy goes.
+  if (kw.has('afflict')) def.triggers = def.triggers.filter(r => r.keyword || !/^afflict\b/i.test(String(r.a.text || '').trim()));
+  // Enlist (Game#enlist), umbra armor (Game#umbraSave), read ahead (Game#move): read from the keyword; the data's copy goes.
+  for (const [k, re] of [['enlist', /^enlist\b/i], ['umbra armor', /^(?:umbra|totem) armor\b/i], ['totem armor', /^(?:umbra|totem) armor\b/i], ['read ahead', /^read ahead\b/i]])
+    if (kw.has(k)) for (const z of ['replacements', 'triggers', 'statics']) def[z] = def[z].filter(r => r.keyword || !re.test(String(r.a.text || '').trim()));
   if (kw.has('vanishing')) {
     def.entersWith = { time: parseInt(kw.get('vanishing'), 10) || 0 };
     add('upkeep', null, 'Vanishing', (g, ctx) => ctx.src.zone === 'battlefield' && ((ctx.src.counters || {}).time || 0) > 0, (g, ctx) => {

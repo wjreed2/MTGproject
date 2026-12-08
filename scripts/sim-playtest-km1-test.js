@@ -189,5 +189,164 @@ console.log('training (702.149): a +1/+1 counter when it attacks with another cr
   check('…it attacks with Hill Giant: it trains (a counter)', tok && plus(tok) === 1, tok && plus(tok));
 }
 
+console.log('bloodthirst (702.54): enters with N +1/+1 counters if an opponent was dealt damage this turn');
+const castFrom = (g, put, name, opts) => { const o = put(g, name, 'hand'); const info = g.castable(o, 'hand'); if (info) { g.cast(o, info, opts); g.flush(); } return { o, info }; };
+{
+  const { t, g, put } = pod([['Scab-Clan Mauler', 'Gristleback'], []]);
+  const me = g[0]; lands(me, put, 'Mountain', 2); lands(me, put, 'Forest', 3);
+  check('Scab-Clan Mauler: no keyword record', !kwSkip(me, 'Scab-Clan Mauler', 'bloodthirst'), skipsOf(me, 'Scab-Clan Mauler'));
+  me.damageYou(2, null);
+  const { o } = castFrom(me, put, 'Scab-Clan Mauler');
+  check('no opponent was dealt damage (only I was): Scab-Clan Mauler enters as a 1/1', o.zone === 'battlefield' && plus(o) === 0, plus(o));
+}
+{
+  const { t, g, put } = pod([['Scab-Clan Mauler', 'Shock'], []]);
+  const me = g[0], op = g[1]; lands(me, put, 'Mountain', 3); lands(me, put, 'Forest', 1);
+  castFrom(me, put, 'Shock');
+  check('Shock hit the opponent', op.you.life === 38, op.you.life);
+  const { o } = castFrom(me, put, 'Scab-Clan Mauler');
+  check('…then Scab-Clan Mauler (bloodthirst 2) enters with two +1/+1 counters (3/3)', plus(o) === 2 && me.chars(o).power === 3, plus(o));
+}
+{
+  const { t, g, put } = pod([['Gristleback'], ['Hill Giant']]);
+  const me = g[0], op = g[1]; lands(me, put, 'Forest', 3); const hg = put(op, 'Hill Giant');
+  me.damageCreature(hg, 2, null);
+  const { o } = castFrom(me, put, 'Gristleback');
+  check("damage only to an opponent's creature: Gristleback enters without a counter", plus(o) === 0, plus(o));
+}
+{
+  const { t, g, put } = pod([['Duskhunter Bat', 'Raging Goblin'], []]);
+  const me = g[0], op = g[1]; lands(me, put, 'Swamp', 2); const rg = put(me, 'Raging Goblin');
+  attackWith(t, me, [[rg, op]]);
+  me.phase = 'main2';
+  const { o } = castFrom(me, put, 'Duskhunter Bat');
+  check('combat damage to an opponent: Duskhunter Bat cast after combat enters with a +1/+1 counter', op.you.life === 39 && plus(o) === 1, [op.you.life, plus(o)]);
+}
+
+{
+  // Bloodthirst X (702.54c): X = the damage dealt to your opponents this turn (two opponents: 2 + 3).
+  const { t, g, put } = pod([['Petrified Wood-Kin'], [], []]);
+  const me = g[0]; lands(me, put, 'Forest', 7);
+  me.damageOpp(me.opps[0], 2, { damage: true, src: null }); me.damageOpp(me.opps[1], 3, { damage: true, src: null });
+  const { o } = castFrom(me, put, 'Petrified Wood-Kin');
+  check('Petrified Wood-Kin (bloodthirst X): 5 damage to opponents this turn, enters with five +1/+1 counters', !kwSkip(me, 'Petrified Wood-Kin', 'bloodthirst') && plus(o) === 5, [plus(o), skipsOf(me, 'Petrified Wood-Kin')]);
+}
+{
+  const { t, g, put } = pod([['Bloodlord of Vaasgoth'], []]);
+  const me = g[0]; put(me, 'Bloodlord of Vaasgoth');
+  check('Bloodlord of Vaasgoth ("it gains bloodthirst 3" on a spell): flagged, not modelled', skipsOf(me, 'Bloodlord of Vaasgoth').some(r => /^keyword: bloodthirst/.test(r)), skipsOf(me, 'Bloodlord of Vaasgoth'));
+}
+
+console.log('afflict (702.130): whenever it becomes blocked, the defending player loses N life');
+{
+  const { t, g, put } = pod([['Khenra Eternal'], ['Hill Giant']]);
+  const me = g[0], op = g[1]; const ke = put(me, 'Khenra Eternal'); const hg = put(op, 'Hill Giant');
+  check('Khenra Eternal: no keyword record', !kwSkip(me, 'Khenra Eternal', 'afflict'), skipsOf(me, 'Khenra Eternal'));
+  op.pilot._blocks = (dg, atts) => new Map([[atts[0], [hg]]]);
+  attackWith(t, me, [[ke, op]]);
+  check('Khenra Eternal blocked by Hill Giant: the defending player loses 1 life', op.you.life === 39, op.you.life);
+}
+{
+  const { t, g, put } = pod([['Khenra Eternal'], []]);
+  const me = g[0], op = g[1]; const ke = put(me, 'Khenra Eternal');
+  attackWith(t, me, [[ke, op]]);
+  check('Khenra Eternal unblocked: only its 2 combat damage', op.you.life === 38, op.you.life);
+}
+{
+  const { t, g, put } = pod([['Eternal of Harsh Truths', 'Spellweaver Eternal'], ['Hill Giant', 'Craw Wurm'], []]);
+  const me = g[0], op = g[1], op2 = g[2]; const eh = put(me, 'Eternal of Harsh Truths'), sw = put(me, 'Spellweaver Eternal'); const hg = put(op, 'Hill Giant'), cw = put(op, 'Craw Wurm');
+  op.pilot._blocks = (dg, atts) => new Map(atts.map(a => [a, [a === eh ? hg : cw]]));
+  const hand0 = me.you.hand.length;
+  attackWith(t, me, [[eh, op], [sw, op]]);
+  check('Eternal of Harsh Truths and Spellweaver Eternal both blocked: the defending player loses 2 + 2; the other opponent nothing', op.you.life === 36 && op2.you.life === 40, [op.you.life, op2.you.life]);
+  check('…Eternal of Harsh Truths was blocked, so it draws nothing', me.you.hand.length === hand0, me.you.hand.length - hand0);
+}
+
+console.log('enlist (702.154): as it attacks, tap a non-attacking creature (haste or not new this turn); +X/+0, X its power');
+{
+  const { t, g, put } = pod([['Coalition Warbrute', 'Hill Giant', 'Craw Wurm', 'Raging Goblin'], []]);
+  const me = g[0], op = g[1]; const cw = put(me, 'Coalition Warbrute'), hg = put(me, 'Hill Giant');
+  const wurm = put(me, 'Craw Wurm'); wurm.sick = true; const rg = put(me, 'Raging Goblin'); rg.sick = true;
+  let offered = null;
+  me.pilot.chooseEnlist = (gg, a, c) => { offered = c.map(o => o.def.name).sort().join(','); return c.find(o => o === hg); };
+  check('Coalition Warbrute: no keyword record', !kwSkip(me, 'Coalition Warbrute', 'enlist'), skipsOf(me, 'Coalition Warbrute'));
+  attackWith(t, me, [[cw, op]]);
+  check('offered Hill Giant and Raging Goblin (haste), not the Craw Wurm (new this turn) or the attacker', offered === 'Hill Giant,Raging Goblin', offered);
+  check('Coalition Warbrute enlists Hill Giant: the Giant is tapped, the Warbrute hits for 3 + 3', hg.tapped && op.you.life === 34 && me.chars(cw).power === 6, [hg.tapped, op.you.life]);
+}
+{
+  const { t, g, put } = pod([['Argivian Cavalier', 'Balduvian Berserker', 'Hill Giant'], []]);
+  const me = g[0], op = g[1]; const ac = put(me, 'Argivian Cavalier'), bb = put(me, 'Balduvian Berserker'), hg = put(me, 'Hill Giant');
+  for (const o of me.bf.filter(o => o.isToken)) o.sick = false;
+  const seen = [];
+  me.pilot.chooseEnlist = (gg, a, c) => { seen.push(a.def.name + ':' + c.map(o => o.def.name).sort().join(',')); return c.find(o => o === hg) || null; };
+  attackWith(t, me, [[ac, op], [bb, op]]);
+  check('two attackers with enlist: Hill Giant is enlisted once only (the second is not offered it)', seen.length === 2 && !seen[1].includes('Hill Giant'), seen);
+  check('…declining: no pump for the second (2 + 3 + 1 = 6 damage)', op.you.life === 34, op.you.life);
+}
+{
+  const { t, g, put } = pod([['Coalition Warbrute', 'Hill Giant'], []]);
+  const me = g[0], op = g[1]; const cw = put(me, 'Coalition Warbrute'), hg = put(me, 'Hill Giant');
+  me.pilot.chooseEnlist = () => null;
+  attackWith(t, me, [[cw, op]]);
+  check('enlist declined: nothing tapped, 3 damage', !hg.tapped && op.you.life === 37, [hg.tapped, op.you.life]);
+}
+
+console.log('umbra armor (702.89): if the enchanted creature would be destroyed, remove its damage and destroy the Aura instead');
+{
+  const { t, g, put } = pod([['Hill Giant', 'Boar Umbra'], ['Murder']]);
+  const me = g[0], op = g[1]; const hg = put(me, 'Hill Giant'); const bu = put(me, 'Boar Umbra', 'battlefield', { attachTo: hg });
+  check('Boar Umbra: no keyword record; the Giant is 6/6', !kwSkip(me, 'Boar Umbra', 'umbra armor') && me.chars(hg).power === 6, [skipsOf(me, 'Boar Umbra'), me.chars(hg).power]);
+  hg.damage = 2; lands(op, put, 'Swamp', 3); t.active = op; op.phase = 'main1';
+  op.pilot.chooseEnemyTargets = (gg, c, n) => (c.includes(hg) ? [hg] : c.slice(0, n));
+  castFrom(op, put, 'Murder'); t.settle();
+  check('destroyed (Murder\'s destroy): the Giant stays, its damage is removed, Boar Umbra is in the graveyard', hg.zone === 'battlefield' && hg.damage === 0 && bu.zone === 'graveyard', [hg.zone, hg.damage, bu.zone]);
+}
+{
+  const { t, g, put } = pod([['Raging Goblin', 'Hyena Umbra'], ['Shock']]);
+  const me = g[0], op = g[1]; const rg = put(me, 'Raging Goblin'); const hu = put(me, 'Hyena Umbra', 'battlefield', { attachTo: rg });
+  me.damageCreature(rg, 2, null); me.sba(); t.settle();
+  check('lethal damage (704.5g destroys it): Raging Goblin survives with no damage; Hyena Umbra is destroyed', rg.zone === 'battlefield' && rg.damage === 0 && hu.zone === 'graveyard', [rg.zone, rg.damage, hu.zone]);
+}
+{
+  const { t, g, put } = pod([['Hill Giant', 'Spider Umbra', 'Raging Goblin'], ['Wrath of God']]);
+  const me = g[0], op = g[1]; lands(op, put, 'Plains', 4); const hg = put(me, 'Hill Giant'), rg = put(me, 'Raging Goblin'); const su = put(me, 'Spider Umbra', 'battlefield', { attachTo: hg });
+  t.active = op; op.phase = 'main1';
+  castFrom(op, put, 'Wrath of God'); t.settle();
+  check("Wrath of God (can't be regenerated): umbra armor is not regeneration, the Giant survives; the Goblin dies; Spider Umbra is destroyed", hg.zone === 'battlefield' && rg.zone === 'graveyard' && su.zone === 'graveyard', [hg.zone, rg.zone, su.zone]);
+}
+{
+  const { t, g, put } = pod([['Hill Giant', 'Boar Umbra', 'Hyena Umbra'], []]);
+  const me = g[0]; const hg = put(me, 'Hill Giant'); const bu = put(me, 'Boar Umbra', 'battlefield', { attachTo: hg }), hu = put(me, 'Hyena Umbra', 'battlefield', { attachTo: hg });
+  let asked = null; me.pilot.chooseUmbra = (gg, o, auras) => { asked = auras.map(a => a.def.name).sort().join(','); return auras.find(a => a === hu); };
+  me.destroy(hg); t.settle();
+  check('two umbras: the controller chooses which (Hyena Umbra) is destroyed; Boar Umbra stays', asked === 'Boar Umbra,Hyena Umbra' && hu.zone === 'graveyard' && bu.zone === 'battlefield' && hg.zone === 'battlefield', [asked, hu.zone, bu.zone]);
+}
+
+console.log('read ahead (702.155): choose a chapter as it enters; only that chapter (none below) triggers');
+{
+  const { t, g, put } = pod([['The Elder Dragon War', 'Hill Giant'], ['Raging Goblin']]);
+  const me = g[0], op = g[1]; lands(me, put, 'Mountain', 4); const hg = put(me, 'Hill Giant'); const rg = put(op, 'Raging Goblin');
+  check('The Elder Dragon War: no keyword record', !kwSkip(me, 'The Elder Dragon War', 'read ahead'), skipsOf(me, 'The Elder Dragon War'));
+  me.pilot.chooseReadAhead = (gg, s, last) => { me._lastOffered = last; return 3; };
+  const { o } = castFrom(me, put, 'The Elder Dragon War'); t.settle();
+  const dragon = me.bf.find(x => x.isToken);
+  check('chapter III chosen (of III): enters with 3 lore counters, a 4/4 Dragon is made, chapter I did not deal damage', me._lastOffered === 3 && (o.counters || {}).lore === 3 && dragon && rg.zone === 'battlefield' && hg.damage === 0 && op.you.life === 40, { lore: o.counters, d: !!dragon, rg: rg.zone, life: op.you.life });
+}
+{
+  const { t, g, put } = pod([['The Elder Dragon War'], ['Raging Goblin']]);
+  const me = g[0], op = g[1]; lands(me, put, 'Mountain', 4); const rg = put(op, 'Raging Goblin');
+  const { o } = castFrom(me, put, 'The Elder Dragon War'); t.settle();
+  check('the AI starts at chapter I: 2 damage to each creature and each opponent', (o.counters || {}).lore === 1 && rg.zone === 'graveyard' && op.you.life === 38, { lore: o.counters, rg: rg.zone, life: op.you.life });
+}
+{
+  const { t, g, put } = pod([['The Cruelty of Gix'], []]);
+  const me = g[0]; lands(me, put, 'Swamp', 5);
+  me.pilot.chooseReadAhead = () => 2;
+  const life0 = me.you.life;
+  const { o } = castFrom(me, put, 'The Cruelty of Gix'); t.settle();
+  check('The Cruelty of Gix at chapter II: search (a card to hand) and lose 3 life; chapter I did not happen', (o.counters || {}).lore === 2 && me.you.life === life0 - 3, { lore: o.counters, life: me.you.life });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1893,6 +1893,16 @@ function makePilot(options) {
      * "Choose a number between 0 and 10. Destroy all creatures with power greater than or equal to the chosen number."
      * (Expel the Interlopers): the number that kills the most of the opponents' threat for the least of ours.
      */
+    /** Enlist (702.154): tap a non-attacking creature to add its power — one that would not attack anyway, keeping a blocker back. */
+    chooseEnlist(g, attacker, cands) {
+      const untappedLeft = g.bf.filter(o => g.isCreature(o) && !o.tapped && !o.attacking).length;
+      const best = cands.filter(o => g.chars(o).power > 0).sort((a, b) => g.chars(b).power - g.chars(a).power)[0];
+      return best && (untappedLeft > 1 || !g.table) ? best : null;
+    },
+    /** Read ahead (702.155): the chapter to start at — the first, unless a later one is worth more on its own (here: the first). */
+    chooseReadAhead(g, saga, last) { return 1; },
+    /** Umbra armor with a regeneration shield too (616.1): keep the Aura and regenerate when it can. */
+    chooseUmbra(g, obj, auras, canRegen) { return canRegen ? null : auras[0]; },
     chooseNumber(g, src, lo, hi) {
       const all = g.bf.concat(g.table ? g.foreignBf() : []).filter(o => (o.home || g).isCreature(o) && !(o.home || g).hasKw(o, 'indestructible'));
       let best = hi, bestV = -Infinity;
