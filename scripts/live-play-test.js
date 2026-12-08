@@ -1829,6 +1829,8 @@ for (const colour of ['red', 'green']) {
         return null; } }, { maxTurns: 2 });
   check('Redirect Lightning (the person\'s): asked 5 life or {2}, then the new target; the Lash Out kills the AI\'s Hill Giant, they paid 5 life', !!costAsk && costAsk.options.length === 2 && !!newAsk && at(T, 1, 'Hill Giant') === 'graveyard' && at(T, 0, 'Grizzly Bears') === 'battlefield' && T.games[0].you.life === 35,
     { cost: costAsk && costAsk.options, newAsk: newAsk && newAsk.options.map(o => o.name), giant: at(T, 1, 'Hill Giant'), bears: at(T, 0, 'Grizzly Bears'), life: T.games[0].you.life, refused: refusals(A) });
+  const rl = A.ops.findIndex(op => op.type === 'cast' && op.card && op.card.name === 'Redirect Lightning'), ni = A.prompts.indexOf(newAsk);
+  check('…its target (the Lash Out) is chosen as it is cast and shown on the cast; the new target is asked as it resolves', rl >= 0 && (A.ops[rl].targets || []).some(t => t.name === 'Lash Out') && ni >= 0, { targets: rl >= 0 && A.ops[rl].targets });
 }
 
 {

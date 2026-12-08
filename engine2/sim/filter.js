@@ -177,6 +177,8 @@ function interpretText(text) {
   // Kutzil: "one or more creatures you control each with power greater than its base power deals combat damage to a player"
   eat(/\b(?:one or more creatures you control )?each with power greater than its base power\b/g, (g, o) => o.def.basePower != null && g.chars(o).power > o.def.basePower);
   eat(/\bdeals? combat damage to a player\b/g, null);
+  // Yasova Dragonclaw: "…with power less than Yasova Dragonclaw's power" — the creature's power against the source's, now.
+  eat(/\b(?:with )?power less than [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && (o.home || g).chars(o).power < g.chars(src).power);
   eat(/\bwith mana value less than [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv < g.chars(src).power);
   // Loot, Exuberant Explorer: "…with mana value less than or equal to the number of lands you control"
   eat(/\b(?:with )?mana value less than or equal to the number of lands you control\b/g, (g, o) => o.def.mv <= (g.landCount ? g.landCount() : g.bf.filter(x => x.def.isLand).length));
@@ -415,6 +417,7 @@ function quantity(g, n, ctx, dflt) {
     // Volo: "a card for each creature type noted for target permanent you control named Volo's Journal" — the types the
     // Journal noted (Game#cast), the fullest one of that name.
     { const vm = /^creature types? noted for (?:target )?permanent you control named (.+)$/i.exec(String(of.text || '').trim());
+      if (vm && ctx && ctx.picked && ctx.picked.has(n)) { const j = ctx.picked.get(n).find(o => o.zone === 'battlefield'); return j ? (j.noted || []).length : 0; }   // the Journal it targeted
       if (vm) return g.bf.filter(o => lc(o.def.name) === lc(vm[1])).reduce((k, o) => Math.max(k, (o.noted || []).length), 0); }
     // "…for each permanent destroyed this way": what the effect before it removed.
     if (/\b(destroyed|exiled|sacrificed) this way\b/i.test(of.text || '') && ctx && ctx.removedAll) return ctx.removedAll.length;

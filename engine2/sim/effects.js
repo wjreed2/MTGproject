@@ -39,7 +39,8 @@ function factOrFiction(g, cards) {
 }
 // A record names the clause it is about: the effect's own text (ctx.effText, set as each effect runs) when the reason
 // does not already quote one, so the deck check can show the card's words rather than an engine label.
-const skip = (g, ctx, why) => { g.skip(cardName(ctx), /:/.test(why) || !ctx || !ctx.effText ? why : `${why}: ${String(ctx.effText).slice(0, 160)}`); return false; };
+// Nothing is recorded while targets are being announced: the effect has not happened yet (its condition may not hold).
+const skip = (g, ctx, why) => { if (ctx && ctx.announcing) return false; g.skip(cardName(ctx), /:/.test(why) || !ctx || !ctx.effText ? why : `${why}: ${String(ctx.effText).slice(0, 160)}`); return false; };
 
 /** Who an effect points at: 'you' | 'opps' | 'opp1' | 'all' | 'none'. */
 function side(e, ctx, dflt) {
@@ -100,7 +101,7 @@ function isPhantom(e) {
 const ANNOUNCE_OPS = new Set(['destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell',
   'fight', 'gain_control', 'tap', 'phase_out', 'modular']);
 // …and the ops announced only when the effect names a target of its own (isTargeted): their other forms act on resolution.
-const ANNOUNCE_TARGETED = new Set(['return_from_gy', 'reanimate', 'untap', 'restriction', 'attach']);
+const ANNOUNCE_TARGETED = new Set(['return_from_gy', 'reanimate', 'untap', 'restriction', 'attach', 'set_pt', 'change_type', 'prevent_damage', 'copy_permanent', 'clone', 'choose', 'copy_spell']);
 /** "If you control a Wizard as you cast this spell, you may choose two instead" (Flame of Anor): the branch after the modes. */
 const MORE_MODES = /^if you control an? ([a-z]+) as you cast this spell, you may choose (two|both) instead\.?$/i;
 function moreModes(g, e, next) {
@@ -167,13 +168,34 @@ function announce(g, list, ctx) {
           continue;
         }
         if (e.op === 'branch' && e.sub && !e.condition) { walk(e.sub, depth + 1); continue; }
+        // "If …, [target]": the target is chosen as it is cast all the same (its condition is checked on resolution), except
+        // a clause the spell's own cost decides — "if this spell was kicked" — which has no target unless that was paid.
+        if (e.op === 'branch' && e.sub && e.condition) {
+          const ct = String(e.condition.text || '');
+          if (/\bkicked\b|additional cost|\bwas paid\b|\bbargained\b|gift was promised|\bwas spent\b/i.test(ct) && F.condition(g, e.condition, ctx) !== true) continue;
+          walk(e.sub, depth + 1); continue;
+        }
         if (e.condition && /^you may pay any amount of \{/i.test(String(e.condition.text || '').trim())) continue;   // Leyline Tyrant: the amount (and target) on resolution
-        if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e))) && !isThose(e) && !isBolster(e)) {
-          ctx.announced.add(e); OPS[e.op](g, e, ctx);
+        // Volo: "Draw a card for each creature type noted for target permanent you control named Volo's Journal" — the target
+        // is in the amount: the Journal is chosen now (the fullest of that name; it is legendary, so there is one).
+        { const vm = e.n && e.n.of && /^creature types? noted for target permanent you control named (.+)$/i.exec(String(e.n.of.text || '').trim());
+          if (vm && !ctx.announced.has(e.n)) { const js = g.bf.filter(o => String(o.def.name).toLowerCase() === vm[1].toLowerCase()).sort((a, b) => (b.noted || []).length - (a.noted || []).length).slice(0, 1); if (js.length) pin(g, ctx, e.n, js); } }
+        const fbGrant = e.op === 'grant_ability' && /^flashback$/i.test(String(e.keyword || '')) && isTargeted(e);     // Snapcaster Mage
+        if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || fbGrant) && !isThose(e) && !isBolster(e)) {
+          ctx.announced.add(e);
+          // A clause with no target of its own is only looked at here; what it can't read is recorded when it resolves.
+          const quiet = !isTargeted(e) && !playerTargeted(e, ctx), was = g.quietSkips;
+          if (quiet) g.quietSkips = true;
+          try { if (e.op === 'set_pt') setPT(g, e, ctx); else OPS[e.op](g, e, ctx); } finally { g.quietSkips = was; }
           if (depth && !ctx.picked.has(e) && !(ctx.tpPick && ctx.tpPick.has(e)) && !(ctx.anyPick && ctx.anyPick.has(e))) ctx.announced.delete(e);        // nothing to pick yet (it refers to an earlier result): decided on resolution
         }
         // "Target player …" / "target opponent …": the player, whatever the op.
-        if (playerTargeted(e, ctx) && !(ctx.anyPick && ctx.anyPick.has(e)) && !(ctx.tpPick && ctx.tpPick.has(e))) chosenPlayer(g, e, ctx);
+        if (playerTargeted(e, ctx) && !(ctx.anyPick && ctx.anyPick.has(e)) && !(ctx.tpPick && ctx.tpPick.has(e))) {
+          // the effects after it about the same player ("…reveals their hand … That player discards that card")
+          const rest = es.slice(es.indexOf(e) + 1), stop = rest.findIndex(x => TP_TEXT.test(x.text || ''));
+          ctx.tpChain = (stop < 0 ? rest : rest.slice(0, stop)).filter(x => playerWho(x)).map(x => x.op);
+          try { chosenPlayer(g, e, ctx); } finally { ctx.tpChain = null; }
+        }
         else if (playerWho(e) && !playerTargeted(e, ctx) && ctx.tpLast !== undefined && !(ctx.tpPick && ctx.tpPick.has(e))) (ctx.tpFollow = ctx.tpFollow || new Map()).set(e, ctx.tpLast);
       }
     };
@@ -202,7 +224,10 @@ function fizzles(g, ctx) {
 const TP_TEXT = /\btarget (?:player|opponent)s?\b/i;
 // The ops whose "target player" the AI points at itself (side(e, ctx, 'you') reads target_player as you): the rest at an opponent.
 const PLAYER_SELF_OPS = new Set(['draw', 'gain_life', 'search_library', 'create_token', 'extra_turn', 'win_game', 'become_monarch', 'take_initiative',
-  'untap', 'scry', 'surveil', 'add_mana', 'play_from_zone', 'grant_ability', 'investigate', 'proliferate', 'venture']);
+  'untap', 'scry', 'surveil', 'add_mana', 'play_from_zone', 'grant_ability', 'investigate', 'proliferate', 'venture', 'look_at', 'reveal', 'tuck']);
+// …but one "target player" the ability also makes discard, sacrifice, lose permanents … is an opponent (Thoughtseize: reveal, then
+// discard). Life is not counted: "target player draws two cards and loses 2 life" (Sign in Blood) is the AI's own draw.
+const PLAYER_HARM_OPS = new Set(['discard', 'sacrifice_forced', 'destroy', 'exile', 'bounce', 'tap', 'gain_control', 'skip_step', 'lose_game', 'restriction', 'goad', 'put_counter']);
 const playerWho = e => { const w = e && e.target && e.target.who; return w === 'target_player' || w === 'target_opponent' ? w : null; };
 // With no text of its own (older IR), "target_player" is the extractor's reading of "target player" — unless an effect before
 // it in the same ability already chose one (then it is "that player": announce's tpFollow).
@@ -217,15 +242,17 @@ function chosenPlayer(g, e, ctx, ai) {
   const was = g.thatOpp;
   g.thatOpp = thatOppOf(g, ctx);
   try {
-    if (who === 'target_player' && g.pilot.chooseTargetPlayer) pick = g.pilot.chooseTargetPlayer(g, ctx, e, { self: PLAYER_SELF_OPS.has(e.op) }) || null;
+    if (who === 'target_player' && g.pilot.chooseTargetPlayer) pick = g.pilot.chooseTargetPlayer(g, ctx, e, { self: aiSelf(e, ctx) }) || null;
     else if (ai && !(who === 'target_opponent' && g.pilot.chooseTargetPlayer)) pick = ai() || null;
-    else if (who === 'target_player' && PLAYER_SELF_OPS.has(e.op)) pick = { self: true };
+    else if (who === 'target_player' && aiSelf(e, ctx)) pick = { self: true };
     else { const o = g.targetOpp(); pick = o ? { opp: o } : null; }
   } finally { g.thatOpp = was; }
   (ctx.tpPick = ctx.tpPick || new Map()).set(e, pick);
   ctx.tpLast = pick; ctx.announced.add(e);
   return pick;
 }
+/** The AI's "target player": itself when the effect (and those after it about the same player, ctx.tpChain) only helps. */
+function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []); return PLAYER_SELF_OPS.has(e.op) && !ops.some(o => PLAYER_HARM_OPS.has(o)); }
 /** "That player" / "target player" in an effect, as runList sets it for each effect: the cursed player, else the event's. */
 function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || null; }
 
@@ -233,7 +260,11 @@ function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; retur
 function isTargeted(e) {
   const t = e && e.target;
   if (!t) return false;
-  return !!t.n_targets || /\btargets?\b/i.test((e.text || '') + ' ' + ((t.object && t.object.text) || ''));
+  const words = (e.text || '') + ' ' + ((t.object && t.object.text) || '');
+  if (/\btargets?\b/i.test(words)) return true;
+  // "Destroy those creatures instead" (Twinstrike): the ones an earlier clause targeted, not targets of its own.
+  if (/^(?:those|that|these|this|the|it|them)\b/i.test(String((t.object && t.object.text) || '').trim())) return false;
+  return !!t.n_targets;
 }
 /** An effect whose sentence starts "It …" / "That creature …" and names no target of its own. */
 function isAnaphor(e) { const t = String((e && e.text) || '').trim(); return /^(it|that creature)\b/i.test(t) && !/\btarget\b/i.test(t); }
@@ -276,11 +307,14 @@ function ownTargets(g, e, ctx, opts) {
 // "Double the power and toughness of each creature you control until end of turn" (Unnatural Growth, Zopandrel): each
 // gets +X/+Y where X/Y are its power and toughness now (rule 701.10e: doubling is a +X/+X effect).
 const DOUBLE_PT = /\bdouble (?:the )?power and toughness of (each creature you control|target creature|it|that creature)\b/i;
+const PUMP_OF = new WeakMap(), MERGED_OF = new WeakMap();      // a set_pt effect read as a pump: one stable copy, so its announced target is found again
 function doublePT(g, e, ctx) {
-  if (ctx.announcing) return false;
   const m = DOUBLE_PT.exec(e.text || '');
   const each = /each creature you control/i.test(m[1]);
-  const targets = each ? g.bf.filter(o => g.isCreature(o)) : ownTargets(g, Object.assign({}, e, { op: 'pump' }), ctx);
+  if (ctx.announcing && each) return false;
+  const pe = PUMP_OF.get(e) || (PUMP_OF.set(e, Object.assign({}, e, { op: 'pump' })), PUMP_OF.get(e));
+  if (ctx.announcing) { ctx.announced.add(pe); ownTargets(g, pe, ctx); if (ctx.picked.has(pe)) ctx.picked.set(e, ctx.picked.get(pe)); return false; }
+  const targets = each ? g.bf.filter(o => g.isCreature(o)) : ownTargets(g, pe, ctx);
   const until = untilOf(e);
   let k = 0;
   for (const o of targets) {
@@ -1150,6 +1184,9 @@ const OPS = {
         return made.length > 0;
       } }
     const f = Object.assign({}, e.target && e.target.object);
+    // "…a copy of target creature": chosen as it goes on the stack.
+    const aimed = isTargeted(e) && !(ctx.trigger && ctx.evt && ctx.evt.obj && /copy of (it|that creature|that permanent)\b/i.test(e.text || ''));
+    if (ctx.announcing && !aimed) return false;
     let cands = g.bf.filter(o => F.matches(g, f, o, ctx.src) && !o.def.isLand);
     // "…copy of target creature" / "…a creature an opponent controls": theirs are fair game too.
     if (g.table && f.controller !== 'you' && !f.or_self) cands = cands.concat(g.foreignBf().filter(o => F.matches(g, Object.assign({}, f, { controller: null }), o, ctx.src) && !o.def.isLand && !o.isToken));
@@ -1162,8 +1199,8 @@ const OPS = {
     const n = F.quantity(g, e.n, ctx, 1) || 1;
     // "Whenever another Dragon enters, create a token that's a copy of it" (Miirym): that one, not the best one out.
     const it = ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj !== ctx.src && ctx.evt.obj.zone === 'battlefield' && /copy of (it|that creature|that permanent)\b/i.test(ctx.abilityText || e.text || '') ? ctx.evt.obj : null;
-    const [orig] = it ? [it] : g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx);
-    if (!orig) return false;
+    const [orig] = it ? [it] : aimed ? chosen(g, e, ctx, () => g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx)) : g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx);
+    if (ctx.announcing || !orig) return false;
     ctx.last = [];
     const at = ctx.abilityText || e.text || '';
     const attacking = /tapped and attacking/i.test(at) && g.combat;
@@ -1569,12 +1606,11 @@ const OPS = {
     // "Target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to
     // its mana cost" (Snapcaster Mage, Flashback): castable from there this turn (Game#hasFlashback), for its mana cost.
     if (/^flashback$/i.test(String(e.keyword || '')) && e.target && e.target.object && e.target.object.zone === 'graveyard' && /equal to its mana cost/i.test(text + ' ' + (e.keyword_param || '') + ' ' + (ctx.abilityText || ''))) {
-      if (ctx.announcing) return false;
+      // The card is the target: chosen as it goes on the stack (Snapcaster's trigger, the Flashback spell).
       const f = Object.assign({}, e.target.object, { zone: null, controller: null });
       const cands = g.you.graveyard.filter(o => o !== ctx.src && !o.def.alternative.some(a => a.name === 'flashback') && F.matches(g, f, o, ctx.src));
-      if (!cands.length) return false;
-      const o = g.pilot.chooseFlashbackGrant ? g.pilot.chooseFlashbackGrant(g, cands, ctx.src) : cands[0];
-      if (!o || !cands.includes(o)) return false;
+      const [o] = chosen(g, e, ctx, () => { if (!cands.length) return []; const x = g.pilot.chooseFlashbackGrant ? g.pilot.chooseFlashbackGrant(g, cands, ctx.src) : cands[0]; return x && cands.includes(x) ? [x] : []; });
+      if (ctx.announcing || !o || o.zone !== 'graveyard') return false;
       o.fbGrant = g.table ? g.table.turnId() : g.turnKey;
       g.note(`    ${o.def.name} gains flashback until end of turn`);
       return true;
@@ -1962,9 +1998,13 @@ const OPS = {
     if (/loyalty ability|activated ability|triggered ability|copy that ability/i.test(at)) {
       // Copy an ability: the newest ability of ours on the stack that is not this one, with new targets.
       const T0 = g.table;
-      if (!T0 || ctx.announcing) return false;
-      const it = T0.stack.slice().reverse().find(x => x.kind === 'ability' && x.g === g && !x.copy && x.src !== ctx.src && (x.effs || []).length && !(x.effs || []).some(z => z.op === 'copy_spell'));
-      if (!it) return false;
+      if (!T0) return false;
+      const newest = () => T0.stack.slice().reverse().find(x => x.kind === 'ability' && x.g === g && !x.copy && x.src !== ctx.src && (x.effs || []).length && !(x.effs || []).some(z => z.op === 'copy_spell'));
+      // "Copy target triggered ability you control" (Strionic Resonator): the ability is chosen as this goes on the stack.
+      const aimedA = isTargeted(e) && /\btarget\b[^.]*\bability\b/i.test(e.text || '');
+      if (ctx.announcing && !aimedA) return false;
+      const it = aimedA ? chosen(g, e, ctx, () => [newest()].filter(Boolean))[0] : newest();
+      if (ctx.announcing || !it) return false;
       g.note(`    copy ${it.label}'s ability`);
       const c2 = Object.assign({}, it.ctx, { picked: null, announced: null, announcing: false, tpPick: null, tpLast: undefined, tpFollow: null, anyPick: null });
       announce(g, it.effs, c2);
@@ -1980,7 +2020,16 @@ const OPS = {
     const T = g.table;
     // A spell copying "target instant or sorcery spell" with no trigger to name it: the newest other spell of ours that is not
     // itself a copier (a copy of Reverberate aims where Reverberate aimed, never at Reverberate — that chain never ends).
-    if (!orig && T) { const it = T.stack.slice().reverse().find(x => x.kind === 'spell' && x.g === g && !x.obj.def.isPermanent && !x.copy && x.obj !== ctx.src && !(x.effs || []).some(z => z.op === 'copy_spell')); orig = it && it.obj; }
+    // "Copy target instant or sorcery spell": the spell is chosen as this is cast or goes on the stack.
+    const aimedS = !orig && !!T && isTargeted(e) && /\btarget\b[^.]*\bspell\b/i.test(e.text || '');
+    if (ctx.announcing && !aimedS) return false;
+    if (aimedS) {
+      const pick = () => { const x = T.stack.slice().reverse().find(x => x.kind === 'spell' && x.g === g && !x.obj.def.isPermanent && !x.copy && x.obj !== ctx.src && !(x.effs || []).some(z => z.op === 'copy_spell')); return x ? [x] : []; };
+      const [pi] = chosen(g, e, ctx, pick);
+      if (ctx.announcing) return false;
+      if (ctx.announced && ctx.announced.has(e)) { if (!pi) return false; orig = pi.obj; }
+    }
+    if (!orig && T && !(ctx.announced && ctx.announced.has(e))) { const it = T.stack.slice().reverse().find(x => x.kind === 'spell' && x.g === g && !x.obj.def.isPermanent && !x.copy && x.obj !== ctx.src && !(x.effs || []).some(z => z.op === 'copy_spell')); orig = it && it.obj; }
     if (!orig || orig === ctx.src) return false;
     if (/instant or sorcery spell/i.test(at) && orig.def.isPermanent) return false;
     const d = orig.frontDef && !orig.def.isBack ? orig.frontDef : orig.def;
@@ -2136,20 +2185,22 @@ const OPS = {
 
   // ── vocab v7 ops: each used to be a text-only restriction / grant_ability ──
   prevent_damage(g, e, ctx) {
-    if (ctx.announcing || !g.table) return false;                 // a goldfish takes no damage
+    if (!g.table) return false;                 // a goldfish takes no damage
     const T = g.table, f = e.target && e.target.object, who = e.target && e.target.who;
     const at = (e.text || '') + ' ' + (ctx.abilityText || '');
     if (e.n) return skip(g, ctx, 'damage prevention shield of a set amount: ' + (e.text || ctx.abilityText || '').slice(0, 80));
-    // "Prevent all combat damage that would be dealt by target creature this turn": that creature deals none.
+    // "Prevent all combat damage that would be dealt by target creature this turn": that creature deals none (chosen as it
+    // goes on the stack).
     if (/dealt by (?:target|that|enchanted) creature/i.test(at) && f && !f.all) {
-      const cands = g.foreignBf().filter(o => (o.home || g).isCreature(o) && !(o.home || g).hasKw(o, 'hexproof') && !(o.home || g).hasKw(o, 'shroud'));
-      const [o] = g.pilot.chooseEnemyTargets(g, cands, 1, 'tap');
-      if (!o) return false;
+      const pick = () => g.pilot.chooseEnemyTargets(g, g.foreignBf().filter(o => (o.home || g).isCreature(o) && !(o.home || g).hasKw(o, 'hexproof') && !(o.home || g).hasKw(o, 'shroud')), 1, 'tap');
+      const [o] = /dealt by target creature/i.test(at) ? chosen(g, e, ctx, pick) : ctx.announcing ? [] : pick();
+      if (ctx.announcing || !o) return false;
       o.preventByKey = T.turnId(); g.note(`    damage ${o.home.name}'s ${o.def.name} would deal this turn is prevented`);
       return true;
     }
     // Damage to you (and your planeswalkers) this turn.
     if (who === 'you' || (f && f.controller === 'you' && !(f.types || []).includes('creature') && !f.all && !f.n_targets)) {
+      if (ctx.announcing) return false;
       g.preventAll = { key: T.turnId(), combat: !!e.combat_only };
       g.note(`    all ${e.combat_only ? 'combat ' : ''}damage that would be dealt to ${g.name} this turn is prevented`);
       return true;
@@ -2157,11 +2208,12 @@ const OPS = {
     // One creature of yours.
     if (f && !f.all && (e.target.n_targets || /\btarget\b/i.test(e.text || ''))) {
       const [o] = ownTargets(g, e, ctx);
-      if (!o) return false;
+      if (ctx.announcing || !o) return false;
       o.preventKey = T.turnId(); g.note(`    damage that would be dealt to ${o.def.name} this turn is prevented`);
       return true;
     }
     // Everything else is a fog: all combat damage this turn (spared creature types read from the text).
+    if (ctx.announcing) return false;
     return setFog(g, at);
   },
   change_type(g, e, ctx) {
@@ -2172,7 +2224,8 @@ const OPS = {
     if (types.includes('creature') && landish) {
       // "… becomes an X/X Elemental creature …": the set_pt beside it carries the size; this effect carries what it lands on.
       const sp = ctx.next && ctx.next.op === 'set_pt' ? ctx.next : null;
-      const merged = Object.assign({}, e, sp ? { pump: sp.pump, n: sp.n, duration: sp.duration || e.duration } : {}, { target: e.target || (sp && sp.target), text: e.text && /\d+\/\d+|x\/x/i.test(e.text) ? e.text + ' ' + (ctx.abilityText || '') : (ctx.abilityText || e.text || '') });
+      const merged = MERGED_OF.get(e) || Object.assign({}, e, sp ? { pump: sp.pump, n: sp.n, duration: sp.duration || e.duration } : {}, { target: e.target || (sp && sp.target), text: e.text && /\d+\/\d+|x\/x/i.test(e.text) ? e.text + ' ' + (ctx.abilityText || '') : (ctx.abilityText || e.text || '') });
+      MERGED_OF.set(e, merged); if (ctx.announcing) ctx.announced.add(merged);
       const r = animateLand(g, merged, ctx);
       if (r !== null) { if (sp) ctx.skipNext = true; return !!r; }
     }
@@ -2278,14 +2331,18 @@ const OPS = {
   choose(g, e, ctx) {
     // Hydroelectric Specimen: "you may change the target of target instant or sorcery spell with a single target to this creature".
     if (/change the target of target instant or sorcery spell with a single target to this creature/i.test(e.text || '')) {
-      if (ctx.announcing || !g.table || !ctx.src || ctx.src.zone !== 'battlefield') return false;
+      if (!g.table || !ctx.src || ctx.src.zone !== 'battlefield') return false;
       const me = ctx.src;
       const items = g.table.stack.filter(it => it.kind === 'spell' && !it.obj.def.isPermanent && it.ctx && it.ctx.picked && (() => {
         const xs = [...it.ctx.picked.values()].flat().filter(Boolean);
         return xs.length === 1 && !xs[0].kind && xs[0] !== me && xs[0].zone === 'battlefield' && (xs[0].home || it.g).isCreature(xs[0]);
       })());
-      if (!items.length) return false;
-      const it = g.pilot.chooseRedirect ? g.pilot.chooseRedirect(g, items, me) : null;
+      // The spell is the trigger's target, chosen as it goes on the stack; whether to change its target, on resolution.
+      const [aimed] = chosen(g, e, ctx, () => { const p = items.length ? (g.pilot.chooseRedirectItem ? g.pilot.chooseRedirectItem(g, items, me) : g.pilot.chooseRedirect ? g.pilot.chooseRedirect(g, items, me) : null) : null; return p ? [p] : []; });
+      if (ctx.announcing) return false;
+      const was = ctx.announced && ctx.announced.has(e);
+      if (was && (!aimed || !items.includes(aimed))) return false;
+      const it = g.pilot.chooseRedirect ? g.pilot.chooseRedirect(g, was ? [aimed] : items, me) : null;
       if (!it) return false;
       for (const [k, xs] of it.ctx.picked) if (xs.length === 1 && !xs[0].kind) { it.ctx.picked.set(k, [me]); const ap = it.ctx.anyPick && it.ctx.anyPick.get(k); if (ap && ap.obj === xs[0]) it.ctx.anyPick.set(k, Object.assign({}, ap, { obj: me }));   // a live 'any target' pick
         g.note(`    ${it.obj.def.name} now targets ${me.def.name} (was ${xs[0].def.name})`); }
@@ -2295,7 +2352,6 @@ const OPS = {
     // [with a single target]": one target of a spell on the stack moves to another the same spell could take.
     { const rm = /^(?:you may )?(?:change the target of|choose new targets for) target (spell or ability|spell|instant or sorcery spell)( with a single target)?\.?$/i.exec(String(e.text || '').trim());
       if (rm && g.table) {
-        if (ctx.announcing) return false;
         const T = g.table, single = !!rm[2], kind = rm[1].toLowerCase();
         const aims = it => (it.ctx && it.ctx.picked ? [...it.ctx.picked].filter(([k, xs]) => k && k.target && xs.length === 1 && xs[0] && !xs[0].kind && xs[0].zone === 'battlefield') : []);
         const candsFor = (it, k, was) => T.games.filter(h => !h.eliminated).flatMap(h => h.bf).filter(o => o !== was && o !== it.obj && legalTarget(it.g, o) && F.matches(it.g, Object.assign({}, k.target.object || {}, { text: null }), o, it.obj));
@@ -2304,9 +2360,14 @@ const OPS = {
           if (single && [...it.ctx.picked.values()].flat().filter(Boolean).length !== 1) return false;
           return xs.some(([k, ys]) => candsFor(it, k, ys[0]).length > 0);
         })());
-        if (!items.length) return false;
         const opts = items.map(it => ({ it, aims: aims(it).map(([k, ys]) => ({ k, was: ys[0], cands: candsFor(it, k, ys[0]) })).filter(a => a.cands.length) }));
-        const pick = g.pilot.chooseRetarget ? g.pilot.chooseRetarget(g, opts, ctx.src, ctx.aim || null) : null;
+        // The spell (or ability) is this one's target, chosen as it is cast; its new target is chosen as this resolves.
+        const [aimed] = chosen(g, e, ctx, () => { if (!items.length) return []; const p = g.pilot.chooseRetargetItem ? g.pilot.chooseRetargetItem(g, opts, ctx.src, ctx.aim || null) : (g.pilot.chooseRetarget ? (g.pilot.chooseRetarget(g, opts, ctx.src, ctx.aim || null) || {}).it : null); return p ? [p] : []; });
+        if (ctx.announcing) return false;
+        const was0 = ctx.announced && ctx.announced.has(e);
+        const opts1 = was0 ? opts.filter(o => o.it === aimed) : opts;
+        if (!opts1.length) return false;
+        const pick = g.pilot.chooseRetarget ? g.pilot.chooseRetarget(g, opts1, ctx.src, was0 ? aimed : ctx.aim || null) : null;
         if (!pick || !pick.to) return false;
         const { it, k, was, to } = pick;
         it.ctx.picked.set(k, [to]);
@@ -2486,7 +2547,7 @@ function basePT(g, e, ctx) {
   let p = e.pump && e.pump.p != null ? +e.pump.p : /x/i.test(m[1]) ? NaN : +m[1];
   let t = e.pump && e.pump.t != null ? +e.pump.t : /x/i.test(m[2]) ? NaN : +m[2];
   if (!(p >= 0) || !(t >= 0)) { const n = e.n != null ? F.quantity(g, e.n, ctx) : ctx.x; if (!(n >= 0)) return null; if (!(p >= 0)) p = n; if (!(t >= 0)) t = n; }
-  if (ctx.announcing) return false;
+  if (ctx.announcing && each) return false;
   const pt = { p, t };
   const mine = f.controller === 'you' || each;
   const all = (mine ? g.bf : g.bf.concat(g.table ? g.foreignBf() : [])).filter(o => (o.home || g).isCreature(o) && (each || legalTarget(g, o)) && !(f.other && o === ctx.src));
@@ -2495,12 +2556,20 @@ function basePT(g, e, ctx) {
   const same = JSON.stringify(f);
   let sib = null;
   if (!each && ctx.picked) for (const [k, xs] of ctx.picked) if (k !== e && k.target && JSON.stringify(k.target.object) === same) { sib = xs.filter(o => all.includes(o)); break; }
-  const picks = each ? all : sib && sib.length ? sib.slice(0, n) : (g.pilot.chooseBasePT ? g.pilot.chooseBasePT(g, all, n, pt, ctx.src, mine) : []).filter(o => all.includes(o)).slice(0, n);
+  // One target (or the same one as the clause beside it): chosen as it goes on the stack.
+  const picks = each ? all : chosen(g, e, ctx, () => (sib && sib.length ? sib.slice(0, n) : (g.pilot.chooseBasePT ? g.pilot.chooseBasePT(g, all, n, pt, ctx.src, mine) : []).filter(o => all.includes(o)).slice(0, n)));
+  if (ctx.announcing) return false;
   const until = g.table ? g.table.turnId() : g.turnKey;
   for (const o of picks) { o.basePT = { p, t, until }; (o.home || g).dirty(); g.dirty(); if (!each) g.note(`    ${o.home && o.home !== g ? o.home.name + "'s " : ''}${o.def.name} has base power and toughness ${p}/${t} until end of turn`); }
   if (each && picks.length) g.note(`    ${picks.length} creature${picks.length > 1 ? 's have' : ' has'} base power and toughness ${p}/${t} until end of turn`);
   if (g.table) g.table.settle();
   return picks.length > 0;
+}
+/** set_pt (no op of its own): doubling, a base P/T, a land made a creature; null when none of them reads it. */
+function setPT(g, e, ctx) {
+  if (DOUBLE_PT.test(e.text || '')) return doublePT(g, e, ctx);
+  const b = basePT(g, e, ctx);
+  return b !== null ? b : animateLand(g, e, ctx);
 }
 function animateLand(g, e, ctx) {
   const text = String(e.text || '');
@@ -2508,7 +2577,8 @@ function animateLand(g, e, ctx) {
   const landish = (f && (f.types || []).includes('land')) || /\b(target|that|this|each|all|up to \w+ target) lands?\b/i.test(text)
     || (f && f.or_self && !f.types && ctx.src && ctx.src.def.isLand && !ctx.src.def.isCreature);      // v7: "this land becomes a 2/2 …" as set_pt on itself, words elsewhere
   if (!landish || (f && f.controller === 'opp')) return null;
-  if (ctx.announcing) return false;
+  const aimed = isTargeted(e) && !/\b(each|all) lands?\b/i.test(text);
+  if (ctx.announcing && !aimed) return false;
   const m = /becomes? (?:an? )?(\d+|x)\/(\d+|x)\b/i.exec(text);
   let p = e.pump && e.pump.p != null ? +e.pump.p : m ? (/x/i.test(m[1]) ? NaN : +m[1]) : NaN;
   let t = e.pump && e.pump.t != null ? +e.pump.t : m ? (/x/i.test(m[2]) ? NaN : +m[2]) : NaN;
@@ -2522,9 +2592,10 @@ function animateLand(g, e, ctx) {
     const basic = o => (/^(snow-covered )?(plains|island|swamp|mountain|forest|wastes)$/i.test(o.def.name) ? 1 : 0);
     const pool = g.bf.filter(o => o.def.isLand && !o.def.isCreature && !g.isCreature(o));
     pool.sort((a, b) => (b.tapped ? 1 : 0) - (a.tapped ? 1 : 0) || basic(b) - basic(a));
-    lands = /\b(each|all) lands?\b/i.test(text) ? pool : pool.slice(0, 1);
+    // "Target land you control becomes …": chosen as it goes on the stack (the AI: a tapped basic first).
+    lands = /\b(each|all) lands?\b/i.test(text) ? pool : aimed ? chosen(g, e, ctx, () => pool.slice(0, 1)) : pool.slice(0, 1);
   }
-  if (!lands.length) return false;
+  if (ctx.announcing || !lands.length) return false;
   for (const o of lands) o.animated = { p, t, kw, until };
   g.dirty();
   g.note(`    ${lands.length > 1 ? lands.length + ' lands' : lands[0].def.name} become${lands.length > 1 ? '' : 's'} a ${p}/${t} creature${kw.length ? ' with ' + kw.join(', ') : ''}${until ? ' until end of turn' : ''}`);
@@ -3671,9 +3742,7 @@ function runList(g, list, ctx) {
     if (h && h !== g && fn && FOLLOW_OPS.has(e.op) && e.target && (e.target.who === 'controller' || e.target.who === 'owner')) {
       if (!h.eliminated) did = !!fn(h, Object.assign({}, e, { target: Object.assign({}, e.target, { who: 'you' }) }), { src: ctx.src, evt: { obj: ctx.removed }, x: ctx.x, phantom: false });
     }
-    else if (!fn && e.op === 'set_pt' && DOUBLE_PT.test(e.text || '')) did = !!doublePT(g, e, ctx);
-    else if (!fn && e.op === 'set_pt' && (did = basePT(g, e, ctx)) !== null) did = !!did;
-    else if (!fn && e.op === 'set_pt' && (did = animateLand(g, e, ctx)) !== null) did = !!did;
+    else if (!fn && e.op === 'set_pt' && (did = setPT(g, e, ctx)) !== null) did = !!did;
     else if (!fn) g.skip(cardName(ctx), `${e.op} not modelled` + (e.text ? ': ' + e.text.slice(0, 80) : ''));
     else {
       // "Choose a creature type. Destroy all creatures that aren't of the chosen type." (Kindred Judgment): a spell's

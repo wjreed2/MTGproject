@@ -1727,6 +1727,10 @@ function makePilot(options) {
      * Redirect Lightning, Deflecting Swat: of `opts` ([{ it, aims: [{ k, was, cands }] }]), the spell aimed at something of
      * ours, moved to the best thing of an opponent's it can take (the caster's own first). `aim`: the spell it was cast at.
      */
+    /** Redirect Lightning / Deflecting Swat as it is cast: the spell or ability it targets (its new target comes on resolution). */
+    chooseRetargetItem(g, opts, src, aim) { const p = this.chooseRetarget(g, opts, src, aim); return p ? p.it : null; },
+    /** Hydroelectric Specimen's trigger as it goes on the stack: the spell it targets. */
+    chooseRedirectItem(g, items) { return this.chooseRedirect(g, items); },
     chooseRetarget(g, opts, src, aim) {
       const mine = o => (o.home || g) === g;
       let best = null;

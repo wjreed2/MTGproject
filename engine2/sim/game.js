@@ -89,6 +89,7 @@ class Game {
   /** Every permanent the other living players control. */
   foreignBf() { const out = []; if (this.table) for (const p of this.opps) if (!p.dead && !p.game.shielded) for (const o of p.game.bf) out.push(o); return out; }
   skip(name, reason) {
+    if (this.quietSkips) return;            // effects.announce reading an untargeted clause ahead of time: not a gap of its own
     let s = this.skips.get(name);
     if (!s) this.skips.set(name, (s = new Set()));
     s.add(reason);

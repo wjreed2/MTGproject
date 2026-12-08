@@ -436,6 +436,14 @@ function makeHumanPilot(D) {
       return D.choose({ what: 'targets', purpose: 'flashback', text: `${src ? src.def.name + ': w' : 'W'}hich card in your graveyard gains flashback until end of turn?`, cands, min: 1, max: 1, dflt: [dflt], source: src })[0] || dflt;
     },
     /** Redirect Lightning, Deflecting Swat: which spell, and its new target. */
+    /** As Redirect Lightning / Deflecting Swat is cast: which spell or ability it targets (the new target is asked as it resolves). */
+    chooseRetargetItem(g, opts, src, aim) {
+      const items = opts.map(o => o.it);
+      if (aim && items.includes(aim)) return aim;
+      return D.chooseStack(items, null, `${src ? src.def.name + ': w' : 'W'}hich spell or ability does it target?`);
+    },
+    /** As Hydroelectric Specimen's trigger goes on the stack: the spell it targets (whether to redirect it is asked on resolution). */
+    chooseRedirectItem(g, items, src) { return D.chooseStack(items, null, `${src ? src.def.name + ': w' : 'W'}hich spell does it target?`); },
     chooseRetarget(g, opts, src, aim) {
       const dflt = ai.chooseRetarget(g, opts, src, aim);
       const may = /^you may\b/i.test(String((src && src.def.text) || '').split('\n').find(l => /new targets|change the target/i.test(l)) || '');
