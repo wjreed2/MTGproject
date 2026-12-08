@@ -215,7 +215,7 @@ function summarize(def, rec) {
  * ran on the card pass's stand-in event: the engine itself never sends it, so in a game it never fires.
  * (EV1: dealt_damage / deals_damage are real events: Game#dispatchDamage.)
  */
-const NEVER_EMITTED = new Set(['state_trigger', 'gains_ability_word_bonus', 'shuffles', 'turn_ends']);
+const NEVER_EMITTED = new Set(['gains_ability_word_bonus', 'shuffles', 'turn_ends']);
 /**
  * Keywords listed as handled (cards.js KEYWORDS_MODELLED / KEYWORDS_MOOT) that nothing in engine2 implements and that the
  * card data does not carry as an ability of their own: a card with one does not do what the keyword says.
