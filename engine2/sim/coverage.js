@@ -219,8 +219,9 @@ const NEVER_EMITTED = new Set(['dealt_damage', 'state_trigger', 'gains_ability_w
  * Keywords listed as handled (cards.js KEYWORDS_MODELLED / KEYWORDS_MOOT) that nothing in engine2 implements and that the
  * card data does not carry as an ability of their own: a card with one does not do what the keyword says.
  */
-const KEYWORDS_UNIMPLEMENTED = new Set(['exalted', 'bushido', 'flanking', 'banding', 'rampage', 'battle cry', 'mentor', 'training', 'afflict',
-  'provoke', 'bloodthirst', 'umbra armor', 'totem armor', 'split second', 'enlist', 'read ahead']);
+// (exalted is modelled and flanking / provoke are flagged by Game#audit since F1 part 2)
+const KEYWORDS_UNIMPLEMENTED = new Set(['bushido', 'banding', 'rampage', 'battle cry', 'mentor', 'training', 'afflict',
+  'bloodthirst', 'umbra armor', 'totem armor', 'split second', 'enlist', 'read ahead']);
 
 /**
  * The coverage records of one card for the deck check: Map-ready reasons, each starting "not seen working: ".
