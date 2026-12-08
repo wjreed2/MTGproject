@@ -161,6 +161,7 @@ async function openPlaytestVsAi() {
       err.explain = res.status === 422 || res.status === 409 || (j && j.reason === 'pool');
       err.problems = j && j.reason === 'cards' ? j.problems : null;
       err.pool = !!(j && j.reason === 'pool');
+      err.rate = res.status === 429;
       throw err;
     }
     if (j.note) showNotif(j.note);
@@ -178,7 +179,8 @@ async function openPlaytestVsAi() {
   } catch (e) {
     if (win && !win.closed) win.close();
     // A deck that cannot be playtested yet gets the reason in full; anything else is a toast.
-    if (e.problems && e.problems.length) _ptaShowProblems(e.problems);
+    if (e.rate) _ptaShowRate(e.message);
+    else if (e.problems && e.problems.length) _ptaShowProblems(e.problems);
     else if (e.explain) showConfirmModal({ title: e.pool ? 'No AI opponents available yet' : 'This deck cannot be playtested yet', body: `<p>${escapeHtml(e.message)}</p>`, okLabel: 'OK', cancelLabel: 'Close' });
     else showNotif(e.message || 'Could not set up the table', true);
   } finally {
@@ -187,22 +189,45 @@ async function openPlaytestVsAi() {
   }
 }
 
+/** This deck version: its cards and commander, as the server's list hash sees them (a changed list is checked again). */
+function _ptaDeckSig(deck) {
+  const lines = (deck.cards || []).map(c => `${Math.max(1, Math.floor(Number(c.qty) || 1))} ${String(c.name || '').trim().toLowerCase()}`).sort();
+  return deck.id + '|' + String(deck.commander || '').toLowerCase() + '|' + lines.join(';');
+}
+// The last verdict per deck version (kept two minutes): the menu item shows it again without asking the server.
+const _ptaVerdicts = new Map();
+const _PTA_VERDICT_MS = 2 * 60 * 1000;
+
+/** "Too many tries": a limit, not a problem with the deck. */
+function _ptaShowRate(message) {
+  return showConfirmModal({ title: 'Too many tries for now', body: `<p>${escapeHtml(message || 'Wait a minute, then try again.')}</p><p>Nothing is wrong with your deck.</p>`, okLabel: 'OK', cancelLabel: 'Close' });
+}
+
 /** The deck menu's "Check for Playtest vs AI": the deck check alone (cached per deck version), its result in a modal. */
 async function checkDeckForPlaytest() {
   const deck = typeof getActiveDeck === 'function' ? getActiveDeck() : null;
   if (!deck) { showNotif('Select a deck first', true); return; }
   if (_ptaBusy) return;
+  const sig = _ptaDeckSig(deck);
+  const known = _ptaVerdicts.get(deck.id);
+  if (known && known.sig === sig && Date.now() - known.at < _PTA_VERDICT_MS) { _ptaShowVerdict(deck, known.j); return; }
   _ptaBusy = true;
   showNotif('Checking your deck…');
   try {
     const res = await fetch('/api/playtest/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ deckId: deck.id }) });
     let j = null;
     try { j = await res.json(); } catch (_) { j = null; }
+    if (res.status === 429) { _ptaShowRate(j && j.error); return; }
     if (!res.ok || !j) { showNotif((j && j.error) || 'Could not check the deck right now', true); return; }
-    if (j.error) { showConfirmModal({ title: 'This deck cannot be playtested yet', body: `<p>${escapeHtml(j.error)}</p>`, okLabel: 'OK', cancelLabel: 'Close' }); return; }
-    if (j.ok) showConfirmModal({ title: 'Ready for Playtest vs AI', body: `<p>The rules engine can play every card in ${escapeHtml(deck.name || 'this deck')}.</p>`, okLabel: 'OK', cancelLabel: 'Close' });
-    else _ptaShowProblems(j.problems);
+    _ptaVerdicts.set(deck.id, { sig, j, at: Date.now() });
+    _ptaShowVerdict(deck, j);
   } finally { _ptaBusy = false; }
+}
+
+function _ptaShowVerdict(deck, j) {
+  if (j.error) { showConfirmModal({ title: 'This deck cannot be playtested yet', body: `<p>${escapeHtml(j.error)}</p>`, okLabel: 'OK', cancelLabel: 'Close' }); return; }
+  if (j.ok) showConfirmModal({ title: 'Ready for Playtest vs AI', body: `<p>The rules engine can play every card in ${escapeHtml(deck.name || 'this deck')}.</p>`, okLabel: 'OK', cancelLabel: 'Close' });
+  else _ptaShowProblems(j.problems);
 }
 
 async function refreshPlaytestCheckEntry(on) {

@@ -79,7 +79,12 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
      (account, deck) with the deck's list hash (`listHash`: sha1 of its sorted "qty name" lines and commander) and the
      engine revision (`engineRev`: a hash of `engine2/sim` and `engine2/live`), so it runs once per deck version and
      again after an engine change: about 2–4 s for a 100-card deck. The same check runs alone from the deck menu,
-     **Check for Playtest vs AI** (`POST /api/playtest/check`);
+     **Check for Playtest vs AI** (`POST /api/playtest/check`); the browser keeps that verdict two minutes per deck
+     version and shows it again without asking (the setup dialog never runs a check);
+   - limits, per account and in memory (`limits` in `lib/playtest/routes.js`): 6 tables a minute and 20 deck checks a
+     minute that really run. The reads (`GET status`, `GET pool`), refusals and a stored verdict cost nothing. Over a
+     limit: 429 `{ reason: 'rate' }` with `Retry-After`, shown as "Too many tries for now … Nothing is wrong with your
+     deck", never as a deck problem. (The old shared per-IP limiter on the whole router is gone.);
    - the deck's share link: made if the deck has none; 409 if the owner switched it off ("turn the link on in Share");
    - a free table: at most `PLAYTEST_MAX_SESSIONS` (default 4) at once, one per account (a new one replaces the old).
 3. **Opponents.** Before the table is made, the deck menu asks how many AI opponents (1, 2 or 3; default 3) and of

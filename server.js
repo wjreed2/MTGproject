@@ -4683,14 +4683,9 @@ const { SessionManager: PlaytestSessions } = require(path.join(__dirname, 'lib',
 // One engine log per game (lib/playtest/game-log.js), the newest 200 kept: PLAYTEST_LOG_DIR, else logs/playtest here; "off" for none.
 const playtestLogDir = process.env.PLAYTEST_LOG_DIR === 'off' ? null : (process.env.PLAYTEST_LOG_DIR || path.join(__dirname, 'logs', 'playtest'));
 const playtestSessions = new PlaytestSessions({ max: Math.max(1, parseInt(process.env.PLAYTEST_MAX_SESSIONS || '4', 10) || 4), store: require('./lib/playtest/session').simUnreadStore(db), logDir: playtestLogDir });
-const playtestLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 6,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: 'Too many playtest requests — try again in a minute' },
-});
-app.use('/api/playtest', playtestRouter({ db, requireAuth, baseUrl: appBaseUrl, manager: playtestSessions, limiter: playtestLimiter,
+// Rate limits live in the router, per account: tables made (6 a minute) and fresh deck checks (20 a minute). The reads
+// (status, opponent count) and a cached verdict cost nothing (lib/playtest/routes.js).
+app.use('/api/playtest', playtestRouter({ db, requireAuth, baseUrl: appBaseUrl, manager: playtestSessions,
   // the opponents' brackets read the same cached Game Changer list as /api/scryfall/game-changers
   gameChangers: async () => {
     if (!_gameChangerCache || Date.now() - _gameChangerCache.fetchedAt >= GAME_CHANGER_CACHE_MS) _gameChangerCache = await fetchGameChangerIndexFromScryfall();

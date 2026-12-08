@@ -823,6 +823,8 @@ setInterval(() => {}, 1000);
       check: async (_db, a) => { checked.push(a); return deckCheck; },
       poolCount: async () => ({ total: poolSize, house: poolSize, own: 0 }),
       gameChangers: async () => { if (gcFail) throw new Error('scryfall down'); return ['Sol Ring', 'rhystic study']; },
+      // this harness posts many starts for one account: roomy budgets (the real limits are tested below)
+      limits: { start: { max: 1000, windowMs: 60000 }, check: { max: 1000, windowMs: 60000 } }, isCached: async () => false,
     }));
     const chose = [], checked = [];
     let gcFail = false, poolSize = 3, deckCheck = { ok: true, problems: [], cached: true, ms: 1 };
@@ -894,6 +896,62 @@ setInterval(() => {}, 1000);
     check('feature off (no PLAYTEST_SECRET): status says so and start is 404', s.enabled === false && r.status === 404);
     env.PLAYTEST_SECRET = 'short';
     check('…a secret under 16 characters counts as off', playtestConfig(env).enabled === false);
+    server.close();
+  }
+
+  // ── rate limits: per account; the reads and a cached verdict are free ─────
+  console.log('endpoints: rate limits');
+  {
+    const deck = { id: 'd-own', name: 'Goblins', format: 'commander', commander: 'Krenko, Mob Boss', cards: [], shareToken: 'tok123', linkOff: false, account: 7 };
+    const snapOk = { name: 'Goblins', commander: 'Krenko, Mob Boss', cards: [{ name: 'Krenko, Mob Boss', qty: 1, commander: true, row: { type_line: 'Legendary Creature' }, ir: {} }, ...[...Array(99)].map((_, i) => ({ name: 'C' + i, qty: 1, row: { type_line: i < 60 ? 'Creature' : 'Basic Land' }, ir: {} }))] };
+    const env = { TABLETOP_URL: 'http://table.test', PLAYTEST_SECRET: 'sixteen-chars-or-more' };
+    const stored = new Set(); let runs = 0;
+    const app = express();
+    app.use(express.json());
+    const requireAuth = (req, res, next) => { const a = req.get('x-account'); if (!a) return res.status(401).json({ error: 'Sign in' }); req.accountId = +a; next(); };
+    app.use('/api/playtest', playtestRouter({ // the real default limits
+      db: () => ({ query: async () => [[{ display_name: 'Ana' }]] }), requireAuth, baseUrl: () => 'https://archive.test', env,
+      manager: { hasRoom: () => true, start: async () => ({ url: 'http://table.test/?room=ABC' }) },
+      load: async (_db, account, id) => (id === 'd-own' ? Object.assign({}, deck, { account }) : null),
+      snapshot: async () => snapOk,
+      choose: async () => [1, 2, 3].map(i => ({ commander: 'Opp ' + i + ', The Test', origin: 'house', cards: [] })),
+      poolCount: async () => ({ total: 3, house: 3, own: 0 }),
+      // a verdict is stored per account and deck version once it has run (as the real check does)
+      isCached: async (_db, a) => stored.has(a),
+      check: async (_db, { accountId, force }) => { const was = !force && stored.has(accountId); if (!was) runs++; stored.add(accountId); return { ok: true, problems: [], cached: was, ms: 1 }; },
+    }));
+    const server = http.createServer(app);
+    await new Promise(r => server.listen(0, r));
+    const base = `http://127.0.0.1:${server.address().port}/api/playtest`;
+    const H = a => ({ 'Content-Type': 'application/json', 'x-account': String(a) });
+    const get = (p, a) => fetch(base + p, { headers: H(a) }).then(async x => ({ status: x.status, body: await x.json().catch(() => null) }));
+    const post = (p, body, a) => fetch(base + p, { method: 'POST', headers: H(a), body: JSON.stringify(body) }).then(async x => ({ status: x.status, body: await x.json().catch(() => null), retry: x.headers.get('retry-after') }));
+    // the owner's case: open the setup (status, pool, the deck check) and start, three times in a minute
+    const seen = [];
+    for (let i = 0; i < 3; i++) {
+      seen.push((await get('/status', 21)).status, (await get('/pool?deckId=d-own', 21)).status);
+      seen.push((await post('/check', { deckId: 'd-own' }, 21)).status, (await post('/start', { deckId: 'd-own' }, 21)).status);
+    }
+    check('opening the setup and starting three times in a minute: no limit hit (every reply 200)', seen.length === 12 && seen.every(x => x === 200), seen);
+    check('…the deck check ran once; the rest read the stored verdict', runs === 1, runs);
+    // the reads never count
+    const reads = [];
+    for (let i = 0; i < 40; i++) reads.push((await get(i % 2 ? '/status' : '/pool?deckId=d-own', 22)).status);
+    check('the reads (status, pool) never count: 40 in a row, all 200', reads.every(x => x === 200), reads);
+    // a cached check is free, however often
+    const cachedRuns = [];
+    for (let i = 0; i < 30; i++) cachedRuns.push((await post('/check', { deckId: 'd-own' }, 21)).status);
+    check('a stored verdict is free: 30 checks of the same deck version, all 200', cachedRuns.every(x => x === 200), cachedRuns);
+    // starts: 6 a minute, then 429 marked as a limit (not a deck problem), with Retry-After
+    let st = [];
+    for (let i = 0; i < 7; i++) st.push(await post('/start', { deckId: 'd-own' }, 23));
+    const last = st[6];
+    check('start: six tables a minute per account; the seventh → 429 with reason "rate", a plain wait message and Retry-After', st.slice(0, 6).every(x => x.status === 200) && last.status === 429 && last.body.reason === 'rate' && /Wait a minute/.test(last.body.error) && last.retry === '60', st.map(x => x.status));
+    check('…another account is not held up by it', (await post('/start', { deckId: 'd-own' }, 24)).status === 200);
+    // fresh checks: 20 a minute, then 429 marked as a limit
+    st = [];
+    for (let i = 0; i < 21; i++) st.push(await post('/check', { deckId: 'd-own', force: true }, 25));
+    check('check: twenty fresh checks a minute; the next → 429 with reason "rate" (never a deck verdict)', st.slice(0, 20).every(x => x.status === 200) && st[20].status === 429 && st[20].body.reason === 'rate' && st[20].body.problems === undefined, st.map(x => x.status));
     server.close();
   }
 
