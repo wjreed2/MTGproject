@@ -148,6 +148,8 @@ function castCandidates(g) {
     if (g.morphInfo && g.morphInfo(o.def)) add(o, 'facedown', { faceDown: true });
     // Foretell: exiled face down for {2} during your turn (a special action), cast on a later turn for the foretell cost.
     if ((o.def.alternative || []).some(a => a.name === 'foretell')) add(o, 'foretell_exile');
+    // Plot (702.170a): pay the plot cost and exile it face up, as a sorcery (a special action); cast free on a later turn.
+    if (o.def.plot) add(o, 'plot_exile');
     // Prowl: once a creature sharing a type with it dealt combat damage to a player this turn.
     if (g.prowlCost && quietly(g, () => g.prowlCost(o))) add(o, 'prowl');
     formModes(o, add);
@@ -170,6 +172,7 @@ function castCandidates(g) {
   }
   for (const o of g.you.exile) {
     if (o.foretold) { add(o, 'foretell'); continue; }
+    if (o.plotted) { add(o, 'plot'); continue; }
     if (o.def.isLand) continue;
     if (o.playableUntil >= g.turnSeq) add(o, 'exile');
     // Warped out at an end step: castable from exile on a later turn.
@@ -185,7 +188,7 @@ function castCandidates(g) {
 const faceName = d => String((d && d.name) || '').split(' // ')[0];
 const ALT_LIVE = ['emerge', 'warp', 'alt'];
 /** Live cast modes the driver pays itself (beside ALT_LIVE): 'subst', a cost paid instead of the mana cost. */
-const MODE_WORD = { emerge: 'emerge', warp: 'warp', alt: 'alternative cost', subst: 'its other cost', facedown: 'face down', foretell: 'foretold', prowl: 'prowl', madness: 'madness', flashback: 'flashback', escape: 'escape', evoke: 'evoke', dash: 'dash', blitz: 'blitz', spectacle: 'spectacle', suspend: 'suspend', overload: 'overload', bestow: 'bestow: an Aura', prototype: 'prototype', disturb: 'disturb, from your graveyard', fuse: 'fused: both halves', awaken: 'awaken', free: 'without paying its mana cost', exile: 'from exile' };
+const MODE_WORD = { plot: 'plotted, without paying its mana cost', plot_exile: 'plot', emerge: 'emerge', warp: 'warp', alt: 'alternative cost', subst: 'its other cost', facedown: 'face down', foretell: 'foretold', prowl: 'prowl', madness: 'madness', flashback: 'flashback', escape: 'escape', evoke: 'evoke', dash: 'dash', blitz: 'blitz', spectacle: 'spectacle', suspend: 'suspend', overload: 'overload', bestow: 'bestow: an Aura', prototype: 'prototype', disturb: 'disturb, from your graveyard', fuse: 'fused: both halves', awaken: 'awaken', free: 'without paying its mana cost', exile: 'from exile' };
 /**
  * g.castable for one way of casting, live modes included: 'command_back' is the back face of a modal double-faced
  * commander cast from the command zone (the sim casts it as 'back'; the commander tax is added here and counted when
@@ -495,9 +498,9 @@ function legalActions(g, opts) {
   // Spells.
   for (const c of castCandidates(g)) {
     // Face down it is a 2/2 creature spell (sorcery speed); foretelling is a special action any time you have priority on your turn.
-    const special = c.mode === 'foretell_exile', fd = c.mode === 'facedown';
+    const special = c.mode === 'foretell_exile' || c.mode === 'plot_exile', fd = c.mode === 'facedown';
     if (split && !special) continue;
-    const inst = special ? T.active === g : fd ? false : instantSpell(g, c.def);
+    const inst = c.mode === 'plot_exile' || c.mode === 'plot' ? false : special ? T.active === g : fd ? false : instantSpell(g, c.def);   // plot: only as a sorcery (702.170a, d)
     if (!inst && !sorcery) continue;
     const info = quietly(g, () => { try { return castInfo(g, c.obj, c.mode); } catch (_) { return null; } });
     if (!info) continue;
@@ -509,7 +512,7 @@ function legalActions(g, opts) {
       : fd ? ` face down (${info.morph || 'morph'})` : c.mode === 'emerge' ? ' (emerge: sacrifice a creature)' : c.mode === 'subst' ? ` (${substOf(c.obj.def).text.toLowerCase()} instead of its mana cost)` : c.mode === 'alt' ? ` (${String((altOf(c.obj.def, 'alt').condition || {}).text || ('pay ' + altOf(c.obj.def, 'alt').cost + ' instead of its mana cost')).replace(/^if /i, '').replace(/\.$/, '')})` : ' (' + (MODE_WORD[c.mode] || c.mode) + ')';
     const base = cloneCost(info.cost); if (xMax && c.def.cost.x) base.generic -= xMax * c.def.cost.x;
     const xZero = !xMax && !special && !fd && c.def && c.def.cost && c.def.cost.x;      // only X = 0 is affordable (a warp for {G})
-    out.push({ id: 'cast:' + keyOf(c.obj) + ':' + c.mode, type: 'cast', card: card(c.obj), mode: c.mode, face: c.mode === 'back' || c.mode === 'command_back' || c.mode === 'disturb' ? 'back' : 'front', label: special ? `Foretell ${name} (exile it face down)` : `Cast ${name}${modeTxt}${(c.mode === 'bestow' || c.mode === 'prototype') && c.obj.zone === 'command' ? ' from the command zone' : ''}${xZero ? ' with X = 0' : ''}`, cost: costText(base) + (xMax ? ' + {X}' : ''), speed: inst ? 'instant' : 'sorcery',
+    out.push({ id: 'cast:' + keyOf(c.obj) + ':' + c.mode, type: 'cast', card: card(c.obj), mode: c.mode, face: c.mode === 'back' || c.mode === 'command_back' || c.mode === 'disturb' ? 'back' : 'front', label: c.mode === 'plot_exile' ? `Plot ${name} (pay ${c.obj.def.plot}, exile it face up; cast it free on a later turn)` : special ? `Foretell ${name} (exile it face down)` : `Cast ${name}${modeTxt}${(c.mode === 'bestow' || c.mode === 'prototype') && c.obj.zone === 'command' ? ' from the command zone' : ''}${xZero ? ' with X = 0' : ''}`, cost: costText(base) + (xMax ? ' + {X}' : ''), speed: inst ? 'instant' : 'sorcery',
       x: xMax ? { min: g.xMin != null ? g.xMin : 1, max: xMax } : undefined, kicker: kick ? costText(kick) : undefined, buyback: optText(c, 'buyback', special || fd), entwine: optText(c, 'entwine', special || fd), replicate: optText(c, 'replicate', special || fd, g), splice: !fd && c.def && g.spliceCands ? spliceText(g, c) : undefined, casualty: !fd && c.def && c.def.casualty ? String(c.def.casualty.n) : undefined, counters: !special && !fd && c.def && countersSpell(c.def) ? true : undefined, faceDown: fd || special ? true : undefined, _: { obj: c.obj, mode: c.mode, info, mark: c.mark, exileAfter: c.exileAfter } });
   }
   // Turning a face-down permanent face up: a special action, any time they have priority.
@@ -627,6 +630,15 @@ function whyNotCast(g, obj, mode) {
   const name = def.name;
   if (def.isLand) return `${name} is a land: play it instead`;
   { const ss = T.splitSecond(); if (ss && mode !== 'foretell_exile') return splitSecondReason(ss, `cast ${name}`); }
+  if (mode === 'plot_exile' || mode === 'plot') {          // plot (702.170): as a sorcery, both the plotting and the cast
+    if (mode === 'plot_exile' && (obj.zone !== 'hand' || !obj.def.plot)) return `${name} has no plot cost you can pay from your ${obj.zone}`;
+    if (mode === 'plot' && !(obj.zone === 'exile' && obj.plotted)) return `${name} is not a plotted card`;
+    if (mode === 'plot' && obj.plotted === g.turnMark()) return `${name} became plotted this turn: cast it on a later turn`;
+    if (!sorceryTiming(g)) return `${name}: ${mode === 'plot' ? 'a plotted card is cast' : 'plotting is done'} only as a sorcery (your own main phase, empty stack)`;
+    if (quietly(g, () => g.castable(obj, mode))) return null;
+    if (mode === 'plot') { const nt = noTargetReason(g, def, obj); if (nt) return nt; return `${name} can't be cast from exile now`; }
+    return `${name} (plot) ${manaReason(g, parseCost(obj.def.plot), obj)}`;
+  }
   const zoneOk = { hand: ['hand', 'graveyard', 'exile', 'library'], back: ['hand', 'graveyard', 'exile'], command: ['command'], command_back: ['command'], flashback: ['graveyard'], exile: ['exile'], foretell: ['exile'], free: ['graveyard', 'library', 'exile', 'hand'], emerge: ['hand'], warp: ['hand'], alt: ['hand'], subst: ['hand'] }[mode] || ['hand'];
   if (!zoneOk.includes(obj.zone)) return `${name} is in your ${obj.zone}, not somewhere you can cast it from${mode !== 'hand' ? ' that way' : ''}`;
   if (mode === 'subst') {

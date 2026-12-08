@@ -18,7 +18,8 @@ const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'livin
   'aftermath', 'improvise', 'retrace', 'jump-start', 'rebound', 'myriad', 'devour', 'boast', 'hideaway', 'changeling', 'soulbond', 'desertwalk', 'start your engines!', 'max speed', 'cascade', 'mutate',
   'morph', 'megamorph', 'disguise', 'manifest', 'cloak', 'manifest dread', 'bestow', 'disturb', 'prototype', 'exalted',
   'buyback', 'replicate', 'entwine', 'fuse', 'awaken', 'splice', 'cipher', 'casualty',
-  'split second', 'battle cry', 'mentor', 'training', 'bloodthirst', 'afflict', 'enlist', 'umbra armor', 'totem armor', 'read ahead']);   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
+  'split second', 'battle cry', 'mentor', 'training', 'bloodthirst', 'afflict', 'enlist', 'umbra armor', 'totem armor', 'read ahead',
+  'plot']);   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
 // Keywords that need nothing of their own here (KM1 audit): the evasion / protection keywords are read where they apply
 // (Table#canBlock, targeting, damage), keyword actions are ops of the card data's effects (scry, amass, populate …),
 // ability words label an ability the card data carries itself, and the deck-building ones (partner …) do nothing in play.
@@ -57,7 +58,6 @@ const KEYWORDS_UNREAD = new Map([
   ['rampage', 'gets +N/+N for each creature blocking it beyond the first (702.23)'],
   ['riot', 'enters with your choice of a +1/+1 counter or haste (702.136)'],
   ['monstrosity', 'the monstrous designation (701.37): never set, so "if it isn\'t monstrous" and "as long as it is monstrous" are not read'],
-  ['plot', 'exile it from hand and cast it free on a later turn (702.170): never offered'],
   ['bargain', 'the optional sacrifice as it is cast (702.166): never offered'],
   ['compleated', 'enters with two fewer loyalty counters for each Phyrexian symbol paid with life (702.150)'],
   ['ravenous', 'enters with X +1/+1 counters, draws a card if X is 5 or more (702.156)'],
@@ -261,6 +261,24 @@ function kwCostText(def, kw) {
  * - `def.awakenDef` (702.113): cast for the awaken cost, the spell also puts N +1/+1 counters on target land you control
  *   that becomes a 0/0 Elemental creature with haste (OPS.awaken), its target chosen with the others.
  */
+/**
+ * Plot (702.170, K7): `def.plot` = the plot cost (mana only, '{2}{U}'), from the keyword's parameter, else the printed
+ * "Plot {…}" line; Game#castable 'plot_exile' / 'plot', Game#plot. The alternative-cost record the data files for it
+ * (zone_cast_from exile) is taken out. "When this card becomes plotted, …" is a trigger on the event 'plotted' (the card
+ * itself, in exile).
+ */
+function plotOptions(def) {
+  def.plot = null;
+  const own = String(def.faceText || def.text || '');
+  const p = def.keywords.get('plot'), m = /(?:^|\n)plot\s*((?:\{[^}]+\})+)/i.exec(own);
+  const raw = p && /^(?:\{[^}]+\})+$/.test(String(p).trim()) ? String(p).trim() : m ? m[1] : null;
+  if (raw && !/x/i.test(raw)) def.plot = raw.toUpperCase();
+  def.alternative = (def.alternative || []).filter(a => a.name !== 'plot');
+  for (const r of def.triggers || []) {
+    if (!/^when this card becomes plotted\b/i.test(String(r.a.text || '').trim())) continue;
+    r.a.trigger = Object.assign({}, r.a.trigger, { event: 'plotted', subject: { or_self: true }, condition: null, controller_scope: 'you' });   // (the ability object itself: coverage follows it)
+  }
+}
 function castOptions(def, entry) {
   def.opt = {};
   for (const kw of ['buyback', 'replicate', 'entwine']) {
@@ -275,6 +293,7 @@ function castOptions(def, entry) {
     if (kw === 'buyback') for (const r of def.statics) if (r.a.effects) r.a.effects = r.a.effects.filter(e => !/buyback cost was paid/i.test(String((e.condition && e.condition.text) || '')));
   }
   spliceCipherCasualty(def, entry);
+  plotOptions(def);
   def.fuseDef = null;
   if (def.keywords.has('fuse') && def.layout === 'split' && def.backDef && !entry.isBack) {
     const L = def, Rt = def.backDef, cost = parseCost('');

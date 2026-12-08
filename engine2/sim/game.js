@@ -361,6 +361,8 @@ class Game {
       if ((k === 'bloodthirst' && !d.bloodthirst) || (k === 'afflict' && !(afflictN(d) > 0))) { this.skip(name, 'keyword: ' + k); continue; }   // no number read
       if (k === 'bloodthirst' && /\bgains? bloodthirst\b/i.test(d.text || '')) { this.skip(name, 'keyword: bloodthirst (given to a spell: not modelled)'); continue; }
       if (KEYWORDS_SPELLED.has(k)) { if (!keywordSpelled(d, k)) this.skip(name, 'keyword: ' + k); continue; }   // run from the card data's own ability (cards.js)
+      // Plot with no plot cost of its own: a card that makes others plotted ("it becomes plotted"); those read are in PLOT_READ.
+      if (k === 'plot' && !d.plot) { if (!PLOT_READ.has(d.name)) this.skip(name, 'keyword: plot (makes a card plotted in a way not modelled)'); continue; }
       if (KEYWORDS_MODELLED.has(k) || KEYWORDS_MOOT.has(k)) continue;
       if (/cycling$/.test(k) && (d.handAbilities.length || d.keywords.get('cycling'))) continue;
       if (/walk$/.test(k)) continue;                                   // landwalk: Table.canBlock
@@ -602,7 +604,7 @@ class Game {
     if (obj.zone === 'battlefield' && to !== 'battlefield') { const lk = this.chars(obj); obj.lastKw = new Set(lk.keywords); obj.lastPower = lk.power; obj.lastKwMove = obj.moves; }
     // Leaving at the same time as others (a state-based check, a sweeper): they see each other leave (603.10a).
     { const T = this.table || this; if (obj.zone === 'battlefield' && to !== 'battlefield' && T.lookBack) T.lookBack.push({ obj, g: this }); }
-    if (from === 'exile') obj.onAdventure = false;
+    if (from === 'exile') { obj.onAdventure = false; obj.plotted = null; }      // a plotted card is plotted only while it stays in exile
     if (to === 'graveyard') { const k = from === 'battlefield' ? this.dmgKey() : null; obj.gyFromBf = k; if (obj.ownerCard && obj.ownerCard.card) obj.ownerCard.card.gyFromBf = k; }   // "put there from the battlefield this turn"
     if (to === 'graveyard' && obj.def.isCreature && !obj.isToken) this.gyCreatureKey = this.turnKey;
     // Something taken from another player: when it leaves the battlefield, the card goes to its owner's zone.
@@ -723,6 +725,7 @@ class Game {
         obj.def = base[key] || (base[key] = Object.assign(Object.create(base), { types: new Set(['artifact']), isCreature: false, isVehicle: true, crew: k.vehicleCrew, isLegendary: false,
           subtypes: ['Vehicle'], subLc: ['vehicle'], isPermanent: true }));
       } else obj.def = k.notLegendary && base.isLegendary ? (base._nonLegendary || (base._nonLegendary = Object.assign(Object.create(base), { isLegendary: false }))) : base;
+      if (k.addSubs) { const d0 = obj.def, key = '_plus' + k.addSubs.join('_'); obj.def = d0[key] || (d0[key] = Object.assign(Object.create(d0), { subtypes: [...new Set((d0.subtypes || []).concat(k.addSubs))], subLc: [...new Set((d0.subLc || []).concat(k.addSubs.map(x => x.toLowerCase())))] })); }   // 707.9b: part of the copy effect
       if (k.haste && !obj.def.keywords.has('haste')) { const d0 = obj.def; obj.def = d0._withHaste || (d0._withHaste = Object.assign(Object.create(d0), { keywords: new Map([...d0.keywords, ['haste', null]]) })); }
       if (k.untilEot) obj.cloneUntil = true;                     // back to itself in the cleanup step (Table / Game end of turn)
       this.note(`    ${obj.frontDef.name} enters as a copy of ${base.name}${k.untilEot ? ' until end of turn' : ''}`);
@@ -1522,6 +1525,21 @@ class Game {
    * "Cast this spell only during the declare blockers step on an opponent's turn" (Illusionist's Gambit), "only during
    * combat", "only during your turn": the parts this engine's table steps can tell. Text it can't read is not refused.
    */
+  /** Sorcery timing for this player (307.1): their own turn, a main phase, the stack empty (a goldfish: its main phases). */
+  sorceryOk() {
+    const T = this.table;
+    if (!T) return this.phase === 'main1' || this.phase === 'main2';
+    return T.active === this && (this.phase === 'main1' || this.phase === 'main2') && !T.stack.length && !this.combat;
+  }
+  /** This turn at the table (an extra turn is a new one): "a later turn" (plot, warp). */
+  turnMark() { const T = this.table; return T ? T.round + ':' + (T.active ? T.active.seat + ':' + (T.active.turnSeq || 0) : '-') : String(this.turnSeq || 0); }
+  /** Mark a card in its owner's exile as plotted (702.170c-d) and let "when this card becomes plotted" trigger. */
+  plot(obj, why) {
+    const h = obj.home || this;
+    obj.plotted = h.turnMark();
+    h.note(`    ${obj.def.name} becomes plotted${why ? ' (' + why + ')' : ''}: its owner may cast it as a sorcery on a later turn without paying its mana cost`);
+    h.emit('plotted', { obj });
+  }
   castTimingOk(text) {
     const t = String(text || '').toLowerCase(), T = this.table;
     if (!/^cast this spell only (during|before)\b/.test(t)) return true;
@@ -2362,6 +2380,21 @@ class Game {
       const plan = this.planPay(cost);
       return plan ? { cost, plan, x: 0, mode, delve: 0, convoke: [], kicks: 0, spree: null, buyback: false } : null;
     }
+    // Plot (702.170a): a special action of the card's owner from hand, as a sorcery (own turn, main phase, empty stack):
+    // pay the plot cost and exile it face up; it becomes plotted. Not a spell: no tax, no "cast" triggers.
+    if (mode === 'plot_exile') {
+      if (obj.zone !== 'hand' || !obj.def.plot || !this.sorceryOk()) return null;
+      const cost = parseCost(obj.def.plot);
+      const plan = this.planPay(cost);
+      return plan ? { cost, plan, x: 0, mode, delve: 0, convoke: [], kicks: 0, spree: null, buyback: false } : null;
+    }
+    // A plotted card (702.170d): its owner may cast it from exile without paying its mana cost, as a sorcery, on any turn
+    // after the one it became plotted (whatever the card's type: an instant too).
+    if (mode === 'plot') {
+      if (obj.zone !== 'exile' || !obj.plotted || obj.plotted === this.turnMark() || !this.you.exile.includes(obj) || obj.stolen || !this.sorceryOk()) return null;
+      const r = this.castable(obj, 'free');
+      return r ? Object.assign(r, { plotCast: true }) : null;
+    }
     const d = obj.def;
     if (d.isLand) return null;
     if (ALT_MODES.has(mode) && !d.alternative.some(a => a.name === mode)) return null;
@@ -2702,6 +2735,15 @@ class Game {
       this.note(`foretell ${obj.def.name} (exiled face down for {${info.cost.generic}})`);
       this.move(obj, 'exile'); obj.foretold = this.turnKey; this.foretellKey = this.turnKey;
       this.emit('exiled_from_hand', { obj }); this.emit('foretold', { obj });
+      this.flush();
+      return;
+    }
+    if (info.mode === 'plot_exile') {
+      this.pay(info.plan);
+      this.note(`plot ${obj.def.name} (pays ${obj.def.plot} and exiles it face up from hand)`);
+      this.move(obj, 'exile');
+      this.emit('exiled_from_hand', { obj });
+      if (obj.zone === 'exile') this.plot(obj, 'plot');
       this.flush();
       return;
     }
@@ -4183,6 +4225,8 @@ function striveCost(d) {
  * Cards whose keyword now works (K2) but another sentence was seen doing nothing or the wrong thing when every mode was
  * run (entwined): blocked with the reason until that part is modelled.
  */
+// K7: cards without a plot cost whose "it becomes plotted" is modelled (effects.js plotted()).
+const PLOT_READ = new Set([]);
 const K2_WRONG = {
   'Grab the Reins': 'mode 2: damage equal to the sacrificed creature\'s power is not dealt (its power is not carried after the sacrifice)',
   'Blinding Beam': 'mode 2: "creatures don\'t untap during target player\'s next untap step" freezes that player\'s non-creature permanents too',
@@ -4351,7 +4395,7 @@ const KERNEL_EVENTS = new Set(['activates_ability', 'attack', 'becomes_tapped', 
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
   'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
   'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
-  'saga_chapter', 'deals_damage', 'dealt_damage', 'tapped_for_mana', 'becomes_untapped']);
+  'saga_chapter', 'deals_damage', 'dealt_damage', 'tapped_for_mana', 'becomes_untapped', 'plotted']);
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();

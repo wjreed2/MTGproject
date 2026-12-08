@@ -237,7 +237,10 @@ function classifyReplacement(rec) {
     const whose = filter.controller === 'opp' || /a copy of (a|an) [a-z ]+ an opponent controls/.test(text) ? 'opp' : /a copy of any [a-z ]+ on the battlefield|a copy of (a|an) [a-z ]+ on the battlefield/.test(text) ? 'any' : 'you';
     // "…except it's a Vehicle artifact with crew 3 and it loses all other card types" (Imposter Mech).
     const veh = /except it'?s a vehicle artifact with crew (\d+) and it loses all other card types/.exec(text);
-    return { kind: 'clone', filter, whose, vehicleCrew: veh ? +veh[1] : null, notLegendary: /isn'?t legendary|not legendary/.test(text), untilEot: /become a copy of[^.]*until end of turn/.test(text), haste: /except it has haste/.test(text) };
+    // "…except it's a Shapeshifter Rogue in addition to its other types" (Visage Bandit): those creature types added.
+    const add = /except it'?s an? ((?:[A-Z][a-z]+ ?)+) in addition to its other types\.?$/.exec(String(a.text || '').trim());
+    return { kind: 'clone', filter, whose, vehicleCrew: veh ? +veh[1] : null, notLegendary: /isn'?t legendary|not legendary/.test(text), untilEot: /become a copy of[^.]*until end of turn/.test(text), haste: /except it has haste/.test(text),
+      addSubs: add ? add[1].trim().split(/\s+/) : null };
   }
   // Fog Bank: "Prevent all combat damage that would be dealt to and dealt by this creature" — read in combat (table.js preventsCombat).
   if (/^prevent all combat damage that would be dealt (to and dealt by|by) (this creature|~)\.?$/.test(lc(a.text).trim())) return { kind: 'combat_prevent' };

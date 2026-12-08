@@ -452,7 +452,7 @@ function makeDriver(c, port, hs) {
       // the cost without them: castable leaves them to the person). The parts that are not mana are paid as it is cast
       // (Game#cast asks which permanents / cards).
       let optB = false, optE = false, optR = 0;
-      if (a.mode !== 'free' && def.opt) {
+      if (a.mode !== 'free' && a.mode !== 'plot' && def.opt) {
         const partsText = sp => sp.parts.map(p => p.kind === 'life' ? `pay ${p.n} life` : p.kind === 'energy' ? `pay ${p.n} energy` : p.kind === 'sacrifice' ? `sacrifice ${p.n}` : p.kind === 'discard' ? `discard ${p.n}${p.random ? ' at random' : ''}` : `tap ${p.n}`).join(', ');
         const withOpt = (sp, k) => { const c = cloneCost(cost); for (let i = 0; i < k; i++) { c.generic += sp.mana.generic; c.pips.push(...sp.mana.pips); } return L.payPlan(g, c, obj) && g.optPartsOk(sp, obj, k) ? c : null; };
         const total = (c, sp, k) => `${L.costText(c)}${sp.parts.length ? ' and ' + partsText(sp) + (k > 1 ? ' ×' + k : '') : ''}`;
@@ -504,7 +504,7 @@ function makeDriver(c, port, hs) {
       }
       // Spree: which modes, each adding its cost (the AI's picks are the default); at least one.
       let spree = base.spree || null;
-      if (spree && a.mode !== 'free') {
+      if (spree && a.mode !== 'free' && a.mode !== 'plot') {
         const m = def.abilities.flatMap(ab => ab.effects || []).find(e => e.op === 'modal' && e.modes && e.modes.options);
         const cs = m ? g.spreeCosts(def, m) : [];
         if (m && cs.every(Boolean)) {
@@ -522,7 +522,7 @@ function makeDriver(c, port, hs) {
       // Strive: how many targets beyond the first (each costs more); the AI's count is the default.
       let strive = 0;
       { const sv = g.striveCost(def);
-        if (sv && a.mode !== 'free') {
+        if (sv && a.mode !== 'free' && a.mode !== 'plot') {
           for (let i = 0; i < (base.strive || 0); i++) { cost.generic -= sv.generic; for (const p of sv.pips) { const j = cost.pips.indexOf(p); if (j >= 0) cost.pips.splice(j, 1); } }
           const room = Math.max(0, g.striveCands(obj).length - 1);
           let m = 0; const trial = cloneCost(cost);
@@ -541,11 +541,11 @@ function makeDriver(c, port, hs) {
       if (a.exileAfter) info.exileAfter = true;
       // A counterspell is aimed at a spell on the stack as it is cast.
       let aim = null;
-      if (a.mode !== 'facedown' && a.mode !== 'foretell_exile' && L.countersSpell(def)) {
+      if (a.mode !== 'facedown' && a.mode !== 'foretell_exile' && a.mode !== 'plot_exile' && L.countersSpell(def)) {
         const spells = D.T.stack.filter(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack');
         if (!spells.length) { D.refuse(`${def.name}: there is no spell on the stack to counter`, ev); return null; }
         aim = D.chooseStack(spells, ev.targets, `${def.name}: counter which spell?`);
-      } else if (a.mode !== 'facedown' && a.mode !== 'foretell_exile' && L.countersAbility(def)) {
+      } else if (a.mode !== 'facedown' && a.mode !== 'foretell_exile' && a.mode !== 'plot_exile' && L.countersAbility(def)) {
         const abil = L.stackAbilities(D.T, obj).map(it => ({ obj: it.src, g: it.g, it }));
         if (!abil.length) { D.refuse(`${def.name}: there is no ability on the stack to counter`, ev); return null; }
         const pick = D.chooseStack(abil, ev.targets, `${def.name}: counter which ability?`);

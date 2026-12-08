@@ -2395,6 +2395,29 @@ for (const c of require('./fixtures/playtest-cards-ev1.json').cards) if (!ALL.ha
     { asked: asked && { min: asked.min, max: asked.max }, untapped: me.bf.filter(o => o.def.name === 'Island' && !o.tapped).length });
 }
 
+// (K7 cards: the AI side of each is in scripts/sim-playtest-k7-test.js)
+for (const c of require('./fixtures/playtest-cards-k7.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // Plot (702.170): the person plots Visage Bandit in their first main phase ({2}{U}, exiled face up), can't cast it that
+  // turn, and casts it free on their next turn as a copy of their Hill Giant (asked which creature to copy).
+  let TT = null; const asks = [], seen = {};
+  const { A } = scenario(deckOf(['Visage Bandit', 'Hill Giant'], 'Island'), deckOf([], 'Forest'),
+    { 0: { battlefield: ['Island', 'Island', 'Island', 'Hill Giant'], hand: ['Visage Bandit'] }, 1: { battlefield: ['Forest'] }, after(T) { TT = T; } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn') return null;
+        const vb = ctx.legal.filter(a => a.card.name === 'Visage Bandit');
+        if (ctx.round === 1 && ctx.phase === 'main1' && !A.p) { A.p = 1; seen.r1 = vb.map(a => [a.mode, a.label, a.cost, a.speed]); return { type: 'cast', card: { name: 'Visage Bandit' }, mode: 'plot_exile' }; }
+        if (ctx.round === 1 && ctx.phase === 'main2' && !A.q) { A.q = 1; seen.r1b = vb.map(a => a.mode); return { type: 'cast', card: { name: 'Visage Bandit' }, mode: 'plot' }; }
+        if (ctx.round === 2 && ctx.phase === 'main1' && !A.c) { A.c = 1; seen.r2 = vb.map(a => [a.mode, a.cost]); return { type: 'cast', card: { name: 'Visage Bandit' }, mode: 'plot' }; }
+        return null; },
+      ask(p) { asks.push(p); if (p.kind === 'choose') { const o = p.options.find(x => x.name === 'Hill Giant'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 3 });
+  check('Visage Bandit in hand with three lands ({3}{U} out of reach): offered only as "Plot" for {2}{U}, at sorcery speed', (seen.r1 || []).length === 1 && seen.r1[0][0] === 'plot_exile' && /^Plot Visage Bandit/.test(seen.r1[0][1]) && seen.r1[0][2] === '{2}{U}' && seen.r1[0][3] === 'sorcery', seen.r1);
+  check('…plotted: not offered again that turn, and the cast attempt is refused with the reason', !(seen.r1b || []).length && refusals(A).some(r => /became plotted this turn: cast it on a later turn/.test(r)), [seen.r1b, refusals(A)]);
+  check('…next turn: offered from exile for no mana; cast, the person picks Hill Giant to copy; it is a Shapeshifter Rogue Giant', (seen.r2 || []).some(x => x[0] === 'plot' && (x[1] === '' || x[1] === '{0}')) && asks.some(p => p.kind === 'choose' && p.options.some(o => o.name === 'Hill Giant'))
+    && TT.games[0].bf.filter(o => o.def.name === 'Hill Giant').length === 2 && TT.games[0].bf.some(o => o.frontDef && o.frontDef.name === 'Visage Bandit' && o.def.subLc.includes('rogue')), [seen.r2, TT.games[0].bf.map(o => o.def.name), asks.map(p => p.kind + ':' + p.what)]);
+  check('…the table said it was plotted', A.ops.some(op => /Visage Bandit becomes plotted/.test(op.text || '') || /plot Visage Bandit/.test(op.text || '')), A.ops.filter(op => /Visage/.test(op.text || '')).map(op => op.text));
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

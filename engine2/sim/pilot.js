@@ -923,6 +923,20 @@ function makePilot(options) {
       if (i >= 0) out.splice(i, 1);
       out.push({ obj: o, info, pr });
     }
+    // Plot (K7). A plotted card from exile: free, so before the same card would be paid for (priority + 1). Plotting from
+    // hand: in the second main phase only, a card worth casting that cannot be cast now, with mana nothing better wants
+    // (the lowest priority, 2: everything castable goes first) — or one whose "when this card becomes plotted" trigger
+    // has something to do (its own priority less one).
+    for (const o of g.you.exile) if (o.plotted) { const pr = priority(g, o), info = pr > 0 && g.castable(o, 'plot'); if (info) out.push({ obj: o, info, pr: pr + 1 }); }
+    if (g.phase === 'main2' && ex('plot')) for (const o of g.you.hand) {
+      if (!o.def.plot || o.def.isLand) continue;
+      const pr = priority(g, o); if (pr <= 0) continue;
+      const trig = (o.def.triggers || []).some(r => r.a.trigger && r.a.trigger.event === 'plotted');
+      if (!trig && g.castable(o, 'hand')) continue;
+      const info = g.castable(o, 'plot_exile'); if (!info) continue;
+      if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) continue;
+      out.push({ obj: o, info, pr: trig ? Math.max(2, pr - 1) : 2 });
+    }
     for (const o of g.you.exile) if (o.foretold && o.foretold !== g.turnKey) { const pr = priority(g, o), info = pr > 0 && g.castable(o, 'foretell'); if (info) out.push({ obj: o, info, pr }); }
     // Aftermath: the second half, from the graveyard only, then exiled.
     for (const o of g.you.graveyard) {
