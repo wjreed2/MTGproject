@@ -484,6 +484,7 @@ function legalActions(g, opts) {
   const o = opts || {}, T = g.table, out = [];
   if (!T || g.eliminated || g.over) return out;
   const sorcery = !o.instantOnly && sorceryTiming(g);
+  const split = T.splitSecond();          // 702.61a: only mana abilities and special actions (foretell, turning face up)
   const card = (x, zone) => ({ key: keyOf(x), name: x.def.name, zone: zone || x.zone });
   // Lands.
   if (sorcery) for (const l of landCandidates(g)) {
@@ -494,6 +495,7 @@ function legalActions(g, opts) {
   for (const c of castCandidates(g)) {
     // Face down it is a 2/2 creature spell (sorcery speed); foretelling is a special action any time you have priority on your turn.
     const special = c.mode === 'foretell_exile', fd = c.mode === 'facedown';
+    if (split && !special) continue;
     const inst = special ? T.active === g : fd ? false : instantSpell(g, c.def);
     if (!inst && !sorcery) continue;
     const info = quietly(g, () => { try { return castInfo(g, c.obj, c.mode); } catch (_) { return null; } });
@@ -515,7 +517,7 @@ function legalActions(g, opts) {
     out.push({ id: 'act:' + keyOf(f.obj) + '#faceup', type: 'activate', card: { key: keyOf(f.obj), name: real.name, zone: 'battlefield' }, ability: 'faceup', label: `Turn ${faceName(real)} face up (${f.kind})`, cost: costText(f.cost), speed: 'instant', faceUp: true, _: { kind: 'faceup', obj: f.obj, opt: f } });
   }
   // Activated abilities of permanents.
-  for (const obj of g.bf.slice()) {
+  for (const obj of split ? [] : g.bf.slice()) {
     for (const rec of abilityRecs(g, obj)) {
       const text = String(rec.a.text || '');
       const slow = SORCERY_ABILITY.test(text) || !!rec.levelUp;
@@ -545,7 +547,7 @@ function legalActions(g, opts) {
   // Rooms: unlock a door (sorcery speed).
   if (sorcery) for (const u of quietly(g, () => g.unlockOptions())) out.push({ id: 'act:' + keyOf(u.obj) + '#unlock', type: 'activate', card: card(u.obj), ability: 'unlock', label: `Unlock ${u.locked.name}`, cost: costText(u.locked.cost), speed: 'sorcery', _: { kind: 'unlock', u } });
   // Abilities from the hand (cycling, channel) and the graveyard.
-  for (const obj of g.you.hand) {
+  for (const obj of split ? [] : g.you.hand) {
     for (const rec of obj.def.handAbilities) {
       const info = quietly(g, () => g.handActivatable(obj, rec));
       if (info) out.push({ id: 'act:' + keyOf(obj) + '#h' + (rec.idx != null ? rec.idx : 0), type: 'activate', card: card(obj), ability: 'h' + (rec.idx != null ? rec.idx : 0), label: `${obj.def.name} (from hand): ${String(rec.a.text || '').slice(0, 70)}`, cost: costText(info.cost), speed: 'instant', _: { kind: 'hand', obj, rec, info } });
@@ -556,7 +558,7 @@ function legalActions(g, opts) {
       if (plan) out.push({ id: 'act:' + keyOf(obj) + '#cycle', type: 'activate', card: card(obj), ability: 'cycling', label: `Cycle ${obj.def.name}`, cost: costText(cost), speed: 'instant', _: { kind: 'cycle', obj, cost, plan } });
     }
   }
-  for (const obj of g.you.graveyard) {
+  for (const obj of split ? [] : g.you.graveyard) {
     for (const rec of obj.def.gyAbilities) {
       const slow = SORCERY_ABILITY.test(String(rec.a.text || ''));
       if (slow && !sorcery) continue;
@@ -564,7 +566,7 @@ function legalActions(g, opts) {
       if (info) out.push({ id: 'act:' + keyOf(obj) + '#g' + (rec.idx != null ? rec.idx : 0), type: 'activate', card: card(obj), ability: 'g' + (rec.idx != null ? rec.idx : 0), label: `${obj.def.name} (from graveyard): ${String(rec.a.text || '').slice(0, 70)}`, cost: costText(info.cost), speed: slow ? 'sorcery' : 'instant', _: { kind: 'graveyard', obj, rec, info } });
     }
   }
-  if (sorcery) for (const k of quietly(g, () => g.graveyardKeywordOptions())) out.push({ id: 'act:' + keyOf(k.obj) + '#' + k.kind, type: 'activate', card: card(k.obj), ability: k.kind, label: `${k.kind[0].toUpperCase() + k.kind.slice(1)} ${k.obj.def.name}`, cost: costText(k.cost), speed: 'sorcery', _: { kind: 'gykw', opt: k } });
+  if (sorcery && !split) for (const k of quietly(g, () => g.graveyardKeywordOptions())) out.push({ id: 'act:' + keyOf(k.obj) + '#' + k.kind, type: 'activate', card: card(k.obj), ability: k.kind, label: `${k.kind[0].toUpperCase() + k.kind.slice(1)} ${k.obj.def.name}`, cost: costText(k.cost), speed: 'sorcery', _: { kind: 'gykw', opt: k } });
   return out;
 }
 
@@ -615,10 +617,15 @@ function manaReason(g, cost, spendOn) {
 }
 
 /** The reason casting `obj` (in `mode`) is refused right now, or null when it is allowed. */
+/** The plain reason nothing can be cast or activated while a split second spell is on the stack (702.61a). */
+function splitSecondReason(item, what) {
+  return `You can't ${what} now: ${item.obj.def.name} has split second, so while it is on the stack no one can cast spells or activate abilities (mana abilities aside)`;
+}
 function whyNotCast(g, obj, mode) {
   const T = g.table, def = (mode === 'back' || mode === 'command_back') && obj.def.backDef ? obj.def.backDef : obj.def;
   const name = def.name;
   if (def.isLand) return `${name} is a land: play it instead`;
+  { const ss = T.splitSecond(); if (ss && mode !== 'foretell_exile') return splitSecondReason(ss, `cast ${name}`); }
   const zoneOk = { hand: ['hand', 'graveyard', 'exile', 'library'], back: ['hand', 'graveyard', 'exile'], command: ['command'], command_back: ['command'], flashback: ['graveyard'], exile: ['exile'], foretell: ['exile'], free: ['graveyard', 'library', 'exile', 'hand'], emerge: ['hand'], warp: ['hand'], alt: ['hand'], subst: ['hand'] }[mode] || ['hand'];
   if (!zoneOk.includes(obj.zone)) return `${name} is in your ${obj.zone}, not somewhere you can cast it from${mode !== 'hand' ? ' that way' : ''}`;
   if (mode === 'subst') {
@@ -694,6 +701,7 @@ function whyNotCast(g, obj, mode) {
 }
 function whyNotAbility(g, obj, rec) {
   const a = rec.a, c = a.cost || {}, name = obj.def.name;
+  { const ss = g.table && g.table.splitSecond(); if (ss) return splitSecondReason(ss, `activate ${name}'s ability`); }
   if (obj.zone !== 'battlefield') return `${name} is not on the battlefield`;
   if (SORCERY_ABILITY.test(String(a.text || '')) && !sorceryTiming(g)) return `${name}'s ability is sorcery-speed: only in your own main phase with an empty stack`;
   if (c.untap_symbol || (c.other && !MODELLED_OTHER.test(String(c.other).trim()))) return `Engine can't play ${name}'s ability (its cost "${c.other || '{Q}'}" is not modelled) — do it by hand`;

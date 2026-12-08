@@ -301,8 +301,21 @@ class Table {
     return out;
   }
   locked(g, kind) { const ls = this.locksOn(g); if (!ls.length) return null; const f = ls.filter(x => x.l.kind === kind); return f.length ? f : null; }
-  /** Is seat `g` barred from casting this right now? (Grand Abolisher, Teferi, Void Winnower.) */
+  /**
+   * Split second (702.61a): the topmost spell on the stack with split second (a copy of one has it too, 707.10), or null.
+   * While there is one, no player casts spells or activates abilities that aren't mana abilities (Table#cantCast,
+   * Game#activatable …); triggered abilities still trigger and resolve, special actions are still taken (702.61b).
+   */
+  splitSecond() {
+    for (let i = this.stack.length - 1; i >= 0; i--) {
+      const it = this.stack[i];
+      if (it.kind === 'spell' && it.obj && it.obj.def && it.obj.def.keywords && it.obj.def.keywords.has('split second')) return it;
+    }
+    return null;
+  }
+  /** Is seat `g` barred from casting this right now? (Grand Abolisher, Teferi, Void Winnower, a split second spell.) */
   cantCast(g, obj) {
+    if (this.splitSecond()) return true;
     const ls = this.locksOn(g);
     for (const { l, s } of ls) {
       if (l.kind === 'silence' && this.active === s && s !== g) return true;

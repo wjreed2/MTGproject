@@ -11,7 +11,7 @@
 // human pilot plugs into.
 
 const { parseCost, cloneCost, parseProduced, planPayment, spentNeeds, costsFor } = require('./mana');
-const { tokenDef, copyFace, cloneIR, KEYWORDS_MODELLED, KEYWORDS_MOOT } = require('./cards');
+const { tokenDef, copyFace, cloneIR, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_SPELLED, keywordSpelled, isManaAbility } = require('./cards');
 const F = require('./filter');
 const effects = require('./effects');
 const COV = require('./coverage');
@@ -357,6 +357,7 @@ class Game {
     if (d.noIR) { if (!(d.isLand && d.supertypes.has('basic'))) this.skip(name, 'no card semantics — played as a blank card'); return; }
     for (const k of d.keywords.keys()) {
       if (k === 'modular' && !d.modular) { this.skip(name, 'keyword: modular (' + (d.keywords.get(k) || 'no number') + ')'); continue; }   // Modular—Sunburst
+      if (KEYWORDS_SPELLED.has(k)) { if (!keywordSpelled(d, k)) this.skip(name, 'keyword: ' + k); continue; }   // run from the card data's own ability (cards.js)
       if (KEYWORDS_MODELLED.has(k) || KEYWORDS_MOOT.has(k)) continue;
       if (/cycling$/.test(k) && (d.handAbilities.length || d.keywords.get('cycling'))) continue;
       if (/walk$/.test(k)) continue;                                   // landwalk: Table.canBlock
@@ -2879,6 +2880,7 @@ class Game {
   /** Can this ability be activated now? Returns { plan, x } or null. */
   activatable(obj, rec) {
     const a = rec.a; let c = a.cost || {};
+    if (this.table && this.table.splitSecond() && !isManaAbility(a)) return null;                   // 702.61a
     if (obj.zone !== 'battlefield' || (!rec.granted && !this.active(obj, rec))) return null;
     // "Remove target attacking creature you control from combat" (Reconnaissance): no legal target outside combat.
     { const tm = /\btarget attacking creature( you control)?\b/i.exec(a.text || '');
@@ -3284,7 +3286,7 @@ class Game {
   /** Loyalty abilities this planeswalker could use now (one per turn, at sorcery speed). */
   loyaltyOptions(obj) {
     const d = obj.def;
-    if (!d.loyaltyAbilities.length || obj.zone !== 'battlefield') return [];
+    if (!d.loyaltyAbilities.length || obj.zone !== 'battlefield' || (this.table && this.table.splitSecond())) return [];
     obj.used = obj.used || {};
     if (obj.used.pw === this.turnKey && !(obj.used.pw2 !== this.turnKey && this.bf.some(o => oathOfTeferi(o.def)))) return [];
     const have = (obj.counters || {}).loyalty || 0;
@@ -3342,7 +3344,7 @@ class Game {
     return n;
   }
   handActivatable(obj, rec) {
-    if (obj.zone !== 'hand') return null;
+    if (obj.zone !== 'hand' || (this.table && this.table.splitSecond())) return null;         // split second (702.61a)
     const cost = parseCost((rec.a.cost || {}).mana);
     if (cost.x) return null;
     // Channel: "This ability costs {1} less to activate for each legendary creature you control" (Sokenzan, Eiganjo…).
@@ -3359,7 +3361,7 @@ class Game {
   }
   /** "Exile this card from your graveyard: …". */
   graveyardActivatable(obj, rec) {
-    if (obj.zone !== 'graveyard') return null;
+    if (obj.zone !== 'graveyard' || (this.table && this.table.splitSecond())) return null;    // split second (702.61a)
     const cost = parseCost((rec.a.cost || {}).mana);
     if (cost.x) return null;
     const plan = this.planPay(cost);
@@ -3423,7 +3425,7 @@ class Game {
   // ── ninjutsu, crew, transform ─────────────────────────────────────────────
   /** Ninjas that could swap in for an unblocked attacker right now. */
   ninjutsuOptions() {
-    if (!this.combat || !this.combat.attackers.length) return [];
+    if (!this.combat || !this.combat.attackers.length || (this.table && this.table.splitSecond())) return [];
     const cands = this.you.hand.filter(o => o.def.ninjutsu);
     if (this.commander && this.commander.zone === 'command' && this.commander.def.ninjutsu && this.commander.def.ninjutsu.commander) cands.push(this.commander);
     // Ninja Teen at level 3: creature cards in your graveyard have sneak, castable from there.
@@ -3461,6 +3463,7 @@ class Game {
   /** Crew a Vehicle: tap creatures with enough total power; it is a creature until end of turn. */
   crew(vehicle, crewers) {
     const need = vehicle.def.crew;
+    if (this.table && this.table.splitSecond()) return false;                                // crew is an activated ability (702.61a)
     if (!need || vehicle.zone !== 'battlefield' || vehicle.crewedKey === this.turnKey) return false;
     if (crewers.some(o => o.tapped || !this.isCreature(o)) || crewers.reduce((s, o) => s + Math.max(0, this.chars(o).power), 0) < need) return false;
     for (const o of crewers) o.tapped = true;
@@ -3762,6 +3765,17 @@ class Game {
       this.note(`attack with ${summarise(attackers.map(o => o.def.name))}`);
       this.attackedThisTurn = true;
       this.attackersTurn = (this.attackersKey === this.turnKey ? this.attackersTurn : 0) + attackers.length; this.attackersKey = this.turnKey;
+      // Battle cry (702.91), mentor (702.134), training (702.149): "whenever this creature attacks" — each declared attacker,
+      // once per instance. Queued before the cards' own attack triggers, so they resolve after them (Hero of Bladehold's
+      // tokens, put onto the battlefield attacking, get battle cry's +1/+0).
+      for (const o of this.combat.declared) {
+        if (o.zone !== 'battlefield') continue;
+        for (let i = this.kwInstances(o, 'battle cry'); i > 0; i--) this.queue.push({ src: o, rec: BATTLE_CRY_REC, evt: { obj: o, controller: 'you', event: 'attack' } });
+        for (let i = this.kwInstances(o, 'mentor'); i > 0; i--) this.queue.push({ src: o, rec: MENTOR_REC, evt: { obj: o, controller: 'you', event: 'attack' } });
+        // training: "whenever this creature and at least one other creature with power greater than this creature's power attack"
+        if (this.combat.declared.some(x => x !== o && x.zone === 'battlefield' && this.chars(x).power > this.chars(o).power))
+          for (let i = this.kwInstances(o, 'training'); i > 0; i--) this.queue.push({ src: o, rec: TRAINING_REC, evt: { obj: o, controller: 'you', event: 'attack' } });
+      }
       for (const o of attackers) this.emit('attack', { obj: o, opp: (this.attackPlan && this.attackPlan.get(o)) || undefined });
       // Exalted (702.83a/b): "Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn",
       // once for each instance of exalted among the permanents you control.
@@ -4056,6 +4070,20 @@ const COPY_TRIG = /\bcast or copy\b|\bor (?:a )?cop(?:y|ies) (?:thereof|of (?:it
 // Exalted's trigger (Game#combatPhase queues it with the lone attacker as the event's object).
 const EXALTED_REC = { a: { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you' }, effects: [], text: 'Exalted' }, idx: 'exalted', keyword: true,
   run: (g, ctx) => { const o = ctx.evt && ctx.evt.obj; if (!o || o.zone !== 'battlefield' || (o.home || g) !== g) return; g.addMod(o, { p: 1, t: 1, until: 'eot' }); g.note(`    ${o.def.name} gets +1/+1 (exalted)`); } };
+// Battle cry (702.91a): "Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn."
+const BATTLE_CRY_REC = { a: { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you' }, effects: [], text: 'Battle cry' }, idx: 'battle cry', keyword: true,
+  run: (g, ctx) => {
+    const s = ctx.src, got = [];
+    for (const o of (g.combat ? g.combat.attackers : [])) if (o !== s && o.zone === 'battlefield' && o.attacking && g.isCreature(o)) { g.addMod(o, { p: 1, t: 0, until: 'eot' }); got.push(o.def.name); }
+    if (got.length) g.note(`    battle cry: ${got.join(', ')} get${got.length === 1 ? 's' : ''} +1/+0`);
+  } };
+// Mentor (702.134a): "Whenever this creature attacks, put a +1/+1 counter on target attacking creature with lesser power."
+// The target is chosen as it goes on the stack (effects.js OPS.mentor); with none it is not put on the stack (603.3d).
+const MENTOR_REC = { a: { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you' }, effects: [{ op: 'mentor', text: 'put a +1/+1 counter on target attacking creature with lesser power' }], text: 'Mentor' },
+  idx: 'mentor', keyword: true, check: (g, ctx) => require('./effects').mentorTargets(g, ctx.src).length > 0 };
+// Training (702.149a): "… put a +1/+1 counter on this creature."
+const TRAINING_REC = { a: { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you' }, effects: [], text: 'Training' }, idx: 'training', keyword: true,
+  run: (g, ctx) => { const s = ctx.src; if (s.zone !== 'battlefield') return; g.addCounter(s, '+1/+1', 1); g.note(`    training: a +1/+1 counter on ${s.def.name}`); } };
 /** A trigger "condition" that only restates the trigger event itself (Vampiric Dragon: "a creature dealt damage by this creature
  * this turn dies", already the event and its subject): nothing more to check. An "if …" clause is a real condition. */
 function restatedCond(rec) {

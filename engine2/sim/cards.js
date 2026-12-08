@@ -17,30 +17,74 @@ const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'livin
   'evolve', 'eternalize', 'embalm', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
   'aftermath', 'improvise', 'retrace', 'jump-start', 'rebound', 'myriad', 'devour', 'boast', 'hideaway', 'changeling', 'soulbond', 'desertwalk', 'start your engines!', 'max speed', 'cascade', 'mutate',
   'morph', 'megamorph', 'disguise', 'manifest', 'cloak', 'manifest dread', 'bestow', 'disturb', 'prototype', 'exalted',
-  'buyback', 'replicate', 'entwine', 'fuse', 'awaken', 'splice', 'cipher', 'casualty']);
-const KEYWORDS_MOOT = new Set(['trample', 'menace', 'reach', 'first strike', 'deathtouch', 'hexproof', 'shroud', 'ward',
-  'protection', 'fear', 'intimidate', 'skulk', 'shadow', 'horsemanship', 'unblockable', 'goad',
-  'islandwalk', 'mountainwalk', 'swampwalk', 'forestwalk', 'plainswalk', 'landwalk', 'regenerate', 'enchant',
-  'scry', 'surveil', 'treasure', 'food', 'clue', 'mill', 'fight', 'kicker', 'multikicker', 'overload', 'foretell',
-  'banding', 'bushido', 'rampage', 'provoke', 'partner', "doctor's companion", 'prowl', 'behold', 'blight', 'eminence', 'changeling', 'devoid', 'manifest', 'investigate',
-  'explore', 'proliferate', 'transform', 'daybound', 'nightbound', 'landfall', 'magecraft', 'raid', 'morbid',
-  'threshold', 'delirium', 'metalcraft', 'constellation', 'heroic', 'battalion', 'pack tactics', 'exert', 'mentor',
-  'max speed', 'start your engines!', 'choose a background', 'friends forever', 'lieutenant', 'revolt', 'ferocious',
-  'formidable', 'hellbent', 'spell mastery', 'converge', 'domain', 'coven', 'alliance', 'enrage', 'battle cry',
-  'afflict', 'training', 'riot', 'adapt', 'amass', 'populate', 'conjure', 'venture into the dungeon',
-  'monstrosity', 'support', 'bolster', 'fabricate', 'connive', 'incubate', 'discover', 'learn', 'seek', 'role token',
-  'descend', 'celebration', 'bargain', 'will of the council', 'council\'s dilemma', 'parley', 'tempting offer',
-  'join forces', 'undergrowth', 'addendum', 'adamant', 'kinship', 'chroma', 'grandeur', 'sweep', 'radiance',
-  'bloodthirst', 'fateful hour', 'inspired', 'strive', 'imprint', 'channel', 'secret council', 'survival', 'valiant',
-  'offspring', 'gift', 'forage', 'expend', 'eerie', 'flurry', 'renew', 'endure', 'mobilize', 'harmonize', 'void',
-  'station', 'warp', 'emerge', 'the ring tempts you', 'time travel', 'suspect', 'collect evidence', 'cloak', 'plot', 'saddle',
-  'spree', 'outlast', 'bloodrush', 'reinforce', 'totem armor', 'umbra armor', 
-  'job select', 'reconfigure', 'compleated', 'ravenous', 'squad', 'enlist', 'read ahead', 'backup', 'craft',
-  'disguise', 'freerunning', 'impending', 'tiered', 'exhaust', 'harmonize',
-  // nothing of the opponents' to hit, or an ability word / label whose ability is modelled (or logged) on its own
-  'partner with', 'corrupted', 'double', 'triple', 'heal', 'vivid', 'hire a mercenary', 'sell contraband',
-  'buy information', 'hive mind', 'locus of slaanesh', 'jump', 'storied', 'treasure hunter', 'power-up', 'brand-new sky',
-  'solved', 'will of the planeswalkers', 'split second']);
+  'buyback', 'replicate', 'entwine', 'fuse', 'awaken', 'splice', 'cipher', 'casualty',
+  'split second', 'battle cry', 'mentor', 'training']);   // KM1: Table#splitSecond; Game#combatPhase
+// Keywords that need nothing of their own here (KM1 audit): the evasion / protection keywords are read where they apply
+// (Table#canBlock, targeting, damage), keyword actions are ops of the card data's effects (scry, amass, populate …),
+// ability words label an ability the card data carries itself, and the deck-building ones (partner …) do nothing in play.
+const KEYWORDS_MOOT = new Set([
+  // read where they apply (combat, targeting, damage, casting)
+  'trample', 'menace', 'reach', 'first strike', 'deathtouch', 'hexproof', 'shroud', 'ward', 'protection', 'fear', 'intimidate',
+  'skulk', 'shadow', 'horsemanship', 'unblockable', 'islandwalk', 'mountainwalk', 'swampwalk', 'forestwalk', 'plainswalk',
+  'landwalk', 'enchant', 'kicker', 'multikicker', 'overload', 'foretell', 'prowl', 'exert', 'daybound', 'nightbound',
+  'transform', 'changeling', 'devoid', 'manifest', 'cloak', 'disguise', 'max speed', 'start your engines!', 'gift', 'spree',
+  'warp', 'emerge', 'reconfigure', 'exhaust', 'saddle', 'tiered', 'strive',
+  // block requirement: Game#audit records it (provoke)
+  'provoke',
+  // keyword actions: an op of the card's own effects
+  'goad', 'regenerate', 'scry', 'surveil', 'treasure', 'food', 'clue', 'mill', 'fight', 'investigate', 'explore', 'proliferate',
+  'adapt', 'amass', 'populate', 'conjure', 'venture into the dungeon', 'support', 'bolster', 'connive', 'incubate', 'discover',
+  'learn', 'seek', 'role token', 'the ring tempts you', 'time travel', 'suspect', 'collect evidence', 'forage', 'endure',
+  'behold', 'blight', 'double', 'triple', 'heal',
+  // ability words: the ability is in the card data on its own
+  'landfall', 'magecraft', 'raid', 'morbid', 'threshold', 'delirium', 'metalcraft', 'constellation', 'heroic', 'battalion',
+  'pack tactics', 'lieutenant', 'revolt', 'ferocious', 'formidable', 'hellbent', 'spell mastery', 'converge', 'domain', 'coven',
+  'alliance', 'enrage', 'descend', 'celebration', 'will of the council', "council's dilemma", 'parley', 'tempting offer',
+  'join forces', 'undergrowth', 'addendum', 'adamant', 'kinship', 'chroma', 'grandeur', 'sweep', 'radiance', 'fateful hour',
+  'inspired', 'imprint', 'channel', 'secret council', 'survival', 'valiant', 'expend', 'eerie', 'flurry', 'renew', 'void',
+  'eminence', 'corrupted', 'vivid', 'hire a mercenary', 'sell contraband', 'buy information', 'hive mind', 'locus of slaanesh',
+  'jump', 'storied', 'treasure hunter', 'power-up', 'brand-new sky', 'solved', 'will of the planeswalkers',
+  // deck building: nothing in play
+  'partner', "doctor's companion", 'choose a background', 'friends forever',
+]);
+
+// Keywords that change the game and that the kernel does not implement (KM1 audit, night 2): in neither list above, so
+// Game#audit records "keyword: <name>" and the card does not pass the deck check while it would play wrong. The reason
+// beside each is what is missing.
+const KEYWORDS_UNREAD = new Map([
+  ['banding', 'bands when attacking, and the controller of a creature in a band assigns combat damage (702.22)'],
+  ['bushido', 'gets +N/+N when it blocks or becomes blocked (702.45)'],
+  ['rampage', 'gets +N/+N for each creature blocking it beyond the first (702.23)'],
+  ['riot', 'enters with your choice of a +1/+1 counter or haste (702.136)'],
+  ['monstrosity', 'the monstrous designation (701.37): never set, so "if it isn\'t monstrous" and "as long as it is monstrous" are not read'],
+  ['plot', 'exile it from hand and cast it free on a later turn (702.170): never offered'],
+  ['bargain', 'the optional sacrifice as it is cast (702.166): never offered'],
+  ['compleated', 'enters with two fewer loyalty counters for each Phyrexian symbol paid with life (702.150)'],
+  ['ravenous', 'enters with X +1/+1 counters, draws a card if X is 5 or more (702.156)'],
+  ['freerunning', 'the freerunning alternative cost (702.173): never offered'],
+  ['impending', 'the impending alternative cost (702.176): never offered'],
+  ['harmonize', 'cast from the graveyard for its harmonize cost (702.180): never offered'],
+  ['bloodthirst', 'enters with N +1/+1 counters if an opponent was dealt damage this turn (702.54)'],
+  ['afflict', 'whenever it becomes blocked, the defending player loses N life (702.130)'],
+  ['enlist', 'as it attacks, tap a non-attacking creature to add its power (702.154)'],
+  ['umbra armor', 'if the enchanted creature would be destroyed, remove all damage from it and destroy this Aura instead (702.89)'],
+  ['totem armor', 'if the enchanted creature would be destroyed, remove all damage from it and destroy this Aura instead (702.89)'],
+  ['read ahead', 'choose a chapter as it enters; lower chapters don\'t trigger (702.155)'],
+]);
+// Keyword abilities the kernel runs only from the card data's own spelled-out ability (an ability of this kind whose
+// text starts with the keyword, "Fabricate 2 (When this creature enters, …)"). A card whose data only names the keyword
+// is recorded "keyword: <name>" by Game#audit.
+const KEYWORDS_SPELLED = new Map([
+  ['fabricate', 'triggered'], ['backup', 'triggered'], ['job select', 'triggered'], ['squad', 'triggered'], ['offspring', 'triggered'],
+  ['mobilize', 'triggered'], ['partner with', 'triggered'], ['outlast', 'activated'], ['craft', 'activated'], ['bloodrush', 'activated'],
+  ['reinforce', 'activated'], ['station', 'activated'],
+]);
+/** Does the card data spell keyword `k` out as an ability of its own (KEYWORDS_SPELLED)? */
+function keywordSpelled(def, k) {
+  const kind = KEYWORDS_SPELLED.get(k), re = new RegExp('^\\s*' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
+  const faces = [def].concat(def.backDef || [], def.frontDef || []);
+  return faces.some(d => (d.abilities || []).some(a => a && a.kind === kind && re.test(String(a.text || ''))));
+}
 
 const lc = s => String(s || '').toLowerCase();
 
@@ -525,6 +569,8 @@ function keywordTriggers(def) {
   // Exalted (702.83): Game#combatPhase puts one trigger per instance on the stack (granted ones too); the card data's own
   // "Exalted" trigger (which pumped the exalted permanent) is dropped.
   if (kw.has('exalted')) def.triggers = def.triggers.filter(r => r.keyword || !/^exalted\b/i.test(String(r.a.text || '').trim()));
+  // Battle cry, mentor, training: Game#combatPhase puts them on the stack (one per instance); the card data's own copy goes.
+  for (const k of ['battle cry', 'mentor', 'training']) if (kw.has(k)) def.triggers = def.triggers.filter(r => r.keyword || !new RegExp('^' + k + '\\b', 'i').test(String(r.a.text || '').trim()));
   if (kw.has('evolve')) {
     const bigger = (g, ctx) => { const o = ctx.evt && ctx.evt.obj, s = ctx.src; if (!o || !s || o.zone !== 'battlefield' || s.zone !== 'battlefield') return false; const a = g.chars(o), b = g.chars(s); return a.power > b.power || a.toughness > b.toughness; };
     add('etb', { types: ['creature'], controller: 'you', other: true }, 'Evolve', bigger, (g, ctx) => { if (bigger(g, ctx)) g.addCounter(ctx.src, '+1/+1', 1); });
@@ -596,7 +642,7 @@ function keywordTriggers(def) {
 }
 
 const TOKEN_KEYWORDS = ['changeling', 'decayed', 'flying', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'indestructible',
-  'trample', 'menace', 'reach', 'first strike', 'deathtouch', 'prowess'];
+  'trample', 'menace', 'reach', 'first strike', 'deathtouch', 'prowess', 'battle cry', 'mentor', 'training'];
 const tokenCache = new Map();
 
 // The abilities a token is created with, read from its text into the same shape card abilities have.
@@ -680,4 +726,4 @@ function tokenDef(spec) {
   return def;
 }
 
-module.exports = { cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT };
+module.exports = { cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };
