@@ -666,7 +666,7 @@ class Game {
     // Each zone change makes a new object (400.7): `moves` counts them. Last-known keywords, for "whenever a creature with
     // flying dies" (603.10): good while the card stays where it went (Game#hadKw).
     obj.moves = (obj.moves || 0) + 1;
-    if (obj.zone === 'battlefield' && to !== 'battlefield') { const lk = this.chars(obj); obj.lastKw = new Set(lk.keywords); obj.lastPower = lk.power; obj.lastKwMove = obj.moves; }
+    if (obj.zone === 'battlefield' && to !== 'battlefield') { const lk = this.chars(obj); obj.lastKw = new Set(lk.keywords); obj.lastPower = lk.power; obj.lastToughness = lk.toughness; obj.lastKwMove = obj.moves; }
     // Leaving at the same time as others (a state-based check, a sweeper): they see each other leave (603.10a).
     { const T = this.table || this; if (obj.zone === 'battlefield' && to !== 'battlefield' && T.lookBack) T.lookBack.push({ obj, g: this }); }
     if (from === 'exile') { obj.onAdventure = false; obj.plotted = null; }      // a plotted card is plotted only while it stays in exile
@@ -919,7 +919,14 @@ class Game {
       if (rv) { const subs = rv.slice(1).filter(Boolean); if (this.you.hand.some(o => o !== obj && subs.some(sb => o.def.subLc.includes(sb)))) continue; return true; }
       // Shock lands: pay the life while it is cheap.
       const pay = /you may pay (\d+) life/.exec(t);
-      if (pay) { if (this.you.life > 10 + (+pay[1]) && this.payForUntapped !== false) { if (!dry) this.you.life -= +pay[1]; continue; } return true; }
+      // "As this land enters, you may pay N life. If you don't, it enters tapped": its controller's choice (the person is
+      // asked; a prediction asks no one); paying life needs that much life (119.4) and is life lost (119.3).
+      if (pay) {
+        const n = +pay[1], ai = this.you.life > 10 + n && this.payForUntapped !== false;
+        const yes = this.you.life >= n && (dry || !this.pilot.choosePayToUntap ? ai : this.pilot.choosePayToUntap(this, obj, n, ai));
+        if (yes) { if (!dry) { this.note(`    ${obj.def.name}: pays ${n} life (enters untapped)`); this.loseLife(n); } continue; }
+        return true;
+      }
       if (/unless you have two or more opponents/.test(t)) { if (this.livingOpps().length >= 2) continue; return true; }
       // Fast lands (Seachrome Coast): read before the subtype rule below, which would take "two" for a land type.
       let m = /unless you control (two|three) or fewer other lands/.exec(t);
@@ -3467,7 +3474,7 @@ class Game {
       const n = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }[m[1].toLowerCase()] || (/^\d+$/.test(m[1]) ? +m[1] : null);
       if (!n) { this.skip(obj.def.name, 'ability cost not modelled: ' + c.other); return null; }
       const w = m[2].toLowerCase(), one = w === 'elves' ? 'elf' : w === 'creatures' ? null : w.replace(/s$/, '');
-      const cands = this.bf.filter(o => o !== obj && !o.tapped && (one ? F.hasSub(this, o, one) || o.def.types.has(one) : this.isCreature(o)))
+      const cands = this.bf.filter(o => (o !== obj || !c.tap) && !o.tapped && (one ? F.hasSub(this, o, one) || o.def.types.has(one) : this.isCreature(o)))   // itself too unless {T} is part of the cost
         .sort((a, b) => (b.sick ? 1 : 0) - (a.sick ? 1 : 0) || this.chars(a).power - this.chars(b).power);
       if (cands.length < n) return null;
       tapOther = cands.slice(0, n); tapCands = { n, cands };

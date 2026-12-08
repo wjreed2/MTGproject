@@ -463,7 +463,9 @@ function quantity(g, n, ctx, dflt) {
   // X on a permanent that was cast with X ("When this enters, create X tokens"): what was paid.
   if (n.kind === 'x' && !(ctx && ctx.x != null) && !n.formula && ctx && ctx.src && ctx.src.paidX != null) return ctx.src.paidX;
   // "Bolster X, where X is the number of cards in your hand" (Sunbringer's Touch): with no {X} to pay, X is the formula.
-  const noXCost = !!(n.formula && ctx && ctx.spell && ctx.src && ctx.src.def && ctx.src.def.cost && !ctx.src.def.cost.x);
+  // Likewise an activated ability with no {X} in its cost ("Sacrifice another creature: Draw X cards, where X is that creature's power").
+  const noXCost = !!(n.formula && ctx && ((ctx.spell && ctx.src && ctx.src.def && ctx.src.def.cost && !ctx.src.def.cost.x)
+    || (ctx.activated && ctx.abilityText && /:/.test(ctx.abilityText) && !/\{x\}/i.test(String(ctx.abilityText).split(':')[0]))));
   if (n.kind === 'x' && !noXCost && !(n.formula && !(ctx && ctx.x != null))) return ctx && ctx.x != null ? ctx.x : null;   // "X, where X is …" falls through to the formula
   if (n.kind === 'count') {
     const of = n.of || {};
@@ -552,7 +554,7 @@ function quantity(g, n, ctx, dflt) {
   if (/^(equal to )?its power$/.test(f.trim()) && ctx && ctx.costTapped && ctx.costTapped.length && !(src && g.isCreature(src))) {
     return ctx.costTapped.reduce((n, t) => n + (t.obj.zone === 'battlefield' && g.isCreature(t.obj) ? Math.max(0, g.chars(t.obj).power) : t.power), 0);
   }
-  if (src && /(\bits|'s|this creature'?s?|~'s) power\b/.test(f) && !/greatest|total|equipped|enchanted|sacrificed|target/.test(f)) return Math.max(0, g.chars(src).power);
+  if (src && /(\bits|'s|this creature'?s?|~'s) power\b/.test(f) && !/greatest|total|equipped|enchanted|sacrificed|target/.test(f) && !(/\bthat creature'?s\b/.test(f) && ctx && ctx.sacrificed && ctx.sacrificed.zone !== 'battlefield')) return Math.max(0, g.chars(src).power);
   if (/number of creatures you control/.test(f)) return g.bf.filter(o => o.def.isCreature).length;
   if (/number of lands you control/.test(f)) return g.landCount();
   if (/number of artifacts you control/.test(f)) return g.bf.filter(o => o.def.types.has('artifact')).length;
@@ -603,6 +605,9 @@ function quantity(g, n, ctx, dflt) {
     if (/^the life that player lost this turn$/.test(ft)) { const os = evt && evt.opp ? [evt.opp] : g.livingOpps(); return Math.max(0, ...os.map(o => (o.lostKey === g.turnKey ? o.lostTurn : 0))); }
     if (/^(?:for each |the number of )cards? you'?ve drawn this turn$/.test(ft)) return g.you.drawnThisTurn || 0;
     // "life equal to that creature's toughness" (Righteous Valkyrie): the creature the trigger is about.
+    // "Sacrifice another creature: Draw X cards, where X is that creature's power" (Shadowheart), "you may sacrifice another
+    // creature. If you do, … X is that creature's power" (Disciple of Freyalise): the one sacrificed, as it last existed.
+    if ((q = /^(?:equal to )?that creature'?s (power|toughness)$/.exec(ft)) && ctx && ctx.sacrificed && ctx.sacrificed.zone !== 'battlefield') { const o = ctx.sacrificed; return Math.max(0, q[1] === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower || 0) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness || 0)); }
     if ((q = /^(?:equal to )?that creature'?s (power|toughness)$/.exec(ft)) && evt && evt.obj) { const o = evt.obj, h = o.home || (o.oppOwned ? null : g); const ch = h && o.zone === 'battlefield' ? h.chars(o) : { power: o.def.basePower || 0, toughness: o.def.baseToughness || 0 }; return Math.max(0, ch[q[1]]); }
     if (/^the number of cards put into (their|your) graveyard from anywhere this turn$/.test(ft)) { const h = /their/.test(ft) && g.thatOpp && g.thatOpp.game ? g.thatOpp.game : g; return h.gyInKey === h.turnKey ? h.gyInTurn || 0 : 0; }
     if (/^for each poison counter (its controller has|your opponents have|that player has)$/.test(ft)) return g.livingOpps().reduce((k, o) => k + (o.poison || 0), 0);

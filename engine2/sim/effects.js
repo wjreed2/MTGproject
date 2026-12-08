@@ -392,6 +392,8 @@ function isTargeted(e) {
   if (!t) return false;
   const words = (e.text || '') + ' ' + ((t.object && t.object.text) || '');
   if (/\btargets?\b/i.test(words)) return true;
+  // "Mill four cards, then put up to two land cards from among them into your hand" (Silvan Rally): chosen on resolution
+  if (FROM_REVEALED.test(String(e.text || ''))) return false;
   // "…then you may return a creature card from your graveyard to your hand" (Dig Up the Body): chosen on resolution, not a target
   if (/\b(?:return|put) (?:a|an|one) [a-z ]*?cards? from your graveyard\b/i.test(String(e.text || ''))) return false;
   // "Destroy those creatures instead" (Twinstrike): the ones an earlier clause targeted, not targets of its own.
@@ -1111,6 +1113,7 @@ const OPS = {
     const picks = f.all ? cands : g.pilot.chooseSacrifice(g, cands, Math.min(n, cands.length), ctx.src);
     for (const o of picks) g.sacrifice(o);
     ctx.amount = picks.length;                     // "…search for up to that many" (Scapeshift)
+    if (picks.length === 1) ctx.sacrificed = picks[0];   // "If you do, … X is that creature's power" (Disciple of Freyalise)
     return picks.length > 0;
   },
   // Only ever cast in response at a real table (table.js): the spell it answers is waiting to resolve.
@@ -1795,6 +1798,35 @@ const OPS = {
       ctx.moveCounters = plan;
       return true;
     }
+    // "Remove up to three counters from target permanent" (Glissa Sunslayer): no kind named, so counters of any kinds; the
+    // target is any permanent on the table; how many of which kind (at most N in all; "up to": none is allowed) is the
+    // choice of the ability's controller as it resolves.
+    { const tf = e.target && e.target.object, tx = String(e.text || '');
+      if (g.table && e.target && (!tf || (!tf.or_self && !tf.all && tf.controller !== 'you')) && !e.counter_kind && /\btarget\b/i.test(tx) && /\bcounters? from target\b/i.test(tx) && !/\b(?:\+1\/\+1|-1\/-1|loyalty|charge|time|stun|lore|oil|shield)\b/i.test(tx)) {
+        const picks = chosen(g, e, ctx, () => {
+          const f = Object.assign({}, tf || {}, { controller: null, up_to: null });
+          const cands = g.bf.concat(g.foreignBf()).filter(o => (!tf || tf.controller !== 'opp' || g.isForeign(o)) && F.matches(o.home || g, f, o, ctx.src) && legalTarget(g, o, ctx));
+          if (!cands.length) return [];
+          const pick = g.pilot.chooseCounterRemoval ? g.pilot.chooseCounterRemoval(g, cands, ctx.src) : cands[0];
+          return pick && cands.includes(pick) ? [pick] : [cands[0]];
+        });
+        if (ctx.announcing) return false;
+        const o = picks[0];
+        if (!o) return false;
+        const n = /\bremove all counters\b/i.test(tx) ? Infinity : F.quantity(g, e.n, ctx, 1);   // Vampire Hexmage: every one
+        if (n == null) return skip(g, ctx, 'counters to remove: ' + ((e.n && e.n.formula) || tx));
+        const upTo = /\bup to\b/i.test(tx);
+        const have = Object.entries(o.counters || {}).filter(([, k]) => k > 0);
+        if (!have.length) return false;
+        let plan = n === Infinity ? [] : g.pilot.chooseCountersToRemove ? g.pilot.chooseCountersToRemove(g, o, n, !!upTo, ctx.src) : null;
+        let left = n; const done = [];
+        for (const [k, c] of plan || []) { const m = Math.min(c, left, (o.counters || {})[k] || 0); if (m > 0) { done.push([k, m]); left -= m; } }
+        if (!upTo) for (const [k] of have) { const m = Math.min(left, ((o.counters || {})[k] || 0) - ((done.find(d => d[0] === k) || [0, 0])[1])); if (m > 0) { const d = done.find(x => x[0] === k); if (d) d[1] += m; else done.push([k, m]); left -= m; } }
+        const h = o.home || g;
+        for (const [k, m] of done) h.addCounter(o, k, -m);
+        g.note(`    removes ${done.length ? done.map(([k, m]) => m + ' ' + k).join(', ') + ' counter' + (done.reduce((a, d) => a + d[1], 0) === 1 ? '' : 's') : 'no counters'} from ${o.def.name}`);
+        return done.length > 0;
+      } }
     const n = F.quantity(g, e.n, ctx, 1) || 1;
     const targets = ownTargets(g, e, ctx, { creatures: false }).filter(o => o.counters && o.counters[kind] > 0);
     for (const o of targets) g.addCounter(o, kind, -Math.min(n, o.counters[kind]));
@@ -3411,7 +3443,7 @@ function fromGraveyard(g, e, ctx, to) {
   if (/^(?:put|return) (?:each|all)\b/i.test(String(e.text || '').trim()) && !/\btarget\b/i.test(e.text || '')) n = cands.length;   // "Put each creature card milled this way onto the battlefield"
   if (!Number.isFinite(n)) n = cands.length;
   // "Return a Zombie creature card at random from your graveyard" (Tomb Tyrant): nobody chooses.
-  const targeted = !!(e.target && (e.target.n_targets || /\btargets?\b/i.test((e.text || '') + ' ' + ((e.target.object && e.target.object.text) || '')))) && !/\bat random\b/i.test(e.text || '') && !(ctx.milled && FROM_REVEALED.test(e.text || ''));
+  const targeted = !!(e.target && (e.target.n_targets || /\btargets?\b/i.test((e.text || '') + ' ' + ((e.target.object && e.target.object.text) || '')))) && !/\bat random\b/i.test(e.text || '') && !(FROM_REVEALED.test(e.text || '') && !/\btargets?\b/i.test(e.text || ''));
   if (ctx.announcing && !targeted) return false;
   let picks = targeted ? chosen(g, e, ctx, () => g.pilot.chooseCards(g, cands, Math.min(n, cands.length), to)) : /\bat random\b/i.test(e.text || '') ? randomPick(g, cands, Math.min(n, cands.length)) : g.pilot.chooseCards(g, cands, Math.min(n, cands.length), to);
   if (ctx.announcing) return false;

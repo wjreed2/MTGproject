@@ -521,6 +521,23 @@ function makeHumanPilot(D) {
       if (!D.yesno({ what: 'may', card: src, text: `${src.def.name}: exile a land you control (its name is the one ${src.def.name} works for)?`, dflt: !!dflt })) return null;
       return D.choose({ what: 'imprint', text: `${src.def.name}: exile which land?`, cands: lands, min: 1, max: 1, dflt: [dflt || lands[0]], source: src })[0] || null;
     },
+    /** "Remove up to N counters from target permanent" (Glissa Sunslayer): which permanent (the target, chosen on the stack). */
+    chooseCounterRemoval(g, cands, src) {
+      if (cands.length <= 1) return cands[0] || null;
+      return D.choose({ what: 'targets', purpose: 'remove_counter', text: `${src ? src.def.name + ': c' : 'C'}hoose a permanent to remove counters from`, cands, min: 1, max: 1, dflt: [ai.chooseCounterRemoval(g, cands, src)], source: src })[0] || null;
+    },
+    /** …and how many of each kind it has (at most n in all; with "up to", none is allowed). */
+    chooseCountersToRemove(g, o, n, upTo, src) {
+      const dflt = ai.chooseCountersToRemove(g, o, n, upTo), out = []; let left = n;
+      const kinds = Object.entries(o.counters || {}).filter(([, c]) => c > 0);
+      for (const [k, c] of kinds) {
+        if (left <= 0) break;
+        const max = Math.min(c, left), d0 = (dflt.find(x => x[0] === k) || [k, 0])[1];
+        const m = D.askNumber({ what: 'remove_counters', card: src || o, text: `${src ? src.def.name + ': r' : 'R'}emove how many ${k} counters from ${o.def.name}? (it has ${c}; ${left} more at most)`, min: upTo ? 0 : max, max, dflt: Math.min(max, upTo ? d0 : max) });
+        if (m > 0) { out.push([k, m]); left -= m; }
+      }
+      return out;
+    },
     /** "Move any number of +1/+1 counters from this creature onto other creatures": how many, then onto which (shared out in turn). */
     chooseMoveCounters(g, src, kind, have, cands) {
       const dflt = ai.chooseMoveCounters(g, src, kind, have, cands);
@@ -610,6 +627,10 @@ function makeHumanPilot(D) {
       return (r && r[0]) || null;
     },
     /** Read ahead: which chapter the Saga starts at. */
+    /** "As this land enters, you may pay N life. If you don't, it enters tapped." (shock lands, Garden of Freyalise) */
+    choosePayToUntap(g, obj, n, dflt) {
+      return D.yesno({ what: 'pay_life_untapped', card: obj, text: `${obj.def.name}: pay ${n} life so it enters untapped? (You have ${g.you.life}.) If you don't, it enters tapped.`, dflt: !!dflt });
+    },
     chooseReadAhead(g, saga, last) {
       return D.askNumber({ what: 'read_ahead', card: saga, text: `${saga.def.name} (read ahead): start at which chapter (1 to ${last})? Lower chapters won't trigger.`, min: 1, max: last, dflt: ai.chooseReadAhead(g, saga, last) });
     },

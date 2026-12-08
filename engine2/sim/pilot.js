@@ -1,4 +1,6 @@
 'use strict';
+// Counters that hurt the permanent's controller (removing them helps that player).
+const COUNTERS_BAD = new Set(['-1/-1', 'stun', 'time', 'bounty', 'doom', 'ice']);
 // engine2/sim — the default goldfish pilot. A deliberately simple, deterministic policy:
 // hit land drops, ramp early, land the commander, then spend mana on the best things in
 // hand, use abilities, and attack with everything.
@@ -1970,6 +1972,22 @@ function makePilot(options) {
      * "Move any number of +1/+1 counters from this creature onto other creatures" (Forgotten Ancient): all of them onto the
      * biggest creature that gets through (flying, trample, can't be blocked) when the source itself does not; else none.
      */
+    /**
+     * "Remove up to N counters from target permanent" (Glissa Sunslayer): which permanent. Counters that hurt their controller
+     * (-1/-1, stun, time, bounty, doom) are worth removing from our own permanents; any other kind from an opponent's
+     * (loyalty most). The permanent where that removes the most, else the first.
+     */
+    chooseCounterRemoval(g, cands, src) {
+      const gain = o => { const mine = (o.home || g) === g; let v = 0; for (const [k, c] of Object.entries(o.counters || {})) { if (c <= 0) continue; const bad = COUNTERS_BAD.has(k); if (mine ? bad : !bad) v += c * (k === 'loyalty' ? 2 : 1); } return v; };
+      return cands.slice().sort((a, b) => gain(b) - gain(a))[0] || null;
+    },
+    /** …and which counters: on our own permanent the harmful kinds, on an opponent's the others; [[kind, n]…], at most n in all. */
+    chooseCountersToRemove(g, o, n, upTo) {
+      const mine = (o.home || g) === g, out = []; let left = n;
+      const kinds = Object.entries(o.counters || {}).filter(([k, c]) => c > 0 && (mine ? COUNTERS_BAD.has(k) : !COUNTERS_BAD.has(k))).sort((a, b) => (b[0] === 'loyalty') - (a[0] === 'loyalty') || b[1] - a[1]);
+      for (const [k, c] of kinds) { const m = Math.min(c, left); if (m > 0) { out.push([k, m]); left -= m; } }
+      return out;
+    },
     chooseMoveCounters(g, src, kind, have, cands) {
       if (kind !== '+1/+1') return [];
       const evades = o => ['flying', 'trample', 'unblockable', 'menace', 'shadow'].some(k => g.hasKw(o, k));

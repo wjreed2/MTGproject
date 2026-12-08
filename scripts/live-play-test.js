@@ -2778,6 +2778,39 @@ for (const c of require('./fixtures/playtest-cards-k7c.json').cards) if (!ALL.ha
   check('Lore Weaver: the person chose the target player and took Ley Weaver from the library', asks.some(p => p.what === 'partner_with') && g0.you.hand.some(o => o.def.name === 'Ley Weaver'), [asks.map(p => p.what + ':' + (p.purpose || '')), g0.you.hand.map(o => o.def.name)]);
 }
 
+// (C2 cards, owner decks: Thranduil's Garden of Freyalise and Glissa Sunslayer; the AI side is in scripts/sim-playtest-c2-test.js)
+for (const c of require('./fixtures/playtest-cards-c2.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+for (const pay of [false, true]) {
+  // "As this land enters, you may pay 3 life. If you don't, it enters tapped." The person plays Garden of Freyalise (the land
+  // face of Disciple of Freyalise) and is asked; no → tapped at 40 life, yes → untapped at 37.
+  let TT = null; const asks = [];
+  scenario(deckOf(['Disciple of Freyalise // Garden of Freyalise'], 'Forest'), deckOf([], 'Island'),
+    { 0: { hand: ['Disciple of Freyalise // Garden of Freyalise'] }, 1: {}, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.p) return null; const a = ctx.legal.find(x => x.type === 'play_land' && x.id.endsWith(':back')); if (!a) return null; A.p = 1; return { type: 'play_land', id: a.id }; },
+      ask(p) { asks.push(p); if (p.what === 'pay_life_untapped') return { yes: pay }; return null; } }, { maxTurns: 1 });
+  const q = asks.find(p => p.what === 'pay_life_untapped'), gd = TT.games[0].bf.find(o => o.def.name === 'Garden of Freyalise');
+  check(`Garden of Freyalise: the person is asked to pay 3 life; ${pay ? 'yes → untapped, 37 life' : 'no → tapped, 40 life'}`, !!q && q.kind === 'yesno' && !!gd && gd.tapped === !pay && TT.games[0].you.life === (pay ? 37 : 40), { q: !!q, gd: gd && gd.tapped, life: TT.games[0].you.life });
+}
+{
+  // Glissa Sunslayer (the person's) hits a player: the person chooses the mode "Remove up to three counters from target
+  // permanent", the target (the opponent's Ajani with 4 loyalty) and how many: 2 → Ajani at 2 loyalty.
+  let TT = null, seenL = null; const asks = [];
+  scenario(deckOf(['Glissa Sunslayer'], 'Forest'), deckOf(['Ajani, Caller of the Pride', 'Hill Giant'], 'Plains'),
+    { 0: { battlefield: ['Forest', 'Glissa Sunslayer'] }, 1: { battlefield: ['Ajani, Caller of the Pride'] }, after(T) { TT = T; for (const o of T.games[0].bf) o.sick = false; const aj = T.games[1].bf.find(o => o.def.name === 'Ajani, Caller of the Pride'); aj.counters = { loyalty: 4 }; } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1) return null;
+        if (ctx.phase === 'main2' && !A.m) { A.m = 1; const o = TT.games[1].bf.find(x => x.def.name === 'Ajani, Caller of the Pride'); seenL = o && o.counters.loyalty; }
+        if (ctx.phase !== 'main1' || A.a) return null; A.a = 1; return { type: 'attack', attacks: [{ card: { name: 'Glissa Sunslayer' }, target: 'player:1' }] }; },
+      ask(p) {
+        asks.push(p);
+        if (p.kind === 'modes') return { modes: [2] };
+        if (p.kind === 'choose' && p.purpose === 'remove_counter') { const o = p.options.find(x => x.name === 'Ajani, Caller of the Pride'); return o ? { choose: [o.key] } : null; }
+        if (p.what === 'remove_counters') return { value: 2 };
+        return null; } }, { maxTurns: 1 });
+  const aj = TT.games[1].bf.find(o => o.def.name === 'Ajani, Caller of the Pride'), qn = asks.find(p => p.what === 'remove_counters'), qt = asks.find(p => p.kind === 'choose' && p.purpose === 'remove_counter');
+  check('Glissa Sunslayer: the person picks the permanent (Ajani offered) and how many loyalty counters (0 to 3) → removes 2', !!qt && !!qn && qn.min === 0 && qn.max === 3 && seenL === 2, { qt: !!qt, qn: qn && [qn.min, qn.max], c: seenL, asked: asks.map(p => p.what || p.kind) });
+}
+
 // (K7d cards: Phyrexian mana, Skrelv, Slaughter the Strong, Transmutation Font, Fabrication Foundry; AI side in scripts/sim-playtest-k7d-test.js)
 for (const c of require('./fixtures/playtest-cards-k7d.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
 {
