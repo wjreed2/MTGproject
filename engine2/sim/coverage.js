@@ -214,9 +214,13 @@ function summarize(def, rec) {
  * Engine-wide gaps the whole-catalogue coverage run found (night2/coverage/REPORT.md). A trigger on one of these events only
  * ran on the card pass's stand-in event: the engine itself never sends it, so in a game it never fires.
  */
-const NEVER_EMITTED = new Set([]);
-/** Keywords listed as handled (cards.js KEYWORDS_MODELLED / KEYWORDS_MOOT) with no implementation found. */
-const KEYWORDS_UNIMPLEMENTED = new Set([]);
+const NEVER_EMITTED = new Set(['dealt_damage', 'state_trigger', 'gains_ability_word_bonus', 'tapped_for_mana', 'shuffles', 'turn_ends']);
+/**
+ * Keywords listed as handled (cards.js KEYWORDS_MODELLED / KEYWORDS_MOOT) that nothing in engine2 implements and that the
+ * card data does not carry as an ability of their own: a card with one does not do what the keyword says.
+ */
+const KEYWORDS_UNIMPLEMENTED = new Set(['exalted', 'bushido', 'flanking', 'banding', 'rampage', 'battle cry', 'mentor', 'training', 'afflict',
+  'provoke', 'bloodthirst', 'umbra armor', 'totem armor', 'split second', 'enlist', 'read ahead']);
 
 /**
  * The coverage records of one card for the deck check: Map-ready reasons, each starting "not seen working: ".
