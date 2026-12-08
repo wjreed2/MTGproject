@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 'use strict';
+// The strict gate (every part of a card seen running; on by default) is tested in playtest-coverage-test.js. This file tests
+// the rest of the deck check on small synthetic decks whose scenarios do not reach every part, so it is switched off here.
+process.env.PLAYTEST_DECK_COVERAGE = '0';
 // The Playtest vs AI deck check and opponent gate (lib/playtest/deck-check.js, lib/playtest/decks.js):
 // every card must be one the engine can play; only judged decks sit as opponents. No DB: an in-memory stand-in.
 const fs = require('fs');
