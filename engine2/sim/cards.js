@@ -197,6 +197,8 @@ function parseOptCost(raw) {
 function kwCostText(def, kw) {
   const p = def.keywords.get(kw);
   if (p && String(p).trim()) return String(p);
+  const ac = (def.additional || []).find(x => new RegExp('^' + kw + '\\b', 'i').test(String(x.text || '').trim()));
+  if (ac) { const m = new RegExp('^' + kw + '(?:\\s*[—–-]\\s*|\\s+)([^(]+)', 'i').exec(String(ac.text).trim()); if (m) return m[1].trim(); }
   const own = String(def.faceText || def.text || '');
   const m = new RegExp('(?:^|\\n|,\\s*)' + kw + '(?:\\s*[—–-]\\s*|\\s+)([^\\n(]+)', 'i').exec(own);
   return m ? m[1].replace(/,\s*[a-z-]+ (?:\{|—).*$/i, '').trim() : null;
@@ -214,7 +216,7 @@ function kwCostText(def, kw) {
 function castOptions(def, entry) {
   def.opt = {};
   for (const kw of ['buyback', 'replicate', 'entwine']) {
-    if (!def.keywords.has(kw)) continue;
+    if (!def.keywords.has(kw) && !(def.additional || []).some(x => new RegExp('^' + kw + '\\b', 'i').test(String(x.text || '').trim()))) continue;
     const t = kwCostText(def, kw);
     def.opt[kw] = t ? parseOptCost(t) : null;
     if (!def.opt[kw]) def.optUnread = (def.optUnread || []).concat(kw + ' cost not read: ' + (t || '(none)'));
@@ -349,7 +351,9 @@ function finishDef(def) {
     if (a.kind === 'activated' && /\b(return|put) this card from your graveyard\b/i.test(a.text || '') && !c.sacrifice && !other) { rec.gyKeep = true; def.gyAbilities.push(rec); return; }
     if (a.kind === 'triggered' && a.trigger && /\b(return|put) this card from your graveyard\b/i.test(a.text || '')) { rec.gy = true; def.hasGyTrigger = true; }
     // "Enchantment creatures" is both types at once, not either.
-    for (const f of [a.applies_to, a.trigger && a.trigger.subject].concat((a.effects || []).map(e => e.target && e.target.object))) {
+    // (a modal ability's modes too: "target artifact creature you control" in Mirage Mockery's first mode)
+    const flatE = list => (list || []).flatMap(e => [e].concat(e.modes && e.modes.options ? e.modes.options.flatMap(flatE) : [], e.sub ? flatE(e.sub) : []));
+    for (const f of [a.applies_to, a.trigger && a.trigger.subject].concat(flatE(a.effects).map(e => e.target && e.target.object))) {
       if (!f || !f.types || f.types.length < 2) continue;
       const ts = f.types.map(lc), other2 = ts.find(t => t === 'artifact' || t === 'enchantment' || t === 'land');
       if (ts.includes('creature') && other2 && new RegExp('\\b' + other2 + ' creatures?\\b', 'i').test(a.text || '') && !new RegExp('\\b' + other2 + '(s)?(,| or| and) (a |an )?creatures?\\b', 'i').test(a.text || '')) f.typesAll = true;

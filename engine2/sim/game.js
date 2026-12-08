@@ -364,6 +364,7 @@ class Game {
     // Springheart Nantuko: a payment offered only while attached, a copy of "that creature", else an Insect — not read.
     if (d.keywords.has('bestow') && /you may pay [^.]* if this permanent is attached to a creature you control/i.test(d.text || '')) this.skip(name, 'trigger not read: "you may pay … if this permanent is attached to a creature you control. If you do, create a token that\'s a copy of that creature"');
     if (d.keywords.has('disturb') && disturbUnread(d.backDef)) this.skip(name, disturbUnread(d.backDef));
+    { const w = K2_WRONG[d.formBase ? d.formBase.name : d.name]; if (w) this.skip(name, w); }
     for (const r of [].concat(d.optUnread || [], (d.backDef && d.backDef.optUnread) || [], d.formBase && d.formBase.optUnread || [])) this.skip(name, r);
     // Replicate on a permanent spell: a copy of an Aura spell would need its own target to enchant (not modelled).
     if (d.opt && d.opt.replicate && d.isAura) this.skip(name, 'replicate on an Aura spell: the copies\' Aura targets are not modelled');
@@ -3822,6 +3823,20 @@ function striveCost(d) {
   const m = ac && /costs? ((?:\{[^}]+\})+) more to cast for each target beyond the first/i.exec(ac.text);
   return (d._strive = m ? parseCost(m[1]) : null);
 }
+/**
+ * Cards whose keyword now works (K2) but another sentence was seen doing nothing or the wrong thing when every mode was
+ * run (entwined): blocked with the reason until that part is modelled.
+ */
+const K2_WRONG = {
+  'Grab the Reins': 'mode 2: damage equal to the sacrificed creature\'s power is not dealt (its power is not carried after the sacrifice)',
+  'Blinding Beam': 'mode 2: "creatures don\'t untap during target player\'s next untap step" freezes that player\'s non-creature permanents too',
+  "Abuna's Chant": 'mode 2: "prevent the next 5 damage that would be dealt to target creature this turn" has no target and does nothing',
+  'Plunge into Darkness': 'mode 2: "look at that many cards … put one into your hand and exile the rest" does not exile the rest',
+  'Twisted Reflection': 'mode 2: switching a creature\'s power and toughness is not modelled',
+  'Beck // Call': 'Beck: "whenever a creature enters this turn, you may draw a card" does nothing',
+  'Give // Take': 'Take: "remove all +1/+1 counters from target creature you control. Draw that many cards" removes one and draws none',
+  'Catch // Release': 'Release: each player sacrifices only one permanent, not one of each type',
+};
 /** Mana units in an optional cost's mana part. */
 const optMv = spec => spec.mana.generic + spec.mana.pips.length;
 /** Add / take away a cost's mana (generic and pips) once. */

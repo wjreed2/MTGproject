@@ -205,7 +205,14 @@ function announce(g, list, ctx) {
         if (e.op === 'modal' && e.modes && e.modes.options) {
           ctx.announced.add(e);
           // a copy keeps the modes of what it copies (707.10); an entwined spell has every mode (702.42a)
-          const picks = (ctx.modePicks && ctx.modePicks.get(e)) || entwinedModes(e, ctx) || g.pilot.chooseModes(g, moreModes(g, e, es[es.indexOf(e) + 1]), ctx);
+          let picks = (ctx.modePicks && ctx.modePicks.get(e)) || entwinedModes(e, ctx) || g.pilot.chooseModes(g, moreModes(g, e, es[es.indexOf(e) + 1]), ctx);
+          // a mode whose targets are not there cannot be chosen (601.2c): another mode in its place, when one can be
+          if (ctx.spell && !ctx.src.entwined && !(ctx.modePicks && ctx.modePicks.get(e)) && g.targetsAvailable) {
+            const ok = i => g.targetsAvailable(e.modes.options[i], ctx.src);
+            const keep = picks.filter(ok), spare = e.modes.options.map((_, i) => i).filter(i => ok(i) && !keep.includes(i));
+            while (keep.length < picks.length && spare.length) keep.push(spare.shift());
+            if (keep.length) picks = keep.sort((x, y) => x - y);
+          }
           (ctx.modePicks = ctx.modePicks || new Map()).set(e, picks);
           if (g.opts.trace && e.modes.options.length > 1) g.note(`    choosing mode${picks.length > 1 ? 's' : ''} ${picks.map(i => i + 1).join(' and ')} of ${e.modes.options.length}`);
           for (const i of picks) walk(e.modes.options[i], depth + 1);
@@ -529,7 +536,17 @@ const OPS = {
     }
     if (ctx.announcing && !(atCreature && !f.all && g.table)) return false;
     if (who === 'each_opponent') hit(g.livingOpps());
-    else if (who === 'each_player') { hit(g.livingOpps()); g.damageYou(n, ctx.src); }
+    else if (who === 'each_player') {
+      // "…damage to each creature and each player" (Evincar's Justice): the creatures too, at the same time.
+      const crs = f && f.all && (f.types || []).includes('creature') ? g.bf.concat(g.table ? g.foreignBf() : []).filter(o => g.isCreature(o) && F.matches(g, Object.assign({}, f, { controller: null }), o, ctx.src)) : [];
+      hit(g.livingOpps()); g.damageYou(n, ctx.src);
+      if (crs.length) {
+        dieExileMark(g, ctx, crs);
+        for (const o of crs) g.damageCreature(o, o.home && o.home !== g ? g.modDamage(n, ctx.src, { perm: true }) : n, ctx.src);
+        g.note(`    ${n} damage to each creature (${crs.length})`);
+        ctx.damaged = crs; g.dirty(); g.sba(); if (g.table) g.table.settle();
+      }
+    }
     else if (who === 'you' && !f) g.damageYou(n, ctx.src);
     else if (who === 'target_opponent' || who === 'target_player') hit([g.targetOpp()].filter(Boolean));
     // "…deals 2 damage to it": the creature the trigger is about (Marauding Raptor hits the creature entering), not a target.
@@ -734,7 +751,9 @@ const OPS = {
     const f = e.target && e.target.object;
     const from = e.zone_from || (f && f.zone);
     if (ctx.announcing && (from === 'stack' || from === 'library' || from === 'graveyard' || from === 'hand' || (f && f.named))) return false;
-    if (from === 'stack' || (f && f.named && ctx.spell && f.named.toLowerCase() === cardName(ctx).toLowerCase())) { ctx.selfExile = true; return true; }
+    // "Exile <this spell's name>." as the last words of an instant or sorcery (Part the Waterveil): itself, from the stack.
+    const selfSpell = ctx.spell && f && f.or_self && !f.types && ctx.src && ctx.src.zone === 'stack' && !ctx.src.def.isPermanent && new RegExp('(?:^|\\n|\\.\\s+)exile ' + String(cardName(ctx)).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.', 'i').test(String(ctx.src.def.text || ''));
+    if (from === 'stack' || selfSpell || (f && f.named && ctx.spell && f.named.toLowerCase() === cardName(ctx).toLowerCase())) { if (ctx.announcing) return false; ctx.selfExile = true; return true; }
     if (from === 'library' && g.table && !ctx.announcing) {
       const who = e.target && e.target.who, at = (e.text || '') + ' ' + (ctx.abilityText || '');
       const others = who === 'each_player' || who === 'each_opponent' || who === 'target_opponent' || who === 'target_player' || /(that player|an opponent|target opponent|each opponent|each player)'?s library/i.test(e.text || '')
@@ -1076,7 +1095,8 @@ const OPS = {
   },
 
   tap(g, e, ctx) {
-    const f = e.target && e.target.object;
+    const tw = !(e.target && e.target.object) && e.target && e.target.n_targets && /^tap target (permanent|artifact|creature|land)\.?$/i.exec(String(e.text || '').trim());   // Dream's Grip
+    const f = tw ? { types: [tw[1].toLowerCase()] } : e.target && e.target.object;
     if (!f || (f.or_self && !f.types)) { if (ctx.announcing) return false; if (ctx.src && ctx.src.zone === 'battlefield') { ctx.src.tapped = true; g.dirty(); return true; } return false; }
     // Tap down what an opponent controls: their best untapped creatures (or everything the effect names).
     const T = g.table;
@@ -1113,7 +1133,8 @@ const OPS = {
     }
     // "Exile target creature card from a graveyard and untap this creature": no card to exile, no untap.
     if (ctx.prevDid === false && /exile target [^.]*? and untap\b/i.test(ctx.abilityText || '')) return false;
-    const f = e.target && e.target.object;
+    const uw = !(e.target && e.target.object) && e.target && e.target.n_targets && /^untap target (permanent|artifact|creature|land)\.?$/i.exec(String(e.text || '').trim());   // Dream's Grip
+    const f = uw ? { types: [uw[1].toLowerCase()] } : e.target && e.target.object;
     if (f && f.controller === 'opp') return false;
     let cands;
     const self = !f || (f.or_self && !f.types && !f.sub && !f.text), worn = !self && /\b(equipped|enchanted) (creature|permanent|land)\b/i.test(f.text || '');
@@ -1192,6 +1213,12 @@ const OPS = {
       if (sd !== 'all') return true;
     }
     let n = F.quantity(g, e.n, ctx, 1);
+    // "Create an X/X … token" (Wurmcalling): one token, its power and toughness the spell's X (the X read as a count is wrong).
+    const xTok = e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && e.n && e.n.kind === 'x' && /\bcreate an x\/x\b/i.test(String((e.text || '') + ' ' + ((ctx.src && ctx.src.def && ctx.src.def.text) || '')));
+    if (xTok) n = 1;
+    // "Create an X/X … token …, where X is the number of cards in your hand" (Promise of Power): X counted as it resolves.
+    const xHand = !xTok && e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && /where x is the number of cards in your hand/i.test(e.text || '');
+    if (e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && !xTok && !xHand) return skip(g, ctx, 'token X/X: X not read: ' + (e.text || ''));
     { const die = /roll a d(\d+)\b/i.exec(e.text || ''); if (n == null && die && /equal to the result/i.test((e.n && e.n.formula) || e.text || '')) n = 1 + Math.floor(g.rng() * +die[1]); }
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'token count: ' + ((e.n && e.n.formula) || e.text || ''));
     const rules = g.rules(), base = n;
@@ -1200,6 +1227,8 @@ const OPS = {
     // "Create a token that's a copy of this creature": the real card, abilities and all.
     const selfCopy = ctx.src && !ctx.src.def.isToken && /(?:token that'?s a copy|tokens that are copies) of (this creature|this permanent|it\b)/i.test((e.text || '') + ' ' + (ctx.parentText || ''));
     let def = selfCopy ? copyFace(ctx.src.frontDef || ctx.src.def) : tokenDef(e.token);
+    if (xHand) def = Object.assign(Object.create(def), { basePower: g.you.hand.length, baseToughness: g.you.hand.length, hasPT: true });
+    if (xTok) { const X = Math.max(0, (ctx.x != null && ctx.x !== 0 ? ctx.x : (ctx.src && ctx.src.xPaid)) || 0); def = Object.assign(Object.create(def), { basePower: X, baseToughness: X, hasPT: true }); }
     // "…that many 5/5 red Dragons are created instead" (Draconic Visitor): an artifact token becomes the replacement.
     // (chained: a Fish becomes a Shark, and a Shark an Octopus, when both are in play)
     for (let pass = 0, seen = new Set(); pass < 4; pass++) {
@@ -1354,7 +1383,7 @@ const OPS = {
     }
     if (kw === 'prepared') { if (!ctx.src || ctx.src.zone !== 'battlefield' || !ctx.src.def.prepDef) return false; ctx.src.prepared = true; g.dirty(); return true; }
     // "That token gains haste" — the thing this ability just made.
-    const targets = !(isAnaphor(e) && ctx.aimed && ctx.aimed.length) && ctx.last && ctx.last.length && /\b(it|that token|those tokens|the token|except it)\b/i.test(e.text || '') ? ctx.last.filter(o => o.zone === 'battlefield') : ownTargets(g, e, ctx);
+    const targets = !(isAnaphor(e) && ctx.aimed && ctx.aimed.length) && ctx.last && ctx.last.length && (/\b(it|that token|those tokens|the token|except it)\b/i.test(e.text || '') || (/^that creature gains\b/i.test(String(e.text || '').trim()) && !(e.target && e.target.object))) ? ctx.last.filter(o => o.zone === 'battlefield') : ownTargets(g, e, ctx);
     for (const o of targets) g.addMod(o, { kw, until: untilOf(e) });
     return targets.length > 0;
   },
@@ -1625,6 +1654,16 @@ const OPS = {
     return fromGraveyard(g, e, ctx, e.zone_to || 'hand');
   },
   reanimate(g, e, ctx) {
+    // "Return the top creature card of your graveyard to the battlefield" (Corpse Dance): no target; the newest creature card there.
+    if (/^the top creature card of your graveyard$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) {
+      if (ctx.announcing) return false;
+      const top = g.you.graveyard.slice().reverse().find(o => o.def.isCreature);
+      if (!top) return false;
+      g.note(`    return ${top.def.name} (the top creature card of the graveyard) to the battlefield`);
+      g.move(top, 'battlefield');
+      ctx.last = top.zone === 'battlefield' ? [top] : [];
+      return ctx.last.length > 0;
+    }
     // Faceless Devourer (607.2a, linked abilities): "When this creature leaves the battlefield, return the exiled card to the
     // battlefield under its owner's control": the card its enters ability exiled while it was there this time.
     if (e.zone_from === 'exile' && ctx.src && ctx.src.linkedExile && /\bthe exiled cards?\b/i.test((e.text || '') + ' ' + ((e.target && e.target.object && e.target.object.text) || '')) && /\bleaves the battlefield, return the exiled cards? to the battlefield under (?:its|their) owner'?s'? control\b/i.test(ctx.abilityText || ctx.src.def.text || '')) {
@@ -2716,7 +2755,8 @@ function animateLand(g, e, ctx) {
   const landish = (f && (f.types || []).includes('land')) || /\b(target|that|this|each|all|up to \w+ target) lands?\b/i.test(text)
     || (f && f.or_self && !f.types && ctx.src && ctx.src.def.isLand && !ctx.src.def.isCreature);      // v7: "this land becomes a 2/2 …" as set_pt on itself, words elsewhere
   if (!landish || (f && f.controller === 'opp')) return null;
-  const aimed = isTargeted(e) && !/\b(each|all) lands?\b/i.test(text);
+  const allMine = /^(?:until end of turn, )?lands you control become\b/i.test(text.trim());     // Rude Awakening
+  const aimed = isTargeted(e) && !/\b(each|all) lands?\b/i.test(text) && !allMine;
   if (ctx.announcing && !aimed) return false;
   const m = /becomes? (?:an? )?(\d+|x)\/(\d+|x)\b/i.exec(text);
   let p = e.pump && e.pump.p != null ? +e.pump.p : m ? (/x/i.test(m[1]) ? NaN : +m[1]) : NaN;
@@ -2735,7 +2775,7 @@ function animateLand(g, e, ctx) {
     const pool = g.bf.filter(o => o.def.isLand && !o.def.isCreature && !g.isCreature(o));
     pool.sort((a, b) => (b.tapped ? 1 : 0) - (a.tapped ? 1 : 0) || basic(b) - basic(a));
     // "Target land you control becomes …": chosen as it goes on the stack (the AI: a tapped basic first).
-    lands = /\b(each|all) lands?\b/i.test(text) ? pool : aimed ? chosen(g, e.pickKey || e, ctx, () => pool.slice(0, 1)) : pool.slice(0, 1);
+    lands = /\b(each|all) lands?\b/i.test(text) || allMine ? pool : aimed ? chosen(g, e.pickKey || e, ctx, () => pool.slice(0, 1)) : pool.slice(0, 1);
   }
   if (ctx.announcing || !lands.length) return false;
   for (const o of lands) o.animated = { p, t, kw, until };

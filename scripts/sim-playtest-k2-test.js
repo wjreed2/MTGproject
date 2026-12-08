@@ -385,5 +385,79 @@ console.log('Awaken — Planar Outburst: "Destroy all nonland creatures" spares 
   check('a second Planar Outburst: the awakened land (a land creature) survives', aw && aw.zone === 'battlefield', aw && aw.zone);
 }
 
+// ── Other sentences of these cards, seen wrong when every mode / both halves / the buyback were run (fixed here) ──
+console.log('Buyback cards, every sentence: Corpse Dance, Wurmcalling, Evincar\'s Justice');
+{
+  const { t, g, put } = pod([['Corpse Dance', 'Llanowar Elves', 'Hill Giant'], []]);
+  const me = g[0]; lands(put, me, 'Swamp', 5);
+  const el = put(me, 'Llanowar Elves', 'graveyard'), hg = put(me, 'Hill Giant', 'graveyard');
+  const cd = put(me, 'Corpse Dance', 'hand');
+  me.cast(cd, me.castable(cd, 'hand')); me.flush();
+  check('Corpse Dance: "the top creature card of your graveyard" (the last one put there, Hill Giant) returns; buyback paid', hg.zone === 'battlefield' && el.zone === 'graveyard' && cd.zone === 'hand', [hg.zone, el.zone, cd.zone]);
+  check('…"That creature gains haste until end of turn"', me.hasKw(hg, 'haste'), [...me.chars(hg).keywords]);
+  me.runAt(me.endStep); t.run(); me.flush();
+  check('…"Exile it at the beginning of the next end step"', hg.zone === 'exile', hg.zone);
+}
+{
+  const { g, put } = pod([['Wurmcalling'], []]);
+  const me = g[0]; lands(put, me, 'Forest', 8);
+  const wc = put(me, 'Wurmcalling', 'hand');
+  const info = me.castable(wc, 'hand');
+  me.cast(wc, info); me.flush();
+  const wurms = me.bf.filter(o => o.isToken && /wurm/i.test(o.def.name));
+  check('Wurmcalling (X=' + info.x + ', buyback ' + info.buyback + '): ONE X/X Wurm, not X tokens', wurms.length === 1 && me.chars(wurms[0]).power === info.x && info.x >= 1, wurms.map(o => me.chars(o).power));
+}
+{
+  const { g, put } = pod([["Evincar's Justice", 'Llanowar Elves'], ['Hill Giant']]);
+  const me = g[0], op = g[1]; lands(put, me, 'Swamp', 4);
+  const el = put(me, 'Llanowar Elves'), hg = put(op, 'Hill Giant');
+  const ej = put(me, "Evincar's Justice", 'hand');
+  me.cast(ej, me.castable(ej, 'hand')); me.flush();
+  check('Evincar\'s Justice: 2 damage to each creature (Elves die, the Giant has 2) and each player', el.zone === 'graveyard' && hg.damage === 2 && me.you.life === 38 && op.you.life === 38, [el.zone, hg.damage, me.you.life, op.you.life]);
+}
+console.log('Entwine cards, every mode: Rude Awakening, Dream\'s Grip, Promise of Power, Mirage Mockery');
+{
+  const { g, put } = pod([['Rude Awakening'], []], { pilot: { wantsOptional: () => 1 } });
+  const me = g[0]; const fs = lands(put, me, 'Forest', 8);
+  const ra = put(me, 'Rude Awakening', 'hand');
+  me.cast(ra, me.castable(ra, 'hand')); me.flush();
+  check('Rude Awakening entwined: every land untapped, and every land a 2/2 creature', fs.every(o => !o.tapped && me.isCreature(o) && me.chars(o).power === 2), fs.map(o => [o.tapped, me.isCreature(o)]));
+}
+{
+  const { g, put } = pod([["Dream's Grip"], ['Hill Giant']]);
+  const me = g[0], op = g[1]; lands(put, me, 'Island', 2);
+  const hg = put(op, 'Hill Giant'); const dg = put(me, "Dream's Grip", 'hand');
+  me.cast(dg, me.castable(dg, 'hand')); me.flush();
+  check('Dream\'s Grip entwined: "Tap target permanent" taps the Giant; "Untap target permanent" untaps a land of ours', hg.tapped && me.bf.some(o => o.def.isLand && !o.tapped), [hg.tapped]);
+}
+{
+  const { g, put } = pod([['Promise of Power'], []]);
+  const me = g[0]; lands(put, me, 'Swamp', 9);
+  const pp = put(me, 'Promise of Power', 'hand');
+  const info = me.castable(pp, 'hand');
+  me.cast(pp, info); me.flush();
+  const dm = me.bf.find(o => o.isToken && /demon/i.test(o.def.name));
+  check('Promise of Power entwined: draw five, lose 5, then an X/X Demon with flying, X = cards in hand (5)', info.entwine && me.you.life === 35 && dm && me.chars(dm).power === me.you.hand.length && me.hasKw(dm, 'flying'), [info.entwine, me.you.life, dm && me.chars(dm).power, me.you.hand.length]);
+}
+{
+  const { g, put } = pod([['Mirage Mockery', 'Llanowar Elves'], []]);
+  const me = g[0]; lands(put, me, 'Island', 6);
+  const el = put(me, 'Llanowar Elves'); const mm = put(me, 'Mirage Mockery', 'hand');
+  const info = me.castable(mm, 'hand');
+  check('Mirage Mockery: no artifact creature, so no entwine (a mode with no target)', info && !info.entwine && !me.entwineTargetsOk(mm), info && info.entwine);
+  me.cast(mm, info); me.flush();
+  check('…and the mode chosen is the one with a target: a token copy of the Elves', me.bf.filter(o => o.isToken && o.def.name === 'Llanowar Elves').length === 1, me.bf.map(o => o.def.name));
+}
+console.log('Awaken: Part the Waterveil exiles itself; Twisted Reflection stays blocked');
+{
+  const { g, put } = pod([['Part the Waterveil', 'Twisted Reflection'], []]);
+  const me = g[0]; lands(put, me, 'Island', 9);
+  const pw = put(me, 'Part the Waterveil', 'hand');
+  me.cast(pw, me.castable(pw, 'awaken')); me.flush();
+  check('"Take an extra turn after this one. Exile Part the Waterveil." (awakened 6): extra turn, exiled, a 6/6 land', me.you.extraTurns === 1 && pw.zone === 'exile' && me.bf.some(o => o.counters && o.counters['+1/+1'] === 6 && me.isCreature(o)), [me.you.extraTurns, pw.zone]);
+  const tr = put(me, 'Twisted Reflection', 'hand'); me.audit(tr);
+  check('Twisted Reflection: entwine works, but switching power and toughness is not: blocked with that reason', skipsOf(me, 'Twisted Reflection').some(r => /switching/.test(r)), skipsOf(me, 'Twisted Reflection'));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
