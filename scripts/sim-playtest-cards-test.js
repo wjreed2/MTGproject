@@ -718,12 +718,13 @@ function attackWith(t, ag, pairs) {
 
 console.log('Sonic — flash-or-haste, the discarded card, a player\'s second spell, cant-lose, a countered ability');
 {
-  // Sonic attacks: a +1/+1 counter on each creature you control with flash or haste — not the others.
+  // Sonic attacks: a +1/+1 counter on each creature you control with flash or haste — not the others. (Its "is dealt
+  // damage" trigger is flagged: that event never happens in play.)
   const { t, g, put } = pod([['Sonic the Hedgehog', 'Hearthborn Battler', 'Hill Giant'], []]);
   const me = g[0], so = put(me, 'Sonic the Hedgehog'), hb = put(me, 'Hearthborn Battler'), hg = put(me, 'Hill Giant');
   attackWith(t, me, [[so, g[1]]]);
   const c = o => (o.counters || {})['+1/+1'] || 0;
-  check('Sonic attacks: Sonic and the hasty Hearthborn Battler get a counter, the Hill Giant does not', c(so) === 1 && c(hb) === 1 && c(hg) === 0 && !skipsOf(me, 'Sonic the Hedgehog').length, { so: c(so), hb: c(hb), hg: c(hg), skips: skipsOf(me, 'Sonic the Hedgehog') });
+  check('Sonic attacks: Sonic and the hasty Hearthborn Battler get a counter, the Hill Giant does not', c(so) === 1 && c(hb) === 1 && c(hg) === 0 && skipsOf(me, 'Sonic the Hedgehog').every(r => /^trigger event never happens in play \(dealt_damage\)/.test(r)), { so: c(so), hb: c(hb), hg: c(hg), skips: skipsOf(me, 'Sonic the Hedgehog') });
 }
 {
   // Grab the Prize: 2 to each opponent only when the card discarded to cast it wasn't a land.

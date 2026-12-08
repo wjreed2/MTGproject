@@ -226,5 +226,224 @@ console.log('Damage to a planeswalker: recorded as damage this turn; lifelink co
   check('Sanguinary Priest: 1 damage to Rowan, and its controller gains 1 life (lifelink)', rw.counters.loyalty === 4 && me.you.life - l0 === 1, { loy: rw.counters.loyalty, gained: me.you.life - l0 });
 }
 
+console.log('\nexalted (702.83): one trigger per instance when a creature attacks alone, none with two attackers');
+for (const card of ['Akrasan Squire', 'Noble Hierarch', 'Dawnray Archer']) for (const two of [false, true]) {
+  // "Exalted (Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)"
+  const { t, g, put } = pod([[card, 'Hill Giant', 'Llanowar Elves'], ['Hill Giant'], ['Hill Giant']]);
+  const me = g[0]; put(me, card); const hg = put(me, 'Hill Giant'); const el = put(me, 'Llanowar Elves');
+  const l = g[1].you.life; attackWith(t, me, two ? [[hg, g[1]], [el, g[2]]] : [[hg, g[1]]]);
+  check(`${card}: ${two ? 'two attackers: no exalted, Giant deals 3' : 'Giant attacks alone: +1/+1, deals 4'}`, l - g[1].you.life === (two ? 3 : 4), l - g[1].you.life);
+}
+{
+  // Sublime Archangel: exalted, and "Other creatures you control have exalted." + Cathedral of War (exalted land): Archangel, Cathedral, Giant, Elves = 4 instances
+  const { t, g, put } = pod([['Sublime Archangel', 'Cathedral of War', 'Hill Giant', 'Llanowar Elves'], ['Hill Giant']]);
+  const me = g[0]; put(me, 'Sublime Archangel'); put(me, 'Cathedral of War'); const hg = put(me, 'Hill Giant'); put(me, 'Llanowar Elves');
+  const l = g[1].you.life; attackWith(t, me, [[hg, g[1]]]);
+  check('Sublime Archangel + Cathedral of War: four instances of exalted, the lone Giant deals 3 + 4 = 7', l - g[1].you.life === 7, l - g[1].you.life);
+}
+{
+  // Rafiq of the Many: exalted + "Whenever a creature you control attacks alone, it gains double strike until end of turn."
+  const { t, g, put } = pod([['Rafiq of the Many', 'Hill Giant'], ['Hill Giant']]);
+  const me = g[0]; put(me, 'Rafiq of the Many'); const hg = put(me, 'Hill Giant');
+  const l = g[1].you.life; attackWith(t, me, [[hg, g[1]]]);
+  check('Rafiq: the lone Giant gets +1/+1 and double strike: 4 + 4 = 8', l - g[1].you.life === 8, l - g[1].you.life);
+}
+{
+  // Finest Hour: exalted; "Whenever a creature you control attacks alone, if it's the first combat phase of the turn, untap
+  // that creature. After this phase, there is an additional combat phase."
+  const { t, g, put } = pod([['Finest Hour', 'Hill Giant'], ['Hill Giant']]);
+  const me = g[0]; put(me, 'Finest Hour'); const hg = put(me, 'Hill Giant'); const l = g[1].you.life;
+  const pOf = h => me.opps.find(p => p.game === h);
+  for (const x of t.games) x.pilot.chooseBlocks = () => new Map();
+  me.pilot.chooseAttackers = h => { h.attackPlan = new Map([[hg, pOf(g[1])]]); return hg.tapped ? [] : [hg]; };
+  me.pilot.chooseDefender = (h, a) => h.attackPlan && h.attackPlan.get(a);
+  t.active = me; me.extraCombats = 0;
+  for (let c = 0; c <= me.extraCombats && c < 6; c++) me.combatPhase(c);
+  me.flush();
+  check('Finest Hour: first combat untaps the Giant (4 damage), it attacks alone again in the extra combat (+1/+1 more: 5) = 9', l - g[1].you.life === 9 && me.extraCombats === 1, { dl: l - g[1].you.life, extra: me.extraCombats });
+}
+
+console.log('\n"attacks and isn\'t blocked" (the unblocked event)');
+{
+  // Murk Dwellers: "Whenever this creature attacks and isn't blocked, it gets +2/+0 until end of combat."
+  const { t, g, put } = pod([['Murk Dwellers'], ['Hill Giant']]);
+  const me = g[0]; const md = put(me, 'Murk Dwellers'); const l = g[1].you.life;
+  attackWith(t, me, [[md, g[1]]]);
+  check('Murk Dwellers unblocked: 2 + 2 = 4 damage', l - g[1].you.life === 4, l - g[1].you.life);
+}
+{
+  const { t, g, put } = pod([['Murk Dwellers'], ['Hill Giant']]);
+  const me = g[0]; const md = put(me, 'Murk Dwellers'); const hg = put(g[1], 'Hill Giant');
+  g[1].pilot._blocks = () => new Map([[md, [hg]]]);
+  attackWith(t, me, [[md, g[1]]]);
+  check('Murk Dwellers blocked by Hill Giant: no +2/+0, the Giant takes 2 and lives', hg.zone === 'battlefield' && (hg.damage || 0) === 2, { z: hg.zone, d: hg.damage });
+}
+{
+  // Guiltfeeder: "Whenever this creature attacks and isn't blocked, defending player loses 1 life for each card in their graveyard."
+  const { t, g, put } = pod([['Guiltfeeder'], ['Hill Giant x3']]);
+  const me = g[0], op = g[1]; const gf = put(me, 'Guiltfeeder'); put(op, 'Hill Giant', 'graveyard'); put(op, 'Hill Giant', 'graveyard'); put(op, 'Hill Giant', 'graveyard');
+  const l = op.you.life; attackWith(t, me, [[gf, op]]);
+  check('Guiltfeeder unblocked: defending player loses 3 (graveyard) + 0 combat (0/4)', l - op.you.life === 3, l - op.you.life);
+}
+
+console.log('\nsimultaneous deaths look back (603.10a); a creature that left and came back is a new object');
+{
+  // Soul Collector: "Whenever a creature dealt damage by Soul Collector this turn dies, return that card to the battlefield under your control."
+  const { t, g, put } = pod([['Soul Collector', 'Murder'], ['Hill Giant']], { pilot: aimFirst });
+  const me = g[0], op = g[1]; const sc = put(me, 'Soul Collector'); const v = put(op, 'Hill Giant'); lands(me, put, 'Swamp', 3);
+  me.damageCreature(v, 1, sc); castFrom(me, put, 'Murder'); t.settle(); me.flush();
+  check('Soul Collector: the Giant it damaged dies: returns under my control', me.bf.some(o => o.def.name === 'Hill Giant'), skipsOf(me, 'Soul Collector'));
+}
+{
+  // Craw Wurm (6/4) attacks; Soul Collector (3/4, +1/+1 counter: 4/5) blocks: both die at once; the Wurm still returns
+  // (a leaves-the-battlefield trigger looks back: Soul Collector was on the battlefield when the Wurm died).
+  const { t, g, put } = pod([['Soul Collector'], ['Craw Wurm']]);
+  const me = g[0], op = g[1]; const sc = put(me, 'Soul Collector'); const cw = put(op, 'Craw Wurm'); sc.counters = { '+1/+1': 1 };
+  me.pilot._blocks = () => new Map([[cw, [sc]]]);
+  attackWith(t, op, [[cw, me]]); t.settle(); me.flush();
+  check('Soul Collector trades with Craw Wurm: both die together, the Wurm returns under my control', sc.zone === 'graveyard' && me.bf.some(o => o.def.name === 'Craw Wurm'), { sc: sc.zone, cw: cw.zone });
+}
+{
+  // Wight: "Whenever a creature dealt damage by this creature this turn dies, create a tapped 2/2 black Zombie creature token and exile that card."
+  const { t, g, put } = pod([['Wight', 'Murder'], ['Hill Giant']], { pilot: aimFirst });
+  const me = g[0], op = g[1]; const c = put(me, 'Wight'); const v = put(op, 'Hill Giant'); lands(me, put, 'Swamp', 3);
+  me.damageCreature(v, 1, c); castFrom(me, put, 'Murder'); t.settle(); me.flush();
+  const z = me.bf.filter(o => o.isToken && /zombie/i.test(o.def.name));
+  check('Wight: a tapped Zombie token, and the Giant card exiled', z.length === 1 && z[0].tapped && v.zone === 'exile', { z: z.map(o => o.tapped), v: v.zone });
+}
+{
+  // Abattoir Ghoul: "Whenever a creature dealt damage by Abattoir Ghoul this turn dies, you gain life equal to that creature's toughness."
+  const { t, g, put } = pod([['Abattoir Ghoul', 'Murder'], ['Craw Wurm']], { pilot: aimFirst });
+  const me = g[0], op = g[1]; const c = put(me, 'Abattoir Ghoul'); const v = put(op, 'Craw Wurm'); lands(me, put, 'Swamp', 3);
+  me.damageCreature(v, 1, c); const l0 = me.you.life; castFrom(me, put, 'Murder'); t.settle(); me.flush();
+  check("Abattoir Ghoul: gain 4 (Craw Wurm's toughness)", me.you.life - l0 === 4, me.you.life - l0);
+}
+for (const card of ['Vampiric Dragon', 'Sengir Vampire']) {
+  // "Whenever a creature dealt damage by this creature this turn dies, put a +1/+1 counter on this creature."
+  const { t, g, put } = pod([[card, 'Murder'], ['Llanowar Elves']], { pilot: aimFirst });
+  const me = g[0], op = g[1]; lands(me, put, 'Swamp', 3); const vd = put(me, card); const el = put(op, 'Llanowar Elves');
+  me.damageCreature(el, 0.5, vd); castFrom(me, put, 'Murder'); t.settle(); me.flush();
+  check(`${card}: a creature it damaged this turn dies: +1/+1 counter`, plus(vd) === 1, { c: plus(vd), sk: skipsOf(me, card) });
+}
+{
+  const { t, g, put } = pod([['Sengir Vampire', 'Murder', 'Cloudshift'], ['Hill Giant']], { pilot: aimFirst });
+  const me = g[0], op = g[1]; const sv = put(me, 'Sengir Vampire'); const v = put(op, 'Hill Giant'); lands(me, put, 'Swamp', 3); lands(me, put, 'Plains', 1);
+  me.damageCreature(v, 1, sv); castFrom(me, put, 'Cloudshift', { want: sv }); castFrom(me, put, 'Murder'); t.settle(); me.flush();
+  check('Sengir Vampire blinked after dealing damage: it is a new object, the Giant dying gives no counter (400.7)', sv.bfEntries === 2 && v.zone === 'graveyard' && plus(sv) === 0, { e: sv.bfEntries, v: v.zone, c: plus(sv) });
+}
+
+console.log('\n"put there from the battlefield this turn"');
+{
+  // Brought Back: "Choose up to two target permanent cards in your graveyard that were put there from the battlefield this turn. Return them to the battlefield tapped."
+  const { t, g, put } = pod([['Brought Back', 'Hill Giant', 'Llanowar Elves'], []]);
+  const me = g[0]; lands(me, put, 'Plains', 3); const a = put(me, 'Hill Giant'), b = put(me, 'Llanowar Elves');
+  me.destroy(a); me.destroy(b); me.flush(); castFrom(me, put, 'Brought Back');
+  check('Brought Back: both return, tapped', a.zone === 'battlefield' && b.zone === 'battlefield' && a.tapped && b.tapped, [a.zone, a.tapped, b.zone, b.tapped]);
+}
+{
+  // Othelm: "{2}, {T}: Choose target creature card in your graveyard that was put there from the battlefield this turn. Return it to the battlefield tapped."
+  const { g, put } = pod([['Othelm, Sigardian Outcast', 'Hill Giant'], []]);
+  const me = g[0]; lands(me, put, 'Plains', 2); const ot = put(me, 'Othelm, Sigardian Outcast'); const a = put(me, 'Hill Giant'); me.destroy(a); me.flush();
+  const rec = ot.def.activated[0]; const info = me.activatable(ot, rec); if (info) { me.activate(ot, rec, info); me.flush(); }
+  check('Othelm: the Giant returns tapped', a.zone === 'battlefield' && a.tapped, [a.zone, a.tapped, !!info]);
+}
+{
+  // Thrilling Encore: "Put onto the battlefield under your control all creature cards in all graveyards that were put there from the battlefield this turn."
+  const { g, put } = pod([['Thrilling Encore', 'Hill Giant x2'], ['Craw Wurm']]);
+  const me = g[0], op = g[1]; lands(me, put, 'Swamp', 5); const a = put(me, 'Hill Giant'); const w = put(op, 'Craw Wurm'); const b = put(me, 'Hill Giant', 'graveyard');
+  me.destroy(a); op.destroy(w); me.flush(); op.flush(); castFrom(me, put, 'Thrilling Encore');
+  check("Thrilling Encore: my Giant and the opponent's Wurm come under my control; the Giant never on the battlefield stays", a.zone === 'battlefield' && me.bf.some(o => o.def.name === 'Craw Wurm') && b.zone === 'graveyard', { a: a.zone, w: w.zone, b: b.zone });
+}
+{
+  // Grim Return: "Choose target creature card in a graveyard that was put there from the battlefield this turn. Put that card onto the battlefield under your control."
+  const { g, put } = pod([['Grim Return'], ['Craw Wurm']]);
+  const me = g[0], op = g[1]; lands(me, put, 'Swamp', 3); const w = put(op, 'Craw Wurm'); op.destroy(w); op.flush();
+  castFrom(me, put, 'Grim Return');
+  check("Grim Return: the opponent's Wurm that died this turn comes under my control", me.bf.some(o => o.def.name === 'Craw Wurm'), w.zone);
+}
+{
+  // Gerrard: "When Gerrard dies, exile it and return to the battlefield all artifact and creature cards in your graveyard that were put there from the battlefield this turn."
+  const { t, g, put } = pod([['Gerrard, Weatherlight Hero', 'Hill Giant', 'Ornithopter'], []]);
+  const me = g[0]; const ge = put(me, 'Gerrard, Weatherlight Hero'), a = put(me, 'Hill Giant'), o = put(me, 'Ornithopter');
+  me.destroy(a); me.destroy(o); me.flush(); me.destroy(ge); me.flush(); t.settle(); me.flush();
+  check('Gerrard dies: Gerrard exiled; the Giant and Ornithopter return', ge.zone === 'exile' && a.zone === 'battlefield' && o.zone === 'battlefield', [ge.zone, a.zone, o.zone]);
+}
+
+console.log('\nkicked spells');
+for (const k of [false, true]) {
+  // Risen Riptide: "Whenever you cast a kicked spell, this creature has base power and toughness 5/5 until end of turn."
+  const { g, put } = pod([['Risen Riptide', 'Burst Lightning'], ['Craw Wurm']]);
+  const me = g[0]; lands(me, put, 'Mountain', k ? 5 : 1); const c = put(me, 'Risen Riptide');
+  const bl = put(me, 'Burst Lightning', 'hand'); const info = me.castable(bl, 'hand'); me.cast(bl, info); me.flush();
+  const ch = me.chars(c);
+  check(`Risen Riptide: ${k ? 'kicked Burst Lightning: base 5/5' : 'unkicked: printed 2/5... unchanged'}`, !!bl.kicked === k && (k ? ch.power === 5 && ch.toughness === 5 : ch.power !== 5), [ch.power, ch.toughness, bl.kicked]);
+}
+{
+  // Rumbling Aftershocks: "... deal damage to any target equal to the number of times that spell was kicked."
+  const { g, put } = pod([['Rumbling Aftershocks', 'Burst Lightning'], ['Craw Wurm']]);
+  const me = g[0], op = g[1]; lands(me, put, 'Mountain', 5); put(me, 'Rumbling Aftershocks'); me.pilot.mayDo = () => true;
+  const l = op.you.life; const bl = put(me, 'Burst Lightning', 'hand'); const info = me.castable(bl, 'hand'); me.cast(bl, info); me.flush(); op.flush();
+  check('Rumbling Aftershocks: Burst Lightning kicked once at the opponent: 4, and 1 from the Aftershocks = 5', bl.kicked === 1 && l - op.you.life === 5, { k: bl.kicked, l: l - op.you.life });
+}
+{
+  // Sunbringer's Touch: "Bolster X, where X is the number of cards in your hand. Each creature you control with a +1/+1 counter on it gains trample until end of turn."
+  const { g, put } = pod([["Sunbringer's Touch", 'Hill Giant', 'Llanowar Elves', 'Murder', 'Shock'], []]);
+  const me = g[0]; lands(me, put, 'Forest', 6); const hg = put(me, 'Hill Giant'), el = put(me, 'Llanowar Elves'); put(me, 'Murder', 'hand'); put(me, 'Shock', 'hand');
+  castFrom(me, put, "Sunbringer's Touch"); const h = me.you.hand.length;
+  check(`Sunbringer's Touch: X = cards in hand (${h}) counters on the Elves (least toughness), they gain trample, the Giant doesn't`, h === 2 && plus(el) === h && me.hasKw(el, 'trample') && !me.hasKw(hg, 'trample'), { c: plus(el), h });
+}
+
+console.log('\nother wrong cards');
+{
+  // Old Way Phyrexian: "Creatures you control with toxic lose toxic and gain infect."
+  const { g, put } = pod([['Old Way Phyrexian', 'Flensing Raptor', 'Hill Giant'], []]);
+  const me = g[0]; put(me, 'Old Way Phyrexian'); const fr = put(me, 'Flensing Raptor'); const hg = put(me, 'Hill Giant');
+  const k = me.chars(fr).keywords;
+  check('Old Way Phyrexian: the Raptor (toxic) loses toxic and gains infect; the Giant gains nothing', k.has('infect') && !k.has('toxic') && !me.chars(hg).keywords.has('infect'), [...k]);
+}
+{
+  // Faceless Devourer: "When this creature enters, exile another target creature with shadow. When this creature leaves the battlefield, return the exiled card ..."
+  const { t, g, put } = pod([['Faceless Devourer'], ['Soltari Foot Soldier', 'Hill Giant']]);
+  const me = g[0], op = g[1]; const sfs = put(op, 'Soltari Foot Soldier'), hg = put(op, 'Hill Giant'); const fd = put(me, 'Faceless Devourer');
+  const ok1 = sfs.zone === 'exile' && hg.zone === 'battlefield'; me.destroy(fd); me.flush(); t.settle(); op.flush();
+  check('Faceless Devourer: exiles the shadow creature (not the Giant); it returns to its owner when the Devourer leaves', ok1 && sfs.zone === 'battlefield' && op.bf.includes(sfs), [ok1, sfs.zone]);
+}
+{
+  // Lyna: "{3}: Put a shadow counter on another target creature." + "Whenever a creature you control with shadow deals combat damage to a player, draw a card."
+  const { t, g, put } = pod([['Lyna, Veil of Vengeance', 'Hill Giant'], []]);
+  const me = g[0]; const ly = put(me, 'Lyna, Veil of Vengeance'); const hg = put(me, 'Hill Giant'); lands(me, put, 'Plains', 3);
+  const rec = ly.def.activated[0]; const info = me.activatable(ly, rec); if (info) { me.activate(ly, rec, info); me.flush(); }
+  const h0 = me.you.hand.length; attackWith(t, me, [[hg, g[1]]]);
+  check('Lyna: the Giant with a shadow counter has shadow; it deals combat damage to a player: draw a card', me.hasKw(hg, 'shadow') && me.you.hand.length - h0 === 1, { sh: me.hasKw(hg, 'shadow'), d: me.you.hand.length - h0 });
+}
+{
+  // Twist Allegiance: "You and target opponent each gain control of all creatures the other controls until end of turn. Untap those creatures. Those creatures gain haste until end of turn."
+  const { g, put } = pod([['Twist Allegiance', 'Hill Giant'], ['Craw Wurm']]);
+  const me = g[0], op = g[1]; lands(me, put, 'Mountain', 7); const mine = put(me, 'Hill Giant'); mine.tapped = true; const th = put(op, 'Craw Wurm'); th.tapped = true;
+  castFrom(me, put, 'Twist Allegiance');
+  const w = me.bf.find(o => o.def.name === 'Craw Wurm'), h = op.bf.find(o => o.def.name === 'Hill Giant');
+  check('Twist Allegiance: I control the Wurm and the opponent my Giant, both untapped with haste', !!w && !!h && !w.tapped && !h.tapped && me.hasKw(w, 'haste') && op.hasKw(h, 'haste'), { w: !!w, h: !!h });
+  me.runAt(me.endStep || []); me.flush(); op.flush();
+  check('Twist Allegiance: at end of turn each creature goes back', op.bf.some(o => o.def.name === 'Craw Wurm') && me.bf.some(o => o.def.name === 'Hill Giant'), { me: me.bf.map(o => o.def.name), op: op.bf.map(o => o.def.name) });
+}
+
+console.log('\nflagged, not played wrong: events the kernel never emits, flanking, block requirements');
+{
+  const { g, put } = pod([['Jareth, Leonine Titan', 'Metropolis Reformer', 'Cavalry Master', 'Madame Vastra', 'Hill Giant'], []]);
+  const me = g[0]; for (const n of ['Jareth, Leonine Titan', 'Metropolis Reformer', 'Cavalry Master', 'Madame Vastra', 'Hill Giant']) put(me, n);
+  check('Jareth ("Whenever Jareth blocks"): flagged, the block event never happens in play', skipsOf(me, 'Jareth, Leonine Titan').some(r => /never happens in play \(block\)/.test(r)), skipsOf(me, 'Jareth, Leonine Titan'));
+  check('Metropolis Reformer ("is dealt damage"): flagged', skipsOf(me, 'Metropolis Reformer').some(r => /\(dealt_damage\)/.test(r)), skipsOf(me, 'Metropolis Reformer'));
+  check('Cavalry Master: flanking is flagged (no blocker gets -1/-1)', skipsOf(me, 'Cavalry Master').includes('keyword: flanking'), skipsOf(me, 'Cavalry Master'));
+  check('Madame Vastra: "must be blocked if able" is flagged', skipsOf(me, 'Madame Vastra').some(r => /block requirement/.test(r)), skipsOf(me, 'Madame Vastra'));
+  check('Hill Giant: nothing flagged', !skipsOf(me, 'Hill Giant').length, skipsOf(me, 'Hill Giant'));
+}
+{
+  // Battlegrace Angel: "Exalted. Whenever a creature you control attacks alone, it gains lifelink until end of turn." — "it" is the attacker.
+  const { t, g, put } = pod([['Battlegrace Angel', 'Hill Giant'], ['Hill Giant']]);
+  const me = g[0]; put(me, 'Battlegrace Angel'); const hg = put(me, 'Hill Giant'); const l = me.you.life;
+  attackWith(t, me, [[hg, g[1]]]);
+  check('Battlegrace Angel: the lone Giant (4/4 with exalted) gains lifelink: I gain 4', me.you.life - l === 4, me.you.life - l);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

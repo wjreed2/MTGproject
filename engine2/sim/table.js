@@ -27,7 +27,7 @@ const MAX_TRIGGERS = 20000;
 
 const FORWARDED = new Set(['creature_card_gy', 'player_attacks', 'player_attacked', 'cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
   'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain', 'mill']);
-const UNBLOCKABLE = ['unblockable', 'shadow', 'horsemanship', 'fear', 'intimidate'];
+const UNBLOCKABLE = ['unblockable'];   // shadow, horsemanship, fear, intimidate: blockable by some creatures (canBlock)
 
 // Rules a permanent sets for other players, read from its text once per card.
 const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
@@ -233,7 +233,13 @@ class Table {
     try { this._settle(); } finally { this.settling = false; }
   }
   _settle() {
-    for (const g of this.games) { if (g.eliminated) continue; g.dirty(); g.sba(); }
+    // Each check of the state-based actions is one event for every player (704.3): what dies in it dies at the same time.
+    for (let guard = 0; guard < 50; guard++) {
+      let any = false;
+      this.lookBack = [];
+      try { for (const g of this.games) { if (g.eliminated) continue; g.dirty(); if (g.sbaPass()) any = true; } } finally { this.lookBack = null; }
+      if (!any) break;
+    }
     for (const g of this.living()) if (g.you.life <= 0 || (g.you.poison || 0) >= 10) this.eliminate(g, g.you.life <= 0 ? 'life total reached 0' : 'ten poison counters');
   }
 
@@ -526,6 +532,7 @@ class Table {
     if (!a.has('flying') && blockOnlyFliers(blocker.def)) return false;
     // Sidar Kondo: "Creatures your opponents control without flying or reach can't block creatures with power 2 or less."
     if (!b.has('flying') && !b.has('reach') && ag.chars(attacker).power <= 2 && ag._rulesText('sidar', /creatures your opponents control without flying or reach can'?t block creatures with power 2 or less/i)) return false;
+    if (a.has('horsemanship') && !b.has('horsemanship')) return false;           // 702.31b
     // Landwalk (islandwalk, desertwalk…), fear, intimidate, skulk, shadow.
     for (const k of a) { const lw = /^([a-z]+)walk$/.exec(k); if (lw && lw[1] !== 'plane' && dg.bf.some(o => o.def.isLand && (lw[1] === 'land' || F.hasSub(dg, o, lw[1])))) return false; }
     const bc = blocker.def.colors || [], isArt = blocker.def.types.has('artifact');
