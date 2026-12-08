@@ -1472,6 +1472,61 @@ for (const c of require('./fixtures/playtest-cards.json').cards) if (!ALL.has(c.
   check('Sneak (the person\'s): asked as "Sneak"; the Hill Giant returns to hand and Raphael is on the battlefield', !!asked && /^Sneak:/.test(asked.text) && at(T, 0, 'Hill Giant') === 'hand' && !!raph, { text: asked && asked.text, giant: at(T, 0, 'Hill Giant'), raph: !!raph, life: T.games[1].you.life, refused: refusals(A) });
 }
 
+{
+  // Gift at the person's seat: Long River's Pull at an AI artifact spell — asked whether to promise the gift; promised,
+  // the opponent draws and the artifact is countered.
+  let gift = null, cast = false;
+  const relic = made({ name: 'Test Relic', types: ['artifact'], cost: '{2}' });
+  const { T, A } = scenario(deckOf(["Long River's Pull"], 'Island'), deckOf([relic], 'Mountain'),
+    { 0: { battlefield: ['Island', 'Island'], hand: ["Long River's Pull"] }, 1: { battlefield: ['Mountain', 'Mountain'], hand: ['Test Relic'] } },
+    { ask(p) {
+        if (p.kind === 'priority' && p.reason === 'stack' && p.item === 'spell' && p.source === 1 && !cast) { const c = p.legal.find(a => a.counters); if (c) { cast = true; return { type: 'cast', id: c.id }; } }
+        if (p.kind === 'yesno' && p.what === 'gift') { gift = p; return { yes: true }; }
+        return null; } }, { maxTurns: 2 });
+  check("Gift (the person's): asked whether to promise it; promised, Long River's Pull counters the Test Relic (an artifact spell)", !!gift && at(T, 1, 'Test Relic') === 'graveyard' && at(T, 0, "Long River's Pull") === 'graveyard',
+    { gift: gift && gift.text, relic: at(T, 1, 'Test Relic'), refused: refusals(A) });
+}
+{
+  // Strive at the person's seat: asked how many targets beyond the first (and which), the cost rising with each.
+  let asked = null, picked = null;
+  const { T, A } = scenario(deckOf(['Solidarity of Heroes', 'Hill Giant', 'Grizzly Bears', 'Serra Angel'], 'Forest'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Hill Giant', 'Grizzly Bears', 'Serra Angel'], hand: ['Solidarity of Heroes'] }, 1: {},
+      after(T) { const g = T.games[0]; g.bf.filter(o => g.isCreature(o) && o.def.name !== 'Test Commander').forEach((o, i) => g.addCounter(o, '+1/+1', i + 1)); } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.so) return null; A.so = 1; return { type: 'cast', card: { name: 'Solidarity of Heroes' } }; },
+      ask(p) {
+        if (p.kind === 'number' && p.what === 'strive') { asked = p; return { value: 1 }; }
+        if (p.kind === 'choose' && p.what === 'targets' && p.options.some(o => o.name === 'Hill Giant')) { picked = p; return { choose: ['Hill Giant', 'Grizzly Bears'].map(n => p.options.find(o => o.name === n).key) }; }
+        return null; } }, { maxTurns: 1 });
+  const g = T.games[0], c = n => (g.bf.find(o => o.def.name === n).counters || {})['+1/+1'];
+  check('Strive (the person\'s): asked how many extra targets (up to 1 with five lands); the two picked double, the third does not', !!asked && asked.max === 1 && !!picked && c('Hill Giant') === 2 && c('Grizzly Bears') === 4 && c('Serra Angel') === 3,
+    { max: asked && asked.max, picked: !!picked, counters: ['Hill Giant', 'Grizzly Bears', 'Serra Angel'].map(c), refused: refusals(A) });
+}
+{
+  // Promise of Loyalty cast by the person: they choose which creature of theirs keeps the vow counter.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['Promise of Loyalty', 'Hill Giant', 'Grizzly Bears'], 'Plains'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Plains', 'Plains', 'Hill Giant', 'Grizzly Bears'], hand: ['Promise of Loyalty'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.pl) return null; A.pl = 1; return { type: 'cast', card: { name: 'Promise of Loyalty' } }; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'keep') { asked = p; return { choose: [p.options.find(o => o.name === 'Grizzly Bears').key] }; } return null; } }, { maxTurns: 1 });
+  check('Promise of Loyalty (the person\'s): they keep the Grizzly Bears they pick, with a vow counter; the Hill Giant is sacrificed', !!asked && at(T, 0, 'Grizzly Bears') === 'battlefield' && at(T, 0, 'Hill Giant') === 'graveyard' && (T.games[0].bf.find(o => o.def.name === 'Grizzly Bears').counters || {}).vow === 1,
+    { asked: asked && asked.options.map(o => o.name), bears: at(T, 0, 'Grizzly Bears'), giant: at(T, 0, 'Hill Giant'), refused: refusals(A) });
+}
+{
+  // Forgotten Ancient at the person's upkeep: how many counters move, and onto which creature.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['Forgotten Ancient', 'Hill Giant'], 'Forest'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Forest', 'Forgotten Ancient', 'Hill Giant'] }, 1: {},
+      after(T) { const g = T.games[0]; g.addCounter(g.bf.find(o => o.def.name === 'Forgotten Ancient'), '+1/+1', 3); } },
+    { ask(p) {
+        if (p.kind === 'yesno' && /Forgotten Ancient/.test(p.text || '')) return { yes: true };
+        if (p.kind === 'number' && p.what === 'move_counters') { if (asked) return { value: 0 }; asked = p; return { value: 2 }; }
+        if (p.kind === 'choose' && p.what === 'targets' && p.options.some(o => o.name === 'Hill Giant')) return { choose: [p.options.find(o => o.name === 'Hill Giant').key] };
+        return null; } }, { maxTurns: 2 });
+  const g = T.games[0], c = n => ((g.bf.find(o => o.def.name === n) || {}).counters || {})['+1/+1'] || 0;
+  check('Forgotten Ancient (the person\'s): asked how many of its three to move; the two they name go onto the Hill Giant', !!asked && /it has 3/.test(asked.text) && c('Hill Giant') === 2 && c('Forgotten Ancient') >= 1,
+    { asked: asked && asked.text, giant: c('Hill Giant'), ancient: c('Forgotten Ancient'), refused: refusals(A) });
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

@@ -173,6 +173,12 @@ class Table {
 
   eliminate(g, reason) {
     if (g.eliminated || this.over) return;
+    // "You can't lose the game and your opponents can't win the game" (Herald of Eternal Dawn, Platinum Angel): while it
+    // stays, a lethal life total, poison, commander damage or an empty library does not put them out (a concession does).
+    if (!/conced/i.test(String(reason || '')) && this.cantLose(g)) {
+      if (g.cantLoseNoted !== this.turnId()) { g.cantLoseNoted = this.turnId(); this.note(`  ${g.name} can't lose the game (${this.cantLose(g).def.name})`); }
+      return;
+    }
     g.eliminated = true; g.over = true; g.won = false; g.winReason = reason; g.outTurn = this.round;
     this.stack = this.stack.filter(x => x.g !== g); g.queue.length = 0;       // their spells and abilities leave with them
     this.order.push(g.seat);
@@ -180,8 +186,18 @@ class Table {
     const left = this.living();
     if (left.length === 1) this.declare(left[0], 'last player standing');
   }
+  /** The cleanup step: damage and "until end of turn" effects wear off everywhere (a copy until end of turn: Cursed Mirror). */
+  cleanup() {
+    for (const v of this.games) { for (const o of v.bf) { o.damage = 0; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'eot'); if (o.cloneUntil) { o.def = o.frontDef; o.frontDef = null; o.cloneUntil = null; v.note(`    ${o.def.name} is itself again`); } } v.dirty(); }
+    this.settle();
+  }
+  /** The permanent that says its controller can't lose the game, if any. */
+  cantLose(g) { return g.bf.find(o => !o.neutered && (o.def._cantLose !== undefined ? o.def._cantLose : (o.def._cantLose = /\byou can'?t lose the game\b/i.test(o.def.text || '')))) || null; }
+  /** Someone's permanent says "your opponents can't win the game". */
+  cantWin(g) { return this.games.some(h => h !== g && !h.eliminated && h.bf.some(o => !o.neutered && /\byour opponents can'?t win the game\b/i.test(o.def.text || ''))); }
   declare(g, reason) {
     if (this.over) return;
+    if (reason !== 'last player standing' && this.cantWin(g)) { g.note(`  ${g.name} can't win the game (an opponent's permanent says so)`); return; }
     this.over = true; this.winner = g; this.reason = reason;
     for (const x of this.games) { x.over = true; x.won = x === g; if (x === g) { x.winTurn = this.round; x.winReason = reason; } }
     this.note(`★ ${g.name} wins on turn ${this.round} (${reason})`);
@@ -604,8 +620,7 @@ class Table {
         g.yourTurn(false);
         while (g.you.extraTurns > 0 && !this.over && !g.eliminated) { g.you.extraTurns--; g.yourTurn(true); }
         // Cleanup: damage and "until end of turn" effects wear off everywhere.
-        for (const v of this.games) { for (const o of v.bf) { o.damage = 0; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'eot'); } v.dirty(); }
-        this.settle();
+        this.cleanup();
         // One entry per player turn, for the review timeline: where its log ends and how the table stands.
         if (this.opts.trace) this.timeline.push({ round: this.round, seat: g.seat, to: this.log.length,
           life: this.games.map(x => (x.eliminated ? null : x.you.life)),

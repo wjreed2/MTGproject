@@ -437,11 +437,23 @@ function makeDriver(c, port, hs) {
           if (kicked) { cost.generic = with2.generic; cost.pips = with2.pips; }
         }
       }
+      // Strive: how many targets beyond the first (each costs more); the AI's count is the default.
+      let strive = 0;
+      { const sv = g.striveCost(def);
+        if (sv && a.mode !== 'free') {
+          for (let i = 0; i < (base.strive || 0); i++) { cost.generic -= sv.generic; for (const p of sv.pips) { const j = cost.pips.indexOf(p); if (j >= 0) cost.pips.splice(j, 1); } }
+          const room = Math.max(0, g.striveCands(obj).length - 1);
+          let m = 0; const trial = cloneCost(cost);
+          while (m < room) { trial.generic += sv.generic; trial.pips.push(...sv.pips); if (!L.payPlan(g, trial, obj)) break; m++; }
+          strive = !m ? 0 : ev.strive != null ? Math.max(0, Math.min(m, ev.strive | 0)) : D.askNumber({ what: 'strive', card: obj, text: `${def.name}: how many targets beyond the first? (${L.costText(sv)} more each, up to ${m})`, min: 0, max: m, dflt: Math.min(m, base.strive || 0) });
+          for (let i = 0; i < strive; i++) { cost.generic += sv.generic; cost.pips.push(...sv.pips); }
+        } }
       const plan = D.planFrom(g, ev, cost, obj, sac ? s => s.obj !== sac : null);
       if (!plan) { D.refuse(`${def.name}: ${ev.tap ? 'the sources you named do not pay ' + L.costText(cost) : 'needs ' + L.costText(cost) + ' and that cannot be paid'}`, ev); return null; }
       const info = Object.assign({}, base, { cost, plan, x });
       delete info.sac; delete info.liveMode;
       if (kicked) info.kicks = 1;                   // the sim's own kicker count ("for each time it was kicked")
+      info.strive = strive;
       if (a.exileAfter) info.exileAfter = true;
       // A counterspell is aimed at a spell on the stack as it is cast.
       let aim = null;
@@ -748,6 +760,7 @@ function makeDriver(c, port, hs) {
           const t = x.target, tk = typeof t === 'number' ? 'player:' + t : typeof t === 'string' ? (/^\d+$/.test(t) ? 'player:' + t : t) : t && t.key ? t.key : t && t.seat != null ? 'player:' + t.seat : null;
           const d = tk ? defs.find(y => y.key === tk || (y.kind === 'player' && tk === 'player:' + y.seat)) || defs.find(y => y.name.toLowerCase() === String(tk).toLowerCase()) : defs.length === 1 || defs.filter(y => y.kind === 'player').length === 1 ? defs.find(y => y.kind === 'player') : null;
           if (!d) { errs.push(`${o.def.name}: attack whom? (${tk || 'no target'} is not a player or planeswalker you can attack)`); continue; }
+          if (d._.opp && !g.mayAttackAt(o, d._.opp)) { errs.push(`${o.def.name} can't attack ${d._.opp.name || 'that player'} while it has a ${o.vowAgainst.counter} counter`); continue; }
           picks.set(o, d);
         }
         if (picks.size > 1 && D.T.locked(g, 'one_attacker')) errs.push(`only one creature can attack each combat (${D.T.locked(g, 'one_attacker')[0].o.def.name})`);

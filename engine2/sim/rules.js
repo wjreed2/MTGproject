@@ -222,13 +222,14 @@ function classifyReplacement(rec) {
   if (ev === 'etb' && scope && (scope.types || []).map(lc).join() === 'land' && /lands you control enter untapped/.test(text)) return { kind: 'lands_untapped' };
   if (/^if you would proliferate, proliferate twice instead/.test(lc(a.text))) return { kind: 'proliferate_mult', k: 2 };
   // "You may have this enter as a copy of a creature you control."
-  if (ev === 'etb' && (e.op === 'clone' || e.op === 'copy_permanent') && /enter as a copy of/.test(text)) {
+  // "As this artifact enters, you may have it become a copy of any creature on the battlefield until end of turn, except it has haste" (Cursed Mirror).
+  if (ev === 'etb' && (e.op === 'clone' || e.op === 'copy_permanent') && (/enter as a copy of/.test(text) || /as (?:this|~|it)[a-z ]* enters, you may have it become a copy of/.test(text))) {
     const filter = (e.target && e.target.object) || { types: ['creature'] };
     // Whose permanents it may copy: yours (the default), an opponent's, or any on the battlefield.
     const whose = filter.controller === 'opp' || /a copy of (a|an) [a-z ]+ an opponent controls/.test(text) ? 'opp' : /a copy of any [a-z ]+ on the battlefield|a copy of (a|an) [a-z ]+ on the battlefield/.test(text) ? 'any' : 'you';
     // "…except it's a Vehicle artifact with crew 3 and it loses all other card types" (Imposter Mech).
     const veh = /except it'?s a vehicle artifact with crew (\d+) and it loses all other card types/.exec(text);
-    return { kind: 'clone', filter, whose, vehicleCrew: veh ? +veh[1] : null, notLegendary: /isn'?t legendary|not legendary/.test(text) };
+    return { kind: 'clone', filter, whose, vehicleCrew: veh ? +veh[1] : null, notLegendary: /isn'?t legendary|not legendary/.test(text), untilEot: /become a copy of[^.]*until end of turn/.test(text), haste: /except it has haste/.test(text) };
   }
   // Fog Bank: "Prevent all combat damage that would be dealt to and dealt by this creature" — read in combat (table.js preventsCombat).
   if (/^prevent all combat damage that would be dealt (to and dealt by|by) (this creature|~)\.?$/.test(lc(a.text).trim())) return { kind: 'combat_prevent' };

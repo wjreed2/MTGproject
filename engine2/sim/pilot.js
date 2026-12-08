@@ -171,6 +171,9 @@ function makePilot(options) {
     }
     return (d._prot = out);
   }
+  // Gift counterspells (Long River's Pull): "If the gift was promised, instead counter target spell."
+  function giftCounter(d) { return (d.additional || []).some(ac => /^gift\b/i.test(ac.text || '')) ? spellEffects(d).flatMap(e => e.op === 'branch' && /gift was promised/i.test((e.condition && e.condition.text) || '') ? e.sub || [] : []).find(e => e.op === 'counter_spell') || null : null; }
+  function giftCounterFits(d, spell, item, g) { const gc = giftCounter(d); return !!gc && spellFits(gc.target && gc.target.object, spell, item, g); }
   function spellFits(f, spell, item, g) {
     // "Counter target spell or ability that targets a permanent you control."
     if (f && /that targets/i.test(f.text || '')) {
@@ -1624,6 +1627,22 @@ function makePilot(options) {
         if (info && info.cost.generic + info.cost.pips.length === 0) g.activate(obj, rec, info);
       }
     },
+    /**
+     * "Move any number of +1/+1 counters from this creature onto other creatures" (Forgotten Ancient): all of them onto the
+     * biggest creature that gets through (flying, trample, can't be blocked) when the source itself does not; else none.
+     */
+    chooseMoveCounters(g, src, kind, have, cands) {
+      if (kind !== '+1/+1') return [];
+      const evades = o => ['flying', 'trample', 'unblockable', 'menace', 'shadow'].some(k => g.hasKw(o, k));
+      if (g.isCreature(src) && evades(src)) return [];
+      const best = cands.filter(o => evades(o) && !o.isToken).sort((a, b) => g.chars(b).power - g.chars(a).power)[0] || cands.filter(evades)[0];
+      return best ? [[best, have]] : [];
+    },
+    /** Which opponent's ability on the stack to counter (Tishana's Tidebinder): a permanent's over a bare trigger, the newest first. */
+    chooseStackAbility(g, items) {
+      const perm = it => it.src && it.src.zone === 'battlefield' && (it.src.def.isCreature || it.src.def.types.has('artifact') || it.src.def.isPlaneswalker);
+      return items.slice().reverse().sort((a, b) => (perm(b) ? 1 : 0) - (perm(a) ? 1 : 0))[0] || null;
+    },
     chooseKeep(g, cs) {
       const mortal = cs.filter(o => !g.hasKw(o, 'indestructible'));
       const pool = mortal.length ? mortal : cs;
@@ -1690,6 +1709,15 @@ function makePilot(options) {
       return g.you.hand.length >= 9 && lib < 40 && !g.you.noMaxHand;
     },
     /** Counter this spell? Returns { obj, info } for the cheapest counterspell that can, or null. */
+    /**
+     * Gift ("you may promise an opponent a gift"): promised only when the spell needs it — a gift counterspell aimed at a
+     * spell its plain mode can't counter. Otherwise the opponent's card is not worth handing over.
+     */
+    chooseGift(g, obj, opts) {
+      const ce = counterEffect(obj.def), aim = opts && opts.aim;
+      if (!ce || !aim || aim.kind !== 'spell' || !aim.obj) return false;
+      return !spellFits(ce.target && ce.target.object, aim.obj, aim, g) && giftCounterFits(obj.def, aim.obj, aim, g);
+    },
     chooseCounter(g, item) {
       const spell = item.obj, aim = item.aim;
       // A counterspell: only the player whose spell it would stop fights back.
@@ -1700,7 +1728,7 @@ function makePilot(options) {
       let best = null;
       for (const o of g.you.hand) {
         const ce = counterEffect(o.def);
-        if (!ce || !spellFits(ce.target && ce.target.object, spell, item, g)) continue;
+        if (!ce || !(spellFits(ce.target && ce.target.object, spell, item, g) || giftCounterFits(o.def, spell, item, g))) continue;
         const info = g.castable(o, 'hand');
         if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
       }
@@ -1779,7 +1807,7 @@ function makePilot(options) {
       if (!v.active) return null;
       if (v.step === 'blockers' && v.fights) {
         const fs = v.fights, mine = g === fs.ag;
-        if (!mine && ex('fog')) { const f = P.chooseFog(g, fs); if (f) return f; }
+        if (!mine && ex('fog')) { const f = P.chooseFog(g, fs) || P.chooseGambit(g, fs); if (f) return f; }
         if (!mine && ![...fs.blocks.values()].some(b => b.dg === g)) return null;
         const pairs = [...fs.blocks].filter(([a]) => a.zone === 'battlefield').map(([att, block]) => ({ att, block }));
         const unblocked = mine ? fs.assign.filter(([a, p]) => a.zone === 'battlefield' && p && !p.dead && !fs.blocks.has(a)).map(([att, opp]) => ({ att, opp })) : [];
@@ -1797,6 +1825,19 @@ function makePilot(options) {
     chooseFog(g, fs) {
       if (g.table.fog && g.table.fog.key === g.table.turnId()) return null;
       const FOG = /prevent all combat damage that would be dealt this turn/i;
+      if (!this.combatHurts(g, fs)) return null;
+      for (const o of g.you.hand) if (!o.def.isPermanent && FOG.test(o.def.text || '')) { const info = g.castable(o, 'hand'); if (info) return { obj: o, info }; }
+      for (const o of g.bf) for (const rec of o.def.activated) if (FOG.test(rec.a.text || '')) { const info = g.activatable(o, rec); if (info) return { obj: o, rec, info }; }
+      return null;
+    },
+    /** Illusionist's Gambit: the same danger as a fog, and the attackers go at someone else in an extra combat. */
+    chooseGambit(g, fs) {
+      if (!this.combatHurts(g, fs)) return null;
+      for (const o of g.you.hand) if (!o.def.isPermanent && /remove all attacking creatures from combat/i.test(o.def.text || '')) { const info = g.castable(o, 'hand'); if (info) return { obj: o, info }; }
+      return null;
+    },
+    /** The combat damage coming at us is lethal, or most of our life, or would kill several of our creatures. */
+    combatHurts(g, fs) {
       let incoming = 0, cmd = 0, losses = 0;
       for (const [att, p] of fs.assign) {
         if (att.zone !== 'battlefield' || !p || p.game !== g) continue;
@@ -1804,10 +1845,7 @@ function makePilot(options) {
         if (fs.blocks.has(att)) { const r = g.table.duel(fs.ag, att, fs.blocks.get(att), false); incoming += r.through; losses += r.killed.reduce((s, b) => s + threat(g, b), 0); continue; }
         incoming += n; if (att.isCommander) cmd = Math.max(cmd, n + (p.cmdDmg || 0));
       }
-      if (!(incoming >= g.you.life || cmd >= 21 || (incoming >= 7 && incoming * 2 >= g.you.life) || losses >= 8)) return null;
-      for (const o of g.you.hand) if (!o.def.isPermanent && FOG.test(o.def.text || '')) { const info = g.castable(o, 'hand'); if (info) return { obj: o, info }; }
-      for (const o of g.bf) for (const rec of o.def.activated) if (FOG.test(rec.a.text || '')) { const info = g.activatable(o, rec); if (info) return { obj: o, rec, info }; }
-      return null;
+      return incoming >= g.you.life || cmd >= 21 || (incoming >= 7 && incoming * 2 >= g.you.life) || losses >= 8;
     },
     /**
      * Another player's turn, at one of the table's windows. `w.kind` is 'attack' (their attackers

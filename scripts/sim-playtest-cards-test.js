@@ -590,5 +590,258 @@ console.log("Ingris's cards");
   check(`Ojer Axonil (power ${me.chars(oj).power}): Shock's 2 to an opponent becomes ${me.chars(oj).power}`, l0 - g[1].you.life === me.chars(oj).power && !skipsOf(me, oj.def.name).length, { dealt: l0 - g[1].you.life, skips: skipsOf(me, oj.def.name) });
 }
 
+
+console.log('Ms. Bumbleflower — second spell, land plays, vows, gift, strive, moved counters, a Gambit');
+const turnOf = (t, ag, key) => { t.active = ag; ag.turnKey = key || 'y2'; };
+/** `ag` attacks with each [creature, defending game] pair, once; nobody blocks. */
+function attackWith(t, ag, pairs) {
+  const pOf = h => ag.opps.find(p => p.game === h);
+  for (const x of t.games) x.pilot.chooseBlocks = () => new Map();
+  let once = true;
+  ag.pilot.chooseAttackers = h => { if (!once) return []; once = false; h.attackPlan = new Map(pairs.map(([a, d]) => [a, pOf(d)])); return pairs.map(x => x[0]); };
+  ag.pilot.chooseDefender = (h, a) => h.attackPlan && h.attackPlan.get(a);
+  t.active = ag; ag.extraCombats = 0;
+  for (let c = 0; c <= ag.extraCombats && c < 6; c++) ag.combatPhase(c);
+  ag.flush();
+}
+{
+  // Cosmogrand Zenith: "Whenever you cast your second spell each turn" — the second, not the first.
+  const { g, put } = pod([['Cosmogrand Zenith', 'Opt', 'Shock'], []]);
+  const me = g[0]; put(me, 'Cosmogrand Zenith');
+  const toks = () => me.bf.filter(o => o.isToken).length + me.bf.reduce((n, o) => n + ((o.counters || {})['+1/+1'] || 0), 0);
+  const t0 = toks(); castNow(me, put, 'Opt', ['Island']); const t1 = toks(); castNow(me, put, 'Shock', ['Mountain']);
+  check('Cosmogrand Zenith: nothing on the first spell, a mode (two Soldiers or a counter each) on the second', t1 === t0 && toks() > t1 && !skipsOf(me, 'Cosmogrand Zenith').length, { first: t1 - t0, second: toks() - t1, skips: skipsOf(me, 'Cosmogrand Zenith') });
+}
+{
+  const { g, put } = pod([['Ghirapur Orrery'], []]);
+  const me = g[0], l0 = me.landPlays(), o0 = g[1].landPlays();
+  put(me, 'Ghirapur Orrery');
+  check('Ghirapur Orrery: each player may play an additional land (its controller and the opponent alike)', me.landPlays() === l0 + 1 && g[1].landPlays() === o0 + 1 && !skipsOf(me, 'Ghirapur Orrery').length, { me: [l0, me.landPlays()], opp: [o0, g[1].landPlays()] });
+}
+{
+  // Mangara: two or more of the attacking player's creatures at you — one card; one at you, another elsewhere — none.
+  const { t, g, put } = pod([['Mangara, the Diplomat'], ['Hill Giant', 'Grizzly Bears', 'Llanowar Elves'], []]);
+  const me = g[0]; put(me, 'Mangara, the Diplomat');
+  const a = put(g[1], 'Hill Giant'), b = put(g[1], 'Grizzly Bears'), c = put(g[1], 'Llanowar Elves');
+  const h0 = me.you.hand.length; attackWith(t, g[1], [[a, me], [b, me], [c, g[2]]]);
+  const two = me.you.hand.length - h0;
+  const q = pod([['Mangara, the Diplomat'], ['Hill Giant', 'Grizzly Bears'], []]);
+  q.put(q.g[0], 'Mangara, the Diplomat'); const a2 = q.put(q.g[1], 'Hill Giant'), b2 = q.put(q.g[1], 'Grizzly Bears');
+  const h2 = q.g[0].you.hand.length; attackWith(q.t, q.g[1], [[a2, q.g[0]], [b2, q.g[2]]]);
+  check('Mangara: two attackers at you draws one card (once, not per attacker); one at you draws none', two === 1 && q.g[0].you.hand.length - h2 === 0 && !skipsOf(me, 'Mangara, the Diplomat').length, { two, one: q.g[0].you.hand.length - h2 });
+}
+{
+  // Kutzil: creatures with power above their base power dealing combat damage — one card per combat; unboosted, none.
+  const { t, g, put } = pod([['Kutzil, Malamet Exemplar', 'Hill Giant', 'Grizzly Bears'], []]);
+  const me = g[0]; put(me, 'Kutzil, Malamet Exemplar');
+  const a = put(me, 'Hill Giant'), b = put(me, 'Grizzly Bears'); me.addCounter(a, '+1/+1', 1); me.addCounter(b, '+1/+1', 1);
+  const h0 = me.you.hand.length; attackWith(t, me, [[a, g[1]], [b, g[1]]]);
+  const q = pod([['Kutzil, Malamet Exemplar', 'Hill Giant'], []]);
+  q.put(q.g[0], 'Kutzil, Malamet Exemplar'); const a2 = q.put(q.g[0], 'Hill Giant'); const h2 = q.g[0].you.hand.length;
+  attackWith(q.t, q.g[0], [[a2, q.g[1]]]);
+  check('Kutzil: two boosted attackers connect — one card; an unboosted one — none', me.you.hand.length - h0 === 1 && q.g[0].you.hand.length - h2 === 0 && !skipsOf(me, 'Kutzil, Malamet Exemplar').length, { boosted: me.you.hand.length - h0, plain: q.g[0].you.hand.length - h2, skips: skipsOf(me, 'Kutzil, Malamet Exemplar') });
+}
+{
+  // Kwain: each player may draw; only those who drew gain 1 life.
+  const { g, put } = pod([['Kwain, Itinerant Meddler'], [], []]);
+  const me = g[0], k = put(me, 'Kwain, Itinerant Meddler');
+  g[2].pilot.declineDraw = () => true;
+  const h = g.map(x => x.you.hand.length), l = g.map(x => x.you.life);
+  const rec = k.def.activated[0]; me.activate(k, rec, me.activatable(k, rec)); me.flush();
+  const dh = g.map((x, i) => x.you.hand.length - h[i]), dl = g.map((x, i) => x.you.life - l[i]);
+  check('Kwain: the two who draw gain 1 life each; the one who declines neither draws nor gains', JSON.stringify(dh) === '[1,1,0]' && JSON.stringify(dl) === '[1,1,0]' && !skipsOf(me, 'Kwain, Itinerant Meddler').length, { dh, dl, skips: skipsOf(me, 'Kwain, Itinerant Meddler') });
+}
+{
+  // Long River's Pull: a noncreature spell can be countered only with the gift promised — the opponent draws first.
+  const { t, g, put } = pod([["Long River's Pull", 'Island'], ['Opt']]);
+  const me = g[0]; put(me, 'Island'); put(me, 'Island');
+  const opt = put(g[1], 'Opt', 'hand'); put(g[1], 'Island');
+  const pull = put(me, "Long River's Pull", 'hand');
+  me.pilot.respond = (h, v) => v.top && v.top.g !== h && pull.zone === 'hand' ? { obj: pull, info: h.castable(pull, 'hand'), aim: v.top } : null;
+  const l1 = g[1].you.library.length; t.active = g[1];
+  g[1].cast(opt, g[1].castable(opt, 'hand')); g[1].flush();
+  check("Long River's Pull at Opt: the gift is promised (the opponent draws one), and Opt is countered (its own draw never happens)", pull.gift === true && opt.zone === 'graveyard' && l1 - g[1].you.library.length === 1 && !skipsOf(me, "Long River's Pull").length, { gift: pull.gift, opt: opt.zone, drew: l1 - g[1].you.library.length });
+  const bear = { obj: { def: { types: new Set(['creature']), isCreature: true } }, kind: 'spell', g: g[1] };
+  check("…aimed at a creature spell, no gift is needed or promised", me.pilot.chooseGift(me, pull, { aim: bear }) === false);
+}
+{
+  // Promise of Loyalty: each player keeps one creature with a vow counter; the vowed can't attack the caster, only others.
+  const { t, g, put } = pod([['Promise of Loyalty', 'Hill Giant'], ['Grizzly Bears', 'Llanowar Elves'], ['Hill Giant']]);
+  const me = g[0]; put(me, 'Hill Giant'); put(g[1], 'Grizzly Bears'); put(g[1], 'Llanowar Elves');
+  castNow(me, put, 'Promise of Loyalty', ['Plains', 'Plains', 'Plains', 'Plains', 'Plains']);
+  const kept = g[1].bf.filter(o => o.def.isCreature);
+  check('Promise of Loyalty: each player keeps one creature with a vow counter, the rest are sacrificed', kept.length === 1 && kept[0].counters.vow === 1 && me.bf.filter(o => o.def.isCreature).length === 1 && !skipsOf(me, 'Promise of Loyalty').length, { opp: kept.map(o => o.def.name), skips: skipsOf(me, 'Promise of Loyalty') });
+  attackWith(t, g[1], [[kept[0], me]]);
+  check('…sent at the caster, the vowed creature attacks another player instead', kept[0].attackedKey === g[1].turnKey && g[1].attackPlan.get(kept[0]).game === g[2] && !g[1].mayAttackAt(kept[0], g[1].opps.find(p => p.game === me)), { to: g[1].attackPlan.get(kept[0]) && g[1].attackPlan.get(kept[0]).name });
+}
+{
+  // Solidarity of Heroes: strive — one extra target per {1}{G} more; the counters double on each target.
+  const { g, put } = pod([['Solidarity of Heroes', 'Hill Giant', 'Grizzly Bears', 'Serra Angel'], []]);
+  const me = g[0], xs = ['Hill Giant', 'Grizzly Bears', 'Serra Angel'].map(n => put(me, n));
+  xs.forEach((o, i) => me.addCounter(o, '+1/+1', i + 1));
+  for (let i = 0; i < 5; i++) put(me, 'Forest');
+  const so = put(me, 'Solidarity of Heroes', 'hand'), si = me.castable(so, 'hand');
+  me.cast(so, si); me.flush();
+  check('Solidarity of Heroes with five lands: one extra target ({2}{G}{G} in all), the two with the most counters double', si && si.strive === 1 && si.cost.generic + si.cost.pips.length === 4 && JSON.stringify(xs.map(o => o.counters['+1/+1'])) === '[1,4,6]' && !skipsOf(me, 'Solidarity of Heroes').length, { strive: si && si.strive, counters: xs.map(o => o.counters['+1/+1']) });
+}
+{
+  // Forgotten Ancient: at upkeep its counters move onto a creature that gets through (it has no evasion itself).
+  const { g, put } = pod([['Forgotten Ancient', 'Serra Angel'], []]);
+  const me = g[0], fa = put(me, 'Forgotten Ancient'), an = put(me, 'Serra Angel');
+  me.addCounter(fa, '+1/+1', 3);
+  fire(me, fa, 1, { event: 'upkeep' });
+  check('Forgotten Ancient: its three counters move onto the flying Serra Angel', !(fa.counters['+1/+1'] > 0) && an.counters['+1/+1'] === 3 && !skipsOf(me, 'Forgotten Ancient').length, { fa: fa.counters, angel: an.counters, skips: skipsOf(me, 'Forgotten Ancient') });
+}
+{
+  // Tamiyo, Field Researcher +1: until your next turn, the chosen creature's combat damage draws a card.
+  const { t, g, put } = pod([['Tamiyo, Field Researcher', 'Hill Giant'], []]);
+  const me = g[0], tm = put(me, 'Tamiyo, Field Researcher'), a = put(me, 'Hill Giant');
+  me.activateLoyalty(tm, tm.def.loyaltyAbilities[0]); me.flush();
+  const h0 = me.you.hand.length; attackWith(t, me, [[a, g[1]]]);
+  const drew = me.you.hand.length - h0;
+  me.turnSeq++; const h1 = me.you.hand.length; a.tapped = false; attackWith(t, me, [[a, g[1]]]);
+  check('Tamiyo +1: the Hill Giant connects and draws a card; after Tamiyo\'s controller\'s next turn begins, no more', drew === 1 && me.you.hand.length - h1 === 0 && !skipsOf(me, 'Tamiyo, Field Researcher').length, { drew, later: me.you.hand.length - h1, skips: skipsOf(me, 'Tamiyo, Field Researcher') });
+}
+{
+  // Illusionist's Gambit: only in the declare blockers step of an opponent's turn; their attackers leave combat, untap, and
+  // attack someone else in an additional combat.
+  const { t, g, put } = pod([["Illusionist's Gambit"], ['Hill Giant', 'Serra Angel'], []]);
+  const me = g[0]; for (let i = 0; i < 4; i++) put(me, 'Island');
+  const gam = put(me, "Illusionist's Gambit", 'hand');
+  check("Illusionist's Gambit can't be cast in your own main phase", !me.castable(gam, 'hand'));
+  me.you.life = 6;
+  const a = put(g[1], 'Hill Giant'), b = put(g[1], 'Serra Angel'), l2 = g[2].you.life;
+  g[1].turnKey = 'y2'; attackWith(t, g[1], [[a, me], [b, me]]);
+  check("…facing 7 at 6 life: cast after blockers; no damage to you, and the two attack the third player in the extra combat", gam.zone === 'graveyard' && me.you.life === 6 && l2 - g[2].you.life === 7 && !skipsOf(me, "Illusionist's Gambit").length, { gam: gam.zone, life: me.you.life, third: l2 - g[2].you.life, skips: skipsOf(me, "Illusionist's Gambit") });
+}
+
+console.log('Sonic — flash-or-haste, the discarded card, a player\'s second spell, cant-lose, a countered ability');
+{
+  // Sonic attacks: a +1/+1 counter on each creature you control with flash or haste — not the others.
+  const { t, g, put } = pod([['Sonic the Hedgehog', 'Hearthborn Battler', 'Hill Giant'], []]);
+  const me = g[0], so = put(me, 'Sonic the Hedgehog'), hb = put(me, 'Hearthborn Battler'), hg = put(me, 'Hill Giant');
+  attackWith(t, me, [[so, g[1]]]);
+  const c = o => (o.counters || {})['+1/+1'] || 0;
+  check('Sonic attacks: Sonic and the hasty Hearthborn Battler get a counter, the Hill Giant does not', c(so) === 1 && c(hb) === 1 && c(hg) === 0 && !skipsOf(me, 'Sonic the Hedgehog').length, { so: c(so), hb: c(hb), hg: c(hg), skips: skipsOf(me, 'Sonic the Hedgehog') });
+}
+{
+  // Grab the Prize: 2 to each opponent only when the card discarded to cast it wasn't a land.
+  const run = keep => {
+    const { g, put } = pod([['Grab the Prize', 'Hill Giant'], []]);
+    const me = g[0]; put(me, 'Mountain'); put(me, 'Mountain');
+    for (const o of me.you.hand.splice(0)) { me.you.library.push(o); o.zone = 'library'; }
+    put(me, keep, 'hand');
+    const l = g[1].you.life; castNow(me, put, 'Grab the Prize');
+    return { dealt: l - g[1].you.life, skips: skipsOf(me, 'Grab the Prize') };
+  };
+  const a = run('Hill Giant'), b = run('Forest');
+  check('Grab the Prize: discarding the Hill Giant deals 2 to the opponent; discarding a Forest deals none', a.dealt === 2 && b.dealt === 0 && !a.skips.length && !b.skips.length, { a, b });
+}
+{
+  // Hearthborn Battler: any player's second spell deals 2 to target opponent — the opponent's own second spell too.
+  const { t, g, put } = pod([['Hearthborn Battler'], ['Opt', 'Shock']]);
+  const me = g[0]; put(me, 'Hearthborn Battler');
+  const opp = g[1]; t.active = opp; for (const n of ['Island', 'Mountain']) put(opp, n);
+  const l0 = opp.you.life;
+  const o1 = put(opp, 'Opt', 'hand'); opp.cast(o1, opp.castable(o1, 'hand')); opp.flush();
+  const l1 = opp.you.life;
+  const o2 = put(opp, 'Shock', 'hand'); opp.pilot.chooseAnyTarget = () => null; opp.cast(o2, opp.castable(o2, 'hand')); opp.flush();
+  check("Hearthborn Battler: nothing on the opponent's first spell; 2 damage to them on their second", l1 === l0 && l1 - opp.you.life >= 2 && !skipsOf(me, 'Hearthborn Battler').length, { first: l0 - l1, second: l1 - opp.you.life, skips: skipsOf(me, 'Hearthborn Battler') });
+}
+{
+  // Horned Loch-Whale: enters tapped unless it's your turn.
+  const { t, g, put } = pod([['Horned Loch-Whale // Lagoon Breach'], []]);
+  const me = g[0], nm = me.you.library.find(o => /^Horned Loch-Whale/.test(o.def.name)).def.name;
+  t.active = me; const a = put(me, nm); const mine = a.tapped;
+  me.move(a, 'hand'); me.flush(); t.active = g[1]; me.move(a, 'battlefield'); me.flush();
+  check("Horned Loch-Whale: untapped on your turn, tapped on an opponent's", mine === false && a.tapped === true && !skipsOf(me, nm).length, { mine, theirs: a.tapped, skips: skipsOf(me, nm) });
+}
+{
+  // Phelia: the exiled permanent comes back at the next end step under its owner's control; Phelia gets a counter only
+  // if it entered under her controller's control.
+  const { t, g, put } = pod([['Phelia, Exuberant Shepherd'], ['Serra Angel']]);
+  const me = g[0], ph = put(me, 'Phelia, Exuberant Shepherd'), an = put(g[1], 'Serra Angel');
+  fire(me, ph, 0, { event: 'attack' });
+  const gone = an.zone; runEnd(me);
+  const back = g[1].bf.includes(an) ? 'theirs' : me.bf.includes(an) ? 'mine' : an.zone;
+  check("Phelia: the opponent's Serra Angel is exiled, returns to its owner at the end step, and Phelia gets no counter", gone === 'exile' && back === 'theirs' && !((ph.counters || {})['+1/+1'] > 0) && !skipsOf(me, 'Phelia, Exuberant Shepherd').length, { gone, back, ph: ph.counters, skips: skipsOf(me, 'Phelia, Exuberant Shepherd') });
+}
+{
+  // Risona: combat damage to a player puts an indestructible counter on her, only if she has none.
+  const { t, g, put } = pod([['Risona, Asari Commander'], []]);
+  const me = g[0], ri = put(me, 'Risona, Asari Commander');
+  fire(me, ri, 0, { event: 'deal_combat_damage', amount: 3 }); fire(me, ri, 0, { event: 'deal_combat_damage', amount: 3 });
+  check('Risona: one indestructible counter (not two), and she is indestructible', ri.counters.indestructible === 1 && me.hasKw(ri, 'indestructible') && !skipsOf(me, 'Risona, Asari Commander').length, { c: ri.counters, skips: skipsOf(me, 'Risona, Asari Commander') });
+}
+{
+  // Goro-Goro: castable (its "Activate only if…" belongs to the Dragon ability); the Dragon only with an attacking modified creature.
+  const { t, g, put } = pod([['Goro-Goro, Disciple of Ryusei', 'Hill Giant'], []]);
+  const me = g[0]; for (let i = 0; i < 7; i++) put(me, 'Mountain');
+  const gg = put(me, 'Goro-Goro, Disciple of Ryusei', 'hand');
+  const castOk = !!me.castable(gg, 'hand'); me.cast(gg, me.castable(gg, 'hand')); me.flush(); gg.sick = false;
+  const rec = gg.def.activated.find(r => /Dragon/.test(r.a.text || ''));
+  const hg = put(me, 'Hill Giant'); hg.attacking = true; me.dirty();
+  const plain = !!me.activatable(gg, rec);
+  me.addCounter(hg, '+1/+1', 1); me.dirty();
+  const modified = !!me.activatable(gg, rec);
+  check('Goro-Goro: castable; the Dragon ability waits for an attacking modified creature (a +1/+1 counter)', castOk && !plain && modified && !skipsOf(me, 'Goro-Goro, Disciple of Ryusei').length, { castOk, plain, modified, skips: skipsOf(me, 'Goro-Goro, Disciple of Ryusei') });
+}
+{
+  // Herald of Eternal Dawn: at 0 life its controller stays in; once it leaves, they are out.
+  const { t, g, put } = pod([['Herald of Eternal Dawn'], [], []]);
+  const me = g[0], he = put(me, 'Herald of Eternal Dawn');
+  me.loseLife(45); g[1].checkOpp && g[1].checkOpp(g[1].opps.find(p => p.game === me));
+  const stayed = !me.eliminated;
+  me.move(he, 'graveyard'); me.flush(); me.loseLife(1);
+  check('Herald of Eternal Dawn: at -5 life its controller is still in; after it leaves, the next life loss puts them out', stayed && me.eliminated && !skipsOf(me, 'Herald of Eternal Dawn').length, { stayed, out: me.eliminated, skips: skipsOf(me, 'Herald of Eternal Dawn') });
+}
+{
+  // Your Temple Is Under Attack: the named modes are modes, not unknown keywords.
+  const { g, put } = pod([['Your Temple Is Under Attack'], []]);
+  const me = g[0]; castNow(me, put, 'Your Temple Is Under Attack', ['Plains', 'Plains', 'Plains']);
+  check('Your Temple Is Under Attack: cast, one mode happens, nothing skipped', !skipsOf(me, 'Your Temple Is Under Attack').length, skipsOf(me, 'Your Temple Is Under Attack'));
+}
+{
+  // Velomachus Lorehold: of the top seven, an instant or sorcery with mana value up to its power is cast free.
+  const { g, put } = pod([['Velomachus Lorehold', 'Brainstorm'], []]);
+  const me = g[0], ve = put(me, 'Velomachus Lorehold');
+  const bs = me.you.library.find(o => o.def.name === 'Brainstorm'); me.you.library.splice(me.you.library.indexOf(bs), 1); me.you.library.unshift(bs);
+  fire(me, ve, 0, { event: 'attack' });
+  check('Velomachus Lorehold: Brainstorm from the top seven is cast without paying (it ends in the graveyard)', bs.zone === 'graveyard' && !skipsOf(me, 'Velomachus Lorehold').length, { bs: bs.zone, skips: skipsOf(me, 'Velomachus Lorehold') });
+}
+{
+  // Tishana's Tidebinder: counters an opponent's triggered ability on the stack; its creature loses all abilities while the Tidebinder stays.
+  const { t, g, put } = pod([["Tishana's Tidebinder"], ['Mangara, the Diplomat']]);
+  const me = g[0], opp = g[1], ma = put(opp, 'Mangara, the Diplomat');
+  let resolved = false;
+  t.stack.push({ kind: 'ability', trigger: true, g: opp, src: ma, label: ma.def.name, effs: [], ctx: {}, resolve: () => { resolved = true; } });
+  const tb = put(me, "Tishana's Tidebinder");
+  const left = t.stack.some(it => it.src === ma);
+  const lost = !opp.hasKw(ma, 'lifelink');
+  me.move(tb, 'graveyard'); me.flush();
+  check("Tishana's Tidebinder: Mangara's trigger is countered, Mangara loses lifelink while the Tidebinder stays, and gets it back", !left && !resolved && lost && opp.hasKw(ma, 'lifelink') && !skipsOf(me, "Tishana's Tidebinder").length, { left, resolved, lost, back: opp.hasKw(ma, 'lifelink'), skips: skipsOf(me, "Tishana's Tidebinder") });
+}
+
+console.log("Sami's cards — prevented noncombat damage, a copy until end of turn");
+{
+  // Crystal Barricade: an opponent's Shock at your Hill Giant is prevented; combat damage is not.
+  const { t, g, put } = pod([['Crystal Barricade', 'Hill Giant'], ['Shock']]);
+  const me = g[0], cb = put(me, 'Crystal Barricade'), hg = put(me, 'Hill Giant');
+  const opp = g[1]; put(opp, 'Mountain'); t.active = opp;
+  opp.pilot.chooseAnyTarget = () => ({ obj: hg });
+  const sh = put(opp, 'Shock', 'hand'); opp.cast(sh, opp.castable(sh, 'hand')); opp.flush();
+  check('Crystal Barricade: Shock at the Hill Giant deals no damage (prevented)', hg.zone === 'battlefield' && hg.damage === 0 && !skipsOf(me, 'Crystal Barricade').length, { zone: hg.zone, dmg: hg.damage, skips: skipsOf(me, 'Crystal Barricade') });
+}
+{
+  // Cursed Mirror: enters as a copy of Serra Angel with haste, and is a Cursed Mirror again after the turn.
+  const { t, g, put } = pod([['Cursed Mirror'], ['Serra Angel']]);
+  const me = g[0]; put(g[1], 'Serra Angel');
+  me.pilot.chooseCreatures = (h, cs) => cs.filter(o => o.def.name === 'Serra Angel').slice(0, 1);
+  const cm = put(me, 'Cursed Mirror');
+  const as = { name: cm.def.name, haste: me.hasKw(cm, 'haste'), creature: me.isCreature(cm) };
+  t.cleanup();
+  check('Cursed Mirror: a Serra Angel with haste as it enters; itself again at the cleanup', as.name === 'Serra Angel' && as.haste && as.creature && cm.def.name === 'Cursed Mirror' && !skipsOf(me, 'Cursed Mirror').length, { as, after: cm.def.name, skips: skipsOf(me, 'Cursed Mirror') });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

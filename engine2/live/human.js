@@ -373,6 +373,31 @@ function makeHumanPilot(D) {
       if (!D.yesno({ what: 'may', card: src, text: `${src.def.name}: exile a land you control (its name is the one ${src.def.name} works for)?`, dflt: !!dflt })) return null;
       return D.choose({ what: 'imprint', text: `${src.def.name}: exile which land?`, cands: lands, min: 1, max: 1, dflt: [dflt || lands[0]], source: src })[0] || null;
     },
+    /** "Move any number of +1/+1 counters from this creature onto other creatures": how many, then onto which (shared out in turn). */
+    chooseMoveCounters(g, src, kind, have, cands) {
+      const dflt = ai.chooseMoveCounters(g, src, kind, have, cands);
+      const n = D.askNumber({ what: 'move_counters', card: src, text: `${src.def.name}: move how many ${kind} counters onto other creatures? (it has ${have})`, min: 0, max: have, dflt: dflt.reduce((s, x) => s + x[1], 0) });
+      if (!n) return [];
+      const to = D.choose({ what: 'targets', purpose: 'put_counter', text: `${src.def.name}: onto which creature${n > 1 ? 's (shared out in turn)' : ''}?`, cands, min: 1, max: Math.min(n, cands.length), dflt: dflt.length ? dflt.map(x => x[0]) : [cands[0]], source: src });
+      const out = new Map(); (to.length ? to : [cands[0]]).forEach(o => out.set(o, 0));
+      const ks = [...out.keys()]; for (let i = 0; i < n; i++) out.set(ks[i % ks.length], out.get(ks[i % ks.length]) + 1);
+      return [...out];
+    },
+    /** Which ability on the stack to counter (Tishana's Tidebinder). */
+    chooseStackAbility(g, items, src) {
+      const dflt = ai.chooseStackAbility(g, items), list = items.map(it => ({ obj: it.src, g: it.g, it }));
+      const pick = D.chooseStack(list, null, `${src ? src.def.name + ': c' : 'C'}ounter which ability? (${items.map(it => it.label || it.src.def.name).join(', ')})`);
+      return (pick && pick.it) || dflt;
+    },
+    /** "Each player chooses a creature they control" (Divine Reckoning, Promise of Loyalty): the one you keep; the rest go. */
+    chooseKeep(g, cs, src) {
+      return D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose the creature you keep (the rest are lost)`, cands: cs, min: 1, max: 1, dflt: [ai.chooseKeep(g, cs)], source: src })[0] || ai.chooseKeep(g, cs);
+    },
+    /** Gift: promise an opponent a gift as the spell is cast? The default is the AI's call (needed to counter that spell). */
+    chooseGift(g, obj, opts) {
+      const gi = (obj.def.additional || []).find(ac => /^gift\b/i.test(ac.text || '')), what = String((gi && gi.text) || 'Gift').replace(/\s*\(.*$/, '').replace(/^gift\s*/i, '');
+      return D.yesno({ what: 'gift', card: obj, text: `${obj.def.name}: promise an opponent a gift (${what || 'a gift'})? If you do, the spell does more.`, dflt: ai.chooseGift(g, obj, opts) });
+    },
     /** "Sacrifice a creature or discard a card" (Bone Shards): which one to pay. */
     chooseAdditionalCost(g, obj, list, dflt) {
       const word = ac => ({ sacrifice: 'Sacrifice', discard: 'Discard', pay_life: 'Pay life', tap_untapped: 'Tap' })[ac.kind] || ac.kind;

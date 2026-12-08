@@ -615,7 +615,7 @@ function whyNotCast(g, obj, mode) {
     return `${name} is a sorcery-speed spell: only in a main phase`;
   }
   if (def.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') return `${name} has no mana cost: it can only be cast another way`;
-  for (const r of def.restrictions || []) if (r.kind === 'cast_only_if') return `${name}: ${String(r.text || 'a casting restriction').slice(0, 80)} (the engine does not check this — cast it by hand)`;
+  for (const r of def.restrictions || []) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim())) return `${name}: ${String(r.text || 'a casting restriction').slice(0, 80)} (the engine does not check this — cast it by hand)`;
   if (T.cantCast(g, obj)) { const l = T.locksOn(g).find(x => /silence|sorcery_only|no_even/.test(x.l.kind)); return `you can't cast ${name} now${l ? ' (' + l.o.def.name + ')' : ''}`; }
   const nt = noTargetReason(g, def, obj);
   if (nt) return nt;

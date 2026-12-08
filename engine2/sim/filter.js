@@ -22,6 +22,12 @@ function interpretText(text) {
     return g.bf.some(x => x.attachedTo === o && (eq ? x.def.isEquipment : x.def.isAura));
   });
   eat(/\battached to (a|an|that) (creature|permanent)\b/g, (g, o) => !!o.attachedTo);
+  // Hearthborn Battler: "a player's second spell each turn" — the spell is its caster's second (third) this turn.
+  { const m = /\ba player'?s (second|third) spell each turn\b/.exec(rest); if (m) { const k = m[1] === 'second' ? 2 : 3; eat(/\ba player'?s (second|third) spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === k); } }
+  // Sonic: "each creature you control with flash or haste".
+  { const KW = '(flash|haste|flying|trample|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike)';
+    const m = new RegExp('\\bwith ' + KW + ' or ' + KW + '\\b').exec(rest);
+    if (m) eat(new RegExp('\\bwith ' + KW + ' or ' + KW + '\\b', 'g'), (g, o) => { const h = o.home || g; return h.hasKw(o, m[1]) || h.hasKw(o, m[2]); }); }
   eat(/\b(?:a player )?casts? their second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);   // Lotho: the spell is its caster's second this turn
   // Radagast, Volo: "that doesn't share a creature type with a creature you control [or a creature card in your graveyard]".
   eat(/\b(?:that )?doesn'?t share a creature type with a creature you control(?: or a creature card in your graveyard)?\b/g, (g, o) => !sharesType(g, o, /graveyard/.test(key)));
@@ -99,7 +105,8 @@ function interpretText(text) {
   eat(/\bof the chosen colou?r\b|\bchosen colou?r\b/g, (g, o, src) => (src && src.chosenColor ? o.def.colors.includes(src.chosenColor) : o.def.colors.some(c => g.identity.includes(c))));
   const kw = /\bwith (flying|haste|trample|menace|reach|vigilance|defender|lifelink|deathtouch|first strike|double strike|flash|infect)\b/g;
   let m;
-  while ((m = kw.exec(key))) { const k = m[1]; preds.push((g, o) => g.hadKw(o, k)); }
+  const kwKey = key.replace(/\bwith (flash|haste|flying|trample|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike) or (flash|haste|flying|trample|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike)\b/g, ' ');   // "with X or Y": read above
+  while ((m = kw.exec(kwKey))) { const k = m[1]; preds.push((g, o) => g.hadKw(o, k)); }
   rest = rest.replace(kw, ' ');
   // "with mana value X or less" / "with mana value X": X of the spell or ability resolving (or the kicker X its source was cast with).
   eat(/\b(?:each )?with mana value x( or less)?\b|\bmana value x( or less)?\b/g, (g, o, src) => { const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : null); if (x == null) return false; return /or less/.test(key) ? o.def.mv <= x : o.def.mv === x; });
@@ -115,6 +122,9 @@ function interpretText(text) {
   // "with mana cost {0} or {1}" (Urza's Saga): the printed cost exactly, so no colored or X costs, and no card without one.
   { const mc = /\bwith mana cost ((?:\{[^}]+\})+)(?: or ((?:\{[^}]+\})+))?/.exec(rest);
     if (mc) { const ok = [mc[1], mc[2]].filter(Boolean).map(x => x.toUpperCase()); eat(/\bwith mana cost ((?:\{[^}]+\})+)(?: or ((?:\{[^}]+\})+))?/g, (g, o) => ok.includes(String((o.def.cost && o.def.cost.raw) || '').toUpperCase())); } }
+  // Kutzil: "one or more creatures you control each with power greater than its base power deals combat damage to a player"
+  eat(/\b(?:one or more creatures you control )?each with power greater than its base power\b/g, (g, o) => o.def.basePower != null && g.chars(o).power > o.def.basePower);
+  eat(/\bdeals? combat damage to a player\b/g, null);
   eat(/\bwith mana value less than [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv < g.chars(src).power);
   // Alesha: "…with mana value less than or equal to Alesha's power"
   eat(/\b(?:with )?mana value less than or equal to [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv <= g.chars(src).power);
@@ -559,7 +569,23 @@ function condition(g, cond, ctx) {
     if (/^whenever the ring tempts you$/.test(t)) return true;   // the trigger's alias (ring_tempts) is the condition
     if (/^(?:whenever this creature )?mutates$/.test(t)) return true;   // the trigger's alias (mutates) is the condition
     if (/^if it has mutate$/.test(t)) { const o = about0; return !!(o && (o.def.alternative.some(a => a.name === 'mutate') || o.def.keywords.has('mutate'))); }   // read by the trigger's alias (exiled_from_hand)
-    if (/^if the gift was promised$|^for each target beyond the first$/.test(t)) return false;   // costs and side games nobody here pays or plays
+    // Gift: promised (or not) as the spell was cast (Game#cast, pilot.chooseGift).
+    if (/^(?:you may promise an opponent a gift as you cast this spell\. if you do|if the gift was promised|if the gift wasn'?t promised)$/.test(t)) { const s = ctx && ctx.src; const p = !!(s && s.gift); return /wasn'?t/.test(t) ? !p : p; }
+    if (/^for each target beyond the first$/.test(t)) return false;
+    // Grab the Prize: "If the discarded card wasn't a land card" — the card discarded to cast it (or by the clause before).
+    { const dc = /^if the discarded card (was|wasn'?t) an? (land|creature|nonland) card$/.exec(t);
+      if (dc) { const xs = (ctx && ctx.discarded && ctx.discarded.length ? ctx.discarded : (src && src.discardedFor)) || []; if (!xs.length) return false;
+        const is = o => dc[2] === 'nonland' ? !o.def.isLand : o.def.types.has(dc[2]); return dc[1] === 'was' ? xs.some(is) : !xs.some(is); } }
+    // Goro-Goro: "Activate only if you control an attacking modified creature" (counters, Equipment, or your Auras on it).
+    if (/^(?:activate only )?if you control an attacking modified creature$/.test(t)) return g.bf.some(o => o.attacking && g.isCreature(o) && g.isModified(o));
+    if (/^unless it'?s your turn$/.test(t)) return g.table ? g.table.active !== g : g.phase === 'opp';   // "enters tapped unless it's your turn"
+    // Phelia: "If it entered under your control" — the card just returned is on your battlefield.
+    if (/^if it entered under your control$/.test(t)) { const o = ctx && ctx.last && ctx.last[0]; return !!o && o.zone === 'battlefield' && (o.home || g) === g && g.bf.includes(o); }
+    { const hc = /^if (it|this creature) (has|doesn'?t have) an? ([a-z+\/0-9-]+) counter on it$/.exec(t);
+      if (hc && src) { const n = ((src.counters || {})[hc[3]] || 0) > 0; return hc[2] === 'has' ? n : !n; } }
+    if (/^if an ability of an artifact, creature, or planeswalker is countered this way$/.test(t)) return !!(ctx && ctx.counteredFrom);   // effects counter_spell
+    if (/^each player who drew a card this way$/.test(t)) return true;   // effects gain_life: the players ctx.drewWho names
+    if (/^for as long as it has an? [a-z]+ counter on it$/.test(t) && ctx && ctx.vowed) return true;   // effects restriction: Game#mayAttackAt   // effects gain_life: the players ctx.drewWho names
     if (/^if both targets are still legal as this ability resolves$/.test(t)) return true;
     if (/^if an? (creature|permanent|artifact|enchantment) is destroyed this way$/.test(t)) return !!(ctx && ctx.removed);
     if (/^each player who can'?t$/.test(t)) return false;
@@ -675,6 +701,15 @@ function condition(g, cond, ctx) {
     if (/^your first spell during each opponent'?s turn$/.test(t)) return (T ? T.active !== g : g.phase === 'opp') && ev.index === 1;
     if (/^your first spell each turn$/.test(t)) return ev.index === 1;
     if (/^a player casts their second spell each turn$/.test(t)) return ev.index === 2;
+    { const sm = /^(your|their) (second|third) spell each turn$/.exec(t); if (sm && ev.index != null) return ev.index === (sm[2] === 'second' ? 2 : 3) && (sm[1] === 'your' ? ev.controller !== 'opp' : true); }   // "their": whose is the trigger's subject
+    // Mangara: "Whenever an opponent attacks with creatures, if two or more of those creatures are attacking you and/or
+    // planeswalkers you control": that player's attackers sent at you, counted once (on the first of them).
+    if (/^if two or more of those creatures are attacking you(?: and\/or planeswalkers you control)?$/.test(t)) {
+      const ag = ev.opp && ev.opp.game, cb = ag && ag.combat, plan = ag && ag.attackPlan;
+      if (!cb || !plan) return false;
+      const mine = cb.attackers.filter(a => { const p = plan.get(a); return p && p.game === g; });
+      return mine.length >= 2 && mine[0] === ev.obj;
+    }
     if (/^if it(?:'?s not| isn'?t) (?:their|that player'?s) turn$/.test(t)) return T ? (ev.controller === 'opp' ? !!ev.opp && T.active !== ev.opp.game : T.active !== g) : ev.controller === 'opp';
     if (/^if a permanent was put into your hand from the battlefield this turn$/.test(t)) return g.toHandKey === g.turnKey;
     { const dm = /^if (\w+) or more creatures died this turn$/.exec(t); if (dm && num(dm[1]) != null) return (T ? T.games.reduce((k, x) => k + (x.eliminated ? 0 : x.diedThisTurn || 0), 0) : g.diedThisTurn) >= num(dm[1]); }

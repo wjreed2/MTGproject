@@ -231,7 +231,16 @@ const OPS = {
     if (n == null && /equal to the difference/i.test((e.n && e.n.formula) || '')) { const m = /fewer than (\w+) cards in (?:your )?hand/i.exec(ctx.abilityText || text); const k = m && ({ two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 }[m[1].toLowerCase()] || +m[1]); if (k) n = Math.max(0, k - g.you.hand.length); }
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'draw amount: ' + ((e.n && e.n.formula) || text));
     // An optional draw is declined rather than decking yourself.
-    if ((s === 'you' || s === 'all') && /\bmay\b/i.test(text + ' ' + ((e.condition && e.condition.text) || '') + ' ' + (ctx.abilityText || '')) && g.pilot.declineDraw(g, n)) return false;
+    const mayDraw = /\bmay\b/i.test(text + ' ' + ((e.condition && e.condition.text) || '') + ' ' + (ctx.abilityText || ''));
+    // "Each player may draw a card, then each player who drew a card this way gains 1 life" (Kwain): each player decides for themself.
+    if (s === 'all' && mayDraw && !ctx.announcing) {
+      ctx.drewWho = [];
+      if (!g.pilot.declineDraw(g, n)) { g.draw(n); ctx.drewWho.push(g); }
+      for (const o of oppsFor(g, s)) if (!(o.game && o.game.pilot && o.game.pilot.declineDraw(o.game, n))) { g.oppDraw(o, n); ctx.drewWho.push(o.game || o); }
+      if (ctx.drewWho.length) g.note(`    ${ctx.drewWho.length} player${ctx.drewWho.length > 1 ? 's' : ''} drew`);
+      return ctx.drewWho.length > 0;
+    }
+    if ((s === 'you' || s === 'all') && mayDraw && g.pilot.declineDraw(g, n)) return false;
     // "You and that player each draw that many cards": the player this event is about.
     if (e.target && e.target.who === 'target_player' && ctx.evt && ctx.evt.opp && /\bthat player\b/i.test(ctx.abilityText || '') && !/\btarget player\b/i.test(ctx.abilityText || '')) { if (!ctx.evt.opp.dead) g.oppDraw(ctx.evt.opp, n); return n > 0; }
     if ((s === 'you' || s === 'all') && n > 1 && !ctx.announcing) g.note(`    draw ${n}`);
@@ -314,7 +323,7 @@ const OPS = {
     else if (f && /\bdamage to it\.?$/i.test(e.text || '') && !f.all && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && g.isCreature(ctx.evt.obj)) {
       if (ctx.announcing) return false;
       const o = ctx.evt.obj, h = o.home || g;
-      o.damage = (o.damage || 0) + n; ctx.damaged = [o];
+      o.damage = (o.damage || 0) + g.shieldCreature(o, n); ctx.damaged = [o];
       g.note(`    ${n} damage to ${o.def.name}`);
       h.dirty(); h.sba(); if (g.table) g.table.settle();
       return true;
@@ -335,7 +344,7 @@ const OPS = {
         if (ctx.announcing) return false;
         for (const o of hitList) g.note(`    ${n} damage to ${o.home.name}'s ${o.def.name}`);
       }
-      for (const o of hitList) { o.damage += o.home && o.home !== g ? g.modDamage(n, ctx.src, { perm: true }) : n; }   // "…or a permanent an opponent controls" (Artist's Talent)
+      for (const o of hitList) { o.damage += g.shieldCreature(o, o.home && o.home !== g ? g.modDamage(n, ctx.src, { perm: true }) : n); }   // "…or a permanent an opponent controls" (Artist's Talent)
       ctx.damaged = hitList;
       g.dirty(); g.sba(); if (T) T.settle();
       return hitList.length > 0;
@@ -368,6 +377,11 @@ const OPS = {
     if (n == null) n = refQty(e, ctx);
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
     const s = side(e, ctx, 'you');
+    // "then each player who drew a card this way gains 1 life" (Kwain): the players the draw before this recorded.
+    if (/^each player who drew a card this way$/i.test(String((e.condition && e.condition.text) || '').trim()) && ctx.drewWho) {
+      for (const h of ctx.drewWho) { if (h === g) g.gainLife(n); else if (h.gainLife) h.gainLife(n); else h.life += n; }
+      return ctx.drewWho.length > 0;
+    }
     if (s === 'you' || s === 'all') g.gainLife(n);
     return n > 0;
   },
@@ -560,7 +574,7 @@ const OPS = {
       ? g.bf.filter(o => g.isCreature(o)).sort((a, b) => (b.isCommander ? 1 : 0) - (a.isCommander ? 1 : 0) || g.chars(b).power - g.chars(a).power)[0] : null;
     // A blink ("exile …, then return that card to the battlefield"): a commander's owner lets it go to exile, so it comes back.
     const blink = /\breturn (it|that card|those cards|them|the exiled cards?)\b[^.]*\bto the battlefield/i.test((e.text || '') + ' ' + (ctx.next && ctx.next.op === 'reanimate' && ctx.next.zone_from === 'exile' ? ctx.next.text || 'return it to the battlefield' : ''));
-    const did = removal(g, e, ctx, (o, h) => { if (o === spare) return; if (h && h !== g) { h.move(o, o.isCommander ? 'command' : 'exile'); blown(o); return; } if (g.move(o, 'exile', blink ? { blink: true } : undefined)) (ctx.exiled = ctx.exiled || []).push(o); blown(o); });
+    const did = removal(g, e, ctx, (o, h) => { if (o === spare) return; if (h && h !== g) { h.move(o, o.isCommander ? 'command' : 'exile'); if (o.zone === 'exile') (ctx.exiled = ctx.exiled || []).push(o); blown(o); return; } if (g.move(o, 'exile', blink ? { blink: true } : undefined)) (ctx.exiled = ctx.exiled || []).push(o); blown(o); });
     if (air && did && !ctx.announcing) g.bend('air');
     return did;
   },
@@ -632,6 +646,15 @@ const OPS = {
     return true;
   },
   sacrifice_forced(g, e, ctx) {
+    // "…and sacrifices the rest": each player, every creature but the one the clause before kept.
+    if (ctx.vowed && /^the rest$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && g.table) {
+      if (ctx.announcing) return false;
+      let gone = 0;
+      for (const h of [g].concat(g.livingOpps().map(p => p.game)).filter(Boolean))
+        for (const o of h.bf.filter(x => h.isCreature(x) && !ctx.vowed.includes(x))) if (h.sacrifice(o)) gone++;
+      g.table.settle();
+      return gone > 0;
+    }
     const s = side(e, ctx, 'opp1');
     // "That player sacrifices a creature of their choice" with no filter in the data: read the type off the text.
     const tm = !(e.target && e.target.object) && /\bsacrifices? an? (creature|artifact|enchantment|planeswalker|land|permanent)\b/i.exec(e.text || '');
@@ -683,9 +706,26 @@ const OPS = {
   },
   // Only ever cast in response at a real table (table.js): the spell it answers is waiting to resolve.
   counter_spell(g, e, ctx) {
+    // "Counter up to one target activated or triggered ability" (Tishana's Tidebinder): an opponent's ability on the stack.
+    if (/activated or triggered ability|target (?:activated|triggered) ability/i.test(String((e.target && e.target.object && e.target.object.text) || e.text || ''))) {
+      if (ctx.announcing || !g.table) return false;
+      const T = g.table, items = T.stack.filter(it => it.kind === 'ability' && it.g !== g && it.src && it.src.def);
+      if (!items.length) return false;
+      const it = g.pilot.chooseStackAbility ? g.pilot.chooseStackAbility(g, items, ctx.src) : items[items.length - 1];
+      if (!it || T.stack.indexOf(it) < 0) return false;
+      T.stack.splice(T.stack.indexOf(it), 1);
+      it.g.note(`    ${it.label || it.src.def.name}'s ability is countered`);
+      const s = it.src;
+      ctx.counteredFrom = s && s.zone === 'battlefield' && (s.def.isCreature || s.def.types.has('artifact') || s.def.isPlaneswalker) ? s : null;
+      return true;
+    }
     if (ctx.announcing) { if (ctx.aim) ctx.picked.set(e, [ctx.aim]); return false; }
-    const item = ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0];
+    // The spell it was aimed at as it was cast (a second counter clause — "instead counter target spell" — shares the aim).
+    const item = (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0]) || ctx.aim || null;
     if (!g.table || !item || g.table.stack.indexOf(item) < 0) return false;
+    // "Counter target creature spell": the card types it names must match (the aim was picked for the whole spell).
+    { const want = ((e.target && e.target.object && e.target.object.types) || []).map(t => String(t).toLowerCase()).filter(t => /^(creature|instant|sorcery|artifact|enchantment|planeswalker|battle)$/.test(t));
+      if (want.length && item.kind === 'spell' && item.obj && !want.some(t => item.obj.def.types.has(t))) return false; }
     if (item.g && item.g !== g) { ctx.thatController = item.g; ctx.removed = item.obj; }      // "its controller creates a 2/2 Bird" (Swan Song)
     return g.table.counter(item, g);
   },
@@ -709,8 +749,8 @@ const OPS = {
       if (mine.zone !== 'battlefield') break;
       const back = pw(o);
       g.note(`    ${mine.def.name} fights ${o.home.name}'s ${o.def.name}`);
-      o.damage += g.chars(mine).keywords.has('deathtouch') ? 999 : pw(mine);
-      if (!/deals damage equal to its power to/i.test(text)) mine.damage += g.chars(o).keywords.has('deathtouch') && back > 0 ? 999 : back;   // a "bite" is one-way
+      o.damage += g.shieldCreature(o, g.chars(mine).keywords.has('deathtouch') ? 999 : pw(mine));
+      if (!/deals damage equal to its power to/i.test(text)) mine.damage += g.shieldCreature(mine, g.chars(o).keywords.has('deathtouch') && back > 0 ? 999 : back);   // a "bite" is one-way
     }
     g.dirty(); g.sba(); T.settle();
     return picks.length > 0;
@@ -760,6 +800,12 @@ const OPS = {
     return picks.length > 0;
   },
   untap(g, e, ctx) {
+    if (ctx.removedAttackers && /^those attacking creatures$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) {
+      if (ctx.announcing) return false;
+      for (const o of ctx.removedAttackers) if (o.zone === 'battlefield') o.tapped = false;
+      ctx.removedFrom.dirty();
+      return ctx.removedAttackers.length > 0;
+    }
     // "Exile target creature card from a graveyard and untap this creature": no card to exile, no untap.
     if (ctx.prevDid === false && /exile target [^.]*? and untap\b/i.test(ctx.abilityText || '')) return false;
     const f = e.target && e.target.object;
@@ -997,6 +1043,28 @@ const OPS = {
   },
   put_counter(g, e, ctx) {
     const kind = e.counter_kind || '+1/+1';
+    if (/^any number of\b/i.test(String((e.n && e.n.formula) || '').trim()) && (ctx.moveCounters || ctx.announcing)) {
+      if (ctx.announcing || !ctx.moveCounters) return false;
+      for (const [o, k] of ctx.moveCounters) if (o.zone === 'battlefield') { g.addCounter(o, kind, k); g.note(`    moves ${k} ${kind} counter${k > 1 ? 's' : ''} onto ${o.def.name}`); }
+      const did = ctx.moveCounters.length > 0; ctx.moveCounters = null; g.sba();
+      return did;
+    }
+    // "Each player puts a vow counter on a creature they control and sacrifices the rest" (Promise of Loyalty):
+    // each player's own pilot (or the person) picks the one it keeps; ctx.vowed is what the next clauses read.
+    if (e.target && e.target.who === 'each_player' && /^a creature they control$/i.test(String((e.target.object && e.target.object.text) || '').trim()) && g.table) {
+      if (ctx.announcing) return false;
+      ctx.vowed = [];
+      for (const h of [g].concat(g.livingOpps().map(p => p.game)).filter(Boolean)) {
+        const cs = h.bf.filter(o => h.isCreature(o));
+        if (!cs.length) continue;
+        const keep = h.pilot.chooseKeep ? h.pilot.chooseKeep(h, cs, ctx.src) : cs[0];
+        if (!keep) continue;
+        h.addCounter(keep, kind, F.quantity(g, e.n, ctx, 1) || 1); ctx.vowed.push(keep);
+        g.note(`    ${h.name} puts a ${kind} counter on ${keep.def.name}`);
+      }
+      g.table.crossDirty = true;
+      return ctx.vowed.length > 0;
+    }
     // "Double the number of +1/+1 counters on each creature you control" / "…of each kind of counter on target creature".
     const dbl = /^double the number of (each kind of counter|\+1\/\+1 counters)/i.exec(((e.n && e.n.formula) || '').trim());
     if (ctx.announcing && (dbl || /poison/i.test(kind))) return false;
@@ -1004,7 +1072,12 @@ const OPS = {
       const f = (e.target && e.target.object) || { types: ['creature'] };
       const total = o => Object.entries(o.counters || {}).reduce((a, [k, v]) => a + (/each kind/i.test(dbl[1]) || k === '+1/+1' ? v : 0), 0);
       let ts = g.bf.filter(o => total(o) > 0 && F.matches(g, Object.assign({}, f, { controller: null, all: false }), o, ctx.src));
-      if (!f.all) ts = ts.sort((a, b) => total(b) - total(a)).slice(0, (e.target && e.target.n_targets) || 1);
+      if (!f.all) {
+        // How many targets: the card's number, or as many as were paid for (strive).
+        const n = (e.target && e.target.n_targets) || (ctx.src && ctx.src.striveTargets) || 1;
+        ts = ts.sort((a, b) => total(b) - total(a));
+        ts = g.isHuman && ts.length > 1 ? g.pilot.chooseOwnTargets(g, ts, Math.min(n, ts.length), { op: 'put_counter', src: ctx.src }) : ts.slice(0, n);
+      }
       for (const o of ts) for (const [k, v] of Object.entries(o.counters || {})) if (v > 0 && (/each kind/i.test(dbl[1]) || k === '+1/+1')) g.addCounter(o, k, v);
       if (ts.length) { g.note(`    double the counters on ${ts.length > 3 ? ts.length + ' permanents' : ts.map(o => o.def.name).join(', ')}`); g.sba(); }
       return ts.length > 0;
@@ -1070,6 +1143,21 @@ const OPS = {
   },
   remove_counter(g, e, ctx) {
     const kind = e.counter_kind || '+1/+1';
+    // "Move any number of +1/+1 counters from this creature onto other creatures" (Forgotten Ancient): how many and where
+    // is the pilot's (or the person's) call; the put_counter after this reads ctx.moveCounters.
+    if (/^any number of\b/i.test(String((e.n && e.n.formula) || '').trim()) && e.target && e.target.object && e.target.object.or_self) {
+      if (ctx.announcing) return false;
+      ctx.moveCounters = [];                                     // read below even when nothing moves
+      const src = ctx.src, have = (src && src.zone === 'battlefield' && (src.counters || {})[kind]) || 0;
+      const cands = g.bf.filter(o => o !== src && g.isCreature(o));
+      if (!have || !cands.length) return false;
+      const plan = (g.pilot.chooseMoveCounters ? g.pilot.chooseMoveCounters(g, src, kind, have, cands) : []).filter(([o, k]) => cands.includes(o) && k > 0);
+      let total = 0; for (const [, k] of plan) total += k;
+      if (!total || total > have) { g.note(`    ${src.def.name} keeps its counters`); return false; }
+      g.addCounter(src, kind, -total);
+      ctx.moveCounters = plan;
+      return true;
+    }
     const n = F.quantity(g, e.n, ctx, 1) || 1;
     const targets = ownTargets(g, e, ctx, { creatures: false }).filter(o => o.counters && o.counters[kind] > 0);
     for (const o of targets) g.addCounter(o, kind, -Math.min(n, o.counters[kind]));
@@ -1164,9 +1252,11 @@ const OPS = {
   reanimate(g, e, ctx) {
     // The second half of a blink: "…then return it to the battlefield".
     if (e.zone_from === 'exile' || (ctx.exiled && /\b(it|them|that card|those cards|each of them)\b/i.test(e.text || ''))) {
-      const back = (ctx.exiled || []).filter(o => o.zone === 'exile');
+      // An opponent's card goes back to its owner's battlefield ("under its owner's control"), never into yours.
+      const mine = /under your control/i.test(e.text || '');
+      const back = (ctx.exiled || []).filter(o => o.zone === 'exile' && (!o.home || o.home === g || !mine));
       if (!back.length) return false;
-      const ret = () => { for (const o of back) if (o.zone === 'exile') g.move(o, 'battlefield', { tapped: /\btapped\b/i.test(e.text || '') }); };
+      const ret = () => { for (const o of back) if (o.zone === 'exile') (o.home && o.home !== g ? o.home : g).move(o, 'battlefield', { tapped: /\btapped\b/i.test(e.text || '') }); if (g.table) g.table.crossDirty = true; };
       if (/end step|end of turn/i.test(e.text || '')) g.endStep.push(ret); else ret();
       ctx.last = back; ctx.exiled = null;
       return true;
@@ -1270,7 +1360,7 @@ const OPS = {
     // return it to the battlefield tapped …"' — Fake Your Own Death): the creature carries the trigger (obj.gained) until
     // the end of the turn (or for good); Game#emit fires it from there, dying included. "Target creature gets … and
     // gains …" is one target: the one the effect beside it picked.
-    if (e.granted && e.granted.kind === 'triggered' && e.granted.event && (e.sub || []).length && /^(eot|permanent)$/.test(untilOf(e))) {
+    if (e.granted && e.granted.kind === 'triggered' && e.granted.event && (e.sub || []).length && /^(eot|permanent|next_turn)$/.test(untilOf(e))) {
       if (ctx.announcing) return false;
       const same = k => k !== e && k.target && JSON.stringify(k.target) === JSON.stringify(e.target);
       let hosts = null;
@@ -1278,11 +1368,12 @@ const OPS = {
       if (!hosts && ctx.aimed && ctx.aimed.length) hosts = ctx.aimed.filter(o => o.zone === 'battlefield');
       if (!hosts) hosts = ownTargets(g, e, ctx);
       if (!hosts.length) return false;
-      const T = g.table, until = untilOf(e) === 'permanent' ? null : (T ? T.turnId() : g.turnKey);
+      // "Until your next turn" (Tamiyo, Field Researcher): while the granting player's turn count stays where it is.
+      const T = g.table, until = untilOf(e) === 'permanent' ? null : untilOf(e) === 'next_turn' ? { by: g, seq: g.turnSeq || 0 } : (T ? T.turnId() : g.turnKey);
       const rec = { a: { kind: 'triggered', trigger: { event: e.granted.event, subject: { or_self: true } }, effects: e.sub, text: text }, idx: 'gained:' + (ctx.src ? ctx.src.id : 0) + ':' + e.granted.event, granted: true };
       for (const o of hosts) {
         (o.gained = o.gained || []).push({ event: e.granted.event, rec, until, entry: o.bfEntries || 0, by: g });
-        g.note(`    ${o.def.name} gains "${text.slice(0, 70)}${text.length > 70 ? '…' : ''}"${until ? ' until end of turn' : ''}`);
+        g.note(`    ${o.def.name} gains "${text.slice(0, 70)}${text.length > 70 ? '…' : ''}"${until && until.by ? ' until your next turn' : until ? ' until end of turn' : ''}`);
       }
       return true;
     }
@@ -1417,6 +1508,14 @@ const OPS = {
       const nc = /\bnoncreature spell\b/i.test(at);
       return castFree(g.you.hand.filter(o => !nc || !o.def.isCreature), 1) > 0;
     }
+    // "Look at the top seven cards … You may cast an instant or sorcery spell with mana value less than or equal to
+    // Velomachus Lorehold's power from among them without paying its mana cost" — the cards just looked at.
+    if (from === 'library' && free && /from among them/i.test(e.text || '') && !ctx.announcing) {
+      const seen = (ctx.revealed || []).filter(o => o.zone === 'library');
+      const pw = /mana value less than or equal to [^.]*?'s power/i.test(at) && ctx.src ? g.chars(ctx.src).power : null;
+      const cands = seen.filter(o => !o.def.isLand && F.matches(g, Object.assign({}, f, { text: null }), o, ctx.src) && (pw == null || o.def.mv <= pw));
+      return castFree(cands, 1) > 0;
+    }
     if (from === 'exile' && ctx.last && ctx.last.length) {
       const pool = ctx.last.filter(o => o.zone === 'exile');
       if (free) {
@@ -1503,7 +1602,10 @@ const OPS = {
     g.you.extraTurns += Math.min(n, 5);
     return n > 0;
   },
-  extra_combat(g) { if (g.phase !== 'combat' && g.phase !== 'main1') return false; g.extraCombats++; return true; },
+  extra_combat(g, e, ctx) {
+    if (ctx && ctx.removedFrom) { if (ctx.announcing) return false; ctx.removedFrom.extraCombats++; return true; }   // Illusionist's Gambit: the attacking player's
+    if (g.phase !== 'combat' && g.phase !== 'main1') return false; g.extraCombats++; return true;
+  },
   win_game(g, e, ctx) { if (side(e, ctx, 'you') !== 'you') return false; g.win(cardName(ctx) + ' wins the game'); return true; },
   lose_game(g, e, ctx) {
     const s = side(e, ctx, 'opp1');
@@ -1610,6 +1712,44 @@ const OPS = {
 
   // Resolving these changes nothing a goldfish can observe.
   restriction(g, e, ctx) {
+    // "…that permanent loses all abilities for as long as this creature remains on the battlefield" (Tishana's Tidebinder).
+    if (e.restriction_kind === 'loses_abilities' && ctx.counteredFrom !== undefined && /for as long as this creature remains on the battlefield/i.test(e.text || '')) {
+      const h = ctx.counteredFrom, me = ctx.src;
+      if (ctx.announcing || !h || h.zone !== 'battlefield' || !me || me.zone !== 'battlefield') return false;
+      h.neutered = { aura: me }; me.pacifies = h; (h.home || g).dirty(); g.dirty();
+      g.note(`    ${h.def.name} loses all abilities while ${me.def.name} remains`);
+      return true;
+    }
+    // Illusionist's Gambit: "Remove all attacking creatures from combat and untap them. After this phase, there is an additional
+    // combat phase. Each of those creatures attacks that combat if able. They can't attack you or planeswalkers you control that
+    // combat." The attacking player's combat (Table#fights) loses its attackers; the next clauses read ctx.removedAttackers.
+    if (/^remove all attacking creatures from combat$/i.test(String(e.text || '').trim())) {
+      const fs = g.table && g.table.fights, ag = fs && fs.ag;
+      if (ctx.announcing || !ag || !ag.combat) return false;
+      const out = ag.combat.attackers.filter(o => o.zone === 'battlefield');
+      for (const o of out) { o.attacking = false; if (ag.attackPlan) ag.attackPlan.delete(o); if (ag.walkerPlan) ag.walkerPlan.delete(o); }
+      ag.combat.attackers = []; if (ag.combat.blocked) ag.combat.blocked.clear();
+      if (fs.blocks) for (const [, b] of fs.blocks) for (const x of b.blockers || []) x.blocking = false;
+      if (fs.blocks) fs.blocks.clear();
+      ctx.removedAttackers = out; ctx.removedFrom = ag;
+      g.note(`    ${out.length} attacking creature${out.length === 1 ? '' : 's'} removed from combat`);
+      ag.dirty(); g.table.crossDirty = true;
+      return out.length > 0;
+    }
+    if (ctx.removedAttackers && (e.restriction_kind === 'must_attack' || e.restriction_kind === 'cant_attack') && /that combat/i.test(e.text || '')) {
+      if (ctx.announcing) return false;
+      const ag = ctx.removedFrom, idx = (ag.combat ? ag.combat.index : 0) + 1;
+      for (const o of ctx.removedAttackers) o.gambit = { by: g, turn: ag.turnKey, idx };
+      return ctx.removedAttackers.length > 0;
+    }
+    // "Each of those creatures can't attack you or planeswalkers you control for as long as it has a vow counter on it":
+    // read by Game#mayAttackAt as attacks are declared.
+    { const vc = /^for as long as it has an? ([a-z]+) counter on it$/i.exec(String((e.condition && e.condition.text) || '').trim());
+      if (vc && ctx.vowed && e.restriction_kind === 'cant_attack' && /can'?t attack you/i.test((e.target && e.target.object && e.target.object.text) || e.text || '')) {
+        if (ctx.announcing) return false;
+        for (const o of ctx.vowed) o.vowAgainst = { by: g, counter: vc[1].toLowerCase() };
+        return ctx.vowed.length > 0;
+      } }
     if (/^(you may |then |and )?goad (target|each|all|up to|that|it\b|them\b)/i.test(String(e.text || '').trim())) return OPS.goad(g, e, ctx);   // pre-v7 goad as a restriction
     // "Players can't cast creature or planeswalker spells until the end of your next turn" (Single Combat).
     const cb = /^(players|your opponents|each opponent) can'?t cast ([a-z]+)(?: or ([a-z]+))? spells until the end of your next turn\.?$/i.exec(String(e.text || '').trim());
@@ -2266,7 +2406,7 @@ function anyTargetDamage(g, e, ctx, n, who) {
   if (pick.self) { if (g.eliminated) return false; g.note(`    ${n} damage to ${g.name}`); g.loseLife(n); return n > 0; }
   const o = pick.obj, h = o && o.home;
   if (!o || !legalTarget(g, o) || !h) return false;
-  if (h.isCreature(o)) { o.damage += n; ctx.damaged = [o]; }
+  if (h.isCreature(o)) { o.damage += g.shieldCreature(o, n); ctx.damaged = [o]; }
   else if (o.counters && o.counters.loyalty != null) o.counters.loyalty = Math.max(0, o.counters.loyalty - n);
   else if (o.counters && o.counters.defense != null) o.counters.defense = Math.max(0, o.counters.defense - n);
   g.note(`    ${n} damage to ${h === g ? '' : h.name + "'s "}${o.def.name}`);
@@ -2289,6 +2429,13 @@ function runList(g, list, ctx) {
   if (ctx.phantom == null) ctx.phantom = (list || []).some(isPhantom);
   for (let e of list || []) {
     if (g.over) break;
+    // "At the beginning of the next end step, return that card to the battlefield under its owner's control. If it entered
+    // under your control, …" (Phelia): the return and everything after it is one delayed trigger, run then with this ctx.
+    if (!ctx.announcing && e.op === 'reanimate' && /^at the beginning of the next end step, return (that card|it|them|those cards|the exiled card)\b/i.test(String(e.text || '').trim()) && list.indexOf(e) < list.length - 1) {
+      const rest = list.slice(list.indexOf(e) + 1), now = Object.assign({}, e, { text: String(e.text).replace(/^at the beginning of the next end step, r/i, 'R') });
+      g.endStep.push(() => { ctx.prevDid = undefined; run(g, [now].concat(rest), ctx); g.flush(); });
+      ctx.prevDid = true; any = true; break;
+    }
     if (ctx.skipNext) { ctx.skipNext = false; continue; }      // already applied as part of the effect before it
     ctx.next = list[list.indexOf(e) + 1] || null;
     // Live play: "target player draws / mills / loses life …" — the person says which player, themselves included.
@@ -2579,7 +2726,7 @@ function runList(g, list, ctx) {
         for (const p of g.livingOpps()) if (count.get(p.game)) g.damageOpp(p, count.get(p.game), { damage: true, src: ctx.src });
         g.note(`    ${sides.map(h => h.name + ' takes ' + count.get(h)).join(', ')}`);
       } else {
-        for (const h of sides) for (const o of h.bf) if (h.isCreature(o)) o.damage = (o.damage || 0) + count.get(h);
+        for (const h of sides) for (const o of h.bf) if (h.isCreature(o)) o.damage = (o.damage || 0) + g.shieldCreature(o, count.get(h));
         for (const h of sides) { h.dirty(); h.sba(); }
         if (g.table) g.table.settle();
       }
