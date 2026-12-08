@@ -679,7 +679,7 @@ function makePilot(options) {
     if (s > 0 && links) { if (links.has('amplifier')) s += 10; if (links.has('converter')) s += 8; if (links.has('fuel')) s += 4; if (links.has('critical')) s += 6; }
     return s;
   }
-  const shutsDown = d => d.isAura && /creature/i.test(d.keywords.get('enchant') || '') && /enchanted creature [^.]*?(can'?t attack(?! you\b)|can'?t block|loses all (other )?abilities|doesn'?t untap)/i.test(d.text || '');   // not the Vows: "can't attack you"
+  const shutsDown = d => d.isAura && /creature/i.test(d.keywords.get('enchant') || '') && (/enchanted creature [^.]*?(can'?t attack(?! you\b)|can'?t block|loses all (other )?abilities|doesn'?t untap)/i.test(d.text || '') || /enchanted permanent is a colou?rless land [^.]*loses all other card types and abilities/i.test(d.text || ''));   // not the Vows: "can't attack you"
   const landAuraHosts = (g, d) => g.bf.filter(o => g.isLandObj(o) && (d.enchantLand === 'land' || (d.enchantLand === 'basic land' ? o.def.supertypes.has('basic') : o.def.subLc.includes(d.enchantLand))) && !g.hasKw(o, 'shroud'));
   const wantsHost = d => { const en = d.keywords.get('enchant') || ''; return /creature/i.test(en) && !/card in a graveyard/i.test(en) && !d.roles.has('spot_removal') && !d.roles.has('stax'); };
 

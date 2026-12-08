@@ -297,7 +297,7 @@ class Game {
         if (/creature cards? in your graveyard ha(s|ve) encore/i.test(e.text || rec.a.text || '')) continue;   // graveyardKeywordOptions
         if (/^you may activate abilities of creatures you control as though those creatures had haste\.?$/i.test(String(e.text || rec.a.text || '').trim())) continue;   // canTapForCost
         if (/assigns combat damage equal to its toughness rather than its power|can attack as though they didn'?t have defender/i.test(String(e.text || rec.a.text || ''))) continue;   // combatPower, defenderMayAttack
-        if (/^\s*start your engines!?\s*(start your engines!?\s*)?$|has all activated abilities of all [a-z]+ cards in (your graveyard|all graveyards)|if this card is in your opening hand[^.]*you may begin the game with|as you cascade, you may put a land card|nonland permanent cards in your graveyard have retrace|nonartifact spells you cast have improvise|choose a background|^partner with\b/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // pilot castOptions / castable; deck-building
+        if (/^\s*start your engines!?\s*(start your engines!?\s*)?$|has all activated abilities of all [a-z]+ cards in (your graveyard|all graveyards)|if this card is in your opening hand[^.]*you may begin the game with|enchanted permanent is a colou?rless land with|^\{t\}: add \{c\}$|as you cascade, you may put a land card|nonland permanent cards in your graveyard have retrace|nonartifact spells you cast have improvise|choose a background|^partner with\b/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // pilot castOptions / castable; deck-building
         if (/^(choose a background|partner with [^.]+|partner)\.?$/i.test(String(e.text || rec.a.text || '').replace(/\s*\(.*$/, '').trim())) continue;   // deck-building, nothing in play
         if ((e.op === 'restriction' || e.op === 'change_type') && d.notCreatureWhile && /isn'?t a creature/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // a god's devotion clause: Game#isCreature
         // v7: a restriction with a kind is read where the kernel honours it, or logged — never silently moot.
@@ -471,7 +471,7 @@ class Game {
       this.dirty();
       return false;
     }
-    if (obj.pacifies && from === 'battlefield') { const h = obj.pacifies; if (h.pacified === obj) h.pacified = null; if (h.neutered && h.neutered.aura === obj) h.neutered = null; if (h.home) h.home.dirty(); obj.pacifies = null; }
+    if (obj.pacifies && from === 'battlefield') { const h = obj.pacifies; if (h.pacified === obj) h.pacified = null; if (h.neutered && h.neutered.aura === obj) { if (h.neutered.land) h.notCreature = false; h.neutered = null; } if (h.home) h.home.dirty(); obj.pacifies = null; }
     // The commander goes back to the command zone instead of a graveyard / exile / hand / library.
     if (obj.isCommander && from !== 'command' && to !== 'battlefield' && to !== 'stack' && to !== 'command' && !(to === 'exile' && opts && opts.blink)) to = 'command';
     if (obj.unearthed && from === 'battlefield' && to !== 'battlefield') { obj.unearthed = false; if (to !== 'exile') to = 'exile'; }
@@ -858,10 +858,12 @@ class Game {
       }
       // The other checks in one pass (one copy of the battlefield, not five).
       let seen = null;
+      // "The 'legend rule' doesn't apply to permanents you control" (Mirror Box, Mirror Gallery's mine-only cousin).
+      const noLegendRule = this.bf.some(o => !o.neutered && /the "legend rule" doesn'?t apply to permanents you control/i.test(o.def.text || ''));
       for (const o of this.bf.slice()) {
         if (o.zone !== 'battlefield') continue;
         const d = o.def;
-        if (d.isLegendary) {
+        if (d.isLegendary && !noLegendRule) {
           if (!seen) seen = new Map();
           if (seen.has(d.name)) {
             // the legend rule: the controller keeps one (a live pilot chooses; otherwise the one there first stays)
@@ -1352,6 +1354,8 @@ class Game {
     for (const obj of this.bf) {
       const d = obj.def;
       if (d.tokenMana) { out.push({ id: obj.id, obj, units: rules.treasureDouble && /treasure/i.test(d.name) ? [this.identity, this.identity] : [this.identity], oneShot: true }); continue; }
+      // Imprisoned in the Moon: "a colorless land with '{T}: Add {C}'" and nothing else.
+      if (obj.neutered && obj.neutered.land) { if (!obj.tapped) out.push({ id: obj.id, obj, units: ['C'] }); continue; }
       const grants = rules.grantMana.length ? rules.grantMana.filter(k => (k.attached ? k.src.attachedTo === obj : F.matches(this, k.filter, obj, k.src))) : [];
       const typed = d.isLand ? rules.landUnits : (rules.creatureForests && d.isCreature && !obj.isToken && obj.zone === 'battlefield') ? (this.canTapForCost(obj) ? ['G', ...rules.landUnits] : []) : [];
       const manaRecs = d.inherits ? this.manaRecs(obj) : d.manaAbilities;
@@ -1921,10 +1925,12 @@ class Game {
         } else if (host && host.home && host.home !== this) {
           // An Aura that shuts an opponent's creature down (Pacifism): it sits here, the creature can no longer attack or block.
           const tx = d.text || '', pt = /\b(\d+)\/(\d+)\b/.exec(tx);
-          const still = /can'?t attack(?! you\b)|can'?t block|doesn'?t untap/i.test(tx), blank = /loses all (other )?abilities/i.test(tx);
+          const still = /can'?t attack(?! you\b)|can'?t block|doesn'?t untap/i.test(tx), blank = /loses all (other )?(?:card types and )?abilities/i.test(tx);
+          const moon = /enchanted permanent is a colou?rless land with "\{t\}: add \{c\}" and loses all other card types and abilities/i.test(tx);   // Imprisoned in the Moon
           obj.pacifies = host;
           if (still) host.pacified = obj;
-          if (blank) host.neutered = { aura: obj, p: pt ? +pt[1] : null, t: pt ? +pt[2] : null };
+          if (blank) host.neutered = { aura: obj, p: pt ? +pt[1] : null, t: pt ? +pt[2] : null, land: moon };
+          if (moon) { host.notCreature = true; host.pacified = obj; }
           if (!still && !blank) host.pacified = obj;
           host.home.dirty();
           this.note(`    ${d.name} enchants ${host.home.name}'s ${host.def.name}: ${[still ? 'it can no longer attack or block' : '', blank ? 'it loses all abilities' + (pt ? ' and is ' + pt[0] : '') : ''].filter(Boolean).join('; ') || 'it can no longer attack or block'}`);

@@ -392,7 +392,7 @@ function tokenAbilities(text) {
   // Incubator: "{2}: Transform this token/artifact. It transforms into a 0/0 Phyrexian artifact creature."
   take(/(\{[^}]+\}): transform this (?:token|artifact)\.?(?: it transforms into a 0\/0 phyrexian artifact creature\.?)?/i, m => ({ kind: 'activated', cost: { mana: m[1] }, effects: [{ op: 'incubate_flip', text: 'Transform this token: a 0/0 Phyrexian artifact creature.' }] }));
   take(/this token can'?t block\.?/i, () => null);                                         // read from the text by the blocking rules
-  take(/this token'?s power and toughness are each equal to [^.]+\.?/i, () => null);       // starPT
+  take(/(?:this token|[a-z' ,-]+?)'?s power and toughness are each equal to [^.]+\.?/i, () => null);   // starPT (Beau's: named)
   take(/\btoxic \d+\b/i, () => null);
   rest = rest.replace(/[\s."“”]+/g, '');
   return rest ? null : out;
@@ -425,7 +425,8 @@ function tokenDef(spec) {
   }
   if (tokAbs && tokAbs.length) def.abilities = tokAbs;
   { const tx = /\btoxic (\d+)\b/i.exec(spec.abilities_text || ''); if (tx) def.keywords.set('toxic', tx[1]); }
-  { const sm = /^\*\/\*$/.test(String(spec.pt || '').trim()) && /power and toughness are each equal to (the number of [^."]+)/i.exec(spec.abilities_text || ''); if (sm) { def.starPT = sm[1]; def.hasPT = true; } }
+  // "*/*" or no P/T at all ("Beau, … with 'Beau's power and toughness are each equal to the number of lands you control'").
+  { const sm = (/^\*\/\*$/.test(String(spec.pt || '').trim()) || !spec.pt) && /power and toughness are each equal to (the number of [^."]+)/i.exec(spec.abilities_text || ''); if (sm) { def.starPT = sm[1]; def.hasPT = true; if (!def.types.has('creature') && /\bcreature\b/i.test(spec.types || '')) def.types.add('creature'); } }
   finishDef(def);
   // Treasure-style tokens: sacrifice for one mana of any colour.
   if (/treasure|gold/i.test(def.name) || /sacrifice this (token|artifact): add one mana of any color/i.test(spec.abilities_text || '')) {

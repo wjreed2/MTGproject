@@ -178,6 +178,24 @@ function ownTargets(g, e, ctx, opts) {
   });
 }
 
+// "Double the power and toughness of each creature you control until end of turn" (Unnatural Growth, Zopandrel): each
+// gets +X/+Y where X/Y are its power and toughness now (rule 701.10e: doubling is a +X/+X effect).
+const DOUBLE_PT = /\bdouble (?:the )?power and toughness of (each creature you control|target creature|it|that creature)\b/i;
+function doublePT(g, e, ctx) {
+  if (ctx.announcing) return false;
+  const m = DOUBLE_PT.exec(e.text || '');
+  const each = /each creature you control/i.test(m[1]);
+  const targets = each ? g.bf.filter(o => g.isCreature(o)) : ownTargets(g, Object.assign({}, e, { op: 'pump' }), ctx);
+  const until = untilOf(e);
+  let k = 0;
+  for (const o of targets) {
+    const ch = g.chars(o);
+    const p = Math.max(0, ch.power), t = Math.max(0, ch.toughness);
+    if (p || t) { g.addMod(o, { p, t, until }); k++; }
+  }
+  if (k) g.note(`    double the power and toughness of ${k} creature${k > 1 ? 's' : ''}`);
+  return k > 0;
+}
 const untilOf = e => (e.duration === 'permanent' || e.duration === 'while_condition' ? 'permanent' : e.duration === 'until_your_next_turn' ? 'next_turn' : 'eot');
 
 const OPS = {
@@ -235,7 +253,8 @@ const OPS = {
     n = Math.min(n, g.you.hand.length);
     // An optional discard ("you may discard a card. If you do, draw") is only worth it with a dead card in hand.
     if (/\byou may discard\b/i.test(e.text || '') && !g.pilot.wantsDiscard(g, n)) return false;
-    for (const o of g.pilot.chooseDiscard(g, n)) g.discard(o);
+    ctx.discarded = g.pilot.chooseDiscard(g, n);
+    for (const o of ctx.discarded) g.discard(o);
     ctx.amount = n;
     return n > 0;
   },
@@ -912,6 +931,7 @@ const OPS = {
   },
 
   pump(g, e, ctx) {
+    if (DOUBLE_PT.test(e.text || '')) return doublePT(g, e, ctx);
     let p, t;
     if (e.pump) { let k = 1; if (e.n) { k = F.quantity(g, e.n, ctx, 1); if (k == null || !Number.isFinite(k)) return skip(g, ctx, 'pump amount: ' + ((e.n && e.n.formula) || e.text || '')); } p = e.pump.p * k; t = e.pump.t * k; }
     else { const x = F.quantity(g, e.n, ctx, null); if (x == null || !Number.isFinite(x)) return skip(g, ctx, 'pump amount: ' + ((e.n && e.n.formula) || e.text || '')); p = t = x; }
@@ -1315,6 +1335,21 @@ const OPS = {
         for (let i = 0; i < n && g.you.library.length; i++) if (g.manifest(null, cloak)) any = true;
         return any;
       } }
+    // "…then you may put a land card from your hand or graveyard onto the battlefield" (Bonny Pall): one land from either.
+    { const lm = /\b(?:you may )?put a land card from your (hand or graveyard|graveyard or hand|hand|graveyard) onto the battlefield( tapped)?\b/i.exec(e.text || '');
+      if (lm && (!from || from === 'hand' || from === 'graveyard') && (!to || to === 'battlefield')) {
+        if (ctx.announcing) return false;
+        const zones = /hand/i.test(lm[1]) && /graveyard/i.test(lm[1]) ? ['graveyard', 'hand'] : [lm[1].toLowerCase()];
+        const cands = zones.flatMap(z => g.you[z].filter(o => o.def.isLand));
+        if (!cands.length) return false;
+        const [pick] = g.pilot.chooseCards(g, cands, 1, 'battlefield');
+        if (!pick) return false;
+        g.note(`    put ${pick.def.name} onto the battlefield from ${pick.zone === 'hand' ? 'hand' : 'the graveyard'}`);
+        g.move(pick, 'battlefield', { tapped: !!lm[2] });
+        return true;
+      } }
+    // "…then return that card to the battlefield under your control" (Conjurer's Closet) filed as a play permission: the blink's return.
+    if (from === 'exile' && to === 'battlefield' && /^then return (?:that card|it|them|those cards) to the battlefield\b/i.test(String(e.text || '').trim())) return OPS.reanimate(g, Object.assign({}, e, { op: 'reanimate' }), ctx);
     if (from === 'hand' && to === 'battlefield') {
       // "Put it onto the battlefield" about the card just revealed / looked at.
     if (from === 'library' && to === 'battlefield' && !ctx.revealed && ctx.last && ctx.last.length && ctx.last.every(o => o.zone === 'library')) ctx.revealed = ctx.last;
@@ -1530,6 +1565,16 @@ const OPS = {
     ctx.parentText = e.text || ctx.parentText; return run(g, e.sub || [], ctx);
   },
   repeat_for_each(g, e, ctx) {
+    // "each modified creature you control deals damage equal to its power to target creature" (Signature Slam): every
+    // one of them deals its own power to the one target at once, so the target takes their sum, once.
+    const sub0 = (e.sub || [])[0];
+    if (e.n && e.n.kind === 'count' && e.n.of && (e.sub || []).length === 1 && sub0.op === 'damage' && sub0.n && /^its power$/i.test(sub0.n.formula || '') && /\beach\b[^.]*\bdeals? damage equal to its power\b/i.test(e.text || '')) {
+      const dealers = F.select(g, e.n.of, ctx.src, null).filter(o => g.isCreature(o));
+      if (!dealers.length) return false;
+      ctx.parentText = e.text || ctx.parentText;
+      ctx.itsPower = dealers.reduce((k, o) => k + Math.max(0, g.chars(o).power), 0);
+      try { return run(g, e.sub, ctx); } finally { ctx.itsPower = null; }
+    }
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null) return skip(g, ctx, 'repeat count: ' + ((e.n && e.n.formula) || e.text || ''));
     if (n > MAX_REPEAT) { skip(g, ctx, 'repeat count capped at ' + MAX_REPEAT); n = MAX_REPEAT; }
@@ -2605,6 +2650,7 @@ function runList(g, list, ctx) {
     if (h && h !== g && fn && FOLLOW_OPS.has(e.op) && e.target && (e.target.who === 'controller' || e.target.who === 'owner')) {
       if (!h.eliminated) did = !!fn(h, Object.assign({}, e, { target: Object.assign({}, e.target, { who: 'you' }) }), { src: ctx.src, evt: { obj: ctx.removed }, x: ctx.x, phantom: false });
     }
+    else if (!fn && e.op === 'set_pt' && DOUBLE_PT.test(e.text || '')) did = !!doublePT(g, e, ctx);
     else if (!fn && e.op === 'set_pt' && (did = animateLand(g, e, ctx)) !== null) did = !!did;
     else if (!fn) g.skip(cardName(ctx), `${e.op} not modelled` + (e.text ? ': ' + e.text.slice(0, 80) : ''));
     else {

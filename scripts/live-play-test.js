@@ -1403,6 +1403,26 @@ for (const c of require('./fixtures/playtest-cards.json').cards) if (!ALL.has(c.
   check('…it starts on the battlefield with a luck counter; the card they picked (Grizzly Bears) is exiled', !!gc && (gc.counters || {}).luck === 1 && !!exiled && g.you.exile.some(o => o.def.name === 'Grizzly Bears'), { gc: gc && gc.counters, exile: g.you.exile.map(o => o.def.name) });
 }
 
+{
+  // Signature Slam cast by the person: a counter on their creature, then each modified creature of theirs deals its power to
+  // the creature of the opponent's they aimed at.
+  const seen = [];
+  const { T, A } = scenario(deckOf(['Signature Slam', 'Hill Giant'], 'Forest'), [deckOf(['Hill Giant'], 'Island')],
+    { 0: { battlefield: ['Forest', 'Forest', 'Forest', 'Hill Giant'], hand: ['Signature Slam'] }, 1: { battlefield: ['Hill Giant'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.ss) return null; A.ss = 1; return { type: 'cast', card: { name: 'Signature Slam' } }; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'targets') { seen.push(p); const mine = p.options.find(o => o.name === 'Hill Giant' && o.seat === 0), theirs = p.options.find(o => o.name === 'Hill Giant' && o.seat !== 0); const pick = seen.length === 1 ? mine || p.options[0] : theirs || p.options[0]; return { choose: [pick.key] }; } return null; } }, { maxTurns: 1 });
+  const mine = T.games[0].bf.find(o => o.def.name === 'Hill Giant');
+  check('Signature Slam (the person\'s): their Hill Giant gets the counter and its 4 damage kills the opponent\'s Hill Giant', !!mine && (mine.counters || {})['+1/+1'] === 1 && at(T, 1, 'Hill Giant') === 'graveyard', { counters: mine && mine.counters, theirs: at(T, 1, 'Hill Giant'), asked: seen.map(p => p.options.map(o => o.name + '@' + o.seat)), refused: refusals(A) });
+}
+{
+  // Bonny Pall cast by the person: Beau comes as big as their lands, and grows with them.
+  const { T, A } = scenario(deckOf(['Bonny Pall, Clearcutter', 'Forest'], 'Island'), [deckOf([], 'Swamp')],
+    { 0: { battlefield: ['Island', 'Island', 'Island', 'Island', 'Island', 'Forest'], hand: ['Bonny Pall, Clearcutter'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.bp) return null; A.bp = 1; return { type: 'cast', card: { name: 'Bonny Pall, Clearcutter' } }; } }, { maxTurns: 1 });
+  const g = T.games[0], beau = g.bf.find(o => o.isToken && o.def.name === 'Beau'), lands = g.bf.filter(o => o.def.isLand).length;
+  check('Bonny Pall (the person\'s): Beau, a legendary Ox, is as big as their lands', !!beau && g.chars(beau).power === lands && g.chars(beau).toughness === lands && beau.def.isLegendary !== false, { beau: beau && g.chars(beau), lands, refused: refusals(A) });
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

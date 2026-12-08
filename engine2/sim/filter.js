@@ -44,6 +44,8 @@ function interpretText(text) {
   eat(/\bthat (each )?have different names\b/g, null);
   eat(/\bthat (doesn'?t|don'?t) have the same name as another (permanent|creature) you control\b/g, (g, o) => !g.bf.some(x => x !== o && x.def.name === o.def.name));
   eat(/\bthat (aren'?t|isn'?t) legendary\b/g, (g, o) => !o.def.isLegendary);
+  // "Modified": it has a counter, or an Equipment or Aura its controller controls is attached to it (Signature Slam, Goro-Goro).
+  eat(/\bmodified\b/g, (g, o) => (!!o.counters && Object.values(o.counters).some(v => v > 0)) || (o.home || g).bf.some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura)));
   // "Each creature that isn't an Insect, Rat, Spider, or Squirrel" (Swarmyard Massacre): none of those creature types.
   { const nt = /\b(?:that )?(?:isn'?t|aren'?t|is not|are not) (?:an? )?((?:[a-z-]+, )*[a-z-]+,? (?:or|and(?:\/or)?) (?:an? )?[a-z-]+|[a-z-]+)(?=\s*$| that\b| you\b|,)/.exec(rest);
     if (nt && !/\b(legendary|tapped|attacking|blocking|of the chosen type)\b/.test(nt[0])) {
@@ -408,6 +410,7 @@ function quantity(g, n, ctx, dflt) {
   // "the number of nonland cards milled this way" on a mill trigger: each card is its own event.
   if (/^(?:x is )?the number of (non-?land )?cards milled this way$/.test(f.trim()) && ctx && ctx.evt && ctx.evt.event === 'mill' && ctx.evt.obj) return /non-?land/.test(f) && ctx.evt.obj.def.isLand ? 0 : 1;
   if (/^all( of them)?$/.test(f.trim())) return Infinity;
+  if (ctx && ctx.itsPower != null && /^its power$/.test(f.trim())) return ctx.itsPower;   // each of several creatures' own power, summed (repeat_for_each)
   if (src && /(\bits|'s|this creature'?s?|~'s) power\b/.test(f) && !/greatest|total|equipped|enchanted|sacrificed|target/.test(f)) return Math.max(0, g.chars(src).power);
   if (/number of creatures you control/.test(f)) return g.bf.filter(o => o.def.isCreature).length;
   if (/number of lands you control/.test(f)) return g.landCount();
@@ -466,6 +469,10 @@ function quantity(g, n, ctx, dflt) {
     if (/^for each time it was kicked$/.test(ft)) return (src && src.kicked) || 0;
     if (/^for each of that spell'?s colou?rs$/.test(ft) && evt && evt.obj) return (evt.obj.def.colors || []).length;
     if (/^up to that many$/.test(ft) && ctx && ctx.amount != null) return ctx.amount;
+    // "…costs {1} less to cast for each time it's been cast from the command zone this game" (Myth Unbound).
+    if (/^for each time (?:it'?s|it has|your commander has|they'?ve) been cast from the command zone this game$/.test(ft)) return g.you.commanderCasts || 0;
+    // "…gets +1/+1 for each other creature you control with the same name as that creature" (Mirror Box): about the creature pumped.
+    if (/^for each other creature you control with the same name as that creature$/.test(ft)) { const o = ctx && ctx.obj; return o ? g.bf.filter(x => x !== o && g.isCreature(x) && x.def.name === o.def.name).length : 0; }
     if (/^the result of a d20 roll$/.test(ft)) return 1 + Math.floor(g.rng() * 20);
     // "Roll a d20. You create a number of … equal to the result" (Ancient Gold Dragon): the roll just made (rollDiceN keeps it).
     if (/^(?:a number of [^,]*?)?(?:equal to )?the result(?: of (?:that|the) roll)?$/.test(ft) && ctx && ctx.dice && ctx.dice.length) return ctx.dice.reduce((a, b) => Math.max(a, b), 0);
@@ -521,6 +528,15 @@ function condition(g, cond, ctx) {
   if (mm) { const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
   const t = lc(cond.text);
   if (/^(you may|may )/.test(t) || t === 'may') return true;
+  // "Then discard a card unless you attacked this turn" (Chart a Course): did this player attack this turn?
+  { const am = /^(unless|if) you attacked(?: with (?:a|one or more) creatures?)? this turn$/.exec(t); if (am) { const did = !!g.attackedThisTurn; return am[1] === 'unless' ? !did : did; } }
+  // "Whenever a player casts their second spell each turn" (Ledger Shredder, Hearthborn Battler) / "whenever you cast your
+  // second spell each turn" (Cosmogrand Zenith): the cast_spell event's own count for its caster.
+  { const sm = /^whenever (a player casts their|you cast your|an opponent casts their) (second|third) spell each turn$/.exec(t);
+    if (sm && ctx && ctx.evt && ctx.evt.index != null) { const want = sm[2] === 'second' ? 2 : 3; if (sm[1].startsWith('you') && ctx.evt.controller !== 'you') return false; if (sm[1].startsWith('an opponent') && ctx.evt.controller === 'you') return false; return ctx.evt.index === want; } }
+  // "If that creature is a Bird, Frog, Otter, or Rat" (Splash Portal): the creature the effect before it was about.
+  { const tm = /^if (?:that creature|it) (?:is|was) (?:an? )?((?:[a-z-]+, )*[a-z-]+,? (?:or|and) (?:an? )?[a-z-]+|[a-z-]+)$/.exec(t);
+    if (tm && ctx) { const o = (ctx.last && ctx.last[0]) || (ctx.aimed && ctx.aimed[0]) || (ctx.evt && ctx.evt.obj) || null; if (o && o.def) { const ws = tm[1].split(/,? (?:or|and) |, /).map(w => w.replace(/^an? /, '').trim()); return ws.some(w => o.def.subLc.includes(w) || o.def.types.has(w)); } } }
   // "As long as it's equipped" (Merry, Esquire of Rohan): the source wears an Equipment.
   if (src && /^as long as (?:it'?s|this creature is|~ is) equipped$/.test(t)) return src.zone === 'battlefield' && (src.home || g).bf.some(o => o.attachedTo === src && o.def.isEquipment);
   // "If Jor Kadeen's power is 4 or greater" / "if its power is …": the source's own power.
@@ -635,6 +651,8 @@ function condition(g, cond, ctx) {
     if (/^when that mana is spent to cast a creature spell that shares a creature type with your commander$/.test(t))
       return !!(eo && src && (eo.paidWith || []).includes(src) && eo.def.isCreature && g.commander && g.commander.def.subLc.some(s => eo.def.subLc.includes(s)));
     if (/^if mana from a treasure was spent to cast (it|that spell|this spell)$/.test(t)) { const o = eo || src; return !!(o && (o.paidWith || []).some(p => p.def.subLc.includes('treasure'))); }
+    // Connive: "If you discarded a nonland card, put a +1/+1 counter on this creature" — the card the discard just before took.
+    { const dm = /^if you discarded an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card(?: this way)?$/.exec(t); if (dm && ctx && ctx.discarded) return ctx.discarded.some(o => !dm[2] || (dm[1] ? !o.def.types.has(dm[2]) : o.def.types.has(dm[2]))); }
     if (/^if an opponent discarded a card this turn$/.test(t)) return T ? T.discardedThisTurn(g, true) : false;
     if (/^if a player discarded a card this turn$/.test(t)) return T ? T.discardedThisTurn(g, false) : g.discardKey === g.turnKey;
     if (/^your first spell during each opponent'?s turn$/.test(t)) return (T ? T.active !== g : g.phase === 'opp') && ev.index === 1;

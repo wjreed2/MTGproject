@@ -14,8 +14,8 @@ function check(label, cond, detail) {
   else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? ` — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); }
 }
 const row = name => { const c = fx.cards.find(x => x.name === name); if (!c) throw new Error('not in playtest-cards.json: ' + name); return c; };
-/** A deck of the named cards (one each, plus filler Forests) for one seat. */
-const deckOf = (names, commander) => ({ name: 'T', commander: commander || 'Grizzly Bears', cards: [...new Set(['Grizzly Bears', ...names])].map(n => Object.assign({}, row(n), { qty: 1 })).concat(['Forest', 'Plains', 'Island', 'Swamp', 'Mountain'].map(n => Object.assign({}, row(n), { qty: 12 }))) });
+/** A deck of the named cards (one each, "Name x2" for two, plus filler basics) for one seat. */
+const deckOf = (names, commander) => ({ name: 'T', commander: commander || 'Grizzly Bears', cards: [...new Set(['Grizzly Bears', ...names])].map(n => { const m = / x(\d+)$/.exec(n); return Object.assign({}, row(m ? n.slice(0, m.index) : n), { qty: m ? +m[1] : 1 }); }).concat(['Forest', 'Plains', 'Island', 'Swamp', 'Mountain'].map(n => Object.assign({}, row(n), { qty: 12 }))) });
 
 /** A table of `n` seats, each with its own named cards; nothing shuffled or drawn, turn 1 of seat 0, main phase. */
 function pod(lists, o) {
@@ -295,6 +295,132 @@ console.log('Crippling Fear — choose a creature type; creatures not of it get 
   check('the type is chosen as it resolves (asked once): Elf', asked === 1, asked);
   check('…both Hill Giants are 0/0 and die; the Elves stay', giant.zone !== 'battlefield' && giant1.zone !== 'battlefield' && elf.zone === 'battlefield' && arch.zone === 'battlefield', [giant.zone, giant1.zone, elf.zone, arch.zone]);
   check('…nothing is skipped', !skipsOf(me, 'Crippling Fear').length, skipsOf(me, 'Crippling Fear'));
+}
+
+console.log('Jyoti\'s cards');
+{
+  // Myth Unbound: the commander costs {1} less for each time it has been cast from the command zone.
+  const { g, put } = pod([['Myth Unbound', 'Hill Giant'], []]);
+  const me = g[0];
+  put(me, 'Myth Unbound');
+  me.you.commanderCasts = 2;
+  const cmd = me.you.command[0] || me.you.library.find(o => o.isCommander);
+  const c = cmd && me.spellCost(cmd, 'command');
+  check('Myth Unbound: cast twice before, the tax {4} is cut by {2}: the commander costs {2}{G}+{2} - 2 = {2}{G}', !!c && c.generic === 3 && c.pips.length === 1 && !skipsOf(me, 'Myth Unbound').length, { c, skips: skipsOf(me, 'Myth Unbound') });
+}
+{
+  // Chart a Course: no discard if you attacked this turn.
+  const { g, put } = pod([['Chart a Course', 'Hill Giant'], []]);
+  const me = g[0];
+  me.you.hand.length = 0; me.attackedThisTurn = true;
+  castNow(me, put, 'Chart a Course', ['Island', 'Island']);
+  check('Chart a Course after attacking: draw two, discard none', me.you.hand.length === 2 && !skipsOf(me, 'Chart a Course').length, { hand: me.you.hand.length, skips: skipsOf(me, 'Chart a Course') });
+  const { g: g2, put: put2 } = pod([['Chart a Course', 'Hill Giant'], []]);
+  g2[0].you.hand.length = 0; g2[0].attackedThisTurn = false;
+  castNow(g2[0], put2, 'Chart a Course', ['Island', 'Island']);
+  check('…without attacking: draw two, discard one', g2[0].you.hand.length === 1, g2[0].you.hand.length);
+}
+{
+  // Ledger Shredder: connives whenever any player casts their second spell in a turn.
+  const { g, put } = pod([['Ledger Shredder'], ['Lightning Bolt', 'Chart a Course']]);
+  const ls = put(g[0], 'Ledger Shredder');
+  const hand0 = g[0].you.hand.length;
+  const rec = ls.def.triggers.findIndex(r => r.a.trigger.event === 'cast_spell');
+  fire(g[0], ls, rec, { event: 'cast_spell', controller: 'opp', index: 1 });
+  check('Ledger Shredder: an opponent\'s first spell does nothing', g[0].you.hand.length === hand0 && !skipsOf(g[0], 'Ledger Shredder').length, skipsOf(g[0], 'Ledger Shredder'));
+  g[0].you.hand.push(...g[0].you.library.splice(0, 1).map(o => (o.zone = 'hand', o)));
+  const h1 = g[0].you.hand.length;
+  fire(g[0], ls, rec, { event: 'cast_spell', controller: 'opp', index: 2 });
+  check('…their second: it connives (draw, then discard: the hand size is the same)', g[0].you.hand.length === h1 && g[0].you.graveyard.length >= 1, { h1, now: g[0].you.hand.length, gy: g[0].you.graveyard.length });
+  const gone = g[0].you.graveyard[g[0].you.graveyard.length - 1], ctr = (ls.counters || {})['+1/+1'] || 0;
+  check('…a +1/+1 counter exactly when the discarded card is not a land', ctr === (gone && !gone.def.types.has('land') ? 1 : 0) && !skipsOf(g[0], 'Ledger Shredder').length, { gone: gone && gone.def.name, ctr, skips: skipsOf(g[0], 'Ledger Shredder') });
+  // a nonland card for certain: only a Hill Giant in hand
+  const { g: g2, put: put2 } = pod([['Ledger Shredder', 'Hill Giant'], []]);
+  const ls2 = put2(g2[0], 'Ledger Shredder');
+  g2[0].you.hand.length = 0; put2(g2[0], 'Hill Giant', 'hand');
+  g2[0].you.library.unshift(g2[0].you.hand.pop()); g2[0].you.library[0].zone = 'library';
+  fire(g2[0], ls2, rec, { event: 'cast_spell', controller: 'opp', index: 2 });
+  check('…it draws the Hill Giant and discards it: a +1/+1 counter', ((ls2.counters || {})['+1/+1'] || 0) === 1, ls2.counters);
+}
+{
+  // Splash Portal: blink one of your creatures; draw if it's a Bird, Frog, Otter or Rat.
+  const { g, put } = pod([['Splash Portal', 'Ornithopter', 'Hill Giant'], []]);
+  const me = g[0];
+  const bird = put(me, 'Ornithopter');
+  me.you.hand.length = 0;
+  const giant = put(me, 'Hill Giant');
+  me.pilot.chooseCreatures = (gg, cands) => [cands.find(o => o.def.name === 'Hill Giant')];
+  castNow(me, put, 'Splash Portal', ['Island', 'Island']);
+  check('Splash Portal on a Hill Giant: blinked, no card (not a Bird/Frog/Otter/Rat)', giant.zone === 'battlefield' && me.you.hand.length === 0 && !skipsOf(me, 'Splash Portal').length, { hand: me.you.hand.length, skips: skipsOf(me, 'Splash Portal') });
+}
+{
+  // Signature Slam: +1/+1 counter on yours, then each modified creature you control deals its power to a creature you don't control.
+  const { g, put } = pod([['Signature Slam', 'Hill Giant', 'Llanowar Elves'], ['Hill Giant', 'Grizzly Bears']]);
+  const me = g[0];
+  const giant = put(me, 'Hill Giant'); put(me, 'Llanowar Elves');
+  const theirs = put(g[1], 'Hill Giant');
+  castNow(me, put, 'Signature Slam', ['Forest', 'Forest']);
+  check('Signature Slam: the Hill Giant gets a counter (4/4) and its 4 damage kills their Hill Giant', (giant.counters || {})['+1/+1'] === 1 && theirs.zone !== 'battlefield' && !skipsOf(me, 'Signature Slam').length, { c: giant.counters, theirs: theirs.zone, skips: skipsOf(me, 'Signature Slam') });
+}
+{
+  // Bonny Pall: whenever you attack, draw, then you may put a land from hand or graveyard onto the battlefield.
+  const { g, put } = pod([['Bonny Pall, Clearcutter'], []]);
+  const me = g[0];
+  put(me, 'Plains'); put(me, 'Plains');
+  const bp = put(me, 'Bonny Pall, Clearcutter');
+  const beau = me.bf.find(o => o.isToken && /Beau/.test(o.def.name));
+  check('Bonny Pall makes Beau, as big as your lands (two: a 2/2)', !!beau && me.chars(beau).power === 2 && me.chars(beau).toughness === 2, beau && me.chars(beau));
+  put(me, 'Plains');
+  check('…a third land: Beau is 3/3', !!beau && me.chars(beau).power === 3);
+  const gyLand = me.you.library.find(o => o.def.name === 'Plains'); me.move(gyLand, 'graveyard');
+  const lands0 = me.bf.filter(o => o.def.isLand).length;
+  fire(me, bp, bp.def.triggers.findIndex(r => r.a.trigger.event === 'attack'), { event: 'attack' });
+  check('…you attack: a land comes onto the battlefield (from the graveyard first)', me.bf.filter(o => o.def.isLand).length === lands0 + 1 && gyLand.zone === 'battlefield' && !skipsOf(me, 'Bonny Pall, Clearcutter').length, { lands: me.bf.filter(o => o.def.isLand).length - lands0, skips: skipsOf(me, 'Bonny Pall, Clearcutter') });
+}
+{
+  // Conjurer's Closet: at your end step, blink a creature you control.
+  const { g, put } = pod([['Conjurer\'s Closet', 'Mulldrifter'], []]);
+  const me = g[0];
+  const cc = put(me, 'Conjurer\'s Closet'), md = put(me, 'Mulldrifter');
+  const hand0 = me.you.hand.length, entries0 = md.bfEntries;
+  fire(me, cc, 0, { event: 'end_step' });
+  check('Conjurer\'s Closet: the Mulldrifter is blinked (a new entry) and draws two again', md.zone === 'battlefield' && md.bfEntries === entries0 + 1 && me.you.hand.length === hand0 + 2 && !skipsOf(me, 'Conjurer\'s Closet').length, { zone: md.zone, e: [entries0, md.bfEntries], drew: me.you.hand.length - hand0, skips: skipsOf(me, 'Conjurer\'s Closet') });
+}
+{
+  // Imprisoned in the Moon on an opponent's creature: a colorless land that taps for {C}, nothing else.
+  const { g, put } = pod([['Imprisoned in the Moon'], ['Elvish Archdruid', 'Llanowar Elves']]);
+  const me = g[0];
+  const arch = put(g[1], 'Elvish Archdruid'), elf = put(g[1], 'Llanowar Elves');
+  castNow(me, put, 'Imprisoned in the Moon', ['Island', 'Island', 'Island']);
+  const victim = [arch, elf].find(o => o.neutered);
+  check('Imprisoned in the Moon goes on an opponent\'s creature: it is no longer a creature', !!victim && !g[1].isCreature(victim), { arch: !!arch.neutered, elf: !!elf.neutered });
+  const src = victim && g[1].sources().find(x => x.obj === victim);
+  check('…it taps for {C} only', !!src && src.units.join() === 'C', src && src.units);
+  check('…nothing is skipped', !skipsOf(me, 'Imprisoned in the Moon').length, skipsOf(me, 'Imprisoned in the Moon'));
+}
+{
+  // Mirror Box: no legend rule for you; legends +1/+1; nontoken creatures +1/+1 per other creature with the same name.
+  const { g, put } = pod([['Mirror Box', 'Llanowar Elves x2', 'Kagha, Shadow Archdruid x2'], []]);
+  const me = g[0];
+  put(me, 'Mirror Box');
+  const e1 = put(me, 'Llanowar Elves');
+  check('Mirror Box: one Llanowar Elves is 1/1 (no other of its name)', me.chars(e1).power === 1, me.chars(e1));
+  const e2 = put(me, 'Llanowar Elves');
+  check('…a second Llanowar Elves: each is 2/2 (+1/+1 for the other of its name)', me.chars(e1).power === 2 && me.chars(e2).power === 2 && me.chars(e2).toughness === 2, [me.chars(e1), me.chars(e2)]);
+  const k1 = put(me, 'Kagha, Shadow Archdruid'), base = k1.def.basePower;
+  const k2 = put(me, 'Kagha, Shadow Archdruid');
+  check('…two copies of a legend both stay (no legend rule), each +1/+1 as a legend and +1/+1 for the other', k1.zone === 'battlefield' && k2.zone === 'battlefield' && me.chars(k1).power === base + 2 && me.chars(k2).power === base + 2, { z: [k1.zone, k2.zone], p: [me.chars(k1).power, me.chars(k2).power], base });
+  check('…nothing is skipped', !skipsOf(me, 'Mirror Box').length, skipsOf(me, 'Mirror Box'));
+}
+{
+  // Unnatural Growth / Zopandrel: at each combat, double the power and toughness of each creature you control.
+  for (const name of ['Unnatural Growth', 'Zopandrel, Hunger Dominus']) {
+    const { g, put } = pod([[name, 'Hill Giant'], []]);
+    const me = g[0];
+    const src = put(me, name), giant = put(me, 'Hill Giant');
+    fire(me, src, src.def.triggers.findIndex(r => r.a.trigger.event === 'begin_combat'), { event: 'begin_combat' });
+    check(`${name}: at combat the Hill Giant is 6/6 until end of turn`, me.chars(giant).power === 6 && me.chars(giant).toughness === 6 && !skipsOf(me, name).length, { ch: me.chars(giant), skips: skipsOf(me, name) });
+  }
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
