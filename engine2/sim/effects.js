@@ -1328,7 +1328,7 @@ const OPS = {
     ctx.last = [];
     if (n > 0) g.note(`    create ${n > 1 ? n + '× ' : ''}${def.name}${def.hasPT ? ` ${def.basePower}/${def.baseToughness}` : ''} token${n > 1 ? 's' : ''}`);
     for (let i = 0; i < n; i++) {
-      const o = g.createToken(def, { tapped: !!attacking || /^(?:then )?create (?:an? |\w+ )?tapped\b/i.test(String(e.text || '').trim()) });   // "create a tapped 4/3 …"
+      const o = g.createToken(def, { tapped: !!attacking || /^(?:then )?create (?:an? |that many |\w+ )?tapped\b/i.test(String(e.text || '').trim()) });   // "create a tapped 4/3 …"
       if (!o) break;                                        // a cap: createToken recorded it once this game
       if (attacking && o.zone === 'battlefield') {
         o.attacking = true; g.combat.attackers.push(o);
@@ -4457,4 +4457,4 @@ for (const op of ['reanimate', 'return_from_gy', 'gain_control']) {
 // Effect coverage (off unless the card pass turns it on): every op, last of all, so it sees the wrappers above.
 COV.wrapOps(OPS);
 
-module.exports = { copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };
+module.exports = { later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };

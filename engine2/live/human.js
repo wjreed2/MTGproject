@@ -386,6 +386,18 @@ function makeHumanPilot(D) {
       return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, source: D.ref(o), options: cands.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })), default: { choose: ['player:' + dflt.game.seat] },
         text: `${o.def.name} must attack this combat: whom does it attack?` }, a => { const k = a && [].concat(a.choose || [])[0]; return cands.find(p => k === 'player:' + p.game.seat || String(k) === String(p.game.seat)) || dflt; });
     },
+    /** Fabricate N (702.123, K7c): counters on the permanent, or N Servo tokens. */
+    chooseFabricate(g, src, n) {
+      const yes = D.yesno({ what: 'fabricate', card: src, text: `${src.def.name} — fabricate ${n}: put ${n} +1/+1 counter${n === 1 ? '' : 's'} on it, or create ${n} 1/1 Servo artifact creature token${n === 1 ? '' : 's'}?`, dflt: ai.chooseFabricate(g, src, n) === 'counters', yesWord: `${n} +1/+1 counter${n === 1 ? '' : 's'}`, noWord: `${n} Servo${n === 1 ? '' : 's'}` });
+      return yes ? 'counters' : 'tokens';
+    },
+    /** A token put onto the battlefield attacking (mobilize, 508.4): which player it attacks. */
+    chooseTokenDefender(g, tok, opps, dflt) {
+      if (opps.length <= 1) return opps[0] || dflt;
+      const d0 = opps.includes(dflt) ? dflt : opps[0];
+      return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, source: D.ref(tok), options: opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })), default: { choose: ['player:' + d0.game.seat] },
+        text: `${tok.def.name} token enters tapped and attacking: which player does it attack?` }, a => { const k = a && [].concat(a.choose || [])[0]; return opps.find(p => k === 'player:' + p.game.seat || String(k) === String(p.game.seat)) || d0; });
+    },
     /** A splice cost "An opponent gains 5 life" (Roar of Jukai): which opponent. */
     chooseLifeGiftOpp(g, opps, n, label) {
       if (opps.length <= 1) return opps[0] || null;

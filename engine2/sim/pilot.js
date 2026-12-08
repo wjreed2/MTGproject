@@ -1766,6 +1766,17 @@ function makePilot(options) {
       });
       const effs = d.statics.flatMap(r => r.a.effects || []), ctx = { src: obj, spell: true };
       if (kind === 'buyback') return !d.isPermanent && partsOk(1) ? 1 : 0;
+      // Offspring / squad (K7c): copies of a legendary creature die to the legend rule — never then. Offspring: paid when the
+      // spare mana allows it (castable checks). Squad: as many copies as the spare mana pays, at most 3 (2 with other spells
+      // in hand), its other parts as above.
+      if (kind === 'offspring') return !d.isLegendary && partsOk(1) ? 1 : 0;
+      if (kind === 'squad') {
+        if (d.isLegendary) return 0;
+        let k = Math.min(max, 3);
+        if (k > 2 && g.you.hand.some(o => o !== obj && !o.def.isLand)) k = 2;
+        while (k > 0 && !partsOk(k)) k--;
+        return k;
+      }
       if (kind === 'entwine') {
         const m = effs.find(e => e.op === 'modal' && e.modes && e.modes.options);
         if (!m || !partsOk(1)) return 0;
@@ -2079,6 +2090,19 @@ function makePilot(options) {
       const pick = this.chooseSacrifice(g, cands.filter(o => !o.isCommander), 1, src)[0];
       return pick && pick !== src && (pick.isToken || pick.def.mv <= 2) ? pick : null;
     },
+    /**
+     * Fabricate N (702.123, K7c): the +1/+1 counters when the permanent is a creature whose damage gets through — evasion
+     * (flying, trample, menace, shadow, horsemanship, fear, intimidate, can't be blocked), lifelink, double strike, infect or
+     * toxic, where each counter adds to what connects — or when it is not a creature that could use the Servos as well
+     * (never: a non-creature permanent makes the Servos). Otherwise the Servos (more bodies: blockers, sacrifice fodder).
+     */
+    chooseFabricate(g, src, n) {
+      if (!g.isCreature(src)) return 'tokens';
+      const kws = ['flying', 'trample', 'menace', 'shadow', 'horsemanship', 'fear', 'intimidate', 'unblockable', 'lifelink', 'double strike', 'infect', 'toxic'];
+      return kws.some(k => g.hasKw(src, k)) || src.cantBeBlocked || /\bthis creature can'?t be blocked\b/i.test(src.def.text || '') ? 'counters' : 'tokens';
+    },
+    /** A token put onto the battlefield attacking (mobilize): the player its maker attacks. */
+    chooseTokenDefender(g, tok, opps, dflt) { return dflt; },
     /** Read ahead (702.155): the chapter to start at — the first, unless a later one is worth more on its own (here: the first). */
     chooseReadAhead(g, saga, last) { return 1; },
     /**

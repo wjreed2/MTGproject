@@ -471,6 +471,22 @@ function makeDriver(c, port, hs) {
           }
         }
       }
+      // Offspring (702.175a) and squad (702.157a), K7c: additional costs — asked also when it is cast without paying its mana
+      // cost (601.2f). Offspring yes/no; squad how many times. Their parts other than mana are paid in Game#cast.
+      let optO = false, optS = 0;
+      if (def.opt && (def.opt.offspring || def.opt.squad)) {
+        const withK = (sp, k) => { const c = cloneCost(cost); for (let i = 0; i < k; i++) { c.generic += sp.mana.generic; c.pips.push(...sp.mana.pips); } return L.payPlan(g, c, obj) && g.optPartsOk(sp, obj, k) ? c : null; };
+        const os = def.opt.offspring, co = os && withK(os, 1);
+        if (co) { optO = ev.offspring != null ? !!ev.offspring : D.yesno({ what: 'offspring', card: obj, text: `${def.name}: also pay its offspring cost (${os.text})? When it enters, you create a 1/1 token copy of it. Total: ${L.costText(co)}`, dflt: false }); if (optO) { cost.generic = co.generic; cost.pips = co.pips; } }
+        const sq = def.opt.squad;
+        if (sq) {
+          let max = 0; while (max < 20 && withK(sq, max + 1)) max++;
+          if (max) {
+            optS = ev.squad != null ? Math.max(0, Math.min(max, ev.squad | 0)) : D.askNumber({ what: 'squad', card: obj, text: `${def.name}: pay its squad cost (${sq.text}) how many times? Each time makes a token copy of it when it enters (0–${max})`, min: 0, max, dflt: 0 });
+            if (optS) { const c = withK(sq, optS); cost.generic = c.generic; cost.pips = c.pips; }
+          }
+        }
+      }
       // Bargain (702.166, K7): yes/no, then (Game#cast) which artifact, enchantment or token to sacrifice; "costs {N} less if
       // it's bargained" taken off the total shown.
       let optG = false, bargainPick = null;
@@ -567,7 +583,7 @@ function makeDriver(c, port, hs) {
       delete info.sac; delete info.liveMode;
       if (action.kicker) info.kicks = kicked ? 1 : 0;   // the sim's own kicker count ("for each time it was kicked")
       if (a.mode === 'harmonize') { info.harmonizeTap = harmonizeTap; info.harmonizeCut = harmonizeCut; }
-      info.bargain = optG; info.bargainPick = bargainPick; info.buyback = optB; info.entwine = optE; info.replicate = optR; info.splice = splice; info.casualty = casualty;
+      info.bargain = optG; info.bargainPick = bargainPick; info.buyback = optB; info.entwine = optE; info.replicate = optR; info.offspring = optO; info.squad = optS; info.splice = splice; info.casualty = casualty;
       if (spree) info.spree = spree;
       info.strive = strive;
       if (a.exileAfter) info.exileAfter = true;

@@ -2685,6 +2685,54 @@ for (const c of require('./fixtures/playtest-cards-ev2.json').cards) if (!ALL.ha
     !!q && q.options.some(o => o.name === 'Mountain') && q.options.some(o => o.name === 'Island') && T.games[1].bf.some(o => o.def.name === 'Mountain'), { opts: q && q.options.map(o => o.name) });
 }
 
+// (K7c cards: fabricate, squad, offspring, mobilize; the AI side is in scripts/sim-playtest-k7c-test.js)
+for (const c of require('./fixtures/playtest-cards-k7c.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // Squad (702.157): the person casts Imperial Hullbreachers with five Plains: asked how many times to pay squad {2} (0–1),
+  // answers 1 → the card and one token copy. Offspring (702.175): Prosperous Bandit with four Mountains: asked yes/no, pays.
+  let TT = null; const asks = [];
+  scenario(deckOf(['Imperial Hullbreachers'], 'Plains'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Plains', 'Plains'], hand: ['Imperial Hullbreachers'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.c) { A.c = 1; return { type: 'cast', card: { name: 'Imperial Hullbreachers' } }; } return null; },
+      ask(p) { asks.push(p); if (p.what === 'squad') return { value: 1 }; return null; } }, { maxTurns: 1 });
+  const q = asks.find(p => p.what === 'squad'), hb = TT.games[0].bf.filter(o => o.def.name === 'Imperial Hullbreachers');
+  check('Imperial Hullbreachers: the person is asked how many times to pay squad {2} (0 to 1)', !!q && q.kind === 'number' && q.min === 0 && q.max === 1, q && [q.kind, q.min, q.max]);
+  check('…pays once: the card and one token copy, five Plains tapped', hb.length === 2 && hb.filter(o => o.isToken).length === 1 && TT.games[0].bf.filter(o => o.def.name === 'Plains' && o.tapped).length === 5, [hb.length, TT.games[0].bf.filter(o => o.def.name === 'Plains' && o.tapped).length]);
+}
+{
+  let TT = null; const asks = [];
+  scenario(deckOf(['Prosperous Bandit'], 'Mountain'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain', 'Mountain'], hand: ['Prosperous Bandit'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.c) { A.c = 1; return { type: 'cast', card: { name: 'Prosperous Bandit' } }; } return null; },
+      ask(p) { asks.push(p); if (p.what === 'offspring') return { yes: true }; return null; } }, { maxTurns: 1 });
+  const q = asks.find(p => p.what === 'offspring'), g0 = TT.games[0], pb = g0.bf.filter(o => o.def.name === 'Prosperous Bandit'), tok = pb.find(o => o.isToken);
+  check('Prosperous Bandit: the person is asked whether to pay offspring {1}; pays → a 1/1 token copy', !!q && q.kind === 'yesno' && pb.length === 2 && !!tok && g0.chars(tok).power === 1, [q && q.kind, pb.length]);
+}
+{
+  // Fabricate (702.123): Weaponcraft Enthusiast — the AI would make Servos; the person chooses the two +1/+1 counters.
+  let TT = null; const asks = [];
+  scenario(deckOf(['Weaponcraft Enthusiast'], 'Swamp'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Swamp', 'Swamp', 'Swamp'], hand: ['Weaponcraft Enthusiast'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.c) { A.c = 1; return { type: 'cast', card: { name: 'Weaponcraft Enthusiast' } }; } return null; },
+      ask(p) { asks.push(p); if (p.what === 'fabricate') return { yes: true }; return null; } }, { maxTurns: 1 });
+  const q = asks.find(p => p.what === 'fabricate'), g0 = TT.games[0], we = g0.bf.find(o => o.def.name === 'Weaponcraft Enthusiast');
+  check('Weaponcraft Enthusiast: the person is asked counters or Servos (default Servos), chooses counters → two +1/+1 counters, no Servo', !!q && q.kind === 'yesno' && q.default && q.default.yes === false && we && (we.counters || {})['+1/+1'] === 2 && !g0.bf.some(o => o.def.name === 'Servo'), [q && q.default, we && we.counters]);
+}
+{
+  // Mobilize (702.181): the person attacks with Voice of Victory: two tapped and attacking Warriors; 3 damage; gone after the end step.
+  let TT = null; const seen = {};
+  scenario(deckOf(['Voice of Victory'], 'Plains'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Plains', 'Voice of Victory'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; for (const o of T.games[0].bf) o.sick = false; } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1) return null;
+        if (ctx.phase === 'main1' && !A.a) { A.a = 1; seen.l0 = TT.games[1].you.life; return { type: 'attack', attacks: [{ card: { name: 'Voice of Victory' }, target: 'player:1' }] }; }
+        if (ctx.phase === 'main2' && !A.m) { A.m = 1; seen.ws = TT.games[0].bf.filter(o => o.def.name === 'Warrior').length; seen.l1 = TT.games[1].you.life; }
+        return null; },
+      ask() { return null; } }, { maxTurns: 1 });
+  check('Voice of Victory attacks: two Warriors, 1 + 1 + 1 damage', seen.ws === 2 && seen.l0 - seen.l1 === 3, seen);
+  check('…sacrificed at the beginning of the next end step', !TT.games[0].bf.some(o => o.def.name === 'Warrior'), TT.games[0].bf.map(o => o.def.name));
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {
