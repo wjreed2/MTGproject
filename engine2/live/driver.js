@@ -665,8 +665,9 @@ function makeDriver(c, port, hs) {
           const rec = a.rec, info = Object.assign({}, a.info), c = rec.a.cost || {};
           if (action.x) {
             const max = action.x.max;
-            const want = ev.x != null ? Math.max(1, Math.min(max, ev.x | 0)) : D.askNumber({ what: 'x', card: obj, text: `${obj.def.name}: choose X (1–${max})`, min: 1, max, dflt: max });
-            const xc = parseCost(c.mana).x || 1;
+            const lo = action.x.min != null ? action.x.min : 1;
+            const want = ev.x != null ? Math.max(lo, Math.min(max, ev.x | 0)) : D.askNumber({ what: 'x', card: obj, text: `${obj.def.name}: choose X (${lo}–${max})${info.extra && info.extra.gyExile ? ', the number of cards exiled from your graveyard' : ''}`, min: lo, max, dflt: max });
+            const xc = parseCost(c.mana).x || 0;
             info.cost = cloneCost(info.cost); info.cost.generic -= (max - want) * xc; info.x = want;
           }
           // Equip: the person chooses the creature as they activate it (its target), and pays that creature's cost

@@ -19,7 +19,7 @@ const F = require('../sim/filter');
 const SORCERY_ABILITY = /\bactivate (?:this ability )?only as a sorcery\b|\bactivate only during your turn\b|^equip\b|^reconfigure\b|^station\b|^level up\b|^craft with\b/i;
 const ALT_LISTED = ['flashback', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'overload'];
 /** Ability costs beyond mana, tap, life, counters and sacrifice that the engine pays (game.js activatable). */
-const MODELLED_OTHER = /^tap (an untapped|another untapped|another) creature you control$|^tap (\w+) untapped ([a-z]+) you control$|^(exhaust|waterbend)$|^exert this (land|creature|artifact|permanent)$|^exile this (creature|artifact|enchantment|permanent|card)$|^exile (an?|one) ([a-z ]+?) cards? from your (graveyard|hand)$|^activate only if this creature attacked this turn\.?$|^discard a card at random$|^return a land you control to its owner'?s hand$|^sacrifice this (creature|artifact|enchantment|permanent|land)$/i;
+const MODELLED_OTHER = /^tap (an untapped|another untapped|another) creature you control$|^tap (\w+) untapped ([a-z]+) you control$|^(exhaust|waterbend)$|^exert this (land|creature|artifact|permanent)$|^exile this (creature|artifact|enchantment|permanent|card)$|^exile (an?|one) ([a-z ]+?) cards? from your (graveyard|hand)$|^discard your hand$|^sacrifice (this (creature|artifact|enchantment|permanent|land)|~)$|^exile (a|an|one|another|two|three|four|five|six|seven|eight|nine|ten|x|\\d+)(?: other)? ?(?:creature|artifact|land|enchantment|instant|sorcery|planeswalker|legendary)? ?cards? from your graveyard(?: and this (?:creature|artifact|enchantment|permanent))?$|^discard a card at random$|^return a land you control to its owner'?s hand$|^activate only if this creature attacked this turn\.?$/i;
 
 const costText = c => {
   if (!c) return '{0}';
@@ -530,7 +530,7 @@ function legalActions(g, opts) {
       if (!info) continue;
       if (abilityNoTarget(g, obj, rec)) continue;
       out.push({ id: 'act:' + abilityId(obj, rec), type: 'activate', card: card(obj), ability: abilityId(obj, rec), label: `${obj.def.name}: ${text.slice(0, 80)}`, cost: costText(info.cost), speed: slow ? 'sorcery' : 'instant',
-        x: info.x ? { min: 1, max: info.x } : undefined, _: { kind: 'ability', obj, rec, info } });
+        x: info.extra && info.extra.gyExile && info.extra.gyExile.x ? { min: 0, max: info.x || 0 } : info.x ? { min: 1, max: info.x } : undefined, _: { kind: 'ability', obj, rec, info } });
     }
     // Loyalty abilities: one per turn, at sorcery speed.
     if (sorcery && obj.def.loyaltyAbilities.length) for (const rec of quietly(g, () => g.loyaltyOptions(obj))) {
