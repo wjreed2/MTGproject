@@ -584,17 +584,19 @@ const murder = made({ name: 'Test Murder', types: ['instant'], cost: '{R}', abil
   check('…its prompt says what the target is for in words (no engine op names)', prompt && /choose a target to destroy/.test(prompt.text) && !/\(|_/.test(prompt.text), prompt && prompt.text);
 }
 
-// 3l. ward: targeting an AI creature with ward asks the person to pay; not paying counters the spell.
+// 3l. ward (702.21, engine2/sim/ward.js): targeting an AI creature with ward puts a ward trigger on the stack; as it resolves
+// the person is asked to pay; not paying counters the spell. The target prompt shows the ward cost beside the creature.
 for (const pay of [true, false]) {
   const warded = made({ name: 'Test Warded', types: ['creature'], cost: '{1}{U}', pt: [2, 2], keywords: [{ name: 'Ward', param: '{2}' }], text: 'Ward {2}' });
-  let asked = null;
+  let asked = null, tprompt = null;
   const { A, T } = scenario(deckOf([murder], 'Mountain'), deckOf([warded], 'Island'),
     { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain'], hand: ['Test Murder'] }, 1: { battlefield: ['Test Warded'] } },
     { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.c) { A.c = 1; return { type: 'cast', card: { name: 'Test Murder' } }; } return null; },
-      ask(p) { if (p.what === 'ward') { asked = p; return { yes: pay }; } return null; } }, { maxTurns: 1 });
-  const shown = A.ops.some(op => op.type === 'trigger' && op.card && op.card.name === 'Test Warded') && A.ops.some(op => op.type === 'say' && /ward/.test(op.text));
-  check(`ward {2} is asked and shown as a trigger (${pay ? 'paid: the creature is destroyed' : 'not paid: the spell is countered'})`, asked && asked.amount === 2 && shown && at(T, 1, 'Test Warded') === (pay ? 'graveyard' : 'battlefield') && at(T, 0, 'Test Murder') === 'graveyard',
+      ask(p) { if (p.what === 'targets') { tprompt = p; return null; } if (p.what === 'ward') { asked = p; return { yes: pay }; } return null; } }, { maxTurns: 1 });
+  const shown = A.ops.some(op => op.type === 'trigger' && op.card && op.card.name === 'Test Warded');
+  check(`ward {2} is asked and shown as a trigger (${pay ? 'paid: the creature is destroyed' : 'not paid: the spell is countered'})`, asked && /\{2\}/.test(asked.text) && shown && at(T, 1, 'Test Warded') === (pay ? 'graveyard' : 'battlefield') && at(T, 0, 'Test Murder') === 'graveyard',
     { asked: asked && asked.text, warded: at(T, 1, 'Test Warded'), shown });
+  if (pay) check('…the target prompt shows the ward cost beside the warded creature', !tprompt || tprompt.options.some(o => /Test Warded \(ward: \{2\}\)/.test(o.name)), tprompt && tprompt.options.map(o => o.name));
 }
 
 // 3m. an Aura whose creature dies goes to the graveyard, so Rancor comes back to its owner's hand.
@@ -2553,6 +2555,38 @@ for (const c of require('./fixtures/playtest-cards-k7b.json').cards) if (!ALL.ha
   check('Overlord of the Floodpits offered for impending {1}{U}{U}', (seen.acts || []).some(a => a[0] === 'impending' && a[1] === '{1}{U}{U}'), seen.acts);
   check('…enters with time counters, not a creature (one comes off at the end step: 3 left)', ov && (ov.counters || {}).time === 3 && !g0.isCreature(ov), ov && [ov.counters, g0.isCreature(ov)]);
   check('…its enters trigger: the person discards Hill Giant after drawing two', asks.some(p => p.what === 'discard') && g0.you.graveyard.some(o => o.def.name === 'Hill Giant'), asks.map(p => p.kind + ':' + p.what));
+}
+
+// (W1 cards: ward; the AI side is in scripts/sim-playtest-w1-test.js)
+for (const c of require('./fixtures/playtest-cards-w1.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+for (const pay of [true, false]) {
+  // Ward—Pay 3 life (Sedgemoor Witch, the AI's): the person casts Swords to Plowshares at it; the ward trigger goes on the
+  // stack; the person is asked "pay 3 life?" and pays (the Witch is exiled, 3 life lost) or does not (Swords is countered).
+  let asked = null, tprompt = null, TT = null, life = null;
+  const { A } = scenario(deckOf(['Swords to Plowshares', 'Hill Giant'], 'Plains'), deckOf(['Sedgemoor Witch'], 'Swamp'),
+    { 0: { battlefield: ['Plains', 'Hill Giant'], hand: ['Swords to Plowshares'] }, 1: { battlefield: ['Sedgemoor Witch'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.c) { A.c = 1; return { type: 'cast', card: { name: 'Swords to Plowshares' } }; }
+        if (ctx.round === 1 && A.c && life === null && TT && !TT.stack.length) life = TT.games[0].you.life;
+        return null; },
+      ask(p) { if (p.what === 'targets') { tprompt = p; const o = p.options.find(x => /Sedgemoor Witch/.test(x.name)); return o ? { choose: [o.key] } : null; } if (p.what === 'ward') { asked = p; return { yes: pay }; } return null; } }, { maxTurns: 1 });
+  const g0 = TT.games[0];
+  check(`Sedgemoor Witch (Ward—Pay 3 life): the person is asked to pay 3 life (${pay ? 'pays: Witch exiled, 40 → 37' : 'declines: Swords countered'})`,
+    !!asked && /3 life/.test(asked.text) && (pay ? at(TT, 1, 'Sedgemoor Witch') === 'exile' && life === 37 : at(TT, 1, 'Sedgemoor Witch') === 'battlefield' && life === 40) && at(TT, 0, 'Swords to Plowshares') === 'graveyard',
+    { asked: asked && asked.text, w: at(TT, 1, 'Sedgemoor Witch'), life });
+  if (pay) check('…the target prompt said "ward: Pay 3 life" beside the Witch', !!tprompt && tprompt.options.some(o => /Sedgemoor Witch \(ward: Pay 3 life\)/.test(o.name)), tprompt && tprompt.options.map(o => o.name));
+}
+{
+  // Ward—Discard a card or pay {2} (Titania, the AI's): the person picks how to pay (discard Hill Giant) from a list.
+  let asked = null, TT = null;
+  const { A } = scenario(deckOf(['Swords to Plowshares', 'Hill Giant'], 'Plains'), deckOf(['Titania, Rugged Rumbler'], 'Forest'),
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains'], hand: ['Swords to Plowshares', 'Hill Giant'] }, 1: { battlefield: ['Titania, Rugged Rumbler'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.c) { A.c = 1; return { type: 'cast', card: { name: 'Swords to Plowshares' } }; } return null; },
+      ask(p) { if (p.what === 'targets') { const o = p.options.find(x => /Titania/.test(x.name)); return o ? { choose: [o.key] } : null; }
+        if (p.what === 'ward') { asked = p; const i = (p.options || []).findIndex(o => /discard/.test(o.text)); return { modes: [i] }; }
+        if (p.what === 'discard') { const o = p.options.find(x => x.name === 'Hill Giant'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  check('Titania (Ward—Discard a card or pay {2}): the person chooses "discard a card"; Hill Giant discarded, Titania exiled, no extra mana spent',
+    !!asked && asked.options.length === 3 && at(TT, 0, 'Hill Giant') === 'graveyard' && at(TT, 1, 'Titania, Rugged Rumbler') === 'exile' && TT.games[0].bf.filter(o => o.def.name === 'Plains' && o.tapped).length === 1,
+    { opts: asked && asked.options.map(o => o.text), hg: at(TT, 0, 'Hill Giant'), ti: at(TT, 1, 'Titania, Rugged Rumbler') });
 }
 
 // (EV2 cards: blocks as trigger events; the AI side is in scripts/sim-playtest-ev2-test.js)

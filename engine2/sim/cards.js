@@ -20,13 +20,14 @@ const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'livin
   'buyback', 'replicate', 'entwine', 'fuse', 'awaken', 'splice', 'cipher', 'casualty',
   'split second', 'battle cry', 'mentor', 'training', 'bloodthirst', 'afflict', 'enlist', 'umbra armor', 'totem armor', 'read ahead',
   'plot', 'monstrosity', 'riot', 'ravenous', 'bargain', 'harmonize', 'freerunning', 'impending',   // K7b: Game#castable
-  'flanking', 'bushido', 'rampage', 'exploit']);   // EV2: Game#dispatchBlocks; exploit: Game#_entered + EXPLOIT_REC   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
+  'flanking', 'bushido', 'rampage', 'exploit',   // EV2 (below); exploit: Game#_entered + EXPLOIT_REC
+  'ward']);   // W1: ward.js (a trigger per instance from Game#becameTargets)   // EV2: Game#dispatchBlocks   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
 // Keywords that need nothing of their own here (KM1 audit): the evasion / protection keywords are read where they apply
 // (Table#canBlock, targeting, damage), keyword actions are ops of the card data's effects (scry, amass, populate …),
 // ability words label an ability the card data carries itself, and the deck-building ones (partner …) do nothing in play.
 const KEYWORDS_MOOT = new Set([
   // read where they apply (combat, targeting, damage, casting)
-  'trample', 'menace', 'reach', 'first strike', 'deathtouch', 'hexproof', 'shroud', 'ward', 'protection', 'fear', 'intimidate',
+  'trample', 'menace', 'reach', 'first strike', 'deathtouch', 'hexproof', 'shroud', 'protection', 'fear', 'intimidate',
   'skulk', 'shadow', 'horsemanship', 'unblockable', 'islandwalk', 'mountainwalk', 'swampwalk', 'forestwalk', 'plainswalk',
   'landwalk', 'enchant', 'kicker', 'multikicker', 'overload', 'foretell', 'prowl', 'exert', 'daybound', 'nightbound',
   'transform', 'changeling', 'devoid', 'manifest', 'cloak', 'disguise', 'max speed', 'start your engines!', 'gift', 'spree',
@@ -579,7 +580,7 @@ function finishDef(def) {
     }
     // a spell's "Add {R}{R}{R}" (Desperate Ritual) is its effect, not a mana ability (605.1: only activated or triggered abilities are)
     if (isManaAbility(a) && !(a.kind === 'mana' && !a.cost && (def.types.has('instant') || def.types.has('sorcery')))) def.manaAbilities.push(rec);
-    else if (a.kind === 'triggered' || a.kind === 'ward_like') { if (a.trigger) def.triggers.push(rec); }
+    else if (a.kind === 'triggered' || (a.kind === 'ward_like' && a.trigger)) { if (a.trigger) def.triggers.push(rec); }
     else if (a.kind === 'activated') def.activated.push(rec);
     else if (a.kind === 'replacement') def.replacements.push(rec);
     else def.statics.push(rec);
@@ -628,8 +629,36 @@ function finishDef(def) {
   // A land with a basic land type taps for that colour even when the IR lists no ability.
   def.intrinsicMana = def.isLand ? def.subLc.filter(s => BASIC_LAND_MANA[s]).map(s => BASIC_LAND_MANA[s]) : [];
   if (def.isLand && lc(def.name) === 'wastes') def.intrinsicMana = ['C'];
+  wardRecords(def);
   keywordTriggers(def);
   return def;
+}
+
+/**
+ * Ward (ward.js): the printed instances are read from the printed keyword lines (`def.ward`); the card data's own copies of
+ * them (a ward_like "Ward—Pay 3 life." record, a static "Ward {2}", a becomes_target trigger) are removed, and a granted
+ * ward filed as grant_ability ("Minthara has ward {X}", 'Permanents you control have "Ward—Sacrifice a permanent."') is
+ * read as the keyword grant it is. The ward keyword is kept only when the card prints it or nothing else is known.
+ */
+function wardRecords(def) {
+  const W = require('./ward');
+  delete def.ward;
+  const wardish = e => W.isWard(e) || e.op === 'counter_spell' || (e.op === 'discard' && /ward/i.test(e.text || ''));
+  const kwLine = t => { const l = String(t || '').replace(/\s*\([^)]*\)/g, '').trim(); return /\bward\b/i.test(l) && W.printedLines(l).length > 0; };
+  for (const k of ['statics', 'triggers', 'activated', 'replacements']) {
+    def[k] = def[k].filter(r => {
+      if (!kwLine(r.a.text)) return true;
+      const effs = r.a.effects || [];
+      if (r.a.kind === 'ward_like' || effs.every(wardish)) return false;
+      r.a = Object.assign({}, r.a, { effects: effs.filter(e => !W.isWard(e)) });
+      return true;
+    });
+  }
+  for (const r of def.statics) if ((r.a.effects || []).some(e => e.op === 'grant_ability' && W.isWard(e)))
+    r.a = Object.assign({}, r.a, { effects: r.a.effects.map(e => (e.op === 'grant_ability' && W.isWard(e) ? Object.assign({}, e, { op: 'grant_keyword', keyword: 'ward' }) : e)) });
+  const pr = W.printed(def);
+  if (pr.length) { if (!def.keywords.has('ward')) def.keywords.set('ward', pr[0].text); }
+  else if (def.keywords.has('ward') && String(def.faceText || def.text || '').trim() && !def.isToken) def.keywords.delete('ward');
 }
 
 /**

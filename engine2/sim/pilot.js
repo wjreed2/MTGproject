@@ -12,6 +12,7 @@ const effects = require('./effects');
 const F = require('./filter');
 const { parseCost, parseProduced } = require('./mana');
 const RULES = require('./rules');
+const WARD = require('./ward');
 
 const ENGINE_ROLES = ['card_draw', 'token_maker', 'wincon', 'anthem', 'tribal_lord', 'cost_reducer', 'extra_combat', 'copy', 'tutor'];
 const RAMP_ROLES = ['ramp', 'mana_rock', 'mana_dork'];
@@ -223,6 +224,37 @@ function makePilot(options) {
     if (op === 'damage' || op === 'lose_life') return g.you.life - amt <= 0 ? 99 : amt / 3;
     if (op === 'draw' || op === 'create_token') return 1.5 * amt;
     return 1.5;
+  }
+  /**
+   * Ward (ward.js): what paying one alternative of a ward cost (concrete parts) costs `g`, on the "unless" scale: mana = its
+   * best other use this turn (manaAlt); life = a third a point, all of it when it would leave us at 0; a discard = 1.5 a
+   * card (or the cheapest card's keep value when that is less); a sacrifice = the cheapest fitting permanent's worth (a land
+   * 4 below seven lands); poison = 0.6 a counter, all of it at ten; collect evidence = 0.5 a card exiled; blight = the
+   * creature's worth when the counters kill it, else 0.7 a counter.
+   */
+  function wardCostValue(g, parts, reserve) {
+    let v = 0, mana = 0, life = 0;
+    for (const p of parts) {
+      if (p.kind === 'mana') mana += parseCost(p.mana).generic;
+      else if (p.kind === 'life') life += p.n;
+      else if (p.kind === 'discard') { const hand = g.you.hand.filter(c => !p.types || p.types.some(t => c.def.types.has(t))).map(c => keepValue(g, c)).sort((a, b) => a - b); v += hand.slice(0, p.n).reduce((s, x) => s + Math.min(1.5, Math.max(0.5, x / 10)), 0); }
+      else if (p.kind === 'sacrifice') { const c = g.bf.filter(x => p.fits(g, x)).map(o => o.def.isLand ? (g.landCount() < 7 ? 4 : 1.5) : (o.isToken && !g.isCreature(o) ? 0.5 : threat(g, o))).sort((a, b) => a - b); v += c.slice(0, p.n).reduce((s, x) => s + x, 0); }
+      else if (p.kind === 'poison') v += (g.you.poison || 0) + p.n >= 10 ? 99 : 0.6 * p.n;
+      else if (p.kind === 'evidence') v += 0.5 * Math.max(1, Math.ceil(p.n / 3));
+      else if (p.kind === 'blight') { const c = g.bf.filter(x => g.isCreature(x)).map(o => g.chars(o).toughness <= p.n ? threat(g, o) : 0.7 * p.n).sort((a, b) => a - b); v += c[0] != null ? c[0] : 99; }
+    }
+    if (life) v += g.you.life - life <= 0 ? 99 : life / 3;
+    if (mana) v += manaAlt(g, mana + (reserve || 0));
+    return v;
+  }
+  /**
+   * What `g` loses when its spell or ability on the stack is countered by ward: the spell's own worth (spellThreat), an
+   * ability 2 (3 when its source is gone: its cost is already paid); at least what the warded permanent it aims at is
+   * worth to an opponent (the removal or theft that is lost).
+   */
+  function wardLoss(g, item, x) {
+    const own = item.kind === 'spell' ? spellThreat(g, item.obj) : 2 + (item.src && item.src.zone !== 'battlefield' ? 1 : 0);
+    return Math.max(own, x && (x.home || g) !== g ? threat(g, x) : 0);
   }
   function manaAlt(g, n) {
     const have = g.available(), mine = !g.table || g.table.active === g;
@@ -1948,6 +1980,31 @@ function makePilot(options) {
       if (g.available() < n) return false;
       return unlessLoss(g, info || {}) > manaAlt(g, n);
     },
+    /**
+     * Ward (702.21): our spell or ability targeted a permanent with ward; `payable` are the ways to pay that we can afford
+     * (concrete parts, ward.js). Pay with the cheapest when what is countered unpaid (wardLoss) is worth more than what
+     * paying costs (wardCostValue); ties don't pay. Never pay to save a spell that can't be countered. A plain pilot pays
+     * whenever it can without losing the game.
+     */
+    payWard(g, payable, info) {
+      if (info.uncounterable) return null;
+      const priced = payable.map(a => ({ a, v: wardCostValue(g, a) })).sort((x, y) => x.v - y.v);
+      if (!ex('unless')) return priced[0].v < 99 ? priced[0].a : null;
+      return wardLoss(g, info.item, info.src) > priced[0].v ? priced[0].a : null;
+    },
+    /** Blight N as a payment: a creature that survives the counters, the least valuable; else the least valuable. */
+    chooseBlight(g, cands, n) {
+      const lives = o => g.chars(o).toughness - (o.damage || 0) > n;
+      return [cands.slice().sort((a, b) => (lives(b) ? 1 : 0) - (lives(a) ? 1 : 0) || threat(g, a) - threat(g, b))[0]].filter(Boolean);
+    },
+    /** Collect evidence N: graveyard cards adding up to N, the fewest of the least wanted (no flashback/escape cards first). */
+    chooseEvidence(g, n) {
+      const keep = c => (c.def.castSelfFrom || (c.def.alternative || []).some(a => /flashback|escape|unearth|embalm|eternalize|disturb/i.test(a.name || '')) ? 1 : 0);
+      const gy = g.you.graveyard.slice().sort((a, b) => keep(a) - keep(b) || (b.def.mv || 0) - (a.def.mv || 0));
+      const out = []; let s = 0;
+      for (const c of gy) { if (s >= n) break; out.push(c); s += c.def.mv || 0; }
+      return out;
+    },
     /** Hinder: "on your choice of the top or bottom of its owner's library" — an opponent's card to the bottom, ours on top. */
     tuckOnTop(g, obj, owner) { return owner === g; },
     chooseStackSpell(g, items) {
@@ -2210,10 +2267,16 @@ function makePilot(options) {
       const want = g.wantTarget;                                // cast at instant speed with one thing in mind
       let lead = null;
       if (ex('target') && g.table) { const ps = g.livingOpps(); lead = ps.length > 1 ? ps.slice().sort((a, b) => playerThreat(g, b) - playerThreat(g, a))[0].game : null; }
-      const val = o => threat(g, o) + (lead && o.home === lead ? 2 : 0);
+      // Ward (702.21): a permanent whose ward we could not pay is a wasted target (last); one we can pay costs that much
+      // less (the cheapest way of each instance, on the "unless" scale). The mana the spell itself takes is held back.
+      const reserve = g.casting && g.casting.obj && g.casting.obj.def ? g.casting.obj.def.mv || 0 : 0;
+      const wardV = new Map();
+      for (const o of cands) { const c = o && !o.kind && o.home && o.home !== g ? WARD.costFor(g, o, reserve) : []; wardV.set(o, c === null ? Infinity : c.reduce((s, alts) => s + Math.min(...alts.map(a => wardCostValue(g, a, reserve))), 0)); }
+      const val = o => threat(g, o) + (lead && o.home === lead ? 2 : 0) - (wardV.get(o) === Infinity ? 0 : wardV.get(o) || 0);
+      const lost = o => (wardV.get(o) === Infinity ? 1 : 0);
       const spread = g.spreadTargets;                          // replicate's copies: each at something not yet aimed at, when there is one
       const aimed = o => (spread && spread.has(o) ? 1 : 0);
-      return cands.slice().sort((a, b) => (b === want) - (a === want) || aimed(a) - aimed(b) || val(b) - val(a)).slice(0, n);
+      return cands.slice().sort((a, b) => (b === want) - (a === want) || lost(a) - lost(b) || aimed(a) - aimed(b) || val(b) - val(a)).slice(0, n);
     },
     /**
      * You have priority. `v.top` is the top of the stack (null when it is empty), `v.step` the
