@@ -141,7 +141,8 @@ function castCandidates(g) {
     if (back && !back.isLand && o.def.layout === 'modal_dfc') add(o, 'command_back');
   }
   for (const o of g.you.graveyard) {
-    if ((o.def.alternative || []).some(a => a.name === 'flashback')) add(o, 'flashback');
+    if (g.hasFlashback ? g.hasFlashback(o) : (o.def.alternative || []).some(a => a.name === 'flashback')) add(o, 'flashback');
+    if ((o.def.alternative || []).some(a => a.name === 'escape')) add(o, 'escape');
     if (o.def.castSelfFrom && o.def.castSelfFrom.includes('graveyard') && !o.def.isLand) add(o, 'hand');
     const back = o.def.backDef;
     if (back && back.keywords.has('aftermath')) add(o, 'back', { exileAfter: true });
@@ -163,7 +164,7 @@ function castCandidates(g) {
 const faceName = d => String((d && d.name) || '').split(' // ')[0];
 const ALT_LIVE = ['emerge', 'warp', 'alt'];
 /** Live cast modes the driver pays itself (beside ALT_LIVE): 'subst', a cost paid instead of the mana cost. */
-const MODE_WORD = { emerge: 'emerge', warp: 'warp', alt: 'alternative cost', subst: 'its other cost', facedown: 'face down', foretell: 'foretold', prowl: 'prowl', madness: 'madness', flashback: 'flashback', evoke: 'evoke', dash: 'dash', blitz: 'blitz', spectacle: 'spectacle', suspend: 'suspend', overload: 'overload', free: 'without paying its mana cost', exile: 'from exile' };
+const MODE_WORD = { emerge: 'emerge', warp: 'warp', alt: 'alternative cost', subst: 'its other cost', facedown: 'face down', foretell: 'foretold', prowl: 'prowl', madness: 'madness', flashback: 'flashback', escape: 'escape', evoke: 'evoke', dash: 'dash', blitz: 'blitz', spectacle: 'spectacle', suspend: 'suspend', overload: 'overload', free: 'without paying its mana cost', exile: 'from exile' };
 /**
  * g.castable for one way of casting, live modes included: 'command_back' is the back face of a modal double-faced
  * commander cast from the command zone (the sim casts it as 'back'; the commander tax is added here and counted when
@@ -631,6 +632,9 @@ function whyNotCast(g, obj, mode) {
     if (ac.kind === 'kicker' || /you may/i.test(ac.text || '')) continue;
     // "sacrifice a creature or discard a card": a choice of one (game.js addlGroups), checked as a group
     const t = String(ac.text || '').trim().toLowerCase();
+    // "pay 5 life or pay {2}" (Redirect Lightning): one of the two, asked as it is cast (Game#cast); castable plans the mana way
+    const lm = /^(?:as an additional cost to cast this spell, )?pay (\d+) life or pay ((?:\{[^}]+\})+)\.?$/.exec(t) || /^(?:as an additional cost to cast this spell, )?pay ((?:\{[^}]+\})+) or pay (\d+) life\.?$/.exec(t);
+    if (lm) { const life = /^\d+$/.test(lm[1]) ? +lm[1] : +lm[2]; if (g.you.life <= life && !quietly(g, () => g.castable(obj, mode === 'command_back' ? 'command' : mode))) return `${name} needs ${life} life or more mana`; continue; }
     if (/\bor\b/.test(t) && (def.additional || []).filter(x => String(x.text || '').trim().toLowerCase() === t).length > 1) {
       const grp = def.additional.filter(x => String(x.text || '').trim().toLowerCase() === t);
       if (ac === grp[0] && !grp.some(x => g.addlPayable(x, obj))) return `${name} needs you to ${t.replace(/\.$/, '')}`;

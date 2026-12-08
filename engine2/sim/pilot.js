@@ -832,7 +832,8 @@ function makePilot(options) {
       out.push({ obj: o, info, pr });
     }
     if (g.commander && g.commander.zone === 'command') add(g.commander, 'command');
-    for (const o of g.you.graveyard) if (o.def.alternative.some(a => a.name === 'flashback')) add(o, 'flashback');
+    for (const o of g.you.graveyard) if (g.hasFlashback(o)) add(o, 'flashback');
+    for (const o of g.you.graveyard) if (o.def.alternative.some(a => a.name === 'escape')) add(o, 'escape');
     // Retrace (and Six: nonland permanent cards during your turn) and jump-start: from the graveyard, paying a discard as well.
     for (const o of g.you.graveyard) {
       if (o.def.isLand) continue;
@@ -1500,6 +1501,8 @@ function makePilot(options) {
       const tie = o => { const t = o.length === 1 && o[0].op === 'create_token' && o[0].token ? String(o[0].token.name || '') : ''; return /^treasure$/i.test(t) ? (foodDeck ? 0 : 0.5) : /^food$/i.test(t) && foodDeck ? 0.5 : 0; };
       const opts = e.modes.options.map((o, i) => ({ i, v: effects.estimate(g, o, ctx) + tie(o) })).sort((a, b) => b.v - a.v);
       const picks = opts.filter(o => o.v > 0).slice(0, Math.max(1, e.modes.choose || 1));
+      // "you may choose two instead" (Flame of Anor): a second mode costs nothing, so take it unless it hurts
+      if (e.modes.upTo) for (const o of opts) if (picks.length < e.modes.choose && !picks.includes(o) && o.v >= 0) picks.push(o);
       return (picks.length ? picks : opts.slice(0, 1)).map(o => o.i);
     },
     /** Satya's copy: keep it for its mana value in energy when that leaves some energy for the rest of the deck. */
@@ -1644,9 +1647,67 @@ function makePilot(options) {
       return items.slice().reverse().sort((a, b) => (perm(b) ? 1 : 0) - (perm(a) ? 1 : 0))[0] || null;
     },
     /** Hydroelectric Specimen: redirect an opponent's spell aimed at one of our creatures (the most valuable) onto the Specimen. */
+    /**
+     * Redirect Lightning, Deflecting Swat: of `opts` ([{ it, aims: [{ k, was, cands }] }]), the spell aimed at something of
+     * ours, moved to the best thing of an opponent's it can take (the caster's own first). `aim`: the spell it was cast at.
+     */
+    chooseRetarget(g, opts, src, aim) {
+      const mine = o => (o.home || g) === g;
+      let best = null;
+      for (const { it, aims } of opts) {
+        if (it.g === g) continue;
+        if (aim && it !== aim) continue;
+        for (const a of aims) {
+          if (!mine(a.was)) continue;
+          const to = a.cands.filter(o => !mine(o)).sort((x, y) => ((y.home === it.g ? 1 : 0) - (x.home === it.g ? 1 : 0)) || (threat(g, y) - threat(g, x)))[0];
+          if (to && (!best || threat(g, a.was) > threat(g, best.was))) best = { it, k: a.k, was: a.was, to };
+        }
+      }
+      return best;
+    },
+    /** Snapcaster Mage: the graveyard card to give flashback — the costliest one the mana left still casts, else the costliest. */
+    chooseFlashbackGrant(g, cands) {
+      const left = g.available();
+      const by = cands.slice().sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0));
+      return by.find(o => (o.def.mv || 0) <= left) || by[0] || null;
+    },
     chooseRedirect(g, items) {
       const hit = it => [...it.ctx.picked.values()].flat()[0];
       return items.filter(it => it.g !== g && g.bf.includes(hit(it))).sort((a, b) => threat(g, hit(b)) - threat(g, hit(a)))[0] || null;
+    },
+    /**
+     * "As this enchantment enters, choose Mardu or Jeskai" (the Sieges): the option whose abilities this board uses more —
+     * an attack-trigger doubler only with three or more attack triggers around, else the one that makes or draws things.
+     */
+    chooseNamedMode(g, obj, names) {
+      const recs = n => obj.def.abilities ? [...obj.def.triggers, ...obj.def.statics, ...obj.def.replacements].filter(r => new RegExp('^\\s*•\\s*' + n + ' —', 'i').test(r.a.text || '')) : [];
+      const attackTrigs = g.bf.concat(g.you.hand).filter(o => o.def.triggers.some(r => r.a.trigger && /attack/.test(r.a.trigger.event || ''))).length;
+      const score = n => recs(n).reduce((k, r) => { const t = String(r.a.text || '').toLowerCase();
+        if (/creature attacking causes a triggered ability/.test(t)) return k + (attackTrigs >= 3 ? 3 : 0);
+        return k + (r.a.kind === 'triggered' ? 2 : 1); }, 0);
+      return names.slice().sort((a, b) => score(b) - score(a))[0];
+    },
+    /**
+     * "Choose a number between 0 and 10. Destroy all creatures with power greater than or equal to the chosen number."
+     * (Expel the Interlopers): the number that kills the most of the opponents' threat for the least of ours.
+     */
+    chooseNumber(g, src, lo, hi) {
+      const all = g.bf.concat(g.table ? g.foreignBf() : []).filter(o => (o.home || g).isCreature(o) && !(o.home || g).hasKw(o, 'indestructible'));
+      let best = hi, bestV = -Infinity;
+      for (let k = lo; k <= hi; k++) {
+        const v = all.filter(o => (o.home || g).chars(o).power >= k).reduce((s, o) => s + (o.home && o.home !== g ? 1 : -1.2) * (threat(g, o) + 1), 0);
+        if (v > bestV) { bestV = v; best = k; }
+      }
+      return best;
+    },
+    /** "You may pay any amount of {R}" (Leyline Tyrant): all of it — the mana is otherwise unspent at a death. */
+    chooseManaAmount(g, src, color, max) { return max; },
+    /** Restless Vinestalk: whose creature gets base P/T p/t this turn — the opponents' biggest it shrinks, else nothing. */
+    chooseBasePT(g, cands, n, pt, src, mine) {
+      const size = o => { const ch = (o.home || g).chars(o); return ch.power + ch.toughness; };
+      // your own creature (Water Wings): the one it grows most, else the best one
+      if (mine) return cands.filter(o => !g.isForeign(o)).sort((a, b) => (size(a) - size(b)) || (threat(g, b) - threat(g, a))).slice(0, n);
+      return cands.filter(o => o.home && o.home !== g && size(o) > pt.p + pt.t).sort((a, b) => size(b) - size(a)).slice(0, n);
     },
     /** Unstable Glyphbridge: which creature of `h`'s survives — your best, an opponent's least. */
     chooseSpared(g, h, cands) {
@@ -1802,7 +1863,14 @@ function makePilot(options) {
           return null;                                            // otherwise let it resolve
         }
         if (top.kind === 'spell') { const c = P.chooseCounter(g, top); if (c) return { obj: c.obj, info: c.info, aim: top }; }
-        // Something of yours is its target: protect it.
+        // Something of yours is its target: send it elsewhere (Redirect Lightning), or protect it.
+        if (top.ctx && top.ctx.picked && [...top.ctx.picked.values()].flat().some(x => x && !x.kind && x.home === g && x.zone === 'battlefield')) {
+          for (const o of g.you.hand) {
+            if (o.def.isPermanent || !isInstant(o.def) || !/\b(?:change the target of|choose new targets for) target (?:spell|instant or sorcery spell)\b/i.test(o.def.text || '')) continue;
+            const info = g.castable(o, 'hand');
+            if (info) return { obj: o, info, aim: top };
+          }
+        }
         if (top.ctx && top.ctx.picked) for (const [e, xs] of top.ctx.picked) for (const x of xs) {
           if (x.kind || x.home !== g || x.zone !== 'battlefield') continue;
           const amount = e.op === 'damage' ? F.quantity(top.g, e.n, top.ctx, 1) : null;

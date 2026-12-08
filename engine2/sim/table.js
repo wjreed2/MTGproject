@@ -564,14 +564,14 @@ class Table {
       const aHits = !a.dead && (first ? strikesFirst(ak) : (!strikesFirst(ak) || ak.has('double strike')));
       const hitters = bs.filter(x => !x.dead && (first ? strikesFirst(x.k) : (!strikesFirst(x.k) || x.k.has('double strike'))));
       let back = 0, dt = false;
-      for (const x of hitters) { if (x.p <= 0 || preventsCombat(this, dg, x.b, ag, att)) continue; back += x.p; x.dealt += x.p; if (x.k.has('deathtouch')) dt = true; }
+      for (const x of hitters) { if (x.p <= 0 || preventsCombat(this, dg, x.b, ag, att)) continue; back += ag.allButOne(att, x.p); x.dealt += x.p; if (x.k.has('deathtouch')) dt = true; }
       if (aHits) {
         let power = a.p;
         const live = bs.filter(x => !x.dead);
         live.forEach((x, i) => {
           const need = ak.has('deathtouch') ? 1 : Math.max(1, x.t - x.dmg);
           const give = i === live.length - 1 && !ak.has('trample') ? power : Math.min(power, need);
-          if (give > 0) { power -= give; if (!x.safe) { x.dmg += give; a.dealt += give; if (ak.has('deathtouch')) x.dt = true; } }
+          if (give > 0) { power -= give; if (!x.safe) { x.dmg += dg.allButOne(x.b, give); a.dealt += give; if (ak.has('deathtouch')) x.dt = true; } }
         });
         if (ak.has('trample') && power > 0 && !preventsCombat(this, ag, att, dg, null)) through += power;
       }
@@ -583,6 +583,8 @@ class Table {
     step(false);
     const out = { attDies: a.dead, killed: bs.filter(x => x.dead).map(x => x.b), through };
     if (!apply) return out;
+    // A planeswalker that is a creature (Kaito) loses that much loyalty as well.
+    if (att.counters && att.counters.loyalty != null && a.dmg > (att.damage || 0)) att.counters.loyalty = Math.max(0, att.counters.loyalty - (a.dmg - (att.damage || 0)));
     att.damage = a.dmg;
     for (const x of bs) x.b.damage = x.dmg;
     ag.dirty(); dg.dirty();
@@ -597,6 +599,26 @@ class Table {
   fight(ag, att, block) { return this.duel(ag, att, block, true).through; }
 
   // ── the game ───────────────────────────────────────────────────────────────
+  /** One player's turn (and any extra turns), then the cleanup everywhere: the body of play()'s round loop. */
+  seatTurn(g) {
+    this.dayNightStep(this.active);
+    for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura) o.goad = null;
+    this.active = g;
+    if (this.castBans) this.castBans = this.castBans.filter(b => !(b.by === g && this.round >= b.round + 2) && !b.by.eliminated && !(b.turn && b.turn !== this.turnId()));
+    g.you.protected = false;                                 // "protection from everything until your next turn" ends here
+    for (const v of this.games) {
+      v.turn = this.round;
+      if (v === g || v.eliminated) continue;
+      v.turnKey = 'o' + g.seat + ':' + this.round; v._phase('opp');
+      v.actingOpp = v.opps.find(p => p.game === g);
+      v.you.drawnThisTurn = 0; v.you.spellsThisTurn = 0; v.you.creatureSpellsThisTurn = 0; v.diedThisTurn = 0; v.attackedThisTurn = false; v.oppLossTurn = 0; v.tokensThisTurn = 0; v.lifeGainTurn = 0;
+    }
+    g.actingOpp = null;
+    g.yourTurn(false);
+    while (g.you.extraTurns > 0 && !this.over && !g.eliminated) { g.you.extraTurns--; g.yourTurn(true); }
+    // Cleanup: damage and "until end of turn" effects wear off everywhere.
+    this.cleanup();
+  }
   play() {
     this.timeline = [];
     for (const g of this.games) { g.turn = 0; g.setup(); }
@@ -606,23 +628,7 @@ class Table {
       for (const g of this.games) {
         if (this.over) break;
         if (g.eliminated) continue;
-        this.dayNightStep(this.active);
-        for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura) o.goad = null;
-        this.active = g;
-        if (this.castBans) this.castBans = this.castBans.filter(b => !(b.by === g && this.round >= b.round + 2) && !b.by.eliminated && !(b.turn && b.turn !== this.turnId()));
-        g.you.protected = false;                                 // "protection from everything until your next turn" ends here
-        for (const v of this.games) {
-          v.turn = this.round;
-          if (v === g || v.eliminated) continue;
-          v.turnKey = 'o' + g.seat + ':' + this.round; v._phase('opp');
-          v.actingOpp = v.opps.find(p => p.game === g);
-          v.you.drawnThisTurn = 0; v.you.spellsThisTurn = 0; v.you.creatureSpellsThisTurn = 0; v.diedThisTurn = 0; v.attackedThisTurn = false; v.oppLossTurn = 0; v.tokensThisTurn = 0; v.lifeGainTurn = 0;
-        }
-        g.actingOpp = null;
-        g.yourTurn(false);
-        while (g.you.extraTurns > 0 && !this.over && !g.eliminated) { g.you.extraTurns--; g.yourTurn(true); }
-        // Cleanup: damage and "until end of turn" effects wear off everywhere.
-        this.cleanup();
+        this.seatTurn(g);
         // One entry per player turn, for the review timeline: where its log ends and how the table stands.
         if (this.opts.trace) this.timeline.push({ round: this.round, seat: g.seat, to: this.log.length,
           life: this.games.map(x => (x.eliminated ? null : x.you.life)),

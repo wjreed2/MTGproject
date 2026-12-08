@@ -365,7 +365,7 @@ function makeDriver(c, port, hs) {
         return `You can't play ${name} from your ${o.zone}`;
       }
       if (ev.type === 'cast') {
-        const mode = ev.mode || (o.zone === 'command' ? 'command' : o.zone === 'graveyard' && (o.def.alternative || []).some(a => a.name === 'flashback') ? 'flashback' : o.zone === 'exile' ? 'exile' : 'hand');
+        const mode = ev.mode || (o.zone === 'command' ? 'command' : o.zone === 'graveyard' && g.hasFlashback(o) ? 'flashback' : o.zone === 'graveyard' && (o.def.alternative || []).some(a => a.name === 'escape') ? 'escape' : o.zone === 'exile' ? 'exile' : 'hand');
         const why = L.whyNotCast(g, o, mode) || `${name} can't be cast right now`;
         // A card played without saying how: its other ways from hand (warp, emerge) are refused too, so say why for each.
         if (!ev.mode && o.zone === 'hand') {

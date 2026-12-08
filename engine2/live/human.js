@@ -304,10 +304,11 @@ function makeHumanPilot(D) {
       if (opts.length <= k) return opts.map((_, i) => i);
       const dflt = ai.chooseModes(g, e, ctx);
       const texts = opts.map((o, i) => (o.map(x => x.text || x.op).join(' ').trim() || 'mode ' + (i + 1)).slice(0, 120));
-      return D.ask({ kind: 'modes', card: ctx && ctx.src ? D.opt(ctx.src) : null, min: k, max: k, options: texts.map((text, index) => ({ index, text })), default: { modes: dflt },
-        text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${k === 1 ? 'one mode' : k + ' modes'}` }, a => {
+      const lo = e.modes && e.modes.upTo ? 1 : k;          // "you may choose two instead" (Flame of Anor): one or two
+      return D.ask({ kind: 'modes', card: ctx && ctx.src ? D.opt(ctx.src) : null, min: lo, max: k, options: texts.map((text, index) => ({ index, text })), default: { modes: dflt },
+        text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${lo < k ? 'one or ' + (k === 2 ? 'two' : k) + ' modes' : k === 1 ? 'one mode' : k + ' modes'}` }, a => {
         const picks = [...new Set([].concat((a && a.modes) || []).map(Number).filter(i => i >= 0 && i < opts.length))];
-        return picks.length === k ? picks : dflt;
+        return picks.length >= lo && picks.length <= k ? picks : dflt;
       });
     },
     chooseAuraHost(g, aura) {
@@ -390,12 +391,56 @@ function makeHumanPilot(D) {
       const pick = D.chooseStack(list, null, `${src ? src.def.name + ': c' : 'C'}ounter which ability? (${items.map(it => it.label || it.src.def.name).join(', ')})`);
       return (pick && pick.it) || dflt;
     },
+    /** Snapcaster Mage, Flashback: which instant or sorcery card in the graveyard gains flashback. */
+    chooseFlashbackGrant(g, cands, src) {
+      const dflt = ai.chooseFlashbackGrant(g, cands, src);
+      return D.choose({ what: 'targets', purpose: 'flashback', text: `${src ? src.def.name + ': w' : 'W'}hich card in your graveyard gains flashback until end of turn?`, cands, min: 1, max: 1, dflt: [dflt], source: src })[0] || dflt;
+    },
+    /** Redirect Lightning, Deflecting Swat: which spell, and its new target. */
+    chooseRetarget(g, opts, src, aim) {
+      const dflt = ai.chooseRetarget(g, opts, src, aim);
+      const may = /^you may\b/i.test(String((src && src.def.text) || '').split('\n').find(l => /new targets|change the target/i.test(l)) || '');
+      if (may && !D.yesno({ what: 'may', card: src, text: `${src.def.name}: choose a new target for a spell on the stack?`, dflt: !!dflt })) return null;
+      const items = opts.map(o => o.it);
+      const it = (aim && items.includes(aim)) ? aim : D.chooseStack(items, null, `${src ? src.def.name + ': w' : 'W'}hich spell gets a new target?`);
+      const o = opts.find(x => x.it === it) || opts[0];
+      const a = o.aims.length > 1 ? o.aims.find(x => dflt && x.k === dflt.k) || o.aims[0] : o.aims[0];
+      const def0 = dflt && dflt.it === o.it && dflt.k === a.k ? dflt.to : a.cands[0];
+      const to = D.choose({ what: 'targets', purpose: 'retarget', text: `${src ? src.def.name + ': ' : ''}the new target of ${o.it.obj.def.name} (now ${a.was.def.name})`, cands: a.cands, min: 1, max: 1, dflt: [def0], source: src })[0] || def0;
+      return { it: o.it, k: a.k, was: a.was, to };
+    },
     /** Hydroelectric Specimen: which spell (if any) now targets it. */
     chooseRedirect(g, items, src) {
       const dflt = ai.chooseRedirect(g, items);
       if (!D.yesno({ what: 'may', card: src, text: `${src.def.name}: change the target of a spell on the stack to ${src.def.name}?`, dflt: !!dflt })) return null;
       const pick = D.chooseStack(items, null, `${src.def.name}: which spell?`);
       return pick || dflt;
+    },
+    /** "As this enchantment enters, choose Mardu or Jeskai" (the Sieges). */
+    chooseNamedMode(g, obj, names) {
+      const cap = s => s[0].toUpperCase() + s.slice(1), dflt = ai.chooseNamedMode(g, obj, names);
+      const say = n => { const m = new RegExp('•\\s*' + n + ' —\\s*([^\\n]+)', 'i').exec(obj.def.text || ''); return cap(n) + (m ? ': ' + m[1] : ''); };
+      const i = D.pickOne({ card: obj, what: 'named_mode', text: `${obj.def.name}: choose ${names.map(cap).join(' or ')}`, options: names.map(say), dflt: Math.max(0, names.indexOf(dflt)) });
+      return names[i] || dflt;
+    },
+    /** Hideaway: which of the top cards is exiled face down (the rest go to the bottom). */
+    chooseHideaway(g, top, src) {
+      if (top.length <= 1) return top[0] || null;
+      return D.choose({ what: 'hideaway', text: `${src ? src.def.name + ': h' : 'H'}ideaway — exile one face down (the rest go to the bottom)`, cands: top, min: 1, max: 1, dflt: [top.filter(o => !o.def.isLand)[0] || top[0]], private: true, source: src })[0] || null;
+    },
+    /** "Choose a number between 0 and 10" (Expel the Interlopers). */
+    chooseNumber(g, src, lo, hi) {
+      return D.askNumber({ what: 'chosen_number', card: src, text: `${src.def.name}: choose a number between ${lo} and ${hi}`, min: lo, max: hi, dflt: ai.chooseNumber(g, src, lo, hi) });
+    },
+    /** "You may pay any amount of {R}" (Leyline Tyrant): how much. */
+    chooseManaAmount(g, src, color, max) {
+      if (!max) return 0;
+      return D.askNumber({ what: 'mana_amount', card: src, text: `${src ? src.def.name + ': p' : 'P'}ay how much {${color}}? (up to ${max}; 0 for none)`, min: 0, max, dflt: max });
+    },
+    /** Restless Vinestalk: up to n creatures that have base power and toughness p/t this turn. */
+    chooseBasePT(g, cands, n, pt, src, mine) {
+      if (!cands.length) return [];
+      return D.choose({ what: 'targets', purpose: 'base_pt', text: `${src ? src.def.name + ': c' : 'C'}hoose ${mine ? '' : 'up to '}${n === 1 ? 'one creature' : n + ' creatures'}${mine ? ' you control' : ''} to have base power and toughness ${pt.p}/${pt.t} until end of turn`, cands, min: mine ? 1 : 0, max: n, dflt: ai.chooseBasePT(g, cands, n, pt, src, mine), source: src });
     },
     /** Unstable Glyphbridge: which creature of that player's survives. */
     chooseSpared(g, h, cands, src) {
@@ -413,7 +458,7 @@ function makeHumanPilot(D) {
     /** "Sacrifice a creature or discard a card" (Bone Shards): which one to pay. */
     chooseAdditionalCost(g, obj, list, dflt) {
       const word = ac => ({ sacrifice: 'Sacrifice', discard: 'Discard', pay_life: 'Pay life', tap_untapped: 'Tap' })[ac.kind] || ac.kind;
-      const say = ac => { const n = ac.n || 1; return ac.kind === 'sacrifice' ? `Sacrifice ${n === 1 ? 'a' : n} ${(ac.what && ac.what.types && ac.what.types[0]) || 'permanent'}${n === 1 ? '' : 's'}` : ac.kind === 'discard' ? `Discard ${n === 1 ? 'a card' : n + ' cards'}` : ac.kind === 'pay_life' ? `Pay ${n} life` : word(ac); };
+      const say = ac => { const n = ac.n || 1; return ac.kind === 'sacrifice' ? `Sacrifice ${n === 1 ? 'a' : n} ${(ac.what && ac.what.types && ac.what.types[0]) || 'permanent'}${n === 1 ? '' : 's'}` : ac.kind === 'discard' ? `Discard ${n === 1 ? 'a card' : n + ' cards'}` : ac.kind === 'pay_life' ? `Pay ${n} life` : ac.kind === 'pay_mana' ? `Pay ${ac.mana}` : word(ac); };
       const i = D.pickOne({ card: obj, what: 'additional_cost', text: `${obj.def.name}: pay which additional cost?`, options: list.map(say), dflt: Math.max(0, list.indexOf(dflt)) });
       return list[i] || dflt;
     },

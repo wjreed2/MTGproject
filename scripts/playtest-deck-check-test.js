@@ -125,6 +125,22 @@ function fakeDb(o) {
     DC._setRev(null);
   }
 
+  console.log('every card is tried, drawn or not');
+  {
+    // a card the static pass reads but the engine cannot do at run time (an ETB with a condition no handler reads),
+    // one copy among 98 Islands, and a seed whose few games never cast it: the sweep alone says nothing
+    const arch = JSON.parse(JSON.stringify(talrand.cards.find(c => c.name === 'Archaeomancer')));
+    arch.ir.faces[0].abilities[0].trigger.condition = { text: 'if the moon is full tonight' };
+    const snap = { name: 'Moon', commander: cmd.name, cards: [cmd, Object.assign({}, island, { qty: 98 }), Object.assign(arch, { qty: 1 })] };
+    const sweep = { games: 4, seedFrom: '1001' };
+    check('…the static pass reads it', DC.problemsOf(snap, [DC.staticRecords(snap)]).problems.length === 0);
+    check('…and this seed\'s games never reach it', DC.sweepRecords(snap, sparring, sweep).records.size === 0);
+    const r = DC.checkSnapshot(snap, sparring, sweep);
+    check('the deck is still blocked, on that card: the card pass tries every distinct card once', !r.ok && r.problems.length === 1 && r.problems[0].card === 'Archaeomancer', r.problems);
+    const cp = require('../lib/playtest/card-pass').cardPassRecords(snap, sparring);
+    check('…every distinct card but the basic lands, each once (here the commander and Archaeomancer)', cp.cards === 2, cp.cards);
+  }
+
   console.log('the opponent gate');
   {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pt-gate-'));

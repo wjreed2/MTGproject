@@ -94,6 +94,16 @@ function isPhantom(e) {
 // illegal it does nothing at all (`fizzles`). In a goldfish there is no stack and targets are
 // picked on the spot.
 const ANNOUNCE_OPS = new Set(['destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell']);
+/** "If you control a Wizard as you cast this spell, you may choose two instead" (Flame of Anor): the branch after the modes. */
+const MORE_MODES = /^if you control an? ([a-z]+) as you cast this spell, you may choose (two|both) instead\.?$/i;
+function moreModes(g, e, next) {
+  const m = next && next.op === 'branch' && next.condition && MORE_MODES.exec(String(next.condition.text || '').trim());
+  if (!m || !e.modes || (e.modes.choose || 1) >= 2) return e;
+  const w = m[1].toLowerCase();
+  if (!g.bf.some(o => o.def.subLc.includes(w) || o.def.types.has(w) || extraSubsOf(g, o).includes(w))) return e;
+  return Object.assign({}, e, { modes: Object.assign({}, e.modes, { choose: 2, upTo: true }) });
+}
+const extraSubsOf = (g, o) => (F.extraSubs ? F.extraSubs(g, o) : []);
 function legalTarget(g, x) {
   if (x && x.kind) return !!g.table && g.table.stack.indexOf(x) >= 0;                // a spell on the stack
   if (!x || x.zone !== 'battlefield') return false;
@@ -116,7 +126,7 @@ function announce(g, list, ctx) {
         if (ctx.announced.has(e)) continue;
         if (e.op === 'modal' && e.modes && e.modes.options) {
           ctx.announced.add(e);
-          const picks = g.pilot.chooseModes(g, e, ctx);
+          const picks = g.pilot.chooseModes(g, moreModes(g, e, es[es.indexOf(e) + 1]), ctx);
           (ctx.modePicks = ctx.modePicks || new Map()).set(e, picks);
           if (g.opts.trace && e.modes.options.length > 1) g.note(`    choosing mode${picks.length > 1 ? 's' : ''} ${picks.map(i => i + 1).join(' and ')} of ${e.modes.options.length}`);
           for (const i of picks) walk(e.modes.options[i], depth + 1);
@@ -124,6 +134,7 @@ function announce(g, list, ctx) {
         }
         if (e.op === 'branch' && e.sub && !e.condition) { walk(e.sub, depth + 1); continue; }
         if (!ANNOUNCE_OPS.has(e.op)) continue;
+        if (e.condition && /^you may pay any amount of \{/i.test(String(e.condition.text || '').trim())) continue;   // Leyline Tyrant: the amount (and target) on resolution
         ctx.announced.add(e); OPS[e.op](g, e, ctx);
         if (depth && !ctx.picked.has(e)) ctx.announced.delete(e);        // nothing to pick yet (it refers to an earlier result): decided on resolution
       }
@@ -229,6 +240,8 @@ const OPS = {
     let n = F.quantity(g, e.n, ctx, 1);
     // "If you have fewer than seven cards in hand, draw cards equal to the difference."
     if (n == null && /equal to the difference/i.test((e.n && e.n.formula) || '')) { const m = /fewer than (\w+) cards in (?:your )?hand/i.exec(ctx.abilityText || text); const k = m && ({ two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 }[m[1].toLowerCase()] || +m[1]); if (k) n = Math.max(0, k - g.you.hand.length); }
+    // Cycling filed with its own name (or "Draw a card") as the amount (Ketria Triome, Barren Moor): the card it draws.
+    if (n == null && /^(cycling|draw a card)$/i.test(String((e.n && e.n.formula) || '').trim()) && /^(?:[a-z]+)?cycling\b/i.test(String(ctx.abilityText || '').trim())) n = 1;
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'draw amount: ' + ((e.n && e.n.formula) || text));
     // An optional draw is declined rather than decking yourself.
     const mayDraw = /\bmay\b/i.test(text + ' ' + ((e.condition && e.condition.text) || '') + ' ' + (ctx.abilityText || ''));
@@ -242,7 +255,9 @@ const OPS = {
     }
     if ((s === 'you' || s === 'all') && mayDraw && g.pilot.declineDraw(g, n)) return false;
     // "You and that player each draw that many cards": the player this event is about.
-    if (e.target && e.target.who === 'target_player' && ctx.evt && ctx.evt.opp && /\bthat player\b/i.test(ctx.abilityText || '') && !/\btarget player\b/i.test(ctx.abilityText || '')) { if (!ctx.evt.opp.dead) g.oppDraw(ctx.evt.opp, n); return n > 0; }
+    // "At the beginning of each player's upkeep, … that player draws three cards" (Ghirapur Orrery): the player whose step it is.
+    const thatPlayer = e.target && (e.target.who === 'target_player' || (e.target.who === 'any' && /^that player draws\b/i.test(text.trim())));
+    if (thatPlayer && ctx.evt && ctx.evt.opp && /\bthat player\b/i.test(ctx.abilityText || '') && !/\btarget player\b/i.test(ctx.abilityText || '')) { if (!ctx.evt.opp.dead) g.oppDraw(ctx.evt.opp, n); return n > 0; }
     if ((s === 'you' || s === 'all') && n > 1 && !ctx.announcing) g.note(`    draw ${n}`);
     if (s === 'you' || s === 'all') g.draw(n);
     for (const o of oppsFor(g, s)) g.oppDraw(o, n);
@@ -323,7 +338,7 @@ const OPS = {
     else if (f && /\bdamage to it\.?$/i.test(e.text || '') && !f.all && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && g.isCreature(ctx.evt.obj)) {
       if (ctx.announcing) return false;
       const o = ctx.evt.obj, h = o.home || g;
-      o.damage = (o.damage || 0) + g.shieldCreature(o, n); ctx.damaged = [o];
+      dieExileMark(g, ctx, [o]); o.damage = (o.damage || 0) + g.shieldCreature(o, n); ctx.damaged = [o];
       g.note(`    ${n} damage to ${o.def.name}`);
       h.dirty(); h.sba(); if (g.table) g.table.settle();
       return true;
@@ -344,6 +359,7 @@ const OPS = {
         if (ctx.announcing) return false;
         for (const o of hitList) g.note(`    ${n} damage to ${o.home.name}'s ${o.def.name}`);
       }
+      dieExileMark(g, ctx, hitList);
       for (const o of hitList) { o.damage += g.shieldCreature(o, o.home && o.home !== g ? g.modDamage(n, ctx.src, { perm: true }) : n); }   // "…or a permanent an opponent controls" (Artist's Talent)
       ctx.damaged = hitList;
       g.dirty(); g.sba(); if (T) T.settle();
@@ -1334,6 +1350,19 @@ const OPS = {
   },
   grant_ability(g, e, ctx) {
     const text = e.text || '';
+    // "Target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to
+    // its mana cost" (Snapcaster Mage, Flashback): castable from there this turn (Game#hasFlashback), for its mana cost.
+    if (/^flashback$/i.test(String(e.keyword || '')) && e.target && e.target.object && e.target.object.zone === 'graveyard' && /equal to its mana cost/i.test(text + ' ' + (e.keyword_param || '') + ' ' + (ctx.abilityText || ''))) {
+      if (ctx.announcing) return false;
+      const f = Object.assign({}, e.target.object, { zone: null, controller: null });
+      const cands = g.you.graveyard.filter(o => o !== ctx.src && !o.def.alternative.some(a => a.name === 'flashback') && F.matches(g, f, o, ctx.src));
+      if (!cands.length) return false;
+      const o = g.pilot.chooseFlashbackGrant ? g.pilot.chooseFlashbackGrant(g, cands, ctx.src) : cands[0];
+      if (!o || !cands.includes(o)) return false;
+      o.fbGrant = g.table ? g.table.turnId() : g.turnKey;
+      g.note(`    ${o.def.name} gains flashback until end of turn`);
+      return true;
+    }
     // "The tokens are goaded for the rest of the game" (Rendmaw): the other players' tokens just made.
     if (/^goad$/i.test(String(e.keyword || '')) || /\b(are|is) goaded\b/i.test(text)) {
       if (!g.table || ctx.announcing) return false;
@@ -1423,6 +1452,14 @@ const OPS = {
       g.note(`    ${o.def.name} gains "${text.slice(0, 70)}"`);
       return true;
     }
+    // An emblem the kernel reads (Game#spellCost, Game#_resolveSpell): Tamiyo's free casting, Ral's storm.
+    { const em = /\byou get an emblem with "([^"]+)"/i.exec([text, ctx.abilityText].find(t => /\byou get an emblem with "/i.test(t || '')) || '');
+      if (em && EMBLEMS_READ.some(re => re.test(em[1]))) {
+        if (ctx.announcing) return false;
+        (g.emblems = g.emblems || []).push({ text: em[1], from: cardName(ctx) }); g.dirty();
+        g.note(`    you get an emblem: ${em[1].slice(0, 70)}`);
+        return true;
+      } }
     if (e.granted) return skip(g, ctx, 'granted ' + e.granted.kind + ' ability on resolution not modelled: ' + (text || (ctx.abilityText || '')).slice(0, 80));
     return skip(g, ctx, (/emblem/i.test(text) ? 'emblem' : 'grant_ability') + ' not modelled: ' + text.slice(0, 80));
   },
@@ -1646,7 +1683,9 @@ const OPS = {
   },
   extra_combat(g, e, ctx) {
     if (ctx && ctx.removedFrom) { if (ctx.announcing) return false; ctx.removedFrom.extraCombats++; return true; }   // Illusionist's Gambit: the attacking player's
-    if (g.phase !== 'combat' && g.phase !== 'main1') return false; g.extraCombats++; return true;
+    if (g.phase !== 'combat' && g.phase !== 'main1') return false;
+    const k = e.n && e.n.kind === 'fixed' && e.n.value > 1 ? Math.min(e.n.value, 5) : 1;   // Full Throttle: "two additional combat phases"
+    g.extraCombats += k; return true;
   },
   win_game(g, e, ctx) { if (side(e, ctx, 'you') !== 'you') return false; g.win(cardName(ctx) + ' wins the game'); return true; },
   lose_game(g, e, ctx) {
@@ -1720,7 +1759,7 @@ const OPS = {
   },
   modal(g, e, ctx) {
     if (!e.modes || !e.modes.options) return false;
-    const picks = (ctx.modePicks && ctx.modePicks.get(e)) || g.pilot.chooseModes(g, e, ctx);      // chosen on announcement at a table
+    const picks = (ctx.modePicks && ctx.modePicks.get(e)) || g.pilot.chooseModes(g, moreModes(g, e, ctx.next), ctx);      // chosen on announcement at a table
     let did = false;
     for (const i of picks) did = run(g, e.modes.options[i], ctx) || did;
     return did;
@@ -1757,6 +1796,15 @@ const OPS = {
 
   // Resolving these changes nothing a goldfish can observe.
   restriction(g, e, ctx) {
+    // Sandswirl Wanderglyph: "they can't attack you or planeswalkers you control this turn" — the opponent whose spell
+    // triggered it (Game#mayAttackAt reads attackBar).
+    if (e.restriction_kind === 'cant_attack' && /\bthey can'?t attack you or planeswalkers you control\b/i.test(((e.target && e.target.object && e.target.object.text) || '') + ' ' + (e.text || '') + ' ' + (ctx.abilityText || '')) && ctx.evt && ctx.evt.opp) {
+      const h = ctx.evt.opp.game;
+      if (ctx.announcing || !h) return false;
+      h.attackBar = (h.attackBar || []).filter(b => b.turn === h.turnKey).concat({ by: g, turn: h.turnKey });
+      g.note(`    ${h.name} can't attack ${g.name} this turn`);
+      return true;
+    }
     // "…that permanent loses all abilities for as long as this creature remains on the battlefield" (Tishana's Tidebinder).
     if (e.restriction_kind === 'loses_abilities' && ctx.counteredFrom !== undefined && /for as long as this creature remains on the battlefield/i.test(e.text || '')) {
       const h = ctx.counteredFrom, me = ctx.src;
@@ -1930,6 +1978,30 @@ const OPS = {
         g.note(`    ${it.obj.def.name} now targets ${me.def.name} (was ${xs[0].def.name})`); }
       return true;
     }
+    // Redirect Lightning, Deflecting Swat: "[you may] change the target of / choose new targets for target spell [or ability]
+    // [with a single target]": one target of a spell on the stack moves to another the same spell could take.
+    { const rm = /^(?:you may )?(?:change the target of|choose new targets for) target (spell or ability|spell|instant or sorcery spell)( with a single target)?\.?$/i.exec(String(e.text || '').trim());
+      if (rm && g.table) {
+        if (ctx.announcing) return false;
+        const T = g.table, single = !!rm[2], kind = rm[1].toLowerCase();
+        const aims = it => (it.ctx && it.ctx.picked ? [...it.ctx.picked].filter(([k, xs]) => k && k.target && xs.length === 1 && xs[0] && !xs[0].kind && xs[0].zone === 'battlefield') : []);
+        const candsFor = (it, k, was) => T.games.filter(h => !h.eliminated).flatMap(h => h.bf).filter(o => o !== was && o !== it.obj && legalTarget(it.g, o) && F.matches(it.g, Object.assign({}, k.target.object || {}, { text: null }), o, it.obj));
+        const items = T.stack.filter(it => it.obj !== ctx.src && (it.kind === 'spell' || kind === 'spell or ability') && it.obj && (kind !== 'instant or sorcery spell' || it.obj.def.types.has('instant') || it.obj.def.types.has('sorcery')) && (() => {
+          const xs = aims(it); if (!xs.length) return false;
+          if (single && [...it.ctx.picked.values()].flat().filter(Boolean).length !== 1) return false;
+          return xs.some(([k, ys]) => candsFor(it, k, ys[0]).length > 0);
+        })());
+        if (!items.length) return false;
+        const opts = items.map(it => ({ it, aims: aims(it).map(([k, ys]) => ({ k, was: ys[0], cands: candsFor(it, k, ys[0]) })).filter(a => a.cands.length) }));
+        const pick = g.pilot.chooseRetarget ? g.pilot.chooseRetarget(g, opts, ctx.src, ctx.aim || null) : null;
+        if (!pick || !pick.to) return false;
+        const { it, k, was, to } = pick;
+        it.ctx.picked.set(k, [to]);
+        const ap = it.ctx.anyPick && it.ctx.anyPick.get(k); if (ap && ap.obj === was) it.ctx.anyPick.set(k, Object.assign({}, ap, { obj: to }));
+        if (it.ctx.aimed && it.ctx.aimed.includes(was)) it.ctx.aimed = it.ctx.aimed.map(o => (o === was ? to : o));
+        g.note(`    ${it.obj.def.name} now targets ${to.home && to.home !== it.g ? to.home.name + "'s " : ''}${to.def.name} (was ${was.def.name})`);
+        return true;
+      } }
     // Unstable Glyphbridge: "for each player, choose a creature with power 2 or less that player controls. Then destroy all
     // creatures except creatures chosen this way." The caster chooses for every player (ctx.spared); the destroy reads it.
     { const cm = /^for each player, choose a creature with power (\d+) or less that player controls$/i.exec(String(e.text || '').trim());
@@ -2031,6 +2103,18 @@ function restrictOnce(g, e, ctx, k) {
     }
     case 'spend_only':
       return skip(g, ctx, 'spend-only rider on mana a spell or ability adds: the mana is not restricted');
+    case 'loses_abilities': {
+      // "Permanents your opponents control lose hexproof and indestructible until end of turn" (Shadowspear): named keywords only
+      const KW = '(hexproof|indestructible|flying|trample|shroud|vigilance|reach|lifelink|deathtouch|menace|first strike|double strike|haste|defender|ward)';
+      const m = new RegExp('^(?:[a-z ,]+ )?lose ' + KW + '((?:,? (?:and )?' + KW + ')*)(?: until end of turn)?\\.?$', 'i').exec(text.trim());
+      if (!m) return skip(g, ctx, 'restriction (' + k + ') on resolution not modelled: ' + text.slice(0, 70));
+      if (ctx.announcing) return false;
+      const kws = (m[1] + ' ' + (m[2] || '')).toLowerCase().match(new RegExp(KW, 'g'));
+      const hit = restrictionTargets(g, e, ctx, true, true);
+      for (const o of hit) (o.home || g).addMod(o, { loseKw: kws, until: untilOf(e) });
+      if (hit.length) { g.note(`    ${hit.length > 1 ? hit.length + ' permanents' : hit[0].def.name} lose${hit.length > 1 ? '' : 's'} ${kws.join(' and ')}`); if (g.table) g.table.crossDirty = true; }
+      return hit.length > 0;
+    }
     default:
       return skip(g, ctx, 'restriction (' + k + ') on resolution not modelled: ' + text.slice(0, 70));
   }
@@ -2064,6 +2148,37 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
 
 /** "Target land you control becomes a 3/3 Elemental creature with haste until end of turn. It's still a land." */
 const KW_WORDS = ['haste', 'vigilance', 'trample', 'flying', 'reach', 'menace', 'hexproof', 'indestructible', 'first strike', 'deathtouch', 'lifelink'];
+/**
+ * "Up to one other target creature has base power and toughness 3/3 until end of turn" (Restless Vinestalk): the pilot
+ * picks (the AI shrinks the blocker that matters most; a person chooses), and Game#_chars reads obj.basePT.
+ */
+function basePT(g, e, ctx) {
+  const f = e.target && e.target.object, text = String(e.text || ctx.abilityText || ''), whole = String(ctx.abilityText || text);
+  // "target creature [you control] has base power and toughness 4/4", "creatures you control have base power and
+  // toughness X/X" (Jolrael, Mirror Entity): until end of turn, the size from the op, else from the words (X a quantity)
+  const m = /\bbase power and toughness (\d+|x)\/(\d+|x)\b/i.exec(text) || /\bbase power and toughness (\d+|x)\/(\d+|x)\b/i.exec(whole);
+  if (!f || f.or_self || !m || !/until end of turn/i.test(whole + ' ' + text) && e.duration !== 'eot') return null;
+  const each = !!f.all || /\bcreatures you control have\b/i.test(text);
+  if (!each && !/\btarget creature\b/i.test(text)) return null;
+  let p = e.pump && e.pump.p != null ? +e.pump.p : /x/i.test(m[1]) ? NaN : +m[1];
+  let t = e.pump && e.pump.t != null ? +e.pump.t : /x/i.test(m[2]) ? NaN : +m[2];
+  if (!(p >= 0) || !(t >= 0)) { const n = e.n != null ? F.quantity(g, e.n, ctx) : ctx.x; if (!(n >= 0)) return null; if (!(p >= 0)) p = n; if (!(t >= 0)) t = n; }
+  if (ctx.announcing) return false;
+  const pt = { p, t };
+  const mine = f.controller === 'you' || each;
+  const all = (mine ? g.bf : g.bf.concat(g.table ? g.foreignBf() : [])).filter(o => (o.home || g).isCreature(o) && (each || legalTarget(g, o)) && !(f.other && o === ctx.src));
+  const n = (e.target && e.target.n_targets) || 1;
+  // the same "target creature" the rest of the sentence already targets ("…and gains flying and hexproof", announced)
+  const same = JSON.stringify(f);
+  let sib = null;
+  if (!each && ctx.picked) for (const [k, xs] of ctx.picked) if (k !== e && k.target && JSON.stringify(k.target.object) === same) { sib = xs.filter(o => all.includes(o)); break; }
+  const picks = each ? all : sib && sib.length ? sib.slice(0, n) : (g.pilot.chooseBasePT ? g.pilot.chooseBasePT(g, all, n, pt, ctx.src, mine) : []).filter(o => all.includes(o)).slice(0, n);
+  const until = g.table ? g.table.turnId() : g.turnKey;
+  for (const o of picks) { o.basePT = { p, t, until }; (o.home || g).dirty(); g.dirty(); if (!each) g.note(`    ${o.home && o.home !== g ? o.home.name + "'s " : ''}${o.def.name} has base power and toughness ${p}/${t} until end of turn`); }
+  if (each && picks.length) g.note(`    ${picks.length} creature${picks.length > 1 ? 's have' : ' has'} base power and toughness ${p}/${t} until end of turn`);
+  if (g.table) g.table.settle();
+  return picks.length > 0;
+}
 function animateLand(g, e, ctx) {
   const text = String(e.text || '');
   const f = e.target && e.target.object;
@@ -2493,6 +2608,10 @@ function livePlayerTarget(g, e, ctx) {
   if (!pick) return e;
   return Object.assign({}, e, { target: Object.assign({}, e.target, { who: pick.self ? 'you' : 'target_opponent' }) });
 }
+const EMBLEMS_READ = [/^you may cast spells from your hand without paying their mana costs\.?$/i, /^instant and sorcery spells you cast have storm\.?/i];
+const DIE_EXILE = /^if (?:that|the) creature would die this turn,?(?: exile it instead\.?)?$/i;
+/** The creatures this damage hit are exiled instead if they would die this turn (Game#move reads exileIfDies). */
+function dieExileMark(g, ctx, objs) { if (!ctx.dieExile) return; const k = g.table ? g.table.turnId() : g.turnKey; for (const o of objs) o.exileIfDies = k; }
 function anyTargetDamage(g, e, ctx, n, who) {
   const playersOnly = who === 'target_opponent' || who === 'target_player' || (!!e.text && !/any target|creature|planeswalker/i.test(e.text));
   let pick = ctx.anyPick && ctx.anyPick.get(e);
@@ -2506,7 +2625,7 @@ function anyTargetDamage(g, e, ctx, n, who) {
   if (pick.self) { if (g.eliminated) return false; g.note(`    ${n} damage to ${g.name}`); g.loseLife(n); return n > 0; }
   const o = pick.obj, h = o && o.home;
   if (!o || !legalTarget(g, o) || !h) return false;
-  if (h.isCreature(o)) { o.damage += g.shieldCreature(o, n); ctx.damaged = [o]; }
+  if (h.isCreature(o)) { dieExileMark(g, ctx, [o]); o.damage += g.shieldCreature(o, n); ctx.damaged = [o]; }
   else if (o.counters && o.counters.loyalty != null) o.counters.loyalty = Math.max(0, o.counters.loyalty - n);
   else if (o.counters && o.counters.defense != null) o.counters.defense = Math.max(0, o.counters.defense - n);
   g.note(`    ${n} damage to ${h === g ? '' : h.name + "'s "}${o.def.name}`);
@@ -2529,6 +2648,32 @@ function runList(g, list, ctx) {
   if (ctx.phantom == null) ctx.phantom = (list || []).some(isPhantom);
   for (let e of list || []) {
     if (g.over) break;
+    // Expel the Interlopers: "Choose a number between 0 and 10." — chosen as the spell resolves, kept on the spell for the filter.
+    if (!ctx.announcing && ctx.src && ctx.src.chosenNumberKey !== ctx && ctx.spell) { const cn = /^choose a number between (\d+) and (\d+)\./i.exec(String(ctx.src.def.text || '').trim());
+      if (cn) { ctx.src.chosenNumberKey = ctx; ctx.src.chosenNumber = g.pilot.chooseNumber ? g.pilot.chooseNumber(g, ctx.src, +cn[1], +cn[2], ctx) : +cn[2]; g.note(`    ${ctx.src.def.name}: chooses ${ctx.src.chosenNumber}`); } }
+    // Leyline Tyrant: "you may pay any amount of {R}. When you do, it deals that much damage to any target."
+    { const pa = e.condition && /^you may pay any amount of \{([wubrgc])\}\. when you do$/i.exec(String(e.condition.text || '').trim());
+      if (pa) {
+        if (ctx.announcing) { ctx.prevDid = false; continue; }
+        const c = pa[1].toUpperCase(); let max = 0;
+        while (max < 40 && g.planPay(parseCost(('{' + c + '}').repeat(max + 1)))) max++;
+        const k = Math.max(0, Math.min(max, g.pilot.chooseManaAmount ? g.pilot.chooseManaAmount(g, ctx.src, c, max, e) : 0) | 0);
+        if (!k) { ctx.prevDid = false; continue; }
+        g.pay(g.planPay(parseCost(('{' + c + '}').repeat(k)))); g.note(`    pays {${c}} × ${k}`);
+        const did = run(g, [Object.assign({}, e, { condition: null, n: { kind: 'fixed', value: k } })], ctx); ctx.prevDid = did; any = any || did; continue;
+      } }
+    // Full Throttle: "At the beginning of each combat this turn, untap all creatures that attacked this turn." — run at each
+    // combat's start this turn (Game#combatPhase), not now.
+    if (e.condition && /^at the beginning of each combat this turn$/i.test(String(e.condition.text || '').trim())) {
+      if (!ctx.announcing) { const k = g.turnKey; g.eachCombat = (g.eachCombat || []).filter(x => x.turn === k).concat({ turn: k, e: Object.assign({}, e, { condition: null }), ctx: { src: ctx.src, spell: ctx.spell } }); }
+      ctx.prevDid = true; any = true; continue;
+    }
+    // Clash: the "clash with an opponent" / "each clashing player …" ops are the clash itself (Game#clash), run once.
+    if (e.op !== 'branch' && /^(?:clash with an opponent\.?|each clashing player\b[^.]*\.?)$/i.test(String(e.text || '').trim()) && ctx.src && ctx.src.def.keywords.has('clash')) {
+      if (!ctx.announcing) g.clash(ctx);
+      ctx.prevDid = true; continue;
+    }
+    if (e.op === 'branch' && /\bat the beginning of your next main phase, you may add\b/i.test(e.text || '') && !ctx.announcing) { if (F.condition(g, e.condition, ctx)) skip(g, ctx, 'mana added at the beginning of your next main phase'); ctx.prevDid = false; continue; }   // Scattering Stroke: no delayed mana
     // "At the beginning of the next end step, return that card to the battlefield under its owner's control. If it entered
     // under your control, …" (Phelia): the return and everything after it is one delayed trigger, run then with this ctx.
     if (!ctx.announcing && e.op === 'reanimate' && /^at the beginning of the next end step, return (that card|it|them|those cards|the exiled card)\b/i.test(String(e.text || '').trim()) && list.indexOf(e) < list.length - 1) {
@@ -2538,6 +2683,10 @@ function runList(g, list, ctx) {
     }
     if (ctx.skipNext) { ctx.skipNext = false; continue; }      // already applied as part of the effect before it
     ctx.next = list[list.indexOf(e) + 1] || null;
+    // "Suplex deals 3 damage to target creature. If that creature would die this turn, exile it instead" (Lava Coil): the
+    // damage marks what it hits before anything dies (dieExileMark); the clause itself is then done.
+    if (e.op === 'exile' && e.condition && DIE_EXILE.test(String(e.condition.text || '').trim())) { ctx.dieExile = false; continue; }
+    ctx.dieExile = e.op === 'damage' && !!ctx.next && ctx.next.op === 'exile' && !!ctx.next.condition && DIE_EXILE.test(String(ctx.next.condition.text || '').trim());
     // Live play: "target player draws / mills / loses life …" — the person says which player, themselves included.
     if (g.pilot.chooseTargetPlayer && g.table && e.target && e.target.who === 'target_player' && LIVE_TP_OPS.has(e.op) && !ctx.announcing) e = livePlayerTarget(g, e, ctx);
     // "Exile target … until this <permanent> leaves the battlefield" (White Auracite, Phantom Steed): exiled now,
@@ -2709,6 +2858,7 @@ function runList(g, list, ctx) {
       const did = run(g, [Object.assign({}, e, { condition: null })], ctx); any = any || did; ctx.prevDid = did;
       continue;
     }
+    if (e.op === 'branch' && e.condition && MORE_MODES.test(String(e.condition.text || '').trim())) continue;   // read by the modes before it (moreModes)
     if (e.condition && !tax && !unlessDone) {
       // "Otherwise" is the other arm of the condition just before it.
       const otherwise = /^otherwise\b/i.test(String(e.condition.text || '').trim());
@@ -2844,7 +2994,7 @@ function runList(g, list, ctx) {
     if (e.op === 'exile' && /exile one face down/i.test(e.text || '') && ctx.src && ctx.src.def.keywords.has('hideaway')) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const n = parseInt(ctx.src.def.keywords.get('hideaway'), 10) || 4, top = g.you.library.slice(0, n);
-      const pick = top.filter(o => !o.def.isLand).sort((a, b) => g.pilot.priority(g, b) - g.pilot.priority(g, a) || b.def.mv - a.def.mv)[0] || top[0];
+      const pick = (g.pilot.chooseHideaway ? g.pilot.chooseHideaway(g, top, ctx.src) : null) || top.filter(o => !o.def.isLand).sort((a, b) => g.pilot.priority(g, b) - g.pilot.priority(g, a) || b.def.mv - a.def.mv)[0] || top[0];
       if (pick) { g.move(pick, 'exile'); ctx.src.hidden = pick; g.note(`    hideaway: a card is exiled face down under ${ctx.src.def.name}`); }
       for (const o of top) if (o !== pick && o.zone === 'library') g.move(o, 'library', { bottom: true });
       if (ctx.next && ctx.next.op === 'tuck') ctx.skipNext = true;
@@ -2970,6 +3120,7 @@ function runList(g, list, ctx) {
       if (!h.eliminated) did = !!fn(h, Object.assign({}, e, { target: Object.assign({}, e.target, { who: 'you' }) }), { src: ctx.src, evt: { obj: ctx.removed }, x: ctx.x, phantom: false });
     }
     else if (!fn && e.op === 'set_pt' && DOUBLE_PT.test(e.text || '')) did = !!doublePT(g, e, ctx);
+    else if (!fn && e.op === 'set_pt' && (did = basePT(g, e, ctx)) !== null) did = !!did;
     else if (!fn && e.op === 'set_pt' && (did = animateLand(g, e, ctx)) !== null) did = !!did;
     else if (!fn) g.skip(cardName(ctx), `${e.op} not modelled` + (e.text ? ': ' + e.text.slice(0, 80) : ''));
     else {

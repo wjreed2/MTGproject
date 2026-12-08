@@ -13702,6 +13702,13 @@ async function start() {
       startPriceCronOnce();
       startFingerprintCronOnce();
       await loadFingerprintIndex();
+      // the house opponents' whole deck checks, once per engine revision (cached in the DB), before anyone asks for a table
+      if (process.env.TABLETOP_URL && process.env.PLAYTEST_SECRET) {
+        const t0 = Date.now();
+        require('./lib/playtest/decks').housePoolSnapshots(db())
+          .then(p => console.log(`[playtest] house pool: ${p.length} seated decks (${Date.now() - t0} ms)`))
+          .catch(e => console.warn('[playtest] house pool warm-up failed:', (e && e.message) || e));
+      }
     })();
   };
 

@@ -111,7 +111,7 @@ function restrictionKeywords(e, a) {
   const k = e && e.op === 'restriction' && e.restriction_kind;
   if (!k) return null;
   const t = lc(e.text || (a && a.text));
-  const tail = '(?:\\s*(?:this turn|until end of turn|until your next turn|until [^.,]+|each combat|as long as [^.]+|for as long as [^.]+|if [^.]+))?(?:[.,;"]|\\s+and\\b|$)';
+  const tail = '(?:\\s*(?:this turn|until end of turn|until your next turn|until [^.,]+|each combat|as long as [^.]+|for as long as [^.]+|if [^.]+|unless [^.]+))?(?:[.,;"]|\\s+and\\b|$)';
   switch (k) {
     case 'cant_be_blocked': return !t || new RegExp("can'?t be blocked" + tail).test(t) ? ['unblockable'] : null;
     case 'cant_block': return !t || new RegExp("can'?t block" + tail).test(t) ? ['cant_block'] : null;
@@ -138,6 +138,7 @@ function classifyRestriction(rec, e) {
     case 'no_max_hand_size': return { kind: 'read_elsewhere' };                         // Game#_entered
     case 'mana_persists': return manaPersists(rec, e) ? { kind: 'mana_persists', colors: manaPersists(rec, e).colors } : null;
     case 'loses_abilities':
+      if (/^creatures your opponents control lose ([a-z ]+) and can'?t have or gain \1\.?$/.test(at.trim()) && /^trample$/.test((/lose ([a-z ]+) and/.exec(at) || [])[1] || '')) return { kind: 'read_elsewhere' };   // Game#_chars (Archetype of Aggression)
       return /^enchanted creature\b/.test(at.trim()) && /loses all (other )?abilities/.test(t) ? { kind: 'read_elsewhere' } : null;   // Game#cast: the Aura neuters its host
     case 'enters_tapped':
       if (/^(this \w+|it) enters? (the battlefield )?tapped/.test(at.trim())) return { kind: 'read_elsewhere' };    // Game#_entersTapped
@@ -238,9 +239,13 @@ function classifyReplacement(rec) {
   // Fog Bank: "Prevent all combat damage that would be dealt to and dealt by this creature" — read in combat (table.js preventsCombat).
   if (/^prevent all combat damage that would be dealt (to and dealt by|by) (this creature|~)\.?$/.test(lc(a.text).trim())) return { kind: 'combat_prevent' };
   if (/^if you would gain life, you gain that much life plus (\d+|one|two) instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#gainLife
+  if (/^if a source would deal damage to another [a-z]+ you control, prevent all but 1 of that damage\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere' };   // Game#allButOne (Temple Altisaur), Table#duel
+  if (/^if you tap a permanent for mana, it produces (twice|three times) as much of that mana instead\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere' };   // cards.js manaMult (Nyxbloom Ancient, Mana Reflection)
+  if (/^as this [a-z]+ enters(?: the battlefield)?, choose [a-z]+ or [a-z]+\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere' };   // Game#move (the Sieges' "choose Mardu or Jeskai"), Game#active
   if (/^if this [a-z]+ would enter(?: the battlefield)?, you may discard a land card instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#move (Mox Diamond)
   if (/^if it'?s neither day nor night, it becomes day as /.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#move (Vadrik, The Celestus)
   if (/\beach other (non-?[a-z]+ )?([a-z]+ )?creature you control( of the chosen type)? enters with an additional \+1\/\+1 counter on it/.test(text)) return { kind: 'read_elsewhere' };   // Game#move
+  if (/^as long as an opponent lost life this turn, each other [a-z]+ you control enters with an additional \+1\/\+1 counter on it\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere' };   // Game#move (Vampire Socialite)
   if (/\bother creatures you control enter with an additional \+1\/\+1 counter on them for each opponent who lost life this turn\b/.test(text)) return { kind: 'read_elsewhere' };   // Game#move (Gev)
   // Read where damage is dealt to a player (game.js preventedTo / damageOpp).
   if (/^(if a source you control would deal damage to an opponent, prevent that damage and each opponent mills|if a source would deal damage to you or a permanent you control, prevent half that damage)/.test(lc(a.text))) return { kind: 'damage_prevent' };
@@ -302,6 +307,8 @@ function classifyReplacement(rec) {
   if (ev === 'draw' && e.op === 'draw' && effs.length === 1 && e.n && e.n.kind === 'fixed' && /instead/.test(text) && /except the first (one|card) you draw (in|during) each of your draw steps/.test(text + ' ' + lc(e.condition && e.condition.text))) {
     return { kind: 'draw_instead', n: e.n.value, firstEachTurn: /the first time you would draw a card each turn/.test(text + ' ' + lc(e.condition && e.condition.text)) };
   }
+  // Underrealm Lich: "If you would draw a card, instead look at the top three cards of your library, then put one into your hand and the rest into your graveyard."
+  { const dg = /^if you would draw a card, instead look at the top (two|three|four|five|\d+) cards of your library, then put one into your hand and the rest into your graveyard\.?$/.exec(lc(a.text).trim()); if (ev === 'draw' && dg) return { kind: 'draw_dig', n: WORD_NUM[dg[1]] || +dg[1] }; }
   if (ev === 'draw' && e.op === 'win_game' && /library has no cards/.test(text + ' ' + lc(e.condition && e.condition.text))) return { kind: 'labman' };
   return null;
 }
@@ -339,6 +346,13 @@ function classifyStatic(rec, e) {
     const lm = /each land is an? (plains|island|swamp|mountain|forest) in addition/.exec(text);
     if (lm) return { kind: 'land_type', unit: BASIC[lm[1]] };
     if (b.in_addition && subs.length && subs.every(x => BASIC[x]) && (types.includes('land') || /\blands\b/.test(at)) && (f.all || /^(all |each )?lands\b/.test(at.trim())) && f.controller !== 'opp') return { kind: 'land_type', units: subs.map(x => BASIC[x]) };
+    // Hero of Bretagard ("as long as this creature has five or more counters on it, it has flying and is an Angel"), Grist
+    // (a 1/1 Insect creature off the battlefield): filter.js extraSubs / offBfCreature.
+    if (b.in_addition && subs.length && e.condition && /^as long as this creature\b/.test(lc(e.condition.text)) && /^as long as this creature\b[^,]*, it (?:has [a-z ]+ and )?is an? [a-z]+ in addition to its other types/.test(at.trim())) return { kind: 'read_elsewhere' };
+    if (/^as long as [^,.]+ isn'?t on the battlefield, it'?s an? \d+\/\d+ [a-z]+ creature in addition to its other types/.test(at.trim())) return { kind: 'read_elsewhere' };
+    if (/^during your turn, as long as [^,]+ has one or more loyalty counters on (?:him|her|it), (?:he|she|it)'?s an? \d+\/\d+ [a-z]+ creature\b/.test(at.trim())) return { kind: 'read_elsewhere' };   // Game#isCreature / #_chars, filter.js yourTurnCreature (Kaito)
+    // Dune Chanter: "Lands you control and land cards you own that aren't on the battlefield are Deserts in addition to their other types."
+    { const ls = /^lands you control(?: and land cards you own that aren'?t on the battlefield)? are ([a-z]+?)s? in addition to their other types/.exec(at.trim()); if (ls && !BASIC[ls[1]]) return { kind: 'land_subtype', sub: ls[1] }; }
     // "… is the chosen type in addition to its other types" (Metallic Mimic) is not modelled: falls through to the audit skip.
     if (/\b(this (creature|card|token) )?is every creature type\b/.test(at)) return { kind: 'read_elsewhere' };   // cards.js finishDef: changeling
     if (/^enchanted creature\b/.test(at.trim()) && (b.loses_abilities || /loses all (other )?abilities/.test(at))) return { kind: 'read_elsewhere' };   // Game#cast: the Aura neuters its host

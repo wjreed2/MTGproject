@@ -938,5 +938,399 @@ console.log('After the Helga merge — Zero Point Ballad, Ancient Brass Dragon, 
   check('Hydroelectric Specimen: the Shock aimed at the Hill Giant hits the Specimen instead', !!spec && hg.damage === 0 && (spec.damage === 2 || spec.zone !== 'battlefield') && !skipsOf(me, nm).length, { giant: hg.damage, spec: spec && spec.damage, skips: skipsOf(me, nm) });
 }
 
+console.log('House pool — Anger, Swordtooth, Topiary Stomper, Socialite, Hero of Bretagard, Underrealm Lich, Grist, Dune Chanter');
+{
+  // Anger in the graveyard: your creatures have haste while you control a Mountain — not before.
+  const { g, put } = pod([['Anger', 'Grizzly Bears', 'Mountain'], []]);
+  const me = g[0], gb = put(me, 'Grizzly Bears'); put(me, 'Anger', 'graveyard'); me.dirty();
+  const before = me.hasKw(gb, 'haste'); put(me, 'Mountain'); me.dirty();
+  check('Anger: in the graveyard with a Mountain out, creatures you control have haste (and not without the Mountain)', !before && me.hasKw(gb, 'haste') && !skipsOf(me, 'Anger').length, { before, after: me.hasKw(gb, 'haste') });
+}
+{
+  // Wayward Swordtooth can't attack or block until you have the city's blessing (ten permanents); Topiary Stomper until seven lands.
+  const { g, put } = pod([['Wayward Swordtooth', 'Topiary Stomper', 'Forest'], []]);
+  const me = g[0], ws = put(me, 'Wayward Swordtooth'), ts = put(me, 'Topiary Stomper'); me.dirty();
+  const before = [me.hasKw(ws, 'cant_attack'), me.hasKw(ws, 'cant_block'), me.hasKw(ts, 'cant_attack')];
+  for (let i = 0; i < 8; i++) { const f = me.you.library.find(o => o.def.name === 'Forest'); if (f) { me.move(f, 'battlefield'); } } me.dirty();
+  const after = [me.hasKw(ws, 'cant_attack'), me.hasKw(ws, 'cant_block'), me.hasKw(ts, 'cant_attack')];
+  check('Wayward Swordtooth and Topiary Stomper: barred at first; free once there are ten permanents / seven lands', before.every(Boolean) && !after.some(Boolean) && !skipsOf(me, 'Wayward Swordtooth').length && !skipsOf(me, 'Topiary Stomper').length, { before, after, lands: me.bf.filter(o => o.def.isLand).length });
+}
+{
+  // Vampire Socialite: another Vampire enters with a +1/+1 counter only once an opponent has lost life this turn.
+  const { g, put } = pod([['Vampire Socialite', 'Vampire Nighthawk', 'Grizzly Bears'], ['Hill Giant']]);
+  const me = g[0]; put(me, 'Vampire Socialite'); const gb = put(me, 'Grizzly Bears');
+  const quiet = put(me, 'Vampire Nighthawk'); const c0 = (quiet.counters || {})['+1/+1'] || 0;
+  me.move(quiet, 'hand'); me.damageOpp(me.livingOpps()[0], 2, { src: gb, damage: true });
+  me.move(quiet, 'battlefield'); const c1 = (quiet.counters || {})['+1/+1'] || 0;
+  check('Vampire Socialite: no counter before an opponent lost life; one after', c0 === 0 && c1 === 1 && !skipsOf(me, 'Vampire Socialite').length, { c0, c1 });
+}
+{
+  // Hero of Bretagard: five counters — flying and an Angel; fewer — neither.
+  const { g, put } = pod([['Hero of Bretagard'], []]);
+  const me = g[0], h = put(me, 'Hero of Bretagard'), F = require('../engine2/sim/filter');
+  const angel = () => F.matches(me, { types: ['creature'], sub: ['Angel'] }, h);
+  const b = [me.hasKw(h, 'flying'), angel()]; me.addCounter(h, '+1/+1', 5); me.dirty();
+  check('Hero of Bretagard: with five counters it flies and is an Angel', !b[0] && !b[1] && me.hasKw(h, 'flying') && angel() && !me.hasKw(h, 'indestructible') && !skipsOf(me, 'Hero of Bretagard').length, { before: b, flying: me.hasKw(h, 'flying'), angel: angel() });
+}
+{
+  // Underrealm Lich: a draw becomes look at three, one to hand, two to the graveyard.
+  const { g, put } = pod([['Underrealm Lich', 'Grizzly Bears', 'Hill Giant', 'Forest', 'Mountain', 'Island'], []]);
+  const me = g[0]; put(me, 'Underrealm Lich');
+  const h0 = me.you.hand.length, gy0 = me.you.graveyard.length, l0 = me.you.library.length; me.draw(1);
+  check('Underrealm Lich: drawing a card puts one of the top three into hand and two into the graveyard', me.you.hand.length === h0 + 1 && me.you.graveyard.length === gy0 + 2 && me.you.library.length === l0 - 3, { hand: me.you.hand.length - h0, gy: me.you.graveyard.length - gy0, lib: l0 - me.you.library.length });
+}
+{
+  // Grist off the battlefield is a creature card: Raise Dead can return it.
+  const { g, put } = pod([['Grist, the Hunger Tide', 'Raise Dead'], []]);
+  const me = g[0], gr = put(me, 'Grist, the Hunger Tide', 'graveyard'), F = require('../engine2/sim/filter');
+  check('Grist, the Hunger Tide: in the graveyard it is an Insect creature card', F.matches(me, { types: ['creature'], zone: 'graveyard' }, gr) && F.matches(me, { sub: ['Insect'] }, gr) && !skipsOf(me, 'Grist, the Hunger Tide').length, { skips: skipsOf(me, 'Grist, the Hunger Tide') });
+}
+{
+  // Dune Chanter: your lands are Deserts.
+  const { g, put } = pod([['Dune Chanter', 'Forest'], []]);
+  const me = g[0], fo = put(me, 'Forest'), F = require('../engine2/sim/filter');
+  const b = F.matches(me, { types: ['land'], sub: ['Desert'] }, fo); put(me, 'Dune Chanter'); me.dirty();
+  check('Dune Chanter: a Forest you control is a Desert once it is out', !b && F.matches(me, { types: ['land'], sub: ['Desert'] }, fo) && !skipsOf(me, 'Dune Chanter').length, { before: b });
+}
+
+console.log('Clash — Pulling Teeth, Lash Out');
+for (const win of [true, false]) {
+  // Pulling Teeth: the clash decides two cards or one. Our top card is a Hill Giant (4) or a Swamp (0); theirs an Island (0) or Serra Angel (5).
+  const { g, put } = pod([['Pulling Teeth', 'Hill Giant', 'Swamp'], ['Island', 'Serra Angel', 'Grizzly Bears', 'Llanowar Elves', 'Shock']]);
+  const me = g[0], opp = g[1]; for (let i = 0; i < 2; i++) put(me, 'Swamp');
+  for (const n of ['Grizzly Bears', 'Llanowar Elves', 'Shock']) put(opp, n, 'hand');
+  const top = (h, n) => { const lib = h.you.library, i = lib.findIndex(o => o.def.name === n); lib.unshift(lib.splice(i, 1)[0]); };
+  top(me, win ? 'Hill Giant' : 'Swamp'); top(opp, win ? 'Island' : 'Serra Angel');
+  const pt = put(me, 'Pulling Teeth', 'hand'), h0 = opp.you.hand.length;
+  const info = me.castable(pt, 'hand'); me.cast(pt, info); me.flush();
+  const lost = h0 - opp.you.hand.length, said = (me.log || []).map(l => l.text || String(l)).find(l => /clash with/.test(l));
+  check(`Pulling Teeth (${win ? 'won' : 'lost'} the clash): the opponent discards ${win ? 'two cards' : 'one'}`, !!info && lost === (win ? 2 : 1) && !!said && !skipsOf(me, 'Pulling Teeth').length, { lost, said, skips: skipsOf(me, 'Pulling Teeth') });
+}
+{
+  // Lash Out: 3 to the creature; a won clash also hits its controller for 3.
+  const { g, put } = pod([['Lash Out', 'Hill Giant', 'Mountain', 'Mountain'], ['Island', 'Grizzly Bears']]);
+  const me = g[0], opp = g[1]; put(me, 'Mountain'); put(me, 'Mountain'); const sa = put(opp, 'Grizzly Bears');
+  const top = (h, n) => { const lib = h.you.library, i = lib.findIndex(o => o.def.name === n); lib.unshift(lib.splice(i, 1)[0]); };
+  top(me, 'Hill Giant'); top(opp, 'Island');
+  const lo = put(me, 'Lash Out', 'hand'), life0 = me.livingOpps()[0].life;
+  me.cast(lo, me.castable(lo, 'hand')); me.flush();
+  check('Lash Out (won the clash): the Grizzly Bears die and 3 to its controller', sa.zone !== 'battlefield' && me.livingOpps()[0].life === life0 - 3 && !skipsOf(me, 'Lash Out').length, { bears: sa.zone, life: life0 - me.livingOpps()[0].life, skips: skipsOf(me, 'Lash Out') });
+}
+
+console.log('Escape — Uro, Titan of Nature\'s Wrath');
+{
+  const uroName = "Uro, Titan of Nature's Wrath";
+  const { g, put } = pod([[uroName, 'Grizzly Bears', 'Hill Giant', 'Shock', 'Raise Dead', 'Llanowar Elves', 'Serra Angel', 'Forest', 'Forest', 'Island', 'Island'], []]);
+  const me = g[0]; for (const n of ['Forest', 'Forest', 'Island', 'Island']) put(me, n);
+  const uro = put(me, uroName, 'graveyard'); for (const n of ['Grizzly Bears', 'Hill Giant', 'Shock', 'Raise Dead', 'Llanowar Elves']) put(me, n, 'graveyard');
+  const short = me.castable(uro, 'escape');   // five others: just enough
+  const life0 = me.you.life, info = me.castable(uro, 'escape'); if (info) { me.cast(uro, info); me.flush(); }
+  check('Uro escapes: {G}{G}{U}{U} and five other graveyard cards exiled; it stays (it escaped) and its enter trigger gains 3', !!short && !!info && uro.zone === 'battlefield' && me.you.graveyard.length === 0 && me.you.exile.length >= 4 && me.you.life === life0 + 3 && !skipsOf(me, uroName).length, { info: !!info, zone: uro.zone, exiled: me.you.exile.length, gy: me.you.graveyard.map(o => o.def.name), life: me.you.life - life0, skips: skipsOf(me, uroName) });
+}
+{
+  const uroName = "Uro, Titan of Nature's Wrath";
+  const { g, put } = pod([[uroName, 'Forest', 'Island', 'Forest'], []]);
+  const me = g[0]; for (const n of ['Forest', 'Island', 'Forest']) put(me, n);
+  const uro = put(me, uroName, 'hand'), info = me.castable(uro, 'hand'); me.cast(uro, info); me.flush();
+  check('Uro cast from hand: sacrificed as it enters (it did not escape)', uro.zone === 'graveyard' && !uro.escaped, { zone: uro.zone });
+  check('…and with four cards in the graveyard it cannot escape', !me.castable(uro, 'escape'));
+}
+
+console.log('Reached after the escape/clash batch — Sandswirl Wanderglyph, Restless Vinestalk, Full Throttle, Leyline Tyrant');
+{
+  // Sandswirl Wanderglyph: an opponent who casts a spell on their own turn can't attack its controller this turn.
+  const GB = 'Unstable Glyphbridge // Sandswirl Wanderglyph';
+  const { t, g, put } = pod([[GB], ['Shock', 'Mountain', 'Hill Giant'], ['Grizzly Bears']]);
+  const me = g[0], opp = g[1], wg = put(me, me.you.library.find(o => o.def.name === GB).def.name);
+  wg.frontDef = wg.def; wg.def = wg.def.backDef; me.dirty();
+  put(opp, 'Mountain'); const hg = put(opp, 'Hill Giant'); turnOf(t, opp, 'o2');
+  const sh = put(opp, 'Shock', 'hand'); opp.cast(sh, opp.castable(sh, 'hand')); opp.flush(); t.settle && t.settle();
+  const pMe = opp.opps.find(p => p.game === me), p3 = opp.opps.find(p => p.game === g[2]);
+  check('Sandswirl Wanderglyph: the opponent who cast Shock on their turn may not attack its controller, and may attack the other player', /Wanderglyph/.test(wg.def.name) && !opp.mayAttackAt(hg, pMe) && opp.mayAttackAt(hg, p3) && !skipsOf(me, GB).length, { name: wg.def.name, me: opp.mayAttackAt(hg, pMe), other: opp.mayAttackAt(hg, p3), skips: skipsOf(me, GB) });
+}
+{
+  // Restless Vinestalk attacks: the opponents' Serra Angel has base power and toughness 3/3 until end of turn.
+  const { t, g, put } = pod([['Restless Vinestalk'], ['Serra Angel']]);
+  const me = g[0], rv = put(me, 'Restless Vinestalk'), sa = put(g[1], 'Serra Angel');
+  fire(me, rv, 0, { event: 'attack' });
+  const ch = g[1].chars(sa);
+  check('Restless Vinestalk: the Serra Angel it picks is a 3/3 this turn', ch.power === 3 && ch.toughness === 3 && !skipsOf(me, 'Restless Vinestalk').length, { ch, skips: skipsOf(me, 'Restless Vinestalk') });
+}
+{
+  // Full Throttle: two more combats, and at the start of each, creatures that attacked untap.
+  const { t, g, put } = pod([['Full Throttle', 'Grizzly Bears', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain'], ['Hill Giant']]);
+  const me = g[0], opp = g[1]; for (let i = 0; i < 6; i++) put(me, 'Mountain'); const gb = put(me, 'Grizzly Bears');
+  t.active = me; const ft = put(me, 'Full Throttle', 'hand'); const info = me.castable(ft, 'hand'); me.cast(ft, info); me.flush();
+  const life0 = me.livingOpps()[0].life, pOf = h => me.opps.find(p => p.game === h);
+  for (const x of t.games) x.pilot.chooseBlocks = () => new Map();
+  me.pilot.chooseAttackers = h => { if (gb.tapped) return []; h.attackPlan = new Map([[gb, pOf(opp)]]); return [gb]; };
+  me.pilot.chooseDefender = (h, a) => h.attackPlan && h.attackPlan.get(a);
+  for (let c = 0; c <= me.extraCombats && c < 6; c++) me.combatPhase(c); me.flush();
+  check('Full Throttle: three combats, the Grizzly Bears untapped and attacked in each (6 damage)', !!info && life0 - me.livingOpps()[0].life === 6 && !skipsOf(me, 'Full Throttle').length, { info: !!info, dealt: life0 - me.livingOpps()[0].life, extra: me.extraCombats, skips: skipsOf(me, 'Full Throttle') });
+}
+{
+  // Leyline Tyrant dies with {R}{R}{R} open: 3 damage to any target.
+  const { t, g, put } = pod([['Leyline Tyrant', 'Mountain', 'Mountain', 'Mountain'], ['Hill Giant']]);
+  const me = g[0]; for (let i = 0; i < 3; i++) put(me, 'Mountain'); const lt = put(me, 'Leyline Tyrant');
+  const life0 = me.livingOpps()[0].life; me.destroy ? me.destroy(lt) : me.move(lt, 'graveyard'); me.flush(); t.settle && t.settle(); me.flush();
+  const hg = g[1].bf.find(o => o.def.name === 'Hill Giant');
+  const dealt = (life0 - me.livingOpps()[0].life) + (hg ? hg.damage : 0);
+  check('Leyline Tyrant: dying with three red open, it pays {R}{R}{R} and deals 3 damage', dealt === 3 && me.bf.filter(o => o.def.name === 'Mountain' && o.tapped).length === 3 && !skipsOf(me, 'Leyline Tyrant').length, { dealt, skips: skipsOf(me, 'Leyline Tyrant') });
+}
+
+console.log('Sieges and hideaway — Windcrag Siege, Palace Siege, Windbrisk Heights');
+for (const want of ['dragons', 'khans']) {
+  // Palace Siege: the chosen option's upkeep trigger only.
+  const { g, put } = pod([['Palace Siege', 'Hill Giant'], ['Hill Giant']], { pilot: { chooseNamedMode: () => want } });
+  const me = g[0]; const gb = put(me, 'Hill Giant', 'graveyard'); const ps = put(me, 'Palace Siege');
+  const life0 = me.you.life, opp0 = me.livingOpps()[0].life;
+  me.emit('upkeep'); me.flush();
+  const drained = me.you.life === life0 + 2 && me.livingOpps()[0].life === opp0 - 2, back = gb.zone === 'hand';
+  check(`Palace Siege (${want}): ${want === 'dragons' ? 'drains 2 at upkeep, returns nothing' : 'returns the Hill Giant at upkeep, drains nothing'}`, ps.chosenMode === want && (want === 'dragons' ? drained && !back : back && !drained) && !skipsOf(me, 'Palace Siege').length, { mode: ps.chosenMode, drained, back, skips: skipsOf(me, 'Palace Siege') });
+}
+{
+  // Windcrag Siege, Mardu: attack triggers trigger twice; Jeskai's Goblin does not come.
+  const { g, put } = pod([['Windcrag Siege'], []], { pilot: { chooseNamedMode: () => 'mardu' } });
+  const me = g[0], ws = put(me, 'Windcrag Siege'); me.dirty();
+  const toks0 = me.bf.filter(o => o.isToken).length; me.emit('upkeep'); me.flush();
+  check('Windcrag Siege (Mardu): attack triggers doubled, no upkeep Goblin', ws.chosenMode === 'mardu' && (me.rules().attackTrigExtra || 0) === 1 && me.bf.filter(o => o.isToken).length === toks0 && !skipsOf(me, 'Windcrag Siege').length, { extra: me.rules().attackTrigExtra, toks: me.bf.filter(o => o.isToken).length - toks0 });
+}
+{
+  // Windbrisk Heights: hideaway as it enters — one of the top four exiled face down, three to the bottom.
+  const { g, put } = pod([['Windbrisk Heights', 'Hill Giant', 'Grizzly Bears', 'Serra Angel', 'Shock', 'Plains', 'Plains'], []]);
+  const me = g[0], lib0 = me.you.library.length; const wh = put(me, 'Windbrisk Heights');
+  check('Windbrisk Heights: hideaway 4 — a card exiled under it, and it enters tapped', !!wh.hidden && wh.hidden.zone === 'exile' && wh.tapped && me.you.library.length === lib0 - 2 && !skipsOf(me, 'Windbrisk Heights').length, { hidden: wh.hidden && wh.hidden.def.name, tapped: wh.tapped, skips: skipsOf(me, 'Windbrisk Heights') });
+}
+
+console.log('Single-blocker house cards — Archetype of Aggression, Mishra, Caretaker\'s Talent');
+{
+  // Archetype of Aggression: our creatures trample; an opponent's lose it.
+  const { g, put } = pod([['Archetype of Aggression', 'Grizzly Bears'], ['Hill Giant']]);
+  const me = g[0], gb = put(me, 'Grizzly Bears'); put(me, 'Archetype of Aggression');
+  const hg = put(g[1], 'Hill Giant'); hg.mods = [{ kw: 'trample' }]; g[1].dirty(); me.dirty();
+  check('Archetype of Aggression: the Grizzly Bears have trample; the opponent\'s Hill Giant can\'t have it', me.hasKw(gb, 'trample') && !g[1].hasKw(hg, 'trample') && !skipsOf(me, 'Archetype of Aggression').length, { bears: me.hasKw(gb, 'trample'), giant: g[1].hasKw(hg, 'trample') });
+}
+{
+  // Mishra, Claimed by Gix attacks with two others: each opponent loses 3, we gain 3; no meld without the Dragon Engine.
+  const { t, g, put } = pod([['Mishra, Claimed by Gix', 'Hill Giant', 'Llanowar Elves'], ['Grizzly Bears'], ['Grizzly Bears']]);
+  const me = g[0], mi = put(me, 'Mishra, Claimed by Gix'), hg = put(me, 'Hill Giant'), el = put(me, 'Llanowar Elves');
+  const life0 = me.you.life, o0 = me.livingOpps().map(p => p.life);
+  attackWith(t, me, [[mi, g[1]], [hg, g[1]], [el, g[2]]]);
+  const lost = me.livingOpps().map((p, i) => o0[i] - p.life);
+  check('Mishra, Claimed by Gix: three attackers — each opponent loses 3 (plus combat damage), we gain 3; Mishra stays', me.you.life === life0 + 3 && lost.every(x => x >= 3) && mi.zone === 'battlefield' && !skipsOf(me, 'Mishra, Claimed by Gix').length, { gain: me.you.life - life0, lost, zone: mi.zone, skips: skipsOf(me, 'Mishra, Claimed by Gix') });
+}
+{
+  // Caretaker's Talent: level 2 copies a token of ours; level 3 makes creature tokens +2/+2.
+  const { g, put } = pod([["Caretaker's Talent", 'Plains', 'Plains', 'Plains', 'Plains', 'Plains'], []]);
+  const me = g[0]; for (let i = 0; i < 5; i++) put(me, 'Plains'); const ct = put(me, "Caretaker's Talent");
+  require('../engine2/sim/effects').run(me, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Soldier', types: 'Creature — Soldier', pt: '1/1', colors: ['W'] }, target: { who: 'you' } }], { src: ct }); me.flush();
+  const tok = () => me.bf.filter(o => o.isToken && o.def.name === 'Soldier');
+  const l2 = ct.def.activated.find(r => r.levelUp === 2), l3 = ct.def.activated.find(r => r.levelUp === 3);
+  let i2 = me.activatable(ct, l2); if (i2) { me.activate(ct, l2, i2); me.flush(); }
+  const after2 = tok().length;
+  let i3 = me.activatable(ct, l3); if (i3) { me.activate(ct, l3, i3); me.flush(); }
+  const ch = tok()[0] && me.chars(tok()[0]);
+  check("Caretaker's Talent: level 2 copies the Soldier token; level 3 makes it 3/3", after2 === 2 && !!ch && ch.power === 3 && ch.toughness === 3 && !skipsOf(me, "Caretaker's Talent").length, { after2, ch, lv: ct.level, skips: skipsOf(me, "Caretaker's Talent") });
+}
+
+{
+  // Kaito, Bane of Nightmares: a 3/4 Ninja creature with hexproof during its controller's turn only.
+  const KA = 'Kaito, Bane of Nightmares';
+  const { t, g, put } = pod([[KA], ['Hill Giant']]);
+  const me = g[0], k = put(me, KA); k.counters = { loyalty: 4 }; me.dirty();
+  const F = require('../engine2/sim/filter');
+  const mine = [me.isCreature(k), me.chars(k).power, me.chars(k).toughness, me.hasKw(k, 'hexproof'), F.matches(me, { sub: ['Ninja'] }, k)];
+  turnOf(t, g[1], 'o2'); me.dirty();
+  const theirs = [me.isCreature(k), me.hasKw(k, 'hexproof')];
+  check('Kaito, Bane of Nightmares: on our turn a 3/4 Ninja creature with hexproof; on theirs a planeswalker only', mine.join() === 'true,3,4,true,true' && theirs.join() === 'false,false' && !skipsOf(me, KA).length, { mine, theirs, skips: skipsOf(me, KA) });
+}
+
+{
+  // Temple Altisaur: the Shock at our other Dinosaur deals 1; at the Altisaur itself, all 2.
+  const { g, put } = pod([['Temple Altisaur', 'Regisaur Alpha'], ['Shock']]);
+  const me = g[0], ta = put(me, 'Temple Altisaur'), ra = put(me, 'Regisaur Alpha');
+  const a = g[1].shieldCreature(ra, 2), b = g[1].shieldCreature(ta, 2);
+  check('Temple Altisaur: 2 damage to the Regisaur Alpha becomes 1; to the Altisaur itself stays 2', a === 1 && b === 2 && !skipsOf(me, 'Temple Altisaur').length, { a, b });
+}
+{
+  // Nyxbloom Ancient: a Forest makes three green.
+  const { g, put } = pod([['Nyxbloom Ancient', 'Forest', 'Forest'], []]);
+  const me = g[0]; put(me, 'Forest'); put(me, 'Forest'); const a0 = me.available(); put(me, 'Nyxbloom Ancient'); me.dirty();
+  check('Nyxbloom Ancient: two Forests make six mana', a0 === 2 && me.available() === 6 && !skipsOf(me, 'Nyxbloom Ancient').length, { before: a0, after: me.available() });
+}
+
+{
+  // Expel the Interlopers: the AI chooses 3 — the opponent's Serra Angel and Hill Giant die, our Grizzly Bears live.
+  const { g, put } = pod([['Expel the Interlopers', 'Llanowar Elves', 'Plains', 'Plains', 'Plains', 'Plains', 'Plains', 'Plains'], ['Serra Angel', 'Hill Giant']]);
+  const me = g[0]; for (let i = 0; i < 6; i++) put(me, 'Plains'); const el = put(me, 'Llanowar Elves');
+  const sa = put(g[1], 'Serra Angel'), hg = put(g[1], 'Hill Giant');
+  const ex = put(me, 'Expel the Interlopers', 'hand'), info = me.castable(ex, 'hand'); me.cast(ex, info); me.flush();
+  check('Expel the Interlopers: chooses 2 or 3; the Serra Angel and Hill Giant die, the Llanowar Elves live', !!info && [2, 3].includes(ex.chosenNumber) && sa.zone !== 'battlefield' && hg.zone !== 'battlefield' && el.zone === 'battlefield' && !skipsOf(me, 'Expel the Interlopers').length, { n: ex.chosenNumber, angel: sa.zone, giant: hg.zone, elves: el.zone, skips: skipsOf(me, 'Expel the Interlopers') });
+}
+
+console.log('Every card tried — owner-deck cards the per-card pass found');
+{
+  // Redirect Lightning: the opponent's Shock at our Hill Giant; we answer, paying {2} (cheaper than 5 life), and it hits their Grizzly Bears.
+  const { t, g, put } = pod([['Redirect Lightning', 'Hill Giant', 'Mountain'], ['Shock', 'Grizzly Bears']]);
+  const me = g[0], opp = g[1], hg = put(me, 'Hill Giant'); for (let i = 0; i < 3; i++) put(me, 'Mountain');
+  const gb = put(opp, 'Grizzly Bears'); put(opp, 'Mountain'); t.active = opp;
+  opp.pilot.chooseAnyTarget = () => ({ obj: hg }); opp.pilot.respond = () => null;
+  const rl = put(me, 'Redirect Lightning', 'hand'), life0 = me.you.life;
+  const sh = put(opp, 'Shock', 'hand');
+  opp.cast(sh, opp.castable(sh, 'hand')); t.settle(); opp.flush();
+  check('Redirect Lightning: cast in answer for {R}+{2}; the Shock kills their Grizzly Bears, our Hill Giant unhurt', rl.zone === 'graveyard' && hg.damage === 0 && gb.zone !== 'battlefield' && me.you.life === life0 && me.bf.filter(o => o.def.name === 'Mountain' && o.tapped).length === 3 && !skipsOf(me, 'Redirect Lightning').length, { rl: rl.zone, giant: hg.damage, bears: gb.zone, life: me.you.life - life0, skips: skipsOf(me, 'Redirect Lightning') });
+  // short of mana: 5 life instead
+  const b = pod([['Redirect Lightning', 'Mountain'], []]); const m2 = b.g[0]; b.put(m2, 'Mountain');
+  const r2 = b.put(m2, 'Redirect Lightning', 'hand'), i2 = m2.castable(r2, 'hand');
+  check('…with only {R} it is castable for 5 life', !!i2 && !i2.lifeOr && i2.cost.generic === 0, i2 && { lifeOr: !!i2.lifeOr, cost: i2.cost });
+}
+{
+  // Water Wings: our Grizzly Bears is a 4/4 flier with hexproof until end of turn.
+  const { g, put } = pod([['Water Wings', 'Grizzly Bears', 'Island'], ['Hill Giant']]);
+  const me = g[0]; put(me, 'Island'); put(me, 'Island'); const gb = put(me, 'Grizzly Bears'); put(g[1], 'Hill Giant');
+  const ww = put(me, 'Water Wings', 'hand'); me.cast(ww, me.castable(ww, 'hand')); me.flush();
+  const ch = me.chars(gb);
+  check('Water Wings: the Grizzly Bears is a 4/4 with flying and hexproof', ch.power === 4 && ch.toughness === 4 && me.hasKw(gb, 'flying') && me.hasKw(gb, 'hexproof') && !skipsOf(me, 'Water Wings').length, { ch: [ch.power, ch.toughness], skips: skipsOf(me, 'Water Wings') });
+}
+{
+  // Jolrael: {4}{G}{G}: creatures we control are X/X, X = cards in hand (3).
+  const { g, put } = pod([['Jolrael, Mwonvuli Recluse', 'Grizzly Bears', 'Forest', 'Hill Giant', 'Serra Angel', 'Shock'], []]);
+  const me = g[0]; for (let i = 0; i < 6; i++) put(me, 'Forest'); const jo = put(me, 'Jolrael, Mwonvuli Recluse'), gb = put(me, 'Grizzly Bears');
+  for (const n of ['Hill Giant', 'Serra Angel', 'Shock']) put(me, n, 'hand');
+  const rec = jo.def.activated[0], info = me.activatable(jo, rec); if (info) { me.activate(jo, rec, info); me.flush(); }
+  const a = me.chars(gb), b = me.chars(jo);
+  check('Jolrael: with 3 cards in hand, the Grizzly Bears and Jolrael are 3/3', !!info && a.power === 3 && a.toughness === 3 && b.power === 3 && !skipsOf(me, 'Jolrael, Mwonvuli Recluse').length, { bears: [a.power, a.toughness], jo: [b.power, b.toughness], skips: skipsOf(me, 'Jolrael, Mwonvuli Recluse') });
+}
+{
+  // Rites of Flourishing: each player draws one more in their draw step — we and an opponent.
+  const { t, g, put } = pod([['Rites of Flourishing'], ['Hill Giant']]);
+  const me = g[0], opp = g[1]; put(me, 'Rites of Flourishing');
+  const h0 = me.you.hand.length, o0 = opp.you.hand.length;
+  t.active = me; me.emit('draw_step'); me.flush(); t.settle();
+  t.active = opp; opp.emit('draw_step'); opp.flush(); t.settle(); me.flush(); opp.flush();
+  check('Rites of Flourishing: our draw step and the opponent\'s each draw that player one more card', me.you.hand.length === h0 + 1 && opp.you.hand.length === o0 + 1 && !skipsOf(me, 'Rites of Flourishing').length, { me: me.you.hand.length - h0, opp: opp.you.hand.length - o0, skips: skipsOf(me, 'Rites of Flourishing') });
+}
+{
+  // Ghirapur Orrery: an opponent's upkeep with an empty hand — they draw three; with cards in hand, nothing.
+  const { t, g, put } = pod([['Ghirapur Orrery', 'Shock'], ['Hill Giant']]);
+  const me = g[0], opp = g[1]; put(me, 'Ghirapur Orrery'); put(me, 'Shock', 'hand');
+  for (const o of opp.you.hand.slice()) opp.move(o, 'graveyard');
+  t.active = opp; opp.emit('upkeep'); opp.flush(); t.settle(); me.flush();
+  const got = opp.you.hand.length, mine0 = me.you.hand.length;
+  t.active = me; me.emit('upkeep'); me.flush();
+  check('Ghirapur Orrery: the opponent with no cards draws three in their upkeep; we, with cards, draw none', got === 3 && me.you.hand.length === mine0 && !skipsOf(me, 'Ghirapur Orrery').length, { got, mine: me.you.hand.length - mine0, skips: skipsOf(me, 'Ghirapur Orrery') });
+}
+
+{
+  // Risona: two of the opponent's creatures hit us in one combat — one indestructible counter comes off (once per combat).
+  const { t, g, put } = pod([['Risona, Asari Commander'], ['Hill Giant', 'Grizzly Bears']]);
+  const me = g[0], opp = g[1], ri = put(me, 'Risona, Asari Commander'); ri.counters = { indestructible: 2 }; me.dirty();
+  const hg = put(opp, 'Hill Giant'), gb = put(opp, 'Grizzly Bears');
+  attackWith(t, opp, [[hg, me], [gb, me]]); t.settle(); me.flush();
+  check('Risona: combat damage dealt to us takes one indestructible counter off it', (ri.counters.indestructible || 0) === 1 && !skipsOf(me, 'Risona, Asari Commander').length, { counters: ri.counters, skips: skipsOf(me, 'Risona, Asari Commander') });
+}
+
+{
+  // Flourishing Defenses: a -1/-1 counter on the opponent's Hill Giant makes an Elf Warrior; a +1/+1 counter on ours does not.
+  const { g, put } = pod([['Flourishing Defenses', 'Grizzly Bears'], ['Hill Giant']]);
+  const me = g[0]; put(me, 'Flourishing Defenses'); const gb = put(me, 'Grizzly Bears'), hg = put(g[1], 'Hill Giant');
+  const elves = () => me.bf.filter(o => o.isToken && o.def.name === 'Elf Warrior').length;
+  me.addCounter(hg, '-1/-1', 1); me.flush(); const a = elves();
+  me.addCounter(gb, '+1/+1', 1); me.flush(); const b = elves();
+  check('Flourishing Defenses: a -1/-1 counter on a creature makes an Elf Warrior; a +1/+1 counter does not', a === 1 && b === 1 && !skipsOf(me, 'Flourishing Defenses').length, { a, b, skips: skipsOf(me, 'Flourishing Defenses') });
+}
+
+{
+  // Ajani Unrelenting: each loyalty ability makes a Cadet; −3 deals 4 to each creature but our tokens.
+  const { g, put } = pod([['Ajani Unrelenting', 'Grizzly Bears'], ['Hill Giant']]);
+  const me = g[0], aj = put(me, 'Ajani Unrelenting'); aj.counters = { loyalty: 6 }; const gb = put(me, 'Grizzly Bears'), hg = put(g[1], 'Hill Giant');
+  const cadets = () => me.bf.filter(o => o.isToken && o.def.name === 'Cadet');
+  me.activateLoyalty(aj, aj.def.loyaltyAbilities.find(r => r.loyalty === 1)); me.flush();
+  const a = cadets().length; aj.used = {};
+  me.activateLoyalty(aj, aj.def.loyaltyAbilities.find(r => r.loyalty === -3)); me.flush(); g[1].flush();
+  const b = cadets();
+  check('Ajani Unrelenting: +1 makes a Cadet; −3 makes another and kills the Hill Giant and Grizzly Bears, not the Cadets', a === 1 && b.length === 2 && b.every(o => o.zone === 'battlefield') && gb.zone !== 'battlefield' && hg.zone !== 'battlefield' && !skipsOf(me, 'Ajani Unrelenting').length, { a, b: b.length, bears: gb.zone, giant: hg.zone, skips: skipsOf(me, 'Ajani Unrelenting') });
+}
+
+{
+  // Flame of Anor: with a Wizard (Talrand) two modes — 5 to their Hill Giant and destroy their Sol Ring; without one, one mode.
+  const cast = wizard => {
+    const { g, put } = pod([['Flame of Anor', 'Talrand, Sky Summoner', 'Mountain', 'Island'], ['Hill Giant', 'Sol Ring']]);
+    const me = g[0]; put(me, 'Mountain'); put(me, 'Island'); put(me, 'Mountain'); if (wizard) put(me, 'Talrand, Sky Summoner');
+    const hg = put(g[1], 'Hill Giant'), sr = put(g[1], 'Sol Ring');
+    me.pilot.chooseModes = (h, e) => [2, 1].slice(0, e.modes.choose || 1);      // as a person would: the Hill Giant, then the Sol Ring
+    const fl = put(me, 'Flame of Anor', 'hand'); me.cast(fl, me.castable(fl, 'hand')); me.flush(); g[1].flush();
+    return { n: [hg, sr].filter(o => o.zone !== 'battlefield').length, skips: skipsOf(me, 'Flame of Anor') };
+  };
+  const a = cast(true), b = cast(false);
+  check('Flame of Anor: with a Wizard two modes — the Hill Giant and the Sol Ring both go; without, one mode', a.n === 2 && b.n === 1 && !a.skips.length && !b.skips.length, { a, b });
+}
+
+{
+  // Suplex: 3 damage to their Hill Giant — it dies, so it is exiled, not put into the graveyard.
+  const { g, put } = pod([['Suplex', 'Mountain'], ['Hill Giant', 'Sol Ring']]);
+  const me = g[0]; for (let i = 0; i < 2; i++) put(me, 'Mountain'); const hg = put(g[1], 'Hill Giant'); put(g[1], 'Sol Ring');
+  me.pilot.chooseModes = () => [0];
+  const sx = put(me, 'Suplex', 'hand'); me.cast(sx, me.castable(sx, 'hand')); me.flush(); g[1].flush();
+  check('Suplex: the Hill Giant it kills is exiled instead', hg.zone === 'exile' && !skipsOf(me, 'Suplex').length, { zone: hg.zone, skips: skipsOf(me, 'Suplex') });
+}
+{
+  // Shadowspear {1}: the opponent's indestructible, hexproof creature loses both until end of turn — a Shock can then target and kill it.
+  const { g, put } = pod([['Shadowspear', 'Mountain'], ['Grizzly Bears']]);
+  const me = g[0]; put(me, 'Mountain'); const sp = put(me, 'Shadowspear'); const gb = put(g[1], 'Grizzly Bears');
+  gb.mods = [{ kw: 'hexproof', until: 'permanent' }, { kw: 'indestructible', until: 'permanent' }]; g[1].dirty();
+  const rec = sp.def.activated.find(r => /lose hexproof/i.test(r.a.text || '')), info = me.activatable(sp, rec);
+  if (info) { me.activate(sp, rec, info); me.flush(); }
+  check('Shadowspear: the opponent\'s Grizzly Bears loses hexproof and indestructible', !!info && !g[1].hasKw(gb, 'hexproof') && !g[1].hasKw(gb, 'indestructible') && g[1].destroy(gb) && !skipsOf(me, 'Shadowspear').length, { hex: g[1].hasKw(gb, 'hexproof'), ind: g[1].hasKw(gb, 'indestructible'), skips: skipsOf(me, 'Shadowspear') });
+}
+{
+  // All-Fates Scroll: {7}, {T}, sacrifice: draw one card per differently named land (Forest, Island, Mountain: 3).
+  const { g, put } = pod([['All-Fates Scroll', 'Forest x3', 'Island x3', 'Mountain x3'], []]);
+  const me = g[0]; for (const n of ['Forest', 'Forest', 'Forest', 'Island', 'Island', 'Island', 'Mountain', 'Mountain']) put(me, n); const sc = put(me, 'All-Fates Scroll');
+  const h0 = me.you.hand.length, rec = sc.def.activated[0], info = me.activatable(sc, rec);
+  if (info) { me.activate(sc, rec, info); me.flush(); }
+  check('All-Fates Scroll: three land names — draw three', !!info && me.you.hand.length === h0 + 3 && !skipsOf(me, 'All-Fates Scroll').length, { drew: me.you.hand.length - h0, info: !!info, skips: skipsOf(me, 'All-Fates Scroll') });
+}
+
+{
+  // Tamiyo, Field Researcher −7: the emblem — the Hill Giant is cast from hand with no land at all.
+  const { g, put } = pod([['Tamiyo, Field Researcher', 'Hill Giant'], []]);
+  const me = g[0], tm = put(me, 'Tamiyo, Field Researcher'); tm.counters = { loyalty: 8 };
+  me.activateLoyalty(tm, tm.def.loyaltyAbilities.find(r => /emblem/i.test(r.a.text || ''))); me.flush();
+  const hg = put(me, 'Hill Giant', 'hand'), info = me.castable(hg, 'hand');
+  check('Tamiyo, Field Researcher: after the emblem the Hill Giant is castable for nothing', !!info && info.cost.generic + info.cost.pips.length === 0 && !skipsOf(me, 'Tamiyo, Field Researcher').length, { info: info && info.cost, skips: skipsOf(me, 'Tamiyo, Field Researcher') });
+}
+{
+  // Ral, Crackling Wit −10: instants and sorceries have storm — Opt, then Shock: the Shock resolves twice.
+  const { g, put } = pod([['Ral, Crackling Wit', 'Opt', 'Shock', 'Mountain', 'Island'], ['Hill Giant']]);
+  const me = g[0], rl = put(me, 'Ral, Crackling Wit'); rl.counters = { loyalty: 11 }; put(me, 'Mountain'); put(me, 'Island');
+  me.activateLoyalty(rl, rl.def.loyaltyAbilities.find(r => /emblem/i.test(r.a.text || ''))); me.flush();
+  const life0 = g[1].you.life;
+  me.pilot.chooseAnyTarget = () => ({ opp: me.opps[0] });
+  const op = put(me, 'Opt', 'hand'); me.cast(op, me.castable(op, 'hand')); me.flush();
+  const sh = put(me, 'Shock', 'hand'); me.cast(sh, me.castable(sh, 'hand')); me.flush();
+  check('Ral, Crackling Wit: with the emblem the Shock after the Opt deals 2 twice', life0 - g[1].you.life === 4 && !skipsOf(me, 'Ral, Crackling Wit').length, { lost: life0 - g[1].you.life, skips: skipsOf(me, 'Ral, Crackling Wit') });
+}
+
+{
+  // Flashback (the card): the Shock in our graveyard gains flashback; cast from there for {R}, then exiled.
+  const { g, put } = pod([['Flashback', 'Shock x2', 'Mountain'], []]);
+  const me = g[0]; put(me, 'Mountain'); put(me, 'Mountain'); const sh = put(me, 'Shock', 'graveyard');
+  const fb = put(me, 'Flashback', 'hand'); me.cast(fb, me.castable(fb, 'hand')); me.flush();
+  const info = me.castable(sh, 'flashback');
+  if (info) { me.cast(sh, info); me.flush(); }
+  check('Flashback: the Shock gains flashback, is cast from the graveyard for {R} and exiled', !!info && info.cost.pips.length === 1 && sh.zone === 'exile' && !skipsOf(me, 'Flashback').length, { info: info && info.cost, zone: sh.zone, skips: skipsOf(me, 'Flashback') });
+  check('…and the grant lasts this turn only', (() => { const s2 = put(me, 'Shock', 'graveyard'); s2.fbGrant = 'old'; return !me.castable(s2, 'flashback'); })());
+}
+
+{
+  // Ketria Triome: cycling {3} from hand draws a card (its IR files the amount as "Cycling").
+  const { g, put } = pod([['Ketria Triome', 'Island x3', 'Shock'], []]);
+  const me = g[0]; for (let i = 0; i < 3; i++) put(me, 'Island'); const kt = put(me, 'Ketria Triome', 'hand');
+  const h0 = me.you.hand.length, rec = kt.def.handAbilities[0], info = rec && me.handActivatable(kt, rec);
+  if (info) { me.activateFromHand(kt, rec, info); me.flush(); }
+  check('Ketria Triome: cycled for {3}, it goes to the graveyard and a card is drawn', !!info && kt.zone === 'graveyard' && me.you.hand.length === h0 && !skipsOf(me, 'Ketria Triome').length, { info: !!info, zone: kt.zone, hand: me.you.hand.length - h0, skips: skipsOf(me, 'Ketria Triome') });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

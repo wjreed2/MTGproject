@@ -322,6 +322,7 @@ function stager(spec) {
         for (const o of g.you.hand.slice()) { g._remove(o); o.zone = 'library'; g.you.library.push(o); }
         for (const n of s.battlefield || []) take(n, 'battlefield');
         for (const n of s.hand || []) take(n, 'hand');
+        for (const n of s.graveyard || []) take(n, 'graveyard');
         const lib = g.you.library, keep = lib.filter(o => !(s.bottom || []).includes(o.def.name)), rest = lib.filter(o => (s.bottom || []).includes(o.def.name));
         lib.length = 0; lib.push(...keep, ...rest);
         if (s.life != null) g.you.life = s.life;
@@ -348,6 +349,7 @@ function scenario(human, ai, spec, person, cfg) {
   return { res, A, T, D };
 }
 const refusals = A => A.ops.filter(op => op.type === 'refused').map(op => op.text);
+const skipsOf0 = T => [...T.games[0].skips.keys()].length > 0 && [...T.games[0].skips.keys()].some(n => n === 'Water Wings');
 const at = (T, seat, name) => { for (const z of ['battlefield', 'graveyard', 'exile', 'hand', 'library', 'command']) if (T.games[seat].you[z].some(o => o.def.name === name)) return z; return null; };
 
 // 3a. refused: unaffordable, sorcery at instant speed; Lightning Bolt at the AI's face at instant speed.
@@ -1594,6 +1596,146 @@ for (const c of require('./fixtures/playtest-cards.json').cards) if (!ALL.has(c.
       ask(p) { if (p.kind === 'choose' && p.what === 'keep') { asked.push(p); const o = p.options.find(o => o.name === 'Llanowar Elves') || p.options[0]; return { choose: [o.key] }; } return null; } }, { maxTurns: 1 });
   check('Unstable Glyphbridge (the person\'s): asked once per player; their pick, the Llanowar Elves, survives and their Grizzly Bears die; the Hill Giant dies too', asked.length === 2 && at(T, 0, 'Llanowar Elves') === 'battlefield' && at(T, 0, 'Grizzly Bears') === 'graveyard' && at(T, 1, 'Hill Giant') === 'graveyard' && at(T, 1, 'Grizzly Bears') === 'battlefield',
     { asked: asked.map(p => p.options.map(o => o.name)), elves: at(T, 0, 'Llanowar Elves'), bears: at(T, 0, 'Grizzly Bears'), giant: at(T, 1, 'Hill Giant'), refused: refusals(A) });
+}
+
+{
+  // Underrealm Lich (the person's): each draw shows the top three; the card they pick goes to hand, the others to the graveyard.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['Underrealm Lich', 'Hill Giant'], 'Swamp'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Swamp', 'Underrealm Lich'] }, 1: {},
+      after(T) { const lib = T.games[0].you.library, i = lib.findIndex(o => o.def.name === 'Hill Giant'); if (i > 0) lib.unshift(lib.splice(i, 1)[0]); lib.splice(1, 0, lib.splice(1, 1)[0]); } },
+    { ask(p) { if (p.kind === 'choose' && p.what === 'cards' && !asked && p.options.some(o => o.name === 'Hill Giant')) { asked = p; return { choose: [p.options.find(o => o.name === 'Hill Giant').key] }; } return null; } }, { maxTurns: 3 });
+  check('Underrealm Lich (the person\'s): asked to pick one of the top three; the Hill Giant they pick is in hand', !!asked && asked.options.length === 3 && at(T, 0, 'Hill Giant') !== 'library' && at(T, 0, 'Hill Giant') !== 'graveyard',
+    { asked: asked && asked.options.map(o => o.name), giant: at(T, 0, 'Hill Giant'), refused: refusals(A) });
+}
+
+{
+  // Pulling Teeth cast by the person: the clash shows them their top card and they choose top or bottom.
+  let asked = null, topCard = null, TT = null;
+  const { T, A } = scenario(deckOf(['Pulling Teeth', 'Hill Giant'], 'Swamp'), [deckOf(['Grizzly Bears', 'Shock'], 'Island')],
+    { 0: { battlefield: ['Swamp', 'Swamp', 'Swamp'], hand: ['Pulling Teeth'] }, 1: { hand: ['Grizzly Bears', 'Shock'] },
+      after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.pt) return null; A.pt = 1;
+        const lib = TT.games[0].you.library, i = lib.findIndex(o => o.def.name === 'Hill Giant'); if (i >= 0) lib.unshift(lib.splice(i, 1)[0]); topCard = lib[0]; return { type: 'cast', card: { name: 'Pulling Teeth' } }; },
+      ask(p) { if (p.kind === 'yesno' && p.what === 'scry' && !asked && /Hill Giant/.test(p.text || '')) { asked = p; return { yes: false }; } return null; } }, { maxTurns: 1 });
+  const lib = T.games[0].you.library;
+  check('Pulling Teeth (the person\'s): the clash reveals their Hill Giant; they send it to the bottom', !!asked && !!topCard && lib[lib.length - 1] === topCard && T.games[0].log.some(l => /clash with/.test(l.text || String(l))),
+    { asked: asked && asked.text, top: topCard && topCard.def.name, bottom: lib.length && lib[lib.length - 1].def.name, refused: refusals(A) });
+}
+
+{
+  // Uro escaped by the person: they pick which five of the six other graveyard cards are exiled; the one they keep stays.
+  const URO = "Uro, Titan of Nature's Wrath";
+  let asked = null;
+  const { T, A } = scenario(deckOf([URO, 'Grizzly Bears', 'Hill Giant', 'Shock', 'Raise Dead', 'Llanowar Elves', 'Serra Angel', 'Forest', 'Forest', 'Island', 'Island'], 'Forest'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Forest', 'Forest', 'Island', 'Island'] }, 1: {},
+      after(T) { const g = T.games[0]; for (const n of [URO, 'Grizzly Bears', 'Hill Giant', 'Shock', 'Raise Dead', 'Llanowar Elves', 'Serra Angel']) { const o = g.you.library.find(x => x.def.name === n) || g.you.hand.find(x => x.def.name === n); if (o) g.move(o, 'graveyard'); } } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.u) return null; A.u = 1; return { type: 'cast', card: { name: URO }, mode: 'escape' }; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'exile_graveyard') { asked = p; return { choose: p.options.filter(o => o.name !== 'Serra Angel').slice(0, 5).map(o => o.key) }; } return null; } }, { maxTurns: 1 });
+  check('Uro (the person\'s): escaped from the graveyard; they choose the five exiled and keep the Serra Angel there', !!asked && at(T, 0, URO) === 'battlefield' && at(T, 0, 'Serra Angel') === 'graveyard' && at(T, 0, 'Hill Giant') === 'exile',
+    { asked: asked && asked.options.map(o => o.name), uro: at(T, 0, URO), angel: at(T, 0, 'Serra Angel'), refused: refusals(A) });
+}
+
+{
+  // Leyline Tyrant (the person's) dies: they say how much {R} to pay (2 of 3) and aim it at the opponent.
+  let asked = null, TT = null;
+  const { T, A } = scenario(deckOf(['Leyline Tyrant', 'Shock'], 'Mountain'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain', 'Mountain', 'Leyline Tyrant'], hand: ['Shock'] }, 1: {}, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.s) return null; A.s = 1; TT.games[0].bf.find(o => o.def.name === 'Leyline Tyrant').damage = 3; return { type: 'cast', card: { name: 'Shock' } }; },
+      ask(p) {
+        if (p.kind === 'number' && p.what === 'mana_amount') { asked = p; return { value: 2 }; }
+        if (p.kind === 'choose' && p.purpose === 'damage' && p.source && p.source.name === 'Shock') { const o = p.options.find(x => x.name === 'Leyline Tyrant'); return o ? { choose: [o.key] } : null; }
+        if (p.kind === 'choose' && p.purpose === 'damage' && p.source && p.source.name === 'Leyline Tyrant') { const o = p.options.find(x => x.kind === 'player' && x.seat === 1); return o ? { choose: [o.key] } : null; }
+        return null; } }, { maxTurns: 1 });
+  check('Leyline Tyrant (the person\'s): asked how much {R} (up to 3); the 2 they pay hit the opponent for 2', !!asked && asked.max === 3 && at(T, 0, 'Leyline Tyrant') === 'graveyard' && T.games[1].you.life === 38,
+    { asked: asked && [asked.text, asked.max], tyrant: at(T, 0, 'Leyline Tyrant'), oppLife: T.games[1].you.life, refused: refusals(A) });
+}
+
+{
+  // Palace Siege cast by the person: they choose Khans or Dragons as it enters; Dragons drains at their next upkeep.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['Palace Siege'], 'Swamp'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Swamp', 'Swamp', 'Swamp', 'Swamp', 'Swamp'], hand: ['Palace Siege'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.p) return null; A.p = 1; return { type: 'cast', card: { name: 'Palace Siege' } }; },
+      ask(p) { if (p.kind === 'modes' && p.what === 'named_mode') { asked = p; return { modes: [p.options.findIndex(o => /^Dragons/.test(o.text))] }; } return null; } }, { maxTurns: 3 });
+  const ps = T.games[0].bf.find(o => o.def.name === 'Palace Siege');
+  check('Palace Siege (the person\'s): asked Khans or Dragons as it enters; Dragons drains the opponent at their upkeep', !!asked && asked.options.length === 2 && !!ps && ps.chosenMode === 'dragons' && T.games[1].you.life <= 38,
+    { asked: asked && asked.options.map(o => o.text.slice(0, 30)), mode: ps && ps.chosenMode, oppLife: T.games[1].you.life, refused: refusals(A) });
+}
+
+{
+  // Windbrisk Heights played by the person: hideaway shows them the top four; the one they pick is exiled under it.
+  let asked = null, picked = null;
+  const { T, A } = scenario(deckOf(['Windbrisk Heights', 'Hill Giant', 'Serra Angel', 'Grizzly Bears', 'Shock'], 'Plains'), [deckOf([], 'Island')],
+    { 0: { hand: ['Windbrisk Heights'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.w) return null; A.w = 1; return { type: 'play_land', card: { name: 'Windbrisk Heights' } }; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'hideaway') { asked = p; const o = p.options[p.options.length - 1]; picked = o.name; return { choose: [o.key] }; } return null; } }, { maxTurns: 1 });
+  const wh = T.games[0].bf.find(o => o.def.name === 'Windbrisk Heights');
+  check('Windbrisk Heights (the person\'s): asked which of the top four to hide; that card is exiled under it', !!asked && asked.options.length === 4 && !!wh && !!wh.hidden && wh.hidden.def.name === picked && wh.hidden.zone === 'exile',
+    { asked: asked && asked.options.map(o => o.name), picked, hidden: wh && wh.hidden && wh.hidden.def.name, refused: refusals(A) });
+}
+
+{
+  // Expel the Interlopers cast by the person: they choose the number (4); only power 4 or more dies.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['Expel the Interlopers', 'Hill Giant'], 'Plains'), [deckOf(['Serra Angel', 'Grizzly Bears'], 'Island')],
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Plains', 'Plains', 'Plains', 'Hill Giant'], hand: ['Expel the Interlopers'] }, 1: { battlefield: ['Serra Angel', 'Grizzly Bears'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.e) return null; A.e = 1; return { type: 'cast', card: { name: 'Expel the Interlopers' } }; },
+      ask(p) { if (p.kind === 'number' && p.what === 'chosen_number') { asked = p; return { value: 4 }; } return null; } }, { maxTurns: 1 });
+  check('Expel the Interlopers (the person\'s): asked for a number 0–10; with 4 the Serra Angel dies, the Hill Giant and Grizzly Bears live', !!asked && asked.min === 0 && asked.max === 10 && at(T, 1, 'Serra Angel') === 'graveyard' && at(T, 0, 'Hill Giant') === 'battlefield' && at(T, 1, 'Grizzly Bears') === 'battlefield',
+    { asked: asked && [asked.min, asked.max], angel: at(T, 1, 'Serra Angel'), giant: at(T, 0, 'Hill Giant'), refused: refusals(A) });
+}
+
+{
+  // Redirect Lightning (the person's): the AI's Lash Out at their Grizzly Bears; they answer, pay 5 life (not {2}), and send it at the AI's Hill Giant.
+  let costAsk = null, newAsk = null;
+  const { T, A } = scenario(deckOf(['Redirect Lightning', 'Grizzly Bears'], 'Mountain'), [deckOf(['Lash Out', 'Hill Giant'], 'Mountain')],
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain', 'Grizzly Bears'], hand: ['Redirect Lightning'] }, 1: { battlefield: ['Mountain', 'Mountain', 'Hill Giant'], hand: ['Lash Out'] } },
+    { ask(p, A) {
+        if (p.kind === 'priority' && p.reason === 'stack' && p.item === 'spell' && p.source === 1 && p.card && p.card.name === 'Lash Out' && !A.r) { const c = p.legal.find(x => x.card && x.card.name === 'Redirect Lightning'); if (c) { A.r = 1; return { type: 'cast', id: c.id }; } }
+        if (p.kind === 'priority') return { type: 'pass' };            // hold it for the Lash Out
+        if (p.kind === 'modes' && p.what === 'additional_cost') { costAsk = p; return { modes: [p.options.findIndex(o => /5 life/.test(o.text))] }; }
+        if (p.kind === 'choose' && p.purpose === 'retarget') { newAsk = p; const o = p.options.find(x => x.name === 'Hill Giant'); return o ? { choose: [o.key] } : null; }
+        return null; } }, { maxTurns: 2 });
+  check('Redirect Lightning (the person\'s): asked 5 life or {2}, then the new target; the Lash Out kills the AI\'s Hill Giant, they paid 5 life', !!costAsk && costAsk.options.length === 2 && !!newAsk && at(T, 1, 'Hill Giant') === 'graveyard' && at(T, 0, 'Grizzly Bears') === 'battlefield' && T.games[0].you.life === 35,
+    { cost: costAsk && costAsk.options, newAsk: newAsk && newAsk.options.map(o => o.name), giant: at(T, 1, 'Hill Giant'), bears: at(T, 0, 'Grizzly Bears'), life: T.games[0].you.life, refused: refusals(A) });
+}
+
+{
+  // Water Wings (the person's): they aim it at their Grizzly Bears, not the Hill Giant; the Bears are a 4/4 flier.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['Water Wings', 'Grizzly Bears', 'Hill Giant'], 'Island'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Island', 'Island', 'Grizzly Bears', 'Hill Giant'], hand: ['Water Wings'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.w) return null; A.w = 1; return { type: 'cast', card: { name: 'Water Wings' } }; },
+      ask(p) { if (p.kind === 'choose' && p.options && p.options.some(o => o.name === 'Grizzly Bears') && p.options.some(o => o.name === 'Hill Giant')) { asked = asked || p; return { choose: [p.options.find(o => o.name === 'Grizzly Bears').key] }; } return null; } }, { maxTurns: 1 });
+  const said = T.games[0].log.map(l => l.text || String(l)).filter(l => /Grizzly Bears has base power and toughness 4\/4|Hill Giant has base power/.test(l));
+  check('Water Wings (the person\'s): asked which creature; their Grizzly Bears (not the Hill Giant) has base power and toughness 4/4 this turn', !!asked && said.length === 1 && /Grizzly Bears/.test(said[0]) && !skipsOf0(T),
+    { asked: asked && asked.options.map(o => o.name), said, refused: refusals(A) });
+}
+
+{
+  // Flame of Anor (the person's) with a Wizard: they may choose two modes — 5 to the AI's Hill Giant and destroy its Sol Ring.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['Flame of Anor', 'Talrand, Sky Summoner', 'Island'], 'Mountain'), [deckOf(['Hill Giant', 'Sol Ring'], 'Island')],
+    { 0: { battlefield: ['Mountain', 'Island', 'Mountain', 'Talrand, Sky Summoner'], hand: ['Flame of Anor'] }, 1: { battlefield: ['Hill Giant', 'Sol Ring'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.f) return null; A.f = 1; return { type: 'cast', card: { name: 'Flame of Anor' } }; },
+      ask(p) { if (p.kind === 'modes' && !asked) { asked = p; return { modes: [1, 2] }; } return null; } }, { maxTurns: 1 });
+  check('Flame of Anor (the person\'s): with Talrand, asked for one or two modes; both the Hill Giant and the Sol Ring go', !!asked && asked.min === 1 && asked.max === 2 && at(T, 1, 'Hill Giant') === 'graveyard' && at(T, 1, 'Sol Ring') === 'graveyard',
+    { asked: asked && [asked.min, asked.max], giant: at(T, 1, 'Hill Giant'), ring: at(T, 1, 'Sol Ring'), refused: refusals(A) });
+}
+
+{
+  // Flashback (the person's): they pick which graveyard card gains flashback (the Shock, not the Lightning Bolt), then cast it from there.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['Flashback', 'Shock', 'Lightning Bolt'], 'Mountain'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain'], hand: ['Flashback'], graveyard: ['Shock', 'Lightning Bolt'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1) return null;
+        if (!A.f) { A.f = 1; return { type: 'cast', card: { name: 'Flashback' } }; }
+        if (!A.s) { A.s = 1; return { type: 'cast', card: { name: 'Shock' }, mode: 'flashback', targets: ['player:1'] }; }
+        return null; },
+      ask(p) { if (p.kind === 'choose' && p.purpose === 'flashback') { asked = p; return { choose: [p.options.find(o => o.name === 'Shock').key] }; } return null; } }, { maxTurns: 1 });
+  check('Flashback (the person\'s): asked which card; the Shock is cast from the graveyard and exiled, the Bolt stays', !!asked && asked.options.length === 2 && at(T, 0, 'Shock') === 'exile' && at(T, 0, 'Lightning Bolt') === 'graveyard' && T.games[1].you.life === 38,
+    { asked: asked && asked.options.map(o => o.name), shock: at(T, 0, 'Shock'), life: T.games[1].you.life, refused: refusals(A) });
 }
 
 // ── 4. priority settings ─────────────────────────────────────────────────────

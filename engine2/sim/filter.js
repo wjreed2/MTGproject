@@ -33,7 +33,12 @@ function interpretText(text) {
   eat(/\b(?:that )?doesn'?t share a creature type with a creature you control(?: or a creature card in your graveyard)?\b/g, (g, o) => !sharesType(g, o, /graveyard/.test(key)));
   eat(/\bwith the same name as that creature\b/g, (g, o, src) => !!src && o.def.name === src.def.name);   // Mirror Box: src is the creature pumped
   eat(/\b(?:from )?among the cards milled this way\b/g, null);
-  eat(/\bput into a graveyard this way\b/g, null);                       // the cards the destroy just before sent there (effects fromGraveyard: ctx.wentToGy)
+  eat(/\bput into a graveyard this way\b/g, null);
+  eat(/\bwith power greater than or equal to the chosen number\b/g, (g, o, src) => !!src && src.chosenNumber != null && (o.home || g).chars(o).power >= src.chosenNumber);   // Expel the Interlopers
+  // Flourishing Defenses: "-1/-1 counter placed on a creature" — the counter's kind is the trigger's own check (Game#_emit)
+  eat(/(?:-1\/-1|\+1\/\+1|\b[a-z]+) counters? (?:is |are )?(?:placed|put) on (?:a|an|one or more) creatures?\b/g, (g, o) => o.zone !== 'battlefield' || (o.home || g).isCreature(o));
+  eat(/\bexcept for tokens you control\b/g, (g, o) => !(o.isToken && !(g.isForeign ? g.isForeign(o) : o.oppOwned)));   // Ajani Unrelenting −3
+  eat(/\bone or more tokens you control\b/g, (g, o) => !!o.isToken && !(g.isForeign ? g.isForeign(o) : o.oppOwned));   // Caretaker's Talent (the trigger batches "one or more")                       // the cards the destroy just before sent there (effects fromGraveyard: ctx.wentToGy)
   eat(/\b(?:any number of )?(?:target )?creature cards with total mana value x or less\b/g, (g, o) => !!o.def.isCreature);   // the total: effects fromGraveyard              // the candidates are the milled cards (effects: ctx.milled)
   eat(/\bartifact creature card or vehicle card\b/g, (g, o) => (o.def.types.has('artifact') && o.def.isCreature) || o.def.subLc.includes('vehicle'));
   eat(/\b(milled|revealed) this way\b/g);
@@ -191,12 +196,12 @@ function matches(g, f, obj, src, ref, opts) {
   const types = (f.types || []).map(lc).filter(t => t !== 'spell' && t !== 'card');
   if (types.length) {
     let ok = false;
-    if (f.typesAll && !types.every(t => (t === 'creature' ? (obj.zone === 'battlefield' ? g.isCreature(obj) : d.isCreature) : d.types.has(t)))) return false;
+    if (f.typesAll && !types.every(t => (t === 'creature' ? (obj.zone === 'battlefield' ? g.isCreature(obj) : d.isCreature || !!offBfCreature(d)) : d.types.has(t)))) return false;
     for (const t of types) {
       if (t === 'permanent') ok = ok || d.isPermanent;
       else if (t === 'token') ok = ok || !!obj.isToken;
       else if (t.startsWith('non')) { if (d.types.has(t.replace(/^non-?/, ''))) return false; ok = true; }
-      else if (t === 'creature') ok = ok || (obj.zone === 'battlefield' ? g.isCreature(obj) : d.isCreature);
+      else if (t === 'creature') ok = ok || (obj.zone === 'battlefield' ? g.isCreature(obj) : d.isCreature || !!offBfCreature(d));
       else if (t === 'land') ok = ok || d.isLand || (obj.zone === 'battlefield' && !!g.isLandObj && g.isLandObj(obj));
       else ok = ok || d.types.has(t);
     }
@@ -207,7 +212,7 @@ function matches(g, f, obj, src, ref, opts) {
     // and the real subtypes are any-of.
     const all = f.sub.map(lc), sup = all.filter(s => SUPERTYPES.has(s)), want = all.filter(s => !SUPERTYPES.has(s));
     if (sup.some(s => !(d.supertypes && d.supertypes.has(s)))) return false;
-    if (want.length && !want.some(s => d.subLc.includes(s) || d.types.has(s) || (s === 'coward' && obj.coward))) return false;
+    if (want.length && !want.some(s => d.subLc.includes(s) || d.types.has(s) || (s === 'coward' && obj.coward)) && !(extraSubs(g, obj).some(s => want.includes(s)))) return false;
   }
   if (f.tapped != null && !!obj.tapped !== !!f.tapped) return false;
   if (f.token != null && !!obj.isToken !== !!f.token) return false;
@@ -366,6 +371,7 @@ function quantity(g, n, ctx, dflt) {
     // "…the number of cards in your opponents' graveyards" (Consuming Aberration): the real graveyards at a table.
     if (g.table && of.zone === 'graveyard' && of.controller === 'opp') return g.livingOpps().reduce((a, p) => a + (p.game ? p.game.you.graveyard.filter(o => !of.types || !of.types.length || of.types.some(t => o.def.types.has(String(t).toLowerCase()))).length : 0), 0);
     // Sisay: "for each color among other legendary permanents you control".
+    if (/^differently named lands you control$/i.test(String(of.text || '').trim())) return new Set(g.bf.filter(o => o.def.isLand || (g.isLandObj && g.isLandObj(o))).map(o => o.def.name)).size;   // All-Fates Scroll
     if (/^legendary,? counted by colou?r$/i.test(String(of.text || '').trim())) { const os = select(g, Object.assign({}, of, { text: 'legendary' }), ctx && ctx.src, null); return new Set(os.flatMap(o => o.def.colors || [])).size; }
     // "…for each creature your opponents control" (Riot Control): the other players' battlefields at a table.
     if (g.table && of.controller === 'opp' && (!of.zone || of.zone === 'battlefield')) return g.foreignBf().filter(o => matches(g, of, o, ctx && ctx.src, ctx && ctx.evt && ctx.evt.obj)).length;
@@ -473,6 +479,7 @@ function quantity(g, n, ctx, dflt) {
     }
     if ((q = /^(?:x, where x is )?(?:the number of |for each )?([a-z0-9+\/-]+) counters? on (?:this [a-z]+|it|~|[a-z' ,-]+)$/.exec(ft)) && src && !/^(a|an|the|one)$/.test(q[1])) return (src.counters || {})[q[1]] || 0;
     if (/^(the amount of )?mana spent to cast (it|this spell|this creature|that spell)$/.test(ft)) { const o = /that spell/.test(ft) && evt && evt.obj ? evt.obj : src; return o && o.manaSpent != null ? o.manaSpent : null; }
+    if (/^the number of attacking creatures(?: you control)?$/.test(ft)) return g.bf.filter(o => o.attacking && g.isCreature(o)).length;   // Mishra, Claimed by Gix ("whenever you attack")
     if (/^the total power of attacking creatures$/.test(ft)) return ((g.combat && g.combat.attackers) || []).reduce((k, o) => k + Math.max(0, g.chars(o).power), 0);
     if (/^(?:for each |the number of )colou?rs? among permanents you control$/.test(ft)) return new Set(g.bf.flatMap(o => o.def.colors || [])).size;
     if (/^twice that (much|many)$/.test(ft)) { const v = ctx && ctx.amount != null ? ctx.amount : evt && evt.amount != null ? evt.amount : null; return v == null ? null : 2 * v; }
@@ -543,6 +550,36 @@ function metricValue(g, name, src, ctx) {
 }
 
 /** true / false, or null when the condition cannot be evaluated (caller skips + logs). */
+/** Kaito: "During your turn, as long as Kaito has one or more loyalty counters on him, he's a 3/4 Ninja creature and has hexproof." */
+function yourTurnCreature(d) {
+  if (d._ytc === undefined) {
+    d._ytc = null;
+    const m = /(during your turn, as long as [^,]+ has one or more loyalty counters on (?:him|her|it)), (?:he|she|it)'?s an? (\d+)\/(\d+) ([a-z]+) creature/i.exec(d.text || '');
+    if (m && d.isPlaneswalker) d._ytc = { cond: { text: m[1] }, p: +m[2], t: +m[3], sub: m[4].toLowerCase() };
+  }
+  return d._ytc;
+}
+/** Grist: "As long as Grist isn't on the battlefield, it's a 1/1 Insect creature in addition to its other types." */
+function offBfCreature(d) {
+  if (d._offBf === undefined) { const m = /as long as [^,.]+ isn'?t on the battlefield, it'?s an? (\d+)\/(\d+) ([a-z]+) creature in addition to its other types/i.exec(d.text || ''); d._offBf = m ? { p: +m[1], t: +m[2], sub: m[3].toLowerCase() } : null; }
+  return d._offBf;
+}
+/**
+ * Subtypes a card has beyond its printed ones: Hero of Bretagard's own ("as long as this creature has five or more
+ * counters on it, it … is an Angel"), Grist's Insect off the battlefield, and Dune Chanter's Desert lands.
+ */
+function extraSubs(g, obj) {
+  const d = obj.def, out = [];
+  if (d._selfSubs === undefined) {
+    d._selfSubs = [];
+    for (const rec of d.statics || []) for (const e of rec.a.effects || []) if (e.op === 'change_type' && e.condition && e.becomes && e.becomes.in_addition && !(e.becomes.types || []).length && (e.becomes.sub || []).length && /^as long as this creature\b/i.test(e.condition.text || '')) d._selfSubs.push({ cond: e.condition, subs: e.becomes.sub.map(lc) });
+  }
+  if (obj.zone === 'battlefield') for (const x of d._selfSubs) if (condition(obj.home || g, x.cond, { src: obj, obj }) === true) out.push(...x.subs);
+  if (obj.zone !== 'battlefield' && offBfCreature(d)) out.push(offBfCreature(d).sub);
+  { const yc = yourTurnCreature(d); if (yc && obj.zone === 'battlefield' && condition(obj.home || g, yc.cond, { src: obj }) === true) out.push(yc.sub); }
+  if (d.isLand) { const h = obj.home || g; const r = h.rules && h.rules(); if (r && r.landSubs && r.landSubs.length) out.push(...r.landSubs); }
+  return out;
+}
 function condition(g, cond, ctx) {
   if (!cond) return true;
   const src = ctx && ctx.src;
@@ -551,6 +588,14 @@ function condition(g, cond, ctx) {
   if (mm) { const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
   const t = lc(cond.text);
   if (/^(you may|may )/.test(t) || t === 'may') return true;
+  { const nm = /^(?:if )?([a-z]+) (?:was|is) chosen$/.exec(t); if (nm && src && src.def._named && src.def._named.includes(nm[1])) return src.chosenMode === nm[1]; }   // the Sieges: Game#active
+  // Meld (Mishra, Claimed by Gix): never without the other half attacking; with it, not modelled (null: logged).
+  { const md = /^if (.+?) and a creature named (.+?) are attacking, and you both own and control them$/.exec(t); if (md) return g.bf.some(o => lc(o.def.name) === md[2] && o.attacking) ? null : false; }
+  // Kaito, Bane of Nightmares: "During your turn, as long as Kaito has one or more loyalty counters on him".
+  if (/^during your turn, as long as [a-z ,'-]+ has one or more loyalty counters on (?:him|her|it|them)$/.test(t)) { const o = src; const mine = g.table ? g.table.active === g : g.phase !== 'opp'; return !!o && mine && ((o.counters || {}).loyalty || 0) > 0; }
+  if (/^during their turn$/.test(t) && ctx && ctx.evt && ctx.evt.opp) return !!(g.table && ctx.evt.opp.game && g.table.active === ctx.evt.opp.game);   // "whenever an opponent casts a spell during their turn"
+  if (/^(unless|if) it escaped$/.test(t)) { const o = (ctx && ctx.obj) || src; return /^unless/.test(t) ? !(o && o.escaped) : !!(o && o.escaped); }   // Uro
+  if (/^(?:clash with an opponent\. )?if you win(?: the clash)?$/.test(t) && src && src.def.keywords.has('clash')) return g.clash(ctx || {});   // Game#clash
   // "Then discard a card unless you attacked this turn" (Chart a Course): did this player attack this turn?
   { const am = /^(unless|if) you attacked(?: with (?:a|one or more) creatures?)? this turn$/.exec(t); if (am) { const did = !!g.attackedThisTurn; return am[1] === 'unless' ? !did : did; } }
   // "Whenever a player casts their second spell each turn" (Ledger Shredder, Hearthborn Battler) / "whenever you cast your
@@ -594,7 +639,8 @@ function condition(g, cond, ctx) {
       if (hc && src) { const n = ((src.counters || {})[hc[3]] || 0) > 0; return hc[2] === 'has' ? n : !n; } }
     if (/^if an ability of an artifact, creature, or planeswalker is countered this way$/.test(t)) return !!(ctx && ctx.counteredFrom);   // effects counter_spell
     if (/^each player who drew a card this way$/.test(t)) return true;   // effects gain_life: the players ctx.drewWho names
-    if (/^for as long as it has an? [a-z]+ counter on it$/.test(t) && ctx && ctx.vowed) return true;   // effects restriction: Game#mayAttackAt   // effects gain_life: the players ctx.drewWho names
+    if (/^for as long as it has an? [a-z]+ counter on it$/.test(t) && ctx && ctx.vowed) return true;
+    { const nc = /^as long as (?:this creature|it) has ([a-z]+|\d+) or more counters on it$/.exec(t); if (nc && num(nc[1]) != null) { const o = (ctx && ctx.obj) || src; return !!o && Object.values(o.counters || {}).reduce((k, v) => k + (v > 0 ? v : 0), 0) >= num(nc[1]); } }   // Hero of Bretagard: counters of every kind   // effects restriction: Game#mayAttackAt   // effects gain_life: the players ctx.drewWho names
     if (/^if both targets are still legal as this ability resolves$/.test(t)) return true;
     if (/^if an? (creature|permanent|artifact|enchantment) is destroyed this way$/.test(t)) return !!(ctx && ctx.removed);
     if (/^each player who can'?t$/.test(t)) return false;
@@ -701,7 +747,8 @@ function condition(g, cond, ctx) {
       if (tm && T) { const top = [...T.stack].reverse().find(x => x.kind === 'spell' && x.g !== g && x.obj); return !!top && [tm[1], tm[2]].filter(Boolean).some(w => top.obj.def.types.has(w)); }
       if (tm) return false; }
     // A Class's "Level 2" section, filed as a condition: the Class is at that level or higher.
-    { const lv = /^level (\d+)$/.exec(t); if (lv) { const o = ctx && (ctx.staticSrc || ctx.src); return !!o && (o.level || 1) >= +lv[1]; } }
+    { const bl = /^becomes level (\d+)$/.exec(t); if (bl && ctx && ctx.evt && ctx.evt.level != null) return ctx.evt.level === +bl[1]; }   // Caretaker's Talent: Game#activate emits level_up
+    { const lv = /^(?:this class is )?level (\d+)$/.exec(t); if (lv) { const o = ctx && (ctx.staticSrc || ctx.src); return !!o && (o.level || 1) >= +lv[1]; } }
     // Blackbloom Rogue: "as long as an opponent has eight or more cards in their graveyard"
     { const gm = /^(?:as long as|if) an opponent has (\w+) or more cards in (?:their|his or her) graveyard$/.exec(t); if (gm) { const n = num(gm[1]); return T ? g.livingOpps().some(p => p.game && p.game.you.graveyard.length >= n) : false; } }
     // Grenzo: "Whenever a creature you control deals combat damage to a player" filed with its tail as the condition: the
@@ -799,6 +846,7 @@ function condition(g, cond, ctx) {
     { const lm = /^if an opponent lost (\d+|two|three|four|five) or more life this turn$/.exec(t);
       if (lm) { const n = num(lm[1]); return g.livingOpps().some(p => (p.game ? p.game.lostThisTurn() : (p.lostKey === g.turnKey ? p.lostTurn : 0)) >= n); } }
     if (/^if you (didn'?t|haven'?t) (?:lose|lost) life this turn$/.test(t)) return g.lostThisTurn() === 0;
+    if (/^combat damage is dealt to you$/.test(t)) { const ev = (ctx && ctx.evt) || {}; return ev.event === 'combat_damage_to_you' && ev.victim === g; }   // Risona: the alias already chose the event
     if (/^if that player has no cards in hand$/.test(t)) { const ev = (ctx && ctx.evt) || {}; return ev.opp ? (ev.opp.game ? ev.opp.game.you.hand.length : ev.opp.hand) === 0 : g.you.hand.length === 0; }
     if (/^if that player controls more lands than you$/.test(t)) { const ev = (ctx && ctx.evt) || {}; if (!ev.opp) return false; const mine = g.landCount(); return (ev.opp.game ? ev.opp.game.landCount() : ev.opp.lands) > mine; }
     if (/^if (?:one or more )?(?:of the )?players? being attacked (?:are|is) poisoned$/.test(t)) { const ps = g.attackPlan ? [...new Set(g.attackPlan.values())] : g.livingOpps(); return ps.some(p => p && (p.poison || 0) > 0); }
@@ -859,7 +907,9 @@ function condition(g, cond, ctx) {
   // "If an opponent is the monarch" (Queen Marchesa).
   if (/an opponent is the monarch/.test(t)) return (g.opps || []).some(p => p.game && !p.dead && p.game.you.monarch);
   if (/you'?re the monarch|you are the monarch/.test(t) || lc(cond.metric) === 'is_monarch') return !!g.you.monarch;
-  if (/city'?s blessing/.test(t)) { if (g.bf.length >= 10) g.you.blessing = true; return !!g.you.blessing; }
+  if (/city'?s blessing/.test(t)) { if (g.bf.length >= 10) g.you.blessing = true; return /^unless\b/.test(t) ? !g.you.blessing : !!g.you.blessing; }   // "can't attack or block unless you have the city's blessing" (Wayward Swordtooth)
+  // Anger: "As long as this card is in your graveyard and you control a Mountain".
+  { const gy = /^as long as this card is in your graveyard(?: and (.+))?$/.exec(t); if (gy) { if (!src || src.zone !== 'graveyard') return false; return gy[1] ? condition(g, { text: 'as long as ' + gy[1] }, ctx) : true; } }
   if (/^(during|as long as it'?s|if it'?s) your turn$/.test(t)) return g.phase !== 'opp';
   { const yt = /^(?:as long as|if) it'?s your turn and (.+)$/.exec(t); if (yt) { if (g.phase === 'opp') return false; return condition(g, { text: 'as long as ' + yt[1] }, ctx); } }
   // "Whenever an Aura you control enters, if you cast it" (Light-Paws): "it" is what entered, not the source.
@@ -940,4 +990,4 @@ function condition(g, cond, ctx) {
   return null;
 }
 
-module.exports = { matches, select, quantity, condition, interpretText, WORD_NUM, partySize, flipCoins };
+module.exports = { matches, select, quantity, condition, interpretText, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs };
