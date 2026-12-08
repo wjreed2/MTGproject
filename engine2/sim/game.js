@@ -11,7 +11,7 @@
 // human pilot plugs into.
 
 const { parseCost, cloneCost, parseProduced, planPayment, spentNeeds, costsFor } = require('./mana');
-const { tokenDef, copyFace, KEYWORDS_MODELLED, KEYWORDS_MOOT } = require('./cards');
+const { tokenDef, copyFace, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_SPELLED, keywordSpelled } = require('./cards');
 const F = require('./filter');
 const effects = require('./effects');
 const COV = require('./coverage');
@@ -357,6 +357,7 @@ class Game {
     if (d.noIR) { if (!(d.isLand && d.supertypes.has('basic'))) this.skip(name, 'no card semantics — played as a blank card'); return; }
     for (const k of d.keywords.keys()) {
       if (k === 'modular' && !d.modular) { this.skip(name, 'keyword: modular (' + (d.keywords.get(k) || 'no number') + ')'); continue; }   // Modular—Sunburst
+      if (KEYWORDS_SPELLED.has(k)) { if (!keywordSpelled(d, k)) this.skip(name, 'keyword: ' + k); continue; }   // run from the card data's own ability (cards.js)
       if (KEYWORDS_MODELLED.has(k) || KEYWORDS_MOOT.has(k)) continue;
       if (/cycling$/.test(k) && (d.handAbilities.length || d.keywords.get('cycling'))) continue;
       if (/walk$/.test(k)) continue;                                   // landwalk: Table.canBlock
