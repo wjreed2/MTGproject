@@ -1055,6 +1055,13 @@ function makePilot(options) {
           if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj, rec, info, v: 1 / (1 + info.cost.generic + info.cost.pips.length) });
           continue;
         }
+        // Level up (702.87, K7e): a level counter when the mana is spare, never past the top striation (more changes nothing).
+        if (rec.levelUpKw) {
+          if (((obj.counters || {}).level || 0) >= require('./k7e').levelTop(obj.def)) continue;
+          const info = g.activatable(obj, rec);
+          if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj, rec, info, v: 1.2 / (1 + info.cost.generic + info.cost.pips.length) });
+          continue;
+        }
         if (rec.levelUp) {                                       // Class: level up when it can be afforded
           const info = g.activatable(obj, rec);
           if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj, rec, info, v: 1.5 / (1 + info.cost.generic + info.cost.pips.length) });
