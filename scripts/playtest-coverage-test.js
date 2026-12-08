@@ -27,13 +27,15 @@ const relic = {
 const names = ['Talrand, Sky Summoner', 'Brainstorm', 'Ponder', 'Counterspell', 'Sol Ring', 'Mind Stone', 'Unsummon', 'Opt'];
 const deck = extra => ({ name: 'Coverage', commander: 'Talrand, Sky Summoner', cards: names.map(card).concat(extra || []).concat([Object.assign({}, card('Island'), { qty: 60 })]) });
 
-console.log('flag off: nothing changes');
+console.log('strict gate: on by default; coverage: false turns it off');
 {
   const a = DC.checkSnapshot(deck([relic]), sparring, { games: 4 });
   const b = DC.checkSnapshot(deck([relic]), sparring, { games: 4, coverage: false });
-  check('no coverage option and coverage: false give the same verdict', JSON.stringify(a.problems) === JSON.stringify(b.problems) && a.ok === b.ok, [a.problems, b.problems]);
-  check('the relic is not reported with the flag off (nothing was logged about it)', !a.problems.some(p => p.card === 'Coverage Test Relic'), a.problems);
-  check('coverage is off by default', !DC.coverageOn({}) && !DC.coverageOn(undefined));
+  const c = DC.checkSnapshot(deck([relic]), sparring, { games: 4, coverage: true });
+  check('no coverage option and coverage: true give the same verdict (the strict gate is the default)', JSON.stringify(a.problems) === JSON.stringify(c.problems) && a.ok === c.ok, [a.problems, c.problems]);
+  check('by default the relic blocks the deck', !a.ok && a.problems.some(p => p.card === 'Coverage Test Relic'), a.problems);
+  check('the relic is not reported with coverage: false (nothing was logged about it)', !b.problems.some(p => p.card === 'Coverage Test Relic'), b.problems);
+  check('coverage (the strict gate) is on by default, off only when asked', DC.coverageOn({}) && DC.coverageOn(undefined) && !DC.coverageOn({ coverage: false }));
   const off = CP.cardPassRecords(deck([relic]), sparring), on = CP.cardPassRecords(deck([relic]), sparring, { coverage: {} });
   const flat = m => JSON.stringify([...m].map(([n, s]) => [n, [...s].sort()]).sort());
   check('measuring coverage leaves the card pass records as they were', flat(off.records) === flat(on.records), [flat(off.records), flat(on.records)]);
