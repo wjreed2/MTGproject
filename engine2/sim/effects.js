@@ -1700,6 +1700,15 @@ const OPS = {
     return targets.length > 0;
   },
   put_counter(g, e, ctx) {
+    // A Class's "Level N" (716.2a), resolving: the Class becomes level N if it is still on the battlefield ("When this Class
+    // becomes level N" triggers). A level is not a counter.
+    if (e.counter_kind === 'level' && /^level (\d+)$/i.test(String(e.text || '').trim()) && ctx.src && ctx.src.def.subLc.includes('class')) {
+      if (ctx.announcing) return false;
+      const o = ctx.src, n = +/(\d+)/.exec(e.text)[1], h = o.home || g;
+      if (o.zone !== 'battlefield' || (o.level || 1) >= n) return false;
+      o.level = n; h.dirty(); h.note(`    ${o.def.name} becomes level ${n}`); h.emit('level_up', { obj: o, level: n });
+      return true;
+    }
     const kind = e.counter_kind || '+1/+1';
     if (/^any number of\b/i.test(String((e.n && e.n.formula) || '').trim()) && (ctx.moveCounters || ctx.announcing)) {
       if (ctx.announcing || !ctx.moveCounters) return false;
@@ -2519,8 +2528,10 @@ const OPS = {
   },
   extra_combat(g, e, ctx) {
     if (ctx && ctx.removedFrom) { if (ctx.announcing) return false; ctx.removedFrom.extraCombats++; return true; }   // Illusionist's Gambit: the attacking player's
-    if (g.phase !== 'combat' && g.phase !== 'main1') return false;
     const k = e.n && e.n.kind === 'fixed' && e.n.value > 1 ? Math.min(e.n.value, 5) : 1;   // Full Throttle: "two additional combat phases"
+    // "After this main phase, there are two additional combat phases" cast in the second main phase: they follow it (Game#yourTurn).
+    if (g.phase === 'main2' && (!g.table || g.table.active === g) && /\bafter this main phase\b/i.test(e.text || ctx.abilityText || '')) { if (ctx.announcing) return false; g.extraPost = (g.extraPost || 0) + k; return true; }
+    if (g.phase !== 'combat' && g.phase !== 'main1') return false;
     g.extraCombats += k; return true;
   },
   win_game(g, e, ctx) { if (side(e, ctx, 'you') !== 'you') return false; g.win(cardName(ctx) + ' wins the game'); return true; },
@@ -3740,6 +3751,8 @@ function mayPay(g, ctx, list) {
   if (!m || (!m[1] && !m[2])) return null;
   const out = { at: m.index, paid: false };
   const cost = m[1] ? parseCost(m[1].toUpperCase()) : null, life = +m[2] || 0;
+  // "Otherwise, you may pay {X}. When you do, …" (Rose Room Treasurer) is the other arm of a condition: runList reads it there.
+  if (cost && cost.x && /\botherwise,\s*$/i.test(ctx.abilityText.slice(0, m.index))) return null;
   if (cost && cost.x) return out;
   // Live play: the person decides (and pays) for their own ability.
   if (g.pilot.chooseMayPay) {
@@ -3928,10 +3941,42 @@ function runList(g, list, ctx) {
         g.pay(g.planPay(parseCost(('{' + c + '}').repeat(k)))); g.note(`    pays {${c}} × ${k}`);
         const did = run(g, [Object.assign({}, e, { condition: null, n: { kind: 'fixed', value: k } })], ctx); ctx.prevDid = did; any = any || did; continue;
       } }
+    // "When Aclazotz dies, return it to the battlefield tapped and transformed under its owner's control" (the Ixalan Gods): the
+    // card enters with its back face up (712.14: no front-face enters ability, it is the land as it enters), tapped, under its
+    // owner's control; the IR's transform_flip after it is that same thing.
+    if (e.op === 'reanimate' && /^return it to the battlefield tapped and transformed under its owner'?s control\.?$/i.test(String(e.text || '').trim()) && ctx.trigger) {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const ev = ctx.evt && ctx.evt.obj, oc = ev && ev.zone === 'gone' && ev.ownerCard;
+      const card = oc ? oc.card : ctx.src, h = oc ? oc.h : g;
+      const nx = list[list.indexOf(e) + 1]; if (nx && nx.op === 'transform_flip') ctx.skipNext = true;
+      if (!card || card.zone !== 'graveyard' || !(card.frontDef || card.def).backDef) { ctx.prevDid = false; continue; }   // it left the graveyard (400.7)
+      if (card.frontDef) { card.def = card.frontDef; card.frontDef = null; }
+      card.frontDef = card.def; card.def = card.def.backDef;
+      h.move(card, 'battlefield', { tapped: true });
+      if (card.zone !== 'battlefield') { card.def = card.frontDef; card.frontDef = null; ctx.prevDid = false; continue; }
+      if (nx && nx.op === 'transform_flip') COV.paid(nx, g);     // (the transform is done: it entered back face up)
+      h.note(`    ${card.frontDef.name} returns to the battlefield tapped and transformed: ${card.def.name}`); h.audit(card);
+      ctx.last = [card]; ctx.prevDid = true; any = true; continue;
+    }
+    // Rose Room Treasurer: "Otherwise, you may pay {X}. When you do, this creature deals X damage to any target." The other arm of
+    // the condition before it; X is chosen and paid as this ability resolves, then the reflexive trigger (603.12) goes on the
+    // stack and its target is chosen then.
+    if (e.op === 'branch' && e.condition && /^otherwise$/i.test(String(e.condition.text || '').trim()) && /^otherwise, you may pay \{x\}\. when you do, this creature deals x damage to any target\.?$/i.test(String(e.text || '').trim()) && e.sub && e.sub.length === 1 && e.sub[0].op === 'damage') {
+      if (ctx.announcing || ctx.lastCond !== false) { ctx.prevDid = false; continue; }
+      let max = 0;
+      while (max < 60 && g.planPay(parseCost('{' + (max + 1) + '}'))) max++;
+      const k = max && g.pilot.choosePayX ? Math.max(0, Math.min(max, g.pilot.choosePayX(g, ctx.src, max, 'this creature deals X damage to any target') | 0)) : 0;
+      if (!k) { g.note('    does not pay {X}'); ctx.prevDid = false; continue; }
+      g.pay(g.livePlan ? g.livePlan(parseCost('{' + k + '}'), g.planPay(parseCost('{' + k + '}'))) : g.planPay(parseCost('{' + k + '}'))); g.note(`    pays {X} = ${k}`);
+      const dmg = Object.assign({}, e.sub[0], { n: { kind: 'fixed', value: k }, text: `this creature deals ${k} damage to any target` });
+      COV.alias(dmg, e.sub[0]);
+      g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do, it deals ${k} damage to any target`, { effects: [dmg], carry: carryOf(ctx) });
+      ctx.prevDid = true; any = true; continue;
+    }
     // Full Throttle: "At the beginning of each combat this turn, untap all creatures that attacked this turn." — run at each
     // combat's start this turn (Game#combatPhase), not now.
     if (e.condition && /^at the beginning of each combat this turn$/i.test(String(e.condition.text || '').trim())) {
-      if (!ctx.announcing) { const k = g.turnKey; g.eachCombat = (g.eachCombat || []).filter(x => x.turn === k).concat({ turn: k, e: Object.assign({}, e, { condition: null }), ctx: { src: ctx.src, spell: ctx.spell } }); }
+      if (!ctx.announcing) { const k = g.turnKey; g.eachCombat = (g.eachCombat || []).filter(x => x.turn === k).concat({ turn: k, e: (() => { const c = Object.assign({}, e, { condition: null }); COV.alias(c, e); return c; })(), ctx: { src: ctx.src, spell: ctx.spell } }); }
       ctx.prevDid = true; any = true; continue;
     }
     // Clash: the "clash with an opponent" / "each clashing player …" ops are the clash itself (Game#clash), run once.

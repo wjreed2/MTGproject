@@ -566,7 +566,13 @@ function finishDef(def) {
     const c = a.cost || {}, other = String(c.other || '').trim();
     // "{2}{R}: Level 2": in the cost, or (newer IR) as the whole ability text with a level counter as its effect
     const lvl = /^level (\d+)$/i.exec(other) || (a.kind === 'activated' && /^(?:\{[^}]+\})+: level (\d+)\.?$/i.exec(String(a.text || '').trim()));
-    if (lvl) { level = +lvl[1]; rec.levelUp = level; def.activated.push(rec); return; }
+    if (lvl) {
+      level = +lvl[1]; rec.levelUp = level;
+      // Gaining a level is an activated ability that uses the stack (716.2a): its effect (the IR's "Level N", or one made here
+      // for IR that files the level in the cost) sets the level as it resolves (effects.js put_counter).
+      if (!(a.effects || []).some(e => e.op === 'put_counter' && e.counter_kind === 'level')) rec.a = Object.assign({}, a, { effects: [{ op: 'put_counter', counter_kind: 'level', target: { who: 'you', object: { or_self: true } }, text: 'Level ' + level }] });
+      def.activated.push(rec); return;
+    }
     if (level > 1) rec.minLevel = level;
     const loy = def.isPlaneswalker && a.kind === 'activated' ? /^([+\-−–]?)\s*(\d+|x)$/i.exec(other) : null;
     if (loy) { rec.loyalty = /x/i.test(loy[2]) ? NaN : (loy[1] && loy[1] !== '+' ? -1 : 1) * +loy[2]; def.loyaltyAbilities.push(rec); return; }
@@ -578,6 +584,10 @@ function finishDef(def) {
     if (a.kind === 'activated' && /^exile this card from your graveyard$/i.test(other)) { def.gyAbilities.push(rec); return; }
     // "{2}{B}: Return this card from your graveyard to your hand." works only from the graveyard.
     if (a.kind === 'activated' && /\b(return|put) this card from your graveyard\b/i.test(a.text || '') && !c.sacrifice && !other) { rec.gyKeep = true; def.gyAbilities.push(rec); return; }
+    // "{1}{B}, Exile an instant or sorcery card from your graveyard: Return this card from your graveyard to the battlefield"
+    // (Postmortem Professor): works only from the graveyard; another card of that kind is exiled as the cost (Game#graveyardActivatable).
+    { const m = a.kind === 'activated' && !c.sacrifice && /\b(return|put) this card from your graveyard\b/i.test(a.text || '') && /^exile (?:an?|one) ((?:[a-z]+)(?: or [a-z]+)?) card from your graveyard$/i.exec(other);
+      if (m) { rec.gyKeep = true; rec.gyExileKinds = m[1].toLowerCase().split(/\s+or\s+/); def.gyAbilities.push(rec); return; } }
     if (a.kind === 'triggered' && a.trigger && /\b(return|put) this card from your graveyard\b/i.test(a.text || '')) { rec.gy = true; def.hasGyTrigger = true; }
     // "Enchantment creatures" is both types at once, not either.
     // (a modal ability's modes too: "target artifact creature you control" in Mirage Mockery's first mode)

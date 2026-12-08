@@ -1169,6 +1169,14 @@ function condition(g, cond, ctx) {
     if (om && ctx && ctx.evt && ctx.evt.index != null) return ctx.evt.index === { first: 1, second: 2, third: 3 }[om[1]];
     if (/except the first (one|card) (they|he or she) draws? in each of (their|his or her) draw steps?/.test(t) && ctx && ctx.evt) return !ctx.evt.drawStep;
   }
+  // Temple of the Dead: "Activate only if a player has one or fewer cards in hand" (any player in the game).
+  if (/^(?:activate only )?if a player has one or fewer cards in hand$/.test(t)) return (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).some(h => h.you.hand.length <= 1);
+  // Temple of Power: "Activate only if red sources you controlled dealt 4 or more noncombat damage this turn" (Game#noteDealt counts it).
+  { const rm = /^(?:activate only )?if red sources you controlled dealt (\w+) or more noncombat damage this turn$/.exec(t);
+    if (rm) { const need = WORD_NUM[rm[1]] != null ? WORD_NUM[rm[1]] : parseInt(rm[1], 10); const k = g.table ? g.table.turnId() : g.turnKey; return (g.redNcKey === k ? g.redNc : 0) >= need; } }
+  // "if this is the first or second time this ability has resolved this turn" (Rose Room Treasurer): either count.
+  { const two = /\b(first|second|third) or (first|second|third) time this ability has resolved this turn\b/.exec(t);
+    if (two && ctx && ctx.resolveCount != null) { const N = { first: 1, second: 2, third: 3 }; return ctx.resolveCount === N[two[1]] || ctx.resolveCount === N[two[2]]; } }
   let nth = /\b(first|second|third) time (?:this ability has resolved )?this turn\b|^if it'?s the (first|second|third) time$/.exec(t);
   if (nth && ctx && ctx.resolveCount != null) return ctx.resolveCount === { first: 1, second: 2, third: 3 }[nth[1] || nth[2]];
   if (/\bkicked\b/.test(t)) {

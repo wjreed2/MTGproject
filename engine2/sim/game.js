@@ -1854,6 +1854,8 @@ class Game {
     if (!(amount > 0)) return;
     const T = this.table || this;
     const srcCtl = src && src.home && src.home.you ? src.home : this;
+    // "red sources you controlled dealt N or more noncombat damage this turn" (Temple of Power): counted per controller, per turn
+    if (!combat && src && src.def && (src.def.colors || []).includes('R')) { const k = this.table ? this.table.turnId() : this.turnKey; if (srcCtl.redNcKey !== k) { srcCtl.redNcKey = k; srcCtl.redNc = 0; } srcCtl.redNc += amount; }
     const r = { src: src || null, srcCtl, by: this, to: to || null, pl: to ? null : pl, amount, combat: !!combat, step: step || null, first: to ? to.hurtKey !== this.dmgKey() && !(T.dmgOpen || []).some(x => x.to === to) : true };
     if (T.dmgOpen) T.dmgOpen.push(r); else this.dispatchDamage([r]);
   }
@@ -3409,8 +3411,11 @@ class Game {
       obj.impending = !!imp;
       if (imp) this.note(`    ${d.name} enters with ${imp.n} time counter${imp.n === 1 ? '' : 's'} (impending): not a creature until the last is removed`);
       const gifted = obj.gift && obj.giftTo ? obj.giftTo : null;
-      this.move(obj, 'battlefield', { x: info.x, attachTo: into, withCounters: imp ? { time: imp.n } : undefined });
+      const sneak = obj.sneakArrive; obj.sneakArrive = null;
+      this.move(obj, 'battlefield', { x: info.x, attachTo: into, withCounters: imp ? { time: imp.n } : undefined, tapped: !!sneak });
       obj.wasCast = true;
+      // Sneak: tapped and attacking (the player or planeswalker the returned creature attacked), if still in that combat
+      if (sneak && obj.zone === 'battlefield' && this.combat && sneak.key === this.turnKey) { obj.attacking = true; obj.ninjutsuKey = this.turnKey; this.combat.attackers.push(obj); if (sneak.at && this.attackPlan) { this.attackPlan.set(obj, sneak.at); this.noteDefending(obj); } }
       // 702.174b: "When this permanent enters, if its gift cost was paid, [effect]."
       if (gifted && (d.gift || (d.formBase && d.formBase.gift))) { obj.giftTo = gifted; obj.gift = true; this.queueDelayed(obj, `${d.name} — when this permanent enters, if its gift cost was paid: the gift`, { run: () => { if (obj.giftTo === gifted) GIFT.give(this, obj); } }); }
       // Evoke: sacrificed as it enters. Dash: haste, back to hand at end of turn. Blitz: haste, sacrificed at end of turn, a card when it dies.
@@ -3488,8 +3493,15 @@ class Game {
     const pd = obj.def.prepDef;
     this.pay(plan); obj.prepared = false; this.dirty();
     this.note(`cast ${pd.name} (prepared on ${obj.def.name})`);
-    const run = () => { for (const rec of pd.statics) effects.run(this, rec.a.effects, { src: obj, spell: true, x: 0 }); };
-    if (this.table) { this.table.push({ kind: 'ability', g: this, src: obj, label: pd.name, effs: [], ctx: { src: obj }, resolve: run }); this.flush(); } else { run(); this.flush(); }
+    // A copy of the spell is CAST (a spell on the stack: its targets are chosen now, "whenever you cast" hears it, it can be
+    // countered); the copy ceases to exist when it leaves the stack (Game#move, castCopy). Its cost is the prepared spell's,
+    // paid above (`plan`).
+    const cp = this.newObj(copyFace(pd), 'gone');
+    cp.isCopy = false; cp.castCopy = true; cp.copyOf = obj; cp.preparedOn = obj;
+    const info = this.castable(cp, 'free');
+    if (!info) { this.note(`    ${pd.name}: the copy cannot be cast (no legal target)`); return false; }
+    this.cast(cp, info);
+    return true;
   }
   /**
    * Lands this player may play from the graveyard now: every one under a standing permission (Crucible of Worlds; one a
@@ -3676,10 +3688,12 @@ class Game {
       if ((a.effects || []).some(e => e.op === 'counter_spell') && !(this.table && this.table.stack.some(it => it.kind === 'spell' && it.obj !== obj))) return null;
     }
     // "Activate only if you have no cards in hand" / "…if you created a token this turn".
-    { const m = /\bactivate only (?:during your turn and only |as a sorcery and only )?(if [^.]+)\./i.exec(a.text || ''); if (m && F.condition(this, { text: 'Activate only ' + m[1] }, { src: obj }) === false) return null; }
+    // (the printed line, when the data cut its "Activate only if …" sentence off: Temple of the Dead)
+    const aText = a.text && !/\bactivate only\b/i.test(a.text) ? (String((obj.def.faceText || '') + '\n' + (obj.def.text || '')).split('\n').find(l => l.startsWith(String(a.text).trim()) && /\bactivate only\b/i.test(l)) || a.text) : (a.text || '');
+    { const m = /\bactivate only (?:during your turn and only |as a sorcery and only )?(if [^.]+?)(?: and only as a sorcery)?\./i.exec(aText); if (m && F.condition(this, { text: 'Activate only ' + m[1] }, { src: obj }) === false) return null; }
     if (!this.upkeepOnly(a)) return null;
     // "Activate only as a sorcery": your turn, a main phase, the stack empty (602.5d).
-    if ((a.activation_limit === 'sorcery_only' || /\bactivate (?:this ability )?only as a sorcery\b/i.test(a.text || '')) && this.table && !(this.table.active === this && (this.phase === 'main1' || this.phase === 'main2') && this.table.stack.length === 0 && !this.combat)) return null;
+    if ((a.activation_limit === 'sorcery_only' || /\bactivate (?:this ability )?only as a sorcery\b|\band only as a sorcery\b/i.test(aText)) && this.table && !(this.table.active === this && (this.phase === 'main1' || this.phase === 'main2') && this.table.stack.length === 0 && !this.combat)) return null;
     if (/\bactivate only during your turn\b/i.test(a.text || '') && (this.table ? this.table.active !== this : this.phase === 'opp')) return null;
     // A free ability once a turn; one with a real cost (a -1/-1 counter: Devoted Druid) as often as it is paid.
     const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter && !tapOther && !(extra && (extra.counterSelf || extra.discardRandom || extra.returnLand || extra.gyExile || extra.discardHand || extra.exileSelf));
@@ -3863,8 +3877,7 @@ class Game {
       this.flush();
       return;
     }
-    if (rec.levelUp) { obj.level = rec.levelUp; this.dirty(); this.emit('level_up', { obj, level: rec.levelUp }); }   // "When this Class becomes level 2" 
-    else this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, activated: true, abilityText: a.text || '', sacrificed: sacd, costTapped,
+    this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, activated: true, abilityText: a.text || '', sacrificed: sacd, costTapped,
       equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [costDiscarded] : undefined, returnedLand: costReturned });
     if (rec.outlast) this.emit('outlast', { obj, controller: 'you' });   // "Whenever you activate this creature's outlast ability" (K7c)
     this.flush();
@@ -4166,13 +4179,20 @@ class Game {
     const cost = parseCost((rec.a.cost || {}).mana);
     if (cost.x) return null;
     if (cost.phy.length) { this.skip(obj.def.name, 'Phyrexian mana in an ability activated from the graveyard is not paid'); return null; }
+    const exileCands = rec.gyExileKinds ? this.you.graveyard.filter(o => o !== obj && rec.gyExileKinds.some(k => o.def.types.has(k))) : null;
+    if (exileCands && !exileCands.length) return null;                 // nothing to exile for the cost: it cannot be activated
     const plan = this.planPay(cost);
-    return plan ? { plan, cost } : null;
+    return plan ? { plan, cost, exileCands } : null;
   }
   activateFromGraveyard(obj, rec, info) {
     this.note(`${rec.gyKeep ? 'activate' : 'exile'} ${obj.def.name} ${rec.gyKeep ? 'in' : 'from'} the graveyard: ${(rec.a.text || '').slice(0, 70)}`);
     this.pay(info.plan); this.turnMana += info.cost.generic + info.cost.pips.length;
     if (!rec.gyKeep) this.move(obj, 'exile');
+    if (info.exileCands) {      // "Exile an instant or sorcery card from your graveyard" (the cost): the pilot (the person) picks one
+      const cands = info.exileCands.filter(o => o.zone === 'graveyard' && o !== obj);
+      const pick = (this.pilot.chooseExileFromGraveyard(this, cands, 1) || []).find(o => cands.includes(o)) || cands[0];
+      if (pick) { this.note(`    exile ${pick.def.name} from the graveyard`); this.move(pick, 'exile'); }
+    }
     this._ability(obj, obj.def.name, rec.a.effects, { src: obj, activated: true, abilityText: rec.a.text || '' });
     this.flush();
   }
@@ -4257,7 +4277,16 @@ class Game {
       this.dirty();
     };
     // Sneak casts it: "whenever you cast" sees it (a spell on the stack, then onto the battlefield attacking).
-    if (opt && opt.sneak) { this.turnCasts++; this.you.spellsThisTurn++; ninja.wasCast = true; this.emit('cast_spell', { obj: ninja, index: this.you.spellsThisTurn, from: ninja.zone }); }
+    // Sneak (702.190) CASTS it (its sneak cost, paid above, instead of its mana cost): a spell on the stack that can be
+    // countered and that "whenever you cast" hears; it resolves onto the battlefield tapped and attacking (_resolveSpell).
+    if (opt && opt.sneak) {
+      const info = this.castable(ninja, 'free');
+      if (!info) { this.note(`    ${ninja.def.name} cannot be cast`); this.dirty(); this.flush(); return true; }
+      ninja.sneakArrive = { at, key: this.turnKey };
+      this.cast(ninja, info);
+      this.dirty(); this.flush();
+      return true;
+    }
     if (this.table) this.table.push({ kind: 'ability', g: this, src: ninja, label: ninja.def.name + (opt && opt.sneak ? ' (sneak)' : ' (ninjutsu)'), effs: [], ctx: {}, resolve: arrive }); else arrive();
     this.dirty(); this.flush();
     return true;
@@ -4471,6 +4500,9 @@ class Game {
     this.pilot.mainPhase(this); this.flush();
     for (let c = 0; c <= this.extraCombats && c < 6 && !this.over; c++) this.combatPhase(c);
     if (!this.over) { this._phase('main2'); this.emit('postcombat_main'); this.flush(); this.pilot.mainPhase(this); this.flush(); }
+    // additional combat phases after the second main phase (Full Throttle cast there); no main phase follows them (505.1a)
+    for (let c = 0; c < (this.extraPost || 0) && c < 6 && !this.over; c++) this.combatPhase(this.extraCombats + 1 + c);
+    this.extraPost = 0;
     if (!this.over) {
       this._phase('end'); this.emit('end_step'); this.flush();
       if (this.you.monarch && !this.over) { this.note('    monarch: draw a card'); this.draw(1); this.flush(); }
@@ -4538,7 +4570,9 @@ class Game {
     // (an additional combat untaps nothing by itself: the cards that give one say what they untap, e.g. Combat
     // Celebrant "untap all other creatures you control", and that is in their effects)
     this.emit('begin_combat'); this.flush();
-    for (const x of (this.eachCombat || []).filter(x => x.turn === this.turnKey)) { effects.run(this, [x.e], Object.assign({}, x.ctx)); this.flush(); }   // Full Throttle
+    // Full Throttle: "At the beginning of each combat this turn, untap all creatures that attacked this turn" — a delayed
+    // triggered ability (603.7): it goes on the stack at the beginning of each combat this turn.
+    for (const x of (this.eachCombat || []).filter(x => x.turn === this.turnKey)) { this.queueDelayed(x.ctx.src, `${x.ctx.src ? x.ctx.src.def.name + ' — a' : 'A'}t the beginning of each combat this turn, ${String(x.e.text || '').replace(/^at the beginning of each combat this turn,\s*/i, '')}`, { effects: [x.e], carry: Object.assign({}, x.ctx) }); this.flush(); }
     if (this.over) { this.combat = null; return; }
     if (this.pilot.crew) this.pilot.crew(this);
     let attackers = this.pilot.chooseAttackers(this).filter(o => o.zone === 'battlefield');
