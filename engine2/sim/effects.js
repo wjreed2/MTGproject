@@ -1093,9 +1093,20 @@ const OPS = {
       const had = ctx.src.zone === 'battlefield' ? ctx.src.counters : ctx.src.lastCounters;
       const kinds = Object.entries(had || {}).filter(([, v]) => v > 0);
       if (!kinds.length) return false;
-      if (ctx.announcing) return OPS.put_counter(g, Object.assign({}, e, { n: { kind: 'fixed', value: kinds[0][1] }, counter_kind: kinds[0][0] }), ctx);
+      // (each kind is put by a copy of this effect: the target picked as the trigger went on the stack is the one used
+      // for every kind on resolution, not asked for again)
+      if (ctx.announcing) {
+        const one = Object.assign({}, e, { n: { kind: 'fixed', value: kinds[0][1] }, counter_kind: kinds[0][0] });
+        const r = OPS.put_counter(g, one, ctx);
+        if (ctx.picked && ctx.picked.has(one)) ctx.picked.set(e, ctx.picked.get(one));
+        return r;
+      }
       let any = false;
-      for (const [k, v] of kinds) any = OPS.put_counter(g, Object.assign({}, e, { n: { kind: 'fixed', value: v }, counter_kind: k }), ctx) || any;
+      for (const [k, v] of kinds) {
+        const one = Object.assign({}, e, { n: { kind: 'fixed', value: v }, counter_kind: k });
+        if (ctx.picked && ctx.announced && ctx.announced.has(e) && ctx.picked.has(e)) { ctx.picked.set(one, ctx.picked.get(e)); ctx.announced.add(one); }
+        any = OPS.put_counter(g, one, ctx) || any;
+      }
       return any;
     }
     let n = F.quantity(g, e.n, ctx, 1);
@@ -1422,6 +1433,14 @@ const OPS = {
     // An Aura that just returned a creature (Animate Dead, Necromancy) goes on that creature and no other.
     const raised = !e.target || !e.target.object ? (ctx.last || []).find(o => o !== src && o.zone === 'battlefield' && g.isCreature(o)) : null;
     if (src.def.isAura && /creature card in a graveyard/i.test(src.def.text || '') && !raised) return false;
+    // Equip: the creature targeted as it was activated (its cost may have depended on it: Dragonfire Blade); gone, or no
+    // longer a legal target, and the ability does nothing.
+    if (ctx.equipHost && ctx.src === src && !ctx.announcing) {
+      if (!cands.includes(ctx.equipHost)) { g.note(`    ${src.def.name}: ${ctx.equipHost.def.name} is no longer there to equip`); return false; }
+      src.attachedTo = ctx.equipHost; g.dirty();
+      g.note(`    attach ${src.def.name} to ${ctx.equipHost.def.name}`);
+      return true;
+    }
     const [host] = that ? [that] : raised ? [raised] : g.pilot.chooseCreatures(g, cands, 1, 'attach', ctx);
     if (!host) return false;
     src.attachedTo = host; g.dirty();

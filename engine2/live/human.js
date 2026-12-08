@@ -37,6 +37,7 @@ class HumanGame extends Game {
   static adopt(g, D) {
     Object.setPrototypeOf(g, HumanGame.prototype);
     g.live = D; g.isHuman = true; g.combatIndex = 0; g.attackPlan = null;
+    g.xMin = 0;                       // the person may cast an X spell with X = 0 (a warp for {G}); the AI never does
     return g;
   }
   /** The engine's "not modelled" notes: collected while the legal-action list is computed, an op line otherwise. */

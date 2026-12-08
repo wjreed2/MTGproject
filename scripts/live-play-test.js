@@ -446,6 +446,63 @@ for (const pay of [true, false]) {
   check('…the person chooses which creatures crew (or it is forced when only one can)', !crewAsk || crewAsk.min === 1, crewAsk);
 }
 
+// 3f'. Station (Evendo, Waking Haven): the person picks the creature tapped, and the Planet gets charge counters equal
+// to that creature's power (not the land's, which has none).
+{
+  const planet = made({ name: 'Test Planet', types: ['land'], sub: ['Planet'], cost: '', keywords: [{ name: 'Station' }], abilities: [
+    { kind: 'activated', cost: { other: 'Tap another creature you control' }, activation_limit: 'sorcery_only', effects: [{ op: 'put_counter', counter_kind: 'charge', n: { kind: 'variable', formula: 'equal to its power' }, target: { who: 'you' } }],
+      text: 'Station (Tap another creature you control: Put charge counters equal to its power on this Planet. Station only as a sorcery.)' }] });
+  let tapAsk = null;
+  const { T, A } = scenario(deckOf([planet, CARDS.bear, CARDS.ogre], 'Forest'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Test Planet', 'Test Bear', 'Test Ogre'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.did) return null; A.did = true; const s = ctx.legal.find(a => /Station/.test(a.label)); return s ? { type: 'activate', id: s.id } : null; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'tap') { tapAsk = p; return { choose: [p.options.find(o => o.name === 'Test Bear').key] }; } return null; } }, { maxTurns: 1 });
+  const pl = T.games[0].you.battlefield.find(o => o.def.name === 'Test Planet'), bear = T.games[0].you.battlefield.find(o => o.def.name === 'Test Bear');
+  check('station: the person is asked which creature to tap (both offered)', tapAsk && tapAsk.options.length === 2, tapAsk && tapAsk.options.map(o => o.name));
+  check('…the creature picked is tapped and the Planet gets charge counters equal to its power', !!bear.tapped && ((pl.counters || {}).charge || 0) === 2 && A.ops.some(op => op.type === 'counters' && /2 charge counters/.test(op.text)), { charge: pl.counters, bearTapped: bear.tapped });
+}
+
+// 3f''. Equip: the person picks the creature as they activate it; "{1} less for each color of the creature it targets"
+// (Dragonfire Blade) is that creature's cost — {1} for a three-colour one with one land.
+{
+  const blade = made({ name: 'Test Blade', types: ['artifact'], sub: ['Equipment'], cost: '{1}', keywords: [{ name: 'Equip', param: '{4}' }], abilities: [
+    { kind: 'static', applies_to: { text: 'equipped creature' }, effects: [{ op: 'pump', pump: { p: 2, t: 2 }, text: 'Equipped creature gets +2/+2' }], text: 'Equipped creature gets +2/+2.' },
+    { kind: 'activated', cost: { mana: '{4}' }, effects: [{ op: 'attach', target: { who: 'any', object: { types: ['creature'] }, n_targets: 1 }, text: 'Equip {4}' },
+      { op: 'cost_reduction', n: { kind: 'variable', formula: '{1} less to activate for each color of the creature it targets' }, text: 'This ability costs {1} less to activate for each color of the creature it targets.' }],
+      text: 'Equip {4}. This ability costs {1} less to activate for each color of the creature it targets.' }] });
+  const frog = made({ name: 'Test Bant Frog', types: ['creature'], cost: '{G}{W}{U}', pt: [1, 3], colors: ['G', 'W', 'U'] });
+  const boots = made({ name: 'Test Boots', types: ['artifact'], sub: ['Equipment'], cost: '{2}', keywords: [{ name: 'Equip', param: '{1}' }], abilities: [
+    { kind: 'activated', cost: { mana: '{1}' }, activation_limit: 'sorcery_only', effects: [{ op: 'attach', target: { who: 'any', object: { types: ['creature'], controller: 'you' }, n_targets: 1 } }], text: 'Equip {1}' }] });
+  let legal = null;
+  const one = scenario(deckOf([blade, frog, CARDS.bear], 'Forest'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Test Blade', 'Test Bant Frog', 'Test Bear', 'Forest'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.did) return null; A.did = true; legal = ctx.legal; const e = ctx.legal.find(a => /Test Blade: Equip/.test(a.label)); return e ? { type: 'activate', id: e.id } : null; } }, { maxTurns: 1 });
+  const b1 = one.T.games[0].you.battlefield.find(o => o.def.name === 'Test Blade');
+  check('equip that costs {1} less per colour of its target: offered for {1} with one land and a three-colour creature', (legal || []).some(a => /Test Blade: Equip/.test(a.label) && a.cost === '{1}'), (legal || []).filter(a => /Blade/.test(a.label)).map(a => a.cost));
+  check('…and it goes on that creature (the only one it is affordable for: no question)', b1.attachedTo && b1.attachedTo.def.name === 'Test Bant Frog', b1.attachedTo && b1.attachedTo.def.name);
+  let ask = null;
+  const two = scenario(deckOf([boots, frog, CARDS.bear], 'Forest'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Test Boots', 'Test Bant Frog', 'Test Bear', 'Forest'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.did) return null; A.did = true; const e = ctx.legal.find(a => /Test Boots: Equip/.test(a.label)); return e ? { type: 'activate', id: e.id } : null; },
+      ask(p) { if (p.kind === 'choose' && p.purpose === 'attach') { ask = p; return { choose: [p.options.find(o => o.name === 'Test Bear').key] }; } return null; } }, { maxTurns: 1 });
+  const b2 = two.T.games[0].you.battlefield.find(o => o.def.name === 'Test Boots');
+  check('equip: the person is asked which creature as they activate it, and it is attached to the one they picked', ask && ask.options.length === 2 && b2.attachedTo && b2.attachedTo.def.name === 'Test Bear', { asked: ask && ask.options.map(o => o.name), on: b2.attachedTo && b2.attachedTo.def.name });
+}
+
+// 3f'''. Warp with X = 0: "{X}{G}{G}, Warp {X}{G}" with one Forest is cast for its warp cost (X = 0), not refused for want
+// of the mana cost; a card put down without a mode takes the way that is legal.
+{
+  const elite = made({ name: 'Test Elite', types: ['creature'], cost: '{X}{G}{G}', pt: [0, 0], keywords: [{ name: 'Warp', param: '{X}{G}' }],
+    abilities: [{ kind: 'replacement', replaces: { event: 'etb', scope: { or_self: true } }, effects: [{ op: 'put_counter', n: { kind: 'x' }, counter_kind: '+1/+1', target: { who: 'you', object: { or_self: true } } }], text: 'This creature enters with X +1/+1 counters on it.' }] });
+  elite.ir.faces[0].costs.alternative = [{ name: 'other', cost: '{X}{G}', zone_cast_from: 'hand', text: 'Warp {X}{G}: exiled at the beginning of the next end step; may be cast from exile on a later turn' }];
+  let legal = null;
+  const { A } = scenario(deckOf([elite], 'Forest'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Forest'], hand: ['Test Elite'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.did) return null; A.did = true; legal = ctx.legal; return { type: 'cast', card: { name: 'Test Elite' } }; } }, { maxTurns: 1 });
+  check('warp with X = 0 is offered for {G} with one Forest', (legal || []).some(a => a.mode === 'warp' && a.cost === '{G}' && /X = 0/.test(a.label)), (legal || []).filter(a => /Elite/.test(a.label)).map(a => a.label + ' ' + a.cost));
+  check('…a card put down without a mode is cast the legal way (warp), not refused for its mana cost', !refusals(A).length && A.ops.some(op => op.type === 'cast' && op.card && op.card.name === 'Test Elite'), refusals(A));
+}
+
 // 3g. an illegal block is refused with the reason and asked again.
 {
   const blocksAsks = [];

@@ -369,6 +369,17 @@ setInterval(() => {}, 1000);
     check('…a colour chosen as it entered (Utopia Sprawl) shows on the card as "Chosen: green"', on() === 'Chosen: green=1,p1p1=1', on());
     await A.emit({ type: 'status', seat: 0, card: { key: '0:6', name: 'Mountain' }, status: [], text: 'x', weight: 1 });
   }
+  // a commander with counters goes to the command zone: it stays a card on the table, without its counters
+  {
+    const cmdId = A.ids.get('0:100'), wasTapped = !!(room.objects[cmdId] || {}).tapped;
+    const on = () => Object.values(room.objects).filter(o => o.kind === 'counter' && o.on === cmdId).map(o => (o.label || o.type) + '=' + o.value).sort().join(',');
+    await A.emit({ type: 'counters', seat: 0, card: { key: '0:100', name: 'Commander 0' }, counters: { '+1/+1': 3 }, text: 'x', weight: 1 });
+    await A.emit({ type: 'status', seat: 0, card: { key: '0:100', name: 'Commander 0' }, status: ['goaded'], text: 'x', weight: 1 });
+    const had = on();
+    await A.emit({ type: 'move', seat: 0, card: { key: '0:100', name: 'Commander 0' }, cards: [{ key: '0:100', name: 'Commander 0' }], from: 'battlefield', to: 'command', fromSeat: 0, toSeat: 0, text: 'Commander 0 returns to the command zone', weight: 2 });
+    check('a commander gone to the command zone leaves its counters and statuses behind', had === 'Goaded=1,p1p1=3' && on() === '' && A.ids.get('0:100') === cmdId && !!room.objects[cmdId], { had, now: on() });
+    await A.emit({ type: 'move', seat: 0, card: { key: '0:100', name: 'Commander 0' }, cards: [{ key: '0:100', name: 'Commander 0' }], from: 'command', to: 'battlefield', fromSeat: 0, toSeat: 0, tapped: wasTapped, text: 'x', weight: 2 });   // (back as it was: later cases untap it)
+  }
   // face down: morph cast from an AI's hand, turned face up; a foretold card; a curse by its player; designations
   {
     n = room.intents.length;
@@ -781,6 +792,77 @@ setInterval(() => {}, 1000);
 
   A.stop();
   for (const b of [...bots.values(), person, ctl]) b.close();
+
+  console.log('adapter: token stacks');
+  {
+    const Q = await pod(), A = Q.A, room = Q.room;
+    const gob = (s, i, extra) => Object.assign({ key: s + ':' + (500 + i), name: 'Goblin', typeLine: 'Token Creature — Goblin', pt: '1/1', colors: ['R'], text: '', from: 'Krenko' }, extra || {});
+    const mk = (s, from, n, extra) => A.emit({ type: 'token', seat: s, cards: [...Array(n)].map((_, i) => gob(s, from + i, extra)), text: `create ${n} Goblin`, weight: 2 });
+    const goblins = s => Object.values(room.objects).filter(o => o.kind === 'card' && o.isToken && o.face.name === 'Goblin' && o.owner === Q.tabOf(s));
+    const ctr = (id, label) => { const c = Object.values(room.objects).find(o => o.kind === 'counter' && o.on === id && o.label === label); return c ? c.value : 0; };
+    await mk(0, 0, 3);
+    check('three tokens: three cards of their own', goblins(0).length === 3 && !A.stackOf.size, goblins(0).length);
+    await mk(0, 3, 3);
+    const st = A.stackOf.get('0:500');
+    check('six of one token on one side: one card, the count on it, marked summoning sick (their own cards gone)', goblins(0).length === 1 && st && goblins(0)[0].id === st && ctr(st, 'Tokens') === 6 && ctr(st, 'Summoning sick') === 1 && !A.ids.has('0:500'), goblins(0).map(o => o.id));
+    await mk(0, 6, 2);
+    check('…two more made: the same card counts eight', goblins(0).length === 1 && ctr(st, 'Tokens') === 8 && A.stackOf.get('0:507') === st);
+    await A.emit({ type: 'tap', seat: 0, keys: ['0:500', '0:501'], names: ['Goblin', 'Goblin'], tapped: true, text: 'tap two', weight: 1 });
+    const tapped = goblins(0).find(o => o.tapped);
+    check('two of them tapped: a second card, tapped, counting two; the first counts six', goblins(0).length === 2 && tapped && ctr(tapped.id, 'Tokens') === 2 && ctr(st, 'Tokens') === 6 && A.stackOf.get('0:500') === tapped.id);
+    check('…the stack card stands for its tokens (in pointers and prompts)', A.idOf({ key: '0:503', name: 'Goblin' }, 0) === st && A.option({ key: '0:501', name: 'Goblin', seat: 0, zone: 'battlefield' }).id === tapped.id);
+    await A.emit({ type: 'turn', seat: 0, round: 3, text: "Bot 0's turn", weight: 3 });
+    const ready = goblins(0).find(o => !o.tapped);
+    check("its controller's turn: no longer summoning sick (the label gone)", goblins(0).length === 2 && ready && ctr(ready.id, 'Summoning sick') === 0 && ctr(ready.id, 'Tokens') === 6, goblins(0).map(o => o.id));
+    await A.emit({ type: 'counters', seat: 0, card: { key: '0:503', name: 'Goblin' }, counters: { '+1/+1': 1 }, text: 'x', weight: 1 });
+    const own = A.ids.get('0:503');
+    check('a token given a counter: a card of its own again, with the counter; the stack counts one fewer', own && room.objects[own] && !A.stackOf.has('0:503') && Object.values(room.objects).some(o => o.kind === 'counter' && o.on === own && o.type === 'p1p1' && o.value === 1) && ctr(ready.id, 'Tokens') === 5);
+    await A.emit({ type: 'move', seat: 0, card: { key: '0:504', name: 'Goblin' }, cards: [{ key: '0:504', name: 'Goblin' }, { key: '0:505', name: 'Goblin' }], from: 'battlefield', to: 'graveyard', fromSeat: 0, toSeat: 0, text: 'two die', weight: 2 });
+    check('…two of the stack die: it counts three; the token with its own card is untouched', ctr(ready.id, 'Tokens') === 3 && room.objects[own] && goblins(0).length === 3);
+    // the attack: a stack is one choice, with how many
+    const B = Q.person;
+    let ret = null;
+    const atk = [0, 1, 2, 3, 4, 5].map(i => ({ key: '1:' + (500 + i), name: 'Goblin', seat: 1, zone: 'battlefield', power: 1, toughness: 1 }));
+    await A.emit({ type: 'token', seat: 1, cards: atk.map(a => gob(1, +a.key.split(':')[1] - 500, { text: 'Haste' })), text: 'create 6 Goblin', weight: 2 });
+    const mine = A.stackOf.get('1:500');
+    check('hasty tokens: one card, never summoning sick', goblins(1).length === 1 && ctr(mine, 'Summoning sick') === 0 && ctr(mine, 'Tokens') === 6);
+    let p = A.ask({ kind: 'attackers', attackers: atk.concat([{ key: '1:200', name: 'Grizzly Bears', seat: 1, zone: 'battlefield', ext: Q.bears.id }]), defenders: [{ key: 'player:0', kind: 'player', seat: 0, name: 'Bot 0', life: 40 }, { key: 'player:2', kind: 'player', seat: 2, name: 'Bot 2', life: 40 }], suggested: [{ card: '1:502', target: 'player:0' }], text: 'Declare attackers', default: { attacks: [] } }).then(r => { ret = r; });
+    let w = await nextWait(Q.engine, 'attackers');
+    const opt = w && w.attackers.find(o => o.id === mine);
+    check('attackers: the stack is one choice with its count (its tokens not listed one by one)', w.attackers.length === 2 && opt && opt.key === 'stack:' + mine && opt.count === 6 && JSON.stringify(w.hint) === JSON.stringify(['stack:' + mine]), w && w.attackers);
+    act(B, { kind: 'reply', id: w.id, answer: { attacks: [{ card: 'stack:' + mine, target: 'player:0', count: 4 }, { card: 'stack:' + mine, target: 'player:2', count: 5 }, { card: '1:200', target: 'player:2' }] } });
+    await until(() => ret, 2000); await p;
+    check('…"4 at Bot 0, the rest at Bot 2": that many of its tokens, each once', ret && JSON.stringify(ret.attacks) === JSON.stringify([...['1:500', '1:501', '1:502', '1:503'].map(card => ({ card, target: 'player:0' })), ...['1:504', '1:505'].map(card => ({ card, target: 'player:2' })), { card: '1:200', target: 'player:2' }]), ret);
+    await A.emit({ type: 'attack', seat: 1, attackers: atk.map(a => ({ card: { key: a.key, name: 'Goblin' }, defender: 0, target: { kind: 'player', seat: 0, key: 'player:0', name: 'Bot 0' } })), text: 'attack', weight: 3 });
+    await until(() => room.shows.some(s => s.combat && s.combat.attackers.some(a => a.id === mine)), 2000); const shown = room.shows.filter(s => s.combat).pop();
+    check('…the combat shown: the stack attacks as its one card', shown && shown.combat.attackers.length === 1 && shown.combat.attackers[0].id === mine, shown);
+    // blocks: Bot 0's stack of three attacks; the person blocks with two of their stack
+    ret = null;
+    // (Bot 0's tapped stack: 0:500, 0:501; untapped: 0:502, 0:506, 0:507)
+    const att3 = ['0:502', '0:506', '0:507'].map(k => ({ key: k, name: 'Goblin', seat: 0, zone: 'battlefield', from: 0, target: { kind: 'player', seat: 1 }, menace: false }));
+    p = A.ask({ kind: 'blocks', source: 0, attackers: att3, blockers: atk.slice(0, 3).map(a => Object.assign({}, a)), legal: Object.fromEntries(att3.map(a => [a.key, ['1:500', '1:501', '1:502']])), why: {}, menace: [], suggested: [], text: 'Declare blockers', default: { blocks: [] } }).then(r => { ret = r; });
+    w = await nextWait(Q.engine, 'blocks');
+    const ga = 'stack:' + ready.id, gb = 'stack:' + mine;
+    check('blocks: a stack of attackers and a stack of blockers, one choice each, the legal matrix between them', w.attackers.length === 1 && w.attackers[0].key === ga && w.attackers[0].count === 3 && w.blockers.length === 1 && w.blockers[0].key === gb && w.blockers[0].count === 3 && JSON.stringify(w.legal) === JSON.stringify({ [ga]: [gb] }) && w.aims[ga] === 'player:1', w);
+    act(B, { kind: 'reply', id: w.id, answer: { blocks: [{ attacker: ga, blocker: gb, count: 2 }] } });
+    await until(() => ret, 2000); await p;
+    check('…"two of mine block that stack": one blocker each on two of its tokens', ret && JSON.stringify(ret.blocks) === JSON.stringify([{ attacker: '0:502', blockers: ['1:500'] }, { attacker: '0:506', blockers: ['1:501'] }]), ret);
+    // menace: blockers on a stack go two to a token
+    ret = null;
+    p = A.ask({ kind: 'blocks', source: 0, attackers: att3.map(a => Object.assign({}, a, { menace: true })), blockers: atk.slice(0, 5), legal: Object.fromEntries(att3.map(a => [a.key, atk.slice(0, 5).map(x => x.key)])), why: {}, menace: att3.map(a => a.key), suggested: [], text: 'Declare blockers', default: { blocks: [] } }).then(r => { ret = r; });
+    w = await nextWait(Q.engine, 'blocks');
+    check('…menace on a stack: said once, for the stack', JSON.stringify(w.menace) === JSON.stringify([ga]), w.menace);
+    act(B, { kind: 'reply', id: w.id, answer: { blocks: [{ attacker: ga, blocker: gb, count: 5 }] } });
+    await until(() => ret, 2000); await p;
+    check('…five blockers on a stack with menace: two and three, never one alone', ret && JSON.stringify(ret.blocks) === JSON.stringify([{ attacker: '0:502', blockers: ['1:500', '1:501'] }, { attacker: '0:506', blockers: ['1:502', '1:503', '1:504'] }]), ret);
+    // fewer than three left: each a card of its own again
+    await A.emit({ type: 'move', seat: 0, card: { key: '0:502', name: 'Goblin' }, cards: ['0:502', '0:506'].map(key => ({ key, name: 'Goblin' })), from: 'battlefield', to: 'graveyard', fromSeat: 0, toSeat: 0, text: 'two die', weight: 2 });
+    check('…fewer than three plain ones untapped left: the stacks stay while there are three or more in all', !!A.stackOf.get('0:507') && A.stackOf.get('0:500'), [...A.stackOf]);
+    await A.emit({ type: 'move', seat: 0, card: { key: '0:500', name: 'Goblin' }, cards: ['0:500', '0:507'].map(key => ({ key, name: 'Goblin' })), from: 'battlefield', to: 'exile', fromSeat: 0, toSeat: 0, text: 'two exiled', weight: 2 });
+    const left = goblins(0);
+    check('…two plain ones left: cards of their own again (tapped as it was), no stack', ![...A.stackOf.keys()].some(k => k.startsWith('0:')) && left.length === 2 && A.ids.get('0:501') && room.objects[A.ids.get('0:501')].tapped && A.ids.get('0:503') === own, left.map(o => [o.id, o.tapped]));
+    Q.A.stop();
+  }
 
   console.log('table client: reconnect and the end of a playtest');
   {
