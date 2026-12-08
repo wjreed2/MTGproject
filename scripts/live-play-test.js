@@ -2937,6 +2937,73 @@ for (const promise of [true, false]) {
   check('Evendo: the person stations twice in one turn (Hill Giant picked, then Craw Wurm, the only one left): 9 charge counters, both tapped', !!ev && ((ev.counters || {}).charge || 0) === 9 && tapped[0] === 'Hill Giant' && tappedNow.length === 2, { c: ev && ev.counters, tapped, tappedNow });
 }
 
+// (JY cards, the owner's Jyoti deck: where the person chooses — Rite of Replication's target and kicker and the legend rule,
+// Copycrook's optional copy, Meneldor's "up to one", a storm copy's new target, Joint Exploration's "you may"; AI side and
+// every sentence in scripts/sim-playtest-jy-test.js)
+for (const c of require('./fixtures/playtest-cards-jy.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // Rite of Replication, kicked, at the person's own legendary creature: every creature on the table is offered; five tokens;
+  // then ONE legend-rule question among the six.
+  let TT = null; const asks = [];
+  scenario(deckOf(['Rite of Replication', 'Isamaru, Hound of Konda', 'Hill Giant'], 'Island'), deckOf(['Craw Wurm'], 'Island'),
+    { 0: { battlefield: ['Island', 'Island', 'Island', 'Island', 'Island', 'Island', 'Island', 'Island', 'Island', 'Isamaru, Hound of Konda', 'Hill Giant'], hand: ['Rite of Replication'] }, 1: { battlefield: ['Craw Wurm'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; A.act = ctx.legal.find(x => x.card && x.card.name === 'Rite of Replication'); return { type: 'cast', card: { name: 'Rite of Replication' }, kick: true }; },
+      ask(p) { asks.push(p); if (p.kind === 'choose' && p.purpose === 'copy') { const o = p.options.find(x => x.name === 'Isamaru, Hound of Konda'); return o ? { choose: [o.key] } : null; } if (p.what === 'legend') { return { choose: [p.options[p.options.length - 1].key] }; } return null; } }, { maxTurns: 1 });
+  const qt = asks.find(p => p.kind === 'choose' && p.purpose === 'copy'), ql = asks.filter(p => p.what === 'legend');
+  const dogs = TT.games[0].bf.filter(o => o.def.name === 'Isamaru, Hound of Konda');
+  check('Rite of Replication: the person is asked which creature to copy — their own legendary one, their Hill Giant and the opponent\'s Craw Wurm are all offered, and one must be chosen', !!qt && ['Craw Wurm', 'Hill Giant', 'Isamaru, Hound of Konda'].every(n => qt.options.some(o => o.name === n)) && qt.min === 1, qt && { o: qt.options.map(o => o.name), min: qt.min });
+  check('…kicked (nine mana): five tokens, then the legend rule asks once, among all six', ql.length === 1 && ql[0].options.length === 6 && /you control 6 Isamaru, Hound of Konda\. Keep which one\? \(the others go to the graveyard\)/.test(ql[0].text) && TT.games[0].bf.filter(o => o.def.isLand && o.tapped).length === 9, ql.map(p => p.text));
+  check('…the one they picked (a token) is the one that stays; the card is in the graveyard', dogs.length === 1 && dogs[0].isToken === true && at(TT, 0, 'Isamaru, Hound of Konda') === 'battlefield' && TT.games[0].you.graveyard.some(o => o.def.name === 'Isamaru, Hound of Konda'), { n: dogs.length, tok: dogs[0] && dogs[0].isToken });
+}
+for (const copy of [true, false]) {
+  // Copycrook: "You may … enter as a copy of any creature on the battlefield" — asked, any creature offered, none allowed.
+  let TT = null; const asks = [];
+  scenario(deckOf(['Copycrook', 'Hill Giant'], 'Island'), deckOf(['Craw Wurm'], 'Island'),
+    { 0: { battlefield: ['Island', 'Island', 'Island', 'Island', 'Hill Giant'], hand: ['Copycrook'] }, 1: { battlefield: ['Craw Wurm'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Copycrook' } }; },
+      ask(p) { asks.push(p); if (p.kind === 'choose' && p.purpose === 'copy') { const o = p.options.find(x => x.name === 'Craw Wurm'); return { choose: copy && o ? [o.key] : [] }; } return null; } }, { maxTurns: 1 });
+  const q = asks.find(p => p.kind === 'choose' && p.purpose === 'copy');
+  const cc = TT.games[0].bf.find(o => o.def.name === 'Craw Wurm');
+  if (copy) check('Copycrook: the person is asked what to copy (may be nothing: min 0), an opponent\'s creature is offered; picking Craw Wurm, it enters as a 6/4 Craw Wurm with the connive ability', !!q && q.min === 0 && q.options.some(o => o.name === 'Craw Wurm') && q.options.some(o => o.name === 'Hill Giant') && !!cc && TT.games[0].chars(cc).power === 6 && cc.def.triggers.some(x => /attacks, it connives/i.test(x.a.text || '')), q && { min: q.min, o: q.options.map(o => o.name), cc: !!cc });
+  else check('Copycrook: choosing nothing, it enters as itself (a 0/0) and is put into the graveyard', !!q && !cc && at(TT, 0, 'Copycrook') === 'graveyard', { cc: !!cc, at: at(TT, 0, 'Copycrook') });
+}
+for (const pick of [true, false]) {
+  // Meneldor: combat damage to a player → "up to one target creature you own": asked, their own creatures only, none allowed.
+  let TT = null; const asks = []; let h0 = 0;
+  scenario(deckOf(['Meneldor, Swift Savior', 'Elvish Visionary'], 'Island'), deckOf(['Craw Wurm'], 'Island'),
+    { 0: { battlefield: ['Meneldor, Swift Savior', 'Elvish Visionary'] }, 1: { battlefield: ['Craw Wurm'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.c) { A.c = 1; h0 = TT.games[0].you.hand.length; return { type: 'attack', attacks: [{ card: { name: 'Meneldor, Swift Savior' }, target: 'player:1' }] }; } return null; },
+      ask(p) { asks.push(p); if (p.kind === 'choose' && p.what === 'targets' && /Meneldor/.test(p.text || '')) { const o = p.options.find(x => x.name === 'Elvish Visionary'); return { choose: pick && o ? [o.key] : [] }; } return null; } }, { maxTurns: 1 });
+  const q = asks.find(p => p.kind === 'choose' && p.what === 'targets' && /Meneldor/.test(p.text || ''));
+  const ev = TT.games[0].bf.find(o => o.def.name === 'Elvish Visionary');
+  if (pick) check('Meneldor deals combat damage to a player: the person is asked for up to one creature they own (min 0; the opponent\'s Craw Wurm is not offered); Elvish Visionary is blinked and draws a card', !!q && q.min === 0 && q.max === 1 && !q.options.some(o => o.name === 'Craw Wurm') && q.options.some(o => o.name === 'Meneldor, Swift Savior') && TT.games[1].you.life === 37 && !!ev && ev.bfEntries >= 1 && ev.sick === true && TT.games[0].you.hand.length === h0 + 1, q && { min: q.min, o: q.options.map(o => o.name), hand: TT.games[0].you.hand.length - h0, sick: ev && ev.sick });
+  else check('Meneldor: choosing no target, nothing is exiled', !!q && !!ev && ev.sick === false && TT.games[0].you.hand.length === h0, { q: !!q, sick: ev && ev.sick });
+}
+{
+  // Amphibian Downpour after another spell: storm copies it once, and the person picks the copy's own target.
+  let TT = null; const asks = []; let n = 0;
+  scenario(deckOf(['Amphibian Downpour', 'Opt'], 'Island'), deckOf(['Craw Wurm', 'Serra Angel'], 'Island'),
+    { 0: { battlefield: ['Island', 'Island', 'Island', 'Island', 'Island'], hand: ['Amphibian Downpour', 'Opt'] }, 1: { battlefield: ['Craw Wurm', 'Serra Angel'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1') return null; if (!A.c) { A.c = 1; return { type: 'cast', card: { name: 'Opt' } }; } if (A.c === 1) { A.c = 2; return { type: 'cast', card: { name: 'Amphibian Downpour' } }; } return null; },
+      ask(p) { asks.push(p); if (p.what === 'aura_host') { const want = n++ === 0 ? 'Serra Angel' : 'Craw Wurm'; const o = p.options.find(x => x.name === want); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const qs = asks.filter(p => p.what === 'aura_host');
+  const op = TT.games[1], frogs = op.bf.filter(o => !o.def.isLand && require('../engine2/sim/filter').subsOf(op, o).join() === 'frog' && op.chars(o).power === 1 && op.chars(o).keywords.size === 0).map(o => o.def.name).sort();
+  const auras = TT.games[0].bf.filter(o => o.def.name === 'Amphibian Downpour');
+  check('Amphibian Downpour as the second spell of the turn: the person picks its target, then (storm) a target for the one copy — both asked, both opponents\' creatures offered each time', qs.length === 2 && qs.every(q => ['Craw Wurm', 'Serra Angel'].every(nm => q.options.some(o => o.name === nm))), qs.map(q => q.options.map(o => o.name)));
+  check('…both creatures are 1/1 Frogs with no abilities; one Aura is the card, the other a token', frogs.join() === 'Craw Wurm,Serra Angel' && auras.length === 2 && auras.filter(o => o.isToken).length === 1, { frogs, n: auras.length });
+}
+for (const yes of [true, false]) {
+  // Joint Exploration, kicked: "you may put a land card from your hand onto the battlefield" is asked.
+  let TT = null; const asks = [];
+  scenario(deckOf(['Joint Exploration', 'Forest'], 'Island'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Island', 'Island', 'Forest'], hand: ['Joint Exploration', 'Island'] }, 1: {}, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Joint Exploration' }, kick: true }; },
+      ask(p) { asks.push(p); if (p.kind === 'yesno' && p.what === 'may') return { yes }; return null; } }, { maxTurns: 1 });
+  const q = asks.find(p => p.kind === 'yesno' && p.what === 'may' && /land card/.test(p.text || ''));
+  const landsNow = TT.games[0].bf.filter(o => o.def.isLand).length;
+  check(`Joint Exploration, kicked: the person is asked whether to put a land card onto the battlefield (${yes ? 'yes: a fourth land, and the land drop is still unused' : 'no: it stays in hand'})`, !!q && landsNow === (yes ? 4 : 3) && TT.games[0].you.landsPlayed === 0, { q: !!q, landsNow, played: TT.games[0].you.landsPlayed, asks: asks.map(p => (p.what || p.kind) + ':' + (p.text || '')) });
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

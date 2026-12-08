@@ -398,6 +398,8 @@ function castOptions(def, entry) {
   require('./k7d').parse(def);                // K7d: station …
   require('./k7e').parse(def);                // K7e: level up …
   require('./gift').parse(def);               // gift (702.174)
+  require('./copies').parse(def);             // "enter as a copy of …, except it has "…"" (Copycrook)
+  require('./blank').parse(def);              // "Enchanted creature loses all abilities and is a blue Frog creature with base power and toughness 1/1"
   spliceCipherCasualty(def, entry);
   plotOptions(def);
   monstrosityOptions(def);

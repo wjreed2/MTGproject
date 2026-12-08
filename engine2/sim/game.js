@@ -21,6 +21,8 @@ const K7C = require('./k7c');
 const K7D = require('./k7d');
 const K7E = require('./k7e');
 const GIFT = require('./gift');
+const COPIES = require('./copies');
+const BLANK = require('./blank');
 const ST = require('./state-triggers');
 const effects = require('./effects');
 const COV = require('./coverage');
@@ -204,6 +206,9 @@ class Game {
       const a = rec.a;
       if (!this.active(src, rec)) continue;
       if (src.zone !== 'battlefield' && !isEminence(rec) && !(src.zone === 'graveyard' && isGyStatic(rec))) continue;
+      // "Enchanted creature loses all abilities and is a blue Frog creature …" (blank.js): what the enchanted permanent is
+      // while this is attached is its def (Game#_chars credits the sentence when it reads that permanent).
+      if (rec.blank && src.def.blankAura) { if (COV.COV.on) COV.staticListed(src, rec, this); continue; }
       const n0 = out.length;
       try {
       const sibCond = (a.effects || []).map(x => x.condition).find(Boolean);
@@ -273,7 +278,7 @@ class Game {
       if (!F.matches(sg, ce.filter, obj, ce.src, null, { basePT: true })) continue;
       if (e.condition && F.condition(sg, e.condition, { src: ce.src, obj }) !== true) continue;
       if (COV.COV.on) COV.staticHit(ce.src, ce.rec, sg);
-      if (e.op === 'grant_keyword') { if (e.keyword) ch.keywords.add(String(e.keyword).toLowerCase()); continue; }
+      if (e.op === 'grant_keyword') { if (e.keyword && !(obj.blank && (ce.src.ts || 0) < obj.blank.ts)) ch.keywords.add(String(e.keyword).toLowerCase()); continue; }
       if (e.op !== 'pump') continue;
       const pump = e.pump || pumpFromText(e.text || '');
       if (!pump) continue;
@@ -304,6 +309,10 @@ class Game {
     if (ch) return ch;
     const d = obj.def;
     ch = { power: d.basePower || 0, toughness: d.baseToughness || 0, keywords: new Set(d.keywords.keys()) };
+    // An Aura made it a 1/1 with no abilities (blank.js): `d` is that plain creature; of what others give it, only what
+    // came after the Aura counts (613.7: a later timestamp) — `blk.ts`.
+    const blk = obj.blank && obj.zone === 'battlefield' ? obj.blank : null;
+    if (blk && COV.COV.on) { const br = BLANK.recOf(obj); if (br) COV.staticHit(blk.aura, br, blk.aura.home || this); }
     // "Loses all abilities" (and, with it, "is a 3/3"): an Aura an opponent put on it.
     if (obj.earthbent && !d.isCreature) { ch.power = 0; ch.toughness = 0; ch.keywords.add('haste'); }
     if (d.levelUp) { const lp = K7E.levelPT(obj); if (lp) { ch.power = lp.p; ch.toughness = lp.t; } }   // a leveler's striation P/T box (711.2, layer 7b)
@@ -319,7 +328,7 @@ class Game {
     if (obj.zone !== 'battlefield') return ch;
     // A token whose size is "the number of Spirits you control".
     if (d.starPT) { const k = F.quantity(this, { kind: 'variable', formula: d.starPT }, { src: obj }, null); if (k != null && Number.isFinite(k)) ch.power = ch.toughness = k; }
-    if (obj.counters) for (const k in obj.counters) if (obj.counters[k] > 0 && KEYWORD_COUNTERS.has(k)) ch.keywords.add(k);   // flying counter, trample counter…
+    if (obj.counters) for (const k in obj.counters) if (obj.counters[k] > 0 && KEYWORD_COUNTERS.has(k) && !(blk && blk.ctrs.has(k))) ch.keywords.add(k);   // flying counter, trample counter…
     // P/T counters (122.1a): +1/+1, -1/-1, and the older +2/+2, +1/+0, -0/-1… each kind adds its own numbers.
     let plusP = 0, plusT = 0;
     if (obj.counters) for (const k in obj.counters) { const m = obj.counters[k] > 0 && /^([+-]\d+)\/([+-]\d+)$/.exec(k); if (m) { plusP += obj.counters[k] * +m[1]; plusT += obj.counters[k] * +m[2]; } }
@@ -331,7 +340,7 @@ class Game {
       if (e.condition) { ctx.src = src; if (this._staticCond(c, e.condition, ctx) !== true) continue; }
       ctx.src = src;
       if (COV.COV.on) COV.staticHit(src, ce.rec, this);
-      if (e.op === 'grant_keyword') { if (e.keyword) ch.keywords.add(String(e.keyword).toLowerCase()); continue; }
+      if (e.op === 'grant_keyword') { if (e.keyword && !(blk && (src.ts || 0) < blk.ts)) ch.keywords.add(String(e.keyword).toLowerCase()); continue; }
       if (e.op === 'set_pt') {
         if (src !== obj || !e.n) continue;
         const v = F.quantity(this, e.n, ctx, null);
@@ -348,7 +357,7 @@ class Game {
       ch.power += pump.p * k; ch.toughness += pump.t * k;
     }
     ch.power += plusP; ch.toughness += plusT;
-    if (obj.mods) for (const m of obj.mods) { ch.power += m.p || 0; ch.toughness += m.t || 0; if (m.kw) ch.keywords.add(m.kw); }
+    if (obj.mods) for (const m of obj.mods) { ch.power += m.p || 0; ch.toughness += m.t || 0; if (m.kw && !(blk && (m.ts || 0) < blk.ts)) ch.keywords.add(m.kw); }
     if (obj.mods) for (const m of obj.mods) if (m.loseKw) for (const k of m.loseKw) ch.keywords.delete(k);      // Shadowspear: lost after every gain
     for (const ce of this.continuous()) if (ce.e.op === 'lose_gain' && ch.keywords.has(ce.e.lose) && F.matches(this, ce.filter, obj, ce.src, null, { basePT: true })) { ch.keywords.delete(ce.e.lose); ch.keywords.add(ce.e.gain); }
     // Archetype of Aggression (an opponent's): "Creatures your opponents control lose trample and can't have or gain trample."
@@ -577,6 +586,7 @@ class Game {
     const out = [];
     for (const k of this.rules().grantActivated) {
       if (k.attached ? k.src.attachedTo !== obj : !F.matches(this, k.filter, obj, k.src)) continue;
+      if (obj.blank && (k.src.ts || 0) < obj.blank.ts) continue;             // given before it lost all abilities (blank.js)
       out.push({ a: { cost: k.cost, effects: k.effects, text: k.text }, idx: k.idx, granted: true });
     }
     // abilities it gained itself ("I — This Saga gains '{2}, {T}: Create …'", Urza's Saga)
@@ -718,6 +728,12 @@ class Game {
     const quake = from === 'battlefield' && obj.earthbent && !obj.isToken && (to === 'graveyard' || to === 'exile');
     if (from === 'battlefield') { obj.lastAnimSub0 = obj.animated && obj.animated.sub; obj.earthbent = false; obj.animated = null; obj.setT = null; obj.wasNonCreature = !!obj.notCreature; obj.notCreature = false; }
     if (from === 'exile' && to !== 'exile') obj.airbent = false;
+    // An Aura had made it a plain 1/1 (blank.js): it leaves as that (what saw it leave saw no abilities) and is its own card
+    // again everywhere else; Auras on other players' battlefields let go of it too (it is a new object if it returns).
+    let blankLeft = null;
+    if (from === 'battlefield' && obj.blank) { blankLeft = obj.def; BLANK.lift(this, obj); }
+    if (from === 'battlefield' && this.table) for (const h of this.table.games) if (h !== this) for (const o of h.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; o.lastHostKey = h.turnKey; o.lastHostEntry = obj.bfEntries || 0; h.dirty(); }
+    if (obj.blanks && from === 'battlefield') { const h = obj.blanks; if (h.blank && h.blank.aura === obj) BLANK.lift(this, h); obj.blanks = null; }
     this._remove(obj);
     // A spell leaving the stack other than by resolving into a permanent is its card again: front face up, not
     // bestowed or prototyped (a disturb spell countered, a bestow Aura whose target is gone resolves as a creature: see _resolveSpell).
@@ -728,6 +744,7 @@ class Game {
       for (const o of this.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; o.lastHostKey = this.turnKey; o.lastHostEntry = obj.bfEntries || 0; }
       if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; } obj.cloneUntil = null;       // a double-faced card is its front face everywhere else
       if (obj.def.formBase) obj.def = obj.def.formBase;                                               // bestowed / prototyped: the card's own characteristics elsewhere (718.4)
+      obj.cloneOf = null;
       obj.level = 0; obj.wasCast = false; obj.castFromHand = false; obj.crewedKey = null; obj.unlocked = false;
       if (wasCreature && to === 'graveyard') { this.diedThisTurn++; this.turnLog('died').push({ def: obj.def, obj, token: !!obj.isToken, sub: obj.lastAnimSub0 || null }); }
       if (to === 'hand') this.toHandKey = this.turnKey;
@@ -745,7 +762,7 @@ class Game {
     this.dirty();
     if (obj.isToken && to !== 'battlefield') {
       obj.zone = 'gone';
-      if (from === 'battlefield') { if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); }
+      if (from === 'battlefield') { const real = obj.def; if (blankLeft) obj.def = blankLeft; if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); obj.def = real; }
       // A Wicked Role's "when this token is put into a graveyard from the battlefield" (111.10q): the token does reach the
       // graveyard before it ceases to exist (704.5d): its own trigger. (Other tokens' graveyard triggers are heard as "dies".)
       if (from === 'battlefield' && to === 'graveyard' && obj.def.role) for (const rec of obj.def.triggers) if (!obj.neutered) this.queue.push({ src: obj, rec, evt: { obj, controller: 'you', event: 'to_graveyard' } });
@@ -762,7 +779,7 @@ class Game {
     if (obj.def.isCreature && to === 'graveyard' && from !== 'battlefield') this.emit('creature_card_gy', { obj });
     if (obj.def.isCreature && from === 'graveyard' && to !== 'graveyard') this._emit('creature_leaves_gy', { obj });
     if (from === 'graveyard' && to !== 'graveyard' && !this._gyLeft && this._refresh().trig.length) { const q = this.queue.length; this._emit('leaves_gy', { obj }); if (this.queue.length > q) this._gyLeft = true; }
-    if (from === 'battlefield') { const real = obj.def; if (fdLeft) obj.def = fdLeft; if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); if (fdLeft) obj.def = real; }
+    if (from === 'battlefield') { const real = obj.def; if (fdLeft || blankLeft) obj.def = fdLeft || blankLeft; if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); if (fdLeft || blankLeft) obj.def = real; }
     // A permanent that returns is a new object: what was attached to it before no longer sees it (Kaya's Ghostform returned it once).
     if (to === 'battlefield' && opts.attachTo) obj.attachedTo = opts.attachTo;                  // an Aura or Equipment put onto the battlefield attached
     if (to === 'battlefield') { obj.bfEntries = (obj.bfEntries || 0) + 1; obj.hurtKey = obj.hurtBy = obj.dealtKey = obj.defending = null;   /* a new object (400.7): no damage history */ this._entered(obj, Object.assign({}, opts, { from })); }
@@ -775,6 +792,7 @@ class Game {
     return true;
   }
   _entered(obj, opts) {
+    obj.ts = BLANK.stamp(this);                                             // 613.7: its timestamp (read by blank.js: what it gives others, before or after)
     this.exercise(obj.def);
     // "As this enters, choose a color" (Flickering Ward, Caged Sun, Heraldic Banner): remembered on the permanent.
     if (obj.def._chooseColour === undefined) obj.def._chooseColour = /\bas [^.\n]*? enters(?: the battlefield)?, choose a colou?r\b/i.test(obj.def.text || '');
@@ -789,11 +807,19 @@ class Game {
       if (!k || k.kind !== 'clone') continue;
       const pool = k.whose === 'opp' ? this.foreignBf() : k.whose === 'any' ? this.bf.concat(this.foreignBf()) : this.bf;
       const fit = o => o !== obj && !o.def.isLand && !o.oppOwned && F.matches(o.home || this, Object.assign({}, k.filter, { controller: null, other: false }), o, obj) && (k.notLegendary || k.vehicleCrew || !o.def.isLegendary);
-      const cands = pool.filter(fit);
+      // The rules' choice ("any creature on the battlefield": a land creature, a legendary one, a token — no target, so
+      // hexproof does not matter): the person is offered them all; the AI keeps its own (it never copies a legendary
+      // creature it would then lose to the legend rule, but takes an opponent's when nothing else is there).
+      const any = o => o !== obj && !o.phasedOut && F.matches(o.home || this, Object.assign({}, k.filter, { controller: null, other: false }), o, obj);
+      let cands = pool.filter(fit);
+      if (this.isHuman) cands = pool.filter(any);
+      else if (!cands.length) cands = pool.filter(o => any(o) && !o.def.isLand && (this.isForeign(o) || !o.def.isLegendary));
       const [orig] = this.pilot.chooseCreatures(this, cands, 1, 'copy', { src: obj });
       if (!orig) break;
-      const base = copyFace(orig.frontDef && !orig.def.isBack ? orig.frontDef : orig.def);
-      obj.frontDef = obj.def;
+      // What it copies (707.2): the creature's copiable values — a creature that is itself a copy: what it copies, with
+      // its exceptions (707.3); one an Aura made a 1/1 with no abilities: its own card (that effect is not copied).
+      const base = COPIES.withGrants(copyFace(orig.blank && orig.blank.def0 ? orig.blank.def0 : orig.frontDef && !orig.def.isBack && !orig.cloneOf ? orig.frontDef : orig.def), obj.def);
+      obj.frontDef = obj.def; obj.cloneOf = base;
       if (k.vehicleCrew) {
         // A Vehicle artifact with the copied creature's P/T and abilities, crewed like any other.
         const key = '_asVehicle' + k.vehicleCrew;
@@ -812,6 +838,7 @@ class Game {
     if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
     if (opts.withCounters) { obj.counters = Object.assign(obj.counters || {}, opts.withCounters); }
     if (obj.def.entersWith) obj.counters = Object.assign(obj.counters || {}, obj.def.entersWith);        // vanishing N
+    if (opts.putCounters) for (const k in opts.putCounters) this.addCounter(obj, k, opts.putCounters[k]);   // "return it … with a +1/+1 counter on it": put on as it enters (its controller's counter rules apply)
     if (obj.def.modular) this.addCounter(obj, '+1/+1', obj.def.modular);     // modular N: enters with N +1/+1 counters (122.6: they are "put" on it)
     // Ravenous (702.156a): it enters with X +1/+1 counters (X as cast; 0 otherwise, 107.3m); "When this permanent enters, if X
     // is 5 or more, draw a card" — a trigger with that X kept on the object (an intervening "if": RAVENOUS_REC).
@@ -1065,6 +1092,7 @@ class Game {
     if (n > 0) { const r = this.rules(); n = n * r.counterMult + (kind === '+1/+1' ? r.counterAdd : 0); }      // Hardened Scales adds to +1/+1 counters only
     const c = obj.counters = obj.counters || {};
     c[kind] = Math.min(MAX_COUNTERS, Math.max(0, (c[kind] || 0) + n));
+    if (n > 0 && obj.blank) obj.blank.ctrs.delete(kind);                    // a keyword counter put on after it lost its abilities works (a later timestamp)
     this.dirty();
     if (n > 0) this.emit('counter_placed', { obj, kind, amount: n });
   }
@@ -1075,7 +1103,7 @@ class Game {
     for (const m of o.mods || []) if (m.kw === 'toxic') { if (m.toxicN == null) this.skip(o.def.name, 'toxic: the number of a granted instance is not read'); else n += m.toxicN; }
     return n;
   }
-  addMod(obj, mod) { (obj.mods = obj.mods || []).push(mod); this.dirty(); }
+  addMod(obj, mod) { if (mod && mod.ts == null) mod.ts = BLANK.stamp(this); (obj.mods = obj.mods || []).push(mod); this.dirty(); }
   /** Can this graveyard card be cast with flashback: its own, or granted this turn (Snapcaster Mage, effects grant_ability)? */
   hasFlashback(obj) { return obj.zone === 'graveyard' && (obj.def.alternative.some(a => a.name === 'flashback') || (!!obj.fbGrant && obj.fbGrant === (this.table ? this.table.turnId() : this.turnKey))); }
 
@@ -1240,18 +1268,27 @@ class Game {
       let seen = null;
       // "The 'legend rule' doesn't apply to permanents you control" (Mirror Box, Mirror Gallery's mine-only cousin).
       const noLegendRule = this.bf.some(o => !o.neutered && /the "legend rule" doesn'?t apply to permanents you control/i.test(o.def.text || ''));
-      if (ROLES.anyMade() && ROLES.sba(this)) changed = true;      // 704.5y: only the newest Role a player controls stays on a permanent
+      if (ROLES.anyMade() && ROLES.sba(this)) changed = true;
+      if (BLANK.sync(this)) changed = true;                         // "loses all abilities and is a 1/1 Frog" Auras and what they are on, kept in step      // 704.5y: only the newest Role a player controls stays on a permanent
       for (const o of this.bf.slice()) {
         if (o.zone !== 'battlefield') continue;
         const d = o.def;
         if (d.isLegendary && !noLegendRule) {
           if (!seen) seen = new Map();
           if (seen.has(d.name)) {
-            // the legend rule: the controller keeps one (a live pilot chooses; otherwise the one there first stays)
-            const first = seen.get(d.name), keep = this.pilot.chooseLegend ? this.pilot.chooseLegend(this, [first, o]) || first : first;
+            // the legend rule (704.5j): of all the legendary permanents with that name a player controls, that player keeps
+            // one and the rest go to their owners' graveyards at the same time (five token copies of your commander: one
+            // choice among the six, not five). A live pilot chooses; otherwise the one there first stays.
+            const first = seen.get(d.name);
+            if (first.zone !== 'battlefield') { seen.set(d.name, o); continue; }
+            const all = this.bf.filter(x => x.zone === 'battlefield' && x.def.isLegendary && x.def.name === d.name);
+            if (first === o || all.length < 2) { seen.set(d.name, o); continue; }   // the one already kept, met again: nothing to choose
+            const keep = (this.pilot.chooseLegend ? this.pilot.chooseLegend(this, all) : null) || first;
             changed = true;
-            if (keep !== o) { this.move(o, 'graveyard'); continue; }
-            seen.set(d.name, o); this.move(first, 'graveyard');
+            this.note(`    the legend rule: ${this.name} keeps one ${d.name}${all.length > 2 ? ' of ' + all.length : ''}`);
+            for (const x of all) if (x !== keep && x.zone === 'battlefield') this.move(x, 'graveyard');
+            seen.set(d.name, keep);
+            if (keep !== o) continue;
           } else seen.set(d.name, o);
         }
         if (o.enchantsPlayer && o.enchantsPlayer !== this && o.enchantsPlayer.eliminated) { this.move(o, 'graveyard'); changed = true; continue; }
@@ -2829,7 +2866,7 @@ class Game {
     }
     // Kicker (one optional extra cost): paid when the spare mana allows it. (Offspring and squad: K7c, with the K2 costs above.)
     let kickCost = null;
-    if (!kicks && mode !== 'free' && (d.additional.length || d.keywords.has('kicker'))) {
+    if (!kicks && mode !== 'free' && !this.noKick && (d.additional.length || d.keywords.has('kicker'))) {
       const kac = d.additional.find(ac => ac.kind === 'kicker' && /^kicker\s*\{/i.test(String(ac.text || '').trim()));
       const kt = kac ? kac.text : (d.keywords.has('kicker') ? 'Kicker ' + (d.keywords.get('kicker') || '') : null);
       const km = kt && /\{[^}]+\}(?:\{[^}]+\})*/.exec(kt);
@@ -3176,6 +3213,8 @@ class Game {
     if (info.mode === 'command' || (COMMAND_MODES.has(info.mode) && castFrom === 'command')) { this.you.commanderCasts++; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
     obj.kicked = info.kicks || 0; obj.squadPaid = d.opt && d.opt.squad ? info.squad || 0 : 0; obj.offspringPaid = !!(d.opt && d.opt.offspring && info.offspring); obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0;
     if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`); else
+    // effect coverage: "Kicker {G} (You may pay an additional {G} as you cast this spell.)" — that line is done here, when the kicker is paid
+    if (COV.COV.on && info.kicks > 0) for (const rec of d.statics) if (/^kicker\b/i.test(String(rec.a.text || '').trim())) for (const e of rec.a.effects || []) if (e.op === 'cost_increase') COV.paid(e, this);
     this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.buyback ? ' with buyback (' + d.opt.buyback.text + ')' : ''}${info.entwine ? ' entwined (' + d.opt.entwine.text + ': all modes)' : ''}${info.replicate ? ' paying its replicate cost ' + info.replicate + '×' : ''}${obj.offspringPaid ? ' paying its offspring cost' : ''}${obj.squadPaid ? ' paying its squad cost ' + obj.squadPaid + '×' : ''}${obj.splicedWith ? ' with ' + obj.splicedWith.map(o => o.def.name).join(' and ') + ' spliced onto it' : ''}${obj.casualtyPaid ? ' (casualty paid)' : ''}${info.mode === 'fuse' ? ' fused (both halves)' : info.mode === 'awaken' ? ' for its awaken cost' : info.mode === 'free' ? ' without paying its mana cost' : info.mode === 'overload' ? ' with overload' : info.mode === 'bestow' ? ' for its bestow cost (an Aura spell)' : info.mode === 'prototype' ? ' prototyped (' + d.basePower + '/' + d.baseToughness + ')' : info.mode === 'disturb' ? ' with disturb, from the graveyard (transformed)' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++;
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
@@ -3235,6 +3274,13 @@ class Game {
       if (info.replicate > 0) { const n = info.replicate; this.queueDelayed(obj, `Replicate — copy ${d.name} for each time its replicate cost was paid (${n})`, { run: () => effects.copyStackSpell(this, item, n, 'replicate') }); }
       // Casualty (702.153a): "When you cast this spell, if a casualty cost was paid for it, copy it. If the spell has any
       // targets, you may choose new targets for the copy." — a triggered ability above the spell; the copy is not cast.
+      // Storm on a permanent spell (702.40a; Amphibian Downpour): "When you cast this spell, copy it for each spell cast
+      // before it this turn" — every player's spells; a trigger above the spell; the copies are not cast, each may have a
+      // new target and becomes a token. (An instant or sorcery with storm is repeated as it resolves: _resolveSpell.)
+      if (d.isPermanent && d.keywords.has('storm')) {
+        const n = this.table.games.reduce((k, h) => k + (h.eliminated ? 0 : h.you.spellsThisTurn || 0), 0) - 1;
+        if (n > 0) this.queueDelayed(obj, `Storm — copy ${d.name} for each spell cast before it this turn (${n})`, { run: () => effects.copyStackSpell(this, item, n, 'storm') });
+      }
       if (obj.casualtyPaid) { const X = obj.casualtyX; this.queueDelayed(obj, `Casualty — copy ${d.name}`, { run: () => effects.copyStackSpell(this, item, 1, 'casualty', d.casualty.obx ? { tokenDef: td => casualtyXDef(td, X) } : null) }); }
       this.flush();
       return;
@@ -3269,10 +3315,79 @@ class Game {
     if (pick.player) return pick.player === this ? !this.eliminated : !pick.player.eliminated;
     const h = pick.host;
     if (!h) return true;                           // it had no target: as before (nothing to enchant)
-    if (h.zone === 'graveyard') return effects.legalTarget(this, h, ctx) && (h.home || this).you.graveyard.includes(h);
+    // A card in a graveyard is a legal thing to enchant only for an Aura that says so (Animate Dead); for any other, a
+    // target that has gone to a graveyard is gone (608.2b).
+    if (h.zone === 'graveyard') return /graveyard/i.test(String(obj.def.keywords.get('enchant') || '') + ' ' + String(obj.def.oracle || obj.def.text || '').split('\n').filter(l => /^enchant\b/i.test(l)).join(' ')) && effects.legalTarget(this, h, ctx) && (h.home || this).you.graveyard.includes(h);
     if (!effects.legalTarget(this, h, ctx)) return false;
     const d = obj.def, hh = h.home || this;
     return d.enchantLand ? !!h.def.isLand : !/creature/i.test(String(d.keywords.get('enchant') || '')) || hh.isCreature(h);
+  }
+  /**
+   * An Aura that has just entered from the stack (a spell, or the token a copy of an Aura spell became) is attached to what
+   * it was aimed at (`ctx.auraPick`, chosen as it went on the stack): a player, a card in a graveyard, a permanent.
+   */
+  _auraLand(obj, ctx) {
+    const d = obj.def;
+    if (d.isAura && enchantsPlayer(d)) {
+      // "Enchant player" (curses, Paradox Haze): the Aura is attached to a player, chosen as it resolves.
+      const who = ctx && ctx.auraPick ? ctx.auraPick.player : this.pilot.choosePlayerForAura ? this.pilot.choosePlayerForAura(this, obj) : this;
+      obj.enchantsPlayer = who || this;
+      if (this.table) this.table.curses = true;
+      this.note(`    ${d.name} enchants ${obj.enchantsPlayer === this ? 'its controller' : obj.enchantsPlayer.name || 'an opponent'}`);
+    } else if (d.isAura) {
+      const host = ctx && ctx.auraPick ? ctx.auraPick.host : this.pilot.chooseAuraHost(this, obj);
+      if (host && host.zone === 'graveyard') obj.enchantsCard = host;       // Animate Dead: the card it was cast at
+      else if (host && host.home && host.home !== this && /enchanted creature [^.]*\bis goaded\b/i.test(d.text || '')) {
+        host.home.goad(host, this); host.goad.aura = obj; obj.goads = host;
+        this.note(`    ${d.name} enchants ${host.home.name}'s ${host.def.name}: it is goaded`);
+      } else if (host && d.blankAura && host.zone === 'battlefield') {
+        // "Enchanted creature loses all abilities and is a blue Frog creature with base power and toughness 1/1": attached
+        // for real, to anyone's creature, which is that plain creature while this stays on it (blank.js).
+        obj.attachedTo = host; obj.ts = BLANK.stamp(this);
+        BLANK.apply(this, obj, host);
+        this.note(`    ${d.name} enchants ${host.home && host.home !== this ? host.home.name + "'s " : ''}${host.def.name}: it loses all abilities and is a ${d.blankAura.p}/${d.blankAura.t} ${d.blankAura.subs.join(' ')}`);
+      } else if (host && host.home && host.home !== this) {
+        // An Aura that shuts an opponent's creature down (Pacifism): it sits here, the creature can no longer attack or block.
+        const tx = d.text || '', pt = /\b(\d+)\/(\d+)\b/.exec(tx);
+        const still = /can'?t attack(?! you\b)|can'?t block|doesn'?t untap/i.test(tx), blank = /loses all (other )?(?:card types and )?abilities/i.test(tx);
+        const moon = /enchanted permanent is a colou?rless land with "\{t\}: add \{c\}" and loses all other card types and abilities/i.test(tx);   // Imprisoned in the Moon
+        // Neither "can't attack or block" nor "loses all abilities" (Cryoshatter: "gets -5/-0", "when enchanted creature
+        // becomes tapped or is dealt damage, destroy it"): attached for real; its static reaches across (attachedAway).
+        if (!still && !blank && !moon) { obj.attachedTo = host; host.home.dirty(); this.dirty(); this.note(`    ${d.name} enchants ${host.home.name}'s ${host.def.name}`); }
+        else {
+        obj.pacifies = host;
+        if (still) host.pacified = obj;
+        if (blank) host.neutered = { aura: obj, p: pt ? +pt[1] : null, t: pt ? +pt[2] : null, land: moon };
+        if (moon) { host.notCreature = true; host.pacified = obj; }
+        if (!still && !blank) host.pacified = obj;
+        host.home.dirty();
+        this.note(`    ${d.name} enchants ${host.home.name}'s ${host.def.name}: ${[still ? 'it can no longer attack or block' : '', blank ? 'it loses all abilities' + (pt ? ' and is ' + pt[0] : '') : ''].filter(Boolean).join('; ') || 'it can no longer attack or block'}`);
+        }
+      } else if (host) obj.attachedTo = host;
+    }
+  }
+  /**
+   * A copy of an Aura spell (storm, replicate…; 707.10): its controller may choose a new target for it (the original's
+   * otherwise); it resolves into an Aura token attached to that target (608.3f, 303.4a) — or, its target gone, into nothing.
+   */
+  auraCopyTarget(item, shadow, cctx, spread) {
+    const d = shadow.def, ic = item.ctx || {};
+    if (enchantsPlayer(d)) { cctx.auraPick = ic.auraPick || null; if (ic.tpPick) cctx.tpPick = new Map(ic.tpPick); return; }
+    const sp0 = this.spreadTargets; this.spreadTargets = spread;
+    let host;
+    try { host = this.pilot.chooseAuraHost(this, shadow) || (ic.auraPick && ic.auraPick.host) || null; } finally { this.spreadTargets = sp0; }
+    cctx.auraPick = { host };
+    if (host) { effects.pin(this, cctx, AURA_KEY, [host]); spread.add(host); }
+  }
+  auraCopyResolve(shadow, cctx) {
+    const d = shadow.def;
+    if (cctx.auraPick && !this._auraLegal(shadow, cctx.auraPick, cctx)) { this.note(`    the copy of ${d.name} fizzles (no legal target)`); return null; }
+    const host = cctx.auraPick && cctx.auraPick.host;
+    if (!enchantsPlayer(d) && !host) { this.note(`    the copy of ${d.name} has nothing to enchant`); return null; }
+    this.note(`    the copy of ${d.name} becomes a token`);
+    const tok = this.createToken(d, {});
+    if (tok) this._auraLand(tok, cctx);
+    return tok;
   }
   _resolveSpell(obj, info, ctx) {
     const d = obj.def;
@@ -3302,37 +3417,7 @@ class Game {
       if (info.mode === 'evoke') this.sacrifice(obj);
       else if (info.mode === 'dash') { obj.sick = false; this.endStep.push(this.delayed(() => { if (obj.zone === 'battlefield') { this.note(`${d.name} returns to hand (dash)`); this.move(obj, 'hand'); } }, obj, 'Dash — return it to its owner\'s hand at the beginning of the next end step')); }
       else if (info.mode === 'blitz') { obj.sick = false; this.endStep.push(this.delayed(() => { if (obj.zone === 'battlefield') { this.sacrifice(obj); this.draw(1); } }, obj, 'Blitz — sacrifice it at the beginning of the next end step')); }
-      if (d.isAura && enchantsPlayer(d)) {
-        // "Enchant player" (curses, Paradox Haze): the Aura is attached to a player, chosen as it resolves.
-        const who = ctx && ctx.auraPick ? ctx.auraPick.player : this.pilot.choosePlayerForAura ? this.pilot.choosePlayerForAura(this, obj) : this;
-        obj.enchantsPlayer = who || this;
-        if (this.table) this.table.curses = true;
-        this.note(`    ${d.name} enchants ${obj.enchantsPlayer === this ? 'its controller' : obj.enchantsPlayer.name || 'an opponent'}`);
-      } else if (d.isAura) {
-        const host = ctx && ctx.auraPick ? ctx.auraPick.host : this.pilot.chooseAuraHost(this, obj);
-        if (host && host.zone === 'graveyard') obj.enchantsCard = host;       // Animate Dead: the card it was cast at
-        else if (host && host.home && host.home !== this && /enchanted creature [^.]*\bis goaded\b/i.test(d.text || '')) {
-          host.home.goad(host, this); host.goad.aura = obj; obj.goads = host;
-          this.note(`    ${d.name} enchants ${host.home.name}'s ${host.def.name}: it is goaded`);
-        } else if (host && host.home && host.home !== this) {
-          // An Aura that shuts an opponent's creature down (Pacifism): it sits here, the creature can no longer attack or block.
-          const tx = d.text || '', pt = /\b(\d+)\/(\d+)\b/.exec(tx);
-          const still = /can'?t attack(?! you\b)|can'?t block|doesn'?t untap/i.test(tx), blank = /loses all (other )?(?:card types and )?abilities/i.test(tx);
-          const moon = /enchanted permanent is a colou?rless land with "\{t\}: add \{c\}" and loses all other card types and abilities/i.test(tx);   // Imprisoned in the Moon
-          // Neither "can't attack or block" nor "loses all abilities" (Cryoshatter: "gets -5/-0", "when enchanted creature
-          // becomes tapped or is dealt damage, destroy it"): attached for real; its static reaches across (attachedAway).
-          if (!still && !blank && !moon) { obj.attachedTo = host; host.home.dirty(); this.dirty(); this.note(`    ${d.name} enchants ${host.home.name}'s ${host.def.name}`); }
-          else {
-          obj.pacifies = host;
-          if (still) host.pacified = obj;
-          if (blank) host.neutered = { aura: obj, p: pt ? +pt[1] : null, t: pt ? +pt[2] : null, land: moon };
-          if (moon) { host.notCreature = true; host.pacified = obj; }
-          if (!still && !blank) host.pacified = obj;
-          host.home.dirty();
-          this.note(`    ${d.name} enchants ${host.home.name}'s ${host.def.name}: ${[still ? 'it can no longer attack or block' : '', blank ? 'it loses all abilities' + (pt ? ' and is ' + pt[0] : '') : ''].filter(Boolean).join('; ') || 'it can no longer attack or block'}`);
-          }
-        } else if (host) obj.attachedTo = host;
-      }
+      if (d.isAura) this._auraLand(obj, ctx);
     } else {
       // Storm: once more for each spell cast before it this turn.
       // Storm counts every player's spells this turn; a storm counterspell's copies aim at the same spell (Flusterstorm).

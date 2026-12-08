@@ -2313,8 +2313,10 @@ function makePilot(options) {
       }
       // A removal Aura (Pacifism, Darksteel Mutation…): the most dangerous creature an opponent controls.
       if (g.table && shutsDown(aura.def)) {
-        const cands = g.foreignBf().filter(o => g.isCreature(o) && !o.pacified && !o.neutered && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud'));
-        return cands.sort((a, b) => threat(g, b) - threat(g, a))[0] || null;
+        const cands = g.foreignBf().filter(o => g.isCreature(o) && !o.pacified && !o.neutered && !o.blank && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud'));
+        // (copies of the Aura spell — storm — go to creatures the others are not already aimed at, while there are any)
+        const fresh = g.spreadTargets ? cands.filter(o => !g.spreadTargets.has(o)) : cands;
+        return (fresh.length ? fresh : cands).sort((a, b) => threat(g, b) - threat(g, a))[0] || null;
       }
       // A land Aura (Utopia Sprawl, Wild Growth): on a land of ours it may enchant, one not already carrying one, untapped first.
       if (aura.def.enchantLand) {

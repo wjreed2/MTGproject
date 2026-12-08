@@ -757,6 +757,8 @@ function condition(g, cond, ctx) {
   // "If that creature is a Bird, Frog, Otter, or Rat" (Splash Portal): the creature the effect before it was about.
   // ("if it was kicked" is the spell's kicker, read below: Roost of Drakes)
   { const tm = !/^if (?:that creature|it) (?:is|was) kicked$/.test(t) && /^if (?:that creature|it) (?:is|was) (?:an? )?((?:[a-z-]+, )*[a-z-]+,? (?:or|and) (?:an? )?[a-z-]+|[a-z-]+)$/.exec(t);
+    // (after a blink — Splash Portal — it is the permanent that came back, as it is now; nothing came back: it is none of them)
+    if (tm && ctx && ctx.blinked) { const o = ctx.blinked.find(x => x.zone === 'battlefield'); if (!o) return false; const ws = tm[1].split(/,? (?:or|and) |, /).map(w => w.replace(/^an? /, '').trim()); return ws.some(w => hasSub(o.home || g, o, w) || o.def.types.has(w)); }
     if (tm && ctx) { const o = (ctx.last && ctx.last[0]) || (ctx.aimed && ctx.aimed[0]) || (ctx.evt && ctx.evt.obj) || null; if (o && o.def) { const ws = tm[1].split(/,? (?:or|and) |, /).map(w => w.replace(/^an? /, '').trim()); return ws.some(w => o.def.subLc.includes(w) || o.def.types.has(w)); } } }
   // "As long as it's equipped" (Merry, Esquire of Rohan): the source wears an Equipment.
   if (src && /^as long as (?:it'?s|this creature is|~ is) equipped$/.test(t)) return src.zone === 'battlefield' && (src.home || g).bf.some(o => o.attachedTo === src && o.def.isEquipment);
@@ -844,6 +846,8 @@ function condition(g, cond, ctx) {
     if (dm && ctx && (/—|–|-/.test(t) || (ctx.d20 != null && !dm[2]) || /\bd20\b/i.test(ctx.abilityText || (ctx.src && ctx.src.def.text) || ''))) { if (!dm[2]) dm[2] = dm[1]; if (ctx.d20 == null) { ctx.d20 = 1 + Math.floor(g.rng() * 20); g.note('    rolled ' + ctx.d20); if (g.emit) g.emit('die_roll', { amount: ctx.d20, controller: 'you' }); } return ctx.d20 >= +dm[1] && ctx.d20 <= +dm[2]; }
     // "If it's a Mount", "if that enchantment is an Aura", "if the token is an Aura", "if equipped creature is a Vampire".
     let sm = /^if (it'?s|it is|that (?:creature|card|enchantment|permanent|artifact|token|spell) is|the token is|equipped creature is|enchanted creature is) an? ([a-z]+)$/.exec(t);
+    // (after a blink — Essence Flux's "If it's a Spirit" — it is the permanent that came back, as it is now)
+    if (sm && ctx && ctx.blinked && /^it/.test(sm[1])) { const o = ctx.blinked.find(x => x.zone === 'battlefield'); return !!o && (hasSub(o.home || g, o, sm[2]) || o.def.types.has(sm[2])); }
     if (sm) {
       const who = /equipped|enchanted/.test(sm[1]) ? (src && src.attachedTo) : (/token/.test(sm[1]) ? last0 : about0 || last0 || src);
       if (who) return who.def.subLc.includes(sm[2]) || who.def.types.has(sm[2]);

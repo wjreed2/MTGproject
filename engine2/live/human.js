@@ -262,7 +262,7 @@ function makeHumanPilot(D) {
     },
     chooseCreatures(g, cands, n, purpose, ctx) {
       if (n <= 0 || !cands.length) return [];
-      const min = purpose === 'copy' ? 0 : Math.min(n, 1);
+      const min = purpose === 'copy' && !(ctx && ctx.copyTarget) ? 0 : Math.min(n, 1);     // "you may have it enter as a copy": none is allowed; "a copy of target creature" is a target
       if (min && cands.length === 1 && n >= 1) return cands.slice();
       return D.choose({ what: 'targets', purpose, text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a creature' : 'up to ' + n + ' creatures'}${purpose ? ' ' + purposeWord(purpose) : ''}`, cands, min, max: n, dflt: ai.chooseCreatures(g, cands, n, purpose, ctx), source: ctx && ctx.src });
     },
@@ -518,7 +518,7 @@ function makeHumanPilot(D) {
     chooseTargetPlayer(g, ctx, e) { return D.chooseTargetPlayer(g, ctx, e); },
     // ── the legend rule, and the order of their own triggers (table.js / game.js hooks: live pilots only) ──
     chooseLegend(g, both) {
-      const pick = D.choose({ what: 'legend', text: `The legend rule: you control two ${both[0].def.name}. Keep which one? (the other goes to the graveyard)`, cands: both, min: 1, max: 1, dflt: [both[0]] });
+      const pick = D.choose({ what: 'legend', text: `The legend rule: you control ${both.length === 2 ? 'two' : both.length} ${both[0].def.name}. Keep which one? (the ${both.length === 2 ? 'other goes' : 'others go'} to the graveyard)`, cands: both, min: 1, max: 1, dflt: [both[0]] });
       return pick[0] || both[0];
     },
     orderTriggers(g, queue) { D.orderTriggers(g, queue); },

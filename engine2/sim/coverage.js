@@ -103,6 +103,14 @@ function leave(fr, ctx) {
   mark(fr.key, res);
 }
 
+/** Game#cast: an additional cost of the card under test (its kicker line's effect `e`) was paid as it was cast. */
+function paid(e, g) {
+  const meta = INDEX.get(e);
+  if (!COV.on || g !== COV.seat || !meta || meta.card !== COV.card) return;
+  mark(meta.path, 'ran');
+}
+/** runList made a copy of effect `orig` to run in its place (an "instead" clause given the replaced effect's target): the copy is that effect. */
+function alias(copy, orig) { const meta = INDEX.get(orig); if (meta && !INDEX.has(copy)) INDEX.set(copy, meta); }
 /** Wrap every op once: when coverage is on, credit the frame that called it. */
 function wrapOps(OPS) {
   for (const k of Object.keys(OPS)) {
@@ -241,4 +249,4 @@ function records(def, sum) {
   return out;
 }
 
-module.exports = { records, NEVER_EMITTED, KEYWORDS_UNIMPLEMENTED, summarize, COV, index, enter, leave, wrapOps, staticHit, staticListed, begin, end, reset, INDEX };
+module.exports = { paid, alias, records, NEVER_EMITTED, KEYWORDS_UNIMPLEMENTED, summarize, COV, index, enter, leave, wrapOps, staticHit, staticListed, begin, end, reset, INDEX };
