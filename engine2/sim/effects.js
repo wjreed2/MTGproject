@@ -186,7 +186,9 @@ function announce(g, list, ctx) {
           // A clause with no target of its own is only looked at here; what it can't read is recorded when it resolves.
           const quiet = !isTargeted(e) && !playerTargeted(e, ctx), was = g.quietSkips;
           if (quiet) g.quietSkips = true;
-          try { if (e.op === 'set_pt') setPT(g, e, ctx); else OPS[e.op](g, e, ctx); } finally { g.quietSkips = was; }
+          // …and it sees the clause after it, as it will on resolution ("becomes an X/X …" reads the set_pt beside it).
+          const nx0 = ctx.next, sk0 = ctx.skipNext; ctx.next = es[es.indexOf(e) + 1] || null;
+          try { if (e.op === 'set_pt') setPT(g, e, ctx); else OPS[e.op](g, e, ctx); } finally { g.quietSkips = was; ctx.next = nx0; ctx.skipNext = sk0; }
           if (depth && !ctx.picked.has(e) && !(ctx.tpPick && ctx.tpPick.has(e)) && !(ctx.anyPick && ctx.anyPick.has(e))) ctx.announced.delete(e);        // nothing to pick yet (it refers to an earlier result): decided on resolution
         }
         // "Target player …" / "target opponent …": the player, whatever the op.
@@ -307,7 +309,7 @@ function ownTargets(g, e, ctx, opts) {
 // "Double the power and toughness of each creature you control until end of turn" (Unnatural Growth, Zopandrel): each
 // gets +X/+Y where X/Y are its power and toughness now (rule 701.10e: doubling is a +X/+X effect).
 const DOUBLE_PT = /\bdouble (?:the )?power and toughness of (each creature you control|target creature|it|that creature)\b/i;
-const PUMP_OF = new WeakMap(), MERGED_OF = new WeakMap();      // a set_pt effect read as a pump: one stable copy, so its announced target is found again
+const PUMP_OF = new WeakMap();      // a set_pt effect read as a pump: one stable copy, so its announced target is found again
 function doublePT(g, e, ctx) {
   const m = DOUBLE_PT.exec(e.text || '');
   const each = /each creature you control/i.test(m[1]);
@@ -2224,8 +2226,8 @@ const OPS = {
     if (types.includes('creature') && landish) {
       // "… becomes an X/X Elemental creature …": the set_pt beside it carries the size; this effect carries what it lands on.
       const sp = ctx.next && ctx.next.op === 'set_pt' ? ctx.next : null;
-      const merged = MERGED_OF.get(e) || Object.assign({}, e, sp ? { pump: sp.pump, n: sp.n, duration: sp.duration || e.duration } : {}, { target: e.target || (sp && sp.target), text: e.text && /\d+\/\d+|x\/x/i.test(e.text) ? e.text + ' ' + (ctx.abilityText || '') : (ctx.abilityText || e.text || '') });
-      MERGED_OF.set(e, merged); if (ctx.announcing) ctx.announced.add(merged);
+      const merged = Object.assign({}, e, sp ? { pump: sp.pump, n: sp.n, duration: sp.duration || e.duration } : {}, { target: e.target || (sp && sp.target), text: e.text && /\d+\/\d+|x\/x/i.test(e.text) ? e.text + ' ' + (ctx.abilityText || '') : (ctx.abilityText || e.text || '') });
+      merged.pickKey = e;          // its target is this effect's (announced under e)
       const r = animateLand(g, merged, ctx);
       if (r !== null) { if (sp) ctx.skipNext = true; return !!r; }
     }
@@ -2582,7 +2584,10 @@ function animateLand(g, e, ctx) {
   const m = /becomes? (?:an? )?(\d+|x)\/(\d+|x)\b/i.exec(text);
   let p = e.pump && e.pump.p != null ? +e.pump.p : m ? (/x/i.test(m[1]) ? NaN : +m[1]) : NaN;
   let t = e.pump && e.pump.t != null ? +e.pump.t : m ? (/x/i.test(m[2]) ? NaN : +m[2]) : NaN;
-  if (!(p >= 0) || !(t >= 0)) { const n = e.n != null ? F.quantity(g, e.n, ctx) : NaN; if (!(n >= 0)) return null; if (!(p >= 0)) p = n; if (!(t >= 0)) t = n; }
+  // "…an X/X …, where X is the number of enchantments you control" (Destiny Spinner): X is that count, not the ability's
+  // own X (it has none: ctx.x is 0).
+  const nq = e.n && e.n.kind === 'x' && e.n.formula && !(ctx.x > 0) ? Object.assign({}, e.n, { kind: 'variable' }) : e.n;
+  if (!(p >= 0) || !(t >= 0)) { const n = nq != null ? F.quantity(g, nq, ctx) : NaN; if (!(n >= 0)) return null; if (!(p >= 0)) p = n; if (!(t >= 0)) t = n; }
   const kw = KW_WORDS.filter(k => new RegExp('\\bwith\\b[^.]*\\b' + k + '\\b', 'i').test(text));
   const until = /until end of turn/i.test(text) || e.duration === 'eot' ? (g.table ? g.table.turnId() : g.turnKey) : null;
   let lands;
@@ -2593,7 +2598,7 @@ function animateLand(g, e, ctx) {
     const pool = g.bf.filter(o => o.def.isLand && !o.def.isCreature && !g.isCreature(o));
     pool.sort((a, b) => (b.tapped ? 1 : 0) - (a.tapped ? 1 : 0) || basic(b) - basic(a));
     // "Target land you control becomes …": chosen as it goes on the stack (the AI: a tapped basic first).
-    lands = /\b(each|all) lands?\b/i.test(text) ? pool : aimed ? chosen(g, e, ctx, () => pool.slice(0, 1)) : pool.slice(0, 1);
+    lands = /\b(each|all) lands?\b/i.test(text) ? pool : aimed ? chosen(g, e.pickKey || e, ctx, () => pool.slice(0, 1)) : pool.slice(0, 1);
   }
   if (ctx.announcing || !lands.length) return false;
   for (const o of lands) o.animated = { p, t, kw, until };

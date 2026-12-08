@@ -738,6 +738,18 @@ console.log('Targets chosen as a spell or ability goes on the stack (rule 601.2c
     check("Volo: the Journal is the ability's target on the stack; gone in response, nothing is drawn", x === jr && me.you.hand.length === h0, { x: x && x.def.name, drew: me.you.hand.length - h0 });
   }
   {
+    // "Target land you control becomes an X/X Elemental creature …" (Destiny Spinner): the land is chosen as the ability is
+    // activated, and becomes a creature of the size the clause beside it gives.
+    const { t, g, put } = pod([['Destiny Spinner', 'Forest x5'], []]);
+    const me = g[0]; lands(me, put, 'Forest', 5); const ds = put(me, 'Destiny Spinner');
+    const rec = ds.def.activated[0];
+    t.running = true; me.activate(ds, rec, me.activatable(ds, rec));
+    const it = t.stack.find(x => x.src === ds);
+    const [x] = objs(it);
+    finish(t, me);
+    check('Destiny Spinner: the land is chosen on activation and becomes a 1/1 creature (one enchantment)', !!x && x.def.isLand && me.isCreature(x) && me.chars(x).power === 1, { x: x && x.def.name, cr: x && me.isCreature(x), p: x && me.chars(x).power });
+  }
+  {
     // A token copy of target creature you control (Cackling Counterpart): the creature gone, no token.
     const { t, g, put } = pod([['Cackling Counterpart', 'Hill Giant', 'Island x3'], []]);
     const me = g[0]; lands(me, put, 'Island', 3); const hg = put(me, 'Hill Giant');
