@@ -74,6 +74,22 @@ const selfGyExile = d => {
 };
 const selfGyExileRec = (d, rec) => selfGyExile(d) && /would be put into a graveyard from anywhere, exile it instead\.?$/i.test(String(rec.a.text || '').trim()) && !GY_EXILE.test(rec.a.text || '');
 
+/**
+ * An activation cost "Remove N <kind> counters from this permanent" (cost.remove_counter: "charge counter", "+1/+1",
+ * "two +1/+1 counters", "a counter from this creature"): { kind, n } on `obj` now, or null. "a counter" (no kind) is
+ * any kind it has: the one it has most of.
+ */
+function counterCostOf(obj, spec) {
+  const m = /^(?:(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) )?(\+1\/\+1|-1\/-1|[a-z]+)(?: counters?)?(?: from (?:it|this [a-z]+|~|[a-z' ,-]+))?\.?$/i.exec(String(spec).trim());
+  if (!m) return null;
+  const n = m[1] ? (F.WORD_NUM[m[1].toLowerCase()] || +m[1] || 1) : 1;
+  let kind = m[2].toLowerCase();
+  const cs = obj.counters || {};
+  if (kind === 'counter' || kind === 'counters') { kind = Object.keys(cs).filter(k => cs[k] >= n).sort((a, b) => cs[b] - cs[a])[0]; if (!kind) return null; }
+  return (cs[kind] || 0) >= n ? { kind, n } : null;
+}
+const counterCostOk = (obj, spec) => !!counterCostOf(obj, spec);
+
 class Game {
   constructor(deck, opts) {
     this.opts = Object.assign({ maxTurns: 20, interaction: 'hold', trace: false, opponents: 'typical' }, opts);
@@ -3512,7 +3528,7 @@ class Game {
     }
     if ((obj.used['n' + rec.idx + ':' + this.turnKey] || 0) >= 40) return null;
     if (c.tap && !this.canTapForCost(obj)) return null;
-    if (c.remove_counter && !((obj.counters || {})[c.remove_counter] > 0)) return null;
+    if (c.remove_counter && !counterCostOk(obj, c.remove_counter)) return null;
     if (c.discard && !(extra && extra.discardN) && this.you.hand.length < c.discard) return null;
     if (c.life && this.you.life <= c.life) return null;
     let sac = null;
@@ -3597,7 +3613,7 @@ class Game {
       if (hand.length) { const o = hand[Math.floor(this.rng() * hand.length)]; this.note(`    ${obj.def.name}: discards ${o.def.name} at random`); this.discard(o); costDiscarded = o; }
     } else if (ex0 && ex0.discardN) for (const o of this.pilot.chooseDiscard(this, ex0.discardN, null, ex0.discardOnly ? { only: ex0.discardOnly } : undefined)) this.discard(o);
     else if (c.discard) for (const o of this.pilot.chooseDiscard(this, c.discard)) this.discard(o);
-    if (c.remove_counter) this.addCounter(obj, c.remove_counter, -1);
+    if (c.remove_counter) { const rc = counterCostOf(obj, c.remove_counter); if (rc) { obj.counters[rc.kind] -= rc.n; this.dirty(); } }
     if (ex0 && ex0.returnLand) {
       // The person (or the AI) picks the land as the cost is paid: any land they control, tapped or not, including one tapped for
       // this very cost. It goes to its OWNER's hand (a stolen land goes home); what it was is remembered for the ability.
@@ -4587,6 +4603,11 @@ function striveCost(d) {
 // K7: cards without a plot cost whose "it becomes plotted" is modelled (effects.js plotted()).
 const PLOT_READ = new Set([]);
 const K2_WRONG = {
+  // C1 (card-pass tables built from the card's text): parts that now run in the card pass but do the wrong thing (kernel scenarios)
+  'Two-Handed Axe // Sweeping Cleave': '"Whenever equipped creature attacks, double its power until end of turn": the equipped creature\'s power is not doubled',
+  'The Council of Four': '"Whenever a player casts their second spell during their turn": it triggers on the first spell too',
+  'Super State': '"Enchanted creature has base power and toughness 9/9": not applied; "it deals that much damage to each other opponent": the damaged opponent is dealt it again',
+  'Stormshriek Feral // Flush Out': '"(Then shuffle this card into its owner\'s library.)": Flush Out is exiled as an adventure instead',
   // K7b (harmonize cards): sentences other than harmonize that the kernel does not play right
   'Winternight Stories': '"Then discard two cards unless you discard a creature card": the choice is made as the spell is cast (a mode), before the three cards are drawn; it is the player\'s choice on resolution, after drawing',
   'Viewpoint Synchronization': '"Search your library for up to three basic land cards … Put two of them onto the battlefield tapped and the other into your hand": six lands are found (three to hand, then two to the battlefield, then one more to hand)',
