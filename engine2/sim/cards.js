@@ -20,6 +20,7 @@ const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'livin
   'buyback', 'replicate', 'entwine', 'fuse', 'awaken', 'splice', 'cipher', 'casualty',
   'split second', 'battle cry', 'mentor', 'training', 'bloodthirst', 'afflict', 'enlist', 'umbra armor', 'totem armor', 'read ahead',
   'plot', 'monstrosity', 'riot', 'ravenous', 'bargain', 'harmonize', 'freerunning', 'impending',   // K7b: Game#castable
+  'fabricate', 'mobilize', 'offspring', 'squad',   // K7c: k7c.js
   'flanking', 'bushido', 'rampage', 'exploit',   // EV2 (below); exploit: Game#_entered + EXPLOIT_REC
   'ward']);   // W1: ward.js (a trigger per instance from Game#becameTargets)   // EV2: Game#dispatchBlocks   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
 // Keywords that need nothing of their own here (KM1 audit): the evasion / protection keywords are read where they apply
@@ -62,8 +63,8 @@ const KEYWORDS_UNREAD = new Map([
 // text starts with the keyword, "Fabricate 2 (When this creature enters, …)"). A card whose data only names the keyword
 // is recorded "keyword: <name>" by Game#audit.
 const KEYWORDS_SPELLED = new Map([
-  ['fabricate', 'triggered'], ['backup', 'triggered'], ['job select', 'triggered'], ['squad', 'triggered'], ['offspring', 'triggered'],
-  ['mobilize', 'triggered'], ['partner with', 'triggered'], ['outlast', 'activated'], ['craft', 'activated'], ['bloodrush', 'activated'],
+  ['backup', 'triggered'], ['job select', 'triggered'],
+  ['partner with', 'triggered'], ['outlast', 'activated'], ['craft', 'activated'], ['bloodrush', 'activated'],
   ['reinforce', 'activated'], ['station', 'activated'],
 ]);
 /** Does the card data spell keyword `k` out as an ability of its own (KEYWORDS_SPELLED)? */
@@ -368,7 +369,7 @@ function altKeywordOptions(def) {
 function castOptions(def, entry) {
   def.opt = {};
   altKeywordOptions(def);
-  for (const kw of ['buyback', 'replicate', 'entwine']) {
+  for (const kw of ['buyback', 'replicate', 'entwine', 'offspring', 'squad']) {
     if (!def.keywords.has(kw) && !(def.additional || []).some(x => new RegExp('^' + kw + '\\b', 'i').test(String(x.text || '').trim()))) continue;
     const t = kwCostText(def, kw);
     def.opt[kw] = t ? parseOptCost(t) : null;
@@ -391,6 +392,7 @@ function castOptions(def, entry) {
       return !(/^bargain\b/i.test(t) && !(r.a.effects || []).length);
     });
   }
+  require('./k7c').parse(def);                // K7c: fabricate, mobilize, offspring, squad …
   spliceCipherCasualty(def, entry);
   plotOptions(def);
   monstrosityOptions(def);

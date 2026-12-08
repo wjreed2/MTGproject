@@ -907,7 +907,8 @@ console.log('Embereth Veteran: {1}, Sacrifice this creature: a Young Hero Role t
   const r = act(me, t, ev, rec);
   const role = me.bf.find(o => o.isToken && /Young Hero/.test(o.def.name));
   check('cost: {1} paid and the Veteran sacrificed (a real sacrifice, before the ability resolves)', !!r.info && ev.zone === 'graveyard' && r.seen && r.seen.zone === 'graveyard');
-  check('FLAGGED: the Role token is not attached to the target (Role Auras are not modelled), so the deck check reports the card', !!role && role.attachedTo !== hg && skipsOf(me, 'Embereth Veteran').some(x => /Role/.test(x)), { to: role && role.attachedTo && role.attachedTo.def.name, sk: skipsOf(me, 'Embereth Veteran') });
+  // W1 (roles.js): the Role is attached to the target and grants its trigger; the card is no longer flagged.
+  check('the Young Hero Role is attached to the Hill Giant (the only other creature); not flagged', !!role && role.attachedTo === hg && !skipsOf(me, 'Embereth Veteran').some(x => /Role/.test(x)), { to: role && role.attachedTo && role.attachedTo.def.name, sk: skipsOf(me, 'Embereth Veteran') });
 }
 
 console.log('Kyscu Drake: flying; {G}: +0/+1 until end of turn (once each turn); Sacrifice this creature and a creature named Spitting Drake: search your library for Viashivan Dragon onto the battlefield, then shuffle');

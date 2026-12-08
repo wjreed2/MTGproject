@@ -99,7 +99,7 @@ function isPhantom(e) {
 // picked on the spot.
 // The ops whose targets are chosen as the spell or ability goes on the stack (announce): each returns before doing anything
 // when ctx.announcing, having put its picks in ctx.picked (chosen()).
-const ANNOUNCE_OPS = new Set(['awaken', 'destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell',
+const ANNOUNCE_OPS = new Set(['create_token', 'awaken', 'destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell',
   'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor']);
 // …and the ops announced only when the effect names a target of its own (isTargeted): their other forms act on resolution.
 const ANNOUNCE_TARGETED = new Set(['return_from_gy', 'reanimate', 'untap', 'restriction', 'attach', 'set_pt', 'change_type', 'prevent_damage', 'copy_permanent', 'clone', 'choose', 'copy_spell']);
@@ -4450,7 +4450,20 @@ for (const op of ['reanimate', 'return_from_gy', 'gain_control']) {
 // "You may draw a card. If you do, discard a card." (Smuggler's Copter): the data hangs the discard under the draw as its
 // sub; it happens only when the card was drawn (the AI's / person's "may" is OPS.draw's declineDraw).
 { const d0 = OPS.draw; OPS.draw = function (g, e, ctx) { const r = d0.call(this, g, e, ctx); if (!ctx.announcing && r && (e.sub || []).length && /^if you do\b/i.test(String(e.sub[0].text || '').trim())) run(g, e.sub, ctx); return r; }; }
+// Role tokens (roles.js, CR 111.10j): "create a Monster Role token attached to target creature you control" — the creature is
+// chosen as the spell or ability goes on the stack (the token's own target, or the "attach" clause the card data split off,
+// which then does nothing of its own). Other tokens are made on resolution only.
+{ const ROLES = require('./roles'), RH = { cardName, chosen, isTargeted, legalTarget };
+  const c0 = OPS.create_token, a0 = OPS.attach;
+  OPS.create_token = function (g, e, ctx) {
+    const kind = ROLES.kindOf(e);
+    if (kind) return ROLES.create(g, e, ctx, kind, RH);
+    if (ctx.announcing) return false;
+    return c0.call(this, g, e, ctx);
+  };
+  OPS.attach = function (g, e, ctx) { if (ctx.roleAttach && ctx.roleAttach.has(e)) return !!ctx.roleMade; return a0.call(this, g, e, ctx); };
+}
 // Effect coverage (off unless the card pass turns it on): every op, last of all, so it sees the wrappers above.
 COV.wrapOps(OPS);
 
-module.exports = { copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };
+module.exports = { later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };

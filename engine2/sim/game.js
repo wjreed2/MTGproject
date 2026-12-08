@@ -16,6 +16,8 @@ const F = require('./filter');
 const DE = require('./damage-events');
 const BE = require('./block-events');
 const WARD = require('./ward');
+const ROLES = require('./roles');
+const K7C = require('./k7c');
 const ST = require('./state-triggers');
 const effects = require('./effects');
 const COV = require('./coverage');
@@ -305,6 +307,8 @@ class Game {
     if (obj.animated && (!d.isCreature || obj.animated.awaken) && this.landAnimated(obj)) { ch.power = obj.animated.p; ch.toughness = obj.animated.t; for (const k of obj.animated.kw) ch.keywords.add(k); }   // a land that became a creature      // an earthbent land: a 0/0 with haste, plus its counters
     if (obj.neutered) { ch.keywords = new Set(); if (obj.neutered.p != null) { ch.power = obj.neutered.p; ch.toughness = obj.neutered.t; } }
     if (obj.suspected) ch.keywords.add('menace');                   // suspected: menace (and can't block — Table#canBlock)
+    // A Cursed Role on it (any player's): base power and toughness 1/1 (111.10l; layer 7b — before the pumps and counters).
+    if (obj.zone === 'battlefield' && ROLES.anyMade() && ROLES.rolesOn(this, obj).some(x => x.def.roleBase && !x.neutered)) { ch.power = 1; ch.toughness = 1; }
     c.chars.set(obj.id, ch);                                   // set early: guards recursion from count-based statics
     if (obj.zone !== 'battlefield') return ch;
     // A token whose size is "the number of Spirits you control".
@@ -436,6 +440,8 @@ class Game {
     else if (!(d.exploreUnread || []).length && actionEventCard(d) && !ACTION_VERIFIED.has(d.frontName || d.name) && !ACTION_VERIFIED.has(name))
       this.skip(name, 'explore / exploit / library search trigger: not yet verified by a kernel scenario');
     for (const r of WARD.audit(d)) this.skip(name, r);                     // ward (ward.js): every sentence naming ward is read, or recorded
+    for (const r of K7C.audit(d)) this.skip(name, r);                      // K7c keywords (k7c.js): unread wordings, cards not yet verified
+    for (const r of ROLES.audit(d)) this.skip(name, r);                    // Role tokens (roles.js): the sentences that make one are read, or recorded
     if (!d.isPermanent) return;
     // A triggered ability whose event the kernel never emits never triggers in play ("whenever this creature blocks",
     // "is dealt damage", "becomes untapped", state triggers…): logged, so the card does not pass while it does nothing.
@@ -730,6 +736,9 @@ class Game {
     if (obj.isToken && to !== 'battlefield') {
       obj.zone = 'gone';
       if (from === 'battlefield') { if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); }
+      // A Wicked Role's "when this token is put into a graveyard from the battlefield" (111.10q): the token does reach the
+      // graveyard before it ceases to exist (704.5d): its own trigger. (Other tokens' graveyard triggers are heard as "dies".)
+      if (from === 'battlefield' && to === 'graveyard' && obj.def.role) for (const rec of obj.def.triggers) if (!obj.neutered) this.queue.push({ src: obj, rec, evt: { obj, controller: 'you', event: 'to_graveyard' } });
       return false;
     }
     obj.zone = to;
@@ -812,6 +821,8 @@ class Game {
     // too (Colonel Autumn, Henry Wu); EXPLOIT_REC resolves it.
     if (this.isCreature(obj) && this.hasKw(obj, 'exploit') && !(this.table && this.table.locked(this, 'no_etb_trig')))
       for (let i = this.kwInstances(obj, 'exploit'); i > 0; i--) this.queue.push({ src: obj, rec: EXPLOIT_REC, evt: { obj, controller: 'you', event: 'etb', entries: obj.bfEntries || 0 } });
+    // Fabricate, offspring, squad (K7c, k7c.js): their "when this enters" triggers; the paid costs belong to this object only.
+    if (!(this.table && this.table.locked(this, 'no_etb_trig'))) K7C.entered(this, obj); else { obj.offspringPaid = false; obj.squadPaid = 0; }
     // Bloodthirst N (702.54a): "If an opponent was dealt damage this turn, this permanent enters with N +1/+1 counters on it."
     // Bloodthirst X (702.54c): "… enters with X +1/+1 counters on it, where X is the damage dealt to your opponents this turn."
     if (obj.def.bloodthirst && this.oppDamagedThisTurn()) {
@@ -1205,6 +1216,7 @@ class Game {
       let seen = null;
       // "The 'legend rule' doesn't apply to permanents you control" (Mirror Box, Mirror Gallery's mine-only cousin).
       const noLegendRule = this.bf.some(o => !o.neutered && /the "legend rule" doesn'?t apply to permanents you control/i.test(o.def.text || ''));
+      if (ROLES.anyMade() && ROLES.sba(this)) changed = true;      // 704.5y: only the newest Role a player controls stays on a permanent
       for (const o of this.bf.slice()) {
         if (o.zone !== 'battlefield') continue;
         const d = o.def;
@@ -1492,6 +1504,13 @@ class Game {
         if (evt.copy && !COPY_TRIG.test((k.rec && k.rec.a && k.rec.a.text) || '')) continue;
         const on = k.attached ? (k.src.attachedTo === evt.obj || (event === 'dies' && k.src.lastHost === evt.obj && k.src.lastHostKey === this.turnKey && k.src.lastHostEntry === (evt.obj.bfEntries || 0))) : F.matches(this, k.filter, evt.obj, k.src);
         if (on) this.queue.push({ src: evt.obj, rec: k.rec, evt });
+      }
+      // What a Role (any player's) attached to it says in quotation marks: Sorcerer's and Young Hero's "Whenever this
+      // creature attacks" (roles.js). Young Hero's "if its toughness is 3 or less" is checked now and as it resolves.
+      if (ROLES.anyMade()) for (const x of ROLES.rolesOn(this, evt.obj)) {
+        const rec = x.def.roleGrant;
+        if (!rec || x.neutered || rec.a.trigger.event !== event || (rec.check && !rec.check(this, { src: evt.obj }))) continue;
+        this.queue.push({ src: evt.obj, rec, evt });
       }
     }
   }
@@ -2659,7 +2678,6 @@ class Game {
       else if (ac.kind === 'tap_untapped') { if (this.tapCostPicks(ac, obj).length < n) return null; }
       else if (/^spree\b/i.test(ac.text || '')) continue;                                          // the mode costs are added below
       else if (/^buyback\b/i.test(ac.text || '')) continue;                                        // optional: paid below when the mana allows
-      else if (/^squad\b/i.test(ac.text || '')) continue;                                          // optional: paid below
       else if (striveCost(d)) continue;                                                          // strive: paid below, per extra target
       else if (revealCost(ac)) {                                                                  // "reveal a Dinosaur card from your hand [or pay {1}]"
         const rc = revealCost(ac);
@@ -2671,7 +2689,7 @@ class Game {
     // Buyback (702.27), entwine (702.42), replicate (702.56): optional costs paid as it is cast (K2). The pilot decides
     // (pilot.wantsOptional); the person's seat is asked in the live driver (castIntent), from this info.
     const spareNow = () => this.available(obj) - cost.generic - cost.pips.length;
-    let buyback = null, entwine = null, replicate = 0, replicateCost = null;
+    let buyback = null, entwine = null, replicate = 0, replicateCost = null, offspring = null, squad = 0, squadCost = null;
     if (mode !== 'free' && d.opt) {
       const want = (kind, spec, max) => (this.pilot.wantsOptional ? this.pilot.wantsOptional(this, obj, kind, spec, max) : 0);
       const bb = d.opt.buyback;
@@ -2685,6 +2703,18 @@ class Game {
         while (max > 0 && !this.optPartsOk(rp, obj, max)) max--;
         replicate = Math.max(0, Math.min(max, want('replicate', rp, max) | 0));
         if (replicate) { for (let i = 0; i < replicate; i++) addCost(cost, rp.mana); replicateCost = rp.mana; }
+      }
+      // Offspring (702.175a, K7c): once; squad (702.157a): any number of times. Additional costs: also when cast without
+      // paying its mana cost (601.2f), but this block is skipped for 'free' — the AI pays them from spare mana only.
+      const os = d.opt.offspring;
+      if (os && spareNow() >= optMv(os) && this.optPartsOk(os, obj) && want('offspring', os, 1)) { addCost(cost, os.mana); offspring = os.mana; }
+      const sq = d.opt.squad;
+      if (sq) {
+        const per = optMv(sq);
+        let max = per > 0 ? Math.floor(Math.max(0, spareNow()) / per) : 4;
+        while (max > 0 && !this.optPartsOk(sq, obj, max)) max--;
+        squad = Math.max(0, Math.min(max, want('squad', sq, max) | 0));
+        if (squad) { for (let i = 0; i < squad; i++) addCost(cost, sq.mana); squadCost = sq.mana; }
       }
     }
     // Bargain (702.166): an optional additional cost, also when cast without paying its mana cost; "costs {N} less if it's
@@ -2755,23 +2785,10 @@ class Game {
         cost.generic += kicks * kc.generic; for (let i = 0; i < kicks; i++) cost.pips.push(...kc.pips);
       }
     }
-    // Squad {N}: pay it any number of times; that many token copies enter with it. Paid from spare mana, at most twice.
-    let squad = 0, squadCost = null;
-    if (mode !== 'free' && d.isCreature) {
-      const sac = d.additional.find(ac => /^squad\s*\{/i.test(String(ac.text || '').trim()) || /\bpay ((?:\{[^}]+\})+) any number of times\b/i.test(ac.text || ''));
-      const sq = sac && (/^squad\s*((?:\{[^}]+\})+)/i.exec(String(sac.text).trim()) || /\bpay ((?:\{[^}]+\})+) any number of times\b/i.exec(sac.text));
-      if (sq) {
-        const kc = parseCost(sq[1]), per = kc.generic + kc.pips.length;
-        if (per > 0) {
-          squad = Math.min(2, Math.max(0, Math.floor((this.available(obj) - cost.generic - cost.pips.length) / per)));
-          if (squad) { cost.generic += squad * kc.generic; for (let i = 0; i < squad; i++) cost.pips.push(...kc.pips); squadCost = { kc, n: squad }; }
-        }
-      }
-    }
-    // Kicker / offspring (one optional extra cost): paid when the spare mana allows it.
+    // Kicker (one optional extra cost): paid when the spare mana allows it. (Offspring and squad: K7c, with the K2 costs above.)
     let kickCost = null;
     if (!kicks && mode !== 'free' && (d.additional.length || d.keywords.has('kicker'))) {
-      const kac = d.additional.find(ac => ac.kind === 'kicker' && /^(kicker|offspring)\s*\{/i.test(String(ac.text || '').trim()));
+      const kac = d.additional.find(ac => ac.kind === 'kicker' && /^kicker\s*\{/i.test(String(ac.text || '').trim()));
       const kt = kac ? kac.text : (d.keywords.has('kicker') ? 'Kicker ' + (d.keywords.get('kicker') || '') : null);
       const km = kt && /\{[^}]+\}(?:\{[^}]+\})*/.exec(kt);
       if (km) {
@@ -2805,7 +2822,8 @@ class Game {
       convoke = idle.slice(0, cost.generic); cost.generic -= convoke.length;
     }
     let plan = this.planPay(cost, obj);
-    if (!plan && squadCost) { cost.generic -= squadCost.n * squadCost.kc.generic; for (let i = 0; i < squadCost.n; i++) for (const p of squadCost.kc.pips) cost.pips.splice(cost.pips.indexOf(p), 1); squad = 0; squadCost = null; plan = this.planPay(cost, obj); }
+    if (!plan && squadCost) { for (let i = 0; i < squad; i++) subCost(cost, squadCost); squad = 0; squadCost = null; plan = this.planPay(cost, obj); }
+    if (!plan && offspring) { subCost(cost, offspring); offspring = null; plan = this.planPay(cost, obj); }
     if (!plan && kickCost) { cost.generic -= kickCost.generic; for (const p of kickCost.pips) cost.pips.splice(cost.pips.indexOf(p), 1); kicks = 0; kickX = 0; kickCost = null; plan = this.planPay(cost, obj); }
     if (!plan && replicateCost) { for (let i = 0; i < replicate; i++) subCost(cost, replicateCost); replicate = 0; replicateCost = null; plan = this.planPay(cost, obj); }
     if (!plan && entwine) { subCost(cost, entwine); entwine = null; plan = this.planPay(cost, obj); }
@@ -2818,7 +2836,7 @@ class Game {
       const plan2 = this.planPay(cost2, obj);
       if (plan2) lifeOr = { ac: orMana.ac, cost: cost2, plan: plan2 };
     }
-    return { cost, plan, x, mode, delve, convoke, kicks, kickX, spree, buyback: !!buyback, entwine: !!entwine, replicate, squad, strive, lifeOr, splice, casualty, bargain, bargainPick, harmonizeTap, harmonizeCut };
+    return { cost, plan, x, mode, delve, convoke, kicks, kickX, spree, buyback: !!buyback, entwine: !!entwine, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, bargain, bargainPick, harmonizeTap, harmonizeCut };
   }
   /** Freerunning (702.173a): was a player dealt combat damage this turn by an Assassin creature or a commander under our control? */
   freerunOk() { return this.freerunKey === this.turnKey; }
@@ -3051,6 +3069,8 @@ class Game {
     if (info.buyback && d.opt && d.opt.buyback) this.payOptParts(d.opt.buyback, obj, 1, `${d.name} (buyback)`);
     if (info.entwine && d.opt && d.opt.entwine) this.payOptParts(d.opt.entwine, obj, 1, `${d.name} (entwine)`);
     if (info.replicate) { const rp = this.replicateSpec(obj); if (rp) this.payOptParts(rp, obj, info.replicate, `${d.name} (replicate)`); }
+    if (info.offspring && d.opt && d.opt.offspring) this.payOptParts(d.opt.offspring, obj, 1, `${d.name} (offspring)`);
+    if (info.squad && d.opt && d.opt.squad) this.payOptParts(d.opt.squad, obj, info.squad, `${d.name} (squad)`);
     for (const o of obj.splicedWith || []) { this.note(`    reveals ${o.def.name} from hand and splices it onto ${d.name} (${o.def.splice.cost.text}); it stays in hand`); this.payOptParts(o.def.splice.cost, obj, 1, `${o.def.name} (splice)`); }
     // Casualty (702.153a): the creature is sacrificed as a cost (its power checked now: power N or greater).
     obj.casualtyPaid = false; obj.casualtyX = 0;
@@ -3106,9 +3126,9 @@ class Game {
     if (info.mode === 'retrace') { const land = this.pilot.chooseDiscard(this, 1, obj, { only: o => o.def.isLand }); for (const o of land) this.discard(o); }
     if (info.mode === 'jumpstart') { for (const o of this.pilot.chooseDiscard(this, 1, obj)) this.discard(o); info.exileAfter = true; }
     if (info.mode === 'command' || (COMMAND_MODES.has(info.mode) && castFrom === 'command')) { this.you.commanderCasts++; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
-    obj.kicked = info.kicks || 0; obj.squadPaid = info.squad || 0; obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0;
+    obj.kicked = info.kicks || 0; obj.squadPaid = d.opt && d.opt.squad ? info.squad || 0 : 0; obj.offspringPaid = !!(d.opt && d.opt.offspring && info.offspring); obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0;
     if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`); else
-    this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.buyback ? ' with buyback (' + d.opt.buyback.text + ')' : ''}${info.entwine ? ' entwined (' + d.opt.entwine.text + ': all modes)' : ''}${info.replicate ? ' paying its replicate cost ' + info.replicate + '×' : ''}${obj.splicedWith ? ' with ' + obj.splicedWith.map(o => o.def.name).join(' and ') + ' spliced onto it' : ''}${obj.casualtyPaid ? ' (casualty paid)' : ''}${info.mode === 'fuse' ? ' fused (both halves)' : info.mode === 'awaken' ? ' for its awaken cost' : info.mode === 'free' ? ' without paying its mana cost' : info.mode === 'overload' ? ' with overload' : info.mode === 'bestow' ? ' for its bestow cost (an Aura spell)' : info.mode === 'prototype' ? ' prototyped (' + d.basePower + '/' + d.baseToughness + ')' : info.mode === 'disturb' ? ' with disturb, from the graveyard (transformed)' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
+    this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.buyback ? ' with buyback (' + d.opt.buyback.text + ')' : ''}${info.entwine ? ' entwined (' + d.opt.entwine.text + ': all modes)' : ''}${info.replicate ? ' paying its replicate cost ' + info.replicate + '×' : ''}${obj.offspringPaid ? ' paying its offspring cost' : ''}${obj.squadPaid ? ' paying its squad cost ' + obj.squadPaid + '×' : ''}${obj.splicedWith ? ' with ' + obj.splicedWith.map(o => o.def.name).join(' and ') + ' spliced onto it' : ''}${obj.casualtyPaid ? ' (casualty paid)' : ''}${info.mode === 'fuse' ? ' fused (both halves)' : info.mode === 'awaken' ? ' for its awaken cost' : info.mode === 'free' ? ' without paying its mana cost' : info.mode === 'overload' ? ' with overload' : info.mode === 'bestow' ? ' for its bestow cost (an Aura spell)' : info.mode === 'prototype' ? ' prototyped (' + d.basePower + '/' + d.baseToughness + ')' : info.mode === 'disturb' ? ' with disturb, from the graveyard (transformed)' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++;
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
     if (d.types.has('instant') || d.types.has('sorcery')) this.you.instSorcSpellsThisTurn = (this.you.instSorcSpellsThisTurn || 0) + 1;
@@ -4353,6 +4373,7 @@ class Game {
         if (o.zone !== 'battlefield') continue;
         for (let i = this.kwInstances(o, 'battle cry'); i > 0; i--) this.queue.push({ src: o, rec: BATTLE_CRY_REC, evt: { obj: o, controller: 'you', event: 'attack' } });
         for (let i = this.kwInstances(o, 'mentor'); i > 0; i--) this.queue.push({ src: o, rec: MENTOR_REC, evt: { obj: o, controller: 'you', event: 'attack' } });
+        K7C.attacks(this, o);                                                    // mobilize (k7c.js)
         // training: "whenever this creature and at least one other creature with power greater than this creature's power attack"
         if (this.combat.declared.some(x => x !== o && x.zone === 'battlefield' && this.chars(x).power > this.chars(o).power))
           for (let i = this.kwInstances(o, 'training'); i > 0; i--) this.queue.push({ src: o, rec: TRAINING_REC, evt: { obj: o, controller: 'you', event: 'attack' } });
@@ -4597,7 +4618,6 @@ const K2_WRONG = {
   'Back for Seconds': '"If this spell was bargained, you may put one of those cards with mana value 4 or less onto the battlefield instead": the other returned card does not reach the hand (bargained, Hill Giant and Serra Angel targeted: only the Giant came back)',
   'Thunderous Debut': '"You may reveal up to two creature cards … If this spell was bargained, put the revealed cards onto the battlefield": one creature is searched for, not up to two revealed from the top twenty',
   "Kellan's Lightblades": '"Deals 3 damage to target attacking or blocking creature. If this spell was bargained, destroy that creature instead": not verified (in a kernel scenario aimed at an attacking creature neither happened)',
-  'Diminisher Witch': '"If it was bargained, create a Cursed Role token attached to target creature an opponent controls": the Role is made but not attached, so the creature stays its size',
   // Kernel scenarios (scripts/sim-playtest-sonnet-b-test.js) check every sentence of these three, but the card pass cannot yet reach one part, so by the coverage rule they stay flagged
   'Subira, Tulzidi Caravanner': 'every sentence is checked by a kernel scenario, but the card pass never reaches the "draw a card" part (needs a creature that deals combat damage to a player), so it is not proved to run there',
   'Unyaro Griffin': 'every sentence is checked by a kernel scenario, but the card pass has no red instant or sorcery on the stack to counter, so the counter part is not proved to run there',
@@ -4614,7 +4634,6 @@ const K2_WRONG = {
   'Gallia, Tragic Host': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
   // Sonnet B (exile-from-graveyard / discard-hand / sacrifice costs): sentences other than the cost that the kernel does not play right
   'Psychic Frog': '"Whenever this creature deals combat damage to a player or planeswalker, draw a card": damage to a planeswalker draws nothing (no combat-damage event is emitted for it)',
-  'Embereth Veteran': '"Create a Young Hero Role token attached to another target creature": the Role token is made but not attached to the target, and what it grants is not given (Role Auras are not modelled)',
   'Rubble Rouser': '"{T}, Exile a card from your graveyard: Add {R}. When you do, this creature deals 1 damage to each opponent": a mana ability with a reflexive trigger is not modelled (here it uses the stack and cannot pay a cost as it is paid)',
   "Sigarda, Heron's Grace": '"You and Humans you control have hexproof": hexproof for the player is not modelled (opponents can still target you)',
   'Grab the Reins': 'mode 2: damage equal to the sacrificed creature\'s power is not dealt (its power is not carried after the sacrifice)',

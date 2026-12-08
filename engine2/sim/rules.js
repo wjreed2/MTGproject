@@ -330,6 +330,8 @@ function classifyStatic(rec, e) {
   if (/\bspells you cast have prowl \{|room abilities of dungeons you own trigger an additional time|the first card you foretell each turn costs \{0\}/.test(text)) return { kind: 'read_elsewhere' };
   // "You may play an additional land on each of your turns" — filed under restriction, grant_ability or (v7) play_from_zone.
   if (e.op === 'restriction' || e.op === 'grant_ability' || e.op === 'play_from_zone') { const m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text); if (m) return { kind: 'extra_land', n: WORD_NUM[m[1]] || 1 }; }
+  // "This creature can't be blocked by creatures with power N or less": Table#canBlock reads the printed line.
+  if (e.op === 'restriction' && /^this creature can'?t be blocked by creatures with power \d+ or less\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere' };
   // ── vocab v7 ops in a static ability ──
   if (e.op === 'restriction' && e.restriction_kind && e.restriction_kind !== 'other') {
     const k = classifyRestriction(rec, e);

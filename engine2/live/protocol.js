@@ -56,6 +56,8 @@
  * @property {string} [buyback]  the buyback cost (asked as it is cast: yes/no, what 'buyback')
  * @property {string} [entwine]  the entwine cost (asked as it is cast when every mode has a target: yes/no, what 'entwine')
  * @property {string} [replicate] the replicate cost (asked as it is cast: a number, what 'replicate')
+ * @property {string} [offspring] the offspring cost (K7c: asked as it is cast, yes/no, what 'offspring')
+ * @property {string} [squad] the squad cost (K7c: asked as it is cast, a number, what 'squad')
  * @property {string[]} [splice] the cards in hand that could be spliced onto it, with their splice costs (asked as it is cast: choose, what 'splice')
  * @property {string} [casualty] its casualty N (asked as it is cast: choose a creature or none, what 'casualty')
  * @property {boolean} [counters] the spell counters a spell (offered on a spell on the stack)
@@ -176,7 +178,7 @@
  *
  * Intents (checked by the rules; refused with a private `refused` op and its reason if not legal now):
  *   play_land     { id? | card, back? }
- *   cast          { id? | card, mode?, targets?: [key | 'player:s' | { name }], x?, kick?, buyback?, entwine?, replicate?: n, splice?: [card], casualty?: card | false, modes?: [index], tap?: [card] }
+ *   cast          { id? | card, mode?, targets?: [key | 'player:s' | { name }], x?, kick?, buyback?, entwine?, replicate?: n, offspring?: bool, squad?: n, splice?: [card], casualty?: card | false, modes?: [index], tap?: [card] }
  *                 targets / modes / x named here are used when the spell asks for them; the rest are prompts
  *   activate      { id? | card, ability?, text?, targets?, x? }    abilities, loyalty, crew, cycling, unlock, …
  *   tap_mana      { card | cards, color? }       tap a mana source into the pool ahead of a payment

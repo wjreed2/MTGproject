@@ -485,15 +485,8 @@ const runEnd = g => { const fs = g.endStep.splice(0); for (const f of fs) f(); g
   castNow(me, put, 'Shock', ['Mountain']);
   check("…and Shock at their Giant Spider (2/4) deals 4: it dies", sp.zone !== 'battlefield' || g[1].you.life < life0 - 4, { zone: sp.zone, damage: sp.damage });
 }
-{
-  // Voice of Victory: Mobilize 2 — two attacking Warriors, sacrificed at the next end step.
-  const { g, put } = pod([['Voice of Victory'], []]);
-  const me = g[0], vv = put(me, 'Voice of Victory');
-  fire(me, vv, vv.def.triggers.findIndex(r => r.a.trigger.event === 'attack'), { event: 'attack' });
-  const w = me.bf.filter(o => o.isToken && o.def.name === 'Warrior').length;
-  runEnd(me);
-  check('Voice of Victory: two Warriors on attacking, gone at the end step, nothing skipped', w === 2 && !me.bf.some(o => o.def.name === 'Warrior') && !skipsOf(me, 'Voice of Victory').length, { w, after: me.bf.filter(o => o.def.name === 'Warrior').length, skips: skipsOf(me, 'Voice of Victory') });
-}
+// Voice of Victory (mobilize 2): K7c implements mobilize from the rules (engine2/sim/k7c.js); its scenario, in real combat, is in
+// scripts/sim-playtest-k7c-test.js.
 {
   // Brush Off: {1}{U} less while an opponent's instant or sorcery is on the stack.
   const { t, g, put } = pod([['Brush Off'], ['Lightning Bolt']]);
