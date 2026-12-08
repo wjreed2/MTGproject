@@ -57,7 +57,7 @@ class LiveTable extends Table {
   fight(ag, att, block) {
     const D = this.D;
     if (!D.S.live) return super.fight(ag, att, block);
-    const before = [att].concat(block.blockers).map(o => [o, o.damage || 0, o.zone]);
+    const before = [att].concat(block.blockers).map(o => [o, (o.damage || 0) + ((o.counters && o.counters['-1/-1']) || 0), o.zone]);   // wither/infect damage is -1/-1 counters
     D.S.sync();                                   // what happened before this fight is shown before it
     const through = super.fight(ag, att, block);
     D.fightOp(ag, att, block, before, through);
@@ -1152,8 +1152,8 @@ function makeDriver(c, port, hs) {
     /** A blocked attacker and its blockers dealt damage to each other. */
     fightOp(ag, att, block, before, through) {
       const S = D.S, dg = block.dg;
-      const lethal = o => o.zone === 'battlefield' && (o.home || ag).isCreature(o) && (o.damage || 0) >= (o.home || ag).chars(o).toughness && !(o.home || ag).hasKw(o, 'indestructible');
-      const hurt = before.map(([o, d0, z0]) => ({ card: D.ref(o), seat: o === att ? ag.seat : dg.seat, damage: o.zone === z0 ? Math.max(0, (o.damage || 0) - d0) : null, dies: (o.zone !== z0 && o.zone !== 'battlefield') || lethal(o) }));
+      const lethal = o => o.zone === 'battlefield' && (o.home || ag).isCreature(o) && ((o.home || ag).chars(o).toughness <= 0 || (((o.damage || 0) >= (o.home || ag).chars(o).toughness || o.deathtouched) && !(o.home || ag).hasKw(o, 'indestructible')));
+      const hurt = before.map(([o, d0, z0]) => ({ card: D.ref(o), seat: o === att ? ag.seat : dg.seat, damage: o.zone === z0 ? Math.max(0, (o.damage || 0) + ((o.counters && o.counters['-1/-1']) || 0) - d0) : null, dies: (o.zone !== z0 && o.zone !== 'battlefield') || lethal(o) }));
       // The fight first (who dealt what, who dies), then the damage marked on each creature (the next sync).
       S.push({ type: 'combat_damage', seat: ag.seat, attacker: D.ref(att), blockers: block.blockers.map(D.ref), dealt: hurt, through: through || 0,
         text: `${att.def.name} and ${block.blockers.map(b => b.def.name).join(' + ')} deal combat damage${hurt.some(h => h.dies) ? ' (' + hurt.filter(h => h.dies).map(h => h.card.name + ' dies').join(', ') + ')' : ''}${through > 0 ? '; ' + through + ' tramples over' : ''}`, weight: 1 });
@@ -1479,7 +1479,7 @@ function normStops(x) {
   if (Array.isArray(x)) return { mine: pick(x), theirs: pick(x) };
   return { mine: pick(x.mine), theirs: pick(x.theirs) };
 }
-const KW_SHOWN = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'trample', 'vigilance', 'menace', 'reach', 'indestructible', 'hexproof', 'haste', 'infect', 'unblockable', 'shadow', 'fear', 'intimidate', 'defender']);
+const KW_SHOWN = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'trample', 'vigilance', 'menace', 'reach', 'indestructible', 'hexproof', 'haste', 'infect', 'wither', 'unblockable', 'shadow', 'fear', 'intimidate', 'defender']);
 /** Does this attacker have "you may exert it as it attacks" (and may it now)? { does: what "when you do" does } or null. */
 function exertOption(g, o) {
   const t = String(o.def.text || '');

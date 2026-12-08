@@ -18,6 +18,7 @@ const R = require('./rules');
 const { makeOpponent } = require('./opponent');
 
 const START_LIFE = 40, OPPONENTS = 3, MAX_HAND = 7;
+const EMPTY_KW = new Set();
 const KEYWORD_COUNTERS = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'trample', 'vigilance']);
 const MAX_MANA_PER_SOURCE = 60, MAX_COUNTERS = 1e9;
 const PERMANENT_TYPE_SET = new Set(['artifact', 'creature', 'enchantment', 'planeswalker', 'battle']);
@@ -307,6 +308,7 @@ class Game {
     const name = d.frontName || d.name;
     if (d.noIR) { if (!(d.isLand && d.supertypes.has('basic'))) this.skip(name, 'no card semantics — played as a blank card'); return; }
     for (const k of d.keywords.keys()) {
+      if (k === 'modular' && !d.modular) { this.skip(name, 'keyword: modular (' + (d.keywords.get(k) || 'no number') + ')'); continue; }   // Modular—Sunburst
       if (KEYWORDS_MODELLED.has(k) || KEYWORDS_MOOT.has(k)) continue;
       if (/cycling$/.test(k) && (d.handAbilities.length || d.keywords.get('cycling'))) continue;
       if (/walk$/.test(k)) continue;                                   // landwalk: Table.canBlock
@@ -319,7 +321,7 @@ class Game {
     if (d.otherFaces.length && !d.backDef && !d.prepDef) this.skip(name, 'other face not played (' + d.layout + ')');
     if (d.ptFallback || (d.backDef && d.backDef.ptFallback)) this.skip(name, 'power/toughness from the hand-kept fallback (engine2/sim/face-pt.json): the catalog row has no face stats — run scripts/backfill-face-stats.js');
     if (d.isVehicle && !d.crew) this.skip(name, 'vehicle with no readable crew cost (never crewed)');
-    for (const rec of d.replacements) if (!this._simpleReplacement(rec) && !R.classifyReplacement(rec) && !faceUpReplacement(rec) && !(d.isLand && /enters? (the battlefield )?tapped/i.test(rec.a.text || ''))) this.skip(d.name, 'replacement effect: ' + (rec.a.text || '').slice(0, 80));
+    for (const rec of d.replacements) if (!this._simpleReplacement(rec) && !((k => k && (!k.keyword || d.keywords.has(k.keyword)))(R.classifyReplacement(rec))) && !faceUpReplacement(rec) && !(d.isLand && /enters? (the battlefield )?tapped/i.test(rec.a.text || ''))) this.skip(d.name, 'replacement effect: ' + (rec.a.text || '').slice(0, 80));
     for (const r of d.restrictions) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim()) && !ALL_TARGETS.test(r.text || '')) this.skip(d.name, 'cast restriction: ' + r.text);   // "Activate only …": the ability's (Game#activatable)
     if (!d.isPermanent) return;
     for (const rec of d.statics) {
@@ -571,7 +573,7 @@ class Game {
       if (obj.heldUntilLeaves) { const held = obj.heldUntilLeaves; obj.heldUntilLeaves = null; for (const h of held) if (h.card.zone === 'exile') { h.home.move(h.card, 'hand'); this.note(`    ${h.card.def.name} returns to ${h.home.name}'s hand`); } }
       obj.gainedActs = obj.gainedMana = null;                                      // abilities it gained itself (Urza's Saga) leave with it
       obj.lastCounters = obj.counters ? Object.assign({}, obj.counters) : null;    // last known: "put its counters on …" (Broodguard Elite)
-      obj.attachedTo = null; obj.tapped = false; obj.damage = 0; obj.mods = null; obj.counters = null; obj.attacking = false; obj.sick = false; obj.used = null; obj.suspected = false;
+      obj.attachedTo = null; obj.tapped = false; obj.damage = 0; obj.deathtouched = false; obj.mods = null; obj.counters = null; obj.attacking = false; obj.sick = false; obj.used = null; obj.suspected = false;
       if (this.combat) { const i = this.combat.attackers.indexOf(obj); if (i >= 0) this.combat.attackers.splice(i, 1); }
     }
     // A face-down permanent (or spell) is revealed as it goes anywhere else; what saw it leave saw a 2/2 with no abilities.
@@ -642,6 +644,7 @@ class Game {
     if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
     if (opts.withCounters) { obj.counters = Object.assign(obj.counters || {}, opts.withCounters); }
     if (obj.def.entersWith) obj.counters = Object.assign(obj.counters || {}, obj.def.entersWith);        // vanishing N
+    if (obj.def.modular) this.addCounter(obj, '+1/+1', obj.def.modular);     // modular N: enters with N +1/+1 counters (122.6: they are "put" on it)
     // "Each other creature you control [of the chosen type] enters with an additional +1/+1 counter on it" (Metallic Mimic, Grumgully).
     if (this.isCreature(obj)) for (const src of this.bf) {
       if (src === obj) continue;
@@ -812,7 +815,7 @@ class Game {
   regenerate(obj) {
     const key = this.table ? this.table.turnId() : this.turnKey;
     if (!obj.regen || obj.regen.key !== key || obj.regen.n <= 0) return false;
-    obj.regen.n--; obj.tapped = true; obj.damage = 0; obj.attacking = false; obj.blocking = null; this.dirty();
+    obj.regen.n--; obj.tapped = true; obj.damage = 0; obj.deathtouched = false; obj.attacking = false; obj.blocking = null; this.dirty();
     this.note(`    ${obj.def.name} regenerates`);
     return true;
   }
@@ -901,19 +904,25 @@ class Game {
     return { id: ++this.uid, def, zone: 'opp', oppOwned: true, opp, isToken: false, tapped: false, counters: null, mods: null };
   }
   focusOpp() { let best = null; for (const o of this.opps) if (!o.dead && (!best || o.life < best.life)) best = o; return best; }
+  /**
+   * Damage (info.damage) or life loss to an opponent. Damage from a source with infect is poison counters (120.3b);
+   * from a source with lifelink its controller gains that much (702.15b). Returns the damage dealt after prevention.
+   */
   damageOpp(opp, n, info) {
-    if (!opp || opp.dead || n <= 0) return;
+    if (!opp || opp.dead || n <= 0) return 0;
+    const kw = info && info.damage ? this.srcKw(info.src) : EMPTY_KW;
+    if (info && info.damage && kw.has('infect')) info = Object.assign({}, info, { infect: true });
     if (info && info.damage && opp.game) {
-      if (opp.game.you.protected) return;
-      { const pa = opp.game.preventAll; if (pa && this.table && pa.key === this.table.turnId() && (!pa.combat || info.combat)) return; }   // v7 prevent_damage to that player this turn
+      if (opp.game.you.protected) return 0;
+      { const pa = opp.game.preventAll; if (pa && this.table && pa.key === this.table.turnId() && (!pa.combat || info.combat)) return 0; }   // v7 prevent_damage to that player this turn
       // The damaged player's prevention: Solitary Confinement (all), The Wanderer (noncombat), Gisela (half, rounded up).
       n = preventedTo(opp.game, n, info);
-      if (n <= 0) return;
+      if (n <= 0) return 0;
       // "If a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards." (The Mindskinner)
       if (this.bf.some(o => (o.def._skinner != null ? o.def._skinner : (o.def._skinner = /if a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards/i.test(o.def.text || ''))) && !o.neutered && !o.phasedOut)) {
         for (const p of this.livingOpps()) { if (p.game) p.game.mill(n); else p.library -= n; this.checkOpp(p); }
         this.note(`    the damage is prevented; each opponent mills ${n}`);
-        return;
+        return 0;
       }
     }
     if (info && info.damage) n = this.modDamage(n, info.src, { combat: !!info.combat });
@@ -928,7 +937,9 @@ class Game {
     if (info && info.combat && this.table && opp.game && this.table.initiative === opp.game && !this.over) effects.takeInitiative(this, { src: info.src });
     this.turnDamage += n;
     if (!(info && info.infect)) this.emit('lifeloss', { controller: 'opp', amount: n, opp });
+    if (info && info.damage && kw.has('lifelink') && n > 0) (info.src && info.src.home && info.src.home.you ? info.src.home : this).gainLife(n);
     this.checkOpp(opp);
+    return n;
   }
   checkOpp(opp) {
     if (!opp.dead && (opp.life <= 0 || opp.poison >= 10 || opp.cmdDmg >= 21 || opp.library < 0)) { if (!this.table) this.note(`opponent ${opp.i + 1} is eliminated`); opp.dead = true; }
@@ -951,6 +962,7 @@ class Game {
       for (const o of this.bf.slice()) {
         if (!this.isCreature(o) || o.zone !== 'battlefield') continue;
         const ch = this.chars(o);
+        const dt = o.deathtouched; if (dt) o.deathtouched = false;     // 704.5h: dealt deathtouch damage since the last check
         if (ch.toughness <= 0 && o.def.ptUnknown) { this.skip(o.def.frontName || o.def.name, 'power/toughness missing from the card data'); continue; }
         if (ch.toughness <= 0) {
           // Said before it moves, so a live table shows it reaching the battlefield and why it died (Spore Frog under
@@ -962,7 +974,7 @@ class Game {
           }
           this.move(o, 'graveyard'); changed = true;
         }
-        else if (o.damage >= ch.toughness && !ch.keywords.has('indestructible')) { if (!this.regenerate(o)) this.move(o, 'graveyard'); changed = true; }
+        else if ((o.damage >= ch.toughness || dt) && !ch.keywords.has('indestructible')) { if (!this.regenerate(o)) this.move(o, 'graveyard'); changed = true; }
       }
       // The other checks in one pass (one copy of the battlefield, not five).
       let seen = null;
@@ -984,6 +996,8 @@ class Game {
         if (o.enchantsPlayer && o.enchantsPlayer !== this && o.enchantsPlayer.eliminated) { this.move(o, 'graveyard'); changed = true; continue; }
         if (d.isAura && !o.attachedTo && d.auraNeedsHost && !(o.pacifies && o.pacifies.zone === 'battlefield')) { this.move(o, 'graveyard'); changed = true; continue; }
         if (o.pacifies && o.pacifies.zone !== 'battlefield') { this.move(o, 'graveyard'); changed = true; continue; }
+        // 704.5q: +1/+1 and -1/-1 counters on the same permanent: N of each are removed, N the smaller number.
+        { const c = o.counters; if (c && c['+1/+1'] > 0 && c['-1/-1'] > 0) { const k = Math.min(c['+1/+1'], c['-1/-1']); c['+1/+1'] -= k; c['-1/-1'] -= k; this.dirty(); changed = true; } }
         if (d.isPlaneswalker && o.counters && o.counters.loyalty != null && o.counters.loyalty <= 0) { this.note(`    ${d.name} has no loyalty left`); this.move(o, 'graveyard'); changed = true; }
       }
       if (!changed) break;
@@ -1338,6 +1352,47 @@ class Game {
     const h = o.home || this;
     const by = h.bf.find(x => x !== o && !x.neutered && (x.def._allBut1 !== undefined ? x.def._allBut1 : (x.def._allBut1 = ((/if a source would deal damage to another ([a-z]+) you control, prevent all but 1 of that damage/i.exec(x.def.text || '') || [])[1] || '').toLowerCase() || null)) && o.def.subLc.includes(x.def._allBut1));
     return by ? 1 : n;
+  }
+  /** The keywords of a damage source: a permanent's as they are now, anything else (a spell, a card that left) as printed. */
+  srcKw(src) {
+    if (!src || !src.def) return EMPTY_KW;
+    if (src.zone === 'battlefield' && !src.oppOwned) return (src.home || this).chars(src).keywords;
+    return src.def.keywords || EMPTY_KW;
+  }
+  /**
+   * Damage dealt to a creature by `src` (CR 120.3): prevention first (shieldCreature), then the result. Every
+   * noncombat site calls this; combat (Table#duel) calls markDamage with what it worked out. Returns the damage dealt.
+   */
+  damageCreature(o, n, src) {
+    if (!(n > 0) || !o || o.zone !== 'battlefield') return 0;
+    n = this.shieldCreature(o, n);
+    if (!(n > 0)) return 0;
+    const kw = this.srcKw(src);
+    this.markDamage(o, n, { counters: kw.has('infect') || kw.has('wither'), deathtouch: kw.has('deathtouch') });
+    // Lifelink (702.15b): damage dealt by the source makes its controller gain that much life, whatever it is dealt to.
+    if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).gainLife(n);
+    return n;
+  }
+  /**
+   * Damage that is being dealt to a creature (after prevention): from a source with wither or infect it is that
+   * many -1/-1 counters (120.3d, 702.80a, 702.90b), otherwise it is marked (120.3e). From a source with deathtouch
+   * the creature is destroyed at the next state-based check (704.5h) whatever the amount.
+   */
+  markDamage(o, n, how) {
+    if (!(n > 0) || !o || o.zone !== 'battlefield') return;
+    const h = o.home || this;
+    if (how && how.counters) h.addCounter(o, '-1/-1', n); else o.damage = (o.damage || 0) + n;
+    if (how && how.deathtouch) o.deathtouched = true;
+    h.dirty();
+  }
+  /** Damage to you from `src`: poison counters from a source with infect (120.3b), else life loss. Returns the amount. */
+  damageYou(n, src) {
+    if (!(n > 0) || this.shielded) return 0;
+    const kw = this.srcKw(src);
+    if (kw.has('infect')) { this.you.poison = (this.you.poison || 0) + n; this.dirty(); this.note(`    ${this.name} gets ${n} poison counter${n > 1 ? 's' : ''}`); }
+    else this.loseLife(n);
+    if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).gainLife(n);
+    return n;
   }
   shieldCreature(o, n) {
     if (!(n > 0)) return n;
@@ -3270,10 +3325,10 @@ class Game {
           continue;
         }
         if (dmg > 0) {
-          this.damageOpp(opp, dmg, { combat: true, damage: true, src: o, commander: o.isCommander, infect: ch.keywords.has('infect') });
-          dmg = this.modDamage(dmg, o, { combat: true });
+          // infect, lifelink: Game#damageOpp reads them from the source; toxic only if damage was dealt (702.164c)
+          dmg = this.damageOpp(opp, dmg, { combat: true, damage: true, src: o, commander: o.isCommander });
+          if (!(dmg > 0)) continue;
           if (toxic && !opp.dead) { opp.poison += parseInt(toxic, 10) || 1; this.checkOpp(opp); }
-          if (ch.keywords.has('lifelink')) this.gainLife(dmg);
           hits.push([o, dmg, opp]);
         }
       }

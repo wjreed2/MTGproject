@@ -11,7 +11,7 @@ const SUPERTYPES = ['legendary', 'basic', 'snow', 'token', 'world'];
 const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle'];
 
 // Keywords the kernel implements (or that cannot matter with no opposing board).
-const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'toxic',
+const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'wither', 'modular', 'toxic',
   'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
   'crew', 'persist', 'undying', 'delve', 'affinity', 'convoke', 'ascend', 'storm',
   'evolve', 'eternalize', 'embalm', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
@@ -344,6 +344,18 @@ function keywordTriggers(def) {
   if (kw.has('echo')) {
     const cost = kw.get('echo') ? parseCost(kw.get('echo')) : def.cost;
     add('upkeep', null, 'Echo', (g, ctx) => !ctx.src.echoDone && ctx.src.zone === 'battlefield', (g, ctx) => { ctx.src.echoDone = true; payOrSacrifice(g, ctx.src, cost, 'echo'); });
+  }
+  // Modular N (702.43a): enters with N +1/+1 counters (Game#move); "When this permanent is put into a graveyard from the
+  // battlefield, you may put a +1/+1 counter on target artifact creature for each +1/+1 counter on this permanent" —
+  // a real targeted trigger (effects.js OPS.modular). Modular—Sunburst is not read: Game#audit leaves it blocking.
+  if (kw.has('modular') && /^\d+$/.test(String(kw.get('modular') || '').trim())) {
+    def.modular = +String(kw.get('modular')).trim();
+    def.triggers = def.triggers.filter(r => r.keyword || !/^modular\b/i.test(String(r.a.text || '').trim()));
+    // 603.3d: with no legal target it is not put on the stack
+    const anyTarget = g => { const { modularTarget } = require('./effects'); return g.bf.concat(g.foreignBf()).some(o => modularTarget(g, o)); };
+    def.triggers.push({ a: { kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' },
+      effects: [{ op: 'modular', text: 'you may put a +1/+1 counter on target artifact creature for each +1/+1 counter on this permanent' }], text: 'Modular' },
+      idx: idx++, keyword: true, check: anyTarget });
   }
   if (kw.has('vanishing')) {
     def.entersWith = { time: parseInt(kw.get('vanishing'), 10) || 0 };

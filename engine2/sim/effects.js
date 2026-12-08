@@ -95,7 +95,7 @@ function isPhantom(e) {
 // and uses those — whichever are still legal — when it resolves. If every target has become
 // illegal it does nothing at all (`fizzles`). In a goldfish there is no stack and targets are
 // picked on the spot.
-const ANNOUNCE_OPS = new Set(['destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell']);
+const ANNOUNCE_OPS = new Set(['destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell', 'modular']);
 /** "If you control a Wizard as you cast this spell, you may choose two instead" (Flame of Anor): the branch after the modes. */
 const MORE_MODES = /^if you control an? ([a-z]+) as you cast this spell, you may choose (two|both) instead\.?$/i;
 function moreModes(g, e, next) {
@@ -106,6 +106,11 @@ function moreModes(g, e, next) {
   return Object.assign({}, e, { modes: Object.assign({}, e.modes, { choose: 2, upTo: true }) });
 }
 const extraSubsOf = (g, o) => (F.extraSubs ? F.extraSubs(g, o) : []);
+/** A legal target for modular's "target artifact creature" (hexproof/shroud/protection of another player's aside). */
+function modularTarget(g, o) {
+  const h = (o && o.home) || g;
+  return !!o && o.zone === 'battlefield' && h.isCreature(o) && F.matches(h, { types: ['artifact'] }, o, null) && legalTarget(g, o);
+}
 function legalTarget(g, x) {
   if (x && x.kind) return !!g.table && g.table.stack.indexOf(x) >= 0;                // a spell on the stack
   if (!x || x.zone !== 'battlefield') return false;
@@ -352,14 +357,14 @@ const OPS = {
     if (ctx.announcing && !(atCreature && !f.all && g.table)) return false;
     const hit = opps => { for (const o of opps) g.damageOpp(o, n, { src: ctx.src, damage: true }); };
     if (who === 'each_opponent') hit(g.livingOpps());
-    else if (who === 'each_player') { hit(g.livingOpps()); g.loseLife(n); }
-    else if (who === 'you' && !f) g.loseLife(n);
+    else if (who === 'each_player') { hit(g.livingOpps()); g.damageYou(n, ctx.src); }
+    else if (who === 'you' && !f) g.damageYou(n, ctx.src);
     else if (who === 'target_opponent' || who === 'target_player') hit([g.targetOpp()].filter(Boolean));
     // "…deals 2 damage to it": the creature the trigger is about (Marauding Raptor hits the creature entering), not a target.
     else if (f && /\bdamage to it\.?$/i.test(e.text || '') && !f.all && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && g.isCreature(ctx.evt.obj)) {
       if (ctx.announcing) return false;
       const o = ctx.evt.obj, h = o.home || g;
-      dieExileMark(g, ctx, [o]); o.damage = (o.damage || 0) + g.shieldCreature(o, n); ctx.damaged = [o];
+      dieExileMark(g, ctx, [o]); g.damageCreature(o, n, ctx.src); ctx.damaged = [o];
       g.note(`    ${n} damage to ${o.def.name}`);
       h.dirty(); h.sba(); if (g.table) g.table.settle();
       return true;
@@ -381,7 +386,7 @@ const OPS = {
         for (const o of hitList) g.note(`    ${n} damage to ${o.home.name}'s ${o.def.name}`);
       }
       dieExileMark(g, ctx, hitList);
-      for (const o of hitList) { o.damage += g.shieldCreature(o, o.home && o.home !== g ? g.modDamage(n, ctx.src, { perm: true }) : n); }   // "…or a permanent an opponent controls" (Artist's Talent)
+      for (const o of hitList) g.damageCreature(o, o.home && o.home !== g ? g.modDamage(n, ctx.src, { perm: true }) : n, ctx.src);   // "…or a permanent an opponent controls" (Artist's Talent)
       ctx.damaged = hitList;
       g.dirty(); g.sba(); if (T) T.settle();
       return hitList.length > 0;
@@ -822,8 +827,9 @@ const OPS = {
       if (mine.zone !== 'battlefield') break;
       const back = pw(o);
       g.note(`    ${mine.def.name} fights ${o.home.name}'s ${o.def.name}`);
-      o.damage += g.shieldCreature(o, g.chars(mine).keywords.has('deathtouch') ? 999 : pw(mine));
-      if (!/deals damage equal to its power to/i.test(text)) mine.damage += g.shieldCreature(mine, g.chars(o).keywords.has('deathtouch') && back > 0 ? 999 : back);   // a "bite" is one-way
+      // Both at once (701.14b): wither, infect, deathtouch and lifelink of each are read by Game#damageCreature.
+      g.damageCreature(o, pw(mine), mine);
+      if (!/deals damage equal to its power to/i.test(text)) (o.home || g).damageCreature(mine, back, o);   // a "bite" is one-way
     }
     g.dirty(); g.sba(); T.settle();
     return picks.length > 0;
@@ -1229,6 +1235,32 @@ const OPS = {
     } else for (const o of targets) g.addCounter(o, kind, n);
     if (isPT) g.sba();
     return targets.length > 0;
+  },
+  /**
+   * Modular (702.43a), the dies half: "you may put a +1/+1 counter on target artifact creature for each +1/+1 counter on
+   * this permanent" (its counters as it left, last known). The target is chosen as the trigger goes on the stack: the
+   * person is offered every legal artifact creature, the AI its own; "you may" is asked on resolution (run(): LIVE_MAY),
+   * and the AI declines when only an opponent's creature could be targeted.
+   */
+  modular(g, e, ctx) {
+    const src = ctx.src;
+    const picks = chosen(g, e, ctx, () => {
+      const all = g.bf.concat(g.foreignBf()).filter(o => o !== src && modularTarget(g, o));
+      if (!all.length) return [];
+      if (g.isHuman) return g.pilot.chooseCreatures(g, all, 1, 'counters', ctx);
+      const own = all.filter(o => !g.isForeign(o));
+      return own.length ? g.pilot.chooseCreatures(g, own, 1, 'counters', ctx) : all.slice(0, 1);
+    });
+    if (ctx.announcing) return false;
+    const o = picks.find(x => modularTarget(g, x));
+    if (!o) return false;
+    if (!g.isHuman && g.isForeign(o)) { g.note(`    ${src ? src.def.name : 'modular'}: the counters are not moved`); return false; }
+    const n = ((src && src.lastCounters) || {})['+1/+1'] || 0;
+    if (!(n > 0)) return false;
+    (o.home || g).addCounter(o, '+1/+1', n);
+    g.note(`    ${n} +1/+1 counter${n > 1 ? 's' : ''} on ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name} (modular)`);
+    (o.home || g).sba();
+    return true;
   },
   remove_counter(g, e, ctx) {
     const kind = e.counter_kind || '+1/+1';
@@ -2650,7 +2682,7 @@ function bite(g, e, ctx) {
   }
   ctx.amount = n;
   g.note(`    ${mine.def.name} deals ${toIt} damage to ${o.home.name}'s ${o.def.name}${excess ? `, ${excess} to ${o.home.name}` : ''}`);
-  if (toIt > 0) o.damage += g.shieldCreature(o, dt ? 999 : toIt);
+  if (toIt > 0) g.damageCreature(o, toIt, mine);
   if (excess > 0) { const p = g.opps.find(x => x.game === o.home); if (p) g.damageOpp(p, excess, { src: mine, damage: true }); }
   g.dirty(); g.sba(); T.settle();
   return true;
@@ -2844,10 +2876,10 @@ function anyTargetDamage(g, e, ctx, n, who) {
   }
   if (ctx.announcing || !pick) return false;
   if (pick.opp) { if (pick.opp.dead) return false; g.damageOpp(pick.opp, n, { src: ctx.src, damage: true }); return n > 0; }
-  if (pick.self) { if (g.eliminated) return false; g.note(`    ${n} damage to ${g.name}`); g.loseLife(n); return n > 0; }
+  if (pick.self) { if (g.eliminated) return false; g.note(`    ${n} damage to ${g.name}`); g.damageYou(n, ctx.src); return n > 0; }
   const o = pick.obj, h = o && o.home;
   if (!o || !legalTarget(g, o) || !h) return false;
-  if (h.isCreature(o)) { dieExileMark(g, ctx, [o]); o.damage += g.shieldCreature(o, n); ctx.damaged = [o]; }
+  if (h.isCreature(o)) { dieExileMark(g, ctx, [o]); g.damageCreature(o, n, ctx.src); ctx.damaged = [o]; }
   else if (o.counters && o.counters.loyalty != null) o.counters.loyalty = Math.max(0, o.counters.loyalty - n);
   else if (o.counters && o.counters.defense != null) o.counters.defense = Math.max(0, o.counters.defense - n);
   g.note(`    ${n} damage to ${h === g ? '' : h.name + "'s "}${o.def.name}`);
@@ -3311,11 +3343,11 @@ function runList(g, list, ctx) {
       const sides = [g].concat(g.livingOpps().map(p => p.game)).filter(Boolean);
       const count = new Map(sides.map(h => [h, h.bf.filter(o => h.isCreature(o)).length]));
       if (e.target && e.target.who === 'each_player') {
-        if (count.get(g)) g.loseLife(count.get(g));
+        if (count.get(g)) g.damageYou(count.get(g), ctx.src);
         for (const p of g.livingOpps()) if (count.get(p.game)) g.damageOpp(p, count.get(p.game), { damage: true, src: ctx.src });
         g.note(`    ${sides.map(h => h.name + ' takes ' + count.get(h)).join(', ')}`);
       } else {
-        for (const h of sides) for (const o of h.bf) if (h.isCreature(o)) o.damage = (o.damage || 0) + g.shieldCreature(o, count.get(h));
+        for (const h of sides) for (const o of h.bf.slice()) if (h.isCreature(o)) g.damageCreature(o, count.get(h), ctx.src);
         for (const h of sides) { h.dirty(); h.sba(); }
         if (g.table) g.table.settle();
       }
@@ -3588,4 +3620,4 @@ function graveyardReady(g, list, ctx, min) {
     return r;
   }; }
 
-module.exports = { run, estimate, isPhantom, announce, fizzles, legalTarget, graveyardReady, OPS, venture, takeInitiative, ringTempts, animateLand };
+module.exports = { run, estimate, isPhantom, announce, fizzles, legalTarget, modularTarget, graveyardReady, OPS, venture, takeInitiative, ringTempts, animateLand };

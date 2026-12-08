@@ -2237,10 +2237,16 @@ console.log('combo plans: a loop found in the deck\'s semantics, run once and sh
   const st = COMBO.planState(g, plan);
   check('ready: pieces in the graveyard, the host can tap, a token can make the second Elf', st.ready, st);
   const lifeBefore = h.you.life;
+  // +1/+1 and -1/-1 counters annihilate (704.5q), so what was put on the host is counted as it happens
+  const put = { '+1/+1': 0, '-1/-1': 0 }, ac = g.addCounter;
+  g.addCounter = function (o, k, n) { if (o === g.commander && n > 0 && k in put) put[k] += n; return ac.call(this, o, k, n); };
   const went = COMBO.goOff(g, plan);
-  check('goes off: one real cycle (counters, untap, a token, untap), then the kill repeated', went && ((g.commander.counters || {})['+1/+1'] || 0) >= 1 && g.bf.some(o => o.isToken), g.commander.counters);
+  g.addCounter = ac;
+  check('goes off: one real cycle (counters, untap, a token, untap), then the kill repeated', went && put['+1/+1'] >= 1 && g.bf.some(o => o.isToken), put);
   check('…and the opponent is out', h.eliminated || h.you.life <= 0, [lifeBefore, h.you.life]);
-  check('the paid untap (a -1/-1 counter) can be used more than once a turn', (g.commander.counters || {})['-1/-1'] >= 2, g.commander.counters);
+  check('the paid untap (a -1/-1 counter) can be used more than once a turn', put['-1/-1'] >= 2, put);
+  const c = g.commander.counters || {};
+  check('…and the host\'s +1/+1 and -1/-1 counters have annihilated (704.5q)', !((c['+1/+1'] || 0) > 0 && (c['-1/-1'] || 0) > 0), c);
 }
 
 console.log('a trigger loop that drains (Sanguine Bond and Exquisite Blood) is shortcut as a kill');

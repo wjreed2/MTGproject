@@ -121,7 +121,7 @@ function interpretText(text) {
   eat(/\bof that (?:creature )?type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !!t && o.def.subLc.includes(t); });   // "choose a creature type. Other permanents … of that type" (Selfless Safewright)
   eat(/\bof the chosen type\b|\bchosen type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !!t && o.def.subLc.includes(t); });
   eat(/\bof the chosen colou?r\b|\bchosen colou?r\b/g, (g, o, src) => (src && src.chosenColor ? o.def.colors.includes(src.chosenColor) : o.def.colors.some(c => g.identity.includes(c))));
-  const kw = /\bwith (flying|haste|trample|menace|reach|vigilance|defender|lifelink|deathtouch|first strike|double strike|flash|infect)\b/g;
+  const kw = /\bwith (flying|haste|trample|menace|reach|vigilance|defender|lifelink|deathtouch|first strike|double strike|flash|infect|wither|toxic|modular)\b/g;
   let m;
   const kwKey = key.replace(/\bwith (flash|haste|flying|trample|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike) or (flash|haste|flying|trample|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike)\b/g, ' ');   // "with X or Y": read above
   while ((m = kw.exec(kwKey))) { const k = m[1]; preds.push((g, o) => g.hadKw(o, k)); }

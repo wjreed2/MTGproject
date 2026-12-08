@@ -559,39 +559,54 @@ class Table {
     const dg = block.dg;
     const A = ag.chars(att), ak = A.keywords;
     const strikesFirst = k => k.has('first strike') || k.has('double strike');
-    const a = { p: Math.max(0, ag.combatPower(att)), t: A.toughness, dmg: att.damage, dt: false, dead: false, dealt: 0 };
-    const bs = block.blockers.filter(b => b.zone === 'battlefield').map(b => { const B = dg.chars(b); return { b, p: Math.max(0, dg.combatPower(b)), t: B.toughness, k: B.keywords, dmg: b.damage, dt: false, dead: false, dealt: 0, safe: preventsCombat(this, ag, att, dg, b) }; });
+    // Wither and infect: damage to a creature is -1/-1 counters (120.3d), which lower power and toughness for the
+    // regular damage step after first strike; `wc` counts them, `dmg` is marked damage.
+    const asCounters = k => k.has('infect') || k.has('wither');
+    const a = { p: Math.max(0, ag.combatPower(att)), t: A.toughness, dmg: att.damage, wc: 0, dt: false, dead: false, dealt: 0 };
+    const bs = block.blockers.filter(b => b.zone === 'battlefield').map(b => { const B = dg.chars(b); return { b, p: Math.max(0, dg.combatPower(b)), t: B.toughness, k: B.keywords, dmg: b.damage, wc: 0, dt: false, dead: false, dealt: 0, safe: preventsCombat(this, ag, att, dg, b) }; });
     let through = 0;
     const step = first => {
       const aHits = !a.dead && (first ? strikesFirst(ak) : (!strikesFirst(ak) || ak.has('double strike')));
       const hitters = bs.filter(x => !x.dead && (first ? strikesFirst(x.k) : (!strikesFirst(x.k) || x.k.has('double strike'))));
-      let back = 0, dt = false;
-      for (const x of hitters) { if (x.p <= 0 || preventsCombat(this, dg, x.b, ag, att)) continue; back += ag.allButOne(att, x.p); x.dealt += x.p; if (x.k.has('deathtouch')) dt = true; }
+      let back = 0, backC = 0, dt = false;
+      for (const x of hitters) { if (x.p <= 0 || preventsCombat(this, dg, x.b, ag, att)) continue; const n = ag.allButOne(att, x.p); if (asCounters(x.k)) backC += n; else back += n; x.dealt += n; if (x.k.has('deathtouch') && n > 0) dt = true; }
+      const toX = new Map();
       if (aHits) {
         let power = a.p;
         const live = bs.filter(x => !x.dead);
         live.forEach((x, i) => {
+          // lethal damage (702.19c): its toughness (already lowered by counters) less the damage marked on it
           const need = ak.has('deathtouch') ? 1 : Math.max(1, x.t - x.dmg);
           const give = i === live.length - 1 && !ak.has('trample') ? power : Math.min(power, need);
-          if (give > 0) { power -= give; if (!x.safe) { x.dmg += dg.allButOne(x.b, give); a.dealt += give; if (ak.has('deathtouch')) x.dt = true; } }
+          if (give > 0) { power -= give; if (!x.safe) { const n = dg.allButOne(x.b, give); toX.set(x, n); a.dealt += n; if (ak.has('deathtouch') && n > 0) x.dt = true; } }
         });
         if (ak.has('trample') && power > 0 && !preventsCombat(this, ag, att, dg, null)) through += power;
       }
-      if (back > 0) { a.dmg += back; if (dt) a.dt = true; }
-      for (const x of bs) if (!x.dead && (x.dmg >= x.t || x.dt) && !x.k.has('indestructible')) x.dead = true;
-      if (!a.dead && (a.dmg >= a.t || a.dt) && !ak.has('indestructible')) a.dead = true;
+      // all of this step's damage is dealt at once, then its results apply
+      for (const [x, n] of toX) { if (asCounters(ak)) { x.wc += n; x.t -= n; x.p = Math.max(0, x.p - n); } else x.dmg += n; }
+      if (back > 0) a.dmg += back;
+      if (backC > 0) { a.wc += backC; a.t -= backC; a.p = Math.max(0, a.p - backC); }
+      if (dt) a.dt = true;
+      for (const x of bs) if (!x.dead && (x.t <= 0 || ((x.dmg >= x.t || x.dt) && !x.k.has('indestructible')))) x.dead = true;
+      if (!a.dead && (a.t <= 0 || ((a.dmg >= a.t || a.dt) && !ak.has('indestructible')))) a.dead = true;
     };
     if (strikesFirst(ak) || bs.some(x => strikesFirst(x.k))) step(true);
     step(false);
     const out = { attDies: a.dead, killed: bs.filter(x => x.dead).map(x => x.b), through };
     if (!apply) return out;
     // A planeswalker that is a creature (Kaito) loses that much loyalty as well.
-    if (att.counters && att.counters.loyalty != null && a.dmg > (att.damage || 0)) att.counters.loyalty = Math.max(0, att.counters.loyalty - (a.dmg - (att.damage || 0)));
-    att.damage = a.dmg;
-    for (const x of bs) x.b.damage = x.dmg;
+    const toAtt = a.dmg - (att.damage || 0) + a.wc;
+    if (att.counters && att.counters.loyalty != null && toAtt > 0) att.counters.loyalty = Math.max(0, att.counters.loyalty - toAtt);
+    // Game#markDamage: marked damage or -1/-1 counters; deathtouch destroys at the next state-based check.
+    ag.markDamage(att, a.dmg - (att.damage || 0), null);
+    ag.markDamage(att, a.wc, { counters: true });
+    if (a.dt) att.deathtouched = true;
+    for (const x of bs) {
+      dg.markDamage(x.b, x.dmg - (x.b.damage || 0), null);
+      dg.markDamage(x.b, x.wc, { counters: true });
+      if (x.dt) x.b.deathtouched = true;
+    }
     ag.dirty(); dg.dirty();
-    for (const x of bs) if (x.dt) dg.destroy(x.b);
-    if (a.dt) ag.destroy(att);
     if (ak.has('lifelink') && a.dealt > 0) ag.gainLife(a.dealt);
     for (const x of bs) if (x.dealt > 0 && x.k.has('lifelink')) dg.gainLife(x.dealt);
     ag.dirty(); dg.dirty();

@@ -1876,6 +1876,25 @@ for (const top of [true, false]) {
   const tre = T.games[1].bf.filter(o => o.def.subLc && o.def.subLc.includes('treasure')).length;
   check('Goldspan Dragon (the AI\'s): the person\'s Shock at it makes the AI a Treasure', tre >= 1, { tre, refused: refusals(A) });
 }
+{
+  // Modular (the person's): their Shock kills their own Arcbound Worker. As the modular trigger goes on the stack they
+  // choose its target among their artifact creatures (the Ornithopter, not the Arcbound Stinger); on resolution they are
+  // asked whether to move the counters, and say yes.
+  const seen = [];
+  const { T, A } = scenario(deckOf(['Shock', 'Arcbound Worker', 'Arcbound Stinger', 'Ornithopter'], 'Mountain'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Mountain', 'Arcbound Worker', 'Arcbound Stinger', 'Ornithopter'], hand: ['Shock'] }, 1: {},
+      after(T) { for (const o of T.games[0].bf) if (/^Arcbound/.test(o.def.name)) o.counters = { '+1/+1': 1 }; } },   // placed by hand: the counters modular enters with
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.s) return null; A.s = 1; return { type: 'cast', card: { name: 'Shock' } }; },
+      ask(p) {
+        if (p.kind === 'choose' && p.what === 'targets' && p.source && p.source.name === 'Shock') { const w = p.options.find(o => o.name === 'Arcbound Worker'); return w ? { choose: [w.key] } : null; }
+        if (p.kind === 'choose' && p.what === 'targets' && p.source && p.source.name === 'Arcbound Worker') { seen.push(['target', p.options.map(o => o.name).sort().join(',')]); const o = p.options.find(x => x.name === 'Ornithopter'); return o ? { choose: [o.key] } : null; }
+        if (p.kind === 'yesno' && p.what === 'may' && p.card && p.card.name === 'Arcbound Worker') { seen.push(['may']); return { yes: true }; }
+        return null; } }, { maxTurns: 1 });
+  const orn = T.games[0].bf.find(o => o.def.name === 'Ornithopter'), st = T.games[0].bf.find(o => o.def.name === 'Arcbound Stinger');
+  check('Modular (the person\'s): the target is chosen as the trigger goes on the stack (Arcbound Stinger or Ornithopter), then "may" on resolution; the Ornithopter gets the +1/+1 counter',
+    seen.length === 2 && seen[0][0] === 'target' && seen[0][1] === 'Arcbound Stinger,Ornithopter' && seen[1][0] === 'may' && at(T, 0, 'Arcbound Worker') === 'graveyard' && !!orn && (orn.counters || {})['+1/+1'] === 1 && !!st && (st.counters || {})['+1/+1'] === 1,
+    { seen, worker: at(T, 0, 'Arcbound Worker'), orn: orn && orn.counters, st: st && st.counters, refused: refusals(A) });
+}
 
 {
   // Bident of Thassa (the person's): on the AI's turn, before combat, they activate it — the AI's Hill Giant, facing their

@@ -215,7 +215,10 @@ function classifyReplacement(rec) {
   const scope = a.replaces && a.replaces.scope;
   const text = lc(a.text) + ' ' + lc(e.text);
   if (/if you would copy a spell one or more times, instead copy it that many times plus an additional time/.test(text)) return { kind: 'read_elsewhere' };
-  if (/if you would gain life, you gain twice that much life instead/.test(text)) return { kind: 'read_elsewhere' };   // Game#gainLife (Rhox Faithmender)   // effects copy_spell (Twinning Staff)
+  if (/if you would gain life, you gain twice that much life instead/.test(text)) return { kind: 'read_elsewhere' };
+  // The keyword itself extracted as a replacement ("Infect" on Blight Mamba): Game#damageCreature / damageOpp read the
+  // keyword (Game#audit keeps the card blocking if its keyword list lacks it).
+  if (/^(infect|wither)\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere', keyword: lc(a.text).trim().replace(/\.$/, '') };   // Game#gainLife (Rhox Faithmender)   // effects copy_spell (Twinning Staff)
   const formula = lc(e.n && e.n.formula);
   if (scope && scope.controller === 'opp') return { kind: 'moot' };           // changes only what opponents do
   // "As Morophon enters, choose a creature type": the deck's own tribe is assumed chosen (run.loadDeck chosenType).
