@@ -20,7 +20,7 @@ const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'livin
   'buyback', 'replicate', 'entwine', 'fuse', 'awaken', 'splice', 'cipher', 'casualty',
   'split second', 'battle cry', 'mentor', 'training', 'bloodthirst', 'afflict', 'enlist', 'umbra armor', 'totem armor', 'read ahead',
   'plot', 'monstrosity', 'riot', 'ravenous', 'bargain', 'harmonize', 'freerunning', 'impending',   // K7b: Game#castable
-  'flanking', 'bushido', 'rampage']);   // EV2: Game#dispatchBlocks   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
+  'flanking', 'bushido', 'rampage', 'exploit']);   // EV2: Game#dispatchBlocks; exploit: Game#_entered + EXPLOIT_REC   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
 // Keywords that need nothing of their own here (KM1 audit): the evasion / protection keywords are read where they apply
 // (Table#canBlock, targeting, damage), keyword actions are ops of the card data's effects (scry, amass, populate …),
 // ability words label an ability the card data carries itself, and the deck-building ones (partner …) do nothing in play.
@@ -296,6 +296,36 @@ function monstrosityOptions(def) {
   }
   if (add.length) def.triggers = def.triggers.concat(add);
 }
+/**
+ * Explore (701.44, EV2): an ability whose whole effect is "<it|he|she|this creature|that creature|its name> explores[, then it
+ * explores again| X times]." or "target creature you control explores[, then it explores again]." runs the one op
+ * `{ op: 'explore', who, times, target }` (effects.js), whatever the data filed for it (a reveal, a counter, a look). `who`:
+ * 'self' (the source), 'evt' (the creature the trigger is about: "that creature", or "it" after "whenever a creature …
+ * enters"), 'target'. Any other ability that has something explore is not read: def.exploreUnread (flagged by Game#audit).
+ */
+const EXPLORE_TIMES = '(?:, then (?:it|he|she) explores again| x times)?';
+function exploreOptions(def) {
+  def.exploreUnread = [];
+  const nm = String(def.name || '').split(' // ')[0], first = nm.split(/,| of | the /)[0].trim();
+  const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const self = new RegExp('^(it|he|she|this creature|this permanent|that creature|' + esc(nm) + (first && first !== nm ? '|' + esc(first) : '') + ') explores' + EXPLORE_TIMES + '\\.$', 'i');
+  const tgt = new RegExp('^target creature you control explores' + EXPLORE_TIMES + '\\.$', 'i');
+  for (const list of ['triggers', 'activated', 'statics']) for (const r of def[list] || []) {
+    const t = String(r.a.text || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+    let body = t;
+    if (list === 'triggers') { const h = /^(?:[^—,]+ — )?(?:when|whenever|at)\b[^,]*, (.*)$/i.exec(t); if (h) body = h[1]; }
+    else if (list === 'activated') { const i = t.indexOf(': '); if (i > 0) body = t.slice(i + 2); body = body.replace(/\s*activate only as a sorcery\.$/i, ''); }
+    if (!/\bexplores?\b/i.test(body)) continue;
+    const m = self.exec(body), tm = !m && tgt.exec(body);
+    if (!m && !tm) { def.exploreUnread.push(t); continue; }
+    const times = /explores again/i.test(body) ? { kind: 'fixed', value: 2 } : / x times/i.test(body) ? { kind: 'x' } : { kind: 'fixed', value: 1 };
+    const sub = list === 'triggers' && r.a.trigger && r.a.trigger.subject;
+    const who = tm ? 'target' : /^that creature$/i.test(m[1]) || (/^it$/i.test(m[1]) && list === 'triggers' && sub && !sub.or_self && /^(?:[^—,]+ — )?whenever (?:a|an|another) [^,]*\benters\b/i.test(t)) ? 'evt' : 'self';
+    const e = { op: 'explore', who, times, text: body };
+    if (tm) e.target = { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 };
+    r.a.effects = [e];
+  }
+}
 /** Ravenous (702.156, Game#_entered + RAVENOUS_REC): the data's own copies of it (a trigger "Ravenous" / "If X is 5 or more") go. */
 function ravenousOptions(def) {
   if (!def.keywords.has('ravenous')) return;
@@ -363,6 +393,7 @@ function castOptions(def, entry) {
   spliceCipherCasualty(def, entry);
   plotOptions(def);
   monstrosityOptions(def);
+  exploreOptions(def);
   ravenousOptions(def);
   def.fuseDef = null;
   if (def.keywords.has('fuse') && def.layout === 'split' && def.backDef && !entry.isBack) {
@@ -715,6 +746,9 @@ function keywordTriggers(def) {
   }
   // Afflict N (702.130a): Game#combatPhase queues it as blockers are declared; the card data's own copy goes.
   // Flanking, bushido, rampage: Game#dispatchBlocks queues them (one per instance); the card data's own copy goes.
+  // Exploit: Game#_entered queues EXPLOIT_REC (one per instance, a granted one too); the card data's own copy ("Exploit",
+  // "you may sacrifice a creature") goes.
+  if (kw.has('exploit')) def.triggers = def.triggers.filter(r => r.keyword || !/^exploit\b/i.test(String(r.a.text || '').trim()));
   for (const k of ['flanking', 'bushido', 'rampage']) if (kw.has(k)) def.triggers = def.triggers.filter(r => r.keyword || !new RegExp('^(?:art )?' + k + '\\b', 'i').test(String(r.a.text || '').trim()));
   if (kw.has('afflict')) def.triggers = def.triggers.filter(r => r.keyword || !/^afflict\b/i.test(String(r.a.text || '').trim()));
   // Enlist (Game#enlist), umbra armor (Game#umbraSave), read ahead (Game#move): read from the keyword; the data's copy goes.
@@ -788,6 +822,9 @@ function tokenAbilities(text) {
   take(/equip (\{[^}]+\})\.?/i, m => ({ kind: 'activated', cost: { mana: m[1] }, effects: [{ op: 'attach', target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 } }] }));
   // Incubator: "{2}: Transform this token/artifact. It transforms into a 0/0 Phyrexian artifact creature."
   take(/(\{[^}]+\}): transform this (?:token|artifact)\.?(?: it transforms into a 0\/0 phyrexian artifact creature\.?)?/i, m => ({ kind: 'activated', cost: { mana: m[1] }, effects: [{ op: 'incubate_flip', text: 'Transform this token: a 0/0 Phyrexian artifact creature.' }] }));
+  // Map (111.10l): "{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery."
+  take(/\{1\}, \{T\}, sacrifice this (?:token|artifact): target creature you control explores\. activate only as a sorcery\.?/i, () => ({ kind: 'activated', cost: { mana: '{1}', tap: true, sacrifice: { or_self: true } },
+    effects: [{ op: 'explore', who: 'target', times: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 }, text: 'Target creature you control explores.' }], text: MAP_TEXT }));
   take(/this token can'?t block\.?/i, () => null);                                         // read from the text by the blocking rules
   take(/(?:this token|[a-z' ,-]+?)'?s power and toughness are each equal to [^.]+\.?/i, () => null);   // starPT (Beau's: named)
   take(/\btoxic \d+\b/i, () => null);
@@ -795,7 +832,10 @@ function tokenAbilities(text) {
   return rest ? null : out;
 }
 
+// A Map token (111.10l) is always this, whatever words the data gave it (some leave off the timing, some give none).
+const MAP_TEXT = '{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery.';
 function tokenDef(spec) {
+  if (spec && /^map$/i.test(String(spec.name || '').trim()) && spec.abilities_text !== MAP_TEXT) spec = Object.assign({}, spec, { types: spec.types || 'Artifact — Map', abilities_text: MAP_TEXT });
   const key = JSON.stringify([spec.name, spec.types, spec.pt, spec.abilities_text, spec.colors]);
   if (tokenCache.has(key)) return tokenCache.get(key);
   const tl = parseTypeLine(spec.types);

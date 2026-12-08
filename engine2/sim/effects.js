@@ -1476,6 +1476,43 @@ const OPS = {
     h.emit('becomes_monstrous', { obj: o, monstrousX: n });
     return true;
   },
+  /**
+   * Explore (701.44a): the exploring permanent's controller reveals the top card of their library. A land card goes to their
+   * hand; otherwise a +1/+1 counter goes on the permanent (only while it is still that object on the battlefield, 400.7) and
+   * the player may put the revealed card into their graveyard. It has explored even when some of that was impossible
+   * (701.44b: it left the battlefield, the library was empty): 'explores' { obj, card, land } after each one.
+   * e.who: 'self' | 'evt' | 'target' (cards.js exploreOptions); e.times: "then it explores again" / "X times".
+   */
+  explore(g, e, ctx) {
+    let who;
+    if (e.who === 'target') {
+      who = chosen(g, e, ctx, () => { const c = g.bf.filter(o => g.isCreature(o) && F.matches(g, e.target.object, o, ctx.src)); return c.length ? g.pilot.chooseCreatures(g, c, 1, 'explore', ctx) : []; })[0];
+      if (ctx.announcing || !who) return false;
+    } else {
+      if (ctx.announcing) return false;
+      who = e.who === 'evt' ? ctx.evt && ctx.evt.obj : ctx.src;
+      if (!who) return skip(g, ctx, 'explore: no exploring creature on record');
+    }
+    const n = F.quantity(g, e.times, ctx, 1);
+    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'explore: how many times');
+    const at = who.bfEntries || 0, wasOn = who.zone === 'battlefield';
+    const h = (wasOn && who.home) || g;                                            // its controller (last known, once it has left)
+    for (let i = 0; i < n && !h.over; i++) {
+      const still = wasOn && who.zone === 'battlefield' && (who.bfEntries || 0) === at && (who.home || g) === h;
+      const card = h.you.library[0] || null, land = !!(card && card.def.isLand);
+      if (!card) { h.note(`    ${who.def.name} explores: the library is empty`); if (still) h.addCounter(who, '+1/+1', 1); }   // no land revealed: 'otherwise'
+      else if (land) { h.note(`    ${who.def.name} explores: reveals ${card.def.name} (a land) → hand`); h.move(card, 'hand'); }
+      else {
+        h.note(`    ${who.def.name} explores: reveals ${card.def.name}`);
+        if (still) h.addCounter(who, '+1/+1', 1);
+        const away = h.pilot.chooseExploreGraveyard ? h.pilot.chooseExploreGraveyard(h, who, card) : !h.pilot.keepOnTop(h, card);
+        if (away && card.zone === 'library') { h.move(card, 'graveyard'); h.note(`    ${card.def.name} → graveyard`); }
+      }
+      h.emit('explores', { obj: who, card, land, controller: 'you' });
+    }
+    h.dirty();
+    return true;
+  },
   grant_keyword(g, e, ctx) {
     if (!e.keyword) return false;
     const kw = String(e.keyword).toLowerCase();
@@ -1757,6 +1794,8 @@ const OPS = {
     if (among) cands = cands.filter(o => ctx.revealed.includes(o));
     const top = e.library_position === 'top' || e.zone_to === 'library' || /put (that card|it|the card|them) on top\b/i.test(e.text || '');
     const to = top ? 'library' : (e.zone_to || 'hand');
+    // 701.23: the player searches (whether or not they find anything) — "whenever you / an opponent searches their library".
+    if (!ctx.announcing && !among) g.emit('searches_library', { controller: 'you' });
     const picks = g.pilot.chooseCards(g, cands, Math.min(n, cands.length), to);
     // "…put one onto the battlefield tapped and the other into your hand" (Cultivate, Kodama's Reach).
     const split = /put one onto the battlefield( tapped)? and the other into your hand/i.exec(e.text || ctx.abilityText || '');
@@ -2041,6 +2080,8 @@ const OPS = {
     const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null });
     const from = e.zone_from, to = e.zone_to;
     if (side(e, ctx, 'you') !== 'you') return false;
+    // "You may play an additional land this turn" filed as a play from hand (Enter the Unknown).
+    if (/^you may play (?:an?|one|two|three|\d+) additional lands? this turn\.?$/i.test(String(e.text || '').trim())) return extraLandThisTurn(g, e, ctx);
     // Manifest / cloak / manifest dread: the top card (or a card from hand) onto the battlefield face down as a 2/2.
     { const mt = /\b(manifest dread|manifests?|cloaks?)\b/i.exec((e.keyword || '') + ' ' + (e.text || ''));
       if (mt && (!to || to === 'battlefield')) {

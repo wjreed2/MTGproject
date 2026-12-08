@@ -411,6 +411,13 @@ class Game {
     // Block requirements ("must be blocked if able", "blocks it if able", "all creatures able to block it do so", provoke):
     // the kernel's blockers never read them.
     if (/\bmust be blocked\b|\bblocks? (?:it|this creature|[^.,]{1,40}) (?:this turn |this combat |each combat )?if able\b|\bable to block [^.]{1,60} do so\b/i.test(d.text || '')) this.skip(name, 'block requirement not modelled: ' + /[^.\n]*(?:must be blocked|if able|do so)[^.\n]*/i.exec(d.text)[0].trim().slice(0, 80));
+    // EV2 step 3: explore (701.44), exploit (702.110), "searches their library" — an ability that has something explore that
+    // cards.js exploreOptions could not read is flagged; a card using these that no kernel scenario has played sentence by
+    // sentence yet (ACTION_VERIFIED) stays blocking.
+    for (const t of d.exploreUnread || []) this.skip(name, 'explore not read: ' + String(t).slice(0, 80));
+    if (!d.isPermanent && (d.triggers || []).some(r => r.a.trigger && r.a.trigger.event === 'searches_library')) this.skip(name, 'reflexive trigger of a spell ("when you search your library this way"): not modelled');
+    else if (!(d.exploreUnread || []).length && actionEventCard(d) && !ACTION_VERIFIED.has(d.frontName || d.name) && !ACTION_VERIFIED.has(name))
+      this.skip(name, 'explore / exploit / library search trigger: not yet verified by a kernel scenario');
     if (!d.isPermanent) return;
     // A triggered ability whose event the kernel never emits never triggers in play ("whenever this creature blocks",
     // "is dealt damage", "becomes untapped", state triggers…): logged, so the card does not pass while it does nothing.
@@ -783,6 +790,10 @@ class Game {
       if (pick === 'haste') { this.addMod(obj, { kw: 'haste', riot: true }); this.note(`    riot: ${obj.def.name} gains haste`); }
       else { this.addCounter(obj, '+1/+1', 1); this.note(`    riot: ${obj.def.name} enters with a +1/+1 counter`); }
     }
+    // Exploit (702.110a): "When this creature enters, you may sacrifice a creature." One trigger per instance, a granted one
+    // too (Colonel Autumn, Henry Wu); EXPLOIT_REC resolves it.
+    if (this.isCreature(obj) && this.hasKw(obj, 'exploit') && !(this.table && this.table.locked(this, 'no_etb_trig')))
+      for (let i = this.kwInstances(obj, 'exploit'); i > 0; i--) this.queue.push({ src: obj, rec: EXPLOIT_REC, evt: { obj, controller: 'you', event: 'etb', entries: obj.bfEntries || 0 } });
     // Bloodthirst N (702.54a): "If an opponent was dealt damage this turn, this permanent enters with N +1/+1 counters on it."
     // Bloodthirst X (702.54c): "… enters with X +1/+1 counters on it, where X is the damage dealt to your opponents this turn."
     if (obj.def.bloodthirst && this.oppDamagedThisTurn()) {
@@ -1386,6 +1397,11 @@ class Game {
           const m = /^(?:whenever|when)\b[^,]*?(\+1\/\+1|-1\/-1|\b[a-z]+) counters?\b/i.exec(String(rec.a.text || '').replace(/^[^—]*— /, ''));
           if (m && !/^(one|more|a|an|any|the|of|those|that|these|or)$/i.test(m[1]) && m[1].toLowerCase() !== String(evt.kind).toLowerCase()) continue;
         }
+        // Nicanzil: "whenever a creature you control explores a land card / a nonland card" — the card it revealed (none: neither).
+        if (event === 'explores') { const m = /\bexplores an? (non)?land card\b/i.exec(rec.a.text || ''); if (m && (!evt.card || !!m[1] === !!evt.land)) continue; }
+        // Skull Skaab, Henry Wu: "exploits a nontoken creature" / "a non-Human creature" — the creature it sacrificed.
+        if (event === 'exploits') { const m = /\bexploits an? (nontoken|non-?([a-z]+)) creature\b/i.exec(rec.a.text || '');
+          if (m && (!evt.other || (m[2] && m[2].toLowerCase() !== 'token' ? F.hasSub(this, evt.other, m[2].toLowerCase()) : evt.other.isToken))) continue; }
         const selfOnly = sub && sub.or_self && !sub.types && !sub.sub && !sub.text && !sub.token && !sub.power_cmp;
         if (!onBf && !(sub && sub.or_self && evt.obj === src) && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;      // off-battlefield: only "when ~ itself…"
         if (alias === 'to_graveyard' && sub && !F.matches(this, Object.assign({}, sub, { text: null, zone: null, controller: null }), evt.obj, src)) continue;
@@ -4704,6 +4720,24 @@ function sagaLast(d) {
   const at = d.triggers.filter(r => r.a.trigger.event === 'saga_chapter').flatMap(chapterNums);
   return at.length ? Math.max(...at) : 1;
 }
+/**
+ * Exploit (702.110): as it resolves, its controller may sacrifice a creature (pilot.chooseExploit; the person is asked). The
+ * creature with exploit "exploits" that creature (702.110b): 'exploits' { obj, other, otherPower, otherToughness }, the
+ * exploited creature's last known power and toughness kept for "if the exploited creature had power 3 or greater". If the
+ * creature with exploit is no longer on the battlefield (the same object) as this resolves, a creature may still be
+ * sacrificed but nothing exploits it, so no "when this creature exploits" ability triggers.
+ */
+const EXPLOIT_REC = { a: { kind: 'triggered', trigger: { event: 'etb', controller_scope: 'you' }, effects: [], text: 'Exploit — when this creature enters, you may sacrifice a creature' }, idx: 'exploit', keyword: true,
+  run: (g, ctx) => {
+    const src = ctx.src, on = !!src && src.zone === 'battlefield' && !g.isForeign(src) && (src.bfEntries || 0) === ctx.evt.entries;
+    const cands = g.bf.filter(o => g.isCreature(o));
+    if (!cands.length) return;
+    const pick = g.pilot.chooseExploit ? g.pilot.chooseExploit(g, src, cands) : null;
+    if (!pick || !cands.includes(pick)) { g.note(`    exploit: ${src.def.name} — no creature sacrificed`); return; }
+    const ch = g.chars(pick), lki = { otherPower: ch.power, otherToughness: ch.toughness };
+    if (!g.sacrifice(pick)) return;
+    if (on) g.emit('exploits', Object.assign({ obj: src, other: pick, controller: 'you' }, lki));
+  } };
 const FLANKING_REC = { a: { kind: 'triggered', trigger: { event: 'becomes_blocked', controller_scope: 'you' }, effects: [], text: 'Flanking' }, idx: 'flanking', keyword: true,
   run: (g, ctx) => { const b = ctx.evt && ctx.evt.other; if (!b || b.zone !== 'battlefield') return; (b.home || g).addMod(b, { p: -1, t: -1, until: 'eot' }); (b.home || g).dirty(); g.note(`    flanking: ${b.def.name} gets -1/-1`); (b.home || g).sba(); } };
 const BUSHIDO_REC = { a: { kind: 'triggered', trigger: { event: 'block', controller_scope: 'you' }, effects: [], text: 'Bushido' }, idx: 'bushido', keyword: true,
@@ -4741,6 +4775,21 @@ const TRAINING_REC = { a: { kind: 'triggered', trigger: { event: 'attack', contr
 function attachedAway(g, src, filter) { return !!(src.attachedTo && src.attachedTo.home && src.attachedTo.home !== g && /^(enchanted|equipped) /i.test(String(filter.text || '').trim())); }
 /** "…, you may have ~ deal that much damage to any target. Do this only once each turn." (She-Hulk): the limit is on doing it. */
 function doOnceEachTurn(rec) { return !!(rec.a && /\bdo this only once each turn\b/i.test(rec.a.text || '')); }
+/** EV2 step 3: cards whose explore, exploit or "searches their library" parts a kernel scenario has played (scripts/sim-playtest-ev2-test.js). */
+const ACTION_VERIFIED = new Set(['Merfolk Branchwalker', 'Jadelight Ranger', 'Jadelight Spelunker', 'Wildgrowth Walker', 'Merfolk Cave-Diver',
+  'Lurking Chupacabra', 'Nicanzil, Current Conductor', 'Path of Discovery', 'Captain Kathryn Janeway', 'Enter the Unknown', "Miner's Guidewing",
+  'Seeker of Sunlight', 'River Herald Scout', 'Pathfinding Axejaw', "Ixalli's Diviner", "Queen's Agent", "Tishana's Wayfinder", 'Siren Lookout',
+  "Seekers' Squire", "Kinjalli's Dawnrunner", 'River Herald Guide', 'Brazen Buccaneers', 'Sunrise Seeker', 'Emissary of Sunrise', 'Cenote Scout',
+  'Dire Fleet Interloper',
+  'Silumgar Butcher', 'Sidisi, Undead Vizier', 'Vulturous Aven', 'Skull Skaab', 'Rakshasa Gravecaller', 'Colonel Autumn', 'Henry Wu, InGen Geneticist',
+  'Qarsi Sadist', 'Fell Stinger', 'Minister of Pain', 'Stitched Assistant', "Sidisi's Faithful", 'Loathsome Curator', 'Rot-Tide Gargantua', 'Repository Skaab',
+  'Archivist of Oghma', 'Wan Shi Tong, Librarian', 'Ob Nixilis, Unshackled']);
+function actionEventCard(d) {
+  const flat = list => (list || []).flatMap(e => [e].concat(e.sub ? flat(e.sub) : [], e.modes && e.modes.options ? e.modes.options.flatMap(flat) : []));
+  if (d.keywords.has('exploit') || /\bhave exploit\b/i.test(d.text || '')) return true;
+  if ((d.triggers || []).some(r => ['explores', 'exploits', 'searches_library'].includes(r.a.trigger && r.a.trigger.event))) return true;
+  return ['triggers', 'activated', 'statics', 'loyaltyAbilities'].some(k => (d[k] || []).some(r => flat(r.a.effects).some(e => e.op === 'explore')));
+}
 function restatedCond(rec) {
   if (rec._restated !== undefined) return rec._restated;
   // A damage trigger's condition that only repeats its head ("combat damage", "deals damage to an opponent"): read by damage-events.js.
@@ -4749,6 +4798,8 @@ function restatedCond(rec) {
   { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'state_trigger' && ST.read(rec, { name: '' }) && ST.condRead(rec)) return (rec._restated = true); }
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim().toLowerCase().replace(/[.,]$/, '');
   const head = String(rec.a.text || '').trim().toLowerCase().replace(/^(?:whenever|when) /, '');
+  // "exploits a nontoken / non-Human creature", "explores a land / nonland card": read by Game#_emit from the event.
+  { const ev = rec.a.trigger && rec.a.trigger.event; if ((ev === 'exploits' || ev === 'explores') && /^(?:exploits an? (?:nontoken|non-?[a-z]+) creature|explores an? (?:non)?land card)$/.test(t) && head.split(',')[0].includes(t)) return (rec._restated = true); }
   return (rec._restated = !!t && !/^(?:if|as long as|unless|only|during|while)\b/.test(t) && /^(?:whenever|when) /i.test(String(rec.a.text || '').trim()) && head.startsWith(t) && /^[,.]/.test(head.slice(t.length)));
 }
 const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };
@@ -4760,7 +4811,7 @@ const KERNEL_EVENTS = new Set(['activates_ability', 'attack', 'becomes_tapped', 
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
   'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
   'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
-  'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous']);
+  'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous', 'searches_library', 'explores', 'exploits']);
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();

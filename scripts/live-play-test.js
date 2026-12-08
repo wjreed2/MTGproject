@@ -2585,6 +2585,33 @@ for (const c of require('./fixtures/playtest-cards-ev2.json').cards) if (!ALL.ha
   check("Goblin Cadets (the person's): blocked by seat 1, the person picks the target opponent (seat 2), who gains control of it",
     asks.length === 1 && T.games[2].bf.some(o => o.def.name === 'Goblin Cadets') && !T.games[0].bf.some(o => o.def.name === 'Goblin Cadets'), { asks, s2: T.games[2].bf.map(o => o.def.name) });
 }
+{
+  // Vulturous Aven (the person's): "Exploit. When this creature exploits a creature, you draw two cards and you lose 2 life."
+  // As exploit resolves the person is asked which creature to sacrifice (or none) and picks Memnite over Hill Giant.
+  const asks = [];
+  const { T } = scenario(deckOf(['Vulturous Aven', 'Memnite', 'Hill Giant'], 'Swamp'), [deckOf([], 'Mountain')],
+    { 0: { battlefield: ['Memnite', 'Hill Giant', 'Swamp', 'Swamp', 'Swamp', 'Swamp'], hand: ['Vulturous Aven'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.cast) return null; A.cast = true; return { type: 'cast', card: { name: 'Vulturous Aven' } }; },
+      ask(p) {
+        if (p.kind === 'choose' && p.what === 'exploit') { asks.push(p.options.map(o => o.name).sort().join(',') + ' min ' + p.min); return { choose: [p.options.find(o => o.name === 'Memnite').key] }; }
+        return null; } }, { maxTurns: 1 });
+  const g0 = T.games[0];
+  check("Vulturous Aven (the person's): asked which creature to exploit (none allowed); Memnite sacrificed, Hill Giant stays; draws two, loses 2",
+    asks.length === 1 && /Memnite/.test(asks[0]) && /Hill Giant/.test(asks[0]) && at(T, 0, 'Memnite') === 'graveyard' && at(T, 0, 'Hill Giant') === 'battlefield' && g0.you.life === 38,
+    { asks, m: at(T, 0, 'Memnite'), life: g0.you.life });
+}
+{
+  // Merfolk Branchwalker (the person's): "When this creature enters, it explores." A nonland card is revealed: the person is
+  // asked whether it goes to the graveyard and says yes.
+  const asks = [];
+  const { T } = scenario(deckOf(['Merfolk Branchwalker', 'Hill Giant', 'Gray Ogre', 'Memnite'], 'Forest'), [deckOf([], 'Mountain')],
+    { 0: { battlefield: ['Forest', 'Forest'], hand: ['Merfolk Branchwalker'], bottom: ['Forest'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.cast) return null; A.cast = true; return { type: 'cast', card: { name: 'Merfolk Branchwalker' } }; },
+      ask(p) { if (p.kind === 'yesno' && p.what === 'explore') { asks.push(p.text); return { yes: true }; } return null; } }, { maxTurns: 1 });
+  const g0 = T.games[0], mb = g0.bf.find(o => o.def.name === 'Merfolk Branchwalker');
+  check("Merfolk Branchwalker (the person's): explores a nonland card; the person is asked and puts it into the graveyard; a +1/+1 counter",
+    asks.length === 1 && !!mb && (mb.counters || {})['+1/+1'] === 1 && g0.you.graveyard.some(o => ['Hill Giant', 'Gray Ogre', 'Memnite'].includes(o.def.name)), { asks, c: mb && mb.counters, gy: g0.you.graveyard.map(o => o.def.name) });
+}
 
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');

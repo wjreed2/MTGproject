@@ -411,6 +411,7 @@ function makeHumanPilot(D) {
     chooseUnlessDamage(g, ctx, w) {
       return D.yesno({ what: 'unless', card: w.src, text: `${w.src.def.name}: have it deal ${w.n} damage to you to stop its effect?`, dflt: false });
     },
+    chooseExploreGraveyard(g, explorer, card) { return D.yesno({ what: 'explore', card, text: `${explorer.def.name} explores: ${card.def.name} was revealed. Put it into your graveyard? (no: it stays on top of your library)`, dflt: ai.chooseExploreGraveyard(g, explorer, card), yesWord: 'Graveyard', noWord: 'Keep on top' }); },
     keepOnTop(g, obj) { return D.yesno({ what: 'scry', private: true, card: obj, text: `${obj.def.name} is on top of your library. Keep it there? (no: away)`, dflt: ai.keepOnTop(g, obj) }); },
     declineDraw(g, n) { return !D.yesno({ what: 'may_draw', text: `Draw ${n === 1 ? 'a card' : n + ' cards'}?`, dflt: !ai.declineDraw(g, n) }); },
     wantsDiscard(g, n) { return D.yesno({ what: 'may_discard', text: `Discard ${n === 1 ? 'a card' : n + ' cards'} (to get what follows)?`, dflt: ai.wantsDiscard(g, n) }); },
@@ -544,9 +545,14 @@ function makeHumanPilot(D) {
     chooseSacX(g, src, ex) {
       return D.askNumber({ what: 'sacrifice_x', card: src, text: `${src.def.name}: sacrifice how many ${ex.sacKind}s (X, 1 to ${ex.sacXMax})?`, min: 1, max: ex.sacXMax, dflt: ex.sacXDflt });
     },
+    /** Exploit (702.110a): sacrifice one of these creatures, or none. */
+    chooseExploit(g, src, cands) {
+      const r = D.choose({ what: 'exploit', text: `${src.def.name} (exploit): you may sacrifice a creature (or choose none)`, cands, min: 0, max: 1, dflt: [ai.chooseExploit(g, src, cands)].filter(Boolean), source: src, suggest: false });
+      return (r && r[0]) || null;
+    },
     /** Enlist: tap one of these to add its power to the attacker, or none. */
     chooseEnlist(g, attacker, cands) {
-      const r = D.choose({ what: 'enlist', text: `${attacker.def.name} has enlist: tap a non-attacking creature to add its power until end of turn? (or choose none)`, cands, min: 0, max: 1, dflt: ai.chooseEnlist(g, attacker, cands), source: attacker });
+      const r = D.choose({ what: 'enlist', text: `${attacker.def.name} has enlist: tap a non-attacking creature to add its power until end of turn? (or choose none)`, cands, min: 0, max: 1, dflt: [ai.chooseEnlist(g, attacker, cands)].filter(Boolean), source: attacker });
       return (r && r[0]) || null;
     },
     /** Read ahead: which chapter the Saga starts at. */
