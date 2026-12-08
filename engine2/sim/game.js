@@ -20,7 +20,7 @@ const { makeOpponent } = require('./opponent');
 
 const START_LIFE = 40, OPPONENTS = 3, MAX_HAND = 7;
 const EMPTY_KW = new Set();
-const KEYWORD_COUNTERS = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'trample', 'vigilance']);
+const KEYWORD_COUNTERS = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'decayed', 'exalted', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'shadow', 'trample', 'vigilance']);   // 122.1b
 const MAX_MANA_PER_SOURCE = 60, MAX_COUNTERS = 1e9;
 const PERMANENT_TYPE_SET = new Set(['artifact', 'creature', 'enchantment', 'planeswalker', 'battle']);
 const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'overload', 'mutate', 'foretell', 'bestow', 'awaken']);
@@ -185,6 +185,10 @@ class Game {
           }
           continue;
         }
+        // Old Way Phyrexian: "Creatures you control with toxic lose toxic and gain infect." Applied after every other grant
+        // (_chars), so a creature that was given toxic loses it too (613.8 dependency).
+        { const lg = e.op === 'grant_keyword' && /^creatures you control with ([a-z]+) lose \1 and gain ([a-z]+)\.?$/i.exec(String(a.text || '').trim());
+          if (lg) { out.push({ src, e: { op: 'lose_gain', lose: lg[1].toLowerCase(), gain: lg[2].toLowerCase() }, filter: { types: ['creature'], controller: 'you' }, self: false, cross: false }); continue; } }
         if (e.op !== 'pump' && e.op !== 'grant_keyword' && e.op !== 'set_pt') continue;
         // "Creatures you control have trample." with no target in the data (Archetype of Aggression): all of them, not itself only.
         if (!filter && e.op === 'grant_keyword' && /^(other )?creatures you control have [a-z ]+\.?$/i.test(String(a.text || '').trim())) { out.push({ src, e, filter: Object.assign({ types: ['creature'], controller: 'you' }, /^other /i.test(String(a.text).trim()) ? { other: true } : {}), self: false, cross: false }); continue; }
@@ -291,11 +295,30 @@ class Game {
     ch.power += plus; ch.toughness += plus;
     if (obj.mods) for (const m of obj.mods) { ch.power += m.p || 0; ch.toughness += m.t || 0; if (m.kw) ch.keywords.add(m.kw); }
     if (obj.mods) for (const m of obj.mods) if (m.loseKw) for (const k of m.loseKw) ch.keywords.delete(k);      // Shadowspear: lost after every gain
+    for (const ce of this.continuous()) if (ce.e.op === 'lose_gain' && ch.keywords.has(ce.e.lose) && F.matches(this, ce.filter, obj, ce.src, null, { basePT: true })) { ch.keywords.delete(ce.e.lose); ch.keywords.add(ce.e.gain); }
     // Archetype of Aggression (an opponent's): "Creatures your opponents control lose trample and can't have or gain trample."
     if (ch.keywords.has('trample') && this.table && this.livingOpps().some(p => p.game && p.game.bf.some(x => !x.neutered && (x.def._noTrample !== undefined ? x.def._noTrample : (x.def._noTrample = /creatures your opponents control lose trample and can'?t have or gain trample/i.test(x.def.text || '')))))) ch.keywords.delete('trample');
     return ch;
   }
   hasKw(obj, kw) { return this.chars(obj).keywords.has(kw); }
+  /**
+   * How many instances of keyword `kw` the permanent has (702.83b exalted, each triggers on its own): printed, plus each
+   * static of yours that grants it to this permanent, plus each grant until end of turn. 0 when it has lost its abilities.
+   */
+  kwInstances(obj, kw) {
+    if (!this.hasKw(obj, kw)) return 0;
+    let n = obj.def.keywords.has(kw) && !obj.neutered ? 1 : 0;
+    for (const ce of this.continuous()) {
+      const e = ce.e;
+      if (e.op !== 'grant_keyword' || String(e.keyword || '').toLowerCase() !== kw) continue;
+      if (ce.self ? ce.src !== obj : !F.matches(this, ce.filter, obj, ce.src, null, { basePT: true })) continue;
+      if (e.condition && F.condition(this, e.condition, { src: ce.src, obj }) !== true) continue;
+      n++;
+    }
+    for (const m of obj.mods || []) if (m.kw === kw) n++;
+    if (obj.counters && obj.counters[kw] > 0) n++;                                   // a keyword counter (122.1b)
+    return Math.max(1, n);
+  }
   ownerOf(obj) { return obj.home && obj.home !== this ? obj.home : this; }
   /** As hasKw, but for something that has just left the battlefield, as it last was there. */
   hadKw(obj, kw) { return obj.zone !== 'battlefield' && obj.lastKw && obj.lastKwMove === obj.moves ? obj.lastKw.has(kw) : this.hasKw(obj, kw); }
@@ -349,7 +372,17 @@ class Game {
     if (d.isVehicle && !d.crew) this.skip(name, 'vehicle with no readable crew cost (never crewed)');
     for (const rec of d.replacements) if (!this._simpleReplacement(rec) && !selfGyExileRec(d, rec) && !((k => k && (!k.keyword || d.keywords.has(k.keyword)))(R.classifyReplacement(rec))) && !faceUpReplacement(rec) && !(d.isLand && /enters? (the battlefield )?tapped/i.test(rec.a.text || ''))) this.skip(d.name, 'replacement effect: ' + (rec.a.text || '').slice(0, 80));
     for (const r of d.restrictions) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim()) && !ALL_TARGETS.test(r.text || '')) this.skip(d.name, 'cast restriction: ' + r.text);   // "Activate only …": the ability's (Game#activatable)
+    // Block requirements ("must be blocked if able", "blocks it if able", "all creatures able to block it do so", provoke):
+    // the kernel's blockers never read them.
+    if (/\bmust be blocked\b|\bblocks? (?:it|this creature|[^.,]{1,40}) (?:this turn |this combat |each combat )?if able\b|\bable to block [^.]{1,60} do so\b/i.test(d.text || '')) this.skip(name, 'block requirement not modelled: ' + /[^.\n]*(?:must be blocked|if able|do so)[^.\n]*/i.exec(d.text)[0].trim().slice(0, 80));
     if (!d.isPermanent) return;
+    // A triggered ability whose event the kernel never emits never triggers in play ("whenever this creature blocks",
+    // "is dealt damage", "becomes untapped", state triggers…): logged, so the card does not pass while it does nothing.
+    for (const rec of d.triggers) {
+      const ev = rec.a && rec.a.trigger && rec.a.trigger.event;
+      if (!ev || rec.keyword || aliasOf(rec) || KERNEL_EVENTS.has(ev) || SAME_EVENT[ev]) continue;
+      this.skip(name, 'trigger event never happens in play (' + ev + '): ' + String(rec.a.text || '').slice(0, 80));
+    }
     for (const rec of d.statics) {
       for (const e of rec.a.effects || []) {
         if (/no maximum hand size/i.test((e.text || '') + (rec.a.text || ''))) continue;
@@ -548,6 +581,8 @@ class Game {
     // flying dies" (603.10): good while the card stays where it went (Game#hadKw).
     obj.moves = (obj.moves || 0) + 1;
     if (obj.zone === 'battlefield' && to !== 'battlefield') { const lk = this.chars(obj); obj.lastKw = new Set(lk.keywords); obj.lastPower = lk.power; obj.lastKwMove = obj.moves; }
+    // Leaving at the same time as others (a state-based check, a sweeper): they see each other leave (603.10a).
+    { const T = this.table || this; if (obj.zone === 'battlefield' && to !== 'battlefield' && T.lookBack) T.lookBack.push({ obj, g: this }); }
     if (from === 'exile') obj.onAdventure = false;
     if (to === 'graveyard') { const k = from === 'battlefield' ? this.dmgKey() : null; obj.gyFromBf = k; if (obj.ownerCard && obj.ownerCard.card) obj.ownerCard.card.gyFromBf = k; }   // "put there from the battlefield this turn"
     if (to === 'graveyard' && obj.def.isCreature && !obj.isToken) this.gyCreatureKey = this.turnKey;
@@ -994,7 +1029,16 @@ class Game {
   lose(reason) { if (this.table) return this.table.eliminate(this, reason); if (this.over) return; if (!/conced/i.test(String(reason || '')) && this.bf.some(o => !o.neutered && /\byou can'?t lose the game\b/i.test(o.def.text || ''))) return; this.over = true; this.won = false; this.winReason = reason; this.note(`LOSS — ${reason}`); }
 
   sba() {
-    for (let guard = 0; guard < 50; guard++) {
+    for (let guard = 0; guard < 50; guard++) if (!this.sbaPass()) break;
+  }
+  /**
+   * One check of the state-based actions (704.3): everything it puts into a graveyard leaves at the same time, so each
+   * sees the others leave (603.10a: Game#_emit looks back at the batch, `lookBack`). Returns whether anything changed.
+   */
+  sbaPass() {
+    const T = this.table || this, own = !T.lookBack;
+    if (own) T.lookBack = [];
+    try {
       let changed = false;
       for (const o of this.bf.slice()) {
         if (!this.isCreature(o) || o.zone !== 'battlefield') continue;
@@ -1042,8 +1086,8 @@ class Game {
         { const c = o.counters; if (c && c['+1/+1'] > 0 && c['-1/-1'] > 0) { const k = Math.min(c['+1/+1'], c['-1/-1']); c['+1/+1'] -= k; c['-1/-1'] -= k; this.dirty(); changed = true; } }
         if (d.isPlaneswalker && o.counters && o.counters.loyalty != null && o.counters.loyalty <= 0) { this.note(`    ${d.name} has no loyalty left`); this.move(o, 'graveyard'); changed = true; }
       }
-      if (!changed) break;
-    }
+      return changed;
+    } finally { if (own) T.lookBack = null; }
   }
 
   // ── events & triggers ─────────────────────────────────────────────────────
@@ -1116,10 +1160,16 @@ class Game {
     if (gyEvt && !sources.length) return;
     // The thing itself, once it has left (its own "when this dies") — never another player's: that one is theirs to trigger.
     const extra = evt.obj && evt.controller !== 'opp' && evt.obj.def.triggers.length && sources.indexOf(evt.obj) < 0 ? evt.obj : null;
-    for (let i = 0; i <= sources.length; i++) {
-      const src = i < sources.length ? sources[i] : extra;
+    // 603.10a: permanents of yours that left the battlefield at the same time as this one look back: their leaves-the-battlefield
+    // abilities ("whenever another creature dies") see it, as they were on the battlefield.
+    const T0 = this.table || this, back = (event === 'dies' || event === 'ltb') && T0.lookBack && T0.lookBack.length
+      ? T0.lookBack.filter(x => x.g === this && x.obj !== evt.obj && x.obj.zone !== 'battlefield' && x.obj.def.triggers.length && sources.indexOf(x.obj) < 0).map(x => x.obj) : [];
+    const all = back.length ? sources.concat(back) : sources;
+    for (let i = 0; i <= all.length; i++) {
+      const src = i < all.length ? all[i] : extra;
       if (!src) continue;
-      const onBf = src.zone === 'battlefield';
+      if (src === extra && back.includes(src)) continue;
+      const onBf = src.zone === 'battlefield' || (i >= sources.length && i < all.length);
       for (const rec of src.def.triggers) {
         const tr = rec.a.trigger;
         if (!this.active(src, rec)) continue;
@@ -1263,7 +1313,7 @@ class Game {
     const { src, rec, evt } = x || q;
     const ctx = { src, evt, trigger: true, abilityText: rec.a.text || '' };
     if (q.carry) { ctx.carried = true; for (const k of Object.keys(q.carry)) if (ctx[k] === undefined) ctx[k] = q.carry[k]; }   // a delayed trigger: what its maker knew
-    const tc = rec.a.trigger.condition;
+    const tc = restatedCond(rec) ? null : rec.a.trigger.condition;
     src.used = src.used || {};
     if (rec.a.trigger.once_each_turn && src.used['t' + rec.idx] === this.turnKey) return null;
     if (rec.check && !rec.check(this, ctx)) return null;       // a keyword's own "if"
@@ -1303,7 +1353,7 @@ class Game {
     const { src, rec } = x || q;
     if (src && src.def) this.exercise(src.def);
     // An "if" clause is checked again as the ability resolves.
-    const tc = rec.a.trigger.condition;
+    const tc = restatedCond(rec) ? null : rec.a.trigger.condition;
     if (this.table && tc && !konrad(rec, 'creature_card_gy') && F.condition(this, tc, ctx) !== true) return;
     if (effects.fizzles(this, ctx)) { this.note(`  ↳ ${src.def.name}'s trigger fizzles (no legal target)`); return; }
     const rk = 'r' + rec.idx + ':' + this.turnKey;
@@ -3004,7 +3054,7 @@ class Game {
     if (opts.haste) n.mods = (n.mods || []).concat({ kw: 'haste', until: 'eot' });
     n.zone = 'battlefield'; this.you.battlefield.push(n); this.dirty();
     if (this.table) this.table.crossDirty = true;
-    if (opts.temp) this.endStep.push(() => {
+    if (opts.temp) ((this.table && this.table.active) || this).endStep.push(() => {   // the end of this turn, whoever's it is
       if (n.zone !== 'battlefield' || !n.stolen) return;
       this._remove(n); n.zone = 'gone'; n.stolen = null; this.dirty();
       if (!h.eliminated) { o.zone = 'battlefield'; o.tapped = n.tapped; o.damage = 0; h.you.battlefield.push(o); h.dirty(); this.note(`${o.def.name} goes back to ${h.name}`); }
@@ -3574,6 +3624,10 @@ class Game {
       this.attackedThisTurn = true;
       this.attackersTurn = (this.attackersKey === this.turnKey ? this.attackersTurn : 0) + attackers.length; this.attackersKey = this.turnKey;
       for (const o of attackers) this.emit('attack', { obj: o, opp: (this.attackPlan && this.attackPlan.get(o)) || undefined });
+      // Exalted (702.83a/b): "Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn",
+      // once for each instance of exalted among the permanents you control.
+      if (this.combat.declared.length === 1) { const lone = this.combat.declared[0];
+        for (const o of this.bf) for (let i = this.kwInstances(o, 'exalted'); i > 0; i--) this.queue.push({ src: o, rec: EXALTED_REC, evt: { obj: lone, controller: 'you', event: 'attack' } }); }
       // The Ring, level 2: whenever your Ring-bearer attacks, draw a card, then discard a card.
       if (this.ringLevel >= 2 && this.ringBearer && attackers.includes(this.ringBearer)) { this.note('    the Ring: draw, then discard'); this.draw(1); for (const o of this.pilot.chooseDiscard(this, 1, null)) this.discard(o); }
       // Firebending N: whenever this creature attacks, add N {R} that lasts until end of combat.
@@ -3619,7 +3673,7 @@ class Game {
         if (this.over || o.zone !== 'battlefield') continue;
         const ch = this.chars(o);
         let dmg = Math.max(0, this.combatPower(o)) * (ch.keywords.has('double strike') ? 2 : 1);
-        const toxic = o.def.keywords.get('toxic');
+        const toxic = ch.keywords.has('toxic') ? o.def.keywords.get('toxic') : null;   // lost toxic (Old Way Phyrexian): none
         const opp = this.pilot.chooseDefender(this, o, dmg);
         if (!opp) break;
         if (blocks && blocks.has(o)) { dmg = this.table.fight(this, o, blocks.get(o)); if (dmg <= 0) continue; }
@@ -3824,7 +3878,27 @@ function spellTargetsClause(rec, src) {
 // "Whenever you cast or copy an instant or sorcery spell" (magecraft), "…spell, or copy thereof": they hear a spell copy too.
 const COPY_TRIG = /\bcast or copy\b|\bor (?:a )?cop(?:y|ies) (?:thereof|of (?:it|one|that spell))\b/i;
 // Trigger events the extraction names one way and the kernel emits another (vocabulary p13).
+// Exalted's trigger (Game#combatPhase queues it with the lone attacker as the event's object).
+const EXALTED_REC = { a: { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you' }, effects: [], text: 'Exalted' }, idx: 'exalted', keyword: true,
+  run: (g, ctx) => { const o = ctx.evt && ctx.evt.obj; if (!o || o.zone !== 'battlefield' || (o.home || g) !== g) return; g.addMod(o, { p: 1, t: 1, until: 'eot' }); g.note(`    ${o.def.name} gets +1/+1 (exalted)`); } };
+/** A trigger "condition" that only restates the trigger event itself (Vampiric Dragon: "a creature dealt damage by this creature
+ * this turn dies", already the event and its subject): nothing more to check. An "if …" clause is a real condition. */
+function restatedCond(rec) {
+  if (rec._restated !== undefined) return rec._restated;
+  const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim().toLowerCase().replace(/[.,]$/, '');
+  const head = String(rec.a.text || '').trim().toLowerCase().replace(/^(?:whenever|when) /, '');
+  return (rec._restated = !!t && !/^(?:if|as long as|unless|only|during|while)\b/.test(t) && /^(?:whenever|when) /i.test(String(rec.a.text || '').trim()) && head.startsWith(t) && /^[,.]/.test(head.slice(t.length)));
+}
 const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };
+// Every event Game#emit / #_emit is called with (keep in step), plus those read another way: saga chapters
+// (Game#addCounter), "deals damage" (heard as deal_combat_damage).
+const KERNEL_EVENTS = new Set(['activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
+  'combat_damage_to_you', 'counter_placed', 'countered_spell', 'creature_card_gy', 'creature_leaves_gy', 'daynight', 'deal_combat_damage',
+  'die_roll', 'dies', 'discard', 'draw', 'draw_step', 'dungeon_completed', 'end_step', 'etb', 'exiled', 'exiled_from_hand', 'foretold',
+  'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
+  'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
+  'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
+  'saga_chapter', 'deals_damage']);
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();

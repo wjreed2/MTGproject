@@ -448,7 +448,9 @@ function quantity(g, n, ctx, dflt) {
   if (n.kind === 'fixed') return n.value == null ? (dflt === undefined ? 1 : dflt) : n.value;
   // X on a permanent that was cast with X ("When this enters, create X tokens"): what was paid.
   if (n.kind === 'x' && !(ctx && ctx.x != null) && !n.formula && ctx && ctx.src && ctx.src.paidX != null) return ctx.src.paidX;
-  if (n.kind === 'x' && !(n.formula && !(ctx && ctx.x != null))) return ctx && ctx.x != null ? ctx.x : null;   // "X, where X is …" falls through to the formula
+  // "Bolster X, where X is the number of cards in your hand" (Sunbringer's Touch): with no {X} to pay, X is the formula.
+  const noXCost = !!(n.formula && ctx && ctx.spell && ctx.src && ctx.src.def && ctx.src.def.cost && !ctx.src.def.cost.x);
+  if (n.kind === 'x' && !noXCost && !(n.formula && !(ctx && ctx.x != null))) return ctx && ctx.x != null ? ctx.x : null;   // "X, where X is …" falls through to the formula
   if (n.kind === 'count') {
     const of = n.of || {};
     // Volo: "a card for each creature type noted for target permanent you control named Volo's Journal" — the types the
@@ -518,6 +520,8 @@ function quantity(g, n, ctx, dflt) {
   if (/basic land types? among lands you control/.test(f)) return new Set(g.bf.filter(o => o.def.isLand).flatMap(o => o.def.subLc.filter(s => BASIC_TYPES.has(s)))).size;
   { const pcm = /^(?:for each|the number of) (experience|energy) counters? you have$/.exec(f.trim()); if (pcm) return ((g.you.pcounters || {})[pcm[1]]) || 0; }
   if (/^for each time (it|this spell|this creature|this artifact) was kicked$/.test(f.trim())) return (src && src.kicked) || 0;
+  // Rumbling Aftershocks: "…equal to the number of times that spell was kicked" — the spell the trigger is about.
+  if (/^(?:equal to )?the number of times that spell was kicked$/.test(f.trim())) { const sp = ctx && ctx.evt && ctx.evt.obj; return sp ? (sp.kicked || 0) : null; }
   let cm = /^(?:a card |1 |one )?for each ([a-z0-9+\/-]+) counter on (?:it|this [a-z]+|~|[a-z' ,]+)$/.exec(f.trim());
   if (cm && src) return (src.counters || {})[cm[1]] || 0;
   cm = /^twice x$/.exec(f.trim());

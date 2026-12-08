@@ -16,10 +16,10 @@ const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'livin
   'crew', 'persist', 'undying', 'delve', 'affinity', 'convoke', 'ascend', 'storm',
   'evolve', 'eternalize', 'embalm', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
   'aftermath', 'improvise', 'retrace', 'jump-start', 'rebound', 'myriad', 'devour', 'boast', 'hideaway', 'changeling', 'soulbond', 'desertwalk', 'start your engines!', 'max speed', 'cascade', 'mutate',
-  'morph', 'megamorph', 'disguise', 'manifest', 'cloak', 'manifest dread', 'bestow', 'disturb', 'prototype',
+  'morph', 'megamorph', 'disguise', 'manifest', 'cloak', 'manifest dread', 'bestow', 'disturb', 'prototype', 'exalted',
   'buyback', 'replicate', 'entwine', 'fuse', 'awaken']);
 const KEYWORDS_MOOT = new Set(['trample', 'menace', 'reach', 'first strike', 'deathtouch', 'hexproof', 'shroud', 'ward',
-  'protection', 'fear', 'intimidate', 'skulk', 'shadow', 'horsemanship', 'flanking', 'unblockable', 'goad',
+  'protection', 'fear', 'intimidate', 'skulk', 'shadow', 'horsemanship', 'unblockable', 'goad',
   'islandwalk', 'mountainwalk', 'swampwalk', 'forestwalk', 'plainswalk', 'landwalk', 'regenerate', 'enchant',
   'scry', 'surveil', 'treasure', 'food', 'clue', 'mill', 'fight', 'kicker', 'multikicker', 'overload', 'foretell',
   'banding', 'bushido', 'rampage', 'provoke', 'partner', "doctor's companion", 'prowl', 'behold', 'blight', 'eminence', 'changeling', 'devoid', 'manifest', 'investigate',
@@ -27,7 +27,7 @@ const KEYWORDS_MOOT = new Set(['trample', 'menace', 'reach', 'first strike', 'de
   'threshold', 'delirium', 'metalcraft', 'constellation', 'heroic', 'battalion', 'pack tactics', 'exert', 'mentor',
   'max speed', 'start your engines!', 'choose a background', 'friends forever', 'lieutenant', 'revolt', 'ferocious',
   'formidable', 'hellbent', 'spell mastery', 'converge', 'domain', 'coven', 'alliance', 'enrage', 'battle cry',
-  'exalted', 'afflict', 'training', 'riot', 'adapt', 'amass', 'populate', 'conjure', 'venture into the dungeon',
+  'afflict', 'training', 'riot', 'adapt', 'amass', 'populate', 'conjure', 'venture into the dungeon',
   'monstrosity', 'support', 'bolster', 'fabricate', 'connive', 'incubate', 'discover', 'learn', 'seek', 'role token',
   'descend', 'celebration', 'bargain', 'will of the council', 'council\'s dilemma', 'parley', 'tempting offer',
   'join forces', 'undergrowth', 'addendum', 'adamant', 'kinship', 'chroma', 'grandeur', 'sweep', 'radiance',
@@ -456,6 +456,9 @@ function keywordTriggers(def) {
     if (plan && g.pilot.chooseMayPay && !g.pilot.chooseMayPay(g, { src }, { mana: (cost.generic ? '{' + cost.generic + '}' : '') + cost.pips.map(p => '{' + p + '}').join('') + ' (' + what + ')' })) plan = null;
     if (plan) { g.pay(plan); g.note(`    pay ${what} for ${src.def.name}`); } else { g.note(`    ${what} not paid`); g.sacrifice(src); }
   };
+  // Exalted (702.83): Game#combatPhase puts one trigger per instance on the stack (granted ones too); the card data's own
+  // "Exalted" trigger (which pumped the exalted permanent) is dropped.
+  if (kw.has('exalted')) def.triggers = def.triggers.filter(r => r.keyword || !/^exalted\b/i.test(String(r.a.text || '').trim()));
   if (kw.has('evolve')) {
     const bigger = (g, ctx) => { const o = ctx.evt && ctx.evt.obj, s = ctx.src; if (!o || !s || o.zone !== 'battlefield' || s.zone !== 'battlefield') return false; const a = g.chars(o), b = g.chars(s); return a.power > b.power || a.toughness > b.toughness; };
     add('etb', { types: ['creature'], controller: 'you', other: true }, 'Evolve', bigger, (g, ctx) => { if (bigger(g, ctx)) g.addCounter(ctx.src, '+1/+1', 1); });
