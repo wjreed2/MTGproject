@@ -56,7 +56,10 @@ function side(e, ctx, dflt) {
     case 'each_opponent': return 'opps';
     case 'target_opponent': return 'opp1';
     case 'target_player': return dflt === 'you' ? 'you' : 'opp1';
-    case 'controller': case 'owner': return ctx.phantom ? 'none' : (ctx.trigger && ctx.evt && ctx.evt.controller === 'opp' && ctx.evt.opp && !ctx.evt.opp.dead ? 'that' : 'you');   // "that player loses 2 life": the opponent the event is about
+    // the controller of the permanent this spell just removed (Swords to Plowshares on your own creature): you; another
+    // player's is handled as that player (runList, ctx.thatController)
+    case 'controller': case 'owner': { const me = ctx.src && ctx.src.home; if (ctx.removed && me && me.table && !ctx.trigger) return (ctx.removed.home || me) === me ? 'you' : 'none'; }
+      return ctx.phantom ? 'none' : (ctx.trigger && ctx.evt && ctx.evt.controller === 'opp' && ctx.evt.opp && !ctx.evt.opp.dead ? 'that' : 'you');   // "that player loses 2 life": the opponent the event is about
     default: return dflt;
   }
 }
