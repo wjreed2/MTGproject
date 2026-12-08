@@ -2733,6 +2733,112 @@ for (const c of require('./fixtures/playtest-cards-k7c.json').cards) if (!ALL.ha
   check('…sacrificed at the beginning of the next end step', !TT.games[0].bf.some(o => o.def.name === 'Warrior'), TT.games[0].bf.map(o => o.def.name));
 }
 
+{
+  // Backup (702.165): the person casts Boon-Bringer Valkyrie with Hill Giant out; asked for the target as the trigger goes on
+  // the stack, picks Hill Giant: a +1/+1 counter, flying, first strike and lifelink until end of turn.
+  let TT = null; const asks = [], seen = {};
+  scenario(deckOf(['Boon-Bringer Valkyrie', 'Hill Giant'], 'Plains'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Plains', 'Plains', 'Hill Giant'], hand: ['Boon-Bringer Valkyrie'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1) return null;
+        if (ctx.phase === 'main1' && !A.c) { A.c = 1; return { type: 'cast', card: { name: 'Boon-Bringer Valkyrie' } }; }
+        if (A.c && !seen.kw && TT && !TT.stack.length) { const g0 = TT.games[0], hg = g0.bf.find(o => o.def.name === 'Hill Giant'); if (hg && (hg.counters || {})['+1/+1']) seen.kw = ['flying', 'first strike', 'lifelink'].filter(k => g0.hasKw(hg, k)); }
+        return null; },
+      ask(p) { asks.push(p); if (p.what === 'targets' && p.purpose === 'backup') { const o = p.options.find(x => /Hill Giant/.test(x.name)); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const q = asks.find(p => p.purpose === 'backup'), g0 = TT.games[0], hg = g0.bf.find(o => o.def.name === 'Hill Giant');
+  check('Boon-Bringer Valkyrie: the person picks the backup target (Hill Giant, the Valkyrie offered too)', !!q && q.options.some(o => /Boon-Bringer/.test(o.name)) && (hg.counters || {})['+1/+1'] === 1, [q && q.options.map(o => o.name), hg.counters]);
+  check('…Hill Giant had flying, first strike and lifelink that turn', (seen.kw || []).length === 3, seen.kw);
+}
+{
+  // Outlast (702.107): the person activates Salt Road Patrol's outlast {1}{W} in the first main phase: tapped, a +1/+1 counter.
+  let TT = null; const seen = {};
+  scenario(deckOf(['Salt Road Patrol'], 'Plains'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Plains', 'Plains', 'Salt Road Patrol'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; for (const o of T.games[0].bf) o.sick = false; } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null;
+        const act = ctx.legal.find(a => a.card && a.card.name === 'Salt Road Patrol' && /outlast/i.test(a.label || a.text || ''));
+        seen.act = act && (act.label || act.text); A.c = 1;
+        return act ? { type: 'activate', id: act.id } : null; },
+      ask() { return null; } }, { maxTurns: 1 });
+  const sp = TT.games[0].bf.find(o => o.def.name === 'Salt Road Patrol');
+  check('Salt Road Patrol: outlast offered to the person and activated — a +1/+1 counter', !!seen.act && (sp.counters || {})['+1/+1'] === 1, [seen.act, sp.counters]);
+}
+
+{
+  // Partner with (702.124j): the person casts Lore Weaver; the target player is asked as the trigger goes on the stack (the
+  // person picks themself), then whether to put Ley Weaver into their hand: yes.
+  let TT = null; const asks = [];
+  scenario(deckOf(['Lore Weaver', 'Ley Weaver'], 'Island'), deckOf([], 'Forest'),
+    { 0: { battlefield: ['Island', 'Island', 'Island', 'Island'], hand: ['Lore Weaver'] }, 1: { battlefield: ['Forest'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.c) { A.c = 1; return { type: 'cast', card: { name: 'Lore Weaver' } }; } return null; },
+      ask(p) { asks.push(p);
+        if (p.what === 'targets' && p.purpose === 'player') { const o = p.options.find(x => x.seat === 0) || p.options.find(x => /player:0/.test(x.key)); return o ? { choose: [o.key] } : null; }
+        if (p.what === 'partner_with') return { yes: true }; return null; } }, { maxTurns: 1 });
+  const g0 = TT.games[0];
+  check('Lore Weaver: the person chose the target player and took Ley Weaver from the library', asks.some(p => p.what === 'partner_with') && g0.you.hand.some(o => o.def.name === 'Ley Weaver'), [asks.map(p => p.what + ':' + (p.purpose || '')), g0.you.hand.map(o => o.def.name)]);
+}
+
+// (K7d cards: Phyrexian mana, Skrelv, Slaughter the Strong, Transmutation Font, Fabrication Foundry; AI side in scripts/sim-playtest-k7d-test.js)
+for (const c of require('./fixtures/playtest-cards-k7d.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // Skrelv: the person activates it with a Plains untapped: asked {W/P} mana or 2 life (pays mana), the colour (red) as it
+  // resolves, and the target among their other creatures (Hill Giant, not Savannah Lions).
+  let TT = null, seenMods = null; const asks = [];
+  scenario(deckOf(['Skrelv, Defector Mite', 'Hill Giant', 'Savannah Lions'], 'Plains'), deckOf(['Raging Goblin'], 'Mountain'),
+    { 0: { battlefield: ['Plains', 'Skrelv, Defector Mite', 'Hill Giant', 'Savannah Lions'] }, 1: { battlefield: ['Mountain', 'Raging Goblin'] }, after(T) { TT = T; for (const o of T.games[0].bf) o.sick = false; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1) return null; if (A.did && !seenMods) { const h = TT.games[0].bf.find(o => o.def.name === 'Hill Giant'); if (h && (h.mods || []).length) seenMods = h.mods.slice(); } if (ctx.phase !== 'main1' || A.did) return null; A.did = true; const s = ctx.legal.find(a => /Skrelv/.test(a.label) && /Choose a color/i.test(a.label)); return s ? { type: 'activate', id: s.id } : null; },
+      ask(p) { asks.push(p);
+        if (p.what === 'phyrexian') return { yes: true };
+        if (p.kind === 'modes' && p.options && p.options.some(o => o.text === 'red')) return { modes: [p.options.find(o => o.text === 'red').index] };
+        if (p.kind === 'choose' && p.options && p.options.some(o => o.name === 'Hill Giant')) return { choose: [p.options.find(o => o.name === 'Hill Giant').key] };
+        return null; } }, { maxTurns: 1 });
+  const g0 = TT.games[0], hg = g0.bf.find(o => o.def.name === 'Hill Giant'), q = asks.find(p => p.what === 'phyrexian');
+  check('Skrelv: the person is asked to pay {W/P} with {W} or 2 life; pays {W}: life unchanged', !!q && q.kind === 'yesno' && g0.you.life === 40, [q && q.kind, g0.you.life]);
+  check('…asked the colour, and the target among their other creatures (Skrelv not offered)', asks.some(p => p.kind === 'modes' && p.options.some(o => o.text === 'red')) && asks.some(p => p.kind === 'choose' && p.options.some(o => o.name === 'Hill Giant') && !p.options.some(o => o.name === 'Skrelv, Defector Mite')), asks.map(p => p.kind + ':' + (p.what || '')));
+  check('…Hill Giant gains toxic 1, hexproof from red, can\'t be blocked by red creatures this turn', !!seenMods && seenMods.some(m => m.toxicN === 1) && seenMods.some(m => m.hexFrom === 'R') && seenMods.some(m => m.noBlockColor === 'R'), seenMods);
+}
+{
+  // Slaughter the Strong: the person keeps Hill Giant + Ornithopter (total power 3); the others are sacrificed. A pick over 4 is asked again.
+  let TT = null; const asks = [];
+  scenario(deckOf(['Slaughter the Strong', 'Hill Giant', 'Savannah Lions', 'Craw Wurm', 'Ornithopter'], 'Plains'), deckOf(['Raging Goblin'], 'Mountain'),
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Hill Giant', 'Savannah Lions', 'Craw Wurm', 'Ornithopter'], hand: ['Slaughter the Strong'] }, 1: { battlefield: ['Mountain', 'Raging Goblin'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.c) { A.c = 1; return { type: 'cast', card: { name: 'Slaughter the Strong' } }; } return null; },
+      ask(p) { asks.push(p); if (p.what === 'keep') { const k = n => p.options.find(o => o.name === n).key; return asks.filter(x => x.what === 'keep').length === 1 ? { choose: [k('Craw Wurm')] } : { choose: [k('Hill Giant'), k('Ornithopter')] }; } return null; } }, { maxTurns: 1 });
+  const g0 = TT.games[0], keeps = asks.filter(p => p.what === 'keep');
+  check('Slaughter the Strong: the person chooses what to keep; Craw Wurm alone (power 6) is refused and asked again', keeps.length === 2, keeps.length);
+  check('…keeps Hill Giant and Ornithopter (total power 3); Savannah Lions and Craw Wurm sacrificed; the opponent keeps Raging Goblin (power 1)', g0.bf.some(o => o.def.name === 'Hill Giant') && g0.bf.some(o => o.def.name === 'Ornithopter') && !g0.bf.some(o => o.def.name === 'Savannah Lions') && !g0.bf.some(o => o.def.name === 'Craw Wurm') && TT.games[1].bf.some(o => o.def.name === 'Raging Goblin'), g0.bf.map(o => o.def.name));
+}
+{
+  // Transmutation Font: the person makes a Food (the choice asked as it resolves); then, with Blood, Clue, Clue, Food, sacrifices
+  // three with different names (asked) to search for Sol Ring.
+  let TT = null; const asks = [];
+  scenario(deckOf(['Transmutation Font', 'Sol Ring'], 'Plains'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Transmutation Font'] }, 1: { battlefield: ['Island'] },
+      after(T) { TT = T; const g = T.games[0]; const { tokenDef } = require('../engine2/sim/cards'); for (const n of ['Blood', 'Clue', 'Clue']) g.createToken(tokenDef({ name: n, types: 'Artifact', predefined: true }), {}); } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1') return null;
+        if (!A.a) { A.a = 1; const s = ctx.legal.find(a => /Transmutation Font/.test(a.label) && /Blood token/.test(a.label)); return s ? { type: 'activate', id: s.id } : null; }
+        if (!A.b && !TT.stack.length) { A.b = 1; const s = ctx.legal.find(a => /Transmutation Font/.test(a.label) && /Sacrifice three/.test(a.label)); return s ? { type: 'activate', id: s.id } : null; }
+        return null; },
+      ask(p) { asks.push(p);
+        if (p.kind === 'modes' && p.options.some(o => /Food/.test(o.text))) { for (const o of TT.games[0].bf) if (o.def.name === 'Transmutation Font') o.tapped = false; return { modes: [p.options.find(o => /Food/.test(o.text)).index] }; }   // (untapped by hand for the second ability)
+        if (p.what === 'sacrifice') { const ks = []; for (const n of ['Blood', 'Clue', 'Food']) ks.push(p.options.find(o => o.name === n && !ks.includes(o.key)).key); return { choose: ks }; }
+        return null; } }, { maxTurns: 1 });
+  const g0 = TT.games[0];
+  check('Transmutation Font: the person picks the token (Blood / Clue / Food named) and gets a Food', asks.some(p => p.kind === 'modes' && p.options.some(o => /Create a Food token/.test(o.text))), asks.map(p => p.kind + ':' + (p.what || '')));
+  check('…then sacrifices Blood, Clue and Food (asked; one Clue left) and Sol Ring is put onto the battlefield', asks.some(p => p.what === 'sacrifice') && g0.bf.filter(o => o.isToken).map(o => o.def.name).join() === 'Clue' && g0.bf.some(o => o.def.name === 'Sol Ring'), g0.bf.map(o => o.def.name));
+}
+{
+  // Fabrication Foundry: the person exiles Memnite and the Bauble (X = 0 + 1) and returns Sol Ring (mana value 1); Mind Stone (2) is out of reach.
+  let TT = null; const asks = [];
+  scenario(deckOf(['Fabrication Foundry', 'Memnite', "Wayfarer's Bauble", 'Mind Stone', 'Sol Ring'], 'Plains'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Fabrication Foundry', 'Memnite', "Wayfarer's Bauble"], graveyard: ['Mind Stone', 'Sol Ring'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.did) return null; A.did = true; const s = ctx.legal.find(a => /Fabrication Foundry/.test(a.label) && /Exile one or more/.test(a.label)); return s ? { type: 'activate', id: s.id } : null; },
+      ask(p) { asks.push(p); if (p.what === 'exile') return { choose: p.options.filter(o => o.name === 'Memnite' || o.name === "Wayfarer's Bauble").map(o => o.key) }; return null; } }, { maxTurns: 1 });
+  const g0 = TT.games[0];
+  check('Fabrication Foundry: the person chooses the artifacts to exile (Memnite + Bauble, X = 1) and returns Sol Ring (Mind Stone not offered)', asks.some(p => p.what === 'exile') && g0.bf.some(o => o.def.name === 'Sol Ring') && !g0.bf.some(o => o.def.name === 'Mind Stone') && g0.you.exile.length === 2, { bf: g0.bf.map(o => o.def.name), ex: g0.you.exile.map(o => o.def.name) });
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

@@ -35,6 +35,11 @@ const RAMP_ROLES = ['ramp', 'mana_rock', 'mana_dork'];
 const PARAM_DEFAULTS = { lead: 7, guard: 1, trade: 1, combo: 1, removal: 1, sweep: 10, reserve: 0, mull: 1, commander: 95, ramp: 0, chump: 12, blockTrade: 1 };
 const PARAM_CANDIDATES = { lead: [0, 15], guard: [0, 1.5], trade: [0.5, 2], combo: [0.3, 2], removal: [0.6, 1.5], sweep: [0, 25], reserve: [1], mull: [0, 2], commander: [70], ramp: [-35], chump: [0, 20], blockTrade: [0.6, 1.6] };
 
+/** What a creature is worth keeping (chooseKeep / chooseKeepPower): commander first, then size and abilities; tokens a little less. */
+function keepVal(g, o) {
+  const ch = g.chars(o), d = o.def;
+  return Math.max(1, (o.isCommander ? 40 + 6 * g.you.commanderCasts : 0) + ch.power + ch.toughness + 2 * ch.keywords.size + 3 * (d.triggers.length + d.activated.length + d.statics.length + d.manaAbilities.length) + (o.isToken ? -2 : 0));
+}
 function makePilot(options) {
   const opt = Object.assign({ interaction: 'hold', planLinks: null }, options);
   const fire = opt.interaction === 'fire';
@@ -1040,6 +1045,14 @@ function makePilot(options) {
       for (const rec of recs) {
         const a = rec.a, c = a.cost || {};
         const effs = a.effects || [];
+        // Outlast (702.107, K7c): tap the creature for a counter only when it would not attack this turn anyway — after
+        // combat (second main phase), or summoning sick without haste — and the mana is spare (cheapest ability last).
+        if (rec.outlast) {
+          if (obj.tapped || !(g.phase === 'main2' || (obj.sick && !g.hasKw(obj, 'haste')) || g.hasKw(obj, 'defender'))) continue;
+          const info = g.activatable(obj, rec);
+          if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj, rec, info, v: 1 / (1 + info.cost.generic + info.cost.pips.length) });
+          continue;
+        }
         if (rec.levelUp) {                                       // Class: level up when it can be afforded
           const info = g.activatable(obj, rec);
           if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj, rec, info, v: 1.5 / (1 + info.cost.generic + info.cost.pips.length) });
@@ -1607,6 +1620,14 @@ function makePilot(options) {
       return cands.slice().sort((a, b) => score(b) - score(a)).slice(0, n);
     },
     chooseCreatures(g, cands, n, purpose, ctx) {
+      // Backup (702.165, K7c): on our turn before combat, another creature of ours that can attack now — the one with the
+      // most power (it gets the counters and the abilities) — else the creature with backup itself (the counters stay).
+      if (purpose === 'backup') {
+        const src = ctx && ctx.src, T = g.table, early = (!T || T.active === g) && (g.phase === 'main1' || g.phase === 'upkeep' || g.phase === 'draw');
+        const can = o => o !== src && !g.isForeign(o) && !o.tapped && (!o.sick || g.hasKw(o, 'haste')) && !g.hasKw(o, 'defender') && g.chars(o).power > 0;
+        const best = early ? cands.filter(can).sort((a, b) => g.chars(b).power - g.chars(a).power)[0] : null;
+        return [best || (cands.includes(src) ? src : cands.filter(o => !g.isForeign(o))[0] || cands[0])].filter(Boolean);
+      }
       const copier = ctx && ctx.src ? ctx.src.def.name : null;
       const score = o => {
         // Copying another copy of the copier only breeds more copiers.
@@ -1801,6 +1822,12 @@ function makePilot(options) {
       return cands.slice().sort((a, b) => (g.isCreature(a) ? 1 : 0) - (g.isCreature(b) ? 1 : 0) || ready(b) - ready(a) || basic(b) - basic(a))[0] || null;
     },
     chooseModes(g, e, ctx) {
+      // Transmutation Font: its tutor needs tokens with different names: make one it does not have yet.
+      if (ctx && ctx.src && /\byour choice of\b/i.test(ctx.abilityText || '') && /tokens with different names/i.test(ctx.src.def.text || '') && e.modes && e.modes.options) {
+        const have = new Set(g.bf.filter(o => o.isToken).map(o => o.def.name.toLowerCase()));
+        const i = e.modes.options.findIndex(opt => opt.some(x => x.op === 'create_token' && x.token && !have.has(String(x.token.name || '').toLowerCase())));
+        if (i >= 0) return [i];
+      }
       // Spree: the modes were chosen, and paid for, as the spell was cast.
       if (ctx && ctx.src && ctx.src.spreePicks && ctx.src.def.keywords.has('spree')) return ctx.src.spreePicks;
       // A Treasure is mana and fixing; a Food is 3 life for {2}: between otherwise equal modes take the Treasure,
@@ -1910,7 +1937,8 @@ function makePilot(options) {
     },
     chooseColor(g, obj) {
       const n = { W: 0, U: 0, B: 0, R: 0, G: 0 };
-      if (/protection from the chosen colou?r/i.test(obj.def.text || '')) {
+      // the opponents' colour: protection / hexproof from it, or unblockable by their creatures of it (Skrelv)
+      if (/protection from the chosen colou?r|hexproof from that colou?r|can'?t be blocked by creatures of that colou?r/i.test(obj.def.text || '')) {
         for (const o of g.foreignBf ? g.foreignBf() : []) if (!o.def.isLand) for (const c of o.def.colors || []) n[c]++;
       } else {
         for (const o of g.you.library.concat(g.you.hand, g.bf, g.you.graveyard)) if (!o.def.isLand) for (const c of o.def.colors || []) if (g.identity.includes(c)) n[c]++;
@@ -1963,6 +1991,12 @@ function makePilot(options) {
      * {G} was spent"): the colour the spell's conditions still need most; for "N of the same colour", the colour already
      * spent most. Deterministic: ties go to the first option.
      */
+    /**
+     * Phyrexian mana (107.4f): how many Phyrexian pips to pay with mana (the rest 2 life each); `ks` are the counts that
+     * can be paid. Rule: at 20 life or more life is the cheaper resource (fewest mana: the mana stays for other spells);
+     * below 20 it pays with as much mana as it can.
+     */
+    choosePhyrexian(g, obj, cost, ks) { return g.you.life >= 20 ? ks[0] : ks[ks.length - 1]; },
     chooseSpendColour(g, obj, opts, needs, sofar) {
       const count = c => sofar.filter(x => x === c).length;
       let best = opts[0], score = -1;
@@ -2101,6 +2135,8 @@ function makePilot(options) {
       const kws = ['flying', 'trample', 'menace', 'shadow', 'horsemanship', 'fear', 'intimidate', 'unblockable', 'lifelink', 'double strike', 'infect', 'toxic'];
       return kws.some(k => g.hasKw(src, k)) || src.cantBeBlocked || /\bthis creature can'?t be blocked\b/i.test(src.def.text || '') ? 'counters' : 'tokens';
     },
+    /** Partner with (702.124j): the named card is taken when it is in the library (it is the partner the deck was built with). */
+    choosePartnerWith(g, name, card) { return !!card; },
     /** A token put onto the battlefield attacking (mobilize): the player its maker attacks. */
     chooseTokenDefender(g, tok, opps, dflt) { return dflt; },
     /** Read ahead (702.155): the chapter to start at — the first, unless a later one is worth more on its own (here: the first). */
@@ -2155,6 +2191,52 @@ function makePilot(options) {
     chooseSpared(g, h, cands) {
       if (h === g) return this.chooseKeep(g, cands);
       return cands.slice().sort((a, b) => threat(g, a) - threat(g, b))[0] || null;
+    },
+    /**
+     * Slaughter the Strong: the creatures kept, total power at most `cap` (every other one is sacrificed). The set worth the
+     * most (keepValue below: commander first, then size and abilities); exact search up to 16 creatures, else by value per power.
+     */
+    chooseKeepPower(g, cs, cap) {
+      const pw = o => g.chars(o).power, v = o => keepVal(g, o);
+      if (cs.length <= 16) {
+        let best = [], bv = 0;
+        for (let mask = 1; mask < (1 << cs.length); mask++) {
+          let p = 0, val = 0; const pick = [];
+          for (let i = 0; i < cs.length; i++) if (mask & (1 << i)) { p += pw(cs[i]); val += v(cs[i]); pick.push(cs[i]); }
+          if (p <= cap && val > bv) { bv = val; best = pick; }
+        }
+        return best;
+      }
+      const out = []; let p = 0;
+      for (const o of cs.slice().sort((a, b) => v(b) / Math.max(1, pw(b)) - v(a) / Math.max(1, pw(a)))) if (p + pw(o) <= cap) { out.push(o); p += pw(o); }
+      return out;
+    },
+    /** "Sacrifice three artifact tokens with different names": one of each name, the least worth keeping of that name (tapped, then a Food before a Clue). */
+    chooseSacDistinct(g, cands, n) {
+      const worth = o => keepVal(g, o) + (o.tapped ? -1 : 0);
+      const byName = new Map();
+      for (const o of cands) { const b = byName.get(o.def.name); if (!b || worth(o) < worth(b)) byName.set(o.def.name, o); }
+      return [...byName.values()].sort((a, b) => worth(a) - worth(b)).slice(0, n);
+    },
+    /**
+     * Fabrication Foundry: which other artifacts to exile (total mana value X) to return an artifact card with mana value X or
+     * less. The best artifact card in the graveyard it can reach (by mana value), then the cheapest set of artifacts (least
+     * worth keeping, tokens first) whose total reaches its mana value; none worth it: the cheapest single one.
+     */
+    chooseExileArtX(g, cands, src) {
+      const worth = o => (o.isToken ? 0 : 2 + (o.def.mv || 0)) + (g.sources().some(s => s.obj === o) ? 2 : 0);
+      const most = cands.reduce((n, o) => n + (o.def.mv || 0), 0);
+      const goal = g.you.graveyard.filter(o => o.def.types.has('artifact') && (o.def.mv || 0) <= most).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0];
+      if (!goal) return cands.slice().sort((a, b) => worth(a) - worth(b)).slice(0, 1);
+      const need = goal.def.mv || 0;
+      let best = null, bw = Infinity;
+      const xs = cands.slice(0, 14);
+      for (let mask = 1; mask < (1 << xs.length); mask++) {
+        let mv = 0, w = 0; const pick = [];
+        for (let i = 0; i < xs.length; i++) if (mask & (1 << i)) { mv += xs[i].def.mv || 0; w += worth(xs[i]); pick.push(xs[i]); }
+        if (mv >= need && w < bw) { bw = w; best = pick; }
+      }
+      return best || cands.slice(0, 1);
     },
     chooseKeep(g, cs) {
       const mortal = cs.filter(o => !g.hasKw(o, 'indestructible'));

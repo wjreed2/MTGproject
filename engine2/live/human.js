@@ -23,7 +23,7 @@ const { payPlan, landHosts } = require('./legal');
 const PUBLIC = ['battlefield', 'graveyard', 'exile', 'command'];
 const SEARCH = ['hand', 'battlefield', 'graveyard', 'exile', 'command', 'library'];
 /** What a target is for, in words (the engine's op names are not shown to the person). */
-const PURPOSE = { bite: 'to deal the damage', damage: 'to deal damage to', destroy: 'to destroy', exile: 'to exile', bounce: 'to return to hand', tap: 'to tap', untap: 'to untap', pump: 'to boost',
+const PURPOSE = { backup: 'to get the backup counters (another creature also gains its abilities until end of turn)', bite: 'to deal the damage', damage: 'to deal damage to', destroy: 'to destroy', exile: 'to exile', bounce: 'to return to hand', tap: 'to tap', untap: 'to untap', pump: 'to boost',
   grant_keyword: 'to give an ability to', grant_ability: 'to give an ability to', counters: 'to put counters on', add_counters: 'to put counters on', remove_counters: 'to take counters from',
   gain_control: 'to gain control of', copy: 'to copy', attach: 'to attach to', fight: 'to fight', protect: 'to protect', phase_out: 'to phase out', sacrifice: 'to sacrifice',
   set_pt: 'to change the power and toughness of', regenerate: 'to regenerate', blink: 'to flicker', flicker: 'to flicker', goad: 'to goad', transform: 'to transform', debuff: 'to shrink',
@@ -313,7 +313,7 @@ function makeHumanPilot(D) {
       const k = Math.max(1, (e.modes && e.modes.choose) || 1);
       if (opts.length <= k) return opts.map((_, i) => i);
       const dflt = ai.chooseModes(g, e, ctx);
-      const texts = opts.map((o, i) => (o.map(x => x.text || x.op).join(' ').trim() || 'mode ' + (i + 1)).slice(0, 120));
+      const texts = opts.map((o, i) => (o.map(x => x.text || (x.op === 'create_token' && x.token && x.token.name ? `Create a ${x.token.name} token` : x.op)).join(' ').trim() || 'mode ' + (i + 1)).slice(0, 120));
       const lo = e.modes && e.modes.upTo ? 1 : k;          // "you may choose two instead" (Flame of Anor): one or two
       return D.ask({ kind: 'modes', card: ctx && ctx.src ? D.opt(ctx.src) : null, min: lo, max: k, options: texts.map((text, index) => ({ index, text })), default: { modes: dflt },
         text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${lo < k ? 'one or ' + (k === 2 ? 'two' : k) + ' modes' : k === 1 ? 'one mode' : k + ' modes'}` }, a => {
@@ -391,6 +391,8 @@ function makeHumanPilot(D) {
       const yes = D.yesno({ what: 'fabricate', card: src, text: `${src.def.name} — fabricate ${n}: put ${n} +1/+1 counter${n === 1 ? '' : 's'} on it, or create ${n} 1/1 Servo artifact creature token${n === 1 ? '' : 's'}?`, dflt: ai.chooseFabricate(g, src, n) === 'counters', yesWord: `${n} +1/+1 counter${n === 1 ? '' : 's'}`, noWord: `${n} Servo${n === 1 ? '' : 's'}` });
       return yes ? 'counters' : 'tokens';
     },
+    /** Partner with (702.124j): put the named card from the library into hand? */
+    choosePartnerWith(g, name, card) { return D.yesno({ what: 'partner_with', card, text: `Partner with: put ${name} from your library into your hand (then shuffle)?`, dflt: true }); },
     /** A token put onto the battlefield attacking (mobilize, 508.4): which player it attacks. */
     chooseTokenDefender(g, tok, opps, dflt) {
       if (opps.length <= 1) return opps[0] || dflt;
@@ -643,6 +645,38 @@ function makeHumanPilot(D) {
       return D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose ${h === g ? 'your' : h.name + "'s"} creature that survives (power 2 or less)`, cands, min: 1, max: 1, dflt: [ai.chooseSpared(g, h, cands)], source: src })[0] || ai.chooseSpared(g, h, cands);
     },
     /** "Each player chooses a creature they control" (Divine Reckoning, Promise of Loyalty): the one you keep; the rest go. */
+    /** Slaughter the Strong: the creatures the person keeps, total power at most `cap` (asked again if over; then the AI's pick). */
+    chooseKeepPower(g, cs, cap, src) {
+      const dflt = ai.chooseKeepPower(g, cs, cap);
+      const total = xs => xs.reduce((n, o) => n + g.chars(o).power, 0);
+      for (let i = 0; i < 3; i++) {
+        const picks = D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose any number of your creatures with total power ${cap} or less to keep; you sacrifice all the others`, cands: cs, min: 0, max: cs.length, dflt, source: src }) || [];
+        if (total(picks) <= cap) return picks;
+        D.note && D.note(`Those creatures have total power ${total(picks)}, more than ${cap}`);
+      }
+      return dflt;
+    },
+    /** "Sacrifice three artifact tokens with different names": the person picks n, no two with the same name (asked again; then the AI's pick). */
+    chooseSacDistinct(g, cands, n, src) {
+      const dflt = ai.chooseSacDistinct(g, cands, n);
+      if (new Set(cands.map(o => o.def.name)).size === cands.length && cands.length === n) return cands;
+      for (let i = 0; i < 3; i++) {
+        const picks = D.choose({ what: 'sacrifice', purpose: 'cost', text: `${src ? src.def.name + ': s' : 'S'}acrifice ${n} tokens with different names`, cands, min: n, max: n, dflt, source: src }) || [];
+        if (picks.length === n && new Set(picks.map(o => o.def.name)).size === n) return picks;
+      }
+      return dflt;
+    },
+    /** Fabrication Foundry: the person picks one or more other artifacts to exile; X is their total mana value. */
+    chooseExileArtX(g, cands, src) {
+      const dflt = ai.chooseExileArtX(g, cands, src);
+      // the target is chosen with X known (602.2b): a total that leaves no artifact card to return is asked again
+      const ok = xs => { const x = xs.reduce((n, o) => n + (o.def.mv || 0), 0); return xs.length > 0 && g.you.graveyard.some(o => o.def.types.has('artifact') && (o.def.mv || 0) <= x); };
+      for (let i = 0; i < 3; i++) {
+        const picks = D.choose({ what: 'exile', purpose: 'cost', text: `${src ? src.def.name + ': e' : 'E'}xile one or more other artifacts you control; X is their total mana value (you then return an artifact card with mana value X or less from your graveyard)`, cands, min: 1, max: cands.length, dflt, source: src }) || [];
+        if (ok(picks)) return picks;
+      }
+      return dflt;
+    },
     chooseKeep(g, cs, src) {
       return D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose the creature you keep (the rest are lost)`, cands: cs, min: 1, max: 1, dflt: [ai.chooseKeep(g, cs)], source: src })[0] || ai.chooseKeep(g, cs);
     },

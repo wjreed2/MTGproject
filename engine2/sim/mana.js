@@ -9,23 +9,32 @@
 const COLORS = ['W', 'U', 'B', 'R', 'G'];
 
 function parseCost(str) {
-  const cost = { generic: 0, pips: [], x: 0, life: 0, mv: 0, raw: str || '' };
+  // Phyrexian pips (107.4f) are listed in `phy` (each the colours it can be paid with) and counted as 2 life each by
+  // default; `phyWay(cost, k)` pays the first k with mana instead (the player's choice as the cost is paid, 601.2h).
+  const cost = { generic: 0, pips: [], x: 0, life: 0, mv: 0, raw: str || '', phy: [] };
   for (const tok of String(str || '').match(/\{[^}]+\}/g) || []) {
     const t = tok.slice(1, -1).toUpperCase();
     if (/^\d+$/.test(t)) { cost.generic += +t; cost.mv += +t; }
     else if (t === 'X') cost.x++;
     else if (t === 'S') { cost.generic++; cost.mv++; }
     else if (/^[WUBRGC]$/.test(t)) { cost.pips.push(t); cost.mv++; }
-    else if (/^[WUBRG]\/P$/.test(t)) { cost.life += 2; cost.mv++; }            // Phyrexian: paid with life
+    else if (/^[WUBRG]\/P$/.test(t)) { cost.life += 2; cost.mv++; cost.phy.push(t[0]); }            // Phyrexian: 2 life unless phyWay
     else if (/^[WUBRG]\/[WUBRG]$/.test(t)) { cost.pips.push(t[0] + t[2]); cost.mv++; }
-    else if (/^[WUBRG]\/[WUBRG]\/P$/.test(t)) { cost.life += 2; cost.mv++; }
+    else if (/^[WUBRG]\/[WUBRG]\/P$/.test(t)) { cost.life += 2; cost.mv++; cost.phy.push(t[0] + t[2]); }
     else if (/^2\/[WUBRG]$/.test(t)) { cost.pips.push(t[2]); cost.mv += 2; }   // twobrid: paid as the colour
     else if (/^C\/[WUBRG]$/.test(t)) { cost.pips.push('C' + t[2]); cost.mv++; }
   }
   return cost;
 }
 
-function cloneCost(c) { return { generic: c.generic, pips: c.pips.slice(), x: c.x, life: c.life, mv: c.mv, raw: c.raw }; }
+function cloneCost(c) { const o = { generic: c.generic, pips: c.pips.slice(), x: c.x, life: c.life, mv: c.mv, raw: c.raw, phy: (c.phy || []).slice() }; if (c.phyMana) o.phyMana = c.phyMana; return o; }
+/** The cost with its first k Phyrexian pips paid with mana (a pip of that colour) instead of 2 life each. */
+function phyWay(c, k) {
+  const o = cloneCost(c), n = Math.max(0, Math.min(k | 0, (c.phy || []).length));
+  for (let i = 0; i < n; i++) { o.pips.push(o.phy[i]); o.life -= 2; }
+  o.phy = o.phy.slice(n); o.phyMana = (c.phyMana || 0) + n;
+  return o;
+}
 
 // What an add_mana effect produces, as units. `identity` is the commander's colour
 // identity string (e.g. 'R', 'WUB'); "any colour" is clamped to it — off-identity mana
@@ -180,4 +189,4 @@ function costsFor(def, cost) {
   return out;
 }
 
-module.exports = { COLORS, parseCost, cloneCost, parseProduced, planPayment, unitPays, spentNeeds, costsFor };
+module.exports = { COLORS, parseCost, cloneCost, phyWay, parseProduced, planPayment, unitPays, spentNeeds, costsFor };

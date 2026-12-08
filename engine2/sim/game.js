@@ -10,7 +10,7 @@
 // every state change is narrated through `note()` — the seam a future tabletop UI or a
 // human pilot plugs into.
 
-const { parseCost, cloneCost, parseProduced, planPayment, spentNeeds, costsFor } = require('./mana');
+const { parseCost, cloneCost, phyWay, parseProduced, planPayment, spentNeeds, costsFor } = require('./mana');
 const { tokenDef, copyFace, cloneIR, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_SPELLED, keywordSpelled, isManaAbility } = require('./cards');
 const F = require('./filter');
 const DE = require('./damage-events');
@@ -349,7 +349,7 @@ class Game {
     if (ch.keywords.has('trample') && this.table && this.livingOpps().some(p => p.game && p.game.bf.some(x => !x.neutered && (x.def._noTrample !== undefined ? x.def._noTrample : (x.def._noTrample = /creatures your opponents control lose trample and can'?t have or gain trample/i.test(x.def.text || '')))))) ch.keywords.delete('trample');
     return ch;
   }
-  hasKw(obj, kw) { return this.chars(obj).keywords.has(kw); }
+  hasKw(obj, kw) { return (kw === 'hexproof' && obj._hexHide === true) || this.chars(obj).keywords.has(kw); }
   /**
    * How many instances of keyword `kw` the permanent has (702.83b exalted, each triggers on its own): printed, plus each
    * static of yours that grants it to this permanent, plus each grant until end of turn. 0 when it has lost its abilities.
@@ -570,7 +570,7 @@ class Game {
       out.push({ a: { cost: k.cost, effects: k.effects, text: k.text }, idx: k.idx, granted: true });
     }
     // abilities it gained itself ("I — This Saga gains '{2}, {T}: Create …'", Urza's Saga)
-    if (obj.gainedActs) for (const rec of obj.gainedActs) out.push(rec);
+    if (obj.gainedActs) { const now = this.table ? this.table.turnId() : this.turnKey; for (const rec of obj.gainedActs) if (rec.until == null || (rec.until === now && rec.entry === (obj.bfEntries || 0))) out.push(rec); }   // backup's grants last until end of turn (K7c)
     const inh = obj.def.inherits;
     if (inh) for (const c of this.inheritFrom(obj)) for (const rec of c.def.activated) if (!rec.levelUp) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
     return out;
@@ -1050,6 +1050,13 @@ class Game {
     c[kind] = Math.min(MAX_COUNTERS, Math.max(0, (c[kind] || 0) + n));
     this.dirty();
     if (n > 0) this.emit('counter_placed', { obj, kind, amount: n });
+  }
+  /** Total toxic value (702.164b): the printed instance plus each one granted ("gains toxic 1": Skrelv). */
+  toxicTotal(o) {
+    let n = 0;
+    if (o.def.keywords.has('toxic') && !o.neutered) n += parseInt(o.def.keywords.get('toxic'), 10) || parseInt((/\btoxic (\d+)/i.exec(o.def.text || '') || [])[1], 10) || 0;
+    for (const m of o.mods || []) if (m.kw === 'toxic') { if (m.toxicN == null) this.skip(o.def.name, 'toxic: the number of a granted instance is not read'); else n += m.toxicN; }
+    return n;
   }
   addMod(obj, mod) { (obj.mods = obj.mods || []).push(mod); this.dirty(); }
   /** Can this graveyard card be cast with flashback: its own, or granted this turn (Snapcaster Mage, effects grant_ability)? */
@@ -2300,6 +2307,7 @@ class Game {
             }
           }
           // Riders are not mana: "Spend this mana only to cast…" limits it; a painland's damage is not paid here.
+          if (e.op === 'add_mana' && /spend this mana only/i.test(e.text || '')) only = spendOnly(e.text);   // the rider on the add itself (Fabrication Foundry)
           if (e.op !== 'add_mana') { if (/spend this mana only/i.test(e.text || '')) only = spendOnly(e.text); else if (e.op === 'restriction' && e.restriction_kind === 'spend_only') only = spendOnly((/spend this mana only[^.]*/i.exec(rec.a.text || '') || [''])[0]); else if (e.op === 'damage' && d.manaAbilities.length === 1 && e.target && e.target.who === 'you') pain += F.quantity(this, e.n, { src: obj }, 0) || 0; continue; }
           const ctx = { src: obj };
           if (e.condition) { const r = F.condition(this, e.condition, ctx); if (r !== true) { if (r === null) this.skip(d.name, 'mana condition: ' + e.condition.text); ok = false; break; } }
@@ -2373,6 +2381,23 @@ class Game {
     return out;
   }
   available(spendOn) { let n = this.you.pool.length; for (const s of this.sourcesFor(spendOn || null)) n += s.units.length - (s.input || 0) - (s.inputPips || []).length; return n; }
+  /**
+   * Phyrexian mana (107.4f, 601.2h): each Phyrexian pip is paid with one mana of its colour or with 2 life, the payer's
+   * choice. `plan(c)` plans a candidate cost (truthy = payable). Returns the cost as paid (phyWay: the first k pips with
+   * mana), or null when no way pays it. Life can be paid only up to the life total (119.4); the AI keeps 1 (as before).
+   * The AI: pilot.choosePhyrexian(g, obj, cost, ks) picks k among the ways that pay; a pilot without it (the person's seat
+   * as actions are listed) takes the fewest mana, and the driver asks the person as they cast or activate.
+   */
+  phyChoice(cost, obj, plan) {
+    const n = (cost.phy || []).length;
+    if (!n) return cost;
+    const ways = [];
+    for (let k = 0; k <= n; k++) { const c = phyWay(cost, k); if (c.life && c.life >= this.you.life + (this.isHuman ? 1 : 0)) continue; if (plan(c)) ways.push([k, c]); }
+    if (!ways.length) return null;
+    const ks = ways.map(w => w[0]);
+    const k = this.pilot.choosePhyrexian ? this.pilot.choosePhyrexian(this, obj, cost, ks) : ks[0];
+    return (ways.find(w => w[0] === k) || ways[0])[1];
+  }
   planPay(cost, spendOn) {
     // A spell whose effect depends on the mana spent on it (adamant, "if {G} was spent"): a payment that meets it, when one does.
     // (The person's seat chooses the sources in legal.js payPlan, and the colours as they are spent: not forced here.)
@@ -2654,7 +2679,7 @@ class Game {
     for (const r of d.restrictions) if (r.kind === 'cast_timing' && !this.castTimingOk(r.text)) return null;
     if (this.table && this.table.cantCast(this, obj)) return null;
     const cost = this.spellCost(obj, mode);
-    if (cost.life && cost.life >= this.you.life) return null;
+    if (cost.life - 2 * (cost.phy || []).length >= this.you.life && cost.life) return null;     // Phyrexian pips: phyChoice below
     let orMana = null;
     for (const grp of addlGroups(d)) {
       // "Sacrifice a creature or discard a card" (Bone Shards): a choice of one, castable when either can be paid.
@@ -2821,6 +2846,7 @@ class Game {
       const idle = this.bf.filter(o => this.isCreature(o) && !o.tapped && (this.phase === 'main2' || (o.sick && !this.hasKw(o, 'haste'))) && !this.sources().some(s => s.obj === o));
       convoke = idle.slice(0, cost.generic); cost.generic -= convoke.length;
     }
+    if (cost.phy && cost.phy.length) { const c2 = this.phyChoice(cost, obj, c => this.planPay(c, obj)); if (!c2) return null; Object.assign(cost, c2); }
     let plan = this.planPay(cost, obj);
     if (!plan && squadCost) { for (let i = 0; i < squad; i++) subCost(cost, squadCost); squad = 0; squadCost = null; plan = this.planPay(cost, obj); }
     if (!plan && offspring) { subCost(cost, offspring); offspring = null; plan = this.planPay(cost, obj); }
@@ -3506,6 +3532,14 @@ class Game {
     else if (c.other && /^return a land you control to its owner'?s hand$/i.test(String(c.other).trim())) { if (!this.returnLandCands().length) return null; extra = { returnLand: true }; }
     // "Sacrifice this enchantment" (Pyromania): the record also carries it as the sacrifice cost, paid below.
     else if (c.other && c.sacrifice && /^sacrifice this (creature|artifact|enchantment|permanent|land)$/i.test(String(c.other).trim())) { /* c.sacrifice */ }
+    // "Exile one or more other artifacts you control with total mana value X" (Fabrication Foundry): X is what was exiled; the
+    // ability needs a target with mana value X or less for some choice (602.2b), so an artifact card that the exile can reach.
+    else if (c.other && /^exile one or more other artifacts you control with total mana value x$/i.test(String(c.other).trim())) {
+      const cands = this.bf.filter(o => o !== obj && o.zone === 'battlefield' && o.def.types.has('artifact'));
+      const most = cands.reduce((n, o) => n + (o.def.mv || 0), 0);
+      if (!cands.length || !this.you.graveyard.some(o => o.def.types.has('artifact') && (o.def.mv || 0) <= most)) return null;
+      extra = { exileArtX: { cands } };
+    }
     else if (c.other || c.untap_symbol) { this.skip(obj.def.name, 'ability cost not modelled: ' + (c.other || '{Q}')); return null; }
     // A cost that costs a card or a land is never paid for an ability with no legal target (602.2b: targets are chosen first; none, no activation).
     if (extra && (extra.discardRandom || extra.returnLand)) {
@@ -3532,14 +3566,21 @@ class Game {
     if (c.discard && !(extra && extra.discardN) && this.you.hand.length < c.discard) return null;
     if (c.life && this.you.life <= c.life) return null;
     let sac = null;
-    if (c.sacrifice) {
+    // "Sacrifice three artifact tokens with different names" (Transmutation Font): n permanents, no two with the same name.
+    const dn = c.sacrifice && /^(two|three|four|five) (artifact |creature )?tokens with different names$/i.exec(String(c.sacrifice.text || '').trim());
+    if (dn) {
+      const n = { two: 2, three: 3, four: 4, five: 5 }[dn[1].toLowerCase()], ty = dn[2] ? dn[2].trim().toLowerCase() : null;
+      const cands = this.bf.filter(o => o.isToken && o.zone === 'battlefield' && (!ty || o.def.types.has(ty)) && !(c.tap && o === obj));
+      if (new Set(cands.map(o => o.def.name)).size < n) return null;
+      extra = Object.assign(extra || {}, { sacDistinct: { n, cands } });
+    } else if (c.sacrifice) {
       const f = c.sacrifice;
       // "Sacrifice this land" is the card itself even when the data also names its type.
       const selfOnly = (f.or_self || /^this\b/i.test(f.text || '')) && ((!f.types && !f.sub) || /\bsacrifice this\b/i.test(a.text || ''));
       if (selfOnly) sac = [obj];
       else { const cands = F.select(this, f, obj); if (!cands.length) return null; sac = cands; }
     }
-    const cost = parseCost(c.mana);
+    let cost = parseCost(c.mana);
     if (/^equip\b/i.test(a.text || '') && (a.effects || []).some(e => e.op === 'attach')) {
       if (this.phase !== 'opp' && this.forgeKey !== this.turnKey && this.bf.some(o => /pay \{0\} rather than pay the equip cost of the first equip ability you activate during each of your turns/i.test(o.def.text || ''))) { cost.generic = 0; cost.pips = []; extra = Object.assign(extra || {}, { forge: true }); }
       else cost.generic = Math.max(0, cost.generic - this.abilityCut('equip'));
@@ -3565,7 +3606,9 @@ class Game {
     }
     else if (gyX) { x = gyX.cands.length; if (this.pilot.chooseGyX) { x = this.pilot.chooseGyX(this, obj, a, x, gyX); if (!(x >= 1)) return null; } }
     // Tapping the source for its own ability removes it as a mana source.
-    const srcs = c.tap ? this.sourcesFor(null).filter(s => s.obj !== obj) : this.sourcesFor(null);
+    const srcs = c.tap ? this.sourcesFor({ abilityOf: obj }).filter(s => s.obj !== obj) : this.sourcesFor({ abilityOf: obj });
+    if (cost.phy && cost.phy.length) { cost = this.phyChoice(cost, obj, k => planPayment(k, this.you.pool, srcs)); if (!cost) return null; }
+    if (cost.life && c.life && cost.life + c.life >= this.you.life + (this.isHuman ? 1 : 0)) return null;
     let plan = planPayment(cost, this.you.pool, srcs);
     // Waterbend: artifacts and creatures may be tapped to help, each paying for {1}.
     if (!plan && WATERBEND.test(a.text || '') && cost.generic > 0) {
@@ -3595,6 +3638,7 @@ class Game {
     const costTapped = info.tapOther ? [].concat(info.tapOther).map(o => ({ obj: o, power: this.isCreature(o) ? Math.max(0, this.chars(o).power) : 0 })) : null;
     if (info.tapOther) { for (const o of [].concat(info.tapOther)) o.tapped = true; this.dirty(); this.tappedNow([].concat(info.tapOther)); }
     if (c.life) this.loseLife(c.life);
+    if (info.cost && info.cost.life) { this.note(`    pays ${info.cost.life} life (Phyrexian mana)`); this.loseLife(info.cost.life); }
     const ex0 = info.extra;
     let costDiscarded = null, costReturned = null;
     // "Exile N cards from your graveyard": the cards the pilot (the person) picks, exiled for real as the ability is activated.
@@ -3653,6 +3697,23 @@ class Game {
     }
     if (ex && ex.sacSelfToo) this.sacrifice(obj);
     if (info.sac) for (const o of (info.selfSac ? [obj] : this.pilot.chooseSacrifice(this, info.sac, 1, obj))) { sacd = o; this.sacrifice(o); }
+    if (ex0 && ex0.exileArtX) {
+      const live = ex0.exileArtX.cands.filter(o => o.zone === 'battlefield');
+      let pick = (this.pilot.chooseExileArtX ? this.pilot.chooseExileArtX(this, live, obj) : null) || [];
+      pick = pick.filter(o => live.includes(o));
+      if (!pick.length) pick = live.slice(0, 1);
+      info.x = pick.reduce((n, o) => n + (o.def.mv || 0), 0);
+      this.note(`    exiles ${pick.map(o => o.def.name).join(', ')} (total mana value X = ${info.x})`);
+      for (const o of pick) this.move(o, 'exile');
+    }
+    if (ex0 && ex0.sacDistinct) {
+      const { n, cands } = ex0.sacDistinct, live = cands.filter(o => o.zone === 'battlefield');
+      let pick = (this.pilot.chooseSacDistinct ? this.pilot.chooseSacDistinct(this, live, n, obj) : null) || [];
+      pick = pick.filter(o => live.includes(o));
+      if (pick.length !== n || new Set(pick.map(o => o.def.name)).size !== n) { pick = []; for (const o of live) if (pick.length < n && !pick.some(p => p.def.name === o.def.name)) pick.push(o); }
+      this.note(`    sacrifices ${pick.map(o => o.def.name).join(', ')}`);
+      for (const o of pick) this.sacrifice(o);
+    }
     if (ex && ex.suspendIt && ex.exileCard.zone === 'exile') {
       const tc = (a.effects || []).find(e => e.op === 'put_counter' && /time/i.test(e.counter_kind || ''));
       const n = Math.max(1, F.quantity(this, tc.n, { src: obj }, 4) || 4), card = ex.exileCard;
@@ -3664,6 +3725,7 @@ class Game {
     if (rec.levelUp) { obj.level = rec.levelUp; this.dirty(); this.emit('level_up', { obj, level: rec.levelUp }); }   // "When this Class becomes level 2" 
     else this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, activated: true, abilityText: a.text || '', sacrificed: sacd, costTapped,
       equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [costDiscarded] : undefined, returnedLand: costReturned });
+    if (rec.outlast) this.emit('outlast', { obj, controller: 'you' });   // "Whenever you activate this creature's outlast ability" (K7c)
     this.flush();
   }
 
@@ -3937,6 +3999,7 @@ class Game {
     if (obj.zone !== 'hand' || (this.table && this.table.splitSecond())) return null;         // split second (702.61a)
     const cost = parseCost((rec.a.cost || {}).mana);
     if (cost.x) return null;
+    if (cost.phy.length) { this.skip(obj.def.name, 'Phyrexian mana in an ability activated from the hand is not paid'); return null; }
     // Channel: "This ability costs {1} less to activate for each legendary creature you control" (Sokenzan, Eiganjo…).
     for (const sr of obj.def.statics) for (const e of sr.a.effects || []) if (e.op === 'cost_reduction' && /^this ability costs \{1\} less to activate for each legendary creature you control/i.test(e.text || sr.a.text || '')) cost.generic = Math.max(0, cost.generic - this.bf.filter(o => o.def.isLegendary && this.isCreature(o)).length);
     const plan = this.planPay(cost);
@@ -3961,6 +4024,7 @@ class Game {
     if (!this.upkeepOnly(rec.a)) return null;
     const cost = parseCost((rec.a.cost || {}).mana);
     if (cost.x) return null;
+    if (cost.phy.length) { this.skip(obj.def.name, 'Phyrexian mana in an ability activated from the graveyard is not paid'); return null; }
     const plan = this.planPay(cost);
     return plan ? { plan, cost } : null;
   }
@@ -4436,7 +4500,7 @@ class Game {
         if (this.over || o.zone !== 'battlefield') continue;
         const ch = this.chars(o);
         let dmg = Math.max(0, this.combatPower(o)) * (ch.keywords.has('double strike') ? 2 : 1);
-        const toxic = ch.keywords.has('toxic') ? o.def.keywords.get('toxic') : null;   // lost toxic (Old Way Phyrexian): none
+        const toxic = ch.keywords.has('toxic') ? this.toxicTotal(o) : null;   // lost toxic (Old Way Phyrexian): none
         const opp = this.pilot.chooseDefender(this, o, dmg);
         if (!opp) break;
         // The damage of each combat damage step (510.4): a double striker unblocked deals it twice, each its own event.
@@ -4508,6 +4572,12 @@ function preventedTo(vg, n, info) {
 
 // "Spend this mana only to cast …": which spells the mana may pay for. Unreadable = none.
 function spendOnly(text) {
+  // "…or activate an ability of an artifact source" (Fabrication Foundry): an ability's payment passes { abilityOf: source }.
+  const ab = /\bor activate an ability of an? (artifact|creature|enchantment|land)? ?source\b/i.exec(String(text || ''));
+  const spell = spendOnlySpell(String(text || '').replace(/\s*\bor activate an ability of an? (?:artifact |creature |enchantment |land )?source\b/i, ''));
+  return (g, o) => (o && o.abilityOf ? !!ab && (!ab[1] || o.abilityOf.def.types.has(ab[1].toLowerCase())) : spell(g, o));
+}
+function spendOnlySpell(text) {
   const t = String(text || '').toLowerCase().replace(/^.*only to cast /, '');
   const mv = /mana value (\d+) or greater/.exec(t), orX = /or creature spells with \{x\}/.test(t), chosen = /of the chosen type/.test(t);
   const types = ['creature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker'].filter(w => new RegExp('\\b' + w + '\\b').test(t));
@@ -4851,7 +4921,7 @@ function restatedCond(rec) {
 const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };
 // Every event Game#emit / #_emit is called with (keep in step), plus those read another way: saga chapters
 // (Game#addCounter), "deals damage" / "is dealt damage" (Game#dispatchDamage, damage-events.js).
-const KERNEL_EVENTS = new Set(['activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
+const KERNEL_EVENTS = new Set(['outlast', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
   'combat_damage_to_you', 'counter_placed', 'countered_spell', 'creature_card_gy', 'creature_leaves_gy', 'daynight', 'deal_combat_damage',
   'die_roll', 'dies', 'discard', 'draw', 'draw_step', 'dungeon_completed', 'end_step', 'etb', 'exiled', 'exiled_from_hand', 'foretold',
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',

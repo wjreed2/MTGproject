@@ -541,6 +541,7 @@ class Table {
     if (blocker.suspected) return false;                                   // suspected: menace, and can't block
     if (blocker.coward && F.hasSub(ag, attacker, 'warrior') && ag.bf.some(o => /cowards can'?t block warriors/i.test(o.def.text || ''))) return false;
     if (protectedFrom(ag, attacker, blocker)) return false;
+    if ((attacker.mods || []).some(m => m.noBlockColor && (blocker.def.colors || []).includes(m.noBlockColor))) return false;   // Skrelv: "can't be blocked by creatures of that color"
     if (ag.ringBearer === attacker && ag.ringLevel >= 1 && dg.chars(blocker).power > ag.chars(attacker).power) return false;   // the Ring, level 1
     if (/can'?t block\b/i.test(blocker.def.text || '') && !/can'?t block (creatures|more)/i.test(blocker.def.text || '')) return false;
     if (/can'?t be blocked\.?(\n|$)/i.test(attacker.def.text || '')) return false;

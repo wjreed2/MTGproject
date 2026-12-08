@@ -18,7 +18,7 @@
 const { Table } = require('../sim/table');
 const { loadDeck, planLinks, mulberry32 } = require('../sim/run');
 const { makePilot } = require('../sim/pilot');
-const { parseCost, cloneCost } = require('../sim/mana');
+const { parseCost, cloneCost, phyWay } = require('../sim/mana');
 const { Stream, keyOf } = require('./stream');
 const { HumanGame, makeHumanPilot, defResolver, nameMatches } = require('./human');
 const DG = require('./dungeons');
@@ -577,7 +577,9 @@ function makeDriver(c, port, hs) {
         }
         if (harmonizeTap) { harmonizeCut = Math.min(cost.generic, Math.max(0, g.chars(harmonizeTap).power)); cost.generic -= harmonizeCut; }
       }
-      const plan = D.planFrom(g, ev, cost, obj, sac || bargainPick || harmonizeTap ? s => s.obj !== sac && s.obj !== bargainPick && s.obj !== harmonizeTap : null);
+      const exclude = sac || bargainPick || harmonizeTap ? s => s.obj !== sac && s.obj !== bargainPick && s.obj !== harmonizeTap : null;
+      if ((cost.phy || []).length) { const c2 = D.askPhy(g, ev, obj, cost, exclude); if (!c2) return null; Object.assign(cost, c2); }
+      const plan = D.planFrom(g, ev, cost, obj, exclude);
       if (!plan) { D.refuse(`${def.name}: ${ev.tap ? 'the sources you named do not pay ' + L.costText(cost) : 'needs ' + L.costText(cost) + ' and that cannot be paid'}`, ev); return null; }
       const info = Object.assign({}, base, { cost, plan, x });
       delete info.sac; delete info.liveMode;
@@ -676,6 +678,25 @@ function makeDriver(c, port, hs) {
         if (obj.zone === 'exile') { obj.warpedAt = L.turnMark(g); if (g !== D.H) obj.playableUntil = Infinity; }      // an AI seat's pilot casts it from exile later
       });
     },
+    /**
+     * Phyrexian mana (107.4f, 601.2h): the person pays each Phyrexian symbol with mana of its colour or 2 life. Asked when more
+     * than one way pays (intent field `phyMana`: how many symbols are paid with mana). Returns the cost as paid, or null.
+     */
+    askPhy(g, ev, obj, cost, filter) {
+      const n = (cost.phy || []).length;
+      if (!n) return cost;
+      const ways = [];
+      for (let k = 0; k <= n; k++) { const c = phyWay(cost, k); if (c.life && c.life > g.you.life) continue; if (D.planFrom(g, ev, c, obj && (obj.zone === 'hand' || obj.zone === 'command' || obj.zone === 'graveyard' || obj.zone === 'exile') ? obj : { abilityOf: obj }, filter)) ways.push(k); }
+      if (!ways.length) return null;
+      const sym = cost.phy.map(p => '{' + p.split('').join('/') + '/P}').join('');
+      let k;
+      if (ev && ev.phyMana != null) k = ways.includes(ev.phyMana | 0) ? ev.phyMana | 0 : null;
+      else if (ways.length === 1) k = ways[0];
+      else if (n === 1) k = D.yesno({ what: 'phyrexian', card: obj, text: `${obj ? obj.def.name + ': p' : 'P'}ay ${sym} with {${cost.phy[0].split('').join('} or {')}} mana, or with 2 life (you have ${g.you.life})?`, dflt: false, yesWord: 'Mana', noWord: '2 life' }) ? 1 : 0;
+      else k = D.askNumber({ what: 'phyrexian', card: obj, min: ways[0], max: ways[ways.length - 1], dflt: ways[0], text: `${obj ? obj.def.name + ': h' : 'H'}ow many of ${sym} do you pay with mana? (each other one costs 2 life; you have ${g.you.life})` });
+      if (k == null || !ways.includes(k)) { D.refuse(`${obj ? obj.def.name : 'That'}: that way of paying ${sym} cannot be paid`, ev); return null; }
+      return phyWay(cost, k);
+    },
     /** How to pay: the sources the person named, else the plan that keeps their hand castable. Floating mana goes first either way. */
     planFrom(g, ev, cost, spendOn, filter) {
       if (ev && ev.tap && [].concat(ev.tap).length) {
@@ -728,7 +749,8 @@ function makeDriver(c, port, hs) {
               text: `${obj.def.name}: tap ${n === 1 ? 'which creature' : 'which ' + n + ' creatures'} to pay?${station ? ' (it gets charge counters equal to that creature\'s power)' : ''}` });
             info.tapOther = n === 1 ? picks[0] || dflt[0] : (picks.length === n ? picks : dflt);
           }
-          const plan = D.planFrom(g, ev, info.cost, null, c.tap ? s => s.obj !== obj : null);
+          if ((info.cost.phy || []).length) { const c2 = D.askPhy(g, ev, obj, info.cost, c.tap ? s => s.obj !== obj : null); if (!c2) return null; info.cost = c2; }
+          const plan = D.planFrom(g, ev, info.cost, { abilityOf: obj }, c.tap ? s => s.obj !== obj : null);
           if (!plan) { D.refuse(`${obj.def.name}: its ability needs ${L.costText(info.cost)}`, ev); return null; }
           info.plan = plan;
           run = () => { D.pre = { targets: ev.targets || null, modes: ev.modes || null }; try { g.activate(obj, rec, info); } finally { D.pre = null; } };
