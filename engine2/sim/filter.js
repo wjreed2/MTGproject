@@ -32,6 +32,10 @@ function interpretText(text) {
   { const KW = '(flash|haste|flying|trample|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike)';
     const m = new RegExp('\\bwith ' + KW + ' or ' + KW + '\\b').exec(rest);
     if (m) eat(new RegExp('\\bwith ' + KW + ' or ' + KW + '\\b', 'g'), (g, o) => { const h = o.home || g; return h.hasKw(o, m[1]) || h.hasKw(o, m[2]); }); }
+  // "creature with toxic / shadow / …": it has that keyword now (layers, counters and granted abilities included).
+  { const KW2 = '(flying|haste|trample|menace|reach|vigilance|defender|lifelink|deathtouch|first strike|double strike|flash|infect|wither|toxic|shadow|hexproof|indestructible|skulk|fear|intimidate|horsemanship|flanking|ward|prowess|persist|undying|unleash|exalted)';
+    const m = new RegExp('\\bwith ' + KW2 + '\\b').exec(rest);
+    if (m) eat(new RegExp('\\bwith ' + KW2 + '\\b', 'g'), (g, o) => (o.home || g).hasKw(o, m[1])); }
   eat(/\b(?:a player )?casts? their second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);   // Lotho: the spell is its caster's second this turn
   // Radagast, Volo: "that doesn't share a creature type with a creature you control [or a creature card in your graveyard]".
   eat(/\b(?:that )?doesn'?t share a creature type with a creature you control(?: or a creature card in your graveyard)?\b/g, (g, o) => !sharesType(g, o, /graveyard/.test(key)));
@@ -74,6 +78,10 @@ function interpretText(text) {
   eat(/\battacks alone\b/g, (g, o) => { const h = o.home || g, c = h.combat; return !!c && !!o.attacking && (c.declared || c.attackers).length === 1 && (c.declared || c.attackers)[0] === o; });
   // Cards put into a graveyard from the battlefield this turn (Game#move records it).
   eat(/\b(?:(?:that|which) )?(?:was |were )?put there from the battlefield this turn\b/g, (g, o) => o.zone === 'graveyard' && o.gyFromBf === (g.table ? g.table.turnId() : g.turnKey));
+  // Bolster (701.39): the creature with the least toughness among the creatures you control (ties: all of them qualify, the effect picks one).
+  eat(/\b(?:an? )?(?:creature )?(?:with )?(?:the )?(?:least|lowest) toughness among creatures you control(?: \(chosen, not targeted\))?/g, (g, o) => { const t = g.chars(o).toughness; return g.bf.every(x => !g.isCreature(x) || g.chars(x).toughness >= t); });
+  // "Whenever you cast a kicked spell": it was cast with its kicker paid (Game#cast records the times on obj.kicked).
+  eat(/\bkicked\b/g, (g, o) => (o.kicked || 0) > 0);
   eat(/\b(?:up to )?x target\b/g, null);   // "Tap X target creatures": the count is the effect's
   eat(/\bface[- ]down\b/g, (g, o) => !!o.faceDown);
   eat(/\bface[- ]up\b/g, (g, o) => !o.faceDown);

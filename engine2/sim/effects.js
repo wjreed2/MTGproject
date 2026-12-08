@@ -245,7 +245,7 @@ function ownTargets(g, e, ctx, opts) {
   const untargeted = list => (ctx.announcing ? [] : list);
   if (f && f.controller === 'opp') return [];
   // "They gain first strike" / "attacking creatures get…" with no "target": every one of them.
-  const everyOne = f && !f.all && !(e.target && e.target.n_targets) && !/\btarget\b/i.test(e.text || '') && (/^(they|those creatures)\b/i.test((e.text || '').trim()) || /\bcreatures\b/i.test(f.text || ''));
+  const everyOne = f && !f.all && !isBolster(e) && !(e.target && e.target.n_targets) && !/\btarget\b/i.test(e.text || '') && (/^(they|those creatures)\b/i.test((e.text || '').trim()) || /\bcreatures\b/i.test(f.text || ''));
   if (f && (f.all || everyOne)) return untargeted(pool().filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj)));
   const bare = !f || (f.or_self && !f.types && !f.sub && !f.text);
   if (bare) {
@@ -3035,6 +3035,8 @@ function run(g, list, ctx) {
   try { return runList(g, list, ctx); } finally { g._runX = was; holder.runSrc = srcWas; }
 }
 /** An effect whose target is "those creatures": the ones the effect before it acted on (ctx.those). */
+/** Bolster picks a creature as it resolves; nothing is targeted. */
+const isBolster = e => !!(e && e.op === 'put_counter' && e.target && e.target.object && /\bleast toughness among creatures you control\b/i.test(e.target.object.text || ''));
 const isThose = e => !!(e && e.target && e.target.object && /^those (creatures|permanents)$/i.test(String(e.target.object.text || '').trim()));
 /** What "those creatures" will mean: these objects as they are now (an object that left and came back is not one of them, 400.7). */
 function setThose(ctx, objs) { ctx.those = objs; ctx.thoseAt = new Map((objs || []).map(o => [o, o.bfEntries || 0])); }

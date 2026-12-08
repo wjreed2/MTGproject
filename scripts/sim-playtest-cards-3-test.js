@@ -236,5 +236,43 @@ console.log('Brought Back / Faith\'s Reward / Grim Return — "put there from th
   check('Grim Return takes the creature that died this turn, not the one already in the graveyard', died.zone === 'battlefield' && earlier.zone === 'graveyard', { died: died.zone, earlier: earlier.zone });
 }
 
+console.log('Bolster — "a creature with the least toughness among creatures you control"');
+{
+  const { g, put } = pod([["Dromoka's Gift", 'Hill Giant', 'Craw Wurm', 'Llanowar Elves', 'Forest x5'], ['Hill Giant']]);
+  const me = g[0]; lands(me, put, 'Forest', 5);
+  const [hg, cw, el] = [put(me, 'Hill Giant'), put(me, 'Craw Wurm'), put(me, 'Llanowar Elves')], theirs = put(g[1], 'Hill Giant');
+  castFrom(me, put, "Dromoka's Gift");
+  const c = o => (o.counters && o.counters['+1/+1']) || 0;
+  check('Bolster 4: the 1/1 Elves (least toughness) get all four counters; nothing else, and not the opponent\'s Giant', c(el) === 4 && !c(hg) && !c(cw) && !c(theirs), [c(el), c(hg), c(cw), c(theirs)]);
+  check('…nothing skipped', !skipsOf(me, "Dromoka's Gift").length, skipsOf(me, "Dromoka's Gift"));
+}
+{
+  // toughness is as it is when the spell resolves; with a tie, one of the tied creatures gets them (not a creature that is bigger)
+  const { g, put } = pod([['Sandsteppe Mastodon', 'Hill Giant x2', 'Craw Wurm', 'Forest x7'], []]);
+  const me = g[0]; lands(me, put, 'Forest', 7);
+  const [h1, h2, cw] = [put(me, 'Hill Giant'), put(me, 'Hill Giant'), put(me, 'Craw Wurm')];
+  castFrom(me, put, 'Sandsteppe Mastodon');
+  const ms = me.bf.find(o => o.def.name === 'Sandsteppe Mastodon');   // 3/5 itself: the least-toughness creatures are the two 3/3s
+  const c = o => (o.counters && o.counters['+1/+1']) || 0;
+  check('Bolster 5 when the Mastodon enters: one of the two 3/3 Giants (tied for least toughness 3) gets all five', c(h1) + c(h2) === 5 && (c(h1) === 5 || c(h2) === 5) && !c(cw) && !c(ms), [c(h1), c(h2), c(cw), c(ms)]);
+}
+console.log('Kicked spell — "Whenever you cast a kicked spell, you gain 2 life"');
+for (const kicked of [false, true]) {
+  const { g, put } = pod([["Lullmage's Familiar", 'Burst Lightning', 'Mountain x6'], ['Hill Giant']]);
+  const me = g[0]; lands(me, put, 'Mountain', kicked ? 6 : 1);
+  put(me, "Lullmage's Familiar");
+  const life0 = me.you.life, bl = put(me, 'Burst Lightning', 'hand'), info = me.castable(bl, 'hand');
+  if (info) { me.cast(bl, info); me.flush(); }
+  check(`Burst Lightning cast ${kicked ? 'kicked' : 'unkicked'}: ${kicked ? '+2 life' : 'no life gained'}`, !!info && (kicked ? bl.kicked > 0 : !bl.kicked) && me.you.life - life0 === (kicked ? 2 : 0) && !skipsOf(me, "Lullmage's Familiar").length, { info: !!info, kicked: bl.kicked, life: me.you.life - life0, sk: skipsOf(me, "Lullmage's Familiar") });
+}
+console.log('Shadowstorm — "2 damage to each creature with shadow"');
+{
+  const { g, put } = pod([['Shadowstorm', 'Mountain x3'], ['Faceless Devourer', 'Hill Giant']]);
+  const me = g[0]; lands(me, put, 'Mountain', 3);
+  const fd = put(g[1], 'Faceless Devourer'), hg = put(g[1], 'Hill Giant');
+  castFrom(me, put, 'Shadowstorm');
+  check('the Devourer (a 2/2 with shadow) takes 2 and dies; the Hill Giant is untouched', fd.zone === 'graveyard' && hg.zone === 'battlefield' && !hg.damage, { fd: fd.damage, fdz: fd.zone, hg: hg.damage });
+  check('…nothing skipped', !skipsOf(me, 'Shadowstorm').length, skipsOf(me, 'Shadowstorm'));
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
