@@ -2315,6 +2315,33 @@ for (const c of require('./fixtures/playtest-cards-km1.json').cards) if (!ALL.ha
   check("Truefire Captain (the person's): mentor asks for the target among the Goblin and the Giant; the Giant gets the counter (4 + 1 + 4 damage)",
     asks.length === 1 && asks[0] === 'Hill Giant,Raging Goblin' && (hg.counters || {})['+1/+1'] === 1 && T.games[1].you.life === 31, { asks, c: hg.counters, life: T.games[1].you.life });
 }
+
+// (EV1 cards: damage as trigger events; the AI side is in scripts/sim-playtest-ev1-test.js)
+for (const c of require('./fixtures/playtest-cards-ev1.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // The Sensational She-Hulk (the person's): "Whenever a creature you control is dealt damage, you may have The Sensational
+  // She-Hulk deal that much damage to any target. Do this only once each turn." The person Shocks their own Hill Giant twice:
+  // the first time they decline, the second time they accept (the limit is on doing it) and aim the 2 damage at the opponent.
+  const seen = [];
+  const { T } = scenario(deckOf(['Jennifer Walters // The Sensational She-Hulk', 'Hill Giant', real('Shock', 2)], 'Mountain'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Jennifer Walters // The Sensational She-Hulk', 'Hill Giant', 'Mountain', 'Mountain'], hand: ['Shock', 'Shock'] },
+      after(T) { const g = T.games[0]; g.transform(g.bf.find(o => /Jennifer Walters/.test(o.def.name) || /She-Hulk/.test(o.def.name))); } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1') return null; A.c = (A.c || 0) + 1; if (A.c > 2) return null; return { type: 'cast', card: { name: 'Shock' } }; },
+      ask(p, A) {
+        if (p.kind === 'choose' && p.what === 'targets') {
+          const giant = (p.options || []).find(x => x.name === 'Hill Giant'), opp = (p.options || []).find(x => x.key === 'player:1');
+          const forShock = /^Shock:/.test(p.text || '');
+          seen.push(forShock ? 'cast' : 'she-hulk-target');
+          return { choose: [forShock && giant ? giant.key : opp ? opp.key : (p.options[0] || {}).key] };
+        }
+        if (p.kind === 'yesno' && /^may/.test(p.what || '')) { const n = seen.filter(x => x === 'may').length; seen.push('may'); return { yes: n >= 1 }; }
+        return null;
+      } }, { maxTurns: 1 });
+  const g0 = T.games[0];
+  check("The Sensational She-Hulk (the person's): targets chosen as each trigger goes on the stack, asked 'may' twice (declined, then accepted); 2 damage to the opponent once; the Giant died to the second Shock",
+    seen.join() === 'cast,she-hulk-target,may,cast,she-hulk-target,may' && T.games[1].you.life === 38 && g0.you.graveyard.some(o => o.def.name === 'Hill Giant'), { seen, life: T.games[1].you.life, log: T.log.map(l => l.text || '').filter(t => /She-Hulk|Shock|damage/.test(t)).slice(0, 12) });
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

@@ -3055,9 +3055,9 @@ console.log('vocab v7 structured effects: restriction kinds, prevent_damage, cha
   check('granted activated ability ({B}: Regenerate) is on every Sliver', g.grantedAbilities(sl).some(x => (x.a.effects || []).some(e => e.op === 'regenerate')));
   const hm = put(g, 'Test Helm'); const holder = put(g, 'Test Ox'); hm.attachedTo = holder; g.dirty();
   const k0 = g.rules().grantTriggers.find(x => x.src === hm);
-  check('granted trigger (Helm, deals_damage): read as combat damage to a player on the equipped creature', k0 && k0.attached && k0.event === 'deal_combat_damage', k0 && k0.event);
+  check('granted trigger (Helm, deals_damage): read as damage (combat or not) the equipped creature deals', k0 && k0.attached && k0.event === 'deals_damage', k0 && k0.event);
   const hand0 = g.you.hand.length;
-  g.emit('deal_combat_damage', { obj: holder, amount: 3, opp: g.opps[0], controller: 'you' }); g.flush();
+  g.damageOpp(g.opps[0], 3, { damage: true, combat: true, src: holder }); g.flush();
   check('…and it draws when the creature connects', g.you.hand.length === hand0 + 1, [hand0, g.you.hand.length]);
   // ── mana riders ──
   put(g, 'Test Fangorn');

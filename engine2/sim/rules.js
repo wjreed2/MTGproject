@@ -67,7 +67,7 @@ function compileGranted(raw) {
   if (m) {
     const effects = compileEffects(m[2]);
     if (!effects) return null;
-    const event = /^attacks/.test(m[1]) ? 'attack' : m[1] === 'dies' ? 'dies' : /^deals/.test(m[1]) ? 'deal_combat_damage' : 'etb';
+    const event = /^attacks/.test(m[1]) ? 'attack' : m[1] === 'dies' ? 'dies' : /^deals combat/.test(m[1]) ? 'deal_combat_damage' : /^deals/.test(m[1]) ? 'deals_damage' : 'etb';   // "deals damage": combat or not (damage-events.js)
     const check = m[1] === 'attacks alone' ? (g) => !!(g.combat && g.combat.attackers && g.combat.attackers.length === 1) : null;
     return { trigger: { event, subject: { or_self: true }, controller_scope: 'you', once_each_turn: once }, effects, check };
   }
@@ -159,7 +159,7 @@ let _lockKinds = null;
 function lockKinds(text) { if (!_lockKinds) _lockKinds = require('./table').lockKinds; return _lockKinds(text); }
 
 /** Kernel trigger events a granted trigger can use (vocab event → the event the kernel emits). */
-const GRANT_OBJECT_EVENTS = { etb: 'etb', dies: 'dies', ltb: 'ltb', attack: 'attack', block: 'block', becomes_blocked: 'becomes_blocked', deal_combat_damage: 'deal_combat_damage', deals_damage: 'deal_combat_damage', becomes_tapped: 'becomes_tapped' };
+const GRANT_OBJECT_EVENTS = { etb: 'etb', dies: 'dies', ltb: 'ltb', attack: 'attack', block: 'block', becomes_blocked: 'becomes_blocked', deal_combat_damage: 'deal_combat_damage', deals_damage: 'deals_damage', dealt_damage: 'dealt_damage', becomes_tapped: 'becomes_tapped' };
 const GRANT_PLAYER_EVENTS = new Set(['upkeep', 'end_step', 'lifegain', 'turn_begins', 'begin_combat', 'draw_step']);
 /**
  * A granted ability in the v7 shape: grant_ability { granted: { kind, event, cost_* }, sub: [effects] }.
@@ -438,7 +438,7 @@ function classifyStatic(rec, e) {
         const attached = /^(enchanted|equipped) /.test(text.trim()) || /\b(enchanted|equipped) (creature|land|permanent|artifact)\b/.test(lc(f.text));
         const filter = attached ? null : (Object.keys(f).length ? f : null);
         if (attached || filter) {
-          const event = /^attacks/.test(q[1]) ? 'attack' : /^dies/.test(q[1]) ? 'dies' : /^deals/.test(q[1]) ? 'deal_combat_damage' : /^enters/.test(q[1]) ? 'etb' : 'block';
+          const event = /^attacks/.test(q[1]) ? 'attack' : /^dies/.test(q[1]) ? 'dies' : /^deals combat/.test(q[1]) ? 'deal_combat_damage' : /^deals/.test(q[1]) ? 'deals_damage' : /^enters/.test(q[1]) ? 'etb' : 'block';
           return { kind: 'grant_trigger', filter, attached, event, rec: { granted: true, idx: 'gt', a: { trigger: { event, subject: { or_self: true }, controller_scope: 'you' }, effects: e.sub, text: e.text || a.text } } };
         }
       }

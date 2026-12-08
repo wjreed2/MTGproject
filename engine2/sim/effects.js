@@ -3760,7 +3760,10 @@ function runList(g, list, ctx) {
       if (!r) { ctx.prevDid = false; continue; }
     }
     // Live play: "you may …" is the person's to decide (the batch pilot always does it).
-    if (g.pilot.chooseMay && !ctx.announcing && LIVE_MAY.test(e.text || '') && e.op !== 'modal' && e.op !== 'branch' && !g.pilot.chooseMay(g, ctx, e.text)) { ctx.prevDid = false; continue; }
+    // A lone effect with no text of its own: the trigger's words after its head ("Whenever a creature you control is dealt
+    // damage, you may have The Sensational She-Hulk deal that much damage to any target.").
+    { const mt = e.text || (ctx.trigger && list.length === 1 && list[0] === e && /^(?:whenever|when)\b/i.test(String(ctx.abilityText || '').trim()) ? String(ctx.abilityText).replace(/^[^,]*,\s*/, '') : '');
+      if (g.pilot.chooseMay && !ctx.announcing && LIVE_MAY.test(mt) && e.op !== 'modal' && e.op !== 'branch' && !g.pilot.chooseMay(g, ctx, mt)) { ctx.prevDid = false; continue; } }
     // "That player" / "target player" on an Aura that enchants a player (a curse) is the enchanted player.
     g.thatOpp = pinOpp || thatOppOf(g, ctx);
     // Curse of Opulence: "Each opponent attacking that player does the same" — the attacker gets the Gold.
@@ -4006,6 +4009,15 @@ function runList(g, list, ctx) {
     // Shrinking or changing an opponent's creatures does nothing here: they never block or attack.
     if (!fn && (e.op === 'set_pt' || e.op === 'restriction') && e.target && e.target.object && e.target.object.controller === 'opp') { ctx.prevDid = false; continue; }
     // "Its controller creates a 3/3 Elephant" / "gains life equal to its power": the player whose permanent was removed.
+    // "That source's controller sacrifices that many permanents" (Phyrexian Obliterator): a damage trigger's source's controller
+    // (damage-events.js evt.sourceCtl) does it, as that player.
+    if (fn && !ctx.announcing && ctx.trigger && ctx.evt && ctx.evt.sourceCtl && /^that source'?s controller\b/i.test(String(e.text || '').trim()) && (e.op === 'sacrifice_forced' || FOLLOW_OPS.has(e.op))) {
+      const sc = ctx.evt.sourceCtl, f0 = e.target && e.target.object;
+      const tm = !f0 && /\b(permanents?|creatures?|lands?|artifacts?)\b/i.exec(e.text || '');
+      const e2 = Object.assign({}, e, { text: String(e.text).replace(/^that source'?s controller\s+/i, ''), target: Object.assign({}, e.target, { who: 'you' }, tm ? { object: { types: [tm[1].toLowerCase().replace(/s$/, '')] } } : {}) });
+      const did = !sc.eliminated && !!fn(sc, e2, { src: ctx.src, evt: ctx.evt, trigger: true, x: ctx.x, picked: new Map() });
+      ctx.prevDid = did; any = any || did; continue;
+    }
     const h = ctx.thatController;
     if (h && h !== g && fn && FOLLOW_OPS.has(e.op) && e.target && (e.target.who === 'controller' || e.target.who === 'owner')) {
       if (!h.eliminated) did = !!fn(h, Object.assign({}, e, { target: Object.assign({}, e.target, { who: 'you' }) }), { src: ctx.src, evt: { obj: ctx.removed }, x: ctx.x, phantom: false });
@@ -4020,7 +4032,9 @@ function runList(g, list, ctx) {
         ctx.src.chosenType = g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, ctx.src) : g.chosenType;
         if (ctx.src.chosenType) g.note(`    ${ctx.src.def.name}: chooses ${ctx.src.chosenType}`);
       }
-      const t0 = ctx.effText; ctx.effText = e.text || ctx.parentText || t0; try { did = !!fn(g, e, ctx); } finally { ctx.effText = t0; }
+      const t0 = ctx.effText; ctx.effText = e.text || ctx.parentText || t0;
+      // What one effect deals is dealt at the same time: one damage event (Game#dmgBatch, damage-events.js).
+      try { did = ctx.announcing || e.op === 'branch' || e.op === 'modal' ? !!fn(g, e, ctx) : !!g.dmgBatch(() => fn(g, e, ctx)); } finally { ctx.effText = t0; }
     }
     ctx.prevDid = did;
     if (e.op === 'reanimate' && !ctx.announcing) ctx.revived = did ? [].concat(ctx.last || []).filter(o => o && o.zone === 'battlefield') : [];
