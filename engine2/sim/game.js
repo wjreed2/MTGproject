@@ -3993,6 +3993,7 @@ const K2_WRONG = {
   'Shifting Borders': '"Exchange control of two target lands": the same land can be both targets and only one changes control (no exchange)',
   'Psychic Puppetry': '"You may tap or untap target permanent": tap or untap is chosen as it is cast and doing neither is not offered',
   'Hidden Strings': '"You may tap or untap target permanent, then … another target permanent": both may be the same permanent, tap or untap is chosen as it is cast and doing neither is not offered',
+  'Blessed Breath': '"Target creature you control gains protection from the color of your choice": no colour is chosen; protection only stops opponents targeting it (its damage, blocking and colour parts are not modelled)',
   "Xander's Pact": '"You may cast spells from among those cards this turn … pay life": one is cast at once as it resolves (the wrong time, and only one) instead of any of them this turn',
 };
 /** Mana units in an optional cost's mana part. */
