@@ -112,6 +112,9 @@ function interpretText(text) {
     }
   }
   // Sisay: "with mana value less than Sisay's power" — the source's power now.
+  // "with mana cost {0} or {1}" (Urza's Saga): the printed cost exactly, so no colored or X costs, and no card without one.
+  { const mc = /\bwith mana cost ((?:\{[^}]+\})+)(?: or ((?:\{[^}]+\})+))?/.exec(rest);
+    if (mc) { const ok = [mc[1], mc[2]].filter(Boolean).map(x => x.toUpperCase()); eat(/\bwith mana cost ((?:\{[^}]+\})+)(?: or ((?:\{[^}]+\})+))?/g, (g, o) => ok.includes(String((o.def.cost && o.def.cost.raw) || '').toUpperCase())); } }
   eat(/\bwith mana value less than [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv < g.chars(src).power);
   eat(/\bof (their|your|his or her|its controller'?s) choice\b/g, null);
   eat(/\bthe rest\b/g, null);
@@ -653,6 +656,13 @@ function condition(g, cond, ctx) {
     if (/^if mana from a treasure was spent to cast (it|that spell|this spell)$/.test(t)) { const o = eo || src; return !!(o && (o.paidWith || []).some(p => p.def.subLc.includes('treasure'))); }
     // Connive: "If you discarded a nonland card, put a +1/+1 counter on this creature" — the card the discard just before took.
     { const dm = /^if you discarded an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card(?: this way)?$/.exec(t); if (dm && ctx && ctx.discarded) return ctx.discarded.some(o => !dm[2] || (dm[1] ? !o.def.types.has(dm[2]) : o.def.types.has(dm[2]))); }
+    // Brush Off: "…costs {1}{U} less to cast if it targets an instant or sorcery spell": the spell it would answer, the
+    // topmost one of another player's on the stack.
+    { const tm = /^if it targets an? ([a-z]+)(?: or ([a-z]+))? spell$/.exec(t);
+      if (tm && T) { const top = [...T.stack].reverse().find(x => x.kind === 'spell' && x.g !== g && x.obj); return !!top && [tm[1], tm[2]].filter(Boolean).some(w => top.obj.def.types.has(w)); }
+      if (tm) return false; }
+    // A Class's "Level 2" section, filed as a condition: the Class is at that level or higher.
+    { const lv = /^level (\d+)$/.exec(t); if (lv) { const o = ctx && (ctx.staticSrc || ctx.src); return !!o && (o.level || 1) >= +lv[1]; } }
     if (/^if an opponent discarded a card this turn$/.test(t)) return T ? T.discardedThisTurn(g, true) : false;
     if (/^if a player discarded a card this turn$/.test(t)) return T ? T.discardedThisTurn(g, false) : g.discardKey === g.turnKey;
     if (/^your first spell during each opponent'?s turn$/.test(t)) return (T ? T.active !== g : g.phase === 'opp') && ev.index === 1;

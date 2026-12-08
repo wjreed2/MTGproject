@@ -178,7 +178,8 @@ function finishDef(def) {
   def.abilities.forEach((a, idx) => {
     const rec = { a, idx };
     const c = a.cost || {}, other = String(c.other || '').trim();
-    const lvl = /^level (\d+)$/i.exec(other);
+    // "{2}{R}: Level 2": in the cost, or (newer IR) as the whole ability text with a level counter as its effect
+    const lvl = /^level (\d+)$/i.exec(other) || (a.kind === 'activated' && /^(?:\{[^}]+\})+: level (\d+)\.?$/i.exec(String(a.text || '').trim()));
     if (lvl) { level = +lvl[1]; rec.levelUp = level; def.activated.push(rec); return; }
     if (level > 1) rec.minLevel = level;
     const loy = def.isPlaneswalker && a.kind === 'activated' ? /^([+\-−–]?)\s*(\d+|x)$/i.exec(other) : null;
@@ -386,8 +387,11 @@ function tokenAbilities(text) {
   take(/when this (?:token|aura) is put into a graveyard, each opponent loses (\d+) life\.?/i, m => ({ kind: 'triggered', trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'lose_life', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' } }] }));
   take(/(?:enchanted|equipped) creature gets ([+-]\d+)\/([+-]\d+)(?: and has ([a-z ]+?)(?: \{\d+\})?)?\./i, m => ({ kind: 'static', applies_to: { text: 'equipped creature' }, effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'permanent' }] }));
   // "This token gets +1/+1 for each other Rat you control."
-  take(/this (?:token|creature) gets \+(\d+)\/\+(\d+) for each other ([a-z]+) you control\.?/i, m => ({ kind: 'static', layer: { layer: 7, sublayer: 'c' },
-    effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, n: { kind: 'count', of: { sub: [m[3].charAt(0).toUpperCase() + m[3].slice(1).toLowerCase()], controller: 'you', other: true } }, duration: 'permanent' }] }));
+  // …and "for each artifact you control" (Urza's Saga's Construct, itself one of them): a card type counts by type.
+  take(/this (?:token|creature) gets \+(\d+)\/\+(\d+) for each (other )?([a-z]+) you control\.?/i, m => {
+    const w = m[4].toLowerCase(), type = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker'].includes(w);
+    return { kind: 'static', layer: { layer: 7, sublayer: 'c' },
+      effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, n: { kind: 'count', of: Object.assign(type ? { types: [w] } : { sub: [w.charAt(0).toUpperCase() + w.slice(1)] }, { controller: 'you' }, m[3] ? { other: true } : {}) }, duration: 'permanent' }] }; });
   take(/equip (\{[^}]+\})\.?/i, m => ({ kind: 'activated', cost: { mana: m[1] }, effects: [{ op: 'attach', target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 } }] }));
   // Incubator: "{2}: Transform this token/artifact. It transforms into a 0/0 Phyrexian artifact creature."
   take(/(\{[^}]+\}): transform this (?:token|artifact)\.?(?: it transforms into a 0\/0 phyrexian artifact creature\.?)?/i, m => ({ kind: 'activated', cost: { mana: m[1] }, effects: [{ op: 'incubate_flip', text: 'Transform this token: a 0/0 Phyrexian artifact creature.' }] }));

@@ -892,7 +892,7 @@ function makePilot(options) {
   function abilityOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
-    const anyGrants = g.rules().grantActivated.length > 0 || g.bf.some(o => o.def.inherits);
+    const anyGrants = g.rules().grantActivated.length > 0 || g.bf.some(o => o.def.inherits || o.gainedActs);
     for (const obj of g.bf.slice()) {
       if (CARDS && (lesson(obj) || {}).activate === false) continue;
       const recs = anyGrants ? obj.def.activated.concat(g.grantedAbilities(obj)) : obj.def.activated;
@@ -1413,6 +1413,8 @@ function makePilot(options) {
       const score = o => {
         // Copying another copy of the copier only breeds more copiers.
         if (purpose === 'copy' && o.def.name === copier) return -1000;
+        // Fell the Mighty: aim at the power that kills the most of theirs for the least of ours.
+        if (purpose === 'power_floor') { const p = (o.home || g).chars(o).power; return g.foreignBf().filter(x => (x.home || g).isCreature(x) && (x.home || g).chars(x).power > p).length - 1.5 * g.bf.filter(x => g.isCreature(x) && g.chars(x).power > p).length; }
         if (purpose === 'copy') return o.def.triggers.reduce((s, r) => s + (r.a.trigger.event === 'etb' ? effects.estimate(g, r.a.effects, {}) * 3 : 0), 0) + profile(g, o.def).value;
         // "Whenever you cast a spell that targets only this creature, copy it for each other creature" (Zada): aim there.
         const fanOut = /spell that targets only /i.test(o.def.text || '') ? 500 : 0;

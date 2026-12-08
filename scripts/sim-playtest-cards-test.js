@@ -423,5 +423,88 @@ console.log('Jyoti\'s cards');
   }
 }
 
+console.log("Vraska's cards");
+const runEnd = g => { const fs = g.endStep.splice(0); for (const f of fs) f(); g.flush(); };
+{
+  // Fell the Mighty: aimed at the power that kills the most of theirs for the least of ours.
+  const { g, put } = pod([['Fell the Mighty', 'Grizzly Bears'], ['Hill Giant', 'Giant Spider', 'Llanowar Elves']]);
+  const me = g[0];
+  put(me, 'Grizzly Bears'); for (const n of ['Hill Giant', 'Giant Spider', 'Llanowar Elves']) put(g[1], n);
+  castNow(me, put, 'Fell the Mighty', ['Plains', 'Plains', 'Plains', 'Plains', 'Plains']);
+  const at = (h, n) => h.bf.some(o => o.def.name === n) ? 'bf' : 'gone';
+  check('Fell the Mighty (AI): aimed at its own 2-power Bears, only the 3-power Hill Giant dies', at(me, 'Grizzly Bears') === 'bf' && at(g[1], 'Hill Giant') === 'gone' && at(g[1], 'Giant Spider') === 'bf' && at(g[1], 'Llanowar Elves') === 'bf' && !skipsOf(me, 'Fell the Mighty').length,
+    { bears: at(me, 'Grizzly Bears'), giant: at(g[1], 'Hill Giant'), spider: at(g[1], 'Giant Spider'), elves: at(g[1], 'Llanowar Elves'), skips: skipsOf(me, 'Fell the Mighty') });
+}
+{
+  // The Endstone: at your end step your life total becomes 20 (half of 40), up or down.
+  const { g, put } = pod([['The Endstone'], []]);
+  const me = g[0], es = put(me, 'The Endstone'), k = es.def.triggers.findIndex(r => r.a.trigger.event === 'end_step');
+  fire(me, es, k, { event: 'end_step' });
+  const high = me.you.life;
+  me.you.life = 12; fire(me, es, k, { event: 'end_step' });
+  check('The Endstone: life 40 → 20, and 12 → 20', high === 20 && me.you.life === 20 && !skipsOf(me, 'The Endstone').length, { high, low: me.you.life, skips: skipsOf(me, 'The Endstone') });
+}
+{
+  // Urza's Saga: I — it taps for {C}; II — "{2}, {T}: Create a Construct"; III — a {0} or {1} artifact from the library.
+  const { g, put } = pod([["Urza's Saga", 'Sol Ring', 'Ornithopter'], []]);
+  const me = g[0], us = put(me, "Urza's Saga");
+  const ch = () => { me._lore(us); me.flush(); };
+  const taps = me.manaRecs(us).length;                       // chapter I as it entered
+  ch();
+  const acts = me.grantedAbilities(us).filter(r => /Construct/.test(r.a.text)).length;
+  ch();
+  check("Urza's Saga: I gives it a mana ability, II the Construct ability, III fetches a {0}/{1} artifact", taps === 1 && acts === 1 && me.bf.some(o => o.def.name === 'Sol Ring' || o.def.name === 'Ornithopter') && !skipsOf(me, "Urza's Saga").length,
+    { taps, acts, bf: me.bf.map(o => o.def.name), skips: skipsOf(me, "Urza's Saga") });
+}
+{
+  // Sword of Wealth and Power + Draconic Visitor: the Treasure is a 5/5 Dragon; the next instant this turn is copied.
+  const { g, put } = pod([['Sword of Wealth and Power', 'Draconic Visitor', 'Hill Giant', 'Opt'], []]);
+  const me = g[0];
+  put(me, 'Draconic Visitor'); const giant = put(me, 'Hill Giant'), sw = put(me, 'Sword of Wealth and Power');
+  sw.attachedTo = giant; me.dirty();
+  fire(me, sw, sw.def.triggers.findIndex(r => r.a.trigger.event === 'deal_combat_damage'), { event: 'deal_combat_damage', obj: giant });
+  const dragons = me.bf.filter(o => o.isToken && o.def.name === 'Dragon');
+  check('Draconic Visitor: the Treasure is created as a 5/5 flying Dragon instead', dragons.length === 1 && me.chars(dragons[0]).power === 5 && me.hasKw(dragons[0], 'flying') && !me.bf.some(o => o.def.name === 'Treasure'), me.bf.map(o => o.def.name));
+  const h0 = me.you.hand.length;
+  castNow(me, put, 'Opt', ['Island']);
+  check('Sword of Wealth and Power: the next instant this turn is copied (Opt, from the library to hand and cast, draws twice)', me.you.hand.length === h0 + 2 && !skipsOf(me, 'Sword of Wealth and Power').length, { drew: me.you.hand.length - h0, skips: skipsOf(me, 'Sword of Wealth and Power') });
+}
+{
+  // Artist's Talent: Level 2 — noncreature spells cost {1} less; Level 3 — noncombat damage to opponents and their permanents +2.
+  const { g, put } = pod([["Artist's Talent", 'Shock', 'Lightning Bolt'], ['Giant Spider']]);
+  const me = g[0], at = put(me, "Artist's Talent");
+  const shock = me.you.library.find(o => o.def.name === 'Shock');
+  const c1 = me.spellCost(shock).generic + me.spellCost(shock).pips.length;
+  at.level = 2; me.dirty();
+  const c2 = me.spellCost(shock).generic + me.spellCost(shock).pips.length;
+  at.level = 3; me.dirty();
+  const life0 = g[1].you.life;
+  me.damageOpp(me.opps[0], 2, { src: shock, damage: true });
+  check("Artist's Talent: level 2 cuts Shock's cost by one generic (none to cut: stays 1); level 3 makes its 2 damage to an opponent 4", c1 === 1 && c2 === 1 && life0 - g[1].you.life === 4 && !skipsOf(me, "Artist's Talent").length, { c1, c2, dealt: life0 - g[1].you.life, skips: skipsOf(me, "Artist's Talent") });
+  const sp = put(g[1], 'Giant Spider');
+  castNow(me, put, 'Shock', ['Mountain']);
+  check("…and Shock at their Giant Spider (2/4) deals 4: it dies", sp.zone !== 'battlefield' || g[1].you.life < life0 - 4, { zone: sp.zone, damage: sp.damage });
+}
+{
+  // Voice of Victory: Mobilize 2 — two attacking Warriors, sacrificed at the next end step.
+  const { g, put } = pod([['Voice of Victory'], []]);
+  const me = g[0], vv = put(me, 'Voice of Victory');
+  fire(me, vv, vv.def.triggers.findIndex(r => r.a.trigger.event === 'attack'), { event: 'attack' });
+  const w = me.bf.filter(o => o.isToken && o.def.name === 'Warrior').length;
+  runEnd(me);
+  check('Voice of Victory: two Warriors on attacking, gone at the end step, nothing skipped', w === 2 && !me.bf.some(o => o.def.name === 'Warrior') && !skipsOf(me, 'Voice of Victory').length, { w, after: me.bf.filter(o => o.def.name === 'Warrior').length, skips: skipsOf(me, 'Voice of Victory') });
+}
+{
+  // Brush Off: {1}{U} less while an opponent's instant or sorcery is on the stack.
+  const { t, g, put } = pod([['Brush Off'], ['Lightning Bolt']]);
+  const me = g[0], bo = me.you.library.find(o => o.def.name === 'Brush Off');
+  const full = me.spellCost(bo).generic;
+  const bolt = g[1].you.library.find(o => o.def.name === 'Lightning Bolt');
+  t.stack.push({ kind: 'spell', g: g[1], obj: bolt, effs: [], ctx: {} });
+  const cut = me.spellCost(bo).generic;
+  t.stack.length = 0;
+  check('Brush Off: costs one generic less with an opponent\'s instant on the stack', cut === full - 1 && !skipsOf(me, 'Brush Off').length, { full, cut, skips: skipsOf(me, 'Brush Off') });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

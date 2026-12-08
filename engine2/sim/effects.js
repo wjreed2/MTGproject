@@ -1,4 +1,5 @@
 'use strict';
+const START_LIFE = 40;   // as engine2/sim/game.js (Commander)
 // engine2/sim — effect executors: one function per IR effect op (docs/engine2-ir-spec.md §4),
 // in goldfish form. Opponents have life, poison and a library count but no board, so an
 // effect aimed at an opposing permanent or spell has nothing to hit and does nothing.
@@ -334,7 +335,7 @@ const OPS = {
         if (ctx.announcing) return false;
         for (const o of hitList) g.note(`    ${n} damage to ${o.home.name}'s ${o.def.name}`);
       }
-      for (const o of hitList) { o.damage += n; }
+      for (const o of hitList) { o.damage += o.home && o.home !== g ? g.modDamage(n, ctx.src, { perm: true }) : n; }   // "…or a permanent an opponent controls" (Artist's Talent)
       ctx.damaged = hitList;
       g.dirty(); g.sba(); if (T) T.settle();
       return hitList.length > 0;
@@ -371,6 +372,15 @@ const OPS = {
     return n > 0;
   },
   lose_life(g, e, ctx) {
+    // "Your life total becomes half your starting life total, rounded up" (The Endstone): set, by gaining or losing the difference.
+    { const hb = /^half your starting life total, rounded (up|down)$/i.exec(String((e.n && e.n.formula) || '').trim());
+      if (hb && /life total becomes/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) && side(e, ctx, 'you') === 'you') {
+        if (ctx.announcing) return false;
+        const want = hb[1] === 'up' ? Math.ceil(START_LIFE / 2) : Math.floor(START_LIFE / 2), d = want - g.you.life;
+        g.note(`    life total becomes ${want}`);
+        if (d < 0) g.loseLife(-d); else if (d > 0) g.gainLife(d);
+        return d !== 0;
+      } }
     if (e.n && e.n.kind === 'variable' && /^half (their|his or her|that player'?s) life/i.test(e.n.formula || '')) {
       const up = /rounded up/i.test(e.n.formula);
       for (const o of oppsFor(g, side(e, ctx, 'opp1') === 'you' ? 'opp1' : side(e, ctx, 'opp1'))) g.loseLifeOpp(o, up ? Math.ceil(o.life / 2) : Math.floor(o.life / 2));
@@ -834,7 +844,9 @@ const OPS = {
     if (n > MAX_TOKENS_PER_EFFECT) { n = MAX_TOKENS_PER_EFFECT; g.skip(cardName(ctx), 'token count capped at ' + MAX_TOKENS_PER_EFFECT); }
     // "Create a token that's a copy of this creature": the real card, abilities and all.
     const selfCopy = ctx.src && !ctx.src.def.isToken && /token that'?s a copy of (this creature|this permanent|it\b)/i.test((e.text || '') + ' ' + (ctx.parentText || ''));
-    const def = selfCopy ? (ctx.src.frontDef || ctx.src.def) : tokenDef(e.token);
+    let def = selfCopy ? (ctx.src.frontDef || ctx.src.def) : tokenDef(e.token);
+    // "…that many 5/5 red Dragons are created instead" (Draconic Visitor): an artifact token becomes the replacement.
+    for (const x of rules.tokenReplace) if (def.types.has(x.type)) { g.note(`    ${def.name} token${n > 1 ? 's' : ''} become${n > 1 ? '' : 's'} ${x.token.name}`); def = tokenDef(x.token); break; }
     const attacking = /tapped and attacking/i.test((e.text || ctx.parentText || '') + ' ' + ((e.token && e.token.abilities_text) || '')) && g.combat;
     if (ctx.copyMade && e.token && e.token.name === 'Copy Token') return false;      // the copy was already made by the effect that chose what to copy
     ctx.last = [];
@@ -1272,6 +1284,18 @@ const OPS = {
         (o.gained = o.gained || []).push({ event: e.granted.event, rec, until, entry: o.bfEntries || 0, by: g });
         g.note(`    ${o.def.name} gains "${text.slice(0, 70)}${text.length > 70 ? '…' : ''}"${until ? ' until end of turn' : ''}`);
       }
+      return true;
+    }
+    // "This Saga gains '{T}: Add {C}.'" / "…gains '{2}, {T}: Create …'" (Urza's Saga): the permanent itself keeps the ability
+    // for as long as it stays on the battlefield.
+    if (e.granted && (e.granted.kind === 'mana' || e.granted.kind === 'activated') && (e.sub || []).length && e.target && e.target.object && e.target.object.or_self && untilOf(e) === 'permanent' && ctx.src && ctx.src.zone === 'battlefield') {
+      if (ctx.announcing) return false;
+      const o = ctx.src, mana = e.granted.kind === 'mana' || e.sub.every(x => x.op === 'add_mana');
+      const rec = { a: { kind: mana ? 'mana' : 'activated', cost: Object.assign({}, e.granted.cost_mana ? { mana: e.granted.cost_mana } : {}, e.granted.cost_tap ? { tap: true } : {}), effects: e.sub, text }, idx: 'gained:' + (mana ? 'mana' : 'act') + ':' + text, granted: true, entry: o.bfEntries || 0 };
+      const key = mana ? 'gainedMana' : 'gainedActs';
+      o[key] = (o[key] || []).filter(r => r.entry === (o.bfEntries || 0) && r.idx !== rec.idx).concat([rec]);
+      g.dirty();
+      g.note(`    ${o.def.name} gains "${text.slice(0, 70)}"`);
       return true;
     }
     if (e.granted) return skip(g, ctx, 'granted ' + e.granted.kind + ' ability on resolution not modelled: ' + (text || (ctx.abilityText || '')).slice(0, 80));
@@ -1925,6 +1949,22 @@ function removal(g, e, ctx, act) {
   const T = g.table, theirsOnly = f.controller === 'opp' || /opponent|you don'?t control/i.test(f.text || '');
   if (theirsOnly && !T) return false;
   const anyone = Object.assign({}, f, { controller: null });
+  if (f.all && /^with power greater than target creature'?s power$/i.test(String(f.text || '').trim())) {
+    // Fell the Mighty: one creature is aimed at; every creature with greater power is destroyed (yours too).
+    if (ctx.announcing) return false;
+    const all = g.bf.filter(o => g.isCreature(o)).concat(T ? g.foreignBf().filter(o => (o.home || g).isCreature(o)) : []);
+    const legal = all.filter(o => !(o.home && o.home !== g && (o.home.hasKw(o, 'hexproof') || o.home.hasKw(o, 'shroud'))));
+    if (!legal.length) return false;
+    const [aim] = g.pilot.chooseCreatures(g, legal, 1, 'power_floor', ctx);
+    if (!aim) return false;
+    const floor = (aim.home || g).chars(aim).power;
+    const victims = all.filter(o => (o.home || g).chars(o).power > floor);
+    g.note(`    aimed at ${aim.def.name} (power ${floor}): ${victims.length} creature${victims.length === 1 ? '' : 's'} with greater power destroyed`);
+    for (const o of victims) act(o, g.ownerOf(o));
+    ctx.removedAll = (ctx.removedAll || []).concat(victims.filter(o => o.zone !== 'battlefield'));
+    g.sba(); if (T) T.settle();
+    return true;
+  }
   if (f.all) {                                                              // a sweeper hits your own board too
     if (ctx.announcing) return false;
     const victims = (theirsOnly ? [] : g.bf.slice()).concat(T && f.controller !== 'you' ? g.foreignBf() : []).filter(o => F.matches(g, theirsOnly || f.controller === 'you' ? anyone : anyone, o, ctx.src));
@@ -2388,6 +2428,22 @@ function runList(g, list, ctx) {
       const cap = Math.max(0, pt === 'power' ? (rv.def.basePower || 0) : (rv.def.baseToughness || 0));
       const capped = Object.assign({}, e, { condition: null, target: Object.assign({}, e.target, { object: Object.assign({}, e.target.object, { [pt + '_cmp']: { op: '<=', n: cap } }) }) });
       const did = run(g, [capped], ctx); any = any || did; ctx.prevDid = did;
+      continue;
+    }
+    // "When you next cast an instant or sorcery spell this turn, copy that spell": a delayed trigger, set up now (Game#_emit).
+    { const nx = e.condition && /^when you next cast an? ([a-z]+)(?: or ([a-z]+))? spell this turn$/i.exec(String(e.condition.text || '').trim());
+      if (nx && !ctx.announcing) {
+        const text = String(e.text || ctx.abilityText || '').trim();
+        (g.delayedCast = g.delayedCast || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, types: [nx[1], nx[2]].filter(Boolean).map(w => w.toLowerCase()), src: ctx.src,
+          rec: { a: { kind: 'triggered', trigger: { event: 'cast_spell' }, effects: [Object.assign({}, e, { condition: null })], text: 'When you next cast ' + nx[1] + (nx[2] ? ' or ' + nx[2] : '') + ' spell this turn, ' + text }, idx: 'delayed:' + e.op, granted: true } });
+        g.note(`    the next ${nx[1]}${nx[2] ? ' or ' + nx[2] : ''} spell this turn will be copied`);
+        any = true; ctx.prevDid = true; continue;
+      }
+      if (nx) continue; }
+    // "Sacrifice them at the beginning of the next end step" (Mobilize) filed with its timing as a condition: the op
+    // itself delays it (sacrifice_forced / exile of what was just made), so run it without the condition.
+    if (e.condition && /^at the beginning of (the|your) next (end step|upkeep)$/i.test(String(e.condition.text || '').trim()) && (e.op === 'sacrifice_forced' || e.op === 'exile') && ctx.last && ctx.last.length && /\b(it|them|that token|those tokens|the token)\b/i.test(e.text || '') && /next (end step|upkeep)/i.test(e.text || '')) {
+      const did = run(g, [Object.assign({}, e, { condition: null })], ctx); any = any || did; ctx.prevDid = did;
       continue;
     }
     if (e.condition && !tax && !unlessDone) {

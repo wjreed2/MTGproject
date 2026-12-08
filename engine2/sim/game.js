@@ -318,7 +318,7 @@ class Game {
   rules() {
     const c = this._refresh();
     if (c.rules) return c.rules;
-    const r = c.rules = { extraLands: 0, landsFromGraveyard: false, landsFromTop: false, tokenMult: 1, tokenExtra: [],
+    const r = c.rules = { extraLands: 0, landsFromGraveyard: false, landsFromTop: false, tokenMult: 1, tokenExtra: [], tokenReplace: [],
       counterMult: 1, counterAdd: 0, damageMods: [], labman: null, lantern: false, treasureDouble: false,
       drawMult: 1, drawFirst: [], tokenSets: [], landsUntapped: false, proliferateMult: 1, triggerExtra: [], grantMana: [], grantActivated: [], grantTriggers: [], castFrom: [], landUnits: [] };
     for (const obj of this.bf) {
@@ -329,9 +329,10 @@ class Game {
         if (!k) continue;
         if (k.kind === 'token_mult') r.tokenMult *= k.k;
         else if (k.kind === 'token_extra') r.tokenExtra.push(k);
+        else if (k.kind === 'token_replace') r.tokenReplace.push(k);
         else if (k.kind === 'counter_mult') r.counterMult *= k.k;
         else if (k.kind === 'counter_add') r.counterAdd += k.k;
-        else if (k.kind === 'damage_mod') r.damageMods.push(k);
+        else if (k.kind === 'damage_mod') r.damageMods.push(Object.assign({ obj }, k));
         else if (k.kind === 'labman') r.labman = d.name;
         else if (k.kind === 'draw_instead') { if (k.firstEachTurn) r.drawFirst.push({ obj, n: k.n }); else r.drawMult *= k.n; }
         else if (k.kind === 'token_set') r.tokenSets.push(k);
@@ -367,12 +368,16 @@ class Game {
     r.tokenMult = Math.min(r.tokenMult, 64); r.counterMult = Math.min(r.counterMult, 64); r.proliferateMult = Math.min(r.proliferateMult, 8);
     return r;
   }
-  /** Damage a source you control deals to an opponent, after doublers and "+2" effects. */
-  modDamage(n, srcObj) {
+  /** Damage a source you control deals to an opponent (or, `o.perm`, to a permanent of theirs), after doublers and "+2" effects. */
+  modDamage(n, srcObj, o) {
+    if (!(n > 0)) return n;
     let add = 0, mult = 1;
     for (const m of this.rules().damageMods) {
       if (m.colors && !(srcObj && (srcObj.def.colors || []).some(c => m.colors.includes(c)))) continue;
-      add += m.add; mult *= m.mult;
+      if (m.noncombat && o && o.combat) continue;
+      if (o && o.perm && !m.perms) continue;
+      if (m.other && srcObj && srcObj === m.obj) continue;
+      add += m.addPower ? (m.obj && m.obj.zone === 'battlefield' ? Math.max(0, this.chars(m.obj).power) : 0) : m.add; mult *= m.mult;
     }
     if (mult > 64) this.skip(srcObj ? srcObj.def.name : '(kernel)', 'damage multiplier capped at 64');
     return (n + add) * Math.min(mult, 64);
@@ -384,6 +389,8 @@ class Game {
       if (k.attached ? k.src.attachedTo !== obj : !F.matches(this, k.filter, obj, k.src)) continue;
       out.push({ a: { cost: k.cost, effects: k.effects, text: k.text }, idx: k.idx, granted: true });
     }
+    // abilities it gained itself ("I — This Saga gains '{2}, {T}: Create …'", Urza's Saga)
+    if (obj.gainedActs) for (const rec of obj.gainedActs) out.push(rec);
     const inh = obj.def.inherits;
     if (inh) for (const c of this.inheritFrom(obj)) for (const rec of c.def.activated) if (!rec.levelUp) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
     return out;
@@ -400,8 +407,8 @@ class Game {
   /** Mana abilities, the inherited ones included (Thranduil with Elvish Archdruid in the graveyard). */
   manaRecs(obj) {
     const d = obj.def;
-    if (!d.inherits) return d.manaAbilities;
-    const out = d.manaAbilities.slice();
+    if (!d.inherits && !obj.gainedMana) return d.manaAbilities;
+    const out = d.manaAbilities.concat(obj.gainedMana || []);
     for (const c of this.inheritFrom(obj)) for (const rec of c.def.manaAbilities) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
     return out;
   }
@@ -505,6 +512,7 @@ class Game {
       if (wasCreature && to === 'graveyard') { this.diedThisTurn++; this.turnLog('died').push({ def: obj.def, obj, token: !!obj.isToken, sub: obj.lastAnimSub0 || null }); }
       if (to === 'hand') this.toHandKey = this.turnKey;
       if (obj.neutered && !obj.neutered.aura) obj.neutered = null;               // a new object: what Curious Colossus did is gone
+      obj.gainedActs = obj.gainedMana = null;                                      // abilities it gained itself (Urza's Saga) leave with it
       obj.lastCounters = obj.counters ? Object.assign({}, obj.counters) : null;    // last known: "put its counters on …" (Broodguard Elite)
       obj.attachedTo = null; obj.tapped = false; obj.damage = 0; obj.mods = null; obj.counters = null; obj.attacking = false; obj.sick = false; obj.used = null; obj.suspected = false;
       if (this.combat) { const i = this.combat.attackers.indexOf(obj); if (i >= 0) this.combat.attackers.splice(i, 1); }
@@ -810,7 +818,7 @@ class Game {
         return;
       }
     }
-    if (info && info.damage) n = this.modDamage(n, info.src);
+    if (info && info.damage) n = this.modDamage(n, info.src, { combat: !!info.combat });
     // "If an opponent would lose life during your turn, they lose twice that much life instead" (Bloodletter of Aclazotz).
     let lost = n;
     if (!(info && info.infect) && (!this.table || this.table.active === this)) for (const o of this.bf) if ((o.def._bleed == null ? (o.def._bleed = /if an opponent would lose life during your turn, they lose twice that much life instead/i.test(o.def.text || '')) : o.def._bleed) && !o.neutered) lost *= 2;
@@ -912,6 +920,13 @@ class Game {
     if ((event === 'etb' || event === 'landfall') && this.table && this.table.locked(this, 'no_etb_trig')) return;
     const evt = payload || {};
     evt.event = event; evt.controller = evt.controller || 'you';
+    // A delayed trigger ("When you next cast an instant or sorcery spell this turn, copy that spell", Sword of Wealth and Power).
+    if (event === 'cast_spell' && evt.controller === 'you' && evt.obj && this.delayedCast && this.delayedCast.length) {
+      const now = this.table ? this.table.turnId() : this.turnKey;
+      this.delayedCast = this.delayedCast.filter(d => d.turn === now);
+      const i = this.delayedCast.findIndex(d => d.types.some(t => evt.obj.def.types.has(t)));
+      if (i >= 0) { const d = this.delayedCast.splice(i, 1)[0]; this.queue.push({ src: d.src, rec: d.rec, evt }); }
+    }
     const c = this._refresh();
     const sources = c.trig;
     const gyEvt = event === 'creature_card_gy' || event === 'creature_leaves_gy';
@@ -1358,7 +1373,7 @@ class Game {
       if (obj.neutered && obj.neutered.land) { if (!obj.tapped) out.push({ id: obj.id, obj, units: ['C'] }); continue; }
       const grants = rules.grantMana.length ? rules.grantMana.filter(k => (k.attached ? k.src.attachedTo === obj : F.matches(this, k.filter, obj, k.src))) : [];
       const typed = d.isLand ? rules.landUnits : (rules.creatureForests && d.isCreature && !obj.isToken && obj.zone === 'battlefield') ? (this.canTapForCost(obj) ? ['G', ...rules.landUnits] : []) : [];
-      const manaRecs = d.inherits ? this.manaRecs(obj) : d.manaAbilities;
+      const manaRecs = d.inherits || obj.gainedMana ? this.manaRecs(obj) : d.manaAbilities;
       if (!manaRecs.length && !d.intrinsicMana.length && !grants.length && !typed.length) continue;
       const options = [];
       let oneShot = false;
@@ -2865,7 +2880,7 @@ class Game {
         // Sent at a planeswalker rather than its controller: the damage comes off its loyalty.
         const walker = dmg > 0 && this.walkerPlan && this.walkerPlan.get(o);
         if (walker && walker.zone === 'battlefield' && walker.home && walker.counters && walker.counters.loyalty > 0) {
-          dmg = this.modDamage(dmg, o);
+          dmg = this.modDamage(dmg, o, { combat: true, perm: true });
           walker.counters.loyalty -= dmg;
           this.note(`    ${o.def.name} hits ${walker.home.name}'s ${walker.def.name} for ${dmg} (loyalty ${Math.max(0, walker.counters.loyalty)})`);
           walker.home.dirty(); walker.home.sba();
@@ -2874,7 +2889,7 @@ class Game {
         }
         if (dmg > 0) {
           this.damageOpp(opp, dmg, { combat: true, damage: true, src: o, commander: o.isCommander, infect: ch.keywords.has('infect') });
-          dmg = this.modDamage(dmg, o);
+          dmg = this.modDamage(dmg, o, { combat: true });
           if (toxic && !opp.dead) { opp.poison += parseInt(toxic, 10) || 1; this.checkOpp(opp); }
           if (ch.keywords.has('lifelink')) this.gainLife(dmg);
           hits.push([o, dmg, opp]);

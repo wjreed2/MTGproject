@@ -240,6 +240,10 @@ function classifyReplacement(rec) {
   if (/^(if a source you control would deal damage to an opponent, prevent that damage and each opponent mills|if a source would deal damage to you or a permanent you control, prevent half that damage)/.test(lc(a.text))) return { kind: 'damage_prevent' };
   // Damage prevention only ever protects you or your creatures from opponents who do nothing.
   if (/^prevent all (combat )?damage that would be dealt to /.test(lc(a.text)) && !/dealt by/.test(lc(a.text))) return { kind: 'moot' };
+  // "If one or more artifact tokens would be created under your control, that many 5/5 red Dragon creature tokens with
+  // flying are created instead" (Draconic Visitor): tokens of that type become those.
+  { const tr = /^if one or more ([a-z]+) tokens would be created under your control, that many .+ are created instead\.?$/.exec(lc(a.text).trim());
+    if (tr && effs.length === 1 && e.op === 'create_token' && e.token) return { kind: 'token_replace', type: tr[1], token: e.token }; }
   // "If you would create a Treasure, instead create those tokens plus an additional Treasure." — only for that kind of token.
   if (/token/.test(ev) && effs.length > 0 && effs.every(x => x.op === 'create_token' && x.token && (!x.n || x.n.kind === 'fixed'))) {
     const head = text.split('instead')[0];
@@ -251,12 +255,17 @@ function classifyReplacement(rec) {
       return { kind: 'token_set', only, tokens: effs.map(x => x.token), plus: /plus an? additional/.test(text) };
     }
   }
-  if (/damage/.test(ev) && e.op === 'damage' && scope && Object.keys(scope).every(k => k === 'controller' || k === 'colors' || scope[k] == null || (k === 'text' && /sources? you control/i.test(scope[k])))) {
+  // "…to an opponent or a permanent an opponent controls" (Artist's Talent, Hawkeye, Thor): their permanents too;
+  // "noncombat damage": not combat damage; "another source": not this one; "plus X, where X is <its> power".
+  const OPP_PERM = /^(?:noncombat )?damage to an opponent or a permanent an opponent controls$/i;
+  if (/damage/.test(ev) && e.op === 'damage' && scope && Object.keys(scope).every(k => k === 'controller' || k === 'colors' || k === 'other' || scope[k] == null || (k === 'text' && (/sources? you control/i.test(scope[k]) || OPP_PERM.test(String(scope[k]).trim()))))) {
     const colors = scope.colors && scope.colors.length ? scope.colors : null;
+    const extra = { noncombat: /\bnoncombat damage\b/.test(text), perms: /permanent an opponent controls/.test(text), other: !!scope.other || /\banother source\b/.test(text) };
     let m;
-    if (/triple/.test(formula)) return { kind: 'damage_mod', mult: 3, add: 0, colors };
-    if (/double|twice/.test(formula)) return { kind: 'damage_mod', mult: 2, add: 0, colors };
-    if ((m = /that (?:much|damage)(?: damage)? plus (\d+)/.exec(formula))) return { kind: 'damage_mod', mult: 1, add: +m[1], colors };
+    if (/triple/.test(formula)) return Object.assign({ kind: 'damage_mod', mult: 3, add: 0, colors }, extra);
+    if (/double|twice/.test(formula)) return Object.assign({ kind: 'damage_mod', mult: 2, add: 0, colors }, extra);
+    if ((m = /that (?:much|damage)(?: damage)? plus (\d+)/.exec(formula))) return Object.assign({ kind: 'damage_mod', mult: 1, add: +m[1], colors }, extra);
+    if (/that (?:much|damage)(?: damage)? plus x, where x is [a-z' ,-]+'s power/.test(formula)) return Object.assign({ kind: 'damage_mod', mult: 1, add: 0, addPower: true, colors }, extra);
   }
   // "…on a creature, Spacecraft, or Planet you control": creatures are what the kernel puts counters on.
   if (/counter/.test(ev) && e.op === 'put_counter' && scope && scope.controller === 'you' && (scope.types || []).map(lc).includes('creature') && /twice that many/.test(formula)) return { kind: 'counter_mult', k: 2 };

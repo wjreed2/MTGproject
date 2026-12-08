@@ -1423,6 +1423,31 @@ for (const c of require('./fixtures/playtest-cards.json').cards) if (!ALL.has(c.
   check('Bonny Pall (the person\'s): Beau, a legendary Ox, is as big as their lands', !!beau && g.chars(beau).power === lands && g.chars(beau).toughness === lands && beau.def.isLegendary !== false, { beau: beau && g.chars(beau), lands, refused: refusals(A) });
 }
 
+{
+  // Fell the Mighty cast by the person: they pick the creature whose power sets the bar; everything stronger dies.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['Fell the Mighty', 'Grizzly Bears'], 'Plains'), [deckOf(['Hill Giant', 'Llanowar Elves'], 'Island')],
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Plains', 'Plains', 'Grizzly Bears'], hand: ['Fell the Mighty'] }, 1: { battlefield: ['Hill Giant', 'Llanowar Elves'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.fm) return null; A.fm = 1; return { type: 'cast', card: { name: 'Fell the Mighty' } }; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'targets' && p.source && p.source.name === 'Fell the Mighty') { asked = p; const el = p.options.find(o => o.name === 'Llanowar Elves'); return { choose: [el.key] }; } return null; } }, { maxTurns: 1 });
+  check('Fell the Mighty (the person\'s): asked which creature; the Elves (power 1) chosen, the Bears and the Hill Giant die, the Elves stay', !!asked && at(T, 0, 'Grizzly Bears') === 'graveyard' && at(T, 1, 'Hill Giant') === 'graveyard' && at(T, 1, 'Llanowar Elves') === 'battlefield',
+    { asked: asked && asked.options.map(o => o.name), bears: at(T, 0, 'Grizzly Bears'), giant: at(T, 1, 'Hill Giant'), elves: at(T, 1, 'Llanowar Elves'), refused: refusals(A) });
+}
+{
+  // Urza's Saga at the person's seat: after chapter II, its "{2}, {T}: Create a Construct" is offered to them.
+  let offered = null;
+  const { T, A } = scenario(deckOf(["Urza's Saga"], 'Island'), [deckOf([], 'Swamp')],
+    { 0: { battlefield: ['Island', 'Island', 'Island'], hand: ["Urza's Saga"] }, 1: {} },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.phase !== 'main1') return null;
+        if (ctx.round === 1 && !A.us) { A.us = 1; const a = ctx.legal.find(x => x.type === 'play_land' && /Urza/.test(x.label)); return a ? { type: 'land', id: a.id } : null; }
+        if (ctx.round === 2 && !offered) { offered = ctx.legal.filter(x => x.type === 'activate' && /Construct/.test((x.label || '') + ' ' + (x.text || ''))); return offered[0] ? { type: 'activate', id: offered[0].id } : null; }
+        return null;
+      } }, { maxTurns: 3 });
+  const g = T.games[0];
+  check("Urza's Saga (the person's): chapter II's Construct ability is offered and makes a Construct", !!offered && offered.length === 1 && g.bf.some(o => o.isToken && o.def.name === 'Construct'), { offered: offered && offered.map(x => x.label), bf: g.bf.map(o => o.def.name), refused: refusals(A) });
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {
