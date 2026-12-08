@@ -900,6 +900,25 @@ function makePilot(options) {
     }
     for (const o of g.you.graveyard) if (g.hasFlashback(o)) add(o, 'flashback');
     for (const o of g.you.graveyard) if (o.def.alternative.some(a => a.name === 'escape')) add(o, 'escape');
+    // Harmonize (K7b): from the graveyard whenever it is worth casting (the creature to tap: chooseHarmonize).
+    for (const o of g.you.graveyard) if (o.def.harmonize && !o.def.isLand) add(o, 'harmonize');
+    // Freerunning (K7b): once an Assassin or commander of ours dealt combat damage to a player this turn, the freerunning cost
+    // when it is cheaper than the way already found (as prowl). Impending: the full card when it can be paid; for the
+    // impending cost only when it can't (its enters / attacks value now, the creature later).
+    if (g.freerunOk()) for (const o of g.you.hand.concat(g.commander && g.commander.zone === 'command' ? [g.commander] : [])) {
+      if (!o.def.freerunning) continue;
+      const pr = priority(g, o), info = pr > 0 && g.castable(o, 'freerunning');
+      if (!info || (reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) continue;
+      const i = out.findIndex(x => x.obj === o), was = i >= 0 ? out[i].info : null;
+      if (was && was.cost.generic + was.cost.pips.length <= info.cost.generic + info.cost.pips.length) continue;
+      if (i >= 0) out.splice(i, 1);
+      out.push({ obj: o, info, pr });
+    }
+    for (const o of g.you.hand) {
+      if (!o.def.impending || out.some(x => x.obj === o)) continue;
+      const pr = priority(g, o), info = pr > 0 && g.castable(o, 'impending');
+      if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr: Math.max(1, pr - 2) });
+    }
     // Retrace (and Six: nonland permanent cards during your turn) and jump-start: from the graveyard, paying a discard as well.
     for (const o of g.you.graveyard) {
       if (o.def.isLand) continue;
@@ -2006,6 +2025,20 @@ function makePilot(options) {
       const before = g.phase === 'main1' || g.phase === 'upkeep' || g.phase === 'draw' || g.phase === 'untap';
       const canSwing = !g.hasKw(obj, 'haste') && !g.hasKw(obj, 'defender') && !obj.def.cantAttack && g.chars(obj).power > 0 && (!T || g.livingOpps().length > 0);
       return mine && before && canSwing ? 'haste' : 'counter';
+    },
+    /**
+     * Harmonize (702.180, K7b): tap the creature with the greatest power among those with nothing else to do this turn — on
+     * our own turn, one that cannot attack now (summoning sick without haste, defender) or any once combat is over; never a
+     * mana creature with power under 2 (its mana is worth as much); never on another player's turn (a blocker). None when no
+     * creature has power above 0 (no saving).
+     */
+    chooseHarmonize(g, obj, cands, cost) {
+      const T = g.table, mine = T ? T.active === g : true;
+      if (!mine) return null;
+      const late = g.phase === 'main2' || g.phase === 'end';
+      const mana = new Set(g.sources().map(s => s.obj));
+      const idle = cands.filter(o => { const p = g.chars(o).power; return p > 0 && !(mana.has(o) && p < 2) && (late || (o.sick && !g.hasKw(o, 'haste')) || g.hasKw(o, 'defender') || o.def.cantAttack); });
+      return idle.sort((a, b) => g.chars(b).power - g.chars(a).power)[0] || null;
     },
     /** Umbra armor with a regeneration shield too (616.1): keep the Aura and regenerate when it can. */
     chooseUmbra(g, obj, auras, canRegen) { return canRegen ? null : auras[0]; },

@@ -2496,6 +2496,65 @@ for (const c of require('./fixtures/playtest-cards-sa.json').cards) if (!ALL.has
       ask(p) { asks.push(p); return null; } }, { maxTurns: 1 });
   check('Meloku (the person\'s) with one land: it is the one returned (tapped for the {1} first): no prompt', !asks.some(p => p.what === 'return') && T.games[0].you.hand.some(o => o.def.name === 'Island') && T.games[0].bf.some(o => o.isToken), asks.map(p => p.what));
 }
+// (K7b cards: the AI side of each is in scripts/sim-playtest-k7b-test.js)
+for (const c of require('./fixtures/playtest-cards-k7b.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // Harmonize (702.180): Wild Ride in the person's graveyard, two Mountains, Hill Giant and Raging Goblin. Offered from the
+  // graveyard; the person taps Hill Giant (power 3) for {4}{R} → {1}{R}, targets Raging Goblin; Wild Ride is exiled.
+  let TT = null; const asks = [], seen = {};
+  const { A } = scenario(deckOf(['Wild Ride', 'Hill Giant', 'Raging Goblin'], 'Mountain'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Hill Giant', 'Raging Goblin'], graveyard: ['Wild Ride'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null;
+        A.c = 1; seen.acts = ctx.legal.filter(a => a.card.name === 'Wild Ride').map(a => [a.mode, a.label, a.cost]);
+        seen.pump = () => { const g0 = TT.games[0], gb = g0.bf.find(o => o.def.name === 'Raging Goblin'); return gb && [g0.chars(gb).power, g0.hasKw(gb, 'haste')]; };
+        return { type: 'cast', card: { name: 'Wild Ride' }, mode: 'harmonize' }; },
+      ask(p) { asks.push(p);
+        if (p.kind === 'choose' && p.what === 'harmonize') { const o = p.options.find(x => x.name === 'Hill Giant'); return { choose: [o.key] }; }
+        if (p.kind === 'choose') { const o = p.options.find(x => x.name === 'Raging Goblin'); if (o) { seen.tgt = 1; setTimeout(() => {}, 0); return { choose: [o.key] }; } }
+        return null; } }, { maxTurns: 1 });
+  const g0 = TT.games[0], hg = g0.bf.find(o => o.def.name === 'Hill Giant'), wr = g0.you.exile.find(o => o.def.name === 'Wild Ride');
+  const hq = asks.find(p => p.what === 'harmonize');
+  check('Wild Ride offered from the graveyard as harmonize ({4}{R})', (seen.acts || []).some(a => a[0] === 'harmonize' && /harmonize/.test(a[1])), seen.acts);
+  check('…the person is asked which creature to tap (none allowed), Hill Giant and Raging Goblin offered', !!hq && hq.min === 0 && hq.options.some(o => o.name === 'Hill Giant') && hq.options.some(o => o.name === 'Raging Goblin'), hq && [hq.min, hq.options.map(o => o.name)]);
+  check('…Hill Giant tapped, {1}{R} paid (both Mountains), Wild Ride exiled', hg && hg.tapped && g0.bf.filter(o => o.def.name === 'Mountain' && o.tapped).length === 2 && !!wr && !g0.you.graveyard.some(o => o.def.name === 'Wild Ride'), [hg && hg.tapped, g0.bf.filter(o => o.def.name === 'Mountain' && o.tapped).length, !!wr]);
+  check('…the table said so', A.ops.some(op => /harmonize\): taps Hill Giant/.test(op.text || '')) && A.ops.some(op => /Wild Ride is exiled instead/.test(op.text || '')), A.ops.filter(op => /Wild Ride/.test(op.text || '')).map(op => op.text));
+}
+{
+  // Freerunning (702.173): the person attacks with Royal Assassin (an Assassin) in round 1; in the second main phase Eagle
+  // Vision is offered for its freerunning cost {1}{U} (not before combat) and draws three.
+  let TT = null; const seen = {};
+  const { A } = scenario(deckOf(['Eagle Vision', 'Royal Assassin', 'Swamp'], 'Island'), deckOf([], 'Forest'),
+    { 0: { battlefield: ['Island', 'Island', 'Royal Assassin'], hand: ['Eagle Vision'] }, 1: { battlefield: ['Forest'] }, after(T) { TT = T; for (const o of T.games[0].bf) o.sick = false; } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1) return null;
+        const ev = ctx.legal.filter(a => a.card.name === 'Eagle Vision').map(a => [a.mode, a.cost]);
+        if (ctx.phase === 'main1' && !A.a) { A.a = 1; seen.before = ev; return { type: 'attack', attacks: [{ card: { name: 'Royal Assassin' }, target: 'player:1' }] }; }
+        if (ctx.phase === 'main2' && !A.c) { A.c = 1; seen.after = ev; seen.h0 = TT.games[0].you.hand.length; return { type: 'cast', card: { name: 'Eagle Vision' }, mode: 'freerunning' }; }
+        return null; },
+      ask() { return null; } }, { maxTurns: 1 });
+  const g0 = TT.games[0];
+  check('Eagle Vision: before combat damage only its mana cost is listed (no freerunning)', !(seen.before || []).some(a => a[0] === 'freerunning'), seen.before);
+  check('…after Royal Assassin dealt combat damage: offered for freerunning {1}{U}', (seen.after || []).some(a => a[0] === 'freerunning' && a[1] === '{1}{U}'), seen.after);
+  check('…cast: three cards drawn, Eagle Vision in the graveyard', g0.you.graveyard.some(o => o.def.name === 'Eagle Vision') && g0.you.hand.length === seen.h0 - 1 + 3, [g0.you.hand.length, seen.h0]);
+}
+{
+  // Impending (702.176): the person casts Overlord of the Floodpits for {1}{U}{U} with three Islands: four time counters, not
+  // a creature; it enters: draw two, then the person discards a card (asked).
+  let TT = null; const asks = [], seen = {};
+  const { A } = scenario(deckOf(['Overlord of the Floodpits', 'Hill Giant'], 'Island'), deckOf([], 'Forest'),
+    { 0: { battlefield: ['Island', 'Island', 'Island'], hand: ['Overlord of the Floodpits', 'Hill Giant'] }, 1: { battlefield: ['Forest'] }, after(T) { TT = T; } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null;
+        A.c = 1; seen.acts = ctx.legal.filter(a => a.card.name === 'Overlord of the Floodpits').map(a => [a.mode, a.cost, a.label]);
+        return { type: 'cast', card: { name: 'Overlord of the Floodpits' }, mode: 'impending' }; },
+      ask(p) { asks.push(p); if (p.kind === 'choose' && p.what === 'discard') { const o = p.options.find(x => x.name === 'Hill Giant'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const g0 = TT.games[0], ov = g0.bf.find(o => o.def.name === 'Overlord of the Floodpits');
+  check('Overlord of the Floodpits offered for impending {1}{U}{U}', (seen.acts || []).some(a => a[0] === 'impending' && a[1] === '{1}{U}{U}'), seen.acts);
+  check('…enters with time counters, not a creature (one comes off at the end step: 3 left)', ov && (ov.counters || {}).time === 3 && !g0.isCreature(ov), ov && [ov.counters, g0.isCreature(ov)]);
+  check('…its enters trigger: the person discards Hill Giant after drawing two', asks.some(p => p.what === 'discard') && g0.you.graveyard.some(o => o.def.name === 'Hill Giant'), asks.map(p => p.kind + ':' + p.what));
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

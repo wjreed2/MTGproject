@@ -365,7 +365,7 @@ function makeDriver(c, port, hs) {
         return `You can't play ${name} from your ${o.zone}`;
       }
       if (ev.type === 'cast') {
-        const mode = ev.mode || (o.zone === 'command' ? 'command' : o.zone === 'graveyard' && g.hasFlashback(o) ? 'flashback' : o.zone === 'graveyard' && (o.def.alternative || []).some(a => a.name === 'escape') ? 'escape' : o.zone === 'exile' ? 'exile' : 'hand');
+        const mode = ev.mode || (o.zone === 'command' ? 'command' : o.zone === 'graveyard' && g.hasFlashback(o) ? 'flashback' : o.zone === 'graveyard' && (o.def.alternative || []).some(a => a.name === 'escape') ? 'escape' : o.zone === 'graveyard' && o.def.harmonize ? 'harmonize' : o.zone === 'exile' ? 'exile' : 'hand');
         const why = L.whyNotCast(g, o, mode) || `${name} can't be cast right now`;
         // A card played without saying how: its other ways from hand (warp, emerge) are refused too, so say why for each.
         if (!ev.mode && o.zone === 'hand') {
@@ -544,11 +544,28 @@ function makeDriver(c, port, hs) {
           strive = !m ? 0 : ev.strive != null ? Math.max(0, Math.min(m, ev.strive | 0)) : D.askNumber({ what: 'strive', card: obj, text: `${def.name}: how many targets beyond the first? (${L.costText(sv)} more each, up to ${m})`, min: 0, max: m, dflt: Math.min(m, base.strive || 0) });
           for (let i = 0; i < strive; i++) { cost.generic += sv.generic; cost.pips.push(...sv.pips); }
         } }
-      const plan = D.planFrom(g, ev, cost, obj, sac || bargainPick ? s => s.obj !== sac && s.obj !== bargainPick : null);
+      // Harmonize (702.180, K7b): tap up to one untapped creature you control; the total cost is reduced by generic mana equal
+      // to its power (castable took off its own pick's: put back first). Intent field `harmonize`: a card, or false for none.
+      let harmonizeTap = null, harmonizeCut = 0;
+      if (a.mode === 'harmonize') {
+        cost.generic += base.harmonizeCut || 0;
+        const cands = g.harmonizeCands(obj);
+        if (ev.harmonize != null && ev.harmonize !== false) {
+          harmonizeTap = cands.find(o => D.refMatches(o, ev.harmonize)) || null;
+          if (!harmonizeTap) { D.refuse(`${def.name}: harmonize taps an untapped creature you control`, ev); return null; }
+        } else if (ev.harmonize == null && cands.length) {
+          const best = cands.slice().sort((p, q) => g.chars(q).power - g.chars(p).power)[0];
+          harmonizeTap = D.choose({ what: 'harmonize', text: `${def.name} (harmonize ${L.costText(cost)}): tap a creature you control to reduce the cost by its power? (Choose none to pay it all)`, cands, min: 0, max: 1, dflt: best && g.chars(best).power > 0 ? [best] : [], source: obj })[0] || null;
+          if (harmonizeTap && !cands.includes(harmonizeTap)) harmonizeTap = null;
+        }
+        if (harmonizeTap) { harmonizeCut = Math.min(cost.generic, Math.max(0, g.chars(harmonizeTap).power)); cost.generic -= harmonizeCut; }
+      }
+      const plan = D.planFrom(g, ev, cost, obj, sac || bargainPick || harmonizeTap ? s => s.obj !== sac && s.obj !== bargainPick && s.obj !== harmonizeTap : null);
       if (!plan) { D.refuse(`${def.name}: ${ev.tap ? 'the sources you named do not pay ' + L.costText(cost) : 'needs ' + L.costText(cost) + ' and that cannot be paid'}`, ev); return null; }
       const info = Object.assign({}, base, { cost, plan, x });
       delete info.sac; delete info.liveMode;
       if (action.kicker) info.kicks = kicked ? 1 : 0;   // the sim's own kicker count ("for each time it was kicked")
+      if (a.mode === 'harmonize') { info.harmonizeTap = harmonizeTap; info.harmonizeCut = harmonizeCut; }
       info.bargain = optG; info.bargainPick = bargainPick; info.buyback = optB; info.entwine = optE; info.replicate = optR; info.splice = splice; info.casualty = casualty;
       if (spree) info.spree = spree;
       info.strive = strive;
