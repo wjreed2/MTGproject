@@ -17,7 +17,8 @@ const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'livin
   'evolve', 'eternalize', 'embalm', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
   'aftermath', 'improvise', 'retrace', 'jump-start', 'rebound', 'myriad', 'devour', 'boast', 'hideaway', 'changeling', 'soulbond', 'desertwalk', 'start your engines!', 'max speed', 'cascade', 'mutate',
   'morph', 'megamorph', 'disguise', 'manifest', 'cloak', 'manifest dread', 'bestow', 'disturb', 'prototype', 'exalted',
-  'buyback', 'replicate', 'entwine', 'fuse', 'awaken']);
+  'buyback', 'replicate', 'entwine', 'fuse', 'awaken',
+  'split second', 'battle cry', 'mentor', 'training']);   // KM1: Table#splitSecond; Game#combatPhase
 // Keywords that need nothing of their own here (KM1 audit): the evasion / protection keywords are read where they apply
 // (Table#canBlock, targeting, damage), keyword actions are ops of the card data's effects (scry, amass, populate …),
 // ability words label an ability the card data carries itself, and the deck-building ones (partner …) do nothing in play.
@@ -63,11 +64,7 @@ const KEYWORDS_UNREAD = new Map([
   ['freerunning', 'the freerunning alternative cost (702.173): never offered'],
   ['impending', 'the impending alternative cost (702.176): never offered'],
   ['harmonize', 'cast from the graveyard for its harmonize cost (702.180): never offered'],
-  ['split second', 'while it is on the stack, players can\'t cast spells or activate abilities that aren\'t mana abilities (702.61)'],
-  ['battle cry', 'whenever it attacks, each other attacking creature gets +1/+0 (702.91)'],
   ['bloodthirst', 'enters with N +1/+1 counters if an opponent was dealt damage this turn (702.54)'],
-  ['mentor', 'whenever it attacks, a +1/+1 counter on target attacking creature with lesser power (702.134)'],
-  ['training', 'whenever it attacks with another creature with greater power, a +1/+1 counter on it (702.149)'],
   ['afflict', 'whenever it becomes blocked, the defending player loses N life (702.130)'],
   ['enlist', 'as it attacks, tap a non-attacking creature to add its power (702.154)'],
   ['umbra armor', 'if the enchanted creature would be destroyed, remove all damage from it and destroy this Aura instead (702.89)'],
@@ -510,6 +507,8 @@ function keywordTriggers(def) {
   // Exalted (702.83): Game#combatPhase puts one trigger per instance on the stack (granted ones too); the card data's own
   // "Exalted" trigger (which pumped the exalted permanent) is dropped.
   if (kw.has('exalted')) def.triggers = def.triggers.filter(r => r.keyword || !/^exalted\b/i.test(String(r.a.text || '').trim()));
+  // Battle cry, mentor, training: Game#combatPhase puts them on the stack (one per instance); the card data's own copy goes.
+  for (const k of ['battle cry', 'mentor', 'training']) if (kw.has(k)) def.triggers = def.triggers.filter(r => r.keyword || !new RegExp('^' + k + '\\b', 'i').test(String(r.a.text || '').trim()));
   if (kw.has('evolve')) {
     const bigger = (g, ctx) => { const o = ctx.evt && ctx.evt.obj, s = ctx.src; if (!o || !s || o.zone !== 'battlefield' || s.zone !== 'battlefield') return false; const a = g.chars(o), b = g.chars(s); return a.power > b.power || a.toughness > b.toughness; };
     add('etb', { types: ['creature'], controller: 'you', other: true }, 'Evolve', bigger, (g, ctx) => { if (bigger(g, ctx)) g.addCounter(ctx.src, '+1/+1', 1); });
@@ -581,7 +580,7 @@ function keywordTriggers(def) {
 }
 
 const TOKEN_KEYWORDS = ['changeling', 'decayed', 'flying', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'indestructible',
-  'trample', 'menace', 'reach', 'first strike', 'deathtouch', 'prowess'];
+  'trample', 'menace', 'reach', 'first strike', 'deathtouch', 'prowess', 'battle cry', 'mentor', 'training'];
 const tokenCache = new Map();
 
 // The abilities a token is created with, read from its text into the same shape card abilities have.

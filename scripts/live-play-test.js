@@ -2237,6 +2237,37 @@ for (const two of [false, true]) {
     && T.log.some(l => /gain control of .*'s Craw Wurm until end of turn/.test(l.text || '')) && !T.log.some(l => /gain control of .*Llanowar Elves/.test(l.text || '')), { asks, log: T.log.map(l => l.text || '').filter(t => /Twist|control/.test(t)).slice(0, 6) });
 }
 
+// (KM1 cards: the AI side of each is in scripts/sim-playtest-km1-test.js)
+for (const c of require('./fixtures/playtest-cards-km1.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // Split second (702.61a): the person casts Sudden Shock and, while it is on the stack, grabs priority to cast Lightning
+  // Bolt (an intent sent unasked): refused with the reason. Nothing could be done, so no priority window opened for it.
+  let DD = null; const windows = [];
+  const { A, T } = scenario(deckOf(['Sudden Shock', 'Lightning Bolt'], 'Mountain'), [deckOf(['Hill Giant'], 'Island')],
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain'], hand: ['Sudden Shock', 'Lightning Bolt'] }, 1: { battlefield: ['Island', 'Hill Giant'] }, after(T, D) { DD = D; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1;
+      DD.queue.push({ type: 'cast', card: { name: 'Lightning Bolt' }, targets: ['player:1'] });
+      return { type: 'cast', card: { name: 'Sudden Shock' }, targets: ['player:1'] }; },
+      ask(p) { if (p.kind === 'priority' && p.reason === 'stack' && p.card && p.card.name === 'Sudden Shock') windows.push(p.legal.map(a => a.label)); return null; } }, { maxTurns: 1 });
+  const rs = refusals(A);
+  check("Sudden Shock (the person's): Lightning Bolt cast while it is on the stack is refused, saying Sudden Shock has split second", rs.some(t => /Sudden Shock has split second/.test(t)), rs);
+  check('…no priority window was opened over it (nothing could be done)', !windows.length, windows);
+  check('…Sudden Shock resolves (2 damage); Lightning Bolt is still in hand', T.games[1].you.life === 38 && at(T, 0, 'Lightning Bolt') === 'hand', { life: T.games[1].you.life, bolt: at(T, 0, 'Lightning Bolt') });
+}
+
+{
+  // Mentor (the person's Truefire Captain, 4 power): the person picks the target as the trigger goes on the stack —
+  // offered the attacking Goblin and Giant (lesser power), they choose the Giant.
+  const asks = [];
+  const { T } = scenario(deckOf(['Truefire Captain', 'Raging Goblin', 'Hill Giant'], 'Mountain'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Truefire Captain', 'Raging Goblin', 'Hill Giant'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.att) return null; A.att = true;
+      return { type: 'attack', attacks: ['Truefire Captain', 'Raging Goblin', 'Hill Giant'].map(n => ({ card: { name: n }, target: 'player:1' })) }; },
+      ask(p) { if (p.kind !== 'choose' || p.purpose !== 'counters') return null; asks.push(p.options.map(o => o.name).sort().join(',')); const o = p.options.find(x => x.name === 'Hill Giant'); return { choose: [o.key] }; } }, { maxTurns: 1 });
+  const hg = T.games[0].bf.find(o => o.def.name === 'Hill Giant');
+  check("Truefire Captain (the person's): mentor asks for the target among the Goblin and the Giant; the Giant gets the counter (4 + 1 + 4 damage)",
+    asks.length === 1 && asks[0] === 'Hill Giant,Raging Goblin' && (hg.counters || {})['+1/+1'] === 1 && T.games[1].you.life === 31, { asks, c: hg.counters, life: T.games[1].you.life });
+}
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

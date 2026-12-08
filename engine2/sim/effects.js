@@ -100,7 +100,7 @@ function isPhantom(e) {
 // The ops whose targets are chosen as the spell or ability goes on the stack (announce): each returns before doing anything
 // when ctx.announcing, having put its picks in ctx.picked (chosen()).
 const ANNOUNCE_OPS = new Set(['awaken', 'destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell',
-  'fight', 'gain_control', 'tap', 'phase_out', 'modular']);
+  'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor']);
 // …and the ops announced only when the effect names a target of its own (isTargeted): their other forms act on resolution.
 const ANNOUNCE_TARGETED = new Set(['return_from_gy', 'reanimate', 'untap', 'restriction', 'attach', 'set_pt', 'change_type', 'prevent_damage', 'copy_permanent', 'clone', 'choose', 'copy_spell']);
 /** "If you control a Wizard as you cast this spell, you may choose two instead" (Flame of Anor): the branch after the modes. */
@@ -117,6 +117,12 @@ const extraSubsOf = (g, o) => (F.extraSubs ? F.extraSubs(g, o) : []);
 function modularTarget(g, o) {
   const h = (o && o.home) || g;
   return !!o && o.zone === 'battlefield' && h.isCreature(o) && F.matches(h, { types: ['artifact'] }, o, null) && legalTarget(g, o);
+}
+/** Mentor's "target attacking creature with lesser power": lesser than the mentor's power now (last known if it left). */
+function mentorTargets(g, src) {
+  const pw = src.zone === 'battlefield' ? g.chars(src).power : src.lastPower;
+  if (pw == null) return [];
+  return g.bf.concat(g.foreignBf()).filter(o => o !== src && o.zone === 'battlefield' && o.attacking && (o.home || g).isCreature(o) && (o.home || g).chars(o).power < pw && legalTarget(g, o));
 }
 function legalTarget(g, x, ctx) {
   if (x && x.kind) return !!g.table && g.table.stack.indexOf(x) >= 0;                // a spell on the stack
@@ -1505,6 +1511,17 @@ const OPS = {
    * person is offered every legal artifact creature, the AI its own; "you may" is asked on resolution (run(): LIVE_MAY),
    * and the AI declines when only an opponent's creature could be targeted.
    */
+  /** Mentor (702.134a): the target is chosen on the stack and checked again on resolution (still attacking, lesser power). */
+  mentor(g, e, ctx) {
+    const src = ctx.src;
+    const picks = chosen(g, e, ctx, () => { const c = mentorTargets(g, src); return c.length ? g.pilot.chooseCreatures(g, c, 1, 'counters', ctx) : []; });
+    if (ctx.announcing) return false;
+    const o = picks.find(x => mentorTargets(g, src).includes(x));
+    if (!o) return false;
+    (o.home || g).addCounter(o, '+1/+1', 1);
+    g.note(`    mentor: a +1/+1 counter on ${o.def.name}`);
+    return true;
+  },
   modular(g, e, ctx) {
     const src = ctx.src;
     const picks = chosen(g, e, ctx, () => {
@@ -4148,4 +4165,4 @@ for (const op of ['reanimate', 'return_from_gy', 'gain_control']) {
 // Effect coverage (off unless the card pass turns it on): every op, last of all, so it sees the wrappers above.
 COV.wrapOps(OPS);
 
-module.exports = { copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, graveyardReady, OPS, venture, takeInitiative, ringTempts, animateLand };
+module.exports = { copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, OPS, venture, takeInitiative, ringTempts, animateLand };
