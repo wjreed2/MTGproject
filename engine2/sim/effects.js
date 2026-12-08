@@ -374,6 +374,9 @@ function ownTargets(g, e, ctx, opts) {
   // Alchemist): the creature the pump before it targeted, not the source.
   if (!f && !e.text && e.op === 'grant_keyword' && ctx.aimed && ctx.aimed.length && /\btarget creature gets [^.]*? and gains [a-z ]+ until end of turn\b/i.test(ctx.abilityText || '')) { const was = ctx.aimed; return chosen(g, e, ctx, () => was.filter(o => o.zone === 'battlefield')); }
   const bare = !f || (f.or_self && !f.types && !f.sub && !f.text);
+  // "Equipped creature gets +2/+2 until end of turn" with no object in the data (Umezawa's Jitte): the creature it is on.
+  if (!f && /^(?:equipped|enchanted) creature\b/i.test(String(e.text || '').trim()) && ctx.src && ctx.src.zone === 'battlefield')
+    return untargeted(ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' && (ctx.src.attachedTo.home || g).isCreature(ctx.src.attachedTo) ? [ctx.src.attachedTo] : []);
   if (bare) {
     // "it gets…" — the object the trigger is about, else the source itself.
     if (!f && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && ctx.evt.obj !== ctx.src && (!creatureOnly || g.isCreature(ctx.evt.obj))
@@ -652,7 +655,10 @@ const OPS = {
       g.note(`    exchange: life ${life} → ${g.you.life}, ${o.def.name}'s toughness ${t} → ${life}`);
       return true;
     }
-    let n = F.quantity(g, e.n, ctx, 1);
+    // "Its controller gains life equal to its power" (Swords to Plowshares): the permanent this spell removed, as it last
+    // existed (runList calls this as that player, with ctx.removed).
+    let n = ctx.removed && !ctx.trigger ? refQty(e, ctx) : null;
+    if (n == null) n = F.quantity(g, e.n, ctx, 1);
     if (n == null) n = refQty(e, ctx);
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
     const s = side(e, ctx, 'you');
@@ -1328,7 +1334,7 @@ const OPS = {
     ctx.last = [];
     if (n > 0) g.note(`    create ${n > 1 ? n + '× ' : ''}${def.name}${def.hasPT ? ` ${def.basePower}/${def.baseToughness}` : ''} token${n > 1 ? 's' : ''}`);
     for (let i = 0; i < n; i++) {
-      const o = g.createToken(def, { tapped: !!attacking || /^(?:then )?create (?:an? |\w+ )?tapped\b/i.test(String(e.text || '').trim()) });   // "create a tapped 4/3 …"
+      const o = g.createToken(def, { tapped: !!attacking || /^(?:then )?create (?:an? |\w+ |a number of |that many )?tapped\b/i.test(String(e.text || '').trim()) });   // "create a tapped 4/3 …"
       if (!o) break;                                        // a cap: createToken recorded it once this game
       if (attacking && o.zone === 'battlefield') {
         o.attacking = true; g.combat.attackers.push(o);
@@ -3443,6 +3449,9 @@ function refQty(e, ctx) {
   const o = (ctx.last && ctx.last[0]) || ctx.removed || null;
   if (!m || !o) return null;
   const k = m[1].toLowerCase();
+  // as it last existed on the battlefield (counters, pumps), once it has left
+  if (k === 'power' && o.zone !== 'battlefield' && o.lastPower != null) return Math.max(0, o.lastPower);
+  if (o.zone === 'battlefield' && o.home && k !== 'mana value') { const ch = o.home.chars(o); return Math.max(0, k === 'power' ? ch.power : ch.toughness); }
   return k === 'mana value' ? o.def.mv : Math.max(0, (k === 'power' ? o.def.basePower : o.def.baseToughness) || 0);
 }
 const FOLLOW_OPS = new Set(['create_token', 'gain_life', 'draw', 'search_library', 'lose_life']);
@@ -4259,7 +4268,7 @@ function runList(g, list, ctx) {
     }
     const h = ctx.thatController;
     if (h && h !== g && fn && FOLLOW_OPS.has(e.op) && e.target && (e.target.who === 'controller' || e.target.who === 'owner')) {
-      if (!h.eliminated) did = !!fn(h, Object.assign({}, e, { target: Object.assign({}, e.target, { who: 'you' }) }), { src: ctx.src, evt: { obj: ctx.removed }, x: ctx.x, phantom: false });
+      if (!h.eliminated) did = !!fn(h, Object.assign({}, e, { target: Object.assign({}, e.target, { who: 'you' }) }), { src: ctx.src, evt: { obj: ctx.removed }, removed: ctx.removed, x: ctx.x, phantom: false });
     }
     else if (!fn && e.op === 'set_pt' && (did = setPT(g, e, ctx)) !== null) did = !!did;
     else if (!fn) g.skip(cardName(ctx), `${e.op} not modelled` + (e.text ? ': ' + e.text.slice(0, 80) : ''));
