@@ -31,6 +31,8 @@ const STATIC_MOOT = new Set(['restriction', 'cost_increase', 'reveal', 'look_at'
 
 // "If a card [or token] would be put into your / a / an opponent's graveyard from anywhere, exile it instead."
 const WORDN = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+/** An equip ability that costs {1} less for each colour of its target (Dragonfire Blade). */
+const EQUIP_COLOR_CUT = /costs? \{1\} less to activate for each colou?r of the creature it targets/i;
 const GY_EXILE = /if a card( or token)? would be put into (your|a|an opponent'?s) graveyard from anywhere, exile it instead/i;
 
 class Game {
@@ -161,6 +163,8 @@ class Game {
     }
     return out;
   }
+  /** How many colours a permanent is (W, U, B, R, G among its card's colours). */
+  colorCount(obj) { return new Set(((obj && obj.def && obj.def.colors) || []).filter(c => /^[WUBRG]$/.test(c))).size; }
   chars(obj) {
     if (obj.home && obj.home !== this) return obj.home.chars(obj);            // another player's permanent: as its controller sees it
     const base = this._chars(obj), T = this.table;
@@ -1692,7 +1696,8 @@ class Game {
     if (cost.x) {
       const spare = this.available(obj) - cost.generic - cost.pips.length;
       x = Math.floor(spare / cost.x);
-      if (x < 1) return null;
+      // (X may be 0 by the rules; the AI never casts an X spell for nothing. The person's seat sets xMin 0: human.js.)
+      if (x < (this.xMin != null ? this.xMin : 1)) return null;
       // "Exile X target creatures": no more X than there are creatures worth pointing it at.
       if (this.table && /\bx target creatures\b/i.test(d.text || '')) { const k = this.foreignBf().filter(o => o.home.isCreature(o) && !o.isToken).length; if (!k) return null; x = Math.min(x, k); }
       cost.generic += x * cost.x;
@@ -2002,13 +2007,17 @@ class Game {
     // …and "Equip legendary creature {3}" (Blackblade Reforged) only while a legendary creature is.
     { const eq = /^equip (commander|legendary creature)\b/i.exec(String(a.text || '').trim());
       if (eq && !this.bf.some(o => (/commander/i.test(eq[1]) ? o.isCommander : o.def.isLegendary) && o !== obj && o !== obj.attachedTo && this.isCreature(o))) return null; }
-    let tapOther = null, extra = null;
+    let tapOther = null, extra = null, tapCands = null;
     if (rec.levelUp) { if ((obj.level || 1) !== rec.levelUp - 1) return null; }
     else if (c.other && /^tap (an untapped|another untapped|another) creature you control$/i.test(String(c.other).trim())) {
       // Tap a creature that was not going to attack anyway (summoning-sick first), else the weakest.
-      const cands = this.bf.filter(o => o !== obj && this.isCreature(o) && !o.tapped).sort((a, b) => (b.sick ? 1 : 0) - (a.sick ? 1 : 0) || this.chars(a).power - this.chars(b).power);
+      // Station ("put charge counters equal to its power"): the strongest of those instead, never one with no power.
+      const station = /^station\b/i.test(String(a.text || '').trim());
+      const all = this.bf.filter(o => o !== obj && this.isCreature(o) && !o.tapped);
+      const cands = all.filter(o => !station || this.chars(o).power > 0)
+        .sort((a, b) => (b.sick ? 1 : 0) - (a.sick ? 1 : 0) || (station ? this.chars(b).power - this.chars(a).power : this.chars(a).power - this.chars(b).power));
       if (!cands.length) return null;
-      tapOther = cands[0];
+      tapOther = cands[0]; tapCands = { n: 1, cands: all };
     }
     else if (c.other && /^tap (\w+) untapped ([a-z]+) you control$/i.test(String(c.other).trim())) {
       // "Tap ten untapped Elves you control" (Lathril): the ones doing the least otherwise.
@@ -2019,7 +2028,7 @@ class Game {
       const cands = this.bf.filter(o => o !== obj && !o.tapped && (one ? o.def.subLc.includes(one) || o.def.types.has(one) : this.isCreature(o)))
         .sort((a, b) => (b.sick ? 1 : 0) - (a.sick ? 1 : 0) || this.chars(a).power - this.chars(b).power);
       if (cands.length < n) return null;
-      tapOther = cands.slice(0, n);
+      tapOther = cands.slice(0, n); tapCands = { n, cands };
     }
     else if (c.other && /^(exhaust|waterbend)$/i.test(String(c.other).trim())) { if (/exhaust/i.test(c.other) && obj.exhausted && obj.exhausted[rec.idx]) return null; }
     else if (c.other && /^activate only if this creature attacked this turn\.?$/i.test(String(c.other).trim())) { if (obj.attackedKey !== this.turnKey) return null; }   // boast
@@ -2085,6 +2094,17 @@ class Game {
     if (/^equip\b/i.test(a.text || '') && (a.effects || []).some(e => e.op === 'attach')) {
       if (this.phase !== 'opp' && this.forgeKey !== this.turnKey && this.bf.some(o => /pay \{0\} rather than pay the equip cost of the first equip ability you activate during each of your turns/i.test(o.def.text || ''))) { cost.generic = 0; cost.pips = []; extra = Object.assign(extra || {}, { forge: true }); }
       else cost.generic = Math.max(0, cost.generic - this.abilityCut('equip'));
+      // "This ability costs {1} less to activate for each color of the creature it targets" (Dragonfire Blade): the
+      // target is chosen as it is activated, so the cost is that creature's. Here: the most colourful one (the person
+      // picks at a live table: driver activateIntent, with equipBase).
+      if (EQUIP_COLOR_CUT.test(a.text || '')) {
+        const att = (a.effects || []).find(e => e.op === 'attach'), f = att && att.target && att.target.object;
+        const hosts = this.bf.filter(o => o !== obj && o !== obj.attachedTo && this.isCreature(o) && (!f || F.matches(this, Object.assign({}, f, { controller: null }), o, obj)));
+        if (!hosts.length) return null;
+        const best = hosts.slice().sort((p, q) => this.colorCount(q) - this.colorCount(p))[0];
+        extra = Object.assign(extra || {}, { equipBase: cloneCost(cost), equipHosts: hosts, equipHost: best });
+        cost.generic = Math.max(0, cost.generic - this.colorCount(best));
+      }
     }
     let x = 0;
     if (cost.x) { x = Math.floor((this.available() - cost.generic - cost.pips.length - (c.tap && this.sourcesFor(null).some(s => s.obj === obj) ? 1 : 0)) / cost.x); if (x < 1) return null; cost.generic += x * cost.x; }
@@ -2101,7 +2121,7 @@ class Game {
       }
     }
     if (!plan) return null;
-    return { plan, x, sac, cost, tapOther, extra, selfSac: !!sac && sac.length === 1 && sac[0] === obj && ((!c.sacrifice.types && !c.sacrifice.sub) || /\bsacrifice this\b/i.test(a.text || '')) };
+    return { plan, x, sac, cost, tapOther, tapCands, extra, selfSac: !!sac && sac.length === 1 && sac[0] === obj && ((!c.sacrifice.types && !c.sacrifice.sub) || /\bsacrifice this\b/i.test(a.text || '')) };
   }
   activate(obj, rec, info) {
     this.exercise(obj.def);
@@ -2113,6 +2133,8 @@ class Game {
     this.pay(info.plan);
     this.turnMana += spent;
     if (c.tap) { obj.tapped = true; this.dirty(); this.tappedNow(obj); }
+    // (the creatures tapped to pay, and their power as they were tapped: Station's "charge counters equal to its power")
+    const costTapped = info.tapOther ? [].concat(info.tapOther).map(o => ({ obj: o, power: this.isCreature(o) ? Math.max(0, this.chars(o).power) : 0 })) : null;
     if (info.tapOther) { for (const o of [].concat(info.tapOther)) o.tapped = true; this.dirty(); this.tappedNow([].concat(info.tapOther)); }
     if (c.life) this.loseLife(c.life);
     const ex0 = info.extra;
@@ -2140,7 +2162,8 @@ class Game {
       return;
     }
     if (rec.levelUp) { obj.level = rec.levelUp; this.dirty(); }
-    else this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, activated: true, abilityText: a.text || '', sacrificed: sacd });
+    else this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, activated: true, abilityText: a.text || '', sacrificed: sacd, costTapped,
+      equipHost: (ex && ex.equipHost) || info.equipHost || null });
     this.flush();
   }
 

@@ -369,6 +369,17 @@ setInterval(() => {}, 1000);
     check('…a colour chosen as it entered (Utopia Sprawl) shows on the card as "Chosen: green"', on() === 'Chosen: green=1,p1p1=1', on());
     await A.emit({ type: 'status', seat: 0, card: { key: '0:6', name: 'Mountain' }, status: [], text: 'x', weight: 1 });
   }
+  // a commander with counters goes to the command zone: it stays a card on the table, without its counters
+  {
+    const cmdId = A.ids.get('0:100'), wasTapped = !!(room.objects[cmdId] || {}).tapped;
+    const on = () => Object.values(room.objects).filter(o => o.kind === 'counter' && o.on === cmdId).map(o => (o.label || o.type) + '=' + o.value).sort().join(',');
+    await A.emit({ type: 'counters', seat: 0, card: { key: '0:100', name: 'Commander 0' }, counters: { '+1/+1': 3 }, text: 'x', weight: 1 });
+    await A.emit({ type: 'status', seat: 0, card: { key: '0:100', name: 'Commander 0' }, status: ['goaded'], text: 'x', weight: 1 });
+    const had = on();
+    await A.emit({ type: 'move', seat: 0, card: { key: '0:100', name: 'Commander 0' }, cards: [{ key: '0:100', name: 'Commander 0' }], from: 'battlefield', to: 'command', fromSeat: 0, toSeat: 0, text: 'Commander 0 returns to the command zone', weight: 2 });
+    check('a commander gone to the command zone leaves its counters and statuses behind', had === 'Goaded=1,p1p1=3' && on() === '' && A.ids.get('0:100') === cmdId && !!room.objects[cmdId], { had, now: on() });
+    await A.emit({ type: 'move', seat: 0, card: { key: '0:100', name: 'Commander 0' }, cards: [{ key: '0:100', name: 'Commander 0' }], from: 'command', to: 'battlefield', fromSeat: 0, toSeat: 0, tapped: wasTapped, text: 'x', weight: 2 });   // (back as it was: later cases untap it)
+  }
   // face down: morph cast from an AI's hand, turned face up; a foretold card; a curse by its player; designations
   {
     n = room.intents.length;

@@ -408,6 +408,11 @@ function quantity(g, n, ctx, dflt) {
   // "the number of nonland cards milled this way" on a mill trigger: each card is its own event.
   if (/^(?:x is )?the number of (non-?land )?cards milled this way$/.test(f.trim()) && ctx && ctx.evt && ctx.evt.event === 'mill' && ctx.evt.obj) return /non-?land/.test(f) && ctx.evt.obj.def.isLand ? 0 : 1;
   if (/^all( of them)?$/.test(f.trim())) return Infinity;
+  // Station: "Tap another creature you control: put charge counters equal to its power on this Planet": "its" is the
+  // creature tapped to pay (as it is now, else as it was tapped), not the land or artifact with the ability.
+  if (/^(equal to )?its power$/.test(f.trim()) && ctx && ctx.costTapped && ctx.costTapped.length && !(src && g.isCreature(src))) {
+    return ctx.costTapped.reduce((n, t) => n + (t.obj.zone === 'battlefield' && g.isCreature(t.obj) ? Math.max(0, g.chars(t.obj).power) : t.power), 0);
+  }
   if (src && /(\bits|'s|this creature'?s?|~'s) power\b/.test(f) && !/greatest|total|equipped|enchanted|sacrificed|target/.test(f)) return Math.max(0, g.chars(src).power);
   if (/number of creatures you control/.test(f)) return g.bf.filter(o => o.def.isCreature).length;
   if (/number of lands you control/.test(f)) return g.landCount();

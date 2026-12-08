@@ -366,7 +366,13 @@ function makeDriver(c, port, hs) {
       }
       if (ev.type === 'cast') {
         const mode = ev.mode || (o.zone === 'command' ? 'command' : o.zone === 'graveyard' && (o.def.alternative || []).some(a => a.name === 'flashback') ? 'flashback' : o.zone === 'exile' ? 'exile' : 'hand');
-        return L.whyNotCast(g, o, mode) || `${name} can't be cast right now`;
+        const why = L.whyNotCast(g, o, mode) || `${name} can't be cast right now`;
+        // A card played without saying how: its other ways from hand (warp, emerge) are refused too, so say why for each.
+        if (!ev.mode && o.zone === 'hand') {
+          const alt = L.ALT_LIVE.filter(m => m !== 'alt' && L.altOf(o.def, m)).map(m => L.quietly(g, () => L.whyNotCast(g, o, m))).filter(Boolean);
+          if (alt.length) return [why].concat(alt.map(t => t.replace(new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*'), ''))).join('; ');
+        }
+        return why;
       }
       if (ev.type === 'activate') {
         if (o.zone !== 'battlefield') return `${name} has no ability you can use from your ${o.zone} right now`;
@@ -425,7 +431,8 @@ function makeDriver(c, port, hs) {
       let x = base.x || 0;
       if (action.x) {
         const max = action.x.max;
-        const want = ev.x != null ? Math.max(1, Math.min(max, ev.x | 0)) : D.askNumber({ what: 'x', card: obj, text: `${def.name}: choose X (1–${max})`, min: 1, max, dflt: max });
+        const min = action.x.min != null ? action.x.min : 1;
+        const want = ev.x != null ? Math.max(min, Math.min(max, ev.x | 0)) : D.askNumber({ what: 'x', card: obj, text: `${def.name}: choose X (${min}–${max})`, min, max, dflt: max });
         cost.generic -= (max - want) * def.cost.x; x = want;
       }
       let kicked = false;
@@ -535,6 +542,13 @@ function makeDriver(c, port, hs) {
       }
       return L.payPlan(g, cost, spendOn, filter);
     },
+    /** The creatures of the person's an Equipment's equip ability may target now (not the one it is already on). */
+    equipHosts(g, obj, rec) {
+      const att = (rec.a.effects || []).find(e => e.op === 'attach'), f = att && att.target && att.target.object;
+      const eq = /^equip (commander|legendary creature)\b/i.exec(String(rec.a.text || '').trim());
+      return g.bf.filter(o => o !== obj && o !== obj.attachedTo && g.isCreature(o) && (!eq || (/commander/i.test(eq[1]) ? o.isCommander : o.def.isLegendary))
+        && L.quietly(g, () => { try { return !f || F.matches(g, Object.assign({}, f, { controller: null }), o, obj); } catch (_) { return true; } }));
+    },
     activateIntent(g, ev, action) {
       const a = action._, obj = a.obj;
       let run;
@@ -546,6 +560,30 @@ function makeDriver(c, port, hs) {
             const want = ev.x != null ? Math.max(1, Math.min(max, ev.x | 0)) : D.askNumber({ what: 'x', card: obj, text: `${obj.def.name}: choose X (1–${max})`, min: 1, max, dflt: max });
             const xc = parseCost(c.mana).x || 1;
             info.cost = cloneCost(info.cost); info.cost.generic -= (max - want) * xc; info.x = want;
+          }
+          // Equip: the person chooses the creature as they activate it (its target), and pays that creature's cost
+          // (Dragonfire Blade: {1} less for each of its colours).
+          const ex = info.extra || {};
+          if (/^equip\b/i.test(String(rec.a.text || '').trim()) && (rec.a.effects || []).some(e => e.op === 'attach')) {
+            const base = ex.equipBase || null, tapFilter = c.tap ? s => s.obj !== obj : null;
+            const costFor = h => { if (!base) return info.cost; const k = cloneCost(base); k.generic = Math.max(0, k.generic - g.colorCount(h)); return k; };
+            const hosts = (ex.equipHosts || D.equipHosts(g, obj, rec)).filter(h => !!D.planFrom(g, ev, costFor(h), null, tapFilter));
+            if (!hosts.length) { D.refuse(`${obj.def.name}: there is no creature of yours it can be attached to now`, ev); return null; }
+            const named = ev.targets ? D.pickFrom(hosts, [].concat(ev.targets), 1)[0] : null;
+            const dflt = ex.equipHost && hosts.includes(ex.equipHost) ? ex.equipHost : hosts[0];
+            const host = named || (hosts.length === 1 ? hosts[0] : D.choose({ what: 'targets', purpose: 'attach', source: obj, cands: hosts, min: 1, max: 1, dflt: [dflt],
+              text: `${obj.def.name}: equip which creature?${base ? ' (it costs {1} less for each colour of that creature)' : ''}` })[0]) || dflt;
+            info.cost = costFor(host);
+            info.extra = Object.assign({}, ex, { equipHost: host });
+          }
+          // A creature tapped to pay ("Tap another creature you control": Station; "Tap two untapped Elves"): the person's pick.
+          if (info.tapCands && info.tapCands.cands.length > info.tapCands.n) {
+            const { n, cands } = info.tapCands, dflt = [].concat(info.tapOther || []);
+            const named = ev.tapCreature ? D.pickFrom(cands, [].concat(ev.tapCreature), n) : [];
+            const station = /^station\b/i.test(String(rec.a.text || '').trim());
+            const picks = named.length === n ? named : D.choose({ what: 'tap', purpose: 'cost', source: obj, cands, min: n, max: n, dflt,
+              text: `${obj.def.name}: tap ${n === 1 ? 'which creature' : 'which ' + n + ' creatures'} to pay?${station ? ' (it gets charge counters equal to that creature\'s power)' : ''}` });
+            info.tapOther = n === 1 ? picks[0] || dflt[0] : (picks.length === n ? picks : dflt);
           }
           const plan = D.planFrom(g, ev, info.cost, null, c.tap ? s => s.obj !== obj : null);
           if (!plan) { D.refuse(`${obj.def.name}: its ability needs ${L.costText(info.cost)}`, ev); return null; }
