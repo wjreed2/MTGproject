@@ -2555,6 +2555,37 @@ for (const c of require('./fixtures/playtest-cards-k7b.json').cards) if (!ALL.ha
   check('…its enters trigger: the person discards Hill Giant after drawing two', asks.some(p => p.what === 'discard') && g0.you.graveyard.some(o => o.def.name === 'Hill Giant'), asks.map(p => p.kind + ':' + p.what));
 }
 
+// (EV2 cards: blocks as trigger events; the AI side is in scripts/sim-playtest-ev2-test.js)
+for (const c of require('./fixtures/playtest-cards-ev2.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // Grazilaxx (the person's): "Whenever a creature you control becomes blocked, you may return it to its owner's hand." The AI
+  // blocks the person's Hill Giant with Wall of Stone; the person is asked and says yes: the Giant goes back to hand.
+  const asks = [];
+  const { T } = scenario(deckOf(['Grazilaxx, Illithid Scholar', 'Hill Giant'], 'Island'), [deckOf(['Wall of Stone'], 'Mountain')],
+    { 0: { battlefield: ['Grazilaxx, Illithid Scholar', 'Hill Giant'] }, 1: { battlefield: ['Wall of Stone'] },
+      after(T) { T.games[1].pilot.chooseBlocks = (g, atts) => new Map(atts.filter(a => a.def.name === 'Hill Giant').map(a => [a, g.bf.filter(o => o.def.name === 'Wall of Stone')])); } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.att) return null; A.att = true;
+      return { type: 'attack', attacks: [{ card: { name: 'Hill Giant' }, target: 'player:1' }] }; },
+      ask(p) { if (p.kind === 'yesno' && /^may/.test(p.what || '')) { asks.push(p.text); return { yes: true }; } return null; } }, { maxTurns: 1 });
+  check("Grazilaxx (the person's): Hill Giant becomes blocked; the person is asked 'may return it' and accepts: it is in hand",
+    asks.length === 1 && at(T, 0, 'Hill Giant') === 'hand', { asks, z: at(T, 0, 'Hill Giant') });
+}
+{
+  // Goblin Cadets (the person's), two opponents: "Whenever this creature blocks or becomes blocked, target opponent gains
+  // control of it." Seat 1 blocks it; the person chooses the target opponent (seat 2), who gains control of it.
+  const asks = [];
+  const { T } = scenario(deckOf(['Goblin Cadets'], 'Mountain'), [deckOf(['Wall of Stone'], 'Mountain'), deckOf([], 'Island')],
+    { 0: { battlefield: ['Goblin Cadets'] }, 1: { battlefield: ['Wall of Stone'] },
+      after(T) { T.games[1].pilot.chooseBlocks = (g, atts) => new Map(atts.map(a => [a, g.bf.filter(o => o.def.name === 'Wall of Stone')])); } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.att) return null; A.att = true;
+      return { type: 'attack', attacks: [{ card: { name: 'Goblin Cadets' }, target: 'player:1' }] }; },
+      ask(p) {
+        if (p.kind === 'choose' && (p.options || []).some(o => o.key === 'player:2')) { asks.push(p.options.map(o => o.key).join(',')); return { choose: ['player:2'] }; }
+        return null; } }, { maxTurns: 1 });
+  check("Goblin Cadets (the person's): blocked by seat 1, the person picks the target opponent (seat 2), who gains control of it",
+    asks.length === 1 && T.games[2].bf.some(o => o.def.name === 'Goblin Cadets') && !T.games[0].bf.some(o => o.def.name === 'Goblin Cadets'), { asks, s2: T.games[2].bf.map(o => o.def.name) });
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

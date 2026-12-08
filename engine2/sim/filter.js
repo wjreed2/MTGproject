@@ -51,6 +51,7 @@ function interpretText(text) {
   // Radagast, Volo: "that doesn't share a creature type with a creature you control [or a creature card in your graveyard]".
   eat(/\b(?:that )?doesn'?t share a creature type with a creature you control(?: or a creature card in your graveyard)?\b/g, (g, o) => !sharesType(g, o, /graveyard/.test(key)));
   eat(/\bwith the same name as that creature\b/g, (g, o, src) => !!src && o.def.name === src.def.name);   // Mirror Box: src is the creature pumped
+  eat(/\bdealing combat damage to a player\b/g, null);   // Wand of Orcus: the subject of a deal_combat_damage trigger restating its event
   eat(/\b(?:from )?among the cards milled this way\b/g, null);
   eat(/\bput into a graveyard this way\b/g, null);
   eat(/\bwith power greater than or equal to the chosen number\b/g, (g, o, src) => !!src && src.chosenNumber != null && (o.home || g).chars(o).power >= src.chosenNumber);   // Expel the Interlopers
@@ -455,7 +456,7 @@ function quantity(g, n, ctx, dflt) {
   if (!n) return dflt === undefined ? 1 : dflt;
   // Join forces: "starting with you, each player may pay any amount of mana … X is the total amount of mana paid this way"
   // (Minds Aglow): the payments are made once, as it resolves (Game#joinForces), before anything uses X.
-  if (/\btotal amount of mana paid this way\b/i.test(String(n.formula || ''))) return ctx && g.joinForces ? g.joinForces(ctx) : null;
+  if (/\btotal amount of mana paid this way\b/i.test(String(n.formula || '')) || (n.kind === 'x' && !n.formula && ctx && /\bwhere x is the total amount of mana paid this way\b/i.test(ctx.abilityText || ''))) return ctx && g.joinForces ? g.joinForces(ctx) : null;
   if (n.kind === 'fixed') return n.value == null ? (dflt === undefined ? 1 : dflt) : n.value;
   // X on a permanent that was cast with X ("When this enters, create X tokens"): what was paid.
   if (n.kind === 'x' && !(ctx && ctx.x != null) && !n.formula && ctx && ctx.src && ctx.src.paidX != null) return ctx.src.paidX;
@@ -814,7 +815,8 @@ function condition(g, cond, ctx) {
       }
     }
     { // Coin flips: one flip (or "flip until you lose a flip", stopping at two wins) per resolution; Krark's Thumb makes a win 3 in 4.
-      const m = /^if you (win|lose) (?:the|a|that) (?:coin )?flip$/.exec(t) || /^if you win (one|two|three) or more (?:coin )?flips$/.exec(t);
+      const t1 = t.replace(/^flip a coin\.\s*/, '');      // Tide of War: the flip and the first branch's "if" in one condition
+      const m = /^if you (win|lose) (?:the|a|that) (?:coin )?flip$/.exec(t1) || /^if you win (one|two|three) or more (?:coin )?flips$/.exec(t1);
       if (m && ctx) {
         if (!ctx.coin) flipCoins(g, ctx, src);
         if (m[1] === 'lose') return ctx.coin.lost;

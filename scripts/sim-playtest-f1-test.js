@@ -431,11 +431,13 @@ console.log('\nflagged, not played wrong: events the kernel never emits, flankin
 {
   const { g, put } = pod([['Jareth, Leonine Titan', 'Metropolis Reformer', 'Cavalry Master', 'Madame Vastra', 'Hill Giant'], []]);
   const me = g[0]; for (const n of ['Jareth, Leonine Titan', 'Metropolis Reformer', 'Cavalry Master', 'Madame Vastra', 'Hill Giant']) put(me, n);
-  check('Jareth ("Whenever Jareth blocks"): flagged, the block event never happens in play', skipsOf(me, 'Jareth, Leonine Titan').some(r => /never happens in play \(block\)/.test(r)), skipsOf(me, 'Jareth, Leonine Titan'));
+  // EV2: the block event is real now (engine2/sim/block-events.js); Jareth is verified there (sim-playtest-ev2-test.js).
+  check('Jareth ("Whenever Jareth blocks"): the block event happens in play (EV2): not flagged', !skipsOf(me, 'Jareth, Leonine Titan').some(r => /never happens in play/.test(r)), skipsOf(me, 'Jareth, Leonine Titan'));
   // (EV1: "is dealt damage" is a real event now) Metropolis Reformer: "Whenever this creature is dealt damage, you gain that much life."
   { const mr = me.bf.find(o => o.def.name === 'Metropolis Reformer'), l0 = me.you.life; me.damageCreature(mr, 2, null); me.flush();
     check('Metropolis Reformer ("is dealt damage"): not flagged; dealt 2, its controller gains 2', !skipsOf(me, 'Metropolis Reformer').length && me.you.life === l0 + 2, { sk: skipsOf(me, 'Metropolis Reformer'), d: me.you.life - l0 }); }
-  check('Cavalry Master: flanking is flagged (no blocker gets -1/-1)', skipsOf(me, 'Cavalry Master').includes('keyword: flanking'), skipsOf(me, 'Cavalry Master'));
+  // EV2: flanking is modelled; Cavalry Master ("other creatures you control with flanking have flanking") is not yet verified.
+  check('Cavalry Master: still flagged (EV2: not yet verified by a kernel scenario)', skipsOf(me, 'Cavalry Master').some(r => /not yet verified/.test(r)), skipsOf(me, 'Cavalry Master'));
   check('Madame Vastra: "must be blocked if able" is flagged', skipsOf(me, 'Madame Vastra').some(r => /block requirement/.test(r)), skipsOf(me, 'Madame Vastra'));
   check('Hill Giant: nothing flagged', !skipsOf(me, 'Hill Giant').length, skipsOf(me, 'Hill Giant'));
 }

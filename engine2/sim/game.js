@@ -14,6 +14,7 @@ const { parseCost, cloneCost, parseProduced, planPayment, spentNeeds, costsFor }
 const { tokenDef, copyFace, cloneIR, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_SPELLED, keywordSpelled, isManaAbility } = require('./cards');
 const F = require('./filter');
 const DE = require('./damage-events');
+const BE = require('./block-events');
 const effects = require('./effects');
 const COV = require('./coverage');
 const AURA_KEY = { op: 'aura_target' };          // an Aura spell's target in its ctx.picked / ctx.tpPick
@@ -417,9 +418,14 @@ class Game {
       if (ev === 'becomes_untapped' && rec.a.text && !/\buntap/i.test(String(rec.a.text).split(',')[0])) { this.skip(name, 'trigger text does not say "untap" but is filed as becomes_untapped: ' + String(rec.a.text).slice(0, 80)); continue; }
       if (ev === 'tapped_for_mana' && ((rec.a.effects || []).some(e => e.op === 'add_mana') || /\badds?\b[^.]*\bmana\b|\badd \{/i.test(String(rec.a.text || '').replace(/^[^,]*,/, '')))) { this.skip(name, 'mana-adding "tapped for mana" trigger not read: ' + String(rec.a.text || '').slice(0, 80)); continue; }
       if ((ev === 'deals_damage' || ev === 'dealt_damage') && !rec.keyword && !DE.spec(rec, d)) { this.skip(name, 'damage trigger not read: ' + String(rec.a.text || '').slice(0, 80)); continue; }
+      if ((ev === 'block' || ev === 'becomes_blocked') && !rec.keyword && !aliasOf(rec) && !BE.spec(rec, d)) { this.skip(name, 'block trigger not read: ' + String(rec.a.text || '').slice(0, 80)); continue; }
       if (!ev || rec.keyword || aliasOf(rec) || KERNEL_EVENTS.has(ev) || SAME_EVENT[ev]) continue;
       this.skip(name, 'trigger event never happens in play (' + ev + '): ' + String(rec.a.text || '').slice(0, 80));
     }
+    // EV2: a card whose blocks / becomes-blocked abilities (or flanking, bushido, rampage) no kernel scenario has played
+    // sentence by sentence yet stays blocking (block-events.js VERIFIED).
+    if ((d.triggers.some(r => !r.keyword && (r.a.trigger.event === 'block' || r.a.trigger.event === 'becomes_blocked')) || ['flanking', 'bushido', 'rampage'].some(k => d.keywords.has(k))) && !BE.VERIFIED.has(d.frontName || d.name) && !BE.VERIFIED.has(name))
+      this.skip(name, 'blocks / becomes blocked: not yet verified by a kernel scenario');
     for (const rec of d.statics) {
       for (const e of rec.a.effects || []) {
         if (/no maximum hand size/i.test((e.text || '') + (rec.a.text || ''))) continue;
@@ -1250,6 +1256,15 @@ class Game {
   }
   emit(event, payload) {
     if (event === 'damage_batch') return this.dispatchDamage(payload.batch);     // the card pass's damage event (damage-events.js synth)
+    if (event === 'block_declared') {   // the card pass's declaration of blockers (block-events.js synth): the creatures in combat as declared
+      const info = payload.info, ag = info.ag, act = (this.table && this.table.active) || ag;
+      const atts = [...new Set(info.pairs.map(p => p.att))], was = [ag.combat, act.combat];
+      for (const p of info.pairs) { p.att.attacking = true; p.b.blocking = act.turnKey; }
+      ag.combat = { attackers: atts, declared: atts.slice(), index: 1, synthetic: true, blocked: new Set(atts) };
+      if (act !== ag && !act.combat) act.combat = ag.combat;
+      payload.undo = () => { for (const p of info.pairs) { p.att.attacking = false; p.b.blocking = null; } ag.combat = was[0]; act.combat = was[1]; };
+      return this.dispatchBlocks(info);
+    }
     this._emit(event, payload);
     // The other players at the table see it as an opponent's.
     if (this.table && payload !== undefined && !payload.fwd && payload.controller === 'you') this.table.forward(this, event, payload);
@@ -1306,6 +1321,7 @@ class Game {
       for (const rec of src.def.triggers) {
         const tr = rec.a.trigger;
         if (!this.active(src, rec)) continue;
+        if (tr.event === 'block' || tr.event === 'becomes_blocked') continue;     // Game#dispatchBlocks (block-events.js)
         const alias = aliasOf(rec);
         if (alias) { if (alias !== event) continue; }
         else if (tr.event !== event && SAME_EVENT[tr.event] !== event && !(tr.event === 'main_phase' && event === 'postcombat_main' && /\bmain phases\b|each main phase/i.test(rec.a.text || '')) && !(gyEvt && konrad(rec, event))) continue;
@@ -1753,6 +1769,74 @@ class Game {
       const holders = k.attached ? (k.src.attachedTo && k.src.attachedTo.zone === 'battlefield' && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(this, k.filter, o, k.src));
       for (const h of holders) for (const evt of DE.instances(this, h, k.rec, b)) { evt.event = k.event; this.queue.push({ src: h, rec: k.rec, evt }); }
     }
+  }
+  /**
+   * Blockers are declared (509.1, 509.3): every seat's "blocks" / "becomes blocked" triggers that the declaration sets off
+   * (block-events.js), and the keyword triggers flanking (702.25a), bushido (702.45a), rampage (702.23a), one per instance.
+   * info = { ag: the attacking player's Game, pairs: [{ att, b, dg }] } — the declared blocks only (509.4).
+   */
+  dispatchBlocks(info) {
+    if (!info || !info.pairs.length) return;
+    if (info.ag.combat) info.ag.combat.blockPairs = info.pairs;
+    for (const h of this.table ? this.table.games : [this]) if (!h.eliminated && !h.over) h._blockTriggers(info);
+  }
+  _blockTriggers(info) {
+    const c = this._refresh();
+    const isBlk = ev => ev === 'block' || ev === 'becomes_blocked';
+    for (const src of c.trig) {
+      if (src.phasedOut || src.zone !== 'battlefield') continue;
+      for (const rec of src.def.triggers) {
+        const ev = rec.a.trigger && rec.a.trigger.event;
+        if (!isBlk(ev) || rec.keyword || aliasOf(rec) || !this.active(src, rec)) continue;
+        for (const evt of BE.instances(this, src, rec, info)) {
+          evt.event = ev;
+          this.queue.push({ src, rec, evt });
+          if (this.rules().srcTrigExtra) for (const x of this.rules().srcTrigExtra) {
+            if (x.another && x.src === src) continue;
+            if (x.attached ? x.src.attachedTo === src : F.matches(this, x.filter, src, x.src)) this.queue.push({ src, rec, evt });
+          }
+        }
+      }
+    }
+    // Triggers an Equipment, Aura or lord gives in quotation marks ("equipped creature has 'whenever this creature blocks …'").
+    for (const k of this.rules().grantTriggers) {
+      if (!isBlk(k.event) || k.src.neutered) continue;
+      const holders = k.attached ? (k.src.attachedTo && k.src.attachedTo.zone === 'battlefield' && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(this, k.filter, o, k.src));
+      for (const h of holders) for (const evt of BE.instances(this, h, k.rec, info)) { evt.event = k.event; this.queue.push({ src: h, rec: k.rec, evt }); }
+    }
+    // Keyword triggers of this player's creatures.
+    const mineNow = o => o.zone === 'battlefield' && this.bf.includes(o);
+    const seen = new Set();
+    for (const p of info.pairs) {
+      // Flanking (702.25a): "Whenever a creature without flanking blocks this creature, the blocking creature gets -1/-1 until
+      // end of turn." Each instance triggers (702.25b); a blocker with flanking does not set it off.
+      if (mineNow(p.att) && this.hasKw(p.att, 'flanking') && !(p.dg.hasKw(p.b, 'flanking')))
+        for (let i = this.kwInstances(p.att, 'flanking'); i > 0; i--) this.queue.push({ src: p.att, rec: FLANKING_REC, evt: { obj: p.att, other: p.b, controller: 'you', event: 'becomes_blocked' } });
+      // Bushido N (702.45a): "Whenever this creature blocks or becomes blocked, it gets +N/+N until end of turn." Once a combat.
+      // Rampage N (702.23a): "Whenever this creature becomes blocked, it gets +N/+N until end of turn for each creature
+      // blocking it beyond the first." Once a combat; counted as it resolves (702.23b).
+      for (const [o, ev] of [[p.att, 'becomes_blocked'], [p.b, 'block']]) {
+        if (seen.has(o) || !mineNow(o)) continue;
+        seen.add(o);
+        for (const n of this.kwParams(o, 'bushido')) this.queue.push({ src: o, rec: BUSHIDO_REC, evt: { obj: o, n, controller: 'you', event: ev } });
+        if (o === p.att) for (const n of this.kwParams(o, 'rampage')) this.queue.push({ src: o, rec: RAMPAGE_REC, evt: { obj: o, n, controller: 'you', event: ev, ag: info.ag } });
+      }
+    }
+  }
+  /** The N of each instance of a numbered keyword (bushido 2): the printed one read, a granted one null (recorded as a gap). */
+  kwParams(o, k) {
+    const n = this.kwInstances(o, k);
+    if (!n || !this.hasKw(o, k)) return [];
+    const out = [];
+    if (o.def.keywords.has(k) && !o.neutered) { const v = parseInt(o.def.keywords.get(k), 10) || parseInt((new RegExp('\\b' + k + ' (\\d+)', 'i').exec(o.def.text || '') || [])[1], 10); out.push(Number.isFinite(v) ? v : null); }
+    while (out.length < n) out.push(null);
+    for (const v of out) if (v == null) this.skip(o.def.name, k + ': the number of a granted or unread instance is not read');
+    return out.filter(v => v != null);
+  }
+  /** The creatures blocking attacker `att` now: declared blockers still on the battlefield and still blocking (509.1h, 506.4). */
+  blockersOf(att) {
+    const ag = att.home || this, pairs = (ag.combat && ag.combat.blockPairs) || [];
+    return pairs.filter(p => p.att === att && p.b.zone === 'battlefield' && !!p.b.blocking).map(p => p.b);
   }
   /** 508.5a: the player an attacking creature attacks (or whose planeswalker it attacks), as it became an attacker this turn. */
   noteDefending(o) { const p = this.attackPlan && this.attackPlan.get(o); o.defending = p && p.game ? { game: p.game, turn: this.dmgKey() } : null; }
@@ -4259,6 +4343,8 @@ class Game {
         }
         // Declare-blockers step: priority again (combat tricks), then ninjas swap in for unblocked attackers.
         this.combat.blocked = new Set(blocks.keys());
+        // "Whenever … blocks / becomes blocked", flanking, bushido, rampage (509.3): block-events.js.
+        this.dispatchBlocks({ ag: this, pairs: [...blocks].flatMap(([att, b]) => b.blockers.map(x => ({ att, b: x, dg: b.dg }))) });
         this.table.fights = { ag: this, assign, blocks };
         this.table.step = 'blockers';
         this.flush();
@@ -4597,6 +4683,17 @@ function sagaLast(d) {
   const at = d.triggers.filter(r => r.a.trigger.event === 'saga_chapter').flatMap(chapterNums);
   return at.length ? Math.max(...at) : 1;
 }
+const FLANKING_REC = { a: { kind: 'triggered', trigger: { event: 'becomes_blocked', controller_scope: 'you' }, effects: [], text: 'Flanking' }, idx: 'flanking', keyword: true,
+  run: (g, ctx) => { const b = ctx.evt && ctx.evt.other; if (!b || b.zone !== 'battlefield') return; (b.home || g).addMod(b, { p: -1, t: -1, until: 'eot' }); (b.home || g).dirty(); g.note(`    flanking: ${b.def.name} gets -1/-1`); (b.home || g).sba(); } };
+const BUSHIDO_REC = { a: { kind: 'triggered', trigger: { event: 'block', controller_scope: 'you' }, effects: [], text: 'Bushido' }, idx: 'bushido', keyword: true,
+  run: (g, ctx) => { const o = ctx.src, n = ctx.evt.n; if (!o || o.zone !== 'battlefield' || (o.home || g) !== g) return; g.addMod(o, { p: n, t: n, until: 'eot' }); g.note(`    bushido ${n}: ${o.def.name} gets +${n}/+${n}`); } };
+const RAMPAGE_REC = { a: { kind: 'triggered', trigger: { event: 'becomes_blocked', controller_scope: 'you' }, effects: [], text: 'Rampage' }, idx: 'rampage', keyword: true,
+  run: (g, ctx) => {
+    const o = ctx.src, n = ctx.evt.n; if (!o || o.zone !== 'battlefield' || (o.home || g) !== g) return;
+    const k = Math.max(0, g.blockersOf(o).length - 1) * n;
+    if (k > 0) g.addMod(o, { p: k, t: k, until: 'eot' });
+    g.note(`    rampage ${n}: ${o.def.name} gets +${k}/+${k}`);
+  } };
 const AFFLICT_REC = { a: { kind: 'triggered', trigger: { event: 'becomes_blocked', controller_scope: 'you' }, effects: [], text: 'Afflict' }, idx: 'afflict', keyword: true,
   run: (g, ctx) => {
     const e = ctx.evt, p = e && e.dg && g.opps.find(x => x.game === e.dg);
@@ -4627,6 +4724,7 @@ function restatedCond(rec) {
   if (rec._restated !== undefined) return rec._restated;
   // A damage trigger's condition that only repeats its head ("combat damage", "deals damage to an opponent"): read by damage-events.js.
   { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'deals_damage' || ev === 'dealt_damage') { const sp = DE.spec(rec, { name: '' }); if (sp && DE.condRead(rec, sp)) return (rec._restated = true); } }
+  { const ev = rec.a.trigger && rec.a.trigger.event; if ((ev === 'block' || ev === 'becomes_blocked') && BE.condRead(rec)) return (rec._restated = true); }
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim().toLowerCase().replace(/[.,]$/, '');
   const head = String(rec.a.text || '').trim().toLowerCase().replace(/^(?:whenever|when) /, '');
   return (rec._restated = !!t && !/^(?:if|as long as|unless|only|during|while)\b/.test(t) && /^(?:whenever|when) /i.test(String(rec.a.text || '').trim()) && head.startsWith(t) && /^[,.]/.test(head.slice(t.length)));
@@ -4640,7 +4738,7 @@ const KERNEL_EVENTS = new Set(['activates_ability', 'attack', 'becomes_tapped', 
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
   'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
   'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
-  'saga_chapter', 'deals_damage', 'dealt_damage', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous']);
+  'saga_chapter', 'deals_damage', 'dealt_damage', 'block', 'becomes_blocked', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous']);
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();

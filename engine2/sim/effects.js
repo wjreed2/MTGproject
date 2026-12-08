@@ -138,7 +138,9 @@ function legalTarget(g, x, ctx) {
 function later(g, ctx, when, fn) {
   const src = (ctx && ctx.src) || null, text = when === 'combat' ? 'At end of combat' : when === 'upkeep' ? 'At the beginning of the next upkeep' : 'At the beginning of the next end step';
   const f = g.delayed(fn, src, text);
-  if (when === 'combat') (g.combat ? g.afterCombat : ((g.table && g.table.active) || g).endStep).push(f);
+  // "at end of combat": this combat's, whoever is attacking (a blocker's trigger is the defending player's; the combat is the active player's)
+  const cg = g.combat ? g : (g.table && g.table.active && g.table.active.combat ? g.table.active : null);
+  if (when === 'combat') (cg ? cg.afterCombat : ((g.table && g.table.active) || g).endStep).push(f);
   else if (when === 'upkeep') (g.table ? g.table.nextUpkeep : (g.atUpkeep = g.atUpkeep || [])).push(f);
   else if (when === 'yourUpkeep') (g.atUpkeep = g.atUpkeep || []).push(f);                 // "your next upkeep": this player's own (Game upkeep)
   else ((g.table && g.table.active) || g).endStep.push(f);
@@ -377,6 +379,12 @@ function ownTargets(g, e, ctx, opts) {
     if (!f && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && ctx.evt.obj !== ctx.src && (!creatureOnly || g.isCreature(ctx.evt.obj))
         && /\b(it|that creature|that permanent)\b/i.test(e.text || ctx.parentText || '')) return untargeted([ctx.evt.obj]);
     if (f || who === 'you' || who == null) return untargeted(ctx.src && ctx.src.zone === 'battlefield' && (!creatureOnly || g.isCreature(ctx.src) || (opts && opts.selfAny)) ? [ctx.src] : []);
+  }
+  // Wand of Orcus: "it (equipped creature) and Zombies you control": the creature it is attached to, and every one of the others.
+  if (f && /^it \((?:equipped|enchanted) creature\) and [a-z]+s you control$/i.test(String(f.text || '').trim()) && f.sub && f.sub.length) {
+    const host = ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? [ctx.src.attachedTo] : [];
+    const rest = g.bf.filter(o => g.isCreature(o) && !host.includes(o) && F.matches(g, { sub: f.sub, types: ['creature'] }, o, ctx.src));
+    return untargeted(host.concat(rest));
   }
   if (f && /\b(equipped|enchanted) (creature|permanent)\b/i.test(f.text || '')) return untargeted(ctx.src && ctx.src.attachedTo ? [ctx.src.attachedTo] : []);
   // "…on the creature that entered" (Tribute to the World Tree): the trigger's own creature, not a target.
@@ -973,6 +981,16 @@ const OPS = {
       g.table.settle();
       return gone > 0;
     }
+    // "Each blocking creature is sacrificed by its controller" (Tide of War): every permanent that fits, at the whole table, each
+    // sacrificed by whoever controls it.
+    if (e.target && e.target.who === 'any' && e.target.object && e.target.object.all && /\bis sacrificed by its controller\b/i.test(e.text || ctx.parentText || '')) {
+      if (ctx.announcing) return false;
+      const f = Object.assign({}, e.target.object, { controller: null });
+      let gone = 0;
+      for (const h of g.table ? g.table.games.filter(x => !x.eliminated) : [g]) for (const o of h.bf.filter(x => F.matches(h, f, x, ctx.src))) if (h.sacrifice(o)) gone++;
+      if (g.table) g.table.settle();
+      return gone > 0;
+    }
     const s = side(e, ctx, 'opp1');
     // "That player sacrifices a creature of their choice" with no filter in the data: read the type off the text.
     const tm = !(e.target && e.target.object) && /\bsacrifices? an? (creature|artifact|enchantment|planeswalker|land|permanent)\b/i.exec(e.text || '');
@@ -1121,6 +1139,16 @@ const OPS = {
       for (const o of mine) { const n = h.takeControl(o, opts); if (n) ctx.last.push(n); }
       T.settle();
       return ctx.last.length > 0;
+    }
+    // "Target opponent gains control of it / this creature" (Goblin Cadets): this permanent goes to the chosen opponent, for
+    // good; under its new controller it is a new object in no combat (506.4).
+    if (f.or_self && !f.types && !f.sub && (e.target.who === 'target_opponent' || /\btarget opponent gains control of\b/i.test(text))) {
+      if (ctx.announcing) return false;
+      const p = g.thatOpp, h = p && !p.dead && p.game, o = ctx.src;
+      if (!h || h.eliminated || !o || o.zone !== 'battlefield' || (o.home || g) !== g) return false;
+      const n = h.takeControl(o, {});
+      if (!n) return false;
+      ctx.last = [n]; T.settle(); return true;
     }
     const anyone = Object.assign({}, f, { controller: null });
     const picks = chosen(g, e, ctx, () => {
@@ -1393,7 +1421,7 @@ const OPS = {
     if (DOUBLE_PT.test(e.text || '')) return doublePT(g, e, ctx);
     let p, t;
     if (e.pump) { let k = 1; if (e.n) { k = F.quantity(g, e.n, ctx, 1); if (k == null || !Number.isFinite(k)) return skip(g, ctx, 'pump amount: ' + ((e.n && e.n.formula) || e.text || '')); } p = e.pump.p * k; t = e.pump.t * k; }
-    else { const x = F.quantity(g, e.n, ctx, null); if (x == null || !Number.isFinite(x)) return skip(g, ctx, 'pump amount: ' + ((e.n && e.n.formula) || e.text || '')); p = t = x; }
+    else { const x = F.quantity(g, e.n, ctx, null); if (x == null || !Number.isFinite(x)) return skip(g, ctx, 'pump amount: ' + ((e.n && e.n.formula) || e.text || '')); p = t = x; if (/\bgets \+x\/\+0\b/i.test(e.text || '')) t = 0; }
     // A shrink ("gets -2/-2", "-X/-X"): it is aimed at the creatures it would hurt, opponents' included.
     const minusX = !e.pump && /-X\/-X/i.test(e.text || '');
     if (minusX) { p = -Math.abs(p); t = -Math.abs(t); }
@@ -2996,6 +3024,17 @@ function removal(g, e, ctx, act) {
     const o = ctx.evt.obj; if (o.zone !== 'battlefield') return false;
     act(o, o.home && o.home !== g ? o.home : undefined); return true;
   }
+  // "Whenever a creature you control becomes blocked, you may return it to its owner's hand" (Grazilaxx, Cunning Evasion): "it"
+  // is the creature the trigger is about (no target), even where the data filed a filter for it.
+  // Gorgon Recluse: "…, destroy that creature at end of combat": a delayed trigger, for that object only (400.7).
+  { const m = f && ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj !== ctx.src && !/\btarget\b/i.test(ctx.abilityText || '') && /^(?:you may )?(?:destroy|exile|return) (?:it|that creature)\b( at end of combat)?\.?$|^(?:you may )?(?:destroy|exile|return) it\b/i.exec(String(e.text || '').trim());
+    if (m) {
+      if (ctx.announcing) return false;
+      const o = ctx.evt.obj, at = ctx.evt.objEntry != null ? ctx.evt.objEntry : o.bfEntries || 0;
+      const go = () => { if (o.zone !== 'battlefield' || (o.bfEntries || 0) !== at) return false; g.note(`    ${e.op} ${o.def.name}`); act(o, o.home && o.home !== g ? o.home : undefined); return true; };
+      if (m[1]) { later(g, ctx, 'combat', go); return true; }
+      return go();
+    } }
   if (!f) return false;
   if (f.or_self && !f.types && !f.sub) { if (ctx.announcing) return false; if (ctx.src && ctx.src.zone === 'battlefield') { act(ctx.src); return true; } return false; }
   if (e.target.who === 'controller' && ctx.trigger && ctx.evt && /\bthat player (returns|sacrifices|exiles)\b/i.test(e.text || '')) {
@@ -3878,6 +3917,16 @@ function runList(g, list, ctx) {
     // effect knew now (the cards exiled, the tokens made).
     // (Also with the timing only in its text: "At the beginning of the next end step, return those creatures to their owner's
     // hand" (Random Encounter), the creatures "those creatures" named as it resolved.)
+    // "Destroy that creature at end of combat" (Deathgazer, Dread Specter), the timing filed as its condition: a delayed trigger at
+    // the end of this combat, about the same object (400.7: not if it left the battlefield meanwhile).
+    if (e.condition && /^at end of combat$/i.test(String(e.condition.text || '').trim())) {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const lat = Object.assign({}, e, { condition: null, text: String(e.text || '').replace(/\s*at end of combat\b/i, '').trim() });
+      const src = ctx.src, carry = carryOf(ctx), text = String(e.text || ctx.abilityText || '').trim();
+      const evt = ctx.evt ? Object.assign({}, ctx.evt, { objEntry: ctx.evt.obj ? ctx.evt.obj.bfEntries || 0 : undefined }) : undefined;
+      later(g, ctx, 'combat', () => { if (!g.eliminated && !g.over && src) g.queueDelayed(src, text, { effects: [lat], carry, evt }); });
+      ctx.prevDid = true; continue;
+    }
     { const dl = (e.condition && /^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep)$/i.exec(String(e.condition.text || '').trim()))
         || (!e.condition && e.op !== 'branch' && e.op !== 'modal' && /^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep), /i.exec(String(e.text || '').trim()));
       if (dl) {
@@ -4343,6 +4392,9 @@ for (const op of ['reanimate', 'return_from_gy', 'gain_control']) {
   };
 }
 
+// "You may draw a card. If you do, discard a card." (Smuggler's Copter): the data hangs the discard under the draw as its
+// sub; it happens only when the card was drawn (the AI's / person's "may" is OPS.draw's declineDraw).
+{ const d0 = OPS.draw; OPS.draw = function (g, e, ctx) { const r = d0.call(this, g, e, ctx); if (!ctx.announcing && r && (e.sub || []).length && /^if you do\b/i.test(String(e.sub[0].text || '').trim())) run(g, e.sub, ctx); return r; }; }
 // Effect coverage (off unless the card pass turns it on): every op, last of all, so it sees the wrappers above.
 COV.wrapOps(OPS);
 
