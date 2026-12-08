@@ -275,6 +275,8 @@ function flipCoins(g, ctx, src) {
 }
 function matches(g, f, obj, src, ref, opts) {
   if (!f) return true;
+  // Bargain's sacrifice (702.166a): an artifact, an enchantment or a token of yours on the battlefield.
+  if (f.bargain) return obj.zone === 'battlefield' && g.bf.includes(obj) && (!!obj.isToken || obj.def.types.has('artifact') || obj.def.types.has('enchantment'));
   if (f.or_self && obj === src) return true;
   // "Those creatures" / "them": exactly the objects an earlier effect of this ability acted on (effects.js thoseOp).
   if (f.among && (!f.among.includes(obj) || (f.amongAt && (obj.bfEntries || 0) !== f.amongAt.get(obj)))) return false;
@@ -708,6 +710,7 @@ function condition(g, cond, ctx) {
   if (mm) { const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
   const t = lc(cond.text).trim().replace(/[.,]$/, '');
   if (/^(you may|may )/.test(t) || t === 'may') return true;
+  if (/^(?:then )?if (?:this spell|it|this creature|[a-z][a-z' ,-]*?) (?:was|is) bargained$/.test(t) || /^if it'?s bargained$/.test(t)) return !!(src && src.bargained);   // 702.166b
   // Threshold and its kin: "as long as there are seven or more cards in your graveyard" (Werebear), "… four or more
   // permanent cards" / "… three or more Lesson cards" / "… four or more historic cards", "… no cards in your graveyard",
   // "… five or more mana values among cards in your graveyard" (Hedge Whisperer).

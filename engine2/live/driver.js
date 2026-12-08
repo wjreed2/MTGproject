@@ -470,6 +470,20 @@ function makeDriver(c, port, hs) {
           }
         }
       }
+      // Bargain (702.166, K7): yes/no, then (Game#cast) which artifact, enchantment or token to sacrifice; "costs {N} less if
+      // it's bargained" taken off the total shown.
+      let optG = false, bargainPick = null;
+      { const bgs = def.opt && def.opt.bargain;
+        if (bgs && g.optPartsOk(bgs, obj)) {
+          const c3 = cloneCost(cost); if (def.bargainCut) c3.generic = Math.max(0, c3.generic - def.bargainCut);
+          optG = ev.bargain != null ? !!ev.bargain : D.yesno({ what: 'bargain', card: obj, text: `${def.name}: bargain — sacrifice an artifact, enchantment or token as you cast it?${def.bargainCut ? ` It then costs ${L.costText(c3)}.` : ''}`, dflt: false });
+          if (optG) {
+            const cands = F.select(g, bgs.parts[0].what, obj).filter(o => o !== obj);
+            const pk = D.choose({ what: 'sacrifice', purpose: 'bargain', text: `${def.name} (bargain): sacrifice which artifact, enchantment or token?`, cands, min: 1, max: 1, dflt: cands.filter(o => o.isToken).slice(0, 1), source: obj });
+            bargainPick = (pk || []).find(o => cands.includes(o)) || cands[0];
+            cost.generic = c3.generic; cost.pips = c3.pips;
+          }
+        } }
       // Splice (702.47, K3): which cards in hand to reveal and splice onto it, each adding its splice cost (also when cast
       // without paying its mana cost). Only cards whose cost (with the others chosen) can be paid and whose targets are there.
       let splice = [];
@@ -530,12 +544,12 @@ function makeDriver(c, port, hs) {
           strive = !m ? 0 : ev.strive != null ? Math.max(0, Math.min(m, ev.strive | 0)) : D.askNumber({ what: 'strive', card: obj, text: `${def.name}: how many targets beyond the first? (${L.costText(sv)} more each, up to ${m})`, min: 0, max: m, dflt: Math.min(m, base.strive || 0) });
           for (let i = 0; i < strive; i++) { cost.generic += sv.generic; cost.pips.push(...sv.pips); }
         } }
-      const plan = D.planFrom(g, ev, cost, obj, sac ? s => s.obj !== sac : null);
+      const plan = D.planFrom(g, ev, cost, obj, sac || bargainPick ? s => s.obj !== sac && s.obj !== bargainPick : null);
       if (!plan) { D.refuse(`${def.name}: ${ev.tap ? 'the sources you named do not pay ' + L.costText(cost) : 'needs ' + L.costText(cost) + ' and that cannot be paid'}`, ev); return null; }
       const info = Object.assign({}, base, { cost, plan, x });
       delete info.sac; delete info.liveMode;
       if (action.kicker) info.kicks = kicked ? 1 : 0;   // the sim's own kicker count ("for each time it was kicked")
-      info.buyback = optB; info.entwine = optE; info.replicate = optR; info.splice = splice; info.casualty = casualty;
+      info.bargain = optG; info.bargainPick = bargainPick; info.buyback = optB; info.entwine = optE; info.replicate = optR; info.splice = splice; info.casualty = casualty;
       if (spree) info.spree = spree;
       info.strive = strive;
       if (a.exileAfter) info.exileAfter = true;

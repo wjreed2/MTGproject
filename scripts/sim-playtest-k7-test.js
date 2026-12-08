@@ -22,6 +22,7 @@ function pod(lists, o) {
   const put = (g, name, zone, mo) => { const ob = ['library', 'hand', 'command', 'graveyard'].map(z => g.you[z].find(x => x.def.name === name && x.zone !== zone)).find(Boolean); if (!ob) throw new Error('not in deck: ' + name); g.move(ob, zone || 'battlefield', mo); ob.sick = false; g.flush(); return ob; };
   return { t, g: t.games, put };
 }
+const F_sub = (g, o, s) => require('../engine2/sim/filter').hasSub(g, o, s);
 const skipsOf = (g, name) => [...(g.skips.get(name) || [])];
 const lands = (g, put, name, n) => { for (let i = 0; i < n; i++) put(g, name); };
 const untapAll = g => { for (const o of g.bf) o.tapped = false; g.dirty(); };
@@ -292,6 +293,130 @@ console.log('Ravenous (702.156): Zoanthrope, Termagant Swarm, Exocrine');
   const ts2 = me.you.graveyard.find(o => o.def.name === 'Termagant Swarm');
   me.move(ts2, 'battlefield');
   check('put onto the battlefield without being cast: X = 0, no counters', !(ts2.counters || {})['+1/+1'], ts2.counters);
+}
+
+console.log('Bargain (702.166)');
+const treasure = g => g.createToken(sim.cards.tokenDef({ name: 'Treasure', types: 'Artifact — Treasure' }));
+/** Cast `name` from hand (the AI bargains when a Treasure is there); returns the card. */
+function castIt(me, put, name, o) { const c = put(me, name, 'hand'); const info = me.castable(c, 'hand'); if (o && o.check) o.check(info); me.cast(c, info, o && o.aim ? { aim: o.aim } : undefined); me.flush(); return c; }
+for (const bg of [false, true]) {
+  const { g, put } = pod([['Candy Grapple', 'Stonesplitter Bolt', 'Archon\'s Glory', 'Llanowar Elves'], ['Craw Wurm x2']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Swamp', 2); lands(me, put, 'Mountain', 2); lands(me, put, 'Plains', 1);
+  const w1 = put(op, 'Craw Wurm'), w2 = put(op, 'Craw Wurm'), elf = put(me, 'Llanowar Elves');
+  const tr = bg ? treasure(me) : null;
+  me.pilot.chooseEnemyTargets = (gg, c, n, why, legal) => (legal ? legal() : c).filter(o => o === w1).slice(0, n);
+  let seen = null;
+  castIt(me, put, 'Candy Grapple', { check: i => { seen = i && i.bargain; } });
+  check(`Candy Grapple ${bg ? 'bargained (the Treasure sacrificed): -5/-5 instead (the 6/4 Craw Wurm dies)' : 'not bargained: -3/-3 (Craw Wurm 3/1)'}`, seen === bg && (bg ? w1.zone === 'graveyard' && tr.zone !== 'battlefield' : me.chars(w1).power === 3 && me.chars(w1).toughness === 1), [seen, w1.zone, bg ? null : me.chars(w1)]);
+  if (bg) treasure(me);
+  me.pilot.chooseOwnTargets = (gg, c) => c.filter(o => o === elf);
+  me.pilot.choosePumpTarget = (gg, c) => c.filter(o => o === elf);
+  castIt(me, put, "Archon's Glory");
+  const ch = me.chars(elf);
+  check(`Archon's Glory: +2/+2 ${bg ? 'and (bargained) flying and lifelink' : 'only'}`, ch.power === 3 && ch.toughness === 3 && ch.keywords.has('flying') === bg && ch.keywords.has('lifelink') === bg, { p: ch.power, k: [...ch.keywords] });
+  if (bg) treasure(me);
+  me.pilot.chooseEnemyTargets = (gg, c, n, why, legal) => (legal ? legal() : c).filter(o => o === w2).slice(0, n);
+  let xi = null; const sb = castIt(me, put, 'Stonesplitter Bolt', { check: i => { xi = i; } });
+  const dmg = xi ? (bg ? 2 : 1) * xi.x : -1;
+  check(`Stonesplitter Bolt X=${xi && xi.x}${bg ? ' bargained: twice X' : ': X'} damage (${dmg}) to the other Craw Wurm (toughness 4)`, xi && !!sb.bargained === bg && (dmg >= 4 ? w2.zone === 'graveyard' : w2.zone === 'battlefield' && w2.damage === dmg), [xi && xi.x, sb.bargained, w2.zone, w2.damage]);
+}
+{
+  const { g, put } = pod([['High Fae Negotiator', 'Ice Out', "Johann's Stopgap"], ['Hill Giant']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Swamp', 5);
+  treasure(me);
+  const life0 = me.you.life, olife = op.you.life;
+  const hf = castIt(me, put, 'High Fae Negotiator');
+  check('High Fae Negotiator bargained: each opponent loses 3, you gain 3; the Treasure is gone', hf.bargained && op.you.life === olife - 3 && me.you.life === life0 + 3 && !me.bf.some(o => o.def.name === 'Treasure'), [op.you.life - olife, me.you.life - life0]);
+  me.move(hf, 'hand'); me.move(hf, 'battlefield');
+  check('…put onto the battlefield again (not cast): not bargained, no trigger', !hf.bargained && op.you.life === olife - 3);
+  untapAll(me); lands(me, put, 'Island', 3);
+  const giant = put(op, 'Hill Giant');
+  const js = put(me, "Johann's Stopgap", 'hand');
+  check("Johann's Stopgap: {3}{U}, no token to bargain: 4 mana", me.castable(js, 'hand').cost.generic === 3);
+  treasure(me);
+  const ji = me.castable(js, 'hand');
+  check('…with a Treasure the AI bargains it and it costs {2} less ({1}{U})', ji.bargain && ji.cost.generic === 1 && ji.cost.pips.join('') === 'U', ji && ji.cost);
+}
+{
+  const { g, put } = pod([["Agatha's Champion", "Kellan's Lightblades"], ['Hill Giant', 'Craw Wurm']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Forest', 5);
+  const giant = put(op, 'Hill Giant');
+  treasure(me);
+  me.pilot.chooseEnemyTargets = (gg, c, n, why, legal) => (legal ? legal() : c).filter(o => o === giant).slice(0, n);
+  const ac = castIt(me, put, "Agatha's Champion");
+  check("Agatha's Champion bargained: fights the Hill Giant (it dies; the 5/5 Champion takes 3)", giant.zone === 'graveyard' && ac.damage === 3, [giant.zone, ac.damage]);
+}
+
+{
+  // Troublemaker Ouphe, Tenacious Tomeseeker, Realm-Scorcher Hellkite, Hamlet Glutton, Ice Out, Diminisher Witch (bargained)
+  const { t, g, put } = pod([['Troublemaker Ouphe', 'Tenacious Tomeseeker', 'Realm-Scorcher Hellkite', 'Hamlet Glutton', 'Ice Out', 'Diminisher Witch', 'Shock'], ['Glorious Anthem', 'Hill Giant', 'Lightning Bolt']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Forest', 4); lands(me, put, 'Island', 4); lands(me, put, 'Mountain', 3);
+  const ga = put(op, 'Glorious Anthem'), giant = put(op, 'Hill Giant');
+  treasure(me);
+  me.pilot.chooseEnemyTargets = (gg, c, n, why, legal) => (legal ? legal() : c).slice(0, n);
+  castIt(me, put, 'Troublemaker Ouphe');
+  check('Troublemaker Ouphe bargained: exiles target artifact or enchantment an opponent controls (Glorious Anthem)', ga.zone === 'exile', ga.zone);
+  untapAll(me); put(me, 'Shock', 'graveyard'); treasure(me);
+  castIt(me, put, 'Tenacious Tomeseeker');
+  check('Tenacious Tomeseeker bargained: target instant or sorcery card from your graveyard returns to hand (Shock)', me.you.hand.some(o => o.def.name === 'Shock'), me.you.hand.map(o => o.def.name));
+  untapAll(me); treasure(me);
+  const n0 = me.log.length;
+  castIt(me, put, 'Realm-Scorcher Hellkite');
+  check('Realm-Scorcher Hellkite bargained: adds four mana', me.you.pool.length === 4, [me.you.pool, logSince(me, n0).slice(0, 300)]);
+  me.you.pool = []; untapAll(me);
+  const hg = put(me, 'Hamlet Glutton', 'hand');
+  check('Hamlet Glutton without a token: {5}{G}{G}', me.castable(hg, 'hand').cost.generic === 5);
+  treasure(me);
+  const hi = me.castable(hg, 'hand'), life0 = me.you.life;
+  check('…bargained: {2} less ({3}{G}{G})', hi.bargain && hi.cost.generic === 3, hi.cost);
+  me.cast(hg, hi); me.flush();
+  check('…enters: you gain 3 life', me.you.life === life0 + 3);
+  untapAll(me); treasure(me);
+  me.pilot.chooseEnemyTargets = (gg, c, n, why, legal) => (legal ? legal() : c).filter(o => o === giant).slice(0, n);
+  castIt(me, put, 'Diminisher Witch');
+  // The Role is not attached to the target: the card stays flagged with that reason (truthful skip, not a pass).
+  check('Diminisher Witch stays flagged: Role not attached', skipsOf(me, 'Diminisher Witch').some(w => /Role/.test(w)), skipsOf(me, 'Diminisher Witch'));
+}
+{
+  // Ice Out: {1}{U}{U}, bargained {U}{U}: counter target spell.
+  const { t, g, put } = pod([['Ice Out'], ['Lightning Bolt']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Island', 2);
+  const io = put(me, 'Ice Out', 'hand');
+  check('Ice Out with two lands and no token: not castable ({1}{U}{U})', !me.castable(io, 'hand'));
+  treasure(me);
+  const lb = op.you.library.find(o => o.def.name === 'Lightning Bolt') || op.you.hand.find(o => o.def.name === 'Lightning Bolt');
+  op.move(lb, 'stack'); const item = { kind: 'spell', g: op, obj: lb, label: 'Lightning Bolt', ctx: {}, resolve() { if (lb.zone === 'stack') op.move(lb, 'graveyard'); } }; t.stack.push(item);
+  const ii = me.castable(io, 'hand');
+  check('…with a Treasure: bargained for {U}{U}', ii && ii.bargain && ii.cost.generic === 0 && ii.cost.pips.length === 2, ii && ii.cost);
+  me.cast(io, ii, { aim: item }); me.flush();
+  check('…Lightning Bolt is countered', lb.zone === 'graveyard' && !t.stack.includes(item));
+}
+
+for (const bg of [false, true]) {
+  // Brave the Wilds: bargained, a land you control becomes a 3/3 Elemental creature with haste (still a land); either way a basic land to hand.
+  // Rowan's Grim Search: bargained, look at four, up to two back on top, the rest to the graveyard; either way draw two and lose 2 life.
+  const { g, put } = pod([['Brave the Wilds', "Rowan's Grim Search"], ['Llanowar Elves']]);
+  const me = g[0]; lands(me, put, 'Forest', 1); lands(me, put, 'Swamp', 3);
+  me.pilot.wantsOptional = (h, c, k) => k === 'bargain' ? bg : false;
+  if (bg) treasure(me);
+  const fo = me.bf.find(o => o.def.name === 'Forest'), h0 = me.you.hand.length, l0 = me.you.library.length;
+  me.pilot.chooseAnyTarget = () => ({ obj: fo });
+  castIt(me, put, 'Brave the Wilds', { aim: fo });
+  const ch = me.chars(fo), basic = me.you.hand.length === h0 + 1 && me.you.hand.some(o => o.def.types.has('land'));
+  check(`Brave the Wilds ${bg ? 'bargained: the Forest is a 3/3 Elemental creature land with haste' : 'not bargained: no land animated'}; a basic land card to hand`,
+    basic && (bg ? me.isCreature(fo) && ch.power === 3 && ch.toughness === 3 && fo.def.types.has('land') && me.hasKw(fo, 'haste') && F_sub(me, fo, 'elemental') : !me.isCreature(fo)), [basic, me.isCreature(fo), ch.power, ch.toughness]);
+  untapAll(me);
+  if (bg) treasure(me);
+  const life0 = me.you.life, gy0 = me.you.graveyard.length, h1 = me.you.hand.length, top = me.you.library.slice(0, 4);
+  castIt(me, put, "Rowan's Grim Search");
+  const milled = me.you.graveyard.length - gy0 - 1;   // the spell itself goes to the graveyard too
+  check(`Rowan's Grim Search ${bg ? 'bargained: of the top four, two or more go to the graveyard' : 'not bargained: nothing milled'}; draws two, loses 2 life`,
+    me.you.life === life0 - 2 && me.you.hand.length === h1 + 2 && (bg ? milled >= 2 && milled <= 4 && top.filter(o => o.zone === 'graveyard').length === milled : milled === 0), [me.you.life, life0, milled, me.you.hand.length - h1]);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

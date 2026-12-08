@@ -19,7 +19,7 @@ const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'livin
   'morph', 'megamorph', 'disguise', 'manifest', 'cloak', 'manifest dread', 'bestow', 'disturb', 'prototype', 'exalted',
   'buyback', 'replicate', 'entwine', 'fuse', 'awaken', 'splice', 'cipher', 'casualty',
   'split second', 'battle cry', 'mentor', 'training', 'bloodthirst', 'afflict', 'enlist', 'umbra armor', 'totem armor', 'read ahead',
-  'plot', 'monstrosity', 'riot', 'ravenous']);   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
+  'plot', 'monstrosity', 'riot', 'ravenous', 'bargain']);   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
 // Keywords that need nothing of their own here (KM1 audit): the evasion / protection keywords are read where they apply
 // (Table#canBlock, targeting, damage), keyword actions are ops of the card data's effects (scry, amass, populate …),
 // ability words label an ability the card data carries itself, and the deck-building ones (partner …) do nothing in play.
@@ -56,7 +56,6 @@ const KEYWORDS_UNREAD = new Map([
   ['banding', 'bands when attacking, and the controller of a creature in a band assigns combat damage (702.22)'],
   ['bushido', 'gets +N/+N when it blocks or becomes blocked (702.45)'],
   ['rampage', 'gets +N/+N for each creature blocking it beyond the first (702.23)'],
-  ['bargain', 'the optional sacrifice as it is cast (702.166): never offered'],
   ['compleated', 'enters with two fewer loyalty counters for each Phyrexian symbol paid with life (702.150)'],
   ['freerunning', 'the freerunning alternative cost (702.173): never offered'],
   ['impending', 'the impending alternative cost (702.176): never offered'],
@@ -319,6 +318,18 @@ function castOptions(def, entry) {
     def.statics = def.statics.filter(r => !own(r)); def.replacements = def.replacements.filter(r => !own(r));
     // Buyback as a clause of the spell ("…if the buyback cost was paid, put it into your hand"): applied by the kernel.
     if (kw === 'buyback') for (const r of def.statics) if (r.a.effects) r.a.effects = r.a.effects.filter(e => !/buyback cost was paid/i.test(String((e.condition && e.condition.text) || '')));
+  }
+  // Bargain (702.166, K7): "You may sacrifice an artifact, enchantment, or token as you cast this spell" — an optional cost
+  // (sacrifice filter { bargain: true }, filter.js); "This spell costs {N} less to cast if it's bargained" = def.bargainCut.
+  if (def.keywords.has('bargain')) {
+    def.opt.bargain = { mana: parseCost(''), parts: [{ kind: 'sacrifice', n: 1, what: { bargain: true } }], text: 'sacrifice an artifact, enchantment, or token' };
+    def.additional = def.additional.filter(ac => !/^bargain\b|sacrifice an artifact, enchantment,? or token as you cast/i.test(String(ac.text || '').trim()));
+    def.bargainCut = 0;
+    def.statics = def.statics.filter(r => {
+      const t = String(r.a.text || '').trim(), m = /^this spell costs \{(\d+)\} less to cast if it'?s bargained\.?$/i.exec(t);
+      if (m) { def.bargainCut = +m[1]; return false; }
+      return !(/^bargain\b/i.test(t) && !(r.a.effects || []).length);
+    });
   }
   spliceCipherCasualty(def, entry);
   plotOptions(def);

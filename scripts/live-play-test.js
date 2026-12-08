@@ -2446,6 +2446,22 @@ for (const haste of [true, false]) {
   check(`Zhur-Taa Goblin (the person's): asked riot; ${haste ? 'haste: it attacks this turn for 2' : '+1/+1 counter: a 3/3 that cannot attack this turn'}`, !!rq && !!zg && (haste ? TT.games[1].you.life === 38 : TT.games[1].you.life === 40 && (zg.counters || {})['+1/+1'] === 1), [rq && rq.text, TT.games[1].you.life, zg && zg.counters]);
 }
 
+for (const barg of [true, false]) {
+  // Bargain (702.166): the person casts Candy Grapple at the opponent's Craw Wurm (6/4), is asked whether to bargain, and
+  // (yes) picks Glorious Anthem over Ornithopter to sacrifice: -5/-5 kills the Wurm. (no) -3/-3: the Wurm lives, nothing sacrificed.
+  let TT = null; const asks = [];
+  const { A } = scenario(deckOf(['Candy Grapple', 'Ornithopter', 'Glorious Anthem'], 'Swamp'), deckOf(['Craw Wurm'], 'Forest'),
+    { 0: { battlefield: ['Swamp', 'Swamp', 'Ornithopter', 'Glorious Anthem'], hand: ['Candy Grapple'] }, 1: { battlefield: ['Forest', 'Craw Wurm'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Candy Grapple' }, targets: [{ name: 'Craw Wurm' }] }; },
+      ask(p) { asks.push(p);
+        if (p.kind === 'yesno' && p.what === 'bargain') return { yes: barg };
+        if (p.kind === 'choose' && p.purpose === 'bargain') { const o = p.options.find(x => x.name === 'Glorious Anthem'); return o ? { choose: [o.key] } : null; }
+        return null; } }, { maxTurns: 1 });
+  const g = TT.games[0], wurm = TT.games[1].bf.some(o => o.def.name === 'Craw Wurm'), bq = asks.find(p => p.what === 'bargain'), pq = asks.find(p => p.purpose === 'bargain');
+  if (barg) check('Candy Grapple (the person\'s): asked to bargain; yes; picks Glorious Anthem (Ornithopter offered too): the Anthem is sacrificed, the Wurm gets -5/-5 and dies', !!bq && !!pq && pq.options.some(o => o.name === 'Ornithopter') && g.you.graveyard.some(o => o.def.name === 'Glorious Anthem') && g.bf.some(o => o.def.name === 'Ornithopter') && !wurm, [!!bq, pq && pq.options.map(o => o.name), g.you.graveyard.map(o => o.def.name), wurm, refusals(A)]);
+  else check('…no bargain: nothing sacrificed and the Wurm (6/4) survives -3/-3', !!bq && !pq && g.bf.some(o => o.def.name === 'Glorious Anthem') && wurm, [!!bq, g.you.graveyard.map(o => o.def.name), wurm, refusals(A)]);
+}
+
 // Sonnet A: the costs "Discard a card at random" and "Return a land you control to its owner's hand" at the person's seat
 // (scripts/sim-playtest-sonnet-a-test.js is the kernel side).
 for (const c of require('./fixtures/playtest-cards-sa.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);

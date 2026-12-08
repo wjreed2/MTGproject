@@ -1670,6 +1670,9 @@ function makePilot(options) {
     chooseLifeGiftOpp(g, opps) { return opps.slice().sort((a, b) => b.game.you.life - a.game.you.life)[0] || null; },
     wantsOptional(g, obj, kind, spec, max, card) {
       const d = obj.def;
+      // Bargain (K7): only with a token of little worth to give (a non-creature token — Treasure, Clue, Food, a Role — or a
+      // creature token with power 1 or less); never a card. chooseSacrifice then takes the cheapest (tokens first).
+      if (kind === 'bargain') return F.select(g, { bargain: true }, obj).some(o => o !== obj && o.isToken && !o.isCommander && (!g.isCreature(o) || g.chars(o).power <= 1)) ? 1 : 0;
       if (kind === 'splice') {
         if (!card) return 0;
         const v = effects.estimate(g, card.def.statics.flatMap(r => r.a.effects || []), { src: obj, spell: true });

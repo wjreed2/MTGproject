@@ -641,7 +641,7 @@ class Game {
     if (wasCreature && to === 'graveyard' && this.table && this.opps.some(p => p.game && !p.game.eliminated && p.game.bf.some(o => (o.def._vren == null ? (o.def._vren = /if a creature an opponent controls would die, exile it instead/i.test(o.def.text || '')) : o.def._vren) && !o.neutered))) { to = 'exile'; comeback = null; }
     if (wasCreature && to === 'graveyard' && obj.exileIfDies && obj.exileIfDies === (this.table ? this.table.turnId() : this.turnKey)) { to = 'exile'; comeback = null; }   // Suplex, Lava Coil
     if (from === 'battlefield') obj.exileIfDies = null;
-    if (from === 'battlefield') obj.monstrous = false;                         // a new object is not monstrous (701.37c)
+    if (from === 'battlefield') { obj.monstrous = false; obj.bargained = false; }                         // a new object is not monstrous (701.37c)
     if (from === 'graveyard') obj.fbGrant = null;
     if (wasCreature && to === 'exile' && this.table) this.table.noteExiled(this);
     // An earthbent land that dies or is exiled comes back tapped, a plain land again.
@@ -2172,7 +2172,8 @@ class Game {
   linkedAs(s, c) { return s.linked && s.linked.colours.includes(c) ? Object.assign({}, s, { units: s.linked.build(c) }) : s; }
   /** Mana sources usable for `spendOn` (a spell being cast), or for anything else when it is null. */
   sourcesFor(spendOn) {
-    const all = this.sources();
+    let all = this.sources();
+    if (this._reserve) all = all.filter(s => !this._reserve.has(s.obj));     // kept for a cost of the spell (bargain's sacrifice)
     if (!all.some(s => s.limited)) return all;
     const out = [];
     for (const s of all) {
@@ -2371,6 +2372,11 @@ class Game {
     });
   }
   castable(obj, mode) {
+    if (this._inCastable) return this._castable(obj, mode);
+    this._inCastable = true;
+    try { return this._castable(obj, mode); } finally { this._inCastable = false; this._reserve = null; }
+  }
+  _castable(obj, mode) {
     // Prototype (718.3): cast with its prototype mana cost, colour, power and toughness. Disturb (702.146): from the
     // graveyard, transformed, for its disturb cost. Costed as that face (taxes, reductions, payment: the engine's own).
     // Fuse (702.102): both halves of a split card from the hand, as one spell. Awaken (702.113): for its awaken cost, with
@@ -2504,6 +2510,15 @@ class Game {
         if (replicate) { for (let i = 0; i < replicate; i++) addCost(cost, rp.mana); replicateCost = rp.mana; }
       }
     }
+    // Bargain (702.166): an optional additional cost, also when cast without paying its mana cost; "costs {N} less if it's
+    // bargained" taken off here. The AI: pilot.wantsOptional('bargain'); the person: driver castIntent.
+    // The permanent to sacrifice is chosen now and kept out of the mana plan (a Treasure is not both).
+    let bargain = false, bargainPick = null;
+    if (d.opt && d.opt.bargain && this.pilot.wantsOptional && this.optPartsOk(d.opt.bargain, obj) && this.pilot.wantsOptional(this, obj, 'bargain', d.opt.bargain, 1)) {
+      const cands = F.select(this, d.opt.bargain.parts[0].what, obj).filter(o => o !== obj);
+      bargainPick = (this.pilot.chooseSacrifice(this, cands, 1, obj) || []).find(o => cands.includes(o)) || null;
+      if (bargainPick) { bargain = true; this._reserve = new Set([bargainPick]); if (d.bargainCut) cost.generic = Math.max(0, cost.generic - d.bargainCut); }
+    }
     // Splice (702.47, K3): cards in hand with splice onto this kind of spell, each revealed and its splice cost added (also
     // when the spell is cast without paying its mana cost: the splice cost is an additional cost). The AI's choice is
     // pilot.wantsOptional('splice', …, card); the person is asked in the live driver (castIntent).
@@ -2611,7 +2626,7 @@ class Game {
       const plan2 = this.planPay(cost2, obj);
       if (plan2) lifeOr = { ac: orMana.ac, cost: cost2, plan: plan2 };
     }
-    return { cost, plan, x, mode, delve, convoke, kicks, kickX, spree, buyback: !!buyback, entwine: !!entwine, replicate, squad, strive, lifeOr, splice, casualty };
+    return { cost, plan, x, mode, delve, convoke, kicks, kickX, spree, buyback: !!buyback, entwine: !!entwine, replicate, squad, strive, lifeOr, splice, casualty, bargain, bargainPick };
   }
   /** Can the parts of an optional cost other than mana be paid `times` times for `obj`? (Life: 119.4, a total at least the payment.) */
   optPartsOk(spec, obj, times) {
@@ -2823,6 +2838,13 @@ class Game {
     if (info.cost.life) this.loseLife(info.cost.life);
     // Optional costs (K2): the parts other than mana, paid with the rest of the cost (601.2h).
     obj.buyback = !!info.buyback; obj.entwined = !!info.entwine; obj.replicated = info.replicate || 0;
+    // Bargain: the permanent chosen with the cost (castable / the person's castIntent), else the pilot's pick now.
+    obj.bargained = false;
+    if (info.bargain && d.opt && d.opt.bargain) {
+      const pick = info.bargainPick && info.bargainPick.zone === 'battlefield' && this.bf.includes(info.bargainPick) ? info.bargainPick : null;
+      if (pick) { this.note(`    ${d.name} (bargain): sacrifices ${pick.def.name}`); this.sacrifice(pick); obj.bargained = true; }
+      else if (this.optPartsOk(d.opt.bargain, obj)) { this.payOptParts(d.opt.bargain, obj, 1, `${d.name} (bargain)`); obj.bargained = true; }
+    }
     if (info.buyback && d.opt && d.opt.buyback) this.payOptParts(d.opt.buyback, obj, 1, `${d.name} (buyback)`);
     if (info.entwine && d.opt && d.opt.entwine) this.payOptParts(d.opt.entwine, obj, 1, `${d.name} (entwine)`);
     if (info.replicate) { const rp = this.replicateSpec(obj); if (rp) this.payOptParts(rp, obj, info.replicate, `${d.name} (replicate)`); }
@@ -4296,6 +4318,12 @@ function striveCost(d) {
 // K7: cards without a plot cost whose "it becomes plotted" is modelled (effects.js plotted()).
 const PLOT_READ = new Set([]);
 const K2_WRONG = {
+  // K7: the Role token is made but not attached to the target, so the bargained trigger does nothing to it
+  'Farsight Ritual': '"Look at the top four (bargained: eight) cards … Put two of them into your hand": the top two are drawn, with no choice among those looked at, so bargaining changes nothing',
+  'Back for Seconds': '"If this spell was bargained, you may put one of those cards with mana value 4 or less onto the battlefield instead": the other returned card does not reach the hand (bargained, Hill Giant and Serra Angel targeted: only the Giant came back)',
+  'Thunderous Debut': '"You may reveal up to two creature cards … If this spell was bargained, put the revealed cards onto the battlefield": one creature is searched for, not up to two revealed from the top twenty',
+  "Kellan's Lightblades": '"Deals 3 damage to target attacking or blocking creature. If this spell was bargained, destroy that creature instead": not verified (in a kernel scenario aimed at an attacking creature neither happened)',
+  'Diminisher Witch': '"If it was bargained, create a Cursed Role token attached to target creature an opponent controls": the Role is made but not attached, so the creature stays its size',
   'Grab the Reins': 'mode 2: damage equal to the sacrificed creature\'s power is not dealt (its power is not carried after the sacrifice)',
   'Blinding Beam': 'mode 2: "creatures don\'t untap during target player\'s next untap step" freezes that player\'s non-creature permanents too',
   "Abuna's Chant": 'mode 2: "prevent the next 5 damage that would be dealt to target creature this turn" has no target and does nothing',

@@ -2263,7 +2263,8 @@ const OPS = {
     for (const aim of aims) {
       if (d.isPermanent) { g.createToken(d, {}); continue; }
       const shadow = g.newObj(d, 'gone'); shadow.isCopy = true;
-      if (orig && orig.kicked) shadow.kicked = orig.kicked;   // a copy copies the choices made casting it: kicked (707.10)
+      if (orig && orig.kicked) shadow.kicked = orig.kicked;
+      if (orig && orig.bargained) shadow.bargained = true;   // …and bargained (702.166b)   // a copy copies the choices made casting it: kicked (707.10)
       const cctx = { src: shadow, x: origItem ? origItem.ctx.x : ctx.x, spell: true, want: aim || (origItem && origItem.ctx.want) || null, aim: origItem ? origItem.ctx.aim : null };
       const runIt = () => { if (fizzles(g, cctx)) return; for (const rec of d.statics) run(g, rec.a.effects, cctx); };
       if (T) {
@@ -2888,6 +2889,10 @@ function animateLand(g, e, ctx) {
   }
   if (ctx.announcing || !lands.length) return false;
   for (const o of lands) o.animated = { p, t, kw, until };
+  // "…becomes a 3/3 Elemental creature" (Brave the Wilds, K7): the creature types named are added for as long (205.1b: still a land)
+  { const sm = /becomes? (?:an? )?(?:\d+|x)\/(?:\d+|x) ((?:[a-z]+ )+?)(?:artifact )?creature\b/i.exec(text);
+    const subs = sm ? sm[1].trim().toLowerCase().split(/\s+/).filter(w => !/^(white|blue|black|red|green|colorless|legendary|artifact|and)$/.test(w)) : [];
+    for (const o of lands) for (const sb of subs) (o.addedSubs = o.addedSubs || []).push({ sub: sb, until, entry: o.bfEntries || 0 }); }
   g.dirty();
   g.note(`    ${lands.length > 1 ? lands.length + ' lands' : lands[0].def.name} become${lands.length > 1 ? '' : 's'} a ${p}/${t} creature${kw.length ? ' with ' + kw.join(', ') : ''}${until ? ' until end of turn' : ''}`);
   return true;
