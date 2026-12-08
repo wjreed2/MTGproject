@@ -102,6 +102,26 @@ function fakeDb(o) {
     check('every "can\'t yet do" reason in these checks is a sentence of the card (ends like one)', every.length > 0 && every.every(x => /[.!?)"]$|^the engine can't yet do: [A-Z][^:]*\S$/.test(x)), every);
   }
 
+  console.log('Scute Swarm: the token-copy cap is a safety cap');
+  {
+    // The engine still stops at 64 token copies that trigger themselves (Game#createToken) …
+    const sim = require('../engine2/sim'), pc = require('./fixtures/playtest-cards.json').cards;
+    const scute = pc.find(c => c.name === 'Scute Swarm'), isl = pc.find(c => c.name === 'Island');
+    const snap = { name: 'Scute', commander: cmd.name, cards: [cmd, Object.assign({}, scute, { qty: 1 }), Object.assign({}, isl, { qty: 98 })] };
+    const g = new sim.Game(sim.loadDeck(snap), sim.makePilot(), { rng: sim.mulberry32(1) });
+    const sw = g.you.library.find(o => o.def.name === 'Scute Swarm'); g.move(sw, 'battlefield');
+    let made = 0; for (let i = 0; i < 70; i++) if (g.createToken(sw.def)) made++;
+    const recs = [...(g.skips.get('Scute Swarm') || [])];
+    check('the engine still caps Scute Swarm copies at 64 and records it', made === 64 && recs.includes('token copies with triggers capped at 64'), { made, recs });
+    // … and the gate reads that record as a cap: logged as a note, the deck is not blocked.
+    const r = DC.problemsOf(snap, [g.skips]);
+    check('…a deck with Scute Swarm passes: the cap is a note, not a problem', r.problems.length === 0 && r.notes.some(n => /Scute Swarm: token copies with triggers capped at 64/.test(n)), r);
+    check('…only that cap: a token-copy gap that is not the cap still blocks', !!DC.plainReason('token copies with triggers not modelled', '') && !!DC.plainReason('token copies with triggers capped at 64 (and something else)', ''));
+    const odd = Object.assign({}, snap, { cards: snap.cards.concat([{ name: 'Test Frobnicator', qty: 1, row: { oracle_id: 'test-frob', name: 'Test Frobnicator', oracle_text: 'When this creature enters, frobnicate target creature.' }, ir: {} }]) });
+    const r2 = DC.problemsOf(odd, [g.skips, new Map([['Test Frobnicator', new Set(['frobnicate not modelled'])]])]);
+    check('…an unrelated card the engine cannot read still blocks the same deck', r2.problems.length === 1 && r2.problems[0].card === 'Test Frobnicator', r2.problems);
+  }
+
   console.log('the cached check');
   {
     const db = fakeDb({});

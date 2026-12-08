@@ -132,7 +132,11 @@ function planOnce(cost, pool, sources) {
 
   const poolAfter = [];
   units.forEach((x, i) => { if (!spent[i] && (!x.src || used.has(x.src))) poolAfter.push(x.u); });
-  return { tap: [...used].map(s => s.id), poolAfter };
+  // What was spent, unit by unit, as the colours each could have been (a pip's unit only as that pip's colours):
+  // "if {G} was spent to cast this spell", "if at least three red mana was spent".
+  const spentAs = [];
+  units.forEach((x, i) => { if (!spent[i]) return; const p = owner[i] !== -1 ? pips[owner[i]] : null; spentAs.push(p ? [...x.u].filter(c => p.includes(c)).join('') || x.u : x.u); });
+  return { tap: [...used].map(s => s.id), poolAfter, spentAs };
 }
 
 module.exports = { COLORS, parseCost, cloneCost, parseProduced, planPayment, unitPays };

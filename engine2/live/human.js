@@ -357,6 +357,7 @@ function makeHumanPilot(D) {
         for (const o of P.chooseDiscard(g, w.discard)) g.discard(o);
         return true;
       }
+      if (w.energy) return D.yesno({ what: 'unless', card: ctx && ctx.src, text: `${name}: pay ${w.energy} energy? (otherwise the effect happens)`, dflt: true });
       if (w.mana) {
         const { parseCost } = require('../sim/mana');
         const cost = parseCost(w.mana);
@@ -407,6 +408,14 @@ function makeHumanPilot(D) {
     chooseStackAbility(g, items, src) {
       const dflt = ai.chooseStackAbility(g, items), list = items.map(it => ({ obj: it.src, g: it.g, it }));
       const pick = D.chooseStack(list, null, `${src ? src.def.name + ': c' : 'C'}ounter which ability? (${items.map(it => it.label || it.src.def.name).join(', ')})`);
+      return (pick && pick.it) || dflt;
+    },
+    /** Hinder: the countered card on top of its owner's library (yes) or the bottom (no). */
+    tuckOnTop(g, obj, owner) { return D.yesno({ what: 'tuck', card: obj, text: `Put ${obj.def.name} on top of ${owner === g ? 'your' : owner.name + "'s"} library? (no: the bottom)`, dflt: ai.tuckOnTop(g, obj, owner) }); },
+    /** "When this creature enters, counter target spell": which spell on the stack. */
+    chooseStackSpell(g, items, src) {
+      const dflt = ai.chooseStackSpell(g, items), list = items.map(it => ({ obj: it.obj, g: it.g, it }));
+      const pick = D.chooseStack(list, null, `${src ? src.def.name + ': c' : 'C'}ounter which spell? (${items.map(it => it.label || it.obj.def.name).join(', ')})`);
       return (pick && pick.it) || dflt;
     },
     /** Snapcaster Mage, Flashback: which instant or sorcery card in the graveyard gains flashback. */
