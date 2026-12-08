@@ -13,6 +13,7 @@ const R = require('./rules');
 const COV = require('./coverage');
 
 const MAX_TOKENS_PER_EFFECT = 1000, MAX_REPEAT = 200, MAX_SPELL_COPIES = 40;
+const COLOUR_OF = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, COLOUR_WORD = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
 // Live play (engine2/live) may raise a cap for its table; a batch table has no liveCaps.
 const capOf = (g, k, d) => (g.table && g.table.liveCaps && g.table.liveCaps[k]) || d;
 const FROM_REVEALED = /\bof them\b|\bfrom among\b|revealed this way|milled this way|\bthose cards\b|\bone of those\b|\bthe rest\b/i;
@@ -129,7 +130,28 @@ function legalTarget(g, x, ctx) {
   if (ctx && ctx.pickMoves && ctx.pickMoves.has(x) && (x.moves || 0) !== ctx.pickMoves.get(x)) return false;                            // it changed zones since it was chosen (400.7)
   if (x && PICK_ZONE.has(x) && x.zone !== 'battlefield') return x.zone === PICK_ZONE.get(x);   // a card in a graveyard: still there
   if (!x || x.zone !== 'battlefield') return false;
+  if (ctx && hexFromBlocks(g, x, ctx.src)) return false;
   return !(g.isForeign(x) && (g.hasKw(x, 'hexproof') || g.hasKw(x, 'shroud') || g.hasKw(x, 'protection')));
+}
+/**
+ * Hexproof from <quality> (702.11d): `x` can't be the target of spells or abilities with that quality controlled by its
+ * controller's opponents. `src` = the spell or the ability's source (its colours now; last known when it left).
+ */
+function hexFromBlocks(g, x, src) {
+  if (!x || !src || !src.def || x.zone !== 'battlefield') return false;
+  const xh = x.home || g, sh = src.home || (src.zone === 'gone' ? null : g);
+  if (!sh || xh === sh) return false;
+  const from = hexFromOf(xh, x);
+  if (!from.length) return false;
+  const cols = src.def.colors || [];
+  return from.some(c => cols.includes(c));
+}
+/** The colours a permanent has hexproof from: its mods (Skrelv) and printed "Hexproof from <colour>" lines. */
+function hexFromOf(h, x) {
+  const out = [];
+  for (const m of x.mods || []) if (m.hexFrom) out.push(m.hexFrom);
+  if (!x.neutered) for (const line of String(x.def.text || '').split('\n')) { const m = /^hexproof from (white|blue|black|red|green)\b/i.exec(line.trim()); if (m) out.push(COLOUR_OF[m[1].toLowerCase()]); }
+  return out;
 }
 /**
  * A delayed triggered ability made by this effect (Game#queueDelayed): `fn` runs as that trigger resolves. `when`: 'end' (the
@@ -154,7 +176,17 @@ const PICK_ZONE = new WeakMap();     // a card chosen in a graveyard (or another
 // was chosen (ctx.pickMoves); one that has left (and maybe come back: blinked in response) since is not that target any more.
 function notePick(x, ctx) { if (!x || x.kind || !x.zone) return; if (x.zone !== 'battlefield') PICK_ZONE.set(x, x.zone); if (ctx) (ctx.pickMoves = ctx.pickMoves || new Map()).set(x, x.moves || 0); }
 function chosen(g, e, ctx, compute) {
-  if (ctx.announcing) { const p = compute(); if (p && p.length) { ctx.picked.set(e, p); for (const x of p) notePick(x, ctx); } return []; }
+  if (ctx.announcing) {
+    let p = compute();
+    // Hexproof from <colour> (702.11d): a permanent it protects is no legal choice for this spell or ability. Chosen again with
+    // every such permanent hidden as hexproof for the choice (Game#hasKw reads _hexHide), so the chooser picks a legal one.
+    if (p && p.length && ctx.src && p.some(x => x && !x.kind && hexFromBlocks(g, x, ctx.src))) {
+      const hide = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(x => hexFromBlocks(g, x, ctx.src));
+      for (const x of hide) x._hexHide = true;
+      try { p = compute(); } finally { for (const x of hide) delete x._hexHide; }
+      p = (p || []).filter(x => !(x && !x.kind && hexFromBlocks(g, x, ctx.src)));
+    }
+    if (p && p.length) { ctx.picked.set(e, p); for (const x of p) notePick(x, ctx); } return []; }
   if (ctx.picked && ctx.announced && ctx.announced.has(e)) return (ctx.picked.get(e) || []).filter(x => legalTarget(g, x, ctx));
   return compute();
 }
@@ -214,13 +246,18 @@ function copyStackSpell(g, item, n, why, opts) {
 function announce(g, list, ctx) {
   if (!g.table) return;
   ctx.picked = ctx.picked || new Map(); ctx.announced = ctx.announced || new Set();
-  const defWas = g._runDef; pinDefending(g, ctx);
+  const defWas = g._runDef, xWas = g._runX; pinDefending(g, ctx);
   ctx.announcing = true;
+  // X known as it is put on the stack (Fabrication Foundry: the total mana value exiled) reads in target filters ("mana value X or less")
+  if (ctx.x != null && ctx.x !== 0) g._runX = ctx.x;
   try {
     // Modes are chosen, and every target in the chosen modes and in "then…" clauses is picked, as the spell is cast.
     const walk = (es, depth) => {
       for (const e of es || []) {
         if (ctx.announced.has(e)) continue;
+        // "Create your choice of a Blood token, a Clue token, or a Food token" (Transmutation Font) is not a modal ability (700.2):
+        // the choice is made as it resolves (OPS.modal), not as it is put on the stack.
+        if (e.op === 'modal' && /\byour choice of\b/i.test(ctx.abilityText || '') && !/\bchoose (?:one|two|three|one or more)\b/i.test(ctx.abilityText || '')) continue;
         if (e.op === 'modal' && e.modes && e.modes.options) {
           ctx.announced.add(e);
           // a copy keeps the modes of what it copies (707.10); an entwined spell has every mode (702.42a)
@@ -277,7 +314,7 @@ function announce(g, list, ctx) {
       }
     };
     walk(list, 0);
-  } finally { ctx.announcing = false; g._runDef = defWas; }
+  } finally { ctx.announcing = false; g._runDef = defWas; g._runX = xWas; }
   if (ctx.picked.size && g.opts.trace) {
     const names = [];
     for (const [e, xs] of ctx.picked) if (!ctx.told || !ctx.told.has(e)) { (ctx.told = ctx.told || new Set()).add(e); for (const x of xs) names.push(x.kind ? `${x.g.name}'s ${x.obj ? x.obj.def.name : (x.label || (x.src && x.src.def.name) || 'ability') + ' ability'}` : (x.home && x.home !== g ? `${x.home.name}'s ` : '') + x.def.name); }
@@ -402,6 +439,9 @@ function ownTargets(g, e, ctx, opts) {
   // "Put a +1/+1 counter on target creature. It gains flying until end of turn." (Ms. Bumbleflower): "it" is what the
   // effect before it targeted, not a second target.
   if (isAnaphor(e) && ctx.aimed && ctx.aimed.length) { const was = ctx.aimed; return chosen(g, e, ctx, () => was.filter(o => o.zone === 'battlefield')); }
+  // "Another target creature you control gains toxic 1 and hexproof from that color" (Skrelv): the data split one target
+  // into two effects, the second with no words. An ability whose text says "target" once has one target: the same one.
+  if (!e.text && ctx.aimed && ctx.aimed.length && ((ctx.abilityText || '').match(/\btarget\b/gi) || []).length === 1) { const was = ctx.aimed; return chosen(g, e, ctx, () => was.filter(o => o.zone === 'battlefield')); }
   return chosen(g, e, ctx, () => {
     const cands = pool().filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj));
     if (!cands.length) return [];
@@ -978,6 +1018,30 @@ const OPS = {
     return true;
   },
   sacrifice_forced(g, e, ctx) {
+    // "Each player chooses any number of creatures they control with total power 4 or less, then sacrifices all other creatures
+    // they control." (Slaughter the Strong): each player in turn order chooses (the person is asked), then all the others are
+    // sacrificed at the same time (603.10a look-back). Total power is the sum of their powers now (a negative power lowers it).
+    // (The branch's condition is the choice: filter.condition reads it as true; this op does the choosing.)
+    { const m = /^each player chooses any number of creatures they control with total power (\d+) or less, then sacrifices all other creatures they control\.?$/i.exec(String(ctx.abilityText || (ctx.src && ctx.src.def.text) || '').trim());
+      if (m && /^then sacrifices all other creatures they control\.?$/i.test(String(e.text || '').trim())) {
+        if (ctx.announcing) return false;
+        const cap = +m[1], T = g.table, seats = T ? T.games.slice(T.games.indexOf(T.active)).concat(T.games.slice(0, T.games.indexOf(T.active))).filter(h => !h.eliminated && !h.over) : [g];
+        const plans = [];
+        for (const h of seats) {
+          const cs = h.bf.filter(o => h.isCreature(o));
+          const total = xs => xs.reduce((n, o) => n + h.chars(o).power, 0);
+          let keep = cs.length && h.pilot.chooseKeepPower ? h.pilot.chooseKeepPower(h, cs, cap, ctx.src) : [];
+          keep = (keep || []).filter(o => cs.includes(o));
+          if (total(keep) > cap) keep = [];
+          h.note(`    ${h.name} keeps ${keep.length ? keep.map(o => o.def.name).join(', ') + ' (total power ' + total(keep) + ')' : 'no creatures'}`);
+          plans.push([h, cs.filter(o => !keep.includes(o))]);
+        }
+        const LB = T || g, own = !LB.lookBack; if (own) LB.lookBack = [];
+        let n = 0;
+        try { for (const [h, gone] of plans) for (const o of gone) if (o.zone === 'battlefield' && h.sacrifice(o)) n++; } finally { if (own) LB.lookBack = null; }
+        for (const h of seats) h.sba();
+        return n > 0;
+      } }
     // "…and sacrifices the rest": each player, every creature but the one the clause before kept.
     if (ctx.vowed && /^the rest$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && g.table) {
       if (ctx.announcing) return false;
@@ -1544,6 +1608,19 @@ const OPS = {
       for (const o of targets) g.addMod(o, { prot: 'from ' + pm[1].toLowerCase(), until: untilOf(e) });
       return targets.length > 0;
     }
+    // "Hexproof from <colour>" (702.11d) is not hexproof: a mod read by legalTarget (hexFromBlocks). "From that color": the
+    // colour chosen by this ability (ctx.chosenColor).
+    if (kw === 'hexproof' && /^from\b/i.test(String(e.keyword_param || '').trim())) {
+      const w = String(e.keyword_param).trim().toLowerCase().replace(/^from\s+/, '');
+      const col = /^(?:the )?(?:chosen|that) colou?r$/.test(w) ? ctx.chosenColor : COLOUR_OF[w];
+      if (!col) { if (!ctx.announcing) skip(g, ctx, 'hexproof from ' + w + ': not read'); return false; }
+      for (const o of targets) (o.home || g).addMod(o, { hexFrom: col, until: untilOf(e) });
+      if (!ctx.announcing) ctx.itNow = targets;
+      if (targets.length && !ctx.announcing) g.note(`    ${targets.map(o => o.def.name).join(', ')}: hexproof from ${COLOUR_WORD[col]}`);
+      return targets.length > 0;
+    }
+    // "Gains toxic 1" (702.164): the number is kept; toxic instances add up (Game#toxicTotal).
+    if (kw === 'toxic') { const n = parseInt(e.keyword_param, 10); for (const o of targets) (o.home || g).addMod(o, { kw, toxicN: Number.isFinite(n) ? n : null, until: untilOf(e) }); return targets.length > 0; }
     // ward granted until end of turn keeps its cost (ward.js instances)
     for (const o of targets) g.addMod(o, kw === 'ward' ? { kw, until: untilOf(e), ward: e.keyword_param || ((/\bward\s*((?:\{[^}]+\})+|[—–-][^."(]+)/i.exec(e.text || '') || [])[1]) || null, wardText: e.text || '' } : { kw, until: untilOf(e) });
     return targets.length > 0;
@@ -2466,6 +2543,16 @@ const OPS = {
 
   // Resolving these changes nothing a goldfish can observe.
   restriction(g, e, ctx) {
+    // "It can't be blocked by creatures of that color this turn" (Skrelv): the creature this ability targeted, the colour it
+    // chose (Table#canBlock reads the mod).
+    if (/^it can'?t be blocked by creatures of that colou?r this turn\.?$/i.test(String(e.text || '').trim())) {
+      if (ctx.announcing) return false;
+      const hit = (ctx.itNow || ctx.aimed || []).filter(o => o.zone === 'battlefield');
+      if (!ctx.chosenColor) return skip(g, ctx, 'no colour was chosen: ' + e.text);
+      for (const o of hit) (o.home || g).addMod(o, { noBlockColor: ctx.chosenColor, until: 'eot' });
+      if (hit.length) { g.note(`    ${hit[0].def.name} can't be blocked by ${COLOUR_WORD[ctx.chosenColor]} creatures this turn`); if (g.table) g.table.crossDirty = true; }
+      return hit.length > 0;
+    }
     // "If you do, this creature assigns no combat damage this turn" (Floral Spuzzem, Kukemssa Pirates; 510.1): Game#combatPower is 0.
     if (/^(?:this creature|it|~) assigns no combat damage this turn\.?$/i.test(String(e.text || '').trim())) {
       if (ctx.announcing) return false;
@@ -2793,6 +2880,15 @@ const OPS = {
     // "The Ring tempts you" filed as a choice of Ring-bearer.
     if (/\bthe ring tempts you\b/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) && /ring-bearer|ring tempts you/i.test(e.text || '')) return !ctx.announcing && ringTempts(g);
     // The kernel plays with the deck's own colour and creature type chosen (run.loadDeck), and aims "that player" at its usual target.
+    // "Choose a color. … hexproof from that color … creatures of that color" (Skrelv): chosen as it resolves (the person is
+    // asked: human.js chooseColor); the later clauses read ctx.chosenColor.
+    if (e.choice === 'color' && /\bthat colou?r\b/i.test(ctx.abilityText || '')) {
+      if (ctx.announcing) return false;
+      const c = g.pilot.chooseColor ? g.pilot.chooseColor(g, ctx.src, ctx) : 'W';
+      ctx.chosenColor = /^[WUBRG]$/.test(c) ? c : 'W';
+      g.note(`    ${cardName(ctx)}: chooses ${COLOUR_WORD[ctx.chosenColor]}`);
+      return true;
+    }
     if (R.CHOICES_ASSUMED.has(e.choice) || e.choice === 'player' || e.choice === 'opponent') return true;
     return skip(g, ctx, 'choice not modelled (' + (e.choice || '?') + '): ' + (e.text || ctx.abilityText || '').slice(0, 60));
   },

@@ -865,8 +865,17 @@ function tokenAbilities(text) {
 
 // A Map token (111.10l) is always this, whatever words the data gave it (some leave off the timing, some give none).
 const MAP_TEXT = '{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery.';
+// The predefined artifact tokens (111.10): what a "Food token" / "Clue token" / "Blood token" is when the data names it only.
+const PREDEF_TOKENS = {
+  food: { types: 'Artifact — Food', text: '{2}, {T}, Sacrifice this token: You gain 3 life.' },
+  clue: { types: 'Artifact — Clue', text: '{2}, Sacrifice this token: Draw a card.' },
+  blood: { types: 'Artifact — Blood', text: '{1}, {T}, Discard a card, Sacrifice this token: Draw a card.',
+    abilities: [{ kind: 'activated', cost: { mana: '{1}', tap: true, discard: 1, sacrifice: { or_self: true } }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: '{1}, {T}, Discard a card, Sacrifice this token: Draw a card.' }] },
+};
 function tokenDef(spec) {
   if (spec && /^map$/i.test(String(spec.name || '').trim()) && spec.abilities_text !== MAP_TEXT) spec = Object.assign({}, spec, { types: spec.types || 'Artifact — Map', abilities_text: MAP_TEXT });
+  { const pd = spec && !spec.abilities_text && !spec.pt && PREDEF_TOKENS[String(spec.name || '').trim().toLowerCase()];
+    if (pd && (!spec.types || /^artifact(?:\s*[—-]\s*\w+)?$/i.test(String(spec.types).trim()))) spec = Object.assign({}, spec, { types: pd.types, abilities_text: pd.text, _predefAbilities: pd.abilities || null }); }
   const key = JSON.stringify([spec.name, spec.types, spec.pt, spec.abilities_text, spec.colors]);
   if (tokenCache.has(key)) return tokenCache.get(key);
   const tl = parseTypeLine(spec.types);
@@ -892,6 +901,7 @@ function tokenDef(spec) {
     else if (cg && cg.cost) tokAbs = [{ kind: 'activated', cost: cg.cost, effects: cg.effects, text: kwFree }];
   }
   if (tokAbs && tokAbs.length) def.abilities = tokAbs;
+  if (spec._predefAbilities) def.abilities = spec._predefAbilities.map(a => JSON.parse(JSON.stringify(a)));
   { const tx = /\btoxic (\d+)\b/i.exec(spec.abilities_text || ''); if (tx) def.keywords.set('toxic', tx[1]); }
   // "*/*" or no P/T at all ("Beau, … with 'Beau's power and toughness are each equal to the number of lands you control'").
   { const sm = (/^\*\/\*$/.test(String(spec.pt || '').trim()) || !spec.pt) && /power and toughness are each equal to (the number of [^."]+)/i.exec(spec.abilities_text || ''); if (sm) { def.starPT = sm[1]; def.hasPT = true; if (!def.types.has('creature') && /\bcreature\b/i.test(spec.types || '')) def.types.add('creature'); } }
