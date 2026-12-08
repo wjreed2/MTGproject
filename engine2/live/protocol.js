@@ -99,7 +99,8 @@
  *   damage      { card: CardRef, damage, delta }            damage marked on a creature now (0 at cleanup)
  *   status      { card: CardRef, status: string[] }         absolute: what the rules say of a permanent beyond its counters
  *                                                            ('goaded', 'exerted', "doesn't untap", 'no abilities', 'ring-bearer',
- *                                                            'damage prevented' — a fog this turn); [] when none
+ *                                                            'damage prevented' — a fog this turn, 'bestowed' — an Aura cast
+ *                                                            for its bestow cost, 'prototyped'); [] when none
  *   attach      { card: CardRef, to: CardRef|{ key: 'player:s', player: s }|null }   an Aura / Equipment is now attached to
  *               `to` (a curse: the player it enchants)
  *   transform   { card: CardRef, name, faceUp?, faceDown? }  the card now shows this face / copies this card; faceUp: a

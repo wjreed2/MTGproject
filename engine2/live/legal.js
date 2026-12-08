@@ -115,6 +115,11 @@ function noTargetReason(g, def, obj) {
   return null;
 }
 
+/** Bestow (an Aura spell for the bestow cost) and prototype (the smaller cost and size), beside the ordinary cast. */
+function formModes(o, add) {
+  if (o.def.bestowDef) add(o, 'bestow', { def: o.def.bestowDef });
+  if (o.def.protoDef) add(o, 'prototype', { def: o.def.protoDef });
+}
 /** Every way to start casting a spell the person has: [{ obj, mode, def }]. */
 function castCandidates(g) {
   const out = [], seen = new Set();
@@ -141,16 +146,20 @@ function castCandidates(g) {
     if ((o.def.alternative || []).some(a => a.name === 'foretell')) add(o, 'foretell_exile');
     // Prowl: once a creature sharing a type with it dealt combat damage to a player this turn.
     if (g.prowlCost && quietly(g, () => g.prowlCost(o))) add(o, 'prowl');
+    formModes(o, add);
   }
   for (const o of g.you.command) if (o.isCommander || o === g.commander) {
     add(o, 'command');
     // A modal double-faced commander: either face may be cast from the command zone (the tax is owed either way).
     const back = o.def.backDef;
     if (back && !back.isLand && o.def.layout === 'modal_dfc') add(o, 'command_back');
+    formModes(o, add);
   }
   for (const o of g.you.graveyard) {
     if (g.hasFlashback ? g.hasFlashback(o) : (o.def.alternative || []).some(a => a.name === 'flashback')) add(o, 'flashback');
     if ((o.def.alternative || []).some(a => a.name === 'escape')) add(o, 'escape');
+    // Disturb: the back face, transformed, for the disturb cost.
+    if (o.def.backDef && (o.def.alternative || []).some(a => a.name === 'disturb')) add(o, 'disturb', { def: o.def.backDef });
     if (o.def.castSelfFrom && o.def.castSelfFrom.includes('graveyard') && !o.def.isLand) add(o, 'hand');
     const back = o.def.backDef;
     if (back && back.keywords.has('aftermath')) add(o, 'back', { exileAfter: true });
@@ -172,7 +181,7 @@ function castCandidates(g) {
 const faceName = d => String((d && d.name) || '').split(' // ')[0];
 const ALT_LIVE = ['emerge', 'warp', 'alt'];
 /** Live cast modes the driver pays itself (beside ALT_LIVE): 'subst', a cost paid instead of the mana cost. */
-const MODE_WORD = { emerge: 'emerge', warp: 'warp', alt: 'alternative cost', subst: 'its other cost', facedown: 'face down', foretell: 'foretold', prowl: 'prowl', madness: 'madness', flashback: 'flashback', escape: 'escape', evoke: 'evoke', dash: 'dash', blitz: 'blitz', spectacle: 'spectacle', suspend: 'suspend', overload: 'overload', free: 'without paying its mana cost', exile: 'from exile' };
+const MODE_WORD = { emerge: 'emerge', warp: 'warp', alt: 'alternative cost', subst: 'its other cost', facedown: 'face down', foretell: 'foretold', prowl: 'prowl', madness: 'madness', flashback: 'flashback', escape: 'escape', evoke: 'evoke', dash: 'dash', blitz: 'blitz', spectacle: 'spectacle', suspend: 'suspend', overload: 'overload', bestow: 'bestow: an Aura', prototype: 'prototype', disturb: 'disturb, from your graveyard', free: 'without paying its mana cost', exile: 'from exile' };
 /**
  * g.castable for one way of casting, live modes included: 'command_back' is the back face of a modal double-faced
  * commander cast from the command zone (the sim casts it as 'back'; the commander tax is added here and counted when
@@ -494,7 +503,7 @@ function legalActions(g, opts) {
       : fd ? ` face down (${info.morph || 'morph'})` : c.mode === 'emerge' ? ' (emerge: sacrifice a creature)' : c.mode === 'subst' ? ` (${substOf(c.obj.def).text.toLowerCase()} instead of its mana cost)` : c.mode === 'alt' ? ` (${String((altOf(c.obj.def, 'alt').condition || {}).text || ('pay ' + altOf(c.obj.def, 'alt').cost + ' instead of its mana cost')).replace(/^if /i, '').replace(/\.$/, '')})` : ' (' + (MODE_WORD[c.mode] || c.mode) + ')';
     const base = cloneCost(info.cost); if (xMax && c.def.cost.x) base.generic -= xMax * c.def.cost.x;
     const xZero = !xMax && !special && !fd && c.def && c.def.cost && c.def.cost.x;      // only X = 0 is affordable (a warp for {G})
-    out.push({ id: 'cast:' + keyOf(c.obj) + ':' + c.mode, type: 'cast', card: card(c.obj), mode: c.mode, face: c.mode === 'back' || c.mode === 'command_back' ? 'back' : 'front', label: special ? `Foretell ${name} (exile it face down)` : `Cast ${name}${modeTxt}${xZero ? ' with X = 0' : ''}`, cost: costText(base) + (xMax ? ' + {X}' : ''), speed: inst ? 'instant' : 'sorcery',
+    out.push({ id: 'cast:' + keyOf(c.obj) + ':' + c.mode, type: 'cast', card: card(c.obj), mode: c.mode, face: c.mode === 'back' || c.mode === 'command_back' || c.mode === 'disturb' ? 'back' : 'front', label: special ? `Foretell ${name} (exile it face down)` : `Cast ${name}${modeTxt}${(c.mode === 'bestow' || c.mode === 'prototype') && c.obj.zone === 'command' ? ' from the command zone' : ''}${xZero ? ' with X = 0' : ''}`, cost: costText(base) + (xMax ? ' + {X}' : ''), speed: inst ? 'instant' : 'sorcery',
       x: xMax ? { min: g.xMin != null ? g.xMin : 1, max: xMax } : undefined, kicker: kick ? costText(kick) : undefined, counters: !special && !fd && c.def && countersSpell(c.def) ? true : undefined, faceDown: fd || special ? true : undefined, _: { obj: c.obj, mode: c.mode, info, mark: c.mark, exileAfter: c.exileAfter } });
   }
   // Turning a face-down permanent face up: a special action, any time they have priority.

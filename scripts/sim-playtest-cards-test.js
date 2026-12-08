@@ -848,7 +848,7 @@ console.log('House pool — Vows, Decimate, doubled life, attacking Elves, Fish 
 {
   // Vow of Duty on an opponent's creature: it can't attack the Vow's controller, only someone else.
   const { t, g, put } = pod([['Vow of Duty'], ['Hill Giant'], []]);
-  const me = g[0], hg = put(g[1], 'Hill Giant'), vow = put(me, 'Vow of Duty');
+  const me = g[0], hg = put(g[1], 'Hill Giant'), vow = put(me, 'Vow of Duty', 'battlefield', { attachTo: hg });
   vow.attachedTo = hg; me.dirty(); g[1].dirty();
   const pOf = h => g[1].opps.find(p => p.game === h);
   check('Vow of Duty: the enchanted Hill Giant may not attack the Vow\'s controller, may attack the third player', !g[1].mayAttackAt(hg, pOf(me)) && g[1].mayAttackAt(hg, pOf(g[2])) && !skipsOf(me, 'Vow of Duty').length, skipsOf(me, 'Vow of Duty'));
@@ -858,7 +858,7 @@ console.log('House pool — Vows, Decimate, doubled life, attacking Elves, Fish 
   const { g, put } = pod([['Decimate'], ['Hill Giant', 'Vow of Duty', 'Twinning Staff']]);
   const me = g[0]; for (const n of ['Forest', 'Forest', 'Mountain', 'Mountain']) put(me, n);
   const dc = put(me, 'Decimate', 'hand');
-  put(g[1], 'Hill Giant'); put(g[1], 'Vow of Duty');
+  const hg1 = put(g[1], 'Hill Giant'); put(g[1], 'Vow of Duty', 'battlefield', { attachTo: hg1 });
   const without = !!me.castable(dc, 'hand');
   put(g[1], 'Twinning Staff');
   check('Decimate: not castable with no artifact anywhere; castable once there is one', !without && !!me.castable(dc, 'hand') && !skipsOf(me, 'Decimate').length, { without, skips: skipsOf(me, 'Decimate') });
@@ -1346,7 +1346,7 @@ console.log('Every card tried — owner-deck cards the per-card pass found');
 {
   // Winds of Rath: our enchanted Grizzly Bears lives; the opponent's Hill Giant, wearing nothing, is destroyed.
   const { g, put } = pod([['Winds of Rath', 'Grizzly Bears', 'Pacifism', 'Plains x5'], ['Hill Giant']]);
-  const me = g[0]; for (let i = 0; i < 5; i++) put(me, 'Plains'); const gb = put(me, 'Grizzly Bears'); const pa = put(me, 'Pacifism'); pa.attachedTo = gb; me.dirty();
+  const me = g[0]; for (let i = 0; i < 5; i++) put(me, 'Plains'); const gb = put(me, 'Grizzly Bears'); const pa = put(me, 'Pacifism', 'battlefield', { attachTo: gb });
   const hg = put(g[1], 'Hill Giant'); const w = put(me, 'Winds of Rath', 'hand'), info = me.castable(w, 'hand');
   if (info) { me.cast(w, info); me.flush(); }
   check('Winds of Rath: the enchanted Bears stays, the bare Hill Giant dies', !!info && gb.zone === 'battlefield' && hg.zone === 'graveyard' && !skipsOf(me, 'Winds of Rath').length, { info: !!info, gb: gb.zone, hg: hg.zone, skips: skipsOf(me, 'Winds of Rath') });

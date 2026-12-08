@@ -16,7 +16,7 @@ const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'livin
   'crew', 'persist', 'undying', 'delve', 'affinity', 'convoke', 'ascend', 'storm',
   'evolve', 'eternalize', 'embalm', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
   'aftermath', 'improvise', 'retrace', 'jump-start', 'rebound', 'myriad', 'devour', 'boast', 'hideaway', 'changeling', 'soulbond', 'desertwalk', 'start your engines!', 'max speed', 'cascade', 'mutate',
-  'morph', 'megamorph', 'disguise', 'manifest', 'cloak', 'manifest dread']);
+  'morph', 'megamorph', 'disguise', 'manifest', 'cloak', 'manifest dread', 'bestow', 'disturb', 'prototype']);
 const KEYWORDS_MOOT = new Set(['trample', 'menace', 'reach', 'first strike', 'deathtouch', 'hexproof', 'shroud', 'ward',
   'protection', 'fear', 'intimidate', 'skulk', 'shadow', 'horsemanship', 'flanking', 'unblockable', 'goad',
   'islandwalk', 'mountainwalk', 'swampwalk', 'forestwalk', 'plainswalk', 'landwalk', 'regenerate', 'enchant',
@@ -79,6 +79,8 @@ function buildDef(entry) {
     roles: new Set((ir && ir.roles) || []), axes: new Set(((ir && ir.provides) || []).map(p => p.axis)),
     wincon: ir && ir.wincon, text: row.oracle_text || ((face && face.abilities) || []).map(x => x.text || '').join('\n'),
   };
+  // A face's own printed text, from the catalog's faces_json (a double-faced card's row has no oracle_text of its own).
+  if (!row.oracle_text && face) { const cf = catalogFace(row, face, entry); if (cf && cf.oracle_text) def.faceText = cf.oracle_text; }
   let tl;
   if (face) {
     tl = { types: new Set((face.types.card || []).map(lc)), supertypes: new Set((face.types.super || []).map(lc)), subtypes: face.types.sub || [] };
@@ -100,6 +102,16 @@ function buildDef(entry) {
     def.hasPT = !!pt;
     def.colors = face.colors || [];
     def.keywords = new Map((face.keywords || []).map(k => [lc(k.name), k.param == null ? null : String(k.param)]));
+    // A keyword the extraction took from a choice the card offers ("gains your choice of flying, vigilance, or lifelink":
+    // Steel Seraph) is not the card's own: dropped when every mention of it in the printed text is inside such a choice.
+    if (row.oracle_text) {
+      const own = String(row.oracle_text).replace(/\([^)]*\)/g, ' ');
+      for (const k of [...def.keywords.keys()]) {
+        if (def.keywords.get(k) != null) continue;
+        const re = new RegExp('\\b' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'gi'), hits = [...own.matchAll(re)];
+        if (hits.length && hits.every(h => /\bchoice of\b[^.\n]*$/i.test(own.slice(0, h.index)))) def.keywords.delete(k);
+      }
+    }
     def.abilities = face.abilities || [];
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
@@ -129,6 +141,9 @@ function buildDef(entry) {
   if (face && def.otherFaces.length && (def.layout === 'transform' || def.layout === 'modal_dfc' || TWO_HALVES) && !entry.isBack) {
     const back = buildDef({ name: TWO_HALVES ? (def.otherFaces[0].face_name || String(entry.name).split(' // ')[1] || entry.name + ' (other half)') : (def.otherFaces[0].face_name || String(entry.name).split(' // ')[1] || entry.name + ' (back face)'), qty: 1, row: { faces_json: row.faces_json }, faceIndex: 1, isBack: true, ir: { layout: 'normal', faces: [def.otherFaces[0]], roles: [], provides: [] } });
     back.isBack = true; back.frontName = entry.name; back.layout = def.layout;
+    // A transforming card's back face has no mana cost; its mana value is the front face's (712.8e), on the stack
+    // (cast transformed: disturb) and on the battlefield alike.
+    if (def.layout === 'transform') back.mv = def.mv;
     def.backDef = back;
     // A Room: two doors on one permanent. With both unlocked it has the abilities of both halves.
     if (def.layout === 'split' && def.otherFaces[0].types && (def.otherFaces[0].types.sub || []).includes('Room') && (face.types.sub || []).includes('Room')) {
@@ -143,8 +158,42 @@ function buildDef(entry) {
     def.entersPrepared = /enters prepared/i.test(def.text || '');
     def.replacements = def.replacements.filter(r => !/enters prepared/i.test(r.a.text || ''));
   }
+  formDefs(def, entry);
   return def;
 }
+
+/**
+ * The other forms a card can be cast in, each a def of its own whose `formBase` is the card (Game#move turns a permanent
+ * or spell back into its card as it leaves the battlefield or the stack):
+ * - bestowDef (702.103): cast for its bestow cost it is an Aura spell with enchant creature, and an Aura enchantment (no
+ *   creature types) while attached. Its mana cost and mana value are the card's.
+ * - protoDef (702.160, 718.3): the prototype mana cost (so mana value), its colours, power and toughness; everything
+ *   else is the card's. Copiable (718.3c): a copy of a prototyped permanent is prototyped too.
+ */
+function formDefs(def, entry) {
+  def.bestowDef = null; def.protoDef = null;
+  if (entry.isBack || !def.cost) return;
+  if (def.isCreature && def.keywords.has('bestow')) {
+    // the keyword line filed as a static of its own ("Bestow {4}{B}": an attach "if you cast this card for its bestow
+    // cost"): the engine casts the card in that form itself
+    def.statics = def.statics.filter(r => !/^bestow\b/i.test(String(r.a.text || '').trim()));
+    def.bestowDef = Object.assign(Object.create(def), {
+      types: new Set([...def.types].filter(t => t !== 'creature')), subtypes: ['Aura'], subLc: ['aura'], changeling: false,
+      isCreature: false, isAura: true, keywords: new Map([...def.keywords, ['enchant', 'creature']]), bestowed: true, formBase: def, bestowDef: null,
+    });
+  }
+  if (def.keywords.has('prototype')) {
+    const own = String(def.text || '').replace(/\([^)]*\)/g, ' ');
+    const m = /^((?:\{[^}]+\})+)\s*[—–-]\s*(\d+)\/(\d+)$/.exec(String(def.keywords.get('prototype') || '').trim()) || /\bprototype ((?:\{[^}]+\})+)\s*[—–-]\s*(\d+)\/(\d+)/i.exec(own);
+    if (m) {
+      const cost = parseCost(m[1].toUpperCase());
+      const colors = ['W', 'U', 'B', 'R', 'G'].filter(c => cost.pips.some(p => String(p).toUpperCase().includes(c)));
+      def.protoDef = Object.assign(Object.create(def), { cost, mv: cost.mv, colors, basePower: +m[2], baseToughness: +m[3], hasPT: true, prototyped: true, formBase: def, protoDef: null, bestowDef: null });
+    }
+  }
+}
+/** The def a copy of this permanent copies: a bestowed Aura's status is not copiable (its card is), a prototype is (718.3c). */
+const copyFace = d => (d && d.bestowed ? d.formBase : d);
 
 // Changeling: every creature type. Any subtype word that is not a land, artifact, enchantment or spell type counts.
 const NON_CREATURE_SUBS = new Set(['plains', 'island', 'swamp', 'mountain', 'forest', 'desert', 'gate', 'cave', 'sphere', 'lair', 'locus', 'mine', 'tower', 'power-plant', 'urza\'s', 'town',
@@ -164,6 +213,9 @@ function finishDef(def) {
   def.isPermanent = PERMANENT_TYPES.some(t => def.types.has(t));
   def.isLegendary = def.supertypes.has('legendary');
   def.isAura = def.subtypes.includes('Aura');
+  // An Aura that enchants a permanent (not a player, not a card in a graveyard): put into its owner's graveyard when it is
+  // attached to nothing (704.5m; Game#sba).
+  { const en = String((def.keywords && def.keywords.get('enchant')) || ''); def.auraNeedsHost = def.isAura && !!en && !/player|opponent|graveyard/i.test(en); }
   def.isEquipment = def.subtypes.includes('Equipment');
   def.subLc = def.subtypes.map(lc);
   if (def.keywords.has('changeling') || /\b(this (creature|card|token) )?is every creature type\b|^changeling\b/i.test(def.text || '')) { def.subLc = everyType(def.subLc); def.changeling = true; }
@@ -463,4 +515,4 @@ function tokenDef(spec) {
   return def;
 }
 
-module.exports = { buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT };
+module.exports = { copyFace, buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT };

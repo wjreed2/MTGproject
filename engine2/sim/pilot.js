@@ -712,6 +712,8 @@ function makePilot(options) {
   const landAuraHosts = (g, d) => g.bf.filter(o => g.isLandObj(o) && (d.enchantLand === 'land' || (d.enchantLand === 'basic land' ? o.def.supertypes.has('basic') : o.def.subLc.includes(d.enchantLand))) && !g.hasKw(o, 'shroud'));
   /** The creature cards in every graveyard an "enchant creature card in a graveyard" Aura may target. */
   const graveCreatureCards = (g, aura) => [g.you.graveyard].concat(g.table ? g.livingOpps().map(p => p.game.you.graveyard) : []).flat().filter(o => o !== aura && o.def.isCreature);
+  /** The creature a bestowed Aura goes on: the commander, else the one with the most power (evasion first). */
+  const bestowPick = (g, aura) => (g.bestowHosts(aura).sort((a, b) => (b.isCommander ? 50 : 0) + (g.hasKw(b, 'flying') || g.hasKw(b, 'trample') ? 2 : 0) + g.chars(b).power - (a.isCommander ? 50 : 0) - (g.hasKw(a, 'flying') || g.hasKw(a, 'trample') ? 2 : 0) - g.chars(a).power)[0] || null);
   const wantsHost = d => { const en = d.keywords.get('enchant') || ''; return /creature/i.test(en) && !/card in a graveyard/i.test(en) && !d.roles.has('spot_removal') && !d.roles.has('stax'); };
 
   // How much we want to keep / fetch a card (hand management, tutors, scry).
@@ -860,6 +862,28 @@ function makePilot(options) {
       out.push({ obj: o, info, pr });
     }
     if (g.commander && g.commander.zone === 'command') add(g.commander, 'command');
+    // Bestow: for the bestow cost whenever it can be paid and one of our creatures would take the bonus — it is never
+    // worse than the creature, which stays behind if the host leaves — unless the Aura harms what it enchants
+    // (Trickster's Elk). Otherwise it is cast as a creature (the ordinary option above).
+    // Prototype: the full-size card when it can be cast; prototyped only when it can't.
+    for (const o of g.you.hand.concat(g.commander && g.commander.zone === 'command' ? [g.commander] : [])) {
+      const bd = o.def.bestowDef;
+      if (bd && !shutsDown(bd) && !/enchanted creature gets -/i.test(bd.text || '')) {
+        const pr = priority(g, o), info = pr > 0 && g.castable(o, 'bestow');
+        if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) { const i = out.findIndex(x => x.obj === o); if (i >= 0) out.splice(i, 1); out.push({ obj: o, info, pr: pr + 2 }); }
+      }
+      if (o.def.protoDef && !out.some(x => x.obj === o)) {
+        const pr = priority(g, o), info = pr > 0 && g.castable(o, 'prototype');
+        if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr });
+      }
+    }
+    // Disturb: the back face from the graveyard, when that face is worth casting (as flashback is).
+    for (const o of g.you.graveyard) {
+      const back = o.def.backDef;
+      if (!back || !o.def.alternative.some(a => a.name === 'disturb')) continue;
+      const pr = priority(g, { def: back, isCommander: false }), info = pr > 0 && g.castable(o, 'disturb');
+      if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr });
+    }
     for (const o of g.you.graveyard) if (g.hasFlashback(o)) add(o, 'flashback');
     for (const o of g.you.graveyard) if (o.def.alternative.some(a => a.name === 'escape')) add(o, 'escape');
     // Retrace (and Six: nonland permanent cards during your turn) and jump-start: from the graveyard, paying a discard as well.
@@ -1821,6 +1845,8 @@ function makePilot(options) {
       return { picks: picks.sort((a, b) => a - b), cost };
     },
     chooseAuraHost(g, aura) {
+      // A bestowed Aura: on our own creature that gains most from it, the commander first.
+      if (aura.def.bestowed) return bestowPick(g, aura);
       // "Enchant creature card in a graveyard" (Animate Dead, Dance of the Dead): the card it will bring back, from any graveyard.
       if (/enchant creature card in a graveyard/i.test(aura.def.text || '')) {
         const cands = graveCreatureCards(g, aura);

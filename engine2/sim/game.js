@@ -11,7 +11,7 @@
 // human pilot plugs into.
 
 const { parseCost, cloneCost, parseProduced, planPayment, spentNeeds, costsFor } = require('./mana');
-const { tokenDef, KEYWORDS_MODELLED, KEYWORDS_MOOT } = require('./cards');
+const { tokenDef, copyFace, KEYWORDS_MODELLED, KEYWORDS_MOOT } = require('./cards');
 const F = require('./filter');
 const effects = require('./effects');
 const AURA_KEY = { op: 'aura_target' };          // an Aura spell's target in its ctx.picked / ctx.tpPick
@@ -23,7 +23,9 @@ const EMPTY_KW = new Set();
 const KEYWORD_COUNTERS = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'trample', 'vigilance']);
 const MAX_MANA_PER_SOURCE = 60, MAX_COUNTERS = 1e9;
 const PERMANENT_TYPE_SET = new Set(['artifact', 'creature', 'enchantment', 'planeswalker', 'battle']);
-const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'overload', 'mutate', 'foretell']);
+const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'overload', 'mutate', 'foretell', 'bestow']);
+// Ways to cast a card that a commander may use from the command zone (the commander tax is owed on each).
+const COMMAND_MODES = new Set(['command', 'mutate', 'bestow', 'prototype']);
 // Overload: every "target" becomes "each".
 const overloaded = effs => (effs || []).map(e => e.target && e.target.object && e.target.n_targets ? Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: null, up_to: false, object: Object.assign({}, e.target.object, { all: true }) }) }) : e);
 const MAX_PERMANENTS = 300, MAX_TRIGGERING_COPIES = 64, MAX_TRIGGERS_PER_FLUSH = 20000;
@@ -36,6 +38,17 @@ const WORDN = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, sev
 /** An equip ability that costs {1} less for each colour of its target (Dragonfire Blade). */
 const EQUIP_COLOR_CUT = /costs? \{1\} less to activate for each colou?r of the creature it targets/i;
 const GY_EXILE = /if a card( or token)? would be put into (your|a|an opponent'?s) graveyard from anywhere, exile it instead/i;
+/**
+ * "If <this permanent> would be put into a graveyard from anywhere, exile it instead" (the disturb back faces, Luminous
+ * Phantom): a replacement of the object's own, read from the face it has where it is (a spell on the stack, a permanent).
+ */
+const selfGyExile = d => {
+  if (d._selfGyx !== undefined) return d._selfGyx;
+  const nm = String(d.name || '').split(',')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp('^if (?:this (?:creature|permanent|aura|enchantment|artifact|card)|' + nm + '|' + String(d.name || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ') would be put into a graveyard from anywhere, exile it instead\\.?$', 'i');
+  return (d._selfGyx = (d.replacements || []).some(r => re.test(String(r.a.text || '').trim())));
+};
+const selfGyExileRec = (d, rec) => selfGyExile(d) && /would be put into a graveyard from anywhere, exile it instead\.?$/i.test(String(rec.a.text || '').trim()) && !GY_EXILE.test(rec.a.text || '');
 
 class Game {
   constructor(deck, opts) {
@@ -150,6 +163,8 @@ class Game {
         // "…, he's a 3/4 Ninja creature and has hexproof": one condition, filed on the first effect only (Kaito).
         if (!e.condition && sibCond && e.duration === 'while_condition' && /^during your turn\b/i.test(sibCond.text || '')) e = Object.assign({}, e, { condition: sibCond });
         let filter = a.applies_to || (e.target && e.target.object) || null;
+        // "This creature and enchanted creature each get +X/+X" with the pair on the effect's target, not applies_to (Nighthowler).
+        if (filter && filter.or_self && !filter.text && e.target && e.target.object && /^this creature and enchanted creature$/i.test(String(e.target.object.text || '').trim())) filter = Object.assign({}, filter, { text: e.target.object.text });
         if (!filter && src.zone === 'graveyard' && /\bcreatures you control (have|get)\b/i.test(a.text || '')) filter = { types: ['creature'], controller: 'you' };   // Anger
         // "Enchanted creature gets +2/+2 for each other enchantment on the battlefield": a pump with a count.
         if (e.op === 'repeat_for_each') {
@@ -319,10 +334,16 @@ class Game {
       if (new RegExp('(?:^|\\n)\\s*•\\s*' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' —', 'i').test(d.text || '')) continue;   // a mode's name ("• Pray for Protection — …"): the mode is in the data
       this.skip(name, 'keyword: ' + k);
     }
+    // Trickster's Elk bestowed: "enchanted creature loses all abilities and is a green Elk creature with base power and
+    // toughness 3/3" — the colour and creature type it sets are not modelled.
+    if (d.keywords.has('bestow') && /enchanted creature loses all abilities and is an? [a-z]+ [a-z]+ creature/i.test(d.text || '')) this.skip(name, 'bestow Aura that sets the colour and creature type of what it enchants: not modelled');
+    // Springheart Nantuko: a payment offered only while attached, a copy of "that creature", else an Insect — not read.
+    if (d.keywords.has('bestow') && /you may pay [^.]* if this permanent is attached to a creature you control/i.test(d.text || '')) this.skip(name, 'trigger not read: "you may pay … if this permanent is attached to a creature you control. If you do, create a token that\'s a copy of that creature"');
+    if (d.keywords.has('disturb') && disturbUnread(d.backDef)) this.skip(name, disturbUnread(d.backDef));
     if (d.otherFaces.length && !d.backDef && !d.prepDef) this.skip(name, 'other face not played (' + d.layout + ')');
     if (d.ptFallback || (d.backDef && d.backDef.ptFallback)) this.skip(name, 'power/toughness from the hand-kept fallback (engine2/sim/face-pt.json): the catalog row has no face stats — run scripts/backfill-face-stats.js');
     if (d.isVehicle && !d.crew) this.skip(name, 'vehicle with no readable crew cost (never crewed)');
-    for (const rec of d.replacements) if (!this._simpleReplacement(rec) && !((k => k && (!k.keyword || d.keywords.has(k.keyword)))(R.classifyReplacement(rec))) && !faceUpReplacement(rec) && !(d.isLand && /enters? (the battlefield )?tapped/i.test(rec.a.text || ''))) this.skip(d.name, 'replacement effect: ' + (rec.a.text || '').slice(0, 80));
+    for (const rec of d.replacements) if (!this._simpleReplacement(rec) && !selfGyExileRec(d, rec) && !((k => k && (!k.keyword || d.keywords.has(k.keyword)))(R.classifyReplacement(rec))) && !faceUpReplacement(rec) && !(d.isLand && /enters? (the battlefield )?tapped/i.test(rec.a.text || ''))) this.skip(d.name, 'replacement effect: ' + (rec.a.text || '').slice(0, 80));
     for (const r of d.restrictions) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim()) && !ALL_TARGETS.test(r.text || '')) this.skip(d.name, 'cast restriction: ' + r.text);   // "Activate only …": the ability's (Game#activatable)
     if (!d.isPermanent) return;
     for (const rec of d.statics) {
@@ -526,7 +547,7 @@ class Game {
     if (obj.stolen && to !== 'battlefield' && to !== 'stack' && !(from === to)) {
       const { from: h, card } = obj.stolen;
       this._remove(obj); obj.zone = 'gone'; obj.stolen = null; obj.ownerCard = { h, card };   // what a "dies" trigger's "it" now is
-      if (from === 'battlefield') { for (const o of this.bf) if (o.attachedTo === obj) o.attachedTo = null;
+      if (from === 'battlefield') { for (const o of this.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; }
       if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); }
       if (card.zone === 'exile' && to === 'exile') { this.dirty(); return false; }
       if (!h.eliminated && !card.isToken) { card.zone = 'limbo'; h.move(card, to, opts); }
@@ -551,6 +572,8 @@ class Game {
     // "If a card or token would be put into your graveyard from anywhere, exile it instead" (Necrodominance), "…into a
     // graveyard…" (Rest in Peace), "If a card would be put into an opponent's graveyard…" (Leyline of the Void).
     if (to === 'graveyard' && this.gyExiled(obj)) { to = 'exile'; comeback = null; }
+    // Its own "if this would be put into a graveyard from anywhere, exile it instead" (a disturb back face), as it is now.
+    if (to === 'graveyard' && selfGyExile(obj.def)) { to = 'exile'; comeback = null; this.note(`    ${obj.def.name} is exiled instead`); }
     if (wasCreature && to === 'graveyard' && this.table && this.opps.some(p => p.game && !p.game.eliminated && p.game.bf.some(o => (o.def._vren == null ? (o.def._vren = /if a creature an opponent controls would die, exile it instead/i.test(o.def.text || '')) : o.def._vren) && !o.neutered))) { to = 'exile'; comeback = null; }
     if (wasCreature && to === 'graveyard' && obj.exileIfDies && obj.exileIfDies === (this.table ? this.table.turnId() : this.turnKey)) { to = 'exile'; comeback = null; }   // Suplex, Lava Coil
     if (from === 'battlefield') obj.exileIfDies = null;
@@ -561,11 +584,15 @@ class Game {
     if (from === 'battlefield') { obj.lastAnimSub0 = obj.animated && obj.animated.sub; obj.earthbent = false; obj.animated = null; obj.setT = null; obj.wasNonCreature = !!obj.notCreature; obj.notCreature = false; }
     if (from === 'exile' && to !== 'exile') obj.airbent = false;
     this._remove(obj);
+    // A spell leaving the stack other than by resolving into a permanent is its card again: front face up, not
+    // bestowed or prototyped (a disturb spell countered, a bestow Aura whose target is gone resolves as a creature: see _resolveSpell).
+    if (from === 'stack' && to !== 'battlefield') { if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; } if (obj.def.formBase) obj.def = obj.def.formBase; }
     if (to === 'graveyard') obj.fromLibKey = from === 'library' ? this.turnKey : null;   // "put there from your library this turn" (Kagha)
     if (from === 'battlefield') {
       if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
       for (const o of this.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; o.lastHostKey = this.turnKey; o.lastHostEntry = obj.bfEntries || 0; }
       if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; } obj.cloneUntil = null;       // a double-faced card is its front face everywhere else
+      if (obj.def.formBase) obj.def = obj.def.formBase;                                               // bestowed / prototyped: the card's own characteristics elsewhere (718.4)
       obj.level = 0; obj.wasCast = false; obj.castFromHand = false; obj.crewedKey = null; obj.unlocked = false;
       if (wasCreature && to === 'graveyard') { this.diedThisTurn++; this.turnLog('died').push({ def: obj.def, obj, token: !!obj.isToken, sub: obj.lastAnimSub0 || null }); }
       if (to === 'hand') this.toHandKey = this.turnKey;
@@ -599,6 +626,7 @@ class Game {
     if (from === 'graveyard' && to !== 'graveyard' && !this._gyLeft && this._refresh().trig.length) { const q = this.queue.length; this._emit('leaves_gy', { obj }); if (this.queue.length > q) this._gyLeft = true; }
     if (from === 'battlefield') { const real = obj.def; if (fdLeft) obj.def = fdLeft; if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); if (fdLeft) obj.def = real; }
     // A permanent that returns is a new object: what was attached to it before no longer sees it (Kaya's Ghostform returned it once).
+    if (to === 'battlefield' && opts.attachTo) obj.attachedTo = opts.attachTo;                  // an Aura or Equipment put onto the battlefield attached
     if (to === 'battlefield') { obj.bfEntries = (obj.bfEntries || 0) + 1; this._entered(obj, Object.assign({}, opts, { from })); }
     if (quake && obj.zone === to) { this.note(`    ${obj.def.name} returns tapped (earthbent)`); this.move(obj, 'battlefield'); if (obj.zone === 'battlefield') { obj.tapped = true; this.dirty(); } }
     if (comeback && obj.zone === 'graveyard') {
@@ -626,7 +654,7 @@ class Game {
       const cands = pool.filter(fit);
       const [orig] = this.pilot.chooseCreatures(this, cands, 1, 'copy', { src: obj });
       if (!orig) break;
-      const base = orig.frontDef && !orig.def.isBack ? orig.frontDef : orig.def;
+      const base = copyFace(orig.frontDef && !orig.def.isBack ? orig.frontDef : orig.def);
       obj.frontDef = obj.def;
       if (k.vehicleCrew) {
         // A Vehicle artifact with the copied creature's P/T and abilities, crewed like any other.
@@ -995,7 +1023,12 @@ class Game {
           } else seen.set(d.name, o);
         }
         if (o.enchantsPlayer && o.enchantsPlayer !== this && o.enchantsPlayer.eliminated) { this.move(o, 'graveyard'); changed = true; continue; }
-        if (d.isAura && !o.attachedTo && d.auraNeedsHost && !(o.pacifies && o.pacifies.zone === 'battlefield')) { this.move(o, 'graveyard'); changed = true; continue; }
+        // Bestow (702.103f): attached to nothing, or to something that is no longer a creature, it is unattached and
+        // stops being bestowed — an enchantment creature again, still on the battlefield (not put into a graveyard).
+        if (d.bestowed) { const h = o.attachedTo, hh = h && (h.home || this); if (!h || h.zone !== 'battlefield' || !hh.isCreature(h)) { o.attachedTo = null; o.def = d.formBase; this.note(`    ${d.name} is no longer attached: it is a creature again (bestow)`); this.dirty(); changed = true; continue; } }
+        // 704.5m: an Aura whose host has left goes to the graveyard. (An Aura put onto the battlefield without being cast
+        // is not attached to anything here — 303.4f is not modelled — and stays, inert, as before.)
+        if (d.isAura && (o.attachedTo ? o.attachedTo.zone !== 'battlefield' : !!o.lastHost) && d.auraNeedsHost && !(o.pacifies && o.pacifies.zone === 'battlefield') && !(o.goads && o.goads.zone === 'battlefield') && !o.enchantsPlayer && !o.enchantsCard) { this.move(o, 'graveyard'); changed = true; continue; }
         if (o.pacifies && o.pacifies.zone !== 'battlefield') { this.move(o, 'graveyard'); changed = true; continue; }
         // 704.5q: +1/+1 and -1/-1 counters on the same permanent: N of each are removed, N the smaller number.
         { const c = o.counters; if (c && c['+1/+1'] > 0 && c['-1/-1'] > 0) { const k = Math.min(c['+1/+1'], c['-1/-1']); c['+1/+1'] -= k; c['-1/-1'] -= k; this.dirty(); changed = true; } }
@@ -1018,7 +1051,7 @@ class Game {
     // From the decks' cards, once a game (tokens and granted triggers aside: none use these events).
     for (const h of this.table ? this.table.games : [this]) {
       if (h.eliminated) continue;
-      if (!h._evs) { const y = h.you; h._evs = new Set(); for (const x of [].concat(y.library, y.hand, y.battlefield, y.command, y.graveyard, y.exile)) for (const r of x.def.triggers) if (r.a.trigger) h._evs.add(r.a.trigger.event); }
+      if (!h._evs) { const y = h.you; h._evs = new Set(); for (const x of [].concat(y.library, y.hand, y.battlefield, y.command, y.graveyard, y.exile, this.table ? this.table.stack.filter(it => it.obj && it.obj.def && (it.obj.home || it.g) === h).map(it => it.obj) : [], this.casting && this.casting.obj && this === h ? [this.casting.obj] : [])) for (const d of [x.frontDef || x.def, (x.frontDef || x.def).backDef]) if (d) for (const r of d.triggers) if (r.a.trigger) h._evs.add(r.a.trigger.event); }   // a back face too (disturb: Brinebound Gift)
       if (h._evs.has(ev)) return true;
     }
     return false;
@@ -1099,6 +1132,13 @@ class Game {
           if (sub && sub.text) sub = Object.assign({}, sub, { text: null });
           if (sub && !sub.types && !sub.sub && !sub.or_self) sub = null;
         }
+        let auraAimed = false;
+        // Brinebound Gift: "whenever … enchanted creature becomes the target of an Aura spell": its host, aimed at by an Aura spell.
+        if (event === 'becomes_target' && sub && /^(enchanted creature|this creature) becomes the target of an aura spell$/i.test(String(sub.text || '').trim())) {
+          const who = /^enchanted/i.test(sub.text.trim()) ? src.attachedTo : src;
+          if (!who || evt.obj !== who || !(evt.spell && evt.spell.def && evt.spell.def.isAura)) continue;
+          sub = null; auraAimed = true;
+        }
         if (event === 'cast_spell' && sub) {
           // "Whenever you cast a spell from your graveyard / from your library": only casts from there.
           if ((sub.zone === 'graveyard' || sub.zone === 'library' || sub.zone === 'exile') && evt.from !== sub.zone) continue;
@@ -1126,7 +1166,7 @@ class Game {
         if (alias === 'mutates' && evt.obj !== src) continue;                // "whenever this creature mutates": only itself
         // "When this creature is turned face up": only itself; "whenever a permanent you control is turned face up": any that fits.
         if (alias === 'turned_face_up' && sub && (sub.or_self ? evt.obj !== src : !F.matches(this, Object.assign({}, sub, { text: null }), evt.obj, src))) continue;
-        if (evt.obj && !alias && !gyEvt) {
+        if (evt.obj && !alias && !gyEvt && !auraAimed) {
           if (selfOnly || (!sub && OBJECT_EVENTS.has(event))) { if (evt.obj !== src) continue; }
           else if (sub && !F.matches(this, sub, evt.obj, src, evt.obj)) continue;
         }
@@ -1929,7 +1969,7 @@ class Game {
     if (mode === 'exile' && obj.airbent) base = parseCost('{2}');                  // airbent: its owner may cast it for {2}
     if (obj.anyMana && base && base.pips && base.pips.length) { base = cloneCost(base); base.generic += base.pips.length; base.pips = []; }   // "mana of any type can be spent to cast it"
     const cost = cloneCost(base);
-    if (mode === 'command' || (mode === 'mutate' && obj.zone === 'command')) cost.generic += 2 * this.you.commanderCasts;
+    if (COMMAND_MODES.has(mode) && obj.zone === 'command') cost.generic += 2 * this.you.commanderCasts;
     let cut = 0;
     const pipCut = [];
     const ctx = { src: null };
@@ -1994,6 +2034,16 @@ class Game {
     });
   }
   castable(obj, mode) {
+    // Prototype (718.3): cast with its prototype mana cost, colour, power and toughness. Disturb (702.146): from the
+    // graveyard, transformed, for its disturb cost. Costed as that face (taxes, reductions, payment: the engine's own).
+    if ((mode === 'prototype' || mode === 'disturb') && !obj._formCast) {
+      const face = mode === 'prototype' ? protoFace(obj) : disturbFace(obj);
+      if (!face) return null;
+      const keep = obj.def; obj.def = face; obj._formCast = true;
+      let r;
+      try { r = this.castable(obj, mode); } finally { obj.def = keep; obj._formCast = false; }
+      return r ? Object.assign(r, { mode }) : null;
+    }
     if (mode === 'back') {                                       // the other face of a modal double-faced card
       if (!obj.def.backDef || obj.frontDef) return null;
       const front = obj.def;
@@ -2021,6 +2071,14 @@ class Game {
     const d = obj.def;
     if (d.isLand) return null;
     if (ALT_MODES.has(mode) && !d.alternative.some(a => a.name === mode)) return null;
+    if (mode === 'bestow') {
+      // Bestow: an Aura spell with enchant creature, so a creature of theirs to target (601.2c). Only a bestow cost that
+      // is mana alone is read ("Bestow—{R}, Collect evidence 6" is not: never cast for it).
+      if (!d.bestowDef || d.bestowed || obj.frontDef) return null;
+      const alt = d.alternative.find(a => a.name === 'bestow');
+      if (!/^bestow\s*[—–-]?\s*(?:\{[^}]+\})+\.?$/i.test(String(alt.text || '').replace(/\s*\(.*$/, '').trim() || 'bestow ' + alt.cost) || !/^(?:\{[^}]+\})+$/.test(String(alt.cost || '').trim())) { this.skip(d.name, 'bestow cost not read (never cast for it): ' + String(alt.text || alt.cost || '').replace(/\s*\(.*$/, '')); return null; }
+      if (!bestowHosts(this, obj).length) return null;
+    }
     if (mode === 'flashback' && !this.hasFlashback(obj)) return null;                               // its own flashback, or one granted this turn
     if (mode === 'foretell' && !(obj.zone === 'exile' && obj.foretold && obj.foretold !== this.turnKey)) return null;   // cast on a later turn
     if (mode === 'prowl' && !this.prowlCost(obj)) return null;
@@ -2223,6 +2281,10 @@ class Game {
       return;
     }
     if (info.mode === 'back' && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
+    // Bestow: an Aura spell. Prototype: the prototyped card. Disturb: cast transformed, its back face up.
+    else if (info.mode === 'bestow' && obj.def.bestowDef) obj.def = obj.def.bestowDef;
+    else if (info.mode === 'prototype' && obj.def.protoDef) obj.def = obj.def.protoDef;
+    else if (info.mode === 'disturb' && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
     const d = obj.def;
     // "pay 5 life or pay {2}": which one, before the mana is paid (castable planned both ways)
     let addlPick = null;
@@ -2288,10 +2350,10 @@ class Game {
     obj.striveTargets = striveCost(d) ? 1 + (info.strive || 0) : null;
     if (info.mode === 'retrace') { const land = this.pilot.chooseDiscard(this, 1, obj, { only: o => o.def.isLand }); for (const o of land) this.discard(o); }
     if (info.mode === 'jumpstart') { for (const o of this.pilot.chooseDiscard(this, 1, obj)) this.discard(o); info.exileAfter = true; }
-    if (info.mode === 'command' || (info.mode === 'mutate' && castFrom === 'command')) { this.you.commanderCasts++; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
+    if (info.mode === 'command' || (COMMAND_MODES.has(info.mode) && castFrom === 'command')) { this.you.commanderCasts++; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
     obj.kicked = info.kicks || 0; obj.squadPaid = info.squad || 0; obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0;
     if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`); else
-    this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.mode === 'free' ? ' without paying its mana cost' : info.mode === 'overload' ? ' with overload' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
+    this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.mode === 'free' ? ' without paying its mana cost' : info.mode === 'overload' ? ' with overload' : info.mode === 'bestow' ? ' for its bestow cost (an Aura spell)' : info.mode === 'prototype' ? ' prototyped (' + d.basePower + '/' + d.baseToughness + ')' : info.mode === 'disturb' ? ' with disturb, from the graveyard (transformed)' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++;
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
     if (d.types.has('instant') || d.types.has('sorcery')) this.you.instSorcSpellsThisTurn = (this.you.instSorcSpellsThisTurn || 0) + 1;
@@ -2312,7 +2374,7 @@ class Game {
       pre = { src: obj, x: info.x, spell: true, want: (opts && opts.target) || null, aim: (opts && opts.aim) || null };
       if (!d.isPermanent && info.mode !== 'overload') { this.wantTarget = pre.want; for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); this.wantTarget = null; }
       // An Aura spell targets what it will enchant (rule 303.4a): a permanent, a player, or (Animate Dead) a card in a graveyard.
-      else if (d.isAura && !info.bestow && info.mode !== 'bestow') this._auraTarget(obj, pre);
+      else if (d.isAura) this._auraTarget(obj, pre);
       this.casting = { obj, ctx: pre };
     }
     if (info.mode === 'exile') obj.playableUntil = 0;                         // the permission is used up: it cannot be cast from exile again
@@ -2352,6 +2414,8 @@ class Game {
     this._resolveSpell(obj, info, { src: obj, x: info.x, spell: true });
     this.flush();
   }
+  /** The creatures a bestow Aura spell of this player's may target (castable 'bestow'; pilot / human chooseAuraHost). */
+  bestowHosts(obj) { return bestowHosts(this, obj); }
   /** An Aura spell's target, chosen as it is cast (kept on the spell's ctx: `auraPick`, and in picked/tpPick for the stack). */
   _auraTarget(obj, pre) {
     const d = obj.def;
@@ -2382,13 +2446,17 @@ class Game {
     const d = obj.def;
     // An Aura spell whose target is gone does not resolve (rule 608.3b): it goes to its owner's graveyard.
     if (d.isAura && ctx && ctx.auraPick && !this._auraLegal(obj, ctx.auraPick)) {
+      // Bestow (702.103e): not countered — it stops being bestowed and resolves as an enchantment creature spell.
+      if (d.bestowed) { obj.def = d.formBase; this.note(`    ${d.name}: its target is gone, so it resolves as a creature (bestow)`); return this._resolveSpell(obj, info, Object.assign({}, ctx, { auraPick: null })); }
       this.note(`    ${d.name} fizzles (no legal target)`);
       if (obj.zone === 'stack') this.move(obj, 'graveyard');
       return;
     }
     if (info.mode === 'mutate' && this.mutate(obj)) return;
     if (d.isPermanent) {
-      this.move(obj, 'battlefield', { x: info.x });
+      // An Aura spell enters attached to its target (303.4a): our own creature or land here (an opponent's: below).
+      const into = d.isAura && !enchantsPlayer(d) && ctx && ctx.auraPick && ctx.auraPick.host && ctx.auraPick.host.zone === 'battlefield' && (ctx.auraPick.host.home || this) === this ? ctx.auraPick.host : null;
+      this.move(obj, 'battlefield', { x: info.x, attachTo: into });
       obj.wasCast = true;
       // Evoke: sacrificed as it enters. Dash: haste, back to hand at end of turn. Blitz: haste, sacrificed at end of turn, a card when it dies.
       if (info.mode === 'evoke') this.sacrifice(obj);
@@ -3492,6 +3560,29 @@ function crossDef(def) {
 /** "can't attack or block unless you have the city's blessing": the restriction holds while the rest is false. */
 const unlessCond = c => { const m = c && /^unless (.+)$/i.exec(String(c.text || '').trim()); if (!m) return c; return c._neg || (c._neg = { text: c.text, negate: { text: 'as long as ' + m[1] } }); };
 /** Escape: how many other graveyard cards the cost exiles ("Exile five other cards from your graveyard"), or null. */
+/** The prototyped form a card in hand (or a commander) may be cast as, or null. */
+const protoFace = obj => (obj.def.protoDef && !obj.def.prototyped && !obj.frontDef && (obj.zone === 'hand' || obj.zone === 'command') ? obj.def.protoDef : null);
+/** A card in the graveyard with disturb: its back face, costed at the disturb cost (a mana cost alone), or null. */
+/**
+ * A disturb back face the card data does not carry whole, or that this engine would play wrongly: the card is never cast
+ * with disturb (Game#audit names it). Sinner's Judgment ("…enchanted player loses the game" is missing from its effects),
+ * Ghastly Mimicry (a token copy of enchanted creature), Spectral Binding (an Aura that weakens what it enchants: an
+ * opponent's creature would be played as one that cannot attack or block).
+ */
+function disturbUnread(back) {
+  if (!back) return null;
+  for (const rec of back.triggers || []) if (/\bloses the game\b/i.test(rec.a.text || '') && !(rec.a.effects || []).some(e => e.op === 'lose_game')) return 'disturb face not read (never cast with disturb): "' + rec.a.text + '"';
+  if (/token that'?s a copy of enchanted creature/i.test(back.faceText || back.text || '')) return 'disturb face not read (never cast with disturb): a token copy of enchanted creature';
+  if (back.isAura && /enchanted creature gets -\d/i.test(back.faceText || back.text || '')) return 'disturb face not read (never cast with disturb): an Aura that weakens the creature it enchants';
+  return null;
+}
+function disturbFace(obj) {
+  const d = obj.def, back = d.backDef, alt = (d.alternative || []).find(a => a.name === 'disturb');
+  if (obj.zone !== 'graveyard' || obj.frontDef || !back || !alt || disturbUnread(back) || d.layout !== 'transform' || !/^(?:\{[^}]+\})+$/.test(String(alt.cost || '').trim())) return null;
+  return back._disturbCast || (back._disturbCast = Object.assign(Object.create(back), { cost: parseCost(alt.cost), mv: back.mv, noCost: false }));
+}
+/** The creatures a bestowed Aura may be cast onto: the caster's own (an opponent's creature is not offered). */
+const bestowHosts = (g, obj) => g.bf.filter(o => o !== obj && o.zone === 'battlefield' && g.isCreature(o) && !g.hasKw(o, 'shroud') && !o.phasedOut);
 const escapeExile = d => { const a = (d.alternative || []).find(x => x.name === 'escape'); if (!a) return null; const m = /exile (\w+) other cards? from your graveyard/i.exec(a.cost || a.text || ''); if (!m) return null; const W = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 }; return W[m[1].toLowerCase()] || +m[1] || null; };
 /** "As this enchantment enters, choose Mardu or Jeskai." with "• Mardu — …" abilities: the names, lower case, or null. */
 const namedModes = d => { const m = /\bas this [a-z]+ enters(?: the battlefield)?, choose ([a-z]+) or ([a-z]+)\.(?:\n|$)/i.exec(d.text || ''); if (!m) return null; const ns = [m[1].toLowerCase(), m[2].toLowerCase()]; return ns.every(n => new RegExp('•\\s*' + n + ' —', 'i').test(d.text || '')) ? ns : null; };

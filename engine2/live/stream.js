@@ -21,7 +21,7 @@ const keyOf = o => (o.stolen && o.stolen.card ? keyOf(o.stolen.card) : (o.home ?
 const SCAN_ZONES = ['command', 'battlefield', 'graveyard', 'exile', 'hand', 'library'];
 
 const COLOUR_WORD = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
-const STATUS_WORDS = { 'chosen white': 'set to white', 'chosen blue': 'set to blue', 'chosen black': 'set to black', 'chosen red': 'set to red', 'chosen green': 'set to green', goaded: 'goaded', exerted: 'exerted', "doesn't untap": 'kept from untapping', 'no abilities': 'without its abilities', 'ring-bearer': 'the Ring-bearer', 'damage prevented': 'shielded from combat damage this turn' };
+const STATUS_WORDS = { 'chosen white': 'set to white', 'chosen blue': 'set to blue', 'chosen black': 'set to black', 'chosen red': 'set to red', 'chosen green': 'set to green', goaded: 'goaded', exerted: 'exerted', "doesn't untap": 'kept from untapping', 'no abilities': 'without its abilities', 'ring-bearer': 'the Ring-bearer', 'damage prevented': 'shielded from combat damage this turn', bestowed: 'an Aura (bestowed)', prototyped: 'prototyped' };
 /**
  * What the rules say about a permanent that is not printed on it or counted: goaded, exerted, stripped of its abilities,
  * the Ring-bearer, shielded by a fog this turn.
@@ -31,6 +31,8 @@ function statusOf(o, g) {
   if (o.goad && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) out.push('goaded');
   if (o.frozen) out.push(o.exerted ? 'exerted' : "doesn't untap");
   if (o.neutered) out.push('no abilities');
+  if (o.def.bestowed) out.push('bestowed');                    // bestow: an Aura while attached, a creature again when not
+  if (o.def.prototyped) out.push('prototyped');                // prototype: the smaller cost, colour and size
   if (o.chosenColor && COLOUR_WORD[o.chosenColor]) out.push('chosen ' + COLOUR_WORD[o.chosenColor]);     // "as this enters, choose a color" (Utopia Sprawl)
   if (g && g.ringBearer === o) out.push('ring-bearer');
   const T = g && g.table, f = T && T.fog;

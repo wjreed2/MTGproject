@@ -67,7 +67,7 @@ class HumanGame extends Game {
    * engine's AI never does it, so its castable() refuses: the twins are set aside while it looks.
    */
   castable(obj, mode) {
-    const d = (mode === 'back' || mode === 'command_back') && obj.def.backDef ? obj.def.backDef : obj.def;
+    const d = (mode === 'back' || mode === 'command_back' || mode === 'disturb') && obj.def.backDef ? obj.def.backDef : obj.def;
     if (!this.live || !d.isPermanent || !d.isLegendary) return super.castable(obj, mode);
     const bf = this.you.battlefield, out = [];
     for (let i = bf.length - 1; i >= 0; i--) if (bf[i].def.name === d.name) out.push([i, bf.splice(i, 1)[0]]);
@@ -323,6 +323,13 @@ function makeHumanPilot(D) {
       return i == null ? null : { picks: [i], cost: { generic: cs[i].generic, pips: cs[i].pips.slice() } };
     },
     chooseAuraHost(g, aura) {
+      // A bestow Aura spell: one of their own creatures (the creatures castable() counted).
+      if (aura.def.bestowed) {
+        const cands = g.bestowHosts(aura);
+        if (cands.length <= 1) return cands[0] || null;
+        const d = ai.chooseAuraHost(g, aura);
+        return D.choose({ what: 'aura_host', text: `${aura.def.name} (bestow): enchant which creature?`, cands, min: 1, max: 1, dflt: d ? [d] : [cands[0]], source: aura })[0] || null;
+      }
       if (/enchant creature card in a graveyard/i.test(aura.def.text || '')) {
         // Animate Dead: a creature card in any graveyard, chosen as the Aura is cast.
         const cards = [g.you.graveyard].concat(g.table ? g.livingOpps().map(p => p.game.you.graveyard) : []).flat().filter(o => o !== aura && o.def.isCreature);

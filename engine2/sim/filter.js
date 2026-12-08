@@ -18,10 +18,14 @@ function interpretText(text) {
   // Winds of Rath: "creatures that aren't enchanted" — no Aura on it, whoever's (ahead of the plain 'enchanted' below, which would eat the word)
   { const ench = (g, o) => (g.table ? g.table.games.flatMap(h => h.bf) : g.bf).some(x => x.attachedTo === o && x.def.isAura);
     eat(/\b(?:that|which) (?:aren'?t|isn'?t|are not|is not) enchanted\b/g, (g, o) => !ench(g, o));
-    eat(/\b(?:that|which) (?:are|is) enchanted\b/g, (g, o) => ench(g, o)); }
+    eat(/\b(?:that|which) (?:are|is) enchanted\b/g, (g, o) => ench(g, o));
+    // "Whenever an enchanted creature or enchantment creature you control attacks" (Kestia): any creature wearing an Aura,
+    // whatever the source is (on an Aura, plain "enchanted creature" is its own host: below).
+    if (/^an enchanted creature or enchantment creature\b/.test(rest)) eat(/^an enchanted creature or enchantment creature\b/g, (g, o) => ench(g, o) || (o.def.types.has('enchantment') && (o.home || g).isCreature(o))); }
   // "Equipped creature" on an Equipment/Aura is the thing it is attached to; anywhere else it is any creature wearing one.
   eat(/\b(equipped|enchanted|fortified)(?: (creature|permanent|land|artifact|planeswalker))?\b/g, (g, o, src) => {
-    if (src && (src.def.isEquipment || src.def.isAura || src.attachedTo)) return src.attachedTo === o || (o.zone !== 'battlefield' && src.lastHost === o && src.lastHostKey === g.turnKey && src.lastHostEntry === (o.bfEntries || 0));   // "whenever equipped creature dies"
+    // (a bestow card as a creature enchants nothing: its "enchanted creature" is no creature at all)
+    if (src && (src.def.isEquipment || src.def.isAura || src.attachedTo || src.def.bestowDef || src.def.bestowed)) return src.attachedTo === o || (o.zone !== 'battlefield' && src.lastHost === o && src.lastHostKey === g.turnKey && src.lastHostEntry === (o.bfEntries || 0));   // "whenever equipped creature dies"
     const eq = /equipped/.test(key);
     return g.bf.some(x => x.attachedTo === o && (eq ? x.def.isEquipment : x.def.isAura));
   });
@@ -403,6 +407,8 @@ function quantity(g, n, ctx, dflt) {
   if (/^(?:x, where x is )?the number of creatures in your party$|^for each creature in your party$/.test(f.trim())) return partySize(g);
   { const cc = /^(\w+) \+1\/\+1 counters? for each time you'?ve cast your commander from the command zone this game$/.exec(f.trim()); if (cc) return (WORD_NUM[cc[1]] || +cc[1] || 1) * (g.you.commanderCasts || 0); }   // The Swarmlord
   { const hx = /^half x, rounded (down|up)$/.exec(f.trim()); if (hx) { const x = ctx && ctx.x != null ? ctx.x : src && src.paidX != null ? src.paidX : null; if (x == null) return null; return hx[1] === 'down' ? Math.floor(x / 2) : Math.ceil(x / 2); } }
+  // "+1/+1 for each +1/+1 counter on this Aura" (Nyxborn Hydra): the static's own source, an Aura or permanent.
+  { const fc = /^(?:[+-]\d+\/[+-]\d+ )?for each ([a-z+/0-9-]+) counter on this (aura|permanent)$/.exec(f.trim()); if (fc && src) { const on = (ctx && ctx.staticSrc) || src; return ((on.counters || {})[fc[1]]) || 0; } }
   if (/cards? in your hand/.test(f)) return g.you.hand.length;
   { const hm = /^half the number of ([a-z]+?)s? you control, rounded (down|up)$/.exec(f.trim()); if (hm) { const w = hm[1], k = g.bf.filter(o => o.def.subLc.includes(w) || (w === 'creature' && g.isCreature(o)) || o.def.types.has(w)).length; return hm[2] === 'down' ? Math.floor(k / 2) : Math.ceil(k / 2); } }
   if (/^(?:draw a card )?for each opponent who controls fewer creatures than you$/.test(f.trim())) { const mine = g.bf.filter(o => g.isCreature(o)).length; return g.table ? g.livingOpps().filter(p => p.game && p.game.bf.filter(o => p.game.isCreature(o)).length < mine).length : 0; }
@@ -690,6 +696,9 @@ function condition(g, cond, ctx) {
     if (/^if you'?ve done all four this turn$/.test(t)) return g.bentAll();
     if (/^delirium$/.test(t)) return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size >= 4;
     if (/^whenever you copy an? (instant |instant or sorcery )?spell$/.test(t)) return false;      // fired by the copy itself (effects.copy_spell)
+    // Bestow cards: "as long as this permanent is a creature" (Triton Wavebreaker), "if this permanent is an Aura" (Erebos's Emissary).
+    if (/^(?:if|as long as) this permanent is a creature$/.test(t) && src) return src.zone === 'battlefield' && (src.home || g).isCreature(src);
+    if (/^(?:if|as long as) this permanent is an aura$/.test(t) && src) return src.zone === 'battlefield' && !!src.def.isAura;
     { const m = /^if ([a-z' ,-]+) is (un)?tapped$/.exec(t); if (m && src && (/^(this creature|this permanent|it)$/.test(m[1]) || lc(src.def.name).startsWith(m[1]))) return !!src.tapped === !m[2]; }
     // Rendmaw: "whenever you play or cast a card with two or more card types".
     if (/^a card with two or more card types$/.test(t)) return !!(about0 && about0.def && about0.def.types && [...about0.def.types].filter(x => /^(artifact|creature|enchantment|land|instant|sorcery|planeswalker|battle|kindred)$/.test(x)).length >= 2);

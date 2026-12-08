@@ -476,7 +476,6 @@ class Table {
     g.note(`    ${obj.def.name} is countered`);
     if (by) by._emit('countered_spell', { obj, controller: 'you' });
     if (item.copy) return true;                                   // a copy just ceases to exist
-    if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
     g.move(obj, obj.isCommander ? 'command' : 'graveyard');
     return true;
   }
@@ -523,6 +522,8 @@ class Table {
     if (/can'?t block\b/i.test(blocker.def.text || '') && !/can'?t block (creatures|more)/i.test(blocker.def.text || '')) return false;
     if (/can'?t be blocked\.?(\n|$)/i.test(attacker.def.text || '')) return false;
     if (a.has('flying') && !b.has('flying') && !b.has('reach')) return false;
+    // "This creature can block only creatures with flying." (Departed Soulkeeper, Cloud Sprite)
+    if (!a.has('flying') && blockOnlyFliers(blocker.def)) return false;
     // Sidar Kondo: "Creatures your opponents control without flying or reach can't block creatures with power 2 or less."
     if (!b.has('flying') && !b.has('reach') && ag.chars(attacker).power <= 2 && ag._rulesText('sidar', /creatures your opponents control without flying or reach can'?t block creatures with power 2 or less/i)) return false;
     // Landwalk (islandwalk, desertwalk…), fear, intimidate, skulk, shadow.
@@ -664,5 +665,8 @@ class Table {
     return this;
   }
 }
+
+/** "This creature / <its name> can block only creatures with flying." on the card's own text. */
+const blockOnlyFliers = d => { const n = String(d.name || '').split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return new RegExp('(?:^|\\n)(?:this creature|' + n + ') can block only creatures with flying\\.?(?:\\n|$)', 'i').test(d.faceText || d.text || ''); };
 
 module.exports = { Table, preventsCombat, lockKinds };

@@ -8,7 +8,7 @@ const START_LIFE = 40;   // as engine2/sim/game.js (Commander)
 
 const F = require('./filter');
 const { parseProduced, parseCost } = require('./mana');
-const { tokenDef } = require('./cards');
+const { tokenDef, copyFace } = require('./cards');
 const R = require('./rules');
 
 const MAX_TOKENS_PER_EFFECT = 1000, MAX_REPEAT = 200, MAX_SPELL_COPIES = 40;
@@ -252,7 +252,7 @@ function ownTargets(g, e, ctx, opts) {
     // "it gets…" — the object the trigger is about, else the source itself.
     if (!f && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && ctx.evt.obj !== ctx.src && (!creatureOnly || g.isCreature(ctx.evt.obj))
         && /\b(it|that creature|that permanent)\b/i.test(e.text || ctx.parentText || '')) return untargeted([ctx.evt.obj]);
-    if (f || who === 'you' || who == null) return untargeted(ctx.src && ctx.src.zone === 'battlefield' && (!creatureOnly || g.isCreature(ctx.src)) ? [ctx.src] : []);
+    if (f || who === 'you' || who == null) return untargeted(ctx.src && ctx.src.zone === 'battlefield' && (!creatureOnly || g.isCreature(ctx.src) || (opts && opts.selfAny)) ? [ctx.src] : []);
   }
   if (f && /\b(equipped|enchanted) (creature|permanent)\b/i.test(f.text || '')) return untargeted(ctx.src && ctx.src.attachedTo ? [ctx.src.attachedTo] : []);
   // "…on the creature that entered" (Tribute to the World Tree): the trigger's own creature, not a target.
@@ -1029,7 +1029,7 @@ const OPS = {
     if (/\btokens? that are copies of it\b/i.test(e.text || '') && e.n && /^that many$/i.test(String(e.n.formula || '').trim()) && ctx.src) {
       if (ctx.announcing) return false;
       const k = ctx.src.squadPaid || 0;
-      for (let i = 0; i < Math.min(k * g.rules().tokenMult, 40); i++) if (!g.createToken(ctx.src.frontDef || ctx.src.def, {})) break;
+      for (let i = 0; i < Math.min(k * g.rules().tokenMult, 40); i++) if (!g.createToken(copyFace(ctx.src.frontDef || ctx.src.def), {})) break;
       if (k) g.note(`    squad: ${k} token cop${k > 1 ? 'ies' : 'y'} of ${ctx.src.def.name}`);
       return k > 0;
     }
@@ -1040,7 +1040,7 @@ const OPS = {
       if (/\bthose tokens\b/i.test(e.text || '') && ctx.copyOrig) {
         if (ctx.announcing) return false;
         const k = Math.max(0, F.quantity(g, e.n, ctx, 1) - (ctx.copyMade || 0));
-        for (let i = 0; i < Math.min(k * g.rules().tokenMult, 40); i++) if (!g.createToken(ctx.copyOrig.frontDef || ctx.copyOrig.def, {})) break;
+        for (let i = 0; i < Math.min(k * g.rules().tokenMult, 40); i++) if (!g.createToken(copyFace(ctx.copyOrig.frontDef || ctx.copyOrig.def), {})) break;
         if (k) g.note(`    create ${k} more token copies of ${ctx.copyOrig.def.name}`);
         return k > 0;
       }
@@ -1077,8 +1077,8 @@ const OPS = {
     n *= rules.tokenMult;
     if (n > MAX_TOKENS_PER_EFFECT) { n = MAX_TOKENS_PER_EFFECT; g.skip(cardName(ctx), 'token count capped at ' + MAX_TOKENS_PER_EFFECT); }
     // "Create a token that's a copy of this creature": the real card, abilities and all.
-    const selfCopy = ctx.src && !ctx.src.def.isToken && /token that'?s a copy of (this creature|this permanent|it\b)/i.test((e.text || '') + ' ' + (ctx.parentText || ''));
-    let def = selfCopy ? (ctx.src.frontDef || ctx.src.def) : tokenDef(e.token);
+    const selfCopy = ctx.src && !ctx.src.def.isToken && /(?:token that'?s a copy|tokens that are copies) of (this creature|this permanent|it\b)/i.test((e.text || '') + ' ' + (ctx.parentText || ''));
+    let def = selfCopy ? copyFace(ctx.src.frontDef || ctx.src.def) : tokenDef(e.token);
     // "…that many 5/5 red Dragons are created instead" (Draconic Visitor): an artifact token becomes the replacement.
     // (chained: a Fish becomes a Shark, and a Shark an Octopus, when both are in play)
     for (let pass = 0, seen = new Set(); pass < 4; pass++) {
@@ -1140,7 +1140,7 @@ const OPS = {
         const at = (ctx.abilityText || '') + ' ' + (e.text || ''), kind = fe[2].toLowerCase().replace(/s$/, '');
         const srcs = g.bf.filter(o => (o.def.types.has(kind) || F.hasSub(g, o, kind) || (kind === 'creature' && g.isCreature(o))) && !(fe[1] && o.def.types.has(fe[1].trim().slice(3))));
         const made = [];
-        for (const o of srcs.slice(0, 40)) { const t = g.createToken(o.frontDef || o.def, {}); if (t) { if (/gain haste/i.test(at)) t.sick = false; made.push(t); } }
+        for (const o of srcs.slice(0, 40)) { const t = g.createToken(copyFace(o.frontDef || o.def), {}); if (t) { if (/gain haste/i.test(at)) t.sick = false; made.push(t); } }
         if (made.length && /exile those tokens at the beginning of the next end step/i.test(at)) later(g, ctx, 'end', () => { for (const t of made) if (t.zone === 'battlefield') g.move(t, 'exile'); });
         if (made.length) g.note(`    ${made.length} token copies of your ${kind}s`);
         ctx.last = made;
@@ -1165,7 +1165,7 @@ const OPS = {
     const at = ctx.abilityText || e.text || '';
     const attacking = /tapped and attacking/i.test(at) && g.combat;
     for (let i = 0; i < Math.min(n * g.rules().tokenMult, capOf(g, 'tokenCopies', 40)); i++) {
-      const o = g.createToken(orig.frontDef || orig.def, { tapped: !!attacking });
+      const o = g.createToken(copyFace(orig.frontDef || orig.def), { tapped: !!attacking });
       if (!o) break;
       if (attacking && o.zone === 'battlefield') { o.attacking = true; g.combat.attackers.push(o); }
       ctx.last.push(o);
@@ -1337,7 +1337,7 @@ const OPS = {
       return true;
     }
     const isPT = kind === '+1/+1' || kind === '-1/-1';
-    const targets = ownTargets(g, e, ctx, { creatures: isPT });
+    const targets = ownTargets(g, e, ctx, { creatures: isPT, selfAny: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
     // "Distribute three counters among up to three targets": the total is n, not n each.
     if (targets.length > 1 && /\bdistribute|\bdivided\b/i.test(e.text || '')) {
       for (let i = 0; i < n; i++) g.addCounter(targets[i % targets.length], kind, 1);
@@ -1980,7 +1980,7 @@ const OPS = {
     if (!orig && T) { const it = T.stack.slice().reverse().find(x => x.kind === 'spell' && x.g === g && !x.obj.def.isPermanent && !x.copy && x.obj !== ctx.src && !(x.effs || []).some(z => z.op === 'copy_spell')); orig = it && it.obj; }
     if (!orig || orig === ctx.src) return false;
     if (/instant or sorcery spell/i.test(at) && orig.def.isPermanent) return false;
-    const d = orig.frontDef && !orig.def.isBack ? orig.frontDef : orig.def;
+    const d = copyFace(orig.frontDef && !orig.def.isBack ? orig.frontDef : orig.def);
     // "…for each other creature you control that the spell could target. Each copy targets a different one."
     let aims = [null];
     if (/for each other creature you control/i.test(at)) aims = g.bf.filter(o => o !== ctx.src && g.isCreature(o)).slice(0, capOf(g, 'spellCopies', MAX_SPELL_COPIES));     // each copy is its own spell on the stack: a hundred of them on a full board takes minutes at a real table
@@ -3766,6 +3766,29 @@ function graveyardReady(g, list, ctx, min) {
     const r = exile0.call(this, g, e, ctx);
     if (marks) for (const o of g.you.exile) if (!before.has(o)) o.exiledWith = ctx.src;
     return r;
+  }; }
+
+// Bestow cards that pump themselves "…If it's an Aura, enchanted creature gets +1/+0 until end of turn instead"
+// (Everflame Eidolon, Erebos's Emissary): while the source is a bestowed Aura, the pump goes to the creature it enchants,
+// and the source itself gets nothing.
+{ const pump0 = OPS.pump;
+  const INSTEAD = /if (?:it'?s|this permanent is) an aura, enchanted creature gets ([+-]\d+)\/([+-]\d+) until end of turn instead/i;
+  OPS.pump = function (g, e, ctx) {
+    const src = ctx.src, f = e.target && e.target.object;
+    const m = src && INSTEAD.exec(String(e.text || '') + ' ' + String(ctx.abilityText || ''));
+    if (!m || ctx.announcing) return pump0(g, e, ctx);
+    const aura = src.zone === 'battlefield' && src.def.isAura, host = aura && src.attachedTo && src.attachedTo.zone === 'battlefield' ? src.attachedTo : null;
+    const own = INSTEAD.test(e.text || '');                                     // the clause is this op's own text (Everflame)
+    const clause = !f && /^enchanted creature gets [^.]* instead\.?$/i.test(String(e.text || '').trim());   // the clause as an op of its own (Erebos)
+    if (f && f.or_self && !own) return aura ? false : pump0(g, e, ctx);     // "this creature gets …": not while it is an Aura
+    if ((f && f.or_self && own) || clause) {
+      if (!aura) return own ? pump0(g, e, ctx) : false;
+      if (!host) return false;
+      (host.home || g).addMod(host, { p: +m[1], t: +m[2], until: 'eot' });
+      g.note(`    ${host.def.name} gets ${m[1]}/${m[2]} until end of turn (${src.def.name} is an Aura)`);
+      return true;
+    }
+    return pump0(g, e, ctx);
   }; }
 
 module.exports = { run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, graveyardReady, OPS, venture, takeInitiative, ringTempts, animateLand };

@@ -1780,7 +1780,7 @@ console.log('choose a color: Flickering Ward, Heraldic Banner');
   const put = (gg, name) => { const o = gg.you.library.find(x => x.def.name === name); gg.move(o, 'battlefield'); o.sick = false; gg.flush(); return o; };
   const a = put(g, 'Test Ox'); put(g, 'Test Ox'); a.attacking = true;
   const w = put(h, 'Test Wall');
-  const wd = put(h, 'Test Ward'); wd.attachedTo = w; h.dirty();
+  const wd = h.you.library.find(x => x.def.name === 'Test Ward'); h.move(wd, 'battlefield', { attachTo: w }); h.flush();
   check('Flickering Ward chooses the colour the other players\' permanents are', wd.chosenColor === 'G', wd.chosenColor);
   const r = t.duel(g, a, { dg: h, blockers: [w] }, false);
   check('…so the green attacker deals the warded creature no damage', !r.killed.includes(w), [r.attDies, r.killed.map(x => x.def.name)]);

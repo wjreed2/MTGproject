@@ -1374,6 +1374,49 @@ for (const respond of ['able', 'stops']) {
 // 3z. cards a Playtest vs AI deck check blocked, now working at the person's seat (real rows from
 // scripts/fixtures/playtest-cards.json; the AI side of each is in scripts/sim-playtest-cards-test.js).
 for (const c of require('./fixtures/playtest-cards.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+// Bestow, disturb, prototype at the person's seat: each way to cast the card is offered with its cost; the person's
+// cast puts the right form on the table (scripts/sim-playtest-forms-test.js is the kernel side).
+{
+  let TT = null, legal = null, hostAsk = null;
+  scenario(deckOf(['Boon Satyr', 'Hill Giant', 'Grizzly Bears'], 'Forest'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Hill Giant', 'Grizzly Bears'], hand: ['Boon Satyr'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; for (const o of T.games[0].bf) o.sick = false; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.r) return null; A.r = 1; legal = ctx.legal.filter(a => a.card.name === 'Boon Satyr'); return { type: 'cast', card: { name: 'Boon Satyr' }, mode: 'bestow' }; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'aura_host') { hostAsk = p; return { choose: [p.options.find(o => o.name === 'Grizzly Bears').key] }; } return null; } }, { maxTurns: 1 });
+  const g = TT.games[0], bs = g.bf.concat(g.you.graveyard).find(o => o.def.name === 'Boon Satyr'), gb = g.bf.find(o => o.def.name === 'Grizzly Bears');
+  const ways = (legal || []).map(a => a.mode + ' ' + a.cost);
+  check('Boon Satyr: offered as a creature ({1}{G}{G}) and for bestow ({3}{G}{G})', ways.some(w => /^hand \{1\}\{G\}\{G\}$/.test(w)) && ways.some(w => /^bestow \{3\}\{G\}\{G\}$/.test(w)) && (legal || []).some(a => /\(bestow: an Aura\)/.test(a.label)), ways);
+  check('…bestowed: the person picks the creature among their own (Hill Giant, Grizzly Bears), and it enchants Grizzly Bears', !!hostAsk && hostAsk.options.length === 2 && !!bs && bs.attachedTo === gb && bs.def.bestowed && g.chars(gb).power === 6, { ask: hostAsk && hostAsk.options.map(o => o.name), at: bs && bs.attachedTo && bs.attachedTo.def.name });
+}
+{
+  // Bestowed, then the creature dies: the table shows the Aura, then the creature it becomes.
+  let TT = null, A0 = null;
+  const r = scenario(deckOf(['Hopeful Eidolon', 'Hill Giant'], 'Plains'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Plains', 'Hill Giant'], hand: ['Hopeful Eidolon'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1') return null;
+        const g = TT.games[0];
+        if (!A.r) { A.r = 1; return { type: 'cast', card: { name: 'Hopeful Eidolon' }, mode: 'bestow' }; }
+        if (A.r === 1) { A.r = 2; A0 = A; const hg = g.bf.find(o => o.def.name === 'Hill Giant'); if (hg) { g.move(hg, 'graveyard'); g.sba(); } return null; }
+        return null; } }, { maxTurns: 1 });
+  const g = TT.games[0], he = g.bf.find(o => o.def.name === 'Hopeful Eidolon');
+  const ops = r.A.ops.filter(op => op.card && op.card.name === 'Hopeful Eidolon');
+  check('Hopeful Eidolon bestowed: the table marks it bestowed (an Aura), attached to Hill Giant', ops.some(op => op.type === 'status' && (op.status || []).includes('bestowed')) && ops.some(op => op.type === 'attach' && op.to && op.to.name === 'Hill Giant'), ops.map(op => op.type + ':' + (op.status || '') ));
+  check('…Hill Giant dies: it stays, a 1/1 creature, no longer bestowed', !!he && g.isCreature(he) && !he.def.bestowed && ops.some(op => op.type === 'status' && !(op.status || []).includes('bestowed')), he && he.zone);
+}
+{
+  // Disturb from the graveyard; prototype from hand.
+  let TT = null, legal = null;
+  const r = scenario(deckOf(['Lunarch Veteran // Luminous Phantom', 'Steel Seraph'], 'Plains'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Plains', 'Plains'], hand: ['Steel Seraph'], graveyard: ['Lunarch Veteran // Luminous Phantom'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1') return null;
+        if (!A.r) { A.r = 1; legal = ctx.legal.filter(a => /Lunarch|Luminous|Steel Seraph/.test(a.card.name)).map(a => a.mode + ' ' + a.cost + ' ' + a.label); return { type: 'cast', card: { name: 'Lunarch Veteran' }, mode: 'disturb' }; }
+        if (A.r === 1) { A.r = 2; return { type: 'cast', card: { name: 'Steel Seraph' }, mode: 'prototype' }; }
+        return null; } }, { maxTurns: 1 });
+  const g = TT.games[0], lp = g.bf.find(o => o.def.name === 'Luminous Phantom'), ss = g.bf.find(o => o.def.name === 'Steel Seraph');
+  check('Lunarch Veteran in the graveyard: offered with disturb for {1}{W}; Steel Seraph from hand: {6} not affordable, prototype {1}{W}{W} offered', (legal || []).some(w => /^disturb \{1\}\{W\} Cast Luminous Phantom/.test(w)) && (legal || []).some(w => /^prototype \{1\}\{W\}\{W\}/.test(w)) && !(legal || []).some(w => /^hand \{6\}/.test(w)), legal);
+  check('…cast: Luminous Phantom (a 1/1 flier) and a 3/3 white prototyped Steel Seraph, marked prototyped', !!lp && g.chars(lp).keywords.has('flying') && !!ss && g.chars(ss).power === 3 && ss.def.colors.join('') === 'W' && r.A.ops.some(op => op.type === 'status' && op.card && op.card.name === 'Steel Seraph' && (op.status || []).includes('prototyped')), { lp: !!lp, ss: ss && g.chars(ss) });
+}
 // (house-pool cards, second batch: the AI side of each is in scripts/sim-playtest-cards-2-test.js)
 for (const pay of [true, false]) {
   // "…unless you pay {1}" (Gateway Plaza, the person's): asked whether to pay; yes taps the Plains and keeps it, no sacrifices it.
