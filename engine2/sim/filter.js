@@ -50,6 +50,31 @@ function interpretText(text) {
   eat(/\b(milled|revealed) this way\b/g);
   // Face-down permanents (morph, manifest, cloak): "that was turned face up this turn" (Kaust), "face-down", "face-up".
   eat(/\b(?:that was |that were )?turned face up this turn\b/g, (g, o) => o.turnedUpKey === g.turnKey);
+  // Damage this turn (120): recorded by Game#hurt / noteDamage. "dealt damage by this creature this turn" is per source.
+  { const turnOf = g => (g.table ? g.table.turnId() : g.turnKey);
+    const by = /\b(?:was |were )?dealt damage by (?!(?:an?|any|each|target|another|that|those|one|two|three)\b)(this creature|this permanent|~|[a-z][a-z' ,-]*?) this turn\b/.exec(rest);
+    if (by) eat(/\b(?:was |were )?dealt damage by (?:this creature|this permanent|~|[a-z][a-z' ,-]*?) this turn\b/g, (g, o, src) => {
+      if (!src || o.hurtKey !== turnOf(g)) return false;
+      const who = by[1];
+      const ok = /^(this creature|this permanent|~)$/.test(who) || lc(src.def.name) === who || lc(src.def.name).split(',')[0] === who;
+      if (!ok) { g.skip(src.def.frontName || src.def.name, 'filter: dealt damage by ' + who + ' this turn'); return false; }
+      return (o.hurtBy || []).some(h => h.src === src && h.entry === (src.bfEntries || 0));
+    });
+    eat(/\b(?:that|which) dealt damage this turn\b/g, (g, o) => o.dealtKey === turnOf(g));                       // "creature that dealt damage this turn"
+    eat(/\b(?:(?:that|which) )?(?:was |were )?dealt damage this turn\b/g, (g, o) => o.hurtKey === turnOf(g)); }   // "creature that was dealt damage this turn"
+  // Combat (506): "defending player controls" is whoever the attacking creature (or the creature the Equipment is on) is attacking.
+  eat(/\bdefending player controls\b/g, (g, o, src) => {
+    const att = src && (src.def.isEquipment || src.def.isAura ? src.attachedTo : src);
+    const ag = att && (att.home || g), plan = ag && ag.attackPlan && ag.attackPlan.get(att);
+    // no attacking creature: a permanent's own ability can't be on the stack then; a spell (Yare) is not read
+    if (!plan || !att.attacking) { if (src && src.zone === 'stack') g.skip(src.def.frontName || src.def.name, 'filter: defending player controls (no attacking creature to say who)'); return false; }
+    return !plan.dead && (o.home || g) === plan.game;
+  });
+  // 506.5: a creature attacks alone if it is the only creature declared as an attacker.
+  eat(/\battacks alone\b/g, (g, o) => { const h = o.home || g, c = h.combat; return !!c && !!o.attacking && (c.declared || c.attackers).length === 1 && (c.declared || c.attackers)[0] === o; });
+  // Cards put into a graveyard from the battlefield this turn (Game#move records it).
+  eat(/\b(?:(?:that|which) )?(?:was |were )?put there from the battlefield this turn\b/g, (g, o) => o.zone === 'graveyard' && o.gyFromBf === (g.table ? g.table.turnId() : g.turnKey));
+  eat(/\b(?:up to )?x target\b/g, null);   // "Tap X target creatures": the count is the effect's
   eat(/\bface[- ]down\b/g, (g, o) => !!o.faceDown);
   eat(/\bface[- ]up\b/g, (g, o) => !o.faceDown);
   eat(/\b(?:a spell )?with cascade\b/g, (g, o) => o.def.keywords.has('cascade') || /(^|\n)cascade\b/i.test(o.def.text || ''));                                   // which cards: the caller narrows to ctx.milled / ctx.revealed
@@ -200,6 +225,8 @@ function flipCoins(g, ctx, src) {
 function matches(g, f, obj, src, ref, opts) {
   if (!f) return true;
   if (f.or_self && obj === src) return true;
+  // "Those creatures" / "them": exactly the objects an earlier effect of this ability acted on (effects.js thoseOp).
+  if (f.among && (!f.among.includes(obj) || (f.amongAt && (obj.bfEntries || 0) !== f.amongAt.get(obj)))) return false;
   // A bare "this card" filter matches nothing else.
   if (f.or_self && !f.types && !f.sub && !f.text && !f.named && f.token == null && !f.colors && !f.mv_cmp && !f.power_cmp && !f.toughness_cmp) return false;
   // Opponents have no board; the only things of theirs that exist are the stand-ins for what they cast.

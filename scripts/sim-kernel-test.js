@@ -94,7 +94,7 @@ console.log('kernel — conservative when it cannot read something');
 {
   const { g, put } = table(krenko);
   const lackey = put('Goblin Lackey');
-  check('unknown filter text does not match', F.matches(g, { types: ['creature'], text: 'that was dealt damage by a Wizard this turn' }, lackey, lackey) === false);
+  check('unknown filter text does not match', F.matches(g, { types: ['creature'], text: 'that was frobnicated by a Wizard this turn' }, lackey, lackey) === false);
   check('…and is logged against the card', [...(g.skips.get('Goblin Lackey') || [])].some(r => r.startsWith('filter:')));
   check('unknown condition is null (not true)', F.condition(g, { text: 'if an opponent cast two or more spells last turn' }, { src: lackey }) === null);
   check('a bare "this card" filter matches nothing else', F.matches(g, { or_self: true }, put('Goblin King'), lackey) === false);

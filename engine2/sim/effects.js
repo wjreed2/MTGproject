@@ -168,7 +168,7 @@ function announce(g, list, ctx) {
         }
         if (e.op === 'branch' && e.sub && !e.condition) { walk(e.sub, depth + 1); continue; }
         if (e.condition && /^you may pay any amount of \{/i.test(String(e.condition.text || '').trim())) continue;   // Leyline Tyrant: the amount (and target) on resolution
-        if (ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e))) {
+        if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e))) && !isThose(e) && !isBolster(e)) {
           ctx.announced.add(e); OPS[e.op](g, e, ctx);
           if (depth && !ctx.picked.has(e) && !(ctx.tpPick && ctx.tpPick.has(e)) && !(ctx.anyPick && ctx.anyPick.has(e))) ctx.announced.delete(e);        // nothing to pick yet (it refers to an earlier result): decided on resolution
         }
@@ -975,10 +975,13 @@ const OPS = {
     const anyone = Object.assign({}, f, { controller: null });
     const picks = chosen(g, e, ctx, () => {
       const cands = g.foreignBf().filter(o => !o.tapped && F.matches(g, anyone, o, ctx.src) && (f.all || (!g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud'))));
-      return f.all ? cands : g.pilot.chooseEnemyTargets(g, cands, (e.target && e.target.n_targets) || 1, 'tap');
+      const xT = e.n && e.n.kind === 'x' && /\bx target\b/i.test(f.text || e.text || '') ? Math.max(1, ctx.x || 0) : 0;   // "Tap X target creatures" (Icy Blast)
+      return f.all ? cands : g.pilot.chooseEnemyTargets(g, cands, xT || (e.target && e.target.n_targets) || 1, 'tap');
     });
     if (ctx.announcing) return false;
-    const freeze = /doesn'?t untap|don'?t untap/i.test((ctx.abilityText || '') + ' ' + (e.text || ''));
+    // frozen only when the "doesn't untap" sentence right after it is unconditional (Icy Blast's is "Ferocious —")
+    const nx = ctx.next, NU = /doesn'?t untap|don'?t untap/i, freeze = NU.test(e.text || '') || (!!nx && nx.op === 'restriction' && nx.restriction_kind === 'cant_untap' && !nx.condition && NU.test(ctx.abilityText || ''));
+    ctx.tapFroze = freeze;
     for (const o of picks) { o.tapped = true; if (freeze) o.frozen = true; o.home.dirty(); }
     if (picks.length) g.note(`    tap ${picks.slice(0, 4).map(o => o.home.name + "'s " + o.def.name).join(', ')}${picks.length > 4 ? ' and ' + (picks.length - 4) + ' more' : ''}${freeze ? ' (stays tapped through the next untap)' : ''}`);
     return picks.length > 0;
@@ -2385,8 +2388,9 @@ function restrictOnce(g, e, ctx, k) {
   switch (k) {
     case 'cant_untap': {
       // "Tap target creature. It doesn't untap during its controller's next untap step": the tap already froze it.
-      if (/\btap\b/i.test(ctx.abilityText || '') && /(doesn'?t|don'?t) untap/i.test(ctx.abilityText || '') && (ctx.announcing || ctx.prevDid != null) && !/^(this|~)\b/i.test(text.trim())) return ctx.announcing ? false : !!ctx.prevDid;
-      const lasting = e.duration === 'permanent' || e.duration === 'while_condition' || /for as long as/i.test(text);
+      if (ctx.announcing) { if (/\btap\b/i.test(ctx.abilityText || '') && /(doesn'?t|don'?t) untap/i.test(ctx.abilityText || '') && !/^(this|~)\b/i.test(text.trim())) return false; }
+      else if (ctx.tapFroze && ctx.prevDid != null && !/^(this|~)\b/i.test(text.trim())) { ctx.tapFroze = false; return !!ctx.prevDid; }
+      const lasting = (e.duration === 'permanent' || e.duration === 'while_condition' || /for as long as/i.test(text)) && !/\bnext untap steps?\b/i.test(text);   // "during their controller's next untap step" is one untap step, not a lock
       const f = e.target && e.target.object;
       const hit = !f || (f.or_self && !f.types) ? (ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : []) : restrictionTargets(g, e, ctx, true, true);
       if (ctx.announcing) return false;
@@ -3030,14 +3034,41 @@ function run(g, list, ctx) {
   if (ctx.src && ctx.src.def) holder.runSrc = ctx.src;            // the card whose effect is running: tokens made now remember it (Game#createToken)
   try { return runList(g, list, ctx); } finally { g._runX = was; holder.runSrc = srcWas; }
 }
+/** An effect whose target is "those creatures": the ones the effect before it acted on (ctx.those). */
+const isThose = e => !!(e && e.target && e.target.object && /^those (creatures|permanents)$/i.test(String(e.target.object.text || '').trim()));
+/** What "those creatures" will mean: these objects as they are now (an object that left and came back is not one of them, 400.7). */
+function setThose(ctx, objs) { ctx.those = objs; ctx.thoseAt = new Map((objs || []).map(o => [o, o.bfEntries || 0])); }
+/** Remember the objects `e` is about to act on, if a later effect in the list says "those creatures". */
+function noteThose(g, e, ctx) {
+  const f = e.target && e.target.object;
+  if (!f || f.or_self || e.op === 'branch' || e.op === 'modal') return;
+  ctx.those = null;
+  const picks = ctx.picked && ctx.picked.get(e);
+  if (picks && picks.length) { setThose(ctx, picks.filter(o => o && !o.kind && o.zone === 'battlefield')); return; }
+  if (f.all && !f.zone && (f.types || []).some(t => /^(creature|permanent)$/i.test(t))) {
+    const pool = g.bf.concat(g.table ? g.foreignBf() : []);
+    // read quietly: the effect itself reports a filter it can't read, when it runs
+    const homes = [g].concat(g.table ? g.table.games : []), muted = homes.filter(h => !Object.prototype.hasOwnProperty.call(h, 'skip'));
+    for (const h of muted) h.skip = () => {};
+    try { setThose(ctx, pool.filter(o => F.matches(g, f, o, ctx.src))); } finally { for (const h of muted) delete h.skip; }
+  }
+}
+/** "Those creatures …": the same effect, acting on exactly what ctx.those holds (still on the battlefield). */
+function thoseOp(g, e, ctx) {
+  if (!ctx.those || ctx.removedAttackers) return e;            // (Illusionist's Gambit reads ctx.removedAttackers itself)
+  const f = e.target.object;
+  return Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: undefined, up_to: undefined, object: { types: f.types, all: true, among: ctx.those, amongAt: ctx.thoseAt } }) });
+}
 function runList(g, list, ctx) {
   if (ctx.trigger && !ctx.announcing && list && list.length && BRAIDS.test(ctx.abilityText || '') && list[0].op === 'sacrifice_forced') return braidsEnd(g, ctx);
   if (ctx.trigger && !ctx.announcing && list && list.length && WINTER.test(ctx.abilityText || '') && list[0].op === 'exile') return winterReturn(g);
   let any = false;
   if (ctx.phantom == null) ctx.phantom = (list || []).some(isPhantom);
+  const wantThose = (list || []).some(function has(x) { return isThose(x) || (x && x.sub && x.sub.some(has)); });
   for (let e of list || []) {
     if (g.over) break;
     if (ctx.replaceNext && ctx.replaceNext.from === e) { e = ctx.replaceNext.to; ctx.replaceNext = null; }
+    if (wantThose && !ctx.announcing) { if (isThose(e)) e = thoseOp(g, e, ctx); else noteThose(g, e, ctx); }
     // Expel the Interlopers: "Choose a number between 0 and 10." — chosen as the spell resolves, kept on the spell for the filter.
     if (!ctx.announcing && ctx.src && ctx.src.chosenNumberKey !== ctx && ctx.spell) { const cn = /^choose a number between (\d+) and (\d+)\./i.exec(String(ctx.src.def.text || '').trim());
       if (cn) { ctx.src.chosenNumberKey = ctx; ctx.src.chosenNumber = g.pilot.chooseNumber ? g.pilot.chooseNumber(g, ctx.src, +cn[1], +cn[2], ctx) : +cn[2]; g.note(`    ${ctx.src.def.name}: chooses ${ctx.src.chosenNumber}`); } }
@@ -3767,5 +3798,17 @@ function graveyardReady(g, list, ctx, min) {
     if (marks) for (const o of g.you.exile) if (!before.has(o)) o.exiledWith = ctx.src;
     return r;
   }; }
+
+// "…Exile those creatures at the beginning of your next upkeep" / "Untap those creatures": what a return from the graveyard
+// or a gain of control just put under the effect's control is what "those creatures" names next.
+for (const op of ['reanimate', 'return_from_gy', 'gain_control']) {
+  const op0 = OPS[op];
+  if (!op0) continue;
+  OPS[op] = function (g, e, ctx) {
+    const was = ctx.last, r = op0.call(this, g, e, ctx);
+    if (!ctx.announcing) setThose(ctx, r && ctx.last && ctx.last !== was ? ctx.last.filter(o => o && o.zone === 'battlefield') : []);   // nothing came back: no creatures
+    return r;
+  };
+}
 
 module.exports = { run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, graveyardReady, OPS, venture, takeInitiative, ringTempts, animateLand };
