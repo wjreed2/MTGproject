@@ -26,7 +26,7 @@ const effects = require('./effects');
 const MAX_TRIGGERS = 20000;
 
 const FORWARDED = new Set(['creature_card_gy', 'player_attacks', 'player_attacked', 'cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
-  'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain', 'mill']);
+  'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain', 'mill', 'becomes_tapped']);
 const UNBLOCKABLE = ['unblockable'];   // shadow, horsemanship, fear, intimidate: blockable by some creatures (canBlock)
 
 // Rules a permanent sets for other players, read from its text once per card.
@@ -228,6 +228,7 @@ class Table {
   }
   /** After something crossed seats: everyone checks state-based actions and resolves what triggered. */
   settle() {
+    if (this.dmgOpen) { this.sbaWanted = true; return; }     // Game#dmgBatch: after the damage's triggers
     if (this.settling) return;
     this.settling = true; this.crossDirty = false;
     try { this._settle(); } finally { this.settling = false; }
@@ -589,11 +590,13 @@ class Table {
     const a = { p: Math.max(0, ag.combatPower(att)), t: A.toughness, dmg: att.damage, wc: 0, dt: false, dead: false, dealt: 0 };
     const bs = block.blockers.filter(b => b.zone === 'battlefield').map(b => { const B = dg.chars(b); return { b, p: Math.max(0, dg.combatPower(b)), t: B.toughness, k: B.keywords, dmg: b.damage, wc: 0, dt: false, dead: false, dealt: 0, safe: preventsCombat(this, ag, att, dg, b) }; });
     let through = 0;
+    const thr = { first: 0, regular: 0 }, dealt = [];       // trample damage and damage dealt, per combat damage step (damage events)
     const step = first => {
+      const st = first ? 'first' : 'regular';
       const aHits = !a.dead && (first ? strikesFirst(ak) : (!strikesFirst(ak) || ak.has('double strike')));
       const hitters = bs.filter(x => !x.dead && (first ? strikesFirst(x.k) : (!strikesFirst(x.k) || x.k.has('double strike'))));
       let back = 0, backC = 0, dt = false;
-      for (const x of hitters) { if (x.p <= 0 || preventsCombat(this, dg, x.b, ag, att)) continue; const n = ag.allButOne(att, x.p); if (asCounters(x.k)) backC += n; else back += n; x.dealt += n; if (x.k.has('deathtouch') && n > 0) dt = true; }
+      for (const x of hitters) { if (x.p <= 0 || preventsCombat(this, dg, x.b, ag, att)) continue; const n = ag.allButOne(att, x.p); if (asCounters(x.k)) backC += n; else back += n; x.dealt += n; if (n > 0) dealt.push([dg, x.b, att, n, st]); if (x.k.has('deathtouch') && n > 0) dt = true; }
       const toX = new Map();
       if (aHits) {
         let power = a.p;
@@ -602,9 +605,9 @@ class Table {
           // lethal damage (702.19c): its toughness (already lowered by counters) less the damage marked on it
           const need = ak.has('deathtouch') ? 1 : Math.max(1, x.t - x.dmg);
           const give = i === live.length - 1 && !ak.has('trample') ? power : Math.min(power, need);
-          if (give > 0) { power -= give; if (!x.safe) { const n = dg.allButOne(x.b, give); toX.set(x, n); a.dealt += n; if (ak.has('deathtouch') && n > 0) x.dt = true; } }
+          if (give > 0) { power -= give; if (!x.safe) { const n = dg.allButOne(x.b, give); toX.set(x, n); a.dealt += n; if (n > 0) dealt.push([ag, att, x.b, n, st]); if (ak.has('deathtouch') && n > 0) x.dt = true; } }
         });
-        if (ak.has('trample') && power > 0 && !preventsCombat(this, ag, att, dg, null)) through += power;
+        if (ak.has('trample') && power > 0 && !preventsCombat(this, ag, att, dg, null)) { through += power; thr[st] += power; }
       }
       // all of this step's damage is dealt at once, then its results apply
       for (const [x, n] of toX) { if (asCounters(ak)) { x.wc += n; x.t -= n; x.p = Math.max(0, x.p - n); } else x.dmg += n; }
@@ -616,8 +619,9 @@ class Table {
     };
     if (strikesFirst(ak) || bs.some(x => strikesFirst(x.k))) step(true);
     step(false);
-    const out = { attDies: a.dead, killed: bs.filter(x => x.dead).map(x => x.b), through };
+    const out = { attDies: a.dead, killed: bs.filter(x => x.dead).map(x => x.b), through, throughSteps: [[thr.first, 'first'], [thr.regular, 'regular']].filter(p => p[0] > 0) };
     if (!apply) return out;
+    for (const [h, src, to, n, st] of dealt) if (to.zone === 'battlefield') h.noteDealt(src, to, null, n, true, st);
     // A planeswalker that is a creature (Kaito) loses that much loyalty as well.
     const toAtt = a.dmg - (att.damage || 0) + a.wc;
     if (att.counters && att.counters.loyalty != null && toAtt > 0) att.counters.loyalty = Math.max(0, att.counters.loyalty - toAtt);
@@ -639,7 +643,7 @@ class Table {
     return out;
   }
   /** A blocked attacker: damage both ways. Returns trample damage that reaches the player. */
-  fight(ag, att, block) { return this.duel(ag, att, block, true).through; }
+  fight(ag, att, block) { const out = this.duel(ag, att, block, true); this.lastFight = out; return out.through; }   // lastFight.throughSteps: trample damage per step
 
   // ── the game ───────────────────────────────────────────────────────────────
   /** One player's turn (and any extra turns), then the cleanup everywhere: the body of play()'s round loop. */

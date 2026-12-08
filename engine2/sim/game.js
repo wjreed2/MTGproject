@@ -13,6 +13,7 @@
 const { parseCost, cloneCost, parseProduced, planPayment, spentNeeds, costsFor } = require('./mana');
 const { tokenDef, copyFace, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_SPELLED, keywordSpelled, isManaAbility } = require('./cards');
 const F = require('./filter');
+const DE = require('./damage-events');
 const effects = require('./effects');
 const COV = require('./coverage');
 const AURA_KEY = { op: 'aura_target' };          // an Aura spell's target in its ctx.picked / ctx.tpPick
@@ -179,12 +180,12 @@ class Game {
         }
         // v7: "can't be blocked" / "can't block" / "can't be destroyed"… read as keywords on what they restrict.
         const rk = e.op === 'restriction' ? R.restrictionKeywords(e, a) : null;
-        if (rk) { for (const kw of rk) out.push({ src, e: { op: 'grant_keyword', keyword: kw, condition: unlessCond(e.condition) }, filter, self: !filter, cross: !!filter && (filter.controller === 'opp' || filter.controller === 'any') }); continue; }
+        if (rk) { for (const kw of rk) out.push({ src, e: { op: 'grant_keyword', keyword: kw, condition: unlessCond(e.condition) }, filter, self: !filter, cross: !!filter && (filter.controller === 'opp' || filter.controller === 'any' || attachedAway(this, src, filter)) }); continue; }
         // v7: a granted static ability ('All Slivers have "This creature gets +1/+1 as long as you control a Swamp."'): the grantees have it.
         if (e.op === 'grant_ability' && e.granted && e.granted.kind === 'static' && (R.classifyStatic(rec, e) || {}).kind === 'grant_static') {
           for (const x of e.sub || []) {
             const xs = R.restrictionKeywords(x, a) ? R.restrictionKeywords(x, a).map(kw => ({ op: 'grant_keyword', keyword: kw, condition: x.condition })) : [x];
-            for (const y of xs) out.push({ src, e: Object.assign({}, y, { target: null, condition: y.condition || e.condition }), filter, self: !filter, cross: !!filter && (filter.controller === 'opp' || filter.controller === 'any') });
+            for (const y of xs) out.push({ src, e: Object.assign({}, y, { target: null, condition: y.condition || e.condition }), filter, self: !filter, cross: !!filter && (filter.controller === 'opp' || filter.controller === 'any' || attachedAway(this, src, filter)) });
           }
           continue;
         }
@@ -203,7 +204,7 @@ class Game {
         }
         // "this creature gets…" with no filter: applies to the source itself.
         // "All creatures…" / "creatures your opponents control…" reach the other seats at a table.
-        out.push({ src, e, filter, self: !filter, cross: !!filter && (filter.controller === 'opp' || filter.controller === 'any') });
+        out.push({ src, e, filter, self: !filter, cross: !!filter && (filter.controller === 'opp' || filter.controller === 'any' || attachedAway(this, src, filter)) });
       }
       } finally { for (let i = n0; i < out.length; i++) out[i].rec = rec; if (COV.COV.on && out.length > n0) COV.staticListed(src, rec, this); }   // effect coverage (coverage.js)
     }
@@ -390,6 +391,7 @@ class Game {
     // "is dealt damage", "becomes untapped", state triggers…): logged, so the card does not pass while it does nothing.
     for (const rec of d.triggers) {
       const ev = rec.a && rec.a.trigger && rec.a.trigger.event;
+      if ((ev === 'deals_damage' || ev === 'dealt_damage') && !rec.keyword && !DE.spec(rec, d)) { this.skip(name, 'damage trigger not read: ' + String(rec.a.text || '').slice(0, 80)); continue; }
       if (!ev || rec.keyword || aliasOf(rec) || KERNEL_EVENTS.has(ev) || SAME_EVENT[ev]) continue;
       this.skip(name, 'trigger event never happens in play (' + ev + '): ' + String(rec.a.text || '').slice(0, 80));
     }
@@ -1008,6 +1010,7 @@ class Game {
     }
     if (info && info.damage && info.src) info.src.dealtKey = this.dmgKey();   // "a creature that dealt damage this turn": to a player counts too
     if (info && info.damage) n = this.modDamage(n, info.src, { combat: !!info.combat });
+    if (info && info.damage) this.noteDealt(info.src, null, opp.game || opp, n, !!info.combat, info.step);
     // "If an opponent would lose life during your turn, they lose twice that much life instead" (Bloodletter of Aclazotz).
     let lost = n;
     if (!(info && info.infect) && (!this.table || this.table.active === this)) for (const o of this.bf) if ((o.def._bleed == null ? (o.def._bleed = /if an opponent would lose life during your turn, they lose twice that much life instead/i.test(o.def.text || '')) : o.def._bleed) && !o.neutered) lost *= 2;
@@ -1039,6 +1042,8 @@ class Game {
   lose(reason) { if (this.table) return this.table.eliminate(this, reason); if (this.over) return; if (!/conced/i.test(String(reason || '')) && this.bf.some(o => !o.neutered && /\byou can'?t lose the game\b/i.test(o.def.text || ''))) return; this.over = true; this.won = false; this.winReason = reason; this.note(`LOSS — ${reason}`); }
 
   sba() {
+    // Damage being dealt (Game#dmgBatch): its triggers trigger first, the state-based actions follow as the batch closes.
+    { const T = this.table || this; if (T.dmgOpen) { T.sbaWanted = true; return; } }
     for (let guard = 0; guard < 50; guard++) if (!this.sbaPass()) break;
   }
   /**
@@ -1141,6 +1146,7 @@ class Game {
     }
   }
   emit(event, payload) {
+    if (event === 'damage_batch') return this.dispatchDamage(payload.batch);     // the card pass's damage event (damage-events.js synth)
     this._emit(event, payload);
     // The other players at the table see it as an opponent's.
     if (this.table && payload !== undefined && !payload.fwd && payload.controller === 'you') this.table.forward(this, event, payload);
@@ -1185,7 +1191,7 @@ class Game {
         if (!this.active(src, rec)) continue;
         const alias = aliasOf(rec);
         if (alias) { if (alias !== event) continue; }
-        else if (tr.event !== event && SAME_EVENT[tr.event] !== event && !(tr.event === 'main_phase' && event === 'postcombat_main' && /\bmain phases\b|each main phase/i.test(rec.a.text || '')) && !(tr.event === 'deals_damage' && event === 'deal_combat_damage') && !(gyEvt && konrad(rec, event))) continue;
+        else if (tr.event !== event && SAME_EVENT[tr.event] !== event && !(tr.event === 'main_phase' && event === 'postcombat_main' && /\bmain phases\b|each main phase/i.test(rec.a.text || '')) && !(gyEvt && konrad(rec, event))) continue;
         // A copy of a spell is not cast: only "whenever you cast or copy …" / "…, or copy thereof" hears it.
         if (evt.copy && !COPY_TRIG.test(rec.a.text || '')) continue;
         if (tr.controller_scope === 'you' && evt.controller !== 'you') continue;
@@ -1325,14 +1331,15 @@ class Game {
     if (q.carry) { ctx.carried = true; for (const k of Object.keys(q.carry)) if (ctx[k] === undefined) ctx[k] = q.carry[k]; }   // a delayed trigger: what its maker knew
     const tc = restatedCond(rec) ? null : rec.a.trigger.condition;
     src.used = src.used || {};
-    if (rec.a.trigger.once_each_turn && src.used['t' + rec.idx] === this.turnKey) return null;
+    const doOnce = doOnceEachTurn(rec);       // "Do this only once each turn": it triggers each time; doing it is counted on resolution
+    if (rec.a.trigger.once_each_turn && !doOnce && src.used['t' + rec.idx] === this.turnKey) return null;
     if (rec.check && !rec.check(this, ctx)) return null;       // a keyword's own "if"
     if (tc && !konrad(rec, 'creature_card_gy')) {      // Syr Konrad's "condition" is the rest of his trigger, read in _emit
       const r = F.condition(this, tc, ctx);
       if (r === null) { this.skip(src.def.frontName || src.def.name, 'trigger condition: ' + tc.text); return null; }
       if (!r) return null;
     }
-    if (rec.a.trigger.once_each_turn) src.used['t' + rec.idx] = this.turnKey;
+    if (rec.a.trigger.once_each_turn && !doOnce) src.used['t' + rec.idx] = this.turnKey;
     return ctx;
   }
   /**
@@ -1371,7 +1378,11 @@ class Game {
     ctx.resolveCount = src.used[rk] = (src.used[rk] || 0) + 1;
     if (this.opts.trace && !src.def.isToken) this.note(`  ↳ ${src.def.name} triggers (${rec.keyword ? rec.a.text.toLowerCase() : aliasOf(rec) || rec.a.trigger.event})`);
     if (aliasOf(rec) === 'leaves_gy' || rec.a.trigger.event === 'leaves_graveyard') this._gyLeft = false;
-    if (rec.run) rec.run(this, ctx); else effects.run(this, rec.a.effects, ctx);
+    if (doOnceEachTurn(rec)) {
+      if (src.used['t' + rec.idx] === this.turnKey) { this.note(`    ${src.def.name}: already done this turn`); return; }
+      if (rec.run ? rec.run(this, ctx) : effects.run(this, rec.a.effects, ctx)) src.used['t' + rec.idx] = this.turnKey;
+    }
+    else if (rec.run) rec.run(this, ctx); else effects.run(this, rec.a.effects, ctx);
     this.sba();
   }
   /**
@@ -1499,6 +1510,7 @@ class Game {
     if (!(n > 0) || !o || o.zone !== 'battlefield') return 0;
     n = this.shieldCreature(o, n);
     if (!(n > 0)) return 0;
+    this.noteDealt(src, o, null, n, false);
     this.noteDamage(o, src);
     const kw = this.srcKw(src);
     this.markDamage(o, n, { counters: kw.has('infect') || kw.has('wither'), deathtouch: kw.has('deathtouch') });
@@ -1528,6 +1540,7 @@ class Game {
     const k = o.counters.loyalty != null ? 'loyalty' : o.counters.defense != null ? 'defense' : null;
     if (!k) return 0;
     o.counters[k] = Math.max(0, o.counters[k] - n);
+    this.noteDealt(src, o, null, n, false);
     this.noteDamage(o, src);
     if (src && this.srcKw(src).has('lifelink')) ((src.home && src.home.you) ? src.home : this).gainLife(n);
     (o.home || this).dirty();
@@ -1536,12 +1549,74 @@ class Game {
   /** Damage to you from `src`: poison counters from a source with infect (120.3b), else life loss. Returns the amount. */
   damageYou(n, src) {
     if (!(n > 0) || this.shielded) return 0;
+    this.noteDealt(src, null, this, n, false);
     if (src) src.dealtKey = this.dmgKey();
     const kw = this.srcKw(src);
     if (kw.has('infect')) { this.you.poison = (this.you.poison || 0) + n; this.dirty(); this.note(`    ${this.name} gets ${n} poison counter${n > 1 ? 's' : ''}`); }
     else this.loseLife(n);
     if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).gainLife(n);
     return n;
+  }
+  /**
+   * Damage dealt (CR 120), for the "deals damage" / "is dealt damage" triggers (damage-events.js): `to` an object, or `pl` a
+   * player (a Game, or a goldfish opponent's record). Damage dealt at the same time is one batch (Game#dmgBatch); outside
+   * one, each amount is its own event. Prevented damage never gets here.
+   */
+  noteDealt(src, to, pl, amount, combat, step) {
+    if (!(amount > 0)) return;
+    const T = this.table || this;
+    const srcCtl = src && src.home && src.home.you ? src.home : this;
+    const r = { src: src || null, srcCtl, by: this, to: to || null, pl: to ? null : pl, amount, combat: !!combat, step: step || null, first: to ? to.hurtKey !== this.dmgKey() && !(T.dmgOpen || []).some(x => x.to === to) : true };
+    if (T.dmgOpen) T.dmgOpen.push(r); else this.dispatchDamage([r]);
+  }
+  /** Run fn as one damage event: what it deals is dealt at the same time (one OPS call; one combat damage step). */
+  dmgBatch(fn) {
+    const T = this.table || this;
+    if (T.dmgOpen) return fn();
+    T.dmgOpen = [];
+    let b;
+    try { return fn(); } finally {
+      b = T.dmgOpen; T.dmgOpen = null;
+      if (b.length) this.dispatchDamage(b);
+      if (T.sbaWanted) { T.sbaWanted = false; if (this.table) { for (const h of this.table.games) if (!h.eliminated) h.sba(); this.table.settle(); } else this.sba(); }
+    }
+  }
+  /** A batch of damage records: every seat's "deals damage" / "is dealt damage" triggers that it sets off are queued. */
+  dispatchDamage(batch) {
+    if (!batch || !batch.length) return;
+    const T = this.table, games = T ? T.games : [this];
+    const steps = [...new Set(batch.map(r => r.step || ''))].sort((a, b) => (a === 'first' ? -1 : 0) - (b === 'first' ? -1 : 0));
+    for (const st of steps) {
+      const b = batch.filter(r => (r.step || '') === st);
+      for (const h of games) if (!h.eliminated && !h.over) h._damageTriggers(b);
+    }
+  }
+  _damageTriggers(b) {
+    const c = this._refresh();
+    const isDmg = ev => ev === 'deals_damage' || ev === 'dealt_damage';
+    for (const src of c.trig) {
+      if (src.phasedOut) continue;
+      for (const rec of src.def.triggers) {
+        const ev = rec.a.trigger && rec.a.trigger.event;
+        if (!isDmg(ev) || rec.keyword || aliasOf(rec) || !this.active(src, rec)) continue;   // an alias (Risona: combat_damage_to_you) is heard by _emit
+        if (rec.gy ? src.zone !== 'graveyard' : src.zone !== 'battlefield') continue;
+        for (const evt of DE.instances(this, src, rec, b)) {
+          evt.event = ev;
+          this.queue.push({ src, rec, evt });
+          // Harmonic Prodigy, Wizard's Staff, Delney: this source's triggers happen again.
+          if (this.rules().srcTrigExtra) for (const x of this.rules().srcTrigExtra) {
+            if (x.another && x.src === src) continue;
+            if (x.attached ? x.src.attachedTo === src : F.matches(this, x.filter, src, x.src)) this.queue.push({ src, rec, evt });
+          }
+        }
+      }
+    }
+    // Triggers an Equipment, Aura or lord gives in quotation marks ("equipped creature has 'whenever this creature deals damage …'").
+    for (const k of this.rules().grantTriggers) {
+      if (k.holder || !isDmg(k.event) || k.src.neutered) continue;
+      const holders = k.attached ? (k.src.attachedTo && k.src.attachedTo.zone === 'battlefield' && this.bf.includes(k.src.attachedTo) ? [k.src.attachedTo] : []) : this.bf.filter(o => F.matches(this, k.filter, o, k.src));
+      for (const h of holders) for (const evt of DE.instances(this, h, k.rec, b)) { evt.event = k.event; this.queue.push({ src: h, rec: k.rec, evt }); }
+    }
   }
   /** 508.5a: the player an attacking creature attacks (or whose planeswalker it attacks), as it became an attacker this turn. */
   noteDefending(o) { const p = this.attackPlan && this.attackPlan.get(o); o.defending = p && p.game ? { game: p.game, turn: this.dmgKey() } : null; }
@@ -2678,6 +2753,10 @@ class Game {
           const tx = d.text || '', pt = /\b(\d+)\/(\d+)\b/.exec(tx);
           const still = /can'?t attack(?! you\b)|can'?t block|doesn'?t untap/i.test(tx), blank = /loses all (other )?(?:card types and )?abilities/i.test(tx);
           const moon = /enchanted permanent is a colou?rless land with "\{t\}: add \{c\}" and loses all other card types and abilities/i.test(tx);   // Imprisoned in the Moon
+          // Neither "can't attack or block" nor "loses all abilities" (Cryoshatter: "gets -5/-0", "when enchanted creature
+          // becomes tapped or is dealt damage, destroy it"): attached for real; its static reaches across (attachedAway).
+          if (!still && !blank && !moon) { obj.attachedTo = host; host.home.dirty(); this.dirty(); this.note(`    ${d.name} enchants ${host.home.name}'s ${host.def.name}`); }
+          else {
           obj.pacifies = host;
           if (still) host.pacified = obj;
           if (blank) host.neutered = { aura: obj, p: pt ? +pt[1] : null, t: pt ? +pt[2] : null, land: moon };
@@ -2685,6 +2764,7 @@ class Game {
           if (!still && !blank) host.pacified = obj;
           host.home.dirty();
           this.note(`    ${d.name} enchants ${host.home.name}'s ${host.def.name}: ${[still ? 'it can no longer attack or block' : '', blank ? 'it loses all abilities' + (pt ? ' and is ' + pt[0] : '') : ''].filter(Boolean).join('; ') || 'it can no longer attack or block'}`);
+          }
         } else if (host) obj.attachedTo = host;
       }
     } else {
@@ -3692,33 +3772,42 @@ class Game {
         const rb = this.ringLevel >= 3 && this.ringBearer && blocks.get(this.ringBearer);
         if (rb) this.afterCombat.push(() => { for (const b of rb.blockers) if (b.zone === 'battlefield') { rb.dg.note(`    ${b.def.name} is sacrificed (it blocked the Ring-bearer)`); rb.dg.sacrifice(b); } });
       }
-      for (const o of this.combat.attackers.slice()) {
+      // One combat damage step is one damage event (Game#dmgBatch); a first-strike step's records are marked 'first'.
+      this.dmgBatch(() => { for (const o of this.combat.attackers.slice()) {
         if (this.over || o.zone !== 'battlefield') continue;
         const ch = this.chars(o);
         let dmg = Math.max(0, this.combatPower(o)) * (ch.keywords.has('double strike') ? 2 : 1);
         const toxic = ch.keywords.has('toxic') ? o.def.keywords.get('toxic') : null;   // lost toxic (Old Way Phyrexian): none
         const opp = this.pilot.chooseDefender(this, o, dmg);
         if (!opp) break;
-        if (blocks && blocks.has(o)) { dmg = this.table.fight(this, o, blocks.get(o)); if (dmg <= 0) continue; }
+        // The damage of each combat damage step (510.4): a double striker unblocked deals it twice, each its own event.
+        let parts;
+        if (blocks && blocks.has(o)) { this.table.lastFight = null; this.table.fight(this, o, blocks.get(o)); parts = (this.table.lastFight && this.table.lastFight.throughSteps) || []; if (!parts.length) continue; }
         else if (dmg > 0 && this.table && opp.game && this.table.prevents(this, o, opp.game, null)) { this.note(`    ${o.def.name}'s combat damage is prevented`); continue; }
+        else { const p = dmg / (ch.keywords.has('double strike') ? 2 : 1); parts = ch.keywords.has('double strike') ? [[p, 'first'], [p, 'regular']] : [[p, ch.keywords.has('first strike') ? 'first' : 'regular']]; }
         // Sent at a planeswalker rather than its controller: the damage comes off its loyalty.
         const walker = dmg > 0 && this.walkerPlan && this.walkerPlan.get(o);
         if (walker && walker.zone === 'battlefield' && walker.home && walker.counters && walker.counters.loyalty > 0) {
-          dmg = this.modDamage(dmg, o, { combat: true, perm: true });
-          walker.counters.loyalty -= dmg; this.noteDamage(walker, o);
-          this.note(`    ${o.def.name} hits ${walker.home.name}'s ${walker.def.name} for ${dmg} (loyalty ${Math.max(0, walker.counters.loyalty)})`);
-          walker.home.dirty(); walker.home.sba();
-          if (ch.keywords.has('lifelink')) this.gainLife(dmg);
+          for (const [n0, step] of parts) {
+            if (!(walker.zone === 'battlefield' && walker.counters.loyalty > 0) || !(n0 > 0)) continue;
+            const n = this.modDamage(n0, o, { combat: true, perm: true });
+            this.noteDealt(o, walker, null, n, true, step);
+            walker.counters.loyalty -= n; this.noteDamage(walker, o);
+            this.note(`    ${o.def.name} hits ${walker.home.name}'s ${walker.def.name} for ${n} (loyalty ${Math.max(0, walker.counters.loyalty)})`);
+            walker.home.dirty(); walker.home.sba();
+            if (ch.keywords.has('lifelink')) this.gainLife(n);
+          }
           continue;
         }
-        if (dmg > 0) {
+        for (const [n0, step] of parts) {
+          if (!(n0 > 0) || opp.dead) continue;
           // infect, lifelink: Game#damageOpp reads them from the source; toxic only if damage was dealt (702.164c)
-          dmg = this.damageOpp(opp, dmg, { combat: true, damage: true, src: o, commander: o.isCommander });
-          if (!(dmg > 0)) continue;
+          const n = this.damageOpp(opp, n0, { combat: true, damage: true, src: o, commander: o.isCommander, step });
+          if (!(n > 0)) continue;
           if (toxic && !opp.dead) { opp.poison += parseInt(toxic, 10) || 1; this.checkOpp(opp); }
-          hits.push([o, dmg, opp]);
+          hits.push([o, n, opp]);
         }
-      }
+      } });
       if (this.table) { this.table.step = 'damage'; this.table.settle(); }
       // Combat damage to the monarch takes the crown.
       for (const [, , opp] of hits) if (opp && opp.game && opp.game.you.monarch && !this.you.monarch) this.becomeMonarch();
@@ -3934,22 +4023,28 @@ const TRAINING_REC = { a: { kind: 'triggered', trigger: { event: 'attack', contr
   run: (g, ctx) => { const s = ctx.src; if (s.zone !== 'battlefield') return; g.addCounter(s, '+1/+1', 1); g.note(`    training: a +1/+1 counter on ${s.def.name}`); } };
 /** A trigger "condition" that only restates the trigger event itself (Vampiric Dragon: "a creature dealt damage by this creature
  * this turn dies", already the event and its subject): nothing more to check. An "if …" clause is a real condition. */
+/** An Aura or Equipment of this player's on another player's permanent: its "enchanted creature gets …" reaches across (Table#crossEffects). */
+function attachedAway(g, src, filter) { return !!(src.attachedTo && src.attachedTo.home && src.attachedTo.home !== g && /^(enchanted|equipped) /i.test(String(filter.text || '').trim())); }
+/** "…, you may have ~ deal that much damage to any target. Do this only once each turn." (She-Hulk): the limit is on doing it. */
+function doOnceEachTurn(rec) { return !!(rec.a && /\bdo this only once each turn\b/i.test(rec.a.text || '')); }
 function restatedCond(rec) {
   if (rec._restated !== undefined) return rec._restated;
+  // A damage trigger's condition that only repeats its head ("combat damage", "deals damage to an opponent"): read by damage-events.js.
+  { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'deals_damage' || ev === 'dealt_damage') { const sp = DE.spec(rec, { name: '' }); if (sp && DE.condRead(rec, sp)) return (rec._restated = true); } }
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim().toLowerCase().replace(/[.,]$/, '');
   const head = String(rec.a.text || '').trim().toLowerCase().replace(/^(?:whenever|when) /, '');
   return (rec._restated = !!t && !/^(?:if|as long as|unless|only|during|while)\b/.test(t) && /^(?:whenever|when) /i.test(String(rec.a.text || '').trim()) && head.startsWith(t) && /^[,.]/.test(head.slice(t.length)));
 }
 const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };
 // Every event Game#emit / #_emit is called with (keep in step), plus those read another way: saga chapters
-// (Game#addCounter), "deals damage" (heard as deal_combat_damage).
+// (Game#addCounter), "deals damage" / "is dealt damage" (Game#dispatchDamage, damage-events.js).
 const KERNEL_EVENTS = new Set(['activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
   'combat_damage_to_you', 'counter_placed', 'countered_spell', 'creature_card_gy', 'creature_leaves_gy', 'daynight', 'deal_combat_damage',
   'die_roll', 'dies', 'discard', 'draw', 'draw_step', 'dungeon_completed', 'end_step', 'etb', 'exiled', 'exiled_from_hand', 'foretold',
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
   'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
   'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
-  'saga_chapter', 'deals_damage']);
+  'saga_chapter', 'deals_damage', 'dealt_damage']);
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();
