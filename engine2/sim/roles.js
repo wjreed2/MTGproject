@@ -165,6 +165,8 @@ function audit(def) {
       if (!/\brole token\b/i.test(s)) continue;
       const clause = s.replace(/^\s*(?:[IVX]+(?:, [IVX]+)* —|•)\s*/, '').replace(/^[^:"]*?:\s*(?=create\b)/i, '').replace(/^(?:when|whenever|at)\b[^,]*,\s*(?:if [^,]*,\s*)?(?:you may pay \{\d+\}\. if you do, )?/i, '').replace(/^if you do, /i, '').trim();
       if (READ.some(re => re.test(clause))) continue;
+      // Not Dead After All: the Role is made by a trigger the creature gains, "attached to it" = that creature, returned.
+      if (/^until end of turn, target creature you control gains "when this creature dies, return it to the battlefield tapped under its owner's control, then create an? (?:cursed|monster|royal|sorcerer|virtuous|wicked|young hero) role token attached to it\."\s*$/i.test(s.trim())) continue;
       out.push('Role token: not read: ' + s.trim().slice(0, 90));
     }
   }

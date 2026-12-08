@@ -669,10 +669,20 @@ const settleAll = (t, me) => { me.flush(); t.settle(); me.flush(); };
   check('Royal Treatment with its target gone: no Royal Role is created (303.4i / the spell has no legal target)', rolesOf(me).length === 0 && !me.bf.some(o => o.def.name === 'Royal'), rolesOf(me).length);
 }
 {
+  // Not Dead After All: the creature gains "When this creature dies, return it to the battlefield tapped …, then create a
+  // Wicked Role token attached to it." — it dies, returns tapped, and the Wicked Role is attached to it.
+  const { t, g: [me], put } = pod([['Not Dead After All', 'Hill Giant'], ['Grizzly Bears']]);
+  lands(me, put, 'Swamp', 3);
+  const hg = put(me, 'Hill Giant');
+  castAt(me, put, 'Not Dead After All', hg);
+  me.move(hg, 'graveyard'); settleAll(t, me);
+  check('Not Dead After All: the Giant dies, returns tapped with a Wicked Role attached (4/4); nothing flagged', hg.zone === 'battlefield' && hg.tapped && roleOn(me, hg).join() === 'wicked' && ch(hg).power === 4 && !skipsOf(me, 'Not Dead After All').length, [hg.zone, roleOn(me, hg), skipsOf(me, 'Not Dead After All')]);
+}
+{
   // The deck check: the Role sentences the kernel does not read are recorded, not passed.
   const aud = n => ROLESM.audit(require('../engine2/sim/cards').buildDef(row(n))), flagged = n => aud(n).some(x => /^Role token: not read/.test(x));
-  check('Role audit: "for each" Roles (Asinine Antics, Become Brutes, Twisted Sewer-Witch), Roles granted in quotes (Not Dead After All, Giant Inheritance) are flagged',
-    ['Asinine Antics', 'Become Brutes', 'Twisted Sewer-Witch', 'Not Dead After All', 'Giant Inheritance'].every(flagged), ['Asinine Antics', 'Giant Inheritance'].map(aud));
+  check('Role audit: "for each" Roles (Asinine Antics, Become Brutes, Twisted Sewer-Witch) and Giant Inheritance\'s granted attack trigger are flagged',
+    ['Asinine Antics', 'Become Brutes', 'Twisted Sewer-Witch', 'Giant Inheritance'].every(flagged), ['Asinine Antics', 'Giant Inheritance'].map(aud));
   check('…Unassuming Sage ("If you do, create … attached to it") and Curse of the Werefox are read', !flagged('Unassuming Sage') && !flagged('Curse of the Werefox'));
 }
 
