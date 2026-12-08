@@ -1794,7 +1794,7 @@ function makePilot(options) {
       // A counterspell: only the player whose spell it would stop fights back.
       let hitsMine = 0;
       if (ex('counter') && !aim && item.ctx && item.ctx.picked) for (const [e, xs] of item.ctx.picked) for (const x of xs) if (!x.kind && x.home === g && x.zone === 'battlefield' && REMOVES.has(e.op)) hitsMine = Math.max(hitsMine, threat(g, x));
-      if (hitsMine < 9 && (aim ? aim.g !== g || spellThreat(g, aim.obj) < 5 : spellThreat(g, spell) < 5)) return null;
+      if (hitsMine < 9 && (aim ? aim.g !== g || !aim.obj || spellThreat(g, aim.obj) < 5 : spellThreat(g, spell) < 5)) return null;
       if (g.table.uncounterable(item)) return null;
       let best = null;
       for (const o of g.you.hand) {

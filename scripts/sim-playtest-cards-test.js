@@ -1570,5 +1570,14 @@ console.log('Every card tried — owner-deck cards the per-card pass found');
     { jr: !!jr, noted: jr && jr.noted, info: !!info, drew: me.you.hand.length - h0, skips: [...me.skips.keys()] });
 }
 
+{
+  // A spell on the stack aimed at an ability (not a spell): the AI's counterspell check reads it without throwing.
+  const { t, g, put } = pod([['Counterspell', 'Island x2'], ['Hill Giant']]);
+  const me = g[0]; put(me, 'Island'); put(me, 'Island'); put(me, 'Counterspell', 'hand');
+  const hg = put(g[1], 'Hill Giant', 'hand');
+  let threw = null; try { me.pilot.chooseCounter(me, { kind: 'spell', g: g[1], obj: hg, ctx: {}, aim: { kind: 'ability', g: me } }); } catch (e) { threw = e.message; }
+  check('a counterspell check on a spell aimed at an ability does not throw (Vraska sweep crash)', !threw, threw);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
