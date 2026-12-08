@@ -4606,6 +4606,9 @@ const K2_WRONG = {
   'Two-Handed Axe // Sweeping Cleave': '"Whenever equipped creature attacks, double its power until end of turn": the equipped creature\'s power is not doubled',
   'The Council of Four': '"Whenever a player casts their second spell during their turn": it triggers on the first spell too',
   'Super State': '"Enchanted creature has base power and toughness 9/9": not applied; "it deals that much damage to each other opponent": the damaged opponent is dealt it again',
+  'Firion, Wild Rose Warrior': '"Whenever a nontoken Equipment you control enters, create a token that\'s a copy of it …": no token is made',
+  'Sokenzan, Crucible of Defiance': '"Create two 1/1 colorless Spirit creature tokens. They gain haste until end of turn.": the Spirits do not gain haste',
+  'Echoing Assault': '"Create a token that\'s a copy of that creature, except it\'s 1/1": a full-size copy is made as well as a 1/1 one',
   'Stormshriek Feral // Flush Out': '"(Then shuffle this card into its owner\'s library.)": Flush Out is exiled as an adventure instead',
   // K7b (harmonize cards): sentences other than harmonize that the kernel does not play right
   'Winternight Stories': '"Then discard two cards unless you discard a creature card": the choice is made as the spell is cast (a mode), before the three cards are drawn; it is the player\'s choice on resolution, after drawing',
