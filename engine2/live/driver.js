@@ -24,6 +24,7 @@ const { HumanGame, makeHumanPilot, defResolver, nameMatches } = require('./human
 const DG = require('./dungeons');
 const L = require('./legal');
 const F = require('../sim/filter');
+const WARD = require('../sim/ward');
 
 const ZONES = ['battlefield', 'graveyard', 'exile', 'command', 'hand', 'library'];
 const STEP_WINDOWS = ['upkeep', 'draw', 'combat', 'attackers', 'blockers', 'damage', 'end'];
@@ -1176,46 +1177,6 @@ function makeDriver(c, port, hs) {
       if (!S || !S.live) return;
       if (item.kind === 'spell') { S.castItems.push(item); S.sync(); S.flush(); }
       else D.abilityOp(item, 'push');
-      if (!item.copy && !item.ward) D.ward(item);
-    },
-    /**
-     * Ward (live tables only; batch simulation treats it as moot): a permanent with ward that a spell or ability
-     * of an opponent targets triggers, and the spell or ability is countered unless its controller pays the ward
-     * cost. The trigger is shown going on the stack and resolving at once (nobody gets priority in between).
-     */
-    ward(item) {
-      const T = D.T, payer = item.g, ctx = item.ctx;
-      if (!payer || !ctx || !ctx.picked || !ctx.picked.size) return;
-      const warded = [];
-      for (const xs of ctx.picked.values()) for (const x of xs || []) {
-        if (!x || x.kind || x.zone !== 'battlefield' || !x.home || x.home === payer || warded.includes(x)) continue;
-        if (x.home.hasKw(x, 'ward')) warded.push(x);
-      }
-      for (const x of warded) {
-        if (T.stack.indexOf(item) < 0) return;                                  // already countered by an earlier ward
-        const h = x.home, raw = String(x.def.keywords.get('ward') || '');
-        const txt = raw + ' ' + String(x.def.text || '');
-        const m = /^\s*\{?(\d+)\}?\s*$/.exec(raw) || /\bward\s*(?:—|-)?\s*\{(\d+)\}/i.exec(txt) || /\bward (\d+)\b/i.exec(txt);
-        const life = /\bward\s*(?:—|-)\s*pay (\d+) life\b/i.exec(txt);
-        if (!m && !life) { D.unreadAdd('skip', h, x.def.name, 'ward cost not read: ' + (raw || 'none').slice(0, 40)); continue; }
-        const what = item.kind === 'spell' ? item.obj.def.name : (item.label || 'that ability');
-        const trig = { kind: 'ability', trigger: true, ward: true, g: h, src: x, label: x.def.name + ' (ward)', ctx: { picked: new Map() } };
-        D.abilityOp(trig, 'push');
-        let paid = false;
-        if (life) {
-          const n = +life[1];
-          const yes = payer.you.life > n && (payer === D.H ? D.yesno({ what: 'ward', card: x, amount: n, text: `${x.def.name} has ward: pay ${n} life, or ${what} is countered?`, dflt: true }) : payer.you.life > n + 5);
-          if (yes) { payer.loseLife(n); paid = true; }
-        } else {
-          const n = +m[1], plan = L.payPlan(payer, { generic: n, pips: [] }, null);
-          const yes = !!plan && (payer === D.H ? D.yesno({ what: 'ward', card: x, amount: n, text: `${x.def.name} has ward {${n}}: pay {${n}}, or ${what} is countered?`, dflt: true }) : true);
-          if (yes && plan) { payer.pay(plan); paid = true; }
-        }
-        if (!paid && item.kind === 'spell') T.counter(item, h);
-        else if (!paid) { const i = T.stack.indexOf(item); if (i >= 0) T.stack.splice(i, 1); }
-        D.abilityOp(trig, 'resolve');
-        D.S.sync(); D.S.push({ type: 'say', seat: h.seat, weight: 0.6, text: paid ? `${payer === D.H ? "You pay" : D.S.who(payer.seat) + " pays"} for ${x.def.name}'s ward` : `${x.def.name}'s ward counters ${what}` }); D.S.flush();
-      }
     },
     // ── steps, stops and structural ops ──────────────────────────────────────
     /** A step or phase of `g`'s turn begins: one small op (each at most once per turn and combat). */
@@ -1311,8 +1272,10 @@ function makeDriver(c, port, hs) {
         const got = D.pickFrom(cands, D.pre.targets, max);
         if (got.length >= min && got.length) { D.pre.targets = D.pre.targets.filter(t => !got.some(o => D.refMatches(o, t))); return got; }
       }
+      // A target with ward (702.21) says what it will cost the person, before they choose it.
+      const optOf = o => { const r = D.opt(o); if (spec.what === 'targets' && o && !o.kind && o.zone === 'battlefield' && o.home && o.home !== D.H) { const w = WARD.instances(o.home, o).map(x => x.cost ? x.cost.text : 'cost not read'); if (w.length) r.name = `${r.name} (ward: ${w.join(' + ')})`; } return r; };
       return D.ask({ kind: 'choose', what: spec.what, purpose: spec.purpose || null, source: spec.source ? D.ref(spec.source) : null, min, max, private: !!spec.private,
-        options: cands.map(o => D.opt(o)), default: { choose: dflt.map(keyOf) }, ...(spec.suggest === false ? { suggest: false } : {}), text: spec.text }, a => {
+        options: cands.map(optOf), default: { choose: dflt.map(keyOf) }, ...(spec.suggest === false ? { suggest: false } : {}), text: spec.text }, a => {
         const got = D.pickFrom(cands, a && a.choose, max);
         return got.length >= min && got.length <= max ? got : dflt;
       });

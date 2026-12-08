@@ -146,8 +146,10 @@ function interpretText(text) {
   for (const [w, c] of [['white', 'W'], ['blue', 'U'], ['black', 'B'], ['red', 'R'], ['green', 'G']]) eat(new RegExp('\\b' + w + '\\b', 'g'), (g, o) => (o.def.colors || []).includes(c));
   eat(/\bcommanders?\b/g, (g, o) => !!o.isCommander);
   eat(/^\s*one or more\b(?=[a-z\s-]*\bcards?\s*$)/g, null);                     // "whenever one or more nonland cards are milled": each card's event
+  // "Each creature you control with a counter on it" (Cathedral Acolyte): a counter of any kind ("a" is not a kind).
+  eat(/\bwith (?:a|one or more) counters? on (?:it|them)\b/g, (g, o) => !!o.counters && Object.values(o.counters).some(v => v > 0));
   eat(/\bwith (a |an |one or more )?(?!no )([a-z0-9+\/-]+) counters? on (it|them)\b/g, null);
-  { const cm = /\bwith (?:a |an |one or more )?(?!no )([a-z0-9+\/-]+) counters? on (?:it|them)\b/.exec(key); if (cm) preds.push((g, o) => ((o.counters || {})[cm[1]] || 0) > 0); }
+  { const cm = !/\bwith (?:a|one or more) counters? on (?:it|them)\b/.test(key) && /\bwith (?:a |an |one or more )?(?!no )([a-z0-9+\/-]+) counters? on (?:it|them)\b/.exec(key); if (cm) preds.push((g, o) => ((o.counters || {})[cm[1]] || 0) > 0); }
   eat(/\bwith counters on (it|them)\b/g, (g, o) => !!o.counters && Object.values(o.counters).some(v => v > 0));
   eat(/\bthat attacked(?: this turn)?\b/g, (g, o) => o.attackedKey === g.turnKey);
   eat(/\bhistoric\b/g, (g, o) => o.def.isLegendary || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'));

@@ -397,7 +397,7 @@ class Table {
           if (!ctx) continue;
           if (this.loopShortcut(g, q)) break;
           effects.announce(g, q.rec.a.effects, ctx);
-          g.becameTargets(g.aimedBy(ctx), null);
+          g.becameTargets(g.aimedBy(ctx), null, ctx);
           this.stack.push({ kind: 'ability', trigger: true, g, src: q.src, label: q.src.def.name, effs: q.rec.a.effects || [], ctx, resolve: () => g._resolveTrigger(q, ctx) });
           any = true;
         }

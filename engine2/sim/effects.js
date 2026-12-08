@@ -203,7 +203,7 @@ function copyStackSpell(g, item, n, why, opts) {
         try { for (const rec of d.statics) announce(g, rec.a.effects, cctx); } finally { g.wantTarget = null; g.spreadTargets = sp0; }
         for (const x of g.aimedBy(cctx)) spread.add(x);
       }
-      g.becameTargets(g.aimedBy(cctx), shadow);
+      g.becameTargets(g.aimedBy(cctx), shadow, cctx);
       T.push({ kind: 'spell', copy: true, g, obj: shadow, info: {}, effs: d.isPermanent ? [] : d.statics.flatMap(rec => rec.a.effects || []), ctx: cctx, aim: cctx.aim, resolve: runIt });
     } else runIt();
     if (!d.isPermanent) g.emit('cast_spell', { obj: shadow, copy: true, from: 'copy', targets: [] });
@@ -1497,7 +1497,8 @@ const OPS = {
       for (const o of targets) g.addMod(o, { prot: 'from ' + pm[1].toLowerCase(), until: untilOf(e) });
       return targets.length > 0;
     }
-    for (const o of targets) g.addMod(o, { kw, until: untilOf(e) });
+    // ward granted until end of turn keeps its cost (ward.js instances)
+    for (const o of targets) g.addMod(o, kw === 'ward' ? { kw, until: untilOf(e), ward: e.keyword_param || ((/\bward\s*((?:\{[^}]+\})+|[—–-][^."(]+)/i.exec(e.text || '') || [])[1]) || null, wardText: e.text || '' } : { kw, until: untilOf(e) });
     return targets.length > 0;
   },
   put_counter(g, e, ctx) {
@@ -2285,7 +2286,7 @@ const OPS = {
       g.note(`    copy ${it.label}'s ability`);
       const c2 = Object.assign({}, it.ctx, { picked: null, announced: null, announcing: false, tpPick: null, tpLast: undefined, tpFollow: null, anyPick: null });
       announce(g, it.effs, c2);
-      g.becameTargets(g.aimedBy(c2), null);
+      g.becameTargets(g.aimedBy(c2), null, c2);
       T0.push({ kind: 'ability', g, src: it.src, label: it.label + ' (copy)', effs: it.effs, ctx: c2, copy: true, resolve: () => { if (fizzles(g, c2)) return; run(g, it.effs, c2); g.sba(); } });
       return true;
     }
@@ -2335,7 +2336,7 @@ const OPS = {
       const runIt = () => { if (fizzles(g, cctx)) return; for (const rec of d.statics) run(g, rec.a.effects, cctx); };
       if (T) {
         g.wantTarget = cctx.want; for (const rec of d.statics) announce(g, rec.a.effects, cctx); g.wantTarget = null;
-        g.becameTargets(g.aimedBy(cctx), shadow);   // a copy's targets are chosen too (707.10c)
+        g.becameTargets(g.aimedBy(cctx), shadow, cctx);   // a copy's targets are chosen too (707.10c)
         T.push({ kind: 'spell', copy: true, g, obj: shadow, info: {}, effs: d.statics.flatMap(rec => rec.a.effects || []), ctx: cctx, aim: cctx.aim, resolve: runIt });
       } else runIt();
       // "Whenever you cast or copy an instant or sorcery spell" (magecraft, Ral): the copy is an event of its own.
@@ -2719,7 +2720,7 @@ const OPS = {
         const ap = it.ctx.anyPick && it.ctx.anyPick.get(k); if (ap && ap.obj === was) it.ctx.anyPick.set(k, Object.assign({}, ap, { obj: to }));
         if (it.ctx.aimed && it.ctx.aimed.includes(was)) it.ctx.aimed = it.ctx.aimed.map(o => (o === was ? to : o));
         g.note(`    ${it.obj.def.name} now targets ${to.home && to.home !== it.g ? to.home.name + "'s " : ''}${to.def.name} (was ${was.def.name})`);
-        it.g.becameTargets([to], it.kind === 'spell' ? it.obj : null);   // the new target becomes a target of that spell or ability
+        it.g.becameTargets([to], it.kind === 'spell' ? it.obj : null, it.ctx);   // the new target becomes a target of that spell or ability
         return true;
       } }
     // Unstable Glyphbridge: "for each player, choose a creature with power 2 or less that player controls. Then destroy all

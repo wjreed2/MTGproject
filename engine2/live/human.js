@@ -421,6 +421,37 @@ function makeHumanPilot(D) {
       const what = [w.mana, w.life ? w.life + ' life' : ''].filter(Boolean).join(' and ');
       return D.yesno({ what: 'may_pay', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}pay ${what}?`, dflt: !w.life || g.you.life > w.life + 10 });
     },
+    /**
+     * Ward (702.21): the person's spell or ability targeted a permanent with ward and the ward trigger resolves. `payable`:
+     * the ways to pay they can afford (ward.js concrete parts). One way: pay it or not; several ("discard a card or pay
+     * {2}"): which, or none. The choices inside a payment (which card, which permanent) are asked by chooseDiscard /
+     * chooseSacrifice / chooseEvidence / chooseBlight as it is paid.
+     */
+    payWard(g, payable, info) {
+      const W = require('../sim/ward');
+      const x = info.src, whose = info.by && info.by.name ? `${info.by.name}'s ` : '';
+      const lost = info.uncounterable ? `${info.what} can't be countered, so nothing happens if you don't` : `otherwise ${info.what} is countered`;
+      if (payable.length === 1) {
+        const yes = D.yesno({ what: 'ward', card: x, text: `${whose}${x.def.name} has ward. Pay ${W.words(payable[0])}? (${lost})`, dflt: !info.uncounterable && ai.payWard(g, payable, info) !== null, yesWord: 'Pay', noWord: "Don't pay" });
+        return yes ? payable[0] : null;
+      }
+      const opts = payable.map(a => 'Pay: ' + W.words(a)).concat(["Don't pay"]);
+      const d = ai.payWard(g, payable, info), i = D.pickOne({ what: 'ward', card: x, text: `${whose}${x.def.name} has ward (${info.cost.text}): ${lost}`, options: opts, dflt: d ? payable.indexOf(d) : opts.length - 1 });
+      return payable[i] || null;
+    },
+    /** Ward's mana: paid like any cost the person pays (what they tapped beforehand first). */
+    planWardMana(g, cost) { return payPlan(g, cost, null); },
+    /** Collect evidence N (ward): the graveyard cards to exile, mana values adding up to N or more (701.59a). */
+    chooseEvidence(g, n) {
+      const cands = g.you.graveyard.slice(), d = ai.chooseEvidence ? ai.chooseEvidence(g, n) : null;
+      const sum = xs => xs.reduce((s, c) => s + (c.def.mv || 0), 0);
+      const pick = D.choose({ what: 'exile', text: `Collect evidence ${n}: exile cards from your graveyard with total mana value ${n} or more`, cands, min: 1, max: cands.length, dflt: d || cands, private: false });
+      return sum(pick) >= n ? pick : (d || cands);
+    },
+    /** Blight N (ward): the creature of yours that gets the -1/-1 counters. */
+    chooseBlight(g, cands, n) {
+      return D.choose({ what: 'blight', text: `Blight ${n}: put ${n} -1/-1 counter${n > 1 ? 's' : ''} on a creature you control`, cands, min: 1, max: 1, dflt: ai.chooseBlight ? ai.chooseBlight(g, cands, n) : [cands[0]] });
+    },
     chooseUnless(g, ctx, w) {
       const name = ctx && ctx.src ? ctx.src.def.name : 'It';
       if (w.discard) {

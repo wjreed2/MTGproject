@@ -15,6 +15,7 @@ const { tokenDef, copyFace, cloneIR, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_
 const F = require('./filter');
 const DE = require('./damage-events');
 const BE = require('./block-events');
+const WARD = require('./ward');
 const effects = require('./effects');
 const COV = require('./coverage');
 const AURA_KEY = { op: 'aura_target' };          // an Aura spell's target in its ctx.picked / ctx.tpPick
@@ -410,6 +411,7 @@ class Game {
     // Block requirements ("must be blocked if able", "blocks it if able", "all creatures able to block it do so", provoke):
     // the kernel's blockers never read them.
     if (/\bmust be blocked\b|\bblocks? (?:it|this creature|[^.,]{1,40}) (?:this turn |this combat |each combat )?if able\b|\bable to block [^.]{1,60} do so\b/i.test(d.text || '')) this.skip(name, 'block requirement not modelled: ' + /[^.\n]*(?:must be blocked|if able|do so)[^.\n]*/i.exec(d.text)[0].trim().slice(0, 80));
+    for (const r of WARD.audit(d)) this.skip(name, r);                     // ward (ward.js): every sentence naming ward is read, or recorded
     if (!d.isPermanent) return;
     // A triggered ability whose event the kernel never emits never triggers in play ("whenever this creature blocks",
     // "is dealt damage", "becomes untapped", state triggers…): logged, so the card does not pass while it does nothing.
@@ -1523,7 +1525,8 @@ class Game {
    * "Whenever this creature becomes the target of a spell [or ability]" (Goldspan Dragon): each permanent a spell, an
    * ability, a copy or a change of target now aims at, on its own side. `spell` is the spell object, or null for an ability.
    */
-  becameTargets(objs, spell) {
+  becameTargets(objs, spell, ctx) {
+    if (objs && objs.length && ctx) WARD.trigger(this, objs, ctx);       // ward (702.21): one trigger per instance, on the warded permanent's controller
     if (!objs || !objs.length || !this.listens('becomes_target')) return;
     for (const x of new Set(objs)) if (x && !x.kind && x.zone === 'battlefield' && x.def) { const h = x.home || this; h.emit('becomes_target', { obj: x, controller: 'you', spell: spell || null, caster: this }); }
   }
@@ -1534,7 +1537,7 @@ class Game {
     const T = this.table;
     if (!T) { effects.run(this, effs, ctx); return; }
     effects.announce(this, effs, ctx);
-    this.becameTargets(this.aimedBy(ctx), null);
+    this.becameTargets(this.aimedBy(ctx), null, ctx);
     T.push({ kind: 'ability', g: this, src, label, effs, ctx, resolve: () => {
       if (effects.fizzles(this, ctx)) { this.note(`    ${label}'s ability fizzles (no legal target)`); return; }
       effects.run(this, effs, ctx); this.sba();
@@ -3094,7 +3097,7 @@ class Game {
       if (this.table) this.table.stack.push({ kind: 'ability', trigger: true, g: this, src: j, label: j.def.name, effs: [], ctx: { src: j, trigger: true }, resolve: noteIt });
       else noteIt();
     }
-    this.becameTargets(aimed, obj);
+    this.becameTargets(aimed, obj, pre);
     // Cascade (once per instance — Maelstrom Wanderer's "Cascade, cascade" is two).
     { const n = cascadeCount(d); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
     if (castFrom === 'exile') this.emit('play_from_exile', { obj });
@@ -4775,7 +4778,7 @@ function faceDownDef(ward) {
   if (!FD_DEFS) {
     const base = tokenDef({ name: 'face-down creature', types: 'Creature', pt: '2/2' });
     const mk = w => Object.assign({}, base, { name: 'face-down creature', isToken: false, layout: 'normal', subtypes: [], subLc: [], colors: [], text: '', faceDown: true,
-      keywords: new Map(w ? [['ward', '{2}']] : []) });
+      keywords: new Map(w ? [['ward', '{2}']] : []), ward: undefined });   // ward.js reads ward {2} from the keyword
     FD_DEFS = [mk(false), mk(true)];
   }
   return FD_DEFS[ward ? 1 : 0];
