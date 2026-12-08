@@ -49,10 +49,28 @@ function preventsCombat(T, sg, src, vg, victim) {
   const vt = victim.def._fogTo != null ? victim.def._fogTo : (victim.def._fogTo = /prevent all combat damage that would be dealt to (and dealt by )?this creature/i.test(victim.def.text || ''));
   if (vt && !victim.neutered) return true;
   if (victim.preventKey === T.turnId()) return true;                 // a v7 prevent_damage aimed at this creature, this turn
+  if (colourShield(vg, victim, src)) return true;
   if (victim.attacking && vg.bf.some(o => (o.def._gate != null ? o.def._gate : (o.def._gate = /prevent all (?:combat )?damage that would be dealt to attacking creatures you control/i.test(o.def.text || ''))) && !o.neutered && !o.phasedOut)) return true;
   // Losheel: "…to attacking artifact creatures you control".
   if (victim.attacking && victim.def.types.has('artifact') && vg.bf.some(o => (o.def._gateArt != null ? o.def._gateArt : (o.def._gateArt = /prevent all combat damage that would be dealt to attacking artifact creatures you control/i.test(o.def.text || ''))) && !o.neutered && !o.phasedOut)) return true;
   return protectedFrom(vg, victim, src);
+}
+/**
+ * "Prevent all damage that black and/or red sources would deal to creatures you control this turn" (Surge of Salvation):
+ * `vg.colourShields` = [{ key, colours }]. Which creatures is decided as the damage would be dealt (they are the ones
+ * vg controls then); the source counts if it has any of the colours.
+ */
+function colourShield(vg, victim, src) {
+  const T = vg && vg.table, list = vg && vg.colourShields;
+  if (!T || !list || !list.length || !victim || !src || !src.def || !vg.isCreature(victim) || (victim.home || vg) !== vg) return false;
+  const cols = colourNow(src);
+  return list.some(s => s.key === T.turnId() && s.colours.some(c => cols.includes(c)));
+}
+/** A source's colours now: on the battlefield its characteristics (chars), elsewhere the card's. */
+function colourNow(src) {
+  const h = src.home;
+  if (src.zone === 'battlefield' && h && h.chars) { const c = h.chars(src); if (c && c.colors) return c.colors; }
+  return src.def.colors || [];
 }
 /** Does `obj` (in game g) have protection from `from`? Its own text and what its Auras and Equipment grant. */
 function protectedFrom(g, obj, from) {
@@ -66,7 +84,7 @@ function protectedFrom(g, obj, from) {
     const re = /protection from ([^.\n]+)/ig; let m;
     while ((m = re.exec(t))) {
       const w = m[1].toLowerCase();
-      if (/everything|\bcreatures\b/.test(w)) return true;
+      if (/everything/.test(w) || (/\bcreatures\b/.test(w) && from.def.isCreature)) return true;
       if (/each color that'?s not in your commander'?s color identity/.test(w)) { if (fc.some(c => !(g.identity || []).includes(c))) return true; continue; }
       if (/all colors|each color/.test(w)) { if (fc.length) return true; continue; }
       if (/multicolored/.test(w) && fc.length > 1) return true;
@@ -702,4 +720,4 @@ class Table {
 /** "This creature / <its name> can block only creatures with flying." on the card's own text. */
 const blockOnlyFliers = d => { const n = String(d.name || '').split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return new RegExp('(?:^|\\n)(?:this creature|' + n + ') can block only creatures with flying\\.?(?:\\n|$)', 'i').test(d.faceText || d.text || ''); };
 
-module.exports = { Table, preventsCombat, lockKinds, protectedFrom };
+module.exports = { Table, preventsCombat, lockKinds, protectedFrom, colourShield };

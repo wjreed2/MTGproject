@@ -702,7 +702,7 @@ class Game {
     }
     if (obj.pacifies && from === 'battlefield') { const h = obj.pacifies; if (h.pacified === obj) h.pacified = null; if (h.neutered && h.neutered.aura === obj) { if (h.neutered.land) h.notCreature = false; h.neutered = null; } if (h.home) h.home.dirty(); obj.pacifies = null; }
     // The commander goes back to the command zone instead of a graveyard / exile / hand / library.
-    if (obj.isCommander && from !== 'command' && to !== 'battlefield' && to !== 'stack' && to !== 'command' && !(to === 'exile' && opts && opts.blink)) to = 'command';
+    if (obj.isCommander && from !== 'command' && to !== 'battlefield' && to !== 'stack' && to !== 'command' && !(to === 'exile' && (opts.blink || opts.commanderExile))) to = 'command';
     if (obj.unearthed && from === 'battlefield' && to !== 'battlefield') { obj.unearthed = false; if (to !== 'exile') to = 'exile'; }
     // Persist / undying: read before the object forgets its counters.
     let comeback = null;
@@ -769,6 +769,7 @@ class Game {
       return false;
     }
     obj.zone = to;
+    obj.commanderExileChoice = to === 'exile' && obj.isCommander && !!opts.commanderExile;
     if (to === 'stack') return true;
     if (to === 'library') { if (opts.bottom) this.you.library.push(obj); else this.you.library.unshift(obj); }
     else this.you[to].push(obj);
@@ -1125,7 +1126,21 @@ class Game {
     for (const [p, o] of [[this, mine], [h, theirs]]) if (p && o && o.zone === 'library' && !p.pilot.keepOnTop(p, o)) { p.move(o, 'hand'); p.move(o, 'library', { bottom: true }); }
     return won;
   }
-  targetOpp() { return this.thatOpp && !this.thatOpp.dead ? this.thatOpp : this.focusOpp(); }
+  targetOpp() {
+    // While a target is being chosen (effects.chosenPlayer sets tpTargeting): only an opponent who can be targeted (702.11b).
+    if (this.tpTargeting) {
+      if (this.thatOpp && !this.thatOpp.dead && !this.thatOpp.game.playerHexproof()) return this.thatOpp;
+      let best = null; for (const o of this.opps) if (!o.dead && !o.game.playerHexproof() && (!best || o.life < best.life)) best = o; return best;
+    }
+    return this.thatOpp && !this.thatOpp.dead ? this.thatOpp : this.focusOpp();
+  }
+  /**
+   * "You have hexproof" / "You gain hexproof until end of turn" (702.11b): this player can't be the target of spells or
+   * abilities their opponents control. `youHexproof` = the turn key it lasts through (Surge of Salvation).
+   */
+  playerHexproof() { return !!(this.youHexproof && this.table && this.youHexproof === this.table.turnId()); }
+  /** The opponents this player may target now (an opponent with hexproof is not one). */
+  targetableOpps() { return this.livingOpps().filter(p => !p.game.playerHexproof()); }
   /** An opponent draws cards (their draw step, or one of your effects). */
   oppDraw(opp, n, info) {
     if (!opp || opp.dead || n <= 0) return;
@@ -1242,11 +1257,17 @@ class Game {
    * One check of the state-based actions (704.3): everything it puts into a graveyard leaves at the same time, so each
    * sees the others leave (603.10a: Game#_emit looks back at the batch, `lookBack`). Returns whether anything changed.
    */
+  // 903.9a: a commander that actually entered exile can be moved at the next state-based check.
+  returnExiledCommander() { return true; }
   sbaPass() {
     const T = this.table || this, own = !T.lookBack;
     if (own) T.lookBack = [];
     try {
       let changed = false;
+      for (const o of this.you.exile.filter(o => o.commanderExileChoice)) {
+        o.commanderExileChoice = false;
+        if (this.returnExiledCommander(o)) { this.move(o, 'command'); changed = true; }
+      }
       for (const o of this.bf.slice()) {
         if (!this.isCreature(o) || o.zone !== 'battlefield') continue;
         const ch = this.chars(o);
@@ -1263,6 +1284,19 @@ class Game {
           this.move(o, 'graveyard'); changed = true;
         }
         else if ((o.damage >= ch.toughness || dt) && !ch.keywords.has('indestructible')) { if (!this.umbraSave(o, this.regenShield(o)) && !this.regenerate(o)) this.move(o, 'graveyard'); changed = true; }   // 704.5g/h: destroyed
+      }
+      // 704.5s / 714.4: a Saga with at least as many lore counters as its final chapter number, and no chapter ability of its own
+      // that has triggered but not yet left the stack, is sacrificed (Urza's Saga: right after chapter III resolves).
+      for (const o of this.bf.slice()) {
+        if (o.zone !== 'battlefield' || !o.def.subtypes.includes('Saga') || o.neutered || o.blank) continue;
+        const ch = o.def.triggers.filter(r => r.a.trigger && r.a.trigger.event === 'saga_chapter');
+        if (!ch.length) continue;
+        const last = Math.max(...ch.flatMap(r => chapterNums(r)));
+        if (!Number.isFinite(last) || ((o.counters || {}).lore || 0) < last) continue;
+        const pending = (this.table ? this.table.stack : []).some(it => it.ctx && it.ctx.sagaChapter === o) || this.queue.some(q => q.src === o && q.rec && q.rec.a && q.rec.a.trigger && q.rec.a.trigger.event === 'saga_chapter');
+        if (pending) continue;
+        this.note(`${o.def.name} is sacrificed (last chapter)`);
+        this.sacrifice(o); changed = true;
       }
       // The other checks in one pass (one copy of the battlefield, not five).
       let seen = null;
@@ -1795,6 +1829,7 @@ class Game {
     if (!(n > 0) || !o || o.zone !== 'battlefield') return 0;
     // Protection (702.16e): damage from a source of a quality it is protected from is prevented (the creature's text, Auras, Equipment, granted).
     if (src && src.def && (o.home || this) && require('./table').protectedFrom(o.home || this, o, src)) { this.note(`    damage from ${src.def.name} to ${o.def.name} is prevented (protection)`); return 0; }
+    if (src && src.def && require('./table').colourShield(o.home || this, o, src)) { this.note(`    damage from ${src.def.name} to ${o.def.name} is prevented`); return 0; }
     n = this.shieldCreature(o, n);
     if (!(n > 0)) return 0;
     this.noteDealt(src, o, null, n, false);
@@ -2375,14 +2410,14 @@ class Game {
           units = units.concat(u);
         }
         if (!ok || units.length <= input + inputPips.length) continue;
-        options.push({ units, input, inputPips, life: (cost.life || 0) + pain, only, extra: extra || null, noTap: !!extra && !cost.tap });
+        options.push({ units, input, inputPips, life: (cost.life || 0) + pain, only, extra: extra || null, noTap: !!extra && !cost.tap, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null });
         if (sac) oneShot = true;
       }
       if (!options.length) continue;
       const choose = opts => {
         if (!opts.length) return null;
         let pick;
-        if (opts.every(o => o.units.length === 1 && !o.input && !o.life && !o.extra)) pick = { units: [[...new Set(opts.map(o => o.units[0]).join('').split(''))].join('')], input: 0, life: 0 };
+        if (opts.every(o => o.units.length === 1 && !o.input && !o.life && !o.extra)) pick = { units: [[...new Set(opts.map(o => o.units[0]).join('').split(''))].join('')], input: 0, life: 0, gainedRec: opts.length === 1 ? opts[0].gainedRec || null : null };   // (one option only: then the mana is that ability's)
         else {
           const net = o => o.units.length - o.input - (o.inputPips || []).length;
           // A land that taps for one mana with no strings is kept simple; the filter ability is used only when it nets more.
@@ -2401,7 +2436,7 @@ class Game {
           if ((mult > 1 || same) && made.length === 1 && made[0].length > 1) linked = { colours: made[0], build: c => build([c]) };
           pick = Object.assign({}, pick, { units: linked ? build([made[0][0]]) : [].concat(...Array(mult).fill(made), same ? Array(same).fill(made.length === 1 ? made[0] : [...new Set(made.join('').split(''))].join('')) : [], other) });
         }
-        return { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: pick.life, oneShot: oneShot && options.length === 1, extra: pick.extra || null, noTap: !!pick.noTap,
+        return { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: pick.life, oneShot: oneShot && options.length === 1, extra: pick.extra || null, noTap: !!pick.noTap, gainedRec: pick.gainedRec || null,
           bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze), mult: mult > 1 && !pick.input && !oneShot && !pick.noTap ? mult : 1, linked };
       };
       // Mana with a spending restriction is offered only for spells it may pay for (`sourcesFor`).
@@ -2519,6 +2554,8 @@ class Game {
     // a trigger that adds no mana is an ordinary triggered ability (605.1b), on the stack when a player next gets priority.
     // (Those that add mana are the source's manaBonus, cards.js; an unread one is flagged by Game#audit.)
     if (s.obj && this.listens('tapped_for_mana')) this.emit('tapped_for_mana', { obj: s.obj, controller: 'you' });
+    // a mana ability the permanent gained itself (Urza's Saga's "{T}: Add {C}") produced this mana: coverage sees its effect run
+    if (COV.COV.on && s.gainedRec) for (const e of s.gainedRec.a.effects || []) COV.paid(e, this);
   }
   /** There is one monarch at the table. */
   becomeMonarch() {
@@ -2622,10 +2659,11 @@ class Game {
       if (w) cut += this.bf.filter(o => F.hasSub(this, o, w) || o.def.types.has(w)).length;
       else this.skip(d.name, 'affinity with no readable subject');
     }
-    cost.generic = Math.max(0, cost.generic - cut);
+    // Cost increases go on before reductions, and any reduction left for X applies once its amount is chosen (601.2f).
+    const generic = cost.generic + (this.table ? this.table.spellTax(this, obj) : 0) - cut;
+    cost.generic = cost.x ? generic : Math.max(0, generic);
     // each coloured symbol off one pip of that colour (a hybrid pip that can be paid with it), if there is one; else nothing
     for (const p of pipCut) { let i = cost.pips.indexOf(p); if (i < 0) i = cost.pips.findIndex(x => x.length > 1 && x.includes(p)); if (i >= 0) cost.pips.splice(i, 1); }
-    if (this.table) cost.generic += this.table.spellTax(this, obj);            // "spells your opponents cast cost {2} more"
     return cost;
   }
   /** Can `obj` be cast now? Returns { cost, plan, x, mode } or null. */
@@ -2704,6 +2742,8 @@ class Game {
     }
     const d = obj.def;
     if (d.isLand) return null;
+    const exileEffect = this.table && effects.creatureExileEffect(d);
+    if (exileEffect && exileEffect.n?.kind !== 'x' && !effects.exileCreatureTargets(this, obj, true).length) return null;
     if (ALT_MODES.has(mode) && !d.alternative.some(a => a.name === mode)) return null;
     if (mode === 'bestow') {
       // Bestow: an Aura spell with enchant creature, so a creature of theirs to target (601.2c). Only a bestow cost that
@@ -2851,8 +2891,11 @@ class Game {
       // (X may be 0 by the rules; the AI never casts an X spell for nothing. The person's seat sets xMin 0: human.js.)
       if (x < (this.xMin != null ? this.xMin : 1)) return null;
       // "Exile X target creatures": no more X than there are creatures worth pointing it at.
-      if (this.table && /\bx target creatures\b/i.test(d.text || '')) { const k = this.foreignBf().filter(o => o.home.isCreature(o) && !o.isToken).length; if (!k) return null; x = Math.min(x, k); }
-      cost.generic += x * cost.x;
+      if (exileEffect?.n?.kind === 'x') {
+        x = Math.min(x, effects.exileCreatureTargets(this, obj, !!this.isHuman).length);
+        if (x < (this.xMin ?? 1)) return null;
+      }
+      cost.generic = Math.max(0, cost.generic + x * cost.x);
     }
     // Multikicker: as many kicks as the spare mana pays for; a card that is nothing unkicked waits for one.
     let kicks = 0, kickX = 0;
@@ -3122,6 +3165,17 @@ class Game {
         if (addlPick && addlPick.kind === 'pay_mana' && info.lifeOr) info = Object.assign({}, info, { cost: info.lifeOr.cost, plan: info.lifeOr.plan });
         if (addlPick) this.note(`    ${d.name}: pays ${addlPick.kind === 'pay_mana' ? addlPick.mana : addlPick.n + ' life'} as its additional cost`);
       } }
+    let pre = null;
+    const exileEffect = this.table && effects.creatureExileEffect(d);
+    if (exileEffect) {
+      pre = { src: obj, x: info.x, spell: true, want: opts?.target || null, aim: opts?.aim || null };
+      this.wantTarget = pre.want;
+      try { for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); }
+      finally { this.wantTarget = null; }
+      const n = exileEffect.n?.kind === 'x' ? info.x || 0 : 1;
+      const targets = pre.picked.get(exileEffect) || [];
+      if (targets.length !== n || new Set(targets).size !== n) return false;
+    }
     const spent = info.cost.generic + info.cost.pips.length;
     // Which permanents' mana paid for it ("when that mana is spent to cast…", "if mana from a Treasure was spent").
     { const byId = new Map(this.sources().map(s => [s.id, s.obj])); obj.paidWith = info.plan.tap.map(id => byId.get(id)).filter(Boolean); }
@@ -3233,12 +3287,13 @@ class Game {
     this.move(obj, 'stack');
     this.audit(obj);
     // Targets are chosen as the spell is cast, before anything triggers on the cast ("…that targets only Zada").
-    let pre = null;
     if (this.table) {
-      pre = { src: obj, x: info.x, spell: true, want: (opts && opts.target) || null, aim: (opts && opts.aim) || null };
-      if (!d.isPermanent && info.mode !== 'overload') { this.wantTarget = pre.want; for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); this.wantTarget = null; }
-      // An Aura spell targets what it will enchant (rule 303.4a): a permanent, a player, or (Animate Dead) a card in a graveyard.
-      else if (d.isAura) this._auraTarget(obj, pre);
+      if (!pre) {
+        pre = { src: obj, x: info.x, spell: true, want: (opts && opts.target) || null, aim: (opts && opts.aim) || null };
+        if (!d.isPermanent && info.mode !== 'overload') { this.wantTarget = pre.want; for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); this.wantTarget = null; }
+        // An Aura spell targets what it will enchant: a permanent, a player, or a card in a graveyard.
+        else if (d.isAura) this._auraTarget(obj, pre);
+      }
       this.casting = { obj, ctx: pre };
     }
     if (info.mode === 'exile') obj.playableUntil = 0;                         // the permission is used up: it cannot be cast from exile again
@@ -4048,7 +4103,7 @@ class Game {
     const last = Math.max(...chapters.flatMap(c => c.at));
     for (const c of chapters) if (c.at.includes(n)) {
       this.note(`${obj.def.name} — chapter ${ROMAN[n]}`);
-      this._ability(obj, obj.def.name, c.r.a.effects, { src: obj, abilityText: c.r.a.text || '' });
+      this._ability(obj, obj.def.name, c.r.a.effects, { src: obj, abilityText: c.r.a.text || '', sagaChapter: obj });
     }
     this.flush();
     // Sacrificed once the last chapter has left the stack (here: by the end of the turn at the latest).
@@ -4355,7 +4410,10 @@ class Game {
     const m = morphOf(fd.def);
     if (m) return m;
     // A manifested or cloaked creature card: for its mana cost.
-    if ((fd.how === 'manifest' || fd.how === 'cloak') && fd.def.isCreature && !fd.def.cost.x && !fd.def.noCost) return { kind: fd.how, cost: fd.def.cost };
+    if ((fd.how === 'manifest' || fd.how === 'cloak') && fd.def.isCreature && !fd.def.noCost) {
+      const cost = fd.def.cost.x ? Object.assign({}, fd.def.cost, { x: 0 }) : fd.def.cost; // 107.3g: X is zero off the stack.
+      return { kind: fd.how, cost };
+    }
     return null;
   }
   /** Face-down permanents that could be turned face up now, with the payment. */

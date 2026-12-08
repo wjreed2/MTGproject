@@ -331,7 +331,7 @@ console.log('read ahead (702.155): choose a chapter as it enters; only that chap
   me.pilot.chooseReadAhead = (gg, s, last) => { me._lastOffered = last; return 3; };
   const { o } = castFrom(me, put, 'The Elder Dragon War'); t.settle();
   const dragon = me.bf.find(x => x.isToken);
-  check('chapter III chosen (of III): enters with 3 lore counters, a 4/4 Dragon is made, chapter I did not deal damage', me._lastOffered === 3 && (o.counters || {}).lore === 3 && dragon && rg.zone === 'battlefield' && hg.damage === 0 && op.you.life === 40, { lore: o.counters, d: !!dragon, rg: rg.zone, life: op.you.life });
+  check('chapter III chosen (of III): only chapter III triggers (a 4/4 Dragon), chapter I did not deal damage; with its last chapter resolved the Saga is sacrificed at once (714.4)', me._lastOffered === 3 && o.zone === 'graveyard' && me.log.some(l => /The Elder Dragon War — chapter III/.test(l.text || '')) && !me.log.some(l => /The Elder Dragon War — chapter I$/.test(l.text || '')) && dragon && rg.zone === 'battlefield' && hg.damage === 0 && op.you.life === 40, { zone: o.zone, d: !!dragon, rg: rg.zone, life: op.you.life });
 }
 {
   const { t, g, put } = pod([['The Elder Dragon War'], ['Raging Goblin']]);

@@ -86,12 +86,16 @@ class HumanGame extends Game {
    */
   move(obj, to, opts) {
     const D = this.live;
-    if (D && D.S && D.S.live && obj && obj.isCommander && obj.zone !== 'command' && obj.zone !== 'limbo' && ['graveyard', 'exile', 'hand', 'library'].includes(to) && !this.eliminated) {
+    if (D && D.S && D.S.live && !opts?.commanderExile && obj && obj.isCommander && obj.zone !== 'command' && obj.zone !== 'limbo' && ['graveyard', 'exile', 'hand', 'library'].includes(to) && !this.eliminated) {
       const where = { graveyard: 'into your graveyard', exile: 'into exile', hand: 'into your hand', library: 'into your library' }[to];
       const yes = D.yesno({ what: 'commander_zone', card: obj, text: `${obj.def.name} would go ${where}. Put it into the command zone instead?`, dflt: true, yesWord: 'Command zone', noWord: to === 'exile' ? 'Exile' : to === 'hand' ? 'Hand' : to === 'library' ? 'Library' : 'Graveyard' });
       if (!yes) { obj.isCommander = false; try { return super.move(obj, to, opts); } finally { obj.isCommander = true; } }
     }
     return super.move(obj, to, opts);
+  }
+  returnExiledCommander(obj) {
+    if (!this.live?.S?.live) return super.returnExiledCommander(obj);
+    return this.live.yesno({ what: 'commander_zone', card: obj, text: `Put ${obj.def.name} into the command zone from exile?`, dflt: true, yesWord: 'Command zone', noWord: 'Exile' });
   }
   /** Shock lands: the person decides whether to pay the life. Everything else about entering tapped is the rules'. */
   _entersTapped(obj, dry) {
@@ -272,11 +276,16 @@ function makeHumanPilot(D) {
       if (min && cands.length === 1) return cands.slice();
       return D.choose({ what: 'targets', purpose: info && info.op, text: `${info && info.src ? info.src.def.name + ': c' : 'C'}hoose ${max === 1 ? 'one of your permanents' : 'up to ' + max + ' of your permanents'}${info && info.op ? ' ' + purposeWord(info.op) : ''}`, cands, min, max, dflt: ai.chooseOwnTargets(g, cands, max, info || {}), source: info && info.src });
     },
-    chooseEnemyTargets(g, cands, n, op, legal) {
+    chooseEnemyTargets(g, cands, n, op, legal, exact = false) {
       const all = legal ? legal() : cands;
       if (!all.length || n <= 0) return [];
       if (all.length === 1 && n >= 1) return all.slice();
       const src = g.liveSrc || null;
+      if (exact && all.length === n) return all.slice();
+      if (exact) {
+        const dflt = [...new Set(ai.chooseEnemyTargets(g, cands, n, op).concat(all))].slice(0, n);
+        return D.choose({ what: 'targets', purpose: op, text: `Choose ${n} targets ${purposeWord(op)}`, cands: all, min: n, max: n, dflt, source: src });
+      }
       return D.choose({ what: 'targets', purpose: op, text: `${src ? src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a target' : 'up to ' + n + ' targets'} ${purposeWord(op)}`, cands: all, min: 1, max: n, dflt: ai.chooseEnemyTargets(g, cands, n, op), source: src });
     },
     /** Venture into the dungeon: the person chooses the dungeon and the room at each fork (dungeons.js). */
@@ -584,7 +593,9 @@ function makeHumanPilot(D) {
     chooseRetargetItem(g, opts, src, aim) {
       const items = opts.map(o => o.it);
       if (aim && items.includes(aim)) return aim;
-      return D.chooseStack(items, null, `${src ? src.def.name + ': w' : 'W'}hich spell or ability does it target?`);
+      const list = items.map(it => ({ obj: it.obj || it.src, g: it.g, it }));        // an ability's item carries its source
+      const p = D.chooseStack(list, null, `${src ? src.def.name + ': w' : 'W'}hich spell or ability does it target?`);
+      return p ? p.it : null;
     },
     /** As Hydroelectric Specimen's trigger goes on the stack: the spell it targets (whether to redirect it is asked on resolution). */
     chooseRedirectItem(g, items, src) { return D.chooseStack(items, null, `${src ? src.def.name + ': w' : 'W'}hich spell does it target?`); },
@@ -593,11 +604,23 @@ function makeHumanPilot(D) {
       const may = /^you may\b/i.test(String((src && src.def.text) || '').split('\n').find(l => /new targets|change the target/i.test(l)) || '');
       if (may && !D.yesno({ what: 'may', card: src, text: `${src.def.name}: choose a new target for a spell on the stack?`, dflt: !!dflt })) return null;
       const items = opts.map(o => o.it);
-      const it = (aim && items.includes(aim)) ? aim : D.chooseStack(items, null, `${src ? src.def.name + ': w' : 'W'}hich spell gets a new target?`);
+      const it = (aim && items.includes(aim)) ? aim : ((D.chooseStack(items.map(x => ({ obj: x.obj || x.src, g: x.g, it: x })), null, `${src ? src.def.name + ': w' : 'W'}hich spell gets a new target?`) || {}).it || items[0]);
       const o = opts.find(x => x.it === it) || opts[0];
       const a = o.aims.length > 1 ? o.aims.find(x => dflt && x.k === dflt.k) || o.aims[0] : o.aims[0];
       const def0 = dflt && dflt.it === o.it && dflt.k === a.k ? dflt.to : a.cands[0];
-      const to = D.choose({ what: 'targets', purpose: 'retarget', text: `${src ? src.def.name + ': ' : ''}the new target of ${o.it.obj.def.name} (now ${a.was.def.name})`, cands: a.cands, min: 1, max: 1, dflt: [def0], source: src })[0] || def0;
+      const nm = x => (x.player ? x.player.name : x.def.name);
+      const text = `${src ? src.def.name + ': ' : ''}the new target of ${(o.it.obj || o.it.src).def.name} (now ${nm(a.was)})`;
+      let to;
+      if (a.cands.some(x => x.player) || a.was.player) {
+        // players among the choices (a spell aimed at a player, or any target): one list of players and permanents
+        const key = x => (x.player ? 'player:' + x.player.seat : D.opt(x).key);
+        const options = a.cands.map(x => (x.player ? { key: key(x), kind: 'player', seat: x.player.seat, name: x.player.name, life: x.player.you.life } : D.opt(x)));
+        if (a.cands.length === 1) to = a.cands[0];
+        else to = D.ask({ kind: 'choose', what: 'targets', purpose: 'retarget', min: 1, max: 1, source: src ? D.ref(src) : null, options, default: { choose: [key(def0)] }, text }, ans => {
+          const k = ans && [].concat(ans.choose || [])[0];
+          return a.cands.find(x => key(x) === k || (typeof k === 'number' && x.player && x.player.seat === k)) || def0;
+        });
+      } else to = D.choose({ what: 'targets', purpose: 'retarget', text, cands: a.cands, min: 1, max: 1, dflt: [def0], source: src })[0] || def0;
       return { it: o.it, k: a.k, was: a.was, to };
     },
     /** Hydroelectric Specimen: which spell (if any) now targets it. */
@@ -775,7 +798,7 @@ function makeHumanPilot(D) {
     /** "Enchant player" (a curse): which player it enchants. */
     choosePlayerForAura(g, aura) {
       const dflt = ai.choosePlayerForAura(g, aura) || g;
-      const opps = g.livingOpps();
+      const opps = g.targetableOpps();                 // an Aura spell targets (303.4a): not an opponent with hexproof
       if (!opps.length) return g;
       const options = opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life, _: p.game }))
         .concat([{ key: 'player:' + g.seat, kind: 'player', seat: g.seat, name: g.name, life: g.you.life, _: g }]);
