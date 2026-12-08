@@ -98,7 +98,7 @@ function isPhantom(e) {
 // picked on the spot.
 // The ops whose targets are chosen as the spell or ability goes on the stack (announce): each returns before doing anything
 // when ctx.announcing, having put its picks in ctx.picked (chosen()).
-const ANNOUNCE_OPS = new Set(['destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell',
+const ANNOUNCE_OPS = new Set(['awaken', 'destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell',
   'fight', 'gain_control', 'tap', 'phase_out', 'modular']);
 // …and the ops announced only when the effect names a target of its own (isTargeted): their other forms act on resolution.
 const ANNOUNCE_TARGETED = new Set(['return_from_gy', 'reanimate', 'untap', 'restriction', 'attach', 'set_pt', 'change_type', 'prevent_damage', 'copy_permanent', 'clone', 'choose', 'copy_spell']);
@@ -154,6 +154,43 @@ function pin(g, ctx, key, objs) {
   ctx.picked.set(key, objs); ctx.announced.add(key);
   for (const x of objs) notePick(x, ctx);
 }
+/** Entwine paid (702.42a): every mode of the spell's modal effect is chosen. */
+function entwinedModes(e, ctx) {
+  return ctx && ctx.spell && ctx.src && ctx.src.entwined && e.modes && e.modes.options ? e.modes.options.map((_, i) => i) : null;
+}
+/**
+ * Copies of a spell on the stack (replicate's trigger, 702.56a): each a copy of the spell as it is (or last was) on the
+ * stack — modes, X, kicked and the costs paid are copied (707.10) — put on the stack, not cast (no "whenever you cast"
+ * trigger; "cast or copy" ones do hear it). Each copy has its targets chosen anew (the person is asked; the original's are
+ * the default). A copy of a permanent spell resolves into a token (608.3f).
+ */
+function copyStackSpell(g, item, n, why) {
+  const T = g.table, orig = item.obj, d = copyFace(orig.def);
+  if (!n || n < 1) return false;
+  n = Math.min(n, capOf(g, 'spellCopies', MAX_SPELL_COPIES));
+  g.note(`    copy ${d.name} ×${n}${why ? ' (' + why + ')' : ''}`);
+  const spread = new Set(item.ctx ? g.aimedBy(item.ctx) : []);
+  for (let i = 0; i < n && !g.over; i++) {
+    const shadow = g.newObj(d, 'gone'); shadow.isCopy = true;
+    for (const k of ['kicked', 'xPaid', 'castX', 'paidX', 'entwined', 'spentAs', 'manaSpent', 'castMode', 'spreePicks', 'striveTargets', 'gift']) shadow[k] = orig[k];
+    const ic = item.ctx || {};
+    const cctx = { src: shadow, x: ic.x, spell: true, want: ic.want || null, aim: ic.aim || null };
+    if (ic.modePicks) cctx.modePicks = new Map(ic.modePicks);
+    const runIt = d.isPermanent ? () => { g.note(`    the copy of ${d.name} becomes a token`); g.createToken(d, {}); }
+      : () => { if (fizzles(g, cctx)) { g.note(`    the copy of ${d.name} fizzles (no legal target)`); return; } for (const rec of d.statics) run(g, rec.a.effects, cctx); };
+    if (T) {
+      if (!d.isPermanent) {
+        const sp0 = g.spreadTargets; g.spreadTargets = spread; g.wantTarget = cctx.want;
+        try { for (const rec of d.statics) announce(g, rec.a.effects, cctx); } finally { g.wantTarget = null; g.spreadTargets = sp0; }
+        for (const x of g.aimedBy(cctx)) spread.add(x);
+      }
+      g.becameTargets(g.aimedBy(cctx), shadow);
+      T.push({ kind: 'spell', copy: true, g, obj: shadow, info: {}, effs: d.isPermanent ? [] : d.statics.flatMap(rec => rec.a.effects || []), ctx: cctx, aim: cctx.aim, resolve: runIt });
+    } else runIt();
+    if (!d.isPermanent) g.emit('cast_spell', { obj: shadow, copy: true, from: 'copy', targets: [] });
+  }
+  return true;
+}
 /** Choose the targets of an effect list now, without doing anything. */
 function announce(g, list, ctx) {
   if (!g.table) return;
@@ -167,7 +204,8 @@ function announce(g, list, ctx) {
         if (ctx.announced.has(e)) continue;
         if (e.op === 'modal' && e.modes && e.modes.options) {
           ctx.announced.add(e);
-          const picks = g.pilot.chooseModes(g, moreModes(g, e, es[es.indexOf(e) + 1]), ctx);
+          // a copy keeps the modes of what it copies (707.10); an entwined spell has every mode (702.42a)
+          const picks = (ctx.modePicks && ctx.modePicks.get(e)) || entwinedModes(e, ctx) || g.pilot.chooseModes(g, moreModes(g, e, es[es.indexOf(e) + 1]), ctx);
           (ctx.modePicks = ctx.modePicks || new Map()).set(e, picks);
           if (g.opts.trace && e.modes.options.length > 1) g.note(`    choosing mode${picks.length > 1 ? 's' : ''} ${picks.map(i => i + 1).join(' and ')} of ${e.modes.options.length}`);
           for (const i of picks) walk(e.modes.options[i], depth + 1);
@@ -447,7 +485,7 @@ const OPS = {
     if (BITE.test(String(e.text || '').trim())) return bite(g, e, ctx);
     // "…damage to target player equal to the number of cards in that player's hand" (Vicious Shadows): the amount
     // follows the player picked — the person picks (live), the AI takes the fullest hand.
-    if (/^(?:equal to )?the number of cards in (?:that player'?s|their) hand$/i.test(String((e.n && e.n.formula) || '').trim()) && e.target && /^target_(player|opponent)$/.test(e.target.who || '')) {
+    if ((/^(?:equal to )?the number of cards in (?:that player'?s|their) hand$/i.test(String((e.n && e.n.formula) || '').trim()) || (e.n && e.n.kind === 'count' && e.n.of && e.n.of.zone === 'hand' && /^that player'?s hand$/i.test(String(e.n.of.text || '').trim()))) && e.target && /^target_(player|opponent)$/.test(e.target.who || '')) {
       const handOf = p => (p.game ? p.game.you.hand.length : (p.hand || 0));
       const fullest = () => { const o = g.livingOpps().slice().sort((a, b) => handOf(b) - handOf(a))[0]; return o ? { opp: o } : null; };
       let pick;
@@ -1825,11 +1863,17 @@ const OPS = {
       // "Put it onto the battlefield" about the card just revealed / looked at.
     if (from === 'library' && to === 'battlefield' && !ctx.revealed && ctx.last && ctx.last.length && ctx.last.every(o => o.zone === 'library')) ctx.revealed = ctx.last;
     const cands = g.you.hand.filter(o => o.def.isPermanent && F.matches(g, f, o, ctx.src) && !(o.def.isLegendary && g.bf.some(b => b.def.name === o.def.name)));
-      const [pick] = g.pilot.chooseCards(g, cands, 1, 'battlefield');
-      if (!pick) return false;
-      g.note(`    put ${pick.def.name} onto the battlefield`);
-      pick.putBy = ctx.src;                         // "if it wasn't put onto the battlefield with this ability" (Kodama of the East Tree)
-      g.move(pick, 'battlefield', { tapped: /\btapped\b/i.test(e.text || '') || /onto the battlefield tapped/i.test(ctx.abilityText || '') });
+      // "Put up to two creature cards from your hand onto the battlefield" (Tooth and Nail): that many, at once.
+      const upTo = /\bup to (two|three|four|five|\d+)\b/i.exec(e.text || '');
+      const k = upTo ? ({ two: 2, three: 3, four: 4, five: 5 }[upTo[1].toLowerCase()] || +upTo[1]) : 1;
+      const picks = [];
+      for (const o of (g.pilot.chooseCards(g, cands, k, 'battlefield') || []).filter(o => cands.includes(o))) { if (picks.length >= k) break; if (o.def.isLegendary && picks.some(p => p.def.name === o.def.name)) continue; picks.push(o); }
+      if (!picks.length) return false;
+      for (const pick of picks) {
+        g.note(`    put ${pick.def.name} onto the battlefield`);
+        pick.putBy = ctx.src;                         // "if it wasn't put onto the battlefield with this ability" (Kodama of the East Tree)
+        g.move(pick, 'battlefield', { tapped: /\btapped\b/i.test(e.text || '') || /onto the battlefield tapped/i.test(ctx.abilityText || '') });
+      }
       return true;
     }
     if (from === 'library' && to === 'battlefield' && ctx.revealed) {
@@ -2084,9 +2128,31 @@ const OPS = {
     }
     return true;
   },
+  /**
+   * Awaken N (702.113a), cast for its awaken cost: N +1/+1 counters on target land you control, and it becomes a 0/0
+   * Elemental creature with haste that is still a land — for good (no duration). The land is chosen as the spell is cast.
+   */
+  awaken(g, e, ctx) {
+    const pool = () => {
+      const own = g.bf.filter(o => g.isLandObj(o) && !g.hasKw(o, 'shroud'));
+      if (!own.length) return [];
+      const pick = g.pilot.chooseAwakenLand ? g.pilot.chooseAwakenLand(g, own, ctx.src, e.n) : own[0];
+      return [own.includes(pick) ? pick : own[0]];
+    };
+    const [land] = chosen(g, e, ctx, pool);
+    if (ctx.announcing || !land) return false;
+    if (land.zone !== 'battlefield' || (land.home || g) !== g || !g.isLandObj(land)) return false;      // no longer a land you control: an illegal target
+    const n = Math.max(0, e.n | 0);
+    g.addCounter(land, '+1/+1', n);
+    land.animated = { p: 0, t: 0, kw: ['haste'], until: null, sub: 'elemental', awaken: true };
+    (land.addedSubs = land.addedSubs || []).push({ sub: 'elemental', entry: land.bfEntries || 0, until: null });
+    g.dirty();
+    g.note(`    awaken ${n}: ${land.def.name} gets ${n} +1/+1 counter${n === 1 ? '' : 's'} and is a 0/0 Elemental creature with haste (still a land): ${g.chars(land).power}/${g.chars(land).toughness}`);
+    return true;
+  },
   modal(g, e, ctx) {
     if (!e.modes || !e.modes.options) return false;
-    const picks = (ctx.modePicks && ctx.modePicks.get(e)) || g.pilot.chooseModes(g, moreModes(g, e, ctx.next), ctx);      // chosen on announcement at a table
+    const picks = (ctx.modePicks && ctx.modePicks.get(e)) || entwinedModes(e, ctx) || g.pilot.chooseModes(g, moreModes(g, e, ctx.next), ctx);      // chosen on announcement at a table
     let did = false;
     for (const i of picks) did = run(g, e.modes.options[i], ctx) || did;
     return did;
@@ -3105,7 +3171,7 @@ function anyTargetDamage(g, e, ctx, n, who) {
   const playersOnly = who === 'target_opponent' || who === 'target_player' || (!!e.text && !/any target|creature|planeswalker/i.test(e.text));
   let pick = ctx.anyPick && ctx.anyPick.get(e);
   if (pick === undefined) {
-    pick = g.pilot.chooseAnyTarget(g, ctx, { n, text: e.text || '', playersOnly, who, filter: (e.target && e.target.object) || null }) || null;
+    pick = g.pilot.chooseAnyTarget(g, ctx, { n, text: e.text || (e.target && e.target.object && e.target.object.text) || '', playersOnly, who, filter: (e.target && e.target.object) || null }) || null;      // (the words may be on the target alone: "target player or planeswalker")
     (ctx.anyPick = ctx.anyPick || new Map()).set(e, pick);
     if (pick && pick.obj && ctx.announcing) { ctx.picked.set(e, [pick.obj]); notePick(pick.obj, ctx); }
   }
@@ -3947,4 +4013,4 @@ for (const op of ['reanimate', 'return_from_gy', 'gain_control']) {
   };
 }
 
-module.exports = { run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, graveyardReady, OPS, venture, takeInitiative, ringTempts, animateLand };
+module.exports = { copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, graveyardReady, OPS, venture, takeInitiative, ringTempts, animateLand };

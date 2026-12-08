@@ -119,6 +119,9 @@ function noTargetReason(g, def, obj) {
 function formModes(o, add) {
   if (o.def.bestowDef) add(o, 'bestow', { def: o.def.bestowDef });
   if (o.def.protoDef) add(o, 'prototype', { def: o.def.protoDef });
+  // Fuse: both halves from the hand as one spell (702.102). Awaken: for the awaken cost, with a land target (702.113).
+  if (o.def.fuseDef && o.zone === 'hand') add(o, 'fuse', { def: o.def.fuseDef });
+  if (o.def.awakenDef && o.zone === 'hand') add(o, 'awaken', { def: o.def.awakenDef });
 }
 /** Every way to start casting a spell the person has: [{ obj, mode, def }]. */
 function castCandidates(g) {
@@ -181,7 +184,7 @@ function castCandidates(g) {
 const faceName = d => String((d && d.name) || '').split(' // ')[0];
 const ALT_LIVE = ['emerge', 'warp', 'alt'];
 /** Live cast modes the driver pays itself (beside ALT_LIVE): 'subst', a cost paid instead of the mana cost. */
-const MODE_WORD = { emerge: 'emerge', warp: 'warp', alt: 'alternative cost', subst: 'its other cost', facedown: 'face down', foretell: 'foretold', prowl: 'prowl', madness: 'madness', flashback: 'flashback', escape: 'escape', evoke: 'evoke', dash: 'dash', blitz: 'blitz', spectacle: 'spectacle', suspend: 'suspend', overload: 'overload', bestow: 'bestow: an Aura', prototype: 'prototype', disturb: 'disturb, from your graveyard', free: 'without paying its mana cost', exile: 'from exile' };
+const MODE_WORD = { emerge: 'emerge', warp: 'warp', alt: 'alternative cost', subst: 'its other cost', facedown: 'face down', foretell: 'foretold', prowl: 'prowl', madness: 'madness', flashback: 'flashback', escape: 'escape', evoke: 'evoke', dash: 'dash', blitz: 'blitz', spectacle: 'spectacle', suspend: 'suspend', overload: 'overload', bestow: 'bestow: an Aura', prototype: 'prototype', disturb: 'disturb, from your graveyard', fuse: 'fused: both halves', awaken: 'awaken', free: 'without paying its mana cost', exile: 'from exile' };
 /**
  * g.castable for one way of casting, live modes included: 'command_back' is the back face of a modal double-faced
  * commander cast from the command zone (the sim casts it as 'back'; the commander tax is added here and counted when
@@ -504,7 +507,7 @@ function legalActions(g, opts) {
     const base = cloneCost(info.cost); if (xMax && c.def.cost.x) base.generic -= xMax * c.def.cost.x;
     const xZero = !xMax && !special && !fd && c.def && c.def.cost && c.def.cost.x;      // only X = 0 is affordable (a warp for {G})
     out.push({ id: 'cast:' + keyOf(c.obj) + ':' + c.mode, type: 'cast', card: card(c.obj), mode: c.mode, face: c.mode === 'back' || c.mode === 'command_back' || c.mode === 'disturb' ? 'back' : 'front', label: special ? `Foretell ${name} (exile it face down)` : `Cast ${name}${modeTxt}${(c.mode === 'bestow' || c.mode === 'prototype') && c.obj.zone === 'command' ? ' from the command zone' : ''}${xZero ? ' with X = 0' : ''}`, cost: costText(base) + (xMax ? ' + {X}' : ''), speed: inst ? 'instant' : 'sorcery',
-      x: xMax ? { min: g.xMin != null ? g.xMin : 1, max: xMax } : undefined, kicker: kick ? costText(kick) : undefined, counters: !special && !fd && c.def && countersSpell(c.def) ? true : undefined, faceDown: fd || special ? true : undefined, _: { obj: c.obj, mode: c.mode, info, mark: c.mark, exileAfter: c.exileAfter } });
+      x: xMax ? { min: g.xMin != null ? g.xMin : 1, max: xMax } : undefined, kicker: kick ? costText(kick) : undefined, buyback: optText(c, 'buyback', special || fd), entwine: optText(c, 'entwine', special || fd), replicate: optText(c, 'replicate', special || fd, g), counters: !special && !fd && c.def && countersSpell(c.def) ? true : undefined, faceDown: fd || special ? true : undefined, _: { obj: c.obj, mode: c.mode, info, mark: c.mark, exileAfter: c.exileAfter } });
   }
   // Turning a face-down permanent face up: a special action, any time they have priority.
   for (const f of quietly(g, () => (g.faceUpOptions ? g.faceUpOptions() : []))) {
@@ -579,6 +582,12 @@ function unplayable(g) {
   return out;
 }
 
+/** An optional cost the person is asked about as they cast (buyback, entwine, replicate): its words, for the action list. */
+function optText(c, kind, no, g) {
+  if (no || !c.def || c.mode === 'free') return undefined;
+  const sp = kind === 'replicate' && g ? g.replicateSpec(Object.assign({}, c.obj, { def: c.def })) : c.def.opt && c.def.opt[kind];
+  return sp ? sp.text : undefined;
+}
 /** Kicker (not multikicker): the extra cost, or null. */
 function kickerCost(def) {
   if (!def) return null;
@@ -616,6 +625,16 @@ function whyNotCast(g, obj, mode) {
     if (short) return `${name}: you cannot ${short.text} now`;
     if (!instantSpell(g, def) && !sorceryTiming(g)) return `${name} is a sorcery-speed spell: only in your own main phase with an empty stack`;
     return quietly(g, () => substInfo(g, obj)) ? null : `${name}: ${sb.text} — not now`;
+  }
+  if (mode === 'fuse' || mode === 'awaken') {
+    const fd = mode === 'fuse' ? obj.def.fuseDef : obj.def.awakenDef;
+    if (!fd) return `${name} has no ${MODE_WORD[mode]}`;
+    if (!instantSpell(g, fd) && !sorceryTiming(g)) return `${name} is a sorcery-speed spell: only in your own main phase with an empty stack`;
+    if (mode === 'awaken' && !g.bf.some(o => g.isLandObj(o) && !g.hasKw(o, 'shroud'))) return `${name}: awaken needs a land of yours to target`;
+    if (quietly(g, () => g.castable(obj, mode))) return null;
+    const nt = noTargetReason(g, fd, obj);
+    if (nt) return nt;
+    return `${name} (${MODE_WORD[mode]}) ${manaReason(g, mode === 'fuse' ? fd.cost : parseCost(String((obj.def.alternative.find(x => x.name === 'awaken') || {}).cost || '')), obj)}`;
   }
   if (ALT_LIVE.includes(mode)) {
     const a = altOf(obj.def, mode);

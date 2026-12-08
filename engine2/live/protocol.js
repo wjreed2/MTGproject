@@ -53,6 +53,9 @@
  * @property {string} [ability]  activate: the ability's index, 'L<n>' (loyalty), 'crew', 'cycling', 'unlock', 'prepared', 'h<n>', 'g<n>'
  * @property {{min:number,max:number}} [x]   the spell has X; the range they can pay
  * @property {string} [kicker]   the kicker cost, when they could pay it too
+ * @property {string} [buyback]  the buyback cost (asked as it is cast: yes/no, what 'buyback')
+ * @property {string} [entwine]  the entwine cost (asked as it is cast when every mode has a target: yes/no, what 'entwine')
+ * @property {string} [replicate] the replicate cost (asked as it is cast: a number, what 'replicate')
  * @property {boolean} [counters] the spell counters a spell (offered on a spell on the stack)
  * @property {boolean} [back]    play_land: the back face (modal double-faced land)
  *
@@ -171,7 +174,7 @@
  *
  * Intents (checked by the rules; refused with a private `refused` op and its reason if not legal now):
  *   play_land     { id? | card, back? }
- *   cast          { id? | card, mode?, targets?: [key | 'player:s' | { name }], x?, kick?, modes?: [index], tap?: [card] }
+ *   cast          { id? | card, mode?, targets?: [key | 'player:s' | { name }], x?, kick?, buyback?, entwine?, replicate?: n, modes?: [index], tap?: [card] }
  *                 targets / modes / x named here are used when the spell asks for them; the rest are prompts
  *   activate      { id? | card, ability?, text?, targets?, x? }    abilities, loyalty, crew, cycling, unlock, …
  *   tap_mana      { card | cards, color? }       tap a mana source into the pool ahead of a payment

@@ -395,7 +395,8 @@ function makeDriver(c, port, hs) {
     },
     /** A cast intent, made ready: X, kicker, how to pay, and its pre-chosen targets / modes. */
     castIntent(g, ev, action) {
-      const a = action._, obj = a.obj, def = (a.mode === 'back' || a.mode === 'command_back' || a.mode === 'disturb') && obj.def.backDef ? obj.def.backDef : a.mode === 'bestow' && obj.def.bestowDef ? obj.def.bestowDef : a.mode === 'prototype' && obj.def.protoDef ? obj.def.protoDef : obj.def;
+      const a = action._, obj = a.obj, def = (a.mode === 'back' || a.mode === 'command_back' || a.mode === 'disturb') && obj.def.backDef ? obj.def.backDef : a.mode === 'bestow' && obj.def.bestowDef ? obj.def.bestowDef : a.mode === 'prototype' && obj.def.protoDef ? obj.def.protoDef
+        : a.mode === 'fuse' && obj.def.fuseDef ? obj.def.fuseDef : a.mode === 'awaken' && obj.def.awakenDef ? obj.def.awakenDef : obj.def;
       let base = a.info;
       // Emerge: which creature is sacrificed (the cost is reduced by its mana value). Only those that leave it payable are offered.
       let sac = null;
@@ -437,11 +438,36 @@ function makeDriver(c, port, hs) {
       }
       let kicked = false;
       if (action.kicker) {
-        const kc = L.kickerCost(def), with2 = cloneCost(cost);
+        const kc = L.kickerCost(def);
+        // castable already paid the kicker when the mana allowed (the AI's choice): start from the cost without it
+        if (base.kicks && !base.kickX && kc) { cost.generic -= kc.generic; for (const p of kc.pips) { const j = cost.pips.indexOf(p); if (j >= 0) cost.pips.splice(j, 1); } }
+        const with2 = cloneCost(cost);
         with2.generic += kc.generic; with2.pips.push(...kc.pips);
         if (L.payPlan(g, with2, obj)) {
           kicked = ev.kick != null ? !!ev.kick : D.yesno({ what: 'kicker', card: obj, text: `Kick ${def.name} for ${action.kicker} more?`, dflt: false });
           if (kicked) { cost.generic = with2.generic; cost.pips = with2.pips; }
+        }
+      }
+      // Buyback, entwine, replicate (K2): optional costs, each asked with the total it makes (the person's seat starts from
+      // the cost without them: castable leaves them to the person). The parts that are not mana are paid as it is cast
+      // (Game#cast asks which permanents / cards).
+      let optB = false, optE = false, optR = 0;
+      if (a.mode !== 'free' && def.opt) {
+        const partsText = sp => sp.parts.map(p => p.kind === 'life' ? `pay ${p.n} life` : p.kind === 'energy' ? `pay ${p.n} energy` : p.kind === 'sacrifice' ? `sacrifice ${p.n}` : p.kind === 'discard' ? `discard ${p.n}${p.random ? ' at random' : ''}` : `tap ${p.n}`).join(', ');
+        const withOpt = (sp, k) => { const c = cloneCost(cost); for (let i = 0; i < k; i++) { c.generic += sp.mana.generic; c.pips.push(...sp.mana.pips); } return L.payPlan(g, c, obj) && g.optPartsOk(sp, obj, k) ? c : null; };
+        const total = (c, sp, k) => `${L.costText(c)}${sp.parts.length ? ' and ' + partsText(sp) + (k > 1 ? ' ×' + k : '') : ''}`;
+        const take = c => { cost.generic = c.generic; cost.pips = c.pips; };
+        const bb = def.opt.buyback, c1 = bb && withOpt(bb, 1);
+        if (c1) { optB = ev.buyback != null ? !!ev.buyback : D.yesno({ what: 'buyback', card: obj, text: `${def.name}: also pay its buyback cost (${bb.text})? It returns to your hand as it resolves. Total: ${total(c1, bb, 1)}`, dflt: false }); if (optB) take(c1); }
+        const en = def.opt.entwine, c2 = en && g.entwineTargetsOk(obj) && withOpt(en, 1);
+        if (c2) { optE = ev.entwine != null ? !!ev.entwine : D.yesno({ what: 'entwine', card: obj, text: `${def.name}: pay its entwine cost (${en.text}) to choose all modes? Total: ${total(c2, en, 1)}`, dflt: false }); if (optE) take(c2); }
+        const rp = g.replicateSpec(obj);
+        if (rp) {
+          let max = 0; while (max < 20 && withOpt(rp, max + 1)) max++;
+          if (max) {
+            optR = ev.replicate != null ? Math.max(0, Math.min(max, ev.replicate | 0)) : D.askNumber({ what: 'replicate', card: obj, text: `${def.name}: pay its replicate cost (${rp.text}) how many times? Each time makes a copy of the spell (0–${max})`, min: 0, max, dflt: 0 });
+            if (optR) take(withOpt(rp, optR));
+          }
         }
       }
       // Spree: which modes, each adding its cost (the AI's picks are the default); at least one.
@@ -476,7 +502,8 @@ function makeDriver(c, port, hs) {
       if (!plan) { D.refuse(`${def.name}: ${ev.tap ? 'the sources you named do not pay ' + L.costText(cost) : 'needs ' + L.costText(cost) + ' and that cannot be paid'}`, ev); return null; }
       const info = Object.assign({}, base, { cost, plan, x });
       delete info.sac; delete info.liveMode;
-      if (kicked) info.kicks = 1;                   // the sim's own kicker count ("for each time it was kicked")
+      if (action.kicker) info.kicks = kicked ? 1 : 0;   // the sim's own kicker count ("for each time it was kicked")
+      info.buyback = optB; info.entwine = optE; info.replicate = optR;
       if (spree) info.spree = spree;
       info.strive = strive;
       if (a.exileAfter) info.exileAfter = true;

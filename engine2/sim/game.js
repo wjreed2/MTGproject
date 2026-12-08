@@ -23,7 +23,7 @@ const EMPTY_KW = new Set();
 const KEYWORD_COUNTERS = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'trample', 'vigilance']);
 const MAX_MANA_PER_SOURCE = 60, MAX_COUNTERS = 1e9;
 const PERMANENT_TYPE_SET = new Set(['artifact', 'creature', 'enchantment', 'planeswalker', 'battle']);
-const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'overload', 'mutate', 'foretell', 'bestow']);
+const ALT_MODES = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'overload', 'mutate', 'foretell', 'bestow', 'awaken']);
 // Ways to cast a card that a commander may use from the command zone (the commander tax is owed on each).
 const COMMAND_MODES = new Set(['command', 'mutate', 'bestow', 'prototype']);
 // Overload: every "target" becomes "each".
@@ -256,7 +256,7 @@ class Game {
     if (obj.setT != null) ch.toughness = obj.setT;
     { const yc = obj.zone === 'battlefield' && F.yourTurnCreature(d); if (yc && this.isCreature(obj)) { ch.power = yc.p; ch.toughness = yc.t; } }   // Kaito: a 3/4 during your turn
     if (obj.basePT && obj.basePT.until === (this.table ? this.table.turnId() : this.turnKey)) { ch.power = obj.basePT.p; ch.toughness = obj.basePT.t; }   // Restless Vinestalk                       // an exchanged toughness (Tree of Redemption)
-    if (obj.animated && !d.isCreature && this.landAnimated(obj)) { ch.power = obj.animated.p; ch.toughness = obj.animated.t; for (const k of obj.animated.kw) ch.keywords.add(k); }   // a land that became a creature      // an earthbent land: a 0/0 with haste, plus its counters
+    if (obj.animated && (!d.isCreature || obj.animated.awaken) && this.landAnimated(obj)) { ch.power = obj.animated.p; ch.toughness = obj.animated.t; for (const k of obj.animated.kw) ch.keywords.add(k); }   // a land that became a creature      // an earthbent land: a 0/0 with haste, plus its counters
     if (obj.neutered) { ch.keywords = new Set(); if (obj.neutered.p != null) { ch.power = obj.neutered.p; ch.toughness = obj.neutered.t; } }
     if (obj.suspected) ch.keywords.add('menace');                   // suspected: menace (and can't block — Table#canBlock)
     c.chars.set(obj.id, ch);                                   // set early: guards recursion from count-based statics
@@ -341,6 +341,9 @@ class Game {
     // Springheart Nantuko: a payment offered only while attached, a copy of "that creature", else an Insect — not read.
     if (d.keywords.has('bestow') && /you may pay [^.]* if this permanent is attached to a creature you control/i.test(d.text || '')) this.skip(name, 'trigger not read: "you may pay … if this permanent is attached to a creature you control. If you do, create a token that\'s a copy of that creature"');
     if (d.keywords.has('disturb') && disturbUnread(d.backDef)) this.skip(name, disturbUnread(d.backDef));
+    for (const r of [].concat(d.optUnread || [], (d.backDef && d.backDef.optUnread) || [], d.formBase && d.formBase.optUnread || [])) this.skip(name, r);
+    // Replicate on a permanent spell: a copy of an Aura spell would need its own target to enchant (not modelled).
+    if (d.opt && d.opt.replicate && d.isAura) this.skip(name, 'replicate on an Aura spell: the copies\' Aura targets are not modelled');
     if (d.otherFaces.length && !d.backDef && !d.prepDef) this.skip(name, 'other face not played (' + d.layout + ')');
     if (d.ptFallback || (d.backDef && d.backDef.ptFallback)) this.skip(name, 'power/toughness from the hand-kept fallback (engine2/sim/face-pt.json): the catalog row has no face stats — run scripts/backfill-face-stats.js');
     if (d.isVehicle && !d.crew) this.skip(name, 'vehicle with no readable crew cost (never crewed)');
@@ -2073,9 +2076,13 @@ class Game {
   castable(obj, mode) {
     // Prototype (718.3): cast with its prototype mana cost, colour, power and toughness. Disturb (702.146): from the
     // graveyard, transformed, for its disturb cost. Costed as that face (taxes, reductions, payment: the engine's own).
-    if ((mode === 'prototype' || mode === 'disturb') && !obj._formCast) {
-      const face = mode === 'prototype' ? protoFace(obj) : disturbFace(obj);
+    // Fuse (702.102): both halves of a split card from the hand, as one spell. Awaken (702.113): for its awaken cost, with
+    // a land of ours to target (601.2c).
+    if ((mode === 'prototype' || mode === 'disturb' || mode === 'fuse' || mode === 'awaken') && !obj._formCast) {
+      const face = mode === 'prototype' ? protoFace(obj) : mode === 'disturb' ? disturbFace(obj) : mode === 'fuse' ? (obj.zone === 'hand' && !obj.frontDef && obj.def.fuseDef) : (!obj.frontDef && obj.def.awakenDef);
       if (!face) return null;
+      if (mode === 'awaken' && !this.bf.some(o => this.isLandObj(o) && !this.hasKw(o, 'shroud'))) return null;
+      if (mode === 'fuse' && !this.targetsAvailable(face.statics.flatMap(r => r.a.effects || []), obj)) return null;   // each half's targets (601.2c)
       const keep = obj.def; obj.def = face; obj._formCast = true;
       let r;
       try { r = this.castable(obj, mode); } finally { obj.def = keep; obj._formCast = false; }
@@ -2166,10 +2173,25 @@ class Game {
       else if (beholdCost(ac)) { if (!this.beholdPick(beholdCost(ac), obj)) return null; }       // "behold an Elf [and exile it]"
       else { this.skip(d.name, 'additional cost not modelled (never cast): ' + (ac.text || ac.kind)); return null; }
     }
-    // Buyback: pay it when the spare mana allows, and the spell returns to hand as it resolves.
-    let buyback = null;
-    { const bb = d.additional.find(ac => /^buyback\b/i.test(ac.text || '')); const bm = bb && /\{[^}]+\}(?:\{[^}]+\})*/.exec(bb.text || '');
-      if (bm && mode !== 'free') { const bc = parseCost(bm[0]), spare = this.available(obj) - cost.generic - cost.pips.length; if (spare >= bc.generic + bc.pips.length) { cost.generic += bc.generic; cost.pips.push(...bc.pips); buyback = bc; } } }
+    // Buyback (702.27), entwine (702.42), replicate (702.56): optional costs paid as it is cast (K2). The pilot decides
+    // (pilot.wantsOptional); the person's seat is asked in the live driver (castIntent), from this info.
+    const spareNow = () => this.available(obj) - cost.generic - cost.pips.length;
+    let buyback = null, entwine = null, replicate = 0, replicateCost = null;
+    if (mode !== 'free' && d.opt) {
+      const want = (kind, spec, max) => (this.pilot.wantsOptional ? this.pilot.wantsOptional(this, obj, kind, spec, max) : 0);
+      const bb = d.opt.buyback;
+      if (bb && spareNow() >= optMv(bb) && this.optPartsOk(bb, obj) && want('buyback', bb, 1)) { addCost(cost, bb.mana); buyback = bb.mana; }
+      const en = d.opt.entwine;
+      if (en && spareNow() >= optMv(en) && this.optPartsOk(en, obj) && this.entwineTargetsOk(obj) && want('entwine', en, 1)) { addCost(cost, en.mana); entwine = en.mana; }
+      const rp = this.replicateSpec(obj);
+      if (rp) {
+        const per = optMv(rp);
+        let max = per > 0 ? Math.floor(Math.max(0, spareNow()) / per) : 6;
+        while (max > 0 && !this.optPartsOk(rp, obj, max)) max--;
+        replicate = Math.max(0, Math.min(max, want('replicate', rp, max) | 0));
+        if (replicate) { for (let i = 0; i < replicate; i++) addCost(cost, rp.mana); replicateCost = rp.mana; }
+      }
+    }
     // Strive: "costs {1}{G} more to cast for each target beyond the first" — as many targets as are worth it and the mana pays.
     let strive = 0;
     { const sv = striveCost(d); if (sv && mode !== 'free') { const each = sv.generic + sv.pips.length, spare = this.available(obj) - cost.generic - cost.pips.length;
@@ -2255,7 +2277,9 @@ class Game {
     let plan = this.planPay(cost, obj);
     if (!plan && squadCost) { cost.generic -= squadCost.n * squadCost.kc.generic; for (let i = 0; i < squadCost.n; i++) for (const p of squadCost.kc.pips) cost.pips.splice(cost.pips.indexOf(p), 1); squad = 0; squadCost = null; plan = this.planPay(cost, obj); }
     if (!plan && kickCost) { cost.generic -= kickCost.generic; for (const p of kickCost.pips) cost.pips.splice(cost.pips.indexOf(p), 1); kicks = 0; kickX = 0; kickCost = null; plan = this.planPay(cost, obj); }
-    if (!plan && buyback) { cost.generic -= buyback.generic; for (const p of buyback.pips) cost.pips.splice(cost.pips.indexOf(p), 1); buyback = null; plan = this.planPay(cost, obj); }
+    if (!plan && replicateCost) { for (let i = 0; i < replicate; i++) subCost(cost, replicateCost); replicate = 0; replicateCost = null; plan = this.planPay(cost, obj); }
+    if (!plan && entwine) { subCost(cost, entwine); entwine = null; plan = this.planPay(cost, obj); }
+    if (!plan && buyback) { subCost(cost, buyback); buyback = null; plan = this.planPay(cost, obj); }
     if (!plan) return null;
     let lifeOr = null;
     if (orMana && mode !== 'free') {
@@ -2263,7 +2287,73 @@ class Game {
       const plan2 = this.planPay(cost2, obj);
       if (plan2) lifeOr = { ac: orMana.ac, cost: cost2, plan: plan2 };
     }
-    return { cost, plan, x, mode, delve, convoke, kicks, kickX, spree, buyback: !!buyback, squad, strive, lifeOr };
+    return { cost, plan, x, mode, delve, convoke, kicks, kickX, spree, buyback: !!buyback, entwine: !!entwine, replicate, squad, strive, lifeOr };
+  }
+  /** Can the parts of an optional cost other than mana be paid `times` times for `obj`? (Life: 119.4, a total at least the payment.) */
+  optPartsOk(spec, obj, times) {
+    const k = times || 1;
+    for (const p of spec.parts) {
+      const n = p.n * k;
+      if (p.kind === 'life' && this.you.life < n) return false;
+      if (p.kind === 'energy' && ((this.you.pcounters || {}).energy || 0) < n) return false;
+      if (p.kind === 'sacrifice' && F.select(this, p.what, obj).filter(o => o !== obj && o.zone === 'battlefield').length < n) return false;
+      if (p.kind === 'discard' && this.you.hand.filter(o => o !== obj).length < n) return false;
+      if (p.kind === 'tap' && this.tapCostPicks({ what: p.what }, obj).length < n) return false;
+    }
+    return true;
+  }
+  /** Pay the parts of an optional cost other than mana, `times` times; the choices are the pilot's (the person is asked). */
+  payOptParts(spec, obj, times, label) {
+    for (let i = 0; i < (times || 1); i++) for (const p of spec.parts) {
+      if (p.kind === 'life') { this.note(`    ${label}: pays ${p.n} life`); this.loseLife(p.n); }
+      else if (p.kind === 'energy') { const pc = this.you.pcounters = this.you.pcounters || {}; pc.energy = (pc.energy || 0) - p.n; this.note(`    ${label}: pays ${p.n} energy`); }
+      else if (p.kind === 'sacrifice') { const c = F.select(this, p.what, obj).filter(o => o !== obj && o.zone === 'battlefield'); for (const o of (this.pilot.chooseSacrifice(this, c, p.n) || []).filter(o => c.includes(o)).slice(0, p.n)) { this.note(`    ${label}: sacrifices ${o.def.name}`); this.sacrifice(o); } }
+      else if (p.kind === 'discard') {
+        const hand = this.you.hand.filter(o => o !== obj);
+        const picks = p.random ? (() => { const h = hand.slice(), out = []; for (let j = 0; j < p.n && h.length; j++) out.push(h.splice(Math.floor(this.rng() * h.length), 1)[0]); return out; })() : (this.pilot.chooseDiscard(this, p.n, obj) || []).filter(o => hand.includes(o)).slice(0, p.n);
+        for (const o of picks) { this.note(`    ${label}: discards ${o.def.name}${p.random ? ' at random' : ''}`); this.discard(o); }
+      } else if (p.kind === 'tap') { const tp = this.tapCostPicks({ what: p.what }, obj).slice(0, p.n); for (const o of tp) { o.tapped = true; this.note(`    ${label}: taps ${o.def.name}`); } this.dirty(); this.tappedNow(tp); }
+    }
+  }
+  /**
+   * The replicate cost of this spell: its own, else one a permanent gives it (Hatchery Sliver: "Each Sliver spell you cast
+   * has replicate. The replicate cost is equal to its mana cost."). Only one instance is paid (several instances are
+   * flagged: Game#audit).
+   */
+  replicateSpec(obj) {
+    const d = obj.def;
+    if (d.opt && d.opt.replicate) return d.opt.replicate;
+    if (d.subLc.includes('sliver') && this.bf.some(o => /each sliver spell you cast has replicate\. the replicate cost is equal to its mana cost/i.test(o.def.text || ''))) return { mana: Object.assign({}, d.cost, { pips: d.cost.pips.slice() }), parts: [], text: 'its mana cost' };
+    return null;
+  }
+  /** Entwine: every mode is chosen, so each mode's targets must be there (601.2c). */
+  entwineTargetsOk(obj) {
+    const m = obj.def.statics.flatMap(r => r.a.effects || []).find(e => e.op === 'modal' && e.modes && e.modes.options);
+    if (!m) return false;
+    return m.modes.options.every(opt => this.targetsAvailable(opt, obj));
+  }
+  /** Has every targeted effect in this list at least one legal target now (permanents on the battlefield, cards in graveyards; players always)? */
+  targetsAvailable(list, obj) {
+    for (const e of list || []) {
+      if (e.op === 'branch' && e.sub && !e.condition && !this.targetsAvailable(e.sub, obj)) return false;
+      const f = e.target && e.target.object;
+      if (!f || !e.target.n_targets || e.target.up_to || f.all || f.or_self || !/\btarget\b/i.test(String(e.text || f.text || 'target'))) continue;
+      const tys = f.types || [];
+      if (tys.length && tys.every(t => t === 'player' || t === 'opponent' || t === 'planeswalker') && tys.some(t => t !== 'planeswalker')) continue;   // "target player or planeswalker": a player is always there
+      if (/\b(any target|target player or|or player)\b/i.test(String(e.text || f.text || ''))) continue;
+      const any = Object.assign({}, f, { controller: null });
+      const own = f.controller === 'you', theirs = f.controller === 'opp';
+      if (f.zone === 'graveyard' || e.zone_from === 'graveyard') {
+        const gys = own ? [this.you.graveyard] : [this.you.graveyard].concat(this.table ? this.livingOpps().map(p => p.game.you.graveyard) : []);
+        if (!gys.flat().some(o => o !== obj && (() => { try { return F.matches(this, Object.assign({}, any, { zone: null }), o, obj); } catch (_) { return false; } })())) return false;
+        continue;
+      }
+      if (f.zone && f.zone !== 'battlefield') continue;
+      const pool = own ? this.bf : theirs ? this.foreignBf() : this.bf.concat(this.foreignBf());
+      const ok = pool.some(o => { const h = o.home || this; if (h.hasKw(o, 'shroud') || (h !== this && (h.hasKw(o, 'hexproof') || h.hasKw(o, 'protection')))) return false; try { return F.matches(this, any, o, obj); } catch (_) { return false; } });
+      if (!ok) return false;
+    }
+    return true;
   }
   /** Can one simple additional cost (sacrifice, discard, pay life, tap) be paid for `obj`? */
   addlPayable(ac, obj) {
@@ -2322,6 +2412,8 @@ class Game {
     else if (info.mode === 'bestow' && obj.def.bestowDef) obj.def = obj.def.bestowDef;
     else if (info.mode === 'prototype' && obj.def.protoDef) obj.def = obj.def.protoDef;
     else if (info.mode === 'disturb' && obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
+    else if (info.mode === 'fuse' && obj.def.fuseDef) obj.def = obj.def.fuseDef;          // both halves as one spell (702.102)
+    else if (info.mode === 'awaken' && obj.def.awakenDef) obj.def = obj.def.awakenDef;    // the awaken clause is part of the spell (702.113)
     const d = obj.def;
     // "pay 5 life or pay {2}": which one, before the mana is paid (castable planned both ways)
     let addlPick = null;
@@ -2343,6 +2435,11 @@ class Game {
     if (info.mode === 'mutate') { obj.mutateOnto = this.mutateHost(obj); if (obj.mutateOnto) this.note(`    mutating onto ${obj.mutateOnto.def.name}`); }
     this.pay(info.plan);
     if (info.cost.life) this.loseLife(info.cost.life);
+    // Optional costs (K2): the parts other than mana, paid with the rest of the cost (601.2h).
+    obj.buyback = !!info.buyback; obj.entwined = !!info.entwine; obj.replicated = info.replicate || 0;
+    if (info.buyback && d.opt && d.opt.buyback) this.payOptParts(d.opt.buyback, obj, 1, `${d.name} (buyback)`);
+    if (info.entwine && d.opt && d.opt.entwine) this.payOptParts(d.opt.entwine, obj, 1, `${d.name} (entwine)`);
+    if (info.replicate) { const rp = this.replicateSpec(obj); if (rp) this.payOptParts(rp, obj, info.replicate, `${d.name} (replicate)`); }
     if (info.mode === 'escape') {   // exile N other cards from the graveyard; the permanent "escaped" (Uro)
       const n = escapeExile(d) || 0, cands = this.you.graveyard.filter(o => o !== obj);
       const picks = (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n);
@@ -2390,7 +2487,7 @@ class Game {
     if (info.mode === 'command' || (COMMAND_MODES.has(info.mode) && castFrom === 'command')) { this.you.commanderCasts++; if (this.stats.commanderTurn == null) this.stats.commanderTurn = this.turn; }
     obj.kicked = info.kicks || 0; obj.squadPaid = info.squad || 0; obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0;
     if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`); else
-    this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.mode === 'free' ? ' without paying its mana cost' : info.mode === 'overload' ? ' with overload' : info.mode === 'bestow' ? ' for its bestow cost (an Aura spell)' : info.mode === 'prototype' ? ' prototyped (' + d.basePower + '/' + d.baseToughness + ')' : info.mode === 'disturb' ? ' with disturb, from the graveyard (transformed)' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
+    this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.buyback ? ' with buyback (' + d.opt.buyback.text + ')' : ''}${info.entwine ? ' entwined (' + d.opt.entwine.text + ': all modes)' : ''}${info.replicate ? ' paying its replicate cost ' + info.replicate + '×' : ''}${info.mode === 'fuse' ? ' fused (both halves)' : info.mode === 'awaken' ? ' for its awaken cost' : info.mode === 'free' ? ' without paying its mana cost' : info.mode === 'overload' ? ' with overload' : info.mode === 'bestow' ? ' for its bestow cost (an Aura spell)' : info.mode === 'prototype' ? ' prototyped (' + d.basePower + '/' + d.baseToughness + ')' : info.mode === 'disturb' ? ' with disturb, from the graveyard (transformed)' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++;
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
     if (d.types.has('instant') || d.types.has('sorcery')) this.you.instSorcSpellsThisTurn = (this.you.instSorcSpellsThisTurn || 0) + 1;
@@ -2442,12 +2539,17 @@ class Game {
       // The spell goes on the stack with its targets chosen; everyone gets priority before it resolves.
       const ctx = pre;
       const effs = d.isPermanent ? [] : d.statics.flatMap(rec => rec.a.effects || []);
-      this.table.push({ kind: 'spell', g: this, obj, info, effs, ctx, aim: ctx.aim, resolve: () => this._resolveSpell(obj, info, ctx) });
+      const item = { kind: 'spell', g: this, obj, info, effs, ctx, aim: ctx.aim, resolve: () => this._resolveSpell(obj, info, ctx) };
+      this.table.push(item);
+      // Replicate (702.56a): "When you cast this spell, copy it for each time you paid its replicate cost" — a triggered
+      // ability on the stack above the spell; the copies are not cast, and each may have new targets.
+      if (info.replicate > 0) { const n = info.replicate; this.queueDelayed(obj, `Replicate — copy ${d.name} for each time its replicate cost was paid (${n})`, { run: () => effects.copyStackSpell(this, item, n, 'replicate') }); }
       this.flush();
       return;
     }
     this.flush();
     if (this.over) return;
+    if (info.replicate > 0) for (let i = 0; i < info.replicate && !this.over; i++) { if (d.isPermanent) { this.createToken(copyFace(d), {}); continue; } const sh = this.newObj(copyFace(d), 'gone'); sh.isCopy = true; for (const rec of d.statics) effects.run(this, rec.a.effects, { src: sh, x: info.x, spell: true }); }
     this._resolveSpell(obj, info, { src: obj, x: info.x, spell: true });
     this.flush();
   }
@@ -2542,7 +2644,9 @@ class Game {
       if (paradigm) { this.paradigms = this.paradigms || new Map(); if (!this.paradigms.has(d.name)) this.paradigms.set(d.name, { obj, from: this.turnSeq }); }
       const rebound = !fizzled && d.keywords.has('rebound') && obj.castFrom === 'hand' && obj.zone === 'stack';
       if (rebound) { this.move(obj, 'exile'); this.note(`    ${d.name} is exiled (rebound)`); (this.atUpkeep = this.atUpkeep || []).push(this.delayed(() => { if (obj.zone !== 'exile') return; const ri = this.castable(obj, 'free'); if (ri && this.pilot.priority(this, obj) > 0) { this.note(`${d.name} rebounds`); obj.castFree = true; this.cast(obj, ri); } else this.move(obj, 'graveyard'); }, obj, 'Rebound — at the beginning of your next upkeep, you may cast it from exile')); }
-      if (info.buyback && obj.zone === 'stack' && !fizzled) { this.note(`    ${d.name} returns to hand (buyback)`); this.move(obj, 'hand'); }
+      // Buyback (702.27a): to its owner's hand as it resolves — not when it is countered or fizzles, and not cast with
+      // flashback / jump-start, whose "exile it instead if it would leave the stack" applies to any zone (702.34a).
+      if (info.buyback && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback' && info.mode !== 'escape' && !info.exileAfter && !ctx.selfExile) { this.note(`    ${d.name} returns to hand (buyback)`); this.move(obj, 'hand'); }
       // Feather: exiled as it resolves, back to hand at the beginning of the next end step.
       if (obj.featherBack && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback') { obj.featherBack = false; this.move(obj, 'exile'); if (obj.zone === 'exile') { this.note(`    ${d.name} is exiled; it returns to hand at the end step`); this.endStep.push(this.delayed(() => { if (obj.zone === 'exile') this.move(obj, 'hand'); }, obj, 'Return it to its owner\'s hand at the beginning of the next end step')); } }
       if (obj.zone === 'stack') this.move(obj, paradigm || info.mode === 'flashback' || info.mode === 'escape' || info.exileAfter || ctx.selfExile ? 'exile' : 'graveyard');   // a card played from exile (impulse draw) goes to the graveyard like any other
@@ -3664,6 +3768,11 @@ function striveCost(d) {
   const m = ac && /costs? ((?:\{[^}]+\})+) more to cast for each target beyond the first/i.exec(ac.text);
   return (d._strive = m ? parseCost(m[1]) : null);
 }
+/** Mana units in an optional cost's mana part. */
+const optMv = spec => spec.mana.generic + spec.mana.pips.length;
+/** Add / take away a cost's mana (generic and pips) once. */
+function addCost(cost, c) { cost.generic += c.generic; cost.pips.push(...c.pips); }
+function subCost(cost, c) { cost.generic -= c.generic; for (const p of c.pips) { const i = cost.pips.indexOf(p); if (i >= 0) cost.pips.splice(i, 1); } }
 function addlGroups(d) {
   if (d._addlGroups) return d._addlGroups;
   const out = [], byText = new Map();

@@ -312,6 +312,12 @@ function makeHumanPilot(D) {
         return picks.length >= lo && picks.length <= k ? picks : dflt;
       });
     },
+    /** Awaken: which land of theirs gets the counters (a target, chosen as the spell is cast). */
+    chooseAwakenLand(g, cands, src, n) {
+      if (cands.length <= 1) return cands[0] || null;
+      const d = ai.chooseAwakenLand(g, cands);
+      return D.choose({ what: 'targets', purpose: 'awaken', text: `${src ? src.def.name : 'Awaken'} (awaken ${n}): which land of yours gets ${n} +1/+1 counter${n === 1 ? '' : 's'} and becomes a 0/0 Elemental creature with haste?`, cands, min: 1, max: 1, dflt: d ? [d] : [cands[0]], source: src })[0] || d;
+    },
     // Spree: the person picks the modes as the spell is cast (driver castIntent). Here — when the engine asks whether the
     // card can be cast at all — the AI's modes, else the cheapest one the spare mana pays, so the card is offered.
     chooseSpree(g, obj, e, spare) {

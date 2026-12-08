@@ -861,6 +861,20 @@ function makePilot(options) {
       if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) continue;
       out.push({ obj: o, info, pr });
     }
+    // Fuse: both halves when they can be paid together and each half is worth casting (priority > 0) — two spells for
+    // one card. Awaken: for the awaken cost whenever it can be paid (the spell plus an N/N hasty land creature).
+    for (const o of g.you.hand) {
+      if (o.def.fuseDef) {
+        const back = o.def.backDef, pl = priority(g, o), pr2 = back ? priority(g, { def: back, isCommander: false }) : 0;
+        if (pl > 0 && pr2 > 0) { const info = g.castable(o, 'fuse'); if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) { for (let i = out.length - 1; i >= 0; i--) if (out[i].obj === o) out.splice(i, 1); out.push({ obj: o, info, pr: pl + pr2 }); } }
+      }
+      if (o.def.awakenDef) {
+        const pr = priority(g, o); if (pr <= 0) continue;
+        const info = g.castable(o, 'awaken'); if (!info || (reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) continue;
+        for (let i = out.length - 1; i >= 0; i--) if (out[i].obj === o) out.splice(i, 1);
+        out.push({ obj: o, info, pr: pr + 2 });
+      }
+    }
     if (g.commander && g.commander.zone === 'command') add(g.commander, 'command');
     // Bestow: for the bestow cost whenever it can be paid and one of our creatures would take the bonus — it is never
     // worse than the creature, which stays behind if the host leaves — unless the Aura harms what it enchants
@@ -1544,6 +1558,49 @@ function makePilot(options) {
       const score = o => (g.isCreature(o) && hasTapAbility(g, o) ? 30 : 0) + (o.def.manaAbilities.length || o.def.intrinsicMana.length ? 10 : 0) + (g.isCreature(o) ? 1 : 0);
       return cands.slice().sort((a, b) => score(b) - score(a)).slice(0, n);
     },
+    /**
+     * Optional costs (K2). Returns how many times to pay (0/1 for buyback and entwine; up to `max` for replicate).
+     * - Parts other than mana: life only down to 15 or more; lands sacrificed only with 7 or more left after; cards discarded
+     *   only with two more cards than that in hand; energy and tapping a creature are paid.
+     * - Buyback: an instant or sorcery whose buyback the spare mana pays (a permanent spell gains nothing from it).
+     * - Entwine: when no mode is estimated to hurt us (effects.estimate >= 0) and together they are worth something.
+     * - Replicate: as many copies as the spare mana pays, at most 3 (2 with other spells in hand); never for a spell that
+     *   counters (there is one spell to aim at) or for one with no effect worth repeating.
+     */
+    wantsOptional(g, obj, kind, spec, max) {
+      const d = obj.def;
+      const partsOk = k => spec.parts.every(p => {
+        const n = p.n * k;
+        if (p.kind === 'life') return g.you.life - n >= 15;
+        if (p.kind === 'sacrifice') return !(p.what.types || []).includes('land') && !(p.what.sub || []).length ? false : g.bf.filter(o => o.def.isLand).length - n >= 7;
+        if (p.kind === 'discard') return g.you.hand.filter(o => o !== obj).length >= n + 2;
+        return true;
+      });
+      const effs = d.statics.flatMap(r => r.a.effects || []), ctx = { src: obj, spell: true };
+      if (kind === 'buyback') return !d.isPermanent && partsOk(1) ? 1 : 0;
+      if (kind === 'entwine') {
+        const m = effs.find(e => e.op === 'modal' && e.modes && e.modes.options);
+        if (!m || !partsOk(1)) return 0;
+        // a mode aimed at a target (any controller) is aimed at an opponent's: not harmful to us whatever estimate says
+        const aimed = o => o.length && o.every(e => e.target && e.target.n_targets && e.target.object && !e.target.object.controller && /\btarget\b/i.test(String(e.text || 'target')));
+        const vs = m.modes.options.map(o => { const v = effects.estimate(g, o, ctx); return v <= 0 && aimed(o) ? 0.5 : v; });
+        return vs.every(v => v >= 0) && vs.reduce((a, b) => a + b, 0) > 0 ? 1 : 0;
+      }
+      if (kind === 'replicate') {
+        if (effs.some(e => e.op === 'counter_spell') || (!d.isPermanent && effects.estimate(g, effs, ctx) < 0)) return 0;
+        let k = Math.min(max, 3);
+        if (k > 2 && g.you.hand.some(o => o !== obj && !o.def.isLand)) k = 2;
+        while (k > 0 && !partsOk(k)) k--;
+        return k;
+      }
+      return 0;
+    },
+    /** Awaken's land: one that is not already a creature, a basic first; untapped in the first main phase (haste: it can attack now). */
+    chooseAwakenLand(g, cands) {
+      const basic = o => (o.def.supertypes.has('basic') ? 2 : 0) + (o.def.activated.length ? 0 : 1);
+      const ready = o => (g.phase === 'main1' && !o.tapped ? 1 : 0);
+      return cands.slice().sort((a, b) => (g.isCreature(a) ? 1 : 0) - (g.isCreature(b) ? 1 : 0) || ready(b) - ready(a) || basic(b) - basic(a))[0] || null;
+    },
     chooseModes(g, e, ctx) {
       // Spree: the modes were chosen, and paid for, as the spell was cast.
       if (ctx && ctx.src && ctx.src.spreePicks && ctx.src.def.keywords.has('spree')) return ctx.src.spreePicks;
@@ -1952,7 +2009,9 @@ function makePilot(options) {
       let lead = null;
       if (ex('target') && g.table) { const ps = g.livingOpps(); lead = ps.length > 1 ? ps.slice().sort((a, b) => playerThreat(g, b) - playerThreat(g, a))[0].game : null; }
       const val = o => threat(g, o) + (lead && o.home === lead ? 2 : 0);
-      return cands.slice().sort((a, b) => (b === want) - (a === want) || val(b) - val(a)).slice(0, n);
+      const spread = g.spreadTargets;                          // replicate's copies: each at something not yet aimed at, when there is one
+      const aimed = o => (spread && spread.has(o) ? 1 : 0);
+      return cands.slice().sort((a, b) => (b === want) - (a === want) || aimed(a) - aimed(b) || val(b) - val(a)).slice(0, n);
     },
     /**
      * You have priority. `v.top` is the top of the stack (null when it is empty), `v.step` the

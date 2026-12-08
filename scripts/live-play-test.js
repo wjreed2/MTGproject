@@ -2152,6 +2152,64 @@ for (const colour of ['red', 'green']) {
   check('…the cast shows that player as its target; that player discards two, the other none', !!cast && (cast.targets || []).some(t => t.key === 'player:2') && h2 === 0 && h1 === 2, { targets: cast && cast.targets, h1, h2, refused: refusals(A) });
 }
 
+// K2: buyback, replicate, entwine, fuse, awaken at the person's seat — each offered with the total it makes, chosen as the
+// spell is cast, shown on the table (scripts/sim-playtest-k2-test.js is the kernel side).
+{
+  let TT = null, legal = null; const asks = [];
+  const { A } = scenario(deckOf(['Capsize', 'Island'], 'Island'), deckOf(['Hill Giant'], 'Island'),
+    { 0: { battlefield: ['Island', 'Island', 'Island', 'Island', 'Island', 'Island'], hand: ['Capsize'] }, 1: { battlefield: ['Island', 'Hill Giant'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.r) return null; A.r = 1; legal = ctx.legal.filter(a => a.card.name === 'Capsize'); return { type: 'cast', card: { name: 'Capsize' } }; },
+      ask(p) { asks.push(p); if (p.kind === 'yesno' && p.what === 'buyback') return { yes: true }; if (p.kind === 'choose') { const o = p.options.find(x => x.name === 'Hill Giant'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const g = TT.games[0], cap = [...g.you.hand, ...g.you.graveyard].find(o => o.def.name === 'Capsize');
+  const bq = asks.find(p => p.what === 'buyback');
+  check('Capsize: the action lists its buyback ({3}); the person is asked with the total ({4}{U}{U})', (legal || []).some(a => a.buyback === '{3}') && !!bq && /Total: \{4\}\{U\}\{U\}/.test(bq.text || ''), [legal && legal.map(a => a.buyback), bq && bq.text]);
+  check('…paid: the Hill Giant is bounced and Capsize is back in the person\'s hand; the table says buyback was paid', cap && cap.zone === 'hand' && at(TT, 1, 'Hill Giant') === 'hand' && A.ops.some(op => /cast Capsize with buyback/.test(op.text || '')), [cap && cap.zone, at(TT, 1, 'Hill Giant'), A.ops.filter(op => op.type === 'cast').map(op => op.text)]);
+}
+{
+  let TT = null; const asks = [];
+  const { A } = scenario(deckOf(['Pyromatics'], 'Mountain'), deckOf(['Hill Giant', 'Grizzly Bears'], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain'], hand: ['Pyromatics'] }, 1: { battlefield: ['Island', 'Grizzly Bears'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.r) return null; A.r = 1; return { type: 'cast', card: { name: 'Pyromatics' } }; },
+      ask(p) { asks.push(p); if (p.kind === 'number' && p.what === 'replicate') return { value: 2 }; if (p.kind === 'choose') { const o = p.options.find(x => x.name === 'Grizzly Bears'); if (o && !asks.some(q => q !== p && q.kind === 'choose' && q.picked === 'gb')) { p.picked = 'gb'; return { choose: [o.key] }; } const pl = p.options.find(x => /player:1|^P2|opponent/i.test(String(x.key) + ' ' + String(x.name))); return pl ? { choose: [pl.key] } : null; } return null; } }, { maxTurns: 1 });
+  const rq = asks.find(p => p.what === 'replicate'), tq = asks.filter(p => p.kind === 'choose');
+  const op1 = TT.games[1];
+  check('Pyromatics: asked how many times to pay replicate ({1}{R}), up to 2 with six Mountains', !!rq && rq.max === 2, rq && [rq.min, rq.max, rq.text]);
+  const gb = op1.bf.find(o => o.def.name === 'Grizzly Bears');
+  check('…three target choices (the spell, then each copy as the replicate trigger resolves): 1 to Grizzly Bears, 2 to the opponent', tq.length === 3 && gb && A.ops.some(op => op.type === 'damage' && op.delta === 1 && /Grizzly Bears/.test(JSON.stringify(op.card || '') + (op.text || ''))) && op1.you.life === 38, [tq.length, gb && gb.damage, op1.you.life, tq.map(p => p.text)]);
+  check('…the table says the replicate cost was paid twice', A.ops.some(op => /cast Pyromatics paying its replicate cost 2×/.test(op.text || '')), A.ops.filter(op => op.type === 'cast').map(op => op.text));
+}
+{
+  let TT = null; const asks = [];
+  const { A } = scenario(deckOf(['Barbed Lightning'], 'Mountain'), deckOf(['Hill Giant'], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain'], hand: ['Barbed Lightning'] }, 1: { battlefield: ['Island', 'Hill Giant'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.r) return null; A.r = 1; return { type: 'cast', card: { name: 'Barbed Lightning' } }; },
+      ask(p) { asks.push(p); if (p.kind === 'yesno' && p.what === 'entwine') return { yes: true }; if (p.kind === 'choose') { const o = p.options.find(x => x.key === 'player:1') || p.options.find(x => x.name === 'Hill Giant'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const eq = asks.find(p => p.what === 'entwine');
+  check('Barbed Lightning: asked to entwine for {2} more (total {4}{R}); no modes prompt once entwined', !!eq && /Total: \{4\}\{R\}/.test(eq.text || '') && !asks.some(p => p.kind === 'modes'), [eq && eq.text, asks.map(p => p.kind + ':' + p.what)]);
+  const pq = asks.find(p => p.kind === 'choose' && p.options.some(o => o.key === 'player:1'));
+  check('…the player-or-planeswalker mode offers players only (no creature)', !!pq && !pq.options.some(o => o.name === 'Hill Giant'), pq && pq.options.map(o => o.name));
+  check('…both modes: the Giant takes 3 and dies, the opponent takes 3; the table says entwined', at(TT, 1, 'Hill Giant') === 'graveyard' && TT.games[1].you.life === 37 && A.ops.some(op => /cast Barbed Lightning entwined/.test(op.text || '')), [at(TT, 1, 'Hill Giant'), TT.games[1].you.life]);
+}
+{
+  let TT = null, legal = null;
+  const { A } = scenario(deckOf(['Wear // Tear', 'Plains'], 'Mountain'), deckOf(['Sol Ring', "Artist's Talent"], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Plains'], hand: ['Wear // Tear'] }, 1: { battlefield: ['Island', 'Sol Ring', "Artist's Talent"] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.r) return null; A.r = 1; legal = ctx.legal.filter(a => a.card.name === 'Wear // Tear'); return { type: 'cast', card: { name: 'Wear // Tear' }, mode: 'fuse' }; },
+      ask(p) { return null; } }, { maxTurns: 1 });
+  const fz = (legal || []).find(a => a.mode === 'fuse');
+  check('Wear // Tear: offered fused (both halves) for {1}{R}{W}', !!fz && /fused: both halves/.test(fz.label) && /^\{1\}\{R\}\{W\}$|^\{1\}\{W\}\{R\}$/.test(fz.cost), (legal || []).map(a => a.label + ' ' + a.cost));
+  check('…cast fused: Sol Ring and Artist\'s Talent are destroyed; the table says fused', at(TT, 1, 'Sol Ring') === 'graveyard' && at(TT, 1, "Artist's Talent") === 'graveyard' && A.ops.some(op => /cast Wear \/\/ Tear fused/.test(op.text || '')), [at(TT, 1, 'Sol Ring'), at(TT, 1, "Artist's Talent")]);
+}
+{
+  let TT = null; const asks = [];
+  const { A } = scenario(deckOf(['Ruinous Path', 'Forest'], 'Swamp'), deckOf(['Hill Giant'], 'Island'),
+    { 0: { battlefield: ['Swamp', 'Swamp', 'Swamp', 'Swamp', 'Swamp', 'Swamp', 'Swamp', 'Forest'], hand: ['Ruinous Path'] }, 1: { battlefield: ['Island', 'Hill Giant'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.r) return null; A.r = 1; return { type: 'cast', card: { name: 'Ruinous Path' }, mode: 'awaken' }; },
+      ask(p) { asks.push(p); if (p.kind === 'choose' && p.purpose === 'awaken') { const o = p.options.find(x => x.name === 'Forest'); return o ? { choose: [o.key] } : null; } if (p.kind === 'choose') { const o = p.options.find(x => x.name === 'Hill Giant'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const g = TT.games[0], fo = g.bf.find(o => o.def.name === 'Forest');
+  check('Ruinous Path for its awaken cost: the person picks the land (the Forest)', asks.some(p => p.purpose === 'awaken') && fo && (fo.counters || {})['+1/+1'] === 4, [asks.map(p => p.purpose || p.what), fo && fo.counters]);
+  check('…the Forest is a 4/4 Elemental creature with haste, still a land; the Giant is destroyed; the table says awaken', fo && g.isCreature(fo) && g.isLandObj(fo) && g.chars(fo).power === 4 && g.chars(fo).keywords.has('haste') && at(TT, 1, 'Hill Giant') === 'graveyard' && A.ops.some(op => /cast Ruinous Path for its awaken cost/.test(op.text || '')), fo && [g.chars(fo), at(TT, 1, 'Hill Giant')]);
+}
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

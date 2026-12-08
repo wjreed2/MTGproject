@@ -16,7 +16,8 @@ const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'livin
   'crew', 'persist', 'undying', 'delve', 'affinity', 'convoke', 'ascend', 'storm',
   'evolve', 'eternalize', 'embalm', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
   'aftermath', 'improvise', 'retrace', 'jump-start', 'rebound', 'myriad', 'devour', 'boast', 'hideaway', 'changeling', 'soulbond', 'desertwalk', 'start your engines!', 'max speed', 'cascade', 'mutate',
-  'morph', 'megamorph', 'disguise', 'manifest', 'cloak', 'manifest dread', 'bestow', 'disturb', 'prototype']);
+  'morph', 'megamorph', 'disguise', 'manifest', 'cloak', 'manifest dread', 'bestow', 'disturb', 'prototype',
+  'buyback', 'replicate', 'entwine', 'fuse', 'awaken']);
 const KEYWORDS_MOOT = new Set(['trample', 'menace', 'reach', 'first strike', 'deathtouch', 'hexproof', 'shroud', 'ward',
   'protection', 'fear', 'intimidate', 'skulk', 'shadow', 'horsemanship', 'flanking', 'unblockable', 'goad',
   'islandwalk', 'mountainwalk', 'swampwalk', 'forestwalk', 'plainswalk', 'landwalk', 'regenerate', 'enchant',
@@ -159,7 +160,102 @@ function buildDef(entry) {
     def.replacements = def.replacements.filter(r => !/enters prepared/i.test(r.a.text || ''));
   }
   formDefs(def, entry);
+  castOptions(def, entry);
   return def;
+}
+
+const NUMW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+/**
+ * An optional cost read from a keyword's words (buyback, replicate, entwine): `{ mana, parts, text }` — `mana` the mana
+ * part (parseCost), `parts` the rest: { kind: 'life'|'energy'|'sacrifice'|'discard'|'tap', n, what?, random? }. null when
+ * any part is not read (the card stays flagged).
+ */
+function parseOptCost(raw) {
+  const text = String(raw || '').replace(/\s*\(.*$/, '').replace(/^[—–-]\s*/, '').replace(/\.$/, '').trim();
+  if (!text) return null;
+  const out = { mana: parseCost(''), parts: [], text };
+  for (let p of text.split(/,\s*|\s+and\s+/)) {
+    p = p.trim();
+    let m;
+    if ((m = /^((?:\{[^}]+\})+)$/.exec(p)) && !/\{E\}/i.test(p)) { const c = parseCost(m[1].toUpperCase()); if (c.x) return null; out.mana.generic += c.generic; out.mana.pips.push(...c.pips); continue; }
+    if ((m = /^pay ((?:\{E\})+)$/i.exec(p))) { out.parts.push({ kind: 'energy', n: m[1].length / 3 }); continue; }
+    if ((m = /^pay (\d+) life$/i.exec(p))) { out.parts.push({ kind: 'life', n: +m[1] }); continue; }
+    if ((m = /^discard (a|an|one|two|three|four) cards?( at random)?$/i.exec(p))) { out.parts.push({ kind: 'discard', n: NUMW[lc(m[1])], random: !!m[2] }); continue; }
+    if ((m = /^sacrifice (a|an|one|two|three|four) (lands?|creatures?|artifacts?|plains|islands?|swamps?|mountains?|forests?)$/i.exec(p))) {
+      const w = lc(m[2]).replace(/s$/, ''), basic = { plain: 'Plains', island: 'Island', swamp: 'Swamp', mountain: 'Mountain', forest: 'Forest' }[w];
+      out.parts.push({ kind: 'sacrifice', n: NUMW[lc(m[1])], what: basic ? { sub: [basic], controller: 'you' } : { types: [w], controller: 'you' } }); continue;
+    }
+    if ((m = /^tap an untapped ([A-Za-z]+) you control$/i.exec(p))) {
+      const w = m[1];
+      out.parts.push({ kind: 'tap', n: 1, what: /^(creature|artifact|land)$/i.test(w) ? { types: [lc(w)], controller: 'you' } : { sub: [w[0].toUpperCase() + w.slice(1).toLowerCase()], controller: 'you' } }); continue;
+    }
+    return null;
+  }
+  return out;
+}
+/** The words after a keyword ("Buyback {3}", "Buyback—Sacrifice three Islands.") from the parameter or the printed line. */
+function kwCostText(def, kw) {
+  const p = def.keywords.get(kw);
+  if (p && String(p).trim()) return String(p);
+  const own = String(def.faceText || def.text || '');
+  const m = new RegExp('(?:^|\\n|,\\s*)' + kw + '(?:\\s*[—–-]\\s*|\\s+)([^\\n(]+)', 'i').exec(own);
+  return m ? m[1].replace(/,\s*[a-z-]+ (?:\{|—).*$/i, '').trim() : null;
+}
+/**
+ * Optional costs and other ways to cast that the kernel runs itself (K2):
+ * - `def.opt.buyback|replicate|entwine` = parseOptCost (null: unread → flagged by Game#audit). The IR's own lines for
+ *   them (an additional cost "Buyback {3} (optional additional cost)", a replacement or branch "if the buyback cost was
+ *   paid") are taken out: Game#castable / #cast / #_resolveSpell pay and apply them.
+ * - `def.fuseDef` (702.102): both halves of a split card as one spell (cast from hand): the costs added, mana value the
+ *   total, the colours of both, the left half's effects first.
+ * - `def.awakenDef` (702.113): cast for the awaken cost, the spell also puts N +1/+1 counters on target land you control
+ *   that becomes a 0/0 Elemental creature with haste (OPS.awaken), its target chosen with the others.
+ */
+function castOptions(def, entry) {
+  def.opt = {};
+  for (const kw of ['buyback', 'replicate', 'entwine']) {
+    if (!def.keywords.has(kw)) continue;
+    const t = kwCostText(def, kw);
+    def.opt[kw] = t ? parseOptCost(t) : null;
+    if (!def.opt[kw]) def.optUnread = (def.optUnread || []).concat(kw + ' cost not read: ' + (t || '(none)'));
+    const own = r => new RegExp('^' + kw + '\\b', 'i').test(String(r.a ? r.a.text || '' : r.text || '').trim());
+    def.additional = def.additional.filter(ac => !own(ac));
+    def.statics = def.statics.filter(r => !own(r)); def.replacements = def.replacements.filter(r => !own(r));
+    // Buyback as a clause of the spell ("…if the buyback cost was paid, put it into your hand"): applied by the kernel.
+    if (kw === 'buyback') for (const r of def.statics) if (r.a.effects) r.a.effects = r.a.effects.filter(e => !/buyback cost was paid/i.test(String((e.condition && e.condition.text) || '')));
+  }
+  def.fuseDef = null;
+  if (def.keywords.has('fuse') && def.layout === 'split' && def.backDef && !entry.isBack) {
+    const L = def, Rt = def.backDef, cost = parseCost('');
+    // the fuse reminder filed as a permission ("You may cast one or both halves of this card from your hand."): it is fuse itself
+    const fuseLine = r => /^(fuse\s*)?\(?you may cast one or both halves of this card from your hand\.?\)?$/i.test(String(r.a.text || '').trim()) || /^fuse$/i.test(String(r.a.text || '').trim());
+    L.statics = L.statics.filter(r => !fuseLine(r)); Rt.statics = Rt.statics.filter(r => !fuseLine(r));
+    for (const c of [L.cost, Rt.cost]) { cost.generic += c.generic; cost.pips.push(...c.pips); }
+    cost.mv = (L.cost.mv || 0) + (Rt.cost.mv || 0);
+    def.fuseDef = Object.assign(Object.create(def), {
+      name: entry.name, cost, mv: cost.mv, colors: [...new Set((L.colors || []).concat(Rt.colors || []))],
+      types: new Set([...L.types, ...Rt.types]), statics: L.statics.concat(Rt.statics), text: [L.text, Rt.text].filter(Boolean).join('\n'),
+      keywords: new Map([...L.keywords, ...Rt.keywords]), restrictions: (L.restrictions || []).concat(Rt.restrictions || []),
+      additional: (L.additional || []).concat(Rt.additional || []), fused: true, formBase: def, fuseDef: null, backDef: null, otherFaces: [],
+    });
+  }
+  def.awakenDef = null;
+  if (def.keywords.has('awaken') && !entry.isBack) {
+    const alt = def.alternative.find(a => a.name === 'awaken');
+    const kp = String(def.keywords.get('awaken') || '');
+    const m = /^(\d+)\s*[—–-]\s*((?:\{[^}]+\})+)/.exec(kp) || /\bawaken (\d+)\s*[—–-]\s*((?:\{[^}]+\})+)/i.exec(String(def.text || ''));
+    if (m && alt) {
+      const n = +m[1], acost = m[2].toUpperCase();
+      alt.cost = alt.cost || acost;
+      // the IR's own reading of the awaken clause ("If you cast this spell for {5}{B}{B}, also put four +1/+1 counters …")
+      const aw = e => { const c = String((e.condition && e.condition.text) || ''); return /awaken/i.test(c) || (/^if you cast this spell for (\{|its awaken)/i.test(c)) || /\+1\/\+1 counters on target land you control/i.test(String(e.text || '')); };
+      const strip = list => (list || []).filter(e => !aw(e)).map(e => (e.sub ? Object.assign({}, e, { sub: strip(e.sub) }) : e));
+      def.statics = def.statics.filter(r => !/^awaken\b/i.test(String(r.a.text || '').trim())).map(r => (r.a.effects ? Object.assign({}, r, { a: Object.assign({}, r.a, { effects: strip(r.a.effects) }) }) : r));
+      const eff = { op: 'awaken', n, target: { who: 'you', object: { types: ['land'], controller: 'you' }, n_targets: 1 }, text: `put ${n} +1/+1 counter${n === 1 ? '' : 's'} on target land you control and it becomes a 0/0 Elemental creature with haste. It's still a land.` };
+      def.awakenDef = Object.assign(Object.create(def), { statics: def.statics.concat([{ a: { kind: 'static', effects: [eff], text: 'Awaken ' + n }, idx: 'awaken' }]), awakened: true, formBase: def, awakenDef: null, cost: def.cost });
+      def.awakenN = n;
+    } else def.optUnread = (def.optUnread || []).concat('awaken not read: ' + kp);
+  }
 }
 
 /**
@@ -515,4 +611,4 @@ function tokenDef(spec) {
   return def;
 }
 
-module.exports = { copyFace, buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT };
+module.exports = { parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT };
