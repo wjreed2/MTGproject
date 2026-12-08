@@ -171,6 +171,8 @@ const KEYS = ['station', 'craft'];
 const VERIFIED = new Set([
   'Wedgelight Rammer', 'Lumen-Class Frigate', 'Galvanizing Sawship', 'Uthros Scanship', 'Suurok-Class Science Vessel', 'Atmospheric Greenhouse',
   'Pinnacle Kill-Ship', 'Warmaker Gunship', 'Extinguisher Battleship', 'Class-4 Tactical Cube', 'Debris Field Crusher', 'Sledge-Class Seedship',
+  // H1 (Helga deck): scripts/sim-playtest-h1-test.js
+  'Deep Space 9', 'Evendo, Waking Haven',
   // craft
   'Oteclan Landmark', 'Oteclan Landmark // Oteclan Levitator', 'Tithing Blade', 'Tithing Blade // Consuming Sepulcher',
 ]);

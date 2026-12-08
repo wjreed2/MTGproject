@@ -20,6 +20,7 @@ const ROLES = require('./roles');
 const K7C = require('./k7c');
 const K7D = require('./k7d');
 const K7E = require('./k7e');
+const GIFT = require('./gift');
 const ST = require('./state-triggers');
 const effects = require('./effects');
 const COV = require('./coverage');
@@ -450,6 +451,7 @@ class Game {
     for (const r of K7E.audit(d)) this.skip(name, r);                      // K7e keywords (k7e.js)
     for (const r of K7C.audit(d)) this.skip(name, r);                      // K7c keywords (k7c.js): unread wordings, cards not yet verified
     for (const r of ROLES.audit(d)) this.skip(name, r);                    // Role tokens (roles.js): the sentences that make one are read, or recorded
+    for (const r of GIFT.audit(d)) this.skip(name, r);                     // gift (gift.js, 702.174): unread, or not yet verified
     if (!d.isPermanent) return;
     // A triggered ability whose event the kernel never emits never triggers in play ("whenever this creature blocks",
     // "is dealt damage", "becomes untapped", state triggers…): logged, so the card does not pass while it does nothing.
@@ -3136,7 +3138,12 @@ class Game {
     // Gift: "You may promise an opponent a gift as you cast this spell" — the pilot (or the person) decides here.
     obj.gift = false;
     { const gi = (d.additional || []).find(ac => /^gift\b/i.test(ac.text || ''));
-      if (gi && this.table && this.livingOpps().length) { obj.gift = !!(this.pilot.chooseGift && this.pilot.chooseGift(this, obj, opts || {})); if (obj.gift) this.note(`    ${d.name}: promises an opponent a gift`); } }
+      obj.giftTo = null;
+      if (gi && this.table && this.livingOpps().length) {
+        obj.gift = !!(this.pilot.chooseGift && this.pilot.chooseGift(this, obj, opts || {}));
+        // 702.174a: the additional cost is choosing an opponent
+        if (obj.gift) { const opps = this.livingOpps(); obj.giftTo = opps.length > 1 && this.pilot.chooseGiftOpp ? this.pilot.chooseGiftOpp(this, opps, obj) || opps[0] : opps[0]; this.note(`    ${d.name}: promises ${obj.giftTo.game ? obj.giftTo.game.name : 'an opponent'} a gift`); }
+      } }
     for (const grp of addlGroups(d)) {
       let ac = grp[0];
       if (grp.some(x => x.kind === 'pay_mana')) { if (addlPick && addlPick.kind === 'pay_life') this.loseLife(addlPick.n); continue; }
@@ -3286,8 +3293,11 @@ class Game {
       const imp = info.mode === 'impending' && d.impending;
       obj.impending = !!imp;
       if (imp) this.note(`    ${d.name} enters with ${imp.n} time counter${imp.n === 1 ? '' : 's'} (impending): not a creature until the last is removed`);
+      const gifted = obj.gift && obj.giftTo ? obj.giftTo : null;
       this.move(obj, 'battlefield', { x: info.x, attachTo: into, withCounters: imp ? { time: imp.n } : undefined });
       obj.wasCast = true;
+      // 702.174b: "When this permanent enters, if its gift cost was paid, [effect]."
+      if (gifted && (d.gift || (d.formBase && d.formBase.gift))) { obj.giftTo = gifted; obj.gift = true; this.queueDelayed(obj, `${d.name} — when this permanent enters, if its gift cost was paid: the gift`, { run: () => { if (obj.giftTo === gifted) GIFT.give(this, obj); } }); }
       // Evoke: sacrificed as it enters. Dash: haste, back to hand at end of turn. Blitz: haste, sacrificed at end of turn, a card when it dies.
       if (info.mode === 'evoke') this.sacrifice(obj);
       else if (info.mode === 'dash') { obj.sick = false; this.endStep.push(this.delayed(() => { if (obj.zone === 'battlefield') { this.note(`${d.name} returns to hand (dash)`); this.move(obj, 'hand'); } }, obj, 'Dash — return it to its owner\'s hand at the beginning of the next end step')); }
@@ -3331,7 +3341,10 @@ class Game {
       const over = info.mode === 'overload';
       const fizzled = !over && effects.fizzles(this, ctx);
       if (fizzled) this.note(`    ${d.name} fizzles (no legal target)`);
-      else for (let i = 0; i < times && !this.over; i++) for (const rec of d.statics) effects.run(this, over ? overloaded(rec.a.effects) : rec.a.effects, i && !(rec.a.effects || []).some(e => e.op === 'counter_spell') ? { src: obj, x: info.x, spell: true } : ctx);
+      else for (let i = 0; i < times && !this.over; i++) {
+        if (obj.gift && obj.giftTo) GIFT.give(this, obj);           // 702.174j: the gift first, then the spell's other abilities
+        for (const rec of d.statics) effects.run(this, over ? overloaded(rec.a.effects) : rec.a.effects, i && !(rec.a.effects || []).some(e => e.op === 'counter_spell') ? { src: obj, x: info.x, spell: true } : ctx);
+      }
       if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
       // An adventure that resolved: the card waits in exile, and its creature half may be cast from there.
       if (info.mode === 'back' && obj.def.layout === 'adventure' && obj.zone === 'stack' && !fizzled) { this.note(`    ${obj.def.name} goes on an adventure (castable from exile)`); this.move(obj, 'exile'); obj.onAdventure = true; }
@@ -3465,6 +3478,9 @@ class Game {
       if (station && !this.isHuman) {
         const top = Math.max(0, ...((obj.def.stationTiers || []).map(t => t.n)));
         if (top && K7D.charged(obj, top)) return null;
+        // AI policy, not a rule (station may be activated any number of times): one creature a turn per permanent, so it
+        // does not tap its whole board and leave nothing to block with.
+        if (obj.used && obj.used['a' + rec.idx] === this.turnKey) return null;
       }
       const cands = all.filter(o => !station || this.chars(o).power > 0)
         .filter(o => !station || this.isHuman || this.phase === 'main2' || o.sick || this.hasKw(o, 'defender'))
@@ -3581,7 +3597,7 @@ class Game {
     if ((a.activation_limit === 'sorcery_only' || /\bactivate (?:this ability )?only as a sorcery\b/i.test(a.text || '')) && this.table && !(this.table.active === this && (this.phase === 'main1' || this.phase === 'main2') && this.table.stack.length === 0 && !this.combat)) return null;
     if (/\bactivate only during your turn\b/i.test(a.text || '') && (this.table ? this.table.active !== this : this.phase === 'opp')) return null;
     // A free ability once a turn; one with a real cost (a -1/-1 counter: Devoted Druid) as often as it is paid.
-    const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter && !(extra && (extra.counterSelf || extra.discardRandom || extra.returnLand || extra.gyExile || extra.discardHand || extra.exileSelf));
+    const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter && !tapOther && !(extra && (extra.counterSelf || extra.discardRandom || extra.returnLand || extra.gyExile || extra.discardHand || extra.exileSelf));
     obj.used = obj.used || {};
     if (a.activation_limit === 'once_each_turn' || empty) {
       // Birgi: "Creatures you control can boast twice during each of your turns rather than once."
@@ -4716,7 +4732,6 @@ const K2_WRONG = {
   'Visage of Dread // Dread Osseosaur': '"You choose an artifact or creature card from it. That player discards that card": the opponent discards a card of their own choice, of any type',
   // C1 (card-pass tables built from the card's text): parts that now run in the card pass but do the wrong thing (kernel scenarios)
   'Two-Handed Axe // Sweeping Cleave': '"Whenever equipped creature attacks, double its power until end of turn": the equipped creature\'s power is not doubled',
-  'The Council of Four': '"Whenever a player casts their second spell during their turn": it triggers on the first spell too',
   'Super State': '"Enchanted creature has base power and toughness 9/9": not applied; "it deals that much damage to each other opponent": the damaged opponent is dealt it again',
   'Firion, Wild Rose Warrior': '"Whenever a nontoken Equipment you control enters, create a token that\'s a copy of it …": no token is made',
   'Sokenzan, Crucible of Defiance': '"Create two 1/1 colorless Spirit creature tokens. They gain haste until end of turn.": the Spirits do not gain haste',
@@ -4958,6 +4973,8 @@ function restatedCond(rec) {
   const head = String(rec.a.text || '').trim().toLowerCase().replace(/^(?:whenever|when) /, '');
   // "exploits a nontoken / non-Human creature", "explores a land / nonland card": read by Game#_emit from the event.
   { const ev = rec.a.trigger && rec.a.trigger.event; if ((ev === 'exploits' || ev === 'explores') && /^(?:exploits an? (?:nontoken|non-?[a-z]+) creature|explores an? (?:non)?land card)$/.test(t) && head.split(',')[0].includes(t)) return (rec._restated = true); }
+  // "a player draws their second card during their turn" (The Council of Four): the event alone does not say which card or spell it is.
+  if (/\b(?:first|second|third|fourth|fifth)\b[a-z ]*?\b(?:cards?|spells?)\b/.test(t)) return (rec._restated = false);
   return (rec._restated = !!t && !/^(?:if|as long as|unless|only|during|while)\b/.test(t) && /^(?:whenever|when) /i.test(String(rec.a.text || '').trim()) && head.startsWith(t) && /^[,.]/.test(head.slice(t.length)));
 }
 const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };

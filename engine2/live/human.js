@@ -407,6 +407,13 @@ function makeHumanPilot(D) {
       return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, options: opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })), default: { choose: ['player:' + dflt.game.seat] },
         text: `${label}: which opponent gains ${n} life?` }, a => { const k = a && [].concat(a.choose || [])[0]; return opps.find(p => k === 'player:' + p.game.seat || String(k) === String(p.game.seat)) || dflt; });
     },
+    /** Gift (702.174a): the opponent chosen as the spell is cast. */
+    chooseGiftOpp(g, opps, obj) {
+      if (opps.length <= 1) return opps[0] || null;
+      const dflt = ai.chooseGiftOpp(g, opps) || opps[0];
+      return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, options: opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })), default: { choose: ['player:' + dflt.game.seat] },
+        text: `${obj ? obj.def.name + ': ' : ''}which opponent do you promise the gift (${(obj && obj.def.giftWords) || 'a gift'}) to?` }, a => { const k = a && [].concat(a.choose || [])[0]; return opps.find(p => k === 'player:' + p.game.seat || String(k) === String(p.game.seat)) || dflt; });
+    },
     /** A cost "Tap an untapped white creature you control" (splice): which. */
     chooseTapCost(g, cands, n, obj, label) {
       if (forced(cands, n)) return cands.slice(0, n);

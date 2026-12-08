@@ -2902,6 +2902,41 @@ for (const c of require('./fixtures/playtest-cards-k7d.json').cards) if (!ALL.ha
   check('…Mind Stone exiled, Sol Ring stays in the graveyard; Oteclan Levitator on the battlefield', g0.you.exile.some(o => o.def.name === 'Mind Stone') && g0.you.graveyard.some(o => o.def.name === 'Sol Ring') && g0.bf.some(o => o.def.name === 'Oteclan Levitator'), g0.bf.map(o => o.def.name));
 }
 
+// (H1 cards, owner decks: Helga's Starfall Invocation (gift) and Evendo, Waking Haven (station twice); AI side in scripts/sim-playtest-h1-test.js)
+for (const c of require('./fixtures/playtest-cards-h1.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+for (const promise of [true, false]) {
+  // Gift (702.174): the person casts Starfall Invocation; asked to promise a gift and, yes, which opponent (three of them):
+  // P2 is picked and draws a card first; all creatures die and the person's Craw Wurm comes back. No: nobody draws, nothing back.
+  let TT = null, h0 = null; const asks = [];
+  scenario(deckOf(['Starfall Invocation', 'Craw Wurm'], 'Plains'), [deckOf(['Hill Giant'], 'Island'), deckOf(['Serra Angel'], 'Island'), deckOf([], 'Island')],
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Plains', 'Plains', 'Craw Wurm'], hand: ['Starfall Invocation'] }, 1: { battlefield: ['Hill Giant'] }, 2: { battlefield: ['Serra Angel'] }, 3: {},
+      after(T) { TT = T; h0 = T.games.map(h => h.you.hand.length); } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; h0 = TT.games.map(h => h.you.hand.length); return { type: 'cast', card: { name: 'Starfall Invocation' } }; },
+      ask(p) { asks.push(p); if (p.what === 'gift') return { yes: promise }; if (p.kind === 'choose' && p.purpose === 'player') return { choose: ['player:2'] }; return null; } }, { maxTurns: 1 });
+  const qg = asks.find(p => p.what === 'gift'), qp = asks.find(p => p.kind === 'choose' && p.purpose === 'player');
+  const where = (i, n) => { const h = TT.games[i]; const o = h.bf.find(x => x.def.name === n) || h.you.graveyard.find(x => x.def.name === n); return o ? o.zone : null; };
+  if (promise) {
+    check('Starfall Invocation: the person is asked to promise a gift, then which of the three opponents', !!qg && qg.kind === 'yesno' && !!qp && qp.options.length === 3, { qg: !!qg, qp: qp && qp.options.map(o => o.name), asked: asks.map(p => p.what || p.kind) });
+    check('…P2 (picked) draws a card, P1 and P3 do not; all creatures destroyed; the person\'s Craw Wurm returns', TT.games[2].you.hand.length === h0[2] + 1 && TT.games[1].you.hand.length === h0[1] && TT.games[3].you.hand.length === h0[3] && where(1, 'Hill Giant') === 'graveyard' && where(2, 'Serra Angel') === 'graveyard' && where(0, 'Craw Wurm') === 'battlefield',
+      { hands: TT.games.map((h, i) => h.you.hand.length - h0[i]), giant: where(1, 'Hill Giant'), angel: where(2, 'Serra Angel'), wurm: where(0, 'Craw Wurm') });
+  } else {
+    check('Starfall Invocation, no gift: no opponent is asked for or draws; all creatures destroyed, Craw Wurm stays dead', !!qg && !qp && TT.games.slice(1).every((h, i) => h.you.hand.length === h0[i + 1]) && where(0, 'Craw Wurm') === 'graveyard' && where(2, 'Serra Angel') === 'graveyard',
+      { qp: !!qp, hands: TT.games.map((h, i) => h.you.hand.length - h0[i]), wurm: where(0, 'Craw Wurm') });
+  }
+}
+{
+  // Station (702.184a) may be activated any number of times: the person stations Evendo with Hill Giant, then again with
+  // Craw Wurm in the same main phase → 3 + 6 = 9 charge counters.
+  let TT = null; const tapped = [];
+  scenario(deckOf(['Evendo, Waking Haven', 'Hill Giant', 'Craw Wurm'], 'Forest'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Evendo, Waking Haven', 'Hill Giant', 'Craw Wurm'] }, 1: {}, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || (A.n || 0) >= 2) return null; const a = ctx.legal.find(x => /Station/.test(x.label)); if (!a) return null; A.n = (A.n || 0) + 1; return { type: 'activate', id: a.id }; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'tap') { const want = tapped.length ? 'Craw Wurm' : 'Hill Giant'; const o = p.options.find(x => x.name === want); tapped.push(want); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const ev = TT.games[0].bf.find(o => o.def.name === 'Evendo, Waking Haven');
+  const tappedNow = TT.games[0].bf.filter(o => o.tapped && /Hill Giant|Craw Wurm/.test(o.def.name)).map(o => o.def.name);
+  check('Evendo: the person stations twice in one turn (Hill Giant picked, then Craw Wurm, the only one left): 9 charge counters, both tapped', !!ev && ((ev.counters || {}).charge || 0) === 9 && tapped[0] === 'Hill Giant' && tappedNow.length === 2, { c: ev && ev.counters, tapped, tappedNow });
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

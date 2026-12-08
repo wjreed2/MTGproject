@@ -217,7 +217,7 @@ function copyStackSpell(g, item, n, why, opts) {
   const spread = new Set(item.ctx ? g.aimedBy(item.ctx) : []);
   for (let i = 0; i < n && !g.over; i++) {
     const shadow = g.newObj(d, 'gone'); shadow.isCopy = true;
-    for (const k of ['kicked', 'xPaid', 'castX', 'paidX', 'entwined', 'spentAs', 'manaSpent', 'castMode', 'spreePicks', 'striveTargets', 'gift']) shadow[k] = orig[k];
+    for (const k of ['kicked', 'xPaid', 'castX', 'paidX', 'entwined', 'spentAs', 'manaSpent', 'castMode', 'spreePicks', 'striveTargets', 'gift', 'giftTo']) shadow[k] = orig[k];
     const ic = item.ctx || {};
     const cctx = { src: shadow, x: ic.x, spell: true, want: ic.want || null, aim: ic.aim || null };
     // A copy of a counterspell may have a new target (707.10c): the spell it counters is chosen again among the spells on
@@ -447,6 +447,15 @@ function ownTargets(g, e, ctx, opts) {
   // "Another target creature you control gains toxic 1 and hexproof from that color" (Skrelv): the data split one target
   // into two effects, the second with no words. An ability whose text says "target" once has one target: the same one.
   if (!e.text && ctx.aimed && ctx.aimed.length && ((ctx.abilityText || '').match(/\btarget\b/gi) || []).length === 1) { const was = ctx.aimed; return chosen(g, e, ctx, () => was.filter(o => o.zone === 'battlefield')); }
+  // "Otherwise, put a +1/+1 counter on a creature you control" (Primal Empathy): a trigger whose text never says "target",
+  // where the data gave a wordless effect a target anyway. Not a target (115.1): chosen as it resolves, by its controller.
+  if (ctx.trigger && !e.text && f && !f.all && e.target && e.target.n_targets && (!who || who === 'you') && f.controller === 'you' && String(ctx.abilityText || '').trim() && !/\btargets?\b/i.test(ctx.abilityText || '')) {
+    if (ctx.announcing) return [];
+    const cands = pool().filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj));
+    if (!cands.length) return [];
+    const n = Math.min(e.target.n_targets, cands.length);
+    return (g.pilot.chooseCreatures(g, cands, n, e.op === 'put_counter' ? 'counters' : 'pump', ctx) || []).filter(o => cands.includes(o)).slice(0, n);
+  }
   return chosen(g, e, ctx, () => {
     const cands = pool().filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj));
     if (!cands.length) return [];
@@ -1284,6 +1293,15 @@ const OPS = {
       o.tapped = false; (o.home || g).dirty(); g.note(`    untap ${o.def.name}`); g.untappedNow(o);
       return true;
     }
+    // "Target creature you control gets +1/+1 … Untap it." (Shore Up): "it" is what the effect before it targeted, not a
+    // second target; it is untapped (if it is tapped) when that target is still legal.
+    if (/^untap (?:it|that creature|them|those creatures)\.?$/i.test(String(e.text || '').trim()) && ctx.aimed && ctx.aimed.length) {
+      if (ctx.announcing) return false;
+      const was = ctx.aimed.filter(o => o.zone === 'battlefield' && legalTarget(g, o, ctx));
+      const un = was.filter(o => o.tapped);
+      for (const o of un) { o.tapped = false; (o.home || g).dirty(); (o.home || g).untappedNow([o]); g.note(`    untap ${o.def.name}`); }
+      return un.length > 0;
+    }
     // "Exile target creature card from a graveyard and untap this creature": no card to exile, no untap.
     if (ctx.prevDid === false && /exile target [^.]*? and untap\b/i.test(ctx.abilityText || '')) return false;
     const uw = !(e.target && e.target.object) && e.target && e.target.n_targets && /^untap target (permanent|artifact|creature|land)\.?$/i.exec(String(e.text || '').trim());   // Dream's Grip
@@ -1460,6 +1478,20 @@ const OPS = {
         return made.length > 0;
       } }
     const f = Object.assign({}, e.target && e.target.object);
+    // "When this creature dies, if it's not a token, create a token that's a copy of it, except it's an artifact in addition
+    // to its other types" (Vaultborn Tyrant): the card that died, as it last existed on the battlefield (its copiable
+    // values: the card's own face), with the exception (707.9b) applied to the copy.
+    if (ctx.trigger && ctx.evt && f.or_self && !f.types && ctx.src && ctx.src.zone !== 'battlefield' && ctx.src.zone !== 'stack' && /\btoken that'?s a copy of (it|this creature)\b/i.test((e.text || '') + ' ' + (ctx.abilityText || ''))) {
+      if (ctx.announcing) return false;
+      const base = copyExcept(copyFace(ctx.src.frontDef || ctx.src.def), (ctx.abilityText || '') + ' ' + (e.text || ''));
+      if (!base) return skip(g, ctx, 'copy exception not read: ' + String(e.text || '').slice(0, 80));
+      const n = F.quantity(g, e.n, ctx, 1) || 1;
+      ctx.last = [];
+      for (let i = 0; i < Math.min(n * g.rules().tokenMult, capOf(g, 'tokenCopies', 40)); i++) { const o = g.createToken(base, {}); if (!o) break; ctx.last.push(o); }
+      if (ctx.last.length) g.note(`    create a token copy of ${ctx.src.def.name}${base !== copyFace(ctx.src.frontDef || ctx.src.def) ? ' (' + /except ([^.]+)/i.exec((ctx.abilityText || '') + ' ' + (e.text || ''))[1] + ')' : ''}`);
+      ctx.copyTokens = ctx.last.slice();
+      return ctx.last.length > 0;
+    }
     // "…a copy of target creature": chosen as it goes on the stack.
     const aimed = isTargeted(e) && !(ctx.trigger && ctx.evt && ctx.evt.obj && /copy of (it|that creature|that permanent)\b/i.test(e.text || ''));
     if (ctx.announcing && !aimed) return false;
@@ -2267,7 +2299,8 @@ const OPS = {
       let picks = ctx.revealed.filter(o => o.zone === 'library' && o.def.isPermanent && F.matches(g, ff, o, ctx.src));
       // "You may reveal a creature card … from among them and put it onto the battlefield" (Loot): one of them, chosen.
       if (picks.length > 1 && /\b(?:you may (?:reveal|put) )?(?:a|an|one|up to one) [a-z ]*?card\b[^.]*\bfrom among them\b/i.test(e.text || '')) picks = g.pilot.chooseCards(g, picks, 1, 'battlefield');
-      for (const o of picks) g.move(o, 'battlefield');
+      // "…you may put it onto the battlefield tapped" (Fecund Greenshell)
+      for (const o of picks) g.move(o, 'battlefield', { tapped: /\bonto the battlefield tapped\b/i.test(e.text || '') });
       ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
       if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
       return picks.length > 0;
@@ -2322,6 +2355,17 @@ const OPS = {
     // the cards this effect exiled come back, as a blink's second half does (reanimate).
     if (from === 'exile' && to === 'battlefield' && /^return (those cards|them|it|that card|the exiled cards?)\b/i.test(String(e.text || '').trim()) && (ctx.exiled || []).length) return OPS.reanimate(g, Object.assign({}, e, { zone_from: 'exile' }), ctx);
     if (from === 'exile' && ctx.trigger && ctx.carried && !(ctx.last || []).concat(ctx.exiled || []).some(o => o && o.zone === 'exile') && /\b(those cards|them|it|that card)\b/i.test(String(e.text || '') + ' ' + String((f && f.text) || ''))) return false;
+    // "Put all permanent cards exiled this way onto the battlefield" (Deep Space 9): a put, not a permission to play them;
+    // only the cards this effect exiled (ctx.last), each one that fits the filter.
+    { const pm = /^put (?:all|each|every) ([a-z ]*?)cards? exiled this way onto the battlefield( tapped)?\.?$/i.exec(String(e.text || '').trim());
+      if (pm && from === 'exile' && to === 'battlefield') {
+        if (ctx.announcing) return false;
+        const ff = Object.assign({}, f, { all: null, text: null });
+        const picks = (ctx.last || []).filter(o => o.zone === 'exile' && o.def.isPermanent && F.matches(g, ff, o, ctx.src));
+        for (const o of picks) g.move(o, 'battlefield', { tapped: !!pm[2] });
+        if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
+        return picks.length > 0;
+      } }
     if (from === 'exile' && ctx.last && ctx.last.length) {
       const pool = ctx.last.filter(o => o.zone === 'exile');
       if (free) {
@@ -2736,18 +2780,20 @@ const OPS = {
       const p = sp ? +sp.pump.p : null, t = sp ? +sp.pump.t : null;
       const sub = (b.sub || []).map(x => String(x).toLowerCase());
       const flt = Object.assign({}, f, { controller: null, all: false });
-      let k = 0;
+      let k = 0; const hit = [];
       for (const pl of oppsFor(g, side(e, ctx, 'opp1'))) {
         const h = pl.game;
         if (!h) continue;
         for (const o of h.bf.filter(x => h.isCreature(x) && F.matches(h, flt, x, ctx.src))) {
-          o.neutered = { by: ctx.src, p: Number.isFinite(p) ? p : null, t: Number.isFinite(t) ? t : null, sub };
-          k++;
+          o.neutered = { by: ctx.src, p: null, t: null, sub };
+          hit.push({ o, h }); k++;
         }
         h.dirty();
-        g.note(`    ${h.name}'s creatures lose all abilities${sp ? ` and are ${p}/${t}` : ''}${sub.length ? ` (${sub.join(', ')})` : ''}`);
+        g.note(`    ${h.name}'s creatures lose all abilities${sub.length ? ` (${sub.join(', ')})` : ''}`);
       }
-      if (sp) ctx.skipNext = true;
+      // The set_pt beside it ("and has base power and toughness 1/1") is about these same creatures: it runs next (setPT).
+      if (sp && Number.isFinite(p) && Number.isFinite(t)) ctx.neuterPT = { objs: hit, p, t };
+      else if (sp) ctx.skipNext = true;
       return k > 0;
     }
     // New Blood: "Change the text of that creature by replacing all instances of one creature type with Vampire" — the
@@ -3096,7 +3142,35 @@ function basePT(g, e, ctx) {
   return picks.length > 0;
 }
 /** set_pt (no op of its own): doubling, a base P/T, a land made a creature; null when none of them reads it. */
+/**
+ * A copy's exception (707.9b) read from the text: "except it's an artifact in addition to its other types" (Vaultborn
+ * Tyrant), "except it's a 1/1 …" is not read here. No "except": the def itself. Unread: null.
+ */
+const COPY_CARD_TYPES = new Set(['artifact', 'creature', 'enchantment', 'land', 'planeswalker']);
+function copyExcept(d, text) {
+  const t = String(text || '');
+  if (!/\bexcept\b/i.test(t)) return d;
+  const m = /\bexcept (?:it'?s|it is) an? ([a-z ]+?) in addition to its other types\b/i.exec(t);
+  if (!m || /\bexcept\b[^.]*\bexcept\b/i.test(t)) return null;
+  const words = m[1].trim().toLowerCase().split(/\s+/);
+  const types = words.filter(w => COPY_CARD_TYPES.has(w)), subs = words.filter(w => !COPY_CARD_TYPES.has(w));
+  const key = '_plus:' + words.join('_');
+  if (d[key]) return d[key];
+  const cap = w => w.charAt(0).toUpperCase() + w.slice(1);
+  const nt = new Set([...d.types, ...types]);
+  return (d[key] = Object.assign(Object.create(d), { types: nt, isCreature: nt.has('creature'), isPermanent: true,
+    subtypes: [...new Set((d.subtypes || []).concat(subs.map(cap)))], subLc: [...new Set((d.subLc || []).concat(subs))] }));
+}
 function setPT(g, e, ctx) {
+  // "… and has base power and toughness 1/1" after "each creature target opponent controls loses all abilities" (Curious
+  // Colossus, change_type above): those creatures, for good (part of their neutered state, gone when they leave).
+  if (ctx.neuterPT && !ctx.announcing) {
+    const np = ctx.neuterPT; ctx.neuterPT = null;
+    let k = 0;
+    for (const { o, h } of np.objs) if (o.zone === 'battlefield' && o.neutered && o.neutered.by === ctx.src) { o.neutered.p = np.p; o.neutered.t = np.t; h.dirty(); k++; }
+    if (k) g.note(`    ${k} of them ${k === 1 ? 'has' : 'have'} base power and toughness ${np.p}/${np.t}`);
+    return k > 0;
+  }
   if (DOUBLE_PT.test(e.text || '')) return doublePT(g, e, ctx);
   // Risen Riptide: "…this creature has base power and toughness 5/5 until end of turn": itself.
   { const f = e.target && e.target.object, m = /^(?:this creature has )?base power and toughness (\d+)\/(\d+)(?: until end of turn)?\.?$/i.exec(String(e.text || '').trim());
@@ -3401,7 +3475,8 @@ function fromGraveyard(g, e, ctx, to) {
   // Animate Dead / Dance of the Dead: "Return enchanted creature card" — the Aura's enchant is "creature card in a
   // graveyard": any player's.
   const auraRaise = to === 'battlefield' && !!ctx.src && ctx.src.def.isAura && /enchant creature card in a graveyard/i.test(ctx.src.def.text || '') && /^enchanted creature card$/i.test(String(f.text || '').trim());
-  { const thisWay = /\bput into a graveyard this way\b/i.test((f.text || '') + ' ' + (e.text || '')), fromAll = auraRaise || /\b(?:from|in) (?:all )?graveyards\b|\b(?:from|in) a graveyard\b/i.test(e.text || '');
+  // Starfall Invocation: "a creature card put into your graveyard this way": only the destroyed ones that went to yours.
+  { const thisWay = /\bput into (?:a|your) graveyard this way\b/i.test((f.text || '') + ' ' + (e.text || '')), yours = /\bput into your graveyard this way\b/i.test((f.text || '') + ' ' + (e.text || '')), fromAll = auraRaise || /\b(?:from|in) (?:all )?graveyards\b|\b(?:from|in) a graveyard\b/i.test(e.text || '');
     // "Choose target creature card in a graveyard …" (Grim Return): one target, chosen as it goes on the stack.
     const tgt = fromAll && !auraRaise && !thisWay && /\btarget\b/i.test(e.text || '');
     if ((thisWay || fromAll) && to === 'battlefield' && ctx.announcing && !tgt) return false;
@@ -3410,7 +3485,7 @@ function fromGraveyard(g, e, ctx, to) {
       const ff = Object.assign({}, f, { text: thisWay || auraRaise ? null : (f.text || (e.n && e.n.of && e.n.of.text) || null) });
       // Animate Dead: the card the Aura was cast at (its target), while it is still in that graveyard.
       const aimed = auraRaise && g.table && ctx.src.enchantsCard ? ctx.src.enchantsCard : null;
-      const pool = aimed ? (aimed.zone === 'graveyard' ? [aimed] : []) : thisWay ? (ctx.wentToGy || []).filter(o => o.zone === 'graveyard') : [g.you.graveyard].concat(g.table ? g.livingOpps().map(p => p.game.you.graveyard) : []).flat();
+      const pool = aimed ? (aimed.zone === 'graveyard' ? [aimed] : []) : thisWay ? (ctx.wentToGy || []).filter(o => o.zone === 'graveyard' && (!yours || g.you.graveyard.includes(o))) : [g.you.graveyard].concat(g.table ? g.livingOpps().map(p => p.game.you.graveyard) : []).flat();
       const cands = pool.filter(o => o !== ctx.src && o.def.isPermanent && F.matches(o.home || g, ff, o, ctx.src));
       // "with total mana value X or less": as many as fit under X, the biggest first.
       const tm = /total mana value x or less/i.test(((e.target && e.target.object && e.target.object.text) || '') + ' ' + (e.text || '')) ? F.quantity(g, e.n, ctx, null) : null;
@@ -4388,7 +4463,7 @@ function runList(g, list, ctx) {
     const fn = OPS[e.op];
     let did = false;
     // Shrinking or changing an opponent's creatures does nothing here: they never block or attack.
-    if (!fn && (e.op === 'set_pt' || e.op === 'restriction') && e.target && e.target.object && e.target.object.controller === 'opp') { ctx.prevDid = false; continue; }
+    if (!fn && (e.op === 'set_pt' || e.op === 'restriction') && e.target && e.target.object && e.target.object.controller === 'opp' && !(e.op === 'set_pt' && ctx.neuterPT)) { ctx.prevDid = false; continue; }
     // "Its controller creates a 3/3 Elephant" / "gains life equal to its power": the player whose permanent was removed.
     // "That source's controller sacrifices that many permanents" (Phyrexian Obliterator): a damage trigger's source's controller
     // (damage-events.js evt.sourceCtl) does it, as that player.

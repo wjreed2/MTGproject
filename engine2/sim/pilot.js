@@ -1774,6 +1774,8 @@ function makePilot(options) {
       return cands.slice().sort((a, b) => score(b) - score(a))[0] || null;
     },
     chooseLifeGiftOpp(g, opps) { return opps.slice().sort((a, b) => b.game.you.life - a.game.you.life)[0] || null; },
+    /** Gift (702.174a): which opponent gets it — the one with the least life (the least able to turn it against us). */
+    chooseGiftOpp(g, opps) { return opps.slice().sort((a, b) => (a.game ? a.game.you.life : a.life) - (b.game ? b.game.you.life : b.life))[0] || null; },
     wantsOptional(g, obj, kind, spec, max, card) {
       const d = obj.def;
       // Bargain (K7): only with a token of little worth to give (a non-creature token — Treasure, Clue, Food, a Role — or a
@@ -2344,6 +2346,10 @@ function makePilot(options) {
      * spell its plain mode can't counter. Otherwise the opponent's card is not worth handing over.
      */
     chooseGift(g, obj, opts) {
+      // A board wipe whose promised gift returns "a creature card put into your graveyard this way" (Starfall Invocation):
+      // worth an opponent's card when a nontoken creature of ours with mana value 3 or more would die.
+      if (spellEffects(obj.def).some(e => e.op === 'branch' && /gift was promised/i.test((e.condition && e.condition.text) || '') && (e.sub || []).some(x => x.op === 'reanimate' && /put into your graveyard this way/i.test(x.text || ''))))
+        return g.bf.some(o => g.isCreature(o) && !o.isToken && (o.def.mv || 0) >= 3);
       const ce = counterEffect(obj.def), aim = opts && opts.aim;
       if (!ce || !aim || aim.kind !== 'spell' || !aim.obj) return false;
       return !spellFits(ce.target && ce.target.object, aim.obj, aim, g) && giftCounterFits(obj.def, aim.obj, aim, g);

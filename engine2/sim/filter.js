@@ -698,6 +698,8 @@ function extraSubs(g, obj) {
   // "…becomes a Demon in addition to its other types" (Clavileño): effects change_type, on this object while it stays.
   if (obj.addedSubs && obj.zone === 'battlefield') { const T = (obj.home || g).table, now = T ? T.turnId() : (obj.home || g).turnKey;
     for (const x of obj.addedSubs) if (x.entry === (obj.bfEntries || 0) && (x.until == null || x.until === now)) out.push(x.sub); }
+  // "… loses all abilities, becomes a Coward in addition to its other types …" (Curious Colossus): effects.js change_type sets obj.neutered.sub.
+  if (obj.neutered && obj.neutered.sub && obj.zone === 'battlefield') out.push(...obj.neutered.sub);
   { const yc = yourTurnCreature(d); if (yc && obj.zone === 'battlefield' && condition(obj.home || g, yc.cond, { src: obj }) === true) out.push(yc.sub); }
   if (d.isLand) { const h = obj.home || g; const r = h.rules && h.rules(); if (r && r.landSubs && r.landSubs.length) out.push(...r.landSubs); }
   return out;
@@ -1144,10 +1146,14 @@ function condition(g, cond, ctx) {
       return theirTurn && ctx.evt.index === want;
     }
     if (/^the first creature spell you cast each turn$/.test(t)) return !(g.you.creatureSpellsThisTurn > 0);
-    // Opponents' creatures are stand-ins of unknown size: count them as 2/2s.
-    if (/^if you control a creature with the greatest power among creatures on the battlefield$/.test(t)) {
+    // Primal Empathy: a creature of yours has the greatest power on the battlefield (a tie for it counts). At a table every
+    // seat's creatures are real; alone, opponents' creatures are stand-ins of unknown size: count them as 2/2s.
+    if (/^(?:if )?you control a creature with the greatest power among creatures on the battlefield$/.test(t)) {
       const mine = g.bf.filter(o => g.isCreature(o));
-      return mine.length > 0 && Math.max(...mine.map(o => g.chars(o).power)) >= (g.livingOpps().some(o => o.creatures > 0) ? 2 : 0);
+      if (!mine.length) return false;
+      const best = Math.max(...mine.map(o => g.chars(o).power));
+      if (g.table) return g.table.games.every(h => h === g || h.eliminated || h.bf.every(o => !h.isCreature(o) || h.chars(o).power <= best));
+      return best >= (g.livingOpps().some(o => o.creatures > 0) ? 2 : 0);
     }
     if (/^activate only if this land entered this turn or if you control a basic land\.?$/.test(t)) return !!(ctx && ctx.src && ctx.src.enteredTurn === g.turn) || g.bf.some(o => o.def.isLand && o.def.supertypes.has('basic'));
     const st = /^(\d+)\+$/.exec(t);                                  // Station: "12+ | …" needs that many charge counters
