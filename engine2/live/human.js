@@ -525,6 +525,11 @@ function makeHumanPilot(D) {
     chooseReadAhead(g, saga, last) {
       return D.askNumber({ what: 'read_ahead', card: saga, text: `${saga.def.name} (read ahead): start at which chapter (1 to ${last})? Lower chapters won't trigger.`, min: 1, max: last, dflt: ai.chooseReadAhead(g, saga, last) });
     },
+    /** Riot (702.136a): a +1/+1 counter, or haste. */
+    chooseRiot(g, obj) {
+      const yes = D.yesno({ what: 'riot', card: obj, text: `${obj.def.name} has riot: enter with a +1/+1 counter, or gain haste?`, dflt: ai.chooseRiot(g, obj) === 'counter', yesWord: '+1/+1 counter', noWord: 'Haste' });
+      return yes ? 'counter' : 'haste';
+    },
     /** Umbra armor: which Aura is destroyed instead, or regenerate (null) when a shield is there too. */
     chooseUmbra(g, obj, auras, canRegen) {
       if (!canRegen && auras.length === 1) return auras[0];

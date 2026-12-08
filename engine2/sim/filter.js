@@ -850,7 +850,8 @@ function condition(g, cond, ctx) {
     if (sm && src && num(sm[2]) != null) { const v = (src.counters || {})[sm[3]] || 0; return sm[1] === 'more' ? v > num(sm[2]) : v < num(sm[2]); }
     sm = /^as long as the top card of your library is an? ([a-z]+) card$/.exec(t);
     if (sm) { const c = g.you.library[0]; return !!c && (c.def.subLc.includes(sm[1]) || c.def.types.has(sm[1])); }
-    if (/^as long as (this creature|it) is monstrous$/.test(t)) return !!(src && src.monstrous);
+    if (/^(?:as long as|if) (this creature|it) is monstrous$/.test(t)) return !!(src && src.monstrous);
+    if (/^if (this creature|it) (isn'?t|is not) monstrous$/.test(t)) return !(src && src.monstrous);
     sm = /^as long as an opponent controls an? ([a-z]+)$/.exec(t);
     if (sm) return g.foreignBf().some(o => o.def.types.has(sm[1]) || o.def.subLc.includes(sm[1]));
     if (/^during each of your turns$/.test(t)) return g.phase !== 'opp';

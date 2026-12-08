@@ -2418,6 +2418,34 @@ for (const c of require('./fixtures/playtest-cards-k7.json').cards) if (!ALL.has
   check('…the table said it was plotted', A.ops.some(op => /Visage Bandit becomes plotted/.test(op.text || '') || /plot Visage Bandit/.test(op.text || '')), A.ops.filter(op => /Visage/.test(op.text || '')).map(op => op.text));
 }
 
+{
+  // Monstrosity X (701.37): the person activates Hydra Broodmaster ({X}{X}{G}) with five lands and is asked X (1–2);
+  // they choose 1: one counter, one 1/1 Hydra. Activated again later: already monstrous, nothing.
+  let TT = null; const asks = [];
+  const { A } = scenario(deckOf(['Hydra Broodmaster'], 'Forest'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Hydra Broodmaster'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || (A.n || 0) >= 2 || A.r === ctx.round) return null; A.r = ctx.round; A.n = (A.n || 0) + 1; const m = ctx.legal.find(a => /Monstrosity/.test(a.label)); return m ? { type: 'activate', id: m.id } : null; },
+      ask(p) { asks.push(p); if (p.kind === 'x') return { value: 1 }; return null; } }, { maxTurns: 3 });
+  const hb = TT.games[0].bf.find(o => o.def.name === 'Hydra Broodmaster'), hy = TT.games[0].bf.filter(o => o.isToken && o.def.name === 'Hydra');
+  const xq = asks.find(p => p.kind === 'x');
+  check('Hydra Broodmaster: the person is asked X (1–2) and picks 1: one +1/+1 counter, monstrous, one 1/1 Hydra token', !!xq && xq.max === 2 && hb && hb.monstrous && (hb.counters || {})['+1/+1'] === 1 && hy.length === 1 && TT.games[0].chars(hy[0]).power === 1, [xq && [xq.min, xq.max], hb && hb.counters, hy.length]);
+  check('…activated again next turn: already monstrous, nothing more', hy.length === 1 && (hb.counters || {})['+1/+1'] === 1 && A.ops.some(op => /already monstrous/.test(op.text || '')), A.ops.filter(op => /monstrous/.test(op.text || '')).map(op => op.text));
+}
+
+for (const haste of [true, false]) {
+  // Riot (702.136a): the person casts Zhur-Taa Goblin and is asked "+1/+1 counter or haste"; with haste it attacks at once.
+  let TT = null; const asks = [];
+  const { A } = scenario(deckOf(['Zhur-Taa Goblin', 'Forest'], 'Mountain'), deckOf([], 'Island'),
+    { 0: { battlefield: ['Mountain', 'Forest'], hand: ['Zhur-Taa Goblin'] }, 1: { battlefield: ['Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1') return null;
+        if (!A.c) { A.c = 1; return { type: 'cast', card: { name: 'Zhur-Taa Goblin' } }; }
+        if (!A.a) { A.a = 1; return { type: 'attack', attacks: [{ card: { name: 'Zhur-Taa Goblin' }, target: 'player:1' }] }; }
+        return null; },
+      ask(p) { asks.push(p); if (p.kind === 'yesno' && p.what === 'riot') return { yes: !haste }; return null; } }, { maxTurns: 1 });
+  const rq = asks.find(p => p.what === 'riot'), zg = TT.games[0].bf.find(o => o.def.name === 'Zhur-Taa Goblin');
+  check(`Zhur-Taa Goblin (the person's): asked riot; ${haste ? 'haste: it attacks this turn for 2' : '+1/+1 counter: a 3/3 that cannot attack this turn'}`, !!rq && !!zg && (haste ? TT.games[1].you.life === 38 : TT.games[1].you.life === 40 && (zg.counters || {})['+1/+1'] === 1), [rq && rq.text, TT.games[1].you.life, zg && zg.counters]);
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

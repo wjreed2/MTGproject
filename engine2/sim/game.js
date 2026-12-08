@@ -362,6 +362,7 @@ class Game {
       if (k === 'bloodthirst' && /\bgains? bloodthirst\b/i.test(d.text || '')) { this.skip(name, 'keyword: bloodthirst (given to a spell: not modelled)'); continue; }
       if (KEYWORDS_SPELLED.has(k)) { if (!keywordSpelled(d, k)) this.skip(name, 'keyword: ' + k); continue; }   // run from the card data's own ability (cards.js)
       // Plot with no plot cost of its own: a card that makes others plotted ("it becomes plotted"); those read are in PLOT_READ.
+      if (k === 'monstrosity' && !d.monstrosityRead) { this.skip(name, 'keyword: monstrosity (' + (d.monstrosityRead === false ? 'the ability\'s other words are not read' : 'no Monstrosity ability read') + ')'); continue; }
       if (k === 'plot' && !d.plot) { if (!PLOT_READ.has(d.name)) this.skip(name, 'keyword: plot (makes a card plotted in a way not modelled)'); continue; }
       if (KEYWORDS_MODELLED.has(k) || KEYWORDS_MOOT.has(k)) continue;
       if (/cycling$/.test(k) && (d.handAbilities.length || d.keywords.get('cycling'))) continue;
@@ -640,6 +641,7 @@ class Game {
     if (wasCreature && to === 'graveyard' && this.table && this.opps.some(p => p.game && !p.game.eliminated && p.game.bf.some(o => (o.def._vren == null ? (o.def._vren = /if a creature an opponent controls would die, exile it instead/i.test(o.def.text || '')) : o.def._vren) && !o.neutered))) { to = 'exile'; comeback = null; }
     if (wasCreature && to === 'graveyard' && obj.exileIfDies && obj.exileIfDies === (this.table ? this.table.turnId() : this.turnKey)) { to = 'exile'; comeback = null; }   // Suplex, Lava Coil
     if (from === 'battlefield') obj.exileIfDies = null;
+    if (from === 'battlefield') obj.monstrous = false;                         // a new object is not monstrous (701.37c)
     if (from === 'graveyard') obj.fbGrant = null;
     if (wasCreature && to === 'exile' && this.table) this.table.noteExiled(this);
     // An earthbent land that dies or is exiled comes back tapped, a plain land again.
@@ -738,6 +740,20 @@ class Game {
     if (opts.withCounters) { obj.counters = Object.assign(obj.counters || {}, opts.withCounters); }
     if (obj.def.entersWith) obj.counters = Object.assign(obj.counters || {}, obj.def.entersWith);        // vanishing N
     if (obj.def.modular) this.addCounter(obj, '+1/+1', obj.def.modular);     // modular N: enters with N +1/+1 counters (122.6: they are "put" on it)
+    // Ravenous (702.156a): it enters with X +1/+1 counters (X as cast; 0 otherwise, 107.3m); "When this permanent enters, if X
+    // is 5 or more, draw a card" — a trigger with that X kept on the object (an intervening "if": RAVENOUS_REC).
+    if (obj.def.keywords.has('ravenous') && !obj.neutered) {
+      const X = Math.max(0, opts.x || 0); obj.ravenousX = X;
+      if (X > 0) { this.addCounter(obj, '+1/+1', X); this.note(`    ravenous: ${obj.def.name} enters with ${X} +1/+1 counter${X === 1 ? '' : 's'}`); }
+      if (X >= 5) this.queue.push({ src: obj, rec: RAVENOUS_REC, evt: { obj, controller: 'you', event: 'etb' } });
+    }
+    // Riot (702.136a): for each instance, its controller chooses: an additional +1/+1 counter as it enters, or it gains
+    // haste (pilot.chooseRiot; the person is asked). A granted riot (Rhythm of the Wild, Spider-Punk) counts as it enters.
+    if (this.isCreature(obj) && this.hasKw(obj, 'riot')) for (let i = this.kwInstances(obj, 'riot'); i > 0; i--) {
+      const pick = this.pilot.chooseRiot ? this.pilot.chooseRiot(this, obj) : 'counter';
+      if (pick === 'haste') { this.addMod(obj, { kw: 'haste', riot: true }); this.note(`    riot: ${obj.def.name} gains haste`); }
+      else { this.addCounter(obj, '+1/+1', 1); this.note(`    riot: ${obj.def.name} enters with a +1/+1 counter`); }
+    }
     // Bloodthirst N (702.54a): "If an opponent was dealt damage this turn, this permanent enters with N +1/+1 counters on it."
     // Bloodthirst X (702.54c): "… enters with X +1/+1 counters on it, where X is the damage dealt to your opponents this turn."
     if (obj.def.bloodthirst && this.oppDamagedThisTurn()) {
@@ -1399,6 +1415,7 @@ class Game {
     if (x === false) return null;
     const { src, rec, evt } = x || q;
     const ctx = { src, evt, trigger: true, abilityText: rec.a.text || '' };
+    if (evt && evt.monstrousX != null) ctx.x = evt.monstrousX;        // "when it becomes monstrous": X is the monstrosity X (701.37b)
     if (q.carry) { ctx.carried = true; for (const k of Object.keys(q.carry)) if (ctx[k] === undefined) ctx[k] = q.carry[k]; }   // a delayed trigger: what its maker knew
     const tc = restatedCond(rec) ? null : rec.a.trigger.condition;
     src.used = src.used || {};
@@ -4320,6 +4337,9 @@ const COPY_TRIG = /\bcast or copy\b|\bor (?:a )?cop(?:y|ies) (?:thereof|of (?:it
 const EXALTED_REC = { a: { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you' }, effects: [], text: 'Exalted' }, idx: 'exalted', keyword: true,
   run: (g, ctx) => { const o = ctx.evt && ctx.evt.obj; if (!o || o.zone !== 'battlefield' || (o.home || g) !== g) return; g.addMod(o, { p: 1, t: 1, until: 'eot' }); g.note(`    ${o.def.name} gets +1/+1 (exalted)`); } };
 // Battle cry (702.91a): "Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn."
+const RAVENOUS_REC = { a: { kind: 'triggered', trigger: { event: 'etb', controller_scope: 'you' }, effects: [], text: 'Ravenous — when this creature enters, if X is 5 or more, draw a card' }, idx: 'ravenous', keyword: true,
+  check: (g, ctx) => (ctx.src.ravenousX || 0) >= 5,
+  run: (g, ctx) => { if ((ctx.src.ravenousX || 0) >= 5) g.draw(1); } };
 const BATTLE_CRY_REC = { a: { kind: 'triggered', trigger: { event: 'attack', controller_scope: 'you' }, effects: [], text: 'Battle cry' }, idx: 'battle cry', keyword: true,
   run: (g, ctx) => {
     const s = ctx.src, got = [];
@@ -4395,7 +4415,7 @@ const KERNEL_EVENTS = new Set(['activates_ability', 'attack', 'becomes_tapped', 
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
   'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
   'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
-  'saga_chapter', 'deals_damage', 'dealt_damage', 'tapped_for_mana', 'becomes_untapped', 'plotted']);
+  'saga_chapter', 'deals_damage', 'dealt_damage', 'tapped_for_mana', 'becomes_untapped', 'plotted', 'becomes_monstrous']);
 function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();

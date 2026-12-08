@@ -19,7 +19,7 @@ const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'livin
   'morph', 'megamorph', 'disguise', 'manifest', 'cloak', 'manifest dread', 'bestow', 'disturb', 'prototype', 'exalted',
   'buyback', 'replicate', 'entwine', 'fuse', 'awaken', 'splice', 'cipher', 'casualty',
   'split second', 'battle cry', 'mentor', 'training', 'bloodthirst', 'afflict', 'enlist', 'umbra armor', 'totem armor', 'read ahead',
-  'plot']);   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
+  'plot', 'monstrosity', 'riot', 'ravenous']);   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
 // Keywords that need nothing of their own here (KM1 audit): the evasion / protection keywords are read where they apply
 // (Table#canBlock, targeting, damage), keyword actions are ops of the card data's effects (scry, amass, populate …),
 // ability words label an ability the card data carries itself, and the deck-building ones (partner …) do nothing in play.
@@ -56,11 +56,8 @@ const KEYWORDS_UNREAD = new Map([
   ['banding', 'bands when attacking, and the controller of a creature in a band assigns combat damage (702.22)'],
   ['bushido', 'gets +N/+N when it blocks or becomes blocked (702.45)'],
   ['rampage', 'gets +N/+N for each creature blocking it beyond the first (702.23)'],
-  ['riot', 'enters with your choice of a +1/+1 counter or haste (702.136)'],
-  ['monstrosity', 'the monstrous designation (701.37): never set, so "if it isn\'t monstrous" and "as long as it is monstrous" are not read'],
   ['bargain', 'the optional sacrifice as it is cast (702.166): never offered'],
   ['compleated', 'enters with two fewer loyalty counters for each Phyrexian symbol paid with life (702.150)'],
-  ['ravenous', 'enters with X +1/+1 counters, draws a card if X is 5 or more (702.156)'],
   ['freerunning', 'the freerunning alternative cost (702.173): never offered'],
   ['impending', 'the impending alternative cost (702.176): never offered'],
   ['harmonize', 'cast from the graveyard for its harmonize cost (702.180): never offered'],
@@ -279,6 +276,37 @@ function plotOptions(def) {
     r.a.trigger = Object.assign({}, r.a.trigger, { event: 'plotted', subject: { or_self: true }, condition: null, controller_scope: 'you' });   // (the ability object itself: coverage follows it)
   }
 }
+/**
+ * Monstrosity (701.37, K7): an activated ability "<cost>: Monstrosity N|X[, where X is …]." runs the one op
+ * `{ op: 'monstrosity', n }` (effects.js: if it isn't monstrous, N +1/+1 counters and it becomes monstrous;
+ * 'becomes_monstrous' with the N). `def.monstrosityRead` false: an ability's extra words not read (its own cost
+ * reduction), flagged by Game#audit. "When this creature [enters or] becomes monstrous" triggers on 'becomes_monstrous'.
+ */
+function monstrosityOptions(def) {
+  def.monstrosityRead = null;
+  for (const r of def.activated || []) {
+    const m = /^(?:\{[^}]+\})+(?:,[^:]*)?:\s*monstrosity (\d+|x)(?:, where x is ([^.]+))?\.(.*)$/i.exec(String(r.a.text || '').replace(/\s*\([^)]*\)\s*$/, '').trim());
+    if (!m) continue;
+    const n = /^x$/i.test(m[1]) ? (m[2] ? { kind: 'variable', formula: m[2].trim() } : { kind: 'x' }) : { kind: 'fixed', value: +m[1] };
+    r.a.effects = [{ op: 'monstrosity', n, text: 'Monstrosity ' + m[1].toUpperCase() + (m[2] ? ', where X is ' + m[2].trim() : '') }];
+    def.monstrosityRead = def.monstrosityRead !== false && !m[3].trim();     // "This ability costs {1} less …" is not read
+  }
+  const add = [];
+  for (const r of def.triggers || []) {
+    const t = /^when (?:this creature|[^,]+?) (enters or )?becomes monstrous,/i.exec(String(r.a.text || '').replace(/^[a-z' ]+ — /i, '').trim());
+    if (!t) continue;
+    const tr = Object.assign({}, r.a.trigger, { event: 'becomes_monstrous', subject: { or_self: true }, condition: null, controller_scope: 'you' });
+    if (t[1]) add.push(Object.assign({}, r, { a: Object.assign({}, r.a, { trigger: tr }), idx: r.idx + ':m' }));   // the enters one stays as it is
+    else r.a.trigger = tr;
+  }
+  if (add.length) def.triggers = def.triggers.concat(add);
+}
+/** Ravenous (702.156, Game#_entered + RAVENOUS_REC): the data's own copies of it (a trigger "Ravenous" / "If X is 5 or more") go. */
+function ravenousOptions(def) {
+  if (!def.keywords.has('ravenous')) return;
+  const own = r => /^ravenous\b/i.test(String(r.a.text || '').trim()) || /^(?:when this creature enters, )?if x is 5 or more, draw a card\.?$/i.test(String(r.a.text || '').trim());
+  def.triggers = def.triggers.filter(r => !own(r)); def.statics = def.statics.filter(r => !own(r)); def.replacements = def.replacements.filter(r => !own(r));
+}
 function castOptions(def, entry) {
   def.opt = {};
   for (const kw of ['buyback', 'replicate', 'entwine']) {
@@ -294,6 +322,8 @@ function castOptions(def, entry) {
   }
   spliceCipherCasualty(def, entry);
   plotOptions(def);
+  monstrosityOptions(def);
+  ravenousOptions(def);
   def.fuseDef = null;
   if (def.keywords.has('fuse') && def.layout === 'split' && def.backDef && !entry.isBack) {
     const L = def, Rt = def.backDef, cost = parseCost('');

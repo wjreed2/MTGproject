@@ -1915,6 +1915,16 @@ function makePilot(options) {
     },
     /** Read ahead (702.155): the chapter to start at — the first, unless a later one is worth more on its own (here: the first). */
     chooseReadAhead(g, saga, last) { return 1; },
+    /**
+     * Riot (702.136): haste when it can attack this turn and it matters (our turn before combat, an opponent to attack, a
+     * creature with power that can attack and lacks haste); otherwise the +1/+1 counter (it lasts).
+     */
+    chooseRiot(g, obj) {
+      const T = g.table, mine = T ? T.active === g : true;
+      const before = g.phase === 'main1' || g.phase === 'upkeep' || g.phase === 'draw' || g.phase === 'untap';
+      const canSwing = !g.hasKw(obj, 'haste') && !g.hasKw(obj, 'defender') && !obj.def.cantAttack && g.chars(obj).power > 0 && (!T || g.livingOpps().length > 0);
+      return mine && before && canSwing ? 'haste' : 'counter';
+    },
     /** Umbra armor with a regeneration shield too (616.1): keep the Aura and regenerate when it can. */
     chooseUmbra(g, obj, auras, canRegen) { return canRegen ? null : auras[0]; },
     /** Join forces: the player who cast it pays everything it can; another seat pays nothing (it would feed everyone). */

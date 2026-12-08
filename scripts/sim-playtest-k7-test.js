@@ -27,6 +27,18 @@ const lands = (g, put, name, n) => { for (let i = 0; i < n; i++) put(g, name); }
 const untapAll = g => { for (const o of g.bf) o.tapped = false; g.dirty(); };
 const logSince = (g, n) => g.log.slice(n).map(l => l.text).join(' | ');
 /** The next turn of `g` at the table (a later turn for plot): a new turn mark, main phase 1, lands untapped. */
+/** One combat for `ag`: `pairs` = [[attacker, defending game]], nobody blocks. */
+function attackWith(t, ag, pairs) {
+  const pOf = h => ag.opps.find(p => p.game === h);
+  for (const x of t.games) x.pilot.chooseBlocks = () => new Map();
+  let once = true;
+  ag.pilot.chooseAttackers = h => { if (!once) return []; once = false; h.attackPlan = new Map(pairs.map(([a, d]) => [a, pOf(d)])); return pairs.map(x => x[0]); };
+  ag.pilot.chooseDefender = (h, a) => h.attackPlan && h.attackPlan.get(a);
+  t.active = ag; ag.extraCombats = 0; ag.phase = 'combat';
+  ag.combatPhase(0);
+  ag.flush(); t.settle(); ag.flush();
+}
+const t0 = g => g.table;
 function nextTurn(t, g) { t.round++; g.turnSeq++; g.turnKey = 'y' + g.turnSeq; t.active = g; g.phase = 'main1'; untapAll(g); }
 
 console.log('module: K7');
@@ -119,6 +131,167 @@ console.log('Plot: "When this card becomes plotted" (Aloe Alchemist, Longhorn Sh
   const life0 = op.you.life;
   me.cast(ls, me.castable(ls, 'plot_exile')); me.flush();
   check('no creature to aim at: 2 damage to an opponent', op.you.life === life0 - 2, op.you.life - life0);
+}
+
+console.log('Monstrosity (701.37): Fleecemane Lion, Hydra Broodmaster, Keepsake Gorgon, Alpha Deathclaw, Polis Crusher');
+const monstroRec = o => o.def.activated.find(r => /monstrosity/i.test(r.a.text || ''));
+{
+  const { g, put } = pod([['Fleecemane Lion'], ['Lightning Bolt']]);
+  const me = g[0];
+  const lion = put(me, 'Fleecemane Lion');
+  lands(me, put, 'Forest', 3); lands(me, put, 'Plains', 2);
+  check('no audit gap', !skipsOf(me, 'Fleecemane Lion').length, skipsOf(me, 'Fleecemane Lion'));
+  check('not monstrous yet: no hexproof, no indestructible', !me.hasKw(lion, 'hexproof') && !me.hasKw(lion, 'indestructible'));
+  const rec = monstroRec(lion), info = me.activatable(lion, rec);
+  check('{3}{G}{W}: Monstrosity 1 is activatable', !!info && info.cost.generic === 3);
+  me.activate(lion, rec, info); me.flush();
+  check('one +1/+1 counter (4/4), monstrous: hexproof and indestructible', lion.monstrous && (lion.counters || {})['+1/+1'] === 1 && me.chars(lion).power === 4 && me.hasKw(lion, 'hexproof') && me.hasKw(lion, 'indestructible'), { c: lion.counters, p: me.chars(lion).power });
+  untapAll(me);
+  const n0 = me.log.length;
+  me.activate(lion, rec, me.activatable(lion, rec)); me.flush();
+  check('activated again: already monstrous, no counter (701.37a)', (lion.counters || {})['+1/+1'] === 1 && /already monstrous/.test(logSince(me, n0)), { c: lion.counters });
+  me.move(lion, 'hand'); me.move(lion, 'battlefield'); lion.sick = false;
+  check('it left and came back: a new object, not monstrous, no hexproof', !lion.monstrous && !me.hasKw(lion, 'hexproof'));
+  untapAll(me);
+  me.activate(lion, rec, me.activatable(lion, rec)); me.flush();
+  check('…so monstrosity works again', lion.monstrous && (lion.counters || {})['+1/+1'] === 1);
+}
+{
+  const { g, put } = pod([['Hydra Broodmaster'], []]);
+  const me = g[0];
+  const hb = put(me, 'Hydra Broodmaster');
+  lands(me, put, 'Forest', 5);
+  const rec = monstroRec(hb), info = me.activatable(hb, rec);
+  check('Hydra Broodmaster {X}{X}{G} with five lands: X = 2', info && info.x === 2, info && info.x);
+  me.activate(hb, rec, info); me.flush();
+  const hydras = me.bf.filter(o => o.isToken && o.def.name === 'Hydra');
+  check('X +1/+1 counters (two), monstrous; when it becomes monstrous: X (two) X/X (2/2) Hydra tokens', hb.monstrous && (hb.counters || {})['+1/+1'] === 2 && hydras.length === 2 && hydras.every(o => me.chars(o).power === 2 && me.chars(o).toughness === 2), { c: hb.counters, h: hydras.map(o => me.chars(o).power) });
+  check('no gap recorded', !skipsOf(me, 'Hydra Broodmaster').length, skipsOf(me, 'Hydra Broodmaster'));
+}
+{
+  const { g, put } = pod([['Keepsake Gorgon'], ['Hill Giant', 'Llanowar Elves']]);
+  const me = g[0], op = g[1];
+  const kg = put(me, 'Keepsake Gorgon');
+  lands(me, put, 'Swamp', 7);
+  const giant = put(op, 'Hill Giant');
+  me.pilot.chooseEnemyTargets = (gg, c, n, why, legal) => (legal ? legal() : c).filter(o => o === giant).slice(0, n);
+  me.activate(kg, monstroRec(kg), me.activatable(kg, monstroRec(kg))); me.flush();
+  check('Keepsake Gorgon becomes monstrous: destroys target non-Gorgon creature an opponent controls (Hill Giant)', kg.monstrous && giant.zone === 'graveyard', giant.zone);
+}
+{
+  const { g, put } = pod([['Alpha Deathclaw'], ['Hill Giant', 'Llanowar Elves']]);
+  const me = g[0], op = g[1];
+  const giant = put(op, 'Hill Giant'), elf = put(op, 'Llanowar Elves');
+  lands(me, put, 'Swamp', 4); lands(me, put, 'Forest', 3);
+  const ad = put(me, 'Alpha Deathclaw', 'hand');
+  let k = 0; me.pilot.chooseEnemyTargets = (gg, c, n, why, legal) => (legal ? legal() : c).filter(o => o === (k++ === 0 ? giant : elf)).slice(0, n);
+  me.cast(ad, me.castable(ad, 'hand')); me.flush();
+  check('Alpha Deathclaw enters: destroy target permanent (Hill Giant)', giant.zone === 'graveyard' && elf.zone === 'battlefield', [giant.zone, elf.zone]);
+  nextTurn(t0(me), me); lands(me, put, 'Swamp', 2);
+  ad.sick = false;
+  const info = me.activatable(ad, monstroRec(ad));
+  me.activate(ad, monstroRec(ad), info); me.flush();
+  check('…becomes monstrous (4 counters): the same trigger again (Llanowar Elves)', ad.monstrous && (ad.counters || {})['+1/+1'] === 4 && elf.zone === 'graveyard', [elf.zone, ad.counters]);
+}
+{
+  const { g, put } = pod([['Polis Crusher'], ['Serra Angel']]);
+  const me = g[0];
+  const pc = put(me, 'Polis Crusher');
+  const rec = pc.def.triggers.find(r => /deals combat damage to a player/i.test(r.a.text || ''));
+  const F = require('../engine2/sim/filter');
+  check('Polis Crusher: "if this creature is monstrous" false before, true after', F.condition(me, rec.a.trigger.condition, { src: pc }) === false && (pc.monstrous = true) && F.condition(me, rec.a.trigger.condition, { src: pc }) === true);
+}
+{
+  const { g, put } = pod([['Hythonia the Cruel', 'Llanowar Elves', 'Keepsake Gorgon'], ['Hill Giant']]);
+  const me = g[0], op = g[1];
+  const hy = put(me, 'Hythonia the Cruel'), elf = put(me, 'Llanowar Elves'), kg = put(me, 'Keepsake Gorgon'), giant = put(op, 'Hill Giant');
+  lands(me, put, 'Swamp', 8);
+  me.activate(hy, monstroRec(hy), me.activatable(hy, monstroRec(hy))); me.flush();
+  check('Hythonia becomes monstrous: all non-Gorgon creatures destroyed (Elves, Hill Giant); the Gorgons stay', hy.zone === 'battlefield' && kg.zone === 'battlefield' && elf.zone === 'graveyard' && giant.zone === 'graveyard' && (hy.counters || {})['+1/+1'] === 3, [hy.zone, kg.zone, elf.zone, giant.zone]);
+}
+for (const mon of [false, true]) {
+  const { t, g, put } = pod([['Polis Crusher'], ['Glorious Anthem']]);
+  const me = g[0], op = g[1];
+  const pc = put(me, 'Polis Crusher'), ga = put(op, 'Glorious Anthem');
+  lands(me, put, 'Forest', 4); lands(me, put, 'Mountain', 2);
+  if (mon) me.activate(pc, monstroRec(pc), me.activatable(pc, monstroRec(pc))), me.flush();
+  const life0 = op.you.life;
+  attackWith(t, me, [[pc, op]]);
+  check(`Polis Crusher ${mon ? 'monstrous (7/7)' : 'not monstrous (4/4)'} deals combat damage: ${mon ? 'destroys target enchantment that player controls' : 'no trigger'}`, op.you.life === life0 - (mon ? 7 : 4) && (ga.zone === 'graveyard') === mon, [op.you.life - life0, ga.zone]);
+}
+
+console.log('Riot (702.136): Zhur-Taa Goblin, Gruul Spellbreaker, Arcbound Slasher, Rhythm of the Wild');
+{
+  const { g, put } = pod([['Zhur-Taa Goblin', 'Gruul Spellbreaker'], []]);
+  const me = g[0];
+  lands(me, put, 'Mountain', 2); lands(me, put, 'Forest', 3);
+  const picks = [];
+  me.pilot.chooseRiot = (gg, o) => { picks.push(o.def.name); return o.def.name === 'Zhur-Taa Goblin' ? 'counter' : 'haste'; };
+  const zg = put(me, 'Zhur-Taa Goblin', 'hand');
+  me.cast(zg, me.castable(zg, 'hand')); me.flush();
+  check('Zhur-Taa Goblin: the controller chooses once; +1/+1 counter chosen: a 3/3 without haste', picks.length === 1 && (zg.counters || {})['+1/+1'] === 1 && me.chars(zg).power === 3 && !me.hasKw(zg, 'haste'), { picks, c: zg.counters });
+  const gs = put(me, 'Gruul Spellbreaker', 'hand');
+  me.cast(gs, me.castable(gs, 'hand')); me.flush();
+  check('Gruul Spellbreaker: haste chosen: no counter, it has haste (and keeps it after the turn)', !(gs.counters || {})['+1/+1'] && me.hasKw(gs, 'haste'), gs.counters);
+  for (const o of me.bf) if (o.mods) o.mods = o.mods.filter(m => m.until !== 'eot');
+  check('…haste from riot does not end at end of turn', me.hasKw(gs, 'haste'));
+  me.move(gs, 'hand'); me.move(gs, 'battlefield', {});
+  check('…a new object: haste is gone unless chosen again (here: chosen again)', picks.length === 3);
+}
+{
+  const { g, put } = pod([['Arcbound Slasher', 'Rhythm of the Wild', 'Zhur-Taa Goblin'], []]);
+  const me = g[0];
+  me.pilot.chooseRiot = () => 'counter';
+  const as = put(me, 'Arcbound Slasher');
+  check('Arcbound Slasher: modular 4 plus riot\'s additional counter: five +1/+1 counters', (as.counters || {})['+1/+1'] === 5, as.counters);
+  put(me, 'Rhythm of the Wild');
+  let n = 0; me.pilot.chooseRiot = () => { n++; return n === 1 ? 'counter' : 'haste'; };
+  const zg = put(me, 'Zhur-Taa Goblin');
+  check('Rhythm of the Wild gives Zhur-Taa Goblin a second riot: two choices (a counter and haste)', n === 2 && (zg.counters || {})['+1/+1'] === 1 && me.hasKw(zg, 'haste'), { n, c: zg.counters });
+}
+{
+  const { g, put } = pod([['Zhur-Taa Goblin'], []]);
+  const me = g[0], t = me.table;
+  const zg = put(me, 'Zhur-Taa Goblin', 'hand');
+  const P = require('../engine2/sim').makePilot({ interaction: 'fire' });
+  me.phase = 'main1'; t.active = me;
+  check('AI: before combat on its own turn: haste', P.chooseRiot(me, zg) === 'haste');
+  me.phase = 'main2';
+  check('AI: after combat: the counter', P.chooseRiot(me, zg) === 'counter');
+  t.active = g[1]; me.phase = 'main1';
+  check('AI: on another player\'s turn (flash): the counter', P.chooseRiot(me, zg) === 'counter');
+}
+
+console.log('Ravenous (702.156): Zoanthrope, Termagant Swarm, Exocrine');
+{
+  const { g, put } = pod([['Zoanthrope'], ['Hill Giant']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Island', 3); lands(me, put, 'Mountain', 4);
+  const giant = put(op, 'Hill Giant');
+  const z = put(me, 'Zoanthrope', 'hand');
+  me.pilot.chooseAnyTarget = () => ({ opp: me.opps[0] });
+  const info = me.castable(z, 'hand');
+  check('Zoanthrope {X}{U}{R} with seven lands: X = 5', info && info.x === 5, info && info.x);
+  const h0 = me.you.hand.length, life0 = op.you.life;
+  me.cast(z, info); me.flush();
+  check('enters with X = 5 +1/+1 counters (a 0/0 with five: 5/5); X is 5 or more: draw a card', (z.counters || {})['+1/+1'] === 5 && me.chars(z).power === 5 && me.you.hand.length === h0 - 1 + 1, { c: z.counters, h: me.you.hand.length - h0 });
+  check('Warp Blast: X (5) damage to any target (the opponent)', op.you.life === life0 - 5, op.you.life - life0);
+  check('no gap recorded', !skipsOf(me, 'Zoanthrope').length, skipsOf(me, 'Zoanthrope'));
+}
+{
+  const { g, put } = pod([['Termagant Swarm'], []]);
+  const me = g[0];
+  lands(me, put, 'Forest', 5);
+  const ts = put(me, 'Termagant Swarm', 'hand');
+  const info = me.castable(ts, 'hand');
+  const h0 = me.you.hand.length;
+  me.cast(ts, info); me.flush();
+  check('Termagant Swarm X = 4: four counters, no card (X under 5)', info.x === 4 && (ts.counters || {})['+1/+1'] === 4 && me.you.hand.length === h0 - 1, { x: info.x, c: ts.counters });
+  me.destroy ? me.destroy(ts) : me.move(ts, 'graveyard'); me.flush();
+  check('Death Frenzy: dies as a 4/4: four 1/1 Tyranid tokens', me.bf.filter(o => o.isToken && /Tyranid/.test(o.def.name)).length === 4, me.bf.map(o => o.def.name));
+  const ts2 = me.you.graveyard.find(o => o.def.name === 'Termagant Swarm');
+  me.move(ts2, 'battlefield');
+  check('put onto the battlefield without being cast: X = 0, no counters', !(ts2.counters || {})['+1/+1'], ts2.counters);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

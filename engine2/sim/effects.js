@@ -1246,7 +1246,9 @@ const OPS = {
     if (xTok) n = 1;
     // "Create an X/X … token …, where X is the number of cards in your hand" (Promise of Power): X counted as it resolves.
     const xHand = !xTok && e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && /where x is the number of cards in your hand/i.test(e.text || '');
-    if (e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && !xTok && !xHand) return skip(g, ctx, 'token X/X: X not read: ' + (e.text || ''));
+    // "Create X X/X … tokens" (Hydra Broodmaster, from its monstrosity X): X tokens, each X/X.
+    const xMany = !xTok && !xHand && e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && e.n && e.n.kind === 'x' && ctx.x != null && /\bcreate x x\/x\b/i.test(e.text || '');
+    if (e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && !xTok && !xHand && !xMany) return skip(g, ctx, 'token X/X: X not read: ' + (e.text || ''));
     { const die = /roll a d(\d+)\b/i.exec(e.text || ''); if (n == null && die && /equal to the result/i.test((e.n && e.n.formula) || e.text || '')) n = 1 + Math.floor(g.rng() * +die[1]); }
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'token count: ' + ((e.n && e.n.formula) || e.text || ''));
     const rules = g.rules(), base = n;
@@ -1256,6 +1258,7 @@ const OPS = {
     const selfCopy = ctx.src && !ctx.src.def.isToken && /(?:token that'?s a copy|tokens that are copies) of (this creature|this permanent|it\b)/i.test((e.text || '') + ' ' + (ctx.parentText || ''));
     let def = selfCopy ? copyFace(ctx.src.frontDef || ctx.src.def) : tokenDef(e.token);
     if (xHand) def = Object.assign(Object.create(def), { basePower: g.you.hand.length, baseToughness: g.you.hand.length, hasPT: true });
+    if (xMany) def = Object.assign(Object.create(def), { basePower: ctx.x, baseToughness: ctx.x, hasPT: true });
     if (xTok) { const X = Math.max(0, (ctx.x != null && ctx.x !== 0 ? ctx.x : (ctx.src && ctx.src.xPaid)) || 0); def = Object.assign(Object.create(def), { basePower: X, baseToughness: X, hasPT: true }); }
     // "…that many 5/5 red Dragons are created instead" (Draconic Visitor): an artifact token becomes the replacement.
     // (chained: a Fish becomes a Shark, and a Shark an Octopus, when both are in play)
@@ -1398,6 +1401,23 @@ const OPS = {
     const targets = ownTargets(g, e, ctx);
     for (const o of targets) g.addMod(o, { p, t, until: untilOf(e) });
     return targets.length > 0;
+  },
+  // Monstrosity N (701.37a): "If this permanent isn't monstrous, put N +1/+1 counters on it and it becomes monstrous."
+  // Nothing if it is already monstrous or has left the battlefield. X: the X paid for the ability (701.37b), carried to
+  // its "when it becomes monstrous" triggers (Game#_triggerCtx reads evt.monstrousX).
+  monstrosity(g, e, ctx) {
+    if (ctx.announcing) return false;
+    const o = ctx.src;
+    if (!o || o.zone !== 'battlefield') return false;
+    if (o.monstrous) { g.note(`    ${o.def.name} is already monstrous: nothing happens`); return false; }
+    const n = e.n && e.n.kind === 'x' ? (ctx.x || 0) : F.quantity(g, e.n, ctx, null);
+    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'monstrosity amount: ' + ((e.n && e.n.formula) || ''));
+    const h = o.home || g;
+    if (n > 0) h.addCounter(o, '+1/+1', n);
+    o.monstrous = true; h.dirty();
+    g.note(`    ${o.def.name} becomes monstrous (${n} +1/+1 counter${n === 1 ? '' : 's'})`);
+    h.emit('becomes_monstrous', { obj: o, monstrousX: n });
+    return true;
   },
   grant_keyword(g, e, ctx) {
     if (!e.keyword) return false;
@@ -4095,6 +4115,13 @@ function estimate(g, list, ctx) {
       case 'pump': case 'put_counter': case 'extra_combat': v += 1; break;
       case 'add_mana': case 'untap': case 'play_from_zone': case 'proliferate': v += 1; break;
       case 'extra_turn': v += 6; break;
+      case 'monstrosity': { const o = ctx && ctx.src;          // nothing once monstrous; else the counters, plus what becoming monstrous does
+        if (!o || o.monstrous || o.zone !== 'battlefield') break;
+        const n = e.n && e.n.kind === 'fixed' ? e.n.value : 2;
+        v += 0.75 * n;
+        for (const r of o.def.triggers || []) if (r.a.trigger && r.a.trigger.event === 'becomes_monstrous') v += estimate(g, r.a.effects, ctx);
+        if ((o.def.statics || []).some(r => /\bis monstrous\b/i.test(r.a.text || ''))) v += 2;
+        break; }
       case 'grant_ability': if (/monarch/i.test(e.text || '')) v += 2; break;
       case 'become_monarch': if (s == null || s === 'you') v += 2; break;
       case 'take_initiative': case 'venture': v += 2.5; break;
