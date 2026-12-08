@@ -86,12 +86,16 @@ class HumanGame extends Game {
    */
   move(obj, to, opts) {
     const D = this.live;
-    if (D && D.S && D.S.live && obj && obj.isCommander && obj.zone !== 'command' && obj.zone !== 'limbo' && ['graveyard', 'exile', 'hand', 'library'].includes(to) && !this.eliminated) {
+    if (D && D.S && D.S.live && !opts?.commanderExile && obj && obj.isCommander && obj.zone !== 'command' && obj.zone !== 'limbo' && ['graveyard', 'exile', 'hand', 'library'].includes(to) && !this.eliminated) {
       const where = { graveyard: 'into your graveyard', exile: 'into exile', hand: 'into your hand', library: 'into your library' }[to];
       const yes = D.yesno({ what: 'commander_zone', card: obj, text: `${obj.def.name} would go ${where}. Put it into the command zone instead?`, dflt: true, yesWord: 'Command zone', noWord: to === 'exile' ? 'Exile' : to === 'hand' ? 'Hand' : to === 'library' ? 'Library' : 'Graveyard' });
       if (!yes) { obj.isCommander = false; try { return super.move(obj, to, opts); } finally { obj.isCommander = true; } }
     }
     return super.move(obj, to, opts);
+  }
+  returnExiledCommander(obj) {
+    if (!this.live?.S?.live) return super.returnExiledCommander(obj);
+    return this.live.yesno({ what: 'commander_zone', card: obj, text: `Put ${obj.def.name} into the command zone from exile?`, dflt: true, yesWord: 'Command zone', noWord: 'Exile' });
   }
   /** Shock lands: the person decides whether to pay the life. Everything else about entering tapped is the rules'. */
   _entersTapped(obj, dry) {
@@ -272,11 +276,16 @@ function makeHumanPilot(D) {
       if (min && cands.length === 1) return cands.slice();
       return D.choose({ what: 'targets', purpose: info && info.op, text: `${info && info.src ? info.src.def.name + ': c' : 'C'}hoose ${max === 1 ? 'one of your permanents' : 'up to ' + max + ' of your permanents'}${info && info.op ? ' ' + purposeWord(info.op) : ''}`, cands, min, max, dflt: ai.chooseOwnTargets(g, cands, max, info || {}), source: info && info.src });
     },
-    chooseEnemyTargets(g, cands, n, op, legal) {
+    chooseEnemyTargets(g, cands, n, op, legal, exact = false) {
       const all = legal ? legal() : cands;
       if (!all.length || n <= 0) return [];
       if (all.length === 1 && n >= 1) return all.slice();
       const src = g.liveSrc || null;
+      if (exact && all.length === n) return all.slice();
+      if (exact) {
+        const dflt = [...new Set(ai.chooseEnemyTargets(g, cands, n, op).concat(all))].slice(0, n);
+        return D.choose({ what: 'targets', purpose: op, text: `Choose ${n} targets ${purposeWord(op)}`, cands: all, min: n, max: n, dflt, source: src });
+      }
       return D.choose({ what: 'targets', purpose: op, text: `${src ? src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a target' : 'up to ' + n + ' targets'} ${purposeWord(op)}`, cands: all, min: 1, max: n, dflt: ai.chooseEnemyTargets(g, cands, n, op), source: src });
     },
     /** Venture into the dungeon: the person chooses the dungeon and the room at each fork (dungeons.js). */

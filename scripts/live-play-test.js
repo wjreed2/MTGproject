@@ -3004,6 +3004,35 @@ for (const yes of [true, false]) {
   check(`Joint Exploration, kicked: the person is asked whether to put a land card onto the battlefield (${yes ? 'yes: a fourth land, and the land drop is still unused' : 'no: it stays in hand'})`, !!q && landsNow === (yes ? 4 : 3) && TT.games[0].you.landsPlayed === 0, { q: !!q, landsNow, played: TT.games[0].you.landsPlayed, asks: asks.map(p => (p.what || p.kind) + ':' + (p.text || '')) });
 }
 
+// Talrand house deck: a person sets X and chooses exactly X creatures from across the table.
+for (const c of require('./fixtures/playtest-cards-talrand.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  let xPrompt = null, targetPrompt = null;
+  const { T, A } = scenario(deckOf(['Curse of the Swine', 'Hill Giant'], 'Island'),
+    [deckOf(['Ornithopter', 'Grizzly Bears'], 'Island')],
+    { 0: { battlefield: ['Island', 'Island', 'Island', 'Island', 'Hill Giant'], hand: ['Curse of the Swine'] },
+      1: { battlefield: ['Ornithopter', 'Grizzly Bears'] } },
+    { turn(ctx, A) {
+        if (A.swine || ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1) return null;
+        A.swine = ctx.legal.find(x => x.type === 'cast' && x.card.name === 'Curse of the Swine');
+        if (A.swine) return { type: 'cast', id: A.swine.id };
+      },
+      ask(p) {
+        if (p.kind === 'x') { xPrompt = p; return { value: 2 }; }
+        if (p.kind === 'choose' && p.purpose === 'exile') {
+          targetPrompt = p;
+          return { choose: p.options.filter(o => ['Hill Giant', 'Ornithopter'].includes(o.name)).map(o => o.key) };
+        }
+      } }, { maxTurns: 1 });
+  check('Curse of the Swine offers X=0 through the affordable target count and requires exactly X choices', !!xPrompt
+    && xPrompt.min === 0 && xPrompt.max === 2 && !!targetPrompt && targetPrompt.min === 2 && targetPrompt.max === 2 && targetPrompt.options.length === 3,
+  { x: xPrompt, targets: targetPrompt, refused: refusals(A) });
+  check('Curse of the Swine exiles the two chosen creatures and each controller gets a Boar', at(T, 0, 'Hill Giant') === 'exile'
+    && at(T, 1, 'Ornithopter') === 'exile' && at(T, 1, 'Grizzly Bears') === 'battlefield'
+    && T.games.every(g => g.bf.filter(o => o.isToken && o.def.name === 'Boar').length === 1),
+  { own: at(T, 0, 'Hill Giant'), other: at(T, 1, 'Ornithopter'), bear: at(T, 1, 'Grizzly Bears'), refused: refusals(A) });
+}
+
 // (VR cards, the owner's Vraska deck: where the person chooses — Redirect Lightning at a spell aimed at a player, Flame of Anor's
 // one or two modes, Artist's Talent's level-ups and its "you may discard"; AI side and every sentence in scripts/sim-playtest-vr-test.js)
 for (const c of require('./fixtures/playtest-cards-vr.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
