@@ -1810,6 +1810,92 @@ for (const c of require('./fixtures/playtest-cards.json').cards) if (!ALL.has(c.
 }
 
 {
+  // Baral (the person's): their Counterspell answers the AI's Hill Giant; Baral asks whether to draw, they do, and they pick
+  // the card to discard.
+  let may = null, disc = null;
+  const { T, A } = scenario(deckOf(['Baral, Chief of Compliance', 'Counterspell', 'Craw Wurm'], 'Island'), [deckOf(['Hill Giant'], 'Mountain')],
+    { 0: { battlefield: ['Island', 'Island', 'Baral, Chief of Compliance'], hand: ['Counterspell', 'Craw Wurm'] }, 1: { battlefield: ['Mountain', 'Mountain', 'Mountain', 'Mountain'], hand: ['Hill Giant'] } },
+    { ask(p, A) {
+        if (p.kind === 'priority' && p.reason === 'stack' && p.item === 'spell' && p.source === 1 && p.card && p.card.name === 'Hill Giant' && !A.c) { const c = p.legal.find(x => x.card && x.card.name === 'Counterspell'); if (c) { A.c = 1; return { type: 'cast', id: c.id }; } }
+        if (p.kind === 'priority') return { type: 'pass' };
+        if (p.kind === 'yesno' && p.what === 'may_draw') { may = p; return { yes: true }; }
+        if (p.kind === 'choose' && /discard/i.test(p.what + ' ' + (p.purpose || '') + ' ' + (p.text || ''))) { disc = p; const w = p.options.find(o => o.name === 'Craw Wurm'); return w ? { choose: [w.key] } : null; }
+        return null; } }, { maxTurns: 2 });
+  check('Baral (the person\'s): the Counterspell counters the Hill Giant; asked to draw, they loot away the Craw Wurm', !!may && !!disc && at(T, 1, 'Hill Giant') === 'graveyard' && at(T, 0, 'Craw Wurm') === 'graveyard',
+    { may: !!may, disc: disc && disc.options.map(o => o.name), giant: at(T, 1, 'Hill Giant'), wurm: at(T, 0, 'Craw Wurm'), refused: refusals(A) });
+}
+
+{
+  // The Gitrog Monster (the person's): at their upkeep they are asked to sacrifice a land instead; they give up the Forest
+  // (not the Swamp), the Monster stays, and the land going to the graveyard draws them a card.
+  let asked = null, which = null;
+  const { T, A } = scenario(deckOf(['The Gitrog Monster', 'Forest'], 'Swamp'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Swamp', 'Forest', 'The Gitrog Monster'] }, 1: {} },
+    { ask(p) {
+        if (p.kind === 'yesno' && p.what === 'unless') { asked = p; return { yes: true }; }
+        if (p.kind === 'choose' && p.what === 'sacrifice') { which = p; const f = p.options.find(o => o.name === 'Forest'); return f ? { choose: [f.key] } : null; }
+        return null; } }, { maxTurns: 1 });
+  check('The Gitrog Monster (the person\'s): asked at upkeep, they sacrifice the Forest; the Monster stays', !!asked && !!which && at(T, 0, 'The Gitrog Monster') === 'battlefield' && at(T, 0, 'Forest') === 'graveyard' && at(T, 0, 'Swamp') === 'battlefield',
+    { asked: !!asked, which: which && which.options.map(o => o.name), gm: at(T, 0, 'The Gitrog Monster'), forest: at(T, 0, 'Forest'), refused: refusals(A) });
+}
+
+{
+  // Ruthless Technomancer (the person's): they choose X=2, sacrifice both artifacts, and bring back the Grizzly Bears (power 2).
+  let xAsk = null;
+  const { T, A } = scenario(deckOf(['Ruthless Technomancer', 'Sol Ring', 'Mind Stone', 'Elvish Mystic', 'Grizzly Bears'], 'Swamp'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Swamp', 'Swamp', 'Swamp', 'Ruthless Technomancer', 'Sol Ring', 'Mind Stone'], graveyard: ['Elvish Mystic', 'Grizzly Bears'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.rt) return null; const r = ctx.legal.find(a => a.type === 'activate' && /Ruthless Technomancer/.test(a.label) && /Sacrifice X/i.test(a.label)); if (!r) return null; A.rt = 1; return { type: 'activate', id: r.id }; },
+      ask(p) {
+        if (p.what === 'sacrifice_x') { xAsk = p; return { value: 2 }; }
+        if (p.kind === 'choose' && p.options && p.options.some(o => o.name === 'Grizzly Bears')) return { choose: [p.options.find(o => o.name === 'Grizzly Bears').key] };
+        return null; } }, { maxTurns: 1 });
+  check('Ruthless Technomancer (the person\'s): asked for X, X=2: both artifacts go and the Grizzly Bears return', !!xAsk && at(T, 0, 'Grizzly Bears') === 'battlefield' && at(T, 0, 'Sol Ring') === 'graveyard' && at(T, 0, 'Mind Stone') === 'graveyard',
+    { xAsk: xAsk && [xAsk.min, xAsk.max], bears: at(T, 0, 'Grizzly Bears'), arts: [at(T, 0, 'Sol Ring'), at(T, 0, 'Mind Stone')], refused: refusals(A) });
+}
+
+{
+  // Clavileño (the person's): they attack with Clavileño and the Vampire Nighthawk and pick the Nighthawk to become a Demon.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['Clavileño, First of the Blessed', 'Vampire Nighthawk'], 'Plains'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Plains', 'Clavileño, First of the Blessed', 'Vampire Nighthawk'] }, 1: {} },
+    { ask(p) {
+        if (p.kind === 'attackers' && !asked) { const opp = p.defenders.find(d => d.kind === 'player'); return { attacks: p.attackers.map(a => ({ card: a.key, target: opp.key })) }; }
+        if (p.kind === 'choose' && p.options && p.options.some(o => o.name === 'Vampire Nighthawk')) { asked = p; return { choose: [p.options.find(o => o.name === 'Vampire Nighthawk').key] }; }
+        return null; } }, { maxTurns: 1 });
+  const g = T.games[0], vn = g.bf.find(o => o.def.name === 'Vampire Nighthawk'), cl = g.bf.find(o => o.def.name === 'Clavileño, First of the Blessed');
+  const F = require('../engine2/sim/filter');
+  check('Clavileño (the person\'s): attacking with two Vampires, asked which; the Nighthawk is a Demon, Clavileño is not', !!asked && asked.options.length === 2 && !!vn && F.extraSubs(g, vn).includes('demon') && !!cl && !F.extraSubs(g, cl).includes('demon'),
+    { asked: asked && asked.options.map(o => o.name), refused: refusals(A) });
+}
+
+{
+  // New Blood (the person's): they tap their Vampire Nighthawk, take the AI's Llanowar Elves, and pick Druid (not Elf) to
+  // become Vampire.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['New Blood', 'Vampire Nighthawk'], 'Swamp'), [deckOf(['Llanowar Elves'], 'Forest')],
+    { 0: { battlefield: ['Swamp', 'Swamp', 'Swamp', 'Swamp', 'Vampire Nighthawk'], hand: ['New Blood'] }, 1: { battlefield: ['Llanowar Elves'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.nb) return null; A.nb = 1; return { type: 'cast', card: { name: 'New Blood' } }; },
+      ask(p) {
+        if (p.kind === 'choose' && p.what === 'targets' && p.options.some(o => o.name === 'Llanowar Elves')) return { choose: [p.options.find(o => o.name === 'Llanowar Elves').key] };
+        if (p.kind === 'modes' && p.options.some(o => o.text === 'Druid')) { asked = p; return { modes: [p.options.find(o => o.text === 'Druid').index] }; }
+        return null; } }, { maxTurns: 1 });
+  const el = T.games[0].bf.find(o => o.def.name === 'Llanowar Elves');
+  check('New Blood (the person\'s): the Elves are theirs, asked which type; Druid becomes Vampire (still an Elf)', !!asked && !!el && el.subSwap && el.subSwap.from === 'druid',
+    { asked: asked && asked.options.map(o => o.text), el: !!el, swap: el && el.subSwap, refused: refusals(A) });
+}
+
+{
+  // Volo (the person's): casting the Llanowar Elves, they are asked which type the Journal notes and pick Druid.
+  let asked = null;
+  const { T, A } = scenario(deckOf(['Volo, Itinerant Scholar', 'Llanowar Elves', 'Forest'], 'Island'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Island', 'Island', 'Island', 'Forest'], hand: ['Volo, Itinerant Scholar', 'Llanowar Elves'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1) return null; if (!A.v) { A.v = 1; return { type: 'cast', card: { name: 'Volo, Itinerant Scholar' } }; } if (!A.e) { A.e = 1; return { type: 'cast', card: { name: 'Llanowar Elves' } }; } return null; },
+      ask(p) { if (p.kind === 'modes' && /note which creature type/.test(p.text || '')) { asked = p; return { modes: [p.options.find(o => o.text === 'Druid').index] }; } return null; } }, { maxTurns: 1 });
+  const jr = T.games[0].bf.find(o => o.def.name === "Volo's Journal");
+  check('Volo (the person\'s): casting the Elves, asked Elf or Druid; the Journal notes Druid', !!asked && !!jr && (jr.noted || []).join() === 'druid', { asked: asked && asked.options.map(o => o.text), noted: jr && jr.noted, refused: refusals(A) });
+}
+
+{
   // Flame of Anor (the person's) with a Wizard: they may choose two modes — 5 to the AI's Hill Giant and destroy its Sol Ring.
   let asked = null;
   const { T, A } = scenario(deckOf(['Flame of Anor', 'Talrand, Sky Summoner', 'Island'], 'Mountain'), [deckOf(['Hill Giant', 'Sol Ring'], 'Island')],

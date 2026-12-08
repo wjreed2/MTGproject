@@ -953,7 +953,7 @@ const OPS = {
     ctx.last = [];
     if (n > 0) g.note(`    create ${n > 1 ? n + '× ' : ''}${def.name}${def.hasPT ? ` ${def.basePower}/${def.baseToughness}` : ''} token${n > 1 ? 's' : ''}`);
     for (let i = 0; i < n; i++) {
-      const o = g.createToken(def, { tapped: !!attacking });
+      const o = g.createToken(def, { tapped: !!attacking || /^(?:then )?create (?:an? |\w+ )?tapped\b/i.test(String(e.text || '').trim()) });   // "create a tapped 4/3 …"
       if (!o) break;                                        // a cap: createToken recorded it once this game
       if (attacking && o.zone === 'battlefield') {
         o.attacking = true; g.combat.attackers.push(o);
@@ -1455,6 +1455,8 @@ const OPS = {
       let hosts = null;
       if (ctx.picked) for (const [k, xs] of ctx.picked) if (same(k)) { hosts = xs.filter(x => x && !x.kind && x.zone === 'battlefield'); break; }
       if (!hosts && ctx.aimed && ctx.aimed.length) hosts = ctx.aimed.filter(o => o.zone === 'battlefield');
+      // "It gains …" / "That Vampire gains …" after an effect that picked it (Clavileño): that one.
+      if (!hosts && /^(?:it|that [a-z]+)$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && ctx.last && ctx.last.length) hosts = ctx.last.filter(o => o.zone === 'battlefield');
       if (!hosts) hosts = ownTargets(g, e, ctx);
       if (!hosts.length) return false;
       // "Until your next turn" (Tamiyo, Field Researcher): while the granting player's turn count stays where it is.
@@ -1972,6 +1974,38 @@ const OPS = {
       if (sp) ctx.skipNext = true;
       return k > 0;
     }
+    // New Blood: "Change the text of that creature by replacing all instances of one creature type with Vampire" — the
+    // creature just taken. Its type line is what changes when the type it gives up appears nowhere else in its text (the
+    // pick prefers such a type); a type its rules text names is a text change the engine can't make (logged).
+    { const tc = /^change the text of (?:that creature|it|target creature) by replacing all instances of one creature type with ([a-z]+)\.?$/i.exec(String(e.text || '').trim());
+      if (tc) {
+        if (ctx.announcing) return false;
+        const to = tc[1].toLowerCase(), hosts = (ctx.last || []).filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o));
+        if (!hosts.length) return false;
+        for (const o of hosts) {
+          const types = o.def.subLc.filter(t => t !== to);
+          if (!types.length) continue;
+          const named = t => new RegExp('\\b' + t + 's?\\b', 'i').test(String(o.def.text || '').replace(new RegExp(o.def.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ''));
+          const from = g.pilot.chooseReplacedType ? g.pilot.chooseReplacedType(g, o, types, named) : (types.find(t => !named(t)) || types[0]);
+          if (named(from)) { skip(g, ctx, 'text change inside its rules text: ' + from + ' → ' + to); continue; }
+          o.subSwap = { from, to }; (o.addedSubs = o.addedSubs || []).push({ sub: to, until: null, entry: o.bfEntries || 0 });
+          g.note(`    ${o.def.name}: ${from} becomes ${to}`);
+        }
+        (g.table || g).crossDirty = true; g.dirty();
+        return true;
+      } }
+    // "Target attacking Vampire that isn't a Demon becomes a Demon in addition to its other types" (Clavileño): creature
+    // types added to the creature picked, for good or this turn; "it gains …" after this reads ctx.last.
+    if (b.in_addition && (b.sub || []).length && !types.length && !b.loses_abilities && f && !f.all && !f.or_self && (e.target.n_targets || /\btarget\b/i.test((f.text || '') + ' ' + (e.text || '') + ' ' + (ctx.abilityText || '')))) {
+      const hosts = ownTargets(g, e, ctx);
+      if (ctx.announcing) return false;
+      if (!hosts.length) return false;
+      const T = g.table, until = !e.duration || e.duration === 'permanent' ? null : (T ? T.turnId() : g.turnKey);
+      for (const o of hosts) for (const sb of b.sub) (o.addedSubs = o.addedSubs || []).push({ sub: String(sb).toLowerCase(), until, entry: o.bfEntries || 0 });
+      g.note(`    ${hosts.map(o => o.def.name).join(', ')} becomes ${b.sub.map(x => /^[aeiou]/i.test(x) ? 'an ' + x : 'a ' + x).join(' ')} in addition to its other types`);
+      ctx.last = hosts; g.dirty();
+      return true;
+    }
     // Animate Dead / Dance of the Dead: "it loses 'enchant creature card in a graveyard' and gains 'enchant creature put onto
     // the battlefield with this Aura'" — the reanimate and the attach right after it are that change (the Aura ends up on
     // the creature it returned, and nothing else).
@@ -2400,6 +2434,19 @@ function removal(g, e, ctx, act) {
 }
 
 function peek(g, e, ctx) {
+  // "Reveal cards from the top of your library until you reveal a basic land card" (Hermit Druid): the cards up to and
+  // including the first that fits; the next clauses put "that card" and "all other cards revealed this way" somewhere.
+  { const ru = /^reveal cards from the top of your library until you reveal (?:an? )?((?:non)?[a-z]+(?: [a-z]+)?) card\b/i.exec(String(e.text || '').trim());
+    if (ru && side(e, ctx, 'you') === 'you') {
+      if (ctx.announcing) return false;
+      const w = ru[1].toLowerCase(), d = o => o.def;
+      const fits = o => w === 'basic land' ? d(o).isLand && d(o).supertypes && d(o).supertypes.has('basic') : w === 'land' ? d(o).isLand : w === 'nonland' ? !d(o).isLand
+        : w === 'creature' ? d(o).isCreature : /^non/.test(w) ? !d(o).types.has(w.slice(3)) : d(o).types.has(w.split(' ').pop());
+      const lib = g.you.library, i = lib.findIndex(fits);
+      ctx.revealed = i < 0 ? lib.slice() : lib.slice(0, i + 1); ctx.revealHit = i < 0 ? null : lib[i];
+      g.note(`    reveals ${ctx.revealed.length} card${ctx.revealed.length === 1 ? '' : 's'}${ctx.revealHit ? ', up to ' + ctx.revealHit.def.name : ' (no ' + w + ')'}`);
+      return ctx.revealed.length > 0;
+    } }
   const f = e.target && e.target.object;
   // (a look_at filed without its own words — Loot, Exuberant Explorer — reads the ability's: "Look at the top six cards of your library")
   const lib = e.zone_from === 'library' || (f && f.zone === 'library') || /top .* of your library/i.test(e.text || '') || (!e.text && e.op === 'look_at' && /(?:^|:\s*)look at the top (?:\w+ )?cards? of your library\b/i.test(String(ctx.abilityText || '').trim()));
@@ -2717,6 +2764,19 @@ function runList(g, list, ctx) {
     // Expel the Interlopers: "Choose a number between 0 and 10." — chosen as the spell resolves, kept on the spell for the filter.
     if (!ctx.announcing && ctx.src && ctx.src.chosenNumberKey !== ctx && ctx.spell) { const cn = /^choose a number between (\d+) and (\d+)\./i.exec(String(ctx.src.def.text || '').trim());
       if (cn) { ctx.src.chosenNumberKey = ctx; ctx.src.chosenNumber = g.pilot.chooseNumber ? g.pilot.chooseNumber(g, ctx.src, +cn[1], +cn[2], ctx) : +cn[2]; g.note(`    ${ctx.src.def.name}: chooses ${ctx.src.chosenNumber}`); } }
+    // High Tide: "Until end of turn, whenever a player taps an Island for mana, that player adds an additional {U}" — a
+    // table-wide mana bonus for this turn (Game#manaBonuses), not mana now.
+    { const tm = e.op === 'add_mana' && e.condition && /^whenever (a player|you) taps? an? (forest|plains|island|swamp|mountain|land) for mana$/i.exec(String(e.condition.text || '').trim());
+      if (tm && (e.duration === 'eot' || /^until end of turn\b/i.test(ctx.abilityText || ''))) {
+        if (ctx.announcing) continue;
+        const pips = (String(e.mana || '') + ' ' + (e.text || '')).match(/\{([WUBRGC])\}/i) || /^([WUBRGC])$/i.exec(String(e.mana || '').trim());
+        if (!pips) { skip(g, ctx, 'mana type: ' + e.mana); continue; }
+        const holder = g.table || g, tid = g.table ? g.table.turnId() : g.turnKey, sub = tm[2].toLowerCase();
+        (holder.tempManaBonus = (holder.tempManaBonus || []).filter(x => x.until === tid)).push({ until: tid, home: g, name: cardName(ctx),
+          sp: { text: e.text || '', sub: sub === 'land' ? null : sub, whose: /^you\b/i.test(tm[1]) ? 'you' : 'any', kind: 'fixed', units: [pips[1].toUpperCase()], n: 1 } });
+        g.note(`    until end of turn, ${sub === 'land' ? 'lands' : sub + 's'} tapped for mana add an additional {${pips[1].toUpperCase()}}`);
+        ctx.prevDid = true; any = true; continue;
+      } }
     // Leyline Tyrant: "you may pay any amount of {R}. When you do, it deals that much damage to any target."
     { const pa = e.condition && /^you may pay any amount of \{([wubrgc])\}\. when you do$/i.exec(String(e.condition.text || '').trim());
       if (pa) {
@@ -2837,11 +2897,15 @@ function runList(g, list, ctx) {
     }
     let unlessDone = false;
     if (e.condition && !tax) {
-      const um = /^unless you (?:discard (a|an|one|two|three) cards?|pay ((?:\{[^}]+\})+)|pay (\d+) life)\b/i.exec(String(e.condition.text || '').trim());
+      const um = /^unless you (?:discard (a|an|one|two|three) cards?|pay ((?:\{[^}]+\})+)|pay (\d+) life|sacrifice an? (land|creature|artifact|enchantment|permanent))\b/i.exec(String(e.condition.text || '').trim());
       if (um) {
         unlessDone = true;
         let paid = false;
-        if (g.pilot.chooseUnless) paid = g.pilot.chooseUnless(g, ctx, { discard: um[1] ? F.WORD_NUM[um[1].toLowerCase()] || 1 : 0, mana: um[2] ? um[2].toUpperCase() : null, life: um[3] ? +um[3] : 0, text: e.condition.text });
+        // "Sacrifice The Gitrog Monster unless you sacrifice a land": the one to give up, if there is one (never the source).
+        const sacs = um[4] ? g.bf.filter(o => o !== ctx.src && (um[4].toLowerCase() === 'permanent' || (um[4].toLowerCase() === 'land' ? o.def.isLand : um[4].toLowerCase() === 'creature' ? g.isCreature(o) : o.def.types.has(um[4].toLowerCase())))) : null;
+        if (sacs && !sacs.length) paid = false;
+        else if (g.pilot.chooseUnless) paid = g.pilot.chooseUnless(g, ctx, { discard: um[1] ? F.WORD_NUM[um[1].toLowerCase()] || 1 : 0, mana: um[2] ? um[2].toUpperCase() : null, life: um[3] ? +um[3] : 0, sacrifice: sacs, sacKind: um[4] ? um[4].toLowerCase() : null, text: e.condition.text });
+        else if (sacs) { const [o] = g.pilot.chooseSacrifice(g, sacs, 1, ctx.src); if (o) { g.note(`    sacrifices ${o.def.name}`); g.sacrifice(o); paid = true; } }
         else if (um[1]) { const k = F.WORD_NUM[um[1].toLowerCase()] || 1; if (g.you.hand.length >= k) { for (const o of g.pilot.chooseDiscard(g, k)) g.discard(o); paid = true; } }
         else if (um[2]) { const cost = parseCost(um[2].toUpperCase()), plan = cost.x ? null : g.planPay(cost); if (plan) { g.pay(plan); g.note(`    pays ${um[2].toUpperCase()}`); paid = true; } }
         else if (um[3] && g.you.life > +um[3] + 10) { g.loseLife(+um[3]); paid = true; }
@@ -3281,6 +3345,29 @@ function graveyardReady(g, list, ctx, min) {
     return g.you.graveyard.some(c => c !== src && F.matches(g, f, c, src) && (!min || e.op !== 'reanimate' || c.def.mv >= min));
   });
 }
+
+// After "reveal … until you reveal a … card" (peek): "put that card into your hand" and "all other cards revealed this way
+// into your graveyard" (Hermit Druid).
+{ const draw0 = OPS.draw, mill0 = OPS.mill;
+  OPS.draw = function (g, e, ctx) {
+    if (ctx.revealHit !== undefined && ctx.revealed && /^put (?:that card|it) into your hand\b/i.test(String(e.text || '').trim())) {
+      if (ctx.announcing) return false;
+      const o = ctx.revealHit; ctx.revealHit = null;
+      if (!o || o.zone !== 'library') return false;
+      g.move(o, 'hand'); g.note(`    ${o.def.name} into the hand`); return true;
+    }
+    return draw0.call(this, g, e, ctx);
+  };
+  OPS.mill = function (g, e, ctx) {
+    if (ctx.revealed && /^all other cards revealed this way$|^the rest$/i.test(String((e.n && e.n.formula) || '').trim())) {
+      if (ctx.announcing) return false;
+      const rest = ctx.revealed.filter(o => o.zone === 'library'); ctx.revealed = null;
+      for (const o of rest) g.move(o, 'graveyard');
+      if (rest.length) g.note(`    ${rest.length} other revealed card${rest.length === 1 ? '' : 's'} into the graveyard`);
+      return rest.length > 0;
+    }
+    return mill0.call(this, g, e, ctx);
+  }; }
 
 // "…cards exiled with this artifact" (Serpent's Soul-Jar): what an exile by such a source put there is marked as its.
 { const exile0 = OPS.exile;

@@ -1463,5 +1463,112 @@ console.log('Every card tried — owner-deck cards the per-card pass found');
   check('…on a later turn it is free again', !g[1].forceGoaded([]).includes(hg));
 }
 
+{
+  // High Tide: three Islands make six mana this turn (one Island pays for the Tide); next turn three again. The opponent's Islands too.
+  const { t, g, put } = pod([['High Tide', 'Island x4'], ['Island']]);
+  const me = g[0]; for (let i = 0; i < 4; i++) put(me, 'Island'); put(g[1], 'Island');
+  const a0 = me.available(), o0 = g[1].available();
+  const ht = put(me, 'High Tide', 'hand'); me.cast(ht, me.castable(ht, 'hand')); me.flush();
+  const a1 = me.available(), o1 = g[1].available();
+  check('High Tide: our three untapped Islands make six', a0 === 4 && a1 === 6 && !skipsOf(me, 'High Tide').length, { a0, a1, skips: skipsOf(me, 'High Tide') });
+  check('…a player\'s Island too (the opponent\'s makes two)', o0 === 1 && o1 === 2, { o0, o1 });
+  const tid = t.turnId; t.turnId = () => 'next';
+  check('…and next turn it is over', me.available() === 3, me.available());
+  t.turnId = tid;
+}
+
+{
+  // Baral, Chief of Compliance: our Counterspell (costs {U}{U}, one generic less does nothing) counters their Hill Giant: we
+  // may draw, then discard.
+  const { t, g, put } = pod([['Baral, Chief of Compliance', 'Counterspell', 'Island x2'], ['Hill Giant', 'Mountain x4']]);
+  const me = g[0]; put(me, 'Island'); put(me, 'Island'); put(me, 'Baral, Chief of Compliance');
+  const op = g[1]; for (let i = 0; i < 4; i++) put(op, 'Mountain');
+  const cs = put(me, 'Counterspell', 'hand');
+  const hg = put(op, 'Hill Giant', 'hand'); t.active = op;
+  op.move(hg, 'stack'); const item = { kind: 'spell', g: op, obj: hg, label: 'Hill Giant', ctx: {}, resolve: () => op.move(hg, 'battlefield') }; t.stack.push(item);   // their Hill Giant on the stack
+  const h0 = me.you.hand.length, g0 = me.you.graveyard.length;
+  const info = me.castable(cs, 'hand'); if (info) { me.cast(cs, info, { aim: item }); me.flush(); }
+  t.settle && t.settle(); op.flush(); me.flush();
+  check('Baral: our Counterspell counters the Hill Giant; Baral draws a card and discards one (looted)', !!info && hg.zone === 'graveyard' && me.log.some(l => /Baral, Chief of Compliance triggers/.test(l.text || '')) && !skipsOf(me, 'Baral, Chief of Compliance').length,
+    { info: !!info, hg: hg.zone, hand: me.you.hand.length - h0, gy: me.you.graveyard.length - g0, log: me.log.map(l => l.text).slice(-6), skips: skipsOf(me, 'Baral, Chief of Compliance') });
+}
+
+{
+  // Hermit Druid {G}, {T}: Hill Giant, Shock, then a Forest on top — the Forest to hand, the other two to the graveyard.
+  const { g, put } = pod([['Hermit Druid', 'Hill Giant', 'Shock', 'Forest x2'], []]);
+  const me = g[0]; put(me, 'Forest'); const hd = put(me, 'Hermit Druid');
+  const lib = me.you.library, top = ['Hill Giant', 'Shock', 'Forest'].map(n => lib.find(o => o.def.name === n));
+  me.you.library = top.concat(lib.filter(o => !top.includes(o)));
+  const rec = hd.def.activated[0], info = rec && me.activatable(hd, rec);
+  if (info) { me.activate(hd, rec, info); me.flush(); }
+  check('Hermit Druid: reveals to the Forest; the Forest to hand, the Hill Giant and Shock to the graveyard', !!info && top[2].zone === 'hand' && top[0].zone === 'graveyard' && top[1].zone === 'graveyard' && !skipsOf(me, 'Hermit Druid').length, { info: !!info, zones: top.map(o => o.zone), skips: skipsOf(me, 'Hermit Druid') });
+}
+{
+  // The Gitrog Monster: at upkeep a land is sacrificed (and draws a card, a land put into the graveyard); with no land, the Monster goes.
+  const { g, put } = pod([['The Gitrog Monster', 'Swamp x2'], []]);
+  const me = g[0]; const sw = put(me, 'Swamp'); const gm = put(me, 'The Gitrog Monster');
+  const h0 = me.you.hand.length;
+  const up = gm.def.triggers.findIndex(r => r.a.trigger.event === 'upkeep');
+  fire(me, gm, up, { controller: 'you' });
+  check('The Gitrog Monster: at upkeep the Swamp is sacrificed, the Monster stays, and a card is drawn', sw.zone === 'graveyard' && gm.zone === 'battlefield' && me.you.hand.length === h0 + 1 && !skipsOf(me, 'The Gitrog Monster').length, { sw: sw.zone, gm: gm.zone, drew: me.you.hand.length - h0, skips: skipsOf(me, 'The Gitrog Monster') });
+  fire(me, gm, up, { controller: 'you' });
+  check('…next upkeep, no land: the Monster is sacrificed', gm.zone === 'graveyard', gm.zone);
+}
+
+{
+  // Ruthless Technomancer {2}{B}, sacrifice X artifacts, with two artifacts: the Llanowar Elves (power 1) for one; the Hill
+  // Giant (power 3) would need three.
+  const { g, put } = pod([['Ruthless Technomancer', 'Sol Ring', 'Mind Stone', 'Llanowar Elves', 'Hill Giant', 'Swamp x3'], []]);
+  const me = g[0]; for (let i = 0; i < 3; i++) put(me, 'Swamp'); const rt = put(me, 'Ruthless Technomancer'); const sr = put(me, 'Sol Ring'), ms = put(me, 'Mind Stone');
+  const le = put(me, 'Llanowar Elves', 'graveyard'), hg = put(me, 'Hill Giant', 'graveyard');
+  const rec = rt.def.activated.find(r => /sacrifice x artifacts/i.test(r.a.text || '')), info = rec && me.activatable(rt, rec);
+  if (info) { me.activate(rt, rec, info); me.flush(); }
+  check('Ruthless Technomancer: X=1 — one artifact sacrificed, the Llanowar Elves (power 1) returns; the Hill Giant (3) stays', !!info && le.zone === 'battlefield' && hg.zone === 'graveyard' && [sr, ms].filter(o => o.zone === 'graveyard').length === 1 && !skipsOf(me, 'Ruthless Technomancer').length,
+    { info: !!info, le: le.zone, hg: hg.zone, arts: [sr.zone, ms.zone], skips: skipsOf(me, 'Ruthless Technomancer') });
+}
+
+{
+  // Clavileño: whenever we attack, our attacking Vampire Nighthawk becomes a Demon too and gains "when this dies, draw a card
+  // and create a tapped 4/3 Vampire Demon with flying". A second attack does not pick it again (it is a Demon now).
+  const { g, put } = pod([['Clavileño, First of the Blessed', 'Vampire Nighthawk'], []]);
+  const me = g[0]; const cl = put(me, 'Clavileño, First of the Blessed'); const vn = put(me, 'Vampire Nighthawk');
+  vn.attacking = true;
+  fire(me, cl, 0, { obj: vn, controller: 'you' });
+  const F = require('../engine2/sim/filter');
+  const demon = F.matches(me, { sub: ['Demon'] }, vn, cl);
+  const h0 = me.you.hand.length;
+  me.destroy(vn); me.flush();
+  const tok = me.bf.find(o => o.isToken && /Vampire Demon/.test(o.def.name));
+  check('Clavileño: the attacking Nighthawk becomes a Demon; when it dies, a card is drawn and a tapped 4/3 flying Vampire Demon is made', demon && me.you.hand.length === h0 + 1 && !!tok && tok.tapped && me.chars(tok).power === 4 && me.hasKw(tok, 'flying') && !skipsOf(me, 'Clavileño, First of the Blessed').length,
+    { demon, drew: me.you.hand.length - h0, tok: tok && [me.chars(tok).power, tok.tapped], skips: skipsOf(me, 'Clavileño, First of the Blessed') });
+}
+
+{
+  // New Blood (tap an untapped Vampire as an extra cost): we take their Llanowar Elves (an Elf Druid); one of its types
+  // becomes Vampire.
+  const { g, put } = pod([['New Blood', 'Vampire Nighthawk', 'Swamp x4'], ['Llanowar Elves']]);
+  const me = g[0]; for (let i = 0; i < 4; i++) put(me, 'Swamp'); const vn = put(me, 'Vampire Nighthawk'); put(g[1], 'Llanowar Elves');
+  const nb = put(me, 'New Blood', 'hand'), info = me.castable(nb, 'hand');
+  if (info) { me.cast(nb, info); me.flush(); }
+  const el = me.bf.find(o => o.def.name === 'Llanowar Elves');
+  const F = require('../engine2/sim/filter');
+  check('New Blood: the Llanowar Elves are ours and a Vampire, the Nighthawk tapped to pay', !!info && !!el && F.matches(me, { sub: ['Vampire'] }, el, nb) && vn.tapped && !skipsOf(me, 'New Blood').length,
+    { info: !!info, el: !!el, vamp: el && F.matches(me, { sub: ['Vampire'] }, el, nb), tapped: vn.tapped, skips: skipsOf(me, 'New Blood') });
+}
+
+{
+  // Volo: enters with Volo's Journal; the Llanowar Elves (Elf Druid) notes Elf, the Elvish Mystic (Elf Druid) the one left,
+  // Druid; {2}, {T} draws two.
+  const { g, put } = pod([['Volo, Itinerant Scholar', 'Llanowar Elves', 'Elvish Mystic', 'Forest x6'], []]);
+  const me = g[0]; for (let i = 0; i < 6; i++) put(me, 'Forest'); const vo = put(me, 'Volo, Itinerant Scholar');
+  const jr = me.bf.find(o => o.def.name === "Volo's Journal");
+  for (const n of ['Llanowar Elves', 'Elvish Mystic']) { const c = put(me, n, 'hand'); me.cast(c, me.castable(c, 'hand')); me.flush(); }
+  vo.sick = false;
+  const h0 = me.you.hand.length, rec = vo.def.activated[0], info = rec && me.activatable(vo, rec);
+  if (info) { me.activate(vo, rec, info); me.flush(); }
+  check("Volo: the Journal notes Elf and Druid from two Elf Druids; {2}, {T} draws two", !!jr && (jr.noted || []).length === 2 && !!info && me.you.hand.length === h0 + 2 && !skipsOf(me, 'Volo, Itinerant Scholar').length && !skipsOf(me, "Volo's Journal token").length,
+    { jr: !!jr, noted: jr && jr.noted, info: !!info, drew: me.you.hand.length - h0, skips: [...me.skips.keys()] });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

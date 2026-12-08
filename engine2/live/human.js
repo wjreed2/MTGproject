@@ -354,6 +354,13 @@ function makeHumanPilot(D) {
         g.pay(plan); g.note(`    pays ${w.mana}`);
         return true;
       }
+      if (w.sacrifice) {
+        if (!w.sacrifice.length || !D.yesno({ what: 'unless', card: ctx && ctx.src, text: `${name}: sacrifice ${/^[aeiou]/.test(w.sacKind) ? 'an' : 'a'} ${w.sacKind}? (otherwise: ${w.text.replace(/^unless you [^,.]*[,.]?\s*/i, '') || 'it happens'})`, dflt: true })) return false;
+        const [o] = D.choose({ what: 'sacrifice', text: `Sacrifice ${/^[aeiou]/.test(w.sacKind) ? 'an' : 'a'} ${w.sacKind}`, cands: w.sacrifice, min: 1, max: 1, dflt: ai.chooseSacrifice(g, w.sacrifice, 1, ctx && ctx.src), suggest: false }) || [];
+        if (!o) return false;
+        g.note(`    sacrifices ${o.def.name}`); g.sacrifice(o);
+        return true;
+      }
       if (w.life) {
         if (g.you.life <= w.life || !D.yesno({ what: 'unless', card: ctx && ctx.src, text: `${name}: pay ${w.life} life? (otherwise the effect happens)`, dflt: g.you.life > w.life + 10 })) return false;
         g.loseLife(w.life);
@@ -429,6 +436,9 @@ function makeHumanPilot(D) {
       return D.choose({ what: 'hideaway', text: `${src ? src.def.name + ': h' : 'H'}ideaway — exile one face down (the rest go to the bottom)`, cands: top, min: 1, max: 1, dflt: [top.filter(o => !o.def.isLand)[0] || top[0]], private: true, source: src })[0] || null;
     },
     /** "Choose a number between 0 and 10" (Expel the Interlopers). */
+    chooseSacX(g, src, ex) {
+      return D.askNumber({ what: 'sacrifice_x', card: src, text: `${src.def.name}: sacrifice how many ${ex.sacKind}s (X, 1 to ${ex.sacXMax})?`, min: 1, max: ex.sacXMax, dflt: ex.sacXDflt });
+    },
     chooseNumber(g, src, lo, hi) {
       return D.askNumber({ what: 'chosen_number', card: src, text: `${src.def.name}: choose a number between ${lo} and ${hi}`, min: lo, max: hi, dflt: ai.chooseNumber(g, src, lo, hi) });
     },
@@ -469,6 +479,18 @@ function makeHumanPilot(D) {
       return list[i] || dflt;
     },
     /** "As this enters, choose a creature type": the types in their deck first, most common first. */
+    chooseNoteType(g, obj, types) {
+      const cap = t => t.replace(/(^|[ -])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+      const i = D.pickOne({ card: obj, text: `${obj.def.name}: note which creature type?`, options: types.map(cap), dflt: 0 });
+      return types[i] || types[0];
+    },
+    chooseReplacedType(g, obj, types, named) {
+      const dflt = types.find(t => !named(t)) || types[0];
+      if (types.length === 1) return types[0];
+      const cap = t => t.replace(/(^|[ -])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+      const i = D.pickOne({ card: obj, text: `${obj.def.name}: which of its creature types is replaced?`, options: types.map(cap), dflt: Math.max(0, types.indexOf(dflt)) });
+      return types[i] || dflt;
+    },
     chooseCreatureType(g, obj) {
       const dflt = ai.chooseCreatureType(g, obj);
       const n = new Map();

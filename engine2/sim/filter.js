@@ -69,7 +69,7 @@ function interpretText(text) {
   { const nt = /\b(?:that )?(?:isn'?t|aren'?t|is not|are not) (?:an? )?((?:[a-z-]+, )*[a-z-]+,? (?:or|and(?:\/or)?) (?:an? )?[a-z-]+|[a-z-]+)(?=\s*$| that\b| you\b|,)/.exec(rest);
     if (nt && !/\b(legendary|tapped|attacking|blocking|of the chosen type)\b/.test(nt[0])) {
       const words = nt[1].split(/,? (?:or|and(?:\/or)?) |, /).map(w => w.replace(/^an? /, '').trim()).filter(Boolean).map(w => w.replace(/(ie)s$/, 'y').replace(/(?<!s)s$/, ''));
-      if (words.length) { preds.push((g, o) => !words.some(w => o.def.subLc.includes(w) || o.def.types.has(w))); rest = rest.replace(nt[0], ' '); }
+      if (words.length) { preds.push((g, o) => !words.some(w => o.def.subLc.includes(w) || o.def.types.has(w) || extraSubs(o.home || g, o).includes(w))); rest = rest.replace(nt[0], ' '); }
     } }
   eat(/\bthat entered (the battlefield )?this turn\b/g, (g, o) => o.enteredTurn === g.turn);
   eat(/\b(a card )?played from exile\b/g, (g, o) => o.castFrom === 'exile' || o.zone === 'exile');           // Prosper (lands: the play_from_exile event)
@@ -220,7 +220,7 @@ function matches(g, f, obj, src, ref, opts) {
     // and the real subtypes are any-of.
     const all = f.sub.map(lc), sup = all.filter(s => SUPERTYPES.has(s)), want = all.filter(s => !SUPERTYPES.has(s));
     if (sup.some(s => !(d.supertypes && d.supertypes.has(s)))) return false;
-    if (want.length && !want.some(s => d.subLc.includes(s) || d.types.has(s) || (s === 'coward' && obj.coward)) && !(extraSubs(g, obj).some(s => want.includes(s)))) return false;
+    if (want.length && !want.some(s => (d.subLc.includes(s) && !(obj.subSwap && obj.subSwap.from === s)) || d.types.has(s) || (s === 'coward' && obj.coward)) && !(extraSubs(g, obj).some(s => want.includes(s)))) return false;
   }
   if (f.tapped != null && !!obj.tapped !== !!f.tapped) return false;
   if (f.token != null && !!obj.isToken !== !!f.token) return false;
@@ -372,6 +372,10 @@ function quantity(g, n, ctx, dflt) {
   if (n.kind === 'x' && !(n.formula && !(ctx && ctx.x != null))) return ctx && ctx.x != null ? ctx.x : null;   // "X, where X is …" falls through to the formula
   if (n.kind === 'count') {
     const of = n.of || {};
+    // Volo: "a card for each creature type noted for target permanent you control named Volo's Journal" — the types the
+    // Journal noted (Game#cast), the fullest one of that name.
+    { const vm = /^creature types? noted for (?:target )?permanent you control named (.+)$/i.exec(String(of.text || '').trim());
+      if (vm) return g.bf.filter(o => lc(o.def.name) === lc(vm[1])).reduce((k, o) => Math.max(k, (o.noted || []).length), 0); }
     // "…for each permanent destroyed this way": what the effect before it removed.
     if (/\b(destroyed|exiled|sacrificed) this way\b/i.test(of.text || '') && ctx && ctx.removedAll) return ctx.removedAll.length;
     if (/^each opponent who can'?t discard a card$/i.test(of.text || '')) return (ctx && ctx.couldntDiscard) || 0;
@@ -584,6 +588,9 @@ function extraSubs(g, obj) {
   }
   if (obj.zone === 'battlefield') for (const x of d._selfSubs) if (condition(obj.home || g, x.cond, { src: obj, obj }) === true) out.push(...x.subs);
   if (obj.zone !== 'battlefield' && offBfCreature(d)) out.push(offBfCreature(d).sub);
+  // "…becomes a Demon in addition to its other types" (Clavileño): effects change_type, on this object while it stays.
+  if (obj.addedSubs && obj.zone === 'battlefield') { const T = (obj.home || g).table, now = T ? T.turnId() : (obj.home || g).turnKey;
+    for (const x of obj.addedSubs) if (x.entry === (obj.bfEntries || 0) && (x.until == null || x.until === now)) out.push(x.sub); }
   { const yc = yourTurnCreature(d); if (yc && obj.zone === 'battlefield' && condition(obj.home || g, yc.cond, { src: obj }) === true) out.push(yc.sub); }
   if (d.isLand) { const h = obj.home || g; const r = h.rules && h.rules(); if (r && r.landSubs && r.landSubs.length) out.push(...r.landSubs); }
   return out;
@@ -764,6 +771,8 @@ function condition(g, cond, ctx) {
     // Grenzo: "Whenever a creature you control deals combat damage to a player" filed with its tail as the condition: the
     // combat damage event is to a player (an opponent) here.
     if (/^deals combat damage to a player$/.test(t) && ev.event === 'deal_combat_damage') return !!ev.opp;
+    // Baral: "Whenever a spell or ability you control counters a spell" — the countered_spell event (Table#counter) is it.
+    if (/^a spell or ability you control counters a spell$/.test(t)) return ev.event === 'countered_spell';
     // Goldspan Dragon: "…or becomes the target of a spell" — Game#cast emits becomes_target for each permanent a spell aims at.
     if (/^becomes the target of a spell$/.test(t)) return ev.event === 'becomes_target' ? !!ev.spell : null;
     if (/^becomes the target of a spell or ability$/.test(t)) return ev.event === 'becomes_target' ? true : null;

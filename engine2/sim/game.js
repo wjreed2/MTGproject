@@ -1513,10 +1513,13 @@ class Game {
    * as [{ src, home, sp }], with a signature so a seat's mana sources are worked out again when one of them changes.
    */
   manaBonuses() {
-    const T = this.table, holder = T || this, key = T ? T.epoch : this.epoch;
+    const T = this.table, holder = T || this, tid = T ? T.turnId() : this.turnKey;
+    const temp = (holder.tempManaBonus || []).filter(x => x.until === tid);      // High Tide: this turn's (effects runList)
+    const key = (T ? T.epoch : this.epoch) + '|' + (temp.length ? tid + ':' + temp.length : '');
     if (holder._manaBonus && holder._manaBonus.key === key) return holder._manaBonus;
     const list = [];
     for (const h of T ? T.games.filter(x => !x.eliminated) : [this]) for (const o of h.bf) for (const sp of o.def.manaBonus || []) list.push({ src: o, home: h, sp });
+    temp.forEach((x, i) => list.push({ src: { id: 'temp' + i, zone: 'battlefield', def: { name: x.name } }, home: x.home, sp: x.sp }));
     const sig = list.map(x => x.home.seat + ':' + x.src.id + ':' + (x.src.attachedTo ? x.src.attachedTo.id : '') + ':' + (x.src.chosenColor || '')).join(',');
     return (holder._manaBonus = { key, list, sig });
   }
@@ -2149,6 +2152,13 @@ class Game {
     if (d.types.has('instant')) { if (this._instKey !== this.turnKey) { this._instKey = this.turnKey; this._instN = 0; } this._instN++; }
     const aimed = pre && pre.picked ? [...pre.picked.values()].flat().filter(x => x && !x.kind) : [];
     this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom, targets: aimed });
+    // Volo's Journal: "Whenever you cast a creature spell, note one of its creature types that hasn't been noted" — kept on the Journal.
+    if (d.isCreature) for (const j of this.bf) if (/note one of its creature types that hasn'?t been noted for/i.test(j.def.text || '')) {
+      const fresh = d.subLc.filter(t => !(j.noted || []).includes(t));
+      if (!fresh.length) continue;
+      const t = fresh.length > 1 && this.pilot.chooseNoteType ? this.pilot.chooseNoteType(this, j, fresh) : fresh[0];
+      (j.noted = j.noted || []).push(t); this.note(`    ${j.def.name} notes ${t} (${j.noted.length})`);
+    }
     // "Whenever this creature becomes the target of a spell" (Goldspan Dragon): each permanent the spell aims at, on its own side.
     if (aimed.length && this.listens('becomes_target')) for (const x of new Set(aimed)) if (x.zone === 'battlefield' && x.def) { const h = x.home || this; h.emit('becomes_target', { obj: x, controller: 'you', spell: obj, caster: this }); }
     // Cascade (once per instance — Maelstrom Wanderer's "Cascade, cascade" is two).
@@ -2268,7 +2278,7 @@ class Game {
   // ── activated abilities ───────────────────────────────────────────────────
   /** Can this ability be activated now? Returns { plan, x } or null. */
   activatable(obj, rec) {
-    const a = rec.a, c = a.cost || {};
+    const a = rec.a; let c = a.cost || {};
     if (obj.zone !== 'battlefield' || (!rec.granted && !this.active(obj, rec))) return null;
     // "Remove target attacking creature you control from combat" (Reconnaissance): no legal target outside combat.
     { const tm = /\btarget attacking creature( you control)?\b/i.exec(a.text || '');
@@ -2345,6 +2355,16 @@ class Game {
       const only = o => !words.length || words.some(w => w === 'nonland' ? !o.def.isLand : w === 'land' ? o.def.isLand : o.def.types.has(w) || o.def.subLc.includes(w));
       if (this.you.hand.filter(only).length < n) return null;
       extra = { discardN: n, discardOnly: words.length ? only : null };
+    }
+    // "Sacrifice X artifacts: Return target creature card with power X or less from your graveyard" (Ruthless
+    // Technomancer): X is the power of the creature worth bringing back (never 0), paid with that many.
+    else if (c.other && /^sacrifice x ([a-z]+?)s$/i.test(String(c.other).trim()) && (a.effects || []).some(e => /\bpower x or less\b/i.test(((e.target && e.target.object && e.target.object.text) || '') + ' ' + (e.text || '')))) {
+      const kind = /^sacrifice x ([a-z]+?)s$/i.exec(String(c.other).trim())[1].toLowerCase();
+      const cands = this.bf.filter(o => o !== obj && (kind === 'creature' ? this.isCreature(o) : kind === 'land' ? o.def.isLand : o.def.types.has(kind)));
+      const fits = this.you.graveyard.filter(o => o.def.isCreature && Math.max(1, o.def.basePower || 0) <= cands.length).sort((p, q) => (q.def.mv - p.def.mv) || ((p.def.basePower || 0) - (q.def.basePower || 0)));
+      if (!fits.length) return null;
+      extra = { sacX: cands, sacKind: kind, sacXDflt: Math.max(1, fits[0].def.basePower || 0), sacXMax: cands.length };
+      c = Object.assign({}, c, { sacrifice: null });
     }
     else if (c.other && /^pay life equal to the number of colou?rs in your commanders?'? colou?r identity$/i.test(String(c.other).trim())) { const n = (this.identity || '').replace(/C/g, '').length; if (this.you.life <= n + 10) return null; extra = { life: n }; }
     else if (c.other || c.untap_symbol) { this.skip(obj.def.name, 'ability cost not modelled: ' + (c.other || '{Q}')); return null; }
@@ -2434,6 +2454,13 @@ class Game {
     if (ex && ex.exileSelf) { this.move(obj, 'exile'); }
     if (WATERBEND.test(a.text || '')) this.bend('water');
     let sacd = null;
+    if (info.extra && info.extra.sacX) {
+      const ex = info.extra, n = this.pilot.chooseSacX ? this.pilot.chooseSacX(this, obj, ex) : ex.sacXDflt;
+      info.x = Math.max(1, Math.min(ex.sacXMax, n || ex.sacXDflt));
+      const gone = this.pilot.chooseSacrifice(this, ex.sacX.filter(o => o.zone === 'battlefield'), info.x, obj);
+      for (const o of gone) this.sacrifice(o);
+      this.note(`    sacrifices ${gone.length} ${ex.sacKind}${gone.length === 1 ? '' : 's'} (X=${info.x})`);
+    }
     if (info.sac) for (const o of (info.selfSac ? [obj] : this.pilot.chooseSacrifice(this, info.sac, 1, obj))) { sacd = o; this.sacrifice(o); }
     if (ex && ex.suspendIt && ex.exileCard.zone === 'exile') {
       const tc = (a.effects || []).find(e => e.op === 'put_counter' && /time/i.test(e.counter_kind || ''));

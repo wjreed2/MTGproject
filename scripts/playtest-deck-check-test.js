@@ -186,6 +186,20 @@ function fakeDb(o) {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 
+  {
+    // A name shared by a theme card (layout front_card, type "Card") and the real card: the real one is played.
+    const { snapshotDeck } = require('../lib/sim-snapshot');
+    const row = (id, layout, type, ir) => ({ oracle_id: id, name: 'Savage Lands', type_line: type, oracle_text: '', mana_cost: null, cmc: 0, power: null, toughness: null, loyalty: null,
+      keywords_json: '[]', layout, produced_mana_json: '[]', color_identity_json: '[]', faces_json: null, ir_json: ir, status: 'ok' });
+    for (const order of [0, 1]) {
+      const rows = [row('theme', 'front_card', 'Card', JSON.stringify({ abilities: [] })), row('real', 'normal', 'Land', JSON.stringify({ abilities: [{ kind: 'mana' }] }))];
+      if (order) rows.reverse();
+      const db = { async query(sql) { return /LIKE/.test(sql) ? [[]] : [rows]; } };
+      const snap = await snapshotDeck(db, { name: 'x', commander: 'Savage Lands', cards: [{ name: 'Savage Lands', qty: 1 }] });
+      check(`a front_card theme card never stands in for the real card of its name (${order ? 'real row first' : 'theme row first'})`, snap.cards[0].row && snap.cards[0].row.type_line === 'Land', snap.cards[0].row && snap.cards[0].row.type_line);
+    }
+  }
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
