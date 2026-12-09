@@ -3305,6 +3305,36 @@ console.log('opponents');
       && bracketOf(Object.assign(list(['Forest']), { weak: true }), gc) === 1 && bracketOf(list(['Sol Ring']), null) === null);
 }
 
+// (MR cards, the house Meren deck: where the person chooses — Deathrite Shaman's target card in any graveyard (their own
+// included, chosen as the ability goes on the stack), Braids, Arisen Nightmare's "you may sacrifice" (or none); AI side and
+// every sentence in scripts/sim-playtest-mr-test.js)
+for (const c of require('./fixtures/playtest-cards-mr.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // Deathrite Shaman {B},{T}: the person picks their own Lightning Bolt, not the AI's Divination (the default)
+  let q = null;
+  const { T, A } = scenario(deckOf(['Deathrite Shaman', 'Lightning Bolt'], 'Swamp'), [deckOf(['Divination'], 'Island')],
+    { 0: { battlefield: ['Swamp', 'Swamp', 'Deathrite Shaman'], graveyard: ['Lightning Bolt'] }, 1: { graveyard: ['Divination'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; const l = ctx.legal.find(x => x.type === 'activate' && /instant or sorcery/.test((x.label || '') + ' ' + (x.text || ''))); A.l = l; if (!l) return null; A.c = 1; return { type: 'activate', id: l.id }; },
+      ask(p) { if (p.kind === 'choose' && p.purpose === 'exile' && /Deathrite/.test(p.text || '')) { q = p; const o = p.options.find(x => x.name === 'Lightning Bolt'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  check('Deathrite Shaman (the person\'s): {B},{T} offered; asked which instant or sorcery card in a graveyard (theirs and the AI\'s both offered)', !!A.l && !!q && q.options.some(x => x.name === 'Lightning Bolt') && q.options.some(x => x.name === 'Divination'), { l: !!A.l, q: q && q.options.map(o => o.name), refused: refusals(A) });
+  check('…their own Lightning Bolt is exiled, Divination stays; the opponent loses 2 life', at(T, 0, 'Lightning Bolt') === 'exile' && at(T, 1, 'Divination') === 'graveyard' && T.games[1].you.life === 38, { bolt: at(T, 0, 'Lightning Bolt'), div: at(T, 1, 'Divination'), life: T.games[1].you.life });
+}
+{
+  // Braids, Arisen Nightmare: at the person's end step they sacrifice Hill Giant; the AI (no token) does not answer: it loses 2,
+  // the person draws (compared with the same table where the person chooses none)
+  const run = pick => { let q = null;
+    const r = scenario(deckOf(['Braids, Arisen Nightmare', 'Llanowar Elves', 'Hill Giant'], 'Swamp'), [deckOf(['Ornithopter'], 'Island')],
+      { 0: { battlefield: ['Swamp', 'Braids, Arisen Nightmare', 'Llanowar Elves', 'Hill Giant'] }, 1: { battlefield: ['Ornithopter'] } },
+      { turn() { return null; },
+        ask(p) { if (p.kind === 'choose' && p.what === 'sacrifice' && /Braids/.test(p.text || '') && !q) { q = p; const o = pick && p.options.find(x => x.name === pick); return { choose: o ? [o.key] : [] }; } return null; } }, { maxTurns: 1 });
+    return Object.assign(r, { q }); };
+  const yes = run('Hill Giant'), no = run(null), q = yes.q;
+  check('Braids (the person\'s): at their end step asked what to sacrifice, with none allowed (min 0); Braids, Llanowar Elves, Hill Giant and Swamp offered', !!q && q.min === 0 && ['Braids, Arisen Nightmare', 'Llanowar Elves', 'Hill Giant', 'Swamp'].every(n => q.options.some(x => x.name === n)), q && { min: q.min, o: q.options.map(o => o.name), refused: refusals(yes.A) });
+  check('…Hill Giant sacrificed; the AI keeps Ornithopter, loses 2 life, and the person draws one card more than when choosing none', at(yes.T, 0, 'Hill Giant') === 'graveyard' && at(yes.T, 1, 'Ornithopter') === 'battlefield' && yes.T.games[1].you.life === 38 && yes.T.games[0].you.hand.length === no.T.games[0].you.hand.length + 1,
+    { giant: at(yes.T, 0, 'Hill Giant'), life: yes.T.games[1].you.life, hand: [yes.T.games[0].you.hand.length, no.T.games[0].you.hand.length] });
+  check('…choosing none: nothing sacrificed and the AI loses no life', !!no.q && at(no.T, 0, 'Hill Giant') === 'battlefield' && at(no.T, 0, 'Llanowar Elves') === 'battlefield' && no.T.games[1].you.life === 40, { life: no.T.games[1].you.life });
+}
+
 // (VN cards, the owner's Vren deck: where the person chooses or pays — which opponent gets Akroan Horse, Curse of the
 // Swine's X and its targets (their own creature and a token too), Flare of Malice's "sacrifice a nontoken black creature"
 // instead of its mana cost, Kaya's Ghostform's host (a planeswalker of theirs; never an opponent's creature), Myrkul's

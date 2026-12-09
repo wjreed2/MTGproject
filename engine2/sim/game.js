@@ -925,6 +925,7 @@ class Game {
     }
     this.audit(obj);
     if (this.bf.length > this.capOf('permanents', MAX_PERMANENTS) && !(this.capped && this.capped.has('(bf)'))) { (this.capped = this.capped || new Set()).add('(bf)'); this.skip(d.name, 'permanent cap reached'); }
+    obj.enteredFrom = opts.from || null; obj.entryBatch = this.table ? this.table.settleSeq || 0 : 0;   // "one of them" (effects copy_permanent)
     this.emit('etb', { obj, from: opts.from });
     if (d.subtypes.includes('Saga')) {
       // Read ahead (702.155a, 714.3a): its controller chooses a chapter; it enters with that many lore counters and only
@@ -1658,7 +1659,7 @@ class Game {
     const x = this._exertGate(q);
     if (x === false) return null;
     const { src, rec, evt } = x || q;
-    const ctx = { src, evt, trigger: true, abilityText: rec.a.text || '' };
+    const ctx = { src, evt, trigger: true, abilityText: rec.a.text || '', triggerRec: rec };
     if (evt && evt.monstrousX != null) ctx.x = evt.monstrousX;        // "when it becomes monstrous": X is the monstrosity X (701.37b)
     if (q.carry) { ctx.carried = true; for (const k of Object.keys(q.carry)) if (ctx[k] === undefined) ctx[k] = q.carry[k]; }   // a delayed trigger: what its maker knew
     const tc = restatedCond(rec) ? null : rec.a.trigger.condition;
@@ -3810,6 +3811,8 @@ class Game {
       extra = { exileArtX: { cands } };
     }
     else if (c.other || c.untap_symbol) { this.skip(obj.def.name, 'ability cost not modelled: ' + (c.other || '{Q}')); return null; }
+    // An ability that targets a card in a graveyard ("exile target land card from a graveyard") with none there: no activation (602.2b).
+    if ((a.effects || []).some(e => e.target && e.target.n_targets && e.target.object && !e.target.object.all && (e.target.object.zone === 'graveyard' || e.zone_from === 'graveyard') && /\btarget\b/i.test(String(e.text || ''))) && !this.targetsAvailable(a.effects, obj)) return null;
     // A cost that costs a card or a land is never paid for an ability with no legal target (602.2b: targets are chosen first; none, no activation).
     if (extra && (extra.discardRandom || extra.returnLand)) {
       if (!this.targetsAvailable(a.effects, obj)) return null;

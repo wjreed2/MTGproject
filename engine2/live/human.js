@@ -611,6 +611,11 @@ function makeHumanPilot(D) {
       return (pick && pick.it) || dflt;
     },
     /** Snapcaster Mage, Flashback: which instant or sorcery card in the graveyard gains flashback. */
+    /** "Exile target … card from a graveyard" (Deathrite Shaman): which card, in any graveyard. */
+    chooseGraveyardTargets(g, cands, n, src) {
+      const dflt = ai.chooseGraveyardTargets(g, cands, n, src);
+      return D.choose({ what: 'targets', purpose: 'exile', text: `${src ? src.def.name + ': w' : 'W'}hich card${n === 1 ? '' : 's'} in a graveyard to exile?`, cands, min: n, max: n, dflt, source: src });
+    },
     chooseFlashbackGrant(g, cands, src) {
       const dflt = ai.chooseFlashbackGrant(g, cands, src);
       return D.choose({ what: 'targets', purpose: 'flashback', text: `${src ? src.def.name + ': w' : 'W'}hich card in your graveyard gains flashback until end of turn?`, cands, min: 1, max: 1, dflt: [dflt], source: src })[0] || dflt;
@@ -674,6 +679,14 @@ function makeHumanPilot(D) {
       return D.askNumber({ what: 'sacrifice_x', card: src, text: `${src.def.name}: sacrifice how many ${ex.sacKind}s (X, 1 to ${ex.sacXMax})?`, min: 1, max: ex.sacXMax, dflt: ex.sacXDflt });
     },
     /** Exploit (702.110a): sacrifice one of these creatures, or none. */
+    chooseMaySacrifice(g, cands, src, info) {
+      const dflt = ai.chooseMaySacrifice(g, cands, src, info);
+      const text = info && info.why === 'braids_answer'
+        ? `${src ? src.def.name + ': y' : 'Y'}ou may sacrifice a permanent that shares a card type with ${info.shares ? info.shares.def.name : 'it'}. If you don't, you lose 2 life and that player draws a card (or choose none)`
+        : `${src ? src.def.name + ': y' : 'Y'}ou may sacrifice a permanent (or choose none)`;
+      const r = D.choose({ what: 'sacrifice', text, cands, min: 0, max: 1, dflt: [dflt].filter(Boolean), source: src, suggest: false });
+      return (r && r[0]) || null;
+    },
     chooseExploit(g, src, cands) {
       const r = D.choose({ what: 'exploit', text: `${src.def.name} (exploit): you may sacrifice a creature (or choose none)`, cands, min: 0, max: 1, dflt: [ai.chooseExploit(g, src, cands)].filter(Boolean), source: src, suggest: false });
       return (r && r[0]) || null;
