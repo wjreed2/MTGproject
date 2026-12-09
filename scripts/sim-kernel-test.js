@@ -2830,7 +2830,7 @@ console.log('night batch 3: party, Swarmlord, counters and mana multipliers, Vol
     check('Greasefang with no Vehicle in the graveyard: it neither gains haste nor goes to hand', boss.sick && boss.zone === 'battlefield' && !gg.endStep.length);
     const v = fg('Test Vehicle'); gg.move(v, 'graveyard');
     E.run(gg, effs, { src: boss, trigger: true });
-    check('…with one: the Vehicle returns with haste', v.zone === 'battlefield' && !v.sick);
+    check('…with one: the Vehicle returns with haste', v.zone === 'battlefield' && gg.hasKw(v, 'haste'));   // a haste grant (P1: a mod, not a cleared summoning-sickness flag)
     for (const f of gg.endStep.splice(0)) f();
     check('…and goes to hand at the end step', v.zone === 'hand' && boss.zone === 'battlefield', [v.zone, boss.zone]);
   }

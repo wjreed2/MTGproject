@@ -45,6 +45,8 @@ const GRANT_READ = new Set([
   'indestructible', 'hexproof', 'shroud', 'defender', 'fear', 'intimidate', 'shadow', 'skulk', 'horsemanship', 'unblockable',
   'infect', 'wither', 'flanking', 'exalted', 'prowess', 'persist', 'undying', 'myriad', 'afflict', 'battle cry', 'mentor',
   'training', 'decayed', 'protection', 'ward', 'toxic', 'riot', 'enlist', 'exploit', 'umbra armor', 'totem armor',
+  // restriction keywords (rules.js restrictionKeywords; Table#canBlock, Game#forceGoaded, pilot canAttack)
+  'cant_attack', 'cant_block', 'blocked_only_by_black',
   'islandwalk', 'swampwalk', 'forestwalk', 'mountainwalk', 'landwalk', 'desertwalk',
 ]);
 const ALIAS = { "can't be blocked": 'unblockable', 'cant be blocked': 'unblockable' };
@@ -125,14 +127,15 @@ function read(e, a, def) {
   // (Ninja Teen: cards.js def.gySneak, Game#ninjutsu), "Artifact cards and red creature cards in your hand have warp {2}{R}"
   // (Tannuk: live/legal.js altOf, `cost`).
   if (rd.kw === 'sneak' && kind === 'static' && /\bcreature cards in your graveyard have sneak\b/i.test(at)) { rd.form = 'card_grant'; rd.zone = 'graveyard'; rd.cost = param || null; return (e.rd = rd); }
+  // "Each Sliver spell you cast has replicate. The replicate cost is equal to its mana cost" (Hatchery Sliver: Game#replicateSpec)
+  if (rd.kw === 'replicate' && kind === 'static' && /\beach sliver spell you cast has replicate\b/i.test(at)) { rd.form = 'card_grant'; rd.zone = 'stack'; return (e.rd = rd); }
   if (rd.kw === 'warp' && kind === 'static' && f && f.zone === 'hand' && /^(\{[^}]+\})+$/.test(param)) { rd.form = 'card_grant'; rd.zone = 'hand'; rd.cost = param; return (e.rd = rd); }
   if (!GRANT_READ.has(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
 
   // static subjects with no filter in the data
-  if (kind === 'static' && !(a && a.applies_to) && !f) {
-    const lg = /^creatures you control with ([a-z]+) lose \1 and gain ([a-z]+)\.?$/i.exec(at);
-    if (lg) rd.subject = { lose: lg[1].toLowerCase(), gain: lg[2].toLowerCase() };
-    else if (/^(other )?creatures you control have [a-z ]+\.?$/i.test(at)) rd.subject = { all: 'creature', other: /^other /i.test(at) };
+  { const lg = kind === 'static' && /^creatures you control with ([a-z]+) lose \1 and gain ([a-z]+)\.?$/i.exec(at); if (lg) rd.subject = { lose: lg[1].toLowerCase(), gain: lg[2].toLowerCase() }; }
+  if (kind === 'static' && !(a && a.applies_to) && !f && !rd.subject) {
+    if (/^(other )?creatures you control have [a-z ]+\.?$/i.test(at)) rd.subject = { all: 'creature', other: /^other /i.test(at) };
     else if (def && !def.isCreature && !def.isAura && !def.isEquipment) {
       const sm = /^(?:(attacking|blocking) )?([a-z]+?)(?:e?s)? you control have ([a-z ]+)\.?$/i.exec(at);
       if (sm && !/^(creature|permanent|land|artifact)$/i.test(sm[2])) rd.subject = { sub: sm[2][0].toUpperCase() + sm[2].slice(1).toLowerCase() };
