@@ -2809,6 +2809,8 @@ function makePilot(options) {
      * Blocks, as the defending player. Take a block that kills the attacker and survives; trade
      * when the attacker is worth more than the blocker; chump only to stay alive.
      */
+    /** A creature blocking several attackers divides its combat damage (510.1d): lethal to each in turn (Table#blockShare). */
+    chooseBlockSplit(g, blocker, attackers, power, dflt) { return dflt; },
     chooseBlocks(g, attackers, info) {
       const ag = info.attacker, T = info.table, out = new Map();
       const free = g.bf.filter(o => g.isCreature(o) && !o.tapped);

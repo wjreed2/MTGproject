@@ -654,6 +654,29 @@ class Table {
     return '';
   }
   /** Ask each defending player how they block. Returns Map(attacker → [blockers]). */
+  /** How many attackers this creature may block (509.1a): one, plus "can block an additional creature" (Iona's Blessing), or any number. */
+  blockCap(dg, b) {
+    let n = 1;
+    for (const k of dg.chars(b).keywords) { if (k === 'block_any') return Infinity; const m = /^extra_block:(\d+)$/.exec(k); if (m) n += +m[1]; }
+    return n;
+  }
+  /**
+   * A creature blocking several attackers divides its combat damage among them (510.1d): its controller chooses, as the
+   * damage is dealt (pilot.chooseBlockSplit; the person is asked). A prediction (apply false) uses the AI's division and asks
+   * no one. Returns the damage it deals to `att`.
+   */
+  blockShare(dg, b, att, power, apply) {
+    const atts = (b.blockingAtts || []).filter(a => a.zone === 'battlefield' && a.attacking);
+    if (atts.length < 2) return power;
+    const key = b.blocking + ':' + atts.length + ':' + power;
+    if (apply && b.blockSplit && b.blockSplit.key === key) return b.blockSplit.map.get(att) || 0;
+    const ai = splitLethal(dg, atts, power);
+    let parts = ai;
+    if (apply && dg.pilot.chooseBlockSplit) { const got = dg.pilot.chooseBlockSplit(dg, b, atts, power, ai); if (Array.isArray(got) && got.length === atts.length && got.every(x => x >= 0) && got.reduce((s, x) => s + x, 0) === power) parts = got; }
+    const map = new Map(atts.map((a, i) => [a, parts[i]]));
+    if (apply) { b.blockSplit = { key, map }; dg.note(`    ${b.def.name} divides its ${power} damage: ${atts.map((a, i) => a.def.name + ' ' + parts[i]).join(', ')}`); }
+    return map.get(att) || 0;
+  }
   declareBlocks(ag, assignments) {
     const out = new Map();
     const byDef = new Map();
@@ -669,13 +692,15 @@ class Table {
           const att = atts.find(a => this.canBlock(dg, b, ag, a));
           if (att) { blocks.set(att, (blocks.get(att) || []).concat(b)); used.add(b); dg.note(`  ${b.def.name} must block`); }
         } }
+      const nBlocked = new Map();                                   // attackers each creature blocks (Table#blockCap)
+      for (const b of dg.bf) if (b.blockingAtts) b.blockingAtts = null;
       for (const [att, bl] of blocks) {
         if (one === 'used') break;
-        let legal = bl.filter(b => this.canBlock(dg, b, ag, att));
+        let legal = bl.filter(b => this.canBlock(dg, b, ag, att) && (nBlocked.get(b) || 0) < this.blockCap(dg, b));
         // "can't be blocked by more than N creatures" / "except by N or more creatures" (read/restriction.js 'blim:')
         { const A = ag.chars(att).keywords; for (const k of A) if (k.startsWith('blim:')) { const { rule, n } = RS.blimOf(k); if (rule === 'max_n' && legal.length > n) legal = legal.slice(0, n); if (rule === 'min_n' && legal.length < n) legal = []; } }
         if (one && legal.length) { legal = legal.slice(0, 1); one = 'used'; }
-        if (legal.length && !(ag.hasKw(att, 'menace') && legal.length < 2)) { out.set(att, { dg, blockers: legal }); for (const b of legal) b.blocking = ag.turnKey; dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
+        if (legal.length && !(ag.hasKw(att, 'menace') && legal.length < 2)) { out.set(att, { dg, blockers: legal }); for (const b of legal) { b.blocking = ag.turnKey; nBlocked.set(b, (nBlocked.get(b) || 0) + 1); (b.blockingAtts = b.blockingAtts || []).push(att); b.blockSplit = null; } dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
       }
     }
     return out;
@@ -694,7 +719,7 @@ class Table {
     // regular damage step after first strike; `wc` counts them, `dmg` is marked damage.
     const asCounters = k => k.has('infect') || k.has('wither');
     const a = { p: Math.max(0, ag.combatPower(att)), t: A.toughness, dmg: att.damage, wc: 0, dt: false, dead: false, dealt: 0 };
-    const bs = block.blockers.filter(b => b.zone === 'battlefield').map(b => { const B = dg.chars(b); return { b, p: Math.max(0, dg.combatPower(b)), t: B.toughness, k: B.keywords, dmg: b.damage, wc: 0, dt: false, dead: false, dealt: 0, safe: preventsCombat(this, ag, att, dg, b) }; });
+    const bs = block.blockers.filter(b => b.zone === 'battlefield').map(b => { const B = dg.chars(b); return { b, p: this.blockShare(dg, b, att, Math.max(0, dg.combatPower(b)), apply), t: B.toughness, k: B.keywords, dmg: b.damage, wc: 0, dt: false, dead: false, dealt: 0, safe: preventsCombat(this, ag, att, dg, b) }; });
     let through = 0;
     const thr = { first: 0, regular: 0 }, dealt = [];       // trample damage and damage dealt, per combat damage step (damage events)
     // Shield counters (122.1c): all damage dealt to that permanent in one combat damage step is prevented and one counter is
@@ -825,6 +850,12 @@ class Table {
   }
 }
 
+/** The AI's division of a multi-blocker's damage (510.1d): lethal damage to each attacker in turn, the rest to the last. */
+function splitLethal(dg, atts, power) {
+  const out = []; let left = power;
+  atts.forEach((a, i) => { const h = a.home || dg, c = h.chars(a); const need = Math.max(0, c.toughness - (a.damage || 0)); const give = i === atts.length - 1 ? left : Math.min(left, need); out.push(give); left -= give; });
+  return out;
+}
 /** "This creature / <its name> can block only creatures with flying." on the card's own text. */
 
 module.exports = { typesOk, protHits, colourNow, Table, preventsCombat, lockKinds, protectedFrom, protTexts, colourShield };

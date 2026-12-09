@@ -68,6 +68,7 @@
   { "v": "printed rule", "card": "Giant Ox", "binds": "self", "dur": "static", "s": "printed", "rule": "crew_toughness", "puts": [ { "ref": "me:Giant Ox" }, { "ref": "me:Smuggler's Copter" }, { "ref": "me:Grizzly Bears" } ], "rdr": { "crewByToughness": true } },
   { "v": "printed rule", "card": "Immerwolf", "binds": "you", "dur": "static", "s": "printed", "rule": "no_transform", "puts": [ { "ref": "me:Immerwolf" }, { "ref": "me:Village Messenger" } ] },
   { "v": "printed rule", "card": "Weathered Sentinels", "binds": "self", "dur": "static", "s": "printed", "rule": "def_attackers", "decks": [ [], [], [] ], "puts": [ { "ref": "me:Weathered Sentinels" }, { "ref": "op:Hill Giant" }, { "ref": "op2:Craw Wurm" } ], "rdr": { "defAttackers": true } },
-  { "v": "printed rule", "card": "Elvish Refueler", "binds": "you", "dur": "your_turn", "s": "printed", "rule": "exhaust_again", "puts": [ { "ref": "me:Elvish Refueler" } ], "rdr": { "exhaustAgain": true } }
+  { "v": "printed rule", "card": "Elvish Refueler", "binds": "you", "dur": "your_turn", "s": "printed", "rule": "exhaust_again", "puts": [ { "ref": "me:Elvish Refueler" } ], "rdr": { "exhaustAgain": true } },
+  { "v": "printed rule", "card": "Iona's Blessing", "binds": "object", "dur": "static", "s": "printed", "rule": "extra_block", "puts": [ { "ref": "me:Grizzly Bears" }, { "ref": "me:Iona's Blessing", "attach": "me:Grizzly Bears" }, { "ref": "me:Craw Wurm" }, { "ref": "op:Raging Goblin" }, { "ref": "op:Goblin Piker" }, { "ref": "op:Hill Giant" } ], "rd": { "kws": [ "extra_block:1" ] } }
  ]
 }

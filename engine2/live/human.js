@@ -211,6 +211,16 @@ function makeHumanPilot(D) {
     chooseAttackers(g) { return D.declareAttackers(g); },
     chooseDefender(g, a) { return (g.attackPlan && g.attackPlan.get(a)) || null; },
     chooseBlocks(g, attackers, info) { return D.declareBlocks(g, attackers, info); },
+    /** The person's creature blocks several attackers: how much of its damage each gets (510.1d); the last gets the rest. */
+    chooseBlockSplit(g, blocker, attackers, power, dflt) {
+      const out = []; let left = power;
+      attackers.forEach((a, i) => {
+        if (i === attackers.length - 1) { out.push(left); return; }
+        const n = D.askNumber({ what: 'block_split', card: blocker, text: `${blocker.def.name} blocks ${attackers.map(x => x.def.name).join(', ')}: how much of its ${power} damage goes to ${a.def.name}? (${left} left to divide)`, min: 0, max: left, dflt: Math.min(left, dflt[i]) });
+        const k = Math.max(0, Math.min(left, (n == null ? dflt[i] : n) | 0)); out.push(k); left -= k;
+      });
+      return out;
+    },
     ninjutsu(g) { D.ninjutsuStep(g); },
     crew() {},                                               // crewing is an activation in the legal list
     // ── mulligans ──────────────────────────────────────────────────────────

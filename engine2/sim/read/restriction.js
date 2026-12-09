@@ -105,6 +105,9 @@ function kwsFor(e, a) {
   const k = e && e.op === 'restriction' && e.restriction_kind;
   if (!k) return null;
   const t = lc(e.text || (a && a.text));
+  // "can block an additional creature each combat" / "… N additional creatures" / "can block any number of creatures" (509.1a):
+  // Table#blockCap, any restriction kind the IR gave it (Iona's Blessing: other).
+  { const xb = blockMore(t + ' ' + lc(a && a.text)); if (xb && /can block (an|one|two|three|\d+) additional creatures?|can block any number of creatures/.test(t)) return [xb]; }
   switch (k) {
     case 'cant_be_blocked': return !t || KW_RE.cant_be_blocked.test(t) ? ['unblockable'] : blockLimit(t) ? [blockLimit(t)] : null;
     case 'cant_block': return !t || KW_RE.cant_block.test(t) ? ['cant_block'] : null;
@@ -129,6 +132,12 @@ function kwsFor(e, a) {
  * Table#canBlock (each blocker) and Table#declareBlocks (how many) read.
  */
 const COLW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+function blockMore(t) {
+  t = lc(t); let m;
+  if (/can block any number of creatures/.test(t)) return 'block_any';
+  if ((m = /can block (an|one|two|three|\d+) additional creatures?(?: each combat)?/.exec(t))) return 'extra_block:' + (m[1] === 'an' || m[1] === 'one' ? 1 : NUM[m[1]] != null ? NUM[m[1]] : +m[1]);
+  return null;
+}
 function blockLimit(t) {
   t = lc(t); let m;
   if ((m = /can'?t be blocked (?:this turn )?by creatures with power (\w+) or less/.exec(t))) return 'blim:power_le:' + (NUM[m[1]] != null ? NUM[m[1]] : +m[1]);
@@ -159,6 +168,7 @@ function staticOf(e, a) {
   if (/^this creature can'?t be blocked by creatures with power \d+ or less\.?$/.test(at.trim())) return { kind: 'read_elsewhere' };
   if (!k || k === 'other') {
     if (!k && manaPersists(e, at)) return Object.assign({ kind: 'mana_persists' }, manaPersists(e, at));
+    if (k === 'other' && kwsFor(e, a)) return { kind: 'kw_restriction' };         // "can block an additional creature" (Game#continuous)
     return null;
   }
   if (kwsFor(e, a)) return { kind: 'kw_restriction' };                 // Game#continuous
@@ -462,4 +472,4 @@ function rdr(def) { return def ? (def.rdr || (def.rdr = printed(def))) : null; }
 /** e.rd, read now if the effect was built after the card was loaded (a granted or runtime effect). */
 function of(e, a, where) { return (e.rd && (!a || e.rd.key.indexOf('|' + String(a.text || '') + '|') >= 0)) ? e.rd : read(e, a || {}, null, where || 'spell'); }
 
-module.exports = { uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };

@@ -1030,7 +1030,7 @@ function makeDriver(c, port, hs) {
           blockers: cands.map(o => D.opt(o)), legal, why, menace: attackers.filter(a => ag.hasKw(a, 'menace')).map(keyOf), suggested, error, default: { blocks: [] },
           text: `${D.S.who(ag.seat)} attacks you with ${attackers.map(a => { const ch = ag.chars(a); return `${a.def.name} ${ch.power}/${ch.toughness}`; }).join(', ')}. Declare blockers${error ? ' — ' + error : ''}.` });
         if (!ans || ans.default) return out;
-        const errs = [], used = new Set(), plan = new Map();
+        const errs = [], used = new Map(), plan = new Map();          // used: attackers each creature blocks (Table#blockCap)
         for (const b of ans.blocks || []) {
           const ak = typeof b.attacker === 'string' ? b.attacker : b.attacker && b.attacker.key;
           const a = attackers.find(x => keyOf(x) === ak || (b.attacker && (x.extId === String(b.attacker.id || b.attacker) || nameMatches(x, b.attacker.name || b.attacker))));
@@ -1038,11 +1038,13 @@ function makeDriver(c, port, hs) {
           const bl = [];
           for (const r of [].concat(b.blockers || b.blocker || [])) {
             const rr = typeof r === 'string' ? r : (r.key || r.id || r.name);
-            const o = cands.find(x => !used.has(x) && (keyOf(x) === rr || x.extId === String(rr) || nameMatches(x, rr))) || g.bf.find(x => keyOf(x) === rr || nameMatches(x, rr));
+            const o = cands.find(x => (used.get(x) || 0) < T.blockCap(g, x) && (keyOf(x) === rr || x.extId === String(rr) || nameMatches(x, rr))) || g.bf.find(x => keyOf(x) === rr || nameMatches(x, rr));
             if (!o) { errs.push(`you have no untapped creature ${rr}`); continue; }
-            if (used.has(o)) { errs.push(`${o.def.name} can block only one attacker`); continue; }
+            const cap = T.blockCap(g, o);
+            if (bl.includes(o)) continue;
+            if ((used.get(o) || 0) >= cap) { errs.push(`${o.def.name} can block only ${cap === 1 ? 'one attacker' : cap + ' attackers'}`); continue; }
             if (!T.canBlock(g, o, ag, a)) { errs.push(`${o.def.name} can't block ${a.def.name}${D.blockReason(g, o, ag, a)}`); continue; }
-            used.add(o); bl.push(o);
+            used.set(o, (used.get(o) || 0) + 1); bl.push(o);
           }
           if (bl.length && ag.hasKw(a, 'menace') && bl.length < 2) { errs.push(`${a.def.name} has menace: block it with two or more creatures`); continue; }
           if (bl.length) plan.set(a, (plan.get(a) || []).concat(bl));

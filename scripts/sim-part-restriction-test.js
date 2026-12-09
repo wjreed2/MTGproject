@@ -314,6 +314,16 @@ S.printed = (tag, r) => {
     check(`${tag}after the opponent attacked you, it may attack: ${g.cantAttackWhy(ws)}`, !g.cantAttackWhy(ws) && g.mayAttackAt(ws, pOp), g.cantAttackWhy(ws));
     const op2 = G('op2'), p2 = g.opps.find(p => p.game === op2);
     check(`${tag}…but not a player who did not attack you`, !g.mayAttackAt(ws, p2));
+  } else if (r.rule === 'extra_block') {
+    // Iona's Blessing on Grizzly Bears (4/4): it blocks Raging Goblin and Goblin Piker; a third block is refused (509.1a).
+    const bb = bf('me:Grizzly Bears'), rg = bf('op:Raging Goblin'), gp = bf('op:Goblin Piker'), hg = bf('op:Hill Giant'), cw = bf('me:Craw Wurm');
+    for (const o of [rg, gp, hg]) o.sick = false;
+    check(`${tag}the enchanted creature may block two attackers, an unenchanted one one`, t.blockCap(g, bb) === 2 && t.blockCap(g, cw) === 1, [t.blockCap(g, bb), t.blockCap(g, cw)]);
+    const fights = attackWith(t, op, [[rg, g], [gp, g], [hg, g]], new Map([[rg, [bb]], [gp, [bb]], [hg, [bb]]]));
+    const blocked = [rg, gp, hg].filter(a => fights.get(a) && fights.get(a).blockers.includes(bb)).map(a => a.def.name);
+    check(`${tag}it blocks the first two attackers, not the third`, blocked.join() === 'Raging Goblin,Goblin Piker', blocked);
+    check(`${tag}its 4 damage is divided: both blocked attackers die`, rg.zone === 'graveyard' && gp.zone === 'graveyard', [rg.zone, gp.zone]);
+    check(`${tag}it takes 1 + 2 and survives`, bb.zone === 'battlefield' && bb.damage === 3, [bb.zone, bb.damage]);
   } else if (r.rule === 'exhaust_again') {
     const el = bf('me:Elvish Refueler'), rec = el.def.activated.find(x => /exhaust/i.test(x.a.text || ''));
     t.active = g;
