@@ -2336,6 +2336,13 @@ function makePilot(options) {
         const load = o => g.bf.filter(x => x.attachedTo === o && x.def.isAura).length;
         return cands.sort((a, b) => load(a) - load(b) || (a.tapped ? 1 : 0) - (b.tapped ? 1 : 0))[0] || null;
       }
+      // "Enchant creature or planeswalker you control" (Kaya's Ghostform): only what the enchant line allows; our own first,
+      // the commander, then the biggest creature, then a planeswalker
+      if (g.enchantHosts && g.enchantHosts(aura).length) {
+        const hs = g.enchantHosts(aura), mine = hs.filter(o => (o.home || g) === g);
+        const val = o => (o.isCommander ? 50 : 0) + (g.isCreature(o) ? g.chars(o).power : ((o.counters || {}).loyalty || 0) / 2);
+        return (mine.length ? mine : hs).sort((a, b) => val(b) - val(a))[0] || null;
+      }
       if (!wantsHost(aura.def)) return null;
       const cands = g.bf.filter(o => g.isCreature(o));
       return cands.sort((a, b) => (b.isCommander ? 50 : 0) + g.chars(b).power - (a.isCommander ? 50 : 0) - g.chars(a).power)[0] || null;

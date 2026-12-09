@@ -84,7 +84,8 @@ function mark(key, res) {
 
 /** runList: an effect of a list is about to be tried. Returns a frame for leave(), or null. */
 function enter(g, e, ctx) {
-  if (ctx.announcing || g !== COV.seat) return null;
+  // (the card under test, controlled now by another player it gave itself to — Akroan Horse — still runs its own abilities)
+  if (ctx.announcing || (g !== COV.seat && !(ctx.src && ctx.src.stolen && ctx.src.stolen.from === COV.seat))) return null;
   const meta = INDEX.get(e);
   const top = COV.stack[COV.stack.length - 1];
   const fr = { key: meta && meta.card === COV.card ? meta.path : null, s0: COV.skipN, calls: 0, truthy: false, changed: false, pd0: ctx.prevDid, f0: fp(g), g };
