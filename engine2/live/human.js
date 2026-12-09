@@ -834,8 +834,18 @@ function makeHumanPilot(D) {
     },
     /** "As this enters, choose a color." */
     /** "Protection from colorless or from the color of your choice": which one. */
-    chooseProtection(g, src, opts, targets) {
-      const dflt = ai.chooseProtection(g, src, opts, targets), word = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
+    chooseKeyword(g, src, opts, targets) {
+      const dflt = ai.chooseKeyword(g, src, opts, targets);
+      const i = D.pickOne({ card: src, text: `${src.def.name}: which keyword for ${(targets || []).map(o => o.def.name).join(', ')}?`, options: opts.slice(), dflt: Math.max(0, opts.indexOf(dflt)) });
+      return opts[i] || dflt;
+    },
+    chooseCardType(g, src, opts, targets) {
+      const dflt = ai.chooseCardType(g, src, opts, targets);
+      const i = D.pickOne({ card: src, text: `${src.def.name}: choose a card type${targets && targets.length ? ' (protection for ' + targets.map(o => o.def.name).join(', ') + ')' : ''}`, options: opts.slice(), dflt: Math.max(0, opts.indexOf(dflt)) });
+      return opts[i] || dflt;
+    },
+    chooseProtectionQuality(g, src, opts, targets) {
+      const dflt = ai.chooseProtectionQuality(g, src, opts, targets), word = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
       const i = D.pickOne({ card: src, text: `${src.def.name}: protection from what for ${(targets || []).map(o => o.def.name).join(', ')}?`, options: opts.map(o => word[o] || o.replace(/^from /, '')), dflt: Math.max(0, opts.indexOf(dflt)) });
       return opts[i] || dflt;
     },

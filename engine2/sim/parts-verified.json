@@ -8,14 +8,14 @@
       "who: another player's creature",
       "who: what the ability just made (that token)",
       "who: what came back (it)",
-      "who: the player (protection from everything, hexproof, shroud)",
+      "who: the player (protection from everything / from the chosen card type, hexproof, shroud)",
       "how long: until end of turn",
       "how long: until your next turn",
       "how long: while a condition holds",
       "how long: while attached / while the source is on the battlefield",
       "static grant",
       "one-shot grant",
-      "parameter: protection from a quality (colours, chosen colour, card types)",
+      "parameter: protection from a quality (colours, chosen colour, colorless or a colour, card types, the card type of your choice, the chosen card type, mana value N or less, creature types)",
       "parameter: ward cost",
       "parameter: hexproof from a colour / monocolored",
       "parameter: toxic N",
@@ -23,13 +23,19 @@
       "losing the keyword when the source leaves",
       "regenerate filed as a keyword grant",
       "goad filed as a keyword grant",
-      "granted to cards in a zone (sneak, warp)",
-      "unread: recorded gap"
+      "granted to cards in a zone (sneak, warp, escape, replicate)",
+      "a choice of keywords (Gideon Blackblade)",
+      "spells: convoke / improvise to spells you cast",
+      "cast permission: as though they had flash this turn / until your next turn",
+      "granted keyword triggers: annihilator N, extort, evolve",
+      "keywords read elsewhere when granted: crew N, mobilize X, read ahead",
+      "loses all abilities (blank.js, incl. 'named ...')"
     ],
-    "cards_in_table": 49,
-    "unread_wordings": 310,
+    "cards_in_table": 69,
+    "unread_wordings": 253,
     "test": "scripts/sim-part-grant_keyword-test.js",
     "reader": "engine2/sim/read/grant_keyword.js",
-    "verified": "2026-12-09"
+    "verified": "2026-12-09",
+    "unread_note": "253 grants on 242 catalogue cards stay unread and are flagged (Game#audit): keywords whose own mechanics are not granted by the engine (flash on spells, banding, cascade, suspend, flashback, suspect, melee, equip, ...). The part is NOT finished: see QUEUE.md P1."
   }
 }

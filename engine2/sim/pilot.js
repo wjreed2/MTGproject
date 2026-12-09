@@ -1736,12 +1736,12 @@ function makePilot(options) {
     },
     /** Before attackers: crew Vehicles when that adds more power than it taps down. */
     crew(g) {
-      for (const v of g.bf.filter(o => o.def.isVehicle && o.def.crew && !o.tapped && !o.sick && o.crewedKey !== g.turnKey)) {
+      for (const v of g.bf.filter(o => o.def.isVehicle && g.crewOf(o) && !o.tapped && !o.sick && o.crewedKey !== g.turnKey)) {
         const idle = g.bf.filter(o => g.isCreature(o) && !o.tapped && !canAttack(g, o)).sort((a, b) => g.chars(b).power - g.chars(a).power);
         const able = g.bf.filter(o => g.isCreature(o) && !o.tapped && canAttack(g, o)).sort((a, b) => g.chars(a).power - g.chars(b).power);
         const crew = []; let sum = 0, lost = 0;
-        for (const o of idle.concat(able)) { if (sum >= v.def.crew) break; const p = Math.max(0, g.chars(o).power); if (!p) continue; crew.push(o); sum += p; if (able.includes(o)) lost += p; }
-        if (sum < v.def.crew) continue;
+        for (const o of idle.concat(able)) { if (sum >= g.crewOf(v)) break; const p = Math.max(0, g.chars(o).power); if (!p) continue; crew.push(o); sum += p; if (able.includes(o)) lost += p; }
+        if (sum < g.crewOf(v)) continue;
         const gain = Math.max(0, g.chars(v).power) + (v.def.triggers.some(r => r.a.trigger.event === 'attack' && effects.estimate(g, r.a.effects, {}) > 0) ? 2 : 0);
         if (gain > lost) g.crew(v, crew);
       }
@@ -1975,13 +1975,31 @@ function makePilot(options) {
      * Protection from one quality among `opts` ('from colorless' / 'from artifacts' or a colour letter), for `targets`
      * (Giver of Runes, Angelic Intervention): the quality most of the opponents' nonland permanents have.
      */
-    chooseProtection(g, src, opts, targets) {
+    /**
+     * A card type (Pippin's "protection from the card type of your choice", Serra's Emissary's "choose a card type"): the type
+     * most of the opponents' nonland permanents have (creatures on a tie; instants when they have none).
+     */
+    /** One keyword of a choice ("your choice of vigilance, lifelink, or indestructible"): the first of a fixed preference. */
+    chooseKeyword(g, src, opts, targets) {
+      const PREF = ['indestructible', 'double strike', 'protection', 'hexproof', 'first strike', 'deathtouch', 'flying', 'menace', 'trample', 'shadow', 'lifelink', 'haste', 'vigilance', 'reach'];
+      const rank = o => { const i = PREF.findIndex(k => o === k || o.startsWith(k + ' ')); return i < 0 ? 99 : i; };
+      return opts.slice().sort((a, b) => rank(a) - rank(b))[0];
+    },
+    chooseCardType(g, src, opts, targets) {
+      const n = new Map(opts.map(o => [o, 0]));
+      for (const o of g.foreignBf ? g.foreignBf() : []) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1);
+      if (n.has('creature')) n.set('creature', n.get('creature') + 0.5);
+      const best = [...n].sort((a, b) => b[1] - a[1])[0];
+      return best && best[1] >= 1 ? best[0] : (opts.includes('instant') ? 'instant' : opts[0]);
+    },
+    chooseProtectionQuality(g, src, opts, targets) {
       const n = new Map(opts.map(o => [o, 0]));
       for (const o of g.foreignBf ? g.foreignBf() : []) {
         if (o.def.isLand) continue;
         for (const c of o.def.colors || []) if (n.has(c)) n.set(c, n.get(c) + 1);
         if (!(o.def.colors || []).length && n.has('from colorless')) n.set('from colorless', n.get('from colorless') + 1);
         if (o.def.types.has('artifact') && n.has('from artifacts')) n.set('from artifacts', n.get('from artifacts') + 1);
+        if (o.def.isCreature && n.has('from creatures')) n.set('from creatures', n.get('from creatures') + 1);
       }
       return [...n].sort((a, b) => b[1] - a[1])[0][0];
     },

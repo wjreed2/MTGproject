@@ -11,7 +11,7 @@
 // human pilot plugs into.
 
 const { parseCost, cloneCost, phyWay, parseProduced, planPayment, spentNeeds, costsFor } = require('./mana');
-const { tokenDef, copyFace, cloneIR, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_SPELLED, keywordSpelled, isManaAbility } = require('./cards');
+const { keywordTriggerRecs, tokenDef, copyFace, cloneIR, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_SPELLED, keywordSpelled, isManaAbility } = require('./cards');
 const F = require('./filter');
 const DE = require('./damage-events');
 const BE = require('./block-events');
@@ -109,14 +109,21 @@ function noMaxHandDef(d) {
  * A static grant_keyword applied to a permanent's characteristics (read once: engine2/sim/read/grant_keyword.js). The
  * keyword, and for protection its quality (ch.prot: "from black and from green"; "the chosen color" = the source's choice).
  */
+/** A grant that is not a keyword on a permanent: the player's, cards' in a zone, spells', a cast permission, or unread. */
+const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
+const KW_TRIG = new Set(['annihilator', 'extort', 'evolve']);
+const offPermanent = rd => !!rd && (!!rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere' || rd.form === 'spell_kw' || rd.form === 'cast_flash' || rd.form === 'flash_turn');
+const TYPE_PLURAL = { creature: 'creatures', artifact: 'artifacts', enchantment: 'enchantments', instant: 'instants', sorcery: 'sorceries', planeswalker: 'planeswalkers', land: 'lands', battle: 'battles', kindred: 'kindred' };
 function grantStatic(ch, rd, src) {
-  if (!rd || rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere') return;
+  if (!rd || offPermanent(rd)) return;
   if (rd.form === 'hexproof_from') { const c = rd.hexFrom === 'chosen' ? src && src.chosenColor : rd.hexFrom; if (c) (ch.hexFrom = ch.hexFrom || []).push(c); return; }
   ch.keywords.add(rd.kw);
   if (rd.form === 'protection') {
-    const q = rd.protChoose ? (src && src.chosenColor ? 'from ' + ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[src.chosenColor] : null) : rd.prot;
+    const q = rd.protChosenType ? (src && src.chosenCardType ? 'from ' + TYPE_PLURAL[src.chosenCardType] : null) : rd.protChoose ? (src && src.chosenColor ? 'from ' + ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[src.chosenColor] : null) : rd.prot;
     if (q) { (ch.prot = ch.prot || []).push(q); (ch.protSrc = ch.protSrc || [])[ch.prot.length - 1] = src; }
   }
+  // the number of a granted annihilator / crew / mobilize instance (Game#kwParamList)
+  if (rd.n != null || rd.mobilize != null) { const kp = ch.kwParam || (ch.kwParam = {}); (kp[rd.kw] = kp[rd.kw] || []).push(rd.mobilize != null ? rd.mobilize : rd.n); }
 }
 class Game {
   constructor(deck, opts) {
@@ -271,7 +278,7 @@ class Game {
         // grant_keyword statics: the wording is read once (engine2/sim/read/grant_keyword.js, e.rd). An unread grant is a
         // gap (Game#audit) and grants nothing.
         const grd = e.op === 'grant_keyword' ? RD_GK.read(e, a, src.def) : null;
-        if (grd && (grd.unread || /^player_/.test(grd.form) || grd.form === 'card_grant' || grd.form === 'read_elsewhere')) continue;
+        if (grd && offPermanent(grd)) continue;
         // Old Way Phyrexian: "Creatures you control with toxic lose toxic and gain infect." Applied after every other grant
         // (_chars), so a creature that was given toxic loses it too (613.8 dependency).
         if (grd && grd.subject && grd.subject.lose) { out.push({ src, e: { op: 'lose_gain', lose: grd.subject.lose, gain: grd.subject.gain }, filter: { types: ['creature'], controller: 'you' }, self: false, cross: false }); continue; }
@@ -302,7 +309,7 @@ class Game {
     if (c.xEpoch !== T.epoch) { c.xEpoch = T.epoch; c.x = new Map(); }
     let ch = c.x.get(obj.id);
     if (ch) return ch;
-    ch = { power: base.power, toughness: base.toughness, keywords: new Set(base.keywords), prot: base.prot && base.prot.slice(), protSrc: base.protSrc && base.protSrc.slice(), hexFrom: base.hexFrom && base.hexFrom.slice() };
+    ch = { power: base.power, toughness: base.toughness, keywords: new Set(base.keywords), prot: base.prot && base.prot.slice(), protSrc: base.protSrc && base.protSrc.slice(), kwParam: base.kwParam && JSON.parse(JSON.stringify(base.kwParam)), hexFrom: base.hexFrom && base.hexFrom.slice() };
     c.x.set(obj.id, ch);
     for (const { sg, ce } of xs) {
       const e = ce.e;
@@ -388,7 +395,7 @@ class Game {
       ch.power += pump.p * k; ch.toughness += pump.t * k;
     }
     ch.power += plusP; ch.toughness += plusT;
-    if (obj.mods) for (const m of obj.mods) { ch.power += m.p || 0; ch.toughness += m.t || 0; if (m.kw && !(blk && (m.ts || 0) < blk.ts)) { ch.keywords.add(m.kw); if (m.prot) (ch.prot = ch.prot || []).push(m.prot); } }
+    if (obj.mods) for (const m of obj.mods) { ch.power += m.p || 0; ch.toughness += m.t || 0; if (m.kw && !(blk && (m.ts || 0) < blk.ts)) { ch.keywords.add(m.kw); if (m.prot) (ch.prot = ch.prot || []).push(m.prot); if (m.n != null) { const kp = ch.kwParam || (ch.kwParam = {}); (kp[m.kw] = kp[m.kw] || []).push(m.n); } } }
     if (obj.mods) for (const m of obj.mods) if (m.loseKw) for (const k of m.loseKw) ch.keywords.delete(k);      // Shadowspear: lost after every gain
     for (const ce of this.continuous()) if (ce.e.op === 'lose_gain' && ch.keywords.has(ce.e.lose) && F.matches(this, ce.filter, obj, ce.src, null, { basePT: true })) { ch.keywords.delete(ce.e.lose); ch.keywords.add(ce.e.gain); }
     // Archetype of Aggression (an opponent's): "Creatures your opponents control lose trample and can't have or gain trample."
@@ -473,7 +480,7 @@ class Game {
     for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
       if (e.op !== 'grant_keyword') continue;
       const rd = RD_GK.read(e, rec.a, d);
-      if (rd.unread && rd.form !== 'cast_flash') this.skip(name, 'grant_keyword: ' + rd.unread);
+      if (rd.unread) this.skip(name, 'grant_keyword: ' + rd.unread);
     }
     for (const r of [].concat(d.optUnread || [], (d.backDef && d.backDef.optUnread) || [], d.formBase && d.formBase.optUnread || [])) this.skip(name, r);
     // Replicate on a permanent spell: a copy of an Aura spell would need its own target to enchant (not modelled).
@@ -841,6 +848,8 @@ class Game {
     if (obj.def._chooseColour === undefined) obj.def._chooseColour = /\bas [^.\n]*? enters(?: the battlefield)?, choose a colou?r\b/i.test(obj.def.text || '');
     // "As this enters, choose a creature type" (Cavern of Souls, Herald's Horn, Urza's Incubator): chosen for this permanent.
     if (obj.def._chooseType === undefined) obj.def._chooseType = /\bas [^.\n]*? enters(?: the battlefield)?, choose a creature type\b/i.test(obj.def.text || '');
+    // "As this enters, choose a card type" (Serra's Emissary; read/grant_keyword.js def.chooseCardType)
+    if (obj.def.chooseCardType) { obj.chosenCardType = this.pilot.chooseCardType ? this.pilot.chooseCardType(this, obj, CARD_TYPES, null) : 'creature'; this.note(`    ${obj.def.name}: chooses ${obj.chosenCardType}`); }
     if (obj.def._chooseType) { obj.chosenType = this.pilot.chooseCreatureType ? this.pilot.chooseCreatureType(this, obj) : this.chosenType; if (obj.chosenType) this.note(`    ${obj.def.name}: chooses ${obj.chosenType}`); }
     if (obj.def._chooseColour) { obj.chosenColor = this.pilot.chooseColor ? this.pilot.chooseColor(this, obj) : (this.identity[0] || null); if (obj.chosenColor) this.note(`    ${obj.def.name}: chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[obj.chosenColor] || obj.chosenColor}`); }
     if (obj.def.entersPrepared) obj.prepared = true;
@@ -969,7 +978,7 @@ class Game {
     if (d.subtypes.includes('Saga')) {
       // Read ahead (702.155a, 714.3a): its controller chooses a chapter; it enters with that many lore counters and only
       // that chapter (none below it) triggers.
-      if (d.keywords.has('read ahead')) {
+      if (d.keywords.has('read ahead') || this.hasKw(obj, 'read ahead')) {   // printed, or granted (Barbara Wright: "Sagas you control have read ahead")
         const last = sagaLast(d);
         const k = last > 1 && this.pilot.chooseReadAhead ? Math.max(1, Math.min(last, this.pilot.chooseReadAhead(this, obj, last) || 1)) : 1;
         if (k > 1) { (obj.counters = obj.counters || {}).lore = k - 1; this.note(`    read ahead: ${d.name} starts at chapter ${k}`); }
@@ -1220,6 +1229,22 @@ class Game {
    * "target player" choices in effects.js ask this).
    */
   playerShroud() { return this.playerStatic('player_shroud'); }
+  /**
+   * Has this player protection from `src` (702.16: "You … have protection from the chosen card type", Serra's Emissary)?
+   * A static of theirs with form 'player_prot' (read/grant_keyword.js): no damage from it, and it can't target them.
+   */
+  playerProtFrom(src) {
+    if (!src || !src.def) return false;
+    const TB = require('./table');
+    for (const o of this.bf) for (const rec of o.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword') continue;
+      const rd = RD_GK.read(e, rec.a, o.def);
+      if (rd.form !== 'player_prot' || o.neutered || o.blank || !this.active(o, rec)) continue;
+      const q = rd.protChosenType ? (o.chosenCardType ? TYPE_PLURAL[o.chosenCardType] : null) : String(rd.prot || '').replace(/^from /, '');
+      if (q && TB.protHits(this, q.toLowerCase(), src, TB.colourNow ? TB.colourNow(src) : (src.def.colors || []))) return true;
+    }
+    return false;
+  }
   /** A static grant_keyword of this player's permanents with that player form (read/grant_keyword.js) that applies now. */
   playerStatic(form) {
     for (const src of this.bf) for (const rec of src.def.statics || []) {
@@ -1274,7 +1299,7 @@ class Game {
     const kw = info && info.damage ? this.srcKw(info.src) : EMPTY_KW;
     if (info && info.damage && kw.has('infect')) info = Object.assign({}, info, { infect: true });
     if (info && info.damage && opp.game) {
-      if (opp.game.you.protected) return 0;
+      if (opp.game.you.protected || opp.game.playerProtFrom(info.src)) return 0;
       { const pa = opp.game.preventAll; if (pa && this.table && pa.key === this.table.turnId() && (!pa.combat || info.combat)) return 0; }   // v7 prevent_damage to that player this turn
       // The damaged player's prevention: Solitary Confinement (all), The Wanderer (noncombat), Gisela (half, rounded up).
       n = preventedTo(opp.game, n, info);
@@ -1572,7 +1597,10 @@ class Game {
       for (const d of this.untilEotWhen) if (d.test(evt)) this.queue.push({ src: d.src, rec: d.rec, evt });
     }
     const c = this._refresh();
-    const sources = c.trig;
+    let sources = c.trig;
+    // permanents with a granted keyword trigger and no trigger of their own (Pontiff of Blight's extort, Tyranid Prime's evolve)
+    const kwT = this.kwTrigAny() ? new Map() : null;
+    if (kwT) { for (const o of this.bf) { const r = this.kwTrigRecs(o); if (r) kwT.set(o, r); } const more = [...kwT.keys()].filter(o => !o.def.triggers.length); if (more.length) sources = sources.concat(more); }
     const gyEvt = event === 'creature_card_gy' || event === 'creature_leaves_gy';
     if (gyEvt && !sources.length) return;
     // The thing itself, once it has left (its own "when this dies") — never another player's: that one is theirs to trigger.
@@ -1587,7 +1615,8 @@ class Game {
       if (!src) continue;
       if (src === extra && back.includes(src)) continue;
       const onBf = src.zone === 'battlefield' || (i >= sources.length && i < all.length);
-      for (const rec of src.def.triggers) {
+      const kr = kwT && src.zone === 'battlefield' ? kwT.get(src) : null;
+      for (const rec of kr ? src.def.triggers.concat(kr) : src.def.triggers) {
         const tr = rec.a.trigger;
         if (!this.active(src, rec)) continue;
         if (tr.event === 'block' || tr.event === 'becomes_blocked') continue;     // Game#dispatchBlocks (block-events.js)
@@ -1999,7 +2028,7 @@ class Game {
   damageYou(n, src) {
     // protection from everything (702.16e): no damage from any source; a life total that can't change still takes damage
     // (infect, lifelink, "was dealt damage" see it) but loses no life (loseLife).
-    if (!(n > 0) || this.you.protected) return 0;
+    if (!(n > 0) || this.you.protected || this.playerProtFrom(src)) return 0;
     // this player's own prevention (Solitary Confinement: "Prevent all damage that would be dealt to you"), whoever the source is
     n = preventedTo(this, n, { src, damage: true, combat: false });
     if (!(n > 0)) { this.note(`    the damage to ${this.name} is prevented`); return 0; }
@@ -2141,11 +2170,69 @@ class Game {
     }
   }
   /** The N of each instance of a numbered keyword (bushido 2): the printed one read, a granted one null (recorded as a gap). */
+  /**
+   * The keyword triggers `o` has from GRANTED annihilator / extort / evolve instances (one record set per instance beyond a
+   * printed one): cards.js keywordTriggerRecs. Null when none. Only looked at while some grant of those keywords exists.
+   */
+  kwTrigRecs(o) {
+    if (o.zone !== 'battlefield' || o.neutered) return null;
+    let out = null;
+    for (const k of KW_TRIG) {
+      if (!this.hasKw(o, k)) continue;
+      const own = o.def.keywords.has(k) ? 1 : 0;
+      const vals = k === 'annihilator' ? this.kwParams(o, k).slice(own) : new Array(Math.max(0, this.kwInstances(o, k) - own)).fill(null);
+      for (const v of vals) (out = out || []).push(...keywordTriggerRecs(k, v));
+    }
+    return out;
+  }
+  /**
+   * Does a static of this player's give the spell `obj` (about to be cast from where it is) keyword `kw`? "Creature spells
+   * you cast have convoke" (Dazzling Theater), "Noncreature spells you cast from exile have convoke" (Party Thrasher),
+   * "Nonartifact spells you cast have improvise" (Inspiring Statuary): read/grant_keyword.js form 'spell_kw'.
+   */
+  spellKw(obj, kw) {
+    const d = obj.def, ty = t => t.split(' and ').some(x => d.types.has(x));
+    for (const src of this.bf) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword') continue;
+      const rd = RD_GK.read(e, rec.a, src.def);
+      if (rd.form !== 'spell_kw' || rd.kw !== kw || src.neutered || src.blank || !this.active(src, rec)) continue;
+      const sp = rd.spell;
+      if ((sp.type && !ty(sp.type)) || (sp.non && ty(sp.non)) || (sp.from && obj.zone !== sp.from)) continue;
+      return true;
+    }
+    return false;
+  }
+  /**
+   * May this player cast `def` as though it had flash, by a permission an ability gave: "You may cast spells this turn as
+   * though they had flash" (Alchemist's Refuge), "Until your next turn, you may cast sorcery spells …" (Teferi): g.flashTurn
+   * (read/grant_keyword.js 'flash_turn'). A static's permission is read by live/legal.js instantSpell.
+   */
+  flashOk(def) {
+    const t = f => !f.type || (f.type === 'creature' ? def.isCreature : f.type === 'noncreature' ? !def.isCreature : def.types.has(f.type));
+    const now = this.table ? this.table.turnId() : this.turnKey;
+    return (this.flashTurn || []).some(f => (f.seq != null ? f.seq === (this.turnSeq || 0) : f.key === now) && t(f));
+  }
+  /** A Vehicle's crew number: its own, or a granted one (Kotori: "Vehicles you control have crew 2"), the lowest (any one may be used). */
+  crewOf(o) {
+    const own = o.def.crew || null, h = o.home || this;
+    const gr = o.zone === 'battlefield' && h.hasKw(o, 'crew') ? ((h.chars(o).kwParam || {}).crew || []) : [];
+    const all = (own ? [own] : []).concat(gr.filter(n => n > 0));
+    return all.length ? Math.min(...all) : null;
+  }
+  /** Is any annihilator / extort / evolve granted now (a static of this player's, or a grant until end of turn)? */
+  kwTrigAny() {
+    const c = this._refresh();
+    if (c.kwTrig == null) c.kwTrig = this.continuous().some(ce => ce.e.op === 'grant_keyword' && KW_TRIG.has(String(ce.e.keyword || '').toLowerCase()))
+      || this.bf.some(o => (o.mods || []).some(m => KW_TRIG.has(m.kw)));
+    return c.kwTrig;
+  }
   kwParams(o, k) {
     const n = this.kwInstances(o, k);
     if (!n || !this.hasKw(o, k)) return [];
     const out = [];
     if (o.def.keywords.has(k) && !o.neutered) { const v = parseInt(o.def.keywords.get(k), 10) || parseInt((new RegExp('\\b' + k + ' (\\d+)', 'i').exec(o.def.text || '') || [])[1], 10); out.push(Number.isFinite(v) ? v : null); }
+    // granted instances carry their number (read/grant_keyword.js rd.n: Eldrazi Conscription's "annihilator 2")
+    for (const v of ((this.chars(o).kwParam || {})[k] || [])) if (out.length < n) out.push(typeof v === 'number' ? v : null);
     while (out.length < n) out.push(null);
     for (const v of out) if (v == null) this.skip(o.def.name, k + ': the number of a granted or unread instance is not read');
     return out.filter(v => v != null);
@@ -3130,12 +3217,12 @@ class Game {
     if (mode === 'jumpstart' && !this.you.hand.some(o => o !== obj)) return null;                   // jump-start: discard a card as well
     if (d.keywords.has('delve')) { delve = Math.min(cost.generic, this.you.graveyard.length); cost.generic -= delve; }
     // Improvise: tap artifacts that are not making mana to pay for generic mana.
-    if (cost.generic > 0 && (d.keywords.has('improvise') || (!d.types.has('artifact') && this.bf.some(o => statuary(o.def))))) {
+    if (cost.generic > 0 && (d.keywords.has('improvise') || this.spellKw(obj, 'improvise'))) {
       const mana = new Set(this.sources().map(s => s.obj));
       const idle = this.bf.filter(o => o.def.types.has('artifact') && !o.tapped && !mana.has(o) && !(this.isCreature(o) && !o.sick && this.phase === 'main1'));
       convoke = convoke.concat(idle.slice(0, cost.generic)); cost.generic -= Math.min(cost.generic, idle.length);
     }
-    if (d.keywords.has('convoke') && cost.generic > 0) {
+    if ((d.keywords.has('convoke') || this.spellKw(obj, 'convoke')) && cost.generic > 0) {
       const idle = this.bf.filter(o => this.isCreature(o) && !o.tapped && (this.phase === 'main2' || (o.sick && !this.hasKw(o, 'haste'))) && !this.sources().some(s => s.obj === o));
       convoke = idle.slice(0, cost.generic); cost.generic -= convoke.length;
     }
@@ -4609,7 +4696,7 @@ class Game {
   }
   /** Crew a Vehicle: tap creatures with enough total power; it is a creature until end of turn. */
   crew(vehicle, crewers) {
-    const need = vehicle.def.crew;
+    const need = this.crewOf(vehicle);
     if (this.table && this.table.splitSecond()) return false;                                // crew is an activated ability (702.61a)
     if (!need || vehicle.zone !== 'battlefield' || vehicle.crewedKey === this.turnKey) return false;
     if (crewers.some(o => o.tapped || !this.isCreature(o)) || crewers.reduce((s, o) => s + Math.max(0, this.chars(o).power), 0) < need) return false;
@@ -5283,7 +5370,6 @@ const cascadeCount = d => {
   const line = String(d.text || '').split('\n').find(l => /^cascade\b/i.test(l.trim()));
   return (d._cascade = line ? (line.match(/\bcascade\b/gi) || []).length : d.keywords.has('cascade') ? 1 : 0);
 };
-const statuary = d => (d._statuary == null ? (d._statuary = /nonartifact spells you cast have improvise/i.test(d.text || '')) : d._statuary);
 const isColourless = d => !d.isLand && !(d.cost && d.cost.pips && d.cost.pips.some(p => /[WUBRG]/.test(String(p))));
 function konrad(rec, event) {
   if (rec._konrad == null) { const t = rec.a.text || ''; rec._konrad = (/creature card is put into a graveyard from anywhere other than the battlefield/i.test(t) ? 1 : 0) + (/creature card leaves your graveyard/i.test(t) ? 2 : 0); }

@@ -380,7 +380,7 @@ function makeDriver(c, port, hs) {
         const recs = o.def.activated.concat(o.def.loyaltyAbilities);
         if (o.def.loyaltyAbilities.length && !L.sorceryTiming(g)) return `${name}'s loyalty abilities: only in your own main phase with an empty stack`;
         if (o.def.loyaltyAbilities.length && o.used && o.used.pw === g.turnKey) return `${name} has already used a loyalty ability this turn`;
-        if (o.def.isVehicle) return o.crewedKey === g.turnKey ? `${name} is already crewed this turn` : `You don't have untapped creatures with power ${o.def.crew} to crew ${name}`;
+        if (o.def.isVehicle) return o.crewedKey === g.turnKey ? `${name} is already crewed this turn` : `You don't have untapped creatures with power ${g.crewOf(o)} to crew ${name}`;
         const rec = ev.ability != null ? recs.find(x => String(x.idx) === String(ev.ability)) || recs[0] : recs[0];
         return rec ? L.whyNotAbility(g, o, rec) : `${name} has no activated ability`;
       }
@@ -765,7 +765,7 @@ function makeDriver(c, port, hs) {
         }
         case 'loyalty': run = () => { D.pre = { targets: ev.targets || null, modes: ev.modes || null }; try { g.activateLoyalty(obj, a.rec); } finally { D.pre = null; } }; break;
         case 'crew': {
-          const need = obj.def.crew;
+          const need = g.crewOf(obj);
           const cands = g.bf.filter(o => o !== obj && g.isCreature(o) && !o.tapped && g.chars(o).power > 0);
           const power = xs => xs.reduce((n, o) => n + Math.max(0, g.chars(o).power), 0);
           let crew = ev.crew ? [].concat(ev.crew).map(r => D.findOwn(g, typeof r === 'string' ? { key: r } : r, ['battlefield'])).filter(o => o && cands.includes(o)) : null;

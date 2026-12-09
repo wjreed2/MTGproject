@@ -46,7 +46,7 @@ function instantSpell(g, def) {
     const w = m[1].trim().toLowerCase();
     if (!w || (w.includes('creature') && def.isCreature) || (w.includes('noncreature') && !def.isCreature) || def.types.has(w.replace(/ $/, ''))) return true;
   }
-  return false;
+  return !!(g.flashOk && g.flashOk(def));                     // a permission for this turn / until their next turn (Game#flashOk)
 }
 
 /** Run engine reads that might log "not modelled" without logging (the human seat collects them instead). */
@@ -564,9 +564,9 @@ function legalActions(g, opts) {
       out.push({ id: 'act:' + keyOf(obj) + '#L' + rec.loyalty + ':' + obj.def.loyaltyAbilities.indexOf(rec), type: 'activate', card: card(obj), ability: 'L' + obj.def.loyaltyAbilities.indexOf(rec), label: `${obj.def.name} (${rec.loyalty > 0 ? '+' : ''}${rec.loyalty}): ${String(rec.a.text || '').replace(/^[−+-]?\d+:\s*/, '').slice(0, 70)}`, cost: (rec.loyalty > 0 ? '+' : '') + rec.loyalty + ' loyalty', speed: 'sorcery', _: { kind: 'loyalty', obj, rec } });
     }
     // Crew: tap creatures with enough power (instant speed).
-    if (obj.def.isVehicle && obj.def.crew && obj.crewedKey !== g.turnKey) {
+    if (obj.def.isVehicle && g.crewOf(obj) && obj.crewedKey !== g.turnKey) {
       const pow = g.bf.filter(x => x !== obj && g.isCreature(x) && !x.tapped).reduce((n, x) => n + Math.max(0, g.chars(x).power), 0);
-      if (pow >= obj.def.crew) out.push({ id: 'act:' + keyOf(obj) + '#crew', type: 'activate', card: card(obj), ability: 'crew', label: `Crew ${obj.def.name} (crew ${obj.def.crew})`, cost: `tap creatures with power ${obj.def.crew}`, speed: 'instant', crew: obj.def.crew, _: { kind: 'crew', obj } });
+      if (pow >= g.crewOf(obj)) out.push({ id: 'act:' + keyOf(obj) + '#crew', type: 'activate', card: card(obj), ability: 'crew', label: `Crew ${obj.def.name} (crew ${g.crewOf(obj)})`, cost: `tap creatures with power ${g.crewOf(obj)}`, speed: 'instant', crew: g.crewOf(obj), _: { kind: 'crew', obj } });
     }
     // A prepared creature's spell.
     if (obj.prepared && obj.def.prepDef) {

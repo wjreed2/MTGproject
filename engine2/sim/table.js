@@ -80,18 +80,27 @@ function protectedFrom(g, obj, from, opts) {
   const fc = colourNow(from);
   for (const t of texts) {
     const re = /protection from ([^.\n]+)/ig; let m;
-    while ((m = re.exec(t))) {
-      const w = m[1].toLowerCase();
-      if (/everything/.test(w) || (/\bcreatures\b/.test(w) && from.def.isCreature)) return true;
-      if (/^colorless\b/.test(w) && !fc.length) return true;
-      { const ty = /\b(artifacts|enchantments|instants|sorceries|planeswalkers|lands)\b/.exec(w); if (ty && from.def.types && from.def.types.has(({ artifacts: 'artifact', enchantments: 'enchantment', instants: 'instant', sorceries: 'sorcery', planeswalkers: 'planeswalker', lands: 'land' })[ty[1]])) return true; }
-      if (/each color that'?s not in your commander'?s color identity/.test(w)) { if (fc.some(c => !(g.identity || []).includes(c))) return true; continue; }
-      if (/all colors|each color/.test(w)) { if (fc.length) return true; continue; }
-      if (/multicolored/.test(w) && fc.length > 1) return true;
-      if (/monocolored/.test(w) && fc.length === 1) return true;
-      for (const k in COLOUR) if (new RegExp('\\b' + k + '\\b').test(w) && fc.includes(COLOUR[k])) return true;
-    }
+    while ((m = re.exec(t))) if (protHits(g, m[1].toLowerCase(), from, fc)) return true;
   }
+  return false;
+}
+// a creature type in a protection line, plural ("from Wizards", "from Elves", "from Dwarves")
+const singular = w => (/ves$/.test(w) ? w.replace(/ves$/, w === 'elves' ? 'f' : 'f') : w.replace(/s$/, ''));
+/** Does the quality `w` ("black and from green", "mana value 3 or less", "planeswalkers and from wizards") cover `from`? */
+function protHits(g, w, from, fc) {
+  if (/everything/.test(w) || (/\bcreatures\b/.test(w) && from.def.isCreature)) return true;
+  if (/^colorless\b/.test(w) && !fc.length) return true;
+  { const mv = /\bmana value (\d+) or (less|greater)\b/.exec(w); if (mv) { const v = from.def.mv || 0; if (mv[2] === 'less' ? v <= +mv[1] : v >= +mv[1]) return true; } }
+  { const ty = /\b(artifacts|enchantments|instants|sorceries|planeswalkers|lands|battles)\b/g; let x;
+    while ((x = ty.exec(w))) if (from.def.types && from.def.types.has(({ artifacts: 'artifact', enchantments: 'enchantment', instants: 'instant', sorceries: 'sorcery', planeswalkers: 'planeswalker', lands: 'land', battles: 'battle' })[x[1]])) return true; }
+  if (/each color that'?s not in your commander'?s color identity/.test(w)) return fc.some(c => !(g.identity || []).includes(c));
+  if (/all colors|each color/.test(w)) return fc.length > 0;
+  if (/multicolored/.test(w) && fc.length > 1) return true;
+  if (/monocolored/.test(w) && fc.length === 1) return true;
+  for (const k in COLOUR) if (new RegExp('\\b' + k + '\\b').test(w) && fc.includes(COLOUR[k])) return true;
+  // a creature type ("from Wizards"): the source's subtypes
+  const subs = (from.def.subLc || []);
+  if (subs.length) for (const word of w.split(/[^a-z-]+/)) if (/s$/.test(word) && subs.includes(singular(word))) return true;
   return false;
 }
 /**
@@ -759,4 +768,4 @@ class Table {
 /** "This creature / <its name> can block only creatures with flying." on the card's own text. */
 const blockOnlyFliers = d => { const n = String(d.name || '').split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return new RegExp('(?:^|\\n)(?:this creature|' + n + ') can block only creatures with flying\\.?(?:\\n|$)', 'i').test(d.faceText || d.text || ''); };
 
-module.exports = { Table, preventsCombat, lockKinds, protectedFrom, protTexts, colourShield };
+module.exports = { protHits, colourNow, Table, preventsCombat, lockKinds, protectedFrom, protTexts, colourShield };

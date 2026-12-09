@@ -12,6 +12,8 @@ const { tokenDef, copyFace } = require('./cards');
 const R = require('./rules');
 const COV = require('./coverage');
 const RD_GK = require('./read/grant_keyword');
+const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
+const TYPE_PLURAL = { creature: 'creatures', artifact: 'artifacts', enchantment: 'enchantments', instant: 'instants', sorcery: 'sorceries', planeswalker: 'planeswalkers', land: 'lands', battle: 'battles', kindred: 'kindred' };
 
 const MAX_TOKENS_PER_EFFECT = 1000, MAX_REPEAT = 200, MAX_SPELL_COPIES = 40;
 const COLOUR_OF = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, COLOUR_WORD = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
@@ -417,7 +419,7 @@ function fizzles(g, ctx) {
       if (xs.some(x => eligible.includes(x) && ctx.pickMoves.get(x) === (x.moves || 0))) return false;
     } else if (xs.some(x => legalTarget(g, x, ctx))) return false;
   }
-  for (const p of players) if (playerLegal(g, p)) return false;
+  for (const p of players) if (playerLegal(g, p, ctx.src)) return false;
   return true;
 }
 
@@ -438,7 +440,7 @@ const playerWho = e => { const w = e && e.target && e.target.who; return w === '
 // it in the same ability already chose one (then it is "that player": announce's tpFollow).
 const playerTargeted = (e, ctx) => !!playerWho(e) && !chosenOppEffect(e, ctx) && (TP_TEXT.test(e.text || '') || (!e.text && (!ctx || ctx.tpLast === undefined)));
 // An opponent with hexproof (702.11b) is not a legal target of this player's spells and abilities, on choice or on resolution.
-const playerLegal = (g, p) => !!p && (p.self ? !g.eliminated && !g.you.protected && !g.playerShroud() : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof());   // protection from everything (702.16b), shroud (702.18): no target
+const playerLegal = (g, p, src) => !!p && (p.self ? !g.eliminated && !g.you.protected && !g.playerShroud() && !(src && g.playerProtFrom(src)) : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof() && !(src && p.opp.game.playerProtFrom(src)));   // protection from everything (702.16b), shroud (702.18): no target
 /** The player an effect targets: chosen on announce (`ai` gives the AI's pick), read back on resolution. */
 /**
  * "…for each card in target opponent's / target player's hand": the amount's player is a target of its own (chosen as the
@@ -466,7 +468,7 @@ function chosenPlayer(g, e, ctx, ai) {
     else if (who === 'target_player' && aiSelf(e, ctx)) pick = { self: true };
     else { const o = g.targetOpp(); pick = o ? { opp: o } : null; }
   } finally { g.thatOpp = was; g.tpTargeting = wasT; }
-  if (pick && !playerLegal(g, pick)) pick = null;      // hexproof (an opponent), shroud (an opponent, or yourself): not a legal choice
+  if (pick && !playerLegal(g, pick, ctx && ctx.src)) pick = null;      // hexproof (an opponent), shroud (an opponent, or yourself): not a legal choice
   (ctx.tpPick = ctx.tpPick || new Map()).set(e, pick);
   ctx.tpLast = pick; ctx.announced.add(e);
   return pick;
@@ -2131,6 +2133,14 @@ const OPS = {
       if (cs.length) g.note(`    ${cs.length} card${cs.length > 1 ? 's' : ''} in the graveyard gain escape until end of turn`);
       return cs.length > 0;
     }
+    // "You may cast spells this turn as though they had flash" (Alchemist's Refuge): a permission for this turn (Game#flashOk)
+    if (rd.form === 'flash_turn') {
+      if (ctx.announcing) return false;
+      const key = g.table ? g.table.turnId() : g.turnKey;
+      g.flashTurn = (g.flashTurn || []).filter(f => (f.seq != null ? f.seq === (g.turnSeq || 0) : f.key === key)).concat(rd.until === 'next_turn' ? { seq: g.turnSeq || 0, type: rd.spellType } : { key, type: rd.spellType });
+      g.note(`    ${g.name} may cast ${rd.spellType ? rd.spellType + ' ' : ''}spells this turn as though they had flash`);
+      return true;
+    }
     if (rd.form === 'player_shroud' || rd.form === 'player_hexproof_static' || rd.form === 'card_grant' || rd.form === 'read_elsewhere') return false;   // a static of the player's (Game#playerStatic)
     if (rd.form === 'prepared') { if (!ctx.src || ctx.src.zone !== 'battlefield' || !ctx.src.def.prepDef) return false; ctx.src.prepared = true; g.dirty(); return true; }
     // Who: what this ability just made ("That token gains haste"), the creature the pump before it targeted, or the
@@ -2141,14 +2151,31 @@ const OPS = {
       : ownTargets(g, e, ctx, Object.assign(permWide(e) ? { creatures: false } : {}, { anyController: true }));
     if (ctx.announcing) return targets.length > 0;
     let mod;
+    if (rd.form === 'choice') {
+      // one of the keywords, chosen as it resolves (pilot.chooseKeyword; the person: human.js)
+      if (!targets.length) return false;
+      const opts = rd.choice.map(x => x.kw + (x.prot ? ' ' + x.prot : ''));
+      const pick = g.pilot.chooseKeyword ? g.pilot.chooseKeyword(g, ctx.src, opts, targets) : opts[0];
+      const c = rd.choice[Math.max(0, opts.indexOf(pick))];
+      mod = Object.assign({ kw: c.kw, until }, c.prot ? { prot: c.prot } : {});
+      if (until === 'next_turn') mod.by = g;
+      for (const o of targets) (o.home || g).addMod(o, Object.assign({}, mod));
+      g.note(`    ${targets.map(o => o.def.name).join(', ')} gain${targets.length === 1 ? 's' : ''} ${opts[rd.choice.indexOf(c)]}${until === 'eot' ? ' until end of turn' : ''} (chosen)`);
+      return true;
+    }
     if (rd.form === 'protection') {
       // 702.16: the quality, read where damage, blocking, targeting and attachment are decided (table.protectedFrom).
       let prot = rd.prot;
       if (rd.protChoose === 'colour' && rd.protAlso && targets.length) {
         // a choice among a fixed quality and a colour (pilot.chooseProtection; the person is asked: human.js)
-        const q = g.pilot.chooseProtection ? g.pilot.chooseProtection(g, ctx.src, [rd.protAlso, 'W', 'U', 'B', 'R', 'G'], targets) : 'W';
+        const q = g.pilot.chooseProtectionQuality ? g.pilot.chooseProtectionQuality(g, ctx.src, [rd.protAlso, 'W', 'U', 'B', 'R', 'G'], targets) : 'W';
         prot = COLOUR_WORD[q] ? 'from ' + COLOUR_WORD[q] : q;
         if (COLOUR_WORD[q]) ctx.chosenColor = q;
+      } else if (rd.protChoose === 'type') {
+        // "protection from the card type of your choice" (Pippin): pilot.chooseCardType; the person is asked (human.js)
+        const t = targets.length ? (g.pilot.chooseCardType ? g.pilot.chooseCardType(g, ctx.src, CARD_TYPES, targets) : 'creature') : null;
+        if (!t) return false;
+        prot = 'from ' + TYPE_PLURAL[t];
       } else if (rd.protChoose === 'colour') {
         const c = ctx.chosenColor || (targets.length ? (g.pilot.chooseColor ? g.pilot.chooseColor(g, ctx.src, Object.assign({}, ctx, { forProtection: targets })) : 'W') : null);
         if (!c) return false;

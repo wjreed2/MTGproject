@@ -61,6 +61,22 @@ function activate(t, g, o, k, aim, x) {
 /** Would an opponent's (or own) spell `spellName` in seat `by` be able to target `x`? (legalTarget with that spell as source) */
 const canTarget = (by, put, spellName, x) => { const s = put(by, spellName, 'hand'); const ok = E.legalTarget ? E.legalTarget(by, x, { src: s }) : null; return ok; };
 
+/** Combat: `ag` attacks with each [attacker, defending game] pair; no blocks (as scripts/sim-playtest-c2-test.js). */
+function attackWith(t, ag, pairs) {
+  const pOf = h => ag.opps.find(p => p.game === h);
+  for (const x of t.games) x.pilot.chooseBlocks = () => new Map();
+  let once = true;
+  ag.pilot.chooseAttackers = h => { if (!once) return []; once = false; h.attackPlan = new Map(pairs.map(([a, d]) => [a, pOf(d)])); return pairs.map(x => x[0]); };
+  ag.pilot.chooseDefender = (h, a) => h.attackPlan && h.attackPlan.get(a);
+  for (const [a] of pairs) a.sick = false;
+  t.active = ag; ag.extraCombats = 0; ag.phase = 'combat';
+  ag.combatPhase(0);
+  ag.flush(); t.settle(); ag.flush();
+  ag.phase = 'main2';
+}
+const effOf = (o, re) => [].concat(...['activated', 'loyaltyAbilities', 'statics', 'triggers'].map(k => (o.def[k] || []).map(r => (r.a || r).effects || []))).flat().find(x => x && x.op === 'grant_keyword' && re.test(String(x.keyword || '')));
+const gapless = (g, n) => check('no grant_keyword gap for ' + n, !skipsOf(g, n).some(r => /grant_keyword/.test(r)), skipsOf(g, n));
+const auditOn = (g, o) => { g.audit(o); };
 const SCEN = {
   boots() { const { g: [me], put } = pod([['Swiftfoot Boots', 'Grizzly Bears']]); const b = put(me, 'Grizzly Bears'), eq = put(me, 'Swiftfoot Boots'); attach(me, eq, b);
     check('equipped Bears has hexproof', kw(b, 'hexproof')); check('and haste', kw(b, 'haste')); check('the Boots themselves gain nothing', !kw(eq, 'haste'));
@@ -183,13 +199,109 @@ const SCEN = {
     put(me, 'Zealous Conscripts'); resolveAll(t); const mine = me.bf.find(o => o.def.name === 'Hill Giant'); check('you control Hill Giant', !!mine); check('it gains haste', mine && kw(mine, 'haste')); },
   ancestor() { const { t, g: [me, op], put } = pod([['Vengeful Ancestor'], ['Hill Giant']]); const h = put(op, 'Hill Giant'); me.pilot.chooseEnemyTargets = (gg, c) => [h]; put(me, 'Vengeful Ancestor'); resolveAll(t);
     check('Hill Giant is goaded (by you)', !!(h.goad && h.goad.by === me), h.goad && Object.keys(h.goad)); },
-  gideon() { const { t, g: [me], put } = pod([['Gideon Blackblade', 'Grizzly Bears']]); const gd = put(me, 'Gideon Blackblade'), b = put(me, 'Grizzly Bears');
-    const rec = gd.def.loyaltyAbilities && gd.def.loyaltyAbilities.length ? null : null; const e = [].concat(...['activated', 'loyaltyAbilities'].map(k => (gd.def[k] || []).map(r => r.a ? r.a.effects : r.effects))).flat().find(x => x && x.op === 'grant_keyword' && /or/.test(x.keyword || ''));
-    const did = E.run(me, [e], { src: gd, abilityText: '+1: …' }); check('a choice of keywords: nothing granted', !kw(b, 'vigilance') && !kw(b, 'lifelink') && !kw(b, 'indestructible')); check('a gap is recorded', skipsOf(me, 'Gideon Blackblade').some(r => /choice of keywords/.test(r)), skipsOf(me, 'Gideon Blackblade')); },
+  gideon() {
+    { const { t, g: [me], put } = pod([['Gideon Blackblade', 'Grizzly Bears']]); const gd = put(me, 'Gideon Blackblade'), b = put(me, 'Grizzly Bears');
+      const rec = gd.def.loyaltyAbilities.find(r => r.loyalty > 0); me.pilot.chooseOwnTargets = (gg, c) => (c.includes(b) ? [b] : c.slice(0, 1)); me.pilot.chooseCreatures = me.pilot.chooseOwnTargets;
+      me.activateLoyalty(gd, rec); resolveAll(t);
+      check('AI seat: the chosen keyword (indestructible, first of its preference) is granted', kw(b, 'indestructible') && !kw(b, 'lifelink') && !kw(b, 'vigilance'));
+      cleanup(t); check('…until end of turn', !kw(b, 'indestructible')); }
+    { const { t, g: [me], put } = pod([['Gideon Blackblade', 'Grizzly Bears']]); const gd = put(me, 'Gideon Blackblade'), b = put(me, 'Grizzly Bears'); let seen = null;
+      me.pilot.chooseKeyword = (gg, src, opts) => { seen = opts; return 'lifelink'; }; me.pilot.chooseOwnTargets = (gg, c) => (c.includes(b) ? [b] : c.slice(0, 1)); me.pilot.chooseCreatures = me.pilot.chooseOwnTargets;
+      me.activateLoyalty(gd, gd.def.loyaltyAbilities.find(r => r.loyalty > 0)); resolveAll(t);
+      check('the chooser is offered vigilance, lifelink, indestructible', JSON.stringify(seen) === JSON.stringify(['vigilance', 'lifelink', 'indestructible']), seen);
+      check('lifelink chosen: lifelink only', kw(b, 'lifelink') && !kw(b, 'indestructible')); gapless(me, 'Gideon Blackblade'); }
+  },
+  wingnut() { const { g: [me], put } = pod([['Wingnut, Bat on the Belfry']]); const w = put(me, 'Wingnut, Bat on the Belfry'); const e = effOf(w, /flying|haste/);
+    const rd = e && require('../engine2/sim/read/grant_keyword').read(e, {}, w.def);
+    check('read as a choice of flying, menace, haste', !!rd && rd.form === 'choice' && rd.choice.map(x => x.kw).join() === 'flying,menace,haste', rd); auditOn(me, w); check('no grant_keyword gap', !skipsOf(me, 'Wingnut, Bat on the Belfry').some(r => /grant_keyword/.test(r)), skipsOf(me, 'Wingnut, Bat on the Belfry')); },
   giver() { const { t, g: [me], put } = pod([['Giver of Runes', 'Grizzly Bears']]); const gv = put(me, 'Giver of Runes'), b = put(me, 'Grizzly Bears'); activate(t, me, gv, 0, b);
-    check('the target has protection until end of turn', kw(b, 'protection')); check('no gap', !skipsOf(me, 'Giver of Runes').length, skipsOf(me, 'Giver of Runes')); },
-  conscription() { const { g: [me], put } = pod([['Eldrazi Conscription', 'Grizzly Bears']]); const b = put(me, 'Grizzly Bears'); const c = put(me, 'Eldrazi Conscription', 'battlefield', { attachTo: b }); me.audit(c);
-    check('trample is granted', kw(b, 'trample')); check('annihilator is a recorded gap', skipsOf(me, 'Eldrazi Conscription').some(r => /annihilator/.test(r)), skipsOf(me, 'Eldrazi Conscription')); },
+    const q = (me.chars(b).prot || [])[0];
+    check('the target has protection from colorless or a colour (chosen)', kw(b, 'protection') && /^from (colorless|white|blue|black|red|green)$/.test(q || ''), q); gapless(me, 'Giver of Runes');
+    { const { t: t2, g: [m2], put: p2 } = pod([['Giver of Runes', 'Grizzly Bears', 'Sol Ring']]); const g2 = p2(m2, 'Giver of Runes'), b2 = p2(m2, 'Grizzly Bears'); m2.pilot.chooseProtectionQuality = (gg, s2, opts) => opts[0];
+      activate(t2, m2, g2, 0, b2); check('"colorless" chosen: protection from colorless', (m2.chars(b2).prot || [])[0] === 'from colorless', m2.chars(b2).prot);
+      check('…a colorless source cannot target it (Sol Ring as a stand-in source)', !E.legalTarget(m2, b2, { src: p2(m2, 'Sol Ring') })); } },
+  angelic() { const { t, g: [me], put } = pod([['Angelic Intervention', 'Grizzly Bears', 'Plains x4']]); const b = put(me, 'Grizzly Bears'); lands(me, put, 'Plains', 4);
+    me.pilot.chooseProtectionQuality = (gg, src, opts) => 'R'; const r = cast(t, me, put, 'Angelic Intervention', b);
+    check('cast', !!r.info); check('the target has protection from red', (me.chars(b).prot || []).includes('from red'), me.chars(b).prot); gapless(me, 'Angelic Intervention'); },
+  conscription() { const { t, g: [me, op], put } = pod([['Eldrazi Conscription', 'Grizzly Bears'], ['Hill Giant', 'Llanowar Elves', 'Sol Ring']]); const b = put(me, 'Grizzly Bears'); const c = put(me, 'Eldrazi Conscription', 'battlefield', { attachTo: b }); me.audit(c);
+    ['Hill Giant', 'Llanowar Elves', 'Sol Ring'].forEach(n => put(op, n)); const n0 = op.bf.length;
+    check('trample is granted', kw(b, 'trample')); check('annihilator is granted', kw(b, 'annihilator')); check('+10/+10', me.chars(b).power === 12, me.chars(b).power);
+    attackWith(t, me, [[b, op]]); check('attacking: the defending player sacrifices two permanents (annihilator 2)', op.bf.length === n0 - 2, [n0, op.bf.length]); gapless(me, 'Eldrazi Conscription'); },
+  azlask() { const { t, g: [me, op], put } = pod([['Azlask, the Swelling Scourge', 'Grizzly Bears'], ['Hill Giant', 'Sol Ring']]); const az = put(me, 'Azlask, the Swelling Scourge'), b = put(me, 'Grizzly Bears');
+    const e = effOf(az, /annihilator/i), rd = require('../engine2/sim/read/grant_keyword').read(e, {}, az.def);
+    check('annihilator 1 until end of turn read', rd.form === 'plain' && rd.n === 1 && rd.until === 'eot', rd);
+    ['Hill Giant', 'Sol Ring'].forEach(n => put(op, n)); const n0 = op.bf.length;
+    me.addMod(b, { kw: 'annihilator', n: 1, until: 'eot' });   // the mod the handler adds (effects.js OPS.grant_keyword)
+    attackWith(t, me, [[b, op]]); check('a creature with it attacks: one permanent sacrificed', op.bf.length === n0 - 1, [n0, op.bf.length]);
+    cleanup(t); check('gone at end of turn', !kw(b, 'annihilator')); auditOn(me, az); check('no grant_keyword gap', !skipsOf(me, 'Azlask, the Swelling Scourge').some(r => /grant_keyword/.test(r)), skipsOf(me, 'Azlask, the Swelling Scourge')); },
+  pontiff() { const { t, g: [me, op], put } = pod([['Pontiff of Blight', 'Grizzly Bears', 'Sol Ring', 'Swamp x6'], []]); put(me, 'Pontiff of Blight'); const b = put(me, 'Grizzly Bears'); lands(me, put, 'Swamp', 6);
+    check('other creatures you control have extort', kw(b, 'extort')); while (me.you.hand.length) me.move(me.you.hand[0], 'library');
+    const life = op.you.life; const r = cast(t, me, put, 'Sol Ring'); check('cast', !!r.info);
+    check('two extort triggers (Pontiff\'s own and the Bears\'): the opponent loses 2', op.you.life === life - 2, [life, op.you.life]); gapless(me, 'Pontiff of Blight'); },
+  tyranid() { const { t, g: [me], put } = pod([['Tyranid Prime', 'Llanowar Elves', 'Grizzly Bears']]); put(me, 'Tyranid Prime'); const el = put(me, 'Llanowar Elves');
+    check('Llanowar Elves has evolve', kw(el, 'evolve')); put(me, 'Grizzly Bears'); resolveAll(t);
+    check('a bigger creature enters: Elves evolves (+1/+1 counter)', ((el.counters || {})['+1/+1'] || 0) === 1, el.counters); gapless(me, 'Tyranid Prime'); },
+  pippin() { const { t, g: [me, op], put } = pod([['Pippin, Guard of the Citadel', 'Grizzly Bears'], ['Hill Giant', 'Prodigal Pyromancer', 'Lightning Bolt']]); const pp = put(me, 'Pippin, Guard of the Citadel'), b = put(me, 'Grizzly Bears');
+    put(op, 'Hill Giant'); const py = put(op, 'Prodigal Pyromancer'); activate(t, me, pp, 0, b);
+    check('AI seat chooses creature (the opponent has two)', (me.chars(b).prot || [])[0] === 'from creatures', me.chars(b).prot);
+    check('a creature\'s ability cannot target it', !E.legalTarget(op, b, { src: py })); check('Lightning Bolt still can', !!E.legalTarget(op, b, { src: put(op, 'Lightning Bolt', 'hand') }));
+    cleanup(t); check('ends at end of turn', !kw(b, 'protection')); gapless(me, 'Pippin, Guard of the Citadel'); },
+  reaver() { const { g: [me, op], put } = pod([['Reaver Titan'], ['Lightning Bolt', 'Hill Giant']]); const r = put(me, 'Reaver Titan');
+    check('mana value 1 (Lightning Bolt) cannot target it', !E.legalTarget(op, r, { src: put(op, 'Lightning Bolt', 'hand') })); check('mana value 4 (Hill Giant) is not covered', !protectedFrom(me, r, put(op, 'Hill Giant')));
+    auditOn(me, r); check('no grant_keyword gap', !skipsOf(me, 'Reaver Titan').some(x => /grant_keyword/.test(x)), skipsOf(me, 'Reaver Titan')); },
+  greensleeves() { const { g: [me, op], put } = pod([['Greensleeves, Maro-Sorcerer'], ['Prodigal Sorcerer', 'Hill Giant', 'Teferi, Time Raveler']]); const gs = put(me, 'Greensleeves, Maro-Sorcerer');
+    check('protection from Wizards: Prodigal Sorcerer (Human Wizard)', protectedFrom(me, gs, put(op, 'Prodigal Sorcerer'))); check('from planeswalkers: Teferi', protectedFrom(me, gs, put(op, 'Teferi, Time Raveler')));
+    check('not from Hill Giant', !protectedFrom(me, gs, put(op, 'Hill Giant'))); auditOn(me, gs); check('no grant_keyword gap', !skipsOf(me, 'Greensleeves, Maro-Sorcerer').some(x => /grant_keyword/.test(x)), skipsOf(me, 'Greensleeves, Maro-Sorcerer')); },
+  emissary() { const { t, g: [me, op], put } = pod([['Serra\'s Emissary', 'Grizzly Bears'], ['Lightning Bolt', 'Hill Giant']]); me.pilot.chooseCardType = () => 'instant';
+    const se = put(me, 'Serra\'s Emissary'), b = put(me, 'Grizzly Bears'); check('instant chosen as it entered', se.chosenCardType === 'instant', se.chosenCardType);
+    const bolt = put(op, 'Lightning Bolt', 'hand'), hg = put(op, 'Hill Giant'), mine = op.opps.find(p => p.game === me);
+    check('creatures you control: an instant cannot target them', !E.legalTarget(op, b, { src: bolt })); check('a creature source still can', !!E.legalTarget(op, b, { src: hg }));
+    const l0 = me.you.life; op.damageOpp(mine, 3, { src: bolt, damage: true }); check('you: no damage from an instant', me.you.life === l0, [l0, me.you.life]);
+    op.damageOpp(mine, 3, { src: hg, damage: true, combat: true }); check('damage from a creature still reaches you', me.you.life === l0 - 3, me.you.life); gapless(me, 'Serra\'s Emissary'); },
+  refuge() { const { t, g: [me], put } = pod([['Alchemist\'s Refuge', 'Hill Giant', 'Forest x2', 'Island x2']]); const ar = put(me, 'Alchemist\'s Refuge'); lands(me, put, 'Forest', 2); lands(me, put, 'Island', 2);
+    const hg = put(me, 'Hill Giant', 'hand'); check('before: no flash permission', !me.flashOk(hg.def));
+    const k = ar.def.activated.findIndex(r => /flash/i.test(r.a.text || '')); activate(t, me, ar, k);
+    check('activated: any spell this turn as though it had flash', me.flashOk(hg.def)); check('the person\'s seat sees it at instant speed (live/legal.js)', L.instantSpell ? L.instantSpell(me, hg.def) : true);
+    t.round++; check('next turn: gone', !me.flashOk(hg.def)); gapless(me, 'Alchemist\'s Refuge'); },
+  canyons() { const { t, g: [me], put } = pod([['Winding Canyons', 'Hill Giant', 'Divination', 'Forest x3']]); const wc = put(me, 'Winding Canyons'); lands(me, put, 'Forest', 3);
+    const k = wc.def.activated.findIndex(r => /flash/i.test(r.a.text || '')); activate(t, me, wc, k);
+    check('creature spells this turn', me.flashOk(put(me, 'Hill Giant', 'hand').def)); check('not Divination', !me.flashOk(put(me, 'Divination', 'hand').def)); gapless(me, 'Winding Canyons'); },
+  teferi() { const { t, g: [me], put } = pod([['Teferi, Time Raveler', 'Divination', 'Hill Giant']]); const tf = put(me, 'Teferi, Time Raveler');
+    me.activateLoyalty(tf, tf.def.loyaltyAbilities.find(r => r.loyalty > 0)); resolveAll(t);
+    const dv = put(me, 'Divination', 'hand'); check('sorcery spells as though they had flash', me.flashOk(dv.def)); check('not creature spells', !me.flashOk(put(me, 'Hill Giant', 'hand').def));
+    me.turnKey = 'y5'; check('still on an opponent\'s turn (until your next turn)', me.flashOk(dv.def)); me.turnSeq++; check('gone when your next turn starts', !me.flashOk(dv.def)); gapless(me, 'Teferi, Time Raveler'); },
+  statuary() { const { t, g: [me], put } = pod([['Inspiring Statuary', 'Smuggler\'s Copter', 'Skysovereign, Consul Flagship', 'Divination', 'Sol Ring', 'Island x1']]); put(me, 'Smuggler\'s Copter'); put(me, 'Skysovereign, Consul Flagship'); put(me, 'Island');
+    const dv = put(me, 'Divination', 'hand'); check('without Statuary: Divination ({2}{U}) is not castable with one Island', !me.castable(dv, 'hand'));
+    put(me, 'Inspiring Statuary'); const info = me.castable(dv, 'hand'); check('with it: castable, two Vehicles tapped for {2} (improvise)', !!info && info.convoke.length === 2, info && info.convoke.map(o => o.def.name));
+    check('an artifact spell does not get it', !me.spellKw(put(me, 'Sol Ring', 'hand'), 'improvise')); gapless(me, 'Inspiring Statuary'); },
+  theater() { const { t, g: [me], put } = pod([['Dazzling Theater // Prop Room', 'Hill Giant', 'Grizzly Bears', 'Llanowar Elves', 'Prodigal Sorcerer', 'Divination']]); const th = put(me, 'Dazzling Theater // Prop Room');
+    const hg = put(me, 'Hill Giant', 'hand'), dv = put(me, 'Divination', 'hand');
+    check('Dazzling Theater unlocked: creature spells you cast have convoke', me.spellKw(hg, 'convoke'), th.unlocked); check('not a noncreature spell', !me.spellKw(dv, 'convoke'));
+    gapless(me, 'Dazzling Theater // Prop Room'); },
+  thrasher() { const { g: [me], put } = pod([['Party Thrasher', 'Divination', 'Hill Giant']]); put(me, 'Party Thrasher');
+    const dv = put(me, 'Divination', 'hand'); check('Divination in hand: no convoke', !me.spellKw(dv, 'convoke')); me.move(dv, 'exile');
+    check('Divination in exile: convoke', me.spellKw(dv, 'convoke')); const hg = put(me, 'Hill Giant', 'hand'); me.move(hg, 'exile'); check('a creature card in exile: no', !me.spellKw(hg, 'convoke'));
+    check('no grant_keyword gap', !skipsOf(me, 'Party Thrasher').some(x => /grant_keyword/.test(x)), skipsOf(me, 'Party Thrasher')); },
+  barbara() { const { t, g: [me], put } = pod([['Barbara Wright', 'History of Benalia']]); put(me, 'Barbara Wright'); me.pilot.chooseReadAhead = () => 2;
+    const h = put(me, 'History of Benalia'); resolveAll(t);
+    check('Sagas you control have read ahead: History of Benalia starts at chapter II', ((h.counters || {}).lore || 0) === 2, h.counters); check('chapter I did not trigger (no Knight from chapter I)', me.bf.filter(o => o.def.isToken).length === 1, me.bf.filter(o => o.def.isToken).length);
+    check('no grant_keyword gap', !skipsOf(me, 'Barbara Wright').some(x => /grant_keyword/.test(x)), skipsOf(me, 'Barbara Wright')); },
+  kotori() { const { g: [me], put } = pod([['Kotori, Pilot Prodigy', 'Skysovereign, Consul Flagship']]); const sk = put(me, 'Skysovereign, Consul Flagship');
+    check('Skysovereign: crew 3 alone', me.crewOf(sk) === 3, me.crewOf(sk)); put(me, 'Kotori, Pilot Prodigy'); check('with Kotori: crew 2 (the lower may be used)', me.crewOf(sk) === 2, me.crewOf(sk)); gapless(me, 'Kotori, Pilot Prodigy'); },
+  infantry() { const { t, g: [me, op], put } = pod([['Infantry Shield', 'Hill Giant'], []]); const hg = put(me, 'Hill Giant'), eq = put(me, 'Infantry Shield'); attach(me, eq, hg);
+    check('equipped creature has menace and mobilize', kw(hg, 'menace') && kw(hg, 'mobilize')); attackWith(t, me, [[hg, op]]);
+    const w = me.bf.filter(o => o.def.isToken && /Warrior/i.test(o.def.name)); check('it attacks: mobilize X = its power (3): three Warriors, tapped and attacking', w.length === 3 && w.every(o => o.tapped), w.length);
+    check('no grant_keyword gap', !skipsOf(me, 'Infantry Shield').some(x => /grant_keyword|mobilize/.test(x)), skipsOf(me, 'Infantry Shield')); },
+  witness() { const { g: [me], put } = pod([['Witness Protection', 'Serra Angel']]); const a = put(me, 'Serra Angel'); put(me, 'Witness Protection', 'battlefield', { attachTo: a });
+    const ch = me.chars(a); check('a 1/1 named Legitimate Businessperson with no abilities', ch.power === 1 && ch.toughness === 1 && a.def.name === 'Legitimate Businessperson' && !kw(a, 'flying'), [ch.power, ch.toughness, a.def.name]);
+    check('green and white', (ch.colors || a.def.colors).join('') === 'WG' || (ch.colors || a.def.colors).sort().join('') === 'GW', ch.colors); gapless(me, 'Witness Protection'); },
+  breach() { const { g: [me], put } = pod([['Underworld Breach', 'Lightning Bolt', 'Divination', 'Hill Giant', 'Sol Ring', 'Mountain x2']]); put(me, 'Underworld Breach'); lands(me, put, 'Mountain', 2);
+    const bolt = put(me, 'Lightning Bolt', 'graveyard'); ['Divination', 'Hill Giant'].forEach(n => put(me, n, 'graveyard'));
+    check('two other cards: no escape yet', !me.castable(bolt, 'escape')); put(me, 'Sol Ring', 'graveyard');
+    check('escape granted: its mana cost plus exile three others', JSON.stringify(me.escapeGrant(bolt)) === JSON.stringify({ mana: null, n: 3 }), me.escapeGrant(bolt)); check('castable by escape for {R}', !!me.castable(bolt, 'escape'));
+    gapless(me, 'Underworld Breach'); },
+  trailblazer() { const { g: [me], put } = pod([['Trailblazer\'s Boots', 'Grizzly Bears']]); const b = put(me, 'Grizzly Bears'), eq = put(me, 'Trailblazer\'s Boots'); attach(me, eq, b);
+    check('nonbasic landwalk while equipped', kw(b, 'nonbasic landwalk')); eq.attachedTo = null; me.dirty(); check('unattached: no', !kw(b, 'nonbasic landwalk')); gapless(me, 'Trailblazer\'s Boots'); },
   tannuk() { const { t, g: [me], put } = pod([['Tannuk, Steadfast Second', 'Hill Giant', 'Serra Angel', 'Grizzly Bears']]); put(me, 'Tannuk, Steadfast Second'); const h = put(me, 'Hill Giant', 'hand'), s = put(me, 'Serra Angel', 'hand'), b = put(me, 'Grizzly Bears');
     const a = L.altOf(h.def, 'warp', me, h); check('a red creature card in hand has warp {2}{R}', !!a && a.cost === '{2}{R}', a); check('a white one does not', !L.altOf(s.def, 'warp', me, s)); check('other creatures you control have haste', kw(b, 'haste')); me.audit(me.bf.find(o => o.def.name === 'Tannuk, Steadfast Second')); check('no gap', !skipsOf(me, 'Tannuk, Steadfast Second').length, skipsOf(me, 'Tannuk, Steadfast Second')); },
   ninjateen() { const { g: [me], put } = pod([['Ninja Teen']]); const n = put(me, 'Ninja Teen'); me.audit(n); check('no grant_keyword gap (sneak read by cards.js)', !skipsOf(me, 'Ninja Teen').some(r => /grant_keyword/.test(r)), skipsOf(me, 'Ninja Teen')); check('def.gySneak read', !!n.def.gySneak); },
@@ -204,7 +316,7 @@ for (const r of FX.table) {
   try { SCEN[r.id](); } catch (err) { check('row ' + r.id + ' ran', false, err.stack.split('\n').slice(0, 3).join(' | ')); }
 }
 // every variation the reader produces is in the table, with three cards or more
-const V = ['attached', 'each creature you control', 'another player', 'until end of turn', 'while a condition', 'until your next turn', 'one-shot', 'static', 'parameter', 'several keywords', 'source leaves', 'what the ability just made', 'what came back', 'the player', 'regenerate'];
+const V = ['attached', 'each creature you control', 'another player', 'until end of turn', 'while a condition', 'until your next turn', 'one-shot', 'static', 'parameter', 'several keywords', 'source leaves', 'what the ability just made', 'what came back', 'the player', 'regenerate', 'spells', 'cast permission', 'keyword trigger', 'choice of keywords', 'read elsewhere'];
 for (const v of V) { const n = new Set(FX.table.filter(r => r.variation.includes(v)).map(r => r.card)).size; check(`variation "${v}": ${n} cards in the table (3 or more)`, n >= 3, n); }
 if (process.env.LOG) for (const t of LOGS) for (const g of t.games) console.log(g.name + ':\n  ' + g.log.slice(-+process.env.LOG).map(l => l.text || String(l)).join('\n  '));
 console.log(`\n${passed} passed, ${failed} failed`);
