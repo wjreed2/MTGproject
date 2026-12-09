@@ -218,6 +218,9 @@ function buildDef(entry) {
   }
   formDefs(def, entry);
   castOptions(def, entry);
+  require('./read/grant_keyword').parse(def);   // P1: every grant_keyword wording, read once (e.rd)
+  require('./read/put_counter').parse(def);     // P3: every put_counter wording, read once (e.rd)
+  require('./read/create_token').parse(def);    // P5: every create_token wording, read once (e.rd)
   return def;
 }
 
@@ -421,6 +424,7 @@ function castOptions(def, entry) {
   require('./k7d').parse(def);                // K7d: station …
   require('./k7e').parse(def);                // K7e: level up …
   require('./gift').parse(def);               // gift (702.174)
+  require('./read/add_mana').parse(def);      // which colours each "Add …" makes, read once (any colour is not the commander's identity)
   // "…: Creatures you control gain indestructible until end of turn. The Ring tempts you." (Boromir): the data drops a closing
   // "The Ring tempts you." sentence that is not an effect of its own; it is put back (runList's ring branch runs it).
   for (const k of ['activated', 'triggers', 'statics']) for (const r of def[k] || []) {
@@ -755,7 +759,7 @@ function manaBonusSpec(def, a) {
   const n = e.n && e.n.kind === 'fixed' ? +e.n.value : null;
   if (/any type that land produced/i.test(m)) { sp.kind = 'same'; sp.n = n || 1; }
   else if (/(of )?the chosen colou?r|of that colou?r/i.test(m)) { sp.kind = 'chosen'; sp.n = n || 1; }
-  else if (/any combination of colou?rs|any colou?r|\bany\b/i.test(m)) { sp.kind = 'any'; sp.n = n || (/\btwo\b/i.test(m) ? 2 : 1); }
+  else if (/any combination of colou?rs|any colou?r|\bany\b/i.test(m)) { sp.kind = 'any'; sp.anyColour = require('./read/add_mana').colours(e.mana, (e.text || '') + ' ' + t) === 'any'; sp.n = n || (/\btwo\b/i.test(m) ? 2 : 1); }
   else {
     // the pips may be in the mana field, as a bare letter, or only in the text: counted once, from the first that has them
     const pipsOf = x => (String(x || '').match(/\{([WUBRGC])\}/gi) || []).map(y => y[1].toUpperCase());
@@ -770,6 +774,21 @@ function manaBonusSpec(def, a) {
 // Keyword abilities that are triggered abilities in the rules, written out as triggers the
 // kernel runs like any other (they use the stack at a table). `check` is the "if" of the
 // trigger; `run` is what it does on resolution.
+/**
+ * The trigger records a GRANTED instance of keyword `k` (with number `param`) gives a permanent: the same ones
+ * keywordTriggers makes for a printed one, built once per (keyword, number). Game#kwTrigRecs adds them to the holder's.
+ */
+const KW_TRIG_RECS = new Map();
+function keywordTriggerRecs(k, param) {
+  const key = k + '|' + (param == null ? '' : param);
+  if (!KW_TRIG_RECS.has(key)) {
+    const stub = { name: k, text: '', keywords: new Map([[k, param == null ? '' : String(param)]]), triggers: [], types: new Set(), subLc: [] };
+    keywordTriggers(stub);
+    for (const r of stub.triggers) r.granted = true;
+    KW_TRIG_RECS.set(key, stub.triggers);
+  }
+  return KW_TRIG_RECS.get(key);
+}
 function keywordTriggers(def) {
   const kw = def.keywords;
   let idx = 900;
@@ -989,7 +1008,7 @@ function tokenDef(spec) {
   finishDef(def);
   // Treasure-style tokens: sacrifice for one mana of any colour.
   if (/treasure|gold/i.test(def.name) || /sacrifice this (token|artifact): add one mana of any color/i.test(spec.abilities_text || '')) {
-    def.tokenMana = { units: null, oneShot: true };      // units filled with the deck identity by the kernel
+    def.tokenMana = { units: null, oneShot: true };      // one mana of any colour (the kernel: Game#sources)
   } else if (spec.abilities_text && !tokAbs && !def.keywords.size && !/^\s*$/.test(spec.abilities_text)) {
     def.unmodelledText = spec.abilities_text;
   }
@@ -999,4 +1018,4 @@ function tokenDef(spec) {
   return def;
 }
 
-module.exports = { cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };
+module.exports = { keywordTriggerRecs, cloneIR, parseOptCost, copyFace,buildDef, tokenDef, parseTypeLine, isManaAbility, BASIC_LAND_MANA, PERMANENT_TYPES, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_UNREAD, KEYWORDS_SPELLED, keywordSpelled };

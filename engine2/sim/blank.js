@@ -25,7 +25,7 @@
 const STATIC_RE = /^((?:other )?(?:[a-z]+ )*?creature(?: token)?s|tokens) you control lose all abilities and have base power and toughness (\d+)\/(\d+)\.?$/i;
 
 const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
-const RE = /^enchanted creature loses all abilities and is an? ((?:(?:white|blue|black|red|green|colorless)(?:,? and | ))*)((?:[A-Z][a-z'-]+ )+)creature with base power and toughness (\d+)\/(\d+)\.?\s*$/im;
+const RE = /^enchanted creature loses all abilities and is an? ((?:(?:white|blue|black|red|green|colorless)(?:,? and | ))*)((?:[A-Z][a-z'-]+ )+)creature with base power and toughness (\d+)\/(\d+)(?: named ([^.\n]+))?\.?\s*$/im;
 
 function parse(def) {
   def.blankAura = null; def.blankStatic = null;
@@ -43,7 +43,7 @@ function parse(def) {
   rec.blank = true;                                          // Game#continuous lists it and applies nothing of its own
   def.blankAura = {
     colors: m[1].toLowerCase().split(/[^a-z]+/).filter(w => COL[w]).map(w => COL[w]),
-    subs: m[2].trim().split(/\s+/), p: +m[3], t: +m[4], rec,
+    subs: m[2].trim().split(/\s+/), p: +m[3], t: +m[4], named: m[5] ? m[5].trim() : null, rec,
   };
 }
 
@@ -51,16 +51,16 @@ const stamp = g => { const T = g.table || g; return (T.tsSeq = (T.tsSeq || 0) + 
 
 /** The plain creature the permanent is while the Aura is on it: one def per (real def, Aura wording). */
 function blankDef(base, spec) {
-  const key = spec.keep ? '_blankS_' + spec.p + '_' + spec.t : '_blank_' + spec.colors.join('') + '_' + spec.subs.join('_') + '_' + spec.p + '_' + spec.t;
+  const key = spec.keep ? '_blankS_' + spec.p + '_' + spec.t : '_blank_' + spec.colors.join('') + '_' + spec.subs.join('_') + '_' + spec.p + '_' + spec.t + (spec.named ? '_n_' + spec.named : '');
   if (Object.prototype.hasOwnProperty.call(base, key)) return base[key];
   const cap = w => w[0].toUpperCase() + w.slice(1);
   const supers = [...(base.supertypes || [])].map(cap).join(' ');
   // (a static's: the permanent's own card types, subtypes and colours stay; only abilities and base P/T change)
   const line = spec.keep ? [...(base.supertypes || []), ...(base.types || [])].map(cap).join(' ') + ((base.subtypes || []).length ? ' — ' + base.subtypes.join(' ') : '')
     : (supers ? supers + ' ' : '') + 'Creature — ' + spec.subs.join(' ');
-  const plain = require('./cards').tokenDef({ name: base.name, types: line, pt: spec.p + '/' + spec.t, colors: spec.keep ? (base.colors || []).slice() : spec.colors.slice(), abilities_text: '' });
+  const plain = require('./cards').tokenDef({ name: spec.named || base.name, types: line, pt: spec.p + '/' + spec.t, colors: spec.keep ? (base.colors || []).slice() : spec.colors.slice(), abilities_text: '' });
   const d = Object.assign(Object.create(plain), {
-    name: base.name, isToken: !!base.isToken, cost: base.cost, mv: base.mv, oracleId: base.oracleId || null, qty: base.qty, layout: base.layout,
+    name: spec.named || base.name, isToken: !!base.isToken, cost: base.cost, mv: base.mv, oracleId: base.oracleId || null, qty: base.qty, layout: base.layout,
     frontName: base.frontName, isBack: base.isBack, noCost: base.noCost, keywords: new Map(), text: '', faceText: '', blankOf: base, tokenMana: null, unmodelledText: null,
   });
   Object.defineProperty(base, key, { value: d, enumerable: false });

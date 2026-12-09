@@ -15,7 +15,7 @@ const PUMP = require('../engine2/sim/read/pump');
 const fx = require('./fixtures/parts/pump-cards.json').cards;
 // another table with the same steps (node scripts/sim-part-pump-test.js scripts/fixtures/parts/lock-witness.json)
 const table = require(process.argv[2] ? require('path').resolve(process.argv[2]) : './fixtures/parts/pump.json');
-const PUMP_TABLE = !process.argv[2];
+const PUMP_TABLE = !process.argv[2] || /(^|\/)pump\.json$/.test(process.argv[2]);
 
 let passed = 0, failed = 0;
 let flagged = null, flaggedHit = 0;
@@ -127,7 +127,7 @@ function runRow(r) {
     } else if (st.colors) {
       for (const [k, want] of Object.entries(st.colors)) { const { o } = bfRef(k); const got = o ? (o.def.colors || []).join('') : 'gone'; check(`${r.card} [${r.variation}]: ${st.why || ''} ${k} is coloured ${want || 'colorless'}`, got === want, got); }
     } else if (st.cleanup) { t.cleanup(); settle(); }
-    else if (st.turn) { G(st.turn).nextTurnEnds(); settle(); }
+    else if (st.turn) { G(st.turn).endNextTurnMods(); settle(); }
     else if (st.expect) {
       for (const [k, want] of Object.entries(st.expect)) {
         const { g, o } = bfRef(k);

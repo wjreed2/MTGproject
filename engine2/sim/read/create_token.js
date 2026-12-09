@@ -1,0 +1,333 @@
+'use strict';
+// Reader for the part create_token (P5, 9 Dec): every wording decision about "create <N> <token>", token copies, keyword
+// actions that make a token (incubate, populate, squad, offspring), emblems, and the replacements that change what is
+// created (Doubling Season, Academy Manufactor, Chatterfang, Draconic Visitor …) is made here, once, when the card is
+// loaded. The handler (effects.js OPS.create_token), runList's create_token cases and rules.js classifyReplacement read only
+// the fields written under `e.rd`:
+//
+//   key        the words it was read from (an effect copied with other words is read again)
+//   form       'make'        tokens of `e.token` (characteristics from the data: name, types, P/T, colours, quoted text)
+//              'copy'        tokens that are copies of something (707.2 copiable values): `copy` (below)
+//              'incubate'    one Incubator token with N +1/+1 counters (701.53a)
+//              'populate'    a copy of a creature token you control (701.36a; not a target)
+//              'modify_until' such a replacement for a while (Kaya, Geist Hunter −2): `mod`, `until` 'eot'
+//              'manifest'    manifest / manifest dread / cloak filed as a token (a face-down 2/2; play_from_zone's path)
+//              'emblem'      an emblem (114) with the token's text
+//              'modify'      a replacement that changes what is created (616): `mod` (below)
+//              'none'        nothing of its own (the copy "those tokens" with nothing copied; a record only naming the
+//                            Army the amass keyword action makes, which runList does)
+//   tapped     the tokens enter tapped
+//   attacking  'src' (attacking whom the source attacks, or the attacked player of the event) | 'each_opp' (one for
+//              each opponent, attacking that player) | null
+//   offer      "Each opponent may create …" (tempting offer): each opponent chooses; runList asks them (ctx.tempted)
+//   sameForAttackers  Curse of Opulence's "Each opponent attacking that player does the same"
+//   pt         the P/T when the data's is "X/X" or not a number: { x: 'x' } (the spell's X), { x: 'x_many' } (X tokens, each
+//              X/X), { x: 'hand' } (cards in your hand), { x: 'where', what } (X read as it resolves), { half: true } (half
+//              the copied creature's, Saw in Half: in `copy.except`)
+//   die        "a number of tokens equal to the result" of a d<N> roll: N
+//   everyBasic { name }: a colourless land token with every basic land type (Overlord of the Hauntwoods)
+//   copy       { of, except, n } — of: 'target' (a target permanent/card, chosen on the stack), 'self' (this permanent),
+//              'it_left' (this card after it left: "dies, create a token that's a copy of it"), 'evt' (the permanent the
+//              trigger is about: "that creature", "it"), 'last' (what the effect before it moved/exiled: "copy of it",
+//              eternalize/embalm's card), 'equipped' / 'enchanted' (the host of this Equipment / Aura), 'exiled_with'
+//              (a card exiled with this permanent, Mimic Vat), 'sacrificed' (the sacrificed creature), 'copy_of' (the
+//              permanent repeat_for_each is on, Second Harvest), 'those' (more of the copies just made, Rite of
+//              Replication kicked), 'chosen' (the creature the ability's first copy copied: "each opponent may create a
+//              token that's a copy of that creature", Tempt with Reflections), 'opp_choice' (one creature each opponent
+//              controls, chosen as it resolves; one of them is copied, Benthic Anomaly)
+//              except: null | { pt [p,t], colors, subs (instead of its creature types), addTypes, addSubs (in addition),
+//              notLegendary, legendary, noManaCost, half (Saw in Half), sumPT (the chosen creatures' total P/T), haste,
+//              abilities (quoted text added), unread }; eternalize / embalm with no reminder text get the rules' except
+//              leave: as `leave` below, for the copies
+//   leave      { act: 'sacrifice'|'exile', when: 'end'|'combat', unless: null|'blessing' }: "Sacrifice / exile it (them) at
+//              the beginning of the next end step / at end of combat" — a delayed trigger for the tokens made (603.7)
+//   perOpp     "For each opponent, create … attacking that player" (Adeline): YOU create one per opponent
+//   who        'exiled_owner': the owner of the card exiled with this permanent creates them (Skyclave Apparition)
+//   n          the amount when the data's is wrong: "X, the number of …" (the prefix dropped); incubate N / X
+//   mod        { kind: 'mult', k, creatures, scope: 'you'|'any' } | { kind: 'extra', token, per|n } (those plus more) |
+//              { kind: 'replace', type, token } (tokens of that type become this one) | { kind: 'set', only, tokens, plus }
+//              ("one of each" / "plus an additional")
+//   unread     the words not understood: the handler records a gap (Game#skip) and does nothing, never a guess
+//
+// parse(def) is called from cards.js; read(e, a, def) is also called lazily by the handler for effects built at run time.
+
+const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+const CARD_TYPES = new Set(['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'kindred', 'tribal']);
+const norm = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+const lc = s => norm(s).toLowerCase();
+const cap = w => w.charAt(0).toUpperCase() + w.slice(1);
+
+// The "copy" clause: "token(s) that's/that are (a) cop(y|ies) of <what>[, except <…>]"
+const COPY = /\b(?:tokens?|token copy|tokens? copies) (?:that'?s|that is|that are|which is)? ?(?:a |an )?(?:tapped |tapped and attacking )?(?:cop(?:y|ies)) of (.+?)(?:(?:,| —) except (.+?))?(?:\.(?:\s|$)|$)|\btoken cop(?:y|ies) of (.+?)(?:(?:,| —) except (.+?))?(?:\.(?:\s|$)|$)/;
+
+/** What a copy is a copy of, from the words after "copy of". */
+function copyOf(w, e, where, self) {
+  w = w.replace(/^(?:a|an|one) /, '').trim();
+  if (self && (w === self || w.startsWith(self + ' ') || w.startsWith(self + ','))) return 'self';
+  if (/^(?:another )?target\b/.test(w) || (e.target && e.target.n_targets && !/^(it|that|this|equipped|enchanted|the sacrificed|a card exiled)\b/.test(w))) return 'target';
+  if (/^(this creature|this permanent|this artifact|this enchantment|this land|this card|this token|this vehicle)\b/.test(w)) return 'self';
+  if (/^(equipped creature)\b/.test(w)) return 'equipped';
+  if (/^(enchanted creature|enchanted permanent)\b/.test(w)) return 'enchanted';
+  if (/^(?:(?:a|the) )?(?:creature )?card (?:you )?exiled with (?:this|cards named)\b|^the exiled card\b|^the exiled creature card\b/.test(w)) return 'exiled_with';
+  if (/^the sacrificed creature\b/.test(w)) return 'sacrificed';
+  if (/^that permanent\b|^that token\b/.test(w)) return 'copy_of';
+  if (/^(it|that creature|that card|that artifact|that permanent|that enchantment|that land|the creature|them)\b/.test(w)) return where === 'it_left' ? 'self' : 'evt';
+  return null;
+}
+
+/** "except …" → the exception's fields (707.9b), or { unread } when not understood. */
+function exceptOf(x) {
+  const out = {};
+  const Q = [];
+  let t = norm(x).replace(/\s*\([^)]*\)/g, '').replace(/"[^"]*"/g, m => { Q.push(m.slice(1, -1).replace(/[.,]$/, '') + '.'); return '\u0001' + (Q.length - 1) + '\u0001'; }).toLowerCase().replace(/\.$/, '');
+  const parts = t.split(/,? and (?=it |its |the token |their |they |it'?s |this token |has |have |is |are |loses )|, (?=it |its |the token |their |they |it'?s )|,? and it /);
+  const quoted = s => s.replace(/\u0001(\d+)\u0001/g, (_, i) => '"' + Q[+i] + '"');
+  for (let p of parts) {
+    p = p.trim().replace(/^(?:the token|this token|they|each of them|those tokens|the tokens) /, 'it ').replace(/^(has|have|is|are|loses) /, 'it $1 ').replace(/^it have /, 'it has ').replace(/^it are /, 'it is ').replace(/^they(?:'re| are) /, "it's ").replace(/^it'?s not /, "it isn't ");
+    let m;
+    if (/^it (?:isn'?t|is not) legendary$/.test(p)) { out.notLegendary = true; continue; }
+    if (/^(?:it'?s|it is) legendary$/.test(p)) { out.legendary = true; continue; }
+    if (/^(?:it )?has no mana cost$/.test(p)) { out.noManaCost = true; continue; }
+    if (/^it loses all other card types(?: and creature types)?$|^it loses all other card types and creature types$/.test(p)) { out.onlyTypes = true; continue; }
+    if ((m = /^its name is ([a-z' ,-]+)$/.exec(p))) { out.name = m[1].replace(/\b\w/g, c => c.toUpperCase()).replace(/'S\b/g, "'s"); continue; }
+    if (/^(?:their|its) power is half that creature'?s power$|^(?:their|its) toughness is half that creature'?s toughness$|^round up each time$/.test(p)) { out.half = true; continue; }
+    if ((m = /^it (?:has|gains) (.+)$/.exec(p))) {
+      const q = []; const rest = m[1].replace(/\u0001(\d+)\u0001/g, (_, i) => { q.push(Q[+i]); return ''; }).replace(/,? and\s*$|^\s*and |,\s*$/g, '').trim();
+      const kws = rest ? rest.split(/,? and |, /).map(y => y.trim()).filter(Boolean) : [];
+      if (kws.some(k => !/^[a-z]+(?: [a-z]+)?(?: \d+)?$/.test(k))) { out.unread = 'except: ' + quoted(p).slice(0, 100); return out; }
+      if (kws.length) out.kw = (out.kw || []).concat(kws); if (q.length) out.abilities = (out.abilities || []).concat(q); continue; }
+    if ((m = /^(?:it'?s|it is) (?:an? )?(.+)$/.exec(p))) {
+      let w = m[1];
+      let addition = false, loses = false;
+      { const am = / in addition to (?:its|their) other (?:types|colors and types|creature types)$/.exec(w); if (am) { addition = true; w = w.slice(0, am.index); } }
+      { const lm = / and loses all other card types(?: and creature types)?$/.exec(w); if (lm) { loses = true; w = w.slice(0, lm.index); } }
+      let withPart = null; { const wm = / with (.+)$/.exec(w); if (wm) { withPart = wm[1]; w = w.slice(0, wm.index); } }
+      const pm = /^(\d+)\/(\d+)\s*/.exec(w); if (pm) { out.pt = [+pm[1], +pm[2]]; w = w.slice(pm[0].length); }
+      const ws = w.split(/[\s,]+/).filter(y => y && y !== 'and');
+      const cols = [], types = [], subs = [];
+      for (const y of ws) { if (COL[y]) cols.push(COL[y]); else if (y === 'colorless') cols.push('C'); else if (CARD_TYPES.has(y.replace(/s$/, ''))) types.push(y.replace(/s$/, '')); else if (/^[a-z][a-z'-]*$/.test(y)) subs.push(y); else { out.unread = 'except: ' + quoted(p).slice(0, 100); return out; } }
+      if (withPart) {
+        if (withPart === 'no mana cost') out.noManaCost = true;
+        else {
+          const q = []; const rest = withPart.replace(/\u0001(\d+)\u0001/g, (_, i) => { q.push(Q[+i]); return ''; }).replace(/,? and\s*$|,\s*$/g, '').trim();
+          const kws = rest ? rest.split(/,? and |, /).map(y => y.trim()).filter(Boolean) : [];
+          if (kws.some(k => !/^[a-z]+(?: [a-z]+)?(?: \d+)?$/.test(k))) { out.unread = 'except: ' + quoted(p).slice(0, 100); return out; }
+          if (kws.length) out.kw = (out.kw || []).concat(kws); if (q.length) out.abilities = (out.abilities || []).concat(q);
+        }
+      }
+      if (addition) { if (cols.length) out.addColors = cols.filter(c => c !== 'C'); if (types.length) out.addTypes = types; if (subs.length) out.addSubs = subs; }
+      else { if (cols.length) out.colors = cols.filter(c => c !== 'C'); if (types.length) out.types = types; if (subs.length) out.subs = subs; if (loses) out.onlyTypes = true; }
+      if (!pm && !cols.length && !types.length && !subs.length && !withPart) { out.unread = 'except: ' + quoted(p).slice(0, 100); return out; }
+      continue;
+    }
+    out.unread = 'except: ' + quoted(p).slice(0, 100); return out;
+  }
+  return out;
+}
+
+/**
+ * "Sacrifice / exile it (them, that token) at the beginning of the next end step / at end of combat" after the create → leave
+ * {act, when}, or null when a later exile effect of the ability says it in its own words (the exile handler does it then).
+ * A later effect with no words of its own (only a condition, Elemental Mastery's "Exile them …") or a later "Sacrifice it …"
+ * with no target (sacrifice_forced reads that as an opponent's edict, Feldon) leaves it here.
+ */
+function leaveOf(e, aw, effs) {
+  const lm = /\b(exile|sacrifice) (?:it|that token|those tokens|them|the token|the tokens|that creature)? ?(at end of combat|at the beginning of the next end step)\b|\bat (end of combat|the beginning of the next end step), (exile|sacrifice) (?:it|that token|those tokens|them|the token)\b/.exec(aw.slice(Math.max(0, aw.search(/\bcop|\bcreate/))));
+  if (!lm) return null;
+  // "… exile those tokens unless you have the city's blessing" (Tilonalli's Summoner): checked when it would happen
+  const rest = aw.slice(aw.indexOf(lm[0]) + lm[0].length);
+  const unless = /^,? unless you have the city'?s blessing\b/.test(rest) ? 'blessing' : /^,? unless\b/.test(rest) ? 'other' : null;
+  if (unless === 'other') return { unread: 'leaves unless: ' + rest.slice(0, 60) };
+  const later = (effs || []).slice((effs || []).indexOf(e) + 1).some(x => x && x.op === 'exile' && /^exile (?:that token|those tokens|the tokens?|it|them|that creature) at the beginning of the next end step/.test(lc(x.text)));
+  return later ? null : { act: lm[1] || lm[4], when: /combat/.test(lm[2] || lm[3]) ? 'combat' : 'end', unless };
+}
+
+/** A replacement that changes what is created (616) → mod, or null. */
+function modOf(e, a, effs) {
+  const at = lc(a && a.text), head = at.split('instead')[0];
+  const formula = lc(e.n && e.n.formula), scope = (a && a.applies_to) || (e.target && e.target.object) || null;
+  // "If one or more artifact tokens would be created under your control, that many 5/5 red Dragon creature tokens with
+  // flying are created instead" (Draconic Visitor) / "If you would create a Fish token, create a 3/3 … Shark … instead".
+  { const m = /^if one or more ([a-z]+) tokens would be created under your control, that many .+ are created instead\.?$/.exec(at) || /^if you would create an? ([a-z]+) token, create an? .+ token instead\.?$/.exec(at);
+    if (m && effs.length === 1 && e.token) return { kind: 'replace', type: m[1], token: e.token }; }
+  // "If you would create a Treasure, instead create those tokens plus an additional Treasure" / "one of each".
+  if (effs.every(x => x.op === 'create_token' && x.token && (!x.n || x.n.kind === 'fixed'))) {
+    const would = /if you would create (.+?\btokens?\b|[^,]+),/.exec(head);     // "a Clue, Food, or Treasure token," (a list)
+    const named = would ? effs.map(x => lc(x.token.name)).filter(n => new RegExp('\\b' + n + '\\b').test(would[1])) : [];
+    const subScope = ((scope && scope.sub) || []).map(lc);
+    const only = named.length ? named : subScope;
+    if (only.length && (effs.length > 1 || /plus an? additional|instead create/.test(at))) return { kind: 'set', only, tokens: effs.map(x => x.token), plus: /plus an? additional/.test(at) };
+  }
+  if (!/\bwould be created\b|\bwould create\b/.test(at)) return null;
+  // "If you would create one or more Treasure tokens, instead create those tokens plus an additional Treasure token" (Jolene)
+  // / "If one or more tokens would be created under your control, those tokens plus a Mutagen token are created instead"
+  { const pm = /\bthose tokens plus (?:an additional|an?|one) ([a-z]+) token\b/.exec(at);
+    if (pm && e.token) {
+      const would = /^if you would create (?:one or more |an? )?([a-z]+) tokens?\b/.exec(at);
+      if (would && would[1] !== 'tokens') return { kind: 'set', only: [would[1].replace(/s$/, '')], tokens: [e.token], plus: true };
+      if (/^if one or more tokens would be created under your control\b/.test(at)) return { kind: 'extra', token: e.token, n: 1 };
+    } }
+  const k = /three times that many/.test(formula + ' ' + at) ? 3 : /twice that many|double/.test(formula + ' ' + at) ? 2 : null;
+  const creatures = /one or more creature tokens\b/.test(head);
+  const scopeAny = /^if (?:one or more )?(?:creature )?tokens? would be created(?:,|\s*$)/.test(head.trim()) && !/under your control/.test(head);
+  if (k && !e.token) return { kind: 'mult', k, creatures, scope: scopeAny ? 'any' : 'you' };
+  if (k && e.token && !/plus/.test(at)) return { kind: 'mult', k, creatures, scope: scopeAny ? 'any' : 'you' };
+  if (e.token && /^that many$/.test(formula.trim())) return { kind: 'extra', token: e.token, per: true };
+  if (e.token && e.n && e.n.kind === 'fixed' && /plus an? additional|plus a /.test(at)) return { kind: 'extra', token: e.token, n: e.n.value || 1 };
+  return null;
+}
+
+function walk(effs, a, def, where, ptext) {
+  let prev = null;
+  for (const e of effs || []) {
+    if (!e) continue;
+    if (e.op === 'create_token') read(e, a, def, where, ptext, prev, effs);
+    prev = e;
+    const pt = e.text || ptext;
+    walk(e.sub, a, def, where, pt); walk([].concat(e.then || []), a, def, where, pt); walk([].concat(e.else || []), a, def, where, pt);
+    if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), a, def, where);
+  }
+}
+
+function parse(def) {
+  const W = { activated: 'activated', triggers: 'triggered', statics: 'static', replacements: 'replacement', gyAbilities: 'activated', handAbilities: 'activated', loyaltyAbilities: 'activated', manaAbilities: 'activated' };
+  for (const k of Object.keys(W)) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walk(a.effects, a, def, W[k]); }
+  for (const a of def.abilities || []) if (a && a.effects) walk(a.effects, a, def, a.kind === 'replacement' ? 'replacement' : a.kind === 'triggered' ? 'triggered' : a.kind);
+}
+
+function read(e, a, def, where, ptext, prev, effs) {
+  if (!e || e.op !== 'create_token') return null;
+  const text = norm(e.text), at = norm(a && a.text);
+  const key = text + '|' + JSON.stringify(e.token || null) + '|' + JSON.stringify(e.n || null) + '|' + ((e.target && e.target.who) || '');
+  if (e.rd && e.rd.key === key) return e.rd;
+  const rd = e.rd = { key, form: 'make', tapped: false, attacking: null };
+  const t = lc(text).replace(/^(?:then |and |, )/, '').replace(/\.$/, '');
+  const aw = lc(at), pw = lc(ptext);
+  const tok = e.token || null, name = lc(tok && tok.name), ab = lc(tok && tok.abilities_text);
+  where = where || (a && a.kind === 'replacement' ? 'replacement' : '');
+  // the sentence of the ability this effect is ("create …"), when the effect has no words of its own
+  const own = t || (() => { const ss = aw.split(/(?<=[.!])\s+/); const hit = ss.filter(s => /\bcreates?\b|\bincubate\b|\bpopulate\b|\binvestigate\b|\bamass\b/.test(s)); return hit.length === 1 ? hit[0].replace(/\.$/, '') : ''; })();
+
+  // ── replacements that change what is created (616) ──
+  if (where === 'replacement' || (a && a.kind === 'replacement')) {
+    const mod = modOf(e, a, (effs || [e]).filter(x => x && x.op === 'create_token'));
+    if (mod) { rd.form = 'modify'; rd.mod = mod; return rd; }
+    if (/\bwould (?:be )?creat/.test(aw)) { rd.unread = 'token replacement: ' + aw.slice(0, 120); return rd; }
+  }
+  // ── an ability that makes such a replacement for a while (Kaya, Geist Hunter −2: "Until end of turn, if one or more
+  //    tokens would be created under your control, twice that many …") ──
+  if (!tok && /^if one or more (?:creature )?tokens would be created\b/.test(t)) {
+    const mod = modOf(e, { text: text, kind: 'replacement' }, [e]);
+    if (mod && mod.kind === 'mult') { rd.form = 'modify_until'; rd.mod = mod; rd.until = e.duration === 'eot' || /^until end of turn\b/.test(aw.replace(/^[^:]*:\s*/, '')) ? 'eot' : null; if (!rd.until) rd.unread = 'token replacement duration: ' + aw.slice(0, 80); return rd; }
+  }
+  // ── manifest / manifest dread / cloak filed as a token: a face-down 2/2 (701.40, 701.58) — play_from_zone's keyword path ──
+  if (!tok && /^(?:then )?(?:you )?(?:manifest dread|manifest|cloak)\b|^(?:the exiled card'?s owner |its controller |that player )?(?:manifests dread|manifests|cloaks)\b/.test(t)) { rd.form = 'manifest'; return rd; }
+  // ── Attractions (Unfinity, 717): not modelled ──
+  if (/^open an attraction\b/.test(t)) { rd.unread = 'open an Attraction (Attractions are not modelled)'; return rd; }
+  // ── a predefined token the words name when the data gives none (Gyome: "create a number of Food tokens …") ──
+  if (!tok) { const m = /\bcreate (?:a|an|one|two|three|x|that many|a number of)? ?(tapped )?(treasure|food|clue|blood|map) tokens?\b/.exec(t);
+    if (m) rd.token = { name: cap(m[2]), types: 'Artifact — ' + cap(m[2]), predefined: true }; }
+  // ── emblems (114) ──
+  if (/^emblem$/.test(lc(tok && (tok.types || tok.name)))) { rd.form = 'emblem'; return rd; }
+  // ── keyword actions ──
+  if (/^incubator$/.test(name) || /\bincubates?\b/.test(t)) {
+    rd.form = 'incubate';
+    // "incubate X, where X is …" / "incubate 3" (the data often keeps a fixed 1 from the reminder's "an Incubator token")
+    const m = /\bincubates? (x|\d+)\b(?:, where x is ([^.]+))?/.exec(t) || /\bincubates? (x|\d+)\b(?:, where x is ([^.]+))?/.exec(aw);
+    if (m) rd.n = m[1] === 'x' ? (m[2] ? { kind: 'variable', formula: m[2] } : { kind: 'x' }) : { kind: 'fixed', value: +m[1] };
+    return rd;
+  }
+  if (/^populate\b/.test(t) || /^populate copy$/.test(name) || (!t && /^(?:then )?populate\.?$/.test(aw))) { rd.form = 'populate'; return rd; }
+  // ── tempting offer / Curse of Opulence (who makes them is decided in runList) ──
+  if ((e.target && e.target.who) === 'each_opponent' && /^each opponent may create\b/.test(t)) rd.offer = true;
+  if (/^each opponent attacking that player does the same\b/.test(aw)) rd.sameForAttackers = true;
+  // ── tapped / tapped and attacking ──
+  const sentence = own || pw;
+  if (/\btapped and attacking\b/.test(sentence + ' ' + ab)) { rd.tapped = true; rd.attacking = /\bfor each opponent\b/.test(sentence) ? 'each_opp' : 'src'; }
+  else if (/^(?:then )?(?:you )?creates? (?:an? |\w+ |a number of |that many |x )?tapped\b|\btokens? (?:that are|that'?s) tapped\b/.test(sentence) || /^(?:then )?(?:target opponent|each opponent|each player|its controller|that player|they) creates? (?:an? |\w+ )?tapped\b/.test(sentence)) rd.tapped = true;
+  else if (tok && tok.tapped) rd.tapped = true;
+  // ── copies (707.2) ──
+  // "If this spell was kicked, create five of those tokens instead" (Rite of Replication): more of the copies just made
+  if (/\bthose tokens\b/.test(t) && /^copy$/.test(name)) { rd.form = 'copy'; rd.copy = { of: 'those', except: null }; return rd; }
+  const selfName = def && def.name ? lc(String(def.name).split(' // ')[0]) : '';
+  // eternalize / embalm / encore / unearth-style "exile this card from your graveyard: create a token that's a copy of it":
+  // the card itself (in exile now)
+  const ownCard = /\b(?:eternalize|embalm|encore)\b/.test(aw) || /\bexile this card from your graveyard\b/.test(aw);
+  const cw = COPY.exec(t) || (!t || /^(copy|token copy|legendary copy|half-sized copy)$/.test(name) || /^copy of\b/.test(name) || /\bcopy of\b/.test(ab) || /^copy of\b/.test(lc(tok && tok.types)) || (selfName && tok && lc(tok.name).startsWith(selfName)) ? COPY.exec(own) || COPY.exec(aw) : null);
+  // "create a token copy that attacks that opponent" / a token named as the card with "Copy of this card …" (encore, embalm)
+  const bare = !cw && (/\btoken copy\b(?! of)/.test(t || own) || (ownCard && tok && selfName && lc(tok.name).startsWith(selfName)) || /^(?:a )?(?:token )?copy of (?:this card|this creature|it)\b/.test(ab));
+  if (cw || bare || (tok && /^(copy|token copy)$/.test(name) && !tok.pt)) {
+    if (!cw && !bare) { if (e.target && e.target.object) { rd.form = 'copy'; rd.copy = { of: 'target', except: null }; return rd; } rd.unread = 'copy of what: ' + (t || aw).slice(0, 100); return rd; }
+    rd.form = 'copy';
+    let what = cw ? cw[1] || cw[3] : 'this card', ex = cw ? cw[2] || cw[4] : null;
+    if (!cw) { const m = /\bexcept (.+?)(?:\.(?:\s|$)|$)/.exec(own || aw) || /\bexcept (.+?)(?:\.(?:\s|$)|$)/.exec(ab); if (m) ex = m[1]; }
+    // the keyword with its reminder text left out of the data ("Eternalize {2}{G}{G}"): the rules' own except (702.128a
+    // eternalize: a 4/4 black Zombie and its other creature types, no mana cost; 702.127a embalm: white Zombie, no mana cost)
+    if (!ex && ownCard) { const kw = /^(eternalize|embalm)\b/.exec(aw); const subs = ((def && def.subLc) || []).filter(x => x !== 'zombie').join(' ');
+      if (kw) ex = (kw[1] === 'eternalize' ? "it's a 4/4 black zombie " : "it's a white zombie ") + subs + ' with no mana cost'; }
+    const left = where === 'triggered' && /^when (?:this creature|this permanent|this artifact|[a-z ,'-]+) (?:dies|is put into a graveyard|leaves the battlefield)\b/.test(aw) && /^(it|this creature|this permanent)\b/.test(what) ? 'it_left' : '';
+    let of = ownCard && /^(it|this card|this creature)\b/.test(what) ? 'self' : copyOf(what, e, left, selfName);
+    // "Exile target creature card from a graveyard. Create a token that's a copy of it" / "exile it. If you do, create …": the
+    // card the ability exiled before the copy (only words BEFORE the copy count: Molten Echoes exiles the token later)
+    const before = aw.slice(0, Math.max(0, aw.indexOf('cop')));
+    if (of === 'evt' && ((/\bexile (?:this|target|up to one target)? ?[^.]*card from (?:your|a) graveyard\b/.test(before) || /\bexiled? (?:it|that card|target [a-z ]*card|target nonland permanent card)\b/.test(before) || /\bexile target nonland permanent\b/.test(before)) || (prev && /^(exile|reanimate)$/.test(prev.op)))) of = 'last';
+    // "When this creature enters / evolves …, create tokens that are copies of it": the trigger's own permanent
+    if (of === 'evt' && /^(it|them)\b/.test(what) && /^(?:[^—]*— )?(?:when|whenever|at the beginning of [^,]*, if) this (?:creature|permanent|artifact|enchantment)\b/.test(aw) && !/\b(?:another|other)\b/.test(aw.split(',')[0])) of = 'self';
+    // "Choose target creature you control. Create a token that's a copy of that creature. Each opponent may create a token
+    // that's a copy of that creature …" (Tempt with Reflections): the one effect with the target copies it; the others copy
+    // the creature the first one copied ('chosen': ctx.copyOrig)
+    if (/\bchoose target\b/.test(aw) && /^(?:that creature|the chosen creature)\b/.test(what)) of = e.target && e.target.n_targets ? 'target' : 'chosen';
+    // "For each opponent, choose a creature that player controls. Create a token that's a copy of one of those creatures,
+    // except its power is equal to the total power of those creatures, its toughness … total toughness …" (Benthic Anomaly):
+    // the choices are made as it resolves (not targets); one of them is copied, with the summed P/T ('opp_choice', sumPT)
+    let sumPT = false;
+    if (!of && /^one of those creatures\b/.test(what) && /\bfor each opponent, choose a creature that player controls\b/.test(t || aw)) {
+      of = 'opp_choice';
+      const sm = ex && /\bits power is equal to the total power of those creatures, its toughness is equal to the total toughness of those creatures,? (?:and )?/.exec(ex);
+      if (sm) { ex = ex.replace(sm[0], '').trim(); sumPT = true; }
+    }
+    if (!of) { rd.unread = 'copy of: ' + what.slice(0, 80); return rd; }
+    rd.copy = { of, except: ex ? exceptOf(ex) : null };
+    if (sumPT) rd.copy.except = Object.assign(rd.copy.except || {}, { sumPT: true });
+    if (rd.copy.except && rd.copy.except.unread) { rd.unread = rd.copy.except.unread; return rd; }
+    if (tok && /^half/.test(lc(tok.pt))) rd.copy.except = Object.assign(rd.copy.except || {}, { half: true });
+    // "Sacrifice / exile it at the beginning of the next end step / at end of combat" when no later exile effect of the ability
+    // does it (a later "Sacrifice it …" with no target reads as an opponent's edict in sacrifice_forced: the copy keeps it, Feldon)
+    { const lv = leaveOf(e, aw, effs); if (lv && lv.unread) { rd.unread = lv.unread; return rd; } if (lv) rd.copy.leave = lv; }
+    // encore (702.141a): for each opponent, a copy that attacks that opponent this turn if able; haste; sacrificed at end step
+    if (/\bfor each opponent\b/.test(own || aw) && /\battacks? that (?:opponent|player)\b/.test(own || aw)) rd.copy.eachOpp = /\btapped and attacking\b/.test(own || aw) ? 'attacking' : 'must_attack';
+    if (/\bother than defending player\b/.test(own || aw)) rd.copy.notDefending = true;
+    return rd;
+  }
+  if (!rd.token && (!tok || (!tok.name && !tok.types))) { rd.unread = 'token with no description: ' + (t || aw).slice(0, 100); return rd; }
+  // ── Everywhere (every basic land type) ──
+  { const m = /\bland token named ([a-z' -]+?) that is every basic land type\b/.exec(t || aw); if (m) rd.everyBasic = { name: m[1].replace(/\b\w/g, c => c.toUpperCase()) }; }
+  // ── X/X ──
+  if (tok && /^x\/x$/.test(lc(tok.pt))) {
+    // the effect's own sentence first (its words, or the one sentence of the ability that creates), then the ability
+    const sens = [t, own].concat(aw.split(/(?<=[.!])\s+/).filter(x => /\bx\/x\b/.test(x))).filter(Boolean).map(x => x.replace(/\.$/, ''));
+    const sen = sens.find(x => /\bx\/x\b/.test(x)) || sens[0] || '';
+    const where = /\bwhere x is ([^.]+)/.exec(sen) || sens.map(x => /\bwhere x is ([^.]+)/.exec(x)).find(Boolean);
+    if (/where x is the number of cards in your hand/.test(sen)) rd.pt = { x: 'hand' };
+    else if (where && /^the mana value of the exiled card$/.test(where[1].trim())) rd.pt = { x: 'exiled_mv' };
+    else if (e.n && e.n.kind === 'x' && /\bcreate x x\/x\b/.test(sen)) rd.pt = { x: 'x_many' };
+    else if (where) rd.pt = { x: 'where', what: where[1].trim() };
+    else if (/\{x\}|\bx\b/.test(aw)) rd.pt = { x: 'x' };
+    else { rd.unread = 'token X/X: X not read: ' + (t || aw).slice(0, 100); return rd; }
+  }
+  // ── "for each opponent, create a … token that's tapped and attacking that player" (Adeline): YOU create one per opponent
+  //    (the data files it as each opponent creating one) ──
+  if (/^(?:then )?for each opponent, (?:you )?create\b/.test(sentence)) rd.perOpp = true;
+  // ── who: "the exiled card's owner creates …" (Skyclave Apparition): the owner of the card exiled with this permanent ──
+  if (/^the exiled card'?s owner creates\b/.test(t)) rd.who = 'exiled_owner';
+  // ── how many: "X, the number of …" (the data keeps the X in front): the amount itself ──
+  { const f = norm(e.n && e.n.formula); const m = /^x,? (?:where x is )?(the number of .+|the amount of .+|equal to .+)$/i.exec(f); if (e.n && e.n.kind === 'variable' && m) rd.n = { kind: 'variable', formula: m[1] }; }
+  // ── how many: a die roll ──
+  { const die = /roll a d(\d+)\b/.exec(t || aw); if (die && /equal to the result/.test(lc(e.n && e.n.formula) + ' ' + (t || aw))) rd.die = +die[1]; }
+  // ── made, then gone: "Exile them at the beginning of the next end step" (Elemental Mastery) ──
+  { const lv = leaveOf(e, aw, effs); if (lv && lv.unread) rd.unread = lv.unread; else if (lv) rd.leave = lv; }
+  return rd;
+}
+
+module.exports = { parse, read, modOf, exceptOf, copyOf };

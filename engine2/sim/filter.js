@@ -468,6 +468,10 @@ function quantity(g, n, ctx, dflt) {
   // (Minds Aglow): the payments are made once, as it resolves (Game#joinForces), before anything uses X.
   if (/\btotal amount of mana paid this way\b/i.test(String(n.formula || '')) || (n.kind === 'x' && !n.formula && ctx && /\bwhere x is the total amount of mana paid this way\b/i.test(ctx.abilityText || ''))) return ctx && g.joinForces ? g.joinForces(ctx) : null;
   if (n.kind === 'fixed') return n.value == null ? (dflt === undefined ? 1 : dflt) : n.value;
+  // "For each opponent who does, …" written as a formula (Tempt with Reflections): the tempting offer's count (effects runList)
+  if (/^for each opponents? who (?:does|do)$/i.test(String(n.formula || '').trim()) && ctx) return ctx.tempted || 0;
+  // "X, where X is the number of creatures exiled this way" (Sunfall): what the effect before it removed (ctx.removedAll)
+  if (/^(?:x,? (?:where x is )?)?the number of [a-z ]+ (?:destroyed|exiled|sacrificed) this way$/i.test(String(n.formula || '').trim()) && ctx && ctx.removedAll) return ctx.removedAll.length;
   // X on a permanent that was cast with X ("When this enters, create X tokens"): what was paid.
   if (n.kind === 'x' && !(ctx && ctx.x != null) && !n.formula && ctx && ctx.src && ctx.src.paidX != null) return ctx.src.paidX;
   // "Bolster X, where X is the number of cards in your hand" (Sunbringer's Touch): with no {X} to pay, X is the formula.
@@ -756,6 +760,8 @@ function condition(g, cond, ctx) {
   if (mm) { const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
   const t = lc(cond.text).trim().replace(/[.,]$/, '');
   if (/^(you may|may )/.test(t) || t === 'may') return true;
+  // "As long as equipped/enchanted creature is legendary, it has hexproof" (Champion's Helm, Gimli's Axe, Combat Research): the host now
+  if (/^(?:as long as )?(?:equipped|enchanted) creature is legendary$/.test(t)) { const h = src && src.attachedTo; return !!(h && h.zone === 'battlefield' && h.def.supertypes && h.def.supertypes.has('legendary')); }
   // Slaughter the Strong: the choice itself (effects.js sacrifice_forced makes it), not a condition
   if (/^each player chooses any number of creatures they control with total power \d+ or less$/.test(t)) return true;
   if (/^if this spell'?s (freerunning|harmonize|impending) cost was paid$/.test(t)) return !!(src && src.castMode === /^if this spell'?s (\w+)/.exec(t)[1]);   // K7b (Game#cast: obj.castMode)
@@ -834,6 +840,11 @@ function condition(g, cond, ctx) {
     if (/^unless it'?s your turn$/.test(t)) return g.table ? g.table.active !== g : g.phase === 'opp';   // "enters tapped unless it's your turn"
     // Phelia: "If it entered under your control" — the card just returned is on your battlefield.
     if (/^if it entered under your control$/.test(t)) { const o = ctx && ctx.last && ctx.last[0]; return !!o && o.zone === 'battlefield' && (o.home || g) === g && g.bf.includes(o); }
+    // Adapt N (701.46a): "If this creature has no +1/+1 counters on it, put N +1/+1 counters on it."
+    { const hn = src && /^if (?:this creature|it) has no ([+-]\d\/[+-]\d|[a-z]+) counters on it$/.exec(t); if (hn) return !(((src.counters || {})[hn[1]] || 0) > 0); }
+    // "If Denry Klin has counters on it" / "if The Ozolith has counters on it": this permanent, a counter of any kind.
+    { const hn = src && /^if (.+?) has (?:one or more )?counters on it$/.exec(t); const nm = String((src && src.def && src.def.name) || '').toLowerCase();
+      if (hn && (hn[1] === nm || hn[1] === nm.split(',')[0] || /^(?:it|this [a-z]+)$/.test(hn[1]))) return Object.values(src.counters || {}).some(v => v > 0); }
     { const hc = /^if (it|this creature) (has|doesn'?t have) an? ([a-z+\/0-9-]+) counter on it$/.exec(t);
       if (hc && src) { const n = ((src.counters || {})[hc[3]] || 0) > 0; return hc[2] === 'has' ? n : !n; } }
     if (/^if an ability of an artifact, creature, or planeswalker is countered this way$/.test(t)) return !!(ctx && ctx.counteredFrom);   // effects counter_spell
@@ -1049,6 +1060,15 @@ function condition(g, cond, ctx) {
     if (/^if it'?s a token$/.test(t) && about) return !!about.isToken;
     if (/^if it'?s modified$/.test(t) && about) return Object.values(about.counters || {}).some(v => v > 0) || g.bf.some(o => o.attachedTo === about);
     if (/^if it had no counters on it$/.test(t) && about) return !Object.values(about.counters || {}).some(v => v > 0);
+    // "If it had counters on it" (The Ozolith, Scolding Administrator, Host of the Hereafter): the permanent that left, as it
+    // last existed on the battlefield (its last known counters).
+    if (/^if it had (?:one or more )?counters on it$/.test(t) && about) return Object.values((about.zone === 'battlefield' ? about.counters : about.lastCounters || about.counters) || {}).some(v => v > 0);
+    // "If it's not a Kree" (Captain Marvel): the permanent the trigger is about, a subtype it does not have.
+    { const ns = /^if it'?s not an? ([a-z]+)$/.exec(t);
+      if (ns && about && !/^(?:token|creature|land|artifact|enchantment|planeswalker|permanent|battle)$/.test(ns[1])) return !hasSub(g, about, ns[1]); }
+    // "Put a counter of that kind on target permanent you control if it doesn't have a counter of that kind on it" (Aven
+    // Courier): the effect itself puts one only of a kind it lacks (effects.js anotherKind, scope 'courier').
+    if (/^if it doesn'?t have a counter of that kind on it$/.test(t)) return true;
     const pt = /^if (?:its|that creature'?s) (power|toughness) is (\d+) or (greater|less)$/.exec(t) || /^if (?:it|that creature) has (power|toughness) (\d+) or (greater|less)$/.exec(t);
     if (pt && about) { const v = g.chars(about)[pt[1]]; return pt[3] === 'greater' ? v >= +pt[2] : v <= +pt[2]; }
     if (/^if an opponent controls more lands than you$/.test(t)) { const mine = g.bf.filter(o => o.def.isLand).length; return g.livingOpps().some(p => p.lands > mine); }
@@ -1086,6 +1106,8 @@ function condition(g, cond, ctx) {
     if (hm && ctx && ctx.x != null) return hm[2] === 'more' ? ctx.x >= +hm[1] : ctx.x <= +hm[1];
     if (/^if you (haven'?t|didn'?t) cast a spell this turn$/.test(t)) return g.you.spellsThisTurn === 0;
     { const sl = /^as long as you have at least (\d+) life more than your starting life total$/.exec(t); if (sl) return g.you.life >= 40 + +sl[1]; }
+    // "as long as an opponent has 10 or less life" (Bloodghast, Ruthless Cullblade, Guul Draz Vampire): any living opponent now
+    { const ol = /^as long as an opponent has (\d+|one|two|three|four|five|ten) or less life$/.exec(t); if (ol) { const n = num(ol[1]); return g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= n); } }
     { const lm = /^if an opponent lost (\d+|two|three|four|five) or more life this turn$/.exec(t);
       if (lm) { const n = num(lm[1]); return g.livingOpps().some(p => (p.game ? p.game.lostThisTurn() : (p.lostKey === g.turnKey ? p.lostTurn : 0)) >= n); } }
     if (/^if you (didn'?t|haven'?t) (?:lose|lost) life this turn$/.test(t)) return g.lostThisTurn() === 0;

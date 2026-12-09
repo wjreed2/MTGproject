@@ -1,4 +1,5 @@
 'use strict';
+const RM = require('./read/add_mana');
 // Counters that hurt the permanent's controller (removing them helps that player).
 const COUNTERS_BAD = new Set(['-1/-1', 'stun', 'time', 'bounty', 'doom', 'ice']);
 // engine2/sim — the default goldfish pilot. A deliberately simple, deterministic policy:
@@ -687,7 +688,7 @@ function makePilot(options) {
       const effs = spellEffects(d);
       if (effs.length && effs.every(e => e.op === 'add_mana')) {
         let made = 0; const cols = new Set();
-        for (const e of effs) { const n = e.n ? F.quantity(g, e.n, { src: obj }, null) : 1; const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? parseProduced(e.mana, Math.min(n, 50), g.identity) : []); made += u ? u.length : 1; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
+        for (const e of effs) { const n = e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text); const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? parseProduced(e.mana, Math.min(n, 50), g.identity, RM.anyUnit(e, d.text)) : []); made += u ? u.length : 1; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
         const avail = g.available(), after = avail - d.mv + made;
         // Its coloured mana has to be the right colour for what it is buying.
         const off = o => ((o.def.cost && o.def.cost.pips) || []).filter(pp => ![...cols].some(ch => String(pp).includes(ch))).length;
@@ -939,7 +940,7 @@ function makePilot(options) {
       if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr });
     }
     for (const o of g.you.graveyard) if (g.hasFlashback(o)) add(o, 'flashback');
-    for (const o of g.you.graveyard) if (o.def.alternative.some(a => a.name === 'escape')) add(o, 'escape');
+    for (const o of g.you.graveyard) if (o.def.alternative.some(a => a.name === 'escape') || (g.escapeGrant && g.escapeGrant(o))) add(o, 'escape');
     // Harmonize (K7b): from the graveyard whenever it is worth casting (the creature to tap: chooseHarmonize).
     for (const o of g.you.graveyard) if (o.def.harmonize && !o.def.isLand) add(o, 'harmonize');
     // Freerunning (K7b): once an Assassin or commander of ours dealt combat damage to a player this turn, the freerunning cost
@@ -1736,12 +1737,12 @@ function makePilot(options) {
     },
     /** Before attackers: crew Vehicles when that adds more power than it taps down. */
     crew(g) {
-      for (const v of g.bf.filter(o => o.def.isVehicle && o.def.crew && !o.tapped && !o.sick && o.crewedKey !== g.turnKey)) {
+      for (const v of g.bf.filter(o => o.def.isVehicle && g.crewOf(o) && !o.tapped && !o.sick && o.crewedKey !== g.turnKey)) {
         const idle = g.bf.filter(o => g.isCreature(o) && !o.tapped && !canAttack(g, o)).sort((a, b) => g.chars(b).power - g.chars(a).power);
         const able = g.bf.filter(o => g.isCreature(o) && !o.tapped && canAttack(g, o)).sort((a, b) => g.chars(a).power - g.chars(b).power);
         const crew = []; let sum = 0, lost = 0;
-        for (const o of idle.concat(able)) { if (sum >= v.def.crew) break; const p = g.crewPower ? g.crewPower(o) : Math.max(0, g.chars(o).power); if (!p) continue; crew.push(o); sum += p; if (able.includes(o)) lost += p; }
-        if (sum < v.def.crew) continue;
+        for (const o of idle.concat(able)) { if (sum >= g.crewOf(v)) break; const p = g.crewPower ? g.crewPower(o) : Math.max(0, g.chars(o).power); if (!p) continue; crew.push(o); sum += p; if (able.includes(o)) lost += p; }
+        if (sum < g.crewOf(v)) continue;
         const gain = Math.max(0, g.chars(v).power) + (v.def.triggers.some(r => r.a.trigger.event === 'attack' && effects.estimate(g, r.a.effects, {}) > 0) ? 2 : 0);
         if (gain > lost) g.crew(v, crew);
       }
@@ -1970,6 +1971,46 @@ function makePilot(options) {
       let best = 0, bv = -Infinity;
       rooms.forEach((r, i) => { const v = effects.estimate(g, r.effects || [], {}); if (v > bv) { bv = v; best = i; } });
       return best;
+    },
+    /** "Add N mana of any one color" as it resolves: the colour among `opts` that the cards in hand (and the commander) ask for most. */
+    chooseManaColour(g, obj, opts, n) {
+      const want = {}; for (const c of opts) want[c] = 0;
+      const cards = g.you.hand.concat((g.you.command || []));
+      for (const o of cards) { if (o === obj || !o.def || o.def.isLand) continue; for (const p of ((o.def.cost && o.def.cost.pips) || [])) for (const c of p) if (c in want) want[c] += 1 / p.length; }
+      let best = null; for (const c of opts) if (c !== 'C' && (best == null || want[c] > want[best])) best = c;
+      return best && want[best] > 0 ? best : ([...opts].find(c => g.identity.includes(c)) || opts[0]);
+    },
+    /**
+     * Protection from one quality among `opts` ('from colorless' / 'from artifacts' or a colour letter), for `targets`
+     * (Giver of Runes, Angelic Intervention): the quality most of the opponents' nonland permanents have.
+     */
+    /**
+     * A card type (Pippin's "protection from the card type of your choice", Serra's Emissary's "choose a card type"): the type
+     * most of the opponents' nonland permanents have (creatures on a tie; instants when they have none).
+     */
+    /** One keyword of a choice ("your choice of vigilance, lifelink, or indestructible"): the first of a fixed preference. */
+    chooseKeyword(g, src, opts, targets) {
+      const PREF = ['indestructible', 'double strike', 'protection', 'hexproof', 'first strike', 'deathtouch', 'flying', 'menace', 'trample', 'shadow', 'lifelink', 'haste', 'vigilance', 'reach'];
+      const rank = o => { const i = PREF.findIndex(k => o === k || o.startsWith(k + ' ')); return i < 0 ? 99 : i; };
+      return opts.slice().sort((a, b) => rank(a) - rank(b))[0];
+    },
+    chooseCardType(g, src, opts, targets) {
+      const n = new Map(opts.map(o => [o, 0]));
+      for (const o of g.foreignBf ? g.foreignBf() : []) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1);
+      if (n.has('creature')) n.set('creature', n.get('creature') + 0.5);
+      const best = [...n].sort((a, b) => b[1] - a[1])[0];
+      return best && best[1] >= 1 ? best[0] : (opts.includes('instant') ? 'instant' : opts[0]);
+    },
+    chooseProtectionQuality(g, src, opts, targets) {
+      const n = new Map(opts.map(o => [o, 0]));
+      for (const o of g.foreignBf ? g.foreignBf() : []) {
+        if (o.def.isLand) continue;
+        for (const c of o.def.colors || []) if (n.has(c)) n.set(c, n.get(c) + 1);
+        if (!(o.def.colors || []).length && n.has('from colorless')) n.set('from colorless', n.get('from colorless') + 1);
+        if (o.def.types.has('artifact') && n.has('from artifacts')) n.set('from artifacts', n.get('from artifacts') + 1);
+        if (o.def.isCreature && n.has('from creatures')) n.set('from creatures', n.get('from creatures') + 1);
+      }
+      return [...n].sort((a, b) => b[1] - a[1])[0][0];
     },
     chooseColor(g, obj) {
       const n = { W: 0, U: 0, B: 0, R: 0, G: 0 };
@@ -2215,6 +2256,53 @@ function makePilot(options) {
     choosePartnerWith(g, name, card) { return !!card; },
     /** A token put onto the battlefield attacking (mobilize): the player its maker attacks. */
     chooseTokenDefender(g, tok, opps, dflt) { return dflt; },
+    /**
+     * Counter replacements in an order (616.1: the affected permanent's controller, or the affected player, chooses): the
+     * most counters, unless they are counters it does not want on its own permanent or itself (-1/-1, stun, poison …).
+     * opts: [{ n, order: [card names] }]
+     */
+    chooseCounterOrder(g, obj, kind, opts) {
+      const bad = /^-|\/-/.test(kind) || ['stun', 'poison', 'rad', 'age', 'doom', 'bounty', 'hit', 'depletion', 'corpse', 'blight'].includes(kind);
+      return opts.reduce((a, b) => ((bad ? b.n < a.n : b.n > a.n) ? b : a));
+    },
+    /** "Distribute N counters among …" (601.2d): as evenly as possible (null: the engine's even split). */
+    chooseDistribution(g, targets, n, src) { return null; },
+    /**
+     * A counter kind from `kinds`: "enters with your choice of …" (Denry Klin), "choose a counter on …" (why 'another': a
+     * kind to add one more of), "move a counter" (why 'move'). On its own permanent (or itself) the AI wants more of the
+     * good kinds; from an opponent's it takes the good kinds; a +1/+1 counter when it is one of them.
+     */
+    chooseCounterKind(g, src, kinds, why) {
+      const mine = !src || !src.def || (src.home || g) === g;
+      if (why === 'move' && mine) { const bad = kinds.find(k => COUNTERS_BAD.has(k)); if (bad) return bad; }
+      const good = kinds.filter(k => !COUNTERS_BAD.has(k));
+      if (why === 'another' && !mine) return kinds.find(k => COUNTERS_BAD.has(k)) || kinds[0];
+      return good.includes('+1/+1') ? '+1/+1' : good.includes('loyalty') ? 'loyalty' : good[0] || kinds[0];
+    },
+    /**
+     * "Move any number of counters from A onto B" (Resourceful Defense, Slippery Bogbonder): which of `have` ([[kind, n]…],
+     * on `from`) to move onto `to`: every good one onto its own permanent; the harmful ones only onto an opponent's.
+     */
+    chooseCountersToMove(g, from, to, have, src) {
+      const toFoe = !!to && (to.home || g) !== g;
+      return have.filter(([k]) => (toFoe ? COUNTERS_BAD.has(k) : !COUNTERS_BAD.has(k)));
+    },
+    /**
+     * "Choose a counter on target permanent or player. Give it another counter of that kind" (Animation Module, Maulfist
+     * Revolutionary): its own permanent with the most good counters, else an opponent's with the most harmful ones, else
+     * itself (energy, experience), else an opponent with poison. With orRemove (Quarry Hauler, Clockspinning) an opponent's
+     * permanent with good counters will do too (one is removed). Returns a permanent or a Game (a player).
+     */
+    chooseCounterTarget(g, perms, players, src, orRemove) {
+      const score = o => { const mine = (o.home || g) === g; let v = 0; for (const [k, c] of Object.entries(o.counters || {})) if (c > 0) v += (mine ? !COUNTERS_BAD.has(k) : COUNTERS_BAD.has(k) || !!orRemove) ? 1 : -1; return v; };
+      const best = perms.slice().sort((a, b) => score(b) - score(a))[0];
+      if (best && score(best) > 0) return best;
+      if (players.includes(g) && Object.entries(g.you.pcounters || {}).some(([k, v]) => v > 0 && k !== 'rad')) return g;
+      const foe = players.find(h => h !== g && h.you.poison > 0);
+      return foe || best || players[0] || null;
+    },
+    /** "Put another counter of that kind on it or remove one from it" (Quarry Hauler): add good kinds on its own permanents and harmful ones on an opponent's. */
+    chooseAddOrRemove(g, o, kind, src) { const mine = (o.home || g) === g; return mine === !COUNTERS_BAD.has(kind) ? 'add' : 'remove'; },
     /** Read ahead (702.155): the chapter to start at — the first, unless a later one is worth more on its own (here: the first). */
     chooseReadAhead(g, saga, last) { return 1; },
     /**

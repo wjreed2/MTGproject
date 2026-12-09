@@ -46,7 +46,7 @@ function instantSpell(g, def) {
     const w = m[1].trim().toLowerCase();
     if (!w || (w.includes('creature') && def.isCreature) || (w.includes('noncreature') && !def.isCreature) || def.types.has(w.replace(/ $/, ''))) return true;
   }
-  return false;
+  return !!(g.flashOk && g.flashOk(def));                     // a permission for this turn / until their next turn (Game#flashOk)
 }
 
 /** Run engine reads that might log "not modelled" without logging (the human seat collects them instead). */
@@ -150,7 +150,7 @@ function castCandidates(g) {
     if (altOf(o.def, 'alt') && altReady(g, o, altOf(o.def, 'alt'))) add(o, 'alt');
     // Emerge (sacrifice a creature, the emerge cost less its mana value) and warp (cast from hand for the warp cost).
     if (altOf(o.def, 'emerge') && g.bf.some(x => g.isCreature(x))) add(o, 'emerge');
-    if (altOf(o.def, 'warp')) add(o, 'warp');
+    if (altOf(o.def, 'warp', g, o)) add(o, 'warp');
     // Morph / megamorph / disguise: face down for {3}, a nameless 2/2 (turned face up later for its cost).
     if (g.morphInfo && g.morphInfo(o.def)) add(o, 'facedown', { faceDown: true });
     // Foretell: exiled face down for {2} during your turn (a special action), cast on a later turn for the foretell cost.
@@ -176,7 +176,7 @@ function castCandidates(g) {
   }
   for (const o of g.you.graveyard) {
     if (g.hasFlashback ? g.hasFlashback(o) : (o.def.alternative || []).some(a => a.name === 'flashback')) add(o, 'flashback');
-    if ((o.def.alternative || []).some(a => a.name === 'escape')) add(o, 'escape');
+    if ((o.def.alternative || []).some(a => a.name === 'escape') || g.escapeGrant(o)) add(o, 'escape');
     // Harmonize (702.180, K7b): from the graveyard for its harmonize cost, tapping up to one creature (asked as it is cast).
     if (o.def.harmonize && !o.def.isLand) add(o, 'harmonize');
     // Disturb: the back face, transformed, for the disturb cost.
@@ -390,7 +390,19 @@ function substInfo(g, obj) {
 }
 
 /** A card's alternative cost of this kind ('emerge', 'warp', 'alt': "pay {U} rather than its mana cost if …"), or null. */
-function altOf(def, mode) {
+function altOf(def, mode, g, obj) {
+  // A warp granted to this card while in hand ("Artifact cards and red creature cards in your hand have warp {2}{R}",
+  // Tannuk): a static grant_keyword of the player's (read/grant_keyword.js form card_grant, zone hand).
+  if (mode === 'warp' && g && obj && obj.zone === 'hand' && !(def.alternative || []).some(a => a.name === 'warp')) {
+    const RD = require('../sim/read/grant_keyword'), F = require('../sim/filter');
+    for (const src of g.bf) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword') continue;
+      const rd = RD.read(e, rec.a, src.def);
+      if (rd.form !== 'card_grant' || rd.kw !== 'warp' || rd.zone !== 'hand' || src.neutered || !g.active(src, rec)) continue;
+      const f = Object.assign({}, e.target.object, { zone: null, all: false });
+      if (F.matches(g, f, obj, src)) return { name: 'warp', cost: rd.cost, text: 'Warp ' + rd.cost, granted: src };
+    }
+  }
   for (const a of (def && def.alternative) || []) {
     const cost = String(a.cost || '');
     if (mode === 'emerge' && a.name === 'emerge' && /\{/.test(cost)) return a;
@@ -419,7 +431,7 @@ const emergeCands = g => g.bf.filter(o => g.isCreature(o) && o.zone === 'battlef
  * creature named, the one that makes it cheapest. Returns the castable info plus { liveMode, sac }.
  */
 function altInfo(g, obj, mode, sac) {
-  const a = altOf(obj.def, mode);
+  const a = altOf(obj.def, mode, g, obj);
   if (!a || obj.zone !== 'hand') return null;
   const one = s => {
     const base = altCost(a), front = obj.def;
@@ -552,9 +564,9 @@ function legalActions(g, opts) {
       out.push({ id: 'act:' + keyOf(obj) + '#L' + rec.loyalty + ':' + obj.def.loyaltyAbilities.indexOf(rec), type: 'activate', card: card(obj), ability: 'L' + obj.def.loyaltyAbilities.indexOf(rec), label: `${obj.def.name} (${rec.loyalty > 0 ? '+' : ''}${rec.loyalty}): ${String(rec.a.text || '').replace(/^[−+-]?\d+:\s*/, '').slice(0, 70)}`, cost: (rec.loyalty > 0 ? '+' : '') + rec.loyalty + ' loyalty', speed: 'sorcery', _: { kind: 'loyalty', obj, rec } });
     }
     // Crew: tap creatures with enough power (instant speed).
-    if (obj.def.isVehicle && obj.def.crew && obj.crewedKey !== g.turnKey) {
+    if (obj.def.isVehicle && g.crewOf(obj) && obj.crewedKey !== g.turnKey) {
       const pow = g.bf.filter(x => x !== obj && g.isCreature(x) && !x.tapped).reduce((n, x) => n + g.crewPower(x), 0);
-      if (pow >= obj.def.crew) out.push({ id: 'act:' + keyOf(obj) + '#crew', type: 'activate', card: card(obj), ability: 'crew', label: `Crew ${obj.def.name} (crew ${obj.def.crew})`, cost: `tap creatures with power ${obj.def.crew}`, speed: 'instant', crew: obj.def.crew, _: { kind: 'crew', obj } });
+      if (pow >= g.crewOf(obj)) out.push({ id: 'act:' + keyOf(obj) + '#crew', type: 'activate', card: card(obj), ability: 'crew', label: `Crew ${obj.def.name} (crew ${g.crewOf(obj)})`, cost: `tap creatures with power ${g.crewOf(obj)}`, speed: 'instant', crew: g.crewOf(obj), _: { kind: 'crew', obj } });
     }
     // A prepared creature's spell.
     if (obj.prepared && obj.def.prepDef) {
@@ -681,7 +693,7 @@ function whyNotCast(g, obj, mode) {
     return `${name} (${MODE_WORD[mode]}) ${manaReason(g, mode === 'fuse' ? fd.cost : parseCost(String((obj.def.alternative.find(x => x.name === 'awaken') || {}).cost || '')), obj)}`;
   }
   if (ALT_LIVE.includes(mode)) {
-    const a = altOf(obj.def, mode);
+    const a = altOf(obj.def, mode, g, obj);
     if (!a) return `${name} has no ${MODE_WORD[mode]}`;
     if (obj.zone !== 'hand') return `${name}: ${mode === 'alt' ? 'that cost' : mode} is only from your hand`;
     if (mode === 'alt' && !altReady(g, obj, a)) return `${name}: ${String((a.condition || {}).text || 'its condition').replace(/\.$/, '')} — not now`;

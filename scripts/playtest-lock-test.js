@@ -55,5 +55,24 @@ console.log('reading check');
   check('no field: "you may" and a free-text filter are counted, not held against the card', nf([ab('You may destroy target nonland permanent.', [{ op: 'destroy', target: { who: 'any', object: { types: ['permanent'], text: 'nonland' } }, text: 'You may destroy target nonland permanent.' }])], 'You may destroy target nonland permanent.') === 'filter_text,optional');
   check('words shared by two effects are not held against either', codes([ab('Target opponent loses 1 life and you gain 1 life.', [{ op: 'lose_life', n: { kind: 'fixed', value: 1 }, target: { who: 'target_opponent' }, text: 'Target opponent loses 1 life and you gain 1 life.' }, { op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Target opponent loses 1 life and you gain 1 life.' }])], 'Target opponent loses 1 life and you gain 1 life.') === '');
 }
+{
+  console.log('proven by a table test');
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const L = require('./playtest-card-lock');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lock-'));
+  fs.mkdirSync(path.join(dir, 'scripts'));
+  fs.writeFileSync(path.join(dir, 'scripts', 't.js'), '// plays Grizzly Bears\n');
+  fs.writeFileSync(path.join(dir, 'scripts', 'u.js'), '// plays Craw Wurm\n');
+  fs.writeFileSync(path.join(dir, 'scripts', 'f.json'), '{"cards":["Serra Angel"]}');
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ scripts: { test: 'node scripts/a.js && node scripts/t.js && node scripts/t.js scripts/f.json' } }));
+  fs.writeFileSync(path.join(dir, 'p.json'), JSON.stringify({ cards: { 'Grizzly Bears': { test: 'scripts/t.js' }, 'Hill Giant': { test: 'scripts/t.js' }, 'Craw Wurm': { test: 'scripts/u.js' }, 'Air Elemental': { test: 'scripts/none.js' }, 'Serra Angel': { test: 'scripts/t.js', fixture: 'scripts/f.json' } } }));
+  const pv = L.provenCards(path.join(dir, 'p.json'), dir);
+  check('an entry holds only when its test is in the npm test chain and names the card (in the script or its fixture)', pv.has('Grizzly Bears') && pv.has('Serra Angel') && !pv.has('Hill Giant') && !pv.has('Craw Wurm') && !pv.has('Air Elemental'), [...pv.keys()]);
+  const out = L.dropProven({ 'Grizzly Bears': ['the deck check never saw this work: X'], 'Hill Giant': ['the deck check never saw this work: Y'], 'Craw Wurm': ['the deck check never saw this work: Z', 'not built: W'] }, new Map([['Grizzly Bears', 't'], ['Craw Wurm', 't']]));
+  check('a proven card loses only its "never saw this work" reasons', !out['Grizzly Bears'] && out['Hill Giant'].length === 1 && out['Craw Wurm'].join() === 'not built: W', out);
+  const real = L.provenCards();
+  check('every entry in engine2/fixtures/card-lock-proven.json holds', Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'engine2', 'fixtures', 'card-lock-proven.json'), 'utf8')).cards).every(c => real.has(c)));
+  fs.rmSync(dir, { recursive: true, force: true });
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

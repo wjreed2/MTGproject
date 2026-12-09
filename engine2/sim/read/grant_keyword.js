@@ -1,0 +1,226 @@
+'use strict';
+// Reader for the part grant_keyword (P1, 9 Dec): every wording decision about "<who> gains/has <keyword> [for how long]"
+// is made here, once, when the card is loaded. The handler (effects.js OPS.grant_keyword) and the static path
+// (game.js continuous / _chars / playerShroud) read only the fields this writes under `e.rd`:
+//
+//   kw        the keyword, lower case ("can't be blocked" is 'unblockable')
+//   until     'eot' | 'next_turn' | 'permanent' (a static's grant lasts while the static applies: that is the static path)
+//   form      'plain'              a keyword the engine reads from a permanent's characteristics (GRANT_READ)
+//             'goad'               "goad target creature" filed as a keyword grant
+//             'regenerate'         "Regenerate <it/target creature>": a regeneration shield (701.19), not a keyword
+//             'player_protection'  "You gain protection from everything" (The One Ring)
+//             'player_hexproof'    "You gain hexproof until end of turn" (a player, 702.11b)
+//             'player_shroud'      "You have shroud" (a static of the player's: Game#playerShroud)
+//             'player_hexproof_static' "You have hexproof" (Leyline of Sanctity: Game#playerHexproof)
+//             'prepared'           "this creature becomes prepared"
+//             'protection'         protection from a quality: `prot` (the words after "protection", e.g. 'from black and
+//                                  from green') or `protChoose` 'colour' (the colour chosen as it resolves)
+//             'hexproof_from'      hexproof from a colour: `hexFrom` 'W'… or 'chosen'
+//             'toxic'              `toxicN`
+//             'card_grant'         granted to cards in a zone (`zone`, `cost`) and read where they are cast: Ninja Teen's
+//                                  sneak (cards.js def.gySneak), Tannuk's warp (live/legal.js altOf); the static path skips it
+//             'cast_flash'         "You may cast [creature] spells as though they had flash" (a static): a cast permission
+//                                  (Game#flashOk, `spellType`), not a grant to a permanent
+//             'flash_turn'         the same for this turn only (Alchemist's Refuge): effects.js sets g.flashTurn
+//             'spell_kw'           "Creature spells you cast have convoke": spells (Game#spellKw, `spell`)
+//             'player_prot'        "You … have protection from the chosen card type": the player (Game#playerProtFrom)
+//             'ward'               `ward` (the cost words) or null when the card gives none
+//   anaphor   "It …" / "That creature …" without "target": an earlier clause's target takes precedence over ctx.last
+//   anyPermanent (regenerate) its object is not only creatures ("Regenerate target artifact")
+//   lastRef   "That token gains haste" / "it gains haste" after the ability made something: what it just made (ctx.last)
+//   revived   "It gains haste" right after a return from the graveyard (runList's ctx.revived path)
+//   afterPump "Target creature gets +3/+2 and gains trample until end of turn" with no object or words on the grant: the
+//             creature the pump before it targeted (Aloe Alchemist)
+//   subject   (statics without a filter) { lose, gain } "Creatures you control with toxic lose toxic and gain infect";
+//             { all: 'creature', other } "(Other) creatures you control have trample"; { sub, attacking } "Attacking
+//             Elves you control have deathtouch" (on a noncreature that is not an Aura or Equipment)
+//   unread    the words not understood: the handler records a gap (Game#skip) and does nothing, never a guess
+//
+// parse(def) is called from cards.js castOptions; read(e, a, def) is also called lazily by the handler for effects built
+// at run time (granted abilities, token texts, restriction keywords), so every grant_keyword effect has `e.rd`.
+
+const COLOURS = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+// Keywords the engine reads from a permanent's current characteristics (Game#chars / hasKw / kwInstances / srcKw), so a
+// granted instance works where the rules apply it (combat in Table#canBlock / duel, damage in Game#damageCreature,
+// triggers in Game#combatPhase / move). Anything else granted to a permanent is unread.
+const GRANT_READ = new Set([
+  'flying', 'reach', 'trample', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'menace', 'vigilance', 'haste',
+  'indestructible', 'hexproof', 'shroud', 'defender', 'fear', 'intimidate', 'shadow', 'skulk', 'horsemanship', 'unblockable',
+  'infect', 'wither', 'flanking', 'exalted', 'prowess', 'persist', 'undying', 'myriad', 'afflict', 'battle cry', 'mentor',
+  'training', 'decayed', 'protection', 'ward', 'toxic', 'riot', 'enlist', 'exploit', 'umbra armor', 'totem armor',
+  // restriction keywords (rules.js restrictionKeywords; Table#canBlock, Game#forceGoaded, pilot canAttack)
+  'cant_attack', 'cant_block', 'blocked_only_by_black',
+  // granted keyword triggers (Game#kwTrigRecs builds the same records cards.js keywordTriggers makes for a printed one),
+  // crew (Game#crewOf), mobilize (k7c attacks), read ahead (Game#move, as the Saga enters)
+  'annihilator', 'extort', 'evolve', 'crew', 'mobilize', 'read ahead',
+  'islandwalk', 'swampwalk', 'forestwalk', 'mountainwalk', 'plainswalk', 'landwalk', 'desertwalk', 'nonbasic landwalk', 'snow landwalk', 'legendary landwalk',
+]);
+const ALIAS = { "can't be blocked": 'unblockable', 'cant be blocked': 'unblockable' };
+
+const norm = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+const untilOf = e => (e.duration === 'permanent' || e.duration === 'while_condition' ? 'permanent' : e.duration === 'until_your_next_turn' ? 'next_turn' : 'eot');
+
+/** "from black and from green" / "from the color of your choice" … → { prot } | { protChoose } | null (unread). */
+function protQuality(words) {
+  const raw = norm(words).replace(/^protection\s+/i, '').replace(/\s+until end of turn$/i, '').replace(/[.]$/, '');
+  const w = norm(words).toLowerCase().replace(/^protection\s+/, '').replace(/\s+until end of turn$/, '').replace(/[.]$/, '');
+  if (!w) return null;
+  // the colour is chosen as the ability resolves ("of your choice") or was chosen earlier ("the chosen color", "that color")
+  if (/^(?:from )?(?:the )?(?:colou?r of your choice|chosen colou?r)$/.test(w)) return { protChoose: 'colour' };
+  // "from colorless or from the color of your choice" (Giver of Runes, Angelic Intervention), "from artifacts or from the
+  // color of your choice" (Apostle's Blessing, Razor Barrier): one quality chosen as it resolves, among these
+  { const m = /^from (colorless|artifacts) or from the colou?r of your choice$/.exec(w); if (m) return { protChoose: 'colour', protAlso: 'from ' + m[1] }; }
+  // "the card type of your choice" (Pippin): chosen as it resolves; "the chosen card type" (Serra's Emissary): chosen as the
+  // permanent entered (Game#_entered, obj.chosenCardType)
+  if (/^(?:from )?the card type of your choice$/.test(w)) return { protChoose: 'type' };
+  if (/^(?:from )?(?:the )?chosen card type$/.test(w)) return { protChosenType: true };
+  const t = /^from /.test(w) ? w : 'from ' + w;
+  // creature types are capitalised in the printed words ("from Wizards", "from Elves"): table.protHits reads them as subtypes
+  const capital = new Set(raw.split(/[^A-Za-z-]+/).filter(x => /^[A-Z][a-z-]+s$/.test(x)).map(x => x.toLowerCase()));
+  // qualities table.protectedFrom reads: colours (any list "from X, from Y, and from Z"), each colour / all colours,
+  // everything, a card type (creatures, artifacts, enchantments, instants, sorceries, planeswalkers, lands), multicolored, monocolored, and "each color that's not in your commander's color identity"
+  const parts = t.split(/,?\s*(?:and\s+)?from\s+/).filter(Boolean);
+  const known = p => COLOURS[p] || /^(everything|colorless|creatures|artifacts|enchantments|instants|sorceries|planeswalkers|lands|each colou?r|all colou?rs|multicolou?red|monocolou?red|battles|mana value \d+ or (?:less|greater)|each colou?r that'?s not in your commander'?s colou?r identity)$/.test(p) || capital.has(p);
+  return parts.length && parts.every(known) ? { prot: t } : null;
+}
+
+function read(e, a, def) {
+  if (!e || e.op !== 'grant_keyword') return null;
+  if (e.rd) return e.rd;
+  const text = norm(e.text), at = norm(a && a.text), kind = a && a.kind;
+  const raw = norm(e.keyword).toLowerCase();
+  const rd = { kw: ALIAS[raw] || raw, until: untilOf(e), form: 'plain' };
+  const param = norm(e.keyword_param);
+  const who = e.target && e.target.who, f = e.target && e.target.object;
+  // "Enchanted creature loses all abilities and is a …" (Witness Protection): blank.js swaps the host's def (def.blankAura)
+  if (!raw && def && (def.blankAura || def.blankStatic) && /\bloses all abilities\b/i.test(text || at)) { rd.form = 'read_elsewhere'; rd.where = 'blank.js'; return (e.rd = rd); }
+  if (!raw) { rd.unread = 'no keyword: ' + (text || at || '(no words)'); return (e.rd = rd); }
+  // "gains your choice of …" (Gideon Blackblade, Wingnut, Jodah's Avenger): a choice of keyword, not modelled
+  // "gains your choice of vigilance, lifelink, or indestructible" (Gideon Blackblade, Wingnut, Jodah's Avenger): `choice`
+  // = [{ kw, prot? }], one picked as it resolves (pilot.chooseKeyword; the person is asked)
+  if (/,|\bor\b/.test(raw) || /\byour choice of\b/i.test(text)) {
+    const list = /,|\bor\b/.test(raw) ? raw : ((/\byour choice of (.+?)(?: until end of turn)?\.?$/i.exec(text) || [])[1] || '').toLowerCase();
+    const items = list.split(/,\s*(?:or\s+)?|\s+or\s+/).map(x => x.trim()).filter(Boolean).map(x => {
+      const pm = /^protection (from .+)$/.exec(x), q = pm && protQuality(pm[1]);
+      return pm ? (q && q.prot ? { kw: 'protection', prot: q.prot } : null) : GRANT_READ.has(ALIAS[x] || x) ? { kw: ALIAS[x] || x } : null;
+    });
+    if (items.length < 2 || items.some(x => !x)) { rd.unread = 'a choice of keywords: ' + (text || raw); return (e.rd = rd); }
+    rd.form = 'choice'; rd.choice = items; rd.kw = items.map(x => x.kw).join('|'); return (e.rd = rd);
+  }
+
+  // Who: the thing this ability just made ("That token gains haste", "Create a token … It gains haste")
+  if (/\b(it|that token|those tokens|the token|except it)\b/i.test(text) || (/^that creature gains\b/i.test(text) && (!f || /^that creature$/i.test(norm(f.text))))) rd.lastRef = true;
+  if (!f && /^(it|return it|they|return them)\b/i.test(text)) rd.revived = true;
+  // "It …" / "That creature …" with no "target": the object an earlier clause targeted, when there was one (effects.js isAnaphor)
+  if (/^(it|that creature)\b/i.test(text) && !/\btarget\b/i.test(text)) rd.anaphor = true;
+  if (!f && !text && /\btarget creature gets [^.]*? and gains [a-z ]+ until end of turn\b/i.test(at)) rd.afterPump = true;
+
+  if (rd.kw === 'goad') { rd.form = 'goad'; return (e.rd = rd); }
+  if (rd.kw === 'regenerate') { rd.form = 'regenerate'; rd.anyPermanent = !!(f && (f.types || []).length && !f.types.some(x => /^creature$/i.test(x))); return (e.rd = rd); }
+  if (rd.kw === 'prepared') { rd.form = 'prepared'; return (e.rd = rd); }
+  if (rd.kw === 'protection' && /from everything/i.test(param || text) && (/\byou gain\b/i.test(text) || (!text && who === 'you' && !f))) { rd.form = 'player_protection'; return (e.rd = rd); }
+  if ((rd.kw === 'hexproof' || rd.kw === 'shroud') && !param && who === 'you' && !f) {
+    const words = text || at;
+    if (kind === 'static' && rd.kw === 'shroud' && /^you have shroud\b/i.test(at)) { rd.form = 'player_shroud'; return (e.rd = rd); }
+    if (kind === 'static' && rd.kw === 'hexproof' && /^you have hexproof\b/i.test(at)) { rd.form = 'player_hexproof_static'; return (e.rd = rd); }
+    if (/^you (?:gain|have) (?:hexproof|shroud)\b|^you and permanents you control gain hexproof\b/i.test(words)) {
+      if (rd.kw === 'shroud' || rd.until !== 'eot') { rd.unread = 'player ' + rd.kw + ' other than "until end of turn" hexproof: ' + words; return (e.rd = rd); }
+      rd.form = 'player_hexproof'; return (e.rd = rd);
+    }
+  }
+  // "You … have protection from the chosen card type" (Serra's Emissary): the player (Game#playerProtFrom), a static
+  if (rd.kw === 'protection' && kind === 'static' && who === 'you' && !f && /^you\b/i.test(text || at)) {
+    const q = protQuality(param || (/protection (from [^.;]+)/i.exec(text || at) || [])[1] || '');
+    if (!q || q.protChoose) { rd.unread = 'player protection quality not read: ' + (param || text || at); return (e.rd = rd); }
+    rd.form = 'player_prot'; Object.assign(rd, q); return (e.rd = rd);
+  }
+  if (rd.kw === 'protection') {
+    rd.form = 'protection';
+    // the quality: the parameter, else the effect's own words, else the ability's sentence (Sword of Feast and Famine's
+    // data gives two protection grants with neither: the printed line holds "protection from black and from green")
+    let words = param;
+    if (!words) { const m = /protection ((?:from [^,.;]+?)(?:,? (?:and )?from [^,.;]+?)*)(?: until end of turn)?(?:[.;]|$| and | as long as)/i.exec(text || at); words = m ? m[1] : ''; }
+    const q = protQuality(words);
+    if (!q) { rd.unread = 'protection quality not read: ' + (words || text || at || '(none)'); return (e.rd = rd); }
+    Object.assign(rd, q); return (e.rd = rd);
+  }
+  if (rd.kw === 'hexproof' && /^from\b/i.test(param)) {
+    rd.form = 'hexproof_from';
+    const w = param.toLowerCase().replace(/^from\s+/, '');
+    rd.hexFrom = /^(?:the )?(?:chosen|that) colou?r$/.test(w) ? 'chosen' : /^monocolou?red$/.test(w) ? 'mono' : /^multicolou?red$/.test(w) ? 'multi' : COLOURS[w] || null;
+    if (!rd.hexFrom) rd.unread = 'hexproof from ' + w + ': not read';
+    return (e.rd = rd);
+  }
+  if (rd.kw === 'hexproof from') { rd.unread = 'hexproof from: quality not given: ' + (text || at); return (e.rd = rd); }
+  if (rd.kw === 'toxic') { rd.form = 'toxic'; const n = parseInt(param, 10); rd.toxicN = Number.isFinite(n) ? n : null; if (rd.toxicN == null) rd.unread = 'toxic amount not read: ' + (param || text); return (e.rd = rd); }
+  if (rd.kw === 'ward') { rd.form = 'ward'; rd.ward = param || (/\bward\s*((?:\{[^}]+\})+|[—–-][^."(]+)/i.exec(text) || [])[1] || null; return (e.rd = rd); }
+  // "You may cast [noncreature] spells as though they had flash" (a static): a cast permission, read by live/legal.js for the
+  // person (the AI casts at sorcery speed anyway). Not a keyword on a permanent: the static path grants nothing.
+  if (rd.kw === 'flash' && kind === 'static') {
+    const m = /\byou may cast ([a-z ]*?)spells as though they had flash\b/i.exec(at);
+    if (m) { rd.form = 'cast_flash'; rd.spellType = m[1].trim().toLowerCase() || null; return (e.rd = rd); }
+  }
+  // "You may cast [creature] spells this turn as though they had flash" (Alchemist's Refuge): a cast permission for this
+  // turn (Game#flashOk); `spellType` the one card type it is limited to, or null for any spell
+  if (rd.kw === 'flash' && kind !== 'static') {
+    const w = text || at, m = /\byou may cast (?:(creature|noncreature|artifact|enchantment|sorcery|instant) )?spells (this turn )?as though they had flash\b/i.exec(w);
+    const next = /\buntil your next turn, you may cast\b/i.test(at);
+    if (m && (m[2] || next)) { rd.form = 'flash_turn'; rd.until = next ? 'next_turn' : 'eot'; rd.spellType = m[1] ? m[1].toLowerCase() : null; return (e.rd = rd); }
+  }
+  // "Creature spells you cast have convoke" (Dazzling Theater), "Noncreature spells you cast from exile have convoke" (Party
+  // Thrasher), "Nonartifact spells you cast have improvise" (Inspiring Statuary): a grant to spells (Game#spellKw): `spell`
+  // = { type, non, from }
+  if ((rd.kw === 'convoke' || rd.kw === 'improvise') && kind === 'static') {
+    const m = /^(?:(non)?(creature|artifact|enchantment|instant|sorcery|instant and sorcery) )?spells you cast(?: from (exile|your graveyard|your hand))? have (convoke|improvise)\.?$/i.exec(at);
+    if (!m) { rd.unread = 'spells granted ' + rd.kw + ': ' + at; return (e.rd = rd); }
+    rd.form = 'spell_kw'; const ty = m[2] ? m[2].toLowerCase() : null; rd.spell = { type: m[1] ? null : ty, non: m[1] ? ty : null, from: m[3] ? m[3].toLowerCase().replace(/^your /, '') : null };
+    return (e.rd = rd);
+  }
+  // Granted to cards, not permanents, and read where that card is cast: "Creature cards in your graveyard have sneak {3}{B}"
+  // (Ninja Teen: cards.js def.gySneak, Game#ninjutsu), "Artifact cards and red creature cards in your hand have warp {2}{R}"
+  // (Tannuk: live/legal.js altOf, `cost`).
+  if (rd.kw === 'sneak' && kind === 'static' && /\bcreature cards in your graveyard have sneak\b/i.test(at)) { rd.form = 'card_grant'; rd.zone = 'graveyard'; rd.cost = param || null; return (e.rd = rd); }
+  // Escape granted to graveyard cards (Underworld Breach, The Master of Keys, The Grim Captain's Locker): `escape` =
+  // { mana: '{3}{B}' | null (the card's own mana cost), n: other cards exiled }; `nonland` when the subject is "each nonland
+  // card in your graveyard" (the data drops it). Read by Game#escapeGrant (castable, pilot, live/legal.js).
+  if (rd.kw === 'escape') {
+    const NUMS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
+    const w = (param || at).toLowerCase(), m = /exile (\w+) other cards? from your graveyard/.exec(w), own = /the card'?s mana cost/.test(w), mm = /^((?:\{[^}]+\})+)/.exec(param);
+    const n = m ? NUMS[m[1]] || parseInt(m[1], 10) : null;
+    if (!n || !(own || mm)) { rd.unread = 'escape cost not read: ' + (param || at); return (e.rd = rd); }
+    rd.form = 'card_grant'; rd.zone = 'graveyard'; rd.escape = { mana: own ? null : mm[1], n };
+    if (/\beach nonland card in your graveyard has escape\b/i.test(at)) rd.nonland = true;
+    return (e.rd = rd);
+  }
+  // "Each Sliver spell you cast has replicate. The replicate cost is equal to its mana cost" (Hatchery Sliver: Game#replicateSpec)
+  if (rd.kw === 'replicate' && kind === 'static' && /\beach sliver spell you cast has replicate\b/i.test(at)) { rd.form = 'card_grant'; rd.zone = 'stack'; return (e.rd = rd); }
+  if (rd.kw === 'warp' && kind === 'static' && f && f.zone === 'hand' && /^(\{[^}]+\})+$/.test(param)) { rd.form = 'card_grant'; rd.zone = 'hand'; rd.cost = param; return (e.rd = rd); }
+  if (!GRANT_READ.has(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
+  if (rd.kw === 'crew' || rd.kw === 'annihilator') { const n = parseInt(param, 10); if (!Number.isFinite(n)) { rd.unread = rd.kw + ' number not read: ' + (param || text || at); return (e.rd = rd); } rd.n = n; }
+  if (rd.kw === 'mobilize') {
+    const n = parseInt(param, 10), fm = norm(e.n && e.n.formula).toLowerCase();
+    rd.mobilize = Number.isFinite(n) ? n : /^x$/i.test(param) && fm === 'its power' ? 'power' : null;
+    if (rd.mobilize == null) { rd.unread = 'mobilize number not read: ' + (param || text || at); return (e.rd = rd); }
+  }
+
+  // static subjects with no filter in the data
+  { const lg = kind === 'static' && /^creatures you control with ([a-z]+) lose \1 and gain ([a-z]+)\.?$/i.exec(at); if (lg) rd.subject = { lose: lg[1].toLowerCase(), gain: lg[2].toLowerCase() }; }
+  if (kind === 'static' && !(a && a.applies_to) && !f && !rd.subject) {
+    if (/^(other )?creatures you control have [a-z ]+\.?$/i.test(at)) rd.subject = { all: 'creature', other: /^other /i.test(at) };
+    else if (def && !def.isCreature && !def.isAura && !def.isEquipment) {
+      const sm = /^(?:(attacking|blocking) )?([a-z]+?)(?:e?s)? you control have ([a-z ]+)\.?$/i.exec(at);
+      if (sm && !/^(creature|permanent|land|artifact)$/i.test(sm[2])) rd.subject = { sub: sm[2][0].toUpperCase() + sm[2].slice(1).toLowerCase() };
+    }
+  }
+  return (e.rd = rd);
+}
+
+function walk(effs, a, def) { for (const e of effs || []) { if (!e) continue; read(e, a, def); walk(e.sub, a, def); walk([].concat(e.then || []), a, def); walk([].concat(e.else || []), a, def); if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), a, def); } }
+function parse(def) {
+  // "As this enters, choose a card type" (Serra's Emissary): Game#_entered asks (obj.chosenCardType)
+  def.chooseCardType = /\bas [^.\n]*? enters(?: the battlefield)?, choose a card type\b/i.test(def.text || '');
+  for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walk(a.effects, a, def); }
+  for (const a of def.abilities || []) if (a && a.effects) walk(a.effects, a, def);
+}
+
+module.exports = { parse, read, protQuality, GRANT_READ };
