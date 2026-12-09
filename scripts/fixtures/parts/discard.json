@@ -4146,6 +4146,105 @@
    "variation": "a punisher option filed as its own discard",
    "text": "Each opponent loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card (the discard option reads; which option is a punisher part).",
    "steps": []
+  },
+  {
+   "card": "Painful Quandary",
+   "variation": "lose life unless they discard (filed as modes)",
+   "text": "Whenever an opponent casts a spell, that player loses 5 life unless they discard a card.",
+   "steps": [
+    {
+     "put": "me:Painful Quandary"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "life": {
+      "op": 6
+     }
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "fire": "me:Painful Quandary",
+     "opp": "op",
+     "controller": "opp"
+    },
+    {
+     "count": {
+      "op:hand": 1,
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Painful Quandary",
+   "variation": "lose life unless they discard: they keep the cards",
+   "text": "That player loses 5 life unless they discard a card (at 40 life the AI pays the life).",
+   "steps": [
+    {
+     "put": "me:Painful Quandary"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "fire": "me:Painful Quandary",
+     "opp": "op",
+     "controller": "opp"
+    },
+    {
+     "count": {
+      "op:hand": 2,
+      "op:life": "-5"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Painful Quandary",
+   "variation": "lose life unless they discard: an empty hand",
+   "text": "That player loses 5 life unless they discard a card (no card to discard).",
+   "steps": [
+    {
+     "put": "me:Painful Quandary"
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "fire": "me:Painful Quandary",
+     "opp": "op",
+     "controller": "opp"
+    },
+    {
+     "count": {
+      "op:hand": 0,
+      "op:life": "-5"
+     }
+    }
+   ]
   }
  ]
 }
