@@ -106,6 +106,29 @@ function catalogFace(row, face, entry) {
   return fs.find(x => x && face.face_name && x.name === face.face_name) || fs[entry.faceIndex || 0] || null;
 }
 
+// "If it's a land card, you may put it onto the battlefield tapped. If you don't put the card onto the battlefield, put it
+// into your hand." (Risen Reef, Traveling Botanist): the data files the second sentence INSIDE the first one's branch, so a
+// nonland card did nothing. When the inner "If you don't …" is its own sentence in the outer branch's text, it is lifted
+// out to follow the branch: the outer condition being false leaves prevDid false, and "if you don't" then applies.
+function hoistIfYouDont(abilities) {
+  const fix = (list, whole) => {
+    let out = null;
+    (list || []).forEach((e, i) => {
+      let x = e;
+      if (e && e.sub) { const sub = fix(e.sub, whole); if (sub !== e.sub) x = Object.assign({}, e, { sub }); }
+      const last = x && x.op === 'branch' && x.condition && x.sub && x.sub.length > 1 && x.sub[x.sub.length - 1];
+      const own = last && last.op === 'branch' && last.condition && /^if you don'?t\b/i.test(String(last.condition.text || '').trim()) && String(last.text || last.condition.text || '').trim();
+      if (own && new RegExp('\\.\\s+' + own.slice(0, 20).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(String(x.text || whole || ''))) {
+        out = out || list.slice(0, i);
+        out.push(Object.assign({}, x, { sub: x.sub.slice(0, -1) }), last); return;
+      }
+      if (out) out.push(x); else if (x !== e) { out = list.slice(0, i); out.push(x); }
+    });
+    return out || list;
+  };
+  return abilities.map(a => { if (!a || !a.effects) return a; const effects = fix(a.effects, a.text); return effects === a.effects ? a : Object.assign({}, a, { effects }); });
+}
+
 function buildDef(entry) {
   const ir = entry.ir || null, row = entry.row || {};
   const face = ir && ir.faces && ir.faces[0];
@@ -147,7 +170,7 @@ function buildDef(entry) {
         if (hits.length && hits.every(h => /\bchoice of\b[^.\n]*$/i.test(own.slice(0, h.index)))) def.keywords.delete(k);
       }
     }
-    def.abilities = face.abilities || [];
+    def.abilities = hoistIfYouDont(face.abilities || []);
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
       def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];

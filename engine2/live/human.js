@@ -265,6 +265,10 @@ function makeHumanPilot(D) {
       if (!fromLibrary && forced(cands, n)) return cands.slice(0, n);
       return D.choose({ what: 'cards', text: ask || `Choose ${n === 1 ? 'a card' : 'up to ' + n + ' cards'}${to ? ' (to your ' + to + ')' : ''}`, cands, min: fromLibrary ? 0 : n, max: n, dflt: ai.chooseCards(g, cands, n, to), private: cands.some(o => o.zone === 'library' || o.zone === 'hand') });
     },
+    chooseUpTo(g, cands, n, to) {
+      if (n <= 0 || !cands.length) return [];
+      return D.choose({ what: 'cards', text: `Choose any number of cards, up to ${n}${to ? ' (to your ' + to + ')' : ''}`, cands, min: 0, max: n, dflt: ai.chooseUpTo(g, cands, n, to), private: cands.some(o => o.zone === 'library' || o.zone === 'hand') });
+    },
     chooseCreatures(g, cands, n, purpose, ctx) {
       if (n <= 0 || !cands.length) return [];
       const min = (purpose === 'copy' && !(ctx && ctx.copyTarget)) || purpose === 'draw_watch' ? 0 : Math.min(n, 1);     // Tamiyo's +1: "up to two" (none allowed)     // "you may have it enter as a copy": none is allowed; "a copy of target creature" is a target

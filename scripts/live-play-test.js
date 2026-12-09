@@ -3484,6 +3484,39 @@ console.log('worker and batch');
         ask(p) { if (p.kind !== 'choose') return null; const giant = p.options.find(o => o.name === 'Hill Giant'); if (giant) { opposingOptions = p.options.map(o => o.name); return { choose: [giant.key] }; } const signet = p.options.find(o => o.name === 'Arcane Signet'); if (signet) { ownOptions = p.options.map(o => o.name); return { choose: [signet.key] }; } return null; } }, { maxTurns: 1 });
     check('Oko’s −5 prompts the person to choose one own artifact or creature and one opposing low-power creature, then exchanges their control', !!ownOptions && !!opposingOptions && T.games[0].bf.some(o => o.stolen && o.def.name === 'Hill Giant') && T.games[1].bf.some(o => o.stolen && o.def.name === 'Arcane Signet'), { ownOptions, opposingOptions, refused: refusals(A) });
   }
+  // (OM cards, the house Omnath deck: where the person chooses — Risen Reef's "you may put it onto the battlefield", Conduit of
+  // Worlds' target card and whether to cast it, Wrenn and Seven's "any number of land cards"; AI side and every sentence in
+  // scripts/sim-playtest-om-test.js)
+  for (const c of require('./fixtures/playtest-cards-om.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+  {
+    let q = null;
+    const { T, A } = scenario(deckOf(['Risen Reef', 'Island', 'Plains'], 'Forest'), [deckOf([], 'Island')],
+      { 0: { battlefield: ['Forest', 'Island', 'Forest'], hand: ['Risen Reef'] }, 1: {},
+        after(T) { const g = T.games[0], L = g.you.library, i = L.findIndex(o => o.def.name === 'Plains'); if (i >= 0) { const [o] = L.splice(i, 1); L.unshift(o); } } },
+      { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Risen Reef' } }; },
+        ask(p) { if (p.kind === 'yesno' && p.what === 'may' && /battlefield/i.test(p.text || '')) { q = p; return { yes: false }; } return null; } }, { maxTurns: 1 });
+    check('Risen Reef (the person\'s): Plains on top; asked whether to put it onto the battlefield; no: it goes to their hand', !!q && at(T, 0, 'Plains') === 'hand', { q: q && q.text, plains: at(T, 0, 'Plains'), refused: refusals(A) });
+  }
+  {
+    let tq = null, cq = null;
+    const { T, A } = scenario(deckOf(['Conduit of Worlds', 'Hill Giant', 'Llanowar Elves'], 'Forest'), [deckOf([], 'Island')],
+      { 0: { battlefield: ['Forest', 'Forest', 'Forest', 'Forest', 'Conduit of Worlds'], graveyard: ['Hill Giant', 'Llanowar Elves'] }, 1: {} },
+      { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; const l = ctx.legal.find(x => x.type === 'activate' && /Conduit of Worlds/.test(x.label || '')); A.c = 1; return l ? { type: 'activate', id: l.id } : null; },
+        ask(p) { if (p.kind === 'choose' && p.what === 'cards' && !tq) { tq = p; const o = p.options.find(x => x.name === 'Llanowar Elves'); return o ? { choose: [o.key] } : null; }
+          if (p.kind === 'yesno' && p.what === 'may' && /Llanowar Elves/.test(p.text || '')) { cq = p; return { yes: true }; } return null; } }, { maxTurns: 1 });
+    check('Conduit of Worlds (the person\'s): asked which card in their graveyard (Hill Giant or Llanowar Elves) as it is activated, then whether to cast it; yes: the Elves are cast and resolve', !!tq && tq.options.length === 2 && !!cq && at(T, 0, 'Llanowar Elves') === 'battlefield' && at(T, 0, 'Hill Giant') === 'graveyard',
+      { t: tq && tq.options.map(x => x.name), c: !!cq, el: at(T, 0, 'Llanowar Elves'), refused: refusals(A) });
+  }
+  {
+    let q = null;
+    const { T, A } = scenario(deckOf(['Wrenn and Seven', 'Island', 'Swamp'], 'Forest'), [deckOf([], 'Island')],
+      { 0: { battlefield: ['Forest', 'Wrenn and Seven'], hand: ['Island', 'Swamp'] }, 1: {} },
+      { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; const l = ctx.legal.find(x => x.type === 'activate' && /Wrenn and Seven/.test(x.label || '') && /\bPut any number of land/.test(x.label || '')); A.labels = ctx.legal.map(x => x.label); A.c = 1; return l ? { type: 'activate', id: l.id } : null; },
+        ask(p) { if (p.kind === 'choose' && p.what === 'cards') { q = p; const o = p.options.find(x => x.name === 'Island'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+    const g = T.games[0], isl = g.bf.find(o => o.def.name === 'Island');
+    check('Wrenn and Seven 0 (the person\'s): asked which land cards (any number, none allowed); they pick the Island: it enters tapped, the Swamp stays in hand', !!q && q.min === 0 && !!isl && isl.tapped && at(T, 0, 'Swamp') === 'hand',
+      { q: q && { min: q.min, max: q.max, opts: q.options.map(x => x.name) }, isl: !!isl && isl.tapped, sw: at(T, 0, 'Swamp'), refused: refusals(A), labels: A.labels });
+  }
   const after = [1, 2].map(seed => sim.tracePod(batchPod, { seed }).lines.join('\n'));
   check('batch traces identical before and after loading and running the live driver', after.every((t, k) => t === batchBefore[k]));
   console.log(`\n${passed} passed, ${failed} failed`);
