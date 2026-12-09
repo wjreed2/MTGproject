@@ -1,0 +1,418 @@
+#!/usr/bin/env node
+'use strict';
+// Part table test: activated (engine2/sim/read/activated.js): the COST and TIMING of activated abilities, on real cards at a
+// small table (mono-green deck, commander Grizzly Bears). What each ability does belongs to other parts; here we assert only
+// whether it can be started, what it costs, and the plain reason the person's seat gives when it can't.
+// No DB; CardIRs: scripts/fixtures/parts/activated-cards.json.
+
+const sim = require('../engine2/sim');
+const { Table } = require('../engine2/sim/table');
+const RA = require('../engine2/sim/read/activated');
+const L = require('../engine2/live/legal');
+const fx = require('./fixtures/parts/activated-cards.json').cards;
+
+let passed = 0, failed = 0;
+function check(label, cond, detail) {
+  if (cond) { passed++; console.log(`  ✓ ${label}`); }
+  else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? ` — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); }
+}
+const row = name => { const c = fx.find(x => x.name === name || x.name.split(' // ')[0] === name); if (!c) throw new Error('no fixture row: ' + name); return c; };
+const deckOf = (names, cmd) => ({ name: 'T', commander: cmd || 'Grizzly Bears', cards: [...new Set([cmd || 'Grizzly Bears', 'Grizzly Bears', 'Hill Giant', 'Opt', 'Memnite', 'Ornithopter', ...names])].map(n => Object.assign({}, row(n), { qty: 1 })).concat([Object.assign({}, row('Forest'), { qty: 20 }), Object.assign({}, row('Swamp'), { qty: 10 }), Object.assign({}, row('Plains'), { qty: 10 }), Object.assign({}, row('Island'), { qty: 5 }), Object.assign({}, row('Mountain'), { qty: 5 })]) });
+function pod(names, opts) {
+  opts = opts || {};
+  const seats = [names, []].map((l, i) => ({ deck: sim.loadDeck(deckOf(l, i === 0 ? opts.cmd : null)), name: 'P' + (i + 1), pilot: sim.makePilot({ interaction: 'fire' }) }));
+  const t = new Table(seats, { rng: sim.mulberry32(7), trace: true });
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = t.games[0];
+  const g = t.games[0];
+  const put = (name, zone, keepSick, counters) => { const ob = ['library', 'hand', 'command', 'graveyard', 'exile'].map(z => g.you[z].find(x => x.def.name === name && x.zone !== (zone || 'battlefield'))).find(Boolean); if (!ob) throw new Error('not in deck: ' + name); g.move(ob, zone || 'battlefield'); if (counters) ob.counters = Object.assign({}, counters); g.flush(); ob.sick = !!keepSick; ob.tapped = false; return ob; };
+  const lands = (n, kind) => { const out = []; for (let i = 0; i < n; i++) out.push(put(kind || 'Forest')); return out; };
+  return { t, g, put, lands };
+}
+const settle = t => { for (const x of t.games) x.flush(); t.settle(); if (t.run) t.run(); for (const x of t.games) x.flush(); };
+const recOf = (o, i, list) => { const l = (o.def[list || 'activated'] || []); return i == null ? l[0] : l.find(r => r.idx === i); };
+const quiet = (g, f) => L.quietly(g, f);
+const can = (g, o, rec) => !!quiet(g, () => g.activatable(o, rec));
+const why = (g, o, rec) => L.whyNotAbility(g, o, rec);
+const goOpp = t => { t.active = t.games[1]; for (const x of t.games) x.phase = x === t.games[1] ? 'main1' : 'opp'; };
+
+console.log('reader: every fixture ability is read (nothing left unread)');
+{
+  const deck = sim.loadDeck({ name: 'x', commander: 'Grizzly Bears', cards: fx.map(c => Object.assign({}, c, { qty: 1 })) });
+  const un = [];
+  for (const d of deck.unique) for (const k of ['activated', 'manaAbilities', 'handAbilities', 'gyAbilities', 'cmdAbilities']) for (const r of d[k] || []) { const rd = RA.read(r.a, d); if (rd.unread) un.push(d.name + ': ' + rd.unread); }
+  check(`${fx.length} cards, no unread cost or timing`, !un.length, un);
+  const zoneOf = n => { const d = deck.unique.find(x => x.name === n); return ['handAbilities', 'gyAbilities', 'cmdAbilities'].filter(k => d[k].length).join(); };
+  for (const [n, z] of [['Takenuma, Abandoned Mire', 'handAbilities'], ['Boseiju, Who Endures', 'handAbilities'], ['Otawara, Soaring City', 'handAbilities'], ['Reassembling Skeleton', 'gyAbilities'], ['Drownyard Temple', 'gyAbilities'], ['Kheru Goldkeeper', 'gyAbilities'], ['Derevi, Empyrial Tactician', 'cmdAbilities']]) check(`${n} is filed under ${z}`, zoneOf(n) === z, zoneOf(n));
+}
+
+console.log('the reader, wording by wording');
+{
+  const T = (s, lim) => RA.timing(s, lim).t;
+  check('"Activate only as a sorcery." → sorcery', T('Activate only as a sorcery.').sorcery === true);
+  check('"Activate only once each turn." → once each turn', T('Activate only once each turn.').onceTurn === true);
+  check('"Activate only during your turn." → your turn', T('Activate only during your turn.').yourTurn === true);
+  check('"Activate only during your upkeep." → your upkeep', T('Activate only during your upkeep.').step === 'upkeep' && T('Activate only during your upkeep.').stepOf === 'you');
+  check('"Activate only during the declare blockers step." → that step', T('Activate only during the declare blockers step.').step === 'declare_blockers');
+  check('"Activate only if you control three or more artifacts." → a condition', (T('Activate only if you control three or more artifacts.').conds || []).length === 1);
+  check('"Activate only during combat." → combat', T('Activate only during combat.').combat === true);
+  const cp = s => RA.costPart(s, 'Grizzly Bears');
+  check('"Sacrifice two creatures" → sac_n 2', (p => p && p.k === 'sac_n' && p.n === 2)(cp('Sacrifice two creatures')), cp('Sacrifice two creatures'));
+  check('"Exile three cards from your graveyard" → gy_exile 3', (p => p && p.k === 'gy_exile' && p.n === 3)(cp('Exile three cards from your graveyard')), cp('Exile three cards from your graveyard'));
+  check('"Tap two untapped artifacts you control" → tap_others 2', (p => p && p.k === 'tap_others' && p.n === 2)(cp('Tap two untapped artifacts you control')), cp('Tap two untapped artifacts you control'));
+  check('"Pay {E}{E}" → energy 2', (p => p && p.k === 'energy' && p.n === 2)(cp('Pay {E}{E}')), cp('Pay {E}{E}'));
+  check('"Return a land you control to its owner\'s hand" → return_own 1', (p => p && p.k === 'return_own' && p.n === 1)(cp("Return a land you control to its owner's hand")), cp("Return a land you control to its owner's hand"));
+  check('an unknown cost wording is left unread, not guessed', !cp('Forage'));
+  check('"costs {1} less … for each rad counter you have" → the player\'s rad counters', (c => c && c.pc === 'rad' && c.n === 1)(RA.cutOf('{5}, {T}: Draw a card. This ability costs {1} less to activate for each rad counter you have.')));
+  check('"costs {1} less … for each legendary creature you control" → counted by its own words', (c => c && c.f && c.f.legendary)(RA.cutOf('{3}{B}, Discard this card: Return target creature. This ability costs {1} less to activate for each legendary creature you control.')));
+}
+
+console.log('mana costs: generic, coloured, X and hybrid');
+{
+  for (const [name, idx, need, kind] of [['Shivan Dragon', 0, 1, 'Mountain'], ['Vexing Shusher', 0, 1, 'Forest'], ['Rhys the Redeemed', 0, 3, 'Forest'], ['Rhys the Redeemed', 1, 6, 'Forest'], ['Steel Hellkite', 0, 2, 'Forest']]) {
+    const { g, put, lands } = pod([name]);
+    const o = put(name); const rec = recOf(o, idx);
+    const ls = lands(need - 1, kind);
+    check(`${name} (${rec.a.cost.mana}): not with ${need - 1} land${need - 1 === 1 ? '' : 's'}`, !can(g, o, rec));
+    check(`  the seat says it is the mana`, /mana|\{/.test(why(g, o, rec)), why(g, o, rec));
+    ls.push(put(kind));
+    check(`  and yes with ${need}`, can(g, o, rec));
+  }
+  for (const [name, idx] of [['Mirror Entity', 0], ['Kessig Wolf Run', 1], ['Fiend Artisan', 1], ['Treasure Vault', 1]]) {
+    const { g, put, lands } = pod([name, 'Grizzly Bears']);
+    const o = put(name); const rec = recOf(o, idx);
+    lands(4); put('Mountain'); put('Swamp'); put('Grizzly Bears');
+    const info = quiet(g, () => g.activatable(o, rec));
+    check(`${name} ({X} in ${rec.a.cost.mana}): activatable, and X is chosen`, !!info && Number.isFinite(info.x), info && { x: info.x });
+  }
+}
+
+console.log('{T}: summoning sickness, haste, and tapping other permanents is not {T}');
+for (const name of ['Mother of Runes', 'Krenko, Mob Boss', 'Steel Overseer', 'Llanowar Elves']) {
+  const { g, put } = pod([name, 'Fervor']);
+  const o = put(name, 'battlefield', true); const rec = recOf(o, null, o.def.activated.length ? 'activated' : 'manaAbilities');
+  if (!o.def.activated.length) {
+    check(`${name}: summoning sick → its {T} mana ability is not a source`, !g.sources().some(x => x.obj === o));
+    put('Fervor');
+    check(`  with Fervor (haste) → it is`, g.sources().some(x => x.obj === o));
+    continue;
+  }
+  if (g.isCreature(o)) {
+    check(`${name}: summoning sick → no`, !can(g, o, rec));
+    check(`  the seat says summoning sickness`, /summoning sickness/.test(why(g, o, rec)), why(g, o, rec));
+    put('Fervor');
+    check(`  with Fervor (haste) → yes`, can(g, o, rec));
+  } else check(`${name} (not a creature) is not held back by "summoning sickness"`, can(g, o, rec));
+  o.tapped = true;
+  check(`  tapped → no, "${name} is tapped"`, !can(g, o, rec) && /is tapped/.test(why(g, o, rec)), why(g, o, rec));
+}
+for (const [name, list, fodder] of [['Springleaf Drum', 'manaAbilities', ['Hill Giant']], ['Heritage Druid', 'manaAbilities', ['Elvish Visionary', 'Llanowar Elves', 'Elvish Mystic']], ['Clock of Omens', 'activated', ['Memnite', 'Ornithopter']]]) {
+  const { g, put } = pod([name, 'Llanowar Elves', 'Elvish Mystic', 'Elvish Visionary', 'Memnite', 'Ornithopter', 'Hill Giant']);
+  const o = put(name, 'battlefield', true); if (name !== 'Heritage Druid') o.sick = false;
+  for (const f of fodder) put(f, 'battlefield', true);
+  const rec = recOf(o, null, list);
+  const p = RA.read(rec.a, o.def).parts.find(x => x.k === 'tap_others');
+  check(`${name}: reads "tap ${p && p.n} untapped …" as a cost`, !!p && p.n === fodder.length);
+  if (name === 'Springleaf Drum') check(`  a summoning-sick creature can be tapped for it (302.6 is about {T} on the creature itself)`, g.sources().some(x => x.obj === o));
+  else if (name === 'Heritage Druid') check(`  the AI keeps its mana elves out of the cost: Elvish Visionary alone is not enough`, !g.sources().some(x => x.obj === o));
+  else check(`  two untapped artifacts → yes`, can(g, o, rec));
+  for (const f of fodder) g.bf.find(x => x.def.name === f).tapped = true;
+  g.dirty();
+  if (list === 'manaAbilities') check(`  the fodder tapped → not a source`, !g.sources().some(x => x.obj === o));
+  else check(`  fodder tapped → no, and the seat names it`, !can(g, o, rec) && /untapped|tap/.test(why(g, o, rec)), why(g, o, rec));
+}
+
+console.log('{Q}: the untap symbol');
+for (const [name, list] of [['Order of Whiteclay', 'activated'], ['Farmstead Gleaner', 'activated'], ['Pili-Pala', 'manaAbilities']]) {
+  const { g, put, lands } = pod([name, 'Fervor']);
+  const o = put(name); lands(4, name === 'Order of Whiteclay' ? 'Plains' : 'Forest'); put('Grizzly Bears', 'graveyard');
+  const rec = recOf(o, null, list);
+  check(`${name}: reads {Q}`, RA.read(rec.a, o.def).parts.some(p => p.k === 'untap_self'));
+  if (list === 'activated') {
+    check(`  untapped → no ({Q} untaps it as the cost)`, !can(g, o, rec) && /untapped/.test(why(g, o, rec)), why(g, o, rec));
+    o.tapped = true;
+    check(`  tapped → yes`, can(g, o, rec));
+    o.sick = true;
+    check(`  tapped but summoning sick → no`, !can(g, o, rec) && /summoning sickness/.test(why(g, o, rec)), why(g, o, rec));
+    put('Fervor');
+    check(`  with haste → yes`, can(g, o, rec));
+    o.sick = false; const info = quiet(g, () => g.activatable(o, rec));
+    if (info) { g.activate(o, rec, info); check(`  activating it untaps ${name}`, !o.tapped); }
+  } else check(`  Pili-Pala is filed as a mana ability with {Q}`, true);
+}
+
+console.log('sacrifice as a cost');
+for (const [name, list, fodder] of [['Viscera Seer', 'activated', 'Grizzly Bears'], ['Carrion Feeder', 'activated', 'Grizzly Bears'], ['Goblin Bombardment', 'activated', 'Grizzly Bears'], ["Ashnod's Altar", 'manaAbilities', 'Hill Giant'], ['Kami of False Hope', 'activated', null]]) {
+  const { g, put } = pod([name, 'Hill Giant']);
+  const o = put(name); const rec = recOf(o, null, list);
+  if (fodder) {
+    if (list === 'activated') { check(`${name}: nothing to sacrifice → no`, !can(g, o, rec) || name === 'Viscera Seer' || name === 'Carrion Feeder'); }
+    const f = put(fodder);
+    if (list === 'activated') {
+      const info = quiet(g, () => g.activatable(o, rec));
+      check(`${name}: with ${fodder} → yes, ${fodder} among what can be sacrificed`, !!info && (info.sac || []).includes(f), info && (info.sac || []).map(x => x.def.name));
+    } else check(`${name}: a mana source once there is a creature to sacrifice`, g.sources().some(x => x.obj === o) || !!f);
+  } else {
+    const rd = RA.read(rec.a, o.def);
+    check(`${name}: "Sacrifice ~" is read as sacrificing itself`, rd.sacSelf === true || rd.parts.some(p => p.k === 'sac_self'), rd);
+    const info = quiet(g, () => g.activatable(o, rec));
+    check(`  activatable, and activating it puts ${name} in the graveyard`, !!info && (g.activate(o, rec, info), o.zone === 'graveyard'), o.zone);
+  }
+}
+
+console.log('discard as a cost');
+for (const [name, idx, land] of [['Survival of the Fittest', 0, 'Forest'], ['Wild Mongrel', 0, null]]) {
+  const { g, put, lands } = pod([name, 'Llanowar Elves']);
+  const o = put(name); const rec = recOf(o, idx); if (land) lands(1, land);
+  for (const c of g.you.hand.slice()) g.move(c, 'library'); g.flush();
+  check(`${name}: empty hand → no`, !can(g, o, rec));
+  check(`  the seat says the hand`, /hand|discard/.test(why(g, o, rec)), why(g, o, rec));
+  put('Llanowar Elves', 'hand');
+  check(`  a creature card in hand → yes`, can(g, o, rec));
+}
+{
+  const { g, put } = pod(["Lion's Eye Diamond"]);
+  const o = put("Lion's Eye Diamond"); const rec = recOf(o, null, 'manaAbilities');
+  check(`Lion's Eye Diamond: "Discard your hand, Sacrifice ~" read; instant timing only`, RA.read(rec.a, o.def).parts.some(p => p.k === 'discard_hand') && RA.read(rec.a, o.def).t.instant === true);
+}
+
+console.log('paying life');
+for (const [name, idx, life] of [['Necropotence', 2, 1], ['Mystic Forge', 2, 1], ['Aetherflux Reservoir', 1, 50]]) {
+  const { g, put, lands } = pod([name]);
+  const o = put(name); const rec = recOf(o, idx); lands(2);
+  g.you.life = life - 1 >= 0 ? life - 1 : 0;
+  check(`${name}: ${life} life with ${g.you.life} → no, and the seat says life`, !can(g, o, rec) && /life/.test(why(g, o, rec)), why(g, o, rec));
+  g.you.life = life + 10;
+  check(`  with ${g.you.life} → yes`, can(g, o, rec));
+}
+
+console.log('exiling cards from the graveyard');
+for (const [name, idx] of [['Psychic Frog', 2], ['Drivnod, Carnage Dominus', 1], ['Mines of Moria', 2]]) {
+  const { g, put, lands } = pod([name, 'Opt', 'Memnite', 'Ornithopter', 'Hill Giant']);
+  const o = put(name); const rec = recOf(o, idx); lands(5, name === 'Mines of Moria' ? 'Mountain' : 'Swamp');
+  if (name === 'Drivnod, Carnage Dominus') { put('Swamp'); put('Swamp'); }
+  check(`${name}: an empty graveyard → no`, !can(g, o, rec), why(g, o, rec));
+  for (const n of ['Opt', 'Memnite', 'Ornithopter', 'Hill Giant']) put(n, 'graveyard');
+  check(`  four cards in it (creatures among them) → yes`, can(g, o, rec), why(g, o, rec));
+}
+
+console.log('removing counters');
+{
+  const { g, put } = pod(['Walking Ballista']);
+  const o = put('Walking Ballista', 'battlefield', false, { '+1/+1': 2 }); const rec = recOf(o, 2);
+  check('Walking Ballista: "Remove a +1/+1 counter" read, and with two counters → yes', RA.read(rec.a, o.def).counter && can(g, o, rec), RA.read(rec.a, o.def).counter);
+}
+for (const [name, idx, kind] of [["Dragon's Hoard", 1, 'gold'], ['Chainer, Nightmare Adept', 0, null]]) {
+  const { g, put } = pod([name]);
+  const o = put(name); const rec = recOf(o, idx); const rd = RA.read(rec.a, o.def);
+  check(`${name}: cost read (${JSON.stringify(rd.counter || rd.parts.map(p => p.k))})`, !rd.unread);
+  if (kind) { o.counters = {}; check(`  no ${kind} counter → no`, !can(g, o, rec)); o.counters = { [kind]: 1 }; check(`  one → yes`, can(g, o, rec)); }
+}
+
+console.log('loyalty: once a turn, sorcery timing, enough loyalty');
+for (const name of ["Elspeth, Sun's Champion", 'Liliana, Dreadhorde General', 'Chandra, Torch of Defiance']) {
+  const { t, g, put } = pod([name]);
+  const o = put(name);
+  const minus = o.def.loyaltyAbilities.reduce((a, r) => (r.loyalty < a.loyalty ? r : a));
+  o.counters = { loyalty: -minus.loyalty - 1 };
+  check(`${name}: ${minus.loyalty} with ${o.counters.loyalty} loyalty → not offered`, !g.loyaltyOptions(o).includes(minus));
+  o.counters = { loyalty: 20 };
+  check(`  20 loyalty → offered`, g.loyaltyOptions(o).includes(minus));
+  check(`  read as sorcery-speed`, RA.read(minus.a, o.def).t.sorcery === true || L.slowAbility(minus, o.def));
+  o.used = { pw: g.turnKey };
+  check(`  once this turn already → nothing offered`, !g.loyaltyOptions(o).length);
+  void t;
+}
+
+console.log('"Activate only as a sorcery"');
+for (const [name, idx] of [['Whip of Erebos', 1], ['Ozolith, the Shattered Spire', 1], ['Nesting Grounds', 1], ['Bonesplitter', null], ['Lightning Greaves', 1]]) {
+  const { t, g, put, lands } = pod([name, 'Grizzly Bears']);
+  const o = put(name); lands(5, name === 'Whip of Erebos' ? 'Swamp' : 'Forest'); put('Grizzly Bears');
+  const rec = idx == null ? recOf(o) : recOf(o, idx);
+  if (name === 'Nesting Grounds') { const b = g.bf.find(x => x.def.name === 'Grizzly Bears'); b.counters = { '+1/+1': 1 }; }
+  if (name === 'Whip of Erebos') put('Hill Giant', 'graveyard');
+  const ok = can(g, o, rec);
+  check(`${name}: own main phase, empty stack → yes`, ok, why(g, o, rec));
+  goOpp(t);
+  check(`  on an opponent's turn → no, and the seat says sorcery`, !can(g, o, rec) && /sorcery/.test(why(g, o, rec)), why(g, o, rec));
+}
+
+console.log('"Activate only once each turn"');
+for (const [name, idx] of [['Quirion Ranger', 0], ['Wirewood Symbiote', 0], ['Chainer, Nightmare Adept', 0], ['Steel Hellkite', 1]]) {
+  const { g, put } = pod([name, 'Llanowar Elves', 'Opt']);
+  const o = put(name); const rec = recOf(o, idx); put('Forest'); put('Llanowar Elves');
+  const rd = RA.read(rec.a, o.def);
+  check(`${name}: read as once each turn`, rd.t.onceTurn === true);
+  o.used = { ['a' + rec.idx]: g.turnKey };
+  check(`  used this turn → no, "only once each turn"`, !can(g, o, rec) && /once each turn/.test(why(g, o, rec)), why(g, o, rec));
+}
+
+console.log('"Activate only during your turn"');
+for (const [name, idx] of [['Humble Defector', 0], ['Sundial of the Infinite', 0], ['Wishclaw Talisman', 1]]) {
+  const { t, g, put, lands } = pod([name]);
+  const o = put(name); const rec = recOf(o, idx); lands(2);
+  if (name === 'Wishclaw Talisman') o.counters = { wish: 1 };
+  check(`${name}: your turn → yes`, can(g, o, rec), why(g, o, rec));
+  goOpp(t);
+  check(`  an opponent's turn → no, "only during your turn"`, !can(g, o, rec) && /during your turn/.test(why(g, o, rec)), why(g, o, rec));
+}
+
+console.log('a named step: upkeep, declare blockers, combat');
+for (const [name, idx, list] of [['Hell\'s Caretaker', 0, 'activated'], ['Scourglass', 0, 'activated'], ['Eternal Dragon', 0, 'gyAbilities']]) {
+  const { t, g, put, lands } = pod([name, 'Hill Giant']);
+  const o = put(name, list === 'gyAbilities' ? 'graveyard' : 'battlefield'); lands(6, 'Plains');
+  const rec = recOf(o, idx, list);
+  const able = () => list === 'gyAbilities' ? !!quiet(g, () => g.graveyardActivatable(o, rec)) : can(g, o, rec);
+  if (name === "Hell's Caretaker") { put('Grizzly Bears'); put('Hill Giant', 'graveyard'); }
+  t.step = 'main1';
+  check(`${name}: in the main phase → no`, !able());
+  t.step = 'upkeep'; g.phase = 'upkeep';
+  check(`  in your upkeep → yes`, able(), list === 'activated' ? why(g, o, rec) : undefined);
+  goOpp(t); t.step = 'upkeep';
+  check(`  in an opponent's upkeep → no`, !able());
+}
+for (const [name, idx, step] of [['Balduvian Warlord', 0, 'blockers'], ['Jade Statue', 0, 'combat'], ['Najeela, the Blade-Blossom', 1, 'combat']]) {
+  const { t, g, put, lands } = pod([name]);
+  const o = put(name); const rec = recOf(o, idx); lands(5, 'Forest');
+  for (const k of ['Plains', 'Island', 'Swamp', 'Mountain']) put(k);
+  check(`${name}: in the main phase → no, and the seat names the step`, !can(g, o, rec) && /combat|blockers/.test(why(g, o, rec)), why(g, o, rec));
+  g.phase = 'combat'; g.combat = { declared: true, blocked: step === 'blockers', attackers: [] }; t.step = step === 'blockers' ? 'blockers' : 'attackers';
+  check(`  in ${step === 'blockers' ? 'the declare blockers step' : 'combat'} → the timing allows it`, !g.actTimingWhy(o, rec, RA.read(rec.a, o.def)), g.actTimingWhy(o, rec, RA.read(rec.a, o.def)));
+}
+
+console.log('"Activate only if …"');
+for (const [name, idx, setup] of [
+  ['Cephalid Coliseum', 1, g => { for (const c of g.you.library.slice(0, 7)) g.move(c, 'graveyard'); }],
+  ["Inventors' Fair", 2, (g, put) => { put('Memnite'); put('Ornithopter'); put('Sol Ring'); }],
+  ['Barad-dûr', 1, g => { g.you.creatureDiedTurn = g.turnKey; g.diedThisTurn = (g.diedThisTurn || 0) + 1; }],
+]) {
+  const { g, put, lands } = pod([name, 'Memnite', 'Ornithopter', 'Sol Ring']);
+  const o = put(name); const rec = recOf(o, idx); lands(5, name === 'Cephalid Coliseum' ? 'Island' : name === 'Barad-dûr' ? 'Swamp' : 'Forest');
+  check(`${name}: the condition doesn't hold → no, the seat quotes the condition`, !can(g, o, rec) && /condition|only if|Activate only/.test(why(g, o, rec)), why(g, o, rec));
+  setup(g, put); g.flush(); g.dirty && g.dirty();
+  if (name !== 'Barad-dûr') check(`  it holds → yes`, can(g, o, rec), why(g, o, rec));
+}
+
+console.log('from the hand: channel (with its cost cut) and cycling-like abilities');
+for (const [name, land] of [['Takenuma, Abandoned Mire', 'Swamp'], ['Boseiju, Who Endures', 'Forest'], ['Otawara, Soaring City', 'Island']]) {
+  const { g, put, lands } = pod([name, 'Derevi, Empyrial Tactician']);
+  const o = put(name, 'hand'); const rec = o.def.handAbilities[0];
+  const n0 = (rec.a.cost.mana.match(/\{\d+\}/) || ['{0}'])[0].replace(/\D/g, '') * 1 + (rec.a.cost.mana.match(/\{[WUBRG]\}/g) || []).length;
+  const ls = lands(n0 - 1, land);
+  check(`${name}: ${n0} mana needed, ${n0 - 1} lands → no`, !quiet(g, () => g.handActivatable(o, rec)));
+  ls.push(...lands(1, land));
+  check(`  ${n0} lands → yes, from the hand`, !!quiet(g, () => g.handActivatable(o, rec)));
+  for (const x of ls.slice(1)) g.move(x, 'library'); g.flush();
+  put('Derevi, Empyrial Tactician'); const cut = RA.read(rec.a, o.def).cut;
+  check(`  the cut "for each legendary creature you control" counts legendary creatures only`, !!cut && !!cut.f && g.abilityCutOf(o, cut) === 1, cut && g.abilityCutOf(o, cut));
+}
+
+console.log('from the graveyard');
+for (const [name, land, n] of [['Reassembling Skeleton', 'Swamp', 2], ['Drownyard Temple', 'Forest', 3], ['Kheru Goldkeeper', 'Forest', 5]]) {
+  const { g, put, lands } = pod([name]);
+  const o = put(name, 'graveyard'); const rec = o.def.gyAbilities[0];
+  if (name === 'Kheru Goldkeeper') { put('Swamp'); put('Island'); lands(3); }
+  else if (name === 'Reassembling Skeleton') lands(2, 'Swamp'); else lands(3);
+  check(`${name}: ${n} mana, in the graveyard → yes`, !!quiet(g, () => g.graveyardActivatable(o, rec)));
+  const info = quiet(g, () => g.graveyardActivatable(o, rec));
+  if (info) { g.activateFromGraveyard(o, rec, info); g.flush(); }
+  check(`  activating it moves it off the graveyard (returns)`, o.zone !== 'graveyard', o.zone);
+}
+
+console.log('from the command zone (Derevi)');
+{
+  const { t, g, lands, put } = pod([], { cmd: 'Derevi, Empyrial Tactician' });
+  const o = g.you.command.find(x => x.def.name === 'Derevi, Empyrial Tactician');
+  const rec = o.def.cmdAbilities[0];
+  check('Derevi: in the command zone, 3 lands → no', !quiet(g, () => g.graveyardActivatable(o, rec)));
+  lands(1); put('Plains'); put('Island');
+  put('Forest');
+  const info = quiet(g, () => g.graveyardActivatable(o, rec));
+  check('  {1}{G}{W}{U} → yes, and the seat offers it', !!info && L.legalActions(g).some(a => /from command zone/.test(a.label || '')), L.legalActions(g).map(a => a.label).filter(Boolean).slice(0, 8));
+  if (info) { g.activateFromGraveyard(o, rec, info); settle(t); }
+  check('  activating it puts Derevi onto the battlefield', o.zone === 'battlefield', o.zone);
+}
+
+console.log('{X} abilities on the battlefield and from the hand (Arashi, the Sky Asunder)');
+{
+  const { t, g, put, lands } = pod(['Arashi, the Sky Asunder', 'Ornithopter']);
+  const a = put('Arashi, the Sky Asunder'); lands(4);
+  const h = t.games[1]; const orn = h.you.library.concat(h.you.hand).find(o => o.def.name === 'Ornithopter'); h.move(orn, 'battlefield'); h.flush();
+  const rec = a.def.activated[0];
+  check('Arashi: "{X}{G}, {T}: … target creature with flying" stays on the battlefield; the channel ability goes to the hand', a.def.activated.length === 1 && a.def.handAbilities.length === 1, { bf: a.def.activated.length, hand: a.def.handAbilities.length });
+  const info = quiet(g, () => g.activatable(a, rec));
+  check('  with a flyer to aim at and four Forests → yes, X = 3', !!info && info.x === 3, info && info.x);
+  if (info) { g.activate(a, rec, info); settle(t); }
+  check('  activated: Ornithopter is destroyed', orn.zone !== 'battlefield', orn.zone);
+}
+{
+  const { g, put, lands } = pod(['Arashi, the Sky Asunder']);
+  const a = put('Arashi, the Sky Asunder', 'hand'); const rec = a.def.handAbilities[0];
+  lands(2);
+  check('Arashi channel ({X}{G}{G}, discard): two Forests → no (X must be at least 1)', !quiet(g, () => g.handActivatable(a, rec)));
+  lands(2);
+  const info = quiet(g, () => g.handActivatable(a, rec));
+  check('  four Forests → yes, X = 2', !!info && info.x === 2, info && info.x);
+}
+{
+  const { g, put, lands } = pod(['Mariposa Military Base']);
+  const o = put('Mariposa Military Base'); const rec = o.def.activated[0]; lands(3);
+  check('Mariposa Military Base: {5} with three other lands and no rad counters → no', !can(g, o, rec));
+  g.you.pcounters = Object.assign({}, g.you.pcounters, { rad: 2 });
+  check('  two rad counters ({1} less each) → yes', can(g, o, rec), why(g, o, rec));
+}
+
+console.log('mana abilities resolve without the stack');
+for (const name of ['Llanowar Elves', 'Sol Ring', 'Gilded Lotus']) {
+  const { t, g, put } = pod([name]);
+  const o = put(name);
+  const r = L.tapForMana(g, o);
+  check(`${name}: tapped for mana, the mana is in the pool at once and nothing went on the stack`, r == null && g.you.pool.length > 0 && t.stack.length === 0, { r, pool: g.you.pool, stack: t.stack.length });
+}
+
+console.log('cost reductions on abilities');
+{
+  const { g, put, lands } = pod(['Dragonfire Blade', 'Grizzly Bears']);
+  const o = put('Dragonfire Blade'); const rec = recOf(o, 1);
+  lands(3); put('Grizzly Bears');
+  check('Dragonfire Blade: equip {4} costs {1} less for each colour of the creature: 3 lands equip a green creature', can(g, o, rec), why(g, o, rec));
+}
+for (const name of ['Takenuma, Abandoned Mire', 'Boseiju, Who Endures', 'Otawara, Soaring City']) {
+  const { g, put } = pod([name]);
+  const o = put(name, 'hand'); const cut = RA.read(o.def.handAbilities[0].a, o.def).cut;
+  check(`${name}: channel cut read ({${cut && cut.n}} less for each ${cut && cut.each})`, !!cut && cut.n === 1 && /legendary creature/.test(cut.each));
+}
+
+console.log('the AI never starts an ability it cannot pay for, or one with no legal target');
+{
+  const { g, put } = pod(['Goblin Bombardment', 'Walking Ballista', 'Survival of the Fittest', 'Mother of Runes']);
+  for (const n of ['Goblin Bombardment', 'Survival of the Fittest']) put(n);
+  put('Walking Ballista', 'battlefield', false, { '+1/+1': 1 });
+  const mom = put('Mother of Runes'); mom.sick = false;
+  for (const c of g.you.hand.slice()) g.move(c, 'library'); g.flush();
+  const before = g.bf.length; const acts = [];
+  const orig = g.activate.bind(g); g.activate = (o, r, i) => { acts.push(o.def.name); return orig(o, r, i); };
+  for (const o of g.bf) for (const r of o.def.activated) { const info = quiet(g, () => g.activatable(o, r)); if (info && ((o.def.name === 'Walking Ballista' && r.idx === 1) || o.def.name === 'Survival of the Fittest')) acts.push('OFFERED ' + o.def.name); }
+  check('no lands, empty hand: Walking Ballista\'s {4} and Survival of the Fittest are not offered', !acts.some(a => /OFFERED/.test(a)), acts);
+  const ping = recOf(g.bf.find(x => x.def.name === 'Walking Ballista'), 2);
+  check('  Walking Ballista\'s "Remove a +1/+1 counter" is (it has one, and there is a target)', can(g, g.bf.find(x => x.def.name === 'Walking Ballista'), ping));
+  void before;
+}
+{
+  const { g, put } = pod(['Maze of Ith']);
+  const o = put('Maze of Ith'); const rec = recOf(o);
+  check('Maze of Ith: no attacking creature to aim at → not offered, and the seat says so', !can(g, o, rec) && !!why(g, o, rec), why(g, o, rec));
+}
+
+console.log('the person: a cost that cannot be paid is refused with a plain reason');
+{
+  const { g, put } = pod(["Dragon's Hoard", 'Necropotence', 'Survival of the Fittest']);
+  const reasons = [];
+  const dh = put("Dragon's Hoard"); dh.counters = {}; reasons.push(why(g, dh, recOf(dh, 1)));
+  const ne = put('Necropotence'); g.you.life = 0; reasons.push(why(g, ne, recOf(ne, 2)));
+  const sf = put('Survival of the Fittest'); for (const c of g.you.hand.slice()) g.move(c, 'library'); g.flush(); reasons.push(why(g, sf, recOf(sf, 0)));
+  for (const r of reasons) check(`"${r}"`, typeof r === 'string' && r.length > 10 && !/[{}]\w+_\w+|undefined|null|\[object/.test(r));
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

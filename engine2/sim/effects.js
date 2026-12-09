@@ -3387,6 +3387,14 @@ const OPS = {
       return !!(!ctx.announcing && h && !h.eliminated && h.manifest(null, false));
     }
     if (side(e, ctx, 'you') !== 'you') return false;
+    // "Put Derevi onto the battlefield from the command zone" (an ability that works from the command zone, P11): this card itself.
+    if (from === 'command' && f.or_self && ctx.src) {
+      if (ctx.announcing) return false;
+      if (ctx.src.zone !== 'command') return false;
+      g.note(`    put ${ctx.src.def.name} onto the battlefield from the command zone`);
+      g.move(ctx.src, to || 'battlefield');
+      return true;
+    }
     // "Choose target nonland permanent card in your graveyard. If you haven't cast a spell this turn, you may cast that card."
     // (Conduit of Worlds): the card is targeted as the ability goes on the stack (announce: CHOOSE_GY_CAST); on resolution
     // the condition is the effect's own, and the card is cast then (608.2g), for its mana cost, from the graveyard.

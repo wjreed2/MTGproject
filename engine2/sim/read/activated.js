@@ -235,7 +235,15 @@ function cutOf(line) {
   if (!tail) return { n: +m[1] };
   if (tail === 'during your turn') return { n: +m[1], yourTurn: true };
   if (/^for each colou?r of the creature it targets$/.test(tail)) return { n: +m[1], colours: true };
-  if (/^for each /.test(tail)) return { n: +m[1], each: tail.replace(/^for each /, '') };
+  if (/^for each /.test(tail)) {
+    const each = tail.replace(/^for each /, '');
+    // "for each legendary creature you control" (channel), "…other artifact you control": counted by its own words (the card
+    // data's amount for the channel lands counts every creature).
+    // "for each rad counter you have" (Mariposa Military Base): the player's own counters.
+    { const pc = /^(\w+) counters? you have$/.exec(each); if (pc) return { n: +m[1], each, pc: pc[1] }; }
+    const own = /^(other )?(.+?) you control$/.exec(each), f = own ? filterWords(own[2]) : null;
+    return { n: +m[1], each, f: f && !f.kw ? f : null, other: !!(own && own[1]) };
+  }
   return { n: +m[1], cond: tail };
 }
 
@@ -272,6 +280,21 @@ function readWith(a, line, selfName) {
     }
   }
   if (c.untap_symbol) rd.parts.push({ k: 'untap_self' });
+  // Where the ability works from (cards.js files it there): the hand ("Discard this card", cycling, channel), the graveyard
+  // ("Exile this card from your graveyard", "Return this card from your graveyard …"), the command zone (Derevi: an effect
+  // that puts this card onto the battlefield from the command zone), else the battlefield.
+  { const head = String(line || a.text || "").split(':')[0].toLowerCase(), o = other.toLowerCase();
+    rd.zone = 'battlefield';
+    if (o === 'discard this card' || o === 'discard this card (from hand)' || (c.discard === 1 && !o && (/cycling\b/i.test(String(a.text || "")) || /\bdiscard this card\b/.test(head)))) rd.zone = 'hand';
+    else if (o === 'exile this card from your graveyard') rd.zone = 'graveyard';
+    else if (/\b(return|put) this card from your graveyard\b/i.test(String(a.text || "")) && !c.sacrifice) {
+      const m = /^exile (?:an?|one) ((?:[a-z]+)(?: or [a-z]+)?) card from your graveyard$/.exec(o);
+      if (!o || m) { rd.zone = 'graveyard'; rd.gyKeep = true; if (m) rd.gyExileKinds = m[1].split(/\s+or\s+/); }
+    }
+    else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'command' && e.target && e.target.object && e.target.object.or_self)) { rd.zone = 'command'; rd.gyKeep = true; }
+    if (rd.zone === 'hand' && rd.elsewhere === 'hand') rd.elsewhere = null;
+    if (rd.zone === 'graveyard' && rd.elsewhere === 'graveyard') rd.elsewhere = null;
+    if (rd.zone !== 'battlefield') rd.parts = rd.parts.filter(p => p.k !== 'none'); }
   if (c.remove_counter) { rd.counter = counterCost(c.remove_counter, selfName); if (rd.counter.unread) bad.push(rd.counter.unread); }
   // "Sacrifice three artifact tokens with different names" (Transmutation Font) is in the sacrifice's own text.
   { const dn = c.sacrifice && /^(two|three|four|five) (artifact |creature )?tokens with different names$/i.exec(String(c.sacrifice.text || '').trim());
@@ -319,7 +342,7 @@ function parse(def) {
     const rd = read(a, def);
     // "This ability costs {1} less to activate for each …": the amount is the card data's own cost_reduction effect (in the
     // ability's effects or a static of its line); none found, the cut is not read.
-    if (rd.cut && (rd.cut.each || rd.cut.cond) && !rd.cut.eff) {
+    if (rd.cut && (rd.cut.each || rd.cut.cond) && !rd.cut.eff && !rd.cut.f && !rd.cut.pc) {
       const own = (a.effects || []).find(e => e && e.op === 'cost_reduction');
       const st = own || all.filter(x => x && x !== a && x.kind !== 'activated').flatMap(x => x.effects || []).find(e => e && e.op === 'cost_reduction' && /^this ability costs/i.test(String(e.text || '')) && String(e.text || '').toLowerCase().includes((rd.cut.each || rd.cut.cond).slice(0, 20)));
       if (st) rd.cut.eff = st;

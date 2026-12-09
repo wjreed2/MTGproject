@@ -4673,6 +4673,8 @@ class Game {
   abilityCutOf(obj, cut) {
     if (cut.yourTurn) return (this.table ? this.table.active === this : this.phase !== 'opp') ? cut.n : 0;
     if (!cut.each && !cut.cond) return cut.n;
+    if (cut.pc) return cut.n * ((this.you.pcounters || {})[cut.pc] || 0);
+    if (cut.f) return cut.n * this.bf.filter(o => (!cut.other || o !== obj) && RA.fits(this, F, cut.f, o)).length;
     const e = cut.eff;
     if (!e) return 0;
     if (cut.cond) { const r = e.condition ? F.condition(this, e.condition, { src: obj }) : F.condition(this, { text: cut.cond }, { src: obj }); if (r === null) this.skip(obj.def.name, 'ability cost reduction not read: ' + cut.cond); return r ? cut.n : 0; }
@@ -5089,14 +5091,16 @@ class Game {
     if (this.actTimingWhy(obj, rec, rd)) return null;
     if (this.activationCondition(obj, rec.a) === false) return null;
     const cost = parseCost((rec.a.cost || {}).mana);
-    if (cost.x) return null;
     if (cost.phy.length) { this.skip(obj.def.name, 'Phyrexian mana in an ability activated from the hand is not paid'); return null; }
     // Channel: "This ability costs {1} less to activate for each legendary creature you control" (Sokenzan, Eiganjo…): rd.cut.
     // Cycling: "Cycling abilities you activate cost {1} less" (Fluctuator) — the other card's static, abilityCut.
     if (rd.cut) cost.generic = Math.max(0, cost.generic - this.abilityCutOf(obj, rd.cut));
     if (rd.cycling) cost.generic = Math.max(0, cost.generic - this.abilityCut('cycling'));
+    // "Channel — {X}{G}{G}, Discard this card" (Arashi): X as large as the mana allows, at least 1, as on the battlefield.
+    let x = 0;
+    if (cost.x) { x = Math.floor((this.available() - cost.generic - cost.pips.length) / cost.x); if (x < 1) return null; cost.generic += x * cost.x; }
     const plan = this.planPay(cost);
-    return plan ? { plan, cost } : null;
+    return plan ? { plan, cost, x } : null;
   }
   activateFromHand(obj, rec, info) {
     const rdh = RA.read(rec.a, obj.def); obj.used = obj.used || {}; obj.used['a' + rec.idx] = this.turnKey;
@@ -5104,11 +5108,11 @@ class Game {
     this.note(`discard ${obj.def.name} for its ability: ${(rec.a.text || '').slice(0, 70)}`);
     this.pay(info.plan); this.turnMana += info.cost.generic + info.cost.pips.length;
     this.move(obj, 'graveyard'); this.emit('discard', { obj, cycled: true });
-    this._ability(obj, obj.def.name, rec.a.effects, { src: obj, activated: true, abilityText: rec.a.text || '' });
+    this._ability(obj, obj.def.name, rec.a.effects, { src: obj, x: info.x || 0, activated: true, abilityText: rec.a.text || '' });
     this.flush();
   }
   /**
-   * "Activate only if …" (602.5b): true when every such condition holds or there is none, false when one does not. The words are
+   * "Activate only if … (602.5b): true when every such condition holds or there is none, false when one does not. The words are
    * read in read/activated.js (rd.t.conds) and each condition by the condition reader (filter.condition). A condition the engine
    * cannot read is NOT allowed through: the ability cannot be activated and the card is flagged (Game#skip).
    */
@@ -5122,8 +5126,9 @@ class Game {
     return true;
   }
   graveyardActivatable(obj, rec) {
-    if (obj.zone !== 'graveyard' || (this.table && this.table.splitSecond())) return null;    // split second (702.61a)
     const rd = RA.read(rec.a, obj.def);
+    if (obj.zone !== (rd.zone === 'command' ? 'command' : 'graveyard') || (this.table && this.table.splitSecond())) return null;    // split second (702.61a)
+    if (rd.zone === 'command' && obj.home !== undefined && obj.stolen) return null;
     if (rd.unread) { this.skip(obj.def.name, 'ability cost not modelled: ' + rd.unread); return null; }
     // "Activate only as a sorcery" (Renew, Kheru Goldkeeper), "only during your upkeep", "only once each turn": as on the battlefield.
     if (this.actTimingWhy(obj, rec, rd)) return null;
@@ -5138,7 +5143,8 @@ class Game {
   }
   activateFromGraveyard(obj, rec, info) {
     { const rdg = RA.read(rec.a, obj.def); obj.used = obj.used || {}; obj.used['a' + rec.idx] = this.turnKey; if (rdg.t.once) obj.used['once' + rec.idx] = true; }
-    this.note(`${rec.gyKeep ? 'activate' : 'exile'} ${obj.def.name} ${rec.gyKeep ? 'in' : 'from'} the graveyard: ${(rec.a.text || '').slice(0, 70)}`);
+    const where = RA.read(rec.a, obj.def).zone === 'command' ? 'command zone' : 'graveyard';
+    this.note(`${rec.gyKeep ? 'activate' : 'exile'} ${obj.def.name} ${rec.gyKeep ? 'in' : 'from'} the ${where}: ${(rec.a.text || '').slice(0, 70)}`);
     this.pay(info.plan); this.turnMana += info.cost.generic + info.cost.pips.length;
     if (!rec.gyKeep) this.move(obj, 'exile');
     if (info.exileCands) {      // "Exile an instant or sorcery card from your graveyard" (the cost): the pilot (the person) picks one

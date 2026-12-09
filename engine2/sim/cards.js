@@ -611,7 +611,7 @@ function finishDef(def) {
   def.subLc = def.subtypes.map(lc);
   if (def.keywords.has('changeling') || /\b(this (creature|card|token) )?is every creature type\b|^changeling\b/i.test(def.text || '')) { def.subLc = everyType(def.subLc); def.changeling = true; }
   def.statics = []; def.triggers = []; def.activated = []; def.manaAbilities = []; def.replacements = [];
-  def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.ninjutsu = null;
+  def.loyaltyAbilities = []; def.handAbilities = []; def.gyAbilities = []; def.cmdAbilities = []; def.ninjutsu = null;
   def.isVehicle = def.subtypes.includes('Vehicle') && !def.types.has('creature');
   // "Thranduil has all activated abilities of all Elf cards in your graveyard" / Mirran Safehouse's "…of all land cards in all graveyards".
   { const m = /\bhas all activated abilities of all ([a-z]+) cards in (your graveyard|all graveyards)/i.exec(def.text || ''); def.inherits = m ? { what: m[1].toLowerCase(), all: /^all/i.test(m[2]) } : null; }
@@ -644,14 +644,14 @@ function finishDef(def) {
       def.ninjutsu = { cost: parseCost(c.mana), commander: /commander/i.test(a.text || '') || def.keywords.has('commander ninjutsu') };
       return;
     }
-    if (a.kind === 'activated' && (/^discard this card$/i.test(other) || (c.discard === 1 && !other && /cycling\b/i.test(a.text || '')))) { def.handAbilities.push(rec); return; }
-    if (a.kind === 'activated' && /^exile this card from your graveyard$/i.test(other)) { def.gyAbilities.push(rec); return; }
-    // "{2}{B}: Return this card from your graveyard to your hand." works only from the graveyard.
-    if (a.kind === 'activated' && /\b(return|put) this card from your graveyard\b/i.test(a.text || '') && !c.sacrifice && !other) { rec.gyKeep = true; def.gyAbilities.push(rec); return; }
-    // "{1}{B}, Exile an instant or sorcery card from your graveyard: Return this card from your graveyard to the battlefield"
-    // (Postmortem Professor): works only from the graveyard; another card of that kind is exiled as the cost (Game#graveyardActivatable).
-    { const m = a.kind === 'activated' && !c.sacrifice && /\b(return|put) this card from your graveyard\b/i.test(a.text || '') && /^exile (?:an?|one) ((?:[a-z]+)(?: or [a-z]+)?) card from your graveyard$/i.exec(other);
-      if (m) { rec.gyKeep = true; rec.gyExileKinds = m[1].toLowerCase().split(/\s+or\s+/); def.gyAbilities.push(rec); return; } }
+    // Where it works from (P11, read/activated.js rd.zone): "Discard this card" / cycling / channel from the hand; "Exile this card
+    // from your graveyard", "{2}{B}: Return this card from your graveyard to your hand" (and Postmortem Professor's "Exile an instant or
+    // sorcery card from your graveyard" with it) from the graveyard; Derevi's "Put Derevi onto the battlefield from the command zone".
+    if (a.kind === 'activated') {
+      const rz = require('./read/activated').read(a, def);
+      if (rz.zone === 'hand') { def.handAbilities.push(rec); return; }
+      if (rz.zone === 'graveyard' || rz.zone === 'command') { if (rz.gyKeep) rec.gyKeep = true; if (rz.gyExileKinds) rec.gyExileKinds = rz.gyExileKinds; (rz.zone === 'command' ? def.cmdAbilities : def.gyAbilities).push(rec); return; }
+    }
     if (a.kind === 'triggered' && a.trigger && /\b(return|put) this card from your graveyard\b/i.test(a.text || '')) { rec.gy = true; def.hasGyTrigger = true; }
     // "Enchantment creatures" is both types at once, not either.
     // (a modal ability's modes too: "target artifact creature you control" in Mirage Mockery's first mode)

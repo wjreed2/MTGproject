@@ -591,6 +591,14 @@ function legalActions(g, opts) {
       if (info) out.push({ id: 'act:' + keyOf(obj) + '#g' + (rec.idx != null ? rec.idx : 0), type: 'activate', card: card(obj), ability: 'g' + (rec.idx != null ? rec.idx : 0), label: `${obj.def.name} (from graveyard): ${String(rec.a.text || '').slice(0, 70)}`, cost: costText(info.cost), speed: slow ? 'sorcery' : 'instant', _: { kind: 'graveyard', obj, rec, info } });
     }
   }
+  for (const obj of split ? [] : g.you.command || []) {
+    for (const rec of obj.def.cmdAbilities || []) {
+      const slow = slowAbility(rec, obj.def);
+      if (slow && !sorcery) continue;
+      const info = quietly(g, () => g.graveyardActivatable(obj, rec));
+      if (info) out.push({ id: 'act:' + keyOf(obj) + '#c' + (rec.idx != null ? rec.idx : 0), type: 'activate', card: card(obj), ability: 'c' + (rec.idx != null ? rec.idx : 0), label: `${obj.def.name} (from command zone): ${String(rec.a.text || '').slice(0, 70)}`, cost: costText(info.cost), speed: slow ? 'sorcery' : 'instant', _: { kind: 'graveyard', obj, rec, info } });
+    }
+  }
   if (sorcery && !split) for (const k of quietly(g, () => g.graveyardKeywordOptions())) out.push({ id: 'act:' + keyOf(k.obj) + '#' + k.kind, type: 'activate', card: card(k.obj), ability: k.kind, label: `${k.kind[0].toUpperCase() + k.kind.slice(1)} ${k.obj.def.name}`, cost: costText(k.cost), speed: 'sorcery', _: { kind: 'gykw', opt: k } });
   return out;
 }

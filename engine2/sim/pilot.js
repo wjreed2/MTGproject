@@ -1197,6 +1197,11 @@ function makePilot(options) {
         if (info) return { obj: o, rec, info };
       }
     }
+    // Abilities that work from the command zone (Derevi: "Put Derevi onto the battlefield from the command zone"), on the same path.
+    for (const o of g.you.command || []) for (const rec of o.def.cmdAbilities || []) {
+      const info = g.graveyardActivatable(o, rec);
+      if (info) return { obj: o, rec, info };
+    }
     return null;
   }
 
