@@ -2135,6 +2135,442 @@
      "why": ""
     }
    ]
+  },
+  {
+   "card": "Aquamoeba",
+   "variation": "switch power and toughness (613.4d), after every pump",
+   "text": "Discard a card: Switch this creature's power and toughness until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Aquamoeba",
+     "Shore Up",
+     "Mountain"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Aquamoeba"
+    },
+    {
+     "put": "me:Mountain",
+     "zone": "hand"
+    },
+    {
+     "activate": "me:Aquamoeba",
+     "k": 0
+    },
+    {
+     "expect": {
+      "me:Aquamoeba": "3/1"
+     },
+     "why": "1/3 switched:"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "cast": "me:Shore Up",
+     "aim": "me:Aquamoeba"
+    },
+    {
+     "expect": {
+      "me:Aquamoeba": "4/2"
+     },
+     "why": "+1/+1 applies before the switch (2/4 switched):"
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "expect": {
+      "me:Aquamoeba": "1/3"
+     },
+     "why": "after the cleanup step:"
+    }
+   ]
+  },
+  {
+   "card": "Twisted Reflection",
+   "variation": "switch power and toughness (filed as set_pt), a mode of a spell; the other mode -6/-0",
+   "text": "Choose one \u2014 \u2022 Target creature gets -6/-0 until end of turn. \u2022 Switch target creature's power and toughness until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Twisted Reflection x2",
+     "Hill Giant"
+    ],
+    "op": [
+     "Ornithopter",
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "op:Ornithopter"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Twisted Reflection",
+     "modes": [
+      1
+     ],
+     "aim": "op:Ornithopter"
+    },
+    {
+     "expect": {
+      "op:Ornithopter": "dead"
+     },
+     "why": "0/2 switched is 2/0: toughness 0, put into the graveyard (704.5f):"
+    },
+    {
+     "expect": {
+      "op:Craw Wurm": "6/4"
+     },
+     "why": ""
+    },
+    {
+     "cast": "me:Twisted Reflection",
+     "modes": [
+      0
+     ],
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "expect": {
+      "op:Craw Wurm": "0/4"
+     },
+     "why": "-6/-0 mode:"
+    }
+   ]
+  },
+  {
+   "card": "Aspect of Wolf",
+   "variation": "two amounts (+X/+Y), half rounded down / up, static",
+   "text": "Enchanted creature gets +X/+Y, where X is half the number of Forests you control, rounded down, and Y is half the number of Forests you control, rounded up.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Aspect of Wolf",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Aspect of Wolf",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "4/5"
+     },
+     "why": "three Forests (1 and 2):"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "5/5"
+     },
+     "why": "four Forests (2 and 2):"
+    }
+   ]
+  },
+  {
+   "card": "Phyrexian Ingester",
+   "variation": "two amounts (+X/+Y) from the card exiled with it, static",
+   "text": "Imprint \u2014 When this creature enters, you may exile target nontoken creature. This creature gets +X/+Y, where X is the exiled creature card's power and Y is its toughness.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Phyrexian Ingester"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "me:Phyrexian Ingester"
+    },
+    {
+     "expect": {
+      "op:Craw Wurm": "dead",
+      "me:Phyrexian Ingester": "9/7"
+     },
+     "why": "Craw Wurm (6/4) exiled with it:"
+    }
+   ]
+  },
+  {
+   "card": "Snowblind",
+   "variation": "two amounts (-X/-Y): X conditional, Y capped at toughness minus 1, static",
+   "text": "Enchanted creature gets -X/-Y. If that creature is attacking, X is the number of snow lands defending player controls. Otherwise, X is the number of snow lands its controller controls. Y is equal to X or to enchanted creature's toughness minus 1, whichever is smaller.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Snowblind"
+    ],
+    "op": [
+     "Hill Giant",
+     "Snow-Covered Forest x4"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Snow-Covered Forest"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Snowblind",
+     "attach": "op:Hill Giant"
+    },
+    {
+     "expect": {
+      "op:Hill Giant": "2/2"
+     },
+     "why": "one snow land (X=1, Y=1):"
+    },
+    {
+     "put": "op:Snow-Covered Forest"
+    },
+    {
+     "put": "op:Snow-Covered Forest"
+    },
+    {
+     "expect": {
+      "op:Hill Giant": "0/1"
+     },
+     "why": "three (X=3, Y = toughness 3 - 1 = 2): never kills it:"
+    }
+   ]
+  },
+  {
+   "card": "Bioplasm",
+   "variation": "two amounts (+X/+Y) from the card it just exiled, locked in",
+   "text": "Whenever this creature attacks, exile the top card of your library. If it's a creature card, this creature gets +X/+Y until end of turn, where X is the exiled creature card's power and Y is its toughness.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Bioplasm",
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Bioplasm"
+    },
+    {
+     "top": "me:Craw Wurm"
+    },
+    {
+     "fire": "me:Bioplasm"
+    },
+    {
+     "expect": {
+      "me:Bioplasm": "10/8"
+     },
+     "why": "Craw Wurm (6/4) exiled:"
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "expect": {
+      "me:Bioplasm": "4/4"
+     },
+     "why": ""
+    }
+   ]
+  },
+  {
+   "card": "Scuttlemutt",
+   "variation": "colour change the data filed as a pump: colour of your choice, until end of turn (613.1e)",
+   "text": "{T}: Target creature becomes the color or colors of your choice until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Scuttlemutt",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Scuttlemutt"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Scuttlemutt",
+     "k": 0,
+     "aim": "me:Hill Giant",
+     "color": "G"
+    },
+    {
+     "colors": {
+      "me:Hill Giant": "G"
+     },
+     "why": "chose green:"
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "colors": {
+      "me:Hill Giant": "R"
+     },
+     "why": "after the cleanup step:"
+    }
+   ]
+  },
+  {
+   "card": "Heaven's Gate",
+   "variation": "colour change the data filed as a pump: becomes white",
+   "text": "One or more target creatures become white until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Heaven's Gate",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Heaven's Gate",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "colors": {
+      "me:Hill Giant": "W"
+     }
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "colors": {
+      "me:Hill Giant": "R"
+     },
+     "why": "after the cleanup step:"
+    }
+   ]
+  },
+  {
+   "card": "Dynamite Diver",
+   "variation": "crews as though its power were 2 greater (not a pump)",
+   "text": "This creature saddles Mounts and crews Vehicles as though its power were 2 greater.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Dynamite Diver",
+     "Cultivator's Caravan",
+     "Memnite"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Cultivator's Caravan"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "crew": "me:Cultivator's Caravan",
+     "with": [
+      "me:Memnite"
+     ],
+     "can": false
+    },
+    {
+     "put": "me:Dynamite Diver"
+    },
+    {
+     "crew": "me:Cultivator's Caravan",
+     "with": [
+      "me:Dynamite Diver"
+     ],
+     "can": true
+    }
+   ]
+  },
+  {
+   "card": "Exponential Growth",
+   "variation": "doubling X times (701.10b repeated)",
+   "text": "Until end of turn, double target creature's power X times.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Exponential Growth",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Exponential Growth",
+     "aim": "me:Hill Giant",
+     "x": 2
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "12/3"
+     },
+     "why": "X=2: 3 doubled twice:"
+    }
+   ]
   }
  ]
 }

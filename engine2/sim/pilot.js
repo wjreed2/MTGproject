@@ -1740,7 +1740,7 @@ function makePilot(options) {
         const idle = g.bf.filter(o => g.isCreature(o) && !o.tapped && !canAttack(g, o)).sort((a, b) => g.chars(b).power - g.chars(a).power);
         const able = g.bf.filter(o => g.isCreature(o) && !o.tapped && canAttack(g, o)).sort((a, b) => g.chars(a).power - g.chars(b).power);
         const crew = []; let sum = 0, lost = 0;
-        for (const o of idle.concat(able)) { if (sum >= v.def.crew) break; const p = Math.max(0, g.chars(o).power); if (!p) continue; crew.push(o); sum += p; if (able.includes(o)) lost += p; }
+        for (const o of idle.concat(able)) { if (sum >= v.def.crew) break; const p = g.crewPower ? g.crewPower(o) : Math.max(0, g.chars(o).power); if (!p) continue; crew.push(o); sum += p; if (able.includes(o)) lost += p; }
         if (sum < v.def.crew) continue;
         const gain = Math.max(0, g.chars(v).power) + (v.def.triggers.some(r => r.a.trigger.event === 'attack' && effects.estimate(g, r.a.effects, {}) > 0) ? 2 : 0);
         if (gain > lost) g.crew(v, crew);

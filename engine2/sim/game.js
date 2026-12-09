@@ -296,11 +296,11 @@ class Game {
       if (e.op === 'grant_keyword') { if (e.keyword && !(obj.blank && (ce.src.ts || 0) < obj.blank.ts)) ch.keywords.add(String(e.keyword).toLowerCase()); continue; }
       if (e.op !== 'pump') continue;
       const rd = e.rd && e.rd.key === 'each' ? e.rd : PUMP.of(e, ce.rec && ce.rec.a.text);    // read/pump.js
-      if (rd.unread || rd.double) continue;
-      let k = 0;
-      if (rd.amount) { k = F.quantity(this, rd.n || e.n, { src: obj, obj, staticSrc: ce.src }, null); if (k == null || !Number.isFinite(k)) continue; }
-      const pt = PUMP.amounts(rd, k);
-      ch.power += pt.p; ch.toughness += pt.t;
+      if (rd.unread || rd.covered || rd.double || rd.switch || rd.colour || rd.crewBonus) continue;
+      let pt;
+      if (rd.xs) { pt = PUMP.twoValues(sg, rd, { src: ce.src, obj, staticSrc: ce.src }, obj, ch.toughness); if (!pt) continue; }
+      else { let k = 0; if (rd.amount) { k = F.quantity(this, rd.n || e.n, { src: obj, obj, staticSrc: ce.src }, null); if (k == null || !Number.isFinite(k)) continue; } pt = PUMP.amounts(rd, k); }
+      if (base.sw) { ch.power += pt.t; ch.toughness += pt.p; } else { ch.power += pt.p; ch.toughness += pt.t; }   // 7c before a 7d switch
     }
     return ch;
   }
@@ -368,15 +368,17 @@ class Game {
       }
       if (e.op !== 'pump') continue;
       const rd = e.rd && e.rd.key === 'each' ? e.rd : PUMP.of(e, ce.rec && ce.rec.a.text);    // read/pump.js
-      if (rd.unread || rd.double) continue;
+      if (rd.unread || rd.covered || rd.double || rd.switch || rd.colour || rd.crewBonus) continue;
       if (rd.selfOnlyIf && obj === src && !F.hasSub(this, src, rd.selfOnlyIf)) continue;     // "Skeletons … and other Zombies …"
-      let k = 0;
-      if (rd.amount) { k = F.quantity(this, rd.n || e.n, ctx, null); if (k == null || !Number.isFinite(k)) continue; }
-      const pt = PUMP.amounts(rd, k);
+      let pt;
+      if (rd.xs) { pt = PUMP.twoValues(this, rd, ctx, obj, ch.toughness + plusT); if (!pt) continue; }
+      else { let k = 0; if (rd.amount) { k = F.quantity(this, rd.n || e.n, ctx, null); if (k == null || !Number.isFinite(k)) continue; } pt = PUMP.amounts(rd, k); }
       ch.power += pt.p; ch.toughness += pt.t;
     }
     ch.power += plusP; ch.toughness += plusT;
     if (obj.mods) for (const m of obj.mods) { ch.power += m.p || 0; ch.toughness += m.t || 0; if (m.kw && !(blk && (m.ts || 0) < blk.ts)) ch.keywords.add(m.kw); }
+    // Switching power and toughness (layer 7d, 613.4d): after every other change; two switches cancel.
+    if (obj.mods && obj.mods.filter(m => m.sw).length % 2) { const p0 = ch.power; ch.power = ch.toughness; ch.toughness = p0; ch.sw = true; }
     if (obj.mods) for (const m of obj.mods) if (m.loseKw) for (const k of m.loseKw) ch.keywords.delete(k);      // Shadowspear: lost after every gain
     for (const ce of this.continuous()) if (ce.e.op === 'lose_gain' && ch.keywords.has(ce.e.lose) && F.matches(this, ce.filter, obj, ce.src, null, { basePT: true })) { ch.keywords.delete(ce.e.lose); ch.keywords.add(ce.e.gain); }
     // Archetype of Aggression (an opponent's): "Creatures your opponents control lose trample and can't have or gain trample."
@@ -523,8 +525,8 @@ class Game {
         if (e.op === 'prevent_damage' && /prevent all noncombat damage that would be dealt to other creatures you control/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // Game#shieldCreature
         if (e.op === 'cant_lose' && /^you can'?t lose the game(?: and your opponents can'?t win the game)?\.?$/i.test(String(e.text || rec.a.text || '').trim())) continue;   // Table#eliminate / #declare, Game#lose
         if (!STATIC_OPS.has(e.op) && !(e.op === 'skip_step' && /^skip your draw step\.?$/i.test(String(e.text || '').trim())) && !/^prevent all (noncombat )?damage that would be dealt to you\b/i.test(String(e.text || '').trim())) this.skip(d.name, 'static ' + e.op + ': ' + (e.text || rec.a.text || '').slice(0, 80));   // the draw step skip is read in the draw step
-        else if (e.op === 'pump' && (PUMP.of(e, rec.a.text).unread || PUMP.of(e, rec.a.text).double)) this.skip(d.name, 'static pump not read: ' + (e.text || rec.a.text || '').slice(0, 80));
-        else if (e.op === 'pump' && PUMP.of(e, rec.a.text).amount && F.quantity(this, PUMP.of(e, rec.a.text).n || e.n, { src: obj }, null) == null) this.skip(d.name, 'static pump with a formula: ' + ((e.n && e.n.formula) || '').slice(0, 80));
+        else if (e.op === 'pump' && (PUMP.of(e, rec.a.text).unread || PUMP.of(e, rec.a.text).double || PUMP.of(e, rec.a.text).switch || PUMP.of(e, rec.a.text).colour)) this.skip(d.name, 'static pump not read: ' + (e.text || rec.a.text || '').slice(0, 80));
+        else if (e.op === 'pump' && PUMP.of(e, rec.a.text).amount && !PUMP.of(e, rec.a.text).xs && F.quantity(this, PUMP.of(e, rec.a.text).n || e.n, { src: obj }, null) == null) this.skip(d.name, 'static pump with a formula: ' + ((e.n && e.n.formula) || '').slice(0, 80));
       }
     }
   }
@@ -776,6 +778,7 @@ class Game {
       if (obj.heldUntilLeaves) { const held = obj.heldUntilLeaves; obj.heldUntilLeaves = null; for (const h of held) if (h.card.zone === 'exile') { h.home.move(h.card, 'hand'); this.note(`    ${h.card.def.name} returns to ${h.home.name}'s hand`); } }
       obj.gainedActs = obj.gainedMana = null;                                      // abilities it gained itself (Urza's Saga) leave with it
       obj.lastCounters = obj.counters ? Object.assign({}, obj.counters) : null;    // last known: "put its counters on …" (Broodguard Elite)
+      if (obj.mods) for (const m of obj.mods) if (m.undo) m.undo();          // a colour change ends with the permanent (400.7)
       obj.attachedTo = null; obj.tapped = false; obj.damage = 0; obj.deathtouched = false; obj.mods = null; obj.counters = null; obj.attacking = false; obj.sick = false; obj.used = null; obj.suspected = false;
       if (this.combat) { const i = this.combat.attackers.indexOf(obj); if (i >= 0) this.combat.attackers.splice(i, 1); }
     }
@@ -1131,6 +1134,23 @@ class Game {
     if (o.def.keywords.has('toxic') && !o.neutered) n += parseInt(o.def.keywords.get('toxic'), 10) || parseInt((/\btoxic (\d+)/i.exec(o.def.text || '') || [])[1], 10) || 0;
     for (const m of o.mods || []) if (m.kw === 'toxic') { if (m.toxicN == null) this.skip(o.def.name, 'toxic: the number of a granted instance is not read'); else n += m.toxicN; }
     return n;
+  }
+  /**
+   * "Becomes <colour> until end of turn" (layer 5, 613.1e): the permanent's colours are `cols` while the mod lasts. Its card is
+   * seen through a derived def (as blank.js does), restored when the mod ends (Game#expireMods) or the permanent leaves.
+   */
+  recolor(o, cols, until, by) {
+    const was = o.def, d = Object.create(was, { colors: { value: cols.slice(), enumerable: true } });
+    o.def = d;
+    const mod = { recolor: true, until, by, undo: () => { if (o.def === d) o.def = was; else { let x = o.def; while (x && Object.getPrototypeOf(x) !== d) x = Object.getPrototypeOf(x); if (x) Object.setPrototypeOf(x, was); } } };
+    Object.defineProperty(mod, 'undo', { value: mod.undo, enumerable: false });
+    this.addMod(o, mod);
+  }
+  /** Ends the mods of `o` that `gone(m)` says are over, undoing what they changed (a colour). */
+  expireMods(o, gone) {
+    if (!o.mods || !o.mods.some(gone)) return;
+    for (const m of o.mods) if (gone(m) && m.undo) m.undo();
+    o.mods = o.mods.filter(m => !gone(m));
   }
   addMod(obj, mod) { if (mod && mod.ts == null) mod.ts = BLANK.stamp(this); if (mod && mod.by) Object.defineProperty(mod, 'by', { value: mod.by, enumerable: false });   // whose effect (a Game): kept off JSON (a cycle)
     (obj.mods = obj.mods || []).push(mod); this.dirty(); }
@@ -4559,11 +4579,17 @@ class Game {
     return true;
   }
   /** Crew a Vehicle: tap creatures with enough total power; it is a creature until end of turn. */
+  /** The power a creature crews with: its power (not below 0), plus "crews Vehicles as though its power were N greater" (read/pump.js rd.crewBonus). */
+  crewPower(o) {
+    let n = Math.max(0, this.chars(o).power);
+    for (const rec of o.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e.op === 'pump' && !o.neutered) { const rd = PUMP.of(e, rec.a.text); if (rd.crewBonus) n += rd.crewBonus; }
+    return n;
+  }
   crew(vehicle, crewers) {
     const need = vehicle.def.crew;
     if (this.table && this.table.splitSecond()) return false;                                // crew is an activated ability (702.61a)
     if (!need || vehicle.zone !== 'battlefield' || vehicle.crewedKey === this.turnKey) return false;
-    if (crewers.some(o => o.tapped || !this.isCreature(o)) || crewers.reduce((s, o) => s + Math.max(0, this.chars(o).power), 0) < need) return false;
+    if (crewers.some(o => o.tapped || !this.isCreature(o)) || crewers.reduce((s, o) => s + this.crewPower(o), 0) < need) return false;
     for (const o of crewers) o.tapped = true;
     this.tappedNow(crewers);
     vehicle.crewedKey = this.turnKey;
@@ -4725,8 +4751,8 @@ class Game {
    * untap step, wherever the permanent is; one that does not, at its controller's.
    */
   nextTurnEnds() {
-    for (const o of this.bf) if (o.mods) o.mods = o.mods.filter(m => m.until !== 'next_turn' || (m.by && m.by !== this));
-    if (this.table) for (const o of this.foreignBf()) if (o.mods && o.mods.some(m => m.until === 'next_turn' && m.by === this)) { o.mods = o.mods.filter(m => !(m.until === 'next_turn' && m.by === this)); (o.home || this).dirty(); }
+    for (const o of this.bf) this.expireMods(o, m => m.until === 'next_turn' && (!m.by || m.by === this));
+    if (this.table) for (const o of this.foreignBf()) if (o.mods && o.mods.some(m => m.until === 'next_turn' && m.by === this)) { this.expireMods(o, m => m.until === 'next_turn' && m.by === this); (o.home || this).dirty(); }
     this.dirty();
   }
   yourTurn(extra) {
@@ -4794,7 +4820,7 @@ class Game {
       const hl = this.table && this.table.locked(this, 'hand_minus');
       const maxHand = Math.max(0, this.maxHandSize() - (hl ? hl.reduce((n, x) => n + x.l.n, 0) : 0));
       if (!this.noMaxHand() && this.you.hand.length > maxHand) for (const o of this.pilot.chooseDiscard(this, this.you.hand.length - maxHand)) this.discard(o);
-      for (const o of this.bf) { o.damage = 0; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'eot'); if (o.cloneUntil) { o.def = o.frontDef; o.frontDef = null; o.cloneUntil = null; } }
+      for (const o of this.bf) { o.damage = 0; this.expireMods(o, m => m.until === 'eot'); if (o.cloneUntil) { o.def = o.frontDef; o.frontDef = null; o.cloneUntil = null; } }
       for (const o of this.you.exile.slice()) if (o.playableUntil && o.playableUntil <= this.turnSeq) o.playableUntil = 0;
       this.dirty(); this.flush();
     }

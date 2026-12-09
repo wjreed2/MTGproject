@@ -23,7 +23,7 @@ const { payPlan, landHosts } = require('./legal');
 const PUBLIC = ['battlefield', 'graveyard', 'exile', 'command'];
 const SEARCH = ['hand', 'battlefield', 'graveyard', 'exile', 'command', 'library'];
 /** What a target is for, in words (the engine's op names are not shown to the person). */
-const PURPOSE = { populate: 'to copy (populate)', animate: 'to become a creature', backup: 'to get the backup counters (another creature also gains its abilities until end of turn)', bite: 'to deal the damage', damage: 'to deal damage to', destroy: 'to destroy', exile: 'to exile', bounce: 'to return to hand', tap: 'to tap', untap: 'to untap', pump: 'to boost',
+const PURPOSE = { switch: 'to switch its power and toughness', populate: 'to copy (populate)', animate: 'to become a creature', backup: 'to get the backup counters (another creature also gains its abilities until end of turn)', bite: 'to deal the damage', damage: 'to deal damage to', destroy: 'to destroy', exile: 'to exile', bounce: 'to return to hand', tap: 'to tap', untap: 'to untap', pump: 'to boost',
   grant_keyword: 'to give an ability to', grant_ability: 'to give an ability to', counters: 'to put counters on', add_counters: 'to put counters on', remove_counters: 'to take counters from',
   gain_control: 'to gain control of', copy: 'to copy', attach: 'to attach to', fight: 'to fight', protect: 'to protect', phase_out: 'to phase out', sacrifice: 'to sacrifice',
   set_pt: 'to change the power and toughness of', regenerate: 'to regenerate', blink: 'to flicker', flicker: 'to flicker', goad: 'to goad', transform: 'to transform', debuff: 'to shrink',

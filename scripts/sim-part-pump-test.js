@@ -72,10 +72,13 @@ function runRow(r) {
       const info = g.castable(o, st.mode || 'hand');
       if (!info) { check(`${r.card}: ${name} can be cast`, false); continue; }
       if (st.x != null) info.x = st.x;
+      if (st.modes) g.pilot.chooseModes = () => st.modes.slice();
+      if (st.color) g.pilot.chooseColor = () => st.color;
       g.cast(o, info); settle(); t.active = was;
     } else if (st.activate) {
       const { g, o } = bfRef(st.activate); seen = {};
       aimPilot(g, st.aim ? bfRef(st.aim).o : null);
+      if (st.color) g.pilot.chooseColor = () => st.color;
       const rec = (st.loyalty ? o.def.loyaltyAbilities : o.def.activated)[st.k || 0];
       for (let i = 0; i < (st.times || 1); i++) {
         if (st.loyalty) { const was = t.active; t.active = g; g.activateLoyalty(o, rec); settle(); t.active = was; continue; }
@@ -90,6 +93,16 @@ function runRow(r) {
       const rec = o.def.triggers[st.k || 0];
       const evt = Object.assign({ obj: st.evtObj ? bfRef(st.evtObj).o : o, controller: 'you' }, st.opp ? { opp: g.opps.find(p => p.game === G(st.opp)) } : {});
       g.queue.push({ src: o, rec, evt }); settle();
+    } else if (st.top) {
+      const [seat, name] = st.top.split(':'), g = G(seat), c = g.you.library.find(x => x.def.name === name);
+      if (!c) throw new Error('not in library: ' + st.top);
+      g.you.library.splice(g.you.library.indexOf(c), 1); g.you.library.unshift(c);
+    } else if (st.crew) {
+      const { g, o } = bfRef(st.crew), crewers = st.with.map(x => bfRef(x).o);
+      const ok = g.crew(o, crewers);
+      check(`${r.card} [${r.variation}]: ${st.with.join(', ')} can${st.can ? '' : 'not'} crew ${st.crew}`, !!ok === !!st.can, { crewed: !!ok, power: crewers.map(c => g.crewPower(c)) });
+    } else if (st.colors) {
+      for (const [k, want] of Object.entries(st.colors)) { const { o } = bfRef(k); const got = o ? (o.def.colors || []).join('') : 'gone'; check(`${r.card} [${r.variation}]: ${st.why || ''} ${k} is coloured ${want || 'colorless'}`, got === want, got); }
     } else if (st.cleanup) { t.cleanup(); settle(); }
     else if (st.turn) { G(st.turn).nextTurnEnds(); settle(); }
     else if (st.expect) {
@@ -115,6 +128,7 @@ function runRow(r) {
 
 console.log('part: pump (P2)');
 for (const r of table.rows) {
+  if (process.env.ROW && r.card !== process.env.ROW) continue;
   console.log(`${r.card} [${r.variation}] — ${r.text}`);
   flagged = r.flagged || null; flaggedHit = 0;
   try { runRow(r); } catch (err) { check(`${r.card}: runs`, false, err.stack.split('\n').slice(0, 3).join(' | ')); }

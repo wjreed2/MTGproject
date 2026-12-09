@@ -691,7 +691,9 @@ function doublePT(g, e, ctx, rd) {
   let k = 0;
   for (const o of targets) {
     const ch = g.chars(o);
-    const p = d.power ? (d.k || 1) * ch.power : 0, t = d.toughness ? (d.k || 1) * ch.toughness : 0;
+    // doubled N times over: (2^N - 1) times its power (Exponential Growth, X times)
+    const times = d.times === 'x' ? Math.max(0, ctx.x || 0) : (d.times || 1), mult = d.times ? Math.pow(2, times) - 1 : (d.k || 1);
+    const p = d.power ? mult * ch.power : 0, t = d.toughness ? mult * ch.toughness : 0;
     if (p || t) { g.addMod(o, { p, t, until: rd.until, by: g }); k++; }
   }
   if (k) g.note(`    double the ${d.power && d.toughness ? 'power and toughness' : d.power ? 'power' : 'toughness'} of ${k} creature${k > 1 ? 's' : ''}`);
@@ -1184,7 +1186,7 @@ const OPS = {
       const n = F.quantity(g, e.n, ctx, 1);
       if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'exile amount');
       ctx.last = [];
-      for (let i = 0; i < n; i++) { const c = g.you.library[0]; if (!c) break; g.move(c, 'exile'); ctx.last.push(c); }
+      for (let i = 0; i < n; i++) { const c = g.you.library[0]; if (!c) break; g.move(c, 'exile'); ctx.last.push(c); (ctx.exiled = ctx.exiled || []).push(c); }   // what this ability exiled (Bioplasm's "the exiled creature card")
       return ctx.last.length > 0;
     }
     if (from === 'graveyard' || from === 'hand') {
@@ -1990,7 +1992,39 @@ const OPS = {
     // Every wording decision is in read/pump.js (e.rd); this handler reads its fields only.
     const rd = PUMP.of(e, ctx.abilityText);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'pump not read: ' + String(rd.unread).slice(0, 120));
+    if (rd.covered) return false;
     if (rd.double) return doublePT(g, e, ctx, rd);
+    if (rd.crewBonus) return false;                                                     // a static rule (Game#crewPower), nothing to do here
+    // Switching (613.4d) and colour changes (613.1e): on the creature(s) it names, for the duration.
+    if (rd.switch || rd.colour) {
+      // "Switch target creature's power and toughness": any creature on the table (115.1), the opponents' too (a 0/2 switched
+      // dies). The AI's order: an opponent's creature it kills, then its own that gains the most power, then an opponent's that
+      // loses the most.
+      const wideSwitch = rd.switch && isTargeted(e) && e.target.object && !e.target.object.controller;
+      const targets = wideSwitch ? chosen(g, e, ctx, () => {
+        const f = e.target.object, cands = g.bf.concat(g.foreignBf()).filter(o => (o.home || g).isCreature(o) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o));
+        const gain = o => { const ch = (o.home || g).chars(o), mine = (o.home || g) === g; return mine ? ch.toughness - ch.power : ch.power <= 0 ? 1000 : ch.power - ch.toughness; };
+        cands.sort((a, b) => gain(b) - gain(a));
+        return (g.pilot.chooseCreatures(g, cands, 1, 'switch', ctx) || []).filter(o => cands.includes(o)).slice(0, 1);
+      }) : ownTargets(g, e, ctx, { anyController: true });
+      if (ctx.announcing || !targets.length) return false;
+      let cols = rd.colour;
+      if (cols === 'choose') { const c = g.pilot.chooseColor ? g.pilot.chooseColor(g, ctx.src) : null; cols = c ? [c] : null; if (!cols) return false; }
+      for (const o of targets) {
+        const h = o.home || g;
+        if (rd.switch) { h.addMod(o, { sw: true, until: rd.until, by: g }); g.note(`    ${o.def.name}: power and toughness switched`); }
+        else { h.recolor(o, cols, rd.until, g); g.note(`    ${o.def.name} becomes ${cols.length ? cols.join('') : 'colorless'}`); }
+      }
+      return true;
+    }
+    // "+X/+Y" (two amounts): counted for each creature it applies to (read/pump.js twoValues)
+    if (rd.xs) {
+      const targets = ownTargets(g, e, ctx, { anyController: true });
+      if (ctx.announcing) return false;
+      let any = false;
+      for (const o of targets) { const v = PUMP.twoValues(g, rd, ctx, o); if (!v) return skip(g, ctx, 'pump amount: ' + (e.text || ctx.abilityText || '')); (o.home || g).addMod(o, { p: v.p, t: v.t, until: rd.until, by: g }); any = true; }
+      return any;
+    }
     let A = 0;
     if (rd.amount) { A = F.quantity(g, rd.n || e.n, ctx, null); if (A == null || !Number.isFinite(A)) { if (ctx.announcing) A = 1; else return skip(g, ctx, 'pump amount: ' + ((e.n && e.n.formula) || e.text || '')); } }
     const { p, t } = PUMP.amounts(rd, A);
@@ -3856,7 +3890,7 @@ function setPT(g, e, ctx) {
     if (k) g.note(`    ${k} of them ${k === 1 ? 'has' : 'have'} base power and toughness ${np.p}/${np.t}`);
     return k > 0;
   }
-  { const dr = PUMP.doubling(e); if (dr) return doublePT(g, e, ctx, dr); }   // a doubling the data filed as set_pt (read/pump.js)
+  { const dr = PUMP.doubling(e); if (dr) return dr.switch ? OPS.pump(g, PUMP_OF.get(e) || (PUMP_OF.set(e, Object.assign({}, e, { op: 'pump' })), PUMP_OF.get(e)), ctx) : doublePT(g, e, ctx, dr); }   // a doubling or switch the data filed as set_pt (read/pump.js)
   // Risen Riptide: "…this creature has base power and toughness 5/5 until end of turn": itself.
   { const f = e.target && e.target.object, m = /^(?:this creature has )?base power and toughness (\d+)\/(\d+)(?: until end of turn)?\.?$/i.exec(String(e.text || '').trim());
     if (m && f && f.or_self && !f.types && e.duration === 'eot') {
@@ -5316,9 +5350,12 @@ function runList(g, list, ctx) {
       let did = false;
       if (k) {
         const P = (e.sub[0].pump.p || 0) * k, T = (e.sub[0].pump.t || 0) * k;
-        const pk = Object.assign({}, e.sub[0], { pump: Object.assign({}, e.sub[0].pump, { p: P, t: T }), text: `it gets +${P}/+${T} until end of turn` });
+        // the sub as read inside "repeat for each" (read/pump.js: a fixed amount, once per repetition), k times
+        // on the creature the trigger is about ("it gets"; the data's sub has no words)
+        const pk = Object.assign({}, e.sub[0], { text: 'it gets +' + (e.sub[0].pump.p || 0) + '/+' + (e.sub[0].pump.t || 0) + ' until end of turn' });
+        pk.rd = Object.assign({}, PUMP.of(e.sub[0]), { key: PUMP.keyOf(pk) });
         COV.alias(pk, e.sub[0]);
-        did = !!run(g, [pk], ctx);
+        for (let i = 0; i < k; i++) did = !!run(g, [pk], ctx) || did;
         if (did) g.note(`    ${it.def.name} gets +${P}/+${T}`);
       }
       ctx.prevDid = did; any = any || did; continue;
@@ -5611,13 +5648,13 @@ function graveyardReady(g, list, ctx, min) {
 // "…cards exiled with this artifact" (Serpent's Soul-Jar): what an exile by such a source put there is marked as its.
 { const exile0 = OPS.exile;
   OPS.exile = function (g, e, ctx) {
-    const marks = !ctx.announcing && ctx.src && /\bexiled with (?:this (?:artifact|creature|enchantment|permanent)|~)\b/i.test(ctx.src.def.text || '');
-    const before = marks ? new Set(g.you.exile) : null;
+    const marks = !ctx.announcing && ctx.src && (PUMP.linksExile(ctx.src.def) || /\bexiled with (?:this (?:artifact|creature|enchantment|permanent)|~)\b/i.test(ctx.src.def.text || ''));
+    const seats = marks ? (g.table ? g.table.games : [g]) : [], before = marks ? new Set(seats.flatMap(h => h.you.exile)) : null;   // an opponent's card goes to its owner's exile
     // Faceless Devourer: the card its enters ability exiles is the one its leaves ability returns (607.2a).
     const link = !ctx.announcing && ctx.trigger && ctx.src && ctx.src.zone === 'battlefield' && /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to the battlefield under (?:its|their) owner'?s'? control\b/i.test(ctx.src.def.text || '');
     const homes = link ? (g.table ? g.table.games : [g]) : [], seen = link ? homes.map(h => new Set(h.you.exile)) : null;
     const r = exile0.call(this, g, e, ctx);
-    if (marks) for (const o of g.you.exile) if (!before.has(o)) o.exiledWith = ctx.src;
+    if (marks) for (const h of seats) for (const o of h.you.exile) if (!before.has(o)) o.exiledWith = ctx.src;
     if (link) homes.forEach((h, i) => { for (const o of h.you.exile) if (!seen[i].has(o)) (ctx.src.linkedExile = ctx.src.linkedExile || []).push({ o, h, entry: ctx.src.bfEntries || 0, moves: o.moves || 0 }); });
     return r;
   }; }

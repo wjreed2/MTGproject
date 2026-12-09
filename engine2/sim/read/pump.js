@@ -49,6 +49,29 @@ function sentenceAt(text, at) {
 
 function exprs(s) { const t = String(s || ''); return [...t.matchAll(PT)].filter(m => !/^\s*counters?\b/i.test(t.slice(m.index + m[0].length)) && !/\binstead of\s*$/i.test(t.slice(0, m.index))); }
 
+const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5 };
+const COLOUR = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: null };
+
+// One amount in words → a spec the handler counts with (values()): a formula F.quantity reads, a card's power or toughness
+// (an exiled card: the one exiled with this permanent, or by this ability), a count of lands of one kind a player controls.
+function amountSpec(w) {
+  w = String(w || '').trim().replace(/[.,]$/, '');
+  let m;
+  if ((m = /^(?:the )?exiled (?:creature )?card's (power|toughness)$/i.exec(w))) return { stat: m[1].toLowerCase(), of: 'exiled' };
+  if ((m = /^its (power|toughness)$/i.exec(w))) return { stat: m[1].toLowerCase(), of: 'same' };
+  if ((m = /^the number of (snow )?(lands?|[a-z]+s) (defending player|its controller|you) controls?$/i.exec(w))) return { lands: { snow: !!m[1], kind: m[2].toLowerCase().replace(/s$/, '') }, whose: m[3].toLowerCase() };
+  return { n: { kind: 'variable', formula: w } };
+}
+// "+X/+Y, where X is A[,] and Y is B" / "If that creature is attacking, X is A. Otherwise, X is B. Y is equal to X or to enchanted
+// creature's toughness minus 1, whichever is smaller."
+function twoAmounts(words) {
+  let m = /\bwhere x is (.+?),? and y is (.+?)(?:\.|$)/i.exec(words);
+  if (m) { const x = amountSpec(m[1]), y = amountSpec(m[2]); if (y.of === 'same' && x.of) y.of = x.of; return { x, y }; }
+  m = /\bif that creature is attacking, x is (.+?)\. otherwise, x is (.+?)\. y is equal to x or to (?:enchanted|that) creature's toughness minus 1, whichever is smaller/i.exec(words);
+  if (m) return { x: { ifAttacking: amountSpec(m[1]), otherwise: amountSpec(m[2]) }, y: { minX: true, toughnessMinus: 1 } };
+  return null;
+}
+
 /** Read one pump effect. `abilityText` = the words of the ability it belongs to (used when the effect has none of its own). */
 function readOne(e, abilityText) {
   const own = String(e.text || '').trim(), at = String(abilityText || '').trim();
@@ -65,7 +88,8 @@ function readOne(e, abilityText) {
     if (m) rd.aura = { p: +m[1], t: +m[2], own: AURA_INSTEAD.test(own), clause: !(e.target && e.target.object) && /^enchanted creature gets [^.]* instead\.?$/i.test(own) }; }
   // Doubling (701.10, tripling 701.11) — only from the effect's own words, or the ability's when the effect has none.
   { const m = DOUBLE.exec(words);
-    if (m && /^\s*[^.]*?\b(?:x|\d+|two|three) times\b/i.test(words.slice(m.index + m[0].length))) { rd.unread = words; return rd; }   // "double … X times" (Exponential Growth): not one doubling
+    // "double … X times" (Exponential Growth): doubled X times over, i.e. it gets (2^X - 1) times its power (701.10b, repeated)
+    const tm = m && /^\s*[^.]*?\b(x|\d+|two|three) times\b/i.exec(words.slice(m.index + m[0].length));
     if (m) {
       const what = (m[1] || m[4] || m[6]).toLowerCase(), who = (m[2] || m[3] || m[5]).toLowerCase().trim();
       // whose: each (other) creature you control / each (other) <type> you control (the data's filter) / one target or "it" /
@@ -73,9 +97,19 @@ function readOne(e, abilityText) {
       const scope = /^each other /.test(who) ? 'each_other' : /^each /.test(who) ? 'each' : /^(?:target creature|it|that creature|its)$/.test(who) ? 'one'
         : /^(?:equipped|enchanted) creature$/.test(who) ? 'host' : 'self';
       rd.double = { power: /power/.test(what), toughness: /toughness/.test(what), scope, k: /^triple/i.test(m[0]) ? 2 : 1 };   // tripling: +2X (701.11b)
+      if (tm) rd.double.times = /^x$/i.test(tm[1]) ? 'x' : (NUMW[tm[1].toLowerCase()] || +tm[1]);
       return rd;
     } }
-  if (!e.pump && /\bswitch\b[^.]*\bpower and toughness\b/i.test(words)) { rd.unread = words; return rd; }      // switching (701.?) is not a pump
+  // Switching a creature's power and toughness (layer 7d, 613.4d): applied after every other change to them.
+  if (!e.pump && /\bswitch\b[^.]*\bpower and toughness\b/i.test(words)) { rd.switch = true; return rd; }
+  // A colour change the data filed as a pump ("Target creature becomes the color or colors of your choice", "… become white
+  // until end of turn"): layer 5 (613.1e), it replaces the creature's colours for the duration.
+  { const cm = /\bbecomes? (?:the colou?r or colou?rs of your choice|(white|blue|black|red|green|colorless)(?: and (white|blue|black|red|green))?)\b/i.exec(words);
+    if (!e.pump && cm) { rd.colour = cm[1] ? [cm[1], cm[2]].filter(Boolean).map(c => COLOUR[c.toLowerCase()]).filter(c => c !== undefined) : 'choose'; rd.colourAny = /\bone or more target\b/i.test(words); return rd; } }
+  // "… crews Vehicles [and saddles Mounts] as though its power were N greater" (Dynamite Diver): not a pump; read where crew and
+  // saddle add up power (Game#crewPower).
+  { const cw = /\b(?:saddles mounts and )?crews vehicles(?: and saddles mounts)? as though its power were (\d+) greater\b/i.exec(words);
+    if (!e.pump && cw) { rd.crewBonus = +cw[1]; return rd; } }
   // The numbers: this effect's own words first; then the data's; then the ability's words when they hold exactly one.
   let m = exprs(own)[0], from = own;
   if (!m && !e.pump) { const xs = exprs(at), ds = new Set(xs.map(x => x[0].toLowerCase())); if (ds.size === 1) { m = xs[0]; from = at; } }
@@ -94,8 +128,15 @@ function readOne(e, abilityText) {
   else sentence = sentenceAt(words, -1);
   if (m) {
     const side = (s, v) => { const l = v.toLowerCase(); if (l === 'x') return [0, sgn(s)]; if (l === 'y') return null; return [sgn(s) * +v, 0]; };
+    // "+X/+Y" / "-X/-Y": two amounts (Aspect of Wolf, Bioplasm, Phyrexian Ingester, Snowblind)
+    if (/^y$/i.test(m[4]) && /^x$/i.test(m[2])) {
+      const xy = twoAmounts(own) || twoAmounts(at);
+      if (!xy) { rd.unread = words; return rd; }
+      rd.p = [0, sgn(m[1])]; rd.t = [0, 0, sgn(m[3])]; rd.amount = true; rd.xs = xy.x; rd.ys = xy.y;
+      return rd;
+    }
     const p = side(m[1], m[2]), t = side(m[3], m[4]);
-    if (!p || !t) { rd.unread = words; return rd; }                                 // "+X/+Y": two amounts
+    if (!p || !t) { rd.unread = words; return rd; }
     const hasX = p[1] !== 0 || t[1] !== 0;
     if (hasX) { rd.p = p; rd.t = t; rd.amount = true; }
     else if (/\bfor each\b/i.test(sentence)) { rd.p = [0, p[0]]; rd.t = [0, t[0]]; rd.amount = true; rd.byEach = true; }
@@ -144,6 +185,7 @@ function readEach(e, abilityText) {
 
 /** cards.js castOptions: read every pump effect of the card (statics, triggers, activated, other ability lists). */
 function parse(def) {
+  const seen = new Map();
   const walk = (es, at, inRepeat) => { for (const e of es || []) {
     if (!e || typeof e !== 'object') continue;
     // "Target creature gets -1/-1 until end of turn for each Swamp you control" (Defile) filed as a repeat_for_each with nothing
@@ -154,6 +196,9 @@ function parse(def) {
       // inside "repeat for each" the repeat does the counting: the pump is its fixed amount, once per repetition
       if (inRepeat && e.rd.byEach) { e.rd.p = [e.rd.p[1], 0]; e.rd.t = [e.rd.t[1], 0]; e.rd.amount = false; e.rd.byEach = false; delete e.rd.n; }
     }
+    // Snowblind: the data split "X is A … otherwise X is B" into two pumps; the first, read from the ability's words, holds both
+    // and the data's two conditions ("If that creature is attacking" / "Otherwise") are the reading's (xs.ifAttacking)
+    if (e.op === 'pump' && e.rd.xs && e.rd.xs.ifAttacking) { if (!seen.has(at)) seen.set(at, e); if (seen.get(at) !== e) e.rd.covered = true; e.condition = null; }
     for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), at, inRepeat || (k === 'sub' && e.op === 'repeat_for_each'));
     if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), at, inRepeat);
   } };
@@ -161,10 +206,55 @@ function parse(def) {
   for (const a of def.abilities || []) walk(a.effects, a.text);
 }
 
-/** A doubling in an effect's own words that the data filed under another op (set_pt): a pump reading, or null. */
-function doubling(e) { const rd = readOne(Object.assign({}, e, { op: 'pump' }), ''); return rd.double ? rd : null; }
+/**
+ * "This creature gets +X/+Y, where X is the exiled creature card's power" (Phyrexian Ingester, Imprint): a static that counts
+ * the card this permanent's own exile put there (607.2a linked abilities), so that exile marks what it exiles as this one's.
+ */
+function linksExile(def) {
+  if (def._exileLinks !== undefined) return def._exileLinks;
+  return (def._exileLinks = (def.statics || []).some(r => r && r.a && (r.a.effects || []).some(e => e.op === 'pump' && (() => { const rd = of(e, r.a.text); return !!(rd.xs && rd.xs.of === 'exiled'); })())));
+}
 
-/** The change for this reading with amount A: { p, t }. */
-function amounts(rd, A) { const a = rd.amount ? A : 0; return { p: rd.p[0] + rd.p[1] * a, t: rd.t[0] + rd.t[1] * a }; }
+/** A doubling or a switch (Twisted Reflection) in an effect's own words that the data filed under another op (set_pt): a pump reading, or null. */
+function doubling(e) { const rd = readOne(Object.assign({}, e, { op: 'pump' }), ''); return rd.double || rd.switch ? rd : null; }
 
-module.exports = { parse, of, readEach, amounts, doubling, DOUBLE, PT };
+/** The change for this reading with amounts A (X) and B (Y): { p, t }. */
+function amounts(rd, A, B) { const a = rd.amount ? A : 0, b = rd.amount ? (B == null ? 0 : B) : 0; return { p: rd.p[0] + rd.p[1] * a + (rd.p[2] || 0) * b, t: rd.t[0] + rd.t[1] * a + (rd.t[2] || 0) * b }; }
+
+/**
+ * A two-amount reading ("+X/+Y") counted for creature `o`: { p, t }, or null when an amount cannot be counted. ctx: the
+ * resolving ability's (one-shot: ctx.exiled holds what it exiled) or { src, obj } for a static ability. Amounts below 0 are 0
+ * (107.1b).
+ */
+function twoValues(g, rd, ctx, o, toughSoFar) {
+  const F = require('../filter');
+  const src = ctx && ctx.src, h = (o && o.home) || g;
+  const one = sp => {
+    if (!sp) return null;
+    if (sp.ifAttacking) return one(o && o.attacking ? sp.ifAttacking : sp.otherwise);
+    if (sp.n) return F.quantity(g, sp.n, ctx, null);
+    if (sp.stat) {
+      // the exiled card: what this ability exiled as it resolved, else the card exiled with this permanent (607.2a linked)
+      const now = ctx && ctx.exiled && ctx.exiled.length ? ctx.exiled[ctx.exiled.length - 1] : null;
+      const seats = g.table ? g.table.games : [g];
+      const linked = now || (src && seats.map(s => s.you.exile.find(c => c.exiledWith === src)).find(Boolean)) || null;
+      if (!linked || !linked.def.isCreature) return 0;
+      return sp.stat === 'power' ? (linked.def.basePower || 0) : (linked.def.baseToughness || 0);
+    }
+    if (sp.lands) {
+      const who = sp.whose === 'you' ? g : sp.whose === 'its controller' ? h : F.defendingGame(h, o, o);
+      if (!who || who === 'many') return null;
+      return who.bf.filter(x => x.def.isLand && (!sp.lands.snow || x.def.supertypes.has('snow')) && (sp.lands.kind === 'land' || F.hasSub(who, x, sp.lands.kind[0].toUpperCase() + sp.lands.kind.slice(1)))).length;
+    }
+    return null;
+  };
+  const x = one(rd.xs);
+  if (x == null) return null;
+  let y;
+  if (rd.ys && rd.ys.minX) { const tt = toughSoFar != null ? toughSoFar : (o ? o.def.baseToughness || 0 : 0); y = Math.min(x, tt - rd.ys.toughnessMinus); }
+  else y = one(rd.ys);
+  if (y == null) return null;
+  return amounts(rd, Math.max(0, x), Math.max(0, y));
+}
+
+module.exports = { keyOf, linksExile, parse, of, readEach, amounts, twoValues, doubling, DOUBLE, PT };
