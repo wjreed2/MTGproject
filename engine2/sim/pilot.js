@@ -781,7 +781,7 @@ function makePilot(options) {
     if (g.you.library.length <= 30 && landsInPlay(g) >= 4 && wouldDeck(g, 0)) return false;   // a landfall engine would draw the library out
     const rules = g.rules();
     let lands = g.you.hand.filter(o => o.def.isLand)
-      .concat(g.you.exile.filter(o => o.def.isLand && o.playableUntil >= g.turnSeq));
+      .concat(g.you.exile.filter(o => o.def.isLand && g.exilePlayable(o)));
     // Lands from the top of the library or the graveyard cost no card from hand: take those first.
     const top = g.you.library[0];
     if (rules.landsFromTop && top && top.def.isLand) lands = [top];
@@ -969,7 +969,7 @@ function makePilot(options) {
       if (mode === 'jumpstart' && !g.you.hand.some(x => keepValue(g, x) <= 3)) continue;
       add(o, mode);
     }
-    for (const o of g.you.exile) if (!o.def.isLand && o.playableUntil >= g.turnSeq) add(o, 'exile');
+    for (const o of g.you.exile) if (!o.def.isLand && g.exilePlayable(o)) add(o, 'exile');
     for (const c of g.castFromOptions()) { const pr = priority(g, c.obj); if (pr > 0 && !(reserve && avail - c.info.cost.generic - c.info.cost.pips.length < reserve)) out.push({ obj: c.obj, info: c.info, pr: pr + 3, mark: c.mark }); }
     for (const o of g.you.exile) if (o.onAdventure) { const pr = priority(g, o), info = pr > 0 && g.castable(o, 'hand'); if (info) out.push({ obj: o, info, pr }); }
     // Prowl, after combat damage: cheaper than the mana cost.

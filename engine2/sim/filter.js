@@ -131,7 +131,10 @@ function interpretText(text) {
   eat(/\bfrom anywhere other than (their|your) hand\b/g, (g, o) => !!o.castFrom && o.castFrom !== 'hand');   // Ghostly Pilferer
   eat(/\b(has|with) an adventure\b/g, (g, o) => o.def.layout === 'adventure');
   eat(/\bthat share a land type\b/g, null);
-  eat(/\b(attacking|attacks?) (one of )?your opponents (and\/or|or) (a )?planeswalkers? they control\b/g, (g, o) => !!o.attacking);
+  // "creatures attacking your opponents and/or planeswalkers they control" (Roar of Resistance): any player's attacker whose
+  // defending player (or the controller of the planeswalker it attacks) is an opponent of this player, this turn — not one
+  // attacking you.
+  eat(/\b(attacking|attacks?) (one of )?your opponents (and\/or|or) (a )?planeswalkers? they control\b/g, (g, o) => { const T = g.table; if (!T || !o.defending) return !!o.attacking; return !!o.attacking && o.defending.turn === T.turnId() && !!o.defending.game && o.defending.game !== g; });
   for (const w of ['enchantment', 'planeswalker', 'instant', 'sorcery']) eat(new RegExp('\\bnon-?' + w + '\\b', 'g'), (g, o) => !o.def.types.has(w));
   { const xm = /\bwith (power|toughness) x or less,? where x is the number of ([a-z]+?)s? you control\b/.exec(rest);
     if (xm) { preds.push((g, o) => g.chars(o)[xm[1]] <= g.bf.filter(x => x.def.subLc.includes(xm[2]) || x.def.types.has(xm[2])).length); rest = rest.replace(xm[0], ' '); } }
@@ -474,6 +477,13 @@ function quantity(g, n, ctx, dflt) {
   if (n.kind === 'x' && !noXCost && !(n.formula && !(ctx && ctx.x != null))) return ctx && ctx.x != null ? ctx.x : null;   // "X, where X is …" falls through to the formula
   if (n.kind === 'count') {
     const of = n.of || {};
+    // "…for each card in target opponent's hand" (Jeska's Will): the hand of the player chosen as its target (effects
+    // handCountKey); none chosen, or no longer a legal target, counts nothing.
+    if (n.target && /^target_(opponent|player)$/.test(n.target.who || '') && of.zone === 'hand' && ctx && ctx.tpPick && ctx.tpPick.has(n)) {
+      const p = ctx.tpPick.get(n), h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game);
+      if (!h || (p.opp && h.playerHexproof && h.playerHexproof())) return 0;
+      return h.you.hand.filter(o => !of.types || !of.types.length || of.types.some(t => o.def.types.has(String(t).toLowerCase()))).length;
+    }
     // Volo: "a card for each creature type noted for target permanent you control named Volo's Journal" — the types the
     // Journal noted (Game#cast), the fullest one of that name.
     { const vm = /^creature types? noted for (?:target )?permanent you control named (.+)$/i.exec(String(of.text || '').trim());
@@ -494,6 +504,11 @@ function quantity(g, n, ctx, dflt) {
     // "…for each creature on the battlefield": everyone's, at a table.
     if (g.table && of.all && !of.controller && (!of.zone || of.zone === 'battlefield')) k += g.foreignBf().filter(o => matches(g, of, o, ctx && ctx.src)).length;
     return k;
+  }
+  // "Add {R} for each card in target opponent's hand" filed as a formula (Rousing Refrain): the chosen player's hand (effects handCountKey)
+  if (n.kind === 'variable' && n.target && /^for each card in target (opponent|player)'s hand$/i.test(String(n.formula || '').trim())) {
+    const p = ctx && ctx.tpPick && ctx.tpPick.get(n), h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game);
+    return !h || (p.opp && h.playerHexproof && h.playerHexproof()) ? 0 : h.you.hand.length;
   }
   const f = lc(n.formula);
   const src = ctx && ctx.src;
@@ -720,6 +735,10 @@ function subsOf(g, obj) {
   return ex.length ? base.concat(ex) : base;
 }
 function hasSub(g, obj, s) { return subsOf(g, obj).includes(s); }
+/** "You control a commander" (903.3): any player's commander on the battlefield under your control (a borrowed one too). */
+function controlsCommander(g) {
+  return g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.isCommander || !!(o.stolen && o.stolen.card && o.stolen.card.isCommander)));
+}
 function condition(g, cond, ctx) {
   if (!cond) return true;
   const src = ctx && ctx.src;
@@ -873,9 +892,9 @@ function condition(g, cond, ctx) {
       return sm[1] ? !has : has;
     }
     if (/^if (they|that player|he or she) (don'?t|doesn'?t)\b/.test(t)) return !(ctx && ctx.prevDid);
-    if (/^if you control a commander as you cast this spell$/.test(t)) return !!g.commander && g.commander.zone === 'battlefield';
+    if (/^if you control a commander as you cast this spell$/.test(t)) return controlsCommander(g);
     // "If you control a commander, you may cast this spell without paying its mana cost" (Deflecting Swat; 903.3d: a commander on your battlefield)
-    if (/^if you control a commander$/.test(t)) return g.bf.some(o => o.isCommander || o === g.commander);
+    if (/^if you control a commander$/.test(t)) return controlsCommander(g);
     sm = /^if an opponent was dealt (\d+) or more damage this turn$/.exec(t);
     if (sm) return g.opps.some(o => (o.lostKey === g.turnKey ? o.lostTurn : 0) >= +sm[1]);
     if (/^if it entered untapped$/.test(t) && about0) return !about0.tapped;
@@ -1126,7 +1145,9 @@ function condition(g, cond, ctx) {
   // "If an opponent is the monarch" (Queen Marchesa).
   if (/an opponent is the monarch/.test(t)) return (g.opps || []).some(p => p.game && !p.dead && p.game.you.monarch);
   if (/you'?re the monarch|you are the monarch/.test(t) || lc(cond.metric) === 'is_monarch') return !!g.you.monarch;
-  if (/city'?s blessing/.test(t)) { if (g.bf.length >= 10) g.you.blessing = true; return /^unless\b/.test(t) ? !g.you.blessing : !!g.you.blessing; }   // "can't attack or block unless you have the city's blessing" (Wayward Swordtooth)
+  // Ascend on an instant or sorcery (702.131a): the blessing comes as that spell resolves, with ten or more permanents.
+  if (/city'?s blessing/.test(t) && src && !src.def.isPermanent && src.def.keywords && src.def.keywords.has('ascend') && g.bf.length >= 10 && !g.you.blessing) { g.you.blessing = true; g.note(`    ${g.name} gets the city's blessing`); }
+  if (/city'?s blessing/.test(t)) { const b = g.ascendCheck ? g.ascendCheck() : !!g.you.blessing; return /^unless\b/.test(t) ? !b : b; }   // "can't attack or block unless you have the city's blessing" (Wayward Swordtooth)
   // Anger: "As long as this card is in your graveyard and you control a Mountain".
   { const gy = /^as long as this card is in your graveyard(?: and (.+))?$/.exec(t); if (gy) { if (!src || src.zone !== 'graveyard') return false; return gy[1] ? condition(g, { text: 'as long as ' + gy[1] }, ctx) : true; } }
   if (/^(during|as long as it'?s|if it'?s) your turn$/.test(t)) return myTurn(g);   // at a table: the active player (Kheru Goldkeeper)
@@ -1226,4 +1247,4 @@ function condition(g, cond, ctx) {
   return null;
 }
 
-module.exports = { defendingGame, matches, select, quantity, condition, interpretText, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub };
+module.exports = { controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, WORD_NUM, partySize, flipCoins, yourTurnCreature, extraSubs, subsOf, hasSub };

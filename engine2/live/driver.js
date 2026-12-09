@@ -911,8 +911,8 @@ function makeDriver(c, port, hs) {
       if (!g.isCreature(o)) return 'not a creature';
       if (o.tapped) return 'tapped';
       if (o.sick && !g.hasKw(o, 'haste')) return 'summoning sick';
-      if (g.hasKw(o, 'defender')) return 'it has defender';
-      if (o.def.cantAttack) return "it can't attack";
+      if (g.hasKw(o, 'defender') && !g.defenderMayAttack()) return 'it has defender';
+      if (o.def.cantAttack || g.hasKw(o, 'cant_attack')) return "it can't attack";
       if (o.pacified) return `${o.pacified.def ? o.pacified.def.name : 'an Aura'} stops it`;
       return null;
     },
