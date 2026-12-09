@@ -1684,17 +1684,7 @@ const OPS = {
     // Populate (701.36a): choose a creature token you control and create a token that's a copy of it (copiable values,
     // 707.2). Not a target; with no creature token, nothing happens (701.36b). The data writes it as a token named
     // "Populate Copy" ("a copy of a creature token you control").
-    if (/^populate\b/i.test(String(e.text || '').trim()) || /^populate copy$/i.test(String(e.token.name || '').trim())) {
-      if (ctx.announcing) return false;
-      const cands = g.bf.filter(o => o.isToken && o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && !g.isForeign(o));
-      if (!cands.length) { g.note('    populate: no creature token to copy'); return false; }
-      const pick = cands.length === 1 && !g.isHuman ? cands[0] : (g.pilot.chooseCreatures(g, cands, 1, 'populate', ctx) || [])[0] || cands[0];
-      const d = copiableOf(pick);
-      ctx.last = [];
-      for (let i = 0; i < Math.min(g.tokenMultFor(d), capOf(g, 'tokenCopies', 40)); i++) { const t = g.createToken(d, {}); if (!t) break; ctx.last.push(t); }
-      if (ctx.last.length) g.note(`    populate: a token copy of ${pick.def.name}`);
-      return ctx.last.length > 0;
-    }
+    if (/^populate\b/i.test(String(e.text || '').trim()) || /^populate copy$/i.test(String(e.token.name || '').trim())) return populate(g, ctx);
     const sd = side(e, ctx, 'you');
     // Offspring: "create a 1/1 token copy of it" — the card's own abilities on a 1/1 body.
     if (/^token copy of this creature\.?$/i.test(String(e.token.abilities_text || '').trim()) && ctx.src && ctx.src.def) {
@@ -1805,6 +1795,8 @@ const OPS = {
     return skip(g, ctx, 'clone not modelled: ' + String(e.text || '').slice(0, 80));
   },
   copy_permanent(g, e, ctx) {
+    // "Populate" / "then populate" written as a copy of a creature token you control (Sundering Growth, Trostani).
+    if (/^(?:then )?populate\b/i.test(String(e.text || '').trim()) || String(e.keyword || '').toLowerCase() === 'populate') return populate(g, ctx);
     // Saheeli's ultimate: "For each artifact you control, create a token that's a copy of it. Those tokens gain haste. Exile those tokens at the beginning of the next end step."
     { const fe = /for each (non[a-z]+ )?([a-z]+) you control, create a token that'?s a copy of it/i.exec((e.text || '') + ' ' + (ctx.abilityText || ''));
       if (fe) {
@@ -3995,6 +3987,22 @@ function scryLike(g, e, ctx, away) {
   return true;
 }
 
+/**
+ * Populate (701.36a): choose a creature token you control and create a token that's a copy of it (copiable values, 707.2).
+ * Not a target; with no creature token, nothing happens (701.36b). The data writes it as create_token "Populate Copy" or as
+ * copy_permanent; both come here.
+ */
+function populate(g, ctx) {
+  if (ctx.announcing) return false;
+  const cands = g.bf.filter(o => o.isToken && o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && !g.isForeign(o));
+  if (!cands.length) { g.note('    populate: no creature token to copy'); return false; }
+  const pick = cands.length === 1 && !g.isHuman ? cands[0] : ((g.pilot.chooseCreatures(g, cands, 1, 'populate', ctx) || []).find(o => cands.includes(o)) || cands[0]);
+  const d = copiableOf(pick);
+  ctx.last = [];
+  for (let i = 0; i < Math.min(g.tokenMultFor(d), capOf(g, 'tokenCopies', 40)); i++) { const t = g.createToken(d, {}); if (!t) break; ctx.last.push(t); }
+  if (ctx.last.length) g.note(`    populate: a token copy of ${pick.def.name}`);
+  return ctx.last.length > 0;
+}
 function fromGraveyard(g, e, ctx, to) {
   // Dread Slaver: "That creature is a black Zombie in addition to its other colors and types." A colour added to a permanent is
   // not modelled (colours are read from the card everywhere): the card stays flagged rather than play as a non-black creature.

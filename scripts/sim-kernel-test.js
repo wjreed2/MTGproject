@@ -2752,7 +2752,8 @@ console.log('night batch 2: this-turn logs, incubate, suspend, dice, second card
     const oj = card('Test Ojer', { mana_cost: '{4}{W}{W}', types: T(['Creature'], ['God'], ['Legendary']), colors: ['W'], pt: { power: '6', toughness: '6' }, abilities: [{ kind: 'replacement', replaces: { event: 'token_created', scope: { controller: 'you', types: ['creature'] } }, effects: [{ op: 'create_token', n: { kind: 'variable', formula: 'three times that many' } }], text: 'If one or more creature tokens would be created under your control, three times that many of those tokens are created instead.' }] });
     const { g: go, put: po } = table({ name: 'OJ', cards: [oj, mtn] });
     po('Test Ojer');
-    check('Ojer Taq: tokens tripled', go.rules().tokenMult === 3, go.rules().tokenMult);
+    { const ct = require('../engine2/sim').cards.tokenDef, cr = go.tokenMultFor(ct({ name: 'Soldier', types: 'Creature — Soldier', pt: '1/1' })), tr = go.tokenMultFor(ct({ name: 'Treasure', types: 'Artifact — Treasure' }));
+      check('Ojer Taq: creature tokens tripled, a Treasure not ("creature tokens")', cr === 3 && tr === 1, [cr, tr]); }
   }
   // Squad {2}: paid from spare mana; that many token copies enter with it.
   {

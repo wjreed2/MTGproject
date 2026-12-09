@@ -310,5 +310,62 @@ console.log('Rootborn Defenses — "Populate. Creatures you control gain indestr
   check('the land going to the graveyard is not Ojer Taq dying: it stays in the graveyard', oj.zone === 'graveyard', oj.zone);
 }
 
+// ───────────── other cards the new patterns reach (PROCESS.md: at least three per pattern) ─────────────
+console.log('Populate on other cards: Sundering Growth, Trostani, Selesnya\'s Voice');
+{
+  const { t, g, put } = pod([['Sundering Growth', "Trostani, Selesnya's Voice", 'Raise the Alarm', 'Sol Ring'], ['Sol Ring']]);
+  const [me, op] = g; lands(me, put, 'Plains', 6); lands(me, put, 'Forest', 4);
+  cast(t, me, put, 'Raise the Alarm'); resolveAll(t, me);
+  const ring = put(op, 'Sol Ring');
+  cast(t, me, put, 'Sundering Growth', ring); resolveAll(t, me);
+  check('Sundering Growth: "Destroy target artifact or enchantment, then populate": the Sol Ring is destroyed and a third Soldier made', ring.zone === 'graveyard' && tokens(me, 'Soldier').length === 3, [ring.zone, tokens(me, 'Soldier').length]);
+  const tr = put(me, "Trostani, Selesnya's Voice"); tr.sick = false;
+  const rec = tr.def.activated.find(r => /populate/i.test(r.a.text || ''));
+  const ti = rec && me.activatable(tr, rec);
+  if (ti) { me.activate(tr, rec, ti); me.flush(); t.run(); resolveAll(t, me); }
+  check('Trostani: "{1}{G}{W}, {T}: Populate": a fourth Soldier', !!ti && tokens(me, 'Soldier').length === 4, tokens(me, 'Soldier').length);
+  check('nothing skipped for either', !skipsOf(me, 'Sundering Growth').length && !skipsOf(me, "Trostani, Selesnya's Voice").length);
+}
+console.log('"Return it to the battlefield tapped and transformed" on other cards: Ojer Axonil, Aclazotz, Ojer Kaslem');
+for (const [name, back] of [['Ojer Axonil, Deepest Might', 'Temple of Power'], ['Aclazotz, Deepest Betrayal', 'Temple of the Dead'], ['Ojer Kaslem, Deepest Growth', 'Temple of Cultivation']]) {
+  const { t, g, put } = pod([[name, 'Champion of Lambholt'], ['Memnite']]);
+  const [me] = g;
+  const ch = put(me, 'Champion of Lambholt'), o = put(me, name); resolveAll(t, me);
+  const c0 = ctr(ch);
+  me.move(o, 'graveyard'); resolveAll(t, me);
+  check(name + ': returns as ' + back + ', tapped, a land, never entering as a creature (Champion: no counter)', o.zone === 'battlefield' && o.def.name === back && o.tapped && !me.isCreature(o) && ctr(ch) === c0, [o.zone, o.def.name, o.tapped, ctr(ch) - c0]);
+  me.move(o, 'graveyard'); resolveAll(t, me);
+  check(name + ': the land put into the graveyard stays there', o.zone === 'graveyard', o.zone);
+}
+console.log('"Activate only if you attacked with N or more creatures this turn": Minas Tirith');
+{
+  const { t, g, put } = pod([['Minas Tirith', 'Llanowar Elves', 'Elvish Mystic'], ['Memnite']]);
+  const [me, op] = g; lands(me, put, 'Plains', 2);
+  const mt = put(me, 'Minas Tirith'); mt.tapped = false;
+  const rec = mt.def.activated.find(r => /draw a card/i.test(r.a.text || ''));
+  check('Minas Tirith: not before attacking', !me.activatable(mt, rec));
+  const a = [put(me, 'Llanowar Elves'), put(me, 'Elvish Mystic')]; sick0(me);
+  attackWith(t, me, a.map(x => [x, op]));
+  for (const o of me.bf) if (o.def.isLand) o.tapped = false; me.dirty();
+  const h0 = me.you.hand.length, mi = me.activatable(mt, rec);
+  if (mi) { me.activate(mt, rec, mi); me.flush(); t.run(); resolveAll(t, me); }
+  check('…after attacking with two: activatable, draws a card', !!mi && me.you.hand.length === h0 + 1, me.you.hand.length - h0);
+}
+console.log('Static "prevent all damage to … you control": Inner Sanctum (read), Dolmen Gate and Iroas (attacking only: not this path)');
+{
+  const { t, g, put } = pod([['Inner Sanctum', 'Llanowar Elves', 'Dolmen Gate', 'Iroas, God of Victory'], ['Lightning Bolt', 'Memnite']]);
+  const [me, op] = g; lands(op, put, 'Mountain', 1);
+  const is = put(me, 'Inner Sanctum'), elf = put(me, 'Llanowar Elves'), opm = put(op, 'Memnite');
+  cast(t, op, put, 'Lightning Bolt', elf); resolveAll(t, op);
+  check('Inner Sanctum: "Prevent all damage that would be dealt to creatures you control": the Bolt does nothing to the Elves', elf.zone === 'battlefield' && !(elf.damage > 0), [elf.zone, elf.damage]);
+  check('…not to an opponent\'s creature', !me.staticShield(opm, false) && !op.staticShield(opm, false));
+  me.move(is, 'graveyard'); me.flush();
+  put(me, 'Dolmen Gate'); put(me, 'Iroas, God of Victory');
+  check('Dolmen Gate and Iroas ("attacking creatures you control") are not read by this path: a creature not attacking is not shielded', !me.staticShield(elf, true) && !me.staticShield(elf, false));
+  elf.attacking = true;
+  check('…their own path still prevents damage to an attacking creature', t.prevents(op, opm, me, elf) === true);
+  elf.attacking = false;
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
