@@ -291,7 +291,7 @@ function classifyStatic(rec, e) {
   // Ranar's free foretell (castable 'foretell_exile').
   if (/\bspells you cast have prowl \{|room abilities of dungeons you own trigger an additional time|the first card you foretell each turn costs \{0\}/.test(text)) return { kind: 'read_elsewhere' };
   // "You may play an additional land on each of your turns" — filed under restriction, grant_ability or (v7) play_from_zone.
-  if (e.op === 'grant_ability' || e.op === 'play_from_zone') { const m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text); if (m) return { kind: 'extra_land', n: WORD_NUM[m[1]] || 1 }; }
+  if (e.op === 'grant_ability') { const m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text); if (m) return { kind: 'extra_land', n: WORD_NUM[m[1]] || 1 }; }
   // ── a restriction in a static ability: read once (read/restriction.js e.rd.st) ──
   if (e.op === 'restriction') { const st = RS.of(e, a, 'static').st; if (st) return st; }
   if (e.op === 'choose') return CHOICES_ASSUMED.has(e.choice) ? { kind: 'moot' } : null;   // the deck's own colour / tribe is assumed (run.loadDeck)
@@ -417,31 +417,17 @@ function classifyStatic(rec, e) {
     }
     return null;
   }
+  // P15: a standing permission, read once by read/play_from_zone.js (rd.st); this only turns its words into tests
   if (e.op === 'play_from_zone') {
-    const t = lc(e.text) || lc(a.text);
-    const typeTest = words => d => words.some(w => w === 'permanent' ? d.isPermanent : (d.types.has(w) || d.subLc.includes(w)));
-    let m;
-    if (/^you may play lands from your graveyard\.?$/.test(t)) return { kind: 'lands_from_graveyard' };
-    // "You may cast Goblin spells from the top of your library." / "…play lands and cast creature and enchantment spells from the top…"
-    if ((m = /(?:you may |^)(play lands and )?cast ([a-z, ]+?) spells from the top of your library/.exec(t))) {
-      const words = m[2].split(/,? and |, | or /).map(w => w.trim()).filter(Boolean);
-      return { kind: 'cast_from', zone: 'library', lands: !!m[1], test: typeTest(words) };
-    }
-    if ((m = /you may (play lands and )?cast spells from the top of your library/.exec(t))) return { kind: 'cast_from', zone: 'library', lands: !!m[1], test: () => true, life: /pay life equal to its mana value rather than/.test(lc(a.text) + ' ' + t) };
-    // "Once during each of your turns, you may cast a Dragon creature spell from your graveyard."
-    if ((m = /you may cast an? ([a-z]+)(?: (creature|permanent))? spell from your graveyard/.exec(t))) return { kind: 'cast_from', zone: 'graveyard', once: /once (during )?each/.test(lc(a.text) + ' ' + t), yourTurn: true, test: typeTest([m[1]]) };
-    // "Once during each of your turns, you may play a land or cast a permanent spell from among cards in your graveyard
-    // that were put there from your library this turn" (Kagha, Shadow Archdruid): one card a turn, land or spell, and only
-    // a card milled this turn (Game#move stamps it, fromLibKey).
-    if (/once during each of your turns, you may play a land or cast a permanent spell from among cards in your graveyard that were put there from your library this turn/.test(lc(a.text) + ' ' + t))
-      return { kind: 'cast_from', zone: 'graveyard', once: true, yourTurn: true, lands: true, landsOwn: true, test: d => d.isPermanent, objTest: (o, g) => o.fromLibKey === g.turnKey };
-    // Muldrotha: a land, and one permanent spell of each permanent type, from the graveyard each turn.
-    if (/cast a permanent spell of each permanent type from your graveyard/.test(lc(a.text) + ' ' + t)) return { kind: 'cast_from', zone: 'graveyard', perType: true, yourTurn: true, lands: true, test: d => d.isPermanent };
-    if (/you may cast this card from your graveyard/.test(t) || (e.target == null && /^(graveyard|exile)$/.test(e.zone_from || '') && /this card/.test(lc(a.text)))) return { kind: 'moot' };   // read at load: def.castSelfFrom
-  }
-  if (e.op === 'play_from_zone' && types.length === 1 && types[0] === 'land' && (!e.target || e.target.who == null || e.target.who === 'you')) {
-    if (e.zone_from === 'graveyard') return { kind: 'lands_from_graveyard', once: /\bplay a land from your graveyard\b/.test(lc(e.text)) };   // Muldrotha: one a turn; Crucible: any
-    if (e.zone_from === 'library') return { kind: 'lands_from_top' };
+    const rd = require('./read/play_from_zone').read(e, a, null) || {};
+    const st = rd.st;
+    if (rd.form === 'by' && rd.by === 'cast_self') return { kind: 'moot' };   // read at load: def.castSelfFrom
+    if (!st) return null;
+    if (st.kind !== 'cast_from') return Object.assign({}, st);
+    const words = st.words;
+    const typeTest = d => !words || words.some(w => w === 'permanent' ? d.isPermanent : w === 'colorless' ? !(d.colors || []).length : (d.types.has(w) || d.subLc.includes(w) || d.types.has(w.replace(/s$/, '')) || d.subLc.includes(w.replace(/s$/, ''))));
+    const mvOk = d => st.mvMax == null || (d.mv || 0) <= st.mvMax;
+    return Object.assign({}, st, { test: d => typeTest(d) && mvOk(d), objTest: st.milled ? (o, g) => o.fromLibKey === g.turnKey : null });
   }
   return null;
 }
