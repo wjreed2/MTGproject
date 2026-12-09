@@ -36,14 +36,13 @@ function modelAbility(rec, isMana, tribe) {
   const m = { rec, text: a.text || '', tap: !!c.tap, mana: c.mana ? parseCost(c.mana).mv : 0, counterCost: 0, tapOthers: 0 };
   if (c.sacrifice || c.discard || c.life || c.remove_counter) return null;
   if (c.other) {
-    const o = lc(c.other).trim();
-    let t;
-    if (/^put an? -1\/-1 counter on (this creature|it|~)$/.test(o)) m.counterCost = 1;
-    else if ((t = /^tap (\w+) untapped ([a-z]+) you control$/.exec(o))) {
-      const n = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }[t[1]] || +t[1];
-      if (!n) return null;
-      m.tapOthers = n; m.tapOthersWhat = t[2].replace(/ves$/, 'f').replace(/s$/, '');
-    } else return null;
+    const rd = require('./read/activated').read(a, rec.def || null);
+    const ps = rd.parts.filter(p => p.k !== 'none');
+    if (rd.unread || ps.length !== 1) return null;
+    const p = ps[0];
+    if (p.k === 'counter_self' && p.kind === '-1/-1') m.counterCost = 1;
+    else if (p.k === 'tap_others' && p.n > 1 && !p.another && p.f.types.length + p.f.subs.length === 1 && !p.f.colours.length) { m.tapOthers = p.n; m.tapOthersWhat = p.f.subs[0] || p.f.types[0]; }
+    else return null;
   }
   if (isMana) {
     const e = effs.find(x => x.op === 'add_mana');

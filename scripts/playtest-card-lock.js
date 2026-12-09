@@ -46,7 +46,8 @@ const ROOT = path.join(__dirname, '..');
 const HOUSE_DIR = path.join(ROOT, 'engine2', 'fixtures', 'decks');
 const BASELINE = path.join(ROOT, 'engine2', 'fixtures', 'card-lock.json');
 const PARTS = path.join(ROOT, 'engine2', 'sim', 'parts-verified.json');
-const RB = require(path.join(ROOT, 'engine2', 'sim', 'read', 'branch'));   // a branch whose condition is not read into fields (P7) is not verified by the branch part
+const RB = require(path.join(ROOT, 'engine2', 'sim', 'read', 'branch'));
+const RA = require(path.join(ROOT, 'engine2', 'sim', 'read', 'activated'));   // P11: an activated ability's cost and timing (a.rd)   // a branch whose condition is not read into fields (P7) is not verified by the branch part
 const READING = path.join(ROOT, 'engine2', 'fixtures', 'reading-flags.json');
 const PROVEN = path.join(ROOT, 'engine2', 'fixtures', 'card-lock-proven.json');
 const UNSEEN = /^the deck check never saw this work/;
@@ -101,8 +102,16 @@ function partsOf(def) {
   for (const a of (def && def.abilities) || []) {
     if (!a) continue;
     if (a.kind === 'triggered') out.add('trigger:' + ((a.trigger && a.trigger.event) || 'unknown'));
-    else if (a.kind === 'activated') out.add('activated');
+    else if (a.kind === 'activated') {
+      out.add('activated');
+      // P11: an ability whose cost or timing words read/activated.js leaves unread, or whose "Activate only if …" condition the
+      // condition reader does not read, is never verified by "activated".
+      const rd = RA.read(a, def);
+      if (rd && rd.unread) out.add('words:activated');
+      if (rd && rd.t.conds.some(c => !RB.isRead({ text: 'Activate only ' + c }))) out.add('words:condition');
+    }
     else if (a.kind === 'replacement') out.add('replacement');
+    else if (a.kind === 'mana' && a.cost && RA.read(a, def).unread) out.add('words:activated');   // a mana ability's cost words
     const before = out.size;
     cur = a; walk(a.effects);
     if (out.size === before && !(a.effects || []).length && a.kind !== 'triggered' && a.kind !== 'activated' && a.kind !== 'replacement') out.add('words:' + (a.kind || 'ability'));

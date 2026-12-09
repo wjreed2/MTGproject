@@ -1,6 +1,8 @@
 'use strict';
 const RS = require('./read/restriction');
 const RM = require('./read/add_mana');
+const RA = require('./read/activated');   // P11: ability costs read once (a.rd)
+const minusSelf = (r, d) => RA.read(r.a, d).parts.some(p => p.k === 'counter_self' && p.kind === '-1/-1');   // "Put a -1/-1 counter on this creature"
 // Counters that hurt the permanent's controller (removing them helps that player).
 const COUNTERS_BAD = new Set(['-1/-1', 'stun', 'time', 'bounty', 'doom', 'ice']);
 // engine2/sim — the default goldfish pilot. A deliberately simple, deterministic policy:
@@ -576,7 +578,7 @@ function makePilot(options) {
   function selfBins(g, d) {
     if (!d.isCreature) return false;
     if (g.bf.some(o => (o.def.activated || []).some(r => r.a.cost && r.a.cost.discard))) return false;   // a discard outlet does it cheaper
-    const own = (d.activated || []).some(r => r.a.cost && ((/-1\/-1 counter on (this creature|it)/i.test(String(r.a.cost.other || '')) && (d.baseToughness == null ? 2 : d.baseToughness) <= 2) || (r.a.cost.sacrifice && r.a.cost.sacrifice.or_self)));
+    const own = (d.activated || []).some(r => r.a.cost && ((minusSelf(r, d) && (d.baseToughness == null ? 2 : d.baseToughness) <= 2) || (r.a.cost.sacrifice && r.a.cost.sacrifice.or_self)));
     if (own) return true;
     return g.bf.some(o => (o.def.activated || []).concat(o.def.manaAbilities || []).some(r => r.a.cost && r.a.cost.sacrifice && !r.a.cost.sacrifice.or_self && (r.a.cost.sacrifice.types || []).map(t => String(t).toLowerCase()).includes('creature')));
   }
@@ -1092,11 +1094,13 @@ function makePilot(options) {
           && (g.you.hand.some(o => comboWanted(g, o.def)) || (effs.some(e => e.op === 'search_library') && cheapDiscard(g, obj, c.discard)));
         // "Discard a card at random": the card is not ours to pick, so only when EVERY card in hand is one we would let go (cheapDiscard
         // on the whole hand: spare lands, madness cards, dead cards). Never with an empty hand (it cannot be paid).
-        const randDisc = /^discard a card at random$/i.test(String(c.other || '').trim());
+        const rdA = RA.read(a, obj.def);
+        const randDisc = rdA.parts.some(p => p.k === 'discard_random');
         if (randDisc && !(g.you.hand.length && cheapDiscard(g, null, g.you.hand.length))) continue;
         // "Return a land you control to its owner's hand": only while a land drop is still unused this turn, so the land can be replayed
         // at once (the ability costs a land's worth of tempo, never a land); and never the last land.
-        if (/^return a land you control to its owner'?s hand$/i.test(String(c.other || '').trim()) && !(g.you.landsPlayed < g.landPlays() && g.bf.filter(o => g.isLandObj(o)).length > 1)) continue;
+        const retLand = rdA.parts.find(p => p.k === 'return_own' && p.f.types.includes('land') || p.k === 'return_own' && p.f.subs.some(x => ['plains', 'island', 'swamp', 'mountain', 'forest'].includes(x)));
+        if (retLand && !(g.you.landsPlayed < g.landPlays() && g.bf.filter(o => g.isLandObj(o)).length > 1)) continue;
         if (c.discard && !comboDisc && !randDisc && !(ex('loot') && typeof c.discard === 'number' && effs.some(e => e.op === 'draw') && cheapDiscard(g, obj, c.discard))) continue;
         if (c.life && !(fetch && c.life <= 2 && g.you.life > 10)) continue;
         const isAttach = effs.some(e => e.op === 'attach');
@@ -1110,7 +1114,7 @@ function makePilot(options) {
         if (effs.some(e => e.op === 'transform_flip') && /\bface[- ]down\b/i.test(a.text || '')) continue;   // Kaust: used in combat (combatFlips)
         const untapOnly = effs.every(e => e.op === 'untap');
         // A combo piece the plan wants in the graveyard that can kill itself with its own -1/-1 counters (Devoted Druid).
-        if (untapOnly && comboPlan(g) && comboWanted(g, obj.def) && /-1\/-1 counter on (this creature|it)/i.test(String(c.other || ''))) {
+        if (untapOnly && comboPlan(g) && comboWanted(g, obj.def) && minusSelf(rec, obj.def)) {
           const info = g.activatable(obj, rec);
           if (info) { out.push({ obj, rec, info, v: 50 }); continue; }
         }

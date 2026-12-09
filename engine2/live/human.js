@@ -473,7 +473,7 @@ function makeHumanPilot(D) {
     chooseReturnLand(g, cands, obj) {
       if (forced(cands, 1)) return cands[0];
       const d = ai.chooseReturnLand(g, cands, obj);
-      const r = D.choose({ what: 'return', text: `${obj.def.name}: return which land to its owner's hand?`, cands, min: 1, max: 1, dflt: [d], source: obj });
+      const r = D.choose({ what: 'return', text: `${obj.def.name}: return which ${cands.every(o => o.def.isLand) ? 'land' : 'permanent'} to its owner's hand?`, cands, min: 1, max: 1, dflt: [d], source: obj });
       return (r && r[0]) || d;
     },
     /** "…the basic land type of your choice" (Moonbow Illusionist): the person names it. */

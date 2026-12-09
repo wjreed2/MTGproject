@@ -17,10 +17,10 @@ const { keyOf } = require('./stream');
 const F = require('../sim/filter');
 const { creatureExileEffect, exileCreatureTargets, spellOnly } = require('../sim/effects');
 
-const SORCERY_ABILITY = /\bactivate (?:this ability )?only as a sorcery\b|\bactivate only during your turn\b|^equip\b|^reconfigure\b|^station\b|^level up\b|^craft with\b/i;
+const RA = require('../sim/read/activated');   // P11: an ability's cost and timing (a.rd)
+/** Sorcery-speed ability ("Activate only as a sorcery", equip, level up, …): read in read/activated.js. */
+const slowAbility = (rec, def) => !!rec.levelUp || RA.read(rec.a, def).t.sorcery;
 const ALT_LISTED = ['flashback', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'overload'];
-/** Ability costs beyond mana, tap, life, counters and sacrifice that the engine pays (game.js activatable). */
-const MODELLED_OTHER = /^untap (an?|one|\w+|\d+) tapped ([a-z ]+?) you control$|^tap (an untapped|another untapped|another) creature you control$|^tap (\w+) untapped ([a-z]+) you control$|^(exhaust|waterbend)$|^exert this (land|creature|artifact|permanent)$|^exile this (creature|artifact|enchantment|permanent|card)$|^exile (an?|one) ([a-z ]+?) cards? from your (graveyard|hand)$|^discard your hand$|^sacrifice (this (creature|artifact|enchantment|permanent|land)|~)$|^exile (a|an|one|another|two|three|four|five|six|seven|eight|nine|ten|x|\\d+)(?: other)? ?(?:creature|artifact|land|enchantment|instant|sorcery|planeswalker|legendary)? ?cards? from your graveyard(?: and this (?:creature|artifact|enchantment|permanent))?$|^discard a card at random$|^return a land you control to its owner'?s hand$|^activate only if this creature attacked this turn\.?$/i;
 
 const costText = c => {
   if (!c) return '{0}';
@@ -545,7 +545,7 @@ function legalActions(g, opts) {
   for (const obj of split ? [] : g.bf.slice()) {
     for (const rec of abilityRecs(g, obj)) {
       const text = String(rec.a.text || '');
-      const slow = SORCERY_ABILITY.test(text) || !!rec.levelUp;
+      const slow = slowAbility(rec, obj.def);
       if (slow && !sorcery) continue;
       const info = quietly(g, () => { try { return g.activatable(obj, rec); } catch (_) { return null; } });
       if (!info) continue;
@@ -585,7 +585,7 @@ function legalActions(g, opts) {
   }
   for (const obj of split ? [] : g.you.graveyard) {
     for (const rec of obj.def.gyAbilities) {
-      const slow = SORCERY_ABILITY.test(String(rec.a.text || ''));
+      const slow = slowAbility(rec, obj.def);
       if (slow && !sorcery) continue;
       const info = quietly(g, () => g.graveyardActivatable(obj, rec));
       if (info) out.push({ id: 'act:' + keyOf(obj) + '#g' + (rec.idx != null ? rec.idx : 0), type: 'activate', card: card(obj), ability: 'g' + (rec.idx != null ? rec.idx : 0), label: `${obj.def.name} (from graveyard): ${String(rec.a.text || '').slice(0, 70)}`, cost: costText(info.cost), speed: slow ? 'sorcery' : 'instant', _: { kind: 'graveyard', obj, rec, info } });
@@ -602,9 +602,8 @@ function plain(actions) { return actions.map(a => { const o = Object.assign({}, 
 function unplayable(g) {
   const out = [];
   for (const obj of g.bf) for (const rec of abilityRecs(g, obj)) {
-    const c = rec.a.cost || {};
-    if (c.untap_symbol || (c.other && !MODELLED_OTHER.test(String(c.other).trim())))
-      out.push({ card: { key: keyOf(obj), name: obj.def.name }, text: String(rec.a.text || '').slice(0, 90), reason: 'cost not modelled: ' + (c.other || '{Q}') });
+    const rd = RA.read(rec.a, obj.def);
+    if (rd.unread) out.push({ card: { key: keyOf(obj), name: obj.def.name }, text: String(rec.a.text || '').slice(0, 90), reason: 'cost not modelled: ' + rd.unread });
   }
   return out;
 }
@@ -737,21 +736,43 @@ function whyNotCast(g, obj, mode) {
   if (!g.planPay(cost, obj)) return `${name} ${manaReason(g, cost, obj)}`;
   return null;
 }
+/** The plain reason a cost part (rd.parts) can't be paid now, or null. */
+function costPartWhy(g, obj, rec, rd) {
+  const name = obj.def.name, c = rec.a.cost || {};
+  for (const p of rd.parts) {
+    const n = p.n || 1, s = n === 1 ? '' : 's';
+    if (p.k === 'tap_others' && g.bf.filter(o => !o.tapped && (o !== obj || (!p.another && !c.tap)) && RA.fits(g, F, p.f, o)).length < n) return `${name}'s ability needs ${n} untapped ${RA.fwords(p.f, n)} you control to tap`;
+    if (p.k === 'untap_others' && g.bf.filter(o => o !== obj && o.tapped && RA.fits(g, F, p.f, o)).length < n) return `${name}'s ability needs ${n} tapped ${RA.fwords(p.f, n)} you control to untap`;
+    if (p.k === 'return_own' && g.bf.filter(o => RA.fits(g, F, p.f, o)).length < n) return `${name}'s ability needs ${n === 1 ? 'a' : n} ${RA.fwords(p.f, n)} you control to return to hand`;
+    if (p.k === 'sac_n' && g.bf.filter(o => RA.fits(g, F, p.f, o)).length < n) return `${name}'s ability needs ${n} ${RA.fwords(p.f, n)} to sacrifice`;
+    if (p.k === 'gy_exile' && !p.x && g.you.graveyard.filter(o => o !== obj && (!p.kind || (p.kind === 'legendary' ? o.def.isLegendary : o.def.types.has(p.kind)))).length < n) return `${name}'s ability needs ${n} ${p.kind ? p.kind + ' ' : ''}card${s} in your graveyard to exile`;
+    if (p.k === 'discard_kind' && g.you.hand.filter(o => RA.cardWordsOk(p.words, o)).length < n) return `${name}'s ability needs ${n} ${p.words.length ? p.words.join(' or ') + ' ' : ''}card${s} in hand to discard`;
+    if (p.k === 'discard_random' && !g.you.hand.length) return `${name}'s ability needs a card in hand to discard`;
+    if ((p.k === 'mill' || p.k === 'exile_top') && g.you.library.length < n) return `${name}'s ability needs ${n} card${s} in your library`;
+    if (p.k === 'energy' && ((g.you.pcounters || {}).energy || 0) < n) return `you don't have ${n} energy to pay for ${name}'s ability`;
+    if (p.k === 'life' && g.you.life < n) return `${name}'s ability costs ${n} life and you have ${g.you.life}`;
+  }
+  if (c.sacrifice && !rd.sacSelf && !rd.sacN && !F.select(g, c.sacrifice, obj).length) return `${name}'s ability needs something to sacrifice`;
+  return null;
+}
 function whyNotAbility(g, obj, rec) {
   const a = rec.a, c = a.cost || {}, name = obj.def.name;
   { const ss = g.table && g.table.splitSecond(); if (ss) return splitSecondReason(ss, `activate ${name}'s ability`); }
   if (obj.zone !== 'battlefield') return `${name} is not on the battlefield`;
   { const w = g.table && g.table.cantActivateWhy(g, obj); if (w) return `you can't activate ${name}'s ability (${w})`; }
-  if (SORCERY_ABILITY.test(String(a.text || '')) && !sorceryTiming(g)) return `${name}'s ability is sorcery-speed: only in your own main phase with an empty stack`;
-  if (c.untap_symbol || (c.other && !MODELLED_OTHER.test(String(c.other).trim()))) return `Engine can't play ${name}'s ability (its cost "${c.other || '{Q}'}" is not modelled) — do it by hand`;
+  const rd = RA.read(a, obj.def);
+  if (rd.unread) return `Engine can't play ${name}'s ability (its cost "${rd.unread}" is not modelled) — do it by hand`;
+  { const w = g.actTimingWhy(obj, rec, rd); if (w) return w; }
   if (c.tap && obj.tapped) return `${name} is tapped`;
+  if (rd.parts.some(p => p.k === 'untap_self') && !obj.tapped) return `${name} is untapped ({Q} untaps it as the cost)`;
   const nt = abilityNoTarget(g, obj, rec);
   if (nt) return nt;
-  if (c.tap && obj.def.isCreature && obj.sick && !g.hasKw(obj, 'haste')) return `${name} has summoning sickness ({T} abilities wait a turn)`;
-  if (c.remove_counter && !((obj.counters || {})[c.remove_counter] > 0)) return `${name} has no ${c.remove_counter} counter to remove`;
-  if (c.life && g.you.life <= c.life) return `${name}'s ability costs ${c.life} life`;
-  obj.used = obj.used || {};
-  if (a.activation_limit === 'once_each_turn' && obj.used['a' + rec.idx] === g.turnKey) return `${name}'s ability can be used once each turn`;
+  if ((c.tap || rd.parts.some(p => p.k === 'untap_self')) && g.isCreature(obj) && obj.sick && !g.hasKw(obj, 'haste')) return `${name} has summoning sickness ({T} and {Q} abilities wait a turn)`;
+  if (rd.counter && !rd.counter.any && !rd.counter.all && !g.counterPay(obj, rd.counter, 1)) return rd.counter.energy ? `you don't have ${rd.counter.energy} energy to pay for ${name}'s ability` : `${name} doesn't have the ${rd.counter.kind === 'any' ? '' : rd.counter.kind + ' '}counter${rd.counter.n > 1 ? 's' : ''} its ability removes`;
+  if (c.life && g.you.life < c.life) return `${name}'s ability costs ${c.life} life and you have ${g.you.life}`;
+  if (c.discard && g.you.hand.length < c.discard) return `${name}'s ability needs ${c.discard} card${c.discard > 1 ? 's' : ''} in hand to discard`;
+  { const why = costPartWhy(g, obj, rec, rd); if (why) return why; }
+  if (!g.activationCondition(obj, a)) return `${name}'s ability: its "Activate only ${rd.t.conds.join(' and ')}" condition doesn't hold`;
   const cost = parseCost(c.mana);
   if (!g.planPay(cost)) return `${name}'s ability ${manaReason(g, cost, null)}`;
   return `${name}'s ability can't be activated right now`;
@@ -811,4 +832,4 @@ function tapForMana(g, obj, colour) {
   return null;
 }
 
-module.exports = { spellAimVerb, countersAbility, stackAbilities, landHosts, substOf, substCands, substInfo, substReady, altInfo, altOf, altCost, emergeCands, turnMark, ALT_LIVE, castInfo, faceName, MODELLED_OTHER, countersSpell, noTargetReason, requiredTargets, targetable, legalActions, plain, unplayable, whyNotCast, whyNotAbility, payPlan, tapForMana, sorceryTiming, instantSpell, kickerCost, costText, quietly, castCandidates, SORCERY_ABILITY };
+module.exports = { spellAimVerb, countersAbility, stackAbilities, landHosts, substOf, substCands, substInfo, substReady, altInfo, altOf, altCost, emergeCands, turnMark, ALT_LIVE, castInfo, faceName, countersSpell, noTargetReason, requiredTargets, targetable, legalActions, plain, unplayable, whyNotCast, whyNotAbility, payPlan, tapForMana, sorceryTiming, instantSpell, kickerCost, costText, quietly, castCandidates, slowAbility };

@@ -503,7 +503,7 @@ const bounce = (g, o) => { g.move(o, 'hand'); g.flush(); g.table.settle(); g.flu
   // sorcery speed: not during the opponent's turn
   const S = setup2('Tameshi, Reality Architect', { lands: { Plains: 3 }, hand: ['Shock'], mine: ['Wild Growth'] }); const { t, me, put, src } = S;
   const L = require('../engine2/live/legal');
-  check('Tameshi: "Activate only as a sorcery": the person\'s seat is not offered it at instant speed', L.SORCERY_ABILITY.test(src.def.activated[0].a.text));
+  check('Tameshi: "Activate only as a sorcery": the person\'s seat is not offered it at instant speed', L.slowAbility(src.def.activated[0], src.def));
 }
 
 console.log('Wonderscape Sage: Flying. {T}, Return a land you control to its owner\'s hand: Draw a card. Then discard a card unless that land had a nonbasic land type.');

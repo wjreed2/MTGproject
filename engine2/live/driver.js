@@ -16,6 +16,9 @@
 // blocks on Atomics.wait while the main thread does asynchronous I/O and pacing.
 
 const RS = require('../sim/read/restriction');
+const RA = require('../sim/read/activated');   // P11: an ability's cost and timing (a.rd)
+/** " (of: Elves)" — what a "tap N untapped X you control" cost taps, for the person's prompt. */
+const tapWords = (rd, n) => { const p = rd.parts.find(x => x.k === 'tap_others'); return p ? ' ' + RA.fwords(p.f, n) : ''; };
 const { Table } = require('../sim/table');
 const { loadDeck, planLinks, mulberry32 } = require('../sim/run');
 const { makePilot } = require('../sim/pilot');
@@ -709,8 +712,8 @@ function makeDriver(c, port, hs) {
     /** The creatures of the person's an Equipment's equip ability may target now (not the one it is already on). */
     equipHosts(g, obj, rec) {
       const att = (rec.a.effects || []).find(e => e.op === 'attach'), f = att && att.target && att.target.object;
-      const eq = /^equip (commander|legendary creature)\b/i.exec(String(rec.a.text || '').trim());
-      return g.bf.filter(o => o !== obj && o !== obj.attachedTo && g.isCreature(o) && (!eq || (/commander/i.test(eq[1]) ? o.isCommander : o.def.isLegendary))
+      const eq = RA.read(rec.a, obj.def).equipOnly;
+      return g.bf.filter(o => o !== obj && o !== obj.attachedTo && g.isCreature(o) && (!eq || (eq === 'commander' ? o.isCommander : o.def.isLegendary))
         && L.quietly(g, () => { try { return !f || F.matches(g, Object.assign({}, f, { controller: null }), o, obj); } catch (_) { return true; } }));
     },
     activateIntent(g, ev, action) {
@@ -718,18 +721,19 @@ function makeDriver(c, port, hs) {
       let run;
       switch (a.kind) {
         case 'ability': {
-          const rec = a.rec, info = Object.assign({}, a.info), c = rec.a.cost || {};
+          const rec = a.rec, info = Object.assign({}, a.info), c = rec.a.cost || {}, rd = RA.read(rec.a, obj.def);
           if (action.x) {
             const max = action.x.max;
             const lo = action.x.min != null ? action.x.min : 1;
             const want = ev.x != null ? Math.max(lo, Math.min(max, ev.x | 0)) : D.askNumber({ what: 'x', card: obj, text: `${obj.def.name}: choose X (${lo}–${max})${info.extra && info.extra.gyExile ? ', the number of cards exiled from your graveyard' : ''}`, min: lo, max, dflt: max });
             const xc = parseCost(c.mana).x || 0;
             info.cost = cloneCost(info.cost); info.cost.generic -= (max - want) * xc; info.x = want;
+            if (info.rc && rd.counter && rd.counter.x) info.rc = { kind: info.rc.kind, n: want };   // "Remove X ki counters": X is what is removed
           }
           // Equip: the person chooses the creature as they activate it (its target), and pays that creature's cost
           // (Dragonfire Blade: {1} less for each of its colours).
           const ex = info.extra || {};
-          if (/^equip\b/i.test(String(rec.a.text || '').trim()) && (rec.a.effects || []).some(e => e.op === 'attach')) {
+          if (rd.equip && (rec.a.effects || []).some(e => e.op === 'attach')) {
             const base = ex.equipBase || null, tapFilter = c.tap ? s => s.obj !== obj : null;
             const costFor = h => { if (!base) return info.cost; const k = cloneCost(base); k.generic = Math.max(0, k.generic - g.colorCount(h)); return k; };
             const hosts = (ex.equipHosts || D.equipHosts(g, obj, rec)).filter(h => !!D.planFrom(g, ev, costFor(h), null, tapFilter));
@@ -745,9 +749,9 @@ function makeDriver(c, port, hs) {
           if (info.tapCands && info.tapCands.cands.length > info.tapCands.n) {
             const { n, cands } = info.tapCands, dflt = [].concat(info.tapOther || []);
             const named = ev.tapCreature ? D.pickFrom(cands, [].concat(ev.tapCreature), n) : [];
-            const station = /^station\b/i.test(String(rec.a.text || '').trim());
+            const station = rd.station;
             const picks = named.length === n ? named : D.choose({ what: 'tap', purpose: 'cost', source: obj, cands, min: n, max: n, dflt,
-              text: `${obj.def.name}: tap ${n === 1 ? 'which creature' : 'which ' + n + ' creatures'} to pay?${station ? ' (it gets charge counters equal to that creature\'s power)' : ''}` });
+              text: `${obj.def.name}: tap ${n === 1 ? 'which one' : 'which ' + n}${tapWords(rd, n)} to pay?${station ? ' (it gets charge counters equal to that creature\'s power)' : ''}` });
             info.tapOther = n === 1 ? picks[0] || dflt[0] : (picks.length === n ? picks : dflt);
           }
           // "Untap two tapped creatures you control" (Halo Fountain): the person picks which.
