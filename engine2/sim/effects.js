@@ -2359,6 +2359,12 @@ const OPS = {
     const libraryCands = g.you.library.filter(o => F.matches(g, f, o, ctx.src));
     const graveyardCands = bothZones ? g.you.graveyard.filter(o => F.matches(g, f, o, ctx.src)) : [];
     let cands = libraryCands.concat(graveyardCands);
+    // "…a land card with a basic land type" (Boseiju, Who Endures): Plains, Island, Swamp, Mountain or Forest among its
+    // subtypes (205.3i), basic or not.
+    if (/\bland card with a basic land type\b/i.test(e.text || '')) cands = cands.filter(o => o.def.isLand && ['plains', 'island', 'swamp', 'mountain', 'forest'].some(s => (o.def.subLc || []).includes(s)));
+    // "That player may search …" (Boseiju): that player decides (the person at a live table is asked; an AI seat always takes
+    // the free land). Declining is not searching (701.23): no search event, no shuffle.
+    if (!ctx.announcing && ctx.removed && /^that player may search\b/i.test(String(e.text || '').trim()) && g.pilot.chooseMay && !g.pilot.chooseMay(g, { src: ctx.src }, 'you may search your library for a land card with a basic land type and put it onto the battlefield')) { g.note(`    ${g.name} declines to search`); return false; }
     // "…and with a different name than each Aura you control".
     { const dn = /with a different name than each ([a-z]+) you control/i.exec(e.text || '');
       if (dn) { const w = dn[1].toLowerCase(), names = new Set(g.bf.filter(o => F.hasSub(g, o, w) || o.def.types.has(w)).map(o => o.def.name)); cands = cands.filter(o => !names.has(o.def.name)); } }
@@ -5279,7 +5285,10 @@ function runList(g, list, ctx) {
       ctx.prevDid = did; any = any || did; continue;
     }
     const h = ctx.thatController;
-    if (h && h !== g && fn && FOLLOW_OPS.has(e.op) && e.target && (e.target.who === 'controller' || e.target.who === 'owner')) {
+    // "Destroy target … an opponent controls. That player may search their library …" (Boseiju, Who Endures): "that player" is
+    // the controller of the permanent just destroyed, filed as who 'target_opponent'.
+    const thatPlayer = e.target && e.target.who === 'target_opponent' && /^that player\b/i.test(String(e.text || '').trim()) && ctx.removed;
+    if (h && h !== g && fn && FOLLOW_OPS.has(e.op) && e.target && (e.target.who === 'controller' || e.target.who === 'owner' || thatPlayer)) {
       if (!h.eliminated) did = !!fn(h, Object.assign({}, e, { target: Object.assign({}, e.target, { who: 'you' }) }), { src: ctx.src, evt: { obj: ctx.removed }, removed: ctx.removed, x: ctx.x, phantom: false });
     }
     else if (!fn && e.op === 'set_pt' && (did = setPT(g, e, ctx)) !== null) did = !!did;
