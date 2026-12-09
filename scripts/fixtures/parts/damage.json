@@ -1,0 +1,4177 @@
+{
+ "part": "damage",
+ "rows": [
+  {
+   "card": "Lightning Bolt",
+   "variation": "any target: a player",
+   "text": "Lightning Bolt deals 3 damage to any target.",
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lightning Bolt",
+   "variation": "any target: a creature",
+   "text": "Lightning Bolt deals 3 damage to any target.",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lightning Bolt",
+   "variation": "any target: a planeswalker",
+   "text": "Lightning Bolt deals 3 damage to any target.",
+   "decks": {
+    "op": [
+     "Jace Beleren"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Jace Beleren"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "op:Jace Beleren"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Jace Beleren": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lightning Bolt",
+   "variation": "any target: a battle",
+   "text": "Lightning Bolt deals 3 damage to any target.",
+   "decks": {
+    "op": [
+     "Invasion of Amonkhet"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Invasion of Amonkhet"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "op:Invasion of Amonkhet"
+    },
+    {
+     "count": {
+      "op:Invasion of Amonkhet.counters.defense": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lightning Bolt",
+   "variation": "any target: yourself",
+   "text": "Lightning Bolt deals 3 damage to any target.",
+   "steps": [
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:me"
+    },
+    {
+     "count": {
+      "me:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Orcish Bowmasters",
+   "variation": "any target (enters trigger), 1 damage",
+   "text": "Flash / When this creature enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, this creature deals 1 damage to any target. Then amass Orcs 1.",
+   "decks": {
+    "op": [
+     "Llanowar Elves"
+    ],
+    "me": [
+     "Orcish Bowmasters"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "me:Orcish Bowmasters",
+     "aim": "op:Llanowar Elves"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Llanowar Elves": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goblin Bombardment",
+   "variation": "any target (activated), 1 damage",
+   "text": "Sacrifice a creature: This enchantment deals 1 damage to any target.",
+   "decks": {
+    "me": [
+     "Goblin Bombardment"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Goblin Bombardment"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "activate": "me:Goblin Bombardment",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-1",
+      "me:Grizzly Bears": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Flame Slash",
+   "variation": "target creature, fixed 4",
+   "text": "Flame Slash deals 4 damage to target creature.",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Flame Slash",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Craw Wurm": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Abrade",
+   "variation": "target creature (mode 1), 3",
+   "text": "Choose one — / • Abrade deals 3 damage to target creature. / • Destroy target artifact.",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "pilot": {
+      "me": {
+       "modes": [
+        0
+       ]
+      }
+     }
+    },
+    {
+     "cast": "me:Abrade",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Izzet Charm",
+   "variation": "target creature (mode), 2",
+   "text": "Choose one — / • Counter target noncreature spell unless its controller pays {2}. / • Izzet Charm deals 2 damage to target creature. / • Draw two cards, then discard two cards.",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Grizzly Bears"
+    },
+    {
+     "pilot": {
+      "me": {
+       "modes": [
+        1
+       ]
+      }
+     }
+    },
+    {
+     "cast": "me:Izzet Charm",
+     "aim": "op:Grizzly Bears"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Grizzly Bears": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Flame Slash",
+   "variation": "target creature: a player is not a legal choice",
+   "text": "Flame Slash deals 4 damage to target creature.",
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Flame Slash",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lava Spike",
+   "variation": "target player or planeswalker: player",
+   "text": "Lava Spike deals 3 damage to target player or planeswalker.",
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Lava Spike",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lava Spike",
+   "variation": "target player or planeswalker: planeswalker",
+   "text": "Lava Spike deals 3 damage to target player or planeswalker.",
+   "decks": {
+    "op": [
+     "Jace Beleren"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Jace Beleren"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Lava Spike",
+     "aim": "op:Jace Beleren"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Jace Beleren": 0,
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Boros Charm",
+   "variation": "target player or planeswalker (mode 1), 4",
+   "text": "Choose one — / • Boros Charm deals 4 damage to target player or planeswalker. / • Permanents you control gain indestructible until end of turn. / • Target creature gains double strike until end of turn.",
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "pilot": {
+      "me": {
+       "modes": [
+        0
+       ]
+      }
+     }
+    },
+    {
+     "cast": "me:Boros Charm",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sunscorched Desert",
+   "variation": "target player (enters trigger), 1",
+   "text": "When this land enters, it deals 1 damage to target player or planeswalker. / {T}: Add {C}.",
+   "decks": {
+    "me": [
+     "Sunscorched Desert"
+    ]
+   },
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "put": "me:Sunscorched Desert",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Abraded Bluffs",
+   "variation": "target opponent (enters trigger), 1",
+   "text": "This land enters tapped. / When this land enters, it deals 1 damage to target opponent. / {T}: Add {R} or {W}.",
+   "decks": {
+    "me": [
+     "Abraded Bluffs"
+    ]
+   },
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "put": "me:Abraded Bluffs",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rip Apart",
+   "variation": "target creature or planeswalker: creature",
+   "text": "Choose one — / • Rip Apart deals 3 damage to target creature or planeswalker. / • Destroy target artifact or enchantment.",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "pilot": {
+      "me": {
+       "modes": [
+        0
+       ]
+      }
+     }
+    },
+    {
+     "cast": "me:Rip Apart",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rip Apart",
+   "variation": "target creature or planeswalker: planeswalker",
+   "text": "Choose one — / • Rip Apart deals 3 damage to target creature or planeswalker. / • Destroy target artifact or enchantment.",
+   "decks": {
+    "op": [
+     "Jace Beleren"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Jace Beleren"
+    },
+    {
+     "pilot": {
+      "me": {
+       "modes": [
+        0
+       ]
+      }
+     }
+    },
+    {
+     "cast": "me:Rip Apart",
+     "aim": "op:Jace Beleren"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Jace Beleren": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Annie Joins Up",
+   "variation": "target creature or planeswalker an opponent controls, 5",
+   "text": "When Annie Joins Up enters, it deals 5 damage to target creature or planeswalker an opponent controls. / If a triggered ability of a legendary creature you control triggers, that ability triggers an additional time.",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Annie Joins Up",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Craw Wurm": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Shatterskull Smashing",
+   "variation": "up to two target creatures/planeswalkers, X divided",
+   "text": "",
+   "decks": {
+    "op": [
+     "Llanowar Elves"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Grizzly Bears"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "cast": "me:Shatterskull Smashing",
+     "aim": [
+      "op:Grizzly Bears",
+      "op:Llanowar Elves"
+     ],
+     "split": [
+      2,
+      1
+     ],
+     "x": 3
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Grizzly Bears": 0,
+      "op:Llanowar Elves": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Impact Tremors",
+   "variation": "each opponent, 1 (creature enters)",
+   "text": "Whenever a creature you control enters, this enchantment deals 1 damage to each opponent.",
+   "seats": 3,
+   "decks": {
+    "me": [
+     "Impact Tremors"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Impact Tremors"
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life",
+      "me:life"
+     ]
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "count": {
+      "op:life": "-1",
+      "op2:life": "-1",
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Guttersnipe",
+   "variation": "each opponent, 2 (instant cast)",
+   "text": "Whenever you cast an instant or sorcery spell, this creature deals 2 damage to each opponent.",
+   "seats": 3,
+   "decks": {
+    "me": [
+     "Guttersnipe",
+     "Lightning Bolt"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Guttersnipe"
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-5",
+      "op2:life": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Purphoros, God of the Forge",
+   "variation": "each opponent, 2",
+   "text": "Indestructible / As long as your devotion to red is less than five, Purphoros isn't a creature. / Whenever another creature you control enters, Purphoros deals 2 damage to each opponent. / {2}{R}: Creatures you control get +1/+0 until end of turn.",
+   "seats": 3,
+   "decks": {
+    "me": [
+     "Purphoros, God of the Forge"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Purphoros, God of the Forge"
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "op2:life": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blasphemous Act",
+   "variation": "each creature, 13",
+   "text": "This spell costs {1} less to cast for each creature on the battlefield. / Blasphemous Act deals 13 damage to each creature.",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Blasphemous Act"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Craw Wurm": 0,
+      "me:Grizzly Bears": 0,
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fiery Confluence",
+   "variation": "each creature, 1 (mode x3)",
+   "text": "Choose three. You may choose the same mode more than once. / • Fiery Confluence deals 1 damage to each creature. / • Fiery Confluence deals 2 damage to each opponent. / • Destroy target artifact.",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "pilot": {
+      "me": {
+       "modes": [
+        0,
+        0,
+        0
+       ]
+      }
+     }
+    },
+    {
+     "cast": "me:Fiery Confluence"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fiery Confluence",
+   "variation": "each opponent, 2 (mode x2)",
+   "text": "Choose three. You may choose the same mode more than once. / • Fiery Confluence deals 1 damage to each creature. / • Fiery Confluence deals 2 damage to each opponent. / • Destroy target artifact.",
+   "seats": 3,
+   "steps": [
+    {
+     "mark": [
+      "op:life",
+      "op2:life",
+      "me:life"
+     ]
+    },
+    {
+     "pilot": {
+      "me": {
+       "modes": [
+        1,
+        1
+       ]
+      }
+     }
+    },
+    {
+     "cast": "me:Fiery Confluence"
+    },
+    {
+     "count": {
+      "op:life": "-4",
+      "op2:life": "-4",
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pyrohemia",
+   "variation": "each creature and each player",
+   "text": "At the beginning of the end step, if no creatures are on the battlefield, sacrifice this enchantment. / {R}: This enchantment deals 1 damage to each creature and each player.",
+   "decks": {
+    "me": [
+     "Pyrohemia"
+    ],
+    "op": [
+     "Llanowar Elves"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Pyrohemia"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "activate": "me:Pyrohemia",
+     "pool": 1
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:life": "-1",
+      "me:life": "-1",
+      "op:Llanowar Elves": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Earthquake",
+   "variation": "each creature without flying and each player, X",
+   "text": "Earthquake deals X damage to each creature without flying and each player.",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Earthquake",
+     "x": 3
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0,
+      "op:Serra Angel": 1,
+      "op:life": "-3",
+      "me:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chandra's Ignition",
+   "variation": "each other creature and each opponent, its power",
+   "text": "Target creature you control deals damage equal to its power to each other creature and each opponent.",
+   "decks": {
+    "me": [
+     "Craw Wurm"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Chandra's Ignition",
+     "aim": "me:Craw Wurm"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0,
+      "me:Craw Wurm": 1,
+      "op:life": "-6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Raging Swordtooth",
+   "variation": "each other creature, 1",
+   "text": "Trample / When this creature enters, it deals 1 damage to each other creature.",
+   "decks": {
+    "me": [
+     "Raging Swordtooth",
+     "Llanowar Elves"
+    ],
+    "op": [
+     "Llanowar Elves"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Raging Swordtooth"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Llanowar Elves": 0,
+      "me:Llanowar Elves": 0,
+      "me:Raging Swordtooth": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Exocrine",
+   "variation": "each player and each other creature, X (ravenous)",
+   "text": "Ravenous (This creature enters with X +1/+1 counters on it. If X is 5 or more, draw a card when it enters.) / Bio-plasmic Barrage — When this creature enters, it deals X damage to each player and each other creature.",
+   "decks": {
+    "me": [
+     "Exocrine"
+    ],
+    "op": [
+     "Llanowar Elves"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Exocrine",
+     "x": 1
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Llanowar Elves": 0,
+      "me:Exocrine": 1,
+      "op:life": "-1",
+      "me:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Flame Rift",
+   "variation": "each player, 4",
+   "text": "Flame Rift deals 4 damage to each player.",
+   "seats": 3,
+   "steps": [
+    {
+     "mark": [
+      "op:life",
+      "op2:life",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Flame Rift"
+    },
+    {
+     "count": {
+      "op:life": "-4",
+      "op2:life": "-4",
+      "me:life": "-4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Price of Progress",
+   "variation": "each player, counted (nonbasic lands they control)",
+   "text": "Price of Progress deals damage to each player equal to twice the number of nonbasic lands that player controls.",
+   "decks": {
+    "op": [
+     "City of Brass",
+     "Ancient Tomb"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:City of Brass"
+    },
+    {
+     "put": "op:Ancient Tomb"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Price of Progress"
+    },
+    {
+     "count": {
+      "op:life": "-4",
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ancient Tomb",
+   "variation": "you, 2 (mana ability)",
+   "text": "{T}: Add {C}{C}. This land deals 2 damage to you.",
+   "decks": {
+    "me": [
+     "Ancient Tomb"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Ancient Tomb"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "payWith": "me:Ancient Tomb",
+     "cost": {
+      "generic": 2
+     }
+    },
+    {
+     "count": {
+      "me:life": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Talisman of Dominance",
+   "variation": "you, 1 (colored mana)",
+   "text": "{T}: Add {C}. / {T}: Add {U} or {B}. This artifact deals 1 damage to you.",
+   "decks": {
+    "me": [
+     "Talisman of Dominance"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Talisman of Dominance"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "payWith": "me:Talisman of Dominance",
+     "cost": {
+      "generic": 0,
+      "pips": [
+       "U"
+      ]
+     }
+    },
+    {
+     "count": {
+      "me:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "City of Brass",
+   "variation": "you, 1 (becomes tapped)",
+   "text": "Whenever this land becomes tapped, it deals 1 damage to you. / {T}: Add one mana of any color.",
+   "decks": {
+    "me": [
+     "City of Brass"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:City of Brass"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "payWith": "me:City of Brass",
+     "cost": {
+      "generic": 0,
+      "pips": [
+       "R"
+      ]
+     }
+    },
+    {
+     "count": {
+      "me:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Underworld Dreams",
+   "variation": "that player (opponent draws), 1",
+   "text": "Whenever an opponent draws a card, this enchantment deals 1 damage to that player.",
+   "decks": {
+    "me": [
+     "Underworld Dreams"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Underworld Dreams"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "fire": "me:Underworld Dreams",
+     "controller": "opp",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "op:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nekusar, the Mindrazer",
+   "variation": "that player (opponent draws), 1",
+   "text": "At the beginning of each player's draw step, that player draws an additional card. / Whenever an opponent draws a card, Nekusar deals 1 damage to that player.",
+   "decks": {
+    "me": [
+     "Nekusar, the Mindrazer"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Nekusar, the Mindrazer"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "fire": "me:Nekusar, the Mindrazer",
+     "k": 1,
+     "controller": "opp",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "op:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Razorkin Needlehead",
+   "variation": "that player (opponent draws), 1",
+   "text": "This creature has first strike during your turn. / Whenever an opponent draws a card, this creature deals 1 damage to them.",
+   "seats": 3,
+   "decks": {
+    "me": [
+     "Razorkin Needlehead"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Razorkin Needlehead"
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Razorkin Needlehead",
+     "k": 0,
+     "controller": "opp",
+     "opp": "op2"
+    },
+    {
+     "count": {
+      "op:life": "+0",
+      "op2:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Marauding Raptor",
+   "variation": "it (the entering creature), 2",
+   "text": "Creature spells you cast cost {1} less to cast. / Whenever another creature you control enters, this creature deals 2 damage to it. If a Dinosaur is dealt damage this way, this creature gets +2/+0 until end of turn.",
+   "decks": {
+    "me": [
+     "Marauding Raptor"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Marauding Raptor"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "me:Grizzly Bears": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Caltrops",
+   "variation": "it (attacking creature), 1",
+   "text": "Whenever a creature attacks, this artifact deals 1 damage to it.",
+   "decks": {
+    "me": [
+     "Caltrops"
+    ],
+    "op": [
+     "Llanowar Elves"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "me:Caltrops"
+    },
+    {
+     "fire": "me:Caltrops",
+     "evtObj": "op:Llanowar Elves",
+     "controller": "opp"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Llanowar Elves": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Galvanic Discharge",
+   "variation": "target creature or planeswalker, counted (energy paid)",
+   "text": "Choose target creature or planeswalker. You get {E}{E}{E} (three energy counters), then you may pay any amount of {E}. Galvanic Discharge deals that much damage to that permanent.",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Galvanic Discharge",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stuffy Doll",
+   "variation": "the chosen player, that much (dealt damage)",
+   "text": "Indestructible / As this creature enters, choose a player. / Whenever this creature is dealt damage, it deals that much damage to the chosen player. / {T}: This creature deals 1 damage to itself.",
+   "decks": {
+    "me": [
+     "Stuffy Doll"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Stuffy Doll"
+    },
+    {
+     "pilot": {
+      "me": {
+       "namedOpp": "op"
+      }
+     }
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "fire": "me:Stuffy Doll",
+     "amount": 3
+    },
+    {
+     "count": {
+      "op:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stuffy Doll",
+   "variation": "itself (activated), 1",
+   "text": "Indestructible / As this creature enters, choose a player. / Whenever this creature is dealt damage, it deals that much damage to the chosen player. / {T}: This creature deals 1 damage to itself.",
+   "decks": {
+    "me": [
+     "Stuffy Doll"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Stuffy Doll"
+    },
+    {
+     "activate": "me:Stuffy Doll"
+    },
+    {
+     "count": {
+      "me:Stuffy Doll.damage": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Arc Lightning",
+   "variation": "3 divided among one, two or three targets",
+   "text": "Arc Lightning deals 3 damage divided as you choose among one, two, or three targets.",
+   "decks": {
+    "op": [
+     "Llanowar Elves"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Grizzly Bears"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Arc Lightning",
+     "aim": [
+      "op:Grizzly Bears",
+      "op:Llanowar Elves",
+      "player:op"
+     ],
+     "split": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "count": {
+      "op:Grizzly Bears.damage": 1,
+      "op:life": "-1"
+     }
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Llanowar Elves": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Arc Lightning",
+   "variation": "divided, one target takes all 3",
+   "text": "Arc Lightning deals 3 damage divided as you choose among one, two, or three targets.",
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Arc Lightning",
+     "aim": [
+      "player:op"
+     ],
+     "split": [
+      3
+     ]
+    },
+    {
+     "count": {
+      "op:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fire Covenant",
+   "variation": "divided among creatures, X = life paid",
+   "text": "As an additional cost to cast this spell, pay X life. / Fire Covenant deals X damage divided as you choose among any number of target creatures.",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Grizzly Bears"
+    },
+    {
+     "cast": "me:Fire Covenant",
+     "aim": [
+      "op:Hill Giant",
+      "op:Grizzly Bears"
+     ],
+     "split": [
+      3,
+      2
+     ],
+     "x": 5
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0,
+      "op:Grizzly Bears": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fury",
+   "variation": "divided among creatures/planeswalkers, 4",
+   "text": "Double strike / When this creature enters, it deals 4 damage divided as you choose among any number of target creatures and/or planeswalkers. / Evoke—Exile a red card from your hand.",
+   "decks": {
+    "me": [
+     "Fury"
+    ],
+    "op": [
+     "Hill Giant",
+     "Llanowar Elves"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "me:Fury",
+     "aim": [
+      "op:Hill Giant",
+      "op:Llanowar Elves"
+     ],
+     "split": [
+      3,
+      1
+     ]
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0,
+      "op:Llanowar Elves": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Inferno Titan",
+   "variation": "divided among one to three targets, 3",
+   "text": "{R}: This creature gets +1/+0 until end of turn. / Whenever this creature enters or attacks, it deals 3 damage divided as you choose among one, two, or three targets.",
+   "decks": {
+    "me": [
+     "Inferno Titan"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "put": "me:Inferno Titan",
+     "aim": [
+      "op:Hill Giant",
+      "player:op"
+     ],
+     "split": [
+      2,
+      1
+     ]
+    },
+    {
+     "count": {
+      "op:Hill Giant.damage": 2,
+      "op:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fireball",
+   "variation": "X divided evenly, rounded down, among any number",
+   "text": "This spell costs {1} more to cast for each target beyond the first. / Fireball deals X damage divided evenly, rounded down, among any number of targets.",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Fireball",
+     "aim": [
+      "op:Craw Wurm",
+      "player:op"
+     ],
+     "x": 7
+    },
+    {
+     "count": {
+      "op:Craw Wurm.damage": 3,
+      "op:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fireball",
+   "variation": "X to one target",
+   "text": "This spell costs {1} more to cast for each target beyond the first. / Fireball deals X damage divided evenly, rounded down, among any number of targets.",
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Fireball",
+     "aim": [
+      "player:op"
+     ],
+     "x": 6
+    },
+    {
+     "count": {
+      "op:life": "-6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Banefire",
+   "variation": "X; at 5 or more it can't be prevented",
+   "text": "Banefire deals X damage to any target. / If X is 5 or more, this spell can't be countered and the damage can't be prevented.",
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Banefire",
+     "aim": "player:op",
+     "x": 5
+    },
+    {
+     "count": {
+      "op:life": "-5"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Comet Storm",
+   "variation": "X to each of any number of targets",
+   "text": "Multikicker {1} (You may pay an additional {1} any number of times as you cast this spell.) / Choose any target, then choose another target for each time this spell was kicked. Comet Storm deals X damage to each of them.",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Comet Storm",
+     "aim": [
+      "op:Craw Wurm",
+      "player:op"
+     ],
+     "x": 3,
+     "kicked": 1
+    },
+    {
+     "count": {
+      "op:Craw Wurm.damage": 3,
+      "op:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Walking Ballista",
+   "variation": "any target, 1 (remove a counter)",
+   "text": "This creature enters with X +1/+1 counters on it. / {4}: Put a +1/+1 counter on this creature. / Remove a +1/+1 counter from this creature: It deals 1 damage to any target.",
+   "decks": {
+    "me": [
+     "Walking Ballista"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Walking Ballista",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "activate": "me:Walking Ballista",
+     "k": 1,
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fling",
+   "variation": "the sacrificed creature's power",
+   "text": "As an additional cost to cast this spell, sacrifice a creature. / Fling deals damage equal to the sacrificed creature's power to any target.",
+   "decks": {
+    "me": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Fling",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-6",
+      "me:Craw Wurm": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Terror of the Peaks",
+   "variation": "that creature's power (enters)",
+   "text": "Flying / Spells your opponents cast that target this creature cost an additional 3 life to cast. / Whenever another creature you control enters, this creature deals damage equal to that creature's power to any target.",
+   "decks": {
+    "me": [
+     "Terror of the Peaks",
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Terror of the Peaks"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "put": "me:Craw Wurm",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chain Reaction",
+   "variation": "each creature, counted (creatures on the battlefield)",
+   "text": "Chain Reaction deals X damage to each creature, where X is the number of creatures on the battlefield.",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "cast": "me:Chain Reaction"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0,
+      "me:Grizzly Bears": 0,
+      "op:Craw Wurm": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Brash Taunter",
+   "variation": "target opponent, that much (it is dealt damage)",
+   "text": "Indestructible / Whenever this creature is dealt damage, it deals that much damage to target opponent. / {2}{R}, {T}: This creature fights another target creature.",
+   "decks": {
+    "me": [
+     "Brash Taunter"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Brash Taunter"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "fire": "me:Brash Taunter",
+     "amount": 4,
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Boros Reckoner",
+   "variation": "any target, that much",
+   "text": "Whenever this creature is dealt damage, it deals that much damage to any target. / {R/W}: This creature gains first strike until end of turn.",
+   "decks": {
+    "me": [
+     "Boros Reckoner"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Boros Reckoner"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "fire": "me:Boros Reckoner",
+     "amount": 2,
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Valakut Exploration",
+   "variation": "each opponent, that much (cards put into graveyard)",
+   "text": "Landfall — Whenever a land you control enters, exile the top card of your library. You may play that card for as long as it remains exiled. / At the beginning of your end step, if there are cards exiled with this enchantment, put them into their owner's graveyard, then this enchantment deals that much damage to each opponent.",
+   "seats": 3,
+   "decks": {
+    "me": [
+     "Valakut Exploration"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Valakut Exploration"
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Valakut Exploration"
+    },
+    {
+     "fire": "me:Valakut Exploration"
+    },
+    {
+     "fire": "me:Valakut Exploration",
+     "k": 1
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "op2:life": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bite Down",
+   "variation": "target creature you control deals damage equal to its power",
+   "text": "Target creature you control deals damage equal to its power to target creature or planeswalker you don't control.",
+   "decks": {
+    "me": [
+     "Craw Wurm"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Bite Down",
+     "aim": [
+      "me:Craw Wurm",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0,
+      "me:Craw Wurm.damage": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ram Through",
+   "variation": "its power; excess tramples over",
+   "text": "Target creature you control deals damage equal to its power to target creature you don't control. If the creature you control has trample, excess damage is dealt to that creature's controller instead.",
+   "decks": {
+    "me": [
+     "Craw Wurm",
+     "Glistener Elf"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "me:Glistener Elf"
+    },
+    {
+     "put": "op:Grizzly Bears"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Ram Through",
+     "aim": [
+      "me:Craw Wurm",
+      "op:Grizzly Bears"
+     ]
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Grizzly Bears": 0,
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Infectious Bite",
+   "variation": "its power, infect from the source",
+   "text": "Target creature you control deals damage equal to its power to target creature you don't control. Each opponent gets a poison counter.",
+   "decks": {
+    "me": [
+     "Glistener Elf"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Glistener Elf"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Infectious Bite",
+     "aim": [
+      "me:Glistener Elf",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "count": {
+      "op:Hill Giant.counters.-1/-1": 1,
+      "op:Hill Giant.damage": 0,
+      "op:poison": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Soul's Fire",
+   "variation": "target creature or permanent you control is the source",
+   "text": "Target creature you control deals damage equal to its power to any target.",
+   "decks": {
+    "me": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Soul's Fire",
+     "aim": [
+      "me:Craw Wurm",
+      "player:op"
+     ]
+    },
+    {
+     "count": {
+      "op:life": "-6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Warstorm Surge",
+   "variation": "the entering creature deals its power to any target",
+   "text": "Whenever a creature you control enters, it deals damage equal to its power to any target.",
+   "decks": {
+    "me": [
+     "Warstorm Surge",
+     "Craw Wurm"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Warstorm Surge"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Craw Wurm",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Scourge of Valkas",
+   "variation": "the entering Dragon deals X (Dragons you control) to any target",
+   "text": "Flying / Whenever this creature or another Dragon you control enters, it deals X damage to any target, where X is the number of Dragons you control. / {R}: This creature gets +1/+0 until end of turn.",
+   "decks": {
+    "me": [
+     "Scourge of Valkas",
+     "Shivan Dragon"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Scourge of Valkas"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "put": "me:Shivan Dragon",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dragon Tempest",
+   "variation": "X = Dragons you control, any target",
+   "text": "Whenever a creature you control with flying enters, it gains haste until end of turn. / Whenever a Dragon you control enters, it deals X damage to any target, where X is the number of Dragons you control.",
+   "decks": {
+    "me": [
+     "Dragon Tempest",
+     "Shivan Dragon"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Dragon Tempest"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "put": "me:Shivan Dragon",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mage Slayer",
+   "variation": "the equipped creature deals its power to the defending player",
+   "text": "Whenever equipped creature attacks, it deals damage equal to its power to the player or planeswalker it's attacking. / Equip {3}",
+   "decks": {
+    "me": [
+     "Vampire Nighthawk",
+     "Mage Slayer"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Vampire Nighthawk"
+    },
+    {
+     "put": "me:Mage Slayer",
+     "attach": "me:Vampire Nighthawk"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "fire": "me:Mage Slayer",
+     "evtObj": "me:Vampire Nighthawk",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "me:life": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Flayer of the Hatebound",
+   "variation": "the returned creature deals its power to any target",
+   "text": "Undying (When this creature dies, if it had no +1/+1 counters on it, return it to the battlefield under its owner's control with a +1/+1 counter on it.) / Whenever this creature or another creature enters from your graveyard, that creature deals damage equal to its power to any target.",
+   "decks": {
+    "me": [
+     "Flayer of the Hatebound",
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Flayer of the Hatebound"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "put": "me:Craw Wurm",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bite Down",
+   "variation": "source has deathtouch and lifelink",
+   "text": "Target creature you control deals damage equal to its power to target creature or planeswalker you don't control.",
+   "decks": {
+    "me": [
+     "Vampire Nighthawk"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Vampire Nighthawk"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Bite Down",
+     "aim": [
+      "me:Vampire Nighthawk",
+      "op:Craw Wurm"
+     ]
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Craw Wurm": 0,
+      "me:life": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Soul's Fire",
+   "variation": "source has infect: a player gets poison",
+   "text": "Target creature you control deals damage equal to its power to any target.",
+   "decks": {
+    "me": [
+     "Glistener Elf"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Glistener Elf"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Soul's Fire",
+     "aim": [
+      "me:Glistener Elf",
+      "player:op"
+     ]
+    },
+    {
+     "count": {
+      "op:life": "+0",
+      "op:poison": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fling",
+   "variation": "the spell is the source, not the creature (no lifelink)",
+   "text": "As an additional cost to cast this spell, sacrifice a creature. / Fling deals damage equal to the sacrificed creature's power to any target.",
+   "decks": {
+    "me": [
+     "Vampire Nighthawk"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Vampire Nighthawk"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Fling",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lightning Bolt",
+   "variation": "prevented: protection from red",
+   "text": "Lightning Bolt deals 3 damage to any target.",
+   "decks": {
+    "op": [
+     "Kor Firewalker"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Kor Firewalker"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "op:Kor Firewalker"
+    },
+    {
+     "count": {
+      "op:Kor Firewalker.damage": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lightning Bolt",
+   "variation": "prevented: Blessed Sanctuary",
+   "text": "Lightning Bolt deals 3 damage to any target.",
+   "decks": {
+    "op": [
+     "Blessed Sanctuary"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Blessed Sanctuary"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lightning Bolt",
+   "variation": "shield counter prevents it",
+   "text": "Lightning Bolt deals 3 damage to any target.",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "counters": {
+      "shield": 1
+     }
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "count": {
+      "op:Hill Giant.damage": 0,
+      "op:Hill Giant.counters.shield": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Combust",
+   "variation": "can't be prevented",
+   "text": "This spell can't be countered. / Combust deals 5 damage to target white or blue creature. The damage can't be prevented.",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Serra Angel",
+     "counters": {
+      "shield": 1
+     }
+    },
+    {
+     "cast": "me:Combust",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Serra Angel": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Flames of the Blood Hand",
+   "variation": "can't be prevented; to a player",
+   "text": "Flames of the Blood Hand deals 4 damage to target player or planeswalker. The damage can't be prevented. If that player or that planeswalker's controller would gain life this turn, that player gains no life instead.",
+   "decks": {
+    "op": [
+     "Blessed Sanctuary"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Blessed Sanctuary"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Flames of the Blood Hand",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Volcano Hellion",
+   "variation": "X to you and X to target creature, can't be prevented",
+   "text": "This creature has echo {X}, where X is your life total. (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.) / When this creature enters, it deals an amount of damage of your choice to you and target creature. The damage can't be prevented.",
+   "decks": {
+    "me": [
+     "Volcano Hellion"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Volcano Hellion"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "fire": "me:Volcano Hellion",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Urza's Rage",
+   "variation": "kicked: can't be prevented",
+   "text": "Kicker {8}{R} (You may pay an additional {8}{R} as you cast this spell.) / This spell can't be countered. / Urza's Rage deals 3 damage to any target. If this spell was kicked, instead it deals 10 damage to that permanent or player and the damage can't be prevented.",
+   "decks": {
+    "op": [
+     "Blessed Sanctuary"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Blessed Sanctuary"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Urza's Rage",
+     "aim": "player:op",
+     "kicked": 1,
+     "x": 10
+    },
+    {
+     "count": {
+      "op:life": "-10"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Banefire",
+   "variation": "X < 5 can be prevented",
+   "text": "Banefire deals X damage to any target. / If X is 5 or more, this spell can't be countered and the damage can't be prevented.",
+   "decks": {
+    "op": [
+     "Blessed Sanctuary"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Blessed Sanctuary"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Banefire",
+     "aim": "player:op",
+     "x": 4
+    },
+    {
+     "count": {
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Burst Lightning",
+   "variation": "kicked: 4 instead",
+   "text": "Kicker {4} (You may pay an additional {4} as you cast this spell.) / Burst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.",
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Burst Lightning",
+     "aim": "player:op",
+     "kicked": 1
+    },
+    {
+     "count": {
+      "op:life": "-4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Burst Lightning",
+   "variation": "unkicked: 2",
+   "text": "Kicker {4} (You may pay an additional {4} as you cast this spell.) / Burst Lightning deals 2 damage to any target. If this spell was kicked, it deals 4 damage instead.",
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Burst Lightning",
+     "aim": "player:op",
+     "kicked": 0
+    },
+    {
+     "count": {
+      "op:life": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Galvanic Blast",
+   "variation": "no metalcraft: 2",
+   "text": "Galvanic Blast deals 2 damage to any target. / Metalcraft — Galvanic Blast deals 4 damage instead if you control three or more artifacts.",
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Galvanic Blast",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Unholy Heat",
+   "variation": "delirium: 6 instead",
+   "text": "Unholy Heat deals 2 damage to target creature or planeswalker. / Delirium — Unholy Heat deals 6 damage instead if there are four or more card types among cards in your graveyard.",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Unholy Heat",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "count": {
+      "op:Hill Giant.damage": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lava Coil",
+   "variation": "4; if it would die this turn, exile it instead",
+   "text": "Lava Coil deals 4 damage to target creature. If that creature would die this turn, exile it instead.",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": "op:exile"
+    },
+    {
+     "cast": "me:Lava Coil",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0,
+      "op:exile": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Magma Spray",
+   "variation": "2; exile instead of dying",
+   "text": "Magma Spray deals 2 damage to target creature. If that creature would die this turn, exile it instead.",
+   "decks": {
+    "op": [
+     "Llanowar Elves"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "mark": "op:exile"
+    },
+    {
+     "cast": "me:Magma Spray",
+     "aim": "op:Llanowar Elves"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Llanowar Elves": 0,
+      "op:exile": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Browbeat",
+   "variation": "any player may have it deal 5 to them",
+   "text": "Any player may have Browbeat deal 5 damage to them. If no one does, target player draws three cards.",
+   "steps": [
+    {
+     "mark": [
+      "op:life",
+      "me:hand"
+     ]
+    },
+    {
+     "pilot": {
+      "op": {
+       "unlessDamage": true
+      }
+     }
+    },
+    {
+     "cast": "me:Browbeat",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-5",
+      "me:hand": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Browbeat",
+   "variation": "no one takes it: you draw three",
+   "text": "Any player may have Browbeat deal 5 damage to them. If no one does, target player draws three cards.",
+   "steps": [
+    {
+     "mark": [
+      "op:life",
+      "me:hand"
+     ]
+    },
+    {
+     "pilot": {
+      "op": {
+       "unlessDamage": false
+      }
+     }
+    },
+    {
+     "cast": "me:Browbeat",
+     "aim": "player:me"
+    },
+    {
+     "count": {
+      "op:life": "+0",
+      "me:hand": "+3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vexing Devil",
+   "variation": "any opponent may have it deal 4 to them",
+   "text": "When this creature enters, any opponent may have it deal 4 damage to them. If a player does, sacrifice this creature.",
+   "decks": {
+    "me": [
+     "Vexing Devil"
+    ]
+   },
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "pilot": {
+      "op": {
+       "unlessDamage": true
+      }
+     }
+    },
+    {
+     "put": "me:Vexing Devil"
+    },
+    {
+     "count": {
+      "op:life": "-4",
+      "me:Vexing Devil": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Book Burning",
+   "variation": "any player may take 6",
+   "text": "Any player may have Book Burning deal 6 damage to them. If no one does, target player mills six cards.",
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "pilot": {
+      "op": {
+       "unlessDamage": true
+      }
+     }
+    },
+    {
+     "cast": "me:Book Burning",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fiery Emancipation",
+   "variation": "triple damage from sources you control",
+   "text": "If a source you control would deal damage to a permanent or player, it deals triple that damage to that permanent or player instead.",
+   "decks": {
+    "me": [
+     "Fiery Emancipation",
+     "Lightning Bolt"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Fiery Emancipation"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-9"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dictate of the Twin Gods",
+   "variation": "double damage from any source",
+   "text": "Flash / If a source would deal damage to a permanent or player, it deals double that damage to that permanent or player instead.",
+   "decks": {
+    "op": [
+     "Dictate of the Twin Gods"
+    ],
+    "me": [
+     "Lightning Bolt"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Dictate of the Twin Gods"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Insult",
+   "variation": "double damage from sources you control this turn",
+   "text": "",
+   "decks": {
+    "me": [
+     "Lightning Bolt"
+    ]
+   },
+   "steps": [
+    {
+     "cast": "me:Insult"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Torbran, Thane of Red Fell",
+   "variation": "+2 from red sources you control to an opponent or their permanent",
+   "text": "If a red source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead.",
+   "decks": {
+    "me": [
+     "Torbran, Thane of Red Fell",
+     "Lightning Bolt x2"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Torbran, Thane of Red Fell"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-5"
+     }
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:me"
+    },
+    {
+     "count": {
+      "me:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "City on Fire",
+   "variation": "triple to any permanent or player",
+   "text": "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.) / If a source you control would deal damage to a permanent or player, it deals triple that damage instead.",
+   "decks": {
+    "me": [
+     "City on Fire",
+     "Lightning Bolt"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:City on Fire"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Craw Wurm": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Artist's Talent",
+   "variation": "level 3: +2 to an opponent or their permanent",
+   "text": "(Gain the next level as a sorcery to add its ability.) / Whenever you cast a noncreature spell, you may discard a card. If you do, draw a card. / {2}{R}: Level 2 / Noncreature spells you cast cost {1} less to cast. / {2}{R}: Level 3 / If a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead.",
+   "decks": {
+    "me": [
+     "Artist's Talent",
+     "Lightning Bolt"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Artist's Talent",
+     "level": 3
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-5"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gratuitous Violence",
+   "variation": "double from creatures you control (not spells)",
+   "text": "If a creature you control would deal damage to a permanent or player, it deals double that damage instead.",
+   "decks": {
+    "me": [
+     "Gratuitous Violence",
+     "Craw Wurm",
+     "Lightning Bolt",
+     "Fling"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Gratuitous Violence"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-3"
+     }
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Fling",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Torbran, Thane of Red Fell",
+   "variation": "616.1: +2 and double, order chosen by the damaged player",
+   "text": "If a red source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead.",
+   "decks": {
+    "me": [
+     "Torbran, Thane of Red Fell",
+     "Lightning Bolt"
+    ],
+    "op": [
+     "Dictate of the Twin Gods"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Torbran, Thane of Red Fell"
+    },
+    {
+     "put": "op:Dictate of the Twin Gods"
+    },
+    {
+     "pilot": {
+      "op": {
+       "damageOrder": "min"
+      }
+     }
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-8"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lightning Bolt",
+   "variation": "planeswalker loses loyalty equal to the damage",
+   "text": "Lightning Bolt deals 3 damage to any target.",
+   "decks": {
+    "op": [
+     "Chandra, Torch of Defiance"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Chandra, Torch of Defiance"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "op:Chandra, Torch of Defiance"
+    },
+    {
+     "count": {
+      "op:Chandra, Torch of Defiance.loyalty": 1,
+      "op:Chandra, Torch of Defiance.hurt": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lightning Bolt",
+   "variation": "the player was dealt damage this turn",
+   "text": "Lightning Bolt deals 3 damage to any target.",
+   "steps": [
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:hurt": 1,
+      "me:hurt": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Soul's Fire",
+   "variation": "noncombat damage from a commander is not commander damage (903.10a)",
+   "text": "Target creature you control deals damage equal to its power to any target.",
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Soul's Fire",
+     "aim": [
+      "me:Grizzly Bears",
+      "player:op"
+     ]
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "op:cmd": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lightning Bolt",
+   "variation": "the target left: the spell does nothing",
+   "text": "Lightning Bolt deals 3 damage to any target.",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "pilot": {
+      "op": {}
+     }
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "op:Hill Giant",
+     "gone": "op:Hill Giant"
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Arc Lightning",
+   "variation": "one of the targets left: the others still get their share (608.2b)",
+   "text": "Arc Lightning deals 3 damage divided as you choose among one, two, or three targets.",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Grizzly Bears"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Arc Lightning",
+     "aim": [
+      "op:Hill Giant",
+      "player:op"
+     ],
+     "split": [
+      2,
+      1
+     ],
+     "gone": "op:Hill Giant"
+    },
+    {
+     "count": {
+      "op:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Arc Lightning",
+   "variation": "battle among the targets",
+   "text": "Arc Lightning deals 3 damage divided as you choose among one, two, or three targets.",
+   "decks": {
+    "op": [
+     "Invasion of Amonkhet",
+     "Llanowar Elves"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Invasion of Amonkhet"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "cast": "me:Arc Lightning",
+     "aim": [
+      "op:Invasion of Amonkhet",
+      "op:Llanowar Elves"
+     ],
+     "split": [
+      2,
+      1
+     ]
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Invasion of Amonkhet.counters.defense": 2,
+      "op:Llanowar Elves": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fireball",
+   "variation": "battle: no defense left, it is put into the graveyard (704.5v)",
+   "text": "This spell costs {1} more to cast for each target beyond the first. / Fireball deals X damage divided evenly, rounded down, among any number of targets.",
+   "decks": {
+    "op": [
+     "Invasion of Amonkhet"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Invasion of Amonkhet"
+    },
+    {
+     "cast": "me:Fireball",
+     "aim": [
+      "op:Invasion of Amonkhet"
+     ],
+     "x": 4
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Invasion of Amonkhet": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goblin Bombardment",
+   "variation": "battle",
+   "text": "Sacrifice a creature: This enchantment deals 1 damage to any target.",
+   "decks": {
+    "me": [
+     "Goblin Bombardment",
+     "Llanowar Elves"
+    ],
+    "op": [
+     "Invasion of Amonkhet"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Goblin Bombardment"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Invasion of Amonkhet"
+    },
+    {
+     "activate": "me:Goblin Bombardment",
+     "aim": "op:Invasion of Amonkhet"
+    },
+    {
+     "count": {
+      "op:Invasion of Amonkhet.counters.defense": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Soul's Fire",
+   "variation": "source has lifelink: you gain that much",
+   "text": "Target creature you control deals damage equal to its power to any target.",
+   "decks": {
+    "me": [
+     "Vampire Nighthawk"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Vampire Nighthawk"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Soul's Fire",
+     "aim": [
+      "me:Vampire Nighthawk",
+      "player:op"
+     ]
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "me:life": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chandra's Ignition",
+   "variation": "source has lifelink and deathtouch: each creature it hits dies, life for all of it",
+   "text": "Target creature you control deals damage equal to its power to each other creature and each opponent.",
+   "decks": {
+    "me": [
+     "Vampire Nighthawk"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Vampire Nighthawk"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Chandra's Ignition",
+     "aim": "me:Vampire Nighthawk"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Craw Wurm": 0,
+      "op:life": "-2",
+      "me:life": "+4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ram Through",
+   "variation": "source has deathtouch: it kills; no trample, nothing over",
+   "text": "Target creature you control deals damage equal to its power to target creature you don't control. If the creature you control has trample, excess damage is dealt to that creature's controller instead.",
+   "decks": {
+    "me": [
+     "Vampire Nighthawk"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Vampire Nighthawk"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Ram Through",
+     "aim": [
+      "me:Vampire Nighthawk",
+      "op:Craw Wurm"
+     ]
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Craw Wurm": 0,
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bite Down",
+   "variation": "source has infect: -1/-1 counters, not damage",
+   "text": "Target creature you control deals damage equal to its power to target creature or planeswalker you don't control.",
+   "decks": {
+    "me": [
+     "Glistener Elf"
+    ],
+    "op": [
+     "Llanowar Elves"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Glistener Elf"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "cast": "me:Bite Down",
+     "aim": [
+      "me:Glistener Elf",
+      "op:Llanowar Elves"
+     ]
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Llanowar Elves": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chandra's Ignition",
+   "variation": "a commander as the source: not commander damage (903.10a)",
+   "text": "Target creature you control deals damage equal to its power to each other creature and each opponent.",
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "cast": "me:Chandra's Ignition",
+     "aim": "me:Grizzly Bears"
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "op:cmd": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mage Slayer",
+   "variation": "a commander equipped: not commander damage",
+   "text": "Whenever equipped creature attacks, it deals damage equal to its power to the player or planeswalker it's attacking. / Equip {3}",
+   "decks": {
+    "me": [
+     "Mage Slayer"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Mage Slayer",
+     "attach": "me:Grizzly Bears"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "fire": "me:Mage Slayer",
+     "evtObj": "me:Grizzly Bears",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "op:cmd": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Torbran, Thane of Red Fell",
+   "variation": "616.1: the damaged player may take the larger order",
+   "text": "If a red source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead.",
+   "decks": {
+    "me": [
+     "Torbran, Thane of Red Fell",
+     "Lightning Bolt"
+    ],
+    "op": [
+     "Dictate of the Twin Gods"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Torbran, Thane of Red Fell"
+    },
+    {
+     "put": "op:Dictate of the Twin Gods"
+    },
+    {
+     "pilot": {
+      "op": {
+       "damageOrder": "max"
+      }
+     }
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-10"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Artist's Talent",
+   "variation": "level 1: no +2",
+   "text": "(Gain the next level as a sorcery to add its ability.) / Whenever you cast a noncreature spell, you may discard a card. If you do, draw a card. / {2}{R}: Level 2 / Noncreature spells you cast cost {1} less to cast. / {2}{R}: Level 3 / If a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead.",
+   "decks": {
+    "me": [
+     "Artist's Talent",
+     "Lightning Bolt"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Artist's Talent",
+     "level": 1
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Shatterskull Smashing",
+   "variation": "X 6 or more: twice X divided among them instead",
+   "text": "",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Shatterskull Smashing",
+     "aim": [
+      "op:Craw Wurm",
+      "op:Hill Giant"
+     ],
+     "split": [
+      6,
+      6
+     ],
+     "x": 6
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Craw Wurm": 0,
+      "op:Hill Giant": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Talisman of Dominance",
+   "variation": "generic paid with {C}: no damage",
+   "text": "{T}: Add {C}. / {T}: Add {U} or {B}. This artifact deals 1 damage to you.",
+   "decks": {
+    "me": [
+     "Talisman of Dominance"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Talisman of Dominance"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "payWith": "me:Talisman of Dominance",
+     "cost": {
+      "generic": 1
+     }
+    },
+    {
+     "count": {
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vexing Devil",
+   "variation": "no opponent takes it: it stays",
+   "text": "When this creature enters, any opponent may have it deal 4 damage to them. If a player does, sacrifice this creature.",
+   "decks": {
+    "me": [
+     "Vexing Devil"
+    ]
+   },
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "pilot": {
+      "op": {
+       "unlessDamage": false
+      }
+     }
+    },
+    {
+     "put": "me:Vexing Devil"
+    },
+    {
+     "count": {
+      "op:life": "+0",
+      "me:Vexing Devil": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Volcano Hellion",
+   "variation": "the same chosen amount to you",
+   "text": "This creature has echo {X}, where X is your life total. (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.) / When this creature enters, it deals an amount of damage of your choice to you and target creature. The damage can't be prevented.",
+   "decks": {
+    "me": [
+     "Volcano Hellion"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "put": "me:Volcano Hellion",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0,
+      "me:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Galvanic Discharge",
+   "variation": "pays only what kills it, keeps the rest",
+   "text": "Choose target creature or planeswalker. You get {E}{E}{E} (three energy counters), then you may pay any amount of {E}. Galvanic Discharge deals that much damage to that permanent.",
+   "decks": {
+    "op": [
+     "Llanowar Elves"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "cast": "me:Galvanic Discharge",
+     "aim": "op:Llanowar Elves"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Llanowar Elves": 0,
+      "me:energy": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thraben Charm",
+   "variation": "twice the number of creatures you control",
+   "text": "Choose one — / • Thraben Charm deals damage equal to twice the number of creatures you control to target creature. / • Destroy target enchantment. / • Exile any number of target players' graveyards.",
+   "decks": {
+    "me": [
+     "Llanowar Elves"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "pilot": {
+      "me": {
+       "modes": [
+        0
+       ]
+      }
+     }
+    },
+    {
+     "cast": "me:Thraben Charm",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Craw Wurm": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kediss, Emberclaw Familiar",
+   "variation": "each other opponent: not the one dealt the combat damage",
+   "text": "Whenever a commander you control deals combat damage to an opponent, it deals that much damage to each other opponent. / Partner (You can have two commanders if both have partner.)",
+   "seats": 3,
+   "decks": {
+    "me": [
+     "Kediss, Emberclaw Familiar"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Kediss, Emberclaw Familiar"
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Kediss, Emberclaw Familiar",
+     "opp": "op",
+     "amount": 2
+    },
+    {
+     "count": {
+      "op:life": "+0",
+      "op2:life": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tilonalli's Crown",
+   "variation": "to enchanted creature",
+   "text": "Enchant creature / When this Aura enters, it deals 1 damage to enchanted creature. / Enchanted creature gets +3/+0 and has trample.",
+   "decks": {
+    "me": [
+     "Tilonalli's Crown"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "me:Tilonalli's Crown",
+     "attach": "op:Craw Wurm"
+    },
+    {
+     "count": {
+      "op:Craw Wurm.damage": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rakdos Charm",
+   "variation": "each creature deals 1 damage to its controller",
+   "text": "Choose one — / • Exile target player's graveyard. / • Destroy target artifact. / • Each creature deals 1 damage to its controller.",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Llanowar Elves"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "pilot": {
+      "me": {
+       "modes": [
+        2
+       ]
+      }
+     }
+    },
+    {
+     "cast": "me:Rakdos Charm"
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "me:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lightning Bolt",
+   "variation": "any target: the person picks the creature (the person)",
+   "text": "Lightning Bolt deals 3 damage to any target.",
+   "human": "me",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "answers": {
+    "any_target": "op:Hill Giant"
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Lightning Bolt"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0
+     }
+    },
+    {
+     "asked": {
+      "any_target": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lightning Bolt",
+   "variation": "any target: the person picks a player (the person)",
+   "text": "Lightning Bolt deals 3 damage to any target.",
+   "human": "me",
+   "answers": {
+    "any_target": "player:op"
+   },
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Lightning Bolt"
+    },
+    {
+     "count": {
+      "op:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Arc Lightning",
+   "variation": "divided: the person picks the targets and the split (the person)",
+   "text": "Arc Lightning deals 3 damage divided as you choose among one, two, or three targets.",
+   "human": "me",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "answers": {
+    "damage_targets": [
+     "op:Grizzly Bears",
+     "player:op"
+    ],
+    "distribute": 2
+   },
+   "steps": [
+    {
+     "put": "op:Grizzly Bears"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Arc Lightning"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Grizzly Bears": 0,
+      "op:life": "-1"
+     }
+    },
+    {
+     "asked": {
+      "damage_targets": true,
+      "distribute": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fireball",
+   "variation": "evenly: the person picks any number (the person)",
+   "text": "This spell costs {1} more to cast for each target beyond the first. / Fireball deals X damage divided evenly, rounded down, among any number of targets.",
+   "human": "me",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "answers": {
+    "damage_targets": [
+     "op:Craw Wurm",
+     "player:op"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Fireball",
+     "x": 6
+    },
+    {
+     "count": {
+      "op:Craw Wurm.damage": 3,
+      "op:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Browbeat",
+   "variation": "the person takes the damage (the person)",
+   "text": "Any player may have Browbeat deal 5 damage to them. If no one does, target player draws three cards.",
+   "human": "me",
+   "decks": {
+    "op": [
+     "Browbeat"
+    ]
+   },
+   "answers": {
+    "unless": true
+   },
+   "steps": [
+    {
+     "mark": [
+      "me:life",
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "op:Browbeat",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:life": "-5",
+      "op:hand": "+0"
+     }
+    },
+    {
+     "asked": {
+      "unless": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Galvanic Discharge",
+   "variation": "the person chooses how much energy (the person)",
+   "text": "Choose target creature or planeswalker. You get {E}{E}{E} (three energy counters), then you may pay any amount of {E}. Galvanic Discharge deals that much damage to that permanent.",
+   "human": "me",
+   "decks": {
+    "op": [
+     "Hill Giant",
+     "Grizzly Bears",
+     "Craw Wurm",
+     "Serra Angel"
+    ]
+   },
+   "answers": {
+    "any_target": "op:Craw Wurm",
+    "energy_pay": 1
+   },
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Galvanic Discharge"
+    },
+    {
+     "count": {
+      "op:Craw Wurm.damage": 1,
+      "me:energy": 2
+     }
+    },
+    {
+     "asked": {
+      "energy_pay": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Torbran, Thane of Red Fell",
+   "variation": "616.1: the person orders the replacements (the person)",
+   "text": "If a red source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead.",
+   "human": "me",
+   "decks": {
+    "op": [
+     "Torbran, Thane of Red Fell",
+     "Lightning Bolt"
+    ],
+    "me": [
+     "Dictate of the Twin Gods"
+    ]
+   },
+   "answers": {
+    "pick_one": 0
+   },
+   "steps": [
+    {
+     "put": "op:Torbran, Thane of Red Fell"
+    },
+    {
+     "put": "me:Dictate of the Twin Gods"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "op:Lightning Bolt",
+     "aim": "player:me"
+    },
+    {
+     "count": {
+      "me:life": "-8"
+     }
+    },
+    {
+     "asked": {
+      "pick_one": true
+     }
+    }
+   ]
+  }
+ ]
+}

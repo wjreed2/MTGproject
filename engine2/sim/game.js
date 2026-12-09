@@ -583,7 +583,7 @@ class Game {
         else if (k.kind === 'token_extra') r.tokenExtra.push(k);
         else if (k.kind === 'token_replace') r.tokenReplace.push(k);
         else if (k.kind === 'counter_rd') { for (const e of rec.a.effects || []) if (e.rd && e.rd.form === 'modify') r.counterMods.push({ obj, mod: e.rd.mod, rec }); else if (e.rd && e.rd.form === 'enters_extra' && e.rd.extra.zone !== 'graveyard') r.entersExtra.push({ obj, x: e.rd.extra, e, rec }); }
-        else if (k.kind === 'damage_mod') { if (!k.maxSpeed || (this.speed || 0) >= 4) r.damageMods.push(Object.assign({ obj }, k)); }
+        else if (k.kind === 'damage_mod') { if ((!k.maxSpeed || (this.speed || 0) >= 4) && !k.turn) r.damageMods.push(Object.assign({ obj }, k)); }
         else if (k.kind === 'labman') r.labman = d.name;
         else if (k.kind === 'draw_dig') r.drawDig = Math.max(r.drawDig || 0, k.n);
         else if (k.kind === 'draw_instead') { if (k.firstEachTurn) r.drawFirst.push({ obj, n: k.n }); else if (k.all) r.drawMultAll *= k.n; else r.drawMult *= k.n; }
@@ -621,22 +621,84 @@ class Game {
     r.tokenMult = Math.min(r.tokenMult, 64); r.creatureTokenMult = Math.min(r.creatureTokenMult, 64); r.proliferateMult = Math.min(r.proliferateMult, 8);
     return r;
   }
-  /** Damage a source you control deals to an opponent (or, `o.perm`, to a permanent of theirs), after doublers and "+2" effects. */
+  /**
+   * Damage a source you control deals, after doublers and "+2" effects (614.1a; read/damage.js reads each one's `to`): to an
+   * opponent, or (`o.perm`) to a permanent — an opponent's, or your own (`o.own`), or (`o.self`) to you. A modifier applies
+   * where its words say: 'opp_side' an opponent or a permanent an opponent controls, 'opp' an opponent, 'any' anything.
+   */
   modDamage(n, srcObj, o) {
     if (!(n > 0)) return n;
-    let add = 0, mult = 1;
+    o = o || {};
+    const T = this.table, seats = T ? T.games.filter(h => !h.eliminated) : [this];
+    const srcCtl = srcObj && srcObj.home && srcObj.home.you ? srcObj.home : this;
+    // the player dealt the damage, or the controller of the permanent dealt it (null: a goldfish opponent)
+    const to = o.self ? this : o.obj ? (o.obj.home || this) : o.to && o.to.you ? o.to : o.to && o.to.game ? o.to.game : null;
+    const toPlayer = !o.perm && !o.obj;
+    const mods = [];
+    for (const h of seats) {
+      const turnMods = (h.turnDamageMods || []).filter(m => m.until === (T ? T.turnId() : this.turnKey) || (m.until === 'next' && (h.turnSeq || 0) <= (m.seq || 0)));
+      if (h.turnDamageMods && turnMods.length !== h.turnDamageMods.length) h.turnDamageMods = turnMods;
+      for (const m of h.rules().damageMods.concat(turnMods)) {
+        if (m.obj && m.obj.zone !== 'battlefield' && !m.temp) continue;
+        if (m.noncombat && o.combat) continue;
+        if ((m.combat === true || m.combatOnly) && !o.combat) continue;
+        if (m.combat === false && o.combat) continue;
+        if (m.cond && !(F.condition(h, { text: m.cond }, { src: m.obj }) === true)) continue;
+        if (!this.dmgSrcFits(h, srcObj, srcCtl, m)) continue;
+        // the recipient the words name, seen from the replacement's controller
+        const tw = m.to || (m.perms ? 'opp_side' : 'opp');
+        const ok = tw === 'any' ? true
+          : tw === 'opp_side' ? (to ? to !== h : true)
+          : tw === 'opp' ? toPlayer && (to ? to !== h : true)
+          : tw === 'you' ? toPlayer && to === h
+          : tw === 'self_perm' ? o.obj === m.obj
+          : tw === 'creature' ? !!o.obj && (o.obj.home || this).isCreature(o.obj)
+          : tw === 'enchanted' ? toPlayer && !!m.obj && to === m.obj.enchantsPlayer
+          : tw === 'chosen' ? !!m.obj && to === (m.obj.chosenPlayer && (m.obj.chosenPlayer.game || m.obj.chosenPlayer))
+          : tw === 'that_side' ? !!m.that && to === m.that : false;
+        if (ok) mods.push({ h, m });
+      }
+    }
+    if (!mods.length) return n;
     // a floor first ("…less than Ojer Axonil's power … deals damage equal to its power instead"): to opponents only
-    for (const m of this.rules().damageMods) if (m.floorPower && !(o && (o.combat || o.perm)) && (!m.colors || (srcObj && (srcObj.def.colors || []).some(c => m.colors.includes(c)))) && m.obj && m.obj.zone === 'battlefield') n = Math.max(n, this.chars(m.obj).power);
-    for (const m of this.rules().damageMods) {
+    for (const { m } of mods) if (m.floorPower && toPlayer && m.obj && m.obj.zone === 'battlefield') n = Math.max(n, (m.obj.home || this).chars(m.obj).power);
+    let add = 0, mult = 1;
+    for (const { h, m } of mods) {
       if (m.floorPower) continue;
-      if (m.colors && !(srcObj && (srcObj.def.colors || []).some(c => m.colors.includes(c)))) continue;
-      if (m.noncombat && o && o.combat) continue;
-      if (o && o.perm && !m.perms) continue;
-      if (m.other && srcObj && srcObj === m.obj) continue;
-      add += m.addPower ? (m.obj && m.obj.zone === 'battlefield' ? Math.max(0, this.chars(m.obj).power) : 0) : m.add; mult *= m.mult;
+      add += m.addPower ? (m.obj && m.obj.zone === 'battlefield' ? Math.max(0, (m.obj.home || h).chars(m.obj).power) : 0) : (m.add || 0);
+      mult *= m.mult || 1;
     }
     if (mult > 64) this.skip(srcObj ? srcObj.def.name : '(kernel)', 'damage multiplier capped at 64');
-    return (n + add) * Math.min(mult, 64);
+    mult = Math.min(mult, 64);
+    if (!add || mult === 1) return (n + add) * mult;
+    // 616.1: the player dealt the damage (or the permanent's controller) chooses the order of the replacements: the "+N"
+    // first or the doubling first (the AI takes the lesser; the person is asked)
+    const opts = [n * mult + add, (n + add) * mult];
+    const who = to && to.pilot ? to : null;
+    const pick = who && who.pilot.chooseDamageOrder ? who.pilot.chooseDamageOrder(who, opts, { n, add, mult, src: srcObj }) : null;
+    return opts.includes(pick) ? pick : Math.min(...opts);
+  }
+  /** Does the damage replacement `m` (of seat `h`) cover damage from `src` (controlled by `ctl`)? read/damage.js mod.src. */
+  dmgSrcFits(h, src, ctl, m) {
+    const sp = m.src;
+    if (!sp) return m.colors ? !!(src && (src.def.colors || []).some(c => m.colors.includes(c))) && ctl === h && !(m.other && src === m.obj) : ctl === h && !(m.other && src === m.obj);   // (older records)
+    if (!src || !src.def) return false;
+    if (sp.self) return src === m.obj;
+    if (sp.host) return !!m.obj && src === m.obj.attachedTo;
+    if (sp.that) return src === m.that;
+    if (sp.ctl === 'you' && ctl !== h) return false;
+    if (sp.other && src === m.obj) return false;
+    const d = src.def, sh = src.home || h, onBf = src.zone === 'battlefield';
+    if (sp.spell && !(src.zone === 'stack' || src.zone === 'gone' || (!d.isPermanent && !onBf))) return false;
+    const colourOk = !sp.colors || (d.colors || []).some(c => sp.colors.includes(c));
+    const typeOk = !sp.types || sp.types.some(t => (t === 'creature' && onBf ? sh.isCreature(src) : d.types.has(t)));
+    const subOk = !sp.subs || sp.subs.some(x => F.hasSub(sh, src, x));
+    if (sp.anyOf ? !(colourOk && sp.colors || typeOk && sp.types || subOk && sp.subs) : !(colourOk && typeOk && subOk)) return false;
+    if (sp.odd && !((d.mv || 0) % 2 === 1)) return false;
+    if (sp.counters && !Object.values(src.counters || {}).some(v => v > 0)) return false;
+    if (sp.entered && !(onBf && src.enteredTurn === sh.turn && (!this.table || sh.turnSeq === (src.enteredSeq != null ? src.enteredSeq : sh.turnSeq)))) return false;
+    if (sp.chosenType) { const t = m.obj && (m.obj.chosenType || h.chosenType); if (!t || !F.hasSub(sh, src, String(t).toLowerCase())) return false; }
+    return true;
   }
   /** Abilities other permanents grant to this one ("Creatures you control have '{T}: …'"). */
   grantedAbilities(obj) {
@@ -707,6 +769,8 @@ class Game {
   move(obj, to, opts) {
     opts = opts || {};
     const from = obj.zone;
+    // last known information (608.2h): its power and toughness as it last existed on the battlefield (Fling: "the sacrificed creature's power")
+    if (from === 'battlefield' && to !== 'battlefield' && obj.def && (obj.home || this).isCreature(obj)) { try { const c = (obj.home || this).chars(obj); obj.lkiPT = { power: c.power, toughness: c.toughness }; } catch (_) { obj.lkiPT = null; } }
     if (obj.escaped && to !== 'stack' && to !== 'battlefield') obj.escaped = false;   // a new object: it no longer "escaped"
     if (from === 'graveyard' && to !== 'graveyard') obj.gyCastUntil = 0;                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
     if (from === 'exile' && to !== 'exile') { obj.exiledWith = null; obj.playableUntil = 0; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
@@ -867,6 +931,13 @@ class Game {
     if (obj.def.chooseCardType) { obj.chosenCardType = this.pilot.chooseCardType ? this.pilot.chooseCardType(this, obj, CARD_TYPES, null) : 'creature'; this.note(`    ${obj.def.name}: chooses ${obj.chosenCardType}`); }
     if (obj.def._chooseType) { obj.chosenType = this.pilot.chooseCreatureType ? this.pilot.chooseCreatureType(this, obj) : this.chosenType; if (obj.chosenType) this.note(`    ${obj.def.name}: chooses ${obj.chosenType}`); }
     if (obj.def._chooseColour) { obj.chosenColor = this.pilot.chooseColor ? this.pilot.chooseColor(this, obj) : (this.identity[0] || null); if (obj.chosenColor) this.note(`    ${obj.def.name}: chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[obj.chosenColor] || obj.chosenColor}`); }
+    // "As this enters, choose a player / an opponent" (read/damage.js def.choosePlayer): remembered on the permanent
+    if (obj.def.choosePlayer) {
+      const opps = this.livingOpps(), seats = (obj.def.choosePlayer === 'any' ? [this] : []).concat(opps);
+      const p = seats.length && this.pilot.chooseDamagedPlayer ? this.pilot.chooseDamagedPlayer(this, seats, obj) : opps[0];
+      obj.chosenPlayer = p === this ? this : p || null;
+      if (obj.chosenPlayer) this.note(`    ${obj.def.name}: chooses ${p === this ? this.name : p.game ? p.game.name : 'an opponent'}`);
+    }
     if (obj.def.entersPrepared) obj.prepared = true;
     // "You may have this enter as a copy of a creature you control": it is that card while it stays.
     if (!obj.frontDef && !obj.isToken) for (const rec of obj.def.replacements) {
@@ -945,6 +1016,8 @@ class Game {
     // a static the data filed for "This creature enters with X counters" (read/put_counter.js): the same replacement (614.1c)
     for (const rec of d.statics) if ((rec.a.effects || []).length && rec.a.effects.every(e => e.op === 'put_counter' && RPC.read(e, rec.a, d, 'static').form === 'enters_with')) effects.run(this, rec.a.effects, { src: obj, x: opts.x, entering: ent });
     // A planeswalker enters with its printed loyalty (306.5b): counters put on as it enters.
+    // A battle enters with its printed defense (310.4b): damage dealt to it removes them (120.3h)
+    if (d.types.has('battle') && d.defense != null && parseInt(d.defense, 10) > 0) entAdd('defense', parseInt(d.defense, 10));
     if (d.loyalty != null && (parseInt(d.loyalty, 10) || d.casualtyLoyalty === 0)) { const L = parseInt(d.loyalty, 10); if (L > 0) entAdd('loyalty', L); else (obj.counters = obj.counters || {}).loyalty = 0; }
     // Living weapon: a 0/0 Germ to carry it. For Mirrodin!: a 2/2 Rebel.
     if (!opts.noCarrier && (d.keywords.has('living weapon') || d.keywords.has('for mirrodin!'))) {
@@ -1463,7 +1536,7 @@ class Game {
     if (!opp || opp.dead || n <= 0) return 0;
     const kw = info && info.damage ? this.srcKw(info.src) : EMPTY_KW;
     if (info && info.damage && kw.has('infect')) info = Object.assign({}, info, { infect: true });
-    if (info && info.damage && opp.game) {
+    if (info && info.damage && opp.game && !info.noPrevent) {          // "this damage can't be prevented" (615.12): none of it
       if (opp.game.you.protected || opp.game.playerProtFrom(info.src)) return 0;
       { const pa = opp.game.preventAll; if (pa && this.table && pa.key === this.table.turnId() && (!pa.combat || info.combat)) return 0; }   // v7 prevent_damage to that player this turn
       // The damaged player's prevention: Solitary Confinement (all), The Wanderer (noncombat), Gisela (half, rounded up).
@@ -1477,7 +1550,7 @@ class Game {
       }
     }
     if (info && info.damage && info.src) info.src.dealtKey = this.dmgKey();   // "a creature that dealt damage this turn": to a player counts too
-    if (info && info.damage) n = this.modDamage(n, info.src, { combat: !!info.combat });
+    if (info && info.damage) n = this.modDamage(n, info.src, { combat: !!info.combat, to: opp });
     if (info && info.damage) this.noteDealt(info.src, null, opp.game || opp, n, !!info.combat, info.step);
     if (info && info.damage && n > 0) hurt(opp.game ? opp.game.you : opp, this.dmgKey(), n);   // "was dealt damage this turn" (bloodthirst)
     // "If an opponent would lose life during your turn, they lose twice that much life instead" (Bloodletter of Aclazotz).
@@ -1639,6 +1712,7 @@ class Game {
         }
         // 704.5q: +1/+1 and -1/-1 counters on the same permanent: N of each are removed, N the smaller number.
         { const c = o.counters; if (c && c['+1/+1'] > 0 && c['-1/-1'] > 0) { const k = Math.min(c['+1/+1'], c['-1/-1']); c['+1/+1'] -= k; c['-1/-1'] -= k; this.dirty(); changed = true; } }
+        if (d.types.has('battle') && o.counters && o.counters.defense != null && o.counters.defense <= 0) { this.note(`    ${d.name} has no defense counters left`); this.move(o, 'graveyard'); changed = true; continue; }   // 704.5v
         if (d.isPlaneswalker && o.counters && o.counters.loyalty != null && o.counters.loyalty <= 0) { this.note(`    ${d.name} has no loyalty left`); this.move(o, 'graveyard'); changed = true; }
       }
       return changed;
@@ -2167,14 +2241,16 @@ class Game {
    * Damage dealt to a creature by `src` (CR 120.3): prevention first (shieldCreature), then the result. Every
    * noncombat site calls this; combat (Table#duel) calls markDamage with what it worked out. Returns the damage dealt.
    */
-  damageCreature(o, n, src) {
+  damageCreature(o, n, src, info) {
     if (!(n > 0) || !o || o.zone !== 'battlefield') return 0;
-    // Protection (702.16e): damage from a source of a quality it is protected from is prevented (the creature's text, Auras, Equipment, granted).
-    if (src && src.def && (o.home || this) && require('./table').protectedFrom(o.home || this, o, src)) { this.note(`    damage from ${src.def.name} to ${o.def.name} is prevented (protection)`); return 0; }
-    if (src && src.def && require('./table').colourShield(o.home || this, o, src)) { this.note(`    damage from ${src.def.name} to ${o.def.name} is prevented`); return 0; }
-    n = this.shieldCreature(o, n);
-    if (!(n > 0)) return 0;
-    if (this.shieldCounter(o, 'damage')) return 0;                                 // a shield counter (122.1c)
+    if (!(info && info.noPrevent)) {                                               // "this damage can't be prevented" (615.12)
+      // Protection (702.16e): damage from a source of a quality it is protected from is prevented (the creature's text, Auras, Equipment, granted).
+      if (src && src.def && (o.home || this) && require('./table').protectedFrom(o.home || this, o, src)) { this.note(`    damage from ${src.def.name} to ${o.def.name} is prevented (protection)`); return 0; }
+      if (src && src.def && require('./table').colourShield(o.home || this, o, src)) { this.note(`    damage from ${src.def.name} to ${o.def.name} is prevented`); return 0; }
+      n = this.shieldCreature(o, n);
+      if (!(n > 0)) return 0;
+      if (this.shieldCounter(o, 'damage')) return 0;                               // a shield counter (122.1c)
+    }
     this.noteDealt(src, o, null, n, false);
     this.noteDamage(o, src);
     const kw = this.srcKw(src);
@@ -2200,11 +2276,15 @@ class Game {
    * recorded as damage this turn (Game#noteDamage: "a planeswalker that was dealt damage this turn"), and a source with
    * lifelink gains its controller that much life (702.15b). Returns the damage dealt.
    */
-  damagePermanent(o, n, src) {
+  damagePermanent(o, n, src, info) {
     if (!(n > 0) || !o || o.zone !== 'battlefield' || !o.counters) return 0;
     const k = o.counters.loyalty != null ? 'loyalty' : o.counters.defense != null ? 'defense' : null;
     if (!k) return 0;
-    if (this.shieldCounter(o, 'damage')) return 0;                                 // a shield counter (122.1c)
+    if (!(info && info.noPrevent)) {
+      // protection (702.16e) prevents damage to any permanent, a planeswalker's too
+      if (src && src.def && require('./table').protectedFrom(o.home || this, o, src)) { this.note(`    damage from ${src.def.name} to ${o.def.name} is prevented (protection)`); return 0; }
+      if (this.shieldCounter(o, 'damage')) return 0;                               // a shield counter (122.1c)
+    }
     o.counters[k] = Math.max(0, o.counters[k] - n);
     this.noteDealt(src, o, null, n, false);
     this.noteDamage(o, src);
@@ -2213,13 +2293,18 @@ class Game {
     return n;
   }
   /** Damage to you from `src`: poison counters from a source with infect (120.3b), else life loss. Returns the amount. */
-  damageYou(n, src) {
+  damageYou(n, src, info) {
     // protection from everything (702.16e): no damage from any source; a life total that can't change still takes damage
     // (infect, lifelink, "was dealt damage" see it) but loses no life (loseLife).
-    if (!(n > 0) || this.you.protected || this.playerProtFrom(src)) return 0;
-    // this player's own prevention (Solitary Confinement: "Prevent all damage that would be dealt to you"), whoever the source is
-    n = preventedTo(this, n, { src, damage: true, combat: false });
-    if (!(n > 0)) { this.note(`    the damage to ${this.name} is prevented`); return 0; }
+    if (!(n > 0)) return 0;
+    if (!(info && info.noPrevent)) {                                               // "this damage can't be prevented" (615.12)
+      if (this.you.protected || this.playerProtFrom(src)) return 0;
+      // this player's own prevention (Solitary Confinement: "Prevent all damage that would be dealt to you"), whoever the source is
+      n = preventedTo(this, n, { src, damage: true, combat: false });
+      if (!(n > 0)) { this.note(`    the damage to ${this.name} is prevented`); return 0; }
+    }
+    // a doubler of this player's ("…to a permanent or player": City on Fire) also doubles what its own sources deal to it
+    if (info && info.damage) n = this.modDamage(n, src, { self: true });
     this.noteDealt(src, null, this, n, false);
     hurt(this.you, this.dmgKey(), n);
     if (src) src.dealtKey = this.dmgKey();
@@ -2825,7 +2910,7 @@ class Game {
           options.push({ units: [cs.join('')], input: 0, life: 0 }); continue;
         }
         let units = [];
-        let ok = true, only = null, pain = 0, oneCol = false;
+        let ok = true, only = null, pain = 0, oneCol = false; const hurts = [];
         for (const e of rec.a.effects) {
           // "{T}: Add {G} or {W}" written as a choice of modes: one mana of either.
           if (e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => o.length === 1 && o[0].op === 'add_mana')) {
@@ -2848,7 +2933,7 @@ class Game {
           }
           // Riders are not mana: "Spend this mana only to cast…" limits it; a painland's damage is not paid here.
           if (e.op === 'add_mana' && /spend this mana only/i.test(e.text || '')) only = spendOnly(e.text);   // the rider on the add itself (Fabrication Foundry)
-          if (e.op !== 'add_mana') { if (/spend this mana only/i.test(e.text || '')) only = spendOnly(e.text); else if (e.op === 'restriction' && e.restriction_kind === 'spend_only') only = spendOnly((/spend this mana only[^.]*/i.exec(rec.a.text || '') || [''])[0]); else if (e.op === 'damage' && d.manaAbilities.length === 1 && e.target && e.target.who === 'you') pain += F.quantity(this, e.n, { src: obj }, 0) || 0; continue; }
+          if (e.op !== 'add_mana') { if (/spend this mana only/i.test(e.text || '')) only = spendOnly(e.text); else if (e.op === 'restriction' && e.restriction_kind === 'spend_only') only = spendOnly((/spend this mana only[^.]*/i.exec(rec.a.text || '') || [''])[0]); else if (e.op === 'damage') { hurts.push(e); if (e.rd ? e.rd.to === 'you' : e.target && e.target.who === 'you') pain += F.quantity(this, e.n, { src: obj }, 0) || 0; } continue; }
           const ctx = { src: obj };
           if (e.condition) { const r = F.condition(this, e.condition, ctx); if (r !== true) { if (r === null) this.skip(d.name, 'mana condition: ' + e.condition.text); ok = false; break; } }
           let n = F.quantity(this, e.n, ctx, RM.count(e, rec.a.text));
@@ -2860,20 +2945,26 @@ class Game {
           units = units.concat(u);
         }
         if (!ok || units.length <= input + inputPips.length) continue;
-        options.push({ units, oneColour: oneCol, input, inputPips, life: (cost.life || 0) + pain, only, extra: extra || null, noTap: !!extra && !cost.tap, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null });
+        options.push({ units, oneColour: oneCol, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, extra: extra || null, noTap: !!extra && !cost.tap, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null });
         if (sac) oneShot = true;
       }
       if (!options.length) continue;
       const choose = opts => {
         if (!opts.length) return null;
         let pick;
-        if (opts.every(o => o.units.length === 1 && !o.input && !o.life && !o.extra)) pick = { units: [[...new Set(opts.map(o => o.units[0]).join('').split(''))].join('')], input: 0, life: 0, gainedRec: opts.length === 1 ? opts[0].gainedRec || null : null };   // (one option only: then the mana is that ability's)
+        if (opts.every(o => o.units.length === 1 && !o.input && !o.extra && (o.life || 0) === (o.pain || 0))) {
+          // one mana of any of these colours; "{T}: Add {U} or {B}. This artifact deals 1 damage to you" (painlands, Talismans):
+          // the damage only when a colour only that ability makes is spent (Game#pay reads what each unit paid)
+          const freeOpts = opts.filter(o => !o.pain), sore = opts.filter(o => o.pain);
+          pick = { units: [[...new Set(opts.map(o => o.units[0]).join('').split(''))].join('')], input: 0, life: freeOpts.length ? 0 : Math.min(...sore.map(o => o.pain)), gainedRec: opts.length === 1 ? opts[0].gainedRec || null : null,
+            painOpts: sore.length ? sore.map(o => ({ colours: o.units[0], hurts: o.hurts, pain: o.pain })) : null, freeColours: freeOpts.map(o => o.units[0]).join('') };
+        }   // (one option only: then the mana is that ability's)
         else {
           const net = o => o.units.length - o.input - (o.inputPips || []).length;
           // A land that taps for one mana with no strings is kept simple; the filter ability is used only when it nets more.
           pick = opts.slice().sort((a, b) => net(b) - net(a) || a.life - b.life || (a.input + (a.inputPips || []).length) - (b.input + (b.inputPips || []).length))[0];
         }
-        if (rules.lantern && d.isLand && pick.units.length === 1) pick = { units: [RM.ANY], input: pick.input, inputPips: pick.inputPips, life: pick.life };
+        if (rules.lantern && d.isLand && pick.units.length === 1) pick = { units: [RM.ANY], input: pick.input, inputPips: pick.inputPips, life: pick.life, pain: pick.pain, hurts: pick.hurts };
         // Tapped for mana: Mana Reflection / Nyxbloom multiply what it makes; Utopia Sprawl, Mirari's Wake, Mana Flare… add theirs.
         let bonus = null, linked = null;
         if (!pick.input && !oneShot && !pick.noTap && pick.units.length) {
@@ -2892,7 +2983,7 @@ class Game {
           const base = pick.units.find(u => u.length > 1);
           if (base && pick.units.filter(u => u === base).length > 1) { const all = pick.units.slice(); linked = { colours: base, build: c => all.map(u => (u === base ? c : u)) }; pick = Object.assign({}, pick, { units: linked.build(base[0]) }); }
         }
-        return { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: pick.life, oneShot: oneShot && options.length === 1, extra: pick.extra || null, noTap: !!pick.noTap, gainedRec: pick.gainedRec || null,
+        return { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: pick.life, pain: pick.painOpts ? pick.life : pick.pain || 0, hurts: pick.hurts || null, painOpts: pick.painOpts || null, freeColours: pick.freeColours || '', oneShot: oneShot && options.length === 1, extra: pick.extra || null, noTap: !!pick.noTap, gainedRec: pick.gainedRec || null,
           bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze), mult: mult > 1 && !pick.input && !oneShot && !pick.noTap ? mult : 1, linked };
       };
       // Mana with a spending restriction is offered only for spells it may pay for (`sourcesFor`).
@@ -3007,9 +3098,17 @@ class Game {
     this._takeFloat(plan);
     const byId = new Map(this.sources().map(s => [s.id, s]));
     for (const s of this.sources()) if (s.limited && !s.units.length) byId.set(s.id, s.limited[0].pick);
-    let life = 0;
-    for (const id of plan.tap) { const s = byId.get(id); if (!s) continue; life += s.life || 0; if (s.extra) s.extra(); if (s.oneShot) this.sacrifice(s.obj); else if (!s.noTap) { s.obj.tapped = true; if (this.isCreature(s.obj)) this.tappedNow(s.obj); this.manaTapped(s); } }
+    let life = 0; const hurt = [];
+    for (const id of plan.tap) { const s = byId.get(id); if (!s) continue; life += (s.life || 0) - (s.pain || 0); if (s.hurts) hurt.push({ e: s.hurts, src: s.obj });
+      if (s.painOpts) {
+        // what the one unit it made paid: generic (or a colour a painless ability makes) takes no damage
+        const sp = (plan.spentUnits || []).filter(u => u.src === s.id), pip = sp.length ? sp[0].pip : null;
+        const pays = cs => pip == null || [...String(pip)].some(c => cs.includes(c));
+        if (!(s.freeColours && pays(s.freeColours))) { const o = s.painOpts.find(x => pays(x.colours)) || s.painOpts[0]; hurt.push({ e: o.hurts, src: s.obj }); }
+      } if (s.extra) s.extra(); if (s.oneShot) this.sacrifice(s.obj); else if (!s.noTap) { s.obj.tapped = true; this.tappedNow(s.obj); this.manaTapped(s); } }
     if (life) this.loseLife(life);
+    // "This land deals 1 damage to you" (painlands, Ancient Tomb, the Talismans): damage, dealt as the mana ability resolves (605.3)
+    for (const h of hurt) effects.run(this, h.e, { src: h.src, abilityText: '' });
     this.you.pool = plan.poolAfter;
     this.dirty();
   }
@@ -5355,7 +5454,7 @@ class Game {
         if (walker && walker.zone === 'battlefield' && walker.home && walker.counters && walker.counters.loyalty > 0) {
           for (const [n0, step] of parts) {
             if (!(walker.zone === 'battlefield' && walker.counters.loyalty > 0) || !(n0 > 0)) continue;
-            const n = this.modDamage(n0, o, { combat: true, perm: true });
+            const n = this.modDamage(n0, o, { combat: true, perm: true, obj: walker });
             if ((walker.home || this).shieldCounter(walker, 'damage')) continue;       // a shield counter (122.1c)
             this.noteDealt(o, walker, null, n, true, step);
             walker.counters.loyalty -= n; this.noteDamage(walker, o);

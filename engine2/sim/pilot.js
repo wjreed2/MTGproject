@@ -1796,6 +1796,8 @@ function makePilot(options) {
     /** Gift (702.174a): which opponent gets it — the one with the least life (the least able to turn it against us). */
     /** "Choose an opponent. You and that player each draw three cards." (Intellectual Offering): what that player gets helps them,
      *  so the one with the least life (the least able to turn it against us). */
+    // "As this enters, choose a player" whose damage it is (Stuffy Doll): the opponent with the least life
+    chooseDamagedPlayer(g, seats) { const opps = seats.filter(s => s !== g); return opps.sort((a, b) => a.game.you.life - b.game.you.life)[0] || seats[0] || null; },
     chooseNamedOpp(g, opps) { return opps.slice().sort((a, b) => (a.game ? a.game.you.life : a.life) - (b.game ? b.game.you.life : b.life))[0] || null; },
     chooseGiftOpp(g, opps) { return opps.slice().sort((a, b) => (a.game ? a.game.you.life : a.life) - (b.game ? b.game.you.life : b.life))[0] || null; },
     wantsOptional(g, obj, kind, spec, max, card) {
@@ -2268,6 +2270,27 @@ function makePilot(options) {
     /** "Distribute N counters among …" (601.2d): as evenly as possible (null: the engine's even split). */
     chooseDistribution(g, targets, n, src) { return null; },
     /**
+     * Several damage targets of any kind (Arc Lightning: "one, two, or three targets"; Fireball: "any number of targets"):
+     * what this much damage kills among opponents' creatures and planeswalkers (the biggest first), then the opponent it is
+     * after, then other opponents, at least `spec.min`. Divided damage is split as they are chosen (effects.js lethalFirst).
+     */
+    chooseDamageTargets(g, ctx, spec) {
+      const cs = spec.cands || [], per = spec.amount != null ? spec.amount : 0, out = [];
+      const pw = o => { const h = o.home || g; return h.isCreature(o) ? h.chars(o).power : (o.counters || {}).loyalty || 0; };
+      const need = o => { const h = o.home || g; return h.isCreature(o) ? Math.max(1, h.chars(o).toughness - (o.damage || 0)) : Math.max(1, (o.counters || {}).loyalty || (o.counters || {}).defense || 1); };
+      const theirs = cs.filter(p => p.obj && (p.obj.home || g) !== g).sort((a, b) => pw(b.obj) - pw(a.obj));
+      let left = per;
+      for (const p of theirs) { if (out.length >= spec.n) break; const k = spec.divided ? need(p.obj) : per; if ((spec.divided ? left - k >= 0 : need(p.obj) <= per) && out.length < spec.n) { out.push(p); if (spec.divided) left -= k; } }
+      const opp = g.targetOpp && g.targetOpp(), players = cs.filter(p => p.opp);
+      const first = players.find(p => opp && p.opp === opp) || players[0];
+      if (first && out.length < spec.n && (!spec.divided || left > 0 || out.length < (spec.min || 0))) out.push(first);
+      for (const p of players) if (out.length < (spec.min || 0) && !out.includes(p)) out.push(p);
+      for (const p of cs) if (out.length < (spec.min || 0) && !out.includes(p) && !p.self) out.push(p);
+      return out.slice(0, spec.n);
+    },
+    /** 616.1: damage dealt to this player (or a permanent of theirs) with several replacements: the lesser. */
+    chooseDamageOrder(g, opts) { return Math.min(...opts); },
+    /**
      * A counter kind from `kinds`: "enters with your choice of …" (Denry Klin), "choose a counter on …" (why 'another': a
      * kind to add one more of), "move a counter" (why 'move'). On its own permanent (or itself) the AI wants more of the
      * good kinds; from an opponent's it takes the good kinds; a +1/+1 counter when it is one of them.
@@ -2498,6 +2521,11 @@ function makePilot(options) {
     /** "Choose a second player to draw a card" (Gluntch): any player, not a target; the AI picks itself. */
     choosePlayerFor(g, seats, why, ctx) { return seats.find(s => s === g) || seats[0] || null; },
     /** "Draw up to N cards": how many (0..max). As many as it can without running its library too low. */
+    // "…pay any amount of {E}. It deals that much damage to that permanent" (Galvanic Discharge): enough to kill it, else all
+    // "…an amount of damage of your choice to you and target creature" (Volcano Hellion): enough to kill the target, if it leaves
+    // more than 5 life; else nothing
+    chooseDamageAmount(g, ctx, w) { const o = (w && w.targets || [])[0]; if (!o) return 0; const h = o.home || g; const need = h.isCreature(o) ? Math.max(1, h.chars(o).toughness - (o.damage || 0)) : Math.max(1, (o.counters || {}).loyalty || 1); return (o.home || g) !== g && g.you.life - need > 5 ? need : 0; },
+    chooseEnergyPay(g, have, ctx, w) { const o = w && w.target; if (!o || o.zone !== 'battlefield') return have; const h = o.home || g; const need = h.isCreature(o) ? Math.max(0, h.chars(o).toughness - (o.damage || 0)) : ((o.counters || {}).loyalty || (o.counters || {}).defense || 0); return Math.min(have, need > 0 ? need : have); },
     chooseDrawCount(g, max, ctx) { let k = max; while (k > 0 && this.declineDraw(g, k)) k--; return k; },
     /** "You may have target opponent draw a card. If you do, …" / "Target opponent may have you draw": let `seat` draw n? The AI
      * lets another player draw only when its own ability needs it (the "if you do" after it); an opponent's offer is refused. */
