@@ -250,6 +250,7 @@ class Table {
   settle() {
     if (this.dmgOpen) { this.sbaWanted = true; return; }     // Game#dmgBatch: after the damage's triggers
     if (this.settling) return;
+    this.settleSeq = (this.settleSeq || 0) + 1;              // permanents that enter between two of these entered together (Game#move: entryBatch)
     this.settling = true; this.crossDirty = false;
     try { this._settle(); } finally { this.settling = false; }
   }

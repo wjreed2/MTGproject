@@ -3222,6 +3222,72 @@ for (const c of require('./fixtures/playtest-cards-bf.json').cards) if (!ALL.has
     { n: asked.length, texts: asked.map(p => p.text), refused: refusals(A) });
 }
 
+// (VO cards, the house Volo deck: where the person chooses — Double Major's spell, Mosswort Bridge's hidden card and its
+// "you may play", Octomancer's gift and the token it copies; AI side and every sentence in scripts/sim-playtest-vo-test.js)
+for (const c of require('./fixtures/playtest-cards-vo.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // Double Major (the person's): cast in response to their own Hill Giant; the copy becomes a token.
+  const { T, A } = scenario(deckOf(['Double Major', 'Hill Giant', 'Island', 'Forest'], 'Mountain'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain', 'Mountain', 'Island', 'Forest'], hand: ['Hill Giant', 'Double Major'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Hill Giant' } }; },
+      ask(p, A) { if (p.kind === 'priority' && p.reason === 'stack' && !A.d) { A.d = 1; A.offered = (p.legal || []).some(x => x.type === 'cast' && /Double Major/.test(x.label || (x.card && x.card.name) || '')); return { type: 'cast', card: { name: 'Double Major' } }; }
+        if (p.kind === 'priority') return { type: 'pass' }; return null; } }, { maxTurns: 1 });
+  const g = T.games[0], gs = g.bf.filter(o => o.def.name === 'Hill Giant');
+  check('Double Major (the person\'s): offered with their Hill Giant on the stack; cast in response, the Giant and a token copy of it', !!A.offered && gs.length === 2 && gs.filter(o => o.isToken).length === 1,
+    { offered: A.offered, giants: gs.map(o => o.isToken), refused: refusals(A) });
+}
+{
+  // Double Major (the person's): not offered with no creature spell of theirs on the stack.
+  let seen = null;
+  const { T, A } = scenario(deckOf(['Double Major', 'Island', 'Forest'], 'Mountain'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Island', 'Forest'], hand: ['Double Major'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; seen = ctx.legal.some(x => x.type === 'cast' && /Double Major/.test(x.label || (x.card && x.card.name) || '')); return null; },
+      ask(p) { if (p.kind === 'priority') return { type: 'pass' }; return null; } }, { maxTurns: 1 });
+  check('Double Major (the person\'s): with nothing on the stack it is not among their legal casts', seen === false, { seen });
+}
+{
+  // Mosswort Bridge (the person's): as it enters they choose which of the top four cards is exiled face down.
+  let hq = null;
+  const { T, A } = scenario(deckOf(['Mosswort Bridge', 'Sol Ring', 'Opt', 'Memnite'], 'Forest'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Forest'], hand: ['Mosswort Bridge'] }, 1: {},
+      after(T) { const lib = T.games[0].you.library; for (const n of ['Sol Ring', 'Opt', 'Memnite']) { const o = lib.find(x => x.def.name === n); if (o) { lib.splice(lib.indexOf(o), 1); lib.unshift(o); } } } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.p) return null; A.p = 1; return { type: 'play_land', card: { name: 'Mosswort Bridge' } }; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'hideaway') { hq = p; const o = p.options.find(x => x.name === 'Sol Ring'); return o ? { choose: [o.key] } : null; }
+        if (p.kind === 'priority') return { type: 'pass' }; return null; } }, { maxTurns: 1 });
+  const g = T.games[0], mb = g.bf.find(o => o.def.name === 'Mosswort Bridge');
+  check('Mosswort Bridge (the person\'s): hideaway asks which of the top four to exile; they hide Sol Ring; it enters tapped',
+    !!hq && hq.options.length === 4 && at(T, 0, 'Sol Ring') === 'exile' && !!mb && mb.tapped, { h: hq && hq.options.map(x => x.name), ring: at(T, 0, 'Sol Ring'), refused: refusals(A) });
+}
+for (const yes of [true, false]) {
+  // Mosswort Bridge (the person's): Sol Ring hidden under it; at total power 10 they activate it and are asked "you may play".
+  let mq = null;
+  const { T, A } = scenario(deckOf(['Mosswort Bridge', 'Sol Ring', 'Hill Giant'], 'Forest'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Forest', 'Forest', 'Mosswort Bridge', 'Hill Giant'] }, 1: {},
+      after(T) { const g = T.games[0], mb = g.bf.find(o => o.def.name === 'Mosswort Bridge'), ring = g.you.library.find(o => o.def.name === 'Sol Ring');
+        g.move(ring, 'exile'); mb.hidden = ring; mb.tapped = false; const hg = g.bf.find(o => o.def.name === 'Hill Giant'); hg.counters = { '+1/+1': 7 }; g.dirty(); } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.a) return null;
+        const l = ctx.legal.find(x => x.type === 'activate' && /Mosswort Bridge/.test(x.label || '') && /exiled card/.test(x.label || '')); if (!l) return null; A.a = 1; return { type: 'activate', id: l.id }; },
+      ask(p) { if (p.kind === 'yesno' && /you may play Sol Ring/i.test(p.text || '')) { mq = p; return { yes }; }
+        if (p.kind === 'priority') return { type: 'pass' }; return null; } }, { maxTurns: 1 });
+  check(`Mosswort Bridge (the person's): at total power 10 asked "you may play" the hidden Sol Ring; ${yes ? 'yes: it is cast without paying its mana cost' : 'no: it stays exiled'}`,
+    !!A.a && !!mq && (yes ? at(T, 0, 'Sol Ring') === 'battlefield' : at(T, 0, 'Sol Ring') === 'exile'), { a: A.a, m: !!mq, ring: at(T, 0, 'Sol Ring'), refused: refusals(A) });
+}
+{
+  // Octomancer (the person's): they promise the gift (the opponent gets the Octopus); at their end step they choose the token to copy.
+  let gq = null, tq = null;
+  const { T, A } = scenario(deckOf(['Octomancer', real('Island', 4)], 'Forest'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Forest', 'Forest', 'Forest', 'Island', 'Island'], hand: ['Octomancer'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Octomancer' } }; },
+      ask(p) { if (p.kind === 'yesno' && /gift/i.test((p.what || '') + ' ' + (p.text || '')) && !gq) { gq = p; return { yes: true }; }
+        if (p.kind === 'choose' && /gift/i.test((p.what || '') + ' ' + (p.purpose || '') + ' ' + (p.text || '')) && !gq) { gq = p; return { choose: [p.options[0].key] }; }
+        if (p.kind === 'choose' && p.what === 'targets' && p.options.some(x => x.name === 'Octopus')) { tq = p; const o = p.options.find(x => x.name === 'Octopus'); return { choose: [o.key] }; }
+        if (p.kind === 'priority') return { type: 'pass' }; return null; } }, { maxTurns: 1 });
+  const g = T.games[0], op = T.games[1];
+  check('Octomancer (the person\'s): asked about the gift; promised, the opponent creates an 8/8 Octopus; at the end step they choose the token to copy: an Octopus for them',
+    !!gq && op.bf.some(o => o.isToken && o.def.name === 'Octopus') && !!tq && g.bf.some(o => o.isToken && o.def.name === 'Octopus'),
+    { g: !!gq, t: tq && tq.options.map(x => x.name), mine: g.bf.filter(o => o.isToken).map(o => o.def.name), theirs: op.bf.filter(o => o.isToken).map(o => o.def.name), refused: refusals(A) });
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {
@@ -3303,6 +3369,47 @@ console.log('opponents');
   check('bracket from Game Changers: none 2, one to three 3, four or more 4, a weakened list with none 1, unknown list null',
     bracketOf(list(['Forest']), gc) === 2 && bracketOf(list(['Rhystic Study']), gc) === 3 && bracketOf(list(['Sol Ring', 'Rhystic Study', 'Cyclonic Rift', 'Demonic Tutor']), gc) === 4
       && bracketOf(Object.assign(list(['Forest']), { weak: true }), gc) === 1 && bracketOf(list(['Sol Ring']), null) === null);
+}
+
+// (MR cards, the house Meren deck: where the person chooses — Deathrite Shaman's target card in any graveyard (their own
+// included, chosen as the ability goes on the stack), Braids, Arisen Nightmare's "you may sacrifice" (or none); AI side and
+// every sentence in scripts/sim-playtest-mr-test.js)
+for (const c of require('./fixtures/playtest-cards-mr.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // Deathrite Shaman {B},{T}: the person picks their own Lightning Bolt, not the AI's Divination (the default)
+  let q = null;
+  const { T, A } = scenario(deckOf(['Deathrite Shaman', 'Lightning Bolt'], 'Swamp'), [deckOf(['Divination'], 'Island')],
+    { 0: { battlefield: ['Swamp', 'Swamp', 'Deathrite Shaman'], graveyard: ['Lightning Bolt'] }, 1: { graveyard: ['Divination'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; const l = ctx.legal.find(x => x.type === 'activate' && /instant or sorcery/.test((x.label || '') + ' ' + (x.text || ''))); A.l = l; if (!l) return null; A.c = 1; return { type: 'activate', id: l.id }; },
+      ask(p) { if (p.kind === 'choose' && p.purpose === 'exile' && /Deathrite/.test(p.text || '')) { q = p; const o = p.options.find(x => x.name === 'Lightning Bolt'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  check('Deathrite Shaman (the person\'s): {B},{T} offered; asked which instant or sorcery card in a graveyard (theirs and the AI\'s both offered)', !!A.l && !!q && q.options.some(x => x.name === 'Lightning Bolt') && q.options.some(x => x.name === 'Divination'), { l: !!A.l, q: q && q.options.map(o => o.name), refused: refusals(A) });
+  check('…their own Lightning Bolt is exiled, Divination stays; the opponent loses 2 life', at(T, 0, 'Lightning Bolt') === 'exile' && at(T, 1, 'Divination') === 'graveyard' && T.games[1].you.life === 38, { bolt: at(T, 0, 'Lightning Bolt'), div: at(T, 1, 'Divination'), life: T.games[1].you.life });
+}
+{
+  // Braids, Arisen Nightmare: at the person's end step they sacrifice Hill Giant; the AI (no token) does not answer: it loses 2,
+  // the person draws (compared with the same table where the person chooses none)
+  const run = pick => { let q = null;
+    const r = scenario(deckOf(['Braids, Arisen Nightmare', 'Llanowar Elves', 'Hill Giant'], 'Swamp'), [deckOf(['Ornithopter'], 'Island')],
+      { 0: { battlefield: ['Swamp', 'Braids, Arisen Nightmare', 'Llanowar Elves', 'Hill Giant'] }, 1: { battlefield: ['Ornithopter'] } },
+      { turn() { return null; },
+        ask(p) { if (p.kind === 'choose' && p.what === 'sacrifice' && /Braids/.test(p.text || '') && !q) { q = p; const o = pick && p.options.find(x => x.name === pick); return { choose: o ? [o.key] : [] }; } return null; } }, { maxTurns: 1 });
+    return Object.assign(r, { q }); };
+  const yes = run('Hill Giant'), no = run(null), q = yes.q;
+  check('Braids (the person\'s): at their end step asked what to sacrifice, with none allowed (min 0); Braids, Llanowar Elves, Hill Giant and Swamp offered', !!q && q.min === 0 && ['Braids, Arisen Nightmare', 'Llanowar Elves', 'Hill Giant', 'Swamp'].every(n => q.options.some(x => x.name === n)), q && { min: q.min, o: q.options.map(o => o.name), refused: refusals(yes.A) });
+  check('…Hill Giant sacrificed; the AI keeps Ornithopter, loses 2 life, and the person draws one card more than when choosing none', at(yes.T, 0, 'Hill Giant') === 'graveyard' && at(yes.T, 1, 'Ornithopter') === 'battlefield' && yes.T.games[1].you.life === 38 && yes.T.games[0].you.hand.length === no.T.games[0].you.hand.length + 1,
+    { giant: at(yes.T, 0, 'Hill Giant'), life: yes.T.games[1].you.life, hand: [yes.T.games[0].you.hand.length, no.T.games[0].you.hand.length] });
+  check('…choosing none: nothing sacrificed and the AI loses no life', !!no.q && at(no.T, 0, 'Hill Giant') === 'battlefield' && at(no.T, 0, 'Llanowar Elves') === 'battlefield' && no.T.games[1].you.life === 40, { life: no.T.games[1].you.life });
+}
+
+{
+  // Meren of Clan Nel Toth: at the person's end step they choose target creature card in their graveyard; both offered (not only the one that would return)
+  let q = null;
+  const { T, A } = scenario(deckOf(['Meren of Clan Nel Toth', 'Hill Giant', 'Llanowar Elves'], 'Swamp'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Swamp', 'Meren of Clan Nel Toth'], graveyard: ['Hill Giant', 'Llanowar Elves'] }, 1: {} },
+    { turn() { return null; },
+      ask(p) { if (p.kind === 'choose' && /Meren/.test(p.text || '') && !q) { q = p; const o = p.options.find(x => x.name === 'Hill Giant'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  check('Meren (the person\'s): at their end step asked to choose target creature card in their graveyard; Hill Giant and Llanowar Elves both offered', !!q && ['Hill Giant', 'Llanowar Elves'].every(n => q.options.some(x => x.name === n)), q && { o: q.options.map(o => o.name), text: q.text, refused: refusals(A) });
+  check('…Hill Giant (mana value 4, no experience counters) goes to their hand; Llanowar Elves stays in the graveyard', at(T, 0, 'Hill Giant') === 'hand' && at(T, 0, 'Llanowar Elves') === 'graveyard', { giant: at(T, 0, 'Hill Giant'), elf: at(T, 0, 'Llanowar Elves') });
 }
 
 // (VN cards, the owner's Vren deck: where the person chooses or pays — which opponent gets Akroan Horse, Curse of the

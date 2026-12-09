@@ -867,6 +867,16 @@ function tokenAbilities(text) {
   take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): search your library for a basic land card, put it onto the battlefield tapped, then shuffle\.?/i, m => ({ kind: 'activated', cost: cost(m[1]),
     effects: [{ op: 'search_library', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { types: ['land'], text: 'basic land card' } }, zone_from: 'library', zone_to: 'battlefield', text: 'Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.' }] }));
   take(/when this (?:token|creature) dies, it deals (\d+) damage to any target\.?/i, m => ({ kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'damage', n: { kind: 'fixed', value: +m[1] }, target: { who: 'any', n_targets: 1 } }] }));
+  // "When this token dies, create a 6/6 blue Whale creature token with "When this token dies, create …"" (Reef Worm's chain):
+  // the new token's own text (any depth of quotes) is kept as its abilities_text and read the same way when it is made.
+  // (The outer quote may already be gone: the line above strips a closing quote at the end of the whole text.)
+  take(/^when this (?:token|creature) dies, create (a|an|one|two|three|four|five) (\d+)\/(\d+) ((?:white|blue|black|red|green|colorless)(?:(?:,| and) (?:white|blue|black|red|green))*) ([A-Z][A-Za-z' -]*?) (artifact )?creature tokens?(?: with (.+?))?\.?$/i, m => {
+    const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+    const inner = m[7] ? m[7].trim().replace(/^["'“‘]/, '').replace(/["'”’]?\.?["'”’]?$/, '').trim() : '';
+    const token = { name: m[5].trim(), types: (m[6] ? 'Artifact Creature — ' : 'Creature — ') + m[5].trim(), colors: (m[4].toLowerCase().match(/white|blue|black|red|green/g) || []).map(c => COL[c]), pt: m[2] + '/' + m[3] };
+    if (inner) token.abilities_text = inner + '.';
+    return { kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'create_token', n: { kind: 'fixed', value: NUM[m[1].toLowerCase()] }, token, text: m[0].replace(/^when this (?:token|creature) dies, /i, '') }] };
+  });
   take(/when this (?:token|aura) is put into a graveyard, each opponent loses (\d+) life\.?/i, m => ({ kind: 'triggered', trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'lose_life', n: { kind: 'fixed', value: +m[1] }, target: { who: 'each_opponent' } }] }));
   take(/(?:enchanted|equipped) creature gets ([+-]\d+)\/([+-]\d+)(?: and has ([a-z ]+?)(?: \{\d+\})?)?\./i, m => ({ kind: 'static', applies_to: { text: 'equipped creature' }, effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'permanent' }] }));
   // "This token gets +1/+1 for each other Rat you control."
