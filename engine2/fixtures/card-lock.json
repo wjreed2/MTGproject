@@ -121,12 +121,6 @@
     "Bant Charm": [
      "the engine can't yet do: • Destroy target artifact."
     ],
-    "Éowyn, Fearless Knight": [
-     "the deck check never saw this work: Legendary creatures you control gain protection from each of that creature's colors until end of turn.",
-     "the deck check never saw this work: When Éowyn enters, exile target creature an opponent controls with greater power.",
-     "the engine can't yet do: Legendary creatures you control gain protection from each of that creature's colors until end of turn.",
-     "the engine can't yet do: When Éowyn enters, exile target creature an opponent controls with greater power."
-    ],
     "Fallaji Wayfarer": [
      "the engine can't yet do: Multicolored spells you cast have convoke.",
      "the engine can't yet do: This ability doesn't affect its color identity."
@@ -732,9 +726,7 @@
      "the engine can't yet do: +1: Untap up to two target artifacts. −X: Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle. −5: Artifacts you control become artifact creatures with base power and toughness 5/5 until end of turn."
     ],
     "Veil of Summer": [
-     "the deck check never saw this work: Draw a card if an opponent has cast a blue or black spell this turn.",
-     "the engine can't yet do: Draw a card if an opponent has cast a blue or black spell this turn.",
-     "the engine can't yet do: You and permanents you control gain hexproof from blue and from black until end of turn."
+     "the deck check never saw this work: Draw a card if an opponent has cast a blue or black spell this turn."
     ],
     "Wan Shi Tong, Librarian": [
      "the engine can't yet do: Then draw half X cards, rounded down."
@@ -2234,7 +2226,6 @@
     ],
     "Tam, Mindful First-Year": [
      "the deck check never saw this work: {T}: Target creature you control becomes all colors until end of turn.",
-     "the engine can't yet do: Each other creature you control has hexproof from each of its colors.",
      "the engine can't yet do: {T}: Target creature you control becomes all colors until end of turn."
     ]
    }
