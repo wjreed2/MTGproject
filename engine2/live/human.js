@@ -289,17 +289,22 @@ function makeHumanPilot(D) {
       const b = this.chooseEnemyTargets(g, opposing, 1, 'gain_control');
       return a.length && b.length ? [a[0], b[0]] : [];
     },
-    chooseEnemyTargets(g, cands, n, op, legal, exact = false) {
+    chooseEnemyTargets(g, cands, n, op, legal, exact = false, optional = false) {
       const all = legal ? legal() : cands;
       if (!all.length || n <= 0) return [];
-      if (all.length === 1 && n >= 1) return all.slice();
+      if (all.length === 1 && n >= 1 && !optional) return all.slice();
       const src = g.liveSrc || null;
       if (exact && all.length === n) return all.slice();
       if (exact) {
         const dflt = [...new Set(ai.chooseEnemyTargets(g, cands, n, op).concat(all))].slice(0, n);
         return D.choose({ what: 'targets', purpose: op, text: `Choose ${n} targets ${purposeWord(op)}`, cands: all, min: n, max: n, dflt, source: src });
       }
-      return D.choose({ what: 'targets', purpose: op, text: `${src ? src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a target' : 'up to ' + n + ' targets'} ${purposeWord(op)}`, cands: all, min: 1, max: n, dflt: ai.chooseEnemyTargets(g, cands, n, op), source: src });
+      return D.choose({ what: 'targets', purpose: op, text: `${src ? src.def.name + ': c' : 'C'}hoose ${n === 1 && !optional ? 'a target' : 'up to ' + n + (n === 1 ? ' target' : ' targets')} ${purposeWord(op)}`, cands: all, min: optional ? 0 : 1, max: n, dflt: ai.chooseEnemyTargets(g, cands, n, op), source: src });
+    },
+    /** Exile N cards from your own hand, the effect making you (Skullcap Snail's "target opponent exiles a card from their hand"; "exile a card from your hand"). */
+    chooseExileFromHand(g, cands, n, src) {
+      if (cands.length <= n) return cands.slice();
+      return D.choose({ what: 'exile_hand', text: `${src ? src.def.name + ': e' : 'E'}xile ${n === 1 ? 'a card' : n + ' cards'} from your hand`, cands, min: n, max: n, dflt: ai.chooseExileFromHand(g, cands, n, src), private: true });
     },
     /** Venture into the dungeon: the person chooses the dungeon and the room at each fork (dungeons.js). */
     venture(g, which, ctx) { return require('./dungeons').ventureLive(g, which, ctx, D); },
@@ -683,9 +688,10 @@ function makeHumanPilot(D) {
     },
     /** Snapcaster Mage, Flashback: which instant or sorcery card in the graveyard gains flashback. */
     /** "Exile target … card from a graveyard" (Deathrite Shaman): which card, in any graveyard. */
-    chooseGraveyardTargets(g, cands, n, src) {
+    chooseGraveyardTargets(g, cands, n, src, opts) {
       const dflt = ai.chooseGraveyardTargets(g, cands, n, src);
-      return D.choose({ what: 'targets', purpose: 'exile', text: `${src ? src.def.name + ': w' : 'W'}hich card${n === 1 ? '' : 's'} in a graveyard to exile?`, cands, min: n, max: n, dflt, source: src });
+      const upTo = !!(opts && opts.optional);
+      return D.choose({ what: 'targets', purpose: 'exile', text: `${src ? src.def.name + ': w' : 'W'}hich card${n === 1 ? '' : 's'} in a graveyard to exile${upTo ? ' (up to ' + n + ')' : ''}?`, cands, min: upTo ? 0 : n, max: n, dflt, source: src });
     },
     chooseFlashbackGrant(g, cands, src) {
       const dflt = ai.chooseFlashbackGrant(g, cands, src);

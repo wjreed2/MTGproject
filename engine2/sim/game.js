@@ -777,7 +777,7 @@ class Game {
     if (from === 'battlefield' && to !== 'battlefield' && obj.def && (obj.home || this).isCreature(obj)) { try { const c = (obj.home || this).chars(obj); obj.lkiPT = { power: c.power, toughness: c.toughness }; } catch (_) { obj.lkiPT = null; } }
     if (obj.escaped && to !== 'stack' && to !== 'battlefield') obj.escaped = false;   // a new object: it no longer "escaped"
     if (from === 'graveyard' && to !== 'graveyard') obj.gyCastUntil = 0;                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
-    if (from === 'exile' && to !== 'exile') { obj.exiledWith = null; obj.playableUntil = 0; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
+    if (from === 'exile' && to !== 'exile') { obj.exiledWith = null; obj.playableUntil = 0; obj.exiledFaceDown = false; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
     if (obj.chosenMode && from === 'battlefield' && to !== 'battlefield') obj.chosenMode = null;   // the Sieges: chosen again as it enters
     // A finality counter (122.1h): "If this permanent would be put into a graveyard from the battlefield, exile it instead."
     if (from === 'battlefield' && to === 'graveyard' && obj.counters && obj.counters.finality > 0) { this.note(`    ${obj.def.name} is exiled instead (finality counter)`); to = 'exile'; }
@@ -791,7 +791,7 @@ class Game {
     // "…until this leaves the battlefield": what it exiled comes back under its owner's control.
     if (from === 'battlefield' && to !== 'battlefield' && obj.exileUntil) {
       const back = obj.exileUntil; obj.exileUntil = null;
-      for (const { o, h } of back) if (o.zone === 'exile' && !h.eliminated) { h.move(o, o.def.isPermanent ? 'battlefield' : 'hand'); h.note(`    ${o.def.name} returns (${obj.def.name} left the battlefield)`); }
+      for (const { o, h, to } of back) if (o.zone === 'exile' && !h.eliminated) { h.move(o, to || (o.def.isPermanent ? 'battlefield' : 'hand')); h.note(`    ${o.def.name} returns (${obj.def.name} left the battlefield)`); }
     }
     // A mutated permanent is several cards: when it leaves, each goes to the same zone, and it is its own card again.
     if (from === 'battlefield' && to !== 'battlefield' && obj.merged && obj.merged.length) {

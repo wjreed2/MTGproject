@@ -224,6 +224,7 @@ function buildDef(entry) {
   require('./read/create_token').parse(def);    // P5: every create_token wording, read once (e.rd)
   require('./read/draw').parse(def);            // P4: every draw wording, read once (e.rd)
   require('./read/damage').parse(def);          // P6: every damage wording, read once (e.rd)
+  require('./read/exile').parse(def);           // P10: every exile wording, read once (e.rd)
   return def;
 }
 

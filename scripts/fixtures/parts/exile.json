@@ -1,0 +1,1734 @@
+{
+ "part": "exile",
+ "rows": [
+  {
+   "card": "Swords to Plowshares",
+   "variation": "target permanent",
+   "text": "Exile target creature. Its controller gains life equal to its power.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Swords to Plowshares",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "exile"
+     }
+    },
+    {
+     "count": {
+      "op:life": "+4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Path to Exile",
+   "variation": "target permanent",
+   "text": "Exile target creature. Its controller may search for a basic land.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Path to Exile",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Anguished Unmaking",
+   "variation": "target permanent",
+   "text": "Exile target nonland permanent. You lose 3 life.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Anguished Unmaking",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "exile"
+     }
+    },
+    {
+     "count": {
+      "me:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vraska's Contempt",
+   "variation": "target permanent",
+   "text": "Exile target creature or planeswalker. You gain 2 life.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Vraska's Contempt",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Swords to Plowshares",
+   "variation": "target gone on resolution: nothing happens",
+   "text": "Exile target creature.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Swords to Plowshares",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "exile",
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Farewell",
+   "variation": "all permanents of a kind",
+   "text": "Exile all creatures (mode).",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "cast": "me:Farewell",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "where": {
+      "op:Serra Angel": "exile",
+      "me:Llanowar Elves": "exile",
+      "op:Sol Ring": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Merciless Eviction",
+   "variation": "all permanents of a kind",
+   "text": "Exile all artifacts (mode).",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Merciless Eviction",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "where": {
+      "op:Sol Ring": "exile",
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sunfall",
+   "variation": "all permanents of a kind",
+   "text": "Exile all creatures. Incubate X, the number of creatures exiled this way.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Sunfall"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "exile",
+      "op:Hill Giant": "exile",
+      "me:Llanowar Elves": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Farewell",
+   "variation": "all graveyards",
+   "text": "Exile all graveyards (mode).",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Hill Giant",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "cast": "me:Farewell",
+     "modes": [
+      3
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "me:Llanowar Elves": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Spell Queller",
+   "variation": "a spell on the stack (target spell)",
+   "text": "When this creature enters, exile target spell with mana value 4 or less.",
+   "steps": [
+    {
+     "put": "me:Spell Queller"
+    },
+    {
+     "fire": "me:Spell Queller",
+     "counterOpp": "op:Divination"
+    },
+    {
+     "where": {
+      "op:Divination": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Force of Negation",
+   "variation": "a spell on the stack (countered, exiled instead)",
+   "text": "Counter target noncreature spell. If that spell is countered this way, exile it instead.",
+   "steps": [
+    {
+     "cast": "me:Force of Negation",
+     "counterOpp": "op:Divination"
+    },
+    {
+     "where": {
+      "op:Divination": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dissipate",
+   "variation": "a spell on the stack (countered, exiled instead)",
+   "text": "Counter target spell. If that spell is countered this way, exile it instead.",
+   "steps": [
+    {
+     "cast": "me:Dissipate",
+     "counterOpp": "op:Divination"
+    },
+    {
+     "where": {
+      "op:Divination": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bojuka Bog",
+   "variation": "a whole graveyard",
+   "text": "When this land enters, exile target player's graveyard.",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Hill Giant",
+      "op:Divination"
+     ]
+    },
+    {
+     "put": "me:Bojuka Bog",
+     "zone": "hand"
+    },
+    {
+     "put": "me:Bojuka Bog",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:graveyard": 0
+     }
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op:Divination": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Scavenging Ooze",
+   "variation": "target card from a graveyard",
+   "text": "Exile target card from a graveyard. If it was a creature card, +1/+1 counter and 1 life.",
+   "steps": [
+    {
+     "put": "me:Scavenging Ooze"
+    },
+    {
+     "graveyard": [
+      "op:Hill Giant",
+      "op:Divination"
+     ]
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "activate": "me:Scavenging Ooze",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Deathrite Shaman",
+   "variation": "target card from a graveyard",
+   "text": "Exile target land card from a graveyard. Add one mana.",
+   "steps": [
+    {
+     "put": "me:Deathrite Shaman"
+    },
+    {
+     "graveyard": [
+      "op:Bojuka Bog",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "activate": "me:Deathrite Shaman",
+     "k": 0,
+     "aim": "op:Bojuka Bog"
+    },
+    {
+     "where": {
+      "op:Bojuka Bog": "exile",
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Soul-Guide Lantern",
+   "variation": "target card from a graveyard",
+   "text": "When this artifact enters, exile target card from a graveyard.",
+   "steps": [
+    {
+     "put": "me:Soul-Guide Lantern"
+    },
+    {
+     "graveyard": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "fire": "me:Soul-Guide Lantern",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tormod's Crypt",
+   "variation": "a whole graveyard",
+   "text": "{T}, Sacrifice: Exile target player's graveyard.",
+   "steps": [
+    {
+     "put": "me:Tormod's Crypt"
+    },
+    {
+     "graveyard": [
+      "op:Hill Giant",
+      "op:Serra Angel",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "activate": "me:Tormod's Crypt",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op:Serra Angel": "exile",
+      "me:Llanowar Elves": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thought-Knot Seer",
+   "variation": "a card from an opponent's hand",
+   "text": "Target opponent reveals their hand. You choose a nonland card from it and exile that card.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Serra Angel",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "put": "me:Thought-Knot Seer"
+    },
+    {
+     "fire": "me:Thought-Knot Seer",
+     "aim": "player:op",
+     "pickCard": "Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pick the Brain",
+   "variation": "a card from an opponent's hand",
+   "text": "Target opponent reveals their hand. You choose a nonland card from it and exile that card.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "cast": "me:Pick the Brain",
+     "aim": "player:op",
+     "pickCard": "Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op:Forest": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Doomfall",
+   "variation": "a card from an opponent's hand",
+   "text": "Target opponent reveals their hand. You choose a nonland card from it. Exile that card. (mode)",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Lightning Bolt",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "cast": "me:Doomfall",
+     "aim": "player:op",
+     "modes": [
+      1
+     ],
+     "pickCard": "Lightning Bolt"
+    },
+    {
+     "where": {
+      "op:Lightning Bolt": "exile",
+      "op:Forest": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Doomfall",
+   "variation": "an opponent exiles a creature they control (their choice)",
+   "text": "Target opponent exiles a creature they control. (mode)",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Doomfall",
+     "aim": "player:op",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Strategic Betrayal",
+   "variation": "an opponent exiles a creature they control (their choice)",
+   "text": "Target opponent exiles a creature they control and their graveyard.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Strategic Betrayal",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0,
+      "op:Serra Angel": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Debt to the Kami",
+   "variation": "an opponent exiles a creature they control (their choice)",
+   "text": "Target opponent exiles a creature they control. (mode)",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Debt to the Kami",
+     "aim": "player:op",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Expressive Iteration",
+   "variation": "look at the top cards, exile one of them, then you may play it",
+   "text": "Look at the top three; one into your hand, one on the bottom, exile one of them. You may play the exiled card this turn.",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Divination",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "mark": "me:exile"
+    },
+    {
+     "cast": "me:Expressive Iteration"
+    },
+    {
+     "count": {
+      "me:exile": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chrome Mox",
+   "variation": "a card from your own hand (imprint)",
+   "text": "Imprint — When this artifact enters, you may exile a nonartifact, nonland card from your hand.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "put": "me:Chrome Mox"
+    },
+    {
+     "fire": "me:Chrome Mox"
+    },
+    {
+     "where": {
+      "me:Lightning Bolt": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Light Up the Stage",
+   "variation": "top of your library, then you may play them",
+   "text": "Exile the top two cards of your library. Until the end of your next turn, you may play those cards.",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Divination"
+     ]
+    },
+    {
+     "cast": "me:Light Up the Stage"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile",
+      "me:Divination": "exile"
+     }
+    },
+    {
+     "playable": {
+      "me:Hill Giant": "me",
+      "me:Divination": "me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Jeska's Will",
+   "variation": "top of your library, then you may play them",
+   "text": "Exile the top three cards of your library. You may play them this turn. (mode)",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Divination",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "cast": "me:Jeska's Will",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile",
+      "me:Serra Angel": "exile"
+     }
+    },
+    {
+     "playable": {
+      "me:Hill Giant": "me",
+      "me:Serra Angel": "me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Valakut Exploration",
+   "variation": "top of your library, then you may play it; exiled with",
+   "text": "Landfall — exile the top card of your library. You may play that card for as long as it remains exiled.",
+   "steps": [
+    {
+     "put": "me:Valakut Exploration"
+    },
+    {
+     "top": "me:Hill Giant"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    },
+    {
+     "playable": {
+      "me:Hill Giant": "me"
+     }
+    },
+    {
+     "exiledWith": {
+      "me:Hill Giant": "me:Valakut Exploration"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ragavan, Nimble Pilferer",
+   "variation": "top of an opponent's library, then you may cast it",
+   "text": "Exile the top card of that player's library. Until end of turn, you may cast that card.",
+   "steps": [
+    {
+     "put": "me:Ragavan, Nimble Pilferer"
+    },
+    {
+     "top": "op:Hill Giant"
+    },
+    {
+     "fire": "me:Ragavan, Nimble Pilferer",
+     "opp": "op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "playable": {
+      "op:Hill Giant": "me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Etali, Primal Storm",
+   "variation": "top of each player's library",
+   "text": "Exile the top card of each player's library.",
+   "steps": [
+    {
+     "put": "me:Etali, Primal Storm"
+    },
+    {
+     "top": [
+      "me:Forest",
+      "op:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:library",
+      "op:library"
+     ]
+    },
+    {
+     "fire": "me:Etali, Primal Storm",
+     "decline": true
+    },
+    {
+     "count": {
+      "me:library": "-1",
+      "op:library": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Prosper, Tome-Bound",
+   "variation": "top of your library, then you may play it",
+   "text": "At the beginning of your end step, exile the top card of your library. Until the end of your next turn, you may play that card.",
+   "steps": [
+    {
+     "put": "me:Prosper, Tome-Bound"
+    },
+    {
+     "top": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Prosper, Tome-Bound",
+     "k": 0
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    },
+    {
+     "playable": {
+      "me:Hill Giant": "me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Banishing Light",
+   "variation": "until this leaves the battlefield",
+   "text": "Exile target nonland permanent an opponent controls until this enchantment leaves the battlefield.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Banishing Light"
+    },
+    {
+     "fire": "me:Banishing Light",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "exile"
+     }
+    },
+    {
+     "leave": "me:Banishing Light"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "battlefield"
+     }
+    },
+    {
+     "fresh": {
+      "op:Serra Angel": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Portable Hole",
+   "variation": "until this leaves the battlefield",
+   "text": "Exile target nonland permanent an opponent controls with mana value 2 or less until this artifact leaves the battlefield.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "me:Portable Hole"
+    },
+    {
+     "fire": "me:Portable Hole",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "exile"
+     }
+    },
+    {
+     "leave": "me:Portable Hole"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Oblivion Ring",
+   "variation": "until this leaves (two linked abilities, 607.2a)",
+   "text": "Exile another target nonland permanent. When it leaves, return the exiled card.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Oblivion Ring"
+    },
+    {
+     "fire": "me:Oblivion Ring",
+     "k": 0,
+     "aim": "op:Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "exile"
+     }
+    },
+    {
+     "leave": "me:Oblivion Ring"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fiend Hunter",
+   "variation": "until this leaves (two linked abilities, 607.2a); optional",
+   "text": "You may exile another target creature. When it leaves, return the exiled card.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Fiend Hunter"
+    },
+    {
+     "fire": "me:Fiend Hunter",
+     "k": 0,
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    },
+    {
+     "leave": "me:Fiend Hunter"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hostage Taker",
+   "variation": "until this leaves; exiled with; you may cast that card",
+   "text": "Exile another target creature or artifact until this creature leaves. You may cast that card for as long as it remains exiled.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Hostage Taker"
+    },
+    {
+     "fire": "me:Hostage Taker",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "exile"
+     }
+    },
+    {
+     "playable": {
+      "op:Serra Angel": "me"
+     }
+    },
+    {
+     "leave": "me:Hostage Taker"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Deep-Cavern Bat",
+   "variation": "until this leaves: a card from an opponent's hand",
+   "text": "Look at target opponent's hand. You may exile a nonland card from it until this creature leaves.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Serra Angel",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "put": "me:Deep-Cavern Bat"
+    },
+    {
+     "fire": "me:Deep-Cavern Bat",
+     "aim": "player:op",
+     "pickCard": "Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "exile"
+     }
+    },
+    {
+     "leave": "me:Deep-Cavern Bat"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ephemerate",
+   "variation": "blink: a new object (400.7)",
+   "text": "Exile target creature you control, then return it to the battlefield under its owner's control.",
+   "steps": [
+    {
+     "put": "me:Serra Angel",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "cast": "me:Ephemerate",
+     "aim": "me:Serra Angel"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "battlefield"
+     }
+    },
+    {
+     "fresh": {
+      "me:Serra Angel": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cloudshift",
+   "variation": "blink: a new object (400.7)",
+   "text": "Exile target creature you control, then return that card to the battlefield under your control.",
+   "steps": [
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "cast": "me:Cloudshift",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "fresh": {
+      "me:Hill Giant": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ghostly Flicker",
+   "variation": "blink two: new objects",
+   "text": "Exile two target artifacts, creatures, and/or lands you control, then return those cards to the battlefield under your control.",
+   "steps": [
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "cast": "me:Ghostly Flicker",
+     "aims": [
+      "me:Hill Giant",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Sol Ring": "battlefield"
+     }
+    },
+    {
+     "fresh": {
+      "me:Hill Giant": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Conjurer's Closet",
+   "variation": "blink; optional (\"you may\")",
+   "text": "At the beginning of your end step, you may exile target creature you control, then return that card.",
+   "steps": [
+    {
+     "put": "me:Conjurer's Closet"
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "fire": "me:Conjurer's Closet",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "fresh": {
+      "me:Hill Giant": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Restoration Angel",
+   "variation": "blink; optional (\"you may\"), a non-Angel of your own",
+   "text": "When this creature enters, you may exile target non-Angel creature you control, then return that card to the battlefield under your control.",
+   "steps": [
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "me:Restoration Angel"
+    },
+    {
+     "fire": "me:Restoration Angel",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "fresh": {
+      "me:Hill Giant": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ephemerate",
+   "variation": "blink a token: it ceases to exist (704.5d, 111.7)",
+   "text": "Exile target creature you control, then return it.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves",
+     "token": true
+    },
+    {
+     "cast": "me:Ephemerate",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "sba": true
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "gone"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Flickerwisp",
+   "variation": "returned at the next end step (a new object)",
+   "text": "Exile another target permanent. Return that card at the beginning of the next end step.",
+   "steps": [
+    {
+     "put": "op:Serra Angel",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "me:Flickerwisp"
+    },
+    {
+     "fire": "me:Flickerwisp",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "exile"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "battlefield"
+     }
+    },
+    {
+     "fresh": {
+      "op:Serra Angel": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ghostway",
+   "variation": "returned at the next end step (each creature you control)",
+   "text": "Exile each creature you control. Return those cards at the beginning of the next end step.",
+   "steps": [
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Ghostway"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile",
+      "op:Serra Angel": "battlefield"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "fresh": {
+      "me:Hill Giant": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Eerie Interlude",
+   "variation": "returned at the next end step (\"any number of target creatures you control\")",
+   "text": "Exile any number of target creatures you control. Return those cards at the beginning of the next end step.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "cast": "me:Eerie Interlude",
+     "aims": [
+      "me:Hill Giant",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile",
+      "me:Serra Angel": "exile"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Necropotence",
+   "variation": "face down from the top of the library",
+   "text": "Pay 1 life: Exile the top card of your library face down. Put that card into your hand at the beginning of your next end step.",
+   "steps": [
+    {
+     "put": "me:Necropotence"
+    },
+    {
+     "top": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Necropotence",
+     "k": 0
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    },
+    {
+     "faceDown": {
+      "me:Hill Giant": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gonti, Lord of Luxury",
+   "variation": "face down from an opponent's library; you may cast it",
+   "text": "Look at the top four cards of target opponent's library, exile one of them face down. You may cast that card for as long as it remains exiled.",
+   "steps": [
+    {
+     "top": [
+      "op:Serra Angel",
+      "op:Forest",
+      "op:Forest",
+      "op:Forest"
+     ]
+    },
+    {
+     "put": "me:Gonti, Lord of Luxury"
+    },
+    {
+     "fire": "me:Gonti, Lord of Luxury",
+     "aim": "player:op",
+     "pickCard": "Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "exile"
+     }
+    },
+    {
+     "faceDown": {
+      "op:Serra Angel": true
+     }
+    },
+    {
+     "playable": {
+      "op:Serra Angel": "me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bane Alley Broker",
+   "variation": "face down from your hand; exiled with; returned by the other ability",
+   "text": "Draw a card, then exile a card from your hand face down. Return a card exiled with this creature to its owner's hand.",
+   "steps": [
+    {
+     "library": {
+      "me": 20
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "put": "me:Bane Alley Broker"
+    },
+    {
+     "activate": "me:Bane Alley Broker",
+     "k": 0,
+     "pickCard": "Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "exile"
+     }
+    },
+    {
+     "faceDown": {
+      "me:Hill Giant": true
+     }
+    },
+    {
+     "exiledWith": {
+      "me:Hill Giant": "me:Bane Alley Broker"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Serpent's Soul-Jar",
+   "variation": "exiled with: read by its other ability",
+   "text": "Whenever an Elf you control dies, exile it. {T}, Pay 2 life: Until end of turn, you may cast a creature spell from among cards exiled with this artifact.",
+   "steps": [
+    {
+     "put": "me:Serpent's Soul-Jar"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "leave": "me:Llanowar Elves"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "exile"
+     }
+    },
+    {
+     "exiledWith": {
+      "me:Llanowar Elves": "me:Serpent's Soul-Jar"
+     }
+    },
+    {
+     "activate": "me:Serpent's Soul-Jar"
+    },
+    {
+     "playable": {
+      "me:Llanowar Elves": "me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Swords to Plowshares",
+   "variation": "a commander: its owner may put it into the command zone (903.9a)",
+   "text": "Exile target creature.",
+   "steps": [
+    {
+     "commander": "op"
+    },
+    {
+     "cast": "me:Swords to Plowshares",
+     "aim": "op:Grizzly Bears"
+    },
+    {
+     "where": {
+      "op:Grizzly Bears": "command"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Path to Exile",
+   "variation": "a commander: its owner may leave it in exile",
+   "text": "Exile target creature.",
+   "steps": [
+    {
+     "commander": "op"
+    },
+    {
+     "pilot": {
+      "op": {
+       "keepCommander": true
+      }
+     }
+    },
+    {
+     "cast": "me:Path to Exile",
+     "aim": "op:Grizzly Bears"
+    },
+    {
+     "where": {
+      "op:Grizzly Bears": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ephemerate",
+   "variation": "a commander blinked comes straight back",
+   "text": "Exile target creature you control, then return it.",
+   "steps": [
+    {
+     "commander": "me"
+    },
+    {
+     "cast": "me:Ephemerate",
+     "aim": "me:Grizzly Bears"
+    },
+    {
+     "where": {
+      "me:Grizzly Bears": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Swords to Plowshares",
+   "variation": "a token exiled ceases to exist (111.7)",
+   "text": "Exile target creature.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "token": true
+    },
+    {
+     "cast": "me:Swords to Plowshares",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "sba": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "gone"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Banishing Light",
+   "variation": "a token exiled until this leaves never comes back",
+   "text": "Exile target nonland permanent an opponent controls until this leaves.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "token": true
+    },
+    {
+     "put": "me:Banishing Light"
+    },
+    {
+     "fire": "me:Banishing Light",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "sba": true
+    },
+    {
+     "leave": "me:Banishing Light"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "gone"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Skyclave Apparition",
+   "variation": "\"up to one\": the person may choose none",
+   "text": "Exile up to one target nonland, nontoken permanent you don't control with mana value 4 or less.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Skyclave Apparition"
+    },
+    {
+     "fire": "me:Skyclave Apparition"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": []
+   }
+  },
+  {
+   "card": "Skyclave Apparition",
+   "variation": "\"up to one\": the person chooses one",
+   "text": "Exile up to one target nonland, nontoken permanent you don't control with mana value 4 or less.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Skyclave Apparition"
+    },
+    {
+     "fire": "me:Skyclave Apparition"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Angel of the Ruins",
+   "variation": "\"up to two\": the person chooses two",
+   "text": "Exile up to two target artifacts and/or enchantments.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "op:Banishing Light"
+    },
+    {
+     "put": "me:Angel of the Ruins"
+    },
+    {
+     "fire": "me:Angel of the Ruins"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "exile",
+      "op:Banishing Light": "exile"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Sol Ring",
+     "Banishing Light"
+    ]
+   }
+  },
+  {
+   "card": "Displacer Kitten",
+   "variation": "\"up to one\" of your own: the person may choose none",
+   "text": "Exile up to one target nonland permanent you control, then return that card.",
+   "steps": [
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Displacer Kitten"
+    },
+    {
+     "fire": "me:Displacer Kitten"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "battlefield"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": []
+   }
+  },
+  {
+   "card": "Conjurer's Closet",
+   "variation": "\"you may\": the person declines",
+   "text": "You may exile target creature you control, then return that card.",
+   "steps": [
+    {
+     "put": "me:Conjurer's Closet"
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "fire": "me:Conjurer's Closet"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": [],
+    "may": false
+   }
+  },
+  {
+   "card": "Fiend Hunter",
+   "variation": "\"you may\": the AI declines",
+   "text": "You may exile another target creature.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Fiend Hunter"
+    },
+    {
+     "fire": "me:Fiend Hunter",
+     "k": 0,
+     "decline": true
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kozilek's Command",
+   "variation": "\"up to X target cards from graveyards\"",
+   "text": "Exile up to X target cards from graveyards. (mode)",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Hill Giant",
+      "op:Serra Angel",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "cast": "me:Kozilek's Command",
+     "x": 2,
+     "modes": [
+      3,
+      1
+     ],
+     "aims": [
+      "op:Hill Giant",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op:Serra Angel": "exile",
+      "me:Llanowar Elves": "graveyard"
+     }
+    }
+   ]
+  }
+ ]
+}

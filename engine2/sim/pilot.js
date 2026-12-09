@@ -1684,6 +1684,10 @@ function makePilot(options) {
       const mine = o => g.you.graveyard.includes(o);
       return cands.slice().sort((a, b) => (mine(a) ? 1 : 0) - (mine(b) ? 1 : 0) || (mine(a) ? worth(a) - worth(b) : worth(b) - worth(a))).slice(0, n);
     },
+    /** Exile N cards from this player's own hand because an effect makes them: the ones it values least. */
+    chooseExileFromHand(g, cands, n) {
+      return cands.slice().sort((a, b) => keepValue(g, a) - keepValue(g, b)).slice(0, n);
+    },
     chooseExileFromGraveyard(g, cands, n) {
       const worth = o => (o.def.alternative.some(a => a.name === 'flashback') ? 50 : 0) + (o.def.gyAbilities.length ? 50 : 0) + (o.def.alternative.length || o.def.castSelfFrom || (comboPlan(g) && comboWanted(g, o.def)) ? 100 : 0) + (o.def.isCreature ? 5 : 0) + o.def.mv;
       return cands.slice().sort((a, b) => worth(a) - worth(b)).slice(0, n);
