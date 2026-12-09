@@ -3412,6 +3412,39 @@ for (const c of require('./fixtures/playtest-cards-mr.json').cards) if (!ALL.has
   check('…Hill Giant (mana value 4, no experience counters) goes to their hand; Llanowar Elves stays in the graveyard', at(T, 0, 'Hill Giant') === 'hand' && at(T, 0, 'Llanowar Elves') === 'graveyard', { giant: at(T, 0, 'Hill Giant'), elf: at(T, 0, 'Llanowar Elves') });
 }
 
+{
+  // Scry: Preordain cast by the person (scry 2). Top of library: Hill Giant, Sol Ring, Ornithopter. They keep both and
+  // put Sol Ring on top of Hill Giant, so Preordain then draws Sol Ring and Hill Giant is the next card.
+  let qa = null, qo = null, TT = null;
+  const { T, A } = scenario(deckOf(['Preordain', 'Hill Giant', 'Sol Ring', 'Ornithopter'], 'Island'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Island'], hand: ['Preordain'] }, 1: {}, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.c) return null; A.c = 1;
+        const lib = TT.games[0].you.library; for (const n of ['Ornithopter', 'Sol Ring', 'Hill Giant']) { const i = lib.findIndex(o => o.def.name === n); lib.unshift(lib.splice(i, 1)[0]); }
+        return { type: 'cast', card: { name: 'Preordain' } }; },
+      ask(p) {
+        if (p.kind === 'choose' && p.what === 'scry' && !qa) { qa = p; return { choose: [] }; }
+        if (p.kind === 'choose' && p.what === 'order' && p.purpose === 'scry_top' && !qo) { qo = p; return { choose: ['Sol Ring', 'Hill Giant'].map(n => p.options.find(o => o.name === n).key) }; }
+        return null; } }, { maxTurns: 1 });
+  check('Scry (Preordain, the person\'s): asked which of the top two go to the bottom (none allowed), then the order of the two kept on top', !!qa && qa.min === 0 && qa.options.length === 2 && !!qo && qo.min === 2 && qo.max === 2, { qa: qa && qa.options.map(o => o.name), qo: qo && qo.options.map(o => o.name), refused: refusals(A) });
+  check('…Sol Ring was put on top, so Preordain drew it; Hill Giant is now the top card', at(T, 0, 'Sol Ring') !== 'library' && T.games[0].you.library[0].def.name === 'Hill Giant', { ring: at(T, 0, 'Sol Ring'), top: T.games[0].you.library[0].def.name });
+}
+{
+  // Scry 2 with both to the bottom: the person orders the bottom too
+  let qb = null, TT = null;
+  const { T, A } = scenario(deckOf(['Preordain', 'Hill Giant', 'Sol Ring', 'Ornithopter'], 'Island'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Island'], hand: ['Preordain'] }, 1: {}, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.c) return null; A.c = 1;
+        const lib = TT.games[0].you.library; for (const n of ['Ornithopter', 'Sol Ring', 'Hill Giant']) { const i = lib.findIndex(o => o.def.name === n); lib.unshift(lib.splice(i, 1)[0]); }
+        return { type: 'cast', card: { name: 'Preordain' } }; },
+      ask(p) {
+        if (p.kind === 'choose' && p.what === 'scry') return { choose: p.options.map(o => o.key) };
+        if (p.kind === 'choose' && p.what === 'order' && p.purpose === 'scry_bottom' && !qb) { qb = p; return { choose: ['Hill Giant', 'Sol Ring'].map(n => p.options.find(o => o.name === n).key) }; }
+        return null; } }, { maxTurns: 1 });
+  const lib = T.games[0].you.library;
+  check('Scry, both to the bottom: asked their order; the last picked (Sol Ring) is the bottom card, Hill Giant just above it; Preordain drew Ornithopter', !!qb && lib[lib.length - 1].def.name === 'Sol Ring' && lib[lib.length - 2].def.name === 'Hill Giant' && at(T, 0, 'Ornithopter') !== 'library',
+    { qb: qb && qb.options.map(o => o.name), bottom: lib.slice(-2).map(o => o.def.name), orn: at(T, 0, 'Ornithopter'), refused: refusals(A) });
+}
+
 // (VN cards, the owner's Vren deck: where the person chooses or pays — which opponent gets Akroan Horse, Curse of the
 // Swine's X and its targets (their own creature and a token too), Flare of Malice's "sacrifice a nontoken black creature"
 // instead of its mana cost, Kaya's Ghostform's host (a planeswalker of theirs; never an opponent's creature), Myrkul's
@@ -3620,6 +3653,39 @@ for (const c of require('./fixtures/playtest-cards-ko.json').cards) if (!ALL.has
   check('Boseiju, Who Endures (the person\'s): channel offered from the hand; asked for the target (the AI\'s Sol Ring offered, not its basic Swamp)', !!A.a && !!tq && tq.options.some(x => x.name === 'Sol Ring') && tq.options.some(x => x.name === 'Arcane Signet') && !tq.options.some(x => x.name === 'Swamp'), { a: !!A.a, opts: tq && tq.options.map(o => o.name), refused: refusals(A) });
   check('…Sol Ring destroyed, Boseiju discarded; the AI ("that player") searched out a land with a basic land type', at(T, 1, 'Sol Ring') === 'graveyard' && at(T, 0, 'Boseiju, Who Endures') === 'graveyard' && at(T, 1, 'Arcane Signet') === 'battlefield' && searched, { ring: at(T, 1, 'Sol Ring'), b: at(T, 0, 'Boseiju, Who Endures'), searched });
 }
+  // (OM cards, the house Omnath deck: where the person chooses — Risen Reef's "you may put it onto the battlefield", Conduit of
+  // Worlds' target card and whether to cast it, Wrenn and Seven's "any number of land cards"; AI side and every sentence in
+  // scripts/sim-playtest-om-test.js)
+  for (const c of require('./fixtures/playtest-cards-om.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+  {
+    let q = null;
+    const { T, A } = scenario(deckOf(['Risen Reef', 'Island', 'Plains'], 'Forest'), [deckOf([], 'Island')],
+      { 0: { battlefield: ['Forest', 'Island', 'Forest'], hand: ['Risen Reef'] }, 1: {},
+        after(T) { const g = T.games[0], L = g.you.library, i = L.findIndex(o => o.def.name === 'Plains'); if (i >= 0) { const [o] = L.splice(i, 1); L.unshift(o); } } },
+      { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Risen Reef' } }; },
+        ask(p) { if (p.kind === 'yesno' && p.what === 'may' && /battlefield/i.test(p.text || '')) { q = p; return { yes: false }; } return null; } }, { maxTurns: 1 });
+    check('Risen Reef (the person\'s): Plains on top; asked whether to put it onto the battlefield; no: it goes to their hand', !!q && at(T, 0, 'Plains') === 'hand', { q: q && q.text, plains: at(T, 0, 'Plains'), refused: refusals(A) });
+  }
+  {
+    let tq = null, cq = null;
+    const { T, A } = scenario(deckOf(['Conduit of Worlds', 'Hill Giant', 'Llanowar Elves'], 'Forest'), [deckOf([], 'Island')],
+      { 0: { battlefield: ['Forest', 'Forest', 'Forest', 'Forest', 'Conduit of Worlds'], graveyard: ['Hill Giant', 'Llanowar Elves'] }, 1: {} },
+      { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; const l = ctx.legal.find(x => x.type === 'activate' && /Conduit of Worlds/.test(x.label || '')); A.c = 1; return l ? { type: 'activate', id: l.id } : null; },
+        ask(p) { if (p.kind === 'choose' && p.what === 'cards' && !tq) { tq = p; const o = p.options.find(x => x.name === 'Llanowar Elves'); return o ? { choose: [o.key] } : null; }
+          if (p.kind === 'yesno' && p.what === 'may' && /Llanowar Elves/.test(p.text || '')) { cq = p; return { yes: true }; } return null; } }, { maxTurns: 1 });
+    check('Conduit of Worlds (the person\'s): asked which card in their graveyard (Hill Giant or Llanowar Elves) as it is activated, then whether to cast it; yes: the Elves are cast and resolve', !!tq && tq.options.length === 2 && !!cq && at(T, 0, 'Llanowar Elves') === 'battlefield' && at(T, 0, 'Hill Giant') === 'graveyard',
+      { t: tq && tq.options.map(x => x.name), c: !!cq, el: at(T, 0, 'Llanowar Elves'), refused: refusals(A) });
+  }
+  {
+    let q = null;
+    const { T, A } = scenario(deckOf(['Wrenn and Seven', 'Island', 'Swamp'], 'Forest'), [deckOf([], 'Island')],
+      { 0: { battlefield: ['Forest', 'Wrenn and Seven'], hand: ['Island', 'Swamp'] }, 1: {} },
+      { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; const l = ctx.legal.find(x => x.type === 'activate' && /Wrenn and Seven/.test(x.label || '') && /\bPut any number of land/.test(x.label || '')); A.labels = ctx.legal.map(x => x.label); A.c = 1; return l ? { type: 'activate', id: l.id } : null; },
+        ask(p) { if (p.kind === 'choose' && p.what === 'cards') { q = p; const o = p.options.find(x => x.name === 'Island'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+    const g = T.games[0], isl = g.bf.find(o => o.def.name === 'Island');
+    check('Wrenn and Seven 0 (the person\'s): asked which land cards (any number, none allowed); they pick the Island: it enters tapped, the Swamp stays in hand', !!q && q.min === 0 && !!isl && isl.tapped && at(T, 0, 'Swamp') === 'hand',
+      { q: q && { min: q.min, max: q.max, opts: q.options.map(x => x.name) }, isl: !!isl && isl.tapped, sw: at(T, 0, 'Swamp'), refused: refusals(A), labels: A.labels });
+  }
   const after = [1, 2].map(seed => sim.tracePod(batchPod, { seed }).lines.join('\n'));
   check('batch traces identical before and after loading and running the live driver', after.every((t, k) => t === batchBefore[k]));
   console.log(`\n${passed} passed, ${failed} failed`);

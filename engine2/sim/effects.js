@@ -103,6 +103,7 @@ function isPhantom(e) {
 // picked on the spot.
 // The ops whose targets are chosen as the spell or ability goes on the stack (announce): each returns before doing anything
 // when ctx.announcing, having put its picks in ctx.picked (chosen()).
+const CHOOSE_GY_CAST = /(?:^|:\s*)choose target [a-z ]*card in your graveyard\.\s*(?:if [^.]*,\s*)?you may cast that card\b(?![^.]*without paying)/i;
 const ANNOUNCE_OPS = new Set(['backup', 'create_token', 'awaken', 'destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell',
   'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor']);
 // …and the ops announced only when the effect names a target of its own (isTargeted): their other forms act on resolution.
@@ -324,7 +325,7 @@ function announce(g, list, ctx) {
           if (vm && !ctx.announced.has(e.n)) { const js = g.bf.filter(o => String(o.def.name).toLowerCase() === vm[1].toLowerCase()).sort((a, b) => (b.noted || []).length - (a.noted || []).length).slice(0, 1); if (js.length) pin(g, ctx, e.n, js); } }
         const fbGrant = e.op === 'grant_ability' && /^flashback$/i.test(String(e.keyword || '')) && isTargeted(e) || isDrawWatch(e);     // Snapcaster Mage   // Tamiyo's +1
         // "That creature gains haste" after a clause that returned it (Goryo's Vengeance): no target of its own (it reads ctx.last / ctx.aimed on resolution)
-        if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || fbGrant) && !isThose(e) && !isBolster(e) && !(isAnaphor(e) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {
+        if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || fbGrant || (e.op === 'play_from_zone' && e.zone_from === 'graveyard' && CHOOSE_GY_CAST.test(ctx.abilityText || ''))) && !isThose(e) && !isBolster(e) && !(isAnaphor(e) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {
           ctx.announced.add(e);
           // A clause with no target of its own is only looked at here; what it can't read is recorded when it resolves.
           const quiet = !isTargeted(e) && !playerTargeted(e, ctx), was = g.quietSkips;
@@ -2673,6 +2674,24 @@ const OPS = {
       return !!(!ctx.announcing && h && !h.eliminated && h.manifest(null, false));
     }
     if (side(e, ctx, 'you') !== 'you') return false;
+    // "Choose target nonland permanent card in your graveyard. If you haven't cast a spell this turn, you may cast that card."
+    // (Conduit of Worlds): the card is targeted as the ability goes on the stack (announce: CHOOSE_GY_CAST); on resolution
+    // the condition is the effect's own, and the card is cast then (608.2g), for its mana cost, from the graveyard.
+    if (from === 'graveyard' && CHOOSE_GY_CAST.test(ctx.abilityText || '')) {
+      const ff = Object.assign({}, f, { types: null, text: null });
+      const permOnly = /\bnonland permanent card\b/i.test(ctx.abilityText || '');
+      const cands = () => g.you.graveyard.filter(o => o !== ctx.src && (!permOnly || (o.def.isPermanent && !o.def.isLand)) && F.matches(g, ff, o, ctx.src));
+      const pick = chosen(g, e, ctx, () => (g.pilot.chooseCards(g, cands(), 1, 'stack', `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose target card in your graveyard`) || []).slice(0, 1));
+      if (ctx.announcing) return false;
+      const o = (pick || []).find(x => x && x.zone === 'graveyard' && g.you.graveyard.includes(x));
+      if (!o) return false;
+      if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'You may cast ' + o.def.name + ' from your graveyard')) return false;
+      const info = g.castable(o, 'hand');
+      if (!info) { g.note(`    can't cast ${o.def.name} now`); return false; }
+      g.note(`    cast ${o.def.name} from the graveyard`);
+      g.cast(o, info);
+      return true;
+    }
     // "You may play an additional land this turn" filed as a play from hand (Enter the Unknown).
     if (/^you may play (?:an?|one|two|three|\d+) additional lands? this turn\.?$/i.test(String(e.text || '').trim())) return extraLandThisTurn(g, e, ctx);
     // Manifest / cloak / manifest dread: the top card (or a card from hand) onto the battlefield face down as a 2/2.
@@ -2718,10 +2737,11 @@ const OPS = {
     if (from === 'library' && to === 'battlefield' && !ctx.revealed && ctx.last && ctx.last.length && ctx.last.every(o => o.zone === 'library')) ctx.revealed = ctx.last;
     const cands = g.you.hand.filter(o => o.def.isPermanent && F.matches(g, f, o, ctx.src) && !(o.def.isLegendary && g.bf.some(b => b.def.name === o.def.name)));
       // "Put up to two creature cards from your hand onto the battlefield" (Tooth and Nail): that many, at once.
-      const upTo = /\bup to (two|three|four|five|\d+)\b/i.exec(e.text || '');
-      const k = upTo ? ({ two: 2, three: 3, four: 4, five: 5 }[upTo[1].toLowerCase()] || +upTo[1]) : 1;
+      // "Put any number of land cards from your hand onto the battlefield tapped" (Wrenn and Seven's 0): every one, or fewer.
+      const upTo = /\bup to (two|three|four|five|\d+)\b/i.exec(e.text || ''), anyNum = /\bany number of\b/i.test(e.text || '');
+      const k = anyNum ? cands.length : upTo ? ({ two: 2, three: 3, four: 4, five: 5 }[upTo[1].toLowerCase()] || +upTo[1]) : 1;
       const picks = [];
-      for (const o of (g.pilot.chooseCards(g, cands, k, 'battlefield') || []).filter(o => cands.includes(o))) { if (picks.length >= k) break; if (o.def.isLegendary && picks.some(p => p.def.name === o.def.name)) continue; picks.push(o); }
+      for (const o of ((upTo || anyNum) && g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, k, 'battlefield') : g.pilot.chooseCards(g, cands, k, 'battlefield') || []).filter(o => cands.includes(o))) { if (picks.length >= k) break; if (o.def.isLegendary && picks.some(p => p.def.name === o.def.name)) continue; picks.push(o); }
       if (!picks.length) return false;
       for (const pick of picks) {
         g.note(`    put ${pick.def.name} onto the battlefield`);
@@ -2821,7 +2841,7 @@ const OPS = {
         if (one) { one.playableUntil = g.turnSeq; one.anyMana = anyMana; return true; }
         return false;
       }
-      const forever = !e.duration && /for as long as (it|they) remains? exiled/i.test(at);
+      const forever = (!e.duration || e.duration === 'while_condition' || e.duration === 'permanent') && /for as long as (it|they) remains? exiled/i.test(at);   // (Valakut Exploration's data says while_condition)
       const until = forever ? Infinity : e.duration === 'until_your_next_turn' ? g.turnSeq + 1 : g.turnSeq;
       for (const o of pool) { o.playableUntil = until; if (anyMana) o.anyMana = true; }
       return pool.length > 0;
@@ -2888,6 +2908,9 @@ const OPS = {
       if (free) { const info = g.castable(c, 'free'); if (info) { g.cast(c, info); return true; } }
       return false;
     }
+    // "Exile the top card of your library. You may play that card …" when the exile before it found nothing (an empty
+    // library): nothing to play.
+    if (from === 'exile' && !ctx.announcing && ctx.prevDid === false && !(ctx.last || []).length && /\b(?:that card|those cards|them|it)\b/i.test(e.text || '')) return false;
     return skip(g, ctx, 'play/cast permission: ' + (e.text || `${from || '?'} → ${to || '?'}`).slice(0, 80));
   },
   extra_turn(g, e, ctx) {
@@ -3097,6 +3120,13 @@ const OPS = {
 
   // Resolving these changes nothing a goldfish can observe.
   restriction(g, e, ctx) {
+    // "You get an emblem with "You have no maximum hand size."" (Wrenn and Seven): an emblem Game#noMaxHand reads.
+    if (/\byou get an emblem with "you have no maximum hand size\.?"/i.test(e.text || '') && e.target && e.target.who === 'you') {
+      if (ctx.announcing) return false;
+      (g.emblems = g.emblems || []).push({ text: 'You have no maximum hand size.', from: cardName(ctx), effects: [] }); g.dirty();
+      g.note('    you get an emblem: You have no maximum hand size.');
+      return true;
+    }
     // "Until your next turn, your life total can't change" (Teferi's Protection; Perch Protection's two restriction records):
     // Game#lifeFrozen through this player's turnSeq now.
     if (/\byour life total can'?t change\b/i.test(e.text || '') && e.target && e.target.who === 'you' && !e.target.object) {
@@ -3944,14 +3974,30 @@ function peek(g, e, ctx) {
   return true;
 }
 
+/**
+ * Scry N / surveil N (701.22, 701.25): look at the top N; any number go away (to the bottom in any order / into the graveyard),
+ * the rest back on top in any order. pilot.chooseScry(g, cards, away) → { top: [top first], away: [in the order they go] }.
+ */
+function scryCards(g, n, away) {
+  const cards = g.you.library.slice(0, n);
+  if (!cards.length) return;
+  const r = (g.pilot.chooseScry && g.pilot.chooseScry(g, cards, away)) || { top: cards.filter(o => g.pilot.keepOnTop(g, o)) };
+  const top = [...new Set((r.top || []).filter(o => cards.includes(o)))];
+  const gone = (r.away || []).filter(o => cards.includes(o) && !top.includes(o));
+  for (const o of cards) if (!top.includes(o) && !gone.includes(o)) gone.push(o);
+  // the kept ones, in the chosen order, on top
+  const lib = g.you.library;
+  for (const o of cards) lib.splice(lib.indexOf(o), 1);
+  lib.unshift(...top, ...gone);
+  for (const o of gone) { if (away === 'graveyard') g.move(o, 'graveyard'); else g.move(o, 'library', { bottom: true }); }
+  if (g.opts.trace) g.note(`    ${away === 'graveyard' ? 'surveil' : 'scry'} ${cards.length}: ${top.length} on top${gone.length ? ', ' + gone.length + (away === 'graveyard' ? ' into the graveyard' : ' on the bottom') : ''}`);
+  g.dirty();
+}
 function scryLike(g, e, ctx, away) {
   if (side(e, ctx, 'you') !== 'you') return false;
   const n = F.quantity(g, e.n, ctx, 1);
   if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'scry amount');
-  for (const o of g.you.library.slice(0, n)) {
-    if (g.pilot.keepOnTop(g, o)) continue;
-    if (away === 'graveyard') g.move(o, 'graveyard'); else { g.move(o, 'hand'); g.move(o, 'library', { bottom: true }); }
-  }
+  scryCards(g, n, away);
   g.emit('scry_or_surveil');
   return true;
 }
@@ -4057,6 +4103,17 @@ function fromGraveyard(g, e, ctx, to) {
       if (ctx.last.length) g.note(`    onto the battlefield under your control: ${ctx.last.map(o => o.def.name).join(', ')}`);
       return ctx.last.length > 0;
     } }
+  // "Put all land cards revealed this way into your hand" (Wrenn and Seven) filed as a return from the library: the cards
+  // just revealed that are still there, not the graveyard.
+  if (e.zone_from === 'library' && ctx.revealed && /\brevealed this way\b/i.test(e.text || '')) {
+    if (ctx.announcing) return false;
+    const rv = ctx.revealed.filter(o => o.zone === 'library' && F.matches(g, f, o, ctx.src));
+    const picks = (f.all || /^(?:put|return) (?:each|all)\b/i.test(String(e.text || '').trim())) ? rv : g.pilot.chooseCards(g, rv, Math.min(F.quantity(g, e.n, ctx, 1) || 1, rv.length), to);
+    for (const o of picks) g.move(o, to === 'battlefield' ? 'battlefield' : to === 'graveyard' ? 'graveyard' : 'hand', /\btapped\b/i.test(e.text || '') ? { tapped: true } : undefined);
+    ctx.last = picks;
+    if (picks.length) g.note(`    ${picks.map(o => o.def.name).join(', ')} → ${to}`);
+    return picks.length > 0;
+  }
   let cands = g.you.graveyard.filter(o => o !== ctx.src && (to !== 'battlefield' || o.def.isPermanent) && F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj));
   if (ctx.milled && FROM_REVEALED.test(e.text || '')) cands = cands.filter(o => ctx.milled.includes(o));   // "a card from among those cards"
   let n = (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
@@ -5245,7 +5302,23 @@ function graveyardReady(g, list, ctx, min) {
       if (rest.length) g.note(`    ${rest.length} other revealed card${rest.length === 1 ? '' : 's'} into the graveyard`);
       return rest.length > 0;
     }
+    // "…if there are cards exiled with this enchantment, put them into their owner's graveyard, then this enchantment deals
+    // that much damage to each opponent" (Valakut Exploration): the cards its own exile marked, wherever they are exiled;
+    // "that much" is how many went (ctx.amount).
+    if (e.zone_from === 'exile' && /^put (?:them|those cards) into their owners?'?s?'? graveyards?$/i.test(String(e.text || '').trim()) && /\bexiled with (?:this \w+|~)\b/i.test(String(ctx.abilityText || ''))) {
+      if (ctx.announcing) return false;
+      let n = 0;
+      for (const h of (g.table ? g.table.games : [g])) for (const o of h.you.exile.slice()) if (o.exiledWith && o.exiledWith === ctx.src) { h.move(o, 'graveyard'); n++; }
+      ctx.amount = n; if (n) g.note(`    ${n} card${n === 1 ? '' : 's'} from exile into the graveyard`);
+      return n > 0;
+    }
     return mill0.call(this, g, e, ctx);
+  }; }
+// "…deals that much damage" after a step that counted (ctx.amount): that number, not the data's own count.
+{ const damage0 = OPS.damage;
+  OPS.damage = function (g, e, ctx) {
+    if (!ctx.announcing && ctx.amount != null && /\bdeals? that much damage\b/i.test(String(e.text || '')) && e.n && e.n.kind === 'count') return damage0.call(this, g, Object.assign({}, e, { n: { kind: 'fixed', value: ctx.amount } }), ctx);
+    return damage0.call(this, g, e, ctx);
   }; }
 
 // "…cards exiled with this artifact" (Serpent's Soul-Jar): what an exile by such a source put there is marked as its.
