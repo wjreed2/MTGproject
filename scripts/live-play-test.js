@@ -3412,6 +3412,39 @@ for (const c of require('./fixtures/playtest-cards-mr.json').cards) if (!ALL.has
   check('…Hill Giant (mana value 4, no experience counters) goes to their hand; Llanowar Elves stays in the graveyard', at(T, 0, 'Hill Giant') === 'hand' && at(T, 0, 'Llanowar Elves') === 'graveyard', { giant: at(T, 0, 'Hill Giant'), elf: at(T, 0, 'Llanowar Elves') });
 }
 
+{
+  // Scry: Preordain cast by the person (scry 2). Top of library: Hill Giant, Sol Ring, Ornithopter. They keep both and
+  // put Sol Ring on top of Hill Giant, so Preordain then draws Sol Ring and Hill Giant is the next card.
+  let qa = null, qo = null, TT = null;
+  const { T, A } = scenario(deckOf(['Preordain', 'Hill Giant', 'Sol Ring', 'Ornithopter'], 'Island'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Island'], hand: ['Preordain'] }, 1: {}, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.c) return null; A.c = 1;
+        const lib = TT.games[0].you.library; for (const n of ['Ornithopter', 'Sol Ring', 'Hill Giant']) { const i = lib.findIndex(o => o.def.name === n); lib.unshift(lib.splice(i, 1)[0]); }
+        return { type: 'cast', card: { name: 'Preordain' } }; },
+      ask(p) {
+        if (p.kind === 'choose' && p.what === 'scry' && !qa) { qa = p; return { choose: [] }; }
+        if (p.kind === 'choose' && p.what === 'order' && p.purpose === 'scry_top' && !qo) { qo = p; return { choose: ['Sol Ring', 'Hill Giant'].map(n => p.options.find(o => o.name === n).key) }; }
+        return null; } }, { maxTurns: 1 });
+  check('Scry (Preordain, the person\'s): asked which of the top two go to the bottom (none allowed), then the order of the two kept on top', !!qa && qa.min === 0 && qa.options.length === 2 && !!qo && qo.min === 2 && qo.max === 2, { qa: qa && qa.options.map(o => o.name), qo: qo && qo.options.map(o => o.name), refused: refusals(A) });
+  check('…Sol Ring was put on top, so Preordain drew it; Hill Giant is now the top card', at(T, 0, 'Sol Ring') !== 'library' && T.games[0].you.library[0].def.name === 'Hill Giant', { ring: at(T, 0, 'Sol Ring'), top: T.games[0].you.library[0].def.name });
+}
+{
+  // Scry 2 with both to the bottom: the person orders the bottom too
+  let qb = null, TT = null;
+  const { T, A } = scenario(deckOf(['Preordain', 'Hill Giant', 'Sol Ring', 'Ornithopter'], 'Island'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Island'], hand: ['Preordain'] }, 1: {}, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.c) return null; A.c = 1;
+        const lib = TT.games[0].you.library; for (const n of ['Ornithopter', 'Sol Ring', 'Hill Giant']) { const i = lib.findIndex(o => o.def.name === n); lib.unshift(lib.splice(i, 1)[0]); }
+        return { type: 'cast', card: { name: 'Preordain' } }; },
+      ask(p) {
+        if (p.kind === 'choose' && p.what === 'scry') return { choose: p.options.map(o => o.key) };
+        if (p.kind === 'choose' && p.what === 'order' && p.purpose === 'scry_bottom' && !qb) { qb = p; return { choose: ['Hill Giant', 'Sol Ring'].map(n => p.options.find(o => o.name === n).key) }; }
+        return null; } }, { maxTurns: 1 });
+  const lib = T.games[0].you.library;
+  check('Scry, both to the bottom: asked their order; the last picked (Sol Ring) is the bottom card, Hill Giant just above it; Preordain drew Ornithopter', !!qb && lib[lib.length - 1].def.name === 'Sol Ring' && lib[lib.length - 2].def.name === 'Hill Giant' && at(T, 0, 'Ornithopter') !== 'library',
+    { qb: qb && qb.options.map(o => o.name), bottom: lib.slice(-2).map(o => o.def.name), orn: at(T, 0, 'Ornithopter'), refused: refusals(A) });
+}
+
 // (VN cards, the owner's Vren deck: where the person chooses or pays — which opponent gets Akroan Horse, Curse of the
 // Swine's X and its targets (their own creature and a token too), Flare of Malice's "sacrifice a nontoken black creature"
 // instead of its mana cost, Kaya's Ghostform's host (a planeswalker of theirs; never an opponent's creature), Myrkul's

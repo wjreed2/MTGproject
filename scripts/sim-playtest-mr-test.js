@@ -216,3 +216,23 @@ const merenEnd = (t, g, m) => { const rec = m.def.triggers.find(r => r.a.trigger
   t.run(); me.flush();
   check('the target left the graveyard and came back: neither half happens (not to hand, Llanowar Elves untouched)', giant.zone === 'graveyard' && elf.zone === 'graveyard', [giant.zone, elf.zone]);
 }
+
+console.log('Scry and surveil: the order of the cards (701.22a, 701.25a)');
+{
+  const E = require('../engine2/sim/effects');
+  const OPS = E.OPS || E;
+  const { t, g, put } = pod([['Hill Giant','Llanowar Elves','Ornithopter','Sol Ring','Elvish Mystic'],['Island']]); const [me] = g;
+  const lib = me.you.library; const names = ['Hill Giant','Llanowar Elves','Ornithopter','Sol Ring','Elvish Mystic'];
+  const want = names.map(n => lib.find(o => o.def.name === n)); for (const o of want) lib.splice(lib.indexOf(o), 1); lib.unshift(...want);
+  const [giant, elf, orn, ring] = want;
+  let seen = null;
+  me.pilot.chooseScry = (gg, cards, away) => { seen = cards.slice(); return { top: [ring, giant], away: [orn, elf] }; };
+  OPS.scry(me, { op: 'scry', n: { kind: 'fixed', value: 4 }, target: { who: 'you' } }, { src: null });
+  check('scry 4: the top four are looked at', seen && seen.length === 4 && seen.every(o => want.slice(0, 4).includes(o)));
+  check('the kept cards go back on top in the chosen order (Sol Ring, then Hill Giant), then the next card of the library', lib[0] === ring && lib[1] === giant && lib[2] === want[4], lib.slice(0, 3).map(o => o.def.name));
+  check('the others go to the bottom in the chosen order (Ornithopter first, so Llanowar Elves is the bottom card)', lib[lib.length - 1] === elf && lib[lib.length - 2] === orn, lib.slice(-2).map(o => o.def.name));
+  me.pilot.chooseScry = (gg, cards, away) => ({ top: [cards[1]], away: [cards[0]] });
+  const a = lib[0], b = lib[1];
+  OPS.surveil(me, { op: 'surveil', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }, { src: null });
+  check('surveil 2: one into the graveyard, the other back on top', a.zone === 'graveyard' && lib[0] === b, [a.zone, lib[0].def.name]);
+}

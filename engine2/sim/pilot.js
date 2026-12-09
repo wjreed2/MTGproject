@@ -2387,6 +2387,11 @@ function makePilot(options) {
     },
     /** Explore (701.44a): the revealed nonland card goes to the graveyard unless it is one worth drawing next (keepOnTop). */
     chooseExploreGraveyard(g, explorer, card) { return !this.keepOnTop(g, card); },
+    /** Scry / surveil: the cards worth drawing next stay on top (in their order), the rest go away. */
+    chooseScry(g, cards, away) {
+      const top = cards.filter(o => this.keepOnTop(g, o));
+      return { top, away: cards.filter(o => !top.includes(o)) };
+    },
     keepOnTop(g, obj) {
       if (obj.def.isLand) return landsInPlay(g) + g.you.hand.filter(o => o.def.isLand).length < 5;
       return priority(g, obj) > 0 && obj.def.mv <= landsInPlay(g) + 2;

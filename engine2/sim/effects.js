@@ -3976,14 +3976,30 @@ function peek(g, e, ctx) {
   return true;
 }
 
+/**
+ * Scry N / surveil N (701.22, 701.25): look at the top N; any number go away (to the bottom in any order / into the graveyard),
+ * the rest back on top in any order. pilot.chooseScry(g, cards, away) → { top: [top first], away: [in the order they go] }.
+ */
+function scryCards(g, n, away) {
+  const cards = g.you.library.slice(0, n);
+  if (!cards.length) return;
+  const r = (g.pilot.chooseScry && g.pilot.chooseScry(g, cards, away)) || { top: cards.filter(o => g.pilot.keepOnTop(g, o)) };
+  const top = [...new Set((r.top || []).filter(o => cards.includes(o)))];
+  const gone = (r.away || []).filter(o => cards.includes(o) && !top.includes(o));
+  for (const o of cards) if (!top.includes(o) && !gone.includes(o)) gone.push(o);
+  // the kept ones, in the chosen order, on top
+  const lib = g.you.library;
+  for (const o of cards) lib.splice(lib.indexOf(o), 1);
+  lib.unshift(...top, ...gone);
+  for (const o of gone) { if (away === 'graveyard') g.move(o, 'graveyard'); else g.move(o, 'library', { bottom: true }); }
+  if (g.opts.trace) g.note(`    ${away === 'graveyard' ? 'surveil' : 'scry'} ${cards.length}: ${top.length} on top${gone.length ? ', ' + gone.length + (away === 'graveyard' ? ' into the graveyard' : ' on the bottom') : ''}`);
+  g.dirty();
+}
 function scryLike(g, e, ctx, away) {
   if (side(e, ctx, 'you') !== 'you') return false;
   const n = F.quantity(g, e.n, ctx, 1);
   if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'scry amount');
-  for (const o of g.you.library.slice(0, n)) {
-    if (g.pilot.keepOnTop(g, o)) continue;
-    if (away === 'graveyard') g.move(o, 'graveyard'); else { g.move(o, 'hand'); g.move(o, 'library', { bottom: true }); }
-  }
+  scryCards(g, n, away);
   g.emit('scry_or_surveil');
   return true;
 }
