@@ -265,6 +265,10 @@ function makeHumanPilot(D) {
       if (!fromLibrary && forced(cands, n)) return cands.slice(0, n);
       return D.choose({ what: 'cards', text: ask || `Choose ${n === 1 ? 'a card' : 'up to ' + n + ' cards'}${to ? ' (to your ' + to + ')' : ''}`, cands, min: fromLibrary ? 0 : n, max: n, dflt: ai.chooseCards(g, cands, n, to), private: cands.some(o => o.zone === 'library' || o.zone === 'hand') });
     },
+    chooseUpTo(g, cands, n, to) {
+      if (n <= 0 || !cands.length) return [];
+      return D.choose({ what: 'cards', text: `Choose any number of cards, up to ${n}${to ? ' (to your ' + to + ')' : ''}`, cands, min: 0, max: n, dflt: ai.chooseUpTo(g, cands, n, to), private: cands.some(o => o.zone === 'library' || o.zone === 'hand') });
+    },
     chooseCreatures(g, cands, n, purpose, ctx) {
       if (n <= 0 || !cands.length) return [];
       const min = (purpose === 'copy' && !(ctx && ctx.copyTarget)) || purpose === 'draw_watch' ? 0 : Math.min(n, 1);     // Tamiyo's +1: "up to two" (none allowed)     // "you may have it enter as a copy": none is allowed; "a copy of target creature" is a target
@@ -473,6 +477,21 @@ function makeHumanPilot(D) {
       return D.yesno({ what: 'unless', card: w.src, text: `${w.src.def.name}: have it deal ${w.n} damage to you to stop its effect?`, dflt: false });
     },
     chooseExploreGraveyard(g, explorer, card) { return D.yesno({ what: 'explore', card, text: `${explorer.def.name} explores: ${card.def.name} was revealed. Put it into your graveyard? (no: it stays on top of your library)`, dflt: ai.chooseExploreGraveyard(g, explorer, card), yesWord: 'Graveyard', noWord: 'Keep on top' }); },
+    /**
+     * Scry N / surveil N: which go away (to the bottom / into the graveyard), then the order of those kept on top (and, for
+     * scry, of those put on the bottom) — ordered picks, as for the order of triggers.
+     */
+    chooseScry(g, cards, away) {
+      const ai0 = ai.chooseScry(g, cards, away), word = away === 'graveyard' ? 'surveil' : 'scry', n = cards.length;
+      const gone = D.choose({ what: 'scry', purpose: word, private: true, cands: cards, min: 0, max: n, dflt: ai0.away,
+        text: `${word === 'scry' ? 'Scry' : 'Surveil'} ${n}: choose the cards to put ${away === 'graveyard' ? 'into your graveyard' : 'on the bottom of your library'} (the rest go back on top)` }) || [];
+      let top = cards.filter(o => !gone.includes(o)), out = gone;
+      if (top.length > 1) top = D.choose({ what: 'order', purpose: word + '_top', private: true, cands: top, min: top.length, max: top.length, dflt: ai0.top.filter(o => top.includes(o)).concat(top.filter(o => !ai0.top.includes(o))),
+        text: 'Put them back on top of your library: pick them in order, the first you pick will be the top card' }) || top;
+      if (away !== 'graveyard' && gone.length > 1) out = D.choose({ what: 'order', purpose: 'scry_bottom', private: true, cands: gone, min: gone.length, max: gone.length, dflt: gone,
+        text: 'Put them on the bottom of your library: pick them in order, the last you pick will be the bottom card' }) || gone;
+      return { top, away: out };
+    },
     keepOnTop(g, obj) { return D.yesno({ what: 'scry', private: true, card: obj, text: `${obj.def.name} is on top of your library. Keep it there? (no: away)`, dflt: ai.keepOnTop(g, obj) }); },
     declineDraw(g, n) { return !D.yesno({ what: 'may_draw', text: `Draw ${n === 1 ? 'a card' : n + ' cards'}?`, dflt: !ai.declineDraw(g, n) }); },
     wantsDiscard(g, n) { return D.yesno({ what: 'may_discard', text: `Discard ${n === 1 ? 'a card' : n + ' cards'} (to get what follows)?`, dflt: ai.wantsDiscard(g, n) }); },
@@ -610,7 +629,18 @@ function makeHumanPilot(D) {
       const pick = D.chooseStack(list, null, `${src ? src.def.name + ': c' : 'C'}ounter which spell? (${items.map(it => it.label || it.obj.def.name).join(', ')})`);
       return (pick && pick.it) || dflt;
     },
+    /** "Copy target … spell you control" (Double Major, Twinning Staff): which spell on the stack is copied. */
+    chooseCopySpell(g, items, src) {
+      const dflt = ai.chooseCopySpell(g, items), list = items.map(it => ({ obj: it.obj, g: it.g, it }));
+      const pick = D.chooseStack(list, null, `${src ? src.def.name + ': c' : 'C'}opy which spell? (${items.map(it => it.label || it.obj.def.name).join(', ')})`);
+      return (pick && pick.it) || dflt;
+    },
     /** Snapcaster Mage, Flashback: which instant or sorcery card in the graveyard gains flashback. */
+    /** "Exile target … card from a graveyard" (Deathrite Shaman): which card, in any graveyard. */
+    chooseGraveyardTargets(g, cands, n, src) {
+      const dflt = ai.chooseGraveyardTargets(g, cands, n, src);
+      return D.choose({ what: 'targets', purpose: 'exile', text: `${src ? src.def.name + ': w' : 'W'}hich card${n === 1 ? '' : 's'} in a graveyard to exile?`, cands, min: n, max: n, dflt, source: src });
+    },
     chooseFlashbackGrant(g, cands, src) {
       const dflt = ai.chooseFlashbackGrant(g, cands, src);
       return D.choose({ what: 'targets', purpose: 'flashback', text: `${src ? src.def.name + ': w' : 'W'}hich card in your graveyard gains flashback until end of turn?`, cands, min: 1, max: 1, dflt: [dflt], source: src })[0] || dflt;
@@ -674,6 +704,14 @@ function makeHumanPilot(D) {
       return D.askNumber({ what: 'sacrifice_x', card: src, text: `${src.def.name}: sacrifice how many ${ex.sacKind}s (X, 1 to ${ex.sacXMax})?`, min: 1, max: ex.sacXMax, dflt: ex.sacXDflt });
     },
     /** Exploit (702.110a): sacrifice one of these creatures, or none. */
+    chooseMaySacrifice(g, cands, src, info) {
+      const dflt = ai.chooseMaySacrifice(g, cands, src, info);
+      const text = info && info.why === 'braids_answer'
+        ? `${src ? src.def.name + ': y' : 'Y'}ou may sacrifice a permanent that shares a card type with ${info.shares ? info.shares.def.name : 'it'}. If you don't, you lose 2 life and that player draws a card (or choose none)`
+        : `${src ? src.def.name + ': y' : 'Y'}ou may sacrifice a permanent (or choose none)`;
+      const r = D.choose({ what: 'sacrifice', text, cands, min: 0, max: 1, dflt: [dflt].filter(Boolean), source: src, suggest: false });
+      return (r && r[0]) || null;
+    },
     chooseExploit(g, src, cands) {
       const r = D.choose({ what: 'exploit', text: `${src.def.name} (exploit): you may sacrifice a creature (or choose none)`, cands, min: 0, max: 1, dflt: [ai.chooseExploit(g, src, cands)].filter(Boolean), source: src, suggest: false });
       return (r && r[0]) || null;

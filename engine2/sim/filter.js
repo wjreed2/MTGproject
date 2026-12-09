@@ -825,7 +825,7 @@ function condition(g, cond, ctx) {
     { const nc = /^as long as (?:this creature|it) has ([a-z]+|\d+) or more counters on it$/.exec(t); if (nc && num(nc[1]) != null) { const o = (ctx && ctx.obj) || src; return !!o && Object.values(o.counters || {}).reduce((k, v) => k + (v > 0 ? v : 0), 0) >= num(nc[1]); } }   // Hero of Bretagard: counters of every kind   // effects restriction: Game#mayAttackAt   // effects gain_life: the players ctx.drewWho names
     if (/^if both targets are still legal as this ability resolves$/.test(t)) return true;
     if (/^if an? (creature|permanent|artifact|enchantment) is destroyed this way$/.test(t)) return !!(ctx && ctx.removed);
-    if (/^each player who can'?t$/.test(t)) return false;
+    if (/^each (?:player|opponent) who can'?t$/.test(t)) return !!(ctx && ctx.couldntWho && ctx.couldntWho.length);   // effects discard: the players ctx.couldntWho names
     if (/^if your life total is less than your starting life total$/.test(t)) return g.you.life < 40;
     if (/^whenever you (water|earth|fire|air)bend\b/.test(t)) return true;
     if (/^if you'?ve done all four this turn$/.test(t)) return g.bentAll();
@@ -1006,6 +1006,8 @@ function condition(g, cond, ctx) {
     if (/^from anywhere other than their hand$/.test(t)) return !!(eo && eo.castFrom && eo.castFrom !== 'hand');
   }
   if (/^(if|when) (you do|a player does|they do|that player does|an opponent does)\b/.test(t)) return !!(ctx && ctx.prevDid);
+  // "if there are cards exiled with this enchantment" (Valakut Exploration): cards its own exile marked, still in exile
+  if (/^if there are (?:one or more )?cards exiled with (?:this \w+|~)$/.test(t)) { const seats = g.table ? g.table.games : [g]; return seats.some(s => s.you.exile.some(o => o.exiledWith && o.exiledWith === src)); }
   if (/^if you can'?t\.?$/.test(t)) return !(ctx && ctx.prevDid);                 // "Sacrifice a creature. If you can't, sacrifice this artifact."
   if (/^if you don'?t\b/.test(t)) return !(ctx && ctx.prevDid);
   if (/postcombat main phase|(first|precombat) main phase|^whenever you proliferate$|^when you proliferate$|^whenever you attack\b/.test(t)) return true;   // timing, matched when the event fires

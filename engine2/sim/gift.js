@@ -66,7 +66,7 @@ function give(g, obj) {
 }
 
 // Cards a kernel scenario has played sentence by sentence (scripts/sim-playtest-h1-test.js).
-const VERIFIED = new Set(['Starfall Invocation', "Long River's Pull", "Bilbo's Gambit", 'Perch Protection', 'Wear Down']);   // (+ scripts/sim-playtest-bf-test.js)
+const VERIFIED = new Set(['Starfall Invocation', "Long River's Pull", "Bilbo's Gambit", 'Perch Protection', 'Wear Down', 'Octomancer']);   // (+ scripts/sim-playtest-bf-test.js, Octomancer: sim-playtest-vo-test.js)
 function audit(def) {
   if (!def.gift && !def.giftUnread) return [];
   const out = def.giftUnread ? [def.giftUnread] : [];
