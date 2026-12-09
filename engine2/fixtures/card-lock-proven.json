@@ -1,6 +1,8 @@
 {
   "about": "Cards whose \"the deck check never saw this work\" in the card lock is answered by a table test that plays the card by name (scripts/playtest-card-lock.js). An entry counts only while its test (and fixture, if named) is in the npm test chain.",
   "cards": {
+    "Restoration Angel": { "test": "scripts/sim-part-exile-test.js", "fixture": "scripts/fixtures/parts/exile.json", "why": "P10: played by name (blink of a non-Angel creature you control: back as a new object); the deck check's sparring games changed" },
+    "Cosmic Intervention": { "test": "scripts/sim-part-exile-test.js", "fixture": "scripts/fixtures/parts/exile.json", "why": "P10: played by name (a permanent you control put into a graveyard that turn is exiled instead and returns at the next end step as a new object; an opponent's is not caught); the card pass never makes one die after it resolves" },
     "Elenda, the Dusk Rose": { "test": "scripts/sim-part-restriction-test.js", "why": "check lands that name two land types now enter untapped as written, which changed edgar-vampires' sparring games; her dies trigger is played in the table test" },
     "Merry, Esquire of Rohan": { "test": "scripts/sim-part-add_mana-test.js", "why": "P9 changed how the Aragorn sparring games go (spend restrictions read); the table test equips Merry and checks first strike, and checks none unequipped" },
     "Eiganjo, Seat of the Empire": { "test": "scripts/sim-part-damage-test.js", "fixture": "scripts/fixtures/parts/damage.json", "why": "its channel ability (from the hand) is played in the damage table test, on an attacking creature" },

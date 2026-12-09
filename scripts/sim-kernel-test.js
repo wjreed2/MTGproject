@@ -2464,7 +2464,8 @@ console.log('night batch 1: coin flips, Krark, copies of copiers, Sisay, Jyoti, 
       { op: 'reanimate', zone_from: 'exile', zone_to: 'battlefield', target: { who: 'you', object: { zone: 'exile', text: 'that card' }, n_targets: 1 }, text: 'then return that card to the battlefield under its owner\'s control' }], { src: cmd });
     check('blinking your commander: back on the battlefield, not in the command zone', cmd.zone === 'battlefield');
     E.run(gk, [{ op: 'exile', target: { who: 'you', object: { controller: 'you', types: ['permanent'] }, n_targets: 1 }, zone_to: 'exile', text: 'exile target permanent you control' }], { src: cmd });
-    check('…a plain exile still sends it to the command zone', cmd.zone === 'command');
+    gk.sba();      // 903.9a: in exile until the state-based check, then its owner may put it into the command zone
+    check('…a plain exile: its owner then puts it to the command zone', cmd.zone === 'command');
   }
   // Mox Amber: mana only of colours among your legendary creatures and planeswalkers.
   {

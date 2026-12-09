@@ -1694,6 +1694,10 @@ function makePilot(options) {
       const mine = o => g.you.graveyard.includes(o);
       return cands.slice().sort((a, b) => (mine(a) ? 1 : 0) - (mine(b) ? 1 : 0) || (mine(a) ? worth(a) - worth(b) : worth(b) - worth(a))).slice(0, n);
     },
+    /** Exile N cards from this player's own hand because an effect makes them: the ones it values least. */
+    chooseExileFromHand(g, cands, n) {
+      return cands.slice().sort((a, b) => keepValue(g, a) - keepValue(g, b)).slice(0, n);
+    },
     chooseExileFromGraveyard(g, cands, n) {
       const worth = o => (o.def.alternative.some(a => a.name === 'flashback') ? 50 : 0) + (o.def.gyAbilities.length ? 50 : 0) + (o.def.alternative.length || o.def.castSelfFrom || (comboPlan(g) && comboWanted(g, o.def)) ? 100 : 0) + (o.def.isCreature ? 5 : 0) + o.def.mv;
       return cands.slice().sort((a, b) => worth(a) - worth(b)).slice(0, n);
@@ -1713,7 +1717,9 @@ function makePilot(options) {
         if (!picks.length && !info.optional) picks = cands.slice(0, 1);
       } else {
         const lands = landsInPlay(g);
-        const worth = o => (o.isToken ? -100 : etbValue(g, o) - (info.op === 'bounce' ? o.def.mv * 0.5 + (o.def.mv > lands ? 50 : 0) : 0) - (o === info.src ? 0.25 : 0));
+        // a blink also sets off your own "whenever a creature is exiled" (Soulherder's counter)
+        const fed = o => (info.op === 'exile' ? g.bf.reduce((n, s) => n + s.def.triggers.filter(r => r.a.trigger.event === 'exiled' && (!r.a.trigger.subject || F.matches(g, r.a.trigger.subject, o, s, o))).length, 0) : 0);
+        const worth = o => (o.isToken ? -100 : etbValue(g, o) + fed(o) - (info.op === 'bounce' ? o.def.mv * 0.5 + (o.def.mv > lands ? 50 : 0) : 0) - (o === info.src ? 0.25 : 0));
         const good = fresh.filter(o => worth(o) > 0).sort((a, b) => worth(b) - worth(a));
         picks = good.slice(0, max);
         if (!picks.length && !info.optional && cands.length) {
