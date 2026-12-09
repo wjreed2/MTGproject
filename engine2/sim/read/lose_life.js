@@ -1,0 +1,63 @@
+'use strict';
+// Reader for lose_life (P14; the fields are described at the top of read/gain_life.js). Life lost is not damage (120.3a,
+// 119.3): nothing prevents it, lifelink has no part in it. Paying life (119.4) is a loss too, but only with that much life.
+const G = require('./gain_life');
+const { lc, numOf } = G;
+
+function read(e, a, def, where) {
+  const at = (a && a.text) || '', f = lc(e.n && e.n.formula), w = G.clauseOf(e, at, /\b(?:loses?|pay|pays)\b[^.]*\blife\b|\blife totals? becomes?\b/);
+  const key = [e.text || '', f, e.target && e.target.who, at.length, where || ''].join('|');
+  if (e.rd && e.rd.key === key) return e.rd;
+  const rd = { key, dw: e.target ? e.target.who : undefined, form: 'lose', amount: null };
+  const all = w + ' ' + f;
+  let m;
+  if (where === 'replacement') {
+    if (/\bwould (?:gain|lose) life\b/.test(lc(at))) { const r = G.modOf(at); rd.form = 'replace'; if (r.unread) rd.unread = r.unread; else rd.mod = r.mod; return rd; }
+    // "As this enters, pay any amount of life" (Minion of the Wastes), "… you lose life equal to your life total" (Lich),
+    // "damage that would reduce your life total to less than 7 reduces it to 7 instead" (Elderscale Wurm): replacements of
+    // another part (614.12 entering, damage), not a life effect that runs on its own
+    rd.form = 'replace'; rd.unread = 'replacement: ' + lc(at).slice(0, 70); return rd;
+  }
+  if ((m = /\bexchange (your|target opponent's) life total with (?:this creature|~|[a-z ,'-]+?)'s (toughness|power)\b/.exec(all + ' ' + lc(at)))) { rd.form = 'exchange_stat'; rd.who = m[1] === 'your' ? 'you' : 'aim'; rd.stat = m[2]; return rd; }
+  // Psychic Transfer files the exchange twice (gain for one player, lose for the other): the gain_life half does it
+  if (/\bexchange (?:your )?life totals? with\b/.test(all)) { rd.form = 'part'; rd.of = 'exchange'; return rd; }
+  if (/\blife totals? becomes?\b/.test(all)) {
+    // Blessed Wind files "becomes 20" twice (gain and lose): the gain_life half does it
+    if (def && sibling(a, e, 'gain_life', x => /\blife totals? becomes?\b/.test(lc(x.text) + ' ' + lc(x.n && x.n.formula)))) { rd.form = 'part'; rd.of = 'set'; return rd; }
+    return G.setWords(e, rd, w, f);
+  }
+  // "pay any amount of life" (Necrodominance)
+  if (/^(?:you may )?(?:pay )?any amount of life$/.test(f) || /\bpay any amount of life\b/.test(w)) {
+    rd.form = 'any_amount'; rd.who = 'you';
+    if (!/^(?:you may )?pay any amount of life\b/.test(G.fullClause(at, w))) rd.unread = 'any amount paid by: ' + G.fullClause(at, w).slice(0, 50);
+    return rd;
+  }
+  // "you may pay 2 life" / "that player may pay 2 life. If they don't, …" (Umbilicus) / "pay 3 life"
+  const wf = G.fullClause(at, w);
+  if ((m = /^(?:(.+?) )?(may )?pays? (?:(\w+|x) life|life equal to)\b/.exec(wf)) && !/\bloses?\b/.test(wf.slice(0, m.index + m[0].length))) {
+    rd.form = 'pay'; rd.may = !!m[2];
+    if (/\bpays? (?:\w+|x) life or\b/.test(wf)) { rd.unread = 'pay life or: ' + wf.slice(0, 60); return rd; }
+    rd.who = m[1] ? G.subjectOf(m[1]) : 'you';
+    if (/^(?:any|each) player\b/.test(wf)) { rd.unread = 'any player may pay: ' + w.slice(0, 60); return rd; }
+    if (!rd.who) rd.who = G.dataWho(e);
+    if (!rd.who) { rd.unread = 'who pays: ' + w.slice(0, 60); return rd; }
+    if (/\bhalf (?:their|your) life\b/.test(wf)) { const p = G.partOfLife(wf, at); if (p && !p.unread) Object.assign(rd, p); else rd.unread = 'pay: ' + w.slice(0, 60); }
+    return rd;
+  }
+  G.common(e, w, rd, at);
+  if (rd.unread) return rd;
+  const p = G.partOfLife(f, at) || G.partOfLife(w, at); if (p) { if (p.unread) { rd.unread = p.unread; return rd; } Object.assign(rd, p); }
+  // "… loses 3 life unless they discard a card" (each player chooses: Game#oppDiscardsInstead)
+  if ((m = /\bunless (?:they|that player|he or she) [a-z ,]*?discards? (a|an|one|two|three|\d+) cards?\b/.exec(w))) rd.unlessDiscard = numOf(m[1]);
+  else if (/\bunless (?:they|that player|he or she|its controller|you) (?:sacrifices?|exiles?|returns?|puts?|reveals?|has|have)\b/.test(w)) rd.unread = 'unless: ' + w.slice(w.indexOf('unless'), w.indexOf('unless') + 60);
+  // "each opponent who doesn't loses 2 life", "the attacking player loses 1 life", "high bidder", "they each"
+  if (/\b(?:who (?:doesn't|didn't|does|did|discarded|has|hasn't|attacked)|the attacking player|high bidder|bid|they each|you each)\b/.test(w) && !rd.unread) {
+    // "each opponent with no cards in hand loses 10 life" is a condition the data holds (Tinybones): not these
+    rd.unread = 'which players: ' + w.slice(0, 60);
+  }
+  if (/\bat the beginning of (?:the|their|your|its controller's) next\b/.test(w) && !rd.unread) rd.unread = 'delayed loss: ' + w.slice(0, 60);
+  return rd;
+}
+function sibling(a, e, op, test) { for (const x of (a && a.effects) || []) if (x && x !== e && x.op === op && test(x)) return x; return null; }
+
+module.exports = { read, parse: def => G.parse(def) };

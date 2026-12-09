@@ -247,7 +247,10 @@ function onceOf(e, a, at, t) {
     case 'spend_only': return { form: 'spend_only' };
     case 'loses_abilities': { const m = LOSE_RE.exec(t.trim()); if (!m) return { form: 'lose_kw', unread: t }; return { form: 'lose_kw', loseKw: (m[1] + ' ' + (m[2] || '')).toLowerCase().match(new RegExp(LOSE_KW, 'g')) }; }
     // "Your opponents can't gain life this turn" (Roiling Vortex), "Target player can't gain life this turn"
-    case 'cant_gain_life': return /\bcan'?t gain life\b/i.test(t || at) && (!e.duration || e.duration === 'eot' || /this turn/i.test(t || at)) ? { form: 'life_ban' } : null;
+    case 'cant_gain_life': return (/\bcan'?t gain life\b/i.test(t || at) || (!(t || at).trim() && e.duration === 'eot')) && (!e.duration || e.duration === 'eot' || /this turn/i.test(t || at)) ? { form: 'life_ban' } : null;
+    // "You can't lose life this turn" (Courageous Resolve), "Players can't lose life this turn" (Everybody Lives!): Table lossBans
+    // with no words in hand (a spell's ability read without its text) the data's kind and duration say it
+    case 'cant_lose_life': return (/\bcan'?t lose life\b/i.test(t || at) || (!(t || at).trim() && e.duration === 'eot')) && (!e.duration || e.duration === 'eot' || /this turn/i.test(t || at)) ? { form: 'loss_ban' } : null;
     default: return null;
   }
 }
@@ -321,6 +324,7 @@ function readByPrinted(e, a, def) {
     if ((r.untapSelf || r.untapEnchanted || r.untapGlobal) && /untap/.test(t)) return true;
     if (r.vow && /can'?t attack you/.test(t)) return true;
     if (r.noMaxHand && /no maximum hand size/.test(t)) return true;
+    if (r.lifeFixed && /life total can'?t change/.test(t)) return true;
     if (r.byToughness && /combat damage equal to its toughness/.test(t)) return true;
     if (r.defAttack && /as though (they|it) didn'?t have defender/.test(t)) return true;
     if (r.sidar && /without flying or reach can'?t block/.test(t)) return true;
@@ -407,6 +411,8 @@ function printed(def) {
     untapEnchanted: /enchanted (?:creature|permanent|artifact|land) doesn'?t untap during its controller'?s untap step/i.test(text),
     vow: /enchanted creature [^.]*can'?t attack you\b/i.test(text),
     noMaxHand: /\byou have no maximum hand size\b/i.test(noQuotes),
+    // Platinum Emperion: "Your life total can't change." (Game#lifeFrozen, 119.7-119.8)
+    lifeFixed: !!def.isPermanent && /(?:^|\n|\. )your life total can'?t change\.?(?:\n|$| \()/i.test(staticLines(noQuotes)),
     byToughness: /(each creature you control|each creature) assigns combat damage equal to its toughness rather than its power/i.test(text),
     selfByToughness: /^this creature assigns combat damage equal to its toughness rather than its power/im.test(text),
     anyByToughness: /assigns combat damage equal to its toughness/i.test(text),

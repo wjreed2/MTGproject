@@ -1,0 +1,2117 @@
+{
+ "part": "life",
+ "rows": [
+  {
+   "card": "Lightning Helix",
+   "variation": "who: you",
+   "text": "Lightning Helix deals 3 damage to any target and you gain 3 life.",
+   "steps": [
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Lightning Helix",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:life": "+3",
+      "op:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stream of Life",
+   "variation": "who: target player (X)",
+   "text": "Target player gains X life.",
+   "steps": [
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Stream of Life",
+     "aim": "player:op",
+     "x": 4
+    },
+    {
+     "count": {
+      "me:life": "+0",
+      "op:life": "+4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sign in Blood",
+   "variation": "who: target player loses (not damage)",
+   "text": "Target player draws two cards and loses 2 life.",
+   "steps": [
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Sign in Blood",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Night's Whisper",
+   "variation": "who: you lose",
+   "text": "You draw two cards and lose 2 life.",
+   "steps": [
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Night's Whisper"
+    },
+    {
+     "count": {
+      "me:life": "-2",
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Phyrexian Arena",
+   "variation": "who: you lose (upkeep)",
+   "text": "At the beginning of your upkeep, you draw a card and you lose 1 life.",
+   "steps": [
+    {
+     "put": "me:Phyrexian Arena"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "fire": "me:Phyrexian Arena"
+    },
+    {
+     "count": {
+      "me:life": "-1",
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Marauding Blight-Priest",
+   "variation": "who: each opponent; once per gain event",
+   "text": "Whenever you gain life, each opponent loses 1 life.",
+   "steps": [
+    {
+     "put": "me:Marauding Blight-Priest"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Lightning Helix",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:life": "+3",
+      "op:life": "-4",
+      "op2:life": "-1"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Gray Merchant of Asphodel",
+   "variation": "drain: gain equal to life lost (each opponent)",
+   "text": "When this creature enters, each opponent loses X life, where X is your devotion to black. You gain life equal to the life lost this way. (Each {B} in the mana costs of permanents you control counts toward your devotion to black.)",
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "put": "me:Gray Merchant of Asphodel"
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "op2:life": "-2",
+      "me:life": "+4"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Exsanguinate",
+   "variation": "drain X: gain equal to life actually lost",
+   "text": "Each opponent loses X life. You gain life equal to the life lost this way.",
+   "steps": [
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "life": {
+      "op2": 0
+     }
+    },
+    {
+     "cast": "me:Exsanguinate",
+     "x": 3
+    },
+    {
+     "count": {
+      "op:life": "-3",
+      "me:life": "+3"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Kokusho, the Evening Star",
+   "variation": "drain: each opponent, gain life lost this way",
+   "text": "Flying\nWhen Kokusho dies, each opponent loses 5 life. You gain life equal to the life lost this way.",
+   "steps": [
+    {
+     "put": "me:Kokusho, the Evening Star"
+    },
+    {
+     "put": "op:Platinum Emperion"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "leave": "me:Kokusho, the Evening Star"
+    },
+    {
+     "count": {
+      "op:life": "+0",
+      "op2:life": "-5",
+      "me:life": "+5"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Crossway Troublemakers",
+   "variation": "may pay life: declined, nothing lost",
+   "text": "Attacking Vampires you control have deathtouch and lifelink. (Any amount of damage they deal to a creature is enough to destroy it. Damage dealt by those creatures also causes their controller to gain that much life.)\nWhenever a Vampire you control dies, you may pay 2 life. If you do, draw a card.",
+   "steps": [
+    {
+     "put": "me:Crossway Troublemakers"
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "leave": "me:Grizzly Bears"
+    },
+    {
+     "count": {
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rankle's Prank",
+   "variation": "who: each player",
+   "text": "Choose one or more —\n• Each player discards two cards.\n• Each player loses 4 life.\n• Each player sacrifices two creatures of their choice.",
+   "steps": [
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Rankle's Prank",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "count": {
+      "me:life": "-4",
+      "op:life": "-4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Smallpox",
+   "variation": "who: each player loses",
+   "text": "Each player loses 1 life, discards a card, sacrifices a creature of their choice, then sacrifices a land of their choice.",
+   "steps": [
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Smallpox"
+    },
+    {
+     "count": {
+      "me:life": "-1",
+      "op:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sulfuric Vortex",
+   "variation": "who: each player can't gain life",
+   "text": "At the beginning of each player's upkeep, this enchantment deals 2 damage to that player.\nIf a player would gain life, that player gains no life instead.",
+   "steps": [
+    {
+     "put": "me:Sulfuric Vortex"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Lightning Helix",
+     "aim": "player:op"
+    },
+    {
+     "cast": "op:Stream of Life",
+     "aim": "player:op",
+     "x": 2
+    },
+    {
+     "count": {
+      "me:life": "+0",
+      "op:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Swords to Plowshares",
+   "variation": "who: that permanent's controller, counted (power)",
+   "text": "Exile target creature. Its controller gains life equal to its power.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Swords to Plowshares",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "count": {
+      "op:life": "+4",
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nature's Claim",
+   "variation": "who: its controller",
+   "text": "Destroy target artifact or enchantment. Its controller gains 4 life.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Nature's Claim",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "count": {
+      "op:life": "+4",
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Condemn",
+   "variation": "who: its controller, toughness",
+   "text": "Put target attacking creature on the bottom of its owner's library. Its controller gains life equal to its toughness.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "attack": "op:Serra Angel"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Condemn",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "count": {
+      "op:life": "+4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Undermine",
+   "variation": "who: its controller loses",
+   "text": "Counter target spell. Its controller loses 3 life.",
+   "steps": [
+    {
+     "put": "op:Divination",
+     "hold": true,
+     "zone": "hand"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Undermine",
+     "counterOpp": "op:Divination"
+    },
+    {
+     "count": {
+      "op:life": "-3",
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Feed the Swarm",
+   "variation": "counted: mana value",
+   "text": "Destroy target creature or enchantment an opponent controls. You lose life equal to that permanent's mana value.",
+   "steps": [
+    {
+     "put": "op:Phyrexian Arena"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Feed the Swarm",
+     "aim": "op:Phyrexian Arena",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "count": {
+      "me:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sphinx's Revelation",
+   "variation": "X gain",
+   "text": "You gain X life and draw X cards.",
+   "steps": [
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Sphinx's Revelation",
+     "x": 3
+    },
+    {
+     "count": {
+      "me:life": "+3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Toxic Deluge",
+   "variation": "pay X life as cost",
+   "text": "As an additional cost to cast this spell, pay X life.\nAll creatures get -X/-X until end of turn.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Toxic Deluge",
+     "x": 3
+    },
+    {
+     "count": {
+      "me:life": "-3"
+     }
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blood Tribute",
+   "variation": "half rounded up",
+   "text": "Kicker—Tap an untapped Vampire you control. (You may tap a Vampire you control in addition to any other costs as you cast this spell.)\nTarget opponent loses half their life, rounded up. If this spell was kicked, you gain life equal to the life lost this way.",
+   "steps": [
+    {
+     "life": {
+      "op": 15
+     }
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Blood Tribute",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-8"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dire Fleet Ravager",
+   "variation": "each player loses a third rounded up",
+   "text": "Menace, deathtouch\nWhen this creature enters, each player loses a third of their life, rounded up.",
+   "steps": [
+    {
+     "life": {
+      "me": 10,
+      "op": 7
+     }
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "put": "me:Dire Fleet Ravager"
+    },
+    {
+     "count": {
+      "me:life": "-4",
+      "op:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Psychosis Crawler",
+   "variation": "for each: each opponent loses 1 per draw",
+   "text": "Psychosis Crawler's power and toughness are each equal to the number of cards in your hand.\nWhenever you draw a card, each opponent loses 1 life.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Divination"
+      ]
+     }
+    },
+    {
+     "put": "me:Psychosis Crawler"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Night's Whisper"
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "op2:life": "-2"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Ajani's Pridemate",
+   "variation": "whenever you gain life: once per event",
+   "text": "Whenever you gain life, put a +1/+1 counter on this creature.",
+   "steps": [
+    {
+     "put": "me:Ajani's Pridemate"
+    },
+    {
+     "cast": "me:Lightning Helix",
+     "aim": "player:op"
+    },
+    {
+     "counters": {
+      "me:Ajani's Pridemate": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Archangel of Thune",
+   "variation": "whenever you gain life: lifelink per source in combat",
+   "text": "Flying\nLifelink (Damage dealt by this creature also causes you to gain that much life.)\nWhenever you gain life, put a +1/+1 counter on each creature you control.",
+   "steps": [
+    {
+     "put": "me:Archangel of Thune"
+    },
+    {
+     "put": "me:Vampire Nighthawk"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "combat": {
+      "attackers": [
+       "me:Archangel of Thune",
+       "me:Vampire Nighthawk"
+      ],
+      "at": "op"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+5",
+      "op:life": "-5"
+     }
+    },
+    {
+     "counters": {
+      "me:Vampire Nighthawk": {
+       "+1/+1": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bloodletter of Aclazotz",
+   "variation": "loss doubled on your turn (replacement)",
+   "text": "Flying\nIf an opponent would lose life during your turn, they lose twice that much life instead. (Damage causes loss of life.)",
+   "steps": [
+    {
+     "put": "me:Bloodletter of Aclazotz"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Sign in Blood",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Soul Warden",
+   "variation": "whenever another creature enters: gain 1",
+   "text": "Whenever another creature enters, you gain 1 life.",
+   "steps": [
+    {
+     "put": "me:Soul Warden"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "count": {
+      "me:life": "+1",
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blood Artist",
+   "variation": "drain: target player loses, you gain",
+   "text": "Whenever this creature or another creature dies, target player loses 1 life and you gain 1 life.",
+   "steps": [
+    {
+     "put": "me:Blood Artist"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "leave": "me:Llanowar Elves",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-1",
+      "me:life": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Zulaport Cutthroat",
+   "variation": "each opponent loses on your creature dying",
+   "text": "Whenever this creature or another creature you control dies, each opponent loses 1 life and you gain 1 life.",
+   "steps": [
+    {
+     "put": "me:Zulaport Cutthroat"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "leave": "me:Llanowar Elves"
+    },
+    {
+     "count": {
+      "op:life": "-1",
+      "op2:life": "-1",
+      "me:life": "+1"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Disciple of the Vault",
+   "variation": "target opponent loses",
+   "text": "Whenever an artifact is put into a graveyard from the battlefield, you may have target opponent lose 1 life.",
+   "steps": [
+    {
+     "put": "me:Disciple of the Vault"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "leave": "me:Sol Ring",
+     "aim": "player:op",
+     "accept": true
+    },
+    {
+     "count": {
+      "op:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vito, Thorn of the Dusk Rose",
+   "variation": "that much life: target opponent loses as much as you gained",
+   "text": "Whenever you gain life, target opponent loses that much life.\n{3}{B}{B}: Creatures you control gain lifelink until end of turn.",
+   "steps": [
+    {
+     "put": "me:Vito, Thorn of the Dusk Rose"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Lightning Helix",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-6",
+      "me:life": "+3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sanguine Bond",
+   "variation": "loop guard: gain → loss once",
+   "text": "Whenever you gain life, target opponent loses that much life.",
+   "steps": [
+    {
+     "put": "me:Sanguine Bond"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Lightning Helix",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Exquisite Blood",
+   "variation": "opponent loses → you gain",
+   "text": "Whenever an opponent loses life, you gain that much life.",
+   "steps": [
+    {
+     "put": "me:Exquisite Blood"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Sign in Blood",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:life": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Erebos, God of the Dead",
+   "variation": "your opponents can't gain life",
+   "text": "Indestructible\nAs long as your devotion to black is less than five, Erebos isn't a creature. (Each {B} in the mana costs of permanents you control counts toward your devotion to black.)\nYour opponents can't gain life.\n{1}{B}, Pay 2 life: Draw a card.",
+   "steps": [
+    {
+     "put": "me:Erebos, God of the Dead"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "op:Stream of Life",
+     "aim": "player:op",
+     "x": 3
+    },
+    {
+     "cast": "me:Stream of Life",
+     "aim": "player:me",
+     "x": 3
+    },
+    {
+     "count": {
+      "op:life": "+0",
+      "me:life": "+3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Roiling Vortex",
+   "variation": "players can't gain life (kicked)",
+   "text": "At the beginning of each player's upkeep, this enchantment deals 1 damage to them.\nWhenever a player casts a spell, if no mana was spent to cast that spell, this enchantment deals 5 damage to that player.\n{R}: Your opponents can't gain life this turn.",
+   "steps": [
+    {
+     "put": "me:Roiling Vortex"
+    },
+    {
+     "phase": {
+      "me": "main1"
+     }
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Lightning Helix",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:life": "+3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Platinum Emperion",
+   "variation": "life total can't change",
+   "text": "Your life total can't change. (You can't gain or lose life. You can't pay any amount of life except 0.)",
+   "steps": [
+    {
+     "put": "op:Platinum Emperion"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "cast": "me:Sign in Blood",
+     "aim": "player:op"
+    },
+    {
+     "cast": "me:Stream of Life",
+     "aim": "player:op",
+     "x": 2
+    },
+    {
+     "count": {
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Everybody Lives!",
+   "variation": "can't lose life this turn",
+   "text": "All creatures gain hexproof and indestructible until end of turn. Players gain hexproof until end of turn. Players can't lose life this turn and players can't lose the game or win the game this turn.",
+   "steps": [
+    {
+     "cast": "me:Everybody Lives!"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Sign in Blood",
+     "aim": "player:me"
+    },
+    {
+     "cast": "me:Smallpox"
+    },
+    {
+     "count": {
+      "me:life": "+0",
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Teferi's Protection",
+   "variation": "your life total can't change",
+   "text": "Until your next turn, your life total can't change and you gain protection from everything. All permanents you control phase out. (While they're phased out, they're treated as though they don't exist. They phase in before you untap during your untap step.)\nExile Teferi's Protection.",
+   "steps": [
+    {
+     "cast": "me:Teferi's Protection"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "op:Lightning Helix",
+     "aim": "player:me"
+    },
+    {
+     "count": {
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Courageous Resolve",
+   "variation": "can't lose life (fateful hour)",
+   "text": "Up to one target creature you control gains protection from each of your opponents until end of turn. Draw a card. (It can't be blocked, targeted, dealt damage, enchanted, or equipped by anything controlled by those players.)\nFateful hour — If you have 5 or less life, you can't lose life this turn, you can't lose the game this turn, and your opponents can't win the game this turn.",
+   "steps": [
+    {
+     "life": {
+      "me": 5
+     }
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "cast": "me:Courageous Resolve",
+     "aim": "me:Grizzly Bears"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Sign in Blood",
+     "aim": "player:me"
+    },
+    {
+     "count": {
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rhox Faithmender",
+   "variation": "gain doubled",
+   "text": "Lifelink (Damage dealt by this creature also causes you to gain that much life.)\nIf you would gain life, you gain twice that much life instead.",
+   "steps": [
+    {
+     "put": "me:Rhox Faithmender"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Lightning Helix",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:life": "+6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Boon Reflection",
+   "variation": "gain doubled",
+   "text": "If you would gain life, you gain twice that much life instead.",
+   "steps": [
+    {
+     "put": "me:Boon Reflection"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Sphinx's Revelation",
+     "x": 2
+    },
+    {
+     "count": {
+      "me:life": "+4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Angel of Vitality",
+   "variation": "gain plus one",
+   "text": "Flying\nIf you would gain life, you gain that much life plus 1 instead.\nThis creature gets +2/+2 as long as you have 25 or more life.",
+   "steps": [
+    {
+     "put": "me:Angel of Vitality"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Lightning Helix",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:life": "+4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Leyline of Hope",
+   "variation": "gain plus one",
+   "text": "If this card is in your opening hand, you may begin the game with it on the battlefield.\nIf you would gain life, you gain that much life plus 1 instead.\nAs long as you have at least 7 life more than your starting life total, creatures you control get +2/+2.",
+   "steps": [
+    {
+     "put": "me:Leyline of Hope"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Lightning Helix",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:life": "+4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tainted Remedy",
+   "variation": "opponent would gain: loses instead",
+   "text": "If an opponent would gain life, that player loses that much life instead.",
+   "steps": [
+    {
+     "put": "me:Tainted Remedy"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "op:Lightning Helix",
+     "aim": "player:me"
+    },
+    {
+     "count": {
+      "op:life": "-3",
+      "me:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rhox Faithmender",
+   "variation": "replacement order: Angel then Rhox — person chooses",
+   "text": "Lifelink (Damage dealt by this creature also causes you to gain that much life.)\nIf you would gain life, you gain twice that much life instead.",
+   "steps": [
+    {
+     "put": "me:Rhox Faithmender"
+    },
+    {
+     "put": "me:Angel of Vitality"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Sphinx's Revelation",
+     "x": 3
+    },
+    {
+     "count": {
+      "me:life": "+8"
+     }
+    },
+    {
+     "asked": {
+      "life_order": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "life_order": "Angel"
+   }
+  },
+  {
+   "card": "Arbiter of Knollridge",
+   "variation": "life totals set: highest — gain/loss of the difference",
+   "text": "Vigilance\nWhen this creature enters, each player's life total becomes the highest life total among all players.",
+   "steps": [
+    {
+     "put": "me:Ajani's Pridemate"
+    },
+    {
+     "life": {
+      "me": 10,
+      "op": 30
+     }
+    },
+    {
+     "put": "me:Arbiter of Knollridge"
+    },
+    {
+     "count": {
+      "me:life": 30,
+      "op:life": 30
+     }
+    },
+    {
+     "counters": {
+      "me:Ajani's Pridemate": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Repay in Kind",
+   "variation": "each player's life becomes the lowest",
+   "text": "Each player's life total becomes the lowest life total among all players.",
+   "steps": [
+    {
+     "life": {
+      "me": 5,
+      "op": 30
+     }
+    },
+    {
+     "cast": "me:Repay in Kind"
+    },
+    {
+     "count": {
+      "me:life": 5,
+      "op:life": 5
+     }
+    }
+   ]
+  },
+  {
+   "card": "Magister Sphinx",
+   "variation": "target player's life becomes 10",
+   "text": "Flying\nWhen this creature enters, target player's life total becomes 10.",
+   "steps": [
+    {
+     "life": {
+      "op": 33
+     }
+    },
+    {
+     "put": "me:Magister Sphinx",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": 10
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sorin Markov",
+   "variation": "set: becomes 10 (loss of 30 counts as losing)",
+   "text": "+2: Sorin Markov deals 2 damage to any target and you gain 2 life.\n−3: Target opponent's life total becomes 10.\n−7: You control target player during that player's next turn.",
+   "steps": [
+    {
+     "put": "me:Sorin Markov"
+    },
+    {
+     "put": "me:Exquisite Blood"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "activate": "me:Sorin Markov",
+     "loyalty": 1,
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": 10,
+      "me:life": "+30"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mirror Universe",
+   "variation": "exchange life totals",
+   "text": "{T}, Sacrifice this artifact: Exchange life totals with target opponent. Activate only during your upkeep.",
+   "steps": [
+    {
+     "put": "me:Mirror Universe"
+    },
+    {
+     "life": {
+      "me": 3,
+      "op": 25
+     }
+    },
+    {
+     "phase": {
+      "me": "upkeep"
+     }
+    },
+    {
+     "activate": "me:Mirror Universe",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:life": 25,
+      "op:life": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tree of Redemption",
+   "variation": "exchange life with toughness",
+   "text": "Defender\n{T}: Exchange your life total with this creature's toughness.",
+   "steps": [
+    {
+     "put": "me:Tree of Redemption"
+    },
+    {
+     "life": {
+      "me": 4
+     }
+    },
+    {
+     "activate": "me:Tree of Redemption"
+    },
+    {
+     "count": {
+      "me:life": 13
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vampire Nighthawk",
+   "variation": "lifelink: noncombat damage to a planeswalker",
+   "text": "Flying\nDeathtouch (Any amount of damage this deals to a creature is enough to destroy it.)\nLifelink (Damage dealt by this creature also causes you to gain that much life.)",
+   "steps": [
+    {
+     "put": "me:Vampire Nighthawk"
+    },
+    {
+     "put": "op:Elspeth Tirel"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "damage": {
+      "src": "me:Vampire Nighthawk",
+      "to": "op:Elspeth Tirel",
+      "n": 2
+     }
+    },
+    {
+     "count": {
+      "me:life": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Archangel of Thune",
+   "variation": "lifelink: noncombat damage to a planeswalker",
+   "text": "Flying\nLifelink (Damage dealt by this creature also causes you to gain that much life.)\nWhenever you gain life, put a +1/+1 counter on each creature you control.",
+   "steps": [
+    {
+     "put": "me:Archangel of Thune"
+    },
+    {
+     "put": "op:Elspeth Tirel"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "damage": {
+      "src": "me:Archangel of Thune",
+      "to": "op:Elspeth Tirel",
+      "n": 3
+     }
+    },
+    {
+     "count": {
+      "me:life": "+3"
+     }
+    },
+    {
+     "counters": {
+      "me:Archangel of Thune": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rhox Faithmender",
+   "variation": "lifelink: noncombat damage to a planeswalker, doubled",
+   "text": "Lifelink (Damage dealt by this creature also causes you to gain that much life.)\nIf you would gain life, you gain twice that much life instead.",
+   "steps": [
+    {
+     "put": "me:Rhox Faithmender"
+    },
+    {
+     "put": "op:Elspeth Tirel"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "damage": {
+      "src": "me:Rhox Faithmender",
+      "to": "op:Elspeth Tirel",
+      "n": 1
+     }
+    },
+    {
+     "count": {
+      "me:life": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vampire Nighthawk",
+   "variation": "lifelink: noncombat damage to a creature",
+   "text": "Flying\nDeathtouch (Any amount of damage this deals to a creature is enough to destroy it.)\nLifelink (Damage dealt by this creature also causes you to gain that much life.)",
+   "steps": [
+    {
+     "put": "me:Vampire Nighthawk"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "damage": {
+      "src": "me:Vampire Nighthawk",
+      "to": "op:Hill Giant",
+      "n": 2
+     }
+    },
+    {
+     "count": {
+      "me:life": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Toxic Deluge",
+   "variation": "pay X life with X chosen: paid once",
+   "text": "As an additional cost to cast this spell, pay X life.\nAll creatures get -X/-X until end of turn.",
+   "steps": [
+    {
+     "life": {
+      "me": 5
+     }
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Toxic Deluge",
+     "x": 4
+    },
+    {
+     "count": {
+      "me:life": 1
+     }
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Arguel's Blood Fast",
+   "variation": "paid life is lost life (119.4): Exquisite Blood hears it",
+   "text": null,
+   "steps": [
+    {
+     "put": "me:Exquisite Blood"
+    },
+    {
+     "put": "op:Arguel's Blood Fast"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "activate": "op:Arguel's Blood Fast"
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "me:life": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sign in Blood",
+   "variation": "loss is not damage: lifelink/prevention don't apply",
+   "text": "Target player draws two cards and loses 2 life.",
+   "steps": [
+    {
+     "put": "op:Vampire Nighthawk"
+    },
+    {
+     "cast": "op:Teferi's Protection"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Sign in Blood",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vampire's Kiss",
+   "variation": "drain: self at 2 loses no more than the rules allow",
+   "text": "Target player loses 2 life and you gain 2 life. Create two Blood tokens. (They're artifacts with \"{1}, {T}, Discard a card, Sacrifice this token: Draw a card.\")",
+   "steps": [
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Vampire's Kiss",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "me:life": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sign in Blood",
+   "variation": "a player at 0 or less loses at the next SBA",
+   "text": "Target player draws two cards and loses 2 life.",
+   "steps": [
+    {
+     "life": {
+      "me": 2
+     }
+    },
+    {
+     "cast": "me:Sign in Blood",
+     "aim": "player:me"
+    },
+    {
+     "sba": true
+    },
+    {
+     "out": {
+      "me": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Night's Whisper",
+   "variation": "at 0 mid-resolution: still draws, then loses",
+   "text": "You draw two cards and lose 2 life.",
+   "steps": [
+    {
+     "life": {
+      "me": 2
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Night's Whisper"
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    },
+    {
+     "sba": true
+    },
+    {
+     "out": {
+      "me": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dark Confidant",
+   "variation": "lose life equal to mana value (not paid)",
+   "text": "At the beginning of your upkeep, reveal the top card of your library and put that card into your hand. You lose life equal to its mana value.",
+   "steps": [
+    {
+     "put": "me:Dark Confidant"
+    },
+    {
+     "top": "me:Sign in Blood"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "fire": "me:Dark Confidant"
+    },
+    {
+     "count": {
+      "me:life": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Necrodominance",
+   "variation": "pay any amount of life",
+   "text": "Skip your draw step.\nAt the beginning of your end step, you may pay any amount of life. If you do, draw that many cards.\nYour maximum hand size is five.\nIf a card or token would be put into your graveyard from anywhere, exile it instead.",
+   "steps": [
+    {
+     "put": "me:Necrodominance"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "count": {
+      "me:life": "-0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Arguel's Blood Fast",
+   "variation": "pay 2 life: cost, not loss (Exquisite Blood unaffected)",
+   "text": null,
+   "steps": [
+    {
+     "put": "me:Arguel's Blood Fast"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "activate": "me:Arguel's Blood Fast"
+    },
+    {
+     "count": {
+      "me:life": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Aria of Flame",
+   "variation": "each opponent gains 10 on enter",
+   "text": "When this enchantment enters, each opponent gains 10 life.\nWhenever you cast an instant or sorcery spell, put a verse counter on this enchantment, then it deals damage equal to the number of verse counters on it to target player or planeswalker.",
+   "steps": [
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "put": "me:Aria of Flame"
+    },
+    {
+     "count": {
+      "op:life": "+10"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Centaur Peacemaker",
+   "variation": "each player gains 4",
+   "text": "When this creature enters, each player gains 4 life.",
+   "steps": [
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "put": "me:Centaur Peacemaker"
+    },
+    {
+     "count": {
+      "me:life": "+4",
+      "op:life": "+4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stormfist Crusader",
+   "variation": "each player loses 1 (upkeep)",
+   "text": "Menace\nAt the beginning of your upkeep, each player draws a card and loses 1 life.",
+   "steps": [
+    {
+     "put": "me:Stormfist Crusader"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "fire": "me:Stormfist Crusader"
+    },
+    {
+     "count": {
+      "me:life": "-1",
+      "op:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Seizan, Perverter of Truth",
+   "variation": "that player: active player loses",
+   "text": "At the beginning of each player's upkeep, that player loses 2 life and draws two cards.",
+   "steps": [
+    {
+     "put": "me:Seizan, Perverter of Truth"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Seizan, Perverter of Truth",
+     "controller": "opponent",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "op2:life": "+0",
+      "me:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Scrawling Crawler",
+   "variation": "each opponent loses per card drawn",
+   "text": "At the beginning of your upkeep, each player draws a card.\nWhenever an opponent draws a card, that player loses 1 life.",
+   "steps": [
+    {
+     "put": "me:Scrawling Crawler"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "op:Night's Whisper"
+    },
+    {
+     "count": {
+      "op:life": "-4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Plague Drone",
+   "variation": "opponents would gain: lose instead",
+   "text": "Flying\nRot Fly — If an opponent would gain life, that player loses that much life instead.",
+   "steps": [
+    {
+     "put": "me:Plague Drone"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "op:Lightning Helix",
+     "aim": "player:me"
+    },
+    {
+     "count": {
+      "op:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Quietus Spike",
+   "variation": "loses half rounded up (that player)",
+   "text": "Equipped creature has deathtouch.\nWhenever equipped creature deals combat damage to a player, that player loses half their life, rounded up.\nEquip {3}",
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Quietus Spike",
+     "attach": "me:Grizzly Bears"
+    },
+    {
+     "life": {
+      "op": 15
+     }
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "combat": {
+      "attackers": [
+       "me:Grizzly Bears"
+      ],
+      "at": "op"
+     }
+    },
+    {
+     "count": {
+      "op:life": "-9"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Energy Bolt",
+   "variation": "modal: target player gains X",
+   "text": "Choose one —\n• Energy Bolt deals X damage to target player or planeswalker.\n• Target player gains X life.",
+   "steps": [
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Energy Bolt",
+     "x": 3,
+     "aim": "player:me",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "count": {
+      "me:life": "+3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fumigate",
+   "variation": "gain 1 for each creature destroyed",
+   "text": "Destroy all creatures. You gain 1 life for each creature destroyed this way.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Fumigate"
+    },
+    {
+     "count": {
+      "me:life": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Exterminate!",
+   "variation": "its controller loses 2 (counted on destroy)",
+   "text": "Replicate—Tap an untapped Dalek you control. (When you cast this spell, copy it for each time you paid its replicate cost. You may choose new targets for the copies.)\nDestroy target creature. Its controller loses 3 life.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Exterminate!",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "count": {
+      "op:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Form of the Dinosaur",
+   "variation": "your life total becomes 15",
+   "text": "When this enchantment enters, your life total becomes 15.\nAt the beginning of your upkeep, this enchantment deals 15 damage to target creature an opponent controls and that creature deals damage equal to its power to you.",
+   "steps": [
+    {
+     "life": {
+      "me": 30
+     }
+    },
+    {
+     "cast": "me:Form of the Dinosaur"
+    },
+    {
+     "count": {
+      "me:life": 15
+     }
+    }
+   ]
+  },
+  {
+   "card": "Solitary Confinement",
+   "variation": "skip draw: damage prevention but loss still happens",
+   "text": "At the beginning of your upkeep, sacrifice this enchantment unless you discard a card.\nSkip your draw step.\nYou have shroud. (You can't be the target of spells or abilities.)\nPrevent all damage that would be dealt to you.",
+   "steps": [
+    {
+     "put": "me:Solitary Confinement"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "op:Smallpox"
+    },
+    {
+     "count": {
+      "me:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Unstoppable Slasher",
+   "variation": "deathtouch: player loses half rounded up",
+   "text": "Deathtouch\nWhenever this creature deals combat damage to a player, they lose half their life, rounded up.\nWhen this creature dies, if it had no counters on it, return it to the battlefield tapped under its owner's control with two stun counters on it.",
+   "steps": [
+    {
+     "put": "me:Unstoppable Slasher"
+    },
+    {
+     "life": {
+      "op": 15
+     }
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "combat": {
+      "attackers": [
+       "me:Unstoppable Slasher"
+      ],
+      "at": "op"
+     }
+    },
+    {
+     "count": {
+      "op:life": "-9"
+     }
+    }
+   ]
+  }
+ ]
+}

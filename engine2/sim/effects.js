@@ -225,6 +225,7 @@ function later(g, ctx, when, fn) {
 }
 /** What a delayed trigger keeps of the effect that made it (the cards it exiled, what it made, X …): not its targets or flow. */
 // "When you do" / "when they do" / "when that player does": a reflexive trigger (603.12), not "if you do".
+const RL = require('./read/gain_life');   // P14: life wordings read once (e.rd)
 const RB = require('./read/branch');   // P7: conditions read once (cond.rd): "otherwise", "instead", "if you do", reflexive "when you do"
 const NOT_CARRIED = new Set(['tpNow', 'picked', 'announced', 'announcing', 'next', 'prevDid', 'skipNext', 'aimed', 'aim', 'want', 'trigger', 'abilityText', 'evt', 'src', 'mayPay', 'resolveCount', 'replaceNext', 'lastCond', 'spell', 'phantom', 'tpPick', 'tpLast', 'tpFollow', 'anyPick', 'triggerRec']);
 function carryOf(ctx) { const c = {}; for (const k of Object.keys(ctx || {})) if (!NOT_CARRIED.has(k)) c[k] = ctx[k]; return c; }
@@ -1353,91 +1354,10 @@ const OPS = {
     g.emit('transforms', { obj: o });
     return true;
   },
-  gain_life(g, e, ctx) {
-    // "Exchange your life total with this creature's toughness" (Tree of Redemption): worth it only while the toughness is higher.
-    if (/\bexchange your life total with (this creature|[^.]*?)'s toughness/i.test((e.n && e.n.formula) || e.text || '')) {
-      const o = ctx.src;
-      if (!o || o.zone !== 'battlefield' || !g.isCreature(o)) return false;
-      const t = g.chars(o).toughness, life = g.you.life;
-      if (!(t > life)) return false;
-      if (ctx.announcing) return true;
-      o.setT = life; g.dirty();
-      g.gainLife(t - life);
-      g.note(`    exchange: life ${life} → ${g.you.life}, ${o.def.name}'s toughness ${t} → ${life}`);
-      return true;
-    }
-    // "Its controller gains life equal to its power" (Swords to Plowshares): the permanent this spell removed, as it last
-    // existed (runList calls this as that player, with ctx.removed).
-    let n = ctx.removed && !ctx.trigger ? refQty(e, ctx) : null;
-    if (n == null) n = F.quantity(g, e.n, ctx, 1);
-    if (n == null) n = refQty(e, ctx);
-    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
-    const s = side(e, ctx, 'you');
-    // "then each player who drew a card this way gains 1 life" (Kwain): the players the draw before this recorded.
-    if (!!RB.flow(e.condition, 3) && ctx.drewWho) {
-      for (const h of ctx.drewWho) { if (h === g) g.gainLife(n); else if (h.gainLife) h.gainLife(n); else h.life += n; }
-      return ctx.drewWho.length > 0;
-    }
-    if (s === 'you' || s === 'all') g.gainLife(n);
-    return n > 0;
-  },
-  lose_life(g, e, ctx) {
-    // "Your life total becomes half your starting life total, rounded up" (The Endstone): set, by gaining or losing the difference.
-    { const hb = /^half your starting life total, rounded (up|down)$/i.exec(String((e.n && e.n.formula) || '').trim());
-      if (hb && /life total becomes/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) && side(e, ctx, 'you') === 'you') {
-        if (ctx.announcing) return false;
-        const want = hb[1] === 'up' ? Math.ceil(START_LIFE / 2) : Math.floor(START_LIFE / 2), d = want - g.you.life;
-        g.note(`    life total becomes ${want}`);
-        if (d < 0) g.loseLife(-d); else if (d > 0) g.gainLife(d);
-        return d !== 0;
-      } }
-    if (e.n && e.n.kind === 'variable' && /^half (their|his or her|that player'?s) life/i.test(e.n.formula || '')) {
-      const up = /rounded up/i.test(e.n.formula);
-      for (const o of oppsFor(g, side(e, ctx, 'opp1') === 'you' ? 'opp1' : side(e, ctx, 'opp1'))) g.loseLifeOpp(o, up ? Math.ceil(o.life / 2) : Math.floor(o.life / 2));
-      return true;
-    }
-    // "You may pay any amount of life. If you do, draw that many cards." (Necrodominance): the pilot names the amount
-    // (the person, at a live table); "that many" is it.
-    if (e.n && /^any amount of life$/i.test(String(e.n.formula || '').trim()) && side(e, ctx, 'you') === 'you') {
-      if (ctx.announcing) return false;
-      const k = Math.max(0, Math.min(g.you.life - 1, Math.floor(g.pilot.chooseLifeToPay ? g.pilot.chooseLifeToPay(g, ctx) : 0)));
-      ctx.amount = k;
-      if (k <= 0) { g.note('    pays no life'); return false; }
-      g.loseLife(k); g.note(`    pays ${k} life`);
-      return true;
-    }
-    // "Each player loses life equal to the number of creatures they controlled that were destroyed this way" (Deadly Tempest,
-    // read/destroy.js): each player's own count
-    if (e.n && e.n.kind === 'destroyed_way' && e.n.perPlayer) {
-      if (ctx.announcing) return false;
-      let any = false;
-      for (const h of [g].concat(g.livingOpps().map(p => p.game)).filter(Boolean)) {
-        const k = F.quantity(g, e.n, Object.assign(Object.create(ctx), { diedFor: h }), 0) || 0;
-        if (k > 0) { if (h === g) g.loseLife(k); else g.loseLifeOpp(g.opps.find(p => p.game === h), k); any = true; }
-      }
-      return any;
-    }
-    let n = F.quantity(g, e.n, ctx, 1);
-    if (n == null) n = refQty(e, ctx);
-    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
-    const s = side(e, ctx, 'opp1');
-    if (s === 'you' || s === 'all') g.loseLife(n);
-    // "…loses 3 life unless they discard a card": each opponent chooses.
-    const dm = /unless (?:they|that player|he or she) [a-z ,]*?discards? (a|an|one|two|three|\d+) cards?/i.exec(e.text || '');
-    const cards = dm ? ({ a: 1, an: 1, one: 1, two: 2, three: 3 }[dm[1].toLowerCase()] || +dm[1] || 1) : 0;
-    const handless = e.condition && !!RB.flow(e.condition, 4);     // "each opponent with no cards in hand loses 10 life" (Tinybones)
-    for (const o of oppsFor(g, s)) { if (handless && (o.game ? o.game.you.hand.length : o.hand) > 0) continue; if (cards && g.oppDiscardsInstead(o, cards, n)) continue; g.loseLifeOpp(o, n); }
-    return n > 0;
-  },
-  drain(g, e, ctx) {
-    const n = F.quantity(g, e.n, ctx, 1);
-    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'drain amount: ' + ((e.n && e.n.formula) || e.text || ''));
-    const s = side(e, ctx, 'opp1');
-    const targets = oppsFor(g, s === 'you' ? 'opp1' : s);
-    for (const o of targets) g.loseLifeOpp(o, n);
-    g.gainLife(/for each|that much|equal to the (life|total)/i.test(e.text || '') ? n * targets.length : n);
-    return n > 0;
-  },
+  /** Life (P14): read/gain_life.js, read/lose_life.js and read/drain.js have read the words into e.rd; lifeOp reads only those fields. */
+  gain_life(g, e, ctx) { return lifeOp(g, e, ctx); },
+  lose_life(g, e, ctx) { return lifeOp(g, e, ctx); },
+  drain(g, e, ctx) { return lifeOp(g, e, ctx); },
 
   // ── removal family: only your own board exists ────────────────────────────
   destroy(g, e, ctx) {
@@ -3870,7 +3790,7 @@ const OPS = {
       if (hit.length) g.note(`    ${hit.map(o => o.def.name).join(', ')} can't be regenerated this turn`);
       return hit.length > 0;
     }
-    if (rd.form && ['kw', 'untap', 'uncounterable', 'cast_ban', 'mana_persists', 'spend_only', 'lose_kw', 'life_ban'].includes(rd.form)) return restrictOnce(g, e, ctx, rd);
+    if (rd.form && ['kw', 'untap', 'uncounterable', 'cast_ban', 'mana_persists', 'spend_only', 'lose_kw', 'life_ban', 'loss_ban'].includes(rd.form)) return restrictOnce(g, e, ctx, rd);
     // A form that needs what the ability did before (a vow counter, a countered ability, removed attackers) and found none.
     if (rd.form) return false;
     if (rd.unread && !ctx.announcing) return skip(g, ctx, 'restriction (' + rd.k + ') not read: ' + String(rd.unread).slice(0, 70));
@@ -4213,12 +4133,12 @@ function restrictOnce(g, e, ctx, rd) {
       return true;
     }
     // "Your opponents can't gain life this turn" (Roiling Vortex), "Target player can't gain life this turn".
-    case 'life_ban': {
+    case 'life_ban': case 'loss_ban': {
       if (ctx.announcing || !g.table) return false;
-      const T = g.table, who = e.target && e.target.who;
+      const T = g.table, who = e.target && e.target.who, list = rd.form === 'life_ban' ? 'lifeBans' : 'lossBans';
       const seats = who === 'you' ? [g] : who === 'each_player' ? T.games.filter(x => !x.eliminated) : who === 'target_player' || who === 'target_opponent' ? [playerPickOf(g, e, ctx)].filter(Boolean) : g.livingOpps().map(p => p.game).filter(Boolean);
-      (T.lifeBans = (T.lifeBans || []).filter(b => b.turn === T.turnId())).push({ turn: T.turnId(), seats: new Set(seats.map(x => x.seat)), src: cardName(ctx) });
-      g.note(`    ${seats.map(x => x.name).join(', ')} can't gain life this turn`);
+      (T[list] = (T[list] || []).filter(b => b.turn === T.turnId())).push({ turn: T.turnId(), seats: new Set(seats.map(x => x.seat)), src: cardName(ctx) });
+      g.note(`    ${seats.map(x => x.name).join(', ')} can't ${rd.form === 'life_ban' ? 'gain' : 'lose'} life this turn`);
       return seats.length > 0;
     }
     case 'mana_persists': {
@@ -5392,6 +5312,191 @@ function ringTempts(g) {
 }
 
 // "…equal to that card's mana value" / "its toughness": about the thing the effect before this one moved or removed.
+// ── life (P14) ─────────────────────────────────────────────────────────────────────────────────────────────────
+function rdLife(e, ctx) {
+  if (e.rd && e.rd.form) return e.rd;
+  const a = (ctx && ctx.rec && ctx.rec.a) || { text: (ctx && (ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text))) || '' };
+  return RL.read(e, a, ctx && ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '(no words)') };
+}
+/** A seat's game (this one, or an opponent's) or null for a goldfish opponent. */
+function lifeGame(g, s) { return s === g ? g : s && s.game ? s.game : null; }
+function lifeOf(g, s) { return s === g ? g.you.life : s.life; }
+/** Gain / lose for one seat (you, or an opponent record). Returns the life gained / lost. */
+function seatGain(g, s, n) { if (!(n > 0)) return 0; const h = lifeGame(g, s); if (h) return h.gainLife(n) || 0; if (!s.dead) { s.life += n; return n; } return 0; }
+function seatLose(g, s, n) { if (!(n > 0)) return 0; if (s === g) return g.loseLife(n) || 0; const b = s.life; g.loseLifeOpp(s, n); return Math.max(0, b - s.life); }
+/**
+ * The players a life effect is about, in turn order from you (seats: this game or opponent records). The data's who, as
+ * runList may have rewritten it (a chosen target player: 'you' / 'target_opponent'; "its controller" run as that player:
+ * 'you'), else the reading's.
+ */
+function lifeSeats(g, e, ctx, rd, aimDefault) {
+  const dw = rd.dw, w = e.target && e.target.who;
+  if (w !== dw && (w === 'you' || w === 'target_opponent')) return w === 'you' ? [g] : oppsFor(g, 'opp1');   // rewritten by runList
+  switch (rd.who) {
+    case 'you': return [g];
+    case 'opps': return g.livingOpps();
+    case 'all': return [g].concat(g.livingOpps());
+    case 'aim': return aimDefault === 'you' ? [g] : oppsFor(g, 'opp1');
+    case 'that': { const t = thatSeat(g, e, ctx, rd); return t ? [t] : []; }
+    case 'controller': if (ctx.phantom) return []; { const t = controllerSeat(g, ctx); return t ? [t] : []; }
+    case 'owner': if (ctx.phantom) return []; { const t = ownerSeat(g, ctx); return t ? [t] : []; }
+    default: return [];
+  }
+}
+/** The amount for one seat: half / a third of its life (rounded as read), its life total, else the data's n. */
+function lifeAmount(g, e, ctx, rd, s) {
+  if (rd.amount === 'half' || rd.amount === 'third') { const v = lifeOf(g, s) / (rd.amount === 'half' ? 2 : 3); return Math.max(0, rd.up ? Math.ceil(v) : Math.floor(v)); }
+  if (rd.amount === 'life') return Math.max(0, lifeOf(g, s));
+  if (rd.amount === 'lost_way') return ctx.lifeLost || 0;
+  let n = ctx.removed && !ctx.trigger ? refQty(e, ctx) : null;     // "Its controller gains life equal to its power" (Swords): as it last existed
+  if (n == null) n = F.quantity(g, e.n, ctx, 1);
+  if (n == null) n = refQty(e, ctx);
+  return n;
+}
+/** Set a seat's life total to v (119.5): it gains or loses the difference. */
+function setLife(g, s, v) { const d = v - lifeOf(g, s); return d > 0 ? seatGain(g, s, d) : d < 0 ? -seatLose(g, s, -d) : 0; }
+/** May the life of one seat go `up` (gain) / down now (119.7-119.8; "can't gain life", "can't lose life")? */
+function lifeCan(g, s, up) { const h = lifeGame(g, s); if (!h) return !s.dead; return up ? !h.noGain() : !h.noLoss(); }
+
+function lifeOp(g, e, ctx) {
+  const rd = rdLife(e, ctx);
+  if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'life not read: ' + rd.unread);
+  if (rd.form === 'replace' || rd.form === 'part') return false;           // Game#lifeAfter reads the mod; another effect does the rest
+  if (ctx.announcing) return false;
+  const label = cardName(ctx) || 'life';
+  // "you may …" on the person's seat is asked by run() (LIVE_MAY) when the words start so; otherwise here
+  const may = what => !rd.may || ctx.mayAsked === e || (ctx.mayAskedRd && ctx.mayAskedRd === rd) || !g.pilot.chooseMay || !!g.pilot.chooseMay(g, ctx, what);
+  switch (rd.form) {
+    case 'gain': {
+      // "then each player who drew a card this way gains 1 life" (Kwain): the players the draw before this recorded
+      if (!!RB.flow(e.condition, 3) && ctx.drewWho) { const n = F.quantity(g, e.n, ctx, 1) || 0; for (const h of ctx.drewWho) seatGain(g, seatOfGame(g, h) || h, n); return ctx.drewWho.length > 0 && n > 0; }
+      const seats = lifeSeats(g, e, ctx, rd, 'you');
+      if (!seats.length) return false;
+      if (!may('you may gain life')) return false;
+      let any = false;
+      for (const s of seats) { const n = lifeAmount(g, e, ctx, rd, s); if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || '')); ctx.amount = n; if (seatGain(g, s, n) > 0 || n > 0) any = true; }
+      return any;
+    }
+    case 'lose': {
+      const seats = lifeSeats(g, e, ctx, rd, 'opp');
+      if (!seats.length) return false;
+      if (!may(e.text || 'you may have them lose life')) return false;
+      const handless = e.condition && !!RB.flow(e.condition, 4);     // "each opponent with no cards in hand loses 10 life" (Tinybones)
+      let any = false, lost = 0;
+      for (const s of seats) {
+        if (handless && (s === g ? g.you.hand.length : lifeGame(g, s) ? lifeGame(g, s).you.hand.length : s.hand) > 0) continue;
+        const n = lifeAmount(g, e, ctx, rd, s);
+        if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
+        if (rd.unlessDiscard && s !== g && g.oppDiscardsInstead(s, rd.unlessDiscard, n)) continue;
+        const k = seatLose(g, s, n); lost += k; if (n > 0) any = true;
+      }
+      ctx.amount = lost; ctx.lifeLost = lost;                          // "that much" / "the life lost this way" after it: what was really lost
+      return any;
+    }
+    case 'drain': {
+      const seats = lifeSeats(g, e, ctx, rd, 'opp');
+      if (!may(e.text || 'you may drain')) return false;
+      let lost = 0, said = 0;
+      for (const s of seats) {
+        const n = lifeAmount(g, e, ctx, rd, s);
+        if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'drain amount: ' + ((e.n && e.n.formula) || e.text || ''));
+        said = said || n; lost += seatLose(g, s, n);
+      }
+      if (!seats.length) said = lifeAmount(g, e, ctx, Object.assign({}, rd, { amount: rd.amount === 'half' || rd.amount === 'third' || rd.amount === 'life' ? null : rd.amount }), g) || 0;
+      // "you gain 1 life": the amount, once; "you gain life equal to the life lost this way" / "that much": what was really lost
+      const k = rd.gain === 'lost' ? lost : said;
+      ctx.amount = lost; ctx.lifeLost = lost;
+      if (k > 0) g.gainLife(k);
+      return lost > 0 || k > 0;
+    }
+    case 'pay': {
+      // Paying life (119.4): only with at least that much life, never while it can't change; the payment is a loss of life.
+      if (ctx.mayPay && rd.who === 'you') return !!ctx.mayPay.paid;            // "you may pay N life. If you do": runList paid it (mayPay)
+      const s = lifeSeats(g, e, ctx, rd, 'you')[0];
+      if (!s) return false;
+      const n = lifeAmount(g, e, ctx, rd, s), h = lifeGame(g, s);
+      if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
+      const can = n <= 0 || (lifeOf(g, s) >= n && (!h || !h.lifeFrozen()));
+      let yes = can;
+      if (can && rd.may && n > 0) {
+        if (h === g) yes = may('pay ' + n + ' life');
+        else if (h && h.pilot.chooseMay) yes = !!h.pilot.chooseMay(h, ctx, 'pay ' + n + ' life');
+        else yes = lifeOf(g, s) > n * 3;
+      }
+      if (!yes) { g.note(`    ${h ? h.name : 'opponent'} ${can ? 'does not pay' : "can't pay"} ${n} life`); return false; }
+      if (n > 0) { if (h) h.loseLife(n, { pay: true }); else s.life -= n; g.note(`    ${h ? h.name : 'opponent'} pays ${n} life`); }
+      ctx.amount = n;
+      return true;
+    }
+    case 'any_amount': {
+      // "You may pay any amount of life. If you do, draw that many cards." (Necrodominance): the pilot names it (the person, at a live table)
+      const k = Math.max(0, Math.min(g.lifeFrozen() ? 0 : g.you.life, Math.floor(g.pilot.chooseLifeToPay ? g.pilot.chooseLifeToPay(g, ctx) : 0)));
+      ctx.amount = k;
+      if (k <= 0) { g.note('    pays no life'); return false; }
+      g.loseLife(k, { pay: true }); g.note(`    pays ${k} life`);
+      return true;
+    }
+    case 'set': {
+      // "<player>'s life total becomes N" (119.5): each gains or loses the difference
+      const seats = lifeSeats(g, e, ctx, rd, rd.who === 'aim' ? 'opp' : 'you');
+      if (!seats.length) return false;
+      if (!may('you may have your life total become that number')) return false;
+      const lives = [g].concat(g.livingOpps()).map(s => lifeOf(g, s));
+      let any = false;
+      for (const s of seats) {
+        let v;
+        if (typeof rd.to === 'number') v = rd.to;
+        else if (rd.to === 'start') v = START_LIFE;
+        else if (rd.to === 'half_start') v = rd.up ? Math.ceil(START_LIFE / 2) : Math.floor(START_LIFE / 2);
+        else if (rd.to === 'lowest') v = Math.min(...lives);
+        else if (rd.to === 'highest') v = Math.max(...lives);
+        else if (rd.to === 'n') { const h = lifeGame(g, s) || g; v = rd.who === 'all' && e.n && e.n.kind === 'count' ? F.quantity(h, { kind: 'count', of: Object.assign({}, e.n.of, { controller: 'you' }) }, Object.assign(Object.create(ctx), { src: ctx.src }), 0) : F.quantity(g, e.n, ctx, 0); }
+        if (v == null || !Number.isFinite(v)) return skip(g, ctx, 'life total amount: ' + ((e.n && e.n.formula) || e.text || ''));
+        const was = lifeOf(g, s);
+        setLife(g, s, v);
+        g.note(`    ${s === g ? g.name : lifeGame(g, s) ? lifeGame(g, s).name : 'opponent'}'s life total becomes ${v} (was ${was}, now ${lifeOf(g, s)})`);
+        any = true;
+      }
+      return any;
+    }
+    case 'exchange': {
+      // "Exchange life totals with target opponent" (Mirror Universe): each gains or loses the difference (119.5); if either
+      // part can't happen, none of it does (701.12a)
+      const o = oppsFor(g, 'opp1')[0];
+      if (!o) return false;
+      if (!may('you may exchange life totals')) return false;
+      const a = g.you.life, b = lifeOf(g, o);
+      if (a === b) return false;
+      if (!lifeCan(g, g, b > a) || !lifeCan(g, o, a > b)) { g.note('    the life totals can\'t be exchanged'); return false; }
+      setLife(g, g, b); setLife(g, o, a);
+      g.note(`    exchange life totals: ${g.name} ${a} → ${g.you.life}, opponent ${b} → ${lifeOf(g, o)}`);
+      return true;
+    }
+    case 'exchange_stat': {
+      // "Exchange your life total with this creature's toughness" (Tree of Redemption); "target opponent's life total with
+      // this creature's toughness" (Tree of Perdition); "… with Evra's power"
+      const o = ctx.src;
+      if (!o || o.zone !== 'battlefield' || !g.isCreature(o)) return false;
+      const s = rd.who === 'you' ? g : oppsFor(g, 'opp1')[0];
+      if (!s) return false;
+      const ch = g.chars(o), stat = rd.stat === 'power' ? ch.power : ch.toughness, life = lifeOf(g, s);
+      if (stat === life || !lifeCan(g, s, stat > life)) return false;
+      if (rd.stat === 'power') o.setP = life; else o.setT = life;
+      g.dirty();
+      setLife(g, s, stat);
+      g.note(`    exchange: life ${life} → ${lifeOf(g, s)}, ${o.def.name}'s ${rd.stat} ${stat} → ${life}`);
+      return true;
+    }
+    case 'double': {
+      // "Double target player's life total" (Beacon of Immortality): that player gains life equal to their life total
+      const seats = lifeSeats(g, e, ctx, rd, 'you');
+      let any = false;
+      for (const s of seats) { const n = lifeOf(g, s); if (n > 0 && seatGain(g, s, n) > 0) any = true; }
+      return any;
+    }
+    default: return skip(g, ctx, 'life form ' + rd.form + ' of ' + label);
+  }
+}
 function refQty(e, ctx) {
   // "its power", "life equal to its toughness", "its power plus its toughness" (Phthisis): the object the effect before
   // acted on, as it last existed on the battlefield once it has left (608.2h)
@@ -5423,9 +5528,9 @@ function mayPay(g, ctx, list) {
   // Live play: the person decides (and pays) for their own ability.
   if (g.pilot.chooseMayPay) {
     const plan = cost ? g.planPay(cost) : null;
-    if ((cost && !plan) || (life && g.you.life <= life) || !g.pilot.chooseMayPay(g, ctx, { mana: m[1] ? m[1].toUpperCase() : null, life })) return out;
+    if ((cost && !plan) || (life && (g.you.life < life || g.lifeFrozen())) || !g.pilot.chooseMayPay(g, ctx, { mana: m[1] ? m[1].toUpperCase() : null, life })) return out;
     if (plan) g.pay(g.livePlan ? g.livePlan(cost, plan) : plan);
-    if (life) g.loseLife(life);
+    if (life) g.loseLife(life, { pay: true });
     g.note(`    pays ${m[1] ? m[1].toUpperCase() : ''}${m[1] && life ? ' and ' : ''}${life ? life + ' life' : ''}`);
     out.paid = true;
     return out;
@@ -5435,9 +5540,9 @@ function mayPay(g, ctx, list) {
       && (list || []).some(e => e.op === 'untap') && (list || []).filter(e => e.op !== 'untap').length === 0
       && (ctx.src.def.manaAbilities || []).length && cost.mv >= 3) return out;
   const plan = cost ? g.planPay(cost) : null;
-  if ((cost && !plan) || (life && g.you.life <= life + 10)) return out;
+  if ((cost && !plan) || (life && (g.you.life <= life + 10 || g.lifeFrozen()))) return out;
   if (plan) g.pay(plan);
-  if (life) g.loseLife(life);
+  if (life) g.loseLife(life, { pay: true });
   g.note(`    pays ${m[1] ? m[1].toUpperCase() : ''}${m[1] && life ? ' and ' : ''}${life ? life + ' life' : ''}`);
   out.paid = true;
   return out;
@@ -6748,7 +6853,7 @@ function estimate(g, list, ctx) {
     }
     if (/^(venture into the dungeon|you take the initiative|(then )?the ring tempts you)\.?$/i.test(String(e.text || '').trim())) { v += 2.5; continue; }
     if (e.op === 'incubate_flip') { const o = ctx && ctx.src; v += o && !g.isCreature(o) && o.counters && o.counters['+1/+1'] > 0 ? 3 : -5; continue; }
-    if (e.op === 'gain_life' && /\bexchange your life total with\b/i.test(e.text || '')) { const o = ctx && ctx.src; v += o && o.zone === 'battlefield' && g.isCreature(o) && g.chars(o).toughness > g.you.life ? 3 : -5; continue; }
+    if (e.op === 'gain_life' && e.rd && e.rd.form === 'exchange_stat' && e.rd.who === 'you') { const o = ctx && ctx.src; v += o && o.zone === 'battlefield' && g.isCreature(o) && g.chars(o).toughness > g.you.life ? 3 : -5; continue; }
     switch (e.op) {
       case 'create_token': if (s !== 'opps' && s !== 'opp1' && !(ctx && ctx.phantomList)) v += 3; break;
       case 'copy_permanent': v += 3; break;
