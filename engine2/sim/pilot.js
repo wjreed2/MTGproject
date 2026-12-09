@@ -1,4 +1,5 @@
 'use strict';
+const RM = require('./read/add_mana');
 // Counters that hurt the permanent's controller (removing them helps that player).
 const COUNTERS_BAD = new Set(['-1/-1', 'stun', 'time', 'bounty', 'doom', 'ice']);
 // engine2/sim — the default goldfish pilot. A deliberately simple, deterministic policy:
@@ -687,7 +688,7 @@ function makePilot(options) {
       const effs = spellEffects(d);
       if (effs.length && effs.every(e => e.op === 'add_mana')) {
         let made = 0; const cols = new Set();
-        for (const e of effs) { const n = e.n ? F.quantity(g, e.n, { src: obj }, null) : 1; const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? parseProduced(e.mana, Math.min(n, 50), g.identity) : []); made += u ? u.length : 1; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
+        for (const e of effs) { const n = e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text); const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? parseProduced(e.mana, Math.min(n, 50), g.identity, RM.anyUnit(e, d.text)) : []); made += u ? u.length : 1; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
         const avail = g.available(), after = avail - d.mv + made;
         // Its coloured mana has to be the right colour for what it is buying.
         const off = o => ((o.def.cost && o.def.cost.pips) || []).filter(pp => ![...cols].some(ch => String(pp).includes(ch))).length;
@@ -1740,7 +1741,7 @@ function makePilot(options) {
         const idle = g.bf.filter(o => g.isCreature(o) && !o.tapped && !canAttack(g, o)).sort((a, b) => g.chars(b).power - g.chars(a).power);
         const able = g.bf.filter(o => g.isCreature(o) && !o.tapped && canAttack(g, o)).sort((a, b) => g.chars(a).power - g.chars(b).power);
         const crew = []; let sum = 0, lost = 0;
-        for (const o of idle.concat(able)) { if (sum >= g.crewOf(v)) break; const p = Math.max(0, g.chars(o).power); if (!p) continue; crew.push(o); sum += p; if (able.includes(o)) lost += p; }
+        for (const o of idle.concat(able)) { if (sum >= g.crewOf(v)) break; const p = g.crewPower ? g.crewPower(o) : Math.max(0, g.chars(o).power); if (!p) continue; crew.push(o); sum += p; if (able.includes(o)) lost += p; }
         if (sum < g.crewOf(v)) continue;
         const gain = Math.max(0, g.chars(v).power) + (v.def.triggers.some(r => r.a.trigger.event === 'attack' && effects.estimate(g, r.a.effects, {}) > 0) ? 2 : 0);
         if (gain > lost) g.crew(v, crew);
@@ -1866,7 +1867,7 @@ function makePilot(options) {
       // unless the deck is one that eats (a permanent out that cares about Food).
       const foodDeck = g.bf.some(o => /\bfood\b/i.test(o.def.text || '') && !/create a food token\.?$/i.test((o.def.text || '').trim()) && o.def.name !== (ctx.src && ctx.src.def.name));
       const tie = o => { const t = o.length === 1 && o[0].op === 'create_token' && o[0].token ? String(o[0].token.name || '') : ''; return /^treasure$/i.test(t) ? (foodDeck ? 0 : 0.5) : /^food$/i.test(t) && foodDeck ? 0.5 : 0; };
-      const opts = e.modes.options.map((o, i) => ({ i, v: effects.estimate(g, o, ctx) + tie(o) })).sort((a, b) => b.v - a.v);
+      const opts = e.modes.options.map((o, i) => ({ i, v: effects.estimate(g, o, ctx) + tie(o) })).filter(o => !e.modes.legal || e.modes.legal.includes(o.i)).sort((a, b) => b.v - a.v);      // modes.legal: the modes with a legal target (effects.legalModes)
       const upToOne = /\bchoose up to one\b/i.test(e.text || '');
       const picks = opts.filter(o => o.v > 0).slice(0, Math.max(1, e.modes.choose || 1));
       // "you may choose two instead" (Flame of Anor): a second mode costs nothing, so take it unless it hurts
@@ -1970,6 +1971,14 @@ function makePilot(options) {
       let best = 0, bv = -Infinity;
       rooms.forEach((r, i) => { const v = effects.estimate(g, r.effects || [], {}); if (v > bv) { bv = v; best = i; } });
       return best;
+    },
+    /** "Add N mana of any one color" as it resolves: the colour among `opts` that the cards in hand (and the commander) ask for most. */
+    chooseManaColour(g, obj, opts, n) {
+      const want = {}; for (const c of opts) want[c] = 0;
+      const cards = g.you.hand.concat((g.you.command || []));
+      for (const o of cards) { if (o === obj || !o.def || o.def.isLand) continue; for (const p of ((o.def.cost && o.def.cost.pips) || [])) for (const c of p) if (c in want) want[c] += 1 / p.length; }
+      let best = null; for (const c of opts) if (c !== 'C' && (best == null || want[c] > want[best])) best = c;
+      return best && want[best] > 0 ? best : ([...opts].find(c => g.identity.includes(c)) || opts[0]);
     },
     /**
      * Protection from one quality among `opts` ('from colorless' / 'from artifacts' or a colour letter), for `targets`
@@ -2477,6 +2486,22 @@ function makePilot(options) {
       return priority(g, obj) > 0 && obj.def.mv <= landsInPlay(g) + 2;
     },
     /** Turn down a "you may draw"? Yes when it would run the library down for cards that would only be discarded. */
+    /** "Two target players each draw a card" / "any number of target players each draw" (read/draw.js 'target_players'):
+     * `legal` [{ self } | { opp }], min..max picks. The AI takes itself first, then (for a forced second) the opponent with the
+     * smallest hand; "any number" or "up to": only itself. */
+    chooseTargetPlayers(g, legal, min, max, ctx, e) {
+      const self = legal.filter(p => p.self), opps = legal.filter(p => p.opp).sort((a, b) => (a.opp.game ? a.opp.game.you.hand.length : a.opp.hand || 0) - (b.opp.game ? b.opp.game.you.hand.length : b.opp.hand || 0));
+      const out = self.slice(0, Math.min(1, max));
+      for (const p of opps) if (out.length < min) out.push(p);
+      return out.slice(0, max);
+    },
+    /** "Choose a second player to draw a card" (Gluntch): any player, not a target; the AI picks itself. */
+    choosePlayerFor(g, seats, why, ctx) { return seats.find(s => s === g) || seats[0] || null; },
+    /** "Draw up to N cards": how many (0..max). As many as it can without running its library too low. */
+    chooseDrawCount(g, max, ctx) { let k = max; while (k > 0 && this.declineDraw(g, k)) k--; return k; },
+    /** "You may have target opponent draw a card. If you do, …" / "Target opponent may have you draw": let `seat` draw n? The AI
+     * lets another player draw only when its own ability needs it (the "if you do" after it); an opponent's offer is refused. */
+    letOppDraw(g, seat, n, ctx) { return seat === g; },
     declineDraw(g, n) {
       const lib = g.you.library.length, f = forcedDraws(g);
       // Mandatory draws still to come this combat (one per attacker) are spoken for first.

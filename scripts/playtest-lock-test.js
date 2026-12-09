@@ -17,8 +17,8 @@ console.log('card lock');
   check('a deck whose list changed is not compared', r.changed.length === 1 && r.changed[0] === 'c' && !r.reg.some(x => x.deck === 'c'), r);
   check('a deck not in the baseline is not a regression', !r.reg.some(x => x.deck === 'd'));
   const def = { name: 'T', keywords: new Map([['Flying', null]]), abilities: [
-    { kind: 'triggered', trigger: { event: 'etb' }, effects: [{ op: 'modal', modes: { choose: 1, options: [[{ op: 'draw' }], [{ op: 'branch', sub: [{ op: 'pump' }] }]] } }] },
-    { kind: 'activated', effects: [{ op: 'damage' }] }, { kind: 'static', effects: [{ op: 'grant_keyword' }] }, { kind: 'replacement', effects: [] }, { kind: 'static', effects: [] }],
+    { kind: 'triggered', trigger: { event: 'etb' }, effects: [{ op: 'modal', modes: { choose: 1, options: [[{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }], [{ op: 'branch', sub: [{ op: 'pump' }] }]] } }] },
+    { kind: 'activated', effects: [{ op: 'damage' }] }, { kind: 'static', text: 'This creature has flying.', effects: [{ op: 'grant_keyword', keyword: 'flying', target: { who: 'you', object: { or_self: true } }, duration: 'permanent' }] }, { kind: 'replacement', effects: [] }, { kind: 'static', effects: [] }],
     restrictions: [{ kind: 'cant_be_countered' }], additional: [{}] };
   const ps = [...L.partsOf(def)].sort().join(',');
   check('a card\'s parts: every effect type at any depth, its triggers, activation, keywords, replacements, restrictions, costs, words-only abilities', ps === 'activated,branch,cost:additional,damage,draw,grant_keyword,keyword:flying,modal,pump,replacement,restriction:cant_be_countered,trigger:etb,words:static', ps);
@@ -54,6 +54,33 @@ console.log('reading check');
   check('a keyword line and reminder text are not sentences to quote', codes([ab('Draw a card.', [{ op: 'draw', text: 'Draw a card.' }])], 'Flying, vigilance (This creature can fly.)\nDraw a card.', { keywords: [{ name: 'Flying' }, { name: 'Vigilance' }] }) === '');
   check('no field: "you may" and a free-text filter are counted, not held against the card', nf([ab('You may destroy target nonland permanent.', [{ op: 'destroy', target: { who: 'any', object: { types: ['permanent'], text: 'nonland' } }, text: 'You may destroy target nonland permanent.' }])], 'You may destroy target nonland permanent.') === 'filter_text,optional');
   check('words shared by two effects are not held against either', codes([ab('Target opponent loses 1 life and you gain 1 life.', [{ op: 'lose_life', n: { kind: 'fixed', value: 1 }, target: { who: 'target_opponent' }, text: 'Target opponent loses 1 life and you gain 1 life.' }, { op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Target opponent loses 1 life and you gain 1 life.' }])], 'Target opponent loses 1 life and you gain 1 life.') === '');
+}
+{
+  console.log('proven by a table test');
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const L = require('./playtest-card-lock');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lock-'));
+  fs.mkdirSync(path.join(dir, 'scripts'));
+  fs.writeFileSync(path.join(dir, 'scripts', 't.js'), '// plays Grizzly Bears\n');
+  fs.writeFileSync(path.join(dir, 'scripts', 'u.js'), '// plays Craw Wurm\n');
+  fs.writeFileSync(path.join(dir, 'scripts', 'f.json'), '{"cards":["Serra Angel"]}');
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ scripts: { test: 'node scripts/a.js && node scripts/t.js && node scripts/t.js scripts/f.json' } }));
+  fs.writeFileSync(path.join(dir, 'p.json'), JSON.stringify({ cards: { 'Grizzly Bears': { test: 'scripts/t.js' }, 'Hill Giant': { test: 'scripts/t.js' }, 'Craw Wurm': { test: 'scripts/u.js' }, 'Air Elemental': { test: 'scripts/none.js' }, 'Serra Angel': { test: 'scripts/t.js', fixture: 'scripts/f.json' } } }));
+  const pv = L.provenCards(path.join(dir, 'p.json'), dir);
+  check('an entry holds only when its test is in the npm test chain and names the card (in the script or its fixture)', pv.has('Grizzly Bears') && pv.has('Serra Angel') && !pv.has('Hill Giant') && !pv.has('Craw Wurm') && !pv.has('Air Elemental'), [...pv.keys()]);
+  const out = L.dropProven({ 'Grizzly Bears': ['the deck check never saw this work: X'], 'Hill Giant': ['the deck check never saw this work: Y'], 'Craw Wurm': ['the deck check never saw this work: Z', 'not built: W'] }, new Map([['Grizzly Bears', 't'], ['Craw Wurm', 't']]));
+  check('a proven card loses only its "never saw this work" reasons', !out['Grizzly Bears'] && out['Hill Giant'].length === 1 && out['Craw Wurm'].join() === 'not built: W', out);
+  const real = L.provenCards();
+  check('every entry in engine2/fixtures/card-lock-proven.json holds', Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'engine2', 'fixtures', 'card-lock-proven.json'), 'utf8')).cards).every(c => real.has(c)));
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+{
+  console.log('an unread wording keeps the card out of verified');
+  const L = require('./playtest-card-lock');
+  const def = { abilities: [{ kind: 'static', text: 'x', effects: [{ op: 'grant_keyword', keyword: 'banding', rd: { unread: 'granted banding' } }] }] };
+  const ok = { abilities: [{ kind: 'static', text: 'x', effects: [{ op: 'grant_keyword', keyword: 'flying', rd: { kw: 'flying', form: 'plain' } }] }] };
+  check('an effect its reader left unread adds the part words:<effect type>', L.partsOf(def).has('words:grant_keyword') && !L.partsOf(ok).has('words:grant_keyword'), [...L.partsOf(def)]);
+  check('so the card is not verified even when the part itself is', L.cleanState(def, new Set(['grant_keyword']), new Set(), true) === 'ran' && L.cleanState(ok, new Set(['grant_keyword']), new Set(), true) === 'verified');
 }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

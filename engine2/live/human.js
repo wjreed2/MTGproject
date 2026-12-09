@@ -1,4 +1,5 @@
 'use strict';
+const RMODAL = require('../sim/read/modal');
 // engine2/live — the person's seat.
 //
 // The person's seat is an ordinary engine `Game` built from their deck. The engine runs it by the
@@ -23,7 +24,7 @@ const { payPlan, landHosts } = require('./legal');
 const PUBLIC = ['battlefield', 'graveyard', 'exile', 'command'];
 const SEARCH = ['hand', 'battlefield', 'graveyard', 'exile', 'command', 'library'];
 /** What a target is for, in words (the engine's op names are not shown to the person). */
-const PURPOSE = { populate: 'to copy (populate)', animate: 'to become a creature', backup: 'to get the backup counters (another creature also gains its abilities until end of turn)', bite: 'to deal the damage', damage: 'to deal damage to', destroy: 'to destroy', exile: 'to exile', bounce: 'to return to hand', tap: 'to tap', untap: 'to untap', pump: 'to boost',
+const PURPOSE = { switch: 'to switch its power and toughness', populate: 'to copy (populate)', animate: 'to become a creature', backup: 'to get the backup counters (another creature also gains its abilities until end of turn)', bite: 'to deal the damage', damage: 'to deal damage to', destroy: 'to destroy', exile: 'to exile', bounce: 'to return to hand', tap: 'to tap', untap: 'to untap', pump: 'to boost',
   grant_keyword: 'to give an ability to', grant_ability: 'to give an ability to', counters: 'to put counters on', add_counters: 'to put counters on', remove_counters: 'to take counters from',
   gain_control: 'to gain control of', copy: 'to copy', attach: 'to attach to', fight: 'to fight', protect: 'to protect', phase_out: 'to phase out', sacrifice: 'to sacrifice',
   set_pt: 'to change the power and toughness of', regenerate: 'to regenerate', blink: 'to flicker', flicker: 'to flicker', goad: 'to goad', transform: 'to transform', debuff: 'to shrink',
@@ -332,14 +333,16 @@ function makeHumanPilot(D) {
       if (ctx && ctx.src && ctx.src.spreePicks && ctx.src.def.keywords.has('spree')) return ctx.src.spreePicks;   // chosen as it was cast (driver castIntent)
       const opts = (e.modes && e.modes.options) || [];
       const k = Math.max(1, (e.modes && e.modes.choose) || 1);
-      if (opts.length <= k && !(e.modes && e.modes.upTo)) return opts.map((_, i) => i);      // "you may choose both instead" still asks: one or both
+      const legal = (e.modes && e.modes.legal) || opts.map((_, i) => i);                    // the modes with a legal target: only these are shown
+      const upTo1 = /\bchoose up to one\b/i.test(e.text || '');
+      if (legal.length <= k && !(e.modes && e.modes.upTo) && !upTo1) return legal.slice();    // "you may choose both instead" still asks: one or both
       const dflt = ai.chooseModes(g, e, ctx);
-      const texts = opts.map((o, i) => (o.map(x => x.text || (x.op === 'create_token' && x.token && x.token.name ? `Create a ${x.token.name} token` : x.op)).join(' ').trim() || 'mode ' + (i + 1)).slice(0, 120));
+      const texts = opts.map((o, i) => (RMODAL.wordsOf(e, i) || o.map(x => x.text || (x.op === 'create_token' && x.token && x.token.name ? `Create a ${x.token.name} token` : x.op)).join(' ').trim() || 'mode ' + (i + 1)).slice(0, 120));
       const upToOne = /\bchoose up to one\b/i.test(e.text || '');
       const lo = upToOne ? 0 : e.modes && e.modes.upTo ? 1 : k;          // "you may choose two instead" (Flame of Anor): one or two
-      return D.ask({ kind: 'modes', card: ctx && ctx.src ? D.opt(ctx.src) : null, min: lo, max: k, options: texts.map((text, index) => ({ index, text })), default: { modes: dflt },
+      return D.ask({ kind: 'modes', card: ctx && ctx.src ? D.opt(ctx.src) : null, min: lo, max: k, options: texts.map((text, index) => ({ index, text })).filter(o => legal.includes(o.index)), default: { modes: dflt },
         text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${upToOne ? 'up to one mode' : lo < k ? 'one or ' + (k === 2 ? 'two' : k) + ' modes' : k === 1 ? 'one mode' : k + ' modes'}` }, a => {
-        const picks = [...new Set([].concat((a && a.modes) || []).map(Number).filter(i => i >= 0 && i < opts.length))];
+        const picks = [...new Set([].concat((a && a.modes) || []).map(Number).filter(i => legal.includes(i)))];
         return picks.length >= lo && picks.length <= k ? picks : dflt;
       });
     },
@@ -496,6 +499,28 @@ function makeHumanPilot(D) {
     },
     keepOnTop(g, obj) { return D.yesno({ what: 'scry', private: true, card: obj, text: `${obj.def.name} is on top of your library. Keep it there? (no: away)`, dflt: ai.keepOnTop(g, obj) }); },
     declineDraw(g, n) { return !D.yesno({ what: 'may_draw', text: `Draw ${n === 1 ? 'a card' : n + ' cards'}?`, dflt: !ai.declineDraw(g, n) }); },
+    /** "Two target players each draw" / "any number of target players each draw": the person picks the players. */
+    chooseTargetPlayers(g, legal, min, max, ctx, e) {
+      const keyOf = p => 'player:' + (p.self ? g.seat : p.opp.game.seat);
+      const options = legal.map(p => (p.self ? { key: keyOf(p), kind: 'player', seat: g.seat, name: g.name, life: g.you.life } : { key: keyOf(p), kind: 'player', seat: p.opp.game.seat, name: p.opp.game.name, life: p.opp.game.you.life }));
+      const dflt = (ai.chooseTargetPlayers(g, legal, min, max, ctx, e) || []).map(keyOf);
+      const src = ctx && ctx.src;
+      return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min, max, source: src ? D.ref(src) : null, options, default: { choose: dflt },
+        text: `${src ? src.def.name + ': ' : ''}choose ${min === max ? max : (min ? min + ' to ' : 'up to ') + max} target player${max === 1 ? '' : 's'} to draw` },
+        a => { const ks = [].concat((a && a.choose) || []); const got = legal.filter(p => ks.includes(keyOf(p))); return got.length >= min ? got.slice(0, max) : legal.filter(p => dflt.includes(keyOf(p))); });
+    },
+    /** "Choose a second player to draw a card" (Gluntch): any player, not a target. */
+    choosePlayerFor(g, seats, why, ctx) {
+      if (seats.length <= 1) return seats[0] || null;
+      const keyOf = s => 'player:' + (s === g ? g.seat : s.game.seat);
+      const dflt = ai.choosePlayerFor(g, seats, why, ctx) || seats[0];
+      return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, options: seats.map(s => (s === g ? { key: keyOf(s), kind: 'player', seat: g.seat, name: g.name, life: g.you.life } : { key: keyOf(s), kind: 'player', seat: s.game.seat, name: s.game.name, life: s.game.you.life })), default: { choose: [keyOf(dflt)] },
+        text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}choose a player who ${why || 'draws a card'}` }, a => { const k = a && [].concat(a.choose || [])[0]; return seats.find(s => keyOf(s) === k) || dflt; });
+    },
+    /** "Draw up to N cards": how many. */
+    chooseDrawCount(g, max, ctx) { return D.askNumber({ what: 'draw_up_to', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': d' : 'D'}raw how many cards (0 to ${max})?`, min: 0, max, dflt: ai.chooseDrawCount(g, max, ctx) }); },
+    /** "You may have <that player> draw" / "<that player> may have you draw": yes or no. */
+    letOppDraw(g, seat, n, ctx) { const who = seat === g ? 'you' : (seat && seat.game ? seat.game.name : 'that player'); return D.yesno({ what: 'may_draw', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': h' : 'H'}ave ${who} draw ${n === 1 ? 'a card' : n + ' cards'}?`, dflt: ai.letOppDraw(g, seat, n, ctx) }); },
     wantsDiscard(g, n) { return D.yesno({ what: 'may_discard', text: `Discard ${n === 1 ? 'a card' : n + ' cards'} (to get what follows)?`, dflt: ai.wantsDiscard(g, n) }); },
     // ── "may" and "unless" (effects.js hooks: only a live pilot has them) ───
     chooseMay(g, ctx, text) { return D.yesno({ what: 'may', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}${String(text || 'you may').replace(/^\s*you may /i, 'you may ').replace(/[.\s]+$/, '')}?`, dflt: true }); },
@@ -877,6 +902,13 @@ function makeHumanPilot(D) {
       return opts[i] || dflt;
     },
     /** "As this enters, choose a color." */
+    /** "Add N mana of any one color" as it resolves: the person names the colour. */
+    chooseManaColour(g, obj, opts, n) {
+      const dflt = ai.chooseManaColour(g, obj, opts, n), list = [...opts].filter(c => c !== 'C'), word = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
+      if (list.length <= 1) return list[0] || dflt;
+      const i = D.pickOne({ card: obj, text: `${obj && obj.def ? obj.def.name + ': ' : ''}choose the colour of the ${n} mana`, options: list.map(c => word[c]), dflt: Math.max(0, list.indexOf(dflt)) });
+      return list[i] || dflt;
+    },
     /** "Protection from colorless or from the color of your choice": which one. */
     chooseKeyword(g, src, opts, targets) {
       const dflt = ai.chooseKeyword(g, src, opts, targets);

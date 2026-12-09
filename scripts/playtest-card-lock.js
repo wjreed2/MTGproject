@@ -14,10 +14,17 @@
 //   ran        clean, but it uses a part nobody has verified (so it may run and do the wrong thing)
 //   verified   clean, every part it uses is listed in engine2/sim/parts-verified.json, and the reading check
 //              (scripts/playtest-reading-check.js, engine2/fixtures/reading-flags.json) raises nothing on it
+// "The deck check never saw this work" is not always a fault: an engine fix changes how the sparring games go, and a
+// line that used to come up no longer does (a creature that now gets its bonus stays home, so nothing dies). Such a
+// card is cleared ONLY by proof (Will, 9 Dec): an entry in engine2/fixtures/card-lock-proven.json naming a test script
+// that is in the `npm test` chain and plays that card by name (in the script, or in the fixture file the entry names,
+// which must be in the chain too). Every other kind of problem is never cleared this way.
+//
 // A card's parts: each effect type it uses, "trigger:<event>" for each triggered ability, "activated" for each
 // activated ability (its cost and timing), "keyword:<name>" for each keyword it has, "replacement" for each
 // replacement ability, "restriction:<kind>" for each restriction on the card, "cost:additional" / "cost:alternative",
-// and "words:<kind>" for an ability the data holds only as words (no effect of its own).
+// "words:<kind>" for an ability the data holds only as words (no effect of its own), and "words:<effect type>" for an
+// effect whose wording its part's reader leaves unread (never verified, so the card is not).
 //
 //   node scripts/playtest-card-lock.js [--decks a,b | --ready] [--jobs N] [--update [--force]] [--json out.json]
 //   node scripts/playtest-card-lock.js --owner <accountId>     the account's Commander decks too, against a baseline
@@ -39,7 +46,27 @@ const ROOT = path.join(__dirname, '..');
 const HOUSE_DIR = path.join(ROOT, 'engine2', 'fixtures', 'decks');
 const BASELINE = path.join(ROOT, 'engine2', 'fixtures', 'card-lock.json');
 const PARTS = path.join(ROOT, 'engine2', 'sim', 'parts-verified.json');
+const RB = require(path.join(ROOT, 'engine2', 'sim', 'read', 'branch'));   // a branch whose condition is not read into fields (P7) is not verified by the branch part
 const READING = path.join(ROOT, 'engine2', 'fixtures', 'reading-flags.json');
+const PROVEN = path.join(ROOT, 'engine2', 'fixtures', 'card-lock-proven.json');
+const UNSEEN = /^the deck check never saw this work/;
+/** The cards whose "never saw this work" is answered by a table test: Map card -> test script, only entries that hold up. */
+function provenCards(file, root) {
+  const out = new Map(); let j = {}, chain = '';
+  try { j = JSON.parse(fs.readFileSync(file || PROVEN, 'utf8')).cards || {}; chain = JSON.parse(fs.readFileSync(path.join(root || ROOT, 'package.json'), 'utf8')).scripts.test || ''; } catch (_) { return out; }
+  for (const [card, e] of Object.entries(j)) {
+    const t = e && e.test, f = e && e.fixture; if (!t || !chain.includes('node ' + t) || (f && !chain.includes(f))) continue;
+    let src = ''; try { src = fs.readFileSync(path.join(root || ROOT, f || t), 'utf8'); } catch (_) { continue; }
+    if (src.includes(card.split(' // ')[0])) out.set(card, t);
+  }
+  return out;
+}
+/** Problems with a proven card's "never saw this work" reasons taken out (a card left with no reason is clean). */
+function dropProven(prob, proven) {
+  const out = {};
+  for (const [card, reasons] of Object.entries(prob)) { const r = proven.has(card) ? reasons.filter(x => !UNSEEN.test(x)) : reasons; if (r.length) out[card] = r; }
+  return out;
+}
 const OWNER_BASELINE = process.env.PLAYTEST_OWNER_LOCK || path.join(os.homedir(), 'dev', 'playtest-notes', 'lock', 'owner-card-lock.json');
 // House decks their agents reported strictly clean (the full check passed on af20cc2, 9 Dec): --ready
 const READY = ['chulane-blink', 'sythis-enchantress', 'talrand-spellslinger', 'meren-reanimator', 'muldrotha-graveyard', 'korvold-aristocrats',
@@ -51,17 +78,33 @@ const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 && args[
 const readJson = (p, d) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (_) { return d; } };
 
 // ── parts ───────────────────────────────────────────────────────────────────────────────────────────────────────
+/**
+ * Is this effect's wording one its part's reader does not understand (e.rd.unread; for add_mana, colours it could not
+ * tell)? Such a card uses the part "words:<effect type>", which is never verified: a part marked verified with some
+ * wordings still unread does not carry those cards with it.
+ */
+const READERS = {};
+function unreadBy(e, a, def) {
+  if (!(e.op in READERS)) { try { READERS[e.op] = require('../engine2/sim/read/' + e.op); } catch (_) { READERS[e.op] = null; } }
+  const R = READERS[e.op];
+  if (!R) return false;
+  if (!e.rd && typeof R.read === 'function') { try { R.read(e, a, def); } catch (_) { /* the reader's own tests cover it */ } }
+  if (!e.rd) return false;
+  return !!e.rd.unread || (e.op === 'add_mana' && e.rd.colours === 'unread');
+}
+
 /** The parts a card definition uses (see the header). */
 function partsOf(def) {
   const out = new Set();
-  const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue; out.add(e.op); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
+  let cur = null;
+  const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue; out.add(e.op); if (unreadBy(e, cur, def)) out.add('words:' + e.op); if (e.op === 'branch' && e.condition && e.condition.text && !RB.isRead(e.condition)) out.add('words:condition'); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
   for (const a of (def && def.abilities) || []) {
     if (!a) continue;
     if (a.kind === 'triggered') out.add('trigger:' + ((a.trigger && a.trigger.event) || 'unknown'));
     else if (a.kind === 'activated') out.add('activated');
     else if (a.kind === 'replacement') out.add('replacement');
     const before = out.size;
-    walk(a.effects);
+    cur = a; walk(a.effects);
     if (out.size === before && !(a.effects || []).length && a.kind !== 'triggered' && a.kind !== 'activated' && a.kind !== 'replacement') out.add('words:' + (a.kind || 'ability'));
   }
   for (const r of (def && def.restrictions) || []) out.add('restriction:' + ((r && r.kind) || 'other'));
@@ -105,7 +148,8 @@ function lockSnapshot(snap, deck, spar) {
   const maps = [st, cp.records];
   if (cp.coverage) maps.push(DC.coverageRecords(snap, cp.coverage));
   const { problems } = DC.problemsOf(snap, maps);
-  const prob = {}; for (const p of problems) prob[p.card] = p.reasons.slice().sort();
+  let prob = {}; for (const p of problems) prob[p.card] = p.reasons.slice().sort();
+  prob = dropProven(prob, provenCards());
   const vp = verifiedParts(), flagged = readingFlagged(), readingKnown = fs.existsSync(READING);
   const cards = {};
   const byName = new Map(((sim.loadDeck(snap).unique) || []).filter(Boolean).map(d => [d.frontName || d.name, d]));
@@ -260,4 +304,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch(e => { console.error(e); process.exit(2); });
-module.exports = { partsOf, compare, baselineOf, cleanState };
+module.exports = { partsOf, compare, baselineOf, cleanState, provenCards, dropProven };

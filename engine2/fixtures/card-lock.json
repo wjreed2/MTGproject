@@ -76,7 +76,6 @@
      "the engine can't yet do: Whenever another creature you control enters, you gain 1 life and get {E} (an energy counter)."
     ],
     "Ingenious Artillerist": [
-     "the deck check never saw this work: Whenever one or more artifacts you control enter, this creature deals that much damage to each opponent.",
      "the engine can't yet do: Whenever one or more artifacts you control enter, this creature deals that much damage to each opponent."
     ],
     "Kirol, Attentive First-Year": [
@@ -122,12 +121,6 @@
     "Bant Charm": [
      "the engine can't yet do: • Destroy target artifact."
     ],
-    "Éowyn, Fearless Knight": [
-     "the deck check never saw this work: Legendary creatures you control gain protection from each of that creature's colors until end of turn.",
-     "the deck check never saw this work: When Éowyn enters, exile target creature an opponent controls with greater power.",
-     "the engine can't yet do: Legendary creatures you control gain protection from each of that creature's colors until end of turn.",
-     "the engine can't yet do: When Éowyn enters, exile target creature an opponent controls with greater power."
-    ],
     "Fallaji Wayfarer": [
      "the engine can't yet do: Multicolored spells you cast have convoke.",
      "the engine can't yet do: This ability doesn't affect its color identity."
@@ -158,13 +151,6 @@
     "Inga and Esika": [
      "the deck check never saw this work: Whenever you cast a creature spell, if three or more mana from creatures was spent to cast it, draw a card.",
      "the engine can't yet do: Whenever you cast a creature spell, if three or more mana from creatures was spent to cast it, draw a card."
-    ],
-    "Jeskai Charm": [
-     "the deck check never saw this work: • Jeskai Charm deals 4 damage to target opponent or planeswalker.",
-     "the engine can't yet do: • Jeskai Charm deals 4 damage to target opponent or planeswalker."
-    ],
-    "Merry, Esquire of Rohan": [
-     "the deck check never saw this work: Merry has first strike as long as it's equipped."
     ]
    }
   },
@@ -206,10 +192,6 @@
      "the deck check never saw this work: Repartee — Whenever you cast an instant or sorcery spell that targets a creature, create a 1/1 white and black Inkling creature token with flying.",
      "the engine can't yet do: Repartee — Whenever you cast an instant or sorcery spell that targets a creature, create a 1/1 white and black Inkling creature token with flying."
     ],
-    "Legion Leadership": [
-     "the deck check never saw this work: Until end of turn, double target creature's power and it gains first strike.",
-     "the engine can't yet do: Until end of turn, double target creature's power and it gains first strike."
-    ],
     "Leyline of Resonance": [
      "the deck check never saw this work: Whenever you cast an instant or sorcery spell that targets only a single creature you control, copy that spell.",
      "the engine can't yet do: Whenever you cast an instant or sorcery spell that targets only a single creature you control, copy that spell."
@@ -235,10 +217,6 @@
     "Sunforger": [
      "the deck check never saw this work: {R}{W}, Unattach this Equipment: Search your library for a red or white instant card with mana value 4 or less and cast that card without paying its mana cost.",
      "the engine can't yet do: {R}{W}, Unattach this Equipment: Search your library for a red or white instant card with mana value 4 or less and cast that card without paying its mana cost."
-    ],
-    "Unleash Fury": [
-     "the deck check never saw this work: Double the power of target creature until end of turn.",
-     "the engine can't yet do: Double the power of target creature until end of turn."
     ],
     "Zada, Hedron Grinder": [
      "the deck check never saw this work: Whenever you cast an instant or sorcery spell that targets only Zada, copy that spell for each other creature you control that the spell could target."
@@ -421,9 +399,6 @@
     ],
     "Garruk, Curse Breaker": [
      "the deck check never saw this work: −4: Until your next turn, whenever one or more creatures attack one of your opponents, those creatures get +2/+2 and gain trample until end of turn."
-    ],
-    "Gwenna, Eyes of Gaea": [
-     "the deck check never saw this work: Whenever you cast a creature spell with power 5 or greater, put a +1/+1 counter on Gwenna and untap it."
     ],
     "Last March of the Ents": [
      "the deck check never saw this work: Draw cards equal to the greatest toughness among creatures you control, then put any number of creature cards from your hand onto the battlefield.",
@@ -751,16 +726,14 @@
      "the engine can't yet do: +1: Untap up to two target artifacts. −X: Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle. −5: Artifacts you control become artifact creatures with base power and toughness 5/5 until end of turn."
     ],
     "Veil of Summer": [
-     "the deck check never saw this work: Draw a card if an opponent has cast a blue or black spell this turn.",
-     "the engine can't yet do: Draw a card if an opponent has cast a blue or black spell this turn.",
-     "the engine can't yet do: You and permanents you control gain hexproof from blue and from black until end of turn."
+     "the deck check never saw this work: Draw a card if an opponent has cast a blue or black spell this turn."
     ],
     "Wan Shi Tong, Librarian": [
      "the engine can't yet do: Then draw half X cards, rounded down."
     ],
     "Wandering Archaic": [
      "the deck check never saw this work: Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order.",
-     "the engine can't yet do: Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order."
+     "the engine can't yet do: Whenever an opponent casts an instant or sorcery spell, they may pay {2}. If they don't, you may copy that spell. You may choose new targets for the copy. Each player looks at the top five cards of their library and may reveal a land card and/or an instant or sorcery card from among them. Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order. Each player gains 3 life."
     ]
    }
   },
@@ -869,10 +842,7 @@
      "the engine can't yet do: Otherwise, Prisoner's Dilemma deals 12 damage to each opponent who chose silence."
     ],
     "Return the Favor": [
-     "the deck check never saw this work: + {1} — Change the target of target spell or ability with a single target.",
-     "the deck check never saw this work: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability.",
-     "the deck check never saw this work: Spree (Choose one or more additional costs.)",
-     "the engine can't yet do: + {1} — Change the target of target spell or ability with a single target."
+     "the engine can't yet do: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability."
     ],
     "Reverberate": [
      "the deck check never saw this work: Copy target instant or sorcery spell."
@@ -1094,9 +1064,6 @@
     "Adaptive Automaton": [
      "the engine can't yet do: This creature is the chosen type in addition to its other types."
     ],
-    "Battered Golem": [
-     "the deck check never saw this work: Whenever an artifact enters, you may untap this creature."
-    ],
     "Blood Moon": [
      "the engine can't yet do: Nonbasic lands are Mountains."
     ],
@@ -1143,18 +1110,13 @@
      "the engine can't yet do: At the beginning of your upkeep, put target creature card from a graveyard onto the battlefield under your control."
     ],
     "Pyroblast": [
-     "the deck check never saw this work: • Counter target spell if it's blue.",
-     "the deck check never saw this work: • Destroy target permanent if it's blue.",
      "the engine can't yet do: • Counter target spell if it's blue."
     ],
     "Red Elemental Blast": [
-     "the deck check never saw this work: • Destroy target blue permanent."
+     "the engine can't yet do: • Counter target blue spell."
     ],
     "Return the Favor": [
-     "the deck check never saw this work: + {1} — Change the target of target spell or ability with a single target.",
-     "the deck check never saw this work: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability.",
-     "the deck check never saw this work: Spree (Choose one or more additional costs.)",
-     "the engine can't yet do: + {1} — Change the target of target spell or ability with a single target."
+     "the engine can't yet do: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability."
     ],
     "Roaming Throne": [
      "the engine can't yet do: If a triggered ability of another creature you control of the chosen type triggers, it triggers an additional time.",
@@ -1165,10 +1127,6 @@
     ],
     "Three Tree Mascot": [
      "the engine can't yet do: Changeling (This card is every creature type.) {1}: Add one mana of any color. Activate only once each turn."
-    ],
-    "Untimely Malfunction": [
-     "the deck check never saw this work: • Change the target of target spell or ability with a single target.",
-     "the engine can't yet do: • Change the target of target spell or ability with a single target."
     ]
    }
   },
@@ -1621,10 +1579,11 @@
     ],
     "The Deck of Many Things": [
      "the deck check never saw this work: 1—9 | Return a card at random from your graveyard to your hand.",
+     "the deck check never saw this work: 20 | Put a creature card from any graveyard onto the battlefield under your control.",
      "the deck check never saw this work: If the result is 0 or less, discard your hand.",
      "the deck check never saw this work: When that creature dies, its owner loses the game.",
-     "the engine can't yet do: If the result is 0 or less, discard your hand.",
-     "the engine can't yet do: When that creature dies, its owner loses the game."
+     "the engine can't yet do: 1—9 | Return a card at random from your graveyard to your hand.",
+     "the engine can't yet do: If the result is 0 or less, discard your hand."
     ],
     "Thunderwave": [
      "the deck check never saw this work: 10—19 | You may choose a creature.",
@@ -1742,10 +1701,6 @@
     "Runic Armasaur": [
      "the deck check never saw this work: Whenever an opponent activates an ability of a creature or land that isn't a mana ability, you may draw a card."
     ],
-    "The Skullspore Nexus": [
-     "the deck check never saw this work: {2}, {T}: Double target creature's power until end of turn.",
-     "the engine can't yet do: {2}, {T}: Double target creature's power until end of turn."
-    ],
     "Topiary Stomper": [
      "the deck check never saw this work: This creature can't attack or block unless you control seven or more lands."
     ],
@@ -1855,9 +1810,6 @@
      "the deck check never saw this work: For each of them, create a token that's a copy of it.",
      "the deck check never saw this work: III — Choose any number of artifact tokens and/or creature tokens you control with different names.",
      "the engine can't yet do: III — Choose any number of artifact tokens and/or creature tokens you control with different names."
-    ],
-    "Boseiju Reaches Skyward": [
-     "the deck check never saw this work: III — Exile this Saga, then return it to the battlefield transformed under your control."
     ],
     "Calix, Destiny's Hand": [
      "the deck check never saw this work: −3: Exile target creature or enchantment you don't control until target enchantment you control leaves the battlefield.",
@@ -2224,10 +2176,10 @@
      "the engine can't yet do: {1}{G}{W}{U}: Put Derevi onto the battlefield from the command zone."
     ],
     "Dihada, Binder of Wills": [
-     "the deck check never saw this work: +2: Up to one target legendary creature gains vigilance, lifelink, and indestructible until your next turn.",
      "the deck check never saw this work: Create a Treasure token for each card put into your graveyard this way.",
      "the deck check never saw this work: Put any number of legendary cards from among them into your hand and the rest into your graveyard.",
-     "the engine can't yet do: Create a Treasure token for each card put into your graveyard this way."
+     "the engine can't yet do: Create a Treasure token for each card put into your graveyard this way.",
+     "the engine can't yet do: Put any number of legendary cards from among them into your hand and the rest into your graveyard."
     ],
     "Emiel the Blessed": [
      "the deck check never saw this work: If it's a Unicorn, put two +1/+1 counters on it instead.",
@@ -2274,7 +2226,6 @@
     ],
     "Tam, Mindful First-Year": [
      "the deck check never saw this work: {T}: Target creature you control becomes all colors until end of turn.",
-     "the engine can't yet do: Each other creature you control has hexproof from each of its colors.",
      "the engine can't yet do: {T}: Target creature you control becomes all colors until end of turn."
     ]
    }
@@ -2404,6 +2355,7 @@
      "the engine can't yet do: III — Draw a card for each tapped creature target opponent controls."
     ],
     "Sigurd, Jarl of Ravensthorpe": [
+     "the deck check never saw this work: Boast — {1}: Put a lore counter on target Saga you control or remove one from it.",
      "the deck check never saw this work: Whenever you put a lore counter on a Saga you control, put a +1/+1 counter on up to one other target creature."
     ],
     "Starfield of Nyx": [
@@ -2620,10 +2572,6 @@
     "Finale of Revelation": [
      "the deck check never saw this work: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game.",
      "the engine can't yet do: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game."
-    ],
-    "Invert // Invent": [
-     "the deck check never saw this work: Switch the power and toughness of each of up to two target creatures until end of turn.",
-     "the engine can't yet do: Switch the power and toughness of each of up to two target creatures until end of turn."
     ],
     "Jaya's Immolating Inferno": [
      "the deck check never saw this work: Jaya's Immolating Inferno deals X damage to each of up to three targets.",
@@ -3028,7 +2976,7 @@
     ],
     "Wandering Archaic": [
      "the deck check never saw this work: Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order.",
-     "the engine can't yet do: Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order."
+     "the engine can't yet do: Whenever an opponent casts an instant or sorcery spell, they may pay {2}. If they don't, you may copy that spell. You may choose new targets for the copy. Each player looks at the top five cards of their library and may reveal a land card and/or an instant or sorcery card from among them. Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order. Each player gains 3 life."
     ],
     "Warping Wail": [
      "the deck check never saw this work: • Counter target sorcery spell."
@@ -3356,6 +3304,7 @@
     ],
     "Communal Brewing": [
      "the deck check never saw this work: Put an ingredient counter on this enchantment, then put an ingredient counter on it for each card drawn this way.",
+     "the deck check never saw this work: When this enchantment enters, any number of target opponents each draw a card.",
      "the deck check never saw this work: Whenever you cast a creature spell, that creature enters with X additional +1/+1 counters on it, where X is the number of ingredient counters on this enchantment.",
      "the engine can't yet do: Put an ingredient counter on this enchantment, then put an ingredient counter on it for each card drawn this way."
     ],
@@ -4123,7 +4072,8 @@
      "the deck check never saw this work: When Gonti enters, look at the top four cards of target opponent's library, exile one of them face down, then put the rest on the bottom of that library in a random order."
     ],
     "Grim Hireling": [
-     "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
+     "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn.",
+     "the engine can't yet do: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
     ],
     "Harper Recruiter": [
      "the deck check never saw this work: You may reveal a Cleric card, a Rogue card, a Warrior card, and/or a Wizard card from among them and put those cards into your hand."
@@ -4399,10 +4349,6 @@
     "Synthetic Destiny": [
      "the deck check never saw this work: At the beginning of the next end step, reveal cards from the top of your library until you reveal that many creature cards, put all creature cards revealed this way onto the battlefield, then shuffle the rest of the revealed cards into your library.",
      "the engine can't yet do: At the beginning of the next end step, reveal cards from the top of your library until you reveal that many creature cards, put all creature cards revealed this way onto the battlefield, then shuffle the rest of the revealed cards into your library."
-    ],
-    "Tales of the Ancestors": [
-     "the deck check never saw this work: Each player with fewer cards in hand than the player with the most cards in hand draws cards equal to the difference.",
-     "the engine can't yet do: Each player with fewer cards in hand than the player with the most cards in hand draws cards equal to the difference."
     ]
    }
   },
@@ -4669,9 +4615,6 @@
     "Cryptek": [
      "the deck check never saw this work: {1}{B}, {T}: Choose another target artifact creature you control."
     ],
-    "Defile": [
-     "the deck check never saw this work: Target creature gets -1/-1 until end of turn for each Swamp you control."
-    ],
     "Endless Atlas": [
      "the deck check never saw this work: {2}, {T}: Draw a card.",
      "the engine can't yet do: Activate only if you control three or more lands with the same name."
@@ -4829,10 +4772,7 @@
     ],
     "Mog, Moogle Warrior": [
      "the deck check never saw this work: Dance — At the beginning of your end step, each player may discard a card.",
-     "the deck check never saw this work: Each player who discarded a card this way draws a card.",
-     "the deck check never saw this work: If a creature card was discarded this way, you create a 1/2 white Moogle creature token with lifelink.",
      "the deck check never saw this work: Then if a noncreature card was discarded this way, put a +1/+1 counter on each Moogle you control.",
-     "the engine can't yet do: Each player who discarded a card this way draws a card.",
      "the engine can't yet do: Then if a noncreature card was discarded this way, put a +1/+1 counter on each Moogle you control."
     ],
     "Rise of the Dark Realms": [
@@ -4893,10 +4833,6 @@
     "Hideous Taskmaster": [
      "the deck check never saw this work: When you cast this spell, for each opponent, gain control of up to one target creature that player controls until end of turn."
     ],
-    "Inversion Behemoth": [
-     "the deck check never saw this work: At the beginning of combat on your turn, switch the power and toughness of each of any number of target creatures until end of turn.",
-     "the engine can't yet do: At the beginning of combat on your turn, switch the power and toughness of each of any number of target creatures until end of turn."
-    ],
     "Kozilek's Return": [
      "the deck check never saw this work: Whenever you cast an Eldrazi creature spell with mana value 7 or greater, you may exile this card from your graveyard."
     ],
@@ -4950,6 +4886,7 @@
     ],
     "Convert to Slime": [
      "the deck check never saw this work: Delirium — Then if there are four or more card types among cards in your graveyard, create an X/X green Ooze creature token, where X is the total mana value of permanents destroyed this way.",
+     "the engine can't yet do: Delirium — Then if there are four or more card types among cards in your graveyard, create an X/X green Ooze creature token, where X is the total mana value of permanents destroyed this way.",
      "the engine can't yet do: Destroy up to one target artifact, up to one target creature, and up to one target enchantment."
     ],
     "Crawling Sensation": [
@@ -4959,35 +4896,17 @@
      "the deck check never saw this work: At the beginning of your upkeep, choose a card at random in your graveyard.",
      "the deck check never saw this work: If it's a creature card, put it onto the battlefield."
     ],
-    "Deathcap Cultivator": [
-     "the deck check never saw this work: Delirium — This creature has deathtouch as long as there are four or more card types among cards in your graveyard."
-    ],
-    "Demolisher Spawn": [
-     "the deck check never saw this work: Delirium — Whenever this creature attacks, if there are four or more card types among cards in your graveyard, other attacking creatures get +4/+4 until end of turn."
-    ],
     "Demonic Covenant": [
      "the deck check never saw this work: At the beginning of your end step, create a 5/5 black Demon creature token with flying, then mill two cards.",
      "the deck check never saw this work: If two cards that share all their card types were milled this way, sacrifice this enchantment."
-    ],
-    "Gnarlwood Dryad": [
-     "the deck check never saw this work: Delirium — This creature gets +2/+2 as long as there are four or more card types among cards in your graveyard."
-    ],
-    "Grim Flayer": [
-     "the deck check never saw this work: Delirium — This creature gets +2/+2 as long as there are four or more card types among cards in your graveyard."
     ],
     "Inscription of Abundance": [
      "the deck check never saw this work: • Target player gains X life, where X is the greatest power among creatures they control.",
      "the engine can't yet do: If this spell was kicked, choose any number instead.",
      "the engine can't yet do: • Target player gains X life, where X is the greatest power among creatures they control."
     ],
-    "Ishkanah, Grafwidow": [
-     "the deck check never saw this work: Delirium — When Ishkanah enters, if there are four or more card types among cards in your graveyard, create three 1/2 green Spider creature tokens with reach."
-    ],
     "Ob Nixilis Reignited": [
      "the deck check never saw this work: −8: Target opponent gets an emblem with \"Whenever a player draws a card, you lose 2 life.\""
-    ],
-    "Obsessive Skinner": [
-     "the deck check never saw this work: Delirium — At the beginning of each opponent's upkeep, if there are four or more card types among cards in your graveyard, put a +1/+1 counter on target creature."
     ],
     "Old Stickfingers": [
      "the deck check never saw this work: Put all creature cards revealed this way into your graveyard, then put the rest on the bottom of your library in a random order."
@@ -5029,10 +4948,6 @@
     "Crawling Sensation": [
      "the deck check never saw this work: Whenever one or more land cards are put into your graveyard from anywhere for the first time each turn, create a 1/1 green Insect creature token."
     ],
-    "Descend upon the Sinful": [
-     "the deck check never saw this work: Delirium — Create a 4/4 white Angel creature token with flying if there are four or more card types among cards in your graveyard.",
-     "the engine can't yet do: Exile all creatures."
-    ],
     "Dune Chanter": [
      "the deck check never saw this work: {T}: Mill two cards.",
      "the engine can't yet do: You gain 1 life for each land card milled this way."
@@ -5064,10 +4979,6 @@
     ],
     "The Mending of Dominaria": [
      "the deck check never saw this work: III — Return all land cards from your graveyard to the battlefield, then shuffle your graveyard into your library."
-    ],
-    "Unholy Heat": [
-     "the deck check never saw this work: Delirium — Unholy Heat deals 6 damage instead if there are four or more card types among cards in your graveyard.",
-     "the deck check never saw this work: Unholy Heat deals 2 damage to target creature or planeswalker."
     ],
     "Vengeful Regrowth": [
      "the deck check never saw this work: Create that many 4/2 green Plant Warrior creature tokens with reach.",
@@ -5112,7 +5023,7 @@
     ],
     "Murmurs from Beyond": [
      "the deck check never saw this work: Put that card into your graveyard and the rest into your hand.",
-     "the engine can't yet do: Put that card into your graveyard and the rest into your hand."
+     "the engine can't yet do: Reveal the top three cards of your library. An opponent chooses one of them. Put that card into your graveyard and the rest into your hand."
     ],
     "Pollen Lullaby": [
      "the deck check never saw this work: If you win, creatures that player controls don't untap during the player's next untap step.",
@@ -5509,9 +5420,6 @@
     "Deadly Dispute": [
      "the deck check never saw this work: Draw two cards and create a Treasure token."
     ],
-    "Defile": [
-     "the deck check never saw this work: Target creature gets -1/-1 until end of turn for each Swamp you control."
-    ],
     "Foraging Wickermaw": [
      "the engine can't yet do: When this creature enters, surveil 1. {1}: Add one mana of any color. This creature becomes that color until end of turn. Activate only once each turn."
     ],
@@ -5540,8 +5448,7 @@
     ],
     "Mastermind Plum": [
      "the deck check never saw this work: If an artifact card was exiled this way, create a Treasure token.",
-     "the deck check never saw this work: Whenever Mastermind Plum attacks, exile up to one target card from a graveyard.",
-     "the deck check never saw this work: Whenever you cast a spell, if mana from a Treasure was spent to cast it, you draw a card and you lose 1 life."
+     "the deck check never saw this work: Whenever Mastermind Plum attacks, exile up to one target card from a graveyard."
     ],
     "Nether Traitor": [
      "the deck check never saw this work: Whenever another creature is put into your graveyard from the battlefield, you may pay {B}."
@@ -5562,17 +5469,13 @@
      "the deck check never saw this work: Return target creature or Spacecraft card with mana value 5 or less from your graveyard to the battlefield.",
      "the deck check never saw this work: Then create a Lander token."
     ],
-    "Shizo, Death's Storehouse": [
-     "the deck check never saw this work: {B}, {T}: Target legendary creature gains fear until end of turn."
-    ],
     "The Darkness Crystal": [
      "the deck check never saw this work: {4}{B}{B}, {T}: Put target creature card exiled with The Darkness Crystal onto the battlefield tapped under your control with two additional +1/+1 counters on it.",
      "the engine can't yet do: {4}{B}{B}, {T}: Put target creature card exiled with The Darkness Crystal onto the battlefield tapped under your control with two additional +1/+1 counters on it."
     ],
     "Thieves' Tools": [
      "the deck check never saw this work: Equipped creature can't be blocked as long as its power is 3 or less.",
-     "the deck check never saw this work: When this Equipment enters, create a Treasure token.",
-     "the engine can't yet do: Equipped creature can't be blocked as long as its power is 3 or less."
+     "the deck check never saw this work: When this Equipment enters, create a Treasure token."
     ],
     "Unstoppable Slasher": [
      "the deck check never saw this work: When this creature dies, if it had no counters on it, return it to the battlefield tapped under its owner's control with two stun counters on it."
@@ -5836,8 +5739,8 @@
      "the deck check never saw this work: Put that many cards from the top of your library into your hand.",
      "the deck check never saw this work: Then look at the exiled cards and put them on top of your library in any order.",
      "the deck check never saw this work: {1}, {T}: Exile any number of cards from your hand face down.",
-     "the engine can't yet do: Put that many cards from the top of your library into your hand.",
-     "the engine can't yet do: {1}, {T}: Exile any number of cards from your hand face down."
+     "the engine can't yet do: {1}, {T}: Exile any number of cards from your hand face down.",
+     "the engine can't yet do: {1}, {T}: Exile any number of cards from your hand face down. Put that many cards from the top of your library into your hand. Then look at the exiled cards and put them on top of your library in any order."
     ],
     "Sea Gate Restoration": [
      "the deck check never saw this work: Draw cards equal to the number of cards in your hand plus one.",
