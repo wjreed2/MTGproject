@@ -354,9 +354,9 @@
   {
    "id": "giver",
    "card": "Giver of Runes",
-   "variation": "unread: protection from colorless or a colour",
+   "variation": "parameter: protection from colorless or a colour of your choice",
    "setup": "activate",
-   "expect": "gap recorded, nothing granted"
+   "expect": "the target gets protection from the chosen quality until end of turn"
   },
   {
    "id": "conscription",

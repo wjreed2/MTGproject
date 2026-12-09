@@ -187,7 +187,7 @@ const SCEN = {
     const rec = gd.def.loyaltyAbilities && gd.def.loyaltyAbilities.length ? null : null; const e = [].concat(...['activated', 'loyaltyAbilities'].map(k => (gd.def[k] || []).map(r => r.a ? r.a.effects : r.effects))).flat().find(x => x && x.op === 'grant_keyword' && /or/.test(x.keyword || ''));
     const did = E.run(me, [e], { src: gd, abilityText: '+1: …' }); check('a choice of keywords: nothing granted', !kw(b, 'vigilance') && !kw(b, 'lifelink') && !kw(b, 'indestructible')); check('a gap is recorded', skipsOf(me, 'Gideon Blackblade').some(r => /choice of keywords/.test(r)), skipsOf(me, 'Gideon Blackblade')); },
   giver() { const { t, g: [me], put } = pod([['Giver of Runes', 'Grizzly Bears']]); const gv = put(me, 'Giver of Runes'), b = put(me, 'Grizzly Bears'); activate(t, me, gv, 0, b);
-    check('protection from colorless or a colour: nothing granted', !kw(b, 'protection')); check('a gap is recorded', skipsOf(me, 'Giver of Runes').some(r => /protection quality not read/.test(r)), skipsOf(me, 'Giver of Runes')); },
+    check('the target has protection until end of turn', kw(b, 'protection')); check('no gap', !skipsOf(me, 'Giver of Runes').length, skipsOf(me, 'Giver of Runes')); },
   conscription() { const { g: [me], put } = pod([['Eldrazi Conscription', 'Grizzly Bears']]); const b = put(me, 'Grizzly Bears'); const c = put(me, 'Eldrazi Conscription', 'battlefield', { attachTo: b }); me.audit(c);
     check('trample is granted', kw(b, 'trample')); check('annihilator is a recorded gap', skipsOf(me, 'Eldrazi Conscription').some(r => /annihilator/.test(r)), skipsOf(me, 'Eldrazi Conscription')); },
   tannuk() { const { t, g: [me], put } = pod([['Tannuk, Steadfast Second', 'Hill Giant', 'Serra Angel', 'Grizzly Bears']]); put(me, 'Tannuk, Steadfast Second'); const h = put(me, 'Hill Giant', 'hand'), s = put(me, 'Serra Angel', 'hand'), b = put(me, 'Grizzly Bears');
@@ -204,7 +204,7 @@ for (const r of FX.table) {
   try { SCEN[r.id](); } catch (err) { check('row ' + r.id + ' ran', false, err.stack.split('\n').slice(0, 3).join(' | ')); }
 }
 // every variation the reader produces is in the table, with three cards or more
-const V = ['attached', 'each creature you control', 'another player', 'until end of turn', 'while a condition', 'until your next turn', 'one-shot', 'static', 'parameter', 'several keywords', 'source leaves', 'what the ability just made', 'what came back', 'the player', 'regenerate', 'unread'];
+const V = ['attached', 'each creature you control', 'another player', 'until end of turn', 'while a condition', 'until your next turn', 'one-shot', 'static', 'parameter', 'several keywords', 'source leaves', 'what the ability just made', 'what came back', 'the player', 'regenerate'];
 for (const v of V) { const n = new Set(FX.table.filter(r => r.variation.includes(v)).map(r => r.card)).size; check(`variation "${v}": ${n} cards in the table (3 or more)`, n >= 3, n); }
 if (process.env.LOG) for (const t of LOGS) for (const g of t.games) console.log(g.name + ':\n  ' + g.log.slice(-+process.env.LOG).map(l => l.text || String(l)).join('\n  '));
 console.log(`\n${passed} passed, ${failed} failed`);

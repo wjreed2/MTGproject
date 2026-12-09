@@ -83,6 +83,7 @@ function protectedFrom(g, obj, from, opts) {
     while ((m = re.exec(t))) {
       const w = m[1].toLowerCase();
       if (/everything/.test(w) || (/\bcreatures\b/.test(w) && from.def.isCreature)) return true;
+      if (/^colorless\b/.test(w) && !fc.length) return true;
       { const ty = /\b(artifacts|enchantments|instants|sorceries|planeswalkers|lands)\b/.exec(w); if (ty && from.def.types && from.def.types.has(({ artifacts: 'artifact', enchantments: 'enchantment', instants: 'instant', sorceries: 'sorcery', planeswalkers: 'planeswalker', lands: 'land' })[ty[1]])) return true; }
       if (/each color that'?s not in your commander'?s color identity/.test(w)) { if (fc.some(c => !(g.identity || []).includes(c))) return true; continue; }
       if (/all colors|each color/.test(w)) { if (fc.length) return true; continue; }
@@ -591,6 +592,8 @@ class Table {
     if (!b.has('flying') && !b.has('reach') && ag.chars(attacker).power <= 2 && ag._rulesText('sidar', /creatures your opponents control without flying or reach can'?t block creatures with power 2 or less/i)) return false;
     if (a.has('horsemanship') && !b.has('horsemanship')) return false;           // 702.31b
     // Landwalk (islandwalk, desertwalk…), fear, intimidate, skulk, shadow.
+    // nonbasic / snow / legendary landwalk (702.14c): a land of that kind (Trailblazer's Boots, Barbarian Guides, Livonya Silone)
+    for (const [k, ok] of [['nonbasic landwalk', o => !o.def.supertypes.has('basic')], ['snow landwalk', o => o.def.supertypes.has('snow')], ['legendary landwalk', o => o.def.supertypes.has('legendary')]]) if (a.has(k) && dg.bf.some(o => o.def.isLand && ok(o))) return false;
     for (const k of a) { const lw = /^([a-z]+)walk$/.exec(k); if (lw && lw[1] !== 'plane' && dg.bf.some(o => o.def.isLand && (lw[1] === 'land' || F.hasSub(dg, o, lw[1])))) return false; }
     const bc = blocker.def.colors || [], isArt = blocker.def.types.has('artifact');
     if (a.has('fear') && !isArt && !bc.includes('B')) return false;

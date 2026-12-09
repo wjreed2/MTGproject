@@ -176,7 +176,7 @@ function castCandidates(g) {
   }
   for (const o of g.you.graveyard) {
     if (g.hasFlashback ? g.hasFlashback(o) : (o.def.alternative || []).some(a => a.name === 'flashback')) add(o, 'flashback');
-    if ((o.def.alternative || []).some(a => a.name === 'escape')) add(o, 'escape');
+    if ((o.def.alternative || []).some(a => a.name === 'escape') || g.escapeGrant(o)) add(o, 'escape');
     // Harmonize (702.180, K7b): from the graveyard for its harmonize cost, tapping up to one creature (asked as it is cast).
     if (o.def.harmonize && !o.def.isLand) add(o, 'harmonize');
     // Disturb: the back face, transformed, for the disturb cost.

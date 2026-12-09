@@ -110,7 +110,7 @@ function noMaxHandDef(d) {
  * keyword, and for protection its quality (ch.prot: "from black and from green"; "the chosen color" = the source's choice).
  */
 function grantStatic(ch, rd, src) {
-  if (!rd || rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant') return;
+  if (!rd || rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere') return;
   if (rd.form === 'hexproof_from') { const c = rd.hexFrom === 'chosen' ? src && src.chosenColor : rd.hexFrom; if (c) (ch.hexFrom = ch.hexFrom || []).push(c); return; }
   ch.keywords.add(rd.kw);
   if (rd.form === 'protection') {
@@ -271,7 +271,7 @@ class Game {
         // grant_keyword statics: the wording is read once (engine2/sim/read/grant_keyword.js, e.rd). An unread grant is a
         // gap (Game#audit) and grants nothing.
         const grd = e.op === 'grant_keyword' ? RD_GK.read(e, a, src.def) : null;
-        if (grd && (grd.unread || /^player_/.test(grd.form) || grd.form === 'card_grant')) continue;
+        if (grd && (grd.unread || /^player_/.test(grd.form) || grd.form === 'card_grant' || grd.form === 'read_elsewhere')) continue;
         // Old Way Phyrexian: "Creatures you control with toxic lose toxic and gain infect." Applied after every other grant
         // (_chars), so a creature that was given toxic loses it too (613.8 dependency).
         if (grd && grd.subject && grd.subject.lose) { out.push({ src, e: { op: 'lose_gain', lose: grd.subject.lose, gain: grd.subject.gain }, filter: { types: ['creature'], controller: 'you' }, self: false, cross: false }); continue; }
@@ -1153,6 +1153,25 @@ class Game {
   }
   addMod(obj, mod) { if (mod && mod.ts == null) mod.ts = BLANK.stamp(this); (obj.mods = obj.mods || []).push(mod); this.dirty(); }
   /** Can this graveyard card be cast with flashback: its own, or granted this turn (Snapcaster Mage, effects grant_ability)? */
+  /**
+   * Escape granted to a graveyard card it doesn't have itself (Underworld Breach, The Master of Keys: a static of this
+   * player's permanents; The Grim Captain's Locker: obj.escGrant until end of turn). { mana | null, n } or null.
+   */
+  escapeGrant(obj) {
+    if (!obj || obj.zone !== 'graveyard' || (obj.def.alternative || []).some(a => a.name === 'escape')) return null;
+    const now = this.table ? this.table.turnId() : this.turnKey;
+    if (obj.escGrant && obj.escGrant.until === now) return obj.escGrant;
+    for (const src of this.bf) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword') continue;
+      const rd = RD_GK.read(e, rec.a, src.def);
+      if (rd.form !== 'card_grant' || rd.kw !== 'escape' || src.neutered || !this.active(src, rec)) continue;
+      if (rd.nonland && obj.def.isLand) continue;
+      const f = e.target && e.target.object;
+      if (f && !F.matches(this, Object.assign({}, f, { zone: null, all: false, controller: null }), obj, src)) continue;
+      return rd.escape;
+    }
+    return null;
+  }
   hasFlashback(obj) { return obj.zone === 'graveyard' && (obj.def.alternative.some(a => a.name === 'flashback') || (!!obj.fbGrant && obj.fbGrant === (this.table ? this.table.turnId() : this.turnKey))); }
 
   // ── life & winning ────────────────────────────────────────────────────────
@@ -2758,7 +2777,7 @@ class Game {
   spellCost(obj, mode) {
     const d = obj.def;
     let base = d.cost;
-    if (mode === 'flashback' || mode === 'escape' || ALT_MODES.has(mode)) { const alt = d.alternative.find(a => a.name === mode); base = !alt && mode === 'flashback' && this.hasFlashback(obj) ? d.cost : parseCost(alt && alt.cost); }   // granted flashback: its mana cost
+    if (mode === 'flashback' || mode === 'escape' || ALT_MODES.has(mode)) { const alt = d.alternative.find(a => a.name === mode), eg = !alt && mode === 'escape' ? this.escapeGrant(obj) : null; base = !alt && mode === 'flashback' && this.hasFlashback(obj) ? d.cost : eg ? (eg.mana ? parseCost(eg.mana) : d.cost) : parseCost(alt && alt.cost); }   // granted flashback / escape: its mana cost or the grant's   // granted flashback: its mana cost
     if (mode === 'free') base = parseCost('');
     if (mode === 'harmonize' || mode === 'freerunning') base = parseCost(d[mode] || '');      // K7b: paid rather than its mana cost
     if (mode === 'impending') base = parseCost((d.impending && d.impending.cost) || '');
@@ -2929,7 +2948,7 @@ class Game {
     if (mode === 'mutate' && !this.mutateHost(obj)) return null;                                  // mutate: onto a non-Human creature you own
     // Escape: from the graveyard, for the escape cost and exiling N other cards from the graveyard.
     let escapeN = 0;
-    if (mode === 'escape') { escapeN = escapeExile(d); if (obj.zone !== 'graveyard' || escapeN == null || this.you.graveyard.filter(o => o !== obj).length < escapeN) return null; }
+    if (mode === 'escape') { escapeN = escapeExile(d); if (escapeN == null) { const eg = this.escapeGrant(obj); if (eg) escapeN = eg.n; } if (obj.zone !== 'graveyard' || escapeN == null || this.you.graveyard.filter(o => o !== obj).length < escapeN) return null; }
     // "Enchant opponent" (Tenuous Truce): an Aura spell targets what it will enchant (303.4a); no opponent it can target, no cast (601.2c).
     if (d.isAura && enchantsOpp(d) && this.table && !this.targetableOpps().length) return null;
     // an Aura spell targets what it will enchant (303.4a, 601.2c): with no legal one it can't be cast
@@ -3393,7 +3412,7 @@ class Game {
       }
     }
     if (info.mode === 'escape') {   // exile N other cards from the graveyard; the permanent "escaped" (Uro)
-      const n = escapeExile(d) || 0, cands = this.you.graveyard.filter(o => o !== obj);
+      const n = escapeExile(d) != null ? escapeExile(d) : ((info.escapeGrant || this.escapeGrant(obj) || {}).n || 0), cands = this.you.graveyard.filter(o => o !== obj);
       const picks = (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n);
       for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
       this.note(`    escape: exiles ${picks.map(o => o.def.name).join(', ')}`);

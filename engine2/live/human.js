@@ -833,6 +833,12 @@ function makeHumanPilot(D) {
       return opts[i] || dflt;
     },
     /** "As this enters, choose a color." */
+    /** "Protection from colorless or from the color of your choice": which one. */
+    chooseProtection(g, src, opts, targets) {
+      const dflt = ai.chooseProtection(g, src, opts, targets), word = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
+      const i = D.pickOne({ card: src, text: `${src.def.name}: protection from what for ${(targets || []).map(o => o.def.name).join(', ')}?`, options: opts.map(o => word[o] || o.replace(/^from /, '')), dflt: Math.max(0, opts.indexOf(dflt)) });
+      return opts[i] || dflt;
+    },
     chooseColor(g, obj) {
       const dflt = ai.chooseColor(g, obj), list = ['W', 'U', 'B', 'R', 'G'], word = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
       const i = D.pickOne({ card: obj, text: `${obj.def.name}: choose a colour`, options: list.map(c => word[c]), dflt: Math.max(0, list.indexOf(dflt)) });

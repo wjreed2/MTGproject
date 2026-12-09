@@ -939,7 +939,7 @@ function makePilot(options) {
       if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr });
     }
     for (const o of g.you.graveyard) if (g.hasFlashback(o)) add(o, 'flashback');
-    for (const o of g.you.graveyard) if (o.def.alternative.some(a => a.name === 'escape')) add(o, 'escape');
+    for (const o of g.you.graveyard) if (o.def.alternative.some(a => a.name === 'escape') || (g.escapeGrant && g.escapeGrant(o))) add(o, 'escape');
     // Harmonize (K7b): from the graveyard whenever it is worth casting (the creature to tap: chooseHarmonize).
     for (const o of g.you.graveyard) if (o.def.harmonize && !o.def.isLand) add(o, 'harmonize');
     // Freerunning (K7b): once an Assassin or commander of ours dealt combat damage to a player this turn, the freerunning cost
@@ -1970,6 +1970,20 @@ function makePilot(options) {
       let best = 0, bv = -Infinity;
       rooms.forEach((r, i) => { const v = effects.estimate(g, r.effects || [], {}); if (v > bv) { bv = v; best = i; } });
       return best;
+    },
+    /**
+     * Protection from one quality among `opts` ('from colorless' / 'from artifacts' or a colour letter), for `targets`
+     * (Giver of Runes, Angelic Intervention): the quality most of the opponents' nonland permanents have.
+     */
+    chooseProtection(g, src, opts, targets) {
+      const n = new Map(opts.map(o => [o, 0]));
+      for (const o of g.foreignBf ? g.foreignBf() : []) {
+        if (o.def.isLand) continue;
+        for (const c of o.def.colors || []) if (n.has(c)) n.set(c, n.get(c) + 1);
+        if (!(o.def.colors || []).length && n.has('from colorless')) n.set('from colorless', n.get('from colorless') + 1);
+        if (o.def.types.has('artifact') && n.has('from artifacts')) n.set('from artifacts', n.get('from artifacts') + 1);
+      }
+      return [...n].sort((a, b) => b[1] - a[1])[0][0];
     },
     chooseColor(g, obj) {
       const n = { W: 0, U: 0, B: 0, R: 0, G: 0 };

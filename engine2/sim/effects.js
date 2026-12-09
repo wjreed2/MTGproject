@@ -2122,7 +2122,16 @@ const OPS = {
       g.youHexproof = g.table.turnId(); g.note(`    ${g.name} has hexproof until end of turn`);
       return true;
     }
-    if (rd.form === 'player_shroud' || rd.form === 'player_hexproof_static' || rd.form === 'card_grant') return false;   // a static of the player's (Game#playerStatic)
+    // "Until end of turn, each creature card in your graveyard gains escape" (The Grim Captain's Locker): those cards, this turn
+    if (rd.form === 'card_grant' && rd.kw === 'escape' && rd.escape) {
+      if (ctx.announcing) return false;
+      const f = e.target && e.target.object, now = g.table ? g.table.turnId() : g.turnKey;
+      const cs = g.you.graveyard.filter(o => !(f && !F.matches(g, Object.assign({}, f, { zone: null, all: false, controller: null }), o, ctx.src)) && !(rd.nonland && o.def.isLand));
+      for (const o of cs) o.escGrant = Object.assign({ until: now }, rd.escape);
+      if (cs.length) g.note(`    ${cs.length} card${cs.length > 1 ? 's' : ''} in the graveyard gain escape until end of turn`);
+      return cs.length > 0;
+    }
+    if (rd.form === 'player_shroud' || rd.form === 'player_hexproof_static' || rd.form === 'card_grant' || rd.form === 'read_elsewhere') return false;   // a static of the player's (Game#playerStatic)
     if (rd.form === 'prepared') { if (!ctx.src || ctx.src.zone !== 'battlefield' || !ctx.src.def.prepDef) return false; ctx.src.prepared = true; g.dirty(); return true; }
     // Who: what this ability just made ("That token gains haste"), the creature the pump before it targeted, or the
     // effect's own target / subject (ownTargets).
@@ -2135,7 +2144,12 @@ const OPS = {
     if (rd.form === 'protection') {
       // 702.16: the quality, read where damage, blocking, targeting and attachment are decided (table.protectedFrom).
       let prot = rd.prot;
-      if (rd.protChoose === 'colour') {
+      if (rd.protChoose === 'colour' && rd.protAlso && targets.length) {
+        // a choice among a fixed quality and a colour (pilot.chooseProtection; the person is asked: human.js)
+        const q = g.pilot.chooseProtection ? g.pilot.chooseProtection(g, ctx.src, [rd.protAlso, 'W', 'U', 'B', 'R', 'G'], targets) : 'W';
+        prot = COLOUR_WORD[q] ? 'from ' + COLOUR_WORD[q] : q;
+        if (COLOUR_WORD[q]) ctx.chosenColor = q;
+      } else if (rd.protChoose === 'colour') {
         const c = ctx.chosenColor || (targets.length ? (g.pilot.chooseColor ? g.pilot.chooseColor(g, ctx.src, Object.assign({}, ctx, { forProtection: targets })) : 'W') : null);
         if (!c) return false;
         ctx.chosenColor = c; prot = 'from ' + COLOUR_WORD[c];

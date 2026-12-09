@@ -47,7 +47,7 @@ const GRANT_READ = new Set([
   'training', 'decayed', 'protection', 'ward', 'toxic', 'riot', 'enlist', 'exploit', 'umbra armor', 'totem armor',
   // restriction keywords (rules.js restrictionKeywords; Table#canBlock, Game#forceGoaded, pilot canAttack)
   'cant_attack', 'cant_block', 'blocked_only_by_black',
-  'islandwalk', 'swampwalk', 'forestwalk', 'mountainwalk', 'landwalk', 'desertwalk',
+  'islandwalk', 'swampwalk', 'forestwalk', 'mountainwalk', 'plainswalk', 'landwalk', 'desertwalk', 'nonbasic landwalk', 'snow landwalk', 'legendary landwalk',
 ]);
 const ALIAS = { "can't be blocked": 'unblockable', 'cant be blocked': 'unblockable' };
 
@@ -60,11 +60,14 @@ function protQuality(words) {
   if (!w) return null;
   // the colour is chosen as the ability resolves ("of your choice") or was chosen earlier ("the chosen color", "that color")
   if (/^(?:from )?(?:the )?(?:colou?r of your choice|chosen colou?r)$/.test(w)) return { protChoose: 'colour' };
+  // "from colorless or from the color of your choice" (Giver of Runes, Angelic Intervention), "from artifacts or from the
+  // color of your choice" (Apostle's Blessing, Razor Barrier): one quality chosen as it resolves, among these
+  { const m = /^from (colorless|artifacts) or from the colou?r of your choice$/.exec(w); if (m) return { protChoose: 'colour', protAlso: 'from ' + m[1] }; }
   const t = /^from /.test(w) ? w : 'from ' + w;
   // qualities table.protectedFrom reads: colours (any list "from X, from Y, and from Z"), each colour / all colours,
   // everything, a card type (creatures, artifacts, enchantments, instants, sorceries, planeswalkers, lands), multicolored, monocolored, and "each color that's not in your commander's color identity"
   const parts = t.split(/,?\s*(?:and\s+)?from\s+/).filter(Boolean);
-  const known = p => COLOURS[p] || /^(everything|creatures|artifacts|enchantments|instants|sorceries|planeswalkers|lands|each colou?r|all colou?rs|multicolou?red|monocolou?red|each colou?r that'?s not in your commander'?s colou?r identity)$/.test(p);
+  const known = p => COLOURS[p] || /^(everything|colorless|creatures|artifacts|enchantments|instants|sorceries|planeswalkers|lands|each colou?r|all colou?rs|multicolou?red|monocolou?red|each colou?r that'?s not in your commander'?s colou?r identity)$/.test(p);
   return parts.length && parts.every(known) ? { prot: t } : null;
 }
 
@@ -76,6 +79,8 @@ function read(e, a, def) {
   const rd = { kw: ALIAS[raw] || raw, until: untilOf(e), form: 'plain' };
   const param = norm(e.keyword_param);
   const who = e.target && e.target.who, f = e.target && e.target.object;
+  // "Enchanted creature loses all abilities and is a …" (Witness Protection): blank.js swaps the host's def (def.blankAura)
+  if (!raw && def && (def.blankAura || def.blankStatic) && /\bloses all abilities\b/i.test(text || at)) { rd.form = 'read_elsewhere'; rd.where = 'blank.js'; return (e.rd = rd); }
   if (!raw) { rd.unread = 'no keyword: ' + (text || at || '(no words)'); return (e.rd = rd); }
   // "gains your choice of …" (Gideon Blackblade, Wingnut, Jodah's Avenger): a choice of keyword, not modelled
   if (/,|\bor\b/.test(raw) || /\byour choice of\b/i.test(text)) { rd.unread = 'a choice of keywords: ' + (text || raw); return (e.rd = rd); }
@@ -127,6 +132,18 @@ function read(e, a, def) {
   // (Ninja Teen: cards.js def.gySneak, Game#ninjutsu), "Artifact cards and red creature cards in your hand have warp {2}{R}"
   // (Tannuk: live/legal.js altOf, `cost`).
   if (rd.kw === 'sneak' && kind === 'static' && /\bcreature cards in your graveyard have sneak\b/i.test(at)) { rd.form = 'card_grant'; rd.zone = 'graveyard'; rd.cost = param || null; return (e.rd = rd); }
+  // Escape granted to graveyard cards (Underworld Breach, The Master of Keys, The Grim Captain's Locker): `escape` =
+  // { mana: '{3}{B}' | null (the card's own mana cost), n: other cards exiled }; `nonland` when the subject is "each nonland
+  // card in your graveyard" (the data drops it). Read by Game#escapeGrant (castable, pilot, live/legal.js).
+  if (rd.kw === 'escape') {
+    const NUMS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
+    const w = (param || at).toLowerCase(), m = /exile (\w+) other cards? from your graveyard/.exec(w), own = /the card'?s mana cost/.test(w), mm = /^((?:\{[^}]+\})+)/.exec(param);
+    const n = m ? NUMS[m[1]] || parseInt(m[1], 10) : null;
+    if (!n || !(own || mm)) { rd.unread = 'escape cost not read: ' + (param || at); return (e.rd = rd); }
+    rd.form = 'card_grant'; rd.zone = 'graveyard'; rd.escape = { mana: own ? null : mm[1], n };
+    if (/\beach nonland card in your graveyard has escape\b/i.test(at)) rd.nonland = true;
+    return (e.rd = rd);
+  }
   // "Each Sliver spell you cast has replicate. The replicate cost is equal to its mana cost" (Hatchery Sliver: Game#replicateSpec)
   if (rd.kw === 'replicate' && kind === 'static' && /\beach sliver spell you cast has replicate\b/i.test(at)) { rd.form = 'card_grant'; rd.zone = 'stack'; return (e.rd = rd); }
   if (rd.kw === 'warp' && kind === 'static' && f && f.zone === 'hand' && /^(\{[^}]+\})+$/.test(param)) { rd.form = 'card_grant'; rd.zone = 'hand'; rd.cost = param; return (e.rd = rd); }
