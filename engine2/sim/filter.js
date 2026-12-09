@@ -1,4 +1,6 @@
 'use strict';
+// Whose turn it is: at a table the active player; a lone goldfish game marks the other turns with phase 'opp'.
+const myTurn = g => (g.table ? g.table.active === g : g.phase !== 'opp');
 // engine2/sim — ObjectFilter matching, quantities and conditions against live game state.
 // Free-text residue is interpreted through a small phrase table; anything left over is
 // treated as NOT matching and logged, so an unreadable filter can never speed a deck up.
@@ -806,7 +808,7 @@ function condition(g, cond, ctx) {
     { const nc = /^as long as (?:this creature|it) has ([a-z]+|\d+) or more counters on it$/.exec(t); if (nc && num(nc[1]) != null) { const o = (ctx && ctx.obj) || src; return !!o && Object.values(o.counters || {}).reduce((k, v) => k + (v > 0 ? v : 0), 0) >= num(nc[1]); } }   // Hero of Bretagard: counters of every kind   // effects restriction: Game#mayAttackAt   // effects gain_life: the players ctx.drewWho names
     if (/^if both targets are still legal as this ability resolves$/.test(t)) return true;
     if (/^if an? (creature|permanent|artifact|enchantment) is destroyed this way$/.test(t)) return !!(ctx && ctx.removed);
-    if (/^each player who can'?t$/.test(t)) return false;
+    if (/^each (player|opponent) who can'?t$/.test(t)) return !!(ctx && ctx.couldntSac && ctx.couldntSac.size);   // effects.js whoCant: the players a forced sacrifice found nothing for
     if (/^if your life total is less than your starting life total$/.test(t)) return g.you.life < 40;
     if (/^whenever you (water|earth|fire|air)bend\b/.test(t)) return true;
     if (/^if you'?ve done all four this turn$/.test(t)) return g.bentAll();
@@ -894,7 +896,7 @@ function condition(g, cond, ctx) {
     if (/^if (this creature|it) (isn'?t|is not) monstrous$/.test(t)) return !(src && src.monstrous);
     sm = /^as long as an opponent controls an? ([a-z]+)$/.exec(t);
     if (sm) return g.foreignBf().some(o => o.def.types.has(sm[1]) || o.def.subLc.includes(sm[1]));
-    if (/^during each of your turns$/.test(t)) return g.phase !== 'opp';
+    if (/^during each of your turns$/.test(t)) return myTurn(g);
     sm = /^during your turn, as long as [a-z' ,-]+ has one or more ([a-z]+) counters on (him|her|it|them)$/.exec(t);
     if (sm && src) return g.phase !== 'opp' && ((src.counters || {})[sm[1]] || 0) > 0;
     if (/^during each other player'?s untap step$/.test(t)) return false;                    // done by the untap step itself (Game._othersUntap)
@@ -973,7 +975,9 @@ function condition(g, cond, ctx) {
     if (/^attacks for the first time each turn$/.test(t)) return !g.combat || g.combat.index === 0;
     if (/^attacks alone$/.test(t)) return !!g.combat && g.combat.attackers.length === 1;
     if (/^if defending player controls more lands than you$/.test(t)) { const p = (src && g.attackPlan && g.attackPlan.get(src)) || ev.opp; const mine = g.bf.filter(o => o.def.isLand).length; return p ? (p.game ? p.game.bf.filter(o => o.def.isLand).length : p.lands || 0) > mine : null; }
-    if (/^this creature or another permanent enters from a graveyard$/.test(t)) return ev.from === 'graveyard';
+    // River Kelpie ("a graveyard": anyone's), Flayer of the Hatebound ("your graveyard": a card you own), Triarch Praetorian.
+    { const eg = /^(?:when(?:ever)? )?(?:(?:this creature or another (?:creature|permanent)|this (?:creature|permanent)|another (?:creature|permanent)|a (?:creature|permanent)) enters? )?from (a|your) graveyard$/.exec(t);
+      if (eg) { if (ev.from !== 'graveyard') return false; if (eg[1] === 'a') return true; return !!eo && (eo.ownerCard ? eo.ownerCard.h === g : (eo.home || g) === g && !eo.stolen); } }
     if (/^if they entered or were cast from a graveyard$/.test(t)) return ev.from === 'graveyard' || !!(eo && eo.castFrom === 'graveyard');
     if (/^if you didn'?t activate a loyalty ability of a planeswalker this turn$/.test(t)) return g.loyaltyKey !== g.turnKey;
     if (/^if it doesn'?t have the same name as another creature you control or a creature card in your graveyard$/.test(t) && eo) return !g.bf.some(o => o !== eo && g.isCreature(o) && o.def.name === eo.def.name) && !g.you.graveyard.some(o => o.def.isCreature && o.def.name === eo.def.name);
@@ -1115,8 +1119,8 @@ function condition(g, cond, ctx) {
   if (/city'?s blessing/.test(t)) { if (g.bf.length >= 10) g.you.blessing = true; return /^unless\b/.test(t) ? !g.you.blessing : !!g.you.blessing; }   // "can't attack or block unless you have the city's blessing" (Wayward Swordtooth)
   // Anger: "As long as this card is in your graveyard and you control a Mountain".
   { const gy = /^as long as this card is in your graveyard(?: and (.+))?$/.exec(t); if (gy) { if (!src || src.zone !== 'graveyard') return false; return gy[1] ? condition(g, { text: 'as long as ' + gy[1] }, ctx) : true; } }
-  if (/^(during|as long as it'?s|if it'?s) your turn$/.test(t)) return g.phase !== 'opp';
-  { const yt = /^(?:as long as|if) it'?s your turn and (.+)$/.exec(t); if (yt) { if (g.phase === 'opp') return false; return condition(g, { text: 'as long as ' + yt[1] }, ctx); } }
+  if (/^(during|as long as it'?s|if it'?s) your turn$/.test(t)) return myTurn(g);   // at a table: the active player (Kheru Goldkeeper)
+  { const yt = /^(?:as long as|if) it'?s your turn and (.+)$/.exec(t); if (yt) { if (!myTurn(g)) return false; return condition(g, { text: 'as long as ' + yt[1] }, ctx); } }
   // "Whenever an Aura you control enters, if you cast it" (Light-Paws): "it" is what entered, not the source.
   if (/^if you cast it( from your hand)?$/.test(t)) { const it = ctx && ctx.evt && ctx.evt.obj && ctx.evt.event === 'etb' ? ctx.evt.obj : src; return !!(it && it.wasCast && (!/from your hand/.test(t) || it.castFrom === 'hand')); }
   { const pa = /^(?:whenever )?a player attacks with (\w+) or more creatures$/.exec(t); if (pa) return !!(ctx && ctx.evt && (ctx.evt.amount || 0) >= (WORD_NUM[pa[1]] || +pa[1] || 99)); }

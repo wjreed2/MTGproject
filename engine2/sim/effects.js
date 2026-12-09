@@ -64,6 +64,11 @@ function side(e, ctx, dflt) {
     default: return dflt;
   }
 }
+// "Each player sacrifices a creature … Each player who can't discards a card" (Plaguecrafter): the players a forced sacrifice
+// found nothing to sacrifice for, so a following "each player/opponent who can't" clause acts on exactly them.
+function cantSac(ctx, h) { (ctx.couldntSac || (ctx.couldntSac = new Set())).add(h); }
+const WHO_CANT = /^each (player|opponent) who can'?t$/i;
+function whoCant(e, ctx) { return e.condition && WHO_CANT.test(String(e.condition.text || '').trim()) ? (ctx.couldntSac || new Set()) : null; }
 function oppsFor(g, s) { return s === 'opps' || s === 'all' ? g.livingOpps() : s === 'opp1' ? [g.targetOpp()].filter(Boolean) : s === 'that' ? [g.thatOpp].filter(o => o && !o.dead) : []; }
 
 // "…unless that player pays {1}" / "that player may pay {2}. If the player doesn't, …": a tax an
@@ -573,7 +578,9 @@ function ownTargets(g, e, ctx, opts) {
   if (isAnaphor(e) && ctx.aimed && ctx.aimed.length) { const was = ctx.aimed; return chosen(g, e, ctx, () => was.filter(o => o.zone === 'battlefield')); }
   // "Another target creature you control gains toxic 1 and hexproof from that color" (Skrelv): the data split one target
   // into two effects, the second with no words. An ability whose text says "target" once has one target: the same one.
-  if (!e.text && ctx.aimed && ctx.aimed.length && ((ctx.abilityText || '').match(/\btarget\b/gi) || []).length === 1) { const was = ctx.aimed; return chosen(g, e, ctx, () => was.filter(o => o.zone === 'battlefield')); }
+  // (also a clause of the same sentence the data gave its own words: "Put two +1/+1 counters and a flying counter on target
+  // creature", Kheru Goldkeeper's Renew)
+  if ((!e.text || /^and\b/i.test(String(e.text).trim())) && ctx.aimed && ctx.aimed.length && ((ctx.abilityText || '').match(/\btarget\b/gi) || []).length === 1) { const was = ctx.aimed; return chosen(g, e, ctx, () => was.filter(o => o.zone === 'battlefield')); }
   // "Otherwise, put a +1/+1 counter on a creature you control" (Primal Empathy): a trigger whose text never says "target",
   // where the data gave a wordless effect a target anyway. Not a target (115.1): chosen as it resolves, by its controller.
   if (ctx.trigger && !e.text && f && !f.all && e.target && e.target.n_targets && (!who || who === 'you') && f.controller === 'you' && String(ctx.abilityText || '').trim() && !/\btargets?\b/i.test(ctx.abilityText || '')) {
@@ -584,7 +591,10 @@ function ownTargets(g, e, ctx, opts) {
     return (g.pilot.chooseCreatures(g, cands, n, e.op === 'put_counter' ? 'counters' : 'pump', ctx) || []).filter(o => cands.includes(o)).slice(0, n);
   }
   return chosen(g, e, ctx, () => {
-    const cands = pool().filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj));
+    // "Put … counters on target creature" with no controller named (opts.anyController): any creature on the table is a legal
+    // target (115.1); the person is offered all of them. The AI still picks among its own.
+    const wide = opts && opts.anyController && g.isHuman && g.table && f && !f.controller && who === 'any' && isTargeted(e);
+    const cands = (wide ? pool().concat(g.foreignBf().filter(o => (!creatureOnly || (o.home || g).isCreature(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o))) : pool()).filter(o => wide ? true : F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj));
     if (!cands.length) return [];
     const n = (e.target && e.target.n_targets) || 1;
     // Cast in response to help one particular permanent.
@@ -673,12 +683,15 @@ const OPS = {
     // "Target player discards" is aimed at an opponent; "that player discards" (Sword of Feast and Famine) at the one just hit.
     const tp = e.target && e.target.who === 'target_player' && g.table && !/\byou discard\b/i.test(e.text || '');
     const s = tp ? (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && /\bthat player\b/i.test(e.text || '') ? 'that' : 'opp1') : side(e, ctx, 'you');
+    const only = whoCant(e, ctx);                           // "Each player who can't discards a card": only those players
     if (s !== 'you') {                                       // opponents discard: only their hand size is tracked
       const k = F.quantity(g, e.n, ctx, 1);
-      ctx.couldntDiscard = oppsFor(g, s).filter(o => !(o.hand > 0)).length;     // "for each opponent who can't" (Aclazotz)
-      for (const o of oppsFor(g, s)) o.hand = k == null || !Number.isFinite(k) ? 0 : Math.max(0, o.hand - k);
+      const who = oppsFor(g, s).filter(o => !only || only.has(o.game));
+      ctx.couldntDiscard = who.filter(o => !(o.hand > 0)).length;     // "for each opponent who can't" (Aclazotz)
+      for (const o of who) o.hand = k == null || !Number.isFinite(k) ? 0 : Math.max(0, o.hand - k);
       if (s !== 'all') return false;
     }
+    if (only && !only.has(g)) return false;
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null) { if (/hand/i.test((e.n && e.n.formula) || e.text || '')) n = g.you.hand.length; else return skip(g, ctx, 'discard amount: ' + ((e.n && e.n.formula) || e.text || '')); }
     n = Math.min(n, g.you.hand.length);
@@ -915,6 +928,16 @@ const OPS = {
     if (regenNext && !ctx.announcing) ctx.skipNext = true;
     return removal(g, e, ctx, (o, h) => { const r = (h || g).destroy(o, noRegen ? { noRegen } : undefined); if (o.zone === 'graveyard' && !o.isToken) (ctx.wentToGy = ctx.wentToGy || []).push(o); return r; }); },   // "put into a graveyard this way" (Zero Point Ballad)
   bounce(g, e, ctx) {
+    // "Put your commander into your hand from the command zone" (Command Beacon): a commander this player owns that is in the
+    // command zone; with two there, the player chooses one. (The commander tax counts casts, so it stays as it was, 903.8.)
+    if (e.zone_from === 'command' && e.zone_to === 'hand' && /\byour commander\b/i.test(e.text || '')) {
+      if (ctx.announcing) return false;
+      const cands = g.you.command.filter(o => o.isCommander);
+      const o = cands.length > 1 ? g.pilot.chooseCards(g, cands, 1, 'hand')[0] : cands[0];
+      if (!o) return false;
+      g.note(`    ${o.def.name} goes from the command zone to ${g.name}'s hand`); g.move(o, 'hand');
+      return o.zone === 'hand';
+    }
     // "Put all cards exiled with this enchantment into their owners' hands" (Connecting the Dots, Bomat Courier, Kyren Archive):
     // what its own exile marked (exiledWith, below), wherever the source is now (it was sacrificed as a cost).
     if (e.zone_from === 'exile' && /\ball cards exiled with (?:this (?:artifact|creature|enchantment|permanent)|~)\b/i.test(((e.target && e.target.object && e.target.object.text) || '') + ' ' + (e.text || ''))) {
@@ -1303,6 +1326,7 @@ const OPS = {
           cands = cands.filter(o => val(o) === top);
         }
         if (optional) { if (any || g.table.active !== g) break; cands = cands.filter(o => o.isToken && og.chars(o).power <= 1); if (!cands.length) continue; }
+        if (!cands.length) cantSac(ctx, og);   // "Each player who can't discards a card" (Plaguecrafter)
         for (const o of (f.all ? cands : og.pilot.chooseSacrifice(og, cands, Math.min(k, cands.length), ctx.src || null))) { og.sacrifice(o); any = true; }   // the source: the person's question names it
       }
       g.table.settle();
@@ -1321,6 +1345,7 @@ const OPS = {
     const n = F.quantity(g, e.n, ctx, 1);
     if (n == null) return skip(g, ctx, 'sacrifice amount');
     let cands = F.select(g, f, ctx.src);
+    if (!cands.length && !ctx.announcing) cantSac(ctx, g);
     // "You may sacrifice a Zombie. If you do, draw a card": only something cheap — never the card offering it, a commander or a real creature.
     if (/\byou may sacrifice\b/i.test(e.text || '') && !ctx.activated) {
       if (g.pilot.chooseMay) { if (!cands.length || !g.pilot.chooseMay(g, ctx, e.text)) return false; }
@@ -2079,11 +2104,12 @@ const OPS = {
       for (const o of back) { (o.home || g).addCounter(o, kind, n); g.note(`    ${n > 1 ? n + ' ' : 'a '}${kind} counter${n > 1 ? 's' : ''} on ${o.def.name}`); }
       return back.length > 0;
     }
-    const targets = ownTargets(g, e, ctx, { creatures: isPT, selfAny: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
-    // "Distribute three counters among up to three targets": the total is n, not n each.
+    const targets = ownTargets(g, e, ctx, { creatures: isPT, selfAny: true, anyController: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
+    // "Distribute three counters among up to three targets": the total is n, not n each. (Each permanent's own controller's
+    // rules apply: addCounter on o.home.)
     if (targets.length > 1 && /\bdistribute|\bdivided\b/i.test(e.text || '')) {
-      for (let i = 0; i < n; i++) g.addCounter(targets[i % targets.length], kind, 1);
-    } else for (const o of targets) g.addCounter(o, kind, n);
+      for (let i = 0; i < n; i++) { const o = targets[i % targets.length]; (o.home || g).addCounter(o, kind, 1); }
+    } else for (const o of targets) (o.home || g).addCounter(o, kind, n);
     if (isPT) g.sba();
     return targets.length > 0;
   },
@@ -5092,6 +5118,24 @@ function graveyardReady(g, list, ctx, min) {
 
 // After "reveal … until you reveal a … card" (peek): "put that card into your hand" and "all other cards revealed this way
 // into your graveyard" (Hermit Druid).
+// "Whenever this creature or another creature enters from your graveyard, that creature deals damage equal to its power to any
+// target" (Flayer of the Hatebound): the creature the trigger is about is the source of the damage and "its" power, not the
+// card with the trigger. (As it last was, if it has left: filter.quantity reads src.lastPower.)
+{ const damage0 = OPS.damage;
+  OPS.damage = function (g, e, ctx) {
+    const o = ctx && ctx.trigger && ctx.evt && ctx.evt.obj;
+    if (o && o !== ctx.src && o.def && /^(?:that creature|it) deals damage equal to its power\b/i.test(String(e.text || '').trim())) {
+      for (const k of ['picked', 'tpPick', 'anyPick']) if (!ctx[k]) ctx[k] = new Map();   // target choices land on the real context
+      if (!ctx.announced) ctx.announced = new Set();
+      const c2 = Object.create(ctx); c2.src = o;
+      const r = damage0.call(this, g, e, c2);
+      if (c2.amount != null) ctx.amount = c2.amount;
+      return r;
+    }
+    return damage0.call(this, g, e, ctx);
+  };
+}
+
 { const draw0 = OPS.draw, mill0 = OPS.mill;
   OPS.draw = function (g, e, ctx) {
     if (ctx.revealHit !== undefined && ctx.revealed && /^put (?:that card|it) into your hand\b/i.test(String(e.text || '').trim())) {
