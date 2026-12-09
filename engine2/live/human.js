@@ -625,6 +625,12 @@ function makeHumanPilot(D) {
       const pick = D.chooseStack(list, null, `${src ? src.def.name + ': c' : 'C'}ounter which spell? (${items.map(it => it.label || it.obj.def.name).join(', ')})`);
       return (pick && pick.it) || dflt;
     },
+    /** "Copy target … spell you control" (Double Major, Twinning Staff): which spell on the stack is copied. */
+    chooseCopySpell(g, items, src) {
+      const dflt = ai.chooseCopySpell(g, items), list = items.map(it => ({ obj: it.obj, g: it.g, it }));
+      const pick = D.chooseStack(list, null, `${src ? src.def.name + ': c' : 'C'}opy which spell? (${items.map(it => it.label || it.obj.def.name).join(', ')})`);
+      return (pick && pick.it) || dflt;
+    },
     /** Snapcaster Mage, Flashback: which instant or sorcery card in the graveyard gains flashback. */
     /** "Exile target … card from a graveyard" (Deathrite Shaman): which card, in any graveyard. */
     chooseGraveyardTargets(g, cands, n, src) {
