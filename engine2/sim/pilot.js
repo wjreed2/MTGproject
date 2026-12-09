@@ -1624,6 +1624,8 @@ function makePilot(options) {
       const worth = o => (o === src ? 1000 : 0) + (comboPlan(g) && comboWanted(g, o.def) ? -1000 : 0) + (o.isCommander ? 500 : 0) + (o.isToken ? 0 : 50) + o.def.mv * 5 + (g.isCreature(o) ? g.chars(o).power : 0) + grown(o) + doomed(o);
       return cands.slice().sort((a, b) => worth(a) - worth(b)).slice(0, n);
     },
+    /** "Put any number of / up to N … cards": the AI takes as many as chooseCards would (none is allowed; human.js asks). */
+    chooseUpTo(g, cands, n, to) { return this.chooseCards(g, cands, n, to); },
     chooseCards(g, cands, n, to) {
       const want = o => !comboPlan(g) ? (to !== 'graveyard' ? pairWant(g, o.def) : 0) : comboWanted(g, o.def) ? 1000 + comboWant(g, o.def) : (to !== 'graveyard' && isHost(g, o.def) && o.zone !== 'battlefield' && !g.bf.some(x => isHost(g, x.def))) ? 900 : (to !== 'graveyard' && comboWant(g, o.def) > 0) ? 600 + comboWant(g, o.def) : 0;
       const score = o => want(o) + (o.def.isLand ? (to === 'battlefield' ? 75 : keepValue(g, o)) : keepValue(g, o) + (to === 'battlefield' ? o.def.mv * 3 : 0));
@@ -2395,7 +2397,7 @@ function makePilot(options) {
       // Mandatory draws still to come this combat (one per attacker) are spoken for first.
       const pending = g.combat && g.combat.attackers ? f.hit * g.combat.attackers.length : 0;
       if (lib - n < Math.max(12, 2 * f.turn + 2 + pending)) return true;
-      return g.you.hand.length >= 9 && lib < 40 && !g.you.noMaxHand;
+      return g.you.hand.length >= 9 && lib < 40 && !(g.noMaxHand && g.noMaxHand());
     },
     /** Counter this spell? Returns { obj, info } for the cheapest counterspell that can, or null. */
     /**

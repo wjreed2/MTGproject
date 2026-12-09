@@ -1000,6 +1000,8 @@ function condition(g, cond, ctx) {
     if (/^from anywhere other than their hand$/.test(t)) return !!(eo && eo.castFrom && eo.castFrom !== 'hand');
   }
   if (/^(if|when) (you do|a player does|they do|that player does|an opponent does)\b/.test(t)) return !!(ctx && ctx.prevDid);
+  // "if there are cards exiled with this enchantment" (Valakut Exploration): cards its own exile marked, still in exile
+  if (/^if there are (?:one or more )?cards exiled with (?:this \w+|~)$/.test(t)) { const seats = g.table ? g.table.games : [g]; return seats.some(s => s.you.exile.some(o => o.exiledWith && o.exiledWith === src)); }
   if (/^if you can'?t\.?$/.test(t)) return !(ctx && ctx.prevDid);                 // "Sacrifice a creature. If you can't, sacrifice this artifact."
   if (/^if you don'?t\b/.test(t)) return !(ctx && ctx.prevDid);
   if (/postcombat main phase|(first|precombat) main phase|^whenever you proliferate$|^when you proliferate$|^whenever you attack\b/.test(t)) return true;   // timing, matched when the event fires
