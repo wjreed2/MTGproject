@@ -5124,7 +5124,7 @@ function graveyardReady(g, list, ctx, min) {
 { const damage0 = OPS.damage;
   OPS.damage = function (g, e, ctx) {
     const o = ctx && ctx.trigger && ctx.evt && ctx.evt.obj;
-    if (o && o !== ctx.src && o.def && /^(?:that creature|it) deals damage equal to its power\b/i.test(String(e.text || '').trim())) {
+    if (o && o !== ctx.src && o.def && (/^(?:that creature|it) deals damage equal to its power\b/i.test(String(e.text || '').trim()) || (!e.text && /^whenever [^,.]*, (?:that creature|it) deals damage equal to its power\b/i.test(String(ctx.abilityText || '').trim())))) {
       for (const k of ['picked', 'tpPick', 'anyPick']) if (!ctx[k]) ctx[k] = new Map();   // target choices land on the real context
       if (!ctx.announced) ctx.announced = new Set();
       const c2 = Object.create(ctx); c2.src = o;

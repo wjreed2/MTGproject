@@ -299,5 +299,28 @@ console.log('Batches (603.2c) and "enters from a graveyard" (cards changed by th
   check('…"Whenever this creature or another creature enters from your graveyard, that creature deals damage equal to its power to any target": Hill Giant from your graveyard deals 3', life0 - op.you.life === 3 && !skipsOf(me, 'Flayer of the Hatebound').length, [life0 - op.you.life, skipsOf(me, 'Flayer of the Hatebound')]);
 }
 
+{
+  const { t, g, put } = pod([['Mahadi, Emporium Master', 'Memnite'], ['Ornithopter', 'Hill Giant']]);
+  const [me, op] = g; const mh = put(me, 'Mahadi, Emporium Master'); const mm = put(me, 'Memnite'), on = put(op, 'Ornithopter'), hg = put(op, 'Hill Giant');
+  me.destroy(mm); op.destroy(on); op.destroy(hg); resolveAll(t, me);
+  const tr0 = tokens(me, 'Treasure').length; t.active = me; me.emit('end_step'); resolveAll(t, me);
+  check('Mahadi, Emporium Master: "create a Treasure token for each creature that died this turn" counts every player\'s creatures (one of yours, two of an opponent\'s: three)', tokens(me, 'Treasure').length - tr0 === 3, tokens(me, 'Treasure').length - tr0);
+}
+
+{
+  const { t, g, put } = pod([['Stalking Vengeance', 'Hill Giant'], ['Ornithopter']]);
+  const [me, op] = g; put(me, 'Stalking Vengeance'); const hg = put(me, 'Hill Giant'); resolveAll(t, me);
+  const life0 = op.you.life; me.destroy(hg); resolveAll(t, me);
+  check('Stalking Vengeance: "Whenever another creature you control dies, it deals damage equal to its power to target player": Hill Giant (as it last was, 3) deals 3', life0 - op.you.life === 3 && !skipsOf(me, 'Stalking Vengeance').length, [life0 - op.you.life, skipsOf(me, 'Stalking Vengeance')]);
+}
+for (const [card, who] of [['Warstorm Surge', 'any target']]) {
+  // "Whenever a creature you control enters, it deals damage equal to its power …": the entering creature's power, not the source's
+  const { t, g, put } = pod([[card, 'Hill Giant'], ['Ornithopter']]);
+  const [me, op] = g; put(me, card); resolveAll(t, me);
+  const life0 = op.you.life; me.pilot.chooseAnyTarget = () => ({ opp: me.opps[0] });
+  put(me, 'Hill Giant'); resolveAll(t, me);
+  check(`${card}: "it deals damage equal to its power" (${who}): Hill Giant entering deals 3 to the opponent`, life0 - op.you.life === 3 && !skipsOf(me, card).length, [life0 - op.you.life, skipsOf(me, card)]);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

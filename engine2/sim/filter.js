@@ -1,6 +1,8 @@
 'use strict';
 // Whose turn it is: at a table the active player; a lone goldfish game marks the other turns with phase 'opp'.
 const myTurn = g => (g.table ? g.table.active === g : g.phase !== 'opp');
+// Creatures that died this turn, any player's (each seat counts its own; every seat resets at the start of each turn).
+const diedAll = g => (g.table ? g.table.games.reduce((k, x) => k + (x.eliminated ? 0 : x.diedThisTurn || 0), 0) : g.diedThisTurn);
 // engine2/sim — ObjectFilter matching, quantities and conditions against live game state.
 // Free-text residue is interpreted through a small phrase table; anything left over is
 // treated as NOT matching and logged, so an unreadable filter can never speed a deck up.
@@ -562,7 +564,7 @@ function quantity(g, n, ctx, dflt) {
   if (/number of artifacts you control/.test(f)) return g.bf.filter(o => o.def.types.has('artifact')).length;
   if (/number of opponents/.test(f)) return g.opps.filter(o => !o.dead).length;
   if (src && /^(this creature'?s?|its|~'s) toughness$/.test(f.trim())) return Math.max(0, g.chars(src).toughness);
-  if (/creatures? that died this turn/.test(f)) return g.diedThisTurn;
+  if (/creatures? that died this turn/.test(f)) return diedAll(g);   // any player's creatures (Mahadi, Emporium Master)
   if (/life (your opponents have|an opponent has|opponents have) lost this turn/.test(f)) return g.oppLossTurn || 0;
   if (/^(the )?damage dealt this way$|^that much$/.test(f.trim()) && ctx && ctx.amount != null) return ctx.amount;
   {
@@ -808,7 +810,8 @@ function condition(g, cond, ctx) {
     { const nc = /^as long as (?:this creature|it) has ([a-z]+|\d+) or more counters on it$/.exec(t); if (nc && num(nc[1]) != null) { const o = (ctx && ctx.obj) || src; return !!o && Object.values(o.counters || {}).reduce((k, v) => k + (v > 0 ? v : 0), 0) >= num(nc[1]); } }   // Hero of Bretagard: counters of every kind   // effects restriction: Game#mayAttackAt   // effects gain_life: the players ctx.drewWho names
     if (/^if both targets are still legal as this ability resolves$/.test(t)) return true;
     if (/^if an? (creature|permanent|artifact|enchantment) is destroyed this way$/.test(t)) return !!(ctx && ctx.removed);
-    if (/^each (player|opponent) who can'?t$/.test(t)) return !!(ctx && ctx.couldntSac && ctx.couldntSac.size);   // effects.js whoCant: the players a forced sacrifice found nothing for
+    if (/^each (player|opponent) who can'?t$/.test(t) && ctx && ctx.couldntSac) return ctx.couldntSac.size > 0;
+    if (/^each player who can'?t$/.test(t)) return false;   // effects.js whoCant: the players a forced sacrifice found nothing for
     if (/^if your life total is less than your starting life total$/.test(t)) return g.you.life < 40;
     if (/^whenever you (water|earth|fire|air)bend\b/.test(t)) return true;
     if (/^if you'?ve done all four this turn$/.test(t)) return g.bentAll();
@@ -1128,7 +1131,7 @@ function condition(g, cond, ctx) {
   if (/^if you didn'?t cast it from your hand$/.test(t)) return !(src && src.castFromHand);
   if (/^if you attacked this turn$/.test(t)) return !!g.attackedThisTurn;
   if (/^(at the beginning of )?enchanted player'?s first upkeep each turn$/.test(t)) return !!(ctx && ctx.src && ctx.src.enchantsPlayer);   // the trigger already waits for that player's upkeep, once a turn
-  if (/^if a creature died this turn$/.test(t)) return g.diedThisTurn > 0;
+  if (/^if a creature died this turn$/.test(t)) return diedAll(g) > 0;
   if (/^(?:if |as long as )?you have a full party$/.test(t)) return partySize(g) === 4;
   { const vs = /^(?:if )?(?:that spell |it |that )?doesn'?t share a creature type with a creature you control( or a creature card in your graveyard)?$/.exec(t); if (vs) { const sp = ctx && ctx.evt && ctx.evt.obj; return sp ? !sharesType(g, sp, !!vs[1]) : null; } }
   {
