@@ -1584,6 +1584,10 @@ class Game {
           if (src.used[k] === v) continue;
           src.used[k] = v;
         }
+        // "Whenever one or more land cards are put into your graveyard from anywhere" (The Gitrog Monster): one trigger per
+        // batch of simultaneous events (603.2c), i.e. while one from this ability is still waiting to go on the stack. Not when
+        // the effect counts or names what happened ("that many", "those"): one instance would lose the others.
+        if (event !== 'attack' && event !== 'deal_combat_damage' && ONE_OR_MORE.test(String(rec.a.text || '').replace(/^[^—]*— /, '')) && !BATCH_REFERS.test(String(rec.a.text || '').replace(/^[^,]*,/, '')) && this.queue.some(q => q.src === src && q.rec === rec)) continue;
         // An ability that works from the graveyard ("return this card from your graveyard…") does not work anywhere else.
         if (rec.gy && src.zone !== 'graveyard') continue;
         this.queue.push({ src, rec, evt });
@@ -4358,6 +4362,8 @@ class Game {
     if (obj.zone !== 'graveyard' || (this.table && this.table.splitSecond())) return null;    // split second (702.61a)
     if (!this.upkeepOnly(rec.a)) return null;
     if (this.activationCondition(obj, rec.a) === false) return null;
+    // "Activate only as a sorcery" (Renew, Kheru Goldkeeper): your turn, a main phase, the stack empty (602.5d), as on the battlefield.
+    if ((rec.a.activation_limit === 'sorcery_only' || /\bactivate (?:this ability )?only as a sorcery\b|\band only as a sorcery\b/i.test(rec.a.text || '')) && this.table && !(this.table.active === this && (this.phase === 'main1' || this.phase === 'main2') && this.table.stack.length === 0 && !this.combat)) return null;
     const cost = parseCost((rec.a.cost || {}).mana);
     if (cost.x) return null;
     if (cost.phy.length) { this.skip(obj.def.name, 'Phyrexian mana in an ability activated from the graveyard is not paid'); return null; }
@@ -5270,6 +5276,8 @@ function actionEventCard(d) {
   if ((d.triggers || []).some(r => ['explores', 'exploits', 'searches_library'].includes(r.a.trigger && r.a.trigger.event))) return true;
   return ['triggers', 'activated', 'statics', 'loyaltyAbilities'].some(k => (d[k] || []).some(r => flat(r.a.effects).some(e => e.op === 'explore')));
 }
+const ONE_OR_MORE = /^whenever one or more\b/i;
+const BATCH_REFERS = /\b(?:that many|those|them|they|each of them|that much|for each|the number)\b/i;
 function restatedCond(rec) {
   if (rec._restated !== undefined) return rec._restated;
   // A damage trigger's condition that only repeats its head ("combat damage", "deals damage to an opponent"): read by damage-events.js.
@@ -5282,6 +5290,9 @@ function restatedCond(rec) {
   { const ev = rec.a.trigger && rec.a.trigger.event; if ((ev === 'exploits' || ev === 'explores') && /^(?:exploits an? (?:nontoken|non-?[a-z]+) creature|explores an? (?:non)?land card)$/.test(t) && head.split(',')[0].includes(t)) return (rec._restated = true); }
   // "a player draws their second card during their turn" (The Council of Four): the event alone does not say which card or spell it is.
   if (/\b(?:first|second|third|fourth|fifth)\b[a-z ]*?\b(?:cards?|spells?)\b/.test(t)) return (rec._restated = false);
+  // "this creature or another permanent enters from a graveyard" (River Kelpie): where it came from is not in the event's
+  // name; filter.condition reads it from the event (evt.from), so it is never just the head again.
+  if (/\benters? from\b|\bfrom (?:a|your|an opponent'?s) graveyard\b/.test(t)) return (rec._restated = false);
   return (rec._restated = !!t && !/^(?:if|as long as|unless|only|during|while)\b/.test(t) && /^(?:whenever|when) /i.test(String(rec.a.text || '').trim()) && head.startsWith(t) && /^[,.]/.test(head.slice(t.length)));
 }
 const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };
