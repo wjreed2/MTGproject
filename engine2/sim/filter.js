@@ -200,6 +200,11 @@ function interpretText(text) {
   // Kutzil: "one or more creatures you control each with power greater than its base power deals combat damage to a player"
   eat(/\b(?:one or more creatures you control )?each with power greater than its base power\b/g, (g, o) => o.def.basePower != null && g.chars(o).power > o.def.basePower);
   eat(/\bdeals? combat damage to a player\b/g, null);
+  // "exile target creature an opponent controls with greater power" (Éowyn, Fearless Knight): greater than the source's, now
+  eat(/\bwith greater power\b/g, (g, o, src) => !!src && (o.home || g).chars(o).power > (src.home || g).chars(src).power);
+  eat(/\bwith lesser power\b/g, (g, o, src) => !!src && (o.home || g).chars(o).power < (src.home || g).chars(src).power);
+  // a grant's subject repeated as its filter ("You and permanents you control gain hexproof from …": Veil of Summer): the player half is read with the grant
+  eat(/^you and permanents you control$/g, null);
   // Yasova Dragonclaw: "…with power less than Yasova Dragonclaw's power" — the creature's power against the source's, now.
   eat(/\b(?:with )?power less than [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && (o.home || g).chars(o).power < g.chars(src).power);
   eat(/\bwith mana value less than [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv < g.chars(src).power);
@@ -919,6 +924,9 @@ function condition(g, cond, ctx) {
     if (/^if you control a commander as you cast this spell$/.test(t)) return controlsCommander(g);
     // "If you control a commander, you may cast this spell without paying its mana cost" (Deflecting Swat; 903.3d: a commander on your battlefield)
     if (/^if you control a commander$/.test(t)) return controlsCommander(g);
+    // "if an opponent has cast a blue or black spell this turn" (Veil of Summer): Game#noteFlashCast keeps each player's casts by colour
+    { const m = /^if an opponent has cast an? (white|blue|black|red|green)(?: or (white|blue|black|red|green))? spell this turn$/.exec(t);
+      if (m) { if (!g.table) return false; const L = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, now = g.table.turnId(); return g.table.games.some(h => h !== g && [m[1], m[2]].filter(Boolean).some(c => (h.castKinds || {})['colour:' + L[c] + ':' + now])); } }
     // "if you control a green or blue permanent" (Hungering Yeti), "if you control a permanent with flash" (Mutual Destruction)
     { const m = /^if you control an? (white|blue|black|red|green)(?: or (white|blue|black|red|green))? permanent$/.exec(t);
       if (m) { const L = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, cs = [m[1], m[2]].filter(Boolean).map(c => L[c]); return g.bf.some(o => cs.some(c => (g.colorsOf ? g.colorsOf(o) : o.def.colors || []).includes(c))); } }

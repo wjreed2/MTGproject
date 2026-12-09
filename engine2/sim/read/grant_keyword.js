@@ -74,14 +74,22 @@ function protQuality(words) {
   // permanent entered (Game#_entered, obj.chosenCardType)
   if (/^(?:from )?the card type of your choice$/.test(w)) return { protChoose: 'type' };
   if (/^(?:from )?(?:the )?chosen card type$/.test(w)) return { protChosenType: true };
+  // read as the ability resolves, from what it refers to: "each of that creature's colors" (Éowyn, Fearless Knight),
+  // "each of that spell's colors" (Opal Titan): `protRef`; "the color of its controller's choice" (Wishmonger): the
+  // controller of the creature chooses (`chooser`)
+  { const m = /^(?:from )?each of that (creature|spell)'s colou?rs$/.exec(w); if (m) return { protRef: m[1] }; }
+  if (/^(?:from )?the colou?r of its controller'?s choice$/.test(w)) return { protChoose: 'colour', chooser: 'controller' };
+  // "creatures of the chosen type" (Riders of Gavony): the type chosen as the source entered (obj.chosenType)
+  if (/^(?:from )?creatures of the chosen type$/.test(w)) return { protChosenCreatureType: true };
   const t = /^from /.test(w) ? w : 'from ' + w;
   // creature types are capitalised in the printed words ("from Wizards", "from Elves"): table.protHits reads them as subtypes
   const capital = new Set(raw.split(/[^A-Za-z-]+/).filter(x => /^[A-Z][a-z-]+s$/.test(x)).map(x => x.toLowerCase()));
   // qualities table.protectedFrom reads: colours (any list "from X, from Y, and from Z"), each colour / all colours,
   // everything, a card type (creatures, artifacts, enchantments, instants, sorceries, planeswalkers, lands), multicolored, monocolored, and "each color that's not in your commander's color identity"
-  const parts = t.split(/,?\s*(?:and\s+)?from\s+/).filter(Boolean);
-  const known = p => COLOURS[p] || /^(everything|colorless|creatures|artifacts|enchantments|instants|sorceries|planeswalkers|lands|each colou?r|all colou?rs|multicolou?red|monocolou?red|battles|mana value \d+ or (?:less|greater)|each colou?r that'?s not in your commander'?s colou?r identity)$/.test(p) || capital.has(p);
-  return parts.length && parts.every(known) ? { prot: t } : null;
+  const parts = t.replace(/\binstant spells\b/g, 'instants').replace(/\bsorcery spells\b/g, 'sorceries').split(/,?\s*(?:and\s+)?from\s+/).filter(Boolean);
+  const known = p => COLOURS[p] || /^(everything|colorless|creatures|artifacts|enchantments|instants|sorceries|planeswalkers|lands|each colou?r|all colou?rs|multicolou?red|monocolou?red|battles|mana value \d+ or (?:less|greater)|each colou?r that'?s not in your commander'?s colou?r identity|non-[a-z]+ creatures|creatures your opponents control|each of your opponents|its colou?rs|the colou?rs of permanents you control|(?:odd|even) mana values|each mana value among artifacts you control)$/.test(p) || capital.has(p);
+  // (the dynamic ones — "its colors", "each of your opponents", "non-Human creatures" … — are judged by table.protHits against the protected permanent)
+  return parts.length && parts.every(known) ? { prot: 'from ' + parts.join(' and from ') } : null;
 }
 
 function read(e, a, def) {
@@ -124,8 +132,8 @@ function read(e, a, def) {
     if (kind === 'static' && rd.kw === 'shroud' && /^you have shroud\b/i.test(at)) { rd.form = 'player_shroud'; return (e.rd = rd); }
     if (kind === 'static' && rd.kw === 'hexproof' && /^you have hexproof\b/i.test(at)) { rd.form = 'player_hexproof_static'; return (e.rd = rd); }
     if (/^you (?:gain|have) (?:hexproof|shroud)\b|^you and permanents you control gain hexproof\b/i.test(words)) {
-      if (rd.kw === 'shroud' || rd.until !== 'eot') { rd.unread = 'player ' + rd.kw + ' other than "until end of turn" hexproof: ' + words; return (e.rd = rd); }
-      rd.form = 'player_hexproof'; return (e.rd = rd);
+      // "You gain hexproof until your next turn" (Blossoming Calm), "You gain shroud until end of turn" (Gilded Light): `until`, `shroud`
+      rd.form = 'player_hexproof'; if (rd.kw === 'shroud') rd.shroud = true; return (e.rd = rd);
     }
   }
   // "You … have protection from the chosen card type" (Serra's Emissary): the player (Game#playerProtFrom), a static
@@ -144,14 +152,21 @@ function read(e, a, def) {
     if (!q) { rd.unread = 'protection quality not read: ' + (words || text || at || '(none)'); return (e.rd = rd); }
     Object.assign(rd, q); return (e.rd = rd);
   }
-  if (rd.kw === 'hexproof' && /^from\b/i.test(param)) {
-    rd.form = 'hexproof_from';
-    const w = param.toLowerCase().replace(/^from\s+/, '');
-    rd.hexFrom = /^(?:the )?(?:chosen|that) colou?r$/.test(w) ? 'chosen' : /^monocolou?red$/.test(w) ? 'mono' : /^multicolou?red$/.test(w) ? 'multi' : COLOURS[w] || null;
-    if (!rd.hexFrom) rd.unread = 'hexproof from ' + w + ': not read';
+  // "Hexproof from <quality>" (702.11d): `hexFrom` = a colour letter, 'mono', 'multi', 'chosen', 'own' (each of its own
+  // colours: Tam), a card type ('artifact' …), or a list of those ("from blue and from black", "from artifacts,
+  // creatures, and enchantments"). The quality is the parameter, or the words after "hexproof from".
+  if ((rd.kw === 'hexproof' && /^from\b/i.test(param)) || rd.kw === 'hexproof from' || (rd.kw === 'hexproof' && /\bhexproof from\b/i.test(text || at) && !/\bgains? hexproof (?:and|until)\b/i.test(text || at))) {
+    let w = (rd.kw === 'hexproof from' && param ? param : /^from\b/i.test(param) ? param : (/\bhexproof (from [^.(]+?)(?: until end of turn)?(?:[.(]|$)/i.exec(text || at) || [])[1] || '').toLowerCase().replace(/^from\s+/, '').trim();
+    const one = x => (/^(?:the )?(?:chosen|that) colou?r$/.test(x) ? 'chosen' : /^monocolou?red$/.test(x) ? 'mono' : /^multicolou?red$/.test(x) ? 'multi' : /^each of its colou?rs$/.test(x) ? 'own'
+      : COLOURS[x] || ({ artifacts: 'artifact', creatures: 'creature', enchantments: 'enchantment', planeswalkers: 'planeswalker', instants: 'instant', sorceries: 'sorcery', lands: 'land' })[x] || null);
+    const list = w.split(/\s*,\s*(?:and\s+)?(?:from\s+)?|\s+and\s+(?:from\s+)?/).map(x => x.trim()).filter(Boolean).map(one);
+    rd.kw = 'hexproof'; rd.form = 'hexproof_from';
+    if (!list.length || list.some(x => !x)) { rd.unread = 'hexproof from ' + (w || '(quality not given)') + ': not read'; return (e.rd = rd); }
+    rd.hexFrom = list.length === 1 ? list[0] : list;
+    // "You and permanents you control gain hexproof from blue and from black" (Veil of Summer): the player too
+    if (/\byou and permanents you control gain hexproof from\b/i.test(text + ' ' + at)) rd.playerToo = true;
     return (e.rd = rd);
   }
-  if (rd.kw === 'hexproof from') { rd.unread = 'hexproof from: quality not given: ' + (text || at); return (e.rd = rd); }
   if (rd.kw === 'toxic') { rd.form = 'toxic'; const n = parseInt(param, 10); rd.toxicN = Number.isFinite(n) ? n : null; if (rd.toxicN == null) rd.unread = 'toxic amount not read: ' + (param || text); return (e.rd = rd); }
   if (rd.kw === 'ward') { rd.form = 'ward'; rd.ward = param || (/\bward\s*((?:\{[^}]+\})+|[—–-][^."(]+)/i.exec(text) || [])[1] || null; return (e.rd = rd); }
   // ── flash as a permission to cast (Game#flashOk reads every form) ──

@@ -197,7 +197,8 @@ function hexFromBlocks(g, x, src) {
   const from = hexFromOf(xh, x);
   if (!from.length) return false;
   const cols = src.def.colors || [];
-  return from.some(c => (c === 'mono' ? cols.length === 1 : c === 'multi' ? cols.length > 1 : cols.includes(c)));
+  const hit = c => (Array.isArray(c) ? c.some(hit) : c === 'mono' ? cols.length === 1 : c === 'multi' ? cols.length > 1 : c === 'own' ? (x.def.colors || []).some(k => cols.includes(k)) : c.length > 1 ? !!(src.def.types && src.def.types.has(c)) : cols.includes(c));
+  return from.some(hit);
 }
 /** The colours a permanent has hexproof from: its mods (Skrelv) and printed "Hexproof from <colour>" lines. */
 function hexFromOf(h, x) {
@@ -474,7 +475,7 @@ const playerWho = e => { const w = e && e.target && e.target.who; return w === '
 // it in the same ability already chose one (then it is "that player": announce's tpFollow).
 const playerTargeted = (e, ctx) => !!playerWho(e) && !chosenOppEffect(e, ctx) && (TP_TEXT.test(e.text || '') || (!e.text && (!ctx || ctx.tpLast === undefined)));
 // An opponent with hexproof (702.11b) is not a legal target of this player's spells and abilities, on choice or on resolution.
-const playerLegal = (g, p, src) => !!p && (p.self ? !g.eliminated && !g.you.protected && !g.playerShroud() && !(src && g.playerProtFrom(src)) : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof() && !(src && p.opp.game.playerProtFrom(src)));   // protection from everything (702.16b), shroud (702.18): no target
+const playerLegal = (g, p, src) => !!p && (p.self ? !g.eliminated && !g.you.protected && !g.playerShroud() && !(src && g.playerProtFrom(src)) : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof() && !(src && p.opp.game.playerProtFrom(src)) && !(src && p.opp.game.playerHexFrom && p.opp.game.playerHexFrom(src)));   // protection from everything (702.16b), shroud (702.18): no target
 /** The player an effect targets: chosen on announce (`ai` gives the AI's pick), read back on resolution. */
 /**
  * "…for each card in target opponent's / target player's hand": the amount's player is a target of its own (chosen as the
@@ -2321,7 +2322,11 @@ const OPS = {
     if (rd.form === 'player_hexproof') {
       if (ctx.announcing) return false;
       if (!g.table) { skip(g, ctx, 'player hexproof away from a table: not modelled'); return false; }
-      g.youHexproof = g.table.turnId(); g.note(`    ${g.name} has hexproof until end of turn`);
+      // until end of turn, or "until your next turn" (Blossoming Calm: ends as that player's next turn starts, Game#untap);
+      // shroud (Gilded Light): their own spells and abilities can't target them either (Game#playerShroud)
+      const mark = rd.until === 'next_turn' ? 'next' : g.table.turnId();
+      if (rd.shroud) g.youShroud = mark; else g.youHexproof = mark;
+      g.note(`    ${g.name} has ${rd.shroud ? 'shroud' : 'hexproof'} until ${rd.until === 'next_turn' ? 'their next turn' : 'end of turn'}`);
       return true;
     }
     // "Until end of turn, each creature card in your graveyard gains escape" (The Grim Captain's Locker): those cards, this turn
@@ -2366,6 +2371,15 @@ const OPS = {
     if (rd.form === 'protection') {
       // 702.16: the quality, read where damage, blocking, targeting and attachment are decided (table.protectedFrom).
       let prot = rd.prot;
+      // "protection from each of that creature's colors" (Éowyn: the creature her trigger exiled), "… that spell's colors"
+      // (Opal Titan: the spell that triggered it): its colours as this resolves; colourless gives nothing
+      if (rd.protRef) {
+        const ref = rd.protRef === 'spell' ? (ctx.evt && ctx.evt.obj) : ((ctx.itNow && ctx.itNow[0]) || (ctx.lastPicked && ctx.lastPicked[0]) || (ctx.picked && [...ctx.picked.values()].flat().find(x => x && x.def)) || null);
+        const cols = ref && ref.def ? (ref.def.colors || []) : null;
+        if (!cols) { skip(g, ctx, 'grant_keyword: protection from the colours of something not found'); return false; }
+        if (!cols.length) { g.note(`    ${ref.def.name} is colourless: no protection`); return false; }
+        prot = 'from ' + cols.map(c => COLOUR_WORD[c]).join(' and from ');
+      }
       if (rd.protChoose === 'colour' && rd.protAlso && targets.length) {
         // a choice among a fixed quality and a colour (pilot.chooseProtection; the person is asked: human.js)
         const q = g.pilot.chooseProtectionQuality ? g.pilot.chooseProtectionQuality(g, ctx.src, [rd.protAlso, 'W', 'U', 'B', 'R', 'G'], targets) : 'W';
@@ -2376,6 +2390,12 @@ const OPS = {
         const t = targets.length ? (g.pilot.chooseCardType ? g.pilot.chooseCardType(g, ctx.src, CARD_TYPES, targets) : 'creature') : null;
         if (!t) return false;
         prot = 'from ' + TYPE_PLURAL[t];
+      } else if (rd.protChoose === 'colour' && rd.chooser === 'controller') {
+        // "protection from the color of its controller's choice" (Wishmonger, Pale Wayfarer): the creature's controller chooses
+        if (!targets.length) return false;
+        const h = targets[0].home || g;
+        const c = h.pilot.chooseColor ? h.pilot.chooseColor(h, ctx.src, Object.assign({}, ctx, { forProtection: targets })) : 'W';
+        prot = 'from ' + COLOUR_WORD[c];
       } else if (rd.protChoose === 'colour') {
         const c = ctx.chosenColor || (targets.length ? (g.pilot.chooseColor ? g.pilot.chooseColor(g, ctx.src, Object.assign({}, ctx, { forProtection: targets })) : 'W') : null);
         if (!c) return false;
@@ -2388,8 +2408,11 @@ const OPS = {
       if (!col) { skip(g, ctx, 'grant_keyword: hexproof from the chosen colour with no colour chosen'); return false; }
       for (const o of targets) (o.home || g).addMod(o, { hexFrom: col, until });
       ctx.itNow = targets;
-      if (targets.length) g.note(`    ${targets.map(o => o.def.name).join(', ')}: hexproof from ${COLOUR_WORD[col]}`);
-      return targets.length > 0;
+      const said = [].concat(col).map(c => COLOUR_WORD[c] || c).join(', ');
+      // "You and permanents you control gain hexproof from blue and from black" (Veil of Summer): the player too (Game#playerHexFrom)
+      if (rd.playerToo && g.table) { g.youHexFrom = { key: g.table.turnId(), from: [].concat(col) }; g.note(`    ${g.name}: hexproof from ${said} until end of turn`); }
+      if (targets.length) g.note(`    ${targets.map(o => o.def.name).join(', ')}: hexproof from ${said}`);
+      return targets.length > 0 || !!rd.playerToo;
     } else if (rd.form === 'toxic') mod = { kw, toxicN: rd.toxicN, until };      // toxic instances add up (Game#toxicTotal)
     else if (rd.form === 'ward') mod = { kw, until, ward: rd.ward, wardText: e.text || '' };   // ward keeps its cost (ward.js instances)
     else mod = { kw, until };
@@ -6223,4 +6246,4 @@ function isDrawWatch(e) { return !!e && e.op === 'grant_ability' && DRAW_WATCH.t
   };
 }
 
-module.exports = { legalModes, copySpellAim, copySpellKindOk, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };
+module.exports = { legalModes, hexFromBlocks, copySpellAim, copySpellKindOk, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };

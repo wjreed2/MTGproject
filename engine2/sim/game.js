@@ -122,7 +122,8 @@ function grantStatic(ch, rd, src) {
   if (rd.form === 'hexproof_from') { const c = rd.hexFrom === 'chosen' ? src && src.chosenColor : rd.hexFrom; if (c) (ch.hexFrom = ch.hexFrom || []).push(c); return; }
   ch.keywords.add(rd.kw);
   if (rd.form === 'protection') {
-    const q = rd.protChosenType ? (src && src.chosenCardType ? 'from ' + TYPE_PLURAL[src.chosenCardType] : null) : rd.protChoose ? (src && src.chosenColor ? 'from ' + ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[src.chosenColor] : null) : rd.prot;
+    const plural = t => (/(?:f|fe)$/.test(t) ? t.replace(/fe?$/, 'ves') : /(?:s|x|ch|sh)$/.test(t) ? t + 'es' : t + 's');      // table.protHits reads "from <Type>s" as a creature type
+    const q = rd.protChosenCreatureType ? (src && src.chosenType ? 'from ' + plural(String(src.chosenType).toLowerCase()) : null) : rd.protChosenType ? (src && src.chosenCardType ? 'from ' + TYPE_PLURAL[src.chosenCardType] : null) : rd.protChoose ? (src && src.chosenColor ? 'from ' + ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[src.chosenColor] : null) : rd.prot;
     if (q) { (ch.prot = ch.prot || []).push(q); (ch.protSrc = ch.protSrc || [])[ch.prot.length - 1] = src; }
   }
   // the number of a granted annihilator / crew / mobilize instance (Game#kwParamList)
@@ -1371,13 +1372,20 @@ class Game {
    * you takes none, life can't be paid. `lifeLock` = the turnSeq it lasts through ("until your next turn").
    */
   lifeFrozen() { return !!this.shielded || (this.lifeLock != null && (this.turnSeq || 0) <= this.lifeLock); }
-  playerHexproof() { return !!(this.youHexproof && this.table && this.youHexproof === this.table.turnId()) || !!this.you.protected || this.playerShroud() || this.playerStatic('player_hexproof_static'); }   // protection from everything (702.16b) too
+  playerHexproof() { return !!(this.youHexproof && this.table && (this.youHexproof === 'next' || this.youHexproof === this.table.turnId())) || !!this.you.protected || this.playerShroud() || this.playerStatic('player_hexproof_static'); }   // protection from everything (702.16b) too
   /**
    * "You have shroud" (Solitary Confinement; 702.18a/b): while such a permanent of this player's is on the battlefield, the
    * player can't be the target of spells or abilities at all — their opponents' (playerHexproof) nor their own (the
    * "target player" choices in effects.js ask this).
    */
-  playerShroud() { return this.playerStatic('player_shroud'); }
+  playerShroud() { return this.playerStatic('player_shroud') || !!(this.youShroud && this.table && (this.youShroud === 'next' || this.youShroud === this.table.turnId())); }   // (Gilded Light: until end of turn)
+  /** "You … gain hexproof from blue and from black until end of turn" (Veil of Summer): is `src` (an opponent's spell or ability source) one this player can't be targeted by? */
+  playerHexFrom(src) {
+    const h = this.youHexFrom;
+    if (!h || !this.table || h.key !== this.table.turnId() || !src || !src.def || (src.home || this) === this) return false;
+    const cols = src.def.colors || [];
+    return h.from.some(c => (c === 'mono' ? cols.length === 1 : c === 'multi' ? cols.length > 1 : c.length > 1 ? src.def.types.has(c) : cols.includes(c)));
+  }
   /**
    * Has this player protection from `src` (702.16: "You … have protection from the chosen card type", Serra's Emissary)?
    * A static of theirs with form 'player_prot' (read/grant_keyword.js): no damage from it, and it can't target them.
@@ -2422,6 +2430,7 @@ class Game {
     if (late && !native && (def.statics || []).some(r => ((r.a && r.a.effects) || []).some(e => e.rd && e.rd.form === 'self_flash' && e.rd.sacLate))) obj.sacAtCleanup = now;
     this.castKinds = this.castKinds || {};
     for (const k of ['spell', def.isCreature ? 'creature' : 'noncreature'].concat([...def.types])) this.castKinds[k + ':' + now] = true;
+    for (const c of def.colors || []) this.castKinds['colour:' + c + ':' + now] = true;      // "if an opponent has cast a blue or black spell this turn" (filter.condition)
   }
   /** Cleanup step: a permanent cast "any time a sorcery couldn't have been cast" with its own flash is sacrificed (Necromancy). */
   sacLateFlash() {
@@ -5133,6 +5142,8 @@ class Game {
    * permanent, and older ones on its own permanents with no maker recorded. Undone as they end (a colour: Game#expireMods).
    */
   endNextTurnMods() {
+    if (this.youHexproof === 'next') this.youHexproof = null;            // "until your next turn" (Blossoming Calm)
+    if (this.youShroud === 'next') this.youShroud = null;
     for (const o of this.bf) this.expireMods(o, m => m.until === 'next_turn' && (!m.by || m.by === this));
     for (const p of this.livingOpps ? this.livingOpps() : []) for (const o of (p.game && p.game.bf) || []) if (o.mods && o.mods.some(m => m.until === 'next_turn' && m.by === this)) { this.expireMods(o, m => m.until === 'next_turn' && m.by === this); (o.home || this).dirty(); }
     this.dirty();

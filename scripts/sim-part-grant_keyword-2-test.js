@@ -3,9 +3,11 @@
 // Part table test, grant_keyword continued: the grants the first pass left unread (engine2/sim/read/grant_keyword.js).
 // Real cards at a small table; no DB. Rows + CardIRs: scripts/fixtures/parts/grant_keyword-2.json.
 //   1. flash as a permission to cast: the card's own, a permanent's, for this turn, for the next spell (Game#flashOk)
+//   2. protection and "hexproof from" qualities judged against the protected permanent; a player's hexproof / shroud
 
 const sim = require('../engine2/sim');
-const { Table } = require('../engine2/sim/table');
+const { Table, protectedFrom } = require('../engine2/sim/table');
+const E = require('../engine2/sim/effects');
 const fx = require('./fixtures/parts/grant_keyword-2.json').cards;
 
 let passed = 0, failed = 0;
@@ -140,6 +142,124 @@ console.log('a permanent\'s permission');
   const o = sim.loadDeck(deckOf(['The Unagi of Kyoshi Island'])).unique.find(d => d && /Unagi/.test(d.name));
   const e = o.statics.flatMap(r => r.a.effects || []).find(x => x.op === 'grant_keyword' && /flash/i.test(x.keyword || ''));
   check('The Unagi of Kyoshi Island: its own "Flash" line is the keyword on the card, not a grant to read', o.keywords.has('flash') && (!e || (e.rd && e.rd.form === 'read_elsewhere')), e && e.rd);
+}
+
+// ───────────────────────────── 2. protection / hexproof-from qualities ─────────────────────────────
+const prot = (o, from) => protectedFrom(o.home, o, from);
+const act = (p, o, aim, k) => { const g = o.home; g.you.pool.length = 0; for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); const one = c => (aim && c.includes(aim) ? [aim] : c.slice(0, 1)); g.pilot.chooseOwnTargets = (gg, c) => one(c); g.pilot.chooseEnemyTargets = (gg, c, n, why, legal) => one(legal ? legal() : c); g.pilot.chooseCreatures = (gg, c) => one(c);
+  const rec = o.def.activated[k || 0]; const info = g.activatable(o, rec); if (info) { g.activate(o, rec, info); p.settle(); } g.you.pool.length = 0; return !!info; };
+
+console.log('protection from a kind of spell, a kind of creature, or whoever controls the source');
+{
+  const p = pod(['Devoted Caretaker', 'Hill Giant'], ['Lightning Bolt', 'Divination', 'Craw Wurm']);
+  const dc = p.put('Devoted Caretaker'), giant = p.put('Hill Giant'); const bolt = p.putOp('Lightning Bolt', 'hand'), div = p.putOp('Divination', 'hand'), wurm = p.putOp('Craw Wurm');
+  const ok = act(p, dc, giant);
+  check('Devoted Caretaker: protection from instant spells and from sorcery spells (an instant, a sorcery), not from a creature', ok && prot(giant, bolt) && prot(giant, div) && !prot(giant, wurm), { ok, bolt: prot(giant, bolt), div: prot(giant, div), wurm: prot(giant, wurm) });
+}
+{
+  const p = pod(['Spare from Evil', 'Hill Giant'], ['Craw Wurm', 'Elite Vanguard', 'Lightning Bolt']);
+  const giant = p.put('Hill Giant'); const wurm = p.putOp('Craw Wurm'), human = p.putOp('Elite Vanguard'), bolt = p.putOp('Lightning Bolt', 'hand');
+  p.cast('Spare from Evil');
+  check('Spare from Evil: protection from non-Human creatures (a Wurm), not from a Human creature, not from an instant', prot(giant, wurm) && !prot(giant, human) && !prot(giant, bolt), { wurm: prot(giant, wurm), human: prot(giant, human), bolt: prot(giant, bolt) });
+}
+{
+  const p = pod(['Harbinger of Spring', 'Kami of Ancient Law'], ['Craw Wurm']);
+  const h = p.put('Harbinger of Spring'), kami = p.put('Kami of Ancient Law'); const wurm = p.putOp('Craw Wurm');
+  check('Harbinger of Spring (its own line): protection from non-Spirit creatures: a Wurm, not a Spirit', prot(h, wurm) && !prot(h, kami));
+}
+{
+  const p = pod(['Crypsis', 'Hill Giant', 'Craw Wurm'], ['Craw Wurm', 'Lightning Bolt']);
+  const giant = p.put('Hill Giant'), mine = p.put('Craw Wurm'); const wurm = p.putOp('Craw Wurm'), bolt = p.putOp('Lightning Bolt', 'hand');
+  p.cast('Crypsis', giant);
+  check('Crypsis: protection from creatures your opponents control: their Wurm, not your own Wurm, not their instant', prot(giant, wurm) && !prot(giant, mine) && !prot(giant, bolt), { wurm: prot(giant, wurm), mine: prot(giant, mine), bolt: prot(giant, bolt) });
+}
+for (const name of ['Courageous Resolve', 'Cliffside Rescuer']) {
+  const p = pod([name, 'Hill Giant', 'Lightning Bolt'], ['Craw Wurm', 'Lightning Bolt']);
+  const giant = p.put('Hill Giant'), myBolt = p.put('Lightning Bolt', 'hand'); const wurm = p.putOp('Craw Wurm'), bolt = p.putOp('Lightning Bolt', 'hand');
+  if (name === 'Courageous Resolve') p.cast(name, giant); else act(p, p.put(name), giant);
+  check(`${name}: protection from each of your opponents: their creature and their instant, not your own instant`, prot(giant, wurm) && prot(giant, bolt) && !prot(giant, myBolt), { wurm: prot(giant, wurm), bolt: prot(giant, bolt), mine: prot(giant, myBolt) });
+}
+
+console.log('protection from colours worked out from the table');
+{
+  const p = pod(['Earnest Fellowship', 'Hill Giant'], ['Lightning Bolt', 'Craw Wurm']);
+  p.put('Earnest Fellowship'); const giant = p.put('Hill Giant'); const bolt = p.putOp('Lightning Bolt', 'hand'), wurm = p.putOp('Craw Wurm');
+  check('Earnest Fellowship: each creature has protection from its colours: the red Giant from a red instant, not from a green creature; the green Wurm from green, not red', prot(giant, bolt) && !prot(giant, wurm) && prot(wurm, wurm) && !prot(wurm, bolt));
+}
+for (const name of ['Empty-Shrine Kannushi', 'Pledge of Loyalty']) {
+  const p = pod([name, 'Elite Vanguard', 'Runeclaw Bear'], ['Lightning Bolt', 'Craw Wurm', 'Elite Vanguard']);
+  const o = name === 'Pledge of Loyalty' ? p.put('Elite Vanguard') : p.put(name);
+  if (name === 'Pledge of Loyalty') { const a = p.put(name); a.attachedTo = o; p.g.dirty(); p.g.flush(); }
+  const bolt = p.putOp('Lightning Bolt', 'hand'), wurm = p.putOp('Craw Wurm'), white = p.putOp('Elite Vanguard');
+  const before = [prot(o, white), prot(o, wurm), prot(o, bolt)];
+  p.put('Runeclaw Bear');
+  check(`${name}: protection from the colours of permanents you control: white only at first, green too once you control a green permanent, never red`, before.join() === 'true,false,false' && prot(o, wurm) && !prot(o, bolt), { before, wurm: prot(o, wurm), bolt: prot(o, bolt) });
+}
+{
+  const p = pod(['Rebbec, Architect of Ascension', 'Sol Ring', 'Mind Stone'], ['Opt', 'Runeclaw Bear', 'Divination']);
+  p.put('Rebbec, Architect of Ascension'); const ring = p.put('Sol Ring'); const opt = p.putOp('Opt', 'hand'), bear = p.putOp('Runeclaw Bear'), div = p.putOp('Divination', 'hand');
+  const before = [prot(ring, opt), prot(ring, bear)];
+  p.put('Mind Stone');
+  check('Rebbec: artifacts you control have protection from each mana value among artifacts you control: 1 with Sol Ring (not 2); 2 as well once Mind Stone is out; never 3 (Rebbec is no artifact)', before.join() === 'true,false' && prot(ring, bear) && !prot(ring, div), { before, two: prot(ring, bear), three: prot(ring, div) });
+}
+{
+  const p = pod(['Riders of Gavony', 'Elite Vanguard'], ['Hill Giant', 'Craw Wurm']);
+  p.g.pilot.chooseCreatureType = () => 'Giant';
+  const riders = p.put('Riders of Gavony', 'hand'); p.cast('Riders of Gavony');
+  const human = p.put('Elite Vanguard'); const giant = p.putOp('Hill Giant'), wurm = p.putOp('Craw Wurm');
+  check('Riders of Gavony (Giant chosen): Human creatures you control have protection from Giants, not from Wurms', riders.chosenType === 'Giant' && prot(human, giant) && !prot(human, wurm) && prot(riders, giant), { chosen: riders.chosenType, giant: prot(human, giant), wurm: prot(human, wurm) });
+}
+{
+  const p = pod(['Éowyn, Fearless Knight'], ['Craw Wurm', 'Lightning Bolt']);
+  const wurm = p.putOp('Craw Wurm'), bolt = p.putOp('Lightning Bolt', 'hand');
+  p.g.pilot.chooseEnemyTargets = (gg, c, n, why, legal) => { const l = legal ? legal() : c; return l.includes(wurm) ? [wurm] : l.slice(0, 1); };
+  const eo = p.put('Éowyn, Fearless Knight', 'hand'); p.cast('Éowyn, Fearless Knight', wurm);
+  check('Éowyn, Fearless Knight exiles a green creature: legendary creatures you control gain protection from green (that creature\'s colours), not red', wurm.zone === 'exile' && prot(eo, wurm) && !prot(eo, bolt), { wurm: wurm.zone, green: prot(eo, wurm), red: prot(eo, bolt) });
+}
+{
+  const p = pod(['Wishmonger'], ['Hill Giant', 'Lightning Bolt', 'Craw Wurm']);
+  const w = p.put('Wishmonger'); const giant = p.putOp('Hill Giant'), bolt = p.putOp('Lightning Bolt', 'hand'), wurm = p.putOp('Craw Wurm');
+  let asked = null; p.op.pilot.chooseColor = () => { asked = 'op'; return 'G'; }; p.g.pilot.chooseColor = () => { asked = 'me'; return 'R'; };
+  act(p, w, giant);
+  const got = [w, giant].find(o => (o.mods || []).some(m => m.prot));
+  const who = got && got.home === p.op ? 'op' : 'me', col = who === 'op' ? wurm : bolt, other = who === 'op' ? bolt : wurm;
+  check('Wishmonger: the targeted creature\'s controller chooses the colour, and the creature has protection from that colour only', !!got && asked === who && prot(got, col) && !prot(got, other), { target: got && got.def.name, asked, who });
+}
+
+console.log('hexproof from a quality (702.11d)');
+const hexed = (p, x, src) => E.hexFromBlocks(p.op, x, src);
+{
+  const p = pod(['General Ferrous Rokiric', 'Nevinyrral, Urborg Tyrant', 'Knight of Malice'], ['Lightning Bolt', 'Sol Ring', 'Hill Giant', 'Elite Vanguard', 'Opt']);
+  const gen = p.put('General Ferrous Rokiric'), nev = p.put('Nevinyrral, Urborg Tyrant'), kn = p.put('Knight of Malice');
+  const bolt = p.putOp('Lightning Bolt', 'hand'), ring = p.putOp('Sol Ring'), giant = p.putOp('Hill Giant'), white = p.putOp('Elite Vanguard');
+  check('General Ferrous Rokiric: hexproof from monocolored (a red instant), not from a colourless artifact', hexed(p, gen, bolt) && !hexed(p, gen, ring));
+  check('Nevinyrral: hexproof from artifacts, creatures, and enchantments (an artifact, a creature), not from an instant', hexed(p, nev, ring) && hexed(p, nev, giant) && !hexed(p, nev, bolt));
+  check('Knight of Malice: hexproof from white, not from red', hexed(p, kn, white) && !hexed(p, kn, bolt));
+}
+{
+  const p = pod(['Tam, Mindful First-Year', 'Hill Giant'], ['Lightning Bolt', 'Craw Wurm']);
+  const tam = p.put('Tam, Mindful First-Year'), giant = p.put('Hill Giant'); const bolt = p.putOp('Lightning Bolt', 'hand'), wurm = p.putOp('Craw Wurm');
+  check('Tam: each OTHER creature you control has hexproof from each of its colours: the red Giant from red, not green; Tam herself is not covered', hexed(p, giant, bolt) && !hexed(p, giant, wurm) && !hexed(p, tam, wurm), { red: hexed(p, giant, bolt), green: hexed(p, giant, wurm), tam: hexed(p, tam, wurm) });
+}
+{
+  const p = pod(['Veil of Summer', 'Hill Giant'], ['Opt', 'Lightning Bolt']);
+  const giant = p.put('Hill Giant'); const opt = p.putOp('Opt', 'hand'), bolt = p.putOp('Lightning Bolt', 'hand');
+  p.cast('Veil of Summer');
+  check('Veil of Summer: you and permanents you control have hexproof from blue and from black: a blue spell can target neither, a red one can', hexed(p, giant, opt) && !hexed(p, giant, bolt) && p.g.playerHexFrom(opt) && !p.g.playerHexFrom(bolt), { perm: hexed(p, giant, opt), you: p.g.playerHexFrom(opt) });
+}
+
+console.log('a player\'s hexproof and shroud');
+{
+  const p = pod(['Blossoming Calm'], []);
+  const before = p.g.playerHexproof(); p.cast('Blossoming Calm');
+  const now = p.g.playerHexproof(); p.t.cleanup(); const afterCleanup = p.g.playerHexproof();
+  check('Blossoming Calm: you have hexproof, and still after this turn\'s cleanup ("until your next turn")', !before && now && afterCleanup, { before, now, afterCleanup });
+  check('…and gained 2 life', p.g.you.life === 42, p.g.you.life);
+}
+{
+  const p = pod(['Gilded Light'], []);
+  const before = p.g.playerShroud(); p.cast('Gilded Light');
+  check('Gilded Light: you have shroud until end of turn (your own spells can\'t target you either)', !before && p.g.playerShroud());
 }
 
 console.log(`\ngrant_keyword (continued): ${passed} passed, ${failed} failed`);
