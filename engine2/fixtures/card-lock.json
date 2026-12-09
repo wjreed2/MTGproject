@@ -157,10 +157,6 @@
     "Inga and Esika": [
      "the deck check never saw this work: Whenever you cast a creature spell, if three or more mana from creatures was spent to cast it, draw a card.",
      "the engine can't yet do: Whenever you cast a creature spell, if three or more mana from creatures was spent to cast it, draw a card."
-    ],
-    "Jeskai Charm": [
-     "the deck check never saw this work: • Jeskai Charm deals 4 damage to target opponent or planeswalker.",
-     "the engine can't yet do: • Jeskai Charm deals 4 damage to target opponent or planeswalker."
     ]
    }
   },
@@ -1147,10 +1143,6 @@
     ],
     "Three Tree Mascot": [
      "the engine can't yet do: Changeling (This card is every creature type.) {1}: Add one mana of any color. Activate only once each turn."
-    ],
-    "Untimely Malfunction": [
-     "the deck check never saw this work: • Change the target of target spell or ability with a single target.",
-     "the engine can't yet do: • Change the target of target spell or ability with a single target."
     ]
    }
   },
@@ -2380,6 +2372,7 @@
      "the engine can't yet do: III — Draw a card for each tapped creature target opponent controls."
     ],
     "Sigurd, Jarl of Ravensthorpe": [
+     "the deck check never saw this work: Boast — {1}: Put a lore counter on target Saga you control or remove one from it.",
      "the deck check never saw this work: Whenever you put a lore counter on a Saga you control, put a +1/+1 counter on up to one other target creature."
     ],
     "Starfield of Nyx": [
