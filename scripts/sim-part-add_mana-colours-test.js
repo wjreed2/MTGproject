@@ -139,5 +139,27 @@ console.log('any ONE colour as it resolves: the seat names the colour, once, for
   check('with nothing in hand it names a colour of its own identity (green)', g.pilot.chooseManaColour(g, led, 'WUBRG', 3) === 'G');
 }
 
+console.log('two cards whose lines stopped coming up in the sparring games once any-colour mana changed how those games go');
+{
+  const { t, g, put } = pod(['Gwenna, Eyes of Gaea', 'Craw Wurm', 'Hill Giant']);
+  const gw = put('Gwenna, Eyes of Gaea'); for (let i = 0; i < 6; i++) put('Forest');
+  const s = g.sources().find(x => x.obj === gw);
+  check('Gwenna, Eyes of Gaea: two mana in any combination of colours (not one colour), for creature spells', !!s && s.limited && s.limited[0].pick.units.join() === 'WUBRG,WUBRG' && !s.limited[0].pick.linked, s && s.limited && s.limited[0].pick.units);
+  const giant = put('Hill Giant', 'hand'); let info = g.castable(giant, 'hand'); if (info) { g.cast(giant, info); settle(t); }
+  check('Gwenna: her mana pays the red of Hill Giant ({3}{R}, a creature spell) in a green deck; power 3 gives no counter and no untap', !!info && giant.zone === 'battlefield' && gw.tapped && !((gw.counters || {})['+1/+1']), { cast: !!info, tapped: gw.tapped });
+  gw.tapped = true;
+  const wurm = put('Craw Wurm', 'hand'); g.you.pool.push('G', 'G', 'G', 'G', 'G', 'G'); info = g.castable(wurm, 'hand'); if (info) { g.cast(wurm, info); settle(t); }
+  check('Gwenna: casting a creature spell with power 5 or greater (Craw Wurm, 6) puts a +1/+1 counter on her and untaps her', (gw.counters || {})['+1/+1'] === 1 && !gw.tapped, { c: gw.counters, tapped: gw.tapped });
+}
+{
+  const { t, g, put } = pod(['Valley Floodcaller', 'Opt', 'Hill Giant', 'Birds of Paradise']);
+  const vf = put('Valley Floodcaller'), birds = put('Birds of Paradise'), giant = put('Hill Giant'); put('Forest');
+  const pt = o => { const c = g.chars(o); return c.power + '/' + c.toughness; };
+  const before = [pt(vf), pt(birds), pt(giant)]; vf.tapped = true; birds.tapped = true;
+  g.you.pool.push('U'); const opt = put('Opt', 'hand'); const info = g.castable(opt, 'hand'); if (info) { g.cast(opt, info); settle(t); }
+  check('Valley Floodcaller: casting a noncreature spell gives Birds, Frogs, Otters and Rats you control +1/+1 (itself, Birds of Paradise), not Hill Giant', before.join() === '2/2,0/1,3/3' && pt(vf) === '3/3' && pt(birds) === '1/2' && pt(giant) === '3/3', { before, after: [pt(vf), pt(birds), pt(giant)] });
+  check('Valley Floodcaller: …and untaps them', !vf.tapped && !birds.tapped, { vf: vf.tapped, birds: birds.tapped });
+}
+
 console.log(`\nadd_mana colours: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
