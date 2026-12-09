@@ -124,9 +124,10 @@
       "tempting offer (tokens)",
       "tempting offer (copies)",
       "amass, and another type later",
-      "manifest (not a token)"
+      "manifest (not a token)",
+      "copy of the imprinted card"
     ],
-    "cards_in_table": 71,
+    "cards_in_table": 73,
     "unread_wordings": 1,
     "test": "scripts/sim-part-create_token-test.js",
     "reader": "engine2/sim/read/create_token.js",

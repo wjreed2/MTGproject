@@ -664,6 +664,16 @@ const SCEN = {
     check('cast: a copy of one chosen creature, power and toughness the totals (3+2 / 3+2), colorless Eldrazi', c.length === 1 && pt(c[0]).join('/') === '5/5' && !c[0].def.colors.length && c[0].def.subLc.includes('eldrazi'), c.map(o => ({ n: o.def.name, pt: pt(o), c: o.def.colors, s: o.def.subLc })));
     gapless(g[0], 'Benthic Anomaly');
   },
+  protoportal() {
+    const { t, g, put } = pod([['Prototype Portal', 'Etherium Sculptor'], []]);
+    put(g[0], 'Etherium Sculptor', 'hand');
+    aimAt(g[0], null); g[0].pilot.chooseImprint = (h, s, c) => c[0]; g[0].pilot.chooseMay = () => true; g[0].pilot.chooseYesNo = () => true; g[0].pilot.chooseCards = (h, c) => c.slice(0, 1);
+    const p = put(g[0], 'Prototype Portal'); resolveAll(t);
+    const es = g[0].you.exile.find(o => o.def.name === 'Etherium Sculptor');
+    check('imprint: an artifact card from hand exiled with it', !!es && p.imprinted === es, es && es.zone);
+    activate(t, g[0], p, 0, null, 2);
+    check('{X},{T}: a token copy of the imprinted card', toks(g[0], 'Etherium Sculptor').length === 1, toks(g[0]).map(o => o.def.name));
+  },
 };
 
 // ── run the table ──
