@@ -3638,6 +3638,38 @@ for (const c of require('./fixtures/playtest-cards-vn.json').cards) if (!ALL.has
     { may: !!may, which: which && which.options.map(x => x.name), mem: at(T, 0, 'Memnite') });
 }
 
+// (edgar-vampires house deck: the AI side of each is in scripts/sim-playtest-ed-test.js)
+for (const c of require('./fixtures/playtest-cards-ed.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // Sorin, Imperious Bloodlord (the person's): "+1: You may sacrifice a Vampire. When you do, Sorin deals 3 damage to any
+  // target and you gain 3 life." The person says yes to the sacrifice; the reflexive trigger (603.12) then goes on the stack
+  // and the person picks its target as it does (an opponent's creature here).
+  let TT = null; const asks = [];
+  const { A } = scenario(deckOf(['Sorin, Imperious Bloodlord', 'Vampire Nighthawk'], 'Swamp'), [deckOf(['Hill Giant'], 'Island')],
+    { 0: { battlefield: ['Sorin, Imperious Bloodlord', 'Vampire Nighthawk', 'Swamp'] }, 1: { battlefield: ['Hill Giant', 'Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.r) return null; A.r = 1; const a = ctx.legal.find(x => /Sorin, Imperious Bloodlord \(\+1\): You may sacrifice a Vampire/.test(x.label)); return a ? { type: 'activate', id: a.id } : null; },
+      ask(p) { asks.push(p);
+        if (p.kind === 'yesno') return { yes: true };
+        if (p.kind === 'choose' && p.what === 'sacrifice') { const o = p.options.find(x => x.name === 'Vampire Nighthawk'); return o ? { choose: [o.key] } : null; }
+        if (p.kind === 'choose') { const o = p.options.find(x => x.name === 'Hill Giant'); return o ? { choose: [o.key] } : null; }
+        return null; } }, { maxTurns: 1 });
+  const g = TT.games[0], foe = TT.games[1];
+  const tq = asks.find(p => p.kind === 'choose' && p.options.some(o => o.name === 'Hill Giant'));
+  const mq = asks.findIndex(p => p.kind === 'yesno' && /sacrifice a Vampire/i.test(p.text || '')), ti = asks.findIndex(p => p.kind === 'choose' && p.what === 'targets');
+  check('Sorin (the person\'s) +1: the person is asked "you may sacrifice a Vampire?" before the target is chosen', mq >= 0 && ti > mq, asks.map(p => p.kind + ':' + p.what + ':' + p.text));
+  check('Sorin (the person\'s) +1: the person sacrifices the Vampire, then picks the reflexive trigger\'s target from every legal one (players too)', g.you.graveyard.some(o => o.def.name === 'Vampire Nighthawk') && !!tq && tq.options.some(o => o.kind === 'player' && o.seat === 1) && tq.options.some(o => o.kind === 'player' && o.seat === 0), { asks: asks.map(p => p.kind + ':' + p.what + ':' + (p.options || []).map(o => o.name).join('/')), refused: refusals(A) });
+  check('…Sorin deals 3 damage to the Hill Giant it picked (dies) and the person gains 3 life; Sorin goes to 5 loyalty', at(TT, 1, 'Hill Giant') === 'graveyard' && g.you.life === 43 && g.bf.find(o => o.def.name === 'Sorin, Imperious Bloodlord').counters.loyalty === 5, { giant: at(TT, 1, 'Hill Giant'), life: g.you.life });
+}
+{
+  // …the person declines the sacrifice: nothing is sacrificed and no reflexive trigger
+  let TT = null; const asks = [];
+  scenario(deckOf(['Sorin, Imperious Bloodlord', 'Vampire Nighthawk'], 'Swamp'), [deckOf(['Hill Giant'], 'Island')],
+    { 0: { battlefield: ['Sorin, Imperious Bloodlord', 'Vampire Nighthawk', 'Swamp'] }, 1: { battlefield: ['Hill Giant', 'Island'] }, after(T) { TT = T; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.r) return null; A.r = 1; const a = ctx.legal.find(x => /Sorin, Imperious Bloodlord \(\+1\): You may sacrifice a Vampire/.test(x.label)); return a ? { type: 'activate', id: a.id } : null; },
+      ask(p) { asks.push(p); if (p.kind === 'yesno' && /sacrifice a Vampire/i.test(p.text || '')) return { yes: false }; return null; } }, { maxTurns: 1 });
+  const g = TT.games[0];
+  check('Sorin (the person\'s) +1, declined: the Vampire stays, no target is asked for, no damage, no life', at(TT, 0, 'Vampire Nighthawk') === 'battlefield' && !asks.some(p => p.what === 'targets') && g.you.life === 40 && at(TT, 1, 'Hill Giant') === 'battlefield', { asks: asks.map(p => p.kind + ':' + p.what), life: g.you.life });
+}
 // (MU cards, the house Muldrotha deck: where the person chooses or pays — The Gitrog Monster's "unless you sacrifice a land"
 // (declined, then accepted), Kheru Goldkeeper's Renew aimed at an opponent's creature; AI side and every sentence in
 // scripts/sim-playtest-mu-test.js)

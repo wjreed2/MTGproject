@@ -186,7 +186,9 @@ function later(g, ctx, when, fn) {
   else ((g.table && g.table.active) || g).endStep.push(f);
 }
 /** What a delayed trigger keeps of the effect that made it (the cards it exiled, what it made, X …): not its targets or flow. */
-const NOT_CARRIED = new Set(['picked', 'announced', 'announcing', 'next', 'prevDid', 'skipNext', 'aimed', 'aim', 'want', 'trigger', 'abilityText', 'evt', 'src', 'mayPay', 'resolveCount', 'replaceNext', 'lastCond', 'spell', 'phantom', 'tpPick', 'tpLast', 'tpFollow', 'anyPick', 'triggerRec']);
+// "When you do" / "when they do" / "when that player does": a reflexive trigger (603.12), not "if you do".
+const REFLEXIVE = /^when (?:you do|they do|that player does)$/i;
+const NOT_CARRIED = new Set(['tpNow', 'picked', 'announced', 'announcing', 'next', 'prevDid', 'skipNext', 'aimed', 'aim', 'want', 'trigger', 'abilityText', 'evt', 'src', 'mayPay', 'resolveCount', 'replaceNext', 'lastCond', 'spell', 'phantom', 'tpPick', 'tpLast', 'tpFollow', 'anyPick', 'triggerRec']);
 function carryOf(ctx) { const c = {}; for (const k of Object.keys(ctx || {})) if (!NOT_CARRIED.has(k)) c[k] = ctx[k]; return c; }
 const NO_REGEN = /^(?:it|they|that creature|those creatures|the destroyed creatures?) can'?t be regenerated\.?$/i;
 const GY_TARGET = /\btarget\b[^.]*?\bcards? from (?:a|any|a single) graveyard\b/i;
@@ -327,6 +329,8 @@ function announce(g, list, ctx) {
         if (isThatCardBranch(e)) { const c = chooseThatCard(g, e, ctx); if (c) pin(g, ctx, e, [c]); else ctx.announced.add(e); continue; }
         // "If …, [target]": the target is chosen as it is cast all the same (its condition is checked on resolution), except
         // a clause the spell's own cost decides — "if this spell was kicked" — which has no target unless that was paid.
+        // "When you do, …": a reflexive trigger (603.12), its targets chosen when it goes on the stack (runList queues it)
+        if (e.op === 'branch' && e.sub && e.condition && REFLEXIVE.test(String(e.condition.text || '').trim())) continue;
         if (e.op === 'branch' && e.sub && e.condition) {
           const ct = String(e.condition.text || '');
           if (/\bkicked\b|additional cost|\bwas paid\b|\bbargained\b|gift was promised|\bwas spent\b/i.test(ct) && F.condition(g, e.condition, ctx) !== true) continue;
@@ -1449,7 +1453,8 @@ const OPS = {
     if (n == null) return skip(g, ctx, 'sacrifice amount');
     let cands = F.select(g, f, ctx.src);
     // "You may sacrifice a Zombie. If you do, draw a card": only something cheap — never the card offering it, a commander or a real creature.
-    if (/\byou may sacrifice\b/i.test(e.text || '') && !ctx.activated) {
+    // (an activated ability: the AI activated it to sacrifice; the person is still asked, as the text says "may")
+    if (/\byou may sacrifice\b/i.test(e.text || '') && (!ctx.activated || g.pilot.chooseMay)) {
       if (g.pilot.chooseMay) { if (!cands.length || !g.pilot.chooseMay(g, ctx, e.text)) return false; }
       else { cands = cands.filter(o => o !== ctx.src && !o.isCommander && (o.isToken || (o.def.mv <= 1 && !o.def.manaAbilities.length))); if (!cands.length) return false; }
     }
@@ -2344,7 +2349,10 @@ const OPS = {
         g.note(`    removes ${done.length ? done.map(([k, m]) => m + ' ' + k).join(', ') + ' counter' + (done.reduce((a, d) => a + d[1], 0) === 1 ? '' : 's') : 'no counters'} from ${o.def.name}`);
         return done.length > 0;
       } }
-    const n = F.quantity(g, e.n, ctx, 1) || 1;
+    // "Then if there are three or more bloodline counters on it, remove those counters" (Edgar Markov's Coffin): every
+    // counter of that kind the condition counted, i.e. all of them.
+    const all = /^(?:those counters|all(?: of them)?|all [a-z+\/0-9-]+ counters)$/i.test(String((e.n && e.n.formula) || '').trim()) || /\bremove (?:all|those) (?:[a-z+\/0-9-]+ )?counters\b/i.test(e.text || '');
+    const n = all ? Infinity : F.quantity(g, e.n, ctx, 1) || 1;
     const targets = ownTargets(g, e, ctx, { creatures: false }).filter(o => o.counters && o.counters[kind] > 0);
     for (const o of targets) g.addCounter(o, kind, -Math.min(n, o.counters[kind]));
     return targets.length > 0;
@@ -4696,6 +4704,15 @@ function runList(g, list, ctx) {
       }
       ctx.prevDid = ctx.tempted > 0; any = any || ctx.tempted > 0; continue;
     }
+    // "You may sacrifice a Vampire. When you do, Sorin deals 3 damage to any target and you gain 3 life": a reflexive trigger
+    // (603.12). Once the action before it was done, it triggers: it goes on the stack the next time a player would receive
+    // priority, its targets chosen then (not as the ability that made it was put on the stack), and it resolves on its own.
+    if (e.op === 'branch' && e.sub && e.sub.length && e.condition && REFLEXIVE.test(String(e.condition.text || '').trim()) && !ctx.announcing) {
+      if (!ctx.prevDid) { ctx.prevDid = false; continue; }
+      const what = String(ctx.abilityText || e.text || '').replace(/^.*?\bwhen (?:you|they|that player) do(?:es)?,\s*/i, '');
+      g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do, ${what || 'its reflexive trigger'}`, { effects: e.sub, carry: carryOf(ctx), evt: ctx.evt });
+      ctx.prevDid = true; any = true; continue;
+    }
     // Rose Room Treasurer: "Otherwise, you may pay {X}. When you do, this creature deals X damage to any target." The other arm of
     // the condition before it; X is chosen and paid as this ability resolves, then the reflexive trigger (603.12) goes on the
     // stack and its target is chosen then.
@@ -4738,6 +4755,7 @@ function runList(g, list, ctx) {
     ctx.dieExile = e.op === 'damage' && !!ctx.next && ctx.next.op === 'exile' && !!ctx.next.condition && DIE_EXILE.test(String(ctx.next.condition.text || '').trim());
     // "Target player …": the player chosen as it went on the stack (chosenPlayer); gone from the game, it is not affected.
     let pinOpp = null;
+    ctx.tpNow = undefined;
     if (!ctx.announcing && g.table && playerWho(e) && ((ctx.tpPick && ctx.tpPick.has(e)) || (ctx.tpFollow && ctx.tpFollow.has(e)))) {
       const pick = ctx.tpPick && ctx.tpPick.has(e) ? ctx.tpPick.get(e) : ctx.tpFollow.get(e);
       if (!playerLegal(g, pick)) { ctx.prevDid = false; continue; }
@@ -4748,6 +4766,7 @@ function runList(g, list, ctx) {
       if (ctx.announced && ctx.announced.has(e0)) ctx.announced.add(e);
       (ctx.tpPick = ctx.tpPick || new Map()).set(e, pick);
       pinOpp = pick.opp || null;
+      ctx.tpNow = pick;   // "they control" / "that player controls" in this effect's numbers (filter.js quantity)
     }
     // "Exile target … until this <permanent> leaves the battlefield" (White Auracite, Phantom Steed): exiled now,
     // back onto the battlefield under its owner's control when the source leaves (Game#move).
@@ -5283,8 +5302,17 @@ function runList(g, list, ctx) {
       const it = ctx.evt && ctx.evt.obj;
       const att = (g.combat && g.combat.attackers) || [];
       const k = it && it.zone === 'battlefield' ? att.filter(o => o !== it && o.zone === 'battlefield' && F.subsOf(g, o).some(x => F.hasSub(g, it, x))).length : 0;
-      if (k) { g.addMod(it, { p: (e.sub[0].pump.p || 0) * k, t: (e.sub[0].pump.t || 0) * k, until: untilOf(e.sub[0]) }); g.note(`    ${it.def.name} gets +${(e.sub[0].pump.p || 0) * k}/+${(e.sub[0].pump.t || 0) * k}`); }
-      ctx.prevDid = k > 0; any = any || k > 0; continue;
+      // the pump itself, once with the total (+1/+0 for each of k), on the creature the trigger is about (the pump op's
+      // "whenever …, it gets" reading: not a target)
+      let did = false;
+      if (k) {
+        const P = (e.sub[0].pump.p || 0) * k, T = (e.sub[0].pump.t || 0) * k;
+        const pk = Object.assign({}, e.sub[0], { pump: Object.assign({}, e.sub[0].pump, { p: P, t: T }), text: `it gets +${P}/+${T} until end of turn` });
+        COV.alias(pk, e.sub[0]);
+        did = !!run(g, [pk], ctx);
+        if (did) g.note(`    ${it.def.name} gets +${P}/+${T}`);
+      }
+      ctx.prevDid = did; any = any || did; continue;
     }
     // Feather: "exile that card instead of putting it into your graveyard as it resolves. If you do, return it to your hand at the beginning of the next end step."
     if (e.op === 'exile' && e.zone_from === 'stack' && /instead of putting it into (?:your|its owner's) graveyard as it resolves/i.test(e.text || '')) {

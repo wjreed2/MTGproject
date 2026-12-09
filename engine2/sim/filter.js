@@ -500,6 +500,15 @@ function quantity(g, n, ctx, dflt) {
     if (/^legendary,? counted by colou?r$/i.test(String(of.text || '').trim())) { const os = select(g, Object.assign({}, of, { text: 'legendary' }), ctx && ctx.src, null); return new Set(os.flatMap(o => o.def.colors || [])).size; }
     // "…for each creature your opponents control" (Riot Control): the other players' battlefields at a table.
     if (g.table && of.controller === 'opp' && (!of.zone || of.zone === 'battlefield')) return g.foreignBf().filter(o => matches(g, of, o, ctx && ctx.src, ctx && ctx.evt && ctx.evt.obj)).length;
+    // "Target player draws X cards …, where X is the number of creatures they control of the chosen type" (Pact of the
+    // Serpent): the battlefield of the player this effect is about (effects.js runList's ctx.tpNow), whichever player that is.
+    { const TC = /\b(?:they control|that player controls)\b/i;
+      if (ctx && ctx.tpNow && TC.test(of.text || '')) {
+        const h = ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game;
+        if (!h || h.eliminated) return 0;
+        const sub = Object.assign({}, of, { controller: null, text: String(of.text).replace(TC, ' ').replace(/\s+/g, ' ').trim() });
+        return h.bf.filter(o => matches(h, sub, o, ctx.src)).length;
+      } }
     let k = select(g, of, ctx && ctx.src, ctx && ctx.evt && ctx.evt.obj).length;
     // "…for each creature on the battlefield": everyone's, at a table.
     if (g.table && of.all && !of.controller && (!of.zone || of.zone === 'battlefield')) k += g.foreignBf().filter(o => matches(g, of, o, ctx && ctx.src)).length;
@@ -876,8 +885,12 @@ function condition(g, cond, ctx) {
     // (after a blink — Essence Flux's "If it's a Spirit" — it is the permanent that came back, as it is now)
     if (sm && ctx && ctx.blinked && /^it/.test(sm[1])) { const o = ctx.blinked.find(x => x.zone === 'battlefield'); return !!o && (hasSub(o.home || g, o, sm[2]) || o.def.types.has(sm[2])); }
     if (sm) {
-      const who = /equipped|enchanted/.test(sm[1]) ? (src && src.attachedTo) : (/token/.test(sm[1]) ? last0 : about0 || last0 || src);
-      if (who) return who.def.subLc.includes(sm[2]) || who.def.types.has(sm[2]);
+      // "Target creature you control gains deathtouch … If it's a Vampire, put a +1/+1 counter on it" (Sorin, Imperious
+      // Bloodlord): with no event object and nothing just handled, "it" is the one object this ability targeted.
+      const aimed0 = (() => { if (!ctx || !ctx.picked) return null; const os = [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))]; return os.length === 1 ? os[0] : null; })();
+      const who = /equipped|enchanted/.test(sm[1]) ? (src && src.attachedTo) : (/token/.test(sm[1]) ? last0 : about0 || last0 || (/^it/.test(sm[1]) ? aimed0 : null) || src);
+      // a permanent's current subtypes (hasSub: types it gained or swapped count), a card's printed ones
+      if (who) return (who.zone === 'battlefield' ? hasSub(who.home || g, who, sm[2]) : who.def.subLc.includes(sm[2])) || who.def.types.has(sm[2]);
       if (/equipped|enchanted/.test(sm[1])) return false;
       // "If the token is an Aura" (Yenna) when no token was created: there is no token, so it is not one.
       if (/token/.test(sm[1]) && ctx && !ctx.announcing) return false;
@@ -1087,7 +1100,8 @@ function condition(g, cond, ctx) {
     // Addendum: "If you cast this spell during your main phase" — recorded as it was cast (Game#cast).
     if (/^(?:addendum — )?if you cast this spell during your main phase$/.test(t) && src) return !!src.castInMain;
     if (/^if it'?s the first combat phase of the turn$/.test(t)) return !!g.combat && g.combat.index === 0;
-    if (/^if an opponent lost life this turn$/.test(t)) return (g.oppLossTurn || 0) > 0;
+    // life lost from any source (Game#markLoss, kept per player at a table); without a table, what this seat dealt
+    if (/^if an opponent lost life this turn$/.test(t)) return g.table ? g.livingOpps().some(p => p.game && p.game.lostThisTurn() > 0) : (g.oppLossTurn || 0) > 0;
     if (/^max speed$/.test(t)) return (g.speed || 0) >= 4;
     // "if you control three or more Wolves and/or Werewolves"
     hm = /^if you control (\w+) or more ([a-z]+) and\/or ([a-z]+)$/.exec(t);
@@ -1120,8 +1134,9 @@ function condition(g, cond, ctx) {
       return all.every(o => (o.home || g).chars(o).power < p);
     }
     if (/^if it'?s day$/.test(t)) return !!g.table && g.table.dayNight === 'day';
-    hm = /^if a player lost (\d+) or more life this turn$/.exec(t);
-    if (hm) return g.opps.some(o => (o.lostKey === g.turnKey ? o.lostTurn : 0) >= +hm[1]);
+    hm = /^if a player lost (\d+|two|three|four|five|six|seven|eight|nine|ten) or more life this turn$/.exec(t);
+    // "a player": any player, you included, from any source (Game#markLoss)
+    if (hm) return g.table ? [g].concat(g.livingOpps().map(p => p.game).filter(Boolean)).some(x => x.lostThisTurn() >= num(hm[1])) : (g.lostThisTurn() >= num(hm[1]) || g.opps.some(o => (o.lostKey === g.turnKey ? o.lostTurn : 0) >= num(hm[1])));
     if (/^(activate only )?if you have no cards in hand\.?$/.test(t)) return g.you.hand.length === 0;
     if (/^(activate only )?if you created a token this turn\.?$/.test(t)) return (g.tokensThisTurn || 0) > 0;
     hm = /^if you gained (\d+) or more life this turn$/.exec(t);
