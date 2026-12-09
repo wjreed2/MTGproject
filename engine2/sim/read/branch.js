@@ -340,6 +340,8 @@ const WORDS = [
   /(?:it|this [a-z]+|~) has (\w+) or more ([a-z0-9+\/-]+) counters? on it/,   // 187
   /^(?:if|as long as) you control (?:a|an|another) ([a-z]+)$/,   // 188
   /^(?:if|as long as) you control your commander$/,   // 189
+  /^(?:their |your )?first (multicolored|instant|sorcery|creature) spell each turn$/,   // 190 (filter: first spell of a kind this turn)
+  /^if it'?s the first ([a-z]+) spell(?:, the first ([a-z]+) spell)?,? or the first ([a-z]+) spell(?: other than ([a-z ,'-]+?))? you'?ve cast this turn$/,   // 191
 ];
 const legacyNorm = t => lc(t).trim().replace(/[.,]$/, '');
 /** Every WORDS pattern's match on this condition's words, read once (cond.rd.w). */

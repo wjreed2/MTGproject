@@ -1247,6 +1247,16 @@ function condition(g, cond, ctx) {
     const om = W(176);
     if (om && ctx && ctx.evt && ctx.evt.index != null) return ctx.evt.index === { first: 1, second: 2, third: 3 }[om[1]];
     if (!!W(177) && ctx && ctx.evt) return !ctx.evt.drawStep;
+    // "Whenever a player casts their first multicolored spell each turn" (Zenith Chronicler); "if it's the first instant spell, the
+    // first sorcery spell, or the first Otter spell other than Alania you've cast this turn" (Alania): the cast's own place in its
+    // caster's spells this turn (Game#cast evt.castLog: the last entry is this spell)
+    const fk = W(190) || W(191);
+    if (fk && ctx && ctx.evt && Array.isArray(ctx.evt.castLog) && ctx.evt.castLog.length) {
+      const log = ctx.evt.castLog, me = log[log.length - 1], before = log.slice(0, -1), except = fk[4] ? fk[4].trim() : null;
+      const is = (x, k) => (k === 'multicolored' ? x.colors > 1 : x.types.includes(k) || x.subs.includes(k));
+      const notEx = x => !except || !String(x.name).toLowerCase().startsWith(except);
+      return [fk[1], fk[2], fk[3]].filter(Boolean).some(k => is(me, k) && notEx(me) && !before.some(x => is(x, k) && notEx(x)));
+    }
   }
   // Boast: "Activate only if this creature attacked this turn" (Game#activatable checks it too).
   if (!!W(178) && src) return src.attackedKey === g.turnKey;

@@ -310,8 +310,14 @@ function classifyReplacement(rec) {
   }
   if (!plainScope(scope)) return null;
   // "If you would draw a card except the first one you draw in each of your draw steps, draw two cards instead."
-  if (ev === 'draw' && e.op === 'draw' && effs.length === 1 && e.n && e.n.kind === 'fixed' && /instead/.test(text) && /except the first (one|card) you draw (in|during) each of your draw steps/.test(text + ' ' + lc(e.condition && e.condition.text))) {
-    return { kind: 'draw_instead', n: e.n.value, firstEachTurn: /the first time you would draw a card each turn/.test(text + ' ' + lc(e.condition && e.condition.text)) };
+  // (Alhammarret's Archive files the amount as "twice that many"); "If you would draw a card, draw two cards instead" (Thought
+  // Reflection): every draw, the draw step's too (`all`)
+  { const ct = text + ' ' + lc(e.condition && e.condition.text) + ' ' + lc(a.text);
+    const k = e.n && e.n.kind === 'fixed' ? e.n.value : e.n && e.n.kind === 'variable' && /^twice that many$/.test(lc(e.n.formula)) ? 2 : null;
+    if (ev === 'draw' && e.op === 'draw' && effs.length === 1 && k && /instead/.test(ct)) {
+      if (/except the first (one|card) you draw (in|during) each of your draw steps/.test(ct)) return { kind: 'draw_instead', n: k, firstEachTurn: /the first time you would draw a card each turn/.test(ct) };
+      if (/^if you would draw a card, draw (two|three|\d+) cards instead\.?$/.test(lc(a.text).trim())) return { kind: 'draw_instead', n: k, all: true };
+    }
   }
   // Underrealm Lich: "If you would draw a card, instead look at the top three cards of your library, then put one into your hand and the rest into your graveyard."
   { const dg = /^if you would draw a card, instead look at the top (two|three|four|five|\d+) cards of your library, then put one into your hand and the rest into your graveyard\.?$/.exec(lc(a.text).trim()); if (ev === 'draw' && dg) return { kind: 'draw_dig', n: WORD_NUM[dg[1]] || +dg[1] }; }

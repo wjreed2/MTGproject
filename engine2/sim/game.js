@@ -570,7 +570,7 @@ class Game {
     if (c.rules) return c.rules;
     const r = c.rules = { extraLands: 0, landsFromGraveyard: false, landsFromTop: false, tokenMult: 1, creatureTokenMult: 1, tokenExtra: [], tokenReplace: [],
       counterMods: [], entersExtra: [], damageMods: [], labman: null, lantern: false, treasureDouble: false,
-      drawMult: 1, drawFirst: [], tokenSets: [], landsUntapped: false, proliferateMult: 1, triggerExtra: [], grantMana: [], grantActivated: [], grantTriggers: [], castFrom: [], landUnits: [] };
+      drawMult: 1, drawMultAll: 1, drawFirst: [], tokenSets: [], landsUntapped: false, proliferateMult: 1, triggerExtra: [], grantMana: [], grantActivated: [], grantTriggers: [], castFrom: [], landUnits: [] };
     // "As long as this creature is in your graveyard, each Human creature you control enters with an additional +1/+1
     // counter on it" (Dearly Departed, read/put_counter.js rd.extra.zone): from the graveyard
     for (const obj of this.you.graveyard) for (const rec of obj.def.replacements || []) for (const e of (rec.a && rec.a.effects) || []) if (e.rd && e.rd.form === 'enters_extra' && e.rd.extra.zone === 'graveyard') r.entersExtra.push({ obj, x: e.rd.extra, e, rec });
@@ -587,7 +587,7 @@ class Game {
         else if (k.kind === 'damage_mod') { if (!k.maxSpeed || (this.speed || 0) >= 4) r.damageMods.push(Object.assign({ obj }, k)); }
         else if (k.kind === 'labman') r.labman = d.name;
         else if (k.kind === 'draw_dig') r.drawDig = Math.max(r.drawDig || 0, k.n);
-        else if (k.kind === 'draw_instead') { if (k.firstEachTurn) r.drawFirst.push({ obj, n: k.n }); else r.drawMult *= k.n; }
+        else if (k.kind === 'draw_instead') { if (k.firstEachTurn) r.drawFirst.push({ obj, n: k.n }); else if (k.all) r.drawMultAll *= k.n; else r.drawMult *= k.n; }
         else if (k.kind === 'token_set') r.tokenSets.push(k);
         else if (k.kind === 'lands_untapped') r.landsUntapped = true;
         else if (k.kind === 'proliferate_mult') r.proliferateMult *= k.k;
@@ -1044,11 +1044,11 @@ class Game {
     // replacement gets one go at a draw; the cards it adds are not replaced again by the same card).
     if (!(opts && opts.raw)) {
       const r = this.rules();
-      if (r.drawMult > 1 || r.drawFirst.length) {
+      if (r.drawMult > 1 || r.drawMultAll > 1 || r.drawFirst.length) {
         let total = 0;
         for (let i = 0; i < n; i++) {
-          if (opts && opts.drawStep && i === 0) { total++; continue; }
-          let k = r.drawMult;
+          if (opts && opts.drawStep && i === 0) { total += r.drawMultAll; continue; }
+          let k = r.drawMult * r.drawMultAll;
           for (const f of r.drawFirst) if (f.obj.drawFirstKey !== this.turnKey) { f.obj.drawFirstKey = this.turnKey; k += f.n - 1; }
           total += k;
         }
@@ -1056,8 +1056,18 @@ class Game {
       }
     }
     const oneDraw = this.table && this.phase !== 'setup' && this.table.locked(this, 'one_draw');
+    const noDraw = this.table && this.phase !== 'setup' && this.table.locked(this, 'no_draw');
+    if (noDraw && n > 0) { this.note(`    (${noDraw[0].o.def.name}: ${this.name} can't draw cards)`); return; }
     for (let i = 0; i < n; i++) {
       if (oneDraw && this.you.drawnThisTurn >= 1) { this.note(`    (${oneDraw[0].o.def.name}: no more than one card each turn)`); return; }
+      // "Until end of turn, if target player would draw a card, instead that player skips that draw and you draw a card"
+      // (Plagiarize, read/draw.js 'steal_draws'): a replacement of each of this player's draws this turn (614.1a)
+      if (this.phase !== 'setup' && this.drawSteals && this.drawSteals.length) {
+        const now = this.table ? this.table.turnId() : this.turnKey;
+        this.drawSteals = this.drawSteals.filter(x => x.turn === now && !x.by.eliminated);
+        const st = this.drawSteals[this.drawSteals.length - 1];
+        if (st && st.by !== this) { this.note(`    ${this.name} skips a draw: ${st.by.name} draws instead (${st.src ? st.src.def.name : 'replacement'})`); st.by.draw(1); if (st.by !== this && st.by.flush) st.by.flush(); continue; }
+      }
       // Dredge N: instead of drawing, mill N and return the card from the graveyard to hand.
       if (this.phase !== 'setup' && !(opts && opts.silent) && this.pilot.wantsDredge) {
         const dc = this.you.graveyard.find(o => o.def.keywords.has('dredge') && this.you.library.length >= (+o.def.keywords.get('dredge') || 0) + 10 && this.pilot.wantsDredge(this, o));
@@ -1075,9 +1085,14 @@ class Game {
       }
       const c = this.you.library[0];
       if (!c) {
+        // Laboratory Maniac / Jace, Wielder of Mysteries: a replacement, the game is won instead of the draw (614.1a)
         const lab = this.rules().labman;
-        if (lab) this.win(lab + ': drew from an empty library'); else this.lose('drew from an empty library');
-        return;
+        if (lab) { this.win(lab + ': drew from an empty library'); return; }
+        // 704.5b: a player who attempted to draw from an empty library since the last check loses at the next one; the
+        // effect goes on (the draw simply doesn't happen)
+        if (!this.drewEmpty) this.note(`    ${this.name} tries to draw from an empty library`);
+        this.drewEmpty = true;
+        continue;
       }
       this.move(c, 'hand');
       if (!(opts && opts.silent)) this.emit('draw', { obj: c, index: ++this.you.drawnThisTurn, drawStep: !!(opts && opts.drawStep) && i === 0 });
@@ -1537,6 +1552,8 @@ class Game {
     return !!this.you.blessing;
   }
   sbaPass() {
+    // 704.5b: attempted to draw from an empty library since the last check
+    if (this.drewEmpty && !this.over && !this.eliminated) { this.drewEmpty = false; this.lose('drew from an empty library'); return true; }
     this.ascendCheck();
     const T = this.table || this, own = !T.lookBack;
     if (own) T.lookBack = [];
@@ -3727,6 +3744,7 @@ class Game {
     }
     if (info.delve) for (const o of this.you.graveyard.slice().sort((a, b) => (a.def.isCreature ? 1 : 0) - (b.def.isCreature ? 1 : 0)).slice(0, info.delve)) this.move(o, 'exile');
     if (info.convoke && info.convoke.length) { for (const o of info.convoke) o.tapped = true; this.dirty(); this.tappedNow(info.convoke); }
+    obj.convokedWith = info.convoke && info.convoke.length ? info.convoke.slice() : null;   // "each creature that convoked this spell" (Lethal Scheme)
     this.castNames.add(d.name);
     // Gift: "You may promise an opponent a gift as you cast this spell" — the pilot (or the person) decides here.
     obj.gift = false;
@@ -3775,6 +3793,8 @@ class Game {
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++;
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
     if (d.types.has('instant') || d.types.has('sorcery')) this.you.instSorcSpellsThisTurn = (this.you.instSorcSpellsThisTurn || 0) + 1;
+    // this turn's spells, in order ("the first multicolored spell each turn", "the first instant spell … you've cast this turn")
+    (this.you.castLog = this.you.castLog || []).push({ name: d.name, types: [...d.types], colors: (d.colors || []).length, subs: (d.subLc || []).slice() });
     // "As an additional cost, pay X life" (Toxic Deluge): enough to kill the largest creature an opponent has, while keeping a cushion.
     if (!info.x && this.table && /additional cost[^.]*pay x life/i.test(d.text || '')) {
       const ts = this.foreignBf().filter(o => o.home.isCreature(o)).map(o => o.home.chars(o).toughness - (o.damage || 0)).sort((a, b) => b - a);
@@ -3803,7 +3823,7 @@ class Game {
     if (info.mode === 'exile' && obj.playGroup) { for (const o of this.you.exile) if (o.playGroup === obj.playGroup) o.playableUntil = 0; obj.playGroup = null; }   // "a creature spell from among them": one
     if (d.types.has('instant')) { if (this._instKey !== this.turnKey) { this._instKey = this.turnKey; this._instN = 0; } this._instN++; }
     const aimed = pre && pre.picked ? [...pre.picked.values()].flat().filter(x => x && !x.kind) : [];
-    this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom, targets: aimed });
+    this.emit('cast_spell', { obj, index: this.you.spellsThisTurn, from: castFrom, targets: aimed, castLog: this.you.castLog.slice() });
     // Volo's Journal: "Whenever you cast a creature spell, note one of its creature types that hasn't been noted" — kept on the Journal.
     // A triggered ability: it goes on the stack above the spell and the type is chosen as it resolves.
     if (d.isCreature) for (const j of this.bf) if (/note one of its creature types that hasn'?t been noted for/i.test(j.def.text || '')) {
@@ -4030,6 +4050,7 @@ class Game {
       if (info.buyback && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback' && info.mode !== 'escape' && !info.exileAfter && !ctx.selfExile) { this.note(`    ${d.name} returns to hand (buyback)`); this.move(obj, 'hand'); }
       // Feather: exiled as it resolves, back to hand at the beginning of the next end step.
       if (obj.featherBack && obj.zone === 'stack' && !fizzled && info.mode !== 'flashback') { obj.featherBack = false; this.move(obj, 'exile'); if (obj.zone === 'exile') { this.note(`    ${d.name} is exiled; it returns to hand at the end step`); this.endStep.push(this.delayed(() => { if (obj.zone === 'exile') this.move(obj, 'hand'); }, obj, 'Return it to its owner\'s hand at the beginning of the next end step')); } }
+      if (obj.zone === 'stack' && ctx.selfTuck && !fizzled) { this.move(obj, 'library'); this.shuffle(this.you.library); }
       if (obj.zone === 'stack') this.move(obj, paradigm || info.mode === 'flashback' || info.mode === 'escape' || info.exileAfter || ctx.selfExile ? 'exile' : 'graveyard');   // a card played from exile (impulse draw) goes to the graveyard like any other
     }
   }
@@ -5098,7 +5119,7 @@ class Game {
     this.turnDamage = 0; this.turnCasts = 0; this.turnMana = 0;
     this._phase('untap');
     this.note(`── Turn ${this.turn}${extra ? ' (extra turn)' : ''} ──`);
-    this.you.landsPlayed = 0; this.you.spellsThisTurn = 0; this.you.creatureSpellsThisTurn = 0; this.you.instSorcSpellsThisTurn = 0; this.extraCombats = 0;
+    this.you.landsPlayed = 0; this.you.spellsThisTurn = 0; this.you.creatureSpellsThisTurn = 0; this.you.instSorcSpellsThisTurn = 0; this.you.castLog = []; this.extraCombats = 0;
     this.you.drawnThisTurn = 0; this.diedThisTurn = 0; this.attackedThisTurn = false; this.castNames = new Set();
     this.oppLossTurn = 0; this.tokensThisTurn = 0; this.lifeGainTurn = 0;
     if (this.table) for (const p of this.opps) if (!p.dead && p.game !== this) p.game._othersUntap();
@@ -5756,7 +5777,7 @@ const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leav
 // (Game#addCounter), "deals damage" / "is dealt damage" (Game#dispatchDamage, damage-events.js).
 const KERNEL_EVENTS = new Set(['outlast', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
   'combat_damage_to_you', 'counter_placed', 'countered_spell', 'creature_card_gy', 'creature_leaves_gy', 'daynight', 'deal_combat_damage',
-  'die_roll', 'dies', 'discard', 'draw', 'draw_step', 'dungeon_completed', 'end_step', 'etb', 'exiled', 'exiled_from_hand', 'foretold',
+  'connives', 'die_roll', 'dies', 'discard', 'draw', 'draw_step', 'dungeon_completed', 'end_step', 'etb', 'exiled', 'exiled_from_hand', 'foretold',
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
   'player_attacks', 'postcombat_main', 'precombat_main', 'proliferated', 'rad_lost', 'ring_tempts', 'sacrifice', 'scry_or_surveil',
   'to_graveyard', 'token_created', 'transforms', 'turn_begins', 'turned_face_up', 'unblocked', 'upkeep', 'venture', 'you_attack',
