@@ -1,4 +1,5 @@
 'use strict';
+const RB = require('./read/branch');   // P7: conditions read once (cond.rd)
 const RM = require('./read/add_mana');
 // engine2/sim — the goldfish kernel: one player ("you") against three silent opponents.
 //
@@ -2890,7 +2891,7 @@ class Game {
           // "{T}: Add {C}. If Gemstone Caverns has a luck counter on it, instead add one mana of any color.": with the
           // counter, the branch's mana replaces what came before it.
           if (e.op === 'branch' && e.condition && (e.sub || []).length && e.sub.every(x => x.op === 'add_mana')) {
-            const cm = /^if (?:it|this (?:land|artifact|permanent)|~|(.+?)) has an? ([a-z+\/0-9-]+) counters? on it$/i.exec(String(e.condition.text || '').trim());
+            const cm = RB.flow(e.condition, 35);
             if (cm && (!cm[1] || cm[1].toLowerCase() === String(d.name).toLowerCase())) {
               if (((obj.counters || {})[cm[2].toLowerCase()] || 0) > 0) {
                 const alt = [];
@@ -5533,7 +5534,7 @@ const bestowHosts = (g, obj) => g.bf.filter(o => o !== obj && o.zone === 'battle
 const escapeExile = d => { const a = (d.alternative || []).find(x => x.name === 'escape'); if (!a) return null; const m = /exile (\w+) other cards? from your graveyard/i.exec(a.cost || a.text || ''); if (!m) return null; const W = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 }; return W[m[1].toLowerCase()] || +m[1] || null; };
 /** "As this enchantment enters, choose Mardu or Jeskai." with "• Mardu — …" abilities: the names, lower case, or null. */
 const namedModes = d => { const m = /\bas this [a-z]+ enters(?: the battlefield)?, choose ([a-z]+) or ([a-z]+)\.(?:\n|$)/i.exec(d.text || ''); if (!m) return null; const ns = [m[1].toLowerCase(), m[2].toLowerCase()]; return ns.every(n => new RegExp('•\\s*' + n + ' —', 'i').test(d.text || '')) ? ns : null; };
-const isGyStatic = rec => (rec.a.effects || []).some(e => /^as long as this card is in your graveyard\b/i.test(String((e.condition && e.condition.text) || '').trim()));
+const isGyStatic = rec => (rec.a.effects || []).some(e => !!RB.flow(e.condition, 36));
 const isEminence = rec => /in the command zone/i.test(((rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text) || '') + ' ' + (rec.a.effects || []).map(e => (e.condition && e.condition.text) || '').join(' '));
 
 const WATERBEND = /^(?:exhaust — )?waterbend \{/i;
