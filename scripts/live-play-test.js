@@ -3004,6 +3004,35 @@ for (const yes of [true, false]) {
   check(`Joint Exploration, kicked: the person is asked whether to put a land card onto the battlefield (${yes ? 'yes: a fourth land, and the land drop is still unused' : 'no: it stays in hand'})`, !!q && landsNow === (yes ? 4 : 3) && TT.games[0].you.landsPlayed === 0, { q: !!q, landsNow, played: TT.games[0].you.landsPlayed, asks: asks.map(p => (p.what || p.kind) + ':' + (p.text || '')) });
 }
 
+// Talrand house deck: a person sets X and chooses exactly X creatures from across the table.
+for (const c of require('./fixtures/playtest-cards-talrand.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  let xPrompt = null, targetPrompt = null;
+  const { T, A } = scenario(deckOf(['Curse of the Swine', 'Hill Giant'], 'Island'),
+    [deckOf(['Ornithopter', 'Grizzly Bears'], 'Island')],
+    { 0: { battlefield: ['Island', 'Island', 'Island', 'Island', 'Hill Giant'], hand: ['Curse of the Swine'] },
+      1: { battlefield: ['Ornithopter', 'Grizzly Bears'] } },
+    { turn(ctx, A) {
+        if (A.swine || ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1) return null;
+        A.swine = ctx.legal.find(x => x.type === 'cast' && x.card.name === 'Curse of the Swine');
+        if (A.swine) return { type: 'cast', id: A.swine.id };
+      },
+      ask(p) {
+        if (p.kind === 'x') { xPrompt = p; return { value: 2 }; }
+        if (p.kind === 'choose' && p.purpose === 'exile') {
+          targetPrompt = p;
+          return { choose: p.options.filter(o => ['Hill Giant', 'Ornithopter'].includes(o.name)).map(o => o.key) };
+        }
+      } }, { maxTurns: 1 });
+  check('Curse of the Swine offers X=0 through the affordable target count and requires exactly X choices', !!xPrompt
+    && xPrompt.min === 0 && xPrompt.max === 2 && !!targetPrompt && targetPrompt.min === 2 && targetPrompt.max === 2 && targetPrompt.options.length === 3,
+  { x: xPrompt, targets: targetPrompt, refused: refusals(A) });
+  check('Curse of the Swine exiles the two chosen creatures and each controller gets a Boar', at(T, 0, 'Hill Giant') === 'exile'
+    && at(T, 1, 'Ornithopter') === 'exile' && at(T, 1, 'Grizzly Bears') === 'battlefield'
+    && T.games.every(g => g.bf.filter(o => o.isToken && o.def.name === 'Boar').length === 1),
+  { own: at(T, 0, 'Hill Giant'), other: at(T, 1, 'Ornithopter'), bear: at(T, 1, 'Grizzly Bears'), refused: refusals(A) });
+}
+
 // (VR cards, the owner's Vraska deck: where the person chooses — Redirect Lightning at a spell aimed at a player, Flame of Anor's
 // one or two modes, Artist's Talent's level-ups and its "you may discard"; AI side and every sentence in scripts/sim-playtest-vr-test.js)
 for (const c of require('./fixtures/playtest-cards-vr.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
@@ -3091,6 +3120,17 @@ for (const x of [2, 0]) {
     { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; offered = ctx.legal.find(a => /Ninja Teen/.test(a.label) && /Level 2/.test(a.label)); return offered ? { type: 'activate', id: offered.id } : null; } }, { maxTurns: 1 });
   const nt = TT.games[0].bf.find(o => o.def.name === 'Ninja Teen'), gi = TT.games[0].bf.find(o => o.def.name === 'Hill Giant');
   check('Ninja Teen: the person can gain level 2 ({1}{B}, sorcery speed); then their creatures get +1/+0 and menace', !!offered && offered.speed === 'sorcery' && nt && nt.level === 2 && TT.games[0].chars(gi).power === 4 && TT.games[0].hasKw(gi, 'menace'), { offered: !!offered, lvl: nt && nt.level });
+}
+for (const yes of [true, false]) {
+  // Tempt with Vengeance cast by the AI: the person, as an opponent, is asked whether to take the tempting offer.
+  let TT = null; const asks = [];
+  scenario(deckOf(['Hill Giant'], 'Island'), deckOf(['Tempt with Vengeance'], 'Mountain'),
+    { 0: { battlefield: ['Island'] }, 1: { battlefield: ['Mountain', 'Mountain', 'Mountain'], hand: ['Tempt with Vengeance'] }, after(T) { TT = T; } },
+    { ask(p) { if (p.kind === 'yesno' && /Elemental/.test(p.text || '')) { asks.push(p); return { yes }; } return null; } }, { maxTurns: 2 });
+  const mine = TT.games[0].bf.filter(o => o.def.name === 'Elemental').length, theirs = TT.games[1].bf.filter(o => o.def.name === 'Elemental').length;
+  const cast = at(TT, 1, 'Tempt with Vengeance') === 'graveyard';
+  if (yes) check('Tempt with Vengeance (cast by the AI): the person is asked whether to create X Elementals; saying yes, they get X and the caster gets X more', cast && asks.length === 1 && mine > 0 && theirs === 2 * mine, { cast, asks: asks.length, mine, theirs });
+  else check('…saying no: the person gets none and the caster only its own X', cast && asks.length === 1 && mine === 0 && theirs > 0, { cast, asks: asks.length, mine, theirs });
 }
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');

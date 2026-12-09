@@ -435,7 +435,7 @@ function makeDriver(c, port, hs) {
         const max = action.x.max;
         const min = action.x.min != null ? action.x.min : 1;
         const want = ev.x != null ? Math.max(min, Math.min(max, ev.x | 0)) : D.askNumber({ what: 'x', card: obj, text: `${def.name}: choose X (${min}–${max})`, min, max, dflt: max });
-        cost.generic -= (max - want) * def.cost.x; x = want;
+        cost.generic = Math.max(0, cost.generic - (max - want) * def.cost.x); x = want;
       }
       let kicked = false;
       if (action.kicker) {

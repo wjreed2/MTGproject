@@ -84,7 +84,7 @@ function protectedFrom(g, obj, from) {
     const re = /protection from ([^.\n]+)/ig; let m;
     while ((m = re.exec(t))) {
       const w = m[1].toLowerCase();
-      if (/everything|\bcreatures\b/.test(w)) return true;
+      if (/everything/.test(w) || (/\bcreatures\b/.test(w) && from.def.isCreature)) return true;
       if (/each color that'?s not in your commander'?s color identity/.test(w)) { if (fc.some(c => !(g.identity || []).includes(c))) return true; continue; }
       if (/all colors|each color/.test(w)) { if (fc.length) return true; continue; }
       if (/multicolored/.test(w) && fc.length > 1) return true;

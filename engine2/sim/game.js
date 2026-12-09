@@ -702,7 +702,7 @@ class Game {
     }
     if (obj.pacifies && from === 'battlefield') { const h = obj.pacifies; if (h.pacified === obj) h.pacified = null; if (h.neutered && h.neutered.aura === obj) { if (h.neutered.land) h.notCreature = false; h.neutered = null; } if (h.home) h.home.dirty(); obj.pacifies = null; }
     // The commander goes back to the command zone instead of a graveyard / exile / hand / library.
-    if (obj.isCommander && from !== 'command' && to !== 'battlefield' && to !== 'stack' && to !== 'command' && !(to === 'exile' && opts && opts.blink)) to = 'command';
+    if (obj.isCommander && from !== 'command' && to !== 'battlefield' && to !== 'stack' && to !== 'command' && !(to === 'exile' && (opts.blink || opts.commanderExile))) to = 'command';
     if (obj.unearthed && from === 'battlefield' && to !== 'battlefield') { obj.unearthed = false; if (to !== 'exile') to = 'exile'; }
     // Persist / undying: read before the object forgets its counters.
     let comeback = null;
@@ -769,6 +769,7 @@ class Game {
       return false;
     }
     obj.zone = to;
+    obj.commanderExileChoice = to === 'exile' && obj.isCommander && !!opts.commanderExile;
     if (to === 'stack') return true;
     if (to === 'library') { if (opts.bottom) this.you.library.push(obj); else this.you.library.unshift(obj); }
     else this.you[to].push(obj);
@@ -1256,11 +1257,17 @@ class Game {
    * One check of the state-based actions (704.3): everything it puts into a graveyard leaves at the same time, so each
    * sees the others leave (603.10a: Game#_emit looks back at the batch, `lookBack`). Returns whether anything changed.
    */
+  // 903.9a: a commander that actually entered exile can be moved at the next state-based check.
+  returnExiledCommander() { return true; }
   sbaPass() {
     const T = this.table || this, own = !T.lookBack;
     if (own) T.lookBack = [];
     try {
       let changed = false;
+      for (const o of this.you.exile.filter(o => o.commanderExileChoice)) {
+        o.commanderExileChoice = false;
+        if (this.returnExiledCommander(o)) { this.move(o, 'command'); changed = true; }
+      }
       for (const o of this.bf.slice()) {
         if (!this.isCreature(o) || o.zone !== 'battlefield') continue;
         const ch = this.chars(o);
@@ -2652,10 +2659,11 @@ class Game {
       if (w) cut += this.bf.filter(o => F.hasSub(this, o, w) || o.def.types.has(w)).length;
       else this.skip(d.name, 'affinity with no readable subject');
     }
-    cost.generic = Math.max(0, cost.generic - cut);
+    // Cost increases go on before reductions, and any reduction left for X applies once its amount is chosen (601.2f).
+    const generic = cost.generic + (this.table ? this.table.spellTax(this, obj) : 0) - cut;
+    cost.generic = cost.x ? generic : Math.max(0, generic);
     // each coloured symbol off one pip of that colour (a hybrid pip that can be paid with it), if there is one; else nothing
     for (const p of pipCut) { let i = cost.pips.indexOf(p); if (i < 0) i = cost.pips.findIndex(x => x.length > 1 && x.includes(p)); if (i >= 0) cost.pips.splice(i, 1); }
-    if (this.table) cost.generic += this.table.spellTax(this, obj);            // "spells your opponents cast cost {2} more"
     return cost;
   }
   /** Can `obj` be cast now? Returns { cost, plan, x, mode } or null. */
@@ -2734,6 +2742,8 @@ class Game {
     }
     const d = obj.def;
     if (d.isLand) return null;
+    const exileEffect = this.table && effects.creatureExileEffect(d);
+    if (exileEffect && exileEffect.n?.kind !== 'x' && !effects.exileCreatureTargets(this, obj, true).length) return null;
     if (ALT_MODES.has(mode) && !d.alternative.some(a => a.name === mode)) return null;
     if (mode === 'bestow') {
       // Bestow: an Aura spell with enchant creature, so a creature of theirs to target (601.2c). Only a bestow cost that
@@ -2881,8 +2891,11 @@ class Game {
       // (X may be 0 by the rules; the AI never casts an X spell for nothing. The person's seat sets xMin 0: human.js.)
       if (x < (this.xMin != null ? this.xMin : 1)) return null;
       // "Exile X target creatures": no more X than there are creatures worth pointing it at.
-      if (this.table && /\bx target creatures\b/i.test(d.text || '')) { const k = this.foreignBf().filter(o => o.home.isCreature(o) && !o.isToken).length; if (!k) return null; x = Math.min(x, k); }
-      cost.generic += x * cost.x;
+      if (exileEffect?.n?.kind === 'x') {
+        x = Math.min(x, effects.exileCreatureTargets(this, obj, !!this.isHuman).length);
+        if (x < (this.xMin ?? 1)) return null;
+      }
+      cost.generic = Math.max(0, cost.generic + x * cost.x);
     }
     // Multikicker: as many kicks as the spare mana pays for; a card that is nothing unkicked waits for one.
     let kicks = 0, kickX = 0;
@@ -3152,6 +3165,17 @@ class Game {
         if (addlPick && addlPick.kind === 'pay_mana' && info.lifeOr) info = Object.assign({}, info, { cost: info.lifeOr.cost, plan: info.lifeOr.plan });
         if (addlPick) this.note(`    ${d.name}: pays ${addlPick.kind === 'pay_mana' ? addlPick.mana : addlPick.n + ' life'} as its additional cost`);
       } }
+    let pre = null;
+    const exileEffect = this.table && effects.creatureExileEffect(d);
+    if (exileEffect) {
+      pre = { src: obj, x: info.x, spell: true, want: opts?.target || null, aim: opts?.aim || null };
+      this.wantTarget = pre.want;
+      try { for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); }
+      finally { this.wantTarget = null; }
+      const n = exileEffect.n?.kind === 'x' ? info.x || 0 : 1;
+      const targets = pre.picked.get(exileEffect) || [];
+      if (targets.length !== n || new Set(targets).size !== n) return false;
+    }
     const spent = info.cost.generic + info.cost.pips.length;
     // Which permanents' mana paid for it ("when that mana is spent to cast…", "if mana from a Treasure was spent").
     { const byId = new Map(this.sources().map(s => [s.id, s.obj])); obj.paidWith = info.plan.tap.map(id => byId.get(id)).filter(Boolean); }
@@ -3263,12 +3287,13 @@ class Game {
     this.move(obj, 'stack');
     this.audit(obj);
     // Targets are chosen as the spell is cast, before anything triggers on the cast ("…that targets only Zada").
-    let pre = null;
     if (this.table) {
-      pre = { src: obj, x: info.x, spell: true, want: (opts && opts.target) || null, aim: (opts && opts.aim) || null };
-      if (!d.isPermanent && info.mode !== 'overload') { this.wantTarget = pre.want; for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); this.wantTarget = null; }
-      // An Aura spell targets what it will enchant (rule 303.4a): a permanent, a player, or (Animate Dead) a card in a graveyard.
-      else if (d.isAura) this._auraTarget(obj, pre);
+      if (!pre) {
+        pre = { src: obj, x: info.x, spell: true, want: (opts && opts.target) || null, aim: (opts && opts.aim) || null };
+        if (!d.isPermanent && info.mode !== 'overload') { this.wantTarget = pre.want; for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); this.wantTarget = null; }
+        // An Aura spell targets what it will enchant: a permanent, a player, or a card in a graveyard.
+        else if (d.isAura) this._auraTarget(obj, pre);
+      }
       this.casting = { obj, ctx: pre };
     }
     if (info.mode === 'exile') obj.playableUntil = 0;                         // the permission is used up: it cannot be cast from exile again
@@ -3719,11 +3744,10 @@ class Game {
     }
     // "Activate only if you have no cards in hand" / "…if you created a token this turn".
     // (the printed line, when the data cut its "Activate only if …" sentence off: Temple of the Dead)
-    const aText = a.text && !/\bactivate only\b/i.test(a.text) ? (String((obj.def.faceText || '') + '\n' + (obj.def.text || '')).split('\n').find(l => l.startsWith(String(a.text).trim()) && /\bactivate only\b/i.test(l)) || a.text) : (a.text || '');
-    { const m = /\bactivate only (?:during your turn and only |as a sorcery and only )?(if [^.]+?)(?: and only as a sorcery)?\./i.exec(aText); if (m && F.condition(this, { text: 'Activate only ' + m[1] }, { src: obj }) === false) return null; }
+    if (this.activationCondition(obj, a) === false) return null;
     if (!this.upkeepOnly(a)) return null;
     // "Activate only as a sorcery": your turn, a main phase, the stack empty (602.5d).
-    if ((a.activation_limit === 'sorcery_only' || /\bactivate (?:this ability )?only as a sorcery\b|\band only as a sorcery\b/i.test(aText)) && this.table && !(this.table.active === this && (this.phase === 'main1' || this.phase === 'main2') && this.table.stack.length === 0 && !this.combat)) return null;
+    if ((a.activation_limit === 'sorcery_only' || /\bactivate (?:this ability )?only as a sorcery\b|\band only as a sorcery\b/i.test(this.printedAbilityText(obj, a))) && this.table && !(this.table.active === this && (this.phase === 'main1' || this.phase === 'main2') && this.table.stack.length === 0 && !this.combat)) return null;
     if (/\bactivate only during your turn\b/i.test(a.text || '') && (this.table ? this.table.active !== this : this.phase === 'opp')) return null;
     // A free ability once a turn; one with a real cost (a -1/-1 counter: Devoted Druid) as often as it is paid.
     const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter && !tapOther && !(extra && (extra.counterSelf || extra.discardRandom || extra.returnLand || extra.gyExile || extra.discardHand || extra.exileSelf));
@@ -4181,6 +4205,7 @@ class Game {
   }
   handActivatable(obj, rec) {
     if (obj.zone !== 'hand' || (this.table && this.table.splitSecond())) return null;         // split second (702.61a)
+    if (this.activationCondition(obj, rec.a) === false) return null;
     const cost = parseCost((rec.a.cost || {}).mana);
     if (cost.x) return null;
     if (cost.phy.length) { this.skip(obj.def.name, 'Phyrexian mana in an ability activated from the hand is not paid'); return null; }
@@ -4203,9 +4228,27 @@ class Game {
     if (!m || !this.table) return true;
     return this.table.step === 'upkeep' && (this.table.active === this) === /^your$/i.test(m[1]);
   }
+  /** An ability's printed line: the data's text, or the face's own Oracle line when the data cut an "Activate only …" sentence off (Temple of the Dead). */
+  printedAbilityText(obj, a) {
+    const t = String(a.text || '');
+    if (!t || /\bactivate only\b/i.test(t)) return t;
+    return String((obj.def.faceText || '') + '\n' + (obj.def.text || '')).split('\n').find(l => l.startsWith(t.trim()) && /\bactivate only\b/i.test(l)) || t;
+  }
+  /**
+   * "Activate only if …" (602.5b): true when it holds or there is none, false when it does not. A condition the engine cannot
+   * read is NOT allowed through: the ability cannot be activated and the card is flagged (Game#skip), so the deck check sees it.
+   */
+  activationCondition(obj, a) {
+    const m = /\bactivate (?:this ability )?only (?:during your turn and only |as a sorcery and only )?(if [^.]+?)(?: and only [^.]*)?\./i.exec(this.printedAbilityText(obj, a));
+    if (!m) return true;
+    const r = F.condition(this, { text: 'Activate only ' + m[1] }, { src: obj });
+    if (r === null) { this.skip(obj.def.name, 'activation condition not read: Activate only ' + m[1]); return false; }
+    return r;
+  }
   graveyardActivatable(obj, rec) {
     if (obj.zone !== 'graveyard' || (this.table && this.table.splitSecond())) return null;    // split second (702.61a)
     if (!this.upkeepOnly(rec.a)) return null;
+    if (this.activationCondition(obj, rec.a) === false) return null;
     const cost = parseCost((rec.a.cost || {}).mana);
     if (cost.x) return null;
     if (cost.phy.length) { this.skip(obj.def.name, 'Phyrexian mana in an ability activated from the graveyard is not paid'); return null; }
@@ -4367,7 +4410,10 @@ class Game {
     const m = morphOf(fd.def);
     if (m) return m;
     // A manifested or cloaked creature card: for its mana cost.
-    if ((fd.how === 'manifest' || fd.how === 'cloak') && fd.def.isCreature && !fd.def.cost.x && !fd.def.noCost) return { kind: fd.how, cost: fd.def.cost };
+    if ((fd.how === 'manifest' || fd.how === 'cloak') && fd.def.isCreature && !fd.def.noCost) {
+      const cost = fd.def.cost.x ? Object.assign({}, fd.def.cost, { x: 0 }) : fd.def.cost; // 107.3g: X is zero off the stack.
+      return { kind: fd.how, cost };
+    }
     return null;
   }
   /** Face-down permanents that could be turned face up now, with the payment. */

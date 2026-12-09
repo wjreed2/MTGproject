@@ -441,3 +441,9 @@ sim's own pilots never cast or exert that way.
 - **Ward** resolves at once, with no priority window between its trigger and its resolution; ward costs other than mana
   or life go on the not-read list.
 - **Narration-only changes.** See "What is still narration only" above.
+- **Protection from creatures checks the printed card type.** `protectedFrom` (sim/table.js) asks `from.def.isCreature`,
+  so a source that is a creature only for now (an animated land, a manifest) does not count as a creature source.
+- **Exile-X / manifest targeting is general-purpose code.** The Talrand work (a09e885) changed shared paths:
+  `costFor` (increases before reductions, X costs may go negative until X is chosen), `move` (`commanderExile`),
+  `fizzles`, and the exile op. Every X spell and every commander goes through them, so a regression there will not
+  look like a Talrand bug.

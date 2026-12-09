@@ -356,7 +356,12 @@ function counterFits(e, it) {
 function fizzles(g, ctx) {
   const objs = ctx.picked ? [...ctx.picked.values()] : [], players = ctx.tpPick ? [...ctx.tpPick.values()].filter(Boolean) : [];
   if (!objs.some(xs => xs.length) && !players.length) return false;
-  for (const xs of objs) if (xs.some(x => legalTarget(g, x, ctx))) return false;
+  for (const [e, xs] of ctx.picked || []) {
+    if (e.op === 'exile' && (X_CREATURE_EXILE.test(e.text || '') || CONTROLLER_MANIFESTS.test(ctx.src?.def?.text || ''))) {
+      const eligible = exileCreatureTargets(g, ctx.src, true);
+      if (xs.some(x => eligible.includes(x) && ctx.pickMoves.get(x) === (x.moves || 0))) return false;
+    } else if (xs.some(x => legalTarget(g, x, ctx))) return false;
+  }
   for (const p of players) if (playerLegal(g, p)) return false;
   return true;
 }
@@ -1073,6 +1078,31 @@ const OPS = {
     // (a blinked commander — anyone's — goes to exile and comes straight back: its owner gets no choice in between, 903.9a is
     // a state-based action. A permanent its controller does not own: the card itself is what was exiled, in its owner's exile.)
     const ownCard = o => { const c = o.ownerCard && o.ownerCard.card; if (blink && c && c.zone === 'exile') (ctx.exiled = ctx.exiled || []).push(c); };
+    const many = e.n && e.n.kind === 'x' && X_CREATURE_EXILE.test(e.text || '');
+    const manifestAfter = ctx.next && CONTROLLER_MANIFESTS.test(ctx.next.text || '');
+    if (many || manifestAfter) {
+      const n = many ? ctx.x || 0 : 1;
+      if (!n) return false;
+      const legal = () => exileCreatureTargets(g, ctx.src, true);
+      const picks = ctx.announcing ? chosen(g, e, ctx, () => {
+        const opponents = exileCreatureTargets(g, ctx.src, false);
+        const offered = opponents.length >= n ? opponents : legal();
+        return g.pilot.chooseEnemyTargets(g, offered, n, 'exile', legal, true);
+      }) : (ctx.picked?.get(e) || []).filter(o => ctx.pickMoves.get(o) === (o.moves || 0));
+      const eligible = legal();
+      if (ctx.announcing || !picks.length) return false;
+      ctx.exiledControllers = [];
+      const batch = g.table || g, own = !batch.lookBack;
+      if (own) batch.lookBack = [];
+      try {
+        for (const o of picks.filter(o => eligible.includes(o))) {
+          const h = o.home || g;
+          h.move(o, 'exile', { commanderExile: true });
+          ctx.exiledControllers.push(h);
+        }
+      } finally { if (own) batch.lookBack = null; }
+      return ctx.exiledControllers.length > 0;
+    }
     const did = removal(g, e, ctx, (o, h) => { if (o === spare) return; if (h && h !== g) { h.move(o, o.isCommander && !blink ? 'command' : 'exile', blink ? { blink: true } : undefined); if (o.zone === 'exile') (ctx.exiled = ctx.exiled || []).push(o); else ownCard(o); blown(o); return; } if (g.move(o, 'exile', blink ? { blink: true } : undefined)) (ctx.exiled = ctx.exiled || []).push(o); else ownCard(o); blown(o); });
     if (air && did && !ctx.announcing) g.bend('air');
     return did;
@@ -2409,6 +2439,10 @@ const OPS = {
   play_from_zone(g, e, ctx) {
     const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null });
     const from = e.zone_from, to = e.zone_to;
+    if (CONTROLLER_MANIFESTS.test(e.text || '')) {
+      const h = ctx.exiledControllers && ctx.exiledControllers[0];
+      return !!(!ctx.announcing && h && !h.eliminated && h.manifest(null, false));
+    }
     if (side(e, ctx, 'you') !== 'you') return false;
     // "You may play an additional land this turn" filed as a play from hand (Enter the Unknown).
     if (/^you may play (?:an?|one|two|three|\d+) additional lands? this turn\.?$/i.test(String(e.text || '').trim())) return extraLandThisTurn(g, e, ctx);
@@ -2798,7 +2832,7 @@ const OPS = {
       return did;
     }
     // Tempting offer: "For each opponent who searches a library this way, …" — those who took the offer (search_library).
-    let n = e.n && e.n.of && /^opponents? who (?:searches|search) a library this way$/i.test(String(e.n.of.text || '').trim()) ? (ctx.tempted || 0) : F.quantity(g, e.n, ctx, 1);
+    let n = e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim()) ? (ctx.tempted || 0) : F.quantity(g, e.n, ctx, 1);
     if (n == null) return skip(g, ctx, 'repeat count: ' + ((e.n && e.n.formula) || e.text || ''));
     if (n > MAX_REPEAT) { skip(g, ctx, 'repeat count capped at ' + MAX_REPEAT); n = MAX_REPEAT; }
     ctx.parentText = e.text || ctx.parentText;
@@ -3467,6 +3501,30 @@ function earthbend(g, n, ctx) {
   return true;
 }
 
+const X_CREATURE_EXILE = /^exile x target creatures\.?$/i;
+const CONTROLLER_MANIFESTS = /(?:^|\.\s+)its controller manifests the top card of their library(?:\.|$)/im;
+function creatureExileEffect(def) {
+  const text = def?.text || '';
+  const manifests = CONTROLLER_MANIFESTS.test(text);
+  if (!manifests && !/^exile x target creatures\./i.test(text)) return null;
+  for (const rec of def.statics || []) {
+    const effect = (rec.a.effects || []).find(e => e.op === 'exile' && (X_CREATURE_EXILE.test(e.text || '') || manifests));
+    if (effect) return effect;
+  }
+  return null;
+}
+
+// "Exile X target creatures" needs exactly X distinct legal targets, including when X is zero.
+function exileCreatureTargets(g, src, own) {
+  const pool = own ? g.bf.concat(g.foreignBf()) : g.foreignBf();
+  return pool.filter(o => {
+    const h = o.home || g;
+    return o.zone === 'battlefield' && h.isCreature(o) && !h.hasKw(o, 'shroud')
+      && (h === g || !h.hasKw(o, 'hexproof')) && !hexFromBlocks(g, o, src)
+      && !require('./table').protectedFrom(h, o, src);
+  });
+}
+
 function removal(g, e, ctx, act) {
   const f = e.target && e.target.object;
   if (e.zone_from && e.zone_from !== 'battlefield') return false;
@@ -4077,6 +4135,26 @@ function runList(g, list, ctx) {
       h.note(`    ${card.frontDef.name} returns to the battlefield tapped and transformed: ${card.def.name}`); h.audit(card);
       ctx.last = [card]; ctx.prevDid = true; any = true; continue;
     }
+    // Tempting offer (Tempt with Vengeance): "Each opponent may create X 1/1 red Elemental creature tokens with haste." Each
+    // opponent decides in turn order (the person is asked); those who do make the tokens; ctx.tempted counts them for "For each
+    // opponent who does, create X …".
+    if (e.op === 'create_token' && e.target && e.target.who === 'each_opponent' && /^each opponent may create\b/i.test(String(e.text || '').trim())) {
+      if (ctx.announcing || !g.table) { ctx.prevDid = false; continue; }
+      ctx.tempted = 0;
+      const what = String(e.text).trim().replace(/^each opponent may /i, '').replace(/\.$/, '');
+      const xs = ctx.x != null ? ' (X = ' + ctx.x + ')' : '';
+      for (const p of g.livingOpps()) {
+        const h = p.game;
+        if (!h || h.eliminated) continue;
+        const yes = h.pilot.chooseMay ? h.pilot.chooseMay(h, { src: ctx.src }, what + xs) : (h.pilot.acceptTemptingTokens ? h.pilot.acceptTemptingTokens(h, ctx.x || 0) : (ctx.x || 0) <= 2);
+        if (!yes) { g.note(`    ${h.name} declines`); continue; }
+        ctx.tempted++;
+        const cp = Object.assign({}, e, { condition: null, target: { who: 'you' } }); COV.alias(cp, e);
+        OPS.create_token(h, cp, { src: ctx.src, x: ctx.x, spell: ctx.spell });
+        h.flush();
+      }
+      ctx.prevDid = ctx.tempted > 0; any = any || ctx.tempted > 0; continue;
+    }
     // Rose Room Treasurer: "Otherwise, you may pay {X}. When you do, this creature deals X damage to any target." The other arm of
     // the condition before it; X is chosen and paid as this ability resolves, then the reflexive trigger (603.12) goes on the
     // stack and its target is chosen then.
@@ -4681,11 +4759,15 @@ function runList(g, list, ctx) {
     if (e.op === 'repeat_for_each' && /for each (creature|permanent) (exiled|destroyed) this way, its controller creates/i.test(e.text || '') && e.sub && e.sub[0] && e.sub[0].op === 'create_token') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const made = new Map();
-      for (const o of ctx.removedAll || []) {
-        const h = o.home || g;
-        if (h.eliminated) continue;
-        if (OPS.create_token(h, Object.assign({}, e.sub[0], { target: { who: 'you' }, n: { kind: 'fixed', value: 1 } }), { src: ctx.src, phantom: false, quiet: true })) made.set(h.name, (made.get(h.name) || 0) + 1);
-      }
+      const controllers = ctx.exiledControllers || (ctx.removedAll || []).map(o => o.home || g);
+      const token = Object.assign({}, e.sub[0], { target: { who: 'you' }, n: { kind: 'fixed', value: 1 } });
+      const tokenCtx = { src: ctx.src, phantom: false, quiet: true };
+      const frame = COV.COV.on ? COV.enter(g, e.sub[0], tokenCtx) : null;
+      try {
+        for (const h of controllers) {
+          if (!h.eliminated && OPS.create_token(h, token, tokenCtx)) made.set(h.name, (made.get(h.name) || 0) + 1);
+        }
+      } finally { if (frame) COV.leave(frame, tokenCtx); }
       if (made.size) g.note(`    ${[...made].map(([k, v]) => k + ' creates ' + v + '× ' + ((e.sub[0].token && e.sub[0].token.name) || 'token')).join(', ')}`);
       ctx.prevDid = made.size > 0; any = any || made.size > 0; continue;
     }
@@ -4914,4 +4996,4 @@ for (const op of ['reanimate', 'return_from_gy', 'gain_control']) {
 // Effect coverage (off unless the card pass turns it on): every op, last of all, so it sees the wrappers above.
 COV.wrapOps(OPS);
 
-module.exports = { later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };
+module.exports = { creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };

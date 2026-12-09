@@ -1169,6 +1169,11 @@ function condition(g, cond, ctx) {
     if (om && ctx && ctx.evt && ctx.evt.index != null) return ctx.evt.index === { first: 1, second: 2, third: 3 }[om[1]];
     if (/except the first (one|card) (they|he or she) draws? in each of (their|his or her) draw steps?/.test(t) && ctx && ctx.evt) return !ctx.evt.drawStep;
   }
+  // Boast: "Activate only if this creature attacked this turn" (Game#activatable checks it too).
+  if (/^(?:activate only )?if (?:this creature|it) attacked this turn$/.test(t) && src) return src.attackedKey === g.turnKey;
+  // Greenhilt Trainee: "Activate only if this creature's power is 4 or greater" (its power now, after every effect).
+  { const pm = /^(?:activate only )?if this creature'?s (power|toughness) is (\w+) or (greater|less)$/.exec(t);
+    if (pm && src && src.zone === 'battlefield') { const n = WORD_NUM[pm[2]] != null ? WORD_NUM[pm[2]] : parseInt(pm[2], 10); if (Number.isFinite(n)) { const ch = (src.home || g).chars(src), v = pm[1] === 'power' ? ch.power : ch.toughness; return pm[3] === 'greater' ? v >= n : v <= n; } } }
   // Temple of the Dead: "Activate only if a player has one or fewer cards in hand" (any player in the game).
   if (/^(?:activate only )?if a player has one or fewer cards in hand$/.test(t)) return (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).some(h => h.you.hand.length <= 1);
   // Temple of Power: "Activate only if red sources you controlled dealt 4 or more noncombat damage this turn" (Game#noteDealt counts it).
