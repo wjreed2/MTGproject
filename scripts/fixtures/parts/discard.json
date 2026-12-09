@@ -365,7 +365,7 @@
   {
    "card": "Fell Specter",
    "variation": "target opponent: they choose",
-   "text": "When this creature enters, target opponent discards a card. Whenever an opponent discards a card, that player loses 2 life.",
+   "text": "When this creature enters, target opponent discards a card. Whenever an opponent discards a card, if it was a nonland card, you may have that player lose 2 life. If you do, you gain 2 life.",
    "steps": [
     {
      "handCards": {
@@ -378,7 +378,7 @@
     {
      "discardPick": {
       "op": [
-       "Forest"
+       "Serra Angel"
       ]
      }
     },
@@ -392,7 +392,8 @@
     },
     {
      "where": {
-      "op:Serra Angel": "hand"
+      "op:Forest": "hand",
+      "op:Serra Angel": "graveyard"
      }
     },
     {
