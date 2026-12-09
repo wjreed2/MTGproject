@@ -193,5 +193,27 @@ for (const lost of [true, false]) {
     (((cv.counters || {})['+1/+1']) || 0) === (lost ? 1 : 0), cv.counters);
 }
 
+console.log('Same patterns, other cards');
+for (const lost of [1, 0]) {
+  const { t, g, put } = pod([['Savage Gorger'],['Forest']]); const me = g[0];
+  const sg = put(me, 'Savage Gorger'); if (lost) g[1].loseLife(1);
+  t.active = me; me.emit('end_step'); settle(t, me); t.run();
+  check(`Savage Gorger: "if an opponent lost life this turn" (life loss from any source) ${lost ? 'true: a counter' : 'false: none'}`, (((sg.counters || {})['+1/+1']) || 0) === lost, sg.counters);
+}
+for (const [who, n, want] of [['opp', 4, 1], ['self', 4, 1], ['opp', 3, 0]]) {
+  const { t, g, put } = pod([["Y'shtola, Night's Blessed"],['Forest']]); const me = g[0];
+  put(me, "Y'shtola, Night's Blessed"); (who === 'self' ? me : g[1]).loseLife(n);
+  const h0 = me.you.hand.length; t.active = me; me.emit('end_step'); settle(t, me); t.run();
+  check(`Y'shtola: "if a player lost 4 or more life this turn" (${who} lost ${n}): ${want ? 'draws' : 'no draw'}`, me.you.hand.length === h0 + want, [h0, me.you.hand.length]);
+}
+{
+  const { t, g, put } = pod([['Unscrupulous Contractor','Llanowar Elves'],['Forest']]); const me = g[0];
+  const tok = me.createToken(sim.cards.tokenDef({ name: 'Soldier', types: 'Creature — Soldier', pt: '1/1' })); me.flush(); me.pilot.chooseTargetPlayer = () => ({ self: true });
+  const c = put(me, 'Unscrupulous Contractor', 'hand'); const h0 = me.you.hand.length - 1, l0 = me.you.life;
+  cast(t, me, c);
+  const log = (t.log || []).map(x => x.text).join('\n');
+  check('Unscrupulous Contractor: "you may sacrifice a creature. When you do, target player draws two and loses 2": a reflexive trigger after the sacrifice, then it resolves', tok.zone !== 'battlefield' && /triggers \(delayed\)/.test(log) && me.you.hand.length === h0 + 2 && me.you.life === l0 - 2, { hand: [h0, me.you.hand.length], life: [l0, me.you.life] });
+}
+
 console.log(passed + ' passed, ' + failed + ' failed');
 if (failed) process.exit(1);
