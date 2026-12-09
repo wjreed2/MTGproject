@@ -473,6 +473,21 @@ function makeHumanPilot(D) {
       return D.yesno({ what: 'unless', card: w.src, text: `${w.src.def.name}: have it deal ${w.n} damage to you to stop its effect?`, dflt: false });
     },
     chooseExploreGraveyard(g, explorer, card) { return D.yesno({ what: 'explore', card, text: `${explorer.def.name} explores: ${card.def.name} was revealed. Put it into your graveyard? (no: it stays on top of your library)`, dflt: ai.chooseExploreGraveyard(g, explorer, card), yesWord: 'Graveyard', noWord: 'Keep on top' }); },
+    /**
+     * Scry N / surveil N: which go away (to the bottom / into the graveyard), then the order of those kept on top (and, for
+     * scry, of those put on the bottom) — ordered picks, as for the order of triggers.
+     */
+    chooseScry(g, cards, away) {
+      const ai0 = ai.chooseScry(g, cards, away), word = away === 'graveyard' ? 'surveil' : 'scry', n = cards.length;
+      const gone = D.choose({ what: 'scry', purpose: word, private: true, cands: cards, min: 0, max: n, dflt: ai0.away,
+        text: `${word === 'scry' ? 'Scry' : 'Surveil'} ${n}: choose the cards to put ${away === 'graveyard' ? 'into your graveyard' : 'on the bottom of your library'} (the rest go back on top)` }) || [];
+      let top = cards.filter(o => !gone.includes(o)), out = gone;
+      if (top.length > 1) top = D.choose({ what: 'order', purpose: word + '_top', private: true, cands: top, min: top.length, max: top.length, dflt: ai0.top.filter(o => top.includes(o)).concat(top.filter(o => !ai0.top.includes(o))),
+        text: 'Put them back on top of your library: pick them in order, the first you pick will be the top card' }) || top;
+      if (away !== 'graveyard' && gone.length > 1) out = D.choose({ what: 'order', purpose: 'scry_bottom', private: true, cands: gone, min: gone.length, max: gone.length, dflt: gone,
+        text: 'Put them on the bottom of your library: pick them in order, the last you pick will be the bottom card' }) || gone;
+      return { top, away: out };
+    },
     keepOnTop(g, obj) { return D.yesno({ what: 'scry', private: true, card: obj, text: `${obj.def.name} is on top of your library. Keep it there? (no: away)`, dflt: ai.keepOnTop(g, obj) }); },
     declineDraw(g, n) { return !D.yesno({ what: 'may_draw', text: `Draw ${n === 1 ? 'a card' : n + ' cards'}?`, dflt: !ai.declineDraw(g, n) }); },
     wantsDiscard(g, n) { return D.yesno({ what: 'may_discard', text: `Discard ${n === 1 ? 'a card' : n + ' cards'} (to get what follows)?`, dflt: ai.wantsDiscard(g, n) }); },
