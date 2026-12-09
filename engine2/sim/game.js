@@ -657,7 +657,8 @@ class Game {
           : tw === 'creature' ? !!o.obj && (o.obj.home || this).isCreature(o.obj)
           : tw === 'enchanted' ? toPlayer && !!m.obj && to === m.obj.enchantsPlayer
           : tw === 'chosen' ? !!m.obj && to === (m.obj.chosenPlayer && (m.obj.chosenPlayer.game || m.obj.chosenPlayer))
-          : tw === 'that_side' ? !!m.that && to === m.that : false;
+          : tw === 'that_side' ? !!m.that && to === m.that
+          : tw === 'player_battle' ? toPlayer || (!!o.obj && o.obj.def.types.has('battle')) : false;
         if (ok) mods.push({ h, m });
       }
     }

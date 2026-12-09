@@ -104,6 +104,7 @@ function runRow(r) {
       if (o.namedOpp) P.chooseNamedOpp = (gg, opps) => opps.find(p => p.game === G(o.namedOpp)) || opps[0];
       if (o.modes) P.chooseModes = () => o.modes.slice();
       if ('unlessDamage' in o) P.chooseUnlessDamage = () => o.unlessDamage;
+      if ('may' in o) P.chooseMay = () => o.may;
       if (o.damageOrder) P.chooseDamageOrder = (gg, opts) => (o.damageOrder === 'max' ? Math.max(...opts) : Math.min(...opts));
       if (o.choosePlayer) P.choosePlayerFor = (gg, ps) => ps.find(p => (o.choosePlayer === seat ? p === gg : p.game === G(o.choosePlayer))) || ps[0];
     }
@@ -156,6 +157,14 @@ function runRow(r) {
       const { g } = bfRef(st.payWith); const plan = g.planPay(Object.assign({ generic: 0, pips: [] }, st.cost || { generic: 1 }));
       if (!plan) { check(`${tag}${st.payWith} can pay`, false); continue; }
       g.pay(plan); settle();
+    } else if (st.handAct) {             // a "discard this card: …" ability (channel) from the hand
+      const [seat, name] = st.handAct.split(':'), g = G(seat), o = g.you.hand.find(x => nameIs(x, name));
+      if (!o) { check(`${tag}${st.handAct} is in hand`, false); continue; }
+      aimPilot(g, st);
+      if (st.pool) for (let i = 0; i < st.pool; i++) g.you.pool.push('WUBRG');
+      const rec = o.def.handAbilities[st.k || 0], info = rec && g.handActivatable(o, rec);
+      if (!info) { check(`${tag}hand ability of ${st.handAct} can be activated`, false); continue; }
+      g.activateFromHand(o, rec, info); settle();
     } else if (st.activate) {
       const { g, o } = bfRef(st.activate);
       if (!o) { check(`${tag}${st.activate} is on the battlefield`, false); continue; }

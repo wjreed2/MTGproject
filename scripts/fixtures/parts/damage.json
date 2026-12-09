@@ -3912,6 +3912,832 @@
    ]
   },
   {
+   "card": "Syr Konrad, the Grim",
+   "variation": "another creature dies: 1 to each opponent",
+   "text": "Whenever another creature dies, or a creature card is put into a graveyard from anywhere other than the battlefield, or a creature card leaves your graveyard, Syr Konrad deals 1 damage to each opponent. / {1}{B}: Each player mills a card. (They each put the top card of their library into their graveyard.)",
+   "decks": {
+    "me": [
+     "Syr Konrad, the Grim",
+     "Lightning Bolt"
+    ],
+    "op": [
+     "Llanowar Elves"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Syr Konrad, the Grim"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "op:Llanowar Elves"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Llanowar Elves": 0,
+      "op:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Moonlight Hunt",
+   "variation": "each Wolf or Werewolf you control deals its power",
+   "text": "Choose target creature you don't control. Each creature you control that's a Wolf or a Werewolf deals damage equal to its power to that creature.",
+   "decks": {
+    "me": [
+     "Moonlight Hunt",
+     "Gatstaf Shepherd"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Gatstaf Shepherd"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Moonlight Hunt",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "count": {
+      "op:Craw Wurm.damage": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Knockout Maneuver",
+   "variation": "it: the creature the counter went on, with the counter",
+   "text": "Put a +1/+1 counter on target creature you control, then it deals damage equal to its power to target creature an opponent controls.",
+   "decks": {
+    "me": [
+     "Knockout Maneuver",
+     "Llanowar Elves"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Knockout Maneuver",
+     "aim": [
+      "me:Llanowar Elves",
+      "op:Craw Wurm"
+     ]
+    },
+    {
+     "count": {
+      "op:Craw Wurm.damage": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Brokers Charm",
+   "variation": "it: the creature that got +1/+0",
+   "text": "Choose one — / • Target creature you control gets +1/+0 until end of turn. It deals damage equal to its power to target creature or planeswalker an opponent controls. / • Destroy target enchantment. / • Draw two cards.",
+   "decks": {
+    "me": [
+     "Brokers Charm",
+     "Llanowar Elves"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "pilot": {
+      "me": {
+       "modes": [
+        0
+       ]
+      }
+     }
+    },
+    {
+     "cast": "me:Brokers Charm",
+     "aim": [
+      "me:Llanowar Elves",
+      "op:Craw Wurm"
+     ]
+    },
+    {
+     "count": {
+      "op:Craw Wurm.damage": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Brigid, Hero of Kinsbaile",
+   "variation": "each attacking creature target player controls",
+   "text": "First strike / {T}: Brigid deals 2 damage to each attacking or blocking creature target player controls.",
+   "decks": {
+    "me": [
+     "Brigid, Hero of Kinsbaile"
+    ],
+    "op": [
+     "Llanowar Elves"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Brigid, Hero of Kinsbaile"
+    },
+    {
+     "put": "op:Llanowar Elves",
+     "attacking": 1
+    },
+    {
+     "put": "op:Grizzly Bears"
+    },
+    {
+     "activate": "me:Brigid, Hero of Kinsbaile",
+     "aim": "player:op"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Llanowar Elves": 0,
+      "op:Grizzly Bears": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rankle and Torbran",
+   "variation": "plus 2 to a player this turn",
+   "text": "Flying, first strike, haste / Whenever Rankle and Torbran deals combat damage to a player or battle, choose any number — / • Each player creates a Treasure token. / • Each player sacrifices a creature of their choice. / • If a source would deal damage to a player or battle this turn, it deals that much damage plus 2 instead.",
+   "decks": {
+    "me": [
+     "Rankle and Torbran",
+     "Lightning Bolt"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Rankle and Torbran"
+    },
+    {
+     "pilot": {
+      "me": {
+       "modes": [
+        2
+       ]
+      }
+     }
+    },
+    {
+     "fire": "me:Rankle and Torbran",
+     "opp": "op",
+     "amount": 4
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-5"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Iron Verdict",
+   "variation": "target tapped creature",
+   "text": "Iron Verdict deals 5 damage to target tapped creature. / Foretell {W} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+   "decks": {
+    "me": [
+     "Iron Verdict"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Craw Wurm",
+     "tapped": 1
+    },
+    {
+     "cast": "me:Iron Verdict",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Craw Wurm": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Earthquake",
+   "variation": "each creature without flying and each player",
+   "text": "Earthquake deals X damage to each creature without flying and each player.",
+   "decks": {
+    "me": [
+     "Earthquake"
+    ],
+    "op": [
+     "Llanowar Elves",
+     "Vampire Nighthawk"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op:Vampire Nighthawk"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Earthquake",
+     "x": 1
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Llanowar Elves": 0,
+      "op:Vampire Nighthawk": 1,
+      "op:life": "-1",
+      "me:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Magmaquake",
+   "variation": "each creature without flying and each planeswalker",
+   "text": "Magmaquake deals X damage to each creature without flying and each planeswalker.",
+   "decks": {
+    "me": [
+     "Magmaquake"
+    ],
+    "op": [
+     "Llanowar Elves",
+     "Vampire Nighthawk"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op:Vampire Nighthawk"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Magmaquake",
+     "x": 1
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Llanowar Elves": 0,
+      "op:Vampire Nighthawk": 1,
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Breath of Darigaaz",
+   "variation": "kicked: 4 to each creature without flying and each player",
+   "text": "Kicker {2} (You may pay an additional {2} as you cast this spell.) / Breath of Darigaaz deals 1 damage to each creature without flying and each player. If this spell was kicked, it deals 4 damage to each creature without flying and each player instead.",
+   "decks": {
+    "me": [
+     "Breath of Darigaaz"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Breath of Darigaaz",
+     "kicked": 1
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Hill Giant": 0,
+      "op:life": "-4",
+      "me:life": "-4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Breath of Darigaaz",
+   "variation": "not kicked: 1 to each creature without flying and each player",
+   "text": "Kicker {2} (You may pay an additional {2} as you cast this spell.) / Breath of Darigaaz deals 1 damage to each creature without flying and each player. If this spell was kicked, it deals 4 damage to each creature without flying and each player instead.",
+   "decks": {
+    "me": [
+     "Breath of Darigaaz"
+    ],
+    "op": [
+     "Llanowar Elves",
+     "Vampire Nighthawk"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op:Vampire Nighthawk"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Breath of Darigaaz",
+     "kicked": 0
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Llanowar Elves": 0,
+      "op:Vampire Nighthawk": 1,
+      "op:life": "-1",
+      "me:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bloodfire Colossus",
+   "variation": "it: 6 to each creature and each player",
+   "text": "{R}, Sacrifice this creature: It deals 6 damage to each creature and each player.",
+   "decks": {
+    "me": [
+     "Bloodfire Colossus"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Bloodfire Colossus"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "activate": "me:Bloodfire Colossus",
+     "pool": 1
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Craw Wurm": 0,
+      "op:life": "-6",
+      "me:life": "-6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Exocrine",
+   "variation": "X to each player and each other creature",
+   "text": "Ravenous (This creature enters with X +1/+1 counters on it. If X is 5 or more, draw a card when it enters.) / Bio-plasmic Barrage — When this creature enters, it deals X damage to each player and each other creature.",
+   "decks": {
+    "me": [
+     "Exocrine"
+    ],
+    "op": [
+     "Llanowar Elves"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Exocrine",
+     "x": 1
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Llanowar Elves": 0,
+      "me:Exocrine": 1,
+      "op:life": "-1",
+      "me:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Foray of Orcs",
+   "variation": "the amassed Army's power",
+   "text": "Amass Orcs 2. When you do, Foray of Orcs deals X damage to target creature an opponent controls, where X is the amassed Army's power. (To amass Orcs 2, put two +1/+1 counters on an Army you control. It's also an Orc. If you don't control an Army, create a 0/0 black Orc Army creature token first.)",
+   "decks": {
+    "me": [
+     "Foray of Orcs"
+    ],
+    "op": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Foray of Orcs",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "count": {
+      "op:Hill Giant.damage": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Eiganjo, Seat of the Empire",
+   "variation": "channel: 4 to target attacking creature",
+   "text": "{T}: Add {W}. / Channel — {2}{W}, Discard this card: It deals 4 damage to target attacking or blocking creature. This ability costs {1} less to activate for each legendary creature you control.",
+   "decks": {
+    "me": [
+     "Eiganjo, Seat of the Empire"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Craw Wurm",
+     "attacking": 1
+    },
+    {
+     "put": "me:Eiganjo, Seat of the Empire",
+     "zone": "hand"
+    },
+    {
+     "handAct": "me:Eiganjo, Seat of the Empire",
+     "aim": "op:Craw Wurm",
+     "pool": 3
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Craw Wurm": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vicious Shadows",
+   "variation": "a creature dies: cards in target player's hand",
+   "text": "Whenever a creature dies, you may have this enchantment deal damage to target player equal to the number of cards in that player's hand.",
+   "decks": {
+    "me": [
+     "Vicious Shadows",
+     "Lightning Bolt"
+    ],
+    "op": [
+     "Llanowar Elves"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Vicious Shadows"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "hand": {
+      "op": 3
+     }
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "op:Llanowar Elves"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Incite Rebellion",
+   "variation": "each player and their creatures: the number of creatures they control",
+   "text": "For each player, Incite Rebellion deals damage to that player and each creature that player controls equal to the number of creatures they control.",
+   "decks": {
+    "me": [
+     "Incite Rebellion",
+     "Llanowar Elves"
+    ],
+    "op": [
+     "Craw Wurm",
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Incite Rebellion"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Craw Wurm.damage": 2,
+      "op:life": "-2",
+      "me:life": "-1",
+      "me:Llanowar Elves": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ziatora, the Incinerator",
+   "variation": "the sacrificed creature's power",
+   "text": "Flying / At the beginning of your end step, you may sacrifice another creature. When you do, Ziatora deals damage equal to that creature's power to any target and you create three Treasure tokens.",
+   "decks": {
+    "me": [
+     "Ziatora, the Incinerator",
+     "Hill Giant"
+    ],
+    "op": [
+     "Craw Wurm"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Ziatora, the Incinerator"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "pilot": {
+      "me": {
+       "may": true
+      }
+     }
+    },
+    {
+     "fire": "me:Ziatora, the Incinerator",
+     "aim": "op:Craw Wurm"
+    },
+    {
+     "count": {
+      "op:Craw Wurm.damage": 3,
+      "me:Hill Giant": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Avacyn's Judgment",
+   "variation": "not by madness: 2 divided",
+   "text": "Madness {X}{R} (If you discard this card, discard it into exile. When you do, cast it for its madness cost or put it into your graveyard.) / Avacyn's Judgment deals 2 damage divided as you choose among any number of targets. If this spell's madness cost was paid, it deals X damage divided as you choose among those permanents and/or players instead.",
+   "decks": {
+    "me": [
+     "Avacyn's Judgment"
+    ],
+    "op": [
+     "Llanowar Elves",
+     "Grizzly Bears"
+    ]
+   },
+   "steps": [
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op:Grizzly Bears"
+    },
+    {
+     "cast": "me:Avacyn's Judgment",
+     "aim": [
+      "op:Llanowar Elves",
+      "op:Grizzly Bears"
+     ],
+     "split": [
+      1,
+      1
+     ]
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Llanowar Elves": 0,
+      "op:Grizzly Bears.damage": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dwarven Scorcher",
+   "variation": "the controller takes 2 instead",
+   "text": "Sacrifice this creature: This creature deals 1 damage to target creature unless that creature's controller has this creature deal 2 damage to them.",
+   "decks": {
+    "me": [
+     "Dwarven Scorcher"
+    ],
+    "op": [
+     "Llanowar Elves"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Dwarven Scorcher"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "pilot": {
+      "op": {
+       "unlessDamage": true
+      }
+     }
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "activate": "me:Dwarven Scorcher",
+     "aim": "op:Llanowar Elves"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Llanowar Elves": 1,
+      "op:life": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dwarven Scorcher",
+   "variation": "they refuse: 1 to the creature",
+   "text": "Sacrifice this creature: This creature deals 1 damage to target creature unless that creature's controller has this creature deal 2 damage to them.",
+   "decks": {
+    "me": [
+     "Dwarven Scorcher"
+    ],
+    "op": [
+     "Llanowar Elves"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Dwarven Scorcher"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "pilot": {
+      "op": {
+       "unlessDamage": false
+      }
+     }
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "activate": "me:Dwarven Scorcher",
+     "aim": "op:Llanowar Elves"
+    },
+    {
+     "sba": 1
+    },
+    {
+     "count": {
+      "op:Llanowar Elves": 0,
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
    "card": "Lightning Bolt",
    "variation": "any target: the person picks the creature (the person)",
    "text": "Lightning Bolt deals 3 damage to any target.",

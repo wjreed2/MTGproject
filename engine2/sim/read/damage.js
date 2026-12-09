@@ -108,6 +108,13 @@ function damagesOf(effs, out, granted) {
 function parse(def) {
   const W = { activated: 'activated', triggers: 'triggered', statics: 'static', replacements: 'replacement', gyAbilities: 'activated', handAbilities: 'activated', loyaltyAbilities: 'activated', manaAbilities: 'activated' };
   for (const k of Object.keys(W)) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walkAbility(a.effects, a.text, a, def, W[k]); }
+  // "…deals 1 damage to target creature unless that creature's controller has this creature deal 2 damage to them" (Dwarven
+  // Scorcher), filed as two modes: not modes; the second is the damage that player may take instead (effects.js rdUnless)
+  for (const k of Object.keys(W)) for (const r of def[k] || []) { const a = r && (r.a || r); for (const e of (a && a.effects) || []) {
+    const m = e && e.op === 'modal' && e.modes && (e.modes.options || []).length === 2 && /^unless that creature's controller has (?:this creature|it|~) deal (\d+) damage to them\.?$/.exec(lc(e.text || ''));
+    const [o0, o1] = m ? e.modes.options : [];
+    if (m && o0.length === 1 && o0[0].op === 'damage' && o1.length === 1 && o1[0].op === 'damage') { e.rdUnless = { n: +m[1] }; o1[0].rd = { key: 'unless|' + m[0], form: 'part', of: 'unless' }; o1[0].rdBy = 'damage'; }
+  } }
   // "As this creature enters, choose a player / an opponent" (Stuffy Doll, Sawhorn Nemesis, The Lord of Pain, Saskia): the player
   // its damage goes to ("the chosen player"); Game#_entered asks for it (pilot.chooseDamagedPlayer)
   { const m = /\bas (?:this|~|[a-z ,'-]+?) enters(?: the battlefield)?, choose (a player|an opponent)\b/.exec(lc(def.text || '')); if (m) def.choosePlayer = m[1] === 'a player' ? 'any' : 'opp'; }
@@ -129,11 +136,16 @@ function walkAbility(effs, text, a, def, where) {
   if (!list.length) return;
   const bodyText = body(text || '', where), cl = clauses(bodyText), used = new Set();
   // effects with words of their own claim the clause those words are in; the rest take the remaining clauses in order
+  let lastCl = null;
   for (const e of list) {
     const own = lc(e.text).replace(/\.$/, '');
     if (!own) continue;
+    // "and each player" right after "deals 1 damage to each creature without flying": the rest of that clause, not a later one
+    // that says the same words (Breath of Darigaaz's kicked sentence)
+    if (/^and /.test(own) && !/\bdeals?\b/.test(own) && lastCl && lastCl.words.includes(own.slice(4))) continue;
     const i = cl.findIndex((c, k) => !used.has(k) && (own.includes(c.words.slice(0, 18)) || (c.subj + ' ' + c.words).includes(own.slice(0, 24)) || c.words.includes(own.replace(/^(?:and |then )/, '').slice(0, 18))));
     if (i >= 0) { used.add(i); e._cl = cl[i]; }
+    lastCl = i >= 0 ? cl[i] : null;
   }
   let k = 0;
   for (const e of list) if (!e._cl && (!lc(e.text) || !/\bdeals?\b/.test(lc(e.text)) && !/^(?:and|to) /.test(lc(e.text)))) {   // no words, or words that are not its clause (Combust's "The damage can't be prevented.")
@@ -153,10 +165,22 @@ function walkAbility(effs, text, a, def, where) {
     // "…to each creature without flying and each player" split in two effects (Earthquake): the first reads the whole clause
     // and deals all of it at once (one damage event, 120.3); the "and each player" half is part of it and does nothing alone
     const own = lc(e.text).replace(/\.$/, '').replace(/^(?:and|to) /, ''), ld = lead && lead.rd;
-    if (!c && ld && ld.form === 'deal' && ld.to === 'each' && !/\bdeals?\b/.test(own) && ld.key && (!own || ld.key.split('|')[1].includes(own))) { e.rd = { key: rd ? rd.key : own, form: 'part', of: ld.key }; continue; }
+    // (only what the first one's reading deals: players it names, permanents of the types it names; "…and each planeswalker"
+    // after "each creature without flying" (Magmaquake) is read on its own)
+    const tw = e.target && e.target.who, tt = ((e.target && e.target.object && e.target.object.types) || []);
+    const covered = ld && ld.each && ((/^each_(?:player|opponent)$/.test(tw || '') && !!ld.each.players && !tt.length) || (tt.length && ld.each.perms && tt.every(x => (ld.each.perms.types || []).includes(x))));
+    if (!c && covered && ld.form === 'deal' && ld.to === 'each' && !/\bdeals?\b/.test(own) && ld.key && (!own || ld.key.split('|')[1].includes(own))) { e.rd = { key: rd ? rd.key : own, form: 'part', of: ld.key }; continue; }
     // the rest of the same clause with a recipient of its own ("…to you and target creature. The damage can't be prevented.")
     if (!c && ld && ld.noPrevent && rd && rd.form === 'deal') rd.noPrevent = true;
-    if (c) lead = e;
+    // a clause of its own leads; so does the first effect of another list with no words of its own (Breath of Darigaaz's
+    // kicked half: "…to each creature without flying" then "and each player", both with empty text in the sub list)
+    if (c || (rd && rd.form === 'deal' && rd.to === 'each' && h && lead && (holders.find(x => x[0] === lead) || [])[1] !== h[1])) lead = e;
+    // "Put a +1/+1 counter on target creature you control, then it deals damage equal to its power …" (Knockout Maneuver,
+    // Brokers Charm): "it" is the creature the effect before it targeted
+    if (rd && rd.form === 'deal' && rd.from === 'self' && c && /^(?:then )?it$/.test((c.subj || "").trim())) {
+      const hi = holders.findIndex(x => x[0] === e), pt = holders.slice(0, hi).reverse().map(x => x[0]).find(x => x.op !== 'damage' && x.target && x.target.n_targets && x.target.object && (x.target.object.controller === 'you' || (x.target.object.types || []).includes('creature')));
+      if (pt) { rd.from = 'aim_prev'; Object.defineProperty(rd, 'srcEff', { value: pt, enumerable: false, configurable: true }); }
+    }
     const nx = h && h[1][h[2] + 1];
     if (rd && rd.form === 'deal' && nx && nx.op === 'exile' && nx.condition && DIE_EXILE.test(lc(nx.condition.text))) { rd.dieExile = true; nx.rdBy = 'damage'; }
     // "Any opponent may have it deal 4 damage to them. If a player does, sacrifice this creature." (Vexing Devil): the branch
@@ -221,6 +245,8 @@ function sourceOf(subj, def, hd, prev) {
   // a condition or a time before it ("if you don't, chandra", "otherwise, garna", "at the beginning of your next end step,
   // dragonhawk", "for each flip you lose, yusri"): the subject is after it, whatever commas the card's name has
   for (let i = 0; i < 3; i++) s = s.replace(/^(?:(?:if|when|whenever|at|for each|until end of turn|until|as long as|otherwise)\b[^,]*,\s*|otherwise,?\s*)/, '').trim();
+  // "…or a creature card leaves your graveyard, Syr Konrad deals …": the card's name after the last comma
+  { const last = s.split(',').pop().trim(); if (last !== s && last && (last === short || last === name || last.split(' ').every(w => name.split(/[ ,]+/).includes(w)))) s = last; }
   // a first action of the same subject joined with "and" ("this creature gets +2/+0 until end of turn and deals …")
   { const ca = /^(.+?) (?:gets|gains|loses|has|becomes|untaps|explores|connives)\b.*\band$/.exec(s); if (ca) s = ca[1]; }
   // the subject is the words after the last comma ("if this spell was kicked, it"), after an ability word or a mode's
@@ -241,7 +267,8 @@ function sourceOf(subj, def, hd, prev) {
       const tm = /\b(creatures?|enchantments?|auras?|artifacts?|lands?|permanents?|planeswalkers?)\b/.exec(w);
       let types = [], subs = [];
       if (tm) { const t = tm[1].replace(/s$/, ''); if (t === 'aura') { types = ['enchantment']; subs = ['Aura']; } else if (t !== 'permanent') types = [t]; w = (w.slice(0, tm.index) + w.slice(tm.index + tm[0].length)).replace(/\s+/g, ' ').trim(); }
-      else { const sb = /^([a-z]+)$/.exec(w); if (!sb) return null; types = ['creature']; subs = [sb[1][0].toUpperCase() + sb[1].slice(1)]; w = ''; }
+      { const ts = /^that's an? ([a-z]+)(?: or an? ([a-z]+))?$/.exec(w || ''); if (ts) { subs = [ts[1], ts[2]].filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1)); w = ''; } }   // Moonlight Hunt
+      if (!tm) { const sb = /^([a-z]+)$/.exec(w); if (!sb) return null; types = ['creature']; subs = [sb[1][0].toUpperCase() + sb[1].slice(1)]; w = ''; }
       return { from: 'each_src', fromEach: { other: !!m[1], mine, types, subs, text: w || null } };
     }
   }
@@ -322,6 +349,7 @@ function toOf(w) {
   if (/^enchanted player$/.test(s)) return 'enchanted';
   if (/^the chosen player or a permanent they control$/.test(s)) return 'chosen';
   if (/^that player or a permanent that player controls$/.test(s)) return 'that_side';
+  if (/^a player or battle$/.test(s)) return 'player_battle';   // Rankle and Torbran
   return null;
 }
 function modOf(e, a, W, def) {
@@ -398,7 +426,12 @@ function read(e, a, def, where, cl, bw, prev, hd) {
     // "…deals damage equal to that creature's power" (Terror of the Peaks): the creature the event is about; after a target
     // ("target creature … that creature's power") that target
     rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = prev && prev.rd && prev.rd.to === 'aim' && !e._first ? 'aim' : 'evt';
-  } else if (/^(?:equal to )?twice (the number of .+)$/.test(nf)) { rd.amount = 'twice'; rd.of = RegExp.$1;
+    // "…you may sacrifice another creature. When you do, ~ deals damage equal to that creature's power" (Ziatora): the sacrificed one
+    if (/\bsacrifices? (?:another|a|an) (?:creature|artifact creature|nontoken creature)\b[^.]*\.\s*(?:when|if) you do\b/.test(bw || '')) rd.statOf = 'sac';
+  } else if (/^(?:equal to )?twice (the number of .+)$/.test(nf) || /^(?:equal to )?(the number of .+ (?:they control|that player controls))$/.test(nf)) {
+    // twice, or once: "…to that player and each creature that player controls equal to the number of creatures they control"
+    // (Incite Rebellion): counted on the battlefield of the player it is dealt to
+    rd.of = RegExp.$1; rd.amount = /^(?:equal to )?twice /.test(nf) ? 'twice' : 'count';
     // "the number of nonbasic lands that player controls", "… Vehicles you control", "… creatures that player controls with flying"
     const m = /^the number of ((?:[a-z-]+ )*?)([a-z]+?)s? (you control|that player controls|they control)( with [a-z ]+)?$/.exec(rd.of);
     if (!m) { rd.unread = 'amount: ' + nf; return rd; }
@@ -406,6 +439,10 @@ function read(e, a, def, where, cl, bw, prev, hd) {
     const qual = ((m[1] || '') + (m[3] === 'you control' ? '' : ' ' + m[3]) + (m[4] || '')).replace(/\s+/g, ' ').trim();
     rd.count = { types: CT.test(noun) && noun !== 'permanent' ? [noun] : [], sub: CT.test(noun) ? undefined : [noun[0].toUpperCase() + noun.slice(1)], text: qual || null, controller: m[3] === 'you control' ? 'you' : null };
   }   // Price of Progress
+  // "…deals X damage …, where X is the amassed Army's power" (Foray of Orcs): the Army the amass just put counters on
+  else if (/^(?:x,? where x is )?the amassed army's (power|toughness)$/.test(nf)) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'amassed'; }
+  // "…equal to the number of cards in that player's hand" (Vicious Shadows): the hand of the player it is dealt to
+  else if (/^(?:equal to )?the number of cards in (that player's|their|your) hand$/.test(nf)) { rd.amount = 'hand'; rd.handOf = RegExp.$1 === 'your' ? 'you' : 'pl'; }
   else if (/^(?:equal to )?its (power|toughness)$/.test(nf)) { rd.amount = 'stat'; rd.stat = RegExp.$1; rd.statOf = 'src'; }
   else rd.amount = null;
 
@@ -419,10 +456,16 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   const toW = W.replace(/^.*?\bdamage\b/, ' ');
   const ref = playerRef(' ' + toW, hd);
   // "…If this spell was kicked, it deals 4 damage instead" (Burst Lightning): the same targets as the damage it replaces
-  if ((/^\s*instead\b/.test(toW) || /^\s*(?:divided as you choose )?among them instead$/.test(toW) || /^instead\b/.test(own) && /^\s*to that (?:permanent or player|player or permanent|creature or player|target)\b/.test(toW)) && prev && prev.rd && prev.rd.form === 'deal' && prev.rd.to === 'aim') { rd.to = 'same'; return rd; }   // Urza's Rage: "instead it deals 10 damage to that permanent or player"
+  if ((/^\s*instead\b/.test(toW) || /^\s*(?:divided as you choose )?among (?:them|those (?:permanents|creatures|targets)(?: and\/or players)?) instead$/.test(toW) || /^instead\b/.test(own) && /^\s*to that (?:permanent or player|player or permanent|creature or player|target)\b/.test(toW)) && prev && prev.rd && prev.rd.form === 'deal' && prev.rd.to === 'aim') { rd.to = 'same'; return rd; }   // Urza's Rage: "instead it deals 10 damage to that permanent or player"
   if (o.or_self || /\bto itself\b/.test(W)) {
     rd.to = 'self';
     if (/^target creature\b/.test(cl ? cl.subj : own)) rd.from = 'aim';
+  } else if (/^\s*to each ([a-z ,]+?) target (player|opponent) controls$/.test(toW)) {
+    // "…deals 2 damage to each attacking or blocking creature target player controls" (Brigid): that player's, chosen as a target
+    const m = /^\s*to each ([a-z ,]+?) target (player|opponent) controls$/.exec(toW), tm = /\b(creature|planeswalker|permanent)s?$/.exec(m[1]);
+    if (!tm) { rd.unread = 'to: ' + toW.trim().slice(0, 60); return rd; }
+    const q = m[1].slice(0, tm.index).trim();
+    rd.to = 'each'; rd.each = { perms: { types: tm[1] === 'permanent' ? [] : [tm[1]], all: true, text: q || undefined }, players: null, ofAim: m[2] === 'opponent' ? 'opps' : 'all' };
   } else if (rd.from === 'each_src' && /^\s*to its (?:controller|owner)$/.test(toW)) { rd.to = 'player'; rd.player = 'src_ctl'; }   // Rakdos Charm: each to its own controller
   else if (who === 'you' || /^ ?(?:to )?you$|\bdamage to you\b/.test(toW) && !/\byou and\b|\bto you or\b/.test(toW)) rd.to = 'you';
   else if (who === 'each_opponent' || (/\bto each opponent\b|\band each opponent\b/.test(toW) && !o.all)) {

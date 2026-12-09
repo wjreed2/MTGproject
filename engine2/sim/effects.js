@@ -346,6 +346,7 @@ function announce(g, list, ctx) {
         // "Create your choice of a Blood token, a Clue token, or a Food token" (Transmutation Font) is not a modal ability (700.2):
         // the choice is made as it resolves (OPS.modal), not as it is put on the stack.
         if (e.op === 'modal' && /\byour choice of\b/i.test(ctx.abilityText || '') && !/\bchoose (?:one|two|three|one or more)\b/i.test(ctx.abilityText || '')) continue;
+        if (e.op === 'modal' && e.rdUnless) { ctx.announced.add(e); walk(e.modes.options[0], depth + 1); continue; }   // Dwarven Scorcher: not modes (read/damage.js)
         if (e.op === 'modal' && e.modes && e.modes.options) {
           ctx.announced.add(e);
           // a copy keeps the modes of what it copies (707.10); an entwined spell has every mode (702.42a)
@@ -5303,6 +5304,11 @@ function dmgSources(g, e, rd, ctx) {
       const f = { types: fe.types, sub: fe.subs && fe.subs.length ? fe.subs : undefined, text: fe.text || null };
       return (fe.mine ? g.bf : all).filter(o => !(fe.other && o === ctx.src) && F.matches(o.home || g, f, o, ctx.src));
     }
+    case 'aim_prev': {
+      // "…target creature you control, then it deals damage …": what the effect before it targeted, still there
+      const k = rd.srcEff, ps = (k && ctx.picked && ctx.picked.get(k)) || [];
+      return ps.filter(o => o && o.def && o.zone === 'battlefield').slice(0, 1);
+    }
     case 'aim_own': case 'aim': {
       // a target creature (601.2c: chosen with the spell's other targets, before them); gone or illegal on resolution: it deals nothing
       const key = dmgSrcKey(e), fa = rd.fromAim || {};
@@ -5347,10 +5353,11 @@ function dmgAmount(g, e, rd, ctx, src, pl) {
     if (k) { pc.energy = have - k; g.note(`    pays ${k} energy`); g.dirty(); }
     return (ctx.energyPaid = k);
   }
-  if (rd.amount === 'twice') { const c3 = Object.create(ctx); if (src && src !== ctx.src) c3.src = src; if (pl !== undefined) c3.tpNow = pl; const v = F.quantity(g, { kind: 'count', of: rd.count }, c3, null); return v == null ? null : 2 * v; }
+  if (rd.amount === 'hand') { const h = rd.handOf === 'you' ? g : pl ? gameOf(g, pl) : null; return h ? h.you.hand.length : null; }
+  if (rd.amount === 'twice' || rd.amount === 'count') { const c3 = Object.create(ctx); if (src && src !== ctx.src) c3.src = src; if (pl !== undefined) c3.tpNow = pl; const v = F.quantity(g, { kind: 'count', of: rd.count }, c3, null); return v == null ? null : (rd.amount === 'twice' ? 2 : 1) * v; }
   if (rd.amount === 'stat') {
     // its power (the source's), that creature's (the event's object, or the target before it): as it last existed (608.2h)
-    const o = rd.statOf === 'src' ? src : rd.statOf === 'aim' ? ((rd.after && ctx.picked && ctx.picked.get(rd.after)) || [])[0] : ctx.evt && ctx.evt.obj;
+    const o = rd.statOf === 'amassed' ? ctx.amassed : rd.statOf === 'sac' ? ctx.sacrificed || (ctx.last || [])[0] : rd.statOf === 'src' ? src : rd.statOf === 'aim' ? ((rd.after && ctx.picked && ctx.picked.get(rd.after)) || [])[0] : ctx.evt && ctx.evt.obj;
     if (!o || !o.def) return null;
     if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[rd.stat]);
     return Math.max(0, o.lkiPT ? o.lkiPT[rd.stat] : rd.stat === 'power' ? o.def.basePower || 0 : o.def.baseToughness || 0);
@@ -5506,7 +5513,8 @@ function dealOne(g, src, p, n, rd, ctx) {
 
 function dealDamage(g, e, ctx) {
   const rd = dmgRead(e, ctx);
-  if (rd.form === 'excess' || rd.form === 'part') return false;   // dealt by the damage effect before it                                   // the damage effect before it deals the excess
+  if (rd.form === 'excess') return !!ctx.dmgDid;   // dealt by the damage effect before it (what it did is what this did)
+  if (rd.form === 'part') return !!ctx.dmgDid;
   if (rd.unread) return skip(g, ctx, 'damage not read: ' + rd.unread);
   if (rd.form === 'replace') {
     // a spell's or ability's "If a source you control would deal damage this turn, it deals double that damage instead"
@@ -5521,6 +5529,11 @@ function dealDamage(g, e, ctx) {
   const srcs = dmgSources(g, e, rd, ctx);
   // the targets (and the creature dealing it, when that is a target) are chosen as it goes on the stack
   if (rd.to === 'aim') { const r = dmgAims(g, e, rd, ctx, srcs); if (ctx.announcing) return false; ctx.dmgAimed = r; }
+  if (rd.to === 'each' && rd.each && rd.each.ofAim) {
+    const p = chosenPlayer(g, e, ctx, () => { const o = g.targetOpp(); return o ? { opp: o } : null; });
+    if (ctx.announcing) return false;
+    ctx.dmgOfAim = p === undefined ? (g.targetOpp() ? { opp: g.targetOpp() } : null) : p;
+  }
   if (ctx.announcing && !(rd.to === 'same' && rd.divided)) return false;
   // "…excess damage is dealt to that creature's controller instead" after it: done here
   if (rd.excess && ctx.next && (ctx.next.op === 'branch' ? (ctx.next.sub || []).some(x => x.op === 'damage' && x.rd && x.rd.form === 'excess') : ctx.next.op === 'damage' && ctx.next.rd && ctx.next.rd.form === 'excess')) ctx.skipNext = true;
@@ -5558,8 +5571,10 @@ function dealDamage(g, e, ctx) {
       const ea = rd.each, dealt = new Set(srcs);
       if (ea.perms) {
         const f = Object.assign({}, ea.perms, { all: undefined, controller: null, other: undefined }), c = ea.perms.controller;
+        const only = ea.ofAim ? (ctx.dmgOfAim && playerLegal(g, ctx.dmgOfAim, ctx.src) ? gameOf(g, ctx.dmgOfAim) : null) : undefined;
         for (const h of (T ? T.games.filter(x => !x.eliminated) : [g])) {
           if ((c === 'you' && h !== g) || (c === 'opp' && h === g)) continue;
+          if (only !== undefined && h !== only) continue;   // Brigid: the target player's
           for (const o of h.bf) if (damageable(g, o) && !(ea.other && dealt.has(o)) && F.matches(g, f, o, ctx.src)) to.push({ pick: { obj: o } });
         }
       }
@@ -5593,7 +5608,7 @@ function dealDamage(g, e, ctx) {
   }
   if (!to.length) return false;
   // the amounts: once per source; per player when the amount counts "they" ("…equal to the number of creatures they control")
-  const perPlayer = e.n && /\bthey control\b|\bthat player\b|\btheir hand\b/i.test(String(e.n.formula || '') + ' ' + String((e.n.of && e.n.of.text) || ''));
+  const perPlayer = rd.handOf === 'pl' || e.n && /\bthey control\b|\bthat player\b|\btheir hand\b/i.test(String(e.n.formula || '') + ' ' + String((e.n.of && e.n.of.text) || ''));
   ctx.dmgFrom = srcs;
   let total = 0, any = false;
   ctx.damaged = [];
@@ -5622,6 +5637,7 @@ function dealDamage(g, e, ctx) {
     }
   });
   if (!perPlayer && ctx.amount == null) ctx.amount = total;
+  ctx.dmgDid = any;
   g.dirty(); if (T) T.settle();
   return any;
 }
@@ -5831,7 +5847,9 @@ function runList(g, list, ctx) {
     }
     // "…create a 1/1 Insect. If you control six or more lands, create a copy instead": the second replaces the first.
     // ("…you may choose both instead" only widens the choice of the modes before it: moreModes, not a replacement.)
-    { const nx = ctx.next; if (nx && nx.condition && !moreModesOf(nx) && RB.insteadOf(nx) && !RB.isOtherwise(nx.condition) && F.condition(g, nx.condition, ctx) === true) {
+    // (damage dealt as one clause split in two effects, "…to each creature without flying" + "and each player" (Breath of
+    // Darigaaz): the first deals all of it, so the "instead" after the second replaces the first too)
+    { const nx = ctx.next && ctx.next.rd && ctx.next.rd.form === 'part' && e.rd && e.rd.form === 'deal' ? list[list.indexOf(e) + 2] || null : ctx.next; if (nx && nx.condition && !moreModesOf(nx) && RB.insteadOf(nx) && !RB.isOtherwise(nx.condition) && F.condition(g, nx.condition, ctx) === true) {
         // "Target creature gets +2/+2. If …, that creature gets +4/+4 instead" (Might of Old Krosa): the replacement, with no
         // target of its own, acts on what this one chose.
         const picks = ctx.picked && ctx.picked.get(e), one = nx.op === 'branch' && nx.sub && nx.sub.length === 1 ? nx.sub[0] : nx;
@@ -5919,6 +5937,20 @@ function runList(g, list, ctx) {
       const needs = o.def.tokenMana || o.def.manaAbilities.length || (h.isCreature(o) && h.hasKw(o, 'haste'));
       if (!needs) { o.tapped = true; h.dirty(); g.note(`    ${h.name} taps ${o.def.name}`); ctx.prevDid = false; continue; }
       e = Object.assign({}, e, { condition: null });
+    }
+    // "This creature deals 1 damage to target creature unless that creature's controller has this creature deal 2 damage to
+    // them" (Dwarven Scorcher; filed as two modes, read/damage.js rdUnless): no modes; that controller may take the 2 instead
+    if (e.op === 'modal' && e.rdUnless) {
+      const sub = e.modes.options[0];
+      if (!ctx.announcing && ctx.src) {
+        const tg = ((ctx.picked && ctx.picked.get(sub[0])) || [])[0], h = tg && tg.zone === 'battlefield' && legalTarget(g, tg, ctx) ? tg.home || g : null, n = e.rdUnless.n;
+        if (h && !h.eliminated && h.pilot.chooseUnlessDamage && h.pilot.chooseUnlessDamage(h, ctx, { n, src: ctx.src })) {
+          g.note(`    ${h.name} has ${ctx.src.def.name} deal ${n} damage to them`);
+          if (h === g) g.damageYou(n, ctx.src); else g.damageOpp(g.opps.find(p => p.game === h), n, { src: ctx.src, damage: true });
+          ctx.prevDid = false; any = true; continue;
+        }
+      }
+      e = { op: 'branch', sub, text: e.text };
     }
     // Barbarian Bully: "…unless a player has this creature deal 4 damage to them." Each player, in turn order from the active
     // player, may; the first who does takes the damage (dealt by the creature: infect, lifelink, prevention apply) and the effect
@@ -6363,6 +6395,7 @@ function runList(g, list, ctx) {
         // "If it isn't a [subtype], it becomes a [subtype] in addition to its other types" (701.47a: amass Orcs on a Zombie Army)
         if (army && am[1]) { const sub = am[1].toLowerCase().replace(/s$/, ''); if (!F.hasSub(g, army, sub)) { army.addedSubs = (army.addedSubs || []).concat([{ sub, entry: army.bfEntries || 0 }]); g.dirty(); g.note(`    the Army is also ${/^[aeiou]/.test(sub) ? 'an' : 'a'} ${sub}`); } }
         if (amBranch && ctx.next && ctx.next.op === 'put_counter') ctx.skipNext = true;
+        ctx.amassed = army || null;   // "…where X is the amassed Army's power" (Foray of Orcs: read/damage.js statOf 'amassed')
         ctx.prevDid = !!army; any = any || !!army; continue;
       } }
     // Discover N: exile from the top until a nonland card with mana value N or less; cast it free (or take it), the rest go to the bottom.
