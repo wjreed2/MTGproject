@@ -1698,6 +1698,53 @@
    ]
   },
   {
+   "card": "Cosmic Intervention",
+   "variation": "a turn-long \"exile it instead\", then back at the next end step (614.1a, 603.7, 400.7)",
+   "text": "If a permanent you control would be put into a graveyard from the battlefield this turn, exile it instead. Return it to the battlefield under its owner's control at the beginning of the next end step.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Cosmic Intervention"
+    },
+    {
+     "leave": "me:Llanowar Elves",
+     "to": "graveyard"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "exile"
+     }
+    },
+    {
+     "leave": "op:Hill Giant",
+     "to": "graveyard"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield"
+     }
+    },
+    {
+     "fresh": {
+      "me:Llanowar Elves": true
+     }
+    }
+   ]
+  },
+  {
    "card": "Apex Devastator",
    "variation": "cascade: the keyword exiles, not the exile op",
    "text": "Cascade, cascade, cascade, cascade.",

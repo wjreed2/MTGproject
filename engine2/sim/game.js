@@ -856,6 +856,14 @@ class Game {
     if (to === 'graveyard' && selfGyExile(obj.def)) { to = 'exile'; comeback = null; this.note(`    ${obj.def.name} is exiled instead`); }
     if (wasCreature && to === 'graveyard' && this.table && this.opps.some(p => p.game && !p.game.eliminated && p.game.bf.some(o => (o.def._vren == null ? (o.def._vren = /if a creature an opponent controls would die, exile it instead/i.test(o.def.text || '')) : o.def._vren) && !o.neutered))) { to = 'exile'; comeback = null; }
     if (wasCreature && to === 'graveyard' && obj.exileIfDies && obj.exileIfDies === (this.table ? this.table.turnId() : this.turnKey)) { to = 'exile'; comeback = null; }   // Suplex, Lava Coil
+    // a spell's "if a permanent you control would be put into a graveyard from the battlefield this turn, exile it instead"
+    // (Cosmic Intervention: effects.js exileBy 'turn_instead' leaves { key, what, caught } here for the turn)
+    if (from === 'battlefield' && to === 'graveyard' && this.exileInstead && this.exileInstead.length) {
+      const key = this.table ? this.table.turnId() : this.turnKey;
+      this.exileInstead = this.exileInstead.filter(x => x.key === key);
+      const hit = this.exileInstead.find(x => x.what === 'permanent' || wasCreature);
+      if (hit) { to = 'exile'; comeback = null; hit.caught.push(obj); this.note(`    ${obj.def.name} is exiled instead`); }
+    }
     if (from === 'battlefield') obj.exileIfDies = null;
     if (from === 'battlefield') { obj.monstrous = false; obj.bargained = false; obj.hidden = null; }   // …nor can it play what the old one hid (hideaway, 400.7)                         // a new object is not monstrous (701.37c)
     if (from === 'graveyard') obj.fbGrant = null;
@@ -2161,6 +2169,8 @@ class Game {
       if (!c.def.isLand && c.def.mv < mv) { hit = c; break; }
     }
     this.note(`    cascade: exiles ${exiled.length} card${exiled.length === 1 ? '' : 's'}${hit ? ', hits ' + hit.def.name : ', no hit'}`);
+    // effect coverage: the card's own cascade text (read/exile.js hands it here, form 'by' cascade) is what just ran
+    if (COV.COV.on && exiled.length) for (const k of ['triggers', 'statics']) for (const rec of obj.def[k] || []) if ((rec.a.effects || []).some(e => e.op === 'exile' && e.rd && e.rd.by === 'cascade')) for (const e of rec.a.effects) COV.paid(e, this);
     if (this.bf.some(o => /as you cascade, you may put a land card from among the exiled cards onto the battlefield tapped/i.test(o.def.text || ''))) {
       const land = exiled.find(c => c.def.isLand && c.zone === 'exile');
       if (land) { this.note(`    …puts ${land.def.name} onto the battlefield tapped`); this.move(land, 'battlefield', { tapped: true }); }

@@ -35,6 +35,8 @@
 //            'found'       the cards the step before looked at / revealed / searched for and picked (ctx.last), wherever they
 //                          are; `shuffle` "then that player shuffles"
 //            'replace'     an "instead" of a replacement (rules.js reads it; the op never runs on its own)
+//            'turn_instead' a spell's "if a permanent you control would be put into a graveyard … this turn, exile it instead"
+//                          (what, yours; back: the "return it … at the next end step" effect it takes over)
 //            'by'          another part's reader does it with its own effect (`by` the part: e.rdBy)
 //   may      the controller chooses on resolution whether to exile ("you may exile")
 //   upTo     "up to N" / "any number of": the chooser may pick fewer, none at all
@@ -125,7 +127,11 @@ function classify(e, rd, w, at, def, a) {
   if (a && a.kind === 'replacement') return set('replace');
   if (from === 'stack' && /\binstead of putting it into (?:your|its owner's) graveyard as it resolves\b/.test(w)) return set('stack_instead');
   // a spell's replacement for the rest of the turn (Cosmic Intervention, 614.1 + 611.2): nothing applies one yet
-  if (/\binstead\b/.test(w) && /\bif an? (?:permanent|creature|nontoken \w+) (?:you control )?would (?:die|be put into a graveyard from the battlefield) this turn\b/.test(w)) { rd.unread = w; return set('unread'); }
+  // a replacement for the rest of the turn, made by a spell (Cosmic Intervention, 614.1a + 611.2a): what it catches is read
+  // here; the effect runs once, as the spell resolves, and the move (Game#move) applies it. `back`: "return it … at the
+  // beginning of the next end step" follows (walkAbility gives that clause to this one).
+  { const m = /\binstead\b/.test(w) && /^if an? (permanent|creature) (you control )?would (?:die|be put into a graveyard from the battlefield) this turn, exile it instead$/.exec(w);
+    if (m) return set('turn_instead', { what: m[1], yours: !!m[2] }); }
   if (/\binstead\b/.test(w) && /\bwould (?:die|be put into|leave)\b/.test(w + ' ' + cond)) return set('replace');
   if (/^(?:if [^,]+, )?(?:instead )?exile (?:it|them|that card|that creature|that spell|those cards)\b[^.]* instead\b/.test(w)) return set('replace');
 
@@ -243,6 +249,8 @@ function walkAbility(a, def) {
     if (!lc(e.text)) { while (k < cl.length && used.has(k)) k++; if (k < cl.length) { used.add(k); c = cl[k++]; } }
     const rd = read(e, a, def, c);
     if (rd && rd.form === 'permanent') rd.blink = !!(rd.blinkWords || blinkAfter(e, list));
+    if (rd && rd.form === 'turn_instead') { const nx = list[list.indexOf(e) + 1];
+      if (nx && nx.op === 'reanimate' && /^return (?:it|them) to the battlefield under (?:its|their) owner'?s'? control at the beginning of the next end step\.?$/.test(lc(nx.text))) { rd.back = nx; nx.rdBy = 'exile'; } }
   }
 }
 

@@ -4450,6 +4450,20 @@ function exilePlayers0(g, e, ctx, whose) {
 function exileBy(g, e, ctx, rd) {
   const f = (e.target && e.target.object) || null;
   switch (rd.form) {
+    case 'turn_instead': {
+      // a replacement for the rest of this turn (614.1a, 611.2a): Game#move applies it. With `back`, what it exiled
+      // returns under its owner's control at the next end step (a delayed trigger, 603.7).
+      if (ctx.announcing) return false;
+      const key = g.table ? g.table.turnId() : g.turnKey, caught = [];
+      for (const h of rd.yours || !g.table ? [g] : g.table.games.filter(x => !x.eliminated)) (h.exileInstead = h.exileInstead || []).push({ key, what: rd.what, caught });
+      if (rd.back) later(g, ctx, 'end', () => {
+        const home = caught.filter(o => o.zone === 'exile');
+        for (const o of home) { const h = o.home || g; h.move(o, 'battlefield'); h.note(`    ${o.def.name} returns to the battlefield`); }
+        if (home.length && COV.COV.on) COV.paid(rd.back, g);
+      });
+      g.note(`    this turn, ${rd.yours ? 'your ' : ''}${rd.what}s going to a graveyard from the battlefield are exiled instead`);
+      return true;
+    }
     case 'later': {
       // A delayed trigger (603.7) for what this ability just made or brought back; one that left the battlefield (and came
       // back: a new object, 400.7) is not exiled.
