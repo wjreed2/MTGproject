@@ -95,6 +95,15 @@ function counterCostOf(obj, spec) {
 }
 const counterCostOk = (obj, spec) => !!counterCostOf(obj, spec);
 
+/**
+ * A permanent's own "You have no maximum hand size" (its static, or its printed line when the extraction dropped it —
+ * Thought Vessel); never a quoted one (an emblem a planeswalker gives, an ability it grants).
+ */
+function noMaxHandDef(d) {
+  if (d._noMax !== undefined) return d._noMax;
+  const unq = String(d.text || '').replace(/"[^"]*"/g, '');
+  return (d._noMax = /(?:^|\n|\. )you have no maximum hand size\b/i.test(unq) || (d.statics || []).some(rec => /^you have no maximum hand size\.?$/i.test(String(rec.a.text || '').trim())));
+}
 class Game {
   constructor(deck, opts) {
     this.opts = Object.assign({ maxTurns: 20, interaction: 'hold', trace: false, opponents: 'typical' }, opts);
@@ -115,6 +124,12 @@ class Game {
     this.you = { life: START_LIFE, library: [], hand: [], battlefield: [], graveyard: [], exile: [], command: [],
       pool: [], landsPlayed: 0, landPlays: 1, commanderCasts: 0, extraTurns: 0, noMaxHand: false, spellsThisTurn: 0,
       monarch: false, blessing: false, drawnThisTurn: 0 };
+    // "You have no maximum hand size" (402.2): while a permanent you control says so (Reliquary Tower, Triskaidekaphile — a
+    // static ability, gone when it leaves or loses its abilities), or for good once something sets it (an emblem).
+    { const me = this; let set = false;
+      Object.defineProperty(this.you, 'noMaxHand', { enumerable: true, configurable: true,
+        get() { return set || me.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && !o.neutered && !o.blank && noMaxHandDef(o.def)); },
+        set(v) { set = !!v; } }); }
     this.diedThisTurn = 0; this.attackedThisTurn = false; this.castNames = new Set();
     this.opps = [];
     for (let i = 0; i < OPPONENTS; i++) this.opps.push({ i, life: START_LIFE, poison: 0, cmdDmg: 0, library: 99 - 7, dead: false,
@@ -896,8 +911,6 @@ class Game {
     const d = obj.def;
     for (const rec of d.replacements) if (this._simpleReplacement(rec)) effects.run(this, rec.a.effects, { src: obj, x: opts.x });
     if (d.loyalty != null && (parseInt(d.loyalty, 10) || d.casualtyLoyalty === 0)) (obj.counters = obj.counters || {}).loyalty = parseInt(d.loyalty, 10);
-    if (/\byou have no maximum hand size\b/i.test(d.text || '')) this.you.noMaxHand = true;      // the sentence is sometimes missing from the extraction (Thought Vessel)
-    for (const rec of d.statics) if (/no maximum hand size/i.test(rec.a.text || '') || (rec.a.effects || []).some(e => /no maximum hand size/i.test(e.text || ''))) this.you.noMaxHand = true;
     // Living weapon: a 0/0 Germ to carry it. For Mirrodin!: a 2/2 Rebel.
     if (!opts.noCarrier && (d.keywords.has('living weapon') || d.keywords.has('for mirrodin!'))) {
       const germ = d.keywords.has('living weapon');
@@ -1127,6 +1140,10 @@ class Game {
     for (const [p, o] of [[this, mine], [h, theirs]]) if (p && o && o.zone === 'library' && !p.pilot.keepOnTop(p, o)) { p.move(o, 'hand'); p.move(o, 'library', { bottom: true }); }
     return won;
   }
+  /** May this player play `o` from exile now (a permission an effect gave: effects playTurn)? */
+  exilePlayable(o) {
+    return !!o.playableUntil && o.playableUntil >= this.turnSeq && (!o.playTurn || !this.table || o.playTurn === this.table.turnId());
+  }
   targetOpp() {
     // While a target is being chosen (effects.chosenPlayer sets tpTargeting): only an opponent who can be targeted (702.11b).
     if (this.tpTargeting) {
@@ -1279,7 +1296,18 @@ class Game {
    */
   // 903.9a: a commander that actually entered exile can be moved at the next state-based check.
   returnExiledCommander() { return true; }
+  /**
+   * Ascend on a permanent (702.131b-c): the moment you control ten or more permanents while you control a permanent with
+   * ascend, you get the city's blessing for the rest of the game. Checked whenever the game checks its state.
+   */
+  ascendCheck() {
+    if (!this.you.blessing && this.bf.length >= 10 && this.bf.some(o => !o.phasedOut && !o.neutered && o.def.keywords && o.def.keywords.has('ascend'))) {
+      this.you.blessing = true; this.note(`    ${this.name} gets the city's blessing`);
+    }
+    return !!this.you.blessing;
+  }
   sbaPass() {
+    this.ascendCheck();
     const T = this.table || this, own = !T.lookBack;
     if (own) T.lookBack = [];
     try {
@@ -1572,7 +1600,9 @@ class Game {
         // "Whenever one or more creatures you control deal combat damage to a player": once per player per combat.
         // "Whenever one or more Goblins you control attack": once per combat, however many attack.
         if (event === 'attack' && /^whenever one or more\b/i.test(String(rec.a.text || '').replace(/^[^—]*— /, ''))) {
-          const k = 'oa' + rec.idx, v = this.turnKey + ':' + (this.combat ? this.combat.index : 0);
+          // the attacking player's combat (another player's too: "Whenever one or more creatures attack", Roar of Resistance)
+          const ag = evt.controller === 'opp' && evt.opp && evt.opp.game ? evt.opp.game : this;
+          const k = 'oa' + rec.idx, v = ag.seat + ':' + (ag.combatsBegun || 0);     // one combat phase of that player (Game#combatPhase counts them)
           src.used = src.used || {};
           if (src.used[k] === v) continue;
           src.used[k] = v;

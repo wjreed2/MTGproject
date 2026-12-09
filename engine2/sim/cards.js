@@ -407,6 +407,28 @@ function castOptions(def, entry) {
   }
   require('./copies').parse(def);             // "enter as a copy of …, except it has "…"" (Copycrook)
   require('./blank').parse(def);              // "Enchanted creature loses all abilities and is a blue Frog creature with base power and toughness 1/1"
+  // "Creatures attacking your opponents and/or planeswalkers they control get +2/+0" (Roar of Resistance): every such creature,
+  // not one target (the data files no "all" for it).
+  for (const k of ['activated', 'triggers', 'statics']) for (const r of def[k] || []) (function walk(es) { for (const e of es || []) {
+    const f = e.target && e.target.object;
+    if (f && !f.all && !e.target.n_targets && /^attacking your opponents\b/i.test(String(f.text || '')) && !/\btarget\b/i.test(String(e.text || ''))) e.target = Object.assign({}, e.target, { object: Object.assign({}, f, { all: true }) });
+    walk(e.sub); if (e.modes && e.modes.options) for (const o of e.modes.options) walk(o);
+  } })((r.a && r.a.effects) || []);
+  // "Choose one. If you control a commander as you cast this spell, you may choose both instead." (Jeska's Will): the data
+  // repeats the modes under the "instead" branch. That branch only widens the choice of the modes before it (effects.js
+  // moreModes): the repeated copy is dropped, so the modes exist once.
+  for (const k of ['activated', 'triggers', 'statics']) for (const r of def[k] || []) {
+    const effs = (r.a && r.a.effects) || [];
+    effs.forEach((e, i) => {
+      const pm = effs[i - 1];
+      if (i && pm.op === 'modal' && e.op === 'branch' && (e.sub || []).length && e.sub.every(x => x.op === 'modal')
+        && /,? you may choose (?:two|both) instead\.?$/i.test(String(e.text || '').trim())) e.sub = [];
+    });
+    // …or as a second modal of its own with the condition on it (Drown in Dreams): dropped; the ability text says it (moreModes)
+    if (effs.length === 2 && effs[0].op === 'modal' && effs[1].op === 'modal' && effs[1].condition
+      && /^if you control an? [a-z]+ as you cast this spell$/i.test(String(effs[1].condition.text || '').trim())
+      && /you may choose (?:two|both) instead/i.test(String(r.a.text || ''))) r.a = Object.assign({}, r.a, { effects: [effs[0]] });
+  }
   spliceCipherCasualty(def, entry);
   plotOptions(def);
   monstrosityOptions(def);

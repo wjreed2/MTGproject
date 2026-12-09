@@ -109,11 +109,25 @@ const ANNOUNCE_OPS = new Set(['backup', 'create_token', 'awaken', 'destroy', 'bo
 const ANNOUNCE_TARGETED = new Set(['return_from_gy', 'reanimate', 'untap', 'restriction', 'attach', 'set_pt', 'change_type', 'prevent_damage', 'copy_permanent', 'clone', 'choose', 'copy_spell']);
 /** "If you control a Wizard as you cast this spell, you may choose two instead" (Flame of Anor): the branch after the modes. */
 const MORE_MODES = /^if you control an? ([a-z]+) as you cast this spell, you may choose (two|both) instead\.?$/i;
-function moreModes(g, e, next) {
-  const m = next && next.op === 'branch' && next.condition && MORE_MODES.exec(String(next.condition.text || '').trim());
+/** The "If you control a(n) X as you cast this spell, you may choose two/both instead" branch (the data may file only its "if" half as the condition). */
+/**
+ * A play-from-exile permission that lasts "this turn" / "until end of turn" (playableUntil = this player's turnSeq) ends
+ * with the turn it was given in — on another player's turn too, not at this player's next end step: Game#exilePlayable
+ * also reads the table turn (o.playTurn). Longer permissions carry none.
+ */
+function playTurn(g, o) { o.playTurn = o.playableUntil === g.turnSeq && g.table ? g.table.turnId() : null; }
+function moreModesOf(br) {
+  if (!br || br.op !== 'branch' || !br.condition) return null;
+  return MORE_MODES.exec(String(br.condition.text || '').trim()) || MORE_MODES.exec(String(br.text || '').trim());
+}
+function moreModes(g, e, next, ctx) {
+  // (or only in the ability's own text: Will of the Abzan's data files no branch for the sentence)
+  const at = String((ctx && (ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def && ctx.src.def.text))) || '');
+  const m = moreModesOf(next) || /(?:^|\.\s+)(if you control an? ([a-z]+) as you cast this spell, you may choose (two|both) instead\.)/i.exec(at) && MORE_MODES.exec(/(?:^|\.\s+)(if you control an? ([a-z]+) as you cast this spell, you may choose (two|both) instead\.)/i.exec(at)[1]);
   if (!m || !e.modes || (e.modes.choose || 1) >= 2) return e;
   const w = m[1].toLowerCase();
-  if (!g.bf.some(o => F.hasSub(g, o, w) || o.def.types.has(w))) return e;
+  // "a commander" (Jeska's Will): a commander on the battlefield under your control — any player's (903.3)
+  if (!(w === 'commander' ? F.controlsCommander(g) : g.bf.some(o => F.hasSub(g, o, w) || o.def.types.has(w)))) return e;
   return Object.assign({}, e, { modes: Object.assign({}, e.modes, { choose: 2, upTo: true }) });
 }
 const extraSubsOf = (g, o) => (F.extraSubs ? F.extraSubs(g, o) : []);
@@ -279,7 +293,7 @@ function announce(g, list, ctx) {
         if (e.op === 'modal' && e.modes && e.modes.options) {
           ctx.announced.add(e);
           // a copy keeps the modes of what it copies (707.10); an entwined spell has every mode (702.42a)
-          let picks = (ctx.modePicks && ctx.modePicks.get(e)) || entwinedModes(e, ctx) || g.pilot.chooseModes(g, moreModes(g, e, es[es.indexOf(e) + 1]), ctx);
+          let picks = (ctx.modePicks && ctx.modePicks.get(e)) || entwinedModes(e, ctx) || g.pilot.chooseModes(g, moreModes(g, e, es[es.indexOf(e) + 1], ctx), ctx);
           // a mode whose targets are not there cannot be chosen (601.2c): another mode in its place, when one can be
           if (ctx.spell && !ctx.src.entwined && !(ctx.modePicks && ctx.modePicks.get(e)) && g.targetsAvailable) {
             const ok = i => g.targetsAvailable(e.modes.options[i], ctx.src);
@@ -305,6 +319,11 @@ function announce(g, list, ctx) {
         // is in the amount: the Journal is chosen now (the fullest of that name; it is legendary, so there is one).
         { const vm = e.n && e.n.of && /^creature types? noted for target permanent you control named (.+)$/i.exec(String(e.n.of.text || '').trim());
           if (vm && !ctx.announced.has(e.n)) { const js = g.bf.filter(o => String(o.def.name).toLowerCase() === vm[1].toLowerCase()).sort((a, b) => (b.noted || []).length - (a.noted || []).length).slice(0, 1); if (js.length) pin(g, ctx, e.n, js); } }
+        // "Add {R} for each card in target opponent's hand" (Jeska's Will): the player whose hand is counted is a target.
+        { const hk = handCountKey(e);
+          const fuller = () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => b.game.you.hand.length - a.game.you.hand.length)[0]; return o ? { opp: o } : null; };
+          // the effect's own "target opponent" is that same player (Rousing Refrain files it on the add_mana): one choice
+          if (hk && !(ctx.tpPick && ctx.tpPick.has(hk))) { if (playerWho(e)) { chosenPlayer(g, e, ctx, fuller); ctx.tpPick.set(hk, ctx.tpPick.get(e)); } else chosenPlayer(g, hk, ctx, fuller); } }
         const fbGrant = e.op === 'grant_ability' && /^flashback$/i.test(String(e.keyword || '')) && isTargeted(e) || isDrawWatch(e);     // Snapcaster Mage   // Tamiyo's +1
         // "That creature gains haste" after a clause that returned it (Goryo's Vengeance): no target of its own (it reads ctx.last / ctx.aimed on resolution)
         if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || fbGrant) && !isThose(e) && !isBolster(e) && !(isAnaphor(e) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {
@@ -390,6 +409,19 @@ const playerTargeted = (e, ctx) => !!playerWho(e) && !chosenOppEffect(e, ctx) &&
 // An opponent with hexproof (702.11b) is not a legal target of this player's spells and abilities, on choice or on resolution.
 const playerLegal = (g, p) => !!p && (p.self ? !g.eliminated && !g.you.protected && !g.playerShroud() : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof());   // protection from everything (702.16b), shroud (702.18): no target
 /** The player an effect targets: chosen on announce (`ai` gives the AI's pick), read back on resolution. */
+/**
+ * "…for each card in target opponent's / target player's hand": the amount's player is a target of its own (chosen as the
+ * spell or ability goes on the stack: chosenPlayer, keyed by the amount `e.n`); filter.quantity counts that player's hand.
+ */
+function handCountKey(e) {
+  const n = e && e.n, of = n && n.kind === 'count' && n.of;
+  const fm = n && n.kind === 'variable' && /^for each card in target (opponent|player)'s hand$/i.exec(String(n.formula || '').trim());     // Rousing Refrain
+  if (!fm && (!of || of.zone !== 'hand')) return null;
+  const m = fm || /\bfor each (?:[a-z]+ )?cards? in target (opponent|player)'s hand\b/i.exec(String(e.text || ''));
+  if (!m) return null;
+  if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + m[1].toLowerCase() }, enumerable: false });
+  return n;
+}
 function chosenPlayer(g, e, ctx, ai) {
   if (ctx.tpPick && ctx.tpPick.has(e)) return ctx.tpPick.get(e);
   if (!g.table || !ctx.announcing) return undefined;
@@ -1193,7 +1225,17 @@ const OPS = {
       ctx.amount = picks.length;
       return picks.length > 0;
     }
-    return removal(g, e, ctx, (o, h) => (h || g).move(o, 'library', { bottom: true }));
+    // A permanent into its owner's library: "shuffles it into their library" (Chaos Warp) shuffles that library; "on top of"
+    // puts it on top; otherwise the bottom. The owner is remembered for "then reveals the top card of their library" (runList).
+    const wt = String(e.text || '');
+    const shuf = e.library_position === 'shuffled' || /\bshuffles? (?:it|them|that [a-z]+|target [a-z ]+?) into (?:their|its owner'?s|his or her|your) library\b/i.test(wt);
+    const onTop = !shuf && (e.library_position === 'top' || /\bon top of (?:its owner'?s|their|your) library\b/i.test(wt));
+    return removal(g, e, ctx, (o, h) => {
+      const card = o.stolen ? o.stolen.card : o, owner = o.stolen ? o.stolen.from : (h || g);
+      (h || g).move(o, 'library', { bottom: !onTop });
+      if (shuf && card.zone === 'library') { owner.shuffle(owner.you.library); owner.note(`    ${owner.name} shuffles ${card.def.name} into their library`); }
+      ctx.thatOwner = owner;
+    });
   },
   // Teferi's Protection: everything you control phases out, your life total can't change. Until your next turn
   // nothing another player does reaches you or your permanents.
@@ -1854,6 +1896,17 @@ const OPS = {
         return picks.length > 0;
       }
     }
+    // Every creature of any player that fits ("Creatures attacking your opponents … get +2/+0", Roar of Resistance): an "all"
+    // object with no controller, whoever controls them (each on its controller's side), not only your own.
+    { const f = (e.target && e.target.object) || {};
+      if (g.table && f.all && !f.controller && e.target.who === 'any' && !/\byou control\b/i.test(String(f.text || '') + ' ' + String(e.text || ''))) {
+        if (ctx.announcing) return false;
+        const fl = Object.assign({}, f, { all: null }), hit = o => (o.home || g).isCreature(o) && F.matches(g, fl, o, ctx.src);
+        const all = g.bf.filter(hit).concat(g.foreignBf().filter(hit));
+        for (const o of all) (o.home || g).addMod(o, { p, t, until: untilOf(e) });
+        if (all.length) g.note(`    ${all.length} creature${all.length > 1 ? 's' : ''} get ${p >= 0 ? '+' : ''}${p}/${t >= 0 ? '+' : ''}${t}`);
+        return all.length > 0;
+      } }
     const targets = ownTargets(g, e, ctx);
     for (const o of targets) g.addMod(o, { p, t, until: untilOf(e) });
     return targets.length > 0;
@@ -2692,7 +2745,7 @@ const OPS = {
         if (ctx.announcing) return false;
         const pool = g.you.exile.filter(o => o.exiledWith === ctx.src && !o.def.isLand && F.matches(g, Object.assign({}, f, { text: null }), o, ctx.src));
         const grp = {};
-        for (const o of pool) { o.playableUntil = /until end of turn/i.test(e.text || '') || e.duration === 'eot' ? g.turnSeq : Infinity; o.playGroup = /\ba (?:creature )?spell\b/i.test(e.text || '') ? grp : null; if (anyMana) o.anyMana = true; }
+        for (const o of pool) { o.playableUntil = /until end of turn/i.test(e.text || '') || e.duration === 'eot' ? g.turnSeq : Infinity; playTurn(g, o); o.playGroup = /\ba (?:creature )?spell\b/i.test(e.text || '') ? grp : null; if (anyMana) o.anyMana = true; }
         if (pool.length) g.note(`    may cast ${/\ba (?:creature )?spell\b/i.test(e.text || '') ? 'one of' : ''} ${pool.map(o => o.def.name).join(', ')} from exile this turn`);
         return pool.length > 0;
       } }
@@ -2728,12 +2781,12 @@ const OPS = {
         const spell = pool.filter(o => !o.def.isLand && g.pilot.priority(g, o) > 0 && (!lifeCost || g.you.life > o.def.mv + 10)).sort((a, b) => b.def.mv - a.def.mv)[0];
         if (spell && lifeCost) { const info = g.castable(spell, 'free'); if (info) { g.note(`    pay ${spell.def.mv} life`); g.loseLife(spell.def.mv); g.cast(spell, info); return true; } }
         const one = spell || land;
-        if (one) { one.playableUntil = g.turnSeq; one.anyMana = anyMana; return true; }
+        if (one) { one.playableUntil = g.turnSeq; playTurn(g, one); one.anyMana = anyMana; return true; }
         return false;
       }
       const forever = !e.duration && /for as long as (it|they) remains? exiled/i.test(at);
       const until = forever ? Infinity : e.duration === 'until_your_next_turn' ? g.turnSeq + 1 : g.turnSeq;
-      for (const o of pool) { o.playableUntil = until; if (anyMana) o.anyMana = true; }
+      for (const o of pool) { o.playableUntil = until; playTurn(g, o); if (anyMana) o.anyMana = true; }
       return pool.length > 0;
     }
     if (g.table && !ctx.announcing) {
@@ -2942,7 +2995,7 @@ const OPS = {
   },
   modal(g, e, ctx) {
     if (!e.modes || !e.modes.options) return false;
-    const picks = (ctx.modePicks && ctx.modePicks.get(e)) || entwinedModes(e, ctx) || g.pilot.chooseModes(g, moreModes(g, e, ctx.next), ctx);      // chosen on announcement at a table
+    const picks = (ctx.modePicks && ctx.modePicks.get(e)) || entwinedModes(e, ctx) || g.pilot.chooseModes(g, moreModes(g, e, ctx.next, ctx), ctx);      // chosen on announcement at a table
     let did = false;
     for (const i of picks) did = run(g, e.modes.options[i], ctx) || did;
     return did;
@@ -4408,7 +4461,8 @@ function runList(g, list, ctx) {
       ctx.prevDid = d0; any = any || d0; continue;
     }
     // "…create a 1/1 Insect. If you control six or more lands, create a copy instead": the second replaces the first.
-    { const nx = ctx.next; if (nx && nx.condition && /\binstead\b/i.test((nx.text || '') + ' ' + (nx.condition.text || '') + ' ' + (nx.op === 'branch' && nx.sub && nx.sub.length === 1 ? nx.sub[0].text || '' : '')) && !/^otherwise/i.test(String(nx.condition.text || '').trim()) && F.condition(g, nx.condition, ctx) === true) {
+    // ("…you may choose both instead" only widens the choice of the modes before it: moreModes, not a replacement.)
+    { const nx = ctx.next; if (nx && nx.condition && !moreModesOf(nx) && /\binstead\b/i.test((nx.text || '') + ' ' + (nx.condition.text || '') + ' ' + (nx.op === 'branch' && nx.sub && nx.sub.length === 1 ? nx.sub[0].text || '' : '')) && !/^otherwise/i.test(String(nx.condition.text || '').trim()) && F.condition(g, nx.condition, ctx) === true) {
         // "Target creature gets +2/+2. If …, that creature gets +4/+4 instead" (Might of Old Krosa): the replacement, with no
         // target of its own, acts on what this one chose.
         const picks = ctx.picked && ctx.picked.get(e), one = nx.op === 'branch' && nx.sub && nx.sub.length === 1 ? nx.sub[0] : nx;
@@ -4596,11 +4650,12 @@ function runList(g, list, ctx) {
       continue;
     }
     // "When you next cast an instant or sorcery spell this turn, copy that spell": a delayed trigger, set up now (Game#_emit).
-    { const nx = e.condition && /^when you next cast an? ([a-z]+)(?: or ([a-z]+))? spell this turn$/i.exec(String(e.condition.text || '').trim());
+    // Same trigger worded "When you cast your next instant or sorcery spell this turn" (Twinferno).
+    { const nx = e.condition && /^when you (?:next cast an?|cast your next) ([a-z]+)(?: or ([a-z]+))? spell this turn$/i.exec(String(e.condition.text || '').trim());
       if (nx && !ctx.announcing) {
         const text = String(e.text || ctx.abilityText || '').trim();
         (g.delayedCast = g.delayedCast || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, types: [nx[1], nx[2]].filter(Boolean).map(w => w.toLowerCase()), src: ctx.src,
-          rec: { a: { kind: 'triggered', trigger: { event: 'cast_spell' }, effects: [Object.assign({}, e, { condition: null })], text: 'When you next cast ' + nx[1] + (nx[2] ? ' or ' + nx[2] : '') + ' spell this turn, ' + text }, idx: 'delayed:' + e.op, granted: true } });
+          rec: { a: { kind: 'triggered', trigger: { event: 'cast_spell' }, effects: [Object.assign({}, e, { condition: null })], text: String(e.condition.text).trim() + ', ' + text }, idx: 'delayed:' + e.op, granted: true } });
         g.note(`    the next ${nx[1]}${nx[2] ? ' or ' + nx[2] : ''} spell this turn will be copied`);
         any = true; ctx.prevDid = true; continue;
       }
@@ -4703,7 +4758,7 @@ function runList(g, list, ctx) {
         else (g.table ? g.table.nextUpkeep : (g.atUpkeep = g.atUpkeep || [])).push(fn);
         ctx.prevDid = true; any = true; continue;
       } }
-    if (e.op === 'branch' && e.condition && MORE_MODES.test(String(e.condition.text || '').trim())) {     // read by the modes before it (moreModes)
+    if (moreModesOf(e)) {     // read by the modes before it (moreModes)
       // it took effect only when a second mode was chosen (and the modes ran): coverage sees the clause then
       const pm = list[list.indexOf(e) - 1], mp = pm && ctx.modePicks && ctx.modePicks.get(pm);
       if (COV.COV.on && !ctx.announcing && pm && pm.op === 'modal' && mp && mp.length > Math.max(1, (pm.modes && pm.modes.choose) || 1)) COV.paid(e, g);
@@ -4979,6 +5034,25 @@ function runList(g, list, ctx) {
       const tm = !f0 && /\b(permanents?|creatures?|lands?|artifacts?)\b/i.exec(e.text || '');
       const e2 = Object.assign({}, e, { text: String(e.text).replace(/^that source'?s controller\s+/i, ''), target: Object.assign({}, e.target, { who: 'you' }, tm ? { object: { types: [tm[1].toLowerCase().replace(/s$/, '')] } } : {}) });
       const did = !sc.eliminated && !!fn(sc, e2, { src: ctx.src, evt: ctx.evt, trigger: true, x: ctx.x, picked: new Map() });
+      ctx.prevDid = did; any = any || did; continue;
+    }
+    // "…shuffles it into their library, then reveals the top card of their library. If it's a permanent card, they put it onto
+    // the battlefield." (Chaos Warp): the owner of what was just removed reveals their top card; "they put it onto the
+    // battlefield" puts that card onto its owner's battlefield (under that player's control).
+    if (fn && !ctx.announcing && ctx.thatOwner && e.target && (e.target.who === 'owner' || e.target.who === 'controller')
+      && ((e.op === 'reveal' && /\breveals? the top card of their library\b/i.test(e.text || ''))
+        || (e.op === 'play_from_zone' && e.zone_from === 'library' && e.zone_to === 'battlefield' && /^(?:they|that player|its owner) puts? it onto the battlefield\b/i.test(String(e.text || '').trim())))) {
+      const oh = ctx.thatOwner;
+      if (e.op === 'reveal') {
+        const top = oh.eliminated ? null : oh.you.library[0] || null;
+        ctx.revealed = top ? [top] : []; ctx.last = top ? [top] : []; ctx.revealOwner = oh;
+        if (top) oh.note(`    ${oh.name} reveals ${top.def.name}`);
+        did = !!top;
+      } else {
+        const c = ctx.revealOwner === oh && ctx.revealed && ctx.revealed[0];
+        did = !!(c && c.zone === 'library' && c.def.isPermanent && !oh.eliminated);
+        if (did) { oh.move(c, 'battlefield'); oh.flush(); ctx.last = [c]; }
+      }
       ctx.prevDid = did; any = any || did; continue;
     }
     const h = ctx.thatController;
