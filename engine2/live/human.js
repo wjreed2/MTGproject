@@ -277,6 +277,12 @@ function makeHumanPilot(D) {
       if (min && cands.length === 1) return cands.slice();
       return D.choose({ what: 'targets', purpose: info && info.op, text: `${info && info.src ? info.src.def.name + ': c' : 'C'}hoose ${max === 1 ? 'one of your permanents' : 'up to ' + max + ' of your permanents'}${info && info.op ? ' ' + purposeWord(info.op) : ''}`, cands, min, max, dflt: ai.chooseOwnTargets(g, cands, max, info || {}), source: info && info.src });
     },
+    chooseOkoExchange(g, own, opposing, src) {
+      if (!own.length || !opposing.length) return [];
+      const a = this.chooseOwnTargets(g, own, 1, { op: 'gain_control', src });
+      const b = this.chooseEnemyTargets(g, opposing, 1, 'gain_control');
+      return a.length && b.length ? [a[0], b[0]] : [];
+    },
     chooseEnemyTargets(g, cands, n, op, legal, exact = false) {
       const all = legal ? legal() : cands;
       if (!all.length || n <= 0) return [];

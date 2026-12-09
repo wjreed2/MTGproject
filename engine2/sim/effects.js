@@ -1426,10 +1426,24 @@ const OPS = {
       if (!n) return false;
       ctx.last = [n]; T.settle(); return true;
     }
-    if (!T || !f) return false;
+    const okoExchange = /^exchange control of target artifact or creature you control and target creature an opponent controls with power 3 or less\.?$/i.test(String(e.text || '').trim());
+    if (!T || (!f && !okoExchange)) return false;
     const text = (ctx.abilityText || '') + ' ' + (e.text || '');
     // Only what is on the battlefield: "put those cards onto the battlefield under your control" from exile or a graveyard is another effect.
-    if ((e.zone_from && e.zone_from !== 'battlefield') || (f.zone && f.zone !== 'battlefield') || /from (exile|among|a graveyard|that player'?s graveyard|their graveyard)|cards? (exiled|milled|revealed)|target (\w+ )?spell/i.test(e.text || '') || (f.types || []).some(t => /spell/i.test(t))) return false;
+    if ((e.zone_from && e.zone_from !== 'battlefield') || (f && f.zone && f.zone !== 'battlefield') || /from (exile|among|a graveyard|that player'?s graveyard|their graveyard)|cards? (exiled|milled|revealed)|target (\w+ )?spell/i.test(e.text || '') || (f && f.types || []).some(t => /spell/i.test(t))) return false;
+    // Oko, Thief of Crowns: one of your artifact/creature permanents and one opposing creature with power 3 or less.
+    if (okoExchange) {
+      const own = g.bf.filter(o => o.zone === 'battlefield' && (o.def.types.has('artifact') || (o.home || g).isCreature(o)) && !(o.home || g).hasKw(o, 'hexproof') && !(o.home || g).hasKw(o, 'shroud'));
+      const opposing = g.foreignBf().filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && (o.home || g).chars(o).power <= 3 && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud'));
+      const picks = chosen(g, e, ctx, () => g.pilot.chooseOkoExchange ? g.pilot.chooseOkoExchange(g, own, opposing, ctx.src) : (own.length && opposing.length ? [own[0], opposing[0]] : []));
+      if (ctx.announcing || picks.length !== 2) return false;
+      const [ours, theirs] = picks, opponent = theirs.home;
+      if (!own.includes(ours) || !opposing.includes(theirs) || ours.home !== g || theirs.home !== opponent || ours.stolen || theirs.stolen) return false;
+      const oursNow = opponent.takeControl(ours, {}), theirsNow = g.takeControl(theirs, {});
+      if (!oursNow || !theirsNow) return false;
+      ctx.last = [oursNow, theirsNow]; T.settle();
+      return true;
+    }
     // Twist Allegiance: "You and target opponent each gain control of all creatures the other controls until end of turn. Untap
     // those creatures. Those creatures gain haste until end of turn." An exchange, both ways at once.
     if (/^you and target opponent each gain control of all creatures the other controls until end of turn\b/i.test(String(e.text || '').trim())) {
@@ -2213,7 +2227,9 @@ const OPS = {
       if (lost.home.eliminated) return false;
       return OPS.search_library(lost.home, Object.assign({}, e, { target: Object.assign({}, e.target, { who: 'you' }) }), { src: ctx.src });
     }
+    const bothZones = /\blibrary and\/or graveyard\b/i.test(String(e.text || ''));
     const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null, all: null });
+    if (bothZones && f.text) f.text = f.text.replace(/\blibrary and\/or graveyard,?\s*/i, '').trim() || null;
     // No structured filter on the effect: read what is being searched for off the text ("a basic land card").
     if (!f.text && !Object.keys(f).some(k => f[k] != null && !(Array.isArray(f[k]) && !f[k].length))) {
       const m = /\blibrary for (?:a|an|one|two|three|x|up to \w+) ([^,.]+?) cards?\b( with (?:mana value|power|toughness) [^,.]*?(?: or (?:greater|less))?(?=[,.]| and | then |$))?/i.exec(e.text || '');
@@ -2241,7 +2257,9 @@ const OPS = {
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null) return skip(g, ctx, 'search amount: ' + ((e.n && e.n.formula) || ''));
     if (!Number.isFinite(n)) n = 3;
-    let cands = g.you.library.filter(o => F.matches(g, f, o, ctx.src));
+    const libraryCands = g.you.library.filter(o => F.matches(g, f, o, ctx.src));
+    const graveyardCands = bothZones ? g.you.graveyard.filter(o => F.matches(g, f, o, ctx.src)) : [];
+    let cands = libraryCands.concat(graveyardCands);
     // "…and with a different name than each Aura you control".
     { const dn = /with a different name than each ([a-z]+) you control/i.exec(e.text || '');
       if (dn) { const w = dn[1].toLowerCase(), names = new Set(g.bf.filter(o => F.hasSub(g, o, w) || o.def.types.has(w)).map(o => o.def.name)); cands = cands.filter(o => !names.has(o.def.name)); } }
@@ -3140,9 +3158,9 @@ const OPS = {
       const sp = ctx.next && ctx.next.op === 'set_pt' ? ctx.next : null;
       const merged = Object.assign({}, e, sp ? { pump: sp.pump, n: sp.n, duration: sp.duration || e.duration } : {}, { target: e.target || (sp && sp.target), text: e.text && /\d+\/\d+|x\/x/i.test(e.text) ? e.text + ' ' + (ctx.abilityText || '') : (ctx.abilityText || e.text || '') });
       merged.pickKey = e;          // its target is this effect's (announced under e)
-      const r = animateLand(g, merged, ctx);
-      // (the set_pt beside it — Destiny Spinner's "an X/X …" — was applied here, with the land: credit it as run)
-      if (r !== null) { if (sp) { ctx.skipNext = true; if (r && !ctx.announcing) COV.paid(sp, g); } return !!r; }
+      const spinner = sp && /where x is the number of enchantments you control/i.test(ctx.abilityText || '');
+      const r = animateLand(g, merged, ctx, spinner ? { deferPT: true } : null);
+      if (r !== null) { if (sp && !spinner) { ctx.skipNext = true; if (r && !ctx.announcing) COV.paid(sp, g); } return !!r; }
     }
     // "Each creature target opponent controls loses all abilities, becomes a Coward … and has base power and toughness
     // 1/1" (Curious Colossus): for good, on the creatures there now. The base P/T comes from the set_pt beside it.
@@ -3530,6 +3548,38 @@ function copyExcept(d, text) {
     subtypes: [...new Set((d.subtypes || []).concat(subs.map(cap)))], subLc: [...new Set((d.subLc || []).concat(subs))] }));
 }
 function setPT(g, e, ctx) {
+  if (ctx.animatedLandTarget && e.n && /number of enchantments you control/i.test(String(e.n.formula || ''))) {
+    if (ctx.announcing) return false;
+    const q = e.n.kind === 'x' && e.n.formula && !(ctx.x > 0) ? Object.assign({}, e.n, { kind: 'variable' }) : e.n;
+    const n = F.quantity(g, q, ctx), o = ctx.animatedLandTarget;
+    if (!(n >= 0) || !o.animated) return false;
+    o.animated.p = n; o.animated.t = n; (o.home || g).dirty(); g.dirty();
+    return true;
+  }
+  // Oko, Thief of Crowns: this permanent becomes a green Elk creature with base P/T 3/3 and loses its abilities.
+  // The transformed characteristics last for as long as this object remains on the battlefield.
+  { const text = String(e.text || ctx.abilityText || ''), f = e.target && e.target.object;
+    if (f && /loses all abilities and becomes a green elk creature with base power and toughness 3\/3/i.test(text)) {
+      const pool = g.bf.concat(g.table ? g.foreignBf() : []).filter(o => o.zone === 'battlefield' && F.matches(o.home || g, f, o, ctx.src) && legalTarget(g, o, ctx));
+      const picks = chosen(g, e, ctx, () => (g.pilot.chooseEnemyTargets ? g.pilot.chooseEnemyTargets(g, pool, 1, 'set_pt') : pool.slice(0, 1)).filter(o => pool.includes(o)).slice(0, 1));
+      if (ctx.announcing || !picks.length) return false;
+      for (const o of picks) {
+        const d = o.def;
+        o.transformedDef = o.transformedDef || d;
+        const types = new Set(['creature']);
+        o.def = Object.assign(Object.create(d), {
+          types, colors: ['G'], subtypes: ['Elk'], subLc: ['elk'], keywords: new Map(),
+          isCreature: true, isPermanent: true, isLand: false, isArtifact: false, isEnchantment: false,
+          isAura: false, isEquipment: false, isVehicle: false, isPlaneswalker: false,
+          basePower: 3, baseToughness: 3, text: '', faceText: '',
+          abilities: [], triggers: [], statics: [], activated: [], loyaltyAbilities: [], manaAbilities: [], handAbilities: [], gyAbilities: [], replacements: [], restrictions: []
+        });
+        o.neutered = { by: ctx.src, p: 3, t: 3, sub: [] };
+        (o.home || g).dirty();
+        g.note(`    ${o.def.name} becomes a green Elk creature with base power and toughness 3/3 and loses all abilities`);
+      }
+      return true;
+    } }
   // "… and has base power and toughness 1/1" after "each creature target opponent controls loses all abilities" (Curious
   // Colossus, change_type above): those creatures, for good (part of their neutered state, gone when they leave).
   if (ctx.neuterPT && !ctx.announcing) {
@@ -3552,7 +3602,7 @@ function setPT(g, e, ctx) {
   const b = basePT(g, e, ctx);
   return b !== null ? b : animateLand(g, e, ctx);
 }
-function animateLand(g, e, ctx) {
+function animateLand(g, e, ctx, options) {
   const text = String(e.text || '');
   const f = e.target && e.target.object;
   const landish = (f && (f.types || []).includes('land')) || /\b(target|that|this|each|all|up to \w+ target) lands?\b/i.test(text)
@@ -3562,12 +3612,12 @@ function animateLand(g, e, ctx) {
   const aimed = isTargeted(e) && !/\b(each|all) lands?\b/i.test(text) && !allMine;
   if (ctx.announcing && !aimed) return false;
   const m = /becomes? (?:an? )?(\d+|x)\/(\d+|x)\b/i.exec(text);
-  let p = e.pump && e.pump.p != null ? +e.pump.p : m ? (/x/i.test(m[1]) ? NaN : +m[1]) : NaN;
-  let t = e.pump && e.pump.t != null ? +e.pump.t : m ? (/x/i.test(m[2]) ? NaN : +m[2]) : NaN;
+  let p = options && options.deferPT ? 0 : e.pump && e.pump.p != null ? +e.pump.p : m ? (/x/i.test(m[1]) ? NaN : +m[1]) : NaN;
+  let t = options && options.deferPT ? 0 : e.pump && e.pump.t != null ? +e.pump.t : m ? (/x/i.test(m[2]) ? NaN : +m[2]) : NaN;
   // "…an X/X …, where X is the number of enchantments you control" (Destiny Spinner): X is that count, not the ability's
   // own X (it has none: ctx.x is 0).
   const nq = e.n && e.n.kind === 'x' && e.n.formula && !(ctx.x > 0) ? Object.assign({}, e.n, { kind: 'variable' }) : e.n;
-  if (!(p >= 0) || !(t >= 0)) { const n = nq != null ? F.quantity(g, nq, ctx) : NaN; if (!(n >= 0)) return null; if (!(p >= 0)) p = n; if (!(t >= 0)) t = n; }
+  if (!(options && options.deferPT) && (!(p >= 0) || !(t >= 0))) { const n = nq != null ? F.quantity(g, nq, ctx) : NaN; if (!(n >= 0)) return null; if (!(p >= 0)) p = n; if (!(t >= 0)) t = n; }
   const kw = KW_WORDS.filter(k => new RegExp('\\bwith\\b[^.]*\\b' + k + '\\b', 'i').test(text));
   const until = /until end of turn/i.test(text) || e.duration === 'eot' ? (g.table ? g.table.turnId() : g.turnKey) : null;
   let lands;
@@ -3584,6 +3634,7 @@ function animateLand(g, e, ctx) {
   }
   if (ctx.announcing || !lands.length) return false;
   for (const o of lands) o.animated = { p, t, kw, until };
+  if (options && options.deferPT) ctx.animatedLandTarget = lands[0];
   // "…becomes a 3/3 Elemental creature" (Brave the Wilds, K7): the creature types named are added for as long (205.1b: still a land)
   { const sm = /becomes? (?:an? )?(?:\d+|x)\/(?:\d+|x) ((?:[a-z]+ )+?)(?:artifact )?creature\b/i.exec(text);
     const subs = sm ? sm[1].trim().toLowerCase().split(/\s+/).filter(w => !/^(white|blue|black|red|green|colorless|legendary|artifact|and)$/.test(w)) : [];

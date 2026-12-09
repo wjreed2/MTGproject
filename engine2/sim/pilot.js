@@ -1705,6 +1705,12 @@ function makePilot(options) {
       for (const o of picks) o.blinkKey = g.turnKey;
       return picks;
     },
+    /** Oko's −5 exchanges two targets with different controller and type rules. */
+    chooseOkoExchange(g, own, opposing, src) {
+      const a = this.chooseOwnTargets(g, own, 1, { op: 'gain_control', src });
+      const b = this.chooseEnemyTargets(g, opposing, 1, 'gain_control');
+      return a.length && b.length ? [a[0], b[0]] : [];
+    },
     /** Combat, attackers declared and unblocked: swap ninjas in for the least useful attackers. */
     ninjutsu(g) {
       const hitValue = o => o.def.triggers.some(r => (r.a.trigger.event === 'deal_combat_damage' || r.a.trigger.event === 'deals_damage') && effects.estimate(g, r.a.effects, {}) > 0) ? 3 : 0;

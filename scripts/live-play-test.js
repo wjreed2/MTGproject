@@ -3476,6 +3476,14 @@ console.log('worker and batch');
     check('Slate of Ancestry (the person\'s): the hand (Island, Swamp) is discarded without being asked which, and two cards are drawn (two creatures)', !askedDiscard && at(T, 0, 'Island') === 'graveyard' && at(T, 0, 'Swamp') === 'graveyard' && T.games[0].you.hand.length === 2,
       { asked: askedDiscard, hand: T.games[0].you.hand.map(o => o.def.name), refused: refusals(A) });
   }
+  {
+    let ownOptions = null, opposingOptions = null;
+    const { T, A } = scenario(deckOf(['Oko, Thief of Crowns','Arcane Signet','Llanowar Elves'], 'Forest'), deckOf(['Hill Giant','Memnite'], 'Island'),
+      { 0: { battlefield: ['Oko, Thief of Crowns','Arcane Signet','Llanowar Elves'] }, 1: { battlefield: ['Hill Giant','Memnite'] }, after(T) { const o = T.games[0].bf.find(x => x.def.name === 'Oko, Thief of Crowns'); o.counters = { loyalty: 5 }; } },
+      { turn(ctx) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || this.did) return null; const a = ctx.legal.find(x => x.type === 'activate' && /Oko, Thief of Crowns/.test(x.label) && /−5|Exchange control/.test(x.label)); if (!a) return null; this.did = true; return { type: 'activate', id: a.id }; },
+        ask(p) { if (p.kind !== 'choose') return null; const giant = p.options.find(o => o.name === 'Hill Giant'); if (giant) { opposingOptions = p.options.map(o => o.name); return { choose: [giant.key] }; } const signet = p.options.find(o => o.name === 'Arcane Signet'); if (signet) { ownOptions = p.options.map(o => o.name); return { choose: [signet.key] }; } return null; } }, { maxTurns: 1 });
+    check('Oko’s −5 prompts the person to choose one own artifact or creature and one opposing low-power creature, then exchanges their control', !!ownOptions && !!opposingOptions && T.games[0].bf.some(o => o.stolen && o.def.name === 'Hill Giant') && T.games[1].bf.some(o => o.stolen && o.def.name === 'Arcane Signet'), { ownOptions, opposingOptions, refused: refusals(A) });
+  }
   const after = [1, 2].map(seed => sim.tracePod(batchPod, { seed }).lines.join('\n'));
   check('batch traces identical before and after loading and running the live driver', after.every((t, k) => t === batchBefore[k]));
   console.log(`\n${passed} passed, ${failed} failed`);
