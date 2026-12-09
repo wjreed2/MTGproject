@@ -315,5 +315,53 @@ console.log('Revel in Riches — "Whenever a creature an opponent controls dies,
   check('nothing skipped', !skipsOf(me, 'Revel in Riches').length, skipsOf(me, 'Revel in Riches'));
 }
 
+// ───────────────────────────── other cards the shared changes reach ─────────────────────────────
+console.log('Shared: channel "costs {1} less for each legendary creature you control" (Otawara, Eiganjo); "creatures that died this turn" (Sautekh Immortal, Spoils of Blood); "If you control a commander, you may cast this spell without paying its mana cost" (Deadly Rollick, Fierce Guardianship)');
+{
+  for (const [name, full, lands0] of [['Otawara, Soaring City', 4, 'Island'], ['Eiganjo, Seat of the Empire', 3, 'Plains']]) {
+    const { g, put } = pod([[name, 'Isamaru, Hound of Konda', 'Mahadi, Emporium Master'], ['Hill Giant']]);
+    const me = g[0];
+    lands(me, put, lands0, full - 2);
+    const o = put(me, name, 'hand'), rec = o.def.handAbilities[0];
+    const no = !me.handActivatable(o, rec);
+    put(me, 'Isamaru, Hound of Konda'); put(me, 'Mahadi, Emporium Master');
+    check(`${name}: channel (${full} mana) not activatable with ${full - 2} lands; with two legendary creatures it is (${full - 2} mana)`, no && !!me.handActivatable(o, rec));
+  }
+}
+{
+  const { t, g, put } = pod([['Sautekh Immortal', 'Spoils of Blood', 'Deadly Embrace', 'Memnite'], ['Craw Wurm', 'Hill Giant', 'Memnite']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Swamp', 6);
+  const a = put(me, 'Memnite'), b = put(op, 'Craw Wurm'), c = put(op, 'Hill Giant');
+  me.destroy(a); op.destroy(b); op.destroy(c); run(t);
+  const si = put(me, 'Sautekh Immortal', 'hand'), si1 = me.castable(si, 'hand');
+  if (si1) { me.cast(si, si1); run(t); }
+  // (its "enters with a counter for each …" goes another way, not read yet: it must stay flagged, never silently 0)
+  check('Sautekh Immortal: its "enters with … for each creature that died this turn" is not read yet and is flagged (gap recorded)', skipsOf(me, 'Sautekh Immortal').some(r => /died this turn/.test(r)), skipsOf(me, 'Sautekh Immortal'));
+  const de = put(me, 'Deadly Embrace', 'hand'), wurm2 = put(op, 'Memnite');
+  void wurm2;
+  for (const o of me.bf) if (o.def.isLand) o.tapped = false;
+  const de1 = me.castable(de, 'hand'), hand0 = me.you.hand.length;
+  if (de1) { me.pilot.chooseEnemyTargets = (x, cc) => cc.slice(0, 1); me.cast(de, de1); run(t); }
+  check('Deadly Embrace: destroy target creature an opponent controls, then draw a card for each creature that died this turn (3 before + 1 = 4)', !!de1 && me.you.hand.length === hand0 - 1 + 4, { hand0, now: me.you.hand.length });
+  const died0 = t.games.reduce((k, x) => k + (x.diedThisTurn || 0), 0);
+  const sp = put(me, 'Spoils of Blood', 'hand'), sp1 = me.castable(sp, 'hand');
+  if (sp1) { me.cast(sp, sp1); run(t); }
+  const horror = me.bf.find(o => o.isToken && /Horror/.test(o.def.name));
+  check('Spoils of Blood: an X/X Horror, X = every player\'s creatures that died this turn (at least the 3 set up)', !!horror && died0 >= 3 && me.chars(horror).power === died0 && me.chars(horror).toughness === died0, { pt: horror && me.chars(horror), died0, si: si.zone });
+}
+{
+  for (const name of ['Deadly Rollick', 'Fierce Guardianship']) {
+    const { g, put } = pod([[name], ['Hill Giant']]);
+    const me = g[0];
+    const o = put(me, name, 'hand');
+    if (name === 'Deadly Rollick') put(g[1], 'Hill Giant');
+    const before = !me.castable(o, 'free_condition');
+    const cmd = me.you.command.find(x => x.def.name === 'Grizzly Bears'); me.move(cmd, 'battlefield'); me.flush();
+    const info = name === 'Fierce Guardianship' ? true : me.castable(o, 'free_condition');
+    check(`${name}: no free cast without your commander out; ${name === 'Deadly Rollick' ? 'with it, castable for no mana' : '(its free mode needs a noncreature spell to aim at)'}`, before && !!info && (name !== 'Deadly Rollick' || info.cost.generic + info.cost.pips.length === 0), info && info.cost);
+  }
+}
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exitCode = failed ? 1 : 0;
