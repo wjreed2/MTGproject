@@ -164,36 +164,6 @@
     "catalogue_effects_read": 5229,
     "fewer_than_three_cards_exist": "switch-as-set_pt: 2, colour change: 2, crew bonus: 1, double X times: 1 (every catalogue card of these is in the table)"
   },
-  "draw": {
-    "variations": [
-      "who draws: you; target player; target opponent; each player (APNAP, 101.4); each opponent; each other player (other than you, or than the event's player); that player; a permanent's / spell's controller; a permanent's owner; each of that player's / its controller's opponents",
-      "several target players (two, up to two, any number: chosen on announce, 601.2c); you and target / chosen / enchanted opponent (the data's two halves read as one)",
-      "an opponent of your choice (not targeted); choose a player to draw",
-      "fixed amount; X (paid); counted (for each, greatest power, half their library rounded up)",
-      "that many (the part before it counted: per player for each-player shuffles / discards); the greatest number a player discarded",
-      "the difference (fewer than N in hand; that / target / chosen opponent's hand; fewer discarded; the most cards in hand)",
-      "you may draw (the drawer decides); you may have <player> draw (you decide); <opponent> may have you draw (they decide; a target opponent is targeted)",
-      "up to N (each player chooses); for each card fewer than two drawn this way, 2 life (Truce)",
-      "unless that player pays (opponent tax)",
-      "draw then discard (loot), if you do discard",
-      "put into your hand (not a draw, 121.1): top card, look at N put one, piles (an opponent separates)",
-      "connive (701.50): itself, target creature, X, each convoked creature; recruit; learn (701.48, no sideboard: discard to draw)",
-      "at the beginning of the next turn's upkeep (a delayed draw)",
-      "each player who controls / discarded / sacrificed this way / does (may shuffle hand [and graveyard]) / each opponent who didn't (put a land)",
-      "one draw event per card (121.2): whenever you draw / an opponent draws / their second card each turn; the first multicolored / instant / sorcery / Otter spell this turn (Game#cast castLog)",
-      "replacements (614.1a): draw two instead (always, or except the first in the draw step), the first each turn four instead, look at three one to hand, Plagiarize, Laboratory Maniac / Jace win instead",
-      "can't draw more than one card each turn (each player / each opponent); players can't draw cards",
-      "an attempted draw from an empty library loses at the next state-based check (704.5b), not at once",
-      "the person's seat: may draw, draw up to, may shuffle are asked"
-    ],
-    "cards_in_table": 127,
-    "rows": 136,
-    "unread_wordings": 0,
-    "test": "scripts/sim-part-draw-test.js",
-    "catalogue_effects_read": 4057,
-    "fewer_than_three_cards_exist": "chosen opponent: 1 (Baleful Mastery), choose a player: 1 (Gluntch), opponent may have you draw: 2 (Bane, Shakedown Heavy), half their library: 1, greatest discarded: 3, Truce life: 2, each who sacrificed: 1, each opponent who didn't: 1, steal draws: 1 (every catalogue card of these is in the table)",
-    "not_this_part": "Baleful Mastery: its alternative cost (\"rather than pay this spell's mana cost\") is not modelled, so the opponent never draws (casting); Master of Ceremonies: the modes are chosen by you, not by each opponent (modal); about 45 other \"would draw\" replacements (Notion Thief, Abundance, Chains of Mephistopheles, Zur's Weirding, Alms Collector, Words of Wind, Quantum Riddler, Tomorrow, ...) are M1 replacement effects"
-  },
   "branch": {
     "variations": [
       "did: if you do / if you don't / if you can't after an optional cost, a cost or an action (ctx.prevDid)",
