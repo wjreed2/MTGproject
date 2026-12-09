@@ -18,9 +18,6 @@
     "Glistening Sphere": [
      "the engine can't yet do: Activate only if an opponent has three or more poison counters."
     ],
-    "Innkeeper's Talent": [
-     "the engine can't yet do: If you would put one or more counters on a permanent or player, put twice that many of each of those kinds of counters on that permanent or player instead."
-    ],
     "Ixhel, Scion of Atraxa": [
      "the deck check never saw this work: Corrupted — At the beginning of your end step, each opponent who has three or more poison counters exiles the top card of their library face down.",
      "the deck check never saw this work: You may look at and play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast those spells.",
@@ -287,9 +284,6 @@
     "Folk Hero": [
      "the engine can't yet do: Commander creatures you own have \"Whenever you cast a spell that shares a creature type with this creature, draw a card. This ability triggers only once each turn.\""
     ],
-    "Giada, Font of Hope": [
-     "the engine can't yet do: Each other Angel you control enters with an additional +1/+1 counter on it for each Angel you already control."
-    ],
     "Gisela, the Broken Blade": [
      "the deck check never saw this work: At the beginning of your end step, if you both own and control Gisela and a creature named Bruna, the Fading Light, exile them, then meld them into Brisela, Voice of Nightmares.",
      "the engine can't yet do: At the beginning of your end step, if you both own and control Gisela and a creature named Bruna, the Fading Light, exile them, then meld them into Brisela, Voice of Nightmares."
@@ -447,10 +441,6 @@
   "edhrec-hakbal-explore": {
    "hash": "156d28120e47e3a7a45ffa10a06b8f7171c91761",
    "problems": {
-    "Benthic Biomancer": [
-     "the deck check never saw this work: Whenever one or more +1/+1 counters are put on this creature, draw a card, then discard a card.",
-     "the engine can't yet do: Whenever one or more +1/+1 counters are put on this creature, draw a card, then discard a card."
-    ],
     "Deeproot Historian": [
      "the engine can't yet do: Merfolk and Druid cards in your graveyard have retrace."
     ],
@@ -574,7 +564,6 @@
      "the deck check never saw this work: Shuffle Beacon of Tomorrows into its owner's library."
     ],
     "Clockspinning": [
-     "the deck check never saw this work: Choose a counter on target permanent or suspended card.",
      "the deck check never saw this work: Remove that counter from that permanent or card or put another of those counters on it.",
      "the engine can't yet do: Choose a counter on target permanent or suspended card."
     ],
@@ -985,29 +974,14 @@
      "the deck check never saw this work: {U}, {T}: The next spell you cast this turn has improvise.",
      "the engine can't yet do: This land enters tapped unless you control an Island. {T}: Add {U}. {U}, {T}: The next spell you cast this turn has improvise."
     ],
-    "Basking Broodscale": [
-     "the deck check never saw this work: Whenever one or more +1/+1 counters are put on this creature, you may create a 0/1 colorless Eldrazi Spawn creature token with \"Sacrifice this token: Add {C}.\"",
-     "the engine can't yet do: Whenever one or more +1/+1 counters are put on this creature, you may create a 0/1 colorless Eldrazi Spawn creature token with \"Sacrifice this token: Add {C}.\""
-    ],
     "Clan Crafter": [
      "the engine can't yet do: Commander creatures you own have \"{2}, Sacrifice an artifact: Put a +1/+1 counter on this creature and draw a card.\""
-    ],
-    "Devoted Druid": [
-     "the deck check never saw this work: Put a -1/-1 counter on this creature: Untap this creature."
-    ],
-    "Evolution Witness": [
-     "the deck check never saw this work: Whenever one or more +1/+1 counters are put on this creature, return target permanent card from your graveyard to your hand.",
-     "the engine can't yet do: Whenever one or more +1/+1 counters are put on this creature, return target permanent card from your graveyard to your hand."
     ],
     "Grinding Station": [
      "the deck check never saw this work: Whenever an artifact enters, you may untap this artifact."
     ],
     "Incubation Druid": [
-     "the deck check never saw this work: {3}{G}{G}: Adapt 3.",
      "the engine can't yet do: If this creature has a +1/+1 counter on it, add three mana of that type instead."
-    ],
-    "Innkeeper's Talent": [
-     "the engine can't yet do: If you would put one or more counters on a permanent or player, put twice that many of each of those kinds of counters on that permanent or player instead."
     ],
     "Lonis, Cryptozoologist": [
      "the deck check never saw this work: {T}, Sacrifice X Clues: Target opponent reveals the top X cards of their library.",
@@ -1038,9 +1012,6 @@
     "Sage of Hours": [
      "the deck check never saw this work: Heroic — Whenever you cast a spell that targets this creature, put a +1/+1 counter on it.",
      "the deck check never saw this work: Remove all +1/+1 counters from this creature: For each five counters removed this way, take an extra turn after this one."
-    ],
-    "Simic Ascendancy": [
-     "the deck check never saw this work: At the beginning of your upkeep, if this enchantment has twenty or more growth counters on it, you win the game."
     ],
     "Tangletrove Kelp": [
      "the deck check never saw this work: At the beginning of each combat, other Clues you control become 6/6 Plant creatures in addition to their other types until end of turn.",
@@ -1448,10 +1419,6 @@
      "the deck check never saw this work: Whenever a card is put into an opponent's graveyard from anywhere, if this enchantment has three or more quest counters on it, you may have that player lose 2 life.",
      "the engine can't yet do: Whenever a card is put into an opponent's graveyard from anywhere, if this enchantment has three or more quest counters on it, you may have that player lose 2 life."
     ],
-    "Evolution Witness": [
-     "the deck check never saw this work: Whenever one or more +1/+1 counters are put on this creature, return target permanent card from your graveyard to your hand.",
-     "the engine can't yet do: Whenever one or more +1/+1 counters are put on this creature, return target permanent card from your graveyard to your hand."
-    ],
     "Hancock, Ghoulish Mayor": [
      "the engine can't yet do: Each other creature you control that's a Zombie or Mutant gets +X/+X, where X is the number of counters on Hancock."
     ],
@@ -1517,9 +1484,6 @@
     "Vexing Radgull": [
      "the deck check never saw this work: Otherwise, proliferate.",
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, that player gets two rad counters if they don't have any rad counters."
-    ],
-    "Winding Constrictor": [
-     "the engine can't yet do: If one or more counters would be put on an artifact or creature you control, that many plus one of each of those kinds of counters are put on that permanent instead."
     ]
    }
   },
@@ -1907,8 +1871,7 @@
      "the deck check never saw this work: • Remove a lore counter from target Saga you control."
     ],
     "Elspeth Conquers Death": [
-     "the deck check never saw this work: II — Noncreature spells your opponents cast cost {2} more to cast until your next turn.",
-     "the deck check never saw this work: III — Return target creature or planeswalker card from your graveyard to the battlefield."
+     "the deck check never saw this work: II — Noncreature spells your opponents cast cost {2} more to cast until your next turn."
     ],
     "Era of Enlightenment": [
      "the deck check never saw this work: III — Exile this Saga, then return it to the battlefield transformed under your control."
@@ -2383,7 +2346,6 @@
      "the engine can't yet do: III — Draw two cards for each opponent who controls fewer creatures than you."
     ],
     "Clockspinning": [
-     "the deck check never saw this work: Choose a counter on target permanent or suspended card.",
      "the deck check never saw this work: Remove that counter from that permanent or card or put another of those counters on it.",
      "the engine can't yet do: Choose a counter on target permanent or suspended card."
     ],
@@ -2392,8 +2354,7 @@
      "the engine can't yet do: If X is 6 or more, those permanents are 4/4 creatures in addition to their other types."
     ],
     "Elspeth Conquers Death": [
-     "the deck check never saw this work: II — Noncreature spells your opponents cast cost {2} more to cast until your next turn.",
-     "the deck check never saw this work: III — Return target creature or planeswalker card from your graveyard to the battlefield."
+     "the deck check never saw this work: II — Noncreature spells your opponents cast cost {2} more to cast until your next turn."
     ],
     "Garnet, Princess of Alexandria": [
      "the deck check never saw this work: Put a +1/+1 counter on Garnet for each lore counter removed this way.",
@@ -2402,9 +2363,7 @@
     "Goldberry, River-Daughter": [
      "the deck check never saw this work: If you do, draw a card.",
      "the deck check never saw this work: {T}: Move a counter of each kind not on Goldberry from another target permanent you control onto Goldberry.",
-     "the deck check never saw this work: {U}, {T}: Move one or more counters from Goldberry onto another target permanent you control.",
-     "the engine can't yet do: {T}: Move a counter of each kind not on Goldberry from another target permanent you control onto Goldberry.",
-     "the engine can't yet do: {U}, {T}: Move one or more counters from Goldberry onto another target permanent you control."
+     "the deck check never saw this work: {U}, {T}: Move one or more counters from Goldberry onto another target permanent you control."
     ],
     "Historian's Boon": [
      "the deck check never saw this work: Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance."
@@ -3436,9 +3395,6 @@
     "Peerless Recycling": [
      "the engine can't yet do: Gift a card (You may promise an opponent a gift as you cast this spell. If you do, they draw a card before its other effects.) Return target permanent card from your graveyard to your hand. If the gift was promised, instead return two target permanent cards from your graveyard to your hand."
     ],
-    "Simic Ascendancy": [
-     "the deck check never saw this work: At the beginning of your upkeep, if this enchantment has twenty or more growth counters on it, you win the game."
-    ],
     "Steelburr Champion": [
      "the engine can't yet do: Offspring {1}{W} (You may pay an additional {1}{W} as you cast this spell. If you do, when this creature enters, create a 1/1 token copy of it.) Vigilance Whenever an opponent casts a noncreature spell, put a +1/+1 counter on this creature."
     ],
@@ -3668,9 +3624,6 @@
     "Crown of Gondor": [
      "the deck check never saw this work: When a legendary creature you control enters, if there is no monarch, you become the monarch.",
      "the engine can't yet do: When a legendary creature you control enters, if there is no monarch, you become the monarch."
-    ],
-    "Dearly Departed": [
-     "the engine can't yet do: As long as this creature is in your graveyard, each Human creature you control enters with an additional +1/+1 counter on it."
     ],
     "Fealty to the Realm": [
      "the engine can't yet do: Enchanted creature attacks each combat if able and can't attack you.",
@@ -3952,9 +3905,6 @@
     ],
     "Hidden Dragonslayer": [
      "the deck check never saw this work: When this creature is turned face up, destroy target creature with power 4 or greater an opponent controls."
-    ],
-    "Hooded Hydra": [
-     "the deck check never saw this work: When this creature dies, create a 1/1 green Snake creature token for each +1/+1 counter on it."
     ],
     "Imperial Hellkite": [
      "the deck check never saw this work: When this creature is turned face up, you may search your library for a Dragon card, reveal it, put it into your hand, then shuffle."
@@ -4354,9 +4304,7 @@
      "the engine can't yet do: At the beginning of your upkeep, each player may put two +1/+1 counters on a creature they control."
     ],
     "Otherworldly Escort": [
-     "the deck check never saw this work: When this creature dies, if it's not a Spirit, return it to the battlefield under its owner's control with four charge counters on it.",
      "the deck check never saw this work: {1}{W}, {T}, Remove a charge counter from this creature: Destroy target creature that dealt damage to you this turn.",
-     "the engine can't yet do: When this creature dies, if it's not a Spirit, return it to the battlefield under its owner's control with four charge counters on it.",
      "the engine can't yet do: {1}{W}, {T}, Remove a charge counter from this creature: Destroy target creature that dealt damage to you this turn."
     ],
     "Prisoner's Dilemma": [
@@ -4653,8 +4601,7 @@
      "the engine can't yet do: Whenever a creature attacks one of your opponents, it gets +0/+1 until end of turn."
     ],
     "Genestealer Patriarch": [
-     "the deck check never saw this work: Children of the Cult — Whenever a creature with an infection counter on it dies, you create a token that's a copy of that creature, except it's a Tyranid in addition to its other types.",
-     "the deck check never saw this work: Genestealer's Kiss — Whenever this creature attacks, put an infection counter on target creature defending player controls."
+     "the deck check never saw this work: Children of the Cult — Whenever a creature with an infection counter on it dies, you create a token that's a copy of that creature, except it's a Tyranid in addition to its other types."
     ],
     "Haruspex": [
      "the engine can't yet do: Rapacious Hunger — Whenever another creature dies, put a +1/+1 counter on this creature. Devouring Monster — {T}, Remove X +1/+1 counters from this creature: Add X mana of any one color."
@@ -4794,9 +4741,6 @@
   "precon-temmet-eternalize": {
    "hash": "e3a8c6382431b8579afa4cbc5c22f15ce3040f03",
    "problems": {
-    "Archfiend of Ifnir": [
-     "the deck check never saw this work: Whenever you cycle or discard another card, put a -1/-1 counter on each creature your opponents control."
-    ],
     "Commence the Endgame": [
      "the deck check never saw this work: Draw two cards, then amass Zombies X, where X is the number of cards in your hand.",
      "the deck check never saw this work: This spell can't be countered. Draw two cards, then amass Zombies X, where X is the number of cards in your hand."
