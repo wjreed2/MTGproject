@@ -228,7 +228,6 @@ function later(g, ctx, when, fn) {
 const RB = require('./read/branch');   // P7: conditions read once (cond.rd): "otherwise", "instead", "if you do", reflexive "when you do"
 const NOT_CARRIED = new Set(['tpNow', 'picked', 'announced', 'announcing', 'next', 'prevDid', 'skipNext', 'aimed', 'aim', 'want', 'trigger', 'abilityText', 'evt', 'src', 'mayPay', 'resolveCount', 'replaceNext', 'lastCond', 'spell', 'phantom', 'tpPick', 'tpLast', 'tpFollow', 'anyPick', 'triggerRec']);
 function carryOf(ctx) { const c = {}; for (const k of Object.keys(ctx || {})) if (!NOT_CARRIED.has(k)) c[k] = ctx[k]; return c; }
-const NO_REGEN = /^(?:it|they|that creature|those creatures|the destroyed creatures?) can'?t be regenerated\.?$/i;
 const PICK_ZONE = new WeakMap();     // a card chosen in a graveyard (or another zone): legal while it is still there
 // 400.7: an object that changes zones is a new object. A target remembers how many zone changes it had been through when it
 // was chosen (ctx.pickMoves); one that has left (and maybe come back: blinked in response) since is not that target any more.
@@ -1431,18 +1430,77 @@ const OPS = {
 
   // ── removal family: only your own board exists ────────────────────────────
   destroy(g, e, ctx) {
-    if (ctx.spared && /\bexcept creatures chosen this way\b/i.test((e.target && e.target.object && e.target.object.text) || '')) {
-      if (ctx.announcing) return false;
+    // P13: every wording decision is read/destroy.js's (e.rd); this reads fields only.
+    const rd = rdDestroy(e, ctx);
+    if (rd.form === 'unread') return skip(g, ctx, 'destroy not read: ' + rd.unread);
+    if (rd.form === 'by') return false;                                     // totem armor's own words: Game#umbraSave does it
+    if (rd.form === 'except_chosen') {
+      if (ctx.announcing || !ctx.spared) return false;
       let n = 0;
       for (const h of [g].concat(g.livingOpps().map(p => p.game))) for (const o of h.bf.filter(x => h.isCreature(x) && !ctx.spared.includes(x))) if (h.destroy(o)) n++;
       if (g.table) g.table.settle();
       return n > 0;
     }
-    // "Destroy target creature. It can't be regenerated." (Necrite, Terror): the sentence after it is part of the destruction (701.19c).
-    const nx = ctx.next, regenNext = !!nx && nx.op === 'restriction' && RS.of(nx, { text: ctx.abilityText }).form === 'no_regen';
-    const noRegen = regenNext || RS.noRegenIn(e.text);
-    if (regenNext && !ctx.announcing) ctx.skipNext = true;
-    return removal(g, e, ctx, (o, h) => { const r = (h || g).destroy(o, noRegen ? { noRegen } : undefined); if (o.zone === 'graveyard' && !o.isToken) (ctx.wentToGy = ctx.wentToGy || []).push(o); return r; }); },   // "put into a graveyard this way" (Zero Point Ballad)
+    if (rd.form === 'same_name') {
+      // "… and all other permanents with the same name as that permanent": the target's name as it last existed (608.2h)
+      if (ctx.announcing) return false;
+      const ref = ctx.removed; if (!ref) return false;
+      const seats = [g].concat(g.livingOpps().map(p => p.game)).filter(Boolean);
+      const victims = seats.flatMap(h => h.bf.filter(o => o !== ref && o.def.name === ref.def.name && F.matches(h, rd.kind, o, ctx.src)).map(o => [h, o]));
+      const LB = g.table || g, own = !LB.lookBack; if (own) LB.lookBack = [];
+      let gone = 0;
+      try { for (const [h, o] of victims) if (h.destroy(o, rd.noRegen ? { noRegen: true } : undefined)) { gone++; (ctx.died = ctx.died || []).push(o); (ctx.removedAll = ctx.removedAll || []).push(o); } } finally { if (own) LB.lookBack = null; }
+      if (victims.length) g.note(`    destroy every other ${ref.def.name}: ${gone}`);
+      g.sba(); if (g.table) g.table.settle();
+      return gone > 0;
+    }
+    if (rd.form === 'rest') {
+      // What is kept is chosen (each player for their own, or you among everyone's: rd.chooser), then every other permanent of
+      // rd.kill is destroyed at the same time (603.10a: each sees the others go).
+      if (ctx.announcing) return false;
+      const seats = [g].concat(g.livingOpps().map(p => p.game)).filter(Boolean);
+      const fits = (h, o, f) => F.matches(h, f, o, ctx.src);
+      const kept = new Set();
+      if (rd.chooser === 'each') for (const h of seats) {
+        const cs = h.bf.filter(o => fits(h, o, rd.keep));
+        const k = cs.length <= rd.n && !rd.upTo ? cs : h.pilot.chooseKeepN ? h.pilot.chooseKeepN(h, cs, rd.n, ctx.src, { upTo: rd.upTo }) : cs.slice(0, rd.n);
+        for (const o of k) kept.add(o);
+        if (k.length) g.note(`    ${h.name} keeps ${k.map(o => o.def.name).join(', ')}`);
+      } else {
+        const cs = seats.flatMap(h => h.bf.filter(o => fits(h, o, rd.keep)));
+        const k = g.pilot.chooseKeepN ? g.pilot.chooseKeepN(g, cs, rd.n, ctx.src, { upTo: rd.upTo, any: true }) : cs.filter(o => (o.home || g) === g).slice(0, rd.n);
+        for (const o of k) kept.add(o);
+        g.note(k.length ? `    keeps ${k.map(o => o.def.name).join(', ')}` : '    keeps nothing');
+      }
+      let gone = 0;
+      const LB = g.table || g, own = !LB.lookBack; if (own) LB.lookBack = [];
+      try {
+        for (const h of seats) for (const o of h.bf.filter(o => fits(h, o, rd.kill) && !kept.has(o))) if (h.destroy(o, rd.noRegen ? { noRegen: true } : undefined)) { gone++; (ctx.died = ctx.died || []).push(o); (ctx.removedAll = ctx.removedAll || []).push(o); }
+      } finally { if (own) LB.lookBack = null; }
+      g.sba(); if (g.table) { g.table.crossDirty = true; g.table.settle(); }
+      return gone > 0;
+    }
+    // "Destroy that creature at end of combat" (Gorgon Recluse), "destroy it at the beginning of the next end step" (Hornet
+    // Cannon's token, Stone Giant's target): a delayed trigger (603.7) about those objects only (400.7: not if they left).
+    if (rd.form === 'later') {
+      if (ctx.announcing) return false;
+      let objs = [];
+      if (rd.of === 'made') objs = (ctx.last || []).filter(o => o && o.zone === 'battlefield');
+      else if (rd.of === 'target') { const v = [...((ctx.picked && ctx.picked.values()) || [])].filter(x => Array.isArray(x) && x.some(o => o && o.zone === 'battlefield')).pop(); objs = (v || []).filter(o => o && o.zone === 'battlefield'); }
+      else if (ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield') objs = [ctx.evt.obj];
+      if (!objs.length) return false;
+      for (const o of objs) {
+        const at = rd.of === 'event' && ctx.evt.objEntry != null ? ctx.evt.objEntry : o.bfEntries || 0;
+        later(g, ctx, rd.when, () => {
+          if (o.zone !== 'battlefield' || (o.bfEntries || 0) !== at) { g.note(`    ${o.def.name} is no longer there: nothing is destroyed`); return; }
+          g.note(`    destroy ${o.def.name}`); (o.home || g).destroy(o, rd.noRegen ? { noRegen: true } : undefined); g.sba(); if (g.table) g.table.settle();
+        });
+      }
+      return true;
+    }
+    // "Destroy target creature. It can't be regenerated." (Necrite, Terror): the rider is part of the destruction (701.19c).
+    if (rd.regenNext && ctx.next && ctx.next.op === 'restriction' && !ctx.announcing) ctx.skipNext = true;
+    return removal(g, e, ctx, (o, h) => { const ctl = o.home || h || g; const r = (h || g).destroy(o, rd.noRegen ? { noRegen: true } : undefined); if (r) { (ctx.died = ctx.died || []).push(o); (ctx.diedCtl = ctx.diedCtl || new Map()).set(o, ctl); } if (o.zone === 'graveyard' && !o.isToken) (ctx.wentToGy = ctx.wentToGy || []).push(o); return r; }); },   // ctx.died: "if it dies this way" (read/branch.js died_way)   // "put into a graveyard this way" (Zero Point Ballad)
   bounce(g, e, ctx) {
     // "Put your commander into your hand from the command zone" (Command Beacon): a commander this player owns that is in the
     // command zone; with two there, the player chooses one. (The commander tax counts casts, so it stays as it was, 903.8.)
@@ -4435,6 +4493,9 @@ function exileCreatureTargets(g, src, own) {
 
 // ── exile (P10): the forms read/exile.js reads; fields only ──────────────────────────────────────────────────────────────
 const RD_EX = require('./read/exile');
+// P13: a destroy's wording, read once (read/destroy.js); an effect built at run time is read here the same way.
+const RD_DE = require('./read/destroy');
+function rdDestroy(e, ctx) { return e.rd && e.rd.form ? e.rd : (RD_DE.read(e, ctx && ctx.rec ? ctx.rec.a : null, ctx && ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '(no words)') }); }
 // A card goes to exile face down (406.3): only its owner's controller of the effect may look at it; leaving exile turns it up.
 function exileCard(h, c, rd, opts) {
   const ok = h.move(c, 'exile', opts);
@@ -4711,7 +4772,7 @@ function exilePermanents(g, e, ctx, rd, f) {
 function removal(g, e, ctx, act) {
   const f = e.target && e.target.object;
   if (e.zone_from && e.zone_from !== 'battlefield') return false;
-  const xr = e.op === 'exile' ? (e.rd || RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}) : null;   // P10: an exile's wording is read (read/exile.js)
+  const xr = e.op === 'exile' ? (e.rd || RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}) : e.op === 'destroy' ? rdDestroy(e, ctx) : null;   // P10 / P13: an exile's / a destroy's wording is read (read/exile.js, read/destroy.js)
   // "Destroy that land" with no object in the data (Price of Glory): the trigger's event object, still on the battlefield.
   if (!f && ctx.trigger && ctx.evt && ctx.evt.obj && (xr ? !!xr.anaphor : /^(?:destroy|exile|return) that (land|creature|artifact|enchantment|permanent)\b/i.test(String(e.text || '').trim()))) {
     if (ctx.announcing) return false;
@@ -4721,12 +4782,13 @@ function removal(g, e, ctx, act) {
   // "Whenever a creature you control becomes blocked, you may return it to its owner's hand" (Grazilaxx, Cunning Evasion): "it"
   // is the creature the trigger is about (no target), even where the data filed a filter for it.
   // Gorgon Recluse: "…, destroy that creature at end of combat": a delayed trigger, for that object only (400.7).
-  { const m = f && ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj !== ctx.src && (xr ? (xr.anaphor && !xr.targets ? [xr.words] : null) : !/\btarget\b/i.test(ctx.abilityText || '') && /^(?:you may )?(?:destroy|exile|return) (?:it|that creature)\b( at end of combat)?\.?$|^(?:you may )?(?:destroy|exile|return) it\b/i.exec(String(e.text || '').trim()));
+  { const m = f && ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj !== ctx.src && (xr ? (xr.anaphor && !xr.targets ? [xr.words, xr.when === 'combat' ? 'combat' : undefined, xr.when === 'end' ? 'end' : undefined] : null) : !/\btarget\b/i.test(ctx.abilityText || '') && /^(?:you may )?(?:destroy|exile|return) (?:it|that creature)\b( at end of combat)?\.?$|^(?:you may )?(?:destroy|exile|return) it\b/i.exec(String(e.text || '').trim()));
     if (m) {
       if (ctx.announcing) return false;
       const o = ctx.evt.obj, at = ctx.evt.objEntry != null ? ctx.evt.objEntry : o.bfEntries || 0;
       const go = () => { if (o.zone !== 'battlefield' || (o.bfEntries || 0) !== at) return false; g.note(`    ${e.op} ${o.def.name}`); act(o, o.home && o.home !== g ? o.home : undefined); return true; };
       if (m[1]) { later(g, ctx, 'combat', go); return true; }
+      if (m[2]) { later(g, ctx, 'end', go); return true; }               // "destroy it at the beginning of the next end step" (read/destroy.js when 'end')
       return go();
     } }
   if (!f) return false;
@@ -4745,7 +4807,7 @@ function removal(g, e, ctx, act) {
   const T = g.table, theirsOnly = f.controller === 'opp' || (xr ? !!xr.theirs : /opponent|you don'?t control/i.test(f.text || ''));
   if (theirsOnly && !T) return false;
   const anyone = Object.assign({}, f, { controller: null });
-  if (f.all && !xr && /^with power greater than target creature'?s power$/i.test(String(f.text || '').trim())) {
+  if (f.all && (e.op === 'destroy' ? xr.form === 'power_floor' : !xr && /^with power greater than target creature'?s power$/i.test(String(f.text || '').trim()))) {
     // Fell the Mighty: one creature is aimed at; every creature with greater power is destroyed (yours too).
     if (ctx.announcing) return false;
     const all = g.bf.filter(o => g.isCreature(o)).concat(T ? g.foreignBf().filter(o => (o.home || g).isCreature(o)) : []);
@@ -4764,12 +4826,18 @@ function removal(g, e, ctx, act) {
   }
   if (f.all) {                                                              // a sweeper hits your own board too
     if (ctx.announcing) return false;
-    const victims = (theirsOnly ? [] : g.bf.slice()).concat(T && f.controller !== 'you' ? g.foreignBf() : []).filter(o => F.matches(g, theirsOnly || f.controller === 'you' ? anyone : anyone, o, ctx.src));
+    // a destroy's "all other" / "except": what it spares (read/destroy.js except / exceptKinds; dropText: the data kept the
+    // except-words as the filter's text)
+    const allF = xr && xr.dropText ? Object.assign({}, anyone, { text: undefined }) : anyone;
+    const spared = !xr || e.op !== 'destroy' ? null : o => (xr.except === 'self' && o === ctx.src) || (xr.except === 'made' && (ctx.last || []).includes(o))
+      || (xr.exceptKinds || []).some(k => k === 'token' ? o.isToken : k === 'basic land' ? o.def.isLand && o.def.supertypes && o.def.supertypes.has('basic') : k === 'creature' ? (o.home || g).isCreature(o) : o.def.types.has(k));
+    const victims = (theirsOnly ? [] : g.bf.slice()).concat(T && f.controller !== 'you' ? g.foreignBf() : []).filter(o => F.matches(g, xr && xr.except ? Object.assign({}, allF, { other: false }) : allF, o, ctx.src) && !(spared && spared(o)));
     if (victims.length) {
       const per = new Map(); for (const o of victims) { const h = (o.home || g).name; per.set(h, (per.get(h) || 0) + 1); }
       g.note(`    ${e.op} all: ${victims.length} permanent${victims.length > 1 ? 's' : ''} (${[...per].map(([k, v]) => k + ' ' + v).join(', ')})${victims.some(o => o.def.isLand) ? ', lands included' : ''}`);
     }
-    for (const o of victims) act(o, g.ownerOf(o));
+    { const LB = T || g, own = !LB.lookBack && e.op === 'destroy'; if (own) LB.lookBack = [];          // destroyed at the same time: each sees the others go (603.10a)
+      try { for (const o of victims) act(o, g.ownerOf(o)); } finally { if (own) LB.lookBack = null; } }
     ctx.removedAll = (ctx.removedAll || []).concat(victims.filter(o => o.zone !== 'battlefield'));     // "…for each permanent destroyed this way"
     g.sba(); if (T) T.settle();
     return victims.length > 0;
@@ -4813,7 +4881,7 @@ function removal(g, e, ctx, act) {
     // Every legal target, the caster's own permanents too unless it says an opponent's (a pilot that offers the
     // choice to a person shows them all; the AI pilot picks among the opponents' as before).
     const legal = theirsOnly ? null : () => cands.concat(g.bf.filter(o => !g.hasKw(o, 'shroud') && F.matches(g, anyone, o, ctx.src)));
-    return g.pilot.chooseEnemyTargets(g, cands, xT || (e.target && e.target.n_targets) || 1, e.op, legal, false, !!(xr && (xr.upTo || xr.may)));
+    return g.pilot.chooseEnemyTargets(g, cands, xT || (xr && xr.anyNumber ? Math.max(1, cands.length + g.bf.length) : 0) || (e.target && e.target.n_targets) || 1, e.op, legal, false, !!(xr && (xr.upTo || xr.may || xr.anyNumber)));   // "any number of target …": as many as the chooser likes
   });
   let did = false;
   for (const o of picks) {
@@ -5299,14 +5367,20 @@ function ringTempts(g) {
 
 // "…equal to that card's mana value" / "its toughness": about the thing the effect before this one moved or removed.
 function refQty(e, ctx) {
-  const m = /^(?:equal to )?(?:that (?:card|creature|permanent)'?s|its) (mana value|power|toughness)$/i.exec(String((e.n && e.n.formula) || '').trim());
+  // "its power", "life equal to its toughness", "its power plus its toughness" (Phthisis): the object the effect before
+  // acted on, as it last existed on the battlefield once it has left (608.2h)
+  const f = String((e.n && e.n.formula) || '').trim().toLowerCase().replace(/^(?:life )?(?:equal to )?/, '');
+  const T = '(?:that (?:card|creature|permanent)\'?s|its) (mana value|power|toughness)';
+  const m = new RegExp('^' + T + '(?: plus ' + T + ')?$').exec(f);
   const o = (ctx.last && ctx.last[0]) || ctx.removed || null;
   if (!m || !o) return null;
-  const k = m[1].toLowerCase();
-  // as it last existed on the battlefield (counters, pumps), once it has left
-  if (k === 'power' && o.zone !== 'battlefield' && o.lastPower != null) return Math.max(0, o.lastPower);
-  if (o.zone === 'battlefield' && o.home && k !== 'mana value') { const ch = o.home.chars(o); return Math.max(0, k === 'power' ? ch.power : ch.toughness); }
-  return k === 'mana value' ? o.def.mv : Math.max(0, (k === 'power' ? o.def.basePower : o.def.baseToughness) || 0);
+  const one = k => {
+    if (k === 'mana value') return o.def.mv;
+    if (o.zone !== 'battlefield') { const v = k === 'power' ? o.lastPower : o.lastToughness; if (v != null) return Math.max(0, v); }
+    if (o.zone === 'battlefield' && o.home) { const ch = o.home.chars(o); return Math.max(0, k === 'power' ? ch.power : ch.toughness); }
+    return Math.max(0, (k === 'power' ? o.def.basePower : o.def.baseToughness) || 0);
+  };
+  return one(m[1]) + (m[2] ? one(m[2]) : 0);
 }
 const FOLLOW_OPS = new Set(['create_token', 'gain_life', 'search_library', 'lose_life']);
 // "…you may pay {1} and 3 life. If you do, …" in a triggered or activated ability.
@@ -6271,7 +6345,7 @@ function runList(g, list, ctx) {
     // hand" (Random Encounter), the creatures "those creatures" named as it resolved.)
     // "Destroy that creature at end of combat" (Deathgazer, Dread Specter), the timing filed as its condition: a delayed trigger at
     // the end of this combat, about the same object (400.7: not if it left the battlefield meanwhile).
-    if (e.condition && !!RB.flow(e.condition, 29) && (e.op === 'destroy' || e.op === 'exile' || e.op === 'bounce') && (e.op === 'exile' ? !!(RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}).anaphor : /^(?:destroy|exile|return) (?:that creature|it)\b/i.test(String(e.text || '').trim()))) {
+    if (e.condition && !!RB.flow(e.condition, 29) && (e.op === 'destroy' || e.op === 'exile' || e.op === 'bounce') && (e.op === 'exile' ? !!(RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}).anaphor : e.op === 'bounce' && /^return (?:that creature|it)\b/i.test(String(e.text || '').trim()))) {   // (a destroy's "at end of combat" is OPS.destroy's: read/destroy.js form 'later')
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const lat = Object.assign({}, e, { condition: null, text: String(e.text || '').replace(/\s*at end of combat\b/i, '').trim() });
       const src = ctx.src, carry = carryOf(ctx), text = String(e.text || ctx.abilityText || '').trim();
@@ -6294,7 +6368,7 @@ function runList(g, list, ctx) {
         });
         ctx.prevDid = true; any = true; continue;
       } }
-    { const dl = (e.condition && RB.flow(e.condition, 30))
+    { const dl = (e.condition && !(e.op === 'destroy' && rdDestroy(e, ctx).form === 'later') && RB.flow(e.condition, 30))
         || (!e.condition && e.op !== 'branch' && e.op !== 'modal' && /^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep), /i.exec(String(e.text || '').trim()))
         || (e.op === 'draw' && e.rd && e.rd.delay ? ['', e.rd.delay.whose, e.rd.delay.when] : null);   // "…draw up to two cards at the beginning of the next turn's upkeep" (Arcane Denial: read/draw.js)
       if (dl) {
@@ -6404,20 +6478,6 @@ function runList(g, list, ctx) {
         if (g.table) g.table.crossDirty = true;
         ctx.prevDid = gone > 0; any = any || gone > 0; continue;
       } }
-    // "Each player chooses a creature they control. Destroy the rest." (Divine Reckoning)
-    if (e.op === 'destroy' && /each player chooses a creature they control\. destroy the rest/i.test(e.text || '')) {
-      if (ctx.announcing) { ctx.prevDid = false; continue; }
-      let gone = 0;
-      for (const h of [g].concat(g.livingOpps().map(p => p.game)).filter(Boolean)) {
-        // Each player's own pilot chooses what it keeps.
-        const cs = h.bf.filter(o => h.isCreature(o));
-        const keep = cs.length ? (h.pilot.chooseKeep ? h.pilot.chooseKeep(h, cs) : cs[0]) : null;
-        if (keep) g.note(`    ${h.name} keeps ${keep.def.name}`);
-        for (const o of cs) if (o !== keep && h.destroy(o)) gone++;
-      }
-      if (g.table) g.table.crossDirty = true;
-      ctx.prevDid = gone > 0; any = any || gone > 0; continue;
-    }
     // "At the beginning of each player's upkeep, that player may put an artifact, creature, or land card from their hand onto the battlefield" (Braids, Conjurer Adept).
     if (e.op === 'play_from_zone' && /^that player may put an? .* card from their hand onto the battlefield\.?$/i.test((e.text || '').trim())) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
@@ -6618,7 +6678,7 @@ function runList(g, list, ctx) {
     // the controller of the permanent just destroyed, filed as who 'target_opponent'.
     const thatPlayer = e.target && e.target.who === 'target_opponent' && /^that player\b/i.test(String(e.text || '').trim()) && ctx.removed;
     if (h && h !== g && fn && FOLLOW_OPS.has(e.op) && e.target && (e.target.who === 'controller' || e.target.who === 'owner' || thatPlayer)) {
-      if (!h.eliminated) did = !!fn(h, Object.assign({}, e, { target: Object.assign({}, e.target, { who: 'you' }) }), { src: ctx.src, evt: { obj: ctx.removed }, removed: ctx.removed, x: ctx.x, phantom: false });
+      if (!h.eliminated) did = !!fn(h, Object.assign({}, e, { target: Object.assign({}, e.target, { who: 'you' }) }), { src: ctx.src, evt: { obj: ctx.removed }, removed: ctx.removed, removedAll: ctx.removedAll, died: ctx.died, x: ctx.x, phantom: false, rec: ctx.rec, abilityText: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) || undefined, picked: ctx.picked });   // the ability's own words (a reader re-reading the copy needs them: Saw in Half's copies)
     }
     else if (!fn && e.op === 'set_pt' && (did = setPT(g, e, ctx)) !== null) did = !!did;
     else if (!fn) g.skip(cardName(ctx), `${e.op} not modelled` + (e.text ? ': ' + e.text.slice(0, 80) : ''));

@@ -469,6 +469,12 @@ const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six:
 
 /** Resolve an IR quantity to a number, or null when it cannot be read (caller skips + logs). */
 function quantity(g, n, ctx, dflt) {
+  // P13 (read/destroy.js): "for each creature [you controlled that was] destroyed this way": what the destroy really destroyed
+  if (n && n.kind === 'destroyed_way') {
+    if (n.unread) return null;
+    const L = (ctx && ctx.died) || [];
+    return L.filter(o => (!n.nontoken || !o.isToken) && (n.noun === 'permanent' || n.noun === 'creature' ? (n.noun === 'permanent' || o.def.isCreature || (o.def.types && o.def.types.has('creature'))) : true) && (!n.yours || (ctx.diedCtl && ctx.diedCtl.get(o)) === g)).length;
+  }
   if (!n) return dflt === undefined ? 1 : dflt;
   // Join forces: "starting with you, each player may pay any amount of mana … X is the total amount of mana paid this way"
   // (Minds Aglow): the payments are made once, as it resolves (Game#joinForces), before anything uses X.
@@ -773,6 +779,7 @@ function evalRd(g, rd, ctx, src) {
     case 'may': return true;
     case 'did': return rd.neg ? !(ctx && ctx.prevDid) : !!(ctx && ctx.prevDid);
     case 'otherwise': return !(ctx && ctx.prevDid);
+    case 'died_way': return !!(ctx && ctx.died && ctx.died.length);
     case 'paid': {
       switch (rd.what) {
         case 'freerunning': case 'harmonize': case 'impending': return !!(src && src.castMode === rd.what);

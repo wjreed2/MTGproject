@@ -2448,6 +2448,12 @@ function makePilot(options) {
     },
     /** Craft: the default set (graveyard cards first, then tokens, then the cheapest permanents; the minimum number). */
     chooseCraft(g, obj, spec, cands, dflt) { return dflt; },
+    /** "Each player chooses three nonland permanents they control" / "Choose up to one creature" (any controller: opts.any):
+     * the n it keeps, most valuable first; with `any`, only its own (an opponent's creature is not worth sparing). */
+    chooseKeepN(g, cs, n, src, opts) {
+      const pool = opts && opts.any ? cs.filter(o => !g.isForeign(o)) : cs;
+      return pool.slice().sort((a, b) => keepValue(g, b) - keepValue(g, a)).slice(0, n);
+    },
     chooseKeep(g, cs) {
       const mortal = cs.filter(o => !g.hasKw(o, 'indestructible'));
       const pool = mortal.length ? mortal : cs;

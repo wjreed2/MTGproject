@@ -226,6 +226,7 @@ function buildDef(entry) {
   require('./read/restriction').parse(def);     // P8: every restriction wording ("can't", "only"), read once (e.rd, def.rdr)
   require('./read/damage').parse(def);          // P6: every damage wording, read once (e.rd)
   require('./read/exile').parse(def);           // P10: every exile wording, read once (e.rd)
+  require('./read/destroy').parse(def);         // P13: every destroy wording, read once (e.rd)
   return def;
 }
 

@@ -62,6 +62,9 @@ const READ = [
   [/^if you don'?t\b/, () => ({ k: 'did', neg: true, who: 'you' })],
   [/^if no one does\b/, () => ({ k: 'did', neg: true, who: 'no' })],   // Browbeat, Book Burning (P6): no player had it deal damage to them
   [/^otherwise\b/, () => ({ k: 'otherwise' })],
+  // P13: "If that creature dies this way" (Saw in Half), "If a creature is destroyed this way" (Noxious Gearhulk): what the
+  // destroy before it actually put into a graveyard (not a target that was indestructible, regenerated or shielded)
+  [/^(?:then )?if (?:that creature|it|that permanent|that land|a creature|a permanent|an? (?:creature|permanent|artifact|enchantment|land)) (?:dies|is destroyed|is put into a graveyard) this way$/, () => ({ k: 'died_way' })],
   // ---- facts of how the spell was cast
   [/^if this spell'?s (freerunning|harmonize|impending) cost was paid$/, m => ({ k: 'paid', what: m[1] })],
   [/^(?:then )?if (?:this spell|it|this creature|[a-z][a-z' ,-]*?) (?:was|is) bargained$|^if it'?s bargained$/, () => ({ k: 'paid', what: 'bargained' })],

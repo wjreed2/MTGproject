@@ -89,7 +89,7 @@ class HumanGame extends Game {
    */
   move(obj, to, opts) {
     const D = this.live;
-    if (D && D.S && D.S.live && !opts?.commanderExile && obj && obj.isCommander && obj.zone !== 'command' && obj.zone !== 'limbo' && ['graveyard', 'exile', 'hand', 'library'].includes(to) && !this.eliminated) {
+    if (D && D.S && D.S.live && !opts?.commanderExile && !opts?.commanderChoice && obj && obj.isCommander && obj.zone !== 'command' && obj.zone !== 'limbo' && ['graveyard', 'exile', 'hand', 'library'].includes(to) && !this.eliminated) {
       const where = { graveyard: 'into your graveyard', exile: 'into exile', hand: 'into your hand', library: 'into your library' }[to];
       const yes = D.yesno({ what: 'commander_zone', card: obj, text: `${obj.def.name} would go ${where}. Put it into the command zone instead?`, dflt: true, yesWord: 'Command zone', noWord: to === 'exile' ? 'Exile' : to === 'hand' ? 'Hand' : to === 'library' ? 'Library' : 'Graveyard' });
       if (!yes) { obj.isCommander = false; try { return super.move(obj, to, opts); } finally { obj.isCommander = true; } }
@@ -98,7 +98,7 @@ class HumanGame extends Game {
   }
   returnExiledCommander(obj) {
     if (!this.live?.S?.live) return super.returnExiledCommander(obj);
-    return this.live.yesno({ what: 'commander_zone', card: obj, text: `Put ${obj.def.name} into the command zone from exile?`, dflt: true, yesWord: 'Command zone', noWord: 'Exile' });
+    return this.live.yesno({ what: 'commander_zone', card: obj, text: `Put ${obj.def.name} into the command zone from ${obj.zone === 'graveyard' ? 'your graveyard' : 'exile'}?`, dflt: true, yesWord: 'Command zone', noWord: obj.zone === 'graveyard' ? 'Graveyard' : 'Exile' });
   }
   // Paying life so a land enters untapped (shock lands, Garden of Freyalise): Game#_entersTapped asks the pilot's
   // choosePayToUntap, which the person's pilot answers below.
@@ -903,6 +903,10 @@ function makeHumanPilot(D) {
         if (K7D.craftOk(g, spec, picks)) return picks;
       }
       return dflt;
+    },
+    chooseKeepN(g, cs, n, src, opts) {
+      const up = !!(opts && opts.upTo), k = Math.min(n, cs.length);
+      return D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose ${up ? 'up to ' : ''}${k} to keep (the rest are destroyed)`, cands: cs, min: up ? 0 : k, max: k, dflt: ai.chooseKeepN(g, cs, n, src, opts), source: src });
     },
     chooseKeep(g, cs, src) {
       return D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose the creature you keep (the rest are lost)`, cands: cs, min: 1, max: 1, dflt: [ai.chooseKeep(g, cs)], source: src })[0] || ai.chooseKeep(g, cs);

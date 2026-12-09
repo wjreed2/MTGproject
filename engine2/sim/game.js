@@ -817,7 +817,7 @@ class Game {
     }
     if (obj.pacifies && from === 'battlefield') { const h = obj.pacifies; if (h.pacified === obj) h.pacified = null; if (h.neutered && h.neutered.aura === obj) { if (h.neutered.land) h.notCreature = false; h.neutered = null; } if (h.home) h.home.dirty(); obj.pacifies = null; }
     // The commander goes back to the command zone instead of a graveyard / exile / hand / library.
-    if (obj.isCommander && from !== 'command' && to !== 'battlefield' && to !== 'stack' && to !== 'command' && !(to === 'exile' && (opts.blink || opts.commanderExile))) to = 'command';
+    if (obj.isCommander && from !== 'command' && to !== 'battlefield' && to !== 'stack' && to !== 'command' && !(to === 'exile' && (opts.blink || opts.commanderExile)) && !(to === 'graveyard' && opts.commanderChoice)) to = 'command';   // (destroyed: 903.9a, graveyard first, the owner chooses as a state-based action)
     if (obj.unearthed && from === 'battlefield' && to !== 'battlefield') { obj.unearthed = false; if (to !== 'exile') to = 'exile'; }
     // Persist / undying: read before the object forgets its counters.
     let comeback = null;
@@ -895,7 +895,7 @@ class Game {
       return false;
     }
     obj.zone = to;
-    obj.commanderExileChoice = to === 'exile' && obj.isCommander && !!opts.commanderExile;
+    obj.commanderExileChoice = obj.isCommander && ((to === 'exile' && !!opts.commanderExile) || (to === 'graveyard' && !!opts.commanderChoice));
     if (to === 'stack') return true;
     if (to === 'library') { if (opts.bottom) this.you.library.push(obj); else this.you.library.unshift(obj); }
     else this.you[to].push(obj);
@@ -1184,7 +1184,7 @@ class Game {
     const regen = !(opts && opts.noRegen) && !(this.table && obj.noRegenKey === this.table.turnId()) && this.regenShield(obj);
     if (this.umbraSave(obj, regen)) return false;                                // umbra armor (702.89a)
     if (regen && this.regenerate(obj)) return false;
-    this.move(obj, 'graveyard'); return true;
+    this.move(obj, 'graveyard', { commanderChoice: true }); return true;   // a commander: its owner may move it to the command zone (903.9a)
   }
   /** Has it a regeneration shield that would apply now? */
   regenShield(obj) { const key = this.table ? this.table.turnId() : this.turnKey; return !!(obj.regen && obj.regen.key === key && obj.regen.n > 0); }
@@ -1628,7 +1628,7 @@ class Game {
     if (own) T.lookBack = [];
     try {
       let changed = false;
-      for (const o of this.you.exile.filter(o => o.commanderExileChoice)) {
+      for (const o of this.you.exile.concat(this.you.graveyard).filter(o => o.commanderExileChoice)) {
         o.commanderExileChoice = false;
         if (this.returnExiledCommander(o)) { this.move(o, 'command'); changed = true; }
       }
