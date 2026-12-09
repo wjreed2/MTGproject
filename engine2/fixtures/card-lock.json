@@ -119,16 +119,20 @@
    "problems": {
     "Aragorn, Hornburg Hero": [
      "the deck check never saw this work: Whenever a renowned creature you control deals combat damage to a player, double the number of +1/+1 counters on it.",
+     "the engine can't yet do: Attacking creatures you control have first strike and renown 1. Whenever a renowned creature you control deals combat damage to a player, double the number of +1/+1 counters on it.",
      "the engine can't yet do: Whenever a renowned creature you control deals combat damage to a player, double the number of +1/+1 counters on it."
     ],
     "Bant Charm": [
      "the engine can't yet do: • Destroy target artifact."
     ],
     "Éowyn, Fearless Knight": [
+     "the deck check never saw this work: Legendary creatures you control gain protection from each of that creature's colors until end of turn.",
      "the deck check never saw this work: When Éowyn enters, exile target creature an opponent controls with greater power.",
+     "the engine can't yet do: Legendary creatures you control gain protection from each of that creature's colors until end of turn.",
      "the engine can't yet do: When Éowyn enters, exile target creature an opponent controls with greater power."
     ],
     "Fallaji Wayfarer": [
+     "the engine can't yet do: Multicolored spells you cast have convoke.",
      "the engine can't yet do: This ability doesn't affect its color identity."
     ],
     "Faramir, Prince of Ithilien": [
@@ -346,9 +350,6 @@
     "From Father to Son": [
      "the deck check never saw this work: If this spell was cast from a graveyard, put that card onto the battlefield instead.",
      "the engine can't yet do: If this spell was cast from a graveyard, put that card onto the battlefield instead."
-    ],
-    "Greasefang, Okiba Boss": [
-     "the deck check never saw this work: It gains haste."
     ],
     "Hotshot Mechanic": [
      "the deck check never saw this work: This creature crews Vehicles as though its power were 2 greater.",
@@ -670,7 +671,6 @@
      "the deck check never saw this work: Time travel."
     ],
     "Wild-Magic Sorcerer": [
-     "the deck check never saw this work: The first spell you cast from exile each turn has cascade.",
      "the engine can't yet do: The first spell you cast from exile each turn has cascade."
     ]
    }
@@ -764,7 +764,6 @@
     "Veil of Summer": [
      "the deck check never saw this work: Draw a card if an opponent has cast a blue or black spell this turn.",
      "the engine can't yet do: Draw a card if an opponent has cast a blue or black spell this turn.",
-     "the engine can't yet do: Draw a card if an opponent has cast a blue or black spell this turn. Spells you control can't be countered this turn. You and permanents you control gain hexproof from blue and from black until end of turn.",
      "the engine can't yet do: You and permanents you control gain hexproof from blue and from black until end of turn."
     ],
     "Wan Shi Tong, Librarian": [
@@ -861,7 +860,8 @@
      "the engine can't yet do: Whenever a player wins a coin flip, double Okaun's power and toughness until end of turn."
     ],
     "Past in Flames": [
-     "the deck check never saw this work: Each instant and sorcery card in your graveyard gains flashback until end of turn."
+     "the deck check never saw this work: Each instant and sorcery card in your graveyard gains flashback until end of turn.",
+     "the engine can't yet do: Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. Flashback {4}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
     ],
     "Planar Chaos": [
      "the deck check never saw this work: At the beginning of your upkeep, flip a coin.",
@@ -982,7 +982,8 @@
    "hash": "a807e40ede318f3492b4f471a1f7ce558a496e3b",
    "problems": {
     "Archway of Innovation": [
-     "the deck check never saw this work: {U}, {T}: The next spell you cast this turn has improvise."
+     "the deck check never saw this work: {U}, {T}: The next spell you cast this turn has improvise.",
+     "the engine can't yet do: This land enters tapped unless you control an Island. {T}: Add {U}. {U}, {T}: The next spell you cast this turn has improvise."
     ],
     "Basking Broodscale": [
      "the deck check never saw this work: Whenever one or more +1/+1 counters are put on this creature, you may create a 0/1 colorless Eldrazi Spawn creature token with \"Sacrifice this token: Add {C}.\"",
@@ -1079,7 +1080,7 @@
      "the engine can't yet do: If the discovered card's mana value is less than 10, create a number of tapped Treasure tokens equal to the difference."
     ],
     "Imoti, Celebrant of Bounty": [
-     "the deck check never saw this work: Spells you cast with mana value 6 or greater have cascade."
+     "the engine can't yet do: Cascade (When you cast this spell, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order.) Spells you cast with mana value 6 or greater have cascade."
     ],
     "Koma, Cosmos Serpent": [
      "the engine can't yet do: Sacrifice another Serpent: Choose one —"
@@ -1091,7 +1092,7 @@
      "the deck check never saw this work: Destroy target artifact or enchantment."
     ],
     "Quandrix, the Proof": [
-     "the deck check never saw this work: Instant and sorcery spells you cast from your hand have cascade."
+     "the engine can't yet do: Flying, trample Cascade (When you cast this spell, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order.) Instant and sorcery spells you cast from your hand have cascade."
     ],
     "Release to the Wind": [
      "the deck check never saw this work: For as long as that card remains exiled, its owner may cast it without paying its mana cost.",
@@ -1468,7 +1469,8 @@
      "the engine can't yet do: Whenever a creature you control deals combat damage to a player, draw a card if that creature has a +1/+1 counter on it."
     ],
     "Nightkin Ambusher": [
-     "the deck check never saw this work: This creature can't be blocked as long as defending player has a rad counter."
+     "the deck check never saw this work: This creature can't be blocked as long as defending player has a rad counter.",
+     "the engine can't yet do: This creature can't be blocked as long as defending player has a rad counter."
     ],
     "Nuclear Fallout": [
      "the deck check never saw this work: Each creature gets twice -X/-X until end of turn.",
@@ -1821,9 +1823,8 @@
      "the deck check never saw this work: If this spell was cast from exile, it deals 5 damage to each opponent and each creature they control instead."
     ],
     "Dream Devourer": [
-     "the deck check never saw this work: Each nonland card in your hand without foretell has foretell.",
      "the deck check never saw this work: Whenever you foretell a card, this creature gets +2/+0 until end of turn.",
-     "the engine can't yet do: Each nonland card in your hand without foretell has foretell."
+     "the engine can't yet do: Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}. Whenever you foretell a card, this creature gets +2/+0 until end of turn."
     ],
     "Grim Hireling": [
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn.",
@@ -1859,8 +1860,8 @@
      "the engine can't yet do: Commander creatures you own have \"Whenever you cast a spell from exile, this creature deals damage equal to that spell's mana value to target opponent.\""
     ],
     "Rain of Riches": [
-     "the deck check never saw this work: The first spell you cast each turn that mana from a Treasure was spent to cast has cascade.",
-     "the engine can't yet do: The first spell you cast each turn that mana from a Treasure was spent to cast has cascade."
+     "the engine can't yet do: The first spell you cast each turn that mana from a Treasure was spent to cast has cascade.",
+     "the engine can't yet do: When this enchantment enters, create two Treasure tokens. The first spell you cast each turn that mana from a Treasure was spent to cast has cascade."
     ],
     "Reckless Endeavor": [
      "the deck check never saw this work: Roll two d12 and choose one result.",
@@ -1874,7 +1875,6 @@
      "the engine can't yet do: During your turn, if an opponent lost life this turn, you may play lands and cast spells from among cards exiled with this enchantment."
     ],
     "Wild-Magic Sorcerer": [
-     "the deck check never saw this work: The first spell you cast from exile each turn has cascade.",
      "the engine can't yet do: The first spell you cast from exile each turn has cascade."
     ]
    }
@@ -1922,7 +1922,9 @@
     ],
     "Jugan Defends the Temple": [
      "the deck check never saw this work: As long as you control five or more modified creatures, this creature gets +5/+5 and has trample.",
-     "the deck check never saw this work: III — Exile this Saga, then return it to the battlefield transformed under your control."
+     "the deck check never saw this work: III — Exile this Saga, then return it to the battlefield transformed under your control.",
+     "the deck check never saw this work: When you do, put X +1/+1 counters on that creature.",
+     "the engine can't yet do: As long as you control five or more modified creatures, this creature gets +5/+5 and has trample."
     ],
     "Kami of Transience": [
      "the deck check never saw this work: At the beginning of each end step, if an enchantment was put into your graveyard from the battlefield this turn, you may return this card from your graveyard to your hand."
@@ -2317,10 +2319,8 @@
     ],
     "Tam, Mindful First-Year": [
      "the deck check never saw this work: {T}: Target creature you control becomes all colors until end of turn.",
+     "the engine can't yet do: Each other creature you control has hexproof from each of its colors.",
      "the engine can't yet do: {T}: Target creature you control becomes all colors until end of turn."
-    ],
-    "Teferi, Time Raveler": [
-     "the deck check never saw this work: +1: Until your next turn, you may cast sorcery spells as though they had flash."
     ]
    }
   },
@@ -2416,7 +2416,8 @@
     "Jugan Defends the Temple": [
      "the deck check never saw this work: As long as you control five or more modified creatures, this creature gets +5/+5 and has trample.",
      "the deck check never saw this work: III — Exile this Saga, then return it to the battlefield transformed under your control.",
-     "the deck check never saw this work: Whenever another creature you control enters, you may pay {X}."
+     "the deck check never saw this work: Whenever another creature you control enters, you may pay {X}.",
+     "the engine can't yet do: As long as you control five or more modified creatures, this creature gets +5/+5 and has trample."
     ],
     "Kiora Bests the Sea God": [
      "the deck check never saw this work: I — Create an 8/8 blue Kraken creature token with hexproof."
@@ -2681,7 +2682,8 @@
      "the engine can't yet do: For each card exiled this way, copy it, and you may cast the copy without paying its mana cost."
     ],
     "Past in Flames": [
-     "the deck check never saw this work: Each instant and sorcery card in your graveyard gains flashback until end of turn."
+     "the deck check never saw this work: Each instant and sorcery card in your graveyard gains flashback until end of turn.",
+     "the engine can't yet do: Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. Flashback {4}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
     ],
     "Reiterate": [
      "the deck check never saw this work: Copy target instant or sorcery spell."
@@ -2721,7 +2723,8 @@
      "the deck check never saw this work: Copy target instant or sorcery spell, then return it to its owner's hand."
     ],
     "Past in Flames": [
-     "the deck check never saw this work: Each instant and sorcery card in your graveyard gains flashback until end of turn."
+     "the deck check never saw this work: Each instant and sorcery card in your graveyard gains flashback until end of turn.",
+     "the engine can't yet do: Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. Flashback {4}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
     ],
     "Resonating Lute": [
      "the deck check never saw this work: {T}: Draw a card."
@@ -2810,9 +2813,6 @@
     "Syphon Mind": [
      "the deck check never saw this work: You draw a card for each card discarded this way.",
      "the engine can't yet do: You draw a card for each card discarded this way."
-    ],
-    "Teferi, Time Raveler": [
-     "the deck check never saw this work: +1: Until your next turn, you may cast sorcery spells as though they had flash."
     ]
    }
   },
@@ -2945,9 +2945,6 @@
     "Teferi, Temporal Pilgrim": [
      "the deck check never saw this work: −12: Target opponent chooses a permanent they control and returns it to its owner's hand."
     ],
-    "Teferi, Time Raveler": [
-     "the deck check never saw this work: +1: Until your next turn, you may cast sorcery spells as though they had flash."
-    ],
     "Teferi's Talent": [
      "the deck check never saw this work: Whenever you draw a card, put a loyalty counter on enchanted planeswalker."
     ],
@@ -3070,6 +3067,7 @@
     "Ulamog, the Defiler": [
      "the deck check never saw this work: When you cast this spell, target opponent exiles the top half of their library, rounded up.",
      "the engine can't yet do: Ulamog enters with a number of +1/+1 counters on it equal to the greatest mana value among cards in exile.",
+     "the engine can't yet do: Ulamog has annihilator X, where X is the number of +1/+1 counters on it.",
      "the engine can't yet do: When you cast this spell, target opponent exiles the top half of their library, rounded up."
     ],
     "Ultima, Origin of Oblivion": [
@@ -3375,7 +3373,6 @@
     ],
     "Moira and Teshar": [
      "the deck check never saw this work: If it would leave the battlefield, exile it instead of putting it anywhere else.",
-     "the deck check never saw this work: It gains haste.",
      "the engine can't yet do: If it would leave the battlefield, exile it instead of putting it anywhere else."
     ],
     "Myr Battlesphere": [
@@ -3593,7 +3590,8 @@
      "the deck check never saw this work: You may choose new targets for the copy."
     ],
     "Epochrasite": [
-     "the deck check never saw this work: When this creature dies, exile it with three time counters on it and it gains suspend."
+     "the deck check never saw this work: When this creature dies, exile it with three time counters on it and it gains suspend.",
+     "the engine can't yet do: This creature enters with three +1/+1 counters on it if you didn't cast it from your hand. When this creature dies, exile it with three time counters on it and it gains suspend."
     ],
     "Feldon of the Third Path": [
      "the deck check never saw this work: Sacrifice it at the beginning of the next end step."
@@ -3853,7 +3851,8 @@
      "the deck check never saw this work: You may choose new targets for the copy."
     ],
     "Eon Frolicker": [
-     "the deck check never saw this work: When this creature enters, if you cast it, target opponent takes an extra turn after this one."
+     "the deck check never saw this work: When this creature enters, if you cast it, target opponent takes an extra turn after this one.",
+     "the engine can't yet do: Until your next turn, you and planeswalkers you control gain protection from that player."
     ],
     "Goblin Dark-Dwellers": [
      "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead.",
@@ -4007,7 +4006,8 @@
      "the deck check never saw this work: Whenever a permanent you control is turned face up, if it's a creature, you may have it fight target creature you don't control."
     ],
     "Tesak, Judith's Hellhound": [
-     "the engine can't yet do: Unleash"
+     "the engine can't yet do: Unleash",
+     "the engine can't yet do: Unleash (You may have this creature enter with a +1/+1 counter on it. It can't block as long as it has a +1/+1 counter on it.) Other Dogs you control have unleash. Creatures you control with counters on them have haste. Whenever Tesak attacks, add {R} for each attacking creature."
     ],
     "Thelonite Hermit": [
      "the deck check never saw this work: When this creature is turned face up, create four 1/1 green Saproling creature tokens."
@@ -4165,9 +4165,7 @@
     ],
     "Eight-and-a-Half-Tails": [
      "the deck check never saw this work: {1}: Target spell or permanent becomes white until end of turn.",
-     "the deck check never saw this work: {1}{W}: Target permanent you control gains protection from white until end of turn.",
-     "the engine can't yet do: {1}: Target spell or permanent becomes white until end of turn.",
-     "the engine can't yet do: {1}{W}: Target permanent you control gains protection from white until end of turn. {1}: Target spell or permanent becomes white until end of turn."
+     "the engine can't yet do: {1}: Target spell or permanent becomes white until end of turn."
     ],
     "Felisa, Fang of Silverquill": [
      "the deck check never saw this work: Whenever a nontoken creature you control dies, if it had counters on it, create X tapped 2/1 white and black Inkling creature tokens with flying, where X is the number of counters it had on it.",
@@ -4232,6 +4230,7 @@
     ],
     "Seasoned Dungeoneer": [
      "the deck check never saw this work: When this creature enters, you take the initiative. Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn. It explores.",
+     "the deck check never saw this work: Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn.",
      "the engine can't yet do: Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn."
     ],
     "Sevinne's Reclamation": [
@@ -4315,7 +4314,8 @@
      "the deck check never saw this work: At the beginning of combat on your turn, if two or more players have lost the game, gain control of all goaded and/or suspected creatures until end of turn.",
      "the deck check never saw this work: When this enchantment enters, suspect target creature an opponent controls.",
      "the engine can't yet do: As long as this enchantment remains on the battlefield, that creature is also goaded.",
-     "the engine can't yet do: At the beginning of combat on your turn, if two or more players have lost the game, gain control of all goaded and/or suspected creatures until end of turn."
+     "the engine can't yet do: At the beginning of combat on your turn, if two or more players have lost the game, gain control of all goaded and/or suspected creatures until end of turn.",
+     "the engine can't yet do: When this enchantment enters, suspect target creature an opponent controls. As long as this enchantment remains on the battlefield, that creature is also goaded. At the beginning of combat on your turn, if two or more players have lost the game, gain control of all goaded and/or suspected creatures until end of turn. Untap them. They gain haste until end of turn."
     ],
     "Immortal Obligation": [
      "the deck check never saw this work: For as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control.",
@@ -4986,7 +4986,8 @@
     "Twins of Discord": [
      "the deck check never saw this work: Whenever you attack, choose odd or even.",
      "the engine can't yet do: Creatures with mana value of that quality can't block this turn.",
-     "the engine can't yet do: Whenever you attack, choose odd or even."
+     "the engine can't yet do: Whenever you attack, choose odd or even.",
+     "the engine can't yet do: Whenever you attack, choose odd or even. Creatures with mana value of that quality can't block this turn. Each other colorless creature you control has bloodthirst 2."
     ],
     "Ugin, the Ineffable": [
      "the deck check never saw this work: When that token leaves the battlefield, put the exiled card into your hand.",
@@ -5083,8 +5084,7 @@
      "the engine can't yet do: This creature attacks that player this combat if able."
     ],
     "Whip of Erebos": [
-     "the deck check never saw this work: If it would leave the battlefield, exile it instead of putting it anywhere else.",
-     "the deck check never saw this work: It gains haste."
+     "the deck check never saw this work: If it would leave the battlefield, exile it instead of putting it anywhere else."
     ],
     "Winter, Cynical Opportunist": [
      "the deck check never saw this work: Delirium — At the beginning of your end step, you may exile any number of cards from your graveyard with four or more card types among them."
@@ -5163,8 +5163,7 @@
      "the engine can't yet do: When this creature enters, each player's life total becomes the highest life total among all players."
     ],
     "Champion's Helm": [
-     "the deck check never saw this work: As long as equipped creature is legendary, it has hexproof.",
-     "the engine can't yet do: As long as equipped creature is legendary, it has hexproof."
+     "the deck check never saw this work: As long as equipped creature is legendary, it has hexproof."
     ],
     "Chromeshell Crab": [
      "the deck check never saw this work: When this creature is turned face up, you may exchange control of target creature you control and target creature an opponent controls."
@@ -5647,7 +5646,8 @@
     ],
     "Thieves' Tools": [
      "the deck check never saw this work: Equipped creature can't be blocked as long as its power is 3 or less.",
-     "the deck check never saw this work: When this Equipment enters, create a Treasure token."
+     "the deck check never saw this work: When this Equipment enters, create a Treasure token.",
+     "the engine can't yet do: Equipped creature can't be blocked as long as its power is 3 or less."
     ],
     "Unstoppable Slasher": [
      "the deck check never saw this work: When this creature dies, if it had no counters on it, return it to the battlefield tapped under its owner's control with two stun counters on it."
@@ -5968,7 +5968,8 @@
      "the deck check never saw this work: It also gets +1/+0 until end of turn if you control a Mouse."
     ],
     "Past in Flames": [
-     "the deck check never saw this work: Each instant and sorcery card in your graveyard gains flashback until end of turn."
+     "the deck check never saw this work: Each instant and sorcery card in your graveyard gains flashback until end of turn.",
+     "the engine can't yet do: Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. Flashback {4}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
     ],
     "Sokenzan, Crucible of Defiance": [
      "the engine can't yet do: They gain haste until end of turn."
