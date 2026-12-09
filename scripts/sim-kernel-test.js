@@ -2933,7 +2933,10 @@ console.log('vocab v7 structured effects: restriction kinds, prevent_damage, cha
   check('…old form (text only): still unblockable from the card text', !t.canBlock(h, blocker, g, so));
   const pd = put(g, 'Test Wall Dodger');
   check('…"can\'t be blocked by Walls" is partial: an Ox may block it', t.canBlock(h, blocker, g, pd));
-  check('…and that partial kind is a logged static skip', R.classifyStatic(pd.def.statics[0], pd.def.statics[0].a.effects[0]) === null);
+  // P8: the partial kind is read (read/restriction.js blockLimit) and enforced by Table#canBlock: a Wall may not block it.
+  check('…and that partial kind is read as "no Walls"', JSON.stringify(require('../engine2/sim/read/restriction').kwsFor(pd.def.statics[0].a.effects[0], pd.def.statics[0].a)) === '["blim:no_walls"]' && (R.classifyStatic(pd.def.statics[0], pd.def.statics[0].a.effects[0]) || {}).kind === 'kw_restriction');
+  { const sl = blocker.def.subLc, st = blocker.def.subtypes; blocker.def.subLc = (sl || []).concat('wall'); blocker.def.subtypes = (st || []).concat('Wall'); h.dirty(); g.dirty();
+    check('…a Wall may not block it', !t.canBlock(h, blocker, g, pd)); blocker.def.subLc = sl; blocker.def.subtypes = st; h.dirty(); g.dirty(); }
   const cw = put(h, 'Test Coward');
   check('cant_block (new form): it may not block', !t.canBlock(h, cw, g, put(g, 'Test Ox')));
   const pc = put(g, 'Test Pacifist');

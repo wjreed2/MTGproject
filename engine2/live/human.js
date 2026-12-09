@@ -100,19 +100,8 @@ class HumanGame extends Game {
     if (!this.live?.S?.live) return super.returnExiledCommander(obj);
     return this.live.yesno({ what: 'commander_zone', card: obj, text: `Put ${obj.def.name} into the command zone from exile?`, dflt: true, yesWord: 'Command zone', noWord: 'Exile' });
   }
-  /** Shock lands: the person decides whether to pay the life. Everything else about entering tapped is the rules'. */
-  _entersTapped(obj, dry) {
-    if (dry || !this.live) return super._entersTapped(obj, dry);
-    const forms = RS.rdr(obj.def).entersTapped, pay = forms && forms.length === 1 && forms[0].kind === 'pay_life' ? forms[0] : null;   // read/restriction.js
-    if (!pay || (obj.def.isLand && this.rules().landsUntapped)) return super._entersTapped(obj, dry);
-    const n = pay.n;
-    if (this.you.life <= n) return true;
-    const yes = this.live.yesno({ what: 'shock', text: `${obj.def.name}: pay ${n} life so it enters untapped?`, card: obj, dflt: this.you.life > 10 + n });
-    if (!yes) return true;
-    this.you.life -= n;
-    this.note(`    pay ${n} life: ${obj.def.name} enters untapped`);
-    return false;
-  }
+  // Paying life so a land enters untapped (shock lands, Garden of Freyalise): Game#_entersTapped asks the pilot's
+  // choosePayToUntap, which the person's pilot answers below.
 
   // ── the escape hatch: the table corrects the person's own zones ───────────
   allObjs() {
