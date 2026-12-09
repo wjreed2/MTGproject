@@ -919,6 +919,15 @@ const OPS = {
     return removal(g, e, ctx, (o, h) => (h || g).move(o, o.isCommander && h && h !== g ? 'command' : 'hand'));
   },
   exile(g, e, ctx) {
+    // "Exile that token at the beginning of the next end step" (Manaform Hellkite): a delayed trigger for the token(s) this
+    // ability just made; one that left the battlefield (and came back: a new object, 400.7) is not exiled.
+    if (/^exile (?:that token|those tokens|the token|the tokens) at the beginning of the next end step\.?$/i.test(String(e.text || '').trim()) && (ctx.last || []).length) {
+      if (ctx.announcing) return false;
+      const made = ctx.last.filter(o => o.isToken && o.zone === 'battlefield').map(o => ({ o, at: o.bfEntries || 0 }));
+      if (!made.length) return false;
+      later(g, ctx, 'end', () => { for (const { o, at } of made) if (o.zone === 'battlefield' && (o.bfEntries || 0) === at) (o.home || g).move(o, 'exile'); });
+      return true;
+    }
     // Imprint a land (Extraplanar Lens): "you may exile target land you control"; the name is what its mana rule reads.
     if (ctx.src && /^imprint\b[^.]*exile target land you control/i.test(ctx.abilityText || '')) {
       if (ctx.announcing) return false;
@@ -1510,7 +1519,16 @@ const OPS = {
     const xHand = !xTok && e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && /where x is the number of cards in your hand/i.test(e.text || '');
     // "Create X X/X … tokens" (Hydra Broodmaster, from its monstrosity X): X tokens, each X/X.
     const xMany = !xTok && !xHand && e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && e.n && e.n.kind === 'x' && ctx.x != null && /\bcreate x x\/x\b/i.test(e.text || '');
-    if (e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && !xTok && !xHand && !xMany) return skip(g, ctx, 'token X/X: X not read: ' + (e.text || ''));
+    // "Create an X/X … token …, where X is the amount of mana spent to cast that spell" (Manaform Hellkite): ONE token, X read now.
+    let xWhere = null;
+    if (!xTok && !xHand && !xMany && e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && /\bcreate an x\/x\b[^.]*\bwhere x is ([^.]+)/i.test(e.text || '')) {
+      if (ctx.announcing) return false;
+      const ph = /\bwhere x is ([^.]+)/i.exec(e.text)[1].trim();
+      const v = F.quantity(g, e.n && e.n.kind === 'variable' ? e.n : { kind: 'variable', formula: ph }, ctx, null);
+      if (v == null || !Number.isFinite(v)) return skip(g, ctx, 'token X/X: X not read: ' + ph);
+      xWhere = Math.max(0, v); n = 1;
+    }
+    if (e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && !xTok && !xHand && !xMany && xWhere == null) return skip(g, ctx, 'token X/X: X not read: ' + (e.text || ''));
     { const die = /roll a d(\d+)\b/i.exec(e.text || ''); if (n == null && die && /equal to the result/i.test((e.n && e.n.formula) || e.text || '')) n = 1 + Math.floor(g.rng() * +die[1]); }
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'token count: ' + ((e.n && e.n.formula) || e.text || ''));
     const rules = g.rules(), base = n;
@@ -1523,6 +1541,7 @@ const OPS = {
     const everyBasic = /\bland token named ([a-z' -]+?) that is every basic land type\b/i.exec(e.text || '');
     let def = selfCopy ? copyFace(ctx.src.frontDef || ctx.src.def) : everyBasic ? tokenDef({ name: everyBasic[1].replace(/\b\w/g, c => c.toUpperCase()), types: 'Land — Plains Island Swamp Mountain Forest', colors: [] }) : tokenDef(e.token);
     if (xHand) def = Object.assign(Object.create(def), { basePower: g.you.hand.length, baseToughness: g.you.hand.length, hasPT: true });
+    if (xWhere != null) def = Object.assign(Object.create(def), { basePower: xWhere, baseToughness: xWhere, hasPT: true });
     if (xMany) def = Object.assign(Object.create(def), { basePower: ctx.x, baseToughness: ctx.x, hasPT: true });
     if (xTok) { const X = Math.max(0, (ctx.x != null && ctx.x !== 0 ? ctx.x : (ctx.src && ctx.src.xPaid)) || 0); def = Object.assign(Object.create(def), { basePower: X, baseToughness: X, hasPT: true }); }
     // "…that many 5/5 red Dragons are created instead" (Draconic Visitor): an artifact token becomes the replacement.
