@@ -13,7 +13,9 @@ const sim = require('../engine2/sim');
 const { Table } = require('../engine2/sim/table');
 const PUMP = require('../engine2/sim/read/pump');
 const fx = require('./fixtures/parts/pump-cards.json').cards;
-const table = require('./fixtures/parts/pump.json');
+// another table with the same steps (node scripts/sim-part-pump-test.js scripts/fixtures/parts/lock-witness.json)
+const table = require(process.argv[2] ? require('path').resolve(process.argv[2]) : './fixtures/parts/pump.json');
+const PUMP_TABLE = !process.argv[2];
 
 let passed = 0, failed = 0;
 let flagged = null, flaggedHit = 0;
@@ -49,7 +51,7 @@ function runRow(r) {
     if (!ob) throw new Error('not in deck: ' + s);
     g.move(ob, zone || 'battlefield', mo); ob.sick = false; g.flush(); return ob;
   };
-  let seen = {};
+  let seen = {}; const marks = {};
   const aimPilot = (g, aim) => {
     const one = c => (aim && c.includes(aim) ? [aim] : c.slice(0, 1));
     g.pilot.chooseOwnTargets = (gg, c) => { seen.c = c.slice(); return one(c); };
@@ -93,6 +95,22 @@ function runRow(r) {
       const rec = o.def.triggers[st.k || 0];
       const evt = Object.assign({ obj: st.evtObj ? bfRef(st.evtObj).o : o, controller: 'you' }, st.opp ? { opp: g.opps.find(p => p.game === G(st.opp)) } : {});
       g.queue.push({ src: o, rec, evt }); settle();
+    } else if (st.draw) {
+      G(st.draw).draw(st.n || 1); settle();
+    } else if (st.endStep) {
+      // { endStep: "me" }: that seat's end step begins (its "at the beginning of each end step" triggers)
+      const g = G(st.endStep); t.active = g; g._phase('end'); g.emit('end_step'); g.flush(); settle();
+    } else if (st.kill) {
+      const { g, o } = bfRef(st.kill); g.destroy(o); settle();
+    } else if (st.pays) {
+      // { pays: { op: false } }: whether that seat pays an "unless that player pays" cost
+      for (const [seat, yes] of Object.entries(st.pays)) G(seat).pilot.payUnless = () => yes;
+    } else if (st.count) {
+      // { count: { "me:hand": 7, "me:Treasure": 1 } }: cards in a zone, or permanents of that name on the battlefield
+      for (const [k, want] of Object.entries(st.count)) { const [seat, what] = k.split(':'), g = G(seat); const got = ['hand', 'library', 'graveyard', 'exile'].includes(what) ? g.you[what].length : g.bf.filter(o => o.def.name === what).length; const w = typeof want === 'string' ? (marks[k] || 0) + +want : want; check(`${r.card} [${r.variation}]: ${st.why || ''} ${k} = ${want}`, got === w, got); }
+    } else if (st.mark) {
+      // { mark: "me:hand" }: remember a zone's size; later { count: { "me:hand": "+1" } } compares with it
+      const [seat, what] = st.mark.split(':'); marks[st.mark] = G(seat).you[what].length;
     } else if (st.addCounter) {
       const { g, o } = bfRef(st.addCounter); g.addCounter(o, st.kind, st.n); settle();
     } else if (st.combat) {
@@ -128,10 +146,10 @@ function runRow(r) {
   const d = sim.loadDeck(deckOf([r.card])).unique.find(x => x.name === r.card || x.name.split(' // ')[0] === r.card);
   const un = []; const walk = es => { for (const e of es || []) { if (e.op === 'pump') { const rd = PUMP.of(e, ''); if (rd.unread) un.push(rd.unread); } walk(e.sub); if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o)); } };
   if (d) for (const k of ['statics', 'triggers', 'activated', 'loyaltyAbilities']) for (const rec of d[k] || []) walk(rec.a.effects);
-  check(`${r.card}: every pump of the card is read`, d && !un.length, un);
+  if (PUMP_TABLE) check(`${r.card}: every pump of the card is read`, d && !un.length, un);
 }
 
-console.log('part: pump (P2)');
+console.log(PUMP_TABLE ? 'part: pump (P2)' : 'table: ' + process.argv[2]);
 for (const r of table.rows) {
   if (process.env.ROW && r.card !== process.env.ROW) continue;
   console.log(`${r.card} [${r.variation}] — ${r.text}`);
