@@ -2486,6 +2486,22 @@ function makePilot(options) {
       return priority(g, obj) > 0 && obj.def.mv <= landsInPlay(g) + 2;
     },
     /** Turn down a "you may draw"? Yes when it would run the library down for cards that would only be discarded. */
+    /** "Two target players each draw a card" / "any number of target players each draw" (read/draw.js 'target_players'):
+     * `legal` [{ self } | { opp }], min..max picks. The AI takes itself first, then (for a forced second) the opponent with the
+     * smallest hand; "any number" or "up to": only itself. */
+    chooseTargetPlayers(g, legal, min, max, ctx, e) {
+      const self = legal.filter(p => p.self), opps = legal.filter(p => p.opp).sort((a, b) => (a.opp.game ? a.opp.game.you.hand.length : a.opp.hand || 0) - (b.opp.game ? b.opp.game.you.hand.length : b.opp.hand || 0));
+      const out = self.slice(0, Math.min(1, max));
+      for (const p of opps) if (out.length < min) out.push(p);
+      return out.slice(0, max);
+    },
+    /** "Choose a second player to draw a card" (Gluntch): any player, not a target; the AI picks itself. */
+    choosePlayerFor(g, seats, why, ctx) { return seats.find(s => s === g) || seats[0] || null; },
+    /** "Draw up to N cards": how many (0..max). As many as it can without running its library too low. */
+    chooseDrawCount(g, max, ctx) { let k = max; while (k > 0 && this.declineDraw(g, k)) k--; return k; },
+    /** "You may have target opponent draw a card. If you do, …" / "Target opponent may have you draw": let `seat` draw n? The AI
+     * lets another player draw only when its own ability needs it (the "if you do" after it); an opponent's offer is refused. */
+    letOppDraw(g, seat, n, ctx) { return seat === g; },
     declineDraw(g, n) {
       const lib = g.you.library.length, f = forcedDraws(g);
       // Mandatory draws still to come this combat (one per attacker) are spoken for first.
