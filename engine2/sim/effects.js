@@ -347,6 +347,7 @@ function announce(g, list, ctx) {
         // "Create your choice of a Blood token, a Clue token, or a Food token" (Transmutation Font) is not a modal ability (700.2):
         // the choice is made as it resolves (OPS.modal), not as it is put on the stack.
         if (e.op === 'modal' && /\byour choice of\b/i.test(ctx.abilityText || '') && !/\bchoose (?:one|two|three|one or more)\b/i.test(ctx.abilityText || '')) continue;
+        if (e.op === 'modal' && e.rdUnless) { ctx.announced.add(e); walk(e.modes.options[0], depth + 1); continue; }   // Dwarven Scorcher: not modes (read/damage.js)
         if (e.op === 'modal' && e.modes && e.modes.options) {
           ctx.announced.add(e);
           // a copy keeps the modes of what it copies (707.10); an entwined spell has every mode (702.42a)
@@ -451,7 +452,7 @@ function spellOnly(e) {
   return !!f && (f.types || []).length > 0 && f.types.every(t => t === 'spell') && !/\bthat spell\b/i.test((e.text || '') + ' ' + (f.text || '')) && !/\b(?:activated|triggered) ability\b/i.test(f.text || '');
 }
 function fizzles(g, ctx) {
-  const objs = ctx.picked ? [...ctx.picked.values()] : [], players = ctx.tpPick ? [...ctx.tpPick.values()].filter(Boolean) : [];
+  const objs = ctx.picked ? [...ctx.picked.values()] : [], players = (ctx.tpPick ? [...ctx.tpPick.values()].filter(Boolean) : []).concat(ctx.anyPick ? [...ctx.anyPick.values()].filter(p => p && (p.opp || p.self)) : []);
   if (!objs.some(xs => xs.length) && !players.length) return false;
   for (const [e, xs] of ctx.picked || []) {
     if (e.op === 'exile' && (X_CREATURE_EXILE.test(e.text || '') || CONTROLLER_MANIFESTS.test(ctx.src?.def?.text || ''))) {
@@ -640,8 +641,9 @@ function setRetarget(g, pick) {
   const asPick = h => (h === ig ? { self: true } : { opp: ig.opps.find(p => p.game === h) });
   if (isPlayerAim(to)) {
     if (c.picked) c.picked.delete(k);
-    if (c.tpPick && c.tpPick.has(k)) c.tpPick.set(k, asPick(to.player));
-    else (c.anyPick = c.anyPick || new Map()).set(k, asPick(to.player));
+    const inTp = !!(c.tpPick && c.tpPick.has(k));
+    if (inTp) c.tpPick.set(k, asPick(to.player));
+    if (!inTp || (c.anyPick && c.anyPick.has(k))) (c.anyPick = c.anyPick || new Map()).set(k, asPick(to.player));   // (a damage target is kept in both)
   } else {
     (c.picked = c.picked || new Map()).set(k, [to]); notePick(to, c);
     if (c.tpPick && c.tpPick.has(k)) c.tpPick.delete(k);
@@ -1342,99 +1344,8 @@ const OPS = {
     for (const o of oppsFor(g, s)) { if (n > 0 && !ctx.announcing) g.note(`    ${o.game ? o.game.name : 'opponent'} mills ${n}`); if (o.game && !ctx.announcing) o.game.mill(n); else o.library -= n; g.checkOpp(o); }
     return n > 0;
   },
-  damage(g, e, ctx) {
-    // "Target creature you control deals damage equal to its power to target creature you don't control" (Ram Through): a bite.
-    if (BITE.test(String(e.text || '').trim())) return bite(g, e, ctx);
-    // "…damage to target player equal to the number of cards in that player's hand" (Vicious Shadows): the amount
-    // follows the player picked — the person picks (live), the AI takes the fullest hand.
-    if ((/^(?:equal to )?the number of cards in (?:that player'?s|their) hand$/i.test(String((e.n && e.n.formula) || '').trim()) || (e.n && e.n.kind === 'count' && e.n.of && e.n.of.zone === 'hand' && /^that player'?s hand$/i.test(String(e.n.of.text || '').trim()))) && e.target && /^target_(player|opponent)$/.test(e.target.who || '')) {
-      const handOf = p => (p.game ? p.game.you.hand.length : (p.hand || 0));
-      const fullest = () => { const o = g.livingOpps().slice().sort((a, b) => handOf(b) - handOf(a))[0]; return o ? { opp: o } : null; };
-      let pick;
-      if (g.table) {
-        // Chosen as the trigger goes on the stack (the person picks; the AI takes the fullest hand then).
-        if (ctx.announcing) { chosenPlayer(g, e, ctx, () => (g.pilot.chooseAnyTarget ? g.pilot.chooseAnyTarget(g, ctx, { n: 'X', text: e.text || '', playersOnly: true, who: e.target.who, filter: null }) : fullest())); return false; }
-        pick = ctx.tpPick && ctx.tpPick.has(e) ? ctx.tpPick.get(e) : fullest();
-      } else pick = fullest();
-      if (!pick) return false;
-      if (pick.self) { const k = g.you.hand.length; if (k) { g.note(`    ${k} damage to ${g.name}`); g.loseLife(k); } return k > 0; }
-      if (!pick.opp || pick.opp.dead) return false;
-      const k = handOf(pick.opp); ctx.amount = k;
-      if (k > 0) g.damageOpp(pick.opp, k, { src: ctx.src, damage: true });
-      return k > 0;
-    }
-    const n = F.quantity(g, e.n, ctx, 1);
-    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'damage amount: ' + ((e.n && e.n.formula) || e.text || ''));
-    const f = e.target && e.target.object, who = e.target && e.target.who;
-    const text = ((f && f.text) || '') + ' ' + (e.text || '');
-    ctx.amount = n;
-    const atCreature = !!f && (f.types || []).some(t => /creature|planeswalker|permanent|battle/i.test(t)) && !/\bplayer\b|any target/i.test(text);
-    // A pick moved by Redirect Lightning to a creature or player (setRetarget writes ctx.anyPick): read it whoever aims.
-    if (!ctx.announcing && g.table && ctx.anyPick && ctx.anyPick.has(e) && !(ctx.tpPick && ctx.tpPick.has(e))) return anyTargetDamage(g, e, ctx, n, who);
-    // Live play: a person aims "any target" / "target player" damage themselves (only a live pilot has the hook).
-    if (g.pilot.chooseAnyTarget && g.table && !atCreature && !(f && f.all) && (ANY_TARGET.test(text) || (who === 'any' && !f))) return anyTargetDamage(g, e, ctx, n, who);
-    // …and "deals N damage to target creature / planeswalker / battle": every legal one offered, theirs included.
-    if (g.pilot.chooseAnyTarget && g.table && atCreature && !f.all && !((e.target && e.target.n_targets) > 1) && LIVE_PERM_TARGET.test(e.text || '') && !/\bup to\b|\beach\b/i.test(e.text || '')) return anyTargetDamage(g, e, ctx, n, who);
-    const hit = opps => { for (const o of opps) g.damageOpp(o, n, { src: ctx.src, damage: true }); };
-    // "…to target player", "…to any target" aimed at a player: the player is chosen as it goes on the stack (the AI aims at
-    // the opponent it is after), and gone from the game by then, it takes nothing.
-    if (g.table && !atCreature && !(f && f.all) && (who === 'target_opponent' || who === 'target_player' || ANY_TARGET.test(text) || (who === 'any' && !f && !String(e.text || '').trim() && e.target && e.target.n_targets === 1)) && !(f && /\bdamage to it\.?$/i.test(e.text || ''))) {
-      const p = chosenPlayer(g, e, ctx, () => { const o = g.targetOpp(); return o ? { opp: o } : null; });
-      if (ctx.announcing) return false;
-      if (p !== undefined) {
-        if (!playerLegal(g, p)) return false;
-        if (p.self) { g.note(`    ${n} damage to ${g.name}`); g.loseLife(n); return n > 0; }
-        hit([p.opp]); return n > 0;
-      }
-    }
-    if (ctx.announcing && !(atCreature && !f.all && g.table)) return false;
-    if (who === 'each_opponent') hit(g.livingOpps());
-    else if (who === 'each_player') {
-      // "…damage to each creature and each player" (Evincar's Justice): the creatures too, at the same time.
-      const crs = f && f.all && (f.types || []).includes('creature') ? g.bf.concat(g.table ? g.foreignBf() : []).filter(o => g.isCreature(o) && F.matches(g, Object.assign({}, f, { controller: null }), o, ctx.src)) : [];
-      hit(g.livingOpps()); g.damageYou(n, ctx.src);
-      if (crs.length) {
-        dieExileMark(g, ctx, crs);
-        for (const o of crs) g.damageCreature(o, o.home && o.home !== g ? g.modDamage(n, ctx.src, { perm: true }) : n, ctx.src);
-        g.note(`    ${n} damage to each creature (${crs.length})`);
-        ctx.damaged = crs; g.dirty(); g.sba(); if (g.table) g.table.settle();
-      }
-    }
-    else if (who === 'you' && !f) g.damageYou(n, ctx.src);
-    else if (who === 'target_opponent' || who === 'target_player') hit([g.targetOpp()].filter(Boolean));
-    // "…deals 2 damage to it": the creature the trigger is about (Marauding Raptor hits the creature entering), not a target.
-    else if (f && /\bdamage to it\.?$/i.test(e.text || '') && !f.all && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && g.isCreature(ctx.evt.obj)) {
-      if (ctx.announcing) return false;
-      const o = ctx.evt.obj, h = o.home || g;
-      dieExileMark(g, ctx, [o]); g.damageCreature(o, n, ctx.src); ctx.damaged = [o];
-      g.note(`    ${n} damage to ${o.def.name}`);
-      h.dirty(); h.sba(); if (g.table) g.table.settle();
-      return true;
-    }
-    else if (f && (f.types || []).some(t => /creature|planeswalker|permanent|battle/i.test(t)) && !/\bplayer\b|any target/i.test(text)) {
-      const T = g.table;
-      if (!T && (!f.all || f.controller === 'opp')) return false;               // goldfish: nothing of the opponents' to hit
-      const anyone = Object.assign({}, f, { controller: null });
-      let hitList;
-      if (f.all) hitList = (f.controller === 'opp' ? [] : g.bf.slice()).concat(T && f.controller !== 'you' ? g.foreignBf() : []).filter(o => g.isCreature(o) && F.matches(g, anyone, o, ctx.src));
-      else {
-        // One target: the best creature this much damage kills, else nothing worth a card.
-        hitList = chosen(g, e, ctx, () => {
-          const legal = () => g.foreignBf().filter(o => g.isCreature(o) && F.matches(g, anyone, o, ctx.src) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud'));
-          const cands = legal().filter(o => g.chars(o).toughness - o.damage <= n);
-          return g.pilot.chooseEnemyTargets(g, cands, (e.target && e.target.n_targets) || 1, 'damage', legal);
-        });
-        if (ctx.announcing) return false;
-        for (const o of hitList) g.note(`    ${n} damage to ${o.home.name}'s ${o.def.name}`);
-      }
-      dieExileMark(g, ctx, hitList);
-      for (const o of hitList) g.damageCreature(o, o.home && o.home !== g ? g.modDamage(n, ctx.src, { perm: true }) : n, ctx.src);   // "…or a permanent an opponent controls" (Artist's Talent)
-      ctx.damaged = hitList;
-      g.dirty(); g.sba(); if (T) T.settle();
-      return hitList.length > 0;
-    } else hit([g.targetOpp()].filter(Boolean));
-    return n > 0;
-  },
+  /** Damage an effect deals (P6): read/damage.js has read the words into e.rd; this reads only those fields (dealDamage). */
+  damage(g, e, ctx) { return dealDamage(g, e, ctx); },
   /** An Incubator token transformed: a 0/0 Phyrexian artifact creature with its counters. */
   incubate_flip(g, e, ctx) {
     const o = ctx.src;
@@ -5208,51 +5119,7 @@ function fromGraveyard(g, e, ctx, to) {
   return picks.length > 0;
 }
 
-const BITE = /^target creature you control deals damage equal to its power to (?:another )?target creature(?: or planeswalker)? (?:you don'?t control|an opponent controls)\.?$/i;
-/**
- * A one-way "bite": one of your creatures deals damage equal to its power to one of theirs. "If the creature you control
- * has trample, excess damage is dealt to that creature's controller instead" (the next clause, Ram Through): with
- * trample, lethal damage to the creature and the rest to its controller. The AI bites with its strongest creature; the
- * person picks theirs at a live table (and, as with any target, theirs).
- */
-const BITE_OWN = new WeakMap(), FIGHT_OWN = new WeakMap();
-function bite(g, e, ctx) {
-  const T = g.table;
-  if (!T) return false;
-  const pw = o => Math.max(0, g.chars(o).power);
-  const own = () => g.bf.filter(o => g.isCreature(o)).sort((a, b) => pw(b) - pw(a));
-  if (!own().length) return false;
-  // Both targets are chosen as it is cast: the creature of yours (first) and the one it deals damage to.
-  const ownKey = BITE_OWN.get(e) || (BITE_OWN.set(e, { op: 'bite_own' }), BITE_OWN.get(e));
-  const mineP = chosen(g, ownKey, ctx, () => own().length > 1 && g.pilot.chooseAnyTarget ? g.pilot.chooseCreatures(g, own(), 1, 'bite', ctx).slice(0, 1) : own().slice(0, 1));
-  if (ctx.announcing && ctx.picked.has(ownKey)) ctx.announced.add(ownKey);
-  const picks = chosen(g, e, ctx, () => {
-    const best = (ctx.picked && ctx.picked.get(ownKey) && ctx.picked.get(ownKey)[0]) || own()[0];
-    const legal = () => g.foreignBf().filter(o => g.isCreature(o) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud'));
-    const lethal = o => g.chars(best).keywords.has('deathtouch') ? pw(best) > 0 : g.chars(o).toughness - o.damage <= pw(best);
-    return g.pilot.chooseEnemyTargets(g, legal().filter(lethal), 1, 'damage', legal);
-  });
-  const nx = ctx.next;
-  const trampleNext = !!nx && nx.op === 'branch' && !!RB.flow(nx.condition, 6) && /\bexcess damage\b/i.test(nx.text || '');
-  if (trampleNext) ctx.skipNext = true;
-  if (ctx.announcing) return false;
-  const o = picks[0];
-  if (!o || o.zone !== 'battlefield') return false;
-  const mine = mineP[0];
-  if (!mine || mine.zone !== 'battlefield' || (mine.home || g) !== g) return false;       // the creature of yours is gone: no damage
-  const n = pw(mine), dt = g.chars(mine).keywords.has('deathtouch');
-  let toIt = n, excess = 0;
-  if (trampleNext && g.hasKw(mine, 'trample')) {
-    const lethal = dt ? Math.min(n, 1) : Math.max(0, (o.home || g).chars(o).toughness - (o.damage || 0));
-    toIt = Math.min(n, lethal); excess = n - toIt;
-  }
-  ctx.amount = n;
-  g.note(`    ${mine.def.name} deals ${toIt} damage to ${o.home.name}'s ${o.def.name}${excess ? `, ${excess} to ${o.home.name}` : ''}`);
-  if (toIt > 0) g.damageCreature(o, toIt, mine);
-  if (excess > 0) { const p = g.opps.find(x => x.game === o.home); if (p) g.damageOpp(p, excess, { src: mine, damage: true }); }
-  g.dirty(); g.sba(); T.settle();
-  return true;
-}
+const FIGHT_OWN = new WeakMap();
 
 /** `n` of `cands` at random (the game's own rng, so a seeded game is the same game). */
 function randomPick(g, cands, n) { const pool = cands.slice(), out = []; while (out.length < n && pool.length) out.push(pool.splice(Math.floor(g.rng() * pool.length), 1)[0]); return out; }
@@ -5437,33 +5304,375 @@ function braidsEnd(g, ctx, list) {
   return true;
 }
 
-// Live play only (a pilot with chooseAnyTarget): "deals N damage to any target / target player", aimed by the person.
-const ANY_TARGET = /\bany target\b|\btarget (?:creature or player|player or planeswalker|opponent or planeswalker|creature or planeswalker|player|opponent)\b/i;
 const LIVE_MAY = /^you may (?!pay\b|draw\b|discard\b|sacrifice\b|cast\b)/i;
-const LIVE_PERM_TARGET = /\btarget (?:creature|planeswalker|battle)\b/i;
 const EMBLEMS_READ = [/^you may cast spells from your hand without paying their mana costs\.?$/i, /^instant and sorcery spells you cast have storm\.?/i];
-const DIE_EXILE = /^if (?:that|the) creature would die this turn,?(?: exile it instead\.?)?$/i;
-/** The creatures this damage hit are exiled instead if they would die this turn (Game#move reads exileIfDies). */
-function dieExileMark(g, ctx, objs) { if (!ctx.dieExile) return; const k = g.table ? g.table.turnId() : g.turnKey; for (const o of objs) o.exileIfDies = k; }
-function anyTargetDamage(g, e, ctx, n, who) {
-  const playersOnly = who === 'target_opponent' || who === 'target_player' || (!!e.text && !/any target|creature|planeswalker/i.test(e.text));
-  let pick = ctx.anyPick && ctx.anyPick.get(e);
-  if (pick === undefined) {
-    pick = g.pilot.chooseAnyTarget(g, ctx, { n, text: e.text || (e.target && e.target.object && e.target.object.text) || '', playersOnly, who, filter: (e.target && e.target.object) || null }) || null;      // (the words may be on the target alone: "target player or planeswalker")
-    (ctx.anyPick = ctx.anyPick || new Map()).set(e, pick);
-    if (pick && pick.obj && ctx.announcing) { ctx.picked.set(e, [pick.obj]); notePick(pick.obj, ctx); }
+// ── damage (P6): what read/damage.js read into e.rd, dealt (CR 120) ─────────────────────────────────────────────────
+const RDMG = require('./read/damage');
+const dmgRead = (e, ctx) => (e.rd && e.rd.form ? e.rd : RDMG.read(e, ctx && ctx.rec ? ctx.rec.a : { text: ctx && ctx.abilityText }, (ctx && ctx.src && ctx.src.def) || {}, ctx && ctx.trigger ? 'triggered' : 'static', null, String((ctx && ctx.abilityText) || '').toLowerCase(), null, ''));
+// One key per target of an effect with several (slot 0 is the effect itself: Redirect Lightning, the stack display and
+// fizzles read it); a key per effect for the creature that deals the damage when that is a target of its own (Ram Through).
+const DMG_SLOTS = new WeakMap(), DMG_SRC = new WeakMap();
+function dmgSlot(e, i) { if (!i) return e; let a = DMG_SLOTS.get(e); if (!a) DMG_SLOTS.set(e, a = []); return a[i] || (a[i] = Object.create(e)); }
+function dmgSrcKey(e) { let k = DMG_SRC.get(e); if (!k) DMG_SRC.set(e, k = { op: 'damage_source', of: e }); return k; }
+/** A player pick ({ self } | { opp }) for the game `h` seen from `g`. */
+const pickOf = (g, h) => (!h ? null : h === g ? { self: true } : (g.opps.find(p => p.game === h) ? { opp: g.opps.find(p => p.game === h) } : null));
+/** The Game a player pick means. */
+const gameOf = (g, p) => (!p ? null : p.self ? g : p.opp ? (p.opp.game || p.opp) : null);
+
+/** What deals the damage (120.1): one source, or several ("each creature you control deals damage equal to its power"). */
+function dmgSources(g, e, rd, ctx) {
+  const ev = ctx.evt && ctx.evt.obj;
+  switch (rd.from) {
+    case 'self': return ctx.src ? [ctx.src] : [];
+    case 'evt': return ev && ev.def ? [ev] : [];
+    case 'host': { const h = ctx.src && ctx.src.attachedTo; return h && h.def ? [h] : ev && ev.def ? [ev] : []; }
+    case 'prev': return ctx.dmgFrom && ctx.dmgFrom.length ? ctx.dmgFrom : ctx.src ? [ctx.src] : [];
+    case 'last': return (ctx.last || []).filter(o => o && o.def).slice(0, 1);
+    case 'chosen': return ctx.chosen && ctx.chosen.def ? [ctx.chosen] : [];
+    case 'each_src': {
+      const fe = rd.fromEach || {}, all = g.bf.concat(g.table ? g.foreignBf() : []);
+      if (fe.those) return (ctx.last || ctx.those || []).filter(o => o && o.zone === 'battlefield');
+      const f = { types: fe.types, sub: fe.subs && fe.subs.length ? fe.subs : undefined, text: fe.text || null };
+      return (fe.mine ? g.bf : all).filter(o => !(fe.other && o === ctx.src) && F.matches(o.home || g, f, o, ctx.src));
+    }
+    case 'aim_prev': {
+      // "…target creature you control, then it deals damage …": what the effect before it targeted, still there
+      const k = rd.srcEff, ps = (k && ctx.picked && ctx.picked.get(k)) || [];
+      return ps.filter(o => o && o.def && o.zone === 'battlefield').slice(0, 1);
+    }
+    case 'aim_own': case 'aim': {
+      // a target creature (601.2c: chosen with the spell's other targets, before them); gone or illegal on resolution: it deals nothing
+      const key = dmgSrcKey(e), fa = rd.fromAim || {};
+      const pw = o => Math.max(0, (o.home || g).chars(o).power);
+      const fits = o => (fa.kind ? (fa.kind === 'permanent' || o.def.types.has(fa.kind)) : (o.home || g).isCreature(o)) && (!fa.sub || fa.sub === 'creature' || F.hasSub(o.home || g, o, fa.sub));
+      const cands = () => (fa.mine ? g.bf : fa.theirs ? g.foreignBf() : g.bf.concat(g.table ? g.foreignBf() : [])).filter(o => fits(o) && ((o.home || g) === g || legalTarget(g, o, ctx))).sort((a, b) => pw(b) - pw(a));
+      const n = fa.n || 1;
+      const picks = chosen(g, key, ctx, () => {
+        const cs = cands();
+        if (!cs.length) return [];
+        // the AI: its strongest (its own) / the biggest of theirs (an opponent's creature dealing damage to itself)
+        if (g.pilot.chooseAnyTarget || g.isHuman) return g.pilot.chooseCreatures(g, cs, n, 'bite', ctx).slice(0, n);
+        return cs.slice(0, n);
+      });
+      if (ctx.announcing) { if (ctx.picked.has(key)) ctx.announced.add(key); return ctx.picked.get(key) || []; }
+      return picks || [];                             // (announcing too: the targets after it are chosen knowing which creature deals it)
+    }
+    default: return [];
   }
-  if (ctx.announcing || !pick) return false;
-  if (pick.opp) { if (pick.opp.dead || pick.opp.game.playerHexproof()) return false; g.damageOpp(pick.opp, n, { src: ctx.src, damage: true }); return n > 0; }
-  if (pick.self) { if (g.eliminated) return false; g.note(`    ${n} damage to ${g.name}`); g.damageYou(n, ctx.src); return n > 0; }
-  const o = pick.obj, h = o && o.home;
-  if (!o || !legalTarget(g, o, ctx) || !h) return false;
-  if (h !== g) n = g.modDamage(n, ctx.src, { perm: true });                     // "…or a permanent an opponent controls" (Artist's Talent)
-  if (h.isCreature(o)) { dieExileMark(g, ctx, [o]); g.damageCreature(o, n, ctx.src); ctx.damaged = [o]; }
-  else g.damagePermanent(o, n, ctx.src);                                          // a planeswalker or battle
-  g.note(`    ${n} damage to ${h === g ? '' : h.name + "'s "}${o.def.name}`);
-  h.dirty(); g.dirty(); h.sba(); g.sba(); if (g.table) g.table.settle();
-  return n > 0;
+}
+
+/** How much damage `src` deals: the data's amount with "it"/"its" being that source, or what the part before it counted. */
+function dmgAmount(g, e, rd, ctx, src, pl) {
+  if (rd.amount === 'that_much') {
+    const v = rd.muchFrom === 'evt' ? (ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : ctx.amount) : (ctx.amount != null ? ctx.amount : ctx.evt && ctx.evt.amount);
+    if (v != null) return v;
+  }
+  if (rd.amount === 'choice') {
+    // "…deals an amount of damage of your choice to you and target creature" (Volcano Hellion): one number for the sentence
+    if (ctx.dmgChoice != null) return ctx.dmgChoice;
+    const objs = ctx.picked ? [...ctx.picked.values()].flat().filter(o => o && o.def && o.zone === 'battlefield') : [];
+    const k = g.pilot.chooseDamageAmount ? g.pilot.chooseDamageAmount(g, ctx, { src, targets: objs }) : 0;
+    return (ctx.dmgChoice = Math.max(0, Math.floor(+k || 0)));
+  }
+  if (rd.amount === 'energy') {
+    // "…then you may pay any amount of {E}. It deals that much damage" (Galvanic Discharge): paid once, as it resolves
+    if (ctx.energyPaid != null) return ctx.energyPaid;
+    const pc = g.you.pcounters = g.you.pcounters || {}, have = pc.energy || 0;
+    const tgt = ((ctx.dmgAimed || [])[0] || {}).pick;
+    let k = have > 0 && g.pilot.chooseEnergyPay ? g.pilot.chooseEnergyPay(g, have, ctx, { target: tgt && tgt.obj, src }) : 0;
+    k = Math.max(0, Math.min(have, Math.floor(+k || 0)));
+    if (k) { pc.energy = have - k; g.note(`    pays ${k} energy`); g.dirty(); }
+    return (ctx.energyPaid = k);
+  }
+  if (rd.amount === 'hand') { const h = rd.handOf === 'you' ? g : pl ? gameOf(g, pl) : null; if (h && h.you) return h.you.hand.length; }   // (no game for that player: the formula, below)
+  if (rd.amount === 'twice' || rd.amount === 'count') { const c3 = Object.create(ctx); if (src && src !== ctx.src) c3.src = src; if (pl !== undefined) c3.tpNow = pl; const v = F.quantity(g, { kind: 'count', of: rd.count }, c3, null); return v == null ? null : (rd.amount === 'twice' ? 2 : 1) * v; }
+  if (rd.amount === 'stat') {
+    // its power (the source's), that creature's (the event's object, or the target before it): as it last existed (608.2h)
+    const o = rd.statOf === 'amassed' ? ctx.amassed : rd.statOf === 'sac' ? ctx.sacrificed || (ctx.last || [])[0] : rd.statOf === 'src' ? src : rd.statOf === 'aim' ? ((rd.after && ctx.picked && ctx.picked.get(rd.after)) || [])[0] : ctx.evt && ctx.evt.obj;
+    if (!o || !o.def) return null;
+    if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[rd.stat]);
+    return Math.max(0, o.lkiPT ? o.lkiPT[rd.stat] : rd.stat === 'power' ? o.def.basePower || 0 : o.def.baseToughness || 0);
+  }
+  if (rd.amount === 'sac') {
+    // "…equal to the sacrificed creature's power" (Fling): as it last existed on the battlefield (608.2h)
+    const o = ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || null;
+    if (!o) return null;
+    if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[rd.stat]);
+    return Math.max(0, o.lkiPT ? o.lkiPT[rd.stat] : rd.stat === 'power' ? o.def.basePower || 0 : o.def.baseToughness || 0);
+  }
+  if (rd.amount === 'power' || (!e.n && src)) return src ? Math.max(0, (src.home || g).chars(src).power) : null;
+  const c2 = Object.create(ctx);
+  if (src && src !== ctx.src) c2.src = src;
+  if (pl !== undefined) c2.tpNow = pl;              // "…to each player equal to the number of creatures they control": that player
+  return F.quantity(g, e.n, c2, 1);
+}
+
+/** Can `o` be dealt damage at all (a creature, planeswalker or battle on the battlefield)? */
+const damageable = (g, o) => !!o && o.zone === 'battlefield' && ((o.home || g).isCreature(o) || o.def.types.has('planeswalker') || o.def.types.has('battle'));
+/** Does the permanent `o` fit the kinds an aim allows ("target creature or planeswalker")? */
+function aimFits(g, a, o, src) {
+  const h = o.home || g;
+  const kind = (a.creature && h.isCreature(o)) || (a.planeswalker && o.def.types.has('planeswalker')) || (a.battle && o.def.types.has('battle'));
+  if (!kind) return false;
+  if (!a.filter) return true;
+  const f = Object.assign({}, a.filter, { controller: null });
+  if (a.filter.controller === 'you' && h !== g) return false;
+  if (a.filter.controller === 'opp' && h === g) return false;
+  try { return F.matches(g, f, o, src) !== false; } catch (_) { return false; }
+}
+
+/**
+ * The targets of a damage effect, chosen as it goes on the stack (601.2c): permanents in ctx.picked, players in ctx.anyPick
+ * (ctx.tpPick for "target player / opponent" alone), one key per target (dmgSlot). Divided damage (601.2d): the amounts are
+ * chosen with the targets, at least 1 each (ctx.dmgSplit). Returns [{ pick, n? }] still legal on resolution, or null while
+ * announcing.
+ */
+function dmgAims(g, e, rd, ctx, srcs) {
+  const a = rd.aim, T = g.table, src = srcs[0] || ctx.src;
+  const x = ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : 0;
+  const N = a.n === 'x' ? Math.max(0, x) : a.n === 'kicked' ? 1 + ((ctx.src && ctx.src.kicked) || 0) : a.n === 'any' ? 99 : (a.n || 1);
+  const min = a.n === 'kicked' ? N : Math.min(a.min != null ? a.min : N, N);
+  const players = !!a.player, perms = !!(a.creature || a.planeswalker || a.battle);
+  const permCands = () => (T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf).filter(o => o !== src && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx) || (o === src && a.creature && rd.to === 'aim' && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx)));
+  const playerCands = () => (a.player === 'opps' ? g.livingOpps().map(p => ({ opp: p })) : [{ self: true }].concat(g.livingOpps().map(p => ({ opp: p })))).filter(p => !T || playerLegal(g, p, ctx.src));   // a goldfish opponent has no game to ask
+  const read = () => {
+    const out = [];
+    for (let i = 0; i < 99; i++) {
+      const k = dmgSlot(e, i), po = ctx.picked && ctx.picked.get(k), pp = (ctx.anyPick && ctx.anyPick.get(k)) || (ctx.tpPick && ctx.tpPick.get(k));
+      if (!po && pp === undefined && !(ctx.announced && ctx.announced.has(k))) break;
+      const split = ctx.dmgSplit && ctx.dmgSplit.get(e);
+      if (pp && (pp.opp || pp.self)) { if (playerLegal(g, pp, ctx.src)) out.push({ pick: pp, n: split ? split[i] : undefined }); }
+      else if (pp && pp.obj) { if (legalTarget(g, pp.obj, ctx)) out.push({ pick: { obj: pp.obj }, n: split ? split[i] : undefined }); }
+      else if (po && po.length) { for (const o of po) if (legalTarget(g, o, ctx)) out.push({ pick: { obj: o }, n: split ? split[i] : undefined }); }
+    }
+    return out;
+  };
+  if (!ctx.announcing && ctx.announced && ctx.announced.has(e)) return read();
+  // choose now (as it goes on the stack, or on the spot with no stack: a goldfish)
+  let picks = [];
+  const amount = rd.divided ? dmgAmount(g, e, rd, ctx, src) : null;
+  if (N === 1 && g.pilot.chooseAnyTarget && T && (players && perms || !players)) {
+    // the person (or a test's pilot): one target of any kind the words allow
+    const p = g.pilot.chooseAnyTarget(g, ctx, { n: amount, text: '', playersOnly: !perms, who: a.player === 'opps' ? 'target_opponent' : players ? 'any' : 'creature', filter: a.filter || null, aim: a });
+    if (p && p.obj && !(aimFits(g, a, p.obj, ctx.src) && legalTarget(g, p.obj, ctx))) picks = [];
+    else if (p && (p.opp || p.self) && !(players && playerLegal(g, p, ctx.src) && (a.player !== 'opps' || p.opp))) picks = [];
+    else if (p) picks = [p];
+  } else if (players && !perms && N === 1) {
+    // "target player" / "target opponent": the player (chosenPlayer: the AI aims at the opponent it is after; the person picks)
+    if (!T) { const o = g.targetOpp(); return o ? [{ pick: { opp: o } }] : []; }
+    const p = chosenPlayer(g, e, ctx, () => { const o = g.targetOpp(); return o ? { opp: o } : null; });
+    if (ctx.announcing) return null;
+    const q = p === undefined ? (g.targetOpp() ? { opp: g.targetOpp() } : null) : p;      // nothing announced (a trigger run on the spot): the AI's opponent
+    return q && playerLegal(g, q, ctx.src) ? [{ pick: q }] : [];
+  } else if (!players && T && !rd.divided) {
+    // permanents only: the AI takes what this much damage kills (chooseEnemyTargets); the person is asked
+    const legal = () => permCands().filter(o => (o.home || g) !== g || a.filter && a.filter.controller === 'you');
+    const per = amount != null ? amount : dmgAmount(g, e, rd, ctx, src);
+    const lethal = o => { const h = o.home || g; if (per == null) return true; if (h.isCreature(o)) return h.chars(o).toughness - (o.damage || 0) <= per || (!!src && g.srcKw(src).has('deathtouch') && per > 0); return ((o.counters || {}).loyalty || (o.counters || {}).defense || 0) <= per; };
+    const cands = legal().filter(lethal);
+    picks = (g.pilot.chooseEnemyTargets(g, cands, Math.min(N, 99), 'damage', () => (g.isHuman ? permCands() : legal())) || []).slice(0, N).map(o => ({ obj: o }));
+  } else if (g.pilot.chooseDamageTargets) {
+    picks = g.pilot.chooseDamageTargets(g, ctx, { aim: a, n: N, min, amount, divided: rd.divided, cands: (perms ? permCands().map(o => ({ obj: o })) : []).concat(players ? playerCands() : []), src }) || [];
+  }
+  if (!T) return picks.map(p => ({ pick: p }));
+  // record them, one key per target
+  picks = picks.filter(Boolean).slice(0, N);
+  ctx.picked = ctx.picked || new Map(); ctx.announced = ctx.announced || new Set();
+  picks.forEach((p, i) => {
+    const k = dmgSlot(e, i);
+    if (p.obj) { ctx.picked.set(k, [p.obj]); notePick(p.obj, ctx); if (players) (ctx.anyPick = ctx.anyPick || new Map()).set(k, { obj: p.obj }); }
+    else { (ctx.anyPick = ctx.anyPick || new Map()).set(k, p); (ctx.tpPick = ctx.tpPick || new Map()).set(k, p); }   // a player: also where "target player" picks are kept
+    ctx.announced.add(k);
+  });
+  if (!picks.length) ctx.announced.add(e);
+  if (rd.divided === 'choose' && picks.length) {
+    const n = amount != null ? amount : 0, shown = picks.map(p => (p.obj ? p.obj : gameOf(g, p)));
+    const lethalFirst = () => {
+      // the AI: enough to kill each creature it aimed at, in order, the rest on the last (a player, if one)
+      const out = picks.map(() => 1); let left = n - picks.length;
+      picks.forEach((p, i) => { if (p.obj && left > 0) { const h = p.obj.home || g, need = Math.max(1, h.isCreature(p.obj) ? h.chars(p.obj).toughness - (p.obj.damage || 0) : ((p.obj.counters || {}).loyalty || 1)); const add = Math.min(left, need - 1); out[i] += add; left -= add; } });
+      out[out.length - 1] += Math.max(0, left);
+      return out;
+    };
+    let split = n >= picks.length && g.pilot.chooseDistribution ? g.pilot.chooseDistribution(g, shown, n, ctx.src, 'damage') : null;
+    if (!(Array.isArray(split) && split.length === picks.length && split.every(v => Number.isInteger(v) && v >= 1) && split.reduce((s, v) => s + v, 0) === n)) split = n >= picks.length ? lethalFirst() : picks.map((p, i) => (i < n ? 1 : 0));
+    (ctx.dmgSplit = ctx.dmgSplit || new Map()).set(e, split);
+  }
+  if (ctx.announcing) return null;
+  return read();
+}
+
+/** The player a ref ('evt', 'evt_ctl', …) names, as a pick, or null. */
+function dmgPlayerRef(g, e, rd, ctx) {
+  const ev = ctx.evt || {}, src = ctx.src;
+  switch (rd.player) {
+    case 'evt': case 'defending': case 'attacked': {
+      const t = thatOppOf(g, ctx); if (t && !t.dead) return { opp: t };
+      if (ev.player && ev.player.you) return pickOf(g, ev.player);
+      if (ev.controller === 'you' || ev.player === g) return { self: true };
+      if (g.thatOpp && !g.thatOpp.dead) return { opp: g.thatOpp };
+      return null;
+    }
+    case 'evt_ctl': { const o = ev.obj; if (o && o.home) return pickOf(g, o.home); if (o && o.oppOwned && o.opp) return { opp: o.opp }; const t = thatOppOf(g, ctx); return t ? { opp: t } : ev.controller === 'you' ? { self: true } : null; }
+    // aim_ctl in a delayed trigger (Searing Blood: "when that creature dies this turn"): that creature's controller
+    case 'aim_ctl': { const p = rd.after && ctx.picked && ctx.picked.get(rd.after); const o = (p && p[0]) || (ctx.evt && ctx.evt.obj); return o && o.home ? pickOf(g, o.home) : null; }
+    case 'host_ctl': { const h = src && src.attachedTo; return h && h.home ? pickOf(g, h.home) : null; }
+    case 'enchanted': { const p = src && src.enchantsPlayer; return p ? pickOf(g, p) : null; }
+    case 'owner': { const o = ev.obj || (src && src.attachedTo); return o && o.ownerCard ? pickOf(g, o.ownerCard.h) : o && o.home ? pickOf(g, o.home) : null; }
+    case 'src_ctl': { const s = ev.src || ev.source; return s && s.home ? pickOf(g, s.home) : null; }
+    case 'chosen': { const p = (src && (src.chosenPlayer || src.chosenOpp)) || ctx.chosenPlayer; return p ? (p.game ? { opp: p } : p.you ? pickOf(g, p) : null) : null; }
+    default: return null;
+  }
+}
+
+/**
+ * Deal `n` damage from `src` to one recipient (120.3): a player ({ self } / { opp }) or a permanent ({ obj }). The damage is
+ * dealt by the source (its lifelink, deathtouch, infect, wither apply: Game#damageCreature / damageOpp / damageYou /
+ * damagePermanent). Returns the damage dealt.
+ */
+function dealOne(g, src, p, n, rd, ctx) {
+  if (!(n > 0) || !p) return 0;
+  const info = { src, damage: true, noPrevent: !!rd.noPrevent };
+  const by = src && ctx && src !== ctx.src && src.def ? src.def.name + ' deals ' : '';   // another object is the source (Ram Through's creature): say which
+  if (p.self) { if (g.eliminated) return 0; g.note(`    ${by}${n} damage to ${g.name}`); return g.damageYou(n, src, info); }
+  if (p.opp) { if (p.opp.dead) return 0; return g.damageOpp(p.opp, n, info); }
+  const o = p.obj, h = o && (o.home || g);
+  if (!o || !h || !damageable(g, o)) return 0;
+  const k = g.modDamage(n, src, { perm: true, own: h === g, obj: o });
+  g.note(`    ${by}${k} damage to ${h === g ? '' : h.name + "'s "}${o.def.name}`);
+  if (h.isCreature(o)) { if (rd.dieExile) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey; (ctx.damaged = ctx.damaged || []).push(o); return g.damageCreature(o, k, src, info); }
+  return g.damagePermanent(o, k, src, info);
+}
+
+function dealDamage(g, e, ctx) {
+  const rd = dmgRead(e, ctx);
+  if (rd.form === 'excess') return !!ctx.dmgDid;   // dealt by the damage effect before it (what it did is what this did)
+  if (rd.form === 'part') return !!ctx.dmgDid;
+  if (rd.unread) return skip(g, ctx, 'damage not read: ' + rd.unread);
+  if (rd.form === 'replace') {
+    // a spell's or ability's "If a source you control would deal damage this turn, it deals double that damage instead"
+    // (Insult, Quest for Pure Flame): a replacement until end of turn (or until your next turn) on this player's damage
+    if (ctx.announcing || !rd.mod) return false;
+    const T = g.table, m = Object.assign({}, rd.mod, { obj: ctx.src || null, temp: true, until: rd.mod.turn === 'next' ? 'next' : (T ? T.turnId() : g.turnKey), seq: g.turnSeq || 0 });
+    (g.turnDamageMods = g.turnDamageMods || []).push(m);
+    g.note(`    ${cardName(ctx)}: damage ${rd.mod.mult > 1 ? (rd.mod.mult === 2 ? 'doubled' : 'tripled') : 'plus ' + rd.mod.add} ${rd.mod.turn === 'next' ? 'until your next turn' : 'this turn'}`);
+    return true;
+  }
+  const T = g.table;
+  const srcs = dmgSources(g, e, rd, ctx);
+  // the targets (and the creature dealing it, when that is a target) are chosen as it goes on the stack
+  if (rd.to === 'aim') { const r = dmgAims(g, e, rd, ctx, srcs); if (ctx.announcing) return false; ctx.dmgAimed = r; }
+  if (rd.to === 'each' && rd.each && rd.each.ofAim) {
+    const p = chosenPlayer(g, e, ctx, () => { const o = g.targetOpp(); return o ? { opp: o } : null; });
+    if (ctx.announcing) return false;
+    ctx.dmgOfAim = p === undefined ? (g.targetOpp() ? { opp: g.targetOpp() } : null) : p;
+  }
+  if (ctx.announcing && !(rd.to === 'same' && rd.divided)) return false;
+  // "…excess damage is dealt to that creature's controller instead" after it: done here
+  if (rd.excess && ctx.next && (ctx.next.op === 'branch' ? (ctx.next.sub || []).some(x => x.op === 'damage' && x.rd && x.rd.form === 'excess') : ctx.next.op === 'damage' && ctx.next.rd && ctx.next.rd.form === 'excess')) ctx.skipNext = true;
+  if (!srcs.length) { if (rd.from === 'aim_own' || rd.from === 'aim') g.note('    the creature that would deal the damage is gone: no damage'); return false; }
+  // who is dealt it
+  let to = [];
+  switch (rd.volunteer ? 'volunteer' : rd.to) {
+    case 'volunteer': break;   // below: whoever takes it
+    case 'aim': to = (ctx.dmgAimed || []).slice(); break;
+    case 'same': {
+      // "…It deals 4 damage instead" (Burst Lightning): the targets of the damage it replaces
+      const b = rd.after; to = [];
+      const all = [];
+      if (b) for (let i = 0; i < 99; i++) { const k = dmgSlot(b, i), po = ctx.picked && ctx.picked.get(k), pp = (ctx.anyPick && ctx.anyPick.get(k)) || (ctx.tpPick && ctx.tpPick.get(k)); if (!po && pp === undefined) break; if (pp && (pp.opp || pp.self)) all.push({ pick: pp, ok: playerLegal(g, pp, ctx.src) }); else if (po) for (const o of po) all.push({ pick: { obj: o }, ok: legalTarget(g, o, ctx) }); }
+      // "…deals twice X damage divided as you choose among them instead" (Shatterskull Smashing): its own division of the
+      // new amount among the same targets, chosen as the spell is cast (601.2d) when it can be, else now; at least 1 each
+      if (rd.divided === 'choose' && all.length) {
+        let split = ctx.dmgSplit && ctx.dmgSplit.get(e);
+        if (!split) {
+          const n = dmgAmount(g, e, rd, ctx, srcs[0] || ctx.src);
+          if (n != null && n >= all.length) {
+            const shown = all.map(r => (r.pick.obj ? r.pick.obj : gameOf(g, r.pick)));
+            const p = g.pilot.chooseDistribution ? g.pilot.chooseDistribution(g, shown, n, ctx.src, 'damage') : null;
+            split = Array.isArray(p) && p.length === all.length && p.every(v => Number.isInteger(v) && v >= 1) && p.reduce((q, v) => q + v, 0) === n ? p : all.map((_, i) => (i === all.length - 1 ? n - (all.length - 1) : 1));
+            (ctx.dmgSplit = ctx.dmgSplit || new Map()).set(e, split);
+          }
+        }
+        if (split) all.forEach((r, i) => { r.n = split[i]; });
+      }
+      if (ctx.announcing) return false;
+      for (const r of all) if (r.ok) to.push(r.n != null ? { pick: r.pick, n: r.n } : { pick: r.pick });
+      break;
+    }
+    case 'each': {
+      const ea = rd.each, dealt = new Set(srcs);
+      if (ea.perms) {
+        const f = Object.assign({}, ea.perms, { all: undefined, controller: null, other: undefined }), c = ea.perms.controller;
+        const only = ea.ofAim ? (ctx.dmgOfAim && playerLegal(g, ctx.dmgOfAim, ctx.src) ? gameOf(g, ctx.dmgOfAim) : null) : undefined;
+        for (const h of (T ? T.games.filter(x => !x.eliminated) : [g])) {
+          if ((c === 'you' && h !== g) || (c === 'opp' && h === g)) continue;
+          if (only !== undefined && h !== only) continue;   // Brigid: the target player's
+          for (const o of h.bf) if (damageable(g, o) && !(ea.other && dealt.has(o)) && F.matches(g, f, o, ctx.src)) to.push({ pick: { obj: o } });
+        }
+      }
+      if (ea.players === 'all' || ea.players === 'you') to.push({ pick: { self: true } });
+      if (ea.players === 'all' || ea.players === 'opps' || ea.players === 'others') for (const p of g.livingOpps()) to.push({ pick: { opp: p } });
+      if (ea.players === 'opps_but_evt') { const ex = ctx.evt && (ctx.evt.opp || (ctx.evt.victim && g.opps.find(p => p.game === ctx.evt.victim))); for (const p of g.livingOpps()) if (p !== ex) to.push({ pick: { opp: p } }); }   // Kediss: "each other opponent"
+      break;
+    }
+    case 'you': to = [{ pick: { self: true } }]; break;
+    case 'player': if (rd.player === 'src_ctl' && rd.from === 'each_src') { to = [{ perSrc: true }]; break; } { const p = dmgPlayerRef(g, e, rd, ctx); if (!p) return skip(g, ctx, 'damage: no player for "' + rd.player + '" here'); to = [{ pick: p }]; break; }
+    case 'it': {
+      const objs = rd.it === 'aim' ? ((rd.after && ctx.picked && ctx.picked.get(rd.after)) || []) : rd.it === 'host' ? [ctx.src && ctx.src.attachedTo] : rd.it === 'last' ? (ctx.last || []) : [ctx.evt && ctx.evt.obj];
+      to = objs.filter(o => o && o.def && o.zone === 'battlefield').map(o => ({ pick: { obj: o } }));
+      break;
+    }
+    case 'self': to = srcs.filter(o => o.zone === 'battlefield').map(o => ({ pick: { obj: o }, own: o })); break;
+    default: return skip(g, ctx, 'damage: recipient not read');
+  }
+  // "Any opponent may have it deal 4 damage to them" (Vexing Devil, Browbeat): each such player in turn order may; the first
+  // who does is dealt it, and the effect after it reads whether anyone did (ctx.prevDid)
+  if (rd.volunteer) {
+    const n = dmgAmount(g, e, rd, ctx, srcs[0]);
+    const order = T ? (() => { const at = Math.max(0, T.games.indexOf(T.active)); return T.games.slice(at).concat(T.games.slice(0, at)).filter(h => !h.eliminated && !h.dead && (rd.volunteer === 'all' || h !== g)); })() : [];
+    for (const h of order) if (h.pilot.chooseUnlessDamage && h.pilot.chooseUnlessDamage(h, ctx, { n, src: srcs[0] })) {
+      g.note(`    ${h.name} has ${srcs[0].def.name} deal ${n} damage to them`);
+      g.dmgBatch(() => dealOne(g, srcs[0], pickOf(g, h), n, rd, ctx));
+      ctx.volunteered = h; ctx.prevDid = true; return true;
+    }
+    ctx.volunteered = null; ctx.prevDid = false;          // "If no one does, …"
+    return false;
+  }
+  if (!to.length) return false;
+  // the amounts: once per source; per player when the amount counts "they" ("…equal to the number of creatures they control")
+  const perPlayer = rd.handOf === 'pl' || e.n && /\bthey control\b|\bthat player\b|\btheir hand\b/i.test(String(e.n.formula || '') + ' ' + String((e.n.of && e.n.of.text) || ''));
+  ctx.dmgFrom = srcs;
+  let total = 0, any = false;
+  ctx.damaged = [];
+  g.dmgBatch(() => {
+    for (const src of srcs) {
+      const base = perPlayer ? null : dmgAmount(g, e, rd, ctx, src);
+      if (!perPlayer && (base == null || !Number.isFinite(base))) { skip(g, ctx, 'damage amount: ' + ((e.n && (e.n.formula || e.n.kind)) || '?')); continue; }
+      ctx.amount = base;
+      const share = rd.divided === 'evenly' ? Math.floor(base / Math.max(1, (ctx.dmgSplit && ctx.dmgSplit.get(e)) ? ctx.dmgSplit.get(e).length : to.length)) : null;
+      for (let r of to) {
+        if (rd.to === 'self' && r.own && r.own !== src) continue;
+        if (r.perSrc) r = { pick: pickOf(g, src.home || g) };   // "…deals 1 damage to its controller": this source's
+        const ownerOf = r.pick.obj ? r.pick.obj.home || g : gameOf(g, r.pick);
+        let n = perPlayer ? dmgAmount(g, e, rd, ctx, src, r.pick.obj ? pickOf(g, ownerOf) : r.pick) : r.n != null ? r.n : share != null ? share : base;
+        if (n == null || !Number.isFinite(n)) { skip(g, ctx, 'damage amount: ' + ((e.n && (e.n.formula || e.n.kind)) || '?')); continue; }
+        // "If the creature you control has trample, excess damage is dealt to that creature's controller instead" (702.19, 120.4a)
+        if (rd.excess && r.pick.obj && (rd.excessIf !== 'trample' || g.srcKw(src).has('trample'))) {
+          const o = r.pick.obj, h = o.home || g, lethal = g.srcKw(src).has('deathtouch') ? Math.min(n, 1) : Math.max(0, h.chars(o).toughness - (o.damage || 0));
+          const toIt = Math.min(n, lethal), over = n - toIt;
+          total += dealOne(g, src, r.pick, toIt, rd, ctx);
+          if (over > 0) total += dealOne(g, src, pickOf(g, h), over, rd, ctx);
+          any = true; continue;
+        }
+        if (n > 0) { total += dealOne(g, src, r.pick, n, rd, ctx); any = true; }
+      }
+    }
+  });
+  if (!perPlayer && ctx.amount == null) ctx.amount = total;
+  ctx.dmgDid = any;
+  g.dirty(); if (T) T.settle();
+  return any;
 }
 
 /** Run an effect list. Returns true if anything happened. */
@@ -5499,7 +5708,9 @@ function noteThose(g, e, ctx) {
   if (!f || f.or_self || e.op === 'branch' || e.op === 'modal') return;
   if (/^(?:they|them|it)\b/i.test(String(e.text || '').trim())) return;      // "They gain haste.": the same creatures, still "those creatures" after it
   ctx.those = null;
-  const picks = ctx.picked && ctx.picked.get(e);
+  // a damage effect keeps one key per target (dmgSlot): all of them
+  let picks = ctx.picked && ctx.picked.get(e);
+  if (e.op === 'damage' && ctx.picked) { picks = []; for (let i = 0; i < 99; i++) { const k = dmgSlot(e, i), po = ctx.picked.get(k); if (!po) { if (i) break; continue; } picks.push(...po); } }
   // the targets still legal as it resolves (an illegal one is not acted on, 608.2b, so it is not one of "those creatures")
   if (picks && picks.length) { setThose(ctx, picks.filter(o => o && !o.kind && o.zone === 'battlefield' && legalTarget(g, o, ctx))); return; }
   if (f.all && !f.zone && (f.types || []).some(t => /^(creature|permanent)$/i.test(t))) {
@@ -5641,10 +5852,6 @@ function runList(g, list, ctx) {
     }
     if (ctx.skipNext) { ctx.skipNext = false; continue; }      // already applied as part of the effect before it
     ctx.next = list[list.indexOf(e) + 1] || null; ctx.prevEff = list[list.indexOf(e) - 1] || null;
-    // "Suplex deals 3 damage to target creature. If that creature would die this turn, exile it instead" (Lava Coil): the
-    // damage marks what it hits before anything dies (dieExileMark); the clause itself is then done.
-    if (e.op === 'exile' && e.condition && DIE_EXILE.test(String(e.condition.text || '').trim())) { ctx.dieExile = false; continue; }
-    ctx.dieExile = e.op === 'damage' && !!ctx.next && ctx.next.op === 'exile' && !!ctx.next.condition && DIE_EXILE.test(String(ctx.next.condition.text || '').trim());
     // "Target player …": the player chosen as it went on the stack (chosenPlayer); gone from the game, it is not affected.
     let pinOpp = null;
     ctx.tpNow = undefined;
@@ -5675,7 +5882,9 @@ function runList(g, list, ctx) {
     }
     // "…create a 1/1 Insect. If you control six or more lands, create a copy instead": the second replaces the first.
     // ("…you may choose both instead" only widens the choice of the modes before it: moreModes, not a replacement.)
-    { const nx = ctx.next; if (nx && nx.condition && !moreModesOf(nx) && RB.insteadOf(nx) && !RB.isOtherwise(nx.condition) && F.condition(g, nx.condition, ctx) === true) {
+    // (damage dealt as one clause split in two effects, "…to each creature without flying" + "and each player" (Breath of
+    // Darigaaz): the first deals all of it, so the "instead" after the second replaces the first too)
+    { const nx = ctx.next && ctx.next.rd && ctx.next.rd.form === 'part' && e.rd && e.rd.form === 'deal' ? list[list.indexOf(e) + 2] || null : ctx.next; if (nx && nx.condition && !moreModesOf(nx) && RB.insteadOf(nx) && !RB.isOtherwise(nx.condition) && F.condition(g, nx.condition, ctx) === true) {
         // "Target creature gets +2/+2. If …, that creature gets +4/+4 instead" (Might of Old Krosa): the replacement, with no
         // target of its own, acts on what this one chose.
         const picks = ctx.picked && ctx.picked.get(e), one = nx.op === 'branch' && nx.sub && nx.sub.length === 1 ? nx.sub[0] : nx;
@@ -5763,6 +5972,20 @@ function runList(g, list, ctx) {
       const needs = o.def.tokenMana || o.def.manaAbilities.length || (h.isCreature(o) && h.hasKw(o, 'haste'));
       if (!needs) { o.tapped = true; h.dirty(); g.note(`    ${h.name} taps ${o.def.name}`); ctx.prevDid = false; continue; }
       e = Object.assign({}, e, { condition: null });
+    }
+    // "This creature deals 1 damage to target creature unless that creature's controller has this creature deal 2 damage to
+    // them" (Dwarven Scorcher; filed as two modes, read/damage.js rdUnless): no modes; that controller may take the 2 instead
+    if (e.op === 'modal' && e.rdUnless) {
+      const sub = e.modes.options[0];
+      if (!ctx.announcing && ctx.src) {
+        const tg = ((ctx.picked && ctx.picked.get(sub[0])) || [])[0], h = tg && tg.zone === 'battlefield' && legalTarget(g, tg, ctx) ? tg.home || g : null, n = e.rdUnless.n;
+        if (h && !h.eliminated && h.pilot.chooseUnlessDamage && h.pilot.chooseUnlessDamage(h, ctx, { n, src: ctx.src })) {
+          g.note(`    ${h.name} has ${ctx.src.def.name} deal ${n} damage to them`);
+          if (h === g) g.damageYou(n, ctx.src); else g.damageOpp(g.opps.find(p => p.game === h), n, { src: ctx.src, damage: true });
+          ctx.prevDid = false; any = true; continue;
+        }
+      }
+      e = { op: 'branch', sub, text: e.text };
     }
     // Barbarian Bully: "…unless a player has this creature deal 4 damage to them." Each player, in turn order from the active
     // player, may; the first who does takes the damage (dealt by the creature: infect, lifelink, prevention apply) and the effect
@@ -6108,22 +6331,6 @@ function runList(g, list, ctx) {
       if (g.table) g.table.crossDirty = true;
       ctx.prevDid = gone > 0; any = any || gone > 0; continue;
     }
-    // "For each player, ~ deals damage to that player and each creature that player controls equal to the number of creatures they control" (Incite Rebellion).
-    if (e.op === 'damage' && e.n && /^the number of creatures they control$/i.test(String(e.n.formula || '').trim())) {
-      if (ctx.announcing) { ctx.prevDid = false; continue; }
-      const sides = [g].concat(g.livingOpps().map(p => p.game)).filter(Boolean);
-      const count = new Map(sides.map(h => [h, h.bf.filter(o => h.isCreature(o)).length]));
-      if (e.target && e.target.who === 'each_player') {
-        if (count.get(g)) g.damageYou(count.get(g), ctx.src);
-        for (const p of g.livingOpps()) if (count.get(p.game)) g.damageOpp(p, count.get(p.game), { damage: true, src: ctx.src });
-        g.note(`    ${sides.map(h => h.name + ' takes ' + count.get(h)).join(', ')}`);
-      } else {
-        for (const h of sides) for (const o of h.bf.slice()) if (h.isCreature(o)) g.damageCreature(o, count.get(h), ctx.src);
-        for (const h of sides) { h.dirty(); h.sba(); }
-        if (g.table) g.table.settle();
-      }
-      ctx.prevDid = true; any = true; continue;
-    }
     // "At the beginning of each player's upkeep, that player may put an artifact, creature, or land card from their hand onto the battlefield" (Braids, Conjurer Adept).
     if (e.op === 'play_from_zone' && /^that player may put an? .* card from their hand onto the battlefield\.?$/i.test((e.text || '').trim())) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
@@ -6223,6 +6430,7 @@ function runList(g, list, ctx) {
         // "If it isn't a [subtype], it becomes a [subtype] in addition to its other types" (701.47a: amass Orcs on a Zombie Army)
         if (army && am[1]) { const sub = am[1].toLowerCase().replace(/s$/, ''); if (!F.hasSub(g, army, sub)) { army.addedSubs = (army.addedSubs || []).concat([{ sub, entry: army.bfEntries || 0 }]); g.dirty(); g.note(`    the Army is also ${/^[aeiou]/.test(sub) ? 'an' : 'a'} ${sub}`); } }
         if (amBranch && ctx.next && ctx.next.op === 'put_counter') ctx.skipNext = true;
+        ctx.amassed = army || null;   // "…where X is the amassed Army's power" (Foray of Orcs: read/damage.js statOf 'amassed')
         ctx.prevDid = !!army; any = any || !!army; continue;
       } }
     // Discover N: exile from the top until a nonland card with mana value N or less; cast it free (or take it), the rest go to the bottom.
@@ -6432,24 +6640,6 @@ function graveyardReady(g, list, ctx, min) {
 
 // After "reveal … until you reveal a … card" (peek): "put that card into your hand" and "all other cards revealed this way
 // into your graveyard" (Hermit Druid).
-// "Whenever this creature or another creature enters from your graveyard, that creature deals damage equal to its power to any
-// target" (Flayer of the Hatebound): the creature the trigger is about is the source of the damage and "its" power, not the
-// card with the trigger. (As it last was, if it has left: filter.quantity reads src.lastPower.)
-{ const damage0 = OPS.damage;
-  OPS.damage = function (g, e, ctx) {
-    const o = ctx && ctx.trigger && ctx.evt && ctx.evt.obj;
-    if (o && o !== ctx.src && o.def && (/^(?:that creature|it) deals damage equal to its power\b/i.test(String(e.text || '').trim()) || (!e.text && /^whenever [^,.]*, (?:that creature|it) deals damage equal to its power\b/i.test(String(ctx.abilityText || '').trim())))) {
-      for (const k of ['picked', 'tpPick', 'anyPick']) if (!ctx[k]) ctx[k] = new Map();   // target choices land on the real context
-      if (!ctx.announced) ctx.announced = new Set();
-      const c2 = Object.create(ctx); c2.src = o;
-      const r = damage0.call(this, g, e, c2);
-      if (c2.amount != null) ctx.amount = c2.amount;
-      return r;
-    }
-    return damage0.call(this, g, e, ctx);
-  };
-}
-
 { const mill0 = OPS.mill;
   OPS.mill = function (g, e, ctx) {
     if (ctx.revealed && /^all other cards revealed this way$|^the rest$/i.test(String((e.n && e.n.formula) || '').trim())) {
@@ -6471,13 +6661,6 @@ function graveyardReady(g, list, ctx, min) {
     }
     return mill0.call(this, g, e, ctx);
   }; }
-// "…deals that much damage" after a step that counted (ctx.amount): that number, not the data's own count.
-{ const damage0 = OPS.damage;
-  OPS.damage = function (g, e, ctx) {
-    if (!ctx.announcing && ctx.amount != null && /\bdeals? that much damage\b/i.test(String(e.text || '')) && e.n && e.n.kind === 'count') return damage0.call(this, g, Object.assign({}, e, { n: { kind: 'fixed', value: ctx.amount } }), ctx);
-    return damage0.call(this, g, e, ctx);
-  }; }
-
 // "…cards exiled with this artifact" (Serpent's Soul-Jar): what an exile by such a source put there is marked as its.
 { const exile0 = OPS.exile;
   OPS.exile = function (g, e, ctx) {

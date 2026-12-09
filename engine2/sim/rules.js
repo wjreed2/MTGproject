@@ -2,6 +2,7 @@
 const RM = require('./read/add_mana');
 const RPC = require('./read/put_counter');
 const RCT = require('./read/create_token');
+const RDMG = require('./read/damage');
 // engine2/sim — recognised "rule-changing" statics and replacement effects: token / counter /
 // damage multipliers, extra land drops, playing lands from other zones, and a few more.
 // Each is recognised from the IR's structure plus the IR's own formula / text residue.
@@ -246,21 +247,12 @@ function classifyReplacement(rec) {
   if (/^(if a source you control would deal damage to an opponent, prevent that damage and each opponent mills|if a source would deal damage to you or a permanent you control, prevent half that damage)/.test(lc(a.text))) return { kind: 'damage_prevent' };
   // Damage prevention only ever protects you or your creatures from opponents who do nothing.
   if (/^prevent all (combat )?damage that would be dealt to /.test(lc(a.text)) && !/dealt by/.test(lc(a.text))) return { kind: 'moot' };
-  // "…to an opponent or a permanent an opponent controls" (Artist's Talent, Hawkeye, Thor): their permanents too;
-  // "noncombat damage": not combat damage; "another source": not this one; "plus X, where X is <its> power".
-  // Ojer Axonil: "If a red source you control would deal an amount of noncombat damage less than Ojer Axonil's power to an
-  // opponent, that source deals damage equal to Ojer Axonil's power instead."
-  if (/^if a (white|blue|black|red|green) source you control would deal an amount of noncombat damage less than [a-z' ,-]+'s power to an opponent, that source deals damage equal to [a-z' ,-]+'s power instead\.?$/.test(lc(a.text).trim()))
-    return { kind: 'damage_mod', mult: 1, add: 0, floorPower: true, noncombat: true, colors: [{ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[/^if a ([a-z]+)/.exec(lc(a.text).trim())[1]]] };
-  const OPP_PERM = /^(?:noncombat )?damage to an opponent or a permanent an opponent controls$|^a source you control dealing damage to an opponent or a permanent an opponent controls$/i;
-  if (/damage/.test(ev) && e.op === 'damage' && scope && Object.keys(scope).every(k => k === 'controller' || k === 'colors' || k === 'other' || scope[k] == null || (k === 'text' && (/sources? you control/i.test(scope[k]) || OPP_PERM.test(String(scope[k]).trim()))))) {
-    const colors = scope.colors && scope.colors.length ? scope.colors : null;
-    const extra = { noncombat: /\bnoncombat damage\b/.test(text), perms: /permanent an opponent controls/.test(text), other: !!scope.other || /\banother source\b/.test(text), maxSpeed: /^max speed\b/.test(lc(a.text).trim()) || /max speed/.test(lc(e.condition && e.condition.text)) };
-    let m;
-    if (/triple/.test(formula)) return Object.assign({ kind: 'damage_mod', mult: 3, add: 0, colors }, extra);
-    if (/double|twice/.test(formula)) return Object.assign({ kind: 'damage_mod', mult: 2, add: 0, colors }, extra);
-    if ((m = /that (?:much|damage)(?: damage)? plus (\d+)/.exec(formula))) return Object.assign({ kind: 'damage_mod', mult: 1, add: +m[1], colors }, extra);
-    if (/that (?:much|damage)(?: damage)? plus x, where x is [a-z' ,-]+'s power/.test(formula)) return Object.assign({ kind: 'damage_mod', mult: 1, add: 0, addPower: true, colors }, extra);
+  // Damage replacements ("If a source you control would deal damage to a permanent or player, it deals double that damage
+  // instead", Torbran's "plus 2", Ojer Axonil's floor): read by read/damage.js (rd.form 'replace', rd.mod: amount, which
+  // sources, to whom, combat or not); Game#modDamage applies them. An unread one is no modifier (the card's audit flags it).
+  if (e.op === 'damage' && effs.every(x => x.op === 'damage')) {
+    const rd = e.rd && e.rd.form ? e.rd : RDMG.read(e, a, {}, 'replacement', null, lc(a.text), null, '');
+    if (rd && rd.form === 'replace') return rd.mod ? Object.assign({ kind: 'damage_mod' }, rd.mod) : null;
   }
   if (!plainScope(scope)) return null;
   // "If you would draw a card except the first one you draw in each of your draw steps, draw two cards instead."

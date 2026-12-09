@@ -1386,7 +1386,8 @@ function makeDriver(c, port, hs) {
      * (an opponent's with hexproof, shroud or protection excepted). Returns { opp } | { self: true } | { obj }.
      */
     chooseAnyTarget(g, ctx, w) {
-      const k = anyTargetKinds(w.text, w.who, w.playersOnly);
+      // the kinds read/damage.js read from the words (w.aim), else the words themselves
+      const k = w.aim ? { players: w.aim.player || null, creatures: !!w.aim.creature, walkers: !!w.aim.planeswalker, battles: !!w.aim.battle, desc: aimDesc(w.aim) } : anyTargetKinds(w.text, w.who, w.playersOnly);
       const opps = g.targetableOpps();                 // an opponent with hexproof can't be targeted (702.11b)
       const players = k.players ? opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life, _: { opp: p } })) : [];
       if (k.players === 'all' && !g.eliminated && !g.playerShroud()) players.push({ key: 'player:' + g.seat, kind: 'player', seat: g.seat, name: g.name, life: g.you.life, _: { self: true } });
@@ -1418,6 +1419,28 @@ function makeDriver(c, port, hs) {
         const key = a && [].concat(a.choose || [])[0];
         const x = all.find(y => y.key === key || (typeof key === 'number' && y.key === 'player:' + key) || (typeof key === 'string' && y.name.toLowerCase() === key.toLowerCase())) || all.find(y => y.key === dflt) || all[0];
         return x._;
+      });
+    },
+    /**
+     * Several damage targets (Arc Lightning's "one, two, or three targets", Fireball's "any number of targets", "X target
+     * creatures"): the person picks them, each once (115.3), `min` to `n` of them. `spec.cands` are the legal ones as
+     * { obj } / { opp } / { self }. Returns the picks.
+     */
+    chooseDamageTargets(g, ctx, spec) {
+      const opt = p => p.obj ? Object.assign(D.opt(p.obj), { _: p }) : (() => { const h = p.self ? g : p.opp.game; return { key: 'player:' + h.seat, kind: 'player', seat: h.seat, name: h.name, life: h.you.life, _: p }; })();
+      const all = (spec.cands || []).map(opt);
+      if (!all.length) return [];
+      const max = Math.min(spec.n, all.length), min = Math.min(spec.min != null ? spec.min : max, max);
+      const pre = D.pre && D.pre.targets ? [].concat(D.pre.targets) : null;
+      if (pre) { const out = []; for (const t of pre) { const key = typeof t === 'string' ? t : t && (t.key || (t.seat != null ? 'player:' + t.seat : null)); const x = all.find(y => y.key === key || (typeof t === 'number' && y.key === 'player:' + t)); if (x && !out.includes(x._) && out.length < max) out.push(x._); } if (out.length >= min) { D.pre.targets = []; return out; } }
+      const dfltOpp = g.targetableOpps().find(p => p === g.focusOpp()) || g.targetableOpps()[0];
+      const dflt = all.filter(x => dfltOpp && x.key === 'player:' + dfltOpp.game.seat).map(x => x.key).slice(0, Math.max(min, 1));
+      const strip = x => { const o = Object.assign({}, x); delete o._; return o; };
+      return D.ask({ kind: 'choose', what: 'targets', purpose: 'damage', min, max, source: ctx && ctx.src ? D.ref(ctx.src) : null, options: all.map(strip), default: { choose: dflt.length >= min ? dflt : all.slice(0, min).map(x => x.key) },
+        text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}${spec.amount != null ? spec.amount + ' damage' : 'damage'}${spec.divided ? ' divided' : ''} to ${min === max ? max : min + ' to ' + (spec.n >= 99 ? 'any number of' : max)} ${aimDesc(spec.aim)}${max === 1 ? '' : 's'}?` }, a => {
+        const keys = [].concat((a && a.choose) || []), out = [];
+        for (const key of keys) { const x = all.find(y => y.key === key || (typeof key === 'number' && y.key === 'player:' + key)); if (x && !out.includes(x._)) out.push(x._); }
+        return out.length >= min ? out.slice(0, max) : all.slice(0, min).map(x => x._);
       });
     },
     /**
@@ -1559,6 +1582,13 @@ function makeDriver(c, port, hs) {
  * "any target" is every player, creature, planeswalker and battle; "target player or planeswalker" names its kinds;
  * "target opponent" is the opponents only. `who` (the effect's target.who) decides when the text names none.
  */
+/** "any target", "target creature or planeswalker", "which opponent" … for a damage aim read by read/damage.js. */
+function aimDesc(a) {
+  const ks = [a.creature && 'creature', a.player === 'all' && 'player', a.player === 'opps' && 'opponent', a.planeswalker && 'planeswalker', a.battle && 'battle'].filter(Boolean);
+  if (a.player === 'all' && a.creature && a.planeswalker && a.battle) return 'any target';
+  if (ks.length === 1 && a.player) return a.player === 'all' ? 'which player' : 'which opponent';
+  return 'target ' + ks.join(' or ');
+}
 function anyTargetKinds(text, who, playersOnly) {
   const t = String(text || '').toLowerCase();
   if (/\bany (?:other )?target\b/.test(t)) return { players: 'all', creatures: true, walkers: true, battles: true, desc: 'any target' };

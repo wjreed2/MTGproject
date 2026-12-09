@@ -430,6 +430,12 @@ function makeHumanPilot(D) {
         text: `${label}: which opponent gains ${n} life?` }, a => { const k = a && [].concat(a.choose || [])[0]; return opps.find(p => k === 'player:' + p.game.seat || String(k) === String(p.game.seat)) || dflt; });
     },
     /** "Choose an opponent." as a spell resolves (Intellectual Offering): not a target, any opponent. */
+    chooseDamagedPlayer(g, seats, obj) {
+      if (seats.length <= 1) return seats[0] || null;
+      const keyOf = s => 'player:' + (s === g ? g.seat : s.game.seat), dflt = ai.chooseDamagedPlayer(g, seats, obj) || seats[0];
+      return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, options: seats.map(s => (s === g ? { key: keyOf(s), kind: 'player', seat: g.seat, name: g.name, life: g.you.life } : { key: keyOf(s), kind: 'player', seat: s.game.seat, name: s.game.name, life: s.game.you.life })), default: { choose: [keyOf(dflt)] },
+        text: `${obj.def.name}: choose a player` }, a => { const k = a && [].concat(a.choose || [])[0]; return seats.find(s => keyOf(s) === k) || dflt; });
+    },
     chooseNamedOpp(g, opps, label) {
       if (opps.length <= 1) return opps[0] || null;
       const dflt = ai.chooseNamedOpp(g, opps) || opps[0];
@@ -507,6 +513,8 @@ function makeHumanPilot(D) {
         text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}choose a player who ${why || 'draws a card'}` }, a => { const k = a && [].concat(a.choose || [])[0]; return seats.find(s => keyOf(s) === k) || dflt; });
     },
     /** "Draw up to N cards": how many. */
+    chooseDamageAmount(g, ctx, w) { return D.askNumber({ what: 'damage_amount', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': h' : 'H'}ow much damage${w && w.targets && w.targets[0] ? ' (to you and ' + w.targets[0].def.name + ')' : ''}?`, min: 0, max: Math.max(0, 999), dflt: ai.chooseDamageAmount(g, ctx, w) }); },
+    chooseEnergyPay(g, have, ctx, w) { return D.askNumber({ what: 'energy_pay', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': p' : 'P'}ay how much energy? It deals that much damage${w && w.target ? ' to ' + w.target.def.name : ''} (you have ${have})`, min: 0, max: have, dflt: ai.chooseEnergyPay(g, have, ctx, w) }); },
     chooseDrawCount(g, max, ctx) { return D.askNumber({ what: 'draw_up_to', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': d' : 'D'}raw how many cards (0 to ${max})?`, min: 0, max, dflt: ai.chooseDrawCount(g, max, ctx) }); },
     /** "You may have <that player> draw" / "<that player> may have you draw": yes or no. */
     letOppDraw(g, seat, n, ctx) { const who = seat === g ? 'you' : (seat && seat.game ? seat.game.name : 'that player'); return D.yesno({ what: 'may_draw', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': h' : 'H'}ave ${who} draw ${n === 1 ? 'a card' : n + ' cards'}?`, dflt: ai.letOppDraw(g, seat, n, ctx) }); },
@@ -581,6 +589,17 @@ function makeHumanPilot(D) {
       return false;
     },
     chooseAnyTarget(g, ctx, w) { return D.chooseAnyTarget(g, ctx, w); },
+    /** Several damage targets (Arc Lightning, Fireball): the person picks them (driver chooseDamageTargets). */
+    chooseDamageTargets(g, ctx, spec) { return D.chooseDamageTargets(g, ctx, spec); },
+    /**
+     * 616.1: damage being dealt to the person (or a permanent of theirs) that several replacements change ("plus 2" and
+     * "double"): the person chooses which applies first. `opts` = the two results.
+     */
+    chooseDamageOrder(g, opts, info) {
+      if (opts[0] === opts[1]) return opts[0];
+      const i = D.pickOne({ card: info && info.src && info.src.def ? info.src : null, text: `${info && info.src && info.src.def ? info.src.def.name + ': ' : ''}${info.n} damage is doubled and has ${info.add} added. In which order?`, options: [`double first (${opts[0]} damage)`, `add ${info.add} first (${opts[1]} damage)`], dflt: opts[0] <= opts[1] ? 0 : 1 });
+      return opts[i] != null ? opts[i] : Math.min(...opts);
+    },
     chooseTargetPlayer(g, ctx, e) { return D.chooseTargetPlayer(g, ctx, e); },
     // ── the legend rule, and the order of their own triggers (table.js / game.js hooks: live pilots only) ──
     chooseLegend(g, both) {
@@ -752,12 +771,13 @@ function makeHumanPilot(D) {
       return opts[i] || dflt;
     },
     /** "Distribute N counters among …" (601.2d): how many on each target, at least one each. */
-    chooseDistribution(g, targets, n, src) {
+    chooseDistribution(g, targets, n, src, unit) {
       if (targets.length < 2) return [n];
       const out = []; let left = n;
+      const nm = t => (t && t.def ? t.def.name : t && t.name ? t.name : 'that target'), what = unit === 'damage' ? 'damage' : 'counters', prep = unit === 'damage' ? 'to' : 'on';
       for (let i = 0; i < targets.length - 1; i++) {
         const max = left - (targets.length - 1 - i);
-        const v = D.askNumber({ what: 'distribute', card: src, text: `${src ? src.def.name + ': ' : ''}how many of the ${n} counters on ${targets[i].def.name}? (${left} left to divide)`, min: 1, max: Math.max(1, max), dflt: Math.max(1, Math.min(max, Math.round(left / (targets.length - i)))) });
+        const v = D.askNumber({ what: 'distribute', card: src, text: `${src ? src.def.name + ': ' : ''}how much of the ${n} ${what} ${prep} ${nm(targets[i])}? (${left} left to divide)`, min: 1, max: Math.max(1, max), dflt: Math.max(1, Math.min(max, Math.round(left / (targets.length - i)))) });
         out.push(v); left -= v;
       }
       out.push(left);
