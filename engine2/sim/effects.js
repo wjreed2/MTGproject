@@ -226,6 +226,7 @@ function later(g, ctx, when, fn) {
 // "When you do" / "when they do" / "when that player does": a reflexive trigger (603.12), not "if you do".
 const RL = require('./read/gain_life');   // P14: life wordings read once (e.rd)
 const RB = require('./read/branch');   // P7: conditions read once (cond.rd): "otherwise", "instead", "if you do", reflexive "when you do"
+const RSF = require('./read/sacrifice_forced');   // P16: who sacrifices what, when (e.rd)
 const NOT_CARRIED = new Set(['tpNow', 'picked', 'announced', 'announcing', 'next', 'prevDid', 'skipNext', 'aimed', 'aim', 'want', 'trigger', 'abilityText', 'evt', 'src', 'mayPay', 'resolveCount', 'replaceNext', 'lastCond', 'spell', 'phantom', 'tpPick', 'tpLast', 'tpFollow', 'anyPick', 'triggerRec']);
 function carryOf(ctx) { const c = {}; for (const k of Object.keys(ctx || {})) if (!NOT_CARRIED.has(k)) c[k] = ctx[k]; return c; }
 const PICK_ZONE = new WeakMap();     // a card chosen in a graveyard (or another zone): legal while it is still there
@@ -1627,114 +1628,167 @@ const OPS = {
     return true;
   },
   sacrifice_forced(g, e, ctx) {
-    // "Each player chooses any number of creatures they control with total power 4 or less, then sacrifices all other creatures
-    // they control." (Slaughter the Strong): each player in turn order chooses (the person is asked), then all the others are
-    // sacrificed at the same time (603.10a look-back). Total power is the sum of their powers now (a negative power lowers it).
-    // (The branch's condition is the choice: filter.condition reads it as true; this op does the choosing.)
-    { const m = /^each player chooses any number of creatures they control with total power (\d+) or less, then sacrifices all other creatures they control\.?$/i.exec(String(ctx.abilityText || (ctx.src && ctx.src.def.text) || '').trim());
-      if (m && /^then sacrifices all other creatures they control\.?$/i.test(String(e.text || '').trim())) {
-        if (ctx.announcing) return false;
-        const cap = +m[1], T = g.table, seats = T ? T.games.slice(T.games.indexOf(T.active)).concat(T.games.slice(0, T.games.indexOf(T.active))).filter(h => !h.eliminated && !h.over) : [g];
-        const plans = [];
-        for (const h of seats) {
-          const cs = h.bf.filter(o => h.isCreature(o));
-          const total = xs => xs.reduce((n, o) => n + h.chars(o).power, 0);
-          let keep = cs.length && h.pilot.chooseKeepPower ? h.pilot.chooseKeepPower(h, cs, cap, ctx.src) : [];
-          keep = (keep || []).filter(o => cs.includes(o));
-          if (total(keep) > cap) keep = [];
-          h.note(`    ${h.name} keeps ${keep.length ? keep.map(o => o.def.name).join(', ') + ' (total power ' + total(keep) + ')' : 'no creatures'}`);
-          plans.push([h, cs.filter(o => !keep.includes(o))]);
-        }
-        const LB = T || g, own = !LB.lookBack; if (own) LB.lookBack = [];
-        let n = 0;
-        try { for (const [h, gone] of plans) for (const o of gone) if (o.zone === 'battlefield' && h.sacrifice(o)) n++; } finally { if (own) LB.lookBack = null; }
-        for (const h of seats) h.sba();
-        return n > 0;
-      } }
-    // "…and sacrifices the rest": each player, every creature but the one the clause before kept.
-    if (ctx.vowed && /^the rest$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && g.table) {
-      if (ctx.announcing) return false;
-      let gone = 0;
-      for (const h of [g].concat(g.livingOpps().map(p => p.game)).filter(Boolean))
-        for (const o of h.bf.filter(x => h.isCreature(x) && !ctx.vowed.includes(x))) if (h.sacrifice(o)) gone++;
-      g.table.settle();
-      return gone > 0;
-    }
-    // "Each blocking creature is sacrificed by its controller" (Tide of War): every permanent that fits, at the whole table, each
-    // sacrificed by whoever controls it.
-    if (e.target && e.target.who === 'any' && e.target.object && e.target.object.all && /\bis sacrificed by its controller\b/i.test(e.text || ctx.parentText || '')) {
-      if (ctx.announcing) return false;
-      const f = Object.assign({}, e.target.object, { controller: null });
-      let gone = 0;
-      for (const h of g.table ? g.table.games.filter(x => !x.eliminated) : [g]) for (const o of h.bf.filter(x => F.matches(h, f, x, ctx.src))) if (h.sacrifice(o)) gone++;
-      if (g.table) g.table.settle();
-      return gone > 0;
-    }
-    const s = side(e, ctx, 'opp1');
-    // "That player sacrifices a creature of their choice" with no filter in the data: read the type off the text.
-    const tm = !(e.target && e.target.object) && /\bsacrifices? an? (creature|artifact|enchantment|planeswalker|land|permanent)\b/i.exec(e.text || '');
-    const f = (e.target && e.target.object) || (tm ? { types: [tm[1].toLowerCase()] } : undefined);
-    // "Each opponent sacrifices a creature": at a real table they choose and sacrifice.
-    if (g.table && s !== 'you' && f && !(f.or_self && !f.types && !f.sub)) {
-      const k = F.quantity(g, e.n, ctx, 1);
-      if (k == null) return skip(g, ctx, 'sacrifice amount');
-      let any = false;
-      // "Any opponent may sacrifice a creature": only worth a spare token, and only when it is about to attack.
-      const optional = /\bmay sacrifice\b/i.test(e.text || '');
-      const gm0 = /\bwith the greatest (power|mana value) among (creatures(?: and planeswalkers)?) (?:they control|that player controls)\b/i.exec((f.text || '') + ' ' + (e.text || ''));
-      const gm = gm0 && [gm0[0], gm0[1], gm0[2].toLowerCase().split(' and ').map(w => w.replace(/s$/, ''))];
-      let who = oppsFor(g, s);
-      // One chosen opponent: the one with the fewest things to choose between, so the edict takes something that matters.
-      if (who.length === 1 && !ctx.evt && !optional && !g.live) {   // the person's own choice of opponent stands
-        const has = g.livingOpps().map(p => ({ p, n: p.game.bf.filter(o => F.matches(p.game, Object.assign({}, f, { controller: null }), o, null)).length })).filter(x => x.n > 0).sort((a, b) => a.n - b.n);
-        if (has.length) who = [has[0].p];
-      }
-      // "Each player who can't discards a card" (Plaguecrafter): the players with nothing of the kind to sacrifice, decided
-      // before anyone sacrifices (all at once, 101.4).
-      if (!optional && !f.all) ctx.couldntWho = (s === 'all' ? [g] : []).concat(who.map(p => p.game)).filter(h => h && !h.bf.some(o => F.matches(h, Object.assign({}, f, { controller: null }), o, null)));
-      for (const p of who) {
-        const og = p.game;
-        let cands = og.bf.filter(o => F.matches(og, Object.assign({}, f, { controller: null }, gm ? { text: null } : {}), o, null));
-        // "… with the greatest power among creatures that player controls" (Myrkul's Edict) / "… with the greatest mana value
-        // among creatures and planeswalkers they control" (Flare of Malice): only those tied for the greatest; the player
-        // chooses among a tie.
-        if (gm) {
-          const val = o => (gm[1].toLowerCase() === 'power' ? og.chars(o).power : (o.def.mv || 0));
-          const pool = og.bf.filter(o => gm[2].some(ty => ty === 'creature' ? og.isCreature(o) : o.def.types.has(ty)));
-          const top = pool.length ? Math.max(...pool.map(val)) : null;
-          cands = cands.filter(o => val(o) === top);
-        }
-        if (optional) { if (any || g.table.active !== g) break; cands = cands.filter(o => o.isToken && og.chars(o).power <= 1); if (!cands.length) continue; }
-        for (const o of (f.all ? cands : og.pilot.chooseSacrifice(og, cands, Math.min(k, cands.length), ctx.src || null))) { og.sacrifice(o); any = true; }   // the source: the person's question names it
-      }
-      g.table.settle();
-      if (s !== 'all') return any;
-    }
-    if (s !== 'you' && s !== 'all') return false;
-    // "Sacrifice it at the beginning of the next end step" — the thing this ability just made.
-    if (ctx.last && ctx.last.length && /\b(it|them|that token|those tokens|the token)\b/i.test(e.text || '')) {
-      const victims = ctx.last.slice();
-      if (/beginning of (the|your) next upkeep/i.test(e.text || '')) later(g, ctx, /\byour next upkeep/i.test(e.text || '') ? 'yourUpkeep' : 'upkeep', () => { for (const o of victims) g.sacrifice(o); });
-      else if (/end step|end of turn/i.test(e.text || '') || e.duration === 'eot') later(g, ctx, 'end', () => { for (const o of victims) g.sacrifice(o); });
-      else for (const o of victims) g.sacrifice(o);
+    // P16: every wording is read once by read/sacrifice_forced.js (e.rd); this handler reads its fields only.
+    const rd = e.rd && e.rd.form ? e.rd : RSF.read(e, (ctx.rec && ctx.rec.a) || null, ctx.src && ctx.src.def, ctx.effText ? undefined : null);
+    if (ctx.announcing) return false;                                  // a sacrifice targets no permanent (player targets: chosenPlayer)
+    if (!rd || rd.form === 'unread') return skip(g, ctx, 'sacrifice not read: ' + ((rd && rd.unread) || e.text || ''));
+    if (rd.form === 'by' || rd.form === 'braids') return false;        // the keyword's own code / braidsEnd does it
+    const T = g.table;
+    const seatsFrom = list => { if (!T) return list; const order = T.games.slice(T.games.indexOf(T.active)).concat(T.games.slice(0, T.games.indexOf(T.active))); return order.filter(h => list.includes(h) && !h.eliminated && !h.over); };
+    const living = () => (T ? T.games.filter(h => !h.eliminated && !h.over) : [g]);
+    const by = g;                                                       // the player whose spell or ability this is (Sigarda)
+    const can = (h, o) => !h.sacProtected(o, by);
+    // all at once (101.4 then 701.21a): choices first in turn order, then every chosen permanent is sacrificed together
+    const doAll = plans => {
+      const LB = T || g, own = !LB.lookBack; if (own) LB.lookBack = [];
+      const gone = [];
+      try { for (const [h, os] of plans) for (const o of os) if (o.zone === 'battlefield' && (o.home || h) === h && h.sacrifice(o)) gone.push(o); } finally { if (own) LB.lookBack = null; }
+      if (T) T.settle(); else g.sba();
+      ctx.amount = gone.length; ctx.sacrificedAll = gone.slice(); if (gone.length === 1) ctx.sacrificed = gone[0];
+      return gone;
+    };
+    const timed = fn => {
+      if (rd.when === 'now') return fn();
+      const w = rd.when === 'yourEnd' ? 'end' : rd.when === 'cleanup' ? 'end' : rd.when;
+      later(g, ctx, w, () => { fn(); });
       return true;
+    };
+    // ---- the source itself ("sacrifice this creature") ----
+    if (rd.form === 'self') {
+      const o = ctx.src;
+      if (!o || o.zone !== 'battlefield') return false;
+      const moves = o.moves || 0;
+      return timed(() => { if (o.zone !== 'battlefield' || (o.moves || 0) !== moves) return false; const h = o.home || g; return can(h, o) && doAll([[h, [o]]]).length > 0; });
     }
-    if (!f || (f.or_self && !f.types && !f.sub)) return ctx.src ? g.sacrifice(ctx.src) : false;
-    const n = F.quantity(g, e.n, ctx, 1);
-    if (n == null) return skip(g, ctx, 'sacrifice amount');
-    let cands = F.select(g, f, ctx.src);
-    // "You may sacrifice a Zombie. If you do, draw a card": only something cheap — never the card offering it, a commander or a real creature.
-    // (an activated ability: the AI activated it to sacrifice; the person is still asked, as the text says "may")
-    if (/\byou may sacrifice\b/i.test(e.text || '') && (!ctx.activated || g.pilot.chooseMay)) {
-      if (g.pilot.chooseMay) { if (!cands.length || !g.pilot.chooseMay(g, ctx, e.text)) return false; }
-      else { cands = cands.filter(o => o !== ctx.src && !o.isCommander && (o.isToken || (o.def.mv <= 1 && !o.def.manaAbilities.length))); if (!cands.length) return false; }
+    // ---- an object an anaphor names ----
+    if (rd.form === 'that') {
+      let objs = [];
+      if (rd.of === 'last') objs = (ctx.last || []).slice();
+      else if (rd.of === 'evt') objs = ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : [];
+      else if (rd.of === 'host') { const raised = ctx.src && (g.table ? g.table.games : [g]).flatMap(h => h.bf).find(o => o.raisedBy === ctx.src); const h0 = ctx.src && (ctx.src.attachedTo || (ctx.src.zone !== 'battlefield' && ctx.src.leftHost) || ctx.src.lastHost || raised); objs = h0 ? [h0] : ctx.evt && ctx.evt.obj && ctx.evt.obj !== ctx.src ? [ctx.evt.obj] : []; }
+      else if (rd.of === 'target') { if (ctx.picked) for (const v of ctx.picked.values()) for (const o of [].concat(v || [])) if (o && o.def && !o.kind && !objs.includes(o)) objs.push(o); if (!objs.length && ctx.aimed) objs = ctx.aimed.slice(); }
+      objs = objs.filter(o => o && o.def && o.zone === 'battlefield');
+      if (!objs.length) return false;
+      const marks = objs.map(o => [o, o.moves || 0]);
+      return timed(() => {
+        const plans = new Map();
+        for (const [o, mv] of marks) {
+          if (o.zone !== 'battlefield' || (o.moves || 0) !== mv) continue;      // 400.7: a new object is not "it"
+          const h = o.home || g;
+          if (rd.who === 'you' && h !== g) continue;                           // you can sacrifice only your own (701.21a)
+          if (!can(h, o)) continue;
+          if (!plans.has(h)) plans.set(h, []); plans.get(h).push(o);
+        }
+        if (rd.may) for (const [h, os] of [...plans]) if (!(h.pilot.chooseMay ? h.pilot.chooseMay(h, ctx, e.text || rd.words) : true)) plans.delete(h);
+        return doAll([...plans]).length > 0;
+      });
     }
-    const picks = f.all ? cands : g.pilot.chooseSacrifice(g, cands, Math.min(n, cands.length), ctx.src);
-    for (const o of picks) g.sacrifice(o);
-    ctx.amount = picks.length;                     // "…search for up to that many" (Scapeshift)
-    ctx.sacrificedAll = picks.slice();             // "the number of Zombies sacrificed this way" (Empty the Laboratory)
-    if (picks.length === 1) ctx.sacrificed = picks[0];   // "If you do, … X is that creature's power" (Disciple of Freyalise)
-    return picks.length > 0;
+    // ---- "… then sacrifices the rest": each chooser keeps something ----
+    if (rd.form === 'rest') {
+      let seats;
+      if (rd.who === 'each_player') seats = seatsFrom(living());
+      else if (rd.who === 'each_opponent') seats = seatsFrom(g.livingOpps().map(p => p.game));
+      else { const h = ctx.evt && ctx.evt.opp && ctx.evt.opp.game ? ctx.evt.opp.game : oppsFor(g, side(e, ctx, 'opp1')).map(p => p.game)[0]; seats = h ? [h] : []; }
+      if (rd.keep.vowed && !ctx.vowed) return false;
+      const plans = [];
+      for (const h of seats) {
+        const pool = h.bf.filter(o => F.matches(h, Object.assign({}, rd.f, { controller: null }), o, ctx.src));
+        let keep = [];
+        if (rd.keep.vowed) keep = pool.filter(o => ctx.vowed.includes(o));
+        else if (rd.keep.power != null) {
+          const total = xs => xs.reduce((n, o) => n + h.chars(o).power, 0);
+          keep = (pool.length && h.pilot.chooseKeepPower ? h.pilot.chooseKeepPower(h, pool, rd.keep.power, ctx.src) : []) || [];
+          keep = keep.filter(o => pool.includes(o)); if (total(keep) > rd.keep.power) keep = [];
+        } else if (rd.keep.subs) {                                   // a party (700.8): up to one each of Cleric, Rogue, Warrior and Wizard
+          const ranked = h.pilot.chooseSacrifice(h, pool, pool.length).slice().reverse();
+          for (const sb of rd.keep.subs) { const fit = x => !keep.includes(x) && F.hasSub(h, x, sb); const o = (h.isHuman && h.pilot.chooseKeepN ? h.pilot.chooseKeepN(h, pool.filter(fit), 1, ctx.src, { verb: 'sacrificed', kind: sb, upTo: true }) || [] : ranked.filter(fit))[0]; if (o) keep.push(o); }
+        } else if (rd.keep.kinds) {
+          const ranked = h.pilot.chooseSacrifice(h, pool, pool.length).slice().reverse();   // most valuable first
+          for (const k of rd.keep.kinds) { const o = (h.isHuman && h.pilot.chooseKeepN ? h.pilot.chooseKeepN(h, pool.filter(x => !keep.includes(x) && (k === 'creature' ? h.isCreature(x) : x.def.types.has(k))), 1, ctx.src, { verb: 'sacrificed', kind: k }) || [] : ranked.filter(x => !keep.includes(x) && (k === 'creature' ? h.isCreature(x) : x.def.types.has(k))))[0]; if (o) keep.push(o); }
+        } else {
+          const k = rd.keep.n;
+          keep = pool.length <= k && !rd.keep.upTo ? pool.slice() : h.pilot.chooseKeepN ? h.pilot.chooseKeepN(h, pool, k, ctx.src, { upTo: rd.keep.upTo, verb: 'sacrificed' }) : pool.slice(0, k);
+          keep = (keep || []).filter(o => pool.includes(o)).slice(0, k);
+        }
+        h.note(`    ${h.name} keeps ${keep.length ? keep.map(o => o.def.name).join(', ') : 'nothing'}`);
+        plans.push([h, pool.filter(o => !keep.includes(o) && can(h, o))]);
+      }
+      return doAll(plans).length > 0;
+    }
+    // ---- "Each blocking creature is sacrificed by its controller" ----
+    if (rd.form === 'each_ctl') {
+      const plans = seatsFrom(living()).map(h => [h, h.bf.filter(x => F.matches(h, rd.f, x, ctx.src) && can(h, x))]);
+      return doAll(plans).length > 0;
+    }
+    // ---- edicts: a player sacrifices N (or all) of a kind of their choice ----
+    let players;
+    switch (rd.who) {
+      case 'you': players = [g]; break;
+      case 'each_player': players = seatsFrom(living()); break;
+      // "Choose an opponent. You and that player each sacrifice a creature" (Infernal Offering): in turn order
+      case 'you_and_chosen': { const p = g.table ? chooseOppNow(g, e, ctx) : null; players = seatsFrom([g].concat(p && p.game ? [p.game] : [])); break; }
+      case 'each_opponent': case 'any_opp': players = seatsFrom(g.livingOpps().map(p => p.game)); break;
+      // "Any number of target opponents each sacrifice …" (Will of the Abzan): every opponent that can be targeted (KNOWN GAP: the
+      // person is not offered to spare one)
+      case 'target_opponents': players = seatsFrom((g.targetableOpps ? g.targetableOpps() : g.livingOpps()).map(p => p.game || p)); break;
+      case 'any_player': players = seatsFrom(living()); break;
+      case 'defending': { const d = ctx.evt && ctx.evt.opp; players = d && d.game && !d.dead ? [d.game] : oppsFor(g, side(e, ctx, 'opp1')).map(p => p.game); break; }
+      default: {                                                         // target / that / controller: the player the ability chose or is about
+        const s = side(e, ctx, 'opp1');
+        players = s === 'you' ? [g] : s === 'all' ? seatsFrom(living()) : oppsFor(g, s).map(p => p.game);
+        // an AI's untargeted "that player" with no choice made: the opponent with the fewest things to choose between
+        if (players.length === 1 && players[0] !== g && !ctx.evt && !rd.may && !g.live && !(ctx.tpPick && ctx.tpPick.has(e)) && !(ctx.tpFollow && ctx.tpFollow.has(e))) {
+          const has = g.livingOpps().map(p => ({ p, n: p.game.bf.filter(o => F.matches(p.game, Object.assign({}, rd.f, { controller: null }), o, null)).length })).filter(x => x.n > 0).sort((a, b) => a.n - b.n);
+          if (has.length) players = [has[0].p.game];
+        }
+      }
+    }
+    players = players.filter(Boolean);
+    const candsOf = h => {
+      let cs = h.bf.filter(o => F.matches(h, Object.assign({}, rd.f, { controller: null }, rd.gm ? { text: null } : {}), o, ctx.src));
+      if (rd.other && ctx.src) cs = cs.filter(o => o !== ctx.src);
+      if (rd.notHost && ctx.src) cs = cs.filter(o => o !== ctx.src.attachedTo);
+      if (rd.notOwn) cs = cs.filter(o => o.owner && o.owner !== h);
+      if (rd.sharesWith) { const it = ctx.evt && ctx.evt.obj; const ts = it ? [...it.def.types].filter(t => ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'kindred'].includes(t)) : []; cs = cs.filter(o => ts.some(t => t === 'creature' ? h.isCreature(o) : o.def.types.has(t))); }
+      if (rd.gm) {
+        const val = o => (rd.gm.stat === 'power' ? h.chars(o).power : (o.def.mv || 0));
+        const pool = h.bf.filter(o => rd.gm.pool.some(ty => ty === 'creature' ? h.isCreature(o) : o.def.types.has(ty)));
+        const top = pool.length ? (rd.gm.least ? Math.min(...pool.map(val)) : Math.max(...pool.map(val))) : null;
+        cs = cs.filter(o => val(o) === top);
+      }
+      return cs.filter(o => can(h, o));
+    };
+    const amount = h => {
+      if (rd.half) { const k = candsOf(h).length / 2; return rd.half === 'up' ? Math.ceil(k) : Math.floor(k); }
+      if (rd.n != null) return rd.n;
+      return F.quantity(g, e.n, ctx, 1);
+    };
+    if (!rd.half && rd.n == null && !rd.any && F.quantity(g, e.n, ctx, 1) == null) return skip(g, ctx, 'sacrifice amount');
+    // "Each player who can't discards a card" (Plaguecrafter): the players with nothing of the kind, before anyone sacrifices
+    if (!rd.may && rd.form === 'choose') ctx.couldntWho = players.filter(h => !candsOf(h).length);
+    const plans = [];
+    for (const h of players) {
+      const cs = candsOf(h);
+      if (!cs.length) continue;
+      if (rd.form === 'all') { plans.push([h, cs]); continue; }
+      if (rd.who === 'any_opp' || rd.who === 'any_player') {                // "any opponent may sacrifice …": the first who does
+        if (plans.length) break;
+        const k = amount(h);
+        if (k > cs.length) continue;
+        const pick = k === 1 ? (h.pilot.chooseMaySacrifice ? h.pilot.chooseMaySacrifice(h, cs, ctx.src, { why: 'edict_may' }) : null) : null;
+        if (pick && cs.includes(pick)) plans.push([h, [pick]]);
+        continue;
+      }
+      if (rd.any) { const ps = h.pilot.chooseSacAny ? h.pilot.chooseSacAny(h, cs, ctx.src) : []; plans.push([h, (ps || []).filter(o => cs.includes(o))]); continue; }
+      const k = Math.min(amount(h) || 0, cs.length);
+      if (k <= 0) continue;
+      if (rd.may && !(ctx.activated && h === g && !h.pilot.chooseMay)) {   // (an AI that activated the ability did so to sacrifice)
+        if (h.pilot.chooseMay) { if (!h.pilot.chooseMay(h, ctx, e.text || rd.words)) continue; }
+        else { const cheap = cs.filter(o => o !== ctx.src && !o.isCommander && (o.isToken || (o.def.mv <= 1 && !o.def.manaAbilities.length))); if (cheap.length < k) continue; plans.push([h, h.pilot.chooseSacrifice(h, cheap, k, ctx.src)]); continue; }
+      }
+      plans.push([h, h.pilot.chooseSacrifice(h, cs, k, ctx.src || null)]);   // the affected player chooses (the person is asked)
+    }
+    return doAll(plans).length > 0;
   },
   // Only ever cast in response at a real table (table.js): the spell it answers is waiting to resolve.
   counter_spell(g, e, ctx) {
@@ -5123,6 +5177,7 @@ function fromGraveyard(g, e, ctx, to) {
         const p = g.borrow(owner, o, 'quiet'); if (!p) continue;
         g.move(p, 'battlefield', tapped ? { tapped: true } : undefined); ctx.last.push(p);
       }
+      for (const o of ctx.last) if (o && ctx.src) o.raisedBy = ctx.src;   // "that creature" of the Aura that raised it (Necromancy, when unattached)
       if (ctx.last.length) g.note(`    onto the battlefield under your control: ${ctx.last.map(o => o.def.name).join(', ')}`);
       return ctx.last.length > 0;
     } }
@@ -5360,6 +5415,7 @@ function putOf(g, e, ctx, rd, f) {
       pick.putBy = ctx.src;                         // "if it wasn't put onto the battlefield with this ability" (Kodama of the East Tree)
       g.move(pick, 'battlefield', { tapped });
     }
+    ctx.last = picks.filter(o => o.zone === 'battlefield');   // "That creature gains haste. Sacrifice the creature at the beginning of the next end step." (Sneak Attack)
     return true;
   }
   if (rd.pool === 'revealed') {
@@ -5730,7 +5786,6 @@ function winterReturn(g) {
 
 // Braids, Arisen Nightmare: sacrifice something cheap; each opponent either sacrifices a permanent sharing a type
 // with it or loses 2 life and hands you a card.
-const BRAIDS = /each opponent may sacrifice a permanent (?:of their choice )?that shares a card type with it/i;
 function braidsEnd(g, ctx, list) {
   if (!g.table) return false;
   // Each sentence runs in its own coverage frame (engine2/sim/coverage.js), credited only for what it really did.
@@ -6191,7 +6246,7 @@ function thoseOp(g, e, ctx) {
   return Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: undefined, up_to: undefined, object: { types: f.types, all: true, among: ctx.those, amongAt: ctx.thoseAt } }) });
 }
 function runList(g, list, ctx) {
-  if (ctx.trigger && !ctx.announcing && list && list.length && BRAIDS.test(ctx.abilityText || '') && list[0].op === 'sacrifice_forced') return braidsEnd(g, ctx, list);
+  if (ctx.trigger && !ctx.announcing && list && list.length && list[0].op === 'sacrifice_forced' && list[0].rd && list[0].rd.form === 'braids') return braidsEnd(g, ctx, list);
   if (ctx.trigger && !ctx.announcing && list && list.length && WINTER.test(ctx.abilityText || '') && list[0].op === 'exile') return winterReturn(g);
   let any = false;
   if (ctx.phantom == null) ctx.phantom = (list || []).some(isPhantom);
@@ -6557,7 +6612,7 @@ function runList(g, list, ctx) {
       if (nx) continue; }
     // "Sacrifice them at the beginning of the next end step" (Mobilize) filed with its timing as a condition: the op
     // itself delays it (sacrifice_forced / exile of what was just made), so run it without the condition.
-    if (e.condition && !!RB.flow(e.condition, 25) && e.op === 'sacrifice_forced' && ctx.last && ctx.last.length && /\b(it|them|that token|those tokens|the token)\b/i.test(e.text || '') && /next (end step|upkeep)/i.test(e.text || '')) {
+    if (e.condition && e.op === 'sacrifice_forced' && e.rd && e.rd.condRead) {   // (read/sacrifice_forced.js: the condition is its timing)
       const did = run(g, [Object.assign({}, e, { condition: null })], ctx); any = any || did; ctx.prevDid = did;
       continue;
     }
@@ -6727,11 +6782,13 @@ function runList(g, list, ctx) {
     // permanents they control, then sacrifices the rest." (Cataclysmic Gearhulk, Cataclysm-style)
     // v7 splits "Each player chooses …, then sacrifices / destroy the rest" into choose + the removal of "the rest": read them as one.
     const restOf = x => x && /\bthe rest\b/i.test((x.text || '') + ' ' + ((x.target && x.target.object && x.target.object.text) || '') + ' ' + ((x.n && x.n.formula) || ''));
-    const chooseRest = e.op === 'choose' && ctx.next && (ctx.next.op === 'sacrifice_forced' || ctx.next.op === 'destroy') && restOf(ctx.next)
+    // (a sacrifice of "the rest" reads its own choice: read/sacrifice_forced.js form 'rest'; the choose before it is its)
+    if (e.op === 'choose' && e.rdBy === 'sacrifice_forced') { ctx.prevDid = true; continue; }
+    const chooseRest = e.op === 'choose' && ctx.next && ctx.next.op === 'destroy' && restOf(ctx.next)
       ? (e.text || '').replace(/\.\s*$/, '') + (ctx.next.op === 'destroy' ? '. Destroy the rest' : ', then sacrifices the rest') : null;
     if (chooseRest) { e = Object.assign({}, e, { op: ctx.next.op, text: chooseRest }); ctx.skipNext = true; }
     { const cm = /each player chooses (an? [a-z, ]+?) from among the nonland permanents they control, then sacrifices the rest/i.exec(e.text || '');
-      if (cm && (e.op === 'sacrifice_forced' || e.op === 'destroy' || !OPS[e.op])) {
+      if (cm && (e.op === 'destroy' || !OPS[e.op])) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         const kinds = cm[1].toLowerCase().split(/,\s*(?:and\s+)?|\s+and\s+/).map(w => w.replace(/^an?\s+/, '').trim()).filter(Boolean);
         let gone = 0;
@@ -6748,7 +6805,7 @@ function runList(g, list, ctx) {
       } }
     // "Each player chooses a creature or planeswalker they control, then sacrifices the rest." (Single Combat)
     { const sm = /each player chooses an? (creature|planeswalker)(?: or (creature|planeswalker))? they control, then sacrifices the rest/i.exec(e.text || '');
-      if (sm && (e.op === 'sacrifice_forced' || e.op === 'destroy' || !OPS[e.op])) {
+      if (sm && (e.op === 'destroy' || !OPS[e.op])) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         const kinds = [sm[1], sm[2]].filter(Boolean).map(k => k.toLowerCase());
         const fits = (h, o) => kinds.some(k => k === 'creature' ? h.isCreature(o) : o.def.types.has(k));
@@ -6915,16 +6972,6 @@ function runList(g, list, ctx) {
       if (made.size) g.note(`    ${[...made].map(([k, v]) => k + ' creates ' + v + '× ' + ((e.sub[0].token && e.sub[0].token.name) || 'token')).join(', ')}`);
       ctx.prevDid = made.size > 0; any = any || made.size > 0; continue;
     }
-    // "That player chooses up to two creatures they control, then sacrifices the rest" (Archfiend of Depravity).
-    if (e.op === 'sacrifice_forced' && e.n && /^the rest$/i.test(String(e.n.formula || '').trim())) {
-      const h = ctx.evt && ctx.evt.opp && ctx.evt.opp.game;
-      if (ctx.announcing || !h || h.eliminated) { ctx.prevDid = false; continue; }
-      const keep = (/up to (\w+)/i.exec(e.text || '') || [])[1]; const k = F.WORD_NUM[String(keep || 'two').toLowerCase()] || 2;
-      const cs = h.bf.filter(o => h.isCreature(o)).sort((a, b) => (b.isCommander ? 100 : 0) + h.chars(b).power + b.def.mv - ((a.isCommander ? 100 : 0) + h.chars(a).power + a.def.mv));
-      const rest = cs.slice(k);
-      if (rest.length) { g.note(`    ${h.name} keeps ${cs.slice(0, k).map(o => o.def.name).join(', ')} and sacrifices ${rest.length}`); for (const o of rest) h.sacrifice(o); h.flush(); if (g.table) g.table.settle(); }
-      ctx.prevDid = rest.length > 0; any = any || rest.length > 0; continue;
-    }
     const fn = OPS[e.op];
     let did = false;
     // Shrinking or changing an opponent's creatures does nothing here: they never block or attack.
@@ -6932,7 +6979,7 @@ function runList(g, list, ctx) {
     // "Its controller creates a 3/3 Elephant" / "gains life equal to its power": the player whose permanent was removed.
     // "That source's controller sacrifices that many permanents" (Phyrexian Obliterator): a damage trigger's source's controller
     // (damage-events.js evt.sourceCtl) does it, as that player.
-    if (fn && !ctx.announcing && ctx.trigger && ctx.evt && ctx.evt.sourceCtl && /^that source'?s controller\b/i.test(String(e.text || '').trim()) && (e.op === 'sacrifice_forced' || FOLLOW_OPS.has(e.op))) {
+    if (fn && !ctx.announcing && ctx.trigger && ctx.evt && ctx.evt.sourceCtl && ((e.op === 'sacrifice_forced' && e.rd && e.rd.who === 'source_ctl') || (FOLLOW_OPS.has(e.op) && /^that source'?s controller\b/i.test(String(e.text || '').trim())))) {
       const sc = ctx.evt.sourceCtl, f0 = e.target && e.target.object;
       const tm = !f0 && /\b(permanents?|creatures?|lands?|artifacts?)\b/i.exec(e.text || '');
       const e2 = Object.assign({}, e, { text: String(e.text).replace(/^that source'?s controller\s+/i, ''), target: Object.assign({}, e.target, { who: 'you' }, tm ? { object: { types: [tm[1].toLowerCase().replace(/s$/, '')] } } : {}) });
