@@ -937,7 +937,7 @@ console.log('a four-player table');
 
   {
     const tp = "Until your next turn, your life total can't change and you gain protection from everything. All permanents you control phase out.";
-    const prot = card('Test Phase', { mana_cost: '{W}', types: T(['Instant']), colors: ['W'], abilities: [{ kind: 'static', effects: [{ op: 'phase_out', target: { who: 'you', object: { types: ['permanent'], controller: 'you', all: true } }, text: 'All permanents you control phase out.' }], text: tp }] });
+    const prot = card('Test Phase', { mana_cost: '{W}', types: T(['Instant']), colors: ['W'], abilities: [{ kind: 'static', effects: [{ op: 'restriction', target: { who: 'you' }, duration: 'until_your_next_turn', text: "Until your next turn, your life total can't change" }, { op: 'phase_out', target: { who: 'you', object: { types: ['permanent'], controller: 'you', all: true } }, text: 'All permanents you control phase out.' }], text: tp }] });
     const titan = card('Test Eater', { mana_cost: '{4}', types: T(['Creature'], ['Eldrazi']), pt: { power: '7', toughness: '7' }, keywords: [{ name: 'Annihilator', param: '2' }] });
     const brText = 'If an opponent would mill one or more cards, they mill twice that many cards instead.';
     const bru = card('Test Mill Doubler', { mana_cost: '{2}', types: T(['Artifact']), abilities: [{ kind: 'static', effects: [{ op: 'restriction', text: brText }], text: brText }] });
@@ -957,9 +957,9 @@ console.log('a four-player table');
     const seen0 = gg[0].foreignBf().filter(o => o.home === gg[2] || gg[2].bf.includes(o)).length;
     require('../engine2/sim/effects').run(gg[2], ph.def.statics[0].a.effects, { src: ph, spell: true, abilityText: tp }); 
     const life2 = gg[2].you.life; gg[2].loseLife(5); gg[0].opps.find(p => p.game === gg[2]).life = 1;
-    check('phased-out permanents and a locked life total are out of reach', gg[2].shielded && gg[2].you.life === life2 && seen0 > 0 && gg[0].foreignBf().filter(o => gg[2].bf.includes(o)).length === 0, [gg[2].shielded, gg[2].you.life, seen0]);
+    check('phased-out permanents and a locked life total are out of reach', (gg[2].phased || []).length > 0 && gg[2].you.life === life2 && seen0 > 0 && gg[0].foreignBf().filter(o => gg[2].bf.includes(o)).length === 0, [(gg[2].phased || []).length, gg[2].you.life, life2, seen0]);
     tt.active = gg[2]; gg[2].yourTurn(false);
-    check('…until that player\'s next turn', !gg[2].shielded && gg[0].foreignBf().some(o => gg[2].bf.includes(o)));
+    check('…until that player\'s next turn', !(gg[2].phased || []).length && gg[0].foreignBf().some(o => gg[2].bf.includes(o)));
   }
 
   {
