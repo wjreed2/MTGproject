@@ -427,7 +427,8 @@ function classifyStatic(rec, e) {
     const words = st.words;
     const typeTest = d => !words || words.some(w => w === 'permanent' ? d.isPermanent : w === 'colorless' ? !(d.colors || []).length : (d.types.has(w) || d.subLc.includes(w) || d.types.has(w.replace(/s$/, '')) || d.subLc.includes(w.replace(/s$/, ''))));
     const mvOk = d => st.mvMax == null || (d.mv || 0) <= st.mvMax;
-    return Object.assign({}, st, { test: d => typeTest(d) && mvOk(d), objTest: st.milled ? (o, g) => o.fromLibKey === g.turnKey : null });
+    const objTest = st.milled ? (o, g) => o.fromLibKey === g.turnKey : st.landSub ? o => o.def.subLc.includes(st.landSub) : null;
+    return Object.assign({}, st, { test: d => (!words || words.length > 0) && typeTest(d) && mvOk(d), objTest });
   }
   return null;
 }

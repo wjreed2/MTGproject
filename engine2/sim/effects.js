@@ -3348,6 +3348,8 @@ const OPS = {
           if (one) { grant(g, one, Object.assign({}, rd, { dur: 'turn' }), ctx); return true; }
           return false;
         }
+        // "choose one of them. You may play that card this turn" (Party Thrasher): the chooser picks one
+        if (rd.chooseOne && pool.length > 1) { const one = (g.pilot.chooseCards(g, pool, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the card you may play`) || []).filter(o => pool.includes(o))[0] || pool[0]; pool.splice(0, pool.length, one); }
         // a card in another player's exile (Hostage Taker's creature) is played through a stand-in in this player's exile
         const mine = pool.map(o => (o.home && o.home !== g && o.zone === 'exile' ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);
         for (const o of mine) grant(g, o, rd, ctx);
@@ -5252,7 +5254,18 @@ function castNow(g, e, ctx, rd, ff) {
     case 'last': {
       let cands = (ctx.last || []).filter(o => o && (o.zone === 'exile' || o.zone === 'library'));
       if (!cands.length) return false;
+      // another player's card ("that player exiles cards from the top of their library …": Bismuth Mindrender): cast through a stand-in
+      cands = cands.map(o => (o.home && o.home !== g && o.zone === 'exile' ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);
       if (!rd.free) { const o = cands.find(x => !x.def.isLand); return !!(o && castPaidNow(g, o, rd, ctx)); }
+      if (rd.altPay) {
+        // paying life / energy equal to its mana value instead of its mana cost (Bismuth Mindrender, Amped Raptor)
+        const o = cands.find(x => !x.def.isLand); if (!o) return false;
+        const n = o.def.mv || 0, pc = g.you.pcounters || {}, can = rd.altPay === 'life' ? g.you.life - n > 0 : (pc.energy || 0) >= n;
+        if (!can || (g.pilot.mayCast ? !g.pilot.mayCast(g, o, rd.altPay) : g.pilot.priority(g, o) <= 0 || (rd.altPay === 'life' && g.you.life <= n + 8))) return false;
+        const info = g.castable(o, 'free'); if (!info) return false;
+        if (rd.altPay === 'life') { g.note(`    pay ${n} life`); g.loseLife(n); } else { pc.energy -= n; g.note(`    pay ${n} energy`); }
+        g.cast(o, info); return true;
+      }
       // "An opponent chooses a nonland card exiled this way. You may cast … the other cards": they take the best one away.
       if (rd.oppChooses) { const worst = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv)[0]; cands = cands.filter(o => o !== worst); }
       return castFreeNow(g, cands, rd.max, { exileAfter: rd.copyAfter || rd.exileAfter }) > 0;
@@ -5303,6 +5316,12 @@ function castNow(g, e, ctx, rd, ff) {
 function manifestOf(g, e, ctx, rd) {
   if (ctx.announcing) return false;
   if (rd.ctrl) { const h = ctx.exiledControllers && ctx.exiledControllers[0]; return !!(h && !h.eliminated && h.manifest(null, false)); }
+  if (rd.oppLib) {
+    // "manifest the top card of that player's library" (Orochi Soul-Reaver): their card, face down under your control
+    const that = (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp) || g.thatOpp || null, h = that && that.game;
+    const c = h && !h.eliminated && h.you.library[0]; if (!c) return false;
+    const p = g.borrow(h, c, 'quiet'); return !!(p && g.manifest(p, false));
+  }
   if (rd.dread) {
     // Manifest dread: look at the top two, manifest one, the other goes to the graveyard.
     const top = g.you.library.slice(0, 2);

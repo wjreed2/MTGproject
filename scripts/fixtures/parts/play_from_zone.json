@@ -1898,6 +1898,301 @@
      }
     }
    ]
+  },
+  {
+   "card": "Titania, Nature's Force",
+   "variation": "graveyard: lands of a type (Forests)",
+   "text": "You may play Forests from your graveyard.",
+   "steps": [
+    {
+     "put": "me:Titania, Nature's Force"
+    },
+    {
+     "graveyard": [
+      "me:Stomping Ground",
+      "me:Reliquary Tower"
+     ]
+    },
+    {
+     "options": {
+      "me:Stomping Ground": true,
+      "me:Reliquary Tower": false
+     }
+    },
+    {
+     "play": "me:Stomping Ground"
+    },
+    {
+     "where": {
+      "me:Stomping Ground": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hazezon, Shaper of Sand",
+   "variation": "graveyard: lands of a type (Deserts)",
+   "text": "You may play Desert lands from your graveyard.",
+   "steps": [
+    {
+     "put": "me:Hazezon, Shaper of Sand"
+    },
+    {
+     "graveyard": [
+      "me:Desert of the Fervent",
+      "me:Reliquary Tower"
+     ]
+    },
+    {
+     "options": {
+      "me:Desert of the Fervent": true,
+      "me:Reliquary Tower": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Apex of Power",
+   "variation": "exile: until end of turn, cast spells from among them",
+   "text": "Exile the top seven cards of your library. Until end of turn, you may cast spells from among them.",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Reliquary Tower"
+     ]
+    },
+    {
+     "cast": "me:Apex of Power"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Reliquary Tower": false
+     }
+    },
+    {
+     "play": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stolen Strategy",
+   "variation": "opponent's library: until end of turn, mana as though any colour",
+   "text": "At the beginning of your upkeep, exile the top card of each opponent's library. Until end of turn, you may cast spells from among those exiled cards, and you may spend mana as though it were mana of any color to cast those spells.",
+   "steps": [
+    {
+     "put": "me:Stolen Strategy"
+    },
+    {
+     "top": [
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "fire": "me:Stolen Strategy",
+     "event": "upkeep"
+    },
+    {
+     "options": {
+      "op:Serra Angel@me": true
+     }
+    },
+    {
+     "play": "op:Serra Angel",
+     "by": "me",
+     "colour": "G",
+     "pool": 5
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Bismuth Mindrender",
+   "variation": "opponent's library: cast now by paying life",
+   "text": "Whenever this creature deals combat damage to a player, that player exiles cards from the top of their library until they exile a nonland card. You may cast that card by paying life equal to the spell's mana value rather than paying its mana cost.",
+   "steps": [
+    {
+     "put": "me:Bismuth Mindrender"
+    },
+    {
+     "top": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "fire": "me:Bismuth Mindrender",
+     "event": "deal_combat_damage",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1,
+      "me:life": "-4"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Orochi Soul-Reaver",
+   "variation": "opponent's library: manifest their top card",
+   "text": "Whenever one or more creatures you control deal combat damage to a player, create a Treasure token and manifest the top card of that player's library.",
+   "steps": [
+    {
+     "put": "me:Orochi Soul-Reaver"
+    },
+    {
+     "top": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "fire": "me:Orochi Soul-Reaver",
+     "event": "deal_combat_damage",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "me:Hill Giant": 1
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Capricious Sliver",
+   "variation": "a granted trigger: exile, you may play it this turn",
+   "text": "Sliver creatures you control have \"Whenever this creature deals combat damage to a player, exile the top card of your library. You may play that card this turn.\"",
+   "steps": [
+    {
+     "put": "me:Capricious Sliver"
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "fire": "me:Capricious Sliver",
+     "event": "deal_combat_damage",
+     "opp": "op",
+     "granted": true
+    },
+    {
+     "options": {
+      "me:Hill Giant": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "You Find Some Prisoners",
+   "variation": "opponent's library: choose one of them, until the end of your next turn",
+   "text": "Exile the top three cards of target opponent's library. Choose one of them. Until the end of your next turn, you may play that card, and you may spend mana as though it were mana of any color to cast it.",
+   "steps": [
+    {
+     "top": [
+      "op:Serra Angel",
+      "op:Hill Giant",
+      "op:Divination"
+     ]
+    },
+    {
+     "cast": "me:You Find Some Prisoners",
+     "modes": [
+      1
+     ],
+     "aim": "player:op",
+     "pickCard": "Serra Angel"
+    },
+    {
+     "playable": {
+      "op:Serra Angel": "me",
+      "op:Hill Giant": null
+     }
+    },
+    {
+     "nextTurn": "me"
+    },
+    {
+     "playable": {
+      "op:Serra Angel": "me"
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Serra Angel",
+     "Hill Giant",
+     "Divination"
+    ]
+   }
+  },
+  {
+   "card": "Party Thrasher",
+   "variation": "exile: choose one of them, this turn",
+   "text": "At the beginning of your first main phase, you may discard a card. If you do, exile the top two cards of your library, then choose one of them. You may play that card this turn.",
+   "steps": [
+    {
+     "put": "me:Party Thrasher"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Opt"
+      ]
+     }
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Divination"
+     ]
+    },
+    {
+     "fire": "me:Party Thrasher",
+     "k": 0,
+     "event": "main_phase",
+     "pickCard": "Hill Giant"
+    },
+    {
+     "options": {
+      "me:Hill Giant": true,
+      "me:Divination": false
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "may_discard": true,
+    "discard": "Opt"
+   }
   }
  ]
 }

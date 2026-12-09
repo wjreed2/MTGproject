@@ -120,6 +120,7 @@ function classify(e, rd, w, at, def, a) {
   // ── another player acts ──
   if ((who === 'owner' || who === 'controller' || who === 'target_player' || who === 'target_opponent') && /^(?:they|that player|its owner) puts? (?:it|that card) onto the battlefield\b/.test(w) && from === 'library') { rd.form = 'owner_put'; return; }
   if (/^that player may put an? .* card from their hand onto the battlefield$/.test(w.replace(/\.$/, ''))) { rd.form = 'each_put_hand'; return; }
+  if (/\bmanifest the top card of (?:that player'?s|target player'?s|target opponent'?s|their) library\b/.test(w) && !/^(?:they|that player|its controller)\b/.test(w)) { rd.form = 'manifest'; rd.oppLib = true; return; }
   if (who && !['you', 'any'].includes(who) && !(who === 'target_player' && /^you\b/.test(w))) { rd.form = 'unread'; rd.unread = 'another player plays: ' + w; return; }
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }
@@ -213,7 +214,22 @@ function classify(e, rd, w, at, def, a) {
       return;
     }
     if (/pay life equal to its mana value rather than/.test(at) || /play one of those cards/.test(w)) { rd.form = 'permit_one'; rd.lifeCost = /pay life equal to its mana value/.test(at); return; }
-    if (/^choose (?:one|n|\d+) of them\b/.test(w) || /^choose one of them\b/.test(w)) { rd.form = 'unread'; rd.unread = 'choose one of the exiled cards: ' + w; return; }
+    // "…then choose one of them. You may play that card this turn." (Party Thrasher, You Find Some Prisoners): one of them
+    if (/^(?:if you do, exile [^.]*, then )?choose one of them\b/.test(w) || (/^choose one of them\.?$/.test(w))) {
+      const rest = /choose one of them\.\s*(.*)$/.exec(w) || /choose one of them\. ([^]*)$/.exec(at);
+      const tail = rest ? rest[1] : '';
+      rd.form = 'permit'; rd.chooseOne = true; rd.dur = durOf(tail, '', null) || durOf(w, at, e);
+      if (!rd.dur || !/\byou may (?:play|cast) that card\b/.test(tail + ' ' + at)) { rd.form = 'unread'; rd.unread = 'choose one of the exiled cards: ' + w; }
+      return;
+    }
+    // "Until end of turn, you may cast spells from among them / those exiled cards" (Apex of Power, Stolen Strategy)
+    if (/^(?:until end of turn, )?you may cast spells from among (?:them|those (?:exiled )?cards|the exiled cards)\b/.test(w) && !/\b(?:if|only|during)\b/.test(w.replace(/,? and you may spend mana as though it were mana of any colou?r to cast (?:those|these|them) spells\.?$/, ''))) {
+      rd.form = 'permit'; rd.verb = 'cast'; rd.dur = durOf(w, at, e) || 'turn'; rd.anyMana = rd.anyMana || ANY_MANA.test(w); return;
+    }
+    // "You may cast that card by paying life equal to the spell's mana value / an amount of {E} equal to its mana value rather
+    // than paying its mana cost" (Bismuth Mindrender, Amped Raptor): cast now, for that instead of its mana cost
+    { const pc = /^you may cast (?:that card|it) by paying (life|an amount of \{e\}) equal to (?:its|the spell'?s|that spell'?s) mana value rather than paying its mana cost\.?$/.exec(w);
+      if (pc) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = true; rd.altPay = /life/.test(pc[1]) ? 'life' : 'energy'; return; } }
     // "You may cast that card. If you don't, …" (Chandra, Torch of Defiance): cast now, during resolution, for its cost (608.2g)
     if (/^you may cast (?:that card|it|the exiled card)$/.test(w) && !/\b(?:during|for as long|until|this turn|while)\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'last'; rd.max = 1; rd.free = false; return; }
     rd.form = 'permit'; rd.dur = durOf(w, at, e);
@@ -232,6 +248,7 @@ function staticOf(w, at, dt) {
   const t = w || at;
   let m;
   if (/^you may play lands from your graveyard\.?$/.test(t)) return { kind: 'lands_from_graveyard' };
+  if ((m = /^you may play ([a-z]+?)(?:s| lands) from your graveyard\.?$/.exec(t)) && m[1] !== 'land') return { kind: 'cast_from', zone: 'graveyard', lands: true, landsOwn: true, words: [], landSub: m[1] };
   if ((m = /(?:you may |^)(play lands and )?cast ([a-z, ]+?) spells from the top of your library/.exec(t))) {
     const words = m[2].replace(/ spells\b/g, '').split(/,? and |, | or |\/| and\/or /).map(x => x.trim()).filter(Boolean);
     if (words.some(x => !/^[a-z]+$/.test(x))) return null;
@@ -258,22 +275,25 @@ function staticOf(w, at, dt) {
   return null;
 }
 
-function read(e, a, def) {
+function read(e, a, def, nested) {
   if (!e || e.op !== 'play_from_zone') return null;
   const own = lc(e.text).replace(/\.$/, '');
   const at = lc(a && a.text);
   const f = (e.target && e.target.object) || {};
-  const key = own + '|' + at.length + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_from || '') + '>' + (e.zone_to || '') + '|' + (f.text || '') + '|' + (e.duration || '');
+  const key = (nested ? 'n|' : '') + own + '|' + at.length + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_from || '') + '>' + (e.zone_to || '') + '|' + (f.text || '') + '|' + (e.duration || '');
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = { key, own, words: own || at, form: null };
   e.rd = rd;
-  const isStatic = a && a.kind === 'static';
+  const isStatic = a && a.kind === 'static' && !nested;
   // a standing permission first (a permanent's static), then the effect forms
   if (isStatic) { const st = staticOf(own, at, lc(def && def.text)); if (st) { rd.form = 'static'; rd.st = st; rd.from = e.zone_from || null; return rd; } }
   if (isStatic && (/^you may play lands from the top of your library\.?$/.test(own || at) || /you may play lands from the top of your library\.?$/.test(at) && !own)) { rd.form = 'static'; rd.st = { kind: 'lands_from_top' }; return rd; }
   if (isStatic && /^you may play a land from your graveyard$/.test(own)) { rd.form = 'static'; rd.st = { kind: 'lands_from_graveyard', once: true }; return rd; }
   if (isStatic && !own && /you may play lands from your graveyard\.?$/.test(at)) { rd.form = 'static'; rd.st = { kind: 'lands_from_graveyard' }; return rd; }
-  classify(e, rd, own || (isStatic ? at : ''), at, def, a);
+  // no words of its own: the ability's sentence that gives the permission (a granted ability's text keeps its quotes)
+  const clause = !own && !isStatic ? ((/(?:^|[."]\s*)((?:until [^,]*, )?you may (?:play|cast|put)\b[^."]*)/.exec(at) || [])[1] || '') : '';
+  if (clause) rd.words = clause;
+  classify(e, rd, own || (isStatic ? at : clause), at, def, a);
   // a permanent's static ability never resolves: only a standing permission (rd.st) or another part's reading does anything
   if (isStatic && def && def.isPermanent && !['static', 'by', 'none'].includes(rd.form)) { rd.unread = 'standing permission: ' + (own || at).slice(0, 140); rd.form = 'unread'; }
   return rd;
@@ -282,12 +302,15 @@ function read(e, a, def) {
 // The rd of an effect, read now if it has none (an effect the engine builds at runtime).
 function of(e, a, def) { return (e && e.rd) || read(e, a, def) || {}; }
 
-function walk(effs, a, def) {
+function walk(effs, a, def, nested) {
   for (const e of effs || []) {
     if (!e || typeof e !== 'object') continue;
-    if (e.op === 'play_from_zone') read(e, a, def);
-    walk(e.sub, a, def); walk([].concat(e.then || []), a, def); walk([].concat(e.else || []), a, def);
-    if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), a, def);
+    if (e.op === 'play_from_zone') read(e, a, def, nested);
+    // the effects of an ability a static grants ("Sliver creatures you control have 'Whenever …, exile … You may play that
+    // card this turn'") resolve as that ability's, not as a standing permission
+    const inner = nested || (a && a.kind === 'static' && e.op !== 'branch');
+    walk(e.sub, a, def, inner); walk([].concat(e.then || []), a, def, inner); walk([].concat(e.else || []), a, def, inner);
+    if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), a, def, inner);
   }
 }
 function parse(def) {

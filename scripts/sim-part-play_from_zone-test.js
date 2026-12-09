@@ -176,7 +176,8 @@ function runRow(r) {
         og.move(sp, 'stack');
         t.stack.push({ kind: 'spell', g: og, obj: sp, label: sp.def.name, ctx: {}, resolve: () => { og.move(sp, sp.def.isPermanent ? 'battlefield' : 'graveyard'); } });
       }
-      const rec = o.def.triggers[st.k || 0];
+      const gk = st.granted ? g.rules().grantTriggers.filter(k => k.src === o)[st.k || 0] : null;   // a trigger it grants (in quotation marks): on itself
+      const rec = gk ? gk.rec : o.def.triggers[st.k || 0];
       const evt = Object.assign({ obj: st.evtObj ? refOf(st.evtObj) : o, controller: st.controller || 'you' }, st.opp ? { opp: g.opps.find(p => p.game === G(st.opp)) } : {}, st.event ? { event: st.event } : {});
       g.queue.push({ src: o, rec, evt }); settle();
     } else if (st.turn) {
