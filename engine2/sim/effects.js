@@ -997,7 +997,9 @@ const OPS = {
       if (!T) return false;
       if (ctx.announcing) {
         if (ctx.aim && ctx.aim.kind === 'spell') { ctx.picked.set(e, [ctx.aim]); return false; }
-        const cands = T.stack.filter(it => it.kind === 'spell' && it.obj && it.obj !== ctx.src && counterFits(e, it));
+        const f = e.target && e.target.object || {};
+        const cands = T.stack.filter(it => it.kind === 'spell' && it.obj && it.obj !== ctx.src && counterFits(e, it)
+          && (!f.controller || f.controller === 'any' || (f.controller === 'you' ? it.g === g : f.controller === 'opp' ? it.g !== g : true)));
         const it = cands.length ? (g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, cands, ctx.src) : cands[cands.length - 1]) : null;
         if (it) ctx.picked.set(e, [it]);
         return false;
@@ -1428,7 +1430,9 @@ const OPS = {
       // A triggered or activated ability ("When this creature enters, counter target spell": Mystic Snake): any spell on the
       // stack the text allows, your own included (the AI's pilot picks an opponent's).
       if (T && !ctx.spell) {
-        const cands = T.stack.filter(it => it.kind === 'spell' && it.obj && it.obj !== ctx.src && counterFits(e, it));
+        const f = e.target && e.target.object || {};
+        const cands = T.stack.filter(it => it.kind === 'spell' && it.obj && it.obj !== ctx.src && counterFits(e, it)
+          && (!f.controller || f.controller === 'any' || (f.controller === 'you' ? it.g === g : f.controller === 'opp' ? it.g !== g : true)));
         const it = cands.length ? (g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, cands, ctx.src) : cands[cands.length - 1]) : null;
         if (it) ctx.picked.set(e, [it]);
       }
@@ -3949,6 +3953,20 @@ function removal(g, e, ctx, act) {
   // "Exile up to one target creature you own" (Meneldor, Swift Savior): the cards that are yours — what you control and own,
   // and anything of yours another player controls — never a permanent an opponent owns.
   const youOwn = !f.all && /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b/i.test(e.text || '');
+  if (!f.all && e.target.who === 'any' && !f.controller && (f.types || []).includes('permanent')) {
+    // An unrestricted "target permanent" can be controlled by either player. Keep both sides in the legal target set.
+    const cands = g.bf.concat(T ? g.foreignBf() : []).filter(o => F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src, ctx.evt && ctx.evt.obj)
+      && !(g.isForeign(o) && ((o.home || g).hasKw(o, 'hexproof') || (o.home || g).hasKw(o, 'shroud'))));
+    const n = (e.target && e.target.n_targets) || 1;
+    const optional = !!(e.target && e.target.up_to) || /\b(you may|up to)\b/i.test(e.text || '');
+    const picks = chosen(g, e, ctx, () => {
+      const opposing = cands.filter(o => g.isForeign(o));
+      if (!g.isHuman && opposing.length) return g.pilot.chooseEnemyTargets(g, opposing, Math.min(n, opposing.length), e.op);
+      return g.pilot.chooseCreatures(g, cands, n, optional ? 'permanent_optional' : 'permanent', ctx);
+    });
+    for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); act(o, g.isForeign(o) ? o.home : undefined); }
+    return picks.length > 0;
+  }
   if (f.controller === 'you' || youOwn) {                                   // blink / self-bounce: your own permanent
     const it = f.other && ctx.trigger && ctx.evt && ctx.evt.obj !== ctx.src ? ctx.evt.obj : null;      // "return another permanent": not the one that just entered
     const cands = !youOwn ? g.bf.filter(o => o !== it && F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj))
