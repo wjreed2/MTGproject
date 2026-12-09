@@ -93,6 +93,11 @@ function runRow(r) {
       const rec = o.def.triggers[st.k || 0];
       const evt = Object.assign({ obj: st.evtObj ? bfRef(st.evtObj).o : o, controller: 'you' }, st.opp ? { opp: g.opps.find(p => p.game === G(st.opp)) } : {});
       g.queue.push({ src: o, rec, evt }); settle();
+    } else if (st.addCounter) {
+      const { g, o } = bfRef(st.addCounter); g.addCounter(o, st.kind, st.n); settle();
+    } else if (st.combat) {
+      // { combat: "me:Hill Giant", as: "attacking" | "blocking" | null }: the creature's combat state, for statics that read it
+      const { g, o } = bfRef(st.combat); o.attacking = st.as === 'attacking' ? (o.attacking || true) : null; o.blocking = st.as === 'blocking' ? t.active.turnKey : null; if (st.as && !t.active.combat) t.active.combat = { attackers: [], blocked: new Map() }; for (const x of t.games) x.dirty(); if (t.epoch != null) t.epoch++;
     } else if (st.top) {
       const [seat, name] = st.top.split(':'), g = G(seat), c = g.you.library.find(x => x.def.name === name);
       if (!c) throw new Error('not in library: ' + st.top);

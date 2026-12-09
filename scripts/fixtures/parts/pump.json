@@ -2571,6 +2571,131 @@
      "why": "X=2: 3 doubled twice:"
     }
    ]
+  },
+  {
+   "card": "Devilish Valet",
+   "variation": "doubling its own power when another creature enters (701.10b), until end of turn",
+   "text": "Whenever another creature you control enters, double this creature's power until end of turn.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Devilish Valet",
+     "Hill Giant",
+     "Memnite"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Devilish Valet"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "me:Devilish Valet": "2/3"
+     },
+     "why": "1 doubled:"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "expect": {
+      "me:Devilish Valet": "4/3"
+     },
+     "why": "2 doubled:"
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "expect": {
+      "me:Devilish Valet": "1/3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Crescendo of War",
+   "variation": "static for each counter on the source: keeps updating",
+   "text": "Attacking creatures get +1/+0 for each strife counter on this enchantment. Blocking creatures you control get +1/+0 for each strife counter on this enchantment.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Crescendo of War",
+     "Hill Giant"
+    ],
+    "op": [
+     "Craw Wurm",
+     "Memnite"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Crescendo of War",
+     "counters": {
+      "strife": 2
+     }
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "3/3"
+     },
+     "why": "not attacking or blocking:"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "op:Memnite"
+    },
+    {
+     "combat": "op:Craw Wurm",
+     "as": "attacking"
+    },
+    {
+     "expect": {
+      "op:Craw Wurm": "8/4"
+     },
+     "why": "an opponent's attacker gets it too (\"attacking creatures\"):"
+    },
+    {
+     "combat": "me:Hill Giant",
+     "as": "blocking"
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "5/3"
+     },
+     "why": "blocking, yours:"
+    },
+    {
+     "combat": "op:Memnite",
+     "as": "blocking"
+    },
+    {
+     "expect": {
+      "op:Memnite": "1/1"
+     },
+     "why": "blocking, not yours: no bonus"
+    },
+    {
+     "addCounter": "me:Crescendo of War",
+     "kind": "strife",
+     "n": 1
+    },
+    {
+     "expect": {
+      "me:Hill Giant": "6/3",
+      "op:Craw Wurm": "9/4"
+     },
+     "why": "a third counter: it keeps updating:"
+    }
+   ]
   }
  ]
 }
