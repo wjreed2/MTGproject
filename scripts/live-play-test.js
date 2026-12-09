@@ -3824,6 +3824,7 @@ for (const c of require('./fixtures/playtest-cards-ko.json').cards) if (!ALL.has
   check('Boseiju, Who Endures (the person\'s): channel offered from the hand; asked for the target (the AI\'s Sol Ring offered, not its basic Swamp)', !!A.a && !!tq && tq.options.some(x => x.name === 'Sol Ring') && tq.options.some(x => x.name === 'Arcane Signet') && !tq.options.some(x => x.name === 'Swamp'), { a: !!A.a, opts: tq && tq.options.map(o => o.name), refused: refusals(A) });
   check('…Sol Ring destroyed, Boseiju discarded; the AI ("that player") searched out a land with a basic land type', at(T, 1, 'Sol Ring') === 'graveyard' && at(T, 0, 'Boseiju, Who Endures') === 'graveyard' && at(T, 1, 'Arcane Signet') === 'battlefield' && searched, { ring: at(T, 1, 'Sol Ring'), b: at(T, 0, 'Boseiju, Who Endures'), searched });
 }
+
   // (OM cards, the house Omnath deck: where the person chooses — Risen Reef's "you may put it onto the battlefield", Conduit of
   // Worlds' target card and whether to cast it, Wrenn and Seven's "any number of land cards"; AI side and every sentence in
   // scripts/sim-playtest-om-test.js)
@@ -3856,6 +3857,18 @@ for (const c of require('./fixtures/playtest-cards-ko.json').cards) if (!ALL.has
     const g = T.games[0], isl = g.bf.find(o => o.def.name === 'Island');
     check('Wrenn and Seven 0 (the person\'s): asked which land cards (any number, none allowed); they pick the Island: it enters tapped, the Swamp stays in hand', !!q && q.min === 0 && !!isl && isl.tapped && at(T, 0, 'Swamp') === 'hand',
       { q: q && { min: q.min, max: q.max, opts: q.options.map(x => x.name) }, isl: !!isl && isl.tapped, sw: at(T, 0, 'Swamp'), refused: refusals(A), labels: A.labels });
+  }
+  {
+    let modes = null, target = null;
+    const { A, T } = scenario(deckOf([real('Hullbreaker Horror'), real('Sol Ring'), real('Opt')], 'Island'), deckOf([], 'Island'),
+      { 0: { battlefield: ['Hullbreaker Horror', 'Sol Ring', 'Island', 'Island'], hand: ['Opt'] }, 1: {} },
+      { turn(ctx) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !this.did) { this.did = true; return { type: 'cast', card: { name: 'Opt' } }; } return null; },
+        ask(p) {
+          if (p.kind === 'modes' && p.card && p.card.name === 'Hullbreaker Horror') { modes = p; return { modes: [1] }; }
+          if (p.kind === 'choose' && p.what === 'targets' && p.source && p.source.name === 'Hullbreaker Horror') { target = p; const ring = p.options.find(o => o.name === 'Sol Ring'); return ring ? { choose: [ring.key] } : null; }
+          return null;
+        } }, { maxTurns: 1 });
+    check('Hullbreaker Horror (the person’s): its trigger offers up to one mode, and the person can choose the permanent mode and target Sol Ring', !!modes && modes.min === 0 && modes.max === 1 && !!target && /permanent/i.test(target.text) && at(T, 0, 'Sol Ring') === 'hand', { modes: modes && { min: modes.min, max: modes.max, text: modes.text }, target: target && target.text, ring: at(T, 0, 'Sol Ring'), refused: refusals(A) });
   }
   const after = [1, 2].map(seed => sim.tracePod(batchPod, { seed }).lines.join('\n'));
   check('batch traces identical before and after loading and running the live driver', after.every((t, k) => t === batchBefore[k]));

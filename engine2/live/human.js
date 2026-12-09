@@ -271,9 +271,10 @@ function makeHumanPilot(D) {
     },
     chooseCreatures(g, cands, n, purpose, ctx) {
       if (n <= 0 || !cands.length) return [];
-      const min = (purpose === 'copy' && !(ctx && ctx.copyTarget)) || purpose === 'draw_watch' ? 0 : Math.min(n, 1);     // Tamiyo's +1: "up to two" (none allowed)     // "you may have it enter as a copy": none is allowed; "a copy of target creature" is a target
+      const min = (purpose === 'copy' && !(ctx && ctx.copyTarget)) || purpose === 'draw_watch' || purpose === 'permanent_optional' ? 0 : Math.min(n, 1);     // Tamiyo's +1: "up to two" (none allowed)     // "you may have it enter as a copy": none is allowed; "a copy of target creature" is a target
       if (min && cands.length === 1 && n >= 1) return cands.slice();
-      return D.choose({ what: 'targets', purpose, text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a creature' : 'up to ' + n + ' creatures'}${purpose ? ' ' + purposeWord(purpose) : ''}`, cands, min, max: n, dflt: ai.chooseCreatures(g, cands, n, purpose, ctx), source: ctx && ctx.src });
+      const noun = purpose && purpose.startsWith('permanent') ? 'permanent' : 'creature';
+      return D.choose({ what: 'targets', purpose, text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a ' + noun : 'up to ' + n + ' ' + noun + 's'}${purpose ? ' ' + purposeWord(purpose) : ''}`, cands, min, max: n, dflt: ai.chooseCreatures(g, cands, n, purpose, ctx), source: ctx && ctx.src });
     },
     chooseOwnTargets(g, cands, max, info) {
       if (!cands.length || max <= 0) return [];
@@ -334,9 +335,10 @@ function makeHumanPilot(D) {
       if (opts.length <= k && !(e.modes && e.modes.upTo)) return opts.map((_, i) => i);      // "you may choose both instead" still asks: one or both
       const dflt = ai.chooseModes(g, e, ctx);
       const texts = opts.map((o, i) => (o.map(x => x.text || (x.op === 'create_token' && x.token && x.token.name ? `Create a ${x.token.name} token` : x.op)).join(' ').trim() || 'mode ' + (i + 1)).slice(0, 120));
-      const lo = e.modes && e.modes.upTo ? 1 : k;          // "you may choose two instead" (Flame of Anor): one or two
+      const upToOne = /\bchoose up to one\b/i.test(e.text || '');
+      const lo = upToOne ? 0 : e.modes && e.modes.upTo ? 1 : k;          // "you may choose two instead" (Flame of Anor): one or two
       return D.ask({ kind: 'modes', card: ctx && ctx.src ? D.opt(ctx.src) : null, min: lo, max: k, options: texts.map((text, index) => ({ index, text })), default: { modes: dflt },
-        text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${lo < k ? 'one or ' + (k === 2 ? 'two' : k) + ' modes' : k === 1 ? 'one mode' : k + ' modes'}` }, a => {
+        text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${upToOne ? 'up to one mode' : lo < k ? 'one or ' + (k === 2 ? 'two' : k) + ' modes' : k === 1 ? 'one mode' : k + ' modes'}` }, a => {
         const picks = [...new Set([].concat((a && a.modes) || []).map(Number).filter(i => i >= 0 && i < opts.length))];
         return picks.length >= lo && picks.length <= k ? picks : dflt;
       });
