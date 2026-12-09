@@ -36,33 +36,10 @@ function phyWay(c, k) {
   return o;
 }
 
-// What an add_mana effect produces, as units. `identity` is the commander's colour
-// identity string (e.g. 'R', 'WUB'). `anyUnit` is the unit an "any colour" effect makes ('WUBRG', from
-// engine2/sim/read/add_mana.js); without it the non-fixed kinds are clamped to the identity — off-identity mana
-// is never needed by a legal deck.
-function parseProduced(mana, n, identity, anyUnit) {
-  const any = anyUnit || (identity && identity.length ? identity : 'C');
-  const count = Math.max(0, Math.floor(n == null ? 1 : n));
-  const s = String(mana == null ? '' : mana).trim();
-  let unitsOnce;
-  if (/^two mana of different colou?rs$/i.test(s)) unitsOnce = [any, any];
-  else if (/^[WUBRGC](\s+and\s+[WUBRGC])+$/i.test(s)) unitsOnce = s.toUpperCase().match(/\b[WUBRGC]\b/g);
-  else if (!s || /any|chosen|identity|that color|one color/i.test(s)) unitsOnce = [any];
-  else {
-    const braced = (s.match(/\{([WUBRGCS])\}/gi) || []).map(t => t[1].toUpperCase());
-    let letters = braced.length ? braced : (/^[WUBRGC]+$/i.test(s) ? s.toUpperCase().split('') : []);
-    if (!letters.length && /^[WUBRGC](\s*(,|or|,\s*or)\s*[WUBRGC])+$/.test(s)) letters = s.match(/[WUBRGC]/g);
-    if (!letters.length) return null;                                            // unparseable — caller logs
-    const norm = letters.map(l => (l === 'S' ? 'C' : l));
-    // "{U}, {B}, or {R}" and "{U}/{B}/{R}" are a choice of one; "{C}{C}{C}" is all three.
-    unitsOnce = /\bor\b|,|\}\s*\/\s*\{/i.test(s) ? [[...new Set(norm)].join('')] : norm;
-  }
-  // Some IR writes "{B}{R}" with n = 2, counting the symbols rather than repeats: that is one {B}{R}.
-  const reps = unitsOnce.length > 1 && count === unitsOnce.length ? 1 : count;
-  const out = [];
-  for (let i = 0; i < reps; i++) out.push(...unitsOnce);
-  return out;
-}
+// What an add_mana effect's mana field produces, as units (the words are read in engine2/sim/read/add_mana.js, `produced`).
+// `identity` is the commander's colour identity string (e.g. 'R', 'WUB'); `anyUnit` is the unit a non-fixed field makes
+// ('WUBRG' for any colour), else the identity. Effects read on load carry e.rd: use RM.units(e.rd, n, env) for those.
+function parseProduced(mana, n, identity, anyUnit) { return require('./read/add_mana').produced(mana, n, identity, anyUnit); }
 
 const unitPays = (unit, pip) => { for (const c of pip) if (unit.includes(c)) return true; return false; };
 // Narrow units first, so flexible mana is kept for later pips.

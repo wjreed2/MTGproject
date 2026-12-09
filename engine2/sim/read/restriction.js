@@ -149,14 +149,8 @@ function blimOf(k) { const p = String(k).split(':'); return { rule: p[1], n: p[2
 
 // ── how a static restriction is honoured (rules.classifyRestriction) ───────────────────────────────────────────────
 const UNTAP_STATIC = /(?:this [a-z]+|~|it) doesn'?t untap during your untap step|enchanted (?:creature|permanent|artifact|land) doesn'?t untap during its controller'?s untap step|(?:creatures|artifacts|lands|permanents)(?: and (?:creatures|artifacts|lands))? don'?t untap during their controllers'? untap steps?/;
-function manaPersists(e, at) {
-  const t = lc(e.text) + ' ' + lc(at);
-  if (!(e.restriction_kind === 'mana_persists' || /don'?t lose (this|unspent [a-z ]*)?\s*mana as steps and phases end/.test(t))) return null;
-  if (/converts?|becomes? colorless/.test(t)) return null;                            // Kruphix: the mana turns colourless
-  const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
-  const m = /don'?t lose unspent ([a-z]+) mana/.exec(t);
-  return { colors: m && COL[m[1]] ? [COL[m[1]]] : null };
-}
+// "You don't lose unspent green mana …" / "… becomes colorless instead": read/add_mana.js persists (P9) reads it: { colors, into } | null.
+function manaPersists(e, at) { return require('./add_mana').persists(lc(e.text) + ' ' + lc(at), e.restriction_kind); }
 function staticOf(e, a) {
   const at = lc(a && a.text), et = lc(e.text), t = (et + ' ' + at).trim(), k = e.restriction_kind;
   // "You may play an additional land on each of your turns" (Exploration arrives as a restriction): Game#landPlays.
@@ -164,7 +158,7 @@ function staticOf(e, a) {
   // "This creature can't be blocked by creatures with power N or less": Table#canBlock reads the printed line (def.rdr.blockedPowerLe).
   if (/^this creature can'?t be blocked by creatures with power \d+ or less\.?$/.test(at.trim())) return { kind: 'read_elsewhere' };
   if (!k || k === 'other') {
-    if (!k && manaPersists(e, at)) return { kind: 'mana_persists', colors: manaPersists(e, at).colors };
+    if (!k && manaPersists(e, at)) return Object.assign({ kind: 'mana_persists' }, manaPersists(e, at));
     return null;
   }
   if (kwsFor(e, a)) return { kind: 'kw_restriction' };                 // Game#continuous
@@ -175,7 +169,7 @@ function staticOf(e, a) {
     case 'cant_untap': return UNTAP_STATIC.test(t) ? { kind: 'read_elsewhere' } : null;     // Game#_untapLocks
     case 'cant_be_countered': return /can'?t be countered/.test(t) ? { kind: 'read_elsewhere' } : null;   // Table#uncounterable
     case 'no_max_hand_size': return { kind: 'read_elsewhere' };                             // Game#noMaxHand
-    case 'mana_persists': return manaPersists(e, at) ? { kind: 'mana_persists', colors: manaPersists(e, at).colors } : null;
+    case 'mana_persists': return manaPersists(e, at) ? Object.assign({ kind: 'mana_persists' }, manaPersists(e, at)) : null;
     case 'loses_abilities':
       if (/^creatures your opponents control lose ([a-z ]+) and can'?t have or gain \1\.?$/.test(at.trim()) && /^trample$/.test((/lose ([a-z ]+) and/.exec(at) || [])[1] || '')) return { kind: 'read_elsewhere' };   // Game#_chars (Archetype of Aggression)
       return /^enchanted creature\b/.test(at.trim()) && /loses all (other )?abilities/.test(t) ? { kind: 'read_elsewhere' } : null;   // Game#cast: the Aura neuters its host

@@ -9,7 +9,7 @@ const START_LIFE = 40;   // as engine2/sim/game.js (Commander)
 // logged against the card — never approximated in the deck's favour.
 
 const F = require('./filter');
-const { parseProduced, parseCost } = require('./mana');
+const { parseCost } = require('./mana');
 const { tokenDef, copyFace } = require('./cards');
 const R = require('./rules');
 const RS = require('./read/restriction');   // P8: restriction wordings read once (e.rd)
@@ -2957,13 +2957,15 @@ const OPS = {
     return true;
   },
   add_mana(g, e, ctx) {
-    const n = F.quantity(g, e.n, ctx, RM.count(e, ctx && ctx.ability && ctx.ability.text));
+    const n = RM.kindOf(e, ctx && ctx.ability && ctx.ability.text) === 'each_among' ? 1 : F.quantity(g, e.n, ctx, RM.count(e, ctx && ctx.ability && ctx.ability.text));
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'mana amount: ' + ((e.n && e.n.formula) || e.text || ''));
     // A runaway doubling (landfall mana feeding more landfall) can ask for millions; no game needs more than this.
-    const units = parseProduced(e.mana, Math.min(n, 500), g.identity, RM.anyUnit(e, ctx && ctx.ability && ctx.ability.text));
-    if (!units) return skip(g, ctx, 'mana type: ' + e.mana);
+    const units = g.manaUnits(ctx && ctx.src, e, Math.min(n, 500), ctx && ctx.ability && ctx.ability.text);
+    if (!units) return skip(g, ctx, 'mana type: ' + ((e.rd && e.rd.unread) || e.mana));
     // "Add three mana of any one color" as a spell or trigger resolves: one colour for all of it, chosen now (106.1b: the
     // player chooses as the effect resolves). The AI takes the colour its hand asks for most (pilot.chooseColor).
+    // "Choose a color. Add … of that color" (Nykthos): the colour the choose op before it named (ctx.chosenColor).
+    if (e.rd && e.rd.colours === 'choose' && ctx && ctx.chosenColor) for (let i = 0; i < units.length; i++) units[i] = ctx.chosenColor;
     if (units.length > 1 && RM.oneColour(e, ctx && ctx.ability && ctx.ability.text) && units.every(u => u === units[0]) && units[0].length > 1) {
       const opts = units[0];
       let c = g.pilot.chooseManaColour ? g.pilot.chooseManaColour(g, ctx.src, opts, units.length) : null;
@@ -2972,6 +2974,9 @@ const OPS = {
       g.note(`    ${units.length} mana of one colour: {${c}}`);
     }
     for (const u of units) g.you.pool.push(u);
+    // "Until end of turn, you don't lose this mana as steps and phases end": these units stay (Game#emptyPool).
+    const am = ctx && ctx.ability ? RM.ability(ctx.ability) : null;
+    if ((e.rd && e.rd.lasts === 'turn') || (am && am.lasts === 'turn')) { g.you.keepUnits = (g.you.keepUnits || []).filter(k => k.key === g.turnKey).concat(units.map(u => ({ u, key: g.turnKey }))); if (ctx) ctx.manaKept = true; }
     g.dirty();
     return units.length > 0;
   },
@@ -4317,7 +4322,8 @@ function restrictOnce(g, e, ctx, rd) {
     }
     case 'mana_persists': {
       if (ctx.announcing) return false;
-      const syms = rd.colors || [];
+      if (ctx.manaKept) return true;                                                // "…this mana": kept by the add itself (OPS.add_mana)
+      const syms = (rd.colors && rd.colors.length ? rd.colors : ((ctx.abilityText || '').match(/\{[WUBRG]\}/g) || []).map(x => x[1]));
       g.persistTurn = { key: g.turnKey, colors: syms.length ? syms.join('') : 'all' };
       return true;
     }
@@ -5759,6 +5765,18 @@ function runList(g, list, ctx) {
         g.note(`    until end of turn, ${sub === 'land' ? 'lands' : sub + 's'} tapped for mana add an additional {${pips[1].toUpperCase()}}`);
         ctx.prevDid = true; any = true; continue;
       } }
+    // "At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value" (Mana Drain): the amount
+    // is what it is now; the mana comes with a delayed trigger at your next precombat main phase (Game: atMain).
+    if (e.op === 'add_mana' && e.rd && e.rd.delay === 'next_main') {
+      if (ctx.announcing) continue;
+      const n = F.quantity(g, e.n, ctx, RM.count(e, ctx.abilityText));
+      if (n == null || !Number.isFinite(n)) { skip(g, ctx, 'mana amount: ' + ((e.n && e.n.formula) || e.text || '')); continue; }
+      const units = g.manaUnits(ctx.src, e, Math.min(n, 500), ctx.abilityText);
+      if (!units) { skip(g, ctx, 'mana type: ' + ((e.rd && e.rd.unread) || e.mana)); continue; }
+      (g.atMain = g.atMain || []).push({ key: g.turnKey, f: g.delayed(() => { for (const u of units) g.you.pool.push(u); g.dirty(); g.note(`    ${cardName(ctx)}: add ${units.map(u => '{' + u + '}').join('')}`); }, ctx.src || null, 'At the beginning of your next main phase') });
+      g.note(`    at the beginning of your next main phase: ${units.length} mana`);
+      ctx.prevDid = true; any = true; continue;
+    }
     // Leyline Tyrant: "you may pay any amount of {R}. When you do, it deals that much damage to any target."
     { const pa = e.condition && RB.flow(e.condition, 9);
       if (pa) {

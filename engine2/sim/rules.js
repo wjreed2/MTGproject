@@ -13,7 +13,7 @@ const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
 
 // A replacement scope the kernel can honour without knowing the source: "you" and nothing else.
 const plainScope = s => !s || Object.keys(s).every(k => k === 'controller' || s[k] == null || s[k] === false || (k === 'text' && /^(a |any )?sources? you control$/i.test(s[k])));
-const { parseCost, parseProduced } = require('./mana');
+const { parseCost } = require('./mana');
 
 // ── Granted abilities the IR left as text ("Enchanted creature has 'Whenever this creature…'") ──
 // A small, closed grammar: a trigger or cost the kernel has an event for, and effects made of the
@@ -112,8 +112,8 @@ const CHOICES_ASSUMED = new Set(['color', 'creature_type', 'basic_land_type', 'c
 function restrictionKeywords(e, a) { return e && e.op === 'restriction' && e.restriction_kind ? RS.of(e, a).kws : null; }
 /** A static restriction with a kind: how the kernel reads it, or null (a logged skip). */
 function classifyRestriction(rec, e) { return e && e.op === 'restriction' && e.restriction_kind && e.restriction_kind !== 'other' ? RS.of(e, rec.a, 'static').st : null; }
-/** "You don't lose unspent green mana as steps and phases end": { colors } (null colours = every colour) | null. */
-function manaPersists(rec, e) { return RS.manaPersists(e, rec.a.text); }
+/** "You don't lose unspent green mana …" / "… that mana becomes colorless instead": { colors, into } | null (read/add_mana.js persists). */
+function manaPersists(rec, e) { return RM.persists(lc(e.text) + ' ' + lc(rec.a.text), e.restriction_kind); }
 // "Prevent all [combat] damage that would be dealt to <permanents> you control." as a static ability (615.1a): read in
 // Game#staticShield / table.js preventsCombat. Only plain filters (the fields filter.js matches exactly) and no
 // condition; anything else ("other", "attacking", "noncombat", a source) stays a logged skip or another reader's.
@@ -172,11 +172,19 @@ function structuredGrant(rec, e, f, text) {
     if (gr.kind === 'mana' || sub.every(x => x.op === 'add_mana')) {
       const am = sub.find(x => x.op === 'add_mana');
       if (!am || mana) return null;
-      if (sub.some(x => x.op === 'restriction') || /spend this mana only|can'?t be spent/.test(qt)) return null;   // restricted mana: not granted as free mana
-      const w = lc(am.mana);
-      const n = am.n && am.n.kind === 'fixed' ? am.n.value : 1;
-      const units = parseProduced(/any|chosen/.test(w) ? 'any' : String(am.mana || '').toUpperCase(), n, null);
-      return units ? { kind: 'grant_mana', filter, attached, tap: gr.cost_tap !== false, sac, any: /any|chosen/.test(w), anyColour: RM.colours(am.mana, am.text || qt) === 'any', units, n, condition: cond } : null;
+      // restricted mana (Nexos: "Spend this mana only on costs that contain {X}"): granted with the restriction read
+      let only = null;
+      if (sub.some(x => x.op === 'restriction') || /spend this mana only|can'?t be spent/.test(qt)) {
+        const sp = RM.spend(RM.spendSentence(qt) || (sub.find(x => x.op === 'restriction') || {}).text || '');
+        if (sp.unread || sp.freeze) return null;
+        only = sp;
+      }
+      const k = RM.kindOf(am, qt), rd = am.rd || RM.read(am, qt);
+      const n = am.n && am.n.kind === 'fixed' ? am.n.value : rd.n || 1;
+      if (k !== 'fixed' && k !== 'any' && k !== 'identity' && k !== 'own_colours') return null;   // a granted "chosen colour" ability: not a plain grant
+      const units = RM.units(k === 'fixed' ? rd : { colours: 'fixed', once: ['WUBRG'] }, n, {});
+      // "…have '{T}: Add one mana of any of this creature's colors'" (Katilda): each creature's own colours (Game#sources).
+      return units ? { kind: 'grant_mana', filter, attached, tap: gr.cost_tap !== false, sac, any: k !== 'fixed', anyColour: k === 'any', own: k === 'own_colours', oneColour: !!rd.oneColour, units, n, condition: cond, only } : null;
     }
     if (sac) return null;
     return { kind: 'grant_activated', filter, attached, cost: { tap: !!gr.cost_tap, mana }, effects: sub, text: e.text || a.text, condition: cond };
@@ -193,6 +201,8 @@ function classifyReplacement(rec) {
   // Counter replacements (Doubling Season, Hardened Scales, Vorinclex …) and "enters with an additional counter" are read by
   // read/put_counter.js (rd.form 'modify' / 'enters_extra'); Game#rules collects them, Game#putCounters applies them.
   if (e.op === 'put_counter' && effs.every(x => x.op === 'put_counter') && effs.every(x => { const rd = RPC.read(x, a, null, 'replacement'); return rd && !rd.unread && (rd.form === 'modify' || rd.form === 'enters_extra'); })) return { kind: 'counter_rd' };
+  // "If you would lose unspent mana, that mana becomes colorless instead" (Kruphix; Omnath, Locus of All: black): read/add_mana.js persists().
+  if (ev === 'lose_unspent_mana' || /would lose unspent mana/.test(text)) { const p = RM.persists(text, 'mana_persists'); return p && p.into ? { kind: 'mana_persists', colors: null, into: p.into } : null; }
   // Token replacements (Doubling Season, Ojer Taq, Chatterfang, Academy Manufactor, Draconic Visitor …) are read by
   // read/create_token.js (rd.form 'modify', rd.mod); Game#rules collects them, effects.js makeTokens applies them.
   if (e.op === 'create_token' || (!effs.length && /\btokens? would be created\b|\bwould create\b[^,]*\btokens?\b/.test(text))) {
@@ -236,7 +246,7 @@ function classifyReplacement(rec) {
   if (/^prevent all combat damage that would be dealt (to and dealt by|by) (this creature|~)\.?$/.test(lc(a.text).trim())) return { kind: 'combat_prevent' };
   if (/^if you would gain life, you gain that much life plus (\d+|one|two) instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#gainLife
   if (/^if a source would deal damage to another [a-z]+ you control, prevent all but 1 of that damage\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere' };   // Game#allButOne (Temple Altisaur), Table#duel
-  if (/^if you tap a permanent for mana, it produces (twice|three times) as much of that mana instead\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere' };   // cards.js manaMult (Nyxbloom Ancient, Mana Reflection)
+  if (RM.isMultLine(a.text)) return { kind: 'read_elsewhere' };   // cards.js manaMult (Nyxbloom Ancient, Mana Reflection)
   if (/^as this [a-z]+ enters(?: the battlefield)?, choose [a-z]+ or [a-z]+\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere' };   // Game#move (the Sieges' "choose Mardu or Jeskai"), Game#active
   if (/^if this [a-z]+ would enter(?: the battlefield)?, you may discard a land card instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#move (Mox Diamond)
   if (/^if it'?s neither day nor night, it becomes day as /.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#move (Vadrik, The Celestus)
@@ -406,9 +416,10 @@ function classifyStatic(rec, e) {
       if (!attached && !filter) return null;
       const add = /^add (.+)$/.exec(m[3].trim());
       if (add && !mana) {
-        const two = /^two mana of any one colou?r/.test(add[1]);
-        const units = parseProduced(/any|chosen/.test(add[1]) ? 'any' : add[1].toUpperCase(), two ? 2 : 1, null);
-        if (units) return { kind: 'grant_mana', filter, attached, tap, sac: !!m[2], any: /any/.test(add[1]), anyColour: RM.colours(add[1], '') === 'any', units, n: two ? 2 : 1 };
+        const rd = RM.read({ mana: add[1] }, ''), k = rd.colours, n = rd.n || 1;
+        if (k !== 'fixed' && k !== 'any' && k !== 'identity') return null;
+        const units = RM.units(k === 'fixed' ? rd : { colours: 'fixed', once: ['WUBRG'] }, n, {});
+        if (units) return { kind: 'grant_mana', filter, attached, tap, sac: !!m[2], any: k !== 'fixed', anyColour: k === 'any', oneColour: !!rd.oneColour, units, n };
         return null;
       }
       if (!m[2] && e.sub && e.sub.length) return { kind: 'grant_activated', filter, attached, cost: { tap, mana: mana || null }, effects: e.sub, text: e.text || a.text };
