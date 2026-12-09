@@ -121,7 +121,6 @@ function isPhantom(e) {
 // picked on the spot.
 // The ops whose targets are chosen as the spell or ability goes on the stack (announce): each returns before doing anything
 // when ctx.announcing, having put its picks in ctx.picked (chosen()).
-const CHOOSE_GY_CAST = /(?:^|:\s*)choose target [a-z ]*card in your graveyard\.\s*(?:if [^.]*,\s*)?you may cast that card\b(?![^.]*without paying)/i;
 const ANNOUNCE_OPS = new Set(['backup', 'create_token', 'awaken', 'destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell',
   'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor']);
 // …and the ops announced only when the effect names a target of its own (isTargeted): their other forms act on resolution.
@@ -399,7 +398,7 @@ function announce(g, list, ctx) {
           if (dk && !(ctx.tpPick && ctx.tpPick.has(dk))) { if (!dk.target) Object.defineProperty(dk, 'target', { value: { who: 'target_' + dk.tgt }, enumerable: false }); chosenPlayer(g, dk, ctx, () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => b.game.you.hand.length - a.game.you.hand.length)[0]; return o ? { opp: o } : null; }); } }
         const fbGrant = e.op === 'grant_ability' && /^flashback$/i.test(String(e.keyword || '')) && isTargeted(e) || isDrawWatch(e);     // Snapcaster Mage   // Tamiyo's +1
         // "That creature gains haste" after a clause that returned it (Goryo's Vengeance): no target of its own (it reads ctx.last / ctx.aimed on resolution)
-        if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || fbGrant || drawAnnounces(e) || (e.op === 'play_from_zone' && e.zone_from === 'graveyard' && CHOOSE_GY_CAST.test(ctx.abilityText || ''))) && !isThose(e) && !isBolster(e) && !(isAnaphor(e) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {
+        if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || fbGrant || drawAnnounces(e) || (e.op === 'play_from_zone' && (r => r.form === 'gy_choose_cast' || (r.form === 'gy_target' && !r.chooseOnly) || (r.form === 'cast_now' && r.targeted && (r.pool === 'gy' || r.pool === 'opp_gy')))(RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def)))) && !isThose(e) && !isBolster(e) && !(isAnaphor(e) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {
           ctx.announced.add(e);
           // A clause with no target of its own is only looked at here; what it can't read is recorded when it resolves.
           const quiet = !isTargeted(e) && !playerTargeted(e, ctx), was = g.quietSkips;
@@ -3193,268 +3192,119 @@ const OPS = {
     return true;
   },
   play_from_zone(g, e, ctx) {
+    const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
     const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null });
+    const ff = Object.assign({}, f, { text: null });
     const from = e.zone_from, to = e.zone_to;
-    if (CONTROLLER_MANIFESTS.test(e.text || '')) {
-      const h = ctx.exiledControllers && ctx.exiledControllers[0];
-      return !!(!ctx.announcing && h && !h.eliminated && h.manifest(null, false));
-    }
-    if (side(e, ctx, 'you') !== 'you') return false;
-    // "Put Derevi onto the battlefield from the command zone" (an ability that works from the command zone, P11): this card itself.
-    if (from === 'command' && f.or_self && ctx.src) {
-      if (ctx.announcing) return false;
-      if (ctx.src.zone !== 'command') return false;
-      g.note(`    put ${ctx.src.def.name} onto the battlefield from the command zone`);
-      g.move(ctx.src, to || 'battlefield');
-      return true;
-    }
-    // "Choose target nonland permanent card in your graveyard. If you haven't cast a spell this turn, you may cast that card."
-    // (Conduit of Worlds): the card is targeted as the ability goes on the stack (announce: CHOOSE_GY_CAST); on resolution
-    // the condition is the effect's own, and the card is cast then (608.2g), for its mana cost, from the graveyard.
-    if (from === 'graveyard' && CHOOSE_GY_CAST.test(ctx.abilityText || '')) {
-      const ff = Object.assign({}, f, { types: null, text: null });
-      const permOnly = /\bnonland permanent card\b/i.test(ctx.abilityText || '');
-      const cands = () => g.you.graveyard.filter(o => o !== ctx.src && (!permOnly || (o.def.isPermanent && !o.def.isLand)) && F.matches(g, ff, o, ctx.src));
-      const pick = chosen(g, e, ctx, () => (g.pilot.chooseCards(g, cands(), 1, 'stack', `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose target card in your graveyard`) || []).slice(0, 1));
-      if (ctx.announcing) return false;
-      const o = (pick || []).find(x => x && x.zone === 'graveyard' && g.you.graveyard.includes(x));
-      if (!o) return false;
-      if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'You may cast ' + o.def.name + ' from your graveyard')) return false;
-      const info = g.castable(o, 'hand');
-      if (!info) { g.note(`    can't cast ${o.def.name} now`); return false; }
-      g.note(`    cast ${o.def.name} from the graveyard`);
-      g.cast(o, info);
-      return true;
-    }
-    // "You may play an additional land this turn" filed as a play from hand (Enter the Unknown).
-    if (/^you may play (?:an?|one|two|three|\d+) additional lands? this turn\.?$/i.test(String(e.text || '').trim())) return extraLandThisTurn(g, e, ctx);
-    // Manifest / cloak / manifest dread: the top card (or a card from hand) onto the battlefield face down as a 2/2.
-    { const mt = /\b(manifest dread|manifests?|cloaks?)\b/i.exec((e.keyword || '') + ' ' + (e.text || ''));
-      if (mt && (!to || to === 'battlefield')) {
-        if (ctx.announcing) return false;
-        const cloak = /^cloak/i.test(mt[1]);
-        if (/dread/i.test(mt[1])) {
-          // Manifest dread: look at the top two, manifest one, the other goes to the graveyard.
-          const top = g.you.library.slice(0, 2);
-          if (!top.length) return false;
-          const pick = g.pilot.chooseManifest ? g.pilot.chooseManifest(g, top) : top[0];
-          const made = g.manifest(pick, false);
-          for (const o of top) if (o !== pick && o.zone === 'library') g.move(o, 'graveyard');
-          return !!made;
-        }
-        if (from === 'hand') {
-          const pick = g.pilot.chooseManifest ? g.pilot.chooseManifest(g, g.you.hand.slice(), true) : g.you.hand[0];
-          return !!(pick && g.manifest(pick, cloak));
-        }
-        const n = Math.max(1, (e.n && F.quantity(g, e.n, ctx, 1)) || (/\btop two\b/i.test(e.text || '') ? 2 : 1));
-        let any = false;
-        for (let i = 0; i < n && g.you.library.length; i++) if (g.manifest(null, cloak)) any = true;
-        return any;
-      } }
-    // "…then you may put a land card from your hand or graveyard onto the battlefield" (Bonny Pall): one land from either.
-    { const lm = /\b(?:you may )?put a land card from your (hand or graveyard|graveyard or hand|hand|graveyard) onto the battlefield( tapped)?\b/i.exec(e.text || '');
-      if (lm && (!from || from === 'hand' || from === 'graveyard') && (!to || to === 'battlefield')) {
-        if (ctx.announcing) return false;
-        const zones = /hand/i.test(lm[1]) && /graveyard/i.test(lm[1]) ? ['graveyard', 'hand'] : [lm[1].toLowerCase()];
-        const cands = zones.flatMap(z => g.you[z].filter(o => o.def.isLand));
-        if (!cands.length) return false;
-        const [pick] = g.pilot.chooseCards(g, cands, 1, 'battlefield');
-        if (!pick) return false;
-        g.note(`    put ${pick.def.name} onto the battlefield from ${pick.zone === 'hand' ? 'hand' : 'the graveyard'}`);
-        g.move(pick, 'battlefield', { tapped: !!lm[2] });
+    switch (rd.form) {
+      case 'none': return false;
+      case 'by': return false;                       // another part's or keyword's code does it (rd.by)
+      case 'manifest': return manifestOf(g, e, ctx, rd);
+      case 'self_command': {
+        // "Put Derevi onto the battlefield from the command zone" (an ability that works from the command zone, P11)
+        if (ctx.announcing || !ctx.src || ctx.src.zone !== 'command') return false;
+        g.note(`    put ${ctx.src.def.name} onto the battlefield from the command zone`);
+        g.move(ctx.src, to || 'battlefield');
         return true;
-      } }
-    // "…then return that card to the battlefield under your control" (Conjurer's Closet) filed as a play permission: the blink's return.
-    if (from === 'exile' && to === 'battlefield' && /^then return (?:that card|it|them|those cards) to the battlefield\b/i.test(String(e.text || '').trim())) return OPS.reanimate(g, Object.assign({}, e, { op: 'reanimate' }), ctx);
-    if (from === 'hand' && to === 'battlefield') {
-      // "Put it onto the battlefield" about the card just revealed / looked at.
-    if (from === 'library' && to === 'battlefield' && !ctx.revealed && ctx.last && ctx.last.length && ctx.last.every(o => o.zone === 'library')) ctx.revealed = ctx.last;
-    const cands = g.you.hand.filter(o => o.def.isPermanent && F.matches(g, f, o, ctx.src) && !(o.def.isLegendary && g.bf.some(b => b.def.name === o.def.name)));
-      // "Put up to two creature cards from your hand onto the battlefield" (Tooth and Nail): that many, at once.
-      // "Put any number of land cards from your hand onto the battlefield tapped" (Wrenn and Seven's 0): every one, or fewer.
-      const upTo = /\bup to (two|three|four|five|\d+)\b/i.exec(e.text || ''), anyNum = /\bany number of\b/i.test(e.text || '');
-      const k = anyNum ? cands.length : upTo ? ({ two: 2, three: 3, four: 4, five: 5 }[upTo[1].toLowerCase()] || +upTo[1]) : 1;
-      const picks = [];
-      for (const o of ((upTo || anyNum) && g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, k, 'battlefield') : g.pilot.chooseCards(g, cands, k, 'battlefield') || []).filter(o => cands.includes(o))) { if (picks.length >= k) break; if (o.def.isLegendary && picks.some(p => p.def.name === o.def.name)) continue; picks.push(o); }
-      if (!picks.length) return false;
-      for (const pick of picks) {
-        g.note(`    put ${pick.def.name} onto the battlefield`);
-        pick.putBy = ctx.src;                         // "if it wasn't put onto the battlefield with this ability" (Kodama of the East Tree)
-        g.move(pick, 'battlefield', { tapped: /\btapped\b/i.test(e.text || '') || /onto the battlefield tapped/i.test(ctx.abilityText || '') });
       }
-      return true;
-    }
-    if (from === 'library' && to === 'battlefield' && ctx.revealed) {
-      // "Put those cards onto the battlefield" after a reveal-until: the cards that fit, not every revealed permanent.
-      if (ctx.revealHits && /^put (?:those cards|them) onto the battlefield\b/i.test(String(e.text || '').trim())) {
+      case 'gy_choose_cast': {
+        // "Choose target nonland permanent card in your graveyard. If you haven't cast a spell this turn, you may cast that card."
+        // (Conduit of Worlds): targeted as the ability goes on the stack (announce); cast on resolution (608.2g) for its cost.
+        const cands = () => g.you.graveyard.filter(o => o !== ctx.src && (!rd.permOnly || (o.def.isPermanent && !o.def.isLand)) && F.matches(g, ff, o, ctx.src));
+        const pick = chosen(g, e, ctx, () => (g.pilot.chooseCards(g, cands(), 1, 'stack', `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose target card in your graveyard`) || []).slice(0, 1));
         if (ctx.announcing) return false;
-        const picks = ctx.revealHits.filter(o => o.zone === 'library'); ctx.revealHits = null;
-        for (const o of picks) g.move(o, 'battlefield', { tapped: /\bonto the battlefield tapped\b/i.test(e.text || '') });
-        ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
-        if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
-        return picks.length > 0;
+        const o = (pick || []).find(x => x && x.zone === 'graveyard' && g.you.graveyard.includes(x));
+        if (!o) return false;
+        if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'You may cast ' + o.def.name + ' from your graveyard')) return false;
+        const info = g.castable(o, 'hand');
+        if (!info) { g.note(`    can't cast ${o.def.name} now`); return false; }
+        g.note(`    cast ${o.def.name} from the graveyard`);
+        g.cast(o, info);
+        return true;
       }
-      const ff = e.n && e.n.kind === 'count' ? Object.assign({}, e.n.of, { zone: null, controller: null }) : f;
-      let picks = ctx.revealed.filter(o => o.zone === 'library' && o.def.isPermanent && F.matches(g, ff, o, ctx.src));
-      // "You may reveal a creature card … from among them and put it onto the battlefield" (Loot): one of them, chosen.
-      if (picks.length > 1 && /\b(?:you may (?:reveal|put) )?(?:a|an|one|up to one) [a-z ]*?card\b[^.]*\bfrom among them\b/i.test(e.text || '')) picks = g.pilot.chooseCards(g, picks, 1, 'battlefield');
-      // "…you may put it onto the battlefield tapped" (Fecund Greenshell)
-      for (const o of picks) g.move(o, 'battlefield', { tapped: /\bonto the battlefield tapped\b/i.test(e.text || '') });
-      ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
-      if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
-      return picks.length > 0;
-    }
-    const at = (e.text || '') + ' ' + (ctx.abilityText || '');
-    const free = /without paying (its|their) mana costs?/i.test(e.text || '') || (/without paying (its|their) mana costs?/i.test(at) && !/\bmay cast\b/i.test(e.text || '') === false && /without paying/i.test(at));
-    const anyMana = /mana of any type|as though it were mana of any/i.test(at);
-    // Cast now, without paying: the best first, as many as the effect allows.
-    const castFree = (cands, max, opts) => {
-      let n = 0;
-      const order = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv);
-      for (const o of order) {
-        if (n >= max || g.over) break;
-        if (g.pilot.mayCast ? !g.pilot.mayCast(g, o, 'free') : g.pilot.priority(g, o) <= 0) continue;
-        const info = g.castable(o, 'free');
-        if (!info) continue;
-        if (opts && opts.exileAfter) info.exileAfter = true;
-        o.castFree = true;
-        g.cast(o, info); n++;
-      }
-      return n;
-    };
-    // "You may cast a noncreature spell from your hand without paying its mana cost" (Yue).
-    // "…a spell with mana value 5 or less from your hand without paying its mana cost" (Rishkar's / Kari Zev's Expertise):
-    // the filter's own mana value cap.
-    if (from === 'hand' && (to === 'stack' || !to) && /from your hand without paying its mana cost/i.test(e.text || at)) {
-      if (ctx.announcing) return false;
-      const nc = /\bnoncreature spell\b/i.test(e.text || at), ff = Object.assign({}, f, { text: null });
-      return castFree(g.you.hand.filter(o => (!nc || !o.def.isCreature) && F.matches(g, ff, o, ctx.src)), 1) > 0;
-    }
-    // "Look at the top seven cards … You may cast an instant or sorcery spell with mana value less than or equal to
-    // Velomachus Lorehold's power from among them without paying its mana cost" — the cards just looked at.
-    if (from === 'library' && free && /from among them/i.test(e.text || '') && !ctx.announcing) {
-      const seen = (ctx.revealed || []).filter(o => o.zone === 'library');
-      const pw = /mana value less than or equal to [^.]*?'s power/i.test(at) && ctx.src ? g.chars(ctx.src).power : null;
-      const cands = seen.filter(o => !o.def.isLand && F.matches(g, Object.assign({}, f, { text: null }), o, ctx.src) && (pw == null || o.def.mv <= pw));
-      return castFree(cands, 1) > 0;
-    }
-    // "Until end of turn, you may cast a creature spell from among cards exiled with this artifact" (Serpent's Soul-Jar):
-    // the cards its own exile marked (exiledWith, below); one of them, this turn.
-    { const ew = /from among (?:the )?cards exiled with (?:this (?:artifact|creature|enchantment|permanent)|~)/i.test(e.text || '');
-      if (ew && from === 'exile' && !free) {
+      case 'extra_land': return extraLandThisTurn(g, e, ctx, rd.n);
+      case 'return':
+        // the second half of a blink: the cards the exile before it took come back (reanimate reads "under its owner's
+        // control", "tapped", "at the beginning of the next end step")
+        if (rd.ifExiled && !(ctx.exiled || []).length) return false;
+        return OPS.reanimate(g, Object.assign({}, e, { op: 'reanimate', zone_from: 'exile' }), ctx);
+      case 'put': return putOf(g, e, ctx, rd, f);
+      case 'owner_put': case 'each_put_hand': return false;   // runList does these (the other player acts)
+      case 'commander': {
         if (ctx.announcing) return false;
-        const pool = g.you.exile.filter(o => o.exiledWith === ctx.src && !o.def.isLand && F.matches(g, Object.assign({}, f, { text: null }), o, ctx.src));
-        const grp = {};
-        for (const o of pool) { o.playableUntil = /until end of turn/i.test(e.text || '') || e.duration === 'eot' ? g.turnSeq : Infinity; playTurn(g, o); o.playGroup = /\ba (?:creature )?spell\b/i.test(e.text || '') ? grp : null; if (anyMana) o.anyMana = true; }
-        if (pool.length) g.note(`    may cast ${/\ba (?:creature )?spell\b/i.test(e.text || '') ? 'one of' : ''} ${pool.map(o => o.def.name).join(', ')} from exile this turn`);
-        return pool.length > 0;
-      } }
-    // "Return those cards …" when the exile before it took nothing (a delayed trigger keeps what it knew): nothing to return.
-    // "Return those cards to the battlefield [tapped] under their owners' control" (Morningtide's Light's delayed return):
-    // the cards this effect exiled come back, as a blink's second half does (reanimate).
-    if (from === 'exile' && to === 'battlefield' && /^return (those cards|them|it|that card|the exiled cards?)\b/i.test(String(e.text || '').trim()) && (ctx.exiled || []).length) return OPS.reanimate(g, Object.assign({}, e, { zone_from: 'exile' }), ctx);
-    if (from === 'exile' && ctx.trigger && ctx.carried && !(ctx.last || []).concat(ctx.exiled || []).some(o => o && o.zone === 'exile') && /\b(those cards|them|it|that card)\b/i.test(String(e.text || '') + ' ' + String((f && f.text) || ''))) return false;
-    // "Put all permanent cards exiled this way onto the battlefield" (Deep Space 9): a put, not a permission to play them;
-    // only the cards this effect exiled (ctx.last), each one that fits the filter.
-    { const pm = /^put (?:all|each|every) ([a-z ]*?)cards? exiled this way onto the battlefield( tapped)?\.?$/i.exec(String(e.text || '').trim());
-      if (pm && from === 'exile' && to === 'battlefield') {
-        if (ctx.announcing) return false;
-        const ff = Object.assign({}, f, { all: null, text: null });
-        const picks = (ctx.last || []).filter(o => o.zone === 'exile' && o.def.isPermanent && F.matches(g, ff, o, ctx.src));
-        for (const o of picks) g.move(o, 'battlefield', { tapped: !!pm[2] });
-        if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
-        return picks.length > 0;
-      } }
-    if (from === 'exile' && ctx.last && ctx.last.length) {
-      const pool = ctx.last.filter(o => o.zone === 'exile');
-      if (free) {
-        let cands = pool, max = e.n && e.n.kind === 'fixed' ? e.n.value : /\ba spell\b/i.test(e.text || '') ? 1 : 99;
-        // "An opponent chooses a nonland card exiled this way. You may cast … the other cards": they take the best one away.
-        if (/an opponent chooses a nonland card exiled this way/i.test(at)) { const worst = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv)[0]; cands = cands.filter(o => o !== worst); }
-        // "Copy it, and you may cast the copy" (Mizzix's Mastery): the card itself stays in exile afterwards.
-        return castFree(cands, max, { exileAfter: /\bcast (the|that) cop(y|ies)\b/i.test(at) }) > 0;
-      }
-      // "Pay life equal to its mana value rather than paying its mana cost" (Nashi): one of them, for life.
-      if (/pay life equal to its mana value rather than/i.test(at) || /play one of those cards/i.test(e.text || '')) {
-        const lifeCost = /pay life equal to its mana value/i.test(at);
-        const land = pool.find(o => o.def.isLand);
-        const spell = pool.filter(o => !o.def.isLand && g.pilot.priority(g, o) > 0 && (!lifeCost || g.you.life > o.def.mv + 10)).sort((a, b) => b.def.mv - a.def.mv)[0];
-        if (spell && lifeCost) { const info = g.castable(spell, 'free'); if (info) { g.note(`    pay ${spell.def.mv} life`); g.loseLife(spell.def.mv); g.cast(spell, info); return true; } }
-        const one = spell || land;
-        if (one) { one.playableUntil = g.turnSeq; playTurn(g, one); one.anyMana = anyMana; return true; }
+        const c = g.commander;
+        if (!c || c.zone !== 'command') return false;
+        if (rd.put) {
+          g.note(`    put ${c.def.name} onto the battlefield from the command zone`); g.move(c, 'battlefield');
+          if (rd.haste) c.sick = false;
+          if (rd.backEnd) later(g, ctx, 'end', () => { if (c.zone === 'battlefield') { g.note(`${c.def.name} returns to the command zone`); g.move(c, 'command'); } });
+          return true;
+        }
+        if (rd.free) { const info = g.castable(c, 'free'); if (info) { g.cast(c, info); return true; } }
         return false;
       }
-      const forever = (!e.duration || e.duration === 'while_condition' || e.duration === 'permanent') && /for as long as (it|they) remains? exiled/i.test(at);   // (Valakut Exploration's data says while_condition)
-      const until = forever ? Infinity : e.duration === 'until_your_next_turn' ? g.turnSeq + 1 : g.turnSeq;
-      for (const o of pool) { o.playableUntil = until; playTurn(g, o); if (anyMana) o.anyMana = true; }
-      return pool.length > 0;
-    }
-    if (g.table && !ctx.announcing) {
-      const that = (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp) || g.thatOpp || null;
-      // "Look at that player's hand. You may cast a spell from among those cards without paying its mana cost."
-      if (from === 'hand' && free && /from among those cards/i.test(e.text || '') && that) {
-        const h = that.game, best = h.you.hand.filter(c => !c.def.isLand && g.pilot.priority(g, c) > 0).sort((a, b) => b.def.mv - a.def.mv)[0];
-        if (!best) return false;
-        g.note(`    ${best.def.name} from ${h.name}'s hand`);
-        const p = g.borrow(h, best, 'quiet');
-        return !!p && castFree([p], 1) > 0;
+      case 'static': return false;                   // a standing permission: rules.js classifyStatic / Game#castFromOptions
+      case 'cast_now': return castNow(g, e, ctx, rd, ff);
+      case 'exiled_with': {
+        // "Until end of turn, you may cast a creature spell from among cards exiled with this artifact" (Serpent's Soul-Jar)
+        if (ctx.announcing) return false;
+        const pool = g.you.exile.filter(o => o.exiledWith === ctx.src && !o.def.isLand && F.matches(g, ff, o, ctx.src));
+        const grp = {};
+        for (const o of pool) grant(g, o, rd, ctx, rd.oneOf ? grp : null);
+        if (pool.length) g.note(`    may cast ${rd.oneOf ? 'one of ' : ''}${pool.map(o => o.def.name).join(', ')} from exile`);
+        return pool.length > 0;
       }
-      // "You may cast target nonland permanent card from that player's graveyard" (and its kin): pay for it now.
-      if (from === 'graveyard' && /(that player|an opponent|target opponent|target player)'?s graveyard/i.test(at)) {
-        const hs = that ? [that.game] : g.livingOpps().map(p => p.game);
-        let pickC = null, pickH = null;
-        for (const h of hs) for (const c of h.you.graveyard) {
-          if (c.def.isLand || !F.matches(h, Object.assign({}, f, { text: null }), c, null) || (/nonland permanent/i.test(at) && !c.def.isPermanent)) continue;
-          if (g.pilot.priority(g, c) > 0 && (!pickC || c.def.mv > pickC.def.mv) && (free || c.def.mv <= g.available())) { pickC = c; pickH = h; }
+      case 'permit': case 'permit_one': {
+        if (ctx.announcing) return false;
+        const pool = (ctx.last || []).filter(o => o && (o.zone === 'exile' || (o.zone === 'graveyard' && from === 'graveyard')));
+        // "Exile the top card of your library. You may play that card …" when the exile found nothing: nothing to play.
+        if (!pool.length) return false;
+        if (rd.form === 'permit_one') {
+          // "Pay life equal to its mana value rather than paying its mana cost" (Nashi): one of them, for life
+          const land = pool.find(o => o.def.isLand);
+          const spell = pool.filter(o => !o.def.isLand && g.pilot.priority(g, o) > 0 && (!rd.lifeCost || g.you.life > o.def.mv + 10)).sort((a, b) => b.def.mv - a.def.mv)[0];
+          if (spell && rd.lifeCost) { const info = g.castable(spell, 'free'); if (info) { g.note(`    pay ${spell.def.mv} life`); g.loseLife(spell.def.mv); g.cast(spell, info); return true; } }
+          const one = spell || land;
+          if (one) { grant(g, one, Object.assign({}, rd, { dur: 'turn' }), ctx); return true; }
+          return false;
         }
-        if (!pickC) return false;
-        const p = g.borrow(pickH, pickC, 'quiet');
-        if (!p) return false;
-        p.anyMana = anyMana;
-        if (free) return castFree([p], 1) > 0;
-        const info = g.castable(p, 'hand');
-        if (!info) { g.move(p, 'graveyard'); return false; }
-        g.note(`    ${pickC.def.name} from ${pickH.name}'s graveyard`);
-        g.cast(p, info);
+        // "choose one of them. You may play that card this turn" (Party Thrasher): the chooser picks one
+        if (rd.chooseOne && pool.length > 1) { const one = (g.pilot.chooseCards(g, pool, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the card you may play`) || []).filter(o => pool.includes(o))[0] || pool[0]; pool.splice(0, pool.length, one); }
+        // a card in another player's exile (Hostage Taker's creature) is played through a stand-in in this player's exile
+        const mine = pool.map(o => (o.home && o.home !== g && o.zone === 'exile' ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);
+        for (const o of mine) grant(g, o, rd, ctx);
+        g.note(`    may ${rd.verb} ${mine.map(o => o.def.name).join(', ')} ${DUR_WORDS[rd.dur] || ''}`.trimEnd());
+        return true;
+      }
+      case 'gy_target': {
+        // "You may cast target Zombie creature card from your graveyard this turn" (Zul Ashur), "Choose target artifact card in
+        // your graveyard. You may cast that card this turn." (Emry): that card, this turn, cast later for its mana cost and as
+        // its type allows (Game#castFromOptions). Targeted as the ability goes on the stack; "choose" (Mission Briefing) on
+        // resolution. The AI aims at the best one it could pay for.
+        const pool = () => g.you.graveyard.filter(o => o !== ctx.src && !o.def.isLand && F.matches(g, ff, o, ctx.src));
+        const pickOne = () => {
+          const c = pool();
+          if (g.pilot.chooseAnyTarget && g.table) return g.pilot.chooseCards(g, c, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose a card you may cast from your graveyard this turn`).slice(0, 1);   // the person, at a live table
+          const ok = c.filter(x => x.def.mv <= g.available() && g.pilot.priority(g, x) > 0).sort((a, b) => b.def.mv - a.def.mv);
+          return (ok.length ? ok : c.slice().sort((a, b) => b.def.mv - a.def.mv)).slice(0, 1);
+        };
+        const pick = rd.chooseOnly ? null : chosen(g, e, ctx, pickOne);
+        if (ctx.announcing) return false;
+        const o = (rd.chooseOnly ? pickOne() : pick || [])[0];
+        if (!o || o.zone !== 'graveyard') return false;
+        o.gyCastUntil = g.turnSeq; o.gyCastTurn = g.table ? g.table.turnId() : null; o.gyExileAfter = !!rd.exileAfter;
+        g.note(`    may cast ${o.def.name} from the graveyard this turn`);
+        return true;
+      }
+      case 'gy_one_turn': {
+        // "You may cast a creature spell from your graveyard this turn" (Chainer): one card that fits, this turn, for its cost
+        if (ctx.announcing) return false;
+        (g.gyOneTurn = g.gyOneTurn || []).push({ seq: g.turnSeq, key: g.table ? g.table.turnId() : g.turnKey, f: ff, src: ctx.src, used: false });
+        g.note(`    may cast a spell from the graveyard this turn`);
         return true;
       }
     }
-    // "You may cast target Zombie creature card from your graveyard this turn" (Zul Ashur): a permission on that card, for
-    // this turn, cast later for its mana cost (Game#castFromOptions). The AI aims at the best one it could pay for.
-    if (from === 'graveyard' && !free && (e.duration === 'eot' || /\bthis turn\b/i.test(e.text || '')) && /^you may cast target\b/i.test(String(e.text || '').trim()) && !/(that player|an opponent|target opponent|target player)'?s graveyard/i.test(at)) {
-      const pool = g.you.graveyard.filter(o => !o.def.isLand && F.matches(g, Object.assign({}, f, { text: null }), o, ctx.src));
-      if (ctx.announcing) return false;
-      let o;
-      if (g.pilot.chooseAnyTarget && g.table) o = g.pilot.chooseCards(g, pool, 1, null, `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose a card you may cast from your graveyard this turn`)[0];   // the person, at a live table
-      else { const ok = pool.filter(c => c.def.mv <= g.available() && g.pilot.priority(g, c) > 0).sort((a, b) => b.def.mv - a.def.mv); o = (ok.length ? ok : pool.slice().sort((a, b) => b.def.mv - a.def.mv))[0]; }
-      if (!o || o.zone !== 'graveyard') return false;
-      o.gyCastUntil = g.turnSeq;
-      g.note(`    may cast ${o.def.name} from the graveyard this turn`);
-      return true;
-    }
-    // "You may cast target instant or sorcery card … from your graveyard without paying its mana cost. If it would go to your graveyard, exile it instead."
-    if (from === 'graveyard' && free && !ctx.announcing && !/(that player|an opponent|target opponent|target player)'?s graveyard/i.test(at)) {
-      const pw = /mana value less than or equal to (this creature'?s|its) power/i.test(at) && ctx.src ? g.chars(ctx.src).power : null;
-      const cands = g.you.graveyard.filter(o => F.matches(g, Object.assign({}, f, { text: null }), o, ctx.src) && (pw == null || o.def.mv <= pw));
-      return castFree(cands, 1, { exileAfter: /exile it instead/i.test(at) }) > 0;
-    }
-    // "You may cast your commander from the command zone without paying its mana cost." / "put a commander you own … onto the battlefield"
-    if (/commander/i.test(e.text || '') && /from the command zone/i.test(e.text || '') && !ctx.announcing) {
-      const c = g.commander;
-      if (!c || c.zone !== 'command') return false;
-      if (/onto the battlefield/i.test(e.text || '')) {
-        g.note(`    put ${c.def.name} onto the battlefield from the command zone`); g.move(c, 'battlefield');
-        if (/haste/i.test(at)) { c.sick = false; }
-        if (/return it to the command zone/i.test(at)) later(g, ctx, 'end', () => { if (c.zone === 'battlefield') { g.note(`${c.def.name} returns to the command zone`); g.move(c, 'command'); } });
-        return true;
-      }
-      if (free) { const info = g.castable(c, 'free'); if (info) { g.cast(c, info); return true; } }
-      return false;
-    }
-    // "Exile the top card of your library. You may play that card …" when the exile before it found nothing (an empty
-    // library): nothing to play.
-    if (from === 'exile' && !ctx.announcing && ctx.prevDid === false && !(ctx.last || []).length && /\b(?:that card|those cards|them|it)\b/i.test(e.text || '')) return false;
-    return skip(g, ctx, 'play/cast permission: ' + (e.text || `${from || '?'} → ${to || '?'}`).slice(0, 80));
+    return skip(g, ctx, 'play/cast permission: ' + (rd.unread || e.text || `${from || '?'} → ${to || '?'}`).slice(0, 80));
   },
   extra_turn(g, e, ctx) {
     if (side(e, ctx, 'you') !== 'you') return false;
@@ -4409,7 +4259,6 @@ function earthbend(g, n, ctx) {
   return true;
 }
 
-const CONTROLLER_MANIFESTS = /(?:^|\.\s+)its controller manifests the top card of their library(?:\.|$)/im;
 // The spell's "exile X target creatures" / exile-then-its-controller-manifests effect (read/exile.js form 'x_creatures').
 function creatureExileEffect(def) {
   for (const rec of (def && def.statics) || []) {
@@ -5242,6 +5091,235 @@ const FIGHT_OWN = new WeakMap();
 function randomPick(g, cands, n) { const pool = cands.slice(), out = []; while (out.length < n && pool.length) out.push(pool.splice(Math.floor(g.rng() * pool.length), 1)[0]); return out; }
 
 // "You may play an additional land this turn" (Explore, Escape to the Wilds).
+// ── play_from_zone (P15): the handler's pieces; every wording was read by read/play_from_zone.js (e.rd) ──
+const RPZ = require('./read/play_from_zone');
+const DUR_WORDS = { turn: 'this turn', next_turn: 'until the end of your next turn', exiled: 'for as long as it remains exiled', next_end_step: 'until your next end step', next_upkeep: 'until your next upkeep' };
+/** A permission to play `o` from exile (Game#exilePlayable reads it): how long, with what mana, and what ends it. */
+function grant(g, o, rd, ctx, grp) {
+  const T = g.table, mine = !T || T.active === g;
+  const seq = g.turnSeq || 0;
+  o.playableUntil = rd.dur === 'exiled' ? Infinity : rd.dur === 'next_turn' ? seq + 1 : rd.dur === 'next_end_step' ? (mine ? seq : seq + 1) : rd.dur === 'next_upkeep' ? seq + 0.5 : seq;
+  playTurn(g, o);
+  o.playGroup = grp || null;
+  if (rd.anyMana) o.anyMana = true;
+  o.playFree = !!rd.free;
+  o.playVerb = rd.verb === 'cast' ? 'cast' : 'play';            // "you may cast that card": not a land
+  o.playWhile = rd.whileSrc && ctx.src ? { src: ctx.src, entry: ctx.src.bfEntries || 0 } : null;
+}
+/** Cast spells now, during resolution (608.2g), without paying their mana costs: the best first, as many as allowed. */
+function castFreeNow(g, cands, max, opts) {
+  let n = 0;
+  const order = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv);
+  for (const o of order) {
+    if (n >= max || g.over) break;
+    if (g.pilot.mayCast ? !g.pilot.mayCast(g, o, 'free') : (!(opts && opts.force) && g.pilot.priority(g, o) <= 0)) continue;
+    const info = g.castable(o, 'free');
+    if (!info) continue;
+    if (opts && opts.exileAfter) info.exileAfter = true;
+    o.castFree = true;
+    g.cast(o, info); n++;
+  }
+  return n;
+}
+/** Cast one now for its mana cost (Chandra, Torch of Defiance; an opponent's graveyard card): the pilot pays if it can. */
+function castPaidNow(g, o, rd, ctx) {
+  if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'You may cast ' + o.def.name)) return false;
+  if (rd.anyMana) o.anyMana = true;
+  const info = g.castable(o, 'hand');
+  if (!info) { g.note(`    can't cast ${o.def.name} now`); return false; }
+  if (rd.exileAfter || rd.copyAfter) info.exileAfter = true;
+  g.cast(o, info);
+  return true;
+}
+function castNow(g, e, ctx, rd, ff) {
+  // "you may cast target instant card from your graveyard …" (Torrential Gearhulk, Dreadhorde Arcanist, Memory Plunder): the
+  // card is the target, chosen as the spell or ability goes on the stack (601.2c / 603.3d) and still there on resolution
+  if (rd.targeted && (rd.pool === 'gy' || rd.pool === 'opp_gy')) {
+    const pw = () => (rd.pwCap && ctx.src ? g.chars(ctx.src).power : null);
+    const cands = () => {
+      const zs = rd.pool === 'gy' ? [g] : (g.table ? g.livingOpps().map(p => p.game) : []);
+      return zs.flatMap(h => h.you.graveyard.filter(o => o !== ctx.src && !o.def.isLand && F.matches(h, ff, o, ctx.src) && (!rd.permOnly || o.def.isPermanent) && (pw() == null || o.def.mv <= pw())));
+    };
+    const pick = chosen(g, e, ctx, () => {
+      const c = cands();
+      if (g.pilot.chooseAnyTarget && g.table) return g.pilot.chooseCards(g, c, 1, 'stack', `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose target card to cast`).slice(0, 1);
+      return c.filter(o => g.pilot.priority(g, o) > 0).sort((a, b) => b.def.mv - a.def.mv).slice(0, 1).concat(c).slice(0, 1);
+    });
+    if (ctx.announcing) return false;
+    const o = (pick || []).find(x => x && x.zone === 'graveyard');
+    if (!o) return false;
+    if (rd.pool === 'gy') return rd.free ? castFreeNow(g, [o], 1, { exileAfter: rd.exileAfter, force: true }) > 0 : castPaidNow(g, o, rd, ctx);
+    const h = o.home, p = g.borrow(h, o, 'quiet');
+    if (!p) return false;
+    p.anyMana = rd.anyMana;
+    g.note(`    ${o.def.name} from ${h.name}'s graveyard`);
+    if (rd.free) return castFreeNow(g, [p], 1, { exileAfter: rd.exileAfter, force: true }) > 0;
+    const info = g.castable(p, 'hand');
+    if (!info) { g.move(p, 'graveyard'); return false; }
+    if (rd.exileAfter) info.exileAfter = true;
+    g.cast(p, info);
+    return true;
+  }
+  if (ctx.announcing) return false;
+  switch (rd.pool) {
+    case 'hand':
+      // "You may cast a noncreature spell from your hand without paying its mana cost" (Yue); "… with mana value 5 or less"
+      return castFreeNow(g, g.you.hand.filter(o => (!rd.nc || !o.def.isCreature) && (rd.mvMax == null || o.def.mv <= rd.mvMax) && F.matches(g, ff, o, ctx.src)), 1) > 0;
+    case 'seen': {
+      // "… you may cast an instant or sorcery spell with mana value less than or equal to Velomachus Lorehold's power from among them"
+      const seen = (ctx.revealed || ctx.last || []).filter(o => o.zone === 'library' || o.zone === 'exile');
+      const pw = rd.pwCap && ctx.src ? g.chars(ctx.src).power : null;
+      return castFreeNow(g, seen.filter(o => !o.def.isLand && F.matches(g, ff, o, ctx.src) && (pw == null || o.def.mv <= pw)), rd.max) > 0;
+    }
+    case 'last': {
+      let cands = (ctx.last || []).filter(o => o && (o.zone === 'exile' || o.zone === 'library'));
+      if (!cands.length) return false;
+      // another player's card ("that player exiles cards from the top of their library …": Bismuth Mindrender): cast through a stand-in
+      cands = cands.map(o => (o.home && o.home !== g && o.zone === 'exile' ? g.borrow(o.home, o, 'quiet') : o)).filter(Boolean);
+      if (!rd.free) { const o = cands.find(x => !x.def.isLand); return !!(o && castPaidNow(g, o, rd, ctx)); }
+      if (rd.altPay) {
+        // paying life / energy equal to its mana value instead of its mana cost (Bismuth Mindrender, Amped Raptor)
+        const o = cands.find(x => !x.def.isLand); if (!o) return false;
+        const n = o.def.mv || 0, pc = g.you.pcounters || {}, can = rd.altPay === 'life' ? g.you.life - n > 0 : (pc.energy || 0) >= n;
+        if (!can || (g.pilot.mayCast ? !g.pilot.mayCast(g, o, rd.altPay) : g.pilot.priority(g, o) <= 0 || (rd.altPay === 'life' && g.you.life <= n + 8))) return false;
+        const info = g.castable(o, 'free'); if (!info) return false;
+        if (rd.altPay === 'life') { g.note(`    pay ${n} life`); g.loseLife(n); } else { pc.energy -= n; g.note(`    pay ${n} energy`); }
+        g.cast(o, info); return true;
+      }
+      // "An opponent chooses a nonland card exiled this way. You may cast … the other cards": they take the best one away.
+      if (rd.oppChooses) { const worst = cands.filter(o => !o.def.isLand).sort((a, b) => b.def.mv - a.def.mv)[0]; cands = cands.filter(o => o !== worst); }
+      return castFreeNow(g, cands, rd.max, { exileAfter: rd.copyAfter || rd.exileAfter }) > 0;
+    }
+    case 'opp_hand': {
+      // "Look at that player's hand. You may cast a spell from among those cards without paying its mana cost."
+      const that = (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp) || g.thatOpp || null;
+      if (!g.table || !that) return false;
+      const h = that.game, best = h.you.hand.filter(c => !c.def.isLand && g.pilot.priority(g, c) > 0).sort((a, b) => b.def.mv - a.def.mv)[0];
+      if (!best) return false;
+      g.note(`    ${best.def.name} from ${h.name}'s hand`);
+      const p = g.borrow(h, best, 'quiet');
+      return !!p && castFreeNow(g, [p], 1) > 0;
+    }
+    case 'opp_gy': {
+      // "You may cast target nonland permanent card from that player's graveyard" (and its kin): free, or pay for it now.
+      if (!g.table) return false;
+      const that = (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp) || g.thatOpp || null;
+      const hs = that ? [that.game] : g.livingOpps().map(p => p.game);
+      let pickC = null, pickH = null;
+      for (const h of hs) for (const c of h.you.graveyard) {
+        if (c.def.isLand || !F.matches(h, ff, c, null) || (rd.permOnly && !c.def.isPermanent)) continue;
+        if (g.pilot.priority(g, c) > 0 && (!pickC || c.def.mv > pickC.def.mv) && (rd.free || c.def.mv <= g.available())) { pickC = c; pickH = h; }
+      }
+      if (!pickC) return false;
+      const p = g.borrow(pickH, pickC, 'quiet');
+      if (!p) return false;
+      p.anyMana = rd.anyMana;
+      g.note(`    ${pickC.def.name} from ${pickH.name}'s graveyard`);
+      if (rd.free) return castFreeNow(g, [p], 1, { exileAfter: rd.exileAfter }) > 0;
+      const info = g.castable(p, 'hand');
+      if (!info) { g.move(p, 'graveyard'); return false; }
+      if (rd.exileAfter) info.exileAfter = true;
+      g.cast(p, info);
+      return true;
+    }
+    case 'gy': {
+      // "You may cast target instant or sorcery card … from your graveyard without paying its mana cost. If that card would
+      // be put into your graveyard, exile it instead."
+      const pw = rd.pwCap && ctx.src ? g.chars(ctx.src).power : null;
+      const cands = g.you.graveyard.filter(o => F.matches(g, ff, o, ctx.src) && (pw == null || o.def.mv <= pw));
+      return castFreeNow(g, cands, 1, { exileAfter: rd.exileAfter }) > 0;
+    }
+  }
+  return false;
+}
+/** Manifest / cloak / manifest dread (701.40, 701.58): the top card (or a card from hand) face down as a 2/2. */
+function manifestOf(g, e, ctx, rd) {
+  if (ctx.announcing) return false;
+  if (rd.ctrl) { const h = ctx.exiledControllers && ctx.exiledControllers[0]; return !!(h && !h.eliminated && h.manifest(null, false)); }
+  if (rd.oppLib) {
+    // "manifest the top card of that player's library" (Orochi Soul-Reaver): their card, face down under your control
+    const that = (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp) || g.thatOpp || null, h = that && that.game;
+    const c = h && !h.eliminated && h.you.library[0]; if (!c) return false;
+    const p = g.borrow(h, c, 'quiet'); return !!(p && g.manifest(p, false));
+  }
+  if (rd.dread) {
+    // Manifest dread: look at the top two, manifest one, the other goes to the graveyard.
+    const top = g.you.library.slice(0, 2);
+    if (!top.length) return false;
+    const pick = g.pilot.chooseManifest ? g.pilot.chooseManifest(g, top) : top[0];
+    const made = g.manifest(pick, false);
+    for (const o of top) if (o !== pick && o.zone === 'library') g.move(o, 'graveyard');
+    return !!made;
+  }
+  if (rd.fromHand) {
+    const pick = g.pilot.chooseManifest ? g.pilot.chooseManifest(g, g.you.hand.slice(), true) : g.you.hand[0];
+    return !!(pick && g.manifest(pick, rd.cloak));
+  }
+  const n = Math.max(1, (e.n && F.quantity(g, e.n, ctx, 1)) || (rd.two ? 2 : 1));
+  let any = false;
+  for (let i = 0; i < n && g.you.library.length; i++) if (g.manifest(null, rd.cloak)) any = true;
+  return any;
+}
+/** Put cards onto the battlefield (from hand, from what was revealed, a land from hand or graveyard, the cards exiled this way). */
+function putOf(g, e, ctx, rd, f) {
+  if (ctx.announcing) return false;
+  const tapped = !!rd.tapped;
+  if (rd.pool === 'land_hand_gy') {
+    // "…then you may put a land card from your hand or graveyard onto the battlefield" (Bonny Pall): one land from either.
+    const cands = rd.zones.flatMap(z => g.you[z].filter(o => o.def.isLand));
+    if (!cands.length) return false;
+    const [pick] = g.pilot.chooseCards(g, cands, 1, 'battlefield');
+    if (!pick) return false;
+    g.note(`    put ${pick.def.name} onto the battlefield from ${pick.zone === 'hand' ? 'hand' : 'the graveyard'}`);
+    g.move(pick, 'battlefield', { tapped });
+    return true;
+  }
+  if (rd.pool === 'hand') {
+    const cands = g.you.hand.filter(o => o.def.isPermanent && F.matches(g, f, o, ctx.src) && !(o.def.isLegendary && g.bf.some(b => b.def.name === o.def.name)));
+    // "Put up to two creature cards from your hand onto the battlefield" (Tooth and Nail): that many, at once.
+    // "Put any number of land cards from your hand onto the battlefield tapped" (Wrenn and Seven's 0): every one, or fewer.
+    const k = rd.anyNum ? cands.length : rd.k || 1;
+    const picks = [];
+    for (const o of ((rd.upTo || rd.anyNum) && g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, k, 'battlefield') : g.pilot.chooseCards(g, cands, k, 'battlefield') || []).filter(o => cands.includes(o))) { if (picks.length >= k) break; if (o.def.isLegendary && picks.some(p => p.def.name === o.def.name)) continue; picks.push(o); }
+    if (!picks.length) return false;
+    for (const pick of picks) {
+      g.note(`    put ${pick.def.name} onto the battlefield`);
+      pick.putBy = ctx.src;                         // "if it wasn't put onto the battlefield with this ability" (Kodama of the East Tree)
+      g.move(pick, 'battlefield', { tapped });
+    }
+    return true;
+  }
+  if (rd.pool === 'revealed') {
+    // "Put it onto the battlefield" about the card just revealed / looked at.
+    if (!ctx.revealed && ctx.last && ctx.last.length && ctx.last.every(o => o.zone === 'library')) ctx.revealed = ctx.last;
+    if (!ctx.revealed) return false;
+    // "Put those cards onto the battlefield" after a reveal-until: the cards that fit, not every revealed permanent.
+    if (ctx.revealHits && rd.hits) {
+      const picks = ctx.revealHits.filter(o => o.zone === 'library'); ctx.revealHits = null;
+      for (const o of picks) g.move(o, 'battlefield', { tapped });
+      ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
+      if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
+      return picks.length > 0;
+    }
+    const fx = e.n && e.n.kind === 'count' ? Object.assign({}, e.n.of, { zone: null, controller: null }) : f;
+    let picks = ctx.revealed.filter(o => o.zone === 'library' && o.def.isPermanent && F.matches(g, fx, o, ctx.src));
+    // "You may reveal a creature card … from among them and put it onto the battlefield" (Loot): one of them, chosen.
+    if (picks.length > 1 && rd.oneAmong) picks = g.pilot.chooseCards(g, picks, 1, 'battlefield');
+    for (const o of picks) g.move(o, 'battlefield', { tapped });
+    ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
+    if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
+    return picks.length > 0;
+  }
+  if (rd.pool === 'exiled_way') {
+    // "Put all permanent cards exiled this way onto the battlefield" (Deep Space 9): only the cards this effect exiled.
+    const fx = Object.assign({}, f, { all: null, text: null });
+    const picks = (ctx.last || []).filter(o => o.zone === 'exile' && o.def.isPermanent && F.matches(g, fx, o, ctx.src));
+    for (const o of picks) g.move(o, 'battlefield', { tapped });
+    if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
+    return picks.length > 0;
+  }
+  return false;
+}
 function extraLandThisTurn(g, e, ctx, n) {
   if (n == null) n = RS.extraLandN(e.text);
   if (!n || ctx.announcing || !(ctx.spell || ctx.trigger || ctx.activated)) return false;
@@ -6382,7 +6460,7 @@ function runList(g, list, ctx) {
       ctx.prevDid = made.length > 0; continue;
     }
     // Cascade written out as a triggered ability ("Cascade, cascade"): it is played as the spell is cast (Game#cascade).
-    if (e.op === 'play_from_zone' && /exile cards from the top of your library until you exile a nonland card that costs less/i.test(e.text || '')) { ctx.prevDid = true; continue; }
+    if (e.op === 'play_from_zone' && RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).by === 'cascade') { ctx.prevDid = true; continue; }
     // "Exile target creature if its power is less than or equal to the revealed card's power" (Titan's Presence):
     // the revealed card (an additional cost) caps which creature is worth targeting.
     if (e.condition && e.target && e.target.object && !!RB.flow(e.condition, 22)) {
@@ -6613,7 +6691,7 @@ function runList(g, list, ctx) {
         ctx.prevDid = gone > 0; any = any || gone > 0; continue;
       } }
     // "At the beginning of each player's upkeep, that player may put an artifact, creature, or land card from their hand onto the battlefield" (Braids, Conjurer Adept).
-    if (e.op === 'play_from_zone' && /^that player may put an? .* card from their hand onto the battlefield\.?$/i.test((e.text || '').trim())) {
+    if (e.op === 'play_from_zone' && RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).form === 'each_put_hand') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const h = ctx.evt && ctx.evt.controller === 'opp' ? (ctx.evt.opp && ctx.evt.opp.game) : g;
       const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null });
@@ -6633,12 +6711,12 @@ function runList(g, list, ctx) {
       ctx.prevDid = !!pick; any = any || !!pick; continue;
     }
     // (nothing hidden under it — already played, or it is a new object since: the ability does nothing)
-    if (e.op === 'play_from_zone' && e.zone_from === 'exile' && /play the exiled card without paying its mana cost/i.test(e.text || '') && ctx.src && (ctx.src.hidden || ctx.src.def.keywords.has('hideaway'))) {
+    if (e.op === 'play_from_zone' && RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).by === 'hideaway' && ctx.src) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const c = ctx.src.hidden; let did = false;
       if (!c) { g.note(`    ${ctx.src.def.name}: no card exiled with it — nothing to play`); ctx.prevDid = false; continue; }
       // "You may play …": the person may decline (the AI always plays it)
-      const may = /\byou may play\b/i.test(ctx.abilityText || '') && g.pilot.chooseMay && c.zone === 'exile' && !g.pilot.chooseMay(g, ctx, 'You may play ' + c.def.name + ' without paying its mana cost.');
+      const may = e.rd.may && g.pilot.chooseMay && c.zone === 'exile' && !g.pilot.chooseMay(g, ctx, 'You may play ' + c.def.name + ' without paying its mana cost.');
       if (c.zone === 'exile' && !may) {
         // a land is played, not put: only on your turn with a land play left (305.2b, 305.3), and it counts as your land for the turn
         if (c.def.isLand) {
@@ -6715,10 +6793,10 @@ function runList(g, list, ctx) {
         ctx.prevDid = !!army; any = any || !!army; continue;
       } }
     // Discover N: exile from the top until a nonland card with mana value N or less; cast it free (or take it), the rest go to the bottom.
-    { const dm = e.op === 'play_from_zone' && /\bdiscover (\d+|x)\b/i.exec(e.text || '');
+    { const dm = e.op === 'play_from_zone' && RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).by === 'discover' && e.rd;
       if (dm) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
-        let n = /x/i.test(dm[1]) ? F.quantity(g, e.n, ctx, null) : +dm[1];
+        let n = dm.n === 'x' ? F.quantity(g, e.n, ctx, null) : dm.n;
         if (n == null && /that creature'?s toughness/i.test((e.n && e.n.formula) || '') && ctx.evt && ctx.evt.obj) n = g.chars(ctx.evt.obj).toughness;
         if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'discover amount'); ctx.prevDid = false; continue; }
         const seen = []; let hit = null;
@@ -6793,7 +6871,7 @@ function runList(g, list, ctx) {
     // battlefield" puts that card onto its owner's battlefield (under that player's control).
     if (fn && !ctx.announcing && ctx.thatOwner && e.target && (e.target.who === 'owner' || e.target.who === 'controller')
       && ((e.op === 'reveal' && /\breveals? the top card of their library\b/i.test(e.text || ''))
-        || (e.op === 'play_from_zone' && e.zone_from === 'library' && e.zone_to === 'battlefield' && /^(?:they|that player|its owner) puts? it onto the battlefield\b/i.test(String(e.text || '').trim())))) {
+        || (e.op === 'play_from_zone' && RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).form === 'owner_put'))) {
       const oh = ctx.thatOwner;
       if (e.op === 'reveal') {
         const top = oh.eliminated ? null : oh.you.library[0] || null;
@@ -6849,7 +6927,8 @@ function estimate(g, list, ctx) {
     const s = side(e, ctx || {}, null);
     // Hideaway: playing the hidden card is worth that card, and only when its condition holds now.
     const hid = ctx && ctx.src && ctx.src.hidden;
-    if (hid && ((e.op === 'play_from_zone' && /play the exiled card/i.test(e.text || '')) || (e.op === 'branch' && (e.sub || []).some(x => /play the exiled card/i.test(x.text || ''))))) {
+    const hidPlay = x => x && x.op === 'play_from_zone' && RPZ.of(x, ctx.rec && ctx.rec.a, ctx.src.def).by === 'hideaway';
+    if (hid && (hidPlay(e) || (e.op === 'branch' && (e.sub || []).some(hidPlay)))) {
       const cond = e.condition || (e.sub || []).map(x => x.condition).find(Boolean);
       const ok = hid.zone === 'exile' && (!cond || F.condition(g, cond, { src: ctx.src }) === true);
       v += ok ? 4 + (hid.def.mv || 0) : -5; continue;

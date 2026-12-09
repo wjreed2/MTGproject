@@ -1436,6 +1436,19 @@ class Game {
   }
   /** May this player play `o` from exile now (a permission an effect gave: effects playTurn)? */
   exilePlayable(o) {
+    if (o.zone !== 'exile') return false;
+    // a standing permission: "you may play [lands and cast spells from among] cards exiled with this creature" (Valgavoth,
+    // Nightveil Specter, Rogue Class): only while that permanent is on the battlefield (rules().castFrom, read/play_from_zone.js)
+    if (o.exiledWith) for (const k of this.rules().castFrom) {
+      if (k.zone !== 'exile_with' || o.exiledWith !== k.src || k.src.zone !== 'battlefield') continue;
+      if (k.yourTurn && this.table && this.table.active !== this) continue;
+      if (o.def.isLand ? !k.lands : !k.test(o.def)) continue;
+      if (k.anyMana) o.anyMana = true;
+      return true;
+    }
+    if (o.stolen && o.stolen.card && o.stolen.card.zone !== 'exile') return false;   // the card it stands for left exile (Hostage Taker left: it returned)
+    if (o.playVerb === 'cast' && o.def.isLand) return false;                            // "you may cast that card": a land can't be cast
+    if (o.playWhile && !(o.playWhile.src.zone === 'battlefield' && (o.playWhile.src.bfEntries || 0) === o.playWhile.entry)) return false;   // "for as long as you control this creature"
     return !!o.playableUntil && o.playableUntil >= this.turnSeq && (!o.playTurn || !this.table || o.playTurn === this.table.turnId());
   }
   targetOpp() {
@@ -3457,7 +3470,8 @@ class Game {
     // Darksteel Monolith: once each turn, {0} for a colourless spell cast from hand — kept for one worth it.
     if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && this.monolithKey !== this.turnKey && isColourless(d) && this.bf.some(o => monolith(o.def)) && this.monolithPick() === obj) base = parseCost('');
     if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && ((this.bf.length && this._rulesText('omni', /\byou may cast spells from your hand without paying their mana costs\b/i, true)) || (this.emblems || []).some(em => /^you may cast spells from your hand without paying their mana costs/i.test(em.text || '')))) base = parseCost('');   // Omniscience, Tamiyo's emblem
-    if (mode === 'exile' && obj.airbent) base = parseCost('{2}');                  // airbent: its owner may cast it for {2}
+    if (mode === 'exile' && obj.airbent) base = parseCost('{2}');
+    if (mode === 'exile' && obj.playFree) base = parseCost('');                     // "you may play that card without paying its mana cost" (Urza; X is 0, 107.3b)                  // airbent: its owner may cast it for {2}
     if (obj.anyMana && base && base.pips && base.pips.length) { base = cloneCost(base); base.generic += base.pips.length; base.pips = []; }   // "mana of any type can be spent to cast it"
     const cost = cloneCost(base);
     if (COMMAND_MODES.has(mode) && obj.zone === 'command') cost.generic += 2 * this.you.commanderCasts;
@@ -4987,6 +5001,7 @@ class Game {
     for (const k of r.castFrom) {
       const src = k.src; src.used = src.used || {};
       if (k.yourTurn && this.phase === 'opp') continue;
+      if (k.zone === 'exile_with') continue;                               // Game#exilePlayable offers those
       const pool = k.zone === 'library' ? (top ? [top] : []) : this.you.graveyard;
       for (const o of pool) {
         if (o.def.isLand || !k.test(o.def) || (k.objTest && !k.objTest(o, this))) continue;
@@ -4995,15 +5010,27 @@ class Game {
         if (keys.length && !key) continue;
         const info = this.castable(o, k.life ? 'free' : 'hand');
         if (!info) continue;
+        if (k.exileAfter) info.exileAfter = true;                          // "If a spell cast this way would be put into your graveyard, exile it instead" (Kess)
         if (k.life && this.you.life <= o.def.mv + 8) continue;
         out.push({ obj: o, info, mark: () => { if (key) src.used[key] = this.turnKey; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv, { pay: true }); } } });
       }
     }
     // "You may cast target Zombie creature card from your graveyard this turn" (Zul Ashur): that card, this turn, for its cost.
     for (const o of this.you.graveyard) {
-      if (!(o.gyCastUntil >= this.turnSeq)) continue;
+      if (!(o.gyCastUntil >= this.turnSeq) || (o.gyCastTurn && this.table && o.gyCastTurn !== this.table.turnId())) continue;   // "this turn"
       const info = this.castable(o, 'hand');
+      if (info && o.gyExileAfter) info.exileAfter = true;
       if (info) out.push({ obj: o, info, mark: () => { o.gyCastUntil = 0; } });
+    }
+    // "You may cast a creature spell from your graveyard this turn" (Chainer, Nightmare Adept): one card that fits, this turn
+    const now = this.table ? this.table.turnId() : this.turnKey;
+    for (const p of this.gyOneTurn || []) {
+      if (p.used || p.seq !== this.turnSeq || p.key !== now) continue;
+      for (const o of this.you.graveyard) {
+        if (o.def.isLand || !F.matches(this, p.f, o, p.src)) continue;
+        const info = this.castable(o, 'hand');
+        if (info) out.push({ obj: o, info, mark: () => { p.used = true; } });
+      }
     }
     // "You may cast this card from your graveyard (or from exile)."
     for (const o of this.you.graveyard.concat(this.you.exile)) {

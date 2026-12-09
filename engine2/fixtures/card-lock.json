@@ -293,8 +293,7 @@
      "the engine can't yet do: As long as enchanted permanent is a creature, it gets +1/+1 for each creature and/or Vehicle you control."
     ],
     "Cybership": [
-     "the deck check never saw this work: Whenever this Vehicle deals combat damage to a player, put the top two cards of that player's library onto the battlefield face down under your control.",
-     "the engine can't yet do: Whenever this Vehicle deals combat damage to a player, put the top two cards of that player's library onto the battlefield face down under your control."
+     "the deck check never saw this work: Whenever this Vehicle deals combat damage to a player, put the top two cards of that player's library onto the battlefield face down under your control."
     ],
     "Cynical Loner": [
      "the deck check never saw this work: Survival — At the beginning of your second main phase, if this creature is tapped, you may search your library for a card, put it into your graveyard, then shuffle.",
@@ -365,8 +364,7 @@
      "the engine can't yet do: Then if there are no charge counters on this Vehicle, create a Treasure token and a 1/1 colorless Pilot creature token with \"This token crews Vehicles as though its power were 2 greater.\""
     ],
     "Rite of Oblivion": [
-     "the deck check never saw this work: Flashback {2}{W}{B} (You may cast this card from your graveyard for its flashback cost and any additional costs. Then exile it.)",
-     "the engine can't yet do: Flashback {2}{W}{B} (You may cast this card from your graveyard for its flashback cost and any additional costs. Then exile it.)"
+     "the deck check never saw this work: Flashback {2}{W}{B} (You may cast this card from your graveyard for its flashback cost and any additional costs. Then exile it.)"
     ],
     "Valor's Flagship": [
      "the deck check never saw this work: When you cycle this card, create X 1/1 colorless Pilot creature tokens with \"This token saddles Mounts and crews Vehicles as though its power were 2 greater.\"",
@@ -519,7 +517,9 @@
     ],
     "Aminatou's Augury": [
      "the deck check never saw this work: Until end of turn, for each nonland card type, you may cast a spell of that type from among the exiled cards without paying its mana cost.",
-     "the engine can't yet do: Until end of turn, for each nonland card type, you may cast a spell of that type from among the exiled cards without paying its mana cost."
+     "the deck check never saw this work: You may put a land card from among them onto the battlefield.",
+     "the engine can't yet do: Until end of turn, for each nonland card type, you may cast a spell of that type from among the exiled cards without paying its mana cost.",
+     "the engine can't yet do: You may put a land card from among them onto the battlefield."
     ],
     "Beacon of Tomorrows": [
      "the deck check never saw this work: Shuffle Beacon of Tomorrows into its owner's library."
@@ -842,7 +842,8 @@
      "the deck check never saw this work: Choose 1, 2, or 3 at random.",
      "the deck check never saw this work: Then they put the exiled cards on the bottom of their library in a random order.",
      "the deck check never saw this work: They may cast that card without paying its mana cost.",
-     "the engine can't yet do: Choose 1, 2, or 3 at random."
+     "the engine can't yet do: Choose 1, 2, or 3 at random.",
+     "the engine can't yet do: They may cast that card without paying its mana cost."
     ],
     "Tide of War": [
      "the deck check never saw this work: If you lose the flip, each blocked creature is sacrificed by its controller.",
@@ -856,8 +857,7 @@
      "the engine can't yet do: Wheel of Misfortune deals damage equal to the highest number to each player who chose that number."
     ],
     "Wild Magic Surge": [
-     "the deck check never saw this work: They put that card onto the battlefield and the rest on the bottom of their library in a random order.",
-     "the engine can't yet do: They put that card onto the battlefield and the rest on the bottom of their library in a random order."
+     "the deck check never saw this work: They put that card onto the battlefield and the rest on the bottom of their library in a random order."
     ]
    }
   },
@@ -1597,7 +1597,8 @@
     "Kotis, the Fangkeeper": [
      "the deck check never saw this work: Whenever Kotis deals combat damage to a player, exile the top X cards of their library, where X is the amount of damage dealt.",
      "the deck check never saw this work: You may cast any number of spells with mana value X or less from among them without paying their mana costs.",
-     "the engine can't yet do: Whenever Kotis deals combat damage to a player, exile the top X cards of their library, where X is the amount of damage dealt."
+     "the engine can't yet do: Whenever Kotis deals combat damage to a player, exile the top X cards of their library, where X is the amount of damage dealt.",
+     "the engine can't yet do: You may cast any number of spells with mana value X or less from among them without paying their mana costs."
     ],
     "Mysterious Egg": [
      "the deck check never saw this work: Whenever this creature mutates, put a +1/+1 counter on it."
@@ -1671,13 +1672,10 @@
      "the deck check never saw this work: If you exiled a nonland card this way, create a Treasure token."
     ],
     "Chandra, Torch of Defiance": [
-     "the deck check never saw this work: +1: Exile the top card of your library.",
-     "the deck check never saw this work: If you don't, Chandra deals 2 damage to each opponent.",
      "the deck check never saw this work: −7: You get an emblem with \"Whenever you cast a spell, this emblem deals 5 damage to any target.\""
     ],
     "Dauthi Voidwalker": [
-     "the deck check never saw this work: {T}, Sacrifice this creature: Choose an exiled card an opponent owns with a void counter on it.",
-     "the engine can't yet do: {T}, Sacrifice this creature: Choose an exiled card an opponent owns with a void counter on it."
+     "the deck check never saw this work: {T}, Sacrifice this creature: Choose an exiled card an opponent owns with a void counter on it."
     ],
     "Delayed Blast Fireball": [
      "the deck check never saw this work: Delayed Blast Fireball deals 2 damage to each opponent and each creature they control.",
@@ -1693,8 +1691,7 @@
     ],
     "Hex Magic": [
      "the deck check never saw this work: Exile all the cards from your hand, then draw that many cards.",
-     "the engine can't yet do: Exile all the cards from your hand, then draw that many cards.",
-     "the engine can't yet do: Until the end of your next turn, you may play cards exiled this way."
+     "the engine can't yet do: Exile all the cards from your hand, then draw that many cards."
     ],
     "Ignite the Future": [
      "the deck check never saw this work: If this spell was cast from a graveyard, you may play cards this way without paying their mana costs."
@@ -1957,7 +1954,9 @@
     ],
     "Unstable Amulet": [
      "the deck check never saw this work: Whenever you cast a spell from anywhere other than your hand, this artifact deals 1 damage to each opponent.",
-     "the engine can't yet do: Whenever you cast a spell from anywhere other than your hand, this artifact deals 1 damage to each opponent."
+     "the deck check never saw this work: You may play it until you exile another card with this artifact.",
+     "the engine can't yet do: Whenever you cast a spell from anywhere other than your hand, this artifact deals 1 damage to each opponent.",
+     "the engine can't yet do: You may play it until you exile another card with this artifact."
     ],
     "Volatile Stormdrake": [
      "the deck check never saw this work: If you do, you get {E}{E}{E}{E}, then sacrifice that creature unless you pay an amount of {E} equal to its mana value.",
@@ -2467,9 +2466,6 @@
      "the deck check never saw this work: Jaya's Immolating Inferno deals X damage to each of up to three targets.",
      "the engine can't yet do: Jaya's Immolating Inferno deals X damage to each of up to three targets."
     ],
-    "Mizzix's Mastery": [
-     "the engine can't yet do: For each card exiled this way, copy it, and you may cast the copy without paying its mana cost."
-    ],
     "Past in Flames": [
      "the deck check never saw this work: Each instant and sorcery card in your graveyard gains flashback until end of turn.",
      "the engine can't yet do: Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. Flashback {4}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
@@ -2556,9 +2552,7 @@
      "the engine can't yet do: Job select (When this Equipment enters, create a 1/1 colorless Hero creature token, then attach this to it.) Equipped creature gets +2/+2, has lifelink and \"Other commanders you control get +2/+2 and have lifelink,\" and is a Performer in addition to its other types. Krishna — Equip {3}"
     ],
     "Emet-Selch of the Third Seat": [
-     "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead.",
-     "the deck check never saw this work: Whenever one or more opponents lose life, you may cast target instant or sorcery card from your graveyard.",
-     "the engine can't yet do: Whenever one or more opponents lose life, you may cast target instant or sorcery card from your graveyard."
+     "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead."
     ],
     "Fandaniel, Telophoroi Ascian": [
      "the deck check never saw this work: At the beginning of your end step, each opponent may sacrifice a nontoken creature of their choice.",
@@ -2658,7 +2652,8 @@
      "the deck check never saw this work: Put a +1/+1 counter on it if it's a creature and a loyalty counter on it if it's a planeswalker."
     ],
     "Guff Rewrites History": [
-     "the deck check never saw this work: Each player may cast the nonland card they exiled without paying its mana cost."
+     "the deck check never saw this work: Each player may cast the nonland card they exiled without paying its mana cost.",
+     "the engine can't yet do: Each player may cast the nonland card they exiled without paying its mana cost."
     ],
     "Ichormoon Gauntlet": [
      "the deck check never saw this work: Whenever you cast a noncreature spell, choose a counter on target permanent.",
@@ -2742,7 +2737,6 @@
      "the engine can't yet do: {4}, {T}: For each planeswalker you control, you may activate one of its loyalty abilities once this turn as though none of its loyalty abilities have been activated this turn."
     ],
     "The Eternal Wanderer": [
-     "the deck check never saw this work: Return that card to the battlefield under its owner's control at the beginning of that player's next end step.",
      "the deck check never saw this work: −4: For each player, choose a creature that player controls.",
      "the engine can't yet do: Each player sacrifices all creatures they control not chosen this way.",
      "the engine can't yet do: No more than one creature can attack The Eternal Wanderer each combat.",
@@ -2840,6 +2834,7 @@
      "the engine can't yet do: −3: Destroy target permanent that's one or more colors."
     ],
     "Ugin, the Spirit Dragon": [
+     "the deck check never saw this work: −10: You gain 7 life, draw seven cards, then put up to seven permanent cards from your hand onto the battlefield.",
      "the deck check never saw this work: −X: Exile each permanent with mana value X or less that's one or more colors.",
      "the engine can't yet do: +2: Ugin deals 3 damage to any target. −X: Exile each permanent with mana value X or less that's one or more colors. −10: You gain 7 life, draw seven cards, then put up to seven permanent cards from your hand onto the battlefield.",
      "the engine can't yet do: −X: Exile each permanent with mana value X or less that's one or more colors."
@@ -3068,9 +3063,7 @@
      "the engine can't yet do: An opponent separates those cards into two piles."
     ],
     "Chainer, Nightmare Adept": [
-     "the deck check never saw this work: Discard a card: You may cast a creature spell from your graveyard this turn.",
-     "the deck check never saw this work: Whenever a nontoken creature you control enters, if you didn't cast it from your hand, it gains haste until your next turn.",
-     "the engine can't yet do: Discard a card: You may cast a creature spell from your graveyard this turn."
+     "the deck check never saw this work: Whenever a nontoken creature you control enters, if you didn't cast it from your hand, it gains haste until your next turn."
     ],
     "Faith of the Devoted": [
      "the deck check never saw this work: If you do, each opponent loses 2 life and you gain 2 life.",
@@ -3092,7 +3085,6 @@
      "the deck check never saw this work: {T}, Remove three study counters from Grimoire of the Dead and sacrifice it: Put all creature cards from all graveyards onto the battlefield under your control."
     ],
     "Hedonist's Trove": [
-     "the engine can't yet do: You may cast spells from among cards exiled with this enchantment.",
      "the engine can't yet do: You may play lands from among cards exiled with this enchantment."
     ],
     "K'rrik, Son of Yawgmoth": [
@@ -3483,9 +3475,6 @@
     "Unbreakable Formation": [
      "the deck check never saw this work: Creatures you control gain indestructible until end of turn."
     ],
-    "Verge Rangers": [
-     "the engine can't yet do: As long as an opponent controls more lands than you, you may play lands from the top of your library."
-    ],
     "Weathered Wayfarer": [
      "the deck check never saw this work: {W}, {T}: Search your library for a land card, reveal it, put it into your hand, then shuffle.",
      "the engine can't yet do: Activate only if an opponent controls more lands than you."
@@ -3789,14 +3778,14 @@
      "the engine can't yet do: Whenever you attack with creatures with total power 6 or greater, you may turn a face-down creature you control face up."
     ],
     "Unexplained Absence": [
-     "the deck check never saw this work: For each permanent exiled this way, its controller cloaks the top card of their library."
+     "the deck check never saw this work: For each permanent exiled this way, its controller cloaks the top card of their library.",
+     "the engine can't yet do: For each permanent exiled this way, its controller cloaks the top card of their library."
     ],
     "Veiled Ascension": [
      "the deck check never saw this work: When this enchantment enters, put a flying counter on each face-down creature you control."
     ],
     "Whisperwood Elemental": [
-     "the deck check never saw this work: At the beginning of your end step, manifest the top card of your library. Sacrifice this creature: Until end of turn, face-up nontoken creatures you control gain \"When this creature dies, manifest the top card of your library.\"",
-     "the engine can't yet do: At the beginning of your end step, manifest the top card of your library. Sacrifice this creature: Until end of turn, face-up nontoken creatures you control gain \"When this creature dies, manifest the top card of your library.\""
+     "the deck check never saw this work: At the beginning of your end step, manifest the top card of your library. Sacrifice this creature: Until end of turn, face-up nontoken creatures you control gain \"When this creature dies, manifest the top card of your library.\""
     ]
    }
   },
@@ -4215,8 +4204,7 @@
      "the deck check never saw this work: Whenever this creature attacks, you may cast an instant or sorcery spell from your hand without paying its mana cost."
     ],
     "Synthetic Destiny": [
-     "the deck check never saw this work: At the beginning of the next end step, reveal cards from the top of your library until you reveal that many creature cards, put all creature cards revealed this way onto the battlefield, then shuffle the rest of the revealed cards into your library.",
-     "the engine can't yet do: At the beginning of the next end step, reveal cards from the top of your library until you reveal that many creature cards, put all creature cards revealed this way onto the battlefield, then shuffle the rest of the revealed cards into your library."
+     "the deck check never saw this work: At the beginning of the next end step, reveal cards from the top of your library until you reveal that many creature cards, put all creature cards revealed this way onto the battlefield, then shuffle the rest of the revealed cards into your library."
     ]
    }
   },
@@ -4624,7 +4612,7 @@
     ],
     "Locke, Treasure Hunter": [
      "the deck check never saw this work: Mug — Whenever Locke attacks, each player mills a card.",
-     "the engine can't yet do: Locke can't be blocked by creatures with greater power. Mug — Whenever Locke attacks, each player mills a card. If a land card was milled this way, create a Treasure token. Until end of turn, you may cast a spell from among those cards."
+     "the engine can't yet do: Until end of turn, you may cast a spell from among those cards."
     ],
     "Mog, Moogle Warrior": [
      "the deck check never saw this work: Dance — At the beginning of your end step, each player may discard a card.",
@@ -5149,8 +5137,7 @@
      "the deck check never saw this work: When this creature enters, attach all Equipment on the battlefield to it."
     ],
     "Wild Magic Surge": [
-     "the deck check never saw this work: They put that card onto the battlefield and the rest on the bottom of their library in a random order.",
-     "the engine can't yet do: They put that card onto the battlefield and the rest on the bottom of their library in a random order."
+     "the deck check never saw this work: They put that card onto the battlefield and the rest on the bottom of their library in a random order."
     ]
    }
   },
@@ -5241,8 +5228,7 @@
      "the deck check never saw this work: If you cast a spell this way, you may spend mana as though it were mana of any color to cast it."
     ],
     "Dauthi Voidwalker": [
-     "the deck check never saw this work: {T}, Sacrifice this creature: Choose an exiled card an opponent owns with a void counter on it.",
-     "the engine can't yet do: {T}, Sacrifice this creature: Choose an exiled card an opponent owns with a void counter on it."
+     "the deck check never saw this work: {T}, Sacrifice this creature: Choose an exiled card an opponent owns with a void counter on it."
     ],
     "Deadlock Trap": [
      "the deck check never saw this work: {T}, Pay {E}: Tap target creature or planeswalker.",
