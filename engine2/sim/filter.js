@@ -174,9 +174,10 @@ function interpretText(text) {
   eat(/\bof the chosen type\b|\bchosen type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !!t && o.def.subLc.includes(t); });
   eat(/\bof the chosen colou?r\b|\bchosen colou?r\b/g, (g, o, src) => (src && src.chosenColor ? o.def.colors.includes(src.chosenColor) : o.def.colors.some(c => g.identity.includes(c))));
   let m;
+  // (X still to be paid — effects announce, "you may pay {X}. If you do, … with mana value X": g._xOpen, any card X could be)
   // "with mana value X or less" / "with mana value X": X of the spell or ability resolving (or the kicker X its source was cast with).
   eat(/\b(?:with )?(power|toughness) x or less\b(?!,? where)/g, (g, o, src) => { const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : src && src.paidX != null ? src.paidX : null); if (x == null) return false; const w = /toughness x or less/.test(key) ? 'toughness' : 'power'; return (g.chars ? g.chars(o)[w] : o.def[w]) <= x; });   // Zero Point Ballad
-  eat(/\b(?:each )?with mana value x( or less)?\b|\bmana value x( or less)?\b/g, (g, o, src) => { const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : null); if (x == null) return false; return /or less/.test(key) ? o.def.mv <= x : o.def.mv === x; });
+  eat(/\b(?:each )?with mana value x( or less)?\b|\bmana value x( or less)?\b/g, (g, o, src) => { if (g._xOpen != null) return o.def.mv <= g._xOpen; const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : null); if (x == null) return false; return /or less/.test(key) ? o.def.mv <= x : o.def.mv === x; });
   { // "with power or toughness 4 or greater", "with power 2 or less"
     const m = /\bwith (power or toughness|power|toughness) (\d+) or (greater|less)\b/.exec(rest);
     if (m) {
@@ -497,7 +498,8 @@ function quantity(g, n, ctx, dflt) {
   { const cc = /^(\w+) \+1\/\+1 counters? for each time you'?ve cast your commander from the command zone this game$/.exec(f.trim()); if (cc) return (WORD_NUM[cc[1]] || +cc[1] || 1) * (g.you.commanderCasts || 0); }   // The Swarmlord
   { const hx = /^half x, rounded (down|up)$/.exec(f.trim()); if (hx) { const x = ctx && ctx.x != null ? ctx.x : src && src.paidX != null ? src.paidX : null; if (x == null) return null; return hx[1] === 'down' ? Math.floor(x / 2) : Math.ceil(x / 2); } }
   // "+1/+1 for each +1/+1 counter on this Aura" (Nyxborn Hydra): the static's own source, an Aura or permanent.
-  { const fc = /^(?:[+-]\d+\/[+-]\d+ )?for each ([a-z+/0-9-]+) counter on this (aura|permanent)$/.exec(f.trim()); if (fc && src) { const on = (ctx && ctx.staticSrc) || src; return ((on.counters || {})[fc[1]]) || 0; } }
+  // "…for each corpse counter on this artifact" (Crowded Crypt, sacrificed as the cost): the last known counters (608.2h).
+  { const fc = /^(?:[+-]\d+\/[+-]\d+ )?for each ([a-z+/0-9-]+) counter on this (aura|permanent|artifact|creature|enchantment|land|vehicle|equipment)$/.exec(f.trim()); if (fc && src) { const on = (ctx && ctx.staticSrc) || src; const cs = on.zone === 'battlefield' ? on.counters : (on.counters || on.lastCounters); return ((cs || {})[fc[1]]) || 0; } }
   if (/cards? in your hand/.test(f)) return g.you.hand.length;
   { const hm = /^half the number of ([a-z]+?)s? you control, rounded (down|up)$/.exec(f.trim()); if (hm) { const w = hm[1], k = g.bf.filter(o => o.def.subLc.includes(w) || (w === 'creature' && g.isCreature(o)) || o.def.types.has(w)).length; return hm[2] === 'down' ? Math.floor(k / 2) : Math.ceil(k / 2); } }
   if (/^(?:draw a card )?for each opponent who controls fewer creatures than you$/.test(f.trim())) { const mine = g.bf.filter(o => g.isCreature(o)).length; return g.table ? g.livingOpps().filter(p => p.game && p.game.bf.filter(o => p.game.isCreature(o)).length < mine).length : 0; }
@@ -519,6 +521,8 @@ function quantity(g, n, ctx, dflt) {
     if (gp) return Math.max(0, ...g.bf.filter(o => g.isCreature(o) && !(gp[1] && o.def.subLc.includes(gp[1]))).map(o => g.chars(o).power));
   }
   if (/^(x, )?where x is the difference$/.test(f.trim()) && ctx && ctx.src && /starting life total/i.test(ctx.src.def.text || '')) return Math.max(0, 40 - g.you.life);   // Shadow of Mortality
+  // "the number of Zombies sacrificed this way" (Empty the Laboratory): what the sacrifice before it took (effects sacrifice_forced).
+  if (/^the number of [a-z ]+ sacrificed this way$/.test(f.trim()) && ctx && ctx.sacrificedAll) return ctx.sacrificedAll.length;
   if (/your life total/.test(f)) return g.you.life;
   if (/^(x, where x is )?the total power of (other )?creatures you control$/.test(f.trim())) return g.bf.filter(o => g.isCreature(o) && !(/other/.test(f) && o === src)).reduce((k, o) => k + Math.max(0, g.chars(o).power), 0);
   if (/^(x, where x is )?the total toughness of (other )?creatures you control$/.test(f.trim())) return g.bf.filter(o => g.isCreature(o) && !(/other/.test(f) && o === src)).reduce((k, o) => k + Math.max(0, g.chars(o).toughness), 0);

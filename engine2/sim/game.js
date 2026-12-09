@@ -208,7 +208,7 @@ class Game {
       if (src.zone !== 'battlefield' && !isEminence(rec) && !(src.zone === 'graveyard' && isGyStatic(rec))) continue;
       // "Enchanted creature loses all abilities and is a blue Frog creature …" (blank.js): what the enchanted permanent is
       // while this is attached is its def (Game#_chars credits the sentence when it reads that permanent).
-      if (rec.blank && src.def.blankAura) { if (COV.COV.on) COV.staticListed(src, rec, this); continue; }
+      if (rec.blank && (src.def.blankAura || src.def.blankStatic)) { if (COV.COV.on) COV.staticListed(src, rec, this); continue; }
       const n0 = out.length;
       try {
       const sibCond = (a.effects || []).map(x => x.condition).find(Boolean);
@@ -312,7 +312,7 @@ class Game {
     // An Aura made it a 1/1 with no abilities (blank.js): `d` is that plain creature; of what others give it, only what
     // came after the Aura counts (613.7: a later timestamp) — `blk.ts`.
     const blk = obj.blank && obj.zone === 'battlefield' ? obj.blank : null;
-    if (blk && COV.COV.on) { const br = BLANK.recOf(obj); if (br) COV.staticHit(blk.aura, br, blk.aura.home || this); }
+    if (blk && COV.COV.on) { const br = BLANK.recOf(obj), by = blk.aura || blk.from; if (br && by) COV.staticHit(by, br, by.home || this); }
     // "Loses all abilities" (and, with it, "is a 3/3"): an Aura an opponent put on it.
     if (obj.earthbent && !d.isCreature) { ch.power = 0; ch.toughness = 0; ch.keywords.add('haste'); }
     if (d.levelUp) { const lp = K7E.levelPT(obj); if (lp) { ch.power = lp.p; ch.toughness = lp.t; } }   // a leveler's striation P/T box (711.2, layer 7b)
@@ -479,6 +479,7 @@ class Game {
     if ((d.triggers.some(r => !r.keyword && (r.a.trigger.event === 'block' || r.a.trigger.event === 'becomes_blocked')) || ['flanking', 'bushido', 'rampage'].some(k => d.keywords.has(k))) && !BE.VERIFIED.has(d.frontName || d.name) && !BE.VERIFIED.has(name))
       this.skip(name, 'blocks / becomes blocked: not yet verified by a kernel scenario');
     for (const rec of d.statics) {
+      if (rec.blank && d.blankStatic && d.blankStatic.rec === rec) continue;   // blank.js: tokens you control lose all abilities and are N/N
       for (const e of rec.a.effects || []) {
         if (/no maximum hand size/i.test((e.text || '') + (rec.a.text || ''))) continue;
         if (/during each other player'?s untap step/i.test((e.text || '') + ' ' + (rec.a.text || '')) && /untap (all (permanents|artifacts|creatures|lands) you control|this (creature|land|artifact|permanent)|enchanted (land|creature|permanent))/i.test(d.text || '')) continue;   // Game._othersUntap
@@ -2970,6 +2971,9 @@ class Game {
         x = Math.min(x, effects.exileCreatureTargets(this, obj, !!this.isHuman).length);
         if (x < (this.xMin ?? 1)) return null;
       }
+      // "Sacrifice X Zombies, then …" (Empty the Laboratory): no more X than there are of them to sacrifice.
+      { const sx = (d.abilities || []).flatMap(a => a.effects || []).find(e => e && e.op === 'sacrifice_forced' && e.n && e.n.kind === 'x' && e.target && e.target.who === 'you' && e.target.object);
+        if (sx && !this.isHuman) { x = Math.min(x, F.select(this, sx.target.object, obj).length); if (x < (this.xMin ?? 1)) return null; } }
       cost.generic = Math.max(0, cost.generic + x * cost.x);
     }
     // Multikicker: as many kicks as the spare mana pays for; a card that is nothing unkicked waits for one.
@@ -3848,7 +3852,8 @@ class Game {
     if (this.activationCondition(obj, a) === false) return null;
     if (!this.upkeepOnly(a)) return null;
     // "Activate only as a sorcery": your turn, a main phase, the stack empty (602.5d).
-    if ((a.activation_limit === 'sorcery_only' || /\bactivate (?:this ability )?only as a sorcery\b|\band only as a sorcery\b/i.test(this.printedAbilityText(obj, a))) && this.table && !(this.table.active === this && (this.phase === 'main1' || this.phase === 'main2') && this.table.stack.length === 0 && !this.combat)) return null;
+    // (the data files "Activate only during your turn" as sorcery-only too — Tomb Tyrant — which it is not: any time in your turn)
+    if (((a.activation_limit === 'sorcery_only' && !/\bactivate only during your turn\b/i.test(this.printedAbilityText(obj, a))) || /\bactivate (?:this ability )?only as a sorcery\b|\band only as a sorcery\b/i.test(this.printedAbilityText(obj, a))) && this.table && !(this.table.active === this && (this.phase === 'main1' || this.phase === 'main2') && this.table.stack.length === 0 && !this.combat)) return null;
     if (/\bactivate only during your turn\b/i.test(a.text || '') && (this.table ? this.table.active !== this : this.phase === 'opp')) return null;
     // A free ability once a turn; one with a real cost (a -1/-1 counter: Devoted Druid) as often as it is paid.
     const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter && !tapOther && !(extra && (extra.counterSelf || extra.discardRandom || extra.returnLand || extra.gyExile || extra.discardHand || extra.exileSelf));
@@ -4487,6 +4492,7 @@ class Game {
     if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
     else if (obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
     else return false;
+    obj.ts = BLANK.stamp(this);                                   // 613.7g: a new timestamp each time it transforms
     this.dirty();
     this.note(`    transforms into ${obj.def.name}`);
     this.audit(obj);
