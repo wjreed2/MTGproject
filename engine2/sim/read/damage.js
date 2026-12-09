@@ -414,7 +414,9 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   if (own && !cl && /^(?:to |and )/.test(own) && prev && prev.rd && prev.rd.from && prev.rd.from !== 'self') rd.from = 'prev';
 
   // the amount
-  const nf = lc(e.n && e.n.formula);
+  // (a count of a hand has no formula words: the clause's, "…equal to the number of cards in that player's hand" (Trouble))
+  const hw = e.n && e.n.kind === 'count' && e.n.of && e.n.of.zone === 'hand' && /\bequal to (the number of cards in (?:that player's|their|your) hand)\b/.exec(W);
+  const nf = hw ? hw[1] : lc(e.n && e.n.formula);
   if (/^any amount of \{e\} paid$/.test(nf)) rd.amount = 'energy';
   else if (/^an amount of damage of your choice$/.test(nf)) rd.amount = 'choice';   // Volcano Hellion: one number, chosen as it resolves   // Galvanic Discharge: "you may pay any amount of {E}. … deals that much damage"
   else if (/^that much(?: damage)?$|^(?:equal to )?that much damage$/.test(nf) || /\bdeals? that much damage\b/.test(W) && (!e.n || e.n.kind === 'count' || e.n.kind === 'variable')) {
@@ -456,7 +458,7 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   const toW = W.replace(/^.*?\bdamage\b/, ' ');
   const ref = playerRef(' ' + toW, hd);
   // "…If this spell was kicked, it deals 4 damage instead" (Burst Lightning): the same targets as the damage it replaces
-  if ((/^\s*instead\b/.test(toW) || /^\s*(?:divided as you choose )?among (?:them|those (?:permanents|creatures|targets)(?: and\/or players)?) instead$/.test(toW) || /^instead\b/.test(own) && /^\s*to that (?:permanent or player|player or permanent|creature or player|target)\b/.test(toW)) && prev && prev.rd && prev.rd.form === 'deal' && prev.rd.to === 'aim') { rd.to = 'same'; return rd; }   // Urza's Rage: "instead it deals 10 damage to that permanent or player"
+  if ((/^\s*instead\b/.test(toW) || /^\s*(?:divided as you choose )?among (?:them|those (?:permanents|creatures|targets)(?: and\/or players)?) instead$/.test(toW) || /^\s*to that (?:permanent|creature|planeswalker|target) instead$/.test(toW) || /^instead\b/.test(own) && /^\s*to that (?:permanent or player|player or permanent|creature or player|target)\b/.test(toW)) && prev && prev.rd && prev.rd.form === 'deal' && prev.rd.to === 'aim') { rd.to = 'same'; return rd; }   // Urza's Rage: "instead it deals 10 damage to that permanent or player"
   if (o.or_self || /\bto itself\b/.test(W)) {
     rd.to = 'self';
     if (/^target creature\b/.test(cl ? cl.subj : own)) rd.from = 'aim';

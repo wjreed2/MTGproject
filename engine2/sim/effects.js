@@ -640,8 +640,9 @@ function setRetarget(g, pick) {
   const asPick = h => (h === ig ? { self: true } : { opp: ig.opps.find(p => p.game === h) });
   if (isPlayerAim(to)) {
     if (c.picked) c.picked.delete(k);
-    if (c.tpPick && c.tpPick.has(k)) c.tpPick.set(k, asPick(to.player));
-    else (c.anyPick = c.anyPick || new Map()).set(k, asPick(to.player));
+    const inTp = !!(c.tpPick && c.tpPick.has(k));
+    if (inTp) c.tpPick.set(k, asPick(to.player));
+    if (!inTp || (c.anyPick && c.anyPick.has(k))) (c.anyPick = c.anyPick || new Map()).set(k, asPick(to.player));   // (a damage target is kept in both)
   } else {
     (c.picked = c.picked || new Map()).set(k, [to]); notePick(to, c);
     if (c.tpPick && c.tpPick.has(k)) c.tpPick.delete(k);
@@ -5353,7 +5354,7 @@ function dmgAmount(g, e, rd, ctx, src, pl) {
     if (k) { pc.energy = have - k; g.note(`    pays ${k} energy`); g.dirty(); }
     return (ctx.energyPaid = k);
   }
-  if (rd.amount === 'hand') { const h = rd.handOf === 'you' ? g : pl ? gameOf(g, pl) : null; return h ? h.you.hand.length : null; }
+  if (rd.amount === 'hand') { const h = rd.handOf === 'you' ? g : pl ? gameOf(g, pl) : null; if (h && h.you) return h.you.hand.length; }   // (no game for that player: the formula, below)
   if (rd.amount === 'twice' || rd.amount === 'count') { const c3 = Object.create(ctx); if (src && src !== ctx.src) c3.src = src; if (pl !== undefined) c3.tpNow = pl; const v = F.quantity(g, { kind: 'count', of: rd.count }, c3, null); return v == null ? null : (rd.amount === 'twice' ? 2 : 1) * v; }
   if (rd.amount === 'stat') {
     // its power (the source's), that creature's (the event's object, or the target before it): as it last existed (608.2h)
@@ -5403,7 +5404,7 @@ function dmgAims(g, e, rd, ctx, srcs) {
   const min = a.n === 'kicked' ? N : Math.min(a.min != null ? a.min : N, N);
   const players = !!a.player, perms = !!(a.creature || a.planeswalker || a.battle);
   const permCands = () => (T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf).filter(o => o !== src && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx) || (o === src && a.creature && rd.to === 'aim' && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx)));
-  const playerCands = () => (a.player === 'opps' ? g.livingOpps().map(p => ({ opp: p })) : [{ self: true }].concat(g.livingOpps().map(p => ({ opp: p })))).filter(p => playerLegal(g, p, ctx.src));
+  const playerCands = () => (a.player === 'opps' ? g.livingOpps().map(p => ({ opp: p })) : [{ self: true }].concat(g.livingOpps().map(p => ({ opp: p })))).filter(p => !T || playerLegal(g, p, ctx.src));   // a goldfish opponent has no game to ask
   const read = () => {
     const out = [];
     for (let i = 0; i < 99; i++) {
@@ -5450,7 +5451,7 @@ function dmgAims(g, e, rd, ctx, srcs) {
   picks.forEach((p, i) => {
     const k = dmgSlot(e, i);
     if (p.obj) { ctx.picked.set(k, [p.obj]); notePick(p.obj, ctx); if (players) (ctx.anyPick = ctx.anyPick || new Map()).set(k, { obj: p.obj }); }
-    else (ctx.anyPick = ctx.anyPick || new Map()).set(k, p);
+    else { (ctx.anyPick = ctx.anyPick || new Map()).set(k, p); (ctx.tpPick = ctx.tpPick || new Map()).set(k, p); }   // a player: also where "target player" picks are kept
     ctx.announced.add(k);
   });
   if (!picks.length) ctx.announced.add(e);
@@ -5483,7 +5484,8 @@ function dmgPlayerRef(g, e, rd, ctx) {
       return null;
     }
     case 'evt_ctl': { const o = ev.obj; if (o && o.home) return pickOf(g, o.home); if (o && o.oppOwned && o.opp) return { opp: o.opp }; const t = thatOppOf(g, ctx); return t ? { opp: t } : ev.controller === 'you' ? { self: true } : null; }
-    case 'aim_ctl': { const p = rd.after && ctx.picked && ctx.picked.get(rd.after); const o = p && p[0]; return o && o.home ? pickOf(g, o.home) : null; }
+    // aim_ctl in a delayed trigger (Searing Blood: "when that creature dies this turn"): that creature's controller
+    case 'aim_ctl': { const p = rd.after && ctx.picked && ctx.picked.get(rd.after); const o = (p && p[0]) || (ctx.evt && ctx.evt.obj); return o && o.home ? pickOf(g, o.home) : null; }
     case 'host_ctl': { const h = src && src.attachedTo; return h && h.home ? pickOf(g, h.home) : null; }
     case 'enchanted': { const p = src && src.enchantsPlayer; return p ? pickOf(g, p) : null; }
     case 'owner': { const o = ev.obj || (src && src.attachedTo); return o && o.ownerCard ? pickOf(g, o.ownerCard.h) : o && o.home ? pickOf(g, o.home) : null; }
@@ -5501,12 +5503,13 @@ function dmgPlayerRef(g, e, rd, ctx) {
 function dealOne(g, src, p, n, rd, ctx) {
   if (!(n > 0) || !p) return 0;
   const info = { src, damage: true, noPrevent: !!rd.noPrevent };
-  if (p.self) { if (g.eliminated) return 0; g.note(`    ${n} damage to ${g.name}`); return g.damageYou(n, src, info); }
+  const by = src && ctx && src !== ctx.src && src.def ? src.def.name + ' deals ' : '';   // another object is the source (Ram Through's creature): say which
+  if (p.self) { if (g.eliminated) return 0; g.note(`    ${by}${n} damage to ${g.name}`); return g.damageYou(n, src, info); }
   if (p.opp) { if (p.opp.dead) return 0; return g.damageOpp(p.opp, n, info); }
   const o = p.obj, h = o && (o.home || g);
   if (!o || !h || !damageable(g, o)) return 0;
   const k = g.modDamage(n, src, { perm: true, own: h === g, obj: o });
-  g.note(`    ${k} damage to ${h === g ? '' : h.name + "'s "}${o.def.name}`);
+  g.note(`    ${by}${k} damage to ${h === g ? '' : h.name + "'s "}${o.def.name}`);
   if (h.isCreature(o)) { if (rd.dieExile) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey; (ctx.damaged = ctx.damaged || []).push(o); return g.damageCreature(o, k, src, info); }
   return g.damagePermanent(o, k, src, info);
 }
@@ -5622,7 +5625,7 @@ function dealDamage(g, e, ctx) {
         if (rd.to === 'self' && r.own && r.own !== src) continue;
         if (r.perSrc) r = { pick: pickOf(g, src.home || g) };   // "…deals 1 damage to its controller": this source's
         const ownerOf = r.pick.obj ? r.pick.obj.home || g : gameOf(g, r.pick);
-        let n = perPlayer ? dmgAmount(g, e, rd, ctx, src, pickOf(g, ownerOf)) : r.n != null ? r.n : share != null ? share : base;
+        let n = perPlayer ? dmgAmount(g, e, rd, ctx, src, r.pick.obj ? pickOf(g, ownerOf) : r.pick) : r.n != null ? r.n : share != null ? share : base;
         if (n == null || !Number.isFinite(n)) { skip(g, ctx, 'damage amount: ' + ((e.n && (e.n.formula || e.n.kind)) || '?')); continue; }
         // "If the creature you control has trample, excess damage is dealt to that creature's controller instead" (702.19, 120.4a)
         if (rd.excess && r.pick.obj && (rd.excessIf !== 'trample' || g.srcKw(src).has('trample'))) {
@@ -5675,7 +5678,9 @@ function noteThose(g, e, ctx) {
   if (!f || f.or_self || e.op === 'branch' || e.op === 'modal') return;
   if (/^(?:they|them|it)\b/i.test(String(e.text || '').trim())) return;      // "They gain haste.": the same creatures, still "those creatures" after it
   ctx.those = null;
-  const picks = ctx.picked && ctx.picked.get(e);
+  // a damage effect keeps one key per target (dmgSlot): all of them
+  let picks = ctx.picked && ctx.picked.get(e);
+  if (e.op === 'damage' && ctx.picked) { picks = []; for (let i = 0; i < 99; i++) { const k = dmgSlot(e, i), po = ctx.picked.get(k); if (!po) { if (i) break; continue; } picks.push(...po); } }
   // the targets still legal as it resolves (an illegal one is not acted on, 608.2b, so it is not one of "those creatures")
   if (picks && picks.length) { setThose(ctx, picks.filter(o => o && !o.kind && o.zone === 'battlefield' && legalTarget(g, o, ctx))); return; }
   if (f.all && !f.zone && (f.types || []).some(t => /^(creature|permanent)$/i.test(t))) {
