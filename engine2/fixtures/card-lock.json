@@ -162,9 +162,6 @@
     "Jeskai Charm": [
      "the deck check never saw this work: • Jeskai Charm deals 4 damage to target opponent or planeswalker.",
      "the engine can't yet do: • Jeskai Charm deals 4 damage to target opponent or planeswalker."
-    ],
-    "Merry, Esquire of Rohan": [
-     "the deck check never saw this work: Merry has first strike as long as it's equipped."
     ]
    }
   },
@@ -421,9 +418,6 @@
     ],
     "Garruk, Curse Breaker": [
      "the deck check never saw this work: −4: Until your next turn, whenever one or more creatures attack one of your opponents, those creatures get +2/+2 and gain trample until end of turn."
-    ],
-    "Gwenna, Eyes of Gaea": [
-     "the deck check never saw this work: Whenever you cast a creature spell with power 5 or greater, put a +1/+1 counter on Gwenna and untap it."
     ],
     "Last March of the Ents": [
      "the deck check never saw this work: Draw cards equal to the greatest toughness among creatures you control, then put any number of creature cards from your hand onto the battlefield.",
@@ -5540,8 +5534,7 @@
     ],
     "Mastermind Plum": [
      "the deck check never saw this work: If an artifact card was exiled this way, create a Treasure token.",
-     "the deck check never saw this work: Whenever Mastermind Plum attacks, exile up to one target card from a graveyard.",
-     "the deck check never saw this work: Whenever you cast a spell, if mana from a Treasure was spent to cast it, you draw a card and you lose 1 life."
+     "the deck check never saw this work: Whenever Mastermind Plum attacks, exile up to one target card from a graveyard."
     ],
     "Nether Traitor": [
      "the deck check never saw this work: Whenever another creature is put into your graveyard from the battlefield, you may pay {B}."
@@ -5561,9 +5554,6 @@
     "Scrounge for Eternity": [
      "the deck check never saw this work: Return target creature or Spacecraft card with mana value 5 or less from your graveyard to the battlefield.",
      "the deck check never saw this work: Then create a Lander token."
-    ],
-    "Shizo, Death's Storehouse": [
-     "the deck check never saw this work: {B}, {T}: Target legendary creature gains fear until end of turn."
     ],
     "The Darkness Crystal": [
      "the deck check never saw this work: {4}{B}{B}, {T}: Put target creature card exiled with The Darkness Crystal onto the battlefield tapped under your control with two additional +1/+1 counters on it.",
