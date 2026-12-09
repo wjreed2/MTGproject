@@ -108,17 +108,21 @@ function qualOf(q, find) {
   else if ((m = eat(/\s+with mana value less than or equal to that (aura|creature|card)\b/))) find.mv = { op: '<=', ref: 'evt', plus: 0 };
   else if ((m = eat(/\s+with (?:the same mana value as|mana value equal to) (?:this card|~|this creature)(?:'s mana value)?/))) find.mv = { op: '=', ref: 'self', plus: 0 };
   else if ((m = eat(/\s+with lesser mana value\b/))) find.mv = { op: '<', ref: 'evt', plus: 0 };
+  else if ((m = eat(/\s+with mana value less than ~'?s? power\b/))) find.mv = { op: '<', ref: 'selfPower', plus: 0 };
   else if ((m = eat(/\s+with mana value (\d+)\b(?! or)/))) find.mv = { op: '=', n: +m[1] };
   if ((m = eat(/\s+with (power|toughness) (\d+) or (less|greater)/))) find.stat = { k: m[1], op: m[3] === 'less' ? '<=' : '>=', n: +m[2] };
   if ((m = eat(/\s+with mana cost ((?:\{[^}]+\}(?:,? or )?)+)/))) find.costs = m[1].split(/,? or /).map(x => x.trim());
   if ((m = eat(/\s+with total mana value (\d+) or less/))) find.totalMv = +m[1];
   if (eat(/\s+that share a land type/)) find.shareLandType = true;
   if (eat(/\s+that doesn'?t share a creature type with a creature you control/)) find.newType = true;
+  if (eat(/\s+not named ~/)) find.notSelf = true;
+  if (eat(/\s+that each have different names/)) find.diffNames = true;
+  if ((m = eat(/\s+that shares? a colou?r with an? (legendary )?creature you control/))) find.shareColour = { legendary: !!m[1] };
   if ((m = eat(/\s+named ~/))) find.name = 'self';
   else if ((m = eat(/\s+named ([a-z0-9][a-z0-9 ,'-]*?)(?=$| with )/))) find.name = m[1].trim();
   if (eat(/\s+with different names/)) find.diffNames = true;
   if (eat(/\s+with a basic land type/)) find.basicType = true;
-  if ((m = eat(/\s+with a different name than each ([a-z]+) you control/))) find.notNamesOf = m[1].replace(/s$/, '');
+  if ((m = eat(/\s+with a different name than each ([a-z]+) you control/) || eat(/\s+that doesn'?t have the same name as an? ([a-z]+) you control/))) find.notNamesOf = m[1].replace(/s$/, '');
   return s.trim() ? null : find;
 }
 
@@ -153,6 +157,11 @@ function searchWords(s, rd) {
   else if (subj === 'you' && whoseW === "each opponent's") { rd.whose = 'opps'; rd.searcher = 'you'; }
   if (!rd.whose) { rd.unread = 'whose library: ' + subj + ' / ' + whoseW; return rd; }
   // what is searched for
+  rest = rest.replace(/^for any card\b/, 'for a card');
+  // "a Forest card and a Plains card" (Krosan Verge), "an instant card and/or a sorcery card" (Invent): one of each
+  let each = null;
+  { const em = /^for (?:a|an) ([a-z' -]+?) card,? and(\/or)? (?:a|an) ([a-z' -]+?) card\b/.exec(rest);
+    if (em) { const d1 = descOf(em[1]), d2 = descOf(em[3]); if (d1 && d2 && !d1.any && !d2.any) { each = [d1.alts, d2.alts]; rest = 'for ' + (em[2] ? 'up to ' : '') + 'two ' + em[1] + ' or ' + em[3] + ' cards' + rest.slice(em[0].length); } } }
   rest = rest.replace(/^(for (?:a|an|one) [a-z ,'-]*?)cards? or (?:an? )?(?=(?:[a-z'-]+ ){0,3}cards?\b)/, '$1or ');
   const f = FIND_RE.exec(rest);
   if (!f) { rd.unread = 'search for: ' + rest.slice(0, 60); return rd; }
@@ -162,7 +171,8 @@ function searchWords(s, rd) {
   if (!desc) { rd.unread = 'search for: ' + (f[3] || '') + ' card'; return rd; }
   const find = desc.any ? {} : { alts: desc.alts };
   if (!qualOf(f[5] || '', find)) { rd.unread = 'search qualifier: ' + f[5].trim().slice(0, 50); return rd; }
-  if (desc.any && !find.mv && !find.name && !find.basicType && !find.notNamesOf && !find.totalMv && !find.diffNames) find.any = true;
+  if (each) find.each = each;
+  if (desc.any && !find.mv && !find.name && !find.basicType && !find.notNamesOf && !find.totalMv && !find.diffNames && !find.shareColour && !find.notSelf) find.any = true;
   rd.find = find;
   return actions(rest.slice(f[0].length), rd, 'search');
 }
@@ -222,7 +232,7 @@ function pickWords(s, rd) {
     return restOf(m[3], rd);
   }
   // "you may reveal a creature card from among them and put it into your hand", "put up to two land cards from among them onto the battlefield tapped"
-  const pm = /^(?:then )?(you may )?(reveal |put )(.*)$/.exec(s);
+  const pm = /^(?:then )?(you may )?(reveal |put )(.*)$/.exec(s.replace(/^and (up to (?:one|two|three|\w+) )/, 'put $1'));
   if (pm) {
     const body2 = pm[3];
     const f = new RegExp('^' + COUNT + ' (?:(.*?) )??(cards?)((?: that [^,]*?)?)( from among them| from among (?:those cards|the revealed cards)| revealed this way)(.*)$').exec(body2);
@@ -283,6 +293,10 @@ function read(e, a, def, done) {
   if (i < 0 && !own) return Object.assign(rd, { unread: 'no words' });
   let s = i >= 0 ? strip(ss[i]) : own;
   if (/^if you search your library this way, shuffle$/.test(s) || /^if you search your library this way, shuffle$/.test(own)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
+  // "Then repeat this process for instant cards with mana value 2" (Firemind's Foresight): the first search again, with that mana value
+  { const rp = /^then repeat this process for (?:an? )?[a-z ]+? cards? with mana values? (\d+)(\. then shuffle)?$/.exec(own || '');
+    const h = rp && ss.find(x => /^search your library for .*\bmana value \d+\b/.test(strip(x)));
+    if (h) { s = strip(h).replace(/\bmana value \d+\b/, 'mana value ' + rp[1]) + (rp[2] ? ', then shuffle' : ''); i = -1; } }
   // Tempt with Discovery: "For each opponent who searches a library this way, search your library for …" (701.23h: one search for that many)
   if (/^for each opponent who searches a library this way, /.test(s)) { rd.per = 'searchers'; s = s.replace(/^for each opponent who searches a library this way, /, ''); }
   // the sentence of another op that this effect continues ("Destroy target land. Its controller may search …"): only from the search on
@@ -294,7 +308,7 @@ function read(e, a, def, done) {
     if (done && done.has(i) && !/\bsearch/.test(own)) { rd.form = 'part'; return rd; }
     // the sentences after it that go on about the found cards ("Put one into your hand and the other into your graveyard. Then shuffle.")
     let j = i + 1;
-    while (i >= 0 && j < ss.length && /^(?:then |put |puts |reveal |exile |that player shuffles|shuffle)/.test(ss[j]) && !/\bsearch/.test(ss[j]) && !/^puts? .*\bfrom (?:your|their|a player's) (?:hand|graveyard)\b/.test(ss[j])) { s += ', ' + strip(ss[j]); j++; }
+    while (i >= 0 && j < ss.length && /^(?:then |put |puts |reveal |exile |that player shuffles|shuffle)/.test(ss[j]) && !/\bsearch/.test(ss[j]) && !/^then repeat this process\b/.test(ss[j]) && !/^puts? .*\bfrom (?:your|their|a player's) (?:hand|graveyard)\b/.test(ss[j])) { s += ', ' + strip(ss[j]); j++; }
     if (done && i >= 0) for (let k = i; k < j; k++) done.add(k);
     if (/^if you search your library this way, shuffle$/.test(s)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
     const all = []; const flat = xs => { for (const x of xs || []) if (x) { all.push(x); flat(x.sub); if (x.then) flat([].concat(x.then)); if (x.else) flat([].concat(x.else)); } }; flat(a && a.effects);
@@ -341,6 +355,8 @@ function fits(find, d, env) {
   if (find.newType && env.yourTypes && (d.subLc || []).some(t => env.yourTypes.has(t))) return false;
   if (find.basicType && !(d.isLand && BASIC_TYPES.some(t => (d.subLc || []).includes(t)))) return false;
   if (find.notNamesOf && env.notNames && env.notNames.has(d.name)) return false;
+  if (find.notSelf && lc(d.name) === lc(env.selfName)) return false;
+  if (find.shareColour && !(d.colors || []).some(c => (env.colours || new Set()).has(c))) return false;
   return true;
 }
 function altFits(a, d) {

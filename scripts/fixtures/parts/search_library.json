@@ -152,7 +152,7 @@
     },
     {
      "logHas": {
-      "Command Tower (revealed)": true
+      "1 card (revealed)": true
      }
     }
    ],
@@ -186,7 +186,7 @@
     },
     {
      "logHas": {
-      "Sol Ring (revealed)": true
+      "1 card (revealed)": true
      }
     }
    ],
@@ -846,7 +846,7 @@
     },
     {
      "logHas": {
-      "Serra Angel (revealed)": true
+      "1 card (revealed)": true
      }
     }
    ],
@@ -3101,6 +3101,205 @@
      "Elvish Mystic",
      "Hill Giant",
      "Sol Ring"
+    ]
+   }
+  },
+  {
+   "card": "Krosan Verge",
+   "variation": "find: a Forest card and a Plains card (one of each); to battlefield tapped",
+   "text": "Search your library for a Forest card and a Plains card, put them onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Krosan Verge",
+     "untapped": true
+    },
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Forest#2",
+       "Plains"
+      ]
+     }
+    },
+    {
+     "activate": "me:Krosan Verge",
+     "k": 0
+    },
+    {
+     "count": {
+      "me:Forest": 1,
+      "me:Plains": 1,
+      "me:Island": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Firemind's Foresight",
+   "variation": "find: by mana value, then the same search again for 2 and 1",
+   "text": "Search for an instant card with mana value 3 … Then repeat this process for instant cards with mana values 2 and 1. Then shuffle.",
+   "steps": [
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": [
+       "Absorb",
+       "Counterspell",
+       "Opt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Firemind's Foresight"
+    },
+    {
+     "where": {
+      "me:Absorb": "hand",
+      "me:Counterspell": "hand",
+      "me:Opt": "hand"
+     }
+    },
+    {
+     "shuffled": {
+      "me": true
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Absorb",
+     "Counterspell",
+     "Opt"
+    ]
+   }
+  },
+  {
+   "card": "Tiamat",
+   "variation": "find: up to five Dragons not named Tiamat, with different names",
+   "text": "search your library for up to five Dragon cards not named Tiamat that each have different names, reveal them, put them into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Shivan Dragon",
+       "Thunderbreak Regent"
+      ]
+     }
+    },
+    {
+     "cast": "me:Tiamat"
+    },
+    {
+     "where": {
+      "me:Shivan Dragon": "hand",
+      "me:Thunderbreak Regent": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Shivan Dragon",
+     "Thunderbreak Regent"
+    ]
+   }
+  },
+  {
+   "card": "Ringsight",
+   "variation": "find: a card that shares a colour with a legendary creature you control",
+   "text": "Search your library for a card that shares a color with a legendary creature you control, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Krenko, Mob Boss"
+    },
+    {
+     "search": {
+      "me": [
+       "Serra Angel",
+       "Shivan Dragon"
+      ]
+     }
+    },
+    {
+     "cast": "me:Ringsight"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "library",
+      "me:Shivan Dragon": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Krenko, Mob Boss",
+     "Serra Angel",
+     "Shivan Dragon"
+    ]
+   }
+  },
+  {
+   "card": "Sisay, Weatherlight Captain",
+   "variation": "find: mana value less than this creature's power",
+   "text": "Search your library for a legendary permanent card with mana value less than Sisay's power, put that card onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Sisay, Weatherlight Captain"
+    },
+    {
+     "search": {
+      "me": [
+       "Krenko, Mob Boss",
+       "Isamaru, Hound of Konda"
+      ]
+     }
+    },
+    {
+     "activate": "me:Sisay, Weatherlight Captain",
+     "k": 0
+    },
+    {
+     "where": {
+      "me:Krenko, Mob Boss": "library",
+      "me:Isamaru, Hound of Konda": "battlefield"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Krenko, Mob Boss",
+     "Isamaru, Hound of Konda"
+    ]
+   }
+  },
+  {
+   "card": "Nylea, Keen-Eyed",
+   "variation": "that card: the revealed top card, a creature, into your hand",
+   "text": "Reveal the top card of your library. If it's a creature card, put it into your hand.",
+   "steps": [
+    {
+     "put": "me:Nylea, Keen-Eyed"
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "activate": "me:Nylea, Keen-Eyed",
+     "k": 0
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant"
     ]
    }
   }

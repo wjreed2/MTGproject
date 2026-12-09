@@ -2890,10 +2890,11 @@ const OPS = {
       const env = { mv: null, selfName: ctx.src ? (ctx.src.frontDef || ctx.src.def).name : '', notNames: null, stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) };
       if (rd.find && rd.find.mv) {
         const m = rd.find.mv;
-        const ref = m.ref === 'self' ? (ctx.src && ctx.src.def) : m.ref === 'sac' ? ((ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || {}).def) : m.ref === 'evt' ? ((ctx.evt && ctx.evt.obj) || ctx.removed || (ctx.last0 && ctx.last0[0]) || {}).def : null;
+        const ref = m.ref === 'selfPower' ? (ctx.src ? { mv: g._chars(ctx.src).power } : null) : m.ref === 'self' ? (ctx.src && ctx.src.def) : m.ref === 'sac' ? ((ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || {}).def) : m.ref === 'evt' ? ((ctx.evt && ctx.evt.obj) || ctx.removed || (ctx.last0 && ctx.last0[0]) || {}).def : null;
         if (m.ref && !ref) { g.skip(cardName(ctx), 'search: no "' + m.ref + '" card on record'); continue; }
         env.mv = m.ref ? (ref.mv || 0) + (m.plus || 0) : m.n === 'x' ? (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : m.n;
       }
+      if (rd.find && rd.find.shareColour) env.colours = new Set(who.bf.filter(o => who.isCreature(o) && (!rd.find.shareColour.legendary || o.def.isLegendary)).flatMap(o => o.def.colors || []));
       if (rd.find && rd.find.newType) env.yourTypes = new Set(who.bf.filter(o => who.isCreature(o)).flatMap(o => F.subsOf(who, o)));
       if (rd.find && rd.find.notNamesOf) env.notNames = new Set(who.bf.filter(o => F.hasSub(who, o, rd.find.notNamesOf) || o.def.types.has(rd.find.notNamesOf)).map(o => o.def.name));
       if (rd.per === 'searchers' && !ctx.searchers) continue;                // no opponent searched: nothing to search for
@@ -2923,11 +2924,15 @@ const OPS = {
         const first = [...new Set(ask(cands, 1, must ? 1 : 0))].filter(o => cands.includes(o)).slice(0, 1);
         const types = first.length ? (first[0].def.subLc || []).filter(t => RSL.BASIC_TYPES.includes(t)) : [];
         picks = first.concat(first.length ? ask(cands.filter(o => o !== first[0] && (o.def.subLc || []).some(t => types.includes(t))), n - 1, 0) : []);
+      } else if (rd.find.each) {
+        // "a Forest card and a Plains card": one card for each description, never the same card twice
+        picks = [];
+        for (const alts of rd.find.each) { const cs = cands.filter(o => !picks.includes(o) && RSL.fits({ alts }, o.def, env)); picks = picks.concat([...new Set(ask(cs, 1, rd.upTo ? 0 : Math.min(1, cs.length)))].filter(o => cs.includes(o)).slice(0, 1)); }
       } else picks = ask(cands, Math.min(n, cands.length), must);
       picks = [...new Set(picks)].filter(o => cands.includes(o)).slice(0, n);
       // "with total mana value 6 or less" (Protean Hulk): what fits under the total, in the order chosen
       if (rd.find.totalMv != null) { let sum = 0; picks = picks.filter(o => (sum + (o.def.mv || 0) <= rd.find.totalMv) && ((sum += o.def.mv || 0), true)); }
-      if (picks.length < must) for (const o of cands) if (picks.length < must && !picks.includes(o)) picks.push(o);
+      if (picks.length < must && !rd.find.each) for (const o of cands) if (picks.length < must && !picks.includes(o)) picks.push(o);
       if (rd.find.diffNames) { const seen = new Set(); picks = picks.filter(o => !seen.has(o.def.name) && seen.add(o.def.name)); }
       if (picks.length) g.note(`    ${who.name} searches${lib !== who ? ' ' + lib.name + "'s" : ''} library: ${picks.length + ' card' + (picks.length > 1 ? 's' : '') + (rd.reveal ? ' (revealed)' : '')}`);
       else g.note(`    ${who.name} searches${lib !== who ? ' ' + lib.name + "'s" : ''} library and finds nothing`);
