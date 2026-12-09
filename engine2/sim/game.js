@@ -2766,6 +2766,8 @@ class Game {
     // Escape: from the graveyard, for the escape cost and exiling N other cards from the graveyard.
     let escapeN = 0;
     if (mode === 'escape') { escapeN = escapeExile(d); if (obj.zone !== 'graveyard' || escapeN == null || this.you.graveyard.filter(o => o !== obj).length < escapeN) return null; }
+    // an Aura spell targets what it will enchant (303.4a, 601.2c): with no legal one it can't be cast
+    if (d.isAura && enchantSpec(d) && mode !== 'bestow' && !this.enchantHosts(obj).length) return null;
     if (d.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') { if (!d.alternative.some(a => a.name === 'suspend') && !d.splice) this.skip(d.name, 'no mana cost (special cast only) — never cast'); return null; }
     if (d.isPermanent && d.isLegendary && this.bf.some(o => o.def.name === d.name)) return null;
     for (const r of d.restrictions) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim())) {
@@ -3352,6 +3354,21 @@ class Game {
   /** The creatures a bestow Aura spell of this player's may target (castable 'bestow'; pilot / human chooseAuraHost). */
   bestowHosts(obj) { return bestowHosts(this, obj); }
   /** An Aura spell's target, chosen as it is cast (kept on the spell's ctx: `auraPick`, and in picked/tpPick for the stack). */
+  /** Can Aura `aura` (this player's) enchant permanent `o` under its enchant line? null when the line is not an enchantSpec one. */
+  enchantOk(aura, o) {
+    const sp = enchantSpec(aura.def);
+    if (!sp) return null;
+    if (!o || o === aura || o.zone !== 'battlefield') return false;
+    const h = o.home || this;
+    if ((sp.who === 'you' && h !== this) || (sp.who === 'opp' && h === this)) return false;
+    if (h.hasKw(o, 'shroud') || (h !== this && h.hasKw(o, 'hexproof'))) return false;
+    return sp.types.some(t => t === 'permanent' || (t === 'creature' ? h.isCreature(o) : o.def.types.has(t)));
+  }
+  /** Every permanent Aura `aura` may enchant (enchantSpec lines only; [] for any other). */
+  enchantHosts(aura) {
+    if (!enchantSpec(aura.def)) return [];
+    return this.bf.concat(this.foreignBf()).filter(o => this.enchantOk(aura, o));
+  }
   _auraTarget(obj, pre) {
     const d = obj.def;
     if (enchantsPlayer(d)) {
@@ -3376,6 +3393,7 @@ class Game {
     // target that has gone to a graveyard is gone (608.2b).
     if (h.zone === 'graveyard') return /graveyard/i.test(String(obj.def.keywords.get('enchant') || '') + ' ' + String(obj.def.oracle || obj.def.text || '').split('\n').filter(l => /^enchant\b/i.test(l)).join(' ')) && effects.legalTarget(this, h, ctx) && (h.home || this).you.graveyard.includes(h);
     if (!effects.legalTarget(this, h, ctx)) return false;
+    { const ok = this.enchantOk(obj, h); if (ok !== null) return ok; }
     const d = obj.def, hh = h.home || this;
     return d.enchantLand ? !!h.def.isLand : !/creature/i.test(String(d.keywords.get('enchant') || '')) || hh.isCreature(h);
   }
@@ -5193,6 +5211,20 @@ function aliasOf(rec) {
 }
 
 // "Enchant player": a curse or Paradox Haze.
+/**
+ * "Enchant creature or planeswalker you control" (Kaya's Ghostform), "Enchant creature you control": an enchant line of card
+ * types joined by "or", with who controls them. { types, who: 'you' | 'opp' | null }, or null for any other enchant line
+ * (plain "Enchant creature" and the special shapes — lands, players, graveyard cards — keep their own paths).
+ */
+function enchantSpec(d) {
+  if (d._enchSpec !== undefined) return d._enchSpec;
+  const en = String((d.keywords && d.keywords.get('enchant')) || '').trim().toLowerCase();
+  const T = '(?:creature|planeswalker|artifact|enchantment|permanent)';
+  const m = d.isAura ? new RegExp('^(' + T + '(?:,? or ' + T + ')*)(?: (you control|an opponent controls))?$').exec(en) : null;
+  const out = m && (/ or /.test(m[1]) || m[2]) ? { types: m[1].split(/,? or /), who: m[2] === 'you control' ? 'you' : m[2] ? 'opp' : null } : null;
+  try { Object.defineProperty(d, '_enchSpec', { value: out, enumerable: false, configurable: true }); } catch (_) {}
+  return out;
+}
 function enchantsPlayer(d) { return d._enPlayer != null ? d._enPlayer : (d._enPlayer = /^player$/i.test(String(d.keywords.get('enchant') || '').trim()) || /(^|\n)enchant player\b/i.test(d.text || '')); }
 // A face-down permanent's characteristics: one def each, with and without ward {2}.
 let FD_DEFS = null;

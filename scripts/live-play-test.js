@@ -3204,6 +3204,93 @@ console.log('opponents');
       && bracketOf(Object.assign(list(['Forest']), { weak: true }), gc) === 1 && bracketOf(list(['Sol Ring']), null) === null);
 }
 
+// (VN cards, the owner's Vren deck: where the person chooses or pays — which opponent gets Akroan Horse, Curse of the
+// Swine's X and its targets (their own creature and a token too), Flare of Malice's "sacrifice a nontoken black creature"
+// instead of its mana cost, Kaya's Ghostform's host (a planeswalker of theirs; never an opponent's creature), Myrkul's
+// Edict's "choose an opponent"; AI side and every sentence in scripts/sim-playtest-vn-test.js)
+for (const c of require('./fixtures/playtest-cards-vn.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // Akroan Horse: "an opponent gains control of it" — the person chooses which (seat 2, not the default)
+  let q = null;
+  const { T, A } = scenario(deckOf(['Akroan Horse'], 'Plains'), [deckOf([], 'Island'), deckOf([], 'Island')],
+    { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Plains'], hand: ['Akroan Horse'] }, 1: {}, 2: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Akroan Horse' } }; },
+      ask(p) { if (p.kind === 'choose' && p.purpose === 'player' && /Akroan Horse/.test(p.text || '')) { q = p; const o = p.options.find(x => x.seat === 2); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  check('Akroan Horse (the person\'s): asked which opponent gains control of it (both offered); the one chosen (seat 2) controls it', !!q && q.options.length === 2 && T.games[2].bf.some(o => o.def.name === 'Akroan Horse') && !T.games[0].bf.some(o => o.def.name === 'Akroan Horse') && !T.games[1].bf.some(o => o.def.name === 'Akroan Horse'),
+    { q: q && q.options.map(o => o.seat), s2: T.games[2].bf.map(o => o.def.name), refused: refusals(A) });
+}
+{
+  // Curse of the Swine: X = 2 (of up to 3), aimed at the person's own Hill Giant and the AI's Soldier token: each controller gets a Boar
+  let q = null, xq = null;
+  const { T, A } = scenario(deckOf(['Curse of the Swine', 'Hill Giant'], 'Island'), [deckOf(['Memnite'], 'Island')],
+    { 0: { battlefield: ['Island', 'Island', 'Island', 'Island', 'Island', 'Hill Giant'], hand: ['Curse of the Swine'] }, 1: { battlefield: ['Memnite'] },
+      after(T) { const h = T.games[1]; h.createToken(require('../engine2/sim').cards.tokenDef({ name: 'Soldier', types: 'Creature — Soldier', pt: '1/1', colors: ['W'] })); } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; const l = ctx.legal.find(x => x.type === 'cast' && x.card && x.card.name === 'Curse of the Swine'); return l ? { type: 'cast', id: l.id } : null; },
+      ask(p) {
+        if (p.kind === 'x') { xq = p; return { value: 2 }; }
+        if (p.kind === 'choose' && p.purpose === 'exile') { q = p; const ks = p.options.filter(x => (x.name === 'Hill Giant' && x.seat === 0) || (x.name === 'Soldier' && x.seat === 1)).map(x => x.key); return { choose: ks }; }
+        return null; } }, { maxTurns: 1 });
+  const boars = s => T.games[s].bf.filter(o => o.isToken && o.def.name === 'Boar').length;
+  check('Curse of the Swine (the person\'s): X may go up to 3 (their mana, three creatures: their own Hill Giant, the AI\'s Memnite and Soldier token), not only the opponents\' non-token creatures (1)', !!xq && xq.max === 3, xq);
+  check('…two targets asked for; their own Hill Giant and the AI\'s Soldier token are offered', !!q && q.min <= 2 && q.max === 2 && q.options.some(x => x.name === 'Hill Giant' && x.seat === 0) && q.options.some(x => x.name === 'Soldier' && x.seat === 1), q && { min: q.min, max: q.max, o: q.options.map(x => x.name + '@' + x.seat) });
+  check('…both exiled; the person gets a Boar for Hill Giant, the AI one for its token; Memnite untouched', at(T, 0, 'Hill Giant') === 'exile' && !T.games[1].bf.some(o => o.def.name === 'Soldier') && boars(0) === 1 && boars(1) === 1 && at(T, 1, 'Memnite') === 'battlefield',
+    { giant: at(T, 0, 'Hill Giant'), boars: [boars(0), boars(1)], refused: refusals(A) });
+}
+{
+  // Flare of Malice: cast for its other cost — sacrifice a nontoken black creature (two offered; the person picks Vampire Nighthawk)
+  let q = null;
+  const { T, A } = scenario(deckOf(['Flare of Malice', 'Vampire Nighthawk', 'Gray Merchant of Asphodel'], 'Plains'), [deckOf(['Hill Giant', 'Memnite'], 'Island')],
+    { 0: { battlefield: ['Plains', 'Vampire Nighthawk', 'Gray Merchant of Asphodel'], hand: ['Flare of Malice'] }, 1: { battlefield: ['Hill Giant', 'Memnite'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; const l = ctx.legal.find(x => x.type === 'cast' && x.card && x.card.name === 'Flare of Malice' && x.mode === 'subst'); A.l = l; return l ? { type: 'cast', id: l.id } : null; },
+      ask(p) { if (p.kind === 'choose' && p.purpose === 'alternative_cost') { q = p; const o = p.options.find(x => x.name === 'Vampire Nighthawk'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  check('Flare of Malice (the person\'s): offered for its other cost with only a Plains (no black mana); asked which nontoken black creature to sacrifice', !!A.l && !!q && q.options.length === 2, { l: !!A.l, q: q && q.options.map(o => o.name), refused: refusals(A) });
+  check('…Vampire Nighthawk sacrificed, Gray Merchant kept, no land tapped; the AI sacrifices Hill Giant (the greatest mana value), Memnite stays', at(T, 0, 'Vampire Nighthawk') === 'graveyard' && at(T, 0, 'Gray Merchant of Asphodel') === 'battlefield' && !T.games[0].bf.some(o => o.def.isLand && o.tapped) && at(T, 1, 'Hill Giant') === 'graveyard' && at(T, 1, 'Memnite') === 'battlefield',
+    { nh: at(T, 0, 'Vampire Nighthawk'), gm: at(T, 0, 'Gray Merchant of Asphodel'), giant: at(T, 1, 'Hill Giant'), mem: at(T, 1, 'Memnite') });
+}
+{
+  // Kaya's Ghostform: the host list is the person's creatures and planeswalkers; the AI's creature is not on it
+  let q = null;
+  const { T, A } = scenario(deckOf(["Kaya's Ghostform", 'Hill Giant', 'Liliana of the Veil'], 'Swamp'), [deckOf(['Craw Wurm'], 'Island')],
+    { 0: { battlefield: ['Swamp', 'Hill Giant', 'Liliana of the Veil'], hand: ["Kaya's Ghostform"] }, 1: { battlefield: ['Craw Wurm'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: "Kaya's Ghostform" } }; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'aura_host') { q = p; const o = p.options.find(x => x.name === 'Liliana of the Veil'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const gf = T.games[0].bf.find(o => o.def.name === "Kaya's Ghostform");
+  check('Kaya\'s Ghostform (the person\'s): asked which creature or planeswalker of theirs to enchant — Hill Giant and Liliana, not the AI\'s Craw Wurm', !!q && q.options.length === 2 && q.options.some(x => x.name === 'Liliana of the Veil') && q.options.some(x => x.name === 'Hill Giant') && !q.options.some(x => x.name === 'Craw Wurm'),
+    { q: q && q.options.map(o => o.name), refused: refusals(A) });
+  const log0 = T.games[0].log.map(l => l.text || String(l)), died = log0.findIndex(l => /Liliana of the Veil has no loyalty left/.test(l));
+  check('…it enchants Liliana; when the AI\'s Craw Wurm attacks her to 0 loyalty, Ghostform returns her to the battlefield under the person\'s control (the Aura itself in the graveyard)',
+    died >= 0 && log0.slice(died).some(l => /return Liliana of the Veil → battlefield/.test(l)) && at(T, 0, 'Liliana of the Veil') === 'battlefield' && at(T, 0, "Kaya's Ghostform") === 'graveyard' && (!gf || gf.attachedTo && gf.attachedTo.def.name === 'Liliana of the Veil'),
+    { gf: at(T, 0, "Kaya's Ghostform"), lil: at(T, 0, 'Liliana of the Veil'), log: log0.slice(-6) });
+}
+{
+  // Myrkul's Edict, a 5: "Choose an opponent" — the person's choice stands (seat 2, the one with more creatures)
+  let q = null;
+  const { T, A } = scenario(deckOf(["Myrkul's Edict"], 'Swamp'), [deckOf(['Memnite'], 'Island'), deckOf(['Hill Giant', 'Craw Wurm'], 'Island')],
+    { 0: { battlefield: ['Swamp', 'Swamp'], hand: ["Myrkul's Edict"] }, 1: { battlefield: ['Memnite'] }, 2: { battlefield: ['Hill Giant', 'Craw Wurm'] }, after(T) { T.games[0].rng = () => 0.225; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: "Myrkul's Edict" } }; },
+      ask(p) { if (p.kind === 'choose' && p.purpose === 'player') { q = p; const o = p.options.find(x => x.seat === 2); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const gone2 = ['Hill Giant', 'Craw Wurm'].filter(n => at(T, 2, n) === 'graveyard').length;
+  check('Myrkul\'s Edict (the person\'s), rolling 5: asked to choose an opponent; the one chosen (seat 2) sacrifices one creature, the other (seat 1) nothing', !!q && gone2 === 1 && at(T, 1, 'Memnite') === 'battlefield',
+    { q: q && q.options.map(o => o.seat), gone2, mem: at(T, 1, 'Memnite'), refused: refusals(A) });
+}
+{
+  // Tribute to Horobi at two lore counters: the third comes in the person's main phase, Echo of Death's Wail arrives (haste) and
+  // attacks; "you may sacrifice another creature": asked yes/no, then which (Memnite); a card is drawn
+  let may = null, which = null, h0 = null;
+  const { T, A } = scenario(deckOf(["Tribute to Horobi // Echo of Death's Wail", 'Memnite', 'Hill Giant'], 'Swamp'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Swamp', "Tribute to Horobi // Echo of Death's Wail", 'Memnite', 'Hill Giant'] }, 1: {},
+      after(T) { const s = T.games[0].bf.find(o => /Tribute/.test(o.def.name)); s.counters = { lore: 2 }; } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.att) return null; A.att = 1; h0 = A.T.games[0].you.hand.length; return { type: 'attack', attacks: [{ card: { name: "Echo of Death's Wail" }, target: 'player:1' }] }; },
+      ask(p, A) {
+        if (p.kind === 'yesno' && /Echo of Death's Wail/.test(p.text || '')) { may = p; return { yes: true }; }
+        if (p.kind === 'choose' && p.what === 'sacrifice' && /Echo of Death's Wail/.test(p.text || (p.source && p.source.name) || '')) { which = p; const o = p.options.find(x => x.name === 'Memnite'); return o ? { choose: [o.key] } : null; }
+        return null; } }, { maxTurns: 1 });
+  check('Tribute to Horobi (the person\'s): chapter III in their main phase — Echo of Death\'s Wail is on their battlefield, and attacks the same turn (haste)', T.games[0].bf.some(o => o.def.name === "Echo of Death's Wail") && A.ops.some(op => /attack/i.test(op.type || '') && /Echo/.test(JSON.stringify(op))), { bf: T.games[0].bf.map(o => o.def.name), refused: refusals(A) });
+  check('…"If you do, draw a card": one card more in hand than before the attack', h0 != null && T.games[0].you.hand.length >= h0 + 1, { h0, h: T.games[0].you.hand.length });
+  check('…"you may sacrifice another creature": asked yes/no, then which — Memnite and Hill Giant offered, not Echo itself; Memnite sacrificed', !!may && !!which && which.options.some(x => x.name === 'Hill Giant') && !which.options.some(x => /Echo/.test(x.name || '')) && at(T, 0, 'Memnite') === 'graveyard' && at(T, 0, 'Hill Giant') === 'battlefield',
+    { may: !!may, which: which && which.options.map(x => x.name), mem: at(T, 0, 'Memnite') });
+}
+
 // ── 7. worker path, batch untouched ──────────────────────────────────────────
 console.log('worker and batch');
 (async () => {

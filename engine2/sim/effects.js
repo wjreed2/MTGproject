@@ -1220,15 +1220,26 @@ const OPS = {
       let any = false;
       // "Any opponent may sacrifice a creature": only worth a spare token, and only when it is about to attack.
       const optional = /\bmay sacrifice\b/i.test(e.text || '');
+      const gm0 = /\bwith the greatest (power|mana value) among (creatures(?: and planeswalkers)?) (?:they control|that player controls)\b/i.exec((f.text || '') + ' ' + (e.text || ''));
+      const gm = gm0 && [gm0[0], gm0[1], gm0[2].toLowerCase().split(' and ').map(w => w.replace(/s$/, ''))];
       let who = oppsFor(g, s);
       // One chosen opponent: the one with the fewest things to choose between, so the edict takes something that matters.
-      if (who.length === 1 && !ctx.evt && !optional) {
+      if (who.length === 1 && !ctx.evt && !optional && !g.live) {   // the person's own choice of opponent stands
         const has = g.livingOpps().map(p => ({ p, n: p.game.bf.filter(o => F.matches(p.game, Object.assign({}, f, { controller: null }), o, null)).length })).filter(x => x.n > 0).sort((a, b) => a.n - b.n);
         if (has.length) who = [has[0].p];
       }
       for (const p of who) {
         const og = p.game;
-        let cands = og.bf.filter(o => F.matches(og, Object.assign({}, f, { controller: null }), o, null));
+        let cands = og.bf.filter(o => F.matches(og, Object.assign({}, f, { controller: null }, gm ? { text: null } : {}), o, null));
+        // "… with the greatest power among creatures that player controls" (Myrkul's Edict) / "… with the greatest mana value
+        // among creatures and planeswalkers they control" (Flare of Malice): only those tied for the greatest; the player
+        // chooses among a tie.
+        if (gm) {
+          const val = o => (gm[1].toLowerCase() === 'power' ? og.chars(o).power : (o.def.mv || 0));
+          const pool = og.bf.filter(o => gm[2].some(ty => ty === 'creature' ? og.isCreature(o) : o.def.types.has(ty)));
+          const top = pool.length ? Math.max(...pool.map(val)) : null;
+          cands = cands.filter(o => val(o) === top);
+        }
         if (optional) { if (any || g.table.active !== g) break; cands = cands.filter(o => o.isToken && og.chars(o).power <= 1); if (!cands.length) continue; }
         for (const o of (f.all ? cands : og.pilot.chooseSacrifice(og, cands, Math.min(k, cands.length), ctx.src || null))) { og.sacrifice(o); any = true; }   // the source: the person's question names it
       }
@@ -1341,6 +1352,18 @@ const OPS = {
   /** Take control of something an opponent controls — for good, or until end of turn (untapped and hasty when the card says so). */
   gain_control(g, e, ctx) {
     const T = g.table, f = e.target && e.target.object;
+    // "When this creature enters, an opponent gains control of it." (Akroan Horse): not a target; the controller chooses an
+    // opponent on resolution, and the permanent changes controller for good (a new object under them, 506.4 / 110.2).
+    if (T && /^an opponent gains control of (it|this (creature|permanent|artifact|enchantment))\b/i.test(String(e.text || '').trim())) {
+      if (ctx.announcing) return false;
+      const o = ctx.src;
+      if (!o || o.zone !== 'battlefield' || (o.home || g) !== g) return false;
+      const p = g.targetOpp(), h = p && !p.dead && p.game;
+      if (!h || h.eliminated) return false;
+      const n = h.takeControl(o, {});
+      if (!n) return false;
+      ctx.last = [n]; T.settle(); return true;
+    }
     if (!T || !f) return false;
     const text = (ctx.abilityText || '') + ' ' + (e.text || '');
     // Only what is on the battlefield: "put those cards onto the battlefield under your control" from exile or a graveyard is another effect.
@@ -1370,6 +1393,18 @@ const OPS = {
       ctx.last = [n]; T.settle(); return true;
     }
     const anyone = Object.assign({}, f, { controller: null });
+    // "Gain control of all Rat tokens" (Echo of Death's Wail): no target (hexproof does not stop it); which ones is seen as
+    // it resolves, not when it goes on the stack.
+    if (f.all && !f.text && !/\btarget\b/i.test(text) && e.target.who !== 'target_opponent') {
+      if (ctx.announcing) return false;
+      const temp = e.duration === 'eot' || /until end of turn/i.test(text);
+      ctx.last = [];
+      for (const o of g.foreignBf().filter(x => F.matches(g, anyone, x, ctx.src) && (!x.def.isLand || (f.types || []).includes('land')))) {
+        const n = g.takeControl(o, { temp, untap: /\buntap\b/i.test(text), haste: /\bhaste\b/i.test(text) }); if (n) ctx.last.push(n);
+      }
+      if (ctx.last.length) T.settle();
+      return ctx.last.length > 0;
+    }
     const picks = chosen(g, e, ctx, () => {
       const cands = g.foreignBf().filter(o => F.matches(g, anyone, o, ctx.src) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && (!o.def.isLand || (f.types || []).includes('land')));
       if (f.all && (e.target.who === 'target_opponent' || /\b(target|that) (opponent|player)\b/i.test(e.text || ''))) {
@@ -2175,6 +2210,22 @@ const OPS = {
       ctx.last = back.map(x => x.o);
       return back.length > 0;
     }
+    // "When enchanted permanent dies or is put into exile, return that card to the battlefield under your control." (Kaya's
+    // Ghostform): the card the event put into exile, if it is still there (a new object otherwise, 400.7); another player's
+    // card comes onto your battlefield as yours (Game#borrow).
+    if (e.zone_from === 'exile' && !ctx.exiled && ctx.evt && ctx.evt.obj && ctx.evt.event !== 'etb' && /^(?:it|that card)$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && /\bis put into exile, return that card to the battlefield under your control\b/i.test(ctx.abilityText || (ctx.src && ctx.src.def.text) || '')) {
+      if (ctx.announcing) return false;
+      const it = ctx.evt.obj;
+      if (it.isToken || it.zone !== 'exile') return false;
+      const owner = g.table ? g.table.games.find(h => !h.eliminated && h.you.exile.includes(it)) : g;
+      if (!owner) return false;
+      let p = it;
+      if (owner !== g) { p = g.borrow(owner, it, 'quiet'); if (!p) return false; }
+      g.move(p, 'battlefield');
+      if (p.zone !== 'battlefield') return false;
+      ctx.last = [p]; g.note(`    return ${it.def.name} → battlefield under ${g.name}'s control`);
+      return true;
+    }
     // The second half of a blink: "…then return it to the battlefield".
     if (e.zone_from === 'exile' || (ctx.exiled && /\b(it|them|that card|those cards|each of them)\b/i.test(e.text || ''))) {
       if (ctx.announcing) return false;
@@ -2207,7 +2258,10 @@ const OPS = {
   },
   transform_flip(g, e, ctx) {
     // Craft: "Return this card transformed under its owner's control" — from exile, its back face up.
-    if (e.zone_from === 'exile' && e.zone_to === 'battlefield' && /return this card transformed/i.test(e.text || '')) {
+    // "Exile this Saga, then return it to the battlefield transformed under your control" (Tribute to Horobi, 714.4 aside: the
+    // exile op before this one moved it): the card the ability's source was, now in exile, back face up.
+    if ((e.zone_from === 'exile' && e.zone_to === 'battlefield' && /return this card transformed/i.test(e.text || ''))
+      || (e.zone_to === 'battlefield' && /^then return it to the battlefield transformed under your control\.?$/i.test(String(e.text || '').trim()) && ctx.src && ctx.src.zone === 'exile' && g.you.exile.includes(ctx.src))) {
       const o = ctx.src;
       if (ctx.announcing || !o || o.zone !== 'exile' || !(o.frontDef || o.def).backDef) return false;
       if (o.frontDef) { o.def = o.frontDef; o.frontDef = null; }
