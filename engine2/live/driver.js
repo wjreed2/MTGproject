@@ -15,6 +15,7 @@
 // (tests, scripts); `runLive` (worker.js) runs the same driver in a worker thread whose port
 // blocks on Atomics.wait while the main thread does asynchronous I/O and pacing.
 
+const RS = require('../sim/read/restriction');
 const { Table } = require('../sim/table');
 const { loadDeck, planLinks, mulberry32 } = require('../sim/run');
 const { makePilot } = require('../sim/pilot');
@@ -914,15 +915,7 @@ function makeDriver(c, port, hs) {
     },
 
     // ── combat ───────────────────────────────────────────────────────────────
-    cantAttack(g, o) {
-      if (!g.isCreature(o)) return 'not a creature';
-      if (o.tapped) return 'tapped';
-      if (o.sick && !g.hasKw(o, 'haste')) return 'summoning sick';
-      if (g.hasKw(o, 'defender') && !g.defenderMayAttack()) return 'it has defender';
-      if (o.def.cantAttack || g.hasKw(o, 'cant_attack')) return "it can't attack";
-      if (o.pacified) return `${o.pacified.def ? o.pacified.def.name : 'an Aura'} stops it`;
-      return null;
-    },
+    cantAttack(g, o) { return g.cantAttackWhy(o); },   // the plain reason (Game#cantAttackWhy), or null
     defenders(g) {
       const out = [];
       for (const p of g.livingOpps()) {
@@ -965,6 +958,8 @@ function makeDriver(c, port, hs) {
           picks.set(o, d);
         }
         if (picks.size > 1 && D.T.locked(g, 'one_attacker')) errs.push(`only one creature can attack each combat (${D.T.locked(g, 'one_attacker')[0].o.def.name})`);
+        // A creature that must attack this combat and can (goad, "attacks each combat if able"; 508.1d) must be in the declaration.
+        for (const o of able) if (!picks.has(o) && g.mustAttackNow(o) && !(picks.size && D.T.locked(g, 'one_attacker'))) errs.push(`${o.def.name} must attack this combat if able`);
         if (errs.length && tries < 3) { error = errs.join('; '); D.refuse('Attack: ' + error, { type: 'attack' }); ev = null; continue; }
         for (const [o, d] of picks) { g.attackPlan.set(o, d._.opp); if (d._.walker) g.walkerPlan.set(o, d._.walker); }
         // "You may exert it as it attacks": named with the declaration (`exert: [card…]`), else asked once taxes are paid.
@@ -1053,22 +1048,18 @@ function makeDriver(c, port, hs) {
           if (bl.length) plan.set(a, (plan.get(a) || []).concat(bl));
         }
         if (one && [...plan.values()].reduce((n, x) => n + x.length, 0) > 1) errs.push(`only one creature can block each combat`);
+        // "can't be blocked by more than N creatures" / "except by N or more creatures" (read/restriction.js 'blim:')
+        for (const [a, bl] of plan) for (const k of ag.chars(a).keywords) if (k.startsWith('blim:')) { const { rule, n } = RS.blimOf(k); if (rule === 'max_n' && bl.length > n) errs.push(`${a.def.name} can't be blocked by more than ${n} creature${n > 1 ? 's' : ''}`); if (rule === 'min_n' && bl.length < n) errs.push(`${a.def.name} can't be blocked except by ${n} or more creatures`); }
+        // A creature of yours that must block and can (509.1c) must block.
+        { const blocking = new Set([].concat(...[...plan.values()])); for (const o of cands) if (!blocking.has(o) && g.hasKw(o, 'must_block') && attackers.some(a => T.canBlock(g, o, ag, a)) && !(one && blocking.size)) errs.push(`${o.def.name} must block this combat if able`); }
         if (!errs.length) return plan;
         error = errs.join('; ');
         D.refuse('Blocks: ' + error, { type: 'blocks' });
       }
       return out;
     },
-    blockReason(g, b, ag, a) {
-      const A = ag.chars(a).keywords, B = g.chars(b).keywords;
-      if (A.has('flying') && !B.has('flying') && !B.has('reach')) return ' (it has flying)';
-      for (const k of ['unblockable', 'shadow', 'horsemanship', 'fear', 'intimidate']) if (A.has(k)) return ` (${k})`;
-      if (b.tapped) return ' (tapped)';
-      if (/can'?t block\b/i.test(b.def.text || '')) return " (it can't block)";
-      if (/can'?t be blocked/i.test(a.def.text || '')) return " (it can't be blocked)";
-      if (/protection from/i.test(a.def.text || '')) return ' (protection)';
-      return '';
-    },
+    blockReason(g, b, ag, a) { return D.T.cantBlockWhy(g, b, ag, a); },   // ' (the plain reason)' or '' (Table#cantBlockWhy)
+
     /** Ninjutsu, after blockers: an unblocked attacker back to hand for a ninja. */
     ninjutsuStep(g) {
       for (let guard = 0; guard < 8 && g.combat && !g.over; guard++) {

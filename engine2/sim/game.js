@@ -504,7 +504,7 @@ class Game {
     for (const r of d.restrictions) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim()) && !ALL_TARGETS.test(r.text || '')) this.skip(d.name, 'cast restriction: ' + r.text);   // "Activate only …": the ability's (Game#activatable)
     // Block requirements ("must be blocked if able", "blocks it if able", "all creatures able to block it do so", provoke):
     // the kernel's blockers never read them.
-    if (/\bmust be blocked\b|\bblocks? (?:it|this creature|[^.,]{1,40}) (?:this turn |this combat |each combat )?if able\b|\bable to block [^.]{1,60} do so\b/i.test(d.text || '')) this.skip(name, 'block requirement not modelled: ' + /[^.\n]*(?:must be blocked|if able|do so)[^.\n]*/i.exec(d.text)[0].trim().slice(0, 80));
+    { const r = RS.rdr(d); if (r.blockReq && !r.blockReqRead) this.skip(name, 'block requirement not modelled: ' + r.blockReq.slice(0, 80)); }
     // EV2 step 3: explore (701.44), exploit (702.110), "searches their library" — an ability that has something explore that
     // cards.js exploreOptions could not read is flagged; a card using these that no kernel scenario has played sentence by
     // sentence yet (ACTION_VERIFIED) stays blocking.
@@ -911,7 +911,7 @@ class Game {
     if (obj.def.isCreature) this.turnLog('entered').push({ def: obj.def, obj, token: !!obj.isToken });
     if (obj.def.isLand) this.landEnteredKey = this.table ? this.table.turnId() : this.turnKey;   // "if you had a land enter the battlefield under your control this turn"
     obj.sick = true; obj.enteredTurn = this.turn; obj.tapped = !!opts.tapped || this._entersTapped(obj);
-    if (!obj.tapped && this.table) { const et = this.table.locked(this, 'enter_tapped'); if (et && et.some(x => x.l.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t))))) obj.tapped = true; }
+    if (!obj.tapped && this.table) { const et = this.table.locked(this, 'enter_tapped'); if (et && et.some(x => (!x.l.nonbasic || !obj.def.supertypes.has('basic')) && x.l.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t))))) obj.tapped = true; }
     if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
     // Everything it enters with is one counter event (614.1c, 122.6): gathered here and put once, below (Game#putCounters),
     // so counter replacements (Doubling Season, Hardened Scales) and "enters with an additional counter" apply once.
@@ -1021,7 +1021,7 @@ class Game {
         // Mines of Moria: "unless you control a legendary creature"
         case 'legendary': if (this.bf.some(o => o !== obj && this.isCreature(o) && o.def.isLegendary)) continue; return true;
         case 'control': {
-          const have = this.bf.filter(o => o !== obj && (F.hasSub(this, o, f.sub) || (f.sub === 'land' && o.def.isLand) || (f.sub === 'basic' && o.def.supertypes.has('basic')))).length;
+          const have = this.bf.filter(o => o !== obj && (f.subs || [f.sub]).some(sb => F.hasSub(this, o, sb) || (sb === 'land' && o.def.isLand) || (sb === 'basic' && o.def.supertypes.has('basic')))).length;
           if (have >= f.need) continue;
           return true;
         }
@@ -1505,7 +1505,7 @@ class Game {
     if (!this.livingOpps().length) this.win('all opponents eliminated');
   }
   loseLifeOpp(opp, n) { this.damageOpp(opp, n, null); }
-  gainLife(n) { if (this.lifeFrozen()) return; if (n > 0 && this.table && this.table.locked(this, 'no_lifegain')) return;
+  gainLife(n) { if (this.lifeFrozen()) return; if (n > 0 && this.table && (this.table.locked(this, 'no_lifegain') || (this.table.lifeBans || []).some(b => b.turn === this.table.turnId() && b.seats.has(this.seat)))) return;
     // "If you would gain life, you gain that much life plus 1 instead." (Angel of Vitality, Trudge Garden-style)
     if (n > 0) for (const o of this.bf) { if (o.def._plusLife === undefined) { const m = /if you would gain life, you gain that much life plus (\d+|one|two) instead/i.exec(o.def.text || ''); o.def._plusLife = m ? ({ one: 1, two: 2 }[m[1].toLowerCase()] || +m[1]) : 0; } if (o.def._plusLife && !o.neutered && !o.phasedOut) n += o.def._plusLife; }
     // "If you would gain life, you gain twice that much life instead." (Rhox Faithmender, Boon Reflection): each doubles.
@@ -2175,12 +2175,17 @@ class Game {
    */
   damageCreature(o, n, src) {
     if (!(n > 0) || !o || o.zone !== 'battlefield') return 0;
+    if (this.table && this.table.unpreventable(src && src.home, false)) return this._dealCreature(o, n, src);   // Sunspine Lynx
     // Protection (702.16e): damage from a source of a quality it is protected from is prevented (the creature's text, Auras, Equipment, granted).
     if (src && src.def && (o.home || this) && require('./table').protectedFrom(o.home || this, o, src)) { this.note(`    damage from ${src.def.name} to ${o.def.name} is prevented (protection)`); return 0; }
     if (src && src.def && require('./table').colourShield(o.home || this, o, src)) { this.note(`    damage from ${src.def.name} to ${o.def.name} is prevented`); return 0; }
     n = this.shieldCreature(o, n);
     if (!(n > 0)) return 0;
     if (this.shieldCounter(o, 'damage')) return 0;                                 // a shield counter (122.1c)
+    return this._dealCreature(o, n, src);
+  }
+  /** Damage that got through prevention (Game#damageCreature). */
+  _dealCreature(o, n, src) {
     this.noteDealt(src, o, null, n, false);
     this.noteDamage(o, src);
     const kw = this.srcKw(src);
@@ -2210,7 +2215,7 @@ class Game {
     if (!(n > 0) || !o || o.zone !== 'battlefield' || !o.counters) return 0;
     const k = o.counters.loyalty != null ? 'loyalty' : o.counters.defense != null ? 'defense' : null;
     if (!k) return 0;
-    if (this.shieldCounter(o, 'damage')) return 0;                                 // a shield counter (122.1c)
+    if (!(this.table && this.table.unpreventable(src && src.home, false)) && this.shieldCounter(o, 'damage')) return 0;   // a shield counter (122.1c)
     o.counters[k] = Math.max(0, o.counters[k] - n);
     this.noteDealt(src, o, null, n, false);
     this.noteDamage(o, src);
@@ -2222,9 +2227,11 @@ class Game {
   damageYou(n, src) {
     // protection from everything (702.16e): no damage from any source; a life total that can't change still takes damage
     // (infect, lifelink, "was dealt damage" see it) but loses no life (loseLife).
-    if (!(n > 0) || this.you.protected || this.playerProtFrom(src)) return 0;
+    if (!(n > 0)) return 0;
+    const up = !!this.table && this.table.unpreventable(src && src.home, false);   // Sunspine Lynx
+    if (!up && (this.you.protected || this.playerProtFrom(src))) return 0;
     // this player's own prevention (Solitary Confinement: "Prevent all damage that would be dealt to you"), whoever the source is
-    n = preventedTo(this, n, { src, damage: true, combat: false });
+    if (!up) n = preventedTo(this, n, { src, damage: true, combat: false });
     if (!(n > 0)) { this.note(`    the damage to ${this.name} is prevented`); return 0; }
     this.noteDealt(src, null, this, n, false);
     hurt(this.you, this.dmgKey(), n);
@@ -2582,6 +2589,26 @@ class Game {
     if (p && p.game && p.game.bf.some(x => x.attachedTo === o && x.def.isAura && !x.neutered && RS.rdr(x.def).vow)) return false;
     return true;
   }
+  /** Why `o` can't attack now, in plain words (the person's attack prompt), or null. */
+  cantAttackWhy(o) {
+    if (!this.isCreature(o)) return 'not a creature';
+    if (o.tapped) return 'tapped';
+    if (o.sick && !this.hasKw(o, 'haste')) return 'summoning sick';
+    if (this.hasKw(o, 'defender') && !this.defenderMayAttack()) return 'it has defender';
+    if (o.def.cantAttack || this.hasKw(o, 'cant_attack')) return "it can't attack";
+    if (o.pacified) return `${o.pacified.def ? o.pacified.def.name : 'an Aura'} stops it`;
+    return null;
+  }
+  /** How many spells this player has cast this turn (any player's turn) that fit `ok(def)`. */
+  castsThisTurn(ok) { const k = this.table ? this.table.turnId() : this.turnKey; const l = this.turnCastLog && this.turnCastLog.key === k ? this.turnCastLog.list : []; return ok ? l.filter(ok).length : l.length; }
+  /** Must `o` attack this combat if able? (goad, Illusionist's Gambit, Bident of Thassa, Trench Behemoth, "attacks each combat if able") */
+  mustAttackNow(o) {
+    const T = this.table;
+    if (T && (T.mustAttackRules || []).some(x => x.key === T.turnId() && x.seats.has(this.seat))) return true;
+    if (o.goad && o.goad.by !== this && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) return true;
+    if (this.gambitNow(o) || (o.mustAttackAfter != null && this.combatsBegun > o.mustAttackAfter)) return true;
+    return this.hasKw(o, 'must_attack');
+  }
   /** May this planeswalker be attacked? (The Aetherspark: not while it is attached to a creature.) */
   attackable(w) { return !!(w && w.def.isPlaneswalker && w.counters && w.counters.loyalty > 0 && !(RS.rdr(w.def).noAttackAttached && w.attachedTo && !w.neutered)); }
   /** Illusionist's Gambit: this combat, the creature attacks if able, and not the player who cast it. */
@@ -2606,7 +2633,7 @@ class Game {
     const must = () => mustAll;   // Bident of Thassa: this player's creatures attack this turn if able (effects restriction)
     // Trench Behemoth's landfall: "attacks during its controller's next combat phase if able" — the first combat phase begun after it was chosen.
     const nextCombat = o => o.mustAttackAfter != null && this.combatsBegun > o.mustAttackAfter;
-    const goaded = this.bf.filter(o => ((o.goad && o.goad.by !== this && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) || this.gambitNow(o) || must(o) || nextCombat(o)) && this.isCreature(o) && !o.tapped
+    const goaded = this.bf.filter(o => (this.mustAttackNow(o) || must(o) || nextCombat(o)) && this.isCreature(o) && !o.tapped
       && (!o.sick || this.hasKw(o, 'haste')) && (!this.hasKw(o, 'defender') || this.defenderMayAttack()) && !o.pacified && !this.hasKw(o, 'cant_attack'));
     // Encore: each token copy attacks the opponent it was made for, if able.
     const enc = this.bf.filter(o => o.encoreAt && o.encoreKey === this.turnKey && !o.encoreAt.dead && this.isCreature(o) && !o.tapped && !o.pacified);
@@ -2833,6 +2860,7 @@ class Game {
       { const lt = obj.mods && obj.mods.find(m => m.landType); if (lt && d.isLand) { const u = { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' }[lt.landType]; if (u && !obj.tapped) out.push({ id: obj.id, obj, units: [u] }); continue; } }
       const grants = rules.grantMana.length ? rules.grantMana.filter(k => (k.attached ? k.src.attachedTo === obj : F.matches(this, k.filter, obj, k.src))) : [];
       const typed = d.isLand ? rules.landUnits : (rules.creatureForests && d.isCreature && !obj.isToken && obj.zone === 'battlefield') ? (this.canTapForCost(obj) ? ['G', ...rules.landUnits] : []) : [];
+      if (this.table && this.table.cantActivateWhy(this, obj)) continue;   // its mana abilities can't be activated either (605.1a)
       const manaRecs = d.inherits || obj.gainedMana ? this.manaRecs(obj) : d.manaAbilities;
       if (!manaRecs.length && !d.intrinsicMana.length && !grants.length && !typed.length) continue;
       const options = [];
@@ -3851,6 +3879,8 @@ class Game {
     if (d.types.has('instant') || d.types.has('sorcery')) this.you.instSorcSpellsThisTurn = (this.you.instSorcSpellsThisTurn || 0) + 1;
     // this turn's spells, in order ("the first multicolored spell each turn", "the first instant spell … you've cast this turn")
     (this.you.castLog = this.you.castLog || []).push({ name: d.name, types: [...d.types], colors: (d.colors || []).length, subs: (d.subLc || []).slice() });
+    // every turn's spells, whoever's turn it is ("can't cast more than one spell each turn": Rule of Law, Table#cantCastWhy)
+    { const k = this.table ? this.table.turnId() : this.turnKey; if (!this.turnCastLog || this.turnCastLog.key !== k) this.turnCastLog = { key: k, list: [] }; this.turnCastLog.list.push(d); }
     // "As an additional cost, pay X life" (Toxic Deluge): enough to kill the largest creature an opponent has, while keeping a cushion.
     if (!info.x && this.table && /additional cost[^.]*pay x life/i.test(d.text || '')) {
       const ts = this.foreignBf().filter(o => o.home.isCreature(o)).map(o => o.home.chars(o).toughness - (o.damage || 0)).sort((a, b) => b - a);
@@ -4190,6 +4220,7 @@ class Game {
   activatable(obj, rec) {
     const a = rec.a; let c = a.cost || {};
     if (this.table && this.table.splitSecond() && !isManaAbility(a)) return null;                   // 702.61a
+    if (this.table && this.table.cantActivateWhy(this, obj)) return null;                             // Linvala, Karn, Cursed Totem, Grand Abolisher
     if (obj.zone !== 'battlefield' || (!rec.granted && !this.active(obj, rec))) return null;
     if (!isManaAbility(a) && !this.modesStartable(a.effects, obj, a.text)) return null;            // a modal ability with no mode that can be chosen (602.2b)
     // "Remove target attacking creature you control from combat" (Reconnaissance): no legal target outside combat.
@@ -4624,7 +4655,8 @@ class Game {
       const d = o.def;
       if (RS.rdr(d).untapSelf && !o.faceDown && !o.neutered) return true;
       if (o.untapLock && o.untapLock.src && o.untapLock.src.zone === 'battlefield') return true;   // v7 cant_untap "for as long as you control …"
-      for (const a of this.bf) if (a.attachedTo === o && !a.neutered && RS.rdr(a.def).untapEnchanted) return true;
+      // Claustrophobia is usually another player's Aura: look on every battlefield.
+      for (const h of this.table ? this.table.games : [this]) for (const a of h.bf) if (a.attachedTo === o && !a.neutered && RS.rdr(a.def).untapEnchanted) return true;
       return glob.some(w => kindOk(w, o));
     };
   }

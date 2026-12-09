@@ -1,6 +1,7 @@
 {
   "about": "Cards whose \"the deck check never saw this work\" in the card lock is answered by a table test that plays the card by name (scripts/playtest-card-lock.js). An entry counts only while its test (and fixture, if named) is in the npm test chain.",
   "cards": {
+    "Elenda, the Dusk Rose": { "test": "scripts/sim-part-restriction-test.js", "why": "check lands that name two land types now enter untapped as written, which changed edgar-vampires' sparring games; her dies trigger is played in the table test" },
     "Gwenna, Eyes of Gaea": { "test": "scripts/sim-part-add_mana-colours-test.js", "why": "any-colour mana changed how the sparring games go; her cast trigger is played in the table test" },
     "Deathreap Ritual": { "test": "scripts/sim-part-pump-test.js", "fixture": "scripts/fixtures/parts/lock-witness.json", "why": "Devilish Valet's doubling (P2) changed how the sparring games go; its morbid end-step draw is played in the table test, with and without a death" },
     "Crescendo of War": { "test": "scripts/sim-part-pump-test.js", "fixture": "scripts/fixtures/parts/pump.json", "why": "Devilish Valet's doubling (P2) changed how the sparring games go; attacking (every player's) and blocking (yours) bonuses per strife counter are played in the table test" },
