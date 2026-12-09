@@ -509,7 +509,10 @@ function quantity(g, n, ctx, dflt) {
       if (vm) return g.bf.filter(o => lc(o.def.name) === lc(vm[1])).reduce((k, o) => Math.max(k, (o.noted || []).length), 0); }
     // "…for each permanent destroyed this way": what the effect before it removed.
     if (/\b(destroyed|exiled|sacrificed) this way\b/i.test(of.text || '') && ctx && ctx.removedAll) return ctx.removedAll.length;
-    if (/^each opponent who can'?t discard a card$/i.test(of.text || '')) return (ctx && ctx.couldntDiscard) || 0;
+    // P18: "You draw a card for each card discarded this way" (Syphon Mind): what the discard before it really discarded
+    { const dk = /^(?:([a-z ,-]+?) )?cards? discarded this way$/i.exec(String(of.text || '').trim());
+      if (dk && ctx && ctx.discarded) { const RDI = require('./read/discard'), f = dk[1] ? RDI.cardKind(dk[1].toLowerCase()) : null; if (!dk[1] || f) return ctx.discarded.filter(o => !f || RDI.fits(o, f)).length; } }
+    if (/^(?:each )?opponent who can'?t discard a card$/i.test(of.text || '')) return ctx && ctx.couldntDiscardWho ? ctx.couldntDiscardWho.filter(h => h !== g).length : (ctx && ctx.couldntDiscard) || 0;   // Cruel Grimnarch
     { const cm = /^([a-z+/0-9-]+) counters? on (?:this|it) ?([a-z]*)$/i.exec(String(of.text || '').trim()); if (cm && ctx && ctx.src) { const on = ctx.staticSrc && cm[2] && !/creature/i.test(cm[2]) ? ctx.staticSrc : ctx.src; return ((on.counters || {})[cm[1].toLowerCase()]) || 0; } }
     // "…the number of cards in your opponents' graveyards" (Consuming Aberration): the real graveyards at a table.
     if (g.table && of.zone === 'graveyard' && of.controller === 'opp') return g.livingOpps().reduce((a, p) => a + (p.game ? p.game.you.graveyard.filter(o => !of.types || !of.types.length || of.types.some(t => o.def.types.has(String(t).toLowerCase()))).length : 0), 0);
@@ -569,6 +572,16 @@ function quantity(g, n, ctx, dflt) {
   if (/^(x, )?where x is the difference$/.test(f.trim()) && ctx && ctx.src && /starting life total/i.test(ctx.src.def.text || '')) return Math.max(0, 40 - g.you.life);   // Shadow of Mortality
   // "the number of Zombies sacrificed this way" (Empty the Laboratory): what the sacrifice before it took (effects sacrifice_forced).
   if (/^the number of [a-z ]+ sacrificed this way$/.test(f.trim()) && ctx && ctx.sacrificedAll) return ctx.sacrificedAll.length;
+  // P18: "For each opponent who can't, you draw a card" (Refurbished Familiar, Aclazotz): the opponents the discard before it found
+  // with no card (ctx.couldntDiscardWho)
+  if (/^for each opponent who can'?t$/.test(f.trim()) && ctx && ctx.couldntDiscardWho) return ctx.couldntDiscardWho.filter(h => h !== g).length;
+  // P18 (read/discard.js): "for each card discarded this way" (Recall), "for each card type among nonland cards discarded this way"
+  // (Occult Epiphany): what the discard before it really discarded (ctx.discarded)
+  { const dw = ctx && ctx.discarded && (/^for each card type among (?:([a-z ,-]+?) )?cards discarded this way$/.exec(f.trim()) || /^(?:(\w+) life )?(?:for each|the number of) (?:([a-z ,-]+?) )?cards? discarded this way$/.exec(f.trim()));
+    const RDI = dw && require('./read/discard'), kind = dw && (/card type among/.test(f) ? dw[1] : dw[2]), fk = kind ? RDI.cardKind(kind) : null;
+    if (dw && (!kind || fk)) { const cs = ctx.discarded.filter(o => !fk || RDI.fits(o, fk));
+      if (/card type among/.test(f)) { const ts = new Set(); for (const o of cs) for (const t of o.def.types) if (['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].includes(t)) ts.add(t); return ts.size; }
+      const per = !/card type among/.test(f) && dw[1] ? (WORD_NUM[dw[1]] || +dw[1]) : 1; return Number.isFinite(per) ? per * cs.length : null; } }
   if (/your life total/.test(f)) return g.you.life;
   if (/^(x, where x is )?the total power of (other )?creatures you control$/.test(f.trim())) return g.bf.filter(o => g.isCreature(o) && !(/other/.test(f) && o === src)).reduce((k, o) => k + Math.max(0, g.chars(o).power), 0);
   if (/^(x, where x is )?the total toughness of (other )?creatures you control$/.test(f.trim())) return g.bf.filter(o => g.isCreature(o) && !(/other/.test(f) && o === src)).reduce((k, o) => k + Math.max(0, g.chars(o).toughness), 0);
@@ -960,6 +973,10 @@ function condition(g, cond, ctx) {
     { const nc = W(33); if (nc && num(nc[1]) != null) { const o = (ctx && ctx.obj) || src; return !!o && Object.values(o.counters || {}).reduce((k, v) => k + (v > 0 ? v : 0), 0) >= num(nc[1]); } }   // Hero of Bretagard: counters of every kind   // effects restriction: Game#mayAttackAt   // effects gain_life: the players ctx.drewWho names
     if (!!W(34)) return true;
     if (!!W(35)) return !!(ctx && ctx.removed);
+    // P18: "If a land card is discarded this way, draw an additional card" (Lord Windgrace, Chandra Ablaze, Civilized Scholar):
+    // what the discard before it really discarded
+    { const dc = ctx && ctx.discarded && /^if an? (?:([a-z ,-]+?) )?card (?:is|was) discarded this way$/i.exec(String((cond && cond.text) || '').trim());
+      if (dc) { const RDI = require('./read/discard'), fk = dc[1] ? RDI.cardKind(dc[1].toLowerCase()) : null; if (!dc[1] || fk) return ctx.discarded.some(o => !fk || RDI.fits(o, fk)); } }
     if (!!W(36)) return !!(ctx && ctx.couldntWho && ctx.couldntWho.length);   // effects discard: the players ctx.couldntWho names
     if (!!W(37)) return true;
     if (!!W(38)) return g.bentAll();

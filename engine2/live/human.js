@@ -250,6 +250,35 @@ function makeHumanPilot(D) {
       if (forced(cands, n)) return cands.slice(0, n);
       return D.choose({ what: opts && opts.purpose === 'exile' ? 'exile' : 'discard', text: `${opts && opts.purpose === 'exile' ? 'Exile' : only ? 'Choose' : 'Discard'} ${n === 1 ? 'a card' : n + ' cards'}${only ? ' from your hand' : ''}`, cands, min: n, max: n, dflt: ai.chooseDiscard(g, n, except, opts), private: true });
     },
+    /** "Discard up to N cards" / "any number of cards": the person picks how many and which (min 0). */
+    chooseDiscardUpTo(g, n, opts) {
+      const only = opts && opts.only;
+      const cands = g.you.hand.filter(o => !only || only(o));
+      if (n <= 0 || !cands.length) return [];
+      return D.choose({ what: 'discard', text: `${opts && opts.src ? opts.src.def.name + ': d' : 'D'}iscard ${opts && opts.any ? 'any number of cards' : 'up to ' + (n === 1 ? 'one card' : n + ' cards')}`, cands, min: 0, max: n, dflt: ai.chooseDiscardUpTo(g, n, opts), private: true });
+    },
+    /** "You choose a nonland card from it. That player discards that card": the person looks at the other player's hand (a
+     * private prompt: the other seats do not see it) and picks. */
+    chooseFromHand(g, owner, pool, n, opts) {
+      if (n <= 0 || !pool.length) return [];
+      const up = !!(opts && (opts.may || opts.upTo));
+      if (!up && forced(pool, n)) return pool.slice(0, n);
+      return D.choose({ what: 'discard_pick', purpose: 'their_discard', text: `${opts && opts.src ? opts.src.def.name + ': c' : 'C'}hoose ${up ? 'up to ' : ''}${n === 1 ? 'a card' : n + ' cards'} from ${owner === g ? 'your' : owner.name + "'s"} hand for ${owner === g ? 'you' : 'them'} to discard`, cands: pool, min: up ? 0 : n, max: n, dflt: ai.chooseFromHand(g, owner, pool, n, opts), private: true });
+    },
+    /** "Reveals three cards from their hand" (Blackmail): which ones the person shows. */
+    chooseReveal(g, n, src) {
+      const cands = g.you.hand.slice();
+      if (n <= 0 || !cands.length) return [];
+      if (forced(cands, n)) return cands;
+      return D.choose({ what: 'reveal', text: `${src ? src.def.name + ': r' : 'R'}eveal ${n === 1 ? 'a card' : n + ' cards'} from your hand`, cands, min: n, max: n, dflt: ai.chooseReveal(g, n), private: true });
+    },
+    /** "Discard two cards unless you discard an artifact card": one such card, or none (then the n cards). */
+    chooseUnlessDiscard(g, alt, n, src) {
+      if (!alt.length) return null;
+      const d = ai.chooseUnlessDiscard(g, alt, n);
+      const pick = D.choose({ what: 'discard_unless', text: `${src ? src.def.name + ': d' : 'D'}iscard one of these instead of ${n === 1 ? 'a card' : n + ' cards'}? (choose none to discard ${n === 1 ? 'a card' : n + ' cards'})`, cands: alt, min: 0, max: 1, dflt: d ? [d] : [], private: true });
+      return (pick || [])[0] || null;
+    },
     chooseSacrifice(g, cands, n, src) {
       if (n <= 0 || !cands.length) return [];
       if (forced(cands, n)) return cands.slice(0, n);
@@ -533,7 +562,7 @@ function makeHumanPilot(D) {
     chooseDrawCount(g, max, ctx) { return D.askNumber({ what: 'draw_up_to', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': d' : 'D'}raw how many cards (0 to ${max})?`, min: 0, max, dflt: ai.chooseDrawCount(g, max, ctx) }); },
     /** "You may have <that player> draw" / "<that player> may have you draw": yes or no. */
     letOppDraw(g, seat, n, ctx) { const who = seat === g ? 'you' : (seat && seat.game ? seat.game.name : 'that player'); return D.yesno({ what: 'may_draw', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': h' : 'H'}ave ${who} draw ${n === 1 ? 'a card' : n + ' cards'}?`, dflt: ai.letOppDraw(g, seat, n, ctx) }); },
-    wantsDiscard(g, n) { return D.yesno({ what: 'may_discard', text: `Discard ${n === 1 ? 'a card' : n + ' cards'} (to get what follows)?`, dflt: ai.wantsDiscard(g, n) }); },
+    wantsDiscard(g, n, opts) { return D.yesno({ what: 'may_discard', text: opts && opts.hand ? 'Discard your hand (to get what follows)?' : `Discard ${n === 1 ? 'a card' : n + ' cards'} (to get what follows)?`, dflt: ai.wantsDiscard(g, n, opts) }); },
     // ── "may" and "unless" (effects.js hooks: only a live pilot has them) ───
     chooseMay(g, ctx, text) { return D.yesno({ what: 'may', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}${String(text || 'you may').replace(/^\s*you may /i, 'you may ').replace(/[.\s]+$/, '')}?`, dflt: true }); },
     mayCast(g, obj, why) { return D.yesno({ what: 'may_cast', card: obj, private: obj.zone === 'library' || obj.zone === 'hand', text: why === 'free' ? `Cast ${obj.def.name} without paying its mana cost?` : `Cast ${obj.def.name} for its ${why} cost?`, dflt: ai.priority(g, obj) > 0 }); },

@@ -1580,6 +1580,28 @@ function makePilot(options) {
     chooseDiscard(g, n, except, opts) {
       return g.you.hand.filter(o => o !== except && (!opts || !opts.only || opts.only(o))).sort((a, b) => keepValue(g, a) - keepValue(g, b) || b.def.mv - a.def.mv).slice(0, n);
     },
+    /** "Discard up to two cards, then draw that many" / "discard any number of cards": only cards it would not miss (P18). */
+    chooseDiscardUpTo(g, n, opts) {
+      const only = opts && opts.only;
+      return g.you.hand.filter(o => (!only || only(o)) && keepValue(g, o) <= 3).sort((a, b) => keepValue(g, a) - keepValue(g, b)).slice(0, n);
+    },
+    /** "You choose a nonland card from it. That player discards that card" (Thoughtseize): the card that player would miss most
+     * (P18; `owner` is the discarding player's game, `pool` the cards that may be chosen). */
+    chooseFromHand(g, owner, pool, n, opts) {
+      if (opts && opts.upTo && owner === g) return [];
+      const v = o => keepValue(owner, o) + (o.def.isLand ? 0 : (o.def.mv || 0) * 0.1);
+      return (owner === g ? pool.slice().sort((a, b) => v(a) - v(b)) : pool.slice().sort((a, b) => v(b) - v(a))).slice(0, n);
+    },
+    /** "Reveals three cards from their hand" (Blackmail): the ones it would miss least (P18). */
+    chooseReveal(g, n) { return this.chooseDiscard(g, n); },
+    /** "Discard two cards unless you discard an artifact card": one such card instead, when that card is worth less than the n
+     * cards it would otherwise lose (P18). Returns the card, or null for the n cards. */
+    chooseUnlessDiscard(g, alt, n) {
+      const sorted = alt.slice().sort((a, b) => keepValue(g, a) - keepValue(g, b));
+      const rest = this.chooseDiscard(g, n);
+      const lose = rest.reduce((t, o) => t + keepValue(g, o), 0);
+      return sorted.length && (rest.length < n || keepValue(g, sorted[0]) <= lose) ? sorted[0] : null;
+    },
     /**
      * The land returned to its owner's hand to pay "Return a land you control to its owner's hand" (Meloku, the Soratami): a land
      * already tapped for this very cost first (nothing is lost by it), then the one that matters least: never the only source of a
@@ -1671,7 +1693,9 @@ function makePilot(options) {
     /** Is there a card in hand we would happily discard? */
     /** May this permanent pay a cost that kills it? Only a combo piece the plan wants in the graveyard. */
     willDie(g, obj) { return !!comboPlan(g) && comboWanted(g, obj.def); },
-    wantsDiscard(g, n) { return g.you.hand.filter(o => keepValue(g, o) <= 3).length >= n; },
+    // `opts.hand`: "each player may discard their hand and draw seven cards" (Ruin Grinder): a short hand, or one that is mostly
+    // cards it would not miss
+    wantsDiscard(g, n, opts) { const low = g.you.hand.filter(o => keepValue(g, o) <= 3).length; return opts && opts.hand ? n <= 3 || low * 2 >= n : low >= n; },
     /**
      * "Exile X cards from your graveyard: target creature gets -X/-X": X is the toughness left on the opposing creature
      * worth killing most (the one chooseEnemyTargets would aim at), if that many spare graveyard cards can pay it; else 0 (the

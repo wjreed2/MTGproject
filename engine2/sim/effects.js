@@ -347,6 +347,7 @@ function announce(g, list, ctx) {
         // the choice is made as it resolves (OPS.modal), not as it is put on the stack.
         if (e.op === 'modal' && /\byour choice of\b/i.test(ctx.abilityText || '') && !/\bchoose (?:one|two|three|one or more)\b/i.test(ctx.abilityText || '')) continue;
         if (e.op === 'modal' && e.rdUnless) { ctx.announced.add(e); walk(e.modes.options[0], depth + 1); continue; }   // Dwarven Scorcher: not modes (read/damage.js)
+        if (e.op === 'modal' && e.rdOnly != null && e.modes && e.modes.options && e.modes.options[e.rdOnly]) { ctx.announced.add(e); walk(e.modes.options[e.rdOnly], depth + 1); continue; }   // Bandit's Talent: not modes (read/discard.js)
         if (e.op === 'modal' && e.modes && e.modes.options) {
           ctx.announced.add(e);
           // a copy keeps the modes of what it copies (707.10); an entwined spell has every mode (702.42a)
@@ -1263,52 +1264,143 @@ function rummage(g, e, ctx, rd, kind) {
   return true;
 }
 
+// ── discard (P18): the handler reads e.rd only (read/discard.js). Each card discarded is its own event (701.9a; Game#discard);
+// "each player" discards in turn order, each choosing in turn and then all at once is not needed (the cards are in hidden
+// zones until discarded); "at random" uses the game's random numbers; a player with fewer cards than asked discards what
+// they have; "you choose … from it" is chosen by the player whose spell or ability it is (the caster). ──
+const RDI = require('./read/discard');
+function discardOp(g, e, ctx) {
+  const rd = e.rd && e.rd.form ? e.rd : RDI.readIn(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || null, ctx.src && ctx.src.def);
+  if (ctx.announcing) return false;                                  // a discard targets no object (player targets: chosenPlayer)
+  if (!rd || rd.form === 'unread') return skip(g, ctx, 'discard not read: ' + ((rd && rd.unread) || e.text || ''));
+  if (rd.form === 'by') return false;                               // connive / recruit / learn, a cost, a branch's "unless"
+  if (rd.when === 'end' && e.condition) { const c2 = Object.assign({}, ctx); later(g, ctx, 'end', () => { discardNow(g, e, c2, rd); }); return true; }   // (runList's own delay hands it back with the condition gone: discard then)
+  return discardNow(g, e, ctx, rd);
+}
+/** The players who discard, in turn order from the active player (101.4). */
+function discardSeats(g, e, ctx, rd) {
+  const T = g.table;
+  const order = list => { if (!T) return list.filter(Boolean); const a = Math.max(0, T.games.indexOf(T.active || g)); const o = T.games.slice(a).concat(T.games.slice(0, a)); return o.filter(h => list.includes(h) && !h.eliminated && !h.over); };
+  const living = () => (T ? T.games.filter(h => !h.eliminated && !h.over) : [g]);
+  const tp = ctx.tpNow || (ctx.tpPick && ctx.tpPick.get(e)) || (ctx.tpFollow && ctx.tpFollow.get(e));
+  const ofPick = p => (p ? (p.self ? [g] : p.opp && !p.opp.dead && p.opp.game ? [p.opp.game] : []) : null);
+  switch (rd.who) {
+    case 'you': return [g];
+    case 'each_player': return order(living());
+    case 'each_opponent': return order(g.livingOpps().map(p => p.game));
+    case 'couldnt': return order((ctx.couldntWho || []).filter(h => rd.couldntOpps ? h !== g : true));
+    case 'defending': { const d = ctx.evt && ctx.evt.opp; return d && d.game && !d.dead ? [d.game] : oppsFor(g, 'opp1').map(p => p.game); }
+    case 'controller': {                                               // the controller of the object the ability is about
+      const o = ctx.removed || (ctx.evt && ctx.evt.obj) || (ctx.aimed && ctx.aimed[0]) || null;
+      const h = o && (o.home || (o.ownerCard && o.ownerCard.h)) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || null;
+      return h ? [h] : [g];
+    }
+    case 'target_player': case 'target_opponent': {
+      const p = ofPick(tp); if (p) return p;
+      if (rd.who === 'target_player' && e.target && e.target.who === 'you') return [g];
+      return oppsFor(g, 'opp1').map(x => x.game);
+    }
+    default: {                                                         // that_player: the player the ability is about
+      const p = ofPick(tp); if (p) return p;
+      const s = thatSeat(g, e, ctx, rd || {});
+      if (s) return [seatGame(g, s)];
+      // a trigger about another player's event that named no one: nobody (never every player)
+      if (ctx.evt) return [];
+      return oppsFor(g, 'opp1').map(x => x.game);
+    }
+  }
+}
+function discardNow(g, e, ctx, rd) {
+  const seats = discardSeats(g, e, ctx, rd).filter(Boolean);
+  const all = [], by = new Map(); let couldnt = 0; const couldntWho = [];
+  const T = g.table, rng = (T && T.rng) || g.rng || Math.random;
+  const xNow = ctx.x != null ? ctx.x : F.quantity(g, { kind: 'x' }, ctx, null);
+  const fitsF = f => o => RDI.fits(o, f, xNow);
+  for (const h of seats) {
+    if (!h || h.eliminated) continue;
+    const hand = h.you.hand.slice();
+    let k;
+    if (rd.form === 'hand' || rd.form === 'all_kind') k = hand.length;
+    else if (rd.form === 'rest') { const keep = rd.keep === 'x' ? (xNow || 0) : rd.keep; k = Math.max(0, hand.length - keep); }
+    else if (rd.form === 'it') k = 1;
+    else if (rd.half) k = rd.half === 'up' ? Math.ceil(hand.length / 2) : Math.floor(hand.length / 2);
+    else if (rd.any) k = hand.length;
+    else if (rd.n != null) k = rd.n;
+    else { const q = F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: h === g ? { self: true } : { opp: g.opps.find(p => p.game === h) } }), 1); if (q == null || !Number.isFinite(q)) { skip(g, ctx, 'discard amount: ' + ((e.n && e.n.formula) || rd.words)); continue; } k = Math.max(0, q); }
+    if (!hand.length || k <= 0) { if (k > 0 || rd.form === 'hand') { couldnt++; couldntWho.push(h); } by.set(h, []); continue; }
+    // "you may discard …" / "each player may discard their hand": the discarding player decides (the person is asked)
+    const mayAsked = !!(e.condition && e.condition.rd && e.condition.rd.k === 'may');   // ("you may discard a card" as the data's condition: runList asked)
+    if (rd.may && !mayAsked && !rd.caster && !rd.mayCaster && !(rd.upTo || rd.any) && !h.pilot.wantsDiscard(h, Math.min(k, hand.length), rd.form === 'hand' ? { hand: true } : undefined)) { by.set(h, []); continue; }
+    if (rd.mayCaster && !(g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, 'you may have ' + h.name + ' discard') : true)) { by.set(h, []); continue; }
+    // "… unless they pay 7 life" / "unless they pay {2}" (Tyrannize, Flay): the discarding player decides, whatever the form
+    if (rd.unless && !rd.unless.discard && h.pilot.chooseUnless && h.pilot.chooseUnless(h, ctx, { life: rd.unless.life || 0, mana: rd.unless.mana || null, discard: 0, text: 'unless ' + (rd.unless.life ? 'they pay ' + rd.unless.life + ' life' : 'they pay ' + rd.unless.mana) })) {
+      if (rd.unless.life && h.you.life >= rd.unless.life) { h.loseLife(rd.unless.life); by.set(h, []); continue; }
+      if (rd.unless.mana) { const plan = h.planPay(parseCost(rd.unless.mana)); if (plan) { h.pay(plan); by.set(h, []); continue; } }
+    }
+    let picks = [];
+    if (rd.form === 'hand') picks = hand;
+    else if (rd.form === 'all_kind') picks = hand.filter(fitsF(rd.f));
+    else if (rd.form === 'it') { const it = (ctx.last || []).concat(ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : []).find(o => o && o.zone === 'hand' && hand.includes(o)); picks = it ? [it] : []; }
+    else if (rd.form === 'rest') {
+      const keep = rd.keep === 'x' ? Math.max(0, xNow || 0) : rd.keep;
+      const kept = hand.length <= keep ? hand : (h.pilot.chooseKeepN ? h.pilot.chooseKeepN(h, hand, keep, ctx.src, { verb: 'discarded' }) : hand.slice(0, keep)) || [];
+      picks = hand.filter(o => !kept.includes(o));
+    } else if (rd.caster) {
+      // "Target player reveals three cards from their hand and you choose one of them" (Blackmail): the revealing player picks
+      // which (all of them when they have that many or fewer), then you choose
+      let pool = hand.filter(fitsF(rd.cf));
+      if (rd.revealN !== undefined) {
+        const rn = rd.revealN != null ? rd.revealN : Math.max(0, F.quantity(g, (ctx.prevEff && ctx.prevEff.n) || { kind: 'fixed', value: 1 }, ctx, 1) || 0);
+        const shown = hand.length <= rn ? hand : (h.pilot.chooseReveal ? h.pilot.chooseReveal(h, rn, ctx.src) : hand.slice(0, rn)) || [];
+        h.note(`    ${h.name} reveals ${shown.map(o => o.def.name).join(', ') || 'nothing'}`);
+        pool = shown.filter(o => hand.includes(o));
+      }
+      const want = Math.min(k, pool.length);
+      picks = want <= 0 ? [] : (g.pilot.chooseFromHand ? g.pilot.chooseFromHand(g, h, pool, want, { may: rd.may, upTo: rd.upTo, src: ctx.src }) : pool.slice(0, want)) || [];
+      picks = picks.filter(o => pool.includes(o)).slice(0, want);
+      if (pool.length && !picks.length && !rd.may && !rd.upTo) picks = pool.slice(0, want);
+    } else if (rd.random) {
+      const pool = hand.filter(fitsF(rd.f));
+      for (let i = 0; i < k && pool.length; i++) picks.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+    } else {
+      // "… unless they discard a land card" / "unless they pay 3 life": the discarding player decides
+      if (rd.unless) {
+        if (rd.unless.discard) {
+          const alt = hand.filter(fitsF(rd.unless.discard.f));
+          const one = alt.length && h.pilot.chooseUnlessDiscard ? h.pilot.chooseUnlessDiscard(h, alt, k, ctx.src) : null;
+          if (one && alt.includes(one)) { picks = [one]; }
+        }
+      }
+      if (!picks.length) {
+        const only = rd.f ? fitsF(rd.f) : null;
+        const pool = only ? hand.filter(only) : hand;
+        const want = Math.min(k, pool.length);
+        if (want > 0) picks = (rd.upTo || rd.any ? (h.pilot.chooseDiscardUpTo ? h.pilot.chooseDiscardUpTo(h, want, { only, src: ctx.src, any: !!rd.any }) : []) : h.pilot.chooseDiscard(h, want, null, only ? { only } : undefined)) || [];
+        picks = picks.filter(o => pool.includes(o)).slice(0, want);
+        if (!rd.upTo && !rd.any && picks.length < want) picks = picks.concat(pool.filter(o => !picks.includes(o)).slice(0, want - picks.length));
+      }
+    }
+    if (k > hand.length || (!picks.length && rd.form !== 'hand' && !rd.upTo && !rd.any && !rd.may)) { couldnt++; couldntWho.push(h); }
+    const done = [];
+    for (const o of picks) if (o.zone === 'hand' && h.discard(o, { by: g, random: !!rd.random })) done.push(o);
+    if (done.length) g.note(`    ${h.name} discards ${done.length === 1 ? done[0].def.name : done.length + ' cards'}${rd.random ? ' at random' : ''}`);
+    by.set(h, done); all.push(...done);
+    h.flush && h !== g && h.flush();
+  }
+  // what the effects after it read: "that many" (each seat's own count, ctx.amountBy keyed as draw.js reads it), "a card
+  // discarded this way" (ctx.discarded), "if fewer than two cards were discarded this way" (ctx.discardedN), "each opponent who
+  // can't" (ctx.couldntDiscard / couldntDiscardWho)
+  ctx.discarded = all; ctx.discardedN = all.length;
+  ctx.amountBy = new Map(); for (const [h, xs] of by) ctx.amountBy.set(seatOfGame(g, h) || h, xs.length);
+  ctx.amount = seats.length === 1 ? all.length : (by.get(g) || all).length;
+  ctx.couldntDiscard = couldnt; ctx.couldntDiscardWho = couldntWho; ctx.couldntWho = couldntWho;   // ("each opponent who can't loses 3 life": lifeOp)
+  return all.length > 0;
+}
+
 const PUMP = require('./read/pump');
 const OPS = {
   draw(g, e, ctx) { return drawOp(g, e, ctx); },
-  discard(g, e, ctx) {
-    // "Each player who can't discards a card" (Plaguecrafter): only the players the sacrifice before it found nothing for.
-    if (!!RB.flow(e.condition, 2)) {
-      if (ctx.announcing || !ctx.couldntWho) return false;
-      const k = F.quantity(g, e.n, ctx, 1); let did = false;
-      for (const h of ctx.couldntWho) { if (h.eliminated) continue; const picks = h.pilot.chooseDiscard(h, Math.min(k, h.you.hand.length)); for (const o of picks) { h.discard(o); did = true; } if (picks.length) g.note(`    ${h.name} could not sacrifice and discards ${picks.length === 1 ? picks[0].def.name : picks.length + ' cards'}`); }
-      return did;
-    }
-    // "Target player discards" is aimed at an opponent; "that player discards" (Sword of Feast and Famine) at the one just hit.
-    const tp = e.target && e.target.who === 'target_player' && g.table && !/\byou discard\b/i.test(e.text || '');
-    const s = tp ? (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && /\bthat player\b/i.test(e.text || '') ? 'that' : 'opp1') : side(e, ctx, 'you');
-    // "Each player discards their hand" (Wheel of Fortune, Windfall): every seat its whole hand; each one's count (ctx.amountBy)
-    // is the "that many" / "greatest number discarded this way" of a draw after it
-    if (s === 'all' && g.table && (!e.n || ['their hand', 'their hands'].includes(String(e.n.formula || '').trim().toLowerCase()))) {
-      if (ctx.announcing) return false;
-      ctx.amountBy = new Map(); let any = false;
-      for (const seat of apnap(g, [g].concat(g.livingOpps()))) {
-        const h = seatGame(g, seat); if (!h || h.eliminated) continue;
-        const hand = h.you.hand.slice(); for (const o of hand) h.discard(o);
-        ctx.amountBy.set(seat, hand.length); any = any || hand.length > 0;
-      }
-      ctx.amount = ctx.amountBy.get(g);
-      return any;
-    }
-    if (s !== 'you') {                                       // opponents discard: only their hand size is tracked
-      const k = F.quantity(g, e.n, ctx, 1);
-      const who = oppsFor(g, s);
-      ctx.couldntDiscard = who.filter(o => !(o.hand > 0)).length;     // "for each opponent who can't" (Aclazotz)
-      // how many were discarded this way (Skull Raid: "if fewer than two cards were discarded this way")
-      let gone = 0; for (const o of who) { const h0 = o.hand; o.hand = k == null || !Number.isFinite(k) ? 0 : Math.max(0, o.hand - k); gone += Math.max(0, h0 - o.hand); }
-      ctx.discardedN = gone;
-      if (s !== 'all') return false;
-    }
-    let n = F.quantity(g, e.n, ctx, 1);
-    if (n == null) { if (/hand/i.test((e.n && e.n.formula) || e.text || '')) n = g.you.hand.length; else return skip(g, ctx, 'discard amount: ' + ((e.n && e.n.formula) || e.text || '')); }
-    n = Math.min(n, g.you.hand.length);
-    // An optional discard ("you may discard a card. If you do, draw") is only worth it with a dead card in hand.
-    if (/\byou may discard\b/i.test(e.text || '') && !g.pilot.wantsDiscard(g, n)) return false;
-    ctx.discarded = g.pilot.chooseDiscard(g, n);
-    for (const o of ctx.discarded) g.discard(o);
-    ctx.amount = n;
-    return n > 0;
-  },
+  discard(g, e, ctx) { return discardOp(g, e, ctx); },
   mill(g, e, ctx) {
     // "Target player mills": the pilot points it at an opponent.
     const s = e.target && e.target.who === 'target_player' ? 'opp1' : side(e, ctx, 'you');
@@ -5518,9 +5610,11 @@ function lifeOp(g, e, ctx) {
       if (!seats.length) return false;
       if (!may(e.text || 'you may have them lose life')) return false;
       const handless = e.condition && !!RB.flow(e.condition, 4);     // "each opponent with no cards in hand loses 10 life" (Tinybones)
+      const cant = e.condition && !!RB.flow(e.condition, 2);         // "Each opponent who can't loses 3 life" (Liliana, Waker of the Dead): ctx.couldntWho
       let any = false, lost = 0;
       for (const s of seats) {
         if (handless && (s === g ? g.you.hand.length : lifeGame(g, s) ? lifeGame(g, s).you.hand.length : s.hand) > 0) continue;
+        if (cant && !(ctx.couldntWho || []).includes(s === g ? g : lifeGame(g, s))) continue;
         const n = lifeAmount(g, e, ctx, rd, s);
         if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
         if (rd.unlessDiscard && s !== g && g.oppDiscardsInstead(s, rd.unlessDiscard, n)) continue;
@@ -6342,7 +6436,7 @@ function runList(g, list, ctx) {
     if (ctx.mayPay === undefined) ctx.mayPay = mayPay(g, ctx, list);
     if (ctx.mayPay && ctx.mayPay.paid === false && afterMayPay(e, ctx)) { ctx.prevDid = false; continue; }
     // A tax an opponent may pay to stop this: let them decide.
-    const tax = oppTax(g, e, ctx);
+    const tax = !(e.rd && e.rd.condRead) && oppTax(g, e, ctx);     // (a condition a part's reader owns is not a tax: Flay, read/discard.js)
     if (tax) {
       // "Counter target spell unless its controller pays {3}": the player whose spell it is.
       const aimed = e.op === 'counter_spell' && ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0];
@@ -6417,6 +6511,9 @@ function runList(g, list, ctx) {
       if (!needs) { o.tapped = true; h.dirty(); g.note(`    ${h.name} taps ${o.def.name}`); ctx.prevDid = false; continue; }
       e = Object.assign({}, e, { condition: null });
     }
+    // "Each opponent discards two cards unless they discard a nonland card" (Bandit's Talent; filed as two modes, read/discard.js
+    // rdOnly): no modes; the one option reads the whole sentence
+    if (e.op === 'modal' && e.rdOnly != null && e.modes && e.modes.options && e.modes.options[e.rdOnly]) e = { op: 'branch', sub: e.modes.options[e.rdOnly], text: e.text };
     // "This creature deals 1 damage to target creature unless that creature's controller has this creature deal 2 damage to
     // them" (Dwarven Scorcher; filed as two modes, read/damage.js rdUnless): no modes; that controller may take the 2 instead
     if (e.op === 'modal' && e.rdUnless) {
@@ -6449,7 +6546,7 @@ function runList(g, list, ctx) {
         e = Object.assign({}, e, { condition: null });
       } }
     let unlessDone = false;
-    if (e.condition && !tax) {
+    if (e.condition && !tax && !(e.rd && e.rd.condRead)) {
       const ct = String(e.condition.text || '').trim().replace(/\s*\((?:one|two|three|four|five|\w+) energy counters?\)/i, '');
       const um = /^unless you (?:discard (a|an|one|two|three) cards?|pay ((?:\{[^}]+\})+)(?: for each [^.,]+)?|pay (\d+) life|sacrifice an? (land|creature|artifact|enchantment|permanent))(?![a-z])/i.exec(ct);
       const each = um ? /^unless you pay (?:\{[^}]+\})+ for each ([^.,]+)/i.exec(ct) : null;
@@ -6635,7 +6732,7 @@ function runList(g, list, ctx) {
         });
         ctx.prevDid = true; any = true; continue;
       } }
-    { const dl = (e.condition && !(e.op === 'destroy' && rdDestroy(e, ctx).form === 'later') && RB.flow(e.condition, 30))
+    { const dl = (e.condition && !(e.op === 'destroy' && rdDestroy(e, ctx).form === 'later') && !(e.op === 'discard' && e.rd && e.rd.condRead) && RB.flow(e.condition, 30))
         || (!e.condition && e.op !== 'branch' && e.op !== 'modal' && /^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep), /i.exec(String(e.text || '').trim()))
         || (e.op === 'draw' && e.rd && e.rd.delay ? ['', e.rd.delay.whose, e.rd.delay.when] : null);   // "…draw up to two cards at the beginning of the next turn's upkeep" (Arcane Denial: read/draw.js)
       if (dl) {

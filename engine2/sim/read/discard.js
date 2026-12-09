@@ -1,0 +1,372 @@
+'use strict';
+// Reader for the part discard (P18, 9 Dec): every wording decision about an effect that makes a player discard is made here,
+// once, when the card is loaded. The handler (effects.js OPS.discard) reads only the fields written under `e.rd`. (Discard as
+// a COST is not this part: activated abilities' costs are P11, additional and alternative costs P32. Connive, recruit and
+// learn are read by read/draw.js, which marks their discard `rdBy`.)
+//
+//   key      the words it was read from (an effect copied with other words is read again)
+//   words    the clause it was read from (its own text, or the ability's clause when the data gave it none)
+//   form     'n'        a player discards N cards; who chooses: `random` (at random), `caster` (you look at / see their hand and
+//                       choose, `cf` the kind you may choose, `upTo`), else the discarding player (`f` the kind they must
+//                       discard: "discard a creature card")
+//            'hand'     a player discards their whole hand ("discard your hand", "all the cards in their hand")
+//            'rest'     a player keeps `keep` cards of their choice (a number, or 'x') and discards the rest
+//            'all_kind' a player discards every card in hand of a kind (`f`: "discards all nonland cards")
+//            'it'       the card an anaphor names ("if it isn't a land card, discard it": ctx.last / the event's card)
+//            'by'       another part's code does it (`by`: 'connive' / 'recruit' / 'learn' / 'unless' (a branch's "unless you
+//                       discard a card" pays it) / 'cost' (an additional or alternative cost's words))
+//            'unread'   not understood: the handler records a gap and does nothing
+//   who      'you' | 'each_player' | 'each_opponent' | 'target_player' | 'target_opponent' | 'that_player' (the player the
+//            ability is about: its chosen player, the trigger's player) | 'defending' | 'controller' (the controller of the
+//            object the ability is about) | 'couldnt' ("each player / opponent who can't" the sacrifice before it)
+//   may      the discarding player may decline ("you may discard a card", "each player may discard their hand"); for the caster
+//            form, "you may choose" (`may` too)
+//   n        how many: a number, or null when the data's `e.n` is the amount (X, "that many", "for each …", "equal to …");
+//            `upTo` "up to N"; `any` "any number of"; `half` 'down' | 'up' ("half the cards in their hand, rounded down")
+//   f        the kind of card the discarding player must discard ({ types, notTypes, mvMax }), null for any card
+//   cf       the caster form's kind of card you may choose (same shape)
+//   unless   { discard: { n, f } } "unless they discard a land card" (one such card instead) | { life: N } "unless they pay N
+//            life" | { mana: '{2}' } "unless they pay {2}": the discarding player decides
+//   when     'now' | 'end' (at the beginning of the next end step)
+//   condRead the effect's data condition is read here (runList runs it without that condition)
+//   unread   the words when they are not understood
+
+const lc = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+const NUM = { a: 1, an: 1, one: 1, another: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const num = w => (w == null ? null : /^\d+$/.test(w) ? +w : NUM[w] != null ? NUM[w] : null);
+const NUMW = 'an|a|one|another|two|three|four|five|six|seven|eight|nine|ten|\\d+|x|that many';
+
+const CARD_TYPES = ['land', 'creature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'kindred', 'legendary', 'historic', 'permanent'];
+
+// "nonland", "creature", "noncreature, nonland", "artifact or creature", "instant or sorcery", "nonland permanent",
+// "creature or planeswalker", "creature, enchantment, or planeswalker" (+ "with mana value N or less") → a card filter, or null
+// when a word is not known.
+function cardKind(s0) {
+  let s = lc(s0).replace(/\bcards?\b/g, '').replace(/\s+/g, ' ').trim();
+  const out = {};
+  const mv = / with mana value (\d+) or (less|greater)$/.exec(s);
+  if (mv) { if (mv[2] === 'less') out.mvMax = +mv[1]; else out.mvMin = +mv[1]; s = s.slice(0, mv.index).trim(); }
+  { const cm = /^(colorless|multicolored|monocolored|white|blue|black|red|green) ?(.*)$/.exec(s); if (cm) { out.colour = cm[1]; s = cm[2].trim(); if (!s) return out; } }
+  if (!s) return out;
+  const parts = s.split(/,\s*(?:or\s+)?|\s+or\s+/).map(x => x.trim()).filter(Boolean);
+  // "noncreature, nonland": every word a "non-" is an AND of exclusions; otherwise the words are alternatives
+  if (parts.every(p => /^non-?[a-z]+$/.test(p))) {
+    const nt = parts.map(p => p.replace(/^non-?/, ''));
+    if (!nt.every(t => CARD_TYPES.includes(t))) return null;
+    out.notTypes = nt; return out;
+  }
+  const types = [];
+  for (const p of parts) {
+    const m = /^(?:(non-?[a-z]+) )?([a-z]+)$/.exec(p);
+    if (!m || !CARD_TYPES.includes(m[2])) return null;
+    if (m[1]) { const x = m[1].replace(/^non-?/, ''); if (!CARD_TYPES.includes(x)) return null; (out.notTypes = out.notTypes || []).push(x); }
+    if (m[2] !== 'permanent' || !m[1]) types.push(m[2]);
+  }
+  if (types.length) out.types = types;
+  return out;
+}
+
+// Does card `o` (a hand card) fit a filter cardKind made?
+function fits(o, f, x) {
+  if (!f) return true;
+  const d = o.def, has = t => (t === 'permanent' ? !!d.isPermanent : t === 'legendary' ? !!(d.supertypes && d.supertypes.has('legendary')) : t === 'historic' ? !!((d.supertypes && d.supertypes.has('legendary')) || d.types.has('artifact') || (d.subLc || []).includes('saga')) : d.types.has(t));
+  if (f.types && !f.types.some(has)) return false;
+  if (f.notTypes && f.notTypes.some(has)) return false;
+  if (f.mvMax != null && (d.mv || 0) > (f.mvMax === 'x' ? (x == null ? 0 : x) : f.mvMax)) return false;
+  if (f.mvMin != null && (d.mv || 0) < (f.mvMin === 'x' ? (x == null ? 0 : x) : f.mvMin)) return false;
+  if (f.colour) { const cs = (d.colors || []).length; const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+    if (f.colour === 'colorless' ? cs !== 0 : f.colour === 'multicolored' ? cs < 2 : f.colour === 'monocolored' ? cs !== 1 : !(d.colors || []).includes(C[f.colour])) return false; }
+  return true;
+}
+
+// The clauses of an ability's text that make someone discard (not an activation cost, not an additional cost).
+function clausesOf(at) {
+  const body = lc(at).replace(/\([^)]*\)/g, '');
+  const sents = body.split(/(?<=\.)\s+|(?<=\.")\s+(?=[a-z])|\s*•\s*|\n/).map(s => s.trim()).filter(Boolean);
+  const out = [];
+  for (let s of sents) {
+    s = s.replace(/^[ivx]+(?:, [ivx]+)* — /, '').replace(/^\+ (?:\{[^}]+\})+ — /, '').replace(/^[a-z' .-]+ — /, '').trim();
+    if (/^[^"]*?:\s/.test(s)) s = s.replace(/^[^"]*?:\s+/, '');
+    if (!/\bdiscard/.test(s) || /^as an additional cost\b/.test(s)) continue;
+    out.push(s);
+  }
+  return out;
+}
+
+const PARENT = new WeakMap();   // an effect inside a branch → that branch (its condition may hold the clause's "unless …")
+function listOf(effs, out) {
+  for (const e of effs || []) {
+    if (!e || typeof e !== 'object') continue;
+    out.push(e);
+    if (e.op === 'branch') for (const x of e.sub || []) if (x && typeof x === 'object') PARENT.set(x, e);
+    listOf(e.sub, out); listOf([].concat(e.then || []), out); listOf([].concat(e.else || []), out);
+    if (e.modes && e.modes.options) for (const o of e.modes.options) listOf([].concat(o), out);
+  }
+  return out;
+}
+
+const keyOf = (e, a) => lc(e.text).replace(/\.$/, '') + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + JSON.stringify((e.target && e.target.object) || null).length + '|' + String((e.condition && e.condition.text) || '').length + '|' + JSON.stringify(e.n || null) + '|' + (e.rdBy || '');
+function read(e, a, def, cl) {
+  if (!e || e.op !== 'discard') return null;
+  const own = lc(e.text).replace(/\.$/, '');
+  const at = lc(a && a.text);
+  const key = keyOf(e, a);
+  if (e.rd && e.rd.key === key) return e.rd;
+  if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
+    walkAbility(a, def);
+    if (e.rd && e.rd.key === key) return e.rd;
+  }
+  const words = (/\bdiscard/.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
+  const rd = { key, own, words, form: null };
+  e.rd = rd;
+  classify(e, rd, words, at, def, a);
+  return rd;
+}
+
+const WHO = [
+  [/^(?:you )?(may )?discards? /, 'you'],
+  [/^each player on your team (may )?discards? /, 'you'],          // no team games here: your team is you (810 only)
+  [/^each player (may )?discards? /, 'each_player'],
+  [/^(?:each opponent|each other player|each of your opponents) (may )?discards? /, 'each_opponent'],
+  [/^target player (may )?discards? /, 'target_player'],
+  [/^target opponent (may )?discards? /, 'target_opponent'],
+  [/^(?:that player|they|the player|that opponent|the chosen player|that attacking player|that player or that planeswalker'?s controller) (may )?discards? /, 'that_player'],
+  [/^defending player (may )?discards? /, 'defending'],
+  [/^(?:its controller|that creature'?s controller|that spell'?s controller|enchanted creature'?s controller) (may )?discards? /, 'controller'],
+  [/^(?:each player|each opponent) who can'?t (may )?discards? /, 'couldnt'],
+];
+const SUBJ = { each_opponent: 'each opponent', target_opponent: 'target opponent', each_player: 'each player', target_player: 'target player' };
+
+function classify(e, rd, w0, at, def, a) {
+  let w = w0;
+  const f0 = (e.target && e.target.object) || null, who0 = (e.target && e.target.who) || null;
+  const cond = lc(e.condition && e.condition.text);
+  const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  rd.when = 'now';
+
+  // the keyword actions read/draw.js owns (connive / recruit / learn: their discard is done there)
+  if (e.rdBy) return set('by', { by: e.rdBy });
+  // a replacement's "instead" (Mox Diamond's "discard a land card instead", Library of Leng): not a discard that runs here
+  if (a && a.kind === 'replacement' && oppDiscardLine(at)) return set('by', { by: 'replacement' });   // Game#discard (oppDiscardOf)
+  if (a && a.kind === 'replacement') return unread('replacement: ' + (w || at));
+  // "… connives" / "recruit" / "learn" whose discard the data kept as a plain effect of its own (read/draw.js did not claim it):
+  // the reminder text is the reading ("draw a card, then discard a card"; learn's "discard a card to draw a card" is its mode)
+  if (!w && /\b(?:connives?|recruits?|learn)\b/.test(at) && who0 === 'you' && e.n && e.n.kind === 'fixed' && !(f0 && (f0.types || f0.text))) return set('n', { who: 'you', n: e.n.value || 1, kw: true });
+  if (!w && /\blearn\b/.test(at) && who0 === 'you') return set('n', { who: 'you', n: 1, kw: true });
+  if (!w && /^as an additional cost\b/.test(at)) return set('by', { by: 'cost' });
+  if (!w) return unread('(no words)');
+  if (/^discard (?:this card|~)\b/.test(w)) return set('by', { by: 'cost' });
+
+  // a granted ability's quoted text (Assassin Gauntlet: Equipped creature … has "Whenever this creature deals combat damage
+  // to a player, draw a card, then discard a card."): the ability belongs to the permanent that has it
+  { const qm = /\b(?:ha(?:s|ve)|gains?) "(.+?)"?\.?$/.exec(w); if (qm && /\bdiscard/.test(qm[1])) { w = qm[1].replace(/"$/, '').replace(/\.$/, ''); if (/^[^"]*?:\s/.test(w)) w = w.replace(/^[^"]*?:\s+/, ''); rd.granted = w; } }
+  // a die-roll row or an ability word
+  w = w.replace(/^\d+(?:—\d+)? \| /, '').replace(/^[a-z' ]+ — /, '');
+  // a trigger head left in the clause ("when this creature enters, each opponent discards a card")
+  w = w.replace(/^(?:when|whenever|at the beginning of|at end of)\b[^,]*, (?:if [^,]*, )?/, '');
+  // a draw before it in the same sentence (the data holds the draw as its own effect): "draw two cards, then discard a card"
+  for (let k = 0; k < 2; k++) {
+  w = w.replace(/^\+ (?:\{[^}]+\})+ — /, '').replace(/^if [^,]+, instead /, '').replace(/^(?:if you do|if they do|then|and|instead),? /, '').replace(/^if [^,]+, (?=(?:you )?(?:may )?draw\b|(?:that|target) player reveals\b)/, '');
+  w = w.replace(/^(target opponent|target player|that player|each opponent) reveals their hand and (?=discards\b)/, '$1 ');
+  w = w.replace(/^(?:that|target) player reveals their hand,? (?:and )?(?=you (?:may )?choose\b)/, '').replace(/ also (?=discards?\b)/, ' ');
+  w = w.replace(/^(?:you )?(?:mill \w+ cards?, )?(?:you )?draw (?:a|\w+) cards? and (?=each opponent|target opponent|target player)/, '');
+  w = w.replace(/^(target opponent|target player|each opponent|each player|that player|they) (?:loses? \w+ life|sacrifices? [^,]+?)(?:,| and) (?=discards?\b)/, '$1 ');
+  w = w.replace(/^(?:you )?(?:may )?(?:gain \w+ life, )?(?:target player |that player |each player |they )?draws? [^,]*?(?:,| and) (?=(?:then )?(?:you |that player |they |target player |each player )?(?:may )?discards?\b)/, '');
+  }
+  // lead-ins the flow reads
+  for (let k = 0; k < 3; k++) w = w.replace(/^(?:if you do|if they do|when you do|then|and|otherwise|if you can'?t|instead),? /, '');
+  if (/^if [^,]+, (?:you may )?(?:[a-z' ]+ )?discards?\b/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
+  // timing
+  { const tm = / at the beginning of the next end step$/.exec(w) || null;
+    if (tm) { rd.when = 'end'; w = w.slice(0, tm.index); }
+    else if (/^at the beginning of the next end step$/.test(cond)) { rd.when = 'end'; rd.condRead = true; } }
+  // a third-person verb with no subject continues the sentence's subject, which the data names ("…, then discards a card")
+  if (/^(?:may )?discards /.test(w)) {
+    const lead = /^(target player|target opponent|each player|each opponent|that player|defending player)\b/.exec(lc(at).replace(/^[^,]*?(?:when|whenever|at)\b[^,]*, /, ''));
+    w = (lead ? lead[1] : SUBJ[who0] || (who0 === 'you' ? 'you' : 'that player')) + ' ' + w;
+  }
+  // a second action the data holds as its own effect ("…, then draws that many cards", "and loses 2 life")
+  w = w.replace(/(?:,? (?:and|then)|,) (?:then )?(?:you |they |that player |each opponent who [^,]*? )?(?:draws?|gains?|loses?|create|destroy|returns?|put|puts|it deals|deals|exile|search|scry|mills?|untap|tap|sacrifices?|investigate|shuffle|surveil|amass|proliferate)\b.*$/, '');
+  w = w.replace(/\. (?:if (?:you|they) do|then|you|that player)\b.*$/, m => (/discards (?:that card|those cards|it|them)$/.test(m) ? m : ''));
+  w = w.replace(/ instead$/, () => { rd.instead = true; return ''; });
+  w = w.replace(/, (?:mills?|loses?) [^,]*,?$/, '').replace(/,$/, '').trim();
+
+  // ---- the caster looks at / sees the hand and chooses ("You choose a nonland card from it. That player discards that card.")
+  { const MV = '(?: with mana value (\\d+|x) or (less|greater))?';
+    const cmre = new RegExp('^(?:you )?(may )?choose (up to )?(an|a|one|two|three|\\d+|x) ?([a-z ,-]*?) ?cards?' + MV + ' from (?:it|their hand)' + MV + '(?: for each [^.]+)?(?:\\.|,)? (?:if you do, |and |then )?(?:that|the) player discards (?:that card|those cards|it|them)$|^(?:you )?(may )?choose (up to )?(an|a|one|two|three|\\d+|x) ?([a-z ,-]*?) ?cards?' + MV + ' from (?:it|their hand)' + MV + '(?:,? and they discard that card)?$');
+    let cm = cmre.exec(w);
+    if (cm && cm[10]) cm = [cm[0], cm[10], cm[11], cm[12], cm[13], cm[14], cm[15], cm[16], cm[17]];
+    if (cm) { const mvN = cm[5] || cm[7], mvW = cm[6] || cm[8]; cm = [cm[0], cm[1], cm[2], cm[3], cm[4], mvN, mvW]; }
+    if (cm) {
+      if (/ for each /.test(w)) return unread(w);
+      const k = cm[3] === 'x' ? null : num(cm[3]);
+      const cf = cardKind((cm[4] || '').trim());
+      if (cf == null) return unread(w);
+      if (cm[5]) { const lim = cm[5] === 'x' ? 'x' : +cm[5]; if (cm[6] === 'less') cf.mvMax = lim; else cf.mvMin = lim; }
+      let who = who0 === 'each_opponent' ? 'each_opponent' : who0 === 'target_opponent' ? 'target_opponent' : who0 === 'target_player' ? 'target_player' : 'that_player';
+      // "that player" after "target player/opponent reveals their hand": the player that reveal chose (announce's tpFollow)
+      if (/\btarget opponent reveals\b/.test(at)) who = 'target_opponent'; else if (/\btarget player reveals\b/.test(at)) who = 'target_player';
+      else if (/\beach opponent reveals\b/.test(at)) who = 'each_opponent';
+      if (k == null && !(e.n && e.n.kind !== 'fixed')) return unread(w);
+      return set('n', { who, n: k, caster: true, cf: Object.keys(cf).length ? cf : null, may: !!cm[1], upTo: !!cm[2] });
+    } }
+  { const om = /^(?:you )?(may )?choose (one|two|three|a card) of (?:them|those cards)\.? (?:that|the) player discards (?:that card|those cards|it|them)$/.exec(w);
+    if (om) {
+      const rv = /\breveals (a|one|two|three|four|x|a number of) cards? from their hand\b/.exec(at);
+      if (!rv) return unread(w);
+      const who = /\btarget opponent reveals\b/.test(at) ? 'target_opponent' : /\btarget player reveals\b/.test(at) ? 'target_player' : /\beach opponent reveals\b/.test(at) ? 'each_opponent' : 'that_player';
+      return set('n', { who, n: num(om[2] === 'a card' ? 'a' : om[2]), caster: true, may: !!om[1], revealN: rv[1] === 'a number of' || rv[1] === 'x' ? null : num(rv[1]) });
+    } }
+  // "that player discards that card" alone (the choosing was its own clause the data split off)
+  if (/^(?:that|the) player discards (?:that card|those cards)$/.test(w)) {
+    const pv = /\b(?:you )?(may )?choose (up to )?(an|a|one|two|three|\d+) ?([a-z ,-]*?) ?cards?(?: with mana value (\d+) or less)? from (?:it|their hand)\b/.exec(at);
+    if (!pv) return unread(w);
+    const cf = cardKind(pv[4] || ''); if (cf == null) return unread(w);
+    if (pv[5]) cf.mvMax = +pv[5];
+    const who = /\btarget opponent reveals\b/.test(at) ? 'target_opponent' : /\btarget player reveals\b/.test(at) ? 'target_player' : /\beach opponent reveals\b/.test(at) ? 'each_opponent' : 'that_player';
+    return set('n', { who, n: num(pv[3]), caster: true, cf: Object.keys(cf).length ? cf : null, may: !!pv[1], upTo: !!pv[2] });
+  }
+
+  // ---- "… chooses N cards in their hand and discards the rest" (Monomania, Breakthrough)
+  { const rm = /^(?:(target player|that player|you) )?chooses? (an|a|one|two|three|four|five|x|\d+) cards? in (?:their|your) hand,? and discards? the rest$/.exec(w)
+      || (/^(?:then )?discards? the rest$/.test(w) && /\bchooses? (an|a|one|two|three|four|five|x|\d+) cards? in (?:their|your) hand\b/.exec(at));
+    if (rm) {
+      const kw = rm[2] || rm[1];
+      const keep = kw === 'x' ? 'x' : num(kw);
+      if (keep == null) return unread(w);
+      const who = /^target player\b/.test(w) || who0 === 'target_player' ? 'target_player' : who0 === 'target_opponent' ? 'target_opponent' : 'you';
+      return set('rest', { who, keep });
+    } }
+
+  // ---- "unless …" (the discarding player decides)
+  { const um = / unless (?:they|you|that player) (?:discards? (an|a|one) ([a-z ,-]+?) card|pays? (\d+) life|pays? ((?:\{[^}]+\})+))$/.exec(w)
+      || (cond && /^unless (?:they|you|that player) (?:discards? (an|a|one) ([a-z ,-]+?) card|pays? (\d+) life|pays? ((?:\{[^}]+\})+))$/.exec(cond));
+    if (um) {
+      if (um[2] != null) { const f = cardKind(um[2]); if (f == null) return unread(w); rd.unless = { discard: { n: num(um[1]) || 1, f } }; }
+      else if (um[3]) rd.unless = { life: +um[3] };
+      else rd.unless = { mana: um[4].toUpperCase() };
+      if (um.input === cond) rd.condRead = true; else w = w.slice(0, um.index);
+      if (cond && /^unless /.test(cond)) rd.condRead = true;   // the same words filed as the data's condition too: read here
+    } else if (/^unless /.test(cond)) w = w.replace(/ unless .*$/, '');   // "unless there are seven or more cards in your graveyard": a condition of the game, the data's own: runList's condition gate checks it (or records the gap)
+    else if (/ unless /.test(w)) {
+      // Shoreline Looter: "Then discard a card unless there are seven or more cards in your graveyard" filed as a branch holding
+      // the discard: the branch checks it
+      const pb = PARENT.get(e), pc = pb && pb.condition ? lc(pb.condition.text).replace(/\.$/, '') : '';
+      if (/^unless /.test(pc) && w.endsWith(' ' + pc)) w = w.slice(0, w.length - pc.length - 1);
+      else return unread(w);
+    }
+  }
+
+  // ---- who
+  let who = null, rest = null;
+  for (const [re, k] of WHO) { const m = re.exec(w); if (m) { who = k; rd.may = !!m[1]; rest = w.slice(m[0].length).trim(); break; } }
+  if (!who) {
+    // "you may have target player discard a card" (Brutal Nightstalker, Hag Hedge-Mage)
+    const hm = /^you may have (target player|target opponent|that player) discard (.+)$/.exec(w);
+    if (hm) { who = hm[1].replace(' ', '_'); rd.may = true; rd.mayCaster = true; rest = hm[2]; }
+  }
+  if (!who && /^those players each discard /.test(w) && /\beach opponent\b/.test(at)) { who = 'each_opponent'; rest = w.replace(/^those players each discard /, ''); }
+  if (!who) return unread(w);
+  // the data names the player "that player" means for a trigger about each player (Necrogen Mists: "At the beginning of each
+  // player's upkeep, that player discards a card"; Bottomless Pit) — that player, never every player
+  if (who === 'couldnt' && !/\bwho can'?t\b/.test(at)) return unread(w);
+  if (who === 'couldnt' && /^each (?:player|opponent) who can'?t$/.test(cond)) rd.condRead = true;   // the sacrifice before it says who (ctx.couldntWho)
+
+  // ---- what
+  rest = rest.replace(/^(?:of )?/, '').replace(/\.$/, '').trim();
+  let m;
+  if (/^(?:their|your|his or her) hand$|^all (?:the )?cards (?:in|from) (?:their|your) hand$|^all cards in (?:their|your) hand$/.test(rest)) return set('hand', { who });
+  if ((m = /^half (?:the )?cards in (?:their|your) hand(?:, rounded (up|down))?$/.exec(rest))) return set('n', { who, n: null, half: m[1] || (/\bround (up|down) each time\b/.exec(at || '') || [])[1] || 'down' });
+  if ((m = /^all ([a-z ,-]+?) cards?(?: in (?:their|your) hand)?$/.exec(rest))) {
+    const f = cardKind(m[1]); if (f == null || !Object.keys(f).length) return unread(w);
+    return set('all_kind', { who, f });
+  }
+  if (/^(?:it|that card)$/.test(rest)) return set('it', { who });
+  if ((m = /^any number of ([a-z ,-]*?) ?cards?$/.exec(rest))) { const f = m[1] ? cardKind(m[1]) : {}; if (f == null) return unread(w); return set('n', { who, n: null, any: true, f: Object.keys(f).length ? f : null }); }
+  if ((m = new RegExp('^(up to )?(' + NUMW + ') ([a-z ,-]*?) ?cards?( at random)?$').exec(rest))) {
+    const nWord = m[2];
+    let n = nWord === 'x' || nWord === 'that many' ? null : num(nWord);
+    if (n == null && !(e.n && (e.n.kind !== 'fixed' || e.n.value != null))) return unread(w);
+    if (n == null && e.n && e.n.kind === 'fixed') n = e.n.value;
+    const f = m[3] ? cardKind(m[3]) : {};
+    if (f == null) return unread(w);
+    return set('n', { who, n, upTo: !!m[1], random: !!m[4], f: Object.keys(f).length ? f : null });
+  }
+  // "discards a card at random" split from its count by the data ("at random" alone, the count in e.n: Mind Twist)
+  if (/^(?:a card )?at random$/.test(rest) || (/^at random$/.test(w))) return set('n', { who, n: null, random: true });
+  // "cards equal to …" / "a card for each …" / "a number of cards equal to …": the data's amount
+  if (/^(?:cards equal to|a number of cards equal to|that many cards|a card for each|x cards, where x is|cards? equal to)\b/.test(rest) && e.n && e.n.kind !== 'fixed') return set('n', { who, n: null });
+  if ((m = /^(a|an|one|two|three) cards? for each\b/.exec(rest)) && e.n && e.n.kind !== 'fixed') return set('n', { who, n: null });
+  return unread(w);
+}
+const own0 = e => lc(e.text);
+
+function walkAbility(a, def) {
+  const list = listOf(a.effects, []);
+  const ds = list.filter(e => e.op === 'discard');
+  if (!ds.length) return;
+  const at = lc(a.text);
+  // "Each opponent discards two cards unless they discard a nonland card" (Bandit's Talent) filed as two modes: not modes; the
+  // first is the discard, the second is what they may discard instead (effects.js rdOnly)
+  for (const e of list) {
+    if (e.op !== 'modal' || !e.modes || !e.modes.options || e.modes.options.length !== 2) continue;
+    const [o0, o1] = e.modes.options.map(o => [].concat(o));
+    if (o0.length === 1 && o1.length === 1 && o0[0].op === 'discard' && o1[0].op === 'discard' && / discards? (?:a|an|one|two|three) cards? unless (?:they|you) discard an? [a-z, -]+ card\b/.test(at)) {
+      e.rdOnly = 0; o1[0].rdBy = 'unless';
+      const um = / discards? (a|an|one|two|three) cards? unless (they|you) discard (a|an) ([a-z, -]+?) card\b/.exec(at);
+      const subj = um && um[2] === 'you' ? 'you' : SUBJ[(o0[0].target && o0[0].target.who)] || 'each opponent';
+      o0[0].text = o0[0].text || (um ? subj + (subj === 'you' ? ' discard ' : ' discards ') + um[1] + ' cards unless ' + um[2] + ' discard ' + um[3] + ' ' + um[4] + ' card' : '');
+    }
+  }
+  // "That player loses 5 life unless they discard a card" (Painful Quandary) filed as two modes: the loss reads its own "unless"
+  // (read/lose_life.js unlessDiscard: Game#oppDiscardsInstead); not modes, and this discard does nothing of its own
+  for (const e of list) {
+    if (e.op !== 'modal' || !e.modes || !e.modes.options || e.modes.options.length !== 2) continue;
+    const [o0, o1] = e.modes.options.map(o => [].concat(o));
+    if (o0.length === 1 && o1.length === 1 && o0[0].op === 'lose_life' && o0[0].rd && o0[0].rd.unlessDiscard && o1[0].op === 'discard') {
+      e.rdOnly = 0; o1[0].rdBy = 'unless'; o1[0].rd = { key: keyOf(o1[0], a), form: 'by', by: 'unless', words: lc(e.text) };
+    }
+  }
+  const cl = clausesOf(a.text), used = new Set();
+  for (const e of ds) { const own = lc(e.text).replace(/\.$/, ''); if (!own || !/\bdiscard/.test(own)) continue; const i = cl.findIndex((c, k) => !used.has(k) && c.includes(own.slice(0, 16))); if (i >= 0) used.add(i); }
+  let k = 0;
+  for (let j = 0; j < ds.length; j++) {
+    const e = ds[j];
+    let c = null;
+    if (!/\bdiscard/.test(lc(e.text))) { while (k < cl.length && used.has(k)) k++; if (k < cl.length) { used.add(k); c = cl[k++]; } else if (cl.length) c = cl[cl.length - 1]; }   // (a second copy of the same mode: "If it was kicked, choose both instead")
+    // Masticore: "sacrifice this creature unless you discard a card" filed as a "may discard" AND a branch "unless you discard a
+    // card": the branch's unless pays it (runList); this one does nothing of its own
+    const nx = list[list.indexOf(e) + 1];
+    if (nx && nx.condition && /^unless you discard\b/i.test(String(nx.condition.text || '').trim()) && /\bunless you discard\b/.test(at) && !/\bdiscard/.test(lc(e.text).replace(/^you may discard a card to keep\b.*/, ''))) { e.rd = { key: keyOf(e, a), form: 'by', by: 'unless', words: lc(e.text) }; continue; }
+    read(e, a, def, c);
+  }
+}
+
+function parse(def) {
+  def.rdDisc = undefined; oppDiscardOf(def);
+  for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities', 'cmdAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walkAbility(a, def); }
+}
+
+// "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield [with two +1/+1
+// counters on it] instead of putting it into your graveyard" (Wilt-Leaf Liege, Obstinate Baloth, Loxodon Smiter, Dodecapod,
+// Nullhide Ferox): read once from the card's own lines (def.rdDisc); Game#discard applies it. null when the card has none.
+const OPP_DISCARD = /^if a spell or ability an opponent controls causes you to discard (?:this card|~|[a-z ,'-]+?), put it onto the battlefield( with (a|one|two|three) \+1\/\+1 counters? on it)? instead of putting it into your graveyard\.?$/;
+function oppDiscardLine(text) { const m = OPP_DISCARD.exec(lc(text)); return m ? { toBf: true, counters: m[1] ? { '+1/+1': num(m[2]) } : null } : null; }
+function oppDiscardOf(def) {
+  if (!def) return null;
+  if (def.rdDisc !== undefined) return def.rdDisc;
+  let out = null;
+  for (const line of String(def.faceText || def.text || '').replace(/\([^)]*\)/g, '').split('\n')) { const r = oppDiscardLine(line.trim()); if (r) out = r; }
+  for (const r of def.replacements || []) { const x = oppDiscardLine(String((r.a && r.a.text) || '').trim()); if (x) out = x; }
+  try { def.rdDisc = out; } catch (_) { /* a frozen def: read again next time */ }
+  return out;
+}
+
+/** At run time, an effect parse never saw (an ability a copy grants: Copycrook's "it connives"): read its whole ability as
+ *  parse would, then this effect's reading. */
+function readIn(e, a, def) {
+  if (a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) { try { walkAbility(a, def); } catch (err) { /* read alone below */ } }
+  return e.rd && e.rd.form ? e.rd : read(e, a, def);
+}
+module.exports = { readIn,  parse, read, clausesOf, cardKind, fits, oppDiscardOf, oppDiscardLine };

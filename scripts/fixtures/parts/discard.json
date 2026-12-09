@@ -1,0 +1,4100 @@
+{
+ "part": "discard",
+ "rows": [
+  {
+   "card": "Faithless Looting",
+   "variation": "you: you choose",
+   "text": "Draw two cards, then discard two cards.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Hill Giant",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "cast": "me:Faithless Looting"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard",
+      "me:Llanowar Elves": "graveyard",
+      "me:Serra Angel": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "me:graveyard": "+3"
+     }
+    },
+    {
+     "chose": {
+      "me": [
+       "chooseDiscard"
+      ],
+      "op": []
+     }
+    }
+   ]
+  },
+  {
+   "card": "Frantic Search",
+   "variation": "you: you choose",
+   "text": "Draw two cards, then discard two cards. Untap up to three lands.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Serra Angel",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Frantic Search"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard",
+      "me:Serra Angel": "graveyard",
+      "me:Llanowar Elves": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Careful Study",
+   "variation": "you: you choose",
+   "text": "Draw two cards, then discard two cards.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Llanowar Elves",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Careful Study"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard",
+      "me:Serra Angel": "graveyard",
+      "me:Hill Giant": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mind Rot",
+   "variation": "target player: they choose",
+   "text": "Target player discards two cards.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "op": [
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "cast": "me:Mind Rot",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "op:Llanowar Elves": "graveyard",
+      "op:Hill Giant": "hand"
+     }
+    },
+    {
+     "chose": {
+      "op": [
+       "chooseDiscard"
+      ],
+      "me": []
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mind Rot",
+   "variation": "target player: yourself",
+   "text": "Target player discards two cards (aimed at yourself).",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ],
+      "op": [
+       "Craw Wurm"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Mind Rot",
+     "aim": "player:me"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard",
+      "me:Serra Angel": "graveyard",
+      "me:Llanowar Elves": "hand",
+      "op:Craw Wurm": "hand"
+     }
+    },
+    {
+     "chose": {
+      "me": [
+       "chooseDiscard"
+      ],
+      "op": []
+     }
+    }
+   ]
+  },
+  {
+   "card": "Liliana Vess",
+   "variation": "target player: they choose",
+   "text": "+1: Target player discards a card.",
+   "steps": [
+    {
+     "put": "me:Liliana Vess"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "op": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "activate": "me:Liliana Vess",
+     "loyalty": 0,
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "hand"
+     }
+    },
+    {
+     "chose": {
+      "op": [
+       "chooseDiscard"
+      ],
+      "me": []
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kolaghan's Command",
+   "variation": "target player: they choose",
+   "text": "Choose two — • Return target creature card from your graveyard to your hand. • Target player discards a card. • Destroy target artifact. • Deals 2 damage to any target.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "discardPick": {
+      "op": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Kolaghan's Command",
+     "aim": "player:op",
+     "modes": [
+      1,
+      2
+     ],
+     "aims": [
+      "op:Sol Ring"
+     ]
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "op:Hill Giant": "hand",
+      "op:Sol Ring": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ravenous Rats",
+   "variation": "target opponent: they choose",
+   "text": "When this creature enters, target opponent discards a card.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "op": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Ravenous Rats"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "hand",
+      "me:Ravenous Rats": "battlefield"
+     }
+    },
+    {
+     "chose": {
+      "op": [
+       "chooseDiscard"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fell Specter",
+   "variation": "target opponent: they choose",
+   "text": "When this creature enters, target opponent discards a card. Whenever an opponent discards a card, that player loses 2 life.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Forest",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "op": [
+       "Forest"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Fell Specter"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "hand"
+     }
+    },
+    {
+     "count": {
+      "op:hand": 1,
+      "op:life": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Elderfang Disciple",
+   "variation": "target opponent: they choose",
+   "text": "When this creature enters, target opponent discards a card.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "op": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Elderfang Disciple"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "op:Hill Giant": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Burglar Rat",
+   "variation": "each opponent: each chooses",
+   "text": "When this creature enters, each opponent discards a card.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Craw Wurm"
+      ],
+      "op": [
+       "Hill Giant",
+       "Serra Angel"
+      ],
+      "op2": [
+       "Llanowar Elves",
+       "Memnite"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "op": [
+       "Serra Angel"
+      ],
+      "op2": [
+       "Memnite"
+      ]
+     }
+    },
+    {
+     "cast": "me:Burglar Rat"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "op:Hill Giant": "hand",
+      "op2:Memnite": "graveyard",
+      "op2:Llanowar Elves": "hand",
+      "me:Craw Wurm": "hand"
+     }
+    },
+    {
+     "order": [
+      "op",
+      "op2"
+     ]
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Syphon Mind",
+   "variation": "each opponent: a card discarded this way",
+   "text": "Each other player discards a card. You draw a card for each card discarded this way.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:library"
+     ]
+    },
+    {
+     "cast": "me:Syphon Mind"
+    },
+    {
+     "count": {
+      "op:hand": 1,
+      "op2:hand": 0,
+      "me:library": "-2"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Aclazotz, Deepest Betrayal",
+   "variation": "each opponent: who can't",
+   "text": "Whenever Aclazotz attacks, each opponent discards a card. For each opponent who can't, you draw a card.",
+   "steps": [
+    {
+     "put": "me:Aclazotz, Deepest Betrayal"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "fire": "me:Aclazotz, Deepest Betrayal",
+     "k": 0,
+     "event": "attack"
+    },
+    {
+     "count": {
+      "op:hand": 0,
+      "op2:hand": 0,
+      "me:library": "-1"
+     }
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Liliana of the Veil",
+   "variation": "each player: each chooses, in turn order",
+   "text": "+1: Each player discards a card.",
+   "steps": [
+    {
+     "put": "me:Liliana of the Veil"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Craw Wurm",
+       "Memnite"
+      ],
+      "op": [
+       "Hill Giant",
+       "Serra Angel"
+      ],
+      "op2": [
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Memnite"
+      ],
+      "op": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "activate": "me:Liliana of the Veil",
+     "loyalty": 0
+    },
+    {
+     "where": {
+      "me:Memnite": "graveyard",
+      "me:Craw Wurm": "hand",
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "hand",
+      "op2:Llanowar Elves": "graveyard"
+     }
+    },
+    {
+     "order": [
+      "me",
+      "op",
+      "op2"
+     ]
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Geier Reach Sanitarium",
+   "variation": "each player: each chooses",
+   "text": "{2}, {T}: Each player draws a card, then discards a card.",
+   "steps": [
+    {
+     "put": "me:Geier Reach Sanitarium"
+    },
+    {
+     "mark": [
+      "me:graveyard",
+      "op:graveyard",
+      "me:hand",
+      "op:hand"
+     ]
+    },
+    {
+     "activate": "me:Geier Reach Sanitarium"
+    },
+    {
+     "count": {
+      "me:graveyard": "+1",
+      "op:graveyard": "+1",
+      "me:hand": "+0",
+      "op:hand": "+0"
+     }
+    },
+    {
+     "order": [
+      "me",
+      "op"
+     ]
+    }
+   ]
+  },
+  {
+   "card": "Smallpox",
+   "variation": "each player: each chooses",
+   "text": "Each player loses 1 life, discards a card, sacrifices a creature, then sacrifices a land.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Craw Wurm"
+      ],
+      "op": [
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "op": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Smallpox"
+    },
+    {
+     "where": {
+      "me:Craw Wurm": "graveyard",
+      "op:Serra Angel": "graveyard",
+      "op:Hill Giant": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thoughtseize",
+   "variation": "caster chooses: nonland",
+   "text": "Target player reveals their hand. You choose a nonland card from it. That player discards that card. You lose 2 life.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Forest",
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "casterPick": [
+      "Serra Angel"
+     ]
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Thoughtseize",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "op:Hill Giant": "hand",
+      "op:Forest": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:life": "-2"
+     }
+    },
+    {
+     "chose": {
+      "me": [
+       "chooseFromHand"
+      ],
+      "op": []
+     }
+    },
+    {
+     "unlogged": [
+      "Hill Giant",
+      "Forest"
+     ]
+    }
+   ]
+  },
+  {
+   "card": "Thoughtseize",
+   "variation": "caster chooses: nothing fits",
+   "text": "You choose a nonland card from it (only lands in hand: nothing is discarded).",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Forest",
+       "Island"
+      ]
+     }
+    },
+    {
+     "cast": "me:Thoughtseize",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:hand": 2
+     }
+    },
+    {
+     "chose": {
+      "me": [],
+      "op": []
+     }
+    }
+   ]
+  },
+  {
+   "card": "Duress",
+   "variation": "caster chooses: noncreature, nonland",
+   "text": "Target opponent reveals their hand. You choose a noncreature, nonland card from it. That player discards that card.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Serra Angel",
+       "Counterspell",
+       "Sol Ring",
+       "Island"
+      ]
+     }
+    },
+    {
+     "casterPick": [
+      "Serra Angel",
+      "Sol Ring"
+     ]
+    },
+    {
+     "cast": "me:Duress",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard",
+      "op:Serra Angel": "hand",
+      "op:Counterspell": "hand",
+      "op:Island": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Inquisition of Kozilek",
+   "variation": "caster chooses: mana value 3 or less",
+   "text": "Target player reveals their hand. You choose a nonland card from it with mana value 3 or less. That player discards that card.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Serra Angel",
+       "Hill Giant",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "casterPick": [
+      "Serra Angel",
+      "Llanowar Elves"
+     ]
+    },
+    {
+     "cast": "me:Inquisition of Kozilek",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Llanowar Elves": "graveyard",
+      "op:Serra Angel": "hand",
+      "op:Hill Giant": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Grief",
+   "variation": "caster chooses: nonland",
+   "text": "When this creature enters, target opponent reveals their hand. You choose a nonland card from it. That player discards that card.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Forest",
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "casterPick": [
+      "Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Grief"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "hand"
+     }
+    },
+    {
+     "chose": {
+      "op": []
+     }
+    },
+    {
+     "unlogged": [
+      "Serra Angel",
+      "Forest"
+     ]
+    }
+   ]
+  },
+  {
+   "card": "Pilfer",
+   "variation": "caster chooses: nonland",
+   "text": "Target opponent reveals their hand. You choose a nonland card from it. That player discards that card.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Forest",
+       "Counterspell",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "casterPick": [
+      "Counterspell"
+     ]
+    },
+    {
+     "cast": "me:Pilfer",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Counterspell": "graveyard",
+      "op:Serra Angel": "hand",
+      "op:Forest": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blackmail",
+   "variation": "caster chooses among cards they reveal",
+   "text": "Target player reveals three cards from their hand and you choose one of them. That player discards that card.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Forest",
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves",
+       "Island"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "op": [
+       "Forest",
+       "Island",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "casterPick": [
+      "Serra Angel",
+      "Llanowar Elves"
+     ]
+    },
+    {
+     "cast": "me:Blackmail",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Llanowar Elves": "graveyard",
+      "op:Serra Angel": "hand"
+     }
+    },
+    {
+     "chose": {
+      "op": [
+       "chooseReveal"
+      ],
+      "me": [
+       "chooseFromHand"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hymn to Tourach",
+   "variation": "at random",
+   "text": "Target player discards two cards at random.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "op:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Hymn to Tourach",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:hand": 1,
+      "op:graveyard": "+2"
+     }
+    },
+    {
+     "chose": {
+      "op": [],
+      "me": []
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gamble",
+   "variation": "at random",
+   "text": "Search your library for a card, put that card into your hand, then discard a card at random.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Gamble"
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "me:graveyard": "+2"
+     }
+    },
+    {
+     "chose": {
+      "me": []
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hypnotic Specter",
+   "variation": "at random: that player",
+   "text": "Whenever this creature deals damage to an opponent, that player discards a card at random.",
+   "steps": [
+    {
+     "put": "me:Hypnotic Specter"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Serra Angel"
+      ],
+      "op2": [
+       "Craw Wurm"
+      ]
+     }
+    },
+    {
+     "fire": "me:Hypnotic Specter",
+     "opp": "op",
+     "controller": "opp"
+    },
+    {
+     "count": {
+      "op:hand": 1,
+      "op2:hand": 1
+     }
+    },
+    {
+     "chose": {
+      "op": [],
+      "op2": []
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Bottomless Pit",
+   "variation": "at random: the upkeep player",
+   "text": "At the beginning of each player's upkeep, that player discards a card at random.",
+   "steps": [
+    {
+     "put": "me:Bottomless Pit"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Craw Wurm"
+      ],
+      "op": [
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "upkeep": "op"
+    },
+    {
+     "count": {
+      "op:hand": 1,
+      "me:hand": 1
+     }
+    },
+    {
+     "upkeep": "me"
+    },
+    {
+     "count": {
+      "me:hand": 0,
+      "op:hand": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mind Twist",
+   "variation": "X: at random",
+   "text": "Target player discards X cards at random.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves",
+       "Memnite"
+      ]
+     }
+    },
+    {
+     "cast": "me:Mind Twist",
+     "aim": "player:op",
+     "x": 3
+    },
+    {
+     "count": {
+      "op:hand": 1
+     }
+    },
+    {
+     "chose": {
+      "op": []
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mind Twist",
+   "variation": "X: more than the hand",
+   "text": "Target player discards X cards at random (X = 5, two cards in hand).",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Mind Twist",
+     "aim": "player:op",
+     "x": 5
+    },
+    {
+     "count": {
+      "op:hand": 0
+     }
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Occult Epiphany",
+   "variation": "X",
+   "text": "Draw X cards, then discard X cards. Create a 1/1 white Spirit creature token with flying for each card type among nonland cards discarded this way.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Hill Giant",
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Occult Epiphany",
+     "x": 2
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard",
+      "me:Sol Ring": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "me:Spirit Token": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Recall",
+   "variation": "X: then for each card discarded this way",
+   "text": "Discard X cards, then return a card from your graveyard to your hand for each card discarded this way. Exile Recall.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel",
+       "Memnite"
+      ]
+     }
+    },
+    {
+     "graveyard": [
+      "me:Craw Wurm"
+     ]
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Hill Giant",
+       "Memnite"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Recall",
+     "x": 2
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    },
+    {
+     "where": {
+      "me:Recall": "exile",
+      "me:Serra Angel": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mind Sludge",
+   "variation": "counted: for each Swamp you control",
+   "text": "Target player discards a card for each Swamp you control.",
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp#2"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "cast": "me:Mind Sludge",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:hand": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Honden of Night's Reach",
+   "variation": "counted: for each Shrine you control",
+   "text": "At the beginning of your upkeep, target opponent discards a card for each Shrine you control.",
+   "steps": [
+    {
+     "put": "me:Honden of Night's Reach"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "upkeep": "me"
+    },
+    {
+     "count": {
+      "op:hand": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lord Xander, the Collector",
+   "variation": "half the hand, rounded down",
+   "text": "When Lord Xander enters, target opponent discards half the cards in their hand, rounded down.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves",
+       "Memnite",
+       "Craw Wurm"
+      ]
+     }
+    },
+    {
+     "cast": "me:Lord Xander, the Collector"
+    },
+    {
+     "count": {
+      "op:hand": 3
+     }
+    },
+    {
+     "chose": {
+      "op": [
+       "chooseDiscard"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fraying Omnipotence",
+   "variation": "half the hand, rounded up",
+   "text": "Each player loses half their life, then sacrifices half the creatures they control, then discards half the cards in their hand. Round up each time.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ],
+      "op": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "cast": "me:Fraying Omnipotence"
+    },
+    {
+     "count": {
+      "op:hand": 1,
+      "me:hand": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pox Plague",
+   "variation": "half the hand, rounded down",
+   "text": "Each player loses half their life, then discards half the cards in their hand, then sacrifices half the permanents they control. Round down each time.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ],
+      "op": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "cast": "me:Pox Plague"
+    },
+    {
+     "count": {
+      "op:hand": 2,
+      "me:hand": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wheel of Fortune",
+   "variation": "whole hand: each player",
+   "text": "Each player discards their hand, then draws seven cards.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ],
+      "op": [
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "cast": "me:Wheel of Fortune"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard",
+      "op:Serra Angel": "graveyard",
+      "op:Llanowar Elves": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 7,
+      "op:hand": 7
+     }
+    },
+    {
+     "chose": {
+      "me": [],
+      "op": []
+     }
+    }
+   ]
+  },
+  {
+   "card": "Windfall",
+   "variation": "whole hand: then draw the greatest number discarded",
+   "text": "Each player discards their hand, then draws cards equal to the greatest number of cards a player discarded this way.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ],
+      "op": [
+       "Serra Angel",
+       "Llanowar Elves",
+       "Memnite"
+      ]
+     }
+    },
+    {
+     "cast": "me:Windfall"
+    },
+    {
+     "count": {
+      "me:hand": 3,
+      "op:hand": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Magus of the Wheel",
+   "variation": "whole hand: each player",
+   "text": "{1}{R}, {T}, Sacrifice this creature: Each player discards their hand, then draws seven cards.",
+   "steps": [
+    {
+     "put": "me:Magus of the Wheel"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "activate": "me:Magus of the Wheel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "me:Magus of the Wheel": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 7,
+      "op:hand": 7
+     }
+    }
+   ]
+  },
+  {
+   "card": "Reforge the Soul",
+   "variation": "whole hand: each player",
+   "text": "Each player discards their hand, then draws seven cards. Miracle {1}{R}",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Memnite"
+      ],
+      "op": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Reforge the Soul"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard",
+      "me:Memnite": "graveyard",
+      "op:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 7,
+      "op:hand": 7
+     }
+    }
+   ]
+  },
+  {
+   "card": "Monomania",
+   "variation": "keep one, discard the rest",
+   "text": "Target player chooses a card in their hand and discards the rest.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "op": [
+       "Hill Giant",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "cast": "me:Monomania",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "hand",
+      "op:Hill Giant": "graveyard",
+      "op:Llanowar Elves": "graveyard"
+     }
+    },
+    {
+     "chose": {
+      "op": [
+       "chooseKeepN"
+      ],
+      "me": []
+     }
+    }
+   ]
+  },
+  {
+   "card": "Breakthrough",
+   "variation": "keep X, discard the rest",
+   "text": "Draw four cards, then choose X cards in your hand and discard the rest.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Breakthrough",
+     "x": 1
+    },
+    {
+     "count": {
+      "me:hand": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Breakthrough",
+   "variation": "keep X = 0: the whole hand",
+   "text": "Draw four cards, then choose X cards in your hand and discard the rest (X = 0).",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Breakthrough",
+     "x": 0
+    },
+    {
+     "count": {
+      "me:hand": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hill Giant",
+   "variation": "cleanup: down to seven",
+   "text": "Cleanup step (514.1): the active player discards down to their maximum hand size, choosing which.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves",
+       "Memnite",
+       "Craw Wurm",
+       "Sol Ring",
+       "Counterspell",
+       "Lightning Bolt",
+       "Ornithopter"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Memnite",
+       "Ornithopter"
+      ]
+     }
+    },
+    {
+     "cleanup": "me"
+    },
+    {
+     "count": {
+      "me:hand": 7
+     }
+    },
+    {
+     "where": {
+      "me:Memnite": "graveyard",
+      "me:Ornithopter": "graveyard",
+      "me:Serra Angel": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Reliquary Tower",
+   "variation": "cleanup: no maximum hand size",
+   "text": "You have no maximum hand size.",
+   "steps": [
+    {
+     "put": "me:Reliquary Tower"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves",
+       "Memnite",
+       "Craw Wurm",
+       "Sol Ring",
+       "Counterspell",
+       "Lightning Bolt",
+       "Ornithopter"
+      ]
+     }
+    },
+    {
+     "cleanup": "me"
+    },
+    {
+     "count": {
+      "me:hand": 9
+     }
+    }
+   ]
+  },
+  {
+   "card": "Spellbook",
+   "variation": "cleanup: no maximum hand size",
+   "text": "You have no maximum hand size.",
+   "steps": [
+    {
+     "put": "me:Spellbook"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves",
+       "Memnite",
+       "Craw Wurm",
+       "Sol Ring",
+       "Counterspell",
+       "Lightning Bolt",
+       "Ornithopter"
+      ]
+     }
+    },
+    {
+     "cleanup": "me"
+    },
+    {
+     "count": {
+      "me:hand": 9
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thought Vessel",
+   "variation": "cleanup: no maximum hand size",
+   "text": "You have no maximum hand size. {T}: Add {C}.",
+   "steps": [
+    {
+     "put": "me:Thought Vessel"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves",
+       "Memnite",
+       "Craw Wurm",
+       "Sol Ring",
+       "Counterspell",
+       "Lightning Bolt",
+       "Ornithopter"
+      ]
+     }
+    },
+    {
+     "cleanup": "me"
+    },
+    {
+     "count": {
+      "me:hand": 9
+     }
+    }
+   ]
+  },
+  {
+   "card": "Reliquary Tower",
+   "variation": "cleanup: only your own",
+   "text": "You have no maximum hand size (an opponent's Reliquary Tower does not help you).",
+   "steps": [
+    {
+     "put": "op:Reliquary Tower"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves",
+       "Memnite",
+       "Craw Wurm",
+       "Sol Ring",
+       "Counterspell",
+       "Lightning Bolt",
+       "Ornithopter"
+      ]
+     }
+    },
+    {
+     "cleanup": "me"
+    },
+    {
+     "count": {
+      "me:hand": 7
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mind Rot",
+   "variation": "fewer cards than asked",
+   "text": "Target player discards two cards (one card in hand).",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Mind Rot",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:hand": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Hymn to Tourach",
+   "variation": "fewer cards than asked",
+   "text": "Target player discards two cards at random (one card in hand).",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Hymn to Tourach",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Liliana of the Veil",
+   "variation": "fewer cards than asked: an empty hand",
+   "text": "+1: Each player discards a card (one player has no cards).",
+   "steps": [
+    {
+     "put": "me:Liliana of the Veil"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "activate": "me:Liliana of the Veil",
+     "loyalty": 0
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Daretti, Scrap Savant",
+   "variation": "up to N, then draw that many",
+   "text": "+2: Discard up to two cards, then draw that many cards.",
+   "steps": [
+    {
+     "put": "me:Daretti, Scrap Savant"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:library"
+     ]
+    },
+    {
+     "activate": "me:Daretti, Scrap Savant",
+     "loyalty": 0
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "me:library": "-1"
+     }
+    },
+    {
+     "chose": {
+      "me": [
+       "chooseDiscardUpTo"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "card": "Daretti, Scrap Savant",
+   "variation": "up to N: none",
+   "text": "+2: Discard up to two cards (none), then draw that many cards (none).",
+   "steps": [
+    {
+     "put": "me:Daretti, Scrap Savant"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": []
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:library"
+     ]
+    },
+    {
+     "activate": "me:Daretti, Scrap Savant",
+     "loyalty": 0
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "me:library": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Forget",
+   "variation": "then draw as many as discarded this way",
+   "text": "Target player discards two cards, then draws as many cards as they discarded this way.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "op:library"
+     ]
+    },
+    {
+     "cast": "me:Forget",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:hand": 1,
+      "op:library": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kinetic Augur",
+   "variation": "up to N, then draw that many",
+   "text": "When this creature enters, discard up to two cards, then draw that many cards.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Hill Giant",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "cast": "me:Kinetic Augur"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard",
+      "me:Llanowar Elves": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thirst for Knowledge",
+   "variation": "unless you discard an artifact card",
+   "text": "Draw three cards. Then discard two cards unless you discard an artifact card.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Sol Ring",
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Thirst for Knowledge"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "graveyard",
+      "me:Hill Giant": "hand",
+      "me:Serra Angel": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    },
+    {
+     "chose": {
+      "me": [
+       "chooseUnlessDiscard"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "card": "Thirst for Knowledge",
+   "variation": "unless: declined, two cards",
+   "text": "Then discard two cards unless you discard an artifact card (keeps the artifact).",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Sol Ring",
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Thirst for Knowledge"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard",
+      "me:Serra Angel": "graveyard",
+      "me:Sol Ring": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Compulsive Research",
+   "variation": "unless they discard a land card",
+   "text": "Target player draws three cards. Then that player discards two cards unless they discard a land card.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Forest",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "op": [
+       "Forest"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "me:Compulsive Research",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand"
+     }
+    },
+    {
+     "count": {
+      "op:hand": "+2"
+     }
+    },
+    {
+     "chose": {
+      "op": [
+       "chooseUnlessDiscard"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bandit's Talent",
+   "variation": "unless they discard a nonland card (filed as modes)",
+   "text": "When this Class enters, each opponent discards two cards unless they discard a nonland card.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Forest",
+       "Island"
+      ],
+      "op2": [
+       "Forest",
+       "Island"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "op": [
+       "Hill Giant"
+      ],
+      "op2": [
+       "Forest"
+      ]
+     }
+    },
+    {
+     "cast": "me:Bandit's Talent"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Forest": "hand",
+      "op:Island": "hand"
+     }
+    },
+    {
+     "count": {
+      "op2:hand": 0
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Winternight Stories",
+   "variation": "unless you discard a creature card (filed as modes)",
+   "text": "Draw three cards. Then discard two cards unless you discard a creature card.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Sol Ring",
+       "Counterspell"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Winternight Stories"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard",
+      "me:Sol Ring": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tyrannize",
+   "variation": "unless they pay life: paid",
+   "text": "Target player discards their hand unless they pay 7 life.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "unlessPay": {
+      "op": true
+     }
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Tyrannize",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:hand": 3,
+      "op:life": "-7"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tyrannize",
+   "variation": "unless they pay life: not paid",
+   "text": "Target player discards their hand unless they pay 7 life (declined).",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "unlessPay": {
+      "op": false
+     }
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Tyrannize",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:hand": 0,
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Plaguecrafter",
+   "variation": "who can't sacrifice discards",
+   "text": "When this creature enters, each player sacrifices a creature or planeswalker of their choice. Each player who can't discards a card.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ],
+      "op": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Plaguecrafter"
+    },
+    {
+     "where": {
+      "me:Plaguecrafter": "graveyard",
+      "op:Serra Angel": "graveyard",
+      "me:Hill Giant": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Plaguecrafter",
+   "variation": "who can't: everyone could",
+   "text": "Each player who can't discards a card (both have a creature: nobody discards).",
+   "steps": [
+    {
+     "put": "op:Memnite"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ],
+      "op": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Plaguecrafter"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "hand",
+      "me:Hill Giant": "hand",
+      "op:Memnite": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Momentum Breaker",
+   "variation": "each opponent who can't sacrifice discards",
+   "text": "When this enchantment enters, each opponent sacrifices a creature or Vehicle of their choice. Each opponent who can't discards a card.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ],
+      "op": [
+       "Serra Angel"
+      ],
+      "op2": [
+       "Craw Wurm"
+      ]
+     }
+    },
+    {
+     "cast": "me:Momentum Breaker"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "op2:Craw Wurm": "graveyard",
+      "me:Hill Giant": "hand"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Refurbished Familiar",
+   "variation": "for each opponent who can't, you draw",
+   "text": "When this creature enters, each opponent discards a card. For each opponent who can't, you draw a card.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "cast": "me:Refurbished Familiar"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op2:hand": 0,
+      "me:library": "-2"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Cruel Grimnarch",
+   "variation": "for each opponent who can't, you gain life",
+   "text": "When this creature enters, each opponent discards a card. For each opponent who can't, you gain 4 life.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Cruel Grimnarch"
+    },
+    {
+     "count": {
+      "me:life": "+4",
+      "op:hand": 0
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Liliana, Waker of the Dead",
+   "variation": "each opponent who can't loses life",
+   "text": "+1: Each player discards a card. Each opponent who can't loses 3 life.",
+   "steps": [
+    {
+     "put": "me:Liliana, Waker of the Dead"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ],
+      "op": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "activate": "me:Liliana, Waker of the Dead",
+     "loyalty": 0
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard",
+      "op:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:life": "+0",
+      "op2:life": "-3"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Entropic Battlecruiser",
+   "variation": "each opponent who can't loses life",
+   "text": "Whenever this Spacecraft attacks, each opponent discards a card. Each opponent who can't loses 3 life.",
+   "steps": [
+    {
+     "put": "me:Entropic Battlecruiser"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Entropic Battlecruiser",
+     "k": 1
+    },
+    {
+     "count": {
+      "op:hand": 0,
+      "op:life": "+0",
+      "op2:life": "-3"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Syphon Mind",
+   "variation": "draw for each card discarded this way",
+   "text": "Each other player discards a card. You draw a card for each card discarded this way.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "cast": "me:Syphon Mind"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:library": "-2"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Gerrard's Verdict",
+   "variation": "life for each land card discarded this way",
+   "text": "Target player discards two cards. You gain 3 life for each land card discarded this way.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Forest",
+       "Island",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "op": [
+       "Forest",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Gerrard's Verdict",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:life": "+3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lord Windgrace",
+   "variation": "if a land card is discarded this way",
+   "text": "+2: Discard a card, then draw a card. If a land card is discarded this way, draw an additional card.",
+   "steps": [
+    {
+     "put": "me:Lord Windgrace"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Forest",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Forest"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "activate": "me:Lord Windgrace",
+     "loyalty": 0
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lord Windgrace",
+   "variation": "if a land card is discarded this way: no",
+   "text": "+2: Discard a card (a creature), then draw a card. No additional card.",
+   "steps": [
+    {
+     "put": "me:Lord Windgrace"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Forest",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "activate": "me:Lord Windgrace",
+     "loyalty": 0
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chandra Ablaze",
+   "variation": "if a red card is discarded this way",
+   "text": "+1: Discard a card. If a red card is discarded this way, Chandra deals 4 damage to any target.",
+   "steps": [
+    {
+     "put": "me:Chandra Ablaze"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Lightning Bolt",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "activate": "me:Chandra Ablaze",
+     "loyalty": 0,
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chandra Ablaze",
+   "variation": "if a red card is discarded this way: yes",
+   "text": "+1: Discard a card (red). Chandra deals 4 damage to any target.",
+   "steps": [
+    {
+     "put": "me:Chandra Ablaze"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Lightning Bolt",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "activate": "me:Chandra Ablaze",
+     "loyalty": 0,
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "me:Lightning Bolt": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:life": "-4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Malfegor",
+   "variation": "for each card discarded this way",
+   "text": "When Malfegor enters, discard your hand. Each opponent sacrifices a creature of their choice for each card discarded this way.",
+   "steps": [
+    {
+     "put": "op:Memnite"
+    },
+    {
+     "put": "op:Hill Giant#2"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Serra Angel",
+       "Memnite"
+      ]
+     }
+    },
+    {
+     "cast": "me:Malfegor"
+    },
+    {
+     "count": {
+      "me:hand": 0
+     }
+    },
+    {
+     "where": {
+      "op:Craw Wurm": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fiery Temper",
+   "variation": "madness: cast",
+   "text": "Madness {R}: discarded by Faithless Looting, then cast for {R}.",
+   "steps": [
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Fiery Temper",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Fiery Temper",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "madness": {
+      "me": true
+     }
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Faithless Looting"
+    },
+    {
+     "where": {
+      "me:Fiery Temper": "graveyard",
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fiery Temper",
+   "variation": "madness: declined",
+   "text": "Madness {R}: not cast, so it goes from exile to the graveyard.",
+   "steps": [
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Fiery Temper",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Fiery Temper",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "madness": {
+      "me": false
+     }
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Faithless Looting"
+    },
+    {
+     "where": {
+      "me:Fiery Temper": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:life": "+0",
+      "me:exile": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Basking Rootwalla",
+   "variation": "madness: an opponent made you discard it",
+   "text": "Madness {0}: discarded at random by Hymn to Tourach, its owner casts it.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Basking Rootwalla"
+      ]
+     }
+    },
+    {
+     "madness": {
+      "op": true
+     }
+    },
+    {
+     "cast": "me:Hymn to Tourach",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Basking Rootwalla": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Basking Rootwalla",
+   "variation": "madness: in the cleanup discard",
+   "text": "Madness {0}: discarded to hand size in cleanup, cast from exile.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Basking Rootwalla",
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves",
+       "Memnite",
+       "Craw Wurm",
+       "Sol Ring",
+       "Counterspell"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Basking Rootwalla"
+      ]
+     }
+    },
+    {
+     "madness": {
+      "me": true
+     }
+    },
+    {
+     "cleanup": "me"
+    },
+    {
+     "where": {
+      "me:Basking Rootwalla": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 7
+     }
+    }
+   ]
+  },
+  {
+   "card": "Anje Falkenrath",
+   "variation": "whenever you discard a card with madness",
+   "text": "{T}, Discard a card: Draw a card. Whenever you discard a card, if it has madness, untap Anje Falkenrath.",
+   "steps": [
+    {
+     "put": "me:Anje Falkenrath"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Basking Rootwalla",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Basking Rootwalla"
+      ]
+     }
+    },
+    {
+     "madness": {
+      "me": true
+     }
+    },
+    {
+     "activate": "me:Anje Falkenrath"
+    },
+    {
+     "where": {
+      "me:Basking Rootwalla": "battlefield"
+     }
+    },
+    {
+     "tappedIs": {
+      "me:Anje Falkenrath": false
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wilt-Leaf Liege",
+   "variation": "an opponent made you discard it: battlefield",
+   "text": "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Wilt-Leaf Liege",
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Wilt-Leaf Liege",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "active": "op"
+    },
+    {
+     "cast": "op:Mind Rot",
+     "aim": "player:me"
+    },
+    {
+     "where": {
+      "me:Wilt-Leaf Liege": "battlefield",
+      "me:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Obstinate Baloth",
+   "variation": "an opponent made you discard it: battlefield, and it enters",
+   "text": "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead (its enters trigger: 4 life).",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Obstinate Baloth"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "active": "op"
+    },
+    {
+     "cast": "op:Hymn to Tourach",
+     "aim": "player:me"
+    },
+    {
+     "where": {
+      "me:Obstinate Baloth": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Loxodon Smiter",
+   "variation": "an opponent made you discard it: battlefield",
+   "text": "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Loxodon Smiter"
+      ]
+     }
+    },
+    {
+     "active": "op"
+    },
+    {
+     "cast": "op:Mind Rot",
+     "aim": "player:me"
+    },
+    {
+     "where": {
+      "me:Loxodon Smiter": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dodecapod",
+   "variation": "an opponent made you discard it: with two counters",
+   "text": "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield with two +1/+1 counters on it instead.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Dodecapod"
+      ]
+     }
+    },
+    {
+     "active": "op"
+    },
+    {
+     "cast": "op:Mind Rot",
+     "aim": "player:me"
+    },
+    {
+     "where": {
+      "me:Dodecapod": "battlefield"
+     }
+    },
+    {
+     "counterIs": {
+      "me:Dodecapod": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Loxodon Smiter",
+   "variation": "you made yourself discard it: graveyard",
+   "text": "Your own Faithless Looting: no opponent caused it, so it goes to the graveyard.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Loxodon Smiter",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Loxodon Smiter",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Faithless Looting"
+    },
+    {
+     "where": {
+      "me:Loxodon Smiter": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Obstinate Baloth",
+   "variation": "your own Mind Rot on yourself: graveyard",
+   "text": "You targeted yourself: you control the spell, so it goes to the graveyard.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Obstinate Baloth",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Obstinate Baloth",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Mind Rot",
+     "aim": "player:me"
+    },
+    {
+     "where": {
+      "me:Obstinate Baloth": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Megrim",
+   "variation": "whenever an opponent discards: each card",
+   "text": "Whenever an opponent discards a card, this enchantment deals 2 damage to that player.",
+   "steps": [
+    {
+     "put": "me:Megrim"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Mind Rot",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Liliana's Caress",
+   "variation": "whenever an opponent discards: each card",
+   "text": "Whenever an opponent discards a card, that player loses 2 life.",
+   "steps": [
+    {
+     "put": "me:Liliana's Caress"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Hymn to Tourach",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Liliana's Caress",
+   "variation": "whenever an opponent discards: the whole hand",
+   "text": "Whenever an opponent discards a card (Wheel of Fortune: each card of the hand).",
+   "steps": [
+    {
+     "put": "me:Liliana's Caress"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "op:life",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Wheel of Fortune"
+    },
+    {
+     "count": {
+      "op:life": "-6",
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Waste Not",
+   "variation": "whenever an opponent discards: by card kind",
+   "text": "Whenever an opponent discards a creature card, create a 2/2 Zombie. … a noncreature, nonland card, draw a card.",
+   "steps": [
+    {
+     "put": "me:Waste Not"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Sol Ring"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "cast": "me:Mind Rot",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "me:Zombie Token": 1,
+      "me:library": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bone Miser",
+   "variation": "whenever you discard: by card kind",
+   "text": "Whenever you discard a creature card, create a 2/2 Zombie. … a noncreature, nonland card, draw a card.",
+   "steps": [
+    {
+     "put": "me:Bone Miser"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Craw Wurm",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Hill Giant",
+       "Craw Wurm"
+      ]
+     }
+    },
+    {
+     "cast": "me:Faithless Looting"
+    },
+    {
+     "count": {
+      "me:Zombie Token": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Necrogen Mists",
+   "variation": "the upkeep player",
+   "text": "At the beginning of each player's upkeep, that player discards a card.",
+   "steps": [
+    {
+     "put": "me:Necrogen Mists"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Craw Wurm"
+      ],
+      "op": [
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "upkeep": "op"
+    },
+    {
+     "count": {
+      "op:hand": 1,
+      "me:hand": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ideas Unbound",
+   "variation": "at the beginning of the next end step",
+   "text": "Draw three cards. Discard three cards at the beginning of the next end step.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Ideas Unbound"
+    },
+    {
+     "count": {
+      "me:hand": 4
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "count": {
+      "me:hand": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rag Man",
+   "variation": "a creature card at random",
+   "text": "{B}{B}{B}, {T}: Target opponent reveals their hand and discards a creature card at random.",
+   "steps": [
+    {
+     "put": "me:Rag Man"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Sol Ring",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "activate": "me:Rag Man",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Sol Ring": "hand",
+      "op:Forest": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Amnesia",
+   "variation": "every card of a kind",
+   "text": "Target player reveals their hand and discards all nonland cards.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Sol Ring",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "cast": "me:Amnesia",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Sol Ring": "graveyard",
+      "op:Forest": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Flay",
+   "variation": "unless they pay mana: paid",
+   "text": "Target player discards a card at random. Then that player discards another card at random unless they pay {1}.",
+   "steps": [
+    {
+     "put": "op:Swamp"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "unlessPay": {
+      "op": true
+     }
+    },
+    {
+     "cast": "me:Flay",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:hand": 2
+     }
+    },
+    {
+     "tappedIs": {
+      "op:Swamp": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Flay",
+   "variation": "unless they pay mana: not paid",
+   "text": "Target player discards a card at random. Then that player discards another card at random unless they pay {1} (declined).",
+   "steps": [
+    {
+     "put": "op:Swamp"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "unlessPay": {
+      "op": false
+     }
+    },
+    {
+     "cast": "me:Flay",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:hand": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mind Rot",
+   "variation": "the person's seat: asked which",
+   "text": "An AI opponent casts Mind Rot at the person: the person picks the two cards, privately.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "active": "op"
+    },
+    {
+     "cast": "op:Mind Rot",
+     "aim": "player:me"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard",
+      "me:Serra Angel": "graveyard",
+      "me:Llanowar Elves": "hand"
+     }
+    },
+    {
+     "asked": {
+      "discard": true
+     }
+    },
+    {
+     "private": {
+      "discard": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "discard": [
+     "Hill Giant",
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Thoughtseize",
+   "variation": "the person's seat: the person is the caster",
+   "text": "The person casts Thoughtseize: they choose from the revealed hand, privately.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Forest",
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Thoughtseize",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op:Serra Angel": "hand"
+     }
+    },
+    {
+     "asked": {
+      "discard_pick": true,
+      "discard": false
+     }
+    },
+    {
+     "private": {
+      "discard_pick": true
+     }
+    },
+    {
+     "unlogged": [
+      "Forest",
+      "Serra Angel"
+     ]
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "discard_pick": "Hill Giant",
+    "target_player": "op"
+   }
+  },
+  {
+   "card": "Thoughtseize",
+   "variation": "the person's seat: a hand revealed to another player",
+   "text": "An AI casts Thoughtseize at another AI: the person (a third seat) is neither shown the hand nor asked.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Forest",
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "active": "op2"
+    },
+    {
+     "cast": "op2:Thoughtseize",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:hand": 2
+     }
+    },
+    {
+     "asked": {
+      "discard_pick": false,
+      "discard": false,
+      "reveal": false
+     }
+    },
+    {
+     "unlogged": [
+      "Forest"
+     ]
+    }
+   ],
+   "human": "me",
+   "seats": 3
+  },
+  {
+   "card": "Duress",
+   "variation": "the person's seat: an AI caster chooses",
+   "text": "An AI opponent casts Duress at the person: the AI chooses; the person is not asked which.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Counterspell",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "active": "op"
+    },
+    {
+     "cast": "op:Duress",
+     "aim": "player:me"
+    },
+    {
+     "where": {
+      "me:Counterspell": "graveyard",
+      "me:Hill Giant": "hand"
+     }
+    },
+    {
+     "asked": {
+      "discard": false,
+      "discard_pick": false
+     }
+    }
+   ],
+   "human": "me"
+  },
+  {
+   "card": "Daretti, Scrap Savant",
+   "variation": "the person's seat: up to N",
+   "text": "+2: Discard up to two cards, then draw that many cards (the person discards one).",
+   "steps": [
+    {
+     "put": "me:Daretti, Scrap Savant"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:library"
+     ]
+    },
+    {
+     "activate": "me:Daretti, Scrap Savant",
+     "loyalty": 0
+    },
+    {
+     "where": {
+      "me:Serra Angel": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:library": "-1"
+     }
+    },
+    {
+     "private": {
+      "discard": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "discard": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Thirst for Knowledge",
+   "variation": "the person's seat: unless",
+   "text": "Then discard two cards unless you discard an artifact card (the person discards the artifact).",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Sol Ring",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Thirst for Knowledge"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "graveyard",
+      "me:Hill Giant": "hand"
+     }
+    },
+    {
+     "private": {
+      "discard_unless": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "discard_unless": "Sol Ring"
+   }
+  },
+  {
+   "card": "Hill Giant",
+   "variation": "the person's seat: cleanup",
+   "text": "Cleanup step: the person picks which cards to discard down to seven, privately.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel",
+       "Llanowar Elves",
+       "Memnite",
+       "Craw Wurm",
+       "Sol Ring",
+       "Counterspell",
+       "Lightning Bolt",
+       "Ornithopter"
+      ]
+     }
+    },
+    {
+     "cleanup": "me"
+    },
+    {
+     "count": {
+      "me:hand": 7
+     }
+    },
+    {
+     "where": {
+      "me:Sol Ring": "graveyard",
+      "me:Counterspell": "graveyard"
+     }
+    },
+    {
+     "private": {
+      "discard": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "discard": [
+     "Sol Ring",
+     "Counterspell"
+    ]
+   }
+  },
+  {
+   "card": "Shoreline Looter",
+   "variation": "a branch's unless holds the discard",
+   "text": "Threshold — Whenever this creature deals combat damage to a player, draw a card. Then discard a card unless there are seven or more cards in your graveyard.",
+   "steps": [
+    {
+     "put": "me:Shoreline Looter"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "fire": "me:Shoreline Looter",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Shoreline Looter",
+   "variation": "a branch's unless: threshold",
+   "text": "Then discard a card unless there are seven or more cards in your graveyard (seven there: no discard).",
+   "steps": [
+    {
+     "put": "me:Shoreline Looter"
+    },
+    {
+     "graveyard": [
+      "me:Craw Wurm",
+      "me:Memnite",
+      "me:Ornithopter",
+      "me:Sol Ring",
+      "me:Counterspell",
+      "me:Lightning Bolt",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "fire": "me:Shoreline Looter",
+     "opp": "op"
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hazoret's Monument",
+   "variation": "you may discard: if you do, draw",
+   "text": "Whenever you cast a creature spell, you may discard a card. If you do, draw a card.",
+   "steps": [
+    {
+     "put": "me:Hazoret's Monument"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "discardPick": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "fire": "me:Hazoret's Monument",
+     "k": 0
+    },
+    {
+     "where": {
+      "me:Hill Giant": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "me:graveyard": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ruin Grinder",
+   "variation": "each player may discard their hand",
+   "text": "When this creature dies, each player may discard their hand and draw seven cards.",
+   "steps": [
+    {
+     "put": "me:Ruin Grinder"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ],
+      "op": [
+       "Serra Angel",
+       "Memnite"
+      ]
+     }
+    },
+    {
+     "leave": "me:Ruin Grinder"
+    },
+    {
+     "count": {
+      "me:hand": 7,
+      "op:hand": 7
+     }
+    }
+   ]
+  }
+ ]
+}

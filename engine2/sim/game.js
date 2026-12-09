@@ -34,6 +34,7 @@ const AURA_KEY = { op: 'aura_target' };          // an Aura spell's target in it
 const R = require('./rules');
 const RD_GK = require('./read/grant_keyword');
 const RS = require('./read/restriction');
+const RDI = require('./read/discard');   // P18: discards (Game#discard: madness, an opponent's discard replaced)
 const RL = require('./read/gain_life');   // P14: life replacements read once (e.rd.mod: twice, plus N, none, lose instead)
 const TE = require('./read/trigger_etb');   // P12: when an enters-the-battlefield trigger fires, read once (rec.a.trigger.rdEtb)
 const RA = require('./read/activated');   // P11: activated abilities' costs and timing read once (a.rd)   // P8: restriction wordings read once (e.rd, def.rdr)
@@ -731,6 +732,16 @@ class Game {
     const k = this.bf.concat(this.foreignBf()).filter(each).length;
     return this.you.landPlays + this.rules().extraLands + k;
   }
+  /** The cleanup step's discard (514.1): the active player with more cards in hand than their maximum hand size discards down
+   * to it, choosing which; no maximum hand size (402.2) means none. Returns the cards discarded. */
+  cleanupHand() {
+    const hl = this.table && this.table.locked(this, 'hand_minus');
+    const maxHand = Math.max(0, this.maxHandSize() - (hl ? hl.reduce((n, x) => n + x.l.n, 0) : 0));
+    if (this.noMaxHand() || this.you.hand.length <= maxHand) return [];
+    const out = [];
+    for (const o of this.pilot.chooseDiscard(this, this.you.hand.length - maxHand) || []) if (this.discard(o)) out.push(o);
+    return out;
+  }
   /** "Your maximum hand size is five" (Necrodominance): the smallest such number among this player's permanents, else seven. */
   maxHandSize() {
     let n = MAX_HAND;
@@ -1170,12 +1181,32 @@ class Game {
       }
     }
   }
-  discard(obj) {
-    if (obj.zone !== 'hand') return;
-    this.note(`discard ${obj.def.name}`); this.move(obj, 'graveyard'); this.emit('discard', { obj });
+  /** Discard a card from this player's hand (701.9a). `opts.by`: the player whose spell or ability makes them discard (an
+   * opponent's: "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield
+   * instead", read/discard.js oppDiscardOf). Madness (702.35a): the card is discarded into exile, and a madness trigger lets
+   * its owner cast it for its madness cost or put it into the graveyard (702.35b). Returns true when the card was discarded. */
+  discard(obj, opts) {
+    if (obj.zone !== 'hand') return false;
+    const by = opts && opts.by;
+    const mad = obj.def.alternative.some(a => a.name === 'madness');
+    const opp = by && by !== this && !mad ? RDI.oppDiscardOf(obj.def) : null;
+    this.note(`discard ${obj.def.name}${mad ? ' (madness: into exile)' : opp ? ' (an opponent made them: onto the battlefield instead)' : ''}`);
+    if (opp) this.move(obj, 'battlefield', opp.counters ? { putCounters: opp.counters } : undefined);
+    else this.move(obj, mad ? 'exile' : 'graveyard');
+    this.emit('discard', { obj, by: by || null, random: !!(opts && opts.random) });
     if (this.table) this.table.markDiscard(this); else this.discardKey = this.turnKey;
-    // Madness: cast it for its madness cost as it is discarded.
-    if (obj.def.alternative.some(a => a.name === 'madness') && obj.zone === 'graveyard') { const info = this.castable(obj, 'madness'); if (info && (!this.pilot.mayCast || this.pilot.mayCast(this, obj, 'madness'))) this.cast(obj, info); }
+    if (mad && obj.zone === 'exile') {
+      const moves = obj.moves || 0;
+      obj.madnessKey = moves;
+      this.queueDelayed(obj, `Madness — cast ${obj.def.name} for its madness cost or put it into your graveyard`, { run: () => {
+        if (obj.zone !== 'exile' || (obj.moves || 0) !== moves) return;            // it left exile: a new object (400.7)
+        obj.madnessKey = null;
+        const info = this.castable(obj, 'madness');
+        if (info && (!this.pilot.mayCast || this.pilot.mayCast(this, obj, 'madness'))) { this.note(`madness: cast ${obj.def.name}`); this.cast(obj, info); return; }
+        this.note(`madness: ${obj.def.name} goes to the graveyard`); this.move(obj, 'graveyard');
+      } });
+    }
+    return true;
   }
   mill(n) {
     // "If an opponent would mill one or more cards, they mill twice that many cards instead." (Bruvac)
@@ -5674,9 +5705,7 @@ class Game {
       if (this.you.monarch && !this.over) { this.note('    monarch: draw a card'); this.draw(1); this.flush(); }
       this.runAt(this.endStep);
       this.flush();
-      const hl = this.table && this.table.locked(this, 'hand_minus');
-      const maxHand = Math.max(0, this.maxHandSize() - (hl ? hl.reduce((n, x) => n + x.l.n, 0) : 0));
-      if (!this.noMaxHand() && this.you.hand.length > maxHand) for (const o of this.pilot.chooseDiscard(this, this.you.hand.length - maxHand)) this.discard(o);
+      this.cleanupHand();
       this.sacLateFlash();
       for (const o of this.bf) { o.damage = 0; this.expireMods(o, m => m.until === 'eot'); if (o.cloneUntil) { o.def = o.frontDef; o.frontDef = null; o.cloneUntil = null; } }
       for (const o of this.you.exile.slice()) if (o.playableUntil && o.playableUntil <= this.turnSeq) o.playableUntil = 0;
