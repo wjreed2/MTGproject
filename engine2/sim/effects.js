@@ -223,7 +223,7 @@ function later(g, ctx, when, fn) {
 }
 /** What a delayed trigger keeps of the effect that made it (the cards it exiled, what it made, X …): not its targets or flow. */
 // "When you do" / "when they do" / "when that player does": a reflexive trigger (603.12), not "if you do".
-const REFLEXIVE = /^when (?:you do|they do|that player does)$/i;
+const RB = require('./read/branch');   // P7: conditions read once (cond.rd): "otherwise", "instead", "if you do", reflexive "when you do"
 const NOT_CARRIED = new Set(['tpNow', 'picked', 'announced', 'announcing', 'next', 'prevDid', 'skipNext', 'aimed', 'aim', 'want', 'trigger', 'abilityText', 'evt', 'src', 'mayPay', 'resolveCount', 'replaceNext', 'lastCond', 'spell', 'phantom', 'tpPick', 'tpLast', 'tpFollow', 'anyPick', 'triggerRec']);
 function carryOf(ctx) { const c = {}; for (const k of Object.keys(ctx || {})) if (!NOT_CARRIED.has(k)) c[k] = ctx[k]; return c; }
 const NO_REGEN = /^(?:it|they|that creature|those creatures|the destroyed creatures?) can'?t be regenerated\.?$/i;
@@ -372,7 +372,7 @@ function announce(g, list, ctx) {
         // "If …, [target]": the target is chosen as it is cast all the same (its condition is checked on resolution), except
         // a clause the spell's own cost decides — "if this spell was kicked" — which has no target unless that was paid.
         // "When you do, …": a reflexive trigger (603.12), its targets chosen when it goes on the stack (runList queues it)
-        if (e.op === 'branch' && e.sub && e.condition && REFLEXIVE.test(String(e.condition.text || '').trim())) continue;
+        if (e.op === 'branch' && e.sub && e.condition && RB.isReflexive(e.condition)) continue;
         if (e.op === 'branch' && e.sub && e.condition) {
           const ct = String(e.condition.text || '');
           if (/\bkicked\b|additional cost|\bwas paid\b|\bbargained\b|gift was promised|\bwas spent\b/i.test(ct) && F.condition(g, e.condition, ctx) !== true) continue;
@@ -5225,7 +5225,7 @@ function runList(g, list, ctx) {
     // "You may sacrifice a Vampire. When you do, Sorin deals 3 damage to any target and you gain 3 life": a reflexive trigger
     // (603.12). Once the action before it was done, it triggers: it goes on the stack the next time a player would receive
     // priority, its targets chosen then (not as the ability that made it was put on the stack), and it resolves on its own.
-    if (e.op === 'branch' && e.sub && e.sub.length && e.condition && REFLEXIVE.test(String(e.condition.text || '').trim()) && !ctx.announcing) {
+    if (e.op === 'branch' && e.sub && e.sub.length && e.condition && RB.isReflexive(e.condition) && !ctx.announcing) {
       if (!ctx.prevDid) { ctx.prevDid = false; continue; }
       const what = String(ctx.abilityText || e.text || '').replace(/^.*?\bwhen (?:you|they|that player) do(?:es)?,\s*/i, '');
       g.queueDelayed(ctx.src, `${ctx.src ? ctx.src.def.name : 'It'} — when you do, ${what || 'its reflexive trigger'}`, { effects: e.sub, carry: carryOf(ctx), evt: ctx.evt });
@@ -5301,7 +5301,7 @@ function runList(g, list, ctx) {
     }
     // "…create a 1/1 Insect. If you control six or more lands, create a copy instead": the second replaces the first.
     // ("…you may choose both instead" only widens the choice of the modes before it: moreModes, not a replacement.)
-    { const nx = ctx.next; if (nx && nx.condition && !moreModesOf(nx) && /\binstead\b/i.test((nx.text || '') + ' ' + (nx.condition.text || '') + ' ' + (nx.op === 'branch' && nx.sub && nx.sub.length === 1 ? nx.sub[0].text || '' : '')) && !/^otherwise/i.test(String(nx.condition.text || '').trim()) && F.condition(g, nx.condition, ctx) === true) {
+    { const nx = ctx.next; if (nx && nx.condition && !moreModesOf(nx) && RB.insteadOf(nx) && !RB.isOtherwise(nx.condition) && F.condition(g, nx.condition, ctx) === true) {
         // "Target creature gets +2/+2. If …, that creature gets +4/+4 instead" (Might of Old Krosa): the replacement, with no
         // target of its own, acts on what this one chose.
         const picks = ctx.picked && ctx.picked.get(e), one = nx.op === 'branch' && nx.sub && nx.sub.length === 1 ? nx.sub[0] : nx;
@@ -5633,8 +5633,8 @@ function runList(g, list, ctx) {
     }
     if (e.condition && !tax && !unlessDone && !(ctx.activated && /^(?:activate )?only (?:if|during)\b/i.test(String(e.condition.text || '').trim()))) {   // ("…and only if", "Activate only during your upkeep": an activation condition, checked as it was activated)
       // "Otherwise" is the other arm of the condition just before it.
-      const otherwise = /^otherwise\b/i.test(String(e.condition.text || '').trim());
-      const r = ctx.mayPay && ctx.mayPay.paid && /^(if|when) (you|they) do\b/i.test(String(e.condition.text || '').trim()) ? true
+      const otherwise = RB.isOtherwise(e.condition);
+      const r = ctx.mayPay && ctx.mayPay.paid && RB.isDid(e.condition, ['you', 'they']) ? true
         : otherwise ? (ctx.lastCond == null ? null : !ctx.lastCond) : F.condition(g, e.condition, ctx);
       if (!otherwise) ctx.lastCond = r;
       if (r === null) { g.skip(cardName(ctx), 'condition: ' + e.condition.text); ctx.prevDid = false; continue; }

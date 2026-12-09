@@ -8,6 +8,7 @@ const diedAll = g => (g.table ? g.table.games.reduce((k, x) => k + (x.eliminated
 // treated as NOT matching and logged, so an unreadable filter can never speed a deck up.
 
 const lc = s => String(s || '').toLowerCase();
+const RB = require('./read/branch');   // P7: a condition's words, read once (cond.rd)
 
 const NEUTRAL = /\b(a|an|the|target|targets|card|cards|spell|spells|permanent|permanents|creature|creatures|you control|you own|your|up to (one|two|three|four|five|x|\d+)|one|two|three|another|each|all|any|number of|of|that|this|it|its|on the battlefield|from your graveyard|in your graveyard|from your hand|in your library|land|lands|artifact|artifacts|enchantment|enchantments|token|tokens|player|players|planeswalker|planeswalkers|or|and|with|other|you cast|and\/or|each|among)\b/g;
 
@@ -752,33 +753,124 @@ function hasSub(g, obj, s) { return subsOf(g, obj).includes(s); }
 function controlsCommander(g) {
   return g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.isCommander || !!(o.stolen && o.stolen.card && o.stolen.card.isCommander)));
 }
+const CMP = { '>=': (a, b) => a >= b, '<=': (a, b) => a <= b, '=': (a, b) => a === b, '<': (a, b) => a < b, '>': (a, b) => a > b };
+const STARTING_LIFE = 40;
+/**
+ * A condition read by the branch reader (read/branch.js): its fields, never its words. Returns true / false, or undefined
+ * when the fields cannot settle it here (no spell, no X …): the caller goes on as for words not read.
+ */
+function evalRd(g, rd, ctx, src) {
+  const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;
+  switch (rd.k) {
+    case 'may': return true;
+    case 'did': return rd.neg ? !(ctx && ctx.prevDid) : !!(ctx && ctx.prevDid);
+    case 'otherwise': return !(ctx && ctx.prevDid);
+    case 'paid': {
+      switch (rd.what) {
+        case 'freerunning': case 'harmonize': case 'impending': return !!(src && src.castMode === rd.what);
+        case 'bargained': return !!(src && src.bargained);
+        case 'gift': { const p = !!(ctx && ctx.src && ctx.src.gift); return rd.neg ? !p : p; }
+        case 'madness': { const o = (ctx && ctx.src) || about0; return !!(o && o.castMode === 'madness'); }
+        case 'offspring': return !!(src && src.kicked > 0);
+        case 'foretold': return !!src && src.castMode === 'foretell';
+        case 'escaped': { const o = (ctx && ctx.obj) || src; return rd.neg ? !(o && o.escaped) : !!(o && o.escaped); }
+        case 'kicked': { const k = !!(src && (src.kicked > 0 || src.liveKicked)); return rd.neg ? !k : k; }   // the sim's kicks, or the person's (engine2/live)
+      }
+      return undefined;
+    }
+    case 'cast_from': {
+      if (rd.own) return !(src && src.castFromHand);
+      const o = ctx && ctx.src; if (!o) return undefined;
+      if (rd.zone === 'hand') return rd.neg ? !!o.castFrom && o.castFrom !== 'hand' : o.castFrom === 'hand';
+      return o.castFrom === rd.zone;
+    }
+    case 'cast_main': return src ? !!src.castInMain : undefined;     // Game#cast records it
+    case 'commander': return controlsCommander(g);
+    case 'mana_spent': { const o = evo || src; if (!o) return undefined; const ok = (o.manaSpent || 0) >= rd.n; return rd.neg ? !ok : ok; }
+    case 'gy_count': {
+      const one = (o, w) => w === 'permanent' ? o.def.isPermanent : w === 'historic' ? (o.def.isLegendary || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'))
+        : w === 'nonland' ? !o.def.isLand : o.def.types.has(w) || o.def.subLc.includes(w) || o.def.subLc.includes(w.replace(/s$/, ''));
+      const n = g.you.graveyard.filter(o => !rd.words.length || (rd.or ? rd.words.some(w => one(o, w)) : rd.words.every(w => one(o, w)))).length;
+      return rd.no ? n === 0 : n >= rd.n;
+    }
+    case 'gy_types': return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size >= rd.n;
+    case 'gy_mvs': return new Set(g.you.graveyard.map(o => o.def.mv || 0)).size >= rd.n;
+    case 'opp_gy': return g.table ? g.livingOpps().some(p => p.game && p.game.you.graveyard.length >= rd.n) : false;
+    case 'hand': return CMP[rd.cmp](g.you.hand.length, rd.n);
+    case 'control_or': return g.bf.filter(o => o.def.subLc.includes(rd.a) || o.def.subLc.includes(rd.b)).length >= rd.n;
+    case 'control': { const r = controlClause(g, rd.clause, src); return r == null ? undefined : r; }
+    case 'opp_more': { const mine = g.bf.filter(o => o.def.isLand).length; return g.livingOpps().some(p => p.lands > mine); }
+    case 'life': return CMP[rd.cmp](g.you.life, rd.n);
+    case 'opp_life': return g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= rd.n);
+    case 'life_start': return rd.more != null ? g.you.life >= STARTING_LIFE + rd.more : g.you.life < STARTING_LIFE;
+    case 'turn': {
+      switch (rd.what) {
+        case 'attacked': { const did = !!g.attackedThisTurn; return rd.neg ? !did : did; }
+        case 'died': return diedAll(g) >= rd.n;               // any player's creatures
+        case 'gained': return (g.lifeGainTurn || 0) >= rd.n;
+        case 'opp_lost':                                      // from any source (Game#markLoss); with no table, what this seat dealt
+          if (!g.table && rd.n === 1 && (g.oppLossTurn || 0) > 0) return true;
+          return g.livingOpps().some(p => (p.game ? p.game.lostThisTurn() : (p.lostKey === g.turnKey ? p.lostTurn : 0)) >= rd.n);
+        case 'player_lost':                                   // any player, you included
+          return g.table ? [g].concat(g.livingOpps().map(p => p.game).filter(Boolean)).some(x => x.lostThisTurn() >= rd.n) : (g.lostThisTurn() >= rd.n || g.opps.some(o => (o.lostKey === g.turnKey ? o.lostTurn : 0) >= rd.n));
+        case 'lost_none': return g.lostThisTurn() === 0;
+        case 'no_spell': return g.you.spellsThisTurn === 0;
+        case 'token': return (g.tokensThisTurn || 0) > 0;
+        case 'land_entered': return g.landEnteredKey === (g.table ? g.table.turnId() : g.turnKey);   // Game#move
+        case 'sacrificed': return !!(g.sacTurn && g.sacTurn.key === g.turnKey && (g.sacTurn.words.has(rd.word) || rd.word === 'permanent'));
+      }
+      return undefined;
+    }
+    case 'your_turn': return rd.neg ? !myTurn(g) : myTurn(g);
+    case 'monarch': return rd.who === 'opp' ? (g.opps || []).some(p => p.game && !p.dead && p.game.you.monarch) : rd.who === 'not_you' ? !g.you.monarch : !!g.you.monarch;
+    case 'blessing': {
+      // Ascend on an instant or sorcery (702.131a): the blessing comes as that spell resolves, with ten or more permanents.
+      if (src && !src.def.isPermanent && src.def.keywords && src.def.keywords.has('ascend') && g.bf.length >= 10 && !g.you.blessing) { g.you.blessing = true; g.note(`    ${g.name} gets the city's blessing`); }
+      const b = g.ascendCheck ? g.ascendCheck() : !!g.you.blessing; return rd.neg ? !b : b;
+    }
+    case 'party': return partySize(g) === 4;
+    case 'dungeon': return (g.dungeonsDone || 0) > 0;
+    case 'x': return ctx && ctx.x != null ? CMP[rd.cmp](ctx.x, rd.n) : undefined;
+    case 'flip': {
+      if (!ctx) return undefined;
+      if (!ctx.coin) flipCoins(g, ctx, src);      // one flip (or "flip until you lose") per resolution; Krark's Thumb makes a win 3 in 4
+      return rd.win ? !ctx.coin.lost && (rd.n == null || ctx.coin.w >= rd.n) : ctx.coin.lost;
+    }
+    case 'discarded': {
+      if (!(ctx && ctx.discarded)) return undefined;
+      return ctx.discarded.some(o => !rd.type || (rd.neg ? !o.def.types.has(rd.type) : o.def.types.has(rd.type)));
+    }
+    case 'card_type': {
+      // the card just handled; with cards revealed, the one revealed (the reveal is what "it" is)
+      const has = o => (rd.type === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.type));
+      const it = (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.obj) || evo || src;
+      if (it && !(ctx && ctx.revealed && ctx.revealed.length)) return rd.neg ? !has(it) : has(it);
+      const last = (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.revealed && ctx.revealed.length === 1 && ctx.revealed[0]) || null;
+      return last ? (rd.neg ? !has(last) : has(last)) : undefined;
+    }
+    case 'pt': {
+      // "its" on a creature is its own; on a non-creature (Tribute to the World Tree) it is the creature the trigger is about
+      const other = ctx && (ctx.obj || (ctx.evt && ctx.evt.obj));
+      if (rd.stat === 'power' && src && (rd.who === 'this' || (rd.who === 'its' && !(!src.def.isCreature && other && other !== src)))) return CMP[rd.cmp]((src.home || g).chars(src).power, rd.n);
+      const about = other || src; if (!about) return undefined;
+      return CMP[rd.cmp](g.chars(about)[rd.stat], rd.n);
+    }
+  }
+  return undefined;
+}
 function condition(g, cond, ctx) {
   if (!cond) return true;
   const src = ctx && ctx.src;
   const metric = lc(cond.metric).replace(/\s+/g, '');
   const mm = /^([a-z0-9_+\/]+)(>=|<=|==|=|>|<)(\d+)$/.exec(metric);
   if (mm) { const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
+  { const rd = RB.read(cond); if (rd && rd.k !== 'text') { const r = evalRd(g, rd, ctx, src); if (r !== undefined) return r; } }
+  // Words the branch reader does not read yet (rd.k 'text'): the older text path below.
   const t = lc(cond.text).trim().replace(/[.,]$/, '');
-  if (/^(you may|may )/.test(t) || t === 'may') return true;
   // "As long as equipped/enchanted creature is legendary, it has hexproof" (Champion's Helm, Gimli's Axe, Combat Research): the host now
   if (/^(?:as long as )?(?:equipped|enchanted) creature is legendary$/.test(t)) { const h = src && src.attachedTo; return !!(h && h.zone === 'battlefield' && h.def.supertypes && h.def.supertypes.has('legendary')); }
   // Slaughter the Strong: the choice itself (effects.js sacrifice_forced makes it), not a condition
   if (/^each player chooses any number of creatures they control with total power \d+ or less$/.test(t)) return true;
-  if (/^if this spell'?s (freerunning|harmonize|impending) cost was paid$/.test(t)) return !!(src && src.castMode === /^if this spell'?s (\w+)/.exec(t)[1]);   // K7b (Game#cast: obj.castMode)
-  if (/^(?:then )?if (?:this spell|it|this creature|[a-z][a-z' ,-]*?) (?:was|is) bargained$/.test(t) || /^if it'?s bargained$/.test(t)) return !!(src && src.bargained);   // 702.166b
-  // Threshold and its kin: "as long as there are seven or more cards in your graveyard" (Werebear), "… four or more
-  // permanent cards" / "… three or more Lesson cards" / "… four or more historic cards", "… no cards in your graveyard",
-  // "… five or more mana values among cards in your graveyard" (Hedge Whisperer).
-  { const gy = /^(?:(?:activate )?(?:only )?(?:if|as long as) )?there are (no|\w+)(?: or more)? ((?:[a-z-]+(?: and\/or [a-z-]+)? )*?)cards in your graveyard$/.exec(t);
-    if (gy && (gy[1] === 'no' || num(gy[1]) != null)) {
-      const ws = gy[2].trim() ? gy[2].trim().split(/ and\/or | /) : [];
-      const one = (o, w) => w === 'permanent' ? o.def.isPermanent : w === 'historic' ? (o.def.isLegendary || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'))
-        : w === 'nonland' ? !o.def.isLand : o.def.types.has(w) || o.def.subLc.includes(w) || o.def.subLc.includes(w.replace(/s$/, ''));
-      const n = g.you.graveyard.filter(o => !ws.length || (/ and\/or /.test(gy[2]) ? ws.some(w => one(o, w)) : ws.every(w => one(o, w)))).length;
-      return gy[1] === 'no' ? n === 0 : n >= num(gy[1]);
-    } }
-  { const mv = /^(?:(?:if|as long as) )?there are (\w+) or more mana values among cards in your graveyard$/.exec(t);
-    if (mv && num(mv[1]) != null) return new Set(g.you.graveyard.map(o => o.def.mv || 0)).size >= num(mv[1]); }
   // Henry Wu: "If the exploited creature had power 3 or greater" — its last known power, kept on the 'exploits' event (EXPLOIT_REC).
   { const ex = /^if the exploited creature had (power|toughness) (\d+) or (greater|less)$/.exec(t);
     if (ex && ctx && ctx.evt && ctx.evt.event === 'exploits') { const v = ctx.evt[ex[1] === 'power' ? 'otherPower' : 'otherToughness']; return v != null && (ex[3] === 'greater' ? v >= +ex[2] : v <= +ex[2]); } }
@@ -788,10 +880,8 @@ function condition(g, cond, ctx) {
   // Kaito, Bane of Nightmares: "During your turn, as long as Kaito has one or more loyalty counters on him".
   if (/^during your turn, as long as [a-z ,'-]+ has one or more loyalty counters on (?:him|her|it|them)$/.test(t)) { const o = src; const mine = g.table ? g.table.active === g : g.phase !== 'opp'; return !!o && mine && ((o.counters || {}).loyalty || 0) > 0; }
   if (/^during their turn$/.test(t) && ctx && ctx.evt && ctx.evt.opp) return !!(g.table && ctx.evt.opp.game && g.table.active === ctx.evt.opp.game);   // "whenever an opponent casts a spell during their turn"
-  if (/^(unless|if) it escaped$/.test(t)) { const o = (ctx && ctx.obj) || src; return /^unless/.test(t) ? !(o && o.escaped) : !!(o && o.escaped); }   // Uro
   if (/^(?:clash with an opponent\. )?if you win(?: the clash)?$/.test(t) && src && src.def.keywords.has('clash')) return g.clash(ctx || {});   // Game#clash
   // "Then discard a card unless you attacked this turn" (Chart a Course): did this player attack this turn?
-  { const am = /^(unless|if) you attacked(?: with (?:a|one or more) creatures?)? this turn$/.exec(t); if (am) { const did = !!g.attackedThisTurn; return am[1] === 'unless' ? !did : did; } }
   // "Whenever a player casts their second spell each turn" (Ledger Shredder, Hearthborn Battler) / "whenever you cast your
   // second spell each turn" (Cosmogrand Zenith): the cast_spell event's own count for its caster.
   { const sm = /^whenever (a player casts their|you cast your|an opponent casts their) (second|third) spell each turn$/.exec(t);
@@ -812,17 +902,14 @@ function condition(g, cond, ctx) {
   {
     const about0 = (ctx && ctx.obj) || (ctx && ctx.evt && ctx.evt.obj) || null;
     const last0 = (ctx && ctx.last && ctx.last[0]) || null;
-    if (/^(if|as long as) you'?ve completed a dungeon$/.test(t)) return (g.dungeonsDone || 0) > 0;
     if (/^the first card you foretell each turn$/.test(t)) return g.foretellKey !== g.turnKey;
     // Madness: "if it has madness" (Anje), "if this spell's / its madness cost was paid".
     if (/^if it has madness$/.test(t)) { const o = about0; return !!(o && o.def.alternative.some(a => a.name === 'madness')); }
-    if (/^if (this spell'?s|its) madness cost was paid$/.test(t)) { const o = (ctx && ctx.src) || about0; return !!(o && o.castMode === 'madness'); }
     if (/^one or more cards are put into exile from your hand\b/.test(t)) return true;
     if (/^whenever the ring tempts you$/.test(t)) return true;   // the trigger's alias (ring_tempts) is the condition
     if (/^(?:whenever this creature )?mutates$/.test(t)) return true;   // the trigger's alias (mutates) is the condition
     if (/^if it has mutate$/.test(t)) { const o = about0; return !!(o && (o.def.alternative.some(a => a.name === 'mutate') || o.def.keywords.has('mutate'))); }   // read by the trigger's alias (exiled_from_hand)
     // Gift: promised (or not) as the spell was cast (Game#cast, pilot.chooseGift).
-    if (/^(?:you may promise an opponent a gift as you cast this spell\. if you do|if the gift was promised|if the gift wasn'?t promised)$/.test(t)) { const s = ctx && ctx.src; const p = !!(s && s.gift); return /wasn'?t/.test(t) ? !p : p; }
     if (/^for each target beyond the first$/.test(t)) return false;
     // Stormscale Anarch: "If the discarded card was multicolored" (the card its cost discarded at random).
     { const dm = /^if the discarded card was (multicolou?red|monocolou?red|colou?rless)$/.exec(t);
@@ -837,8 +924,7 @@ function condition(g, cond, ctx) {
     if (/^(?:activate only )?if you control an attacking modified creature$/.test(t)) return g.bf.some(o => o.attacking && g.isCreature(o) && g.isModified(o));
     if (/^(attacking|blocking)$/.test(t) && ctx && ctx.obj) return t === 'attacking' ? !!ctx.obj.attacking : !!ctx.obj.blocking;   // "Attacking Elves you control have …": the creature it covers
     if (/^unless you control a legendary creature$/.test(t)) return !g.bf.some(o => o !== (src || null) && g.isCreature(o) && o.def.isLegendary);   // Mines of Moria: the tap applies unless one is there
-    if (/^unless it'?s your turn$/.test(t)) return g.table ? g.table.active !== g : g.phase === 'opp';   // "enters tapped unless it's your turn"
-    // Phelia: "If it entered under your control" — the card just returned is on your battlefield.
+      // Phelia: "If it entered under your control" — the card just returned is on your battlefield.
     if (/^if it entered under your control$/.test(t)) { const o = ctx && ctx.last && ctx.last[0]; return !!o && o.zone === 'battlefield' && (o.home || g) === g && g.bf.includes(o); }
     // Adapt N (701.46a): "If this creature has no +1/+1 counters on it, put N +1/+1 counters on it."
     { const hn = src && /^if (?:this creature|it) has no ([+-]\d\/[+-]\d|[a-z]+) counters on it$/.exec(t); if (hn) return !(((src.counters || {})[hn[1]] || 0) > 0); }
@@ -854,10 +940,8 @@ function condition(g, cond, ctx) {
     if (/^if both targets are still legal as this ability resolves$/.test(t)) return true;
     if (/^if an? (creature|permanent|artifact|enchantment) is destroyed this way$/.test(t)) return !!(ctx && ctx.removed);
     if (/^each (?:player|opponent) who can'?t$/.test(t)) return !!(ctx && ctx.couldntWho && ctx.couldntWho.length);   // effects discard: the players ctx.couldntWho names
-    if (/^if your life total is less than your starting life total$/.test(t)) return g.you.life < 40;
     if (/^whenever you (water|earth|fire|air)bend\b/.test(t)) return true;
     if (/^if you'?ve done all four this turn$/.test(t)) return g.bentAll();
-    if (/^delirium$/.test(t)) return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size >= 4;
     if (/^whenever you copy an? (instant |instant or sorcery )?spell$/.test(t)) return false;      // fired by the copy itself (effects.copy_spell)
     // Bestow cards: "as long as this permanent is a creature" (Triton Wavebreaker), "if this permanent is an Aura" (Erebos's Emissary).
     if (/^(?:if|as long as) this permanent is a creature$/.test(t) && src) return src.zone === 'battlefield' && (src.home || g).isCreature(src);
@@ -865,10 +949,6 @@ function condition(g, cond, ctx) {
     { const m = /^if ([a-z' ,-]+) is (un)?tapped$/.exec(t); if (m && src && (/^(this creature|this permanent|it)$/.test(m[1]) || lc(src.def.name).startsWith(m[1]))) return !!src.tapped === !m[2]; }
     // Rendmaw: "whenever you play or cast a card with two or more card types".
     if (/^a card with two or more card types$/.test(t)) return !!(about0 && about0.def && about0.def.types && [...about0.def.types].filter(x => /^(artifact|creature|enchantment|land|instant|sorcery|planeswalker|battle|kindred)$/.test(x)).length >= 2);
-    { // Kozilek: "if you have fewer than seven cards in hand"
-      const m = /^if you have (fewer|more) than (\w+) cards in (?:your )?hand$/.exec(t);
-      if (m && num(m[2]) != null) return m[1] === 'fewer' ? g.you.hand.length < num(m[2]) : g.you.hand.length > num(m[2]);
-    }
     { // "if that card's mana value is less than or equal to the number of experience counters you have"
       const m = /^if that card'?s mana value is (less than or equal to|less than|greater than or equal to|greater than|equal to) the number of (\w+) counters you have$/.exec(t);
       if (m) {
@@ -877,17 +957,6 @@ function condition(g, cond, ctx) {
         return m[1] === 'less than or equal to' ? v <= n : m[1] === 'less than' ? v < n : m[1] === 'greater than or equal to' ? v >= n : m[1] === 'greater than' ? v > n : v === n;
       }
     }
-    { // Coin flips: one flip (or "flip until you lose a flip", stopping at two wins) per resolution; Krark's Thumb makes a win 3 in 4.
-      const t1 = t.replace(/^flip a coin\.\s*/, '');      // Tide of War: the flip and the first branch's "if" in one condition
-      const m = /^if you (win|lose) (?:the|a|that) (?:coin )?flip$/.exec(t1) || /^if you win (one|two|three) or more (?:coin )?flips$/.exec(t1);
-      if (m && ctx) {
-        if (!ctx.coin) flipCoins(g, ctx, src);
-        if (m[1] === 'lose') return ctx.coin.lost;
-        if (m[1] === 'win') return !ctx.coin.lost;
-        return !ctx.coin.lost && ctx.coin.w >= num(m[1]);
-      }
-    }
-    if (t === 'otherwise') return !(ctx && ctx.prevDid);
     // A d20 result table: "1—14 | …", "15—20 | …". One roll for the whole ability.
     const dm = /^(\d+)\s*[—–-]\s*(\d+)$/.exec(t) || /^(\d+)$/.exec(t);
     if (dm && ctx && (/—|–|-/.test(t) || (ctx.d20 != null && !dm[2]) || /\bd20\b/i.test(ctx.abilityText || (ctx.src && ctx.src.def.text) || ''))) { if (!dm[2]) dm[2] = dm[1]; if (ctx.d20 == null) { ctx.d20 = 1 + Math.floor(g.rng() * 20); g.note('    rolled ' + ctx.d20); if (g.emit) g.emit('die_roll', { amount: ctx.d20, controller: 'you' }); } return ctx.d20 >= +dm[1] && ctx.d20 <= +dm[2]; }
@@ -915,10 +984,7 @@ function condition(g, cond, ctx) {
       const has = w === 'permanent' ? last0.def.isPermanent : last0.def.types.has(w);
       return sm[1] ? !has : has;
     }
-    if (/^if (they|that player|he or she) (don'?t|doesn'?t)\b/.test(t)) return !(ctx && ctx.prevDid);
-    if (/^if you control a commander as you cast this spell$/.test(t)) return controlsCommander(g);
     // "If you control a commander, you may cast this spell without paying its mana cost" (Deflecting Swat; 903.3d: a commander on your battlefield)
-    if (/^if you control a commander$/.test(t)) return controlsCommander(g);
     sm = /^if an opponent was dealt (\d+) or more damage this turn$/.exec(t);
     if (sm) return g.opps.some(o => (o.lostKey === g.turnKey ? o.lostTurn : 0) >= +sm[1]);
     if (/^if it entered untapped$/.test(t) && about0) return !about0.tapped;
@@ -929,8 +995,6 @@ function condition(g, cond, ctx) {
     sm = /^(?:whenever )?you draw your (first|second|third|fourth|fifth|sixth) card each turn$/.exec(t);
     if (sm && ctx && ctx.evt) return ctx.evt.index === { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6 }[sm[1]];
     if (/^if a creature card was put into your graveyard from anywhere this turn$/.test(t)) return g.gyCreatureKey === g.turnKey;
-    sm = /^if you sacrificed an? ([a-z]+) this turn$/.exec(t);
-    if (sm) return !!(g.sacTurn && g.sacTurn.key === g.turnKey && (g.sacTurn.words.has(sm[1]) || sm[1] === 'permanent'));
     sm = /^if you attacked with creatures with total power (\d+) or greater this combat$/.exec(t);
     if (sm) return !!g.combat && (g.combat.attackers || []).reduce((n, o) => n + Math.max(0, g.chars(o).power), 0) >= +sm[1];
     sm = /^(?:activate only )?if you attacked with (\w+) or more creatures this turn\.?$/.exec(t);
@@ -966,8 +1030,6 @@ function condition(g, cond, ctx) {
     // Lapis Orb of Dragonkind: "When you spend this mana to cast a Dragon creature spell" — its own mana paid for the spell (the subject filter says which).
     if (/^when you spend this mana to cast an? [a-z ]+ spell$/.test(t)) return !!(eo && src && (eo.paidWith || []).includes(src));
     // "If five or more mana was spent to cast that spell" / "unless …" (Molten-Core Maestro): what its cast cost (Game#cast).
-    { const ms = /^(if|unless) (?:at least )?(\w+)(?: or more)? mana was spent to cast (?:it|that spell|this spell)$/.exec(t);
-      if (ms && num(ms[2]) != null) { const o = eo || src; if (o) { const ok = (o.manaSpent || 0) >= num(ms[2]); return ms[1] === 'if' ? ok : !ok; } } }
     // "If {G} was spent to cast this spell" / "If at least three red mana was spent to cast this spell": the units the
     // payment spent as that colour (Game#settleSpent: one colour per unit, chosen as it was paid).
     { const cs = /^(?:adamant — )?if (?:((?:\{[wubrgc]\})+)|at least (\w+) (white|blue|black|red|green|colorless) mana|at least (\w+) mana of the same colou?r) was spent to cast (?:it|this spell|that spell)$/.exec(t);
@@ -982,7 +1044,6 @@ function condition(g, cond, ctx) {
         } } }
     if (/^if mana from a treasure was spent to cast (it|that spell|this spell)$/.test(t)) { const o = eo || src; return !!(o && (o.paidWith || []).some(p => p.def.subLc.includes('treasure'))); }
     // Connive: "If you discarded a nonland card, put a +1/+1 counter on this creature" — the card the discard just before took.
-    { const dm = /^if you discarded an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card(?: this way)?$/.exec(t); if (dm && ctx && ctx.discarded) return ctx.discarded.some(o => !dm[2] || (dm[1] ? !o.def.types.has(dm[2]) : o.def.types.has(dm[2]))); }
     // Brush Off: "…costs {1}{U} less to cast if it targets an instant or sorcery spell": the spell it would answer, the
     // topmost one of another player's on the stack.
     { const tm = /^if it targets an? ([a-z]+)(?: or ([a-z]+))? spell$/.exec(t);
@@ -992,7 +1053,6 @@ function condition(g, cond, ctx) {
     { const bl = /^becomes level (\d+)$/.exec(t); if (bl && ctx && ctx.evt && ctx.evt.level != null) return ctx.evt.level === +bl[1]; }   // Caretaker's Talent: Game#activate emits level_up
     { const lv = /^(?:this class is )?level (\d+)$/.exec(t); if (lv) { const o = ctx && (ctx.staticSrc || ctx.src); return !!o && (o.level || 1) >= +lv[1]; } }
     // Blackbloom Rogue: "as long as an opponent has eight or more cards in their graveyard"
-    { const gm = /^(?:as long as|if) an opponent has (\w+) or more cards in (?:their|his or her) graveyard$/.exec(t); if (gm) { const n = num(gm[1]); return T ? g.livingOpps().some(p => p.game && p.game.you.graveyard.length >= n) : false; } }
     // Grenzo: "Whenever a creature you control deals combat damage to a player" filed with its tail as the condition: the
     // combat damage event is to a player (an opponent) here.
     if (/^deals combat damage to a player$/.test(t) && ev.event === 'deal_combat_damage') return !!ev.opp;
@@ -1017,12 +1077,9 @@ function condition(g, cond, ctx) {
     }
     if (/^if it(?:'?s not| isn'?t) (?:their|that player'?s) turn$/.test(t)) return T ? (ev.controller === 'opp' ? !!ev.opp && T.active !== ev.opp.game : T.active !== g) : ev.controller === 'opp';
     if (/^if a permanent was put into your hand from the battlefield this turn$/.test(t)) return g.toHandKey === g.turnKey;
-    { const dm = /^if (\w+) or more creatures died this turn$/.exec(t); if (dm && num(dm[1]) != null) return (T ? T.games.reduce((k, x) => k + (x.eliminated ? 0 : x.diedThisTurn || 0), 0) : g.diedThisTurn) >= num(dm[1]); }
     { const gm = /^(?:if )?there are (\w+) or more (permanent )?cards in your graveyard$/.exec(t); if (gm && num(gm[1]) != null) return g.you.graveyard.filter(o => !gm[2] || o.def.isPermanent).length >= num(gm[1]); }
-    { const cf = /^if this spell was cast from (?:a |your )?(graveyard|exile)$/.exec(t); if (cf && src) return src.castFrom === cf[1]; }
     // Kari Zev's Expertise: the free cast's "mana value 2 or less" filed as a condition — the cap is the effect's own (effects cost_reduction).
     if (/^mana value \d+ or less$/.test(t) && src && /cast a spell with mana value \d+ or less from your hand without paying its mana cost/i.test(src.def.text || '')) return true;
-    if (/^if this spell was foretold$/.test(t)) return !!src && src.castMode === 'foretell';   // Poison the Cup
     if (/^attacks for the first time each turn$/.test(t)) return !g.combat || g.combat.index === 0;
     if (/^attacks alone$/.test(t)) return !!g.combat && g.combat.attackers.length === 1;
     if (/^if defending player controls more lands than you$/.test(t)) { const p = (src && g.attackPlan && g.attackPlan.get(src)) || ev.opp; const mine = g.bf.filter(o => o.def.isLand).length; return p ? (p.game ? p.game.bf.filter(o => o.def.isLand).length : p.lands || 0) > mine : null; }
@@ -1041,11 +1098,8 @@ function condition(g, cond, ctx) {
     if (/^if that spell would be put into (your|a) graveyard(, exile it instead)?$/.test(t)) return false;     // done by the free cast itself (exileAfter)
     if (/^from anywhere other than their hand$/.test(t)) return !!(eo && eo.castFrom && eo.castFrom !== 'hand');
   }
-  if (/^(if|when) (you do|a player does|they do|that player does|an opponent does)\b/.test(t)) return !!(ctx && ctx.prevDid);
   // "if there are cards exiled with this enchantment" (Valakut Exploration): cards its own exile marked, still in exile
   if (/^if there are (?:one or more )?cards exiled with (?:this \w+|~)$/.test(t)) { const seats = g.table ? g.table.games : [g]; return seats.some(s => s.you.exile.some(o => o.exiledWith && o.exiledWith === src)); }
-  if (/^if you can'?t\.?$/.test(t)) return !(ctx && ctx.prevDid);                 // "Sacrifice a creature. If you can't, sacrifice this artifact."
-  if (/^if you don'?t\b/.test(t)) return !(ctx && ctx.prevDid);
   if (/postcombat main phase|(first|precombat) main phase|^whenever you proliferate$|^when you proliferate$|^whenever you attack\b/.test(t)) return true;   // timing, matched when the event fires
   {
     const about = (ctx && ctx.obj) || (ctx && ctx.evt && ctx.evt.obj) || src;
@@ -1071,8 +1125,6 @@ function condition(g, cond, ctx) {
     if (/^if it doesn'?t have a counter of that kind on it$/.test(t)) return true;
     const pt = /^if (?:its|that creature'?s) (power|toughness) is (\d+) or (greater|less)$/.exec(t) || /^if (?:it|that creature) has (power|toughness) (\d+) or (greater|less)$/.exec(t);
     if (pt && about) { const v = g.chars(about)[pt[1]]; return pt[3] === 'greater' ? v >= +pt[2] : v <= +pt[2]; }
-    if (/^if an opponent controls more lands than you$/.test(t)) { const mine = g.bf.filter(o => o.def.isLand).length; return g.livingOpps().some(p => p.lands > mine); }
-    if (/^if (they|that player|he or she) (don'?t|doesn'?t)$/.test(t)) return !(ctx && ctx.prevDid);
     if (/^if it was a creature$/.test(t) && ctx && ctx.evt && ctx.evt.obj) return ctx.evt.obj.def.isCreature;
   }
   if (src) {
@@ -1090,44 +1142,20 @@ function condition(g, cond, ctx) {
     if (em && num(em[1]) != null) return ((src.counters || {})[em[2]] || 0) >= num(em[1]);
   }
   {
-    let hm = /you have (no|exactly \w+|\w+ or more|\w+ or fewer|fewer than \w+|more than \w+) cards? in (?:your )?hand\.?$/.exec(t);
-    if (hm) {
-      const h = g.you.hand.length, w = hm[1].split(' ');
-      if (hm[1] === 'no') return h === 0;
-      if (w[0] === 'exactly' && num(w[1]) != null) return h === num(w[1]);
-      if (w[0] === 'fewer' && num(w[2]) != null) return h < num(w[2]);
-      if (w[0] === 'more' && num(w[2]) != null) return h > num(w[2]);
-      if (w[2] === 'more' && num(w[0]) != null) return h >= num(w[0]);
-      if (w[2] === 'fewer' && num(w[0]) != null) return h <= num(w[0]);
-    }
-    hm = /you have (\d+) or (more|less) life$/.exec(t);
-    if (hm) return hm[2] === 'more' ? g.you.life >= +hm[1] : g.you.life <= +hm[1];
-    hm = /^if x is (\d+) or (more|less)$/.exec(t);
-    if (hm && ctx && ctx.x != null) return hm[2] === 'more' ? ctx.x >= +hm[1] : ctx.x <= +hm[1];
-    if (/^if you (haven'?t|didn'?t) cast a spell this turn$/.test(t)) return g.you.spellsThisTurn === 0;
-    { const sl = /^as long as you have at least (\d+) life more than your starting life total$/.exec(t); if (sl) return g.you.life >= 40 + +sl[1]; }
+    let hm;
     // "as long as an opponent has 10 or less life" (Bloodghast, Ruthless Cullblade, Guul Draz Vampire): any living opponent now
-    { const ol = /^as long as an opponent has (\d+|one|two|three|four|five|ten) or less life$/.exec(t); if (ol) { const n = num(ol[1]); return g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= n); } }
-    { const lm = /^if an opponent lost (\d+|two|three|four|five) or more life this turn$/.exec(t);
-      if (lm) { const n = num(lm[1]); return g.livingOpps().some(p => (p.game ? p.game.lostThisTurn() : (p.lostKey === g.turnKey ? p.lostTurn : 0)) >= n); } }
-    if (/^if you (didn'?t|haven'?t) (?:lose|lost) life this turn$/.test(t)) return g.lostThisTurn() === 0;
     if (/^combat damage is dealt to you$/.test(t)) { const ev = (ctx && ctx.evt) || {}; return ev.event === 'combat_damage_to_you' && ev.victim === g; }   // Risona: the alias already chose the event
     if (/^if that player has no cards in hand$/.test(t)) { const ev = (ctx && ctx.evt) || {}; return ev.opp ? (ev.opp.game ? ev.opp.game.you.hand.length : ev.opp.hand) === 0 : g.you.hand.length === 0; }
     if (/^if that player controls more lands than you$/.test(t)) { const ev = (ctx && ctx.evt) || {}; if (!ev.opp) return false; const mine = g.landCount(); return (ev.opp.game ? ev.opp.game.landCount() : ev.opp.lands) > mine; }
     if (/^if (?:one or more )?(?:of the )?players? being attacked (?:are|is) poisoned$/.test(t)) { const ps = g.attackPlan ? [...new Set(g.attackPlan.values())] : g.livingOpps(); return ps.some(p => p && (p.poison || 0) > 0); }
-    if (/^if this spell was cast from your hand$/.test(t)) { const o = ctx && ctx.src; return !!o && o.castFrom === 'hand'; }
     if (/^if this creature hasn'?t been exerted this turn$/.test(t)) { const o = ctx && ctx.src; return !(o && o.exertedKey === g.turnKey); }
     if (/^if your library has no cards in it$/.test(t)) return g.you.library.length === 0;
     if (/^if it'?s your main phase$/.test(t)) return g.phase === 'main1' || g.phase === 'main2';
     // Addendum: "If you cast this spell during your main phase" — recorded as it was cast (Game#cast).
-    if (/^(?:addendum — )?if you cast this spell during your main phase$/.test(t) && src) return !!src.castInMain;
     if (/^if it'?s the first combat phase of the turn$/.test(t)) return !!g.combat && g.combat.index === 0;
     // life lost from any source (Game#markLoss, kept per player at a table); without a table, what this seat dealt
-    if (/^if an opponent lost life this turn$/.test(t)) return g.table ? g.livingOpps().some(p => p.game && p.game.lostThisTurn() > 0) : (g.oppLossTurn || 0) > 0;
     if (/^max speed$/.test(t)) return (g.speed || 0) >= 4;
     // "if you control three or more Wolves and/or Werewolves"
-    hm = /^if you control (\w+) or more ([a-z]+) and\/or ([a-z]+)$/.exec(t);
-    if (hm && num(hm[1]) != null) { const sg = w => w.replace(/ves$/, 'f').replace(/ies$/, 'y').replace(/s$/, ''); const a = sg(hm[2]), b = sg(hm[3]); return g.bf.filter(o => o.def.subLc.includes(a) || o.def.subLc.includes(b)).length >= num(hm[1]); }
     // "As long as there are four or more lore counters among Sagas you control" (Tom Bombadil)
     hm = /^(?:as long as )?there are (\w+) or more ([a-z+/0-9-]+) counters among ([a-z]+?)s? you control$/.exec(t);
     if (hm && num(hm[1]) != null) { const k = hm[2], what = hm[3]; return g.bf.filter(o => o.def.subLc.includes(what) || o.def.types.has(what)).reduce((n, o) => n + ((o.counters || {})[k] || 0), 0) >= num(hm[1]); }
@@ -1136,7 +1164,6 @@ function condition(g, cond, ctx) {
     if (/^if no spells were cast last turn$/.test(t)) return !!g.table && g.table.lastTurnSpells === 0;
     if (/^if two or more spells were cast last turn$/.test(t)) return !!g.table && (g.table.lastTurnSpells || 0) >= 2;
     // Offspring is filed as a kicker: "if you paid the offspring cost", "if it was cast with its offspring cost paid".
-    if (/^if (?:you paid the offspring cost|it was cast with its offspring cost paid)$/.test(t)) return !!(src && src.kicked > 0);
     // "attacks you or a planeswalker you control" (Sarkhan the Masterless): the attack is aimed at you.
     if (/^(?:whenever a creature )?attacks you or a planeswalker you control$/.test(t)) return !!(ctx && ctx.evt && ctx.evt.victim === g);
     // Milled this way: "two cards that share all their card types", "two nonland cards that share a color".
@@ -1156,48 +1183,24 @@ function condition(g, cond, ctx) {
       return all.every(o => (o.home || g).chars(o).power < p);
     }
     if (/^if it'?s day$/.test(t)) return !!g.table && g.table.dayNight === 'day';
-    hm = /^if a player lost (\d+|two|three|four|five|six|seven|eight|nine|ten) or more life this turn$/.exec(t);
     // "a player": any player, you included, from any source (Game#markLoss)
-    if (hm) return g.table ? [g].concat(g.livingOpps().map(p => p.game).filter(Boolean)).some(x => x.lostThisTurn() >= num(hm[1])) : (g.lostThisTurn() >= num(hm[1]) || g.opps.some(o => (o.lostKey === g.turnKey ? o.lostTurn : 0) >= num(hm[1])));
-    if (/^(activate only )?if you have no cards in hand\.?$/.test(t)) return g.you.hand.length === 0;
-    if (/^(activate only )?if you created a token this turn\.?$/.test(t)) return (g.tokensThisTurn || 0) > 0;
-    hm = /^if you gained (\d+) or more life this turn$/.exec(t);
-    if (hm) return (g.lifeGainTurn || 0) >= +hm[1];
-    if (/^if you gained life this turn$/.test(t)) return (g.lifeGainTurn || 0) > 0;
     // Threshold, "Activate only if there are seven or more cards in your graveyard" (Cabal Inquisitor).
     hm = /^(?:activate )?(?:only )?if there are (\w+) or more cards in your graveyard$/.exec(t);
     if (hm && num(hm[1]) != null) return g.you.graveyard.length >= num(hm[1]);
     hm = /there are (\w+) or more (instant and\/or sorcery|creature|land|instant|sorcery|artifact|enchantment) cards in your graveyard$/.exec(t);
     if (hm && num(hm[1]) != null) { const ws = hm[2].split(/ and\/or /); return g.you.graveyard.filter(o => ws.some(w => o.def.types.has(w))).length >= num(hm[1]); }
     // "Activate only … if there are at least three Zombie creature cards in your graveyard" (Tomb Tyrant).
-    hm = /^(?:activate )?(?:only )?if there are at least (\w+) ([a-z-]+ )?(creature|land|instant|sorcery|artifact|enchantment) cards in your graveyard$/.exec(t);
-    if (hm && num(hm[1]) != null) { const sub = hm[2] ? hm[2].trim() : null; return g.you.graveyard.filter(o => o.def.types.has(hm[3]) && (!sub || o.def.subLc.includes(sub))).length >= num(hm[1]); }
-    hm = /there are (\w+) or more card types among cards in your graveyard$/.exec(t);
-    if (hm && num(hm[1]) != null) return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size >= num(hm[1]);
     // "If you control six or more lands", "Activate only if you control a Swamp or a Mountain."
-    hm = /^(?:activate only )?(?:if|as long as|when|whenever)?\s*you control (.+?)\.?$/.exec(t);
-    if (hm && !/\bthat\b|same name|for each|more .* than/.test(hm[1])) { const r = controlClause(g, hm[1], src); if (r != null) return r; }
   }
-  if (/you'?re not the monarch|you aren'?t the monarch/.test(t)) return !g.you.monarch;
-  // "If an opponent is the monarch" (Queen Marchesa).
-  if (/an opponent is the monarch/.test(t)) return (g.opps || []).some(p => p.game && !p.dead && p.game.you.monarch);
-  if (/you'?re the monarch|you are the monarch/.test(t) || lc(cond.metric) === 'is_monarch') return !!g.you.monarch;
-  // Ascend on an instant or sorcery (702.131a): the blessing comes as that spell resolves, with ten or more permanents.
-  if (/city'?s blessing/.test(t) && src && !src.def.isPermanent && src.def.keywords && src.def.keywords.has('ascend') && g.bf.length >= 10 && !g.you.blessing) { g.you.blessing = true; g.note(`    ${g.name} gets the city's blessing`); }
-  if (/city'?s blessing/.test(t)) { const b = g.ascendCheck ? g.ascendCheck() : !!g.you.blessing; return /^unless\b/.test(t) ? !b : b; }   // "can't attack or block unless you have the city's blessing" (Wayward Swordtooth)
+  if (lc(cond.metric) === 'is_monarch') return !!g.you.monarch;
   // Anger: "As long as this card is in your graveyard and you control a Mountain".
   { const gy = /^as long as this card is in your graveyard(?: and (.+))?$/.exec(t); if (gy) { if (!src || src.zone !== 'graveyard') return false; return gy[1] ? condition(g, { text: 'as long as ' + gy[1] }, ctx) : true; } }
-  if (/^(during|as long as it'?s|if it'?s) your turn$/.test(t)) return myTurn(g);   // at a table: the active player (Kheru Goldkeeper)
   { const yt = /^(?:as long as|if) it'?s your turn and (.+)$/.exec(t); if (yt) { if (!myTurn(g)) return false; return condition(g, { text: 'as long as ' + yt[1] }, ctx); } }
   // "Whenever an Aura you control enters, if you cast it" (Light-Paws): "it" is what entered, not the source.
   if (/^if you cast it( from your hand)?$/.test(t)) { const it = ctx && ctx.evt && ctx.evt.obj && ctx.evt.event === 'etb' ? ctx.evt.obj : src; return !!(it && it.wasCast && (!/from your hand/.test(t) || it.castFrom === 'hand')); }
   { const pa = /^(?:whenever )?a player attacks with (\w+) or more creatures$/.exec(t); if (pa) return !!(ctx && ctx.evt && (ctx.evt.amount || 0) >= (WORD_NUM[pa[1]] || +pa[1] || 99)); }
   if (/^if it didn'?t have decayed$/.test(t)) return !(ctx && ctx.evt && ctx.evt.obj && ((ctx.evt.obj.lastKw && ctx.evt.obj.lastKw.has('decayed')) || ctx.evt.obj.def.keywords.has('decayed')));
-  if (/^if you didn'?t cast it from your hand$/.test(t)) return !(src && src.castFromHand);
-  if (/^if you attacked this turn$/.test(t)) return !!g.attackedThisTurn;
   if (/^(at the beginning of )?enchanted player'?s first upkeep each turn$/.test(t)) return !!(ctx && ctx.src && ctx.src.enchantsPlayer);   // the trigger already waits for that player's upkeep, once a turn
-  if (/^if a creature died this turn$/.test(t)) return diedAll(g) > 0;
-  if (/^(?:if |as long as )?you have a full party$/.test(t)) return partySize(g) === 4;
   { const vs = /^(?:if )?(?:that spell |it |that )?doesn'?t share a creature type with a creature you control( or a creature card in your graveyard)?$/.exec(t); if (vs) { const sp = ctx && ctx.evt && ctx.evt.obj; return sp ? !sharesType(g, sp, !!vs[1]) : null; } }
   {
     // Dice: "whenever you roll a 4 or higher", "if you rolled 6 or higher", "if you rolled 6 exactly seven times".
@@ -1260,11 +1263,6 @@ function condition(g, cond, ctx) {
     if (two && ctx && ctx.resolveCount != null) { const N = { first: 1, second: 2, third: 3 }; return ctx.resolveCount === N[two[1]] || ctx.resolveCount === N[two[2]]; } }
   let nth = /\b(first|second|third) time (?:this ability has resolved )?this turn\b|^if it'?s the (first|second|third) time$/.exec(t);
   if (nth && ctx && ctx.resolveCount != null) return ctx.resolveCount === { first: 1, second: 2, third: 3 }[nth[1] || nth[2]];
-  if (/\bkicked\b/.test(t)) {
-    // kicker paid by the sim (src.kicked) or chosen in live play (engine2/live: src.liveKicked)
-    const k = !!(src && (src.kicked > 0 || src.liveKicked));
-    return /\b(wasn'?t|was not|not) kicked\b|\bunkicked\b/.test(t) ? !k : k;
-  }
   if (/enters untapped/.test(t)) return !!src && !src.tapped;
   const last = (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.revealed && ctx.revealed.length === 1 && ctx.revealed[0]) || null;
   // "If it's a creature or planeswalker card" about the card just revealed.
