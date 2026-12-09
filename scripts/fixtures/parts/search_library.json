@@ -2796,6 +2796,313 @@
      "Mox Opal"
     ]
    }
+  },
+  {
+   "card": "Boseiju, Who Endures",
+   "variation": "whose: that player may search (the destroyed land's controller); a land with a basic land type",
+   "text": "Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "put": "op:Command Tower"
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "op": [
+       "Wastes",
+       "Swamp"
+      ]
+     }
+    },
+    {
+     "handAct": "me:Boseiju, Who Endures",
+     "aim": "op:Command Tower"
+    },
+    {
+     "where": {
+      "op:Command Tower": "graveyard",
+      "op:Swamp": "battlefield",
+      "op:Wastes": "library"
+     }
+    },
+    {
+     "shuffled": {
+      "op": true,
+      "me": false
+     }
+    }
+   ],
+   "decks": {
+    "op": [
+     "Command Tower",
+     "Wastes"
+    ]
+   }
+  },
+  {
+   "card": "Protean Hulk",
+   "variation": "find: any number with total mana value 6 or less",
+   "text": "When this creature dies, search for any number of creature cards with total mana value 6 or less, put them onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Protean Hulk"
+    },
+    {
+     "search": {
+      "me": [
+       "Llanowar Elves",
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "leave": "me:Protean Hulk"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "me:Hill Giant": "battlefield",
+      "me:Serra Angel": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Llanowar Elves",
+     "Hill Giant",
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Myriad Landscape",
+   "variation": "find: up to two basic lands that share a land type",
+   "text": "Search for up to two basic land cards that share a land type, put them onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Myriad Landscape",
+     "untapped": true
+    },
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Island",
+       "Forest#2"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "activate": "me:Myriad Landscape",
+     "k": 0
+    },
+    {
+     "count": {
+      "me:Forest": 2,
+      "me:Island": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nissa, Resurgent Animist",
+   "variation": "that card: the card the reveal stopped at (an Elf or an Elemental); the rest on the bottom in a random order",
+   "text": "reveal cards from the top of your library until you reveal an Elf or Elemental card. Put that card into your hand and the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "put": "me:Nissa, Resurgent Animist",
+     "quiet": true
+    },
+    {
+     "top": [
+      "me:Sol Ring",
+      "me:Hill Giant",
+      "me:Llanowar Elves",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "fire": "me:Nissa, Resurgent Animist",
+     "evtObj": "me:Nissa, Resurgent Animist"
+    },
+    {
+     "fire": "me:Nissa, Resurgent Animist",
+     "evtObj": "me:Nissa, Resurgent Animist"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "hand"
+     }
+    },
+    {
+     "libTop": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Sol Ring",
+     "Hill Giant",
+     "Llanowar Elves",
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Scapeshift",
+   "variation": "how many: up to that many (lands sacrificed)",
+   "text": "Sacrifice any number of lands. Search for up to that many land cards, put them onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Wastes"
+    },
+    {
+     "put": "me:Command Tower"
+    },
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Island",
+       "Plains"
+      ]
+     }
+    },
+    {
+     "cast": "me:Scapeshift",
+     "aims": [
+      "me:Wastes",
+      "me:Command Tower"
+     ]
+    },
+    {
+     "count": {
+      "me:Forest": 1,
+      "me:Island": 1,
+      "me:Plains": 0
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Wastes",
+     "Command Tower"
+    ]
+   }
+  },
+  {
+   "card": "Dina's Guidance",
+   "variation": "to: hand or graveyard (the AI: hand)",
+   "text": "Search for a creature card, reveal it, put it into your hand or graveyard, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Dina's Guidance"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Dina's Guidance",
+   "variation": "to: hand or graveyard (the person picks the graveyard)",
+   "text": "into your hand or graveyard",
+   "steps": [
+    {
+     "cast": "me:Dina's Guidance"
+    },
+    {
+     "asked": {
+      "modes": true
+     }
+    },
+    {
+     "where": {
+      "me:Serra Angel": "graveyard"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "search": [
+     "Serra Angel"
+    ],
+    "modes": [
+     1
+    ]
+   },
+   "decks": {
+    "me": [
+     "Serra Angel"
+    ]
+   }
+  },
+  {
+   "card": "Radagast the Brown",
+   "variation": "pick among: a creature that shares no creature type with yours",
+   "text": "look at the top X cards … You may reveal a creature card that doesn't share a creature type with a creature you control from among those cards and put it into your hand. Put the rest on the bottom in a random order.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "top": [
+      "me:Elvish Mystic",
+      "me:Hill Giant",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "search": {
+      "me": [
+       "Elvish Mystic",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "put": "me:Radagast the Brown"
+    },
+    {
+     "where": {
+      "me:Elvish Mystic": "library",
+      "me:Hill Giant": "hand"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Llanowar Elves",
+     "Elvish Mystic",
+     "Hill Giant",
+     "Sol Ring"
+    ]
+   }
   }
  ]
 }

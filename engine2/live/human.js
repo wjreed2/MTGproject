@@ -519,6 +519,11 @@ function makeHumanPilot(D) {
       return D.choose({ what: 'search', purpose: o.looked ? 'looked' : 'search', private: true, cands, min: must, max: n, dflt: ai.chooseSearch(g, cands, n, o),
         text: `${o.src ? o.src.def.name + ': ' : ''}search ${whose}: choose ${must === n ? n : (must ? must + ' to ' : 'up to ') + n} card${n === 1 ? '' : 's'}${where ? ' to put ' + where : ''}${o.reveal ? ' (revealed)' : ''}` }) || [];
     },
+    /** "Put it into your hand or graveyard": the person picks. */
+    chooseZone(g, card, choices, src) {
+      const i = D.pickOne({ what: 'zone', text: `${src ? src.def.name + ': ' : ''}put ${card.def.name} where?`, options: choices.map(z => (z === 'hand' ? 'into your hand' : 'into your graveyard')), dflt: Math.max(0, choices.indexOf(ai.chooseZone(g, card, choices, src))) });
+      return choices[i] || choices[0];
+    },
     /** "… in any order": the person picks the order. */
     chooseOrder(g, cards, where) {
       if (cards.length < 2) return cards.slice();

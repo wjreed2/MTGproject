@@ -2539,6 +2539,8 @@ function makePilot(options) {
       if (opts && opts.lib && (to === 'exile' || to === 'graveyard')) return cands.slice().sort((a, b) => keepValue(opts.lib, b) - keepValue(opts.lib, a)).slice(0, n);
       return this.chooseCards(g, cands, n, to === 'top' ? 'hand' : to || 'hand');
     },
+    /** "Put it into your hand or graveyard" (Dina's Guidance): the hand, unless the graveyard is where the deck wants it. */
+    chooseZone(g, card, choices, src) { return choices.includes('graveyard') && g.you.hand.length > 6 ? 'graveyard' : choices[0]; },
     /** "… in any order": the order `cards` go (first = top / first put on the bottom). The AI keeps the given order, best first for the top. */
     chooseOrder(g, cards, where) { return where === 'library_top' ? cards.slice().sort((a, b) => priority(g, b) - priority(g, a)) : cards.slice(); },
     /** Scry / surveil: the cards worth drawing next stay on top (in their order), the rest go away. */

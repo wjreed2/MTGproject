@@ -2804,7 +2804,8 @@ const OPS = {
   search_library(g, e, ctx) {
     const rd = e.rd || RSL.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'search: ' + rd.unread);
-    if (rd.form === 'part' || rd.form === 'replace' || ctx.announcing) return false;
+    if (rd.form === 'part') return !ctx.announcing && !!ctx.searchDid;     // read and done with the search sentence before it
+    if (rd.form === 'replace' || ctx.announcing) return false;
     if (rd.form === 'by') return OPS.play_from_zone(g, Object.assign({}, e, { op: 'play_from_zone', zone_from: 'library', zone_to: 'battlefield', target: { who: 'you' } }), ctx);
     if (rd.form === 'shuffle') { if (rd.ifSearched && !ctx.searched) return false; g.shuffle(g.you.library); g.note('    shuffles the library'); g.dirty(); return true; }
     if (rd.form === 'among' || rd.form === 'that' || rd.form === 'rest') return pickLooked(g, e, rd, ctx);
@@ -2825,7 +2826,7 @@ const OPS = {
       if (ctx.phantom || !h) return false;
       libs = h.eliminated ? [] : [h];
     } else if (rd.whose === 'that') {
-      const h = ctx.thatController || (ctx.tpNow && (ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game)) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (g.thatOpp && g.thatOpp.game) || null;
+      const h = ctx.thatController || (ctx.removed && ctx.removed.home) || (ctx.tpNow && (ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game)) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (g.thatOpp && g.thatOpp.game) || null;
       libs = h && !h.eliminated ? [h] : [];
     } else return skip(g, ctx, 'search: whose library');
     ctx.last = []; let did = false, searchers = 0;
@@ -2839,6 +2840,7 @@ const OPS = {
         if (m.ref && !ref) { g.skip(cardName(ctx), 'search: no "' + m.ref + '" card on record'); continue; }
         env.mv = m.ref ? (ref.mv || 0) + (m.plus || 0) : m.n === 'x' ? (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : m.n;
       }
+      if (rd.find && rd.find.newType) env.yourTypes = new Set(who.bf.filter(o => who.isCreature(o)).flatMap(o => F.subsOf(who, o)));
       if (rd.find && rd.find.notNamesOf) env.notNames = new Set(who.bf.filter(o => F.hasSub(who, o, rd.find.notNamesOf) || o.def.types.has(rd.find.notNamesOf)).map(o => o.def.name));
       if (rd.per === 'searchers' && !ctx.searchers) continue;                // no opponent searched: nothing to search for
       if (rd.may) {
@@ -2857,10 +2859,19 @@ const OPS = {
       if (rd.per === 'searchers' && n != null) n *= ctx.searchers || 0;      // "for each opponent who searches a library this way" (701.23h)
       if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'search: how many'); continue; }
       if (rd.find.diffNames) { const seen = new Set(); cands = cands.filter(o => !seen.has(o.def.name) && seen.add(o.def.name)); }
-      const to = rd.to === 'split' ? rd.split.to : rd.to;
+      let to = rd.to === 'split' ? rd.split.to : rd.to;
       const must = RSL.quality(rd.find) || rd.upTo ? 0 : Math.min(n, cands.length);
-      let picks = n > 0 && cands.length ? who.pilot.chooseSearch(who, cands, Math.min(n, cands.length), { to, must, src: ctx.src, reveal: !!rd.reveal, lib: lib === who ? null : lib }) : [];
+      const ask = (cs, k, m) => (k > 0 && cs.length ? who.pilot.chooseSearch(who, cs, Math.min(k, cs.length), { to, must: m, src: ctx.src, reveal: !!rd.reveal, lib: lib === who ? null : lib }) : []);
+      let picks;
+      if (rd.find.shareLandType && n > 1) {
+        // "up to two basic land cards that share a land type" (Myriad Landscape): the first, then only cards sharing a basic land type with it
+        const first = [...new Set(ask(cands, 1, must ? 1 : 0))].filter(o => cands.includes(o)).slice(0, 1);
+        const types = first.length ? (first[0].def.subLc || []).filter(t => RSL.BASIC_TYPES.includes(t)) : [];
+        picks = first.concat(first.length ? ask(cands.filter(o => o !== first[0] && (o.def.subLc || []).some(t => types.includes(t))), n - 1, 0) : []);
+      } else picks = ask(cands, Math.min(n, cands.length), must);
       picks = [...new Set(picks)].filter(o => cands.includes(o)).slice(0, n);
+      // "with total mana value 6 or less" (Protean Hulk): what fits under the total, in the order chosen
+      if (rd.find.totalMv != null) { let sum = 0; picks = picks.filter(o => (sum + (o.def.mv || 0) <= rd.find.totalMv) && ((sum += o.def.mv || 0), true)); }
       if (picks.length < must) for (const o of cands) if (picks.length < must && !picks.includes(o)) picks.push(o);
       if (rd.find.diffNames) { const seen = new Set(); picks = picks.filter(o => !seen.has(o.def.name) && seen.add(o.def.name)); }
       if (picks.length) g.note(`    ${who.name} searches${lib !== who ? ' ' + lib.name + "'s" : ''} library: ${rd.reveal ? picks.map(o => o.def.name).join(', ') + ' (revealed)' : picks.length + ' card' + (picks.length > 1 ? 's' : '')}`);
@@ -2876,8 +2887,10 @@ const OPS = {
         else if (where === 'bottom') { const L = lib.you.library; L.splice(L.indexOf(o), 1); L.push(o); }
         ctx.last.push(o);
       };
+      // "put it into your hand or graveyard" (Dina's Guidance): the searcher chooses
+      if (rd.to === 'choice' && picks.length) { const z = who.pilot.chooseZone ? who.pilot.chooseZone(who, picks[0], rd.choices, ctx.src) : rd.choices[0]; to = rd.choices.includes(z) ? z : rd.choices[0]; g.note(`    ${picks[0].def.name} → ${to}`); }
       if (rd.to === 'split') { picks.slice(0, rd.split.n).forEach(o => put(o, rd.split.to, rd.split.tapped)); picks.slice(rd.split.n).forEach(o => put(o, rd.split.rest, rd.split.restTapped)); }
-      else if (to && to !== 'top') for (const o of picks) put(o, to, !!rd.tapped);
+      else if (to && to !== 'top' && to !== 'choice') for (const o of picks) put(o, to, !!rd.tapped);
       if (rd.shuffle) {
         const L = lib.you.library, keep = to === 'top' ? picks.filter(o => L.includes(o)) : [];
         for (const o of keep) L.splice(L.indexOf(o), 1);
@@ -2890,6 +2903,7 @@ const OPS = {
       } else if (to === 'top') { const L = lib.you.library; for (const o of picks.slice().reverse()) { L.splice(L.indexOf(o), 1); L.unshift(o); } ctx.last.push(...picks); }
       if (!to) { ctx.last.push(...picks); ctx.revealed = picks.slice(); }
       if (picks.length) did = true;
+      ctx.searchDid = ctx.searchDid || picks.length > 0;
       lib.flush && lib !== g && lib.flush();
     }
     if (rd.whose === 'opps' || rd.whose === 'each') ctx.searchers = ctx.tempted = searchers;
@@ -4717,7 +4731,8 @@ function pickLooked(g, e, rd, ctx) {
     if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, { src: ctx.src }, 'put ' + c.def.name + (rd.to === 'hand' ? ' into your hand' : ' onto the battlefield'))) picks = [];
     else picks = [c];
   } else if (rd.form === 'among') {
-    const cands = looked.filter(o => RSL.fits(rd.find, o.def, { mv: null, selfName: ctx.src ? ctx.src.def.name : '', stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) }));
+    const yourTypes = rd.find && rd.find.newType ? new Set(g.bf.filter(o => g.isCreature(o)).flatMap(o => F.subsOf(g, o))) : null;
+    const cands = looked.filter(o => RSL.fits(rd.find, o.def, { mv: null, selfName: ctx.src ? ctx.src.def.name : '', yourTypes, stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) }));
     const n = rd.n === 'all' ? cands.length : rd.n;
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'pick: how many');
     const must = rd.may || rd.upTo ? 0 : Math.min(n, cands.length);
@@ -4756,8 +4771,10 @@ function peek(g, e, ctx) {
       const want = cw in NUM ? NUM[cw] : cw === 'x' ? F.quantity(g, { kind: 'x' }, ctx, null) : ru[3] ? F.quantity(g, { kind: 'variable', formula: ru[3] }, ctx, null) : null;
       if (want == null || !Number.isFinite(want)) return skip(g, ctx, 'reveal until: how many cards: ' + String(e.text).slice(0, 60));
       const d = o => o.def;
-      const fits = o => words.length > 0 && words.every(w => w === 'basic' ? !!(d(o).supertypes && d(o).supertypes.has('basic'))
+      const alts = words.join(' ').split(' or ').map(x => x.split(' ').filter(Boolean)).filter(x => x.length);
+      const fitsAll = (o, ws) => ws.length > 0 && ws.every(w => w === 'basic' ? !!(d(o).supertypes && d(o).supertypes.has('basic'))
         : /^non/.test(w) ? !d(o).types.has(w.slice(3)) : d(o).types.has(w) || (d(o).subLc || []).includes(w));
+      const fits = o => alts.some(ws => fitsAll(o, ws));
       const lib = g.you.library, hits = [];
       let i = -1;
       if (want > 0) for (i = 0; i < lib.length; i++) { if (fits(lib[i])) { hits.push(lib[i]); if (hits.length >= want) break; } }

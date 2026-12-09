@@ -54,7 +54,8 @@ function stubD(answers, asked) {
     ref: o => (o && o.def ? o.def.name : o),
     yesno: q => !!pick(q, q.dflt),
     askNumber: q => { const v = pick(q, q.dflt); return Math.max(q.min, Math.min(q.max, +v)); },
-    ask: (q, map) => { const v = pick(q, null); return map(v == null ? q.default : { choose: [].concat(v) }); },
+    ask: (q, map) => { const v = pick(Object.assign({}, q, { what: q.what || q.kind }), null); return map(v == null ? q.default : q.kind === 'modes' ? { modes: [].concat(v) } : { choose: [].concat(v) }); },
+    opt: o => (o && o.def ? { name: o.def.name } : null),
     choose: q => { const v = pick(q, null); if (v == null) return [].concat(q.dflt || []); return q.cands.filter(c => [].concat(v).some(x => x === (c.def ? c.def.name : c))); },
     chooseTargetPlayer: (g) => { const v = pick({ what: 'target_player' }, null); return v === 'me' || v == null ? { self: true } : { opp: g.opps.find(p => p.game.name === v) }; },
     chooseStack: () => null,
@@ -117,6 +118,7 @@ function runRow(r) {
       const ob = put(st.put, st.zone, Object.assign(st.attach ? { attachTo: bfRef(st.attach).o } : {}, r.steps.some(x => x.fire === st.put) ? { quiet: true } : {}));   // quiet: the row fires this card's trigger itself
       if (st.counters) for (const [k, v] of Object.entries(st.counters)) (ob.home || split(st.put).g).addCounter(ob, k, v);
       if (st.tapped) ob.tapped = true;
+      if (st.untapped) ob.tapped = false;
       if (st.token) { ob.isToken = true; }
       settle();
     } else if (st.commander) {
@@ -237,6 +239,12 @@ function runRow(r) {
       if (/^player:/.test(st.damage.to)) { const v = G(st.damage.to.slice(7)); if (v === g) g.damageYou(st.damage.n, src, { damage: true }); else g.damageOpp(g.opps.find(p => p.game === v), st.damage.n, { damage: true, src }); }
       else { const { o } = bfRef(st.damage.to); if (o.counters && (o.counters.loyalty != null || o.counters.defense != null) && !(o.home || g).isCreature(o)) g.damagePermanent(o, st.damage.n, src); else g.damageCreature(o, st.damage.n, src); }
       settle();
+    } else if (st.handAct) {
+      const { g } = split(st.handAct); aimPilot(g, st);
+      const o = put(st.handAct, 'hand'); for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG');
+      const rec = o.def.handAbilities[st.k || 0], info = rec && g.handActivatable(o, rec);
+      if (!info) { check(`${tag}${st.handAct} can be activated from the hand`, false); g.you.pool.length = 0; continue; }
+      g.activateFromHand(o, rec, info); g.you.pool.length = 0; settle();
     } else if (st.isTapped) {
       for (const [k, want] of Object.entries(st.isTapped)) { const { o } = bfRef(k); check(`${tag}${k} is ${want ? '' : 'un'}tapped`, !!o && !!o.tapped === want, o ? !!o.tapped : 'not on the battlefield'); }
     } else if (st.controls) {

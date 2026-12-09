@@ -110,6 +110,9 @@ function qualOf(q, find) {
   else if ((m = eat(/\s+with mana value (\d+)\b(?! or)/))) find.mv = { op: '=', n: +m[1] };
   if ((m = eat(/\s+with (power|toughness) (\d+) or (less|greater)/))) find.stat = { k: m[1], op: m[3] === 'less' ? '<=' : '>=', n: +m[2] };
   if ((m = eat(/\s+with mana cost ((?:\{[^}]+\}(?:,? or )?)+)/))) find.costs = m[1].split(/,? or /).map(x => x.trim());
+  if ((m = eat(/\s+with total mana value (\d+) or less/))) find.totalMv = +m[1];
+  if (eat(/\s+that share a land type/)) find.shareLandType = true;
+  if (eat(/\s+that doesn'?t share a creature type with a creature you control/)) find.newType = true;
   if ((m = eat(/\s+named ~/))) find.name = 'self';
   else if ((m = eat(/\s+named ([a-z0-9][a-z0-9 ,'-]*?)(?=$| with )/))) find.name = m[1].trim();
   if (eat(/\s+with different names/)) find.diffNames = true;
@@ -121,7 +124,7 @@ function qualOf(q, find) {
 // ---------------------------------------------------------------------------------------------------- the search sentence
 const WHO_RE = /^(?:then )?(?:(you|each player|each opponent|each other player|target player|target opponent|that player|its controller|its owner|their controller|they|he or she) )?(may )?(?:search|searches) /;
 const ZONE_RE = /^(your|their|his or her|its controller's|its owner's|target player's|target opponent's|that player's|an opponent's|each player's|each opponent's) (library and\/or graveyard|graveyard and\/or library|library and graveyard|library|graveyard, hand, and library|graveyard, hand, and\/or library|hand and library|graveyard and library|graveyard|hand)\b/;
-const COUNT = '(up to )?(a|an|one|two|three|four|five|six|seven|x|any number of|\\d+)';
+const COUNT = '(up to )?(a|an|one|two|three|four|five|six|seven|x|any number of|that many|\\d+)';
 const FIND_RE = new RegExp('^for ' + COUNT + ' (?:(.*?) )??(cards?)(.*?)(?=(?:,|\\.)? (?:and )?(?:then )?(?:reveal|put|puts|exile|exiles|shuffle|shuffles|cast|attach)\\b|, then|\\.|$)');
 
 function searchWords(s, rd) {
@@ -153,12 +156,12 @@ function searchWords(s, rd) {
   const f = FIND_RE.exec(rest);
   if (!f) { rd.unread = 'search for: ' + rest.slice(0, 60); return rd; }
   rd.upTo = !!f[1] || f[2] === 'any number of';
-  rd.n = f[2] === 'any number of' ? 'all' : numOf(f[2]);
+  rd.n = f[2] === 'any number of' ? 'all' : f[2] === 'that many' ? 'data' : numOf(f[2]);
   const desc = descOf(f[3] || '');
   if (!desc) { rd.unread = 'search for: ' + (f[3] || '') + ' card'; return rd; }
   const find = desc.any ? {} : { alts: desc.alts };
   if (!qualOf(f[5] || '', find)) { rd.unread = 'search qualifier: ' + f[5].trim().slice(0, 50); return rd; }
-  if (desc.any && !find.mv && !find.name && !find.basicType && !find.notNamesOf) find.any = true;
+  if (desc.any && !find.mv && !find.name && !find.basicType && !find.notNamesOf && !find.totalMv && !find.diffNames) find.any = true;
   rd.find = find;
   return actions(rest.slice(f[0].length), rd, 'search');
 }
@@ -174,7 +177,8 @@ function actions(r, rd, form) {
   const ZONE = '(into (?:your|their|his or her|its owner\'s|that player\'s) hand|onto the battlefield(?: tapped)?(?: under (?:your|their|its owner\'s) control)?|into (?:your|their|its owner\'s|that player\'s) graveyard|on the bottom of (?:your|their) library|on top of (?:your|their) library)';
   if (eat(new RegExp('\\b(?:and )?reveals? ' + OBJ + '\\b'))) rd.reveal = true;
   if ((m = eat(/\b(?:and |, )?(?:then )?(?:that player |they )?shuffles?(?: (?:your|their) library)?(?:,? and puts? (?:that card|it|them|those cards|the card) on top(?: of (?:your|their) library)?( in any order)?)/))) { rd.shuffle = true; rd.to = 'top'; rd.toWhose = 'owner'; if (m[1]) rd.anyOrder = true; }
-  if ((m = eat(new RegExp('\\b(?:and )?puts? (one|two|three|\\w+) (?:of (?:them|those cards) )?' + ZONE + ' and the (?:other|others|rest) ' + ZONE)))) {
+  if ((m = eat(new RegExp('\\b(?:and )?puts? ' + OBJ + ' into your hand or (?:into your )?graveyard')))) { rd.to = 'choice'; rd.choices = ['hand', 'graveyard']; rd.toWhose = 'owner'; }
+  else if ((m = eat(new RegExp('\\b(?:and )?puts? (one|two|three|\\w+) (?:of (?:them|those cards) )?' + ZONE + ' and the (?:other|others|rest) ' + ZONE)))) {
     const z1 = zoneOf(m[2]), z2 = zoneOf(m[3]);
     rd.split = { n: numOf(m[1]), to: z1.to, tapped: z1.tapped, rest: z2.to, restTapped: z2.tapped }; rd.to = 'split'; rd.toWhose = z1.whose;
   } else if ((m = eat(new RegExp('\\b(?:and )?(?:then )?puts? ' + OBJ + ' ' + ZONE)))) { const z = zoneOf(m[1]); rd.to = z.to; rd.tapped = z.tapped; rd.toWhose = z.whose; }
@@ -220,14 +224,15 @@ function pickWords(s, rd) {
   const pm = /^(?:then )?(you may )?(reveal |put )(.*)$/.exec(s);
   if (pm) {
     const body2 = pm[3];
-    const f = new RegExp('^' + COUNT + ' (?:(.*?) )?(cards?)( from among them| from among (?:those cards|the revealed cards)| revealed this way)(.*)$').exec(body2);
+    const f = new RegExp('^' + COUNT + ' (?:(.*?) )??(cards?)((?: that [^,]*?)?)( from among them| from among (?:those cards|the revealed cards)| revealed this way)(.*)$').exec(body2);
     if (f) {
       rd.form = 'among'; rd.may = !!pm[1]; rd.reveal = pm[2] === 'reveal ';
       rd.upTo = !!f[1] || f[2] === 'any number of'; rd.n = f[2] === 'any number of' ? 'all' : numOf(f[2]);
       const desc = descOf(f[3] || '');
       if (!desc) { rd.unread = 'pick: ' + (f[3] || '') + ' card'; return rd; }
       rd.find = desc.any ? { any: true } : { alts: desc.alts };
-      let tail = f[6].trim();
+      if (f[5] && !qualOf(f[5], rd.find)) { rd.unread = 'pick qualifier: ' + f[5].trim().slice(0, 50); return rd; }
+      let tail = f[7].trim();
       const zm = /^(?:and put (?:it|them) )?(into your hand|onto the battlefield(?: tapped)?|into your graveyard)(.*)$/.exec(tail);
       if (!zm) { rd.unread = 'pick: ' + s.slice(0, 60); return rd; }
       const z = zoneOf(zm[1]); rd.to = z.to; rd.tapped = !!z.tapped;
@@ -316,8 +321,9 @@ function parse(def) {
   for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities']) for (const r of def[k] || []) {
     const a = r && (r.a || r); if (!a || !a.effects) continue;
     const done = new Set();
-    const walk = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'search_library') e.rd = read(e, a, def, done); walk(e.sub); if (e.then) walk([].concat(e.then)); if (e.else) walk([].concat(e.else)); if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o)); } };
-    walk(a.effects);
+    // modes are alternatives: each mode reads the sentences afresh (Dina's Guidance files "into your hand or graveyard" as two modes)
+    const walk = (effs, dn, inMode) => { for (const e of effs || []) { if (!e) continue; if (e.op === 'search_library') { e.rd = read(e, a, def, dn); if (inMode && e.rd.to === 'choice' && e.rd.choices.includes(e.zone_to)) e.rd = Object.assign({}, e.rd, { to: e.zone_to, byMode: true }); } walk(e.sub, dn, inMode); if (e.then) walk([].concat(e.then), dn, inMode); if (e.else) walk([].concat(e.else), dn, inMode); if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), new Set(dn), true); } };
+    walk(a.effects, done, false);
   }
 }
 
@@ -330,6 +336,7 @@ function fits(find, d, env) {
   if (find.name) { const want = find.name === 'self' ? lc(env.selfName) : find.name; if (lc(d.name) !== want) return false; }
   if (find.stat) { const v = env.stat ? env.stat(d, find.stat.k) : null; if (v == null || (find.stat.op === '<=' ? v > find.stat.n : v < find.stat.n)) return false; }
   if (find.costs && !find.costs.includes(lc(d.cost && d.cost.raw))) return false;   // "mana cost {0}": printed {0} only (a card with no mana cost has none, 202.1b)
+  if (find.newType && env.yourTypes && (d.subLc || []).some(t => env.yourTypes.has(t))) return false;
   if (find.basicType && !(d.isLand && BASIC_TYPES.some(t => (d.subLc || []).includes(t)))) return false;
   if (find.notNamesOf && env.notNames && env.notNames.has(d.name)) return false;
   return true;
