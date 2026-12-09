@@ -157,10 +157,6 @@
     "Inga and Esika": [
      "the deck check never saw this work: Whenever you cast a creature spell, if three or more mana from creatures was spent to cast it, draw a card.",
      "the engine can't yet do: Whenever you cast a creature spell, if three or more mana from creatures was spent to cast it, draw a card."
-    ],
-    "Jeskai Charm": [
-     "the deck check never saw this work: • Jeskai Charm deals 4 damage to target opponent or planeswalker.",
-     "the engine can't yet do: • Jeskai Charm deals 4 damage to target opponent or planeswalker."
     ]
    }
   },
@@ -854,10 +850,7 @@
      "the engine can't yet do: Otherwise, Prisoner's Dilemma deals 12 damage to each opponent who chose silence."
     ],
     "Return the Favor": [
-     "the deck check never saw this work: + {1} — Change the target of target spell or ability with a single target.",
-     "the deck check never saw this work: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability.",
-     "the deck check never saw this work: Spree (Choose one or more additional costs.)",
-     "the engine can't yet do: + {1} — Change the target of target spell or ability with a single target."
+     "the engine can't yet do: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability."
     ],
     "Reverberate": [
      "the deck check never saw this work: Copy target instant or sorcery spell."
@@ -1125,18 +1118,13 @@
      "the engine can't yet do: At the beginning of your upkeep, put target creature card from a graveyard onto the battlefield under your control."
     ],
     "Pyroblast": [
-     "the deck check never saw this work: • Counter target spell if it's blue.",
-     "the deck check never saw this work: • Destroy target permanent if it's blue.",
      "the engine can't yet do: • Counter target spell if it's blue."
     ],
     "Red Elemental Blast": [
-     "the deck check never saw this work: • Destroy target blue permanent."
+     "the engine can't yet do: • Counter target blue spell."
     ],
     "Return the Favor": [
-     "the deck check never saw this work: + {1} — Change the target of target spell or ability with a single target.",
-     "the deck check never saw this work: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability.",
-     "the deck check never saw this work: Spree (Choose one or more additional costs.)",
-     "the engine can't yet do: + {1} — Change the target of target spell or ability with a single target."
+     "the engine can't yet do: + {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability."
     ],
     "Roaming Throne": [
      "the engine can't yet do: If a triggered ability of another creature you control of the chosen type triggers, it triggers an additional time.",
@@ -1147,10 +1135,6 @@
     ],
     "Three Tree Mascot": [
      "the engine can't yet do: Changeling (This card is every creature type.) {1}: Add one mana of any color. Activate only once each turn."
-    ],
-    "Untimely Malfunction": [
-     "the deck check never saw this work: • Change the target of target spell or ability with a single target.",
-     "the engine can't yet do: • Change the target of target spell or ability with a single target."
     ]
    }
   },
@@ -2380,6 +2364,7 @@
      "the engine can't yet do: III — Draw a card for each tapped creature target opponent controls."
     ],
     "Sigurd, Jarl of Ravensthorpe": [
+     "the deck check never saw this work: Boast — {1}: Put a lore counter on target Saga you control or remove one from it.",
      "the deck check never saw this work: Whenever you put a lore counter on a Saga you control, put a +1/+1 counter on up to one other target creature."
     ],
     "Starfield of Nyx": [
@@ -4095,7 +4080,8 @@
      "the deck check never saw this work: When Gonti enters, look at the top four cards of target opponent's library, exile one of them face down, then put the rest on the bottom of that library in a random order."
     ],
     "Grim Hireling": [
-     "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
+     "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn.",
+     "the engine can't yet do: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
     ],
     "Harper Recruiter": [
      "the deck check never saw this work: You may reveal a Cleric card, a Rogue card, a Warrior card, and/or a Wizard card from among them and put those cards into your hand."
@@ -4915,6 +4901,7 @@
     ],
     "Convert to Slime": [
      "the deck check never saw this work: Delirium — Then if there are four or more card types among cards in your graveyard, create an X/X green Ooze creature token, where X is the total mana value of permanents destroyed this way.",
+     "the engine can't yet do: Delirium — Then if there are four or more card types among cards in your graveyard, create an X/X green Ooze creature token, where X is the total mana value of permanents destroyed this way.",
      "the engine can't yet do: Destroy up to one target artifact, up to one target creature, and up to one target enchantment."
     ],
     "Crawling Sensation": [
@@ -4924,35 +4911,17 @@
      "the deck check never saw this work: At the beginning of your upkeep, choose a card at random in your graveyard.",
      "the deck check never saw this work: If it's a creature card, put it onto the battlefield."
     ],
-    "Deathcap Cultivator": [
-     "the deck check never saw this work: Delirium — This creature has deathtouch as long as there are four or more card types among cards in your graveyard."
-    ],
-    "Demolisher Spawn": [
-     "the deck check never saw this work: Delirium — Whenever this creature attacks, if there are four or more card types among cards in your graveyard, other attacking creatures get +4/+4 until end of turn."
-    ],
     "Demonic Covenant": [
      "the deck check never saw this work: At the beginning of your end step, create a 5/5 black Demon creature token with flying, then mill two cards.",
      "the deck check never saw this work: If two cards that share all their card types were milled this way, sacrifice this enchantment."
-    ],
-    "Gnarlwood Dryad": [
-     "the deck check never saw this work: Delirium — This creature gets +2/+2 as long as there are four or more card types among cards in your graveyard."
-    ],
-    "Grim Flayer": [
-     "the deck check never saw this work: Delirium — This creature gets +2/+2 as long as there are four or more card types among cards in your graveyard."
     ],
     "Inscription of Abundance": [
      "the deck check never saw this work: • Target player gains X life, where X is the greatest power among creatures they control.",
      "the engine can't yet do: If this spell was kicked, choose any number instead.",
      "the engine can't yet do: • Target player gains X life, where X is the greatest power among creatures they control."
     ],
-    "Ishkanah, Grafwidow": [
-     "the deck check never saw this work: Delirium — When Ishkanah enters, if there are four or more card types among cards in your graveyard, create three 1/2 green Spider creature tokens with reach."
-    ],
     "Ob Nixilis Reignited": [
      "the deck check never saw this work: −8: Target opponent gets an emblem with \"Whenever a player draws a card, you lose 2 life.\""
-    ],
-    "Obsessive Skinner": [
-     "the deck check never saw this work: Delirium — At the beginning of each opponent's upkeep, if there are four or more card types among cards in your graveyard, put a +1/+1 counter on target creature."
     ],
     "Old Stickfingers": [
      "the deck check never saw this work: Put all creature cards revealed this way into your graveyard, then put the rest on the bottom of your library in a random order."
@@ -4994,10 +4963,6 @@
     "Crawling Sensation": [
      "the deck check never saw this work: Whenever one or more land cards are put into your graveyard from anywhere for the first time each turn, create a 1/1 green Insect creature token."
     ],
-    "Descend upon the Sinful": [
-     "the deck check never saw this work: Delirium — Create a 4/4 white Angel creature token with flying if there are four or more card types among cards in your graveyard.",
-     "the engine can't yet do: Exile all creatures."
-    ],
     "Dune Chanter": [
      "the deck check never saw this work: {T}: Mill two cards.",
      "the engine can't yet do: You gain 1 life for each land card milled this way."
@@ -5029,10 +4994,6 @@
     ],
     "The Mending of Dominaria": [
      "the deck check never saw this work: III — Return all land cards from your graveyard to the battlefield, then shuffle your graveyard into your library."
-    ],
-    "Unholy Heat": [
-     "the deck check never saw this work: Delirium — Unholy Heat deals 6 damage instead if there are four or more card types among cards in your graveyard.",
-     "the deck check never saw this work: Unholy Heat deals 2 damage to target creature or planeswalker."
     ],
     "Vengeful Regrowth": [
      "the deck check never saw this work: Create that many 4/2 green Plant Warrior creature tokens with reach.",
@@ -5529,8 +5490,7 @@
     ],
     "Thieves' Tools": [
      "the deck check never saw this work: Equipped creature can't be blocked as long as its power is 3 or less.",
-     "the deck check never saw this work: When this Equipment enters, create a Treasure token.",
-     "the engine can't yet do: Equipped creature can't be blocked as long as its power is 3 or less."
+     "the deck check never saw this work: When this Equipment enters, create a Treasure token."
     ],
     "Unstoppable Slasher": [
      "the deck check never saw this work: When this creature dies, if it had no counters on it, return it to the battlefield tapped under its owner's control with two stun counters on it."

@@ -900,6 +900,7 @@ class Game {
       break;
     }
     if (obj.def.isCreature) this.turnLog('entered').push({ def: obj.def, obj, token: !!obj.isToken });
+    if (obj.def.isLand) this.landEnteredKey = this.table ? this.table.turnId() : this.turnKey;   // "if you had a land enter the battlefield under your control this turn"
     obj.sick = true; obj.enteredTurn = this.turn; obj.tapped = !!opts.tapped || this._entersTapped(obj);
     if (!obj.tapped && this.table) { const et = this.table.locked(this, 'enter_tapped'); if (et && et.some(x => x.l.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t))))) obj.tapped = true; }
     if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
@@ -3150,7 +3151,26 @@ class Game {
   castable(obj, mode) {
     if (this._inCastable) return this._castable(obj, mode);
     this._inCastable = true;
-    try { return this._castable(obj, mode); } finally { this._inCastable = false; this._reserve = null; }
+    try {
+      const r = this._castable(obj, mode);
+      // A modal instant or sorcery none of whose modes can be chosen (each needs a target that is not there) cannot be cast (601.2c).
+      if (r && obj.def && !obj.def.isPermanent && !obj.def.isLand && !this.modesStartable(obj.def.statics.flatMap(x => (x.a && x.a.effects) || []), obj, obj.def.text, true)) return null;
+      return r;
+    } finally { this._inCastable = false; this._reserve = null; }
+  }
+  /**
+   * Can a spell or ability with these effects be started as far as its modes go? False only when it is modal ("choose
+   * one —"), it must choose at least one mode, and no mode can be chosen now (effects.legalModes: every mode needs a
+   * target that is not there). 601.2c, 602.2b.
+   */
+  modesStartable(effs, obj, text, spell) {
+    for (const e of effs || []) {
+      if (!e || e.op !== 'modal' || !e.modes || !Array.isArray(e.modes.options) || !e.modes.options.length) continue;
+      if (/\bchoose up to\b|\bany number\b|\byour choice of\b/i.test(String(e.text || '') + ' ' + String(text || ''))) continue;      // no mode at all is a legal choice
+      const legal = effects.legalModes(this, e, { src: obj, abilityText: text || '', spell: false, asSpell: !!spell });
+      if (legal && !legal.length) return false;
+    }
+    return true;
   }
   _castable(obj, mode) {
     // Prototype (718.3): cast with its prototype mana cost, colour, power and toughness. Disturb (702.146): from the
@@ -3542,15 +3562,16 @@ class Game {
     if (!m) return false;
     return m.modes.options.every(opt => this.targetsAvailable(opt, obj));
   }
-  /** Has every targeted effect in this list at least one legal target now (permanents on the battlefield, cards in graveyards; players always)? */
-  targetsAvailable(list, obj) {
+  /** Has every targeted effect in this list at least one legal target now (permanents on the battlefield, cards in graveyards; players always)? `o2.notSelf`: `obj` itself is not one ("another target"). */
+  targetsAvailable(list, obj, o2) {
     for (const e of list || []) {
-      if (e.op === 'branch' && e.sub && !e.condition && !this.targetsAvailable(e.sub, obj)) return false;
+      if (e.op === 'branch' && e.sub && !e.condition && !this.targetsAvailable(e.sub, obj, o2)) return false;
       const f = e.target && e.target.object;
-      if (!f || !e.target.n_targets || e.target.up_to || f.all || f.or_self || !/\btarget\b/i.test(String(e.text || f.text || 'target'))) continue;
+      if (!f || !e.target.n_targets || e.target.up_to || f.all || f.or_self || !/\btarget\b/i.test(String(e.text || (o2 && o2.words) || f.text || 'target'))) continue;
       const tys = f.types || [];
       if (tys.length && tys.every(t => t === 'player' || t === 'opponent' || t === 'planeswalker') && tys.some(t => t !== 'planeswalker')) continue;   // "target player or planeswalker": a player is always there
       if (/\b(any target|target player or|or player)\b/i.test(String(e.text || f.text || ''))) continue;
+      if (e.target.who === 'target_player' || e.target.who === 'target_opponent' || /\btarget (?:player|opponent)'s (?:graveyard|library|hand)\b/i.test(String(e.text || f.text || ''))) continue;   // the target is a player ("exile target player's graveyard")
       const any = Object.assign({}, f, { controller: null });
       const own = f.controller === 'you', theirs = f.controller === 'opp';
       if (f.zone === 'graveyard' || e.zone_from === 'graveyard') {
@@ -3558,9 +3579,18 @@ class Game {
         if (!gys.flat().some(o => o !== obj && (() => { try { return F.matches(this, Object.assign({}, any, { zone: null }), o, obj); } catch (_) { return false; } })())) return false;
         continue;
       }
+      // "target spell" (Hullbreaker Horror's "return target spell you don't control"): a spell on the stack other than this
+      // one; "you don't control" / an opponent's: someone else's. Which kinds of spell it may be is left to the pick itself.
+      if (f.zone === 'stack' || ((f.types || []).length && f.types.every(t => /^(?:spell|instant|sorcery|creature|noncreature|artifact|enchantment|planeswalker)$/i.test(t)) && f.types.some(t => /^spell$/i.test(t)) && /\btarget\b[^.]*\bspell\b/i.test(String(e.text || f.text || '')))) {
+        if (!this.table) continue;
+        const notMine = theirs || /you don'?t control/i.test(String(e.text || f.text || ''));
+        if (!this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj !== obj && it.obj.zone === 'stack' && !(notMine && it.g === this))) return false;
+        continue;
+      }
       if (f.zone && f.zone !== 'battlefield') continue;
       const pool = own ? this.bf : theirs ? this.foreignBf() : this.bf.concat(this.foreignBf());
-      const ok = pool.some(o => { const h = o.home || this; if (h.hasKw(o, 'shroud') || (h !== this && (h.hasKw(o, 'hexproof') || h.hasKw(o, 'protection')))) return false; try { return F.matches(this, any, o, obj); } catch (_) { return false; } });
+      const ok = pool.some(o => { if (o2 && o2.notSelf && o === obj) return false; const h = o.home || this;      // notSelf: "another target …"
+        if (h.hasKw(o, 'shroud') || (h !== this && (h.hasKw(o, 'hexproof') || h.hasKw(o, 'protection')))) return false; try { return F.matches(this, any, o, obj); } catch (_) { return false; } });
       if (!ok) return false;
     }
     return true;
@@ -4104,6 +4134,7 @@ class Game {
     const a = rec.a; let c = a.cost || {};
     if (this.table && this.table.splitSecond() && !isManaAbility(a)) return null;                   // 702.61a
     if (obj.zone !== 'battlefield' || (!rec.granted && !this.active(obj, rec))) return null;
+    if (!isManaAbility(a) && !this.modesStartable(a.effects, obj, a.text)) return null;            // a modal ability with no mode that can be chosen (602.2b)
     // "Remove target attacking creature you control from combat" (Reconnaissance): no legal target outside combat.
     { const tm = /\btarget attacking creature( you control)?\b/i.exec(a.text || '');
       if (tm && !(tm[1] ? this.bf : this.bf.concat(this.foreignBf())).some(o => o.attacking && this.isCreature(o))) return null; }

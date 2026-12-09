@@ -1,4 +1,5 @@
 'use strict';
+const RMODAL = require('../sim/read/modal');
 // engine2/live — the person's seat.
 //
 // The person's seat is an ordinary engine `Game` built from their deck. The engine runs it by the
@@ -332,14 +333,16 @@ function makeHumanPilot(D) {
       if (ctx && ctx.src && ctx.src.spreePicks && ctx.src.def.keywords.has('spree')) return ctx.src.spreePicks;   // chosen as it was cast (driver castIntent)
       const opts = (e.modes && e.modes.options) || [];
       const k = Math.max(1, (e.modes && e.modes.choose) || 1);
-      if (opts.length <= k && !(e.modes && e.modes.upTo)) return opts.map((_, i) => i);      // "you may choose both instead" still asks: one or both
+      const legal = (e.modes && e.modes.legal) || opts.map((_, i) => i);                    // the modes with a legal target: only these are shown
+      const upTo1 = /\bchoose up to one\b/i.test(e.text || '');
+      if (legal.length <= k && !(e.modes && e.modes.upTo) && !upTo1) return legal.slice();    // "you may choose both instead" still asks: one or both
       const dflt = ai.chooseModes(g, e, ctx);
-      const texts = opts.map((o, i) => (o.map(x => x.text || (x.op === 'create_token' && x.token && x.token.name ? `Create a ${x.token.name} token` : x.op)).join(' ').trim() || 'mode ' + (i + 1)).slice(0, 120));
+      const texts = opts.map((o, i) => (RMODAL.wordsOf(e, i) || o.map(x => x.text || (x.op === 'create_token' && x.token && x.token.name ? `Create a ${x.token.name} token` : x.op)).join(' ').trim() || 'mode ' + (i + 1)).slice(0, 120));
       const upToOne = /\bchoose up to one\b/i.test(e.text || '');
       const lo = upToOne ? 0 : e.modes && e.modes.upTo ? 1 : k;          // "you may choose two instead" (Flame of Anor): one or two
-      return D.ask({ kind: 'modes', card: ctx && ctx.src ? D.opt(ctx.src) : null, min: lo, max: k, options: texts.map((text, index) => ({ index, text })), default: { modes: dflt },
+      return D.ask({ kind: 'modes', card: ctx && ctx.src ? D.opt(ctx.src) : null, min: lo, max: k, options: texts.map((text, index) => ({ index, text })).filter(o => legal.includes(o.index)), default: { modes: dflt },
         text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${upToOne ? 'up to one mode' : lo < k ? 'one or ' + (k === 2 ? 'two' : k) + ' modes' : k === 1 ? 'one mode' : k + ' modes'}` }, a => {
-        const picks = [...new Set([].concat((a && a.modes) || []).map(Number).filter(i => i >= 0 && i < opts.length))];
+        const picks = [...new Set([].concat((a && a.modes) || []).map(Number).filter(i => legal.includes(i)))];
         return picks.length >= lo && picks.length <= k ? picks : dflt;
       });
     },

@@ -1867,7 +1867,7 @@ function makePilot(options) {
       // unless the deck is one that eats (a permanent out that cares about Food).
       const foodDeck = g.bf.some(o => /\bfood\b/i.test(o.def.text || '') && !/create a food token\.?$/i.test((o.def.text || '').trim()) && o.def.name !== (ctx.src && ctx.src.def.name));
       const tie = o => { const t = o.length === 1 && o[0].op === 'create_token' && o[0].token ? String(o[0].token.name || '') : ''; return /^treasure$/i.test(t) ? (foodDeck ? 0 : 0.5) : /^food$/i.test(t) && foodDeck ? 0.5 : 0; };
-      const opts = e.modes.options.map((o, i) => ({ i, v: effects.estimate(g, o, ctx) + tie(o) })).sort((a, b) => b.v - a.v);
+      const opts = e.modes.options.map((o, i) => ({ i, v: effects.estimate(g, o, ctx) + tie(o) })).filter(o => !e.modes.legal || e.modes.legal.includes(o.i)).sort((a, b) => b.v - a.v);      // modes.legal: the modes with a legal target (effects.legalModes)
       const upToOne = /\bchoose up to one\b/i.test(e.text || '');
       const picks = opts.filter(o => o.v > 0).slice(0, Math.max(1, e.modes.choose || 1));
       // "you may choose two instead" (Flame of Anor): a second mode costs nothing, so take it unless it hurts
