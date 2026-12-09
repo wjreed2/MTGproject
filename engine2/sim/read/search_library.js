@@ -1,0 +1,356 @@
+'use strict';
+// Reader for the part search_library (P17, 9 Dec): searching a library (CR 701.23), and the picks the data files under the
+// same op ("put one of them into your hand" after a look or a reveal). Every wording decision is made here, once, when the
+// card is loaded; effects.js OPS.search_library reads only the fields written under `e.rd`:
+//
+//   key      the words it was read from
+//   form     'search'   a player searches a library (701.23)
+//            'among'    a pick from the cards just looked at / revealed (ctx.revealed), no search: `find`, `n`, `to`, `rest`
+//            'that'     "put that card into your hand / onto the battlefield": the card the reveal before it found
+//            'rest'     "and the rest on the bottom of your library in a random order": only the cards still looked at
+//            'shuffle'  "shuffle your library" / "if you search your library this way, shuffle" (`ifSearched`)
+//            'replace'  Aven Mindcensor: "that player searches the top N cards of that library instead" (`top`; 701.23f);
+//                       read by the handler of every search, never run on its own
+//            'by'       another part does it (`by`: 'manifest' / 'cloak')
+//            'part'     the words were read with the search sentence before it (done there)
+//   whose    whose library: 'you' | 'aim' (the target player / opponent chosen as it went on the stack) | 'each' (each
+//            player, their own) | 'opps' (each opponent, their own) | 'controller' (its controller / owner: of the permanent
+//            the ability acted on) | 'that' (that player: the one the event or the earlier part is about)
+//   searcher 'owner' (the library's owner searches it) | 'you' (you search another player's library: Bribery, Praetor's Grasp)
+//   may      the searcher may choose not to search (701.23g: and may search even when the rest is impossible)
+//   zones    ['library'] or ['library', 'graveyard'] ("library and/or graveyard")
+//   topN     "search the top N cards of your library"
+//   find     what may be found: { any } ("a card": no stated quality, 701.23d: as many as possible must be found) or
+//            { alts: [{ types, notTypes, subs, supers, notSupers, colours, colourless, multi, permanent }], mv: { op, n |
+//            'x' | ref: 'self'|'sac'|'evt', plus }, name: <lower-case name>, diffNames, basicType, notNamesOf: <subtype> }
+//            (a stated quality, 701.23b: the searcher may find fewer, even none)
+//   n        a number | 'x' | 'data' (the data's own n: filter.quantity) | 'all' (any number of)
+//   upTo     "up to N"
+//   reveal   the found cards are revealed (701.23e: otherwise not)
+//   to       'hand' | 'battlefield' | 'graveyard' | 'exile' | 'top' (on top of the library after the shuffle, 701.24b) |
+//            'bottom' | null (stays where it is: the next part takes "that card")
+//   toWhose  'owner' (the card's owner's zone) | 'you' ("under your control" / "into your hand" from another's library)
+//   tapped, faceDown
+//   split    { n, to, tapped, rest } "put one onto the battlefield tapped and the other into your hand"
+//   rest     (among) where the cards not picked go: 'bottom_random' | 'bottom_any' | 'graveyard' | 'hand' | null
+//   shuffle  the searched library is shuffled (only when the words say so: no shuffle otherwise)
+//   unread   the words not understood: the handler records a gap (Game#skip) and does nothing, never a guess
+//
+// parse(def) is called from cards.js; read(e, a, def) is also called lazily for effects built at run time.
+
+const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const norm = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+const lc = s => norm(s).toLowerCase();
+const numOf = w => (w == null ? null : NUM[w] != null ? NUM[w] : /^\d+$/.test(w) ? +w : w === 'x' ? 'x' : null);
+const COLOURS = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+const TYPES = new Set(['land', 'creature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker', 'battle', 'kindred', 'tribal']);
+const SUPERS = new Set(['basic', 'legendary', 'snow']);
+const BASIC_TYPES = ['plains', 'island', 'swamp', 'mountain', 'forest'];
+const STOP = new Set(['card', 'cards', 'the', 'a', 'an', 'of', 'and', 'with', 'that', 'type']);
+
+/** The ability's words, lower case, reminder text gone, the card's own name as "~". */
+function clean(t, def) {
+  let s = String(t || '');
+  if (def && def.name) {
+    const names = [def.name].concat(def.name.includes(' // ') ? def.name.split(' // ') : [], def.name.includes(',') ? [def.name.split(',')[0]] : []);
+    for (const nm of names.filter(Boolean).sort((a, b) => b.length - a.length)) s = s.split(nm).join('~');
+  }
+  return s.replace(/\([^)]*\)/g, ' ').toLowerCase().split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+}
+/** The doing part of an ability: after its cost ("{T}, Sacrifice …:") or its trigger head ("When …,"). */
+function body(t) {
+  let s = t;
+  const colon = /^[^"]*?:\s/.exec(s); if (colon && !/^(?:when|whenever|at|if)\b/.test(s)) s = s.slice(colon[0].length);
+  const head = /^(?:when|whenever|at the beginning of|at)\b[^,]*,\s*/.exec(s); if (head) s = s.slice(head[0].length);
+  return s.replace(/^(?:chapter [ivx]+|[ivx]+(?:, [ivx]+)*) — /, '');
+}
+function sentences(t) { return body(t).split(/\n+|(?<=\.)\s+(?=[a-z~])/).map(x => x.trim().replace(/^(?:•|-)\s*/, '').replace(/^[a-z0-9 ,'!-]+ — /, '')).filter(Boolean); }
+const strip = s => s.replace(/[.\s]+$/, '');
+
+// ---------------------------------------------------------------------------------------------------- what may be found
+/** "basic forest, plains, or island" / "instant or sorcery" / "legendary creature" → alternatives, or null (not read). */
+function descOf(desc) {
+  const d = desc.trim();
+  if (!d) return { any: true };
+  const parts = d.split(/,? and\/or |,? or |, /).map(x => x.trim().replace(/^(?:a|an) /, '')).filter(Boolean);
+  const alts = [];
+  for (const p of parts) {
+    const alt = { types: [], notTypes: [], subs: [], supers: [], notSupers: [], colours: [] };
+    for (const w of p.split(/\s+/)) {
+      if (STOP.has(w)) continue;
+      if (TYPES.has(w)) alt.types.push(w === 'tribal' ? 'kindred' : w);
+      else if (SUPERS.has(w)) alt.supers.push(w);
+      else if (/^non-?/.test(w) && TYPES.has(w.replace(/^non-?/, ''))) alt.notTypes.push(w.replace(/^non-?/, ''));
+      else if (/^non-?/.test(w) && SUPERS.has(w.replace(/^non-?/, ''))) alt.notSupers.push(w.replace(/^non-?/, ''));
+      else if (COLOURS[w]) alt.colours.push(COLOURS[w]);
+      else if (w === 'colorless') alt.colourless = true;
+      else if (w === 'multicolored') alt.multi = true;
+      else if (w === 'monocolored') alt.mono = true;
+      else if (w === 'permanent') alt.permanent = true;
+      else if (w === 'historic') alt.historic = true;
+      else if (/^[a-z][a-z'-]*$/.test(w) && !/^(?:with|that|from|other|than|named|this|your|their|its|each)$/.test(w)) alt.subs.push(w);
+      else return null;
+    }
+    alts.push(alt);
+  }
+  // "a basic Forest, Plains, or Island card": the first item's supertypes are shared by land-type items after it
+  if (alts.length > 1 && alts.every(a => a.subs.length === 1 && BASIC_TYPES.includes(a.subs[0]) && !a.types.length)) for (const a of alts.slice(1)) if (!a.supers.length) a.supers = alts[0].supers.slice();
+  // "a Human or artifact card": an item that is only a subtype stays a subtype
+  return { alts };
+}
+/** The words after "card(s)": "with mana value 3 or less", "named ~", "with different names" … → fields, or null. */
+function qualOf(q, find) {
+  let s = ' ' + q.trim();
+  let m;
+  const eat = re => { const x = re.exec(s); if (!x) return null; s = s.slice(0, x.index) + ' ' + s.slice(x.index + x[0].length); return x; };
+  if ((m = eat(/\s+with mana value (\d+|x) or (less|greater)(?:, where x is (\d+) plus the sacrificed creature'?s mana value)?/))) find.mv = { op: m[2] === 'less' ? '<=' : '>=', n: m[3] ? null : (m[1] === 'x' ? 'x' : +m[1]), ref: m[3] ? 'sac' : undefined, plus: m[3] ? +m[3] : undefined };
+  else if ((m = eat(/\s+with mana value (?:less than or )?equal to (?:(\d+) plus )?(?:the sacrificed creature'?s|that (?:aura|creature|card|enchantment|artifact)'?s?|the (?:exiled|destroyed) creature'?s)(?: mana value)?/))) find.mv = { op: /less than/.test(m[0]) ? '<=' : '=', ref: /sacrificed/.test(m[0]) ? 'sac' : 'evt', plus: m[1] ? +m[1] : 0 };
+  else if ((m = eat(/\s+with mana value less than or equal to that (aura|creature|card)\b/))) find.mv = { op: '<=', ref: 'evt', plus: 0 };
+  else if ((m = eat(/\s+with (?:the same mana value as|mana value equal to) (?:this card|~|this creature)(?:'s mana value)?/))) find.mv = { op: '=', ref: 'self', plus: 0 };
+  else if ((m = eat(/\s+with mana value (\d+)\b(?! or)/))) find.mv = { op: '=', n: +m[1] };
+  if ((m = eat(/\s+with (power|toughness) (\d+) or (less|greater)/))) find.stat = { k: m[1], op: m[3] === 'less' ? '<=' : '>=', n: +m[2] };
+  if ((m = eat(/\s+with mana cost ((?:\{[^}]+\}(?:,? or )?)+)/))) find.costs = m[1].split(/,? or /).map(x => x.trim());
+  if ((m = eat(/\s+named ~/))) find.name = 'self';
+  else if ((m = eat(/\s+named ([a-z0-9][a-z0-9 ,'-]*?)(?=$| with )/))) find.name = m[1].trim();
+  if (eat(/\s+with different names/)) find.diffNames = true;
+  if (eat(/\s+with a basic land type/)) find.basicType = true;
+  if ((m = eat(/\s+with a different name than each ([a-z]+) you control/))) find.notNamesOf = m[1].replace(/s$/, '');
+  return s.trim() ? null : find;
+}
+
+// ---------------------------------------------------------------------------------------------------- the search sentence
+const WHO_RE = /^(?:then )?(?:(you|each player|each opponent|each other player|target player|target opponent|that player|its controller|its owner|their controller|they|he or she) )?(may )?(?:search|searches) /;
+const ZONE_RE = /^(your|their|his or her|its controller's|its owner's|target player's|target opponent's|that player's|an opponent's|each player's|each opponent's) (library and\/or graveyard|graveyard and\/or library|library and graveyard|library|graveyard, hand, and library|graveyard, hand, and\/or library|hand and library|graveyard and library|graveyard|hand)\b/;
+const COUNT = '(up to )?(a|an|one|two|three|four|five|six|seven|x|any number of|\\d+)';
+const FIND_RE = new RegExp('^for ' + COUNT + ' (?:(.*?) )??(cards?)(.*?)(?=(?:,|\\.)? (?:and )?(?:then )?(?:reveal|put|puts|exile|exiles|shuffle|shuffles|cast|attach)\\b|, then|\\.|$)');
+
+function searchWords(s, rd) {
+  let m = WHO_RE.exec(s);
+  if (!m) { rd.unread = 'search: ' + s.slice(0, 60); return rd; }
+  const subj = m[1] || 'you'; rd.may = !!m[2];
+  let rest = s.slice(m[0].length);
+  // "search the top four cards of your library for"
+  const tn = /^the top (\w+) cards of /.exec(rest); if (tn) { rd.topN = numOf(tn[1]); rest = rest.slice(tn[0].length); }
+  const z = ZONE_RE.exec(rest);
+  if (!z) { rd.unread = 'search where: ' + rest.slice(0, 50); return rd; }
+  const whoseW = z[1], zoneW = z[2];
+  rest = rest.slice(z[0].length).trim();
+  if (zoneW === 'library') rd.zones = ['library'];
+  else if (/^(?:library and\/or graveyard|graveyard and\/or library|library and graveyard|graveyard and library)$/.test(zoneW)) rd.zones = ['library', 'graveyard'];
+  else { rd.unread = 'search zones: ' + zoneW; return rd; }
+  // whose library, and who searches it
+  if (whoseW === 'your') { rd.whose = subj === 'you' ? 'you' : null; rd.searcher = 'owner'; }
+  else if (/^(?:their|his or her)$/.test(whoseW)) {
+    rd.searcher = 'owner';
+    rd.whose = { 'each player': 'each', 'each opponent': 'opps', 'each other player': 'opps', 'target player': 'aim', 'target opponent': 'aim', 'that player': 'that', 'its controller': 'controller', 'its owner': 'controller', 'their controller': 'controller', they: 'that', 'he or she': 'that' }[subj] || null;
+  } else if (subj === 'you' && /^(?:target player's|target opponent's)$/.test(whoseW)) { rd.whose = 'aim'; rd.searcher = 'you'; }
+  else if (subj === 'you' && /^(?:its controller's|its owner's)$/.test(whoseW)) { rd.whose = 'controller'; rd.searcher = 'you'; }
+  else if (subj === 'you' && whoseW === "that player's") { rd.whose = 'that'; rd.searcher = 'you'; }
+  else if (subj === 'you' && whoseW === "each opponent's") { rd.whose = 'opps'; rd.searcher = 'you'; }
+  if (!rd.whose) { rd.unread = 'whose library: ' + subj + ' / ' + whoseW; return rd; }
+  // what is searched for
+  rest = rest.replace(/^(for (?:a|an|one) [a-z ,'-]*?)cards? or (?:an? )?(?=(?:[a-z'-]+ ){0,3}cards?\b)/, '$1or ');
+  const f = FIND_RE.exec(rest);
+  if (!f) { rd.unread = 'search for: ' + rest.slice(0, 60); return rd; }
+  rd.upTo = !!f[1] || f[2] === 'any number of';
+  rd.n = f[2] === 'any number of' ? 'all' : numOf(f[2]);
+  const desc = descOf(f[3] || '');
+  if (!desc) { rd.unread = 'search for: ' + (f[3] || '') + ' card'; return rd; }
+  const find = desc.any ? {} : { alts: desc.alts };
+  if (!qualOf(f[5] || '', find)) { rd.unread = 'search qualifier: ' + f[5].trim().slice(0, 50); return rd; }
+  if (desc.any && !find.mv && !find.name && !find.basicType && !find.notNamesOf) find.any = true;
+  rd.find = find;
+  return actions(rest.slice(f[0].length), rd, 'search');
+}
+
+/** What is done with the found or picked cards: reveal, where they go, shuffle; anything else is not read. */
+function actions(r, rd, form) {
+  let s = ' ' + r.replace(/\s+/g, ' ');
+  for (const t of rd._sibPre || []) if (t && s.includes(t)) s = s.replace(t, ' ');     // another op's words (Peregrination's "shuffle, then scry 1")
+  let m;
+  const eat = re => { const x = re.exec(s); if (!x) return null; s = s.slice(0, x.index) + ' ' + s.slice(x.index + x[0].length); return x; };
+  const OBJ = '(?:it|them|that card|those cards|the card|both|those|the chosen cards?|all of them|each of them|the cards)';
+  const HAND = "into (?:your|their|his or her|its owner's|that player's) hand";
+  const ZONE = '(into (?:your|their|his or her|its owner\'s|that player\'s) hand|onto the battlefield(?: tapped)?(?: under (?:your|their|its owner\'s) control)?|into (?:your|their|its owner\'s|that player\'s) graveyard|on the bottom of (?:your|their) library|on top of (?:your|their) library)';
+  if (eat(new RegExp('\\b(?:and )?reveals? ' + OBJ + '\\b'))) rd.reveal = true;
+  if ((m = eat(/\b(?:and |, )?(?:then )?(?:that player |they )?shuffles?(?: (?:your|their) library)?(?:,? and puts? (?:that card|it|them|those cards|the card) on top(?: of (?:your|their) library)?( in any order)?)/))) { rd.shuffle = true; rd.to = 'top'; rd.toWhose = 'owner'; if (m[1]) rd.anyOrder = true; }
+  if ((m = eat(new RegExp('\\b(?:and )?puts? (one|two|three|\\w+) (?:of (?:them|those cards) )?' + ZONE + ' and the (?:other|others|rest) ' + ZONE)))) {
+    const z1 = zoneOf(m[2]), z2 = zoneOf(m[3]);
+    rd.split = { n: numOf(m[1]), to: z1.to, tapped: z1.tapped, rest: z2.to, restTapped: z2.tapped }; rd.to = 'split'; rd.toWhose = z1.whose;
+  } else if ((m = eat(new RegExp('\\b(?:and )?(?:then )?puts? ' + OBJ + ' ' + ZONE)))) { const z = zoneOf(m[1]); rd.to = z.to; rd.tapped = z.tapped; rd.toWhose = z.whose; }
+  else if ((m = eat(new RegExp('\\b(?:and )?exiles? ' + OBJ + '( face down)?')))) { rd.to = 'exile'; rd.faceDown = !!m[1]; rd.toWhose = 'owner'; }
+  if (eat(/\b(?:and |, )?(?:then )?(?:that player |they )?(?:shuffles?|shuffle)(?: (?:your|their|that) library)?\b/)) rd.shuffle = true;
+  void HAND;
+  for (const t of rd._sib || []) if (t && s.includes(t)) s = s.replace(t, ' ');
+  delete rd._sib;
+  const left = s.replace(/[,.]/g, ' ').replace(/\b(?:and|then)\b/g, ' ').trim();
+  if (left) { rd.unread = (form === 'search' ? 'after the search: ' : 'pick: ') + left.slice(0, 60); return rd; }
+  if (rd.to === undefined) rd.to = null;
+  if (rd.shuffle === undefined) rd.shuffle = false;
+  return rd;
+}
+function zoneOf(w) {
+  if (/hand$/.test(w)) return { to: 'hand', whose: /^into (?:your)/.test(w) ? 'you' : 'owner' };
+  if (/^onto the battlefield/.test(w)) return { to: 'battlefield', tapped: /tapped/.test(w), whose: /under your control/.test(w) ? 'you' : 'owner' };
+  if (/graveyard$/.test(w)) return { to: 'graveyard', whose: 'owner' };
+  if (/^on the bottom/.test(w)) return { to: 'bottom', whose: 'owner' };
+  return { to: 'top', whose: 'owner' };
+}
+
+// ---------------------------------------------------------------------------------------------------- picks without a search
+const PICK_RE = new RegExp('^(?:then )?(?:you may )?(?:(reveal) )?' + COUNT.replace('(a|an|one', '(a|an|one|all') + ' (?:(.*?) )?(cards?)( from among them| from among (?:those cards|the revealed cards|the cards revealed this way)| revealed this way| of them| of those cards)(.*)$');
+
+function pickWords(s, rd) {
+  let m;
+  if (/^(?:you may )?shuffle your library$/.test(s)) { rd.form = 'shuffle'; return rd; }
+  if (/^if you search your library this way, shuffle$/.test(s)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
+  if ((m = /^(?:then )?(?:and )?(?:you may )?put (?:that card|it) (into your hand|onto the battlefield(?: tapped)?)( and the rest on the bottom of your library in (?:a random|any) order)?$/.exec(s))) {
+    rd.form = 'that'; const z = zoneOf(m[1]); rd.to = z.to; rd.tapped = !!z.tapped; rd.may = /you may/.test(s);
+    rd.rest = m[2] ? (/random/.test(m[2]) ? 'bottom_random' : 'bottom_any') : null; return rd;
+  }
+  if ((m = /^(?:and )?the rest (?:on the bottom of your library in (a random|any) order|into your graveyard|into your hand)\.?$/.exec(s))) {
+    rd.form = 'rest'; rd.rest = m[1] ? (m[1] === 'a random' ? 'bottom_random' : 'bottom_any') : /graveyard/.test(s) ? 'graveyard' : 'hand'; return rd;
+  }
+  // "put one of them into your hand", "put two of those cards into your hand"
+  if ((m = /^(?:then )?(?:you may )?put (a|an|one|two|three|\w+) of (?:them|those cards) (into your hand|onto the battlefield(?: tapped)?|into your graveyard)(.*)$/.exec(s))) {
+    rd.form = 'among'; rd.n = numOf(m[1]); rd.find = { any: true }; const z = zoneOf(m[2]); rd.to = z.to; rd.tapped = !!z.tapped; rd.may = /you may/.test(s);
+    return restOf(m[3], rd);
+  }
+  // "you may reveal a creature card from among them and put it into your hand", "put up to two land cards from among them onto the battlefield tapped"
+  const pm = /^(?:then )?(you may )?(reveal |put )(.*)$/.exec(s);
+  if (pm) {
+    const body2 = pm[3];
+    const f = new RegExp('^' + COUNT + ' (?:(.*?) )?(cards?)( from among them| from among (?:those cards|the revealed cards)| revealed this way)(.*)$').exec(body2);
+    if (f) {
+      rd.form = 'among'; rd.may = !!pm[1]; rd.reveal = pm[2] === 'reveal ';
+      rd.upTo = !!f[1] || f[2] === 'any number of'; rd.n = f[2] === 'any number of' ? 'all' : numOf(f[2]);
+      const desc = descOf(f[3] || '');
+      if (!desc) { rd.unread = 'pick: ' + (f[3] || '') + ' card'; return rd; }
+      rd.find = desc.any ? { any: true } : { alts: desc.alts };
+      let tail = f[6].trim();
+      const zm = /^(?:and put (?:it|them) )?(into your hand|onto the battlefield(?: tapped)?|into your graveyard)(.*)$/.exec(tail);
+      if (!zm) { rd.unread = 'pick: ' + s.slice(0, 60); return rd; }
+      const z = zoneOf(zm[1]); rd.to = z.to; rd.tapped = !!z.tapped;
+      return restOf(zm[2], rd);
+    }
+  }
+  rd.unread = 'pick: ' + s.slice(0, 60);
+  return rd;
+}
+function restOf(t, rd) {
+  const s = t.trim().replace(/^,\s*/, '').replace(/\.$/, '');
+  if (!s) { rd.rest = null; return rd; }
+  let m;
+  if ((m = /^and (?:put )?the rest (?:on the bottom of your library in (a random|any) order|into your graveyard|into your hand)$/.exec(s))) { rd.rest = m[1] ? (m[1] === 'a random' ? 'bottom_random' : 'bottom_any') : /graveyard/.test(s) ? 'graveyard' : 'hand'; return rd; }
+  rd.unread = 'pick, then: ' + s.slice(0, 50);
+  return rd;
+}
+
+// ---------------------------------------------------------------------------------------------------- read
+/**
+ * Read one search_library effect. `a` is the ability it belongs to (its words hold what an effect filed without text says).
+ * `done` (from parse) is the set of sentences an earlier search effect of the same ability read already.
+ */
+function read(e, a, def, done) {
+  const own = strip(clean(e.text, def));
+  let at = clean(a && a.text, def);
+  // A keyword that is a search (702.29 typecycling, 702.53 transmute): its reminder text is the search.
+  { const kc = /^(basic land|[a-z]+)cycling\b/.exec(at), tm = /^transmute\b/.test(at);
+    if (kc && !/\bsearch\b/.test(at)) at = 'search your library for a' + (/^[aeiou]/.test(kc[1]) ? 'n ' : ' ') + kc[1] + ' card, reveal it, put it into your hand, then shuffle.';
+    else if (tm && !/\bsearch your library\b/.test(at.replace(/^transmute[^(]*/, ''))) at = 'search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle.';
+    else if (tm) at = 'search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle.'; }
+  const key = [own, at.length, e.target && e.target.who, e.zone_to || ''].join('|');
+  if (e.rd && e.rd.key === key) return e.rd;
+  const rd = { key, form: 'search' };
+  const ss = sentences(at);
+  // Aven Mindcensor: a replacement of every search an opponent makes (701.23f)
+  { const mm = /\bif an opponent would search a library, that player searches the top (\w+) cards of that library instead\b/.exec(at);
+    if (mm) { rd.form = 'replace'; rd.top = numOf(mm[1]); rd.scope = 'opps'; if (rd.top == null) rd.unread = 'searches the top: ' + mm[1]; return rd; } }
+  if (/\b(?:manifest|cloak)\b/.test(own + ' ' + lc(e.keyword))) { rd.form = 'by'; rd.by = /cloak/.test(own) ? 'cloak' : 'manifest'; return rd; }
+  // the sentence(s) that hold this effect: its own words, else the ability's sentence that searches
+  let i = own ? ss.findIndex(x => strip(x).includes(own) || own.includes(strip(x))) : ss.findIndex((x, k) => /\bsearch(?:es)?\b/.test(x) && !(done && done.has(k)));
+  if (i < 0 && own) i = ss.findIndex(x => strip(x).includes(own.slice(0, 30)));
+  // a search whose words are only partly in the effect ("put it onto the battlefield tapped, then shuffle"): the sentence
+  // that holds them starts with the search
+  if (i < 0 && !own) i = ss.findIndex(x => /\bfrom among (?:them|those cards)\b|\brevealed this way\b/.test(x));
+  if (i < 0 && !own) return Object.assign(rd, { unread: 'no words' });
+  let s = i >= 0 ? strip(ss[i]) : own;
+  if (/^if you search your library this way, shuffle$/.test(s) || /^if you search your library this way, shuffle$/.test(own)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
+  // Tempt with Discovery: "For each opponent who searches a library this way, search your library for …" (701.23h: one search for that many)
+  if (/^for each opponent who searches a library this way, /.test(s)) { rd.per = 'searchers'; s = s.replace(/^for each opponent who searches a library this way, /, ''); }
+  // the sentence of another op that this effect continues ("Destroy target land. Its controller may search …"): only from the search on
+  if (!/^(?:then )?(?:you |each player |each opponent |each other player |target player |target opponent |that player |its controller |its owner |their controller |they |he or she )?(?:may )?search/.test(s)) {
+    const k = s.search(/\b(?:then )?(?:you |each player |each opponent |each other player |target player |target opponent |that player |its controller |its owner |their controller |they |he or she )?(?:may )?(?:search|searches) (?:your|their|his|its|target|that|an|each|the top)\b/);
+    if (k > 0) s = s.slice(k);
+  }
+  if (/\b(?:search|searches)\b/.test(s)) {
+    if (done && done.has(i) && !/\bsearch/.test(own)) { rd.form = 'part'; return rd; }
+    // the sentences after it that go on about the found cards ("Put one into your hand and the other into your graveyard. Then shuffle.")
+    let j = i + 1;
+    while (i >= 0 && j < ss.length && /^(?:then |put |puts |reveal |exile |that player shuffles|shuffle)/.test(ss[j]) && !/\bsearch/.test(ss[j])) { s += ', ' + strip(ss[j]); j++; }
+    if (done && i >= 0) for (let k = i; k < j; k++) done.add(k);
+    if (/^if you search your library this way, shuffle$/.test(s)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
+    const all = []; const flat = xs => { for (const x of xs || []) if (x) { all.push(x); flat(x.sub); if (x.then) flat([].concat(x.then)); if (x.else) flat([].concat(x.else)); } }; flat(a && a.effects);
+    rd._sibPre = all.filter(x => x && x !== e && !['search_library', 'reveal', 'look_at'].includes(x.op)).map(x => strip(clean(x.text, def))).filter(t => t.length > 3);
+    rd._sib = all.filter(x => x && x !== e && x.op !== 'search_library').map(x => strip(clean(x.text, def)).replace(/^then /, '')).filter(t => t.length > 3);
+    searchWords(s.replace(/^then /, ''), rd);
+    delete rd._sib; delete rd._sibPre;
+    // "Then each player who searched a library this way shuffles" (Tempt with Discovery): each search there is followed by its shuffle
+    if (!rd.unread && /\beach player who searched a library this way shuffles\b/.test(at)) rd.shuffle = true;
+    // the found cards stay where they are and a later sentence has someone choose among them (Gifts Ungiven, Intuition): not read
+    if (!rd.unread && ss.slice(i + 1).some(x => /\bchooses?\b|\bthe chosen cards?\b/.test(x))) rd.unread = 'a player chooses among the found cards: ' + (ss.slice(i + 1).find(x => /\bchooses?\b/.test(x)) || '').slice(0, 50);
+    return dataSane(rd, e);
+  }
+  if (done && done.has(i) && i >= 0) { rd.form = 'part'; return rd; }
+  return pickWords(own || s, rd);
+}
+/** The data's n where the words gave a variable amount ("X") or none; the data's zone when it disagrees is not taken. */
+function dataSane(rd, e) {
+  if (rd.unread) return rd;
+  if (rd.n === 'x') rd.n = 'data';
+  if (rd.n == null) rd.n = 1;
+  return rd;
+}
+
+function parse(def) {
+  for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities']) for (const r of def[k] || []) {
+    const a = r && (r.a || r); if (!a || !a.effects) continue;
+    const done = new Set();
+    const walk = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'search_library') e.rd = read(e, a, def, done); walk(e.sub); if (e.then) walk([].concat(e.then)); if (e.else) walk([].concat(e.else)); if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o)); } };
+    walk(a.effects);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------- matching (for the handler)
+/** Does card definition `d` fit `find`? env: { mv (the number a ref / X resolved to), selfName, notNames: Set }. */
+function fits(find, d, env) {
+  if (!find || find.any) return true;
+  if (find.alts && !find.alts.some(a => altFits(a, d))) return false;
+  if (find.mv) { const n = env.mv; if (n == null) return false; const v = d.mv || 0; if (find.mv.op === '<=' ? v > n : find.mv.op === '>=' ? v < n : v !== n) return false; }
+  if (find.name) { const want = find.name === 'self' ? lc(env.selfName) : find.name; if (lc(d.name) !== want) return false; }
+  if (find.stat) { const v = env.stat ? env.stat(d, find.stat.k) : null; if (v == null || (find.stat.op === '<=' ? v > find.stat.n : v < find.stat.n)) return false; }
+  if (find.costs && !find.costs.includes(lc(d.cost && d.cost.raw))) return false;   // "mana cost {0}": printed {0} only (a card with no mana cost has none, 202.1b)
+  if (find.basicType && !(d.isLand && BASIC_TYPES.some(t => (d.subLc || []).includes(t)))) return false;
+  if (find.notNamesOf && env.notNames && env.notNames.has(d.name)) return false;
+  return true;
+}
+function altFits(a, d) {
+  const ty = d.types || new Set(), sub = d.subLc || [], sup = d.supertypes || new Set();
+  if (a.types.some(t => !ty.has(t))) return false;
+  if (a.notTypes.some(t => ty.has(t))) return false;
+  if (a.subs.some(s => !sub.includes(s))) return false;
+  if (a.supers.some(s => !sup.has(s))) return false;
+  if (a.notSupers.some(s => sup.has(s))) return false;
+  const cols = d.colors || [];
+  if (a.colours.length && !a.colours.every(c => cols.includes(c))) return false;
+  if (a.colourless && cols.length) return false;
+  if (a.multi && cols.length < 2) return false;
+  if (a.mono && cols.length !== 1) return false;
+  if (a.permanent && !d.isPermanent) return false;
+  if (a.historic && !(ty.has('artifact') || sup.has('legendary') || sub.includes('saga'))) return false;
+  return true;
+}
+/** Is there a stated quality (701.23b: the searcher may find fewer), or only a number of cards (701.23d)? */
+const quality = find => !!find && !find.any;
+
+module.exports = { parse, read, fits, quality, descOf, BASIC_TYPES };

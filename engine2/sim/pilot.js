@@ -1,4 +1,6 @@
 'use strict';
+// P17: does a search (read/search_library.js e.rd) find a land? (a land card, a basic land card, a Forest card …)
+const searchFindsLand = e => { if (!e || e.op !== 'search_library') return false; const rd = e.rd || require('./read/search_library').read(e, null, null); return !!(rd && rd.find && rd.find.alts && rd.find.alts.some(a => a.types.includes('land') || a.subs.some(x => require('./read/search_library').BASIC_TYPES.includes(x)))); };
 const RS = require('./read/restriction');
 const RM = require('./read/add_mana');
 const RA = require('./read/activated');   // P11: ability costs read once (a.rd)
@@ -517,7 +519,7 @@ function makePilot(options) {
     let v = 0;
     for (const a of d.abilities || []) for (const e of flat(a.effects || [])) {
       if (e.op === 'mill' && (!e.target || e.target.who === 'you')) v = Math.max(v, 3);
-      else if (e.op === 'search_library') v = Math.max(v, e.zone_to === 'graveyard' ? 4 : 3);
+      else if (e.op === 'search_library') v = Math.max(v, e.rd && e.rd.to === 'graveyard' ? 4 : 3);
       else if (e.op === 'draw' || e.op === 'discard') v = Math.max(v, 1);
     }
     return (d._digs = v);
@@ -1075,7 +1077,7 @@ function makePilot(options) {
         // Never sacrifice other permanents for value, never cash in a permanent for a card —
         // except a land that turns itself into another land (fetch lands, Evolving Wilds).
         // The land searched for is in the object's types, or only in the text ("a basic land card": Escape Tunnel).
-        const findsLand = e => e.op === 'search_library' && ((e.target && e.target.object && (e.target.object.types || []).includes('land')) || /\bsearch your library for an? (basic )?(land|plains|island|swamp|mountain|forest)\b/i.test(e.text || ''));
+        const findsLand = searchFindsLand;
         const fetch = obj.def.isLand && c.sacrifice && /\bsacrifice this\b/i.test(a.text || '') && effs.some(findsLand);
         // …and a permanent built to be cashed in: Wayfarer's Bauble, Burnished Hart and Sakura-Tribe Elder for lands,
         // Seal of Primordium or Haywire Mite when an opponent has something worth the trade.
@@ -1178,7 +1180,7 @@ function makePilot(options) {
     for (const o of g.you.hand) {
       for (const rec of o.def.handAbilities) {
         const effs = rec.a.effects || [];
-        const fetchesLand = effs.some(e => e.op === 'search_library' && e.target && e.target.object && (e.target.object.types || []).includes('land'));
+        const fetchesLand = effs.some(searchFindsLand);
         const short = landsInPlay(g) + g.you.hand.filter(x => x.def.isLand).length < 4;
         if (!isDead(g, o) && !(fetchesLand && short && !o.def.isLand)) continue;
         if (effects.estimate(g, effs, { src: o }) <= 0) continue;
@@ -2526,6 +2528,19 @@ function makePilot(options) {
     },
     /** Explore (701.44a): the revealed nonland card goes to the graveyard unless it is one worth drawing next (keepOnTop). */
     chooseExploreGraveyard(g, explorer, card) { return !this.keepOnTop(g, card); },
+    /**
+     * A search (P17, 701.23): which of `cands` to find, up to `n`; at least `opts.must` (701.23d "a card": as many as there are;
+     * with a stated quality none is required, 701.23b, but the AI always takes the best it can). opts { to, must, src, reveal,
+     * lib (another player's library being searched), looked (a pick among cards looked at) }.
+     */
+    chooseSearch(g, cands, n, opts) {
+      const to = opts && opts.to;
+      // searching another player's library to exile / bin it: their best card, not ours
+      if (opts && opts.lib && (to === 'exile' || to === 'graveyard')) return cands.slice().sort((a, b) => keepValue(opts.lib, b) - keepValue(opts.lib, a)).slice(0, n);
+      return this.chooseCards(g, cands, n, to === 'top' ? 'hand' : to || 'hand');
+    },
+    /** "… in any order": the order `cards` go (first = top / first put on the bottom). The AI keeps the given order, best first for the top. */
+    chooseOrder(g, cards, where) { return where === 'library_top' ? cards.slice().sort((a, b) => priority(g, b) - priority(g, a)) : cards.slice(); },
     /** Scry / surveil: the cards worth drawing next stay on top (in their order), the rest go away. */
     chooseScry(g, cards, away) {
       const top = cards.filter(o => this.keepOnTop(g, o));

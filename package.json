@@ -25,7 +25,7 @@
     "test:e2e:collection": "node scripts/e2e-collection-op-sync.js",
     "test:e2e:compare": "node scripts/e2e-deck-compare.js",
     "build:fingerprints": "node scripts/build-print-fingerprints.js",
-    "build:watch": "npm run build && nodemon --watch js --ext js --exec 'npm run build'",
+    "build:watch": "npm run build && node scripts/sim-part-search_library-test.js && nodemon --watch js --ext js --exec 'npm run build'",
     "cap:sim": "node scripts/update-cap-ip.js --sim && npx cap sync",
     "cap:device": "node scripts/update-cap-ip.js && npx cap sync",
     "cap:sync": "npx cap sync",

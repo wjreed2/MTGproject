@@ -2793,95 +2793,107 @@ const OPS = {
     return units.length > 0;
   },
 
+  /**
+   * search_library (P17): read/search_library.js has read the words into e.rd; this reads only those fields. A search (701.23)
+   * is made by `searcher` in `whose` library: what may be found (rd.find; with a stated quality the searcher may find fewer,
+   * even none, 701.23b; "a card" must be found while there is one, 701.23d), how many, where they go, revealed or not
+   * (701.23e), shuffled only when the words say so (701.24b: the found cards going to the top are not in the shuffle).
+   * "Can't search" (a lock) stops it; Aven Mindcensor makes an opponent's search one of the top N cards (701.23f: the rest of
+   * the instruction, the shuffle and "searches" triggers still apply). Picks from cards just looked at are rd.form 'among'.
+   */
   search_library(g, e, ctx) {
-    // Tempting offer (Tempt with Discovery): "Each opponent may search their library for a land card and put it onto the
-    // battlefield." Each opponent decides (the person at a live table is asked; an AI seat takes the land while it is short
-    // of lands); ctx.tempted counts those who did, for "for each opponent who searches a library this way".
-    if (e.target && e.target.who === 'each_opponent' && /^each opponent may search their library for an? ([a-z ]+?) card and put it onto the battlefield\.?$/i.test(String(e.text || '').trim())) {
-      if (ctx.announcing || !g.table) return false;
-      const what = /for an? ([a-z ]+?) card/i.exec(e.text)[1].toLowerCase();
-      ctx.tempted = 0;
-      for (const p of g.livingOpps()) {
-        const h = p.game;
-        const ty = /^(land|creature|artifact|enchantment)$/.test(what) ? { types: [what] } : { text: what + ' card' };
-        if (!h || h.eliminated || !h.you.library.some(o => F.matches(h, ty, o, null))) continue;
-        const yes = h.pilot.chooseMay ? h.pilot.chooseMay(h, { src: ctx.src }, `search your library for a ${what} card and put it onto the battlefield`) : h.bf.filter(o => o.def.isLand).length < 9;
-        if (!yes) { g.note(`    ${h.name} declines`); continue; }
-        ctx.tempted++;
-        OPS.search_library(h, Object.assign({}, e, { target: { who: 'you', object: ty }, text: `Search your library for a ${what} card and put it onto the battlefield.` }), { src: ctx.src });
+    const rd = e.rd || RSL.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);
+    if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'search: ' + rd.unread);
+    if (rd.form === 'part' || rd.form === 'replace' || ctx.announcing) return false;
+    if (rd.form === 'by') return OPS.play_from_zone(g, Object.assign({}, e, { op: 'play_from_zone', zone_from: 'library', zone_to: 'battlefield', target: { who: 'you' } }), ctx);
+    if (rd.form === 'shuffle') { if (rd.ifSearched && !ctx.searched) return false; g.shuffle(g.you.library); g.note('    shuffles the library'); g.dirty(); return true; }
+    if (rd.form === 'among' || rd.form === 'that' || rd.form === 'rest') return pickLooked(g, e, rd, ctx);
+    const T = g.table, games = T ? T.games.filter(h => !h.eliminated) : [g];
+    const apnap = list => { if (!T) return list; const a = T.games.indexOf(T.active); return list.slice().sort((x, y) => ((T.games.indexOf(x) - a + T.games.length) % T.games.length) - ((T.games.indexOf(y) - a + T.games.length) % T.games.length)); };
+    // whose library
+    let libs;
+    if (rd.whose === 'you') libs = [g];
+    else if (rd.whose === 'each') libs = apnap(games);
+    else if (rd.whose === 'opps') libs = apnap(games.filter(h => h !== g));
+    else if (rd.whose === 'aim') {
+      const tp = ctx.tpNow, s = side(e, ctx, 'opp1');
+      const h = tp ? (tp.self ? g : tp.opp && !tp.opp.dead && tp.opp.game) : s === 'you' ? g : (oppsFor(g, s)[0] || {}).game;
+      libs = h && !h.eliminated ? [h] : [];
+    } else if (rd.whose === 'controller') {
+      const o = ctx.removed || (ctx.last && ctx.last[0]) || (ctx.evt && ctx.evt.obj);
+      const h = ctx.thatController || (o && o.home) || null;
+      if (ctx.phantom || !h) return false;
+      libs = h.eliminated ? [] : [h];
+    } else if (rd.whose === 'that') {
+      const h = ctx.thatController || (ctx.tpNow && (ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game)) || (ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || (g.thatOpp && g.thatOpp.game) || null;
+      libs = h && !h.eliminated ? [h] : [];
+    } else return skip(g, ctx, 'search: whose library');
+    ctx.last = []; let did = false, searchers = 0;
+    for (const lib of libs) {
+      const who = rd.searcher === 'you' ? g : lib;
+      if (T && T.locked(who, 'no_search')) { g.note(`    ${who.name} can't search (${T.locked(who, 'no_search')[0].o.def.name})`); continue; }
+      const env = { mv: null, selfName: ctx.src ? (ctx.src.frontDef || ctx.src.def).name : '', notNames: null, stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) };
+      if (rd.find && rd.find.mv) {
+        const m = rd.find.mv;
+        const ref = m.ref === 'self' ? (ctx.src && ctx.src.def) : m.ref === 'sac' ? ((ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || {}).def) : m.ref === 'evt' ? ((ctx.evt && ctx.evt.obj) || ctx.removed || (ctx.last0 && ctx.last0[0]) || {}).def : null;
+        if (m.ref && !ref) { g.skip(cardName(ctx), 'search: no "' + m.ref + '" card on record'); continue; }
+        env.mv = m.ref ? (ref.mv || 0) + (m.plus || 0) : m.n === 'x' ? (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : m.n;
       }
-      return ctx.tempted > 0;
+      if (rd.find && rd.find.notNamesOf) env.notNames = new Set(who.bf.filter(o => F.hasSub(who, o, rd.find.notNamesOf) || o.def.types.has(rd.find.notNamesOf)).map(o => o.def.name));
+      if (rd.per === 'searchers' && !ctx.searchers) continue;                // no opponent searched: nothing to search for
+      if (rd.may) {
+        const yes = who.pilot.chooseMay ? who.pilot.chooseMay(who, { src: ctx.src }, 'search ' + (lib === who ? 'your' : lib.name + "'s") + ' library') : true;
+        if (!yes) { g.note(`    ${who.name} doesn't search`); continue; }
+      }
+      searchers++; ctx.searched = true;
+      who.emit('searches_library', { controller: 'you' });
+      // Aven Mindcensor (701.23f): an opponent of its controller searches only the top N
+      let pool = lib.you.library.slice();
+      for (const h of games) if (h !== who) for (const o of h.bf) for (const r of o.def.replacements || []) for (const x of (r.a || r).effects || []) if (x.op === 'search_library' && x.rd && x.rd.form === 'replace' && !o.neutered) pool = pool.slice(0, Math.min(pool.length, x.rd.top));
+      if (rd.topN) pool = pool.slice(0, rd.topN);
+      if (rd.zones.includes('graveyard')) pool = pool.concat(lib.you.graveyard);
+      let cands = pool.filter(o => RSL.fits(rd.find, o.def, env));
+      let n = rd.n === 'all' ? cands.length : rd.n === 'data' ? F.quantity(g, e.n, ctx, null) : rd.n;
+      if (rd.per === 'searchers' && n != null) n *= ctx.searchers || 0;      // "for each opponent who searches a library this way" (701.23h)
+      if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'search: how many'); continue; }
+      if (rd.find.diffNames) { const seen = new Set(); cands = cands.filter(o => !seen.has(o.def.name) && seen.add(o.def.name)); }
+      const to = rd.to === 'split' ? rd.split.to : rd.to;
+      const must = RSL.quality(rd.find) || rd.upTo ? 0 : Math.min(n, cands.length);
+      let picks = n > 0 && cands.length ? who.pilot.chooseSearch(who, cands, Math.min(n, cands.length), { to, must, src: ctx.src, reveal: !!rd.reveal, lib: lib === who ? null : lib }) : [];
+      picks = [...new Set(picks)].filter(o => cands.includes(o)).slice(0, n);
+      if (picks.length < must) for (const o of cands) if (picks.length < must && !picks.includes(o)) picks.push(o);
+      if (rd.find.diffNames) { const seen = new Set(); picks = picks.filter(o => !seen.has(o.def.name) && seen.add(o.def.name)); }
+      if (picks.length) g.note(`    ${who.name} searches${lib !== who ? ' ' + lib.name + "'s" : ''} library: ${rd.reveal ? picks.map(o => o.def.name).join(', ') + ' (revealed)' : picks.length + ' card' + (picks.length > 1 ? 's' : '')}`);
+      else g.note(`    ${who.name} searches${lib !== who ? ' ' + lib.name + "'s" : ''} library and finds nothing`);
+      // where they go
+      const put = (o, where, tapped) => {
+        if (where === 'hand') { if (rd.toWhose === 'you' && lib !== g) { g.skip(cardName(ctx), "search: into your hand from another player's library"); return; } lib.move(o, 'hand'); }
+        else if (where === 'battlefield') {
+          if (rd.toWhose === 'you' && lib !== g) { const p = g.borrow(lib, o, 'quiet'); if (p) { g.move(p, 'battlefield', { tapped }); ctx.last.push(p); } return; }
+          lib.move(o, 'battlefield', { tapped });
+        } else if (where === 'graveyard') lib.move(o, 'graveyard');
+        else if (where === 'exile') { lib.move(o, 'exile'); if (rd.faceDown && o.zone === 'exile') o.exiledFaceDown = true; }
+        else if (where === 'bottom') { const L = lib.you.library; L.splice(L.indexOf(o), 1); L.push(o); }
+        ctx.last.push(o);
+      };
+      if (rd.to === 'split') { picks.slice(0, rd.split.n).forEach(o => put(o, rd.split.to, rd.split.tapped)); picks.slice(rd.split.n).forEach(o => put(o, rd.split.rest, rd.split.restTapped)); }
+      else if (to && to !== 'top') for (const o of picks) put(o, to, !!rd.tapped);
+      if (rd.shuffle) {
+        const L = lib.you.library, keep = to === 'top' ? picks.filter(o => L.includes(o)) : [];
+        for (const o of keep) L.splice(L.indexOf(o), 1);
+        lib.shuffle(L);
+        // "then shuffle and put that card on top" (701.24b): the found cards are not shuffled; in the order the searcher chose
+        const order = keep.length > 1 && rd.anyOrder && who.pilot.chooseOrder ? who.pilot.chooseOrder(who, keep, 'library_top') || keep : keep;
+        L.unshift(...order);
+        if (keep.length) ctx.last.push(...keep);
+        lib.dirty();
+      } else if (to === 'top') { const L = lib.you.library; for (const o of picks.slice().reverse()) { L.splice(L.indexOf(o), 1); L.unshift(o); } ctx.last.push(...picks); }
+      if (!to) { ctx.last.push(...picks); ctx.revealed = picks.slice(); }
+      if (picks.length) did = true;
+      lib.flush && lib !== g && lib.flush();
     }
-    // "Manifest the top card of your library" filed as a search (Ugin's Mastery).
-    if (/\b(manifest|cloak)\b/i.test((e.keyword || '') + ' ' + (e.text || ''))) return OPS.play_from_zone(g, Object.assign({}, e, { op: 'play_from_zone', zone_from: 'library', zone_to: 'battlefield', target: { who: 'you' } }), ctx);
-    if (side(e, ctx, 'you') !== 'you') return false;
-    if (g.table && g.table.locked(g, 'no_search')) { g.note('    (cannot search: ' + g.table.locked(g, 'no_search')[0].o.def.name + ')'); return false; }
-    // "Its controller may search their library…" (Path to Exile, Ghost Quarter): the player who lost the
-    // permanent searches, in their own game — not the caster.
-    const lost = e.target && (e.target.who === 'controller' || e.target.who === 'owner') && ctx.last && ctx.last[0];
-    if (lost && lost.home && lost.home !== g && !ctx.phantom) {
-      if (lost.home.eliminated) return false;
-      return OPS.search_library(lost.home, Object.assign({}, e, { target: Object.assign({}, e.target, { who: 'you' }) }), { src: ctx.src });
-    }
-    const bothZones = /\blibrary and\/or graveyard\b/i.test(String(e.text || ''));
-    const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null, all: null });
-    if (bothZones && f.text) f.text = f.text.replace(/\blibrary and\/or graveyard,?\s*/i, '').trim() || null;
-    // No structured filter on the effect: read what is being searched for off the text ("a basic land card").
-    if (!f.text && !Object.keys(f).some(k => f[k] != null && !(Array.isArray(f[k]) && !f[k].length))) {
-      const m = /\blibrary for (?:a|an|one|two|three|x|up to \w+) ([^,.]+?) cards?\b( with (?:mana value|power|toughness) [^,.]*?(?: or (?:greater|less))?(?=[,.]| and | then |$))?/i.exec(e.text || '');
-      if (m) f.text = m[1] + (m[2] || '');
-      // "a land card", "a basic land card", "a creature card": the card type itself (the words alone would match any card).
-      const ty = m && /^(?:(basic) )?(land|creature|artifact|enchantment|instant|sorcery|planeswalker|battle)$/i.exec(m[1].trim());
-      if (ty) { f.types = [ty[2].toLowerCase()]; if (ty[1]) f.sub = ['Basic']; f.text = m[2] ? m[2].trim() : null; }
-    }
-    // "…a creature card with mana value X or less" (Chord of Calling), "…where X is 2 plus the sacrificed creature's mana value" (Eldritch Evolution).
-    { const xm = /\b(?:with )?mana value x or less(?:, where x is (\d+) plus the sacrificed creature'?s mana value)?/i.exec(f.text || '');
-      if (xm) {
-        const sac = ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || null;
-        if (xm[1] && !sac) return skip(g, ctx, 'search: no sacrificed creature on record');
-        f.mv_cmp = { op: '<=', n: xm[1] ? +xm[1] + sac.def.mv : (ctx.x || 0) };
-        f.text = (f.text || '').replace(xm[0], '').trim() || null;
-      } }
-    // "…an Aura card with mana value less than or equal to that Aura" (Light-Paws): the one whose arrival triggered this.
-    { const tm = /\s*with mana value less than or equal to that ([a-z]+)\b/i.exec(f.text || '');
-      if (tm) {
-        const ref = ctx.evt && ctx.evt.obj;
-        if (!ref) return skip(g, ctx, 'search: no "that ' + tm[1] + '" on record');
-        f.mv_cmp = { op: '<=', n: ref.def.mv };
-        f.text = (f.text || '').replace(tm[0], '').trim() || null;
-      } }
-    let n = F.quantity(g, e.n, ctx, 1);
-    if (n == null) return skip(g, ctx, 'search amount: ' + ((e.n && e.n.formula) || ''));
-    if (!Number.isFinite(n)) n = 3;
-    const libraryCands = g.you.library.filter(o => F.matches(g, f, o, ctx.src));
-    const graveyardCands = bothZones ? g.you.graveyard.filter(o => F.matches(g, f, o, ctx.src)) : [];
-    let cands = libraryCands.concat(graveyardCands);
-    // "…a land card with a basic land type" (Boseiju, Who Endures): Plains, Island, Swamp, Mountain or Forest among its
-    // subtypes (205.3i), basic or not.
-    if (/\bland card with a basic land type\b/i.test(e.text || '')) cands = cands.filter(o => o.def.isLand && ['plains', 'island', 'swamp', 'mountain', 'forest'].some(s => (o.def.subLc || []).includes(s)));
-    // "That player may search …" (Boseiju): that player decides (the person at a live table is asked; an AI seat always takes
-    // the free land). Declining is not searching (701.23): no search event, no shuffle.
-    if (!ctx.announcing && ctx.removed && /^that player may search\b/i.test(String(e.text || '').trim()) && g.pilot.chooseMay && !g.pilot.chooseMay(g, { src: ctx.src }, 'you may search your library for a land card with a basic land type and put it onto the battlefield')) { g.note(`    ${g.name} declines to search`); return false; }
-    // "…and with a different name than each Aura you control".
-    { const dn = /with a different name than each ([a-z]+) you control/i.exec(e.text || '');
-      if (dn) { const w = dn[1].toLowerCase(), names = new Set(g.bf.filter(o => F.hasSub(g, o, w) || o.def.types.has(w)).map(o => o.def.name)); cands = cands.filter(o => !names.has(o.def.name)); } }
-    // "…put all land cards revealed this way into your hand": only from the cards just revealed.
-    const among = ctx.revealed && /revealed this way|from among|\bof them\b|those cards/i.test(e.text || '');
-    if (among) cands = cands.filter(o => ctx.revealed.includes(o));
-    const top = e.library_position === 'top' || e.zone_to === 'library' || /put (that card|it|the card|them) on top\b/i.test(e.text || '');
-    const to = top ? 'library' : (e.zone_to || 'hand');
-    // 701.23: the player searches (whether or not they find anything) — "whenever you / an opponent searches their library".
-    if (!ctx.announcing && !among) g.emit('searches_library', { controller: 'you' });
-    const picks = g.pilot.chooseCards(g, cands, Math.min(n, cands.length), to);
-    // "…put one onto the battlefield tapped and the other into your hand" (Cultivate, Kodama's Reach).
-    const split = /put one onto the battlefield( tapped)? and the other into your hand/i.exec(e.text || ctx.abilityText || '');
-    if (split && picks.length) { g.move(picks[0], 'battlefield', { tapped: !!split[1] }); for (const o of picks.slice(1)) g.move(o, 'hand'); }
-    else if (!top) for (const o of picks) g.move(o, to === 'battlefield' ? 'battlefield' : to === 'graveyard' ? 'graveyard' : 'hand', { tapped: /\btapped\b/i.test(e.text || '') });
-    if (!among) g.shuffle(g.you.library);
-    if (top) for (const o of picks.slice().reverse()) { g.move(o, 'hand'); g.move(o, 'library'); }
-    ctx.last = picks;
-    if (picks.length) g.note(`    search: ${picks.map(o => o.def.name).join(', ')} → ${to}`);
-    return picks.length > 0;
+    if (rd.whose === 'opps' || rd.whose === 'each') ctx.searchers = ctx.tempted = searchers;
+    return did;
   },
   reveal(g, e, ctx) { return peek(g, e, ctx); },
   look_at(g, e, ctx) { return peek(g, e, ctx); },
@@ -4689,6 +4701,48 @@ function removal(g, e, ctx, act) {
   return did;
 }
 
+/**
+ * The picks the data files as search_library without a search (P17, read/search_library.js forms 'among' / 'that' /
+ * 'rest'): from the cards just looked at or revealed (ctx.revealed, still in the library). "Put that card into your hand"
+ * is the one the reveal found; "put one of them into your hand", "you may reveal a creature card from among them and put it
+ * into your hand" are chosen (pilot.chooseSearch; none when "you may" / "up to"); "the rest on the bottom of your library in
+ * a random order / in any order" go there (any order: the player chooses it, pilot.chooseOrder).
+ */
+function pickLooked(g, e, rd, ctx) {
+  const looked = (ctx.revealed || (ctx.last && ctx.last.length && ctx.last.every(o => o.zone === 'library') ? ctx.last : null) || []).filter(o => o.zone === 'library' && g.you.library.includes(o));
+  let picks = [];
+  if (rd.form === 'that') {
+    const c = ctx.revealHit && looked.includes(ctx.revealHit) ? ctx.revealHit : looked.length === 1 ? looked[0] : null;
+    if (!c) return false;
+    if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, { src: ctx.src }, 'put ' + c.def.name + (rd.to === 'hand' ? ' into your hand' : ' onto the battlefield'))) picks = [];
+    else picks = [c];
+  } else if (rd.form === 'among') {
+    const cands = looked.filter(o => RSL.fits(rd.find, o.def, { mv: null, selfName: ctx.src ? ctx.src.def.name : '', stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) }));
+    const n = rd.n === 'all' ? cands.length : rd.n;
+    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'pick: how many');
+    const must = rd.may || rd.upTo ? 0 : Math.min(n, cands.length);
+    picks = n > 0 && cands.length ? g.pilot.chooseSearch(g, cands, Math.min(n, cands.length), { to: rd.to, must, src: ctx.src, reveal: !!rd.reveal, looked: true }) : [];
+    picks = [...new Set(picks)].filter(o => cands.includes(o)).slice(0, n);
+    if (picks.length < must) for (const o of cands) if (picks.length < must && !picks.includes(o)) picks.push(o);
+  }
+  for (const o of picks) g.move(o, rd.to === 'battlefield' ? 'battlefield' : rd.to === 'graveyard' ? 'graveyard' : 'hand', { tapped: !!rd.tapped });
+  if (picks.length) g.note(`    ${rd.to === 'battlefield' ? 'onto the battlefield' : 'into ' + rd.to}: ${picks.map(o => o.def.name).join(', ')}`);
+  const rest = looked.filter(o => !picks.includes(o) && o.zone === 'library');
+  if (rd.rest) {
+    const L = g.you.library;
+    if (rd.rest === 'bottom_random' || rd.rest === 'bottom_any') {
+      for (const o of rest) L.splice(L.indexOf(o), 1);
+      const order = rd.rest === 'bottom_random' ? g.shuffle(rest.slice()) : (rest.length > 1 && g.pilot.chooseOrder ? g.pilot.chooseOrder(g, rest, 'library_bottom') || rest : rest);
+      L.push(...order);
+      if (rest.length) g.note(`    ${rest.length} on the bottom${rd.rest === 'bottom_random' ? ' in a random order' : ''}`);
+    } else for (const o of rest) g.move(o, rd.rest);
+    ctx.revealed = null;
+  } else ctx.revealed = rest;
+  ctx.last = picks;
+  g.dirty();
+  return picks.length > 0 || (rd.form === 'rest' && rest.length > 0);
+}
+
 function peek(g, e, ctx) {
   // "Reveal cards from the top of your library until you reveal a basic land card" (Hermit Druid): the cards up to and
   // including the first that fits; the next clauses put "that card" and "all other cards revealed this way" somewhere.
@@ -5093,6 +5147,7 @@ function randomPick(g, cands, n) { const pool = cands.slice(), out = []; while (
 // "You may play an additional land this turn" (Explore, Escape to the Wilds).
 // ── play_from_zone (P15): the handler's pieces; every wording was read by read/play_from_zone.js (e.rd) ──
 const RPZ = require('./read/play_from_zone');
+const RSL = require('./read/search_library');   // P17: search wordings read once (e.rd)
 const DUR_WORDS = { turn: 'this turn', next_turn: 'until the end of your next turn', exiled: 'for as long as it remains exiled', next_end_step: 'until your next end step', next_upkeep: 'until your next upkeep' };
 /** A permission to play `o` from exile (Game#exilePlayable reads it): how long, with what mana, and what ends it. */
 function grant(g, o, rd, ctx, grp) {
@@ -5341,7 +5396,7 @@ const DUNGEONS = {
     [{ op: 'draw', n: ONE, target: { who: 'you' } }],                                                              // Temple of Dumathoin
   ],
   Undercity: [
-    [{ op: 'search_library', target: { who: 'you', object: { types: ['land'], supertypes: ['basic'], text: 'basic land' } }, zone_to: 'hand', text: 'Search your library for a basic land card, reveal it, put it into your hand' }],   // Secret Entrance
+    [{ op: 'search_library', target: { who: 'you', object: { types: ['land'], supertypes: ['basic'], text: 'basic land' } }, zone_to: 'hand', text: 'Search your library for a basic land card, reveal it, put it into your hand, then shuffle.' }],   // Secret Entrance
     [{ op: 'put_counter', n: { kind: 'fixed', value: 2 }, counter_kind: '+1/+1', target: { who: 'any', object: { types: ['creature'], controller: 'you' }, n_targets: 1 } }],   // Forge
     [{ op: 'lose_life', n: { kind: 'fixed', value: 5 }, target: { who: 'target_player' }, text: 'Target player loses 5 life.' }],   // Trap!
     [{ op: 'draw', n: ONE, target: { who: 'you' } }],                                                              // Archives
