@@ -398,5 +398,53 @@ console.log('Path of Ancestry — "This land enters tapped. {T}: Add one mana of
 }
 
 
+// ───────────────────────────── Manaform Hellkite ─────────────────────────────
+console.log('Manaform Hellkite — "Whenever you cast a noncreature spell, create an X/X red Dragon Illusion creature token with flying and haste, where X is the amount of mana spent to cast that spell. Exile that token at the beginning of the next end step."');
+{
+  const { t, g, put } = pod([['Manaform Hellkite', 'Divination', 'Lightning Bolt', 'Hill Giant'], ['Lightning Bolt', 'Craw Wurm']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Island', 6); lands(me, put, 'Mountain', 6); lands(op, put, 'Mountain', 2);
+  t.active = me; me.phase = 'main1';
+  put(me, 'Manaform Hellkite');
+  const dragons = () => me.bf.filter(o => o.isToken && o.def.name === 'Dragon Illusion');
+  cast(t, me, put, 'Divination');
+  let d = dragons();
+  check('a noncreature spell with 3 mana spent (Divination): ONE 3/3 Dragon Illusion token', d.length === 1 && pt(d[0]) === '3/3', d.map(pt));
+  check('…red, flying and haste, a Dragon Illusion creature', d[0] && (d[0].def.colors || []).join() === 'R' && me.hasKw(d[0], 'flying') && me.hasKw(d[0], 'haste') && me.isCreature(d[0]) && F.hasSub(me, d[0], 'dragon') && F.hasSub(me, d[0], 'illusion'));
+  me.pilot.chooseAnyTarget = () => ({ opp: me.opps[0] });
+  cast(t, me, put, 'Lightning Bolt', null, { noAny: true }); delete me.pilot.chooseAnyTarget;
+  d = dragons();
+  check('a 1-mana spell (Lightning Bolt): a 1/1 one, X counted per spell', d.length === 2 && d.map(pt).sort().join() === '1/1,3/3', d.map(pt));
+  cast(t, me, put, 'Hill Giant');
+  check('a creature spell (Hill Giant) makes none', dragons().length === 2);
+  t.active = op; cast(t, op, put, 'Lightning Bolt', null, { keepActive: true }); t.active = me;
+  check('an opponent\'s noncreature spell makes none ("you cast")', dragons().length === 2);
+  const made = dragons();
+  me.runAt(me.endStep); me.flush(); t.run(); me.flush();
+  check('at the beginning of the next end step both tokens are exiled', made.every(o => o.zone !== 'battlefield') && !dragons().length, made.map(o => o.zone));
+  check('nothing skipped', !skipsOf(me, 'Manaform Hellkite').length, skipsOf(me, 'Manaform Hellkite'));
+}
+
+// ───────────────────────────── Thopter Engineer ─────────────────────────────
+console.log('Thopter Engineer — "When this creature enters, create a 1/1 colorless Thopter artifact creature token with flying. / Artifact creatures you control have haste."');
+{
+  const { t, g, put } = pod([['Thopter Engineer', 'Memnite', 'Hill Giant', 'Sol Ring'], ['Memnite']]);
+  const me = g[0], op = g[1];
+  lands(me, put, 'Mountain', 3); t.active = me; me.phase = 'main1';
+  const mem = put(me, 'Memnite'), hg = put(me, 'Hill Giant'), ring = put(me, 'Sol Ring'), om = put(op, 'Memnite');
+  mem.sick = true; hg.sick = true; om.sick = true;
+  check('(before) Memnite has no haste', !me.hasKw(mem, 'haste'));
+  const r = cast(t, me, put, 'Thopter Engineer');
+  const th = me.bf.filter(o => o.isToken && o.def.name === 'Thopter');
+  check('it enters: one 1/1 colorless Thopter artifact creature token with flying', th.length === 1 && pt(th[0]) === '1/1' && !(th[0].def.colors || []).length && th[0].def.types.has('artifact') && me.isCreature(th[0]) && me.hasKw(th[0], 'flying'), th.map(pt));
+  check('artifact creatures you control have haste: the Thopter and Memnite', me.hasKw(th[0], 'haste') && me.hasKw(mem, 'haste'));
+  check('…not a non-artifact creature (Hill Giant), not a noncreature artifact (Sol Ring), not Thopter Engineer itself', !me.hasKw(hg, 'haste') && !me.hasKw(ring, 'haste') && !me.hasKw(r.o, 'haste'));
+  check('…not an opponent\'s artifact creature', !op.hasKw(om, 'haste'));
+  me.move(r.o, 'graveyard'); me.flush();
+  check('Thopter Engineer gone: Memnite loses haste', !me.hasKw(mem, 'haste'));
+  check('nothing skipped', !skipsOf(me, 'Thopter Engineer').length, skipsOf(me, 'Thopter Engineer'));
+}
+
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

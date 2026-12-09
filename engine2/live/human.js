@@ -369,6 +369,14 @@ function makeHumanPilot(D) {
         const d = ai.chooseAuraHost(g, aura);
         return D.choose({ what: 'aura_host', text: `${aura.def.name}: enchant which ${aura.def.enchantLand === 'land' ? 'land' : aura.def.enchantLand}?`, cands: lands, min: 1, max: 1, dflt: d ? [d] : [lands[0]], source: aura })[0] || null;
       }
+      // "Enchant creature or planeswalker you control" (Kaya's Ghostform): what the enchant line allows, any of it
+      if (g.enchantHosts && g.enchantHosts(aura).length) {
+        const hs = g.enchantHosts(aura);
+        if (hs.length === 1) return hs[0];
+        const d = ai.chooseAuraHost(g, aura);
+        const en = String(aura.def.keywords.get('enchant') || 'permanent');
+        return D.choose({ what: 'aura_host', text: `${aura.def.name}: enchant which ${en}?`, cands: hs, min: 1, max: 1, dflt: d ? [d] : [hs[0]], source: aura })[0] || null;
+      }
       const T = g.table, harm = /enchanted creature [^.]*?(can'?t attack|can'?t block|loses all (other )?abilities|doesn'?t untap|is goaded)/i.test(aura.def.text || '');
       const own = g.bf.filter(o => g.isCreature(o));
       const theirs = T && harm ? g.foreignBf().filter(o => o.home.isCreature(o) && !o.pacified && !o.home.hasKw(o, 'hexproof') && !o.home.hasKw(o, 'shroud')) : [];
