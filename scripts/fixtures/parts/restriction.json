@@ -63,6 +63,11 @@
   { "v": "can't be targeted", "card": "Shielding Plax", "binds": "opponents", "dur": "static", "s": "untargetable", "puts": [ { "ref": "me:Hill Giant" }, { "ref": "me:Shielding Plax", "attach": "me:Hill Giant" } ], "subject": "me:Hill Giant", "opp": "op", "kw": "hexproof" },
   { "v": "can't be targeted", "card": "Canopy Cover", "binds": "opponents", "dur": "static", "s": "untargetable", "puts": [ { "ref": "me:Hill Giant" }, { "ref": "me:Canopy Cover", "attach": "me:Hill Giant" } ], "subject": "me:Hill Giant", "opp": "op", "kw": "hexproof" },
   { "v": "can't be targeted", "card": "Vines of Vastwood", "binds": "opponents", "dur": "eot", "s": "untargetable", "puts": [ { "ref": "me:Hill Giant" } ], "castRef": "me:Vines of Vastwood", "subject": "me:Hill Giant", "opp": "op", "kw": "hexproof" },
-  { "v": "lock witness", "card": "Elenda, the Dusk Rose", "s": "witness_dies_counter", "puts": [ { "ref": "me:Elenda, the Dusk Rose" }, { "ref": "op:Hill Giant" } ], "subject": "me:Elenda, the Dusk Rose", "dies": "op:Hill Giant", "note": "the opponent's creature dies" }
+  { "v": "lock witness", "card": "Elenda, the Dusk Rose", "s": "witness_dies_counter", "puts": [ { "ref": "me:Elenda, the Dusk Rose" }, { "ref": "op:Hill Giant" } ], "subject": "me:Elenda, the Dusk Rose", "dies": "op:Hill Giant", "note": "the opponent's creature dies" },
+  { "v": "printed rule", "card": "Tatterkite", "binds": "self", "dur": "static", "s": "printed", "rule": "no_counters", "puts": [ { "ref": "me:Tatterkite" }, { "ref": "me:Grizzly Bears" } ], "rdr": { "noCountersSelf": true } },
+  { "v": "printed rule", "card": "Giant Ox", "binds": "self", "dur": "static", "s": "printed", "rule": "crew_toughness", "puts": [ { "ref": "me:Giant Ox" }, { "ref": "me:Smuggler's Copter" }, { "ref": "me:Grizzly Bears" } ], "rdr": { "crewByToughness": true } },
+  { "v": "printed rule", "card": "Immerwolf", "binds": "you", "dur": "static", "s": "printed", "rule": "no_transform", "puts": [ { "ref": "me:Immerwolf" }, { "ref": "me:Village Messenger" } ] },
+  { "v": "printed rule", "card": "Weathered Sentinels", "binds": "self", "dur": "static", "s": "printed", "rule": "def_attackers", "decks": [ [], [], [] ], "puts": [ { "ref": "me:Weathered Sentinels" }, { "ref": "op:Hill Giant" }, { "ref": "op2:Craw Wurm" } ], "rdr": { "defAttackers": true } },
+  { "v": "printed rule", "card": "Elvish Refueler", "binds": "you", "dur": "your_turn", "s": "printed", "rule": "exhaust_again", "puts": [ { "ref": "me:Elvish Refueler" } ], "rdr": { "exhaustAgain": true } }
  ]
 }

@@ -1145,7 +1145,7 @@ function makePilot(options) {
   }
   const hasTapAbility = (g, o) => o.def.activated.some(r => r.a.cost && r.a.cost.tap && effects.estimate(g, r.a.effects, { src: o }) > 0)
     || (ex('swarm') && o.def.manaAbilities.some(r => r.a.cost && r.a.cost.tap));
-  const canAttack = (g, o) => !o.tapped && (!o.sick || g.hasKw(o, 'haste')) && (!g.hasKw(o, 'defender') || g.defenderMayAttack()) && !o.def.cantAttack && !o.pacified && !g.hasKw(o, 'cant_attack');
+  const canAttack = (g, o) => !o.tapped && (!o.sick || g.hasKw(o, 'haste')) && (!g.hasKw(o, 'defender') || g.defenderMayAttack(o)) && !o.def.cantAttack && !o.pacified && !g.hasKw(o, 'cant_attack');
 
   // Planeswalkers: the most useful loyalty ability that does not throw the walker away for little.
   function loyaltyOption(g) {

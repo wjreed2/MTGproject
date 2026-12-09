@@ -1257,6 +1257,7 @@ class Game {
   putCounters(obj, bundle, opts) {
     opts = opts || {};
     if (obj.zone !== 'battlefield') return {};
+    if (!obj.neutered && !obj.faceDown && RS.rdr(obj.def).noCountersSelf) return {};   // Tatterkite (read/restriction.js)
     const by = opts.by || this, put = {};
     const extras = opts.entering ? this.entersExtras(obj) : [];
     for (const x of extras) if (x.asSub) (obj.addedSubs = obj.addedSubs || []).push({ sub: x.asSub, entry: obj.bfEntries || 0 });
@@ -2659,6 +2660,8 @@ class Game {
   }
   /** May `o` attack player `p`? A vow (Promise of Loyalty) bars the player who made it while the counter stays. */
   mayAttackAt(o, p) {
+    // Weathered Sentinels: with defender, only a player who attacked this player during their last turn.
+    if (p && this.hasKw(o, 'defender') && !this._rdFlag('defAttack') && RS.rdr(o.def).defAttackers && !this.attackedMeLast(p)) return false;
     const v = o.vowAgainst;
     if (v && p && p.game === v.by && ((o.counters || {})[v.counter] || 0) > 0) return false;
     const gb = this.gambitNow(o);
@@ -2673,7 +2676,7 @@ class Game {
     if (!this.isCreature(o)) return 'not a creature';
     if (o.tapped) return 'tapped';
     if (o.sick && !this.hasKw(o, 'haste')) return 'summoning sick';
-    if (this.hasKw(o, 'defender') && !this.defenderMayAttack()) return 'it has defender';
+    if (this.hasKw(o, 'defender') && !this.defenderMayAttack(o)) return 'it has defender';
     if (o.def.cantAttack || this.hasKw(o, 'cant_attack')) return "it can't attack";
     if (o.pacified) return `${o.pacified.def ? o.pacified.def.name : 'an Aura'} stops it`;
     return null;
@@ -2713,7 +2716,7 @@ class Game {
     // Trench Behemoth's landfall: "attacks during its controller's next combat phase if able" — the first combat phase begun after it was chosen.
     const nextCombat = o => o.mustAttackAfter != null && this.combatsBegun > o.mustAttackAfter;
     const goaded = this.bf.filter(o => (this.mustAttackNow(o) || must(o) || nextCombat(o)) && this.isCreature(o) && !o.tapped
-      && (!o.sick || this.hasKw(o, 'haste')) && (!this.hasKw(o, 'defender') || this.defenderMayAttack()) && !o.pacified && !this.hasKw(o, 'cant_attack'));
+      && (!o.sick || this.hasKw(o, 'haste')) && (!this.hasKw(o, 'defender') || this.defenderMayAttack(o)) && !o.pacified && !this.hasKw(o, 'cant_attack'));
     // Encore: each token copy attacks the opponent it was made for, if able.
     const enc = this.bf.filter(o => o.encoreAt && o.encoreKey === this.turnKey && !o.encoreAt.dead && this.isCreature(o) && !o.tapped && !o.pacified);
     // That combat phase is the one it had to attack in, if able, whether or not it could (it is then spent).
@@ -2859,7 +2862,12 @@ class Game {
     return this._rdFlag('byToughness') || RS.rdr(o.def).selfByToughness ? ch.toughness : ch.power;
   }
   /** Creatures that may attack despite defender: "Creatures you control can attack as though they didn't have defender". */
-  defenderMayAttack() { return this._rdFlag('defAttack'); }
+  /** Elvish Refueler: during this player's turn, before any exhaust ability was activated this turn, exhaust abilities may be activated again. */
+  exhaustAgainNow() { return (!this.table || this.table.active === this) && this.exhaustKey !== this.turnKey && this.bf.some(x => !x.neutered && !x.faceDown && RS.rdr(x.def).exhaustAgain); }
+  /** May defenders attack? (a defAttack card) `o`: Weathered Sentinels may, at a player who attacked this player during their last turn. */
+  defenderMayAttack(o) { return this._rdFlag('defAttack') || !!(o && !o.neutered && RS.rdr(o.def).defAttackers && this.livingOpps().some(p => this.attackedMeLast(p))); }
+  /** Did opponent p attack this player during p's last turn? (Game#combatPhase records it) */
+  attackedMeLast(p) { return !!(p && p.game && this.attackedByTurn && this.attackedByTurn[p.game.seat] === p.game.turnSeq); }
   /** A permanent of this player's whose printed rules (read/restriction.js def.rdr) have this field set. Cached per board. */
   _rdFlag(key) { const c = this._refresh(), k = 'rd:' + key; if (c[k] == null) c[k] = this.bf.some(o => !o.neutered && !!RS.rdr(o.def)[key]); return c[k]; }
   /** Is a permanent with this text on the battlefield (any seat for "each creature" texts is not needed: yours)? Cached per board. */
@@ -4338,6 +4346,8 @@ class Game {
        this.table && !(this.table.active === this && (['untap', 'upkeep', 'draw', 'main1'].includes(this.phase) || (this.phase === 'combat' && !(this.combat && this.combat.declared))))) return null;
     let tapOther = null, extra = null, tapCands = null;
     const gyc = c.other ? parseGyExileCost(c.other) : null;
+    // "Exhaust — {1}{G}: …" with the exhaust word on the text, not the cost (Elvish Refueler): activate each only once (702.177).
+    if (!(c.other && /exhaust/i.test(c.other)) && EXHAUST_TEXT.test(a.text || '') && obj.exhausted && obj.exhausted[rec.idx] && !this.exhaustAgainNow()) return null;
     if (rec.levelUp) { if ((obj.level || 1) !== rec.levelUp - 1) return null; }
     // Craft (702.167, k7d.js): exile this and the materials; a legal set must exist now.
     else if (rec.craft) {
@@ -4395,7 +4405,7 @@ class Game {
       if (!gy && !bf) return null;
       extra = gy ? { exileSelf: true, exileCard: gy, craft: true } : { exileSelf: true, exileMat: bf, craft: true };
     }
-    else if (c.other && /^(exhaust|waterbend)$/i.test(String(c.other).trim())) { if (/exhaust/i.test(c.other) && obj.exhausted && obj.exhausted[rec.idx]) return null; }
+    else if (c.other && /^(exhaust|waterbend)$/i.test(String(c.other).trim())) { if (/exhaust/i.test(c.other) && obj.exhausted && obj.exhausted[rec.idx] && !this.exhaustAgainNow()) return null; }
     else if (c.other && /^activate only if this creature attacked this turn\.?$/i.test(String(c.other).trim())) { if (obj.attackedKey !== this.turnKey) return null; }   // boast
     else if (/^boast\b|\(activate only if this creature attacked this turn/i.test(a.text || '') && obj.attackedKey !== this.turnKey) return null;   // boast, the condition only in the reminder text
     else if (c.other && /^exert this (land|creature|artifact|permanent)$/i.test(String(c.other).trim())) extra = { exert: true };
@@ -4619,7 +4629,7 @@ class Game {
         this.move(land, 'hand');
       }
     }
-    if (c.other && /exhaust/i.test(c.other)) (obj.exhausted = obj.exhausted || {})[rec.idx] = true;
+    if ((c.other && /exhaust/i.test(c.other)) || EXHAUST_TEXT.test(rec.a.text || '')) { (obj.exhausted = obj.exhausted || {})[rec.idx] = true; this.exhaustKey = this.turnKey; }
     const ex = info.extra;
     if (ex && ex.forge) { this.forgeKey = this.turnKey; this.note('    equip for {0} (Forge Anew)'); }
     if (/^equip\b/i.test(a.text || '')) this.forgeKey = this.forgeKey === this.turnKey ? this.forgeKey : this.turnKey;   // only the first equip each turn is free
@@ -5117,7 +5127,7 @@ class Game {
   /** Crew a Vehicle: tap creatures with enough total power; it is a creature until end of turn. */
   /** The power a creature crews with: its power (not below 0), plus "crews Vehicles as though its power were N greater" (read/pump.js rd.crewBonus). */
   crewPower(o) {
-    let n = Math.max(0, this.chars(o).power);
+    let n = Math.max(0, RS.rdr(o.def).crewByToughness && !o.neutered ? this.chars(o).toughness : this.chars(o).power);   // Giant Ox
     for (const rec of o.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e.op === 'pump' && !o.neutered) { const rd = PUMP.of(e, rec.a.text); if (rd.crewBonus) n += rd.crewBonus; }
     return n;
   }
@@ -5136,6 +5146,9 @@ class Game {
   /** Turn a double-faced permanent over. */
   transform(obj) {
     if (obj.zone !== 'battlefield') return false;
+    // Immerwolf: "Non-Human Werewolves you control can't transform." (read/restriction.js noTransform)
+    const h = obj.home || this;
+    if (h.bf.some(x => !x.neutered && !x.faceDown && (n => n && obj.def.subLc.includes(n.sub) && !(n.nonHuman && obj.def.subLc.includes('human')))(RS.rdr(x.def).noTransform))) return false;
     if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; }
     else if (obj.def.backDef) { obj.frontDef = obj.def; obj.def = obj.def.backDef; }
     else return false;
@@ -5436,6 +5449,7 @@ class Game {
       this.tappedNow(attackers.filter(o => o.tapped));
       this.combat.attackers = attackers.slice(); this.combat.declared = attackers.slice();   // 506.5: tokens put onto the battlefield attacking were not declared
       for (const o of attackers) this.noteDefending(o);
+      for (const o of attackers) if (o.defending && o.defending.game) (o.defending.game.attackedByTurn = o.defending.game.attackedByTurn || {})[this.seat] = this.turnSeq;
       this.enlist(attackers);
       // Myriad: a token copy attacking each other opponent, exiled at end of combat.
       if (this.table && this.attackPlan) for (const o of attackers.slice()) {
@@ -5659,6 +5673,7 @@ const namedModes = d => { const m = /\bas this [a-z]+ enters(?: the battlefield)
 const isGyStatic = rec => (rec.a.effects || []).some(e => !!RB.flow(e.condition, 36));
 const isEminence = rec => /in the command zone/i.test(((rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text) || '') + ' ' + (rec.a.effects || []).map(e => (e.condition && e.condition.text) || '').join(' '));
 
+const EXHAUST_TEXT = /^exhaust\s*—/i;
 const WATERBEND = /^(?:exhaust — )?waterbend \{/i;
 /** An attack trigger that is the "when you do" of "you may exert this creature as it attacks" (Game._exertGate). */
 function exertTrigger(q) {

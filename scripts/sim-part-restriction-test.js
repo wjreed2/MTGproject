@@ -281,6 +281,51 @@ S.untargetable = (tag, r) => {
   check(`${tag}the opponent's AI Lightning Bolt never hits ${sub.def.name}`, sub.zone === 'battlefield' && (sub.damage || 0) === d0, { bolt: !!info, life: l0 - h.you.life, dmg: sub.damage, zone: sub.zone });
 };
 
+// Printed rules a permanent sets (def.rdr), each played on its own card.
+S.printed = (tag, r) => {
+  const P = pod(r.decks); const { t, G, put, bf } = P;
+  for (const p of r.puts || []) put(p.ref, p.zone, p);
+  const g = G('me'), op = G('op');
+  if (r.rule === 'no_counters') {
+    const o = bf('me:' + r.card); g.putCounters(o, { '+1/+1': 2 });
+    check(`${tag}no +1/+1 counters can be put on ${r.card}`, !((o.counters || {})['+1/+1']), o.counters);
+    const b = bf('me:Grizzly Bears'); g.putCounters(b, { '+1/+1': 1 });
+    check(`${tag}another creature still gets its counter`, (b.counters || {})['+1/+1'] === 1, b.counters);
+  } else if (r.rule === 'crew_toughness') {
+    const ox = bf('me:Giant Ox'), cop = bf("me:Smuggler's Copter");
+    check(`${tag}Giant Ox (0/6) crews with 6, its toughness`, g.crewPower(ox) === g.chars(ox).toughness && g.crewPower(ox) === 6, g.crewPower(ox));
+    check(`${tag}it crews Smuggler's Copter (crew 1) alone`, g.crew(cop, [ox]));
+    check(`${tag}Grizzly Bears still crews with its power`, g.crewPower(bf('me:Grizzly Bears')) === 2);
+  } else if (r.rule === 'no_transform') {
+    const vm = bf('me:Village Messenger');
+    check(`${tag}Village Messenger (a Human Werewolf) may transform`, g.transform(vm) && vm.def.name !== 'Village Messenger', vm.def.name);
+    const back = vm.def.name;
+    check(`${tag}${back} (a non-Human Werewolf) can't transform back`, !g.transform(vm) && vm.def.name === back, vm.def.name);
+    g.move(bf('me:Immerwolf'), 'graveyard'); g.flush();
+    check(`${tag}without Immerwolf it transforms back`, g.transform(vm) && vm.def.name === 'Village Messenger', vm.def.name);
+  } else if (r.rule === 'def_attackers') {
+    const ws = bf('me:Weathered Sentinels'); ws.sick = false; const pOp = g.opps.find(p => p.game === op);
+    check(`${tag}it can't attack while no one attacked you last turn: ${g.cantAttackWhy(ws)}`, g.cantAttackWhy(ws) === 'it has defender', g.cantAttackWhy(ws));
+    check(`${tag}…and the AI does not send it`, !aiAttack(t, g).includes(ws));
+    // the opponent attacks this player on its turn; then on this player's turn the Sentinels may attack that opponent
+    const hg = bf('op:Hill Giant'); hg.sick = false; for (const x of t.games) x.pilot.chooseBlocks = () => new Map();
+    nextTurn(t, op); attackWith(t, op, [[hg, g]], new Map());
+    nextTurn(t, g); ws.sick = false;
+    check(`${tag}after the opponent attacked you, it may attack: ${g.cantAttackWhy(ws)}`, !g.cantAttackWhy(ws) && g.mayAttackAt(ws, pOp), g.cantAttackWhy(ws));
+    const op2 = G('op2'), p2 = g.opps.find(p => p.game === op2);
+    check(`${tag}…but not a player who did not attack you`, !g.mayAttackAt(ws, p2));
+  } else if (r.rule === 'exhaust_again') {
+    const el = bf('me:Elvish Refueler'), rec = el.def.activated.find(x => /exhaust/i.test(x.a.text || ''));
+    t.active = g;
+    check(`${tag}its exhaust ability is activated once`, !!activate(t, g, el, el.def.activated.indexOf(rec)));
+    check(`${tag}a second time this turn is refused`, !funded(g, () => g.activatable(el, rec)));
+    nextTurn(t, op); t.active = op;
+    check(`${tag}not on an opponent's turn`, !funded(g, () => g.activatable(el, rec)));
+    nextTurn(t, g);
+    check(`${tag}on your next turn it may be activated again`, !!funded(g, () => g.activatable(el, rec)));
+    g.move(bf('me:Elvish Refueler'), 'graveyard'); g.flush();
+  }
+};
 // A lock witness (PLAYBOOK "never saw this work"): the card plays its own ability by name. Elenda, the Dusk Rose: "Whenever
 // another creature dies, put a +1/+1 counter on Elenda." (the check-land fix changed edgar-vampires' sparring games)
 S.witness_dies_counter = (tag, r) => {
@@ -298,7 +343,7 @@ for (const r of table.rows) {
   // Every "seat:Card" a row names is in that seat's deck.
   r.decks = (r.decks || [[], []]).map(d => d.slice());
   const refs = JSON.stringify(r).match(/"(me|op|op2):[^"#]+/g) || [];
-  if (r.s === 'enters_tapped') refs.push('"me:' + r.card);
+  if (r.s === 'enters_tapped' || r.s === 'printed') refs.push('"me:' + r.card);
   for (const [n] of r.spells || []) refs.push('"me:' + n);
   if (r.opp) refs.push('"' + r.opp + ':Lightning Bolt');
   for (const x of refs) { const [s, n] = x.slice(1).split(':'), i = SEATS.indexOf(s); while (r.decks.length <= i) r.decks.push([]); if (!r.decks[i].includes(n)) r.decks[i].push(n); }

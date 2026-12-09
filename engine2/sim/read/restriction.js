@@ -325,6 +325,11 @@ function readByPrinted(e, a, def) {
     if (r.maxHand != null && /maximum hand size is/.test(t)) return true;
     if (r.keepsAura && /doesn'?t remove/.test(t)) return true;
     if (r.landsUntapped && /enter untapped/.test(t)) return true;
+    if (r.noCountersSelf && /can'?t have counters put on/.test(t)) return true;
+    if (r.crewByToughness && /crews vehicles using its toughness/.test(t)) return true;
+    if (r.noTransform && /can'?t transform/.test(t)) return true;
+    if (r.defAttackers && /attacked you during their last turn/.test(t)) return true;
+    if (r.exhaustAgain && /exhaust abilities as though/.test(t)) return true;
     if (r.unprevAll && /^damage can'?t be prevented/.test(lc(e.text || a && a.text).trim())) return true;
     if (r.combatUnprev && /combat damage that would be dealt by creatures you control can'?t be prevented/.test(t)) return true;
     if (r.noAttackAttached && /can'?t be attacked/.test(t)) return true;
@@ -411,6 +416,17 @@ function printed(def) {
     // Spelunking: "Lands you control enter untapped" (Game#rules landsUntapped).
     landsUntapped: /(?:^|\n|\. )lands you control enter untapped/i.test(text),
     // Questing Beast: "Combat damage that would be dealt by creatures you control can't be prevented." (table.js preventsCombat)
+    // Tatterkite: "This creature can't have counters put on it." (Game#putCounters)
+    noCountersSelf: new RegExp("(?:^|\\n)(?:this creature|" + name + ") can'?t have counters put on (?:it|her|him)", 'i').test(text),
+    // Giant Ox: "This creature crews Vehicles using its toughness rather than its power." (Game#crewPower)
+    crewByToughness: /crews vehicles using its toughness rather than its power/i.test(text),
+    // Immerwolf: "Non-Human Werewolves you control can't transform." (Game#transform)
+    noTransform: (m => (m ? { nonHuman: !!m[1], sub: m[2].toLowerCase().replace(/ves$/, 'f').replace(/s$/, '') } : null))(/(?:^|\n)(non-human )?([a-z]+) you control can'?t transform/i.exec(text)),
+    // Weathered Sentinels: "can attack players who attacked you during their last turn as though it didn't have defender" (Game#mayAttackAt)
+    defAttackers: /can attack players who attacked you during their last turn as though it didn'?t have defender/i.test(text),
+    // Elvish Refueler: "During your turn, as long as you haven't activated an exhaust ability this turn, you may activate
+    // exhaust abilities as though they haven't been activated." (Game#activatable)
+    exhaustAgain: /during your turn, as long as you haven'?t activated an exhaust ability this turn, you may activate exhaust abilities as though they haven'?t been activated/i.test(text),
     // Sunspine Lynx: "Damage can't be prevented." (Table#unpreventable)
     unprevAll: /(?:^|\n|\. )damage can'?t be prevented/i.test(text),
     combatUnprev: /(?:^|\n|\. )combat damage that would be dealt by creatures you control can'?t be prevented/i.test(text),
