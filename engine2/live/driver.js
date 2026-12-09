@@ -1427,16 +1427,18 @@ function makeDriver(c, port, hs) {
      */
     chooseTargetPlayer(g, ctx, e, hint) {
       const opps = g.targetableOpps();                 // an opponent with hexproof can't be targeted (702.11b)
-      const good = hint ? !!hint.self : e.op === 'draw' || e.op === 'gain_life';
+      const shroud = g.playerShroud();                 // "You have shroud" (702.18): not even yourself
+      if (shroud && !opps.length) return null;
+      const good = !shroud && (hint ? !!hint.self : e.op === 'draw' || e.op === 'gain_life');
       const dflt = good ? 'player:' + g.seat : 'player:' + ((g.focusOpp() || opps[0] || { game: g }).game.seat);
-      const options = [{ key: 'player:' + g.seat, kind: 'player', seat: g.seat, name: g.name, life: g.you.life }].concat(opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })));
+      const options = (shroud ? [] : [{ key: 'player:' + g.seat, kind: 'player', seat: g.seat, name: g.name, life: g.you.life }]).concat(opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })));
       const src = (ctx && ctx.src) || g.liveSrc;
       const pickKey = D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, source: src ? D.ref(src) : null, options, default: { choose: [dflt] },
         text: `${src ? src.def.name + ': ' : ''}${String(e.text || 'target player').replace(/\.$/, '').slice(0, 80)}: which player?` }, a => {
         const k = a && [].concat(a.choose || [])[0];
         return options.find(o => o.key === k || (typeof k === 'number' && o.seat === k)) ? (options.find(o => o.key === k) || options.find(o => o.seat === k)).key : dflt;
       });
-      if (pickKey === 'player:' + g.seat) return { self: true };
+      if (pickKey === 'player:' + g.seat) return shroud ? null : { self: true };
       const opp = opps.find(p => 'player:' + p.game.seat === pickKey);
       if (!opp) return null;
       if (D.resolving) D.oppChoice.set(D.resolving, opp);

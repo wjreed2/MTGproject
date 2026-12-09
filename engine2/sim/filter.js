@@ -852,6 +852,8 @@ function condition(g, cond, ctx) {
       const who = /equipped|enchanted/.test(sm[1]) ? (src && src.attachedTo) : (/token/.test(sm[1]) ? last0 : about0 || last0 || src);
       if (who) return who.def.subLc.includes(sm[2]) || who.def.types.has(sm[2]);
       if (/equipped|enchanted/.test(sm[1])) return false;
+      // "If the token is an Aura" (Yenna) when no token was created: there is no token, so it is not one.
+      if (/token/.test(sm[1]) && ctx && !ctx.announcing) return false;
     }
     // "If you sacrificed a creature this way", "if you exiled a land card this way", "when you discard a nonland card this way".
     sm = /^(?:if|when) (?:you|an? [a-z]+ card was|a [a-z]+ was) ?(?:sacrificed|exiled|discard(?:ed)?|put|cast|milled|destroyed)? ?(?:an?|one or more)? ?(non)?([a-z]+)?(?: card| spell| cards)? .*this way$/.exec(t);

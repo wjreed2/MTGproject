@@ -1138,7 +1138,21 @@ class Game {
    * "You have hexproof" / "You gain hexproof until end of turn" (702.11b): this player can't be the target of spells or
    * abilities their opponents control. `youHexproof` = the turn key it lasts through (Surge of Salvation).
    */
-  playerHexproof() { return !!(this.youHexproof && this.table && this.youHexproof === this.table.turnId()); }
+  playerHexproof() { return !!(this.youHexproof && this.table && this.youHexproof === this.table.turnId()) || this.playerShroud(); }
+  /**
+   * "You have shroud" (Solitary Confinement; 702.18a/b): while such a permanent of this player's is on the battlefield, the
+   * player can't be the target of spells or abilities at all — their opponents' (playerHexproof) nor their own (the
+   * "target player" choices in effects.js ask this).
+   */
+  playerShroud() {
+    for (const src of this.bf) for (const rec of src.def.statics || []) {
+      if (!(rec.a.effects || []).some(e => e.op === 'grant_keyword' && String(e.keyword || '').toLowerCase() === 'shroud' && e.target && e.target.who === 'you' && !e.target.object) || !/^\s*you have shroud\b/i.test(rec.a.text || '')) continue;
+      if (src.neutered || src.blank || !this.active(src, rec)) continue;
+      if (COV.COV.on) COV.staticHit(src, rec, this);
+      return true;
+    }
+    return false;
+  }
   /** The opponents this player may target now (an opponent with hexproof is not one). */
   targetableOpps() { return this.livingOpps().filter(p => !p.game.playerHexproof()); }
   /** An opponent draws cards (their draw step, or one of your effects). */
@@ -1871,6 +1885,9 @@ class Game {
   /** Damage to you from `src`: poison counters from a source with infect (120.3b), else life loss. Returns the amount. */
   damageYou(n, src) {
     if (!(n > 0) || this.shielded) return 0;
+    // this player's own prevention (Solitary Confinement: "Prevent all damage that would be dealt to you"), whoever the source is
+    n = preventedTo(this, n, { src, damage: true, combat: false });
+    if (!(n > 0)) { this.note(`    the damage to ${this.name} is prevented`); return 0; }
     this.noteDealt(src, null, this, n, false);
     hurt(this.you, this.dmgKey(), n);
     if (src) src.dealtKey = this.dmgKey();

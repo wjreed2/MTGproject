@@ -383,7 +383,7 @@ const playerWho = e => { const w = e && e.target && e.target.who; return w === '
 // it in the same ability already chose one (then it is "that player": announce's tpFollow).
 const playerTargeted = (e, ctx) => !!playerWho(e) && (TP_TEXT.test(e.text || '') || (!e.text && (!ctx || ctx.tpLast === undefined)));
 // An opponent with hexproof (702.11b) is not a legal target of this player's spells and abilities, on choice or on resolution.
-const playerLegal = (g, p) => !!p && (p.self ? !g.eliminated : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof());
+const playerLegal = (g, p) => !!p && (p.self ? !g.eliminated && !g.playerShroud() : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof());
 /** The player an effect targets: chosen on announce (`ai` gives the AI's pick), read back on resolution. */
 function chosenPlayer(g, e, ctx, ai) {
   if (ctx.tpPick && ctx.tpPick.has(e)) return ctx.tpPick.get(e);
@@ -398,7 +398,7 @@ function chosenPlayer(g, e, ctx, ai) {
     else if (who === 'target_player' && aiSelf(e, ctx)) pick = { self: true };
     else { const o = g.targetOpp(); pick = o ? { opp: o } : null; }
   } finally { g.thatOpp = was; g.tpTargeting = wasT; }
-  if (pick && pick.opp && !playerLegal(g, pick)) pick = null;      // hexproof: not a legal choice
+  if (pick && !playerLegal(g, pick)) pick = null;      // hexproof (an opponent), shroud (an opponent, or yourself): not a legal choice
   (ctx.tpPick = ctx.tpPick || new Map()).set(e, pick);
   ctx.tpLast = pick; ctx.announced.add(e);
   return pick;
@@ -452,7 +452,7 @@ function aimKinds(e) {
 /** Words that allow players and permanents alike ("any target", "target creature or player", or an IR any-target with no words). */
 const anyWords = k => /\bany (?:other )?target\b|\btarget (?:creature|player|opponent|planeswalker|battle)(?:,? or )/i.test(String(k.text || '') + ' ' + String((k.target && k.target.object && k.target.object.text) || '') + (k.target && k.target.who === 'any' && !k.target.object ? ' any target' : ''));
 /** Players the controller `ig` of a spell may target with it: living, and (an opponent) without hexproof. */
-function playerCands(ig, k) { return ig.table.games.filter(h => !h.eliminated && (h === ig ? k.players === 'all' : !h.playerHexproof())).map(h => ({ player: h })); }
+function playerCands(ig, k) { return ig.table.games.filter(h => !h.eliminated && (h === ig ? k.players === 'all' && !h.playerShroud() : !h.playerHexproof())).map(h => ({ player: h })); }
 /** Each target of the stack item that could change: { k, was, cands } (cands: other legal targets for that spell). */
 function retargetAims(g, it) {
   const c = it.ctx || {}, ig = it.g, T = g.table, out = [];
@@ -1665,7 +1665,21 @@ const OPS = {
     const at = ctx.abilityText || e.text || '';
     const attacking = /tapped and attacking/i.test(at) && g.combat;
     for (let i = 0; i < Math.min(n * g.rules().tokenMult, capOf(g, 'tokenCopies', 40)); i++) {
-      const o = g.createToken(copiableOf(orig), { tapped: !!attacking });
+      let cdef = copiableOf(orig);
+      // "…a copy of it, except it isn't legendary" (707.9b): the exception is part of the token's copiable values.
+      if (/\bexcept (?:it )?(?:isn'?t|is not) legendary\b/i.test(at)) cdef = Object.assign(Object.create(cdef), { isLegendary: false, supertypes: new Set([...(cdef.supertypes || [])].filter(s => s !== 'legendary')) });
+      // A token copy of an Aura (Yenna): it is put onto the battlefield without being cast, so its controller chooses what
+      // it enchants as it enters (not a target: hexproof does not stop it); with nothing it could enchant, it is not
+      // created at all (303.4f).
+      let pick = null;
+      if (cdef.isAura) {
+        const player = /^enchant player\b/im.test(cdef.text || '');
+        const host = player ? null : g.pilot.chooseAuraHost(g, Object.assign({}, orig, { def: cdef, home: g, attachedTo: null }));
+        if (!player && !host) { g.note(`    the copy of ${orig.def.name} could not enchant anything: it is not created (303.4f)`); break; }
+        pick = { auraPick: player ? { player: g } : { host } };
+      }
+      const o = g.createToken(cdef, { tapped: !!attacking });
+      if (o && pick) { g._auraLand(o, pick); g.dirty(); }
       if (!o) break;
       if (attacking && o.zone === 'battlefield') { o.attacking = true; g.combat.attackers.push(o); }
       ctx.last.push(o);
@@ -2676,12 +2690,21 @@ const OPS = {
       // Copy an ability: the newest ability of ours on the stack that is not this one, with new targets.
       const T0 = g.table;
       if (!T0) return false;
-      const newest = () => T0.stack.slice().reverse().find(x => x.kind === 'ability' && x.g === g && !x.copy && x.src !== ctx.src && (x.effs || []).length && !(x.effs || []).some(z => z.op === 'copy_spell'));
+      // "Copy target activated or triggered ability you control from an enchantment source" (Weaver of Harmony): only
+      // the kinds the text names (a triggered ability is a stack item with `trigger`), and only from a source of that card
+      // type (its characteristics now, or as it last existed if it has left the battlefield: its def).
+      const tw = String((e.target && e.target.object && e.target.object.text) || e.text || '');
+      const kindOk = x => (/activated or triggered|triggered or activated/i.test(tw) ? true : /\btriggered ability\b/i.test(tw) ? !!x.trigger : /\bactivated ability\b/i.test(tw) ? !x.trigger : true);
+      const fromM = /\bfrom an? (artifact|enchantment|creature|land|planeswalker) source\b/i.exec(tw);
+      const srcOk = x => !fromM || !!(x.src && x.src.def && x.src.def.types && x.src.def.types.has(fromM[1].toLowerCase()));
+      const cands = () => T0.stack.slice().reverse().filter(x => x.kind === 'ability' && x.g === g && !x.copy && !x.manaAbility && x.src !== ctx.src && x.ctx !== ctx && (x.effs || []).length && !(x.effs || []).some(z => z.op === 'copy_spell') && kindOk(x) && srcOk(x));
+      const newest = () => cands()[0];
       // "Copy target triggered ability you control" (Strionic Resonator): the ability is chosen as this goes on the stack.
       const aimedA = isTargeted(e) && /\btarget\b[^.]*\bability\b/i.test(e.text || '');
       if (ctx.announcing && !aimedA) return false;
-      const it = aimedA ? chosen(g, e, ctx, () => [newest()].filter(Boolean))[0] : newest();
+      const it = aimedA ? chosen(g, e, ctx, () => { const cs = cands(); return (cs.length > 1 && g.pilot.chooseCopyAbility ? [g.pilot.chooseCopyAbility(g, cs, ctx.src)] : cs.slice(0, 1)).filter(Boolean); })[0] : newest();
       if (ctx.announcing || !it) return false;
+      if (aimedA && T0.stack.indexOf(it) < 0) return false;      // its target has left the stack (resolved, countered): nothing to copy
       g.note(`    copy ${it.label}'s ability`);
       const c2 = Object.assign({}, it.ctx, { picked: null, announced: null, announcing: false, tpPick: null, tpLast: undefined, tpFollow: null, anyPick: null });
       announce(g, it.effs, c2);
@@ -2982,7 +3005,8 @@ const OPS = {
       const merged = Object.assign({}, e, sp ? { pump: sp.pump, n: sp.n, duration: sp.duration || e.duration } : {}, { target: e.target || (sp && sp.target), text: e.text && /\d+\/\d+|x\/x/i.test(e.text) ? e.text + ' ' + (ctx.abilityText || '') : (ctx.abilityText || e.text || '') });
       merged.pickKey = e;          // its target is this effect's (announced under e)
       const r = animateLand(g, merged, ctx);
-      if (r !== null) { if (sp) ctx.skipNext = true; return !!r; }
+      // (the set_pt beside it — Destiny Spinner's "an X/X …" — was applied here, with the land: credit it as run)
+      if (r !== null) { if (sp) { ctx.skipNext = true; if (r && !ctx.announcing) COV.paid(sp, g); } return !!r; }
     }
     // "Each creature target opponent controls loses all abilities, becomes a Coward … and has base power and toughness
     // 1/1" (Curious Colossus): for good, on the creatures there now. The base P/T comes from the set_pt beside it.
@@ -3418,7 +3442,9 @@ function animateLand(g, e, ctx) {
     const pool = g.bf.filter(o => o.def.isLand && !o.def.isCreature && !g.isCreature(o));
     pool.sort((a, b) => (b.tapped ? 1 : 0) - (a.tapped ? 1 : 0) || basic(b) - basic(a));
     // "Target land you control becomes …": chosen as it goes on the stack (the AI: a tapped basic first).
-    lands = /\b(each|all) lands?\b/i.test(text) || allMine ? pool : aimed ? chosen(g, e.pickKey || e, ctx, () => pool.slice(0, 1)) : pool.slice(0, 1);
+    // Every land of yours is a legal target (one that is already a creature too, 115.1); the person picks among them all.
+    const legal = () => pool.concat(g.bf.filter(o => o.def.isLand && !pool.includes(o) && !g.hasKw(o, 'shroud')));
+    lands = /\b(each|all) lands?\b/i.test(text) || allMine ? pool : aimed ? chosen(g, e.pickKey || e, ctx, () => (g.isHuman ? g.pilot.chooseOwnTargets(g, legal(), 1, { op: 'animate', src: ctx.src }) : pool.slice(0, 1))) : pool.slice(0, 1);
   }
   if (ctx.announcing || !lands.length) return false;
   for (const o of lands) o.animated = { p, t, kw, until };

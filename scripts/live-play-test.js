@@ -3083,6 +3083,60 @@ for (const two of [true, false]) {
   check('…casting Divination asks "discard a card?"; yes: Memnite is discarded and a card drawn', !!mayQ && at(T, 0, 'Memnite') === 'graveyard', { q: !!mayQ, mem: at(T, 0, 'Memnite') });
 }
 
+// (SY cards, the house Sythis deck: where the person chooses or pays — Yenna's Aura copy and what it enchants, Destiny
+// Spinner's land, Weaver of Harmony's copy, Solitary Confinement's discard and its shroud; AI side and every sentence in
+// scripts/sim-playtest-sy-test.js)
+for (const c of require('./fixtures/playtest-cards-sy.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // Yenna (the person's): copy their Rancor; the Aura token enters attached to a creature THEY choose (303.4f).
+  let tq = null, hq = null;
+  const { T, A } = scenario(deckOf(['Yenna, Redtooth Regent', 'Rancor', 'Llanowar Elves'], 'Forest'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Forest', 'Forest', 'Forest', 'Yenna, Redtooth Regent', 'Llanowar Elves'], hand: ['Rancor'] }, 1: {},
+      after(T) { const g = T.games[0], r = g.you.hand.find(o => o.def.name === 'Rancor'), y = g.bf.find(o => o.def.name === 'Yenna, Redtooth Regent'); g.move(r, 'battlefield', { attachTo: y }); if (!r.attachedTo) r.attachedTo = y; g.dirty(); } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; const l = ctx.legal.find(x => x.type === 'activate' && /Yenna/.test(x.label || '')); A.c = 1; return l ? { type: 'activate', id: l.id } : null; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'targets' && !tq) { tq = p; const o = p.options.find(x => x.name === 'Rancor'); return o ? { choose: [o.key] } : null; }
+        if (p.kind === 'choose' && p.what === 'aura_host') { hq = p; const o = p.options.find(x => x.name === 'Llanowar Elves'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const g = T.games[0], tk = g.bf.find(o => o.isToken && o.def.name === 'Rancor'), y = g.bf.find(o => o.def.name === 'Yenna, Redtooth Regent');
+  check('Yenna (the person\'s): Rancor (the only legal target) copied; they are asked what the Aura token enchants (Yenna or Llanowar Elves), pick the Elves; Yenna untaps', !!hq && hq.options.some(x => x.name === 'Yenna, Redtooth Regent') && !!tk && tk.attachedTo && tk.attachedTo.def.name === 'Llanowar Elves' && y && !y.tapped,
+    { t: !!tq, h: hq && hq.options.map(x => x.name), att: tk && tk.attachedTo && tk.attachedTo.def.name, tapped: y && y.tapped, refused: refusals(A) });
+}
+{
+  // Destiny Spinner (the person's): they choose which of their lands becomes the X/X.
+  let q = null, pick = null;
+  const { T, A } = scenario(deckOf(['Destiny Spinner', 'Ghostly Prison', 'Plains'], 'Forest'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Forest', 'Forest', 'Forest', 'Forest', 'Plains', 'Destiny Spinner', 'Ghostly Prison'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; const l = ctx.legal.find(x => x.type === 'activate' && /Destiny Spinner/.test(x.label || '')); A.c = 1; return l ? { type: 'activate', id: l.id } : null; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'targets' && p.purpose === 'animate') { q = p; const o = p.options.find(x => x.name === 'Plains'); pick = o; return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const g = T.games[0], pl = g.bf.find(o => o.def.name === 'Plains');
+  check('Destiny Spinner (the person\'s): asked which land of theirs; the Plains they chose became a 2/2 creature with haste and trample until end of turn (two enchantments; the game is over its turn now)', !!q && q.options.length >= 5 && !!pl && !!pl.animated && pl.animated.p === 2 && pl.animated.t === 2 && g.bf.filter(o => o.def.isLand && o.animated).length === 1 && g.log.some(l => /Plains becomes a 2\/2 creature with haste, trample until end of turn/.test(l.text || l)),
+    { q: q && q.options.map(x => x.name), an: pl && pl.animated, refused: refusals(A) });
+}
+{
+  // Weaver of Harmony (the person's): Sythis's cast trigger on the stack; in response they activate Weaver and copy it.
+  const { T, A } = scenario(deckOf(['Weaver of Harmony', "Sythis, Harvest's Hand", 'Ghostly Prison', 'Plains'], 'Forest'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Forest', 'Forest', 'Forest', 'Plains', 'Weaver of Harmony', "Sythis, Harvest's Hand"], hand: ['Ghostly Prison'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Ghostly Prison' } }; },
+      ask(p, A) { if (p.kind === 'priority' && p.reason === 'stack' && p.item === 'trigger' && !A.w) { const l = p.legal.find(x => x.type === 'activate' && /Weaver of Harmony/.test(x.label || '')); if (l) { A.w = 1; return { type: 'activate', id: l.id }; } }
+        if (p.kind === 'priority') return { type: 'pass' }; return null; } }, { maxTurns: 1 });
+  const g = T.games[0];
+  check('Weaver of Harmony (the person\'s): activated in response to Sythis\'s trigger, the copy resolves too: 2 life, 2 cards', !!A.w && g.you.life === 42 && g.bf.some(o => o.def.name === 'Ghostly Prison'),
+    { w: !!A.w, life: g.you.life, refused: refusals(A) });
+}
+{
+  // Solitary Confinement (the person's): at their upkeep they are asked to discard a card or sacrifice it; and with it out,
+  // their own "target player" choice does not offer themselves (shroud).
+  let uq = null, tq = null;
+  const { T, A } = scenario(deckOf(['Solitary Confinement', 'Flame of Anor', 'Memnite', 'Island'], 'Mountain'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Island', 'Solitary Confinement'], hand: ['Flame of Anor', 'Memnite'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: 'Flame of Anor' } }; },
+      ask(p) { if (p.kind === 'yesno' && p.what === 'unless') { uq = p; return { yes: true }; }
+        if (p.kind === 'choose' && p.what === 'discard') { const o = p.options.find(x => x.name === 'Memnite'); return o ? { choose: [o.key] } : null; }
+        if (p.kind === 'modes') return { modes: [0] };
+        if (p.kind === 'choose' && p.what === 'targets' && p.purpose === 'player') { tq = p; return { choose: [p.options[0].key] }; } return null; } }, { maxTurns: 1 });
+  check('Solitary Confinement (the person\'s): at their upkeep "discard a card?"; yes: Memnite discarded, Confinement stays', !!uq && at(T, 0, 'Memnite') === 'graveyard' && at(T, 0, 'Solitary Confinement') === 'battlefield', { u: !!uq, m: at(T, 0, 'Memnite'), sc: at(T, 0, 'Solitary Confinement'), refused: refusals(A) });
+  check('…"You have shroud": Flame of Anor\'s "target player draws two cards" offers only the opponent, not themselves', !!tq && tq.options.every(x => x.seat !== 0), { opts: tq && tq.options.map(x => x.kind + x.seat) });
+}
+
 // (IG cards, the owner's Ingris deck: where the person chooses or pays — Rose Room Treasurer's {X} and its target,
 // Postmortem Professor's graveyard ability and the card its cost exiles, a Class level-up; AI side and every sentence in
 // scripts/sim-playtest-ig-test.js)

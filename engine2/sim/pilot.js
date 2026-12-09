@@ -2083,6 +2083,8 @@ function makePilot(options) {
       const theirs = items.filter(it => it.g !== g && !(g.table && g.table.uncounterable(it)));
       return theirs.slice().sort((a, b) => spellThreat(g, b.obj) - spellThreat(g, a.obj))[0] || null;
     },
+    /** "Copy target activated or triggered ability you control" (Weaver of Harmony): the newest one (the one just put there). */
+    chooseCopyAbility(g, items) { return items[0] || null; },
     chooseStackAbility(g, items) {
       const perm = it => it.src && it.src.zone === 'battlefield' && (it.src.def.isCreature || it.src.def.types.has('artifact') || it.src.def.isPlaneswalker);
       const theirs = items.filter(it => it.g !== g);
