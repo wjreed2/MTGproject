@@ -1,0 +1,25 @@
+{
+ "pump": {
+  "variations": [
+   "fixed amount, target creature (you control / any controller), until end of turn",
+   "negative amount; a toughness reduction that kills",
+   "X amount (paid)",
+   "counted from the game (for each), locked in on resolution",
+   "counted from the game (for each), static: keeps updating",
+   "equal to a count / its power (where X is), locked in",
+   "self (this creature)",
+   "each creature you control",
+   "each creature your opponents control / defending player's",
+   "by creature type (other)",
+   "by colour (other)",
+   "attached (equipped / enchanted)",
+   "until your next turn (ends at the maker's next turn)",
+   "doubling power / power and toughness (701.10)",
+   "layers 613: pumps (7c) with set base P/T (7b) and counters",
+   "the person's seat: any legal target offered"
+  ],
+  "cards_in_table": 44,
+  "unread_wordings": 10,
+  "test": "scripts/sim-part-pump-test.js"
+ }
+}

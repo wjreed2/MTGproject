@@ -23,6 +23,7 @@ const K7E = require('./k7e');
 const GIFT = require('./gift');
 const COPIES = require('./copies');
 const BLANK = require('./blank');
+const PUMP = require('./read/pump');
 const ST = require('./state-triggers');
 const effects = require('./effects');
 const COV = require('./coverage');
@@ -236,9 +237,8 @@ class Game {
         if (!filter && src.zone === 'graveyard' && /\bcreatures you control (have|get)\b/i.test(a.text || '')) filter = { types: ['creature'], controller: 'you' };   // Anger
         // "Enchanted creature gets +2/+2 for each other enchantment on the battlefield": a pump with a count.
         if (e.op === 'repeat_for_each') {
-          const txt = e.text || a.text || '', pump = pumpFromText(txt), fe = /\bfor each (.+?)\.?$/i.exec(txt);
-          const n = e.n && (e.n.kind !== 'variable' || e.n.formula) ? e.n : fe ? { kind: 'variable', formula: 'for each ' + fe[1] } : null;
-          if (pump && n) out.push({ src, e: { op: 'pump', pump, n, condition: e.condition }, filter, self: !filter, cross: false });
+          const pe = e._pumpEach !== undefined ? e._pumpEach : (e._pumpEach = PUMP.readEach(e, a.text));   // read/pump.js
+          if (pe) out.push({ src, e: { op: 'pump', rd: pe.rd, n: pe.n, condition: e.condition }, filter, self: !filter, cross: false });
           continue;
         }
         // v7: "can't be blocked" / "can't block" / "can't be destroyed"… read as keywords on what they restrict.
@@ -295,11 +295,12 @@ class Game {
       if (COV.COV.on) COV.staticHit(ce.src, ce.rec, sg);
       if (e.op === 'grant_keyword') { if (e.keyword && !(obj.blank && (ce.src.ts || 0) < obj.blank.ts)) ch.keywords.add(String(e.keyword).toLowerCase()); continue; }
       if (e.op !== 'pump') continue;
-      const pump = e.pump || pumpFromText(e.text || '');
-      if (!pump) continue;
-      let k = 1;
-      if (e.n) { k = F.quantity(this, e.n, { src: obj, obj, staticSrc: ce.src }, 1); if (k == null || !Number.isFinite(k)) continue; }
-      ch.power += pump.p * k; ch.toughness += pump.t * k;
+      const rd = e.rd && e.rd.key === 'each' ? e.rd : PUMP.of(e, ce.rec && ce.rec.a.text);    // read/pump.js
+      if (rd.unread || rd.double) continue;
+      let k = 0;
+      if (rd.amount) { k = F.quantity(this, rd.n || e.n, { src: obj, obj, staticSrc: ce.src }, null); if (k == null || !Number.isFinite(k)) continue; }
+      const pt = PUMP.amounts(rd, k);
+      ch.power += pt.p; ch.toughness += pt.t;
     }
     return ch;
   }
@@ -365,11 +366,14 @@ class Game {
         if (/toughness/i.test(defines) && d.baseToughness == null) ch.toughness = v;
         continue;
       }
-      const pump = e.pump || pumpFromText(e.text || ce.src && '' );
-      if (!pump) continue;
-      let k = 1;
-      if (e.n) { k = F.quantity(this, e.n, ctx, 1); if (k == null || !Number.isFinite(k)) continue; }
-      ch.power += pump.p * k; ch.toughness += pump.t * k;
+      if (e.op !== 'pump') continue;
+      const rd = e.rd && e.rd.key === 'each' ? e.rd : PUMP.of(e, ce.rec && ce.rec.a.text);    // read/pump.js
+      if (rd.unread || rd.double) continue;
+      if (rd.selfOnlyIf && obj === src && !F.hasSub(this, src, rd.selfOnlyIf)) continue;     // "Skeletons … and other Zombies …"
+      let k = 0;
+      if (rd.amount) { k = F.quantity(this, rd.n || e.n, ctx, null); if (k == null || !Number.isFinite(k)) continue; }
+      const pt = PUMP.amounts(rd, k);
+      ch.power += pt.p; ch.toughness += pt.t;
     }
     ch.power += plusP; ch.toughness += plusT;
     if (obj.mods) for (const m of obj.mods) { ch.power += m.p || 0; ch.toughness += m.t || 0; if (m.kw && !(blk && (m.ts || 0) < blk.ts)) ch.keywords.add(m.kw); }
@@ -515,12 +519,12 @@ class Game {
         if (e.op === 'cost_reduction' && !rec.a.applies_to && !(e.target && e.target.object) && (scopeFromText(e.text || rec.a.text) || /this spell costs/i.test((e.text || '') + (rec.a.text || '')))) continue;
         if (R.classifyStatic(rec, e)) continue;
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
-        if (e.op === 'repeat_for_each' && pumpFromText(e.text || rec.a.text) && F.quantity(this, e.n && (e.n.kind !== 'variable' || e.n.formula) ? e.n : { kind: 'variable', formula: (/\bfor each (.+?)\.?$/i.exec(e.text || rec.a.text || '') || ['', ''])[0] }, { src: obj }, null) != null) continue;
+        if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
         if (e.op === 'prevent_damage' && /prevent all noncombat damage that would be dealt to other creatures you control/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // Game#shieldCreature
         if (e.op === 'cant_lose' && /^you can'?t lose the game(?: and your opponents can'?t win the game)?\.?$/i.test(String(e.text || rec.a.text || '').trim())) continue;   // Table#eliminate / #declare, Game#lose
         if (!STATIC_OPS.has(e.op) && !(e.op === 'skip_step' && /^skip your draw step\.?$/i.test(String(e.text || '').trim())) && !/^prevent all (noncombat )?damage that would be dealt to you\b/i.test(String(e.text || '').trim())) this.skip(d.name, 'static ' + e.op + ': ' + (e.text || rec.a.text || '').slice(0, 80));   // the draw step skip is read in the draw step
-        else if (e.op === 'pump' && !e.pump && !pumpFromText(e.text)) this.skip(d.name, 'static pump with a formula: ' + (e.text || rec.a.text || '').slice(0, 80));
-        else if (e.op === 'pump' && e.n && e.n.kind === 'variable' && F.quantity(this, e.n, { src: obj }, null) == null) this.skip(d.name, 'static pump with a formula: ' + (e.n.formula || '').slice(0, 80));
+        else if (e.op === 'pump' && (PUMP.of(e, rec.a.text).unread || PUMP.of(e, rec.a.text).double)) this.skip(d.name, 'static pump not read: ' + (e.text || rec.a.text || '').slice(0, 80));
+        else if (e.op === 'pump' && PUMP.of(e, rec.a.text).amount && F.quantity(this, PUMP.of(e, rec.a.text).n || e.n, { src: obj }, null) == null) this.skip(d.name, 'static pump with a formula: ' + ((e.n && e.n.formula) || '').slice(0, 80));
       }
     }
   }
@@ -1128,7 +1132,8 @@ class Game {
     for (const m of o.mods || []) if (m.kw === 'toxic') { if (m.toxicN == null) this.skip(o.def.name, 'toxic: the number of a granted instance is not read'); else n += m.toxicN; }
     return n;
   }
-  addMod(obj, mod) { if (mod && mod.ts == null) mod.ts = BLANK.stamp(this); (obj.mods = obj.mods || []).push(mod); this.dirty(); }
+  addMod(obj, mod) { if (mod && mod.ts == null) mod.ts = BLANK.stamp(this); if (mod && mod.by) Object.defineProperty(mod, 'by', { value: mod.by, enumerable: false });   // whose effect (a Game): kept off JSON (a cycle)
+    (obj.mods = obj.mods || []).push(mod); this.dirty(); }
   /** Can this graveyard card be cast with flashback: its own, or granted this turn (Snapcaster Mage, effects grant_ability)? */
   hasFlashback(obj) { return obj.zone === 'graveyard' && (obj.def.alternative.some(a => a.name === 'flashback') || (!!obj.fbGrant && obj.fbGrant === (this.table ? this.table.turnId() : this.turnKey))); }
 
@@ -4715,6 +4720,15 @@ class Game {
     return this;
   }
   _phase(p) { this.emptyPool(); this.phase = p; if (this.table && this.table.active === this) this.table.step = p; }
+  /**
+   * "Until your next turn" ends as this player's turn begins (611.2b): a mod that names its maker (m.by) ends at the maker's
+   * untap step, wherever the permanent is; one that does not, at its controller's.
+   */
+  nextTurnEnds() {
+    for (const o of this.bf) if (o.mods) o.mods = o.mods.filter(m => m.until !== 'next_turn' || (m.by && m.by !== this));
+    if (this.table) for (const o of this.foreignBf()) if (o.mods && o.mods.some(m => m.until === 'next_turn' && m.by === this)) { o.mods = o.mods.filter(m => !(m.until === 'next_turn' && m.by === this)); (o.home || this).dirty(); }
+    this.dirty();
+  }
   yourTurn(extra) {
     this.turnSeq = (this.turnSeq || 0) + 1; this.turnKey = 'y' + this.turnSeq;
     this.turnDamage = 0; this.turnCasts = 0; this.turnMana = 0;
@@ -4726,7 +4740,8 @@ class Game {
     if (this.table) for (const p of this.opps) if (!p.dead && p.game !== this) p.game._othersUntap();
     const held = this._untapLocks();
     const was = this.bf.filter(o => o.tapped);
-    for (const o of this.bf) { if (o.frozen) { o.frozen = false; o.exerted = false; } else if (!(o.tapped && held(o))) o.tapped = false; o.sick = false; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'next_turn'); }
+    for (const o of this.bf) { if (o.frozen) { o.frozen = false; o.exerted = false; } else if (!(o.tapped && held(o))) o.tapped = false; o.sick = false; }
+    this.nextTurnEnds();
     this.dirty();
     this.untappedNow(was);
     if (this.shielded) { this.shielded = false; this.note('permanents phase back in'); }
@@ -5468,13 +5483,6 @@ function cutSymbols(e, rec) {
   return { generic: syms.filter(x => /^\d+$/.test(x)).reduce((k, x) => k + +x, 0), pips };
 }
 
-// "+1/+1" / "+X/+0" out of an effect's own text, when the IR left the numbers there.
-function pumpFromText(text) {
-  const m = /([+-])(\d+|x)\/([+-])(\d+|x)/i.exec(String(text || ''));
-  if (!m) return null;
-  const v = (sign, n) => (sign === '-' ? -1 : 1) * (/x/i.test(n) ? 1 : +n);
-  return { p: v(m[1], m[2]), t: v(m[3], m[4]) };
-}
 
 const OBJECT_EVENTS = new Set(['etb', 'dies', 'ltb', 'attack', 'block', 'becomes_blocked', 'unblocked', 'deal_combat_damage',
   'deals_damage', 'dealt_damage', 'transforms', 'becomes_tapped', 'becomes_untapped', 'becomes_target', 'counter_placed']);

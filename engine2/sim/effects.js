@@ -672,29 +672,34 @@ function ownTargets(g, e, ctx, opts) {
   });
 }
 
-// "Double the power and toughness of each creature you control until end of turn" (Unnatural Growth, Zopandrel): each
-// gets +X/+Y where X/Y are its power and toughness now (rule 701.10e: doubling is a +X/+X effect).
-const DOUBLE_PT = /\bdouble (?:the )?power and toughness of (each creature you control|target creature|it|that creature)\b/i;
+// "Double the power and toughness of each creature you control until end of turn" (Unnatural Growth, Zopandrel), "double
+// target creature's power" (Bulk Up), "double the power of each other creature you control" (God-Eternal Rhonas): each gets
+// +X/+Y where X/Y are its power and toughness as this resolves (701.10b; tripling +2X/+2Y, 701.11b). A negative value doubled: it gets -X where X is
+// how far below 0 it is (701.10c), i.e. +value in both cases. Read by read/pump.js (rd.double).
 const PUMP_OF = new WeakMap();      // a set_pt effect read as a pump: one stable copy, so its announced target is found again
-function doublePT(g, e, ctx) {
-  const m = DOUBLE_PT.exec(e.text || '');
-  const each = /each creature you control/i.test(m[1]);
-  if (ctx.announcing && each) return false;
+function doublePT(g, e, ctx, rd) {
+  const d = rd.double, each = d.scope === 'each' || d.scope === 'each_other';
+  if (ctx.announcing && d.scope !== 'one') return false;
   const pe = PUMP_OF.get(e) || (PUMP_OF.set(e, Object.assign({}, e, { op: 'pump' })), PUMP_OF.get(e));
   if (ctx.announcing) { ctx.announced.add(pe); ownTargets(g, pe, ctx); if (ctx.picked.has(pe)) ctx.picked.set(e, ctx.picked.get(pe)); return false; }
-  const targets = each ? g.bf.filter(o => g.isCreature(o)) : ownTargets(g, pe, ctx);
-  const until = untilOf(e);
+  const f = e.target && e.target.object, fl = f && (f.types || f.sub) ? Object.assign({}, f, { all: null }) : null;
+  const src = ctx.src, host = src && src.attachedTo && src.attachedTo.zone === 'battlefield' ? src.attachedTo : null;
+  const targets = each ? g.bf.filter(o => g.isCreature(o) && !(d.scope === 'each_other' && o === src) && (!fl || F.matches(g, fl, o, src)))
+    : d.scope === 'self' ? (src && src.zone === 'battlefield' && (src.home || g) === g ? [src] : [])
+    : d.scope === 'host' ? (host ? [host] : [])
+    : ownTargets(g, pe, ctx);
   let k = 0;
   for (const o of targets) {
     const ch = g.chars(o);
-    const p = Math.max(0, ch.power), t = Math.max(0, ch.toughness);
-    if (p || t) { g.addMod(o, { p, t, until }); k++; }
+    const p = d.power ? (d.k || 1) * ch.power : 0, t = d.toughness ? (d.k || 1) * ch.toughness : 0;
+    if (p || t) { g.addMod(o, { p, t, until: rd.until, by: g }); k++; }
   }
-  if (k) g.note(`    double the power and toughness of ${k} creature${k > 1 ? 's' : ''}`);
+  if (k) g.note(`    double the ${d.power && d.toughness ? 'power and toughness' : d.power ? 'power' : 'toughness'} of ${k} creature${k > 1 ? 's' : ''}`);
   return k > 0;
 }
 const untilOf = e => (e.duration === 'permanent' || e.duration === 'while_condition' ? 'permanent' : e.duration === 'until_your_next_turn' ? 'next_turn' : 'eot');
 
+const PUMP = require('./read/pump');
 const OPS = {
   draw(g, e, ctx) {
     const s = side(e, ctx, 'you');
@@ -1982,37 +1987,37 @@ const OPS = {
   },
 
   pump(g, e, ctx) {
-    if (DOUBLE_PT.test(e.text || '')) return doublePT(g, e, ctx);
-    let p, t;
-    if (e.pump) { let k = 1; if (e.n) { k = F.quantity(g, e.n, ctx, 1); if (k == null || !Number.isFinite(k)) return skip(g, ctx, 'pump amount: ' + ((e.n && e.n.formula) || e.text || '')); } p = e.pump.p * k; t = e.pump.t * k; }
-    else { const x = F.quantity(g, e.n, ctx, null); if (x == null || !Number.isFinite(x)) return skip(g, ctx, 'pump amount: ' + ((e.n && e.n.formula) || e.text || '')); p = t = x; if (/\bgets \+x\/\+0\b/i.test(e.text || '')) t = 0; }
+    // Every wording decision is in read/pump.js (e.rd); this handler reads its fields only.
+    const rd = PUMP.of(e, ctx.abilityText);
+    if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'pump not read: ' + String(rd.unread).slice(0, 120));
+    if (rd.double) return doublePT(g, e, ctx, rd);
+    let A = 0;
+    if (rd.amount) { A = F.quantity(g, rd.n || e.n, ctx, null); if (A == null || !Number.isFinite(A)) { if (ctx.announcing) A = 1; else return skip(g, ctx, 'pump amount: ' + ((e.n && e.n.formula) || e.text || '')); } }
+    const { p, t } = PUMP.amounts(rd, A);
     // A shrink ("gets -2/-2", "-X/-X"): it is aimed at the creatures it would hurt, opponents' included.
-    const minusX = !e.pump && /-X\/-X/i.test(e.text || '');
-    if (minusX) { p = -Math.abs(p); t = -Math.abs(t); }
-    // "gets -X/-0 … where X is the number of cards in your hand" (Oboro Envoy): X on each side as the text signs it.
-    const xpt = !e.pump && !minusX && /\bgets? ([+-])X\/([+-])(X|\d+)\b/i.exec(e.text || '');
-    if (xpt) { const x = Math.abs(p); p = (xpt[1] === '-' ? -1 : 1) * x; t = (xpt[2] === '-' ? -1 : 1) * (/^x$/i.test(xpt[3]) ? x : +xpt[3]); }
     if (g.table && (t < 0 || p < 0) && p <= 0 && t <= 0) {
       const f = (e.target && e.target.object) || {}, any = Object.assign({}, f, { controller: null, all: null });
       const hit = o => (o.home || g).isCreature(o) && F.matches(g, any, o, ctx.src);
-      const put = o => (o.home || g).addMod(o, { p, t, until: untilOf(e) });
+      const put = o => (o.home || g).addMod(o, { p, t, until: rd.until, by: g });
       if (f.all) {
         if (ctx.announcing) return false;
         // "Creatures defending player controls" / "target opponent controls": that one player's.
-        const one = (e.target.who === 'target_opponent' || /defending player|target (opponent|player) controls/i.test((e.text || '') + ' ' + (ctx.abilityText || ''))) ? ((ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp) || g.targetOpp()) : null;
+        const one = rd.onePlayer ? ((ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp) || g.targetOpp()) : null;
         const victims = (f.controller === 'opp' ? [] : g.bf.filter(hit)).concat(f.controller === 'you' ? [] : g.foreignBf().filter(o => hit(o) && (!one || o.home === one.game)));
         victims.forEach(put);
         if (victims.length) g.note(`    ${victims.length} creature${victims.length > 1 ? 's' : ''} get ${p}/${t}`);
         g.sba(); g.table.settle();
         return victims.length > 0;
       }
-      if (f.controller !== 'you' && ((e.target && e.target.n_targets) || /\btarget creature\b/i.test(e.text || ctx.abilityText || ''))) {
+      if (f.controller !== 'you' && ((e.target && e.target.n_targets) || rd.targetWord)) {
         const picks = chosen(g, e, ctx, () => {
           const cands = g.foreignBf().filter(o => hit(o) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud'));
+          // the person may aim it at any legal creature, their own included (115.1); the AI aims it at opponents'
+          const legal = () => (g.isHuman && f.controller !== 'opp' ? g.bf.filter(o => hit(o) && !g.hasKw(o, 'shroud')) : []).concat(cands);
           const dies = cands.filter(o => o.home.chars(o).toughness - (o.damage || 0) + t <= 0);
           // a creature that only loses power: the one with the most to lose
           const pool = dies.length ? dies : t < 0 ? cands : cands.slice().sort((a, b) => b.home.chars(b).power - a.home.chars(a).power);
-          return g.pilot.chooseEnemyTargets(g, pool, 1, 'destroy', () => cands);
+          return g.pilot.chooseEnemyTargets(g, pool, 1, 'destroy', legal);
         });
         for (const o of picks) { put(o); g.note(`    ${o.home.name}'s ${o.def.name} gets ${p}/${t}`); }
         if (picks.length) { g.sba(); g.table.settle(); }
@@ -2022,16 +2027,20 @@ const OPS = {
     // Every creature of any player that fits ("Creatures attacking your opponents … get +2/+0", Roar of Resistance): an "all"
     // object with no controller, whoever controls them (each on its controller's side), not only your own.
     { const f = (e.target && e.target.object) || {};
-      if (g.table && f.all && !f.controller && e.target.who === 'any' && !/\byou control\b/i.test(String(f.text || '') + ' ' + String(e.text || ''))) {
+      if (g.table && f.all && !f.controller && e.target.who === 'any' && !rd.youControl) {
         if (ctx.announcing) return false;
         const fl = Object.assign({}, f, { all: null }), hit = o => (o.home || g).isCreature(o) && F.matches(g, fl, o, ctx.src);
         const all = g.bf.filter(hit).concat(g.foreignBf().filter(hit));
-        for (const o of all) (o.home || g).addMod(o, { p, t, until: untilOf(e) });
+        for (const o of all) (o.home || g).addMod(o, { p, t, until: rd.until, by: g });
         if (all.length) g.note(`    ${all.length} creature${all.length > 1 ? 's' : ''} get ${p >= 0 ? '+' : ''}${p}/${t >= 0 ? '+' : ''}${t}`);
         return all.length > 0;
       } }
-    const targets = ownTargets(g, e, ctx);
-    for (const o of targets) g.addMod(o, { p, t, until: untilOf(e) });
+    // "target creature" with no controller named: the person is offered every creature on the table (115.1)
+    const targets = ownTargets(g, e, ctx, { anyController: true });
+    for (const o of targets) {
+      const v = rd.perTarget && !ctx.announcing ? PUMP.amounts(rd, Math.max(0, (o.home || g).chars(o)[rd.perTarget])) : { p, t };   // "X is that creature's power"
+      (o.home || g).addMod(o, { p: v.p, t: v.t, until: rd.until, by: g });
+    }
     return targets.length > 0;
   },
   // Monstrosity N (701.37a): "If this permanent isn't monstrous, put N +1/+1 counters on it and it becomes monstrous."
@@ -3847,7 +3856,7 @@ function setPT(g, e, ctx) {
     if (k) g.note(`    ${k} of them ${k === 1 ? 'has' : 'have'} base power and toughness ${np.p}/${np.t}`);
     return k > 0;
   }
-  if (DOUBLE_PT.test(e.text || '')) return doublePT(g, e, ctx);
+  { const dr = PUMP.doubling(e); if (dr) return doublePT(g, e, ctx, dr); }   // a doubling the data filed as set_pt (read/pump.js)
   // Risen Riptide: "…this creature has base power and toughness 5/5 until end of turn": itself.
   { const f = e.target && e.target.object, m = /^(?:this creature has )?base power and toughness (\d+)\/(\d+)(?: until end of turn)?\.?$/i.exec(String(e.text || '').trim());
     if (m && f && f.or_self && !f.types && e.duration === 'eot') {
@@ -5617,20 +5626,17 @@ function graveyardReady(g, list, ctx, min) {
 // (Everflame Eidolon, Erebos's Emissary): while the source is a bestowed Aura, the pump goes to the creature it enchants,
 // and the source itself gets nothing.
 { const pump0 = OPS.pump;
-  const INSTEAD = /if (?:it'?s|this permanent is) an aura, enchanted creature gets ([+-]\d+)\/([+-]\d+) until end of turn instead/i;
   OPS.pump = function (g, e, ctx) {
     const src = ctx.src, f = e.target && e.target.object;
-    const m = src && INSTEAD.exec(String(e.text || '') + ' ' + String(ctx.abilityText || ''));
-    if (!m || ctx.announcing) return pump0(g, e, ctx);
+    const au = src && PUMP.of(e, ctx.abilityText).aura;
+    if (!au || ctx.announcing) return pump0(g, e, ctx);
     const aura = src.zone === 'battlefield' && src.def.isAura, host = aura && src.attachedTo && src.attachedTo.zone === 'battlefield' ? src.attachedTo : null;
-    const own = INSTEAD.test(e.text || '');                                     // the clause is this op's own text (Everflame)
-    const clause = !f && /^enchanted creature gets [^.]* instead\.?$/i.test(String(e.text || '').trim());   // the clause as an op of its own (Erebos)
-    if (f && f.or_self && !own) return aura ? false : pump0(g, e, ctx);     // "this creature gets …": not while it is an Aura
-    if ((f && f.or_self && own) || clause) {
-      if (!aura) return own ? pump0(g, e, ctx) : false;
+    if (f && f.or_self && !au.own) return aura ? false : pump0(g, e, ctx);     // "this creature gets …": not while it is an Aura
+    if ((f && f.or_self && au.own) || au.clause) {
+      if (!aura) return au.own ? pump0(g, e, ctx) : false;
       if (!host) return false;
-      (host.home || g).addMod(host, { p: +m[1], t: +m[2], until: 'eot' });
-      g.note(`    ${host.def.name} gets ${m[1]}/${m[2]} until end of turn (${src.def.name} is an Aura)`);
+      (host.home || g).addMod(host, { p: au.p, t: au.t, until: 'eot' });
+      g.note(`    ${host.def.name} gets ${au.p}/${au.t} until end of turn (${src.def.name} is an Aura)`);
       return true;
     }
     return pump0(g, e, ctx);
