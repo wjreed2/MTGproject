@@ -331,6 +331,16 @@ SCRIPTS.cavern = (r, label) => {
   // cast the Bear with its coloured mana; an opponent's Counterspell can't counter it
   const cs = S.putOp ? null : null; void cs;
 };
+// The card lock's proof for Merry (card-lock-proven.json): its static "first strike as long as it's equipped" is
+// played here by name, equipped through the mana it pays for equip ({1}) and not equipped.
+SCRIPTS.merryEquipped = (r, label) => {
+  const S = scene({ card: 'Merry, Esquire of Rohan', me: ['Bonesplitter'] });
+  const { g } = S;
+  check(`${label}: Merry unequipped has no first strike`, !g.hasKw(S.card, 'first strike'));
+  const eq = g.bf.find(o => o.def.name === 'Bonesplitter');
+  eq.attachedTo = S.card; g.dirty();
+  check(`${label}: Merry equipped with Bonesplitter has first strike`, g.hasKw(S.card, 'first strike'));
+};
 console.log('add_mana part table (' + table.rows.length + ' rows)');
 let cur = null;
 for (const r of table.rows) {

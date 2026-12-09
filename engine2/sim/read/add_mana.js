@@ -189,6 +189,7 @@ function nounOf(phrase) {
   let m;
   if ((m = /\s+with mana value (\d+) or greater(?: or (?:creature )?spells with \{x\} in their mana costs?)?$/.exec(t))) { f.mvMin = +m[1]; f.orX = /\{x\}/.test(m[0]); t = t.slice(0, m.index); }
   if ((m = /\s+from (your graveyard|a graveyard|exile|anywhere other than your hand)$/.exec(t))) { f.from = /graveyard/.test(m[1]) ? 'graveyard' : m[1] === 'exile' ? 'exile' : 'not_hand'; t = t.slice(0, m.index); }
+  if ((m = /\s+with (devoid|flash|flying)$/.exec(t))) { f.kw = m[1]; t = t.slice(0, m.index); }
   if ((m = /\s+you don'?t own$/.exec(t))) { f.notOwn = true; t = t.slice(0, m.index); }
   if ((m = /\s+of the chosen type$/.exec(t))) { f.chosen = true; t = t.slice(0, m.index); }
   if ((m = /\s+of that colou?r$/.exec(t))) { f.ofColour = true; t = t.slice(0, m.index); }
@@ -223,8 +224,9 @@ function spend(text) {
   const sp = { cast: [], ability: [], unread: false };
   let m;
   if ((m = /^this mana can'?t be spent to cast (?:an? )?(non[a-z]+) spells?$/.exec(t))) { const n = nounOf(m[1].slice(3) + ' spells'); if (n) sp.cast.push(n); else sp.unread = t; return sp; }
-  if (/^this mana can'?t be spent to cast spells$/.test(t)) { sp.ability.push({ any: true }); return sp; }                    // Thran Turbine
-  if (/^this mana can'?t be spent to cast spells from your hand$/.test(t)) { sp.cast.push(Object.assign(nounOf('spells'), { from: 'not_hand' })); sp.ability.push({ any: true }); return sp; }
+  if (/^this mana can'?t be spent to cast spells$/.test(t)) { sp.ability.push({ any: true, types: [], subs: [], notTypes: [] }); return sp; }                    // Thran Turbine
+  if (/^this mana can'?t be spent to cast spells from your hand$/.test(t)) { sp.cast.push(Object.assign(nounOf('spells'), { from: 'not_hand' })); sp.ability.push({ any: true, types: [], subs: [], notTypes: [] }); return sp; }
+  if (/^spend this mana only on costs that contain \{x\}$/.test(t)) { sp.cast.push(Object.assign(nounOf('spells'), { xCost: true })); sp.unreadAbility = 'ability costs that contain {x}'; return sp; }   // Rosheen, Nexos: spells with {X}; X abilities not yet
   if (!(m = /^spend this mana only (?:to )?(.+)$/.exec(t))) { sp.unread = t; return sp; }
   t = m[1].replace(/,? and (?:that spell|it) can'?t be countered$/, '');           // the rider (Cavern of Souls): read with the ability (grant)
   // alternatives: "cast X spells or activate abilities of Y", "cast X, Y, or Z spells"
@@ -235,7 +237,7 @@ function spend(text) {
       const alts = m[1].split(/,? or (?=an? |[a-z]+ spells?$)/);                // "a dragon spell or an omen spell"
       for (const a of alts) { const n = nounOf(a.replace(/\bspells?\b(?= |$)/, 'spells').trim()); if (n) sp.cast.push(n); else sp.unread = (sp.unread ? sp.unread + '; ' : '') + 'cast ' + a; }
     } else if ((m = /^activate (?:an? )?abilit(?:y|ies)(?: of (.+))?$/.exec(p))) {
-      if (!m[1]) sp.ability.push({ any: true });
+      if (!m[1]) sp.ability.push({ any: true, types: [], subs: [], notTypes: [] });
       else { const n = nounOf(m[1]); if (n) sp.ability.push(n); else sp.unread = (sp.unread ? sp.unread + '; ' : '') + p; }
     } else sp.unread = (sp.unread ? sp.unread + '; ' : '') + p;
   }

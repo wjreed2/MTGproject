@@ -1,85 +1,932 @@
-{ "part": "add_mana", "test": "scripts/sim-part-add_mana-test.js", "rows": [
- { "card": "Sol Ring", "variation": "fixed colours and colourless: {C}{C}", "reads": "fixed", "kind": "units", "hand": ["Eldrazi Mimic", "Opt"], "expect": { "units": "C,C", "pays": ["Eldrazi Mimic"], "notPays": ["Opt"] } },
- { "card": "Llanowar Elves", "variation": "fixed colours and colourless: {G}", "reads": "fixed", "kind": "units", "hand": ["Opt", "Ornithopter"], "expect": { "units": "G", "notPays": ["Opt"] } },
- { "card": "Ancient Tomb", "variation": "fixed colours and colourless: {C}{C} and 2 damage", "reads": "fixed", "kind": "units", "hand": ["Eldrazi Mimic"], "expect": { "units": "C,C", "life": 2, "pays": ["Eldrazi Mimic"] } },
- { "card": "Dimir Signet", "variation": "fixed colours and colourless: {1} in, {U}{B} out", "reads": "fixed", "kind": "units", "me": ["Forest"], "hand": ["Counterspell"], "expect": { "units": "B,U", "input": 1, "notPays": ["Counterspell"] } },
- { "script": "talisman", "variation": "fixed colours and colourless: {C}, or {U}/{B} with 1 damage (Talisman of Dominance)", "reads": "fixed" },
- { "card": "Dark Ritual", "variation": "fixed colours and colourless: a spell's {B}{B}{B}", "reads": "fixed", "kind": "cast", "pool": ["B"], "expect": { "pool": "B,B,B" } },
- { "card": "Seething Song", "variation": "fixed colours and colourless: a spell's {R}{R}{R}{R}{R}", "reads": "fixed", "kind": "cast", "pool": ["R", "C", "C"], "expect": { "pool": "R,R,R,R,R" } },
-
- { "card": "Birds of Paradise", "variation": "one mana of any colour: any of the five, in a green deck", "reads": "any", "kind": "units", "hand": ["Opt", "Lightning Bolt", "Counterspell"], "expect": { "units": "WUBRG", "pays": ["Opt", "Lightning Bolt"], "notPays": ["Counterspell"] } },
- { "card": "Mana Confluence", "variation": "one mana of any colour: any colour for 1 life", "reads": "any", "kind": "units", "hand": ["Opt", "Lightning Bolt"], "expect": { "units": "WUBRG", "life": 1, "pays": ["Opt", "Lightning Bolt"] } },
- { "card": "Lotus Petal", "variation": "one mana of any colour: sacrificed", "reads": "any", "kind": "units", "hand": ["Opt"], "expect": { "units": "WUBRG", "pays": ["Opt"] } },
-
- { "card": "Command Tower", "variation": "any colour in your commander's identity: blue-black deck", "reads": "identity", "kind": "units", "identity": "UB", "hand": ["Opt", "Lightning Bolt"], "expect": { "units": "UB", "pays": ["Opt"], "notPays": ["Lightning Bolt"] } },
- { "card": "Arcane Signet", "variation": "any colour in your commander's identity: green deck", "reads": "identity", "kind": "units", "hand": ["Opt", "Llanowar Elves"], "expect": { "units": "G", "pays": ["Llanowar Elves"], "notPays": ["Opt"] } },
- { "card": "Commander's Sphere", "variation": "any colour in your commander's identity: red-green deck", "reads": "identity", "kind": "units", "identity": "RG", "hand": ["Lightning Bolt", "Opt"], "expect": { "units": "RG", "pays": ["Lightning Bolt"], "notPays": ["Opt"] } },
-
- { "card": "Exotic Orchard", "variation": "a colour a land could produce: an opponent's Island and Swamp", "reads": "could_produce", "kind": "units", "opp": ["Island", "Swamp"], "hand": ["Opt", "Lightning Bolt"], "expect": { "units": "UB", "pays": ["Opt"], "notPays": ["Lightning Bolt"] } },
- { "card": "Exotic Orchard", "variation": "a colour a land could produce: no opponent's land, no mana", "reads": "could_produce", "kind": "units", "hand": ["Opt"], "expect": { "units": "-", "notPays": ["Opt"] } },
- { "script": "couldOrchardLoop", "variation": "a colour a land could produce: only lands that ask the same (106.7)", "reads": "could_produce" },
- { "script": "couldChanges", "variation": "a colour a land could produce: Fellwar Stone follows the opponent's lands", "reads": "could_produce" },
- { "card": "Reflecting Pool", "variation": "a colour a land could produce: a TYPE your land could produce, colourless too (Ancient Tomb)", "reads": "could_produce", "kind": "units", "me": ["Ancient Tomb", "Swamp"], "hand": ["Eldrazi Mimic"], "expect": { "units": "BC" } },
- { "card": "Star Compass", "variation": "a colour a land could produce: a basic land you control (not Ancient Tomb)", "reads": "could_produce", "kind": "units", "me": ["Island", "Ancient Tomb"], "hand": ["Opt"], "expect": { "units": "U", "pays": ["Opt"] } },
- { "script": "incubation", "variation": "a colour a land could produce: Incubation Druid, and three of that type with a counter", "reads": "could_produce" },
-
- { "card": "Manamorphose", "variation": "any combination: two mana in any combination of colours, and a card", "reads": "any", "kind": "cast", "pool": ["R", "C"], "expect": { "pool": "WUBRG,WUBRG", "drew": 1 } },
- { "card": "Relic of Sauron", "variation": "any combination: two mana in any combination of {U}, {B}, {R}", "reads": "combo", "kind": "units", "hand": ["Counterspell", "Lightning Bolt", "Llanowar Elves"], "expect": { "units": "UBR,UBR", "pays": ["Counterspell", "Lightning Bolt"], "notPays": ["Llanowar Elves"] } },
- { "card": "Burnt Offering", "variation": "any combination: X mana in any combination of {B} and/or {R}, X the sacrificed creature's mana value", "reads": "combo", "kind": "cast", "me": ["Hill Giant"], "pool": ["B"], "expect": { "pool": "BR,BR,BR,BR" } },
-
- { "card": "Gilded Lotus", "variation": "amount: fixed, three of one colour", "reads": "any", "kind": "units", "hand": ["Counterspell", "Sorin Markov"], "expect": { "oneColour": "WUBRG", "pays": ["Counterspell"], "notPays": ["Sorin Markov"] } },
- { "card": "Cabal Coffers", "variation": "amount: counted, {B} for each Swamp you control", "reads": "fixed", "kind": "units", "me": ["Swamp", "Swamp x2", "Swamp x3"], "expect": { "units": "B,B,B", "input": 2 } },
- { "card": "Elvish Archdruid", "variation": "amount: counted, {G} for each Elf you control", "reads": "fixed", "kind": "units", "me": ["Llanowar Elves", "Elvish Mystic"], "expect": { "units": "G,G,G" } },
- { "card": "Priest of Titania", "variation": "amount: counted, {G} for each Elf on the battlefield (an opponent's too)", "reads": "fixed", "kind": "units", "opp": ["Llanowar Elves"], "expect": { "units": "G,G" } },
- { "card": "Battle Hymn", "variation": "amount: counted, a spell's {R} for each creature you control", "reads": "fixed", "kind": "cast", "me": ["Hill Giant", "Llanowar Elves"], "tapped": ["Llanowar Elves"], "pool": ["R", "C"], "expect": { "pool": "R,R" } },
- { "card": "Helga, Skittish Seer", "variation": "amount: X, Helga's power, of any one colour (and only for creature spells with mana value 4 or greater)", "reads": "any", "kind": "units", "hand": ["Craw Wurm", "Opt"], "expect": { "units": "-", "forSpell": { "Craw Wurm": "WUBRG" } } },
- { "card": "Sanctum Weaver", "variation": "amount: counted, X mana of any one colour, X the enchantments you control", "reads": "any", "kind": "units", "me": ["Wild Growth", "Utopia Sprawl"], "expect": { "oneColour": "WUBRG" } },
-
- { "card": "Eldrazi Temple", "variation": "spending restriction: {C}{C} only for colorless Eldrazi spells, else {C}", "reads": "fixed", "kind": "units", "hand": ["Eldrazi Mimic", "Hill Giant"], "expect": { "units": "C", "forSpell": { "Eldrazi Mimic": "C,C", "Hill Giant": "C" }, "pays": ["Eldrazi Mimic"] } },
- { "card": "Pillar of the Paruns", "variation": "spending restriction: only for a multicolored spell", "reads": "any", "kind": "units", "hand": ["Opt", "Sorin Markov"], "expect": { "units": "-", "notPays": ["Opt"] } },
- { "card": "Somberwald Sage", "variation": "spending restriction: three of one colour, creature spells only", "reads": "any", "kind": "units", "hand": ["Llanowar Visionary", "Lightning Bolt"], "expect": { "units": "-", "forSpell": { "Llanowar Visionary": "W,W,W" }, "pays": ["Llanowar Visionary"], "notPays": ["Lightning Bolt"] } },
- { "card": "Ancient Ziggurat", "variation": "spending restriction: any colour, creature spells only", "reads": "any", "kind": "units", "hand": ["Llanowar Elves", "Opt"], "expect": { "units": "-", "pays": ["Llanowar Elves"], "notPays": ["Opt"] } },
- { "script": "pathRider", "variation": "spending rider: when that mana is spent on a creature sharing a type with your commander, scry 1 (Path of Ancestry)", "reads": "identity" },
- { "script": "hallRider", "variation": "spending rider: if that mana is spent on a creature spell, it gains haste (Hall of the Bandit Lord)", "reads": "fixed" },
-
- { "script": "cobra", "variation": "not a mana ability: a landfall trigger that adds mana goes on the stack (Lotus Cobra)", "reads": "any" },
- { "script": "jeska", "variation": "not a mana ability: it targets ({R} for each card in target opponent's hand, Jeska's Will)", "reads": "fixed" },
- { "script": "manaDrain", "variation": "not a mana ability: a delayed trigger of a spell (Mana Drain)", "reads": "fixed" },
-
- { "script": "landBonus", "card2": "Mirari's Wake", "me": ["Island"], "land": "Island", "units": "U,U", "variation": "whenever you tap a land for mana: one more of the type it made (Mirari's Wake)", "reads": "type" },
- { "script": "landBonus", "card2": "Crypt Ghast", "me": ["Swamp", "Forest"], "land": "Swamp", "units": "B,B", "variation": "whenever you tap a land for mana: a Swamp adds an additional {B} (Crypt Ghast)", "reads": "fixed" },
- { "script": "landBonus", "card2": "Crypt Ghast", "me": ["Swamp", "Forest"], "land": "Forest", "units": "G", "variation": "whenever you tap a land for mana: not a Forest (Crypt Ghast)", "reads": "fixed" },
- { "script": "landBonus", "card2": "Wild Growth", "me": ["Island"], "land": "Island", "attach": true, "units": "G,U", "variation": "whenever you tap a land for mana: enchanted land adds an additional {G} (Wild Growth)", "reads": "fixed" },
- { "script": "landBonus", "card2": "Utopia Sprawl", "me": ["Forest"], "land": "Forest", "attach": true, "chosen": "U", "units": "G,U", "variation": "whenever you tap a land for mana: enchanted Forest adds one of the chosen colour (Utopia Sprawl, blue)", "reads": "chosen" },
- { "script": "landBonus", "card2": "Mana Flare", "me": ["Forest"], "opp": ["Mountain"], "land": "Forest", "units": "G,G", "oppLand": "Mountain", "oppUnits": "R,R", "variation": "whenever you tap a land for mana: any player's land (Mana Flare)", "reads": "type" },
- { "script": "landBonus", "card2": "Zendikar Resurgent", "me": ["Swamp"], "land": "Swamp", "units": "B,B", "variation": "whenever you tap a land for mana: Zendikar Resurgent", "reads": "type" },
-
- { "script": "refrain", "variation": "mana that lasts: until end of turn, you don't lose this mana (Rousing Refrain)", "reads": "fixed" },
- { "script": "springcaller", "variation": "mana that lasts: an upkeep {G} kept until end of turn (Sakura-Tribe Springcaller)", "reads": "fixed" },
- { "script": "omnath", "variation": "mana that lasts: green mana is not lost (Omnath, Locus of Mana)", "reads": "fixed" },
- { "script": "kruphix", "variation": "mana that lasts: unspent mana becomes colourless (Kruphix)", "reads": "fixed" },
- { "script": "firebending", "variation": "mana that lasts: until end of combat (Fire Lord Azula, firebending 2)", "reads": "fixed" },
-
- { "card": "Heraldic Banner", "variation": "chosen colour: the colour chosen as it entered (red)", "reads": "chosen", "kind": "units", "chosen": "R", "hand": ["Lightning Bolt", "Opt"], "expect": { "units": "R", "pays": ["Lightning Bolt"], "notPays": ["Opt"] } },
- { "card": "Thriving Grove", "variation": "chosen colour: {G} or one of the chosen colour (blue)", "reads": "chosen", "kind": "units", "chosen": "U", "hand": ["Opt", "Lightning Bolt"], "expect": { "units": "UG", "pays": ["Opt"], "notPays": ["Lightning Bolt"] } },
- { "card": "Coldsteel Heart", "variation": "chosen colour: black", "reads": "chosen", "kind": "units", "chosen": "B", "hand": ["Opt"], "expect": { "units": "B", "notPays": ["Opt"] } },
- { "card": "Mox Amber", "variation": "colour among: legendary creatures and planeswalkers you control (Sorin Markov)", "reads": "among", "kind": "units", "me": ["Sorin Markov"], "hand": ["Opt"], "expect": { "units": "B", "notPays": ["Opt"] } },
- { "card": "Mox Amber", "variation": "colour among: none, no mana", "reads": "among", "kind": "units", "me": ["Hill Giant"], "expect": { "units": "-" } },
- { "card": "Plaza of Heroes", "variation": "colour among: legendary permanents you control (Helga, Skittish Seer)", "reads": "among", "kind": "units", "me": ["Helga, Skittish Seer"], "expect": { "units": "WUGC" } },
- { "card": "Bloom Tender", "variation": "each colour among permanents you control: one of each", "reads": "each_among", "kind": "units", "me": ["Sorin Markov", "Hill Giant"], "expect": { "units": "B,G,R" } },
- { "card": "Faeburrow Elder", "variation": "each colour among permanents you control: itself (green and white)", "reads": "each_among", "kind": "units", "expect": { "units": "G,W" } },
- { "card": "Chrome Mox", "variation": "colours of the exiled card: nothing imprinted, no mana", "reads": "imprinted", "kind": "units", "expect": { "units": "-" } },
- { "card": "Nykthos, Shrine to Nyx", "variation": "the AI names the colour: as a mana source, the colour with the most devotion (Sorin Markov, Gray Merchant: black)", "reads": "choose", "kind": "units", "me": ["Sorin Markov", "Gray Merchant of Asphodel"], "expect": { "units": "B,B,B,B,B", "input": 2 } },
- { "card": "Nyx Lotus", "variation": "the AI names the colour: Choose a color, devotion (Nyx Lotus, Gray Merchant: black)", "reads": "choose", "kind": "units", "me": ["Gray Merchant of Asphodel"], "expect": { "units": "B,B" } },
- { "card": "Meteor Crater", "variation": "colour among: a colour of a permanent you control (Hill Giant, Llanowar Elves)", "reads": "among", "kind": "units", "me": ["Hill Giant", "Llanowar Elves"], "expect": { "units": "RG" } },
- { "card": "The Grey Havens", "variation": "colour among: legendary creature cards in your graveyard (Thalia: white)", "reads": "among", "kind": "units", "graveyard": ["Thalia, Guardian of Thraben"], "expect": { "units": "WC" } },
- { "card": "Tarnation Vista", "variation": "each colour among monocolored permanents you control (Hill Giant red, Thalia white, Llanowar Elves green; not three-colour Helga)", "reads": "each_among", "kind": "units", "me": ["Hill Giant", "Thalia, Guardian of Thraben", "Helga, Skittish Seer", "Llanowar Elves"], "chosen": "G", "expect": { "units": "G,R,W", "input": 1 } },
- { "script": "imprinted", "variation": "colours of the exiled card: Chrome Mox with Lightning Bolt / Esper Charm imprinted", "reads": "imprinted" },
- { "script": "ownColours", "variation": "this creature's own colours: Katilda's Humans (Thalia white, Kraul Harpooner none: not a Human)", "reads": "own_colours" },
- { "card": "Accomplished Alchemist", "variation": "amount: X, the life you gained this turn, of any one colour", "reads": "any", "kind": "units", "lifeGained": 3, "hand": ["Counterspell"], "expect": { "oneColour": "WUBRG", "pays": ["Counterspell"] } },
- { "script": "cavern", "variation": "spending rider: a creature spell of the chosen type, and that spell can't be countered (Cavern of Souls)", "reads": "any" },
- { "script": "personOneColour", "variation": "the person names the colour: three mana of any one colour as it resolves (Lion's Eye Diamond)", "reads": "any" },
- { "script": "personChoose", "variation": "the person names the colour: Choose a color (Nykthos)", "reads": "choose" },
- { "script": "aiChoose", "variation": "the AI names the colour: Choose a color (Nykthos)", "reads": "choose" },
- { "script": "personTap", "variation": "the person names the colour: tapping a source ahead of paying", "reads": "any" }
-]}
+{
+ "part": "add_mana",
+ "test": "scripts/sim-part-add_mana-test.js",
+ "rows": [
+  {
+   "card": "Sol Ring",
+   "variation": "fixed colours and colourless: {C}{C}",
+   "reads": "fixed",
+   "kind": "units",
+   "hand": [
+    "Eldrazi Mimic",
+    "Opt"
+   ],
+   "expect": {
+    "units": "C,C",
+    "pays": [
+     "Eldrazi Mimic"
+    ],
+    "notPays": [
+     "Opt"
+    ]
+   }
+  },
+  {
+   "card": "Llanowar Elves",
+   "variation": "fixed colours and colourless: {G}",
+   "reads": "fixed",
+   "kind": "units",
+   "hand": [
+    "Opt",
+    "Ornithopter"
+   ],
+   "expect": {
+    "units": "G",
+    "notPays": [
+     "Opt"
+    ]
+   }
+  },
+  {
+   "card": "Ancient Tomb",
+   "variation": "fixed colours and colourless: {C}{C} and 2 damage",
+   "reads": "fixed",
+   "kind": "units",
+   "hand": [
+    "Eldrazi Mimic"
+   ],
+   "expect": {
+    "units": "C,C",
+    "life": 2,
+    "pays": [
+     "Eldrazi Mimic"
+    ]
+   }
+  },
+  {
+   "card": "Dimir Signet",
+   "variation": "fixed colours and colourless: {1} in, {U}{B} out",
+   "reads": "fixed",
+   "kind": "units",
+   "me": [
+    "Forest"
+   ],
+   "hand": [
+    "Counterspell"
+   ],
+   "expect": {
+    "units": "B,U",
+    "input": 1,
+    "notPays": [
+     "Counterspell"
+    ]
+   }
+  },
+  {
+   "script": "talisman",
+   "variation": "fixed colours and colourless: {C}, or {U}/{B} with 1 damage (Talisman of Dominance)",
+   "reads": "fixed"
+  },
+  {
+   "card": "Dark Ritual",
+   "variation": "fixed colours and colourless: a spell's {B}{B}{B}",
+   "reads": "fixed",
+   "kind": "cast",
+   "pool": [
+    "B"
+   ],
+   "expect": {
+    "pool": "B,B,B"
+   }
+  },
+  {
+   "card": "Seething Song",
+   "variation": "fixed colours and colourless: a spell's {R}{R}{R}{R}{R}",
+   "reads": "fixed",
+   "kind": "cast",
+   "pool": [
+    "R",
+    "C",
+    "C"
+   ],
+   "expect": {
+    "pool": "R,R,R,R,R"
+   }
+  },
+  {
+   "card": "Birds of Paradise",
+   "variation": "one mana of any colour: any of the five, in a green deck",
+   "reads": "any",
+   "kind": "units",
+   "hand": [
+    "Opt",
+    "Lightning Bolt",
+    "Counterspell"
+   ],
+   "expect": {
+    "units": "WUBRG",
+    "pays": [
+     "Opt",
+     "Lightning Bolt"
+    ],
+    "notPays": [
+     "Counterspell"
+    ]
+   }
+  },
+  {
+   "card": "Mana Confluence",
+   "variation": "one mana of any colour: any colour for 1 life",
+   "reads": "any",
+   "kind": "units",
+   "hand": [
+    "Opt",
+    "Lightning Bolt"
+   ],
+   "expect": {
+    "units": "WUBRG",
+    "life": 1,
+    "pays": [
+     "Opt",
+     "Lightning Bolt"
+    ]
+   }
+  },
+  {
+   "card": "Lotus Petal",
+   "variation": "one mana of any colour: sacrificed",
+   "reads": "any",
+   "kind": "units",
+   "hand": [
+    "Opt"
+   ],
+   "expect": {
+    "units": "WUBRG",
+    "pays": [
+     "Opt"
+    ]
+   }
+  },
+  {
+   "card": "Command Tower",
+   "variation": "any colour in your commander's identity: blue-black deck",
+   "reads": "identity",
+   "kind": "units",
+   "identity": "UB",
+   "hand": [
+    "Opt",
+    "Lightning Bolt"
+   ],
+   "expect": {
+    "units": "UB",
+    "pays": [
+     "Opt"
+    ],
+    "notPays": [
+     "Lightning Bolt"
+    ]
+   }
+  },
+  {
+   "card": "Arcane Signet",
+   "variation": "any colour in your commander's identity: green deck",
+   "reads": "identity",
+   "kind": "units",
+   "hand": [
+    "Opt",
+    "Llanowar Elves"
+   ],
+   "expect": {
+    "units": "G",
+    "pays": [
+     "Llanowar Elves"
+    ],
+    "notPays": [
+     "Opt"
+    ]
+   }
+  },
+  {
+   "card": "Commander's Sphere",
+   "variation": "any colour in your commander's identity: red-green deck",
+   "reads": "identity",
+   "kind": "units",
+   "identity": "RG",
+   "hand": [
+    "Lightning Bolt",
+    "Opt"
+   ],
+   "expect": {
+    "units": "RG",
+    "pays": [
+     "Lightning Bolt"
+    ],
+    "notPays": [
+     "Opt"
+    ]
+   }
+  },
+  {
+   "card": "Exotic Orchard",
+   "variation": "a colour a land could produce: an opponent's Island and Swamp",
+   "reads": "could_produce",
+   "kind": "units",
+   "opp": [
+    "Island",
+    "Swamp"
+   ],
+   "hand": [
+    "Opt",
+    "Lightning Bolt"
+   ],
+   "expect": {
+    "units": "UB",
+    "pays": [
+     "Opt"
+    ],
+    "notPays": [
+     "Lightning Bolt"
+    ]
+   }
+  },
+  {
+   "card": "Exotic Orchard",
+   "variation": "a colour a land could produce: no opponent's land, no mana",
+   "reads": "could_produce",
+   "kind": "units",
+   "hand": [
+    "Opt"
+   ],
+   "expect": {
+    "units": "-",
+    "notPays": [
+     "Opt"
+    ]
+   }
+  },
+  {
+   "script": "couldOrchardLoop",
+   "variation": "a colour a land could produce: only lands that ask the same (106.7)",
+   "reads": "could_produce"
+  },
+  {
+   "script": "couldChanges",
+   "variation": "a colour a land could produce: Fellwar Stone follows the opponent's lands",
+   "reads": "could_produce"
+  },
+  {
+   "card": "Reflecting Pool",
+   "variation": "a colour a land could produce: a TYPE your land could produce, colourless too (Ancient Tomb)",
+   "reads": "could_produce",
+   "kind": "units",
+   "me": [
+    "Ancient Tomb",
+    "Swamp"
+   ],
+   "hand": [
+    "Eldrazi Mimic"
+   ],
+   "expect": {
+    "units": "BC"
+   }
+  },
+  {
+   "card": "Star Compass",
+   "variation": "a colour a land could produce: a basic land you control (not Ancient Tomb)",
+   "reads": "could_produce",
+   "kind": "units",
+   "me": [
+    "Island",
+    "Ancient Tomb"
+   ],
+   "hand": [
+    "Opt"
+   ],
+   "expect": {
+    "units": "U",
+    "pays": [
+     "Opt"
+    ]
+   }
+  },
+  {
+   "script": "incubation",
+   "variation": "a colour a land could produce: Incubation Druid, and three of that type with a counter",
+   "reads": "could_produce"
+  },
+  {
+   "card": "Manamorphose",
+   "variation": "any combination: two mana in any combination of colours, and a card",
+   "reads": "any",
+   "kind": "cast",
+   "pool": [
+    "R",
+    "C"
+   ],
+   "expect": {
+    "pool": "WUBRG,WUBRG",
+    "drew": 1
+   }
+  },
+  {
+   "card": "Relic of Sauron",
+   "variation": "any combination: two mana in any combination of {U}, {B}, {R}",
+   "reads": "combo",
+   "kind": "units",
+   "hand": [
+    "Counterspell",
+    "Lightning Bolt",
+    "Llanowar Elves"
+   ],
+   "expect": {
+    "units": "UBR,UBR",
+    "pays": [
+     "Counterspell",
+     "Lightning Bolt"
+    ],
+    "notPays": [
+     "Llanowar Elves"
+    ]
+   }
+  },
+  {
+   "card": "Burnt Offering",
+   "variation": "any combination: X mana in any combination of {B} and/or {R}, X the sacrificed creature's mana value",
+   "reads": "combo",
+   "kind": "cast",
+   "me": [
+    "Hill Giant"
+   ],
+   "pool": [
+    "B"
+   ],
+   "expect": {
+    "pool": "BR,BR,BR,BR"
+   }
+  },
+  {
+   "card": "Gilded Lotus",
+   "variation": "amount: fixed, three of one colour",
+   "reads": "any",
+   "kind": "units",
+   "hand": [
+    "Counterspell",
+    "Sorin Markov"
+   ],
+   "expect": {
+    "oneColour": "WUBRG",
+    "pays": [
+     "Counterspell"
+    ],
+    "notPays": [
+     "Sorin Markov"
+    ]
+   }
+  },
+  {
+   "card": "Cabal Coffers",
+   "variation": "amount: counted, {B} for each Swamp you control",
+   "reads": "fixed",
+   "kind": "units",
+   "me": [
+    "Swamp",
+    "Swamp x2",
+    "Swamp x3"
+   ],
+   "expect": {
+    "units": "B,B,B",
+    "input": 2
+   }
+  },
+  {
+   "card": "Elvish Archdruid",
+   "variation": "amount: counted, {G} for each Elf you control",
+   "reads": "fixed",
+   "kind": "units",
+   "me": [
+    "Llanowar Elves",
+    "Elvish Mystic"
+   ],
+   "expect": {
+    "units": "G,G,G"
+   }
+  },
+  {
+   "card": "Priest of Titania",
+   "variation": "amount: counted, {G} for each Elf on the battlefield (an opponent's too)",
+   "reads": "fixed",
+   "kind": "units",
+   "opp": [
+    "Llanowar Elves"
+   ],
+   "expect": {
+    "units": "G,G"
+   }
+  },
+  {
+   "card": "Battle Hymn",
+   "variation": "amount: counted, a spell's {R} for each creature you control",
+   "reads": "fixed",
+   "kind": "cast",
+   "me": [
+    "Hill Giant",
+    "Llanowar Elves"
+   ],
+   "tapped": [
+    "Llanowar Elves"
+   ],
+   "pool": [
+    "R",
+    "C"
+   ],
+   "expect": {
+    "pool": "R,R"
+   }
+  },
+  {
+   "card": "Helga, Skittish Seer",
+   "variation": "amount: X, Helga's power, of any one colour (and only for creature spells with mana value 4 or greater)",
+   "reads": "any",
+   "kind": "units",
+   "hand": [
+    "Craw Wurm",
+    "Opt"
+   ],
+   "expect": {
+    "units": "-",
+    "forSpell": {
+     "Craw Wurm": "WUBRG"
+    }
+   }
+  },
+  {
+   "card": "Sanctum Weaver",
+   "variation": "amount: counted, X mana of any one colour, X the enchantments you control",
+   "reads": "any",
+   "kind": "units",
+   "me": [
+    "Wild Growth",
+    "Utopia Sprawl"
+   ],
+   "expect": {
+    "oneColour": "WUBRG"
+   }
+  },
+  {
+   "card": "Eldrazi Temple",
+   "variation": "spending restriction: {C}{C} only for colorless Eldrazi spells, else {C}",
+   "reads": "fixed",
+   "kind": "units",
+   "hand": [
+    "Eldrazi Mimic",
+    "Hill Giant"
+   ],
+   "expect": {
+    "units": "C",
+    "forSpell": {
+     "Eldrazi Mimic": "C,C",
+     "Hill Giant": "C"
+    },
+    "pays": [
+     "Eldrazi Mimic"
+    ]
+   }
+  },
+  {
+   "card": "Pillar of the Paruns",
+   "variation": "spending restriction: only for a multicolored spell",
+   "reads": "any",
+   "kind": "units",
+   "hand": [
+    "Opt",
+    "Sorin Markov"
+   ],
+   "expect": {
+    "units": "-",
+    "notPays": [
+     "Opt"
+    ]
+   }
+  },
+  {
+   "card": "Somberwald Sage",
+   "variation": "spending restriction: three of one colour, creature spells only",
+   "reads": "any",
+   "kind": "units",
+   "hand": [
+    "Llanowar Visionary",
+    "Lightning Bolt"
+   ],
+   "expect": {
+    "units": "-",
+    "forSpell": {
+     "Llanowar Visionary": "W,W,W"
+    },
+    "pays": [
+     "Llanowar Visionary"
+    ],
+    "notPays": [
+     "Lightning Bolt"
+    ]
+   }
+  },
+  {
+   "card": "Ancient Ziggurat",
+   "variation": "spending restriction: any colour, creature spells only",
+   "reads": "any",
+   "kind": "units",
+   "hand": [
+    "Llanowar Elves",
+    "Opt"
+   ],
+   "expect": {
+    "units": "-",
+    "pays": [
+     "Llanowar Elves"
+    ],
+    "notPays": [
+     "Opt"
+    ]
+   }
+  },
+  {
+   "script": "pathRider",
+   "variation": "spending rider: when that mana is spent on a creature sharing a type with your commander, scry 1 (Path of Ancestry)",
+   "reads": "identity"
+  },
+  {
+   "script": "hallRider",
+   "variation": "spending rider: if that mana is spent on a creature spell, it gains haste (Hall of the Bandit Lord)",
+   "reads": "fixed"
+  },
+  {
+   "script": "cobra",
+   "variation": "not a mana ability: a landfall trigger that adds mana goes on the stack (Lotus Cobra)",
+   "reads": "any"
+  },
+  {
+   "script": "jeska",
+   "variation": "not a mana ability: it targets ({R} for each card in target opponent's hand, Jeska's Will)",
+   "reads": "fixed"
+  },
+  {
+   "script": "manaDrain",
+   "variation": "not a mana ability: a delayed trigger of a spell (Mana Drain)",
+   "reads": "fixed"
+  },
+  {
+   "script": "landBonus",
+   "card2": "Mirari's Wake",
+   "me": [
+    "Island"
+   ],
+   "land": "Island",
+   "units": "U,U",
+   "variation": "whenever you tap a land for mana: one more of the type it made (Mirari's Wake)",
+   "reads": "type"
+  },
+  {
+   "script": "landBonus",
+   "card2": "Crypt Ghast",
+   "me": [
+    "Swamp",
+    "Forest"
+   ],
+   "land": "Swamp",
+   "units": "B,B",
+   "variation": "whenever you tap a land for mana: a Swamp adds an additional {B} (Crypt Ghast)",
+   "reads": "fixed"
+  },
+  {
+   "script": "landBonus",
+   "card2": "Crypt Ghast",
+   "me": [
+    "Swamp",
+    "Forest"
+   ],
+   "land": "Forest",
+   "units": "G",
+   "variation": "whenever you tap a land for mana: not a Forest (Crypt Ghast)",
+   "reads": "fixed"
+  },
+  {
+   "script": "landBonus",
+   "card2": "Wild Growth",
+   "me": [
+    "Island"
+   ],
+   "land": "Island",
+   "attach": true,
+   "units": "G,U",
+   "variation": "whenever you tap a land for mana: enchanted land adds an additional {G} (Wild Growth)",
+   "reads": "fixed"
+  },
+  {
+   "script": "landBonus",
+   "card2": "Utopia Sprawl",
+   "me": [
+    "Forest"
+   ],
+   "land": "Forest",
+   "attach": true,
+   "chosen": "U",
+   "units": "G,U",
+   "variation": "whenever you tap a land for mana: enchanted Forest adds one of the chosen colour (Utopia Sprawl, blue)",
+   "reads": "chosen"
+  },
+  {
+   "script": "landBonus",
+   "card2": "Mana Flare",
+   "me": [
+    "Forest"
+   ],
+   "opp": [
+    "Mountain"
+   ],
+   "land": "Forest",
+   "units": "G,G",
+   "oppLand": "Mountain",
+   "oppUnits": "R,R",
+   "variation": "whenever you tap a land for mana: any player's land (Mana Flare)",
+   "reads": "type"
+  },
+  {
+   "script": "landBonus",
+   "card2": "Zendikar Resurgent",
+   "me": [
+    "Swamp"
+   ],
+   "land": "Swamp",
+   "units": "B,B",
+   "variation": "whenever you tap a land for mana: Zendikar Resurgent",
+   "reads": "type"
+  },
+  {
+   "script": "refrain",
+   "variation": "mana that lasts: until end of turn, you don't lose this mana (Rousing Refrain)",
+   "reads": "fixed"
+  },
+  {
+   "script": "springcaller",
+   "variation": "mana that lasts: an upkeep {G} kept until end of turn (Sakura-Tribe Springcaller)",
+   "reads": "fixed"
+  },
+  {
+   "script": "omnath",
+   "variation": "mana that lasts: green mana is not lost (Omnath, Locus of Mana)",
+   "reads": "fixed"
+  },
+  {
+   "script": "kruphix",
+   "variation": "mana that lasts: unspent mana becomes colourless (Kruphix)",
+   "reads": "fixed"
+  },
+  {
+   "script": "firebending",
+   "variation": "mana that lasts: until end of combat (Fire Lord Azula, firebending 2)",
+   "reads": "fixed"
+  },
+  {
+   "card": "Heraldic Banner",
+   "variation": "chosen colour: the colour chosen as it entered (red)",
+   "reads": "chosen",
+   "kind": "units",
+   "chosen": "R",
+   "hand": [
+    "Lightning Bolt",
+    "Opt"
+   ],
+   "expect": {
+    "units": "R",
+    "pays": [
+     "Lightning Bolt"
+    ],
+    "notPays": [
+     "Opt"
+    ]
+   }
+  },
+  {
+   "card": "Thriving Grove",
+   "variation": "chosen colour: {G} or one of the chosen colour (blue)",
+   "reads": "chosen",
+   "kind": "units",
+   "chosen": "U",
+   "hand": [
+    "Opt",
+    "Lightning Bolt"
+   ],
+   "expect": {
+    "units": "UG",
+    "pays": [
+     "Opt"
+    ],
+    "notPays": [
+     "Lightning Bolt"
+    ]
+   }
+  },
+  {
+   "card": "Coldsteel Heart",
+   "variation": "chosen colour: black",
+   "reads": "chosen",
+   "kind": "units",
+   "chosen": "B",
+   "hand": [
+    "Opt"
+   ],
+   "expect": {
+    "units": "B",
+    "notPays": [
+     "Opt"
+    ]
+   }
+  },
+  {
+   "card": "Mox Amber",
+   "variation": "colour among: legendary creatures and planeswalkers you control (Sorin Markov)",
+   "reads": "among",
+   "kind": "units",
+   "me": [
+    "Sorin Markov"
+   ],
+   "hand": [
+    "Opt"
+   ],
+   "expect": {
+    "units": "B",
+    "notPays": [
+     "Opt"
+    ]
+   }
+  },
+  {
+   "card": "Mox Amber",
+   "variation": "colour among: none, no mana",
+   "reads": "among",
+   "kind": "units",
+   "me": [
+    "Hill Giant"
+   ],
+   "expect": {
+    "units": "-"
+   }
+  },
+  {
+   "card": "Plaza of Heroes",
+   "variation": "colour among: legendary permanents you control (Helga, Skittish Seer)",
+   "reads": "among",
+   "kind": "units",
+   "me": [
+    "Helga, Skittish Seer"
+   ],
+   "expect": {
+    "units": "WUGC"
+   }
+  },
+  {
+   "card": "Bloom Tender",
+   "variation": "each colour among permanents you control: one of each",
+   "reads": "each_among",
+   "kind": "units",
+   "me": [
+    "Sorin Markov",
+    "Hill Giant"
+   ],
+   "expect": {
+    "units": "B,G,R"
+   }
+  },
+  {
+   "card": "Faeburrow Elder",
+   "variation": "each colour among permanents you control: itself (green and white)",
+   "reads": "each_among",
+   "kind": "units",
+   "expect": {
+    "units": "G,W"
+   }
+  },
+  {
+   "card": "Chrome Mox",
+   "variation": "colours of the exiled card: nothing imprinted, no mana",
+   "reads": "imprinted",
+   "kind": "units",
+   "expect": {
+    "units": "-"
+   }
+  },
+  {
+   "card": "Nykthos, Shrine to Nyx",
+   "variation": "the AI names the colour: as a mana source, the colour with the most devotion (Sorin Markov, Gray Merchant: black)",
+   "reads": "choose",
+   "kind": "units",
+   "me": [
+    "Sorin Markov",
+    "Gray Merchant of Asphodel"
+   ],
+   "expect": {
+    "units": "B,B,B,B,B",
+    "input": 2
+   }
+  },
+  {
+   "card": "Nyx Lotus",
+   "variation": "the AI names the colour: Choose a color, devotion (Nyx Lotus, Gray Merchant: black)",
+   "reads": "choose",
+   "kind": "units",
+   "me": [
+    "Gray Merchant of Asphodel"
+   ],
+   "expect": {
+    "units": "B,B"
+   }
+  },
+  {
+   "card": "Meteor Crater",
+   "variation": "colour among: a colour of a permanent you control (Hill Giant, Llanowar Elves)",
+   "reads": "among",
+   "kind": "units",
+   "me": [
+    "Hill Giant",
+    "Llanowar Elves"
+   ],
+   "expect": {
+    "units": "RG"
+   }
+  },
+  {
+   "card": "The Grey Havens",
+   "variation": "colour among: legendary creature cards in your graveyard (Thalia: white)",
+   "reads": "among",
+   "kind": "units",
+   "graveyard": [
+    "Thalia, Guardian of Thraben"
+   ],
+   "expect": {
+    "units": "WC"
+   }
+  },
+  {
+   "card": "Tarnation Vista",
+   "variation": "each colour among monocolored permanents you control (Hill Giant red, Thalia white, Llanowar Elves green; not three-colour Helga)",
+   "reads": "each_among",
+   "kind": "units",
+   "me": [
+    "Hill Giant",
+    "Thalia, Guardian of Thraben",
+    "Helga, Skittish Seer",
+    "Llanowar Elves"
+   ],
+   "chosen": "G",
+   "expect": {
+    "units": "G,R,W",
+    "input": 1
+   }
+  },
+  {
+   "script": "imprinted",
+   "variation": "colours of the exiled card: Chrome Mox with Lightning Bolt / Esper Charm imprinted",
+   "reads": "imprinted"
+  },
+  {
+   "script": "ownColours",
+   "variation": "this creature's own colours: Katilda's Humans (Thalia white, Kraul Harpooner none: not a Human)",
+   "reads": "own_colours"
+  },
+  {
+   "card": "Accomplished Alchemist",
+   "variation": "amount: X, the life you gained this turn, of any one colour",
+   "reads": "any",
+   "kind": "units",
+   "lifeGained": 3,
+   "hand": [
+    "Counterspell"
+   ],
+   "expect": {
+    "oneColour": "WUBRG",
+    "pays": [
+     "Counterspell"
+    ]
+   }
+  },
+  {
+   "script": "cavern",
+   "variation": "spending rider: a creature spell of the chosen type, and that spell can't be countered (Cavern of Souls)",
+   "reads": "any"
+  },
+  {
+   "script": "personOneColour",
+   "variation": "the person names the colour: three mana of any one colour as it resolves (Lion's Eye Diamond)",
+   "reads": "any"
+  },
+  {
+   "script": "personChoose",
+   "variation": "the person names the colour: Choose a color (Nykthos)",
+   "reads": "choose"
+  },
+  {
+   "script": "aiChoose",
+   "variation": "the AI names the colour: Choose a color (Nykthos)",
+   "reads": "choose"
+  },
+  {
+   "script": "personTap",
+   "variation": "the person names the colour: tapping a source ahead of paying",
+   "reads": "any"
+  },
+  {
+   "script": "merryEquipped",
+   "variation": "lock proof: Merry's equipped static (not a mana wording)"
+  }
+ ]
+}

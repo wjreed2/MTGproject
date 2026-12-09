@@ -2984,7 +2984,9 @@ class Game {
       for (const k of grants) {
         if (k.sac || (k.tap && !this.canTapForCost(obj))) continue;         // sacrifice-for-mana grants are left unused
         if (k.own) { const u = RM.units({ colours: 'own_colours' }, k.n, this.manaEnv(obj, { colours: 'own_colours' })); if (u && u.length) options.push({ units: u, input: 0, life: 0 }); continue; }
-        options.push({ units: (k.any ? Array(k.n).fill(k.anyColour ? RM.ANY : this.identity) : k.units), input: 0, life: 0 });
+        const opt = { units: (k.any ? Array(k.n).fill(k.anyColour ? RM.ANY : this.identity) : k.units), input: 0, life: 0 };
+        if (k.only) opt.only = spendOnly(k.only, obj);                    // the granted ability's spend restriction (Nexos)
+        options.push(opt);
       }
       for (const u of d.intrinsicMana) if (!obj.tapped) options.push({ units: [u], input: 0, life: 0 });
       for (const rec of manaRecs) {
@@ -5658,7 +5660,9 @@ function spendOnly(sp, src) {
     // where it is cast from (the spell is still in that zone as its costs are planned) and whose it is
     if (n.from && !perm) { const z = n.__o && n.__o.zone; if (n.from === 'not_hand' ? z === 'hand' : z !== n.from) return false; }
     if (n.notOwn && n.__o && (n.__o.owner ? n.__o.owner === g : !n.__o.stolen && !n.__o.borrowed)) return false;
-    if (n.any && !n.chosen && !n.legendary && !n.colorless && !n.multi && !n.mono && !n.types.length && !n.subs.length && !n.notTypes.length) return true;
+    if (n.xCost && !(d.cost && d.cost.x)) return false;
+    if (n.kw && !d.keywords.has(n.kw)) return false;
+    if (n.any && !n.xCost && !n.kw && !n.chosen && !n.legendary && !n.colorless && !n.multi && !n.mono && !n.types.length && !n.subs.length && !n.notTypes.length) return true;
     const cols = (d.colors || []).filter(c => /[WUBRG]/.test(c));
     if (n.colorless && cols.length) return false;
     if (n.multi && cols.length < 2) return false;

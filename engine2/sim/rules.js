@@ -211,13 +211,19 @@ function structuredGrant(rec, e, f, text) {
     if (gr.kind === 'mana' || sub.every(x => x.op === 'add_mana')) {
       const am = sub.find(x => x.op === 'add_mana');
       if (!am || mana) return null;
-      if (sub.some(x => x.op === 'restriction') || /spend this mana only|can'?t be spent/.test(qt)) return null;   // restricted mana: not granted as free mana
+      // restricted mana (Nexos: "Spend this mana only on costs that contain {X}"): granted with the restriction read
+      let only = null;
+      if (sub.some(x => x.op === 'restriction') || /spend this mana only|can'?t be spent/.test(qt)) {
+        const sp = RM.spend(RM.spendSentence(qt) || (sub.find(x => x.op === 'restriction') || {}).text || '');
+        if (sp.unread || sp.freeze) return null;
+        only = sp;
+      }
       const k = RM.kindOf(am, qt), rd = am.rd || RM.read(am, qt);
       const n = am.n && am.n.kind === 'fixed' ? am.n.value : rd.n || 1;
       if (k !== 'fixed' && k !== 'any' && k !== 'identity' && k !== 'own_colours') return null;   // a granted "chosen colour" ability: not a plain grant
       const units = RM.units(k === 'fixed' ? rd : { colours: 'fixed', once: ['WUBRG'] }, n, {});
       // "…have '{T}: Add one mana of any of this creature's colors'" (Katilda): each creature's own colours (Game#sources).
-      return units ? { kind: 'grant_mana', filter, attached, tap: gr.cost_tap !== false, sac, any: k !== 'fixed', anyColour: k === 'any', own: k === 'own_colours', oneColour: !!rd.oneColour, units, n, condition: cond } : null;
+      return units ? { kind: 'grant_mana', filter, attached, tap: gr.cost_tap !== false, sac, any: k !== 'fixed', anyColour: k === 'any', own: k === 'own_colours', oneColour: !!rd.oneColour, units, n, condition: cond, only } : null;
     }
     if (sac) return null;
     return { kind: 'grant_activated', filter, attached, cost: { tap: !!gr.cost_tap, mana }, effects: sub, text: e.text || a.text, condition: cond };
