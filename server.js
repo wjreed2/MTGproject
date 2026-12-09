@@ -4675,6 +4675,23 @@ app.delete('/api/decks/:id/share-link', requireAuth, async (req, res) => {
   }
 });
 
+// ── Playtest vs AI ───────────────────────────────────────────────────────────
+// A deck against three engine-driven AI players at a four-seat table on the tabletop app
+// (docs/30-playtest-vs-ai.md). Off unless TABLETOP_URL and PLAYTEST_SECRET are both set.
+const { playtestRouter } = require(path.join(__dirname, 'lib', 'playtest', 'routes.js'));
+const { SessionManager: PlaytestSessions } = require(path.join(__dirname, 'lib', 'playtest', 'session.js'));
+// One engine log per game (lib/playtest/game-log.js), the newest 200 kept: PLAYTEST_LOG_DIR, else logs/playtest here; "off" for none.
+const playtestLogDir = process.env.PLAYTEST_LOG_DIR === 'off' ? null : (process.env.PLAYTEST_LOG_DIR || path.join(__dirname, 'logs', 'playtest'));
+const playtestSessions = new PlaytestSessions({ max: Math.max(1, parseInt(process.env.PLAYTEST_MAX_SESSIONS || '4', 10) || 4), store: require('./lib/playtest/session').simUnreadStore(db), logDir: playtestLogDir });
+// Rate limits live in the router, per account: tables made (6 a minute) and fresh deck checks (20 a minute). The reads
+// (status, opponent count) and a cached verdict cost nothing (lib/playtest/routes.js).
+app.use('/api/playtest', playtestRouter({ db, requireAuth, baseUrl: appBaseUrl, manager: playtestSessions,
+  // the opponents' brackets read the same cached Game Changer list as /api/scryfall/game-changers
+  gameChangers: async () => {
+    if (!_gameChangerCache || Date.now() - _gameChangerCache.fetchedAt >= GAME_CHANGER_CACHE_MS) _gameChangerCache = await fetchGameChangerIndexFromScryfall();
+    return _gameChangerCache.names;
+  } }));
+
 app.put('/api/decks', requireAuth, async (req, res) => {
   const decks = req.body;
   if (!Array.isArray(decks)) return res.status(400).json({ error: 'Expected array' });
@@ -10713,6 +10730,10 @@ async function importScryfallOracleBulkToDb({
         image_uris: f?.image_uris
           ? { small: f.image_uris.small || null, normal: f.image_uris.normal || null, large: f.image_uris.large || null }
           : null,
+        // Per-face stats: a double-faced creature's power/toughness (and a walker's loyalty, a
+        // battle's defense) live only here — the row's own columns are NULL for these layouts.
+        ...Object.fromEntries(['power', 'toughness', 'loyalty', 'defense']
+          .filter(k => f?.[k] != null && f[k] !== '').map(k => [k, String(f[k])])),
       })));
     };
 
@@ -13647,6 +13668,8 @@ async function start() {
       await ensureTradeSuggestionDismissalsTable();
       await ensureTradeHistoryTable();
       await ensureAppChangelogTable();
+      await require('./lib/sim-unread').ensureSimUnreadTable(db());
+      await require('./lib/playtest/deck-check').ensureDeckChecksTable(db());
       await ensureConditionalKeywordsTable();
       await ensureMetricKeysTable();
       await ensureNormalizedDeckSchema();
@@ -13679,6 +13702,13 @@ async function start() {
       startPriceCronOnce();
       startFingerprintCronOnce();
       await loadFingerprintIndex();
+      // the house opponents' whole deck checks, once per engine revision (cached in the DB), before anyone asks for a table
+      if (process.env.TABLETOP_URL && process.env.PLAYTEST_SECRET) {
+        const t0 = Date.now();
+        require('./lib/playtest/decks').housePoolSnapshots(db())
+          .then(p => console.log(`[playtest] house pool: ${p.length} seated decks (${Date.now() - t0} ms)`))
+          .catch(e => console.warn('[playtest] house pool warm-up failed:', (e && e.message) || e));
+      }
     })();
   };
 

@@ -1,0 +1,371 @@
+{
+  "name": "Deadly Disguise (MKM Commander 2024)",
+  "commander": "Kaust, Eyes of the Glade",
+  "source": "precon",
+  "cards": [
+    {
+      "name": "Boros Garrison",
+      "qty": 1
+    },
+    {
+      "name": "Branch of Vitu-Ghazi",
+      "qty": 1
+    },
+    {
+      "name": "Canopy Vista",
+      "qty": 1
+    },
+    {
+      "name": "Cinder Glade",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Forest",
+      "qty": 4
+    },
+    {
+      "name": "Fortified Village",
+      "qty": 1
+    },
+    {
+      "name": "Furycalm Snarl",
+      "qty": 1
+    },
+    {
+      "name": "Game Trail",
+      "qty": 1
+    },
+    {
+      "name": "Gruul Turf",
+      "qty": 1
+    },
+    {
+      "name": "Jungle Shrine",
+      "qty": 1
+    },
+    {
+      "name": "Kessig Wolf Run",
+      "qty": 1
+    },
+    {
+      "name": "Krosan Verge",
+      "qty": 1
+    },
+    {
+      "name": "Mossfire Valley",
+      "qty": 1
+    },
+    {
+      "name": "Mosswort Bridge",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 3
+    },
+    {
+      "name": "Plains",
+      "qty": 4
+    },
+    {
+      "name": "Sacred Peaks",
+      "qty": 1
+    },
+    {
+      "name": "Scattered Groves",
+      "qty": 1
+    },
+    {
+      "name": "Selesnya Sanctuary",
+      "qty": 1
+    },
+    {
+      "name": "Sheltered Thicket",
+      "qty": 1
+    },
+    {
+      "name": "Shrine of the Forsaken Gods",
+      "qty": 1
+    },
+    {
+      "name": "Sungrass Prairie",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Abandon",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Plenty",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Triumph",
+      "qty": 1
+    },
+    {
+      "name": "Temple of the False God",
+      "qty": 1
+    },
+    {
+      "name": "Zoetic Cavern",
+      "qty": 1
+    },
+    {
+      "name": "Austere Command",
+      "qty": 1
+    },
+    {
+      "name": "Decimate",
+      "qty": 1
+    },
+    {
+      "name": "Dusk // Dawn",
+      "qty": 1
+    },
+    {
+      "name": "Fell the Mighty",
+      "qty": 1
+    },
+    {
+      "name": "Jeska's Will",
+      "qty": 1
+    },
+    {
+      "name": "Nature's Lore",
+      "qty": 1
+    },
+    {
+      "name": "Three Visits",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Lifecrafter's Bestiary",
+      "qty": 1
+    },
+    {
+      "name": "Panoptic Projektor",
+      "qty": 1
+    },
+    {
+      "name": "Ransom Note",
+      "qty": 1
+    },
+    {
+      "name": "Scroll of Fate",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Ainok Survivalist",
+      "qty": 1
+    },
+    {
+      "name": "Akroma, Angel of Fury",
+      "qty": 1
+    },
+    {
+      "name": "Ashcloud Phoenix",
+      "qty": 1
+    },
+    {
+      "name": "Beast Whisperer",
+      "qty": 1
+    },
+    {
+      "name": "Boltbender",
+      "qty": 1
+    },
+    {
+      "name": "Broodhatch Nantuko",
+      "qty": 1
+    },
+    {
+      "name": "Deathmist Raptor",
+      "qty": 1
+    },
+    {
+      "name": "Den Protector",
+      "qty": 1
+    },
+    {
+      "name": "Duskana, the Rage Mother",
+      "qty": 1
+    },
+    {
+      "name": "Exalted Angel",
+      "qty": 1
+    },
+    {
+      "name": "Experiment Twelve",
+      "qty": 1
+    },
+    {
+      "name": "Hidden Dragonslayer",
+      "qty": 1
+    },
+    {
+      "name": "Hooded Hydra",
+      "qty": 1
+    },
+    {
+      "name": "Imperial Hellkite",
+      "qty": 1
+    },
+    {
+      "name": "Krosan Cloudscraper",
+      "qty": 1
+    },
+    {
+      "name": "Krosan Colossus",
+      "qty": 1
+    },
+    {
+      "name": "Master of Pearls",
+      "qty": 1
+    },
+    {
+      "name": "Mirror Entity",
+      "qty": 1
+    },
+    {
+      "name": "Nantuko Vigilante",
+      "qty": 1
+    },
+    {
+      "name": "Neheb, the Eternal",
+      "qty": 1
+    },
+    {
+      "name": "Nervous Gardener",
+      "qty": 1
+    },
+    {
+      "name": "Ohran Frostfang",
+      "qty": 1
+    },
+    {
+      "name": "Printlifter Ooze",
+      "qty": 1
+    },
+    {
+      "name": "Root Elemental",
+      "qty": 1
+    },
+    {
+      "name": "Sakura-Tribe Elder",
+      "qty": 1
+    },
+    {
+      "name": "Salt Road Ambushers",
+      "qty": 1
+    },
+    {
+      "name": "Saryth, the Viper's Fang",
+      "qty": 1
+    },
+    {
+      "name": "Scourge of the Throne",
+      "qty": 1
+    },
+    {
+      "name": "Seedborn Muse",
+      "qty": 1
+    },
+    {
+      "name": "Sidar Kondo of Jamuraa",
+      "qty": 1
+    },
+    {
+      "name": "Temur War Shaman",
+      "qty": 1
+    },
+    {
+      "name": "Tesak, Judith's Hellhound",
+      "qty": 1
+    },
+    {
+      "name": "Thelonite Hermit",
+      "qty": 1
+    },
+    {
+      "name": "Toski, Bearer of Secrets",
+      "qty": 1
+    },
+    {
+      "name": "Welcoming Vampire",
+      "qty": 1
+    },
+    {
+      "name": "Whisperwood Elemental",
+      "qty": 1
+    },
+    {
+      "name": "Yedora, Grave Gardener",
+      "qty": 1
+    },
+    {
+      "name": "Chaos Warp",
+      "qty": 1
+    },
+    {
+      "name": "Path to Exile",
+      "qty": 1
+    },
+    {
+      "name": "Return of the Wildspeaker",
+      "qty": 1
+    },
+    {
+      "name": "Showstopping Surprise",
+      "qty": 1
+    },
+    {
+      "name": "Unexplained Absence",
+      "qty": 1
+    },
+    {
+      "name": "Mastery of the Unseen",
+      "qty": 1
+    },
+    {
+      "name": "Obscuring Aether",
+      "qty": 1
+    },
+    {
+      "name": "Trail of Mystery",
+      "qty": 1
+    },
+    {
+      "name": "True Identity",
+      "qty": 1
+    },
+    {
+      "name": "Ugin's Mastery",
+      "qty": 1
+    },
+    {
+      "name": "Veiled Ascension",
+      "qty": 1
+    },
+    {
+      "name": "Wild Growth",
+      "qty": 1
+    }
+  ]
+}

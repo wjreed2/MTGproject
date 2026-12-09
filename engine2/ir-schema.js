@@ -130,7 +130,29 @@ function effectSchema(depth) {
                      options: { type: 'array', items: { type: 'array', items: child } },
                    },
                    required: ['choose', 'options'] },
-      sub:       { type: 'array', items: child },  // children for branch / repeat_for_each
+      sub:       { type: 'array', items: child },  // children for branch / repeat_for_each / a granted ability's effects
+      // vocab v7 — structure for what used to be text-only catch-alls
+      restriction_kind: { type: ['string', 'null'], enum: [...vocab.EFFECT_RESTRICTION_KINDS, null] },  // op restriction
+      combat_only: { type: ['boolean', 'null'] },   // prevent_damage: combat damage only
+      becomes:   { type: ['object', 'null'], additionalProperties: false,   // change_type
+                   properties: {
+                     types: { type: 'array', items: { type: 'string' } },
+                     sub: { type: 'array', items: { type: 'string' } },
+                     colors: { type: 'array', items: { type: 'string' } },
+                     in_addition: { type: ['boolean', 'null'] },      // "in addition to its other types/colours"
+                     loses_abilities: { type: ['boolean', 'null'] },
+                   } },
+      choice:    { type: ['string', 'null'], enum: [...vocab.CHOICE_KINDS, null] },   // choose
+      sides:     { type: ['number', 'null'] },      // roll_die
+      granted:   { type: ['object', 'null'], additionalProperties: false,   // grant_ability: shape of the quoted ability; its effects go in sub
+                   properties: {
+                     kind: { type: 'string', enum: vocab.ABILITY_KINDS },
+                     event: { type: ['string', 'null'], enum: [...vocab.TRIGGER_EVENTS, null] },
+                     cost_mana: { type: ['string', 'null'] },
+                     cost_tap: { type: ['boolean', 'null'] },
+                     cost_other: { type: ['string', 'null'] },
+                   },
+                   required: ['kind'] },
       text:      { type: ['string', 'null'] },     // free-text residue for op-inexpressible detail
     },
     required: ['op'],
@@ -214,6 +236,15 @@ const faceSchema = {
             cost:           { type: ['string', 'null'] },
             condition:      { ...conditionSchema, type: ['object', 'null'] },
             zone_cast_from: { type: ['string', 'null'], enum: [...vocab.ZONES, null] },
+            // Non-mana payments of this alternative cost (substitute_cost, and riders like "Warp—{B}, Pay 2 life").
+            pay:            { type: 'array', items: { type: 'object', additionalProperties: false,
+              properties: {
+                kind: { type: 'string', enum: vocab.ADDITIONAL_COST_KINDS },
+                n:    { type: ['number', 'null'] },
+                what: { ...objectFilterSchema, type: ['object', 'null'] },
+                text: { type: ['string', 'null'] },
+              },
+              required: ['kind'] } },
             text:           { type: ['string', 'null'] },
           },
           required: ['name'] } },

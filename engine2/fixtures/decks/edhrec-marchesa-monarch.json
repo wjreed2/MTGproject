@@ -1,0 +1,355 @@
+{
+  "name": "Queen Marchesa (EDHREC average)",
+  "commander": "Queen Marchesa",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Boros Signet",
+      "qty": 1
+    },
+    {
+      "name": "Fellwar Stone",
+      "qty": 1
+    },
+    {
+      "name": "Orzhov Signet",
+      "qty": 1
+    },
+    {
+      "name": "Rakdos Signet",
+      "qty": 1
+    },
+    {
+      "name": "Skullclamp",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Conviction",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Hierarchy",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Indulgence",
+      "qty": 1
+    },
+    {
+      "name": "Arid Mesa",
+      "qty": 1
+    },
+    {
+      "name": "Battlefield Forge",
+      "qty": 1
+    },
+    {
+      "name": "Blood Crypt",
+      "qty": 1
+    },
+    {
+      "name": "Bloodstained Mire",
+      "qty": 1
+    },
+    {
+      "name": "Bojuka Bog",
+      "qty": 1
+    },
+    {
+      "name": "Caves of Koilos",
+      "qty": 1
+    },
+    {
+      "name": "Clifftop Retreat",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Dragonskull Summit",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Godless Shrine",
+      "qty": 1
+    },
+    {
+      "name": "Isolated Chapel",
+      "qty": 1
+    },
+    {
+      "name": "Luxury Suite",
+      "qty": 1
+    },
+    {
+      "name": "Marsh Flats",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 4
+    },
+    {
+      "name": "Nomad Outpost",
+      "qty": 1
+    },
+    {
+      "name": "Plains",
+      "qty": 6
+    },
+    {
+      "name": "Reliquary Tower",
+      "qty": 1
+    },
+    {
+      "name": "Sacred Foundry",
+      "qty": 1
+    },
+    {
+      "name": "Savai Triome",
+      "qty": 1
+    },
+    {
+      "name": "Spectator Seating",
+      "qty": 1
+    },
+    {
+      "name": "Sulfurous Springs",
+      "qty": 1
+    },
+    {
+      "name": "Swamp",
+      "qty": 5
+    },
+    {
+      "name": "Vault of Champions",
+      "qty": 1
+    },
+    {
+      "name": "Alexios, Deimos of Kosmos",
+      "qty": 1
+    },
+    {
+      "name": "Archon of Coronation",
+      "qty": 1
+    },
+    {
+      "name": "Brash Taunter",
+      "qty": 1
+    },
+    {
+      "name": "Breena, the Demagogue",
+      "qty": 1
+    },
+    {
+      "name": "Champions of Minas Tirith",
+      "qty": 1
+    },
+    {
+      "name": "Emberwilde Captain",
+      "qty": 1
+    },
+    {
+      "name": "Esper Sentinel",
+      "qty": 1
+    },
+    {
+      "name": "Gisela, Blade of Goldnight",
+      "qty": 1
+    },
+    {
+      "name": "Kambal, Consul of Allocation",
+      "qty": 1
+    },
+    {
+      "name": "Karazikar, the Eye Tyrant",
+      "qty": 1
+    },
+    {
+      "name": "Kardur, Doomscourge",
+      "qty": 1
+    },
+    {
+      "name": "Kazuul, Tyrant of the Cliffs",
+      "qty": 1
+    },
+    {
+      "name": "Loran of the Third Path",
+      "qty": 1
+    },
+    {
+      "name": "Mangara, the Diplomat",
+      "qty": 1
+    },
+    {
+      "name": "Michiko Konda, Truth Seeker",
+      "qty": 1
+    },
+    {
+      "name": "Nelly Borca, Impulsive Accuser",
+      "qty": 1
+    },
+    {
+      "name": "Royal Assassin",
+      "qty": 1
+    },
+    {
+      "name": "Selfless Squire",
+      "qty": 1
+    },
+    {
+      "name": "Skyline Despot",
+      "qty": 1
+    },
+    {
+      "name": "Teysa, Envoy of Ghosts",
+      "qty": 1
+    },
+    {
+      "name": "Windborn Muse",
+      "qty": 1
+    },
+    {
+      "name": "Xantcha, Sleeper Agent",
+      "qty": 1
+    },
+    {
+      "name": "Blind Obedience",
+      "qty": 1
+    },
+    {
+      "name": "Court of Ambition",
+      "qty": 1
+    },
+    {
+      "name": "Court of Embereth",
+      "qty": 1
+    },
+    {
+      "name": "Court of Grace",
+      "qty": 1
+    },
+    {
+      "name": "Court of Ire",
+      "qty": 1
+    },
+    {
+      "name": "Curse of Opulence",
+      "qty": 1
+    },
+    {
+      "name": "Duelist's Heritage",
+      "qty": 1
+    },
+    {
+      "name": "Ghostly Prison",
+      "qty": 1
+    },
+    {
+      "name": "Marchesa's Decree",
+      "qty": 1
+    },
+    {
+      "name": "Smothering Tithe",
+      "qty": 1
+    },
+    {
+      "name": "Anguished Unmaking",
+      "qty": 1
+    },
+    {
+      "name": "Boros Charm",
+      "qty": 1
+    },
+    {
+      "name": "Chaos Warp",
+      "qty": 1
+    },
+    {
+      "name": "Comeuppance",
+      "qty": 1
+    },
+    {
+      "name": "Crackling Doom",
+      "qty": 1
+    },
+    {
+      "name": "Deflecting Palm",
+      "qty": 1
+    },
+    {
+      "name": "Generous Gift",
+      "qty": 1
+    },
+    {
+      "name": "Inkshield",
+      "qty": 1
+    },
+    {
+      "name": "Path to Exile",
+      "qty": 1
+    },
+    {
+      "name": "Rakdos Charm",
+      "qty": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "qty": 1
+    },
+    {
+      "name": "Take the Bait",
+      "qty": 1
+    },
+    {
+      "name": "Teferi's Protection",
+      "qty": 1
+    },
+    {
+      "name": "Elspeth, Sun's Champion",
+      "qty": 1
+    },
+    {
+      "name": "Blasphemous Act",
+      "qty": 1
+    },
+    {
+      "name": "Cut a Deal",
+      "qty": 1
+    },
+    {
+      "name": "Damn",
+      "qty": 1
+    },
+    {
+      "name": "Disrupt Decorum",
+      "qty": 1
+    },
+    {
+      "name": "Promise of Loyalty",
+      "qty": 1
+    },
+    {
+      "name": "Ruinous Ultimatum",
+      "qty": 1
+    },
+    {
+      "name": "Taunt from the Rampart",
+      "qty": 1
+    }
+  ]
+}

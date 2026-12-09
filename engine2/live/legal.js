@@ -1,0 +1,805 @@
+'use strict';
+// engine2/live — what the person may do right now, why not, and how they pay.
+//
+// The person's seat is a real engine Game (human.js). This module reads it the way the rules do:
+//   • `legalActions(g)`   every land drop, spell and activated ability they could start now, with its
+//                          speed, its cost and the range of X — sorcery-speed ones only in their own
+//                          main phase with an empty stack;
+//   • `whyNot(g, …)`      the one-line reason a play the person asked for is refused;
+//   • `payPlan(g, …)`      how to pay: what they tapped beforehand first, then sources chosen to keep the
+//                          rest of their hand castable;
+//   • `tapForMana(g, obj)` tap one source into the mana pool ahead of a payment.
+//
+// Nothing here changes the game except `tapForMana` and the payment helpers.
+
+const { parseCost, cloneCost, planPayment, costsFor } = require('../sim/mana');
+const { keyOf } = require('./stream');
+const F = require('../sim/filter');
+const { creatureExileEffect, exileCreatureTargets } = require('../sim/effects');
+
+const SORCERY_ABILITY = /\bactivate (?:this ability )?only as a sorcery\b|\bactivate only during your turn\b|^equip\b|^reconfigure\b|^station\b|^level up\b|^craft with\b/i;
+const ALT_LISTED = ['flashback', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'overload'];
+/** Ability costs beyond mana, tap, life, counters and sacrifice that the engine pays (game.js activatable). */
+const MODELLED_OTHER = /^tap (an untapped|another untapped|another) creature you control$|^tap (\w+) untapped ([a-z]+) you control$|^(exhaust|waterbend)$|^exert this (land|creature|artifact|permanent)$|^exile this (creature|artifact|enchantment|permanent|card)$|^exile (an?|one) ([a-z ]+?) cards? from your (graveyard|hand)$|^discard your hand$|^sacrifice (this (creature|artifact|enchantment|permanent|land)|~)$|^exile (a|an|one|another|two|three|four|five|six|seven|eight|nine|ten|x|\\d+)(?: other)? ?(?:creature|artifact|land|enchantment|instant|sorcery|planeswalker|legendary)? ?cards? from your graveyard(?: and this (?:creature|artifact|enchantment|permanent))?$|^discard a card at random$|^return a land you control to its owner'?s hand$|^activate only if this creature attacked this turn\.?$/i;
+
+const costText = c => {
+  if (!c) return '{0}';
+  const parts = [];
+  if (c.generic) parts.push('{' + c.generic + '}');
+  for (const p of c.pips) parts.push(p.length === 2 && /^[WUBRG]{2}$/.test(p) ? '{' + p[0] + '/' + p[1] + '}' : '{' + p + '}');
+  if (c.life) parts.push(c.life + ' life');
+  return parts.join('') || '{0}';
+};
+
+/** Does the person hold priority with nothing in the way of a sorcery-speed play? */
+function sorceryTiming(g) {
+  const T = g.table;
+  return !!T && T.active === g && (g.phase === 'main1' || g.phase === 'main2') && T.stack.length === 0 && !g.combat;
+}
+/** Instant speed for this spell: an instant, flash, or a permanent of theirs granting flash. */
+function instantSpell(g, def) {
+  if (!def) return false;
+  if (def.types.has('instant') || def.keywords.has('flash')) return true;
+  for (const o of g.bf) {
+    const m = /\byou may cast ([a-z ]*?)spells as though they had flash\b/i.exec(o.def.text || '');
+    if (!m) continue;
+    const w = m[1].trim().toLowerCase();
+    if (!w || (w.includes('creature') && def.isCreature) || (w.includes('noncreature') && !def.isCreature) || def.types.has(w.replace(/ $/, ''))) return true;
+  }
+  return false;
+}
+
+/** Run engine reads that might log "not modelled" without logging (the human seat collects them instead). */
+function quietly(g, fn) {
+  const was = g.quiet; g.quiet = (g.quiet || 0) + 1;
+  try { return fn(); } finally { g.quiet = was; }
+}
+
+/** A spell that counters a spell (it is aimed at one on the stack as it is cast). */
+const ABILITY_COUNTER = /activated or triggered ability|target (?:activated|triggered) ability/i;
+const counterOps = def => (def.statics || []).flatMap(rec => ((rec.a && rec.a.effects) || []).filter(e => e.op === 'counter_spell'));
+const aimsAtAbility = e => ABILITY_COUNTER.test(String((e.target && e.target.object && e.target.object.text) || e.text || ''));
+const countersSpell = def => counterOps(def).some(e => !aimsAtAbility(e));
+/** Stifle: "counter target activated or triggered ability" (aimed at an ability on the stack as it is cast). */
+const countersAbility = def => { const es = counterOps(def); return es.length > 0 && es.every(aimsAtAbility); };
+/** The abilities on the stack an ability-counter may aim at: any player's, mana abilities never use the stack. */
+const stackAbilities = (T, obj) => T.stack.filter(it => it.kind === 'ability' && it.src && it.src.def && !it.manaAbility && it.src !== obj);
+
+// ── targets ─────────────────────────────────────────────────────────────────
+// A spell with a required target can't be cast without a legal one (rule 601.2c). The ops whose single
+// target is a permanent on the battlefield; "any target" damage can always aim at a player.
+const TARGET_OPS = new Set(['destroy', 'exile', 'bounce', 'tuck', 'tap', 'untap', 'gain_control', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'damage', 'fight']);
+/** The effects of a spell that each need one permanent target to be cast at all. */
+function requiredTargets(def) {
+  const out = [];
+  if (!def || def.isPermanent) return out;                                  // an Aura's host is chosen another way
+  for (const rec of def.statics || []) for (const [i, e] of ((rec.a && rec.a.effects) || []).entries()) {
+    if (!TARGET_OPS.has(e.op) || !e.target || e.target.up_to) continue;
+    // its own words; else the ability's (one effect), or the first sentence for the first effect (Enduring Victory)
+    const f = e.target.object, text = String(e.text || (rec.a && rec.a.effects && rec.a.effects.length === 1 ? rec.a.text : i === 0 ? (/^[^.]*\./.exec(String((rec.a && rec.a.text) || '')) || [''])[0] : '') || '');
+    if (e.n?.kind === 'x' && e === creatureExileEffect(def)) continue; // X can be zero, and castable caps positive X at the legal target count.
+    if (!f || f.all || f.or_self || (f.zone && f.zone !== 'battlefield') || (e.zone_from && e.zone_from !== 'battlefield')) continue;
+    if (!/\btarget\b/i.test(text) || /\bup to\b|\bany (number|target)\b|\bor player\b|\bplayer or\b/i.test(text)) continue;
+    out.push(e);
+  }
+  return out;
+}
+/** Could this permanent be the target of a spell the person casts? (Hexproof and protection only stop opponents.) */
+function targetable(g, o) {
+  if (!o || o.zone !== 'battlefield') return false;
+  const h = o.home || g;
+  if (h.hasKw(o, 'shroud')) return false;
+  return h === g || !(h.hasKw(o, 'hexproof') || h.hasKw(o, 'protection'));
+}
+/** The reason `def` can't be cast now for want of a legal target, or null. */
+/** The lands of yours a land Aura may enchant ("Enchant Forest" needs a Forest). */
+function landHosts(g, def) {
+  const k = def.enchantLand;
+  return g.bf.filter(o => g.isLandObj(o) && (k === 'land' || (k === 'basic land' ? o.def.supertypes.has('basic') : o.def.subLc.includes(k))) && !g.hasKw(o, 'shroud'));
+}
+function noTargetReason(g, def, obj) {
+  if (def && g.table && countersAbility(def) && !stackAbilities(g.table, obj).length) return `${def.name}: there is no ability on the stack to counter`;
+  if (def && g.table && countersSpell(def) && !g.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && it.obj !== obj)) return `${def.name}: there is no spell on the stack to counter`;
+  // An instant or sorcery aimed at a spell (Misdirection, Redirect, copy target instant or sorcery spell): only with one on the stack.
+  if (def && g.table && (def.types.has('instant') || def.types.has('sorcery')) && /\btarget (?:[a-z]+ (?:or [a-z]+ )?)?spell\b(?! or ability)/i.test(def.text || '')
+    && !g.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && it.obj !== obj)) return `${def.name}: there is no spell on the stack to target`;
+  // An Aura for a land (Utopia Sprawl: "Enchant Forest"): only with such a land of yours to put it on.
+  if (def && def.isAura && def.enchantLand && !landHosts(g, def).length) return `${def.name}: you control no ${def.enchantLand === 'land' ? 'land' : def.enchantLand === 'basic land' ? 'basic land' : def.enchantLand[0].toUpperCase() + def.enchantLand.slice(1)} to enchant`;
+  const need = requiredTargets(def);
+  if (!need.length || !g.table) return null;
+  if (need.includes(creatureExileEffect(def))) {
+    return exileCreatureTargets(g, obj || { def, home: g }, true).length ? null : `${def.name}: there is no legal creature to exile`;
+  }
+  const all = g.bf.concat(g.foreignBf());
+  for (const e of need) {
+    const f = e.target.object, theirs = f.controller === 'opp' || /\b(an opponent controls|you don'?t control)\b/i.test(String(e.text || '')), mine = f.controller === 'you';
+    const pool = theirs ? g.foreignBf() : mine ? g.bf : all;
+    const any = Object.assign({}, f, { controller: null });
+    const ok = pool.some(o => targetable(g, o) && quietly(g, () => { try { return F.matches(g, any, o, obj); } catch (_) { return false; } }));
+    if (!ok) return `${def.name}: there is no legal target for it (${String(e.text || e.op).replace(/\.$/, '').slice(0, 60)})`;
+  }
+  return null;
+}
+
+/** Bestow (an Aura spell for the bestow cost) and prototype (the smaller cost and size), beside the ordinary cast. */
+function formModes(o, add) {
+  if (o.def.bestowDef) add(o, 'bestow', { def: o.def.bestowDef });
+  if (o.def.protoDef) add(o, 'prototype', { def: o.def.protoDef });
+  // Fuse: both halves from the hand as one spell (702.102). Awaken: for the awaken cost, with a land target (702.113).
+  if (o.def.fuseDef && o.zone === 'hand') add(o, 'fuse', { def: o.def.fuseDef });
+  if (o.def.awakenDef && o.zone === 'hand') add(o, 'awaken', { def: o.def.awakenDef });
+}
+/** Every way to start casting a spell the person has: [{ obj, mode, def }]. */
+function castCandidates(g) {
+  const out = [], seen = new Set();
+  const add = (obj, mode, extra) => { const k = obj.id + ':' + mode; if (seen.has(k)) return; seen.add(k); out.push(Object.assign({ obj, mode, def: mode === 'back' ? obj.def.backDef : obj.def }, extra || {})); };
+  for (const o of g.you.hand) {
+    if (!o.def.isLand) add(o, 'hand');
+    const back = o.def.backDef;
+    if (back && !back.isLand && (o.def.layout === 'modal_dfc' || o.def.layout === 'split' || o.def.layout === 'adventure') && !back.keywords.has('aftermath')) add(o, 'back');
+    for (const a of o.def.alternative || []) if (ALT_LISTED.includes(a.name) && a.name !== 'flashback') add(o, a.name);
+    // "If you control a commander, you may cast this spell without paying its mana cost" (Deflecting Swat, Deadly Rollick)
+    // (only "cast it without paying its mana cost" / "pay {0}": a cost paid instead, "sacrifice … rather than pay", is 'subst')
+    if ((o.def.alternative || []).some(a => freeAlt(a) && freeConditionMet(g, o, a))) add(o, 'free');
+    // "<sacrifice / exile / return / discard / pay life> rather than pay this spell's mana cost" (the Flares, Force of
+    // Will, Daze, Snuff Out): only when that cost is read and can be paid now, never as a free cast.
+    if (substOf(o.def) && quietly(g, () => substReady(g, o))) add(o, 'subst');
+    // "If <condition>, you may pay {U} rather than pay this spell's mana cost" (the Traps): a mana cost, when the condition holds.
+    if (altOf(o.def, 'alt') && altReady(g, o, altOf(o.def, 'alt'))) add(o, 'alt');
+    // Emerge (sacrifice a creature, the emerge cost less its mana value) and warp (cast from hand for the warp cost).
+    if (altOf(o.def, 'emerge') && g.bf.some(x => g.isCreature(x))) add(o, 'emerge');
+    if (altOf(o.def, 'warp')) add(o, 'warp');
+    // Morph / megamorph / disguise: face down for {3}, a nameless 2/2 (turned face up later for its cost).
+    if (g.morphInfo && g.morphInfo(o.def)) add(o, 'facedown', { faceDown: true });
+    // Foretell: exiled face down for {2} during your turn (a special action), cast on a later turn for the foretell cost.
+    if ((o.def.alternative || []).some(a => a.name === 'foretell')) add(o, 'foretell_exile');
+    // Plot (702.170a): pay the plot cost and exile it face up, as a sorcery (a special action); cast free on a later turn.
+    if (o.def.plot) add(o, 'plot_exile');
+    // Prowl: once a creature sharing a type with it dealt combat damage to a player this turn.
+    if (g.prowlCost && quietly(g, () => g.prowlCost(o))) add(o, 'prowl');
+    // Freerunning (702.173): once an Assassin or commander of yours dealt combat damage to a player this turn. Impending
+    // (702.176): for the impending cost, entering with time counters, not a creature until the last is removed. (K7b)
+    if (o.def.freerunning && g.freerunOk && g.freerunOk()) add(o, 'freerunning');
+    if (o.def.impending) add(o, 'impending');
+    formModes(o, add);
+  }
+  for (const o of g.you.command) if (o.isCommander || o === g.commander) {
+    add(o, 'command');
+    if (o.def.freerunning && g.freerunOk && g.freerunOk()) add(o, 'freerunning');
+    if (o.def.impending) add(o, 'impending');
+    // A modal double-faced commander: either face may be cast from the command zone (the tax is owed either way).
+    const back = o.def.backDef;
+    if (back && !back.isLand && o.def.layout === 'modal_dfc') add(o, 'command_back');
+    formModes(o, add);
+  }
+  for (const o of g.you.graveyard) {
+    if (g.hasFlashback ? g.hasFlashback(o) : (o.def.alternative || []).some(a => a.name === 'flashback')) add(o, 'flashback');
+    if ((o.def.alternative || []).some(a => a.name === 'escape')) add(o, 'escape');
+    // Harmonize (702.180, K7b): from the graveyard for its harmonize cost, tapping up to one creature (asked as it is cast).
+    if (o.def.harmonize && !o.def.isLand) add(o, 'harmonize');
+    // Disturb: the back face, transformed, for the disturb cost.
+    if (o.def.backDef && (o.def.alternative || []).some(a => a.name === 'disturb')) add(o, 'disturb', { def: o.def.backDef });
+    if (o.def.castSelfFrom && o.def.castSelfFrom.includes('graveyard') && !o.def.isLand) add(o, 'hand');
+    const back = o.def.backDef;
+    if (back && back.keywords.has('aftermath')) add(o, 'back', { exileAfter: true });
+  }
+  for (const o of g.you.exile) {
+    if (o.foretold) { add(o, 'foretell'); continue; }
+    if (o.plotted) { add(o, 'plot'); continue; }
+    if (o.def.isLand) continue;
+    if (o.playableUntil >= g.turnSeq) add(o, 'exile');
+    // Warped out at an end step: castable from exile on a later turn.
+    if (o.warpedAt && o.warpedAt !== turnMark(g)) add(o, 'exile');
+    if (o.onAdventure) add(o, 'hand');
+    if (o.def.castSelfFrom && o.def.castSelfFrom.includes('exile') && !o.stolen) add(o, 'hand');
+  }
+  quietly(g, () => { for (const c of g.castFromOptions()) add(c.obj, c.info && c.info.mode === 'free' ? 'free' : 'hand', { mark: c.mark, permit: c }); });
+  return out;
+}
+
+/** The name of one face ("Sink into Stupor", not "Sink into Stupor // Soporific Springs"). */
+const faceName = d => String((d && d.name) || '').split(' // ')[0];
+const ALT_LIVE = ['emerge', 'warp', 'alt'];
+/** Live cast modes the driver pays itself (beside ALT_LIVE): 'subst', a cost paid instead of the mana cost. */
+const MODE_WORD = { plot: 'plotted, without paying its mana cost', plot_exile: 'plot', emerge: 'emerge', warp: 'warp', alt: 'alternative cost', subst: 'its other cost', facedown: 'face down', foretell: 'foretold', prowl: 'prowl', madness: 'madness', flashback: 'flashback', escape: 'escape', evoke: 'evoke', dash: 'dash', blitz: 'blitz', spectacle: 'spectacle', suspend: 'suspend', overload: 'overload', bestow: 'bestow: an Aura', prototype: 'prototype', disturb: 'disturb, from your graveyard', fuse: 'fused: both halves', awaken: 'awaken', harmonize: 'harmonize, from your graveyard', freerunning: 'freerunning', impending: 'impending: not a creature until its time counters are gone', free: 'without paying its mana cost', exile: 'from exile' };
+/**
+ * g.castable for one way of casting, live modes included: 'command_back' is the back face of a modal double-faced
+ * commander cast from the command zone (the sim casts it as 'back'; the commander tax is added here and counted when
+ * it is cast: see the driver's castIntent).
+ */
+function castInfo(g, obj, mode) {
+  if (ALT_LIVE.includes(mode)) return altInfo(g, obj, mode);
+  if (mode === 'subst') return substInfo(g, obj);
+  if (mode !== 'command_back') return g.castable(obj, mode);
+  if (obj.zone !== 'command') return null;
+  const r = g.castable(obj, 'back');
+  if (!r) return null;
+  const cost = cloneCost(r.cost); cost.generic += 2 * g.you.commanderCasts;
+  if (r.x && obj.def.backDef.cost && obj.def.backDef.cost.x) { /* X spells: the engine's own X already used the spare mana */ }
+  const plan = g.planPay(cost, obj);
+  if (!plan) return null;
+  return Object.assign({}, r, { cost, plan, mode: 'back', commanderBack: true });
+}
+
+/** A "you may cast it without paying its mana cost if …" condition that holds now (read, never guessed). */
+function freeConditionMet(g, obj, alt) {
+  const t = String((alt.condition && alt.condition.text) || alt.text || '');
+  // (a "condition" that is the substitute cost's own sentence, "You may sacrifice … rather than pay …", is no condition)
+  if (/^you may\b|rather than pay/i.test(t.trim())) return false;
+  if (/\bcontrol a commander\b/i.test(t)) return g.bf.some(o => o.isCommander || o === g.commander);
+  const own = altCondition(g, t);
+  if (own !== null) return own;
+  if (!alt.condition) return false;
+  return quietly(g, () => { try { return F.condition(g, alt.condition, { src: obj }) === true; } catch (_) { return false; } });
+}
+const COUNT_WORD = { one: 1, two: 2, three: 3, four: 4, five: 5 };
+const COLOUR_WORD = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+/** Conditions of the alternative costs read here (the Traps and their kin): true / false, or null when not read. */
+function altCondition(g, text) {
+  const T = g.table, t = String(text || '').toLowerCase().replace(/[.,]+$/, '').trim();
+  if (!T) return null;
+  const atk = T.active && T.active.combat ? T.active.combat.attackers.filter(o => o.zone === 'battlefield') : [];
+  if (/^if it'?s your turn$/.test(t)) return T.active === g;
+  if (/^if it'?s not your turn$/.test(t)) return T.active !== g;
+  if (/^if you attacked this turn$/.test(t)) return T.active === g && !!g.attackedThisTurn;
+  let m = /^if (exactly one|one or more|two or more|three or more|four or more|five or more) creatures? (?:is|are) attacking$/.exec(t);
+  if (m) { const [w, more] = m[1].split(' '); const n = COUNT_WORD[w === 'exactly' ? 'one' : w]; return w === 'exactly' ? atk.length === 1 : more ? atk.length >= n : atk.length === n; }
+  m = /^if an? (white|blue|black|red|green) creature (with flying )?is attacking$/.exec(t);
+  if (m) { const h = T.active; return atk.some(o => (o.def.colors || []).includes(COLOUR_WORD[m[1]]) && (!m[2] || h.hasKw(o, 'flying'))); }
+  m = /^if an opponent cast (two|three|four) or more spells this turn$/.exec(t);
+  if (m) return T.active !== g && T.active && (T.active.you.spellsThisTurn || 0) >= COUNT_WORD[m[1]];
+  return null;
+}
+
+// ── alternative costs read for the person: emerge, warp, a condition's mana cost ──
+/** An alternative that is a free cast when its condition holds: "free_condition" worded so, or (IR p15) a substitute_cost with nothing to pay and a condition (Mindbreak Trap). */
+function freeAlt(a) {
+  if (a.name === 'substitute_cost') return !(a.pay || []).length && (!a.cost || /^\{0\}$/.test(String(a.cost).trim())) && !!(a.condition && a.condition.text);
+  return a.name === 'free_condition' && (!a.cost || /^\{0\}$/.test(a.cost)) && freeWording(a);
+}
+/** A Trap-like mana alternative may be used now: its condition holds (unconditional only in the p15 substitute_cost form). */
+function altReady(g, obj, a) { return a.condition && a.condition.text ? freeConditionMet(g, obj, a) : a.name === 'substitute_cost'; }
+/** "Cast it without paying its mana cost" / "pay {0} rather than pay": nothing paid instead (the rest is 'subst'). */
+function freeWording(a) {
+  const t = String(a.text || '');
+  return /without paying (?:its|this spell['’]?s) mana cost/i.test(t) || /\bpay \{0\} rather than pay/i.test(t);
+}
+const NUM_WORD = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
+const LAND_SUB = /^(plains|islands?|swamps?|mountains?|forests?)$/i;
+const landSub = w => w.toLowerCase().replace(/s$/, '').replace(/^plain$/, 'plains');
+/** One part of a substitute cost, read; null when not read. */
+function substPart(t) {
+  t = t.trim().replace(/\.$/, '');
+  let m;
+  t = t.replace(/’/g, "'");
+  if ((m = /^pay (\d+) life$/i.exec(t))) return { kind: 'life', n: +m[1], text: t };
+  if ((m = /^sacrifice (a|an|two|three) (nontoken )?(?:(white|blue|black|red|green) )?creatures?$/i.exec(t)))
+    return { kind: 'sacrifice', n: NUM_WORD[m[1].toLowerCase()], nontoken: !!m[2], colour: m[3] ? COLOUR_WORD[m[3].toLowerCase()] : null, creature: true, text: t };
+  if ((m = /^sacrifice (a|an|two|three) (\w+)$/i.exec(t)) && LAND_SUB.test(m[2])) return { kind: 'sacrifice', n: NUM_WORD[m[1].toLowerCase()], sub: landSub(m[2]), text: t };
+  if ((m = /^exile (a|an|two|three) (white|blue|black|red|green) cards? from your hand$/i.exec(t))) return { kind: 'exile', n: NUM_WORD[m[1].toLowerCase()], colour: COLOUR_WORD[m[2].toLowerCase()], text: t };
+  if ((m = /^return (a|an|two|three) (\w+) you control to (?:its|their) owner'?s hand$/i.exec(t)) && LAND_SUB.test(m[2])) return { kind: 'return', n: NUM_WORD[m[1].toLowerCase()], sub: landSub(m[2]), text: t };
+  if ((m = /^discard (a|an) (\w+) card$/i.exec(t)) && LAND_SUB.test(m[2])) return { kind: 'discard', n: 1, sub: landSub(m[2]), text: t };
+  if (/^tap an untapped creature you control$/i.test(t)) return { kind: 'tap', n: 1, text: t };
+  return null;
+}
+/** One payment of a structured substitute cost (IR p15 `alternative[].pay`), in substPart's shape; null when not read. */
+const PAY_KIND = { sacrifice: 'sacrifice', exile_from_hand: 'exile', return_to_hand: 'return', discard: 'discard', tap_untapped: 'tap', pay_life: 'life' };
+const COLOUR_LETTERS = new Set(['W', 'U', 'B', 'R', 'G']);
+function payPart(p) {
+  const kind = p && PAY_KIND[p.kind];
+  if (!kind) return null;
+  const n = p.n == null ? 1 : +p.n;
+  if (!(n >= 1 && n <= 8)) return null;
+  const what = p.what || {};
+  // only the filters read here: a part with any other (keywords, mana value, power …) is not offered
+  if (Object.keys(what).some(k => !['types', 'colors', 'token', 'sub', 'controller', 'other', 'zone', 'tapped'].includes(k))) return null;
+  if (what.controller && what.controller !== 'you') return null;
+  const colours = what.colors || [];
+  if (colours.length > 1 || colours.some(c => !COLOUR_LETTERS.has(c))) return null;
+  const subs = what.sub || [];
+  if (subs.length > 1) return null;
+  const types = (what.types || []).map(t => String(t).toLowerCase());
+  const words = [kind === 'life' ? `pay ${n} life` : kind === 'exile' ? `exile ${n > 1 ? n : 'a'} ${colours[0] ? Object.keys(COLOUR_WORD).find(k => COLOUR_WORD[k] === colours[0]) + ' ' : ''}card${n > 1 ? 's' : ''} from your hand`
+    : `${kind === 'return' ? 'return' : kind} ${n > 1 ? n : 'a'} ${what.token === false ? 'nontoken ' : ''}${colours[0] ? Object.keys(COLOUR_WORD).find(k => COLOUR_WORD[k] === colours[0]) + ' ' : ''}${subs[0] || types.join(' ') || (kind === 'discard' ? 'other' : 'permanent')}${kind === 'discard' ? ' card' : ''}${n > 1 ? 's' : ''}${kind === 'return' ? ' to hand' : ''}`];
+  return { kind, n, colour: colours[0] || null, nontoken: what.token === false, sub: subs[0] ? String(subs[0]).toLowerCase() : null, types: types.length ? types : null, text: p.text || words[0] };
+}
+/**
+ * A cost paid instead of the mana cost ("sacrifice a nontoken blue creature rather than pay this spell's mana cost";
+ * "If it's not your turn, you may exile a blue card from your hand rather than …"; "pay 1 life and exile a blue card …"):
+ * { parts, cond, text }, or null when it is not such a cost or any part of it is not read (then it is never offered).
+ * A pure mana payment ("pay {U} rather than …") is 'alt' / 'free', not this.
+ */
+function substOf(def) {
+  if (def._subst !== undefined) return def._subst;
+  let out = null;
+  for (const a of (def && def.alternative) || []) {
+    // (filed as free_condition, other, or — newer IR — substitute_cost with a structured `pay`; read from the text either way)
+    if (a.name !== 'free_condition' && a.name !== 'other' && a.name !== 'substitute_cost') continue;
+    // The structured form (substitute_cost with pay[]): read it, and never fall back to the text for it.
+    if (a.name === 'substitute_cost' && Array.isArray(a.pay)) {
+      if (!a.pay.length) continue;                                       // nothing to pay: a Trap's mana cost ('alt') or a free cast ('free')
+      // only a cost paid instead of this spell's mana cost (not Liesa's commander tax, not a cast from the graveyard)
+      const tm = /^(?:(if [^,]+),\s*)?(?:you may\s+)?(.+?)\s+rather than pay(?:ing)? (?:this spell['’]?s|its) mana cost\.?$/i.exec(String(a.text || '').trim());
+      if (!tm || (a.zone_cast_from && a.zone_cast_from !== 'hand')) continue;
+      const mana = String(a.cost || '').trim();
+      if (mana && !/^(\{[^}]+\})+$/.test(mana)) continue;
+      const parts = a.pay.map(payPart);
+      if (parts.some(p => !p)) continue;
+      const ct = String((a.condition && a.condition.text) || '').trim();
+      const cond = tm[1] || (/^if\b/i.test(ct) && !/rather than pay/i.test(ct) ? ct : null);
+      out = { parts, cond, text: tm[2].trim(), mana: mana && mana !== '{0}' ? mana : '', alt: a };
+      break;
+    }
+    const m = /^(?:(if [^,]+),\s*)?(?:you may\s+)?(.+?)\s+rather than pay(?:ing)? (?:this spell['’]?s|its) mana cost\.?$/i.exec(String(a.text || '').trim());
+    if (!m || /\{/.test(m[2])) continue;
+    const parts = m[2].split(/\s*(?:,\s*)?\band\b\s*/i).map(substPart);
+    if (!parts.length || parts.some(p => !p)) continue;
+    const ct = String((a.condition && a.condition.text) || '').trim();
+    // (an IR "condition" that only repeats the cost is none; a real one starts "If")
+    const cond = m[1] || (/^if\b/i.test(ct) && !/rather than pay/i.test(ct) ? ct : null);
+    out = { parts, cond, text: m[2].trim(), alt: a };
+    break;
+  }
+  try { Object.defineProperty(def, '_subst', { value: out, enumerable: false, configurable: true }); } catch (_) {}
+  return out;
+}
+/** A substitute cost's condition: read and true; an unread condition is false (never offered on a guess). */
+function substCondition(g, cond) {
+  if (!cond) return true;
+  const t = cond.toLowerCase().replace(/[.,]+$/, '').trim();
+  const own = altCondition(g, t);
+  if (own !== null) return own;
+  const m = /^if you control an? (plains|island|swamp|mountain|forest)$/.exec(t);
+  if (m) return g.bf.some(o => o.def.isLand && o.def.subLc.includes(m[1]));
+  if (/^if you control a commander$/.test(t)) return g.bf.some(o => o.isCommander || o === g.commander);
+  return false;
+}
+/** What may pay one part (the spell itself never pays for itself). */
+function substCands(g, obj, part) {
+  const ok = o => (!part.creature || g.isCreature(o)) && (!part.types || part.types.every(t => o.def.types.has(t)))
+    && (!part.colour || (o.def.colors || []).includes(part.colour)) && (!part.nontoken || !o.isToken)
+    && (!part.sub || o.def.subLc.includes(part.sub));
+  switch (part.kind) {
+    case 'sacrifice': return g.bf.filter(o => o !== obj && o.zone === 'battlefield' && ok(o));
+    case 'exile': case 'discard': return g.you.hand.filter(o => o !== obj && ok(o));
+    case 'return': return g.bf.filter(o => o.zone === 'battlefield' && ok(o));
+    case 'tap': return g.bf.filter(o => o.zone === 'battlefield' && !o.tapped && ok(o));
+    default: return [];
+  }
+}
+/** Whether the substitute cost can be paid now (and its condition holds). */
+function substReady(g, obj) {
+  const sb = substOf(obj.def);
+  if (!sb || obj.zone !== 'hand' || !substCondition(g, sb.cond)) return false;
+  const life = sb.parts.filter(p => p.kind === 'life').reduce((n, p) => n + p.n, 0);
+  if (life && g.you.life <= life) return false;
+  return sb.parts.every(p => p.kind === 'life' || substCands(g, obj, p).length >= p.n);
+}
+/** g.castable with the mana cost replaced by nothing (life, if the substitute has it): { …, mode: 'hand', liveMode: 'subst' }. */
+function substInfo(g, obj) {
+  if (!substReady(g, obj)) return null;
+  const sb = substOf(obj.def), base = parseCost(sb.mana || '');
+  base.life = sb.parts.filter(p => p.kind === 'life').reduce((n, p) => n + p.n, 0);
+  const front = obj.def, alt = Object.create(front); alt.cost = base;
+  obj.def = alt;
+  let r;
+  try { r = g.castable(obj, 'hand'); } finally { obj.def = front; }
+  return r ? Object.assign(r, { mode: 'hand', liveMode: 'subst' }) : null;
+}
+
+/** A card's alternative cost of this kind ('emerge', 'warp', 'alt': "pay {U} rather than its mana cost if …"), or null. */
+function altOf(def, mode) {
+  for (const a of (def && def.alternative) || []) {
+    const cost = String(a.cost || '');
+    if (mode === 'emerge' && a.name === 'emerge' && /\{/.test(cost)) return a;
+    if (mode === 'warp' && (a.name === 'warp' || (a.name === 'other' && /^warp\b/i.test(String(a.text || '').trim()))) && /\{/.test(cost)) return a;
+    if (mode === 'alt' && a.name === 'free_condition' && /^(\{[^}]+\})+$/.test(cost.trim()) && !/^\{0\}$/.test(cost.trim()) && a.condition) return a;
+    // (IR p15: a mana cost paid instead, nothing else: substitute_cost with an empty pay[], with or without a condition)
+    if (mode === 'alt' && a.name === 'substitute_cost' && !(a.pay || []).length && /^(\{[^}]+\})+$/.test(cost.trim()) && !/^\{0\}$/.test(cost.trim())) return a;
+  }
+  return null;
+}
+/** An alternative cost as a cost: its mana, and any "pay N life" written beside it (Timeline Culler's "Warp—{B}, Pay 2 life"). */
+function altCost(a) {
+  const c = parseCost(String(a.cost || ''));
+  const life = /\bpay (\d+) life\b/i.exec(String(a.cost || '') + ' ' + String(a.text || ''));
+  if (life) c.life += +life[1];
+  return c;
+}
+/** Which turn it is at the table (warp's "on a later turn"). */
+const turnMark = g => (g.table ? g.table.round + ':' + (g.table.active ? g.table.active.seat + ':' + (g.table.active.turnSeq || 0) : '-') : String(g.turnSeq || 0));
+/** The creatures the person could sacrifice to emerge. */
+const emergeCands = g => g.bf.filter(o => g.isCreature(o) && o.zone === 'battlefield');
+/**
+ * g.castable for an alternative cost the sim does not cast itself: the card is costed as if its mana cost were the
+ * alternative one (everything else — taxes, reductions, additional costs, payment — is the engine's own), then cast as
+ * a normal spell from hand. Emerge: the cost less the sacrificed creature's mana value (generic mana only); with no
+ * creature named, the one that makes it cheapest. Returns the castable info plus { liveMode, sac }.
+ */
+function altInfo(g, obj, mode, sac) {
+  const a = altOf(obj.def, mode);
+  if (!a || obj.zone !== 'hand') return null;
+  const one = s => {
+    const base = altCost(a), front = obj.def;
+    if (s) base.generic = Math.max(0, base.generic - (s.def.mv || 0));
+    const alt = Object.create(front); alt.cost = base;
+    obj.def = alt;
+    let r;
+    try { r = g.castable(obj, 'hand'); } finally { obj.def = front; }
+    if (r && s && r.plan && r.plan.tap && g.sources().some(x => x.obj === s && r.plan.tap.includes(x.id))) {
+      // the creature being sacrificed cannot also tap for the mana
+      const plan = payPlan(g, r.cost, obj, x => x.obj !== s);
+      r = plan ? Object.assign(r, { plan }) : null;
+    }
+    return r ? Object.assign(r, { mode: 'hand', liveMode: mode, sac: s || null }) : null;
+  };
+  if (mode !== 'emerge') return one(null);
+  if (sac) return emergeCands(g).includes(sac) ? one(sac) : null;
+  let best = null;
+  for (const s of emergeCands(g).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))) { const r = quietly(g, () => one(s)); if (r && (!best || r.cost.generic + r.cost.pips.length < best.cost.generic + best.cost.pips.length)) best = r; }
+  return best;
+}
+
+/**
+ * The reason an activated ability can't be activated now for want of a legal target, or null: "turn target face-down
+ * (attacking) creature face up" needs one (Kaust), and an ability whose single permanent target (destroy, tap, pump, …)
+ * matches nothing on any battlefield.
+ */
+function abilityNoTarget(g, obj, rec) {
+  const text = String((rec.a && rec.a.text) || '');
+  const fd = /\btarget face-down (attacking )?creature( you control)?\b/i.exec(text);
+  if (fd) {
+    const pool = fd[2] ? g.bf : g.bf.concat(g.foreignBf ? g.foreignBf() : []);
+    if (!pool.some(o => o.faceDown && (!fd[1] || o.attacking))) return `${obj.def.name}: there is no face-down ${fd[1] ? 'attacking ' : ''}creature to target`;
+    return null;
+  }
+  if (!g.table) return null;
+  for (const e of (rec.a && rec.a.effects) || []) {
+    if (!TARGET_OPS.has(e.op) || !e.target || e.target.up_to) continue;
+    const f = e.target.object, t = String(e.text || '');
+    if (!f || f.all || f.or_self || (f.zone && f.zone !== 'battlefield') || (e.zone_from && e.zone_from !== 'battlefield')) continue;
+    if (!/\btarget\b/i.test(t) || /\bup to\b|\bany (number|target)\b|\bor player\b|\bplayer or\b/i.test(t)) continue;
+    const theirs = f.controller === 'opp' || /\b(an opponent controls|you don'?t control)\b/i.test(t), mine = f.controller === 'you';
+    const pool = theirs ? g.foreignBf() : mine ? g.bf : g.bf.concat(g.foreignBf());
+    const any = Object.assign({}, f, { controller: null });
+    if (!pool.some(o => targetable(g, o) && quietly(g, () => { try { return F.matches(g, any, o, obj); } catch (_) { return true; } }))) return `${obj.def.name}: there is no legal target for its ability (${t.replace(/\.$/, '').slice(0, 60)})`;
+  }
+  return null;
+}
+
+/** Lands the person could play now: [{ obj, back }]. */
+function landCandidates(g) {
+  if (!sorceryTiming(g) || g.you.landsPlayed >= g.landPlays()) return [];
+  const out = [];
+  const r = g.rules();
+  for (const o of g.you.hand) {
+    if (o.def.isLand) out.push({ obj: o });
+    // a modal double-faced card with a land face: its back (a pathway land has two land faces: either one)
+    if (o.def.backDef && o.def.backDef.isLand && o.def.layout === 'modal_dfc') out.push({ obj: o, back: true });
+    else if (!o.def.isLand && o.def.backDef && o.def.backDef.isLand) out.push({ obj: o, back: true });
+  }
+  for (const o of g.you.exile) if (o.def.isLand && o.playableUntil >= g.turnSeq) out.push({ obj: o });
+  const top = g.you.library[0];
+  if (r.landsFromTop && top && top.def.isLand) out.push({ obj: top });
+  for (const o of g.gyLands()) out.push({ obj: o });
+  return out;
+}
+
+function abilityRecs(g, obj) {
+  const recs = obj.def.activated.slice();
+  if (g.rules().grantActivated.length || obj.gainedActs) for (const r of g.grantedAbilities(obj)) recs.push(r);
+  return recs;
+}
+const abilityId = (obj, rec) => keyOf(obj) + '#' + (rec.idx != null ? rec.idx : rec.a && rec.a.text ? rec.a.text.slice(0, 20) : '?');
+
+/**
+ * Everything the person may start right now. With `instantOnly`, only what works at instant speed
+ * (a priority window during any step, on anyone's turn).
+ * Each action: { id, type, card, mode?, ability?, label, cost, speed, x?, kicker?, crew?, _: internal }.
+ */
+function legalActions(g, opts) {
+  const o = opts || {}, T = g.table, out = [];
+  if (!T || g.eliminated || g.over) return out;
+  const sorcery = !o.instantOnly && sorceryTiming(g);
+  const split = T.splitSecond();          // 702.61a: only mana abilities and special actions (foretell, turning face up)
+  const card = (x, zone) => ({ key: keyOf(x), name: x.def.name, zone: zone || x.zone });
+  // Lands.
+  if (sorcery) for (const l of landCandidates(g)) {
+    const name = faceName(l.back ? l.obj.def.backDef : l.obj.def);
+    out.push({ id: 'land:' + keyOf(l.obj) + (l.back ? ':back' : ''), type: 'play_land', card: card(l.obj), back: !!l.back, face: l.back ? 'back' : 'front', label: `Play ${name}${l.obj.zone !== 'hand' ? ' from your ' + l.obj.zone : ''}${l.back ? ' (land side)' : ''}`, cost: '', speed: 'sorcery', _: { obj: l.obj, back: !!l.back } });
+  }
+  // Spells.
+  for (const c of castCandidates(g)) {
+    // Face down it is a 2/2 creature spell (sorcery speed); foretelling is a special action any time you have priority on your turn.
+    const special = c.mode === 'foretell_exile' || c.mode === 'plot_exile', fd = c.mode === 'facedown';
+    if (split && !special) continue;
+    const inst = c.mode === 'plot_exile' || c.mode === 'plot' ? false : special ? T.active === g : fd ? false : instantSpell(g, c.def);   // plot: only as a sorcery (702.170a, d)
+    if (!inst && !sorcery) continue;
+    const info = quietly(g, () => { try { return castInfo(g, c.obj, c.mode); } catch (_) { return null; } });
+    if (!info) continue;
+    if (!special && !fd && noTargetReason(g, c.def, c.obj)) continue;
+    const xMax = !special && !fd && c.def && c.def.cost && c.def.cost.x ? info.x : 0;
+    const kick = special || fd ? null : kickerCost(c.def);
+    const name = faceName(c.def || c.obj.def);
+    const modeTxt = c.mode === 'hand' || c.mode === 'back' ? (c.obj.zone !== 'hand' ? ' from your ' + c.obj.zone : '') : c.mode === 'command' || c.mode === 'command_back' ? ' from the command zone' : c.mode === 'exile' ? ' from exile'
+      : fd ? ` face down (${info.morph || 'morph'})` : c.mode === 'emerge' ? ' (emerge: sacrifice a creature)' : c.mode === 'subst' ? ` (${substOf(c.obj.def).text.toLowerCase()} instead of its mana cost)` : c.mode === 'alt' ? ` (${String((altOf(c.obj.def, 'alt').condition || {}).text || ('pay ' + altOf(c.obj.def, 'alt').cost + ' instead of its mana cost')).replace(/^if /i, '').replace(/\.$/, '')})` : ' (' + (MODE_WORD[c.mode] || c.mode) + ')';
+    const base = cloneCost(info.cost); if (xMax && c.def.cost.x) base.generic = Math.max(0, base.generic - xMax * c.def.cost.x);
+    const xZero = !xMax && !special && !fd && c.def && c.def.cost && c.def.cost.x;      // only X = 0 is affordable (a warp for {G})
+    out.push({ id: 'cast:' + keyOf(c.obj) + ':' + c.mode, type: 'cast', card: card(c.obj), mode: c.mode, face: c.mode === 'back' || c.mode === 'command_back' || c.mode === 'disturb' ? 'back' : 'front', label: c.mode === 'plot_exile' ? `Plot ${name} (pay ${c.obj.def.plot}, exile it face up; cast it free on a later turn)` : special ? `Foretell ${name} (exile it face down)` : `Cast ${name}${modeTxt}${(c.mode === 'bestow' || c.mode === 'prototype') && c.obj.zone === 'command' ? ' from the command zone' : ''}${xZero ? ' with X = 0' : ''}`, cost: costText(base) + (xMax ? ' + {X}' : ''), speed: inst ? 'instant' : 'sorcery',
+      x: xMax ? { min: g.xMin != null ? g.xMin : 1, max: xMax } : undefined, kicker: kick ? costText(kick) : undefined, buyback: optText(c, 'buyback', special || fd), entwine: optText(c, 'entwine', special || fd), replicate: optText(c, 'replicate', special || fd, g), offspring: optText(c, 'offspring', fd), squad: optText(c, 'squad', fd), splice: !fd && c.def && g.spliceCands ? spliceText(g, c) : undefined, casualty: !fd && c.def && c.def.casualty ? String(c.def.casualty.n) : undefined, counters: !special && !fd && c.def && countersSpell(c.def) ? true : undefined, faceDown: fd || special ? true : undefined, _: { obj: c.obj, mode: c.mode, info, mark: c.mark, exileAfter: c.exileAfter } });
+  }
+  // Turning a face-down permanent face up: a special action, any time they have priority.
+  for (const f of quietly(g, () => (g.faceUpOptions ? g.faceUpOptions() : []))) {
+    const real = f.obj.faceDown.def;
+    out.push({ id: 'act:' + keyOf(f.obj) + '#faceup', type: 'activate', card: { key: keyOf(f.obj), name: real.name, zone: 'battlefield' }, ability: 'faceup', label: `Turn ${faceName(real)} face up (${f.kind})`, cost: costText(f.cost), speed: 'instant', faceUp: true, _: { kind: 'faceup', obj: f.obj, opt: f } });
+  }
+  // Activated abilities of permanents.
+  for (const obj of split ? [] : g.bf.slice()) {
+    for (const rec of abilityRecs(g, obj)) {
+      const text = String(rec.a.text || '');
+      const slow = SORCERY_ABILITY.test(text) || !!rec.levelUp;
+      if (slow && !sorcery) continue;
+      const info = quietly(g, () => { try { return g.activatable(obj, rec); } catch (_) { return null; } });
+      if (!info) continue;
+      if (abilityNoTarget(g, obj, rec)) continue;
+      out.push({ id: 'act:' + abilityId(obj, rec), type: 'activate', card: card(obj), ability: abilityId(obj, rec), label: `${obj.def.name}: ${text.slice(0, 80)}`, cost: costText(info.cost), speed: slow ? 'sorcery' : 'instant',
+        x: info.extra && info.extra.gyExile && info.extra.gyExile.x ? { min: 0, max: info.x || 0 } : info.x ? { min: 1, max: info.x } : undefined, _: { kind: 'ability', obj, rec, info } });
+    }
+    // Loyalty abilities: one per turn, at sorcery speed.
+    if (sorcery && obj.def.loyaltyAbilities.length) for (const rec of quietly(g, () => g.loyaltyOptions(obj))) {
+      out.push({ id: 'act:' + keyOf(obj) + '#L' + rec.loyalty + ':' + obj.def.loyaltyAbilities.indexOf(rec), type: 'activate', card: card(obj), ability: 'L' + obj.def.loyaltyAbilities.indexOf(rec), label: `${obj.def.name} (${rec.loyalty > 0 ? '+' : ''}${rec.loyalty}): ${String(rec.a.text || '').replace(/^[−+-]?\d+:\s*/, '').slice(0, 70)}`, cost: (rec.loyalty > 0 ? '+' : '') + rec.loyalty + ' loyalty', speed: 'sorcery', _: { kind: 'loyalty', obj, rec } });
+    }
+    // Crew: tap creatures with enough power (instant speed).
+    if (obj.def.isVehicle && obj.def.crew && obj.crewedKey !== g.turnKey) {
+      const pow = g.bf.filter(x => x !== obj && g.isCreature(x) && !x.tapped).reduce((n, x) => n + Math.max(0, g.chars(x).power), 0);
+      if (pow >= obj.def.crew) out.push({ id: 'act:' + keyOf(obj) + '#crew', type: 'activate', card: card(obj), ability: 'crew', label: `Crew ${obj.def.name} (crew ${obj.def.crew})`, cost: `tap creatures with power ${obj.def.crew}`, speed: 'instant', crew: obj.def.crew, _: { kind: 'crew', obj } });
+    }
+    // A prepared creature's spell.
+    if (obj.prepared && obj.def.prepDef) {
+      const pd = obj.def.prepDef, inst = instantSpell(g, pd);
+      const plan = (inst || sorcery) ? g.planPay(pd.cost) : null;
+      if (plan) out.push({ id: 'act:' + keyOf(obj) + '#prep', type: 'activate', card: card(obj), ability: 'prepared', label: `Cast ${pd.name} (prepared on ${obj.def.name})`, cost: costText(pd.cost), speed: inst ? 'instant' : 'sorcery', _: { kind: 'prepared', obj, plan } });
+    }
+  }
+  // Rooms: unlock a door (sorcery speed).
+  if (sorcery) for (const u of quietly(g, () => g.unlockOptions())) out.push({ id: 'act:' + keyOf(u.obj) + '#unlock', type: 'activate', card: card(u.obj), ability: 'unlock', label: `Unlock ${u.locked.name}`, cost: costText(u.locked.cost), speed: 'sorcery', _: { kind: 'unlock', u } });
+  // Abilities from the hand (cycling, channel) and the graveyard.
+  for (const obj of split ? [] : g.you.hand) {
+    for (const rec of obj.def.handAbilities) {
+      const info = quietly(g, () => g.handActivatable(obj, rec));
+      if (info) out.push({ id: 'act:' + keyOf(obj) + '#h' + (rec.idx != null ? rec.idx : 0), type: 'activate', card: card(obj), ability: 'h' + (rec.idx != null ? rec.idx : 0), label: `${obj.def.name} (from hand): ${String(rec.a.text || '').slice(0, 70)}`, cost: costText(info.cost), speed: 'instant', _: { kind: 'hand', obj, rec, info } });
+    }
+    const cyc = obj.def.keywords.get('cycling');
+    if (cyc && !obj.def.handAbilities.length) {
+      const cost = parseCost(cyc), plan = cost.x ? null : g.planPay(cost);
+      if (plan) out.push({ id: 'act:' + keyOf(obj) + '#cycle', type: 'activate', card: card(obj), ability: 'cycling', label: `Cycle ${obj.def.name}`, cost: costText(cost), speed: 'instant', _: { kind: 'cycle', obj, cost, plan } });
+    }
+  }
+  for (const obj of split ? [] : g.you.graveyard) {
+    for (const rec of obj.def.gyAbilities) {
+      const slow = SORCERY_ABILITY.test(String(rec.a.text || ''));
+      if (slow && !sorcery) continue;
+      const info = quietly(g, () => g.graveyardActivatable(obj, rec));
+      if (info) out.push({ id: 'act:' + keyOf(obj) + '#g' + (rec.idx != null ? rec.idx : 0), type: 'activate', card: card(obj), ability: 'g' + (rec.idx != null ? rec.idx : 0), label: `${obj.def.name} (from graveyard): ${String(rec.a.text || '').slice(0, 70)}`, cost: costText(info.cost), speed: slow ? 'sorcery' : 'instant', _: { kind: 'graveyard', obj, rec, info } });
+    }
+  }
+  if (sorcery && !split) for (const k of quietly(g, () => g.graveyardKeywordOptions())) out.push({ id: 'act:' + keyOf(k.obj) + '#' + k.kind, type: 'activate', card: card(k.obj), ability: k.kind, label: `${k.kind[0].toUpperCase() + k.kind.slice(1)} ${k.obj.def.name}`, cost: costText(k.cost), speed: 'sorcery', _: { kind: 'gykw', opt: k } });
+  return out;
+}
+
+/** The plain, JSON-safe view of an action list (no engine objects). */
+function plain(actions) { return actions.map(a => { const o = Object.assign({}, a); delete o._; for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return o; }); }
+
+/** Abilities the engine cannot run for the person (their costs are not modelled): [{ card, text, reason }]. */
+function unplayable(g) {
+  const out = [];
+  for (const obj of g.bf) for (const rec of abilityRecs(g, obj)) {
+    const c = rec.a.cost || {};
+    if (c.untap_symbol || (c.other && !MODELLED_OTHER.test(String(c.other).trim())))
+      out.push({ card: { key: keyOf(obj), name: obj.def.name }, text: String(rec.a.text || '').slice(0, 90), reason: 'cost not modelled: ' + (c.other || '{Q}') });
+  }
+  return out;
+}
+
+/** The cards in hand that could be spliced onto this spell, with their splice costs (K3), for the action list. */
+function spliceText(g, c) {
+  const cs = g.spliceCands(c.obj, c.def);
+  return cs.length ? cs.map(o => o.def.name + ' (' + o.def.splice.text + ')') : undefined;
+}
+/** An optional cost the person is asked about as they cast (buyback, entwine, replicate): its words, for the action list. */
+function optText(c, kind, no, g) {
+  if (no || !c.def || c.mode === 'free') return undefined;
+  const sp = kind === 'replicate' && g ? g.replicateSpec(Object.assign({}, c.obj, { def: c.def })) : c.def.opt && c.def.opt[kind];
+  return sp ? sp.text : undefined;
+}
+/** Kicker (not multikicker): the extra cost, or null. */
+function kickerCost(def) {
+  if (!def) return null;
+  const k = def.keywords && def.keywords.get('kicker');
+  let m = k && /(\{[^}]+\})+/.exec(k);
+  if (!m) { const ac = (def.additional || []).find(a => a.kind === 'kicker'); m = ac && /(\{[^}]+\})+/.exec(ac.cost || ac.text || ''); }
+  if (!m) { const t = /\bkicker ((?:\{[^}]+\})+)/i.exec(def.text || ''); m = t ? [t[1]] : null; }
+  return m ? parseCost(m[0].toUpperCase()) : null;
+}
+
+// ── refusals ────────────────────────────────────────────────────────────────
+const COLOR_NAME = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green', C: 'colourless' };
+/** Why the mana is not there: "needs {2}{U}{U}; you have 3 mana (no blue source untapped)". */
+function manaReason(g, cost, spendOn) {
+  const srcs = g.sourcesFor(spendOn || null), have = g.available(spendOn || null), need = cost.generic + cost.pips.length;
+  const units = g.you.pool.concat(srcs.flatMap(s => s.units));
+  const missing = [...new Set(cost.pips.filter(p => !units.some(u => [...p].some(c => u.includes(c)))).flatMap(p => [...p]))];
+  const short = need > have ? `you have ${have} mana available` : missing.length ? `no ${missing.map(c => COLOR_NAME[c] || c).join(' or ')} source untapped` : 'the colours do not work out';
+  return `needs ${costText(cost)}; ${short}`;
+}
+
+/** The reason casting `obj` (in `mode`) is refused right now, or null when it is allowed. */
+/** The plain reason nothing can be cast or activated while a split second spell is on the stack (702.61a). */
+function splitSecondReason(item, what) {
+  return `You can't ${what} now: ${item.obj.def.name} has split second, so while it is on the stack no one can cast spells or activate abilities (mana abilities aside)`;
+}
+function whyNotCast(g, obj, mode) {
+  const T = g.table, def = (mode === 'back' || mode === 'command_back') && obj.def.backDef ? obj.def.backDef : obj.def;
+  const name = def.name;
+  if (def.isLand) return `${name} is a land: play it instead`;
+  { const ss = T.splitSecond(); if (ss && mode !== 'foretell_exile') return splitSecondReason(ss, `cast ${name}`); }
+  if (mode === 'plot_exile' || mode === 'plot') {          // plot (702.170): as a sorcery, both the plotting and the cast
+    if (mode === 'plot_exile' && (obj.zone !== 'hand' || !obj.def.plot)) return `${name} has no plot cost you can pay from your ${obj.zone}`;
+    if (mode === 'plot' && !(obj.zone === 'exile' && obj.plotted)) return `${name} is not a plotted card`;
+    if (mode === 'plot' && obj.plotted === g.turnMark()) return `${name} became plotted this turn: cast it on a later turn`;
+    if (!sorceryTiming(g)) return `${name}: ${mode === 'plot' ? 'a plotted card is cast' : 'plotting is done'} only as a sorcery (your own main phase, empty stack)`;
+    if (quietly(g, () => g.castable(obj, mode))) return null;
+    if (mode === 'plot') { const nt = noTargetReason(g, def, obj); if (nt) return nt; return `${name} can't be cast from exile now`; }
+    return `${name} (plot) ${manaReason(g, parseCost(obj.def.plot), obj)}`;
+  }
+  if (mode === 'freerunning' && !obj.def.freerunning) return `${name} has no freerunning cost`;
+  if (mode === 'freerunning' && !g.freerunOk()) return `${name}: freerunning only once an Assassin or a commander you control dealt combat damage to a player this turn`;
+  if (mode === 'impending' && !obj.def.impending) return `${name} has no impending cost`;
+  if (mode === 'harmonize' && !obj.def.harmonize) return `${name} has no harmonize cost`;
+  const zoneOk = { hand: ['hand', 'graveyard', 'exile', 'library'], back: ['hand', 'graveyard', 'exile'], command: ['command'], command_back: ['command'], flashback: ['graveyard'], harmonize: ['graveyard'], freerunning: ['hand', 'command'], impending: ['hand', 'command'], exile: ['exile'], foretell: ['exile'], free: ['graveyard', 'library', 'exile', 'hand'], emerge: ['hand'], warp: ['hand'], alt: ['hand'], subst: ['hand'] }[mode] || ['hand'];
+  if (!zoneOk.includes(obj.zone)) return `${name} is in your ${obj.zone}, not somewhere you can cast it from${mode !== 'hand' ? ' that way' : ''}`;
+  if (mode === 'subst') {
+    const sb = substOf(obj.def);
+    if (!sb) return `${name} has no other cost the engine can pay`;
+    if (obj.zone !== 'hand') return `${name}: that cost is only from your hand`;
+    if (!substCondition(g, sb.cond)) return `${name}: ${String(sb.cond || 'its condition').replace(/\.$/, '')} — not now`;
+    const short = sb.parts.find(p => p.kind !== 'life' && substCands(g, obj, p).length < p.n);
+    if (short) return `${name}: you cannot ${short.text} now`;
+    if (!instantSpell(g, def) && !sorceryTiming(g)) return `${name} is a sorcery-speed spell: only in your own main phase with an empty stack`;
+    return quietly(g, () => substInfo(g, obj)) ? null : `${name}: ${sb.text} — not now`;
+  }
+  if (mode === 'fuse' || mode === 'awaken') {
+    const fd = mode === 'fuse' ? obj.def.fuseDef : obj.def.awakenDef;
+    if (!fd) return `${name} has no ${MODE_WORD[mode]}`;
+    if (!instantSpell(g, fd) && !sorceryTiming(g)) return `${name} is a sorcery-speed spell: only in your own main phase with an empty stack`;
+    if (mode === 'awaken' && !g.bf.some(o => g.isLandObj(o) && !g.hasKw(o, 'shroud'))) return `${name}: awaken needs a land of yours to target`;
+    if (quietly(g, () => g.castable(obj, mode))) return null;
+    const nt = noTargetReason(g, fd, obj);
+    if (nt) return nt;
+    return `${name} (${MODE_WORD[mode]}) ${manaReason(g, mode === 'fuse' ? fd.cost : parseCost(String((obj.def.alternative.find(x => x.name === 'awaken') || {}).cost || '')), obj)}`;
+  }
+  if (ALT_LIVE.includes(mode)) {
+    const a = altOf(obj.def, mode);
+    if (!a) return `${name} has no ${MODE_WORD[mode]}`;
+    if (obj.zone !== 'hand') return `${name}: ${mode === 'alt' ? 'that cost' : mode} is only from your hand`;
+    if (mode === 'alt' && !altReady(g, obj, a)) return `${name}: ${String((a.condition || {}).text || 'its condition').replace(/\.$/, '')} — not now`;
+    if (mode === 'emerge' && !emergeCands(g).length) return `${name}: emerge needs a creature of yours to sacrifice`;
+    if (!instantSpell(g, def) && !sorceryTiming(g)) return `${name} is a sorcery-speed spell: only in your own main phase with an empty stack`;
+    const best = quietly(g, () => altInfo(g, obj, mode));
+    if (!best) return `${name} (${MODE_WORD[mode]}) ${manaReason(g, mode === 'emerge' ? Object.assign(altCost(a), { generic: Math.max(0, altCost(a).generic - Math.max(0, ...emergeCands(g).map(o => o.def.mv || 0))) }) : altCost(a), obj)}`;
+    return null;
+  }
+  if (!instantSpell(g, def) && !sorceryTiming(g)) {
+    if (T.active !== g) return `${name} is a sorcery-speed spell: only in your own main phase`;
+    if (T.stack.length) return `${name} is a sorcery-speed spell: the stack must be empty`;
+    return `${name} is a sorcery-speed spell: only in a main phase`;
+  }
+  if (def.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') return `${name} has no mana cost: it can only be cast another way`;
+  for (const r of def.restrictions || []) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim())) return `${name}: ${String(r.text || 'a casting restriction').slice(0, 80)} (the engine does not check this — cast it by hand)`;
+  if (T.cantCast(g, obj)) { const l = T.locksOn(g).find(x => /silence|sorcery_only|no_even/.test(x.l.kind)); return `you can't cast ${name} now${l ? ' (' + l.o.def.name + ')' : ''}`; }
+  const nt = noTargetReason(g, def, obj);
+  if (nt) return nt;
+  let cost;
+  if (mode === 'command_back') {                       // the back face's cost, plus the commander tax
+    const front = obj.def; obj.def = front.backDef;
+    try { cost = quietly(g, () => g.spellCost(obj, 'hand')); } finally { obj.def = front; }
+    cost.generic += 2 * g.you.commanderCasts;
+  } else cost = quietly(g, () => g.spellCost(obj, mode));
+  if (cost.life && cost.life >= g.you.life) return `${name} costs ${cost.life} life and you have ${g.you.life}`;
+  for (const ac of def.additional || []) {
+    if (ac.kind === 'kicker' || /you may/i.test(ac.text || '')) continue;
+    // "sacrifice a creature or discard a card": a choice of one (game.js addlGroups), checked as a group
+    const t = String(ac.text || '').trim().toLowerCase();
+    // "pay 5 life or pay {2}" (Redirect Lightning): one of the two, asked as it is cast (Game#cast); castable plans the mana way
+    const lm = /^(?:as an additional cost to cast this spell, )?pay (\d+) life or pay ((?:\{[^}]+\})+)\.?$/.exec(t) || /^(?:as an additional cost to cast this spell, )?pay ((?:\{[^}]+\})+) or pay (\d+) life\.?$/.exec(t);
+    if (lm) { const life = /^\d+$/.test(lm[1]) ? +lm[1] : +lm[2]; if (g.you.life <= life && !quietly(g, () => g.castable(obj, mode === 'command_back' ? 'command' : mode))) return `${name} needs ${life} life or more mana`; continue; }
+    if (/\bor\b/.test(t) && (def.additional || []).filter(x => String(x.text || '').trim().toLowerCase() === t).length > 1) {
+      const grp = def.additional.filter(x => String(x.text || '').trim().toLowerCase() === t);
+      if (ac === grp[0] && !grp.some(x => g.addlPayable(x, obj))) return `${name} needs you to ${t.replace(/\.$/, '')}`;
+      continue;
+    }
+    const n = ac.n || 1;
+    if (ac.kind === 'discard' && g.you.hand.filter(o => o !== obj).length < n) return `${name} needs you to discard ${n} other card${n === 1 ? '' : 's'}`;
+    if (ac.kind === 'pay_life' && g.you.life <= n) return `${name} needs ${n} life`;
+    if (ac.kind === 'sacrifice') continue;
+    if (!['discard', 'pay_life', 'sacrifice'].includes(ac.kind)) return `Engine can't pay ${name}'s additional cost (${String(ac.text || ac.kind).slice(0, 60)}) — cast it by hand`;
+  }
+  const xMin = g.xMin != null ? g.xMin : 1;
+  if (cost.x && xMin > 0) { const spare = g.available(obj) - cost.generic - cost.pips.length; if (spare < cost.x * xMin) return `${name}: X must be at least ${xMin} — ${manaReason(g, Object.assign(cloneCost(cost), { generic: cost.generic + cost.x * xMin }), obj)}`; }
+  if (!g.planPay(cost, obj)) return `${name} ${manaReason(g, cost, obj)}`;
+  return null;
+}
+function whyNotAbility(g, obj, rec) {
+  const a = rec.a, c = a.cost || {}, name = obj.def.name;
+  { const ss = g.table && g.table.splitSecond(); if (ss) return splitSecondReason(ss, `activate ${name}'s ability`); }
+  if (obj.zone !== 'battlefield') return `${name} is not on the battlefield`;
+  if (SORCERY_ABILITY.test(String(a.text || '')) && !sorceryTiming(g)) return `${name}'s ability is sorcery-speed: only in your own main phase with an empty stack`;
+  if (c.untap_symbol || (c.other && !MODELLED_OTHER.test(String(c.other).trim()))) return `Engine can't play ${name}'s ability (its cost "${c.other || '{Q}'}" is not modelled) — do it by hand`;
+  if (c.tap && obj.tapped) return `${name} is tapped`;
+  const nt = abilityNoTarget(g, obj, rec);
+  if (nt) return nt;
+  if (c.tap && obj.def.isCreature && obj.sick && !g.hasKw(obj, 'haste')) return `${name} has summoning sickness ({T} abilities wait a turn)`;
+  if (c.remove_counter && !((obj.counters || {})[c.remove_counter] > 0)) return `${name} has no ${c.remove_counter} counter to remove`;
+  if (c.life && g.you.life <= c.life) return `${name}'s ability costs ${c.life} life`;
+  obj.used = obj.used || {};
+  if (a.activation_limit === 'once_each_turn' && obj.used['a' + rec.idx] === g.turnKey) return `${name}'s ability can be used once each turn`;
+  const cost = parseCost(c.mana);
+  if (!g.planPay(cost)) return `${name}'s ability ${manaReason(g, cost, null)}`;
+  return `${name}'s ability can't be activated right now`;
+}
+
+// ── paying ───────────────────────────────────────────────────────────────────
+/**
+ * A payment plan for `cost` that keeps as much of the rest of the hand castable as it can:
+ * floating mana first (what the person tapped beforehand), then the engine's plan, or a plan
+ * that leaves a source the hand needs untapped when one exists.
+ */
+function payPlan(g, cost, spendOn, srcFilter) {
+  let srcs = g.sourcesFor(spendOn || null);
+  if (srcFilter) srcs = srcs.filter(srcFilter);
+  // A spell whose effect depends on the mana spent on it (adamant, "if {G} was spent"): a payment that meets it, when one does.
+  let base = null;
+  // The sources are chosen to meet it; the colour each unit is spent as is still the person's (Game#settleSpent asks).
+  if (spendOn && spendOn.def) for (const c2 of costsFor(spendOn.def, cost)) {
+    const strong = planPayment(c2, g.you.pool, srcs);
+    if (strong) { base = planPayment(cost, g.you.pool, srcs.filter(s => strong.tap.includes(s.id))) || strong; srcs = srcs.filter(s => strong.tap.includes(s.id)); break; }
+  }
+  if (!base) base = planPayment(cost, g.you.pool, srcs);
+  if (!base) return null;
+  const others = g.you.hand.filter(o => o !== spendOn && !o.def.isLand && o.def.cost);
+  if (!others.length || !base.tap.length) return base;
+  const score = plan => {
+    const rest = srcs.filter(s => !plan.tap.includes(s.id));
+    let n = 0;
+    for (const o of others) if (planPayment(o.def.cost, plan.poolAfter, rest)) n++;
+    return n;
+  };
+  let best = base, bestScore = score(base);
+  for (const id of base.tap) {
+    const alt = planPayment(cost, g.you.pool, srcs.filter(s => s.id !== id));
+    if (!alt) continue;
+    const sc = score(alt);
+    if (sc > bestScore) { best = alt; bestScore = sc; }
+  }
+  return best;
+}
+
+/** Tap one mana source into the pool ahead of paying for something. Returns null, or the reason it can't. */
+function tapForMana(g, obj, colour) {
+  const s = g.sources().find(x => x.obj === obj) || null;
+  if (!s || obj.zone !== 'battlefield') return `${obj.def.name} is not a mana source you can tap now`;
+  if ((s.input || 0) || (s.inputPips || []).length) return `${obj.def.name} needs mana put into it: the engine uses it when you pay`;
+  if (!s.units.length) return `${obj.def.name} makes mana only for certain spells: the engine uses it when you pay for one`;
+  let units = s.units.slice();
+  if (colour) { const c = String(colour).toUpperCase(); units = (s.linked && s.linked.colours.includes(c) ? s.linked.build(c) : units).map(u => (u.includes(c) ? c : u)); }
+  if (s.life) g.loseLife(s.life);
+  if (s.oneShot) g.sacrifice(obj); else obj.tapped = true;
+  g.you.pool = g.you.pool.concat(units);
+  g.you.floatSrc = (g.you.floatSrc || []).concat(units.map(u => ({ u, obj })));     // where floating mana came from (Game#settleSpent)
+  g.note(`tap ${obj.def.name} for mana (${units.map(u => (u.length > 1 ? '{' + u.split('').join('/') + '}' : '{' + u + '}')).join('')} floating)`);
+  if (!s.oneShot) g.manaTapped(s);
+  g.dirty();
+  return null;
+}
+
+module.exports = { countersAbility, stackAbilities, landHosts, substOf, substCands, substInfo, substReady, altInfo, altOf, altCost, emergeCands, turnMark, ALT_LIVE, castInfo, faceName, MODELLED_OTHER, countersSpell, noTargetReason, requiredTargets, targetable, legalActions, plain, unplayable, whyNotCast, whyNotAbility, payPlan, tapForMana, sorceryTiming, instantSpell, kickerCost, costText, quietly, castCandidates, SORCERY_ABILITY };

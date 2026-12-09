@@ -1,0 +1,449 @@
+{
+  "version": 1,
+  "decks": {
+    "atraxa-counters": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "chulane-blink": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "edgar-vampires": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "edhrec-animpakal-gnomes": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-07",
+      "round": "Twelfth round — night batch 2"
+    },
+    "edhrec-aragorn-uniter": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-07",
+      "round": "Twelfth round — night batch 2"
+    },
+    "edhrec-feather-heroic": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-07",
+      "round": "Twelfth round — night batch 2"
+    },
+    "edhrec-giada-angels": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "edhrec-greasefang-vehicles": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-07",
+      "round": "Twelfth round — night batch 3"
+    },
+    "edhrec-gwenna-counters": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-07",
+      "round": "Twelfth round — night batch 3"
+    },
+    "edhrec-hakbal-explore": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Twelfth round — night batch 1"
+    },
+    "edhrec-isshin-attacks": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "edhrec-jhoira-suspend": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-07",
+      "round": "Twelfth round — night batch 2"
+    },
+    "edhrec-kaalia-cheat": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "edhrec-kinnan-mana": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Twelfth round — night batch 1"
+    },
+    "edhrec-krark-coinflip": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Twelfth round — night batch 1"
+    },
+    "edhrec-lightpaws-auras": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "edhrec-lonis-clues": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-07",
+      "round": "Twelfth round — night batch 3"
+    },
+    "edhrec-maelstrom-cascade": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "edhrec-magda-outlaws": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Twelfth round — night batch 1"
+    },
+    "edhrec-marchesa-monarch": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "edhrec-marina-rooms": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "edhrec-mothman-rad": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "edhrec-mrhouse-dice": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-07",
+      "round": "Twelfth round — night batch 2"
+    },
+    "edhrec-otrimi-mutate": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "edhrec-pantlaza-dinosaurs": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "edhrec-prosper-exile": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "edhrec-rhys-tokens": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-07",
+      "round": "Twelfth round — night batch 2"
+    },
+    "edhrec-satsuki-sagas": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-07",
+      "round": "Twelfth round — night batch 3"
+    },
+    "edhrec-satya-energy": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "edhrec-sauron-ring": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "edhrec-sisay-legends": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Twelfth round — night batch 1"
+    },
+    "edhrec-tergrid-discard": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "edhrec-tom-bombadil-sagas": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "edhrec-tovolar-werewolves": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "edhrec-vadrik-spells": {
+      "swept": "2026-12-07",
+      "judged": null,
+      "round": null
+    },
+    "edhrec-veyran-magecraft": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "edhrec-volo-clones": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-07",
+      "round": "Twelfth round — night batch 3"
+    },
+    "edhrec-wilhelt-zombies": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "edhrec-yshtola-drain": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "grazilaxx-scholar": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "guff-superfriends": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "korvold-aristocrats": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "kozilek-eldrazi": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "krenko-goblins": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "meren-reanimator": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "muldrotha-graveyard": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "obeka-upkeep": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "omnath-landfall": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "phenax-mill": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "precon-anje-madness": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "precon-brimaz-battles": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-07",
+      "round": "Twelfth round — night batch 2"
+    },
+    "precon-bumbleflower-grouphug": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-07",
+      "round": "Twelfth round — night batch 3"
+    },
+    "precon-caesar-legion": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-07",
+      "round": "Twelfth round — night batch 2"
+    },
+    "precon-daretti-artifacts": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "precon-eowyn-rohan": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-07",
+      "round": "Twelfth round — night batch 2"
+    },
+    "precon-felothar-defenders": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Twelfth round — night batch 1"
+    },
+    "precon-gravemother-slivers": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Twelfth round — night batch 1"
+    },
+    "precon-kalamax-copy": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "precon-kaust-disguise": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "precon-kotori-vehicles": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "precon-lathril-elves": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "precon-nalia-party": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-07",
+      "round": "Twelfth round — night batch 3"
+    },
+    "precon-nelly-goad": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "precon-ranar-foretell": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "precon-saheeli-artifacts": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-07",
+      "round": "Twelfth round — night batch 3"
+    },
+    "precon-sefris-venture": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "precon-swarmlord-tyranids": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-07",
+      "round": "Twelfth round — night batch 3"
+    },
+    "precon-szarekh-necrons": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Twelfth round — night batch 1"
+    },
+    "precon-temmet-eternalize": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "precon-terra-revival": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-07",
+      "round": "Twelfth round — night batch 2"
+    },
+    "precon-ulalek-eldrazi": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "precon-winter-delirium": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "precon-yuma-deserts": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "precon-zedruu-politics": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Twelfth round — night batch 1"
+    },
+    "rakdos-chaos": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "sram-voltron": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "sythis-enchantress": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "talrand-spellslinger": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "ur-dragon-dragons": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "weak-gornog-warriors": {
+      "swept": "2026-12-07",
+      "judged": null,
+      "round": null
+    },
+    "weak-karlach-combat": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "weak-rev-theft": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "weak-samwise-food": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "weak-titania-lands": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "weak-treebeard-lifegain": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "xyris-wheels": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "yuriko-ninjas": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    },
+    "zada-copy": {
+      "swept": "2026-12-07",
+      "judged": "2026-12-06",
+      "round": "Judge round 16 (64-deck pool)"
+    }
+  },
+  "excluded": {
+    "edhrec-vadrik-spells": "fails opponentOk: 96.9% of non-land cards have semantics (needs 97%; none for Searing Touch, Seething Anger)",
+    "weak-gornog-warriors": "fails opponentOk: 92 cards (needs 95)"
+  }
+}

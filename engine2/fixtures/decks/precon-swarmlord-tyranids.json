@@ -1,0 +1,327 @@
+{
+  "name": "Tyranid Swarm",
+  "commander": "The Swarmlord",
+  "source": "precon",
+  "cards": [
+    {
+      "name": "Aberrant",
+      "qty": 1
+    },
+    {
+      "name": "Acolyte Hybrid",
+      "qty": 1
+    },
+    {
+      "name": "Atalan Jackal",
+      "qty": 1
+    },
+    {
+      "name": "Biophagus",
+      "qty": 1
+    },
+    {
+      "name": "Broodlord",
+      "qty": 1
+    },
+    {
+      "name": "Clamavus",
+      "qty": 1
+    },
+    {
+      "name": "Deathleaper, Terror Weapon",
+      "qty": 1
+    },
+    {
+      "name": "Exocrine",
+      "qty": 1
+    },
+    {
+      "name": "Gargoyle Flock",
+      "qty": 1
+    },
+    {
+      "name": "Genestealer Locus",
+      "qty": 1
+    },
+    {
+      "name": "Genestealer Patriarch",
+      "qty": 1
+    },
+    {
+      "name": "Ghyrson Starn, Kelermorph",
+      "qty": 1
+    },
+    {
+      "name": "Haruspex",
+      "qty": 1
+    },
+    {
+      "name": "Hierophant Bio-Titan",
+      "qty": 1
+    },
+    {
+      "name": "Hormagaunt Horde",
+      "qty": 1
+    },
+    {
+      "name": "Lictor",
+      "qty": 1
+    },
+    {
+      "name": "Magus Lucea Kane",
+      "qty": 1
+    },
+    {
+      "name": "Malanthrope",
+      "qty": 1
+    },
+    {
+      "name": "Mawloc",
+      "qty": 1
+    },
+    {
+      "name": "Nexos",
+      "qty": 1
+    },
+    {
+      "name": "Old One Eye",
+      "qty": 1
+    },
+    {
+      "name": "Purestrain Genestealer",
+      "qty": 1
+    },
+    {
+      "name": "Ravener",
+      "qty": 1
+    },
+    {
+      "name": "Screamer-Killer",
+      "qty": 1
+    },
+    {
+      "name": "Sporocyst",
+      "qty": 1
+    },
+    {
+      "name": "Termagant Swarm",
+      "qty": 1
+    },
+    {
+      "name": "Tervigon",
+      "qty": 1
+    },
+    {
+      "name": "The Red Terror",
+      "qty": 1
+    },
+    {
+      "name": "Toxicrene",
+      "qty": 1
+    },
+    {
+      "name": "Trygon Prime",
+      "qty": 1
+    },
+    {
+      "name": "Tyranid Harridan",
+      "qty": 1
+    },
+    {
+      "name": "Tyranid Prime",
+      "qty": 1
+    },
+    {
+      "name": "Tyrant Guard",
+      "qty": 1
+    },
+    {
+      "name": "Venomthrope",
+      "qty": 1
+    },
+    {
+      "name": "Winged Hive Tyrant",
+      "qty": 1
+    },
+    {
+      "name": "Zoanthrope",
+      "qty": 1
+    },
+    {
+      "name": "Ash Barrens",
+      "qty": 1
+    },
+    {
+      "name": "Cave of Temptation",
+      "qty": 1
+    },
+    {
+      "name": "Cinder Glade",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Evolving Wilds",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Forest",
+      "qty": 8
+    },
+    {
+      "name": "Frontier Bivouac",
+      "qty": 1
+    },
+    {
+      "name": "Game Trail",
+      "qty": 1
+    },
+    {
+      "name": "Island",
+      "qty": 7
+    },
+    {
+      "name": "Mountain",
+      "qty": 7
+    },
+    {
+      "name": "Opal Palace",
+      "qty": 1
+    },
+    {
+      "name": "Path of Ancestry",
+      "qty": 1
+    },
+    {
+      "name": "Rugged Highlands",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Abandon",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Epiphany",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Mystery",
+      "qty": 1
+    },
+    {
+      "name": "Terramorphic Expanse",
+      "qty": 1
+    },
+    {
+      "name": "Thornwood Falls",
+      "qty": 1
+    },
+    {
+      "name": "Unclaimed Territory",
+      "qty": 1
+    },
+    {
+      "name": "Aetherize",
+      "qty": 1
+    },
+    {
+      "name": "Harrow",
+      "qty": 1
+    },
+    {
+      "name": "Inspiring Call",
+      "qty": 1
+    },
+    {
+      "name": "Starstorm",
+      "qty": 1
+    },
+    {
+      "name": "Cultivate",
+      "qty": 1
+    },
+    {
+      "name": "Explore",
+      "qty": 1
+    },
+    {
+      "name": "Farseek",
+      "qty": 1
+    },
+    {
+      "name": "Hull Breach",
+      "qty": 1
+    },
+    {
+      "name": "Rampant Growth",
+      "qty": 1
+    },
+    {
+      "name": "Tyranid Invasion",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Bone Sabres",
+      "qty": 1
+    },
+    {
+      "name": "Goliath Truck",
+      "qty": 1
+    },
+    {
+      "name": "Herald's Horn",
+      "qty": 1
+    },
+    {
+      "name": "Icon of Ancestry",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Abundance",
+      "qty": 1
+    },
+    {
+      "name": "Bred for the Hunt",
+      "qty": 1
+    },
+    {
+      "name": "Death's Presence",
+      "qty": 1
+    },
+    {
+      "name": "Hardened Scales",
+      "qty": 1
+    },
+    {
+      "name": "New Horizons",
+      "qty": 1
+    },
+    {
+      "name": "Overgrowth",
+      "qty": 1
+    },
+    {
+      "name": "Shadow in the Warp",
+      "qty": 1
+    },
+    {
+      "name": "The First Tyrannic War",
+      "qty": 1
+    }
+  ]
+}

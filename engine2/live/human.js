@@ -1,0 +1,869 @@
+'use strict';
+// engine2/live — the person's seat.
+//
+// The person's seat is an ordinary engine `Game` built from their deck. The engine runs it by the
+// rules exactly as it runs an AI seat — its library order and hand, timing and legality, payment,
+// targets, the stack, priority, resolution and its own triggers — except that every decision the
+// engine would hand to a pilot is the person's. The pilot here never guesses for them: each method
+// either asks (a prompt whose default is what the AI pilot would have done, so a prompt that times
+// out or is withdrawn cannot hang the game), or is forced by the rules (one legal choice, nothing to
+// choose from), or is the person's own intent (their turn: play a land, cast, activate, attack, pass).
+//
+// `HumanGame` is that Game with a few person-facing overrides: shock lands ask about the life,
+// "target opponent" asks which one, the engine's "not modelled" notes become a plain op line
+// ("Engine can't play Foo's ability — do it by hand"), and the escape hatch (`reconcile`) lets the
+// table correct the person's own zones by hand.
+
+const { Game } = require('../sim/game');
+const { buildDef, tokenDef } = require('../sim/cards');
+const { makePilot } = require('../sim/pilot');
+const { keyOf } = require('./stream');
+const { payPlan, landHosts } = require('./legal');
+
+const PUBLIC = ['battlefield', 'graveyard', 'exile', 'command'];
+const SEARCH = ['hand', 'battlefield', 'graveyard', 'exile', 'command', 'library'];
+/** What a target is for, in words (the engine's op names are not shown to the person). */
+const PURPOSE = { backup: 'to get the backup counters (another creature also gains its abilities until end of turn)', bite: 'to deal the damage', damage: 'to deal damage to', destroy: 'to destroy', exile: 'to exile', bounce: 'to return to hand', tap: 'to tap', untap: 'to untap', pump: 'to boost',
+  grant_keyword: 'to give an ability to', grant_ability: 'to give an ability to', counters: 'to put counters on', add_counters: 'to put counters on', remove_counters: 'to take counters from',
+  gain_control: 'to gain control of', copy: 'to copy', attach: 'to attach to', fight: 'to fight', protect: 'to protect', phase_out: 'to phase out', sacrifice: 'to sacrifice',
+  set_pt: 'to change the power and toughness of', regenerate: 'to regenerate', blink: 'to flicker', flicker: 'to flicker', goad: 'to goad', transform: 'to transform', debuff: 'to shrink',
+  cant_block: 'that can\'t block', cant_attack: 'that can\'t attack', return: 'to return', reanimate: 'to return to the battlefield', mill: 'to mill', loot: 'to loot' };
+const purposeWord = op => (op ? PURPOSE[op] || 'for ' + String(op).replace(/_/g, ' ') : '');
+const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+const nameMatches = (o, name) => { const n = norm(name); return !!n && (norm(o.def.name) === n || (o.frontDef && norm(o.frontDef.name) === n) || (o.def.backDef && norm(o.def.backDef.name) === n) || norm(o.def.name).split(' // ')[0] === n); };
+
+class HumanGame extends Game {
+  /** Turn an already-built seat into the person's seat. */
+  static adopt(g, D) {
+    Object.setPrototypeOf(g, HumanGame.prototype);
+    g.live = D; g.isHuman = true; g.combatIndex = 0; g.attackPlan = null;
+    g.xMin = 0;                       // the person may cast an X spell with X = 0 (a warp for {G}); the AI never does
+    return g;
+  }
+  /** The engine's "not modelled" notes: collected while the legal-action list is computed, an op line otherwise. */
+  skip(name, reason) {
+    // (the live driver casts emerge and warp itself: legal.js / driver.js; the person's copy is not a gap)
+    if (/^keyword: (emerge|warp)$/i.test(String(reason || ''))) return;
+    super.skip(name, reason);
+    if (this.quiet || !this.live) return;
+    this.live.engineGap(name, reason);
+  }
+  /** An instant-speed activation the person chose at priority (table.js calls `cast` with what `respond` returned). */
+  cast(obj, info, opts) {
+    if (info && info.liveAct) return info.liveAct();
+    const was = this.liveSrc; this.liveSrc = obj;
+    try { return super.cast(obj, info, opts); } finally { this.liveSrc = was; }
+  }
+  /** Which card is asking (for prompt text): set as a trigger or ability is put on the stack and as it resolves. */
+  _triggerCtx(q) {
+    this.liveSrc = q.src;
+    return super._triggerCtx(q);
+  }
+  /** The person said whether to exert as the creature attacked (driver exertStep): not the AI's choice (Game._exertGate). */
+  _exertGate(q) { return exertGate(this, q); }
+  _ability(src, label, effs, ctx) { const was = this.liveSrc; this.liveSrc = src; try { return super._ability(src, label, effs, ctx); } finally { this.liveSrc = was; } }
+  /**
+   * A second legendary permanent of the same name may be cast (the legend rule then lets the person keep one); the
+   * engine's AI never does it, so its castable() refuses: the twins are set aside while it looks.
+   */
+  castable(obj, mode) {
+    const d = (mode === 'back' || mode === 'command_back' || mode === 'disturb') && obj.def.backDef ? obj.def.backDef : obj.def;
+    if (!this.live || !d.isPermanent || !d.isLegendary) return super.castable(obj, mode);
+    const bf = this.you.battlefield, out = [];
+    for (let i = bf.length - 1; i >= 0; i--) if (bf[i].def.name === d.name) out.push([i, bf.splice(i, 1)[0]]);
+    try { return super.castable(obj, mode); } finally { for (const [i, o] of out.reverse()) bf.splice(i, 0, o); }
+  }
+  /** "Target opponent" / "target player": the person says which (once per spell or ability). */
+  targetOpp() {
+    if (this.thatOpp && !this.thatOpp.dead) return this.thatOpp;
+    return this.live ? this.live.chooseOpponent(this) : super.targetOpp();
+  }
+  /** A payment plan that keeps the rest of the hand castable (effects.js may-pay hook). */
+  livePlan(cost, plan) { return payPlan(this, cost, null) || plan; }
+  /**
+   * The commander would go to a graveyard, exile, a hand or a library: the person says whether it goes to the command
+   * zone instead (rule 903.9). The default is the command zone.
+   */
+  move(obj, to, opts) {
+    const D = this.live;
+    if (D && D.S && D.S.live && !opts?.commanderExile && obj && obj.isCommander && obj.zone !== 'command' && obj.zone !== 'limbo' && ['graveyard', 'exile', 'hand', 'library'].includes(to) && !this.eliminated) {
+      const where = { graveyard: 'into your graveyard', exile: 'into exile', hand: 'into your hand', library: 'into your library' }[to];
+      const yes = D.yesno({ what: 'commander_zone', card: obj, text: `${obj.def.name} would go ${where}. Put it into the command zone instead?`, dflt: true, yesWord: 'Command zone', noWord: to === 'exile' ? 'Exile' : to === 'hand' ? 'Hand' : to === 'library' ? 'Library' : 'Graveyard' });
+      if (!yes) { obj.isCommander = false; try { return super.move(obj, to, opts); } finally { obj.isCommander = true; } }
+    }
+    return super.move(obj, to, opts);
+  }
+  returnExiledCommander(obj) {
+    if (!this.live?.S?.live) return super.returnExiledCommander(obj);
+    return this.live.yesno({ what: 'commander_zone', card: obj, text: `Put ${obj.def.name} into the command zone from exile?`, dflt: true, yesWord: 'Command zone', noWord: 'Exile' });
+  }
+  /** Shock lands: the person decides whether to pay the life. Everything else about entering tapped is the rules'. */
+  _entersTapped(obj, dry) {
+    if (dry || !this.live) return super._entersTapped(obj, dry);
+    const texts = obj.def.restrictions.filter(r => r.kind === 'enters_tapped').map(r => String(r.text || '').toLowerCase());
+    const pay = texts.length === 1 && /you may pay (\d+) life/.exec(texts[0]);
+    if (!pay || (obj.def.isLand && this.rules().landsUntapped)) return super._entersTapped(obj, dry);
+    const n = +pay[1];
+    if (this.you.life <= n) return true;
+    const yes = this.live.yesno({ what: 'shock', text: `${obj.def.name}: pay ${n} life so it enters untapped?`, card: obj, dflt: this.you.life > 10 + n });
+    if (!yes) return true;
+    this.you.life -= n;
+    this.note(`    pay ${n} life: ${obj.def.name} enters untapped`);
+    return false;
+  }
+
+  // ── the escape hatch: the table corrects the person's own zones ───────────
+  allObjs() {
+    const out = [];
+    for (const z of SEARCH) for (const o of this.you[z]) out.push(o);
+    for (const it of this.table.stack) if (it.kind === 'spell' && it.g === this && it.obj.zone === 'stack') out.push(it.obj);
+    return out;
+  }
+  findCard(ref, used) {
+    if (!ref) return null;
+    const all = this.allObjs();
+    if (ref.key) { const o = all.find(x => keyOf(x) === ref.key); if (o && !(used && used.has(o))) return o; }
+    if (ref.id != null) { const o = all.find(x => x.extId === String(ref.id)); if (o && !(used && used.has(o))) return o; }
+    return null;
+  }
+  findByName(name, zones, used) {
+    for (const z of zones) {
+      const arr = z === 'stack' ? this.allObjs().filter(o => o.zone === 'stack') : this.you[z];
+      const o = arr.find(x => nameMatches(x, name) && !(used && used.has(x)));
+      if (o) return o;
+    }
+    return null;
+  }
+  bind(o, ref) {
+    if (ref && ref.id != null) { for (const x of this.allObjs()) if (x !== o && x.extId === String(ref.id)) x.extId = null; o.extId = String(ref.id); }
+    return o;
+  }
+  quietMove(o, zone) {
+    if (o.zone === zone) return;
+    this._remove(o);
+    if (o.zone === 'battlefield') { o.tapped = false; o.counters = null; o.attachedTo = null; o.damage = 0; o.mods = null; }
+    o.zone = zone;
+    if (zone === 'gone' || zone === 'limbo' || zone === 'stack') return;
+    this.you[zone].push(o);
+    this.dirty();
+  }
+  conjure(ref) {
+    const def = ref.token ? tokenDef({ name: ref.name, types: ref.typeLine ? String(ref.typeLine).replace(/^Token\s+/i, '') : null, pt: ref.pt || null, abilities_text: ref.text || '' }) : this.live.defFor(ref.name, ref);
+    const o = this.newObj(def, 'limbo');
+    o.isToken = !!ref.token;
+    return this.bind(o, ref);
+  }
+  /**
+   * "The person's board is now …" (the `board` escape event): make the engine's zones match, firing the
+   * events a real change would. Cards the engine has elsewhere move; cards it does not know are created.
+   */
+  reconcile(ev) {
+    const quiet = !!ev.quiet, zones = PUBLIC.filter(z => Array.isArray(ev[z]));
+    const used = new Set(), plan = [];
+    for (const z of zones) for (const bc of ev[z]) { const o = this.findCard(bc, used); if (o) used.add(o); plan.push([o, z, bc]); }
+    for (const p of plan) if (!p[0]) { const o = this.findByName(p[2].name, [p[1], 'battlefield', 'graveyard', 'exile', 'command', 'stack', 'hand', 'library'], used); if (o) { used.add(o); p[0] = o; } }
+    for (const p of plan) if (!p[0]) { p[0] = this.conjure(Object.assign({}, p[2], { token: !!p[2].token })); used.add(p[0]); }
+    for (const z of zones) for (const o of this.you[z].slice()) {
+      if (used.has(o)) continue;
+      if (o.isToken) { if (quiet) this.quietMove(o, 'gone'); else this.move(o, z === 'battlefield' ? 'graveyard' : 'exile'); continue; }
+      if (quiet || o.zone !== 'battlefield') this.quietMove(o, 'hand'); else this.move(o, 'hand');
+    }
+    for (const [o, z, bc] of plan) {
+      this.bind(o, bc);
+      if (o.zone !== z) {
+        if (o.zone === 'limbo') {
+          if (z === 'battlefield') { this.you.battlefield.push(o); o.zone = 'battlefield'; this.dirty(); if (!quiet) this._entered(o, {}); else { o.sick = true; o.enteredTurn = this.turn; } }
+          else this.quietMove(o, z);
+        } else if (quiet || o.zone === 'stack') this.quietMove(o, z);
+        else this.move(o, z);
+      }
+      if (o.zone === 'battlefield') {
+        if (bc.tapped != null) o.tapped = !!bc.tapped;
+        if (bc.counters) { const c = {}; for (const k in bc.counters) if (bc.counters[k]) c[k] = +bc.counters[k]; o.counters = Object.keys(c).length ? c : null; }
+      }
+    }
+    for (const [o, , bc] of plan) if (o.zone === 'battlefield' && bc.attachedTo != null) { const h = this.findCard(typeof bc.attachedTo === 'object' ? bc.attachedTo : /:/.test(bc.attachedTo) ? { key: bc.attachedTo } : { id: bc.attachedTo }); o.attachedTo = h && h.zone === 'battlefield' ? h : null; }
+    if (ev.life != null) this.you.life = +ev.life;
+    if (ev.poison != null) this.you.poison = +ev.poison;
+    this.dirty();
+  }
+}
+
+/**
+ * An attack trigger that is the "when you do" of "you may exert this creature as it attacks": it happens only when the
+ * person exerted that creature in this combat (driver exertStep). Returns false (it does not trigger), a copy of the
+ * trigger without its "you may exert …" / "if it hasn't been exerted" condition (that was settled as it attacked), or
+ * null for any other trigger.
+ */
+function exertGate(g, q) {
+  const rec = q && q.rec, src = q && q.src, tr = rec && rec.a && rec.a.trigger;
+  if (!tr || tr.event !== 'attack' || !src || !src.def) return null;
+  const text = String(rec.a.text || ''), cond = String((tr.condition && tr.condition.text) || '');
+  const own = /\bexert\b/i.test(text + ' ' + cond) || (/^when you do\b/i.test(text.trim()) && /\byou may exert (?:this creature|it) as it attacks\b/i.test(src.def.text || ''));
+  if (!own) return null;
+  if (src.exertNow !== g.turnKey + ':' + (g.combat ? g.combat.index : 0)) return false;
+  return Object.assign({}, q, { rec: Object.assign({}, rec, { a: Object.assign({}, rec.a, { trigger: Object.assign({}, tr, { condition: null }) }) }) });
+}
+
+/**
+ * The person's pilot. Every method is a prompt (default: the AI pilot's pick), a rule-forced outcome,
+ * or the person's own intent (see the driver: mainPhase, respond, attackers, blocks, ninjutsu).
+ */
+function makeHumanPilot(D) {
+  const ai = makePilot({ interaction: 'fire' });
+  const forced = (cands, n) => cands.length <= n;          // nothing to choose: all of them
+  const P = {
+    ai,
+    // ── the person's own turn and windows (driver.js) ─────────────────────────
+    mainPhase(g) { D.mainPhase(g); },
+    respond(g, v) { return D.priority(g, v); },
+    chooseAttackers(g) { return D.declareAttackers(g); },
+    chooseDefender(g, a) { return (g.attackPlan && g.attackPlan.get(a)) || null; },
+    chooseBlocks(g, attackers, info) { return D.declareBlocks(g, attackers, info); },
+    ninjutsu(g) { D.ninjutsuStep(g); },
+    crew() {},                                               // crewing is an activation in the legal list
+    // ── mulligans ──────────────────────────────────────────────────────────
+    keepHand(g, hand, mulligans) {
+      if (mulligans >= 3) return true;
+      return D.ask({ kind: 'mulligan', mulligans, hand: hand.map(o => D.opt(o)), private: true, default: { keep: true },
+        text: `Your opening hand${mulligans ? ' after ' + mulligans + ' mulligan' + (mulligans === 1 ? '' : 's') : ''}: ${hand.map(o => o.def.name).join(', ')}. Keep it?` }, a => (a && a.keep === false ? false : true));
+    },
+    chooseBottom(g, n) { return D.choose({ what: 'bottom', text: `Put ${n} card${n === 1 ? '' : 's'} from your hand on the bottom of your library`, cands: g.you.hand.slice(), min: n, max: n, dflt: ai.chooseBottom(g, n), private: true }); },
+    wantsDredge(g, obj) { return D.yesno({ what: 'dredge', text: `Dredge ${obj.def.name} instead of drawing?`, card: obj, dflt: false }); },
+    // ── cards the rules make the person choose ─────────────────────────────
+    /** "Pay any amount of life. If you do, draw that many cards" (Necrodominance): the person names the amount. */
+    chooseLifeToPay(g, ctx) {
+      const dflt = ai.chooseLifeToPay(g, ctx);
+      return D.askNumber({ what: 'life', card: ctx && ctx.src, min: 0, max: Math.max(0, g.you.life - 1), dflt,
+        text: `${ctx && ctx.src ? ctx.src.def.name + ': p' : 'P'}ay any amount of life (you have ${g.you.life}), then draw that many cards` });
+    },
+    /** "You may begin the game with it on the battlefield" (Gemstone Caverns, a Leyline): the person says. */
+    beginWithWanted(g, obj, exileOne) {
+      return D.yesno({ what: 'begin_with', card: obj, dflt: true, yesWord: 'Begin with it', noWord: 'Keep it in hand',
+        text: `${obj.def.name} is in your opening hand: begin the game with it on the battlefield${exileOne ? ' (then exile a card from your hand)' : ''}?` });
+    },
+    chooseDiscard(g, n, except, opts) {
+      const only = opts && opts.only;
+      const cands = g.you.hand.filter(o => o !== except && (!only || only(o)));
+      if (n <= 0 || !cands.length) return [];
+      if (forced(cands, n)) return cands.slice(0, n);
+      return D.choose({ what: opts && opts.purpose === 'exile' ? 'exile' : 'discard', text: `${opts && opts.purpose === 'exile' ? 'Exile' : only ? 'Choose' : 'Discard'} ${n === 1 ? 'a card' : n + ' cards'}${only ? ' from your hand' : ''}`, cands, min: n, max: n, dflt: ai.chooseDiscard(g, n, except, opts), private: true });
+    },
+    chooseSacrifice(g, cands, n, src) {
+      if (n <= 0 || !cands.length) return [];
+      if (forced(cands, n)) return cands.slice(0, n);
+      // Named by what is asked for ("a creature") and by the card asking, and nothing chosen in advance: the person
+      // picks what to lose (the engine's pick is still a button, and the answer when none comes).
+      const kind = cands.every(o => g.isCreature(o)) ? ['a creature', 'creatures'] : cands.every(o => o.def.isLand) ? ['a land', 'lands'] : cands.every(o => o.def.types.has('artifact')) ? ['an artifact', 'artifacts'] : ['a permanent', 'permanents'];
+      const why = src && src.def ? `${src.def.name}${src.home && src.home !== g ? ` (${src.home.name}'s)` : ''}: ` : '';
+      return D.choose({ what: 'sacrifice', text: `${why}sacrifice ${n === 1 ? kind[0] : n + ' ' + kind[1]}`.replace(/^s/, 'S'), cands, min: n, max: n, dflt: ai.chooseSacrifice(g, cands, n, src), suggest: false });
+    },
+    chooseCards(g, cands, n, to, ask) {
+      if (n <= 0 || !cands.length) return [];
+      const fromLibrary = cands.every(o => o.zone === 'library');
+      if (!fromLibrary && forced(cands, n)) return cands.slice(0, n);
+      return D.choose({ what: 'cards', text: ask || `Choose ${n === 1 ? 'a card' : 'up to ' + n + ' cards'}${to ? ' (to your ' + to + ')' : ''}`, cands, min: fromLibrary ? 0 : n, max: n, dflt: ai.chooseCards(g, cands, n, to), private: cands.some(o => o.zone === 'library' || o.zone === 'hand') });
+    },
+    chooseCreatures(g, cands, n, purpose, ctx) {
+      if (n <= 0 || !cands.length) return [];
+      const min = purpose === 'copy' && !(ctx && ctx.copyTarget) ? 0 : Math.min(n, 1);     // "you may have it enter as a copy": none is allowed; "a copy of target creature" is a target
+      if (min && cands.length === 1 && n >= 1) return cands.slice();
+      return D.choose({ what: 'targets', purpose, text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a creature' : 'up to ' + n + ' creatures'}${purpose ? ' ' + purposeWord(purpose) : ''}`, cands, min, max: n, dflt: ai.chooseCreatures(g, cands, n, purpose, ctx), source: ctx && ctx.src });
+    },
+    chooseOwnTargets(g, cands, max, info) {
+      if (!cands.length || max <= 0) return [];
+      const min = info && info.optional ? 0 : 1;
+      if (min && cands.length === 1) return cands.slice();
+      return D.choose({ what: 'targets', purpose: info && info.op, text: `${info && info.src ? info.src.def.name + ': c' : 'C'}hoose ${max === 1 ? 'one of your permanents' : 'up to ' + max + ' of your permanents'}${info && info.op ? ' ' + purposeWord(info.op) : ''}`, cands, min, max, dflt: ai.chooseOwnTargets(g, cands, max, info || {}), source: info && info.src });
+    },
+    chooseEnemyTargets(g, cands, n, op, legal, exact = false) {
+      const all = legal ? legal() : cands;
+      if (!all.length || n <= 0) return [];
+      if (all.length === 1 && n >= 1) return all.slice();
+      const src = g.liveSrc || null;
+      if (exact && all.length === n) return all.slice();
+      if (exact) {
+        const dflt = [...new Set(ai.chooseEnemyTargets(g, cands, n, op).concat(all))].slice(0, n);
+        return D.choose({ what: 'targets', purpose: op, text: `Choose ${n} targets ${purposeWord(op)}`, cands: all, min: n, max: n, dflt, source: src });
+      }
+      return D.choose({ what: 'targets', purpose: op, text: `${src ? src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a target' : 'up to ' + n + ' targets'} ${purposeWord(op)}`, cands: all, min: 1, max: n, dflt: ai.chooseEnemyTargets(g, cands, n, op), source: src });
+    },
+    /** Venture into the dungeon: the person chooses the dungeon and the room at each fork (dungeons.js). */
+    venture(g, which, ctx) { return require('./dungeons').ventureLive(g, which, ctx, D); },
+    /** "Goad target creature": which (the AI's pick is the default; "you may" / "up to" allows none). */
+    chooseGoad(g, cands, n, dflt, info) {
+      const src = (info && info.src) || g.liveSrc || null;
+      const min = info && info.may ? 0 : Math.min(1, n);
+      if (min && cands.length <= n) return cands.slice(0, n);
+      return D.choose({ what: 'targets', purpose: 'goad', text: `${src ? src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a creature' : 'up to ' + n + ' creatures'} to goad (it attacks each combat, and someone other than you if able)`, cands, min, max: n, dflt, source: src });
+    },
+    /** Moonbow Illusionist: "target land" — any land on the battlefield it can target; the AI's pick (an opponent's untapped land) is the default. */
+    chooseLandToChange(g, ctx) {
+      const cands = g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && (o.home || g).isLandObj(o) && !(g.isForeign(o) && ((o.home || g).hasKw(o, 'hexproof') || (o.home || g).hasKw(o, 'shroud'))));
+      if (!cands.length) return null;
+      const d = ai.chooseLandToChange(g, ctx);
+      const r = D.choose({ what: 'targets', purpose: 'land_type', text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the target land (it becomes the basic land type of your choice until end of turn)`, cands, min: 1, max: 1, dflt: d ? [d] : [cands[0]] });
+      return (r && r[0]) || null;
+    },
+    chooseUntap(g, cands, n) {
+      if (!cands.length || n <= 0) return [];
+      if (forced(cands, n)) return cands.slice();
+      const own = cands.filter(o => o.tapped && !g.isForeign(o));                     // the AI's pick: a tapped one of its own
+      return D.choose({ what: 'untap', text: `Untap ${n === 1 ? 'a permanent' : 'up to ' + n + ' permanents'}`, cands, min: 0, max: n, dflt: own.length ? ai.chooseUntap(g, own, n) : [] });
+    },
+    chooseExileFromGraveyard(g, cands, n) {
+      if (!cands.length || n <= 0) return [];
+      if (forced(cands, n)) return cands.slice(0, n);
+      return D.choose({ what: 'exile_graveyard', text: `Exile ${n === 1 ? 'a card' : n + ' cards'} from your graveyard`, cands, min: n, max: n, dflt: ai.chooseExileFromGraveyard(g, cands, n) });
+    },
+    chooseModes(g, e, ctx) {
+      if (ctx && ctx.src && ctx.src.spreePicks && ctx.src.def.keywords.has('spree')) return ctx.src.spreePicks;   // chosen as it was cast (driver castIntent)
+      const opts = (e.modes && e.modes.options) || [];
+      const k = Math.max(1, (e.modes && e.modes.choose) || 1);
+      if (opts.length <= k) return opts.map((_, i) => i);
+      const dflt = ai.chooseModes(g, e, ctx);
+      const texts = opts.map((o, i) => (o.map(x => x.text || (x.op === 'create_token' && x.token && x.token.name ? `Create a ${x.token.name} token` : x.op)).join(' ').trim() || 'mode ' + (i + 1)).slice(0, 120));
+      const lo = e.modes && e.modes.upTo ? 1 : k;          // "you may choose two instead" (Flame of Anor): one or two
+      return D.ask({ kind: 'modes', card: ctx && ctx.src ? D.opt(ctx.src) : null, min: lo, max: k, options: texts.map((text, index) => ({ index, text })), default: { modes: dflt },
+        text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${lo < k ? 'one or ' + (k === 2 ? 'two' : k) + ' modes' : k === 1 ? 'one mode' : k + ' modes'}` }, a => {
+        const picks = [...new Set([].concat((a && a.modes) || []).map(Number).filter(i => i >= 0 && i < opts.length))];
+        return picks.length >= lo && picks.length <= k ? picks : dflt;
+      });
+    },
+    /** Awaken: which land of theirs gets the counters (a target, chosen as the spell is cast). */
+    chooseAwakenLand(g, cands, src, n) {
+      if (cands.length <= 1) return cands[0] || null;
+      const d = ai.chooseAwakenLand(g, cands);
+      return D.choose({ what: 'targets', purpose: 'awaken', text: `${src ? src.def.name : 'Awaken'} (awaken ${n}): which land of yours gets ${n} +1/+1 counter${n === 1 ? '' : 's'} and becomes a 0/0 Elemental creature with haste?`, cands, min: 1, max: 1, dflt: d ? [d] : [cands[0]], source: src })[0] || d;
+    },
+    // Spree: the person picks the modes as the spell is cast (driver castIntent). Here — when the engine asks whether the
+    // card can be cast at all — the AI's modes, else the cheapest one the spare mana pays, so the card is offered.
+    chooseSpree(g, obj, e, spare) {
+      const r = ai.chooseSpree(g, obj, e, spare);
+      if (r && r.picks.length) return r;
+      const cs = g.spreeCosts(obj.def, e);
+      if (cs.some(c => !c)) return null;
+      const i = cs.map((c, k) => k).filter(k => cs[k].generic + cs[k].pips.length <= spare).sort((x, y) => (cs[x].generic + cs[x].pips.length) - (cs[y].generic + cs[y].pips.length))[0];
+      return i == null ? null : { picks: [i], cost: { generic: cs[i].generic, pips: cs[i].pips.slice() } };
+    },
+    chooseAuraHost(g, aura) {
+      // A bestow Aura spell: one of their own creatures (the creatures castable() counted).
+      if (aura.def.bestowed) {
+        const cands = g.bestowHosts(aura);
+        if (cands.length <= 1) return cands[0] || null;
+        const d = ai.chooseAuraHost(g, aura);
+        return D.choose({ what: 'aura_host', text: `${aura.def.name} (bestow): enchant which creature?`, cands, min: 1, max: 1, dflt: d ? [d] : [cands[0]], source: aura })[0] || null;
+      }
+      if (/enchant creature card in a graveyard/i.test(aura.def.text || '')) {
+        // Animate Dead: a creature card in any graveyard, chosen as the Aura is cast.
+        const cards = [g.you.graveyard].concat(g.table ? g.livingOpps().map(p => p.game.you.graveyard) : []).flat().filter(o => o !== aura && o.def.isCreature);
+        if (!cards.length) return null;
+        const d = ai.chooseAuraHost(g, aura);
+        return D.choose({ what: 'aura_host', text: `${aura.def.name}: enchant which creature card in a graveyard?`, cands: cards, min: 1, max: 1, dflt: d ? [d] : [cards[0]], source: aura })[0] || null;
+      }
+      if (aura.def.enchantLand) {
+        // A land Aura (Utopia Sprawl: "Enchant Forest"): one of their lands it may enchant.
+        const lands = landHosts(g, aura.def);
+        if (lands.length <= 1) return lands[0] || null;
+        const d = ai.chooseAuraHost(g, aura);
+        return D.choose({ what: 'aura_host', text: `${aura.def.name}: enchant which ${aura.def.enchantLand === 'land' ? 'land' : aura.def.enchantLand}?`, cands: lands, min: 1, max: 1, dflt: d ? [d] : [lands[0]], source: aura })[0] || null;
+      }
+      const T = g.table, harm = /enchanted creature [^.]*?(can'?t attack|can'?t block|loses all (other )?abilities|doesn'?t untap|is goaded)/i.test(aura.def.text || '');
+      const own = g.bf.filter(o => g.isCreature(o));
+      const theirs = T && harm ? g.foreignBf().filter(o => o.home.isCreature(o) && !o.pacified && !o.home.hasKw(o, 'hexproof') && !o.home.hasKw(o, 'shroud')) : [];
+      const cands = own.concat(theirs);
+      if (!cands.length) return null;
+      if (cands.length === 1) return cands[0];
+      const d = ai.chooseAuraHost(g, aura);
+      return D.choose({ what: 'aura_host', text: `${aura.def.name}: enchant which creature?`, cands, min: 1, max: 1, dflt: d ? [d] : [cands[0]], source: aura })[0] || null;
+    },
+    // ── splice / cipher costs and choices (K3) ──────────────────────────────
+    /** Cipher (702.99a): "you may exile this spell card encoded on a creature you control" — which one, or none. */
+    chooseCipherHost(g, card, cands) {
+      if (!cands.length) return null;
+      const d = ai.chooseCipherHost(g, card, cands);
+      return D.choose({ what: 'cipher', text: `${card.def.name} (cipher): exile it encoded on a creature you control? Whenever that creature deals combat damage to a player, you may cast a copy of it without paying its mana cost. (Choose none to put it into your graveyard)`, cands, min: 0, max: 1, dflt: d ? [d] : [], source: card })[0] || null;
+    },
+    /** Trench Behemoth's landfall: which creature an opponent controls is made to attack. */
+    chooseMustAttackTarget(g, cands) {
+      if (forced(cands, 1)) return cands[0];
+      const r = D.choose({ what: 'targets', purpose: 'must_attack', text: 'Choose a creature an opponent controls: it attacks during its controller\'s next combat phase if able', cands, min: 1, max: 1, dflt: [ai.chooseMustAttackTarget(g, cands)], source: g.liveSrc });
+      return (r && r[0]) || ai.chooseMustAttackTarget(g, cands);
+    },
+    /** A creature that must attack (Trench Behemoth's landfall): whom it attacks is its controller's choice. */
+    chooseForcedDefender(g, o, cands, dflt) {
+      return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, source: D.ref(o), options: cands.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })), default: { choose: ['player:' + dflt.game.seat] },
+        text: `${o.def.name} must attack this combat: whom does it attack?` }, a => { const k = a && [].concat(a.choose || [])[0]; return cands.find(p => k === 'player:' + p.game.seat || String(k) === String(p.game.seat)) || dflt; });
+    },
+    /** Fabricate N (702.123, K7c): counters on the permanent, or N Servo tokens. */
+    chooseFabricate(g, src, n) {
+      const yes = D.yesno({ what: 'fabricate', card: src, text: `${src.def.name} — fabricate ${n}: put ${n} +1/+1 counter${n === 1 ? '' : 's'} on it, or create ${n} 1/1 Servo artifact creature token${n === 1 ? '' : 's'}?`, dflt: ai.chooseFabricate(g, src, n) === 'counters', yesWord: `${n} +1/+1 counter${n === 1 ? '' : 's'}`, noWord: `${n} Servo${n === 1 ? '' : 's'}` });
+      return yes ? 'counters' : 'tokens';
+    },
+    /** Partner with (702.124j): put the named card from the library into hand? */
+    choosePartnerWith(g, name, card) { return D.yesno({ what: 'partner_with', card, text: `Partner with: put ${name} from your library into your hand (then shuffle)?`, dflt: true }); },
+    /** A token put onto the battlefield attacking (mobilize, 508.4): which player it attacks. */
+    chooseTokenDefender(g, tok, opps, dflt) {
+      if (opps.length <= 1) return opps[0] || dflt;
+      const d0 = opps.includes(dflt) ? dflt : opps[0];
+      return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, source: D.ref(tok), options: opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })), default: { choose: ['player:' + d0.game.seat] },
+        text: `${tok.def.name} token enters tapped and attacking: which player does it attack?` }, a => { const k = a && [].concat(a.choose || [])[0]; return opps.find(p => k === 'player:' + p.game.seat || String(k) === String(p.game.seat)) || d0; });
+    },
+    /** A splice cost "An opponent gains 5 life" (Roar of Jukai): which opponent. */
+    chooseLifeGiftOpp(g, opps, n, label) {
+      if (opps.length <= 1) return opps[0] || null;
+      const dflt = ai.chooseLifeGiftOpp(g, opps) || opps[0];
+      return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, options: opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })), default: { choose: ['player:' + dflt.game.seat] },
+        text: `${label}: which opponent gains ${n} life?` }, a => { const k = a && [].concat(a.choose || [])[0]; return opps.find(p => k === 'player:' + p.game.seat || String(k) === String(p.game.seat)) || dflt; });
+    },
+    /** Gift (702.174a): the opponent chosen as the spell is cast. */
+    chooseGiftOpp(g, opps, obj) {
+      if (opps.length <= 1) return opps[0] || null;
+      const dflt = ai.chooseGiftOpp(g, opps) || opps[0];
+      return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, options: opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })), default: { choose: ['player:' + dflt.game.seat] },
+        text: `${obj ? obj.def.name + ': ' : ''}which opponent do you promise the gift (${(obj && obj.def.giftWords) || 'a gift'}) to?` }, a => { const k = a && [].concat(a.choose || [])[0]; return opps.find(p => k === 'player:' + p.game.seat || String(k) === String(p.game.seat)) || dflt; });
+    },
+    /** A cost "Tap an untapped white creature you control" (splice): which. */
+    chooseTapCost(g, cands, n, obj, label) {
+      if (forced(cands, n)) return cands.slice(0, n);
+      return D.choose({ what: 'tap', text: `${label}: tap ${n === 1 ? 'which creature' : n + ' creatures'}?`, cands, min: n, max: n, dflt: cands.slice(0, n), source: obj });
+    },
+    /** A cost "Return a blue creature you control to its owner's hand" (splice): which. */
+    chooseBounceCost(g, cands, n, obj, label) {
+      if (forced(cands, n)) return cands.slice(0, n);
+      return D.choose({ what: 'return', text: `${label}: return which ${n === 1 ? 'creature' : n + ' creatures'} to its owner's hand?`, cands, min: n, max: n, dflt: cands.slice().sort((a, b) => (a.def.mv || 0) - (b.def.mv || 0)).slice(0, n), source: obj });
+    },
+    /** A cost "Return a land you control to its owner's hand" (Meloku, the Soratami): which land (a tapped one first by default). */
+    chooseReturnLand(g, cands, obj) {
+      if (forced(cands, 1)) return cands[0];
+      const d = ai.chooseReturnLand(g, cands, obj);
+      const r = D.choose({ what: 'return', text: `${obj.def.name}: return which land to its owner's hand?`, cands, min: 1, max: 1, dflt: [d], source: obj });
+      return (r && r[0]) || d;
+    },
+    /** "…the basic land type of your choice" (Moonbow Illusionist): the person names it. */
+    chooseBasicLandType(g, land, ctx) {
+      const types = ['plains', 'island', 'swamp', 'mountain', 'forest'], d = ai.chooseBasicLandType(g, land, ctx);
+      const i = D.pickOne({ card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}choose a basic land type${land ? ' for ' + land.def.name : ''}`, options: ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'], dflt: Math.max(0, types.indexOf(d)) });
+      return types[i] || d;
+    },
+    /** "…unless a player has this creature deal N damage to them" (Barbarian Bully): any player may, the person is asked. */
+    chooseUnlessDamage(g, ctx, w) {
+      return D.yesno({ what: 'unless', card: w.src, text: `${w.src.def.name}: have it deal ${w.n} damage to you to stop its effect?`, dflt: false });
+    },
+    chooseExploreGraveyard(g, explorer, card) { return D.yesno({ what: 'explore', card, text: `${explorer.def.name} explores: ${card.def.name} was revealed. Put it into your graveyard? (no: it stays on top of your library)`, dflt: ai.chooseExploreGraveyard(g, explorer, card), yesWord: 'Graveyard', noWord: 'Keep on top' }); },
+    keepOnTop(g, obj) { return D.yesno({ what: 'scry', private: true, card: obj, text: `${obj.def.name} is on top of your library. Keep it there? (no: away)`, dflt: ai.keepOnTop(g, obj) }); },
+    declineDraw(g, n) { return !D.yesno({ what: 'may_draw', text: `Draw ${n === 1 ? 'a card' : n + ' cards'}?`, dflt: !ai.declineDraw(g, n) }); },
+    wantsDiscard(g, n) { return D.yesno({ what: 'may_discard', text: `Discard ${n === 1 ? 'a card' : n + ' cards'} (to get what follows)?`, dflt: ai.wantsDiscard(g, n) }); },
+    // ── "may" and "unless" (effects.js hooks: only a live pilot has them) ───
+    chooseMay(g, ctx, text) { return D.yesno({ what: 'may', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}${String(text || 'you may').replace(/^\s*you may /i, 'you may ').replace(/[.\s]+$/, '')}?`, dflt: true }); },
+    mayCast(g, obj, why) { return D.yesno({ what: 'may_cast', card: obj, private: obj.zone === 'library' || obj.zone === 'hand', text: why === 'free' ? `Cast ${obj.def.name} without paying its mana cost?` : `Cast ${obj.def.name} for its ${why} cost?`, dflt: ai.priority(g, obj) > 0 }); },
+    chooseMayPay(g, ctx, w) {
+      const what = [w.mana, w.life ? w.life + ' life' : ''].filter(Boolean).join(' and ');
+      return D.yesno({ what: 'may_pay', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}pay ${what}?`, dflt: !w.life || g.you.life > w.life + 10 });
+    },
+    /**
+     * Ward (702.21): the person's spell or ability targeted a permanent with ward and the ward trigger resolves. `payable`:
+     * the ways to pay they can afford (ward.js concrete parts). One way: pay it or not; several ("discard a card or pay
+     * {2}"): which, or none. The choices inside a payment (which card, which permanent) are asked by chooseDiscard /
+     * chooseSacrifice / chooseEvidence / chooseBlight as it is paid.
+     */
+    payWard(g, payable, info) {
+      const W = require('../sim/ward');
+      const x = info.src, whose = info.by && info.by.name ? `${info.by.name}'s ` : '';
+      const lost = info.uncounterable ? `${info.what} can't be countered, so nothing happens if you don't` : `otherwise ${info.what} is countered`;
+      if (payable.length === 1) {
+        const yes = D.yesno({ what: 'ward', card: x, text: `${whose}${x.def.name} has ward. Pay ${W.words(payable[0])}? (${lost})`, dflt: !info.uncounterable && ai.payWard(g, payable, info) !== null, yesWord: 'Pay', noWord: "Don't pay" });
+        return yes ? payable[0] : null;
+      }
+      const opts = payable.map(a => 'Pay: ' + W.words(a)).concat(["Don't pay"]);
+      const d = ai.payWard(g, payable, info), i = D.pickOne({ what: 'ward', card: x, text: `${whose}${x.def.name} has ward (${info.cost.text}): ${lost}`, options: opts, dflt: d ? payable.indexOf(d) : opts.length - 1 });
+      return payable[i] || null;
+    },
+    /** Ward's mana: paid like any cost the person pays (what they tapped beforehand first). */
+    planWardMana(g, cost) { return payPlan(g, cost, null); },
+    /** Collect evidence N (ward): the graveyard cards to exile, mana values adding up to N or more (701.59a). */
+    chooseEvidence(g, n) {
+      const cands = g.you.graveyard.slice(), d = ai.chooseEvidence ? ai.chooseEvidence(g, n) : null;
+      const sum = xs => xs.reduce((s, c) => s + (c.def.mv || 0), 0);
+      const pick = D.choose({ what: 'exile', text: `Collect evidence ${n}: exile cards from your graveyard with total mana value ${n} or more`, cands, min: 1, max: cands.length, dflt: d || cands, private: false });
+      return sum(pick) >= n ? pick : (d || cands);
+    },
+    /** Blight N (ward): the creature of yours that gets the -1/-1 counters. */
+    chooseBlight(g, cands, n) {
+      return D.choose({ what: 'blight', text: `Blight ${n}: put ${n} -1/-1 counter${n > 1 ? 's' : ''} on a creature you control`, cands, min: 1, max: 1, dflt: ai.chooseBlight ? ai.chooseBlight(g, cands, n) : [cands[0]] });
+    },
+    chooseUnless(g, ctx, w) {
+      const name = ctx && ctx.src ? ctx.src.def.name : 'It';
+      if (w.discard) {
+        if (g.you.hand.length < w.discard) return false;
+        if (!D.yesno({ what: 'unless', card: ctx && ctx.src, text: `${name}: discard ${w.discard === 1 ? 'a card' : w.discard + ' cards'} (otherwise: ${w.text.replace(/^unless you [^,.]*[,.]?\s*/i, '') || 'it happens'})?`, dflt: true })) return false;
+        for (const o of P.chooseDiscard(g, w.discard)) g.discard(o);
+        return true;
+      }
+      if (w.energy) return D.yesno({ what: 'unless', card: ctx && ctx.src, text: `${name}: pay ${w.energy} energy? (otherwise the effect happens)`, dflt: true });
+      if (w.mana) {
+        const { parseCost } = require('../sim/mana');
+        const cost = parseCost(w.mana);
+        const plan = cost.x ? null : payPlan(g, cost, null);
+        if (!plan || !D.yesno({ what: 'unless', card: ctx && ctx.src, text: `${name}: pay ${w.mana}? (otherwise the effect happens)`, dflt: true })) return false;
+        g.pay(plan); g.note(`    pays ${w.mana}`);
+        return true;
+      }
+      if (w.sacrifice) {
+        if (!w.sacrifice.length || !D.yesno({ what: 'unless', card: ctx && ctx.src, text: `${name}: sacrifice ${/^[aeiou]/.test(w.sacKind) ? 'an' : 'a'} ${w.sacKind}? (otherwise: ${w.text.replace(/^unless you [^,.]*[,.]?\s*/i, '') || 'it happens'})`, dflt: true })) return false;
+        const [o] = D.choose({ what: 'sacrifice', text: `Sacrifice ${/^[aeiou]/.test(w.sacKind) ? 'an' : 'a'} ${w.sacKind}`, cands: w.sacrifice, min: 1, max: 1, dflt: ai.chooseSacrifice(g, w.sacrifice, 1, ctx && ctx.src), suggest: false }) || [];
+        if (!o) return false;
+        g.note(`    sacrifices ${o.def.name}`); g.sacrifice(o);
+        return true;
+      }
+      if (w.life) {
+        if (g.you.life <= w.life || !D.yesno({ what: 'unless', card: ctx && ctx.src, text: `${name}: pay ${w.life} life? (otherwise the effect happens)`, dflt: g.you.life > w.life + 10 })) return false;
+        g.loseLife(w.life);
+        return true;
+      }
+      return false;
+    },
+    chooseAnyTarget(g, ctx, w) { return D.chooseAnyTarget(g, ctx, w); },
+    chooseTargetPlayer(g, ctx, e) { return D.chooseTargetPlayer(g, ctx, e); },
+    // ── the legend rule, and the order of their own triggers (table.js / game.js hooks: live pilots only) ──
+    chooseLegend(g, both) {
+      const pick = D.choose({ what: 'legend', text: `The legend rule: you control ${both.length === 2 ? 'two' : both.length} ${both[0].def.name}. Keep which one? (the ${both.length === 2 ? 'other goes' : 'others go'} to the graveyard)`, cands: both, min: 1, max: 1, dflt: [both[0]] });
+      return pick[0] || both[0];
+    },
+    orderTriggers(g, queue) { D.orderTriggers(g, queue); },
+    // ── choices the newer rules ask for (game.js / effects.js hooks) ─────────
+    /** Imprint a land (Extraplanar Lens): which land of theirs, or none ("you may"). */
+    chooseImprint(g, src, lands, dflt) {
+      if (!D.yesno({ what: 'may', card: src, text: `${src.def.name}: exile a land you control (its name is the one ${src.def.name} works for)?`, dflt: !!dflt })) return null;
+      return D.choose({ what: 'imprint', text: `${src.def.name}: exile which land?`, cands: lands, min: 1, max: 1, dflt: [dflt || lands[0]], source: src })[0] || null;
+    },
+    /** "Remove up to N counters from target permanent" (Glissa Sunslayer): which permanent (the target, chosen on the stack). */
+    chooseCounterRemoval(g, cands, src) {
+      if (cands.length <= 1) return cands[0] || null;
+      return D.choose({ what: 'targets', purpose: 'remove_counter', text: `${src ? src.def.name + ': c' : 'C'}hoose a permanent to remove counters from`, cands, min: 1, max: 1, dflt: [ai.chooseCounterRemoval(g, cands, src)], source: src })[0] || null;
+    },
+    /** …and how many of each kind it has (at most n in all; with "up to", none is allowed). */
+    chooseCountersToRemove(g, o, n, upTo, src) {
+      const dflt = ai.chooseCountersToRemove(g, o, n, upTo), out = []; let left = n;
+      const kinds = Object.entries(o.counters || {}).filter(([, c]) => c > 0);
+      for (const [k, c] of kinds) {
+        if (left <= 0) break;
+        const max = Math.min(c, left), d0 = (dflt.find(x => x[0] === k) || [k, 0])[1];
+        const m = D.askNumber({ what: 'remove_counters', card: src || o, text: `${src ? src.def.name + ': r' : 'R'}emove how many ${k} counters from ${o.def.name}? (it has ${c}; ${left} more at most)`, min: upTo ? 0 : max, max, dflt: Math.min(max, upTo ? d0 : max) });
+        if (m > 0) { out.push([k, m]); left -= m; }
+      }
+      return out;
+    },
+    /** "Move any number of +1/+1 counters from this creature onto other creatures": how many, then onto which (shared out in turn). */
+    chooseMoveCounters(g, src, kind, have, cands) {
+      const dflt = ai.chooseMoveCounters(g, src, kind, have, cands);
+      const n = D.askNumber({ what: 'move_counters', card: src, text: `${src.def.name}: move how many ${kind} counters onto other creatures? (it has ${have})`, min: 0, max: have, dflt: dflt.reduce((s, x) => s + x[1], 0) });
+      if (!n) return [];
+      const to = D.choose({ what: 'targets', purpose: 'put_counter', text: `${src.def.name}: onto which creature${n > 1 ? 's (shared out in turn)' : ''}?`, cands, min: 1, max: Math.min(n, cands.length), dflt: dflt.length ? dflt.map(x => x[0]) : [cands[0]], source: src });
+      const out = new Map(); (to.length ? to : [cands[0]]).forEach(o => out.set(o, 0));
+      const ks = [...out.keys()]; for (let i = 0; i < n; i++) out.set(ks[i % ks.length], out.get(ks[i % ks.length]) + 1);
+      return [...out];
+    },
+    /** Which ability on the stack to counter (Tishana's Tidebinder). */
+    chooseStackAbility(g, items, src) {
+      const dflt = ai.chooseStackAbility(g, items), list = items.map(it => ({ obj: it.src, g: it.g, it }));
+      const pick = D.chooseStack(list, null, `${src ? src.def.name + ': c' : 'C'}ounter which ability? (${items.map(it => it.label || it.src.def.name).join(', ')})`);
+      return (pick && pick.it) || dflt;
+    },
+    /** "Choose target creature. When that creature dies this turn, …": which creature. */
+    chooseDelayedDies(g, cands, src) {
+      const dflt = ai.chooseDelayedDies(g, cands, src);
+      return D.choose({ what: 'targets', purpose: 'delayed_dies', text: `${src ? src.def.name + ': c' : 'C'}hoose a creature. When it dies this turn, the rest happens.`, cands, min: 1, max: 1, dflt: [dflt], source: src })[0] || dflt;
+    },
+    /** Hinder: the countered card on top of its owner's library (yes) or the bottom (no). */
+    tuckOnTop(g, obj, owner) { return D.yesno({ what: 'tuck', card: obj, text: `Put ${obj.def.name} on top of ${owner === g ? 'your' : owner.name + "'s"} library? (no: the bottom)`, dflt: ai.tuckOnTop(g, obj, owner) }); },
+    /** "When this creature enters, counter target spell": which spell on the stack. */
+    chooseStackSpell(g, items, src) {
+      const dflt = ai.chooseStackSpell(g, items), list = items.map(it => ({ obj: it.obj, g: it.g, it }));
+      const pick = D.chooseStack(list, null, `${src ? src.def.name + ': c' : 'C'}ounter which spell? (${items.map(it => it.label || it.obj.def.name).join(', ')})`);
+      return (pick && pick.it) || dflt;
+    },
+    /** Snapcaster Mage, Flashback: which instant or sorcery card in the graveyard gains flashback. */
+    chooseFlashbackGrant(g, cands, src) {
+      const dflt = ai.chooseFlashbackGrant(g, cands, src);
+      return D.choose({ what: 'targets', purpose: 'flashback', text: `${src ? src.def.name + ': w' : 'W'}hich card in your graveyard gains flashback until end of turn?`, cands, min: 1, max: 1, dflt: [dflt], source: src })[0] || dflt;
+    },
+    /** Redirect Lightning, Deflecting Swat: which spell, and its new target. */
+    /** As Redirect Lightning / Deflecting Swat is cast: which spell or ability it targets (the new target is asked as it resolves). */
+    chooseRetargetItem(g, opts, src, aim) {
+      const items = opts.map(o => o.it);
+      if (aim && items.includes(aim)) return aim;
+      const list = items.map(it => ({ obj: it.obj || it.src, g: it.g, it }));        // an ability's item carries its source
+      const p = D.chooseStack(list, null, `${src ? src.def.name + ': w' : 'W'}hich spell or ability does it target?`);
+      return p ? p.it : null;
+    },
+    /** As Hydroelectric Specimen's trigger goes on the stack: the spell it targets (whether to redirect it is asked on resolution). */
+    chooseRedirectItem(g, items, src) { return D.chooseStack(items, null, `${src ? src.def.name + ': w' : 'W'}hich spell does it target?`); },
+    chooseRetarget(g, opts, src, aim) {
+      const dflt = ai.chooseRetarget(g, opts, src, aim);
+      const may = /^you may\b/i.test(String((src && src.def.text) || '').split('\n').find(l => /new targets|change the target/i.test(l)) || '');
+      if (may && !D.yesno({ what: 'may', card: src, text: `${src.def.name}: choose a new target for a spell on the stack?`, dflt: !!dflt })) return null;
+      const items = opts.map(o => o.it);
+      const it = (aim && items.includes(aim)) ? aim : ((D.chooseStack(items.map(x => ({ obj: x.obj || x.src, g: x.g, it: x })), null, `${src ? src.def.name + ': w' : 'W'}hich spell gets a new target?`) || {}).it || items[0]);
+      const o = opts.find(x => x.it === it) || opts[0];
+      const a = o.aims.length > 1 ? o.aims.find(x => dflt && x.k === dflt.k) || o.aims[0] : o.aims[0];
+      const def0 = dflt && dflt.it === o.it && dflt.k === a.k ? dflt.to : a.cands[0];
+      const nm = x => (x.player ? x.player.name : x.def.name);
+      const text = `${src ? src.def.name + ': ' : ''}the new target of ${(o.it.obj || o.it.src).def.name} (now ${nm(a.was)})`;
+      let to;
+      if (a.cands.some(x => x.player) || a.was.player) {
+        // players among the choices (a spell aimed at a player, or any target): one list of players and permanents
+        const key = x => (x.player ? 'player:' + x.player.seat : D.opt(x).key);
+        const options = a.cands.map(x => (x.player ? { key: key(x), kind: 'player', seat: x.player.seat, name: x.player.name, life: x.player.you.life } : D.opt(x)));
+        if (a.cands.length === 1) to = a.cands[0];
+        else to = D.ask({ kind: 'choose', what: 'targets', purpose: 'retarget', min: 1, max: 1, source: src ? D.ref(src) : null, options, default: { choose: [key(def0)] }, text }, ans => {
+          const k = ans && [].concat(ans.choose || [])[0];
+          return a.cands.find(x => key(x) === k || (typeof k === 'number' && x.player && x.player.seat === k)) || def0;
+        });
+      } else to = D.choose({ what: 'targets', purpose: 'retarget', text, cands: a.cands, min: 1, max: 1, dflt: [def0], source: src })[0] || def0;
+      return { it: o.it, k: a.k, was: a.was, to };
+    },
+    /** Hydroelectric Specimen: which spell (if any) now targets it. */
+    chooseRedirect(g, items, src) {
+      const dflt = ai.chooseRedirect(g, items);
+      if (!D.yesno({ what: 'may', card: src, text: `${src.def.name}: change the target of a spell on the stack to ${src.def.name}?`, dflt: !!dflt })) return null;
+      const pick = D.chooseStack(items, null, `${src.def.name}: which spell?`);
+      return pick || dflt;
+    },
+    /** "As this enchantment enters, choose Mardu or Jeskai" (the Sieges). */
+    chooseNamedMode(g, obj, names) {
+      const cap = s => s[0].toUpperCase() + s.slice(1), dflt = ai.chooseNamedMode(g, obj, names);
+      const say = n => { const m = new RegExp('•\\s*' + n + ' —\\s*([^\\n]+)', 'i').exec(obj.def.text || ''); return cap(n) + (m ? ': ' + m[1] : ''); };
+      const i = D.pickOne({ card: obj, what: 'named_mode', text: `${obj.def.name}: choose ${names.map(cap).join(' or ')}`, options: names.map(say), dflt: Math.max(0, names.indexOf(dflt)) });
+      return names[i] || dflt;
+    },
+    /** Hideaway: which of the top cards is exiled face down (the rest go to the bottom). */
+    chooseHideaway(g, top, src) {
+      if (top.length <= 1) return top[0] || null;
+      return D.choose({ what: 'hideaway', text: `${src ? src.def.name + ': h' : 'H'}ideaway — exile one face down (the rest go to the bottom)`, cands: top, min: 1, max: 1, dflt: [top.filter(o => !o.def.isLand)[0] || top[0]], private: true, source: src })[0] || null;
+    },
+    /** "Choose a number between 0 and 10" (Expel the Interlopers). */
+    chooseSacX(g, src, ex) {
+      return D.askNumber({ what: 'sacrifice_x', card: src, text: `${src.def.name}: sacrifice how many ${ex.sacKind}s (X, 1 to ${ex.sacXMax})?`, min: 1, max: ex.sacXMax, dflt: ex.sacXDflt });
+    },
+    /** Exploit (702.110a): sacrifice one of these creatures, or none. */
+    chooseExploit(g, src, cands) {
+      const r = D.choose({ what: 'exploit', text: `${src.def.name} (exploit): you may sacrifice a creature (or choose none)`, cands, min: 0, max: 1, dflt: [ai.chooseExploit(g, src, cands)].filter(Boolean), source: src, suggest: false });
+      return (r && r[0]) || null;
+    },
+    /** Enlist: tap one of these to add its power to the attacker, or none. */
+    chooseEnlist(g, attacker, cands) {
+      const r = D.choose({ what: 'enlist', text: `${attacker.def.name} has enlist: tap a non-attacking creature to add its power until end of turn? (or choose none)`, cands, min: 0, max: 1, dflt: [ai.chooseEnlist(g, attacker, cands)].filter(Boolean), source: attacker });
+      return (r && r[0]) || null;
+    },
+    /** Read ahead: which chapter the Saga starts at. */
+    /** "As this land enters, you may pay N life. If you don't, it enters tapped." (shock lands, Garden of Freyalise) */
+    choosePayToUntap(g, obj, n, dflt) {
+      return D.yesno({ what: 'pay_life_untapped', card: obj, text: `${obj.def.name}: pay ${n} life so it enters untapped? (You have ${g.you.life}.) If you don't, it enters tapped.`, dflt: !!dflt });
+    },
+    chooseReadAhead(g, saga, last) {
+      return D.askNumber({ what: 'read_ahead', card: saga, text: `${saga.def.name} (read ahead): start at which chapter (1 to ${last})? Lower chapters won't trigger.`, min: 1, max: last, dflt: ai.chooseReadAhead(g, saga, last) });
+    },
+    /** Riot (702.136a): a +1/+1 counter, or haste. */
+    chooseRiot(g, obj) {
+      const yes = D.yesno({ what: 'riot', card: obj, text: `${obj.def.name} has riot: enter with a +1/+1 counter, or gain haste?`, dflt: ai.chooseRiot(g, obj) === 'counter', yesWord: '+1/+1 counter', noWord: 'Haste' });
+      return yes ? 'counter' : 'haste';
+    },
+    /** Umbra armor: which Aura is destroyed instead, or regenerate (null) when a shield is there too. */
+    chooseUmbra(g, obj, auras, canRegen) {
+      if (!canRegen && auras.length === 1) return auras[0];
+      const r = D.choose({ what: 'umbra', text: `${obj.def.name} would be destroyed: destroy which Aura with umbra armor instead?${canRegen ? ' (or choose none to regenerate it)' : ''}`, cands: auras, min: canRegen ? 0 : 1, max: 1, dflt: [auras[0]], source: obj });
+      return (r && r[0]) || null;
+    },
+    chooseJoinForces(g, src, max, caster) {
+      return D.askNumber({ what: 'join_forces', card: src, text: `${src ? src.def.name + ': ' : ''}join forces — pay how much mana? (0 to ${max}; every player gets X = the total paid)`, min: 0, max, dflt: ai.chooseJoinForces(g, src, max, caster) });
+    },
+    chooseNumber(g, src, lo, hi) {
+      return D.askNumber({ what: 'chosen_number', card: src, text: `${src.def.name}: choose a number between ${lo} and ${hi}`, min: lo, max: hi, dflt: ai.chooseNumber(g, src, lo, hi) });
+    },
+    /** "You may pay any amount of {R}" (Leyline Tyrant): how much. */
+    chooseManaAmount(g, src, color, max) {
+      if (!max) return 0;
+      return D.askNumber({ what: 'mana_amount', card: src, text: `${src ? src.def.name + ': p' : 'P'}ay how much {${color}}? (up to ${max}; 0 for none)`, min: 0, max, dflt: max });
+    },
+    /** "You may pay {X}. When you do, …" (Rose Room Treasurer): how much X. */
+    choosePayX(g, src, max, why) {
+      if (!max) return 0;
+      return D.askNumber({ what: 'pay_x', card: src, text: `${src ? src.def.name + ': y' : 'Y'}ou may pay {X} (up to ${max}; 0 for none). If you do, ${why || 'it happens'} (X = what you pay).`, min: 0, max, dflt: ai.choosePayX ? ai.choosePayX(g, src, max, why) : 0 });
+    },
+    /** Restless Vinestalk: up to n creatures that have base power and toughness p/t this turn. */
+    chooseBasePT(g, cands, n, pt, src, mine) {
+      if (!cands.length) return [];
+      return D.choose({ what: 'targets', purpose: 'base_pt', text: `${src ? src.def.name + ': c' : 'C'}hoose ${mine ? '' : 'up to '}${n === 1 ? 'one creature' : n + ' creatures'}${mine ? ' you control' : ''} to have base power and toughness ${pt.p}/${pt.t} until end of turn`, cands, min: mine ? 1 : 0, max: n, dflt: ai.chooseBasePT(g, cands, n, pt, src, mine), source: src });
+    },
+    /** Unstable Glyphbridge: which creature of that player's survives. */
+    chooseSpared(g, h, cands, src) {
+      return D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose ${h === g ? 'your' : h.name + "'s"} creature that survives (power 2 or less)`, cands, min: 1, max: 1, dflt: [ai.chooseSpared(g, h, cands)], source: src })[0] || ai.chooseSpared(g, h, cands);
+    },
+    /** "Each player chooses a creature they control" (Divine Reckoning, Promise of Loyalty): the one you keep; the rest go. */
+    /** Slaughter the Strong: the creatures the person keeps, total power at most `cap` (asked again if over; then the AI's pick). */
+    chooseKeepPower(g, cs, cap, src) {
+      const dflt = ai.chooseKeepPower(g, cs, cap);
+      const total = xs => xs.reduce((n, o) => n + g.chars(o).power, 0);
+      for (let i = 0; i < 3; i++) {
+        const picks = D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose any number of your creatures with total power ${cap} or less to keep; you sacrifice all the others`, cands: cs, min: 0, max: cs.length, dflt, source: src }) || [];
+        if (total(picks) <= cap) return picks;
+        D.note && D.note(`Those creatures have total power ${total(picks)}, more than ${cap}`);
+      }
+      return dflt;
+    },
+    /** "Sacrifice three artifact tokens with different names": the person picks n, no two with the same name (asked again; then the AI's pick). */
+    chooseSacDistinct(g, cands, n, src) {
+      const dflt = ai.chooseSacDistinct(g, cands, n);
+      if (new Set(cands.map(o => o.def.name)).size === cands.length && cands.length === n) return cands;
+      for (let i = 0; i < 3; i++) {
+        const picks = D.choose({ what: 'sacrifice', purpose: 'cost', text: `${src ? src.def.name + ': s' : 'S'}acrifice ${n} tokens with different names`, cands, min: n, max: n, dflt, source: src }) || [];
+        if (picks.length === n && new Set(picks.map(o => o.def.name)).size === n) return picks;
+      }
+      return dflt;
+    },
+    /** Fabrication Foundry: the person picks one or more other artifacts to exile; X is their total mana value. */
+    chooseExileArtX(g, cands, src) {
+      const dflt = ai.chooseExileArtX(g, cands, src);
+      // the target is chosen with X known (602.2b): a total that leaves no artifact card to return is asked again
+      const ok = xs => { const x = xs.reduce((n, o) => n + (o.def.mv || 0), 0); return xs.length > 0 && g.you.graveyard.some(o => o.def.types.has('artifact') && (o.def.mv || 0) <= x); };
+      for (let i = 0; i < 3; i++) {
+        const picks = D.choose({ what: 'exile', purpose: 'cost', text: `${src ? src.def.name + ': e' : 'E'}xile one or more other artifacts you control; X is their total mana value (you then return an artifact card with mana value X or less from your graveyard)`, cands, min: 1, max: cands.length, dflt, source: src }) || [];
+        if (ok(picks)) return picks;
+      }
+      return dflt;
+    },
+    /** Craft (702.167): the person picks the materials from their permanents and graveyard (asked again if not a legal set). */
+    chooseCraft(g, obj, spec, cands, dflt) {
+      const K7D = require('../sim/k7d');
+      if (cands.length === dflt.length && !spec.orMore) return dflt;
+      for (let i = 0; i < 3; i++) {
+        const picks = D.choose({ what: 'craft', purpose: 'cost', text: `${obj.def.name}: craft with ${spec.text}: exile which (from your permanents and/or graveyard)?`, cands, min: spec.each ? spec.each.length : spec.n, max: spec.orMore ? cands.length : (spec.each ? spec.each.length : spec.n), dflt, source: obj }) || [];
+        if (K7D.craftOk(g, spec, picks)) return picks;
+      }
+      return dflt;
+    },
+    chooseKeep(g, cs, src) {
+      return D.choose({ what: 'keep', text: `${src ? src.def.name + ': c' : 'C'}hoose the creature you keep (the rest are lost)`, cands: cs, min: 1, max: 1, dflt: [ai.chooseKeep(g, cs)], source: src })[0] || ai.chooseKeep(g, cs);
+    },
+    /** Gift: promise an opponent a gift as the spell is cast? The default is the AI's call (needed to counter that spell). */
+    chooseGift(g, obj, opts) {
+      const gi = (obj.def.additional || []).find(ac => /^gift\b/i.test(ac.text || '')), what = String((gi && gi.text) || 'Gift').replace(/\s*\(.*$/, '').replace(/^gift\s*/i, '');
+      return D.yesno({ what: 'gift', card: obj, text: `${obj.def.name}: promise an opponent a gift (${what || 'a gift'})? If you do, the spell does more.`, dflt: ai.chooseGift(g, obj, opts) });
+    },
+    /** "Sacrifice a creature or discard a card" (Bone Shards): which one to pay. */
+    chooseAdditionalCost(g, obj, list, dflt) {
+      const word = ac => ({ sacrifice: 'Sacrifice', discard: 'Discard', pay_life: 'Pay life', tap_untapped: 'Tap' })[ac.kind] || ac.kind;
+      const say = ac => { const n = ac.n || 1; return ac.kind === 'sacrifice' ? `Sacrifice ${n === 1 ? 'a' : n} ${(ac.what && ac.what.types && ac.what.types[0]) || 'permanent'}${n === 1 ? '' : 's'}` : ac.kind === 'discard' ? `Discard ${n === 1 ? 'a card' : n + ' cards'}` : ac.kind === 'pay_life' ? `Pay ${n} life` : ac.kind === 'pay_mana' ? `Pay ${ac.mana}` : word(ac); };
+      const i = D.pickOne({ card: obj, what: 'additional_cost', text: `${obj.def.name}: pay which additional cost?`, options: list.map(say), dflt: Math.max(0, list.indexOf(dflt)) });
+      return list[i] || dflt;
+    },
+    asksSpendColour: true,
+    /** The colour a unit of mana that could be several is spent as, when the spell being cast cares (Game#settleSpent). */
+    chooseSpendColour(g, obj, opts, needs, sofar, unit) {
+      const dflt = ai.chooseSpendColour(g, obj, opts, needs, sofar), word = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green', C: 'colorless' };
+      const i = D.pickOne({ what: 'spend_colour', card: obj, text: `${obj.def.name}: spend this {${[...unit.u].join('/')}} mana as which colour?`, options: opts.map(c => word[c] || c), dflt: Math.max(0, opts.indexOf(dflt)) });
+      return opts[i] || dflt;
+    },
+    /** "As this enters, choose a color." */
+    chooseColor(g, obj) {
+      const dflt = ai.chooseColor(g, obj), list = ['W', 'U', 'B', 'R', 'G'], word = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
+      const i = D.pickOne({ card: obj, text: `${obj.def.name}: choose a colour`, options: list.map(c => word[c]), dflt: Math.max(0, list.indexOf(dflt)) });
+      return list[i] || dflt;
+    },
+    /** "As this enters, choose a creature type": the types in their deck first, most common first. */
+    chooseNoteType(g, obj, types) {
+      const cap = t => t.replace(/(^|[ -])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+      const i = D.pickOne({ card: obj, text: `${obj.def.name}: note which creature type?`, options: types.map(cap), dflt: 0 });
+      return types[i] || types[0];
+    },
+    chooseReplacedType(g, obj, types, named) {
+      const dflt = types.find(t => !named(t)) || types[0];
+      if (types.length === 1) return types[0];
+      const cap = t => t.replace(/(^|[ -])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+      const i = D.pickOne({ card: obj, text: `${obj.def.name}: which of its creature types is replaced?`, options: types.map(cap), dflt: Math.max(0, types.indexOf(dflt)) });
+      return types[i] || dflt;
+    },
+    chooseCreatureType(g, obj) {
+      const dflt = ai.chooseCreatureType(g, obj);
+      const n = new Map();
+      for (const o of g.you.library.concat(g.you.hand, g.bf, g.you.command, g.you.graveyard)) if (o.def.isCreature) for (const t of o.def.subLc) n.set(t, (n.get(t) || 0) + 1);
+      const types = [...n].sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 11);
+      for (const t of ['human', 'elf', 'goblin', 'zombie', 'dragon', 'wizard', 'soldier', 'merfolk', 'vampire', 'angel']) if (types.length < 12 && !types.includes(t)) types.push(t);
+      if (dflt && !types.includes(dflt)) types.unshift(dflt);
+      const cap = t => t.replace(/(^|[ -])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+      const i = D.pickOne({ card: obj, text: `${obj.def.name}: choose a creature type`, options: types.map(cap), dflt: Math.max(0, types.indexOf(dflt)) });
+      return types[i] || dflt;
+    },
+    /** "Enchant player" (a curse): which player it enchants. */
+    choosePlayerForAura(g, aura) {
+      const dflt = ai.choosePlayerForAura(g, aura) || g;
+      const opps = g.targetableOpps();                 // an Aura spell targets (303.4a): not an opponent with hexproof
+      if (!opps.length) return g;
+      const options = opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life, _: p.game }))
+        .concat([{ key: 'player:' + g.seat, kind: 'player', seat: g.seat, name: g.name, life: g.you.life, _: g }]);
+      const strip = x => { const o = Object.assign({}, x); delete o._; return o; };
+      return D.ask({ kind: 'choose', what: 'targets', purpose: 'enchant_player', min: 1, max: 1, source: D.ref(aura), options: options.map(strip), default: { choose: ['player:' + dflt.seat] },
+        text: `${aura.def.name}: enchant which player?` }, a => {
+        const k = a && [].concat(a.choose || [])[0];
+        const x = options.find(o => o.key === k || (typeof k === 'number' && o.seat === k));
+        return x ? x._ : dflt;
+      });
+    },
+    /** The Ring tempts you: which creature is the Ring-bearer. */
+    chooseRingBearer(g, cands) {
+      if (!cands.length) return null;
+      if (cands.length === 1) return cands[0];
+      const d = ai.chooseRingBearer(g, cands);
+      return D.choose({ what: 'ring_bearer', text: 'The Ring tempts you: choose your Ring-bearer', cands, min: 1, max: 1, dflt: d ? [d] : [cands[0]] })[0] || d || cands[0];
+    },
+    /** Manifest / cloak from several cards: which one goes onto the battlefield face down. */
+    chooseManifest(g, cands, fromHand) {
+      if (!cands.length) return null;
+      if (cands.length === 1) return cands[0];
+      const d = ai.chooseManifest(g, cands, fromHand);
+      return D.choose({ what: 'manifest', text: `Choose a card to put onto the battlefield face down`, cands, min: 1, max: 1, dflt: d ? [d] : [cands[0]], private: true })[0] || d || cands[0];
+    },
+    /** "Turn a face-down creature face up": which one. */
+    chooseFlip(g, cands) {
+      if (!cands.length) return null;
+      if (cands.length === 1) return cands[0];
+      const d = ai.chooseFlip(g, cands);
+      return D.choose({ what: 'flip', text: 'Turn which face-down creature face up?', cands, min: 1, max: 1, dflt: d ? [d] : [cands[0]] })[0] || d || cands[0];
+    },
+    /** Their own triggers loop with no end, draining every opponent: shortcut it (the default), or keep resolving them one by one. */
+    confirmLoop(g, names) {
+      return D.yesno({ what: 'loop', text: `Infinite loop: your ${names.join(' and ')} trigger each other with no end, and every lap costs your opponents life. Repeat it until every opponent is out? (No: keep resolving the triggers one at a time)`, dflt: true, yesWord: 'Repeat to the end', noWord: 'One at a time' });
+    },
+    /** A "-1/-1 counter on this creature" cost that would kill it: theirs to pay (the rules allow it). */
+    willDie() { return true; },
+    chooseLifeX(g, obj, dflt) { return D.askNumber({ what: 'life_x', card: obj, text: `${obj.def.name}: pay how much life (X)?`, min: 0, max: Math.max(0, g.you.life - 1), dflt }); },
+    // ── the AI's own response logic: never used for the person (they act through priority) ─
+    chooseCounter() { return null; },
+    chooseProtection() { return null; },
+    instantAction() { return null; },
+    chooseTrick() { return null; },
+    priority(g, obj) { return ai.priority(g, obj); },
+  };
+  return P;
+}
+
+/** A card definition by name for the person's seat: their deck first, then the adapter's catalog, then a bare card. */
+function defResolver(deck, lookup) {
+  const byName = new Map();
+  for (const d of deck.unique.concat(deck.commander ? [deck.commander] : [])) byName.set(norm(d.name), d);
+  return (name, ref) => {
+    const n = norm(name);
+    if (byName.has(n)) return byName.get(n);
+    for (const [k, d] of byName) if (k.split(' // ')[0] === n) return d;
+    let entry = null;
+    try { entry = lookup ? lookup(name) : null; } catch (_) { entry = null; }
+    let def = null;
+    if (entry && entry.ir) { try { def = buildDef(Object.assign({ qty: 1 }, entry)); } catch (_) { def = null; } }
+    if (!def) def = Object.assign(Object.create(tokenDef({ name: String(name), types: (ref && ref.typeLine) || 'Artifact', pt: (ref && ref.pt) || null })), { isToken: false, layout: 'normal' });
+    byName.set(n, def);
+    return def;
+  };
+}
+
+module.exports = { HumanGame, makeHumanPilot, defResolver, nameMatches, exertGate };

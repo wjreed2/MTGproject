@@ -1,0 +1,303 @@
+{
+  "name": "Giada, Font of Hope (EDHREC average)",
+  "commander": "Giada, Font of Hope",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Archaeomancer's Map",
+      "qty": 1
+    },
+    {
+      "name": "Herald's Horn",
+      "qty": 1
+    },
+    {
+      "name": "Lightning Greaves",
+      "qty": 1
+    },
+    {
+      "name": "Mind Stone",
+      "qty": 1
+    },
+    {
+      "name": "Oketra's Monument",
+      "qty": 1
+    },
+    {
+      "name": "Pearl Medallion",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Swiftfoot Boots",
+      "qty": 1
+    },
+    {
+      "name": "The Book of Exalted Deeds",
+      "qty": 1
+    },
+    {
+      "name": "Urza's Incubator",
+      "qty": 1
+    },
+    {
+      "name": "Vanquisher's Banner",
+      "qty": 1
+    },
+    {
+      "name": "Bonders' Enclave",
+      "qty": 1
+    },
+    {
+      "name": "Emeria, the Sky Ruin",
+      "qty": 1
+    },
+    {
+      "name": "Minas Tirith",
+      "qty": 1
+    },
+    {
+      "name": "Myriad Landscape",
+      "qty": 1
+    },
+    {
+      "name": "Nykthos, Shrine to Nyx",
+      "qty": 1
+    },
+    {
+      "name": "Path of Ancestry",
+      "qty": 1
+    },
+    {
+      "name": "Plains",
+      "qty": 26
+    },
+    {
+      "name": "Seraph Sanctuary",
+      "qty": 1
+    },
+    {
+      "name": "War Room",
+      "qty": 1
+    },
+    {
+      "name": "Angel of Destiny",
+      "qty": 1
+    },
+    {
+      "name": "Angel of Finality",
+      "qty": 1
+    },
+    {
+      "name": "Angel of Jubilation",
+      "qty": 1
+    },
+    {
+      "name": "Angel of Vitality",
+      "qty": 1
+    },
+    {
+      "name": "Angel of the Ruins",
+      "qty": 1
+    },
+    {
+      "name": "Angelic Field Marshal",
+      "qty": 1
+    },
+    {
+      "name": "Archangel of Thune",
+      "qty": 1
+    },
+    {
+      "name": "Archangel of Tithes",
+      "qty": 1
+    },
+    {
+      "name": "Avacyn, Angel of Hope",
+      "qty": 1
+    },
+    {
+      "name": "Battle Angels of Tyr",
+      "qty": 1
+    },
+    {
+      "name": "Bishop of Wings",
+      "qty": 1
+    },
+    {
+      "name": "Bruna, the Fading Light",
+      "qty": 1
+    },
+    {
+      "name": "Dazzling Angel",
+      "qty": 1
+    },
+    {
+      "name": "Emeria Shepherd",
+      "qty": 1
+    },
+    {
+      "name": "Exemplar of Light",
+      "qty": 1
+    },
+    {
+      "name": "Firemane Commando",
+      "qty": 1
+    },
+    {
+      "name": "Gisela, the Broken Blade",
+      "qty": 1
+    },
+    {
+      "name": "Herald of War",
+      "qty": 1
+    },
+    {
+      "name": "Inspiring Overseer",
+      "qty": 1
+    },
+    {
+      "name": "Linvala, Keeper of Silence",
+      "qty": 1
+    },
+    {
+      "name": "Lyra Dawnbringer",
+      "qty": 1
+    },
+    {
+      "name": "Lyra, Archangel of Dawn",
+      "qty": 1
+    },
+    {
+      "name": "Metropolis Reformer",
+      "qty": 1
+    },
+    {
+      "name": "Resplendent Angel",
+      "qty": 1
+    },
+    {
+      "name": "Righteous Valkyrie",
+      "qty": 1
+    },
+    {
+      "name": "Segovian Angel",
+      "qty": 1
+    },
+    {
+      "name": "Sephara, Sky's Blade",
+      "qty": 1
+    },
+    {
+      "name": "Starnheim Aspirant",
+      "qty": 1
+    },
+    {
+      "name": "Sunblast Angel",
+      "qty": 1
+    },
+    {
+      "name": "Thraben Watcher",
+      "qty": 1
+    },
+    {
+      "name": "Valkyrie Harbinger",
+      "qty": 1
+    },
+    {
+      "name": "Youthful Valkyrie",
+      "qty": 1
+    },
+    {
+      "name": "Angelic Accord",
+      "qty": 1
+    },
+    {
+      "name": "Authority of the Consuls",
+      "qty": 1
+    },
+    {
+      "name": "Court of Grace",
+      "qty": 1
+    },
+    {
+      "name": "Folk Hero",
+      "qty": 1
+    },
+    {
+      "name": "Land Tax",
+      "qty": 1
+    },
+    {
+      "name": "Luminarch Ascension",
+      "qty": 1
+    },
+    {
+      "name": "Smothering Tithe",
+      "qty": 1
+    },
+    {
+      "name": "Akroma's Will",
+      "qty": 1
+    },
+    {
+      "name": "Flare of Fortitude",
+      "qty": 1
+    },
+    {
+      "name": "Flawless Maneuver",
+      "qty": 1
+    },
+    {
+      "name": "Generous Gift",
+      "qty": 1
+    },
+    {
+      "name": "Path to Exile",
+      "qty": 1
+    },
+    {
+      "name": "Stroke of Midnight",
+      "qty": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "qty": 1
+    },
+    {
+      "name": "Teferi's Protection",
+      "qty": 1
+    },
+    {
+      "name": "Serra the Benevolent",
+      "qty": 1
+    },
+    {
+      "name": "Austere Command",
+      "qty": 1
+    },
+    {
+      "name": "Cleansing Nova",
+      "qty": 1
+    },
+    {
+      "name": "Entreat the Angels",
+      "qty": 1
+    },
+    {
+      "name": "Farewell",
+      "qty": 1
+    },
+    {
+      "name": "Kindred Judgment",
+      "qty": 1
+    }
+  ]
+}

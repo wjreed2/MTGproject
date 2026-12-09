@@ -1,0 +1,287 @@
+{
+  "name": "Necron Dynasties (Warhammer 40,000 Commander 2022)",
+  "commander": "Szarekh, the Silent King",
+  "source": "precon",
+  "cards": [
+    {
+      "name": "Barren Moor",
+      "qty": 1
+    },
+    {
+      "name": "Desert of the Glorified",
+      "qty": 1
+    },
+    {
+      "name": "Myriad Landscape",
+      "qty": 1
+    },
+    {
+      "name": "Polluted Mire",
+      "qty": 1
+    },
+    {
+      "name": "Reliquary Tower",
+      "qty": 1
+    },
+    {
+      "name": "Swamp",
+      "qty": 30
+    },
+    {
+      "name": "Tomb Fortress",
+      "qty": 1
+    },
+    {
+      "name": "Vault of Whispers",
+      "qty": 1
+    },
+    {
+      "name": "Darkness",
+      "qty": 1
+    },
+    {
+      "name": "Defile",
+      "qty": 1
+    },
+    {
+      "name": "Go for the Throat",
+      "qty": 1
+    },
+    {
+      "name": "Anrakyr the Traveller",
+      "qty": 1
+    },
+    {
+      "name": "Canoptek Scarab Swarm",
+      "qty": 1
+    },
+    {
+      "name": "Canoptek Spyder",
+      "qty": 1
+    },
+    {
+      "name": "Canoptek Tomb Sentinel",
+      "qty": 1
+    },
+    {
+      "name": "Canoptek Wraith",
+      "qty": 1
+    },
+    {
+      "name": "Chronomancer",
+      "qty": 1
+    },
+    {
+      "name": "Cryptek",
+      "qty": 1
+    },
+    {
+      "name": "Cryptothrall",
+      "qty": 1
+    },
+    {
+      "name": "Flayed One",
+      "qty": 1
+    },
+    {
+      "name": "Hexmark Destroyer",
+      "qty": 1
+    },
+    {
+      "name": "Illuminor Szeras",
+      "qty": 1
+    },
+    {
+      "name": "Imotekh the Stormlord",
+      "qty": 1
+    },
+    {
+      "name": "Lokhust Heavy Destroyer",
+      "qty": 1
+    },
+    {
+      "name": "Lychguard",
+      "qty": 1
+    },
+    {
+      "name": "Necron Deathmark",
+      "qty": 1
+    },
+    {
+      "name": "Necron Overlord",
+      "qty": 1
+    },
+    {
+      "name": "Plasmancer",
+      "qty": 1
+    },
+    {
+      "name": "Psychomancer",
+      "qty": 1
+    },
+    {
+      "name": "Royal Warden",
+      "qty": 1
+    },
+    {
+      "name": "Sautekh Immortal",
+      "qty": 1
+    },
+    {
+      "name": "Shard of the Nightbringer",
+      "qty": 1
+    },
+    {
+      "name": "Shard of the Void Dragon",
+      "qty": 1
+    },
+    {
+      "name": "Skorpekh Destroyer",
+      "qty": 1
+    },
+    {
+      "name": "Skorpekh Lord",
+      "qty": 1
+    },
+    {
+      "name": "Technomancer",
+      "qty": 1
+    },
+    {
+      "name": "Tomb Blade",
+      "qty": 1
+    },
+    {
+      "name": "Trazyn the Infinite",
+      "qty": 1
+    },
+    {
+      "name": "Triarch Praetorian",
+      "qty": 1
+    },
+    {
+      "name": "Triarch Stalker",
+      "qty": 1
+    },
+    {
+      "name": "Beacon of Unrest",
+      "qty": 1
+    },
+    {
+      "name": "Dread Return",
+      "qty": 1
+    },
+    {
+      "name": "Living Death",
+      "qty": 1
+    },
+    {
+      "name": "Mutilate",
+      "qty": 1
+    },
+    {
+      "name": "Their Name Is Death",
+      "qty": 1
+    },
+    {
+      "name": "Their Number Is Legion",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Caged Sun",
+      "qty": 1
+    },
+    {
+      "name": "Commander's Sphere",
+      "qty": 1
+    },
+    {
+      "name": "Convergence of Dominion",
+      "qty": 1
+    },
+    {
+      "name": "Cranial Plating",
+      "qty": 1
+    },
+    {
+      "name": "Endless Atlas",
+      "qty": 1
+    },
+    {
+      "name": "Ghost Ark",
+      "qty": 1
+    },
+    {
+      "name": "Gilded Lotus",
+      "qty": 1
+    },
+    {
+      "name": "Hedron Archive",
+      "qty": 1
+    },
+    {
+      "name": "Mask of Memory",
+      "qty": 1
+    },
+    {
+      "name": "Mind Stone",
+      "qty": 1
+    },
+    {
+      "name": "Mystic Forge",
+      "qty": 1
+    },
+    {
+      "name": "Necron Monolith",
+      "qty": 1
+    },
+    {
+      "name": "Night Scythe",
+      "qty": 1
+    },
+    {
+      "name": "Resurrection Orb",
+      "qty": 1
+    },
+    {
+      "name": "Sceptre of Eternal Glory",
+      "qty": 1
+    },
+    {
+      "name": "Sculpting Steel",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Thought Vessel",
+      "qty": 1
+    },
+    {
+      "name": "Unstable Obelisk",
+      "qty": 1
+    },
+    {
+      "name": "Wayfarer's Bauble",
+      "qty": 1
+    },
+    {
+      "name": "Biotransference",
+      "qty": 1
+    },
+    {
+      "name": "Out of the Tombs",
+      "qty": 1
+    },
+    {
+      "name": "The War in Heaven",
+      "qty": 1
+    }
+  ]
+}

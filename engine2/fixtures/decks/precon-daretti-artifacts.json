@@ -1,0 +1,303 @@
+{
+  "name": "Built From Scratch",
+  "commander": "Daretti, Scrap Savant",
+  "source": "precon",
+  "cards": [
+    {
+      "name": "Temple of the False God",
+      "qty": 1
+    },
+    {
+      "name": "Scrap Mastery",
+      "qty": 1
+    },
+    {
+      "name": "Cathodion",
+      "qty": 1
+    },
+    {
+      "name": "Bitter Feud",
+      "qty": 1
+    },
+    {
+      "name": "Caged Sun",
+      "qty": 1
+    },
+    {
+      "name": "Loreseeker's Stone",
+      "qty": 1
+    },
+    {
+      "name": "Dualcaster Mage",
+      "qty": 1
+    },
+    {
+      "name": "Epochrasite",
+      "qty": 1
+    },
+    {
+      "name": "Tyrant's Familiar",
+      "qty": 1
+    },
+    {
+      "name": "Spitebellows",
+      "qty": 1
+    },
+    {
+      "name": "Tuktuk the Explorer",
+      "qty": 1
+    },
+    {
+      "name": "Mycosynth Wellspring",
+      "qty": 1
+    },
+    {
+      "name": "Trading Post",
+      "qty": 1
+    },
+    {
+      "name": "Beetleback Chief",
+      "qty": 1
+    },
+    {
+      "name": "Bottle Gnomes",
+      "qty": 1
+    },
+    {
+      "name": "Everflowing Chalice",
+      "qty": 1
+    },
+    {
+      "name": "Pristine Talisman",
+      "qty": 1
+    },
+    {
+      "name": "Junk Diver",
+      "qty": 1
+    },
+    {
+      "name": "Goblin Welder",
+      "qty": 1
+    },
+    {
+      "name": "Whipflare",
+      "qty": 1
+    },
+    {
+      "name": "Impact Resonance",
+      "qty": 1
+    },
+    {
+      "name": "Starstorm",
+      "qty": 1
+    },
+    {
+      "name": "Bogardan Hellkite",
+      "qty": 1
+    },
+    {
+      "name": "Swiftfoot Boots",
+      "qty": 1
+    },
+    {
+      "name": "Feldon of the Third Path",
+      "qty": 1
+    },
+    {
+      "name": "Phyrexia's Core",
+      "qty": 1
+    },
+    {
+      "name": "Ruby Medallion",
+      "qty": 1
+    },
+    {
+      "name": "Pilgrim's Eye",
+      "qty": 1
+    },
+    {
+      "name": "Word of Seizing",
+      "qty": 1
+    },
+    {
+      "name": "Commander's Sphere",
+      "qty": 1
+    },
+    {
+      "name": "Smoldering Crater",
+      "qty": 1
+    },
+    {
+      "name": "Incite Rebellion",
+      "qty": 1
+    },
+    {
+      "name": "Wayfarer's Bauble",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 7
+    },
+    {
+      "name": "Magmaquake",
+      "qty": 1
+    },
+    {
+      "name": "Solemn Simulacrum",
+      "qty": 1
+    },
+    {
+      "name": "Ingot Chewer",
+      "qty": 1
+    },
+    {
+      "name": "Dreamstone Hedron",
+      "qty": 1
+    },
+    {
+      "name": "Flamekin Village",
+      "qty": 1
+    },
+    {
+      "name": "Hoard-Smelter Dragon",
+      "qty": 1
+    },
+    {
+      "name": "Reliquary Tower",
+      "qty": 1
+    },
+    {
+      "name": "Palladium Myr",
+      "qty": 1
+    },
+    {
+      "name": "Liquimetal Coating",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Lighthouse",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 7
+    },
+    {
+      "name": "Unstable Obelisk",
+      "qty": 1
+    },
+    {
+      "name": "Warmonger Hellkite",
+      "qty": 1
+    },
+    {
+      "name": "Mind Stone",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Steel Hellkite",
+      "qty": 1
+    },
+    {
+      "name": "Panic Spellbomb",
+      "qty": 1
+    },
+    {
+      "name": "Blasphemous Act",
+      "qty": 1
+    },
+    {
+      "name": "Pentavus",
+      "qty": 1
+    },
+    {
+      "name": "Great Furnace",
+      "qty": 1
+    },
+    {
+      "name": "Spine of Ish Sah",
+      "qty": 1
+    },
+    {
+      "name": "Ghost Quarter",
+      "qty": 1
+    },
+    {
+      "name": "Fire Diamond",
+      "qty": 1
+    },
+    {
+      "name": "Chaos Warp",
+      "qty": 1
+    },
+    {
+      "name": "Wurmcoil Engine",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 7
+    },
+    {
+      "name": "Jalum Tome",
+      "qty": 1
+    },
+    {
+      "name": "Myr Sire",
+      "qty": 1
+    },
+    {
+      "name": "Faithless Looting",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 8
+    },
+    {
+      "name": "Myr Retriever",
+      "qty": 1
+    },
+    {
+      "name": "Forgotten Cave",
+      "qty": 1
+    },
+    {
+      "name": "Dormant Volcano",
+      "qty": 1
+    },
+    {
+      "name": "Ichor Wellspring",
+      "qty": 1
+    },
+    {
+      "name": "Myr Battlesphere",
+      "qty": 1
+    },
+    {
+      "name": "Flametongue Kavu",
+      "qty": 1
+    },
+    {
+      "name": "Darksteel Citadel",
+      "qty": 1
+    },
+    {
+      "name": "Bosh, Iron Golem",
+      "qty": 1
+    },
+    {
+      "name": "Volcanic Offering",
+      "qty": 1
+    },
+    {
+      "name": "Buried Ruin",
+      "qty": 1
+    }
+  ]
+}
