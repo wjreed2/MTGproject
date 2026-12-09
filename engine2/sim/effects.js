@@ -64,11 +64,6 @@ function side(e, ctx, dflt) {
     default: return dflt;
   }
 }
-// "Each player sacrifices a creature … Each player who can't discards a card" (Plaguecrafter): the players a forced sacrifice
-// found nothing to sacrifice for, so a following "each player/opponent who can't" clause acts on exactly them.
-function cantSac(ctx, h) { (ctx.couldntSac || (ctx.couldntSac = new Set())).add(h); }
-const WHO_CANT = /^each (player|opponent) who can'?t$/i;
-function whoCant(e, ctx) { return e.condition && WHO_CANT.test(String(e.condition.text || '').trim()) ? (ctx.couldntSac || new Set()) : null; }
 function oppsFor(g, s) { return s === 'opps' || s === 'all' ? g.livingOpps() : s === 'opp1' ? [g.targetOpp()].filter(Boolean) : s === 'that' ? [g.thatOpp].filter(o => o && !o.dead) : []; }
 
 // "…unless that player pays {1}" / "that player may pay {2}. If the player doesn't, …": a tax an
@@ -108,6 +103,7 @@ function isPhantom(e) {
 // picked on the spot.
 // The ops whose targets are chosen as the spell or ability goes on the stack (announce): each returns before doing anything
 // when ctx.announcing, having put its picks in ctx.picked (chosen()).
+const CHOOSE_GY_CAST = /(?:^|:\s*)choose target [a-z ]*card in your graveyard\.\s*(?:if [^.]*,\s*)?you may cast that card\b(?![^.]*without paying)/i;
 const ANNOUNCE_OPS = new Set(['backup', 'create_token', 'awaken', 'destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell',
   'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor']);
 // …and the ops announced only when the effect names a target of its own (isTargeted): their other forms act on resolution.
@@ -176,9 +172,10 @@ function later(g, ctx, when, fn) {
   else ((g.table && g.table.active) || g).endStep.push(f);
 }
 /** What a delayed trigger keeps of the effect that made it (the cards it exiled, what it made, X …): not its targets or flow. */
-const NOT_CARRIED = new Set(['picked', 'announced', 'announcing', 'next', 'prevDid', 'skipNext', 'aimed', 'aim', 'want', 'trigger', 'abilityText', 'evt', 'src', 'mayPay', 'resolveCount', 'replaceNext', 'lastCond', 'spell', 'phantom', 'tpPick', 'tpLast', 'tpFollow', 'anyPick']);
+const NOT_CARRIED = new Set(['picked', 'announced', 'announcing', 'next', 'prevDid', 'skipNext', 'aimed', 'aim', 'want', 'trigger', 'abilityText', 'evt', 'src', 'mayPay', 'resolveCount', 'replaceNext', 'lastCond', 'spell', 'phantom', 'tpPick', 'tpLast', 'tpFollow', 'anyPick', 'triggerRec']);
 function carryOf(ctx) { const c = {}; for (const k of Object.keys(ctx || {})) if (!NOT_CARRIED.has(k)) c[k] = ctx[k]; return c; }
 const NO_REGEN = /^(?:it|they|that creature|those creatures|the destroyed creatures?) can'?t be regenerated\.?$/i;
+const GY_TARGET = /\btarget\b[^.]*?\bcards? from (?:a|any|a single) graveyard\b/i;
 const PICK_ZONE = new WeakMap();     // a card chosen in a graveyard (or another zone): legal while it is still there
 // 400.7: an object that changes zones is a new object. A target remembers how many zone changes it had been through when it
 // was chosen (ctx.pickMoves); one that has left (and maybe come back: blinked in response) since is not that target any more.
@@ -266,6 +263,21 @@ function copyStackSpell(g, item, n, why, opts) {
   return true;
 }
 /** Choose the targets of an effect list now, without doing anything. */
+/** "Choose target creature card in your graveyard. If that card's mana value is …" (Meren of Clan Nel Toth): a branch whose own target is the card. */
+const isThatCardBranch = e => !!(e && e.op === 'branch' && e.target && e.target.object && e.target.object.zone === 'graveyard' && /\bthat card\b/i.test((e.condition && e.condition.text) || ''));
+/** Its card: one that meets the condition when there is one (the AI's preference), else any; the person is asked (chooseCards). */
+function chooseThatCard(g, e, ctx) {
+  const f = Object.assign({}, e.target.object, { zone: null, controller: null });
+  const cands = g.you.graveyard.filter(o => o !== ctx.src && F.matches(g, f, o, ctx.src));
+  if (!cands.length) return null;
+  const was = ctx.chosen;
+  const fits = cands.filter(o => { ctx.chosen = o; return F.condition(g, e.condition, ctx) === true; });
+  ctx.chosen = was;
+  // (the AI looks only at the ones that come back to the battlefield; the person may pick any of them)
+  const pool = g.isHuman ? cands : fits.length ? fits : cands;
+  const ask = g.isHuman ? `${ctx.src ? ctx.src.def.name + ': ' : ''}${String(e.text || 'choose target card').replace(/^\w/, ch => ch.toUpperCase())}${fits.length ? ' (would return: ' + fits.map(o => o.def.name).join(', ') + ')' : ''}` : undefined;
+  return g.pilot.chooseCards(g, pool, 1, fits.length ? 'battlefield' : 'hand', ask)[0] || null;
+}
 function announce(g, list, ctx) {
   if (!g.table) return;
   ctx.picked = ctx.picked || new Map(); ctx.announced = ctx.announced || new Set();
@@ -298,6 +310,7 @@ function announce(g, list, ctx) {
           continue;
         }
         if (e.op === 'branch' && e.sub && !e.condition) { walk(e.sub, depth + 1); continue; }
+        if (isThatCardBranch(e)) { const c = chooseThatCard(g, e, ctx); if (c) pin(g, ctx, e, [c]); else ctx.announced.add(e); continue; }
         // "If …, [target]": the target is chosen as it is cast all the same (its condition is checked on resolution), except
         // a clause the spell's own cost decides — "if this spell was kicked" — which has no target unless that was paid.
         if (e.op === 'branch' && e.sub && e.condition) {
@@ -312,7 +325,7 @@ function announce(g, list, ctx) {
           if (vm && !ctx.announced.has(e.n)) { const js = g.bf.filter(o => String(o.def.name).toLowerCase() === vm[1].toLowerCase()).sort((a, b) => (b.noted || []).length - (a.noted || []).length).slice(0, 1); if (js.length) pin(g, ctx, e.n, js); } }
         const fbGrant = e.op === 'grant_ability' && /^flashback$/i.test(String(e.keyword || '')) && isTargeted(e) || isDrawWatch(e);     // Snapcaster Mage   // Tamiyo's +1
         // "That creature gains haste" after a clause that returned it (Goryo's Vengeance): no target of its own (it reads ctx.last / ctx.aimed on resolution)
-        if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || fbGrant) && !isThose(e) && !isBolster(e) && !(isAnaphor(e) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {
+        if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || fbGrant || (e.op === 'play_from_zone' && e.zone_from === 'graveyard' && CHOOSE_GY_CAST.test(ctx.abilityText || ''))) && !isThose(e) && !isBolster(e) && !(isAnaphor(e) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {
           ctx.announced.add(e);
           // A clause with no target of its own is only looked at here; what it can't read is recorded when it resolves.
           const quiet = !isTargeted(e) && !playerTargeted(e, ctx), was = g.quietSkips;
@@ -437,6 +450,21 @@ function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []); return P
 function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || null; }
 
 /** Does this effect name a target of its own ("target …", or the IR's n_targets)? */
+/** "Copy target [creature / instant or sorcery] spell": does the spell `o` fit (the target's own words; `at` = its text)? */
+function copySpellKindOk(e, at, o) {
+  const kinds = ((e.target && e.target.object && e.target.object.types) || []).filter(k => k !== 'spell');
+  return /instant or sorcery spell/i.test(at) ? !o.def.isPermanent : kinds.length ? kinds.some(k => o.def.types.has(k)) : /\btarget spell\b/i.test(at) || !o.def.isPermanent;
+}
+/** A spell's own "copy target … spell you control" effect, if it has one (Double Major): castable only with such a spell on the stack (601.2c). */
+function copySpellAim(d) {
+  for (const r of d.statics || []) for (const e of r.a.effects || []) {
+    if (e.op !== 'copy_spell' || !e.target || !e.target.n_targets) continue;
+    const at = (r.a.text || '') + ' ' + (e.text || '');
+    if (/ability/i.test(at)) continue;
+    if (/\btarget\b[^.]*\bspell\b/i.test(at) || ((e.target.object && e.target.object.types) || []).includes('spell')) return { e, at };
+  }
+  return null;
+}
 function isTargeted(e) {
   const t = e && e.target;
   if (!t) return false;
@@ -447,7 +475,9 @@ function isTargeted(e) {
   // "…then you may return a creature card from your graveyard to your hand" (Dig Up the Body): chosen on resolution, not a target
   if (/\b(?:return|put) (?:a|an|one) [a-z ]*?cards? from your graveyard\b/i.test(String(e.text || ''))) return false;
   // "Destroy those creatures instead" (Twinstrike): the ones an earlier clause targeted, not targets of its own.
-  if (/^(?:those|that|these|this|the|it|them)\b/i.test(String((t.object && t.object.text) || '').trim())) return false;
+  // ("that entered the battlefield this turn" / "that was dealt damage this turn" is a relative clause on a target of its own, Octomancer)
+  const ot = String((t.object && t.object.text) || '').trim();
+  if (/^(?:those|that|these|this|the|it|them)\b/i.test(ot) && !/^that (?:entered|was|were|is|are|has|had|dealt|attacked|blocked|died|came)\b/i.test(ot)) return false;
   return !!t.n_targets;
 }
 /** An effect whose sentence starts "It …" / "That creature …" and names no target of its own. */
@@ -680,18 +710,23 @@ const OPS = {
     return n > 0 && s !== 'none';
   },
   discard(g, e, ctx) {
+    // "Each player who can't discards a card" (Plaguecrafter): only the players the sacrifice before it found nothing for.
+    if (/^each (?:player|opponent) who can'?t$/i.test(String((e.condition && e.condition.text) || '').trim())) {
+      if (ctx.announcing || !ctx.couldntWho) return false;
+      const k = F.quantity(g, e.n, ctx, 1); let did = false;
+      for (const h of ctx.couldntWho) { if (h.eliminated) continue; const picks = h.pilot.chooseDiscard(h, Math.min(k, h.you.hand.length)); for (const o of picks) { h.discard(o); did = true; } if (picks.length) g.note(`    ${h.name} could not sacrifice and discards ${picks.length === 1 ? picks[0].def.name : picks.length + ' cards'}`); }
+      return did;
+    }
     // "Target player discards" is aimed at an opponent; "that player discards" (Sword of Feast and Famine) at the one just hit.
     const tp = e.target && e.target.who === 'target_player' && g.table && !/\byou discard\b/i.test(e.text || '');
     const s = tp ? (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && /\bthat player\b/i.test(e.text || '') ? 'that' : 'opp1') : side(e, ctx, 'you');
-    const only = whoCant(e, ctx);                           // "Each player who can't discards a card": only those players
     if (s !== 'you') {                                       // opponents discard: only their hand size is tracked
       const k = F.quantity(g, e.n, ctx, 1);
-      const who = oppsFor(g, s).filter(o => !only || only.has(o.game));
+      const who = oppsFor(g, s);
       ctx.couldntDiscard = who.filter(o => !(o.hand > 0)).length;     // "for each opponent who can't" (Aclazotz)
       for (const o of who) o.hand = k == null || !Number.isFinite(k) ? 0 : Math.max(0, o.hand - k);
       if (s !== 'all') return false;
     }
-    if (only && !only.has(g)) return false;
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null) { if (/hand/i.test((e.n && e.n.formula) || e.text || '')) n = g.you.hand.length; else return skip(g, ctx, 'discard amount: ' + ((e.n && e.n.formula) || e.text || '')); }
     n = Math.min(n, g.you.hand.length);
@@ -1049,6 +1084,20 @@ const OPS = {
     }
     const f = e.target && e.target.object;
     const from = e.zone_from || (f && f.zone);
+    // "Exile target <kind> card from a graveyard" (Deathrite Shaman, Scavenging Ooze): a target (115.1) in any graveyard, yours
+    // included, chosen as the spell or ability goes on the stack (601.2c) and still in that graveyard as it resolves (608.2b).
+    if (from === 'graveyard' && f && GY_TARGET.test(String(e.text || '')) && !f.all) {
+      const n = (e.target && e.target.n_targets) || 1, ff = Object.assign({}, f, { zone: null, controller: null, all: null });
+      const games = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+      const picks = chosen(g, e, ctx, () => {
+        const cands = games.flatMap(h => h.you.graveyard.filter(c => c !== ctx.src && F.matches(h, ff, c, ctx.src)));
+        return cands.length ? g.pilot.chooseGraveyardTargets(g, cands, Math.min(n, cands.length), ctx.src) : [];
+      });
+      if (ctx.announcing) return false;
+      ctx.last = [];
+      for (const c of picks) { const h = games.find(x => x.you.graveyard.includes(c)); if (!h) continue; h.move(c, 'exile'); if (c.zone === 'exile') { ctx.last.push(c); g.note(`    exile ${c.def.name} from ${h.name}'s graveyard`); } }
+      return ctx.last.length > 0;
+    }
     if (ctx.announcing && (from === 'stack' || from === 'library' || from === 'graveyard' || from === 'hand' || (f && f.named))) return false;
     // "Exile <this spell's name>." as the last words of an instant or sorcery (Part the Waterveil): itself, from the stack.
     const selfSpell = ctx.spell && f && f.or_self && !f.types && ctx.src && ctx.src.zone === 'stack' && !ctx.src.def.isPermanent && new RegExp('(?:^|\\n|\\.\\s+)exile ' + String(cardName(ctx)).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.', 'i').test(String(ctx.src.def.text || ''));
@@ -1097,9 +1146,12 @@ const OPS = {
       if ((f && f.controller === 'opp') || who === 'target_player' || who === 'target_opponent' || who === 'each_opponent' || /opponent|target player|each player|all graveyards|from a graveyard/i.test(((f && f.text) || '') + (e.text || '') + ' ' + (/\bcard from a graveyard\b/i.test(ctx.abilityText || '') ? 'from a graveyard' : ''))) {
         // Graveyard hate: the fullest graveyard at the table (every opponent's, for "each").
         if (from !== 'graveyard' || !g.table || ctx.announcing) return false;
-        const opps = g.livingOpps().filter(p => p.game.you.graveyard.length);
+        // "Each player exiles … from their graveyard" / "all graveyards": your own graveyard is one of them.
+        const mine = who === 'each_player' || /\beach player\b|\ball graveyards\b/i.test(e.text || '');
+        const opps = (mine ? [{ game: g }] : []).concat(g.livingOpps()).filter(p => p.game.you.graveyard.length);
         if (!opps.length) return false;
         const every = who === 'each_opponent' || /each (opponent|player)|all graveyards/i.test(e.text || '');
+        if (every) ctx.exiledEach = [];
         const worth = c => (c.def.isCreature ? 3 : 0) + c.def.mv + (c.def.alternative.some(a => a.name === 'flashback') || c.def.gyAbilities.length ? 4 : 0);
         const ff2 = Object.assign({}, f, { zone: null, controller: null, all: null });
         const whole = (f && f.all) || /\b(target player'?s|that player'?s|their|each opponent'?s|all) graveyards?\b/i.test(e.text || '') && (!(e.target && e.target.n_targets) || !f || /^exile (target player|that player|target opponent)'?s graveyard\.?$/i.test((e.text || '').trim()));
@@ -1108,6 +1160,7 @@ const OPS = {
           const cands = p.game.you.graveyard.filter(c => F.matches(p.game, ff2, c, null)).sort((a, b) => worth(b) - worth(a));
           const take = whole ? cands : cands.slice(0, (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1);
           for (const c of take) { p.game.move(c, 'exile'); did++; ctx.last.push(c); }      // "if it was a creature card" reads the card taken
+          if (ctx.exiledEach) ctx.exiledEach.push({ h: p.game, cards: take.filter(c => c.zone === 'exile').map(c => ({ c, moves: c.moves || 0 })) });
           if (take.length) g.note(`    exile ${take.length === 1 ? take[0].def.name : take.length + ' cards'} from ${p.game.name}'s graveyard`);
         }
         return did > 0;
@@ -1313,6 +1366,9 @@ const OPS = {
         const has = g.livingOpps().map(p => ({ p, n: p.game.bf.filter(o => F.matches(p.game, Object.assign({}, f, { controller: null }), o, null)).length })).filter(x => x.n > 0).sort((a, b) => a.n - b.n);
         if (has.length) who = [has[0].p];
       }
+      // "Each player who can't discards a card" (Plaguecrafter): the players with nothing of the kind to sacrifice, decided
+      // before anyone sacrifices (all at once, 101.4).
+      if (!optional && !f.all) ctx.couldntWho = (s === 'all' ? [g] : []).concat(who.map(p => p.game)).filter(h => h && !h.bf.some(o => F.matches(h, Object.assign({}, f, { controller: null }), o, null)));
       for (const p of who) {
         const og = p.game;
         let cands = og.bf.filter(o => F.matches(og, Object.assign({}, f, { controller: null }, gm ? { text: null } : {}), o, null));
@@ -1326,7 +1382,6 @@ const OPS = {
           cands = cands.filter(o => val(o) === top);
         }
         if (optional) { if (any || g.table.active !== g) break; cands = cands.filter(o => o.isToken && og.chars(o).power <= 1); if (!cands.length) continue; }
-        if (!cands.length) cantSac(ctx, og);   // "Each player who can't discards a card" (Plaguecrafter)
         for (const o of (f.all ? cands : og.pilot.chooseSacrifice(og, cands, Math.min(k, cands.length), ctx.src || null))) { og.sacrifice(o); any = true; }   // the source: the person's question names it
       }
       g.table.settle();
@@ -1345,7 +1400,6 @@ const OPS = {
     const n = F.quantity(g, e.n, ctx, 1);
     if (n == null) return skip(g, ctx, 'sacrifice amount');
     let cands = F.select(g, f, ctx.src);
-    if (!cands.length && !ctx.announcing) cantSac(ctx, g);
     // "You may sacrifice a Zombie. If you do, draw a card": only something cheap — never the card offering it, a commander or a real creature.
     if (/\byou may sacrifice\b/i.test(e.text || '') && !ctx.activated) {
       if (g.pilot.chooseMay) { if (!cands.length || !g.pilot.chooseMay(g, ctx, e.text)) return false; }
@@ -1804,6 +1858,15 @@ const OPS = {
     if (!cands.length) return false;
     const n = F.quantity(g, e.n, ctx, 1) || 1;
     // "Whenever another Dragon enters, create a token that's a copy of it" (Miirym): that one, not the best one out.
+    // "Whenever one or more other creatures you control enter, if they entered … from a graveyard, create a token that's a copy
+    // of one of them" (Twilight Diviner): the ones that entered together with the one that triggered it and meet the condition.
+    if (ctx.trigger && ctx.evt && ctx.evt.obj && /\bcopy of one of them\b/i.test(e.text || ctx.abilityText || '')) {
+      const eo = ctx.evt.obj, rec = ctx.triggerRec, tr = rec && rec.a && rec.a.trigger;
+      const them = eo.zone === 'battlefield' ? (eo.home || g).bf.filter(o => o === eo || (o.entryBatch === eo.entryBatch && o.zone === 'battlefield' && o !== ctx.src && (o.home || g) === (eo.home || g)
+        && (!tr || !tr.subject || F.matches(o.home || g, tr.subject, o, ctx.src)) && (!tr || !tr.condition || F.condition(o.home || g, tr.condition, Object.assign({}, ctx, { evt: Object.assign({}, ctx.evt, { obj: o, from: o.enteredFrom }) })) === true))) : [];
+      cands = them.filter(o => cands.includes(o) || o === eo);
+      if (!cands.length) return false;
+    }
     const it = ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj !== ctx.src && ctx.evt.obj.zone === 'battlefield' && /copy of (it|that creature|that permanent)\b/i.test(ctx.abilityText || e.text || '') ? ctx.evt.obj : null;
     const [orig] = it ? [it] : aimed ? chosen(g, e, ctx, () => { ctx.copyTarget = true; try { return g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx); } finally { ctx.copyTarget = false; } }) : g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx);
     if (ctx.announcing || !orig) return false;
@@ -2320,6 +2383,16 @@ const OPS = {
     return fromGraveyard(g, e, ctx, e.zone_to || 'hand');
   },
   reanimate(g, e, ctx) {
+    // "…then puts all cards they exiled this way onto the battlefield" (Living Death): each player's own cards, still in exile
+    // as the same objects, onto that player's battlefield, all at once.
+    if (e.zone_from === 'exile' && ctx.exiledEach && /\bcards they exiled this way\b/i.test(e.text || '')) {
+      if (ctx.announcing) return false;
+      const back = ctx.exiledEach.map(x => ({ h: x.h, cs: x.cards.filter(y => y.c.zone === 'exile' && (y.c.moves || 0) === y.moves).map(y => y.c) }));
+      ctx.exiledEach = null; ctx.last = [];
+      for (const { h, cs } of back) for (const c of cs) { h.move(c, 'battlefield'); if (c.zone === 'battlefield') { ctx.last.push(c); g.note(`    ${c.def.name} → ${h.name}'s battlefield`); } }
+      for (const { h } of back) h.flush();
+      return ctx.last.length > 0;
+    }
     // "Return the top creature card of your graveyard to the battlefield" (Corpse Dance): no target; the newest creature card there.
     if (/^the top creature card of your graveyard$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) {
       if (ctx.announcing) return false;
@@ -2391,9 +2464,12 @@ const OPS = {
     // "Exile this Saga, then return it to the battlefield transformed under your control" (Tribute to Horobi, 714.4 aside: the
     // exile op before this one moved it): the card the ability's source was, now in exile, back face up.
     if ((e.zone_from === 'exile' && e.zone_to === 'battlefield' && /return this card transformed/i.test(e.text || ''))
-      || (e.zone_to === 'battlefield' && /^then return it to the battlefield transformed under your control\.?$/i.test(String(e.text || '').trim()) && ctx.src && ctx.src.zone === 'exile' && g.you.exile.includes(ctx.src))) {
+      || (e.zone_to === 'battlefield' && /^then return it to the battlefield transformed under your control\.?$/i.test(String(e.text || '').trim()) && ctx.src && ctx.src.zone === 'exile' && g.you.exile.includes(ctx.src))
+      // "When enchanted creature dies, return it …, then return this card to the battlefield transformed under your control"
+      // (Journey to Eternity): the Aura went to its owner's graveyard (704.5m) before the trigger resolved; that card, back face up.
+      || (ctx.src && ctx.src.zone === 'graveyard' && g.you.graveyard.includes(ctx.src) && /\breturn this card to the battlefield transformed under your control\b/i.test(String(e.text || '') + ' ' + (ctx.abilityText || '')))) {
       const o = ctx.src;
-      if (ctx.announcing || !o || o.zone !== 'exile' || !(o.frontDef || o.def).backDef) return false;
+      if (ctx.announcing || !o || (o.zone !== 'exile' && o.zone !== 'graveyard') || !(o.frontDef || o.def).backDef) return false;
       if (o.frontDef) { o.def = o.frontDef; o.frontDef = null; }
       const back = o.def.backDef; o.frontDef = o.def; o.def = back;
       g.move(o, 'battlefield'); if (o.zone !== 'battlefield') { o.def = o.frontDef; o.frontDef = null; return false; }
@@ -2609,6 +2685,24 @@ const OPS = {
       return !!(!ctx.announcing && h && !h.eliminated && h.manifest(null, false));
     }
     if (side(e, ctx, 'you') !== 'you') return false;
+    // "Choose target nonland permanent card in your graveyard. If you haven't cast a spell this turn, you may cast that card."
+    // (Conduit of Worlds): the card is targeted as the ability goes on the stack (announce: CHOOSE_GY_CAST); on resolution
+    // the condition is the effect's own, and the card is cast then (608.2g), for its mana cost, from the graveyard.
+    if (from === 'graveyard' && CHOOSE_GY_CAST.test(ctx.abilityText || '')) {
+      const ff = Object.assign({}, f, { types: null, text: null });
+      const permOnly = /\bnonland permanent card\b/i.test(ctx.abilityText || '');
+      const cands = () => g.you.graveyard.filter(o => o !== ctx.src && (!permOnly || (o.def.isPermanent && !o.def.isLand)) && F.matches(g, ff, o, ctx.src));
+      const pick = chosen(g, e, ctx, () => (g.pilot.chooseCards(g, cands(), 1, 'stack', `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose target card in your graveyard`) || []).slice(0, 1));
+      if (ctx.announcing) return false;
+      const o = (pick || []).find(x => x && x.zone === 'graveyard' && g.you.graveyard.includes(x));
+      if (!o) return false;
+      if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'You may cast ' + o.def.name + ' from your graveyard')) return false;
+      const info = g.castable(o, 'hand');
+      if (!info) { g.note(`    can't cast ${o.def.name} now`); return false; }
+      g.note(`    cast ${o.def.name} from the graveyard`);
+      g.cast(o, info);
+      return true;
+    }
     // "You may play an additional land this turn" filed as a play from hand (Enter the Unknown).
     if (/^you may play (?:an?|one|two|three|\d+) additional lands? this turn\.?$/i.test(String(e.text || '').trim())) return extraLandThisTurn(g, e, ctx);
     // Manifest / cloak / manifest dread: the top card (or a card from hand) onto the battlefield face down as a 2/2.
@@ -2654,10 +2748,11 @@ const OPS = {
     if (from === 'library' && to === 'battlefield' && !ctx.revealed && ctx.last && ctx.last.length && ctx.last.every(o => o.zone === 'library')) ctx.revealed = ctx.last;
     const cands = g.you.hand.filter(o => o.def.isPermanent && F.matches(g, f, o, ctx.src) && !(o.def.isLegendary && g.bf.some(b => b.def.name === o.def.name)));
       // "Put up to two creature cards from your hand onto the battlefield" (Tooth and Nail): that many, at once.
-      const upTo = /\bup to (two|three|four|five|\d+)\b/i.exec(e.text || '');
-      const k = upTo ? ({ two: 2, three: 3, four: 4, five: 5 }[upTo[1].toLowerCase()] || +upTo[1]) : 1;
+      // "Put any number of land cards from your hand onto the battlefield tapped" (Wrenn and Seven's 0): every one, or fewer.
+      const upTo = /\bup to (two|three|four|five|\d+)\b/i.exec(e.text || ''), anyNum = /\bany number of\b/i.test(e.text || '');
+      const k = anyNum ? cands.length : upTo ? ({ two: 2, three: 3, four: 4, five: 5 }[upTo[1].toLowerCase()] || +upTo[1]) : 1;
       const picks = [];
-      for (const o of (g.pilot.chooseCards(g, cands, k, 'battlefield') || []).filter(o => cands.includes(o))) { if (picks.length >= k) break; if (o.def.isLegendary && picks.some(p => p.def.name === o.def.name)) continue; picks.push(o); }
+      for (const o of ((upTo || anyNum) && g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, k, 'battlefield') : g.pilot.chooseCards(g, cands, k, 'battlefield') || []).filter(o => cands.includes(o))) { if (picks.length >= k) break; if (o.def.isLegendary && picks.some(p => p.def.name === o.def.name)) continue; picks.push(o); }
       if (!picks.length) return false;
       for (const pick of picks) {
         g.note(`    put ${pick.def.name} onto the battlefield`);
@@ -2757,7 +2852,7 @@ const OPS = {
         if (one) { one.playableUntil = g.turnSeq; one.anyMana = anyMana; return true; }
         return false;
       }
-      const forever = !e.duration && /for as long as (it|they) remains? exiled/i.test(at);
+      const forever = (!e.duration || e.duration === 'while_condition' || e.duration === 'permanent') && /for as long as (it|they) remains? exiled/i.test(at);   // (Valakut Exploration's data says while_condition)
       const until = forever ? Infinity : e.duration === 'until_your_next_turn' ? g.turnSeq + 1 : g.turnSeq;
       for (const o of pool) { o.playableUntil = until; if (anyMana) o.anyMana = true; }
       return pool.length > 0;
@@ -2824,6 +2919,9 @@ const OPS = {
       if (free) { const info = g.castable(c, 'free'); if (info) { g.cast(c, info); return true; } }
       return false;
     }
+    // "Exile the top card of your library. You may play that card …" when the exile before it found nothing (an empty
+    // library): nothing to play.
+    if (from === 'exile' && !ctx.announcing && ctx.prevDid === false && !(ctx.last || []).length && /\b(?:that card|those cards|them|it)\b/i.test(e.text || '')) return false;
     return skip(g, ctx, 'play/cast permission: ' + (e.text || `${from || '?'} → ${to || '?'}`).slice(0, 80));
   },
   extra_turn(g, e, ctx) {
@@ -2892,10 +2990,19 @@ const OPS = {
     // A spell copying "target instant or sorcery spell" with no trigger to name it: the newest other spell of ours that is not
     // itself a copier (a copy of Reverberate aims where Reverberate aimed, never at Reverberate — that chain never ends).
     // "Copy target instant or sorcery spell": the spell is chosen as this is cast or goes on the stack.
-    const aimedS = !orig && !!T && isTargeted(e) && /\btarget\b[^.]*\bspell\b/i.test(e.text || '');
+    // (the data may keep only part of the sentence as the effect's text — Double Major's is "except it isn't legendary …" —
+    // then the target's own object says it is a spell)
+    const aimedS = !orig && !!T && isTargeted(e) && (/\btarget\b[^.]*\bspell\b/i.test(e.text || '') || (!/\btarget\b/i.test(e.text || '') && ((e.target.object && e.target.object.types) || []).includes('spell')));
     if (ctx.announcing && !aimedS) return false;
     if (aimedS) {
-      const pick = () => { const x = T.stack.slice().reverse().find(x => x.kind === 'spell' && x.g === g && !x.obj.def.isPermanent && !x.copy && x.obj !== ctx.src && !(x.effs || []).some(z => z.op === 'copy_spell')); return x ? [x] : []; };
+      // The spell's kind is the target's own words: "target creature spell" (Double Major) is a permanent spell, "target
+      // instant or sorcery spell" is not, "target spell" is either.
+      const kindOk = o => copySpellKindOk(e, at, o);
+      const pick = () => {
+        const cs = T.stack.slice().reverse().filter(x => x.kind === 'spell' && x.g === g && x.obj && kindOk(x.obj) && !x.copy && x.obj !== ctx.src && !(x.effs || []).some(z => z.op === 'copy_spell'));
+        const x = cs.length > 1 && g.pilot.chooseCopySpell ? g.pilot.chooseCopySpell(g, cs, ctx.src) : cs[0];
+        return x && cs.includes(x) ? [x] : [];
+      };
       const [pi] = chosen(g, e, ctx, pick);
       if (ctx.announcing) return false;
       if (ctx.announced && ctx.announced.has(e)) { if (!pi) return false; orig = pi.obj; }
@@ -2919,6 +3026,12 @@ const OPS = {
     // Loop guard: copies that keep making copies (a chain the rules would let a player stop) end after 300 in a turn.
     if (g._copyTurn !== g.turnKey) { g._copyTurn = g.turnKey; g._copyN = 0; }
     if ((g._copyN += aims.length) > 300) { if (g._copyN - aims.length <= 300) { g.note('    (spell copies: 300 this turn — the chain stops)'); g.skip('(kernel)', 'spell copy chain stopped at 300 a turn'); } return false; }
+    // A copy of a permanent spell is a spell on the stack too; it becomes a token as it resolves (707.10, 608.3f). "Except
+    // it isn't legendary [if the spell is legendary]" is part of what the copy is (707.9b).
+    if (d.isPermanent && origItem) {
+      const notLeg = /\bexcept (?:it )?(?:isn'?t|is not) legendary\b/i.test(at);
+      return copyStackSpell(g, origItem, aims.length, null, notLeg ? { tokenDef: cd => (cd.isLegendary ? Object.assign(Object.create(cd), { isLegendary: false, supertypes: new Set([...(cd.supertypes || [])].filter(x => x !== 'legendary')) }) : cd) } : undefined);
+    }
     g.note(`    copy ${d.name}${aims.length > 1 ? ' ×' + aims.length : ''}`);
     for (const aim of aims) {
       if (d.isPermanent) { g.createToken(d, {}); continue; }
@@ -3018,6 +3131,13 @@ const OPS = {
 
   // Resolving these changes nothing a goldfish can observe.
   restriction(g, e, ctx) {
+    // "You get an emblem with "You have no maximum hand size."" (Wrenn and Seven): an emblem Game#noMaxHand reads.
+    if (/\byou get an emblem with "you have no maximum hand size\.?"/i.test(e.text || '') && e.target && e.target.who === 'you') {
+      if (ctx.announcing) return false;
+      (g.emblems = g.emblems || []).push({ text: 'You have no maximum hand size.', from: cardName(ctx), effects: [] }); g.dirty();
+      g.note('    you get an emblem: You have no maximum hand size.');
+      return true;
+    }
     // "Until your next turn, your life total can't change" (Teferi's Protection; Perch Protection's two restriction records):
     // Game#lifeFrozen through this player's turnSeq now.
     if (/\byour life total can'?t change\b/i.test(e.text || '') && e.target && e.target.who === 'you' && !e.target.object) {
@@ -3865,14 +3985,30 @@ function peek(g, e, ctx) {
   return true;
 }
 
+/**
+ * Scry N / surveil N (701.22, 701.25): look at the top N; any number go away (to the bottom in any order / into the graveyard),
+ * the rest back on top in any order. pilot.chooseScry(g, cards, away) → { top: [top first], away: [in the order they go] }.
+ */
+function scryCards(g, n, away) {
+  const cards = g.you.library.slice(0, n);
+  if (!cards.length) return;
+  const r = (g.pilot.chooseScry && g.pilot.chooseScry(g, cards, away)) || { top: cards.filter(o => g.pilot.keepOnTop(g, o)) };
+  const top = [...new Set((r.top || []).filter(o => cards.includes(o)))];
+  const gone = (r.away || []).filter(o => cards.includes(o) && !top.includes(o));
+  for (const o of cards) if (!top.includes(o) && !gone.includes(o)) gone.push(o);
+  // the kept ones, in the chosen order, on top
+  const lib = g.you.library;
+  for (const o of cards) lib.splice(lib.indexOf(o), 1);
+  lib.unshift(...top, ...gone);
+  for (const o of gone) { if (away === 'graveyard') g.move(o, 'graveyard'); else g.move(o, 'library', { bottom: true }); }
+  if (g.opts.trace) g.note(`    ${away === 'graveyard' ? 'surveil' : 'scry'} ${cards.length}: ${top.length} on top${gone.length ? ', ' + gone.length + (away === 'graveyard' ? ' into the graveyard' : ' on the bottom') : ''}`);
+  g.dirty();
+}
 function scryLike(g, e, ctx, away) {
   if (side(e, ctx, 'you') !== 'you') return false;
   const n = F.quantity(g, e.n, ctx, 1);
   if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'scry amount');
-  for (const o of g.you.library.slice(0, n)) {
-    if (g.pilot.keepOnTop(g, o)) continue;
-    if (away === 'graveyard') g.move(o, 'graveyard'); else { g.move(o, 'hand'); g.move(o, 'library', { bottom: true }); }
-  }
+  scryCards(g, n, away);
   g.emit('scry_or_surveil');
   return true;
 }
@@ -3978,6 +4114,17 @@ function fromGraveyard(g, e, ctx, to) {
       if (ctx.last.length) g.note(`    onto the battlefield under your control: ${ctx.last.map(o => o.def.name).join(', ')}`);
       return ctx.last.length > 0;
     } }
+  // "Put all land cards revealed this way into your hand" (Wrenn and Seven) filed as a return from the library: the cards
+  // just revealed that are still there, not the graveyard.
+  if (e.zone_from === 'library' && ctx.revealed && /\brevealed this way\b/i.test(e.text || '')) {
+    if (ctx.announcing) return false;
+    const rv = ctx.revealed.filter(o => o.zone === 'library' && F.matches(g, f, o, ctx.src));
+    const picks = (f.all || /^(?:put|return) (?:each|all)\b/i.test(String(e.text || '').trim())) ? rv : g.pilot.chooseCards(g, rv, Math.min(F.quantity(g, e.n, ctx, 1) || 1, rv.length), to);
+    for (const o of picks) g.move(o, to === 'battlefield' ? 'battlefield' : to === 'graveyard' ? 'graveyard' : 'hand', /\btapped\b/i.test(e.text || '') ? { tapped: true } : undefined);
+    ctx.last = picks;
+    if (picks.length) g.note(`    ${picks.map(o => o.def.name).join(', ')} → ${to}`);
+    return picks.length > 0;
+  }
   let cands = g.you.graveyard.filter(o => o !== ctx.src && (to !== 'battlefield' || o.def.isPermanent) && F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj));
   if (ctx.milled && FROM_REVEALED.test(e.text || '')) cands = cands.filter(o => ctx.milled.includes(o));   // "a card from among those cards"
   let n = (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1;
@@ -4193,21 +4340,38 @@ function winterReturn(g) {
 // Braids, Arisen Nightmare: sacrifice something cheap; each opponent either sacrifices a permanent sharing a type
 // with it or loses 2 life and hands you a card.
 const BRAIDS = /each opponent may sacrifice a permanent (?:of their choice )?that shares a card type with it/i;
-function braidsEnd(g, ctx) {
+function braidsEnd(g, ctx, list) {
   if (!g.table) return false;
-  const lands = g.bf.filter(o => o.def.isLand).length;
-  const worth = o => (o.isToken ? 0 : g.isCreature(o) && o.def.mv <= 2 ? 1 + o.def.mv : o.def.isLand && lands >= 9 && o.def.supertypes.has('basic') ? 4 : null);
-  const mine = g.bf.filter(o => o !== ctx.src && !o.isCommander && worth(o) != null).sort((x, y) => worth(x) - worth(y))[0];
-  if (!mine) return false;
-  const kinds = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker'].filter(t => mine.def.types.has(t));
-  g.sacrifice(mine);
-  let cards = 0;
-  for (const p of g.livingOpps()) {
-    const spare = p.game.bf.find(o => o.isToken && kinds.some(t => o.def.types.has(t)));
-    if (spare) { p.game.sacrifice(spare); g.note(`    ${p.game.name} sacrifices ${spare.def.name}`); }
-    else { g.loseLifeOpp(p, 2); cards++; g.note(`    ${p.game.name} loses 2`); }
-  }
-  if (cards) { g.note(`    draw ${cards}`); g.draw(cards); }
+  // Each sentence runs in its own coverage frame (engine2/sim/coverage.js), credited only for what it really did.
+  const part = (e, fn) => { const fr = e && COV.COV.on ? COV.enter(g, e, ctx) : null; let r = false; try { r = fn(); ctx.prevDid = !!r; } finally { if (fr) COV.leave(fr, ctx); } return r; };
+  const branch = list && list[1] && list[1].op === 'branch' ? list[1] : null, sub = (branch && branch.sub) || [];
+  const KINDS = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker'];
+  let pick = null, kinds = [];
+  // "You may sacrifice an artifact, creature, enchantment, land, or planeswalker": any of yours (Braids too); the person is asked.
+  const did = part(list && list[0], () => {
+    const mine = g.bf.filter(o => o.zone === 'battlefield' && KINDS.some(t => o.def.types.has(t)));
+    pick = mine.length ? g.pilot.chooseMaySacrifice(g, mine, ctx.src, { why: 'braids' }) : null;
+    if (!pick || !mine.includes(pick)) return false;
+    kinds = KINDS.filter(t => pick.def.types.has(t));     // its card types as it last existed (608.2h)
+    return g.sacrifice(pick);
+  });
+  if (!did) return false;
+  part(branch, () => {
+    // "If you do, each opponent may sacrifice a permanent of their choice that shares a card type with it": in turn order (101.4),
+    // then all at once. "For each opponent who doesn't, that player loses 2 life and you draw a card."
+    const answers = [];
+    for (const p of g.livingOpps()) {
+      const og = p.game, cands = og.bf.filter(o => kinds.some(t => o.def.types.has(t)));
+      const s = cands.length ? og.pilot.chooseMaySacrifice(og, cands, ctx.src, { why: 'braids_answer', kinds, shares: pick }) : null;
+      answers.push({ p, s: s && cands.includes(s) ? s : null });
+    }
+    part(sub[0], () => { let n = 0; for (const a of answers) if (a.s && a.p.game.sacrifice(a.s)) { n++; g.note(`    ${a.p.game.name} sacrifices ${a.s.def.name}`); } else a.s = null; return n > 0; });
+    const lost = answers.filter(a => !a.s);
+    part(sub[1], () => { for (const { p } of lost) { g.loseLifeOpp(p, 2); g.note(`    ${p.game.name} does not sacrifice and loses 2 life`); } return lost.length > 0; });
+    part(sub[2], () => { if (!lost.length) return false; g.note(`    draw ${lost.length}`); g.draw(lost.length); return true; });
+    g.table.settle();
+    return true;
+  });
   return true;
 }
 
@@ -4292,7 +4456,7 @@ function thoseOp(g, e, ctx) {
   return Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: undefined, up_to: undefined, object: { types: f.types, all: true, among: ctx.those, amongAt: ctx.thoseAt } }) });
 }
 function runList(g, list, ctx) {
-  if (ctx.trigger && !ctx.announcing && list && list.length && BRAIDS.test(ctx.abilityText || '') && list[0].op === 'sacrifice_forced') return braidsEnd(g, ctx);
+  if (ctx.trigger && !ctx.announcing && list && list.length && BRAIDS.test(ctx.abilityText || '') && list[0].op === 'sacrifice_forced') return braidsEnd(g, ctx, list);
   if (ctx.trigger && !ctx.announcing && list && list.length && WINTER.test(ctx.abilityText || '') && list[0].op === 'exile') return winterReturn(g);
   let any = false;
   if (ctx.phantom == null) ctx.phantom = (list || []).some(isPhantom);
@@ -4563,14 +4727,13 @@ function runList(g, list, ctx) {
     }
     // "Choose target creature card in your graveyard. If that card's mana value is … return it to the battlefield.
     //  Otherwise, put it into your hand." (Meren): choose the card first; both arms then act on it.
-    if (e.op === 'branch' && e.target && e.target.object && e.target.object.zone === 'graveyard' && /\bthat card\b/i.test((e.condition && e.condition.text) || '')) {
+    // The card is a target (115.1): chosen as the trigger goes on the stack (announce: chooseThatCard), and if it has left the
+    // graveyard by then (a new object, 400.7) the ability does nothing (608.2b).
+    if (isThatCardBranch(e)) {
       if (ctx.announcing) return did;
-      const f = Object.assign({}, e.target.object, { zone: null, controller: null });
-      const cands = g.you.graveyard.filter(o => o !== ctx.src && F.matches(g, f, o, ctx.src));
-      if (!cands.length) { ctx.lastCond = null; ctx.skipChosen = true; ctx.prevDid = false; continue; }
-      ctx.chosen = null;
-      const fits = cands.filter(o => { ctx.chosen = o; const r = F.condition(g, e.condition, ctx); return r === true; });
-      ctx.chosen = g.pilot.chooseCards(g, fits.length ? fits : cands, 1, fits.length ? 'battlefield' : 'hand')[0] || null;
+      const pinned = ctx.picked && ctx.announced && ctx.announced.has(e);
+      ctx.chosen = pinned ? (ctx.picked.get(e) || []).filter(o => legalTarget(g, o, ctx))[0] || null : chooseThatCard(g, e, ctx);
+      if (!ctx.chosen) { ctx.lastCond = null; ctx.skipChosen = true; ctx.prevDid = false; continue; }
       ctx.skipChosen = false;
     }
     if (ctx.skipChosen && e.condition && /^otherwise\b/i.test(String(e.condition.text || '').trim())) { ctx.skipChosen = false; continue; }
@@ -4875,15 +5038,26 @@ function runList(g, list, ctx) {
       const n = parseInt(ctx.src.def.keywords.get('hideaway'), 10) || 4, top = g.you.library.slice(0, n);
       const pick = (g.pilot.chooseHideaway ? g.pilot.chooseHideaway(g, top, ctx.src) : null) || top.filter(o => !o.def.isLand).sort((a, b) => g.pilot.priority(g, b) - g.pilot.priority(g, a) || b.def.mv - a.def.mv)[0] || top[0];
       if (pick) { g.move(pick, 'exile'); ctx.src.hidden = pick; g.note(`    hideaway: a card is exiled face down under ${ctx.src.def.name}`); }
-      for (const o of top) if (o !== pick && o.zone === 'library') g.move(o, 'library', { bottom: true });
-      if (ctx.next && ctx.next.op === 'tuck') ctx.skipNext = true;
+      // …and the rest on the bottom in a random order (702.75a): done here, so the data's own "then put the rest on the bottom"
+      // clause is this one (credited, not run again)
+      for (const o of g.shuffle(top.filter(o => o !== pick && o.zone === 'library'))) g.move(o, 'library', { bottom: true });
+      if (ctx.next && ctx.next.op === 'tuck') { ctx.skipNext = true; COV.paid(ctx.next, g); }
       ctx.prevDid = !!pick; any = any || !!pick; continue;
     }
-    if (e.op === 'play_from_zone' && e.zone_from === 'exile' && /play the exiled card without paying its mana cost/i.test(e.text || '') && ctx.src && ctx.src.hidden) {
+    // (nothing hidden under it — already played, or it is a new object since: the ability does nothing)
+    if (e.op === 'play_from_zone' && e.zone_from === 'exile' && /play the exiled card without paying its mana cost/i.test(e.text || '') && ctx.src && (ctx.src.hidden || ctx.src.def.keywords.has('hideaway'))) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const c = ctx.src.hidden; let did = false;
-      if (c.zone === 'exile') {
-        if (c.def.isLand) { g.note(`    play ${c.def.name} (hideaway)`); g.move(c, 'battlefield'); did = true; }
+      if (!c) { g.note(`    ${ctx.src.def.name}: no card exiled with it — nothing to play`); ctx.prevDid = false; continue; }
+      // "You may play …": the person may decline (the AI always plays it)
+      const may = /\byou may play\b/i.test(ctx.abilityText || '') && g.pilot.chooseMay && c.zone === 'exile' && !g.pilot.chooseMay(g, ctx, 'You may play ' + c.def.name + ' without paying its mana cost.');
+      if (c.zone === 'exile' && !may) {
+        // a land is played, not put: only on your turn with a land play left (305.2b, 305.3), and it counts as your land for the turn
+        if (c.def.isLand) {
+          const T = g.table, mine = !T || T.active === g;
+          if (mine && g.you.landsPlayed < g.landPlays()) { g.note(`    play ${c.def.name} (hideaway)`); ctx.src.hidden = null; g.playLand(c); did = true; }
+          else g.note(`    ${c.def.name} (hideaway) can't be played: ${mine ? 'no land play left this turn' : "it isn't your turn"}`);
+        }
         else { const info = g.castable(c, 'free'); if (info) { g.note(`    ${c.def.name} from hideaway`); c.castFree = true; ctx.src.hidden = null; g.cast(c, info); did = true; } }
       }
       ctx.prevDid = did; any = any || did; continue;
@@ -5154,7 +5328,23 @@ function graveyardReady(g, list, ctx, min) {
       if (rest.length) g.note(`    ${rest.length} other revealed card${rest.length === 1 ? '' : 's'} into the graveyard`);
       return rest.length > 0;
     }
+    // "…if there are cards exiled with this enchantment, put them into their owner's graveyard, then this enchantment deals
+    // that much damage to each opponent" (Valakut Exploration): the cards its own exile marked, wherever they are exiled;
+    // "that much" is how many went (ctx.amount).
+    if (e.zone_from === 'exile' && /^put (?:them|those cards) into their owners?'?s?'? graveyards?$/i.test(String(e.text || '').trim()) && /\bexiled with (?:this \w+|~)\b/i.test(String(ctx.abilityText || ''))) {
+      if (ctx.announcing) return false;
+      let n = 0;
+      for (const h of (g.table ? g.table.games : [g])) for (const o of h.you.exile.slice()) if (o.exiledWith && o.exiledWith === ctx.src) { h.move(o, 'graveyard'); n++; }
+      ctx.amount = n; if (n) g.note(`    ${n} card${n === 1 ? '' : 's'} from exile into the graveyard`);
+      return n > 0;
+    }
     return mill0.call(this, g, e, ctx);
+  }; }
+// "…deals that much damage" after a step that counted (ctx.amount): that number, not the data's own count.
+{ const damage0 = OPS.damage;
+  OPS.damage = function (g, e, ctx) {
+    if (!ctx.announcing && ctx.amount != null && /\bdeals? that much damage\b/i.test(String(e.text || '')) && e.n && e.n.kind === 'count') return damage0.call(this, g, Object.assign({}, e, { n: { kind: 'fixed', value: ctx.amount } }), ctx);
+    return damage0.call(this, g, e, ctx);
   }; }
 
 // "…cards exiled with this artifact" (Serpent's Soul-Jar): what an exile by such a source put there is marked as its.
@@ -5271,4 +5461,4 @@ function isDrawWatch(e) { return !!e && e.op === 'grant_ability' && DRAW_WATCH.t
   };
 }
 
-module.exports = { isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };
+module.exports = { copySpellAim, copySpellKindOk, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };
