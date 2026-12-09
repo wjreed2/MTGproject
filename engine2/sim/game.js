@@ -12,8 +12,9 @@ const RM = require('./read/add_mana');
 // human pilot plugs into.
 
 const { parseCost, cloneCost, phyWay, parseProduced, planPayment, spentNeeds, costsFor } = require('./mana');
-const { tokenDef, copyFace, cloneIR, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_SPELLED, keywordSpelled, isManaAbility } = require('./cards');
+const { keywordTriggerRecs, tokenDef, copyFace, cloneIR, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_SPELLED, keywordSpelled, isManaAbility } = require('./cards');
 const F = require('./filter');
+const RPC = require('./read/put_counter');
 const DE = require('./damage-events');
 const BE = require('./block-events');
 const WARD = require('./ward');
@@ -29,6 +30,7 @@ const effects = require('./effects');
 const COV = require('./coverage');
 const AURA_KEY = { op: 'aura_target' };          // an Aura spell's target in its ctx.picked / ctx.tpPick
 const R = require('./rules');
+const RD_GK = require('./read/grant_keyword');
 const { makeOpponent } = require('./opponent');
 
 const START_LIFE = 40, OPPONENTS = 3, MAX_HAND = 7;
@@ -104,6 +106,26 @@ function noMaxHandDef(d) {
   if (d._noMax !== undefined) return d._noMax;
   const unq = String(d.text || '').replace(/"[^"]*"/g, '');
   return (d._noMax = /(?:^|\n|\. )you have no maximum hand size\b/i.test(unq) || (d.statics || []).some(rec => /^you have no maximum hand size\.?$/i.test(String(rec.a.text || '').trim())));
+}
+/**
+ * A static grant_keyword applied to a permanent's characteristics (read once: engine2/sim/read/grant_keyword.js). The
+ * keyword, and for protection its quality (ch.prot: "from black and from green"; "the chosen color" = the source's choice).
+ */
+/** A grant that is not a keyword on a permanent: the player's, cards' in a zone, spells', a cast permission, or unread. */
+const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
+const KW_TRIG = new Set(['annihilator', 'extort', 'evolve']);
+const offPermanent = rd => !!rd && (!!rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere' || rd.form === 'spell_kw' || rd.form === 'cast_flash' || rd.form === 'flash_turn');
+const TYPE_PLURAL = { creature: 'creatures', artifact: 'artifacts', enchantment: 'enchantments', instant: 'instants', sorcery: 'sorceries', planeswalker: 'planeswalkers', land: 'lands', battle: 'battles', kindred: 'kindred' };
+function grantStatic(ch, rd, src) {
+  if (!rd || offPermanent(rd)) return;
+  if (rd.form === 'hexproof_from') { const c = rd.hexFrom === 'chosen' ? src && src.chosenColor : rd.hexFrom; if (c) (ch.hexFrom = ch.hexFrom || []).push(c); return; }
+  ch.keywords.add(rd.kw);
+  if (rd.form === 'protection') {
+    const q = rd.protChosenType ? (src && src.chosenCardType ? 'from ' + TYPE_PLURAL[src.chosenCardType] : null) : rd.protChoose ? (src && src.chosenColor ? 'from ' + ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[src.chosenColor] : null) : rd.prot;
+    if (q) { (ch.prot = ch.prot || []).push(q); (ch.protSrc = ch.protSrc || [])[ch.prot.length - 1] = src; }
+  }
+  // the number of a granted annihilator / crew / mobilize instance (Game#kwParamList)
+  if (rd.n != null || rd.mobilize != null) { const kp = ch.kwParam || (ch.kwParam = {}); (kp[rd.kw] = kp[rd.kw] || []).push(rd.mobilize != null ? rd.mobilize : rd.n); }
 }
 class Game {
   constructor(deck, opts) {
@@ -255,17 +277,19 @@ class Game {
         }
         // Old Way Phyrexian: "Creatures you control with toxic lose toxic and gain infect." Applied after every other grant
         // (_chars), so a creature that was given toxic loses it too (613.8 dependency).
-        { const lg = e.op === 'grant_keyword' && /^creatures you control with ([a-z]+) lose \1 and gain ([a-z]+)\.?$/i.exec(String(a.text || '').trim());
-          if (lg) { out.push({ src, e: { op: 'lose_gain', lose: lg[1].toLowerCase(), gain: lg[2].toLowerCase() }, filter: { types: ['creature'], controller: 'you' }, self: false, cross: false }); continue; } }
+        // grant_keyword statics: the wording is read once (engine2/sim/read/grant_keyword.js, e.rd). An unread grant is a
+        // gap (Game#audit) and grants nothing.
+        const grd = e.op === 'grant_keyword' ? RD_GK.read(e, a, src.def) : null;
+        if (grd && offPermanent(grd)) continue;
+        // Old Way Phyrexian: "Creatures you control with toxic lose toxic and gain infect." Applied after every other grant
+        // (_chars), so a creature that was given toxic loses it too (613.8 dependency).
+        if (grd && grd.subject && grd.subject.lose) { out.push({ src, e: { op: 'lose_gain', lose: grd.subject.lose, gain: grd.subject.gain }, filter: { types: ['creature'], controller: 'you' }, self: false, cross: false }); continue; }
         if (e.op !== 'pump' && e.op !== 'grant_keyword' && e.op !== 'set_pt') continue;
         // "Creatures you control have trample." with no target in the data (Archetype of Aggression): all of them, not itself only.
-        if (!filter && e.op === 'grant_keyword' && /^(other )?creatures you control have [a-z ]+\.?$/i.test(String(a.text || '').trim())) { out.push({ src, e, filter: Object.assign({ types: ['creature'], controller: 'you' }, /^other /i.test(String(a.text).trim()) ? { other: true } : {}), self: false, cross: false }); continue; }
+        if (!filter && grd && grd.subject && grd.subject.all) { out.push({ src, e, filter: Object.assign({ types: ['creature'], controller: 'you' }, grd.subject.other ? { other: true } : {}), self: false, cross: false }); continue; }
         // "Attacking Elves you control have deathtouch" (Elderfang Venom) with no target in the data, on a noncreature:
-        // the subject is read off the text — that subtype of yours, attacking ones when it says so (condition "Attacking").
-        if (!filter && e.op === 'grant_keyword' && !src.def.isCreature && !src.def.isAura && !src.def.isEquipment) {
-          const sm = /^(?:(attacking|blocking) )?([a-z]+?)(?:e?s)? you control have ([a-z ]+)\.?$/i.exec(String(a.text || '').trim());
-          if (sm && !/^(creature|permanent|land|artifact)$/i.test(sm[2])) { out.push({ src, e, filter: { types: ['creature'], sub: [sm[2][0].toUpperCase() + sm[2].slice(1).toLowerCase()], controller: 'you' }, self: false, cross: false }); continue; }
-        }
+        // that subtype of yours (attacking ones by the condition "Attacking").
+        if (!filter && grd && grd.subject && grd.subject.sub) { out.push({ src, e, filter: { types: ['creature'], sub: [grd.subject.sub], controller: 'you' }, self: false, cross: false }); continue; }
         // "this creature gets…" with no filter: applies to the source itself.
         // "All creatures…" / "creatures your opponents control…" reach the other seats at a table.
         out.push({ src, e, filter, self: !filter, cross: !!filter && (filter.controller === 'opp' || filter.controller === 'any' || attachedAway(this, src, filter)) });
@@ -287,14 +311,14 @@ class Game {
     if (c.xEpoch !== T.epoch) { c.xEpoch = T.epoch; c.x = new Map(); }
     let ch = c.x.get(obj.id);
     if (ch) return ch;
-    ch = { power: base.power, toughness: base.toughness, keywords: new Set(base.keywords) };
+    ch = { power: base.power, toughness: base.toughness, keywords: new Set(base.keywords), prot: base.prot && base.prot.slice(), protSrc: base.protSrc && base.protSrc.slice(), kwParam: base.kwParam && JSON.parse(JSON.stringify(base.kwParam)), hexFrom: base.hexFrom && base.hexFrom.slice() };
     c.x.set(obj.id, ch);
     for (const { sg, ce } of xs) {
       const e = ce.e;
       if (!F.matches(sg, ce.filter, obj, ce.src, null, { basePT: true })) continue;
       if (e.condition && F.condition(sg, e.condition, { src: ce.src, obj }) !== true) continue;
       if (COV.COV.on) COV.staticHit(ce.src, ce.rec, sg);
-      if (e.op === 'grant_keyword') { if (e.keyword && !(obj.blank && (ce.src.ts || 0) < obj.blank.ts)) ch.keywords.add(String(e.keyword).toLowerCase()); continue; }
+      if (e.op === 'grant_keyword') { if (e.keyword && !(obj.blank && (ce.src.ts || 0) < obj.blank.ts)) grantStatic(ch, RD_GK.read(e, ce.rec && ce.rec.a, ce.src.def), ce.src); continue; }
       if (e.op !== 'pump') continue;
       const pump = e.pump || pumpFromText(e.text || '');
       if (!pump) continue;
@@ -353,10 +377,10 @@ class Game {
       const { src, e } = ce;
       if (ce.self ? src !== obj : !F.matches(this, ce.filter, obj, src, null, { basePT: true })) continue;
       ctx.obj = obj;
-      if (e.condition) { ctx.src = src; if (this._staticCond(c, e.condition, ctx) !== true) continue; }
+      if (e.condition) { ctx.src = src; const cr = this._staticCond(c, e.condition, ctx); if (cr == null && e.op === 'grant_keyword') this.skip(src.def.frontName || src.def.name, 'grant_keyword: condition not read: ' + (e.condition.text || '(no words)')); if (cr !== true) continue; }
       ctx.src = src;
       if (COV.COV.on) COV.staticHit(src, ce.rec, this);
-      if (e.op === 'grant_keyword') { if (e.keyword && !(blk && (src.ts || 0) < blk.ts)) ch.keywords.add(String(e.keyword).toLowerCase()); continue; }
+      if (e.op === 'grant_keyword') { if (e.keyword && !(blk && (src.ts || 0) < blk.ts)) grantStatic(ch, RD_GK.read(e, ce.rec && ce.rec.a, src.def), src); continue; }
       if (e.op === 'set_pt') {
         if (src !== obj || !e.n) continue;
         const v = F.quantity(this, e.n, ctx, null);
@@ -373,7 +397,7 @@ class Game {
       ch.power += pump.p * k; ch.toughness += pump.t * k;
     }
     ch.power += plusP; ch.toughness += plusT;
-    if (obj.mods) for (const m of obj.mods) { ch.power += m.p || 0; ch.toughness += m.t || 0; if (m.kw && !(blk && (m.ts || 0) < blk.ts)) ch.keywords.add(m.kw); }
+    if (obj.mods) for (const m of obj.mods) { ch.power += m.p || 0; ch.toughness += m.t || 0; if (m.kw && !(blk && (m.ts || 0) < blk.ts)) { ch.keywords.add(m.kw); if (m.prot) (ch.prot = ch.prot || []).push(m.prot); if (m.n != null) { const kp = ch.kwParam || (ch.kwParam = {}); (kp[m.kw] = kp[m.kw] || []).push(m.n); } } }
     if (obj.mods) for (const m of obj.mods) if (m.loseKw) for (const k of m.loseKw) ch.keywords.delete(k);      // Shadowspear: lost after every gain
     for (const ce of this.continuous()) if (ce.e.op === 'lose_gain' && ch.keywords.has(ce.e.lose) && F.matches(this, ce.filter, obj, ce.src, null, { basePT: true })) { ch.keywords.delete(ce.e.lose); ch.keywords.add(ce.e.gain); }
     // Archetype of Aggression (an opponent's): "Creatures your opponents control lose trample and can't have or gain trample."
@@ -391,6 +415,7 @@ class Game {
     for (const ce of this.continuous()) {
       const e = ce.e;
       if (e.op !== 'grant_keyword' || String(e.keyword || '').toLowerCase() !== kw) continue;
+      if (offPermanent(RD_GK.read(e, ce.rec && ce.rec.a, ce.src.def))) continue;            // unread grants give nothing (as in _chars)
       if (ce.self ? ce.src !== obj : !F.matches(this, ce.filter, obj, ce.src, null, { basePT: true })) continue;
       if (e.condition && F.condition(this, e.condition, { src: ce.src, obj }) !== true) continue;
       n++;
@@ -453,6 +478,13 @@ class Game {
     if (d.keywords.has('bestow') && /you may pay [^.]* if this permanent is attached to a creature you control/i.test(d.text || '')) this.skip(name, 'trigger not read: "you may pay … if this permanent is attached to a creature you control. If you do, create a token that\'s a copy of that creature"');
     if (d.keywords.has('disturb') && disturbUnread(d.backDef)) this.skip(name, disturbUnread(d.backDef));
     { const w = K2_WRONG[d.formBase ? d.formBase.name : d.name]; if (w) this.skip(name, w); }
+    // A static grant_keyword the reader left unread (engine2/sim/read/grant_keyword.js) grants nothing: a gap. "You may cast
+    // … spells as though they had flash" is a cast permission read by live/legal.js, not a keyword on a permanent.
+    for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword') continue;
+      const rd = RD_GK.read(e, rec.a, d);
+      if (rd.unread) this.skip(name, 'grant_keyword: ' + rd.unread);
+    }
     for (const r of [].concat(d.optUnread || [], (d.backDef && d.backDef.optUnread) || [], d.formBase && d.formBase.optUnread || [])) this.skip(name, r);
     // Replicate on a permanent spell: a copy of an Aura spell would need its own target to enchant (not modelled).
     if (d.opt && d.opt.replicate && d.isAura) this.skip(name, 'replicate on an Aura spell: the copies\' Aura targets are not modelled');
@@ -530,19 +562,21 @@ class Game {
     const c = this._refresh();
     if (c.rules) return c.rules;
     const r = c.rules = { extraLands: 0, landsFromGraveyard: false, landsFromTop: false, tokenMult: 1, creatureTokenMult: 1, tokenExtra: [], tokenReplace: [],
-      counterMult: 1, counterAdd: 0, damageMods: [], labman: null, lantern: false, treasureDouble: false,
+      counterMods: [], entersExtra: [], damageMods: [], labman: null, lantern: false, treasureDouble: false,
       drawMult: 1, drawFirst: [], tokenSets: [], landsUntapped: false, proliferateMult: 1, triggerExtra: [], grantMana: [], grantActivated: [], grantTriggers: [], castFrom: [], landUnits: [] };
+    // "As long as this creature is in your graveyard, each Human creature you control enters with an additional +1/+1
+    // counter on it" (Dearly Departed, read/put_counter.js rd.extra.zone): from the graveyard
+    for (const obj of this.you.graveyard) for (const rec of obj.def.replacements || []) for (const e of (rec.a && rec.a.effects) || []) if (e.rd && e.rd.form === 'enters_extra' && e.rd.extra.zone === 'graveyard') r.entersExtra.push({ obj, x: e.rd.extra, e, rec });
     for (const obj of this.bf) {
       const d = obj.def;
       for (const rec of d.replacements) {
         if (!this.active(obj, rec)) continue;
         const k = R.classifyReplacement(rec);
         if (!k) continue;
-        if (k.kind === 'token_mult') { if (k.creatures) r.creatureTokenMult *= k.k; else r.tokenMult *= k.k; }
+        if (k.kind === 'token_mult') { if (k.scope === 'any') (r.tokenMultAny = r.tokenMultAny || []).push(k); else if (k.creatures) r.creatureTokenMult *= k.k; else r.tokenMult *= k.k; }
         else if (k.kind === 'token_extra') r.tokenExtra.push(k);
         else if (k.kind === 'token_replace') r.tokenReplace.push(k);
-        else if (k.kind === 'counter_mult') r.counterMult *= k.k;
-        else if (k.kind === 'counter_add') r.counterAdd += k.k;
+        else if (k.kind === 'counter_rd') { for (const e of rec.a.effects || []) if (e.rd && e.rd.form === 'modify') r.counterMods.push({ obj, mod: e.rd.mod, rec }); else if (e.rd && e.rd.form === 'enters_extra' && e.rd.extra.zone !== 'graveyard') r.entersExtra.push({ obj, x: e.rd.extra, e, rec }); }
         else if (k.kind === 'damage_mod') { if (!k.maxSpeed || (this.speed || 0) >= 4) r.damageMods.push(Object.assign({ obj }, k)); }
         else if (k.kind === 'labman') r.labman = d.name;
         else if (k.kind === 'draw_dig') r.drawDig = Math.max(r.drawDig || 0, k.n);
@@ -577,8 +611,8 @@ class Game {
         }
       }
     }
-    if (r.tokenMult > 64 || r.counterMult > 64 || r.proliferateMult > 8) this.skip('(kernel)', 'token/counter/proliferate multiplier capped (64/64/8)');
-    r.tokenMult = Math.min(r.tokenMult, 64); r.creatureTokenMult = Math.min(r.creatureTokenMult, 64); r.counterMult = Math.min(r.counterMult, 64); r.proliferateMult = Math.min(r.proliferateMult, 8);
+    if (r.tokenMult > 64 || r.proliferateMult > 8) this.skip('(kernel)', 'token/counter/proliferate multiplier capped (64/64/8)');
+    r.tokenMult = Math.min(r.tokenMult, 64); r.creatureTokenMult = Math.min(r.creatureTokenMult, 64); r.proliferateMult = Math.min(r.proliferateMult, 8);
     return r;
   }
   /** Damage a source you control deals to an opponent (or, `o.perm`, to a permanent of theirs), after doublers and "+2" effects. */
@@ -654,7 +688,8 @@ class Game {
     if (/^hideaway \d+\b/i.test(String(rec.a.text || '').trim()) && (rec.a.effects || []).some(e => e.op === 'exile')) return true;   // Windbrisk Heights: filed as a replacement (effects: the hideaway exile)
     const ev = String((rec.a.replaces && rec.a.replaces.event) || '').toLowerCase();
     const effs = rec.a.effects || [];
-    return /etb|enter/.test(ev) && effs.length > 0 && effs.every(e => (e.op === 'put_counter' && (!e.target || !e.target.object || e.target.object.or_self)) || e.op === 'tap');
+    // "This creature enters with N counters on it" (read/put_counter.js rd.form 'enters_with'), and "enters tapped"
+    return effs.length > 0 && (/etb|enter/.test(ev) || effs.some(e => e.op === 'put_counter')) && effs.every(e => (e.op === 'put_counter' && RPC.read(e, rec.a, null, 'replacement').form === 'enters_with') || e.op === 'tap');
   }
 
   // ── zones ─────────────────────────────────────────────────────────────────
@@ -670,6 +705,8 @@ class Game {
     if (from === 'graveyard' && to !== 'graveyard') obj.gyCastUntil = 0;                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
     if (from === 'exile' && to !== 'exile') { obj.exiledWith = null; obj.playableUntil = 0; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
     if (obj.chosenMode && from === 'battlefield' && to !== 'battlefield') obj.chosenMode = null;   // the Sieges: chosen again as it enters
+    // A finality counter (122.1h): "If this permanent would be put into a graveyard from the battlefield, exile it instead."
+    if (from === 'battlefield' && to === 'graveyard' && obj.counters && obj.counters.finality > 0) { this.note(`    ${obj.def.name} is exiled instead (finality counter)`); to = 'exile'; }
     // Mox Diamond: "If this artifact would enter, you may discard a land card instead. If you do, put it onto the battlefield.
     // If you don't, put it into its owner's graveyard."
     if (to === 'battlefield' && from !== 'battlefield' && (obj.def._discLand != null ? obj.def._discLand : (obj.def._discLand = /if this [a-z]+ would enter(?: the battlefield)?, you may discard a land card instead/i.test(obj.def.text || '')))) {
@@ -819,6 +856,8 @@ class Game {
     if (obj.def._chooseColour === undefined) obj.def._chooseColour = /\bas [^.\n]*? enters(?: the battlefield)?, choose a colou?r\b/i.test(obj.def.text || '');
     // "As this enters, choose a creature type" (Cavern of Souls, Herald's Horn, Urza's Incubator): chosen for this permanent.
     if (obj.def._chooseType === undefined) obj.def._chooseType = /\bas [^.\n]*? enters(?: the battlefield)?, choose a creature type\b/i.test(obj.def.text || '');
+    // "As this enters, choose a card type" (Serra's Emissary; read/grant_keyword.js def.chooseCardType)
+    if (obj.def.chooseCardType) { obj.chosenCardType = this.pilot.chooseCardType ? this.pilot.chooseCardType(this, obj, CARD_TYPES, null) : 'creature'; this.note(`    ${obj.def.name}: chooses ${obj.chosenCardType}`); }
     if (obj.def._chooseType) { obj.chosenType = this.pilot.chooseCreatureType ? this.pilot.chooseCreatureType(this, obj) : this.chosenType; if (obj.chosenType) this.note(`    ${obj.def.name}: chooses ${obj.chosenType}`); }
     if (obj.def._chooseColour) { obj.chosenColor = this.pilot.chooseColor ? this.pilot.chooseColor(this, obj) : (this.identity[0] || null); if (obj.chosenColor) this.note(`    ${obj.def.name}: chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[obj.chosenColor] || obj.chosenColor}`); }
     if (obj.def.entersPrepared) obj.prepared = true;
@@ -857,15 +896,16 @@ class Game {
     obj.sick = true; obj.enteredTurn = this.turn; obj.tapped = !!opts.tapped || this._entersTapped(obj);
     if (!obj.tapped && this.table) { const et = this.table.locked(this, 'enter_tapped'); if (et && et.some(x => x.l.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t))))) obj.tapped = true; }
     if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
-    if (opts.withCounters) { obj.counters = Object.assign(obj.counters || {}, opts.withCounters); }
-    if (obj.def.entersWith) obj.counters = Object.assign(obj.counters || {}, obj.def.entersWith);        // vanishing N
-    if (opts.putCounters) for (const k in opts.putCounters) this.addCounter(obj, k, opts.putCounters[k]);   // "return it … with a +1/+1 counter on it": put on as it enters (its controller's counter rules apply)
-    if (obj.def.modular) this.addCounter(obj, '+1/+1', obj.def.modular);     // modular N: enters with N +1/+1 counters (122.6: they are "put" on it)
+    // Everything it enters with is one counter event (614.1c, 122.6): gathered here and put once, below (Game#putCounters),
+    // so counter replacements (Doubling Season, Hardened Scales) and "enters with an additional counter" apply once.
+    const ent = {}, entAdd = (k, n) => { if (n > 0) ent[k] = (ent[k] || 0) + n; };
+    for (const src of [opts.withCounters, obj.def.entersWith, opts.putCounters]) if (src) for (const k in src) entAdd(String(k).toLowerCase(), src[k]);   // impending / vanishing N / "return it … with a +1/+1 counter on it"
+    if (obj.def.modular) entAdd('+1/+1', obj.def.modular);     // modular N: enters with N +1/+1 counters (122.6: they are "put" on it)
     // Ravenous (702.156a): it enters with X +1/+1 counters (X as cast; 0 otherwise, 107.3m); "When this permanent enters, if X
     // is 5 or more, draw a card" — a trigger with that X kept on the object (an intervening "if": RAVENOUS_REC).
     if (obj.def.keywords.has('ravenous') && !obj.neutered) {
       const X = Math.max(0, opts.x || 0); obj.ravenousX = X;
-      if (X > 0) { this.addCounter(obj, '+1/+1', X); this.note(`    ravenous: ${obj.def.name} enters with ${X} +1/+1 counter${X === 1 ? '' : 's'}`); }
+      if (X > 0) { entAdd('+1/+1', X); this.note(`    ravenous: ${obj.def.name} enters with ${X} +1/+1 counter${X === 1 ? '' : 's'}`); }
       if (X >= 5) this.queue.push({ src: obj, rec: RAVENOUS_REC, evt: { obj, controller: 'you', event: 'etb' } });
     }
     // Riot (702.136a): for each instance, its controller chooses: an additional +1/+1 counter as it enters, or it gains
@@ -873,7 +913,7 @@ class Game {
     if (this.isCreature(obj) && this.hasKw(obj, 'riot')) for (let i = this.kwInstances(obj, 'riot'); i > 0; i--) {
       const pick = this.pilot.chooseRiot ? this.pilot.chooseRiot(this, obj) : 'counter';
       if (pick === 'haste') { this.addMod(obj, { kw: 'haste', riot: true }); this.note(`    riot: ${obj.def.name} gains haste`); }
-      else { this.addCounter(obj, '+1/+1', 1); this.note(`    riot: ${obj.def.name} enters with a +1/+1 counter`); }
+      else { entAdd('+1/+1', 1); this.note(`    riot: ${obj.def.name} enters with a +1/+1 counter`); }
     }
     // Exploit (702.110a): "When this creature enters, you may sacrifice a creature." One trigger per instance, a granted one
     // too (Colonel Autumn, Henry Wu); EXPLOIT_REC resolves it.
@@ -885,36 +925,19 @@ class Game {
     // Bloodthirst X (702.54c): "… enters with X +1/+1 counters on it, where X is the damage dealt to your opponents this turn."
     if (obj.def.bloodthirst && this.oppDamagedThisTurn()) {
       const n = obj.def.bloodthirst === 'X' ? this.oppDamageThisTurn() : obj.def.bloodthirst;
-      this.addCounter(obj, '+1/+1', n); this.note(`    bloodthirst: ${obj.def.name} enters with ${n} +1/+1 counter${n > 1 ? 's' : ''}`);
+      entAdd('+1/+1', n); this.note(`    bloodthirst: ${obj.def.name} enters with ${n} +1/+1 counter${n > 1 ? 's' : ''}`);
     }
-    // "Each other creature you control [of the chosen type] enters with an additional +1/+1 counter on it" (Metallic Mimic, Grumgully).
-    if (this.isCreature(obj)) for (const src of this.bf) {
-      if (src === obj) continue;
-      const sd = src.def;
-      if (sd._etbCtr === undefined) { const m = /(as long as an opponent lost life this turn, )?\beach other (non-?[a-z]+ )?(?:([a-z]+) )?(?:creature )?you control( of the chosen type)? enters with an additional \+1\/\+1 counter on it/i.exec(sd.text || ''); sd._etbCtr = m && (m[3] || /creature you control/i.test(m[0])) ? { lost: !!m[1], non: m[2] ? m[2].trim().replace(/^non-?/, '').toLowerCase() : null, sub: m[3] && !/^(other|creature)$/i.test(m[3]) ? m[3].toLowerCase() : null, chosen: !!m[4] } : null; }
-      const k = sd._etbCtr;
-      if (!k || src.neutered) continue;
-      if (k.lost && !(this.table ? this.livingOpps().some(p => p.game && p.game.lostThisTurn() > 0) : (this.oppLossTurn || 0) > 0)) continue;   // Vampire Socialite
-      if (k.non && obj.def.subLc.includes(k.non)) continue;
-      if (k.sub && !obj.def.subLc.includes(k.sub)) continue;
-      if (k.chosen) { const t = src.chosenType || this.chosenType; if (!t || !obj.def.subLc.includes(t)) continue; }
-      obj.counters = obj.counters || {}; obj.counters['+1/+1'] = (obj.counters['+1/+1'] || 0) + 1;
-    }
-    // "Other creatures you control enter with an additional +1/+1 counter on them for each opponent who lost life this turn" (Gev).
-    if (this.isCreature(obj)) for (const src of this.bf) {
-      if (src === obj || src.neutered) continue;
-      const sd = src.def;
-      if (sd._etbPerLoss === undefined) sd._etbPerLoss = /\bother creatures you control enter with an additional \+1\/\+1 counter on them for each opponent who lost life this turn\b/i.test(sd.text || '');
-      if (!sd._etbPerLoss) continue;
-      const k = this.table ? this.livingOpps().filter(p => p.game && p.game.lostThisTurn() > 0).length : ((this.oppLossTurn || 0) > 0 ? 1 : 0);
-      if (k > 0) { obj.counters = obj.counters || {}; obj.counters['+1/+1'] = (obj.counters['+1/+1'] || 0) + k; }
-    }
+    // "Each other creature you control … enters with an additional +1/+1 counter on it" (Metallic Mimic, Gev): read once
+    // (read/put_counter.js rd.extra) and applied with the entering counters (Game#entersExtras).
     obj.echoDone = false;   // "returns with a flying counter on it"
     if (obj.def._named === undefined) obj.def._named = namedModes(obj.def);
     if (obj.def._named && !obj.chosenMode) { const pick = this.pilot.chooseNamedMode ? this.pilot.chooseNamedMode(this, obj, obj.def._named) : null; obj.chosenMode = obj.def._named.includes(pick) ? pick : obj.def._named[0]; this.note(`    ${obj.def.name}: ${obj.chosenMode[0].toUpperCase() + obj.chosenMode.slice(1)} is chosen`); }
     const d = obj.def;
-    for (const rec of d.replacements) if (this._simpleReplacement(rec)) effects.run(this, rec.a.effects, { src: obj, x: opts.x });
-    if (d.loyalty != null && (parseInt(d.loyalty, 10) || d.casualtyLoyalty === 0)) (obj.counters = obj.counters || {}).loyalty = parseInt(d.loyalty, 10);
+    for (const rec of d.replacements) if (this._simpleReplacement(rec)) effects.run(this, rec.a.effects, { src: obj, x: opts.x, entering: ent });
+    // a static the data filed for "This creature enters with X counters" (read/put_counter.js): the same replacement (614.1c)
+    for (const rec of d.statics) if ((rec.a.effects || []).length && rec.a.effects.every(e => e.op === 'put_counter' && RPC.read(e, rec.a, d, 'static').form === 'enters_with')) effects.run(this, rec.a.effects, { src: obj, x: opts.x, entering: ent });
+    // A planeswalker enters with its printed loyalty (306.5b): counters put on as it enters.
+    if (d.loyalty != null && (parseInt(d.loyalty, 10) || d.casualtyLoyalty === 0)) { const L = parseInt(d.loyalty, 10); if (L > 0) entAdd('loyalty', L); else (obj.counters = obj.counters || {}).loyalty = 0; }
     // Living weapon: a 0/0 Germ to carry it. For Mirrodin!: a 2/2 Rebel.
     if (!opts.noCarrier && (d.keywords.has('living weapon') || d.keywords.has('for mirrodin!'))) {
       const germ = d.keywords.has('living weapon');
@@ -931,8 +954,9 @@ class Game {
     if (d.keywords.has('devour')) {
       const dm = /^(?:([a-z]+) )?(\d+)$/i.exec(String(d.keywords.get('devour') || '1').trim()), kind = dm && dm[1] ? dm[1].toLowerCase() : null, k = dm ? +dm[2] : 1;
       const fodder = this.bf.filter(o => o !== obj && !o.isCommander && (kind ? F.hasSub(this, o, kind) || o.def.types.has(kind) : this.isCreature(o) && o.isToken && this.chars(o).power < k && !o.def.manaAbilities.length));
-      if (fodder.length) { this.note(`    ${d.name} devours ${fodder.length}`); for (const o of fodder) this.sacrifice(o); obj.counters = obj.counters || {}; obj.counters['+1/+1'] = (obj.counters['+1/+1'] || 0) + k * fodder.length; this.dirty(); }
+      if (fodder.length) { this.note(`    ${d.name} devours ${fodder.length}`); for (const o of fodder) this.sacrifice(o); entAdd('+1/+1', k * fodder.length); }
     }
+    this.putCounters(obj, ent, { entering: true, by: this });
     // Soulbond: pair with an unpaired creature as either enters.
     if (this.isCreature(obj)) {
       const free = o => o.zone === 'battlefield' && this.isCreature(o) && !(o.pairedWith && o.pairedWith.zone === 'battlefield');
@@ -947,7 +971,7 @@ class Game {
     if (d.subtypes.includes('Saga')) {
       // Read ahead (702.155a, 714.3a): its controller chooses a chapter; it enters with that many lore counters and only
       // that chapter (none below it) triggers.
-      if (d.keywords.has('read ahead')) {
+      if (d.keywords.has('read ahead') || this.hasKw(obj, 'read ahead')) {   // printed, or granted (Barbara Wright: "Sagas you control have read ahead")
         const last = sagaLast(d);
         const k = last > 1 && this.pilot.chooseReadAhead ? Math.max(1, Math.min(last, this.pilot.chooseReadAhead(this, obj, last) || 1)) : 1;
         if (k > 1) { (obj.counters = obj.counters || {}).lore = k - 1; this.note(`    read ahead: ${d.name} starts at chapter ${k}`); }
@@ -1071,6 +1095,7 @@ class Game {
   sacrifice(obj) { if (obj.zone !== 'battlefield') return false; if (!this.sacTurn || this.sacTurn.key !== this.turnKey) this.sacTurn = { key: this.turnKey, words: new Set() }; for (const w of obj.def.subLc.concat([...obj.def.types])) this.sacTurn.words.add(w); this.note(`sacrifice ${obj.def.name}`); this.move(obj, 'graveyard'); this.emit('sacrifice', { obj }); return true; }
   destroy(obj, opts) {
     if (obj.zone !== 'battlefield' || this.hasKw(obj, 'indestructible')) return false;
+    if (this.shieldCounter(obj, 'destroyed')) return false;                       // a shield counter (122.1c)
     const regen = !(opts && opts.noRegen) && this.regenShield(obj);
     if (this.umbraSave(obj, regen)) return false;                                // umbra armor (702.89a)
     if (regen && this.regenerate(obj)) return false;
@@ -1090,7 +1115,12 @@ class Game {
    * creature-only one, Ojer Taq, counts only for a creature token). Capped at 64. */
   tokenMultFor(def) {
     const r = this.rules(), cr = def && def.types && def.types.has('creature') ? r.creatureTokenMult || 1 : 1;
-    return Math.min(64, r.tokenMult * cr);
+    // an ability's doubling for a while (Kaya, Geist Hunter −2: until end of turn; read/create_token.js 'modify_until')
+    let tm = 1;
+    if (this.tokenModsUntil && this.tokenModsUntil.length) { const now = this.table ? this.table.turnId() : this.turnKey; this.tokenModsUntil = this.tokenModsUntil.filter(x => x.until === now); for (const x of this.tokenModsUntil) if (!x.mod.creatures || (def && def.types && def.types.has('creature'))) tm *= x.mod.k; }
+    // "If one or more tokens would be created" with no controller named (Primal Vigor): every player's tokens, wherever it is
+    for (const h of this.table ? this.table.games : [this]) { if (h.eliminated) continue; const rr = h === this ? r : h.rules(); for (const k of rr.tokenMultAny || []) if (!k.creatures || (def && def.types && def.types.has('creature'))) tm *= k.k; }
+    return Math.min(64, r.tokenMult * cr * tm);
   }
   createToken(def, opts) {
     // Caps, recorded once a game: past them no more tokens are made (the board already decides the game).
@@ -1111,16 +1141,141 @@ class Game {
   }
   /** A batch cap, raised for a live table (engine2/live sets table.liveCaps; a batch table has none). */
   capOf(k, d) { return (this.table && this.table.liveCaps && this.table.liveCaps[k]) || d; }
-  addCounter(obj, kind, n) {
+  /**
+   * Put `n` counters of `kind` on `obj` (n < 0 removes them: no replacement applies). Call it on the permanent's controller
+   * (`o.home || g`). opts: { by: the Game of the player putting them (122.6a: the controller, unless the effect says who),
+   * cost: true when they are put as a cost (Doubling Season's "an effect" does not apply), src }.
+   */
+  addCounter(obj, kind, n, opts) {
     if (obj.zone !== 'battlefield' || !n) return;
-    // A lore counter put on a Saga by an effect (Satsuki, proliferate) reaches its next chapter.
-    if (kind === 'lore' && n > 0 && obj.def.triggers.some(r => r.a.trigger.event === 'saga_chapter')) { for (let i = 0; i < Math.min(n, 7) && obj.zone === 'battlefield'; i++) this._lore(obj); return; }
-    if (n > 0) { const r = this.rules(); n = n * r.counterMult + (kind === '+1/+1' ? r.counterAdd : 0); }      // Hardened Scales adds to +1/+1 counters only
+    if (n > 0) return void this.putCounters(obj, { [kind]: n }, opts);
     const c = obj.counters = obj.counters || {};
     c[kind] = Math.min(MAX_COUNTERS, Math.max(0, (c[kind] || 0) + n));
-    if (n > 0 && obj.blank) obj.blank.ctrs.delete(kind);                    // a keyword counter put on after it lost its abilities works (a later timestamp)
     this.dirty();
-    if (n > 0) this.emit('counter_placed', { obj, kind, amount: n });
+  }
+  /**
+   * One counter event (122.6): `bundle` { kind: n } put on `obj` at once (everything a permanent enters with is one event,
+   * 614.1c). Every counter replacement on the table that applies (read/put_counter.js rd.mod; "enters with an additional
+   * counter", rd.extra, while entering) changes it, in the order the permanent's controller chooses (616.1). Returns
+   * { kind: n } actually put.
+   */
+  putCounters(obj, bundle, opts) {
+    opts = opts || {};
+    if (obj.zone !== 'battlefield') return {};
+    const by = opts.by || this, put = {};
+    const extras = opts.entering ? this.entersExtras(obj) : [];
+    for (const x of extras) if (x.asSub) (obj.addedSubs = obj.addedSubs || []).push({ sub: x.asSub, entry: obj.bfEntries || 0 });
+    const kinds = new Set(Object.keys(bundle).filter(k => bundle[k] > 0).concat(extras.map(x => x.kind)));
+    for (const kind of kinds) {
+      // A lore counter put on a Saga by an effect (Satsuki, proliferate) reaches its next chapter.
+      if (kind === 'lore' && !opts.entering && obj.def.triggers.some(r => r.a.trigger.event === 'saga_chapter')) { for (let i = 0; i < Math.min(bundle[kind], 7) && obj.zone === 'battlefield'; i++) this._lore(obj); continue; }
+      const mods = this.counterMods({ obj }, kind, by, opts).concat(extras.filter(x => x.kind === kind).map(x => ({ obj: x.obj, mod: { op: 'extra', k: x.n } })));
+      const n = this.applyCounterMods({ obj }, kind, bundle[kind] || 0, mods);
+      if (!(n > 0)) continue;
+      const c = obj.counters = obj.counters || {};
+      c[kind] = Math.min(MAX_COUNTERS, (c[kind] || 0) + n); put[kind] = n;
+      if (obj.blank) obj.blank.ctrs.delete(kind);                    // a keyword counter put on after it lost its abilities works (a later timestamp)
+    }
+    if (Object.keys(put).length) { this.dirty(); if (this.table) this.table.crossDirty = true; }
+    // one event per kind (kind-named triggers hear theirs); `bundle` is the whole event, `first` marks its first kind so a
+    // "one or more counters" trigger (read/put_counter.js: trigger.rdOnce) triggers once for it (Aragorn's ruling)
+    Object.keys(put).forEach((kind, i) => this.emit('counter_placed', { obj, kind, amount: put[kind], bundle: put, first: i === 0, by }));
+    return put;
+  }
+  /**
+   * `n` counters of `kind` this player gets (energy, experience, poison, rad, ticket …): the counter replacements that apply
+   * to a player (Winding Constrictor's "if you would get", Vorinclex's "on a permanent or player"). by: the Game putting them.
+   */
+  givePlayerCounter(kind, n, opts) {
+    opts = opts || {};
+    if (!(n > 0) || this.eliminated) return 0;
+    n = this.applyCounterMods({ player: this }, kind, n, this.counterMods({ player: this }, kind, opts.by || this, opts));
+    if (!(n > 0)) return 0;
+    if (kind === 'poison') this.you.poison = (this.you.poison || 0) + n;
+    else { const pc = this.you.pcounters = this.you.pcounters || {}; pc[kind] = (pc[kind] || 0) + n; }
+    this.dirty();
+    this.note(`    ${this.name} gets ${n} ${kind} counter${n > 1 ? 's' : ''}`);
+    if (kind === 'poison' && this.you.poison >= 10 && this.table) this.table.eliminate(this, '10 poison counters');
+    return n;
+  }
+  /** The counter replacements (rd.mod) of every seat that apply to `kind` counters put on `to` ({obj} or {player}) by `by`. */
+  counterMods(to, kind, by, opts) {
+    const seats = this.table ? this.table.games.filter(h => !h.eliminated) : [this];
+    const ctl = to.obj ? (to.obj.home || this) : to.player;
+    const out = [];
+    for (const h of seats) for (const { obj: src, mod } of h.rules().counterMods) {
+      if (mod.kinds && !mod.kinds.includes(kind)) continue;
+      if (mod.effectOnly && opts && opts.cost) continue;
+      if (mod.modularOnly && !(opts && opts.modular)) continue;          // Zabaz: only a modular triggered ability's counters
+      if (mod.putter === 'you' && by !== h) continue;
+      if (mod.putter === 'opp' && (by === h || !by)) continue;
+      if (to.player) {
+        if (!mod.players) continue;
+        if (mod.players === 'you' && to.player !== h) continue;
+      } else {
+        const o = to.obj, p = mod.perm;
+        if (!p) continue;
+        if (mod.owner === 'you' && ctl !== h) continue;
+        if (p.self && o !== src) continue;
+        if (p.other && o === src) continue;
+        if (p.types && p.types.length && !p.types.some(t => (t === 'creature' ? ctl.isCreature(o) : o.def.types.has(t))) && !(p.sub && p.sub.some(s => F.hasSub(ctl, o, s)))) continue;
+        if ((!p.types || !p.types.length) && p.sub && !p.sub.some(s => F.hasSub(ctl, o, s))) continue;
+      }
+      out.push({ obj: src, mod });
+    }
+    return out;
+  }
+  /**
+   * Apply counter replacements to n (616.1): each applies once; the affected object's controller (or the affected player)
+   * chooses the order when orders give different results (pilot.chooseCounterOrder; the person is asked). "Twice/that many
+   * plus one/half" need one or more counters to be put; "enters with an additional" counters apply from none.
+   */
+  applyCounterMods(to, kind, n, mods) {
+    if (!mods.length) return n;
+    const step = (v, m) => (m.op === 'extra' ? v + m.k : !(v > 0) ? v : m.op === 'mult' ? v * m.k : m.op === 'add' ? v + m.k : m.op === 'half' ? Math.floor(v / 2) : v);
+    const orders = [];
+    const perm = (rest, acc) => { if (orders.length >= 120) return; if (!rest.length) { orders.push(acc); return; } rest.forEach((m, i) => perm(rest.slice(0, i).concat(rest.slice(i + 1)), acc.concat([m]))); };
+    perm(mods.slice(0, 5), []);
+    const results = new Map();
+    for (const o of orders) { const v = o.reduce((a, x) => Math.min(MAX_COUNTERS, step(a, x.mod)), n); if (!results.has(v)) results.set(v, o); }
+    if (results.size === 1) return [...results.keys()][0];
+    const chooser = to.obj ? (to.obj.home || this) : to.player;
+    const opts = [...results].map(([v, o]) => ({ n: v, order: o.map(x => x.obj.def.name) }));
+    const pick = chooser.pilot.chooseCounterOrder ? chooser.pilot.chooseCounterOrder(chooser, to.obj || null, kind, opts) : null;
+    const got = opts.find(x => x === pick) || opts.find(x => pick && x.n === pick.n) || opts.reduce((a, b) => (b.n > a.n ? b : a));
+    if (results.size > 1) this.note(`    ${got.order.join(' then ')}: ${got.n} ${kind} counter${got.n === 1 ? '' : 's'}`);
+    return got.n;
+  }
+  /** "Each other creature you control … enters with an additional <kind> counter" (rd.extra) that applies to `obj` entering. */
+  entersExtras(obj) {
+    const out = [];
+    for (const { obj: src, x } of this.rules().entersExtra) {
+      if (src === obj && x.other) continue;
+      if (src.neutered) continue;
+      if (x.types.length && !x.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t))) && !(x.sub && x.sub.some(s => F.hasSub(this, obj, s)))) continue;
+      if (!x.types.length && x.sub && !x.sub.some(s => F.hasSub(this, obj, s))) continue;
+      if (x.types.length && x.sub && !x.sub.some(s => F.hasSub(this, obj, s)) && !(x.types.length && x.sub.every(s => s === 'vehicle'))) continue;
+      if (x.notSub && x.notSub.some(s => F.hasSub(this, obj, s))) continue;
+      if (x.nontoken && obj.isToken) continue;
+      if (x.colorless && (this.chars(obj).colors || obj.def.colors || []).length) continue;
+      if (x.legendary && !obj.def.types.has('legendary')) continue;
+      if (x.chosenType) { const t = src.chosenType || this.chosenType; if (!t || !F.hasSub(this, obj, String(t).toLowerCase())) continue; }
+      if (x.lostLife && !(this.table ? this.livingOpps().some(p => p.game && p.game.lostThisTurn() > 0) : (this.oppLossTurn || 0) > 0)) continue;
+      let n = x.n;
+      if (x.mvMax != null) n = (obj.def.mv || 0) <= x.mvMax ? 1 : x.elseN;
+      if (x.perKind === 'creature_types') {      // Jean-Luc: the creature types among the others you already control (not the one entering)
+        const types = new Set(); for (const o of this.bf) if (o !== obj && this.isCreature(o) && !(x.perNotSub && F.hasSub(this, o, x.perNotSub))) for (const s of F.subsOf(this, o)) types.add(s);
+        n = types.size * (x.n === 'x' ? 1 : x.n);
+      } else if (x.perKind === 'opp_lost_life') n = (this.table ? this.livingOpps().filter(p => p.game && p.game.lostThisTurn() > 0).length : ((this.oppLossTurn || 0) > 0 ? 1 : 0)) * (x.n === 'x' ? 1 : x.n);   // Gev
+      else if (x.per || x.equal || n === 'x') {
+        // "for each Angel you already control" (Giada): the count without the one entering
+        const already = x.per && / you already control$/.test(x.per), at = already ? this.bf.indexOf(obj) : -1;
+        if (at >= 0) this.bf.splice(at, 1);
+        let q; try { q = F.quantity(this, { kind: 'variable', formula: x.per ? 'for each ' + (already ? x.per.replace(/ already control$/, ' control') : x.per) : x.equal || 'x' }, { src, obj, evt: { obj } }, 1); } finally { if (at >= 0) this.bf.splice(at, 0, obj); } if (q == null) { this.skip(src.def.name, 'entering counters: ' + (x.per || x.equal || 'X')); continue; } n = x.per ? q * (x.n === 'x' ? 1 : x.n) : q; }
+      if (x.asSub) out.push({ obj: src, kind: x.kind, n: 0, asSub: x.asSub });     // "and as a Mutant": whatever the number
+      if (n > 0) out.push({ obj: src, kind: x.kind, n });
+    }
+    return out;
   }
   /** Total toxic value (702.164b): the printed instance plus each one granted ("gains toxic 1": Skrelv). */
   toxicTotal(o) {
@@ -1131,6 +1286,25 @@ class Game {
   }
   addMod(obj, mod) { if (mod && mod.ts == null) mod.ts = BLANK.stamp(this); (obj.mods = obj.mods || []).push(mod); this.dirty(); }
   /** Can this graveyard card be cast with flashback: its own, or granted this turn (Snapcaster Mage, effects grant_ability)? */
+  /**
+   * Escape granted to a graveyard card it doesn't have itself (Underworld Breach, The Master of Keys: a static of this
+   * player's permanents; The Grim Captain's Locker: obj.escGrant until end of turn). { mana | null, n } or null.
+   */
+  escapeGrant(obj) {
+    if (!obj || obj.zone !== 'graveyard' || (obj.def.alternative || []).some(a => a.name === 'escape')) return null;
+    const now = this.table ? this.table.turnId() : this.turnKey;
+    if (obj.escGrant && obj.escGrant.until === now) return obj.escGrant;
+    for (const src of this.bf) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword') continue;
+      const rd = RD_GK.read(e, rec.a, src.def);
+      if (rd.form !== 'card_grant' || rd.kw !== 'escape' || src.neutered || !this.active(src, rec)) continue;
+      if (rd.nonland && obj.def.isLand) continue;
+      const f = e.target && e.target.object;
+      if (f && !F.matches(this, Object.assign({}, f, { zone: null, all: false, controller: null }), obj, src)) continue;
+      return rd.escape;
+    }
+    return null;
+  }
   hasFlashback(obj) { return obj.zone === 'graveyard' && (obj.def.alternative.some(a => a.name === 'flashback') || (!!obj.fbGrant && obj.fbGrant === (this.table ? this.table.turnId() : this.turnKey))); }
 
   // ── life & winning ────────────────────────────────────────────────────────
@@ -1172,15 +1346,33 @@ class Game {
    * you takes none, life can't be paid. `lifeLock` = the turnSeq it lasts through ("until your next turn").
    */
   lifeFrozen() { return !!this.shielded || (this.lifeLock != null && (this.turnSeq || 0) <= this.lifeLock); }
-  playerHexproof() { return !!(this.youHexproof && this.table && this.youHexproof === this.table.turnId()) || !!this.you.protected || this.playerShroud(); }   // protection from everything (702.16b) too
+  playerHexproof() { return !!(this.youHexproof && this.table && this.youHexproof === this.table.turnId()) || !!this.you.protected || this.playerShroud() || this.playerStatic('player_hexproof_static'); }   // protection from everything (702.16b) too
   /**
    * "You have shroud" (Solitary Confinement; 702.18a/b): while such a permanent of this player's is on the battlefield, the
    * player can't be the target of spells or abilities at all — their opponents' (playerHexproof) nor their own (the
    * "target player" choices in effects.js ask this).
    */
-  playerShroud() {
+  playerShroud() { return this.playerStatic('player_shroud'); }
+  /**
+   * Has this player protection from `src` (702.16: "You … have protection from the chosen card type", Serra's Emissary)?
+   * A static of theirs with form 'player_prot' (read/grant_keyword.js): no damage from it, and it can't target them.
+   */
+  playerProtFrom(src) {
+    if (!src || !src.def) return false;
+    const TB = require('./table');
+    for (const o of this.bf) for (const rec of o.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword') continue;
+      const rd = RD_GK.read(e, rec.a, o.def);
+      if (rd.form !== 'player_prot' || o.neutered || o.blank || !this.active(o, rec)) continue;
+      const q = rd.protChosenType ? (o.chosenCardType ? TYPE_PLURAL[o.chosenCardType] : null) : String(rd.prot || '').replace(/^from /, '');
+      if (q && TB.protHits(this, q.toLowerCase(), src, TB.colourNow ? TB.colourNow(src) : (src.def.colors || []))) return true;
+    }
+    return false;
+  }
+  /** A static grant_keyword of this player's permanents with that player form (read/grant_keyword.js) that applies now. */
+  playerStatic(form) {
     for (const src of this.bf) for (const rec of src.def.statics || []) {
-      if (!(rec.a.effects || []).some(e => e.op === 'grant_keyword' && String(e.keyword || '').toLowerCase() === 'shroud' && e.target && e.target.who === 'you' && !e.target.object) || !/^\s*you have shroud\b/i.test(rec.a.text || '')) continue;
+      if (!(rec.a.effects || []).some(e => e.op === 'grant_keyword' && RD_GK.read(e, rec.a, src.def).form === form)) continue;
       if (src.neutered || src.blank || !this.active(src, rec)) continue;
       if (COV.COV.on) COV.staticHit(src, rec, this);
       return true;
@@ -1231,7 +1423,7 @@ class Game {
     const kw = info && info.damage ? this.srcKw(info.src) : EMPTY_KW;
     if (info && info.damage && kw.has('infect')) info = Object.assign({}, info, { infect: true });
     if (info && info.damage && opp.game) {
-      if (opp.game.you.protected) return 0;
+      if (opp.game.you.protected || opp.game.playerProtFrom(info.src)) return 0;
       { const pa = opp.game.preventAll; if (pa && this.table && pa.key === this.table.turnId() && (!pa.combat || info.combat)) return 0; }   // v7 prevent_damage to that player this turn
       // The damaged player's prevention: Solitary Confinement (all), The Wanderer (noncombat), Gisela (half, rounded up).
       n = preventedTo(opp.game, n, info);
@@ -1392,6 +1584,16 @@ class Game {
         // is not attached to anything here — 303.4f is not modelled — and stays, inert, as before.)
         if (d.isAura && (o.attachedTo ? o.attachedTo.zone !== 'battlefield' : !!o.lastHost) && d.auraNeedsHost && !(o.pacifies && o.pacifies.zone === 'battlefield') && !(o.goads && o.goads.zone === 'battlefield') && !o.enchantsPlayer && !o.enchantsCard) { this.move(o, 'graveyard'); changed = true; continue; }
         if (o.pacifies && o.pacifies.zone !== 'battlefield') { this.move(o, 'graveyard'); changed = true; continue; }
+        // 702.16c/d, 704.5m/n: an Aura or Equipment attached to a permanent with protection from one of its qualities —
+        // an Aura is put into its owner's graveyard, an Equipment becomes unattached. Protection that says "this effect
+        // doesn't remove …" (Flickering Ward) is left out of the check (protTexts keepers).
+        if ((d.isAura || d.isEquipment) && !d.bestowed && o.attachedTo && o.attachedTo.zone === 'battlefield' && !o.attachedTo.kind) {
+          const host = o.attachedTo, hh = host.home || this;
+          if (require('./table').protectedFrom(hh, host, o, { keepersOut: true })) {
+            if (d.isAura) { this.note(`    ${d.name} falls off ${host.def.name} (protection)`); this.move(o, 'graveyard'); changed = true; continue; }
+            o.attachedTo = null; this.note(`    ${d.name} becomes unattached from ${host.def.name} (protection)`); this.dirty(); changed = true;
+          }
+        }
         // 704.5q: +1/+1 and -1/-1 counters on the same permanent: N of each are removed, N the smaller number.
         { const c = o.counters; if (c && c['+1/+1'] > 0 && c['-1/-1'] > 0) { const k = Math.min(c['+1/+1'], c['-1/-1']); c['+1/+1'] -= k; c['-1/-1'] -= k; this.dirty(); changed = true; } }
         if (d.isPlaneswalker && o.counters && o.counters.loyalty != null && o.counters.loyalty <= 0) { this.note(`    ${d.name} has no loyalty left`); this.move(o, 'graveyard'); changed = true; }
@@ -1432,7 +1634,25 @@ class Game {
    * controller's seat (every seat hears it). Every untap goes through here: the untap step, the untap op, "untap during each
    * other player's untap step".
    */
+  /**
+   * A shield counter (122.1c): "If this permanent would be destroyed as the result of an effect, instead remove a shield
+   * counter from it" / "If damage would be dealt to this permanent, prevent that damage and remove a shield counter from it."
+   * True when one was removed (the event did not happen).
+   */
+  shieldCounter(o, why) {
+    if (!o || !o.counters || !(o.counters.shield > 0)) return false;
+    o.counters.shield--; (o.home || this).dirty();
+    this.note(`    ${o.def.name}: a shield counter is removed instead${why === 'damage' ? ' (the damage is prevented)' : ' (not destroyed)'}`);
+    return true;
+  }
   untappedNow(list) {
+    // A stun counter (122.1d): "If a permanent with a stun counter on it would become untapped, instead remove a stun counter
+    // from it." Every untap calls this right after untapping, so the permanent stays tapped and nothing triggers.
+    list = [].concat(list).filter(o => {
+      if (!o || o.zone !== 'battlefield' || o.tapped || !o.counters || !(o.counters.stun > 0)) return true;
+      o.tapped = true; o.counters.stun--; (o.home || this).dirty(); this.note(`    ${o.def.name} stays tapped: a stun counter is removed`);
+      return false;
+    });
     if (!this.listens('becomes_untapped')) return;
     for (const o of [].concat(list)) if (o && o.zone === 'battlefield' && !o.tapped) (o.home && o.home.you ? o.home : this).emit('becomes_untapped', { obj: o, controller: 'you' });
   }
@@ -1519,7 +1739,10 @@ class Game {
       for (const d of this.untilEotWhen) if (d.test(evt)) this.queue.push({ src: d.src, rec: d.rec, evt });
     }
     const c = this._refresh();
-    const sources = c.trig;
+    let sources = c.trig;
+    // permanents with a granted keyword trigger and no trigger of their own (Pontiff of Blight's extort, Tyranid Prime's evolve)
+    const kwT = this.kwTrigAny() ? new Map() : null;
+    if (kwT) { for (const o of this.bf) { const r = this.kwTrigRecs(o); if (r) kwT.set(o, r); } const more = [...kwT.keys()].filter(o => !o.def.triggers.length); if (more.length) sources = sources.concat(more); }
     const gyEvt = event === 'creature_card_gy' || event === 'creature_leaves_gy';
     if (gyEvt && !sources.length) return;
     // The thing itself, once it has left (its own "when this dies") — never another player's: that one is theirs to trigger.
@@ -1534,7 +1757,8 @@ class Game {
       if (!src) continue;
       if (src === extra && back.includes(src)) continue;
       const onBf = src.zone === 'battlefield' || (i >= sources.length && i < all.length);
-      for (const rec of src.def.triggers) {
+      const kr = kwT && src.zone === 'battlefield' ? kwT.get(src) : null;
+      for (const rec of kr ? src.def.triggers.concat(kr) : src.def.triggers) {
         const tr = rec.a.trigger;
         if (!this.active(src, rec)) continue;
         if (tr.event === 'block' || tr.event === 'becomes_blocked') continue;     // Game#dispatchBlocks (block-events.js)
@@ -1586,6 +1810,7 @@ class Game {
           if (tt && !(evt.targets || []).some(x => (tt === 'self' ? x === src : this.bf.includes(x) && this.isCreature(x)))) continue;
         }
         // "Whenever you put a lore counter on a Saga" (Sigurd): that kind of counter only — not the +1/+1 counter its own effect puts.
+        if (event === 'counter_placed' && rec.a.trigger && rec.a.trigger.rdOnce && evt.first === false) continue;
         if (event === 'counter_placed' && evt.kind) {
           const m = /^(?:whenever|when)\b[^,]*?(\+1\/\+1|-1\/-1|\b[a-z]+) counters?\b/i.exec(String(rec.a.text || '').replace(/^[^—]*— /, ''));
           if (m && !/^(one|more|a|an|any|the|of|those|that|these|or)$/i.test(m[1]) && m[1].toLowerCase() !== String(evt.kind).toLowerCase()) continue;
@@ -1906,6 +2131,7 @@ class Game {
     if (src && src.def && require('./table').colourShield(o.home || this, o, src)) { this.note(`    damage from ${src.def.name} to ${o.def.name} is prevented`); return 0; }
     n = this.shieldCreature(o, n);
     if (!(n > 0)) return 0;
+    if (this.shieldCounter(o, 'damage')) return 0;                                 // a shield counter (122.1c)
     this.noteDealt(src, o, null, n, false);
     this.noteDamage(o, src);
     const kw = this.srcKw(src);
@@ -1935,6 +2161,7 @@ class Game {
     if (!(n > 0) || !o || o.zone !== 'battlefield' || !o.counters) return 0;
     const k = o.counters.loyalty != null ? 'loyalty' : o.counters.defense != null ? 'defense' : null;
     if (!k) return 0;
+    if (this.shieldCounter(o, 'damage')) return 0;                                 // a shield counter (122.1c)
     o.counters[k] = Math.max(0, o.counters[k] - n);
     this.noteDealt(src, o, null, n, false);
     this.noteDamage(o, src);
@@ -1946,7 +2173,7 @@ class Game {
   damageYou(n, src) {
     // protection from everything (702.16e): no damage from any source; a life total that can't change still takes damage
     // (infect, lifelink, "was dealt damage" see it) but loses no life (loseLife).
-    if (!(n > 0) || this.you.protected) return 0;
+    if (!(n > 0) || this.you.protected || this.playerProtFrom(src)) return 0;
     // this player's own prevention (Solitary Confinement: "Prevent all damage that would be dealt to you"), whoever the source is
     n = preventedTo(this, n, { src, damage: true, combat: false });
     if (!(n > 0)) { this.note(`    the damage to ${this.name} is prevented`); return 0; }
@@ -2088,11 +2315,69 @@ class Game {
     }
   }
   /** The N of each instance of a numbered keyword (bushido 2): the printed one read, a granted one null (recorded as a gap). */
+  /**
+   * The keyword triggers `o` has from GRANTED annihilator / extort / evolve instances (one record set per instance beyond a
+   * printed one): cards.js keywordTriggerRecs. Null when none. Only looked at while some grant of those keywords exists.
+   */
+  kwTrigRecs(o) {
+    if (o.zone !== 'battlefield' || o.neutered) return null;
+    let out = null;
+    for (const k of KW_TRIG) {
+      if (!this.hasKw(o, k)) continue;
+      const own = o.def.keywords.has(k) ? 1 : 0;
+      const vals = k === 'annihilator' ? this.kwParams(o, k).slice(own) : new Array(Math.max(0, this.kwInstances(o, k) - own)).fill(null);
+      for (const v of vals) (out = out || []).push(...keywordTriggerRecs(k, v));
+    }
+    return out;
+  }
+  /**
+   * Does a static of this player's give the spell `obj` (about to be cast from where it is) keyword `kw`? "Creature spells
+   * you cast have convoke" (Dazzling Theater), "Noncreature spells you cast from exile have convoke" (Party Thrasher),
+   * "Nonartifact spells you cast have improvise" (Inspiring Statuary): read/grant_keyword.js form 'spell_kw'.
+   */
+  spellKw(obj, kw) {
+    const d = obj.def, ty = t => t.split(' and ').some(x => d.types.has(x));
+    for (const src of this.bf) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword') continue;
+      const rd = RD_GK.read(e, rec.a, src.def);
+      if (rd.form !== 'spell_kw' || rd.kw !== kw || src.neutered || src.blank || !this.active(src, rec)) continue;
+      const sp = rd.spell;
+      if ((sp.type && !ty(sp.type)) || (sp.non && ty(sp.non)) || (sp.from && obj.zone !== sp.from)) continue;
+      return true;
+    }
+    return false;
+  }
+  /**
+   * May this player cast `def` as though it had flash, by a permission an ability gave: "You may cast spells this turn as
+   * though they had flash" (Alchemist's Refuge), "Until your next turn, you may cast sorcery spells …" (Teferi): g.flashTurn
+   * (read/grant_keyword.js 'flash_turn'). A static's permission is read by live/legal.js instantSpell.
+   */
+  flashOk(def) {
+    const t = f => !f.type || (f.type === 'creature' ? def.isCreature : f.type === 'noncreature' ? !def.isCreature : def.types.has(f.type));
+    const now = this.table ? this.table.turnId() : this.turnKey;
+    return (this.flashTurn || []).some(f => (f.seq != null ? f.seq === (this.turnSeq || 0) : f.key === now) && t(f));
+  }
+  /** A Vehicle's crew number: its own, or a granted one (Kotori: "Vehicles you control have crew 2"), the lowest (any one may be used). */
+  crewOf(o) {
+    const own = o.def.crew || null, h = o.home || this;
+    const gr = o.zone === 'battlefield' && h.hasKw(o, 'crew') ? ((h.chars(o).kwParam || {}).crew || []) : [];
+    const all = (own ? [own] : []).concat(gr.filter(n => n > 0));
+    return all.length ? Math.min(...all) : null;
+  }
+  /** Is any annihilator / extort / evolve granted now (a static of this player's, or a grant until end of turn)? */
+  kwTrigAny() {
+    const c = this._refresh();
+    if (c.kwTrig == null) c.kwTrig = this.continuous().some(ce => ce.e.op === 'grant_keyword' && KW_TRIG.has(String(ce.e.keyword || '').toLowerCase()) && !offPermanent(RD_GK.read(ce.e, ce.rec && ce.rec.a, ce.src.def)))
+      || this.bf.some(o => (o.mods || []).some(m => KW_TRIG.has(m.kw)));
+    return c.kwTrig;
+  }
   kwParams(o, k) {
     const n = this.kwInstances(o, k);
     if (!n || !this.hasKw(o, k)) return [];
     const out = [];
     if (o.def.keywords.has(k) && !o.neutered) { const v = parseInt(o.def.keywords.get(k), 10) || parseInt((new RegExp('\\b' + k + ' (\\d+)', 'i').exec(o.def.text || '') || [])[1], 10); out.push(Number.isFinite(v) ? v : null); }
+    // granted instances carry their number (read/grant_keyword.js rd.n: Eldrazi Conscription's "annihilator 2")
+    for (const v of ((this.chars(o).kwParam || {})[k] || [])) if (out.length < n) out.push(typeof v === 'number' ? v : null);
     while (out.length < n) out.push(null);
     for (const v of out) if (v == null) this.skip(o.def.name, k + ': the number of a granted or unread instance is not read');
     return out.filter(v => v != null);
@@ -2742,7 +3027,7 @@ class Game {
   spellCost(obj, mode) {
     const d = obj.def;
     let base = d.cost;
-    if (mode === 'flashback' || mode === 'escape' || ALT_MODES.has(mode)) { const alt = d.alternative.find(a => a.name === mode); base = !alt && mode === 'flashback' && this.hasFlashback(obj) ? d.cost : parseCost(alt && alt.cost); }   // granted flashback: its mana cost
+    if (mode === 'flashback' || mode === 'escape' || ALT_MODES.has(mode)) { const alt = d.alternative.find(a => a.name === mode), eg = !alt && mode === 'escape' ? this.escapeGrant(obj) : null; base = !alt && mode === 'flashback' && this.hasFlashback(obj) ? d.cost : eg ? (eg.mana ? parseCost(eg.mana) : d.cost) : parseCost(alt && alt.cost); }   // granted flashback / escape: its mana cost or the grant's   // granted flashback: its mana cost
     if (mode === 'free') base = parseCost('');
     if (mode === 'harmonize' || mode === 'freerunning') base = parseCost(d[mode] || '');      // K7b: paid rather than its mana cost
     if (mode === 'impending') base = parseCost((d.impending && d.impending.cost) || '');
@@ -2913,7 +3198,7 @@ class Game {
     if (mode === 'mutate' && !this.mutateHost(obj)) return null;                                  // mutate: onto a non-Human creature you own
     // Escape: from the graveyard, for the escape cost and exiling N other cards from the graveyard.
     let escapeN = 0;
-    if (mode === 'escape') { escapeN = escapeExile(d); if (obj.zone !== 'graveyard' || escapeN == null || this.you.graveyard.filter(o => o !== obj).length < escapeN) return null; }
+    if (mode === 'escape') { escapeN = escapeExile(d); if (escapeN == null) { const eg = this.escapeGrant(obj); if (eg) escapeN = eg.n; } if (obj.zone !== 'graveyard' || escapeN == null || this.you.graveyard.filter(o => o !== obj).length < escapeN) return null; }
     // "Enchant opponent" (Tenuous Truce): an Aura spell targets what it will enchant (303.4a); no opponent it can target, no cast (601.2c).
     if (d.isAura && enchantsOpp(d) && this.table && !this.targetableOpps().length) return null;
     // an Aura spell targets what it will enchant (303.4a, 601.2c): with no legal one it can't be cast
@@ -3095,12 +3380,12 @@ class Game {
     if (mode === 'jumpstart' && !this.you.hand.some(o => o !== obj)) return null;                   // jump-start: discard a card as well
     if (d.keywords.has('delve')) { delve = Math.min(cost.generic, this.you.graveyard.length); cost.generic -= delve; }
     // Improvise: tap artifacts that are not making mana to pay for generic mana.
-    if (cost.generic > 0 && (d.keywords.has('improvise') || (!d.types.has('artifact') && this.bf.some(o => statuary(o.def))))) {
+    if (cost.generic > 0 && (d.keywords.has('improvise') || this.spellKw(obj, 'improvise'))) {
       const mana = new Set(this.sources().map(s => s.obj));
       const idle = this.bf.filter(o => o.def.types.has('artifact') && !o.tapped && !mana.has(o) && !(this.isCreature(o) && !o.sick && this.phase === 'main1'));
       convoke = convoke.concat(idle.slice(0, cost.generic)); cost.generic -= Math.min(cost.generic, idle.length);
     }
-    if (d.keywords.has('convoke') && cost.generic > 0) {
+    if ((d.keywords.has('convoke') || this.spellKw(obj, 'convoke')) && cost.generic > 0) {
       const idle = this.bf.filter(o => this.isCreature(o) && !o.tapped && (this.phase === 'main2' || (o.sick && !this.hasKw(o, 'haste'))) && !this.sources().some(s => s.obj === o));
       convoke = idle.slice(0, cost.generic); cost.generic -= convoke.length;
     }
@@ -3377,7 +3662,7 @@ class Game {
       }
     }
     if (info.mode === 'escape') {   // exile N other cards from the graveyard; the permanent "escaped" (Uro)
-      const n = escapeExile(d) || 0, cands = this.you.graveyard.filter(o => o !== obj);
+      const n = escapeExile(d) != null ? escapeExile(d) : ((info.escapeGrant || this.escapeGrant(obj) || {}).n || 0), cands = this.you.graveyard.filter(o => o !== obj);
       const picks = (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n);
       for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
       this.note(`    escape: exiles ${picks.map(o => o.def.name).join(', ')}`);
@@ -4081,7 +4366,7 @@ class Game {
     if (ex && ex.forge) { this.forgeKey = this.turnKey; this.note('    equip for {0} (Forge Anew)'); }
     if (/^equip\b/i.test(a.text || '')) this.forgeKey = this.forgeKey === this.turnKey ? this.forgeKey : this.turnKey;   // only the first equip each turn is free
     if (ex && ex.exert) { obj.frozen = true; obj.exerted = true; this.note(`    ${obj.def.name} is exerted`); }
-    if (ex && ex.counterSelf) this.addCounter(obj, '-1/-1', 1);
+    if (ex && ex.counterSelf) this.addCounter(obj, '-1/-1', 1, { cost: true, by: this });
     if (ex && ex.exileCard && (ex.exileCard.zone === 'graveyard' || ex.exileCard.zone === 'hand')) { this.note(`    exile ${ex.exileCard.def.name}`); this.move(ex.exileCard, 'exile'); }
     if (ex && ex.life) this.loseLife(ex.life);
     if (ex && ex.exileMat && ex.exileMat.zone === 'battlefield') { this.note(`    exile ${ex.exileMat.def.name}`); this.move(ex.exileMat, 'exile'); }
@@ -4380,7 +4665,9 @@ class Game {
     this.exercise(obj.def);
     obj.used = obj.used || {}; if (obj.used.pw === this.turnKey) obj.used.pw2 = this.turnKey; obj.used.pw = this.turnKey; this.loyaltyKey = this.turnKey;
     const c = obj.counters = obj.counters || {};
-    c.loyalty = (c.loyalty || 0) + rec.loyalty;
+    // a +N cost puts loyalty counters as a cost (counter replacements that say "an effect" do not apply: Doubling Season);
+    // a -N cost removes them
+    if (rec.loyalty > 0) this.putCounters(obj, { loyalty: rec.loyalty }, { cost: true, by: this }); else c.loyalty = (c.loyalty || 0) + rec.loyalty;
     this.dirty();
     this.note(`${obj.def.name} (loyalty ${c.loyalty}): ${(rec.a.text || '').slice(0, 90)}`);
     // "Whenever you activate a loyalty ability" (Ajani Unrelenting): it triggers as the ability is activated
@@ -4574,7 +4861,7 @@ class Game {
   }
   /** Crew a Vehicle: tap creatures with enough total power; it is a creature until end of turn. */
   crew(vehicle, crewers) {
-    const need = vehicle.def.crew;
+    const need = this.crewOf(vehicle);
     if (this.table && this.table.splitSecond()) return false;                                // crew is an activated ability (702.61a)
     if (!need || vehicle.zone !== 'battlefield' || vehicle.crewedKey === this.turnKey) return false;
     if (crewers.some(o => o.tapped || !this.isCreature(o)) || crewers.reduce((s, o) => s + Math.max(0, this.chars(o).power), 0) < need) return false;
@@ -4734,6 +5021,15 @@ class Game {
     return this;
   }
   _phase(p) { this.emptyPool(); this.phase = p; if (this.table && this.table.active === this) this.table.step = p; }
+  /**
+   * "Until your next turn" (611.2b) ends as this player's turn begins: grants this player made, on any player's permanent
+   * (mod.by, read/grant_keyword.js), and older ones on its own permanents with no maker recorded.
+   */
+  endNextTurnMods() {
+    for (const o of this.bf) if (o.mods) o.mods = o.mods.filter(m => m.until !== 'next_turn' || (m.by && m.by !== this));
+    for (const p of this.livingOpps ? this.livingOpps() : []) for (const o of (p.game && p.game.bf) || []) if (o.mods && o.mods.some(m => m.until === 'next_turn' && m.by === this)) o.mods = o.mods.filter(m => !(m.until === 'next_turn' && m.by === this));
+    this.dirty();
+  }
   yourTurn(extra) {
     this.turnSeq = (this.turnSeq || 0) + 1; this.turnKey = 'y' + this.turnSeq;
     this.turnDamage = 0; this.turnCasts = 0; this.turnMana = 0;
@@ -4745,7 +5041,8 @@ class Game {
     if (this.table) for (const p of this.opps) if (!p.dead && p.game !== this) p.game._othersUntap();
     const held = this._untapLocks();
     const was = this.bf.filter(o => o.tapped);
-    for (const o of this.bf) { if (o.frozen) { o.frozen = false; o.exerted = false; } else if (!(o.tapped && held(o))) o.tapped = false; o.sick = false; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'next_turn'); }
+    for (const o of this.bf) { if (o.frozen) { o.frozen = false; o.exerted = false; } else if (!(o.tapped && held(o))) o.tapped = false; o.sick = false; }
+    this.endNextTurnMods();
     this.dirty();
     this.untappedNow(was);
     if (this.shielded) { this.shielded = false; this.note('permanents phase back in'); }
@@ -4976,6 +5273,7 @@ class Game {
           for (const [n0, step] of parts) {
             if (!(walker.zone === 'battlefield' && walker.counters.loyalty > 0) || !(n0 > 0)) continue;
             const n = this.modDamage(n0, o, { combat: true, perm: true });
+            if ((walker.home || this).shieldCounter(walker, 'damage')) continue;       // a shield counter (122.1c)
             this.noteDealt(o, walker, null, n, true, step);
             walker.counters.loyalty -= n; this.noteDamage(walker, o);
             this.note(`    ${o.def.name} hits ${walker.home.name}'s ${walker.def.name} for ${n} (loyalty ${Math.max(0, walker.counters.loyalty)})`);
@@ -5238,7 +5536,6 @@ const cascadeCount = d => {
   const line = String(d.text || '').split('\n').find(l => /^cascade\b/i.test(l.trim()));
   return (d._cascade = line ? (line.match(/\bcascade\b/gi) || []).length : d.keywords.has('cascade') ? 1 : 0);
 };
-const statuary = d => (d._statuary == null ? (d._statuary = /nonartifact spells you cast have improvise/i.test(d.text || '')) : d._statuary);
 const isColourless = d => !d.isLand && !(d.cost && d.cost.pips && d.cost.pips.some(p => /[WUBRG]/.test(String(p))));
 function konrad(rec, event) {
   if (rec._konrad == null) { const t = rec.a.text || ''; rec._konrad = (/creature card is put into a graveyard from anywhere other than the battlefield/i.test(t) ? 1 : 0) + (/creature card leaves your graveyard/i.test(t) ? 2 : 0); }

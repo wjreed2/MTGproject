@@ -74,26 +74,49 @@ function colourNow(src) {
   return src.def.colors || [];
 }
 /** Does `obj` (in game g) have protection from `from`? Its own text and what its Auras and Equipment grant. */
-function protectedFrom(g, obj, from) {
-  const texts = [];
-  // Its own protection is a keyword line ("Flying, protection from red"), not an ability that merely says the words (Hell-Bent Raider's "gains protection from white").
-  for (const line of String(obj.def.text || '').split('\n')) if (/^(?:[a-z' -]+,\s*)*protection from /i.test(line) && !/:/.test(line.split(/protection from/i)[0])) texts.push(line);
-  for (const a of g.bf) if (a.attachedTo === obj) for (const line of String(a.def.text || '').split('\n')) if (/^(equipped|enchanted) creature/i.test(line)) texts.push(a.chosenColor ? line.replace(/the chosen colou?r/i, COLOUR_NAME[a.chosenColor]) : line);
-  for (const m of obj.mods || []) if (m.prot) texts.push('protection ' + m.prot);        // granted until end of turn (Hell-Bent Raider)
-  const fc = from.def.colors || [];
+function protectedFrom(g, obj, from, opts) {
+  const texts = protTexts(g, obj, opts);
+  if (!texts.length || !from || !from.def) return false;
+  const fc = colourNow(from);
   for (const t of texts) {
     const re = /protection from ([^.\n]+)/ig; let m;
-    while ((m = re.exec(t))) {
-      const w = m[1].toLowerCase();
-      if (/everything/.test(w) || (/\bcreatures\b/.test(w) && from.def.isCreature)) return true;
-      if (/each color that'?s not in your commander'?s color identity/.test(w)) { if (fc.some(c => !(g.identity || []).includes(c))) return true; continue; }
-      if (/all colors|each color/.test(w)) { if (fc.length) return true; continue; }
-      if (/multicolored/.test(w) && fc.length > 1) return true;
-      if (/monocolored/.test(w) && fc.length === 1) return true;
-      for (const k in COLOUR) if (new RegExp('\\b' + k + '\\b').test(w) && fc.includes(COLOUR[k])) return true;
-    }
+    while ((m = re.exec(t))) if (protHits(g, m[1].toLowerCase(), from, fc)) return true;
   }
   return false;
+}
+// a creature type in a protection line, plural ("from Wizards", "from Elves", "from Dwarves")
+const singular = w => (/ves$/.test(w) ? w.replace(/ves$/, w === 'elves' ? 'f' : 'f') : w.replace(/s$/, ''));
+/** Does the quality `w` ("black and from green", "mana value 3 or less", "planeswalkers and from wizards") cover `from`? */
+function protHits(g, w, from, fc) {
+  if (/everything/.test(w) || (/\bcreatures\b/.test(w) && from.def.isCreature)) return true;
+  if (/^colorless\b/.test(w) && !fc.length) return true;
+  { const mv = /\bmana value (\d+) or (less|greater)\b/.exec(w); if (mv) { const v = from.def.mv || 0; if (mv[2] === 'less' ? v <= +mv[1] : v >= +mv[1]) return true; } }
+  { const ty = /\b(artifacts|enchantments|instants|sorceries|planeswalkers|lands|battles)\b/g; let x;
+    while ((x = ty.exec(w))) if (from.def.types && from.def.types.has(({ artifacts: 'artifact', enchantments: 'enchantment', instants: 'instant', sorceries: 'sorcery', planeswalkers: 'planeswalker', lands: 'land', battles: 'battle' })[x[1]])) return true; }
+  if (/each color that'?s not in your commander'?s color identity/.test(w)) return fc.some(c => !(g.identity || []).includes(c));
+  if (/all colors|each color/.test(w)) return fc.length > 0;
+  if (/multicolored/.test(w) && fc.length > 1) return true;
+  if (/monocolored/.test(w) && fc.length === 1) return true;
+  for (const k in COLOUR) if (new RegExp('\\b' + k + '\\b').test(w) && fc.includes(COLOUR[k])) return true;
+  // a creature type ("from Wizards"): the source's subtypes
+  const subs = (from.def.subLc || []);
+  if (subs.length) for (const word of w.split(/[^a-z-]+/)) if (/s$/.test(word) && subs.includes(singular(word))) return true;
+  return false;
+}
+/**
+ * The protection lines `obj` has: its own keyword lines, what its Auras and Equipment say, and every granted quality
+ * (Game#chars ch.prot: static grants and grants until end of turn, read by engine2/sim/read/grant_keyword.js).
+ */
+function protTexts(g, obj, opts) {
+  const texts = [], keepersOut = !!(opts && opts.keepersOut);
+  // Its own protection is a keyword line ("Flying, protection from red"), not an ability that merely says the words (Hell-Bent Raider's "gains protection from white").
+  for (const line of String(obj.def.text || '').split('\n')) if (/^(?:[a-z' -]+,\s*)*protection from /i.test(line) && !/:/.test(line.split(/protection from/i)[0])) texts.push(line);
+  // (keepersOut: an attachment whose protection "doesn't remove" Auras/Equipment is left out of the 704.5m/n check)
+  const keeps = a => /this effect doesn'?t remove/i.test(a.def.text || '');
+  for (const a of g.bf) if (a.attachedTo === obj && !(keepersOut && keeps(a))) for (const line of String(a.def.text || '').split('\n')) if (/^(equipped|enchanted) creature/i.test(line)) texts.push(a.chosenColor ? line.replace(/the chosen colou?r/i, COLOUR_NAME[a.chosenColor]) : line);
+  const h = obj.home || g;
+  if (obj.zone === 'battlefield' && h.chars) { const ch = h.chars(obj); for (let i = 0; i < (ch.prot || []).length; i++) if (!(keepersOut && ch.protSrc && ch.protSrc[i] && keeps(ch.protSrc[i]))) texts.push('protection ' + ch.prot[i]); }   // granted (static or until end of turn)
+  return texts;
 }
 const spellTypes = s => String(s || '').toLowerCase().split(/\s+|,/).filter(w => /^(non)?(creature|artifact|enchantment|instant|sorcery|planeswalker)$/.test(w));
 const LOCKS = [
@@ -578,6 +601,8 @@ class Table {
     if (!b.has('flying') && !b.has('reach') && ag.chars(attacker).power <= 2 && ag._rulesText('sidar', /creatures your opponents control without flying or reach can'?t block creatures with power 2 or less/i)) return false;
     if (a.has('horsemanship') && !b.has('horsemanship')) return false;           // 702.31b
     // Landwalk (islandwalk, desertwalk…), fear, intimidate, skulk, shadow.
+    // nonbasic / snow / legendary landwalk (702.14c): a land of that kind (Trailblazer's Boots, Barbarian Guides, Livonya Silone)
+    for (const [k, ok] of [['nonbasic landwalk', o => !o.def.supertypes.has('basic')], ['snow landwalk', o => o.def.supertypes.has('snow')], ['legendary landwalk', o => o.def.supertypes.has('legendary')]]) if (a.has(k) && dg.bf.some(o => o.def.isLand && ok(o))) return false;
     for (const k of a) { const lw = /^([a-z]+)walk$/.exec(k); if (lw && lw[1] !== 'plane' && dg.bf.some(o => o.def.isLand && (lw[1] === 'land' || F.hasSub(dg, o, lw[1])))) return false; }
     const bc = blocker.def.colors || [], isArt = blocker.def.types.has('artifact');
     if (a.has('fear') && !isArt && !bc.includes('B')) return false;
@@ -621,12 +646,18 @@ class Table {
     const bs = block.blockers.filter(b => b.zone === 'battlefield').map(b => { const B = dg.chars(b); return { b, p: Math.max(0, dg.combatPower(b)), t: B.toughness, k: B.keywords, dmg: b.damage, wc: 0, dt: false, dead: false, dealt: 0, safe: preventsCombat(this, ag, att, dg, b) }; });
     let through = 0;
     const thr = { first: 0, regular: 0 }, dealt = [];       // trample damage and damage dealt, per combat damage step (damage events)
+    // Shield counters (122.1c): all damage dealt to that permanent in one combat damage step is prevented and one counter is
+    // removed (as the result is applied, below).
+    const shields = o => (o.counters && o.counters.shield) || 0;
+    a.sh = shields(att); a.shUsed = 0; for (const x of bs) { x.sh = shields(x.b); x.shUsed = 0; }
     const step = first => {
       const st = first ? 'first' : 'regular';
       const aHits = !a.dead && (first ? strikesFirst(ak) : (!strikesFirst(ak) || ak.has('double strike')));
       const hitters = bs.filter(x => !x.dead && (first ? strikesFirst(x.k) : (!strikesFirst(x.k) || x.k.has('double strike'))));
       let back = 0, backC = 0, dt = false;
-      for (const x of hitters) { if (x.p <= 0 || preventsCombat(this, dg, x.b, ag, att)) continue; const n = ag.allButOne(att, x.p); if (asCounters(x.k)) backC += n; else back += n; x.dealt += n; if (n > 0) dealt.push([dg, x.b, att, n, st]); if (x.k.has('deathtouch') && n > 0) dt = true; }
+      const aShield = a.sh > 0 && hitters.some(x => x.p > 0 && !preventsCombat(this, dg, x.b, ag, att));
+      if (aShield) { a.sh--; a.shUsed++; }
+      for (const x of hitters) { if (x.p <= 0 || aShield || preventsCombat(this, dg, x.b, ag, att)) continue; const n = ag.allButOne(att, x.p); if (asCounters(x.k)) backC += n; else back += n; x.dealt += n; if (n > 0) dealt.push([dg, x.b, att, n, st]); if (x.k.has('deathtouch') && n > 0) dt = true; }
       const toX = new Map();
       if (aHits) {
         let power = a.p;
@@ -635,6 +666,7 @@ class Table {
           // lethal damage (702.19c): its toughness (already lowered by counters) less the damage marked on it
           const need = ak.has('deathtouch') ? 1 : Math.max(1, x.t - x.dmg);
           const give = i === live.length - 1 && !ak.has('trample') ? power : Math.min(power, need);
+          if (give > 0 && !x.safe && x.sh > 0) { power -= give; x.sh--; x.shUsed++; return; }   // prevented by a shield counter
           if (give > 0) { power -= give; if (!x.safe) { const n = dg.allButOne(x.b, give); toX.set(x, n); a.dealt += n; if (n > 0) dealt.push([ag, att, x.b, n, st]); if (ak.has('deathtouch') && n > 0) x.dt = true; } }
         });
         if (ak.has('trample') && power > 0 && !preventsCombat(this, ag, att, dg, null)) { through += power; thr[st] += power; }
@@ -658,6 +690,8 @@ class Table {
     // Game#markDamage: marked damage or -1/-1 counters; deathtouch destroys at the next state-based check.
     for (const x of bs) if (x.dmg > (x.b.damage || 0) || x.wc > 0) ag.noteDamage(x.b, att);          // the attacker dealt damage to each blocker it hurt
     if (a.dmg > (att.damage || 0) || a.wc > 0) for (const x of bs) if (x.dealt > 0) dg.noteDamage(att, x.b);   // …and each blocker that hit it
+    const unshield = (h, o, k) => { if (k > 0 && o.counters && o.counters.shield > 0) { o.counters.shield = Math.max(0, o.counters.shield - k); h.note(`    ${o.def.name}: the combat damage is prevented and a shield counter is removed`); } };
+    unshield(ag, att, a.shUsed); for (const x of bs) unshield(dg, x.b, x.shUsed);
     ag.markDamage(att, a.dmg - (att.damage || 0), null);
     ag.markDamage(att, a.wc, { counters: true });
     if (a.dt) att.deathtouched = true;
@@ -743,4 +777,4 @@ class Table {
 /** "This creature / <its name> can block only creatures with flying." on the card's own text. */
 const blockOnlyFliers = d => { const n = String(d.name || '').split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return new RegExp('(?:^|\\n)(?:this creature|' + n + ') can block only creatures with flying\\.?(?:\\n|$)', 'i').test(d.faceText || d.text || ''); };
 
-module.exports = { Table, preventsCombat, lockKinds, protectedFrom, colourShield };
+module.exports = { protHits, colourNow, Table, preventsCombat, lockKinds, protectedFrom, protTexts, colourShield };

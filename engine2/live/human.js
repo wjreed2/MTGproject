@@ -731,6 +731,50 @@ function makeHumanPilot(D) {
     chooseReadAhead(g, saga, last) {
       return D.askNumber({ what: 'read_ahead', card: saga, text: `${saga.def.name} (read ahead): start at which chapter (1 to ${last})? Lower chapters won't trigger.`, min: 1, max: last, dflt: ai.chooseReadAhead(g, saga, last) });
     },
+    /** Counter replacements in an order (616.1): the person picks the order (shown as the number of counters it gives). */
+    chooseCounterOrder(g, obj, kind, opts) {
+      const dflt = ai.chooseCounterOrder(g, obj, kind, opts);
+      const i = D.pickOne({ card: obj || null, text: `${obj ? obj.def.name + ': ' : 'You: '}several effects change how many ${kind} counters are put. In which order do they apply?`, options: opts.map(o => `${o.n} ${kind} counter${o.n === 1 ? '' : 's'} (${o.order.join(', then ')})`), dflt: Math.max(0, opts.indexOf(dflt)) });
+      return opts[i] || dflt;
+    },
+    /** "Distribute N counters among …" (601.2d): how many on each target, at least one each. */
+    chooseDistribution(g, targets, n, src) {
+      if (targets.length < 2) return [n];
+      const out = []; let left = n;
+      for (let i = 0; i < targets.length - 1; i++) {
+        const max = left - (targets.length - 1 - i);
+        const v = D.askNumber({ what: 'distribute', card: src, text: `${src ? src.def.name + ': ' : ''}how many of the ${n} counters on ${targets[i].def.name}? (${left} left to divide)`, min: 1, max: Math.max(1, max), dflt: Math.max(1, Math.min(max, Math.round(left / (targets.length - i)))) });
+        out.push(v); left -= v;
+      }
+      out.push(left);
+      return out;
+    },
+    /** "Enters with your choice of a +1/+1, first strike, or vigilance counter on it". */
+    chooseCounterKind(g, src, kinds, why) {
+      const dflt = ai.chooseCounterKind(g, src, kinds, why);
+      const name = src && src.def ? src.def.name : 'It';
+      const text = why === 'move' ? `Move which kind of counter from ${name}?` : why === 'another' ? `${name}: another counter of which kind?` : `${name} enters with your choice of counter: which one?`;
+      const i = D.pickOne({ card: src && src.def ? src : null, text, options: kinds.map(k => `a ${k} counter`), dflt: Math.max(0, kinds.indexOf(dflt)) });
+      return kinds[i] || dflt;
+    },
+    /** "Move any number of counters from A onto B": how many of each kind (0 to all). */
+    chooseCountersToMove(g, from, to, have, src) {
+      const dflt = new Map(ai.chooseCountersToMove(g, from, to, have, src));
+      return have.map(([k, c]) => [k, D.askNumber({ what: 'move_counters', card: src, text: `${src ? src.def.name + ': ' : ''}move how many ${k} counters from ${from.def.name}${to ? ' onto ' + to.def.name : ''}? (0 to ${c})`, min: 0, max: c, dflt: dflt.get(k) || 0 })]).filter(([, n]) => n > 0);
+    },
+    /** "Choose a counter on target permanent or player": a permanent with a counter on it, or a player with one. */
+    chooseCounterTarget(g, perms, players, src, orRemove) {
+      const dflt = ai.chooseCounterTarget(g, perms, players, src, orRemove);
+      const all = perms.concat(players);
+      const i = D.pickOne({ card: src, text: `${src ? src.def.name + ': c' : 'C'}hoose a ${players.length ? 'permanent or player' : 'permanent'} with a counter on it`, options: all.map(x => (x.you ? x.name + (x === g ? ' (you)' : '') : x.def.name + ((x.home || g) !== g ? ` (${x.home.name})` : ''))), dflt: Math.max(0, all.indexOf(dflt)) });
+      return all[i] || dflt;
+    },
+    /** "Put another counter of that kind on it or remove one from it". */
+    chooseAddOrRemove(g, o, kind, src) {
+      const dflt = ai.chooseAddOrRemove(g, o, kind, src);
+      const i = D.pickOne({ card: src, text: `${o.def.name}: put another ${kind} counter on it, or remove one?`, options: [`put another ${kind} counter`, `remove a ${kind} counter`], dflt: dflt === 'remove' ? 1 : 0 });
+      return i === 1 ? 'remove' : 'add';
+    },
     /** Riot (702.136a): a +1/+1 counter, or haste. */
     chooseRiot(g, obj) {
       const yes = D.yesno({ what: 'riot', card: obj, text: `${obj.def.name} has riot: enter with a +1/+1 counter, or gain haste?`, dflt: ai.chooseRiot(g, obj) === 'counter', yesWord: '+1/+1 counter', noWord: 'Haste' });
@@ -839,6 +883,22 @@ function makeHumanPilot(D) {
       if (list.length <= 1) return list[0] || dflt;
       const i = D.pickOne({ card: obj, text: `${obj && obj.def ? obj.def.name + ': ' : ''}choose the colour of the ${n} mana`, options: list.map(c => word[c]), dflt: Math.max(0, list.indexOf(dflt)) });
       return list[i] || dflt;
+    },
+    /** "Protection from colorless or from the color of your choice": which one. */
+    chooseKeyword(g, src, opts, targets) {
+      const dflt = ai.chooseKeyword(g, src, opts, targets);
+      const i = D.pickOne({ card: src, text: `${src.def.name}: which keyword for ${(targets || []).map(o => o.def.name).join(', ')}?`, options: opts.slice(), dflt: Math.max(0, opts.indexOf(dflt)) });
+      return opts[i] || dflt;
+    },
+    chooseCardType(g, src, opts, targets) {
+      const dflt = ai.chooseCardType(g, src, opts, targets);
+      const i = D.pickOne({ card: src, text: `${src.def.name}: choose a card type${targets && targets.length ? ' (protection for ' + targets.map(o => o.def.name).join(', ') + ')' : ''}`, options: opts.slice(), dflt: Math.max(0, opts.indexOf(dflt)) });
+      return opts[i] || dflt;
+    },
+    chooseProtectionQuality(g, src, opts, targets) {
+      const dflt = ai.chooseProtectionQuality(g, src, opts, targets), word = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
+      const i = D.pickOne({ card: src, text: `${src.def.name}: protection from what for ${(targets || []).map(o => o.def.name).join(', ')}?`, options: opts.map(o => word[o] || o.replace(/^from /, '')), dflt: Math.max(0, opts.indexOf(dflt)) });
+      return opts[i] || dflt;
     },
     chooseColor(g, obj) {
       const dflt = ai.chooseColor(g, obj), list = ['W', 'U', 'B', 'R', 'G'], word = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };

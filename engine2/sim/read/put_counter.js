@@ -1,0 +1,315 @@
+'use strict';
+// Reader for the part put_counter (P3, 9 Dec): every wording decision about "put N <kind> counters on <what>", "<who> gets
+// N <kind> counters", "<this> enters with N <kind> counters", and the replacements that change how many counters are put
+// (Doubling Season, Hardened Scales, Vorinclex …) is made here, once, when the card is loaded. The handler (effects.js
+// OPS.put_counter), the counter event (game.js Game#addCounter / Game#givePlayerCounter), the entering path
+// (Game#_entered) and rules.js read only the fields written under `e.rd`:
+//
+//   key       the words it was read from (an effect copied with other words is read again)
+//   form      'put'           counters of `kind` (`kinds`: several kinds in one clause) on the objects the effect names
+//             'player'        counters a player gets: `players` 'you' | 'each_opponent' | 'each_player' | 'target' (a
+//                             target player / opponent, chosen on the stack) | 'that' (a player an earlier part named:
+//                             defending player, that player, its controller)
+//             'enters_with'   this permanent enters with them (a replacement, 614.1c; also "escapes with", "if it was
+//                             kicked …"): put on as it enters (Game#_entered), by its controller (122.6a)
+//             'enters_extra'  other permanents enter with additional counters (Metallic Mimic, Renata, Gev):
+//                             `extra` { other, types, sub, notSub, nontoken, legendary, chosenType, lostLife, mvMax }
+//             'with_return'   "… return it to the battlefield with N <kind> counters on it": put on as the returned
+//                             permanent enters (the return reads ctx.next.rd)
+//             'modify'        a replacement that changes how many counters are put (616): `mod` (below)
+//             'double'        "double the number of (each kind of | +1/+1) counters on …": `dblKinds` 'each' | '+1/+1'
+//             'those_counters' "put its / those / <name>'s counters on …" (122.8 / 122.9): each kind it had, that many (last
+//                             known). `from` 'evt' (the permanent the trigger is about) | 'self'; `onlyKind`; `onto` 'self' |
+//                             'targets' | 'aimed' (what the effect before it targeted) | 'last' (what the effect before it made)
+//             'move_to'       "move N counters from A onto B": `from` 'prev' (the remove_counter before it takes them; it is
+//                             marked e.rdMove) | 'self' | 'among' (`among` {types, other}); `amount` 'one' | 'all' | 'any' |
+//                             'some' | 'each_missing'; `kind` or null (any kind: chosen); `onto` 'targets' | 'self' | 'evt' | 'aimed'
+//             'same_counters' `from` 'self' (Denry Klin's, onto the creature that entered) | 'evt_bundle' (the counters just put,
+//                             Captain Marvel) | 'evt_kinds' (one of each of those kinds, Aragorn)
+//             'another_kind'  a counter of a kind already there: `scope` 'one' (chosen) | 'each' (every kind) | 'courier' |
+//                             'each_other' | 'pets'; `players` (a player may be the target); `orRemove` (or remove one instead)
+//             'move'          "move any number of +1/+1 counters …" (the remove_counter before it chose: ctx.moveCounters)
+//             'vow'           each player puts one on a creature they control (Promise of Loyalty): ctx.vowed
+//             'blight'        blight N (701.?): that player puts N -1/-1 counters on a creature they control
+//             'class_level'   a Class's "Level N" (716.2a): not a counter
+//             'keyword'       a keyword action whose counters are put by its own code (`keyword`: amass, earthbend, incubate, …; bolster is a plain put on the least-toughness creature, filter.js)
+//   kind      the counter kind (lower case, '+1/+1' when the data names none on a P/T put)
+//   n         an amount the words give when the data gives none (a spec F.quantity reads)
+//   distribute "distribute N counters among …": N in all, at least one on each target (601.2d)
+//   anaphor   'blinked' — "put a counter on it" after a blink: the permanent that came back
+//   eachPlayer "target player puts … on each creature they control" (Shadrix): that player's creatures
+//   upTo      "up to N target …"
+//   mod       { op: 'mult' | 'add' | 'half', k, kinds: null | [kind…], perm: null | { types, sub, other, self }, owner:
+//             'you' | 'any' (whose permanents: the replacement's controller's, or anyone's), players: null | 'you' | 'any',
+//             putter: null | 'you' | 'opp' (who must be putting them: "if you would put", "if an opponent would put"),
+//             effectOnly: true when "an effect" puts them (a cost does not: Doubling Season) }
+//   unread    the words not understood: the handler records a gap (Game#skip) and does nothing, never a guess
+//
+// parse(def) is called from cards.js; read(e, a, def) is also called lazily by the handler for effects built at run time.
+
+const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twenty: 20 };
+const PLAYER_KINDS = new Set(['energy', 'experience', 'poison', 'rad', 'ticket']);
+const norm = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+const lc = s => norm(s).toLowerCase();
+const numOf = w => (w == null ? null : NUM[w] != null ? NUM[w] : /^\d+$/.test(w) ? +w : null);
+// the words of one amount: "a", "two", "X", "that many", "a number of … equal to …"
+const AMT = '(a|an|one|two|three|four|five|six|seven|eight|nine|ten|twenty|\\d+|x|that many|twice that many|a number of|any number of|an additional|additional|n|that much)';
+// one counter kind as printed: "+1/+1", "-1/-1", "flying", "first strike", "name sticker"
+const KIND = '([+-]\\d+\\/[+-]\\d+|[a-z][a-z-]*(?: [a-z][a-z-]*)?)';
+
+// Keyword actions filed as put_counter: their own code puts the counters (effects.js runList / k7c / game.js).
+const KEYWORD_ACTIONS = [
+  ['amass', /^(?:then )?amass(?:es)? (?:[a-z]+ )?(\d+|x)\b/],
+  ['earthbend', /^(?:then )?earthbend (\d+|x)\b/],
+  ['incubate', /^incubate (\d+|x)\b/],
+  ['start_engines', /^start your engines!?$|\bspeed\b|\bmax speed\b/],
+  ['level_up', /^level up\b/],
+];
+
+function kindOf(e, words) {
+  if (e.counter_kind) return String(e.counter_kind).toLowerCase();
+  const m = new RegExp('\\b' + AMT + ' ' + KIND + ' counters?\\b').exec(words);
+  return m ? m[2] : null;
+}
+
+/** The counter replacement of a replacement ability's words (Doubling Season …) → mod, or null when not one. */
+function modOf(t) {
+  t = lc(t).replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().replace(/, rounded down\.?$/, ' instead, rounded down').replace(/ instead instead/, ' instead');
+  // "if <who/what> would put/get …, <result> instead": the head ends at the comma before the result
+  if (!/^if (?:an effect|you|an opponent|a modular triggered ability|one or more)\b/.test(t) || !/\binstead\b/.test(t)) return null;
+  const cut = /, (?=(?:it puts|they put|put|you get|that many|twice|three times|half))/.exec(t);
+  if (!cut) return null;
+  const head = t.slice(0, cut.index), res = t.slice(cut.index + 2);
+  if (!/\bwould (?:be )?(?:put|get)\b/.test(head)) return null;
+  let op, k;
+  if (/\btwice that many\b/.test(res)) { op = 'mult'; k = 2; }
+  else if (/\bthree times that many\b/.test(res)) { op = 'mult'; k = 3; }
+  else if (/\bthat many plus (one|two|1|2)\b/.test(res)) { op = 'add'; k = numOf(/\bthat many plus (one|two|1|2)\b/.exec(res)[1]); }
+  else if (/\bhalf that many\b/.test(res) && /\brounded down\b/.test(t)) { op = 'half'; k = 2; }
+  else return null;
+  const mod = { op, k, kinds: null, perm: null, owner: 'you', players: null, putter: null, effectOnly: /^if an effect would put\b/.test(head), modularOnly: /^if a modular triggered ability\b/.test(head) };
+  if (/^if you would\b/.test(head)) mod.putter = 'you';
+  if (/^if an opponent would\b/.test(head)) mod.putter = 'opp';
+  const km = /\bone or more ([+-]\d\/[+-]\d|\{e\}|[a-z]+) counters\b|\bone or more (\{e\})/.exec(head);
+  if (km) { const kk = km[1] || km[2]; mod.kinds = [kk === '{e}' ? 'energy' : kk]; }
+  else if (/would get one or more \{e\}/.test(head)) mod.kinds = ['energy'];
+  // on what: "on a permanent you control", "on a creature you control", "on an artifact or creature you control", "on a
+  // creature", "on a permanent or player", "on <name>", "on another creature you control", "on a creature or planeswalker
+  // you control or on yourself", "if you would get"
+  const on = /\bon (.+)$/.exec(head);
+  const wh = on ? on[1].replace(/\bwould\b.*$/, '').trim() : '';
+  if (/\byou would get\b|\bon yourself\b|\bor player\b/.test(head)) mod.players = /\bor player\b/.test(head) && mod.putter ? 'any' : 'you';
+  if (on) {
+    const permWords = wh.replace(/\bor on yourself\b|\bor player\b/g, '').trim();
+    if (/^(?:a|an) permanent(?: you control| your team controls)?$/.test(permWords) || !permWords) mod.perm = { types: null };
+    else if (/^(it|this creature|this permanent)$/.test(permWords) || /^[a-z][^ ]*(?:,| )/.test(permWords) === false && !/\b(?:a|an|another)\b/.test(permWords)) mod.perm = { self: true };
+    else {
+      const pm = /^(a|an|another) ([a-z ,]+?)(?: you control| your team controls)?$/.exec(permWords);
+      if (!pm) return Object.assign(mod, { unread: 'what: ' + wh });
+      const words = pm[2].split(/,? or |, /).map(s => s.trim()).filter(Boolean);
+      const TYPES = ['creature', 'artifact', 'planeswalker', 'land', 'enchantment', 'permanent', 'spacecraft', 'planet'];
+      const types = [], sub = [];
+      for (const w of words) { if (TYPES.includes(w)) types.push(w); else sub.push(w.replace(/s$/, '')); }
+      mod.perm = { types: types.includes('permanent') ? null : types.filter(x => x !== 'spacecraft' && x !== 'planet'), sub: sub.length ? sub : null, other: pm[1] === 'another' };
+      if (types.includes('spacecraft') || types.includes('planet')) mod.perm.sub = (mod.perm.sub || []).concat(types.filter(x => x === 'spacecraft' || x === 'planet'));
+    }
+    mod.owner = /\byou control\b|\byour team controls\b/.test(wh) ? 'you' : mod.perm && mod.perm.self ? 'you' : 'any';
+    if (!mod.players && /^(?:a|an) permanent or player$|^(?:a|an) permanent or player\b/.test(wh)) mod.players = 'any';
+  }
+  // "If an effect would put … on a permanent you control": only permanents; "if you would get": only you
+  if (/\byou would get\b/.test(head)) mod.perm = null;
+  return mod;
+}
+
+/** "Each other creature you control [of the chosen type] enters with an additional +1/+1 counter on it" → extra. */
+function extraOf(raw) {
+  let orig = norm(raw).replace(/\([^)]*\)/g, '').trim().replace(/^[A-Z][A-Za-z' ]* — /, '');      // an ability word ("Federation — ")
+  // "As long as this creature is in your graveyard, …" (Dearly Departed): it works from there
+  const fromGy = /^as long as this creature is in your graveyard, /i.test(orig); if (fromGy) orig = orig.replace(/^as long as this creature is in your graveyard, /i, '');
+  // "… and as a Mutant in addition to its other types" (Master Biomancer): a subtype it enters with too
+  const asM = / and as an? ([A-Z][a-z]+) in addition to its other types\.?$/.exec(orig); if (asM) orig = orig.slice(0, asM.index) + '.';
+  let t = orig.toLowerCase();
+  const m = /^(?:(as long as an opponent lost life this turn), )?(?:this turn, )?(each other|each|other|other nontoken|nontoken|legendary)? ?(.*?) you control (?:of the chosen type |that's (?:a|an) ([a-z]+(?: or (?:a|an) [a-z]+)?) )?enters? with (an additional|(?:a|an|one|two|three|\d+|x) additional|additional|an additional x|a number of additional) ([+-]\d\/[+-]\d|[a-z]+) counters? on (?:it|them)(?: for each (.+?)| equal to (.+?)| if its mana value is (\d+) or less)?\.?$/.exec(t);
+  if (!m) return null;
+  const who = (m[2] || '') + ' ' + m[3];
+  const x = { other: /\bother\b/.test(who), nontoken: /\bnontoken\b/.test(who), legendary: /\blegendary\b/.test(who), types: [], sub: null, notSub: null, chosenType: /of the chosen type/.test(t), lostLife: !!m[1], kind: m[6] };
+  const nouns = m[3].replace(/^(?:other|nontoken|legendary) /, '').trim().split(/ and | or /).map(s => s.trim());
+  for (const w of nouns) {
+    const ws = w.split(' ');
+    for (const one of ws) {
+      if (/^(creatures?|vehicles?|planeswalkers?|permanents?)$/.test(one)) { const ty = one.replace(/s$/, ''); if (ty === 'vehicle') (x.sub = x.sub || []).push('vehicle'); else if (ty !== 'permanent') x.types.push(ty); }
+      else if (/^non-?([a-z]+)$/.test(one) && one !== 'nontoken') (x.notSub = x.notSub || []).push(/^non-?([a-z]+)$/.exec(one)[1]);
+      else if (one === 'nontoken') x.nontoken = true;
+      else if (one === 'legendary') x.legendary = true;
+      else if (one === 'colorless') x.colorless = true;
+      else if (one) (x.sub = x.sub || []).push(one.replace(/s$/, ''));
+    }
+  }
+  if (m[4]) x.sub = (x.sub || []).concat(m[4].split(/ or (?:a|an) /).map(s => s.trim()));
+  // subtypes are capitalised in the printed words ("Each other Rogue creature"); anything else is not understood
+  const caps = new Set((orig.match(/\b[A-Z][a-z'-]+\b/g) || []).map(w => w.toLowerCase().replace(/s$/, '')));
+  if (x.sub) for (const w of x.sub) if (w !== 'vehicle' && w !== 'spacecraft' && !caps.has(w)) return { unread: 'which permanents: ' + m[3] };
+  if (x.notSub) for (const w of x.notSub) if (!caps.has(w) && !caps.has('non-' + w)) return { unread: 'which permanents: ' + m[3] };
+  if (m[8] && !/^(?:[a-z' ,-]+'s|this creature's) (?:power|toughness)$/.test(m[8])) return { unread: 'how many: ' + m[8] };
+  if (fromGy) x.zone = 'graveyard';
+  if (asM) x.asSub = asM[1].toLowerCase();
+  // "for each creature type among non-Borg creatures you already control" (Jean-Luc): the distinct creature types among them
+  { const ct = m[7] && /^creature types? among (?:non-?([a-z]+) )?creatures you (?:already )?control$/.exec(m[7]);
+    if (ct) { if (ct[1] && !caps.has(ct[1]) && !caps.has('non-' + ct[1])) return { unread: 'how many: ' + m[7] }; x.perKind = 'creature_types'; x.perNotSub = ct[1] || null; } }
+  if (!x.types.length && !x.sub) x.types = ['creature'];
+  if (m[7]) { x.per = m[7]; if (/^opponent who lost life this turn$/.test(m[7])) x.perKind = 'opp_lost_life'; }
+  if (m[8]) x.equal = m[8];
+  if (m[9]) { x.mvMax = +m[9]; x.elseN = 3; }
+  const amt = /^(a|an|one|two|three|\d+|x)? ?additional/.exec(m[5]);
+  x.n = amt && amt[1] && amt[1] !== 'x' ? numOf(amt[1]) : amt && amt[1] === 'x' ? 'x' : 1;
+  return x;
+}
+
+// ptext: the words of the effect a sub-effect with none of its own belongs to ("If it's a Spirit, put a +1/+1 counter on it.",
+// Essence Flux: a branch whose put_counter has no text).
+function walk(effs, a, def, where, ptext) {
+  let prev = null;
+  for (const e of effs || []) {
+    if (!e) continue;
+    if (e.op === 'put_counter') read(e, a, def, where, ptext, prev);
+    prev = e;
+    const pt = e.text || ptext;
+    walk(e.sub, a, def, where, pt); walk([].concat(e.then || []), a, def, where, pt); walk([].concat(e.else || []), a, def, where, pt);
+    if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), a, def, where);
+  }
+}
+
+function parse(def) {
+  const W = { activated: 'activated', triggers: 'triggered', statics: 'static', replacements: 'replacement', gyAbilities: 'activated', handAbilities: 'activated', loyaltyAbilities: 'activated', manaAbilities: 'activated' };
+  for (const k of Object.keys(W)) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walk(a.effects, a, def, W[k]); }
+  for (const a of def.abilities || []) if (a && a.effects) walk(a.effects, a, def, a.kind === 'replacement' ? 'replacement' : a.kind === 'triggered' ? 'triggered' : a.kind);
+  // "Whenever you put one or more counters on …" (no kind named): one trigger for one counter event, whatever kinds it has
+  for (const r of def.triggers || []) { const tr = r && r.a && r.a.trigger; if (tr && tr.event === 'counter_placed') tr.rdOnce = /^(?:[^—]*— )?whenever (?:you put )?one or more counters (?:are put )?on\b/i.test(norm(r.a.text)); }
+}
+
+function read(e, a, def, where, ptext, prev) {
+  if (!e || e.op !== 'put_counter') return null;
+  const text = norm(e.text), at = norm(a && a.text);
+  const key = text + '|' + (e.counter_kind || '') + '|' + JSON.stringify(e.n || null) + '|' + ((e.target && e.target.who) || '');
+  if (e.rd && e.rd.key === key) return e.rd;
+  const rd = e.rd = { key, form: 'put', kind: null };
+  const t = lc(text).replace(/^(?:then |and |, )/, '').replace(/\.$/, '');
+  const aw = lc(at);
+  const kind = rd.kind = kindOf(e, t || aw) || null;
+  const who = (e.target && e.target.who) || null;
+  const obj = (e.target && e.target.object) || null;
+  const formula = lc(e.n && e.n.formula);
+  where = where || (a && a.kind === 'replacement' ? 'replacement' : '');
+
+  // ── replacements that change how many counters are put (616) ──
+  if (where === 'replacement' && /\bwould (?:be )?(?:put|get)\b/.test(aw) && /\b(twice|three times|that many plus|half that many)\b/.test(aw + ' ' + formula)) {
+    // the sentence of the ability that this effect is (Vorinclex: "… twice that many …. If an opponent would … half …")
+    const sents = at.split(/(?<=\.)\s+(?=If )/).filter(x => /\bwould (?:be )?(?:put|get)\b/i.test(x));
+    const want = /half/.test(formula) ? /half that many/i : /twice/.test(formula) ? /twice that many/i : /three times/.test(formula) ? /three times that many/i : /plus/.test(formula) ? /that many plus/i : null;
+    const sent = (text && /\bwould\b/i.test(text) ? text : null) || (want && sents.find(x => want.test(x))) || sents[0] || at;
+    const mod = modOf(sent);
+    if (!mod) { rd.unread = 'counter replacement: ' + at.slice(0, 120); return rd; }
+    if (mod.unread) { rd.unread = 'counter replacement ' + mod.unread; return rd; }
+    rd.form = 'modify'; rd.mod = mod; return rd;
+  }
+  // ── stickers (Unfinity): "a sticker is not a counter" (123.1); they need the sticker sheets (103.2d), not modelled ──
+  if (/\bstickers?\b/.test(t || aw) && !/\bcounters?\b/.test(lc(e.counter_kind))) { rd.unread = 'a sticker (123.1: not a counter; the sticker sheets of 103.2d are not modelled): ' + (t || aw).slice(0, 80); return rd; }
+  // ── a Class's "Level N" ──
+  if (kind === 'level' && /^level (\d+)$/.test(t)) { rd.form = 'class_level'; rd.level = +/(\d+)/.exec(t)[1]; return rd; }
+  // ── keyword actions whose own code puts the counters ──
+  for (const [k, re] of KEYWORD_ACTIONS) if (re.test(t)) { rd.form = 'keyword'; rd.keyword = k; return rd; }
+  // ── "double the number of …" ──
+  { const d = /^double the number of (each kind of counter|\+1\/\+1 counters)/.exec(formula) || /^double the number of (each kind of counter|\+1\/\+1 counters)/.exec(t);
+    if (d) { rd.form = 'double'; rd.dblKinds = /each kind/.test(d[1]) ? 'each' : '+1/+1'; rd.players = who === 'you' && !obj ? 'you' : null; return rd; } }
+  // ── "move any number of +1/+1 counters …" (the remove_counter before it chose) ──
+  if (/^any number of\b/.test(formula) && kind) { rd.form = 'move'; return rd; }
+  // ── "put its counters on …" (122.8 / 122.9) ──
+  const name = lc(def && def.name), first = name.split(',')[0];
+  const isSelf = w => !!w && (/^(?:this [a-z]+|it|~)$/.test(w) || w === name || (first && w === first));
+  const ofText = lc(e.n && e.n.of && e.n.of.text);
+  const onto = /\bonto (.+?)(?:\.|$)/.exec(t || aw);
+  // ── "move N counters from A onto B" (one action: the counters are removed, then put, 122.6 — replacements apply) ──
+  // with the remove_counter before it ("Move a counter from target permanent you control onto a second target permanent",
+  // Nesting Grounds): that half takes them (e.rdMove on it), this one puts them
+  if (prev && prev.op === 'remove_counter' && /\bmove\b/.test(lc(prev.text) + ' ' + t + ' ' + aw)) {
+    const mw = lc(prev.text) + ' ' + t + ' ' + aw + ' ' + lc(prev.n && prev.n.formula);
+    const mk = /\bmoves? (?:a|an|one|any number of|all) ([+-]\d\/[+-]\d|[a-z]+) counters?\b/.exec(mw);
+    const amount = /\bmove all (?:[+-]\d\/[+-]\d |[a-z]+ )?counters\b/.test(mw) ? 'all' : /\bmove (?:x|\d+|two|three|four|five) (?:[+-]\d\/[+-]\d |[a-z]+ )?counters\b/.test(mw) ? 'n' : /\bany number of\b/.test(mw) ? 'any' : /\bone or more counters\b/.test(mw) ? 'some'
+      : /\ba counter of each kind not on\b/.test(mw) ? 'each_missing' : /\bmoves? (?:a|an|one) (?:[+-]\d\/[+-]\d |[a-z]+ )?counter\b/.test(mw) ? 'one' : null;
+    if (!amount) { rd.unread = 'move how many: ' + mw.trim().slice(0, 100); return rd; }
+    rd.form = 'move_to'; rd.from = 'prev'; rd.amount = amount; rd.kind = mk && !/^(?:counter|counters)$/.test(mk[1]) ? mk[1] : (e.counter_kind || prev.counter_kind || null);
+    rd.onto = obj && obj.or_self && !obj.types ? 'self' : onto && /^that creature$/.test(onto[1]) && !(e.target && e.target.n_targets && /\btarget\b/.test(onto[1])) ? 'evt' : 'targets';
+    if (onto && /^that creature$/.test(onto[1])) rd.onto = 'evt';
+    prev.rdMove = { amount, kind: rd.kind };
+    return rd;
+  }
+  // "move all counters from The Ozolith onto target creature" (no remove_counter of its own): from this permanent
+  { const m = /^(?:you may )?move (all|any number of) counters from (.+?) onto (.+)$/.exec(t);
+    if (m && isSelf(m[2])) { rd.form = 'move_to'; rd.from = 'self'; rd.amount = m[1] === 'all' ? 'all' : 'any'; rd.kind = null; rd.onto = isSelf(m[3]) ? 'self' : 'targets'; return rd; }
+    // "Then move any number of counters from among creatures you control onto that creature" (Slippery Bogbonder) /
+    // "move any number of +1/+1 counters from other permanents you control onto this creature" (Aetherborn Marauder)
+    const mm = /^(?:then )?(?:you may )?move any number of (?:([+-]\d\/[+-]\d|[a-z]+) )?counters from (?:among )?(other )?(creatures|permanents) you control onto (that creature|this creature|it)$/.exec(t);
+    if (mm) { rd.form = 'move_to'; rd.from = 'among'; rd.amount = 'any'; rd.kind = mm[1] || null; rd.among = { types: mm[3] === 'creatures' ? ['creature'] : null, other: !!mm[2] }; rd.onto = /^this creature$/.test(mm[4]) ? 'self' : 'aimed'; return rd; } }
+  // ── "put its counters / those counters on …" (122.8 / 122.9): each kind the permanent had, that many ──
+  { const w = [formula, ofText, t].join(' | ');
+    const m = /(?:^|\| )(?:put )?(?:(its|those|this creature's|that creature's|([a-z0-9 ,'-]+)'s) (?:([+-]\d\/[+-]\d) )?counters|counters that were on it)(?: on (.+))?(?: \||$)/.exec(w);
+    if (m && !/\bsame number\b/.test(w) && !e.counter_kind) {
+      rd.form = 'those_counters'; rd.onlyKind = m[3] || null;
+      rd.from = m[1] === "this creature's" || (m[2] && isSelf(m[2])) ? 'self' : 'evt';
+      const on = /\bon (.+?)(?:\.|$)/.exec(t) || [];
+      const o = lc(on[1]);
+      rd.onto = (obj && obj.named && lc(obj.named) === name) || isSelf(o) ? 'self' : /^that token$/.test(o) ? 'last' : /^that creature$/.test(o) ? 'aimed' : 'targets';
+      return rd;
+    } }
+  // ── "the same number (and kind | of each kind) of counters" ──
+  if (/^the same number of each kind of counter\b/.test(formula)) { rd.form = 'same_counters'; rd.from = 'self'; rd.onto = 'evt'; return rd; }   // Denry Klin: his onto the creature that entered
+  if (/^the same number and kind\b/.test(formula) || /\bthe same number and kind of counters\b/.test(t)) { rd.form = 'same_counters'; rd.from = 'evt_bundle'; rd.onto = obj && obj.or_self ? 'self' : 'targets'; return rd; }   // Captain Marvel
+  if (/^one of each of those kinds\b/.test(formula) || /\bone of each of those kinds of counters\b/.test(t)) { rd.form = 'same_counters'; rd.from = 'evt_kinds'; rd.onto = 'targets'; return rd; }   // Aragorn
+  // ── "another counter of that kind" (a kind already on it) ──
+  { const w = t + ' ' + aw;
+    if (/\bchoose a counter on target (?:permanent or player|permanent or suspended card|[a-z]+(?: you control)?)\b/.test(w) && /\b(?:another counter of that kind|another of those counters)\b/.test(w)) {
+      rd.form = 'another_kind'; rd.scope = 'one'; rd.players = /\bor player\b/.test(w); rd.orRemove = /\bremove that counter\b/.test(w); return rd; }
+    if (/\bfor each kind of counter on target (?:permanent or player|permanent)\b/.test(w) && /\banother counter of that kind\b/.test(w)) {
+      rd.form = 'another_kind'; rd.scope = 'each'; rd.players = /\bor player\b/.test(w); rd.orRemove = /\bor remove one from it\b/.test(w); return rd; }
+    if (/(?:^| )choose a counter on a permanent you control\. put a counter of that kind on target permanent you control if it doesn't have a counter of that kind on it\b/.test(w)) { rd.form = 'another_kind'; rd.scope = 'courier'; return rd; }
+    if (/(?:^| )choose a kind of counter on a creature you control\. put a counter of that kind on each other creature you control\b/.test(w)) { rd.form = 'another_kind'; rd.scope = 'each_other'; return rd; }
+    if (/^put a counter of that kind on either of those tokens$/.test(t)) { rd.form = 'another_kind'; rd.scope = 'pets'; return rd; } }
+  // ── Promise of Loyalty: each player puts a vow counter on a creature they control ──
+  if (who === 'each_player' && /^a creature they control$/.test(lc(obj && obj.text))) { rd.form = 'vow'; return rd; }
+  // ── blight N ──
+  if (kind === '-1/-1' && /\bblights? (\d+|x)\b/.test(t) && (!obj || (obj.controller === 'you' && !(e.target && e.target.n_targets)))) { rd.form = 'blight'; rd.players = who === 'you' || !who ? 'you' : who === 'each_player' || who === 'all' ? 'each_player' : 'each_opponent'; return rd; }
+  // ── counters a player gets ──
+  if (kind && PLAYER_KINDS.has(kind) && !(obj && (obj.types || obj.or_self || obj.text && !/player/.test(lc(obj.text))))) {
+    rd.form = 'player';
+    rd.players = who === 'each_opponent' ? 'each_opponent' : who === 'each_player' || who === 'all' ? 'each_player'
+      : who === 'target_player' || who === 'target_opponent' ? (/\b(?:that|defending) player\b/.test(t) || /\bnot targeted\b/.test(lc(obj && obj.text)) ? 'that' : 'target')
+      : who === 'controller' || who === 'owner' ? 'that' : 'you';
+    if (kind === 'poison' && rd.players === 'you' && who !== 'you' && /\bopponent\b/.test(t)) rd.players = 'each_opponent';
+    if (/^(?:defending player|that player|its controller) gets?\b/.test(t)) rd.players = 'that';
+    return rd;
+  }
+  // ── this permanent enters with counters (614.1c) ──
+  // (a static the data filed for "This creature enters with X +1/+1 counters on it", Hangarback Walker: the same replacement)
+  const selfEnters = where === 'static' && /^this [a-z]+(?: [a-z]+)? enters with (?!an? additional\b)/.test(aw);
+  if (where === 'replacement' || selfEnters) {
+    const x = extraOf(at) || (text && extraOf(text));
+    if (x && x.unread) { rd.unread = 'enters with additional counters, ' + x.unread; return rd; }
+    if (x) { rd.form = 'enters_extra'; rd.extra = x; rd.kind = x.kind; return rd; }
+    rd.form = 'enters_with';
+    if (/\benters? with your choice of\b/.test(aw)) rd.choiceKinds = (/your choice of (.+?) counter on it/.exec(aw) || [, ''])[1].split(/,? or |, /).map(s => s.replace(/^(?:a|an) /, '').trim()).filter(Boolean);
+    return rd;
+  }
+  // ── "… return it to the battlefield with N <kind> counters on it" ──
+  if (/^with (?:a|an|one|two|three|four|five|\d+|x|that many|an additional|a number of) .*counters? on (?:it|them|that creature|him|her)\b/.test(t) || /^(?:it|each of them|that creature) enters with (?:an? |\d+ |one |two |three )?additional\b/.test(t)) { rd.form = 'with_return'; return rd; }
+  // ── a blink's own counter: "If it's a Spirit, put a +1/+1 counter on it" ──
+  if (!obj && /\bcounters? on (?:it|that creature|that permanent|them)\b/.test(t || lc(norm(ptext)))) rd.anaphor = 'blinked';
+  // ── "distribute N counters among …" ──
+  if (/\bdistribute\b|\bdivided\b/.test(t) || (!t && /\bdistribute [^.]*counters? among\b/.test(aw))) rd.distribute = true;
+  // ── "target player puts … on each creature they control" / "each creature target player controls" ──
+  if (who === 'target_player' && obj && obj.all) rd.eachPlayer = true;
+  if (/\bup to\b/.test(t) || (obj && e.target.up_to)) rd.upTo = true;
+  if (!kind && !rd.unread) rd.unread = 'counter kind: ' + (t || aw).slice(0, 100);
+  return rd;
+}
+
+module.exports = { parse, read, modOf, extraOf, PLAYER_KINDS };
