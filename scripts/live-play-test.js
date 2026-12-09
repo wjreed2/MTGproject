@@ -3186,6 +3186,42 @@ for (const yes of [true, false]) {
   if (yes) check('Tempt with Vengeance (cast by the AI): the person is asked whether to create X Elementals; saying yes, they get X and the caster gets X more', cast && asks.length === 1 && mine > 0 && theirs === 2 * mine, { cast, asks: asks.length, mine, theirs });
   else check('…saying no: the person gets none and the caster only its own X', cast && asks.length === 1 && mine === 0 && theirs > 0, { cast, asks: asks.length, mine, theirs });
 }
+// (BF cards) Ms. Bumbleflower's cards at the person's seat.
+for (const c of require('./fixtures/playtest-cards-bf.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // Bilbo's Gambit at an AI creature spell: asked which spell to return and whether to promise the gift; the spell goes to hand.
+  let asked = null, gift = null, cast = false;
+  const { T, A } = scenario(deckOf(["Bilbo's Gambit"], 'Plains'), deckOf(['Test Ogre'].map(n => CARDS.ogre), 'Mountain'),
+    { 0: { battlefield: ['Plains', 'Plains'], hand: ["Bilbo's Gambit"] }, 1: { battlefield: ['Mountain', 'Mountain', 'Mountain', 'Mountain'], hand: ['Test Ogre'] } },
+    { ask(p) {
+        if (p.kind === 'priority' && p.reason === 'stack' && p.item === 'spell' && p.source === 1 && !cast) { const c = p.legal.find(a => a.card && a.card.name === "Bilbo's Gambit"); if (c) { cast = true; return { type: 'cast', id: c.id }; } }
+        if (/return which spell/.test(p.text || '')) { asked = p; return null; }
+        if (p.kind === 'yesno' && p.what === 'gift') { gift = p; return { yes: true }; }
+        return null; } }, { maxTurns: 2 });
+  check("Bilbo's Gambit (the person's): cast at an AI spell, gift promised; the Test Ogre leaves the stack to its owner's hand and spells are locked that turn", cast && !!gift && A.ops.some(o => o.type === 'move' && /Test Ogre leaves the stack .*hand/.test(o.text || '')) && A.ops.some(o => /players can't cast spells this turn/.test(o.text || '')) && at(T, 0, "Bilbo's Gambit") === 'graveyard',
+    { cast, gift: gift && gift.text, asked: asked && asked.text, ogre: at(T, 1, 'Test Ogre'), refused: refusals(A) });
+}
+{
+  // Tenuous Truce: "Enchant opponent" never offers the person's own seat.
+  let asked = null;
+  const { A } = scenario(deckOf(['Tenuous Truce'], 'Plains'), [deckOf([], 'Island'), deckOf([], 'Swamp')],
+    { 0: { battlefield: ['Plains', 'Plains'], hand: ['Tenuous Truce'] }, 1: {}, 2: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.tt) return null; A.tt = 1; return { type: 'cast', card: { name: 'Tenuous Truce' } }; },
+      ask(p) { if (p.purpose === 'enchant_player') { asked = p; return { choose: [p.options[0].key] }; } return null; } }, { maxTurns: 1 });
+  check('Tenuous Truce (the person\'s): enchant which player offers only opponents', !!asked && asked.options.length === 2 && asked.options.every(o => o.seat !== 0),
+    { options: asked && asked.options.map(o => o.seat), refused: refusals(A) });
+}
+{
+  // Intellectual Offering: two "choose an opponent" prompts, not targets.
+  const asked = [];
+  const { A } = scenario(deckOf(['Intellectual Offering'], 'Island'), [deckOf([], 'Island'), deckOf([], 'Swamp')],
+    { 0: { battlefield: ['Island', 'Island', 'Island', 'Island', 'Island'], hand: ['Intellectual Offering'] }, 1: {}, 2: {} },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || A.io) return null; A.io = 1; return { type: 'cast', card: { name: 'Intellectual Offering' } }; },
+      ask(p) { if (/choose an opponent/.test(p.text || '')) { asked.push(p); return { choose: [p.options[0].key] }; } return null; } }, { maxTurns: 1 });
+  check('Intellectual Offering (the person\'s): asked twice to choose an opponent (not a target), opponents only', asked.length === 2 && asked.every(p => p.purpose === 'player' && p.options.every(o => o.seat !== 0)),
+    { n: asked.length, texts: asked.map(p => p.text), refused: refusals(A) });
+}
+
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {

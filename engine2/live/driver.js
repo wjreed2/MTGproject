@@ -593,8 +593,8 @@ function makeDriver(c, port, hs) {
       let aim = null;
       if (a.mode !== 'facedown' && a.mode !== 'foretell_exile' && a.mode !== 'plot_exile' && L.countersSpell(def)) {
         const spells = D.T.stack.filter(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack');
-        if (!spells.length) { D.refuse(`${def.name}: there is no spell on the stack to counter`, ev); return null; }
-        aim = D.chooseStack(spells, ev.targets, `${def.name}: counter which spell?`);
+        if (!spells.length) { D.refuse(`${def.name}: there is no spell on the stack to ${L.spellAimVerb(def)}`, ev); return null; }
+        aim = D.chooseStack(spells, ev.targets, L.spellAimVerb(def) === 'counter' ? `${def.name}: counter which spell?` : `${def.name}: return which spell to its owner's hand?`);
       } else if (a.mode !== 'facedown' && a.mode !== 'foretell_exile' && a.mode !== 'plot_exile' && L.countersAbility(def)) {
         const abil = L.stackAbilities(D.T, obj).map(it => ({ obj: it.src, g: it.g, it }));
         if (!abil.length) { D.refuse(`${def.name}: there is no ability on the stack to counter`, ev); return null; }

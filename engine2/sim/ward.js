@@ -192,7 +192,7 @@ function canPay(g, parts, reserve) {
     else if (p.kind === 'evidence') { if (g.you.graveyard.reduce((s, c) => s + (c.def.mv || 0), 0) < p.n) return false; }
     else if (p.kind === 'blight') { if (!g.bf.some(x => g.isCreature(x))) return false; }
   }
-  if (life > 0 && (g.you.life < life || g.shielded)) return false;            // 119.4, 119.8: paying life needs that much, and life that can be lost
+  if (life > 0 && (g.you.life < life || g.lifeFrozen())) return false;            // 119.4, 119.8: paying life needs that much, and life that can be lost
   if (mana > 0 && (g.available() - (reserve || 0) < mana || !g.planPay(parseCost('{' + mana + '}')))) return false;
   return true;
 }
