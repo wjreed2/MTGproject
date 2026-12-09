@@ -702,7 +702,10 @@
      "the engine can't yet do: {U/P}: Change a target of target spell or ability to this creature."
     ],
     "Sylvan Library": [
-     "the deck check never saw this work: At the beginning of your draw step, you may draw two additional cards."
+     "the deck check never saw this work: At the beginning of your draw step, you may draw two additional cards.",
+     "the deck check never saw this work: For each of those cards, pay 4 life or put the card on top of your library.",
+     "the deck check never saw this work: If you do, choose two cards in your hand drawn this turn.",
+     "the engine can't yet do: For each of those cards, pay 4 life or put the card on top of your library."
     ],
     "Tezzeret the Seeker": [
      "the deck check never saw this work: −X: Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle.",
@@ -2147,7 +2150,6 @@
     "Pox": [
      "the deck check never saw this work: Each player loses a third of their life, then discards a third of the cards in their hand, then sacrifices a third of the creatures they control of their choice, then sacrifices a third of the lands they control of their choice.",
      "the deck check never saw this work: Round up each time.",
-     "the engine can't yet do: Each player loses a third of their life, then discards a third of the cards in their hand, then sacrifices a third of the creatures they control of their choice, then sacrifices a third of the lands they control of their choice.",
      "the engine can't yet do: Each player loses a third of their life, then discards a third of the cards in their hand, then sacrifices a third of the creatures they control of their choice, then sacrifices a third of the lands they control of their choice. Round up each time.",
      "the engine can't yet do: Round up each time."
     ],
@@ -2892,9 +2894,6 @@
     "Goblin Lackey": [
      "the deck check never saw this work: Whenever this creature deals damage to a player, you may put a Goblin permanent card from your hand onto the battlefield."
     ],
-    "Rundvelt Hordemaster": [
-     "the deck check never saw this work: If it's a Goblin creature card, you may cast that card until the end of your next turn."
-    ],
     "Staff of Domination": [
      "the deck check never saw this work: {1}: Untap this artifact."
     ],
@@ -3520,9 +3519,6 @@
     "Sidar Kondo of Jamuraa": [
      "the engine can't yet do: Flanking (Whenever a creature without flanking blocks this creature, the blocking creature gets -1/-1 until end of turn.) Creatures your opponents control without flying or reach can't block creatures with power 2 or less. Partner (You can have two commanders if both have partner.)"
     ],
-    "Tree of Redemption": [
-     "the deck check never saw this work: {T}: Exchange your life total with this creature's toughness."
-    ],
     "Wakestone Gargoyle": [
      "the deck check never saw this work: {1}{W}: Creatures you control with defender can attack this turn as though they didn't have defender.",
      "the engine can't yet do: {1}{W}: Creatures you control with defender can attack this turn as though they didn't have defender."
@@ -3907,10 +3903,6 @@
     "Deep Gnome Terramancer": [
      "the deck check never saw this work: Mold Earth — Whenever one or more lands enter under an opponent's control without being played, you may search your library for a Plains card, put it onto the battlefield tapped, then shuffle.",
      "the engine can't yet do: Mold Earth — Whenever one or more lands enter under an opponent's control without being played, you may search your library for a Plains card, put it onto the battlefield tapped, then shuffle."
-    ],
-    "Dire Fleet Ravager": [
-     "the deck check never saw this work: When this creature enters, each player loses a third of their life, rounded up.",
-     "the engine can't yet do: When this creature enters, each player loses a third of their life, rounded up."
     ],
     "Eight-and-a-Half-Tails": [
      "the deck check never saw this work: {1}: Target spell or permanent becomes white until end of turn.",
@@ -4494,10 +4486,6 @@
     "Sceptre of Eternal Glory": [
      "the engine can't yet do: Activate only if you control three or more lands with the same name."
     ],
-    "Shard of the Nightbringer": [
-     "the deck check never saw this work: Drain Life — When this creature enters, if you cast it, target opponent loses half their life, rounded up.",
-     "the engine can't yet do: Drain Life — When this creature enters, if you cast it, target opponent loses half their life, rounded up."
-    ],
     "Szarekh, the Silent King": [
      "the deck check never saw this work: You may put an artifact creature card or Vehicle card from among the cards milled this way into your hand."
     ],
@@ -4842,10 +4830,6 @@
   "precon-zedruu-politics": {
    "hash": "a56b8e957d2c31562be0e86b6028c6cc72264665",
    "problems": {
-    "Arbiter of Knollridge": [
-     "the deck check never saw this work: When this creature enters, each player's life total becomes the highest life total among all players.",
-     "the engine can't yet do: When this creature enters, each player's life total becomes the highest life total among all players."
-    ],
     "Champion's Helm": [
      "the deck check never saw this work: As long as equipped creature is legendary, it has hexproof."
     ],
@@ -5245,8 +5229,7 @@
      "the deck check never saw this work: When Gonti enters, look at the top four cards of target opponent's library, exile one of them face down, then put the rest on the bottom of that library in a random order."
     ],
     "Grim Hireling": [
-     "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn.",
-     "the engine can't yet do: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
+     "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
     ],
     "Imp's Mischief": [
      "the deck check never saw this work: Change the target of target spell with a single target.",
