@@ -239,6 +239,12 @@ function classify(e, rd, w0, at, def, a) {
       return set('rest', { who, keep });
     } }
 
+  // "Each opponent loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card" (Torment
+  // of Hailfire, Nicol Bolas the Deceiver): the data made the discard an option of its own; this effect is that discard, as
+  // read/sacrifice_forced.js reads the sacrifice (`punisher`; which option happens is the punished player's choice: a punisher part)
+  { const SW = { each_opponent: 'each opponent', target_opponent: 'target opponent', each_player: 'each player', target_player: 'target player' };
+    const pm = SW[who0] && !e.text && /^(?:each opponent|target opponent|each player|target player)\b[^,]*? unless (?:that player|they) [a-z ,']*?\bor discards? (a|an|one|two|three) cards?$/.exec(w);
+    if (pm) { w = SW[who0] + ' discards ' + pm[1] + (pm[1] === 'a' || pm[1] === 'an' || pm[1] === 'one' ? ' card' : ' cards'); rd.punisher = true; } }
   // ---- "unless …" (the discarding player decides)
   { const um = / unless (?:they|you|that player) (?:discards? (an|a|one) ([a-z ,-]+?) card|pays? (\d+) life|pays? ((?:\{[^}]+\})+))$/.exec(w)
       || (cond && /^unless (?:they|you|that player) (?:discards? (an|a|one) ([a-z ,-]+?) card|pays? (\d+) life|pays? ((?:\{[^}]+\})+))$/.exec(cond));

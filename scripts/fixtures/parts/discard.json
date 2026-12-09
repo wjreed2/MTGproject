@@ -4096,6 +4096,56 @@
      }
     }
    ]
+  },
+  {
+   "card": "The Cruelty of Gix",
+   "variation": "caster chooses: creature or planeswalker (a saga chapter)",
+   "text": "I — Target opponent reveals their hand. You choose a creature or planeswalker card from it. That player discards that card.",
+   "steps": [
+    {
+     "put": "me:The Cruelty of Gix"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Sol Ring",
+       "Serra Angel",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "casterPick": [
+      "Serra Angel"
+     ]
+    },
+    {
+     "fire": "me:The Cruelty of Gix",
+     "k": 0,
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "graveyard",
+      "op:Sol Ring": "hand",
+      "op:Forest": "hand"
+     }
+    },
+    {
+     "chose": {
+      "me": [
+       "chooseFromHand"
+      ],
+      "op": []
+     }
+    }
+   ]
+  },
+  {
+   "card": "Torment of Hailfire",
+   "variation": "a punisher option filed as its own discard",
+   "text": "Each opponent loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card (the discard option reads; which option is a punisher part).",
+   "steps": []
   }
  ]
 }
