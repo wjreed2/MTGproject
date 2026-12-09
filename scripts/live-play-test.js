@@ -3638,6 +3638,39 @@ for (const c of require('./fixtures/playtest-cards-vn.json').cards) if (!ALL.has
     { may: !!may, which: which && which.options.map(x => x.name), mem: at(T, 0, 'Memnite') });
 }
 
+// (MU cards, the house Muldrotha deck: where the person chooses or pays — The Gitrog Monster's "unless you sacrifice a land"
+// (declined, then accepted), Kheru Goldkeeper's Renew aimed at an opponent's creature; AI side and every sentence in
+// scripts/sim-playtest-mu-test.js)
+for (const c of require('./fixtures/playtest-cards-mu.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+for (const keep of [false, true]) {
+  // The Gitrog Monster (the person's), at their upkeep with two Forests: asked; no sacrifices Gitrog, yes asks which land
+  let asked = null, which = null;
+  const { T, A } = scenario(deckOf(['The Gitrog Monster'], 'Forest'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Forest', 'Forest', 'The Gitrog Monster'] }, 1: {} },
+    { turn() { return null; },
+      ask(p) {
+        if (p.kind === 'yesno' && p.what === 'unless' && /Gitrog/.test(p.text || '')) { asked = p; return { yes: keep }; }
+        if (p.kind === 'choose' && p.what === 'sacrifice') { which = p; return { choose: [p.options[0].key] }; }
+        return null; } }, { maxTurns: 1 });
+  const lands = T.games[0].bf.filter(o => o.def.isLand).length;
+  check(`The Gitrog Monster (the person's): at their upkeep asked whether to sacrifice a land; ${keep ? 'yes: asked which (two Forests), one goes, Gitrog stays and a card is drawn' : 'no: Gitrog is sacrificed, both Forests stay'}`,
+    !!asked && (keep ? !!which && which.options.length === 2 && which.options.every(o => o.name === 'Forest') && at(T, 0, 'The Gitrog Monster') === 'battlefield' && lands === 1 : !which && at(T, 0, 'The Gitrog Monster') === 'graveyard' && lands === 2),
+    { asked: asked && asked.text, which: which && which.options.map(o => o.name), gitrog: at(T, 0, 'The Gitrog Monster'), lands, refused: refusals(A) });
+}
+{
+  // Kheru Goldkeeper's Renew from the person's graveyard: every creature is offered (theirs and the AI's); the AI's Hill Giant gets the counters
+  let q = null;
+  const { T, A } = scenario(deckOf(['Kheru Goldkeeper', 'Memnite', 'Swamp', 'Forest'], 'Island'), [deckOf(['Hill Giant'], 'Island')],
+    { 0: { battlefield: ['Island', 'Island', 'Swamp', 'Forest', 'Island', 'Memnite'], graveyard: ['Kheru Goldkeeper'] }, 1: { battlefield: ['Hill Giant'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; const l = ctx.legal.find(x => x.type === 'activate' && x.card && x.card.name === 'Kheru Goldkeeper'); A.l = l; if (!l) return null; A.c = 1; return { type: 'activate', id: l.id }; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'targets') { q = p; const o = p.options.find(x => x.name === 'Hill Giant'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const hg = T.games[1].bf.find(o => o.def.name === 'Hill Giant');
+  check('Kheru Goldkeeper (the person\'s): Renew offered from the graveyard in their main phase; the target list has their Memnite and the AI\'s Hill Giant', !!A.l && !!q && q.options.some(o => o.name === 'Memnite' && o.seat === 0) && q.options.some(o => o.name === 'Hill Giant' && o.seat === 1),
+    { l: !!A.l, q: q && q.options.map(o => o.name + '@' + o.seat), refused: refusals(A) });
+  check('…Kheru exiled; Hill Giant has two +1/+1 counters and a flying counter (5/5, flying)', at(T, 0, 'Kheru Goldkeeper') === 'exile' && !!hg && (hg.counters || {})['+1/+1'] === 2 && (hg.counters || {}).flying === 1 && T.games[1].chars(hg).power === 5 && T.games[1].chars(hg).keywords.has('flying'),
+    { kheru: at(T, 0, 'Kheru Goldkeeper'), counters: hg && hg.counters });
+}
+
 // ── 7. worker path, batch untouched ──────────────────────────────────────────
 console.log('worker and batch');
 (async () => {
