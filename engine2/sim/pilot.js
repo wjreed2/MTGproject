@@ -1677,6 +1677,12 @@ function makePilot(options) {
       const pick = this.chooseEnemyTargets(g, cands, 1, 'destroy', () => cands)[0];
       return pick ? left(pick) : 0;
     },
+    /** "Exile target … card from a graveyard": an opponent's card worth the most to them first, then the cheapest of your own. */
+    chooseGraveyardTargets(g, cands, n) {
+      const worth = o => (o.def.alternative.some(a => a.name === 'flashback') || o.def.gyAbilities.length ? 50 : 0) + (o.def.isCreature ? 5 : 0) + o.def.mv;
+      const mine = o => g.you.graveyard.includes(o);
+      return cands.slice().sort((a, b) => (mine(a) ? 1 : 0) - (mine(b) ? 1 : 0) || (mine(a) ? worth(a) - worth(b) : worth(b) - worth(a))).slice(0, n);
+    },
     chooseExileFromGraveyard(g, cands, n) {
       const worth = o => (o.def.alternative.some(a => a.name === 'flashback') ? 50 : 0) + (o.def.gyAbilities.length ? 50 : 0) + (o.def.alternative.length || o.def.castSelfFrom || (comboPlan(g) && comboWanted(g, o.def)) ? 100 : 0) + (o.def.isCreature ? 5 : 0) + o.def.mv;
       return cands.slice().sort((a, b) => worth(a) - worth(b)).slice(0, n);
@@ -2103,6 +2109,8 @@ function makePilot(options) {
     },
     /** "Copy target activated or triggered ability you control" (Weaver of Harmony): the newest one (the one just put there). */
     chooseCopyAbility(g, items) { return items[0] || null; },
+    /** "Copy target [creature / instant or sorcery] spell you control" (Double Major, Twinning Staff): the newest one (the one just cast). */
+    chooseCopySpell(g, items) { return items[0] || null; },
     chooseStackAbility(g, items) {
       const perm = it => it.src && it.src.zone === 'battlefield' && (it.src.def.isCreature || it.src.def.types.has('artifact') || it.src.def.isPlaneswalker);
       const theirs = items.filter(it => it.g !== g);
@@ -2175,6 +2183,18 @@ function makePilot(options) {
      * Exploit (702.110a): "you may sacrifice a creature" as the trigger resolves — the cheapest creature it has (chooseSacrifice's
      * order), only when that is a token or a creature of mana value 2 or less and not its commander; else none.
      */
+    /**
+     * "You may sacrifice a <kind>" with something riding on it (Braids, Arisen Nightmare): the permanent, or null for none.
+     * info.why 'braids': only a token, a cheap creature or a spare basic land (nine lands or more), never the commander or src.
+     * info.why 'braids_answer' (the opponent's side: else lose 2 life and the other player draws): only a token.
+     */
+    chooseMaySacrifice(g, cands, src, info) {
+      const why = info && info.why;
+      if (why === 'braids_answer') return cands.find(o => o.isToken) || null;
+      const lands = g.bf.filter(o => o.def.isLand).length;
+      const worth = o => (o.isToken ? 0 : g.isCreature(o) && o.def.mv <= 2 ? 1 + o.def.mv : o.def.isLand && lands >= 9 && o.def.supertypes.has('basic') ? 4 : null);
+      return cands.filter(o => o !== src && !o.isCommander && worth(o) != null).sort((x, y) => worth(x) - worth(y))[0] || null;
+    },
     chooseExploit(g, src, cands) {
       const pick = this.chooseSacrifice(g, cands.filter(o => !o.isCommander), 1, src)[0];
       return pick && pick !== src && (pick.isToken || pick.def.mv <= 2) ? pick : null;
