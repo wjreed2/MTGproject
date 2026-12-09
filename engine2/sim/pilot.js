@@ -2508,7 +2508,8 @@ function makePilot(options) {
         if (top.ctx && top.ctx.picked && [...top.ctx.picked.values()].flat().some(x => x && !x.kind && x.home === g && x.zone === 'battlefield')) {
           for (const o of g.you.hand) {
             if (o.def.isPermanent || !isInstant(o.def) || !/\b(?:change the target of|choose new targets for) target (?:spell|instant or sorcery spell)\b/i.test(o.def.text || '')) continue;
-            const info = g.castable(o, 'hand');
+            // free when its condition holds (Deflecting Swat with a commander out), else paid
+            const info = g.castable(o, 'free_condition') || g.castable(o, 'hand');
             if (info) return { obj: o, info, aim: top };
           }
         }
