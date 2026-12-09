@@ -15,7 +15,7 @@
 const { parseCost, cloneCost, planPayment, costsFor } = require('../sim/mana');
 const { keyOf } = require('./stream');
 const F = require('../sim/filter');
-const { creatureExileEffect, exileCreatureTargets } = require('../sim/effects');
+const { creatureExileEffect, exileCreatureTargets, spellOnly } = require('../sim/effects');
 
 const SORCERY_ABILITY = /\bactivate (?:this ability )?only as a sorcery\b|\bactivate only during your turn\b|^equip\b|^reconfigure\b|^station\b|^level up\b|^craft with\b/i;
 const ALT_LISTED = ['flashback', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'overload'];
@@ -57,7 +57,9 @@ function quietly(g, fn) {
 
 /** A spell that counters a spell (it is aimed at one on the stack as it is cast). */
 const ABILITY_COUNTER = /activated or triggered ability|target (?:activated|triggered) ability/i;
-const counterOps = def => (def.statics || []).flatMap(rec => ((rec.a && rec.a.effects) || []).filter(e => e.op === 'counter_spell'));
+const counterOps = def => (def.statics || []).flatMap(rec => ((rec.a && rec.a.effects) || []).filter(e => e.op === 'counter_spell' || (e.op === 'bounce' && spellOnly(e))));
+/** What the spell does to the spell it is aimed at, for the prompt ("counter which spell?", "return which spell to its owner's hand?"). */
+const spellAimVerb = def => counterOps(def).some(e => e.op === 'counter_spell') ? 'counter' : 'return';
 const aimsAtAbility = e => ABILITY_COUNTER.test(String((e.target && e.target.object && e.target.object.text) || e.text || ''));
 const countersSpell = def => counterOps(def).some(e => !aimsAtAbility(e));
 /** Stifle: "counter target activated or triggered ability" (aimed at an ability on the stack as it is cast). */
@@ -99,7 +101,7 @@ function landHosts(g, def) {
 }
 function noTargetReason(g, def, obj) {
   if (def && g.table && countersAbility(def) && !stackAbilities(g.table, obj).length) return `${def.name}: there is no ability on the stack to counter`;
-  if (def && g.table && countersSpell(def) && !g.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && it.obj !== obj)) return `${def.name}: there is no spell on the stack to counter`;
+  if (def && g.table && countersSpell(def) && !g.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && it.obj !== obj)) return `${def.name}: there is no spell on the stack to ${spellAimVerb(def)}`;
   // An instant or sorcery aimed at a spell (Misdirection, Redirect, copy target instant or sorcery spell): only with one on the stack.
   if (def && g.table && (def.types.has('instant') || def.types.has('sorcery')) && /\btarget (?:[a-z]+ (?:or [a-z]+ )?)?spell\b(?! or ability)/i.test(def.text || '')
     && !g.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && it.obj !== obj)) return `${def.name}: there is no spell on the stack to target`;
@@ -802,4 +804,4 @@ function tapForMana(g, obj, colour) {
   return null;
 }
 
-module.exports = { countersAbility, stackAbilities, landHosts, substOf, substCands, substInfo, substReady, altInfo, altOf, altCost, emergeCands, turnMark, ALT_LIVE, castInfo, faceName, MODELLED_OTHER, countersSpell, noTargetReason, requiredTargets, targetable, legalActions, plain, unplayable, whyNotCast, whyNotAbility, payPlan, tapForMana, sorceryTiming, instantSpell, kickerCost, costText, quietly, castCandidates, SORCERY_ABILITY };
+module.exports = { spellAimVerb, countersAbility, stackAbilities, landHosts, substOf, substCands, substInfo, substReady, altInfo, altOf, altCost, emergeCands, turnMark, ALT_LIVE, castInfo, faceName, MODELLED_OTHER, countersSpell, noTargetReason, requiredTargets, targetable, legalActions, plain, unplayable, whyNotCast, whyNotAbility, payPlan, tapForMana, sorceryTiming, instantSpell, kickerCost, costText, quietly, castCandidates, SORCERY_ABILITY };

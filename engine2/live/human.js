@@ -27,7 +27,8 @@ const PURPOSE = { backup: 'to get the backup counters (another creature also gai
   grant_keyword: 'to give an ability to', grant_ability: 'to give an ability to', counters: 'to put counters on', add_counters: 'to put counters on', remove_counters: 'to take counters from',
   gain_control: 'to gain control of', copy: 'to copy', attach: 'to attach to', fight: 'to fight', protect: 'to protect', phase_out: 'to phase out', sacrifice: 'to sacrifice',
   set_pt: 'to change the power and toughness of', regenerate: 'to regenerate', blink: 'to flicker', flicker: 'to flicker', goad: 'to goad', transform: 'to transform', debuff: 'to shrink',
-  cant_block: 'that can\'t block', cant_attack: 'that can\'t attack', return: 'to return', reanimate: 'to return to the battlefield', mill: 'to mill', loot: 'to loot' };
+  cant_block: 'that can\'t block', cant_attack: 'that can\'t attack', return: 'to return', reanimate: 'to return to the battlefield', mill: 'to mill', loot: 'to loot',
+  draw_watch: '(until your next turn, whenever one of them deals combat damage, you draw a card)' };
 const purposeWord = op => (op ? PURPOSE[op] || 'for ' + String(op).replace(/_/g, ' ') : '');
 const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
 const nameMatches = (o, name) => { const n = norm(name); return !!n && (norm(o.def.name) === n || (o.frontDef && norm(o.frontDef.name) === n) || (o.def.backDef && norm(o.def.backDef.name) === n) || norm(o.def.name).split(' // ')[0] === n); };
@@ -266,7 +267,7 @@ function makeHumanPilot(D) {
     },
     chooseCreatures(g, cands, n, purpose, ctx) {
       if (n <= 0 || !cands.length) return [];
-      const min = purpose === 'copy' && !(ctx && ctx.copyTarget) ? 0 : Math.min(n, 1);     // "you may have it enter as a copy": none is allowed; "a copy of target creature" is a target
+      const min = (purpose === 'copy' && !(ctx && ctx.copyTarget)) || purpose === 'draw_watch' ? 0 : Math.min(n, 1);     // Tamiyo's +1: "up to two" (none allowed)     // "you may have it enter as a copy": none is allowed; "a copy of target creature" is a target
       if (min && cands.length === 1 && n >= 1) return cands.slice();
       return D.choose({ what: 'targets', purpose, text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose ${n === 1 ? 'a creature' : 'up to ' + n + ' creatures'}${purpose ? ' ' + purposeWord(purpose) : ''}`, cands, min, max: n, dflt: ai.chooseCreatures(g, cands, n, purpose, ctx), source: ctx && ctx.src });
     },
@@ -415,6 +416,13 @@ function makeHumanPilot(D) {
       const dflt = ai.chooseLifeGiftOpp(g, opps) || opps[0];
       return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, options: opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })), default: { choose: ['player:' + dflt.game.seat] },
         text: `${label}: which opponent gains ${n} life?` }, a => { const k = a && [].concat(a.choose || [])[0]; return opps.find(p => k === 'player:' + p.game.seat || String(k) === String(p.game.seat)) || dflt; });
+    },
+    /** "Choose an opponent." as a spell resolves (Intellectual Offering): not a target, any opponent. */
+    chooseNamedOpp(g, opps, label) {
+      if (opps.length <= 1) return opps[0] || null;
+      const dflt = ai.chooseNamedOpp(g, opps) || opps[0];
+      return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, options: opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })), default: { choose: ['player:' + dflt.game.seat] },
+        text: `${label ? label + ': ' : ''}choose an opponent` }, a => { const k = a && [].concat(a.choose || [])[0]; return opps.find(p => k === 'player:' + p.game.seat || String(k) === String(p.game.seat)) || dflt; });
     },
     /** Gift (702.174a): the opponent chosen as the spell is cast. */
     chooseGiftOpp(g, opps, obj) {
@@ -801,7 +809,7 @@ function makeHumanPilot(D) {
       const opps = g.targetableOpps();                 // an Aura spell targets (303.4a): not an opponent with hexproof
       if (!opps.length) return g;
       const options = opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life, _: p.game }))
-        .concat([{ key: 'player:' + g.seat, kind: 'player', seat: g.seat, name: g.name, life: g.you.life, _: g }]);
+        .concat(/(^|\n)enchant opponent\b/i.test(aura.def.text || '') ? [] : [{ key: 'player:' + g.seat, kind: 'player', seat: g.seat, name: g.name, life: g.you.life, _: g }]);
       const strip = x => { const o = Object.assign({}, x); delete o._; return o; };
       return D.ask({ kind: 'choose', what: 'targets', purpose: 'enchant_player', min: 1, max: 1, source: D.ref(aura), options: options.map(strip), default: { choose: ['player:' + dflt.seat] },
         text: `${aura.def.name}: enchant which player?` }, a => {

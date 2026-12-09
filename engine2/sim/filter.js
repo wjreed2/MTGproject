@@ -591,7 +591,7 @@ function quantity(g, n, ctx, dflt) {
       const dev = c => g.bf.reduce((k, o) => k + ((o.def.cost && o.def.cost.pips) || []).filter(p => p.includes(c)).length, 0);
       return /that/.test(q[1]) ? Math.max(0, ...['W', 'U', 'B', 'R', 'G'].map(dev)) : dev(DEVOTION[q[1]]);
     }
-    if ((q = /^(?:x, where x is )?(?:the number of |for each )?([a-z0-9+\/-]+) counters? on (?:this [a-z]+|it|~|[a-z' ,-]+)$/.exec(ft)) && src && !/^(a|an|the|one)$/.test(q[1])) return (src.counters || {})[q[1]] || 0;
+    if ((q = /^(?:x, where x is )?(?:the number of |for each )?([a-z0-9+\/-]+) counters? on (?:this [a-z]+|it|~|[a-z' ,-]+)$/.exec(ft)) && src && !/^(a|an|the|one)$/.test(q[1])) return ((src.zone !== 'battlefield' && src.lastCounters ? src.lastCounters : src.counters) || {})[q[1]] || 0;   // left the battlefield ("When this creature dies, create X …", Chasm Skulker): as it last existed (608.2h)
     if (/^(the amount of )?mana spent to cast (it|this spell|this creature|that spell)$/.test(ft)) { const o = /that spell/.test(ft) && evt && evt.obj ? evt.obj : src; return o && o.manaSpent != null ? o.manaSpent : null; }
     if (/^the number of attacking creatures(?: you control)?$/.test(ft)) return g.bf.filter(o => o.attacking && g.isCreature(o)).length;   // Mishra, Claimed by Gix ("whenever you attack")
     if (/^the total power of attacking creatures$/.test(ft)) return ((g.combat && g.combat.attackers) || []).reduce((k, o) => k + Math.max(0, g.chars(o).power), 0);
@@ -867,7 +867,9 @@ function condition(g, cond, ctx) {
     sm = /^if an opponent was dealt (\d+) or more damage this turn$/.exec(t);
     if (sm) return g.opps.some(o => (o.lostKey === g.turnKey ? o.lostTurn : 0) >= +sm[1]);
     if (/^if it entered untapped$/.test(t) && about0) return !about0.tapped;
-    if (/^if no mana was spent to cast (it|that spell)$/.test(t)) return !!(about0 && about0.castFree);
+    // "if no mana was spent to cast it" (Boromir): the spell's mana paid as it was cast (Game#cast sets obj.manaSpent: mana only,
+    // Phyrexian pips paid with life excluded); a {0} spell, one cast without paying its mana cost, or one paid with life alone.
+    if (/^if no mana was spent to cast (it|that spell)$/.test(t)) return !!(about0 && (about0.castFree || (about0.manaSpent != null && about0.manaSpent === 0 && (about0.zone === 'stack' || about0.wasCast))));
     if (/^if none of them were cast or no mana was spent to cast them$/.test(t) && about0) return !about0.wasCast || !!about0.castFree;
     sm = /^(?:whenever )?you draw your (first|second|third|fourth|fifth|sixth) card each turn$/.exec(t);
     if (sm && ctx && ctx.evt) return ctx.evt.index === { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6 }[sm[1]];

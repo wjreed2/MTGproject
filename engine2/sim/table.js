@@ -180,7 +180,7 @@ class Table {
     const table = this;
     return {
       i: other.seat, game: other, cmdDmg: 0, lostTurn: 0, lostKey: null, drawnTurn: 0, spellsTurn: 0,
-      get life() { return other.you.life; }, set life(v) { if (!other.shielded) { if (v < other.you.life) other.markLoss(other.you.life - v); other.you.life = v; } },
+      get life() { return other.you.life; }, set life(v) { if (!other.lifeFrozen()) { if (v < other.you.life) other.markLoss(other.you.life - v); other.you.life = v; } },
       get poison() { return other.you.poison || 0; }, set poison(v) { other.you.poison = v; },
       get library() { return other.you.library.length; },
       set library(v) { for (let k = other.you.library.length - v; k > 0 && other.you.library.length; k--) other.move(other.you.library[0], 'graveyard'); },
@@ -673,6 +673,28 @@ class Table {
   // ── the game ───────────────────────────────────────────────────────────────
   /** One player's turn (and any extra turns), then the cleanup everywhere: the body of play()'s round loop. */
   seatTurn(g) {
+    this._beginTurn(g);
+    g.yourTurn(false);
+    // Extra turns (500.7): each is taken right after the turn it was made in, the most recently created first. Own extra turns
+    // (g.you.extraTurns) as before; another player's ("the promised opponent takes an extra turn after this one", gift
+    // 702.174g) is that player's turn: the turn begins for them at the table (Table#_beginTurn), then play resumes with the
+    // player after g in turn order.
+    for (let guard = 0; guard < 50 && !this.over; guard++) {
+      const q = this.extraOrder || [];
+      let h = null;
+      while (q.length && !h) { const x = q.pop(); if (!x.eliminated && x.you.extraTurns > 0) h = x; }
+      if (!h && !g.eliminated && g.you.extraTurns > 0) h = g;
+      if (!h) break;
+      h.you.extraTurns--;
+      if (h !== this.active) { this.cleanup(); this._beginTurn(h); }
+      h.yourTurn(true);
+    }
+    this.extraOrder = [];
+    // Cleanup: damage and "until end of turn" effects wear off everywhere.
+    this.cleanup();
+  }
+  /** A player's turn begins at the table: day/night, goad and cast bans wear off, the other seats see it as an opponent's turn. */
+  _beginTurn(g) {
     this.dayNightStep(this.active);
     for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura) o.goad = null;
     this.active = g;
@@ -686,10 +708,6 @@ class Table {
       v.you.drawnThisTurn = 0; v.you.spellsThisTurn = 0; v.you.creatureSpellsThisTurn = 0; v.diedThisTurn = 0; v.attackedThisTurn = false; v.oppLossTurn = 0; v.tokensThisTurn = 0; v.lifeGainTurn = 0;
     }
     g.actingOpp = null;
-    g.yourTurn(false);
-    while (g.you.extraTurns > 0 && !this.over && !g.eliminated) { g.you.extraTurns--; g.yourTurn(true); }
-    // Cleanup: damage and "until end of turn" effects wear off everywhere.
-    this.cleanup();
   }
   play() {
     this.timeline = [];

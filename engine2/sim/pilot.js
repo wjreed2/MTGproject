@@ -165,7 +165,8 @@ function makePilot(options) {
   // ── responses: counterspells and protection, held for the other players' turns ───
   const isInstant = d => d.types.has('instant') || d.keywords.has('flash');
   const spellEffects = d => d.statics.flatMap(rec => rec.a.effects || []);
-  const counterEffect = d => (isInstant(d) ? spellEffects(d).find(e => e.op === 'counter_spell' || (e.op === 'exile' && e.target && e.target.object && (e.target.object.types || []).length && e.target.object.types.every(t => t === 'spell'))) : null);
+  // ("Return target spell to its owner's hand", Bilbo's Gambit, answers a spell the same way.)
+  const counterEffect = d => (isInstant(d) ? spellEffects(d).find(e => e.op === 'counter_spell' || ((e.op === 'exile' || e.op === 'bounce') && effects.spellOnly(e))) : null);
   const PROTECT_KW = /^(hexproof|indestructible|shroud|protection)$/i;
   // { mass, kws } when the card is an instant that protects your own permanents, else null.
   function protection(d) {
@@ -1637,6 +1638,9 @@ function makePilot(options) {
         const best = early ? cands.filter(can).sort((a, b) => g.chars(b).power - g.chars(a).power)[0] : null;
         return [best || (cands.includes(src) ? src : cands.filter(o => !g.isForeign(o))[0] || cands[0])].filter(Boolean);
       }
+      // Tamiyo's +1 ("whenever either of those creatures deals combat damage, you draw a card"): our creatures most likely to deal
+      // combat damage — power, not a defender.
+      if (purpose === 'draw_watch') return cands.filter(o => !g.isForeign(o) && g.chars(o).power > 0 && !g.hasKw(o, 'defender')).sort((a, b) => g.chars(b).power - g.chars(a).power).slice(0, n);
       const copier = ctx && ctx.src ? ctx.src.def.name : null;
       const score = o => {
         // Copying another copy of the copier only breeds more copiers.
@@ -1775,6 +1779,9 @@ function makePilot(options) {
     },
     chooseLifeGiftOpp(g, opps) { return opps.slice().sort((a, b) => b.game.you.life - a.game.you.life)[0] || null; },
     /** Gift (702.174a): which opponent gets it — the one with the least life (the least able to turn it against us). */
+    /** "Choose an opponent. You and that player each draw three cards." (Intellectual Offering): what that player gets helps them,
+     *  so the one with the least life (the least able to turn it against us). */
+    chooseNamedOpp(g, opps) { return opps.slice().sort((a, b) => (a.game ? a.game.you.life : a.life) - (b.game ? b.game.you.life : b.life))[0] || null; },
     chooseGiftOpp(g, opps) { return opps.slice().sort((a, b) => (a.game ? a.game.you.life : a.life) - (b.game ? b.game.you.life : b.life))[0] || null; },
     wantsOptional(g, obj, kind, spec, max, card) {
       const d = obj.def;
@@ -1862,6 +1869,9 @@ function makePilot(options) {
     choosePlayerForAura(g, aura) {
       const d = aura.def, t = d.text || '';
       const opps = g.targetableOpps ? g.targetableOpps() : g.livingOpps();     // an Aura spell targets: not an opponent with hexproof
+      // "Enchant opponent" (Tenuous Truce: you and that player each draw at their end step; it is sacrificed when either of you
+      // attacks the other): the opponent we are least likely to fight, the one whose board threatens us least.
+      if (opps.length && /(^|\n)enchant opponent\b/i.test(t)) return opps.slice().sort((a, b) => playerThreat(g, a) - playerThreat(g, b))[0].game;
       if (!opps.length || (!d.subtypes.includes('Curse') && !/enchanted player (loses|mills|is attacked|draws)/i.test(t))) return g;
       if (/\bmills?\b/i.test(t)) return opps.slice().sort((a, b) => a.library - b.library)[0].game;
       if (/is attacked/i.test(t)) return opps.slice().sort((a, b) => boardPower(a.game) - boardPower(b.game) || a.life - b.life)[0].game;
@@ -2364,6 +2374,9 @@ function makePilot(options) {
         return g.bf.some(o => g.isCreature(o) && !o.isToken && (o.def.mv || 0) >= 3);
       const ce = counterEffect(obj.def), aim = opts && opts.aim;
       if (!ce || !aim || aim.kind !== 'spell' || !aim.obj) return false;
+      // A spell sent back to its owner's hand (Bilbo's Gambit) whose promised gift stops everyone casting spells this turn: worth
+      // a Treasure on another player's turn (their spell can't be cast again; we cast nothing more on their turn anyway).
+      if (ce.op === 'bounce') return aim.g !== g && !!g.table && g.table.active !== g && spellEffects(obj.def).some(e => e.op === 'restriction' && e.restriction_kind === 'cant_cast' && /gift was promised/i.test((e.condition && e.condition.text) || ''));
       return !spellFits(ce.target && ce.target.object, aim.obj, aim, g) && giftCounterFits(obj.def, aim.obj, aim, g);
     },
     chooseCounter(g, item) {

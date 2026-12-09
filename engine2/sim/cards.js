@@ -398,6 +398,13 @@ function castOptions(def, entry) {
   require('./k7d').parse(def);                // K7d: station …
   require('./k7e').parse(def);                // K7e: level up …
   require('./gift').parse(def);               // gift (702.174)
+  // "…: Creatures you control gain indestructible until end of turn. The Ring tempts you." (Boromir): the data drops a closing
+  // "The Ring tempts you." sentence that is not an effect of its own; it is put back (runList's ring branch runs it).
+  for (const k of ['activated', 'triggers', 'statics']) for (const r of def[k] || []) {
+    const t = String((r.a && r.a.text) || ''), effs = (r.a && r.a.effects) || [];
+    if (effs.length && /(?:^|[.:]\s+)the ring tempts you\.?\s*$/i.test(t) && !effs.some(e => /ring tempts you/i.test(String(e.text || ''))))
+      r.a = Object.assign({}, r.a, { effects: effs.concat([{ op: 'ring_tempts', text: 'The Ring tempts you.' }]) });
+  }
   require('./copies').parse(def);             // "enter as a copy of …, except it has "…"" (Copycrook)
   require('./blank').parse(def);              // "Enchanted creature loses all abilities and is a blue Frog creature with base power and toughness 1/1"
   spliceCipherCasualty(def, entry);
@@ -835,7 +842,8 @@ function keywordTriggers(def) {
 }
 
 const TOKEN_KEYWORDS = ['changeling', 'decayed', 'flying', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'indestructible',
-  'trample', 'menace', 'reach', 'first strike', 'deathtouch', 'prowess', 'battle cry', 'mentor', 'training'];
+  'trample', 'menace', 'reach', 'first strike', 'deathtouch', 'prowess', 'battle cry', 'mentor', 'training',
+  'islandwalk', 'swampwalk', 'mountainwalk', 'forestwalk', 'plainswalk'];   // landwalk (702.14): Chasm Skulker's Squids
 const tokenCache = new Map();
 
 // The abilities a token is created with, read from its text into the same shape card abilities have.

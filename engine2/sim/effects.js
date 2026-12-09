@@ -305,7 +305,7 @@ function announce(g, list, ctx) {
         // is in the amount: the Journal is chosen now (the fullest of that name; it is legendary, so there is one).
         { const vm = e.n && e.n.of && /^creature types? noted for target permanent you control named (.+)$/i.exec(String(e.n.of.text || '').trim());
           if (vm && !ctx.announced.has(e.n)) { const js = g.bf.filter(o => String(o.def.name).toLowerCase() === vm[1].toLowerCase()).sort((a, b) => (b.noted || []).length - (a.noted || []).length).slice(0, 1); if (js.length) pin(g, ctx, e.n, js); } }
-        const fbGrant = e.op === 'grant_ability' && /^flashback$/i.test(String(e.keyword || '')) && isTargeted(e);     // Snapcaster Mage
+        const fbGrant = e.op === 'grant_ability' && /^flashback$/i.test(String(e.keyword || '')) && isTargeted(e) || isDrawWatch(e);     // Snapcaster Mage   // Tamiyo's +1
         // "That creature gains haste" after a clause that returned it (Goryo's Vengeance): no target of its own (it reads ctx.last / ctx.aimed on resolution)
         if ((ANNOUNCE_OPS.has(e.op) || (ANNOUNCE_TARGETED.has(e.op) && isTargeted(e)) || fbGrant) && !isThose(e) && !isBolster(e) && !(isAnaphor(e) && !isTargeted(e) && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()))) {
           ctx.announced.add(e);
@@ -353,6 +353,11 @@ function counterFits(e, it) {
   if ((f.colors || []).length && !f.colors.some(c => (d.colors || []).includes(c))) return false;
   return true;
 }
+/** A target that is only a spell on the stack ("target spell", "target creature spell"), not "that spell". */
+function spellOnly(e) {
+  const f = e && e.target && e.target.object;
+  return !!f && (f.types || []).length > 0 && f.types.every(t => t === 'spell') && !/\bthat spell\b/i.test((e.text || '') + ' ' + (f.text || '')) && !/\b(?:activated|triggered) ability\b/i.test(f.text || '');
+}
 function fizzles(g, ctx) {
   const objs = ctx.picked ? [...ctx.picked.values()] : [], players = ctx.tpPick ? [...ctx.tpPick.values()].filter(Boolean) : [];
   if (!objs.some(xs => xs.length) && !players.length) return false;
@@ -381,9 +386,9 @@ const PLAYER_HARM_OPS = new Set(['discard', 'sacrifice_forced', 'destroy', 'exil
 const playerWho = e => { const w = e && e.target && e.target.who; return w === 'target_player' || w === 'target_opponent' ? w : null; };
 // With no text of its own (older IR), "target_player" is the extractor's reading of "target player" — unless an effect before
 // it in the same ability already chose one (then it is "that player": announce's tpFollow).
-const playerTargeted = (e, ctx) => !!playerWho(e) && (TP_TEXT.test(e.text || '') || (!e.text && (!ctx || ctx.tpLast === undefined)));
+const playerTargeted = (e, ctx) => !!playerWho(e) && !chosenOppEffect(e, ctx) && (TP_TEXT.test(e.text || '') || (!e.text && (!ctx || ctx.tpLast === undefined)));
 // An opponent with hexproof (702.11b) is not a legal target of this player's spells and abilities, on choice or on resolution.
-const playerLegal = (g, p) => !!p && (p.self ? !g.eliminated : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof());
+const playerLegal = (g, p) => !!p && (p.self ? !g.eliminated && !g.you.protected : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof());   // protection from everything (702.16b): no target
 /** The player an effect targets: chosen on announce (`ai` gives the AI's pick), read back on resolution. */
 function chosenPlayer(g, e, ctx, ai) {
   if (ctx.tpPick && ctx.tpPick.has(e)) return ctx.tpPick.get(e);
@@ -402,6 +407,24 @@ function chosenPlayer(g, e, ctx, ai) {
   (ctx.tpPick = ctx.tpPick || new Map()).set(e, pick);
   ctx.tpLast = pick; ctx.announced.add(e);
   return pick;
+}
+// "Choose an opponent. You and that player each draw three cards." (Intellectual Offering): the opponent is chosen as the spell
+// resolves, one choice per "Choose an opponent." sentence (the second may pick another). It is not a target: an opponent with
+// hexproof can be chosen and the spell never fizzles for it. The IR files it as target_opponent.
+const CHOOSE_OPP = /\bchoose an opponent\b/i;
+const ctxText = ctx => (ctx && (ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def && ctx.src.def.text))) || '';
+function chosenOppEffect(e, ctx) { const t = ctxText(ctx); return !!(e && e.target && e.target.who === 'target_opponent' && CHOOSE_OPP.test(t) && !TP_TEXT.test(t)); }
+function chooseOppNow(g, e, ctx) {
+  const opps = g.livingOpps();
+  if (!opps.length) return null;
+  ctx.oppChoices = ctx.oppChoices || new Map();
+  if (ctx.oppChoices.has(e)) return ctx.oppChoices.get(e);
+  const many = (ctxText(ctx).match(/\bchoose an opponent\b/gi) || []).length;
+  const prev = [...ctx.oppChoices.values()];
+  let p = many <= prev.length && prev.length ? prev[prev.length - 1] : null;
+  if (!p) { p = opps.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, cardName(ctx)) || opps[0] : opps[0]; g.note(`    ${cardName(ctx)}: chooses ${p.game ? p.game.name : p.name}`); }
+  ctx.oppChoices.set(e, p);
+  return p;
 }
 /** The AI's "target player": itself when the effect (and those after it about the same player, ctx.tpChain) only helps. */
 function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []); return PLAYER_SELF_OPS.has(e.op) && !ops.some(o => PLAYER_HARM_OPS.has(o)); }
@@ -921,6 +944,28 @@ const OPS = {
         return true;
       }
     }
+    // "Return target spell to its owner's hand" (Bilbo's Gambit): aimed at a spell on the stack as it is cast (ctx.aim, as a
+    // counterspell is); on resolution, if that spell is still on the stack it leaves it: a copy ceases to exist (707.10a),
+    // a card goes to its owner's hand. It is not countered (no "countered" event; "can't be countered" does not stop it).
+    if (spellOnly(e)) {
+      const T = g.table;
+      if (!T) return false;
+      if (ctx.announcing) {
+        if (ctx.aim && ctx.aim.kind === 'spell') { ctx.picked.set(e, [ctx.aim]); return false; }
+        const cands = T.stack.filter(it => it.kind === 'spell' && it.obj && it.obj !== ctx.src && counterFits(e, it));
+        const it = cands.length ? (g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, cands, ctx.src) : cands[cands.length - 1]) : null;
+        if (it) ctx.picked.set(e, [it]);
+        return false;
+      }
+      const item = (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0]) || null;
+      if (!item || item.kind !== 'spell' || T.stack.indexOf(item) < 0) return false;
+      T.stack.splice(T.stack.indexOf(item), 1);
+      const sp = item.obj;
+      if (item.copy) { item.g.note(`    the copy of ${sp.def.name} leaves the stack and ceases to exist`); return true; }
+      if (sp.frontDef) { sp.def = sp.frontDef; sp.frontDef = null; }
+      item.g.move(sp, 'hand'); item.g.note(`    ${sp.def.name} returns to its owner's hand`);
+      return true;
+    }
     return removal(g, e, ctx, (o, h) => (h || g).move(o, o.isCommander && h && h !== g ? 'command' : 'hand'));
   },
   exile(g, e, ctx) {
@@ -1161,7 +1206,15 @@ const OPS = {
       for (const o of picks) { g.note(`    ${o.home.name}'s ${o.def.name} phases out`); o.home.phaseOut(o, true); }
       return picks.length > 0;
     }
-    g.shielded = true; g.note('    all permanents phase out until the next turn');
+    // "All permanents you control phase out" (Teferi's Protection, Perch Protection; 702.26): each one, really (treated as though
+    // it doesn't exist; Auras and Equipment attached to them phase out with them, 702.26g); they phase in before their controller
+    // untaps in their next untap step (Game#yourTurn). The life total and protection are the spell's other clauses.
+    if (ctx.announcing) return false;
+    const all = g.bf.slice();
+    if (!all.length) return false;
+    for (const o of all) if (o.zone === 'battlefield') g.phaseOut(o, true);
+    if (g.table) for (const h of g.table.games) if (h !== g) for (const x of h.bf.slice()) if (x.attachedTo && all.includes(x.attachedTo)) { h.phaseOut(x, true); x.phasedWith = g; }
+    g.note(`    all ${all.length} permanents ${g.name} controls phase out`);
     if (g.combat) g.combat = null;
     return true;
   },
@@ -1782,7 +1835,7 @@ const OPS = {
     const kw = String(e.keyword).toLowerCase();
     if (kw === 'goad') return OPS.goad(g, e, ctx);                       // "goad target creature" filed as a keyword grant (pre-v7)
     // "You gain protection from everything until your next turn" (The One Ring): no damage reaches you, and nobody attacks you.
-    if (kw === 'protection' && /from everything/i.test(e.keyword_param || e.text || '') && /\byou gain\b/i.test(e.text || '')) {
+    if (kw === 'protection' && /from everything/i.test(e.keyword_param || e.text || '') && (/\byou gain\b/i.test(e.text || '') || (!e.text && e.target && e.target.who === 'you' && !e.target.object))) {
       if (ctx.announcing) return false;
       g.you.protected = true; g.note('    you have protection from everything until your next turn');
       return true;
@@ -2361,7 +2414,7 @@ const OPS = {
     { const em = /\byou get an emblem with "([^"]+)"/i.exec([text, ctx.abilityText].find(t => /\byou get an emblem with "/i.test(t || '')) || '');
       if (em && EMBLEMS_READ.some(re => re.test(em[1]))) {
         if (ctx.announcing) return false;
-        (g.emblems = g.emblems || []).push({ text: em[1], from: cardName(ctx) }); g.dirty();
+        (g.emblems = g.emblems || []).push({ text: em[1], from: cardName(ctx), effects: e.sub || [] }); g.dirty();   // effects: the emblem's own IR (coverage: Game#cast credits it when it is used)
         g.note(`    you get an emblem: ${em[1].slice(0, 70)}`);
         return true;
       } }
@@ -2651,6 +2704,7 @@ const OPS = {
     if (/upkeep step/i.test(text)) { for (let i = 0; i < Math.min(n, 60); i++) g.emit('upkeep'); return n > 0; }
     if (/\b(step|phase)s?\b/i.test(text) && !/\bturns?\b/i.test(text)) return skip(g, ctx, 'extra step/phase: ' + text.slice(0, 80));
     g.you.extraTurns += Math.min(n, 5);
+    if (g.table) for (let i = 0; i < Math.min(n, 5); i++) (g.table.extraOrder = g.table.extraOrder || []).push(g);   // the order extra turns were made in (Table#seatTurn)
     return n > 0;
   },
   extra_combat(g, e, ctx) {
@@ -2824,6 +2878,15 @@ const OPS = {
 
   // Resolving these changes nothing a goldfish can observe.
   restriction(g, e, ctx) {
+    // "Until your next turn, your life total can't change" (Teferi's Protection; Perch Protection's two restriction records):
+    // Game#lifeFrozen through this player's turnSeq now.
+    if (/\byour life total can'?t change\b/i.test(e.text || '') && e.target && e.target.who === 'you' && !e.target.object) {
+      if (ctx.announcing) return false;
+      if (e.duration !== 'until_your_next_turn') return skip(g, ctx, 'life total can\'t change for a duration other than until your next turn: not modelled');
+      if (g.lifeLock == null || g.lifeLock < (g.turnSeq || 0)) g.note(`    until ${g.name}'s next turn, ${g.name}'s life total can't change`);
+      g.lifeLock = g.turnSeq || 0;
+      return true;
+    }
     // "It can't be blocked by creatures of that color this turn" (Skrelv): the creature this ability targeted, the colour it
     // chose (Table#canBlock reads the mod).
     if (/^it can'?t be blocked by creatures of that colou?r this turn\.?$/i.test(String(e.text || '').trim())) {
@@ -4049,9 +4112,10 @@ function noteThose(g, e, ctx) {
   if (f.all && !f.zone && (f.types || []).some(t => /^(creature|permanent)$/i.test(t))) {
     const pool = g.bf.concat(g.table ? g.foreignBf() : []);
     // read quietly: the effect itself reports a filter it can't read, when it runs
-    const homes = [g].concat(g.table ? g.table.games : []), muted = homes.filter(h => !Object.prototype.hasOwnProperty.call(h, 'skip'));
-    for (const h of muted) h.skip = () => {};
-    try { setThose(ctx, pool.filter(o => F.matches(g, f, o, ctx.src))); } finally { for (const h of muted) delete h.skip; }
+    // (a seat whose skip is its own property — the card pass's recorder — is muted too, and given it back after)
+    const homes = [...new Set([g].concat(g.table ? g.table.games : []))], kept = homes.map(h => [h, Object.prototype.hasOwnProperty.call(h, 'skip'), h.skip]);
+    for (const h of homes) h.skip = () => {};
+    try { setThose(ctx, pool.filter(o => F.matches(g, f, o, ctx.src))); } finally { for (const [h, own, fn] of kept) { if (own) h.skip = fn; else delete h.skip; } }
   }
 }
 /** "Those creatures …": the same effect, acting on exactly what ctx.those holds (still on the battlefield). */
@@ -4977,4 +5041,49 @@ for (const op of ['reanimate', 'return_from_gy', 'gain_control']) {
 // Effect coverage (off unless the card pass turns it on): every op, last of all, so it sees the wrappers above.
 COV.wrapOps(OPS);
 
-module.exports = { creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };
+// "Choose an opponent. … that player draws / untap all nonland permanents that player controls" (chosenOppEffect above).
+{ const draw0 = OPS.draw, untap0 = OPS.untap;
+  OPS.draw = function (g, e, ctx) {
+    if (!chosenOppEffect(e, ctx) || !g.table) return draw0(g, e, ctx);
+    if (ctx.announcing) return false;
+    const p = chooseOppNow(g, e, ctx), n = F.quantity(g, e.n, ctx, 1);
+    if (!p || n == null) return false;
+    g.oppDraw(p, n);
+    return true;
+  };
+  OPS.untap = function (g, e, ctx) {
+    const f = e.target && e.target.object;
+    if (!chosenOppEffect(e, ctx) || !g.table || !f || !f.all) return untap0(g, e, ctx);
+    if (ctx.announcing) return false;
+    const p = chooseOppNow(g, e, ctx), h = p && p.game;
+    if (!h || h.eliminated) return false;
+    const un = h.bf.filter(o => o.tapped && F.matches(h, Object.assign({}, f, { controller: null }), o, null));
+    for (const o of un) o.tapped = false;
+    if (un.length) { h.dirty(); h.untappedNow(un); g.note(`    untap ${un.length} of ${h.name}'s permanents`); }
+    return un.length > 0;
+  };
+}
+
+// Tamiyo, Field Researcher's +1: "Choose up to two target creatures. Until your next turn, whenever either of those creatures deals
+// combat damage, you draw a card." The creatures (any player's) are targets chosen as the ability is activated; the rest is a
+// delayed triggered ability of the ability's controller (603.7), not an ability of the creatures: "you" stays Tamiyo's
+// controller whoever controls them. Game#_damageTriggers sets it off (once per creature per combat damage step, any
+// recipient); it ends as that player's next turn begins.
+const DRAW_WATCH = /^whenever either of those creatures deals combat damage, you draw a card\.?$/i;
+function isDrawWatch(e) { return !!e && e.op === 'grant_ability' && DRAW_WATCH.test(String(e.text || '').trim()) && !!(e.target && e.target.object); }
+{ const grant0 = OPS.grant_ability;
+  OPS.grant_ability = function (g, e, ctx) {
+    if (!isDrawWatch(e) || !g.table) return grant0(g, e, ctx);
+    const n = (e.target && e.target.n_targets) || 2;
+    const legal = () => g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && legalTarget(g, o, ctx));
+    const picks = chosen(g, e, ctx, () => { const c = legal(); return c.length ? (g.pilot.chooseCreatures(g, c, Math.min(n, c.length), 'draw_watch', ctx) || []).slice(0, n) : []; });
+    if (ctx.announcing) return false;
+    if (!picks.length) return false;
+    (g.dmgWatch = g.dmgWatch || []).push({ src: ctx.src, objs: new Map(picks.map(o => [o, o.moves || 0])), seq: g.turnSeq,
+      rec: { a: { kind: 'triggered', trigger: { event: 'delayed' }, effects: (e.sub || []).length ? e.sub : [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'Whenever either of those creatures deals combat damage, you draw a card.' }, idx: 'delayed:draw_watch', granted: true, delayed: true } });
+    g.note(`    until your next turn, whenever ${picks.map(o => (o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name).join(' or ')} deals combat damage, you draw a card`);
+    return true;
+  };
+}
+
+module.exports = { isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };

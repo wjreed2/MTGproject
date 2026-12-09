@@ -1138,7 +1138,12 @@ class Game {
    * "You have hexproof" / "You gain hexproof until end of turn" (702.11b): this player can't be the target of spells or
    * abilities their opponents control. `youHexproof` = the turn key it lasts through (Surge of Salvation).
    */
-  playerHexproof() { return !!(this.youHexproof && this.table && this.youHexproof === this.table.turnId()); }
+  /**
+   * "Your life total can't change" (Teferi's Protection, Perch Protection; 119.7-119.8): no life gained or lost, damage dealt to
+   * you takes none, life can't be paid. `lifeLock` = the turnSeq it lasts through ("until your next turn").
+   */
+  lifeFrozen() { return !!this.shielded || (this.lifeLock != null && (this.turnSeq || 0) <= this.lifeLock); }
+  playerHexproof() { return !!(this.youHexproof && this.table && this.youHexproof === this.table.turnId()) || !!this.you.protected; }   // protection from everything (702.16b) too
   /** The opponents this player may target now (an opponent with hexproof is not one). */
   targetableOpps() { return this.livingOpps().filter(p => !p.game.playerHexproof()); }
   /** An opponent draws cards (their draw step, or one of your effects). */
@@ -1202,7 +1207,7 @@ class Game {
     // "If an opponent would lose life during your turn, they lose twice that much life instead" (Bloodletter of Aclazotz).
     let lost = n;
     if (!(info && info.infect) && (!this.table || this.table.active === this)) for (const o of this.bf) if ((o.def._bleed == null ? (o.def._bleed = /if an opponent would lose life during your turn, they lose twice that much life instead/i.test(o.def.text || '')) : o.def._bleed) && !o.neutered) lost *= 2;
-    if (info && info.infect) opp.poison += n; else { opp.life -= lost; this.oppLossTurn += n; opp.lostTurn = (opp.lostKey === this.turnKey ? opp.lostTurn : 0) + n; opp.lostKey = this.turnKey; }
+    if (info && info.infect) opp.poison += n; else if (opp.game && opp.game.lifeFrozen()) { lost = 0; } else { opp.life -= lost; this.oppLossTurn += n; opp.lostTurn = (opp.lostKey === this.turnKey ? opp.lostTurn : 0) + n; opp.lostKey = this.turnKey; }
     // Speed: once each of your turns an opponent loses life, it goes up by one, to at most 4 ("max speed").
     if (!(info && info.infect) && lost > 0 && this.speed && this.speed < 4 && this.speedKey !== this.turnKey && (!this.table || this.table.active === this)) { this.speed++; this.speedKey = this.turnKey; this.dirty(); this.note(`    your speed is ${this.speed}`); }
     if (info && info.commander) opp.cmdDmg += n;
@@ -1219,13 +1224,13 @@ class Game {
     if (!this.livingOpps().length) this.win('all opponents eliminated');
   }
   loseLifeOpp(opp, n) { this.damageOpp(opp, n, null); }
-  gainLife(n) { if (this.shielded) return; if (n > 0 && this.table && this.table.locked(this, 'no_lifegain')) return;
+  gainLife(n) { if (this.lifeFrozen()) return; if (n > 0 && this.table && this.table.locked(this, 'no_lifegain')) return;
     // "If you would gain life, you gain that much life plus 1 instead." (Angel of Vitality, Trudge Garden-style)
     if (n > 0) for (const o of this.bf) { if (o.def._plusLife === undefined) { const m = /if you would gain life, you gain that much life plus (\d+|one|two) instead/i.exec(o.def.text || ''); o.def._plusLife = m ? ({ one: 1, two: 2 }[m[1].toLowerCase()] || +m[1]) : 0; } if (o.def._plusLife && !o.neutered && !o.phasedOut) n += o.def._plusLife; }
     // "If you would gain life, you gain twice that much life instead." (Rhox Faithmender, Boon Reflection): each doubles.
     if (n > 0) for (const o of this.bf) if (!o.neutered && !o.phasedOut && (o.def._twiceLife !== undefined ? o.def._twiceLife : (o.def._twiceLife = /if you would gain life, you gain twice that much life instead/i.test(o.def.text || '')))) n *= 2;
     if (n > 0) { this.you.life += n; this.lifeGainTurn = (this.lifeGainTurn || 0) + n; this.emit('lifegain', { amount: n }); } }
-  loseLife(n) { if (this.shielded) return; if (n > 0) { this.markLoss(n); this.you.life -= n; this.emit('lifeloss', { amount: n }); if (this.you.life <= 0) this.lose('life total reached 0'); } }
+  loseLife(n) { if (this.lifeFrozen()) return; if (n > 0) { this.markLoss(n); this.you.life -= n; this.emit('lifeloss', { amount: n }); if (this.you.life <= 0) this.lose('life total reached 0'); } }
   win(reason) { if (this.table) return this.table.declare(this, reason); if (this.over) return; this.over = true; this.won = true; this.winTurn = this.turn; this.winReason = reason; this.note(`WIN — ${reason}`); }
   lose(reason) { if (this.table) return this.table.eliminate(this, reason); if (this.over) return; if (!/conced/i.test(String(reason || '')) && this.bf.some(o => !o.neutered && /\byou can'?t lose the game\b/i.test(o.def.text || ''))) return; this.over = true; this.won = false; this.winReason = reason; this.note(`LOSS — ${reason}`); }
 
@@ -1490,7 +1495,16 @@ class Game {
         if (evt.controller === 'opp' && tr.controller_scope !== 'opponent' && tr.controller_scope !== 'any' && tr.controller_scope !== 'each' && !(tr.subject && tr.subject.controller === 'opp')) continue;
         let sub = tr.subject;
         // "Whenever enchanted player draws / is attacked", "at the beginning of enchanted player's upkeep": that player's events only.
-        if (src.enchantsPlayer && /\b(whenever|when|at the beginning of) enchanted player'?s?\b|\battacking that player\b/i.test(rec.a.text || '')) {
+        // Tenuous Truce: "When you attack enchanted opponent or a planeswalker they control or when they attack you or a planeswalker
+        // you control": you attacking that player (an attack on their planeswalker is an attack on them in attackPlan), or that
+        // player attacking you.
+        if (event === 'player_attacked' && TRUCE_ATTACK.test(rec.a.text || '')) {
+          const ep = src.enchantsPlayer;
+          if (!ep || ep === this) continue;
+          if (evt.controller === 'you' ? !(evt.opp && evt.opp.game === ep) : !(evt.opp && evt.opp.game === ep && evt.victim === this)) continue;
+          sub = null;
+        } else
+        if (src.enchantsPlayer && /\b(whenever|when|at the beginning of) enchanted (?:player|opponent)'?s?\b|\battacking that player\b/i.test(rec.a.text || '')) {
           const who = event === 'player_attacked' ? (evt.controller === 'you' ? evt.opp && evt.opp.game : evt.victim) : evt.controller === 'you' ? this : evt.opp && evt.opp.game;
           if (who !== src.enchantsPlayer) continue;
           if (sub && sub.text) sub = Object.assign({}, sub, { text: null });
@@ -1870,7 +1884,9 @@ class Game {
   }
   /** Damage to you from `src`: poison counters from a source with infect (120.3b), else life loss. Returns the amount. */
   damageYou(n, src) {
-    if (!(n > 0) || this.shielded) return 0;
+    // protection from everything (702.16e): no damage from any source; a life total that can't change still takes damage
+    // (infect, lifelink, "was dealt damage" see it) but loses no life (loseLife).
+    if (!(n > 0) || this.you.protected) return 0;
     this.noteDealt(src, null, this, n, false);
     hurt(this.you, this.dmgKey(), n);
     if (src) src.dealtKey = this.dmgKey();
@@ -1933,6 +1949,18 @@ class Game {
             if (x.another && x.src === src) continue;
             if (x.attached ? x.src.attachedTo === src : F.matches(this, x.filter, src, x.src)) this.queue.push({ src, rec, evt });
           }
+        }
+      }
+    }
+    // Tamiyo's +1 (effects.js isDrawWatch): a delayed trigger of ours watching up to two creatures, until our next turn.
+    if (this.dmgWatch && this.dmgWatch.length) {
+      const T = this.table;
+      this.dmgWatch = this.dmgWatch.filter(w => (this.turnSeq || 0) <= (w.seq || 0));   // "until your next turn": gone once our next turn has begun
+      for (const w of this.dmgWatch) {
+        const seen = new Set();
+        for (const r of b) if (r.combat && r.amount > 0 && r.src && w.objs.has(r.src) && w.objs.get(r.src) === (r.src.moves || 0) && !seen.has(r.src)) {
+          seen.add(r.src);
+          this.queue.push({ src: w.src, rec: w.rec, evt: { obj: r.src, amount: r.amount, controller: 'you', event: 'delayed' } });
         }
       }
     }
@@ -2264,7 +2292,9 @@ class Game {
   /** Creatures that may attack despite defender: "Creatures you control can attack as though they didn't have defender". */
   defenderMayAttack() { return this._rulesText('defAttack', /creatures you control can attack as though they didn'?t have defender/i); }
   /** Is a permanent with this text on the battlefield (any seat for "each creature" texts is not needed: yours)? Cached per board. */
-  _rulesText(key, re) { const c = this._refresh(); if (c[key] == null) c[key] = this.bf.some(o => { const d = o.def; d._rt = d._rt || {}; if (d._rt[key] == null) d._rt[key] = re.test(d.text || ''); return d._rt[key]; }); return c[key]; }
+  // `own`: the permanent's own rules only, not text quoted in it (Tamiyo, Field Researcher's emblem "You may cast spells from your hand
+  // without paying their mana costs." is the emblem's, from her −7; Omniscience's is its own).
+  _rulesText(key, re, own) { const c = this._refresh(); if (c[key] == null) c[key] = this.bf.some(o => { const d = o.def; d._rt = d._rt || {}; if (d._rt[key] == null) d._rt[key] = re.test(own ? String(d.text || '').replace(/["“][^"”]*["”]/g, '') : (d.text || '')); return d._rt[key]; }); return c[key]; }
   /** "You may activate abilities of creatures you control as though those creatures had haste" (Shang-Chi, Tyvar). */
   _hasteActs() { const c = this._refresh(); if (c.hasteActs == null) c.hasteActs = this.bf.some(o => (o.def._hasteAct != null ? o.def._hasteAct : (o.def._hasteAct = /you may activate abilities of creatures you control as though those creatures had haste/i.test(o.def.text || '')))); return c.hasteActs; }
   /**
@@ -2483,7 +2513,7 @@ class Game {
     const n = (cost.phy || []).length;
     if (!n) return cost;
     const ways = [];
-    for (let k = 0; k <= n; k++) { const c = phyWay(cost, k); if (c.life && c.life >= this.you.life + (this.isHuman ? 1 : 0)) continue; if (plan(c)) ways.push([k, c]); }
+    for (let k = 0; k <= n; k++) { const c = phyWay(cost, k); if (c.life && (c.life >= this.you.life + (this.isHuman ? 1 : 0) || this.lifeFrozen())) continue; if (plan(c)) ways.push([k, c]); }
     if (!ways.length) return null;
     const ks = ways.map(w => w[0]);
     const k = this.pilot.choosePhyrexian ? this.pilot.choosePhyrexian(this, obj, cost, ks) : ks[0];
@@ -2612,7 +2642,7 @@ class Game {
     if ((mode === 'hand' || mode === 'command' || mode == null) && d.isCreature && d.mv <= 3 && this.table && this.table.locked(this, 'aluren')) base = parseCost('');
     // Darksteel Monolith: once each turn, {0} for a colourless spell cast from hand — kept for one worth it.
     if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && this.monolithKey !== this.turnKey && isColourless(d) && this.bf.some(o => monolith(o.def)) && this.monolithPick() === obj) base = parseCost('');
-    if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && this.bf.length && (this._rulesText('omni', /\byou may cast spells from your hand without paying their mana costs\b/i) || (this.emblems || []).some(em => /^you may cast spells from your hand without paying their mana costs/i.test(em.text || '')))) base = parseCost('');   // Omniscience, Tamiyo's emblem
+    if ((mode === 'hand' || mode == null) && obj.zone === 'hand' && ((this.bf.length && this._rulesText('omni', /\byou may cast spells from your hand without paying their mana costs\b/i, true)) || (this.emblems || []).some(em => /^you may cast spells from your hand without paying their mana costs/i.test(em.text || '')))) base = parseCost('');   // Omniscience, Tamiyo's emblem
     if (mode === 'exile' && obj.airbent) base = parseCost('{2}');                  // airbent: its owner may cast it for {2}
     if (obj.anyMana && base && base.pips && base.pips.length) { base = cloneCost(base); base.generic += base.pips.length; base.pips = []; }   // "mana of any type can be spent to cast it"
     const cost = cloneCost(base);
@@ -2766,6 +2796,8 @@ class Game {
     // Escape: from the graveyard, for the escape cost and exiling N other cards from the graveyard.
     let escapeN = 0;
     if (mode === 'escape') { escapeN = escapeExile(d); if (obj.zone !== 'graveyard' || escapeN == null || this.you.graveyard.filter(o => o !== obj).length < escapeN) return null; }
+    // "Enchant opponent" (Tenuous Truce): an Aura spell targets what it will enchant (303.4a); no opponent it can target, no cast (601.2c).
+    if (d.isAura && enchantsOpp(d) && this.table && !this.targetableOpps().length) return null;
     if (d.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') { if (!d.alternative.some(a => a.name === 'suspend') && !d.splice) this.skip(d.name, 'no mana cost (special cast only) — never cast'); return null; }
     if (d.isPermanent && d.isLegendary && this.bf.some(o => o.def.name === d.name)) return null;
     for (const r of d.restrictions) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim())) {
@@ -2775,7 +2807,8 @@ class Game {
     for (const r of d.restrictions) if (r.kind === 'cast_timing' && !this.castTimingOk(r.text)) return null;
     if (this.table && this.table.cantCast(this, obj)) return null;
     const cost = this.spellCost(obj, mode);
-    if (cost.life - 2 * (cost.phy || []).length >= this.you.life && cost.life) return null;     // Phyrexian pips: phyChoice below
+    if (cost.life - 2 * (cost.phy || []).length >= this.you.life && cost.life) return null;
+    if (cost.life - 2 * (cost.phy || []).length > 0 && this.lifeFrozen()) return null;        // 119.8     // Phyrexian pips: phyChoice below
     let orMana = null;
     for (const grp of addlGroups(d)) {
       // "Sacrifice a creature or discard a card" (Bone Shards): a choice of one, castable when either can be paid.
@@ -3084,7 +3117,7 @@ class Game {
     const n = ac.n || 1;
     if (ac.kind === 'sacrifice') return F.select(this, ac.what || {}, obj).filter(o => o !== obj).length >= n;
     if (ac.kind === 'discard') return this.you.hand.filter(o => o !== obj).length >= n;
-    if (ac.kind === 'pay_life') return this.you.life > n;
+    if (ac.kind === 'pay_life') return this.you.life > n && !this.lifeFrozen();
     if (ac.kind === 'tap_untapped') return this.tapCostPicks(ac, obj).length >= n;
     if (ac.kind === 'pay_mana') return true;          // planned with the spell's own mana (castable: lifeOr)
     return false;
@@ -3283,6 +3316,9 @@ class Game {
       if (x > 0) { info.x = x; this.loseLife(x); this.note(`    pays ${x} life (X=${x})`); }
     }
     obj.manaSpent = info.cost ? info.cost.generic + info.cost.pips.length : 0; obj.paidX = info.x || 0;
+    // A spell cast from hand for no mana under "You may cast spells from your hand without paying their mana costs" (Tamiyo's
+    // emblem): the emblem's ability was used (effect coverage; nothing else reads this).
+    if (COV.COV.on && info.mode === 'hand' && obj.manaSpent === 0 && (d.mv || 0) > 0) for (const em of this.emblems || []) if (em.effects && /^you may cast spells from your hand without paying their mana costs/i.test(em.text || '')) for (const x of em.effects) COV.paid(x, this);
     obj.castX = info.x && info.cost && d.cost.x ? info.x * d.cost.x : 0;      // a spell's X counts toward its mana value on the stack
     this.move(obj, 'stack');
     this.audit(obj);
@@ -3355,7 +3391,8 @@ class Game {
   _auraTarget(obj, pre) {
     const d = obj.def;
     if (enchantsPlayer(d)) {
-      const who = (this.pilot.choosePlayerForAura ? this.pilot.choosePlayerForAura(this, obj) : this) || this;
+      let who = (this.pilot.choosePlayerForAura ? this.pilot.choosePlayerForAura(this, obj) : this) || this;
+      if (enchantsOpp(d) && who === this) { const p = this.targetableOpps()[0]; who = p ? p.game : this; }   // "Enchant opponent": never its controller
       pre.auraPick = { player: who };
       const opp = who !== this && this.opps ? this.opps.find(p => p.game === who) : null;
       (pre.tpPick = new Map()).set(AURA_KEY, who === this ? { self: true } : opp ? { opp } : null);
@@ -3761,7 +3798,7 @@ class Game {
     if (c.tap && !this.canTapForCost(obj)) return null;
     if (c.remove_counter && !counterCostOk(obj, c.remove_counter)) return null;
     if (c.discard && !(extra && extra.discardN) && this.you.hand.length < c.discard) return null;
-    if (c.life && this.you.life <= c.life) return null;
+    if (c.life && (this.you.life <= c.life || this.lifeFrozen())) return null;        // 119.8: no life to pay while your life total can't change
     let sac = null;
     // "Sacrifice three artifact tokens with different names" (Transmutation Font): n permanents, no two with the same name.
     const dn = c.sacrifice && /^(two|three|four|five) (artifact |creature )?tokens with different names$/i.exec(String(c.sacrifice.text || '').trim());
@@ -4540,7 +4577,9 @@ class Game {
     this.dirty();
     this.untappedNow(was);
     if (this.shielded) { this.shielded = false; this.note('permanents phase back in'); }
-    if (this.phased && this.phased.length) { for (const o of this.phased.splice(0)) if (o.zone === 'phased') { o.zone = 'battlefield'; this.you.battlefield.push(o); this.note(`${o.def.name} phases in`); } this.dirty(); if (this.table) this.table.crossDirty = true; }
+    if (this.phased && this.phased.length) { const wait = this.phased.filter(o => o.phasedWith && o.phasedWith !== this); for (const o of this.phased.splice(0)) if (o.zone === 'phased' && !wait.includes(o)) { o.zone = 'battlefield'; this.you.battlefield.push(o); this.note(`${o.def.name} phases in`); } this.phased.push(...wait); this.dirty(); if (this.table) this.table.crossDirty = true; }
+    // Another player's Aura or Equipment that phased out with one of our permanents phases in with it (702.26g).
+    if (this.table) for (const h of this.table.games) if (h !== this && h.phased && h.phased.some(o => o.phasedWith === this)) { for (const o of h.phased.filter(x => x.phasedWith === this)) { h.phased.splice(h.phased.indexOf(o), 1); o.phasedWith = null; if (o.zone === 'phased') { o.zone = 'battlefield'; h.you.battlefield.push(o); h.note(`${o.def.name} phases in`); } } h.dirty(); this.table.crossDirty = true; }
     this.emit('turn_begins'); this.flush();
     this._phase('upkeep'); this.emit('upkeep');
     if ((this.table ? this.table.initiative === this : this.initiative) && !this.over) { this.note('  the initiative: venture into Undercity'); effects.venture(this, 'Undercity', { src: this.you.command[0] || this.bf[0] }); }
@@ -5198,6 +5237,7 @@ function aliasOf(rec) {
   else if (/^whenever this creature mutates\b/i.test(String(rec.a.text || '').trim())) a = 'mutates';
   else if (/\bis turned face up\b/i.test(String(rec.a.text || ''))) a = 'turned_face_up';
   else if (/^(whenever enchanted player is attacked|each opponent attacking that player does the same)\b/i.test(String(rec.a.text || '').trim())) a = 'player_attacked';
+  else if (TRUCE_ATTACK.test(String(rec.a.text || '').trim())) a = 'player_attacked';
   else if (/^whenever day becomes night or night becomes day\b/i.test(String(rec.a.text || '').trim())) a = 'daynight';
   else if (/^(?:[a-z ]+ — )?whenever you complete a dungeon\b/i.test(String(rec.a.text || '').trim())) a = 'dungeon_completed';
   else if (/^whenever you venture into the dungeon\b/i.test(String(rec.a.text || '').trim())) a = 'venture';
@@ -5211,7 +5251,10 @@ function aliasOf(rec) {
 }
 
 // "Enchant player": a curse or Paradox Haze.
-function enchantsPlayer(d) { return d._enPlayer != null ? d._enPlayer : (d._enPlayer = /^player$/i.test(String(d.keywords.get('enchant') || '').trim()) || /(^|\n)enchant player\b/i.test(d.text || '')); }
+const TRUCE_ATTACK = /^when you attack enchanted opponent or a planeswalker they control or when they attack you or a planeswalker you control\b/i;
+function enchantsPlayer(d) { return d._enPlayer != null ? d._enPlayer : (d._enPlayer = /^(?:player|opponent)$/i.test(String(d.keywords.get('enchant') || '').trim()) || /(^|\n)enchant (?:player|opponent)\b/i.test(d.text || '')); }
+/** "Enchant opponent" (Tenuous Truce, 303.4a/702.5a): only an opponent of its controller is a legal player to enchant. */
+function enchantsOpp(d) { return d._enOpp != null ? d._enOpp : (d._enOpp = /^opponent$/i.test(String(d.keywords.get('enchant') || '').trim()) || /(^|\n)enchant opponent\b/i.test(d.text || '')); }
 // A face-down permanent's characteristics: one def each, with and without ward {2}.
 let FD_DEFS = null;
 function faceDownDef(ward) {
