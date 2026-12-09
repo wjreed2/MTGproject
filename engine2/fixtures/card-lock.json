@@ -175,9 +175,6 @@
      "the deck check never saw this work: Target permanent gains hexproof and indestructible until end of turn.",
      "the engine can't yet do: If it's an artifact creature, it gets +2/+2 until end of turn."
     ],
-    "Chandra's Ignition": [
-     "the deck check never saw this work: Target creature you control deals damage equal to its power to each other creature and each opponent."
-    ],
     "Crimson Wisps": [
      "the engine can't yet do: Target creature becomes red and gains haste until end of turn.",
      "the engine can't yet do: Target creature becomes red and gains haste until end of turn. Draw a card."
@@ -395,6 +392,7 @@
    "hash": "229019b5d596eac59d6d6abaaf46049f07ecef0b",
    "problems": {
     "Archdruid's Charm": [
+     "the deck check never saw this work: It deals damage equal to its power to target creature you don't control.",
      "the deck check never saw this work: Put it onto the battlefield tapped if it's a land card."
     ],
     "Garruk, Curse Breaker": [
@@ -653,9 +651,6 @@
     "Drana and Linvala": [
      "the engine can't yet do: Activated abilities of creatures your opponents control can't be activated.",
      "the engine can't yet do: Drana and Linvala has all activated abilities of all creatures your opponents control."
-    ],
-    "Gisela, Blade of Goldnight": [
-     "the engine can't yet do: If a source would deal damage to an opponent or a permanent an opponent controls, that source deals double that damage to that player or permanent instead."
     ],
     "Kaalia of the Vast": [
      "the deck check never saw this work: Whenever Kaalia attacks an opponent, you may put an Angel, Demon, or Dragon creature card from your hand onto the battlefield tapped and attacking that opponent."
@@ -1186,9 +1181,6 @@
     "Esper Sentinel": [
      "the deck check never saw this work: Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is this creature's power."
     ],
-    "Gisela, Blade of Goldnight": [
-     "the engine can't yet do: If a source would deal damage to an opponent or a permanent an opponent controls, that source deals double that damage to that player or permanent instead."
-    ],
     "Inkshield": [
      "the deck check never saw this work: Prevent all combat damage that would be dealt to you this turn.",
      "the engine can't yet do: For each 1 damage prevented this way, create a 2/1 white and black Inkling creature token with flying."
@@ -1562,6 +1554,7 @@
     "Six-Sided Die": [
      "the deck check never saw this work: 1 — It has base toughness 1 until end of turn.",
      "the deck check never saw this work: 2 — Put two -1/-1 counters on it.",
+     "the deck check never saw this work: 3 — Six-Sided Die deals 3 damage to it and you gain 3 life.",
      "the deck check never saw this work: 4 — It gets -4/-4 until end of turn.",
      "the deck check never saw this work: 5 — Destroy it.",
      "the deck check never saw this work: 6 — Exile it.",
@@ -1677,9 +1670,6 @@
    "problems": {
     "Bronzebeak Foragers": [
      "the deck check never saw this work: {X}{W}: Put target card with mana value X exiled with this creature into its owner's graveyard."
-    ],
-    "Chandra's Ignition": [
-     "the deck check never saw this work: Target creature you control deals damage equal to its power to each other creature and each opponent."
     ],
     "Descendants' Path": [
      "the deck check never saw this work: At the beginning of your upkeep, reveal the top card of your library.",
@@ -1979,8 +1969,7 @@
      "the engine can't yet do: Pay six {E}, Sacrifice this enchantment: Draw three cards."
     ],
     "Galvanic Discharge": [
-     "the deck check never saw this work: Galvanic Discharge deals that much damage to that permanent.",
-     "the engine can't yet do: You get {E}{E}{E} (three energy counters), then you may pay any amount of {E}."
+     "the deck check never saw this work: Galvanic Discharge deals that much damage to that permanent."
     ],
     "Gonti's Aether Heart": [
      "the deck check never saw this work: Pay eight {E}, Exile Gonti's Aether Heart: Take an extra turn after this one.",
@@ -2472,7 +2461,9 @@
     ],
     "Huntmaster of the Fells": [
      "the deck check never saw this work: At the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
-     "the deck check never saw this work: At the beginning of each upkeep, if no spells were cast last turn, transform this creature."
+     "the deck check never saw this work: At the beginning of each upkeep, if no spells were cast last turn, transform this creature.",
+     "the deck check never saw this work: Whenever this creature transforms into Ravager of the Fells, it deals 2 damage to target opponent or planeswalker and 2 damage to up to one target creature that player or that planeswalker's controller controls.",
+     "the engine can't yet do: Whenever this creature transforms into Ravager of the Fells, it deals 2 damage to target opponent or planeswalker and 2 damage to up to one target creature that player or that planeswalker's controller controls."
     ],
     "Ill-Tempered Loner": [
      "the deck check never saw this work: Whenever a permanent you control is dealt damage, this creature deals that much damage to any target.",
@@ -2561,9 +2552,6 @@
     "Crackle with Power": [
      "the deck check never saw this work: Crackle with Power deals five times X damage to each of up to X targets.",
      "the engine can't yet do: Crackle with Power deals five times X damage to each of up to X targets."
-    ],
-    "Electro, Assaulting Battery": [
-     "the deck check never saw this work: When Electro leaves the battlefield, you may pay {X}."
     ],
     "Electrodominance": [
      "the deck check never saw this work: You may cast a spell with mana value X or less from your hand without paying its mana cost.",
@@ -3351,9 +3339,6 @@
     "Battle of Hoover Dam": [
      "the deck check never saw this work: • Legion — Whenever a creature you control dies, put two +1/+1 counters on target creature you control."
     ],
-    "Caesar, Legion's Emperor": [
-     "the engine can't yet do: Whenever you attack, you may sacrifice another creature."
-    ],
     "Craig Boone, Novac Guard": [
      "the deck check never saw this work: One for My Baby — Whenever you attack with two or more creatures, put two quest counters on Craig Boone.",
      "the engine can't yet do: One for My Baby — Whenever you attack with two or more creatures, put two quest counters on Craig Boone."
@@ -3523,6 +3508,7 @@
     ],
     "Volcanic Offering": [
      "the deck check never saw this work: Destroy target nonbasic land you don't control and target nonbasic land of an opponent's choice you don't control.",
+     "the deck check never saw this work: Volcanic Offering deals 7 damage to target creature you don't control and 7 damage to target creature of an opponent's choice you don't control.",
      "the engine can't yet do: Destroy target nonbasic land you don't control and target nonbasic land of an opponent's choice you don't control."
     ],
     "Warmonger Hellkite": [
@@ -3724,6 +3710,7 @@
      "the engine can't yet do: Create X 1/1 green Saproling creature tokens, where X is that artifact's mana value."
     ],
     "Channeled Force": [
+     "the deck check never saw this work: Channeled Force deals X damage to up to one target creature or planeswalker.",
      "the deck check never saw this work: Target player draws X cards."
     ],
     "Decoy Gambit": [
@@ -3787,6 +3774,8 @@
      "the engine can't yet do: You may cast it without paying its mana cost if it's a spell with lesser mana value."
     ],
     "Ravenous Gigantotherium": [
+     "the deck check never saw this work: Each of those creatures deals damage equal to its power to this creature.",
+     "the deck check never saw this work: When this creature enters, it deals X damage divided as you choose among up to X target creatures, where X is its power.",
      "the engine can't yet do: Devour 3 (As this creature enters, you may sacrifice any number of creatures. It enters with three times that many +1/+1 counters on it.)"
     ],
     "Rupture Spire": [
@@ -3880,6 +3869,7 @@
     ],
     "Showstopping Surprise": [
      "the deck check never saw this work: Choose target creature you control.",
+     "the deck check never saw this work: Then it deals damage equal to its power to each other creature.",
      "the engine can't yet do: Turn it face up if it's face down."
     ],
     "Sidar Kondo of Jamuraa": [
@@ -4185,9 +4175,6 @@
     ],
     "Gideon's Sacrifice": [
      "the engine can't yet do: Choose a creature or planeswalker you control."
-    ],
-    "Gisela, Blade of Goldnight": [
-     "the engine can't yet do: If a source would deal damage to an opponent or a permanent an opponent controls, that source deals double that damage to that player or permanent instead."
     ],
     "Havoc Eater": [
      "the deck check never saw this work: When this creature enters, for each opponent, goad up to one target creature that opponent controls.",
@@ -5076,9 +5063,6 @@
      "the deck check never saw this work: At the beginning of each end step, each opponent loses life equal to the life that player lost this turn.",
      "the engine can't yet do: At the beginning of each end step, each opponent loses life equal to the life that player lost this turn."
     ],
-    "Balor": [
-     "the deck check never saw this work: • This creature deals damage to target opponent equal to the number of cards in their hand."
-    ],
     "Bloodthirster": [
      "the deck check never saw this work: After this phase, there is an additional combat phase.",
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, untap it."
@@ -5375,10 +5359,6 @@
     "Spinerock Knoll": [
      "the deck check never saw this work: {R}, {T}: You may play the exiled card without paying its mana cost if an opponent was dealt 7 or more damage this turn."
     ],
-    "Sunspine Lynx": [
-     "the deck check never saw this work: When this creature enters, it deals damage to each player equal to the number of nonbasic lands that player controls.",
-     "the engine can't yet do: When this creature enters, it deals damage to each player equal to the number of nonbasic lands that player controls."
-    ],
     "World at War": [
      "the deck check never saw this work: At the beginning of that combat, untap all creatures that attacked this turn."
     ],
@@ -5559,7 +5539,8 @@
     ],
     "Throw from the Saddle": [
      "the deck check never saw this work: Put a +1/+1 counter on it instead if it's a Mount.",
-     "the deck check never saw this work: Target creature you control gets +1/+1 until end of turn."
+     "the deck check never saw this work: Target creature you control gets +1/+1 until end of turn.",
+     "the deck check never saw this work: Then it deals damage equal to its power to target creature you don't control."
     ],
     "Viral Spawning": [
      "the deck check never saw this work: Corrupted — As long as an opponent has three or more poison counters and this card is in your graveyard, it has flashback {2}{G}.",
