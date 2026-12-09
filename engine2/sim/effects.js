@@ -1,5 +1,6 @@
 'use strict';
 const RM = require('./read/add_mana');
+const RMODAL = require('./read/modal');
 const START_LIFE = 40;   // as engine2/sim/game.js (Commander)
 // engine2/sim — effect executors: one function per IR effect op (docs/engine2-ir-spec.md §4),
 // in goldfish form. Opponents have life, poison and a library count but no board, so an
@@ -136,6 +137,20 @@ function playTurn(g, o) { o.playTurn = o.playableUntil === g.turnSeq && g.table 
 function moreModesOf(br) {
   if (!br || br.op !== 'branch' || !br.condition) return null;
   return MORE_MODES.exec(String(br.condition.text || '').trim()) || MORE_MODES.exec(String(br.text || '').trim());
+}
+/**
+ * The modes of a modal effect that can be chosen now: every targeted effect of the mode has a legal target
+ * (Game#targetsAvailable). Null when the question does not apply: the modes were fixed as it was cast (spree), the
+ * "choice" is not a modal one, or the game cannot tell. A spell with no legal mode keeps them all (it should not have
+ * been castable; nothing is taken away here).
+ */
+function legalModes(g, e, ctx) {
+  if (!g.targetsAvailable || !e.modes || !e.modes.options || !ctx || !ctx.src) return null;
+  if (ctx.src.entwined || (ctx.src.spreePicks && ctx.src.def && ctx.src.def.keywords && ctx.src.def.keywords.has('spree'))) return null;
+  RMODAL.readModal(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '');
+  const legal = e.modes.options.map((_, i) => i).filter(i => RMODAL.legal(e, i) === true || g.targetsAvailable(e.modes.options[i], ctx.src, { notSelf: RMODAL.another(e, i), words: e.modes.options[i].filter(x => x && x.target && x.target.n_targets).length === 1 ? RMODAL.wordsOf(e, i) : '' }));     // words: the mode's sentence, for its one targeted effect when the data kept no text on it
+  if (!legal.length && ctx.spell) return null;
+  return legal;
 }
 function moreModes(g, e, next, ctx) {
   // (or only in the ability's own text: Will of the Abzan's data files no branch for the sentence)
@@ -333,13 +348,19 @@ function announce(g, list, ctx) {
         if (e.op === 'modal' && e.modes && e.modes.options) {
           ctx.announced.add(e);
           // a copy keeps the modes of what it copies (707.10); an entwined spell has every mode (702.42a)
-          let picks = (ctx.modePicks && ctx.modePicks.get(e)) || entwinedModes(e, ctx) || g.pilot.chooseModes(g, moreModes(g, e, es[es.indexOf(e) + 1], ctx), ctx);
-          // a mode whose targets are not there cannot be chosen (601.2c): another mode in its place, when one can be
-          if (ctx.spell && !ctx.src.entwined && !(ctx.modePicks && ctx.modePicks.get(e)) && g.targetsAvailable) {
-            const ok = i => g.targetsAvailable(e.modes.options[i], ctx.src);
-            const keep = picks.filter(ok), spare = e.modes.options.map((_, i) => i).filter(i => ok(i) && !keep.includes(i));
-            while (keep.length < picks.length && spare.length) keep.push(spare.shift());
-            if (keep.length) picks = keep.sort((x, y) => x - y);
+          // A mode whose targets are not there cannot be chosen (601.2c for a spell, 602.2b an activated ability, 603.3c a
+          // trigger): the seat is offered the modes that can be, and only those (legalModes). Fixed beforehand (a copy keeps
+          // the modes of what it copies, 707.10; an entwined spell has every mode, 702.42a; spree's were paid for): as they are.
+          let picks = (ctx.modePicks && ctx.modePicks.get(e)) || entwinedModes(e, ctx);
+          if (!picks) {
+            const em = moreModes(g, e, es[es.indexOf(e) + 1], ctx), legal = legalModes(g, e, ctx);
+            if (!legal || legal.length === e.modes.options.length) picks = g.pilot.chooseModes(g, em, ctx);
+            else if (!legal.length) { picks = []; g.note(`    ${ctx.src && ctx.src.def ? ctx.src.def.name : 'it'}: no mode has a legal target`); }
+            else {
+              // the same modes, numbered as on the card, with `modes.legal` naming the ones on offer (pilot / human chooseModes)
+              const sub = Object.assign({}, em, { modes: Object.assign({}, em.modes, { legal, choose: Math.min(em.modes.choose || 1, legal.length) }) });
+              picks = (g.pilot.chooseModes(g, sub, ctx) || []).filter(i => legal.includes(i)).sort((x, y) => x - y);
+            }
           }
           (ctx.modePicks = ctx.modePicks || new Map()).set(e, picks);
           if (g.opts.trace && e.modes.options.length > 1) g.note(`    choosing mode${picks.length > 1 ? 's' : ''} ${picks.map(i => i + 1).join(' and ')} of ${e.modes.options.length}`);

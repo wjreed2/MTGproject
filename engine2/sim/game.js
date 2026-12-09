@@ -3500,15 +3500,16 @@ class Game {
     if (!m) return false;
     return m.modes.options.every(opt => this.targetsAvailable(opt, obj));
   }
-  /** Has every targeted effect in this list at least one legal target now (permanents on the battlefield, cards in graveyards; players always)? */
-  targetsAvailable(list, obj) {
+  /** Has every targeted effect in this list at least one legal target now (permanents on the battlefield, cards in graveyards; players always)? `o2.notSelf`: `obj` itself is not one ("another target"). */
+  targetsAvailable(list, obj, o2) {
     for (const e of list || []) {
-      if (e.op === 'branch' && e.sub && !e.condition && !this.targetsAvailable(e.sub, obj)) return false;
+      if (e.op === 'branch' && e.sub && !e.condition && !this.targetsAvailable(e.sub, obj, o2)) return false;
       const f = e.target && e.target.object;
-      if (!f || !e.target.n_targets || e.target.up_to || f.all || f.or_self || !/\btarget\b/i.test(String(e.text || f.text || 'target'))) continue;
+      if (!f || !e.target.n_targets || e.target.up_to || f.all || f.or_self || !/\btarget\b/i.test(String(e.text || (o2 && o2.words) || f.text || 'target'))) continue;
       const tys = f.types || [];
       if (tys.length && tys.every(t => t === 'player' || t === 'opponent' || t === 'planeswalker') && tys.some(t => t !== 'planeswalker')) continue;   // "target player or planeswalker": a player is always there
       if (/\b(any target|target player or|or player)\b/i.test(String(e.text || f.text || ''))) continue;
+      if (e.target.who === 'target_player' || e.target.who === 'target_opponent' || /\btarget (?:player|opponent)'s (?:graveyard|library|hand)\b/i.test(String(e.text || f.text || ''))) continue;   // the target is a player ("exile target player's graveyard")
       const any = Object.assign({}, f, { controller: null });
       const own = f.controller === 'you', theirs = f.controller === 'opp';
       if (f.zone === 'graveyard' || e.zone_from === 'graveyard') {
@@ -3516,9 +3517,18 @@ class Game {
         if (!gys.flat().some(o => o !== obj && (() => { try { return F.matches(this, Object.assign({}, any, { zone: null }), o, obj); } catch (_) { return false; } })())) return false;
         continue;
       }
+      // "target spell" (Hullbreaker Horror's "return target spell you don't control"): a spell on the stack other than this
+      // one; "you don't control" / an opponent's: someone else's. Which kinds of spell it may be is left to the pick itself.
+      if (f.zone === 'stack' || ((f.types || []).length && f.types.every(t => /^(?:spell|instant|sorcery|creature|noncreature|artifact|enchantment|planeswalker)$/i.test(t)) && f.types.some(t => /^spell$/i.test(t)) && /\btarget\b[^.]*\bspell\b/i.test(String(e.text || f.text || '')))) {
+        if (!this.table) continue;
+        const notMine = theirs || /you don'?t control/i.test(String(e.text || f.text || ''));
+        if (!this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj !== obj && it.obj.zone === 'stack' && !(notMine && it.g === this))) return false;
+        continue;
+      }
       if (f.zone && f.zone !== 'battlefield') continue;
       const pool = own ? this.bf : theirs ? this.foreignBf() : this.bf.concat(this.foreignBf());
-      const ok = pool.some(o => { const h = o.home || this; if (h.hasKw(o, 'shroud') || (h !== this && (h.hasKw(o, 'hexproof') || h.hasKw(o, 'protection')))) return false; try { return F.matches(this, any, o, obj); } catch (_) { return false; } });
+      const ok = pool.some(o => { if (o2 && o2.notSelf && o === obj) return false; const h = o.home || this;      // notSelf: "another target …"
+        if (h.hasKw(o, 'shroud') || (h !== this && (h.hasKw(o, 'hexproof') || h.hasKw(o, 'protection')))) return false; try { return F.matches(this, any, o, obj); } catch (_) { return false; } });
       if (!ok) return false;
     }
     return true;

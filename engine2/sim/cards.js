@@ -425,6 +425,7 @@ function castOptions(def, entry) {
   require('./k7e').parse(def);                // K7e: level up …
   require('./gift').parse(def);               // gift (702.174)
   require('./read/add_mana').parse(def);      // which colours each "Add …" makes, read once (any colour is not the commander's identity)
+  require('./read/modal').parse(def);                                             // each mode's own words (which modes can be chosen)
   // "…: Creatures you control gain indestructible until end of turn. The Ring tempts you." (Boromir): the data drops a closing
   // "The Ring tempts you." sentence that is not an effect of its own; it is put back (runList's ring branch runs it).
   for (const k of ['activated', 'triggers', 'statics']) for (const r of def[k] || []) {

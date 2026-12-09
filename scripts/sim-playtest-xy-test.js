@@ -402,6 +402,7 @@ for (const nm of ['Will of the Abzan', 'Drown in Dreams']) for (const cmdOut of 
   const { t, g, put } = pod([[nm, 'Hill Giant'], ['Hill Giant x2']]);
   const [me, op] = g; lands(me, put, 'Swamp', 3); lands(me, put, 'Island', 3); lands(me, put, 'Forest', 2); lands(me, put, 'Plains', 2);
   put(op, 'Hill Giant');
+  put(me, 'Hill Giant', 'graveyard');       // a creature card for Will of the Abzan's second mode: without one that mode cannot be chosen (601.2c)
   if (cmdOut) { me.move(me.commander, 'battlefield'); me.flush(); }
   const seen = []; const cm = me.pilot.chooseModes;
   me.pilot.chooseModes = function (gg, e, ctx) { seen.push({ choose: e.modes.choose || 1, upTo: !!e.modes.upTo }); return cmdOut ? [0, 1] : [0]; };
