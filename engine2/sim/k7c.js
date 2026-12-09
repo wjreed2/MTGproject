@@ -191,7 +191,7 @@ const OFFSPRING_REC = { a: { kind: 'triggered', trigger: { event: 'etb', control
     const s = ctx.src, { copyFace } = require('./cards');
     const base = copyFace(s.frontDef || s.def);
     const td = base._offspring1 || (base._offspring1 = Object.assign(Object.create(base), { basePower: 1, baseToughness: 1, hasPT: true }));
-    const k = Math.min(g.rules().tokenMult, 40);
+    const k = Math.min(g.tokenMultFor(td), 40);
     for (let i = 0; i < k; i++) if (!g.createToken(td, {})) break;
     g.note(`    offspring: a 1/1 token copy of ${base.name}`);
   } };
@@ -202,7 +202,7 @@ const SQUAD_REC = { a: { kind: 'triggered', trigger: { event: 'etb', controller_
   run: (g, ctx) => {
     const s = ctx.src, { copyFace } = require('./cards'), n = ctx.evt.n;
     const td = copyFace(s.frontDef || s.def);
-    const k = Math.min(n * g.rules().tokenMult, 40);
+    const k = Math.min(n * g.tokenMultFor(td), 40);
     for (let i = 0; i < k; i++) if (!g.createToken(td, {})) break;
     g.note(`    squad: ${n} token cop${n === 1 ? 'y' : 'ies'} of ${td.name}`);
   } };

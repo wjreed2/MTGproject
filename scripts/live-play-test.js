@@ -3484,6 +3484,40 @@ console.log('worker and batch');
         ask(p) { if (p.kind !== 'choose') return null; const giant = p.options.find(o => o.name === 'Hill Giant'); if (giant) { opposingOptions = p.options.map(o => o.name); return { choose: [giant.key] }; } const signet = p.options.find(o => o.name === 'Arcane Signet'); if (signet) { ownOptions = p.options.map(o => o.name); return { choose: [signet.key] }; } return null; } }, { maxTurns: 1 });
     check('Oko’s −5 prompts the person to choose one own artifact or creature and one opposing low-power creature, then exchanges their control', !!ownOptions && !!opposingOptions && T.games[0].bf.some(o => o.stolen && o.def.name === 'Hill Giant') && T.games[1].bf.some(o => o.stolen && o.def.name === 'Arcane Signet'), { ownOptions, opposingOptions, refused: refusals(A) });
   }
+  // (RH cards, the house Rhys tokens deck: where the person chooses or pays — Halo Fountain's untap cost, Rootborn Defenses' populate)
+  for (const c of require('./fixtures/playtest-cards-rh.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+  {
+    // Halo Fountain (the person's): "Untap two tapped creatures you control": they pick which two of their three tapped creatures.
+    let uq = null;
+    const { T, A } = scenario(deckOf(['Halo Fountain', 'Llanowar Elves', 'Elvish Mystic', 'Hill Giant'], 'Plains'), [deckOf([], 'Island')],
+      { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Halo Fountain', 'Llanowar Elves', 'Elvish Mystic', 'Hill Giant'] }, 1: {} },
+      { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null;
+          const g = A.T.games[0];
+          // the creatures were tapped earlier this turn; the first answer (offered before they were) is refused, the next one is real
+          if (!A.tp) { A.tp = 1; for (const o of g.bf) if (g.isCreature(o)) o.tapped = true; g.dirty(); return { type: 'activate', card: { name: 'Halo Fountain' }, text: 'Draw a card' }; }
+          A.c = 1; return { type: 'activate', card: { name: 'Halo Fountain' }, text: 'Draw a card' }; },
+        ask(p) { if (p.kind === 'choose' && p.what === 'untap') { uq = p; return { choose: p.options.filter(x => x.name !== 'Hill Giant').map(x => x.key) }; } return null; } }, { maxTurns: 1 });
+    const g = T.games[0], st = n => { const o = g.bf.find(x => x.def.name === n); return o && o.tapped; };
+    check('Halo Fountain (the person\'s): {W}{W}, {T}, untap two: asked which two of the three tapped creatures; the Elves untap, the Giant stays tapped', !!uq && uq.options.length === 3 && uq.min === 2 && st('Llanowar Elves') === false && st('Elvish Mystic') === false && st('Hill Giant') === true,
+      { q: uq && uq.options.map(x => x.name), min: uq && uq.min, tapped: ['Llanowar Elves', 'Elvish Mystic', 'Hill Giant'].map(st), refused: refusals(A), legal: A.lastLegal });
+  }
+  {
+    // Rootborn Defenses (the person's): populate — they choose which of their creature tokens is copied.
+    let pq = null;
+    const { T, A } = scenario(deckOf(['Rootborn Defenses', 'Raise the Alarm', 'Secure the Wastes'], 'Plains'), [deckOf([], 'Island')],
+      { 0: { battlefield: ['Plains', 'Plains', 'Plains', 'Plains', 'Plains', 'Plains', 'Plains', 'Plains'], hand: ['Rootborn Defenses', 'Raise the Alarm', 'Secure the Wastes'] }, 1: {} },
+      { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1') return null;
+          A.n = (A.n || 0) + 1;
+          if (A.n === 1) return { type: 'cast', card: { name: 'Raise the Alarm' } };
+          if (A.n === 2) return { type: 'cast', card: { name: 'Secure the Wastes' }, x: 1 };
+          if (A.n === 3) return { type: 'cast', card: { name: 'Rootborn Defenses' } };
+          return null; },
+        ask(p) { if (p.kind === 'number') return { value: 1 };
+          if (p.kind === 'choose' && p.what === 'targets' && p.purpose === 'populate') { pq = p; const o = p.options.find(x => x.name === 'Warrior'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+    const g = T.games[0], toks = n => g.bf.filter(o => o.isToken && o.def.name === n).length;
+    check('Rootborn Defenses (the person\'s): populate asks which creature token (Soldier or Warrior); they pick the Warrior: two Warriors, two Soldiers', !!pq && toks('Warrior') === 2 && toks('Soldier') === 2,
+      { q: pq && pq.options.map(x => x.name), w: toks('Warrior'), s: toks('Soldier'), refused: refusals(A) });
+  }
   const after = [1, 2].map(seed => sim.tracePod(batchPod, { seed }).lines.join('\n'));
   check('batch traces identical before and after loading and running the live driver', after.every((t, k) => t === batchBefore[k]));
   console.log(`\n${passed} passed, ${failed} failed`);

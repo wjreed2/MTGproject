@@ -512,7 +512,7 @@ class Game {
   rules() {
     const c = this._refresh();
     if (c.rules) return c.rules;
-    const r = c.rules = { extraLands: 0, landsFromGraveyard: false, landsFromTop: false, tokenMult: 1, tokenExtra: [], tokenReplace: [],
+    const r = c.rules = { extraLands: 0, landsFromGraveyard: false, landsFromTop: false, tokenMult: 1, creatureTokenMult: 1, tokenExtra: [], tokenReplace: [],
       counterMult: 1, counterAdd: 0, damageMods: [], labman: null, lantern: false, treasureDouble: false,
       drawMult: 1, drawFirst: [], tokenSets: [], landsUntapped: false, proliferateMult: 1, triggerExtra: [], grantMana: [], grantActivated: [], grantTriggers: [], castFrom: [], landUnits: [] };
     for (const obj of this.bf) {
@@ -521,7 +521,7 @@ class Game {
         if (!this.active(obj, rec)) continue;
         const k = R.classifyReplacement(rec);
         if (!k) continue;
-        if (k.kind === 'token_mult') r.tokenMult *= k.k;
+        if (k.kind === 'token_mult') { if (k.creatures) r.creatureTokenMult *= k.k; else r.tokenMult *= k.k; }
         else if (k.kind === 'token_extra') r.tokenExtra.push(k);
         else if (k.kind === 'token_replace') r.tokenReplace.push(k);
         else if (k.kind === 'counter_mult') r.counterMult *= k.k;
@@ -561,7 +561,7 @@ class Game {
       }
     }
     if (r.tokenMult > 64 || r.counterMult > 64 || r.proliferateMult > 8) this.skip('(kernel)', 'token/counter/proliferate multiplier capped (64/64/8)');
-    r.tokenMult = Math.min(r.tokenMult, 64); r.counterMult = Math.min(r.counterMult, 64); r.proliferateMult = Math.min(r.proliferateMult, 8);
+    r.tokenMult = Math.min(r.tokenMult, 64); r.creatureTokenMult = Math.min(r.creatureTokenMult, 64); r.counterMult = Math.min(r.counterMult, 64); r.proliferateMult = Math.min(r.proliferateMult, 8);
     return r;
   }
   /** Damage a source you control deals to an opponent (or, `o.perm`, to a permanent of theirs), after doublers and "+2" effects. */
@@ -733,6 +733,7 @@ class Game {
     let blankLeft = null;
     if (from === 'battlefield' && obj.blank) { blankLeft = obj.def; BLANK.lift(this, obj); }
     const transformedLeft = from === 'battlefield' && to !== 'battlefield' ? obj.transformedDef : null;
+    let backLeft = null;   // a transformed permanent leaves as its back face: what sees it leave (its own abilities too) sees that face (603.10a)
     if (from === 'battlefield' && this.table) for (const h of this.table.games) if (h !== this) for (const o of h.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; o.lastHostKey = h.turnKey; o.lastHostEntry = obj.bfEntries || 0; h.dirty(); }
     if (obj.blanks && from === 'battlefield') { const h = obj.blanks; if (h.blank && h.blank.aura === obj) BLANK.lift(this, h); obj.blanks = null; }
     this._remove(obj);
@@ -743,7 +744,7 @@ class Game {
     if (from === 'battlefield') {
       if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
       for (const o of this.bf) if (o.attachedTo === obj) { o.attachedTo = null; o.lastHost = obj; o.lastHostKey = this.turnKey; o.lastHostEntry = obj.bfEntries || 0; }
-      if (obj.frontDef) { obj.def = obj.frontDef; obj.frontDef = null; } obj.cloneUntil = null;       // a double-faced card is its front face everywhere else
+      if (obj.frontDef) { backLeft = obj.def; obj.def = obj.frontDef; obj.frontDef = null; } obj.cloneUntil = null;       // a double-faced card is its front face everywhere else
       if (obj.def.formBase) obj.def = obj.def.formBase;                                               // bestowed / prototyped: the card's own characteristics elsewhere (718.4)
       obj.cloneOf = null;
       obj.level = 0; obj.wasCast = false; obj.castFromHand = false; obj.crewedKey = null; obj.unlocked = false;
@@ -763,7 +764,7 @@ class Game {
     this.dirty();
     if (obj.isToken && to !== 'battlefield') {
       obj.zone = 'gone';
-      if (from === 'battlefield') { const real = obj.def; if (blankLeft) obj.def = blankLeft; if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); obj.def = transformedLeft || real; if (transformedLeft) obj.transformedDef = null; }
+      if (from === 'battlefield') { const real = obj.def; if (blankLeft || backLeft) obj.def = blankLeft || backLeft; if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); obj.def = transformedLeft || real; if (transformedLeft) obj.transformedDef = null; }
       // A Wicked Role's "when this token is put into a graveyard from the battlefield" (111.10q): the token does reach the
       // graveyard before it ceases to exist (704.5d): its own trigger. (Other tokens' graveyard triggers are heard as "dies".)
       if (from === 'battlefield' && to === 'graveyard' && obj.def.role) for (const rec of obj.def.triggers) if (!obj.neutered) this.queue.push({ src: obj, rec, evt: { obj, controller: 'you', event: 'to_graveyard' } });
@@ -781,7 +782,7 @@ class Game {
     if (obj.def.isCreature && to === 'graveyard' && from !== 'battlefield') this.emit('creature_card_gy', { obj });
     if (obj.def.isCreature && from === 'graveyard' && to !== 'graveyard') this._emit('creature_leaves_gy', { obj });
     if (from === 'graveyard' && to !== 'graveyard' && !this._gyLeft && this._refresh().trig.length) { const q = this.queue.length; this._emit('leaves_gy', { obj }); if (this.queue.length > q) this._gyLeft = true; }
-    if (from === 'battlefield') { const real = obj.def; if (fdLeft || blankLeft) obj.def = fdLeft || blankLeft; if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); if (fdLeft || blankLeft) obj.def = real; if (transformedLeft) { obj.def = transformedLeft; obj.transformedDef = null; } }
+    if (from === 'battlefield') { const real = obj.def; if (fdLeft || blankLeft || backLeft) obj.def = fdLeft || blankLeft || backLeft; if (to === 'graveyard') this.emit('dies', { obj }); this.emit('ltb', { obj, to }); if (fdLeft || blankLeft || backLeft) obj.def = real; if (transformedLeft) { obj.def = transformedLeft; obj.transformedDef = null; } }
     // A permanent that returns is a new object: what was attached to it before no longer sees it (Kaya's Ghostform returned it once).
     if (to === 'battlefield' && opts.attachTo) obj.attachedTo = opts.attachTo;                  // an Aura or Equipment put onto the battlefield attached
     if (to === 'battlefield') { obj.bfEntries = (obj.bfEntries || 0) + 1; obj.hurtKey = obj.hurtBy = obj.dealtKey = obj.defending = null;   /* a new object (400.7): no damage history */ this._entered(obj, Object.assign({}, opts, { from })); }
@@ -1067,6 +1068,12 @@ class Game {
     obj.regen.n--; obj.tapped = true; obj.damage = 0; obj.deathtouched = false; obj.attacking = false; obj.blocking = null; this.dirty();
     this.note(`    ${obj.def.name} regenerates`);
     return true;
+  }
+  /** How many tokens are created for each one of `def` an effect would create: the token multipliers in play (616.1; a
+   * creature-only one, Ojer Taq, counts only for a creature token). Capped at 64. */
+  tokenMultFor(def) {
+    const r = this.rules(), cr = def && def.types && def.types.has('creature') ? r.creatureTokenMult || 1 : 1;
+    return Math.min(64, r.tokenMult * cr);
   }
   createToken(def, opts) {
     // Caps, recorded once a game: past them no more tokens are made (the board already decides the game).
@@ -2119,9 +2126,27 @@ class Game {
     const h = o.home || this;
     const by = h.bf.find(x => x !== o && !x.neutered && (x.def._barricade !== undefined ? x.def._barricade : (x.def._barricade = /\bprevent all noncombat damage that would be dealt to other creatures you control\b/i.test(x.def.text || ''))))
       || (o.attacking ? h.bf.find(x => !x.neutered && /\bprevent all damage that would be dealt to attacking creatures you control\b/i.test(x.def.text || '')) : null);   // Iroas
-    if (!by) return n;
-    this.note(`    ${by.def.name} prevents ${n} damage to ${o.def.name}`);
+    const st = by ? null : h.staticShield(o, false);
+    if (!by && !st) return n;
+    this.note(`    ${(by || st).def.name} prevents ${n} damage to ${o.def.name}`);
     return 0;
+  }
+  /**
+   * A static "Prevent all [combat] damage that would be dealt to <permanents> you control." (Emmara Tandris: creature
+   * tokens) on one of this seat's permanents that covers `o` (615.1a). The filter is the ability's own (CardIR target
+   * object), read only when it uses fields filter.js matches exactly. `combat`: the damage is combat damage. Returns the
+   * shielding permanent or null. (rules.js classifyStatic files these as read here.)
+   */
+  staticShield(o, combat) {
+    if (!o || o.zone !== 'battlefield') return null;
+    for (const x of this.bf) {
+      if (x.neutered || x.phasedOut) continue;
+      for (const sh of R.staticShields(x.def)) {
+        if (sh.combat && !combat) continue;
+        if (F.matches(this, sh.filter, o, x)) return x;
+      }
+    }
+    return null;
   }
   /** Modified: it has a counter, an Equipment, or an Aura its controller controls attached. */
   isModified(o) {
@@ -3724,6 +3749,18 @@ class Game {
       if (cands.length < n) return null;
       tapOther = cands.slice(0, n); tapCands = { n, cands };
     }
+    // "Untap a tapped creature you control" / "Untap two tapped creatures you control" (Halo Fountain): that many of your
+    // tapped creatures (not this permanent) are untapped as the cost is paid (601.2h, 602.2b). Fewer, and it can't be activated.
+    else if (c.other && /^untap (an?|one|\w+|\d+) tapped ([a-z ]+?) you control$/i.test(String(c.other).trim())) {
+      const m = /^untap (an?|one|\w+|\d+) tapped ([a-z ]+?) you control$/i.exec(String(c.other).trim());
+      const n = F.WORD_NUM[m[1].toLowerCase()] || (/^\d+$/.test(m[1]) ? +m[1] : null);
+      const w = m[2].toLowerCase(), one = w === 'creature' || w === 'creatures' ? null : w === 'elves' ? 'elf' : w.replace(/s$/, '');
+      if (!n) { this.skip(obj.def.name, 'ability cost not modelled: ' + c.other); return null; }
+      const cands = this.bf.filter(o => o !== obj && o.tapped && !o.phasedOut && (one ? F.hasSub(this, o, one) || o.def.types.has(one) : this.isCreature(o)))
+        .sort((a, b) => this.chars(b).power - this.chars(a).power);
+      if (cands.length < n) return null;
+      extra = { untapOthers: cands.slice(0, n), untapCands: { n, cands } };
+    }
     else if (c.other && /^exile this artifact, exile another artifact you control or an artifact card from your graveyard$/i.test(String(c.other).trim())) {
       // Craft with artifact: this and one other artifact (a card from the graveyard first, else the least of yours in play).
       const gy = this.you.graveyard.filter(o => o.def.types.has('artifact')).sort((a, b) => a.def.mv - b.def.mv)[0];
@@ -3823,7 +3860,7 @@ class Game {
     if ((a.activation_limit === 'sorcery_only' || /\bactivate (?:this ability )?only as a sorcery\b|\band only as a sorcery\b/i.test(this.printedAbilityText(obj, a))) && this.table && !(this.table.active === this && (this.phase === 'main1' || this.phase === 'main2') && this.table.stack.length === 0 && !this.combat)) return null;
     if (/\bactivate only during your turn\b/i.test(a.text || '') && (this.table ? this.table.active !== this : this.phase === 'opp')) return null;
     // A free ability once a turn; one with a real cost (a -1/-1 counter: Devoted Druid) as often as it is paid.
-    const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter && !tapOther && !(extra && (extra.counterSelf || extra.discardRandom || extra.returnLand || extra.gyExile || extra.discardHand || extra.exileSelf));
+    const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter && !tapOther && !(extra && (extra.untapOthers || extra.counterSelf || extra.discardRandom || extra.returnLand || extra.gyExile || extra.discardHand || extra.exileSelf));
     obj.used = obj.used || {};
     if (a.activation_limit === 'once_each_turn' || empty) {
       // Birgi: "Creatures you control can boast twice during each of your turns rather than once."
@@ -3907,6 +3944,11 @@ class Game {
     // (the creatures tapped to pay, and their power as they were tapped: Station's "charge counters equal to its power")
     const costTapped = info.tapOther ? [].concat(info.tapOther).map(o => ({ obj: o, power: this.isCreature(o) ? Math.max(0, this.chars(o).power) : 0 })) : null;
     if (info.tapOther) { for (const o of [].concat(info.tapOther)) o.tapped = true; this.dirty(); this.tappedNow([].concat(info.tapOther)); }
+    if (info.extra && info.extra.untapOthers) {
+      const un = info.extra.untapOthers.filter(o => o.zone === 'battlefield' && o.tapped);
+      for (const o of un) o.tapped = false;
+      this.note(`    untaps ${un.map(o => o.def.name).join(', ')} to pay`); this.dirty(); this.untappedNow(un);
+    }
     if (c.life) this.loseLife(c.life);
     if (info.cost && info.cost.life) { this.note(`    pays ${info.cost.life} life (Phyrexian mana)`); this.loseLife(info.cost.life); }
     const ex0 = info.extra;

@@ -1591,7 +1591,7 @@ const OPS = {
     if (/\btokens? that are copies of it\b/i.test(e.text || '') && e.n && /^that many$/i.test(String(e.n.formula || '').trim()) && ctx.src) {
       if (ctx.announcing) return false;
       const k = ctx.src.squadPaid || 0;
-      for (let i = 0; i < Math.min(k * g.rules().tokenMult, 40); i++) if (!g.createToken(copyFace(ctx.src.frontDef || ctx.src.def), {})) break;
+      for (let i = 0; i < Math.min(k * g.tokenMultFor(ctx.src.frontDef || ctx.src.def), 40); i++) if (!g.createToken(copyFace(ctx.src.frontDef || ctx.src.def), {})) break;
       if (k) g.note(`    squad: ${k} token cop${k > 1 ? 'ies' : 'y'} of ${ctx.src.def.name}`);
       return k > 0;
     }
@@ -1602,7 +1602,7 @@ const OPS = {
       if (/\bthose tokens\b/i.test(e.text || '') && ctx.copyOrig) {
         if (ctx.announcing) return false;
         const k = Math.max(0, F.quantity(g, e.n, ctx, 1) - (ctx.copyMade || 0));
-        for (let i = 0; i < Math.min(k * g.rules().tokenMult, 40); i++) { const t = g.createToken(copiableOf(ctx.copyOrig), {}); if (!t) break; (ctx.last = ctx.last || []).push(t); }
+        for (let i = 0; i < Math.min(k * g.tokenMultFor(ctx.copyOrig.def), 40); i++) { const t = g.createToken(copiableOf(ctx.copyOrig), {}); if (!t) break; (ctx.last = ctx.last || []).push(t); }
         if (k) g.note(`    create ${k} more token copies of ${ctx.copyOrig.def.name}`);
         return k > 0;
       }
@@ -1614,8 +1614,22 @@ const OPS = {
       if (ctx.announcing) return false;
       const o = ctx.copyOf, d = copiableOf(o);
       ctx.last = [];
-      for (let i = 0; i < Math.min(g.rules().tokenMult, capOf(g, 'tokenCopies', 40)); i++) { const t = g.createToken(d, {}); if (!t) break; ctx.last.push(t); }
+      for (let i = 0; i < Math.min(g.tokenMultFor(d), capOf(g, 'tokenCopies', 40)); i++) { const t = g.createToken(d, {}); if (!t) break; ctx.last.push(t); }
       if (ctx.last.length) g.note(`    create ${ctx.last.length > 1 ? ctx.last.length + ' token copies' : 'a token copy'} of ${o.def.name}`);
+      return ctx.last.length > 0;
+    }
+    // Populate (701.36a): choose a creature token you control and create a token that's a copy of it (copiable values,
+    // 707.2). Not a target; with no creature token, nothing happens (701.36b). The data writes it as a token named
+    // "Populate Copy" ("a copy of a creature token you control").
+    if (/^populate\b/i.test(String(e.text || '').trim()) || /^populate copy$/i.test(String(e.token.name || '').trim())) {
+      if (ctx.announcing) return false;
+      const cands = g.bf.filter(o => o.isToken && o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && !g.isForeign(o));
+      if (!cands.length) { g.note('    populate: no creature token to copy'); return false; }
+      const pick = cands.length === 1 && !g.isHuman ? cands[0] : (g.pilot.chooseCreatures(g, cands, 1, 'populate', ctx) || [])[0] || cands[0];
+      const d = copiableOf(pick);
+      ctx.last = [];
+      for (let i = 0; i < Math.min(g.tokenMultFor(d), capOf(g, 'tokenCopies', 40)); i++) { const t = g.createToken(d, {}); if (!t) break; ctx.last.push(t); }
+      if (ctx.last.length) g.note(`    populate: a token copy of ${pick.def.name}`);
       return ctx.last.length > 0;
     }
     const sd = side(e, ctx, 'you');
@@ -1664,8 +1678,6 @@ const OPS = {
     { const die = /roll a d(\d+)\b/i.exec(e.text || ''); if (n == null && die && /equal to the result/i.test((e.n && e.n.formula) || e.text || '')) n = 1 + Math.floor(g.rng() * +die[1]); }
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'token count: ' + ((e.n && e.n.formula) || e.text || ''));
     const rules = g.rules(), base = n;
-    n *= rules.tokenMult;
-    if (n > MAX_TOKENS_PER_EFFECT) { n = MAX_TOKENS_PER_EFFECT; g.skip(cardName(ctx), 'token count capped at ' + MAX_TOKENS_PER_EFFECT); }
     // "Create a token that's a copy of this creature": the real card, abilities and all.
     const selfCopy = ctx.src && !ctx.src.def.isToken && /(?:token that'?s a copy|tokens that are copies) of (this creature|this permanent|it\b)/i.test((e.text || '') + ' ' + (ctx.parentText || ''));
     // "a … colorless land token named Everywhere that is every basic land type" (Overlord of the Hauntwoods): a land with all
@@ -1683,6 +1695,9 @@ const OPS = {
       if (!x) break; seen.add(x);
       g.note(`    ${def.name} token${n > 1 ? 's' : ''} become${n > 1 ? '' : 's'} ${x.token.name}`); def = tokenDef(x.token);
     }
+    // Doubling Season, Parallel Lives ("twice that many"), Ojer Taq ("creature tokens": three times that many): of this token.
+    n *= g.tokenMultFor(def);
+    if (n > MAX_TOKENS_PER_EFFECT) { n = MAX_TOKENS_PER_EFFECT; g.skip(cardName(ctx), 'token count capped at ' + MAX_TOKENS_PER_EFFECT); }
     const attacking = /tapped and attacking/i.test((e.text || ctx.parentText || '') + ' ' + ((e.token && e.token.abilities_text) || '')) && g.combat;
     if (ctx.copyMade && e.token && e.token.name === 'Copy Token') return false;      // the copy was already made by the effect that chose what to copy
     ctx.last = [];
@@ -1707,14 +1722,14 @@ const OPS = {
       for (const spec of x.tokens) {
         const xd = tokenDef(spec);
         if (!x.plus && xd.name.toLowerCase() === def.name.toLowerCase()) continue;       // "one of each": the one being made is already there
-        const k = Math.min(MAX_TOKENS_PER_EFFECT, (x.plus ? 1 : base) * rules.tokenMult);
+        const k = Math.min(MAX_TOKENS_PER_EFFECT, (x.plus ? 1 : base) * g.tokenMultFor(xd));
         g.note(`    …plus ${k > 1 ? k + '× ' : ''}${xd.name} token${k > 1 ? 's' : ''}`);
         for (let i = 0; i < k; i++) if (!g.createToken(xd, {})) break;
       }
     }
     // "…those tokens plus that many Squirrels / an additional Food are created instead."
     if (base > 0) for (const x of rules.tokenExtra) {
-      const k = Math.min(MAX_TOKENS_PER_EFFECT, (x.per ? base : x.n) * rules.tokenMult);
+      const k = Math.min(MAX_TOKENS_PER_EFFECT, (x.per ? base : x.n) * g.tokenMultFor(tokenDef(x.token)));
       const xd = tokenDef(x.token);
       g.note(`    …plus ${k > 1 ? k + '× ' : ''}${xd.name} token${k > 1 ? 's' : ''}`);
       for (let i = 0; i < k; i++) if (!g.createToken(xd, {})) break;
@@ -1753,7 +1768,7 @@ const OPS = {
       if (!base) return skip(g, ctx, 'copy exception not read: ' + String(e.text || '').slice(0, 80));
       const n = F.quantity(g, e.n, ctx, 1) || 1;
       ctx.last = [];
-      for (let i = 0; i < Math.min(n * g.rules().tokenMult, capOf(g, 'tokenCopies', 40)); i++) { const o = g.createToken(base, {}); if (!o) break; ctx.last.push(o); }
+      for (let i = 0; i < Math.min(n * g.tokenMultFor(base), capOf(g, 'tokenCopies', 40)); i++) { const o = g.createToken(base, {}); if (!o) break; ctx.last.push(o); }
       if (ctx.last.length) g.note(`    create a token copy of ${ctx.src.def.name}${base !== copyFace(ctx.src.frontDef || ctx.src.def) ? ' (' + /except ([^.]+)/i.exec((ctx.abilityText || '') + ' ' + (e.text || ''))[1] + ')' : ''}`);
       ctx.copyTokens = ctx.last.slice();
       return ctx.last.length > 0;
@@ -1785,7 +1800,7 @@ const OPS = {
     ctx.last = [];
     const at = ctx.abilityText || e.text || '';
     const attacking = /tapped and attacking/i.test(at) && g.combat;
-    for (let i = 0; i < Math.min(n * g.rules().tokenMult, capOf(g, 'tokenCopies', 40)); i++) {
+    for (let i = 0; i < Math.min(n * g.tokenMultFor(orig.def), capOf(g, 'tokenCopies', 40)); i++) {
       let cdef = copiableOf(orig);
       // "…a copy of it, except it isn't legendary" (707.9b): the exception is part of the token's copiable values.
       if (/\bexcept (?:it )?(?:isn'?t|is not) legendary\b/i.test(at)) cdef = Object.assign(Object.create(cdef), { isLegendary: false, supertypes: new Set([...(cdef.supertypes || [])].filter(s => s !== 'legendary')) });
@@ -3870,8 +3885,22 @@ function fromGraveyard(g, e, ctx, to) {
   if (e.target && e.target.object && e.target.object.controller === 'opp') return false;
   if (f.or_self && !f.types && !f.sub && !f.text) {                          // "return this card"
     if (ctx.announcing) return false;
-    if (ctx.src && ctx.src.zone === 'graveyard') { g.move(ctx.src, to === 'library' ? 'library' : to); return true; }
-    return false;
+    if (!(ctx.src && ctx.src.zone === 'graveyard')) return false;
+    if (to !== 'battlefield') { g.move(ctx.src, to === 'library' ? 'library' : to); return true; }
+    // "Return it to the battlefield tapped and transformed under its owner's control" (Ojer Taq): it enters tapped, and with
+    // its back face up (712.14: it enters transformed, so it never enters as its front face); the transform op that follows
+    // is then this. Under its owner's control: the owner's battlefield.
+    const o = ctx.src, all = (e.text || '') + ' ' + (ctx.abilityText || '');
+    const owner = g.table ? g.table.games.find(h => !h.eliminated && h.you.graveyard.includes(o)) || g : g;
+    const opts = {};
+    if (/\b(?:battlefield|it) tapped\b/i.test(all)) opts.tapped = true;
+    const nx = ctx.next, flip = /\btransformed\b/i.test(all) && (o.frontDef || o.def).backDef && (!nx || nx.op === 'transform_flip');
+    if (flip) { if (o.frontDef) { o.def = o.frontDef; o.frontDef = null; } o.frontDef = o.def; o.def = o.def.backDef; if (nx) ctx.skipNext = true; }
+    owner.move(o, 'battlefield', opts);
+    if (flip && o.zone !== 'battlefield' && o.frontDef) { o.def = o.frontDef; o.frontDef = null; }
+    if (o.zone === 'battlefield' && flip && nx) COV.paid(nx, g);   // the transform op it did
+    if (o.zone === 'battlefield') { ctx.last = [o]; g.note(`    return ${o.frontDef && flip ? o.frontDef.name + ' transformed (' + o.def.name + ')' : o.def.name} → battlefield${opts.tapped ? ' tapped' : ''}`); }
+    return o.zone === 'battlefield';
   }
   // "Whenever a creature … dies, return it to the battlefield [with a flying counter on it]": that card, nothing else.
   // (Also when only the target says so: Tergrid's "put that card from a graveyard" has no effect text, and used to return

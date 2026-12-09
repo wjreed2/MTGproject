@@ -749,6 +749,13 @@ function makeDriver(c, port, hs) {
               text: `${obj.def.name}: tap ${n === 1 ? 'which creature' : 'which ' + n + ' creatures'} to pay?${station ? ' (it gets charge counters equal to that creature\'s power)' : ''}` });
             info.tapOther = n === 1 ? picks[0] || dflt[0] : (picks.length === n ? picks : dflt);
           }
+          // "Untap two tapped creatures you control" (Halo Fountain): the person picks which.
+          if (info.extra && info.extra.untapCands && info.extra.untapCands.cands.length > info.extra.untapCands.n) {
+            const { n, cands } = info.extra.untapCands, dflt = info.extra.untapOthers;
+            const picks = D.choose({ what: 'untap', purpose: 'cost', source: obj, cands, min: n, max: n, dflt,
+              text: `${obj.def.name}: untap ${n === 1 ? 'which tapped creature' : 'which ' + n + ' tapped creatures'} to pay?` });
+            info.extra = Object.assign({}, info.extra, { untapOthers: picks.length === n ? picks : dflt });
+          }
           if ((info.cost.phy || []).length) { const c2 = D.askPhy(g, ev, obj, info.cost, c.tap ? s => s.obj !== obj : null); if (!c2) return null; info.cost = c2; }
           const plan = D.planFrom(g, ev, info.cost, { abilityOf: obj }, c.tap ? s => s.obj !== obj : null);
           if (!plan) { D.refuse(`${obj.def.name}: its ability needs ${L.costText(info.cost)}`, ev); return null; }

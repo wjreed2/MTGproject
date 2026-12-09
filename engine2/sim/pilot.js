@@ -132,7 +132,7 @@ function makePilot(options) {
   // Creature tokens a card makes as it enters or resolves (each may set off "whenever a creature enters, draw").
   function tokensMade(g, def) {
     let t = 0;
-    const count = effs => { for (const e of effs || []) if (e.op === 'create_token' && /creature/i.test((e.token && e.token.types) || '')) { const n = F.quantity(g, e.n, { src: null }, 1); t += (n == null || !Number.isFinite(n) ? 10 : n) * g.rules().tokenMult; } };
+    const count = effs => { for (const e of effs || []) if (e.op === 'create_token' && /creature/i.test((e.token && e.token.types) || '')) { const n = F.quantity(g, e.n, { src: null }, 1); t += (n == null || !Number.isFinite(n) ? 10 : n) * g.rules().tokenMult * (g.rules().creatureTokenMult || 1); } };
     for (const rec of def.triggers || []) if (rec.a.trigger.event === 'etb' && rec.a.trigger.subject && rec.a.trigger.subject.or_self) count(rec.a.effects);
     if (!def.isPermanent) for (const rec of def.statics || []) count(rec.a.effects);
     return t;
@@ -1647,7 +1647,7 @@ function makePilot(options) {
         if (purpose === 'copy' && o.def.name === copier) return -1000;
         // Fell the Mighty: aim at the power that kills the most of theirs for the least of ours.
         if (purpose === 'power_floor') { const p = (o.home || g).chars(o).power; return g.foreignBf().filter(x => (x.home || g).isCreature(x) && (x.home || g).chars(x).power > p).length - 1.5 * g.bf.filter(x => g.isCreature(x) && g.chars(x).power > p).length; }
-        if (purpose === 'copy') return o.def.triggers.reduce((s, r) => s + (r.a.trigger.event === 'etb' ? effects.estimate(g, r.a.effects, {}) * 3 : 0), 0) + profile(g, o.def).value;
+        if (purpose === 'copy' || purpose === 'populate') return o.def.triggers.reduce((s, r) => s + (r.a.trigger.event === 'etb' ? effects.estimate(g, r.a.effects, {}) * 3 : 0), 0) + profile(g, o.def).value;
         // "Whenever you cast a spell that targets only this creature, copy it for each other creature" (Zada): aim there.
         const fanOut = /spell that targets only /i.test(o.def.text || '') ? 500 : 0;
         if (purpose === 'attach' && ctx && ctx.src && grantsHaste(ctx.src.def) && comboPlan(g) && isHost(g, o.def) && o.sick) return 2000;

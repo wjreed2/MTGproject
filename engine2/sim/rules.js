@@ -156,6 +156,24 @@ function manaPersists(rec, e) {
   return { colors: m && COL[m[1]] ? [COL[m[1]]] : null };
 }
 let _lockKinds = null;
+// "Prevent all [combat] damage that would be dealt to <permanents> you control." as a static ability (615.1a): read in
+// Game#staticShield / table.js preventsCombat. Only plain filters (the fields filter.js matches exactly) and no
+// condition; anything else ("other", "attacking", "noncombat", a source) stays a logged skip or another reader's.
+const SHIELD_KEYS = new Set(['types', 'token', 'controller', 'all', 'sub', 'colors']);
+function shieldOf(rec, e) {
+  const t = lc(String(rec.a.text || '').trim());
+  const m = /^prevent all (combat )?damage that would be dealt to ([a-z ]+?) you control\.?$/.exec(t);
+  const o = e.target && e.target.object;
+  if (!m || e.condition || !o || o.controller !== 'you' || Object.keys(o).some(k => !SHIELD_KEYS.has(k))) return null;
+  if (/\b(other|attacking|blocking|noncombat|another)\b/.test(m[2])) return null;
+  return { combat: !!m[1], filter: o };
+}
+function staticShields(def) {
+  if (def._shields) return def._shields;
+  const out = [];
+  for (const rec of def.statics || []) for (const e of rec.a.effects || []) if (e.op === 'prevent_damage') { const sh = shieldOf(rec, e); if (sh) out.push(sh); }
+  return (def._shields = out);
+}
 function lockKinds(text) { if (!_lockKinds) _lockKinds = require('./table').lockKinds; return _lockKinds(text); }
 
 /** Kernel trigger events a granted trigger can use (vocab event → the event the kernel emits). */
@@ -293,8 +311,9 @@ function classifyReplacement(rec) {
   }
   // "…on a creature, Spacecraft, or Planet you control": creatures are what the kernel puts counters on.
   if (/counter/.test(ev) && e.op === 'put_counter' && scope && scope.controller === 'you' && (scope.types || []).map(lc).includes('creature') && /twice that many/.test(formula)) return { kind: 'counter_mult', k: 2 };
-  // "If one or more creature tokens would be created under your control, three times that many …" (Ojer Taq): read as for every token.
-  if (/token/.test(ev) && e.op === 'create_token' && scope && scope.controller === 'you' && /^three times that many$/.test(formula.trim())) return { kind: 'token_mult', k: 3 };
+  // "If one or more creature tokens would be created under your control, three times that many …" (Ojer Taq): only creature
+  // tokens when the scope names creatures (Game#tokenMultFor).
+  if (/token/.test(ev) && e.op === 'create_token' && scope && scope.controller === 'you' && /^three times that many$/.test(formula.trim())) return { kind: 'token_mult', k: 3, creatures: (scope.types || []).map(lc).includes('creature') };
   // Hardened Scales, Ozolith: "that many plus one" on your creatures (and artifacts).
   if (/counter/.test(ev) && e.op === 'put_counter' && scope && scope.controller === 'you' && /^that many plus (one|1)$/.test(formula.trim())) return { kind: 'counter_add', k: 1 };
   if (!plainScope(scope)) return null;
@@ -341,6 +360,7 @@ function classifyStatic(rec, e) {
   if (e.op === 'choose') return CHOICES_ASSUMED.has(e.choice) ? { kind: 'moot' } : null;   // the deck's own colour / tribe is assumed (run.loadDeck)
   if (e.op === 'prevent_damage') {
     const at = lc(a.text);
+    if (shieldOf(rec, e)) return { kind: 'read_elsewhere' };                       // Game#staticShield
     // Read where damage is dealt: game.js preventedTo (to you), table.js preventsCombat (this creature / attacking creatures).
     if (/prevent all damage that would be dealt to you\.|prevent all noncombat damage that would be dealt to you\b|prevent half that damage/.test(at)) return { kind: 'read_elsewhere' };
     if (/prevent all combat damage that would be dealt (to and dealt by|by|to) this creature|prevent all (?:combat )?damage that would be dealt to attacking (?:artifact )?creatures you control/.test(at)) return { kind: 'read_elsewhere' };
@@ -498,4 +518,4 @@ function classifyStatic(rec, e) {
   return null;
 }
 
-module.exports = { classifyReplacement, classifyStatic, compileGranted, restrictionKeywords, classifyRestriction, structuredGrant, manaPersists, CHOICES_ASSUMED };
+module.exports = { staticShields, classifyReplacement, classifyStatic, compileGranted, restrictionKeywords, classifyRestriction, structuredGrant, manaPersists, CHOICES_ASSUMED };

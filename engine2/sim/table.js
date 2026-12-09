@@ -50,6 +50,7 @@ function preventsCombat(T, sg, src, vg, victim) {
   if (vt && !victim.neutered) return true;
   if (victim.preventKey === T.turnId()) return true;                 // a v7 prevent_damage aimed at this creature, this turn
   if (colourShield(vg, victim, src)) return true;
+  if (vg.staticShield && vg.staticShield(victim, true)) return true;   // Emmara Tandris: a static shield over permanents vg controls
   if (victim.attacking && vg.bf.some(o => (o.def._gate != null ? o.def._gate : (o.def._gate = /prevent all (?:combat )?damage that would be dealt to attacking creatures you control/i.test(o.def.text || ''))) && !o.neutered && !o.phasedOut)) return true;
   // Losheel: "…to attacking artifact creatures you control".
   if (victim.attacking && victim.def.types.has('artifact') && vg.bf.some(o => (o.def._gateArt != null ? o.def._gateArt : (o.def._gateArt = /prevent all combat damage that would be dealt to attacking artifact creatures you control/i.test(o.def.text || ''))) && !o.neutered && !o.phasedOut)) return true;
@@ -112,6 +113,8 @@ const LOCKS = [
   [/each opponent'?s maximum hand size is reduced by (\w+)/i, m => ({ kind: 'hand_minus', n: NUM[m[1].toLowerCase()] || +m[1] || 0 })],
   [/your opponents can'?t cast spells with even mana values/i, () => ({ kind: 'no_even' })],
   [/your opponents can'?t block with creatures with even mana values/i, () => ({ kind: 'no_even_block' })],
+  // Champion of Lambholt: "Creatures with power less than this creature's power can't block creatures you control." (compared as blocks are declared, 509.1b)
+  [/creatures with power less than (?:this creature|~|[a-z ,'-]+?)'s power can'?t block creatures you control/i, () => ({ kind: 'power_block' })],
   [/permanents entering (?:the battlefield )?don'?t cause abilities of permanents your opponents control to trigger/i, () => ({ kind: 'no_etb_trig' })],
 ];
 /** The lock kinds a piece of text sets (rules.js classifyRestriction: a v7 restriction read here). */
@@ -551,6 +554,7 @@ class Table {
   canBlock(dg, blocker, ag, attacker) {
     if (blocker.tapped || !dg.isCreature(blocker) || blocker.zone !== 'battlefield') return false;
     if (blocker.def.mv % 2 === 0 && this.locked(dg, 'no_even_block')) return false;
+    { const pb = this.locked(dg, 'power_block'); if (pb && pb.some(x => x.s === ag && !x.o.neutered && !x.o.phasedOut && dg.chars(blocker).power < x.s.chars(x.o).power)) return false; }
     const a = ag.chars(attacker).keywords, b = dg.chars(blocker).keywords;
     if (UNBLOCKABLE.some(k => a.has(k))) return false;
     if (b.has('decayed')) return false;                         // decayed: can't block
