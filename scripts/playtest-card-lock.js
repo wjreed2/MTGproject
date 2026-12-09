@@ -1,0 +1,263 @@
+#!/usr/bin/env node
+'use strict';
+// The card lock (docs/30-playtest-vs-ai.md, "Card lock"): a card that the deck check passes must keep passing.
+//
+// For every house deck (engine2/fixtures/decks) the static pass, the card pass and effect coverage of the deck check
+// are run card by card (lib/playtest/deck-check.js, lib/playtest/card-pass.js; no sweep games, so the result does not
+// depend on which cards a game happens to draw), and compared with the committed baseline
+// engine2/fixtures/card-lock.json. A card that was clean there and has a problem now is a REGRESSION: exit 1.
+// A card that had a problem and is clean now is an improvement; --update writes the new baseline (refused while there
+// is a regression, unless --force).
+//
+// Each card is also given one of three states, per deck and in total:
+//   problem    the deck check raises something on it, or a part of it was never seen running
+//   ran        clean, but it uses a part nobody has verified (so it may run and do the wrong thing)
+//   verified   clean, every part it uses is listed in engine2/sim/parts-verified.json, and the reading check
+//              (scripts/playtest-reading-check.js, engine2/fixtures/reading-flags.json) raises nothing on it
+// A card's parts: each effect type it uses, "trigger:<event>" for each triggered ability, "activated" for each
+// activated ability (its cost and timing), "keyword:<name>" for each keyword it has, "replacement" for each
+// replacement ability, "restriction:<kind>" for each restriction on the card, "cost:additional" / "cost:alternative",
+// and "words:<kind>" for an ability the data holds only as words (no effect of its own).
+//
+//   node scripts/playtest-card-lock.js [--decks a,b | --ready] [--jobs N] [--update [--force]] [--json out.json]
+//   node scripts/playtest-card-lock.js --owner <accountId>     the account's Commander decks too, against a baseline
+//                                                             kept OUTSIDE the repo (PLAYTEST_OWNER_LOCK, default
+//                                                             ~/dev/playtest-notes/lock/owner-card-lock.json): the
+//                                                             repo is public and the lists are private
+//   node scripts/playtest-card-lock.js --catalog               no card pass: how many catalogue cards have every
+//                                                             part verified (and pass the reading check)
+// Needs the local database (card rows and card data). Opponents in the card pass are the ones a house deck's own
+// verdict uses (lib/playtest/decks.js housePoolSnapshots all: every house deck the static pass reads; the card pass
+// takes the first three by name).
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFile } = require('child_process');
+
+const ROOT = path.join(__dirname, '..');
+const HOUSE_DIR = path.join(ROOT, 'engine2', 'fixtures', 'decks');
+const BASELINE = path.join(ROOT, 'engine2', 'fixtures', 'card-lock.json');
+const PARTS = path.join(ROOT, 'engine2', 'sim', 'parts-verified.json');
+const READING = path.join(ROOT, 'engine2', 'fixtures', 'reading-flags.json');
+const OWNER_BASELINE = process.env.PLAYTEST_OWNER_LOCK || path.join(os.homedir(), 'dev', 'playtest-notes', 'lock', 'owner-card-lock.json');
+// House decks their agents reported strictly clean (the full check passed on af20cc2, 9 Dec): --ready
+const READY = ['chulane-blink', 'sythis-enchantress', 'talrand-spellslinger', 'meren-reanimator', 'muldrotha-graveyard', 'korvold-aristocrats',
+  'edhrec-volo-clones', 'omnath-landfall', 'xyris-wheels', 'edhrec-wilhelt-zombies', 'edhrec-rhys-tokens', 'edgar-vampires'];
+
+const args = process.argv.slice(2);
+const has = n => args.includes('--' + n);
+const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : d; };
+const readJson = (p, d) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (_) { return d; } };
+
+// ── parts ───────────────────────────────────────────────────────────────────────────────────────────────────────
+/** The parts a card definition uses (see the header). */
+function partsOf(def) {
+  const out = new Set();
+  const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue; out.add(e.op); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
+  for (const a of (def && def.abilities) || []) {
+    if (!a) continue;
+    if (a.kind === 'triggered') out.add('trigger:' + ((a.trigger && a.trigger.event) || 'unknown'));
+    else if (a.kind === 'activated') out.add('activated');
+    else if (a.kind === 'replacement') out.add('replacement');
+    const before = out.size;
+    walk(a.effects);
+    if (out.size === before && !(a.effects || []).length && a.kind !== 'triggered' && a.kind !== 'activated' && a.kind !== 'replacement') out.add('words:' + (a.kind || 'ability'));
+  }
+  for (const r of (def && def.restrictions) || []) out.add('restriction:' + ((r && r.kind) || 'other'));
+  if (def && (def.additional || []).length) out.add('cost:additional');
+  if (def && (def.alternative || []).length) out.add('cost:alternative');
+  if (def && def.keywords && typeof def.keywords.keys === 'function') for (const k of def.keywords.keys()) out.add('keyword:' + String(k).toLowerCase());
+  return out;
+}
+const verifiedParts = () => new Set(Object.keys(readJson(PARTS, {})));
+/** Lower-case card names the reading check flags (blocking flags only). */
+function readingFlagged() {
+  const j = readJson(READING, null);
+  return new Set(j && j.cards ? Object.keys(j.cards).map(n => n.toLowerCase()) : []);
+}
+/** 'verified' | 'ran' for a clean card. */
+function cleanState(def, vp, flagged, readingKnown) {
+  const name = String(def.frontName || def.name).toLowerCase();
+  if (!readingKnown || flagged.has(name) || flagged.has(String(def.name).toLowerCase())) return 'ran';
+  for (const p of partsOf(def)) if (!vp.has(p)) return 'ran';
+  return 'verified';
+}
+
+// ── one deck ────────────────────────────────────────────────────────────────────────────────────────────────────
+let _quiet = false;
+function quiet() { if (_quiet) return; _quiet = true; console.info = () => {}; console.warn = () => {}; }
+function connect() {
+  require('dotenv').config({ path: path.join(ROOT, '.env'), quiet: true });
+  return require('mysql2/promise').createPool({ host: process.env.DB_HOST || '127.0.0.1', port: +process.env.DB_PORT || 3306, user: process.env.DB_USER, password: process.env.DB_PASS, database: process.env.DB_NAME, connectionLimit: 3 });
+}
+
+/** A snapshot's card results: { hash, cards: { name: state }, problems: { name: [reasons] } }. */
+function lockSnapshot(snap, deck, spar) {
+  quiet();
+  const DC = require('../lib/playtest/deck-check');
+  const CP = require('../lib/playtest/card-pass');
+  const sim = require('../engine2/sim');
+  const st = DC.staticRecords(snap);
+  let cp;
+  try { cp = CP.cardPassRecords(snap, spar, { coverage: {} }); }
+  catch (e) { cp = { records: new Map([[snap.commander || snap.name, new Set(['the engine stopped while trying this deck\'s cards: ' + String((e && e.message) || e).slice(0, 160)])]]) }; }
+  const maps = [st, cp.records];
+  if (cp.coverage) maps.push(DC.coverageRecords(snap, cp.coverage));
+  const { problems } = DC.problemsOf(snap, maps);
+  const prob = {}; for (const p of problems) prob[p.card] = p.reasons.slice().sort();
+  const vp = verifiedParts(), flagged = readingFlagged(), readingKnown = fs.existsSync(READING);
+  const cards = {};
+  const byName = new Map(((sim.loadDeck(snap).unique) || []).filter(Boolean).map(d => [d.frontName || d.name, d]));
+  for (const c of snap.cards || []) {
+    if (c.row && /\bBasic\b/.test(c.row.type_line || '')) continue;
+    const front = String(c.name).split(' // ')[0];
+    const def = byName.get(c.name) || byName.get(front) || [...byName.values()].find(d => d.name === c.name || d.name === front);
+    cards[c.name] = prob[c.name] ? 'problem' : (def ? cleanState(def, vp, flagged, readingKnown) : 'ran');
+  }
+  for (const n of Object.keys(prob)) if (!cards[n]) cards[n] = 'problem';
+  return { hash: DC.listHash(deck), cards, problems: prob };
+}
+
+async function childDeck(spec) {
+  const db = connect();
+  try {
+    const { snapshotDeck } = require('../lib/sim-snapshot');
+    let deck;
+    if (spec.startsWith('owner:')) {
+      const [, acct, id] = spec.split(':');
+      deck = await require('../lib/playtest/decks').loadDeck(db, +acct, id);
+      if (!deck) throw new Error('no such deck');
+    } else deck = readJson(path.join(HOUSE_DIR, spec + '.json'));
+    const snap = await snapshotDeck(db, { name: deck.name, commander: deck.commander, cards: deck.cards });
+    quiet();
+    const spar = await require('../lib/playtest/decks').housePoolSnapshots(db, { all: true });
+    const r = lockSnapshot(snap, deck, spar);
+    r.name = spec.startsWith('owner:') ? deck.name : spec;
+    process.stdout.write('\n@@LOCK@@' + JSON.stringify(r) + '\n');
+  } finally { await db.end(); }
+}
+
+// ── the catalogue count ─────────────────────────────────────────────────────────────────────────────────────────
+async function catalog() {
+  quiet();
+  const db = connect();
+  const { snapshotDeck } = require('../lib/sim-snapshot');
+  const sim = require('../engine2/sim');
+  const vp = verifiedParts(), flagged = readingFlagged(), readingKnown = fs.existsSync(READING);
+  const [rows] = await db.query("SELECT name, edhrec_rank FROM scryfall_oracle_cards WHERE (legal_commander = 1 OR commander_legal = 1) AND type_line NOT LIKE 'Basic%' ORDER BY name");
+  const rank = new Map(rows.map(r => [r.name, r.edhrec_rank || 99999]));
+  let n = 0, allParts = 0, verified = 0, top = 0, topVerified = 0, noParts = 0;
+  const blocking = new Map();
+  for (let i = 0; i < rows.length; i += 400) {
+    const chunk = rows.slice(i, i + 400).map(r => ({ name: r.name, qty: 1 }));
+    let deck;
+    try { const snap = await snapshotDeck(db, { name: 'all', commander: chunk[0].name, cards: chunk }); deck = sim.loadDeck(Object.assign({}, snap, { cards: (snap.cards || []).filter(c => c.row && c.ir) })); } catch (_) { continue; }
+    for (const d of deck.unique || []) {
+      if (!d || d.noIR) continue;
+      n++; const isTop = (rank.get(d.name) || 99999) <= 5000; if (isTop) top++;
+      const ps = partsOf(d); if (!ps.size) noParts++;
+      const missing = [...ps].filter(p => !vp.has(p));
+      if (!missing.length) { allParts++; if (cleanState(d, vp, flagged, readingKnown) === 'verified') { verified++; if (isTop) topVerified++; } }
+      else if (missing.length === 1) blocking.set(missing[0], (blocking.get(missing[0]) || 0) + 1);
+    }
+  }
+  await db.end();
+  console.log(`${n} Commander-legal cards with card data; verified parts: ${vp.size ? [...vp].sort().join(', ') : 'none yet'}`);
+  console.log(`every part verified: ${allParts} cards (${noParts} of them use no part at all: no abilities and no keywords)`);
+  console.log(readingKnown ? `…and not flagged by the reading check = VERIFIED: ${verified} (${topVerified} of the ${top} most played)` : 'the reading check has not been run (engine2/fixtures/reading-flags.json is missing): no card counts as verified yet');
+  console.log('parts that are the ONLY thing missing, by cards they would complete: ' + [...blocking].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([p, c]) => `${p} ${c}`).join(', '));
+}
+
+// ── compare, report ─────────────────────────────────────────────────────────────────────────────────────────────
+function compare(base, now) {
+  const reg = [], imp = [], changed = [];
+  for (const [deck, r] of Object.entries(now)) {
+    const b = base[deck];
+    if (!b) continue;
+    if (b.hash !== r.hash) { changed.push(deck); continue; }
+    for (const card of Object.keys(r.problems)) if (!b.problems[card]) reg.push({ deck, card, reasons: r.problems[card] });
+    for (const card of Object.keys(b.problems)) if (!r.problems[card]) imp.push({ deck, card });
+  }
+  return { reg, imp, changed };
+}
+const baselineOf = now => { const o = {}; for (const k of Object.keys(now).sort()) o[k] = { hash: now[k].hash, problems: now[k].problems }; return o; };
+
+function runChildren(specs, jobs) {
+  return new Promise(resolve => {
+    const out = {}, errs = []; let next = 0, live = 0;
+    const go = () => {
+      if (next >= specs.length && !live) return resolve({ out, errs });
+      while (live < jobs && next < specs.length) {
+        const spec = specs[next++]; live++;
+        execFile(process.execPath, [__filename, '--child', spec], { cwd: ROOT, maxBuffer: 64 << 20, env: process.env }, (err, stdout) => {
+          live--;
+          const m = /@@LOCK@@(.*)/.exec(stdout || '');
+          if (m) { const r = JSON.parse(m[1]); out[spec.startsWith('owner:') ? 'owner:' + r.name : spec] = r; }
+          else errs.push(`${spec}: ${String((err && err.message) || 'no result').slice(0, 200)}`);
+          go();
+        });
+      }
+    };
+    go();
+  });
+}
+
+async function main() {
+  if (has('child')) return childDeck(opt('child'));
+  if (has('catalog')) return catalog();
+  const t0 = Date.now();
+  let house = fs.readdirSync(HOUSE_DIR).filter(f => f.endsWith('.json')).map(f => f.replace(/\.json$/, '')).sort();
+  if (has('ready')) house = house.filter(s => READY.includes(s));
+  if (opt('decks')) { const want = new Set(String(opt('decks')).split(',').map(s => s.trim())); house = house.filter(s => want.has(s)); }
+  const specs = has('owner-only') ? [] : house.slice();
+  const acct = opt('owner');
+  if (acct) {
+    const db = connect();
+    const [rows] = await db.query('SELECT id FROM decks WHERE account_id = ?', [+acct]);
+    await db.end();
+    for (const r of rows) specs.push(`owner:${acct}:${r.id}`);
+  }
+  const jobs = Math.max(1, +opt('jobs', Math.max(2, Math.min(8, os.cpus().length - 2))));
+  const { out, errs } = await runChildren(specs, jobs);
+  const houseNow = {}, ownerNow = {};
+  for (const [k, r] of Object.entries(out)) (k.startsWith('owner:') ? ownerNow : houseNow)[k] = r;
+
+  const report = (label, now, baseFile, partial) => {
+    const base = readJson(baseFile, null);
+    const total = { problem: 0, ran: 0, verified: 0 };
+    for (const [deck, r] of Object.entries(now).sort()) {
+      const c = { problem: 0, ran: 0, verified: 0 };
+      for (const s of Object.values(r.cards)) c[s]++;
+      for (const k of Object.keys(c)) total[k] += c[k];
+      if (has('verbose') || Object.keys(now).length <= 24) console.log(`  ${c.problem ? 'open ' : 'clean'} ${deck}: ${c.verified} verified, ${c.ran} ran, ${c.problem} problem`);
+    }
+    const decksClean = Object.values(now).filter(r => !Object.keys(r.problems).length).length;
+    console.log(`${label}: ${Object.keys(now).length} decks, ${decksClean} with no problem card; card slots: ${total.verified} verified, ${total.ran} ran only, ${total.problem} problem`);
+    if (!base) { console.log(`  no baseline at ${baseFile}${has('update') ? ': writing it' : ' (run with --update to make one)'}`); if (has('update')) write(baseFile, baselineOf(now), {}, partial); return 0; }
+    const { reg, imp, changed } = compare(base.decks || {}, now);
+    for (const d of changed) console.log(`  list changed since the baseline (not compared): ${d}`);
+    for (const x of imp) console.log(`  now clean: ${x.card} (${x.deck})`);
+    for (const x of reg) console.log(`  REGRESSION: ${x.card} (${x.deck}): ${x.reasons.join(' | ').slice(0, 300)}`);
+    if (has('update') && (!reg.length || has('force')) && (imp.length || changed.length || reg.length || Object.keys(now).some(k => !(base.decks || {})[k]))) write(baseFile, baselineOf(now), base.decks || {}, partial);
+    return reg.length;
+  };
+  const write = (file, decks, old, partial) => {
+    const merged = partial ? Object.assign({}, old, decks) : decks;
+    const sorted = {}; for (const k of Object.keys(merged).sort()) sorted[k] = merged[k];
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ note: 'Card lock baseline (scripts/playtest-card-lock.js). Per deck: the list hash and the cards the deck check has a problem with; every other card of the deck is clean and must stay clean.', decks: sorted }, null, 1) + '\n');
+    console.log(`  baseline written: ${file}`);
+  };
+  let bad = 0;
+  const partialHouse = has('ready') || !!opt('decks');
+  if (Object.keys(houseNow).length) bad += report('house decks', houseNow, BASELINE, partialHouse);
+  if (Object.keys(ownerNow).length) bad += report('owner decks', ownerNow, OWNER_BASELINE, false);
+  for (const e of errs) console.log('  ERROR ' + e);
+  if (opt('json')) fs.writeFileSync(opt('json'), JSON.stringify({ house: houseNow, owner: ownerNow }));
+  console.log(`${bad || errs.length ? `CARD LOCK FAILED: ${bad} regression(s)${errs.length ? ', ' + errs.length + ' deck(s) did not run' : ''}` : 'CARD LOCK OK'} (${Math.round((Date.now() - t0) / 1000)} s, ${jobs} at a time)`);
+  process.exit(bad || errs.length ? 1 : 0);
+}
+
+if (require.main === module) main().catch(e => { console.error(e); process.exit(2); });
+module.exports = { partsOf, compare, baselineOf, cleanState };
