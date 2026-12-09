@@ -2193,6 +2193,8 @@ const OPS = {
     } else if (rd.form === 'toxic') mod = { kw, toxicN: rd.toxicN, until };      // toxic instances add up (Game#toxicTotal)
     else if (rd.form === 'ward') mod = { kw, until, ward: rd.ward, wardText: e.text || '' };   // ward keeps its cost (ward.js instances)
     else mod = { kw, until };
+    // the number of a granted annihilator / crew, or mobilize's X ('power'): read by Game#kwParams / crewOf / k7c attacks
+    if (rd.n != null) mod.n = rd.n; else if (rd.mobilize != null) mod.n = rd.mobilize;
     // "until your next turn" ends when the player who made it starts their next turn (Game#untap), whoever controls it
     if (until === 'next_turn') mod.by = g;
     for (const o of targets) (o.home || g).addMod(o, Object.assign({}, mod));

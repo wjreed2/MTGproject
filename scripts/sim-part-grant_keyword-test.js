@@ -231,7 +231,8 @@ const SCEN = {
     const e = effOf(az, /annihilator/i), rd = require('../engine2/sim/read/grant_keyword').read(e, {}, az.def);
     check('annihilator 1 until end of turn read', rd.form === 'plain' && rd.n === 1 && rd.until === 'eot', rd);
     ['Hill Giant', 'Sol Ring'].forEach(n => put(op, n)); const n0 = op.bf.length;
-    me.addMod(b, { kw: 'annihilator', n: 1, until: 'eot' });   // the mod the handler adds (effects.js OPS.grant_keyword)
+    me.pilot.chooseOwnTargets = (gg, c) => c; E.OPS.grant_keyword(me, Object.assign({}, e, { target: { who: 'you', object: { types: ['creature'], controller: 'you', all: true } } }), { src: az, abilityText: '' });   // the handler, on every creature you control (no Scion or Spawn here)
+    check('the handler\'s grant carries its number (1)', (me.chars(b).kwParam || {}).annihilator && me.chars(b).kwParam.annihilator.includes(1), me.chars(b).kwParam);
     attackWith(t, me, [[b, op]]); check('a creature with it attacks: one permanent sacrificed', op.bf.length === n0 - 1, [n0, op.bf.length]);
     cleanup(t); check('gone at end of turn', !kw(b, 'annihilator')); auditOn(me, az); check('no grant_keyword gap', !skipsOf(me, 'Azlask, the Swelling Scourge').some(r => /grant_keyword/.test(r)), skipsOf(me, 'Azlask, the Swelling Scourge')); },
   pontiff() { const { t, g: [me, op], put } = pod([['Pontiff of Blight', 'Grizzly Bears', 'Sol Ring', 'Swamp x6'], []]); put(me, 'Pontiff of Blight'); const b = put(me, 'Grizzly Bears'); lands(me, put, 'Swamp', 6);

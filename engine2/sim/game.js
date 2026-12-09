@@ -413,6 +413,7 @@ class Game {
     for (const ce of this.continuous()) {
       const e = ce.e;
       if (e.op !== 'grant_keyword' || String(e.keyword || '').toLowerCase() !== kw) continue;
+      if (offPermanent(RD_GK.read(e, ce.rec && ce.rec.a, ce.src.def))) continue;            // unread grants give nothing (as in _chars)
       if (ce.self ? ce.src !== obj : !F.matches(this, ce.filter, obj, ce.src, null, { basePT: true })) continue;
       if (e.condition && F.condition(this, e.condition, { src: ce.src, obj }) !== true) continue;
       n++;
@@ -2222,7 +2223,7 @@ class Game {
   /** Is any annihilator / extort / evolve granted now (a static of this player's, or a grant until end of turn)? */
   kwTrigAny() {
     const c = this._refresh();
-    if (c.kwTrig == null) c.kwTrig = this.continuous().some(ce => ce.e.op === 'grant_keyword' && KW_TRIG.has(String(ce.e.keyword || '').toLowerCase()))
+    if (c.kwTrig == null) c.kwTrig = this.continuous().some(ce => ce.e.op === 'grant_keyword' && KW_TRIG.has(String(ce.e.keyword || '').toLowerCase()) && !offPermanent(RD_GK.read(ce.e, ce.rec && ce.rec.a, ce.src.def)))
       || this.bf.some(o => (o.mods || []).some(m => KW_TRIG.has(m.kw)));
     return c.kwTrig;
   }

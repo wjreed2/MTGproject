@@ -224,7 +224,7 @@ function attacks(g, o) {
   const d = o.def;
   if (d.mobilize && !o.neutered && g.hasKw(o, 'mobilize')) g.queue.push({ src: o, rec: MOBILIZE_REC, evt: { obj: o, controller: 'you', event: 'attack', mobilize: d.mobilize } });
   // granted instances (Infantry Shield's "mobilize X, where X is its power": read/grant_keyword.js rd.mobilize), one trigger each
-  if (g.hasKw(o, 'mobilize')) for (const v of ((g.chars(o).kwParam || {}).mobilize || [])) {
+  if (g.hasKw(o, 'mobilize')) for (const v of ((g.chars(o).kwParam || {}).mobilize || [])) {   // (statics' rd.mobilize and grant mods' n)
     const m = v === 'power' ? { formula: 'its power' } : { n: v };
     g.queue.push({ src: o, rec: MOBILIZE_REC, evt: { obj: o, controller: 'you', event: 'attack', mobilize: m } });
   }
