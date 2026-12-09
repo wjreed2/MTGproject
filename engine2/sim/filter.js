@@ -560,7 +560,8 @@ function quantity(g, n, ctx, dflt) {
   if (/number of artifacts you control/.test(f)) return g.bf.filter(o => o.def.types.has('artifact')).length;
   if (/number of opponents/.test(f)) return g.opps.filter(o => !o.dead).length;
   if (src && /^(this creature'?s?|its|~'s) toughness$/.test(f.trim())) return Math.max(0, g.chars(src).toughness);
-  if (/creatures? that died this turn/.test(f)) return g.diedThisTurn;
+  // "for each creature that died this turn" (Mahadi, Emporium Master): every player's creatures, not only this player's
+  if (/creatures? that died this turn/.test(f)) return g.table ? g.table.games.reduce((k, x) => k + (x.diedThisTurn || 0), 0) : g.diedThisTurn;
   if (/life (your opponents have|an opponent has|opponents have) lost this turn/.test(f)) return g.oppLossTurn || 0;
   if (/^(the )?damage dealt this way$|^that much$/.test(f.trim()) && ctx && ctx.amount != null) return ctx.amount;
   {
@@ -866,6 +867,8 @@ function condition(g, cond, ctx) {
     }
     if (/^if (they|that player|he or she) (don'?t|doesn'?t)\b/.test(t)) return !(ctx && ctx.prevDid);
     if (/^if you control a commander as you cast this spell$/.test(t)) return !!g.commander && g.commander.zone === 'battlefield';
+    // "If you control a commander, you may cast this spell without paying its mana cost" (Deflecting Swat; 903.3d: a commander on your battlefield)
+    if (/^if you control a commander$/.test(t)) return g.bf.some(o => o.isCommander || o === g.commander);
     sm = /^if an opponent was dealt (\d+) or more damage this turn$/.exec(t);
     if (sm) return g.opps.some(o => (o.lostKey === g.turnKey ? o.lostTurn : 0) >= +sm[1]);
     if (/^if it entered untapped$/.test(t) && about0) return !about0.tapped;
@@ -1124,7 +1127,7 @@ function condition(g, cond, ctx) {
   if (/^if you didn'?t cast it from your hand$/.test(t)) return !(src && src.castFromHand);
   if (/^if you attacked this turn$/.test(t)) return !!g.attackedThisTurn;
   if (/^(at the beginning of )?enchanted player'?s first upkeep each turn$/.test(t)) return !!(ctx && ctx.src && ctx.src.enchantsPlayer);   // the trigger already waits for that player's upkeep, once a turn
-  if (/^if a creature died this turn$/.test(t)) return g.diedThisTurn > 0;
+  if (/^if a creature died this turn$/.test(t)) return (g.table ? g.table.games.reduce((k, x) => k + (x.diedThisTurn || 0), 0) : g.diedThisTurn) > 0;
   if (/^(?:if |as long as )?you have a full party$/.test(t)) return partySize(g) === 4;
   { const vs = /^(?:if )?(?:that spell |it |that )?doesn'?t share a creature type with a creature you control( or a creature card in your graveyard)?$/.exec(t); if (vs) { const sp = ctx && ctx.evt && ctx.evt.obj; return sp ? !sharesType(g, sp, !!vs[1]) : null; } }
   {
