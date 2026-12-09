@@ -2405,7 +2405,14 @@ class Game {
     const mult = this.bf.reduce((m, o) => m * (o.def.manaMult || 1), 1);
     for (const obj of this.bf) {
       const d = obj.def;
-      if (d.tokenMana) { out.push({ id: obj.id, obj, units: rules.treasureDouble && /treasure/i.test(d.name) ? [this.identity, this.identity] : [this.identity], oneShot: true }); continue; }
+      if (d.tokenMana) {
+        // Goldspan Dragon: Treasures have "…: Add two mana of any one color": both of one colour, chosen as it is made
+        // (`linked`, as a land with a choice of colours: planPay tries each colour)
+        const dbl = rules.treasureDouble && /treasure/i.test(d.name), id = this.identity && this.identity.length ? this.identity : 'C';
+        const linked = dbl && id.length > 1 ? { colours: id, build: c => [c, c] } : null;
+        out.push({ id: obj.id, obj, units: dbl ? (linked ? linked.build(id[0]) : [id, id]) : [this.identity], oneShot: true, linked });
+        continue;
+      }
       // Imprisoned in the Moon: "a colorless land with '{T}: Add {C}'" and nothing else.
       if (obj.neutered && obj.neutered.land) { if (!obj.tapped) out.push({ id: obj.id, obj, units: ['C'] }); continue; }
       // A land set to a basic land type until end of turn (Moonbow Illusionist, 305.7): only that type's mana ability.
@@ -2826,6 +2833,15 @@ class Game {
     }
     const d = obj.def;
     if (d.isLand) return null;
+    // "If you control a commander, you may cast this spell without paying its mana cost" (Deflecting Swat): an alternative
+    // cost of nothing (118.9), from the hand, only while its condition holds. A condition not read is not offered.
+    if (mode === 'free_condition') {
+      const alt = d.alternative.find(a => a.name === 'free_condition');
+      if (!alt || obj.zone !== 'hand' || !/without paying (?:its|this spell['’]?s) mana cost/i.test(alt.text || '') || !(alt.condition && alt.condition.text)) return null;
+      if (F.condition(this, { text: alt.condition.text }, { src: obj }) !== true) return null;
+      const r = this.castable(obj, 'free');
+      return r ? Object.assign(r, { mode: 'free_condition' }) : null;
+    }
     const exileEffect = this.table && effects.creatureExileEffect(d);
     if (exileEffect && exileEffect.n?.kind !== 'x' && !effects.exileCreatureTargets(this, obj, true).length) return null;
     if (ALT_MODES.has(mode) && !d.alternative.some(a => a.name === mode)) return null;
@@ -4332,7 +4348,10 @@ class Game {
     if (cost.x) return null;
     if (cost.phy.length) { this.skip(obj.def.name, 'Phyrexian mana in an ability activated from the hand is not paid'); return null; }
     // Channel: "This ability costs {1} less to activate for each legendary creature you control" (Sokenzan, Eiganjo…).
-    for (const sr of obj.def.statics) for (const e of sr.a.effects || []) if (e.op === 'cost_reduction' && /^this ability costs \{1\} less to activate for each legendary creature you control/i.test(e.text || sr.a.text || '')) cost.generic = Math.max(0, cost.generic - this.bf.filter(o => o.def.isLegendary && this.isCreature(o)).length);
+    // (the data files it as a static, or inside the channel ability's own effects: Boseiju, Who Endures — counted once)
+    { const red = [...obj.def.statics.flatMap(sr => (sr.a.effects || []).map(e => [e, sr.a.text])), ...(rec.a.effects || []).map(e => [e, ''])]
+        .some(([e, tx]) => e.op === 'cost_reduction' && /^this ability costs \{1\} less to activate for each legendary creature you control/i.test(e.text || tx || ''));
+      if (red) cost.generic = Math.max(0, cost.generic - this.bf.filter(o => o.def.isLegendary && this.isCreature(o)).length); }
     const plan = this.planPay(cost);
     return plan ? { plan, cost } : null;
   }

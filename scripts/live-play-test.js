@@ -3730,6 +3730,35 @@ console.log('worker and batch');
         ask(p) { if (p.kind !== 'choose') return null; const giant = p.options.find(o => o.name === 'Hill Giant'); if (giant) { opposingOptions = p.options.map(o => o.name); return { choose: [giant.key] }; } const signet = p.options.find(o => o.name === 'Arcane Signet'); if (signet) { ownOptions = p.options.map(o => o.name); return { choose: [signet.key] }; } return null; } }, { maxTurns: 1 });
     check('Oko’s −5 prompts the person to choose one own artifact or creature and one opposing low-power creature, then exchanges their control', !!ownOptions && !!opposingOptions && T.games[0].bf.some(o => o.stolen && o.def.name === 'Hill Giant') && T.games[1].bf.some(o => o.stolen && o.def.name === 'Arcane Signet'), { ownOptions, opposingOptions, refused: refusals(A) });
   }
+// (KO cards, the house deck korvold-aristocrats: where the person chooses or pays — Deflecting Swat cast without paying its
+// mana cost (their commander out) at the AI's Bolt aimed at them; Boseiju, Who Endures's channel from the hand at the AI's
+// artifact, the AI then searching; AI side and every sentence in scripts/sim-playtest-ko-test.js)
+for (const c of require('./fixtures/playtest-cards-ko.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  let offered = null, newAsk = null;
+  const { T, A } = scenario(deckOf(['Deflecting Swat', 'Grizzly Bears'], 'Mountain'), [deckOf(['Lightning Bolt', 'Ornithopter'], 'Mountain')],
+    { 0: { battlefield: ['Grizzly Bears'], hand: ['Deflecting Swat'] }, 1: { battlefield: ['Mountain', 'Ornithopter'], hand: ['Lightning Bolt'] },
+      after(T) { const g = T.games[0], c = g.you.command.find(o => o.isCommander); if (c) { g.move(c, 'battlefield'); c.sick = false; g.flush(); } T.games[1].pilot.chooseAnyTarget = undefined; } },
+    { ask(p, A) {
+        if (p.kind === 'priority' && p.reason === 'stack' && p.item === 'spell' && p.source === 1 && p.card && p.card.name === 'Lightning Bolt' && !A.r) { const c = p.legal.find(x => x.card && x.card.name === 'Deflecting Swat'); offered = c || null; if (c) { A.r = 1; return { type: 'cast', id: c.id }; } }
+        if (p.kind === 'priority') return { type: 'pass' };
+        if (p.kind === 'yesno' && /new target/i.test(p.text || '')) return { yes: true };
+        if (p.kind === 'choose' && p.purpose === 'retarget') { newAsk = p; const o = p.options.find(x => x.kind === 'player' && x.seat === 1); return o ? { choose: [o.key] } : null; }
+        return null; } }, { maxTurns: 2 });
+  const boltCast = A.ops.some(op => op.type === 'cast' && op.card && op.card.name === 'Lightning Bolt');
+  check('Deflecting Swat (the person\'s, no land, their commander out): offered for free in answer to the AI\'s Bolt', boltCast && !!offered && offered.mode === 'free', { bolt: boltCast, offered: offered && { mode: offered.mode, label: offered.label }, refused: refusals(A) });
+  check('…asked for the new target; sent at the AI, the AI loses 3 and the person nothing', !!newAsk && T.games[1].you.life === 37 && T.games[0].you.life === 40, { ask: !!newAsk, ai: T.games[1].you.life, me: T.games[0].you.life });
+}
+{
+  let tq = null;
+  const { T, A } = scenario(deckOf(['Boseiju, Who Endures'], 'Forest'), [deckOf(['Sol Ring', 'Arcane Signet'], 'Swamp')],
+    { 0: { battlefield: ['Forest', 'Forest'], hand: ['Boseiju, Who Endures'] }, 1: { battlefield: ['Sol Ring', 'Arcane Signet', 'Swamp'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; const a = ctx.legal.find(x => x.type === 'activate' && /Boseiju/.test(x.label || '') && /Channel/i.test((x.label || '') + ' ' + (x.text || ''))); A.c = 1; A.a = a; return a ? { type: 'activate', id: a.id } : null; },
+      ask(p) { if (p.kind === 'choose' && (p.what === 'targets' || p.purpose === 'destroy' || p.purpose === 'target')) { tq = p; const o = p.options.find(x => x.name === 'Sol Ring'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const searched = T.games[1].log.some(l => /search: Swamp → battlefield/.test(l.text || ''));
+  check('Boseiju, Who Endures (the person\'s): channel offered from the hand; asked for the target (the AI\'s Sol Ring offered, not its basic Swamp)', !!A.a && !!tq && tq.options.some(x => x.name === 'Sol Ring') && tq.options.some(x => x.name === 'Arcane Signet') && !tq.options.some(x => x.name === 'Swamp'), { a: !!A.a, opts: tq && tq.options.map(o => o.name), refused: refusals(A) });
+  check('…Sol Ring destroyed, Boseiju discarded; the AI ("that player") searched out a land with a basic land type', at(T, 1, 'Sol Ring') === 'graveyard' && at(T, 0, 'Boseiju, Who Endures') === 'graveyard' && at(T, 1, 'Arcane Signet') === 'battlefield' && searched, { ring: at(T, 1, 'Sol Ring'), b: at(T, 0, 'Boseiju, Who Endures'), searched });
+}
   // (OM cards, the house Omnath deck: where the person chooses — Risen Reef's "you may put it onto the battlefield", Conduit of
   // Worlds' target card and whether to cast it, Wrenn and Seven's "any number of land cards"; AI side and every sentence in
   // scripts/sim-playtest-om-test.js)
