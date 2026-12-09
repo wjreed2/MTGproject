@@ -163,5 +163,33 @@
     "test": "scripts/sim-part-pump-test.js",
     "catalogue_effects_read": 5229,
     "fewer_than_three_cards_exist": "switch-as-set_pt: 2, colour change: 2, crew bonus: 1, double X times: 1 (every catalogue card of these is in the table)"
+  },
+  "branch": {
+    "variations": [
+      "did: if you do / if you don't / if you can't after an optional cost, a cost or an action (ctx.prevDid)",
+      "may pay: \"you may pay {N}. If you do\" (paid / not payable)",
+      "cast-time fact: kicked / not kicked",
+      "cast-time fact: cast from a graveyard (flashback) / from hand",
+      "cast-time fact: cast during your main phase (addendum)",
+      "count: you control N or more <kind> (metalcraft, ferocious)",
+      "count: N or more cards in your graveyard (threshold)",
+      "count: N or more card types among cards in your graveyard (delirium)",
+      "life total: you have N or less life / N or more life",
+      "this turn: you attacked (raid) / unless you attacked",
+      "this turn: a creature died (morbid)",
+      "this turn: you gained (N or more) life (infusion)",
+      "instead: the conditional effect replaces the one before it",
+      "intervening if (603.4): checked when the trigger would go on the stack, and again as it resolves",
+      "otherwise: the other arm of the condition before it",
+      "what the card is: if it's a <type> card (the card just handled or revealed)",
+      "its power: if its power is N or greater (the creature the trigger is about)",
+      "a branch's \"those creatures\" when the data gave its effects no target"
+    ],
+    "cards_in_table": 32,
+    "unread_wordings": 1241,
+    "test": "scripts/sim-part-branch-test.js",
+    "reader": "engine2/sim/read/branch.js",
+    "verified": "2026-12-09",
+    "unread_note": "Branch conditions read into fields: 1,594 of 2,835 (all ops: 3,296 of 7,738). 1,241 branch conditions on 1,088 cards are still read by the older text path in filter.js condition (durations, upkeep 'unless you pay', d20 tables, 'that creature would die this turn', 'if that spell is countered this way', 'this is the second time this ability has resolved', ...). The card lock gives each such branch the extra part 'words:condition', so those cards are not verified by this part. The part is NOT finished: see QUEUE.md P7."
   }
 }

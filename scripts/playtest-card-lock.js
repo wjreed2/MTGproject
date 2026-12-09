@@ -45,6 +45,7 @@ const ROOT = path.join(__dirname, '..');
 const HOUSE_DIR = path.join(ROOT, 'engine2', 'fixtures', 'decks');
 const BASELINE = path.join(ROOT, 'engine2', 'fixtures', 'card-lock.json');
 const PARTS = path.join(ROOT, 'engine2', 'sim', 'parts-verified.json');
+const RB = require(path.join(ROOT, 'engine2', 'sim', 'read', 'branch'));   // a branch whose condition is not read into fields (P7) is not verified by the branch part
 const READING = path.join(ROOT, 'engine2', 'fixtures', 'reading-flags.json');
 const PROVEN = path.join(ROOT, 'engine2', 'fixtures', 'card-lock-proven.json');
 const UNSEEN = /^the deck check never saw this work/;
@@ -79,7 +80,7 @@ const readJson = (p, d) => { try { return JSON.parse(fs.readFileSync(p, 'utf8'))
 /** The parts a card definition uses (see the header). */
 function partsOf(def) {
   const out = new Set();
-  const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue; out.add(e.op); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
+  const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue; out.add(e.op); if (e.op === 'branch' && e.condition && e.condition.text && RB.read(e.condition).k === 'text') out.add('words:condition'); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
   for (const a of (def && def.abilities) || []) {
     if (!a) continue;
     if (a.kind === 'triggered') out.add('trigger:' + ((a.trigger && a.trigger.event) || 'unknown'));
