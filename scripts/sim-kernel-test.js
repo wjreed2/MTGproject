@@ -672,7 +672,7 @@ console.log('a four-player table');
   put(g[3], 'Test Wall');
   for (const rec of e2.def.statics) require('../engine2/sim/effects').run(g[0], rec.a.effects, { src: e2, spell: true });
   check('each opponent sacrifices a creature of their own', g[1].bf.length === 0 && g[3].bf.length === 0 && mine.zone === 'battlefield', [g[1].bf.length, g[3].bf.length]);
-  g[0].damageOpp(g[0].opps[0], 40, null);
+  g[0].damageOpp(g[0].opps[0], 40, null); t.settle();      // 704.5a: out at the next state-based check (P14)
   check('a player at 0 life is out, and the others play on', g[1].eliminated && !t.over && g[0].livingOpps().length === 2);
 
   // Responses: counterspells, a counter-war, a tax counter, protection.
@@ -1918,7 +1918,7 @@ console.log('eleventh-round conditions: life lost this turn, cast from hand, gai
 {
   const { Table } = require('../engine2/sim/table');
   const Fm = require('../engine2/sim/filter');
-  const angel = card('Test Vitality', { mana_cost: '{2}{W}', types: T(['Creature'], ['Angel']), colors: ['W'], pt: { power: '2', toughness: '2' } }, { row: { oracle_text: 'Flying\nIf you would gain life, you gain that much life plus 1 instead.' } });
+  const angel = card('Test Vitality', { mana_cost: '{2}{W}', types: T(['Creature'], ['Angel']), colors: ['W'], pt: { power: '2', toughness: '2' }, abilities: [{ kind: 'replacement', replaces: { event: 'lifegain', scope: { controller: 'you' } }, effects: [{ op: 'gain_life', n: { kind: 'variable', formula: 'that much life plus 1' }, target: { who: 'you' } }], text: 'If you would gain life, you gain that much life plus 1 instead.' }] }, { row: { oracle_text: 'Flying\nIf you would gain life, you gain that much life plus 1 instead.' } });
   const deck = Object.assign({}, synth, { cards: synth.cards.concat([angel]) });
   const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
   const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
@@ -2264,7 +2264,7 @@ console.log('a trigger loop that drains (Sanguine Bond and Exquisite Blood) is s
   for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
   t.active = g;
   for (const n of ['Test Bond', 'Test Blood']) g.move(g.you.library.find(o => o.def.name === n), 'battlefield');
-  g.gainLife(1); g.flush();
+  g.gainLife(1); g.flush(); t.settle();
   check('the loop ends with every opponent out, as a shortcut', t.games.slice(1).every(x => x.eliminated), t.games.map(x => x.you.life));
   check('…well under the trigger cap', !g.skips.has('(kernel)'), [...g.skips.keys()]);
 }
@@ -2962,7 +2962,10 @@ console.log('vocab v7 structured effects: restriction kinds, prevent_damage, cha
   const hs = put(g, 'Test Hush');
   check('cant_gain_life ("your opponents can\'t gain life") is read by the table lock', (R.classifyStatic(hs.def.statics[0], hs.def.statics[0].a.effects[0]) || {}).kind === 'read_elsewhere');
   const pl = put(g, 'Test Platinum'); g.audit(pl);
-  check('cant_lose_life is not modelled: an explicit static skip, not silence', [...(g.skips.get('Test Platinum') || [])].some(r => /static restriction \(cant_lose_life\)/.test(r)), [...(g.skips.get('Test Platinum') || [])]);
+  // P14: "Your life total can't change" is read (restriction.js printed lifeFixed; Game#lifeFrozen): no skip, no loss, no gain
+  { const lp = g.you.life; g.loseLife(3); g.gainLife(3);
+    check("cant_lose_life (\"your life total can't change\"): read, and the life total does not move", ![...(g.skips.get('Test Platinum') || [])].length && g.you.life === lp, [lp, g.you.life, [...(g.skips.get('Test Platinum') || [])]]); }
+  g.move(pl, 'graveyard'); g.flush();
   const knot0 = put(g, 'Test Waterknot'); const orb0 = put(g, 'Test Orb');
   check('cant_untap on an Aura ("enchanted creature doesn\'t untap") is read by the untap step', (R.classifyStatic(knot0.def.statics[0], knot0.def.statics[0].a.effects[0]) || {}).kind === 'read_elsewhere');
   check('Static Orb\'s "can\'t untap more than two" is a logged skip', R.classifyStatic(orb0.def.statics[0], orb0.def.statics[0].a.effects[0]) === null);

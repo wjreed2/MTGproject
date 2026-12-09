@@ -203,5 +203,68 @@
     "reader": "engine2/sim/read/destroy.js",
     "verified": "2026-12-09",
     "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every destroy wording the reader cannot read (213 effects on 202 catalogue cards) is marked rd.unread, which the card lock turns into the part words:destroy on that card (never verified). The tail is parked under TAILS in QUEUE.md."
+  },
+  "restriction": {
+    "test": "scripts/sim-part-restriction-test.js",
+    "reader": "engine2/sim/read/restriction.js",
+    "verified": "2026-12-09",
+    "unread_wordings": 783,
+    "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:restriction on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
+  },
+  "add_mana": {
+    "test": "scripts/sim-part-add_mana-test.js",
+    "reader": "engine2/sim/read/add_mana.js",
+    "verified": "2026-12-09",
+    "unread_wordings": 18,
+    "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:add_mana on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
+  },
+  "exile": {
+    "test": "scripts/sim-part-exile-test.js",
+    "reader": "engine2/sim/read/exile.js",
+    "verified": "2026-12-09",
+    "unread_wordings": 31,
+    "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:exile on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
+  },
+  "activated": {
+    "test": "scripts/sim-part-activated-test.js",
+    "reader": "engine2/sim/read/activated.js",
+    "verified": "2026-12-09",
+    "unread_wordings": 265,
+    "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:activated on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
+  },
+  "trigger:etb": {
+    "test": "scripts/sim-part-trigger_etb-test.js",
+    "reader": "engine2/sim/read/trigger_etb.js",
+    "verified": "2026-12-09",
+    "unread_wordings": 23,
+    "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:trigger:etb on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
+  },
+  "gain_life": {
+    "test": "scripts/sim-part-life-test.js",
+    "reader": "engine2/sim/read/gain_life.js",
+    "verified": "2026-12-09",
+    "unread_wordings_life_parts_together": 42,
+    "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:gain_life on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
+  },
+  "lose_life": {
+    "test": "scripts/sim-part-life-test.js",
+    "reader": "engine2/sim/read/lose_life.js",
+    "verified": "2026-12-09",
+    "unread_wordings_life_parts_together": 42,
+    "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:lose_life on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
+  },
+  "drain": {
+    "test": "scripts/sim-part-life-test.js",
+    "reader": "engine2/sim/read/drain.js",
+    "verified": "2026-12-09",
+    "unread_wordings_life_parts_together": 42,
+    "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:drain on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
+  },
+  "play_from_zone": {
+    "test": "scripts/sim-part-play_from_zone-test.js",
+    "reader": "engine2/sim/read/play_from_zone.js",
+    "verified": "2026-12-09",
+    "unread_wordings": 365,
+    "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:play_from_zone on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
   }
 }

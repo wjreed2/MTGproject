@@ -84,6 +84,7 @@ const readJson = (p, d) => { try { return JSON.parse(fs.readFileSync(p, 'utf8'))
  * tell)? Such a card uses the part "words:<effect type>", which is never verified: a part marked verified with some
  * wordings still unread does not carry those cards with it.
  */
+const RMANA = require('../engine2/sim/read/add_mana');
 const READERS = {};
 function unreadBy(e, a, def) {
   if (!(e.op in READERS)) { try { READERS[e.op] = require('../engine2/sim/read/' + e.op); } catch (_) { READERS[e.op] = null; } }
@@ -116,6 +117,9 @@ function partsOf(def) {
     }
     else if (a.kind === 'replacement') out.add('replacement');
     else if (a.kind === 'mana' && a.cost && RA.read(a, def).unread) out.add('words:activated');   // a mana ability's cost words
+    // P9: a mana ability whose "Spend this mana only …" restriction read/add_mana.js leaves unread, in whole or for
+    // ability costs (Rosheen Meanderer), is never verified by "add_mana": the game skips that source or lets it pay too little.
+    if ((a.effects || []).some(e => e && e.op === 'add_mana')) { let rm = null; try { rm = RMANA.ability(a); } catch (_) { rm = null; } if (rm && rm.only && (rm.only.unread || rm.only.unreadAbility)) out.add('words:add_mana'); }
     const before = out.size;
     cur = a; walk(a.effects);
     if (out.size === before && !(a.effects || []).length && a.kind !== 'triggered' && a.kind !== 'activated' && a.kind !== 'replacement') out.add('words:' + (a.kind || 'ability'));

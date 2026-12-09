@@ -944,6 +944,12 @@ function makeHumanPilot(D) {
       return list[i] || dflt;
     },
     /** "Protection from colorless or from the color of your choice": which one. */
+    // 616.1: the person orders the replacements that change their life gain or loss (Rhox Faithmender and Tainted Remedy …)
+    chooseLifeOrder(g, outs, best) {
+      const opts = outs.map(o => `${o.path.join(', then ')}: ${o.on === 'gain' ? 'gain' : 'lose'} ${o.n} life`);
+      const i = D.pickOne({ what: 'life_order', card: null, text: 'Your life changes: which replacement first?', options: opts, dflt: Math.max(0, outs.indexOf(best)) });
+      return outs[i] || best;
+    },
     chooseKeyword(g, src, opts, targets) {
       const dflt = ai.chooseKeyword(g, src, opts, targets);
       const i = D.pickOne({ card: src, text: `${src.def.name}: which keyword for ${(targets || []).map(o => o.def.name).join(', ')}?`, options: opts.slice(), dflt: Math.max(0, opts.indexOf(dflt)) });

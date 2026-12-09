@@ -227,6 +227,7 @@ function buildDef(entry) {
   require('./read/damage').parse(def);          // P6: every damage wording, read once (e.rd)
   require('./read/exile').parse(def);           // P10: every exile wording, read once (e.rd)
   require('./read/destroy').parse(def);         // P13: every destroy wording, read once (e.rd)
+  require('./read/gain_life').parse(def);        // P14: every gain_life / lose_life / drain wording (who, how much, set, exchange, pay, replacements), read once (e.rd)
   require('./read/play_from_zone').parse(def);  // P15: what may be played or cast, from where, for how long (e.rd)
   require('./read/sacrifice_forced').parse(def); // P16: who sacrifices what, when (e.rd); def.rdSac (can't be sacrificed)
   return def;
@@ -816,10 +817,11 @@ function keywordTriggers(def) {
       const plan = g.planPay(parseCost('{1}'));
       if (!plan) return;
       g.pay(plan);
-      const opps = g.livingOpps();
+      // 702.101a: each opponent loses 1 life and you gain life equal to the total life lost this way
       g.note(`    extort: each opponent loses 1 life`);
-      for (const o of opps) g.loseLifeOpp(o, 1);
-      g.gainLife(opps.length);
+      let lost = 0;
+      for (const o of g.livingOpps()) { const b = o.life; g.loseLifeOpp(o, 1); lost += Math.max(0, b - o.life); }
+      g.gainLife(lost);
     });
   }
   if (kw.has('echo')) {

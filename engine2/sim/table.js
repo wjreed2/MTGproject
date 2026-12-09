@@ -26,7 +26,7 @@ const effects = require('./effects');
 const MAX_TRIGGERS = 20000;
 
 const FORWARDED = new Set(['creature_card_gy', 'player_attacks', 'player_attacked', 'cast_spell', 'etb', 'draw', 'landfall', 'dies', 'attack', 'discard', 'sacrifice',
-  'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain', 'mill', 'becomes_tapped', 'tapped_for_mana', 'becomes_untapped', 'ltb', 'searches_library']);
+  'upkeep', 'end_step', 'turn_begins', 'draw_step', 'begin_combat', 'lifegain', 'lifeloss', 'mill', 'becomes_tapped', 'tapped_for_mana', 'becomes_untapped', 'ltb', 'searches_library']);
 const UNBLOCKABLE = ['unblockable'];   // shadow, horsemanship, fear, intimidate: blockable by some creatures (canBlock)
 
 // Rules a permanent sets for other players, read from its text once per card.
@@ -318,6 +318,29 @@ class Table {
     if (!pick) return false;
     og.sacrifice(pick); og.flush();
     viewer.note(`    ${og.name} sacrifices ${pick.def.name}${src ? ' to ' + src.def.name : ''}`);
+    return true;
+  }
+  /**
+   * "<player> loses `life` life unless they sacrifice `n` <what> of their choice" (Archfiend of Spite, Tomb Blade): one
+   * becomes the other's choice. An AI seat sacrifices when the loss would put it out, or when it has `n` to spare (tokens,
+   * cheap small creatures, never its commander); the person is asked (pilot.chooseMay). Returns whether it sacrificed.
+   */
+  sacInstead(viewer, opp, n, what, life, ctx) {
+    const og = opp.game;
+    if (!og || og.eliminated || !(n > 0)) return false;
+    const kind = String(what || 'permanent');
+    const cands = og.bf.filter(o => !o.phasedOut && (kind === 'permanent' || (kind === 'creature' ? og.isCreature(o) : o.def.types.has(kind))));
+    if (cands.length < n) return false;
+    const spare = cands.filter(o => !o.isCommander && (o.isToken || (o.def.mv <= 2 && (!og.isCreature(o) || og.chars(o).power <= 1))));
+    const src = ctx && ctx.src;
+    const yes = og.isHuman ? (og.pilot.chooseMay ? og.pilot.chooseMay(og, { src }, `you may sacrifice ${n} ${kind}${n > 1 ? 's' : ''} instead of losing ${life} life`) : false)
+      : (og.you.life <= life || spare.length >= n);
+    if (!yes) return false;
+    const picks = og.pilot.chooseSacrifice(og, (spare.length >= n && !og.isHuman ? spare : cands), n).slice(0, n);
+    if (picks.length < n) return false;
+    for (const o of picks) og.sacrifice(o);
+    og.flush();
+    viewer.note(`    ${og.name} sacrifices ${picks.map(o => o.def.name).join(', ')} instead of losing ${life} life`);
     return true;
   }
   discardInstead(viewer, opp, cards, life) {

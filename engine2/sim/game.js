@@ -34,6 +34,7 @@ const AURA_KEY = { op: 'aura_target' };          // an Aura spell's target in it
 const R = require('./rules');
 const RD_GK = require('./read/grant_keyword');
 const RS = require('./read/restriction');
+const RL = require('./read/gain_life');   // P14: life replacements read once (e.rd.mod: twice, plus N, none, lose instead)
 const TE = require('./read/trigger_etb');   // P12: when an enters-the-battlefield trigger fires, read once (rec.a.trigger.rdEtb)
 const RA = require('./read/activated');   // P11: activated abilities' costs and timing read once (a.rd)   // P8: restriction wordings read once (e.rd, def.rdr)
 const { makeOpponent } = require('./opponent');
@@ -341,6 +342,7 @@ class Game {
     if (obj.earthbent && !d.isCreature) { ch.power = 0; ch.toughness = 0; ch.keywords.add('haste'); }
     if (d.levelUp) { const lp = K7E.levelPT(obj); if (lp) { ch.power = lp.p; ch.toughness = lp.t; } }   // a leveler's striation P/T box (711.2, layer 7b)
     if (obj.setT != null) ch.toughness = obj.setT;
+    if (obj.setP != null) ch.power = obj.setP;           // Evra, Halcyon Witness: its power exchanged with a life total
     { const yc = obj.zone === 'battlefield' && F.yourTurnCreature(d); if (yc && this.isCreature(obj)) { ch.power = yc.p; ch.toughness = yc.t; } }   // Kaito: a 3/4 during your turn
     if (obj.basePT && obj.basePT.until === (this.table ? this.table.turnId() : this.turnKey)) { ch.power = obj.basePT.p; ch.toughness = obj.basePT.t; }   // Restless Vinestalk                       // an exchanged toughness (Tree of Redemption)
     if (obj.animated && (!d.isCreature || obj.animated.awaken) && this.landAnimated(obj)) { ch.power = obj.animated.p; ch.toughness = obj.animated.t; for (const k of obj.animated.kw) ch.keywords.add(k); }   // a land that became a creature      // an earthbent land: a 0/0 with haste, plus its counters
@@ -851,7 +853,7 @@ class Game {
     if (wasCreature && to === 'exile' && this.table) this.table.noteExiled(this);
     // An earthbent land that dies or is exiled comes back tapped, a plain land again.
     const quake = from === 'battlefield' && obj.earthbent && !obj.isToken && (to === 'graveyard' || to === 'exile');
-    if (from === 'battlefield') { obj.lastAnimSub0 = obj.animated && obj.animated.sub; obj.earthbent = false; obj.animated = null; obj.setT = null; obj.wasNonCreature = !!obj.notCreature; obj.notCreature = false; }
+    if (from === 'battlefield') { obj.lastAnimSub0 = obj.animated && obj.animated.sub; obj.earthbent = false; obj.animated = null; obj.setT = null; obj.setP = null; obj.wasNonCreature = !!obj.notCreature; obj.notCreature = false; }
     if (from === 'exile' && to !== 'exile') obj.airbent = false;
     // An Aura had made it a plain 1/1 (blank.js): it leaves as that (what saw it leave saw no abilities) and is its own card
     // again everywhere else; Auras on other players' battlefields let go of it too (it is a new object if it returns).
@@ -1080,7 +1082,7 @@ class Game {
         case 'pay_life': {
           const n = f.n, ai = this.you.life > 10 + n && this.payForUntapped !== false;
           const yes = this.you.life >= n && (dry || !this.pilot.choosePayToUntap ? ai : this.pilot.choosePayToUntap(this, obj, n, ai));
-          if (yes) { if (!dry) { this.note(`    ${obj.def.name}: pays ${n} life (enters untapped)`); this.loseLife(n); } continue; }
+          if (yes) { if (!dry) { this.note(`    ${obj.def.name}: pays ${n} life (enters untapped)`); this.loseLife(n, { pay: true }); } continue; }
           return true;
         }
         case 'two_opps': if (this.livingOpps().length >= 2) continue; return true;
@@ -1473,7 +1475,7 @@ class Game {
    * "Your life total can't change" (Teferi's Protection, Perch Protection; 119.7-119.8): no life gained or lost, damage dealt to
    * you takes none, life can't be paid. `lifeLock` = the turnSeq it lasts through ("until your next turn").
    */
-  lifeFrozen() { return !!this.shielded || (this.lifeLock != null && (this.turnSeq || 0) <= this.lifeLock); }
+  lifeFrozen() { return !!this.shielded || (this.lifeLock != null && (this.turnSeq || 0) <= this.lifeLock) || this._rdFlag('lifeFixed'); }   // + Platinum Emperion (printed, read/restriction.js)
   playerHexproof() { return !!(this.youHexproof && this.table && (this.youHexproof === 'next' || this.youHexproof === this.table.turnId())) || !!this.you.protected || this.playerShroud() || this.playerStatic('player_hexproof_static'); }   // protection from everything (702.16b) too
   /**
    * "You have shroud" (Solitary Confinement; 702.18a/b): while such a permanent of this player's is on the battlefield, the
@@ -1574,33 +1576,109 @@ class Game {
     if (info && info.damage) n = this.modDamage(n, info.src, { combat: !!info.combat, to: opp });
     if (info && info.damage) this.noteDealt(info.src, null, opp.game || opp, n, !!info.combat, info.step);
     if (info && info.damage && n > 0) hurt(opp.game ? opp.game.you : opp, this.dmgKey(), n);   // "was dealt damage this turn" (bloodthirst)
-    // "If an opponent would lose life during your turn, they lose twice that much life instead" (Bloodletter of Aclazotz).
+    // The life it costs them (119.3, 120.3a): their life total can't change / they can't lose life, and loss replacements
+    // (Bloodletter of Aclazotz: "they lose twice that much life instead"), are the losing player's (Game#lossFor).
     let lost = n;
-    if (!(info && info.infect) && (!this.table || this.table.active === this)) for (const o of this.bf) if ((o.def._bleed == null ? (o.def._bleed = /if an opponent would lose life during your turn, they lose twice that much life instead/i.test(o.def.text || '')) : o.def._bleed) && !o.neutered) lost *= 2;
-    if (info && info.infect) opp.poison += n; else if (opp.game && opp.game.lifeFrozen()) { lost = 0; } else { opp.life -= lost; this.oppLossTurn += n; opp.lostTurn = (opp.lostKey === this.turnKey ? opp.lostTurn : 0) + n; opp.lostKey = this.turnKey; }
+    if (info && info.infect) opp.poison += n;
+    else {
+      lost = opp.game ? opp.game.lossFor(n) : this.goldfishLoss(n);
+      if (lost > 0) { opp.life -= lost; this.oppLossTurn += lost; opp.lostTurn = (opp.lostKey === this.turnKey ? opp.lostTurn : 0) + lost; opp.lostKey = this.turnKey; }
+    }
     // Speed: once each of your turns an opponent loses life, it goes up by one, to at most 4 ("max speed").
     if (!(info && info.infect) && lost > 0 && this.speed && this.speed < 4 && this.speedKey !== this.turnKey && (!this.table || this.table.active === this)) { this.speed++; this.speedKey = this.turnKey; this.dirty(); this.note(`    your speed is ${this.speed}`); }
     if (info && info.commander) opp.cmdDmg += n;
     // Combat damage to the player with the initiative takes it.
     if (info && info.combat && this.table && opp.game && this.table.initiative === opp.game && !this.over) effects.takeInitiative(this, { src: info.src });
     this.turnDamage += n;
-    if (!(info && info.infect)) this.emit('lifeloss', { controller: 'opp', amount: n, opp });
+    // "Whenever <a player> loses life": the losing player's event (forwarded to the other seats as an opponent's: Table#forward);
+    // a goldfish opponent has no seat of its own, so its loss is heard here
+    if (!(info && info.infect) && lost > 0) { if (opp.game) opp.game.emit('lifeloss', { amount: lost }); else this.emit('lifeloss', { controller: 'opp', amount: lost, opp }); }
     if (info && info.damage && kw.has('lifelink') && n > 0) (info.src && info.src.home && info.src.home.you ? info.src.home : this).gainLife(n);
     this.checkOpp(opp);
     return n;
   }
   checkOpp(opp) {
-    if (!opp.dead && (opp.life <= 0 || opp.poison >= 10 || opp.cmdDmg >= 21 || opp.library < 0)) { if (!this.table) this.note(`opponent ${opp.i + 1} is eliminated`); opp.dead = true; }
+    // 704.5a / 704.5c: a player at a table with 0 or less life, or ten poison counters, loses at the next state-based check
+    // (Table#collect / _settle), not in the middle of a spell or ability; a goldfish opponent is out at once
+    const atTable = !!(this.table && opp.game);
+    if (!opp.dead && ((!atTable && (opp.life <= 0 || opp.poison >= 10)) || opp.cmdDmg >= 21 || opp.library < 0)) { if (!this.table) this.note(`opponent ${opp.i + 1} is eliminated`); opp.dead = true; }
     if (!this.livingOpps().length) this.win('all opponents eliminated');
   }
-  loseLifeOpp(opp, n) { this.damageOpp(opp, n, null); }
-  gainLife(n) { if (this.lifeFrozen()) return; if (n > 0 && this.table && (this.table.locked(this, 'no_lifegain') || (this.table.lifeBans || []).some(b => b.turn === this.table.turnId() && b.seats.has(this.seat)))) return;
-    // "If you would gain life, you gain that much life plus 1 instead." (Angel of Vitality, Trudge Garden-style)
-    if (n > 0) for (const o of this.bf) { if (o.def._plusLife === undefined) { const m = /if you would gain life, you gain that much life plus (\d+|one|two) instead/i.exec(o.def.text || ''); o.def._plusLife = m ? ({ one: 1, two: 2 }[m[1].toLowerCase()] || +m[1]) : 0; } if (o.def._plusLife && !o.neutered && !o.phasedOut) n += o.def._plusLife; }
-    // "If you would gain life, you gain twice that much life instead." (Rhox Faithmender, Boon Reflection): each doubles.
-    if (n > 0) for (const o of this.bf) if (!o.neutered && !o.phasedOut && (o.def._twiceLife !== undefined ? o.def._twiceLife : (o.def._twiceLife = /if you would gain life, you gain twice that much life instead/i.test(o.def.text || '')))) n *= 2;
-    if (n > 0) { this.you.life += n; this.lifeGainTurn = (this.lifeGainTurn || 0) + n; this.emit('lifegain', { amount: n }); } }
-  loseLife(n) { if (this.lifeFrozen()) return; if (n > 0) { this.markLoss(n); this.you.life -= n; this.emit('lifeloss', { amount: n }); if (this.you.life <= 0) this.lose('life total reached 0'); } }
+  loseLifeOpp(opp, n) { return this.damageOpp(opp, n, null); }
+  /** "Your life total can't change" (lifeFrozen) or "can't lose life this turn" (Table lossBans: Courageous Resolve, Everybody Lives!). */
+  noLoss() { return this.lifeFrozen() || !!(this.table && (this.table.lossBans || []).some(b => b.turn === this.table.turnId() && b.seats.has(this.seat))); }
+  /** Can't gain life: a lock (Erebos, Sulfuric … no: Sulfuric is a replacement), "can't gain life this turn" (Table lifeBans). */
+  noGain() { return this.lifeFrozen() || !!(this.table && (this.table.locked(this, 'no_lifegain') || (this.table.lifeBans || []).some(b => b.turn === this.table.turnId() && b.seats.has(this.seat)))); }
+  /**
+   * The life replacements (616) that apply when this player would gain (`on` 'gain') or lose ('loss') life: every seat's
+   * permanents' read mods (read/gain_life.js): "you" (its controller is this player), "an opponent", "a player"; only during
+   * its controller's turn (yourTurn); only while its controller has N or less life (lifeAtMost).
+   */
+  lifeMods(on) {
+    const seats = this.table ? this.table.games.filter(h => !h.eliminated) : [this], out = [];
+    for (const h of seats) for (const o of h.bf) {
+      if (o.neutered || o.phasedOut || o.faceDown) continue;
+      for (const m of RL.mods(o.def)) {
+        if (m.on !== on || (m.whose === 'you' && h !== this) || (m.whose === 'opps' && h === this)) continue;
+        if (m.yourTurn && h.table && h.table.active !== h) continue;
+        if (m.lifeAtMost != null && !(h.you.life <= m.lifeAtMost)) continue;
+        out.push({ m, src: o });
+      }
+    }
+    return out;
+  }
+  /**
+   * What a gain or loss of n becomes after the replacements (616.1: the affected player chooses the order, each applies
+   * once; once a gain became a loss (Tainted Remedy) only loss replacements apply). Returns { on, n }.
+   */
+  lifeAfter(on, n) {
+    if (!(n > 0)) return { on, n };
+    const finals = [], step = (st, used, path) => {
+      const can = st.n > 0 ? this.lifeMods(st.on).filter(x => !used.has(x.src)) : [];
+      if (!can.length || path.length > 6) { finals.push({ on: st.on, n: st.n, path }); return; }
+      for (const x of can) {
+        const m = x.m, ns = { on: st.on, n: st.n };
+        if (m.twice) ns.n *= 2; else if (m.plus) ns.n += m.plus; else if (m.none) ns.n = 0; else if (m.lose) ns.on = 'loss';
+        step(ns, new Set([...used, x.src]), path.concat(x.src.def.name));
+      }
+    };
+    step({ on, n }, new Set(), []);
+    const dist = []; for (const f of finals) if (!dist.some(d => d.on === f.on && d.n === f.n)) dist.push(f);
+    if (dist.length === 1) return dist[0];
+    // AI: the order best for its life total; the person is asked (human.js chooseLifeOrder)
+    const val = f => (f.on === 'gain' ? f.n : -f.n);
+    const best = dist.slice().sort((a, b) => val(b) - val(a))[0];
+    const pick = this.pilot.chooseLifeOrder ? this.pilot.chooseLifeOrder(this, dist, best) : best;
+    return dist.includes(pick) ? pick : best;
+  }
+  /** The life this player loses when an effect or damage would make them lose n (0 when it can't change). */
+  lossFor(n, info) { if (!(n > 0) || this.noLoss()) return 0; return info && info.pay ? n : this.lifeAfter('loss', n).n; }
+  /** A goldfish opponent (no seat): only this seat's own "an opponent would lose life" replacements can reach it. */
+  goldfishLoss(n) { let k = n; for (const x of this.lifeMods('loss')) if (x.m.whose !== 'you' && x.m.twice) k *= 2; return this.lifeMods('loss').length ? k : n; }
+  /**
+   * This player gains n life (119.3): nothing while it can't (119.7-119.8), then the replacements (lifeAfter): a gain turned
+   * into a loss is lost instead. One "gains life" event per call (119.10: per source and per event). Returns the life gained.
+   */
+  gainLife(n) {
+    if (!(n > 0) || this.noGain()) return 0;
+    const r = this.lifeAfter('gain', n);
+    if (r.on === 'loss') { if (r.n > 0) this.note(`    ${this.name} loses ${r.n} life instead`); this.loseLife(r.n, { replaced: true }); return 0; }
+    n = r.n;
+    if (n > 0) { this.you.life += n; this.lifeGainTurn = (this.lifeGainTurn || 0) + n; this.emit('lifegain', { amount: n }); }
+    return n;
+  }
+  /**
+   * This player loses n life (119.3), or pays it (`info.pay`, 119.4: the caller checked it has that much). At a table a life
+   * total of 0 or less loses the game at the next state-based check (704.5a: Table#collect / _settle). Returns the life lost.
+   */
+  loseLife(n, info) {
+    if (!(n > 0)) return 0;
+    const k = info && info.replaced ? (this.noLoss() ? 0 : this.lifeAfter('loss', n).n) : this.lossFor(n, info);
+    if (!(k > 0)) return 0;
+    this.markLoss(k); this.you.life -= k; this.emit('lifeloss', { amount: k, paid: !!(info && info.pay) });
+    if (!this.table && this.you.life <= 0) this.lose('life total reached 0');
+    return k;
+  }
   win(reason) { if (this.table) return this.table.declare(this, reason); if (this.over) return; this.over = true; this.won = true; this.winTurn = this.turn; this.winReason = reason; this.note(`WIN — ${reason}`); }
   lose(reason) { if (this.table) return this.table.eliminate(this, reason); if (this.over) return; if (!/conced/i.test(String(reason || '')) && this.bf.some(o => !o.neutered && /\byou can'?t lose the game\b/i.test(o.def.text || ''))) return; this.over = true; this.won = false; this.winReason = reason; this.note(`LOSS — ${reason}`); }
 
@@ -3316,7 +3394,7 @@ class Game {
         const pays = cs => pip == null || [...String(pip)].some(c => cs.includes(c));
         if (!(s.freeColours && pays(s.freeColours))) { const o = s.painOpts.find(x => pays(x.colours)) || s.painOpts[0]; hurt.push({ e: o.hurts, src: s.obj }); }
       } if (s.extra) s.extra(); if (s.oneShot) this.sacrifice(s.obj); else if (!s.noTap) { s.obj.tapped = true; this.tappedNow(s.obj); this.manaTapped(s); } }
-    if (life) this.loseLife(life);
+    if (life) this.loseLife(life, { pay: true });
     // "This land deals 1 damage to you" (painlands, Ancient Tomb, the Talismans): damage, dealt as the mana ability resolves (605.3)
     for (const h of hurt) effects.run(this, h.e, { src: h.src, abilityText: '' });
     this.you.pool = plan.poolAfter;
@@ -3833,7 +3911,7 @@ class Game {
   /** Pay the parts of an optional cost other than mana, `times` times; the choices are the pilot's (the person is asked). */
   payOptParts(spec, obj, times, label) {
     for (let i = 0; i < (times || 1); i++) for (const p of spec.parts) {
-      if (p.kind === 'life') { this.note(`    ${label}: pays ${p.n} life`); this.loseLife(p.n); }
+      if (p.kind === 'life') { this.note(`    ${label}: pays ${p.n} life`); this.loseLife(p.n, { pay: true }); }
       else if (p.kind === 'energy') { const pc = this.you.pcounters = this.you.pcounters || {}; pc.energy = (pc.energy || 0) - p.n; this.note(`    ${label}: pays ${p.n} energy`); }
       else if (p.kind === 'sacrifice') { const c = F.select(this, p.what, obj).filter(o => o !== obj && o.zone === 'battlefield'); for (const o of (this.pilot.chooseSacrifice(this, c, p.n) || []).filter(o => c.includes(o)).slice(0, p.n)) { this.note(`    ${label}: sacrifices ${o.def.name}`); this.sacrifice(o); } }
       else if (p.kind === 'discard') {
@@ -4026,7 +4104,7 @@ class Game {
     this.exercise(d);
     if (info.mode === 'mutate') { obj.mutateOnto = this.mutateHost(obj); if (obj.mutateOnto) this.note(`    mutating onto ${obj.mutateOnto.def.name}`); }
     this.pay(info.plan);
-    if (info.cost.life) this.loseLife(info.cost.life);
+    if (info.cost.life) this.loseLife(info.cost.life, { pay: true });
     // Harmonize (702.180b): the creature chosen is tapped as the total cost is paid. Harmonize and flashback (702.34a): if
     // that cost was paid, the card is exiled instead of going anywhere else any time it would leave the stack (Game#move).
     obj.stackExile = info.mode === 'harmonize' || info.mode === 'flashback';
@@ -4081,7 +4159,7 @@ class Game {
       } }
     for (const grp of addlGroups(d)) {
       let ac = grp[0];
-      if (grp.some(x => x.kind === 'pay_mana')) { if (addlPick && addlPick.kind === 'pay_life') this.loseLife(addlPick.n); continue; }
+      if (grp.some(x => x.kind === 'pay_mana')) { if (addlPick && addlPick.kind === 'pay_life') this.loseLife(addlPick.n, { pay: true }); continue; }
       if (grp.length > 1) {
         const ok = grp.filter(x => this.addlPayable(x, obj));
         const dflt = this.addlCheapest(ok, obj);
@@ -4093,7 +4171,7 @@ class Game {
       const n = ac.n || 1;
       if (ac.kind === 'sacrifice') for (const o of this.pilot.chooseSacrifice(this, F.select(this, ac.what || {}, obj).filter(o => o !== obj), n)) { obj.sacrificedFor = o; this.sacrifice(o); }
       else if (ac.kind === 'discard') { obj.discardedFor = []; for (const o of this.pilot.chooseDiscard(this, n, obj)) { this.discard(o); obj.discardedFor.push(o); } }
-      else if (ac.kind === 'pay_life') this.loseLife(n);
+      else if (ac.kind === 'pay_life') { if (ac.n != null) this.loseLife(n, { pay: true }); }   // "pay X life" (n null): paid as X below
       else if (ac.kind === 'tap_untapped') { const tp = this.tapCostPicks(ac, obj).slice(0, n); for (const o of tp) o.tapped = true; this.dirty(); this.tappedNow(tp); }
       else if (revealCost(ac)) {
         const rc = revealCost(ac), shown = this.you.hand.filter(o => o !== obj && rc.ok(o)).sort((a, b) => (b.def.basePower || 0) - (a.def.basePower || 0))[0];
@@ -4122,11 +4200,15 @@ class Game {
     // every turn's spells, whoever's turn it is ("can't cast more than one spell each turn": Rule of Law, Table#cantCastWhy)
     { const k = this.table ? this.table.turnId() : this.turnKey; if (!this.turnCastLog || this.turnCastLog.key !== k) this.turnCastLog = { key: k, list: [] }; this.turnCastLog.list.push(d); }
     // "As an additional cost, pay X life" (Toxic Deluge): enough to kill the largest creature an opponent has, while keeping a cushion.
-    if (!info.x && this.table && /additional cost[^.]*pay x life/i.test(d.text || '')) {
-      const ts = this.foreignBf().filter(o => o.home.isCreature(o)).map(o => o.home.chars(o).toughness - (o.damage || 0)).sort((a, b) => b - a);
-      const cap = Math.max(0, this.you.life - 8);
-      const x = this.pilot.chooseLifeX ? this.pilot.chooseLifeX(this, obj, Math.min(cap, ts.find(t => t <= cap) || 0)) : Math.min(cap, ts.find(t => t <= cap) || 0);
-      if (x > 0) { info.x = x; this.loseLife(x); this.note(`    pays ${x} life (X=${x})`); }
+    // An X already chosen (a person's, a test's) is paid as it stands (119.4: no more than the life you have).
+    if (this.table && /additional cost[^.]*pay x life/i.test(d.text || '')) {
+      let x = Math.min(info.x || 0, Math.max(0, this.you.life));
+      if (!info.x) {
+        const ts = this.foreignBf().filter(o => o.home.isCreature(o)).map(o => o.home.chars(o).toughness - (o.damage || 0)).sort((a, b) => b - a);
+        const cap = Math.max(0, this.you.life - 8);
+        x = this.pilot.chooseLifeX ? this.pilot.chooseLifeX(this, obj, Math.min(cap, ts.find(t => t <= cap) || 0)) : Math.min(cap, ts.find(t => t <= cap) || 0);
+      }
+      if (x > 0) { info.x = x; this.loseLife(x, { pay: true }); this.note(`    pays ${x} life (X=${x})`); }
     }
     obj.manaSpent = info.cost ? info.cost.generic + info.cost.pips.length : 0; obj.paidX = info.x || 0;
     // A spell cast from hand for no mana under "You may cast spells from your hand without paying their mana costs" (Tamiyo's
@@ -4789,8 +4871,8 @@ class Game {
       for (const o of un) o.tapped = false;
       this.note(`    untaps ${un.map(o => o.def.name).join(', ')} to pay`); this.dirty(); this.untappedNow(un);
     }
-    if (c.life) this.loseLife(c.life);
-    if (info.cost && info.cost.life) { this.note(`    pays ${info.cost.life} life (Phyrexian mana)`); this.loseLife(info.cost.life); }
+    if (c.life) this.loseLife(c.life, { pay: true });
+    if (info.cost && info.cost.life) { this.note(`    pays ${info.cost.life} life (Phyrexian mana)`); this.loseLife(info.cost.life, { pay: true }); }
     const ex0 = info.extra;
     let costDiscarded = null, costReturned = null;
     // "Exile N cards from your graveyard": the cards the pilot (the person) picks, exiled for real as the ability is activated.
@@ -4842,7 +4924,7 @@ class Game {
     if (ex && ex.exert) { obj.frozen = true; obj.exerted = true; this.note(`    ${obj.def.name} is exerted`); }
     if (ex && ex.counterSelf) this.addCounter(obj, '-1/-1', 1, { cost: true, by: this });
     if (ex && ex.exileCard && (ex.exileCard.zone === 'graveyard' || ex.exileCard.zone === 'hand')) { this.note(`    exile ${ex.exileCard.def.name}`); this.move(ex.exileCard, 'exile'); }
-    if (ex && ex.life) this.loseLife(ex.life);
+    if (ex && ex.life) this.loseLife(ex.life, { pay: true });
     if (ex && ex.exileMat && ex.exileMat.zone === 'battlefield') { this.note(`    exile ${ex.exileMat.def.name}`); this.move(ex.exileMat, 'exile'); }
     if (ex && ex.exileSelf) { this.move(obj, 'exile'); }
     if (rd.waterbend) this.bend('water');
@@ -4938,7 +5020,7 @@ class Game {
         if (!info) continue;
         if (k.exileAfter) info.exileAfter = true;                          // "If a spell cast this way would be put into your graveyard, exile it instead" (Kess)
         if (k.life && this.you.life <= o.def.mv + 8) continue;
-        out.push({ obj: o, info, mark: () => { if (key) src.used[key] = this.turnKey; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv); } } });
+        out.push({ obj: o, info, mark: () => { if (key) src.used[key] = this.turnKey; if (k.life && o.def.mv) { this.note(`    pay ${o.def.mv} life (${src.def.name})`); this.loseLife(o.def.mv, { pay: true }); } } });
       }
     }
     // "You may cast target Zombie creature card from your graveyard this turn" (Zul Ashur): that card, this turn, for its cost.
