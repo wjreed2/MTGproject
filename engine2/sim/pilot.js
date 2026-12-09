@@ -2258,6 +2258,9 @@ function makePilot(options) {
       const worth = o => (o.isToken ? 0 : g.isCreature(o) && o.def.mv <= 2 ? 1 + o.def.mv : o.def.isLand && lands >= 9 && o.def.supertypes.has('basic') ? 4 : null);
       return cands.filter(o => o !== src && !o.isCommander && worth(o) != null).sort((x, y) => worth(x) - worth(y))[0] || null;
     },
+    /** "Sacrifice any number of creatures" as an effect (P16): only what costs nothing to lose (tokens with power 1 or less). */
+    // (lands: every one: "sacrifice any number of lands. Search for up to that many land cards", Scapeshift)
+    chooseSacAny(g, cands, src) { if (cands.length && cands.every(o => o.def.isLand)) return cands.slice(); return cands.filter(o => o !== src && !o.isCommander && o.isToken && (!g.isCreature(o) || g.chars(o).power <= 1)); },
     chooseExploit(g, src, cands) {
       const pick = this.chooseSacrifice(g, cands.filter(o => !o.isCommander), 1, src)[0];
       return pick && pick !== src && (pick.isToken || pick.def.mv <= 2) ? pick : null;

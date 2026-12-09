@@ -304,6 +304,9 @@ function read(e, a, def, where) {
   if (where === 'static' && !rd.unread) {
     if (!rd.st && !rd.form && !readByPrinted(e, a, def)) rd.unread = (e.text || at).slice(0, 140) || '(no words)';
   } else if (!isStatic && !rd.unread && !rd.form && !readByPrinted(e, a, def)) rd.unread = (e.text || at).slice(0, 140) || '(no words)';
+  // "This artifact can't be sacrificed" / "Spells and abilities your opponents control can't cause you to sacrifice
+  // permanents": read by read/sacrifice_forced.js (def.rdSac, Game#sacProtected)
+  if (rd.unread && e.restriction_kind === 'cant_be_sacrificed' && require('./sacrifice_forced').protectLine(e.text || at, def)) { delete rd.unread; rd.form = 'by'; rd.by = 'sacrifice_forced'; }
   if (rd.unread === '') rd.unread = '(no words)';
   return (e.rd = rd);
 }

@@ -228,6 +228,7 @@ function buildDef(entry) {
   require('./read/exile').parse(def);           // P10: every exile wording, read once (e.rd)
   require('./read/destroy').parse(def);         // P13: every destroy wording, read once (e.rd)
   require('./read/play_from_zone').parse(def);  // P15: what may be played or cast, from where, for how long (e.rd)
+  require('./read/sacrifice_forced').parse(def); // P16: who sacrifices what, when (e.rd); def.rdSac (can't be sacrificed)
   return def;
 }
 
