@@ -14,6 +14,12 @@
 //   ran        clean, but it uses a part nobody has verified (so it may run and do the wrong thing)
 //   verified   clean, every part it uses is listed in engine2/sim/parts-verified.json, and the reading check
 //              (scripts/playtest-reading-check.js, engine2/fixtures/reading-flags.json) raises nothing on it
+// "The deck check never saw this work" is not always a fault: an engine fix changes how the sparring games go, and a
+// line that used to come up no longer does (a creature that now gets its bonus stays home, so nothing dies). Such a
+// card is cleared ONLY by proof (Will, 9 Dec): an entry in engine2/fixtures/card-lock-proven.json naming a test script
+// that is in the `npm test` chain and plays that card by name (in the script, or in the fixture file the entry names,
+// which must be in the chain too). Every other kind of problem is never cleared this way.
+//
 // A card's parts: each effect type it uses, "trigger:<event>" for each triggered ability, "activated" for each
 // activated ability (its cost and timing), "keyword:<name>" for each keyword it has, "replacement" for each
 // replacement ability, "restriction:<kind>" for each restriction on the card, "cost:additional" / "cost:alternative",
@@ -40,6 +46,25 @@ const HOUSE_DIR = path.join(ROOT, 'engine2', 'fixtures', 'decks');
 const BASELINE = path.join(ROOT, 'engine2', 'fixtures', 'card-lock.json');
 const PARTS = path.join(ROOT, 'engine2', 'sim', 'parts-verified.json');
 const READING = path.join(ROOT, 'engine2', 'fixtures', 'reading-flags.json');
+const PROVEN = path.join(ROOT, 'engine2', 'fixtures', 'card-lock-proven.json');
+const UNSEEN = /^the deck check never saw this work/;
+/** The cards whose "never saw this work" is answered by a table test: Map card -> test script, only entries that hold up. */
+function provenCards(file, root) {
+  const out = new Map(); let j = {}, chain = '';
+  try { j = JSON.parse(fs.readFileSync(file || PROVEN, 'utf8')).cards || {}; chain = JSON.parse(fs.readFileSync(path.join(root || ROOT, 'package.json'), 'utf8')).scripts.test || ''; } catch (_) { return out; }
+  for (const [card, e] of Object.entries(j)) {
+    const t = e && e.test, f = e && e.fixture; if (!t || !chain.includes('node ' + t) || (f && !chain.includes(f))) continue;
+    let src = ''; try { src = fs.readFileSync(path.join(root || ROOT, f || t), 'utf8'); } catch (_) { continue; }
+    if (src.includes(card.split(' // ')[0])) out.set(card, t);
+  }
+  return out;
+}
+/** Problems with a proven card's "never saw this work" reasons taken out (a card left with no reason is clean). */
+function dropProven(prob, proven) {
+  const out = {};
+  for (const [card, reasons] of Object.entries(prob)) { const r = proven.has(card) ? reasons.filter(x => !UNSEEN.test(x)) : reasons; if (r.length) out[card] = r; }
+  return out;
+}
 const OWNER_BASELINE = process.env.PLAYTEST_OWNER_LOCK || path.join(os.homedir(), 'dev', 'playtest-notes', 'lock', 'owner-card-lock.json');
 // House decks their agents reported strictly clean (the full check passed on af20cc2, 9 Dec): --ready
 const READY = ['chulane-blink', 'sythis-enchantress', 'talrand-spellslinger', 'meren-reanimator', 'muldrotha-graveyard', 'korvold-aristocrats',
@@ -105,7 +130,8 @@ function lockSnapshot(snap, deck, spar) {
   const maps = [st, cp.records];
   if (cp.coverage) maps.push(DC.coverageRecords(snap, cp.coverage));
   const { problems } = DC.problemsOf(snap, maps);
-  const prob = {}; for (const p of problems) prob[p.card] = p.reasons.slice().sort();
+  let prob = {}; for (const p of problems) prob[p.card] = p.reasons.slice().sort();
+  prob = dropProven(prob, provenCards());
   const vp = verifiedParts(), flagged = readingFlagged(), readingKnown = fs.existsSync(READING);
   const cards = {};
   const byName = new Map(((sim.loadDeck(snap).unique) || []).filter(Boolean).map(d => [d.frontName || d.name, d]));
@@ -260,4 +286,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch(e => { console.error(e); process.exit(2); });
-module.exports = { partsOf, compare, baselineOf, cleanState };
+module.exports = { partsOf, compare, baselineOf, cleanState, provenCards, dropProven };

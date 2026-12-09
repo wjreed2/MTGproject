@@ -1,0 +1,7 @@
+{
+  "about": "Cards whose \"the deck check never saw this work\" in the card lock is answered by a table test that plays the card by name (scripts/playtest-card-lock.js). An entry counts only while its test (and fixture, if named) is in the npm test chain.",
+  "cards": {
+    "Gwenna, Eyes of Gaea": { "test": "scripts/sim-part-add_mana-colours-test.js", "why": "any-colour mana changed how the sparring games go; her cast trigger is played in the table test" },
+    "Valley Floodcaller": { "test": "scripts/sim-part-add_mana-colours-test.js", "why": "any-colour mana changed how the sparring games go; its noncreature-spell trigger is played in the table test" }
+  }
+}
