@@ -4418,7 +4418,7 @@ class Game {
   activatable(obj, rec) {
     const a = rec.a; let c = a.cost || {};
     const rd = RA.read(a, obj.def);
-    if (rd.elsewhere && rd.elsewhere !== 'equip') return null;                                      // crew, turning face up, level up, …: their own paths
+    if (rd.elsewhere && rd.elsewhere !== 'equip' && !(rd.elsewhere === 'level' && rec.levelUp)) return null;   // crew, turning face up, …: their own paths (a Class's "Level N" is paid here)
     if (this.table && this.table.splitSecond() && !isManaAbility(a)) return null;                   // 702.61a
     if (this.table && this.table.cantActivateWhy(this, obj)) return null;                             // Linvala, Karn, Cursed Totem, Grand Abolisher
     if (obj.zone !== 'battlefield' || (!rec.granted && !this.active(obj, rec))) return null;

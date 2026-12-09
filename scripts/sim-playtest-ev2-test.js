@@ -499,8 +499,8 @@ for (const [name, other, what, keep] of [['Covetous Dragon', 'Ornithopter', 'art
   const pd = put(me, 'Phyrexian Devourer');
   const lib = me.you.library, hg = lib.find(o => o.def.name === 'Hill Giant'), sw = lib.find(o => o.def.name === 'Engulfing Slagwurm');
   lib.splice(lib.indexOf(hg), 1); lib.splice(lib.indexOf(sw), 1); lib.unshift(hg, sw);
-  // NOT verified: the cost "Exile the top card of your library" is not read (the card stays blocking). The state trigger alone:
-  check('Phyrexian Devourer: its activated ability (cost "exile the top card of your library") cannot be activated: not verified', !me.activatable(pd, recOf(pd, 'Exile the top card')));
+  // The cost "Exile the top card of your library" is read since P11 (read/activated.js exile_top): the ability can be activated.
+  check('Phyrexian Devourer: its activated ability (cost "exile the top card of your library") can be activated (P11)', !!me.activatable(pd, recOf(pd, 'Exile the top card')));
   me.addCounter(pd, '+1/+1', 5); me.sba(); me.flush();
   check('Phyrexian Devourer (state trigger only): 6/6: nothing', pd.zone === 'battlefield', pd.zone);
   me.addCounter(pd, '+1/+1', 1); me.sba(); me.flush();
