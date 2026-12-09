@@ -2136,7 +2136,8 @@
      "the engine can't yet do: You lose life equal to that spell's mana value."
     ],
     "Liliana of the Veil": [
-     "the deck check never saw this work: −6: Separate all permanents target player controls into two piles."
+     "the deck check never saw this work: −6: Separate all permanents target player controls into two piles.",
+     "the engine can't yet do: −6: Separate all permanents target player controls into two piles."
     ],
     "Liliana, Waker of the Dead": [
      "the deck check never saw this work: Each opponent who can't loses 3 life.",
@@ -2150,7 +2151,7 @@
     "Pox": [
      "the deck check never saw this work: Each player loses a third of their life, then discards a third of the cards in their hand, then sacrifices a third of the creatures they control of their choice, then sacrifices a third of the lands they control of their choice.",
      "the deck check never saw this work: Round up each time.",
-     "the engine can't yet do: Each player loses a third of their life, then discards a third of the cards in their hand, then sacrifices a third of the creatures they control of their choice, then sacrifices a third of the lands they control of their choice. Round up each time.",
+     "the engine can't yet do: Each player loses a third of their life, then discards a third of the cards in their hand, then sacrifices a third of the creatures they control of their choice, then sacrifices a third of the lands they control of their choice.",
      "the engine can't yet do: Round up each time."
     ],
     "Syphon Mind": [
@@ -2162,8 +2163,7 @@
      "the deck check never saw this work: {T}: Target player loses 3 life unless they sacrifice a nonland permanent of their choice or discard a card."
     ],
     "Vona's Hunger": [
-     "the deck check never saw this work: Each opponent sacrifices a creature of their choice.",
-     "the deck check never saw this work: If you have the city's blessing, instead each opponent sacrifices half the creatures they control of their choice, rounded up."
+     "the deck check never saw this work: Each opponent sacrifices a creature of their choice."
     ]
    }
   },
@@ -2557,7 +2557,6 @@
      "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead."
     ],
     "Fandaniel, Telophoroi Ascian": [
-     "the deck check never saw this work: At the beginning of your end step, each opponent may sacrifice a nontoken creature of their choice.",
      "the deck check never saw this work: Each opponent who doesn't loses 2 life for each instant and sorcery card in your graveyard.",
      "the engine can't yet do: Each opponent who doesn't loses 2 life for each instant and sorcery card in your graveyard."
     ],
@@ -3154,7 +3153,8 @@
      "the engine can't yet do: Will of the Planeswalkers — Starting with you, each player votes for planeswalk or chaos."
     ],
     "Phyrexian Triniform": [
-     "the deck check never saw this work: Encore {12} ({12}, Exile this card from your graveyard: For each opponent, create a token copy that attacks that opponent this turn if able. They gain haste. Sacrifice them at the beginning of the next end step. Activate only as a sorcery.)"
+     "the deck check never saw this work: Encore {12} ({12}, Exile this card from your graveyard: For each opponent, create a token copy that attacks that opponent this turn if able. They gain haste. Sacrifice them at the beginning of the next end step. Activate only as a sorcery.)",
+     "the engine can't yet do: When this creature dies, create three 3/3 colorless Phyrexian Golem artifact creature tokens. Encore {12} ({12}, Exile this card from your graveyard: For each opponent, create a token copy that attacks that opponent this turn if able. They gain haste. Sacrifice them at the beginning of the next end step. Activate only as a sorcery.)"
     ],
     "Scrap Trawler": [
      "the deck check never saw this work: Whenever this creature dies or another artifact you control is put into a graveyard from the battlefield, return to your hand target artifact card in your graveyard with lesser mana value."
@@ -3242,7 +3242,6 @@
      "the engine can't yet do: {2}, Sacrifice ED-E: Draw a card, then draw an additional card for each quest counter on ED-E."
     ],
     "Entrapment Maneuver": [
-     "the deck check never saw this work: You create X 1/1 white Soldier creature tokens, where X is that creature's toughness.",
      "the engine can't yet do: You create X 1/1 white Soldier creature tokens, where X is that creature's toughness."
     ],
     "Gary Clone": [
@@ -3254,10 +3253,6 @@
     ],
     "Kellogg, Dangerous Mind": [
      "the deck check never saw this work: Sacrifice five Treasures: Gain control of target creature for as long as you control Kellogg."
-    ],
-    "Legate Lanius, Caesar's Ace": [
-     "the deck check never saw this work: Decimate — When Legate Lanius enters, each opponent sacrifices a tenth of the creatures they control of their choice, rounded up.",
-     "the engine can't yet do: Decimate — When Legate Lanius enters, each opponent sacrifices a tenth of the creatures they control of their choice, rounded up."
     ],
     "Lethal Scheme": [
      "the deck check never saw this work: Destroy target creature or planeswalker.",
@@ -3350,9 +3345,6 @@
     "Epochrasite": [
      "the deck check never saw this work: When this creature dies, exile it with three time counters on it and it gains suspend.",
      "the engine can't yet do: This creature enters with three +1/+1 counters on it if you didn't cast it from your hand. When this creature dies, exile it with three time counters on it and it gains suspend."
-    ],
-    "Feldon of the Third Path": [
-     "the deck check never saw this work: Sacrifice it at the beginning of the next end step."
     ],
     "Goblin Welder": [
      "the deck check never saw this work: If both targets are still legal as this ability resolves, that player simultaneously sacrifices the artifact and returns the artifact card to the battlefield.",
@@ -4449,7 +4441,8 @@
     "Canoptek Wraith": [
      "the deck check never saw this work: If you do, choose a land you control.",
      "the deck check never saw this work: Then search your library for up to two basic land cards which have the same name as the chosen land, put them onto the battlefield tapped, then shuffle.",
-     "the engine can't yet do: If you do, choose a land you control."
+     "the deck check never saw this work: Transdimensional Scout — When this creature deals combat damage to a player, you may pay {3} and sacrifice it.",
+     "the engine can't yet do: Transdimensional Scout — When this creature deals combat damage to a player, you may pay {3} and sacrifice it."
     ],
     "Convergence of Dominion": [
      "the engine can't yet do: Dynastic Command Node — As long as you control your commander, activated abilities of cards in your graveyard cost {2} less to activate."
@@ -4654,7 +4647,9 @@
     ],
     "Angelic Aberration": [
      "the deck check never saw this work: Create that many 4/4 colorless Eldrazi Angel creature tokens with flying and vigilance.",
-     "the deck check never saw this work: When this creature enters, sacrifice any number of creatures each with base power or toughness 1 or less."
+     "the deck check never saw this work: When this creature enters, sacrifice any number of creatures each with base power or toughness 1 or less.",
+     "the engine can't yet do: Create that many 4/4 colorless Eldrazi Angel creature tokens with flying and vigilance.",
+     "the engine can't yet do: When this creature enters, sacrifice any number of creatures each with base power or toughness 1 or less."
     ],
     "Elder Deep-Fiend": [
      "the deck check never saw this work: When you cast this spell, tap up to four target permanents."
@@ -4909,10 +4904,6 @@
      "the deck check never saw this work: After this phase, there is an additional combat phase.",
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, untap it."
     ],
-    "Desecration Demon": [
-     "the deck check never saw this work: At the beginning of each combat, any opponent may sacrifice a creature of their choice.",
-     "the deck check never saw this work: If a player does, tap this creature and put a +1/+1 counter on it."
-    ],
     "Indulgent Tormentor": [
      "the deck check never saw this work: At the beginning of your upkeep, draw a card unless target opponent sacrifices a creature of their choice or pays 3 life.",
      "the engine can't yet do: At the beginning of your upkeep, draw a card unless target opponent sacrifices a creature of their choice or pays 3 life."
@@ -5114,8 +5105,8 @@
      "the deck check never saw this work: Untap that creature."
     ],
     "Star Athlete": [
-     "the deck check never saw this work: If they don't, this creature deals 5 damage to that player.",
-     "the deck check never saw this work: Whenever this creature attacks, choose up to one target nonland permanent."
+     "the deck check never saw this work: Its controller may sacrifice it.",
+     "the engine can't yet do: Its controller may sacrifice it."
     ],
     "Vulshok Battlemaster": [
      "the deck check never saw this work: When this creature enters, attach all Equipment on the battlefield to it."
