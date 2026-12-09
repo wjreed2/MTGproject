@@ -120,6 +120,7 @@ function classify(e, rd, w, at, def, a) {
   // another part's reader does this clause with its own effect (Suplex's "if that creature would die this turn, exile it
   // instead": read/damage.js dieExile)
   if (e.rdBy) return set('by', { by: e.rdBy });
+  if (/^exile (?:one|it) face down/.test(w) && def && def.keywords && def.keywords.has && def.keywords.has('hideaway')) return set('hideaway');
   // a replacement's "instead" (rules.js reads the replacement; Dauthi Voidwalker, Rest in Peace)
   if (a && a.kind === 'replacement') return set('replace');
   if (from === 'stack' && /\binstead of putting it into (?:your|its owner's) graveyard as it resolves\b/.test(w)) return set('stack_instead');
@@ -134,7 +135,6 @@ function classify(e, rd, w, at, def, a) {
     if (m && c) return set('later', { what: /token/.test(m[1]) ? 'made_tokens' : 'last', when: c[1] === 'upkeep' ? 'upkeep' : 'end', condRead: true }); }
 
   if (/^imprint\b[^.]*exile target land you control/.test(at)) return set('imprint', { from: 'battlefield' });
-  if (/^exile (?:one|it) face down/.test(w) && def && def.keywords && def.keywords.has && def.keywords.has('hideaway')) return set('hideaway');
   if (/\bairbend\b/.test(w) || e.keyword === 'airbend') return set('airbend', { spare: /choose up to one target creature, then/.test(w) });
   if (/^exile x target creatures$/.test(w) || /(?:^|\.\s+)its controller manifests the top card of their library(?:\.|$)/m.test(at)) return set('x_creatures');
 

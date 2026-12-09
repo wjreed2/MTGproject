@@ -4434,7 +4434,8 @@ function exileCard(h, c, rd, opts) {
   return ok;
 }
 // The players a library / graveyard / hand exile reaches, in turn order: `whose` from the reading.
-function exilePlayers(g, e, ctx, whose) {
+function exilePlayers(g, e, ctx, whose) { return exilePlayers0(g, e, ctx, whose).filter(h => h && h.you); }
+function exilePlayers0(g, e, ctx, whose) {
   const living = g.table ? g.livingOpps() : [];
   if (whose === 'you') return [g];
   if (whose === 'each_player') return [g].concat(living.map(p => p.game));
@@ -4541,7 +4542,7 @@ function exileBy(g, e, ctx, rd) {
       const ps = exilePlayers(g, e, ctx, rd.whose === 'that' || rd.whose === 'target' ? 'that' : rd.whose);
       if (!ps.length && rd.whose !== 'you' && g.table) {          // no player named yet: the opponent with the most cards in library
         const lead = g.livingOpps().slice().sort((a, b) => b.game.you.library.length - a.game.you.library.length)[0];
-        if (lead) ps.push(lead.game);
+        if (lead && lead.game) ps.push(lead.game);
       }
       const n = rd.untilNonland ? 99 : F.quantity(g, e.n, ctx, 1);
       if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'exile amount: ' + ((e.n && e.n.formula) || rd.words));
