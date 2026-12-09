@@ -758,11 +758,9 @@
      "the deck check never saw this work: If this spell was cast from a graveyard, copy that spell twice instead."
     ],
     "Jaya Ballard": [
-     "the deck check never saw this work: +1: Discard up to three cards, then draw that many cards.",
      "the deck check never saw this work: Spend this mana only to cast instant or sorcery spells.",
      "the deck check never saw this work: −8: You get an emblem with \"You may cast instant and sorcery spells from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead.\"",
      "the engine can't yet do: +1: Add {R}{R}{R}. Spend this mana only to cast instant or sorcery spells. +1: Discard up to three cards, then draw that many cards. −8: You get an emblem with \"You may cast instant and sorcery spells from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead.\"",
-     "the engine can't yet do: +1: Discard up to three cards, then draw that many cards.",
      "the engine can't yet do: −8: You get an emblem with \"You may cast instant and sorcery spells from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead.\""
     ],
     "Karplusan Minotaur": [
@@ -2146,10 +2144,6 @@
      "the engine can't yet do: Each player loses a third of their life, then discards a third of the cards in their hand, then sacrifices a third of the creatures they control of their choice, then sacrifices a third of the lands they control of their choice.",
      "the engine can't yet do: Round up each time."
     ],
-    "Syphon Mind": [
-     "the deck check never saw this work: You draw a card for each card discarded this way.",
-     "the engine can't yet do: You draw a card for each card discarded this way."
-    ],
     "Tergrid, God of Fright": [
      "the deck check never saw this work: {3}{B}: Untap Tergrid's Lantern.",
      "the deck check never saw this work: {T}: Target player loses 3 life unless they sacrifice a nonland permanent of their choice or discard a card."
@@ -2575,10 +2569,6 @@
     ],
     "Path of Ancestry": [
      "the deck check never saw this work: When that mana is spent to cast a creature spell that shares a creature type with your commander, scry 1."
-    ],
-    "Syphon Mind": [
-     "the deck check never saw this work: You draw a card for each card discarded this way.",
-     "the engine can't yet do: You draw a card for each card discarded this way."
     ]
    }
   },
@@ -4226,10 +4216,6 @@
     "Tawnos, Urza's Apprentice": [
      "the deck check never saw this work: {U}{R}, {T}: Copy target activated or triggered ability you control from an artifact source."
     ],
-    "Thirst for Knowledge": [
-     "the deck check never saw this work: Then discard two cards unless you discard an artifact card.",
-     "the engine can't yet do: Then discard two cards unless you discard an artifact card."
-    ],
     "Thopter Assembly": [
      "the deck check never saw this work: At the beginning of your upkeep, if you control no Thopters other than this creature, return this creature to its owner's hand and create five 1/1 colorless Thopter artifact creature tokens with flying.",
      "the engine can't yet do: At the beginning of your upkeep, if you control no Thopters other than this creature, return this creature to its owner's hand and create five 1/1 colorless Thopter artifact creature tokens with flying."
@@ -4479,10 +4465,6 @@
      "the deck check never saw this work: Draw two cards, then amass Zombies X, where X is the number of cards in your hand.",
      "the deck check never saw this work: This spell can't be countered. Draw two cards, then amass Zombies X, where X is the number of cards in your hand."
     ],
-    "Forgotten Creation": [
-     "the deck check never saw this work: At the beginning of your upkeep, you may discard all the cards in your hand.",
-     "the deck check never saw this work: If you do, draw that many cards."
-    ],
     "Gate to the Afterlife": [
      "the deck check never saw this work: {2}, {T}, Sacrifice this artifact: Search your graveyard, hand, and/or library for a card named God-Pharaoh's Gift and put it onto the battlefield."
     ],
@@ -4526,7 +4508,9 @@
      "the deck check never saw this work: As long as this card is in your graveyard and you control a Mountain, creatures you control have haste."
     ],
     "Banon, the Returners' Leader": [
-     "the engine can't yet do: Pray — Once during each of your turns, you may cast a creature spell from among cards in your graveyard that were put there from anywhere other than the battlefield this turn."
+     "the deck check never saw this work: Whenever you attack, you may pay {1} and discard a card.",
+     "the engine can't yet do: Pray — Once during each of your turns, you may cast a creature spell from among cards in your graveyard that were put there from anywhere other than the battlefield this turn.",
+     "the engine can't yet do: Whenever you attack, you may pay {1} and discard a card."
     ],
     "Celes, Rune Knight": [
      "the deck check never saw this work: Whenever one or more other creatures you control enter, if one or more of them entered from a graveyard or was cast from a graveyard, put a +1/+1 counter on each creature you control.",
@@ -4600,6 +4584,7 @@
      "the engine can't yet do: If you do, draw two cards and each opponent loses life equal to the mana value of the sacrificed permanent."
     ],
     "Snort": [
+     "the deck check never saw this work: Each player may discard their hand and draw five cards.",
      "the deck check never saw this work: Then Snort deals 5 damage to each opponent who discarded their hand this way.",
      "the engine can't yet do: Then Snort deals 5 damage to each opponent who discarded their hand this way."
     ],
@@ -4773,11 +4758,6 @@
     "Map the Frontier": [
      "the deck check never saw this work: Search your library for up to two basic land cards and/or Desert cards, put them onto the battlefield tapped, then shuffle.",
      "the engine can't yet do: Search your library for up to two basic land cards and/or Desert cards, put them onto the battlefield tapped, then shuffle."
-    ],
-    "Nantuko Cultivator": [
-     "the deck check never saw this work: Put that many +1/+1 counters on this creature and draw that many cards.",
-     "the deck check never saw this work: When this creature enters, you may discard any number of land cards.",
-     "the engine can't yet do: Put that many +1/+1 counters on this creature and draw that many cards."
     ],
     "Sand Scout": [
      "the deck check never saw this work: When this creature enters, if an opponent controls more lands than you, search your library for a Desert card, put it onto the battlefield tapped, then shuffle.",
