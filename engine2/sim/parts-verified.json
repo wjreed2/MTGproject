@@ -216,7 +216,7 @@
       "a branch's \"those creatures\" when the data gave its effects no target"
     ],
     "cards_in_table": 32,
-    "unread_wordings": 1241,
+    "unread_wordings": 669,
     "test": "scripts/sim-part-branch-test.js",
     "reader": "engine2/sim/read/branch.js",
     "verified": "2026-12-09",

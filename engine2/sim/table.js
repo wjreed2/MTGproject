@@ -80,14 +80,23 @@ function protectedFrom(g, obj, from, opts) {
   const fc = colourNow(from);
   for (const t of texts) {
     const re = /protection from ([^.\n]+)/ig; let m;
-    while ((m = re.exec(t))) if (protHits(g, m[1].toLowerCase(), from, fc)) return true;
+    while ((m = re.exec(t))) if (m[1].toLowerCase().split(/,?\s*(?:and\s+)?from\s+/).some(q => q && protHits(g, q.trim(), from, fc, obj))) return true;
   }
   return false;
 }
 // a creature type in a protection line, plural ("from Wizards", "from Elves", "from Dwarves")
 const singular = w => (/ves$/.test(w) ? w.replace(/ves$/, w === 'elves' ? 'f' : 'f') : w.replace(/s$/, ''));
 /** Does the quality `w` ("black and from green", "mana value 3 or less", "planeswalkers and from wizards") cover `from`? */
-function protHits(g, w, from, fc) {
+function protHits(g, w, from, fc, obj) {
+  // qualities judged against the protected permanent `obj` and who controls what (read/grant_keyword.js protQuality)
+  const ctl = o => (o && (o.home || o.g)) || g;
+  { const m = /^non-([a-z]+) creatures$/.exec(w); if (m) return !!from.def.isCreature && !(from.def.subLc || []).includes(m[1]); }
+  if (/^creatures your opponents control$/.test(w)) return !!from.def.isCreature && !!obj && ctl(from) !== ctl(obj);
+  if (/^each of your opponents$/.test(w)) return !!obj && ctl(from) !== ctl(obj);
+  if (/^its colou?rs$/.test(w)) return !!obj && colourNow(obj).some(c => fc.includes(c));
+  if (/^the colou?rs of permanents you control$/.test(w)) return !!obj && ctl(obj).bf.some(o => colourNow(o).some(c => fc.includes(c)));
+  { const m = /^(odd|even) mana values$/.exec(w); if (m) return ((from.def.mv || 0) % 2 === 1) === (m[1] === 'odd'); }
+  if (/^each mana value among artifacts you control$/.test(w)) return !!obj && ctl(obj).bf.some(o => o.def.types.has('artifact') && (o.def.mv || 0) === (from.def.mv || 0));
   if (/everything/.test(w) || (/\bcreatures\b/.test(w) && from.def.isCreature)) return true;
   if (/^colorless\b/.test(w) && !fc.length) return true;
   { const mv = /\bmana value (\d+) or (less|greater)\b/.exec(w); if (mv) { const v = from.def.mv || 0; if (mv[2] === 'less' ? v <= +mv[1] : v >= +mv[1]) return true; } }
@@ -239,6 +248,7 @@ class Table {
   }
   /** The cleanup step: damage and "until end of turn" effects wear off everywhere (a copy until end of turn: Cursed Mirror). */
   cleanup() {
+    for (const v of this.games) if (v.sacLateFlash) v.sacLateFlash();      // Necromancy cast at instant speed (Game#noteFlashCast)
     for (const v of this.games) { for (const o of v.bf) { o.damage = 0; v.expireMods(o, m => m.until === 'eot'); if (o.cloneUntil) { o.def = o.frontDef; o.frontDef = null; o.cloneUntil = null; v.note(`    ${o.def.name} is itself again`); } } v.dirty(); }
     this.settle();
   }

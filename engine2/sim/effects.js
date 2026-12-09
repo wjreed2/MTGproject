@@ -197,7 +197,8 @@ function hexFromBlocks(g, x, src) {
   const from = hexFromOf(xh, x);
   if (!from.length) return false;
   const cols = src.def.colors || [];
-  return from.some(c => (c === 'mono' ? cols.length === 1 : c === 'multi' ? cols.length > 1 : cols.includes(c)));
+  const hit = c => (Array.isArray(c) ? c.some(hit) : c === 'mono' ? cols.length === 1 : c === 'multi' ? cols.length > 1 : c === 'own' ? (x.def.colors || []).some(k => cols.includes(k)) : c.length > 1 ? !!(src.def.types && src.def.types.has(c)) : cols.includes(c));
+  return from.some(hit);
 }
 /** The colours a permanent has hexproof from: its mods (Skrelv) and printed "Hexproof from <colour>" lines. */
 function hexFromOf(h, x) {
@@ -316,7 +317,7 @@ function copyStackSpell(g, item, n, why, opts) {
 }
 /** Choose the targets of an effect list now, without doing anything. */
 /** "Choose target creature card in your graveyard. If that card's mana value is …" (Meren of Clan Nel Toth): a branch whose own target is the card. */
-const isThatCardBranch = e => !!(e && e.op === 'branch' && e.target && e.target.object && e.target.object.zone === 'graveyard' && /\bthat card\b/i.test((e.condition && e.condition.text) || ''));
+const isThatCardBranch = e => !!(e && e.op === 'branch' && e.target && e.target.object && e.target.object.zone === 'graveyard' && !!RB.flow(e.condition, 0));
 /** Its card: one that meets the condition when there is one (the AI's preference), else any; the person is asked (chooseCards). */
 function chooseThatCard(g, e, ctx) {
   const f = Object.assign({}, e.target.object, { zone: null, controller: null });
@@ -381,7 +382,7 @@ function announce(g, list, ctx) {
           if (/^you may pay \{x\}\. if you do$/i.test(ct.trim())) { const xo = g._xOpen, rx = g._runX; g._xOpen = g.isHuman ? Infinity : g.available(); g._runX = null; try { walk(e.sub, depth + 1); } finally { g._xOpen = xo; g._runX = rx; } continue; }
           walk(e.sub, depth + 1); continue;
         }
-        if (e.condition && /^you may pay any amount of \{/i.test(String(e.condition.text || '').trim())) continue;   // Leyline Tyrant: the amount (and target) on resolution
+        if (e.condition && !!RB.flow(e.condition, 1)) continue;   // Leyline Tyrant: the amount (and target) on resolution
         // Volo: "Draw a card for each creature type noted for target permanent you control named Volo's Journal" — the target
         // is in the amount: the Journal is chosen now (the fullest of that name; it is legendary, so there is one).
         { const vm = e.n && e.n.of && /^creature types? noted for target permanent you control named (.+)$/i.exec(String(e.n.of.text || '').trim());
@@ -481,7 +482,7 @@ const drawAnnounces = e => !!(e && e.op === 'draw' && e.rd && (e.rd.who === 'tar
 const drawNotPlayerTarget = e => !!(e && e.op === 'draw' && e.rd && e.rd.chooser !== 'other' && (e.rd.who === 'target_players' || e.rd.thatIs === 'chosen' || /^(?:chosen_opponent|chosen_player|you|each_player|each_opponent|each_other|that|controller|owner|opps_of|those)$/.test(e.rd.who || '') || (e.rd.form !== 'draw' && e.rd.form !== 'steal_draws')));
 const playerTargeted = (e, ctx) => !!playerWho(e) && !drawNotPlayerTarget(e) && !chosenOppEffect(e, ctx) && (TP_TEXT.test(e.text || '') || (!e.text && (!ctx || ctx.tpLast === undefined)));
 // An opponent with hexproof (702.11b) is not a legal target of this player's spells and abilities, on choice or on resolution.
-const playerLegal = (g, p, src) => !!p && (p.self ? !g.eliminated && !g.you.protected && !g.playerShroud() && !(src && g.playerProtFrom(src)) : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof() && !(src && p.opp.game.playerProtFrom(src)));   // protection from everything (702.16b), shroud (702.18): no target
+const playerLegal = (g, p, src) => !!p && (p.self ? !g.eliminated && !g.you.protected && !g.playerShroud() && !(src && g.playerProtFrom(src)) : !!p.opp && !p.opp.dead && !p.opp.game.playerHexproof() && !(src && p.opp.game.playerProtFrom(src)) && !(src && p.opp.game.playerHexFrom && p.opp.game.playerHexFrom(src)));   // protection from everything (702.16b), shroud (702.18): no target
 /** The player an effect targets: chosen on announce (`ai` gives the AI's pick), read back on resolution. */
 /**
  * "…for each card in target opponent's / target player's hand": the amount's player is a target of its own (chosen as the
@@ -1265,7 +1266,7 @@ const OPS = {
   draw(g, e, ctx) { return drawOp(g, e, ctx); },
   discard(g, e, ctx) {
     // "Each player who can't discards a card" (Plaguecrafter): only the players the sacrifice before it found nothing for.
-    if (/^each (?:player|opponent) who can'?t$/i.test(String((e.condition && e.condition.text) || '').trim())) {
+    if (!!RB.flow(e.condition, 2)) {
       if (ctx.announcing || !ctx.couldntWho) return false;
       const k = F.quantity(g, e.n, ctx, 1); let did = false;
       for (const h of ctx.couldntWho) { if (h.eliminated) continue; const picks = h.pilot.chooseDiscard(h, Math.min(k, h.you.hand.length)); for (const o of picks) { h.discard(o); did = true; } if (picks.length) g.note(`    ${h.name} could not sacrifice and discards ${picks.length === 1 ? picks[0].def.name : picks.length + ' cards'}`); }
@@ -1372,7 +1373,7 @@ const OPS = {
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
     const s = side(e, ctx, 'you');
     // "then each player who drew a card this way gains 1 life" (Kwain): the players the draw before this recorded.
-    if (/^each player who drew a card this way$/i.test(String((e.condition && e.condition.text) || '').trim()) && ctx.drewWho) {
+    if (!!RB.flow(e.condition, 3) && ctx.drewWho) {
       for (const h of ctx.drewWho) { if (h === g) g.gainLife(n); else if (h.gainLife) h.gainLife(n); else h.life += n; }
       return ctx.drewWho.length > 0;
     }
@@ -1412,7 +1413,7 @@ const OPS = {
     // "…loses 3 life unless they discard a card": each opponent chooses.
     const dm = /unless (?:they|that player|he or she) [a-z ,]*?discards? (a|an|one|two|three|\d+) cards?/i.exec(e.text || '');
     const cards = dm ? ({ a: 1, an: 1, one: 1, two: 2, three: 3 }[dm[1].toLowerCase()] || +dm[1] || 1) : 0;
-    const handless = e.condition && /^with no cards in hand$/i.test(String(e.condition.text || '').trim());     // "each opponent with no cards in hand loses 10 life" (Tinybones)
+    const handless = e.condition && !!RB.flow(e.condition, 4);     // "each opponent with no cards in hand loses 10 life" (Tinybones)
     for (const o of oppsFor(g, s)) { if (handless && (o.game ? o.game.you.hand.length : o.hand) > 0) continue; if (cards && g.oppDiscardsInstead(o, cards, n)) continue; g.loseLifeOpp(o, n); }
     return n > 0;
   },
@@ -2548,7 +2549,11 @@ const OPS = {
     if (rd.form === 'player_hexproof') {
       if (ctx.announcing) return false;
       if (!g.table) { skip(g, ctx, 'player hexproof away from a table: not modelled'); return false; }
-      g.youHexproof = g.table.turnId(); g.note(`    ${g.name} has hexproof until end of turn`);
+      // until end of turn, or "until your next turn" (Blossoming Calm: ends as that player's next turn starts, Game#untap);
+      // shroud (Gilded Light): their own spells and abilities can't target them either (Game#playerShroud)
+      const mark = rd.until === 'next_turn' ? 'next' : g.table.turnId();
+      if (rd.shroud) g.youShroud = mark; else g.youHexproof = mark;
+      g.note(`    ${g.name} has ${rd.shroud ? 'shroud' : 'hexproof'} until ${rd.until === 'next_turn' ? 'their next turn' : 'end of turn'}`);
       return true;
     }
     // "Until end of turn, each creature card in your graveyard gains escape" (The Grim Captain's Locker): those cards, this turn
@@ -2564,8 +2569,8 @@ const OPS = {
     if (rd.form === 'flash_turn') {
       if (ctx.announcing) return false;
       const key = g.table ? g.table.turnId() : g.turnKey;
-      g.flashTurn = (g.flashTurn || []).filter(f => (f.seq != null ? f.seq === (g.turnSeq || 0) : f.key === key)).concat(rd.until === 'next_turn' ? { seq: g.turnSeq || 0, type: rd.spellType } : { key, type: rd.spellType });
-      g.note(`    ${g.name} may cast ${rd.spellType ? rd.spellType + ' ' : ''}spells this turn as though they had flash`);
+      g.flashTurn = (g.flashTurn || []).filter(f => (f.seq != null ? f.seq === (g.turnSeq || 0) : f.key === key)).concat(rd.until === 'next_turn' ? { seq: g.turnSeq || 0, type: rd.spellType } : { key, type: rd.spellType, next: !!rd.next });
+      g.note(rd.next ? `    ${g.name} may cast the next ${rd.spellType ? rd.spellType + ' ' : ''}spell this turn as though it had flash` : `    ${g.name} may cast ${rd.spellType ? rd.spellType + ' ' : ''}spells this turn as though they had flash`);
       return true;
     }
     if (rd.form === 'player_shroud' || rd.form === 'player_hexproof_static' || rd.form === 'card_grant' || rd.form === 'read_elsewhere') return false;   // a static of the player's (Game#playerStatic)
@@ -2593,6 +2598,15 @@ const OPS = {
     if (rd.form === 'protection') {
       // 702.16: the quality, read where damage, blocking, targeting and attachment are decided (table.protectedFrom).
       let prot = rd.prot;
+      // "protection from each of that creature's colors" (Éowyn: the creature her trigger exiled), "… that spell's colors"
+      // (Opal Titan: the spell that triggered it): its colours as this resolves; colourless gives nothing
+      if (rd.protRef) {
+        const ref = rd.protRef === 'spell' ? (ctx.evt && ctx.evt.obj) : ((ctx.itNow && ctx.itNow[0]) || (ctx.lastPicked && ctx.lastPicked[0]) || (ctx.picked && [...ctx.picked.values()].flat().find(x => x && x.def)) || null);
+        const cols = ref && ref.def ? (ref.def.colors || []) : null;
+        if (!cols) { skip(g, ctx, 'grant_keyword: protection from the colours of something not found'); return false; }
+        if (!cols.length) { g.note(`    ${ref.def.name} is colourless: no protection`); return false; }
+        prot = 'from ' + cols.map(c => COLOUR_WORD[c]).join(' and from ');
+      }
       if (rd.protChoose === 'colour' && rd.protAlso && targets.length) {
         // a choice among a fixed quality and a colour (pilot.chooseProtection; the person is asked: human.js)
         const q = g.pilot.chooseProtectionQuality ? g.pilot.chooseProtectionQuality(g, ctx.src, [rd.protAlso, 'W', 'U', 'B', 'R', 'G'], targets) : 'W';
@@ -2603,6 +2617,12 @@ const OPS = {
         const t = targets.length ? (g.pilot.chooseCardType ? g.pilot.chooseCardType(g, ctx.src, CARD_TYPES, targets) : 'creature') : null;
         if (!t) return false;
         prot = 'from ' + TYPE_PLURAL[t];
+      } else if (rd.protChoose === 'colour' && rd.chooser === 'controller') {
+        // "protection from the color of its controller's choice" (Wishmonger, Pale Wayfarer): the creature's controller chooses
+        if (!targets.length) return false;
+        const h = targets[0].home || g;
+        const c = h.pilot.chooseColor ? h.pilot.chooseColor(h, ctx.src, Object.assign({}, ctx, { forProtection: targets })) : 'W';
+        prot = 'from ' + COLOUR_WORD[c];
       } else if (rd.protChoose === 'colour') {
         const c = ctx.chosenColor || (targets.length ? (g.pilot.chooseColor ? g.pilot.chooseColor(g, ctx.src, Object.assign({}, ctx, { forProtection: targets })) : 'W') : null);
         if (!c) return false;
@@ -2615,8 +2635,11 @@ const OPS = {
       if (!col) { skip(g, ctx, 'grant_keyword: hexproof from the chosen colour with no colour chosen'); return false; }
       for (const o of targets) (o.home || g).addMod(o, { hexFrom: col, until });
       ctx.itNow = targets;
-      if (targets.length) g.note(`    ${targets.map(o => o.def.name).join(', ')}: hexproof from ${COLOUR_WORD[col]}`);
-      return targets.length > 0;
+      const said = [].concat(col).map(c => COLOUR_WORD[c] || c).join(', ');
+      // "You and permanents you control gain hexproof from blue and from black" (Veil of Summer): the player too (Game#playerHexFrom)
+      if (rd.playerToo && g.table) { g.youHexFrom = { key: g.table.turnId(), from: [].concat(col) }; g.note(`    ${g.name}: hexproof from ${said} until end of turn`); }
+      if (targets.length) g.note(`    ${targets.map(o => o.def.name).join(', ')}: hexproof from ${said}`);
+      return targets.length > 0 || !!rd.playerToo;
     } else if (rd.form === 'toxic') mod = { kw, toxicN: rd.toxicN, until };      // toxic instances add up (Game#toxicTotal)
     else if (rd.form === 'ward') mod = { kw, until, ward: rd.ward, wardText: e.text || '' };   // ward keeps its cost (ward.js instances)
     else mod = { kw, until };
@@ -3910,7 +3933,7 @@ const OPS = {
     }
     // "Each of those creatures can't attack you or planeswalkers you control for as long as it has a vow counter on it":
     // read by Game#mayAttackAt as attacks are declared.
-    { const vc = /^for as long as it has an? ([a-z]+) counter on it$/i.exec(String((e.condition && e.condition.text) || '').trim());
+    { const vc = RB.flow(e.condition, 5);
       if (vc && ctx.vowed && e.restriction_kind === 'cant_attack' && /can'?t attack you/i.test((e.target && e.target.object && e.target.object.text) || e.text || '')) {
         if (ctx.announcing) return false;
         for (const o of ctx.vowed) o.vowAgainst = { by: g, counter: vc[1].toLowerCase() };
@@ -5186,7 +5209,7 @@ function mayPay(g, ctx, list) {
 }
 /** Does this effect come after the "may pay" sentence (so it only happens if the cost was paid)? */
 function afterMayPay(e, ctx) {
-  if (e.condition && /\b(if|when) (you|they) do\b/i.test(e.condition.text || '')) return true;
+  if (e.condition && !!RB.flow(e.condition, 7)) return true;
   const pos = e.text ? ctx.abilityText.toLowerCase().indexOf(String(e.text).toLowerCase().slice(0, 30)) : -1;
   return pos < 0 || pos > ctx.mayPay.at;
 }
@@ -5674,7 +5697,7 @@ function runList(g, list, ctx) {
       if (cn) { ctx.src.chosenNumberKey = ctx; ctx.src.chosenNumber = g.pilot.chooseNumber ? g.pilot.chooseNumber(g, ctx.src, +cn[1], +cn[2], ctx) : +cn[2]; g.note(`    ${ctx.src.def.name}: chooses ${ctx.src.chosenNumber}`); } }
     // High Tide: "Until end of turn, whenever a player taps an Island for mana, that player adds an additional {U}" — a
     // table-wide mana bonus for this turn (Game#manaBonuses), not mana now.
-    { const tm = e.op === 'add_mana' && e.condition && /^whenever (a player|you) taps? an? (forest|plains|island|swamp|mountain|land) for mana$/i.exec(String(e.condition.text || '').trim());
+    { const tm = e.op === 'add_mana' && e.condition && RB.flow(e.condition, 8);
       if (tm && (e.duration === 'eot' || /^until end of turn\b/i.test(ctx.abilityText || ''))) {
         if (ctx.announcing) continue;
         const pips = (String(e.mana || '') + ' ' + (e.text || '')).match(/\{([WUBRGC])\}/i) || /^([WUBRGC])$/i.exec(String(e.mana || '').trim());
@@ -5686,7 +5709,7 @@ function runList(g, list, ctx) {
         ctx.prevDid = true; any = true; continue;
       } }
     // Leyline Tyrant: "you may pay any amount of {R}. When you do, it deals that much damage to any target."
-    { const pa = e.condition && /^you may pay any amount of \{([wubrgc])\}\. when you do$/i.exec(String(e.condition.text || '').trim());
+    { const pa = e.condition && RB.flow(e.condition, 9);
       if (pa) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         const c = pa[1].toUpperCase(); let max = 0;
@@ -5745,7 +5768,7 @@ function runList(g, list, ctx) {
     // Rose Room Treasurer: "Otherwise, you may pay {X}. When you do, this creature deals X damage to any target." The other arm of
     // the condition before it; X is chosen and paid as this ability resolves, then the reflexive trigger (603.12) goes on the
     // stack and its target is chosen then.
-    if (e.op === 'branch' && e.condition && /^otherwise$/i.test(String(e.condition.text || '').trim()) && /^otherwise, you may pay \{x\}\. when you do, this creature deals x damage to any target\.?$/i.test(String(e.text || '').trim()) && e.sub && e.sub.length === 1 && e.sub[0].op === 'damage') {
+    if (e.op === 'branch' && e.condition && !!RB.flow(e.condition, 10) && /^otherwise, you may pay \{x\}\. when you do, this creature deals x damage to any target\.?$/i.test(String(e.text || '').trim()) && e.sub && e.sub.length === 1 && e.sub[0].op === 'damage') {
       if (ctx.announcing || ctx.lastCond !== false) { ctx.prevDid = false; continue; }
       let max = 0;
       while (max < 60 && g.planPay(parseCost('{' + (max + 1) + '}'))) max++;
@@ -5759,7 +5782,7 @@ function runList(g, list, ctx) {
     }
     // Full Throttle: "At the beginning of each combat this turn, untap all creatures that attacked this turn." — run at each
     // combat's start this turn (Game#combatPhase), not now.
-    if (e.condition && /^at the beginning of each combat this turn$/i.test(String(e.condition.text || '').trim())) {
+    if (e.condition && !!RB.flow(e.condition, 11)) {
       if (!ctx.announcing) { const k = g.turnKey; g.eachCombat = (g.eachCombat || []).filter(x => x.turn === k).concat({ turn: k, e: (() => { const c = Object.assign({}, e, { condition: null }); COV.alias(c, e); return c; })(), ctx: { src: ctx.src, spell: ctx.spell } }); }
       ctx.prevDid = true; any = true; continue;
     }
@@ -5795,7 +5818,7 @@ function runList(g, list, ctx) {
     }
     // "Exile target … until this <permanent> leaves the battlefield" (White Auracite, Phantom Steed): exiled now,
     // back onto the battlefield under its owner's control when the source leaves (Game#move).
-    if (e.op === 'exile' && e.condition && /^until (this|~)[a-z ]* leaves the battlefield$/i.test(String(e.condition.text || '').trim()) && e.zone_from !== 'hand' && ctx.src) {
+    if (e.op === 'exile' && e.condition && !!RB.flow(e.condition, 12) && e.zone_from !== 'hand' && ctx.src) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const games = g.table ? g.table.games : [g];
       const before = games.map(h => new Set(h.you.exile));
@@ -5833,7 +5856,7 @@ function runList(g, list, ctx) {
       if (g.oppPays(opp, tax.n, { kind: e.op === 'counter_spell' ? 'counter' : (ctx.evt && ctx.evt.event === 'cast_spell') ? 'cast' : ctx.evt && ctx.evt.event === 'draw' ? 'draw' : 'other', src: ctx.src, spell: aimed && aimed.obj, effect: e, by: g })) { ctx.prevDid = false; continue; }
     }
     // "You may sacrifice this land. If you do, …": the sacrifice is the price.
-    if (e.condition && /^you may sacrifice (this \w+|it)\b/i.test(String(e.condition.text || '').trim())) {
+    if (e.condition && !!RB.flow(e.condition, 13)) {
       if (!ctx.src || ctx.src.zone !== 'battlefield') { ctx.prevDid = false; continue; }
       if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, e.condition.text)) { ctx.prevDid = false; continue; }
       g.sacrifice(ctx.src);
@@ -5858,7 +5881,7 @@ function runList(g, list, ctx) {
     // "Any opponent may sacrifice a creature of their choice. If a player does, tap this creature, you gain 3 life, and you
     // draw a card." (Clackbridge Troll): each opponent in turn order may; the first who does sets it off (Table#oppMaySacrifice:
     // the AI when it has a creature it can spare, the person at a live table when they say so).
-    { const ms = e.condition && /^any opponent may sacrifice (?:a|an) ([a-z ]+?) of their choice[;.,]? ?if (?:a player|one|they|an opponent) does$/i.exec(String(e.condition.text || '').trim());
+    { const ms = e.condition && RB.flow(e.condition, 14);
       if (ms) {
         if (ctx.announcing || !g.table) { ctx.prevDid = false; continue; }
         const what = ms[1].toLowerCase();
@@ -5870,7 +5893,7 @@ function runList(g, list, ctx) {
     // "When this creature dies, you may pay {X}. If you do, return another target Zombie creature card with mana value X from
     // your graveyard to the battlefield" (Relentless Dead): the target was chosen as it went on the stack; X is its mana value,
     // paid now (the person is asked), and the target is checked again with that X.
-    { const s0 = e.condition && /^you may pay \{x\}\. if you do$/i.test(String(e.condition.text || '').trim()) && (e.sub || [])[0];
+    { const s0 = e.condition && !!RB.flow(e.condition, 15) && (e.sub || [])[0];
       if (s0 && s0.target && s0.target.object && /\bwith mana value x\b(?! or)/i.test(String(s0.target.object.text || ''))) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         const card = ((ctx.picked && ctx.picked.get(s0)) || [])[0];
@@ -5881,7 +5904,7 @@ function runList(g, list, ctx) {
         g._runX = X; ctx.x = X;
         e = Object.assign({}, e, { condition: null });
       } }
-    if (e.condition && /^you may pay \{x\}\. if you do$/i.test(String(e.condition.text || '').trim())) {
+    if (e.condition && !!RB.flow(e.condition, 16)) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const cap = Math.min((ctx.evt && ctx.evt.amount) || 0, g.available(), Math.max(0, g.you.library.length - 10));
       const plan = cap > 0 ? g.planPay(parseCost('{' + cap + '}')) : null;
@@ -5890,7 +5913,7 @@ function runList(g, list, ctx) {
       e = Object.assign({}, e, { condition: null, n: { kind: 'fixed', value: cap } });
     }
     // "They may tap that permanent. If they don't, you create a Vampire" (Charismatic Conqueror): they tap it unless they need it now.
-    if (e.condition && /^if they don'?t tap that permanent$/i.test(String(e.condition.text || '').trim())) {
+    if (e.condition && !!RB.flow(e.condition, 17)) {
       const o = ctx.evt && ctx.evt.obj, h = o && o.home;
       if (ctx.announcing || !o || !h || o.zone !== 'battlefield') { ctx.prevDid = false; continue; }
       const needs = o.def.tokenMana || o.def.manaAbilities.length || (h.isCreature(o) && h.hasKw(o, 'haste'));
@@ -5900,7 +5923,7 @@ function runList(g, list, ctx) {
     // Barbarian Bully: "…unless a player has this creature deal 4 damage to them." Each player, in turn order from the active
     // player, may; the first who does takes the damage (dealt by the creature: infect, lifelink, prevention apply) and the effect
     // does not happen. The AI never does (pilot.chooseUnlessDamage); the person is asked (human.js).
-    { const bm = e.condition && /^unless a player has this creature deal (\d+|one|two|three|four|five|six|seven|eight|nine|ten) damage to them$/i.exec(String(e.condition.text || '').trim());
+    { const bm = e.condition && RB.flow(e.condition, 18);
       if (bm) {
         if (ctx.announcing || !g.table || !ctx.src) { ctx.prevDid = false; continue; }
         const T = g.table, n = F.WORD_NUM[bm[1].toLowerCase()] || +bm[1];
@@ -5960,9 +5983,9 @@ function runList(g, list, ctx) {
       if (!ctx.chosen) { ctx.lastCond = null; ctx.skipChosen = true; ctx.prevDid = false; continue; }
       ctx.skipChosen = false;
     }
-    if (ctx.skipChosen && e.condition && /^otherwise\b/i.test(String(e.condition.text || '').trim())) { ctx.skipChosen = false; continue; }
+    if (ctx.skipChosen && e.condition && !!RB.flow(e.condition, 19)) { ctx.skipChosen = false; continue; }
     // Goblin Welder: swap an artifact you control for a better one in your graveyard.
-    if (e.op === 'branch' && e.condition && /^if both targets are still legal as this ability resolves$/i.test(String(e.condition.text || '').trim())) {
+    if (e.op === 'branch' && e.condition && !!RB.flow(e.condition, 20)) {
       const art = o => o.def.types.has('artifact');
       const back = g.you.graveyard.filter(art).sort((x, y) => y.def.mv - x.def.mv)[0];
       const out = g.bf.filter(o => art(o) && o !== ctx.src).sort((x, y) => (x.def.isToken ? -1 : x.def.mv) - (y.def.isToken ? -1 : y.def.mv))[0];
@@ -5973,7 +5996,7 @@ function runList(g, list, ctx) {
       continue;
     }
     // Satya: "At the beginning of the next end step, sacrifice that token unless you pay an amount of {E} equal to its mana value."
-    if (e.condition && /unless you pay an amount of \{e\} equal to its mana value/i.test(e.condition.text || '')) {
+    if (e.condition && !!RB.flow(e.condition, 21)) {
       const made = (ctx.copyTokens || []).slice(), sac = /sacrifice/i.test((ctx.abilityText || '') + ' ' + JSON.stringify(e.sub || []));
       if (made.length) later(g, ctx, 'end', () => { for (const o of made) { if (o.zone !== 'battlefield') continue; const pc = g.you.pcounters = g.you.pcounters || {}, need = o.def.mv || 0;
         if ((pc.energy || 0) >= need && g.pilot.keepTokenForEnergy && g.pilot.keepTokenForEnergy(g, o, need)) { pc.energy -= need; g.note(`    pays ${need} energy to keep ${o.def.name}`); }
@@ -5984,7 +6007,7 @@ function runList(g, list, ctx) {
     if (e.op === 'play_from_zone' && /exile cards from the top of your library until you exile a nonland card that costs less/i.test(e.text || '')) { ctx.prevDid = true; continue; }
     // "Exile target creature if its power is less than or equal to the revealed card's power" (Titan's Presence):
     // the revealed card (an additional cost) caps which creature is worth targeting.
-    if (e.condition && e.target && e.target.object && /^if its (power|toughness) is less than or equal to the revealed card'?s \1$/i.test(String(e.condition.text || '').trim())) {
+    if (e.condition && e.target && e.target.object && !!RB.flow(e.condition, 22)) {
       const rv = ctx.src && ctx.src.revealed, pt = /toughness/i.test(e.condition.text) ? 'toughness' : 'power';
       if (!rv) { ctx.prevDid = false; continue; }
       const cap = Math.max(0, pt === 'power' ? (rv.def.basePower || 0) : (rv.def.baseToughness || 0));
@@ -5994,7 +6017,7 @@ function runList(g, list, ctx) {
     }
     // Deep-Cavern Bat: "look at target opponent's hand. You may exile a nonland card from it until this creature leaves the
     // battlefield": their best nonland card, back to their hand when the Bat leaves (Game#move).
-    if (e.op === 'exile' && e.zone_from === 'hand' && e.condition && /^until (this creature|~|it) leaves the battlefield$/i.test(String(e.condition.text || '').trim())) {
+    if (e.op === 'exile' && e.zone_from === 'hand' && e.condition && !!RB.flow(e.condition, 23)) {
       if (ctx.announcing) continue;
       const T = g.table, opp = T && ((ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp) || g.targetOpp());
       const og = opp && opp.game, src = ctx.src;
@@ -6010,7 +6033,7 @@ function runList(g, list, ctx) {
     }
     // "When you next cast an instant or sorcery spell this turn, copy that spell": a delayed trigger, set up now (Game#_emit).
     // Same trigger worded "When you cast your next instant or sorcery spell this turn" (Twinferno).
-    { const nx = e.condition && /^when you (?:next cast an?|cast your next) ([a-z]+)(?: or ([a-z]+))? spell this turn$/i.exec(String(e.condition.text || '').trim());
+    { const nx = e.condition && RB.flow(e.condition, 24);
       if (nx && !ctx.announcing) {
         const text = String(e.text || ctx.abilityText || '').trim();
         (g.delayedCast = g.delayedCast || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, types: [nx[1], nx[2]].filter(Boolean).map(w => w.toLowerCase()), src: ctx.src,
@@ -6021,13 +6044,13 @@ function runList(g, list, ctx) {
       if (nx) continue; }
     // "Sacrifice them at the beginning of the next end step" (Mobilize) filed with its timing as a condition: the op
     // itself delays it (sacrifice_forced / exile of what was just made), so run it without the condition.
-    if (e.condition && /^at the beginning of (the|your) next (end step|upkeep)$/i.test(String(e.condition.text || '').trim()) && (e.op === 'sacrifice_forced' || e.op === 'exile') && ctx.last && ctx.last.length && /\b(it|them|that token|those tokens|the token)\b/i.test(e.text || '') && /next (end step|upkeep)/i.test(e.text || '')) {
+    if (e.condition && !!RB.flow(e.condition, 25) && (e.op === 'sacrifice_forced' || e.op === 'exile') && ctx.last && ctx.last.length && /\b(it|them|that token|those tokens|the token)\b/i.test(e.text || '') && /next (end step|upkeep)/i.test(e.text || '')) {
       const did = run(g, [Object.assign({}, e, { condition: null })], ctx); any = any || did; ctx.prevDid = did;
       continue;
     }
     // "Put a +1/+1 counter on target creature. If that's another creature, it gains …" (Archpriest of Shadows, Guardian
     // Scalelord): the creature an earlier part of this ability chose is not this one.
-    if (e.condition && /^if that'?s another creature$/i.test(String(e.condition.text || '').trim())) {
+    if (e.condition && !!RB.flow(e.condition, 26)) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       let that = null;
       if (ctx.picked) for (const b of list.slice(0, Math.max(0, list.indexOf(e)))) for (const o of ctx.picked.get(b) || []) if (o && !o.kind && o.def) that = o;
@@ -6038,7 +6061,7 @@ function runList(g, list, ctx) {
     }
     // "When that creature dies this turn, …" (Searing Blood, Kelsien, Felonious Rage, Make Your Mark): a delayed trigger on
     // the creature an earlier part of this ability chose; it runs as that creature dies, this turn only, with it as "it".
-    if (e.condition && /^when that creature dies this turn$/i.test(String(e.condition.text || '').trim())) {
+    if (e.condition && !!RB.flow(e.condition, 27)) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const before = list.slice(0, Math.max(0, list.indexOf(e))), crit = o => o && !o.kind && o.def && o.zone === 'battlefield' && (o.home || g).isCreature(o);
       let that = null, gone = null;
@@ -6063,7 +6086,7 @@ function runList(g, list, ctx) {
     // instead of into that player's graveyard" (Memory Lapse, Dissipate, Remand): the countered card goes there rather than the
     // graveyard. Anything else the clause says ("then you may cast it", "its controller may put a creature card …") runs with
     // the countered card as "it".
-    if (e.condition && /^if that spell is countered this way$/i.test(String(e.condition.text || '').trim())) {
+    if (e.condition && !!RB.flow(e.condition, 28)) {
       const k = ctx.countered;
       if (ctx.announcing || !k) { ctx.prevDid = false; continue; }
       const sub = e.op === 'branch' && (e.sub || e.subs || []), ops = sub && sub.length ? sub : [Object.assign({}, e, { op: e.op === 'branch' ? 'noop' : e.op, condition: null })], rest = [];
@@ -6094,7 +6117,7 @@ function runList(g, list, ctx) {
     // hand" (Random Encounter), the creatures "those creatures" named as it resolved.)
     // "Destroy that creature at end of combat" (Deathgazer, Dread Specter), the timing filed as its condition: a delayed trigger at
     // the end of this combat, about the same object (400.7: not if it left the battlefield meanwhile).
-    if (e.condition && /^at end of combat$/i.test(String(e.condition.text || '').trim()) && (e.op === 'destroy' || e.op === 'exile' || e.op === 'bounce') && /^(?:destroy|exile|return) (?:that creature|it)\b/i.test(String(e.text || '').trim())) {
+    if (e.condition && !!RB.flow(e.condition, 29) && (e.op === 'destroy' || e.op === 'exile' || e.op === 'bounce') && /^(?:destroy|exile|return) (?:that creature|it)\b/i.test(String(e.text || '').trim())) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const lat = Object.assign({}, e, { condition: null, text: String(e.text || '').replace(/\s*at end of combat\b/i, '').trim() });
       const src = ctx.src, carry = carryOf(ctx), text = String(e.text || ctx.abilityText || '').trim();
@@ -6117,7 +6140,7 @@ function runList(g, list, ctx) {
         });
         ctx.prevDid = true; any = true; continue;
       } }
-    { const dl = (e.condition && /^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep)$/i.exec(String(e.condition.text || '').trim()))
+    { const dl = (e.condition && RB.flow(e.condition, 30))
         || (!e.condition && e.op !== 'branch' && e.op !== 'modal' && /^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep), /i.exec(String(e.text || '').trim()))
         || (e.op === 'draw' && e.rd && e.rd.delay ? ['', e.rd.delay.whose, e.rd.delay.when] : null);   // "…draw up to two cards at the beginning of the next turn's upkeep" (Arcane Denial: read/draw.js)
       if (dl) {
@@ -6140,7 +6163,7 @@ function runList(g, list, ctx) {
       if (COV.COV.on && !ctx.announcing && pm && pm.op === 'modal' && mp && mp.length > Math.max(1, (pm.modes && pm.modes.choose) || 1)) COV.paid(e, g);
       continue;
     }
-    if (e.condition && !tax && !unlessDone && !(e.rd && e.rd.condRead) && !e.rdCond && !(ctx.activated && /^(?:activate )?only (?:if|during)\b/i.test(String(e.condition.text || '').trim()))) {   // ("…and only if", "Activate only during your upkeep": an activation condition, checked as it was activated)
+    if (e.condition && !tax && !unlessDone && !(e.rd && e.rd.condRead) && !e.rdCond && !(ctx.activated && !!RB.flow(e.condition, 31))) {   // ("…and only if", "Activate only during your upkeep": an activation condition, checked as it was activated)
       // "Otherwise" is the other arm of the condition just before it.
       const otherwise = RB.isOtherwise(e.condition);
       const r = ctx.mayPay && ctx.mayPay.paid && RB.isDid(e.condition, ['you', 'they']) ? true
@@ -6325,7 +6348,7 @@ function runList(g, list, ctx) {
       ctx.prevDid = !!sp; any = any || !!sp; continue;
     }
     // Amass N: put N +1/+1 counters on an Army you control; without one, make a 0/0 Army first.
-    { const amBranch = e.op === 'branch' && /\barmy\b/i.test((e.condition && e.condition.text) || '');      // "amass Slivers 2" split into "if you don't control an Army, create a 0/0" + the counters
+    { const amBranch = e.op === 'branch' && !!RB.flow(e.condition, 32);      // "amass Slivers 2" split into "if you don't control an Army, create a 0/0" + the counters
       const am = e.op !== 'modal' && (e.op !== 'branch' || amBranch) && /\bamass (?:([a-z]+) )?(\d+|x)\b/i.exec(e.text || '');
       if (am) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
@@ -6333,7 +6356,7 @@ function runList(g, list, ctx) {
         let army = g.bf.find(o => F.hasSub(g, o, 'army'));
         // "amass Zombies 1" filed as the counters, then "if you don't control an Army, create a 0/0" after it: one keyword
         // action (701.47a), done here; the branch is the Army this made, if it made one.
-        const nb = !amBranch && ctx.next && ctx.next.op === 'branch' && /\barmy\b/i.test((ctx.next.condition && ctx.next.condition.text) || '') ? ctx.next : null;
+        const nb = !amBranch && ctx.next && ctx.next.op === 'branch' && !!RB.flow(ctx.next.condition, 33) ? ctx.next : null;
         if (nb) { ctx.skipNext = true; if (!army) { COV.paid(nb, g); for (const x of nb.sub || []) COV.paid(x, g); } }
         if (!army) { const kind = am[1] ? am[1].charAt(0).toUpperCase() + am[1].slice(1).toLowerCase().replace(/s$/, '') : 'Zombie'; army = g.createToken(tokenDef({ name: kind + ' Army', types: 'Creature — ' + kind + ' Army', pt: '0/0', colors: ['B'] })); }
         if (army && n > 0) { g.addCounter(army, '+1/+1', n); g.note(`    amass ${n}: Army is ${g.chars(army).power}/${g.chars(army).toughness}`); }
@@ -6375,7 +6398,7 @@ function runList(g, list, ctx) {
       if (used.size) g.note(`    +1/+1 counter on ${used.size} ${sub}${used.size > 1 ? 's' : ''}`);
       ctx.prevDid = used.size > 0; any = any || used.size > 0; continue;
     }
-    if (e.op === 'branch' && e.condition && /^if you put \+1\/\+1 counters on five \w+ this way$/i.test(String(e.condition.text || '').trim()) && (ctx.countedThisWay || 0) < 5) { ctx.prevDid = false; continue; }
+    if (e.op === 'branch' && e.condition && !!RB.flow(e.condition, 34) && (ctx.countedThisWay || 0) < 5) { ctx.prevDid = false; continue; }
     // "For each creature exiled this way, its controller creates a 2/2 Boar" (Curse of the Swine).
     if (e.op === 'repeat_for_each' && /for each (creature|permanent) (exiled|destroyed) this way, its controller creates/i.test(e.text || '') && e.sub && e.sub[0] && e.sub[0].op === 'create_token') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
@@ -6671,4 +6694,4 @@ function isDrawWatch(e) { return !!e && e.op === 'grant_ability' && DRAW_WATCH.t
   };
 }
 
-module.exports = { legalModes, copySpellAim, copySpellKindOk, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };
+module.exports = { legalModes, hexFromBlocks, copySpellAim, copySpellKindOk, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };

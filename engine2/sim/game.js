@@ -1,4 +1,5 @@
 'use strict';
+const RB = require('./read/branch');   // P7: conditions read once (cond.rd)
 const RM = require('./read/add_mana');
 // engine2/sim — the goldfish kernel: one player ("you") against three silent opponents.
 //
@@ -122,7 +123,8 @@ function grantStatic(ch, rd, src) {
   if (rd.form === 'hexproof_from') { const c = rd.hexFrom === 'chosen' ? src && src.chosenColor : rd.hexFrom; if (c) (ch.hexFrom = ch.hexFrom || []).push(c); return; }
   ch.keywords.add(rd.kw);
   if (rd.form === 'protection') {
-    const q = rd.protChosenType ? (src && src.chosenCardType ? 'from ' + TYPE_PLURAL[src.chosenCardType] : null) : rd.protChoose ? (src && src.chosenColor ? 'from ' + ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[src.chosenColor] : null) : rd.prot;
+    const plural = t => (/(?:f|fe)$/.test(t) ? t.replace(/fe?$/, 'ves') : /(?:s|x|ch|sh)$/.test(t) ? t + 'es' : t + 's');      // table.protHits reads "from <Type>s" as a creature type
+    const q = rd.protChosenCreatureType ? (src && src.chosenType ? 'from ' + plural(String(src.chosenType).toLowerCase()) : null) : rd.protChosenType ? (src && src.chosenCardType ? 'from ' + TYPE_PLURAL[src.chosenCardType] : null) : rd.protChoose ? (src && src.chosenColor ? 'from ' + ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[src.chosenColor] : null) : rd.prot;
     if (q) { (ch.prot = ch.prot || []).push(q); (ch.protSrc = ch.protSrc || [])[ch.prot.length - 1] = src; }
   }
   // the number of a granted annihilator / crew / mobilize instance (Game#kwParamList)
@@ -1460,13 +1462,20 @@ class Game {
    * you takes none, life can't be paid. `lifeLock` = the turnSeq it lasts through ("until your next turn").
    */
   lifeFrozen() { return !!this.shielded || (this.lifeLock != null && (this.turnSeq || 0) <= this.lifeLock); }
-  playerHexproof() { return !!(this.youHexproof && this.table && this.youHexproof === this.table.turnId()) || !!this.you.protected || this.playerShroud() || this.playerStatic('player_hexproof_static'); }   // protection from everything (702.16b) too
+  playerHexproof() { return !!(this.youHexproof && this.table && (this.youHexproof === 'next' || this.youHexproof === this.table.turnId())) || !!this.you.protected || this.playerShroud() || this.playerStatic('player_hexproof_static'); }   // protection from everything (702.16b) too
   /**
    * "You have shroud" (Solitary Confinement; 702.18a/b): while such a permanent of this player's is on the battlefield, the
    * player can't be the target of spells or abilities at all — their opponents' (playerHexproof) nor their own (the
    * "target player" choices in effects.js ask this).
    */
-  playerShroud() { return this.playerStatic('player_shroud'); }
+  playerShroud() { return this.playerStatic('player_shroud') || !!(this.youShroud && this.table && (this.youShroud === 'next' || this.youShroud === this.table.turnId())); }   // (Gilded Light: until end of turn)
+  /** "You … gain hexproof from blue and from black until end of turn" (Veil of Summer): is `src` (an opponent's spell or ability source) one this player can't be targeted by? */
+  playerHexFrom(src) {
+    const h = this.youHexFrom;
+    if (!h || !this.table || h.key !== this.table.turnId() || !src || !src.def || (src.home || this) === this) return false;
+    const cols = src.def.colors || [];
+    return h.from.some(c => (c === 'mono' ? cols.length === 1 : c === 'multi' ? cols.length > 1 : c.length > 1 ? src.def.types.has(c) : cols.includes(c)));
+  }
   /**
    * Has this player protection from `src` (702.16: "You … have protection from the chosen card type", Serra's Emissary)?
    * A static of theirs with form 'player_prot' (read/grant_keyword.js): no damage from it, and it can't target them.
@@ -2480,10 +2489,56 @@ class Game {
    * though they had flash" (Alchemist's Refuge), "Until your next turn, you may cast sorcery spells …" (Teferi): g.flashTurn
    * (read/grant_keyword.js 'flash_turn'). A static's permission is read by live/legal.js instantSpell.
    */
-  flashOk(def) {
-    const t = f => !f.type || (f.type === 'creature' ? def.isCreature : f.type === 'noncreature' ? !def.isCreature : def.types.has(f.type));
+  flashOk(def, obj) {
+    if (!def) return false;
+    const t = f => !f.type || (f.type === 'creature' ? def.isCreature : f.type === 'noncreature' ? !def.isCreature : def.types.has(f.type) || (def.subLc || []).includes(f.type));
     const now = this.table ? this.table.turnId() : this.turnKey;
-    return (this.flashTurn || []).some(f => (f.seq != null ? f.seq === (this.turnSeq || 0) : f.key === now) && t(f));
+    if ((this.flashTurn || []).some(f => (f.seq != null ? f.seq === (this.turnSeq || 0) : f.key === now) && t(f))) return true;
+    // the card's own "You may cast this spell as though it had flash [if …]" (read/grant_keyword.js 'self_flash')
+    for (const r of def.statics || []) for (const e of (r.a && r.a.effects) || []) {
+      const rd = e.op === 'grant_keyword' && e.rd && e.rd.form === 'self_flash' ? e.rd : null;
+      if (!rd) continue;
+      if (!rd.cond) return true;
+      let ok = null; try { ok = F.condition(this, { text: rd.cond }, { src: obj || null }); } catch (_) { ok = null; }
+      if (ok === true) return true;
+      if (ok === null) this.skip(def.name, 'flash condition: ' + rd.cond);
+    }
+    // a permanent's "You may cast [creature] spells as though they had flash" ('cast_flash'): ours, or anyone's for "any player"
+    const perms = this.bf.map(o => [o, true]).concat(this.table ? this.foreignBf().map(o => [o, false]) : []);
+    for (const [o, mine] of perms) for (const r of o.def.statics || []) for (const e of (r.a && r.a.effects) || []) {
+      const rd = e.op === 'grant_keyword' && e.rd && e.rd.form === 'cast_flash' ? e.rd : null;
+      if (!rd || !(mine || rd.anyPlayer) || !this.active(o, r)) continue;
+      const w = rd.spellType;
+      if (w && !(w === 'creature' ? def.isCreature : w === 'noncreature' ? !def.isCreature : def.types.has(w) || (def.subLc || []).includes(w))) continue;
+      if (rd.enchant && !new RegExp('\\benchant ' + rd.enchant + '\\b', 'i').test(def.text || '')) continue;
+      if (rd.firstEachTurn && (this.castKinds || {})[(w || 'spell') + ':' + now]) continue;
+      return true;
+    }
+    return false;
+  }
+  /** Could a sorcery be cast now: this player's main phase, an empty stack (307.1)? */
+  sorceryTime() { const T = this.table; return T ? T.active === this && (this.phase === 'main1' || this.phase === 'main2') && T.stack.length === 0 && !this.combat : (this.phase === 'main1' || this.phase === 'main2'); }
+  /**
+   * A spell is being cast (Game#cast, before it goes on the stack): what its flash permissions need recorded. A "next
+   * spell" permission is used up by a spell that needed it; "the first creature spell each turn" is counted; a card cast
+   * with its own flash when a sorcery could not be is sacrificed at the next cleanup step (Necromancy: `sacLate`).
+   */
+  noteFlashCast(obj) {
+    const def = obj.def, now = this.table ? this.table.turnId() : this.turnKey, late = !this.sorceryTime();
+    const native = def.types.has('instant') || def.keywords.has('flash');
+    if (late && !native && this.flashTurn) {
+      const t = f => !f.type || (f.type === 'creature' ? def.isCreature : f.type === 'noncreature' ? !def.isCreature : def.types.has(f.type) || (def.subLc || []).includes(f.type));
+      const live = f => (f.seq != null ? f.seq === (this.turnSeq || 0) : f.key === now) && t(f);
+      if (!this.flashTurn.some(f => live(f) && !f.next)) { const i = this.flashTurn.findIndex(f => live(f) && f.next); if (i >= 0) { this.flashTurn.splice(i, 1); this.note(`    (the "next spell … as though it had flash" is used)`); } }
+    }
+    if (late && !native && (def.statics || []).some(r => ((r.a && r.a.effects) || []).some(e => e.rd && e.rd.form === 'self_flash' && e.rd.sacLate))) obj.sacAtCleanup = now;
+    this.castKinds = this.castKinds || {};
+    for (const k of ['spell', def.isCreature ? 'creature' : 'noncreature'].concat([...def.types])) this.castKinds[k + ':' + now] = true;
+    for (const c of def.colors || []) this.castKinds['colour:' + c + ':' + now] = true;      // "if an opponent has cast a blue or black spell this turn" (filter.condition)
+  }
+  /** Cleanup step: a permanent cast "any time a sorcery couldn't have been cast" with its own flash is sacrificed (Necromancy). */
+  sacLateFlash() {
+    for (const o of this.bf.slice()) if (o.sacAtCleanup) { o.sacAtCleanup = null; this.note(`${o.def.name} was cast when a sorcery could not be: it is sacrificed (cleanup step)`); this.sacrifice ? this.sacrifice(o) : this.move(o, 'graveyard'); }
   }
   /** A Vehicle's crew number: its own, or a granted one (Kotori: "Vehicles you control have crew 2"), the lowest (any one may be used). */
   crewOf(o) {
@@ -2921,7 +2976,7 @@ class Game {
           // "{T}: Add {C}. If Gemstone Caverns has a luck counter on it, instead add one mana of any color.": with the
           // counter, the branch's mana replaces what came before it.
           if (e.op === 'branch' && e.condition && (e.sub || []).length && e.sub.every(x => x.op === 'add_mana')) {
-            const cm = /^if (?:it|this (?:land|artifact|permanent)|~|(.+?)) has an? ([a-z+\/0-9-]+) counters? on it$/i.exec(String(e.condition.text || '').trim());
+            const cm = RB.flow(e.condition, 35);
             if (cm && (!cm[1] || cm[1].toLowerCase() === String(d.name).toLowerCase())) {
               if (((obj.counters || {})[cm[2].toLowerCase()] || 0) > 0) {
                 const alt = [];
@@ -3724,6 +3779,7 @@ class Game {
   }
   cast(obj, info, opts) {
     if (info.mode === 'faceup') return this.payFaceUp(info.opt);          // turning a face-down permanent up is not a spell
+    this.noteFlashCast(obj);
     const castFrom = obj.zone;   // hand, graveyard, library, exile, command — "whenever you cast a spell from your graveyard" cares
     const realName = obj.def.name;
     if (info.mode === 'facedown') this.putFaceDown(obj, info.morph);
@@ -5208,6 +5264,8 @@ class Game {
    * permanent, and older ones on its own permanents with no maker recorded. Undone as they end (a colour: Game#expireMods).
    */
   endNextTurnMods() {
+    if (this.youHexproof === 'next') this.youHexproof = null;            // "until your next turn" (Blossoming Calm)
+    if (this.youShroud === 'next') this.youShroud = null;
     for (const o of this.bf) this.expireMods(o, m => m.until === 'next_turn' && (!m.by || m.by === this));
     for (const p of this.livingOpps ? this.livingOpps() : []) for (const o of (p.game && p.game.bf) || []) if (o.mods && o.mods.some(m => m.until === 'next_turn' && m.by === this)) { this.expireMods(o, m => m.until === 'next_turn' && m.by === this); (o.home || this).dirty(); }
     this.dirty();
@@ -5277,6 +5335,7 @@ class Game {
       const hl = this.table && this.table.locked(this, 'hand_minus');
       const maxHand = Math.max(0, this.maxHandSize() - (hl ? hl.reduce((n, x) => n + x.l.n, 0) : 0));
       if (!this.noMaxHand() && this.you.hand.length > maxHand) for (const o of this.pilot.chooseDiscard(this, this.you.hand.length - maxHand)) this.discard(o);
+      this.sacLateFlash();
       for (const o of this.bf) { o.damage = 0; this.expireMods(o, m => m.until === 'eot'); if (o.cloneUntil) { o.def = o.frontDef; o.frontDef = null; o.cloneUntil = null; } }
       for (const o of this.you.exile.slice()) if (o.playableUntil && o.playableUntil <= this.turnSeq) o.playableUntil = 0;
       this.dirty(); this.flush();
@@ -5574,7 +5633,7 @@ const bestowHosts = (g, obj) => g.bf.filter(o => o !== obj && o.zone === 'battle
 const escapeExile = d => { const a = (d.alternative || []).find(x => x.name === 'escape'); if (!a) return null; const m = /exile (\w+) other cards? from your graveyard/i.exec(a.cost || a.text || ''); if (!m) return null; const W = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 }; return W[m[1].toLowerCase()] || +m[1] || null; };
 /** "As this enchantment enters, choose Mardu or Jeskai." with "• Mardu — …" abilities: the names, lower case, or null. */
 const namedModes = d => { const m = /\bas this [a-z]+ enters(?: the battlefield)?, choose ([a-z]+) or ([a-z]+)\.(?:\n|$)/i.exec(d.text || ''); if (!m) return null; const ns = [m[1].toLowerCase(), m[2].toLowerCase()]; return ns.every(n => new RegExp('•\\s*' + n + ' —', 'i').test(d.text || '')) ? ns : null; };
-const isGyStatic = rec => (rec.a.effects || []).some(e => /^as long as this card is in your graveyard\b/i.test(String((e.condition && e.condition.text) || '').trim()));
+const isGyStatic = rec => (rec.a.effects || []).some(e => !!RB.flow(e.condition, 36));
 const isEminence = rec => /in the command zone/i.test(((rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text) || '') + ' ' + (rec.a.effects || []).map(e => (e.condition && e.condition.text) || '').join(' '));
 
 const WATERBEND = /^(?:exhaust — )?waterbend \{/i;

@@ -182,8 +182,8 @@ function runRow(r) {
   }
   // the reading: every condition of the card read into fields (none left to the older text path)
   const d = sim.loadDeck(deckOf([r.card])).unique.find(x => x.name === r.card || x.name.split(' // ')[0] === r.card);
-  const un = []; const walk = es => { for (const e of es || []) { if (e.condition && !(e.condition.metric && !e.condition.text)) { const rd = RB.read(e.condition); if (rd.k === 'text') un.push(e.condition.text); } walk(e.sub); if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o)); } };
-  if (d) for (const k of ['statics', 'triggers', 'activated', 'loyaltyAbilities']) for (const rec of d[k] || []) { walk(rec.a.effects); const tc = rec.a.trigger && rec.a.trigger.condition; if (tc && tc.text && RB.read(tc).k === 'text') un.push(tc.text); }
+  const un = []; const walk = es => { for (const e of es || []) { if (e.condition && !(e.condition.metric && !e.condition.text)) { if (!RB.isRead(e.condition)) un.push(e.condition.text); } walk(e.sub); if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o)); } };
+  if (d) for (const k of ['statics', 'triggers', 'activated', 'loyaltyAbilities']) for (const rec of d[k] || []) { walk(rec.a.effects); const tc = rec.a.trigger && rec.a.trigger.condition; if (tc && tc.text && !RB.isRead(tc)) un.push(tc.text); }
   if (!r.noReadCheck) check(`${r.card}: every condition of the card is read`, d && !un.length, un);
 }
 
