@@ -927,7 +927,7 @@ function makeDriver(c, port, hs) {
       const out = [];
       for (const p of g.livingOpps()) {
         out.push({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life, tax: D.T.attackTax(g, p.game), _: { opp: p } });
-        for (const w of p.game.bf) if (w.def.types.has('planeswalker') && w.counters && w.counters.loyalty > 0) out.push({ key: keyOf(w), kind: 'planeswalker', seat: p.game.seat, name: w.def.name, loyalty: w.counters.loyalty, tax: D.T.attackTax(g, p.game), _: { opp: p, walker: w } });
+        for (const w of p.game.bf) if (w.def.types.has('planeswalker') && p.game.attackable(w)) out.push({ key: keyOf(w), kind: 'planeswalker', seat: p.game.seat, name: w.def.name, loyalty: w.counters.loyalty, tax: D.T.attackTax(g, p.game), _: { opp: p, walker: w } });
       }
       return out;
     },

@@ -1,4 +1,5 @@
 'use strict';
+const RS = require('../sim/read/restriction');
 const RMODAL = require('../sim/read/modal');
 // engine2/live — the person's seat.
 //
@@ -102,10 +103,9 @@ class HumanGame extends Game {
   /** Shock lands: the person decides whether to pay the life. Everything else about entering tapped is the rules'. */
   _entersTapped(obj, dry) {
     if (dry || !this.live) return super._entersTapped(obj, dry);
-    const texts = obj.def.restrictions.filter(r => r.kind === 'enters_tapped').map(r => String(r.text || '').toLowerCase());
-    const pay = texts.length === 1 && /you may pay (\d+) life/.exec(texts[0]);
+    const forms = RS.rdr(obj.def).entersTapped, pay = forms && forms.length === 1 && forms[0].kind === 'pay_life' ? forms[0] : null;   // read/restriction.js
     if (!pay || (obj.def.isLand && this.rules().landsUntapped)) return super._entersTapped(obj, dry);
-    const n = +pay[1];
+    const n = pay.n;
     if (this.you.life <= n) return true;
     const yes = this.live.yesno({ what: 'shock', text: `${obj.def.name}: pay ${n} life so it enters untapped?`, card: obj, dflt: this.you.life > 10 + n });
     if (!yes) return true;

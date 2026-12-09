@@ -121,44 +121,16 @@ function protTexts(g, obj, opts) {
   // Its own protection is a keyword line ("Flying, protection from red"), not an ability that merely says the words (Hell-Bent Raider's "gains protection from white").
   for (const line of String(obj.def.text || '').split('\n')) if (/^(?:[a-z' -]+,\s*)*protection from /i.test(line) && !/:/.test(line.split(/protection from/i)[0])) texts.push(line);
   // (keepersOut: an attachment whose protection "doesn't remove" Auras/Equipment is left out of the 704.5m/n check)
-  const keeps = a => /this effect doesn'?t remove/i.test(a.def.text || '');
+  const keeps = a => RS.rdr(a.def).keepsAura;
   for (const a of g.bf) if (a.attachedTo === obj && !(keepersOut && keeps(a))) for (const line of String(a.def.text || '').split('\n')) if (/^(equipped|enchanted) creature/i.test(line)) texts.push(a.chosenColor ? line.replace(/the chosen colou?r/i, COLOUR_NAME[a.chosenColor]) : line);
   const h = obj.home || g;
   if (obj.zone === 'battlefield' && h.chars) { const ch = h.chars(obj); for (let i = 0; i < (ch.prot || []).length; i++) if (!(keepersOut && ch.protSrc && ch.protSrc[i] && keeps(ch.protSrc[i]))) texts.push('protection ' + ch.prot[i]); }   // granted (static or until end of turn)
   return texts;
 }
-const spellTypes = s => String(s || '').toLowerCase().split(/\s+|,/).filter(w => /^(non)?(creature|artifact|enchantment|instant|sorcery|planeswalker)$/.test(w));
-const LOCKS = [
-  [/your opponents can'?t cast spells during your turn|during your turn, your opponents can'?t cast spells/i, () => ({ kind: 'silence' })],
-  [/each opponent can cast spells only any time they could cast a sorcery/i, () => ({ kind: 'sorcery_only' })],
-  [/creatures can'?t attack you (?:or planeswalkers you control )?unless (?:its|their) controller pays \{(\d+)\}/i, (m, t) => ({ kind: 'attack_tax', n: +m[1], untapped: /as long as (this creature|[^.,]+) is untapped, creatures can'?t attack you/i.test(t) })],
-  [/(?:^|\n)((?:[a-z]+(?:,? and [a-z]+)? )?)spells your opponents cast cost \{(\d+)\} more/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]) })],
-  [/(?:^|\n)((?:[a-z]+ )?)spells cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]), all: true })],
-  [/((?:artifacts and )?creatures) your opponents control enter (?:the battlefield )?tapped/i, m => ({ kind: 'enter_tapped', types: /artifact/i.test(m[1]) ? ['artifact', 'creature'] : ['creature'] })],
-  [/any player may cast creature spells with mana value 3 or less without paying their mana costs/i, () => ({ kind: 'aluren', all: true })],
-  [/no more than one creature can attack each combat/i, () => ({ kind: 'one_attacker', all: true })],
-  [/no more than one creature can block each combat/i, () => ({ kind: 'one_blocker', all: true })],
-  [/your opponents can'?t gain life/i, () => ({ kind: 'no_lifegain' })],
-  [/players can'?t gain life/i, () => ({ kind: 'no_lifegain', all: true })],
-  [/each opponent can'?t draw more than one card each turn/i, () => ({ kind: 'one_draw' })],
-  [/each player can'?t draw more than one card each turn/i, () => ({ kind: 'one_draw', all: true })],
-  [/(?:^|\n|\. )players can'?t draw cards\b/i, () => ({ kind: 'no_draw', all: true })],
-  [/your opponents can'?t search libraries|your opponents control can'?t cause their controller to search/i, () => ({ kind: 'no_search' })],
-  [/each opponent'?s maximum hand size is reduced by (\w+)/i, m => ({ kind: 'hand_minus', n: NUM[m[1].toLowerCase()] || +m[1] || 0 })],
-  [/your opponents can'?t cast spells with even mana values/i, () => ({ kind: 'no_even' })],
-  [/your opponents can'?t block with creatures with even mana values/i, () => ({ kind: 'no_even_block' })],
-  // Champion of Lambholt: "Creatures with power less than this creature's power can't block creatures you control." (compared as blocks are declared, 509.1b)
-  [/creatures with power less than (?:this creature|~|[a-z ,'-]+?)'s power can'?t block creatures you control/i, () => ({ kind: 'power_block' })],
-  [/permanents entering (?:the battlefield )?don'?t cause abilities of permanents your opponents control to trigger/i, () => ({ kind: 'no_etb_trig' })],
-];
-/** The lock kinds a piece of text sets (rules.js classifyRestriction: a v7 restriction read here). */
-function lockKinds(text) { const out = []; for (const [re, fn] of LOCKS) { const m = re.exec(String(text || '')); if (m) out.push(fn(m, String(text || '')).kind); } return out; }
-function locksOf(def) {
-  if (def._locks) return def._locks;
-  const out = [], text = def.isPermanent && !def.isToken ? String(def.text || def.statics.map(r => r.a.text || '').join('\n')) : '';
-  if (text) for (const [re, fn] of LOCKS) { const m = re.exec(text); if (m) out.push(fn(m, text)); }
-  return (def._locks = out);
-}
+// The table-wide rules a permanent's printed words set are read once by engine2/sim/read/restriction.js (def.rdr.locks).
+const RS = require('./read/restriction');
+const lockKinds = RS.lockKinds;
+function locksOf(def) { return def.isPermanent && !def.isToken ? RS.rdr(def).locks : []; }
 
 // What a reviewer needs to judge a turn (trace only): what the player still held and could pay for,
 // and every board as the turn ended.
@@ -534,11 +506,10 @@ class Table {
   uncounterable(item) {
     const d = item.obj.def;
     if (item.obj.uncounterable || (item.g.uncounterableKey && item.g.uncounterableKey === this.turnId())) return true;   // a v7 one-shot cant_be_countered
-    if (/can'?t be countered/i.test(d.text || '') && !/spells? you control can'?t be countered/i.test(d.text || '')) return true;
+    if (RS.rdr(d).uncounterable) return true;
     for (const o of item.g.bf) {
-      const m = /((?:[a-z]+(?:,? (?:and|or) [a-z]+)* )?)spells you control can'?t be countered/i.exec(o.def.text || '');
-      if (!m) continue;
-      const ts = spellTypes(m[1].replace(/\band\b|\bor\b/gi, ' '));
+      const ts = RS.rdr(o.def).spellsUncounterable;
+      if (!ts || o.neutered) continue;
       if (!ts.length || ts.some(t => d.types.has(t))) return true;
     }
     return false;
@@ -597,20 +568,20 @@ class Table {
     if (b.has('cant_block')) return false;                      // a v7 restriction (rules.js restrictionKeywords)
     if (blocker.pacified) return false;
     if (blocker.suspected) return false;                                   // suspected: menace, and can't block
-    if (blocker.coward && F.hasSub(ag, attacker, 'warrior') && ag.bf.some(o => /cowards can'?t block warriors/i.test(o.def.text || ''))) return false;
+    if (blocker.coward && F.hasSub(ag, attacker, 'warrior') && ag.bf.some(o => RS.rdr(o.def).cowards)) return false;
     if (protectedFrom(ag, attacker, blocker)) return false;
     if ((attacker.mods || []).some(m => m.noBlockColor && (blocker.def.colors || []).includes(m.noBlockColor))) return false;   // Skrelv: "can't be blocked by creatures of that color"
     if (ag.ringBearer === attacker && ag.ringLevel >= 1 && dg.chars(blocker).power > ag.chars(attacker).power) return false;   // the Ring, level 1
-    if (/can'?t block\b/i.test(blocker.def.text || '') && !/can'?t block (creatures|more)/i.test(blocker.def.text || '')) return false;
-    if (!attacker.def.levelUp && /can'?t be blocked\.?(\n|$)/i.test(attacker.def.text || '')) return false;   // a leveler's is a level-gated keyword (k7e.js)
+    if (RS.rdr(blocker.def).cantBlockSelf) return false;
+    if (RS.rdr(attacker.def).unblockableSelf) return false;   // (a leveler's is a level-gated keyword, k7e.js)
     if (a.has('blocked_only_by_black') && !(blocker.def.colors || []).includes('B')) return false;           // "can't be blocked except by black creatures" (Zulaport Enforcer)
     // "This creature can't be blocked by creatures with power N or less" (Elegant Edgecrafters, Rust-Shield Rampager): printed on the attacker.
-    { const m = !attacker.neutered && /\bthis creature can'?t be blocked by creatures with power (\d+) or less\b/i.exec(attacker.def.faceText || attacker.def.text || ''); if (m && dg.chars(blocker).power <= +m[1]) return false; }
+    { const n = attacker.neutered ? null : RS.rdr(attacker.def).blockedPowerLe; if (n != null && dg.chars(blocker).power <= n) return false; }
     if (a.has('flying') && !b.has('flying') && !b.has('reach')) return false;
     // "This creature can block only creatures with flying." (Departed Soulkeeper, Cloud Sprite)
-    if (!a.has('flying') && blockOnlyFliers(blocker.def)) return false;
+    if (!a.has('flying') && RS.rdr(blocker.def).blockOnlyFliers) return false;
     // Sidar Kondo: "Creatures your opponents control without flying or reach can't block creatures with power 2 or less."
-    if (!b.has('flying') && !b.has('reach') && ag.chars(attacker).power <= 2 && ag._rulesText('sidar', /creatures your opponents control without flying or reach can'?t block creatures with power 2 or less/i)) return false;
+    if (!b.has('flying') && !b.has('reach') && ag.chars(attacker).power <= 2 && ag._rdFlag('sidar')) return false;
     if (a.has('horsemanship') && !b.has('horsemanship')) return false;           // 702.31b
     // Landwalk (islandwalk, desertwalk…), fear, intimidate, skulk, shadow.
     // nonbasic / snow / legendary landwalk (702.14c): a land of that kind (Trailblazer's Boots, Barbarian Guides, Livonya Silone)
@@ -787,6 +758,5 @@ class Table {
 }
 
 /** "This creature / <its name> can block only creatures with flying." on the card's own text. */
-const blockOnlyFliers = d => { const n = String(d.name || '').split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return new RegExp('(?:^|\\n)(?:this creature|' + n + ') can block only creatures with flying\\.?(?:\\n|$)', 'i').test(d.faceText || d.text || ''); };
 
 module.exports = { protHits, colourNow, Table, preventsCombat, lockKinds, protectedFrom, protTexts, colourShield };

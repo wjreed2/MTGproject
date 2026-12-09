@@ -1,4 +1,5 @@
 'use strict';
+const RS = require('./read/restriction');
 const RM = require('./read/add_mana');
 // Counters that hurt the permanent's controller (removing them helps that player).
 const COUNTERS_BAD = new Set(['-1/-1', 'stun', 'time', 'bounty', 'doom', 'ice']);
@@ -799,7 +800,7 @@ function makePilot(options) {
     // Which land? The one that lets us cast the best card this turn; failing that, the one that fixes the
     // colours the hand is short of; a tapped land on a turn with nothing to cast, an untapped one otherwise.
     const avail = g.available();
-    const tapped0 = o => o.def.restrictions.some(r => r.kind === 'enters_tapped' && !/you may pay \d+ life|reveal an?/i.test(r.text || ''))
+    const tapped0 = o => (RS.rdr(o.def).entersTapped || []).some(f => f.kind !== 'pay_life' && f.kind !== 'reveal')
       || /onto the battlefield tapped|enters tapped\.?$/i.test(o.def.isLand && !o.def.manaAbilities.length && !o.def.intrinsicMana.length ? (o.def.text || '') : '');
     // Ask the rules whether it would enter tapped right now (a check land with its land out, a Temple, a tri-land).
     const tapped = o => (ex('land') && o.def.isLand ? g._entersTapped(o, true) : tapped0(o));
@@ -1358,7 +1359,7 @@ function makePilot(options) {
     //    that player's walker instead, smallest attackers first, when together they can.
     g.walkerPlan = new Map();
     if (ex('walker')) for (const p of survivors) {
-      const walkers = p.game.bf.filter(o => o.def.isPlaneswalker && o.counters && o.counters.loyalty > 0).sort((x, y) => x.counters.loyalty - y.counters.loyalty);
+      const walkers = p.game.bf.filter(o => p.game.attackable(o)).sort((x, y) => x.counters.loyalty - y.counters.loyalty);
       if (!walkers.length) continue;
       // …and attackers headed at someone else's face, when this player has nothing that can block them and that
       // other player is not about to die: a planeswalker left alone wins the game by itself.
@@ -1481,7 +1482,7 @@ function makePilot(options) {
           }));
           const avail = g.available();
           const rock = casts.filter(c => c !== pick && c.obj.def.isPermanent && !c.obj.def.isCreature && !c.obj.def.isLand && c.obj.def.manaAbilities.length
-              && !c.obj.def.restrictions.some(r => r.kind === 'enters_tapped') && !/enters tapped/i.test(c.obj.def.text || ''))
+              && !RS.rdr(c.obj.def).entersTapped && !RS.rdr(c.obj.def).anyEntersTapped)
             .map(c => ({ c, net: makes(c.obj.def) - paid(c) }))
             .filter(r => r.net > -3 && paid(r.c) <= avail && avail + r.net >= paid(pick))
             .sort((x, y) => y.net - x.net)[0];
