@@ -1624,6 +1624,8 @@ function makePilot(options) {
       const worth = o => (o === src ? 1000 : 0) + (comboPlan(g) && comboWanted(g, o.def) ? -1000 : 0) + (o.isCommander ? 500 : 0) + (o.isToken ? 0 : 50) + o.def.mv * 5 + (g.isCreature(o) ? g.chars(o).power : 0) + grown(o) + doomed(o);
       return cands.slice().sort((a, b) => worth(a) - worth(b)).slice(0, n);
     },
+    /** "Put any number of / up to N … cards": the AI takes as many as chooseCards would (none is allowed; human.js asks). */
+    chooseUpTo(g, cands, n, to) { return this.chooseCards(g, cands, n, to); },
     chooseCards(g, cands, n, to) {
       const want = o => !comboPlan(g) ? (to !== 'graveyard' ? pairWant(g, o.def) : 0) : comboWanted(g, o.def) ? 1000 + comboWant(g, o.def) : (to !== 'graveyard' && isHost(g, o.def) && o.zone !== 'battlefield' && !g.bf.some(x => isHost(g, x.def))) ? 900 : (to !== 'graveyard' && comboWant(g, o.def) > 0) ? 600 + comboWant(g, o.def) : 0;
       const score = o => want(o) + (o.def.isLand ? (to === 'battlefield' ? 75 : keepValue(g, o)) : keepValue(g, o) + (to === 'battlefield' ? o.def.mv * 3 : 0));
@@ -1674,6 +1676,12 @@ function makePilot(options) {
       if (!cands.length) return 0;
       const pick = this.chooseEnemyTargets(g, cands, 1, 'destroy', () => cands)[0];
       return pick ? left(pick) : 0;
+    },
+    /** "Exile target … card from a graveyard": an opponent's card worth the most to them first, then the cheapest of your own. */
+    chooseGraveyardTargets(g, cands, n) {
+      const worth = o => (o.def.alternative.some(a => a.name === 'flashback') || o.def.gyAbilities.length ? 50 : 0) + (o.def.isCreature ? 5 : 0) + o.def.mv;
+      const mine = o => g.you.graveyard.includes(o);
+      return cands.slice().sort((a, b) => (mine(a) ? 1 : 0) - (mine(b) ? 1 : 0) || (mine(a) ? worth(a) - worth(b) : worth(b) - worth(a))).slice(0, n);
     },
     chooseExileFromGraveyard(g, cands, n) {
       const worth = o => (o.def.alternative.some(a => a.name === 'flashback') ? 50 : 0) + (o.def.gyAbilities.length ? 50 : 0) + (o.def.alternative.length || o.def.castSelfFrom || (comboPlan(g) && comboWanted(g, o.def)) ? 100 : 0) + (o.def.isCreature ? 5 : 0) + o.def.mv;
@@ -2101,6 +2109,8 @@ function makePilot(options) {
     },
     /** "Copy target activated or triggered ability you control" (Weaver of Harmony): the newest one (the one just put there). */
     chooseCopyAbility(g, items) { return items[0] || null; },
+    /** "Copy target [creature / instant or sorcery] spell you control" (Double Major, Twinning Staff): the newest one (the one just cast). */
+    chooseCopySpell(g, items) { return items[0] || null; },
     chooseStackAbility(g, items) {
       const perm = it => it.src && it.src.zone === 'battlefield' && (it.src.def.isCreature || it.src.def.types.has('artifact') || it.src.def.isPlaneswalker);
       const theirs = items.filter(it => it.g !== g);
@@ -2173,6 +2183,18 @@ function makePilot(options) {
      * Exploit (702.110a): "you may sacrifice a creature" as the trigger resolves — the cheapest creature it has (chooseSacrifice's
      * order), only when that is a token or a creature of mana value 2 or less and not its commander; else none.
      */
+    /**
+     * "You may sacrifice a <kind>" with something riding on it (Braids, Arisen Nightmare): the permanent, or null for none.
+     * info.why 'braids': only a token, a cheap creature or a spare basic land (nine lands or more), never the commander or src.
+     * info.why 'braids_answer' (the opponent's side: else lose 2 life and the other player draws): only a token.
+     */
+    chooseMaySacrifice(g, cands, src, info) {
+      const why = info && info.why;
+      if (why === 'braids_answer') return cands.find(o => o.isToken) || null;
+      const lands = g.bf.filter(o => o.def.isLand).length;
+      const worth = o => (o.isToken ? 0 : g.isCreature(o) && o.def.mv <= 2 ? 1 + o.def.mv : o.def.isLand && lands >= 9 && o.def.supertypes.has('basic') ? 4 : null);
+      return cands.filter(o => o !== src && !o.isCommander && worth(o) != null).sort((x, y) => worth(x) - worth(y))[0] || null;
+    },
     chooseExploit(g, src, cands) {
       const pick = this.chooseSacrifice(g, cands.filter(o => !o.isCommander), 1, src)[0];
       return pick && pick !== src && (pick.isToken || pick.def.mv <= 2) ? pick : null;
@@ -2375,7 +2397,7 @@ function makePilot(options) {
       // Mandatory draws still to come this combat (one per attacker) are spoken for first.
       const pending = g.combat && g.combat.attackers ? f.hit * g.combat.attackers.length : 0;
       if (lib - n < Math.max(12, 2 * f.turn + 2 + pending)) return true;
-      return g.you.hand.length >= 9 && lib < 40 && !g.you.noMaxHand;
+      return g.you.hand.length >= 9 && lib < 40 && !(g.noMaxHand && g.noMaxHand());
     },
     /** Counter this spell? Returns { obj, info } for the cheapest counterspell that can, or null. */
     /**

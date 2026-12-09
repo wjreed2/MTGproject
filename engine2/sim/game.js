@@ -113,7 +113,7 @@ class Game {
     this.queue = []; this.endStep = []; this.afterCombat = []; this.extraCombats = 0; this.combat = null;
     this.stats = { damageByTurn: [], castByTurn: [], manaSpentByTurn: [], mulligans: 0, commanderTurn: null };
     this.you = { life: START_LIFE, library: [], hand: [], battlefield: [], graveyard: [], exile: [], command: [],
-      pool: [], landsPlayed: 0, landPlays: 1, commanderCasts: 0, extraTurns: 0, noMaxHand: false, spellsThisTurn: 0,
+      pool: [], landsPlayed: 0, landPlays: 1, commanderCasts: 0, extraTurns: 0, spellsThisTurn: 0,
       monarch: false, blessing: false, drawnThisTurn: 0 };
     this.diedThisTurn = 0; this.attackedThisTurn = false; this.castNames = new Set();
     this.opps = [];
@@ -651,6 +651,7 @@ class Game {
     const from = obj.zone;
     if (obj.escaped && to !== 'stack' && to !== 'battlefield') obj.escaped = false;   // a new object: it no longer "escaped"
     if (from === 'graveyard' && to !== 'graveyard') obj.gyCastUntil = 0;                // a permission to cast it from the graveyard (Zul Ashur) is for that card there
+    if (from === 'exile' && to !== 'exile') { obj.exiledWith = null; obj.playableUntil = 0; }   // 400.7: a new object, no longer "exiled with" anything, and no permission to play it
     if (obj.chosenMode && from === 'battlefield' && to !== 'battlefield') obj.chosenMode = null;   // the Sieges: chosen again as it enters
     // Mox Diamond: "If this artifact would enter, you may discard a land card instead. If you do, put it onto the battlefield.
     // If you don't, put it into its owner's graveyard."
@@ -721,7 +722,7 @@ class Game {
     if (wasCreature && to === 'graveyard' && this.table && this.opps.some(p => p.game && !p.game.eliminated && p.game.bf.some(o => (o.def._vren == null ? (o.def._vren = /if a creature an opponent controls would die, exile it instead/i.test(o.def.text || '')) : o.def._vren) && !o.neutered))) { to = 'exile'; comeback = null; }
     if (wasCreature && to === 'graveyard' && obj.exileIfDies && obj.exileIfDies === (this.table ? this.table.turnId() : this.turnKey)) { to = 'exile'; comeback = null; }   // Suplex, Lava Coil
     if (from === 'battlefield') obj.exileIfDies = null;
-    if (from === 'battlefield') { obj.monstrous = false; obj.bargained = false; }                         // a new object is not monstrous (701.37c)
+    if (from === 'battlefield') { obj.monstrous = false; obj.bargained = false; obj.hidden = null; }   // …nor can it play what the old one hid (hideaway, 400.7)                         // a new object is not monstrous (701.37c)
     if (from === 'graveyard') obj.fbGrant = null;
     if (wasCreature && to === 'exile' && this.table) this.table.noteExiled(this);
     // An earthbent land that dies or is exiled comes back tapped, a plain land again.
@@ -897,8 +898,6 @@ class Game {
     const d = obj.def;
     for (const rec of d.replacements) if (this._simpleReplacement(rec)) effects.run(this, rec.a.effects, { src: obj, x: opts.x });
     if (d.loyalty != null && (parseInt(d.loyalty, 10) || d.casualtyLoyalty === 0)) (obj.counters = obj.counters || {}).loyalty = parseInt(d.loyalty, 10);
-    if (/\byou have no maximum hand size\b/i.test(d.text || '')) this.you.noMaxHand = true;      // the sentence is sometimes missing from the extraction (Thought Vessel)
-    for (const rec of d.statics) if (/no maximum hand size/i.test(rec.a.text || '') || (rec.a.effects || []).some(e => /no maximum hand size/i.test(e.text || ''))) this.you.noMaxHand = true;
     // Living weapon: a 0/0 Germ to carry it. For Mirrodin!: a 2/2 Rebel.
     if (!opts.noCarrier && (d.keywords.has('living weapon') || d.keywords.has('for mirrodin!'))) {
       const germ = d.keywords.has('living weapon');
@@ -926,6 +925,7 @@ class Game {
     }
     this.audit(obj);
     if (this.bf.length > this.capOf('permanents', MAX_PERMANENTS) && !(this.capped && this.capped.has('(bf)'))) { (this.capped = this.capped || new Set()).add('(bf)'); this.skip(d.name, 'permanent cap reached'); }
+    obj.enteredFrom = opts.from || null; obj.entryBatch = this.table ? this.table.settleSeq || 0 : 0;   // "one of them" (effects copy_permanent)
     this.emit('etb', { obj, from: opts.from });
     if (d.subtypes.includes('Saga')) {
       // Read ahead (702.155a, 714.3a): its controller chooses a chapter; it enters with that many lore counters and only
@@ -1665,7 +1665,7 @@ class Game {
     const x = this._exertGate(q);
     if (x === false) return null;
     const { src, rec, evt } = x || q;
-    const ctx = { src, evt, trigger: true, abilityText: rec.a.text || '' };
+    const ctx = { src, evt, trigger: true, abilityText: rec.a.text || '', triggerRec: rec };
     if (evt && evt.monstrousX != null) ctx.x = evt.monstrousX;        // "when it becomes monstrous": X is the monstrosity X (701.37b)
     if (q.carry) { ctx.carried = true; for (const k of Object.keys(q.carry)) if (ctx[k] === undefined) ctx[k] = q.carry[k]; }   // a delayed trigger: what its maker knew
     const tc = restatedCond(rec) ? null : rec.a.trigger.condition;
@@ -2337,6 +2337,9 @@ class Game {
   /** Is a permanent with this text on the battlefield (any seat for "each creature" texts is not needed: yours)? Cached per board. */
   // `own`: the permanent's own rules only, not text quoted in it (Tamiyo, Field Researcher's emblem "You may cast spells from your hand
   // without paying their mana costs." is the emblem's, from her −7; Omniscience's is its own).
+  /** "You have no maximum hand size": a permanent of this player's that says so (its own words, not a quoted emblem or
+   *  granted ability: Wrenn and Seven), or an emblem. Read as it applies, so it ends when the permanent leaves. */
+  noMaxHand() { return this._rulesText('noMaxHand', /\byou have no maximum hand size\b/i, true) || (this.emblems || []).some(em => /\byou have no maximum hand size\b/i.test(em.text || '')); }
   _rulesText(key, re, own) { const c = this._refresh(); if (c[key] == null) c[key] = this.bf.some(o => { const d = o.def; d._rt = d._rt || {}; if (d._rt[key] == null) d._rt[key] = re.test(own ? String(d.text || '').replace(/["“][^"”]*["”]/g, '') : (d.text || '')); return d._rt[key]; }); return c[key]; }
   /** "You may activate abilities of creatures you control as though those creatures had haste" (Shang-Chi, Tyvar). */
   _hasteActs() { const c = this._refresh(); if (c.hasteActs == null) c.hasteActs = this.bf.some(o => (o.def._hasteAct != null ? o.def._hasteAct : (o.def._hasteAct = /you may activate abilities of creatures you control as though those creatures had haste/i.test(o.def.text || '')))); return c.hasteActs; }
@@ -2843,6 +2846,9 @@ class Game {
     if (d.isAura && enchantsOpp(d) && this.table && !this.targetableOpps().length) return null;
     // an Aura spell targets what it will enchant (303.4a, 601.2c): with no legal one it can't be cast
     if (d.isAura && enchantSpec(d) && mode !== 'bestow' && !this.enchantHosts(obj).length) return null;
+    // "Copy target creature spell you control" (Double Major): a spell of that kind of ours on the stack to target (601.2c).
+    if (!d.isPermanent && this.table) { const ca = effects.copySpellAim(d);
+      if (ca && !this.table.stack.some(it => it.kind === 'spell' && it.g === this && it.obj && it.obj !== obj && it.obj.zone === 'stack' && !it.copy && effects.copySpellKindOk(ca.e, ca.at, it.obj))) return null; }
     if (d.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') { if (!d.alternative.some(a => a.name === 'suspend') && !d.splice) this.skip(d.name, 'no mana cost (special cast only) — never cast'); return null; }
     if (d.isPermanent && d.isLegendary && this.bf.some(o => o.def.name === d.name)) return null;
     for (const r of d.restrictions) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim())) {
@@ -3702,6 +3708,9 @@ class Game {
     // "Counter target noncreature spell" / "…target red instant or sorcery spell": no such spell on the stack, no activation.
     { const cs = (a.effects || []).find(e => e.op === 'counter_spell' && !/activated or triggered ability|target (?:activated|triggered) ability/i.test(String((e.target && e.target.object && e.target.object.text) || e.text || '')));
       if (cs && this.table && !this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && effects.counterFits(cs, it))) return null; }
+    // "Copy target instant or sorcery spell you control" (Twinning Staff): such a spell of ours on the stack to target (602.2b, 601.2c).
+    { const ca = this.table && effects.copySpellAim({ statics: [{ a }] });
+      if (ca && !this.table.stack.some(it => it.kind === 'spell' && it.g === this && it.obj && it.obj.zone === 'stack' && !it.copy && effects.copySpellKindOk(ca.e, ca.at, it.obj))) return null; }
     // An activated ability with a target ("Destroy target black creature", "Another target creature with power 2 or less …"): with no
     // creature that could be its target there is no activation (601.2c).
     { const te = (a.effects || []).find(e => e.target && e.target.n_targets && e.target.object && e.target.who === 'any' && (e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature' && !e.target.object.all && !e.target.object.zone);
@@ -3847,6 +3856,9 @@ class Game {
       extra = { exileArtX: { cands } };
     }
     else if (c.other || c.untap_symbol) { this.skip(obj.def.name, 'ability cost not modelled: ' + (c.other || '{Q}')); return null; }
+    // An ability that targets a card in a graveyard ("exile target land card from a graveyard") with none there: no activation (602.2b).
+    // (a filter that reads X — "mana value X or less", X set by the cost (Fabrication Foundry) — is checked with its cost instead)
+    if ((a.effects || []).some(e => e.target && e.target.n_targets && e.target.object && !e.target.object.all && (e.target.object.zone === 'graveyard' || e.zone_from === 'graveyard') && /\btarget\b/i.test(String(e.text || '')) && !/\bX\b/.test(JSON.stringify(e.target.object))) && !this.targetsAvailable(a.effects, obj)) return null;
     // A cost that costs a card or a land is never paid for an ability with no legal target (602.2b: targets are chosen first; none, no activation).
     if (extra && (extra.discardRandom || extra.returnLand)) {
       if (!this.targetsAvailable(a.effects, obj)) return null;
@@ -4703,7 +4715,7 @@ class Game {
       this.flush();
       const hl = this.table && this.table.locked(this, 'hand_minus');
       const maxHand = Math.max(0, this.maxHandSize() - (hl ? hl.reduce((n, x) => n + x.l.n, 0) : 0));
-      if (!this.you.noMaxHand && this.you.hand.length > maxHand) for (const o of this.pilot.chooseDiscard(this, this.you.hand.length - maxHand)) this.discard(o);
+      if (!this.noMaxHand() && this.you.hand.length > maxHand) for (const o of this.pilot.chooseDiscard(this, this.you.hand.length - maxHand)) this.discard(o);
       for (const o of this.bf) { o.damage = 0; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'eot'); if (o.cloneUntil) { o.def = o.frontDef; o.frontDef = null; o.cloneUntil = null; } }
       for (const o of this.you.exile.slice()) if (o.playableUntil && o.playableUntil <= this.turnSeq) o.playableUntil = 0;
       this.dirty(); this.flush();
