@@ -499,6 +499,28 @@ function makeHumanPilot(D) {
     },
     keepOnTop(g, obj) { return D.yesno({ what: 'scry', private: true, card: obj, text: `${obj.def.name} is on top of your library. Keep it there? (no: away)`, dflt: ai.keepOnTop(g, obj) }); },
     declineDraw(g, n) { return !D.yesno({ what: 'may_draw', text: `Draw ${n === 1 ? 'a card' : n + ' cards'}?`, dflt: !ai.declineDraw(g, n) }); },
+    /** "Two target players each draw" / "any number of target players each draw": the person picks the players. */
+    chooseTargetPlayers(g, legal, min, max, ctx, e) {
+      const keyOf = p => 'player:' + (p.self ? g.seat : p.opp.game.seat);
+      const options = legal.map(p => (p.self ? { key: keyOf(p), kind: 'player', seat: g.seat, name: g.name, life: g.you.life } : { key: keyOf(p), kind: 'player', seat: p.opp.game.seat, name: p.opp.game.name, life: p.opp.game.you.life }));
+      const dflt = (ai.chooseTargetPlayers(g, legal, min, max, ctx, e) || []).map(keyOf);
+      const src = ctx && ctx.src;
+      return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min, max, source: src ? D.ref(src) : null, options, default: { choose: dflt },
+        text: `${src ? src.def.name + ': ' : ''}choose ${min === max ? max : (min ? min + ' to ' : 'up to ') + max} target player${max === 1 ? '' : 's'} to draw` },
+        a => { const ks = [].concat((a && a.choose) || []); const got = legal.filter(p => ks.includes(keyOf(p))); return got.length >= min ? got.slice(0, max) : legal.filter(p => dflt.includes(keyOf(p))); });
+    },
+    /** "Choose a second player to draw a card" (Gluntch): any player, not a target. */
+    choosePlayerFor(g, seats, why, ctx) {
+      if (seats.length <= 1) return seats[0] || null;
+      const keyOf = s => 'player:' + (s === g ? g.seat : s.game.seat);
+      const dflt = ai.choosePlayerFor(g, seats, why, ctx) || seats[0];
+      return D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, options: seats.map(s => (s === g ? { key: keyOf(s), kind: 'player', seat: g.seat, name: g.name, life: g.you.life } : { key: keyOf(s), kind: 'player', seat: s.game.seat, name: s.game.name, life: s.game.you.life })), default: { choose: [keyOf(dflt)] },
+        text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}choose a player who ${why || 'draws a card'}` }, a => { const k = a && [].concat(a.choose || [])[0]; return seats.find(s => keyOf(s) === k) || dflt; });
+    },
+    /** "Draw up to N cards": how many. */
+    chooseDrawCount(g, max, ctx) { return D.askNumber({ what: 'draw_up_to', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': d' : 'D'}raw how many cards (0 to ${max})?`, min: 0, max, dflt: ai.chooseDrawCount(g, max, ctx) }); },
+    /** "You may have <that player> draw" / "<that player> may have you draw": yes or no. */
+    letOppDraw(g, seat, n, ctx) { const who = seat === g ? 'you' : (seat && seat.game ? seat.game.name : 'that player'); return D.yesno({ what: 'may_draw', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': h' : 'H'}ave ${who} draw ${n === 1 ? 'a card' : n + ' cards'}?`, dflt: ai.letOppDraw(g, seat, n, ctx) }); },
     wantsDiscard(g, n) { return D.yesno({ what: 'may_discard', text: `Discard ${n === 1 ? 'a card' : n + ' cards'} (to get what follows)?`, dflt: ai.wantsDiscard(g, n) }); },
     // ── "may" and "unless" (effects.js hooks: only a live pilot has them) ───
     chooseMay(g, ctx, text) { return D.yesno({ what: 'may', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}${String(text || 'you may').replace(/^\s*you may /i, 'you may ').replace(/[.\s]+$/, '')}?`, dflt: true }); },
