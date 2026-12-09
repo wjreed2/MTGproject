@@ -303,7 +303,8 @@
     "Demonic Junker": [
      "the deck check never saw this work: If a creature you controlled was destroyed this way, put two +1/+1 counters on this Vehicle.",
      "the deck check never saw this work: When this Vehicle enters, for each player, destroy up to one target creature that player controls.",
-     "the engine can't yet do: If a creature you controlled was destroyed this way, put two +1/+1 counters on this Vehicle."
+     "the engine can't yet do: If a creature you controlled was destroyed this way, put two +1/+1 counters on this Vehicle.",
+     "the engine can't yet do: When this Vehicle enters, for each player, destroy up to one target creature that player controls."
     ],
     "Dispatch": [
      "the deck check never saw this work: Metalcraft — If you control three or more artifacts, exile that creature.",
@@ -1623,7 +1624,8 @@
    "hash": "d5b4ba276464b2a9a9e04a4722d5aa95b0cd8140",
    "problems": {
     "Bronzebeak Foragers": [
-     "the deck check never saw this work: {X}{W}: Put target card with mana value X exiled with this creature into its owner's graveyard."
+     "the deck check never saw this work: {X}{W}: Put target card with mana value X exiled with this creature into its owner's graveyard.",
+     "the engine can't yet do: {X}{W}: Put target card with mana value X exiled with this creature into its owner's graveyard."
     ],
     "Descendants' Path": [
      "the deck check never saw this work: At the beginning of your upkeep, reveal the top card of your library.",
@@ -2275,6 +2277,7 @@
     "The Horus Heresy": [
      "the deck check never saw this work: Destroy each creature chosen this way.",
      "the deck check never saw this work: II — Draw a card for each creature you control but don't own.",
+     "the engine can't yet do: Destroy each creature chosen this way.",
      "the engine can't yet do: II — Draw a card for each creature you control but don't own."
     ],
     "The Kami War": [
@@ -5230,9 +5233,6 @@
   "weak-rev-theft": {
    "hash": "c4d65f8405aecfbfba93f098f26182c1ba50cba2",
    "problems": {
-    "Blood Money": [
-     "the deck check never saw this work: For each nontoken creature destroyed this way, you create a tapped Treasure token."
-    ],
     "Bolas's Citadel": [
      "the deck check never saw this work: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life.",
      "the engine can't yet do: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life."
