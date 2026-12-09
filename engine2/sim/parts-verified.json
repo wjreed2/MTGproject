@@ -164,7 +164,6 @@
     "catalogue_effects_read": 5229,
     "fewer_than_three_cards_exist": "switch-as-set_pt: 2, colour change: 2, crew bonus: 1, double X times: 1 (every catalogue card of these is in the table)"
   },
-<<<<<<< HEAD
   "draw": {
     "variations": [
       "who draws: you; target player; target opponent; each player (APNAP, 101.4); each opponent; each other player (other than you, or than the event's player); that player; a permanent's / spell's controller; a permanent's owner; each of that player's / its controller's opponents",
@@ -194,7 +193,7 @@
     "catalogue_effects_read": 4057,
     "fewer_than_three_cards_exist": "chosen opponent: 1 (Baleful Mastery), choose a player: 1 (Gluntch), opponent may have you draw: 2 (Bane, Shakedown Heavy), half their library: 1, greatest discarded: 3, Truce life: 2, each who sacrificed: 1, each opponent who didn't: 1, steal draws: 1 (every catalogue card of these is in the table)",
     "not_this_part": "Baleful Mastery: its alternative cost (\"rather than pay this spell's mana cost\") is not modelled, so the opponent never draws (casting); Master of Ceremonies: the modes are chosen by you, not by each opponent (modal); about 45 other \"would draw\" replacements (Notion Thief, Abundance, Chains of Mephistopheles, Zur's Weirding, Alms Collector, Words of Wind, Quantum Riddler, Tomorrow, ...) are M1 replacement effects"
-=======
+  },
   "branch": {
     "variations": [
       "did: if you do / if you don't / if you can't after an optional cost, a cost or an action (ctx.prevDid)",
@@ -222,6 +221,5 @@
     "reader": "engine2/sim/read/branch.js",
     "verified": "2026-12-09",
     "unread_note": "Branch conditions read into fields: 1,594 of 2,835 (all ops: 3,296 of 7,738). 1,241 branch conditions on 1,088 cards are still read by the older text path in filter.js condition (durations, upkeep 'unless you pay', d20 tables, 'that creature would die this turn', 'if that spell is countered this way', 'this is the second time this ability has resolved', ...). The card lock gives each such branch the extra part 'words:condition', so those cards are not verified by this part. The part is NOT finished: see QUEUE.md P7."
->>>>>>> origin/feature/playtest-pod
   }
 }
