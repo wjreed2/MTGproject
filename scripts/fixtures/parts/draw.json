@@ -1746,46 +1746,6 @@
    "text": "Each player with fewer cards in hand than the player with the most cards in hand draws cards equal to the difference. Foretell {1}{U} (During your turn, you may pay {2} and exile this card from your h"
   },
   {
-   "card": "Baleful Mastery",
-   "variation": "an opponent (chosen, not targeted): only when the alternative cost was paid",
-   "seats": 3,
-   "decks": {
-    "op": [
-     "Hill Giant"
-    ]
-   },
-   "steps": [
-    {
-     "put": "op:Hill Giant"
-    },
-    {
-     "pilot": {
-      "me": {
-       "namedOpp": "op2"
-      }
-     }
-    },
-    {
-     "mark": [
-      "op:hand",
-      "op2:hand"
-     ]
-    },
-    {
-     "cast": "me:Baleful Mastery",
-     "aim": "op:Hill Giant"
-    },
-    {
-     "count": {
-      "op:Hill Giant": 0,
-      "op:hand": "+0",
-      "op2:hand": "+0"
-     }
-    }
-   ],
-   "text": "You may pay {1}{B} rather than pay this spell's mana cost. If the {1}{B} cost was paid, an opponent draws a card. Exile target creature or planeswalker."
-  },
-  {
    "card": "Gluntch, the Bestower",
    "variation": "choose a player to draw",
    "seats": 3,
