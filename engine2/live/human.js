@@ -331,7 +331,7 @@ function makeHumanPilot(D) {
       if (ctx && ctx.src && ctx.src.spreePicks && ctx.src.def.keywords.has('spree')) return ctx.src.spreePicks;   // chosen as it was cast (driver castIntent)
       const opts = (e.modes && e.modes.options) || [];
       const k = Math.max(1, (e.modes && e.modes.choose) || 1);
-      if (opts.length <= k) return opts.map((_, i) => i);
+      if (opts.length <= k && !(e.modes && e.modes.upTo)) return opts.map((_, i) => i);      // "you may choose both instead" still asks: one or both
       const dflt = ai.chooseModes(g, e, ctx);
       const texts = opts.map((o, i) => (o.map(x => x.text || (x.op === 'create_token' && x.token && x.token.name ? `Create a ${x.token.name} token` : x.op)).join(' ').trim() || 'mode ' + (i + 1)).slice(0, 120));
       const lo = e.modes && e.modes.upTo ? 1 : k;          // "you may choose two instead" (Flame of Anor): one or two
