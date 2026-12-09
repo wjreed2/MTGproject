@@ -1825,6 +1825,20 @@ const OPS = {
       ctx.copyTokens = ctx.last.slice();
       return ctx.last.length > 0;
     }
+    // "Exile target creature card from a graveyard. Create a token that's a copy of it, except it's a 4/4 black Zombie" (The
+    // Scarab God): "it" is the card the effect before this one just exiled; its copiable values are the card's (707.2).
+    { const ex = !f.types && /^create a token that'?s a copy of it\b/i.test(String(e.text || '').trim()) && (ctx.last || []).find(o => o && o.zone === 'exile');
+      if (ex || (ctx.announcing && /^create a token that'?s a copy of it\b/i.test(String(e.text || '').trim()) && !f.types)) {
+        if (ctx.announcing) return false;
+        const base = copyExcept(copyFace(ex.frontDef || ex.def), e.text || '');
+        if (!base) return skip(g, ctx, 'copy exception not read: ' + String(e.text || '').slice(0, 80));
+        const n = F.quantity(g, e.n, ctx, 1) || 1;
+        const made = [];
+        for (let i = 0; i < Math.min(n * g.rules().tokenMult, capOf(g, 'tokenCopies', 40)); i++) { const o = g.createToken(base, {}); if (!o) break; made.push(o); }
+        if (made.length) g.note(`    create a token copy of ${ex.def.name}${base !== copyFace(ex.frontDef || ex.def) ? ' (' + /except ([^.]+)/i.exec(e.text || '')[1] + ')' : ''}`);
+        ctx.last = made; ctx.copyTokens = made.slice();
+        return made.length > 0;
+      } }
     // "…a copy of target creature": chosen as it goes on the stack.
     const aimed = isTargeted(e) && !(ctx.trigger && ctx.evt && ctx.evt.obj && /copy of (it|that creature|that permanent)\b/i.test(e.text || ''));
     if (ctx.announcing && !aimed) return false;
@@ -3649,6 +3663,20 @@ const COPY_CARD_TYPES = new Set(['artifact', 'creature', 'enchantment', 'land', 
 function copyExcept(d, text) {
   const t = String(text || '');
   if (!/\bexcept\b/i.test(t)) return d;
+  // "…except it's a 4/4 black Zombie" (The Scarab God, 707.9b): that power and toughness, that colour and that creature type
+  // instead of its own colours and creature types; its card types (an artifact creature stays one) and abilities stay.
+  { const pm = /\bexcept (?:it'?s|it is) an? (\d+)\/(\d+) ((?:(?:white|blue|black|red|green|colorless)(?:,? and | ))*)([a-z]+(?: [a-z]+)*?)(?=\.|,|$)/i.exec(t);
+    if (pm && !/\bexcept\b[^.]*\bexcept\b/i.test(t) && !/in addition to/i.test(t)) {
+      const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+      const cols = pm[3].toLowerCase().split(/[^a-z]+/).filter(w => COL[w]).map(w => COL[w]);
+      const subs = pm[4].trim().toLowerCase().split(/\s+/).filter(w => !COPY_CARD_TYPES.has(w));
+      const key = '_as:' + pm[1] + '/' + pm[2] + ':' + cols.join('') + ':' + subs.join('_');
+      if (d[key]) return d[key];
+      const cap = w => w.charAt(0).toUpperCase() + w.slice(1);
+      const nt = new Set([...d.types, 'creature']);
+      return (d[key] = Object.assign(Object.create(d), { types: nt, isCreature: true, isPermanent: true, basePower: +pm[1], baseToughness: +pm[2],
+        colors: pm[3].trim() ? cols : d.colors, subtypes: subs.map(cap), subLc: subs.slice() }));
+    } }
   const m = /\bexcept (?:it'?s|it is) an? ([a-z ]+?) in addition to its other types\b/i.exec(t);
   if (!m || /\bexcept\b[^.]*\bexcept\b/i.test(t)) return null;
   const words = m[1].trim().toLowerCase().split(/\s+/);

@@ -3834,7 +3834,8 @@ class Game {
     if (this.activationCondition(obj, a) === false) return null;
     if (!this.upkeepOnly(a)) return null;
     // "Activate only as a sorcery": your turn, a main phase, the stack empty (602.5d).
-    if ((a.activation_limit === 'sorcery_only' || /\bactivate (?:this ability )?only as a sorcery\b|\band only as a sorcery\b/i.test(this.printedAbilityText(obj, a))) && this.table && !(this.table.active === this && (this.phase === 'main1' || this.phase === 'main2') && this.table.stack.length === 0 && !this.combat)) return null;
+    // (the data files "Activate only during your turn" as sorcery-only too — Tomb Tyrant — which it is not: any time in your turn)
+    if (((a.activation_limit === 'sorcery_only' && !/\bactivate only during your turn\b/i.test(this.printedAbilityText(obj, a))) || /\bactivate (?:this ability )?only as a sorcery\b|\band only as a sorcery\b/i.test(this.printedAbilityText(obj, a))) && this.table && !(this.table.active === this && (this.phase === 'main1' || this.phase === 'main2') && this.table.stack.length === 0 && !this.combat)) return null;
     if (/\bactivate only during your turn\b/i.test(a.text || '') && (this.table ? this.table.active !== this : this.phase === 'opp')) return null;
     // A free ability once a turn; one with a real cost (a -1/-1 counter: Devoted Druid) as often as it is paid.
     const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter && !tapOther && !(extra && (extra.counterSelf || extra.discardRandom || extra.returnLand || extra.gyExile || extra.discardHand || extra.exileSelf));

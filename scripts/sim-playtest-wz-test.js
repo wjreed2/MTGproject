@@ -128,7 +128,7 @@ console.log('Empty the Laboratory — "Sacrifice X Zombies, then reveal cards fr
   check('Death Baron and Cryptbreaker (not revealed) are still in the library, now on top', me.you.library[0].def.name === 'Death Baron' && me.you.library[1].def.name === 'Cryptbreaker', me.you.library.slice(0, 2).map(o => o.def.name));
   const bottom = me.you.library.slice(-2).map(o => o.def.name).sort();
   check('"the rest on the bottom of your library": Opt and the Island are the bottom two', bottom.join() === 'Island,Opt', bottom);
-  check('library size: minus the two put onto the battlefield', me.you.library.length === libN - 2);
+  check('library size: minus the two put onto the battlefield (and the spell itself, taken from it to cast)', me.you.library.length === libN - 3, [me.you.library.length, libN]);
   check('nothing skipped', !skipsOf(me, 'Empty the Laboratory').length, skipsOf(me, 'Empty the Laboratory'));
 }
 {
@@ -249,21 +249,26 @@ console.log('Relentless Dead — "Menace / When this creature dies, you may pay 
 // ───────────────────────────── The Scarab God ─────────────────────────────
 console.log('The Scarab God — "At the beginning of your upkeep, each opponent loses X life and you scry X, where X is the number of Zombies you control. / {2}{U}{B}: Exile target creature card from a graveyard. Create a token that\'s a copy of it, except it\'s a 4/4 black Zombie. / When The Scarab God dies, return it to its owner\'s hand at the beginning of the next end step."');
 {
-  const { t, g, put } = pod([['The Scarab God', 'Diregraf Ghoul', 'Walking Corpse'], ['Llanowar Elves'], ['Memnite']]);
+  const { t, g, put } = pod([['The Scarab God', 'Diregraf Ghoul', 'Walking Corpse x2'], ['Llanowar Elves'], ['Memnite']]);
   const [me, op, th] = g; lands(me, put, 'Island', 2); lands(me, put, 'Swamp', 2);
   const sg = put(me, 'The Scarab God'); put(me, 'Diregraf Ghoul'); put(me, 'Walking Corpse'); me.flush();
   const l1 = op.you.life, l2 = th.you.life, me0 = me.you.life;
   let scried = 0; const k0 = me.pilot.keepOnTop; me.pilot.keepOnTop = function () { scried++; return true; };
   const was = t.active; t.active = me; me.phase = 'upkeep'; me.emit('upkeep', {}); resolveAll(t, me); t.active = was; me.phase = 'main1';
   me.pilot.keepOnTop = k0;
-  check('upkeep: X = 3 Zombies (The Scarab God is a Zombie God): each opponent loses 3 life; you lose none', op.you.life === l1 - 3 && th.you.life === l2 - 3 && me.you.life === me0, [op.you.life, th.you.life, me.you.life]);
-  check('you scry 3 (three cards looked at)', scried === 3, scried);
+  check('upkeep: X = 2 Zombies you control (The Scarab God is a God, not a Zombie): each opponent loses 2 life; you lose none', op.you.life === l1 - 2 && th.you.life === l2 - 2 && me.you.life === me0, [op.you.life, th.you.life, me.you.life]);
+  check('you scry 2 (two cards looked at)', scried === 2, scried);
   // activated: an opponent's creature card from their graveyard
   const el = put(op, 'Llanowar Elves', 'graveyard');
   const r = activate(t, me, sg, 0);
   const cp = tokens(me).find(o => o.def.name === 'Llanowar Elves');
   check('{2}{U}{B}: exile target creature card from a graveyard (an opponent\'s Llanowar Elves)', !!r && el.zone === 'exile', el.zone);
-  check('a token copy of it, except a 4/4 black Zombie: named Llanowar Elves, Elf Druid Zombie, 4/4, black, with its mana ability', !!cp && pt(cp) === '4/4' && F.hasSub(me, cp, 'zombie') && F.hasSub(me, cp, 'elf') && (cp.def.colors || []).join() === 'B' && cp.def.manaAbilities.length === 1, cp && [pt(cp), cp.def.subLc, cp.def.colors]);
+  check('a token copy of it, except a 4/4 black Zombie (707.9b): named Llanowar Elves, a Zombie (not an Elf Druid), 4/4, black only, with its mana ability', !!cp && pt(cp) === '4/4' && F.hasSub(me, cp, 'zombie') && !F.hasSub(me, cp, 'elf') && (cp.def.colors || []).join() === 'B' && cp.def.manaAbilities.length === 1 && cp.isToken, cp && [pt(cp), cp.def.subLc, cp.def.colors]);
+  // your own graveyard is a legal choice too ("a graveyard")
+  { const wc = put(me, 'Walking Corpse', 'graveyard'); me.you.pool = ['U', 'B', 'B', 'B']; sg.tapped = false; me.dirty();
+    let offered = null; const cg = me.pilot.chooseGraveyardTargets; me.pilot.chooseGraveyardTargets = function (gg, cands) { offered = cands.map(o => o.def.name); return cands.filter(o => o === wc); };
+    activate(t, me, sg, 0); me.pilot.chooseGraveyardTargets = cg;
+    check('"target creature card from a graveyard": your own graveyard\'s cards are offered too; Walking Corpse chosen and copied', !!offered && offered.includes('Walking Corpse') && wc.zone === 'exile' && tokens(me).some(o => o.def.name === 'Walking Corpse' && pt(o) === '4/4'), offered); }
   // dies: back to its owner's hand at the beginning of the next end step (a delayed trigger), not before
   me.destroy(sg); resolveAll(t, me);
   check('it dies: in the graveyard until the end step', sg.zone === 'graveyard');
