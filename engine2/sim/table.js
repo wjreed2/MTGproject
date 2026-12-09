@@ -74,18 +74,16 @@ function colourNow(src) {
   return src.def.colors || [];
 }
 /** Does `obj` (in game g) have protection from `from`? Its own text and what its Auras and Equipment grant. */
-function protectedFrom(g, obj, from) {
-  const texts = [];
-  // Its own protection is a keyword line ("Flying, protection from red"), not an ability that merely says the words (Hell-Bent Raider's "gains protection from white").
-  for (const line of String(obj.def.text || '').split('\n')) if (/^(?:[a-z' -]+,\s*)*protection from /i.test(line) && !/:/.test(line.split(/protection from/i)[0])) texts.push(line);
-  for (const a of g.bf) if (a.attachedTo === obj) for (const line of String(a.def.text || '').split('\n')) if (/^(equipped|enchanted) creature/i.test(line)) texts.push(a.chosenColor ? line.replace(/the chosen colou?r/i, COLOUR_NAME[a.chosenColor]) : line);
-  for (const m of obj.mods || []) if (m.prot) texts.push('protection ' + m.prot);        // granted until end of turn (Hell-Bent Raider)
-  const fc = from.def.colors || [];
+function protectedFrom(g, obj, from, opts) {
+  const texts = protTexts(g, obj, opts);
+  if (!texts.length || !from || !from.def) return false;
+  const fc = colourNow(from);
   for (const t of texts) {
     const re = /protection from ([^.\n]+)/ig; let m;
     while ((m = re.exec(t))) {
       const w = m[1].toLowerCase();
       if (/everything/.test(w) || (/\bcreatures\b/.test(w) && from.def.isCreature)) return true;
+      { const ty = /\b(artifacts|enchantments|instants|sorceries|planeswalkers|lands)\b/.exec(w); if (ty && from.def.types && from.def.types.has(({ artifacts: 'artifact', enchantments: 'enchantment', instants: 'instant', sorceries: 'sorcery', planeswalkers: 'planeswalker', lands: 'land' })[ty[1]])) return true; }
       if (/each color that'?s not in your commander'?s color identity/.test(w)) { if (fc.some(c => !(g.identity || []).includes(c))) return true; continue; }
       if (/all colors|each color/.test(w)) { if (fc.length) return true; continue; }
       if (/multicolored/.test(w) && fc.length > 1) return true;
@@ -94,6 +92,21 @@ function protectedFrom(g, obj, from) {
     }
   }
   return false;
+}
+/**
+ * The protection lines `obj` has: its own keyword lines, what its Auras and Equipment say, and every granted quality
+ * (Game#chars ch.prot: static grants and grants until end of turn, read by engine2/sim/read/grant_keyword.js).
+ */
+function protTexts(g, obj, opts) {
+  const texts = [], keepersOut = !!(opts && opts.keepersOut);
+  // Its own protection is a keyword line ("Flying, protection from red"), not an ability that merely says the words (Hell-Bent Raider's "gains protection from white").
+  for (const line of String(obj.def.text || '').split('\n')) if (/^(?:[a-z' -]+,\s*)*protection from /i.test(line) && !/:/.test(line.split(/protection from/i)[0])) texts.push(line);
+  // (keepersOut: an attachment whose protection "doesn't remove" Auras/Equipment is left out of the 704.5m/n check)
+  const keeps = a => /this effect doesn'?t remove/i.test(a.def.text || '');
+  for (const a of g.bf) if (a.attachedTo === obj && !(keepersOut && keeps(a))) for (const line of String(a.def.text || '').split('\n')) if (/^(equipped|enchanted) creature/i.test(line)) texts.push(a.chosenColor ? line.replace(/the chosen colou?r/i, COLOUR_NAME[a.chosenColor]) : line);
+  const h = obj.home || g;
+  if (obj.zone === 'battlefield' && h.chars) { const ch = h.chars(obj); for (let i = 0; i < (ch.prot || []).length; i++) if (!(keepersOut && ch.protSrc && ch.protSrc[i] && keeps(ch.protSrc[i]))) texts.push('protection ' + ch.prot[i]); }   // granted (static or until end of turn)
+  return texts;
 }
 const spellTypes = s => String(s || '').toLowerCase().split(/\s+|,/).filter(w => /^(non)?(creature|artifact|enchantment|instant|sorcery|planeswalker)$/.test(w));
 const LOCKS = [
@@ -743,4 +756,4 @@ class Table {
 /** "This creature / <its name> can block only creatures with flying." on the card's own text. */
 const blockOnlyFliers = d => { const n = String(d.name || '').split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return new RegExp('(?:^|\\n)(?:this creature|' + n + ') can block only creatures with flying\\.?(?:\\n|$)', 'i').test(d.faceText || d.text || ''); };
 
-module.exports = { Table, preventsCombat, lockKinds, protectedFrom, colourShield };
+module.exports = { Table, preventsCombat, lockKinds, protectedFrom, protTexts, colourShield };

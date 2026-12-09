@@ -370,7 +370,7 @@ function makeDriver(c, port, hs) {
         const why = L.whyNotCast(g, o, mode) || `${name} can't be cast right now`;
         // A card played without saying how: its other ways from hand (warp, emerge) are refused too, so say why for each.
         if (!ev.mode && o.zone === 'hand') {
-          const alt = L.ALT_LIVE.filter(m => m !== 'alt' && L.altOf(o.def, m)).map(m => L.quietly(g, () => L.whyNotCast(g, o, m))).filter(Boolean);
+          const alt = L.ALT_LIVE.filter(m => m !== 'alt' && L.altOf(o.def, m, g, o)).map(m => L.quietly(g, () => L.whyNotCast(g, o, m))).filter(Boolean);
           if (alt.length) return [why].concat(alt.map(t => t.replace(new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*'), ''))).join('; ');
         }
         return why;
@@ -637,7 +637,7 @@ function makeDriver(c, port, hs) {
         for (const obj of g.you.hand.slice()) {
           if (g.over || obj.zone !== 'hand') continue;
           for (const mode of ['emerge', 'warp']) {
-            if (!L.altOf(obj.def, mode) || !L.sorceryTiming(g)) continue;
+            if (!L.altOf(obj.def, mode, g, obj) || !L.sorceryTiming(g)) continue;
             const info = L.quietly(g, () => L.altInfo(g, obj, mode));
             if (!info) continue;
             const want = mode === 'emerge' ? g.pilot.emergeWanted(g, obj, info.sac) : g.pilot.warpWanted(g, obj);

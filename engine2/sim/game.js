@@ -28,6 +28,7 @@ const effects = require('./effects');
 const COV = require('./coverage');
 const AURA_KEY = { op: 'aura_target' };          // an Aura spell's target in its ctx.picked / ctx.tpPick
 const R = require('./rules');
+const RD_GK = require('./read/grant_keyword');
 const { makeOpponent } = require('./opponent');
 
 const START_LIFE = 40, OPPONENTS = 3, MAX_HAND = 7;
@@ -103,6 +104,19 @@ function noMaxHandDef(d) {
   if (d._noMax !== undefined) return d._noMax;
   const unq = String(d.text || '').replace(/"[^"]*"/g, '');
   return (d._noMax = /(?:^|\n|\. )you have no maximum hand size\b/i.test(unq) || (d.statics || []).some(rec => /^you have no maximum hand size\.?$/i.test(String(rec.a.text || '').trim())));
+}
+/**
+ * A static grant_keyword applied to a permanent's characteristics (read once: engine2/sim/read/grant_keyword.js). The
+ * keyword, and for protection its quality (ch.prot: "from black and from green"; "the chosen color" = the source's choice).
+ */
+function grantStatic(ch, rd, src) {
+  if (!rd || rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant') return;
+  if (rd.form === 'hexproof_from') { const c = rd.hexFrom === 'chosen' ? src && src.chosenColor : rd.hexFrom; if (c) (ch.hexFrom = ch.hexFrom || []).push(c); return; }
+  ch.keywords.add(rd.kw);
+  if (rd.form === 'protection') {
+    const q = rd.protChoose ? (src && src.chosenColor ? 'from ' + ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[src.chosenColor] : null) : rd.prot;
+    if (q) { (ch.prot = ch.prot || []).push(q); (ch.protSrc = ch.protSrc || [])[ch.prot.length - 1] = src; }
+  }
 }
 class Game {
   constructor(deck, opts) {
@@ -254,17 +268,19 @@ class Game {
         }
         // Old Way Phyrexian: "Creatures you control with toxic lose toxic and gain infect." Applied after every other grant
         // (_chars), so a creature that was given toxic loses it too (613.8 dependency).
-        { const lg = e.op === 'grant_keyword' && /^creatures you control with ([a-z]+) lose \1 and gain ([a-z]+)\.?$/i.exec(String(a.text || '').trim());
-          if (lg) { out.push({ src, e: { op: 'lose_gain', lose: lg[1].toLowerCase(), gain: lg[2].toLowerCase() }, filter: { types: ['creature'], controller: 'you' }, self: false, cross: false }); continue; } }
+        // grant_keyword statics: the wording is read once (engine2/sim/read/grant_keyword.js, e.rd). An unread grant is a
+        // gap (Game#audit) and grants nothing.
+        const grd = e.op === 'grant_keyword' ? RD_GK.read(e, a, src.def) : null;
+        if (grd && (grd.unread || /^player_/.test(grd.form) || grd.form === 'card_grant')) continue;
+        // Old Way Phyrexian: "Creatures you control with toxic lose toxic and gain infect." Applied after every other grant
+        // (_chars), so a creature that was given toxic loses it too (613.8 dependency).
+        if (grd && grd.subject && grd.subject.lose) { out.push({ src, e: { op: 'lose_gain', lose: grd.subject.lose, gain: grd.subject.gain }, filter: { types: ['creature'], controller: 'you' }, self: false, cross: false }); continue; }
         if (e.op !== 'pump' && e.op !== 'grant_keyword' && e.op !== 'set_pt') continue;
         // "Creatures you control have trample." with no target in the data (Archetype of Aggression): all of them, not itself only.
-        if (!filter && e.op === 'grant_keyword' && /^(other )?creatures you control have [a-z ]+\.?$/i.test(String(a.text || '').trim())) { out.push({ src, e, filter: Object.assign({ types: ['creature'], controller: 'you' }, /^other /i.test(String(a.text).trim()) ? { other: true } : {}), self: false, cross: false }); continue; }
+        if (!filter && grd && grd.subject && grd.subject.all) { out.push({ src, e, filter: Object.assign({ types: ['creature'], controller: 'you' }, grd.subject.other ? { other: true } : {}), self: false, cross: false }); continue; }
         // "Attacking Elves you control have deathtouch" (Elderfang Venom) with no target in the data, on a noncreature:
-        // the subject is read off the text — that subtype of yours, attacking ones when it says so (condition "Attacking").
-        if (!filter && e.op === 'grant_keyword' && !src.def.isCreature && !src.def.isAura && !src.def.isEquipment) {
-          const sm = /^(?:(attacking|blocking) )?([a-z]+?)(?:e?s)? you control have ([a-z ]+)\.?$/i.exec(String(a.text || '').trim());
-          if (sm && !/^(creature|permanent|land|artifact)$/i.test(sm[2])) { out.push({ src, e, filter: { types: ['creature'], sub: [sm[2][0].toUpperCase() + sm[2].slice(1).toLowerCase()], controller: 'you' }, self: false, cross: false }); continue; }
-        }
+        // that subtype of yours (attacking ones by the condition "Attacking").
+        if (!filter && grd && grd.subject && grd.subject.sub) { out.push({ src, e, filter: { types: ['creature'], sub: [grd.subject.sub], controller: 'you' }, self: false, cross: false }); continue; }
         // "this creature gets…" with no filter: applies to the source itself.
         // "All creatures…" / "creatures your opponents control…" reach the other seats at a table.
         out.push({ src, e, filter, self: !filter, cross: !!filter && (filter.controller === 'opp' || filter.controller === 'any' || attachedAway(this, src, filter)) });
@@ -286,14 +302,14 @@ class Game {
     if (c.xEpoch !== T.epoch) { c.xEpoch = T.epoch; c.x = new Map(); }
     let ch = c.x.get(obj.id);
     if (ch) return ch;
-    ch = { power: base.power, toughness: base.toughness, keywords: new Set(base.keywords) };
+    ch = { power: base.power, toughness: base.toughness, keywords: new Set(base.keywords), prot: base.prot && base.prot.slice(), protSrc: base.protSrc && base.protSrc.slice(), hexFrom: base.hexFrom && base.hexFrom.slice() };
     c.x.set(obj.id, ch);
     for (const { sg, ce } of xs) {
       const e = ce.e;
       if (!F.matches(sg, ce.filter, obj, ce.src, null, { basePT: true })) continue;
       if (e.condition && F.condition(sg, e.condition, { src: ce.src, obj }) !== true) continue;
       if (COV.COV.on) COV.staticHit(ce.src, ce.rec, sg);
-      if (e.op === 'grant_keyword') { if (e.keyword && !(obj.blank && (ce.src.ts || 0) < obj.blank.ts)) ch.keywords.add(String(e.keyword).toLowerCase()); continue; }
+      if (e.op === 'grant_keyword') { if (e.keyword && !(obj.blank && (ce.src.ts || 0) < obj.blank.ts)) grantStatic(ch, RD_GK.read(e, ce.rec && ce.rec.a, ce.src.def), ce.src); continue; }
       if (e.op !== 'pump') continue;
       const pump = e.pump || pumpFromText(e.text || '');
       if (!pump) continue;
@@ -352,10 +368,10 @@ class Game {
       const { src, e } = ce;
       if (ce.self ? src !== obj : !F.matches(this, ce.filter, obj, src, null, { basePT: true })) continue;
       ctx.obj = obj;
-      if (e.condition) { ctx.src = src; if (this._staticCond(c, e.condition, ctx) !== true) continue; }
+      if (e.condition) { ctx.src = src; const cr = this._staticCond(c, e.condition, ctx); if (cr == null && e.op === 'grant_keyword') this.skip(src.def.frontName || src.def.name, 'grant_keyword: condition not read: ' + (e.condition.text || '(no words)')); if (cr !== true) continue; }
       ctx.src = src;
       if (COV.COV.on) COV.staticHit(src, ce.rec, this);
-      if (e.op === 'grant_keyword') { if (e.keyword && !(blk && (src.ts || 0) < blk.ts)) ch.keywords.add(String(e.keyword).toLowerCase()); continue; }
+      if (e.op === 'grant_keyword') { if (e.keyword && !(blk && (src.ts || 0) < blk.ts)) grantStatic(ch, RD_GK.read(e, ce.rec && ce.rec.a, src.def), src); continue; }
       if (e.op === 'set_pt') {
         if (src !== obj || !e.n) continue;
         const v = F.quantity(this, e.n, ctx, null);
@@ -372,7 +388,7 @@ class Game {
       ch.power += pump.p * k; ch.toughness += pump.t * k;
     }
     ch.power += plusP; ch.toughness += plusT;
-    if (obj.mods) for (const m of obj.mods) { ch.power += m.p || 0; ch.toughness += m.t || 0; if (m.kw && !(blk && (m.ts || 0) < blk.ts)) ch.keywords.add(m.kw); }
+    if (obj.mods) for (const m of obj.mods) { ch.power += m.p || 0; ch.toughness += m.t || 0; if (m.kw && !(blk && (m.ts || 0) < blk.ts)) { ch.keywords.add(m.kw); if (m.prot) (ch.prot = ch.prot || []).push(m.prot); } }
     if (obj.mods) for (const m of obj.mods) if (m.loseKw) for (const k of m.loseKw) ch.keywords.delete(k);      // Shadowspear: lost after every gain
     for (const ce of this.continuous()) if (ce.e.op === 'lose_gain' && ch.keywords.has(ce.e.lose) && F.matches(this, ce.filter, obj, ce.src, null, { basePT: true })) { ch.keywords.delete(ce.e.lose); ch.keywords.add(ce.e.gain); }
     // Archetype of Aggression (an opponent's): "Creatures your opponents control lose trample and can't have or gain trample."
@@ -452,6 +468,13 @@ class Game {
     if (d.keywords.has('bestow') && /you may pay [^.]* if this permanent is attached to a creature you control/i.test(d.text || '')) this.skip(name, 'trigger not read: "you may pay … if this permanent is attached to a creature you control. If you do, create a token that\'s a copy of that creature"');
     if (d.keywords.has('disturb') && disturbUnread(d.backDef)) this.skip(name, disturbUnread(d.backDef));
     { const w = K2_WRONG[d.formBase ? d.formBase.name : d.name]; if (w) this.skip(name, w); }
+    // A static grant_keyword the reader left unread (engine2/sim/read/grant_keyword.js) grants nothing: a gap. "You may cast
+    // … spells as though they had flash" is a cast permission read by live/legal.js, not a keyword on a permanent.
+    for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword') continue;
+      const rd = RD_GK.read(e, rec.a, d);
+      if (rd.unread && rd.form !== 'cast_flash') this.skip(name, 'grant_keyword: ' + rd.unread);
+    }
     for (const r of [].concat(d.optUnread || [], (d.backDef && d.backDef.optUnread) || [], d.formBase && d.formBase.optUnread || [])) this.skip(name, r);
     // Replicate on a permanent spell: a copy of an Aura spell would need its own target to enchant (not modelled).
     if (d.opt && d.opt.replicate && d.isAura) this.skip(name, 'replicate on an Aura spell: the copies\' Aura targets are not modelled');
@@ -1171,15 +1194,17 @@ class Game {
    * you takes none, life can't be paid. `lifeLock` = the turnSeq it lasts through ("until your next turn").
    */
   lifeFrozen() { return !!this.shielded || (this.lifeLock != null && (this.turnSeq || 0) <= this.lifeLock); }
-  playerHexproof() { return !!(this.youHexproof && this.table && this.youHexproof === this.table.turnId()) || !!this.you.protected || this.playerShroud(); }   // protection from everything (702.16b) too
+  playerHexproof() { return !!(this.youHexproof && this.table && this.youHexproof === this.table.turnId()) || !!this.you.protected || this.playerShroud() || this.playerStatic('player_hexproof_static'); }   // protection from everything (702.16b) too
   /**
    * "You have shroud" (Solitary Confinement; 702.18a/b): while such a permanent of this player's is on the battlefield, the
    * player can't be the target of spells or abilities at all — their opponents' (playerHexproof) nor their own (the
    * "target player" choices in effects.js ask this).
    */
-  playerShroud() {
+  playerShroud() { return this.playerStatic('player_shroud'); }
+  /** A static grant_keyword of this player's permanents with that player form (read/grant_keyword.js) that applies now. */
+  playerStatic(form) {
     for (const src of this.bf) for (const rec of src.def.statics || []) {
-      if (!(rec.a.effects || []).some(e => e.op === 'grant_keyword' && String(e.keyword || '').toLowerCase() === 'shroud' && e.target && e.target.who === 'you' && !e.target.object) || !/^\s*you have shroud\b/i.test(rec.a.text || '')) continue;
+      if (!(rec.a.effects || []).some(e => e.op === 'grant_keyword' && RD_GK.read(e, rec.a, src.def).form === form)) continue;
       if (src.neutered || src.blank || !this.active(src, rec)) continue;
       if (COV.COV.on) COV.staticHit(src, rec, this);
       return true;
@@ -1391,6 +1416,16 @@ class Game {
         // is not attached to anything here — 303.4f is not modelled — and stays, inert, as before.)
         if (d.isAura && (o.attachedTo ? o.attachedTo.zone !== 'battlefield' : !!o.lastHost) && d.auraNeedsHost && !(o.pacifies && o.pacifies.zone === 'battlefield') && !(o.goads && o.goads.zone === 'battlefield') && !o.enchantsPlayer && !o.enchantsCard) { this.move(o, 'graveyard'); changed = true; continue; }
         if (o.pacifies && o.pacifies.zone !== 'battlefield') { this.move(o, 'graveyard'); changed = true; continue; }
+        // 702.16c/d, 704.5m/n: an Aura or Equipment attached to a permanent with protection from one of its qualities —
+        // an Aura is put into its owner's graveyard, an Equipment becomes unattached. Protection that says "this effect
+        // doesn't remove …" (Flickering Ward) is left out of the check (protTexts keepers).
+        if ((d.isAura || d.isEquipment) && !d.bestowed && o.attachedTo && o.attachedTo.zone === 'battlefield' && !o.attachedTo.kind) {
+          const host = o.attachedTo, hh = host.home || this;
+          if (require('./table').protectedFrom(hh, host, o, { keepersOut: true })) {
+            if (d.isAura) { this.note(`    ${d.name} falls off ${host.def.name} (protection)`); this.move(o, 'graveyard'); changed = true; continue; }
+            o.attachedTo = null; this.note(`    ${d.name} becomes unattached from ${host.def.name} (protection)`); this.dirty(); changed = true;
+          }
+        }
         // 704.5q: +1/+1 and -1/-1 counters on the same permanent: N of each are removed, N the smaller number.
         { const c = o.counters; if (c && c['+1/+1'] > 0 && c['-1/-1'] > 0) { const k = Math.min(c['+1/+1'], c['-1/-1']); c['+1/+1'] -= k; c['-1/-1'] -= k; this.dirty(); changed = true; } }
         if (d.isPlaneswalker && o.counters && o.counters.loyalty != null && o.counters.loyalty <= 0) { this.note(`    ${d.name} has no loyalty left`); this.move(o, 'graveyard'); changed = true; }
@@ -4715,6 +4750,15 @@ class Game {
     return this;
   }
   _phase(p) { this.emptyPool(); this.phase = p; if (this.table && this.table.active === this) this.table.step = p; }
+  /**
+   * "Until your next turn" (611.2b) ends as this player's turn begins: grants this player made, on any player's permanent
+   * (mod.by, read/grant_keyword.js), and older ones on its own permanents with no maker recorded.
+   */
+  endNextTurnMods() {
+    for (const o of this.bf) if (o.mods) o.mods = o.mods.filter(m => m.until !== 'next_turn' || (m.by && m.by !== this));
+    for (const p of this.livingOpps ? this.livingOpps() : []) for (const o of (p.game && p.game.bf) || []) if (o.mods && o.mods.some(m => m.until === 'next_turn' && m.by === this)) o.mods = o.mods.filter(m => !(m.until === 'next_turn' && m.by === this));
+    this.dirty();
+  }
   yourTurn(extra) {
     this.turnSeq = (this.turnSeq || 0) + 1; this.turnKey = 'y' + this.turnSeq;
     this.turnDamage = 0; this.turnCasts = 0; this.turnMana = 0;
@@ -4726,7 +4770,8 @@ class Game {
     if (this.table) for (const p of this.opps) if (!p.dead && p.game !== this) p.game._othersUntap();
     const held = this._untapLocks();
     const was = this.bf.filter(o => o.tapped);
-    for (const o of this.bf) { if (o.frozen) { o.frozen = false; o.exerted = false; } else if (!(o.tapped && held(o))) o.tapped = false; o.sick = false; if (o.mods) o.mods = o.mods.filter(m => m.until !== 'next_turn'); }
+    for (const o of this.bf) { if (o.frozen) { o.frozen = false; o.exerted = false; } else if (!(o.tapped && held(o))) o.tapped = false; o.sick = false; }
+    this.endNextTurnMods();
     this.dirty();
     this.untappedNow(was);
     if (this.shielded) { this.shielded = false; this.note('permanents phase back in'); }

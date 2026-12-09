@@ -150,7 +150,7 @@ function castCandidates(g) {
     if (altOf(o.def, 'alt') && altReady(g, o, altOf(o.def, 'alt'))) add(o, 'alt');
     // Emerge (sacrifice a creature, the emerge cost less its mana value) and warp (cast from hand for the warp cost).
     if (altOf(o.def, 'emerge') && g.bf.some(x => g.isCreature(x))) add(o, 'emerge');
-    if (altOf(o.def, 'warp')) add(o, 'warp');
+    if (altOf(o.def, 'warp', g, o)) add(o, 'warp');
     // Morph / megamorph / disguise: face down for {3}, a nameless 2/2 (turned face up later for its cost).
     if (g.morphInfo && g.morphInfo(o.def)) add(o, 'facedown', { faceDown: true });
     // Foretell: exiled face down for {2} during your turn (a special action), cast on a later turn for the foretell cost.
@@ -390,7 +390,19 @@ function substInfo(g, obj) {
 }
 
 /** A card's alternative cost of this kind ('emerge', 'warp', 'alt': "pay {U} rather than its mana cost if …"), or null. */
-function altOf(def, mode) {
+function altOf(def, mode, g, obj) {
+  // A warp granted to this card while in hand ("Artifact cards and red creature cards in your hand have warp {2}{R}",
+  // Tannuk): a static grant_keyword of the player's (read/grant_keyword.js form card_grant, zone hand).
+  if (mode === 'warp' && g && obj && obj.zone === 'hand' && !(def.alternative || []).some(a => a.name === 'warp')) {
+    const RD = require('../sim/read/grant_keyword'), F = require('../sim/filter');
+    for (const src of g.bf) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword') continue;
+      const rd = RD.read(e, rec.a, src.def);
+      if (rd.form !== 'card_grant' || rd.kw !== 'warp' || rd.zone !== 'hand' || src.neutered || !g.active(src, rec)) continue;
+      const f = Object.assign({}, e.target.object, { zone: null, all: false });
+      if (F.matches(g, f, obj, src)) return { name: 'warp', cost: rd.cost, text: 'Warp ' + rd.cost, granted: src };
+    }
+  }
   for (const a of (def && def.alternative) || []) {
     const cost = String(a.cost || '');
     if (mode === 'emerge' && a.name === 'emerge' && /\{/.test(cost)) return a;
@@ -419,7 +431,7 @@ const emergeCands = g => g.bf.filter(o => g.isCreature(o) && o.zone === 'battlef
  * creature named, the one that makes it cheapest. Returns the castable info plus { liveMode, sac }.
  */
 function altInfo(g, obj, mode, sac) {
-  const a = altOf(obj.def, mode);
+  const a = altOf(obj.def, mode, g, obj);
   if (!a || obj.zone !== 'hand') return null;
   const one = s => {
     const base = altCost(a), front = obj.def;
@@ -681,7 +693,7 @@ function whyNotCast(g, obj, mode) {
     return `${name} (${MODE_WORD[mode]}) ${manaReason(g, mode === 'fuse' ? fd.cost : parseCost(String((obj.def.alternative.find(x => x.name === 'awaken') || {}).cost || '')), obj)}`;
   }
   if (ALT_LIVE.includes(mode)) {
-    const a = altOf(obj.def, mode);
+    const a = altOf(obj.def, mode, g, obj);
     if (!a) return `${name} has no ${MODE_WORD[mode]}`;
     if (obj.zone !== 'hand') return `${name}: ${mode === 'alt' ? 'that cost' : mode} is only from your hand`;
     if (mode === 'alt' && !altReady(g, obj, a)) return `${name}: ${String((a.condition || {}).text || 'its condition').replace(/\.$/, '')} — not now`;

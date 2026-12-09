@@ -756,6 +756,8 @@ function condition(g, cond, ctx) {
   if (mm) { const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
   const t = lc(cond.text).trim().replace(/[.,]$/, '');
   if (/^(you may|may )/.test(t) || t === 'may') return true;
+  // "As long as equipped/enchanted creature is legendary, it has hexproof" (Champion's Helm, Gimli's Axe, Combat Research): the host now
+  if (/^(?:as long as )?(?:equipped|enchanted) creature is legendary$/.test(t)) { const h = src && src.attachedTo; return !!(h && h.zone === 'battlefield' && h.def.supertypes && h.def.supertypes.has('legendary')); }
   // Slaughter the Strong: the choice itself (effects.js sacrifice_forced makes it), not a condition
   if (/^each player chooses any number of creatures they control with total power \d+ or less$/.test(t)) return true;
   if (/^if this spell'?s (freerunning|harmonize|impending) cost was paid$/.test(t)) return !!(src && src.castMode === /^if this spell'?s (\w+)/.exec(t)[1]);   // K7b (Game#cast: obj.castMode)
@@ -1086,6 +1088,8 @@ function condition(g, cond, ctx) {
     if (hm && ctx && ctx.x != null) return hm[2] === 'more' ? ctx.x >= +hm[1] : ctx.x <= +hm[1];
     if (/^if you (haven'?t|didn'?t) cast a spell this turn$/.test(t)) return g.you.spellsThisTurn === 0;
     { const sl = /^as long as you have at least (\d+) life more than your starting life total$/.exec(t); if (sl) return g.you.life >= 40 + +sl[1]; }
+    // "as long as an opponent has 10 or less life" (Bloodghast, Ruthless Cullblade, Guul Draz Vampire): any living opponent now
+    { const ol = /^as long as an opponent has (\d+|one|two|three|four|five|ten) or less life$/.exec(t); if (ol) { const n = num(ol[1]); return g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= n); } }
     { const lm = /^if an opponent lost (\d+|two|three|four|five) or more life this turn$/.exec(t);
       if (lm) { const n = num(lm[1]); return g.livingOpps().some(p => (p.game ? p.game.lostThisTurn() : (p.lostKey === g.turnKey ? p.lostTurn : 0)) >= n); } }
     if (/^if you (didn'?t|haven'?t) (?:lose|lost) life this turn$/.test(t)) return g.lostThisTurn() === 0;

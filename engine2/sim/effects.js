@@ -11,6 +11,7 @@ const { parseProduced, parseCost } = require('./mana');
 const { tokenDef, copyFace } = require('./cards');
 const R = require('./rules');
 const COV = require('./coverage');
+const RD_GK = require('./read/grant_keyword');
 
 const MAX_TOKENS_PER_EFFECT = 1000, MAX_REPEAT = 200, MAX_SPELL_COPIES = 40;
 const COLOUR_OF = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, COLOUR_WORD = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
@@ -149,7 +150,11 @@ function legalTarget(g, x, ctx) {
   if (x && PICK_ZONE.has(x) && x.zone !== 'battlefield') return x.zone === PICK_ZONE.get(x);   // a card in a graveyard: still there
   if (!x || x.zone !== 'battlefield') return false;
   if (ctx && hexFromBlocks(g, x, ctx.src)) return false;
-  return !(g.isForeign(x) && (g.hasKw(x, 'hexproof') || g.hasKw(x, 'shroud') || g.hasKw(x, 'protection')));
+  // Protection from a quality (702.16b): no spell with that quality, and no ability from a source with it, can target it —
+  // anyone's. A protection whose quality is not known stays the old rule (no opponent can target it).
+  const TB = require('./table'), xh = x.home || g;
+  if (ctx && ctx.src && TB.protectedFrom(xh, x, ctx.src)) return false;
+  return !(g.isForeign(x) && (g.hasKw(x, 'hexproof') || g.hasKw(x, 'shroud') || (g.hasKw(x, 'protection') && !TB.protTexts(xh, x).length)));
 }
 /**
  * Hexproof from <quality> (702.11d): `x` can't be the target of spells or abilities with that quality controlled by its
@@ -162,12 +167,13 @@ function hexFromBlocks(g, x, src) {
   const from = hexFromOf(xh, x);
   if (!from.length) return false;
   const cols = src.def.colors || [];
-  return from.some(c => cols.includes(c));
+  return from.some(c => (c === 'mono' ? cols.length === 1 : c === 'multi' ? cols.length > 1 : cols.includes(c)));
 }
 /** The colours a permanent has hexproof from: its mods (Skrelv) and printed "Hexproof from <colour>" lines. */
 function hexFromOf(h, x) {
   const out = [];
   for (const m of x.mods || []) if (m.hexFrom) out.push(m.hexFrom);
+  for (const c of (h.chars ? h.chars(x).hexFrom : null) || []) out.push(c);          // a static grant (read/grant_keyword.js)
   if (!x.neutered) for (const line of String(x.def.text || '').split('\n')) { const m = /^hexproof from (white|blue|black|red|green)\b/i.exec(line.trim()); if (m) out.push(COLOUR_OF[m[1].toLowerCase()]); }
   return out;
 }
@@ -615,7 +621,6 @@ function ownTargets(g, e, ctx, opts) {
   if (f && (f.all || everyOne)) return untargeted(pool().filter(o => F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj)));
   // "Target creature gets +3/+2 and gains trample" where the data gave the keyword grant no target and no words (Aloe
   // Alchemist): the creature the pump before it targeted, not the source.
-  if (!f && !e.text && e.op === 'grant_keyword' && ctx.aimed && ctx.aimed.length && /\btarget creature gets [^.]*? and gains [a-z ]+ until end of turn\b/i.test(ctx.abilityText || '')) { const was = ctx.aimed; return chosen(g, e, ctx, () => was.filter(o => o.zone === 'battlefield')); }
   const bare = !f || (f.or_self && !f.types && !f.sub && !f.text);
   // "Equipped creature gets +2/+2 until end of turn" with no object in the data (Umezawa's Jitte): the creature it is on.
   if (!f && /^(?:equipped|enchanted) creature\b/i.test(String(e.text || '').trim()) && ctx.src && ctx.src.zone === 'battlefield')
@@ -663,7 +668,7 @@ function ownTargets(g, e, ctx, opts) {
     // "Put … counters on target creature" with no controller named (opts.anyController): any creature on the table is a legal
     // target (115.1); the person is offered all of them. The AI still picks among its own.
     const wide = opts && opts.anyController && g.isHuman && g.table && f && !f.controller && who === 'any' && isTargeted(e);
-    const cands = (wide ? pool().concat(g.foreignBf().filter(o => (!creatureOnly || (o.home || g).isCreature(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o))) : pool()).filter(o => wide ? true : F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj));
+    const cands = (wide ? pool().concat(g.foreignBf().filter(o => (!creatureOnly || (o.home || g).isCreature(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, { src: ctx.src }))) : pool()).filter(o => wide ? true : F.matches(g, f, o, ctx.src, ctx.evt && ctx.evt.obj) && (!isTargeted(e) || legalTarget(g, o, { src: ctx.src })));   // a target it can legally have (protection from the source: 702.16b)
     if (!cands.length) return [];
     const n = (e.target && e.target.n_targets) || 1;
     // Cast in response to help one particular permanent.
@@ -2089,48 +2094,68 @@ const OPS = {
     return true;
   },
   grant_keyword(g, e, ctx) {
-    if (!e.keyword) return false;
-    const kw = String(e.keyword).toLowerCase();
-    if (kw === 'goad') return OPS.goad(g, e, ctx);                       // "goad target creature" filed as a keyword grant (pre-v7)
+    // Every wording decision is read once by engine2/sim/read/grant_keyword.js (e.rd); this handler reads fields only.
+    const rd = RD_GK.read(e, { text: ctx.abilityText || '', kind: ctx.trigger ? 'triggered' : 'activated' });
+    if (rd.unread) { if (!ctx.announcing) skip(g, ctx, 'grant_keyword: ' + rd.unread); return false; }
+    const kw = rd.kw, until = rd.until;
+    if (rd.form === 'goad') return OPS.goad(g, e, ctx);
+    // "Regenerate target creature" filed as a keyword grant: a regeneration shield (701.19); its target is chosen on the stack
+    if (rd.form === 'regenerate') {
+      // its object may be any permanent ("Regenerate target artifact", Welding Jar): not only creatures
+      const ts = ownTargets(g, e, ctx, { creatures: !rd.anyPermanent, anyController: true });
+      if (ctx.announcing) return ts.length > 0;
+      const key = g.table ? g.table.turnId() : g.turnKey;
+      for (const o of ts) o.regen = o.regen && o.regen.key === key ? { key, n: o.regen.n + 1 } : { key, n: 1 };
+      if (ts.length) g.note(`    regeneration shield on ${ts.map(o => o.def.name).join(', ')}`);
+      return ts.length > 0;
+    }
     // "You gain protection from everything until your next turn" (The One Ring): no damage reaches you, and nobody attacks you.
-    if (kw === 'protection' && /from everything/i.test(e.keyword_param || e.text || '') && (/\byou gain\b/i.test(e.text || '') || (!e.text && e.target && e.target.who === 'you' && !e.target.object))) {
+    if (rd.form === 'player_protection') {
       if (ctx.announcing) return false;
       g.you.protected = true; g.note('    you have protection from everything until your next turn');
       return true;
     }
     // "You gain hexproof until end of turn" (Surge of Salvation; 702.11b): the player, not a permanent.
-    if ((kw === 'hexproof' || kw === 'shroud') && !String(e.keyword_param || '').trim() && e.target && e.target.who === 'you' && !e.target.object && /^\s*you (?:gain|have) (?:hexproof|shroud)\b|^\s*you and permanents you control gain hexproof\b/i.test(e.text || ctx.abilityText || '')) {
+    if (rd.form === 'player_hexproof') {
       if (ctx.announcing) return false;
-      if (kw === 'shroud' || untilOf(e) !== 'eot' || !g.table) { skip(g, ctx, 'player ' + kw + ' other than "until end of turn" hexproof: not modelled'); return false; }
+      if (!g.table) { skip(g, ctx, 'player hexproof away from a table: not modelled'); return false; }
       g.youHexproof = g.table.turnId(); g.note(`    ${g.name} has hexproof until end of turn`);
       return true;
     }
-    if (kw === 'prepared') { if (!ctx.src || ctx.src.zone !== 'battlefield' || !ctx.src.def.prepDef) return false; ctx.src.prepared = true; g.dirty(); return true; }
-    // "That token gains haste" — the thing this ability just made.
-    const targets = !(isAnaphor(e) && ctx.aimed && ctx.aimed.length) && ctx.last && ctx.last.length && (/\b(it|that token|those tokens|the token|except it)\b/i.test(e.text || '') || (/^that creature gains\b/i.test(String(e.text || '').trim()) && (!(e.target && e.target.object) || /^that creature$/i.test(String(e.target.object.text || '').trim())))) ? ctx.last.filter(o => o.zone === 'battlefield') : ownTargets(g, e, ctx, permWide(e) ? { creatures: false } : undefined);
-    // "…gains protection from white until end of turn" (Hell-Bent Raider): a colour-limited protection, read where damage and blocking are
-    // decided (table.protectedFrom, Game#damageCreature). It is NOT the coarse 'protection' keyword (that stops every opponent's targeting).
-    const pm = kw === 'protection' ? /^from (white|blue|black|red|green)$/i.exec(String(e.keyword_param || '').trim()) : null;
-    if (pm) {
-      if (!ctx.announcing && targets.length) g.skip(cardName(ctx), 'protection from a colour granted by an effect: being untargetable by sources of that colour, and Auras/Equipment of that colour falling off, are not modelled (only damage and blocking)');
-      for (const o of targets) g.addMod(o, { prot: 'from ' + pm[1].toLowerCase(), until: untilOf(e) });
+    if (rd.form === 'player_shroud' || rd.form === 'player_hexproof_static' || rd.form === 'card_grant') return false;   // a static of the player's (Game#playerStatic)
+    if (rd.form === 'prepared') { if (!ctx.src || ctx.src.zone !== 'battlefield' || !ctx.src.def.prepDef) return false; ctx.src.prepared = true; g.dirty(); return true; }
+    // Who: what this ability just made ("That token gains haste"), the creature the pump before it targeted, or the
+    // effect's own target / subject (ownTargets).
+    const made = rd.lastRef && !(rd.anaphor && ctx.aimed && ctx.aimed.length) && ctx.last && ctx.last.length;
+    const targets = made ? ctx.last.filter(o => o.zone === 'battlefield')
+      : rd.afterPump && ctx.aimed && ctx.aimed.length ? chosen(g, e, ctx, () => ctx.aimed.filter(o => o.zone === 'battlefield'))
+      : ownTargets(g, e, ctx, Object.assign(permWide(e) ? { creatures: false } : {}, { anyController: true }));
+    if (ctx.announcing) return targets.length > 0;
+    let mod;
+    if (rd.form === 'protection') {
+      // 702.16: the quality, read where damage, blocking, targeting and attachment are decided (table.protectedFrom).
+      let prot = rd.prot;
+      if (rd.protChoose === 'colour') {
+        const c = ctx.chosenColor || (targets.length ? (g.pilot.chooseColor ? g.pilot.chooseColor(g, ctx.src, Object.assign({}, ctx, { forProtection: targets })) : 'W') : null);
+        if (!c) return false;
+        ctx.chosenColor = c; prot = 'from ' + COLOUR_WORD[c];
+      }
+      mod = { kw, prot, until };
+    } else if (rd.form === 'hexproof_from') {
+      // "Hexproof from <colour>" (702.11d) is not hexproof: a mod read by legalTarget (hexFromBlocks).
+      const col = rd.hexFrom === 'chosen' ? ctx.chosenColor : rd.hexFrom;
+      if (!col) { skip(g, ctx, 'grant_keyword: hexproof from the chosen colour with no colour chosen'); return false; }
+      for (const o of targets) (o.home || g).addMod(o, { hexFrom: col, until });
+      ctx.itNow = targets;
+      if (targets.length) g.note(`    ${targets.map(o => o.def.name).join(', ')}: hexproof from ${COLOUR_WORD[col]}`);
       return targets.length > 0;
-    }
-    // "Hexproof from <colour>" (702.11d) is not hexproof: a mod read by legalTarget (hexFromBlocks). "From that color": the
-    // colour chosen by this ability (ctx.chosenColor).
-    if (kw === 'hexproof' && /^from\b/i.test(String(e.keyword_param || '').trim())) {
-      const w = String(e.keyword_param).trim().toLowerCase().replace(/^from\s+/, '');
-      const col = /^(?:the )?(?:chosen|that) colou?r$/.test(w) ? ctx.chosenColor : COLOUR_OF[w];
-      if (!col) { if (!ctx.announcing) skip(g, ctx, 'hexproof from ' + w + ': not read'); return false; }
-      for (const o of targets) (o.home || g).addMod(o, { hexFrom: col, until: untilOf(e) });
-      if (!ctx.announcing) ctx.itNow = targets;
-      if (targets.length && !ctx.announcing) g.note(`    ${targets.map(o => o.def.name).join(', ')}: hexproof from ${COLOUR_WORD[col]}`);
-      return targets.length > 0;
-    }
-    // "Gains toxic 1" (702.164): the number is kept; toxic instances add up (Game#toxicTotal).
-    if (kw === 'toxic') { const n = parseInt(e.keyword_param, 10); for (const o of targets) (o.home || g).addMod(o, { kw, toxicN: Number.isFinite(n) ? n : null, until: untilOf(e) }); return targets.length > 0; }
-    // ward granted until end of turn keeps its cost (ward.js instances)
-    for (const o of targets) g.addMod(o, kw === 'ward' ? { kw, until: untilOf(e), ward: e.keyword_param || ((/\bward\s*((?:\{[^}]+\})+|[—–-][^."(]+)/i.exec(e.text || '') || [])[1]) || null, wardText: e.text || '' } : { kw, until: untilOf(e) });
+    } else if (rd.form === 'toxic') mod = { kw, toxicN: rd.toxicN, until };      // toxic instances add up (Game#toxicTotal)
+    else if (rd.form === 'ward') mod = { kw, until, ward: rd.ward, wardText: e.text || '' };   // ward keeps its cost (ward.js instances)
+    else mod = { kw, until };
+    // "until your next turn" ends when the player who made it starts their next turn (Game#untap), whoever controls it
+    if (until === 'next_turn') mod.by = g;
+    for (const o of targets) (o.home || g).addMod(o, Object.assign({}, mod));
+    if (targets.length) g.note(`    ${targets.length > 3 ? targets.length + ' permanents' : targets.map(o => o.def.name).join(', ')} gain${targets.length === 1 ? 's' : ''} ${kw}${mod.prot ? ' ' + mod.prot : ''}${until === 'eot' ? ' until end of turn' : until === 'next_turn' ? ' until your next turn' : ''}`);
     return targets.length > 0;
   },
   put_counter(g, e, ctx) {
@@ -5288,11 +5313,11 @@ function runList(g, list, ctx) {
       } }
     // "Return target Vehicle card … It gains haste. Return it to its owner's hand at the beginning of your next end step." (Greasefang):
     // "it" is what came back — nothing when nothing did (never the source itself).
-    if (ctx.revived && !(e.target && e.target.object) && /^(it|return it|they|return them)\b/i.test(String(e.text || '').trim()) && (e.op === 'grant_keyword' || e.op === 'bounce')) {
+    if (ctx.revived && !(e.target && e.target.object) && (e.op === 'grant_keyword' ? RD_GK.read(e, { text: ctx.abilityText || '' }).revived : /^(it|return it|they|return them)\b/i.test(String(e.text || '').trim()) && e.op === 'bounce')) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const back = ctx.revived.filter(o => o.zone === 'battlefield');
-      if (back.length && e.op === 'grant_keyword' && /haste/i.test(e.keyword || '')) for (const o of back) o.sick = false;
-      else if (back.length && e.op === 'grant_keyword') OPS.grant_keyword(g, Object.assign({}, e, { target: undefined }), Object.assign({}, ctx, { src: back[0] }));
+      // "It gains haste": a grant to what came back (a mod, so it has haste for every rule that asks, until it leaves)
+      if (back.length && e.op === 'grant_keyword') { const rd = RD_GK.read(e, {}); if (rd.unread) skip(g, ctx, 'grant_keyword: ' + rd.unread); else if (rd.form === 'plain') for (const o of back) (o.home || g).addMod(o, { kw: rd.kw, until: rd.until }); else OPS.grant_keyword(g, Object.assign({}, e, { target: undefined, rd: Object.assign({}, rd, { revived: false, lastRef: true }) }), Object.assign({}, ctx, { last: back })); }
       if (back.length && e.op === 'bounce') { if (/end step/i.test(e.text || '')) later(g, ctx, 'end', () => { for (const o of back) if (o.zone === 'battlefield') g.move(o, 'hand'); }); else for (const o of back) g.move(o, 'hand'); }
       ctx.prevDid = back.length > 0; any = any || back.length > 0; continue;
     }

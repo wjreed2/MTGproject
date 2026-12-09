@@ -1,0 +1,35 @@
+{
+  "grant_keyword": {
+    "variations": [
+      "who: this permanent",
+      "who: a target (one shared by several keywords)",
+      "who: each creature/permanent you control",
+      "who: an attached or equipped creature",
+      "who: another player's creature",
+      "who: what the ability just made (that token)",
+      "who: what came back (it)",
+      "who: the player (protection from everything, hexproof, shroud)",
+      "how long: until end of turn",
+      "how long: until your next turn",
+      "how long: while a condition holds",
+      "how long: while attached / while the source is on the battlefield",
+      "static grant",
+      "one-shot grant",
+      "parameter: protection from a quality (colours, chosen colour, card types)",
+      "parameter: ward cost",
+      "parameter: hexproof from a colour / monocolored",
+      "parameter: toxic N",
+      "several keywords in one clause",
+      "losing the keyword when the source leaves",
+      "regenerate filed as a keyword grant",
+      "goad filed as a keyword grant",
+      "granted to cards in a zone (sneak, warp)",
+      "unread: recorded gap"
+    ],
+    "cards_in_table": 49,
+    "unread_wordings": 310,
+    "test": "scripts/sim-part-grant_keyword-test.js",
+    "reader": "engine2/sim/read/grant_keyword.js",
+    "verified": "2026-12-09"
+  }
+}
