@@ -347,7 +347,8 @@
     ],
     "Okiba Reckoner Raid": [
      "the deck check never saw this work: III — Exile this Saga, then return it to the battlefield transformed under your control.",
-     "the deck check never saw this work: Vehicles you control have menace."
+     "the deck check never saw this work: Vehicles you control have menace.",
+     "the engine can't yet do: III — Exile this Saga, then return it to the battlefield transformed under your control."
     ],
     "Oriq Loremage": [
      "the deck check never saw this work: If it's an instant or sorcery card, put a +1/+1 counter on this creature.",
@@ -602,8 +603,7 @@
     "The Tenth Doctor": [
      "the deck check never saw this work: If it doesn't have suspend, it gains suspend.",
      "the deck check never saw this work: — Whenever you attack, exile cards from the top of your library until you exile a nonland card.",
-     "the engine can't yet do: If it doesn't have suspend, it gains suspend.",
-     "the engine can't yet do: — Whenever you attack, exile cards from the top of your library until you exile a nonland card."
+     "the engine can't yet do: If it doesn't have suspend, it gains suspend."
     ],
     "Time Beetle": [
      "the deck check never saw this work: Parallel Universe — Whenever this creature deals combat damage to a player, time travel."
@@ -984,21 +984,15 @@
      "the deck check never saw this work: Whenever you cast a spell with cascade, return this card from your graveyard to your hand."
     ],
     "Call Forth the Tempest": [
-     "the deck check never saw this work: Call Forth the Tempest deals damage to each creature your opponents control equal to the total mana value of other spells you've cast this turn."
+     "the deck check never saw this work: Call Forth the Tempest deals damage to each creature your opponents control equal to the total mana value of other spells you've cast this turn.",
+     "the engine can't yet do: Call Forth the Tempest deals damage to each creature your opponents control equal to the total mana value of other spells you've cast this turn."
     ],
     "Chimil, the Inner Sun": [
-     "the deck check never saw this work: At the beginning of your end step, discover 5."
+     "the deck check never saw this work: Spells you control can't be countered. At the beginning of your end step, discover 5."
     ],
     "Crystal Shard": [
      "the deck check never saw this work: {3}, {T} or {U}, {T}: Return target creature to its owner's hand unless its controller pays {1}.",
      "the engine can't yet do: {3}, {T} or {U}, {T}: Return target creature to its owner's hand unless its controller pays {1}."
-    ],
-    "Etali, Primal Conqueror": [
-     "the deck check never saw this work: Whenever Etali deals combat damage to a player, they get that many poison counters.",
-     "the deck check never saw this work: {9}{G/P}: Transform Etali."
-    ],
-    "Etherium-Horn Sorcerer": [
-     "the deck check never saw this work: {1}{U}{R}: Return this creature to its owner's hand."
     ],
     "Hit the Mother Lode": [
      "the deck check never saw this work: If the discovered card's mana value is less than 10, create a number of tapped Treasure tokens equal to the difference.",
@@ -1009,12 +1003,6 @@
     ],
     "Koma, Cosmos Serpent": [
      "the engine can't yet do: Sacrifice another Serpent: Choose one —"
-    ],
-    "Maelstrom Wanderer": [
-     "the deck check never saw this work: Cascade, cascade (When you cast this spell, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order. Then do it again.)"
-    ],
-    "Natural Reclamation": [
-     "the deck check never saw this work: Destroy target artifact or enchantment."
     ],
     "Quandrix, the Proof": [
      "the engine can't yet do: Flying, trample Cascade (When you cast this spell, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order.) Instant and sorcery spells you cast from your hand have cascade."
@@ -1029,16 +1017,6 @@
     "Sunbird's Invocation": [
      "the deck check never saw this work: Whenever you cast a spell from your hand, reveal the top X cards of your library, where X is that spell's mana value.",
      "the engine can't yet do: Whenever you cast a spell from your hand, reveal the top X cards of your library, where X is that spell's mana value."
-    ],
-    "Temur Ascendancy": [
-     "the deck check never saw this work: Whenever a creature you control with power 4 or greater enters, you may draw a card."
-    ],
-    "Temur Sabertooth": [
-     "the deck check never saw this work: If you do, this creature gains indestructible until end of turn.",
-     "the deck check never saw this work: {1}{G}: You may return another creature you control to its owner's hand."
-    ],
-    "Trumpeting Carnosaur": [
-     "the deck check never saw this work: {2}{R}, Discard this card: It deals 3 damage to target creature or planeswalker."
     ]
    }
   },
@@ -1726,13 +1704,8 @@
     ],
     "Hex Magic": [
      "the deck check never saw this work: Exile all the cards from your hand, then draw that many cards.",
-     "the deck check never saw this work: Until the end of your next turn, you may play cards exiled this way.",
      "the engine can't yet do: Exile all the cards from your hand, then draw that many cards.",
      "the engine can't yet do: Until the end of your next turn, you may play cards exiled this way."
-    ],
-    "Hurl Through Hell": [
-     "the deck check never saw this work: Until the end of your next turn, you may cast that card and you may spend mana as though it were mana of any color to cast that spell.",
-     "the engine can't yet do: Until the end of your next turn, you may cast that card and you may spend mana as though it were mana of any color to cast that spell."
     ],
     "Ignite the Future": [
      "the deck check never saw this work: If this spell was cast from a graveyard, you may play cards this way without paying their mana costs."
@@ -2188,6 +2161,7 @@
     "Nicol Bolas, Dragon-God": [
      "the deck check never saw this work: +1: You draw a card.",
      "the deck check never saw this work: −8: Each opponent who doesn't control a legendary creature or planeswalker loses the game.",
+     "the engine can't yet do: Each opponent exiles a card from their hand or a permanent they control.",
      "the engine can't yet do: Nicol Bolas has all loyalty abilities of all other planeswalkers on the battlefield.",
      "the engine can't yet do: −8: Each opponent who doesn't control a legendary creature or planeswalker loses the game."
     ],
@@ -2580,10 +2554,6 @@
     ],
     "Coruscation Mage": [
      "the engine can't yet do: Offspring {2} (You may pay an additional {2} as you cast this spell. If you do, when this creature enters, create a 1/1 token copy of it.) Whenever you cast a noncreature spell, this creature deals 1 damage to each opponent."
-    ],
-    "Expressive Iteration": [
-     "the deck check never saw this work: Put one of them into your hand, put one of them on the bottom of your library, and exile one of them.",
-     "the deck check never saw this work: You may play the exiled card this turn."
     ],
     "Mizzix's Mastery": [
      "the deck check never saw this work: For each card exiled this way, copy it, and you may cast the copy without paying its mana cost."
@@ -4260,7 +4230,6 @@
     "Arcane Artisan": [
      "the deck check never saw this work: If a creature card is exiled this way, that player creates a token that's a copy of that card.",
      "the deck check never saw this work: When this creature leaves the battlefield, exile all tokens created with it at the beginning of the next end step.",
-     "the deck check never saw this work: {2}{U}, {T}: Target player draws a card, then exiles a card from their hand.",
      "the engine can't yet do: If a creature card is exiled this way, that player creates a token that's a copy of that card.",
      "the engine can't yet do: When this creature leaves the battlefield, exile all tokens created with it at the beginning of the next end step."
     ],
@@ -4277,10 +4246,6 @@
      "the deck check never saw this work: Exile any number of target creatures you control.",
      "the deck check never saw this work: Return those cards to the battlefield under their owner's control at the beginning of the next end step."
     ],
-    "Ethereal Valkyrie": [
-     "the deck check never saw this work: It becomes foretold.",
-     "the engine can't yet do: It becomes foretold."
-    ],
     "Hero of Bretagard": [
      "the deck check never saw this work: As long as this creature has five or more counters on it, it has flying and is an Angel in addition to its other types.",
      "the deck check never saw this work: As long as this creature has ten or more counters on it, it has indestructible and is a God in addition to its other types.",
@@ -4293,7 +4258,8 @@
      "the engine can't yet do: III — Return target card with foretell from your graveyard to your hand."
     ],
     "Ranar the Ever-Watchful": [
-     "the deck check never saw this work: Whenever one or more cards are put into exile from your hand or a spell or ability you control exiles one or more permanents from the battlefield, create a 1/1 white Spirit creature token with flying."
+     "the deck check never saw this work: Whenever one or more cards are put into exile from your hand or a spell or ability you control exiles one or more permanents from the battlefield, create a 1/1 white Spirit creature token with flying.",
+     "the engine can't yet do: Whenever one or more cards are put into exile from your hand or a spell or ability you control exiles one or more permanents from the battlefield, create a 1/1 white Spirit creature token with flying."
     ],
     "Replicating Ring": [
      "the deck check never saw this work: Then if it has eight or more night counters on it, remove all of them and create eight colorless snow artifact tokens named Replicated Ring with \"{T}: Add one mana of any color.\""
@@ -4414,10 +4380,6 @@
      "the deck check never saw this work: Then each opponent loses X life and you gain X life, where X is the other result.",
      "the engine can't yet do: Return a creature card from your graveyard to the battlefield with a number of +1/+1 counters on it equal to that result.",
      "the engine can't yet do: Then each opponent loses X life and you gain X life, where X is the other result."
-    ],
-    "Hostage Taker": [
-     "the deck check never saw this work: You may cast that card for as long as it remains exiled, and mana of any type can be spent to cast that spell.",
-     "the engine can't yet do: You may cast that card for as long as it remains exiled, and mana of any type can be spent to cast that spell."
     ],
     "Immovable Rod": [
      "the deck check never saw this work: {3}{W}, {T}: For as long as this artifact remains tapped, another target permanent loses all abilities and can't attack or block.",
@@ -5214,9 +5176,6 @@
     "Firion, Wild Rose Warrior": [
      "the engine can't yet do: Whenever a nontoken Equipment you control enters, create a token that's a copy of it, except it has \"This Equipment's equip abilities cost {2} less to activate.\" Sacrifice that token at the beginning of the next upkeep."
     ],
-    "Flamerush Rider": [
-     "the deck check never saw this work: Exile the token at end of combat."
-    ],
     "Foraging Wickermaw": [
      "the engine can't yet do: When this creature enters, surveil 1. {1}: Add one mana of any color. This creature becomes that color until end of turn. Activate only once each turn."
     ],
@@ -5393,7 +5352,8 @@
     ],
     "Mastermind Plum": [
      "the deck check never saw this work: If an artifact card was exiled this way, create a Treasure token.",
-     "the deck check never saw this work: Whenever Mastermind Plum attacks, exile up to one target card from a graveyard."
+     "the deck check never saw this work: Whenever Mastermind Plum attacks, exile up to one target card from a graveyard.",
+     "the deck check never saw this work: Whenever you cast a spell, if mana from a Treasure was spent to cast it, you draw a card and you lose 1 life."
     ],
     "Nether Traitor": [
      "the deck check never saw this work: Whenever another creature is put into your graveyard from the battlefield, you may pay {B}."
@@ -5405,7 +5365,8 @@
      "the deck check never saw this work: Otherwise, that player discards a card."
     ],
     "Rev, Tithe Extractor": [
-     "the deck check never saw this work: Whenever one or more creatures you control deal combat damage to a player, create a Treasure token, then look at the top card of that player's library and exile it face down."
+     "the deck check never saw this work: Whenever one or more creatures you control deal combat damage to a player, create a Treasure token, then look at the top card of that player's library and exile it face down.",
+     "the deck check never saw this work: You may cast that card for as long as it remains exiled."
     ],
     "Revel in Riches": [
      "the deck check never saw this work: Whenever a creature an opponent controls dies, create a Treasure token."
@@ -5674,8 +5635,6 @@
     "Scroll Rack": [
      "the deck check never saw this work: Put that many cards from the top of your library into your hand.",
      "the deck check never saw this work: Then look at the exiled cards and put them on top of your library in any order.",
-     "the deck check never saw this work: {1}, {T}: Exile any number of cards from your hand face down.",
-     "the engine can't yet do: {1}, {T}: Exile any number of cards from your hand face down.",
      "the engine can't yet do: {1}, {T}: Exile any number of cards from your hand face down. Put that many cards from the top of your library into your hand. Then look at the exiled cards and put them on top of your library in any order."
     ],
     "Sea Gate Restoration": [
@@ -5683,8 +5642,7 @@
      "the engine can't yet do: Draw cards equal to the number of cards in your hand plus one. You have no maximum hand size for the rest of the game. As this land enters, you may pay 3 life. If you don't, it enters tapped. {T}: Add {U}."
     ],
     "Skullsnatcher": [
-     "the deck check never saw this work: Whenever this creature deals combat damage to a player, exile up to two target cards from that player's graveyard.",
-     "the engine can't yet do: Whenever this creature deals combat damage to a player, exile up to two target cards from that player's graveyard."
+     "the deck check never saw this work: Whenever this creature deals combat damage to a player, exile up to two target cards from that player's graveyard."
     ],
     "Smoke Shroud": [
      "the deck check never saw this work: When a Ninja you control enters, you may return this card from your graveyard to the battlefield attached to that creature."
