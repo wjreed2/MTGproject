@@ -12,6 +12,7 @@ const F = require('./filter');
 const { parseCost } = require('./mana');
 const { tokenDef, copyFace } = require('./cards');
 const R = require('./rules');
+const RS = require('./read/restriction');   // P8: restriction wordings read once (e.rd)
 const COV = require('./coverage');
 const RD_GK = require('./read/grant_keyword');
 const RD_PC = require('./read/put_counter');
@@ -1438,8 +1439,8 @@ const OPS = {
       return n > 0;
     }
     // "Destroy target creature. It can't be regenerated." (Necrite, Terror): the sentence after it is part of the destruction (701.19c).
-    const nx = ctx.next, regenNext = !!nx && nx.op === 'restriction' && NO_REGEN.test(String(nx.text || '').trim());
-    const noRegen = regenNext || /\b(?:it|they|that creature|those creatures) can'?t be regenerated\b/i.test(e.text || '');
+    const nx = ctx.next, regenNext = !!nx && nx.op === 'restriction' && RS.of(nx, { text: ctx.abilityText }).form === 'no_regen';
+    const noRegen = regenNext || RS.noRegenIn(e.text);
     if (regenNext && !ctx.announcing) ctx.skipNext = true;
     return removal(g, e, ctx, (o, h) => { const r = (h || g).destroy(o, noRegen ? { noRegen } : undefined); if (o.zone === 'graveyard' && !o.isToken) (ctx.wentToGy = ctx.wentToGy || []).push(o); return r; }); },   // "put into a graveyard this way" (Zero Point Ballad)
   bounce(g, e, ctx) {
@@ -1925,7 +1926,7 @@ const OPS = {
     });
     if (ctx.announcing) return false;
     // frozen only when the "doesn't untap" sentence right after it is unconditional (Icy Blast's is "Ferocious —")
-    const nx = ctx.next, NU = /doesn'?t untap|don'?t untap/i, freeze = NU.test(e.text || '') || (!!nx && nx.op === 'restriction' && nx.restriction_kind === 'cant_untap' && !nx.condition && NU.test(ctx.abilityText || ''));
+    const nx = ctx.next, freeze = RS.untapsNot(e.text) || (!!nx && nx.op === 'restriction' && RS.of(nx, { text: ctx.abilityText }).freezeNext);
     ctx.tapFroze = freeze;
     for (const o of picks) { o.tapped = true; if (freeze) o.frozen = true; o.home.dirty(); }
     if (picks.length) g.note(`    tap ${picks.slice(0, 4).map(o => o.home.name + "'s " + o.def.name).join(', ')}${picks.length > 4 ? ' and ' + (picks.length - 4) + ' more' : ''}${freeze ? ' (stays tapped through the next untap)' : ''}`);
@@ -3657,8 +3658,10 @@ const OPS = {
 
   // Resolving these changes nothing a goldfish can observe.
   restriction(g, e, ctx) {
+    // The wording was read once (engine2/sim/read/restriction.js): rd.form says what this one does.
+    const rd = RS.of(e, { text: ctx.abilityText }, ctx.spell ? 'spell' : ctx.trigger ? 'triggered' : ctx.activated ? 'activated' : 'spell');
     // "You get an emblem with "You have no maximum hand size."" (Wrenn and Seven): an emblem Game#noMaxHand reads.
-    if (/\byou get an emblem with "you have no maximum hand size\.?"/i.test(e.text || '') && e.target && e.target.who === 'you') {
+    if (rd.form === 'emblem_nomax') {
       if (ctx.announcing) return false;
       (g.emblems = g.emblems || []).push({ text: 'You have no maximum hand size.', from: cardName(ctx), effects: [] }); g.dirty();
       g.note('    you get an emblem: You have no maximum hand size.');
@@ -3666,16 +3669,16 @@ const OPS = {
     }
     // "Until your next turn, your life total can't change" (Teferi's Protection; Perch Protection's two restriction records):
     // Game#lifeFrozen through this player's turnSeq now.
-    if (/\byour life total can'?t change\b/i.test(e.text || '') && e.target && e.target.who === 'you' && !e.target.object) {
+    if (rd.form === 'life_lock') {
       if (ctx.announcing) return false;
-      if (e.duration !== 'until_your_next_turn') return skip(g, ctx, 'life total can\'t change for a duration other than until your next turn: not modelled');
+      if (rd.unread) return skip(g, ctx, 'life total can\'t change for a duration other than until your next turn: not modelled');
       if (g.lifeLock == null || g.lifeLock < (g.turnSeq || 0)) g.note(`    until ${g.name}'s next turn, ${g.name}'s life total can't change`);
       g.lifeLock = g.turnSeq || 0;
       return true;
     }
     // "It can't be blocked by creatures of that color this turn" (Skrelv): the creature this ability targeted, the colour it
     // chose (Table#canBlock reads the mod).
-    if (/^it can'?t be blocked by creatures of that colou?r this turn\.?$/i.test(String(e.text || '').trim())) {
+    if (rd.form === 'no_block_colour') {
       if (ctx.announcing) return false;
       const hit = (ctx.itNow || ctx.aimed || []).filter(o => o.zone === 'battlefield');
       if (!ctx.chosenColor) return skip(g, ctx, 'no colour was chosen: ' + e.text);
@@ -3684,7 +3687,7 @@ const OPS = {
       return hit.length > 0;
     }
     // "If you do, this creature assigns no combat damage this turn" (Floral Spuzzem, Kukemssa Pirates; 510.1): Game#combatPower is 0.
-    if (/^(?:this creature|it|~) assigns no combat damage this turn\.?$/i.test(String(e.text || '').trim())) {
+    if (rd.form === 'no_combat_dmg') {
       if (ctx.announcing) return false;
       const o = ctx.src;
       if (!o || o.zone !== 'battlefield') return false;
@@ -3693,7 +3696,7 @@ const OPS = {
     }
     // Trench Behemoth: "Landfall — target creature an opponent controls attacks during its controller's next combat phase if able."
     // Chosen as the trigger goes on the stack; from then on it must attack in the first combat phase its controller begins (Game#forceGoaded).
-    if (e.restriction_kind === 'must_attack' && /^attacks during its controller'?s next combat phase if able\.?$/i.test(String(e.text || '').trim()) && g.table) {
+    if (rd.form === 'attack_next_combat' && g.table) {
       const f = (e.target && e.target.object) || {};
       const [o] = chosen(g, e, ctx, () => {
         const cands = g.foreignBf().filter(x => (x.home || g).isCreature(x) && !(x.home || g).hasKw(x, 'hexproof') && !(x.home || g).hasKw(x, 'shroud') && F.matches(g, Object.assign({}, f, { controller: null }), x, ctx.src));
@@ -3707,7 +3710,7 @@ const OPS = {
     }
     // Bident of Thassa: "Creatures your opponents control attack this turn if able" — each of theirs now, for this turn
     // (Game#forceGoaded sends it, at whoever its controller picks, the AI's or the person's).
-    if ((e.restriction_kind === 'must_attack' || !e.restriction_kind) && /\bcreatures your opponents control attack this turn if able\b/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) && g.table) {
+    if (rd.form === 'opps_attack_turn' && g.table) {
       if (ctx.announcing) return false;
       // a rule for this turn over those players' creatures, the ones that arrive later included (611.2c: it changes no characteristic)
       const T = g.table, k = T.turnId(), seats = g.livingOpps().map(p => p.game && p.game.seat).filter(x => x != null);
@@ -3717,7 +3720,7 @@ const OPS = {
     }
     // Sandswirl Wanderglyph: "they can't attack you or planeswalkers you control this turn" — the opponent whose spell
     // triggered it (Game#mayAttackAt reads attackBar).
-    if (e.restriction_kind === 'cant_attack' && /\bthey can'?t attack you or planeswalkers you control\b/i.test(((e.target && e.target.object && e.target.object.text) || '') + ' ' + (e.text || '') + ' ' + (ctx.abilityText || '')) && ctx.evt && ctx.evt.opp) {
+    if (rd.form === 'attack_bar' && ctx.evt && ctx.evt.opp) {
       const h = ctx.evt.opp.game;
       if (ctx.announcing || !h) return false;
       h.attackBar = (h.attackBar || []).filter(b => b.turn === h.turnKey).concat({ by: g, turn: h.turnKey });
@@ -3725,7 +3728,7 @@ const OPS = {
       return true;
     }
     // "…that permanent loses all abilities for as long as this creature remains on the battlefield" (Tishana's Tidebinder).
-    if (e.restriction_kind === 'loses_abilities' && ctx.counteredFrom !== undefined && /for as long as this creature remains on the battlefield/i.test(e.text || '')) {
+    if (rd.form === 'tidebinder' && ctx.counteredFrom !== undefined) {
       const h = ctx.counteredFrom, me = ctx.src;
       if (ctx.announcing || !h || h.zone !== 'battlefield' || !me || me.zone !== 'battlefield') return false;
       h.neutered = { aura: me }; me.pacifies = h; (h.home || g).dirty(); g.dirty();
@@ -3735,7 +3738,7 @@ const OPS = {
     // Illusionist's Gambit: "Remove all attacking creatures from combat and untap them. After this phase, there is an additional
     // combat phase. Each of those creatures attacks that combat if able. They can't attack you or planeswalkers you control that
     // combat." The attacking player's combat (Table#fights) loses its attackers; the next clauses read ctx.removedAttackers.
-    if (/^remove all attacking creatures from combat$/i.test(String(e.text || '').trim())) {
+    if (rd.form === 'gambit_remove') {
       const fs = g.table && g.table.fights, ag = fs && fs.ag;
       if (ctx.announcing || !ag || !ag.combat) return false;
       const out = ag.combat.attackers.filter(o => o.zone === 'battlefield');
@@ -3748,7 +3751,7 @@ const OPS = {
       ag.dirty(); g.table.crossDirty = true;
       return out.length > 0;
     }
-    if (ctx.removedAttackers && (e.restriction_kind === 'must_attack' || e.restriction_kind === 'cant_attack') && /that combat/i.test(e.text || '')) {
+    if (ctx.removedAttackers && rd.form === 'gambit') {
       if (ctx.announcing) return false;
       const ag = ctx.removedFrom, idx = (ag.combat ? ag.combat.index : 0) + 1;
       for (const o of ctx.removedAttackers) o.gambit = { by: g, turn: ag.turnKey, idx };
@@ -3757,23 +3760,35 @@ const OPS = {
     // "Each of those creatures can't attack you or planeswalkers you control for as long as it has a vow counter on it":
     // read by Game#mayAttackAt as attacks are declared.
     { const vc = RB.flow(e.condition, 5);
-      if (vc && ctx.vowed && e.restriction_kind === 'cant_attack' && /can'?t attack you/i.test((e.target && e.target.object && e.target.object.text) || e.text || '')) {
+      if (vc && ctx.vowed && rd.form === 'vow') {
         if (ctx.announcing) return false;
         for (const o of ctx.vowed) o.vowAgainst = { by: g, counter: vc[1].toLowerCase() };
         return ctx.vowed.length > 0;
       } }
-    if (/^(you may |then |and )?goad (target|each|all|up to|that|it\b|them\b)/i.test(String(e.text || '').trim())) return OPS.goad(g, e, ctx);   // pre-v7 goad as a restriction
+    if (rd.form === 'goad') return OPS.goad(g, e, ctx);   // pre-v7 goad as a restriction
     // "Players can't cast creature or planeswalker spells until the end of your next turn" (Single Combat).
-    const cb = /^(players|your opponents|each opponent) can'?t cast ([a-z]+)(?: or ([a-z]+))? spells until the end of your next turn\.?$/i.exec(String(e.text || '').trim());
-    if (cb && g.table) {
+    if (rd.form === 'cast_ban_next' && g.table) {
       if (ctx.announcing) return false;
-      const types = [cb[2], cb[3]].filter(Boolean).map(w => w.toLowerCase());
-      (g.table.castBans || (g.table.castBans = [])).push({ types, by: g, round: g.table.round, opps: !/^players/i.test(cb[1]) });
-      g.note(`    ${/^players/i.test(cb[1]) ? 'players' : 'opponents'} can't cast ${types.join(' or ')} spells until the end of ${g.name}'s next turn`);
+      const types = rd.types;
+      (g.table.castBans || (g.table.castBans = [])).push({ types, by: g, round: g.table.round, opps: rd.opps });
+      g.note(`    ${rd.opps ? 'opponents' : 'players'} can't cast ${types.join(' or ')} spells until the end of ${g.name}'s next turn`);
       return true;
     }
-    if (extraLandThisTurn(g, e, ctx)) return true;
-    if (e.restriction_kind && e.restriction_kind !== 'other') return restrictOnce(g, e, ctx, e.restriction_kind);
+    if (rd.form === 'extra_land') return extraLandThisTurn(g, e, ctx, rd.n);
+    // "It can't be regenerated": read by the destroy before it (701.19c), nothing more to do here.
+    if (rd.form === 'no_regen') return false;
+    // "It can't be regenerated this turn" (Incinerate): marked on what it names; Game#destroy reads it.
+    if (rd.form === 'no_regen_turn') {
+      const hit = restrictionTargets(g, e, ctx, true, true);
+      if (ctx.announcing || !g.table) return false;
+      for (const o of hit) o.noRegenKey = g.table.turnId();
+      if (hit.length) g.note(`    ${hit.map(o => o.def.name).join(', ')} can't be regenerated this turn`);
+      return hit.length > 0;
+    }
+    if (rd.form && ['kw', 'untap', 'uncounterable', 'cast_ban', 'mana_persists', 'spend_only', 'lose_kw', 'life_ban'].includes(rd.form)) return restrictOnce(g, e, ctx, rd);
+    // A form that needs what the ability did before (a vow counter, a countered ability, removed attackers) and found none.
+    if (rd.form) return false;
+    if (rd.unread && !ctx.announcing) return skip(g, ctx, 'restriction (' + rd.k + ') not read: ' + String(rd.unread).slice(0, 70));
     return false;
   },
 
@@ -4069,23 +4084,22 @@ const OPS = {
  * A v7 restriction on resolution ("target creature can't block this turn", "spells you control can't be countered this turn",
  * "that creature doesn't untap during its controller's next untap step"). What the kernel does not model is a logged skip.
  */
-function restrictOnce(g, e, ctx, k) {
-  const text = e.text || ctx.abilityText || '';
-  const kws = R.restrictionKeywords(e, { text: ctx.abilityText });
-  if (kws) {
-    const harm = kws.includes('cant_block') || kws.includes('cant_attack');
-    const hit = restrictionTargets(g, e, ctx, harm);
+function restrictOnce(g, e, ctx, rd) {
+  const text = e.text || ctx.abilityText || '', k = rd.k;
+  if (rd.form === 'kw') {
+    const kws = rd.kws;
+    const hit = restrictionTargets(g, e, ctx, rd.harm);
     if (ctx.announcing) return false;
     for (const o of hit) for (const kw of kws) (o.home || g).addMod(o, { kw, until: untilOf(e) });
     if (hit.length) { g.note(`    ${hit.length > 1 ? hit.length + ' creatures' : (g.isForeign(hit[0]) ? hit[0].home.name + "'s " : '') + hit[0].def.name}: ${kws.join(', ').replace(/_/g, ' ')}`); if (g.table) g.table.crossDirty = true; }
     return hit.length > 0;
   }
-  switch (k) {
-    case 'cant_untap': {
+  switch (rd.form) {
+    case 'untap': {
       // "Tap target creature. It doesn't untap during its controller's next untap step": the tap already froze it.
-      if (ctx.announcing) { if (/\btap\b/i.test(ctx.abilityText || '') && /(doesn'?t|don'?t) untap/i.test(ctx.abilityText || '') && !/^(this|~)\b/i.test(text.trim())) return false; }
-      else if (ctx.tapFroze && ctx.prevDid != null && !/^(this|~)\b/i.test(text.trim())) { ctx.tapFroze = false; return !!ctx.prevDid; }
-      const lasting = (e.duration === 'permanent' || e.duration === 'while_condition' || /for as long as/i.test(text)) && !/\bnext untap steps?\b/i.test(text);   // "during their controller's next untap step" is one untap step, not a lock
+      if (ctx.announcing) { if (rd.tapFreeze) return false; }
+      else if (ctx.tapFroze && ctx.prevDid != null && !rd.self) { ctx.tapFroze = false; return !!ctx.prevDid; }
+      const lasting = rd.lasting;
       const f = e.target && e.target.object;
       const hit = !f || (f.or_self && !f.types) ? (ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : []) : restrictionTargets(g, e, ctx, true, true);
       if (ctx.announcing) return false;
@@ -4093,41 +4107,48 @@ function restrictOnce(g, e, ctx, k) {
       if (hit.length) g.note(`    ${hit.length > 1 ? hit.length + ' permanents' : hit[0].def.name} won't untap${lasting ? ' while ' + cardName(ctx) + ' stays' : ' during the next untap step'}`);
       return hit.length > 0;
     }
-    case 'cant_be_countered': {
+    case 'uncounterable': {
       if (ctx.announcing) return false;
       const sp = ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'stack' ? ctx.evt.obj : null;
-      if (sp && /\b(it|that spell|the spell)\b/i.test(text)) { sp.uncounterable = true; return true; }
+      if (sp && rd.thatSpell) { sp.uncounterable = true; return true; }
       if (g.table) g.uncounterableKey = g.table.turnId();
       return true;
     }
-    case 'cant_cast': {
+    case 'cast_ban': {
       if (ctx.announcing || !g.table) return false;
       const T = g.table, f = (e.target && e.target.object) || {}, who = e.target && e.target.who;
       const types = (f.types || []).map(t => String(t).toLowerCase()).filter(t => t !== 'spell' && t !== 'card');
-      const ban = { types, by: g, round: T.round, opps: who !== 'each_player' && who !== 'you', only: who === 'you' ? g : who === 'target_opponent' ? (g.targetOpp() || {}).game || null : null };
+      const ban = { types, by: g, round: T.round, opps: who !== 'each_player' && who !== 'you', only: who === 'you' ? g : who === 'target_opponent' || who === 'target_player' ? (playerPickOf(g, e, ctx) || null) : null, src: cardName(ctx) };
       if (e.duration === 'until_your_next_turn') ban.round = T.round - 1;            // ends as your next turn begins
       else if (!e.duration || e.duration === 'eot') ban.turn = T.turnId();
       else return skip(g, ctx, 'cast ban of this duration (' + e.duration + '): ' + text.slice(0, 60));
-      if (who === 'target_opponent' && !ban.only) return false;
+      if ((who === 'target_opponent' || who === 'target_player') && !ban.only) return false;
       (T.castBans || (T.castBans = [])).push(ban);
       g.note(`    ${ban.only ? (ban.only === g ? g.name : ban.only.name) : ban.opps ? 'opponents' : 'players'} can't cast ${types.length ? types.join(' or ') + ' ' : ''}spells ${ban.turn ? 'this turn' : 'until ' + g.name + "'s next turn"}`);
       return true;
     }
+    // "Your opponents can't gain life this turn" (Roiling Vortex), "Target player can't gain life this turn".
+    case 'life_ban': {
+      if (ctx.announcing || !g.table) return false;
+      const T = g.table, who = e.target && e.target.who;
+      const seats = who === 'you' ? [g] : who === 'each_player' ? T.games.filter(x => !x.eliminated) : who === 'target_player' || who === 'target_opponent' ? [playerPickOf(g, e, ctx)].filter(Boolean) : g.livingOpps().map(p => p.game).filter(Boolean);
+      (T.lifeBans = (T.lifeBans || []).filter(b => b.turn === T.turnId())).push({ turn: T.turnId(), seats: new Set(seats.map(x => x.seat)), src: cardName(ctx) });
+      g.note(`    ${seats.map(x => x.name).join(', ')} can't gain life this turn`);
+      return seats.length > 0;
+    }
     case 'mana_persists': {
       if (ctx.announcing) return false;
       if (ctx.manaKept) return true;                                                // "…this mana": kept by the add itself (OPS.add_mana)
-      const syms = ((ctx.abilityText || '').match(/\{[WUBRG]\}/g) || []).map(x => x[1]);
+      const syms = (rd.colors && rd.colors.length ? rd.colors : ((ctx.abilityText || '').match(/\{[WUBRG]\}/g) || []).map(x => x[1]));
       g.persistTurn = { key: g.turnKey, colors: syms.length ? syms.join('') : 'all' };
       return true;
     }
     case 'spend_only':
       return skip(g, ctx, 'spend-only rider on mana a spell or ability adds: the mana is not restricted');
-    case 'loses_abilities': {
+    case 'lose_kw': {
       // "Permanents your opponents control lose hexproof and indestructible until end of turn" (Shadowspear): named keywords only
-      const KW = '(hexproof|indestructible|flying|trample|shroud|vigilance|reach|lifelink|deathtouch|menace|first strike|double strike|haste|defender|ward)';
-      const m = new RegExp('^(?:[a-z ,]+ )?lose ' + KW + '((?:,? (?:and )?' + KW + ')*)(?: until end of turn)?\\.?$', 'i').exec(text.trim());
-      if (!m) return skip(g, ctx, 'restriction (' + k + ') on resolution not modelled: ' + text.slice(0, 70));
-      const kws = (m[1] + ' ' + (m[2] || '')).toLowerCase().match(new RegExp(KW, 'g'));
+      if (rd.unread) return skip(g, ctx, 'restriction (' + k + ') on resolution not modelled: ' + text.slice(0, 70));
+      const kws = rd.loseKw;
       const hit = restrictionTargets(g, e, ctx, true, true);
       if (ctx.announcing) return false;
       for (const o of hit) (o.home || g).addMod(o, { loseKw: kws, until: untilOf(e) });
@@ -4138,19 +4159,26 @@ function restrictOnce(g, e, ctx, k) {
       return skip(g, ctx, 'restriction (' + k + ') on resolution not modelled: ' + text.slice(0, 70));
   }
 }
+/** The player an effect about "target player / opponent" chose (announce's chosenPlayer), as a seat. */
+function playerPickOf(g, e, ctx) {
+  const p = ctx.tpPick && ctx.tpPick.get(e);
+  if (p) return p.self ? g : (p.opp && p.opp.game) || null;
+  if (e.target && e.target.who === 'you') return g;
+  return (g.targetOpp() || {}).game || null;
+}
 /** What a one-shot restriction lands on: your own creatures for a benefit, the other players' for a hindrance. */
 function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   const f = (e.target && e.target.object) || null;
-  const text = (e.text || '') + ' ' + ((f && f.text) || '');
+  const sj = RS.of(e, { text: ctx.abilityText }).subject;
   const isC = o => anyPermanent || (o.home || g).isCreature(o);
   if (!f || (f.or_self && !f.types && !f.sub && !f.text)) return ctx.src && ctx.src.zone === 'battlefield' && isC(ctx.src) ? [ctx.src] : [];
   // "it" / "that creature": the permanent the ability is about.
-  if (/\b(it|that creature|those creatures|that permanent)\b/i.test(text) && !/\btarget\b/i.test(e.text || '')) {
+  if (sj.anaphor) {
     const it = [].concat(ctx.last || [], ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : []).filter(o => o && o.zone === 'battlefield' && isC(o));
     if (it.length) return it.slice(0, 1);
   }
-  const any = Object.assign({}, f, { controller: null, all: null, text: /\b(you don'?t control|your opponents control|an opponent controls)\b/i.test(f.text || '') ? null : f.text });
-  const theirs = f.controller === 'opp' || /\b(you don'?t control|your opponents control|an opponent controls|defending player controls)\b/i.test(f.text || '');
+  const any = Object.assign({}, f, { controller: null, all: null, text: sj.textTheirs ? null : f.text });
+  const theirs = f.controller === 'opp' || sj.theirs;
   if (f.all) {
     const mine = theirs ? [] : g.bf.filter(o => isC(o) && F.matches(g, any, o, ctx.src));
     const others = f.controller === 'you' || !g.table ? [] : g.foreignBf().filter(o => isC(o) && F.matches(g, any, o, ctx.src));
@@ -4159,7 +4187,10 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   const n = (e.target && e.target.n_targets) || 1;
   if (harm || theirs) {
     if (!g.table) return [];
-    const pick = () => g.pilot.chooseEnemyTargets(g, g.foreignBf().filter(o => isC(o) && F.matches(g, any, o, ctx.src) && !(o.home || g).hasKw(o, 'hexproof') && !(o.home || g).hasKw(o, 'shroud')), n, 'tap');
+    // A target "creature" with no controller named is any creature on the table (115.1): the person is offered their own too;
+    // the AI aims a hindrance at an opponent's.
+    const own = !theirs && f.controller !== 'opp' && g.isHuman ? g.bf.filter(o => isC(o) && F.matches(g, any, o, ctx.src)) : [];
+    const pick = () => g.pilot.chooseEnemyTargets(g, g.foreignBf().filter(o => isC(o) && F.matches(g, any, o, ctx.src) && !(o.home || g).hasKw(o, 'hexproof') && !(o.home || g).hasKw(o, 'shroud')).concat(own), n, 'tap');
     return isTargeted(e) ? chosen(g, e, ctx, pick) : ctx.announcing ? [] : pick();
   }
   return ownTargets(g, e, ctx, { creatures: !anyPermanent });
@@ -5174,10 +5205,9 @@ const FIGHT_OWN = new WeakMap();
 function randomPick(g, cands, n) { const pool = cands.slice(), out = []; while (out.length < n && pool.length) out.push(pool.splice(Math.floor(g.rng() * pool.length), 1)[0]); return out; }
 
 // "You may play an additional land this turn" (Explore, Escape to the Wilds).
-function extraLandThisTurn(g, e, ctx) {
-  const m = /play (an?|one|two|three|\d+|up to (?:two|three)) additional lands? this turn/i.exec(e.text || '');
-  if (!m || ctx.announcing || !(ctx.spell || ctx.trigger || ctx.activated)) return false;
-  const w = m[1].toLowerCase().replace('up to ', ''), n = { a: 1, an: 1, one: 1, two: 2, three: 3 }[w] || +w || 1;
+function extraLandThisTurn(g, e, ctx, n) {
+  if (n == null) n = RS.extraLandN(e.text);
+  if (!n || ctx.announcing || !(ctx.spell || ctx.trigger || ctx.activated)) return false;
   g.you.landPlays += n; g.dirty();
   g.endStep.push(() => { g.you.landPlays -= n; });
   g.note(`    may play ${n > 1 ? n + ' additional lands' : 'an additional land'} this turn`);

@@ -704,7 +704,7 @@ function whyNotCast(g, obj, mode) {
   }
   if (def.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') return `${name} has no mana cost: it can only be cast another way`;
   for (const r of def.restrictions || []) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim())) return `${name}: ${String(r.text || 'a casting restriction').slice(0, 80)} (the engine does not check this — cast it by hand)`;
-  if (T.cantCast(g, obj)) { const l = T.locksOn(g).find(x => /silence|sorcery_only|no_even/.test(x.l.kind)); return `you can't cast ${name} now${l ? ' (' + l.o.def.name + ')' : ''}`; }
+  { const w = T.cantCastWhy(g, obj); if (w) return `you can't cast ${name} now (${w})`; }
   const nt = noTargetReason(g, def, obj);
   if (nt) return nt;
   let cost;
@@ -741,6 +741,7 @@ function whyNotAbility(g, obj, rec) {
   const a = rec.a, c = a.cost || {}, name = obj.def.name;
   { const ss = g.table && g.table.splitSecond(); if (ss) return splitSecondReason(ss, `activate ${name}'s ability`); }
   if (obj.zone !== 'battlefield') return `${name} is not on the battlefield`;
+  { const w = g.table && g.table.cantActivateWhy(g, obj); if (w) return `you can't activate ${name}'s ability (${w})`; }
   if (SORCERY_ABILITY.test(String(a.text || '')) && !sorceryTiming(g)) return `${name}'s ability is sorcery-speed: only in your own main phase with an empty stack`;
   if (c.untap_symbol || (c.other && !MODELLED_OTHER.test(String(c.other).trim()))) return `Engine can't play ${name}'s ability (its cost "${c.other || '{Q}'}" is not modelled) — do it by hand`;
   if (c.tap && obj.tapped) return `${name} is tapped`;

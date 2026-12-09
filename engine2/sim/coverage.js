@@ -159,7 +159,7 @@ function reset() { COV.hits = null; COV.keep = null; COV.statics = null; COV.lis
  * destroy before it already settled it: the kernel's regeneration shields are not removed by it, and a destroyed creature
  * is gone either way).
  */
-const NOTHING_TO_DO = e => (e.op === 'restriction' && /\bcan'?t be regenerated\b/i.test(e.text || ''))
+const NOTHING_TO_DO = e => (e.op === 'restriction' && require('./read/restriction').of(e).form === 'no_regen')
   // read where the cost is worked out (Game#spellCost, activation costs), not by the op as the spell resolves
   || e.op === 'cost_reduction'
   // information only: the card shown is what the search or the effect around it moved

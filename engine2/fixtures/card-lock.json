@@ -90,8 +90,7 @@
      "the engine can't yet do: Whenever one or more tokens you control attack a player, exile the top card of your library."
     ],
     "Orzhov Advokist": [
-     "the deck check never saw this work: If a player does, creatures that player controls can't attack you or planeswalkers you control until your next turn.",
-     "the engine can't yet do: At the beginning of your upkeep, each player may put two +1/+1 counters on a creature they control."
+     "the deck check never saw this work: If a player does, creatures that player controls can't attack you or planeswalkers you control until your next turn."
     ],
     "Reconnaissance": [
      "the deck check never saw this work: {0}: Remove target attacking creature you control from combat and untap it."
@@ -271,9 +270,6 @@
     ],
     "Land Tax": [
      "the deck check never saw this work: At the beginning of your upkeep, if an opponent controls more lands than you, you may search your library for up to three basic land cards, reveal them, put them into your hand, then shuffle."
-    ],
-    "Linvala, Keeper of Silence": [
-     "the engine can't yet do: Activated abilities of creatures your opponents control can't be activated."
     ],
     "Luminarch Ascension": [
      "the deck check never saw this work: {1}{W}: Create a 4/4 white Angel creature token with flying."
@@ -637,7 +633,6 @@
    "hash": "81ea10e417ee2719107f4303378eb3c1137efa84",
    "problems": {
     "Angelic Arbiter": [
-     "the engine can't yet do: Each opponent who attacked with a creature this turn can't cast spells.",
      "the engine can't yet do: Each opponent who cast a spell this turn can't attack with creatures."
     ],
     "Archfiend of Despair": [
@@ -645,8 +640,8 @@
      "the engine can't yet do: At the beginning of each end step, each opponent loses life equal to the life that player lost this turn."
     ],
     "Drana and Linvala": [
-     "the engine can't yet do: Activated abilities of creatures your opponents control can't be activated.",
-     "the engine can't yet do: Drana and Linvala has all activated abilities of all creatures your opponents control."
+     "the engine can't yet do: Drana and Linvala has all activated abilities of all creatures your opponents control.",
+     "the engine can't yet do: You may spend mana as though it were mana of any color to activate those abilities."
     ],
     "Kaalia of the Vast": [
      "the deck check never saw this work: Whenever Kaalia attacks an opponent, you may put an Angel, Demon, or Dragon creature card from your hand onto the battlefield tapped and attacking that opponent."
@@ -656,6 +651,7 @@
     ],
     "Master of Cruelties": [
      "the deck check never saw this work: Whenever this creature attacks a player and isn't blocked, that player's life total becomes 1.",
+     "the engine can't yet do: This creature can only attack alone.",
      "the engine can't yet do: Whenever this creature attacks a player and isn't blocked, that player's life total becomes 1."
     ],
     "Rakdos, Patron of Chaos": [
@@ -1244,7 +1240,8 @@
     ],
     "Fear of Sleep Paralysis": [
      "the deck check never saw this work: Eerie — Whenever this creature or another enchantment you control enters and whenever you fully unlock a Room, tap up to one target creature and put a stun counter on it.",
-     "the engine can't yet do: Eerie — Whenever this creature or another enchantment you control enters and whenever you fully unlock a Room, tap up to one target creature and put a stun counter on it."
+     "the engine can't yet do: Eerie — Whenever this creature or another enchantment you control enters and whenever you fully unlock a Room, tap up to one target creature and put a stun counter on it.",
+     "the engine can't yet do: Stun counters can't be removed from permanents your opponents control."
     ],
     "Funeral Room // Awakening Hall": [
      "the deck check never saw this work: When you unlock this door, return all creature cards from your graveyard to the battlefield."
@@ -1468,8 +1465,7 @@
     ],
     "Chaos Dragon": [
      "the deck check never saw this work: If one or more opponents had the highest result, this creature can't attack those players or planeswalkers they control this combat.",
-     "the engine can't yet do: If one or more opponents had the highest result, this creature can't attack those players or planeswalkers they control this combat.",
-     "the engine can't yet do: This creature attacks each combat if able."
+     "the engine can't yet do: If one or more opponents had the highest result, this creature can't attack those players or planeswalkers they control this combat."
     ],
     "Circuits Act": [
      "the deck check never saw this work: Roll three six-sided dice.",
@@ -2178,9 +2174,6 @@
     "Esper Sentinel": [
      "the deck check never saw this work: Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is this creature's power."
     ],
-    "Lavinia, Azorius Renegade": [
-     "the engine can't yet do: Each opponent can't cast noncreature spells with mana value greater than the number of lands that player controls."
-    ],
     "Mana Vault": [
      "the deck check never saw this work: At the beginning of your draw step, if this artifact is tapped, it deals 1 damage to you.",
      "the deck check never saw this work: At the beginning of your upkeep, you may pay {4}."
@@ -2360,8 +2353,7 @@
      "the deck check never saw this work: Trance — {4}{R}{G}, {T}: Exile Terra, then return it to the battlefield transformed under its owner's control."
     ],
     "The Akroan War": [
-     "the deck check never saw this work: II — Until your next turn, creatures your opponents control attack each combat if able.",
-     "the engine can't yet do: II — Until your next turn, creatures your opponents control attack each combat if able."
+     "the deck check never saw this work: II — Until your next turn, creatures your opponents control attack each combat if able."
     ],
     "The Horus Heresy": [
      "the deck check never saw this work: Destroy each creature chosen this way.",
@@ -2647,9 +2639,6 @@
      "the engine can't yet do: Equipped creature gets +2/+2, has lifelink and \"Other commanders you control get +2/+2 and have lifelink,\" and is a Performer in addition to its other types.",
      "the engine can't yet do: Job select (When this Equipment enters, create a 1/1 colorless Hero creature token, then attach this to it.) Equipped creature gets +2/+2, has lifelink and \"Other commanders you control get +2/+2 and have lifelink,\" and is a Performer in addition to its other types. Krishna — Equip {3}"
     ],
-    "Delney, Streetwise Lookout": [
-     "the engine can't yet do: Creatures you control with power 2 or less can't be blocked by creatures with power 3 or greater."
-    ],
     "Emet-Selch of the Third Seat": [
      "the deck check never saw this work: If that spell would be put into your graveyard, exile it instead.",
      "the deck check never saw this work: Whenever one or more opponents lose life, you may cast target instant or sorcery card from your graveyard.",
@@ -2817,6 +2806,7 @@
     ],
     "Teferi, Temporal Archmage": [
      "the deck check never saw this work: −10: You get an emblem with \"You may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an instant.\"",
+     "the engine can't yet do: Teferi, Temporal Archmage can be your commander.",
      "the engine can't yet do: −10: You get an emblem with \"You may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an instant.\""
     ],
     "Teferi, Temporal Pilgrim": [
@@ -2839,6 +2829,7 @@
      "the deck check never saw this work: Return that card to the battlefield under its owner's control at the beginning of that player's next end step.",
      "the deck check never saw this work: −4: For each player, choose a creature that player controls.",
      "the engine can't yet do: Each player sacrifices all creatures they control not chosen this way.",
+     "the engine can't yet do: No more than one creature can attack The Eternal Wanderer each combat.",
      "the engine can't yet do: −4: For each player, choose a creature that player controls."
     ],
     "Vronos, Masked Inquisitor": [
@@ -2990,14 +2981,6 @@
     "Goblin Lackey": [
      "the deck check never saw this work: Whenever this creature deals damage to a player, you may put a Goblin permanent card from your hand onto the battlefield."
     ],
-    "Howlsquad Heavy": [
-     "the deck check never saw this work: That token attacks this combat if able.",
-     "the engine can't yet do: That token attacks this combat if able."
-    ],
-    "Legion Warboss": [
-     "the deck check never saw this work: That token gains haste until end of turn and attacks this combat if able.",
-     "the engine can't yet do: That token gains haste until end of turn and attacks this combat if able."
-    ],
     "Rundvelt Hordemaster": [
      "the deck check never saw this work: If it's a Goblin creature card, you may cast that card until the end of your next turn."
     ],
@@ -3146,7 +3129,8 @@
    "hash": "c87dabca5140b7b5539c89adc98bd9f4637c585f",
    "problems": {
     "Aeon Engine": [
-     "the deck check never saw this work: {T}, Exile this artifact: Reverse the game's turn order."
+     "the deck check never saw this work: {T}, Exile this artifact: Reverse the game's turn order.",
+     "the engine can't yet do: {T}, Exile this artifact: Reverse the game's turn order."
     ],
     "Anje Falkenrath": [
      "the deck check never saw this work: Whenever you discard a card, if it has madness, untap Anje Falkenrath."
@@ -3315,7 +3299,8 @@
      "the deck check never saw this work: Tempting offer — Search your library for a land card and put it onto the battlefield."
     ],
     "Twenty-Toed Toad": [
-     "the deck check never saw this work: Whenever this creature attacks, you win the game if there are twenty or more counters on it or you have twenty or more cards in hand."
+     "the deck check never saw this work: Whenever this creature attacks, you win the game if there are twenty or more counters on it or you have twenty or more cards in hand.",
+     "the engine can't yet do: Your maximum hand size is twenty."
     ]
    }
   },
@@ -3434,7 +3419,8 @@
    "hash": "97306d3b7ca96b85efb63f113759a549436020c7",
    "problems": {
     "Arcane Lighthouse": [
-     "the deck check never saw this work: {1}, {T}: Until end of turn, creatures your opponents control lose hexproof and shroud and can't have hexproof or shroud."
+     "the deck check never saw this work: {1}, {T}: Until end of turn, creatures your opponents control lose hexproof and shroud and can't have hexproof or shroud.",
+     "the engine can't yet do: {1}, {T}: Until end of turn, creatures your opponents control lose hexproof and shroud and can't have hexproof or shroud."
     ],
     "Bitter Feud": [
      "the engine can't yet do: As this enchantment enters, choose two players."
@@ -3444,7 +3430,8 @@
      "the engine can't yet do: {3}{R}, Sacrifice an artifact: Bosh deals damage equal to the sacrificed artifact's mana value to any target."
     ],
     "Daretti, Scrap Savant": [
-     "the deck check never saw this work: −10: You get an emblem with \"Whenever an artifact is put into your graveyard from the battlefield, return that card to the battlefield at the beginning of the next end step.\""
+     "the deck check never saw this work: −10: You get an emblem with \"Whenever an artifact is put into your graveyard from the battlefield, return that card to the battlefield at the beginning of the next end step.\"",
+     "the engine can't yet do: Daretti, Scrap Savant can be your commander."
     ],
     "Dormant Volcano": [
      "the deck check never saw this work: When this land enters, sacrifice it unless you return an untapped Mountain you control to its owner's hand.",
@@ -3535,7 +3522,6 @@
      "the engine can't yet do: When a legendary creature you control enters, if there is no monarch, you become the monarch."
     ],
     "Fealty to the Realm": [
-     "the engine can't yet do: Enchanted creature attacks each combat if able and can't attack you.",
      "the engine can't yet do: The monarch controls enchanted creature."
     ],
     "Field of Ruin": [
@@ -3600,7 +3586,8 @@
      "the engine can't yet do: {T}: Add X mana of any one color, where X is the greatest toughness among other creatures you control."
     ],
     "Assault Formation": [
-     "the deck check never saw this work: {G}: Target creature with defender can attack this turn as though it didn't have defender."
+     "the deck check never saw this work: {G}: Target creature with defender can attack this turn as though it didn't have defender.",
+     "the engine can't yet do: {G}: Target creature with defender can attack this turn as though it didn't have defender."
     ],
     "Betor, Ancestor's Voice": [
      "the deck check never saw this work: Return up to one target creature card with mana value less than or equal to the amount of life you lost this turn from your graveyard to the battlefield.",
@@ -3632,7 +3619,8 @@
      "the deck check never saw this work: {T}: Exchange your life total with this creature's toughness."
     ],
     "Wakestone Gargoyle": [
-     "the deck check never saw this work: {1}{W}: Creatures you control with defender can attack this turn as though they didn't have defender."
+     "the deck check never saw this work: {1}{W}: Creatures you control with defender can attack this turn as though they didn't have defender.",
+     "the engine can't yet do: {1}{W}: Creatures you control with defender can attack this turn as though they didn't have defender."
     ],
     "Walking Bulwark": [
      "the deck check never saw this work: {2}: Until end of turn, target creature with defender gains haste, can attack as though it didn't have defender, and assigns combat damage equal to its toughness rather than its power.",
@@ -4209,8 +4197,7 @@
      "the engine can't yet do: Whenever Nelly Borca attacks, suspect target creature."
     ],
     "Orzhov Advokist": [
-     "the deck check never saw this work: If a player does, creatures that player controls can't attack you or planeswalkers you control until your next turn.",
-     "the engine can't yet do: At the beginning of your upkeep, each player may put two +1/+1 counters on a creature they control."
+     "the deck check never saw this work: If a player does, creatures that player controls can't attack you or planeswalkers you control until your next turn."
     ],
     "Otherworldly Escort": [
      "the deck check never saw this work: {1}{W}, {T}, Remove a charge counter from this creature: Destroy target creature that dealt damage to you this turn.",
@@ -4370,7 +4357,8 @@
      "the deck check never saw this work: Whenever this creature attacks, you may tap X untapped Myr you control."
     ],
     "Saheeli, the Gifted": [
-     "the deck check never saw this work: −7: For each artifact you control, create a token that's a copy of it."
+     "the deck check never saw this work: −7: For each artifact you control, create a token that's a copy of it.",
+     "the engine can't yet do: Saheeli, the Gifted can be your commander."
     ],
     "Steel Hellkite": [
      "the deck check never saw this work: {X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn.",
@@ -4393,8 +4381,7 @@
     ],
     "Varchild, Betrayer of Kjeldor": [
      "the deck check never saw this work: Survivors your opponents control can't block, and they can't attack you or planeswalkers you control.",
-     "the deck check never saw this work: When Varchild leaves the battlefield, gain control of all Survivors.",
-     "the engine can't yet do: Survivors your opponents control can't block, and they can't attack you or planeswalkers you control."
+     "the deck check never saw this work: When Varchild leaves the battlefield, gain control of all Survivors."
     ],
     "Vedalken Humiliator": [
      "the deck check never saw this work: Metalcraft — Whenever this creature attacks, if you control three or more artifacts, creatures your opponents control lose all abilities and have base power and toughness 1/1 until end of turn.",
@@ -4434,6 +4421,7 @@
     ],
     "Immovable Rod": [
      "the deck check never saw this work: {3}{W}, {T}: For as long as this artifact remains tapped, another target permanent loses all abilities and can't attack or block.",
+     "the engine can't yet do: You may choose not to untap this artifact during your untap step.",
      "the engine can't yet do: {3}{W}, {T}: For as long as this artifact remains tapped, another target permanent loses all abilities and can't attack or block."
     ],
     "Midnight Pathlighter": [
@@ -4600,8 +4588,7 @@
      "the engine can't yet do: Repair Barge — Whenever this Vehicle becomes crewed, each artifact creature card in your graveyard gains unearth {3} until end of turn."
     ],
     "Hexmark Destroyer": [
-     "the deck check never saw this work: Unearth {4}{B}{B} ({4}{B}{B}: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step or if it would leave the battlefield. Unearth only as a sorcery.)",
-     "the engine can't yet do: Multi-threat Eliminator — This creature can't be blocked except by six or more creatures."
+     "the deck check never saw this work: Unearth {4}{B}{B} ({4}{B}{B}: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step or if it would leave the battlefield. Unearth only as a sorcery.)"
     ],
     "Necron Overlord": [
      "the deck check never saw this work: Relentless March — {X}, {T}, Tap X untapped artifacts you control: Target opponent loses X life.",
@@ -4742,7 +4729,6 @@
     ],
     "Locke, Treasure Hunter": [
      "the deck check never saw this work: Mug — Whenever Locke attacks, each player mills a card.",
-     "the engine can't yet do: Locke can't be blocked by creatures with greater power.",
      "the engine can't yet do: Locke can't be blocked by creatures with greater power. Mug — Whenever Locke attacks, each player mills a card. If a land card was milled this way, create a Treasure token. Until end of turn, you may cast a spell from among those cards."
     ],
     "Mog, Moogle Warrior": [
@@ -4906,7 +4892,8 @@
      "the engine can't yet do: This creature attacks that player this combat if able."
     ],
     "Whip of Erebos": [
-     "the deck check never saw this work: If it would leave the battlefield, exile it instead of putting it anywhere else."
+     "the deck check never saw this work: If it would leave the battlefield, exile it instead of putting it anywhere else.",
+     "the engine can't yet do: If it would leave the battlefield, exile it instead of putting it anywhere else."
     ],
     "Winter, Cynical Opportunist": [
      "the deck check never saw this work: Delirium — At the beginning of your end step, you may exile any number of cards from your graveyard with four or more card types among them."
@@ -5068,6 +5055,7 @@
     ],
     "Master of Cruelties": [
      "the deck check never saw this work: Whenever this creature attacks a player and isn't blocked, that player's life total becomes 1.",
+     "the engine can't yet do: This creature can only attack alone.",
      "the engine can't yet do: Whenever this creature attacks a player and isn't blocked, that player's life total becomes 1."
     ],
     "Mogis, God of Slaughter": [
@@ -5162,8 +5150,7 @@
    "hash": "57a8b719b51008e1f98f4b6d99e4b5d6083df4cf",
    "problems": {
     "Ancient Silver Dragon": [
-     "the deck check never saw this work: Whenever this creature deals combat damage to a player, roll a d20.",
-     "the engine can't yet do: Whenever this creature deals combat damage to a player, roll a d20."
+     "the deck check never saw this work: Whenever this creature deals combat damage to a player, roll a d20."
     ],
     "Call the Spirit Dragons": [
      "the deck check never saw this work: At the beginning of your upkeep, for each color, put a +1/+1 counter on a Dragon you control of that color.",
@@ -5214,7 +5201,6 @@
     "Boldwyr Intimidator": [
      "the deck check never saw this work: {2}{R}: Target creature becomes a Warrior until end of turn.",
      "the deck check never saw this work: {R}: Target creature becomes a Coward until end of turn.",
-     "the engine can't yet do: Cowards can't block Warriors.",
      "the engine can't yet do: {2}{R}: Target creature becomes a Warrior until end of turn.",
      "the engine can't yet do: {R}: Target creature becomes a Coward until end of turn."
     ],
@@ -5236,14 +5222,12 @@
     ],
     "Gornog, the Red Reaper": [
      "the deck check never saw this work: Whenever one or more Warriors you control attack a player, target creature that player controls becomes a Coward.",
-     "the engine can't yet do: Cowards can't block Warriors.",
      "the engine can't yet do: Whenever one or more Warriors you control attack a player, target creature that player controls becomes a Coward."
     ],
     "Ian the Reckless": [
      "the deck check never saw this work: Whenever Ian the Reckless attacks, if it's modified, you may have it deal damage equal to its power to you and any target."
     ],
     "Kargan Intimidator": [
-     "the engine can't yet do: Cowards can't block Warriors.",
      "the engine can't yet do: {1}: Choose one that hasn't been chosen this turn —"
     ],
     "Knuckles the Echidna": [
@@ -5274,9 +5258,6 @@
     "Wild Magic Surge": [
      "the deck check never saw this work: They put that card onto the battlefield and the rest on the bottom of their library in a random order.",
      "the engine can't yet do: They put that card onto the battlefield and the rest on the bottom of their library in a random order."
-    ],
-    "Wrecking Ball Arm": [
-     "the engine can't yet do: Equipped creature has base power and toughness 7/7 and can't be blocked by creatures with power 2 or less."
     ]
    }
   },
@@ -5390,10 +5371,6 @@
     ],
     "Foraging Wickermaw": [
      "the engine can't yet do: When this creature enters, surveil 1. {1}: Add one mana of any color. This creature becomes that color until end of turn. Activate only once each turn."
-    ],
-    "Gingerbrute": [
-     "the deck check never saw this work: {1}: This creature can't be blocked this turn except by creatures with haste.",
-     "the engine can't yet do: {1}: This creature can't be blocked this turn except by creatures with haste."
     ],
     "Gix, Yawgmoth Praetor": [
      "the deck check never saw this work: {4}{B}{B}{B}, Discard X cards: Exile the top X cards of target opponent's library.",
@@ -5680,10 +5657,6 @@
      "the deck check never saw this work: You may choose new targets for it.",
      "the engine can't yet do: You may choose new targets for it."
     ],
-    "Gingerbrute": [
-     "the deck check never saw this work: {1}: This creature can't be blocked this turn except by creatures with haste.",
-     "the engine can't yet do: {1}: This creature can't be blocked this turn except by creatures with haste."
-    ],
     "Ink-Eyes, Servant of Oni": [
      "the deck check never saw this work: Whenever Ink-Eyes deals combat damage to a player, you may put target creature card from that player's graveyard onto the battlefield under your control.",
      "the engine can't yet do: Whenever Ink-Eyes deals combat damage to a player, you may put target creature card from that player's graveyard onto the battlefield under your control."
@@ -5738,22 +5711,10 @@
      "the deck check never saw this work: Whenever you cast a spell that targets only a single creature you control, create a 1/1 red Soldier creature token with haste, then copy that spell.",
      "the engine can't yet do: Whenever you cast a spell that targets only a single creature you control, create a 1/1 red Soldier creature token with haste, then copy that spell."
     ],
-    "Howlsquad Heavy": [
-     "the deck check never saw this work: That token attacks this combat if able.",
-     "the engine can't yet do: That token attacks this combat if able."
-    ],
     "Kari Zev's Expertise": [
      "the deck check never saw this work: Gain control of target creature or Vehicle until end of turn.",
      "the deck check never saw this work: It gains haste until end of turn.",
      "the deck check never saw this work: Untap it."
-    ],
-    "Kick in the Door": [
-     "the deck check never saw this work: That creature gains haste until end of turn and can't be blocked by Walls this turn.",
-     "the engine can't yet do: That creature gains haste until end of turn and can't be blocked by Walls this turn."
-    ],
-    "Legion Warboss": [
-     "the deck check never saw this work: That token gains haste until end of turn and attacks this combat if able.",
-     "the engine can't yet do: That token gains haste until end of turn and attacks this combat if able."
     ],
     "Might of the Meek": [
      "the deck check never saw this work: It also gets +1/+0 until end of turn if you control a Mouse."

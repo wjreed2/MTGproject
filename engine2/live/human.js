@@ -1,4 +1,5 @@
 'use strict';
+const RS = require('../sim/read/restriction');
 const RMODAL = require('../sim/read/modal');
 // engine2/live — the person's seat.
 //
@@ -99,20 +100,8 @@ class HumanGame extends Game {
     if (!this.live?.S?.live) return super.returnExiledCommander(obj);
     return this.live.yesno({ what: 'commander_zone', card: obj, text: `Put ${obj.def.name} into the command zone from exile?`, dflt: true, yesWord: 'Command zone', noWord: 'Exile' });
   }
-  /** Shock lands: the person decides whether to pay the life. Everything else about entering tapped is the rules'. */
-  _entersTapped(obj, dry) {
-    if (dry || !this.live) return super._entersTapped(obj, dry);
-    const texts = obj.def.restrictions.filter(r => r.kind === 'enters_tapped').map(r => String(r.text || '').toLowerCase());
-    const pay = texts.length === 1 && /you may pay (\d+) life/.exec(texts[0]);
-    if (!pay || (obj.def.isLand && this.rules().landsUntapped)) return super._entersTapped(obj, dry);
-    const n = +pay[1];
-    if (this.you.life <= n) return true;
-    const yes = this.live.yesno({ what: 'shock', text: `${obj.def.name}: pay ${n} life so it enters untapped?`, card: obj, dflt: this.you.life > 10 + n });
-    if (!yes) return true;
-    this.you.life -= n;
-    this.note(`    pay ${n} life: ${obj.def.name} enters untapped`);
-    return false;
-  }
+  // Paying life so a land enters untapped (shock lands, Garden of Freyalise): Game#_entersTapped asks the pilot's
+  // choosePayToUntap, which the person's pilot answers below.
 
   // ── the escape hatch: the table corrects the person's own zones ───────────
   allObjs() {
@@ -222,6 +211,16 @@ function makeHumanPilot(D) {
     chooseAttackers(g) { return D.declareAttackers(g); },
     chooseDefender(g, a) { return (g.attackPlan && g.attackPlan.get(a)) || null; },
     chooseBlocks(g, attackers, info) { return D.declareBlocks(g, attackers, info); },
+    /** The person's creature blocks several attackers: how much of its damage each gets (510.1d); the last gets the rest. */
+    chooseBlockSplit(g, blocker, attackers, power, dflt) {
+      const out = []; let left = power;
+      attackers.forEach((a, i) => {
+        if (i === attackers.length - 1) { out.push(left); return; }
+        const n = D.askNumber({ what: 'block_split', card: blocker, text: `${blocker.def.name} blocks ${attackers.map(x => x.def.name).join(', ')}: how much of its ${power} damage goes to ${a.def.name}? (${left} left to divide)`, min: 0, max: left, dflt: Math.min(left, dflt[i]) });
+        const k = Math.max(0, Math.min(left, (n == null ? dflt[i] : n) | 0)); out.push(k); left -= k;
+      });
+      return out;
+    },
     ninjutsu(g) { D.ninjutsuStep(g); },
     crew() {},                                               // crewing is an activation in the legal list
     // ── mulligans ──────────────────────────────────────────────────────────

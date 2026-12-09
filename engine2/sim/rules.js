@@ -105,54 +105,15 @@ function compileGranted(raw) {
 }
 
 // ── vocab v7: structured restriction kinds ─────────────────────────────────────
-// A restriction the kernel reads as a (pseudo-)keyword on what it restricts: "can't be blocked" is the
-// 'unblockable' keyword Table#canBlock already honours, "can't block" / "can't attack" are pseudo-keywords
-// read there and in the attack declaration, "can't be destroyed" is indestructible, "can't be the target"
-// hexproof (shroud when no "opponents" qualifier). Partial forms ("can't be blocked by Walls", "can't attack
-// you") return null and stay logged skips.
+// Every restriction wording is read once by engine2/sim/read/restriction.js (P8): e.rd.kws (the pseudo-keywords a restriction
+// amounts to), e.rd.st (how a static one is honoured). These two read the fields.
+const RS = require('./read/restriction');
 const CHOICES_ASSUMED = new Set(['color', 'creature_type', 'basic_land_type', 'card_type']);
-function restrictionKeywords(e, a) {
-  const k = e && e.op === 'restriction' && e.restriction_kind;
-  if (!k) return null;
-  const t = lc(e.text || (a && a.text));
-  const tail = '(?:\\s*(?:this turn|until end of turn|until your next turn|until [^.,]+|each combat|as long as [^.]+|for as long as [^.]+|if [^.]+|unless [^.]+))?(?:[.,;"]|\\s+and\\b|$)';
-  switch (k) {
-    case 'cant_be_blocked': return !t || new RegExp("can'?t be blocked" + tail).test(t) ? ['unblockable'] : null;
-    case 'cant_block': return !t || new RegExp("can'?t block" + tail).test(t) ? ['cant_block'] : null;
-    case 'cant_attack': return !t || new RegExp("can'?t attack" + tail).test(t) ? ['cant_attack'] : null;
-    case 'cant_attack_or_block': return !t || new RegExp("can'?t attack or block" + tail).test(t) ? ['cant_attack', 'cant_block'] : null;
-    case 'cant_be_destroyed': return ['indestructible'];
-    case 'cant_be_targeted': return [!t || /opponent/.test(t) ? 'hexproof' : 'shroud'];
-    default: return null;
-  }
-}
+function restrictionKeywords(e, a) { return e && e.op === 'restriction' && e.restriction_kind ? RS.of(e, a).kws : null; }
 /** A static restriction with a kind: how the kernel reads it, or null (a logged skip). */
-function classifyRestriction(rec, e) {
-  const a = rec.a, k = e.restriction_kind;
-  const at = lc(a.text), et = lc(e.text), t = (et + ' ' + at).trim();
-  if (restrictionKeywords(e, a)) return { kind: 'kw_restriction' };                 // Game#continuous
-  if (lockKinds(a.text).length) return { kind: 'read_elsewhere' };
-  // The Vows: "Enchanted creature … can't attack you or planeswalkers you control" — Game#mayAttackAt.
-  if ((k === 'cant_attack' || k === 'cant_attack_or_block') && /enchanted creature [^.]*can'?t attack you(?: or planeswalkers you control)?\./.test(lc(a.text) + '.') && !/can'?t block/.test(t)) return { kind: 'read_elsewhere' };                   // a rule for the table (table.js LOCKS): Silent Arbiter, Void Winnower…
-  switch (k) {
-    // Game#_untapLocks reads the card's text: itself, what its Aura enchants, or a table-wide lock.
-    case 'cant_untap':
-      return /(?:this [a-z]+|~|it) doesn'?t untap during your untap step|enchanted (?:creature|permanent|artifact|land) doesn'?t untap during its controller'?s untap step|(?:creatures|artifacts|lands|permanents)(?: and (?:creatures|artifacts|lands))? don'?t untap during their controllers'? untap steps?/.test(t) ? { kind: 'read_elsewhere' } : null;
-    case 'cant_be_countered': return /can'?t be countered/.test(t) ? { kind: 'read_elsewhere' } : null;   // Table#uncounterable
-    case 'no_max_hand_size': return { kind: 'read_elsewhere' };                         // Game#_entered
-    case 'mana_persists': return manaPersists(rec, e) ? Object.assign({ kind: 'mana_persists' }, manaPersists(rec, e)) : null;
-    case 'loses_abilities':
-      if (/^creatures your opponents control lose ([a-z ]+) and can'?t have or gain \1\.?$/.test(at.trim()) && /^trample$/.test((/lose ([a-z ]+) and/.exec(at) || [])[1] || '')) return { kind: 'read_elsewhere' };   // Game#_chars (Archetype of Aggression)
-      return /^enchanted creature\b/.test(at.trim()) && /loses all (other )?abilities/.test(t) ? { kind: 'read_elsewhere' } : null;   // Game#cast: the Aura neuters its host
-    case 'enters_tapped':
-      if (/^(this \w+|it) enters? (the battlefield )?tapped/.test(at.trim())) return { kind: 'read_elsewhere' };    // Game#_entersTapped
-      return lockKinds(at).includes('enter_tapped') ? { kind: 'read_elsewhere' } : null;
-    default: return null;
-  }
-}
+function classifyRestriction(rec, e) { return e && e.op === 'restriction' && e.restriction_kind && e.restriction_kind !== 'other' ? RS.of(e, rec.a, 'static').st : null; }
 /** "You don't lose unspent green mana …" / "… that mana becomes colorless instead": { colors, into } | null (read/add_mana.js persists). */
 function manaPersists(rec, e) { return RM.persists(lc(e.text) + ' ' + lc(rec.a.text), e.restriction_kind); }
-let _lockKinds = null;
 // "Prevent all [combat] damage that would be dealt to <permanents> you control." as a static ability (615.1a): read in
 // Game#staticShield / table.js preventsCombat. Only plain filters (the fields filter.js matches exactly) and no
 // condition; anything else ("other", "attacking", "noncombat", a source) stays a logged skip or another reader's.
@@ -171,7 +132,7 @@ function staticShields(def) {
   for (const rec of def.statics || []) for (const e of rec.a.effects || []) if (e.op === 'prevent_damage') { const sh = shieldOf(rec, e); if (sh) out.push(sh); }
   return (def._shields = out);
 }
-function lockKinds(text) { if (!_lockKinds) _lockKinds = require('./table').lockKinds; return _lockKinds(text); }
+function lockKinds(text) { return RS.lockKinds(text); }
 
 /** Kernel trigger events a granted trigger can use (vocab event → the event the kernel emits). */
 const GRANT_OBJECT_EVENTS = { etb: 'etb', dies: 'dies', ltb: 'ltb', attack: 'attack', block: 'block', becomes_blocked: 'becomes_blocked', deal_combat_damage: 'deal_combat_damage', deals_damage: 'deals_damage', dealt_damage: 'dealt_damage', becomes_tapped: 'becomes_tapped' };
@@ -265,7 +226,7 @@ function classifyReplacement(rec) {
   // v7: "As this enters, choose a colour / creature type / basic land type" as op choose: the kernel assumes the deck's own.
   if (effs.length && effs.every(x => x.op === 'choose' && CHOICES_ASSUMED.has(x.choice))) return { kind: 'moot' };
   // v7: "This creature enters tapped" as a restriction: Game#_entersTapped reads the text.
-  if (effs.length && effs.every(x => x.op === 'restriction' && x.restriction_kind === 'enters_tapped') && /enters? (the battlefield )?tapped/.test(lc(a.text)) && !/\b(opponents?|players?) control enter/.test(lc(a.text))) return { kind: 'read_elsewhere' };
+  if (effs.length && effs.every(x => x.op === 'restriction' && x.restriction_kind === 'enters_tapped' && RS.of(x, a, 'replacement').etSelf)) return { kind: 'read_elsewhere' };
   if (ev === 'etb' && scope && (scope.types || []).map(lc).join() === 'land' && /lands you control enter untapped/.test(text)) return { kind: 'lands_untapped' };
   if (/^if you would proliferate, proliferate twice instead/.test(lc(a.text))) return { kind: 'proliferate_mult', k: 2 };
   // "You may have this enter as a copy of a creature you control."
@@ -330,15 +291,9 @@ function classifyStatic(rec, e) {
   // Ranar's free foretell (castable 'foretell_exile').
   if (/\bspells you cast have prowl \{|room abilities of dungeons you own trigger an additional time|the first card you foretell each turn costs \{0\}/.test(text)) return { kind: 'read_elsewhere' };
   // "You may play an additional land on each of your turns" — filed under restriction, grant_ability or (v7) play_from_zone.
-  if (e.op === 'restriction' || e.op === 'grant_ability' || e.op === 'play_from_zone') { const m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text); if (m) return { kind: 'extra_land', n: WORD_NUM[m[1]] || 1 }; }
-  // "This creature can't be blocked by creatures with power N or less": Table#canBlock reads the printed line.
-  if (e.op === 'restriction' && /^this creature can'?t be blocked by creatures with power \d+ or less\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere' };
-  // ── vocab v7 ops in a static ability ──
-  if (e.op === 'restriction' && e.restriction_kind && e.restriction_kind !== 'other') {
-    const k = classifyRestriction(rec, e);
-    if (k) return k;
-  }
-  if (e.op === 'restriction' && !e.restriction_kind && manaPersists(rec, e)) return Object.assign({ kind: 'mana_persists' }, manaPersists(rec, e));   // old form, read from the text
+  if (e.op === 'grant_ability' || e.op === 'play_from_zone') { const m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text); if (m) return { kind: 'extra_land', n: WORD_NUM[m[1]] || 1 }; }
+  // ── a restriction in a static ability: read once (read/restriction.js e.rd.st) ──
+  if (e.op === 'restriction') { const st = RS.of(e, a, 'static').st; if (st) return st; }
   if (e.op === 'choose') return CHOICES_ASSUMED.has(e.choice) ? { kind: 'moot' } : null;   // the deck's own colour / tribe is assumed (run.loadDeck)
   if (e.op === 'prevent_damage') {
     const at = lc(a.text);
@@ -400,7 +355,6 @@ function classifyStatic(rec, e) {
     }
   }
   // The extraction files "you may play an additional land" under more than one op (Exploration arrives as a restriction).
-  if (e.op === 'restriction') { const m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text); if (m) return { kind: 'extra_land', n: WORD_NUM[m[1]] || 1 }; }
   if (e.op === 'grant_ability') {
     let m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text);
     if (m) return { kind: 'extra_land', n: WORD_NUM[m[1]] || 1 };
