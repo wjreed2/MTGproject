@@ -924,6 +924,15 @@ const OPS = {
     return removal(g, e, ctx, (o, h) => (h || g).move(o, o.isCommander && h && h !== g ? 'command' : 'hand'));
   },
   exile(g, e, ctx) {
+    // "Exile that token at the beginning of the next end step" (Manaform Hellkite): a delayed trigger for the token(s) this
+    // ability just made; one that left the battlefield (and came back: a new object, 400.7) is not exiled.
+    if (/^exile (?:that token|those tokens|the token|the tokens) at the beginning of the next end step\.?$/i.test(String(e.text || '').trim()) && (ctx.last || []).length) {
+      if (ctx.announcing) return false;
+      const made = ctx.last.filter(o => o.isToken && o.zone === 'battlefield').map(o => ({ o, at: o.bfEntries || 0 }));
+      if (!made.length) return false;
+      later(g, ctx, 'end', () => { for (const { o, at } of made) if (o.zone === 'battlefield' && (o.bfEntries || 0) === at) (o.home || g).move(o, 'exile'); });
+      return true;
+    }
     // Imprint a land (Extraplanar Lens): "you may exile target land you control"; the name is what its mana rule reads.
     if (ctx.src && /^imprint\b[^.]*exile target land you control/i.test(ctx.abilityText || '')) {
       if (ctx.announcing) return false;
@@ -1575,7 +1584,16 @@ const OPS = {
     const xHand = !xTok && e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && /where x is the number of cards in your hand/i.test(e.text || '');
     // "Create X X/X … tokens" (Hydra Broodmaster, from its monstrosity X): X tokens, each X/X.
     const xMany = !xTok && !xHand && e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && e.n && e.n.kind === 'x' && ctx.x != null && /\bcreate x x\/x\b/i.test(e.text || '');
-    if (e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && !xTok && !xHand && !xMany) return skip(g, ctx, 'token X/X: X not read: ' + (e.text || ''));
+    // "Create an X/X … token …, where X is the amount of mana spent to cast that spell" (Manaform Hellkite): ONE token, X read now.
+    let xWhere = null;
+    if (!xTok && !xHand && !xMany && e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && /\bcreate an x\/x\b[^.]*\bwhere x is ([^.]+)/i.test(e.text || '')) {
+      if (ctx.announcing) return false;
+      const ph = /\bwhere x is ([^.]+)/i.exec(e.text)[1].trim();
+      const v = F.quantity(g, e.n && e.n.kind === 'variable' ? e.n : { kind: 'variable', formula: ph }, ctx, null);
+      if (v == null || !Number.isFinite(v)) return skip(g, ctx, 'token X/X: X not read: ' + ph);
+      xWhere = Math.max(0, v); n = 1;
+    }
+    if (e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && !xTok && !xHand && !xMany && xWhere == null) return skip(g, ctx, 'token X/X: X not read: ' + (e.text || ''));
     { const die = /roll a d(\d+)\b/i.exec(e.text || ''); if (n == null && die && /equal to the result/i.test((e.n && e.n.formula) || e.text || '')) n = 1 + Math.floor(g.rng() * +die[1]); }
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'token count: ' + ((e.n && e.n.formula) || e.text || ''));
     const rules = g.rules(), base = n;
@@ -1588,6 +1606,7 @@ const OPS = {
     const everyBasic = /\bland token named ([a-z' -]+?) that is every basic land type\b/i.exec(e.text || '');
     let def = selfCopy ? copyFace(ctx.src.frontDef || ctx.src.def) : everyBasic ? tokenDef({ name: everyBasic[1].replace(/\b\w/g, c => c.toUpperCase()), types: 'Land — Plains Island Swamp Mountain Forest', colors: [] }) : tokenDef(e.token);
     if (xHand) def = Object.assign(Object.create(def), { basePower: g.you.hand.length, baseToughness: g.you.hand.length, hasPT: true });
+    if (xWhere != null) def = Object.assign(Object.create(def), { basePower: xWhere, baseToughness: xWhere, hasPT: true });
     if (xMany) def = Object.assign(Object.create(def), { basePower: ctx.x, baseToughness: ctx.x, hasPT: true });
     if (xTok) { const X = Math.max(0, (ctx.x != null && ctx.x !== 0 ? ctx.x : (ctx.src && ctx.src.xPaid)) || 0); def = Object.assign(Object.create(def), { basePower: X, baseToughness: X, hasPT: true }); }
     // "…that many 5/5 red Dragons are created instead" (Draconic Visitor): an artifact token becomes the replacement.
@@ -2867,7 +2886,7 @@ const OPS = {
       return did;
     }
     // Tempting offer: "For each opponent who searches a library this way, …" — those who took the offer (search_library).
-    let n = e.n && e.n.of && /^opponents? who (?:searches|search) a library this way$/i.test(String(e.n.of.text || '').trim()) ? (ctx.tempted || 0) : F.quantity(g, e.n, ctx, 1);
+    let n = e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim()) ? (ctx.tempted || 0) : F.quantity(g, e.n, ctx, 1);
     if (n == null) return skip(g, ctx, 'repeat count: ' + ((e.n && e.n.formula) || e.text || ''));
     if (n > MAX_REPEAT) { skip(g, ctx, 'repeat count capped at ' + MAX_REPEAT); n = MAX_REPEAT; }
     ctx.parentText = e.text || ctx.parentText;
@@ -4169,6 +4188,26 @@ function runList(g, list, ctx) {
       if (nx && nx.op === 'transform_flip') COV.paid(nx, g);     // (the transform is done: it entered back face up)
       h.note(`    ${card.frontDef.name} returns to the battlefield tapped and transformed: ${card.def.name}`); h.audit(card);
       ctx.last = [card]; ctx.prevDid = true; any = true; continue;
+    }
+    // Tempting offer (Tempt with Vengeance): "Each opponent may create X 1/1 red Elemental creature tokens with haste." Each
+    // opponent decides in turn order (the person is asked); those who do make the tokens; ctx.tempted counts them for "For each
+    // opponent who does, create X …".
+    if (e.op === 'create_token' && e.target && e.target.who === 'each_opponent' && /^each opponent may create\b/i.test(String(e.text || '').trim())) {
+      if (ctx.announcing || !g.table) { ctx.prevDid = false; continue; }
+      ctx.tempted = 0;
+      const what = String(e.text).trim().replace(/^each opponent may /i, '').replace(/\.$/, '');
+      const xs = ctx.x != null ? ' (X = ' + ctx.x + ')' : '';
+      for (const p of g.livingOpps()) {
+        const h = p.game;
+        if (!h || h.eliminated) continue;
+        const yes = h.pilot.chooseMay ? h.pilot.chooseMay(h, { src: ctx.src }, what + xs) : (h.pilot.acceptTemptingTokens ? h.pilot.acceptTemptingTokens(h, ctx.x || 0) : (ctx.x || 0) <= 2);
+        if (!yes) { g.note(`    ${h.name} declines`); continue; }
+        ctx.tempted++;
+        const cp = Object.assign({}, e, { condition: null, target: { who: 'you' } }); COV.alias(cp, e);
+        OPS.create_token(h, cp, { src: ctx.src, x: ctx.x, spell: ctx.spell });
+        h.flush();
+      }
+      ctx.prevDid = ctx.tempted > 0; any = any || ctx.tempted > 0; continue;
     }
     // Rose Room Treasurer: "Otherwise, you may pay {X}. When you do, this creature deals X damage to any target." The other arm of
     // the condition before it; X is chosen and paid as this ability resolves, then the reflexive trigger (603.12) goes on the

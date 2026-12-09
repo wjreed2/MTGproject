@@ -3121,6 +3121,17 @@ for (const x of [2, 0]) {
   const nt = TT.games[0].bf.find(o => o.def.name === 'Ninja Teen'), gi = TT.games[0].bf.find(o => o.def.name === 'Hill Giant');
   check('Ninja Teen: the person can gain level 2 ({1}{B}, sorcery speed); then their creatures get +1/+0 and menace', !!offered && offered.speed === 'sorcery' && nt && nt.level === 2 && TT.games[0].chars(gi).power === 4 && TT.games[0].hasKw(gi, 'menace'), { offered: !!offered, lvl: nt && nt.level });
 }
+for (const yes of [true, false]) {
+  // Tempt with Vengeance cast by the AI: the person, as an opponent, is asked whether to take the tempting offer.
+  let TT = null; const asks = [];
+  scenario(deckOf(['Hill Giant'], 'Island'), deckOf(['Tempt with Vengeance'], 'Mountain'),
+    { 0: { battlefield: ['Island'] }, 1: { battlefield: ['Mountain', 'Mountain', 'Mountain'], hand: ['Tempt with Vengeance'] }, after(T) { TT = T; } },
+    { ask(p) { if (p.kind === 'yesno' && /Elemental/.test(p.text || '')) { asks.push(p); return { yes }; } return null; } }, { maxTurns: 2 });
+  const mine = TT.games[0].bf.filter(o => o.def.name === 'Elemental').length, theirs = TT.games[1].bf.filter(o => o.def.name === 'Elemental').length;
+  const cast = at(TT, 1, 'Tempt with Vengeance') === 'graveyard';
+  if (yes) check('Tempt with Vengeance (cast by the AI): the person is asked whether to create X Elementals; saying yes, they get X and the caster gets X more', cast && asks.length === 1 && mine > 0 && theirs === 2 * mine, { cast, asks: asks.length, mine, theirs });
+  else check('…saying no: the person gets none and the caster only its own X', cast && asks.length === 1 && mine === 0 && theirs > 0, { cast, asks: asks.length, mine, theirs });
+}
 // ── 4. priority settings ─────────────────────────────────────────────────────
 console.log('priority settings');
 {
