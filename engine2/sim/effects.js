@@ -316,6 +316,9 @@ function announce(g, list, ctx) {
         if (e.op === 'branch' && e.sub && e.condition) {
           const ct = String(e.condition.text || '');
           if (/\bkicked\b|additional cost|\bwas paid\b|\bbargained\b|gift was promised|\bwas spent\b/i.test(ct) && F.condition(g, e.condition, ctx) !== true) continue;
+          // "You may pay {X}. If you do, return another target … card with mana value X" (Relentless Dead): the target is
+          // chosen now, X not yet known — any card X could be (the AI: one it can pay for); X is paid on resolution
+          if (/^you may pay \{x\}\. if you do$/i.test(ct.trim())) { const xo = g._xOpen, rx = g._runX; g._xOpen = g.isHuman ? Infinity : g.available(); g._runX = null; try { walk(e.sub, depth + 1); } finally { g._xOpen = xo; g._runX = rx; } continue; }
           walk(e.sub, depth + 1); continue;
         }
         if (e.condition && /^you may pay any amount of \{/i.test(String(e.condition.text || '').trim())) continue;   // Leyline Tyrant: the amount (and target) on resolution
@@ -1218,6 +1221,7 @@ const OPS = {
     if (ctx.announcing && (ctx.revealed || from === 'hand' || from === 'library' || from === 'graveyard')) return false;
     if (ctx.revealed && (from === 'library' || FROM_REVEALED.test(e.text || '') || (e.n && e.n.kind === 'variable'))) {
       const rest = ctx.revealed.filter(o => o.zone === 'library');
+      if (/\bin a random order\b/i.test(e.text || '')) g.shuffle(rest);   // 401.4: a random order
       const top = e.library_position === 'top';
       for (const o of rest) g.move(o, 'library', { bottom: !top });
       ctx.revealed = null;
@@ -1392,6 +1396,7 @@ const OPS = {
     const picks = f.all ? cands : g.pilot.chooseSacrifice(g, cands, Math.min(n, cands.length), ctx.src);
     for (const o of picks) g.sacrifice(o);
     ctx.amount = picks.length;                     // "…search for up to that many" (Scapeshift)
+    ctx.sacrificedAll = picks.slice();             // "the number of Zombies sacrificed this way" (Empty the Laboratory)
     if (picks.length === 1) ctx.sacrificed = picks[0];   // "If you do, … X is that creature's power" (Disciple of Freyalise)
     return picks.length > 0;
   },
@@ -1828,6 +1833,20 @@ const OPS = {
       ctx.copyTokens = ctx.last.slice();
       return ctx.last.length > 0;
     }
+    // "Exile target creature card from a graveyard. Create a token that's a copy of it, except it's a 4/4 black Zombie" (The
+    // Scarab God): "it" is the card the effect before this one just exiled; its copiable values are the card's (707.2).
+    { const ex = !f.types && /^create a token that'?s a copy of it\b/i.test(String(e.text || '').trim()) && (ctx.last || []).find(o => o && o.zone === 'exile');
+      if (ex || (ctx.announcing && /^create a token that'?s a copy of it\b/i.test(String(e.text || '').trim()) && !f.types)) {
+        if (ctx.announcing) return false;
+        const base = copyExcept(copyFace(ex.frontDef || ex.def), e.text || '');
+        if (!base) return skip(g, ctx, 'copy exception not read: ' + String(e.text || '').slice(0, 80));
+        const n = F.quantity(g, e.n, ctx, 1) || 1;
+        const made = [];
+        for (let i = 0; i < Math.min(n * g.rules().tokenMult, capOf(g, 'tokenCopies', 40)); i++) { const o = g.createToken(base, {}); if (!o) break; made.push(o); }
+        if (made.length) g.note(`    create a token copy of ${ex.def.name}${base !== copyFace(ex.frontDef || ex.def) ? ' (' + /except ([^.]+)/i.exec(e.text || '')[1] + ')' : ''}`);
+        ctx.last = made; ctx.copyTokens = made.slice();
+        return made.length > 0;
+      } }
     // "…a copy of target creature": chosen as it goes on the stack.
     const aimed = isTargeted(e) && !(ctx.trigger && ctx.evt && ctx.evt.obj && /copy of (it|that creature|that permanent)\b/i.test(e.text || ''));
     if (ctx.announcing && !aimed) return false;
@@ -2339,6 +2358,12 @@ const OPS = {
     const libraryCands = g.you.library.filter(o => F.matches(g, f, o, ctx.src));
     const graveyardCands = bothZones ? g.you.graveyard.filter(o => F.matches(g, f, o, ctx.src)) : [];
     let cands = libraryCands.concat(graveyardCands);
+    // "…a land card with a basic land type" (Boseiju, Who Endures): Plains, Island, Swamp, Mountain or Forest among its
+    // subtypes (205.3i), basic or not.
+    if (/\bland card with a basic land type\b/i.test(e.text || '')) cands = cands.filter(o => o.def.isLand && ['plains', 'island', 'swamp', 'mountain', 'forest'].some(s => (o.def.subLc || []).includes(s)));
+    // "That player may search …" (Boseiju): that player decides (the person at a live table is asked; an AI seat always takes
+    // the free land). Declining is not searching (701.23): no search event, no shuffle.
+    if (!ctx.announcing && ctx.removed && /^that player may search\b/i.test(String(e.text || '').trim()) && g.pilot.chooseMay && !g.pilot.chooseMay(g, { src: ctx.src }, 'you may search your library for a land card with a basic land type and put it onto the battlefield')) { g.note(`    ${g.name} declines to search`); return false; }
     // "…and with a different name than each Aura you control".
     { const dn = /with a different name than each ([a-z]+) you control/i.exec(e.text || '');
       if (dn) { const w = dn[1].toLowerCase(), names = new Set(g.bf.filter(o => F.hasSub(g, o, w) || o.def.types.has(w)).map(o => o.def.name)); cands = cands.filter(o => !names.has(o.def.name)); } }
@@ -2752,6 +2777,15 @@ const OPS = {
       return true;
     }
     if (from === 'library' && to === 'battlefield' && ctx.revealed) {
+      // "Put those cards onto the battlefield" after a reveal-until: the cards that fit, not every revealed permanent.
+      if (ctx.revealHits && /^put (?:those cards|them) onto the battlefield\b/i.test(String(e.text || '').trim())) {
+        if (ctx.announcing) return false;
+        const picks = ctx.revealHits.filter(o => o.zone === 'library'); ctx.revealHits = null;
+        for (const o of picks) g.move(o, 'battlefield', { tapped: /\bonto the battlefield tapped\b/i.test(e.text || '') });
+        ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
+        if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
+        return picks.length > 0;
+      }
       const ff = e.n && e.n.kind === 'count' ? Object.assign({}, e.n.of, { zone: null, controller: null }) : f;
       let picks = ctx.revealed.filter(o => o.zone === 'library' && o.def.isPermanent && F.matches(g, ff, o, ctx.src));
       // "You may reveal a creature card … from among them and put it onto the battlefield" (Loot): one of them, chosen.
@@ -3672,6 +3706,20 @@ const COPY_CARD_TYPES = new Set(['artifact', 'creature', 'enchantment', 'land', 
 function copyExcept(d, text) {
   const t = String(text || '');
   if (!/\bexcept\b/i.test(t)) return d;
+  // "…except it's a 4/4 black Zombie" (The Scarab God, 707.9b): that power and toughness, that colour and that creature type
+  // instead of its own colours and creature types; its card types (an artifact creature stays one) and abilities stay.
+  { const pm = /\bexcept (?:it'?s|it is) an? (\d+)\/(\d+) ((?:(?:white|blue|black|red|green|colorless)(?:,? and | ))*)([a-z]+(?: [a-z]+)*?)(?=\.|,|$)/i.exec(t);
+    if (pm && !/\bexcept\b[^.]*\bexcept\b/i.test(t) && !/in addition to/i.test(t)) {
+      const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+      const cols = pm[3].toLowerCase().split(/[^a-z]+/).filter(w => COL[w]).map(w => COL[w]);
+      const subs = pm[4].trim().toLowerCase().split(/\s+/).filter(w => !COPY_CARD_TYPES.has(w));
+      const key = '_as:' + pm[1] + '/' + pm[2] + ':' + cols.join('') + ':' + subs.join('_');
+      if (d[key]) return d[key];
+      const cap = w => w.charAt(0).toUpperCase() + w.slice(1);
+      const nt = new Set([...d.types, 'creature']);
+      return (d[key] = Object.assign(Object.create(d), { types: nt, isCreature: true, isPermanent: true, basePower: +pm[1], baseToughness: +pm[2],
+        colors: pm[3].trim() ? cols : d.colors, subtypes: subs.map(cap), subLc: subs.slice() }));
+    } }
   const m = /\bexcept (?:it'?s|it is) an? ([a-z ]+?) in addition to its other types\b/i.exec(t);
   if (!m || /\bexcept\b[^.]*\bexcept\b/i.test(t)) return null;
   const words = m[1].trim().toLowerCase().split(/\s+/);
@@ -3950,15 +3998,24 @@ function removal(g, e, ctx, act) {
 function peek(g, e, ctx) {
   // "Reveal cards from the top of your library until you reveal a basic land card" (Hermit Druid): the cards up to and
   // including the first that fits; the next clauses put "that card" and "all other cards revealed this way" somewhere.
-  { const ru = /^reveal cards from the top of your library until you reveal (?:an? )?((?:non)?[a-z]+(?: [a-z]+)?) card\b/i.exec(String(e.text || '').trim());
+  // "…until you reveal a number of Zombie creature cards equal to …" / "until you reveal two creature cards" (Empty the
+  // Laboratory): the cards up to and including the Nth that fits; ctx.revealHits are the ones that fit ("those cards").
+  { const ru = /^(?:then )?reveal cards from the top of your library until you reveal (a number of|an?|one|two|three|four|five|x) ((?:[a-z]+ )*?)cards?(?: equal to ([^.]+?))?(?=\.|,|$)/i.exec(String(e.text || '').trim());
     if (ru && side(e, ctx, 'you') === 'you') {
       if (ctx.announcing) return false;
-      const w = ru[1].toLowerCase(), d = o => o.def;
-      const fits = o => w === 'basic land' ? d(o).isLand && d(o).supertypes && d(o).supertypes.has('basic') : w === 'land' ? d(o).isLand : w === 'nonland' ? !d(o).isLand
-        : w === 'creature' ? d(o).isCreature : /^non/.test(w) ? !d(o).types.has(w.slice(3)) : d(o).types.has(w.split(' ').pop());
-      const lib = g.you.library, i = lib.findIndex(fits);
-      ctx.revealed = i < 0 ? lib.slice() : lib.slice(0, i + 1); ctx.revealHit = i < 0 ? null : lib[i];
-      g.note(`    reveals ${ctx.revealed.length} card${ctx.revealed.length === 1 ? '' : 's'}${ctx.revealHit ? ', up to ' + ctx.revealHit.def.name : ' (no ' + w + ')'}`);
+      const cw = ru[1].toLowerCase(), words = ru[2].trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
+      const want = cw in NUM ? NUM[cw] : cw === 'x' ? F.quantity(g, { kind: 'x' }, ctx, null) : ru[3] ? F.quantity(g, { kind: 'variable', formula: ru[3] }, ctx, null) : null;
+      if (want == null || !Number.isFinite(want)) return skip(g, ctx, 'reveal until: how many cards: ' + String(e.text).slice(0, 60));
+      const d = o => o.def;
+      const fits = o => words.length > 0 && words.every(w => w === 'basic' ? !!(d(o).supertypes && d(o).supertypes.has('basic'))
+        : /^non/.test(w) ? !d(o).types.has(w.slice(3)) : d(o).types.has(w) || (d(o).subLc || []).includes(w));
+      const lib = g.you.library, hits = [];
+      let i = -1;
+      if (want > 0) for (i = 0; i < lib.length; i++) { if (fits(lib[i])) { hits.push(lib[i]); if (hits.length >= want) break; } }
+      ctx.revealed = want <= 0 ? [] : lib.slice(0, Math.min(i + 1, lib.length)); ctx.revealHits = hits;
+      ctx.revealHit = want === 1 ? hits[0] || null : null;
+      g.note(`    reveals ${ctx.revealed.length} card${ctx.revealed.length === 1 ? '' : 's'}${hits.length ? ', ' + hits.length + ' of them ' + words.join(' ') : ' (no ' + words.join(' ') + ')'}`);
       return ctx.revealed.length > 0;
     } }
   const f = e.target && e.target.object;
@@ -4307,7 +4364,7 @@ function mayPay(g, ctx, list) {
   const cost = m[1] ? parseCost(m[1].toUpperCase()) : null, life = +m[2] || 0;
   // "Otherwise, you may pay {X}. When you do, …" (Rose Room Treasurer) is the other arm of a condition: runList reads it there.
   if (cost && cost.x && /\botherwise,\s*$/i.test(ctx.abilityText.slice(0, m.index))) return null;
-  if (cost && cost.x) return out;
+  if (cost && cost.x) return null;          // "you may pay {X}. If you do": the X is read by runList's branches (Relentless Dead, Well of Lost Dreams)
   // Live play: the person decides (and pays) for their own ability.
   if (g.pilot.chooseMayPay) {
     const plan = cost ? g.planPay(cost) : null;
@@ -4677,6 +4734,20 @@ function runList(g, list, ctx) {
         e = Object.assign({}, e, { condition: null });
       } }
     // "You may pay {X}, where X is less than or equal to the amount of life you gained. If you do, draw X cards" (Well of Lost Dreams).
+    // "When this creature dies, you may pay {X}. If you do, return another target Zombie creature card with mana value X from
+    // your graveyard to the battlefield" (Relentless Dead): the target was chosen as it went on the stack; X is its mana value,
+    // paid now (the person is asked), and the target is checked again with that X.
+    { const s0 = e.condition && /^you may pay \{x\}\. if you do$/i.test(String(e.condition.text || '').trim()) && (e.sub || [])[0];
+      if (s0 && s0.target && s0.target.object && /\bwith mana value x\b(?! or)/i.test(String(s0.target.object.text || ''))) {
+        if (ctx.announcing) { ctx.prevDid = false; continue; }
+        const card = ((ctx.picked && ctx.picked.get(s0)) || [])[0];
+        if (!card || card.zone !== 'graveyard') { ctx.prevDid = false; continue; }
+        const X = card.def.mv || 0, cost = parseCost('{' + X + '}'), plan = g.planPay(cost);
+        if (!plan || (g.pilot.chooseMayPay && !g.pilot.chooseMayPay(g, ctx, { mana: '{' + X + '}', life: 0 }))) { ctx.prevDid = false; continue; }
+        g.pay(g.livePlan ? g.livePlan(cost, plan) : plan); g.note(`    pays {${X}} (X=${X})`);
+        g._runX = X; ctx.x = X;
+        e = Object.assign({}, e, { condition: null });
+      } }
     if (e.condition && /^you may pay \{x\}\. if you do$/i.test(String(e.condition.text || '').trim())) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const cap = Math.min((ctx.evt && ctx.evt.amount) || 0, g.available(), Math.max(0, g.you.library.length - 10));
@@ -4897,6 +4968,21 @@ function runList(g, list, ctx) {
       later(g, ctx, 'combat', () => { if (!g.eliminated && !g.over && src) g.queueDelayed(src, text, { effects: [lat], carry, evt }); });
       ctx.prevDid = true; continue;
     }
+    // "When The Scarab God dies, return it to its owner's hand at the beginning of the next end step": a delayed trigger
+    // (603.7) about the card that died — the same object (400.7): not if it has left that zone by then.
+    { const rm = !e.condition && e.op === 'bounce' && /^return (?:it|that card) to its owner'?s hand at the beginning of the next end step\.?$/i.test(String(e.text || '').trim());
+      const card = rm && ctx.trigger && ctx.evt && ctx.evt.obj;
+      if (rm && card) {
+        if (ctx.announcing) { ctx.prevDid = false; continue; }
+        const T = g.table, zone0 = card.zone, mv0 = card.moves || 0;
+        if (zone0 !== 'graveyard' && zone0 !== 'exile') { ctx.prevDid = false; continue; }
+        later(g, ctx, 'end', () => {
+          const home = (T ? T.games : [g]).find(h => h.you[zone0] && h.you[zone0].includes(card));
+          if (!home || card.zone !== zone0 || (card.moves || 0) !== mv0) { g.note(`    ${card.def.name} is no longer there: nothing returns`); return; }
+          home.move(card, 'hand'); home.note(`    ${card.def.name} returns to its owner's hand`); COV.paid(e, g);
+        });
+        ctx.prevDid = true; any = true; continue;
+      } }
     { const dl = (e.condition && /^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep)$/i.exec(String(e.condition.text || '').trim()))
         || (!e.condition && e.op !== 'branch' && e.op !== 'modal' && /^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep), /i.exec(String(e.text || '').trim()));
       if (dl) {
@@ -4930,7 +5016,9 @@ function runList(g, list, ctx) {
     // Live play: "you may …" is the person's to decide (the batch pilot always does it).
     // A lone effect with no text of its own: the trigger's words after its head ("Whenever a creature you control is dealt
     // damage, you may have The Sensational She-Hulk deal that much damage to any target.").
-    { const mt = e.text || (ctx.trigger && list.length === 1 && list[0] === e && /^(?:whenever|when)\b/i.test(String(ctx.abilityText || '').trim()) ? String(ctx.abilityText).replace(/^[^,]*,\s*/, '') : '');
+    // ("At the beginning of your upkeep, if you control three or more creature tokens, you may transform this creature":
+    // the intervening "if" clause is passed over too — Poppet Stitcher.)
+    { const mt = e.text || (ctx.trigger && list.length === 1 && list[0] === e && /^(?:whenever|when|at the beginning of)\b/i.test(String(ctx.abilityText || '').trim()) ? String(ctx.abilityText).replace(/^[^,]*,\s*(?:if [^,]*,\s*)?/, '') : '');
       if (g.pilot.chooseMay && !ctx.announcing && LIVE_MAY.test(mt) && e.op !== 'modal' && e.op !== 'branch' && !g.pilot.chooseMay(g, ctx, mt)) { ctx.prevDid = false; continue; } }
     // "That player" / "target player" on an Aura that enchants a player (a curse) is the enchanted player.
     g.thatOpp = pinOpp || thatOppOf(g, ctx);
@@ -5122,6 +5210,10 @@ function runList(g, list, ctx) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         const n = /x/i.test(am[2]) ? (ctx.x || 0) : +am[2];
         let army = g.bf.find(o => F.hasSub(g, o, 'army'));
+        // "amass Zombies 1" filed as the counters, then "if you don't control an Army, create a 0/0" after it: one keyword
+        // action (701.47a), done here; the branch is the Army this made, if it made one.
+        const nb = !amBranch && ctx.next && ctx.next.op === 'branch' && /\barmy\b/i.test((ctx.next.condition && ctx.next.condition.text) || '') ? ctx.next : null;
+        if (nb) { ctx.skipNext = true; if (!army) { COV.paid(nb, g); for (const x of nb.sub || []) COV.paid(x, g); } }
         if (!army) { const kind = am[1] ? am[1].charAt(0).toUpperCase() + am[1].slice(1).toLowerCase().replace(/s$/, '') : 'Zombie'; army = g.createToken(tokenDef({ name: kind + ' Army', types: 'Creature — ' + kind + ' Army', pt: '0/0', colors: ['B'] })); }
         if (army && n > 0) { g.addCounter(army, '+1/+1', n); g.note(`    amass ${n}: Army is ${g.chars(army).power}/${g.chars(army).toughness}`); }
         if (amBranch && ctx.next && ctx.next.op === 'put_counter') ctx.skipNext = true;
@@ -5202,7 +5294,10 @@ function runList(g, list, ctx) {
       ctx.prevDid = did; any = any || did; continue;
     }
     const h = ctx.thatController;
-    if (h && h !== g && fn && FOLLOW_OPS.has(e.op) && e.target && (e.target.who === 'controller' || e.target.who === 'owner')) {
+    // "Destroy target … an opponent controls. That player may search their library …" (Boseiju, Who Endures): "that player" is
+    // the controller of the permanent just destroyed, filed as who 'target_opponent'.
+    const thatPlayer = e.target && e.target.who === 'target_opponent' && /^that player\b/i.test(String(e.text || '').trim()) && ctx.removed;
+    if (h && h !== g && fn && FOLLOW_OPS.has(e.op) && e.target && (e.target.who === 'controller' || e.target.who === 'owner' || thatPlayer)) {
       if (!h.eliminated) did = !!fn(h, Object.assign({}, e, { target: Object.assign({}, e.target, { who: 'you' }) }), { src: ctx.src, evt: { obj: ctx.removed }, removed: ctx.removed, x: ctx.x, phantom: false });
     }
     else if (!fn && e.op === 'set_pt' && (did = setPT(g, e, ctx)) !== null) did = !!did;
