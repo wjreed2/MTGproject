@@ -5338,8 +5338,8 @@ function lifeSeats(g, e, ctx, rd, aimDefault) {
     case 'all': return [g].concat(g.livingOpps());
     case 'aim': return aimDefault === 'you' ? [g] : oppsFor(g, 'opp1');
     case 'that': { const t = thatSeat(g, e, ctx, rd); return t ? [t] : []; }
-    case 'controller': if (ctx.phantom) return []; { const t = controllerSeat(g, ctx); return t ? [t] : []; }
-    case 'owner': if (ctx.phantom) return []; { const t = ownerSeat(g, ctx); return t ? [t] : []; }
+    case 'controller': if (ctx.phantom && !ctx.removed && !ctx.thatController) return []; { const t = controllerSeat(g, ctx); return t ? [t] : []; }
+    case 'owner': if (ctx.phantom && !ctx.removed && !ctx.thatController) return []; { const t = ownerSeat(g, ctx); return t ? [t] : []; }
     default: return [];
   }
 }
@@ -5348,6 +5348,8 @@ function lifeAmount(g, e, ctx, rd, s) {
   if (rd.amount === 'half' || rd.amount === 'third') { const v = lifeOf(g, s) / (rd.amount === 'half' ? 2 : 3); return Math.max(0, rd.up ? Math.ceil(v) : Math.floor(v)); }
   if (rd.amount === 'life') return Math.max(0, lifeOf(g, s));
   if (rd.amount === 'lost_way') return ctx.lifeLost || 0;
+  // "…equal to the number of creatures they controlled that were destroyed this way" (Deadly Tempest): each player's own count
+  if (e.n && e.n.kind === 'destroyed_way' && e.n.perPlayer) return F.quantity(g, e.n, Object.assign(Object.create(ctx), { diedFor: lifeGame(g, s) }), 0) || 0;
   let n = ctx.removed && !ctx.trigger ? refQty(e, ctx) : null;     // "Its controller gains life equal to its power" (Swords): as it last existed
   if (n == null) n = F.quantity(g, e.n, ctx, 1);
   if (n == null) n = refQty(e, ctx);
@@ -5388,6 +5390,7 @@ function lifeOp(g, e, ctx) {
         const n = lifeAmount(g, e, ctx, rd, s);
         if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
         if (rd.unlessDiscard && s !== g && g.oppDiscardsInstead(s, rd.unlessDiscard, n)) continue;
+        if (rd.unlessSac && g.table && n > 0 && lifeGame(g, s) && g.table.sacInstead(g, g.opps.find(p => p.game === lifeGame(g, s)) || { game: lifeGame(g, s) }, rd.unlessSac.n === 'same' ? n : rd.unlessSac.n, rd.unlessSac.what, n, ctx)) continue;
         const k = seatLose(g, s, n); lost += k; if (n > 0) any = true;
       }
       ctx.amount = lost; ctx.lifeLost = lost;                          // "that much" / "the life lost this way" after it: what was really lost

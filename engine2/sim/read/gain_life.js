@@ -177,11 +177,15 @@ function mods(def) {
 /** The fields every life op shares: who and may, from the clause's words, else the data. */
 function common(e, w, rd, at) {
   // an effect with no words of its own: the data's field says who (its clause only fills in when the data names nobody)
-  const subj = subjectBefore(w, /\b(?:gains?|loses?|lose|pays?)\b[^.]*?\blife\b/);
+  // words that start at the verb ("and loses 10 life"): the subject is earlier in the clause (Ob Nixilis, Unshackled)
+  const verbFirst = /^(?:and |then )?(?:gains?|loses?|lose|pays?)\b/.test(String(w || '').trim());
+  const subj = subjectBefore(verbFirst && at ? fullClause(at, String(w).trim().replace(/\.$/, '')) : w, /\b(?:gains?|loses?|lose|pays?)\b[^.]*?\blife\b/);
   // an effect with no words of its own: the data's field says who, unless the data names a target and the clause speaks of
   // "that player" / "they" (Quietus Spike: the player the creature dealt damage to)
   const dw = dataWho(e);
-  rd.who = !e.text && dw && !(dw === 'aim' && subj && subj !== 'aim' && !/\btarget\b/.test(w)) ? dw : subj || dw;
+  // (Ob Nixilis, Unshackled: "that player sacrifices … and loses 10 life", filed as its controller)
+  const clauseWins = subj && ((dw === 'aim' && subj !== 'aim' && !/\btarget\b/.test(w)) || (dw === 'controller' && subj === 'that'));
+  rd.who = !e.text && dw && !clauseWins ? dw : subj || dw;
   if (!e.text && at) w = fullClause(at, w);
   // "you may have target player lose 3 life", "you may gain 2 life"
   if (/^(?:and |then )?you may (?:gain|have|pay)\b/.test(w) || /^(?:and |then )?you may\b/.test(w)) { rd.may = true; const m = /^(?:and |then )?you may have (.+?) (?:lose|gain)\b/.exec(w); if (m) rd.who = subjectOf(m[1]) || rd.who; }

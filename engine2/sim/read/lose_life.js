@@ -49,6 +49,8 @@ function read(e, a, def, where) {
   const p = G.partOfLife(f, at) || G.partOfLife(w, at); if (p) { if (p.unread) { rd.unread = p.unread; return rd; } Object.assign(rd, p); }
   // "… loses 3 life unless they discard a card" (each player chooses: Game#oppDiscardsInstead)
   if ((m = /\bunless (?:they|that player|he or she) [a-z ,]*?discards? (a|an|one|two|three|\d+) cards?\b/.exec(w))) rd.unlessDiscard = numOf(m[1]);
+  // "… unless they sacrifice that many permanents / a creature of their choice" (Archfiend of Spite, Tomb Blade): Table#sacInstead
+  else if ((m = /\bunless (?:they|that player|he or she|its controller) sacrifices? (that many|a|an|one|two|three|\d+) (permanents?|creatures?|artifacts?|lands?)(?: of their choice)?\b/.exec(w))) rd.unlessSac = { n: m[1] === 'that many' ? 'same' : numOf(m[1]), what: m[2].replace(/s$/, '') };
   else if (/\bunless (?:they|that player|he or she|its controller|you) (?:sacrifices?|exiles?|returns?|puts?|reveals?|has|have)\b/.test(w)) rd.unread = 'unless: ' + w.slice(w.indexOf('unless'), w.indexOf('unless') + 60);
   // "each opponent who doesn't loses 2 life", "the attacking player loses 1 life", "high bidder", "they each"
   if (/\b(?:who (?:doesn't|didn't|does|did|discarded|has|hasn't|attacked)|the attacking player|high bidder|bid|they each|you each)\b/.test(w) && !rd.unread) {

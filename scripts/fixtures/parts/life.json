@@ -368,6 +368,32 @@
    ]
   },
   {
+   "card": "Swords to Plowshares",
+   "variation": "who: the permanent's controller is you",
+   "text": "Exile target creature. Its controller gains life equal to its power.",
+   "steps": [
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Swords to Plowshares",
+     "aim": "me:Serra Angel"
+    },
+    {
+     "count": {
+      "me:life": "+4",
+      "op:life": "+0"
+     }
+    }
+   ]
+  },
+  {
    "card": "Nature's Claim",
    "variation": "who: its controller",
    "text": "Destroy target artifact or enchantment. Its controller gains 4 life.",
@@ -1585,6 +1611,152 @@
      "count": {
       "op:life": "-2",
       "me:life": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Deadly Tempest",
+   "variation": "each player loses the count of their own creatures destroyed",
+   "text": "Destroy all creatures. Each player loses life equal to the number of creatures they controlled that were destroyed this way.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Deadly Tempest"
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "me:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Archfiend of Spite",
+   "variation": "unless they sacrifice that many: nothing to spare, life lost",
+   "text": "Flying\nWhenever a source an opponent controls deals damage to this creature, that source's controller loses that much life unless they sacrifice that many permanents of their choice.\nMadness {3}{B}{B} (If you discard this card, discard it into exile. When you do, cast it for its madness cost or put it into your graveyard.)",
+   "steps": [
+    {
+     "put": "me:Archfiend of Spite"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "damage": {
+      "src": "op:Serra Angel",
+      "to": "me:Archfiend of Spite",
+      "n": 2
+     }
+    },
+    {
+     "count": {
+      "op:life": "-2"
+     }
+    },
+    {
+     "where": {
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Archfiend of Spite",
+   "variation": "unless they sacrifice that many: spare permanents given up",
+   "text": "Flying\nWhenever a source an opponent controls deals damage to this creature, that source's controller loses that much life unless they sacrifice that many permanents of their choice.\nMadness {3}{B}{B} (If you discard this card, discard it into exile. When you do, cast it for its madness cost or put it into your graveyard.)",
+   "steps": [
+    {
+     "put": "me:Archfiend of Spite"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "damage": {
+      "src": "op:Serra Angel",
+      "to": "me:Archfiend of Spite",
+      "n": 2
+     }
+    },
+    {
+     "count": {
+      "op:life": "+0"
+     }
+    },
+    {
+     "where": {
+      "op:Llanowar Elves": "graveyard",
+      "op:Serra Angel": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tomb Blade",
+   "variation": "unless they sacrifice a creature: a spare one goes",
+   "text": "Flying\nWhenever this creature deals combat damage to a player, that player loses life equal to the number of creatures they control unless they sacrifice a creature of their choice.\nUnearth {6}{B}{B}",
+   "steps": [
+    {
+     "put": "me:Tomb Blade"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "combat": {
+      "attackers": [
+       "me:Tomb Blade"
+      ],
+      "at": "op"
+     }
+    },
+    {
+     "where": {
+      "op:Llanowar Elves": "graveyard",
+      "op:Hill Giant": "battlefield"
      }
     }
    ]
