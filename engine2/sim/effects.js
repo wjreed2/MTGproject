@@ -432,6 +432,21 @@ function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []); return P
 function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || null; }
 
 /** Does this effect name a target of its own ("target …", or the IR's n_targets)? */
+/** "Copy target [creature / instant or sorcery] spell": does the spell `o` fit (the target's own words; `at` = its text)? */
+function copySpellKindOk(e, at, o) {
+  const kinds = ((e.target && e.target.object && e.target.object.types) || []).filter(k => k !== 'spell');
+  return /instant or sorcery spell/i.test(at) ? !o.def.isPermanent : kinds.length ? kinds.some(k => o.def.types.has(k)) : /\btarget spell\b/i.test(at) || !o.def.isPermanent;
+}
+/** A spell's own "copy target … spell you control" effect, if it has one (Double Major): castable only with such a spell on the stack (601.2c). */
+function copySpellAim(d) {
+  for (const r of d.statics || []) for (const e of r.a.effects || []) {
+    if (e.op !== 'copy_spell' || !e.target || !e.target.n_targets) continue;
+    const at = (r.a.text || '') + ' ' + (e.text || '');
+    if (/ability/i.test(at)) continue;
+    if (/\btarget\b[^.]*\bspell\b/i.test(at) || ((e.target.object && e.target.object.types) || []).includes('spell')) return { e, at };
+  }
+  return null;
+}
 function isTargeted(e) {
   const t = e && e.target;
   if (!t) return false;
@@ -442,7 +457,9 @@ function isTargeted(e) {
   // "…then you may return a creature card from your graveyard to your hand" (Dig Up the Body): chosen on resolution, not a target
   if (/\b(?:return|put) (?:a|an|one) [a-z ]*?cards? from your graveyard\b/i.test(String(e.text || ''))) return false;
   // "Destroy those creatures instead" (Twinstrike): the ones an earlier clause targeted, not targets of its own.
-  if (/^(?:those|that|these|this|the|it|them)\b/i.test(String((t.object && t.object.text) || '').trim())) return false;
+  // ("that entered the battlefield this turn" / "that was dealt damage this turn" is a relative clause on a target of its own, Octomancer)
+  const ot = String((t.object && t.object.text) || '').trim();
+  if (/^(?:those|that|these|this|the|it|them)\b/i.test(ot) && !/^that (?:entered|was|were|is|are|has|had|dealt|attacked|blocked|died|came)\b/i.test(ot)) return false;
   return !!t.n_targets;
 }
 /** An effect whose sentence starts "It …" / "That creature …" and names no target of its own. */
@@ -2866,10 +2883,19 @@ const OPS = {
     // A spell copying "target instant or sorcery spell" with no trigger to name it: the newest other spell of ours that is not
     // itself a copier (a copy of Reverberate aims where Reverberate aimed, never at Reverberate — that chain never ends).
     // "Copy target instant or sorcery spell": the spell is chosen as this is cast or goes on the stack.
-    const aimedS = !orig && !!T && isTargeted(e) && /\btarget\b[^.]*\bspell\b/i.test(e.text || '');
+    // (the data may keep only part of the sentence as the effect's text — Double Major's is "except it isn't legendary …" —
+    // then the target's own object says it is a spell)
+    const aimedS = !orig && !!T && isTargeted(e) && (/\btarget\b[^.]*\bspell\b/i.test(e.text || '') || (!/\btarget\b/i.test(e.text || '') && ((e.target.object && e.target.object.types) || []).includes('spell')));
     if (ctx.announcing && !aimedS) return false;
     if (aimedS) {
-      const pick = () => { const x = T.stack.slice().reverse().find(x => x.kind === 'spell' && x.g === g && !x.obj.def.isPermanent && !x.copy && x.obj !== ctx.src && !(x.effs || []).some(z => z.op === 'copy_spell')); return x ? [x] : []; };
+      // The spell's kind is the target's own words: "target creature spell" (Double Major) is a permanent spell, "target
+      // instant or sorcery spell" is not, "target spell" is either.
+      const kindOk = o => copySpellKindOk(e, at, o);
+      const pick = () => {
+        const cs = T.stack.slice().reverse().filter(x => x.kind === 'spell' && x.g === g && x.obj && kindOk(x.obj) && !x.copy && x.obj !== ctx.src && !(x.effs || []).some(z => z.op === 'copy_spell'));
+        const x = cs.length > 1 && g.pilot.chooseCopySpell ? g.pilot.chooseCopySpell(g, cs, ctx.src) : cs[0];
+        return x && cs.includes(x) ? [x] : [];
+      };
       const [pi] = chosen(g, e, ctx, pick);
       if (ctx.announcing) return false;
       if (ctx.announced && ctx.announced.has(e)) { if (!pi) return false; orig = pi.obj; }
@@ -2893,6 +2919,12 @@ const OPS = {
     // Loop guard: copies that keep making copies (a chain the rules would let a player stop) end after 300 in a turn.
     if (g._copyTurn !== g.turnKey) { g._copyTurn = g.turnKey; g._copyN = 0; }
     if ((g._copyN += aims.length) > 300) { if (g._copyN - aims.length <= 300) { g.note('    (spell copies: 300 this turn — the chain stops)'); g.skip('(kernel)', 'spell copy chain stopped at 300 a turn'); } return false; }
+    // A copy of a permanent spell is a spell on the stack too; it becomes a token as it resolves (707.10, 608.3f). "Except
+    // it isn't legendary [if the spell is legendary]" is part of what the copy is (707.9b).
+    if (d.isPermanent && origItem) {
+      const notLeg = /\bexcept (?:it )?(?:isn'?t|is not) legendary\b/i.test(at);
+      return copyStackSpell(g, origItem, aims.length, null, notLeg ? { tokenDef: cd => (cd.isLegendary ? Object.assign(Object.create(cd), { isLegendary: false, supertypes: new Set([...(cd.supertypes || [])].filter(x => x !== 'legendary')) }) : cd) } : undefined);
+    }
     g.note(`    copy ${d.name}${aims.length > 1 ? ' ×' + aims.length : ''}`);
     for (const aim of aims) {
       if (d.isPermanent) { g.createToken(d, {}); continue; }
@@ -4849,15 +4881,26 @@ function runList(g, list, ctx) {
       const n = parseInt(ctx.src.def.keywords.get('hideaway'), 10) || 4, top = g.you.library.slice(0, n);
       const pick = (g.pilot.chooseHideaway ? g.pilot.chooseHideaway(g, top, ctx.src) : null) || top.filter(o => !o.def.isLand).sort((a, b) => g.pilot.priority(g, b) - g.pilot.priority(g, a) || b.def.mv - a.def.mv)[0] || top[0];
       if (pick) { g.move(pick, 'exile'); ctx.src.hidden = pick; g.note(`    hideaway: a card is exiled face down under ${ctx.src.def.name}`); }
-      for (const o of top) if (o !== pick && o.zone === 'library') g.move(o, 'library', { bottom: true });
-      if (ctx.next && ctx.next.op === 'tuck') ctx.skipNext = true;
+      // …and the rest on the bottom in a random order (702.75a): done here, so the data's own "then put the rest on the bottom"
+      // clause is this one (credited, not run again)
+      for (const o of g.shuffle(top.filter(o => o !== pick && o.zone === 'library'))) g.move(o, 'library', { bottom: true });
+      if (ctx.next && ctx.next.op === 'tuck') { ctx.skipNext = true; COV.paid(ctx.next, g); }
       ctx.prevDid = !!pick; any = any || !!pick; continue;
     }
-    if (e.op === 'play_from_zone' && e.zone_from === 'exile' && /play the exiled card without paying its mana cost/i.test(e.text || '') && ctx.src && ctx.src.hidden) {
+    // (nothing hidden under it — already played, or it is a new object since: the ability does nothing)
+    if (e.op === 'play_from_zone' && e.zone_from === 'exile' && /play the exiled card without paying its mana cost/i.test(e.text || '') && ctx.src && (ctx.src.hidden || ctx.src.def.keywords.has('hideaway'))) {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const c = ctx.src.hidden; let did = false;
-      if (c.zone === 'exile') {
-        if (c.def.isLand) { g.note(`    play ${c.def.name} (hideaway)`); g.move(c, 'battlefield'); did = true; }
+      if (!c) { g.note(`    ${ctx.src.def.name}: no card exiled with it — nothing to play`); ctx.prevDid = false; continue; }
+      // "You may play …": the person may decline (the AI always plays it)
+      const may = /\byou may play\b/i.test(ctx.abilityText || '') && g.pilot.chooseMay && c.zone === 'exile' && !g.pilot.chooseMay(g, ctx, 'You may play ' + c.def.name + ' without paying its mana cost.');
+      if (c.zone === 'exile' && !may) {
+        // a land is played, not put: only on your turn with a land play left (305.2b, 305.3), and it counts as your land for the turn
+        if (c.def.isLand) {
+          const T = g.table, mine = !T || T.active === g;
+          if (mine && g.you.landsPlayed < g.landPlays()) { g.note(`    play ${c.def.name} (hideaway)`); ctx.src.hidden = null; g.playLand(c); did = true; }
+          else g.note(`    ${c.def.name} (hideaway) can't be played: ${mine ? 'no land play left this turn' : "it isn't your turn"}`);
+        }
         else { const info = g.castable(c, 'free'); if (info) { g.note(`    ${c.def.name} from hideaway`); c.castFree = true; ctx.src.hidden = null; g.cast(c, info); did = true; } }
       }
       ctx.prevDid = did; any = any || did; continue;
@@ -5227,4 +5270,4 @@ function isDrawWatch(e) { return !!e && e.op === 'grant_ability' && DRAW_WATCH.t
   };
 }
 
-module.exports = { isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };
+module.exports = { copySpellAim, copySpellKindOk, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };

@@ -2101,6 +2101,8 @@ function makePilot(options) {
     },
     /** "Copy target activated or triggered ability you control" (Weaver of Harmony): the newest one (the one just put there). */
     chooseCopyAbility(g, items) { return items[0] || null; },
+    /** "Copy target [creature / instant or sorcery] spell you control" (Double Major, Twinning Staff): the newest one (the one just cast). */
+    chooseCopySpell(g, items) { return items[0] || null; },
     chooseStackAbility(g, items) {
       const perm = it => it.src && it.src.zone === 'battlefield' && (it.src.def.isCreature || it.src.def.types.has('artifact') || it.src.def.isPlaneswalker);
       const theirs = items.filter(it => it.g !== g);
