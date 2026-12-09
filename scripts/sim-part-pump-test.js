@@ -95,6 +95,9 @@ function runRow(r) {
       const rec = o.def.triggers[st.k || 0];
       const evt = Object.assign({ obj: st.evtObj ? bfRef(st.evtObj).o : o, controller: 'you' }, st.opp ? { opp: g.opps.find(p => p.game === G(st.opp)) } : {});
       g.queue.push({ src: o, rec, evt }); settle();
+    } else if (st.keywords) {
+      // { keywords: { "me:Isamaru, Hound of Konda": ["fear"] }, lacks: true }: has (or lacks) each keyword
+      for (const [k, kws] of Object.entries(st.keywords)) { const { g, o } = bfRef(k); const ks = o ? g.chars(o).keywords : new Set(); for (const kw of kws) check(`${r.card} [${r.variation}]: ${st.why || ''} ${k} ${st.lacks ? 'lacks' : 'has'} ${kw}`, ks.has(kw) === !st.lacks, [...ks]); }
     } else if (st.draw) {
       G(st.draw).draw(st.n || 1); settle();
     } else if (st.endStep) {
