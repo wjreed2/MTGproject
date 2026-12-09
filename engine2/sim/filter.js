@@ -791,6 +791,10 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'cast_main': return src ? !!src.castInMain : undefined;     // Game#cast records it
     case 'commander': return controlsCommander(g);
+    // (grant_keyword's flash conditions and Veil of Summer's draw)
+    case 'opp_cast_colour': return !!g.table && g.table.games.some(h => h !== g && rd.cols.some(c => (h.castKinds || {})['colour:' + c + ':' + g.table.turnId()]));     // Game#noteFlashCast keeps each player's casts by colour
+    case 'control_colour': return g.bf.some(o => rd.cols.some(c => (o.def.colors || []).includes(c)));
+    case 'control_kw': return g.bf.some(o => (rd.what === 'permanent' || g.isCreature(o)) && (rd.kw === 'flash' ? o.def.keywords.has('flash') : g.hasKw(o, rd.kw)));
     case 'mana_spent': { const o = evo || src; if (!o) return undefined; const ok = (o.manaSpent || 0) >= rd.n; return rd.neg ? !ok : ok; }
     case 'gy_count': {
       const one = (o, w) => w === 'permanent' ? o.def.isPermanent : w === 'historic' ? (o.def.isLegendary || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'))
@@ -990,14 +994,6 @@ function condition(g, cond, ctx) {
       return sm[1] ? !has : has;
     }
     // "If you control a commander, you may cast this spell without paying its mana cost" (Deflecting Swat; 903.3d: a commander on your battlefield)
-    // "if an opponent has cast a blue or black spell this turn" (Veil of Summer): Game#noteFlashCast keeps each player's casts by colour
-    { const m = /^if an opponent has cast an? (white|blue|black|red|green)(?: or (white|blue|black|red|green))? spell this turn$/.exec(t);
-      if (m) { if (!g.table) return false; const L = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, now = g.table.turnId(); return g.table.games.some(h => h !== g && [m[1], m[2]].filter(Boolean).some(c => (h.castKinds || {})['colour:' + L[c] + ':' + now])); } }
-    // "if you control a green or blue permanent" (Hungering Yeti), "if you control a permanent with flash" (Mutual Destruction)
-    { const m = /^if you control an? (white|blue|black|red|green)(?: or (white|blue|black|red|green))? permanent$/.exec(t);
-      if (m) { const L = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, cs = [m[1], m[2]].filter(Boolean).map(c => L[c]); return g.bf.some(o => cs.some(c => (g.colorsOf ? g.colorsOf(o) : o.def.colors || []).includes(c))); } }
-    { const m = /^if you control an? (permanent|creature) with (flash|flying|haste|trample|deathtouch|lifelink|vigilance|reach|menace|defender)$/.exec(t);
-      if (m) return g.bf.some(o => (m[1] === 'permanent' || g.isCreature(o)) && (m[2] === 'flash' ? o.def.keywords.has('flash') : g.hasKw(o, m[2]))); }
     sm = W(50);
     if (sm) return g.opps.some(o => (o.lostKey === g.turnKey ? o.lostTurn : 0) >= +sm[1]);
     if (!!W(51) && about0) return !about0.tapped;
