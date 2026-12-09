@@ -1370,7 +1370,7 @@ function makeDriver(c, port, hs) {
       if (key && D.oppChoice.has(key) && !D.oppChoice.get(key).dead && opps.includes(D.oppChoice.get(key))) return D.oppChoice.get(key);
       let pick = opps[0];
       if (opps.length > 1) {
-        const dflt = g.focusOpp() || opps[0];
+        const dflt = opps.find(p => p === g.focusOpp()) || opps[0];      // a legal one (hexproof / shroud)
         pick = D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, source: g.liveSrc ? D.ref(g.liveSrc) : null,
           options: opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })), default: { choose: ['player:' + dflt.game.seat] },
           text: `${g.liveSrc ? g.liveSrc.def.name + ': c' : 'C'}hoose an opponent` }, a => {
@@ -1391,7 +1391,7 @@ function makeDriver(c, port, hs) {
       const k = anyTargetKinds(w.text, w.who, w.playersOnly);
       const opps = g.targetableOpps();                 // an opponent with hexproof can't be targeted (702.11b)
       const players = k.players ? opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life, _: { opp: p } })) : [];
-      if (k.players === 'all' && !g.eliminated) players.push({ key: 'player:' + g.seat, kind: 'player', seat: g.seat, name: g.name, life: g.you.life, _: { self: true } });
+      if (k.players === 'all' && !g.eliminated && !g.playerShroud()) players.push({ key: 'player:' + g.seat, kind: 'player', seat: g.seat, name: g.name, life: g.you.life, _: { self: true } });
       const perms = [], txt = String(w.text || '');
       // "target creature an opponent controls" / "…you control", "target creature with flying": the wording's own filter
       const theirs = /\b(an opponent controls|you don'?t control)\b/i.test(txt) || (w.filter && w.filter.controller === 'opp'), mine = !theirs && (/\btarget [^.]*\byou control\b/i.test(txt) || (w.filter && w.filter.controller === 'you'));
@@ -1407,7 +1407,8 @@ function makeDriver(c, port, hs) {
       if (!all.length) return null;
       const pre = D.pre && D.pre.targets ? [].concat(D.pre.targets) : null;
       if (pre) for (const t of pre) { const key = typeof t === 'string' ? t : t && (t.key || (t.seat != null ? 'player:' + t.seat : null)); const x = all.find(y => y.key === key || (typeof t === 'number' && y.key === 'player:' + t)); if (x) { D.pre.targets = pre.filter(y => y !== t); return x._; } }
-      const dfltOpp = k.players === 'all' || k.players === 'opps' ? g.focusOpp() || opps[0] : null;
+      // (the default is a legal one: the focus opponent only when it may be targeted — not with hexproof or shroud)
+      const dfltOpp = (k.players === 'all' || k.players === 'opps') && opps.length ? (opps.find(p => p === g.focusOpp()) || opps[0]) : null;
       // without a player to aim at: the AI's kind of pick, the biggest of theirs this kills, else the biggest of theirs
       const foes = perms.filter(x => x._.obj.home !== g), pw = x => (x.power || 0) + (x.loyalty || 0);
       const kill = foes.filter(x => x.toughness != null && x.toughness - (x._.obj.damage || 0) <= w.n).sort((a, b) => pw(b) - pw(a))[0];
@@ -1417,7 +1418,7 @@ function makeDriver(c, port, hs) {
       return D.ask({ kind: 'choose', what: 'targets', purpose: 'damage', min: 1, max: 1, source: ctx && ctx.src ? D.ref(ctx.src) : null, options: all.map(strip), default: { choose: [dflt] },
         text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}${w.n} damage to ${k.desc}?` }, a => {
         const key = a && [].concat(a.choose || [])[0];
-        const x = all.find(y => y.key === key || (typeof key === 'number' && y.key === 'player:' + key) || (typeof key === 'string' && y.name.toLowerCase() === key.toLowerCase())) || all.find(y => y.key === dflt);
+        const x = all.find(y => y.key === key || (typeof key === 'number' && y.key === 'player:' + key) || (typeof key === 'string' && y.name.toLowerCase() === key.toLowerCase())) || all.find(y => y.key === dflt) || all[0];
         return x._;
       });
     },
@@ -1430,7 +1431,7 @@ function makeDriver(c, port, hs) {
       const shroud = g.playerShroud();                 // "You have shroud" (702.18): not even yourself
       if (shroud && !opps.length) return null;
       const good = !shroud && (hint ? !!hint.self : e.op === 'draw' || e.op === 'gain_life');
-      const dflt = good ? 'player:' + g.seat : 'player:' + ((g.focusOpp() || opps[0] || { game: g }).game.seat);
+      const dflt = good || !opps.length ? 'player:' + g.seat : 'player:' + (opps.find(p => p === g.focusOpp()) || opps[0]).game.seat;
       const options = (shroud ? [] : [{ key: 'player:' + g.seat, kind: 'player', seat: g.seat, name: g.name, life: g.you.life }]).concat(opps.map(p => ({ key: 'player:' + p.game.seat, kind: 'player', seat: p.game.seat, name: p.game.name, life: p.game.you.life })));
       const src = (ctx && ctx.src) || g.liveSrc;
       const pickKey = D.ask({ kind: 'choose', what: 'targets', purpose: 'player', min: 1, max: 1, source: src ? D.ref(src) : null, options, default: { choose: [dflt] },
