@@ -2550,7 +2550,11 @@ function makePilot(options) {
     // "…an amount of damage of your choice to you and target creature" (Volcano Hellion): enough to kill the target, if it leaves
     // more than 5 life; else nothing
     chooseDamageAmount(g, ctx, w) { const o = (w && w.targets || [])[0]; if (!o) return 0; const h = o.home || g; const need = h.isCreature(o) ? Math.max(1, h.chars(o).toughness - (o.damage || 0)) : Math.max(1, (o.counters || {}).loyalty || 1); return (o.home || g) !== g && g.you.life - need > 5 ? need : 0; },
-    chooseEnergyPay(g, have, ctx, w) { const o = w && w.target; if (!o || o.zone !== 'battlefield') return have; const h = o.home || g; const need = h.isCreature(o) ? Math.max(0, h.chars(o).toughness - (o.damage || 0)) : ((o.counters || {}).loyalty || (o.counters || {}).defense || 0); return Math.min(have, need > 0 ? need : have); },
+    chooseEnergyPay(g, have, ctx, w) {
+      // a sweeper limited by the energy paid (Wrath of the Skies): the amount that takes most of the opponents' and least of its own
+      if (w && w.mvWipe) { const F = require('./filter'); const all = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => F.matches(h, Object.assign({}, w.mvWipe, { all: false, controller: null }), o, null)));
+        let best = 0, bv = 0; for (let k = 0; k <= have; k++) { const v = all.reduce((s, o) => s + ((o.def.mv || 0) <= k ? (g.isForeign(o) ? 1 : -1.2) : 0), 0); if (v > bv) { bv = v; best = k; } } return best; }
+      const o = w && w.target; if (!o || o.zone !== 'battlefield') return have; const h = o.home || g; const need = h.isCreature(o) ? Math.max(0, h.chars(o).toughness - (o.damage || 0)) : ((o.counters || {}).loyalty || (o.counters || {}).defense || 0); return Math.min(have, need > 0 ? need : have); },
     chooseDrawCount(g, max, ctx) { let k = max; while (k > 0 && this.declineDraw(g, k)) k--; return k; },
     /** "You may have target opponent draw a card. If you do, …" / "Target opponent may have you draw": let `seat` draw n? The AI
      * lets another player draw only when its own ability needs it (the "if you do" after it); an opponent's offer is refused. */

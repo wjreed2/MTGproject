@@ -186,9 +186,17 @@ function classify(e, rd, w0, at, def, a, own) {
     } else if (f.other || /\b(?:all|each) other\b/.test(w)) {
       const before = at.slice(0, Math.max(0, at.indexOf('destroy all other')));
       rd.except = /\bcreate\b/.test(before) ? 'made' : 'self';
-      if (/\bat random\b|\bthat creature\b|\bchooses?\b|\bvotes?\b/.test(before) || (w.match(/\ball other\b/g) || []).length > 1) return unread(w);
+      // "Choose a creature at random. You gain control of that creature … Then destroy all other creatures." (The Nipton
+      // Lottery): other than the creature the ability chose
+      if (/^choose a creature at random\b/.test(before) && /\bthat creature\b/.test(before)) rd.except = 'chosen_one';
+      else if (/\bat random\b|\bthat creature\b|\bchooses?\b|\bvotes?\b/.test(before) || (w.match(/\ball other\b/g) || []).length > 1) return unread(w);
     }
   }
+  // a mana-value limit the data dropped: "with mana value less than or equal to the number of cards in its controller's
+  // graveyard" (Drown in the Loch), "… the amount of {E} paid this way" (Wrath of the Skies; the payment is made as it
+  // resolves, "then you may pay any amount of {E}")
+  { const mm = / with mana value less than or equal to (the number of cards in its controller'?s graveyard|the amount of \{e\} paid this way)$/.exec(w);
+    if (mm && !(f.mv_cmp)) { rd.mvMax = /graveyard/.test(mm[1]) ? 'controller_gy' : 'energy_paid'; w = w.slice(0, mm.index); } }
   // (words the filter's own text holds are filter.js's to read: checked just below, not here)
   { const ft = lc(f.text).replace(/\.$/, ''), rest = ft && !rd.dropText ? w.split(ft).join(' ') : w;
     for (const re of ODD) if (re.test(rest)) return unread(w); }
@@ -232,7 +240,7 @@ function walkAbility(a, def) {
     for (const nx2 of list.slice(list.indexOf(e) + 1)) {
       const t = lc(nx2.text), m = /\b(?:for each|the number of) (nontoken )?([a-z]+?)s? (you controlled |they controlled )?(?:that (?:were|was) )?(?:destroyed|put into a graveyard) this way\b/.exec(t);
       if (!m || !nx2.n || nx2.op === 'destroy' || nx2.op === 'repeat_for_each') continue;
-      if (m[3] === 'they controlled ') { nx2.n = { kind: 'destroyed_way', unread: t }; continue; }
+      if (m[3] === 'they controlled ') { nx2.n = { kind: 'destroyed_way', perPlayer: true, noun: m[2] }; continue; }   // Deadly Tempest: each player's own
       nx2.n = { kind: 'destroyed_way', yours: !!m[3], nontoken: !!m[1], noun: m[2] };
     }
     // "Each player chooses …": the choose before a 'rest' destroy is that destroy's (it chooses what is kept)

@@ -291,6 +291,7 @@ function flipCoins(g, ctx, src) {
   return ctx.coin;
 }
 function matches(g, f, obj, src, ref, opts) {
+  if (f && f.pred && !f.pred(g, obj, src)) return false;          // a test a reader built (read/destroy.js mvMax)
   if (!f) return true;
   // Bargain's sacrifice (702.166a): an artifact, an enchantment or a token of yours on the battlefield.
   if (f.bargain) return obj.zone === 'battlefield' && g.bf.includes(obj) && (!!obj.isToken || obj.def.types.has('artifact') || obj.def.types.has('enchantment'));
@@ -473,6 +474,7 @@ function quantity(g, n, ctx, dflt) {
   if (n && n.kind === 'destroyed_way') {
     if (n.unread) return null;
     const L = (ctx && ctx.died) || [];
+    if (n.perPlayer) return ctx && ctx.diedFor ? L.filter(o => ctx.diedCtl && ctx.diedCtl.get(o) === ctx.diedFor).length : null;
     return L.filter(o => (!n.nontoken || !o.isToken) && (n.noun === 'permanent' || n.noun === 'creature' ? (n.noun === 'permanent' || o.def.isCreature || (o.def.types && o.def.types.has('creature'))) : true) && (!n.yours || (ctx.diedCtl && ctx.diedCtl.get(o)) === g)).length;
   }
   if (!n) return dflt === undefined ? 1 : dflt;

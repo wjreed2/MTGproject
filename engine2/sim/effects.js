@@ -1406,6 +1406,17 @@ const OPS = {
       g.loseLife(k); g.note(`    pays ${k} life`);
       return true;
     }
+    // "Each player loses life equal to the number of creatures they controlled that were destroyed this way" (Deadly Tempest,
+    // read/destroy.js): each player's own count
+    if (e.n && e.n.kind === 'destroyed_way' && e.n.perPlayer) {
+      if (ctx.announcing) return false;
+      let any = false;
+      for (const h of [g].concat(g.livingOpps().map(p => p.game)).filter(Boolean)) {
+        const k = F.quantity(g, e.n, Object.assign(Object.create(ctx), { diedFor: h }), 0) || 0;
+        if (k > 0) { if (h === g) g.loseLife(k); else g.loseLifeOpp(g.opps.find(p => p.game === h), k); any = true; }
+      }
+      return any;
+    }
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null) n = refQty(e, ctx);
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
@@ -1479,6 +1490,14 @@ const OPS = {
       } finally { if (own) LB.lookBack = null; }
       g.sba(); if (g.table) { g.table.crossDirty = true; g.table.settle(); }
       return gone > 0;
+    }
+    // Wrath of the Skies: "then you may pay any amount of {E}" — paid as it resolves, the limit is what was paid
+    if (rd.mvMax === 'energy_paid' && !ctx.announcing && ctx.energyPaid == null) {
+      const pc = g.you.pcounters = g.you.pcounters || {}, have = pc.energy || 0;
+      let k = have > 0 && g.pilot.chooseEnergyPay ? g.pilot.chooseEnergyPay(g, have, ctx, { src: ctx.src, mvWipe: e.target && e.target.object }) : 0;
+      k = Math.max(0, Math.min(have, Math.floor(+k || 0)));
+      if (k) { pc.energy = have - k; g.note(`    pays ${k} energy`); g.dirty(); }
+      ctx.energyPaid = k;
     }
     // "Destroy that creature at end of combat" (Gorgon Recluse), "destroy it at the beginning of the next end step" (Hornet
     // Cannon's token, Stone Giant's target): a delayed trigger (603.7) about those objects only (400.7: not if they left).
@@ -4770,7 +4789,7 @@ function exilePermanents(g, e, ctx, rd, f) {
 }
 
 function removal(g, e, ctx, act) {
-  const f = e.target && e.target.object;
+  let f = e.target && e.target.object;
   if (e.zone_from && e.zone_from !== 'battlefield') return false;
   const xr = e.op === 'exile' ? (e.rd || RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}) : e.op === 'destroy' ? rdDestroy(e, ctx) : null;   // P10 / P13: an exile's / a destroy's wording is read (read/exile.js, read/destroy.js)
   // "Destroy that land" with no object in the data (Price of Glory): the trigger's event object, still on the battlefield.
@@ -4804,6 +4823,12 @@ function removal(g, e, ctx, act) {
     act(c, og === g ? undefined : og);
     return true;
   }
+  // P13: a destroy's mana-value limit the data dropped (read/destroy.js mvMax): the target's controller's graveyard size, or
+  // the energy paid as it resolves
+  if (xr && xr.mvMax) {
+    const lim = xr.mvMax === 'energy_paid' ? () => (ctx.energyPaid != null ? ctx.energyPaid : -1) : null;
+    f = Object.assign({}, f, { pred: (gg, o) => (o.def.mv || 0) <= (lim ? lim() : (((o.home || gg).you || {}).graveyard || []).length) });
+  }
   const T = g.table, theirsOnly = f.controller === 'opp' || (xr ? !!xr.theirs : /opponent|you don'?t control/i.test(f.text || ''));
   if (theirsOnly && !T) return false;
   const anyone = Object.assign({}, f, { controller: null });
@@ -4831,7 +4856,8 @@ function removal(g, e, ctx, act) {
     const allF = xr && xr.dropText ? Object.assign({}, anyone, { text: undefined }) : anyone;
     const spared = !xr || e.op !== 'destroy' ? null : o => (xr.except === 'self' && o === ctx.src) || (xr.except === 'made' && (ctx.last || []).includes(o))
       || (xr.exceptKinds || []).some(k => k === 'token' ? o.isToken : k === 'basic land' ? o.def.isLand && o.def.supertypes && o.def.supertypes.has('basic') : k === 'creature' ? (o.home || g).isCreature(o) : o.def.types.has(k));
-    const victims = (theirsOnly ? [] : g.bf.slice()).concat(T && f.controller !== 'you' ? g.foreignBf() : []).filter(o => F.matches(g, xr && xr.except ? Object.assign({}, allF, { other: false }) : allF, o, ctx.src) && !(spared && spared(o)));
+    const victims0 = (theirsOnly ? [] : g.bf.slice()).concat(T && f.controller !== 'you' ? g.foreignBf() : []).filter(o => F.matches(g, xr && xr.except ? Object.assign({}, allF, { other: false }) : allF, o, ctx.src) && !(spared && spared(o)));
+    const victims = xr && xr.except === 'chosen_one' ? victims0.filter(o => !(ctx.last || []).includes(o)) : victims0;   // (The Nipton Lottery: not the creature it chose)
     if (victims.length) {
       const per = new Map(); for (const o of victims) { const h = (o.home || g).name; per.set(h, (per.get(h) || 0) + 1); }
       g.note(`    ${e.op} all: ${victims.length} permanent${victims.length > 1 ? 's' : ''} (${[...per].map(([k, v]) => k + ' ' + v).join(', ')})${victims.some(o => o.def.isLand) ? ', lands included' : ''}`);
