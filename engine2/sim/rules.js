@@ -1,4 +1,5 @@
 'use strict';
+const RM = require('./read/add_mana');
 // engine2/sim — recognised "rule-changing" statics and replacement effects: token / counter /
 // damage multipliers, extra land drops, playing lands from other zones, and a few more.
 // Each is recognised from the IR's structure plus the IR's own formula / text residue.
@@ -218,7 +219,7 @@ function structuredGrant(rec, e, f, text) {
       const w = lc(am.mana);
       const n = am.n && am.n.kind === 'fixed' ? am.n.value : 1;
       const units = parseProduced(/any|chosen/.test(w) ? 'any' : String(am.mana || '').toUpperCase(), n, null);
-      return units ? { kind: 'grant_mana', filter, attached, tap: gr.cost_tap !== false, sac, any: /any|chosen/.test(w), units, n, condition: cond } : null;
+      return units ? { kind: 'grant_mana', filter, attached, tap: gr.cost_tap !== false, sac, any: /any|chosen/.test(w), anyColour: RM.colours(am.mana, am.text || qt) === 'any', units, n, condition: cond } : null;
     }
     if (sac) return null;
     return { kind: 'grant_activated', filter, attached, cost: { tap: !!gr.cost_tap, mana }, effects: sub, text: e.text || a.text, condition: cond };
@@ -482,7 +483,7 @@ function classifyStatic(rec, e) {
       if (add && !mana) {
         const two = /^two mana of any one colou?r/.test(add[1]);
         const units = parseProduced(/any|chosen/.test(add[1]) ? 'any' : add[1].toUpperCase(), two ? 2 : 1, null);
-        if (units) return { kind: 'grant_mana', filter, attached, tap, sac: !!m[2], any: /any/.test(add[1]), units, n: two ? 2 : 1 };
+        if (units) return { kind: 'grant_mana', filter, attached, tap, sac: !!m[2], any: /any/.test(add[1]), anyColour: RM.colours(add[1], '') === 'any', units, n: two ? 2 : 1 };
         return null;
       }
       if (!m[2] && e.sub && e.sub.length) return { kind: 'grant_activated', filter, attached, cost: { tap, mana: mana || null }, effects: e.sub, text: e.text || a.text };

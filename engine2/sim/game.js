@@ -1,4 +1,5 @@
 'use strict';
+const RM = require('./read/add_mana');
 // engine2/sim — the goldfish kernel: one player ("you") against three silent opponents.
 //
 // Runs entirely from CardIR (no oracle-text regex on cards; the only text read is the
@@ -2417,7 +2418,7 @@ class Game {
       let add;
       if (sp.kind === 'same') { same += sp.n; from.push(src.def.name); continue; }      // of the type the land made on this tap: filled in by the caller
       else if (sp.kind === 'chosen') add = Array(sp.n).fill(col || (this.identity && this.identity.length ? this.identity : 'C'));     // no colour on record (put in play by a test or an effect): any of theirs
-      else if (sp.kind === 'any') add = Array(sp.n).fill(this.identity && this.identity.length ? this.identity : 'C');
+      else if (sp.kind === 'any') add = Array(sp.n).fill(sp.anyColour ? RM.ANY : (this.identity && this.identity.length ? this.identity : 'C'));
       else add = sp.units.slice();
       out.push(...add); from.push(src.def.name);
     }
@@ -2437,9 +2438,9 @@ class Game {
       if (d.tokenMana) {
         // Goldspan Dragon: Treasures have "…: Add two mana of any one color": both of one colour, chosen as it is made
         // (`linked`, as a land with a choice of colours: planPay tries each colour)
-        const dbl = rules.treasureDouble && /treasure/i.test(d.name), id = this.identity && this.identity.length ? this.identity : 'C';
+        const dbl = rules.treasureDouble && /treasure/i.test(d.name), id = RM.ANY;     // "one mana of any color": any of the five
         const linked = dbl && id.length > 1 ? { colours: id, build: c => [c, c] } : null;
-        out.push({ id: obj.id, obj, units: dbl ? (linked ? linked.build(id[0]) : [id, id]) : [this.identity], oneShot: true, linked });
+        out.push({ id: obj.id, obj, units: dbl ? (linked ? linked.build(id[0]) : [id, id]) : [id], oneShot: true, linked });
         continue;
       }
       // Imprisoned in the Moon: "a colorless land with '{T}: Add {C}'" and nothing else.
@@ -2455,7 +2456,7 @@ class Game {
       for (const u of typed) if (!obj.tapped) options.push({ units: [u], input: 0, life: 0 });
       for (const k of grants) {
         if (k.sac || (k.tap && !this.canTapForCost(obj))) continue;         // sacrifice-for-mana grants are left unused
-        options.push({ units: (k.any ? Array(k.n).fill(this.identity) : k.units), input: 0, life: 0 });
+        options.push({ units: (k.any ? Array(k.n).fill(k.anyColour ? RM.ANY : this.identity) : k.units), input: 0, life: 0 });
       }
       for (const u of d.intrinsicMana) if (!obj.tapped) options.push({ units: [u], input: 0, life: 0 });
       for (const rec of manaRecs) {
@@ -2496,11 +2497,11 @@ class Game {
           options.push({ units: [cs.join('')], input: 0, life: 0 }); continue;
         }
         let units = [];
-        let ok = true, only = null, pain = 0;
+        let ok = true, only = null, pain = 0, oneCol = false;
         for (const e of rec.a.effects) {
           // "{T}: Add {G} or {W}" written as a choice of modes: one mana of either.
           if (e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => o.length === 1 && o[0].op === 'add_mana')) {
-            const each = e.modes.options.map(o => parseProduced(o[0].mana, F.quantity(this, o[0].n, { src: obj }, 1), this.identity));
+            const each = e.modes.options.map(o => parseProduced(o[0].mana, F.quantity(this, o[0].n, { src: obj }, 1), this.identity, RM.anyUnit(o[0], rec.a.text)));
             if (each.every(u => u && u.length === 1)) { units.push([...new Set(each.map(u => u[0]).join('').split(''))].join('')); continue; }
             if (each[0]) { units = units.concat(each.slice().sort((x, y) => y.length - x.length)[0]); continue; }
           }
@@ -2511,7 +2512,7 @@ class Game {
             if (cm && (!cm[1] || cm[1].toLowerCase() === String(d.name).toLowerCase())) {
               if (((obj.counters || {})[cm[2].toLowerCase()] || 0) > 0) {
                 const alt = [];
-                for (const x of e.sub) { const u = parseProduced(x.mana, F.quantity(this, x.n, { src: obj }, 1), this.identity); if (u) alt.push(...u); }
+                for (const x of e.sub) { const u = parseProduced(x.mana, F.quantity(this, x.n, { src: obj }, RM.count(x, rec.a.text)), this.identity, RM.anyUnit(x, rec.a.text)); if (u) alt.push(...u); }
                 if (alt.length) units = alt;
               }
               continue;
@@ -2522,15 +2523,16 @@ class Game {
           if (e.op !== 'add_mana') { if (/spend this mana only/i.test(e.text || '')) only = spendOnly(e.text); else if (e.op === 'restriction' && e.restriction_kind === 'spend_only') only = spendOnly((/spend this mana only[^.]*/i.exec(rec.a.text || '') || [''])[0]); else if (e.op === 'damage' && d.manaAbilities.length === 1 && e.target && e.target.who === 'you') pain += F.quantity(this, e.n, { src: obj }, 0) || 0; continue; }
           const ctx = { src: obj };
           if (e.condition) { const r = F.condition(this, e.condition, ctx); if (r !== true) { if (r === null) this.skip(d.name, 'mana condition: ' + e.condition.text); ok = false; break; } }
-          let n = F.quantity(this, e.n, ctx, 1);
+          let n = F.quantity(this, e.n, ctx, RM.count(e, rec.a.text));
           if (n > MAX_MANA_PER_SOURCE) { n = MAX_MANA_PER_SOURCE; this.skip(d.name, 'mana from one source capped at ' + MAX_MANA_PER_SOURCE); }                  // more than any turn can spend
           if (n == null || !Number.isFinite(n)) { this.skip(d.name, 'mana amount: ' + ((e.n && e.n.formula) || e.text || '')); ok = false; break; }
-          const u = parseProduced(e.mana, n, this.identity);
+          const u = parseProduced(e.mana, n, this.identity, RM.anyUnit(e, rec.a.text));
+          if (u && u.length > 1 && RM.oneColour(e, rec.a.text)) oneCol = true;       // "three mana of any one color": all one colour
           if (!u) { this.skip(d.name, 'mana type: ' + e.mana); ok = false; break; }
           units = units.concat(u);
         }
         if (!ok || units.length <= input + inputPips.length) continue;
-        options.push({ units, input, inputPips, life: (cost.life || 0) + pain, only, extra: extra || null, noTap: !!extra && !cost.tap, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null });
+        options.push({ units, oneColour: oneCol, input, inputPips, life: (cost.life || 0) + pain, only, extra: extra || null, noTap: !!extra && !cost.tap, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null });
         if (sac) oneShot = true;
       }
       if (!options.length) continue;
@@ -2543,7 +2545,7 @@ class Game {
           // A land that taps for one mana with no strings is kept simple; the filter ability is used only when it nets more.
           pick = opts.slice().sort((a, b) => net(b) - net(a) || a.life - b.life || (a.input + (a.inputPips || []).length) - (b.input + (b.inputPips || []).length))[0];
         }
-        if (rules.lantern && d.isLand && pick.units.length === 1) pick = { units: [this.identity], input: pick.input, inputPips: pick.inputPips, life: pick.life };
+        if (rules.lantern && d.isLand && pick.units.length === 1) pick = { units: [RM.ANY], input: pick.input, inputPips: pick.inputPips, life: pick.life };
         // Tapped for mana: Mana Reflection / Nyxbloom multiply what it makes; Utopia Sprawl, Mirari's Wake, Mana Flare… add theirs.
         let bonus = null, linked = null;
         if (!pick.input && !oneShot && !pick.noTap && pick.units.length) {
@@ -2555,6 +2557,12 @@ class Game {
           const build = made1 => [].concat(...Array(mult).fill(made1), Array(same).fill(made1[0]), other);
           if ((mult > 1 || same) && made.length === 1 && made[0].length > 1) linked = { colours: made[0], build: c => build([c]) };
           pick = Object.assign({}, pick, { units: linked ? build([made[0][0]]) : [].concat(...Array(mult).fill(made), same ? Array(same).fill(made.length === 1 ? made[0] : [...new Set(made.join('').split(''))].join('')) : [], other) });
+        }
+        // "Add three mana of any one color" (Gilded Lotus; Lion's Eye Diamond's sacrifice): one colour for all of it, chosen as it
+        // is tapped. `linked`, as a land with a choice: planPay tries each colour.
+        if (!linked && pick.oneColour && pick.units.length > 1) {
+          const base = pick.units.find(u => u.length > 1);
+          if (base && pick.units.filter(u => u === base).length > 1) { const all = pick.units.slice(); linked = { colours: base, build: c => all.map(u => (u === base ? c : u)) }; pick = Object.assign({}, pick, { units: linked.build(base[0]) }); }
         }
         return { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: pick.life, oneShot: oneShot && options.length === 1, extra: pick.extra || null, noTap: !!pick.noTap, gainedRec: pick.gainedRec || null,
           bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze), mult: mult > 1 && !pick.input && !oneShot && !pick.noTap ? mult : 1, linked };
@@ -2625,6 +2633,17 @@ class Game {
     for (const c of want) { const q = planPayment(cost, this.you.pool, src.map(s => this.linkedAs(s, c))); if (q) return q; }
     const linked = src.filter(s => s.linked);
     for (const c of want) for (const l of linked) { const q = planPayment(cost, this.you.pool, src.map(s => (s === l ? this.linkedAs(s, c) : s))); if (q) return q; }
+    // …then every way of giving each such source its own colour (two Treasures under Goldspan Dragon paying {R}{R}{G}{G},
+    // Gilded Lotus beside Lotus Field), while that is few enough to try.
+    if (want.length > 1 && linked.length > 1 && Math.pow(want.length, linked.length) <= 4096) {
+      const pick = new Map();
+      const go = i => {
+        if (i === linked.length) return planPayment(cost, this.you.pool, src.map(s => (pick.has(s) ? this.linkedAs(s, pick.get(s)) : s)));
+        for (const c of want) { pick.set(linked[i], c); const q = go(i + 1); if (q) return q; }
+        return null;
+      };
+      return go(0);
+    }
     return null;
   }
   /**

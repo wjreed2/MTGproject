@@ -1,4 +1,5 @@
 'use strict';
+const RM = require('./read/add_mana');
 const START_LIFE = 40;   // as engine2/sim/game.js (Commander)
 // engine2/sim — effect executors: one function per IR effect op (docs/engine2-ir-spec.md §4),
 // in goldfish form. Opponents have life, poison and a library count but no board, so an
@@ -2367,11 +2368,20 @@ const OPS = {
     return true;
   },
   add_mana(g, e, ctx) {
-    const n = F.quantity(g, e.n, ctx, 1);
+    const n = F.quantity(g, e.n, ctx, RM.count(e, ctx && ctx.ability && ctx.ability.text));
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'mana amount: ' + ((e.n && e.n.formula) || e.text || ''));
     // A runaway doubling (landfall mana feeding more landfall) can ask for millions; no game needs more than this.
-    const units = parseProduced(e.mana, Math.min(n, 500), g.identity);
+    const units = parseProduced(e.mana, Math.min(n, 500), g.identity, RM.anyUnit(e, ctx && ctx.ability && ctx.ability.text));
     if (!units) return skip(g, ctx, 'mana type: ' + e.mana);
+    // "Add three mana of any one color" as a spell or trigger resolves: one colour for all of it, chosen now (106.1b: the
+    // player chooses as the effect resolves). The AI takes the colour its hand asks for most (pilot.chooseColor).
+    if (units.length > 1 && RM.oneColour(e, ctx && ctx.ability && ctx.ability.text) && units.every(u => u === units[0]) && units[0].length > 1) {
+      const opts = units[0];
+      let c = g.pilot.chooseManaColour ? g.pilot.chooseManaColour(g, ctx.src, opts, units.length) : null;
+      if (!c || !opts.includes(c)) c = opts[0];
+      for (let i = 0; i < units.length; i++) units[i] = c;
+      g.note(`    ${units.length} mana of one colour: {${c}}`);
+    }
     for (const u of units) g.you.pool.push(u);
     g.dirty();
     return units.length > 0;

@@ -1,4 +1,5 @@
 'use strict';
+const RM = require('./read/add_mana');
 // Counters that hurt the permanent's controller (removing them helps that player).
 const COUNTERS_BAD = new Set(['-1/-1', 'stun', 'time', 'bounty', 'doom', 'ice']);
 // engine2/sim — the default goldfish pilot. A deliberately simple, deterministic policy:
@@ -687,7 +688,7 @@ function makePilot(options) {
       const effs = spellEffects(d);
       if (effs.length && effs.every(e => e.op === 'add_mana')) {
         let made = 0; const cols = new Set();
-        for (const e of effs) { const n = e.n ? F.quantity(g, e.n, { src: obj }, null) : 1; const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? parseProduced(e.mana, Math.min(n, 50), g.identity) : []); made += u ? u.length : 1; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
+        for (const e of effs) { const n = e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text); const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? parseProduced(e.mana, Math.min(n, 50), g.identity, RM.anyUnit(e, d.text)) : []); made += u ? u.length : 1; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
         const avail = g.available(), after = avail - d.mv + made;
         // Its coloured mana has to be the right colour for what it is buying.
         const off = o => ((o.def.cost && o.def.cost.pips) || []).filter(pp => ![...cols].some(ch => String(pp).includes(ch))).length;
@@ -1970,6 +1971,14 @@ function makePilot(options) {
       let best = 0, bv = -Infinity;
       rooms.forEach((r, i) => { const v = effects.estimate(g, r.effects || [], {}); if (v > bv) { bv = v; best = i; } });
       return best;
+    },
+    /** "Add N mana of any one color" as it resolves: the colour among `opts` that the cards in hand (and the commander) ask for most. */
+    chooseManaColour(g, obj, opts, n) {
+      const want = {}; for (const c of opts) want[c] = 0;
+      const cards = g.you.hand.concat((g.you.command || []));
+      for (const o of cards) { if (o === obj || !o.def || o.def.isLand) continue; for (const p of ((o.def.cost && o.def.cost.pips) || [])) for (const c of p) if (c in want) want[c] += 1 / p.length; }
+      let best = null; for (const c of opts) if (c !== 'C' && (best == null || want[c] > want[best])) best = c;
+      return best && want[best] > 0 ? best : ([...opts].find(c => g.identity.includes(c)) || opts[0]);
     },
     chooseColor(g, obj) {
       const n = { W: 0, U: 0, B: 0, R: 0, G: 0 };

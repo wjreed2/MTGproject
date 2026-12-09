@@ -833,6 +833,13 @@ function makeHumanPilot(D) {
       return opts[i] || dflt;
     },
     /** "As this enters, choose a color." */
+    /** "Add N mana of any one color" as it resolves: the person names the colour. */
+    chooseManaColour(g, obj, opts, n) {
+      const dflt = ai.chooseManaColour(g, obj, opts, n), list = [...opts].filter(c => c !== 'C'), word = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
+      if (list.length <= 1) return list[0] || dflt;
+      const i = D.pickOne({ card: obj, text: `${obj && obj.def ? obj.def.name + ': ' : ''}choose the colour of the ${n} mana`, options: list.map(c => word[c]), dflt: Math.max(0, list.indexOf(dflt)) });
+      return list[i] || dflt;
+    },
     chooseColor(g, obj) {
       const dflt = ai.chooseColor(g, obj), list = ['W', 'U', 'B', 'R', 'G'], word = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
       const i = D.pickOne({ card: obj, text: `${obj.def.name}: choose a colour`, options: list.map(c => word[c]), dflt: Math.max(0, list.indexOf(dflt)) });

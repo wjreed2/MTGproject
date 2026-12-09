@@ -37,10 +37,11 @@ function phyWay(c, k) {
 }
 
 // What an add_mana effect produces, as units. `identity` is the commander's colour
-// identity string (e.g. 'R', 'WUB'); "any colour" is clamped to it — off-identity mana
+// identity string (e.g. 'R', 'WUB'). `anyUnit` is the unit an "any colour" effect makes ('WUBRG', from
+// engine2/sim/read/add_mana.js); without it the non-fixed kinds are clamped to the identity — off-identity mana
 // is never needed by a legal deck.
-function parseProduced(mana, n, identity) {
-  const any = identity && identity.length ? identity : 'C';
+function parseProduced(mana, n, identity, anyUnit) {
+  const any = anyUnit || (identity && identity.length ? identity : 'C');
   const count = Math.max(0, Math.floor(n == null ? 1 : n));
   const s = String(mana == null ? '' : mana).trim();
   let unitsOnce;
