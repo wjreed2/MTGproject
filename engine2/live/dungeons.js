@@ -43,7 +43,7 @@ const MAPS = {
     R("Mad Wizard's Lair", 'Draw three cards and reveal them. You may cast one of them without paying its mana cost', [{ op: 'draw', n: n(3), target: { who: 'you' } }], []),
   ],
   Undercity: [
-    R('Secret Entrance', 'Search your library for a basic land card, reveal it, put it into your hand', [{ op: 'search_library', target: { who: 'you', object: { types: ['land'], supertypes: ['basic'], text: 'basic land' } }, zone_to: 'hand', text: 'Search your library for a basic land card, reveal it, put it into your hand' }], [1, 2]),
+    R('Secret Entrance', 'Search your library for a basic land card, reveal it, put it into your hand', [{ op: 'search_library', target: { who: 'you', object: { types: ['land'], supertypes: ['basic'], text: 'basic land' } }, zone_to: 'hand', text: 'Search your library for a basic land card, reveal it, put it into your hand, then shuffle.' }], [1, 2]),
     R('Forge', 'Put two +1/+1 counters on target creature', [{ op: 'put_counter', n: n(2), counter_kind: '+1/+1', target: { who: 'any', object: { types: ['creature'], controller: 'you' }, n_targets: 1 } }], [3, 4]),
     R('Lost Well', 'Scry 2', [{ op: 'scry', n: n(2), target: { who: 'you' } }], [4, 5]),
     R('Trap!', 'Target player loses 5 life', [{ op: 'lose_life', n: n(5), target: { who: 'target_player' }, text: 'Target player loses 5 life.' }], [6]),

@@ -536,6 +536,29 @@ function makeHumanPilot(D) {
         text: 'Put them on the bottom of your library: pick them in order, the last you pick will be the bottom card' }) || gone;
       return { top, away: out };
     },
+    /**
+     * A search (P17): the person sees the cards they may find only while searching (a private prompt), and picks; with a stated
+     * quality they may find none (701.23b, min 0), for "a card" they must find as many as there are (701.23d, min = opts.must).
+     */
+    chooseSearch(g, cands, n, opts) {
+      if (n <= 0 || !cands.length) return [];
+      const o = opts || {}, must = Math.min(o.must || 0, n, cands.length);
+      const where = o.to === 'battlefield' ? 'onto the battlefield' : o.to === 'graveyard' ? 'into the graveyard' : o.to === 'exile' ? 'into exile' : o.to === 'top' ? 'on top of the library' : o.to ? 'into your hand' : '';
+      const whose = o.lib ? o.lib.name + "'s library" : o.looked ? 'the cards you looked at' : 'your library';
+      return D.choose({ what: 'search', purpose: o.looked ? 'looked' : 'search', private: true, cands, min: must, max: n, dflt: ai.chooseSearch(g, cands, n, o),
+        text: `${o.src ? o.src.def.name + ': ' : ''}search ${whose}: choose ${must === n ? n : (must ? must + ' to ' : 'up to ') + n} card${n === 1 ? '' : 's'}${where ? ' to put ' + where : ''}${o.reveal ? ' (revealed)' : ''}` }) || [];
+    },
+    /** "Put it into your hand or graveyard": the person picks. */
+    chooseZone(g, card, choices, src) {
+      const i = D.pickOne({ what: 'zone', text: `${src ? src.def.name + ': ' : ''}put ${card.def.name} where?`, options: choices.map(z => (z === 'hand' ? 'into your hand' : 'into your graveyard')), dflt: Math.max(0, choices.indexOf(ai.chooseZone(g, card, choices, src))) });
+      return choices[i] || choices[0];
+    },
+    /** "… in any order": the person picks the order. */
+    chooseOrder(g, cards, where) {
+      if (cards.length < 2) return cards.slice();
+      return D.choose({ what: 'order', purpose: where, private: true, cands: cards, min: cards.length, max: cards.length, dflt: ai.chooseOrder(g, cards, where),
+        text: where === 'library_top' ? 'Put them on top of your library: pick them in order, the first you pick will be the top card' : 'Put them on the bottom of your library: pick them in order, the last you pick will be the bottom card' }) || cards.slice();
+    },
     keepOnTop(g, obj) { return D.yesno({ what: 'scry', private: true, card: obj, text: `${obj.def.name} is on top of your library. Keep it there? (no: away)`, dflt: ai.keepOnTop(g, obj) }); },
     declineDraw(g, n) { return !D.yesno({ what: 'may_draw', text: `Draw ${n === 1 ? 'a card' : n + ' cards'}?`, dflt: !ai.declineDraw(g, n) }); },
     /** "Two target players each draw" / "any number of target players each draw": the person picks the players. */

@@ -229,6 +229,7 @@ function buildDef(entry) {
   require('./read/destroy').parse(def);         // P13: every destroy wording, read once (e.rd)
   require('./read/gain_life').parse(def);        // P14: every gain_life / lose_life / drain wording (who, how much, set, exchange, pay, replacements), read once (e.rd)
   require('./read/play_from_zone').parse(def);  // P15: what may be played or cast, from where, for how long (e.rd)
+  require('./read/search_library').parse(def); // P17: every search wording (whose library, what may be found, where it goes, reveal, shuffle), read once (e.rd)
   require('./read/sacrifice_forced').parse(def); // P16: who sacrifices what, when (e.rd); def.rdSac (can't be sacrificed)
   require('./read/discard').parse(def);         // P18: who discards what, who chooses, how many (e.rd)
   return def;
