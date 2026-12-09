@@ -173,7 +173,8 @@ const SCEN = {
   helmhost() { const { t, g: [me], put } = pod([['Helm of the Host', 'Grizzly Bears']]); const b = put(me, 'Grizzly Bears'), hm = put(me, 'Helm of the Host'); attach(me, hm, b); b.sick = true;
     const made = []; const mv0 = me.move.bind(me); me.move = (o, z, mo) => { const r = mv0(o, z, mo); if (z === 'battlefield' && o.isToken) made.push(o); return r; };
     me.emit('begin_combat', { controller: 'you' }); resolveAll(me.table); me.move = mv0;
-    check('the token it made gained haste (lastRef: not the equipped creature)', me.log.some(l => /Copy of equipped creature gains haste/.test(l.text || String(l))), made.map(o => o.def.name));
+    { const tk = me.bf.filter(o => o.isToken && o.def.name === 'Grizzly Bears');
+      check('the token it made (a copy of the equipped Grizzly Bears, P5) gained haste (lastRef: not the equipped creature)', tk.length === 1 && kw(tk[0], 'haste'), me.bf.filter(o => o.isToken).map(o => o.def.name)); }
     check('Bears itself does not', !kw(b, 'haste'));
     // (a create_token fault outside this part: the token should be a copy of Grizzly Bears; recorded in QUEUE.md for P5)
   },

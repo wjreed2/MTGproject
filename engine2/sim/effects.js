@@ -13,6 +13,7 @@ const R = require('./rules');
 const COV = require('./coverage');
 const RD_GK = require('./read/grant_keyword');
 const RD_PC = require('./read/put_counter');
+const RD_CT = require('./read/create_token');
 const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
 const TYPE_PLURAL = { creature: 'creatures', artifact: 'artifacts', enchantment: 'enchantments', instant: 'instants', sorcery: 'sorceries', planeswalker: 'planeswalkers', land: 'lands', battle: 'battles', kindred: 'kindred' };
 
@@ -1911,155 +1912,96 @@ const OPS = {
   },
 
   create_token(g, e, ctx) {
-    if (!e.token) return skip(g, ctx, 'token with no description');
-    // Incubate N: ONE Incubator token with N +1/+1 counters (the extraction sometimes writes N tokens).
-    if (/^incubator$/i.test(String(e.token.name || '').trim()) || /\bincubate\b/i.test(e.text || '')) {
-      if (ctx.announcing) return false;
-      const n = F.quantity(g, e.n, ctx, 1);
-      if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'incubate amount');
-      const o = g.createToken(tokenDef({ name: 'Incubator', types: 'Artifact — Incubator', abilities_text: '{2}: Transform this artifact. It transforms into a 0/0 Phyrexian artifact creature.' }), {});
-      if (o && n > 0) g.addCounter(o, '+1/+1', n);
-      if (o) g.note(`    incubate ${n}`);
-      return !!o;
-    }
-    // Squad: "when this creature enters, create that many tokens that are copies of it" — one per squad payment.
-    if (/\btokens? that are copies of it\b/i.test(e.text || '') && e.n && /^that many$/i.test(String(e.n.formula || '').trim()) && ctx.src) {
-      if (ctx.announcing) return false;
-      const k = ctx.src.squadPaid || 0;
-      for (let i = 0; i < Math.min(k * g.tokenMultFor(ctx.src.frontDef || ctx.src.def), 40); i++) if (!g.createToken(copyFace(ctx.src.frontDef || ctx.src.def), {})) break;
-      if (k) g.note(`    squad: ${k} token cop${k > 1 ? 'ies' : 'y'} of ${ctx.src.def.name}`);
-      return k > 0;
-    }
-    // "Create a token that's a copy of target creature" written as a token named "Copy" (Rite of Replication): a real copy.
-    if (/^copy$/i.test(String(e.token.name || '').trim()) && !e.token.pt) {
-      if (e.target && e.target.object) return OPS.copy_permanent(g, e, ctx);
-      // "If this spell was kicked, create five of those tokens instead": the rest of them, of the same creature.
-      if (/\bthose tokens\b/i.test(e.text || '') && ctx.copyOrig) {
+    // Every wording decision is read once by read/create_token.js (e.rd); this reads the fields only.
+    const rd = RD_CT.read(e, ctx.rec ? ctx.rec.a : ctx.abilityText ? { text: ctx.abilityText } : null, ctx.src && ctx.src.def) || {};   // (a spell's words: ctx.abilityText, when a changed copy of the effect is read again)
+    if (rd.unread) return skip(g, ctx, 'create_token: ' + rd.unread);
+    const tok = rd.token || e.token;
+    switch (rd.form) {
+      case 'modify': return false;                                   // a replacement: Game#rules reads it (616)
+      case 'modify_until': {                                         // Kaya, Geist Hunter −2: doubling until end of turn
         if (ctx.announcing) return false;
-        const k = Math.max(0, F.quantity(g, e.n, ctx, 1) - (ctx.copyMade || 0));
-        for (let i = 0; i < Math.min(k * g.tokenMultFor(ctx.copyOrig.def), 40); i++) { const t = g.createToken(copiableOf(ctx.copyOrig), {}); if (!t) break; (ctx.last = ctx.last || []).push(t); }
-        if (k) g.note(`    create ${k} more token copies of ${ctx.copyOrig.def.name}`);
-        return k > 0;
+        (g.tokenModsUntil = g.tokenModsUntil || []).push({ mod: rd.mod, until: g.table ? g.table.turnId() : g.turnKey });
+        g.dirty(); g.note(`    until end of turn, ${rd.mod.k === 3 ? 'three times' : 'twice'} as many tokens are created`);
+        return true;
       }
-      if (/\bthose tokens\b/i.test(e.text || '')) return false;            // nothing was copied (no target): no tokens either
+      case 'manifest': {
+        // Manifest the top card (701.40a): a face-down 2/2, not a token; ctx.last holds it for "then put a +1/+1 counter on it"
+        if (ctx.announcing) return false;
+        const n = F.quantity(g, e.n, ctx, 1);
+        if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'manifest amount');
+        ctx.last = [];
+        for (let i = 0; i < n && g.you.library.length; i++) { const o = g.manifest(null, false); if (o) ctx.last.push(o); }
+        ctx.blinked = ctx.last.slice();               // put onto the battlefield: put_counter's "on it" (anaphor 'blinked')
+        return ctx.last.length > 0;
+      }
+      case 'incubate': {
+        // Incubate N: ONE Incubator token with N +1/+1 counters (701.53a; the extraction sometimes writes N tokens).
+        if (ctx.announcing) return false;
+        const n = F.quantity(g, rd.n || e.n, ctx, 1);
+        if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'incubate amount');
+        const d = tokenDef({ name: 'Incubator', types: 'Artifact — Incubator', abilities_text: '{2}: Transform this artifact. It transforms into a 0/0 Phyrexian artifact creature.' });
+        const k = Math.min(g.tokenMultFor(d), MAX_TOKENS_PER_EFFECT);
+        ctx.last = [];
+        for (let i = 0; i < k; i++) { const o = g.createToken(d, {}); if (!o) break; if (n > 0) g.addCounter(o, '+1/+1', n); ctx.last.push(o); }
+        if (ctx.last.length) g.note(`    incubate ${n}`);
+        return ctx.last.length > 0;
+      }
+      case 'populate': return populate(g, ctx);
+      case 'emblem': {
+        if (ctx.announcing) return false;
+        const sd = side(e, ctx, 'you');
+        const to = sd === 'you' ? [g] : g.table ? oppsFor(g, sd).map(p => p.game).filter(Boolean) : [];
+        for (const h of to) { (h.emblems = h.emblems || []).push({ text: tok.abilities_text || '', from: cardName(ctx) }); g.note(`    ${h === g ? 'you get' : h.name + ' gets'} an emblem: ${(tok.abilities_text || '').slice(0, 70)}`); }
+        return to.length > 0;
+      }
+      case 'copy': return tokenCopies(g, e, rd, ctx);
     }
-    // "For each token you control, create a token that's a copy of that permanent" (Second Harvest; repeat_for_each sets
-    // ctx.copyOf for each in turn): a copy of that token as it is (its copiable values, 707.2), under your control.
-    if (ctx.copyOf && /\btoken that'?s a copy of that (?:permanent|token|creature|artifact)\b/i.test(e.text || '')) {
-      if (ctx.announcing) return false;
-      const o = ctx.copyOf, d = copiableOf(o);
-      ctx.last = [];
-      for (let i = 0; i < Math.min(g.tokenMultFor(d), capOf(g, 'tokenCopies', 40)); i++) { const t = g.createToken(d, {}); if (!t) break; ctx.last.push(t); }
-      if (ctx.last.length) g.note(`    create ${ctx.last.length > 1 ? ctx.last.length + ' token copies' : 'a token copy'} of ${o.def.name}`);
-      return ctx.last.length > 0;
+    if (ctx.announcing) return false;
+    // the card exiled with this permanent (Skyclave Apparition: its owner, its mana value)
+    const link = rd.who === 'exiled_owner' || (rd.pt && rd.pt.x === 'exiled_mv') ? ((ctx.src && ctx.src.linkedExile) || []).filter(x => x.o.zone === 'exile' && (x.o.moves || 0) === x.moves).pop() || null : null;
+    const exiled = link ? link.o : null;
+    if (rd.who === 'exiled_owner') {
+      if (!exiled) { g.note('    no exiled card: no token'); return false; }
+      const h = link.h;
+      if (h !== g) return OPS.create_token(h, Object.assign({}, e, { target: { who: 'you' }, rd: Object.assign({}, rd, { who: null, key: rd.key + '|owner' }) }), Object.assign(Object.create(ctx), { exiledCard: exiled }));
     }
-    // Populate (701.36a): choose a creature token you control and create a token that's a copy of it (copiable values,
-    // 707.2). Not a target; with no creature token, nothing happens (701.36b). The data writes it as a token named
-    // "Populate Copy" ("a copy of a creature token you control").
-    if (/^populate\b/i.test(String(e.text || '').trim()) || /^populate copy$/i.test(String(e.token.name || '').trim())) return populate(g, ctx);
-    const sd = side(e, ctx, 'you');
-    // Offspring: "create a 1/1 token copy of it" — the card's own abilities on a 1/1 body.
-    if (/^token copy of this creature\.?$/i.test(String(e.token.abilities_text || '').trim()) && ctx.src && ctx.src.def) {
-      if (ctx.announcing) return false;
-      const base = ctx.src.frontDef || ctx.src.def, pt = /^(\d+)\/(\d+)$/.exec(String(e.token.pt || ''));
-      const td = base._offspring || (base._offspring = Object.assign(Object.create(base), { basePower: pt ? +pt[1] : 1, baseToughness: pt ? +pt[2] : 1, isLegendary: false }));
-      const o = g.createToken(td, {});
-      if (o) { ctx.last = [o]; g.note(`    create a ${td.basePower}/${td.baseToughness} token copy of ${base.name}`); }
-      return !!o;
-    }
-    if (/^emblem$/i.test(String(e.token.types || e.token.name || '').trim())) {
-      if (ctx.announcing) return false;
-      const to = sd === 'you' ? [g] : g.table ? oppsFor(g, sd).map(p => p.game).filter(Boolean) : [];
-      for (const h of to) { (h.emblems = h.emblems || []).push({ text: e.token.abilities_text || '', from: cardName(ctx) }); g.note(`    ${h === g ? 'you get' : h.name + ' gets'} an emblem: ${(e.token.abilities_text || '').slice(0, 70)}`); }
-      return to.length > 0;
-    }
+    const sd = rd.who === 'exiled_owner' || rd.perOpp ? 'you' : side(e, ctx, 'you');
+    let n = F.quantity(g, rd.n || e.n, ctx, 1);
+    if (rd.perOpp && n != null) n *= g.livingOpps().length;              // one for each opponent (Adeline)
+    if (n == null && rd.die) n = 1 + Math.floor(g.rng() * rd.die);      // "equal to the result" with no roll before it: roll it
     if (sd !== 'you') {
-      // "Each player creates…" / "each opponent creates…": the other players get theirs on their own battlefields.
-      if (!g.table || ctx.announcing || !e.token) return false;
-      const k = F.quantity(g, e.n, ctx, 1);
-      if (k == null || !Number.isFinite(k) || k <= 0) return false;
-      const td = tokenDef(e.token), tappedIn = /\btapped\b/i.test(e.text || '');
-      for (const p of oppsFor(g, sd)) { for (let i = 0; i < Math.min(k, MAX_TOKENS_PER_EFFECT); i++) p.game.createToken(td, { tapped: tappedIn }); g.note(`    ${p.game.name} creates ${k > 1 ? k + '× ' : ''}${td.name} token${k > 1 ? 's' : ''}`); }
+      // "Each player creates…" / "each opponent / target opponent creates…": the other players get theirs on their own
+      // battlefields, under their own replacement effects (their doublers, 616.1).
+      if (!g.table || n == null || !Number.isFinite(n) || n <= 0) return false;
+      const td = tokenDef(tok);
+      for (const p of oppsFor(g, sd)) {
+        const h = p.game; if (!h || h.eliminated) continue;
+        const made = makeTokens(h, td, n, rd, ctx, n);
+        g.note(`    ${h.name} creates ${made > 1 ? made + '× ' : ''}${td.name} token${made > 1 ? 's' : ''}`);
+      }
       if (sd !== 'all') return true;
     }
-    let n = F.quantity(g, e.n, ctx, 1);
-    // "Create an X/X … token" (Wurmcalling): one token, its power and toughness the spell's X (the X read as a count is wrong).
-    const xTok = e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && e.n && e.n.kind === 'x' && /\bcreate an x\/x\b/i.test(String((e.text || '') + ' ' + ((ctx.src && ctx.src.def && ctx.src.def.text) || '')));
-    if (xTok) n = 1;
-    // "Create an X/X … token …, where X is the number of cards in your hand" (Promise of Power): X counted as it resolves.
-    const xHand = !xTok && e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && /where x is the number of cards in your hand/i.test(e.text || '');
-    // "Create X X/X … tokens" (Hydra Broodmaster, from its monstrosity X): X tokens, each X/X.
-    const xMany = !xTok && !xHand && e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && e.n && e.n.kind === 'x' && ctx.x != null && /\bcreate x x\/x\b/i.test(e.text || '');
-    // "Create an X/X … token …, where X is the amount of mana spent to cast that spell" (Manaform Hellkite): ONE token, X read now.
-    let xWhere = null;
-    if (!xTok && !xHand && !xMany && e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && /\bcreate an x\/x\b[^.]*\bwhere x is ([^.]+)/i.test(e.text || '')) {
-      if (ctx.announcing) return false;
-      const ph = /\bwhere x is ([^.]+)/i.exec(e.text)[1].trim();
-      const v = F.quantity(g, e.n && e.n.kind === 'variable' ? e.n : { kind: 'variable', formula: ph }, ctx, null);
-      if (v == null || !Number.isFinite(v)) return skip(g, ctx, 'token X/X: X not read: ' + ph);
-      xWhere = Math.max(0, v); n = 1;
+    let def = rd.everyBasic ? tokenDef({ name: rd.everyBasic.name, types: 'Land — Plains Island Swamp Mountain Forest', colors: [] }) : tokenDef(tok);
+    if (rd.pt) {
+      // X/X: the spell's X ("create an X/X …"), X tokens each X/X, the cards in your hand, or X read as it resolves.
+      let X;
+      if (rd.pt.x === 'x') { X = Math.max(0, (ctx.x != null && ctx.x !== 0 ? ctx.x : (ctx.src && ctx.src.xPaid)) || 0); n = e.n && e.n.kind === 'x' ? 1 : n; }
+      else if (rd.pt.x === 'x_many') X = ctx.x || 0;
+      else if (rd.pt.x === 'hand') { X = g.you.hand.length; n = 1; }
+      else if (rd.pt.x === 'exiled_mv') { const c = ctx.exiledCard || exiled; if (!c) return false; X = c.def.mv || 0; }
+      else {
+        const v = F.quantity(g, e.n && e.n.kind === 'variable' ? e.n : { kind: 'variable', formula: rd.pt.what }, ctx, null);
+        if (v == null || !Number.isFinite(v)) return skip(g, ctx, 'token X/X: X not read: ' + rd.pt.what);
+        X = Math.max(0, v); if (!(e.n && e.n.kind === 'fixed')) n = 1;
+      }
+      def = Object.assign(Object.create(def), { basePower: X, baseToughness: X, hasPT: true });
     }
-    if (e.token && /^x\/x$/i.test(String(e.token.pt || '').trim()) && !xTok && !xHand && !xMany && xWhere == null) return skip(g, ctx, 'token X/X: X not read: ' + (e.text || ''));
-    { const die = /roll a d(\d+)\b/i.exec(e.text || ''); if (n == null && die && /equal to the result/i.test((e.n && e.n.formula) || e.text || '')) n = 1 + Math.floor(g.rng() * +die[1]); }
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'token count: ' + ((e.n && e.n.formula) || e.text || ''));
-    const rules = g.rules(), base = n;
-    // "Create a token that's a copy of this creature": the real card, abilities and all.
-    const selfCopy = ctx.src && !ctx.src.def.isToken && /(?:token that'?s a copy|tokens that are copies) of (this creature|this permanent|it\b)/i.test((e.text || '') + ' ' + (ctx.parentText || ''));
-    // "a … colorless land token named Everywhere that is every basic land type" (Overlord of the Hauntwoods): a land with all
-    // five basic land types (so their mana abilities, 305.6), colourless.
-    const everyBasic = /\bland token named ([a-z' -]+?) that is every basic land type\b/i.exec(e.text || '');
-    let def = selfCopy ? copyFace(ctx.src.frontDef || ctx.src.def) : everyBasic ? tokenDef({ name: everyBasic[1].replace(/\b\w/g, c => c.toUpperCase()), types: 'Land — Plains Island Swamp Mountain Forest', colors: [] }) : tokenDef(e.token);
-    if (xHand) def = Object.assign(Object.create(def), { basePower: g.you.hand.length, baseToughness: g.you.hand.length, hasPT: true });
-    if (xWhere != null) def = Object.assign(Object.create(def), { basePower: xWhere, baseToughness: xWhere, hasPT: true });
-    if (xMany) def = Object.assign(Object.create(def), { basePower: ctx.x, baseToughness: ctx.x, hasPT: true });
-    if (xTok) { const X = Math.max(0, (ctx.x != null && ctx.x !== 0 ? ctx.x : (ctx.src && ctx.src.xPaid)) || 0); def = Object.assign(Object.create(def), { basePower: X, baseToughness: X, hasPT: true }); }
-    // "…that many 5/5 red Dragons are created instead" (Draconic Visitor): an artifact token becomes the replacement.
-    // (chained: a Fish becomes a Shark, and a Shark an Octopus, when both are in play)
-    for (let pass = 0, seen = new Set(); pass < 4; pass++) {
-      const x = rules.tokenReplace.find(r => !seen.has(r) && (def.types.has(r.type) || (def.subLc || []).includes(r.type)));
-      if (!x) break; seen.add(x);
-      g.note(`    ${def.name} token${n > 1 ? 's' : ''} become${n > 1 ? '' : 's'} ${x.token.name}`); def = tokenDef(x.token);
-    }
-    // Doubling Season, Parallel Lives ("twice that many"), Ojer Taq ("creature tokens": three times that many): of this token.
-    n *= g.tokenMultFor(def);
-    if (n > MAX_TOKENS_PER_EFFECT) { n = MAX_TOKENS_PER_EFFECT; g.skip(cardName(ctx), 'token count capped at ' + MAX_TOKENS_PER_EFFECT); }
-    const attacking = /tapped and attacking/i.test((e.text || ctx.parentText || '') + ' ' + ((e.token && e.token.abilities_text) || '')) && g.combat;
-    if (ctx.copyMade && e.token && e.token.name === 'Copy Token') return false;      // the copy was already made by the effect that chose what to copy
+    if (ctx.copyMade && tok && tok.name === 'Copy Token') return false;      // the copy was already made by the effect that chose what to copy
     ctx.last = [];
-    if (n > 0) g.note(`    create ${n > 1 ? n + '× ' : ''}${def.name}${def.hasPT ? ` ${def.basePower}/${def.baseToughness}` : ''} token${n > 1 ? 's' : ''}`);
-    for (let i = 0; i < n; i++) {
-      const o = g.createToken(def, { tapped: !!attacking || /^(?:then )?create (?:an? |\w+ |a number of |that many )?tapped\b/i.test(String(e.text || '').trim()) });   // "create a tapped 4/3 …"
-      if (!o) break;                                        // a cap: createToken recorded it once this game
-      if (attacking && o.zone === 'battlefield') {
-        o.attacking = true; g.combat.attackers.push(o);
-        // "…attacking that player": the one its maker is attacking; "for each opponent… attacking that player": one each.
-        if (g.attackPlan) {
-          const living = g.livingOpps(), each = /for each opponent/i.test(e.text || '') && living.length;
-          const at = each ? living[i % living.length] : (ctx.src && g.attackPlan.get(ctx.src)) || (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead ? ctx.evt.opp : null);
-          if (at && !at.dead) { g.attackPlan.set(o, at); if (g.noteDefending) g.noteDefending(o); }
-        }
-      }
-      ctx.last.push(o);
-    }
-    // "If you would create a Treasure, instead create those tokens plus an additional Treasure / one of each."
-    if (base > 0) for (const x of rules.tokenSets) {
-      if (!x.only.some(w => def.name.toLowerCase() === w || def.subLc.includes(w))) continue;
-      for (const spec of x.tokens) {
-        const xd = tokenDef(spec);
-        if (!x.plus && xd.name.toLowerCase() === def.name.toLowerCase()) continue;       // "one of each": the one being made is already there
-        const k = Math.min(MAX_TOKENS_PER_EFFECT, (x.plus ? 1 : base) * g.tokenMultFor(xd));
-        g.note(`    …plus ${k > 1 ? k + '× ' : ''}${xd.name} token${k > 1 ? 's' : ''}`);
-        for (let i = 0; i < k; i++) if (!g.createToken(xd, {})) break;
-      }
-    }
-    // "…those tokens plus that many Squirrels / an additional Food are created instead."
-    if (base > 0) for (const x of rules.tokenExtra) {
-      const k = Math.min(MAX_TOKENS_PER_EFFECT, (x.per ? base : x.n) * g.tokenMultFor(tokenDef(x.token)));
-      const xd = tokenDef(x.token);
-      g.note(`    …plus ${k > 1 ? k + '× ' : ''}${xd.name} token${k > 1 ? 's' : ''}`);
-      for (let i = 0; i < k; i++) if (!g.createToken(xd, {})) break;
-    }
-    return n > 0;
+    const made = makeTokens(g, def, n, rd, ctx, n);
+    if (rd.leave && made > 0) { const gone = ctx.last.map(o => ({ o, at: o.bfEntries || 0 })); later(g, ctx, rd.leave.when, () => { if (rd.leave.unless === 'blessing' && g.you.blessing) return; for (const { o, at } of gone) if (o.zone === 'battlefield' && (o.bfEntries || 0) === at) { if (rd.leave.act === 'sacrifice') (o.home || g).sacrifice(o); else (o.home || g).move(o, 'exile'); } }); }
+    return made > 0;
   },
   clone(g, e, ctx) {
     // "Create a [tapped and attacking] token that's a copy of …": a token copy.
@@ -4386,7 +4328,8 @@ function removal(g, e, ctx, act) {
       if (!g.isHuman && opposing.length) return g.pilot.chooseEnemyTargets(g, opposing, Math.min(n, opposing.length), e.op);
       return g.pilot.chooseCreatures(g, cands, n, optional ? 'permanent_optional' : 'permanent', ctx);
     });
-    for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); act(o, g.isForeign(o) ? o.home : undefined); }
+    // "Its controller creates a 3/3 Beast" (Beast Within): runList / side() follow the removed permanent's controller
+    for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); act(o, g.isForeign(o) ? o.home : undefined); }
     return picks.length > 0;
   }
   if (f.controller === 'you' || youOwn) {                                   // blink / self-bounce: your own permanent
@@ -4397,7 +4340,8 @@ function removal(g, e, ctx, act) {
     const optional = !!(e.target && e.target.up_to) || /\b(you may|up to)\b/i.test(e.text || '');
     const max = e.target && e.target.n_targets ? e.target.n_targets : (e.target && e.target.up_to && e.target.n_targets == null ? cands.length : 1);
     const picks = chosen(g, e, ctx, () => g.pilot.chooseOwnTargets(g, cands, max, { op: e.op, optional, src: ctx.src }));
-    for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); act(o, g.isForeign(o) ? o.home : undefined); }
+    // "Its controller creates a 3/3 Beast" (Beast Within): runList / side() follow the removed permanent's controller
+    for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); act(o, g.isForeign(o) ? o.home : undefined); }
     return picks.length > 0;
   }
   if (!T) return false;                                                     // goldfish: nothing of the opponents' to hit
@@ -4492,6 +4436,172 @@ function scryLike(g, e, ctx, away) {
  * Not a target; with no creature token, nothing happens (701.36b). The data writes it as create_token "Populate Copy" or as
  * copy_permanent; both come here.
  */
+/**
+ * Create `n` tokens of `def` for `g` (one create event, 111.1): the replacements in play change it first (616.1) — a token
+ * of one kind becoming another (Draconic Visitor, Fisher's Talent), the multipliers (Doubling Season, Ojer Taq for creature
+ * tokens), "those tokens plus …" (Chatterfang, Jolene, Academy Manufactor). Tapped / tapped and attacking (508.4: not
+ * declared attackers) from rd. Pushes what it made onto ctx.last; returns how many.
+ */
+function makeTokens(g, def, n, rd, ctx, base) {
+  const rules = g.rules();
+  for (let pass = 0, seen = new Set(); pass < 4; pass++) {
+    const x = rules.tokenReplace.find(r => !seen.has(r) && (def.types.has(r.type) || (def.subLc || []).includes(r.type)));
+    if (!x) break; seen.add(x);
+    g.note(`    ${def.name} token${n > 1 ? 's' : ''} become${n > 1 ? '' : 's'} ${x.token.name}`); def = tokenDef(x.token);
+  }
+  n *= g.tokenMultFor(def);
+  if (n > MAX_TOKENS_PER_EFFECT) { n = MAX_TOKENS_PER_EFFECT; g.skip(cardName(ctx), 'token count capped at ' + MAX_TOKENS_PER_EFFECT); }
+  const attacking = rd.attacking && g.combat ? rd.attacking : null;
+  const last = ctx.last = ctx.last || [];
+  if (n > 0) g.note(`    create ${n > 1 ? n + '× ' : ''}${def.name}${def.hasPT ? ` ${def.basePower}/${def.baseToughness}` : ''} token${n > 1 ? 's' : ''}${rd.tapped ? (attacking ? ', tapped and attacking' : ', tapped') : ''}`);
+  let made = 0;
+  for (let i = 0; i < n; i++) {
+    const o = g.createToken(def, { tapped: !!rd.tapped });
+    if (!o) break;                                        // a cap: createToken recorded it once this game
+    made++;
+    if (attacking && o.zone === 'battlefield') attackAs(g, o, attacking === 'each_opp' ? i : null, ctx);
+    last.push(o);
+  }
+  // "If you would create a Treasure, instead create those tokens plus an additional Treasure / one of each."
+  if (base > 0) for (const x of rules.tokenSets) {
+    if (!x.only.some(w => def.name.toLowerCase() === w || def.subLc.includes(w))) continue;
+    for (const spec of x.tokens) {
+      const xd = tokenDef(spec);
+      if (!x.plus && xd.name.toLowerCase() === def.name.toLowerCase()) continue;       // "one of each": the one being made is already there
+      const k = Math.min(MAX_TOKENS_PER_EFFECT, (x.plus ? 1 : base) * g.tokenMultFor(xd));
+      g.note(`    …plus ${k > 1 ? k + '× ' : ''}${xd.name} token${k > 1 ? 's' : ''}`);
+      for (let i = 0; i < k; i++) if (!g.createToken(xd, {})) break;
+    }
+  }
+  // "…those tokens plus that many Squirrels / plus a Mutagen token are created instead."
+  if (base > 0) for (const x of rules.tokenExtra) {
+    const xd = tokenDef(x.token);
+    const k = Math.min(MAX_TOKENS_PER_EFFECT, (x.per ? base : x.n) * g.tokenMultFor(xd));
+    g.note(`    …plus ${k > 1 ? k + '× ' : ''}${xd.name} token${k > 1 ? 's' : ''}`);
+    for (let i = 0; i < k; i++) if (!g.createToken(xd, {})) break;
+  }
+  return made;
+}
+/** A token put onto the battlefield attacking (508.4): attacking the player its source attacks (or the attacked player of the
+ * event); `each` (an index) = one per living opponent, attacking that player. */
+function attackAs(g, o, each, ctx) {
+  o.attacking = true; g.combat.attackers.push(o);
+  if (!g.attackPlan) return;
+  const living = g.livingOpps();
+  const at = each != null && living.length ? living[each % living.length] : (ctx.src && g.attackPlan.get(ctx.src)) || (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead ? ctx.evt.opp : null) || (ctx.evt && ctx.evt.obj && g.attackPlan.get(ctx.evt.obj)) || null;
+  if (at && !at.dead) { g.attackPlan.set(o, at); if (g.noteDefending) g.noteDefending(o); }
+}
+/** The copiable values with an "except …" applied (707.9b): rd.copy.except fields from read/create_token.js. */
+function exceptDef(d, ex, orig, g) {
+  if (!ex) return d;
+  const key = '_ex:' + JSON.stringify(ex) + (ex.half && orig ? ':' + orig.id : '');
+  if (!ex.half && d[key]) return d[key];
+  const nd = Object.create(d);
+  if (ex.name) nd.name = ex.name;
+  if (ex.notLegendary) { nd.isLegendary = false; nd.supertypes = new Set([...(d.supertypes || [])].filter(s => s !== 'legendary')); }
+  if (ex.legendary) { nd.isLegendary = true; nd.supertypes = new Set([...(d.supertypes || []), 'legendary']); }
+  if (ex.noManaCost) { nd.cost = parseCost(''); nd.mv = 0; nd.noCost = true; }
+  let types = new Set(d.types);
+  if (ex.types) types = ex.onlyTypes ? new Set(ex.types) : new Set([...ex.types, ...d.types]);
+  if (ex.addTypes) for (const t of ex.addTypes) types.add(t);
+  nd.types = types; nd.isCreature = types.has('creature'); nd.isArtifact = types.has('artifact'); nd.isLand = types.has('land'); nd.isPermanent = true;
+  if (ex.colors) nd.colors = ex.colors.slice();
+  if (ex.addColors) nd.colors = [...new Set((d.colors || []).concat(ex.addColors))];
+  if (ex.subs) { nd.subtypes = ex.subs.map(w => w.charAt(0).toUpperCase() + w.slice(1)); nd.subLc = ex.subs.slice(); nd.changeling = false; }
+  else if (ex.onlyTypes) { nd.subtypes = []; nd.subLc = []; }
+  if (ex.addSubs) { nd.subtypes = [...new Set((nd.subtypes || []).concat(ex.addSubs.map(w => w.charAt(0).toUpperCase() + w.slice(1))))]; nd.subLc = [...new Set((nd.subLc || []).concat(ex.addSubs))]; }
+  if (ex.pt) { nd.basePower = ex.pt[0]; nd.baseToughness = ex.pt[1]; nd.hasPT = true; nd.starPT = null; }
+  if (ex.half && orig) { const c = (orig.home || g).chars ? (orig.zone === 'battlefield' ? (orig.home || g).chars(orig) : { power: orig.lastPower != null ? orig.lastPower : d.basePower, toughness: orig.lastToughness != null ? orig.lastToughness : d.baseToughness }) : { power: d.basePower, toughness: d.baseToughness }; nd.basePower = Math.ceil((c.power || 0) / 2); nd.baseToughness = Math.ceil((c.toughness || 0) / 2); nd.hasPT = true; }
+  if (ex.kw || ex.haste || ex.abilities) {
+    nd.keywords = new Map(d.keywords);
+    for (const k of (ex.kw || []).concat(ex.haste ? ['haste'] : [])) { const m = /^(.+?)(?: (\d+))?$/.exec(k); nd.keywords.set(m[1], m[2] || null); }
+    if (ex.abilities && ex.abilities.length) {
+      const extra = tokenDef({ name: nd.name, types: [...types].map(t => t.charAt(0).toUpperCase() + t.slice(1)).join(' '), abilities_text: ex.abilities.join('\n') });
+      for (const k of ['triggers', 'activated', 'statics', 'replacements', 'manaAbilities']) if ((extra[k] || []).length) nd[k] = (d[k] || []).concat(extra[k].map((r, i) => Object.assign({}, r, { idx: 'ex' + k + i })));
+      for (const [k, v] of extra.keywords) nd.keywords.set(k, v);
+    }
+  }
+  if (!ex.half) d[key] = nd;
+  return nd;
+}
+/**
+ * Tokens that are copies (707.2: copiable values; 707.9b: with the exception). rd.copy.of names what is copied; the target
+ * (of 'target') is chosen on the stack. `who`: whoever the effect names (target opponent, each opponent, that creature's
+ * controller …). The legend rule then applies (704.5j).
+ */
+function tokenCopies(g, e, rd, ctx) {
+  const c = rd.copy, f = Object.assign({}, e.target && e.target.object);
+  let orig = null;
+  if (c.of === 'target') {
+    const zone = f.zone || 'battlefield';
+    const pool = zone === 'graveyard' ? (g.table ? g.table.games : [g]).filter(h => f.controller !== 'you' || h === g).flatMap(h => h.you.graveyard)
+      : zone === 'exile' ? g.you.exile.filter(o => !/exiled with/i.test(f.text || '') || o.exiledWith === ctx.src)
+      : g.bf.concat(g.table && f.controller !== 'you' ? g.foreignBf() : []);
+    const cands = pool.filter(o => F.matches(o.home || g, Object.assign({}, f, { zone: null, controller: f.controller === 'you' && (o.home || g) === g ? null : f.controller === 'you' ? 'you' : null, text: /exiled with/i.test(f.text || '') ? null : f.text }), o, ctx.src) && (zone !== 'battlefield' || (o.zone === 'battlefield' && legalTarget(g, o, ctx))) && !(f.other && o === ctx.src));
+    const picks = chosen(g, e, ctx, () => { if (!cands.length) return []; ctx.copyTarget = true; try { return (g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx) || []).filter(o => cands.includes(o)).slice(0, 1); } finally { ctx.copyTarget = false; } });   // a target: the person must pick one
+    if (ctx.announcing) return false;
+    orig = picks[0] || null;
+  } else {
+    if (ctx.announcing) return false;
+    const ev = ctx.evt && ctx.evt.obj;
+    orig = c.of === 'self' ? ctx.src
+      : c.of === 'evt' ? (ev && ev !== ctx.src ? ev : null) || lastPick(ctx) || (ctx.last || [])[0] || ev || null
+      : c.of === 'last' ? (ctx.last || []).find(o => o && (o.zone === 'exile' || o.zone === 'graveyard')) || (ctx.exiled || [])[0] || (ev && ev.zone !== 'battlefield' ? ev : null)
+      : c.of === 'equipped' || c.of === 'enchanted' ? ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null
+      : c.of === 'exiled_with' ? (() => { const ex = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === ctx.src); return ex.length > 1 ? (g.pilot.chooseCards(g, ex, 1, 'copy') || [])[0] || ex[0] : ex[0]; })()
+      : c.of === 'sacrificed' ? ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || null
+      : c.of === 'copy_of' ? ctx.copyOf || null
+      : c.of === 'chosen' ? ctx.copyOrig || null
+      : c.of === 'opp_choice' ? (() => {   // one creature each opponent controls, chosen now; one of them is copied (Benthic Anomaly)
+        const picks = g.livingOpps().map(p => { const cs = p.game ? p.game.bf.filter(o => p.game.isCreature(o)) : []; return cs.length ? (g.pilot.chooseCreatures(g, cs, 1, 'copy', ctx) || []).filter(o => cs.includes(o))[0] || cs[0] : null; }).filter(Boolean);
+        ctx.copyPool = picks;
+        return picks.length ? (g.pilot.chooseCreatures(g, picks, 1, 'copy', ctx) || []).filter(o => picks.includes(o))[0] || picks[0] : null; })()
+      : c.of === 'those' ? ctx.copyOrig || (ctx.picked && (ctx.picked.get(e) || [])[0]) || null : null;
+  }
+  if (!orig) { g.note('    nothing to copy'); return false; }
+  const base = orig.zone === 'battlefield' ? copiableOf(orig) : copyFace(orig.frontDef || orig.def);
+  const def = exceptDef(base, c.except, orig, g);
+  if (c.except && c.except.sumPT && ctx.copyPool) { const cs = ctx.copyPool.map(o => (o.home || g).chars(o)); def.basePower = cs.reduce((a, x) => a + x.power, 0); def.baseToughness = cs.reduce((a, x) => a + x.toughness, 0); def.hasPT = true; def.starPT = null; }
+  let n = c.of === 'those' ? Math.max(0, F.quantity(g, e.n, ctx, 1) - (ctx.copyMade || 0)) : F.quantity(g, e.n, ctx, 1);
+  if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'token count: ' + ((e.n && e.n.formula) || e.text || ''));
+  // who creates them
+  const sd = side(e, ctx, 'you');
+  const makers = c.eachOpp ? [g] : sd === 'you' || (e.target && e.target.who === 'any') ? [g] : g.table ? oppsFor(g, sd).map(p => p.game).filter(h => h && !h.eliminated).concat(sd === 'all' ? [g] : []) : [];
+  if (e.target && e.target.who === 'controller' && orig.home && orig.home !== g) makers.splice(0, makers.length, orig.home);
+  ctx.last = [];
+  for (const h of makers) {
+    const reps = c.eachOpp ? h.livingOpps().filter(p => !(c.notDefending && ctx.evt && ctx.evt.opp === p)) : [null];
+    for (const opp of reps) {
+      const k = Math.min(n * h.tokenMultFor(def), capOf(h, 'tokenCopies', 40));
+      for (let i = 0; i < k; i++) {
+        let pick = null;
+        if (def.isAura) {
+          // A token copy of an Aura is put onto the battlefield without being cast: its controller chooses what it enchants
+          // as it enters (303.4f); with nothing it could enchant, it is not created.
+          const player = /^enchant player\b/im.test(def.text || '');
+          const host = player ? null : h.pilot.chooseAuraHost(h, Object.assign({}, orig, { def, home: h, attachedTo: null }));
+          if (!player && !host) { h.note(`    the copy of ${orig.def.name} could not enchant anything: it is not created (303.4f)`); break; }
+          pick = { auraPick: player ? { player: h } : { host } };
+        }
+        const o = h.createToken(def, { tapped: !!rd.tapped || c.eachOpp === 'attacking' });
+        if (!o) break;
+        if (pick) { h._auraLand(o, pick); h.dirty(); }
+        if (c.except && c.except.haste) o.sick = false;
+        if (opp && h.combat && c.eachOpp === 'attacking') { o.attacking = true; h.combat.attackers.push(o); if (h.attackPlan) { h.attackPlan.set(o, opp); if (h.noteDefending) h.noteDefending(o); } }
+        else if (opp) { (o.mustAttack = o.mustAttack || []).push({ who: opp, turn: h.table ? h.table.turnId() : h.turnKey }); }
+        else if (rd.attacking && h.combat && o.zone === 'battlefield') attackAs(h, o, rd.attacking === 'each_opp' ? i : null, ctx);
+        ctx.last.push(o);
+      }
+    }
+  }
+  ctx.copyOrig = orig; ctx.copyMade = (ctx.copyMade || 0) + ctx.last.length; ctx.copyTokens = ctx.last.slice();
+  // "Sacrifice it / exile it at the beginning of the next end step / at end of combat" (a delayed trigger, 603.7)
+  if (c.leave && ctx.last.length) { const gone = ctx.last.slice(); later(g, ctx, c.leave.when, () => { if (c.leave.unless === 'blessing' && g.you.blessing) return; for (const o of gone) if (o.zone === 'battlefield') { if (c.leave.act === 'sacrifice') (o.home || g).sacrifice(o); else (o.home || g).move(o, 'exile'); } }); }
+  if (ctx.last.length) g.note(`    create ${ctx.last.length > 1 ? ctx.last.length + ' token copies' : 'a token copy'} of ${orig.def.name}${def !== base ? ' (with exceptions)' : ''}`);
+  return ctx.last.length > 0;
+}
+/** The object the ability chose for its previous effect ("Choose target creature you control. Create a token that's a copy of that creature"). */
+function lastPick(ctx) { if (!ctx.picked) return null; let last = null; for (const v of ctx.picked.values()) if (Array.isArray(v) && v.length && v[0] && !v[0].kind && v[0].zone) last = v[0]; return last; }
 function populate(g, ctx) {
   if (ctx.announcing) return false;
   const cands = g.bf.filter(o => o.isToken && o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && !g.isForeign(o));
@@ -5021,7 +5131,7 @@ function runList(g, list, ctx) {
     // Tempting offer (Tempt with Vengeance): "Each opponent may create X 1/1 red Elemental creature tokens with haste." Each
     // opponent decides in turn order (the person is asked); those who do make the tokens; ctx.tempted counts them for "For each
     // opponent who does, create X …".
-    if (e.op === 'create_token' && e.target && e.target.who === 'each_opponent' && /^each opponent may create\b/i.test(String(e.text || '').trim())) {
+    if (e.op === 'create_token' && (RD_CT.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}).offer) {
       if (ctx.announcing || !g.table) { ctx.prevDid = false; continue; }
       ctx.tempted = 0;
       const what = String(e.text).trim().replace(/^each opponent may /i, '').replace(/\.$/, '');
@@ -5033,7 +5143,7 @@ function runList(g, list, ctx) {
         if (!yes) { g.note(`    ${h.name} declines`); continue; }
         ctx.tempted++;
         const cp = Object.assign({}, e, { condition: null, target: { who: 'you' } }); COV.alias(cp, e);
-        OPS.create_token(h, cp, { src: ctx.src, x: ctx.x, spell: ctx.spell });
+        OPS.create_token(h, cp, { src: ctx.src, x: ctx.x, spell: ctx.spell, copyOrig: ctx.copyOrig, rec: ctx.rec, abilityText: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) || '' });     // copyOrig: "a copy of that creature" (Tempt with Reflections)
         h.flush();
       }
       ctx.prevDid = ctx.tempted > 0; any = any || ctx.tempted > 0; continue;
@@ -5466,7 +5576,7 @@ function runList(g, list, ctx) {
     // "That player" / "target player" on an Aura that enchants a player (a curse) is the enchanted player.
     g.thatOpp = pinOpp || thatOppOf(g, ctx);
     // Curse of Opulence: "Each opponent attacking that player does the same" — the attacker gets the Gold.
-    if (e.op === 'create_token' && /^each opponent attacking that player does the same/i.test(String(ctx.abilityText || '').trim())) {
+    if (e.op === 'create_token' && (RD_CT.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}).sameForAttackers) {
       const h = ctx.evt && ctx.evt.controller === 'opp' && ctx.evt.opp && ctx.evt.opp.game;
       const d0 = !!h && !h.eliminated && !ctx.announcing && !!OPS.create_token(h, Object.assign({}, e, { target: { who: 'you' } }), { src: ctx.src, phantom: false });
       ctx.prevDid = d0; any = any || d0; continue;
@@ -5657,6 +5767,8 @@ function runList(g, list, ctx) {
         if (nb) { ctx.skipNext = true; if (!army) { COV.paid(nb, g); for (const x of nb.sub || []) COV.paid(x, g); } }
         if (!army) { const kind = am[1] ? am[1].charAt(0).toUpperCase() + am[1].slice(1).toLowerCase().replace(/s$/, '') : 'Zombie'; army = g.createToken(tokenDef({ name: kind + ' Army', types: 'Creature — ' + kind + ' Army', pt: '0/0', colors: ['B'] })); }
         if (army && n > 0) { g.addCounter(army, '+1/+1', n); g.note(`    amass ${n}: Army is ${g.chars(army).power}/${g.chars(army).toughness}`); }
+        // "If it isn't a [subtype], it becomes a [subtype] in addition to its other types" (701.47a: amass Orcs on a Zombie Army)
+        if (army && am[1]) { const sub = am[1].toLowerCase().replace(/s$/, ''); if (!F.hasSub(g, army, sub)) { army.addedSubs = (army.addedSubs || []).concat([{ sub, entry: army.bfEntries || 0 }]); g.dirty(); g.note(`    the Army is also ${/^[aeiou]/.test(sub) ? 'an' : 'a'} ${sub}`); } }
         if (amBranch && ctx.next && ctx.next.op === 'put_counter') ctx.skipNext = true;
         ctx.prevDid = !!army; any = any || !!army; continue;
       } }
@@ -5928,7 +6040,8 @@ function graveyardReady(g, list, ctx, min) {
     const marks = !ctx.announcing && ctx.src && /\bexiled with (?:this (?:artifact|creature|enchantment|permanent)|~)\b/i.test(ctx.src.def.text || '');
     const before = marks ? new Set(g.you.exile) : null;
     // Faceless Devourer: the card its enters ability exiles is the one its leaves ability returns (607.2a).
-    const link = !ctx.announcing && ctx.trigger && ctx.src && ctx.src.zone === 'battlefield' && /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to the battlefield under (?:its|their) owner'?s'? control\b/i.test(ctx.src.def.text || '');
+    // Skyclave Apparition: the card its enters ability exiled is the one whose owner its leaves ability gives the Illusion.
+    const link = !ctx.announcing && ctx.trigger && ctx.src && ctx.src.zone === 'battlefield' && (/\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to the battlefield under (?:its|their) owner'?s'? control\b/i.test(ctx.src.def.text || '') || /\bwhen this [a-z]+ leaves the battlefield, the exiled card'?s owner creates\b/i.test(ctx.src.def.text || ''));
     const homes = link ? (g.table ? g.table.games : [g]) : [], seen = link ? homes.map(h => new Set(h.you.exile)) : null;
     const r = exile0.call(this, g, e, ctx);
     if (marks) for (const o of g.you.exile) if (!before.has(o)) o.exiledWith = ctx.src;
@@ -5983,7 +6096,7 @@ for (const op of ['reanimate', 'return_from_gy', 'gain_control']) {
     const kind = ROLES.kindOf(e);
     if (kind) return ROLES.create(g, e, ctx, kind, RH);
     // (a token "that's a copy of target creature" — Rite of Replication — has a target too: copy_permanent picks it now)
-    if (ctx.announcing && !(e.token && /^copy$/i.test(String(e.token.name || '').trim()) && !e.token.pt && e.target && e.target.object && isTargeted(e))) return false;
+    if (ctx.announcing) { const rd = RD_CT.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def); if (!(rd && rd.form === 'copy' && rd.copy && rd.copy.of === 'target')) return false; }
     return c0.call(this, g, e, ctx);
   };
   OPS.attach = function (g, e, ctx) { if (ctx.roleAttach && ctx.roleAttach.has(e)) return !!ctx.roleMade; return a0.call(this, g, e, ctx); };

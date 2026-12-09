@@ -1,5 +1,6 @@
 'use strict';
 const RPC = require('./read/put_counter');
+const RCT = require('./read/create_token');
 // engine2/sim — recognised "rule-changing" statics and replacement effects: token / counter /
 // damage multipliers, extra land drops, playing lands from other zones, and a few more.
 // Each is recognised from the IR's structure plus the IR's own formula / text residue.
@@ -236,6 +237,17 @@ function classifyReplacement(rec) {
   // Counter replacements (Doubling Season, Hardened Scales, Vorinclex …) and "enters with an additional counter" are read by
   // read/put_counter.js (rd.form 'modify' / 'enters_extra'); Game#rules collects them, Game#putCounters applies them.
   if (e.op === 'put_counter' && effs.every(x => x.op === 'put_counter') && effs.every(x => { const rd = RPC.read(x, a, null, 'replacement'); return rd && !rd.unread && (rd.form === 'modify' || rd.form === 'enters_extra'); })) return { kind: 'counter_rd' };
+  // Token replacements (Doubling Season, Ojer Taq, Chatterfang, Academy Manufactor, Draconic Visitor …) are read by
+  // read/create_token.js (rd.form 'modify', rd.mod); Game#rules collects them, effects.js makeTokens applies them.
+  if (e.op === 'create_token' || (!effs.length && /\btokens? would be created\b|\bwould create\b[^,]*\btokens?\b/.test(text))) {
+    const rds = effs.filter(x => x.op === 'create_token').map(x => RCT.read(x, a, null, 'replacement', null, null, effs));
+    const m = rds[0] && rds[0].form === 'modify' ? rds[0].mod : null;
+    if (m && m.kind === 'mult') return { kind: 'token_mult', k: m.k, creatures: m.creatures, scope: m.scope };
+    if (m && m.kind === 'extra') return { kind: 'token_extra', token: m.token, per: m.per, n: m.n };
+    if (m && m.kind === 'replace') return { kind: 'token_replace', type: m.type, token: m.token };
+    if (m && m.kind === 'set') return { kind: 'token_set', only: m.only, tokens: m.tokens, plus: m.plus };
+    if (e.op === 'create_token') return null;
+  }
   if (/if you would copy a spell one or more times, instead copy it that many times plus an additional time/.test(text)) return { kind: 'read_elsewhere' };
   if (/if you would gain life, you gain twice that much life instead/.test(text)) return { kind: 'read_elsewhere' };
   // The keyword itself extracted as a replacement ("Infect" on Blight Mamba): Game#damageCreature / damageOpp read the
@@ -279,24 +291,6 @@ function classifyReplacement(rec) {
   if (/^(if a source you control would deal damage to an opponent, prevent that damage and each opponent mills|if a source would deal damage to you or a permanent you control, prevent half that damage)/.test(lc(a.text))) return { kind: 'damage_prevent' };
   // Damage prevention only ever protects you or your creatures from opponents who do nothing.
   if (/^prevent all (combat )?damage that would be dealt to /.test(lc(a.text)) && !/dealt by/.test(lc(a.text))) return { kind: 'moot' };
-  // "If one or more artifact tokens would be created under your control, that many 5/5 red Dragon creature tokens with
-  // flying are created instead" (Draconic Visitor): tokens of that type become those.
-  { const tr = /^if one or more ([a-z]+) tokens would be created under your control, that many .+ are created instead\.?$/.exec(lc(a.text).trim());
-    if (tr && effs.length === 1 && e.op === 'create_token' && e.token) return { kind: 'token_replace', type: tr[1], token: e.token }; }
-  // "If you would create a Fish token, create a 3/3 blue Shark creature token instead" (Fisher's Talent, by Class level).
-  { const tr = /^if you would create an? ([a-z]+) token, create an? .+ token instead\.?$/.exec(lc(a.text).trim());
-    if (tr && effs.length === 1 && e.op === 'create_token' && e.token) return { kind: 'token_replace', type: tr[1], token: e.token }; }
-  // "If you would create a Treasure, instead create those tokens plus an additional Treasure." — only for that kind of token.
-  if (/token/.test(ev) && effs.length > 0 && effs.every(x => x.op === 'create_token' && x.token && (!x.n || x.n.kind === 'fixed'))) {
-    const head = text.split('instead')[0];
-    const would = /if you would create ([^,]+),/.exec(head);
-    const named = would ? effs.map(x => lc(x.token.name)).filter(n => new RegExp('\\b' + n + '\\b').test(would[1])) : [];
-    const subScope = ((scope && scope.sub) || []).map(lc);
-    const only = named.length ? named : subScope;
-    if (only.length && (effs.length > 1 || /plus an? additional|instead create/.test(text))) {
-      return { kind: 'token_set', only, tokens: effs.map(x => x.token), plus: /plus an? additional/.test(text) };
-    }
-  }
   // "…to an opponent or a permanent an opponent controls" (Artist's Talent, Hawkeye, Thor): their permanents too;
   // "noncombat damage": not combat damage; "another source": not this one; "plus X, where X is <its> power".
   // Ojer Axonil: "If a red source you control would deal an amount of noncombat damage less than Ojer Axonil's power to an
@@ -313,16 +307,7 @@ function classifyReplacement(rec) {
     if ((m = /that (?:much|damage)(?: damage)? plus (\d+)/.exec(formula))) return Object.assign({ kind: 'damage_mod', mult: 1, add: +m[1], colors }, extra);
     if (/that (?:much|damage)(?: damage)? plus x, where x is [a-z' ,-]+'s power/.test(formula)) return Object.assign({ kind: 'damage_mod', mult: 1, add: 0, addPower: true, colors }, extra);
   }
-  // "If one or more creature tokens would be created under your control, three times that many …" (Ojer Taq): only creature
-  // tokens when the scope names creatures (Game#tokenMultFor).
-  if (/token/.test(ev) && e.op === 'create_token' && scope && scope.controller === 'you' && /^three times that many$/.test(formula.trim())) return { kind: 'token_mult', k: 3, creatures: (scope.types || []).map(lc).includes('creature') };
   if (!plainScope(scope)) return null;
-  if (/token/.test(ev) && e.op === 'create_token') {
-    if (/twice that many|double/.test(formula)) return { kind: 'token_mult', k: 2 };
-    if (e.token && /^that many$/.test(formula.trim())) return { kind: 'token_extra', token: e.token, per: true };
-    if (e.token && e.n && e.n.kind === 'fixed' && /plus an? additional|plus a /.test(text)) return { kind: 'token_extra', token: e.token, n: e.n.value || 1 };
-    return null;
-  }
   // "If you would draw a card except the first one you draw in each of your draw steps, draw two cards instead."
   if (ev === 'draw' && e.op === 'draw' && effs.length === 1 && e.n && e.n.kind === 'fixed' && /instead/.test(text) && /except the first (one|card) you draw (in|during) each of your draw steps/.test(text + ' ' + lc(e.condition && e.condition.text))) {
     return { kind: 'draw_instead', n: e.n.value, firstEachTurn: /the first time you would draw a card each turn/.test(text + ' ' + lc(e.condition && e.condition.text)) };

@@ -572,7 +572,7 @@ class Game {
         if (!this.active(obj, rec)) continue;
         const k = R.classifyReplacement(rec);
         if (!k) continue;
-        if (k.kind === 'token_mult') { if (k.creatures) r.creatureTokenMult *= k.k; else r.tokenMult *= k.k; }
+        if (k.kind === 'token_mult') { if (k.scope === 'any') (r.tokenMultAny = r.tokenMultAny || []).push(k); else if (k.creatures) r.creatureTokenMult *= k.k; else r.tokenMult *= k.k; }
         else if (k.kind === 'token_extra') r.tokenExtra.push(k);
         else if (k.kind === 'token_replace') r.tokenReplace.push(k);
         else if (k.kind === 'counter_rd') { for (const e of rec.a.effects || []) if (e.rd && e.rd.form === 'modify') r.counterMods.push({ obj, mod: e.rd.mod, rec }); else if (e.rd && e.rd.form === 'enters_extra' && e.rd.extra.zone !== 'graveyard') r.entersExtra.push({ obj, x: e.rd.extra, e, rec }); }
@@ -1114,7 +1114,12 @@ class Game {
    * creature-only one, Ojer Taq, counts only for a creature token). Capped at 64. */
   tokenMultFor(def) {
     const r = this.rules(), cr = def && def.types && def.types.has('creature') ? r.creatureTokenMult || 1 : 1;
-    return Math.min(64, r.tokenMult * cr);
+    // an ability's doubling for a while (Kaya, Geist Hunter −2: until end of turn; read/create_token.js 'modify_until')
+    let tm = 1;
+    if (this.tokenModsUntil && this.tokenModsUntil.length) { const now = this.table ? this.table.turnId() : this.turnKey; this.tokenModsUntil = this.tokenModsUntil.filter(x => x.until === now); for (const x of this.tokenModsUntil) if (!x.mod.creatures || (def && def.types && def.types.has('creature'))) tm *= x.mod.k; }
+    // "If one or more tokens would be created" with no controller named (Primal Vigor): every player's tokens, wherever it is
+    for (const h of this.table ? this.table.games : [this]) { if (h.eliminated) continue; const rr = h === this ? r : h.rules(); for (const k of rr.tokenMultAny || []) if (!k.creatures || (def && def.types && def.types.has('creature'))) tm *= k.k; }
+    return Math.min(64, r.tokenMult * cr * tm);
   }
   createToken(def, opts) {
     // Caps, recorded once a game: past them no more tokens are made (the board already decides the game).

@@ -468,6 +468,10 @@ function quantity(g, n, ctx, dflt) {
   // (Minds Aglow): the payments are made once, as it resolves (Game#joinForces), before anything uses X.
   if (/\btotal amount of mana paid this way\b/i.test(String(n.formula || '')) || (n.kind === 'x' && !n.formula && ctx && /\bwhere x is the total amount of mana paid this way\b/i.test(ctx.abilityText || ''))) return ctx && g.joinForces ? g.joinForces(ctx) : null;
   if (n.kind === 'fixed') return n.value == null ? (dflt === undefined ? 1 : dflt) : n.value;
+  // "For each opponent who does, …" written as a formula (Tempt with Reflections): the tempting offer's count (effects runList)
+  if (/^for each opponents? who (?:does|do)$/i.test(String(n.formula || '').trim()) && ctx) return ctx.tempted || 0;
+  // "X, where X is the number of creatures exiled this way" (Sunfall): what the effect before it removed (ctx.removedAll)
+  if (/^(?:x,? (?:where x is )?)?the number of [a-z ]+ (?:destroyed|exiled|sacrificed) this way$/i.test(String(n.formula || '').trim()) && ctx && ctx.removedAll) return ctx.removedAll.length;
   // X on a permanent that was cast with X ("When this enters, create X tokens"): what was paid.
   if (n.kind === 'x' && !(ctx && ctx.x != null) && !n.formula && ctx && ctx.src && ctx.src.paidX != null) return ctx.src.paidX;
   // "Bolster X, where X is the number of cards in your hand" (Sunbringer's Touch): with no {X} to pay, X is the formula.
