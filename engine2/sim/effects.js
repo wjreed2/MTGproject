@@ -6223,4 +6223,4 @@ function isDrawWatch(e) { return !!e && e.op === 'grant_ability' && DRAW_WATCH.t
   };
 }
 
-module.exports = { copySpellAim, copySpellKindOk, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };
+module.exports = { legalModes, copySpellAim, copySpellKindOk, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };

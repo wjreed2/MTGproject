@@ -177,5 +177,36 @@ console.log('the person\'s seat: the menu shows only the modes that can be chose
   check('picking "destroy target artifact" from that menu destroys the Sol Ring', ring.zone === 'graveyard', ring.zone);
 }
 
+console.log('no mode can be chosen: the spell cannot be cast, the ability cannot be activated (601.2c, 602.2b)');
+const pool8 = g => { g.you.pool.length = 0; for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); };
+for (const [name, target, where] of [['Abrade', 'Hill Giant', 'battlefield'], ['Return to Nature', 'Opt', 'graveyard'], ['Rip Apart', 'Sol Ring', 'battlefield'], ['Hull Breach', 'Sol Ring', 'battlefield']]) {
+  const p = pod([name], [target]);
+  for (const o of p.g.bf.concat(p.op.bf)) (o.home || p.g).move(o, 'exile');
+  const o = p.put(name, 'hand'); pool8(p.g);
+  const none = p.g.castable(o, 'hand');
+  p.putOp(target, where); pool8(p.g);
+  const some = p.g.castable(o, 'hand');
+  check(`${name}: not castable while no mode has a target; castable once ${target} is ${where === 'graveyard' ? 'in a graveyard' : 'on the battlefield'}`, !none && !!some, { none: !!none, some: !!some });
+}
+{
+  const p = pod(['Phoenix Down', 'Hill Giant'], []);
+  const pd = p.put('Phoenix Down'); const rec = pd.def.activated.find(r => (r.a.effects || []).some(e => e.op === 'modal'));
+  pool8(p.g); const none = p.g.activatable(pd, rec);
+  p.put('Hill Giant', 'graveyard'); pool8(p.g); const some = p.g.activatable(pd, rec);
+  check('Phoenix Down: not activatable with no creature card in your graveyard and no attacker; activatable once Hill Giant (mana value 4) is in your graveyard', !!rec && !none && !!some, { rec: !!rec, none: !!none, some: !!some });
+}
+{
+  const p = pod(['Goblin Cratermaker'], []);
+  const gc = p.put('Goblin Cratermaker'); const rec = gc.def.activated.find(r => (r.a.effects || []).some(e => e.op === 'modal'));
+  pool8(p.g);
+  check('Goblin Cratermaker alone is still activatable: it is itself a creature for "2 damage to target creature"', !!rec && !!p.g.activatable(gc, rec));
+}
+{
+  const p = pod(['Hullbreaker Horror', 'Opt'], []);
+  for (const o of p.g.bf.slice()) p.g.move(o, 'exile');
+  const o = p.put('Opt', 'hand'); pool8(p.g);
+  check('a spell that is not modal is untouched (Opt is castable on an empty table)', !!p.g.castable(o, 'hand'));
+}
+
 console.log(`\nmodal legal modes: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

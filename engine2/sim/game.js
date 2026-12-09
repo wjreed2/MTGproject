@@ -3133,7 +3133,26 @@ class Game {
   castable(obj, mode) {
     if (this._inCastable) return this._castable(obj, mode);
     this._inCastable = true;
-    try { return this._castable(obj, mode); } finally { this._inCastable = false; this._reserve = null; }
+    try {
+      const r = this._castable(obj, mode);
+      // A modal instant or sorcery none of whose modes can be chosen (each needs a target that is not there) cannot be cast (601.2c).
+      if (r && obj.def && !obj.def.isPermanent && !obj.def.isLand && !this.modesStartable(obj.def.statics.flatMap(x => (x.a && x.a.effects) || []), obj, obj.def.text, true)) return null;
+      return r;
+    } finally { this._inCastable = false; this._reserve = null; }
+  }
+  /**
+   * Can a spell or ability with these effects be started as far as its modes go? False only when it is modal ("choose
+   * one —"), it must choose at least one mode, and no mode can be chosen now (effects.legalModes: every mode needs a
+   * target that is not there). 601.2c, 602.2b.
+   */
+  modesStartable(effs, obj, text, spell) {
+    for (const e of effs || []) {
+      if (!e || e.op !== 'modal' || !e.modes || !Array.isArray(e.modes.options) || !e.modes.options.length) continue;
+      if (/\bchoose up to\b|\bany number\b|\byour choice of\b/i.test(String(e.text || '') + ' ' + String(text || ''))) continue;      // no mode at all is a legal choice
+      const legal = effects.legalModes(this, e, { src: obj, abilityText: text || '', spell: false, asSpell: !!spell });
+      if (legal && !legal.length) return false;
+    }
+    return true;
   }
   _castable(obj, mode) {
     // Prototype (718.3): cast with its prototype mana cost, colour, power and toughness. Disturb (702.146): from the
@@ -4093,6 +4112,7 @@ class Game {
     const a = rec.a; let c = a.cost || {};
     if (this.table && this.table.splitSecond() && !isManaAbility(a)) return null;                   // 702.61a
     if (obj.zone !== 'battlefield' || (!rec.granted && !this.active(obj, rec))) return null;
+    if (!isManaAbility(a) && !this.modesStartable(a.effects, obj, a.text)) return null;            // a modal ability with no mode that can be chosen (602.2b)
     // "Remove target attacking creature you control from combat" (Reconnaissance): no legal target outside combat.
     { const tm = /\btarget attacking creature( you control)?\b/i.exec(a.text || '');
       if (tm && !(tm[1] ? this.bf : this.bf.concat(this.foreignBf())).some(o => o.attacking && this.isCreature(o))) return null; }
