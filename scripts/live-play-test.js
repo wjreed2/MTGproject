@@ -3271,6 +3271,8 @@ for (const c of require('./fixtures/playtest-cards-xy.json').cards) if (!ALL.has
       ask(p) { if (p.kind === 'attackers') { q = p; return { attacks: [] }; } return null; } }, { maxTurns: 1 });
   const names = q ? (q.options || q.attackers || []).map(o => o.name) : [];
   check('Wayward Swordtooth (the person\'s, no city\'s blessing): not offered as an attacker; Hill Giant is', !!q && names.includes('Hill Giant') && !names.includes('Wayward Swordtooth'), { names, refused: refusals(A) });
+}
+
 // (VO cards, the house Volo deck: where the person chooses — Double Major's spell, Mosswort Bridge's hidden card and its
 // "you may play", Octomancer's gift and the token it copies; AI side and every sentence in scripts/sim-playtest-vo-test.js)
 for (const c of require('./fixtures/playtest-cards-vo.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
