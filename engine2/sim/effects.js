@@ -3158,9 +3158,9 @@ const OPS = {
       const sp = ctx.next && ctx.next.op === 'set_pt' ? ctx.next : null;
       const merged = Object.assign({}, e, sp ? { pump: sp.pump, n: sp.n, duration: sp.duration || e.duration } : {}, { target: e.target || (sp && sp.target), text: e.text && /\d+\/\d+|x\/x/i.test(e.text) ? e.text + ' ' + (ctx.abilityText || '') : (ctx.abilityText || e.text || '') });
       merged.pickKey = e;          // its target is this effect's (announced under e)
-      const spinner = sp && /where x is the number of enchantments you control/i.test(ctx.abilityText || '');
-      const r = animateLand(g, merged, ctx, spinner ? { deferPT: true } : null);
-      if (r !== null) { if (sp && !spinner) { ctx.skipNext = true; if (r && !ctx.announcing) COV.paid(sp, g); } return !!r; }
+      const r = animateLand(g, merged, ctx);
+      // (the set_pt beside it — Destiny Spinner's "an X/X …" — was applied here, with the land: credit it as run)
+      if (r !== null) { if (sp) { ctx.skipNext = true; if (r && !ctx.announcing) COV.paid(sp, g); } return !!r; }
     }
     // "Each creature target opponent controls loses all abilities, becomes a Coward … and has base power and toughness
     // 1/1" (Curious Colossus): for good, on the creatures there now. The base P/T comes from the set_pt beside it.
@@ -3548,14 +3548,6 @@ function copyExcept(d, text) {
     subtypes: [...new Set((d.subtypes || []).concat(subs.map(cap)))], subLc: [...new Set((d.subLc || []).concat(subs))] }));
 }
 function setPT(g, e, ctx) {
-  if (ctx.animatedLandTarget && e.n && /number of enchantments you control/i.test(String(e.n.formula || ''))) {
-    if (ctx.announcing) return false;
-    const q = e.n.kind === 'x' && e.n.formula && !(ctx.x > 0) ? Object.assign({}, e.n, { kind: 'variable' }) : e.n;
-    const n = F.quantity(g, q, ctx), o = ctx.animatedLandTarget;
-    if (!(n >= 0) || !o.animated) return false;
-    o.animated.p = n; o.animated.t = n; (o.home || g).dirty(); g.dirty();
-    return true;
-  }
   // Oko, Thief of Crowns: this permanent becomes a green Elk creature with base P/T 3/3 and loses its abilities.
   // The transformed characteristics last for as long as this object remains on the battlefield.
   { const text = String(e.text || ctx.abilityText || ''), f = e.target && e.target.object;
@@ -3602,7 +3594,7 @@ function setPT(g, e, ctx) {
   const b = basePT(g, e, ctx);
   return b !== null ? b : animateLand(g, e, ctx);
 }
-function animateLand(g, e, ctx, options) {
+function animateLand(g, e, ctx) {
   const text = String(e.text || '');
   const f = e.target && e.target.object;
   const landish = (f && (f.types || []).includes('land')) || /\b(target|that|this|each|all|up to \w+ target) lands?\b/i.test(text)
@@ -3612,12 +3604,12 @@ function animateLand(g, e, ctx, options) {
   const aimed = isTargeted(e) && !/\b(each|all) lands?\b/i.test(text) && !allMine;
   if (ctx.announcing && !aimed) return false;
   const m = /becomes? (?:an? )?(\d+|x)\/(\d+|x)\b/i.exec(text);
-  let p = options && options.deferPT ? 0 : e.pump && e.pump.p != null ? +e.pump.p : m ? (/x/i.test(m[1]) ? NaN : +m[1]) : NaN;
-  let t = options && options.deferPT ? 0 : e.pump && e.pump.t != null ? +e.pump.t : m ? (/x/i.test(m[2]) ? NaN : +m[2]) : NaN;
+  let p = e.pump && e.pump.p != null ? +e.pump.p : m ? (/x/i.test(m[1]) ? NaN : +m[1]) : NaN;
+  let t = e.pump && e.pump.t != null ? +e.pump.t : m ? (/x/i.test(m[2]) ? NaN : +m[2]) : NaN;
   // "…an X/X …, where X is the number of enchantments you control" (Destiny Spinner): X is that count, not the ability's
   // own X (it has none: ctx.x is 0).
   const nq = e.n && e.n.kind === 'x' && e.n.formula && !(ctx.x > 0) ? Object.assign({}, e.n, { kind: 'variable' }) : e.n;
-  if (!(options && options.deferPT) && (!(p >= 0) || !(t >= 0))) { const n = nq != null ? F.quantity(g, nq, ctx) : NaN; if (!(n >= 0)) return null; if (!(p >= 0)) p = n; if (!(t >= 0)) t = n; }
+  if (!(p >= 0) || !(t >= 0)) { const n = nq != null ? F.quantity(g, nq, ctx) : NaN; if (!(n >= 0)) return null; if (!(p >= 0)) p = n; if (!(t >= 0)) t = n; }
   const kw = KW_WORDS.filter(k => new RegExp('\\bwith\\b[^.]*\\b' + k + '\\b', 'i').test(text));
   const until = /until end of turn/i.test(text) || e.duration === 'eot' ? (g.table ? g.table.turnId() : g.turnKey) : null;
   let lands;
@@ -3634,7 +3626,6 @@ function animateLand(g, e, ctx, options) {
   }
   if (ctx.announcing || !lands.length) return false;
   for (const o of lands) o.animated = { p, t, kw, until };
-  if (options && options.deferPT) ctx.animatedLandTarget = lands[0];
   // "…becomes a 3/3 Elemental creature" (Brave the Wilds, K7): the creature types named are added for as long (205.1b: still a land)
   { const sm = /becomes? (?:an? )?(?:\d+|x)\/(?:\d+|x) ((?:[a-z]+ )+?)(?:artifact )?creature\b/i.exec(text);
     const subs = sm ? sm[1].trim().toLowerCase().split(/\s+/).filter(w => !/^(white|blue|black|red|green|colorless|legendary|artifact|and)$/.test(w)) : [];
