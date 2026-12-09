@@ -874,6 +874,8 @@ function condition(g, cond, ctx) {
     }
     if (/^if (they|that player|he or she) (don'?t|doesn'?t)\b/.test(t)) return !(ctx && ctx.prevDid);
     if (/^if you control a commander as you cast this spell$/.test(t)) return !!g.commander && g.commander.zone === 'battlefield';
+    // "If you control a commander, you may cast this spell without paying its mana cost" (Deflecting Swat; 903.3d: a commander on your battlefield)
+    if (/^if you control a commander$/.test(t)) return g.bf.some(o => o.isCommander || o === g.commander);
     sm = /^if an opponent was dealt (\d+) or more damage this turn$/.exec(t);
     if (sm) return g.opps.some(o => (o.lostKey === g.turnKey ? o.lostTurn : 0) >= +sm[1]);
     if (/^if it entered untapped$/.test(t) && about0) return !about0.tapped;
