@@ -124,6 +124,8 @@ function classify(e, rd, w, at, def, a) {
   // a replacement's "instead" (rules.js reads the replacement; Dauthi Voidwalker, Rest in Peace)
   if (a && a.kind === 'replacement') return set('replace');
   if (from === 'stack' && /\binstead of putting it into (?:your|its owner's) graveyard as it resolves\b/.test(w)) return set('stack_instead');
+  // a spell's replacement for the rest of the turn (Cosmic Intervention, 614.1 + 611.2): nothing applies one yet
+  if (/\binstead\b/.test(w) && /\bif an? (?:permanent|creature|nontoken \w+) (?:you control )?would (?:die|be put into a graveyard from the battlefield) this turn\b/.test(w)) { rd.unread = w; return set('unread'); }
   if (/\binstead\b/.test(w) && /\bwould (?:die|be put into|leave)\b/.test(w + ' ' + cond)) return set('replace');
   if (/^(?:if [^,]+, )?(?:instead )?exile (?:it|them|that card|that creature|that spell|those cards)\b[^.]* instead\b/.test(w)) return set('replace');
 
@@ -168,6 +170,9 @@ function classify(e, rd, w, at, def, a) {
       const n = rd.n || (nm ? num(nm[1]) : nn ? num(nn[1]) : 1);
       return set('gy_target', { gy, n: n || 1, nX: !!(nm && nm[1] === 'x') || !!(nn && nn[1] === 'x'), anyNumber: /\bany number of target\b/.test(w) });
     } }
+
+  // cascade's and discover's own reminder text (702.85a, 701.57a): the keyword does the exiling and the casting itself
+  if (/\buntil you exile a nonland card (?:that costs less|with (?:lesser )?mana value)\b/.test(w)) return set('by', { by: /costs less/.test(w) ? 'cascade' : 'discover' });
 
   // the top of a library
   if (from === 'library' || /\b(?:the )?top (?:\w+ )?(?:cards?|half) of (?:your|their|his or her|its owner's|that player's|target player's|target opponent's|each player's|each opponent's|an opponent's) library\b|\bcards from the top of (?:your|their|each player's) library\b/.test(w)) {

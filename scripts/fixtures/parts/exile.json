@@ -1698,6 +1698,21 @@
    ]
   },
   {
+   "card": "Apex Devastator",
+   "variation": "cascade: the keyword exiles, not the exile op",
+   "text": "Cascade, cascade, cascade, cascade.",
+   "steps": [
+    {
+     "cast": "me:Apex Devastator"
+    },
+    {
+     "where": {
+      "me:Apex Devastator": "battlefield"
+     }
+    }
+   ]
+  },
+  {
    "card": "Kozilek's Command",
    "variation": "\"up to X target cards from graveyards\"",
    "text": "Exile up to X target cards from graveyards. (mode)",
