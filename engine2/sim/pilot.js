@@ -781,7 +781,7 @@ function makePilot(options) {
     if (g.you.library.length <= 30 && landsInPlay(g) >= 4 && wouldDeck(g, 0)) return false;   // a landfall engine would draw the library out
     const rules = g.rules();
     let lands = g.you.hand.filter(o => o.def.isLand)
-      .concat(g.you.exile.filter(o => o.def.isLand && o.playableUntil >= g.turnSeq));
+      .concat(g.you.exile.filter(o => o.def.isLand && g.exilePlayable(o)));
     // Lands from the top of the library or the graveyard cost no card from hand: take those first.
     const top = g.you.library[0];
     if (rules.landsFromTop && top && top.def.isLand) lands = [top];
@@ -969,7 +969,7 @@ function makePilot(options) {
       if (mode === 'jumpstart' && !g.you.hand.some(x => keepValue(g, x) <= 3)) continue;
       add(o, mode);
     }
-    for (const o of g.you.exile) if (!o.def.isLand && o.playableUntil >= g.turnSeq) add(o, 'exile');
+    for (const o of g.you.exile) if (!o.def.isLand && g.exilePlayable(o)) add(o, 'exile');
     for (const c of g.castFromOptions()) { const pr = priority(g, c.obj); if (pr > 0 && !(reserve && avail - c.info.cost.generic - c.info.cost.pips.length < reserve)) out.push({ obj: c.obj, info: c.info, pr: pr + 3, mark: c.mark }); }
     for (const o of g.you.exile) if (o.onAdventure) { const pr = priority(g, o), info = pr > 0 && g.castable(o, 'hand'); if (info) out.push({ obj: o, info, pr }); }
     // Prowl, after combat damage: cheaper than the mana cost.
@@ -1867,10 +1867,11 @@ function makePilot(options) {
       const foodDeck = g.bf.some(o => /\bfood\b/i.test(o.def.text || '') && !/create a food token\.?$/i.test((o.def.text || '').trim()) && o.def.name !== (ctx.src && ctx.src.def.name));
       const tie = o => { const t = o.length === 1 && o[0].op === 'create_token' && o[0].token ? String(o[0].token.name || '') : ''; return /^treasure$/i.test(t) ? (foodDeck ? 0 : 0.5) : /^food$/i.test(t) && foodDeck ? 0.5 : 0; };
       const opts = e.modes.options.map((o, i) => ({ i, v: effects.estimate(g, o, ctx) + tie(o) })).sort((a, b) => b.v - a.v);
+      const upToOne = /\bchoose up to one\b/i.test(e.text || '');
       const picks = opts.filter(o => o.v > 0).slice(0, Math.max(1, e.modes.choose || 1));
       // "you may choose two instead" (Flame of Anor): a second mode costs nothing, so take it unless it hurts
       if (e.modes.upTo) for (const o of opts) if (picks.length < e.modes.choose && !picks.includes(o) && o.v >= 0) picks.push(o);
-      return (picks.length ? picks : opts.slice(0, 1)).map(o => o.i);
+      return (picks.length ? picks : upToOne ? [] : opts.slice(0, 1)).map(o => o.i);
     },
     /** Satya's copy: keep it for its mana value in energy when that leaves some energy for the rest of the deck. */
     keepTokenForEnergy(g, o, need) { const e = (g.you.pcounters || {}).energy || 0; return e >= need && (e - need >= 2 || o.def.mv >= 4); },

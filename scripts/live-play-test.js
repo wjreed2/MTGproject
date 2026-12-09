@@ -3222,6 +3222,57 @@ for (const c of require('./fixtures/playtest-cards-bf.json').cards) if (!ALL.has
     { n: asked.length, texts: asked.map(p => p.text), refused: refusals(A) });
 }
 
+// (XY cards, the house xyris-wheels deck: where the person chooses or pays — Jeska's Will's modes with a commander out and
+// the opponent whose hand it counts, Roar of Resistance's {1}{R}, Wayward Swordtooth left out of the attack until the city's
+// blessing; AI side and every sentence in scripts/sim-playtest-xy-test.js)
+for (const c of require('./fixtures/playtest-cards-xy.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+{
+  // Jeska's Will with the person's commander on the battlefield: one or both modes; the target opponent is the person's pick
+  let mq = null, oq = null;
+  const { T, A } = scenario(deckOf(["Jeska's Will", 'Hill Giant', 'Opt', 'Llanowar Elves'], 'Mountain'), [deckOf([], 'Island'), deckOf([], 'Island')],
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain'], hand: ["Jeska's Will"] }, 1: { hand: ['Island', 'Island'] }, 2: { hand: ['Island', 'Island', 'Island', 'Island', 'Island'] },
+      after(T) { const g = T.games[0]; g.move(g.commander, 'battlefield'); g.flush(); } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: "Jeska's Will" } }; },
+      ask(p) {
+        if (p.kind === 'modes' && /Jeska/.test(p.text || '')) { mq = p; return { modes: [0, 1] }; }
+        if (p.kind === 'choose' && /Jeska/.test(p.text || '') && p.options.some(o => o.seat === 1)) { oq = p; const o = p.options.find(x => x.seat === 1); return { choose: [o.key] }; }
+        return null; } }, { maxTurns: 1 });
+  check('Jeska\'s Will (the person\'s, commander on the battlefield): asked for one or two modes', !!mq && mq.min === 1 && mq.max === 2, mq && { min: mq.min, max: mq.max, refused: refusals(A) });
+  check('…asked which opponent is the target (both offered); seat 1 chosen', !!oq && oq.options.filter(o => o.seat === 1 || o.seat === 2).length === 2, oq && oq.options.map(o => o.seat));
+  check('…both modes happened: three cards of the person\'s library are in exile', T.games[0].you.exile.length >= 3, T.games[0].you.exile.map(o => o.def.name));
+}
+{
+  // Jeska's Will with no commander out: one mode only
+  let mq = null;
+  const { T, A } = scenario(deckOf(["Jeska's Will"], 'Mountain'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain'], hand: ["Jeska's Will"] }, 1: { hand: ['Island', 'Island'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; A.c = 1; return { type: 'cast', card: { name: "Jeska's Will" } }; },
+      ask(p) { if (p.kind === 'modes' && /Jeska/.test(p.text || '')) { mq = p; return { modes: [1] }; } return null; } }, { maxTurns: 1 });
+  check('Jeska\'s Will (the person\'s, no commander on the battlefield): exactly one mode', !!mq && mq.min === 1 && mq.max === 1, mq && { min: mq.min, max: mq.max, refused: refusals(A) });
+}
+{
+  // Roar of Resistance: the person is asked to pay {1}{R} when they attack; yes: +2/+0
+  let q = null;
+  const { T, A } = scenario(deckOf(['Roar of Resistance', 'Hill Giant'], 'Mountain'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Mountain', 'Mountain', 'Roar of Resistance', 'Hill Giant'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.c) { A.c = 1; return { type: 'attack' }; } return null; },
+      ask(p) {
+        if (p.kind === 'attackers') { const o = (p.options || p.attackers || []).find(x => x.name === 'Hill Giant'); const d = (p.defenders || [])[0]; return o ? { attacks: [{ card: o.key || o.card, target: d && d.key }] } : null; }
+        if (p.kind === 'yesno' && /Roar of Resistance/.test(p.text || '')) { q = p; return { yes: true }; }
+        return null; } }, { maxTurns: 1 });
+  check('Roar of Resistance (the person\'s): asked whether to pay {1}{R} when they attack; paid: Hill Giant deals 5', !!q && T.games[1].you.life === 35, { q: !!q, life: T.games[1].you.life, refused: refusals(A) });
+}
+{
+  // Wayward Swordtooth: not offered as an attacker without the city's blessing
+  let q = null;
+  const { T, A } = scenario(deckOf(['Wayward Swordtooth', 'Hill Giant'], 'Forest'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Forest', 'Wayward Swordtooth', 'Hill Giant'] }, 1: {} },
+    { turn(ctx, A) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !A.c) { A.c = 1; return { type: 'attack' }; } return null; },
+      ask(p) { if (p.kind === 'attackers') { q = p; return { attacks: [] }; } return null; } }, { maxTurns: 1 });
+  const names = q ? (q.options || q.attackers || []).map(o => o.name) : [];
+  check('Wayward Swordtooth (the person\'s, no city\'s blessing): not offered as an attacker; Hill Giant is', !!q && names.includes('Hill Giant') && !names.includes('Wayward Swordtooth'), { names, refused: refusals(A) });
+}
+
 // (VO cards, the house Volo deck: where the person chooses — Double Major's spell, Mosswort Bridge's hidden card and its
 // "you may play", Octomancer's gift and the token it copies; AI side and every sentence in scripts/sim-playtest-vo-test.js)
 for (const c of require('./fixtures/playtest-cards-vo.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
@@ -3587,6 +3638,39 @@ for (const c of require('./fixtures/playtest-cards-vn.json').cards) if (!ALL.has
     { may: !!may, which: which && which.options.map(x => x.name), mem: at(T, 0, 'Memnite') });
 }
 
+// (MU cards, the house Muldrotha deck: where the person chooses or pays — The Gitrog Monster's "unless you sacrifice a land"
+// (declined, then accepted), Kheru Goldkeeper's Renew aimed at an opponent's creature; AI side and every sentence in
+// scripts/sim-playtest-mu-test.js)
+for (const c of require('./fixtures/playtest-cards-mu.json').cards) if (!ALL.has(c.name)) ALL.set(c.name, c);
+for (const keep of [false, true]) {
+  // The Gitrog Monster (the person's), at their upkeep with two Forests: asked; no sacrifices Gitrog, yes asks which land
+  let asked = null, which = null;
+  const { T, A } = scenario(deckOf(['The Gitrog Monster'], 'Forest'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Forest', 'Forest', 'The Gitrog Monster'] }, 1: {} },
+    { turn() { return null; },
+      ask(p) {
+        if (p.kind === 'yesno' && p.what === 'unless' && /Gitrog/.test(p.text || '')) { asked = p; return { yes: keep }; }
+        if (p.kind === 'choose' && p.what === 'sacrifice') { which = p; return { choose: [p.options[0].key] }; }
+        return null; } }, { maxTurns: 1 });
+  const lands = T.games[0].bf.filter(o => o.def.isLand).length;
+  check(`The Gitrog Monster (the person's): at their upkeep asked whether to sacrifice a land; ${keep ? 'yes: asked which (two Forests), one goes, Gitrog stays and a card is drawn' : 'no: Gitrog is sacrificed, both Forests stay'}`,
+    !!asked && (keep ? !!which && which.options.length === 2 && which.options.every(o => o.name === 'Forest') && at(T, 0, 'The Gitrog Monster') === 'battlefield' && lands === 1 : !which && at(T, 0, 'The Gitrog Monster') === 'graveyard' && lands === 2),
+    { asked: asked && asked.text, which: which && which.options.map(o => o.name), gitrog: at(T, 0, 'The Gitrog Monster'), lands, refused: refusals(A) });
+}
+{
+  // Kheru Goldkeeper's Renew from the person's graveyard: every creature is offered (theirs and the AI's); the AI's Hill Giant gets the counters
+  let q = null;
+  const { T, A } = scenario(deckOf(['Kheru Goldkeeper', 'Memnite', 'Swamp', 'Forest'], 'Island'), [deckOf(['Hill Giant'], 'Island')],
+    { 0: { battlefield: ['Island', 'Island', 'Swamp', 'Forest', 'Island', 'Memnite'], graveyard: ['Kheru Goldkeeper'] }, 1: { battlefield: ['Hill Giant'] } },
+    { turn(ctx, A) { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1' || A.c) return null; const l = ctx.legal.find(x => x.type === 'activate' && x.card && x.card.name === 'Kheru Goldkeeper'); A.l = l; if (!l) return null; A.c = 1; return { type: 'activate', id: l.id }; },
+      ask(p) { if (p.kind === 'choose' && p.what === 'targets') { q = p; const o = p.options.find(x => x.name === 'Hill Giant'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const hg = T.games[1].bf.find(o => o.def.name === 'Hill Giant');
+  check('Kheru Goldkeeper (the person\'s): Renew offered from the graveyard in their main phase; the target list has their Memnite and the AI\'s Hill Giant', !!A.l && !!q && q.options.some(o => o.name === 'Memnite' && o.seat === 0) && q.options.some(o => o.name === 'Hill Giant' && o.seat === 1),
+    { l: !!A.l, q: q && q.options.map(o => o.name + '@' + o.seat), refused: refusals(A) });
+  check('…Kheru exiled; Hill Giant has two +1/+1 counters and a flying counter (5/5, flying)', at(T, 0, 'Kheru Goldkeeper') === 'exile' && !!hg && (hg.counters || {})['+1/+1'] === 2 && (hg.counters || {}).flying === 1 && T.games[1].chars(hg).power === 5 && T.games[1].chars(hg).keywords.has('flying'),
+    { kheru: at(T, 0, 'Kheru Goldkeeper'), counters: hg && hg.counters });
+}
+
 // ── 7. worker path, batch untouched ──────────────────────────────────────────
 console.log('worker and batch');
 (async () => {
@@ -3742,6 +3826,7 @@ for (const c of require('./fixtures/playtest-cards-ko.json').cards) if (!ALL.has
   check('Boseiju, Who Endures (the person\'s): channel offered from the hand; asked for the target (the AI\'s Sol Ring offered, not its basic Swamp)', !!A.a && !!tq && tq.options.some(x => x.name === 'Sol Ring') && tq.options.some(x => x.name === 'Arcane Signet') && !tq.options.some(x => x.name === 'Swamp'), { a: !!A.a, opts: tq && tq.options.map(o => o.name), refused: refusals(A) });
   check('…Sol Ring destroyed, Boseiju discarded; the AI ("that player") searched out a land with a basic land type', at(T, 1, 'Sol Ring') === 'graveyard' && at(T, 0, 'Boseiju, Who Endures') === 'graveyard' && at(T, 1, 'Arcane Signet') === 'battlefield' && searched, { ring: at(T, 1, 'Sol Ring'), b: at(T, 0, 'Boseiju, Who Endures'), searched });
 }
+
   // (OM cards, the house Omnath deck: where the person chooses — Risen Reef's "you may put it onto the battlefield", Conduit of
   // Worlds' target card and whether to cast it, Wrenn and Seven's "any number of land cards"; AI side and every sentence in
   // scripts/sim-playtest-om-test.js)
@@ -3774,6 +3859,18 @@ for (const c of require('./fixtures/playtest-cards-ko.json').cards) if (!ALL.has
     const g = T.games[0], isl = g.bf.find(o => o.def.name === 'Island');
     check('Wrenn and Seven 0 (the person\'s): asked which land cards (any number, none allowed); they pick the Island: it enters tapped, the Swamp stays in hand', !!q && q.min === 0 && !!isl && isl.tapped && at(T, 0, 'Swamp') === 'hand',
       { q: q && { min: q.min, max: q.max, opts: q.options.map(x => x.name) }, isl: !!isl && isl.tapped, sw: at(T, 0, 'Swamp'), refused: refusals(A), labels: A.labels });
+  }
+  {
+    let modes = null, target = null;
+    const { A, T } = scenario(deckOf([real('Hullbreaker Horror'), real('Sol Ring'), real('Opt')], 'Island'), deckOf([], 'Island'),
+      { 0: { battlefield: ['Hullbreaker Horror', 'Sol Ring', 'Island', 'Island'], hand: ['Opt'] }, 1: {} },
+      { turn(ctx) { if (ctx.kind === 'turn' && ctx.round === 1 && ctx.phase === 'main1' && !this.did) { this.did = true; return { type: 'cast', card: { name: 'Opt' } }; } return null; },
+        ask(p) {
+          if (p.kind === 'modes' && p.card && p.card.name === 'Hullbreaker Horror') { modes = p; return { modes: [1] }; }
+          if (p.kind === 'choose' && p.what === 'targets' && p.source && p.source.name === 'Hullbreaker Horror') { target = p; const ring = p.options.find(o => o.name === 'Sol Ring'); return ring ? { choose: [ring.key] } : null; }
+          return null;
+        } }, { maxTurns: 1 });
+    check('Hullbreaker Horror (the person’s): its trigger offers up to one mode, and the person can choose the permanent mode and target Sol Ring', !!modes && modes.min === 0 && modes.max === 1 && !!target && /permanent/i.test(target.text) && at(T, 0, 'Sol Ring') === 'hand', { modes: modes && { min: modes.min, max: modes.max, text: modes.text }, target: target && target.text, ring: at(T, 0, 'Sol Ring'), refused: refusals(A) });
   }
   const after = [1, 2].map(seed => sim.tracePod(batchPod, { seed }).lines.join('\n'));
   check('batch traces identical before and after loading and running the live driver', after.every((t, k) => t === batchBefore[k]));

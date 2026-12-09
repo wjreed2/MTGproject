@@ -95,6 +95,15 @@ function counterCostOf(obj, spec) {
 }
 const counterCostOk = (obj, spec) => !!counterCostOf(obj, spec);
 
+/**
+ * A permanent's own "You have no maximum hand size" (its static, or its printed line when the extraction dropped it —
+ * Thought Vessel); never a quoted one (an emblem a planeswalker gives, an ability it grants).
+ */
+function noMaxHandDef(d) {
+  if (d._noMax !== undefined) return d._noMax;
+  const unq = String(d.text || '').replace(/"[^"]*"/g, '');
+  return (d._noMax = /(?:^|\n|\. )you have no maximum hand size\b/i.test(unq) || (d.statics || []).some(rec => /^you have no maximum hand size\.?$/i.test(String(rec.a.text || '').trim())));
+}
 class Game {
   constructor(deck, opts) {
     this.opts = Object.assign({ maxTurns: 20, interaction: 'hold', trace: false, opponents: 'typical' }, opts);
@@ -115,6 +124,12 @@ class Game {
     this.you = { life: START_LIFE, library: [], hand: [], battlefield: [], graveyard: [], exile: [], command: [],
       pool: [], landsPlayed: 0, landPlays: 1, commanderCasts: 0, extraTurns: 0, spellsThisTurn: 0,
       monarch: false, blessing: false, drawnThisTurn: 0 };
+    // "You have no maximum hand size" (402.2): while a permanent you control says so (Reliquary Tower, Triskaidekaphile — a
+    // static ability, gone when it leaves or loses its abilities), or for good once something sets it (an emblem).
+    { const me = this; let set = false;
+      Object.defineProperty(this.you, 'noMaxHand', { enumerable: true, configurable: true,
+        get() { return set || me.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && !o.neutered && !o.blank && noMaxHandDef(o.def)); },
+        set(v) { set = !!v; } }); }
     this.diedThisTurn = 0; this.attackedThisTurn = false; this.castNames = new Set();
     this.opps = [];
     for (let i = 0; i < OPPONENTS; i++) this.opps.push({ i, life: START_LIFE, poison: 0, cmdDmg: 0, library: 99 - 7, dead: false,
@@ -1135,6 +1150,10 @@ class Game {
     for (const [p, o] of [[this, mine], [h, theirs]]) if (p && o && o.zone === 'library' && !p.pilot.keepOnTop(p, o)) { p.move(o, 'hand'); p.move(o, 'library', { bottom: true }); }
     return won;
   }
+  /** May this player play `o` from exile now (a permission an effect gave: effects playTurn)? */
+  exilePlayable(o) {
+    return !!o.playableUntil && o.playableUntil >= this.turnSeq && (!o.playTurn || !this.table || o.playTurn === this.table.turnId());
+  }
   targetOpp() {
     // While a target is being chosen (effects.chosenPlayer sets tpTargeting): only an opponent who can be targeted (702.11b).
     if (this.tpTargeting) {
@@ -1287,7 +1306,18 @@ class Game {
    */
   // 903.9a: a commander that actually entered exile can be moved at the next state-based check.
   returnExiledCommander() { return true; }
+  /**
+   * Ascend on a permanent (702.131b-c): the moment you control ten or more permanents while you control a permanent with
+   * ascend, you get the city's blessing for the rest of the game. Checked whenever the game checks its state.
+   */
+  ascendCheck() {
+    if (!this.you.blessing && this.bf.length >= 10 && this.bf.some(o => !o.phasedOut && !o.neutered && o.def.keywords && o.def.keywords.has('ascend'))) {
+      this.you.blessing = true; this.note(`    ${this.name} gets the city's blessing`);
+    }
+    return !!this.you.blessing;
+  }
   sbaPass() {
+    this.ascendCheck();
     const T = this.table || this, own = !T.lookBack;
     if (own) T.lookBack = [];
     try {
@@ -1580,7 +1610,9 @@ class Game {
         // "Whenever one or more creatures you control deal combat damage to a player": once per player per combat.
         // "Whenever one or more Goblins you control attack": once per combat, however many attack.
         if (event === 'attack' && /^whenever one or more\b/i.test(String(rec.a.text || '').replace(/^[^—]*— /, ''))) {
-          const k = 'oa' + rec.idx, v = this.turnKey + ':' + (this.combat ? this.combat.index : 0);
+          // the attacking player's combat (another player's too: "Whenever one or more creatures attack", Roar of Resistance)
+          const ag = evt.controller === 'opp' && evt.opp && evt.opp.game ? evt.opp.game : this;
+          const k = 'oa' + rec.idx, v = ag.seat + ':' + (ag.combatsBegun || 0);     // one combat phase of that player (Game#combatPhase counts them)
           src.used = src.used || {};
           if (src.used[k] === v) continue;
           src.used[k] = v;
@@ -1591,6 +1623,10 @@ class Game {
           if (src.used[k] === v) continue;
           src.used[k] = v;
         }
+        // "Whenever one or more land cards are put into your graveyard from anywhere" (The Gitrog Monster): one trigger per
+        // batch of simultaneous events (603.2c), i.e. while one from this ability is still waiting to go on the stack. Not when
+        // the effect counts or names what happened ("that many", "those"): one instance would lose the others.
+        if (event !== 'attack' && event !== 'deal_combat_damage' && ONE_OR_MORE.test(String(rec.a.text || '').replace(/^[^—]*— /, '')) && !BATCH_REFERS.test(String(rec.a.text || '').replace(/^[^,]*,/, '')) && this.queue.some(q => q.src === src && q.rec === rec)) continue;
         // An ability that works from the graveyard ("return this card from your graveyard…") does not work anywhere else.
         if (rec.gy && src.zone !== 'graveyard') continue;
         this.queue.push({ src, rec, evt });
@@ -4400,6 +4436,8 @@ class Game {
     if (obj.zone !== 'graveyard' || (this.table && this.table.splitSecond())) return null;    // split second (702.61a)
     if (!this.upkeepOnly(rec.a)) return null;
     if (this.activationCondition(obj, rec.a) === false) return null;
+    // "Activate only as a sorcery" (Renew, Kheru Goldkeeper): your turn, a main phase, the stack empty (602.5d), as on the battlefield.
+    if ((rec.a.activation_limit === 'sorcery_only' || /\bactivate (?:this ability )?only as a sorcery\b|\band only as a sorcery\b/i.test(rec.a.text || '')) && this.table && !(this.table.active === this && (this.phase === 'main1' || this.phase === 'main2') && this.table.stack.length === 0 && !this.combat)) return null;
     const cost = parseCost((rec.a.cost || {}).mana);
     if (cost.x) return null;
     if (cost.phy.length) { this.skip(obj.def.name, 'Phyrexian mana in an ability activated from the graveyard is not paid'); return null; }
@@ -5312,6 +5350,8 @@ function actionEventCard(d) {
   if ((d.triggers || []).some(r => ['explores', 'exploits', 'searches_library'].includes(r.a.trigger && r.a.trigger.event))) return true;
   return ['triggers', 'activated', 'statics', 'loyaltyAbilities'].some(k => (d[k] || []).some(r => flat(r.a.effects).some(e => e.op === 'explore')));
 }
+const ONE_OR_MORE = /^whenever one or more\b/i;
+const BATCH_REFERS = /\b(?:that many|those|them|they|each of them|that much|for each|the number)\b/i;
 function restatedCond(rec) {
   if (rec._restated !== undefined) return rec._restated;
   // A damage trigger's condition that only repeats its head ("combat damage", "deals damage to an opponent"): read by damage-events.js.
@@ -5324,6 +5364,9 @@ function restatedCond(rec) {
   { const ev = rec.a.trigger && rec.a.trigger.event; if ((ev === 'exploits' || ev === 'explores') && /^(?:exploits an? (?:nontoken|non-?[a-z]+) creature|explores an? (?:non)?land card)$/.test(t) && head.split(',')[0].includes(t)) return (rec._restated = true); }
   // "a player draws their second card during their turn" (The Council of Four): the event alone does not say which card or spell it is.
   if (/\b(?:first|second|third|fourth|fifth)\b[a-z ]*?\b(?:cards?|spells?)\b/.test(t)) return (rec._restated = false);
+  // "this creature or another permanent enters from a graveyard" (River Kelpie): where it came from is not in the event's
+  // name; filter.condition reads it from the event (evt.from), so it is never just the head again.
+  if (/\benters? from\b|\bfrom (?:a|your|an opponent'?s) graveyard\b/.test(t)) return (rec._restated = false);
   return (rec._restated = !!t && !/^(?:if|as long as|unless|only|during|while)\b/.test(t) && /^(?:whenever|when) /i.test(String(rec.a.text || '').trim()) && head.startsWith(t) && /^[,.]/.test(head.slice(t.length)));
 }
 const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };

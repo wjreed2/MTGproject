@@ -189,7 +189,7 @@ function castCandidates(g) {
     if (o.foretold) { add(o, 'foretell'); continue; }
     if (o.plotted) { add(o, 'plot'); continue; }
     if (o.def.isLand) continue;
-    if (o.playableUntil >= g.turnSeq) add(o, 'exile');
+    if (g.exilePlayable(o)) add(o, 'exile');
     // Warped out at an end step: castable from exile on a later turn.
     if (o.warpedAt && o.warpedAt !== turnMark(g)) add(o, 'exile');
     if (o.onAdventure) add(o, 'hand');
@@ -480,7 +480,7 @@ function landCandidates(g) {
     if (o.def.backDef && o.def.backDef.isLand && o.def.layout === 'modal_dfc') out.push({ obj: o, back: true });
     else if (!o.def.isLand && o.def.backDef && o.def.backDef.isLand) out.push({ obj: o, back: true });
   }
-  for (const o of g.you.exile) if (o.def.isLand && o.playableUntil >= g.turnSeq) out.push({ obj: o });
+  for (const o of g.you.exile) if (o.def.isLand && g.exilePlayable(o)) out.push({ obj: o });
   const top = g.you.library[0];
   if (r.landsFromTop && top && top.def.isLand) out.push({ obj: top });
   for (const o of g.gyLands()) out.push({ obj: o });
