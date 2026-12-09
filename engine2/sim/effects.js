@@ -171,9 +171,10 @@ function later(g, ctx, when, fn) {
   else ((g.table && g.table.active) || g).endStep.push(f);
 }
 /** What a delayed trigger keeps of the effect that made it (the cards it exiled, what it made, X …): not its targets or flow. */
-const NOT_CARRIED = new Set(['picked', 'announced', 'announcing', 'next', 'prevDid', 'skipNext', 'aimed', 'aim', 'want', 'trigger', 'abilityText', 'evt', 'src', 'mayPay', 'resolveCount', 'replaceNext', 'lastCond', 'spell', 'phantom', 'tpPick', 'tpLast', 'tpFollow', 'anyPick']);
+const NOT_CARRIED = new Set(['picked', 'announced', 'announcing', 'next', 'prevDid', 'skipNext', 'aimed', 'aim', 'want', 'trigger', 'abilityText', 'evt', 'src', 'mayPay', 'resolveCount', 'replaceNext', 'lastCond', 'spell', 'phantom', 'tpPick', 'tpLast', 'tpFollow', 'anyPick', 'triggerRec']);
 function carryOf(ctx) { const c = {}; for (const k of Object.keys(ctx || {})) if (!NOT_CARRIED.has(k)) c[k] = ctx[k]; return c; }
 const NO_REGEN = /^(?:it|they|that creature|those creatures|the destroyed creatures?) can'?t be regenerated\.?$/i;
+const GY_TARGET = /\btarget\b[^.]*?\bcards? from (?:a|any|a single) graveyard\b/i;
 const PICK_ZONE = new WeakMap();     // a card chosen in a graveyard (or another zone): legal while it is still there
 // 400.7: an object that changes zones is a new object. A target remembers how many zone changes it had been through when it
 // was chosen (ctx.pickMoves); one that has left (and maybe come back: blinked in response) since is not that target any more.
@@ -261,6 +262,21 @@ function copyStackSpell(g, item, n, why, opts) {
   return true;
 }
 /** Choose the targets of an effect list now, without doing anything. */
+/** "Choose target creature card in your graveyard. If that card's mana value is …" (Meren of Clan Nel Toth): a branch whose own target is the card. */
+const isThatCardBranch = e => !!(e && e.op === 'branch' && e.target && e.target.object && e.target.object.zone === 'graveyard' && /\bthat card\b/i.test((e.condition && e.condition.text) || ''));
+/** Its card: one that meets the condition when there is one (the AI's preference), else any; the person is asked (chooseCards). */
+function chooseThatCard(g, e, ctx) {
+  const f = Object.assign({}, e.target.object, { zone: null, controller: null });
+  const cands = g.you.graveyard.filter(o => o !== ctx.src && F.matches(g, f, o, ctx.src));
+  if (!cands.length) return null;
+  const was = ctx.chosen;
+  const fits = cands.filter(o => { ctx.chosen = o; return F.condition(g, e.condition, ctx) === true; });
+  ctx.chosen = was;
+  // (the AI looks only at the ones that come back to the battlefield; the person may pick any of them)
+  const pool = g.isHuman ? cands : fits.length ? fits : cands;
+  const ask = g.isHuman ? `${ctx.src ? ctx.src.def.name + ': ' : ''}${String(e.text || 'choose target card').replace(/^\w/, ch => ch.toUpperCase())}${fits.length ? ' (would return: ' + fits.map(o => o.def.name).join(', ') + ')' : ''}` : undefined;
+  return g.pilot.chooseCards(g, pool, 1, fits.length ? 'battlefield' : 'hand', ask)[0] || null;
+}
 function announce(g, list, ctx) {
   if (!g.table) return;
   ctx.picked = ctx.picked || new Map(); ctx.announced = ctx.announced || new Set();
@@ -293,6 +309,7 @@ function announce(g, list, ctx) {
           continue;
         }
         if (e.op === 'branch' && e.sub && !e.condition) { walk(e.sub, depth + 1); continue; }
+        if (isThatCardBranch(e)) { const c = chooseThatCard(g, e, ctx); if (c) pin(g, ctx, e, [c]); else ctx.announced.add(e); continue; }
         // "If …, [target]": the target is chosen as it is cast all the same (its condition is checked on resolution), except
         // a clause the spell's own cost decides — "if this spell was kicked" — which has no target unless that was paid.
         if (e.op === 'branch' && e.sub && e.condition) {
@@ -687,6 +704,13 @@ const OPS = {
     return n > 0 && s !== 'none';
   },
   discard(g, e, ctx) {
+    // "Each player who can't discards a card" (Plaguecrafter): only the players the sacrifice before it found nothing for.
+    if (/^each (?:player|opponent) who can'?t$/i.test(String((e.condition && e.condition.text) || '').trim())) {
+      if (ctx.announcing || !ctx.couldntWho) return false;
+      const k = F.quantity(g, e.n, ctx, 1); let did = false;
+      for (const h of ctx.couldntWho) { if (h.eliminated) continue; const picks = h.pilot.chooseDiscard(h, Math.min(k, h.you.hand.length)); for (const o of picks) { h.discard(o); did = true; } if (picks.length) g.note(`    ${h.name} could not sacrifice and discards ${picks.length === 1 ? picks[0].def.name : picks.length + ' cards'}`); }
+      return did;
+    }
     // "Target player discards" is aimed at an opponent; "that player discards" (Sword of Feast and Famine) at the one just hit.
     const tp = e.target && e.target.who === 'target_player' && g.table && !/\byou discard\b/i.test(e.text || '');
     const s = tp ? (ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && /\bthat player\b/i.test(e.text || '') ? 'that' : 'opp1') : side(e, ctx, 'you');
@@ -1043,6 +1067,20 @@ const OPS = {
     }
     const f = e.target && e.target.object;
     const from = e.zone_from || (f && f.zone);
+    // "Exile target <kind> card from a graveyard" (Deathrite Shaman, Scavenging Ooze): a target (115.1) in any graveyard, yours
+    // included, chosen as the spell or ability goes on the stack (601.2c) and still in that graveyard as it resolves (608.2b).
+    if (from === 'graveyard' && f && GY_TARGET.test(String(e.text || '')) && !f.all) {
+      const n = (e.target && e.target.n_targets) || 1, ff = Object.assign({}, f, { zone: null, controller: null, all: null });
+      const games = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+      const picks = chosen(g, e, ctx, () => {
+        const cands = games.flatMap(h => h.you.graveyard.filter(c => c !== ctx.src && F.matches(h, ff, c, ctx.src)));
+        return cands.length ? g.pilot.chooseGraveyardTargets(g, cands, Math.min(n, cands.length), ctx.src) : [];
+      });
+      if (ctx.announcing) return false;
+      ctx.last = [];
+      for (const c of picks) { const h = games.find(x => x.you.graveyard.includes(c)); if (!h) continue; h.move(c, 'exile'); if (c.zone === 'exile') { ctx.last.push(c); g.note(`    exile ${c.def.name} from ${h.name}'s graveyard`); } }
+      return ctx.last.length > 0;
+    }
     if (ctx.announcing && (from === 'stack' || from === 'library' || from === 'graveyard' || from === 'hand' || (f && f.named))) return false;
     // "Exile <this spell's name>." as the last words of an instant or sorcery (Part the Waterveil): itself, from the stack.
     const selfSpell = ctx.spell && f && f.or_self && !f.types && ctx.src && ctx.src.zone === 'stack' && !ctx.src.def.isPermanent && new RegExp('(?:^|\\n|\\.\\s+)exile ' + String(cardName(ctx)).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.', 'i').test(String(ctx.src.def.text || ''));
@@ -1091,9 +1129,12 @@ const OPS = {
       if ((f && f.controller === 'opp') || who === 'target_player' || who === 'target_opponent' || who === 'each_opponent' || /opponent|target player|each player|all graveyards|from a graveyard/i.test(((f && f.text) || '') + (e.text || '') + ' ' + (/\bcard from a graveyard\b/i.test(ctx.abilityText || '') ? 'from a graveyard' : ''))) {
         // Graveyard hate: the fullest graveyard at the table (every opponent's, for "each").
         if (from !== 'graveyard' || !g.table || ctx.announcing) return false;
-        const opps = g.livingOpps().filter(p => p.game.you.graveyard.length);
+        // "Each player exiles … from their graveyard" / "all graveyards": your own graveyard is one of them.
+        const mine = who === 'each_player' || /\beach player\b|\ball graveyards\b/i.test(e.text || '');
+        const opps = (mine ? [{ game: g }] : []).concat(g.livingOpps()).filter(p => p.game.you.graveyard.length);
         if (!opps.length) return false;
         const every = who === 'each_opponent' || /each (opponent|player)|all graveyards/i.test(e.text || '');
+        if (every) ctx.exiledEach = [];
         const worth = c => (c.def.isCreature ? 3 : 0) + c.def.mv + (c.def.alternative.some(a => a.name === 'flashback') || c.def.gyAbilities.length ? 4 : 0);
         const ff2 = Object.assign({}, f, { zone: null, controller: null, all: null });
         const whole = (f && f.all) || /\b(target player'?s|that player'?s|their|each opponent'?s|all) graveyards?\b/i.test(e.text || '') && (!(e.target && e.target.n_targets) || !f || /^exile (target player|that player|target opponent)'?s graveyard\.?$/i.test((e.text || '').trim()));
@@ -1102,6 +1143,7 @@ const OPS = {
           const cands = p.game.you.graveyard.filter(c => F.matches(p.game, ff2, c, null)).sort((a, b) => worth(b) - worth(a));
           const take = whole ? cands : cands.slice(0, (e.target && e.target.n_targets) || F.quantity(g, e.n, ctx, 1) || 1);
           for (const c of take) { p.game.move(c, 'exile'); did++; ctx.last.push(c); }      // "if it was a creature card" reads the card taken
+          if (ctx.exiledEach) ctx.exiledEach.push({ h: p.game, cards: take.filter(c => c.zone === 'exile').map(c => ({ c, moves: c.moves || 0 })) });
           if (take.length) g.note(`    exile ${take.length === 1 ? take[0].def.name : take.length + ' cards'} from ${p.game.name}'s graveyard`);
         }
         return did > 0;
@@ -1307,6 +1349,9 @@ const OPS = {
         const has = g.livingOpps().map(p => ({ p, n: p.game.bf.filter(o => F.matches(p.game, Object.assign({}, f, { controller: null }), o, null)).length })).filter(x => x.n > 0).sort((a, b) => a.n - b.n);
         if (has.length) who = [has[0].p];
       }
+      // "Each player who can't discards a card" (Plaguecrafter): the players with nothing of the kind to sacrifice, decided
+      // before anyone sacrifices (all at once, 101.4).
+      if (!optional && !f.all) ctx.couldntWho = (s === 'all' ? [g] : []).concat(who.map(p => p.game)).filter(h => h && !h.bf.some(o => F.matches(h, Object.assign({}, f, { controller: null }), o, null)));
       for (const p of who) {
         const og = p.game;
         let cands = og.bf.filter(o => F.matches(og, Object.assign({}, f, { controller: null }, gm ? { text: null } : {}), o, null));
@@ -1796,6 +1841,15 @@ const OPS = {
     if (!cands.length) return false;
     const n = F.quantity(g, e.n, ctx, 1) || 1;
     // "Whenever another Dragon enters, create a token that's a copy of it" (Miirym): that one, not the best one out.
+    // "Whenever one or more other creatures you control enter, if they entered … from a graveyard, create a token that's a copy
+    // of one of them" (Twilight Diviner): the ones that entered together with the one that triggered it and meet the condition.
+    if (ctx.trigger && ctx.evt && ctx.evt.obj && /\bcopy of one of them\b/i.test(e.text || ctx.abilityText || '')) {
+      const eo = ctx.evt.obj, rec = ctx.triggerRec, tr = rec && rec.a && rec.a.trigger;
+      const them = eo.zone === 'battlefield' ? (eo.home || g).bf.filter(o => o === eo || (o.entryBatch === eo.entryBatch && o.zone === 'battlefield' && o !== ctx.src && (o.home || g) === (eo.home || g)
+        && (!tr || !tr.subject || F.matches(o.home || g, tr.subject, o, ctx.src)) && (!tr || !tr.condition || F.condition(o.home || g, tr.condition, Object.assign({}, ctx, { evt: Object.assign({}, ctx.evt, { obj: o, from: o.enteredFrom }) })) === true))) : [];
+      cands = them.filter(o => cands.includes(o) || o === eo);
+      if (!cands.length) return false;
+    }
     const it = ctx.trigger && ctx.evt && ctx.evt.obj && ctx.evt.obj !== ctx.src && ctx.evt.obj.zone === 'battlefield' && /copy of (it|that creature|that permanent)\b/i.test(ctx.abilityText || e.text || '') ? ctx.evt.obj : null;
     const [orig] = it ? [it] : aimed ? chosen(g, e, ctx, () => { ctx.copyTarget = true; try { return g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx); } finally { ctx.copyTarget = false; } }) : g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx);
     if (ctx.announcing || !orig) return false;
@@ -2311,6 +2365,16 @@ const OPS = {
     return fromGraveyard(g, e, ctx, e.zone_to || 'hand');
   },
   reanimate(g, e, ctx) {
+    // "…then puts all cards they exiled this way onto the battlefield" (Living Death): each player's own cards, still in exile
+    // as the same objects, onto that player's battlefield, all at once.
+    if (e.zone_from === 'exile' && ctx.exiledEach && /\bcards they exiled this way\b/i.test(e.text || '')) {
+      if (ctx.announcing) return false;
+      const back = ctx.exiledEach.map(x => ({ h: x.h, cs: x.cards.filter(y => y.c.zone === 'exile' && (y.c.moves || 0) === y.moves).map(y => y.c) }));
+      ctx.exiledEach = null; ctx.last = [];
+      for (const { h, cs } of back) for (const c of cs) { h.move(c, 'battlefield'); if (c.zone === 'battlefield') { ctx.last.push(c); g.note(`    ${c.def.name} → ${h.name}'s battlefield`); } }
+      for (const { h } of back) h.flush();
+      return ctx.last.length > 0;
+    }
     // "Return the top creature card of your graveyard to the battlefield" (Corpse Dance): no target; the newest creature card there.
     if (/^the top creature card of your graveyard$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) {
       if (ctx.announcing) return false;
@@ -2382,9 +2446,12 @@ const OPS = {
     // "Exile this Saga, then return it to the battlefield transformed under your control" (Tribute to Horobi, 714.4 aside: the
     // exile op before this one moved it): the card the ability's source was, now in exile, back face up.
     if ((e.zone_from === 'exile' && e.zone_to === 'battlefield' && /return this card transformed/i.test(e.text || ''))
-      || (e.zone_to === 'battlefield' && /^then return it to the battlefield transformed under your control\.?$/i.test(String(e.text || '').trim()) && ctx.src && ctx.src.zone === 'exile' && g.you.exile.includes(ctx.src))) {
+      || (e.zone_to === 'battlefield' && /^then return it to the battlefield transformed under your control\.?$/i.test(String(e.text || '').trim()) && ctx.src && ctx.src.zone === 'exile' && g.you.exile.includes(ctx.src))
+      // "When enchanted creature dies, return it …, then return this card to the battlefield transformed under your control"
+      // (Journey to Eternity): the Aura went to its owner's graveyard (704.5m) before the trigger resolved; that card, back face up.
+      || (ctx.src && ctx.src.zone === 'graveyard' && g.you.graveyard.includes(ctx.src) && /\breturn this card to the battlefield transformed under your control\b/i.test(String(e.text || '') + ' ' + (ctx.abilityText || '')))) {
       const o = ctx.src;
-      if (ctx.announcing || !o || o.zone !== 'exile' || !(o.frontDef || o.def).backDef) return false;
+      if (ctx.announcing || !o || (o.zone !== 'exile' && o.zone !== 'graveyard') || !(o.frontDef || o.def).backDef) return false;
       if (o.frontDef) { o.def = o.frontDef; o.frontDef = null; }
       const back = o.def.backDef; o.frontDef = o.def; o.def = back;
       g.move(o, 'battlefield'); if (o.zone !== 'battlefield') { o.def = o.frontDef; o.frontDef = null; return false; }
@@ -4199,21 +4266,38 @@ function winterReturn(g) {
 // Braids, Arisen Nightmare: sacrifice something cheap; each opponent either sacrifices a permanent sharing a type
 // with it or loses 2 life and hands you a card.
 const BRAIDS = /each opponent may sacrifice a permanent (?:of their choice )?that shares a card type with it/i;
-function braidsEnd(g, ctx) {
+function braidsEnd(g, ctx, list) {
   if (!g.table) return false;
-  const lands = g.bf.filter(o => o.def.isLand).length;
-  const worth = o => (o.isToken ? 0 : g.isCreature(o) && o.def.mv <= 2 ? 1 + o.def.mv : o.def.isLand && lands >= 9 && o.def.supertypes.has('basic') ? 4 : null);
-  const mine = g.bf.filter(o => o !== ctx.src && !o.isCommander && worth(o) != null).sort((x, y) => worth(x) - worth(y))[0];
-  if (!mine) return false;
-  const kinds = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker'].filter(t => mine.def.types.has(t));
-  g.sacrifice(mine);
-  let cards = 0;
-  for (const p of g.livingOpps()) {
-    const spare = p.game.bf.find(o => o.isToken && kinds.some(t => o.def.types.has(t)));
-    if (spare) { p.game.sacrifice(spare); g.note(`    ${p.game.name} sacrifices ${spare.def.name}`); }
-    else { g.loseLifeOpp(p, 2); cards++; g.note(`    ${p.game.name} loses 2`); }
-  }
-  if (cards) { g.note(`    draw ${cards}`); g.draw(cards); }
+  // Each sentence runs in its own coverage frame (engine2/sim/coverage.js), credited only for what it really did.
+  const part = (e, fn) => { const fr = e && COV.COV.on ? COV.enter(g, e, ctx) : null; let r = false; try { r = fn(); ctx.prevDid = !!r; } finally { if (fr) COV.leave(fr, ctx); } return r; };
+  const branch = list && list[1] && list[1].op === 'branch' ? list[1] : null, sub = (branch && branch.sub) || [];
+  const KINDS = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker'];
+  let pick = null, kinds = [];
+  // "You may sacrifice an artifact, creature, enchantment, land, or planeswalker": any of yours (Braids too); the person is asked.
+  const did = part(list && list[0], () => {
+    const mine = g.bf.filter(o => o.zone === 'battlefield' && KINDS.some(t => o.def.types.has(t)));
+    pick = mine.length ? g.pilot.chooseMaySacrifice(g, mine, ctx.src, { why: 'braids' }) : null;
+    if (!pick || !mine.includes(pick)) return false;
+    kinds = KINDS.filter(t => pick.def.types.has(t));     // its card types as it last existed (608.2h)
+    return g.sacrifice(pick);
+  });
+  if (!did) return false;
+  part(branch, () => {
+    // "If you do, each opponent may sacrifice a permanent of their choice that shares a card type with it": in turn order (101.4),
+    // then all at once. "For each opponent who doesn't, that player loses 2 life and you draw a card."
+    const answers = [];
+    for (const p of g.livingOpps()) {
+      const og = p.game, cands = og.bf.filter(o => kinds.some(t => o.def.types.has(t)));
+      const s = cands.length ? og.pilot.chooseMaySacrifice(og, cands, ctx.src, { why: 'braids_answer', kinds, shares: pick }) : null;
+      answers.push({ p, s: s && cands.includes(s) ? s : null });
+    }
+    part(sub[0], () => { let n = 0; for (const a of answers) if (a.s && a.p.game.sacrifice(a.s)) { n++; g.note(`    ${a.p.game.name} sacrifices ${a.s.def.name}`); } else a.s = null; return n > 0; });
+    const lost = answers.filter(a => !a.s);
+    part(sub[1], () => { for (const { p } of lost) { g.loseLifeOpp(p, 2); g.note(`    ${p.game.name} does not sacrifice and loses 2 life`); } return lost.length > 0; });
+    part(sub[2], () => { if (!lost.length) return false; g.note(`    draw ${lost.length}`); g.draw(lost.length); return true; });
+    g.table.settle();
+    return true;
+  });
   return true;
 }
 
@@ -4298,7 +4382,7 @@ function thoseOp(g, e, ctx) {
   return Object.assign({}, e, { target: Object.assign({}, e.target, { n_targets: undefined, up_to: undefined, object: { types: f.types, all: true, among: ctx.those, amongAt: ctx.thoseAt } }) });
 }
 function runList(g, list, ctx) {
-  if (ctx.trigger && !ctx.announcing && list && list.length && BRAIDS.test(ctx.abilityText || '') && list[0].op === 'sacrifice_forced') return braidsEnd(g, ctx);
+  if (ctx.trigger && !ctx.announcing && list && list.length && BRAIDS.test(ctx.abilityText || '') && list[0].op === 'sacrifice_forced') return braidsEnd(g, ctx, list);
   if (ctx.trigger && !ctx.announcing && list && list.length && WINTER.test(ctx.abilityText || '') && list[0].op === 'exile') return winterReturn(g);
   let any = false;
   if (ctx.phantom == null) ctx.phantom = (list || []).some(isPhantom);
@@ -4569,14 +4653,13 @@ function runList(g, list, ctx) {
     }
     // "Choose target creature card in your graveyard. If that card's mana value is … return it to the battlefield.
     //  Otherwise, put it into your hand." (Meren): choose the card first; both arms then act on it.
-    if (e.op === 'branch' && e.target && e.target.object && e.target.object.zone === 'graveyard' && /\bthat card\b/i.test((e.condition && e.condition.text) || '')) {
+    // The card is a target (115.1): chosen as the trigger goes on the stack (announce: chooseThatCard), and if it has left the
+    // graveyard by then (a new object, 400.7) the ability does nothing (608.2b).
+    if (isThatCardBranch(e)) {
       if (ctx.announcing) return did;
-      const f = Object.assign({}, e.target.object, { zone: null, controller: null });
-      const cands = g.you.graveyard.filter(o => o !== ctx.src && F.matches(g, f, o, ctx.src));
-      if (!cands.length) { ctx.lastCond = null; ctx.skipChosen = true; ctx.prevDid = false; continue; }
-      ctx.chosen = null;
-      const fits = cands.filter(o => { ctx.chosen = o; const r = F.condition(g, e.condition, ctx); return r === true; });
-      ctx.chosen = g.pilot.chooseCards(g, fits.length ? fits : cands, 1, fits.length ? 'battlefield' : 'hand')[0] || null;
+      const pinned = ctx.picked && ctx.announced && ctx.announced.has(e);
+      ctx.chosen = pinned ? (ctx.picked.get(e) || []).filter(o => legalTarget(g, o, ctx))[0] || null : chooseThatCard(g, e, ctx);
+      if (!ctx.chosen) { ctx.lastCond = null; ctx.skipChosen = true; ctx.prevDid = false; continue; }
       ctx.skipChosen = false;
     }
     if (ctx.skipChosen && e.condition && /^otherwise\b/i.test(String(e.condition.text || '').trim())) { ctx.skipChosen = false; continue; }
