@@ -107,6 +107,7 @@ function qualOf(q, find) {
   else if ((m = eat(/\s+with mana value (?:less than or )?equal to (?:(\d+) plus )?(?:the sacrificed creature'?s|that (?:aura|creature|card|enchantment|artifact)'?s?|the (?:exiled|destroyed) creature'?s)(?: mana value)?/))) find.mv = { op: /less than/.test(m[0]) ? '<=' : '=', ref: /sacrificed/.test(m[0]) ? 'sac' : 'evt', plus: m[1] ? +m[1] : 0 };
   else if ((m = eat(/\s+with mana value less than or equal to that (aura|creature|card)\b/))) find.mv = { op: '<=', ref: 'evt', plus: 0 };
   else if ((m = eat(/\s+with (?:the same mana value as|mana value equal to) (?:this card|~|this creature)(?:'s mana value)?/))) find.mv = { op: '=', ref: 'self', plus: 0 };
+  else if ((m = eat(/\s+with lesser mana value\b/))) find.mv = { op: '<', ref: 'evt', plus: 0 };
   else if ((m = eat(/\s+with mana value (\d+)\b(?! or)/))) find.mv = { op: '=', n: +m[1] };
   if ((m = eat(/\s+with (power|toughness) (\d+) or (less|greater)/))) find.stat = { k: m[1], op: m[3] === 'less' ? '<=' : '>=', n: +m[2] };
   if ((m = eat(/\s+with mana cost ((?:\{[^}]+\}(?:,? or )?)+)/))) find.costs = m[1].split(/,? or /).map(x => x.trim());
@@ -273,7 +274,8 @@ function read(e, a, def, done) {
     if (mm) { rd.form = 'replace'; rd.top = numOf(mm[1]); rd.scope = 'opps'; if (rd.top == null) rd.unread = 'searches the top: ' + mm[1]; return rd; } }
   if (/\b(?:manifest|cloak)\b/.test(own + ' ' + lc(e.keyword))) { rd.form = 'by'; rd.by = /cloak/.test(own) ? 'cloak' : 'manifest'; return rd; }
   // the sentence(s) that hold this effect: its own words, else the ability's sentence that searches
-  let i = own ? ss.findIndex(x => strip(x).includes(own) || own.includes(strip(x))) : ss.findIndex((x, k) => /\bsearch(?:es)?\b/.test(x) && !(done && done.has(k)));
+  // an effect whose words span several sentences ("Choose target creature. When that creature dies this turn, search …"): the one that searches
+  let i = own ? ss.findIndex(x => (strip(x).includes(own) || own.includes(strip(x))) && (/\bsearch/.test(x) || !/\bsearch/.test(own))) : ss.findIndex((x, k) => /\bsearch(?:es)?\b/.test(x) && !(done && done.has(k)));
   if (i < 0 && own) i = ss.findIndex(x => strip(x).includes(own.slice(0, 30)));
   // a search whose words are only partly in the effect ("put it onto the battlefield tapped, then shuffle"): the sentence
   // that holds them starts with the search
@@ -292,7 +294,7 @@ function read(e, a, def, done) {
     if (done && done.has(i) && !/\bsearch/.test(own)) { rd.form = 'part'; return rd; }
     // the sentences after it that go on about the found cards ("Put one into your hand and the other into your graveyard. Then shuffle.")
     let j = i + 1;
-    while (i >= 0 && j < ss.length && /^(?:then |put |puts |reveal |exile |that player shuffles|shuffle)/.test(ss[j]) && !/\bsearch/.test(ss[j])) { s += ', ' + strip(ss[j]); j++; }
+    while (i >= 0 && j < ss.length && /^(?:then |put |puts |reveal |exile |that player shuffles|shuffle)/.test(ss[j]) && !/\bsearch/.test(ss[j]) && !/^puts? .*\bfrom (?:your|their|a player's) (?:hand|graveyard)\b/.test(ss[j])) { s += ', ' + strip(ss[j]); j++; }
     if (done && i >= 0) for (let k = i; k < j; k++) done.add(k);
     if (/^if you search your library this way, shuffle$/.test(s)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
     const all = []; const flat = xs => { for (const x of xs || []) if (x) { all.push(x); flat(x.sub); if (x.then) flat([].concat(x.then)); if (x.else) flat([].concat(x.else)); } }; flat(a && a.effects);
@@ -332,7 +334,7 @@ function parse(def) {
 function fits(find, d, env) {
   if (!find || find.any) return true;
   if (find.alts && !find.alts.some(a => altFits(a, d))) return false;
-  if (find.mv) { const n = env.mv; if (n == null) return false; const v = d.mv || 0; if (find.mv.op === '<=' ? v > n : find.mv.op === '>=' ? v < n : v !== n) return false; }
+  if (find.mv) { const n = env.mv; if (n == null) return false; const v = d.mv || 0; if (find.mv.op === '<=' ? v > n : find.mv.op === '<' ? v >= n : find.mv.op === '>=' ? v < n : v !== n) return false; }
   if (find.name) { const want = find.name === 'self' ? lc(env.selfName) : find.name; if (lc(d.name) !== want) return false; }
   if (find.stat) { const v = env.stat ? env.stat(d, find.stat.k) : null; if (v == null || (find.stat.op === '<=' ? v > find.stat.n : v < find.stat.n)) return false; }
   if (find.costs && !find.costs.includes(lc(d.cost && d.cost.raw))) return false;   // "mana cost {0}": printed {0} only (a card with no mana cost has none, 202.1b)
@@ -360,4 +362,10 @@ function altFits(a, d) {
 /** Is there a stated quality (701.23b: the searcher may find fewer), or only a number of cards (701.23d)? */
 const quality = find => !!find && !find.any;
 
-module.exports = { parse, read, fits, quality, descOf, BASIC_TYPES };
+/** The words a seat is asked with for a "may search" (shown to that seat, so it is in the second person). */
+function askOf(text) {
+  const t = lc(text).replace(/\.$/, '').replace(/^.*?\bmay search\b/, 'search').replace(/\b(?:their|that player's|its controller's|his or her) library\b/, 'your library').replace(/\b(?:their|that player's|its controller's) (graveyard|hand)\b/g, 'your $1');
+  return /^search\b/.test(t) ? 'you may ' + t : null;
+}
+
+module.exports = { askOf, parse, read, fits, quality, descOf, BASIC_TYPES };

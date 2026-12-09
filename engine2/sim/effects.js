@@ -2844,7 +2844,9 @@ const OPS = {
       if (rd.find && rd.find.notNamesOf) env.notNames = new Set(who.bf.filter(o => F.hasSub(who, o, rd.find.notNamesOf) || o.def.types.has(rd.find.notNamesOf)).map(o => o.def.name));
       if (rd.per === 'searchers' && !ctx.searchers) continue;                // no opponent searched: nothing to search for
       if (rd.may) {
-        const yes = who.pilot.chooseMay ? who.pilot.chooseMay(who, { src: ctx.src }, 'search ' + (lib === who ? 'your' : lib.name + "'s") + ' library') : true;
+        const ask = (lib === who && RSL.askOf(e.text)) || 'search ' + (lib === who ? 'your' : lib.name + "'s") + ' library';
+        // no chooser: a seat already rich in lands lets a land go by (the tempting offer's restraint)
+        const yes = who.pilot.chooseMay ? who.pilot.chooseMay(who, { src: ctx.src }, ask) : !((rd.whose === 'opps' || rd.whose === 'each') && rd.to === 'battlefield' && rd.find.alts && rd.find.alts.every(x => x.types.includes('land')) && who.bf.filter(o => o.def.isLand).length >= 9);
         if (!yes) { g.note(`    ${who.name} doesn't search`); continue; }
       }
       searchers++; ctx.searched = true;
@@ -2856,7 +2858,6 @@ const OPS = {
       if (rd.zones.includes('graveyard')) pool = pool.concat(lib.you.graveyard);
       let cands = pool.filter(o => RSL.fits(rd.find, o.def, env));
       let n = rd.n === 'all' ? cands.length : rd.n === 'data' ? F.quantity(g, e.n, ctx, null) : rd.n;
-      if (rd.per === 'searchers' && n != null) n *= ctx.searchers || 0;      // "for each opponent who searches a library this way" (701.23h)
       if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'search: how many'); continue; }
       if (rd.find.diffNames) { const seen = new Set(); cands = cands.filter(o => !seen.has(o.def.name) && seen.add(o.def.name)); }
       let to = rd.to === 'split' ? rd.split.to : rd.to;
@@ -2874,7 +2875,7 @@ const OPS = {
       if (rd.find.totalMv != null) { let sum = 0; picks = picks.filter(o => (sum + (o.def.mv || 0) <= rd.find.totalMv) && ((sum += o.def.mv || 0), true)); }
       if (picks.length < must) for (const o of cands) if (picks.length < must && !picks.includes(o)) picks.push(o);
       if (rd.find.diffNames) { const seen = new Set(); picks = picks.filter(o => !seen.has(o.def.name) && seen.add(o.def.name)); }
-      if (picks.length) g.note(`    ${who.name} searches${lib !== who ? ' ' + lib.name + "'s" : ''} library: ${rd.reveal ? picks.map(o => o.def.name).join(', ') + ' (revealed)' : picks.length + ' card' + (picks.length > 1 ? 's' : '')}`);
+      if (picks.length) g.note(`    ${who.name} searches${lib !== who ? ' ' + lib.name + "'s" : ''} library: ${picks.length + ' card' + (picks.length > 1 ? 's' : '') + (rd.reveal ? ' (revealed)' : '')}`);
       else g.note(`    ${who.name} searches${lib !== who ? ' ' + lib.name + "'s" : ''} library and finds nothing`);
       // where they go
       const put = (o, where, tapped) => {
