@@ -883,7 +883,7 @@ class Game {
       obj.gainedActs = obj.gainedMana = null;                                      // abilities it gained itself (Urza's Saga) leave with it
       obj.lastCounters = obj.counters ? Object.assign({}, obj.counters) : null;    // last known: "put its counters on …" (Broodguard Elite)
       if (obj.mods) for (const m of obj.mods) if (m.undo) m.undo();          // a colour change ends with the permanent (400.7)
-      obj.leftHost = obj.attachedTo || null;                                   // last known: what this Aura enchanted ("that creature's controller sacrifices it", Animate Dead)
+      obj.leftHost = obj.attachedTo || null; obj.raisedBy = null;                                   // last known: what this Aura enchanted ("that creature's controller sacrifices it", Animate Dead)
       obj.attachedTo = null; obj.tapped = false; obj.damage = 0; obj.deathtouched = false; obj.mods = null; obj.counters = null; obj.attacking = false; obj.sick = false; obj.used = null; obj.suspected = false;
       if (this.combat) { const i = this.combat.attackers.indexOf(obj); if (i >= 0) this.combat.attackers.splice(i, 1); }
     }

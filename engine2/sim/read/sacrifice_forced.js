@@ -22,7 +22,7 @@
 //   who      'you' | 'each_player' | 'each_opponent' | 'target_player' | 'target_opponent' | 'that_player' (the player the
 //            ability is about: its chosen player, the trigger's player) | 'defending' | 'controller' (the controller of the
 //            object named, "that creature's controller") | 'source_ctl' (a damage source's controller, Phyrexian Obliterator)
-//            | 'any_opp' ("any opponent may", first who does) | 'any_player'
+//            | 'any_opp' ("any opponent may", first who does) | 'any_player' | 'you_and_chosen' (you and the opponent "Choose an opponent." named)
 //   may      the player may decline ("you may sacrifice", "target opponent may sacrifice")
 //   n        how many: a number, or null when the data's `e.n` is the amount (X, "that many", "for each …"); `any` "any
 //            number of"; `half` 'up' | 'down' ("half the creatures they control, rounded up")
@@ -219,12 +219,17 @@ function classify(e, rd, w0, at, def, a) {
   if (/\bunless\b/.test(cond) && !rd.unless) rd.unless = cond.replace(/^unless /, '');
   // a second action the data holds as its own effect ("sacrifice it and draw two cards", "…, then draw a card")
   w = w.replace(/,? (?:and|then) (?:you )?(?:draw|gain|create|destroy|return|put|it deals|deals|exile|search|scry|mill|untap|tap|lose)\b.*$/, '');
+  // "Target player loses 1 life, discards a card, then sacrifices a permanent" (Undercity Plague): a third-person verb with
+  // no subject continues the sentence's subject, which the data names.
+  { const SUBJ = { each_opponent: 'each opponent', target_opponent: 'target opponent', each_player: 'each player', target_player: 'target player' };
+    if (/^(?:may )?sacrifices /.test(w) && SUBJ[who0]) w = SUBJ[who0] + ' ' + w; }
   rd.words = w;
 
   // ---- who ----
   const WHO = [
     [/^(?:you )?(may )?sacrifices? /, 'you'],
     [/^each player (may )?sacrifices? /, 'each_player'],
+    [/^(?:choose an opponent\. )?you and that (?:player|opponent) each (may )?sacrifices? /, 'you_and_chosen'],   // Infernal Offering
     [/^(?:each opponent|each other player|each foe) (may )?sacrifices? /, 'each_opponent'],
     [/^target player (may )?sacrifices? /, 'target_player'],
     [/^target opponent (may )?sacrifices? /, 'target_opponent'],

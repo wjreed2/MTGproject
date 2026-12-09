@@ -1665,7 +1665,7 @@ const OPS = {
       let objs = [];
       if (rd.of === 'last') objs = (ctx.last || []).slice();
       else if (rd.of === 'evt') objs = ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : [];
-      else if (rd.of === 'host') { const h0 = ctx.src && (ctx.src.attachedTo || (ctx.src.zone !== 'battlefield' && ctx.src.leftHost) || ctx.src.lastHost); objs = h0 ? [h0] : ctx.evt && ctx.evt.obj && ctx.evt.obj !== ctx.src ? [ctx.evt.obj] : []; }
+      else if (rd.of === 'host') { const raised = ctx.src && (g.table ? g.table.games : [g]).flatMap(h => h.bf).find(o => o.raisedBy === ctx.src); const h0 = ctx.src && (ctx.src.attachedTo || (ctx.src.zone !== 'battlefield' && ctx.src.leftHost) || ctx.src.lastHost || raised); objs = h0 ? [h0] : ctx.evt && ctx.evt.obj && ctx.evt.obj !== ctx.src ? [ctx.evt.obj] : []; }
       else if (rd.of === 'target') { if (ctx.picked) for (const v of ctx.picked.values()) for (const o of [].concat(v || [])) if (o && o.def && !o.kind && !objs.includes(o)) objs.push(o); if (!objs.length && ctx.aimed) objs = ctx.aimed.slice(); }
       objs = objs.filter(o => o && o.def && o.zone === 'battlefield');
       if (!objs.length) return false;
@@ -1725,6 +1725,8 @@ const OPS = {
     switch (rd.who) {
       case 'you': players = [g]; break;
       case 'each_player': players = seatsFrom(living()); break;
+      // "Choose an opponent. You and that player each sacrifice a creature" (Infernal Offering): in turn order
+      case 'you_and_chosen': { const p = g.table ? chooseOppNow(g, e, ctx) : null; players = seatsFrom([g].concat(p && p.game ? [p.game] : [])); break; }
       case 'each_opponent': case 'any_opp': players = seatsFrom(g.livingOpps().map(p => p.game)); break;
       // "Any number of target opponents each sacrifice …" (Will of the Abzan): every opponent that can be targeted (KNOWN GAP: the
       // person is not offered to spare one)
@@ -5103,6 +5105,7 @@ function fromGraveyard(g, e, ctx, to) {
         const p = g.borrow(owner, o, 'quiet'); if (!p) continue;
         g.move(p, 'battlefield', tapped ? { tapped: true } : undefined); ctx.last.push(p);
       }
+      for (const o of ctx.last) if (o && ctx.src) o.raisedBy = ctx.src;   // "that creature" of the Aura that raised it (Necromancy, when unattached)
       if (ctx.last.length) g.note(`    onto the battlefield under your control: ${ctx.last.map(o => o.def.name).join(', ')}`);
       return ctx.last.length > 0;
     } }
