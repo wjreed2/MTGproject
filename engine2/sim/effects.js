@@ -6850,4 +6850,13 @@ function isDrawWatch(e) { return !!e && e.op === 'grant_ability' && DRAW_WATCH.t
   };
 }
 
+// P12 (603.6a): what one op puts onto the battlefield enters together. Its etb / landfall events wait until the op is done
+// (Game#enterTogether), so each of those permanents sees the others enter ("whenever another creature enters").
+for (const op of Object.keys(OPS)) {
+  const f = OPS[op];
+  if (typeof f !== 'function') continue;
+  const w = function (g, e, ctx) { return ctx && ctx.announcing || !g || !g.enterTogether ? f.apply(this, arguments) : g.enterTogether(() => f.apply(this, arguments)); };
+  for (const k of Object.keys(f)) w[k] = f[k];
+  OPS[op] = w;
+}
 module.exports = { legalModes, hexFromBlocks, copySpellAim, copySpellKindOk, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, animateLand };
