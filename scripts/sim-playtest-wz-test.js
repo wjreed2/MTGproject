@@ -326,5 +326,86 @@ console.log('Tomb Tyrant — "Other Zombies you control get +1/+1. / {2}{B}, {T}
   check('"at random": no one chooses, and each of the three came back in some game', !seen.has('CHOSEN') && seen.size === 3, [...seen]);
 }
 
+
+// ───────────────────────────── the same patterns on other cards (PROCESS.md: three matching cards each) ─────────────────────────────
+console.log('shared patterns: reveal until N cards; "for each <kind> counter on this <permanent>"; delayed "return it to its owner\'s hand"; "except it\'s a N/N <colour> <Type>"; "Activate only during your turn"; "At the beginning of …, if …, you may"');
+const libTop = (me, names) => { const top = names.map(n => me.you.library.find(o => o.def.name === n)); me.you.library = top.concat(me.you.library.filter(o => !top.includes(o))); return top; };
+
+{
+  const { t, g, put } = pod([['Hermit Druid', 'Opt', 'Hill Giant'], ['Memnite']]);
+  const [me] = g; lands(me, put, 'Forest', 1);
+  const hd = put(me, 'Hermit Druid'); me.flush();
+  libTop(me, ['Opt', 'Hill Giant', 'Forest', 'Island']);
+  activate(t, me, hd, 0);
+  check('Hermit Druid: until a basic land card (Forest, third): the Forest into the hand, Opt and Hill Giant into the graveyard', me.you.hand.some(o => o.def.name === 'Forest') && ['Opt', 'Hill Giant'].every(n => me.you.graveyard.some(o => o.def.name === n)) && me.you.library[0].def.name === 'Island', [me.you.graveyard.map(o => o.def.name), me.you.library[0].def.name]);
+}
+{
+  const { t, g, put } = pod([['Avenging Druid', 'Opt', 'Hill Giant'], ['Memnite']]);
+  const [me, op] = g;
+  const ad = put(me, 'Avenging Druid'); me.flush(); sick0(me);
+  libTop(me, ['Opt', 'Forest', 'Hill Giant']);
+  const lands0 = me.bf.filter(o => o.def.isLand).length;
+  attackWith(t, me, [[ad, op]]);
+  check('Avenging Druid: deals damage to an opponent, reveal until a land card: the Forest onto the battlefield, Opt into the graveyard, Hill Giant on top', me.bf.filter(o => o.def.isLand).length === lands0 + 1 && me.you.graveyard.some(o => o.def.name === 'Opt') && me.you.library[0].def.name === 'Hill Giant', [me.you.graveyard.map(o => o.def.name), me.you.library[0].def.name]);
+}
+{
+  const { t, g, put } = pod([['Assemble the Legion'], ['Memnite']]);
+  const [me] = g; put(me, 'Assemble the Legion'); me.flush();
+  const up = () => { t.active = me; me.phase = 'upkeep'; me.emit('upkeep', {}); resolveAll(t, me); me.phase = 'main1'; };
+  up(); up();
+  check('Assemble the Legion: "for each muster counter on this enchantment": 1 then 2 Soldiers (3)', tokens(me).length === 3, tokens(me).length);
+}
+
+
+{
+  // delayed "return it / that card to its owner's hand at the beginning of the next end step" on other cards
+  const { t, g, put } = pod([['Liesa, Forgotten Archangel', 'Hill Giant', 'Rienne, Angel of Rebirth', 'The Locust God'], ['Memnite']]);
+  const [me] = g;
+  put(me, 'Liesa, Forgotten Archangel'); const hg = put(me, 'Hill Giant'); me.flush();
+  me.destroy(hg); resolveAll(t, me);
+  t.active = me; me.phase = 'end'; me.emit('end_step', {}); me.runAt(me.endStep); resolveAll(t, me);
+  check('…at the next end step "return that card to its owner\'s hand": Hill Giant in hand', hg.zone === 'hand', hg.zone);
+  me.phase = 'main1';
+  const lg = put(me, 'The Locust God'); me.flush(); me.destroy(lg); resolveAll(t, me);
+  t.active = me; me.phase = 'end'; me.emit('end_step', {}); me.runAt(me.endStep); resolveAll(t, me);
+  check('The Locust God dies: back in its owner\'s hand at the next end step', lg.zone === 'hand', lg.zone);
+}
+{
+  const { t, g, put } = pod([['Rienne, Angel of Rebirth', 'The Locust God'], ['Memnite']]);
+  const [me] = g; put(me, 'Rienne, Angel of Rebirth'); const lg = put(me, 'The Locust God'); me.flush();
+  me.destroy(lg); resolveAll(t, me);
+  t.active = me; me.phase = 'end'; me.emit('end_step', {}); me.runAt(me.endStep); resolveAll(t, me);
+  check('Rienne: another multicoloured creature (The Locust God) dies: back in hand at the next end step', lg.zone === 'hand', lg.zone);
+}
+
+{
+  // "Activate only during your turn": any time in your turn, never in another's
+  const { t, g, put } = pod([['Sanctum of Eternity', 'Hoofprints of the Stag'], ['Memnite']]);
+  const [me, op] = g; lands(me, put, 'Plains', 4);
+  const sa = put(me, 'Sanctum of Eternity'), hp = put(me, 'Hoofprints of the Stag'); me.flush(); hp.counters = { hoofprint: 4 };
+  const recS = sa.def.activated[0], recH = hp.def.activated.find(r => /hoofprint counters/i.test(r.a.text || ''));
+  t.active = me; me.phase = 'combat';
+  const sOk = !!me.activatable(sa, recS), hOk = !!me.activatable(hp, recH);
+  t.active = op; me.phase = 'opp';
+  const sNo = !me.activatable(sa, recS), hNo = !me.activatable(hp, recH);
+  check('Hoofprints of the Stag: during your combat yes, on an opponent\'s turn no', hOk && hNo, [hOk, hNo]);
+  check('Sanctum of Eternity: on an opponent\'s turn no (your turn: only with a commander of yours to target)', sNo, [sOk, sNo]);
+}
+{
+  const { t, g, put } = pod([['M.O.D.O.K.'], ['Memnite']]);
+  const [me, op] = g; const mo = put(me, 'M.O.D.O.K.'); me.flush();
+  const rec = mo.def.activated.find(r => /connive/i.test(r.a.text || ''));
+  t.active = me; me.phase = 'combat'; const yes = !!(rec && me.activatable(mo, rec));
+  t.active = op; me.phase = 'opp'; const no = !(rec && me.activatable(mo, rec));
+  check('M.O.D.O.K. (in Vren): pay 3 life: connive — during your turn (combat too), not on an opponent\'s', yes && no, [yes, no]);
+}
+{
+  // "At the beginning of …, if …, you may …": the "you may" is asked (live pilots); declined: nothing happens
+  const { t, g, put } = pod([['Nether Spirit', 'Luminarch Ascension'], ['Memnite']]);
+  const [me, op] = g; const la = put(me, 'Luminarch Ascension'); me.flush();
+  const asked2 = []; me.pilot.chooseMay = (gg, ctx, txt) => { asked2.push(txt); return false; };
+  t.active = op; me.phase = 'opp'; op.phase = 'end'; op.emit('end_step', {}); me.emit('end_step', {}); resolveAll(t, me);
+  check('Luminarch Ascension: an opponent\'s end step, no life lost: "you may put a quest counter" asked; declined: none', asked2.length >= 1 && !((la.counters || {}).quest), [asked2, la.counters]);
+}
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
