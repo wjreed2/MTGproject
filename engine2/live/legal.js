@@ -37,16 +37,10 @@ function sorceryTiming(g) {
   return !!T && T.active === g && (g.phase === 'main1' || g.phase === 'main2') && T.stack.length === 0 && !g.combat;
 }
 /** Instant speed for this spell: an instant, flash, or a permanent of theirs granting flash. */
-function instantSpell(g, def) {
+function instantSpell(g, def, obj) {
   if (!def) return false;
   if (def.types.has('instant') || def.keywords.has('flash')) return true;
-  for (const o of g.bf) {
-    const m = /\byou may cast ([a-z ]*?)spells as though they had flash\b/i.exec(o.def.text || '');
-    if (!m) continue;
-    const w = m[1].trim().toLowerCase();
-    if (!w || (w.includes('creature') && def.isCreature) || (w.includes('noncreature') && !def.isCreature) || def.types.has(w.replace(/ $/, ''))) return true;
-  }
-  return !!(g.flashOk && g.flashOk(def));                     // a permission for this turn / until their next turn (Game#flashOk)
+  return !!(g.flashOk && g.flashOk(def, obj));                // the card's own, a permanent's, or a permission for this turn (Game#flashOk)
 }
 
 /** Run engine reads that might log "not modelled" without logging (the human seat collects them instead). */
@@ -527,7 +521,7 @@ function legalActions(g, opts) {
     // Face down it is a 2/2 creature spell (sorcery speed); foretelling is a special action any time you have priority on your turn.
     const special = c.mode === 'foretell_exile' || c.mode === 'plot_exile', fd = c.mode === 'facedown';
     if (split && !special) continue;
-    const inst = c.mode === 'plot_exile' || c.mode === 'plot' ? false : special ? T.active === g : fd ? false : instantSpell(g, c.def);   // plot: only as a sorcery (702.170a, d)
+    const inst = c.mode === 'plot_exile' || c.mode === 'plot' ? false : special ? T.active === g : fd ? false : instantSpell(g, c.def, c.obj);   // plot: only as a sorcery (702.170a, d)
     if (!inst && !sorcery) continue;
     const info = quietly(g, () => { try { return castInfo(g, c.obj, c.mode); } catch (_) { return null; } });
     if (!info) continue;
@@ -679,7 +673,7 @@ function whyNotCast(g, obj, mode) {
     if (!substCondition(g, sb.cond)) return `${name}: ${String(sb.cond || 'its condition').replace(/\.$/, '')} — not now`;
     const short = sb.parts.find(p => p.kind !== 'life' && substCands(g, obj, p).length < p.n);
     if (short) return `${name}: you cannot ${short.text} now`;
-    if (!instantSpell(g, def) && !sorceryTiming(g)) return `${name} is a sorcery-speed spell: only in your own main phase with an empty stack`;
+    if (!instantSpell(g, def, obj) && !sorceryTiming(g)) return `${name} is a sorcery-speed spell: only in your own main phase with an empty stack`;
     return quietly(g, () => substInfo(g, obj)) ? null : `${name}: ${sb.text} — not now`;
   }
   if (mode === 'fuse' || mode === 'awaken') {
@@ -698,12 +692,12 @@ function whyNotCast(g, obj, mode) {
     if (obj.zone !== 'hand') return `${name}: ${mode === 'alt' ? 'that cost' : mode} is only from your hand`;
     if (mode === 'alt' && !altReady(g, obj, a)) return `${name}: ${String((a.condition || {}).text || 'its condition').replace(/\.$/, '')} — not now`;
     if (mode === 'emerge' && !emergeCands(g).length) return `${name}: emerge needs a creature of yours to sacrifice`;
-    if (!instantSpell(g, def) && !sorceryTiming(g)) return `${name} is a sorcery-speed spell: only in your own main phase with an empty stack`;
+    if (!instantSpell(g, def, obj) && !sorceryTiming(g)) return `${name} is a sorcery-speed spell: only in your own main phase with an empty stack`;
     const best = quietly(g, () => altInfo(g, obj, mode));
     if (!best) return `${name} (${MODE_WORD[mode]}) ${manaReason(g, mode === 'emerge' ? Object.assign(altCost(a), { generic: Math.max(0, altCost(a).generic - Math.max(0, ...emergeCands(g).map(o => o.def.mv || 0))) }) : altCost(a), obj)}`;
     return null;
   }
-  if (!instantSpell(g, def) && !sorceryTiming(g)) {
+  if (!instantSpell(g, def, obj) && !sorceryTiming(g)) {
     if (T.active !== g) return `${name} is a sorcery-speed spell: only in your own main phase`;
     if (T.stack.length) return `${name} is a sorcery-speed spell: the stack must be empty`;
     return `${name} is a sorcery-speed spell: only in a main phase`;

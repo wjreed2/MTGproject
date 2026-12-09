@@ -154,6 +154,41 @@ function read(e, a, def) {
   if (rd.kw === 'hexproof from') { rd.unread = 'hexproof from: quality not given: ' + (text || at); return (e.rd = rd); }
   if (rd.kw === 'toxic') { rd.form = 'toxic'; const n = parseInt(param, 10); rd.toxicN = Number.isFinite(n) ? n : null; if (rd.toxicN == null) rd.unread = 'toxic amount not read: ' + (param || text); return (e.rd = rd); }
   if (rd.kw === 'ward') { rd.form = 'ward'; rd.ward = param || (/\bward\s*((?:\{[^}]+\})+|[—–-][^."(]+)/i.exec(text) || [])[1] || null; return (e.rd = rd); }
+  // ── flash as a permission to cast (Game#flashOk reads every form) ──
+  if (rd.kw === 'flash') {
+    const la = at.toLowerCase(), nm = def && def.name ? String(def.name).split(' // ')[0].toLowerCase() : '\u0000';
+    // the card's own "Flash" line, filed as a grant to itself: the keyword is on the card (def.keywords)
+    if (/^flash(?:\s*\(.*\))?$/i.test(at.trim())) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
+    // "You may cast this spell as though it had flash [if …]" / "<Name> has flash as long as …": the card itself, under
+    // `cond` (the condition's words; null = always). `sacLate`: "If you cast it any time a sorcery couldn't have been
+    // cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step."
+    const selfM = /\byou may cast (?:this spell|this creature|it) (?:without paying its mana cost and )?as though it had flash\b/.test(la)
+      || /\b(?:this spell|this creature) has flash as long as\b/.test(la) || la.includes(nm + ' has flash as long as');
+    if (selfM && !/\bif you cast a spell this way\b/.test(la)) {
+      let cond = e.condition && e.condition.text ? String(e.condition.text) : null;
+      if (!cond) { const m = /as though it had flash if ([^.(]+)/i.exec(at) || /has flash as long as ([^.(]+)/i.exec(at) || /^as long as ([^,]+), you may cast this spell/i.exec(at); if (m) cond = 'if ' + m[1].trim(); }
+      if (cond && !/^(?:as long as|if)\s/i.test(cond.trim())) cond = null;                 // (the data sometimes repeats the sentence as its "condition")
+      rd.form = 'self_flash'; rd.cond = cond ? cond.trim().replace(/^(?:as long as|if)\s+/i, 'if ').replace(/[.,]\s*$/, '').toLowerCase() : null; rd.sacLate = /any time a sorcery couldn.?t have been cast/.test((def && def.text ? String(def.text) : at).toLowerCase());
+      // conditions that turn on things the game does not track: a crime, a cost paid as it is cast, teamwork, being attacked
+      if (rd.cond && /committed a crime|\bif you pay\b|teamwork|is attacking you/.test(rd.cond)) rd.unread = 'granted flash: its condition is not tracked: ' + rd.cond;
+      return (e.rd = rd);
+    }
+    // "The next sorcery spell you cast this turn can be cast as though it had flash" (Quicken, Savage Summoning, Scout's
+    // Warning): a permission for this turn used up by the first spell cast with it (`next`)
+    const nx = /\bthe next (?:(creature|sorcery|instant|artifact|enchantment|noncreature) )?(?:spell|card) you (?:cast|play) this turn can be (?:cast|played) as though it had flash\b/.exec(la);
+    if (nx) { rd.form = 'flash_turn'; rd.until = 'eot'; rd.spellType = nx[1] || null; rd.next = true; return (e.rd = rd); }
+    // "Any player may cast spells as though they had flash" (Tidal Barracuda)
+    if (kind === 'static' && /\bany player may cast spells as though they had flash\b/.test(la)) { rd.form = 'cast_flash'; rd.spellType = null; rd.anyPlayer = true; return (e.rd = rd); }
+    // "Creature cards you own that aren't on the battlefield have flash" (Teferi, Mage of Zhalfir)
+    { const m = /^(creature|artifact|enchantment|sorcery) cards you own that aren'?t on the battlefield have flash\b/.exec(la); if (kind === 'static' && m) { rd.form = 'cast_flash'; rd.spellType = m[1]; return (e.rd = rd); } }
+    // "You may cast the first creature spell you cast each turn as though it had flash" (The Blue Spirit)
+    { const m = /\byou may cast the first (?:(creature|noncreature|artifact|enchantment|sorcery) )?spell you cast each turn as though it had flash\b/.exec(la); if (kind === 'static' && m) { rd.form = 'cast_flash'; rd.spellType = m[1] || null; rd.firstEachTurn = true; return (e.rd = rd); } }
+    // "You may cast Aura spells with enchant creature as though they had flash" (Rootwater Shaman)
+    if (kind === 'static' && /\byou may cast aura spells with enchant creature as though they had flash\b/.test(la)) { rd.form = 'cast_flash'; rd.spellType = 'aura'; rd.enchant = 'creature'; return (e.rd = rd); }
+    // an instant's or sorcery's own "You may cast [sorcery] spells this turn as though they had flash" (Borne Upon a Wind)
+    { const m = /\byou may cast (?:([a-z]+) )?spells this turn as though they had flash\b/.exec((text || at).toLowerCase());
+      if (m && (kind !== 'static' || (def && !def.isPermanent))) { rd.form = 'flash_turn'; rd.until = 'eot'; rd.spellType = m[1] || null; return (e.rd = rd); } }
+  }
   // "You may cast [noncreature] spells as though they had flash" (a static): a cast permission, read by live/legal.js for the
   // person (the AI casts at sorcery speed anyway). Not a keyword on a permanent: the static path grants nothing.
   if (rd.kw === 'flash' && kind === 'static') {

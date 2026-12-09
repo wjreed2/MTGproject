@@ -919,6 +919,11 @@ function condition(g, cond, ctx) {
     if (/^if you control a commander as you cast this spell$/.test(t)) return controlsCommander(g);
     // "If you control a commander, you may cast this spell without paying its mana cost" (Deflecting Swat; 903.3d: a commander on your battlefield)
     if (/^if you control a commander$/.test(t)) return controlsCommander(g);
+    // "if you control a green or blue permanent" (Hungering Yeti), "if you control a permanent with flash" (Mutual Destruction)
+    { const m = /^if you control an? (white|blue|black|red|green)(?: or (white|blue|black|red|green))? permanent$/.exec(t);
+      if (m) { const L = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, cs = [m[1], m[2]].filter(Boolean).map(c => L[c]); return g.bf.some(o => cs.some(c => (g.colorsOf ? g.colorsOf(o) : o.def.colors || []).includes(c))); } }
+    { const m = /^if you control an? (permanent|creature) with (flash|flying|haste|trample|deathtouch|lifelink|vigilance|reach|menace|defender)$/.exec(t);
+      if (m) return g.bf.some(o => (m[1] === 'permanent' || g.isCreature(o)) && (m[2] === 'flash' ? o.def.keywords.has('flash') : g.hasKw(o, m[2]))); }
     sm = /^if an opponent was dealt (\d+) or more damage this turn$/.exec(t);
     if (sm) return g.opps.some(o => (o.lostKey === g.turnKey ? o.lostTurn : 0) >= +sm[1]);
     if (/^if it entered untapped$/.test(t) && about0) return !about0.tapped;

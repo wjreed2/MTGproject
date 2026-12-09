@@ -2377,10 +2377,55 @@ class Game {
    * though they had flash" (Alchemist's Refuge), "Until your next turn, you may cast sorcery spells …" (Teferi): g.flashTurn
    * (read/grant_keyword.js 'flash_turn'). A static's permission is read by live/legal.js instantSpell.
    */
-  flashOk(def) {
-    const t = f => !f.type || (f.type === 'creature' ? def.isCreature : f.type === 'noncreature' ? !def.isCreature : def.types.has(f.type));
+  flashOk(def, obj) {
+    if (!def) return false;
+    const t = f => !f.type || (f.type === 'creature' ? def.isCreature : f.type === 'noncreature' ? !def.isCreature : def.types.has(f.type) || (def.subLc || []).includes(f.type));
     const now = this.table ? this.table.turnId() : this.turnKey;
-    return (this.flashTurn || []).some(f => (f.seq != null ? f.seq === (this.turnSeq || 0) : f.key === now) && t(f));
+    if ((this.flashTurn || []).some(f => (f.seq != null ? f.seq === (this.turnSeq || 0) : f.key === now) && t(f))) return true;
+    // the card's own "You may cast this spell as though it had flash [if …]" (read/grant_keyword.js 'self_flash')
+    for (const r of def.statics || []) for (const e of (r.a && r.a.effects) || []) {
+      const rd = e.op === 'grant_keyword' && e.rd && e.rd.form === 'self_flash' ? e.rd : null;
+      if (!rd) continue;
+      if (!rd.cond) return true;
+      let ok = null; try { ok = F.condition(this, { text: rd.cond }, { src: obj || null }); } catch (_) { ok = null; }
+      if (ok === true) return true;
+      if (ok === null) this.skip(def.name, 'flash condition: ' + rd.cond);
+    }
+    // a permanent's "You may cast [creature] spells as though they had flash" ('cast_flash'): ours, or anyone's for "any player"
+    const perms = this.bf.map(o => [o, true]).concat(this.table ? this.foreignBf().map(o => [o, false]) : []);
+    for (const [o, mine] of perms) for (const r of o.def.statics || []) for (const e of (r.a && r.a.effects) || []) {
+      const rd = e.op === 'grant_keyword' && e.rd && e.rd.form === 'cast_flash' ? e.rd : null;
+      if (!rd || !(mine || rd.anyPlayer) || !this.active(o, r)) continue;
+      const w = rd.spellType;
+      if (w && !(w === 'creature' ? def.isCreature : w === 'noncreature' ? !def.isCreature : def.types.has(w) || (def.subLc || []).includes(w))) continue;
+      if (rd.enchant && !new RegExp('\\benchant ' + rd.enchant + '\\b', 'i').test(def.text || '')) continue;
+      if (rd.firstEachTurn && (this.castKinds || {})[(w || 'spell') + ':' + now]) continue;
+      return true;
+    }
+    return false;
+  }
+  /** Could a sorcery be cast now: this player's main phase, an empty stack (307.1)? */
+  sorceryTime() { const T = this.table; return T ? T.active === this && (this.phase === 'main1' || this.phase === 'main2') && T.stack.length === 0 && !this.combat : (this.phase === 'main1' || this.phase === 'main2'); }
+  /**
+   * A spell is being cast (Game#cast, before it goes on the stack): what its flash permissions need recorded. A "next
+   * spell" permission is used up by a spell that needed it; "the first creature spell each turn" is counted; a card cast
+   * with its own flash when a sorcery could not be is sacrificed at the next cleanup step (Necromancy: `sacLate`).
+   */
+  noteFlashCast(obj) {
+    const def = obj.def, now = this.table ? this.table.turnId() : this.turnKey, late = !this.sorceryTime();
+    const native = def.types.has('instant') || def.keywords.has('flash');
+    if (late && !native && this.flashTurn) {
+      const t = f => !f.type || (f.type === 'creature' ? def.isCreature : f.type === 'noncreature' ? !def.isCreature : def.types.has(f.type) || (def.subLc || []).includes(f.type));
+      const live = f => (f.seq != null ? f.seq === (this.turnSeq || 0) : f.key === now) && t(f);
+      if (!this.flashTurn.some(f => live(f) && !f.next)) { const i = this.flashTurn.findIndex(f => live(f) && f.next); if (i >= 0) { this.flashTurn.splice(i, 1); this.note(`    (the "next spell … as though it had flash" is used)`); } }
+    }
+    if (late && !native && (def.statics || []).some(r => ((r.a && r.a.effects) || []).some(e => e.rd && e.rd.form === 'self_flash' && e.rd.sacLate))) obj.sacAtCleanup = now;
+    this.castKinds = this.castKinds || {};
+    for (const k of ['spell', def.isCreature ? 'creature' : 'noncreature'].concat([...def.types])) this.castKinds[k + ':' + now] = true;
+  }
+  /** Cleanup step: a permanent cast "any time a sorcery couldn't have been cast" with its own flash is sacrificed (Necromancy). */
+  sacLateFlash() {
+    for (const o of this.bf.slice()) if (o.sacAtCleanup) { o.sacAtCleanup = null; this.note(`${o.def.name} was cast when a sorcery could not be: it is sacrificed (cleanup step)`); this.sacrifice ? this.sacrifice(o) : this.move(o, 'graveyard'); }
   }
   /** A Vehicle's crew number: its own, or a granted one (Kotori: "Vehicles you control have crew 2"), the lowest (any one may be used). */
   crewOf(o) {
@@ -3607,6 +3652,7 @@ class Game {
   }
   cast(obj, info, opts) {
     if (info.mode === 'faceup') return this.payFaceUp(info.opt);          // turning a face-down permanent up is not a spell
+    this.noteFlashCast(obj);
     const castFrom = obj.zone;   // hand, graveyard, library, exile, command — "whenever you cast a spell from your graveyard" cares
     const realName = obj.def.name;
     if (info.mode === 'facedown') this.putFaceDown(obj, info.morph);
@@ -5156,6 +5202,7 @@ class Game {
       const hl = this.table && this.table.locked(this, 'hand_minus');
       const maxHand = Math.max(0, this.maxHandSize() - (hl ? hl.reduce((n, x) => n + x.l.n, 0) : 0));
       if (!this.noMaxHand() && this.you.hand.length > maxHand) for (const o of this.pilot.chooseDiscard(this, this.you.hand.length - maxHand)) this.discard(o);
+      this.sacLateFlash();
       for (const o of this.bf) { o.damage = 0; this.expireMods(o, m => m.until === 'eot'); if (o.cloneUntil) { o.def = o.frontDef; o.frontDef = null; o.cloneUntil = null; } }
       for (const o of this.you.exile.slice()) if (o.playableUntil && o.playableUntil <= this.turnSeq) o.playableUntil = 0;
       this.dirty(); this.flush();
