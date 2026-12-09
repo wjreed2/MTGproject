@@ -1422,11 +1422,11 @@ console.log('Every card tried — owner-deck cards the per-card pass found');
   const me = g[0], op = g[1]; put(me, 'Forest'); put(me, 'Forest'); const sj = put(me, "Serpent's Soul-Jar");
   const theirs = put(op, 'Llanowar Elves'); const n = me.takeControl(theirs, {}); me.flush();
   me.destroy(n); me.flush();
-  const ex = me.you.exile.find(o => o.def.name === 'Llanowar Elves');
+  const ex = me.you.exile.find(o => o.def.name === 'Llanowar Elves'), marked = !!ex && ex.exiledWith === sj;   // (read while it is exiled: a card that leaves exile is a new object, 400.7)
   const rec = sj.def.activated.find(r => /cast a creature spell/i.test(r.a.text || '')), info = rec && me.activatable(sj, rec);
   if (info) { me.activate(sj, rec, info); me.flush(); }
   const c1 = ex && me.castable(ex, 'exile'); if (c1) { me.cast(ex, c1); me.flush(); }
-  check("Serpent's Soul-Jar: an opponent's Elf we controlled dies — their card is exiled with the Jar and we cast it", !!ex && ex.exiledWith === sj && theirs.zone === 'limbo' && !!c1 && me.bf.some(o => o.def.name === 'Llanowar Elves') && !skipsOf(me, "Serpent's Soul-Jar").length,
+  check("Serpent's Soul-Jar: an opponent's Elf we controlled dies — their card is exiled with the Jar and we cast it", !!ex && marked && theirs.zone === 'limbo' && !!c1 && me.bf.some(o => o.def.name === 'Llanowar Elves') && !skipsOf(me, "Serpent's Soul-Jar").length,
     { ex: !!ex, mark: !!(ex && ex.exiledWith === sj), theirs: theirs.zone, c1: !!c1, skips: skipsOf(me, "Serpent's Soul-Jar") });
 }
 
