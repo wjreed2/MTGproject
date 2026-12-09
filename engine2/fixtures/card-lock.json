@@ -76,7 +76,6 @@
      "the engine can't yet do: Whenever another creature you control enters, you gain 1 life and get {E} (an energy counter)."
     ],
     "Ingenious Artillerist": [
-     "the deck check never saw this work: Whenever one or more artifacts you control enter, this creature deals that much damage to each opponent.",
      "the engine can't yet do: Whenever one or more artifacts you control enter, this creature deals that much damage to each opponent."
     ],
     "Kirol, Attentive First-Year": [
@@ -203,10 +202,6 @@
      "the deck check never saw this work: Repartee — Whenever you cast an instant or sorcery spell that targets a creature, create a 1/1 white and black Inkling creature token with flying.",
      "the engine can't yet do: Repartee — Whenever you cast an instant or sorcery spell that targets a creature, create a 1/1 white and black Inkling creature token with flying."
     ],
-    "Legion Leadership": [
-     "the deck check never saw this work: Until end of turn, double target creature's power and it gains first strike.",
-     "the engine can't yet do: Until end of turn, double target creature's power and it gains first strike."
-    ],
     "Leyline of Resonance": [
      "the deck check never saw this work: Whenever you cast an instant or sorcery spell that targets only a single creature you control, copy that spell.",
      "the engine can't yet do: Whenever you cast an instant or sorcery spell that targets only a single creature you control, copy that spell."
@@ -232,10 +227,6 @@
     "Sunforger": [
      "the deck check never saw this work: {R}{W}, Unattach this Equipment: Search your library for a red or white instant card with mana value 4 or less and cast that card without paying its mana cost.",
      "the engine can't yet do: {R}{W}, Unattach this Equipment: Search your library for a red or white instant card with mana value 4 or less and cast that card without paying its mana cost."
-    ],
-    "Unleash Fury": [
-     "the deck check never saw this work: Double the power of target creature until end of turn.",
-     "the engine can't yet do: Double the power of target creature until end of turn."
     ],
     "Zada, Hedron Grinder": [
      "the deck check never saw this work: Whenever you cast an instant or sorcery spell that targets only Zada, copy that spell for each other creature you control that the spell could target."
@@ -1088,9 +1079,6 @@
     "Adaptive Automaton": [
      "the engine can't yet do: This creature is the chosen type in addition to its other types."
     ],
-    "Battered Golem": [
-     "the deck check never saw this work: Whenever an artifact enters, you may untap this creature."
-    ],
     "Blood Moon": [
      "the engine can't yet do: Nonbasic lands are Mountains."
     ],
@@ -1615,10 +1603,11 @@
     ],
     "The Deck of Many Things": [
      "the deck check never saw this work: 1—9 | Return a card at random from your graveyard to your hand.",
+     "the deck check never saw this work: 20 | Put a creature card from any graveyard onto the battlefield under your control.",
      "the deck check never saw this work: If the result is 0 or less, discard your hand.",
      "the deck check never saw this work: When that creature dies, its owner loses the game.",
-     "the engine can't yet do: If the result is 0 or less, discard your hand.",
-     "the engine can't yet do: When that creature dies, its owner loses the game."
+     "the engine can't yet do: 1—9 | Return a card at random from your graveyard to your hand.",
+     "the engine can't yet do: If the result is 0 or less, discard your hand."
     ],
     "Thunderwave": [
      "the deck check never saw this work: 10—19 | You may choose a creature.",
@@ -1736,10 +1725,6 @@
     "Runic Armasaur": [
      "the deck check never saw this work: Whenever an opponent activates an ability of a creature or land that isn't a mana ability, you may draw a card."
     ],
-    "The Skullspore Nexus": [
-     "the deck check never saw this work: {2}, {T}: Double target creature's power until end of turn.",
-     "the engine can't yet do: {2}, {T}: Double target creature's power until end of turn."
-    ],
     "Topiary Stomper": [
      "the deck check never saw this work: This creature can't attack or block unless you control seven or more lands."
     ],
@@ -1849,9 +1834,6 @@
      "the deck check never saw this work: For each of them, create a token that's a copy of it.",
      "the deck check never saw this work: III — Choose any number of artifact tokens and/or creature tokens you control with different names.",
      "the engine can't yet do: III — Choose any number of artifact tokens and/or creature tokens you control with different names."
-    ],
-    "Boseiju Reaches Skyward": [
-     "the deck check never saw this work: III — Exile this Saga, then return it to the battlefield transformed under your control."
     ],
     "Calix, Destiny's Hand": [
      "the deck check never saw this work: −3: Exile target creature or enchantment you don't control until target enchantment you control leaves the battlefield.",
@@ -2614,10 +2596,6 @@
     "Finale of Revelation": [
      "the deck check never saw this work: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game.",
      "the engine can't yet do: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game."
-    ],
-    "Invert // Invent": [
-     "the deck check never saw this work: Switch the power and toughness of each of up to two target creatures until end of turn.",
-     "the engine can't yet do: Switch the power and toughness of each of up to two target creatures until end of turn."
     ],
     "Jaya's Immolating Inferno": [
      "the deck check never saw this work: Jaya's Immolating Inferno deals X damage to each of up to three targets.",
@@ -4663,9 +4641,6 @@
     "Cryptek": [
      "the deck check never saw this work: {1}{B}, {T}: Choose another target artifact creature you control."
     ],
-    "Defile": [
-     "the deck check never saw this work: Target creature gets -1/-1 until end of turn for each Swamp you control."
-    ],
     "Endless Atlas": [
      "the deck check never saw this work: {2}, {T}: Draw a card.",
      "the engine can't yet do: Activate only if you control three or more lands with the same name."
@@ -4886,10 +4861,6 @@
     ],
     "Hideous Taskmaster": [
      "the deck check never saw this work: When you cast this spell, for each opponent, gain control of up to one target creature that player controls until end of turn."
-    ],
-    "Inversion Behemoth": [
-     "the deck check never saw this work: At the beginning of combat on your turn, switch the power and toughness of each of any number of target creatures until end of turn.",
-     "the engine can't yet do: At the beginning of combat on your turn, switch the power and toughness of each of any number of target creatures until end of turn."
     ],
     "Kozilek's Return": [
      "the deck check never saw this work: Whenever you cast an Eldrazi creature spell with mana value 7 or greater, you may exile this card from your graveyard."
@@ -5502,9 +5473,6 @@
     ],
     "Deadly Dispute": [
      "the deck check never saw this work: Draw two cards and create a Treasure token."
-    ],
-    "Defile": [
-     "the deck check never saw this work: Target creature gets -1/-1 until end of turn for each Swamp you control."
     ],
     "Foraging Wickermaw": [
      "the engine can't yet do: When this creature enters, surveil 1. {1}: Add one mana of any color. This creature becomes that color until end of turn. Activate only once each turn."
