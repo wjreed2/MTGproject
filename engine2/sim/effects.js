@@ -262,6 +262,21 @@ function copyStackSpell(g, item, n, why, opts) {
   return true;
 }
 /** Choose the targets of an effect list now, without doing anything. */
+/** "Choose target creature card in your graveyard. If that card's mana value is …" (Meren of Clan Nel Toth): a branch whose own target is the card. */
+const isThatCardBranch = e => !!(e && e.op === 'branch' && e.target && e.target.object && e.target.object.zone === 'graveyard' && /\bthat card\b/i.test((e.condition && e.condition.text) || ''));
+/** Its card: one that meets the condition when there is one (the AI's preference), else any; the person is asked (chooseCards). */
+function chooseThatCard(g, e, ctx) {
+  const f = Object.assign({}, e.target.object, { zone: null, controller: null });
+  const cands = g.you.graveyard.filter(o => o !== ctx.src && F.matches(g, f, o, ctx.src));
+  if (!cands.length) return null;
+  const was = ctx.chosen;
+  const fits = cands.filter(o => { ctx.chosen = o; return F.condition(g, e.condition, ctx) === true; });
+  ctx.chosen = was;
+  // (the AI looks only at the ones that come back to the battlefield; the person may pick any of them)
+  const pool = g.isHuman ? cands : fits.length ? fits : cands;
+  const ask = g.isHuman ? `${ctx.src ? ctx.src.def.name + ': ' : ''}${String(e.text || 'choose target card').replace(/^\w/, ch => ch.toUpperCase())}${fits.length ? ' (would return: ' + fits.map(o => o.def.name).join(', ') + ')' : ''}` : undefined;
+  return g.pilot.chooseCards(g, pool, 1, fits.length ? 'battlefield' : 'hand', ask)[0] || null;
+}
 function announce(g, list, ctx) {
   if (!g.table) return;
   ctx.picked = ctx.picked || new Map(); ctx.announced = ctx.announced || new Set();
@@ -294,6 +309,7 @@ function announce(g, list, ctx) {
           continue;
         }
         if (e.op === 'branch' && e.sub && !e.condition) { walk(e.sub, depth + 1); continue; }
+        if (isThatCardBranch(e)) { const c = chooseThatCard(g, e, ctx); if (c) pin(g, ctx, e, [c]); else ctx.announced.add(e); continue; }
         // "If …, [target]": the target is chosen as it is cast all the same (its condition is checked on resolution), except
         // a clause the spell's own cost decides — "if this spell was kicked" — which has no target unless that was paid.
         if (e.op === 'branch' && e.sub && e.condition) {
@@ -4605,14 +4621,13 @@ function runList(g, list, ctx) {
     }
     // "Choose target creature card in your graveyard. If that card's mana value is … return it to the battlefield.
     //  Otherwise, put it into your hand." (Meren): choose the card first; both arms then act on it.
-    if (e.op === 'branch' && e.target && e.target.object && e.target.object.zone === 'graveyard' && /\bthat card\b/i.test((e.condition && e.condition.text) || '')) {
+    // The card is a target (115.1): chosen as the trigger goes on the stack (announce: chooseThatCard), and if it has left the
+    // graveyard by then (a new object, 400.7) the ability does nothing (608.2b).
+    if (isThatCardBranch(e)) {
       if (ctx.announcing) return did;
-      const f = Object.assign({}, e.target.object, { zone: null, controller: null });
-      const cands = g.you.graveyard.filter(o => o !== ctx.src && F.matches(g, f, o, ctx.src));
-      if (!cands.length) { ctx.lastCond = null; ctx.skipChosen = true; ctx.prevDid = false; continue; }
-      ctx.chosen = null;
-      const fits = cands.filter(o => { ctx.chosen = o; const r = F.condition(g, e.condition, ctx); return r === true; });
-      ctx.chosen = g.pilot.chooseCards(g, fits.length ? fits : cands, 1, fits.length ? 'battlefield' : 'hand')[0] || null;
+      const pinned = ctx.picked && ctx.announced && ctx.announced.has(e);
+      ctx.chosen = pinned ? (ctx.picked.get(e) || []).filter(o => legalTarget(g, o, ctx))[0] || null : chooseThatCard(g, e, ctx);
+      if (!ctx.chosen) { ctx.lastCond = null; ctx.skipChosen = true; ctx.prevDid = false; continue; }
       ctx.skipChosen = false;
     }
     if (ctx.skipChosen && e.condition && /^otherwise\b/i.test(String(e.condition.text || '').trim())) { ctx.skipChosen = false; continue; }

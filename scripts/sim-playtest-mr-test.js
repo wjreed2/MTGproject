@@ -182,3 +182,37 @@ console.log('Twilight Diviner');
   const toks = me.bf.filter(o => o.isToken);
   check('one or more creatures enter from a graveyard together: one token, a copy of one of them', toks.length === 1 && ['Hill Giant','Ornithopter'].includes(toks[0].def.name), toks.map(o => o.def.name));
 }
+
+console.log('Meren of Clan Nel Toth');
+const merenEnd = (t, g, m) => { const rec = m.def.triggers.find(r => r.a.trigger.event === 'end_step'); g.queue.push({ src: m, rec, evt: { controller: 'you' } }); settle(t, g); t.run(); g.flush(); };
+{
+  const { t, g, put } = pod([['Meren of Clan Nel Toth','Hill Giant','Llanowar Elves','Elvish Mystic'],['Gravecrawler']]); const [me, a] = g;
+  const m = put(me,'Meren of Clan Nel Toth'), elf = put(me,'Llanowar Elves'), theirs = put(a,'Gravecrawler');
+  me.destroy(elf); settle(t,me); t.run();
+  check('whenever another creature you control dies, you get an experience counter', (me.you.pcounters || {}).experience === 1, me.you.pcounters);
+  a.destroy(theirs); settle(t,me); t.run();
+  check('an opponent\'s creature dying gives none', (me.you.pcounters || {}).experience === 1, me.you.pcounters);
+  const giant = put(me,'Hill Giant','graveyard');
+  let offered = null; me.isHuman = true; me.pilot.chooseCards = (gg, cs) => { offered = cs.slice(); return cs.includes(giant) ? [giant] : cs.slice(0, 1); };
+  merenEnd(t, me, m);
+  check('the person is offered every creature card in their graveyard (Hill Giant and Llanowar Elves), not only ones that would return', !!offered && offered.includes(giant) && offered.includes(elf), offered && offered.map(o => o.def.name));
+  check('end step: target creature card with mana value greater than your experience counters (Hill Giant, 4 > 1) goes to your hand', giant.zone === 'hand', giant.zone);
+  me.isHuman = false; me.pilot.chooseCards = (gg, cs) => { offered = cs.slice(); return cs.slice(0, 1); };
+  merenEnd(t, me, m);
+  check('the AI prefers a card that would return to the battlefield', offered.length === 1 && offered[0] === elf, offered.map(o => o.def.name));
+  check('mana value less than or equal to your experience counters (Llanowar Elves, 1 ≤ 1): returned to the battlefield', elf.zone === 'battlefield', elf.zone);
+}
+{
+  // the card is a target, chosen as the trigger goes on the stack; gone by resolution (a new object): nothing happens
+  const { t, g, put } = pod([['Meren of Clan Nel Toth','Hill Giant','Llanowar Elves'],['Island']]); const [me] = g;
+  const m = put(me,'Meren of Clan Nel Toth'), giant = put(me,'Hill Giant','graveyard'), elf = put(me,'Llanowar Elves','graveyard');
+  me.you.pcounters = { experience: 0 };
+  me.pilot.chooseCards = (gg, cs) => cs.includes(giant) ? [giant] : cs.slice(0, 1);
+  const rec = m.def.triggers.find(r => r.a.trigger.event === 'end_step');
+  me.queue.push({ src: m, rec, evt: { controller: 'you' } }); t.collect();
+  const it = t.stack[t.stack.length - 1];
+  check('target chosen as the trigger goes on the stack (Hill Giant)', !!it && [...(it.ctx.picked || new Map()).values()].flat().includes(giant), it && it.label);
+  me.move(giant, 'exile'); me.move(giant, 'graveyard');
+  t.run(); me.flush();
+  check('the target left the graveyard and came back: neither half happens (not to hand, Llanowar Elves untouched)', giant.zone === 'graveyard' && elf.zone === 'graveyard', [giant.zone, elf.zone]);
+}

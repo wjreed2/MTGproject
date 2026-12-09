@@ -3335,6 +3335,17 @@ for (const c of require('./fixtures/playtest-cards-mr.json').cards) if (!ALL.has
   check('…choosing none: nothing sacrificed and the AI loses no life', !!no.q && at(no.T, 0, 'Hill Giant') === 'battlefield' && at(no.T, 0, 'Llanowar Elves') === 'battlefield' && no.T.games[1].you.life === 40, { life: no.T.games[1].you.life });
 }
 
+{
+  // Meren of Clan Nel Toth: at the person's end step they choose target creature card in their graveyard; both offered (not only the one that would return)
+  let q = null;
+  const { T, A } = scenario(deckOf(['Meren of Clan Nel Toth', 'Hill Giant', 'Llanowar Elves'], 'Swamp'), [deckOf([], 'Island')],
+    { 0: { battlefield: ['Swamp', 'Meren of Clan Nel Toth'], graveyard: ['Hill Giant', 'Llanowar Elves'] }, 1: {} },
+    { turn() { return null; },
+      ask(p) { if (p.kind === 'choose' && /Meren/.test(p.text || '') && !q) { q = p; const o = p.options.find(x => x.name === 'Hill Giant'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  check('Meren (the person\'s): at their end step asked to choose target creature card in their graveyard; Hill Giant and Llanowar Elves both offered', !!q && ['Hill Giant', 'Llanowar Elves'].every(n => q.options.some(x => x.name === n)), q && { o: q.options.map(o => o.name), text: q.text, refused: refusals(A) });
+  check('…Hill Giant (mana value 4, no experience counters) goes to their hand; Llanowar Elves stays in the graveyard', at(T, 0, 'Hill Giant') === 'hand' && at(T, 0, 'Llanowar Elves') === 'graveyard', { giant: at(T, 0, 'Hill Giant'), elf: at(T, 0, 'Llanowar Elves') });
+}
+
 // (VN cards, the owner's Vren deck: where the person chooses or pays — which opponent gets Akroan Horse, Curse of the
 // Swine's X and its targets (their own creature and a token too), Flare of Malice's "sacrifice a nontoken black creature"
 // instead of its mana cost, Kaya's Ghostform's host (a planeswalker of theirs; never an opponent's creature), Myrkul's
