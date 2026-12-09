@@ -521,7 +521,7 @@ function quantity(g, n, ctx, dflt) {
       } }
     let k = select(g, of, ctx && ctx.src, ctx && ctx.evt && ctx.evt.obj).length;
     // "…for each creature on the battlefield": everyone's, at a table.
-    if (g.table && of.all && !of.controller && (!of.zone || of.zone === 'battlefield')) k += g.foreignBf().filter(o => matches(g, of, o, ctx && ctx.src)).length;
+    if (g.table && of.all && (!of.controller || of.controller === 'any') && (!of.zone || of.zone === 'battlefield')) k += g.foreignBf().filter(o => matches(g, Object.assign({}, of, { controller: null }), o, ctx && ctx.src)).length;
     return k;
   }
   // "Add {R} for each card in target opponent's hand" filed as a formula (Rousing Refrain): the chosen player's hand (effects handCountKey)
@@ -631,15 +631,17 @@ function quantity(g, n, ctx, dflt) {
     // Devotion: mana symbols of that colour among the costs of your permanents ("that color": your best one).
     if ((q = /your devotion to (white|blue|black|red|green|that colou?r)/.exec(ft))) {
       const dev = c => g.bf.reduce((k, o) => k + ((o.def.cost && o.def.cost.pips) || []).filter(p => p.includes(c)).length, 0);
-      return /that/.test(q[1]) ? Math.max(0, ...['W', 'U', 'B', 'R', 'G'].map(dev)) : dev(DEVOTION[q[1]]);
+      return /that/.test(q[1]) ? (ctx && ctx.chosenColor ? dev(ctx.chosenColor) : Math.max(0, ...['W', 'U', 'B', 'R', 'G'].map(dev))) : dev(DEVOTION[q[1]]);
     }
     if ((q = /^(?:x, where x is )?(?:the number of |for each )?([a-z0-9+\/-]+) counters? on (?:this [a-z]+|it|~|[a-z' ,-]+)$/.exec(ft)) && src && !/^(a|an|the|one)$/.test(q[1])) return ((src.zone !== 'battlefield' && src.lastCounters ? src.lastCounters : src.counters) || {})[q[1]] || 0;   // left the battlefield ("When this creature dies, create X …", Chasm Skulker): as it last existed (608.2h)
     if (/^(the amount of )?mana spent to cast (it|this spell|this creature|that spell)$/.test(ft)) { const o = /that spell/.test(ft) && evt && evt.obj ? evt.obj : src; return o && o.manaSpent != null ? o.manaSpent : null; }
+    // "for each unspent green mana you have" (Omnath, Locus of Mana): the units in the pool that are that colour.
+    if ((q = /^for each unspent (white|blue|black|red|green) mana you have$/.exec(ft))) return g.you.pool.filter(u => u === DEVOTION[q[1]]).length;
     if (/^the number of attacking creatures(?: you control)?$/.test(ft)) return g.bf.filter(o => o.attacking && g.isCreature(o)).length;   // Mishra, Claimed by Gix ("whenever you attack")
     if (/^the total power of attacking creatures$/.test(ft)) return ((g.combat && g.combat.attackers) || []).reduce((k, o) => k + Math.max(0, g.chars(o).power), 0);
     if (/^(?:for each |the number of )colou?rs? among permanents you control$/.test(ft)) return new Set(g.bf.flatMap(o => o.def.colors || [])).size;
     if (/^twice that (much|many)$/.test(ft)) { const v = ctx && ctx.amount != null ? ctx.amount : evt && evt.amount != null ? evt.amount : null; return v == null ? null : 2 * v; }
-    if ((q = /^the sacrificed (?:creature|permanent)'?s (power|toughness|mana value)$/.exec(ft))) { const o = ctx && ctx.sacrificed; if (!o) return null; return q[1] === 'mana value' ? o.def.mv : q[1] === 'power' ? Math.max(0, o.lastPower != null ? o.lastPower : o.def.basePower || 0) : Math.max(0, o.def.baseToughness || 0); }
+    if ((q = /^the sacrificed (?:creature|permanent)'?s (power|toughness|mana value)$/.exec(ft))) { const o = ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor)); if (!o) return null; return q[1] === 'mana value' ? o.def.mv : q[1] === 'power' ? Math.max(0, o.lastPower != null ? o.lastPower : o.def.basePower || 0) : Math.max(0, o.def.baseToughness || 0); }
     // "…equal to the mana value of the discarded card" (Pyromancy): the card the cost discarded at random (Game#activate ctx.discarded).
     if (/^(equal to )?the mana value of the discarded card$/.test(ft)) { const d = ctx && ctx.discarded && ctx.discarded[0]; return d ? d.def.mv || 0 : null; }
     if (/^(equal to )?(that (permanent|creature|card|spell)'?s|its) mana value$/.test(ft)) { const o = (ctx && ctx.removed) || (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.discarded) || (evt && evt.obj) || null; if (o) return o.def.mv || 0; }
@@ -668,6 +670,7 @@ function quantity(g, n, ctx, dflt) {
     // "Roll a d20. You create a number of … equal to the result" (Ancient Gold Dragon): the roll just made (rollDiceN keeps it).
     if (/^(?:a number of [^,]*?)?(?:equal to )?the result(?: of (?:that|the) roll)?$/.test(ft) && ctx && ctx.dice && ctx.dice.length) return ctx.dice.reduce((a, b) => Math.max(a, b), 0);
     { const eo = /^for each (even|odd) result$/.exec(ft); if (eo) return ctx && ctx.dice ? ctx.dice.filter(r => (r % 2 === 0) === (eo[1] === 'even')).length : 0; }
+    if (/^(?:x, where x is )?the amount of life you(?:'ve)? gained this turn$/.test(ft)) return g.lifeGainTurn || 0;   // Accomplished Alchemist
     if (/^x, where x is less than or equal to the amount of life you gained$/.test(ft) && evt && evt.amount != null) return evt.amount;
     if (/^(x, where x is )?the amount of life you gained$/.test(ft) && evt && evt.amount != null) return evt.amount;
     if (/^(for each |the number of )(other )?(enchantment|artifact|creature|land)s? on the battlefield$/.test(ft)) {

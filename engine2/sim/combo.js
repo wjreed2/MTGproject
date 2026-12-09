@@ -237,7 +237,7 @@ function detectPairs(deck) {
   const outlets = all.filter(d => (d.manaAbilities || []).some(r => r.a.cost && r.a.cost.sacrifice && ((r.a.cost.sacrifice.types || []).map(lc).includes('creature')) && (r.a.effects || []).some(e => e.op === 'add_mana')));
   const drainsFor = rc => all.filter(d => d !== rc && (d.triggers || []).some(r => r.a.trigger && r.a.trigger.event === 'dies' && r.a.trigger.subject && ((r.a.trigger.subject.types || []).map(lc).includes('creature') || (r.a.trigger.subject.sub || []).map(lc).some(t => rc.subLc.includes(t))) && r.a.trigger.subject.controller !== 'opp' && !r.a.trigger.subject.token
     && (r.a.effects || []).some(e => /^(drain|lose_life|damage)$/.test(e.op) && e.target && /each_opponent|target_player|target_opponent/.test(e.target.who || '') && e.n && e.n.kind === 'fixed' && e.n.value > 0)));
-  const outMana = d => { const r = d.manaAbilities.find(x => x.a.cost && x.a.cost.sacrifice); const e = r && r.a.effects.find(x => x.op === 'add_mana'); const m = String((e && e.mana) || ''); return /any colou?r/i.test(m) ? { n: 1, any: true } : { n: Math.max(1, (m.match(/[WUBRGC]/g) || []).length), any: false }; };
+  const outMana = d => { const r = d.manaAbilities.find(x => x.a.cost && x.a.cost.sacrifice); const e = r && r.a.effects.find(x => x.op === 'add_mana'); const RM = require('./read/add_mana'); return e && RM.anyish(e, r.a.text) ? { n: 1, any: true } : { n: e ? RM.perRep(e, r.a.text) : 1, any: false }; };
   for (const rc of recur) {
     const ok = outlets.filter(o => { const om = outMana(o); return om.n >= rc.mv && (om.any || !/[WUBRG]/.test(String(rc.mana_cost || rc.cost && rc.cost.raw || ''))); });
     const drains = drainsFor(rc);

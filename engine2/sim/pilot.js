@@ -13,7 +13,7 @@ const COUNTERS_BAD = new Set(['-1/-1', 'stun', 'time', 'bounty', 'doom', 'ice'])
 
 const effects = require('./effects');
 const F = require('./filter');
-const { parseCost, parseProduced } = require('./mana');
+const { parseCost } = require('./mana');
 const RULES = require('./rules');
 const WARD = require('./ward');
 
@@ -688,7 +688,7 @@ function makePilot(options) {
       const effs = spellEffects(d);
       if (effs.length && effs.every(e => e.op === 'add_mana')) {
         let made = 0; const cols = new Set();
-        for (const e of effs) { const n = e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text); const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? parseProduced(e.mana, Math.min(n, 50), g.identity, RM.anyUnit(e, d.text)) : []); made += u ? u.length : 1; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
+        for (const e of effs) { const n = e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text); const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? g.manaUnits(obj, e, Math.min(n, 50), d.text) : []); made += u ? u.length : 1; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
         const avail = g.available(), after = avail - d.mv + made;
         // Its coloured mana has to be the right colour for what it is buying.
         const off = o => ((o.def.cost && o.def.cost.pips) || []).filter(pp => ![...cols].some(ch => String(pp).includes(ch))).length;
@@ -1476,7 +1476,7 @@ function makePilot(options) {
           const paid = c => c.info.cost.generic + c.info.cost.pips.length;
           const makes = d => Math.max(0, ...d.manaAbilities.map(r => {
             const e = (r.a.effects || []).find(x => x.op === 'add_mana'); if (!e || !(r.a.cost && r.a.cost.tap)) return 0;
-            const per = /any|chosen/i.test(e.mana || '') ? 1 : Math.max(1, String(e.mana || '').replace(/[^WUBRGC]/g, '').length);
+            const per = RM.perRep(e, r.a.text);
             return per * ((e.n && e.n.kind === 'fixed' && e.n.value) || 1) - parseCostMv(r.a.cost.mana);
           }));
           const avail = g.available();
@@ -2014,7 +2014,10 @@ function makePilot(options) {
       }
       return [...n].sort((a, b) => b[1] - a[1])[0][0];
     },
-    chooseColor(g, obj) {
+    chooseColor(g, obj, ctx) {
+      // "Choose a color. Add … of that color equal to your devotion to that color" (Nykthos): the colour that makes the most.
+      const am = ctx && ctx.ability && (ctx.ability.effects || []).find(e => e && e.op === 'add_mana' && e.rd && e.rd.colours === 'choose');
+      if (am) { let best = null, bn = -1; for (const c of 'WUBRG') { const k = F.quantity(g, am.n, Object.assign({}, ctx, { chosenColor: c }), 1) || 0; if (k > bn || (k === bn && g.identity.includes(c) && !g.identity.includes(best))) { best = c; bn = k; } } if (best) return best; }
       const n = { W: 0, U: 0, B: 0, R: 0, G: 0 };
       // the opponents' colour: protection / hexproof from it, or unblockable by their creatures of it (Skrelv)
       if (/protection from the chosen colou?r|hexproof from that colou?r|can'?t be blocked by creatures of that colou?r/i.test(obj.def.text || '')) {

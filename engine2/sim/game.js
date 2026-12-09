@@ -12,7 +12,7 @@ const RM = require('./read/add_mana');
 // every state change is narrated through `note()` — the seam a future tabletop UI or a
 // human pilot plugs into.
 
-const { parseCost, cloneCost, phyWay, parseProduced, planPayment, spentNeeds, costsFor } = require('./mana');
+const { parseCost, cloneCost, phyWay, planPayment, spentNeeds, costsFor } = require('./mana');
 const { keywordTriggerRecs, tokenDef, copyFace, cloneIR, KEYWORDS_MODELLED, KEYWORDS_MOOT, KEYWORDS_SPELLED, keywordSpelled, isManaAbility } = require('./cards');
 const F = require('./filter');
 const RPC = require('./read/put_counter');
@@ -523,7 +523,7 @@ class Game {
     for (const rec of d.triggers) {
       const ev = rec.a && rec.a.trigger && rec.a.trigger.event;
       if (ev === 'becomes_untapped' && rec.a.text && !/\buntap/i.test(String(rec.a.text).split(',')[0])) { this.skip(name, 'trigger text does not say "untap" but is filed as becomes_untapped: ' + String(rec.a.text).slice(0, 80)); continue; }
-      if (ev === 'tapped_for_mana' && ((rec.a.effects || []).some(e => e.op === 'add_mana') || /\badds?\b[^.]*\bmana\b|\badd \{/i.test(String(rec.a.text || '').replace(/^[^,]*,/, '')))) { this.skip(name, 'mana-adding "tapped for mana" trigger not read: ' + String(rec.a.text || '').slice(0, 80)); continue; }
+      if (ev === 'tapped_for_mana' && ((rec.a.effects || []).some(e => e.op === 'add_mana') || RM.addsMana(rec.a.text))) { this.skip(name, 'mana-adding "tapped for mana" trigger not read: ' + String(rec.a.text || '').slice(0, 80)); continue; }
       if ((ev === 'deals_damage' || ev === 'dealt_damage') && !rec.keyword && !DE.spec(rec, d)) { this.skip(name, 'damage trigger not read: ' + String(rec.a.text || '').slice(0, 80)); continue; }
       if ((ev === 'block' || ev === 'becomes_blocked') && !rec.keyword && !aliasOf(rec) && !BE.spec(rec, d)) { this.skip(name, 'block trigger not read: ' + String(rec.a.text || '').slice(0, 80)); continue; }
       if (ev === 'state_trigger' && ST.read(rec, d)) { if (!ST.VERIFIED.has(d.frontName || d.name)) this.skip(name, 'state trigger: not yet verified by a kernel scenario'); continue; }      // Game#stateTriggers (603.8)
@@ -592,6 +592,7 @@ class Game {
         else if (k.kind === 'token_set') r.tokenSets.push(k);
         else if (k.kind === 'lands_untapped') r.landsUntapped = true;
         else if (k.kind === 'proliferate_mult') r.proliferateMult *= k.k;
+        else if (k.kind === 'mana_persists') { if (k.into) r.manaInto = k.into; else r.manaPersists = r.manaPersists === 'all' || !k.colors ? 'all' : (r.manaPersists || '') + (k.colors || []).join(''); }
       }
       for (const rec of d.statics) {
         if (!this.active(obj, rec)) continue;
@@ -611,7 +612,7 @@ class Game {
           else if (k.kind === 'land_type') r.landUnits.push(...(k.units || [k.unit]));
           else if (k.kind === 'land_subtype') (r.landSubs = r.landSubs || []).push(k.sub);
           else if (k.kind === 'creature_forests') r.creatureForests = true;
-          else if (k.kind === 'mana_persists') r.manaPersists = r.manaPersists === 'all' || !k.colors ? 'all' : (r.manaPersists || '') + k.colors.join('');
+          else if (k.kind === 'mana_persists') { if (k.into) r.manaInto = k.into; else r.manaPersists = r.manaPersists === 'all' || !k.colors ? 'all' : (r.manaPersists || '') + k.colors.join(''); }
           else if (k.kind === 'grant_mana') r.grantMana.push(Object.assign({ src: obj }, k));
           else if (k.kind === 'cast_from') { const cf = Object.assign({ src: obj, id: obj.id + ':' + rec.idx }, k); r.castFrom.push(cf); if (k.lands && k.zone === 'library') r.landsFromTop = true; if (k.lands && k.zone === 'graveyard') { if (k.landsOwn) (r.gyLandPerms = r.gyLandPerms || []).push(cf); else r.landsFromGraveyard = true; } }
           else if (k.kind === 'grant_trigger') r.grantTriggers.push(Object.assign({ src: obj }, k));
@@ -926,6 +927,8 @@ class Game {
   _entered(obj, opts) {
     obj.ts = BLANK.stamp(this);                                             // 613.7: its timestamp (read by blank.js: what it gives others, before or after)
     this.exercise(obj.def);
+    // "If that mana is spent on a creature spell, it gains haste" (Hall of the Bandit Lord; Game#cast set obj.manaKw).
+    if (obj.manaKw && obj.manaKw.length) { for (const kw of obj.manaKw) this.addMod(obj, { kw }); this.note(`    ${obj.def.name} gains ${obj.manaKw.join(', ')} (the mana spent on it)`); obj.manaKw = null; }
     // "As this enters, choose a color" (Flickering Ward, Caged Sun, Heraldic Banner): remembered on the permanent.
     if (obj.def._chooseColour === undefined) obj.def._chooseColour = /\bas [^.\n]*? enters(?: the battlefield)?, choose a colou?r\b/i.test(obj.def.text || '');
     // "As this enters, choose a creature type" (Cavern of Souls, Herald's Horn, Urza's Incubator): chosen for this permanent.
@@ -1810,6 +1813,15 @@ class Game {
   /** Mark an end-step / upkeep / after-combat function as a delayed trigger of `src` (runAt queues it instead of calling it). */
   delayed(fn, src, text) { fn.delayedBy = { g: this, src, text }; return fn; }
   /** Run (or queue, for a delayed trigger) what waits for this moment. */
+  /** Delayed triggers "at the beginning of your next main phase" (g.atMain: { f, key }): at precombat main those made on an
+   *  earlier turn; at postcombat main those made earlier this turn. */
+  runAtMain(post) {
+    if (!this.atMain || !this.atMain.length) return;
+    const due = this.atMain.filter(x => (post ? x.key === this.turnKey : x.key !== this.turnKey));
+    if (!due.length) return;
+    this.atMain = this.atMain.filter(x => !due.includes(x));
+    this.runAt(due.map(x => x.f)); this.flush();
+  }
   runAt(list) {
     for (const fn of list.splice(0)) {
       const d = fn.delayedBy;
@@ -2865,6 +2877,50 @@ class Game {
     const sig = list.map(x => x.home.seat + ':' + x.src.id + ':' + (x.src.attachedTo ? x.src.attachedTo.id : '') + ':' + (x.src.chosenColor || '')).join(',');
     return (holder._manaBonus = { key, list, sig });
   }
+  /**
+   * What the game knows for the units an add_mana effect of `obj` makes (read/add_mana.js units()): the deck's identity, the
+   * permanent's chosen colour, the colours of what it exiled, its own colours, the colours among what rd.among names, and the
+   * colours / types the lands rd.whose controls could produce (106.7: a land whose own mana depends on such lands adds none).
+   */
+  manaEnv(obj, rd) {
+    const env = { identity: this.identity };
+    if (!rd) return env;
+    const cols = o => (o && o.def && o.def.colors || []).join('');
+    if (rd.colours === 'chosen') env.chosen = obj && obj.chosenColor || null;
+    else if (rd.colours === 'imprinted') {
+      const ex = obj ? (this.table ? this.table.games : [this]).flatMap(h => h.you.exile).filter(o => o.exiledWith === obj || obj.imprinted === o) : [];
+      if (obj && obj.imprinted && !ex.includes(obj.imprinted)) ex.push(obj.imprinted);
+      env.imprinted = ex.map(cols).join('');
+    } else if (rd.colours === 'own_colours') env.own = obj ? (this.chars(obj).colors || obj.def.colors || []).join('') : '';
+    else if (rd.colours === 'among' || rd.colours === 'each_among') {
+      const am = rd.among || {};
+      const pool = am.zone === 'graveyard' ? this.you.graveyard : this.bf;
+      env.among = pool.filter(o => (!am.legendary || o.def.isLegendary) && (!am.types || am.types.some(t => (t === 'creature' && am.zone !== 'graveyard') ? this.isCreature(o) : o.def.types.has(t)))
+        && (!am.mono || (o.def.colors || []).filter(c => /[WUBRG]/.test(c)).length === 1)).map(cols).join('');
+    } else if (rd.colours === 'could_produce') {
+      const homes = rd.whose === 'opp' ? (this.table ? this.table.games.filter(h => h !== this && !h.eliminated) : []) : [this];
+      const lands = homes.flatMap(h => h.bf.filter(o => h.isLandObj(o) && (rd.of !== 'basic' || (o.def.supertypes && o.def.supertypes.has('basic'))) && (rd.of !== 'gate' || o.def.subLc.includes('gate'))).map(o => [h, o]));
+      env.could = [...new Set(lands.flatMap(([h, o]) => h.landProduces(o)).join('').split(''))].join('');
+    }
+    return env;
+  }
+  /** The colours / types land `o` could produce (106.7), not counting abilities that themselves ask what lands could produce. */
+  landProduces(o) {
+    const d = o.def, out = new Set(d.intrinsicMana || []);
+    for (const rec of d.manaAbilities || []) for (const e of rec.a.effects || []) {
+      if (!e || e.op !== 'add_mana') continue;
+      const k = RM.kindOf(e, rec.a.text);
+      if (k === 'could_produce' || k === 'unread') continue;
+      const u = RM.units(e.rd, 1, this.manaEnv(o, e.rd)) || [];
+      for (const x of u) for (const c of x) out.add(c);
+    }
+    return [...out];
+  }
+  /** The units add_mana effect `e` of `obj` makes, `n` times (read/add_mana.js units()). Null = unread. */
+  manaUnits(obj, e, n, words) {
+    RM.kindOf(e, words);
+    return RM.units(e.rd, n, this.manaEnv(obj, e.rd));
+  }
   /** The mana the rules add when `obj` is tapped for `units` (triggered mana abilities: straight into the pool), and whether it is kept from untapping. */
   manaBonusFor(obj, units) {
     const out = [], from = [];
@@ -2896,8 +2952,10 @@ class Game {
   sources() {
     const c = this._refresh();
     const mb = this.manaBonuses();
-    if (c.sources && c.sourcesSig === mb.sig) return c.sources;
-    c.sourcesSig = mb.sig;
+    // An ability that reads another player's lands (Exotic Orchard: rd.whose 'opp') is read again when any seat's board changes.
+    const sig = mb.sig + (this.table && this.bf.some(o => o.def.manaReadsOpp) ? '|' + this.table.epoch : '');
+    if (c.sources && c.sourcesSig === sig) return c.sources;
+    c.sourcesSig = sig;
     const out = c.sources = [];
     const rules = this.rules();
     // "If you tap a permanent for mana, it produces twice / three times as much" (Mana Reflection, Nyxbloom Ancient).
@@ -2925,6 +2983,7 @@ class Game {
       for (const u of typed) if (!obj.tapped) options.push({ units: [u], input: 0, life: 0 });
       for (const k of grants) {
         if (k.sac || (k.tap && !this.canTapForCost(obj))) continue;         // sacrifice-for-mana grants are left unused
+        if (k.own) { const u = RM.units({ colours: 'own_colours' }, k.n, this.manaEnv(obj, { colours: 'own_colours' })); if (u && u.length) options.push({ units: u, input: 0, life: 0 }); continue; }
         options.push({ units: (k.any ? Array(k.n).fill(k.anyColour ? RM.ANY : this.identity) : k.units), input: 0, life: 0 });
       }
       for (const u of d.intrinsicMana) if (!obj.tapped) options.push({ units: [u], input: 0, life: 0 });
@@ -2953,24 +3012,14 @@ class Game {
         }
         if (!cost.tap && !sac && !extra) { if (!d.isLand) { this.skip(d.name, 'mana ability with no tap cost (unused)'); continue; } }
         if ((cost.tap || !extra) && !this.canTapForCost(obj)) continue;
-        // Chrome Mox: "one mana of any of the exiled card's colors" — nothing until a card is imprinted, then only its colours.
-        if (/exiled card'?s colou?rs/i.test(rec.a.text || '')) {
-          const cs = obj.imprinted ? (obj.imprinted.def.colors || []).filter(x => /[WUBRG]/.test(x)) : [];
-          if (!cs.length) continue;
-          options.push({ units: [cs.join('')], input: 0, life: 0 }); continue;
-        }
-        // Mox Amber: "one mana of any color among legendary creatures and planeswalkers you control" — nothing without one.
-        if (/any colou?r among legendary creatures and planeswalkers you control/i.test(rec.a.text || '')) {
-          const cs = [...new Set(this.bf.filter(o => o.def.isLegendary && (this.isCreature(o) || o.def.types.has('planeswalker'))).flatMap(o => (o.def.colors || []).filter(x => /[WUBRG]/.test(x))))];
-          if (!cs.length) continue;
-          options.push({ units: [cs.join('')], input: 0, life: 0 }); continue;
-        }
+        const rm = RM.ability(rec.a) || {};
         let units = [];
-        let ok = true, only = null, pain = 0, oneCol = false; const hurts = [];
+        let ok = true, only = rm.only ? spendOnly(rm.only, obj) : null, pain = 0, oneCol = false, perColour = null; const hurts = [];
+        if (rm.only && rm.only.unread) this.skip(d.name, 'spend restriction not read: ' + rm.only.unread);
         for (const e of rec.a.effects) {
           // "{T}: Add {G} or {W}" written as a choice of modes: one mana of either.
           if (e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => o.length === 1 && o[0].op === 'add_mana')) {
-            const each = e.modes.options.map(o => parseProduced(o[0].mana, F.quantity(this, o[0].n, { src: obj }, 1), this.identity, RM.anyUnit(o[0], rec.a.text)));
+            const each = e.modes.options.map(o => this.manaUnits(obj, o[0], F.quantity(this, o[0].n, { src: obj }, 1), rec.a.text));
             if (each.every(u => u && u.length === 1)) { units.push([...new Set(each.map(u => u[0]).join('').split(''))].join('')); continue; }
             if (each[0]) { units = units.concat(each.slice().sort((x, y) => y.length - x.length)[0]); continue; }
           }
@@ -2981,27 +3030,36 @@ class Game {
             if (cm && (!cm[1] || cm[1].toLowerCase() === String(d.name).toLowerCase())) {
               if (((obj.counters || {})[cm[2].toLowerCase()] || 0) > 0) {
                 const alt = [];
-                for (const x of e.sub) { const u = parseProduced(x.mana, F.quantity(this, x.n, { src: obj }, RM.count(x, rec.a.text)), this.identity, RM.anyUnit(x, rec.a.text)); if (u) alt.push(...u); }
+                for (const x of e.sub) { const u = this.manaUnits(obj, x, F.quantity(this, x.n, { src: obj }, RM.count(x, rec.a.text)), rec.a.text); if (u) alt.push(...u); }
                 if (alt.length) units = alt;
               }
               continue;
             }
           }
-          // Riders are not mana: "Spend this mana only to cast…" limits it; a painland's damage is not paid here.
-          if (e.op === 'add_mana' && /spend this mana only/i.test(e.text || '')) only = spendOnly(e.text);   // the rider on the add itself (Fabrication Foundry)
-          if (e.op !== 'add_mana') { if (/spend this mana only/i.test(e.text || '')) only = spendOnly(e.text); else if (e.op === 'restriction' && e.restriction_kind === 'spend_only') only = spendOnly((/spend this mana only[^.]*/i.exec(rec.a.text || '') || [''])[0]); else if (e.op === 'damage') { hurts.push(e); if (e.rd ? e.rd.to === 'you' : e.target && e.target.who === 'you') pain += F.quantity(this, e.n, { src: obj }, 0) || 0; } continue; }
+          // Riders are not mana: "Spend this mana only to cast…" limits it (read with the ability: a.rdMana.only); a painland's
+          // damage is not paid here.
+          if (e.op !== 'add_mana') { if (e.op === 'damage') { hurts.push(e); if (e.rd ? e.rd.to === 'you' : e.target && e.target.who === 'you') pain += F.quantity(this, e.n, { src: obj }, 0) || 0; } continue; }
           const ctx = { src: obj };
-          if (e.condition) { const r = F.condition(this, e.condition, ctx); if (r !== true) { if (r === null) this.skip(d.name, 'mana condition: ' + e.condition.text); ok = false; break; } }
-          let n = F.quantity(this, e.n, ctx, RM.count(e, rec.a.text));
+          // "If this creature has a +1/+1 counter on it, add three mana of that type instead" (Incubation Druid): a later add
+          // with a condition replaces (rd.instead) or adds to what came before; a false one is passed over.
+          if (e.condition) { const r = F.condition(this, e.condition, ctx); if (r !== true) { if (r === null) this.skip(d.name, 'mana condition: ' + e.condition.text); if (r === false && units.length) continue; ok = false; break; } }
+          let n = RM.kindOf(e, rec.a.text) === 'each_among' ? 1 : F.quantity(this, e.n, ctx, RM.count(e, rec.a.text));     // "for each colour among …": the colours are the count
           if (n > MAX_MANA_PER_SOURCE) { n = MAX_MANA_PER_SOURCE; this.skip(d.name, 'mana from one source capped at ' + MAX_MANA_PER_SOURCE); }                  // more than any turn can spend
           if (n == null || !Number.isFinite(n)) { this.skip(d.name, 'mana amount: ' + ((e.n && e.n.formula) || e.text || '')); ok = false; break; }
-          const u = parseProduced(e.mana, n, this.identity, RM.anyUnit(e, rec.a.text));
-          if (u && u.length > 1 && RM.oneColour(e, rec.a.text)) oneCol = true;       // "three mana of any one color": all one colour
-          if (!u) { this.skip(d.name, 'mana type: ' + e.mana); ok = false; break; }
-          units = units.concat(u);
+          const u = this.manaUnits(obj, e, n, rec.a.text);
+          if (!u) { this.skip(d.name, 'mana type: ' + ((e.rd && e.rd.unread) || e.mana)); ok = false; break; }
+          if (u.length > 1 && RM.oneColour(e, rec.a.text)) oneCol = true;       // "three mana of any one color": all one colour
+          // "Choose a color. Add … equal to your devotion to that color" (Nykthos): how much depends on the colour named.
+          if (e.rd && e.rd.colours === 'choose' && e.n && e.n.kind !== 'fixed') {
+            perColour = {};
+            for (const c of 'WUBRG') { const k = Math.min(MAX_MANA_PER_SOURCE, F.quantity(this, e.n, { src: obj, chosenColor: c }, 1) || 0); if (k > 0) perColour[c] = Array(k).fill(c); }
+            const best = Object.keys(perColour).sort((a, b) => perColour[b].length - perColour[a].length)[0];
+            units = units.concat(best ? perColour[best] : []); continue;
+          }
+          units = e.rd && e.rd.instead && e.condition ? u : units.concat(u);
         }
         if (!ok || units.length <= input + inputPips.length) continue;
-        options.push({ units, oneColour: oneCol, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, extra: extra || null, noTap: !!extra && !cost.tap, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null });
+        options.push({ units, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, extra: extra || null, noTap: !!extra && !cost.tap, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null });
         if (sac) oneShot = true;
       }
       if (!options.length) continue;
@@ -3035,7 +3093,10 @@ class Game {
         }
         // "Add three mana of any one color" (Gilded Lotus; Lion's Eye Diamond's sacrifice): one colour for all of it, chosen as it
         // is tapped. `linked`, as a land with a choice: planPay tries each colour.
-        if (!linked && pick.oneColour && pick.units.length > 1) {
+        if (!linked && pick.perColour && Object.keys(pick.perColour).length) {
+          const per = pick.perColour, cs = Object.keys(per).join('');
+          linked = { colours: cs, build: c => (per[c] || []).slice(), most: Object.keys(per).sort((a, b) => per[b].length - per[a].length)[0] };
+        } else if (!linked && pick.oneColour && pick.units.length > 1) {
           const base = pick.units.find(u => u.length > 1);
           if (base && pick.units.filter(u => u === base).length > 1) { const all = pick.units.slice(); linked = { colours: base, build: c => all.map(u => (u === base ? c : u)) }; pick = Object.assign({}, pick, { units: linked.build(base[0]) }); }
         }
@@ -3054,7 +3115,7 @@ class Game {
       const s = out[i];
       if (!s || !s.linked) continue;
       const have = c => out.reduce((n, x) => n + (x === s ? 0 : x.units.filter(u => u.includes(c)).length), 0);
-      const c = s.linked.colours.split('').sort((a, b) => have(a) - have(b))[0];
+      const c = s.linked.most || s.linked.colours.split('').sort((a, b) => have(a) - have(b))[0];
       out[i] = Object.assign({}, s, { units: s.linked.build(c) });
     }
     return out;
@@ -3214,9 +3275,20 @@ class Game {
   }
   emptyPool() {
     if (!this.you.pool.length) { if (this.you.floatSrc && this.you.floatSrc.length) this.you.floatSrc = []; return; }
-    // "You don't lose unspent green mana as steps and phases end" (Fangorn, Omnath), "…this mana" until end of turn (Birgi).
-    const keep = this.rules().manaPersists, turn = this.persistTurn && this.persistTurn.key === this.turnKey ? this.persistTurn.colors : null;
-    const kept = keep || turn ? this.you.pool.filter(u => keep === 'all' || turn === 'all' || [...String(u)].every(c => (keep && keep.includes(c)) || (turn && turn !== 'all' && turn.includes(c)))) : [];
+    // "You don't lose unspent green mana as steps and phases end" (Fangorn, Omnath), and THIS mana kept until end of turn
+    // (Rousing Refrain, Sakura-Tribe Springcaller: you.keepUnits, from OPS.add_mana). "If you would lose unspent mana, that
+    // mana becomes colorless instead" (Kruphix: rules().manaInto): what would be lost stays, as that colour.
+    const R0 = this.rules(), keep = R0.manaPersists;
+    const own = (this.you.keepUnits || []).filter(k => k.key === this.turnKey).map(k => k.u);
+    this.you.keepUnits = (this.you.keepUnits || []).filter(k => k.key === this.turnKey);
+    const kept = [], lost = [];
+    for (const u of this.you.pool) {
+      const i = own.indexOf(u);
+      if (i >= 0) { own.splice(i, 1); kept.push(u); continue; }
+      const turn = this.persistTurn && this.persistTurn.key === this.turnKey ? this.persistTurn.colors : null;     // a spell's "you don't lose … mana" with no add of its own
+      if ((keep && (keep === 'all' || [...String(u)].every(c => keep.includes(c)))) || (turn && (turn === 'all' || [...String(u)].every(c => turn.includes(c))))) kept.push(u); else lost.push(u);
+    }
+    if (R0.manaInto) for (const u of lost) kept.push(R0.manaInto);
     this.you.pool = kept; this.dirty();
     if (this.you.floatSrc) { const left = kept.slice(); this.you.floatSrc = this.you.floatSrc.filter(f => { const k = left.indexOf(f.u); if (k < 0) return false; left.splice(k, 1); return true; }); }
   }
@@ -3851,6 +3923,9 @@ class Game {
     const spent = info.cost.generic + info.cost.pips.length;
     // Which permanents' mana paid for it ("when that mana is spent to cast…", "if mana from a Treasure was spent").
     { const byId = new Map(this.sources().map(s => [s.id, s.obj])); obj.paidWith = info.plan.tap.map(id => byId.get(id)).filter(Boolean); }
+    // A rider on the mana itself: "If that mana is spent on a creature spell, it gains haste" (read/add_mana.js ability().grant).
+    obj.manaKw = null;
+    for (const src of new Set(obj.paidWith)) for (const rec of src.def.manaAbilities || []) { const gr = (RM.ability(rec.a) || {}).grant; if (gr && obj.def.types.has(gr.on)) (obj.manaKw = obj.manaKw || []).push(gr.kw); }
     obj.spentAs = info.mode === 'free' ? [] : this.settleSpent(obj, info.plan, info.cost);     // "if {G} was spent to cast this spell" (filter.js)
     obj.castFrom = castFrom; obj.castMode = info.mode || 'hand';
     obj.castInMain = (!this.table || this.table.active === this) && /^main/.test(this.phase || '');   // addendum (filter.js)
@@ -5312,6 +5387,7 @@ class Game {
     this.flush();
     if (this.over) return this._endTurnStats();
     this._phase('main1');
+    this.runAtMain(false);                                                       // "…at the beginning of your next main phase" (Mana Drain)
     this.radStep();
     this.emit('precombat_main'); this.flush();
     for (const o of this.bf.filter(x => x.def.subtypes.includes('Saga'))) this._lore(o);
@@ -5324,7 +5400,7 @@ class Game {
     }
     this.pilot.mainPhase(this); this.flush();
     for (let c = 0; c <= this.extraCombats && c < 6 && !this.over; c++) this.combatPhase(c);
-    if (!this.over) { this._phase('main2'); this.emit('postcombat_main'); this.flush(); this.pilot.mainPhase(this); this.flush(); }
+    if (!this.over) { this._phase('main2'); this.runAtMain(true); this.emit('postcombat_main'); this.flush(); this.pilot.mainPhase(this); this.flush(); }
     // additional combat phases after the second main phase (Full Throttle cast there); no main phase follows them (505.1a)
     for (let c = 0; c < (this.extraPost || 0) && c < 6 && !this.over; c++) this.combatPhase(this.extraCombats + 1 + c);
     this.extraPost = 0;
@@ -5572,26 +5648,36 @@ function preventedTo(vg, n, info) {
   return n;
 }
 
-// "Spend this mana only to cast …": which spells the mana may pay for. Unreadable = none.
-function spendOnly(text) {
-  // "…or activate an ability of an artifact source" (Fabrication Foundry): an ability's payment passes { abilityOf: source }.
-  const ab = /\bor activate an ability of an? (artifact|creature|enchantment|land)? ?source\b/i.exec(String(text || ''));
-  const spell = spendOnlySpell(String(text || '').replace(/\s*\bor activate an ability of an? (?:artifact |creature |enchantment |land )?source\b/i, ''));
-  return (g, o) => (o && o.abilityOf ? !!ab && (!ab[1] || o.abilityOf.def.types.has(ab[1].toLowerCase())) : spell(g, o));
-}
-function spendOnlySpell(text) {
-  const t = String(text || '').toLowerCase().replace(/^.*only to cast /, '');
-  const mv = /mana value (\d+) or greater/.exec(t), orX = /or creature spells with \{x\}/.test(t), chosen = /of the chosen type/.test(t);
-  const types = ['creature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker'].filter(w => new RegExp('\\b' + w + '\\b').test(t));
-  const legendary = /\blegendary\b/.test(t), any = /^(a )?spells?\b/.test(t.trim());
-  if (!types.length && !legendary && !any && !chosen) return () => false;
+// "Spend this mana only to cast …": which spells (and abilities) the mana may pay for, from the reader's fields
+// (read/add_mana.js spend(): sp.cast / sp.ability, each a noun { any, types, notTypes, subs, colorless, multi, mono,
+// legendary, chosen, mvMin, orX, ofColour, join }). `src` is the mana's source (its chosen type / colour). An ability's
+// payment passes { abilityOf: source }.
+function spendOnly(sp, src) {
+  if (!sp || typeof sp !== 'object') return () => false;
+  const fits = (g, d, n, perm) => {
+    // where it is cast from (the spell is still in that zone as its costs are planned) and whose it is
+    if (n.from && !perm) { const z = n.__o && n.__o.zone; if (n.from === 'not_hand' ? z === 'hand' : z !== n.from) return false; }
+    if (n.notOwn && n.__o && (n.__o.owner ? n.__o.owner === g : !n.__o.stolen && !n.__o.borrowed)) return false;
+    if (n.any && !n.chosen && !n.legendary && !n.colorless && !n.multi && !n.mono && !n.types.length && !n.subs.length && !n.notTypes.length) return true;
+    const cols = (d.colors || []).filter(c => /[WUBRG]/.test(c));
+    if (n.colorless && cols.length) return false;
+    if (n.multi && cols.length < 2) return false;
+    if (n.mono && cols.length !== 1) return false;
+    if (n.ofColour && !(src && src.chosenColor && cols.length === 1 && cols[0] === src.chosenColor)) return false;
+    if (n.legendary && !d.isLegendary) return false;
+    if (n.notTypes.some(w => d.types.has(w))) return false;
+    const subs = perm ? F.subsOf(g, perm) : (d.subLc || []);
+    const tribe = (src && src.chosenType) || g.chosenType;
+    if (n.chosen && !(tribe && subs.includes(String(tribe).toLowerCase()))) return false;
+    if (n.mvMin != null && !(d.mv >= n.mvMin || (n.orX && d.cost && d.cost.x))) return false;
+    const ty = n.types.map(w => d.types.has(w)), sb = n.subs.map(w => subs.includes(w));
+    if (n.join === 'or') return !(ty.length + sb.length) || ty.concat(sb).some(Boolean);
+    return ty.every(Boolean) && (!sb.length || sb.some(Boolean));
+  };
   return (g, o) => {
-    const d = o.def;
-    if (types.length && !types.some(w => d.types.has(w))) return false;
-    if (legendary && !d.isLegendary) return false;
-    if (chosen && !(g.chosenType && d.subLc.includes(g.chosenType))) return false;
-    if (mv && !(d.mv >= +mv[1] || (orX && d.cost.x))) return false;
-    return true;
+    if (o && o.abilityOf) { const a = o.abilityOf; return sp.ability.some(n => n.any && !n.chosen && !n.colorless && !n.types.length && !n.subs.length ? true : fits(g, a.def, n, a.zone === 'battlefield' ? a : null)); }
+    if (!o || !o.def) return false;
+    return sp.cast.some(n => fits(g, o.def, Object.assign({}, n, { __o: o }), null));
   };
 }
 
