@@ -341,16 +341,12 @@ function classifyStatic(rec, e) {
         delete base.all;
         return { kind: 'src_trigger_extra', attached, filter: attached ? null : base, another: /\banother\b/.test(sm[1]) };
       } }
-    const tm = /if an? ([a-z ]+?) entering(?: the battlefield)?(?: under your control)? causes a triggered ability of a permanent you control to trigger/.exec(ct);
-    if (tm && /additional time/.test(ct)) {
-      const words = tm[1].split(/\s+or\s+(?:an? )?/).map(w => w.trim());
-      if (words.every(w => ['artifact', 'creature', 'land', 'enchantment', 'permanent', 'planeswalker'].includes(w))) return { kind: 'trigger_extra', types: words };
-      return null;
-    }
+    // P12: Panharmonicon's family is read by read/trigger_etb.js extraOf (what enters, whose).
+    if (/entering(?: the battlefield)?(?: under your control)?(?: or leaving the battlefield)? causes a triggered ability of a permanent you control to trigger/.test(ct)) { const x = require('./read/trigger_etb').extraOf(ct); return x && !x.unread ? x : null; }
     // v7 extra_trigger with the entering types in target.object: { types: ['artifact', 'creature'] } + condition "entering … causes …".
     if (e.op === 'extra_trigger') {
       const ts = (((e.target && e.target.object) || {}).types || []).map(lc);
-      if (/\benter(s|ing)\b/.test(ct) && /causes a triggered ability of a permanent you control to trigger/.test(ct) && ts.length && ts.every(w => ['artifact', 'creature', 'land', 'enchantment', 'permanent', 'planeswalker'].includes(w))) return { kind: 'trigger_extra', types: ts };
+      if (/\benter(s|ing)\b/.test(ct) && /causes a triggered ability of a permanent you control to trigger/.test(ct) && ts.length) { const x = require('./read/trigger_etb').extraOf('if a ' + ts.join(' or ') + ' entering causes a triggered ability of a permanent you control to trigger, additional time'); return x && !x.unread ? x : null; }
       return null;
     }
   }
@@ -371,12 +367,7 @@ function classifyStatic(rec, e) {
     if (m) return { kind: 'land_type', unit: { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' }[m[1]] };
     // "If an artifact or creature entering causes a triggered ability of a permanent you control to trigger, it triggers an additional time."
     const ct = lc(e.condition && e.condition.text) + ' ' + text;
-    m = /if an? ([a-z ]+?) entering(?: the battlefield)?(?: under your control)? causes a triggered ability of a permanent you control to trigger/.exec(ct);
-    if (m && /additional time/.test(ct)) {
-      const words = m[1].split(/\s+or\s+(?:an? )?/).map(w => w.trim());
-      if (words.every(w => ['artifact', 'creature', 'land', 'enchantment', 'permanent', 'planeswalker'].includes(w))) return { kind: 'trigger_extra', types: words };
-      return null;
-    }
+    if (/entering(?: the battlefield)?(?: under your control)?(?: or leaving the battlefield)? causes a triggered ability of a permanent you control to trigger/.test(ct)) { const x = require('./read/trigger_etb').extraOf(ct); return x && !x.unread ? x : null; }
     // v7: the granted ability's shape and effects are structured — prefer them to the quoted words.
     if (e.granted) { const sg = structuredGrant(rec, e, f, text); if (sg) return sg; }
     // A granted ability the IR left as text: compiled from the quoted words (compileGranted).

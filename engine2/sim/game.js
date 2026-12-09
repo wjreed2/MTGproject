@@ -34,6 +34,7 @@ const AURA_KEY = { op: 'aura_target' };          // an Aura spell's target in it
 const R = require('./rules');
 const RD_GK = require('./read/grant_keyword');
 const RS = require('./read/restriction');
+const TE = require('./read/trigger_etb');   // P12: when an enters-the-battlefield trigger fires, read once (rec.a.trigger.rdEtb)
 const RA = require('./read/activated');   // P11: activated abilities' costs and timing read once (a.rd)   // P8: restriction wordings read once (e.rd, def.rdr)
 const { makeOpponent } = require('./opponent');
 
@@ -442,6 +443,7 @@ class Game {
     if (d.isToken) { if (d.unmodelledText) this.skip(d.name + ' token', 'token ability: ' + d.unmodelledText); return; }
     const name = d.frontName || d.name;
     if (d.noIR) { if (!(d.isLand && d.supertypes.has('basic'))) this.skip(name, 'no card semantics — played as a blank card'); return; }
+    for (const dd of [d, d.backDef].filter(Boolean)) for (const rec of dd.triggers || []) if (rec.a.trigger && rec.a.trigger.event === 'etb' && !rec.keyword) { const r = TE.read(rec, dd); if (r.unread) this.skip(name, 'enters trigger not read: ' + r.unread); }
     for (const k of d.keywords.keys()) {
       if (k === 'modular' && !d.modular) { this.skip(name, 'keyword: modular (' + (d.keywords.get(k) || 'no number') + ')'); continue; }   // Modular—Sunburst
       if ((k === 'bloodthirst' && !d.bloodthirst) || (k === 'afflict' && !(afflictN(d) > 0))) { this.skip(name, 'keyword: ' + k); continue; }   // no number read
@@ -996,10 +998,10 @@ class Game {
     }
     // Exploit (702.110a): "When this creature enters, you may sacrifice a creature." One trigger per instance, a granted one
     // too (Colonel Autumn, Henry Wu); EXPLOIT_REC resolves it.
-    if (this.isCreature(obj) && this.hasKw(obj, 'exploit') && !(this.table && this.table.locked(this, 'no_etb_trig')))
+    if (this.isCreature(obj) && this.hasKw(obj, 'exploit') && !this.etbLocked(obj))
       for (let i = this.kwInstances(obj, 'exploit'); i > 0; i--) this.queue.push({ src: obj, rec: EXPLOIT_REC, evt: { obj, controller: 'you', event: 'etb', entries: obj.bfEntries || 0 } });
     // Fabricate, offspring, squad (K7c, k7c.js): their "when this enters" triggers; the paid costs belong to this object only.
-    if (!(this.table && this.table.locked(this, 'no_etb_trig'))) K7C.entered(this, obj); else { obj.offspringPaid = false; obj.squadPaid = 0; }
+    if (!this.etbLocked(obj)) K7C.entered(this, obj); else { obj.offspringPaid = false; obj.squadPaid = 0; }
     // Bloodthirst N (702.54a): "If an opponent was dealt damage this turn, this permanent enters with N +1/+1 counters on it."
     // Bloodthirst X (702.54c): "… enters with X +1/+1 counters on it, where X is the damage dealt to your opponents this turn."
     if (obj.def.bloodthirst && this.oppDamagedThisTurn()) {
@@ -1048,6 +1050,7 @@ class Game {
     this.audit(obj);
     if (this.bf.length > this.capOf('permanents', MAX_PERMANENTS) && !(this.capped && this.capped.has('(bf)'))) { (this.capped = this.capped || new Set()).add('(bf)'); this.skip(d.name, 'permanent cap reached'); }
     obj.enteredFrom = opts.from || null; obj.entryBatch = this.table ? this.table.settleSeq || 0 : 0;   // "one of them" (effects copy_permanent)
+    { const T = this.table || this; obj.etbGroup = T.etbHold ? T.etbHold.id : null; }      // entered together with others (Game#enterTogether)
     this.emit('etb', { obj, from: opts.from });
     if (d.subtypes.includes('Saga')) {
       // Read ahead (702.155a, 714.3a): its controller chooses a chapter; it enters with that many lore counters and only
@@ -1813,7 +1816,22 @@ class Game {
       else fn();
     }
   }
+  /**
+   * 603.6a: every permanent put onto the battlefield by one event is there when enters-triggers are checked. effects.js runs
+   * each effect op inside this: the etb / landfall events of everything the op puts onto the battlefield are held and
+   * emitted once it is done, so permanents entering together each see the others.
+   */
+  enterTogether(fn) {
+    const T = this.table || this;
+    if (T.etbHold) return fn();
+    T.etbHold = { id: (T.etbSeq = (T.etbSeq || 0) + 1), list: [] };
+    try { return fn(); } finally {
+      const h = T.etbHold; T.etbHold = null;
+      for (const [g, ev, p] of h.list) if (!g.over) g.emit(ev, p);
+    }
+  }
   emit(event, payload) {
+    if ((event === 'etb' || event === 'landfall') && payload && !payload.fwd) { const T = this.table || this; if (T.etbHold) { T.etbHold.list.push([this, event, payload]); return; } }
     if (event === 'damage_batch') return this.dispatchDamage(payload.batch);     // the card pass's damage event (damage-events.js synth)
     if (event === 'block_declared') {   // the card pass's declaration of blockers (block-events.js synth): the creatures in combat as declared
       const info = payload.info, ag = info.ag, act = (this.table && this.table.active) || ag;
@@ -1829,10 +1847,18 @@ class Game {
     if (this.table && payload !== undefined && !payload.fwd && payload.controller === 'you') this.table.forward(this, event, payload);
     else if (this.table && payload === undefined) this.table.forward(this, event, { event, controller: 'you' });
   }
+  /** Torpor Orb, Hushbringer, Elesh Norn (read/trigger_etb.js lockOf): does this permanent's entering set off nothing here? */
+  etbLocked(obj, dying) {
+    if (!this.table) return false;
+    const ls = this.table.locked(this, 'no_etb_trig');
+    if (!ls) return false;
+    return ls.some(x => (!dying || x.l.dies) && (!x.l.f || !obj || TE.objFits(obj.home || this, x.l.f, obj, null, F)));
+  }
   _emit(event, payload) {
     if (this.over && event !== 'dies') return;
     // Elesh Norn, Mother of Machines: permanents entering do not set off your abilities.
-    if ((event === 'etb' || event === 'landfall') && this.table && this.table.locked(this, 'no_etb_trig')) return;
+    if ((event === 'etb' || event === 'landfall') && this.etbLocked(payload && payload.obj)) return;
+    if (event === 'dies' && payload && payload.obj && this.etbLocked(payload.obj, true)) return;      // Hushbringer: "or dying"
     const evt = payload || {};
     evt.event = event; evt.controller = evt.controller || 'you';
     // "When that creature dies this turn, …" (Searing Blood, Kelsien, Felonious Rage): set on the creature by effects.js.
@@ -1885,9 +1911,29 @@ class Game {
         const tr = rec.a.trigger;
         if (!this.active(src, rec)) continue;
         if (tr.event === 'block' || tr.event === 'becomes_blocked') continue;     // Game#dispatchBlocks (block-events.js)
-        const alias = aliasOf(rec);
-        if (alias) { if (alias !== event) continue; }
+        // P12: an enters trigger decides from its reading only (read/trigger_etb.js): who, what, how many, from where, when.
+        const rdE = tr.event === 'etb' && !rec.keyword ? TE.read(rec, src.def) : null;
+        if (rdE) {
+          if (event !== 'etb' || !evt.obj) continue;
+          if (rdE.unread) { this.skip(src.def.frontName || src.def.name, 'enters trigger not read: ' + rdE.unread); continue; }
+          if (!onBf && evt.obj !== src) continue;                         // off the battlefield: only its own arrival
+          if (!TE.fits(this, rdE, evt, src, F)) continue;
+          if (rdE.door && !evt.obj.wasCast) continue;                      // 709.5h: the door it was cast as is unlocked as it enters
+          if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
+          const grp = evt.obj.etbGroup;
+          // "Whenever one or more … enter": once for permanents entering together (603.2c), unless the effect counts them.
+          if (rdE.n === 'some' && !rdE.perObject && grp != null && this.queue.some(q => q.src === src && q.rec === rec && q.evt && q.evt.obj && q.evt.obj.etbGroup === grp)) continue;
+          // "Whenever two or more … enter": once, when that many of one group fit.
+          if (typeof rdE.n === 'number' && rdE.n > 1) {
+            if (grp == null || TE.groupCount(this, rdE, evt, src, F) < rdE.n) continue;
+            src.used = src.used || {}; if (src.used['eg' + rec.idx] === grp) continue; src.used['eg' + rec.idx] = grp;
+          }
+        }
+        const alias = rdE ? null : aliasOf(rec);
+        if (rdE) {}
+        else if (alias) { if (alias !== event) continue; }
         else if (tr.event !== event && SAME_EVENT[tr.event] !== event && !(tr.event === 'main_phase' && event === 'postcombat_main' && /\bmain phases\b|each main phase/i.test(rec.a.text || '')) && !(gyEvt && konrad(rec, event))) continue;
+        if (!rdE) {
         // A copy of a spell is not cast: only "whenever you cast or copy …" / "…, or copy thereof" hears it.
         if (evt.copy && !COPY_TRIG.test(rec.a.text || '')) continue;
         if (tr.controller_scope === 'you' && evt.controller !== 'you') continue;
@@ -1976,6 +2022,7 @@ class Game {
         // batch of simultaneous events (603.2c), i.e. while one from this ability is still waiting to go on the stack. Not when
         // the effect counts or names what happened ("that many", "those"): one instance would lose the others.
         if (event !== 'attack' && event !== 'deal_combat_damage' && ONE_OR_MORE.test(String(rec.a.text || '').replace(/^[^—]*— /, '')) && !BATCH_REFERS.test(String(rec.a.text || '').replace(/^[^,]*,/, '')) && this.queue.some(q => q.src === src && q.rec === rec)) continue;
+        }
         // An ability that works from the graveyard ("return this card from your graveyard…") does not work anywhere else.
         if (rec.gy && src.zone !== 'graveyard') continue;
         this.queue.push({ src, rec, evt });
@@ -1989,9 +2036,13 @@ class Game {
         }
         // Panharmonicon and friends: a permanent entering makes the trigger happen again.
         if ((event === 'etb' || event === 'landfall') && evt.obj && onBf) {
-          for (const x of this.rules().triggerExtra) {
-            if (x.types.some(t => t === 'permanent' || (t === 'creature' ? evt.obj.def.isCreature : evt.obj.def.types.has(t)))) this.queue.push({ src, rec, evt });
-          }
+          const mine = evt.controller !== 'opp', G = mine ? this : ((evt.opp && evt.opp.game) || evt.obj.home || this);
+          for (const x of this.rules().triggerExtra) if (TE.extraFits(G, x, evt.obj, mine, F)) this.queue.push({ src, rec, evt });
+        }
+        // Gandalf the White: "… entering or leaving the battlefield causes …": a permanent leaving makes it happen again too.
+        if ((event === 'dies' || event === 'ltb') && evt.obj && (onBf || src === evt.obj)) {
+          const mine = evt.controller !== 'opp', G = mine ? this : ((evt.opp && evt.opp.game) || evt.obj.home || this);
+          for (const x of this.rules().triggerExtra) if (x.leaving && TE.extraFits(G, x, evt.obj, mine, F)) this.queue.push({ src, rec, evt });
         }
       }
     }
@@ -2054,7 +2105,7 @@ class Game {
     const ctx = { src, evt, trigger: true, abilityText: rec.a.text || '', triggerRec: rec };
     if (evt && evt.monstrousX != null) ctx.x = evt.monstrousX;        // "when it becomes monstrous": X is the monstrosity X (701.37b)
     if (q.carry) { ctx.carried = true; for (const k of Object.keys(q.carry)) if (ctx[k] === undefined) ctx[k] = q.carry[k]; }   // a delayed trigger: what its maker knew
-    const tc = restatedCond(rec) ? null : rec.a.trigger.condition;
+    const tc = restatedCond(rec) || etbCondRead(rec) ? null : rec.a.trigger.condition;
     src.used = src.used || {};
     const doOnce = doOnceEachTurn(rec);       // "Do this only once each turn": it triggers each time; doing it is counted on resolution
     if (rec.a.trigger.once_each_turn && !doOnce && src.used['t' + rec.idx] === this.turnKey) return null;
@@ -2095,7 +2146,7 @@ class Game {
     const { src, rec } = x || q;
     if (src && src.def) this.exercise(src.def);
     // An "if" clause is checked again as the ability resolves.
-    const tc = restatedCond(rec) ? null : rec.a.trigger.condition;
+    const tc = restatedCond(rec) || etbCondRead(rec) ? null : rec.a.trigger.condition;
     if (this.table && tc && !konrad(rec, 'creature_card_gy') && F.condition(this, tc, ctx) !== true) return;
     if (effects.fizzles(this, ctx)) { this.note(`  ↳ ${src.def.name}'s trigger fizzles (no legal target)`); return; }
     const rk = 'r' + rec.idx + ':' + this.turnKey;
@@ -4260,6 +4311,7 @@ class Game {
       if (imp) this.note(`    ${d.name} enters with ${imp.n} time counter${imp.n === 1 ? '' : 's'} (impending): not a creature until the last is removed`);
       const gifted = obj.gift && obj.giftTo ? obj.giftTo : null;
       const sneak = obj.sneakArrive; obj.sneakArrive = null;
+      obj.wasCast = true;                // it was cast: its enters triggers see that as it enters (a Room's cast door, 709.5h)
       this.move(obj, 'battlefield', { x: info.x, attachTo: into, withCounters: imp ? { time: imp.n } : undefined, tapped: !!sneak });
       obj.wasCast = true;
       // Sneak: tapped and attacking (the player or planeswalker the returned creature attacked), if still in that combat
@@ -6097,6 +6149,8 @@ function actionEventCard(d) {
 }
 const ONE_OR_MORE = /^whenever one or more\b/i;
 const BATCH_REFERS = /\b(?:that many|those|them|they|each of them|that much|for each|the number)\b/i;
+/** P12: an enters trigger whose data condition only restates its head ("enters untapped", "from a graveyard"): read/trigger_etb.js took it. */
+function etbCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'etb' && !rec.keyword && tr.rdEtb && tr.rdEtb.condRead); }
 function restatedCond(rec) {
   if (rec._restated !== undefined) return rec._restated;
   // A damage trigger's condition that only repeats its head ("combat damage", "deals damage to an opponent"): read by damage-events.js.

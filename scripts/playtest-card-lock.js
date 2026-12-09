@@ -101,7 +101,11 @@ function partsOf(def) {
   const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue; out.add(e.op); if (unreadBy(e, cur, def)) out.add('words:' + e.op); if (e.op === 'branch' && e.condition && e.condition.text && !RB.isRead(e.condition)) out.add('words:condition'); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
   for (const a of (def && def.abilities) || []) {
     if (!a) continue;
-    if (a.kind === 'triggered') out.add('trigger:' + ((a.trigger && a.trigger.event) || 'unknown'));
+    if (a.kind === 'triggered') {
+      out.add('trigger:' + ((a.trigger && a.trigger.event) || 'unknown'));
+      // P12: an enters trigger whose head read/trigger_etb.js leaves unread is never verified by "trigger:etb".
+      if (a.trigger && a.trigger.event === 'etb' && require('../engine2/sim/read/trigger_etb').read({ a }, def).unread) out.add('words:trigger:etb');
+    }
     else if (a.kind === 'activated') {
       out.add('activated');
       // P11: an ability whose cost or timing words read/activated.js leaves unread, or whose "Activate only if …" condition the

@@ -82,10 +82,6 @@
     "Kirol, Attentive First-Year": [
      "the deck check never saw this work: You may choose new targets for the copy."
     ],
-    "Losheel, Clockwork Scholar": [
-     "the deck check never saw this work: Whenever one or more artifact creatures you control enter, draw a card.",
-     "the engine can't yet do: Whenever one or more artifact creatures you control enter, draw a card."
-    ],
     "Neyali, Suns' Vanguard": [
      "the deck check never saw this work: Whenever one or more tokens you control attack a player, exile the top card of your library.",
      "the engine can't yet do: Whenever one or more tokens you control attack a player, exile the top card of your library."
@@ -325,7 +321,6 @@
      "the deck check never saw this work: Whenever this creature becomes tapped during your turn, untap it."
     ],
     "Losheel, Clockwork Scholar": [
-     "the deck check never saw this work: Whenever one or more artifact creatures you control enter, draw a card.",
      "the engine can't yet do: Whenever one or more artifact creatures you control enter, draw a card."
     ],
     "Mech Hangar": [
@@ -1487,10 +1482,6 @@
      "the deck check never saw this work: 20 | It gets +3/+0 and gains first strike and deathtouch until end of turn.",
      "the deck check never saw this work: Sneak Attack — Whenever this creature attacks, roll a d20."
     ],
-    "Losheel, Clockwork Scholar": [
-     "the deck check never saw this work: Whenever one or more artifact creatures you control enter, draw a card.",
-     "the engine can't yet do: Whenever one or more artifact creatures you control enter, draw a card."
-    ],
     "Luck Bobblehead": [
      "the deck check never saw this work: If you rolled 6 exactly seven times, you win the game.",
      "the deck check never saw this work: {1}, {T}: Roll X six-sided dice, where X is the number of Bobbleheads you control."
@@ -1901,7 +1892,6 @@
     ],
     "Era of Innovation": [
      "the deck check never saw this work: Pay six {E}, Sacrifice this enchantment: Draw three cards.",
-     "the deck check never saw this work: Whenever an artifact or Artificer you control enters, you may pay {1}.",
      "the engine can't yet do: Pay six {E}, Sacrifice this enchantment: Draw three cards."
     ],
     "Galvanic Discharge": [
@@ -4473,9 +4463,6 @@
      "the deck check never saw this work: Feeder Mandibles — When this creature enters, exile target player's graveyard.",
      "the deck check never saw this work: For each artifact or land card exiled this way, create a 1/1 colorless Insect artifact creature token with flying."
     ],
-    "Canoptek Spyder": [
-     "the deck check never saw this work: Fabricator Claw Array — Whenever another nontoken artifact creature or Vehicle you control enters, draw a card."
-    ],
     "Canoptek Wraith": [
      "the deck check never saw this work: If you do, choose a land you control.",
      "the deck check never saw this work: Then search your library for up to two basic land cards which have the same name as the chosen land, put them onto the battlefield tapped, then shuffle.",
@@ -4986,6 +4973,7 @@
     "Sower of Discord": [
      "the deck check never saw this work: As this creature enters, choose two players.",
      "the deck check never saw this work: Whenever damage is dealt to one of the chosen players, the other chosen player also loses that much life.",
+     "the engine can't yet do: As this creature enters, choose two players.",
      "the engine can't yet do: Whenever damage is dealt to one of the chosen players, the other chosen player also loses that much life."
     ],
     "Unholy Annex // Ritual Chamber": [
@@ -5242,12 +5230,6 @@
   "weak-rev-theft": {
    "hash": "c4d65f8405aecfbfba93f098f26182c1ba50cba2",
    "problems": {
-    "Bitterblossom": [
-     "the deck check never saw this work: At the beginning of your upkeep, you lose 1 life and create a 1/1 black Faerie Rogue creature token with flying."
-    ],
-    "Black Market Connections": [
-     "the engine can't yet do: At the beginning of your first main phase, choose one or more —"
-    ],
     "Blood Money": [
      "the deck check never saw this work: For each nontoken creature destroyed this way, you create a tapped Treasure token."
     ],
@@ -5256,9 +5238,7 @@
      "the engine can't yet do: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life."
     ],
     "Brainstealer Dragon": [
-     "the deck check never saw this work: If you cast a spell this way, you may spend mana as though it were mana of any color to cast it.",
-     "the deck check never saw this work: Whenever a nonland permanent an opponent owns enters the battlefield under your control, they lose life equal to its mana value.",
-     "the engine can't yet do: Whenever a nonland permanent an opponent owns enters the battlefield under your control, they lose life equal to its mana value."
+     "the deck check never saw this work: If you cast a spell this way, you may spend mana as though it were mana of any color to cast it."
     ],
     "Dauthi Voidwalker": [
      "the deck check never saw this work: {T}, Sacrifice this creature: Choose an exiled card an opponent owns with a void counter on it.",
@@ -5267,9 +5247,6 @@
     "Deadlock Trap": [
      "the deck check never saw this work: {T}, Pay {E}: Tap target creature or planeswalker.",
      "the engine can't yet do: {T}, Pay {E}: Tap target creature or planeswalker."
-    ],
-    "Deadly Dispute": [
-     "the deck check never saw this work: Draw two cards and create a Treasure token."
     ],
     "Foraging Wickermaw": [
      "the engine can't yet do: When this creature enters, surveil 1. {1}: Add one mana of any color. This creature becomes that color until end of turn. Activate only once each turn."
@@ -5282,27 +5259,18 @@
      "the deck check never saw this work: When Gonti enters, look at the top four cards of target opponent's library, exile one of them face down, then put the rest on the bottom of that library in a random order."
     ],
     "Grim Hireling": [
-     "the deck check never saw this work: Whenever one or more creatures you control deal combat damage to a player, create two Treasure tokens.",
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn.",
      "the engine can't yet do: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
-    ],
-    "Hoard Robber": [
-     "the deck check never saw this work: Whenever this creature deals combat damage to a player, create a Treasure token."
     ],
     "Imp's Mischief": [
      "the deck check never saw this work: Change the target of target spell with a single target.",
      "the engine can't yet do: You lose life equal to that spell's mana value."
     ],
     "Mastermind Plum": [
-     "the deck check never saw this work: If an artifact card was exiled this way, create a Treasure token.",
-     "the deck check never saw this work: Whenever Mastermind Plum attacks, exile up to one target card from a graveyard.",
      "the deck check never saw this work: Whenever you cast a spell, if mana from a Treasure was spent to cast it, you draw a card and you lose 1 life."
     ],
     "Nether Traitor": [
      "the deck check never saw this work: Whenever another creature is put into your graveyard from the battlefield, you may pay {B}."
-    ],
-    "Orochi Soul-Reaver": [
-     "the deck check never saw this work: Whenever one or more creatures you control deal combat damage to a player, create a Treasure token and manifest the top card of that player's library."
     ],
     "Pulling Teeth": [
      "the deck check never saw this work: Otherwise, that player discards a card."
@@ -5311,23 +5279,12 @@
      "the deck check never saw this work: Whenever one or more creatures you control deal combat damage to a player, create a Treasure token, then look at the top card of that player's library and exile it face down.",
      "the deck check never saw this work: You may cast that card for as long as it remains exiled."
     ],
-    "Revel in Riches": [
-     "the deck check never saw this work: Whenever a creature an opponent controls dies, create a Treasure token."
-    ],
-    "Scrounge for Eternity": [
-     "the deck check never saw this work: Return target creature or Spacecraft card with mana value 5 or less from your graveyard to the battlefield.",
-     "the deck check never saw this work: Then create a Lander token."
-    ],
     "The Darkness Crystal": [
      "the deck check never saw this work: {4}{B}{B}, {T}: Put target creature card exiled with The Darkness Crystal onto the battlefield tapped under your control with two additional +1/+1 counters on it.",
      "the engine can't yet do: {4}{B}{B}, {T}: Put target creature card exiled with The Darkness Crystal onto the battlefield tapped under your control with two additional +1/+1 counters on it."
     ],
     "Thieves' Tools": [
-     "the deck check never saw this work: Equipped creature can't be blocked as long as its power is 3 or less.",
-     "the deck check never saw this work: When this Equipment enters, create a Treasure token."
-    ],
-    "Unstoppable Slasher": [
-     "the deck check never saw this work: When this creature dies, if it had no counters on it, return it to the battlefield tapped under its owner's control with two stun counters on it."
+     "the deck check never saw this work: Equipped creature can't be blocked as long as its power is 3 or less."
     ]
    }
   },
@@ -5425,10 +5382,6 @@
     "Case of the Locked Hothouse": [
      "the deck check never saw this work: You may play an additional land on each of your turns. To solve — You control seven or more lands. Solved — You may look at the top card of your library any time, and you may play lands and cast creature and enchantment spells from the top of your library.",
      "the engine can't yet do: You may play an additional land on each of your turns. To solve — You control seven or more lands. Solved — You may look at the top card of your library any time, and you may play lands and cast creature and enchantment spells from the top of your library."
-    ],
-    "Conduit of Worlds": [
-     "the deck check never saw this work: If you do, you can't cast additional spells this turn.",
-     "the deck check never saw this work: If you haven't cast a spell this turn, you may cast that card."
     ],
     "Druid Class": [
      "the deck check never saw this work: When this Class becomes level 3, target land you control becomes a creature with haste and \"This creature's power and toughness are each equal to the number of lands you control.\" It's still a land.",

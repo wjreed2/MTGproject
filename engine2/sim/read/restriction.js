@@ -73,7 +73,9 @@ const LOCKS = [
   [/your opponents can'?t block with creatures with even mana values/i, () => ({ kind: 'no_even_block' })],
   // Champion of Lambholt: "Creatures with power less than this creature's power can't block creatures you control." (compared as blocks are declared, 509.1b)
   [/creatures with power less than (?:this creature|~|[a-z ,'-]+?)'s power can'?t block creatures you control/i, () => ({ kind: 'power_block' })],
-  [/permanents entering (?:the battlefield )?don'?t cause abilities of permanents your opponents control to trigger/i, () => ({ kind: 'no_etb_trig' })],
+  // P12: Elesh Norn (opponents' permanents only), Torpor Orb / Hushwing Gryff (creatures, everyone's), Hushbringer (entering or dying):
+  // the sentence is read by read/trigger_etb.js lockOf.
+  [/[a-z ,]+ entering (?:the battlefield )?(?:or dying )?don'?t cause abilities (?:of permanents your opponents control )?to trigger/i, m => { const l = require('./trigger_etb').lockOf(m[0]); return l ? Object.assign(l, { all: !l.oppsOnly }) : { kind: 'no_etb_trig_unread' }; }],
   // P8: "Each player can't cast more than one spell each turn" (Rule of Law, Archon of Emeria, Eidolon of Rhetoric), "…more than one
   // noncreature spell" (Deafening Silence), "…more than one non-Phyrexian spell" (Phyrexian Censor), "Each player who has cast a
   // nonartifact spell this turn can't cast additional nonartifact spells" (Ethersworn Canonist).
