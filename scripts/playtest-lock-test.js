@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+'use strict';
+// Tests for the card lock's comparison and part list (scripts/playtest-card-lock.js) and the reading check's rules
+// (scripts/playtest-reading-check.js). No database: synthetic card data only.
+const L = require('./playtest-card-lock');
+const R = require('./playtest-reading-check');
+let passed = 0, failed = 0;
+const check = (name, ok, info) => { if (ok) passed++; else { failed++; console.log('FAIL ' + name + (info ? ' ' + JSON.stringify(info) : '')); } };
+
+console.log('card lock');
+{
+  const base = { a: { hash: 'h1', problems: { Bad: ['x'] } }, b: { hash: 'h2', problems: {} }, c: { hash: 'old', problems: {} } };
+  const now = { a: { hash: 'h1', problems: {} }, b: { hash: 'h2', problems: { Good: ['y'] } }, c: { hash: 'new', problems: { Any: ['z'] } }, d: { hash: 'h4', problems: { New: ['q'] } } };
+  const r = L.compare(base, now);
+  check('a clean card that gains a problem is a regression', r.reg.length === 1 && r.reg[0].card === 'Good' && r.reg[0].deck === 'b', r.reg);
+  check('a problem card that is clean now is an improvement', r.imp.length === 1 && r.imp[0].card === 'Bad', r.imp);
+  check('a deck whose list changed is not compared', r.changed.length === 1 && r.changed[0] === 'c' && !r.reg.some(x => x.deck === 'c'), r);
+  check('a deck not in the baseline is not a regression', !r.reg.some(x => x.deck === 'd'));
+  const def = { name: 'T', keywords: new Map([['Flying', null]]), abilities: [
+    { kind: 'triggered', trigger: { event: 'etb' }, effects: [{ op: 'modal', modes: { choose: 1, options: [[{ op: 'draw' }], [{ op: 'branch', sub: [{ op: 'pump' }] }]] } }] },
+    { kind: 'activated', effects: [{ op: 'damage' }] }, { kind: 'static', effects: [{ op: 'grant_keyword' }] }, { kind: 'replacement', effects: [] }, { kind: 'static', effects: [] }],
+    restrictions: [{ kind: 'cant_be_countered' }], additional: [{}] };
+  const ps = [...L.partsOf(def)].sort().join(',');
+  check('a card\'s parts: every effect type at any depth, its triggers, activation, keywords, replacements, restrictions, costs, words-only abilities', ps === 'activated,branch,cost:additional,damage,draw,grant_keyword,keyword:flying,modal,pump,replacement,restriction:cant_be_countered,trigger:etb,words:static', ps);
+  const all = new Set(ps.split(','));
+  check('verified needs every part verified', L.cleanState(def, all, new Set(), true) === 'verified' && L.cleanState(def, new Set([...all].filter(p => p !== 'pump')), new Set(), true) === 'ran');
+  check('a card the reading check flags is not verified', L.cleanState(def, all, new Set(['t']), true) === 'ran');
+  check('nothing is verified before the reading check has run', L.cleanState(def, all, new Set(), false) === 'ran');
+}
+
+console.log('reading check');
+{
+  const face = (abilities, extra) => Object.assign({ face_name: 'T', keywords: [], abilities, restrictions: [], costs: { additional: [], alternative: [] } }, extra);
+  const codes = (abilities, oracle, extra) => R.checkFace(face(abilities, extra), oracle, []).wrong.map(w => w.code).sort().join(',');
+  const nf = (abilities, oracle) => R.checkFace(face(abilities), oracle, []).nofield.map(w => w.code).sort().join(',');
+  const ab = (text, effects, kind) => ({ kind: kind || 'static', text, effects });
+  const T = 'Target opponent draws two cards.';
+  check('a faithful reading raises nothing', codes([ab(T, [{ op: 'draw', n: { kind: 'fixed', value: 2 }, target: { who: 'target_opponent' }, text: T }])], T) === '');
+  check('amount: "draws two cards" against n 1', codes([ab(T, [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'target_opponent' }, text: T }])], T) === 'amount');
+  check('who: "target opponent draws" against you', codes([ab(T, [{ op: 'draw', n: { kind: 'fixed', value: 2 }, target: { who: 'you' }, text: T }])], T) === 'target_lost,who');
+  const D = 'Destroy up to two target creatures you control.';
+  const good = { op: 'destroy', target: { who: 'any', up_to: true, n_targets: 2, object: { types: ['creature'], controller: 'you' } }, text: D };
+  check('targets and controller as printed raise nothing', codes([ab(D, [good])], D) === '');
+  check('targets_count: "up to two target" without up_to or the count', codes([ab(D, [Object.assign({}, good, { target: { who: 'any', object: { types: ['creature'], controller: 'you' } } })])], D) === 'targets_count,targets_count');
+  check('controller: "you control" against opp', codes([ab(D, [Object.assign({}, good, { target: { who: 'any', up_to: true, n_targets: 2, object: { types: ['creature'], controller: 'opp' } } })])], D) === 'controller');
+  check('target_lost: the words target, the data applies to all', codes([ab(D, [Object.assign({}, good, { target: { who: 'any', object: { types: ['creature'], controller: 'you', all: true } } })])], D) === 'target_lost,targets_count,targets_count');
+  const P = 'Target creature gets +2/+2 until end of turn.';
+  check('pump and duration', codes([ab(P, [{ op: 'pump', pump: { p: 3, t: 3 }, duration: 'permanent', target: { who: 'any', object: { types: ['creature'] } }, text: P }])], P) === 'duration,pump');
+  const M = 'Choose up to one —\n• Draw a card.\n• You gain 2 life.';
+  const modal = choose => [ab(M, [{ op: 'modal', text: M, modes: { choose, options: [[{ op: 'draw', text: 'Draw a card.' }], [{ op: 'gain_life', n: { kind: 'fixed', value: 2 }, text: 'You gain 2 life.' }]] } }])];
+  check('modes: "choose up to one" is choose 1 and has no field for "up to"', codes(modal(1), M) === '' && nf(modal(1), M) === 'modes_up_to');
+  check('modes_choose and modes_count', codes(modal(2), M) === 'modes_choose' && codes([ab(M, [{ op: 'modal', text: M, modes: { choose: 1, options: [[{ op: 'draw', text: 'Draw a card.' }]] } }])], M) === 'modes_count');
+  check('unread_sentence: a sentence the data never quotes', codes([ab('Draw a card.', [{ op: 'draw', text: 'Draw a card.' }])], 'Draw a card.\nEach opponent loses 3 life at the beginning of your upkeep.') === 'unread_sentence');
+  check('a keyword line and reminder text are not sentences to quote', codes([ab('Draw a card.', [{ op: 'draw', text: 'Draw a card.' }])], 'Flying, vigilance (This creature can fly.)\nDraw a card.', { keywords: [{ name: 'Flying' }, { name: 'Vigilance' }] }) === '');
+  check('no field: "you may" and a free-text filter are counted, not held against the card', nf([ab('You may destroy target nonland permanent.', [{ op: 'destroy', target: { who: 'any', object: { types: ['permanent'], text: 'nonland' } }, text: 'You may destroy target nonland permanent.' }])], 'You may destroy target nonland permanent.') === 'filter_text,optional');
+  check('words shared by two effects are not held against either', codes([ab('Target opponent loses 1 life and you gain 1 life.', [{ op: 'lose_life', n: { kind: 'fixed', value: 1 }, target: { who: 'target_opponent' }, text: 'Target opponent loses 1 life and you gain 1 life.' }, { op: 'gain_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Target opponent loses 1 life and you gain 1 life.' }])], 'Target opponent loses 1 life and you gain 1 life.') === '');
+}
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

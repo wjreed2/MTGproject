@@ -322,6 +322,50 @@ open its menu, **Playtest vs AI**.
   `lib/sim-snapshot.js` stay (the driver and the snapshot script use them).
 - **Remove (tabletop):** `docs/playtest-bots.md` ends with how to remove the playtest module there.
 
+## Card lock, parts and "verified" (2026-12-09)
+
+A deck check that passes says every part of every card did something in a test. It does not say the card did the right
+thing, and it only holds for the engine it ran on: a later change to shared engine code can turn a clean card unclean
+without anyone seeing it. Two scripts make both visible.
+
+**The card lock** (`scripts/playtest-card-lock.js`, `npm run playtest:lock`). For every house deck it runs the deck
+check's static pass, card pass and effect coverage card by card (no sweep games, so the result does not depend on what a
+game draws) and compares with the committed baseline `engine2/fixtures/card-lock.json`: per deck, the list hash and the
+cards that have a problem. A card that was clean and has a problem now is a regression and the script exits 1. A card
+that became clean is an improvement; `--update` rewrites the baseline (refused while there is a regression, unless
+`--force`). `--ready` limits it to the house decks reported playable; `--owner <accountId>` adds that account's
+decks, compared with a baseline kept outside the repo (`PLAYTEST_OWNER_LOCK`), because the lists are private and the
+repo is public. All 88 house decks take about three minutes at six processes. Run it before every push to the branch.
+
+**Parts.** A card's parts are each effect type it uses (at any depth), `trigger:<event>` for each triggered ability,
+`activated` for each activated ability, and `keyword:<name>` for each keyword. A part is verified when a
+table-driven kernel test asserts its outcome across its variations on real cards and it is listed in
+`engine2/sim/parts-verified.json`. The lock gives every card one of three states:
+
+- **problem**: the deck check raises something on it, or a part of it never ran;
+- **ran**: clean, but it uses a part nobody has verified, or the reading check flags it;
+- **verified**: clean, every part verified, and not flagged by the reading check.
+
+`--catalog` skips the card pass and counts, over every Commander-legal card, how many have every part verified, and
+which single missing part would complete the most cards.
+
+**The reading check** (`scripts/playtest-reading-check.js`, `npm run playtest:reading`). The card data was written by
+a model from each card's Oracle text and validated for shape, identity, keywords and vocabulary; nothing compared its
+details with the text. This script does, deterministically, effect by effect where an effect carries its own words:
+the number of modes and how many to choose, the number of targets and "up to", a target the data lost, who an effect
+is done to, whose permanents a filter means, amounts, +N/+N, durations, and any sentence of the card that nothing in
+the data quotes. Cards with a contradiction are written to `engine2/fixtures/reading-flags.json` (`--write`) and can
+never be "verified" until their data is corrected. It also counts wording the data has no field for ("you may",
+"choose up to one", free-text filter qualifiers such as "nonland"): the engine can only get those from the words, so
+they are the work list for the part readers (`engine2/sim/read/`), not a fault of the card.
+
+Limits, stated plainly: the reading check compares only what it can compare exactly. About a quarter of effects carry
+no words of their own and are covered only by the sentence check; it does not judge whether the right effect type or
+trigger event was chosen. A card it does not list is not proven faithful. A hand-audited sample is still needed to
+measure what it misses.
+
+Tests: `scripts/playtest-lock-test.js` (no database).
+
 ## Tests
 
 `node scripts/playtest-vs-ai-test.js` (in `npm test`):
