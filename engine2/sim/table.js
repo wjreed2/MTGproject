@@ -646,12 +646,18 @@ class Table {
     const bs = block.blockers.filter(b => b.zone === 'battlefield').map(b => { const B = dg.chars(b); return { b, p: Math.max(0, dg.combatPower(b)), t: B.toughness, k: B.keywords, dmg: b.damage, wc: 0, dt: false, dead: false, dealt: 0, safe: preventsCombat(this, ag, att, dg, b) }; });
     let through = 0;
     const thr = { first: 0, regular: 0 }, dealt = [];       // trample damage and damage dealt, per combat damage step (damage events)
+    // Shield counters (122.1c): all damage dealt to that permanent in one combat damage step is prevented and one counter is
+    // removed (as the result is applied, below).
+    const shields = o => (o.counters && o.counters.shield) || 0;
+    a.sh = shields(att); a.shUsed = 0; for (const x of bs) { x.sh = shields(x.b); x.shUsed = 0; }
     const step = first => {
       const st = first ? 'first' : 'regular';
       const aHits = !a.dead && (first ? strikesFirst(ak) : (!strikesFirst(ak) || ak.has('double strike')));
       const hitters = bs.filter(x => !x.dead && (first ? strikesFirst(x.k) : (!strikesFirst(x.k) || x.k.has('double strike'))));
       let back = 0, backC = 0, dt = false;
-      for (const x of hitters) { if (x.p <= 0 || preventsCombat(this, dg, x.b, ag, att)) continue; const n = ag.allButOne(att, x.p); if (asCounters(x.k)) backC += n; else back += n; x.dealt += n; if (n > 0) dealt.push([dg, x.b, att, n, st]); if (x.k.has('deathtouch') && n > 0) dt = true; }
+      const aShield = a.sh > 0 && hitters.some(x => x.p > 0 && !preventsCombat(this, dg, x.b, ag, att));
+      if (aShield) { a.sh--; a.shUsed++; }
+      for (const x of hitters) { if (x.p <= 0 || aShield || preventsCombat(this, dg, x.b, ag, att)) continue; const n = ag.allButOne(att, x.p); if (asCounters(x.k)) backC += n; else back += n; x.dealt += n; if (n > 0) dealt.push([dg, x.b, att, n, st]); if (x.k.has('deathtouch') && n > 0) dt = true; }
       const toX = new Map();
       if (aHits) {
         let power = a.p;
@@ -660,6 +666,7 @@ class Table {
           // lethal damage (702.19c): its toughness (already lowered by counters) less the damage marked on it
           const need = ak.has('deathtouch') ? 1 : Math.max(1, x.t - x.dmg);
           const give = i === live.length - 1 && !ak.has('trample') ? power : Math.min(power, need);
+          if (give > 0 && !x.safe && x.sh > 0) { power -= give; x.sh--; x.shUsed++; return; }   // prevented by a shield counter
           if (give > 0) { power -= give; if (!x.safe) { const n = dg.allButOne(x.b, give); toX.set(x, n); a.dealt += n; if (n > 0) dealt.push([ag, att, x.b, n, st]); if (ak.has('deathtouch') && n > 0) x.dt = true; } }
         });
         if (ak.has('trample') && power > 0 && !preventsCombat(this, ag, att, dg, null)) { through += power; thr[st] += power; }
@@ -683,6 +690,8 @@ class Table {
     // Game#markDamage: marked damage or -1/-1 counters; deathtouch destroys at the next state-based check.
     for (const x of bs) if (x.dmg > (x.b.damage || 0) || x.wc > 0) ag.noteDamage(x.b, att);          // the attacker dealt damage to each blocker it hurt
     if (a.dmg > (att.damage || 0) || a.wc > 0) for (const x of bs) if (x.dealt > 0) dg.noteDamage(att, x.b);   // …and each blocker that hit it
+    const unshield = (h, o, k) => { if (k > 0 && o.counters && o.counters.shield > 0) { o.counters.shield = Math.max(0, o.counters.shield - k); h.note(`    ${o.def.name}: the combat damage is prevented and a shield counter is removed`); } };
+    unshield(ag, att, a.shUsed); for (const x of bs) unshield(dg, x.b, x.shUsed);
     ag.markDamage(att, a.dmg - (att.damage || 0), null);
     ag.markDamage(att, a.wc, { counters: true });
     if (a.dt) att.deathtouched = true;

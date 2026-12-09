@@ -219,6 +219,7 @@ function buildDef(entry) {
   formDefs(def, entry);
   castOptions(def, entry);
   require('./read/grant_keyword').parse(def);   // P1: every grant_keyword wording, read once (e.rd)
+  require('./read/put_counter').parse(def);     // P3: every put_counter wording, read once (e.rd)
   return def;
 }
 

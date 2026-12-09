@@ -12,6 +12,7 @@ const { tokenDef, copyFace } = require('./cards');
 const R = require('./rules');
 const COV = require('./coverage');
 const RD_GK = require('./read/grant_keyword');
+const RD_PC = require('./read/put_counter');
 const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
 const TYPE_PLURAL = { creature: 'creatures', artifact: 'artifacts', enchantment: 'enchantments', instant: 'instants', sorcery: 'sorceries', planeswalker: 'planeswalkers', land: 'lands', battle: 'battles', kindred: 'kindred' };
 
@@ -66,6 +67,16 @@ function side(e, ctx, dflt) {
       return ctx.phantom ? 'none' : (ctx.trigger && ctx.evt && ctx.evt.controller === 'opp' && ctx.evt.opp && !ctx.evt.opp.dead ? 'that' : 'you');   // "that player loses 2 life": the opponent the event is about
     default: return dflt;
   }
+}
+/**
+ * How N counters are divided among the chosen targets (601.2d: at least one each when N allows): the AI spreads them evenly
+ * unless its pilot says otherwise; the person is asked (pilot.chooseDistribution in human.js). Returns one number per target.
+ */
+function distribution(g, targets, n, ctx) {
+  const even = targets.map((o, i) => Math.floor(n / targets.length) + (i < n % targets.length ? 1 : 0));
+  const pick = g.pilot.chooseDistribution ? g.pilot.chooseDistribution(g, targets, n, ctx.src) : null;
+  if (Array.isArray(pick) && pick.length === targets.length && pick.every(v => Number.isInteger(v) && v >= (n >= targets.length ? 1 : 0)) && pick.reduce((a, b) => a + b, 0) === n) return pick;
+  return even;
 }
 function oppsFor(g, s) { return s === 'opps' || s === 'all' ? g.livingOpps() : s === 'opp1' ? [g.targetOpp()].filter(Boolean) : s === 'that' ? [g.thatOpp].filter(o => o && !o.dead) : []; }
 
@@ -365,8 +376,8 @@ function announce(g, list, ctx) {
           const quiet = !isTargeted(e) && !playerTargeted(e, ctx), was = g.quietSkips;
           if (quiet) g.quietSkips = true;
           // …and it sees the clause after it, as it will on resolution ("becomes an X/X …" reads the set_pt beside it).
-          const nx0 = ctx.next, sk0 = ctx.skipNext; ctx.next = es[es.indexOf(e) + 1] || null;
-          try { if (e.op === 'set_pt') setPT(g, e, ctx); else OPS[e.op](g, e, ctx); } finally { g.quietSkips = was; ctx.next = nx0; ctx.skipNext = sk0; }
+          const nx0 = ctx.next, sk0 = ctx.skipNext, pv0 = ctx.prevEff; ctx.next = es[es.indexOf(e) + 1] || null; ctx.prevEff = es[es.indexOf(e) - 1] || null;
+          try { if (e.op === 'set_pt') setPT(g, e, ctx); else OPS[e.op](g, e, ctx); } finally { g.quietSkips = was; ctx.next = nx0; ctx.skipNext = sk0; ctx.prevEff = pv0; }
           if (depth && !ctx.picked.has(e) && !(ctx.tpPick && ctx.tpPick.has(e)) && !(ctx.anyPick && ctx.anyPick.has(e))) ctx.announced.delete(e);        // nothing to pick yet (it refers to an earlier result): decided on resolution
         }
         // "Target player …" / "target opponent …": the player, whatever the op.
@@ -611,6 +622,186 @@ function setRetarget(g, pick) {
 }
 /** "Permanents you control gain hexproof" (Surge of Salvation): every permanent of the filter, not only creatures. */
 const permWide = e => { const f = e && e.target && e.target.object; return !!(f && f.all && (f.types || []).map(x => String(x).toLowerCase()).includes('permanent')); };
+/**
+ * Where put_counter's counters go, for the forms whose "on what" the reader named (rd.onto): this permanent, the permanent
+ * the trigger is about, what the effect before it targeted or made, or targets (chosen on the stack: a move's "second
+ * target" is never its first one).
+ */
+function counterOnto(g, e, ctx, rd, kind) {
+  const on = o => o && o.zone === 'battlefield';
+  if (rd.onto === 'self') return ctx.announcing ? [] : [ctx.src].filter(on);
+  if (rd.onto === 'evt') return ctx.announcing ? [] : [ctx.evt && ctx.evt.obj].filter(on);
+  if (rd.onto === 'aimed') return ctx.announcing ? [] : (ctx.aimed || []).filter(on);
+  if (rd.onto === 'last') return ctx.announcing ? [] : (ctx.last || []).filter(on);
+  const f = (e.target && e.target.object) || { types: ['permanent'] };
+  if (rd.form === 'move_to' && rd.from === 'prev') {
+    const prev = ctx.prevEff, firstPick = prev && ctx.picked ? ctx.picked.get(prev) || [] : [];
+    return chosen(g, e, ctx, () => {
+      const any = Object.assign({}, f, { controller: null, up_to: null, other: null });
+      const cands = (f.controller === 'opp' ? [] : g.bf).concat(f.controller === 'you' ? [] : g.foreignBf())
+        .filter(o => !firstPick.includes(o) && (!f.other || o !== ctx.src) && F.matches(o.home || g, any, o, ctx.src) && legalTarget(g, o, ctx));
+      if (!cands.length) return [];
+      if (g.isHuman) return g.pilot.chooseOwnTargets(g, cands, 1, { op: 'put_counter', src: ctx.src });
+      // the AI: counters that hurt go to an opponent's permanent, the others to its own
+      const from = firstPick[0], bad = from ? Object.entries(from.counters || {}).some(([k, v]) => v > 0 && HARM_COUNTERS.has(k)) && !g.isForeign(from) : false;
+      const pool = cands.filter(o => (bad ? g.isForeign(o) : !g.isForeign(o)));
+      const best = (pool.length ? pool : cands).slice().sort((a, b) => ((b.home || g).isCreature(b) - (a.home || g).isCreature(a)) || ((b.home || g).chars(b).power - (a.home || g).chars(a).power));
+      const cr = best.filter(o => (o.home || g).isCreature(o)), offer = cr.length ? cr : best;      // a creature, when there is one
+      return (g.pilot.chooseOwnTargets(g, offer, 1, { op: 'put_counter', src: ctx.src }) || []).filter(o => offer.includes(o)).slice(0, 1);
+    });
+  }
+  return wideCounterTargets(g, e, ctx, kind || '', false) || ownTargets(g, e, ctx, { creatures: false, selfAny: true, anyController: true });
+}
+/**
+ * The first half of a move ("Move a counter from target permanent you control onto a second target permanent", 122.6):
+ * the remove_counter the reader marked (e.rdMove). Its target is chosen on the stack; as it resolves, if either target is
+ * gone or illegal, nothing moves (the Nesting Grounds ruling). The counters taken go to ctx.moved for the put after it.
+ */
+function moveFrom(g, e, ctx) {
+  const mv = e.rdMove, nx = ctx.next, f = e.target && e.target.object;
+  const has = o => Object.entries(o.counters || {}).some(([k, v]) => v > 0 && (!mv.kind || k === mv.kind));
+  let from;
+  if (f && e.target.n_targets) {
+    const picks = chosen(g, e, ctx, () => {
+      const any = Object.assign({}, f, { controller: null, up_to: null, other: null });
+      const cands = (f.controller === 'opp' ? [] : g.bf).concat(f.controller === 'you' ? [] : g.foreignBf())
+        .filter(o => (!f.other || o !== ctx.src) && F.matches(o.home || g, any, o, ctx.src) && legalTarget(g, o, ctx) && has(o));
+      if (!cands.length) return [];
+      const p = g.pilot.chooseCounterRemoval ? g.pilot.chooseCounterRemoval(g, cands, ctx.src) : cands[0];
+      return [cands.includes(p) ? p : cands[0]];
+    });
+    if (ctx.announcing) return false;
+    from = picks[0];
+  } else {
+    if (ctx.announcing) return false;
+    from = ctx.src;                                  // "move a counter from this artifact" (Agent's Toolkit)
+  }
+  ctx.moved = null;
+  if (!from || from.zone !== 'battlefield') return false;
+  // the second target, chosen on the stack: still there and legal, or nothing moves
+  const toPicks = nx && ctx.picked && ctx.announced && ctx.announced.has(nx) ? ctx.picked.get(nx) || [] : null;
+  if (toPicks && !toPicks.some(o => o.zone === 'battlefield' && legalTarget(g, o, ctx))) return false;
+  const to = toPicks && toPicks[0];
+  const have = Object.entries(from.counters || {}).filter(([k, v]) => v > 0 && (!mv.kind || k === mv.kind));
+  if (!have.length) return false;
+  let plan;
+  if (mv.amount === 'all') plan = have;
+  else if (mv.amount === 'each_missing') plan = have.filter(([k]) => !(to && (to.counters || {})[k] > 0)).map(([k]) => [k, 1]);
+  else if (mv.amount === 'one' || mv.amount === 'n') {
+    const n = mv.amount === 'one' ? 1 : F.quantity(g, e.n, ctx, 1);
+    if (n == null) return skip(g, ctx, 'counters to move: ' + ((e.n && e.n.formula) || e.text || ''));
+    const k = mv.kind || (have.length === 1 ? have[0][0] : (g.pilot.chooseCounterKind ? g.pilot.chooseCounterKind(g, from, have.map(x => x[0]), 'move') : have[0][0]));
+    plan = [[k, Math.min(n, (from.counters || {})[k] || 0)]];
+  } else plan = g.pilot.chooseCountersToMove ? g.pilot.chooseCountersToMove(g, from, to, have, ctx.src) : have;   // any number / one or more
+  const bundle = {};
+  for (const [k, m0] of plan || []) { const m = Math.min(m0, (from.counters || {})[k] || 0); if (m > 0) { from.counters[k] -= m; bundle[k] = (bundle[k] || 0) + m; } }
+  if (mv.amount === 'some' && !Object.keys(bundle).length) { const [k] = have[0]; from.counters[k]--; bundle[k] = 1; }   // "one or more": at least one
+  if (!Object.keys(bundle).length) return false;
+  (from.home || g).dirty(); if (g.table) g.table.crossDirty = true;
+  ctx.moved = { bundle, from };
+  return true;
+}
+/** rd.form 'another_kind': a counter of a kind already on the permanent (or player) — see read/put_counter.js. */
+function anotherKind(g, e, ctx, rd, by) {
+  const f = (e.target && e.target.object) || { types: ['permanent'] };
+  const kindsOn = o => Object.entries(o.counters || {}).filter(([, v]) => v > 0).map(([k]) => k);
+  const pKinds = h => Object.entries(Object.assign({}, h.you.pcounters || {}, h.you.poison ? { poison: h.you.poison } : {})).filter(([, v]) => v > 0).map(([k]) => k);
+  if (rd.scope === 'one' || rd.scope === 'each') {
+    // the target: a permanent with a counter on it, or (rd.players) a player with one
+    const any = Object.assign({}, f, { controller: null, up_to: null, text: null });
+    const perms = () => g.bf.concat(g.foreignBf()).filter(o => (!f.types || F.matches(o.home || g, any, o, ctx.src)) && (f.controller !== 'you' || !g.isForeign(o)) && legalTarget(g, o, ctx) && kindsOn(o).length);
+    if (ctx.announcing) {
+      const ps = perms(), pl = rd.players && g.table ? g.table.games.filter(h => !h.eliminated && pKinds(h).length) : [];
+      if (!ps.length && !pl.length) return false;
+      const pick = g.pilot.chooseCounterTarget ? g.pilot.chooseCounterTarget(g, ps, pl, ctx.src, rd.orRemove) : ps[0] || pl[0];
+      if (pick && pick.you) (ctx.ckPlayer = ctx.ckPlayer || new Map()).set(e, pick);
+      else if (pick) chosen(g, e, ctx, () => [pick]);
+      return false;
+    }
+    const pl = ctx.ckPlayer && ctx.ckPlayer.get(e);
+    if (pl) {
+      if (pl.eliminated) return false;
+      const ks = pKinds(pl); if (!ks.length) return false;
+      const pickK = rd.scope === 'each' ? ks : [g.pilot.chooseCounterKind ? g.pilot.chooseCounterKind(g, ctx.src, ks, 'another') : ks[0]];
+      let any = false; for (const k of pickK) any = pl.givePlayerCounter(k, 1, by) > 0 || any;
+      return any;
+    }
+    const o = chosen(g, e, ctx, () => perms().slice(0, 1))[0];
+    if (!o) return false;
+    const ks = kindsOn(o); if (!ks.length) return false;
+    const pickK = rd.scope === 'each' ? ks : [g.pilot.chooseCounterKind ? g.pilot.chooseCounterKind(g, o, ks, 'another') : ks[0]];
+    const h = o.home || g, b = {};
+    for (const k of pickK) {
+      const add = !rd.orRemove || !g.pilot.chooseAddOrRemove || g.pilot.chooseAddOrRemove(g, o, k, ctx.src) !== 'remove';
+      if (add) b[k] = 1; else { h.addCounter(o, k, -1); g.note(`    removes a ${k} counter from ${o.def.name}`); }
+    }
+    if (Object.keys(b).length) h.putCounters(o, b, by);
+    g.sba();
+    return true;
+  }
+  if (rd.scope === 'courier') {
+    // "choose a counter on a permanent you control. Put a counter of that kind on target permanent you control if it doesn't
+    // have a counter of that kind on it" (Aven Courier): the kind is chosen as it resolves; the target on the stack.
+    const ts = ownTargets(g, e, ctx, { creatures: false, selfAny: true, anyController: false });
+    if (ctx.announcing) return false;
+    const o = ts.find(x => x.zone === 'battlefield'); if (!o) return false;
+    const ks = [...new Set(g.bf.flatMap(kindsOn))].filter(k => !((o.counters || {})[k] > 0));
+    if (!ks.length) return false;
+    const k = g.pilot.chooseCounterKind ? g.pilot.chooseCounterKind(g, o, ks, 'another') : ks[0];
+    (o.home || g).putCounters(o, { [k]: 1 }, by);
+    return true;
+  }
+  if (ctx.announcing) return false;
+  if (rd.scope === 'each_other') {
+    // "Choose a kind of counter on a creature you control. Put a counter of that kind on each other creature you control."
+    const cs = g.bf.filter(o => g.isCreature(o)), ks = [...new Set(cs.flatMap(kindsOn))];
+    if (!ks.length) return false;
+    const k = g.pilot.chooseCounterKind ? g.pilot.chooseCounterKind(g, ctx.src, ks, 'another') : ks[0];
+    const has = cs.filter(o => (o.counters || {})[k] > 0);
+    const keep = has.length === 1 ? has[0] : null;     // the creature it was chosen on is not "each other"; with several, the first
+    for (const o of cs) if (o !== (keep || has[0])) g.putCounters(o, { [k]: 1 }, by);
+    return true;
+  }
+  if (rd.scope === 'pets') {
+    // Exotic Pets: for each kind of counter among creatures you control, a counter of that kind on one of the Fish just made.
+    const fish = (ctx.last || []).filter(o => o.zone === 'battlefield');
+    if (!fish.length) return false;
+    const ks = [...new Set(g.bf.filter(o => g.isCreature(o)).flatMap(kindsOn))];
+    for (const k of ks) { const o = fish.length > 1 && g.pilot.chooseCreatures ? (g.pilot.chooseCreatures(g, fish, 1, 'counters', ctx)[0] || fish[0]) : fish[0]; g.putCounters(o, { [k]: 1 }, by); }
+    return ks.length > 0;
+  }
+  return skip(g, ctx, 'put_counter: another counter of that kind (' + rd.scope + ')');
+}
+/** Counters that hurt the permanent they are put on (a -1/-1 counter shrinks it, a stun counter keeps it tapped). */
+const HARM_COUNTERS = new Set(['-1/-1', 'stun']);
+/**
+ * put_counter's permanents beyond the controller's own (ownTargets): "each creature" is every player's (Black Sun's
+ * Zenith), and a harmful counter on "target creature" is aimed at an opponent's (Contagion Clasp, Yawgmoth): the person is
+ * offered every legal one. Null when the effect is one ownTargets reads ("you control", "this creature", a beneficial
+ * counter on a target, "each creature target player controls").
+ */
+function wideCounterTargets(g, e, ctx, kind, isPT) {
+  const f = e.target && e.target.object;
+  if (!g.table || !f || f.or_self) return null;
+  const any = Object.assign({}, f, { controller: null, all: null, up_to: null });
+  const fits = o => o.zone === 'battlefield' && (!isPT || (o.home || g).isCreature(o)) && F.matches(o.home || g, any, o, ctx.src);
+  // "…on each creature target player controls" (Contagion Engine): the player chosen as it went on the stack (runList: ctx.tpNow).
+  if (f.all && ctx.tpNow) { if (ctx.announcing) return []; const h = ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game; return h ? h.bf.filter(fits) : []; }
+  if (f.controller === 'you' || (e.target.who && e.target.who !== 'any')) return null;
+  const pool = () => (f.controller === 'opp' ? [] : g.bf).concat(g.foreignBf()).filter(fits);
+  if (f.all) { if (ctx.announcing) return []; return pool(); }
+  if (!(e.target.n_targets && (HARM_COUNTERS.has(kind) || f.controller === 'opp'))) return null;
+  const n = e.target.n_targets;
+  const ts = chosen(g, e, ctx, () => {
+    const cands = pool().filter(o => legalTarget(g, o, ctx));
+    if (!cands.length) return [];
+    if (g.isHuman) return g.pilot.chooseEnemyTargets(g, cands, Math.min(n, cands.length), 'counters', () => cands);
+    const foes = cands.filter(o => g.isForeign(o));
+    if (foes.length) return g.pilot.chooseEnemyTargets(g, foes, Math.min(n, foes.length), 'counters', () => cands);
+    return e.target.up_to || f.up_to ? [] : cands.slice(0, n);
+  });
+  return ctx.announcing ? [] : ts.filter(o => o.zone === 'battlefield' && legalTarget(g, o, ctx));
+}
 function ownTargets(g, e, ctx, opts) {
   const f = e.target && e.target.object;
   const who = e.target && e.target.who;
@@ -1712,8 +1903,10 @@ const OPS = {
     const all = anyOne ? g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o)) : cands;
     const picks = targeted ? chosen(g, e, ctx, () => (all.length ? g.pilot.chooseUntap(g, all, Math.min(n, all.length)) : [])) : cands.length ? g.pilot.chooseUntap(g, cands, Math.min(n, cands.length)) : [];
     if (ctx.announcing || !picks.length) return false;
-    for (const o of picks) { o.tapped = false; if (o.home && o.home !== g) { o.home.dirty(); o.home.untappedNow([o]); } }
-    g.dirty(); g.untappedNow(picks.filter(o => !o.home || o.home === g));
+    // only a tapped permanent becomes untapped (a stun counter then stops it: Game#untappedNow)
+    const was = picks.filter(o => o.tapped);
+    for (const o of was) { o.tapped = false; if (o.home && o.home !== g) { o.home.dirty(); o.home.untappedNow([o]); } }
+    g.dirty(); g.untappedNow(was.filter(o => !o.home || o.home === g));
     return picks.length > 0;
   },
 
@@ -2202,25 +2395,44 @@ const OPS = {
     return targets.length > 0;
   },
   put_counter(g, e, ctx) {
+    // Every wording decision is read once by read/put_counter.js (e.rd); this reads the fields only.
+    const rd = RD_PC.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {};
+    if (rd.unread) return skip(g, ctx, 'put_counter: ' + rd.unread);
+    const kind = rd.kind || '+1/+1';
+    const by = { by: g };
+    // Counter replacements and "enters with an additional counter" change other counter events (Game#putCounters).
+    if (rd.form === 'modify' || rd.form === 'enters_extra') return false;
+    // Keyword actions whose own code puts the counters (amass / earthbend in runList, incubate in create_token, speed in game.js).
+    if (rd.form === 'keyword') return false;
     // A Class's "Level N" (716.2a), resolving: the Class becomes level N if it is still on the battlefield ("When this Class
     // becomes level N" triggers). A level is not a counter.
-    if (e.counter_kind === 'level' && /^level (\d+)$/i.test(String(e.text || '').trim()) && ctx.src && ctx.src.def.subLc.includes('class')) {
+    if (rd.form === 'class_level' && ctx.src && ctx.src.def.subLc.includes('class')) {
       if (ctx.announcing) return false;
-      const o = ctx.src, n = +/(\d+)/.exec(e.text)[1], h = o.home || g;
+      const o = ctx.src, n = rd.level, h = o.home || g;
       if (o.zone !== 'battlefield' || (o.level || 1) >= n) return false;
       o.level = n; h.dirty(); h.note(`    ${o.def.name} becomes level ${n}`); h.emit('level_up', { obj: o, level: n });
       return true;
     }
-    const kind = e.counter_kind || '+1/+1';
-    if (/^any number of\b/i.test(String((e.n && e.n.formula) || '').trim()) && (ctx.moveCounters || ctx.announcing)) {
+    // "This creature enters with N counters on it" (614.1c), as it enters: added to the one entering event (Game#_entered).
+    if (rd.form === 'enters_with') {
+      if (ctx.announcing) return false;
+      const n = F.quantity(g, e.n, ctx, 1);
+      const nn = n == null && e.n && e.n.kind === 'x' && !e.n.formula ? 0 : n;      // X when it was not cast: 0 (107.3m)
+      if (nn == null || !Number.isFinite(nn)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
+      const k = rd.choiceKinds && rd.choiceKinds.length ? (g.pilot.chooseCounterKind ? g.pilot.chooseCounterKind(g, ctx.src, rd.choiceKinds) : rd.choiceKinds[0]) : kind;
+      if (ctx.entering) { if (nn > 0) ctx.entering[k] = (ctx.entering[k] || 0) + nn; return nn > 0; }
+      if (ctx.src && ctx.src.zone === 'battlefield' && nn > 0) { (ctx.src.home || g).addCounter(ctx.src, k, nn, by); return true; }
+      return false;
+    }
+    if (rd.form === 'move') {
       if (ctx.announcing || !ctx.moveCounters) return false;
-      for (const [o, k] of ctx.moveCounters) if (o.zone === 'battlefield') { g.addCounter(o, kind, k); g.note(`    moves ${k} ${kind} counter${k > 1 ? 's' : ''} onto ${o.def.name}`); }
+      for (const [o, k] of ctx.moveCounters) if (o.zone === 'battlefield') { (o.home || g).addCounter(o, kind, k, by); g.note(`    moves ${k} ${kind} counter${k > 1 ? 's' : ''} onto ${o.def.name}`); }
       const did = ctx.moveCounters.length > 0; ctx.moveCounters = null; g.sba();
       return did;
     }
     // "Each player puts a vow counter on a creature they control and sacrifices the rest" (Promise of Loyalty):
     // each player's own pilot (or the person) picks the one it keeps; ctx.vowed is what the next clauses read.
-    if (e.target && e.target.who === 'each_player' && /^a creature they control$/i.test(String((e.target.object && e.target.object.text) || '').trim()) && g.table) {
+    if (rd.form === 'vow' && g.table) {
       if (ctx.announcing) return false;
       ctx.vowed = [];
       for (const h of [g].concat(g.livingOpps().map(p => p.game)).filter(Boolean)) {
@@ -2228,107 +2440,156 @@ const OPS = {
         if (!cs.length) continue;
         const keep = h.pilot.chooseKeep ? h.pilot.chooseKeep(h, cs, ctx.src) : cs[0];
         if (!keep) continue;
-        h.addCounter(keep, kind, F.quantity(g, e.n, ctx, 1) || 1); ctx.vowed.push(keep);
+        h.addCounter(keep, kind, F.quantity(g, e.n, ctx, 1) || 1, { by: h }); ctx.vowed.push(keep);
         g.note(`    ${h.name} puts a ${kind} counter on ${keep.def.name}`);
       }
       g.table.crossDirty = true;
       return ctx.vowed.length > 0;
     }
-    // "Double the number of +1/+1 counters on each creature you control" / "…of each kind of counter on target creature".
-    const dbl = /^double the number of (each kind of counter|\+1\/\+1 counters)/i.exec(((e.n && e.n.formula) || '').trim());
-    if (ctx.announcing && (dbl || /poison/i.test(kind))) return false;
-    if (dbl) {
-      const f = (e.target && e.target.object) || { types: ['creature'] };
-      const total = o => Object.entries(o.counters || {}).reduce((a, [k, v]) => a + (/each kind/i.test(dbl[1]) || k === '+1/+1' ? v : 0), 0);
-      let ts = g.bf.filter(o => total(o) > 0 && F.matches(g, Object.assign({}, f, { controller: null, all: false }), o, ctx.src));
-      if (!f.all) {
-        // How many targets: the card's number, or as many as were paid for (strive).
-        const n = (e.target && e.target.n_targets) || (ctx.src && ctx.src.striveTargets) || 1;
-        ts = ts.sort((a, b) => total(b) - total(a));
-        ts = g.isHuman && ts.length > 1 ? g.pilot.chooseOwnTargets(g, ts, Math.min(n, ts.length), { op: 'put_counter', src: ctx.src }) : ts.slice(0, n);
+    // "Double the number of +1/+1 counters on each creature you control" / "…of each kind of counter on target creature":
+    // that many more are put (701.10f? no: 122 — putting counters, so counter replacements apply).
+    if (rd.form === 'double') {
+      if (ctx.announcing && rd.players) return false;
+      if (rd.players === 'you') {          // "Double the number of each kind of counter you have" (Aetheric Amplifier)
+        if (ctx.announcing) return false;
+        const pc = Object.assign({}, g.you.pcounters || {}, g.you.poison ? { poison: g.you.poison } : {});
+        let any = false; for (const [k, v] of Object.entries(pc)) if (v > 0) any = g.givePlayerCounter(k, v, by) > 0 || any;
+        return any;
       }
-      for (const o of ts) for (const [k, v] of Object.entries(o.counters || {})) if (v > 0 && (/each kind/i.test(dbl[1]) || k === '+1/+1')) g.addCounter(o, k, v);
+      const each = rd.dblKinds === 'each';
+      const total = o => Object.entries(o.counters || {}).reduce((a, [k, v]) => a + (each || k === '+1/+1' ? v : 0), 0);
+      const f = (e.target && e.target.object) || { types: ['creature'] };
+      let ts;
+      const fm = Object.assign({}, f, { controller: null, all: false, up_to: null });
+      if (f.all) { if (ctx.announcing) return false; ts = g.bf.filter(o => total(o) > 0 && F.matches(g, fm, o, ctx.src)); }
+      else if (f.or_self && !f.types) { if (ctx.announcing) return false; ts = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : []; }
+      else {
+        // target(s), chosen as it goes on the stack: how many is the card's number, or as many as were paid for (strive)
+        const n = (e.target && e.target.n_targets) || (ctx.src && ctx.src.striveTargets) || 1;
+        ts = chosen(g, e, ctx, () => {
+          const cands = g.bf.concat(g.foreignBf()).filter(o => (f.controller !== 'you' || !g.isForeign(o)) && (f.controller !== 'opp' || g.isForeign(o)) && F.matches(o.home || g, fm, o, ctx.src) && legalTarget(g, o, ctx));
+          if (g.isHuman) return cands.length > 1 ? g.pilot.chooseOwnTargets(g, cands, Math.min(n, cands.length), { op: 'put_counter', src: ctx.src }) : cands;
+          return cands.filter(o => !g.isForeign(o) && total(o) > 0).sort((a, b) => total(b) - total(a)).slice(0, n);
+        });
+        if (ctx.announcing) return false;
+      }
+      for (const o of ts) { const b = {}; for (const [k, v] of Object.entries(o.counters || {})) if (v > 0 && (each || k === '+1/+1')) b[k] = v; (o.home || g).putCounters(o, b, by); }
       if (ts.length) { g.note(`    double the counters on ${ts.length > 3 ? ts.length + ' permanents' : ts.map(o => o.def.name).join(', ')}`); g.sba(); }
       return ts.length > 0;
     }
-    // "When this creature leaves the battlefield, put its counters on target creature you control" (Broodguard Elite):
-    // each kind of counter it had (last known, as it left), that many of each.
-    if (/^(?:its|this creature's|that creature's) counters$/i.test(((e.n && e.n.formula) || '').trim()) && !e.counter_kind && ctx.src) {
-      const had = ctx.src.zone === 'battlefield' ? ctx.src.counters : ctx.src.lastCounters;
-      const kinds = Object.entries(had || {}).filter(([, v]) => v > 0);
-      if (!kinds.length) return false;
-      // (each kind is put by a copy of this effect: the target picked as the trigger went on the stack is the one used
-      // for every kind on resolution, not asked for again)
-      if (ctx.announcing) {
-        const one = Object.assign({}, e, { n: { kind: 'fixed', value: kinds[0][1] }, counter_kind: kinds[0][0] });
-        const r = OPS.put_counter(g, one, ctx);
-        if (ctx.picked && ctx.picked.has(one)) ctx.picked.set(e, ctx.picked.get(one));
-        return r;
-      }
-      let any = false;
-      for (const [k, v] of kinds) {
-        const one = Object.assign({}, e, { n: { kind: 'fixed', value: v }, counter_kind: k });
-        if (ctx.picked && ctx.announced && ctx.announced.has(e) && ctx.picked.has(e)) { ctx.picked.set(one, ctx.picked.get(e)); ctx.announced.add(one); }
-        any = OPS.put_counter(g, one, ctx) || any;
-      }
-      return any;
-    }
-    let n = F.quantity(g, e.n, ctx, 1);
-    if (n == null && e.n && e.n.kind === 'x' && !e.n.formula) n = 0;       // "enters with X counters" when it was not cast: X is 0
-    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
-    // Counters a player gets (experience, energy): kept on the player.
-    // Blight N: that player puts N -1/-1 counters on a creature they control ("each opponent blights 1", High Perfect Morcant).
-    if (kind === '-1/-1' && /\bblights? (\d+|x)\b/i.test(e.text || '') && !(e.target && e.target.object)) {
+    // "Put its / those / <name>'s counters on …" (122.8): each kind the permanent had (last known, as it left), that many,
+    // in one counter event (Broodguard Elite, The Ozolith, Scolding Administrator, Zack Fair).
+    if (rd.form === 'those_counters') {
+      const from = rd.from === 'self' ? ctx.src : (ctx.evt && ctx.evt.obj) || ctx.src;
+      const ts = counterOnto(g, e, ctx, rd, null).filter(o => o !== from);
       if (ctx.announcing) return false;
-      const who = (e.target && e.target.who) || 'you';
-      const games = who === 'you' ? [g] : who === 'each_player' || who === 'all' ? [g].concat(g.livingOpps().map(p => p.game)) : oppsFor(g, side(e, ctx, 'opp1')).map(p => p.game);
+      const had = from && (from.zone === 'battlefield' ? from.counters : from.lastCounters), b = {};
+      for (const [k, v] of Object.entries(had || {})) if (v > 0 && (!rd.onlyKind || k === rd.onlyKind)) b[k] = v;
+      if (!Object.keys(b).length) return false;
+      for (const o of ts) (o.home || g).putCounters(o, b, by);
+      return ts.length > 0;
+    }
+    // "Move N counters from A onto B" (Nesting Grounds, Fate Transfer, The Ozolith, Slippery Bogbonder): the counters the
+    // first half took (ctx.moved, moveFrom) are put on in one event, so counter replacements apply to them.
+    if (rd.form === 'move_to') {
+      if (rd.from === 'self' || rd.from === 'among') {
+        const ts = counterOnto(g, e, ctx, rd, null);
+        if (ctx.announcing) return false;
+        const to = ts.find(o => o.zone === 'battlefield');
+        if (!to) return false;
+        const froms = rd.from === 'self' ? [ctx.src].filter(o => o && o !== to && o.zone === 'battlefield')
+          : g.bf.filter(o => o !== to && (!rd.among.types || rd.among.types.some(ty => g.chars(o).types.has(ty))) && (!rd.among.other || o !== ctx.src));
+        const moved = {};
+        for (const o of froms) {
+          const have = Object.entries(o.counters || {}).filter(([k, v]) => v > 0 && (!rd.kind || k === rd.kind));
+          if (!have.length) continue;
+          const total = have.reduce((a, [, v]) => a + v, 0);
+          const plan = rd.amount === 'all' ? have : (g.pilot.chooseCountersToMove ? g.pilot.chooseCountersToMove(g, o, to, have, ctx.src) : have);
+          for (const [k, m0] of plan || []) { const m = Math.min(m0, (o.counters || {})[k] || 0); if (m > 0) { o.counters[k] -= m; moved[k] = (moved[k] || 0) + m; } }
+          (o.home || g).dirty(); void total;
+        }
+        if (!Object.keys(moved).length) return false;
+        g.note(`    moves ${Object.entries(moved).map(([k, m]) => m + ' ' + k).join(', ')} counter${Object.values(moved).reduce((a, b) => a + b, 0) === 1 ? '' : 's'} onto ${to.def.name}`);
+        (to.home || g).putCounters(to, moved, by); g.sba();
+        return true;
+      }
+      const ts = counterOnto(g, e, ctx, rd, null);
+      if (ctx.announcing) return false;
+      const mv = ctx.moved; ctx.moved = null;
+      if (!mv || !Object.keys(mv.bundle).length) return false;
+      const to = ts.find(o => o.zone === 'battlefield' && o !== mv.from);
+      if (!to) return false;
+      g.note(`    moves ${Object.entries(mv.bundle).map(([k, m]) => m + ' ' + k).join(', ')} counter${Object.values(mv.bundle).reduce((a, b) => a + b, 0) === 1 ? '' : 's'} from ${mv.from.def.name} onto ${to.def.name}`);
+      (to.home || g).putCounters(to, mv.bundle, by); g.sba();
+      return true;
+    }
+    // "The same number of each kind of counter" (Denry Klin: his onto the creature that entered) / "the same number and
+    // kind of counters" (Captain Marvel: the ones just put) / "one of each of those kinds" (Aragorn).
+    if (rd.form === 'same_counters') {
+      const ts = counterOnto(g, e, ctx, rd, null);
+      if (ctx.announcing) return false;
+      const ev = ctx.evt || {}, b = {};
+      if (rd.from === 'self') { for (const [k, v] of Object.entries((ctx.src && ctx.src.counters) || {})) if (v > 0) b[k] = v; }
+      else { const put = ev.bundle || (ev.kind ? { [ev.kind]: ev.amount || 1 } : {}); for (const [k, v] of Object.entries(put)) if (v > 0) b[k] = rd.from === 'evt_kinds' ? 1 : v; }
+      if (!Object.keys(b).length) return false;
+      const got = ts.filter(o => o.zone === 'battlefield' && !(rd.from === 'self' && o === ctx.src));
+      for (const o of got) (o.home || g).putCounters(o, b, by);
+      return got.length > 0;
+    }
+    // "Another counter of that kind" — a kind already there (Dathon, Maulfist Revolutionary, Animation Module, Quarry Hauler,
+    // Clockspinning, Aven Courier, Contractual Safeguard, Exotic Pets).
+    if (rd.form === 'another_kind') return anotherKind(g, e, ctx, rd, by);
+    let n = F.quantity(g, e.n, ctx, 1);
+    if (n == null && e.n && e.n.kind === 'x' && !e.n.formula) n = 0;       // X when it was not cast: 0 (107.3m)
+    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
+    // Blight N: that player puts N -1/-1 counters on a creature they control ("each opponent blights 1", High Perfect Morcant).
+    if (rd.form === 'blight') {
+      if (ctx.announcing) return false;
+      const games = rd.players === 'you' ? [g] : rd.players === 'each_player' ? [g].concat(g.livingOpps().map(p => p.game)) : oppsFor(g, side(e, ctx, 'opps')).map(p => p.game);
       let any = false;
       for (const h of games) {
         if (!h) continue;
         const cs = h.bf.filter(o => h.isCreature(o));
         const pick = cs.length ? h.pilot.chooseSacrifice(h, cs, 1)[0] : null;
-        if (pick) { h.addCounter(pick, '-1/-1', n); h.note(`    ${pick.def.name} gets ${n} -1/-1 counter${n > 1 ? 's' : ''} (blight)`); h.sba(); any = true; }
+        if (pick) { h.addCounter(pick, '-1/-1', n, { by: h }); h.note(`    ${pick.def.name} gets ${n} -1/-1 counter${n > 1 ? 's' : ''} (blight)`); h.sba(); any = true; }
       }
       return any;
     }
-    // Rad counters go to whichever players the effect names (each player, each opponent, a target player).
-    if (/^rad$/i.test(kind) && !(e.target && e.target.object) && g.table) {
+    // Counters a player gets (energy, experience, poison, rad, ticket): on the player (Game#givePlayerCounter), whoever it is.
+    if (rd.form === 'player') {
       if (ctx.announcing) return false;
-      const who = (e.target && e.target.who) || 'you';
-      const games = who === 'each_player' || who === 'all' ? [g].concat(g.livingOpps().map(p => p.game)) : who === 'you' ? [g] : oppsFor(g, side(e, ctx, 'opp1')).map(p => p.game);
-      for (const h of games) if (h) { h.you.pcounters = h.you.pcounters || {}; h.you.pcounters.rad = (h.you.pcounters.rad || 0) + n; }
-      g.note(`    ${games.length > 1 ? games.length + ' players get' : (games[0] === g ? 'you get' : (games[0] ? games[0].name : '') + ' gets')} ${n} rad counter${n > 1 ? 's' : ''}`);
-      return true;
+      const dflt = rd.players === 'each_opponent' ? 'opps' : rd.players === 'each_player' ? 'all' : rd.players === 'you' ? 'you' : 'opp1';
+      const s = rd.players === 'you' && !(e.target && e.target.who && e.target.who !== 'you') ? 'you' : side(e, ctx, dflt);
+      let any = false;
+      if (s === 'you' || s === 'all') any = g.givePlayerCounter(kind, n, by) > 0 || any;
+      if (s !== 'you') for (const o of oppsFor(g, s)) {
+        if (o.game) any = o.game.givePlayerCounter(kind, n, by) > 0 || any;
+        else if (kind === 'poison') { o.poison += n; g.checkOpp(o); any = true; }
+      }
+      return any;
     }
-    if (/^(experience|energy|rad|ticket)$/i.test(kind) && !(e.target && e.target.object)) {
-      if (ctx.announcing) return false;
-      const pc = g.you.pcounters = g.you.pcounters || {};
-      pc[kind.toLowerCase()] = (pc[kind.toLowerCase()] || 0) + n;
-      return true;
-    }
-    if (/poison/i.test(kind)) {
-      const s = side(e, ctx, 'opp1');
-      for (const o of oppsFor(g, s)) { o.poison += n; g.checkOpp(o); }
-      if (s === 'all' || s === 'you') g.you.poison = (g.you.poison || 0) + n;
-      return true;
-    }
-    const isPT = kind === '+1/+1' || kind === '-1/-1';
-    // A blink's own counter: "…return it to the battlefield … with a +1/+1 counter on it" (Planar Incision) was put on as the
-    // permanent entered (the reanimate before this); "If it's a Spirit, put a +1/+1 counter on it" (Essence Flux): the
-    // permanent that came back, whoever controls it now.
+    const isPT = /^[+-]\d+\/[+-]\d+$/.test(kind);
+    // "…return it to the battlefield … with a +1/+1 counter on it" (Planar Incision): put on as the permanent entered (the
+    // return before this, which read this effect: ctx.enteredWith).
     if (ctx.enteredWith && ctx.enteredWith.e === e) { if (ctx.announcing) return false; const ew = ctx.enteredWith; ctx.enteredWith = null; return ew.objs.some(o => o.zone === 'battlefield' && ((o.counters || {})[ew.kind] || 0) > 0); }
-    if (ctx.blinked && !(e.target && e.target.object) && /\bcounters? on (?:it|that creature|that permanent|them)\b/i.test(e.text || ctx.parentText || '')) {
+    // A blink's own counter: "If it's a Spirit, put a +1/+1 counter on it" (Essence Flux): the permanent that came back,
+    // whoever controls it now.
+    if (rd.anaphor === 'blinked' && ctx.blinked && !(e.target && e.target.object)) {
       if (ctx.announcing) return false;
       const back = ctx.blinked.filter(o => o.zone === 'battlefield');
-      for (const o of back) { (o.home || g).addCounter(o, kind, n); g.note(`    ${n > 1 ? n + ' ' : 'a '}${kind} counter${n > 1 ? 's' : ''} on ${o.def.name}`); }
+      for (const o of back) { (o.home || g).addCounter(o, kind, n, by); g.note(`    ${n > 1 ? n + ' ' : 'a '}${kind} counter${n > 1 ? 's' : ''} on ${o.def.name}`); }
       return back.length > 0;
     }
-    const targets = ownTargets(g, e, ctx, { creatures: isPT, selfAny: true, anyController: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
-    // "Distribute three counters among up to three targets": the total is n, not n each. (Each permanent's own controller's
-    // rules apply: addCounter on o.home.)
-    if (targets.length > 1 && /\bdistribute|\bdivided\b/i.test(e.text || '')) {
-      for (let i = 0; i < n; i++) { const o = targets[i % targets.length]; (o.home || g).addCounter(o, kind, 1); }
-    } else for (const o of targets) (o.home || g).addCounter(o, kind, n);
+    if (rd.form === 'with_return' && !(e.target && e.target.object) && !(ctx.last && ctx.last.length)) return false;
+    const targets = wideCounterTargets(g, e, ctx, kind, isPT) || ownTargets(g, e, ctx, { creatures: isPT, selfAny: true, anyController: true });   // counters on "this permanent" whatever it is now (a bestowed Aura: Nyxborn Hydra, Glyph Elemental)
+    if (ctx.announcing) return false;
+    // "Distribute N counters among one, two, or three targets" (601.2d): N in all, at least one on each, divided as the
+    // controller chose (pilot.chooseDistribution; the person is asked). Each permanent's own controller's rules apply.
+    const kinds = rd.kinds && rd.kinds.length ? rd.kinds : [kind];
+    if (rd.distribute && targets.length > 0) {
+      const split = distribution(g, targets, n, ctx);
+      targets.forEach((o, i) => { if (split[i] > 0) (o.home || g).addCounter(o, kind, split[i], by); });
+    } else for (const o of targets) { const b = {}; for (const k of kinds) b[k] = n; (o.home || g).putCounters(o, b, by); }
     if (isPT) g.sba();
     return targets.length > 0;
   },
@@ -2366,12 +2627,13 @@ const OPS = {
     if (!g.isHuman && g.isForeign(o)) { g.note(`    ${src ? src.def.name : 'modular'}: the counters are not moved`); return false; }
     const n = ((src && src.lastCounters) || {})['+1/+1'] || 0;
     if (!(n > 0)) return false;
-    (o.home || g).addCounter(o, '+1/+1', n);
+    (o.home || g).addCounter(o, '+1/+1', n, { by: g, modular: true });
     g.note(`    ${n} +1/+1 counter${n > 1 ? 's' : ''} on ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name} (modular)`);
     (o.home || g).sba();
     return true;
   },
   remove_counter(g, e, ctx) {
+    if (e.rdMove) return moveFrom(g, e, ctx);         // the first half of a move (read/put_counter.js marks it): put_counter's
     const kind = e.counter_kind || '+1/+1';
     // "Move any number of +1/+1 counters from this creature onto other creatures" (Forgotten Ancient): how many and where
     // is the pilot's (or the person's) call; the put_counter after this reads ctx.moveCounters.
@@ -2603,7 +2865,8 @@ const OPS = {
       if (!back.length) { ctx.blinked = []; return false; }                // a token (it is gone): nothing comes back, and nothing after this is about it
       // "…with a +1/+1 counter on it" (Planar Incision): it enters with the counter (614.1c) — put on as it enters, under the
       // rules of the player it enters for; the clause itself (put_counter, next) then finds it done (ctx.enteredWith).
-      const nx = ctx.next, withK = nx && nx.op === 'put_counter' && /^with\b/i.test(String(nx.text || '').trim()) ? { kind: String(nx.counter_kind || '+1/+1'), n: F.quantity(g, nx.n, ctx, 1) || 1 } : null;
+      const nx = ctx.next, nrd = nx && nx.op === 'put_counter' ? RD_PC.read(nx, null, ctx.src && ctx.src.def) : null;
+      const withK = nrd && nrd.form === 'with_return' ? { kind: nrd.kind || '+1/+1', n: F.quantity(g, nx.n, ctx, 1) || 1 } : null;
       const delayed = /end step|end of turn/i.test(e.text || '');
       const ret = () => { for (const o of back) if (o.zone === 'exile') (o.home && o.home !== g ? o.home : g).move(o, 'battlefield', { tapped: /\btapped\b/i.test(e.text || ''), putCounters: withK ? { [withK.kind]: withK.n } : undefined }); if (g.table) g.table.crossDirty = true; };
       if (delayed) later(g, ctx, 'end', ret); else ret();
@@ -4303,12 +4566,15 @@ function fromGraveyard(g, e, ctx, to) {
     const opts = {};
     if (to === 'battlefield' && /\b(?:battlefield|it) tapped\b/i.test(e.text || '')) opts.tapped = true;      // "return it to the battlefield tapped" (Fake Your Own Death)
     const nx = ctx.next;
-    if (to === 'battlefield' && nx && nx.op === 'put_counter' && /^with\b/i.test((nx.text || '').trim())) {
+    // "… return it to the battlefield with N <kind> counters on it": put on as it enters (one counter event with the rest)
+    if (to === 'battlefield' && nx && nx.op === 'put_counter' && RD_PC.read(nx, null, ctx.src && ctx.src.def).form === 'with_return') {
       const k = F.quantity(g, nx.n, ctx, 1) || 1;
-      opts.withCounters = { [String(nx.counter_kind || '+1/+1').toLowerCase()]: k }; ctx.skipNext = true;
+      opts.putCounters = { [RD_PC.read(nx).kind || '+1/+1']: k };
     }
     g.move(it, to === 'library' ? 'library' : to === 'battlefield' ? 'battlefield' : 'hand', opts);
     ctx.last = [it];
+    // the clause itself (put_counter, next) finds it done (ctx.enteredWith)
+    if (opts.putCounters) ctx.enteredWith = { e: nx, objs: [it], kind: Object.keys(opts.putCounters)[0] };
     g.note(`    return ${it.def.name} → ${to}`);
     return true;
   }
@@ -4816,7 +5082,7 @@ function runList(g, list, ctx) {
       ctx.prevDid = true; any = true; break;
     }
     if (ctx.skipNext) { ctx.skipNext = false; continue; }      // already applied as part of the effect before it
-    ctx.next = list[list.indexOf(e) + 1] || null;
+    ctx.next = list[list.indexOf(e) + 1] || null; ctx.prevEff = list[list.indexOf(e) - 1] || null;
     // "Suplex deals 3 damage to target creature. If that creature would die this turn, exile it instead" (Lava Coil): the
     // damage marks what it hits before anything dies (dieExileMark); the clause itself is then done.
     if (e.op === 'exile' && e.condition && DIE_EXILE.test(String(e.condition.text || '').trim())) { ctx.dieExile = false; continue; }
@@ -5281,17 +5547,6 @@ function runList(g, list, ctx) {
       }
       if (g.table) g.table.crossDirty = true;
       ctx.prevDid = gone > 0; any = any || gone > 0; continue;
-    }
-    // "Put a -1/-1 counter on each creature target player controls" (Contagion Engine): the opponent with the most creatures.
-    if (e.op === 'put_counter' && e.counter_kind === '-1/-1' && e.target && e.target.who === 'target_player' && e.target.object && e.target.object.all && g.table) {
-      if (ctx.announcing) { ctx.prevDid = false; continue; }
-      const h = g.livingOpps().map(p => p.game).filter(Boolean).sort((a, b) => b.bf.filter(o => b.isCreature(o)).length - a.bf.filter(o => a.isCreature(o)).length)[0];
-      const cs = h ? h.bf.filter(o => h.isCreature(o)) : [];
-      const k = F.quantity(g, e.n, ctx, 1) || 1;
-      if (cs.length) g.note(`    -1/-1 counter on each of ${h.name}'s ${cs.length} creatures`);
-      for (const o of cs) h.addCounter(o, '-1/-1', k);
-      if (h) { h.dirty(); g.table.crossDirty = true; }
-      ctx.prevDid = cs.length > 0; any = any || cs.length > 0; continue;
     }
     // "For each player, ~ deals damage to that player and each creature that player controls equal to the number of creatures they control" (Incite Rebellion).
     if (e.op === 'damage' && e.n && /^the number of creatures they control$/i.test(String(e.n.formula || '').trim())) {

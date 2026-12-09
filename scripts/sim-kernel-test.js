@@ -2238,10 +2238,11 @@ console.log('combo plans: a loop found in the deck\'s semantics, run once and sh
   check('ready: pieces in the graveyard, the host can tap, a token can make the second Elf', st.ready, st);
   const lifeBefore = h.you.life;
   // +1/+1 and -1/-1 counters annihilate (704.5q), so what was put on the host is counted as it happens
-  const put = { '+1/+1': 0, '-1/-1': 0 }, ac = g.addCounter;
-  g.addCounter = function (o, k, n) { if (o === g.commander && n > 0 && k in put) put[k] += n; return ac.call(this, o, k, n); };
+  // (every counter put goes through Game#putCounters, one counter event: count what it put)
+  const put = { '+1/+1': 0, '-1/-1': 0 }, pc = g.putCounters;
+  g.putCounters = function (o, b, opts) { const r = pc.call(this, o, b, opts); if (o === g.commander) for (const k of Object.keys(r || {})) if (k in put) put[k] += r[k]; return r; };
   const went = COMBO.goOff(g, plan);
-  g.addCounter = ac;
+  g.putCounters = pc;
   check('goes off: one real cycle (counters, untap, a token, untap), then the kill repeated', went && put['+1/+1'] >= 1 && g.bf.some(o => o.isToken), put);
   check('…and the opponent is out', h.eliminated || h.you.life <= 0, [lifeBefore, h.you.life]);
   check('the paid untap (a -1/-1 counter) can be used more than once a turn', put['-1/-1'] >= 2, put);
@@ -2400,7 +2401,8 @@ console.log('night batch 1: coin flips, Krark, copies of copiers, Sisay, Jyoti, 
   // Encore granted to Slivers in the graveyard; enters-with counters for others.
   const mother = cr('Test Gravemother', '{W}{U}{B}{R}{G}', ['Sliver'], [6, 6], [], { sup: ['Legendary'], more: { row: { oracle_text: 'Each Sliver creature card in your graveyard has encore {X}, where X is its mana value.' } } });
   const sliver = cr('Test Sliver', '{2}', ['Sliver'], [2, 2], [], { more: { qty: 2 } });
-  const mimic = cr('Test Mimic', '{2}', ['Shapeshifter'], [2, 1], [], { more: { row: { oracle_text: 'Each other Sliver creature you control enters with an additional +1/+1 counter on it.' } } });
+  // (its data as the card data holds it: a replacement put_counter, read by read/put_counter.js)
+  const mimic = cr('Test Mimic', '{2}', ['Shapeshifter'], [2, 1], [{ kind: 'replacement', effects: [{ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { types: ['creature'], sub: ['Sliver'], controller: 'you', other: true } } }], text: 'Each other Sliver creature you control enters with an additional +1/+1 counter on it.' }], { more: { row: { oracle_text: 'Each other Sliver creature you control enters with an additional +1/+1 counter on it.' } } });
   const { g: ge, put: pe } = table({ name: 'E', commander: 'Test Gravemother', cards: [Object.assign(mother, { commander: true }), sliver, mimic, mtn] });
   pe('Test Gravemother'); for (let i = 0; i < 3; i++) pe('Mountain');
   pe('Test Sliver', 'graveyard');

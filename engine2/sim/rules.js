@@ -1,4 +1,5 @@
 'use strict';
+const RPC = require('./read/put_counter');
 // engine2/sim — recognised "rule-changing" statics and replacement effects: token / counter /
 // damage multipliers, extra land drops, playing lands from other zones, and a few more.
 // Each is recognised from the IR's structure plus the IR's own formula / text residue.
@@ -232,6 +233,9 @@ function classifyReplacement(rec) {
   const ev = lc(a.replaces && a.replaces.event);
   const scope = a.replaces && a.replaces.scope;
   const text = lc(a.text) + ' ' + lc(e.text);
+  // Counter replacements (Doubling Season, Hardened Scales, Vorinclex …) and "enters with an additional counter" are read by
+  // read/put_counter.js (rd.form 'modify' / 'enters_extra'); Game#rules collects them, Game#putCounters applies them.
+  if (e.op === 'put_counter' && effs.every(x => x.op === 'put_counter') && effs.every(x => { const rd = RPC.read(x, a, null, 'replacement'); return rd && !rd.unread && (rd.form === 'modify' || rd.form === 'enters_extra'); })) return { kind: 'counter_rd' };
   if (/if you would copy a spell one or more times, instead copy it that many times plus an additional time/.test(text)) return { kind: 'read_elsewhere' };
   if (/if you would gain life, you gain twice that much life instead/.test(text)) return { kind: 'read_elsewhere' };
   // The keyword itself extracted as a replacement ("Infect" on Blight Mamba): Game#damageCreature / damageOpp read the
@@ -309,23 +313,14 @@ function classifyReplacement(rec) {
     if ((m = /that (?:much|damage)(?: damage)? plus (\d+)/.exec(formula))) return Object.assign({ kind: 'damage_mod', mult: 1, add: +m[1], colors }, extra);
     if (/that (?:much|damage)(?: damage)? plus x, where x is [a-z' ,-]+'s power/.test(formula)) return Object.assign({ kind: 'damage_mod', mult: 1, add: 0, addPower: true, colors }, extra);
   }
-  // "…on a creature, Spacecraft, or Planet you control": creatures are what the kernel puts counters on.
-  if (/counter/.test(ev) && e.op === 'put_counter' && scope && scope.controller === 'you' && (scope.types || []).map(lc).includes('creature') && /twice that many/.test(formula)) return { kind: 'counter_mult', k: 2 };
   // "If one or more creature tokens would be created under your control, three times that many …" (Ojer Taq): only creature
   // tokens when the scope names creatures (Game#tokenMultFor).
   if (/token/.test(ev) && e.op === 'create_token' && scope && scope.controller === 'you' && /^three times that many$/.test(formula.trim())) return { kind: 'token_mult', k: 3, creatures: (scope.types || []).map(lc).includes('creature') };
-  // Hardened Scales, Ozolith: "that many plus one" on your creatures (and artifacts).
-  if (/counter/.test(ev) && e.op === 'put_counter' && scope && scope.controller === 'you' && /^that many plus (one|1)$/.test(formula.trim())) return { kind: 'counter_add', k: 1 };
   if (!plainScope(scope)) return null;
   if (/token/.test(ev) && e.op === 'create_token') {
     if (/twice that many|double/.test(formula)) return { kind: 'token_mult', k: 2 };
     if (e.token && /^that many$/.test(formula.trim())) return { kind: 'token_extra', token: e.token, per: true };
     if (e.token && e.n && e.n.kind === 'fixed' && /plus an? additional|plus a /.test(text)) return { kind: 'token_extra', token: e.token, n: e.n.value || 1 };
-    return null;
-  }
-  if (/counter/.test(ev) && e.op === 'put_counter') {
-    if (/twice that many|double/.test(formula)) return { kind: 'counter_mult', k: 2 };
-    if (/that many plus (one|1)|one more|an additional/.test(formula)) return { kind: 'counter_add', k: 1 };
     return null;
   }
   // "If you would draw a card except the first one you draw in each of your draw steps, draw two cards instead."

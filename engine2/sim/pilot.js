@@ -2247,6 +2247,53 @@ function makePilot(options) {
     choosePartnerWith(g, name, card) { return !!card; },
     /** A token put onto the battlefield attacking (mobilize): the player its maker attacks. */
     chooseTokenDefender(g, tok, opps, dflt) { return dflt; },
+    /**
+     * Counter replacements in an order (616.1: the affected permanent's controller, or the affected player, chooses): the
+     * most counters, unless they are counters it does not want on its own permanent or itself (-1/-1, stun, poison …).
+     * opts: [{ n, order: [card names] }]
+     */
+    chooseCounterOrder(g, obj, kind, opts) {
+      const bad = /^-|\/-/.test(kind) || ['stun', 'poison', 'rad', 'age', 'doom', 'bounty', 'hit', 'depletion', 'corpse', 'blight'].includes(kind);
+      return opts.reduce((a, b) => ((bad ? b.n < a.n : b.n > a.n) ? b : a));
+    },
+    /** "Distribute N counters among …" (601.2d): as evenly as possible (null: the engine's even split). */
+    chooseDistribution(g, targets, n, src) { return null; },
+    /**
+     * A counter kind from `kinds`: "enters with your choice of …" (Denry Klin), "choose a counter on …" (why 'another': a
+     * kind to add one more of), "move a counter" (why 'move'). On its own permanent (or itself) the AI wants more of the
+     * good kinds; from an opponent's it takes the good kinds; a +1/+1 counter when it is one of them.
+     */
+    chooseCounterKind(g, src, kinds, why) {
+      const mine = !src || !src.def || (src.home || g) === g;
+      if (why === 'move' && mine) { const bad = kinds.find(k => COUNTERS_BAD.has(k)); if (bad) return bad; }
+      const good = kinds.filter(k => !COUNTERS_BAD.has(k));
+      if (why === 'another' && !mine) return kinds.find(k => COUNTERS_BAD.has(k)) || kinds[0];
+      return good.includes('+1/+1') ? '+1/+1' : good.includes('loyalty') ? 'loyalty' : good[0] || kinds[0];
+    },
+    /**
+     * "Move any number of counters from A onto B" (Resourceful Defense, Slippery Bogbonder): which of `have` ([[kind, n]…],
+     * on `from`) to move onto `to`: every good one onto its own permanent; the harmful ones only onto an opponent's.
+     */
+    chooseCountersToMove(g, from, to, have, src) {
+      const toFoe = !!to && (to.home || g) !== g;
+      return have.filter(([k]) => (toFoe ? COUNTERS_BAD.has(k) : !COUNTERS_BAD.has(k)));
+    },
+    /**
+     * "Choose a counter on target permanent or player. Give it another counter of that kind" (Animation Module, Maulfist
+     * Revolutionary): its own permanent with the most good counters, else an opponent's with the most harmful ones, else
+     * itself (energy, experience), else an opponent with poison. With orRemove (Quarry Hauler, Clockspinning) an opponent's
+     * permanent with good counters will do too (one is removed). Returns a permanent or a Game (a player).
+     */
+    chooseCounterTarget(g, perms, players, src, orRemove) {
+      const score = o => { const mine = (o.home || g) === g; let v = 0; for (const [k, c] of Object.entries(o.counters || {})) if (c > 0) v += (mine ? !COUNTERS_BAD.has(k) : COUNTERS_BAD.has(k) || !!orRemove) ? 1 : -1; return v; };
+      const best = perms.slice().sort((a, b) => score(b) - score(a))[0];
+      if (best && score(best) > 0) return best;
+      if (players.includes(g) && Object.entries(g.you.pcounters || {}).some(([k, v]) => v > 0 && k !== 'rad')) return g;
+      const foe = players.find(h => h !== g && h.you.poison > 0);
+      return foe || best || players[0] || null;
+    },
+    /** "Put another counter of that kind on it or remove one from it" (Quarry Hauler): add good kinds on its own permanents and harmful ones on an opponent's. */
+    chooseAddOrRemove(g, o, kind, src) { const mine = (o.home || g) === g; return mine === !COUNTERS_BAD.has(kind) ? 'add' : 'remove'; },
     /** Read ahead (702.155): the chapter to start at — the first, unless a later one is worth more on its own (here: the first). */
     chooseReadAhead(g, saga, last) { return 1; },
     /**

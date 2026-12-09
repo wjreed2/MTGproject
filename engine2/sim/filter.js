@@ -836,6 +836,11 @@ function condition(g, cond, ctx) {
     if (/^unless it'?s your turn$/.test(t)) return g.table ? g.table.active !== g : g.phase === 'opp';   // "enters tapped unless it's your turn"
     // Phelia: "If it entered under your control" — the card just returned is on your battlefield.
     if (/^if it entered under your control$/.test(t)) { const o = ctx && ctx.last && ctx.last[0]; return !!o && o.zone === 'battlefield' && (o.home || g) === g && g.bf.includes(o); }
+    // Adapt N (701.46a): "If this creature has no +1/+1 counters on it, put N +1/+1 counters on it."
+    { const hn = src && /^if (?:this creature|it) has no ([+-]\d\/[+-]\d|[a-z]+) counters on it$/.exec(t); if (hn) return !(((src.counters || {})[hn[1]] || 0) > 0); }
+    // "If Denry Klin has counters on it" / "if The Ozolith has counters on it": this permanent, a counter of any kind.
+    { const hn = src && /^if (.+?) has (?:one or more )?counters on it$/.exec(t); const nm = String((src && src.def && src.def.name) || '').toLowerCase();
+      if (hn && (hn[1] === nm || hn[1] === nm.split(',')[0] || /^(?:it|this [a-z]+)$/.test(hn[1]))) return Object.values(src.counters || {}).some(v => v > 0); }
     { const hc = /^if (it|this creature) (has|doesn'?t have) an? ([a-z+\/0-9-]+) counter on it$/.exec(t);
       if (hc && src) { const n = ((src.counters || {})[hc[3]] || 0) > 0; return hc[2] === 'has' ? n : !n; } }
     if (/^if an ability of an artifact, creature, or planeswalker is countered this way$/.test(t)) return !!(ctx && ctx.counteredFrom);   // effects counter_spell
@@ -1051,6 +1056,15 @@ function condition(g, cond, ctx) {
     if (/^if it'?s a token$/.test(t) && about) return !!about.isToken;
     if (/^if it'?s modified$/.test(t) && about) return Object.values(about.counters || {}).some(v => v > 0) || g.bf.some(o => o.attachedTo === about);
     if (/^if it had no counters on it$/.test(t) && about) return !Object.values(about.counters || {}).some(v => v > 0);
+    // "If it had counters on it" (The Ozolith, Scolding Administrator, Host of the Hereafter): the permanent that left, as it
+    // last existed on the battlefield (its last known counters).
+    if (/^if it had (?:one or more )?counters on it$/.test(t) && about) return Object.values((about.zone === 'battlefield' ? about.counters : about.lastCounters || about.counters) || {}).some(v => v > 0);
+    // "If it's not a Kree" (Captain Marvel): the permanent the trigger is about, a subtype it does not have.
+    { const ns = /^if it'?s not an? ([a-z]+)$/.exec(t);
+      if (ns && about && !/^(?:token|creature|land|artifact|enchantment|planeswalker|permanent|battle)$/.test(ns[1])) return !hasSub(g, about, ns[1]); }
+    // "Put a counter of that kind on target permanent you control if it doesn't have a counter of that kind on it" (Aven
+    // Courier): the effect itself puts one only of a kind it lacks (effects.js anotherKind, scope 'courier').
+    if (/^if it doesn'?t have a counter of that kind on it$/.test(t)) return true;
     const pt = /^if (?:its|that creature'?s) (power|toughness) is (\d+) or (greater|less)$/.exec(t) || /^if (?:it|that creature) has (power|toughness) (\d+) or (greater|less)$/.exec(t);
     if (pt && about) { const v = g.chars(about)[pt[1]]; return pt[3] === 'greater' ? v >= +pt[2] : v <= +pt[2]; }
     if (/^if an opponent controls more lands than you$/.test(t)) { const mine = g.bf.filter(o => o.def.isLand).length; return g.livingOpps().some(p => p.lands > mine); }
