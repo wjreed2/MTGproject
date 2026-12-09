@@ -381,7 +381,9 @@
    "problems": {
     "Archdruid's Charm": [
      "the deck check never saw this work: It deals damage equal to its power to target creature you don't control.",
-     "the deck check never saw this work: Put it onto the battlefield tapped if it's a land card."
+     "the deck check never saw this work: Put it onto the battlefield tapped if it's a land card.",
+     "the deck check never saw this work: • Search your library for a creature or land card and reveal it.",
+     "the engine can't yet do: • Search your library for a creature or land card and reveal it."
     ],
     "Garruk, Curse Breaker": [
      "the deck check never saw this work: −4: Until your next turn, whenever one or more creatures attack one of your opponents, those creatures get +2/+2 and gain trample until end of turn."
@@ -536,9 +538,6 @@
      "the deck check never saw this work: • Remove two time counters from target permanent or suspended card.",
      "the engine can't yet do: • Remove two time counters from target permanent or suspended card."
     ],
-    "Inevitable Betrayal": [
-     "the deck check never saw this work: Then that player shuffles."
-    ],
     "Inspiring Refrain": [
      "the deck check never saw this work: Exile Inspiring Refrain with three time counters on it."
     ],
@@ -670,9 +669,7 @@
    "hash": "de08e7d792ae93aada22a2dec3b9c0908e04dc8f",
    "problems": {
     "Drift of Phantasms": [
-     "the deck check never saw this work: Transmute {1}{U}{U} ({1}{U}{U}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle. Transmute only as a sorcery.)",
-     "the engine can't yet do: Transmute {1}{U}{U}",
-     "the engine can't yet do: Transmute {1}{U}{U} ({1}{U}{U}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle. Transmute only as a sorcery.)"
+     "the engine can't yet do: Transmute {1}{U}{U}"
     ],
     "Elvish Spirit Guide": [
      "the engine can't yet do: Exile this card from your hand: Add {G}."
@@ -708,7 +705,6 @@
      "the engine can't yet do: For each of those cards, pay 4 life or put the card on top of your library."
     ],
     "Tezzeret the Seeker": [
-     "the deck check never saw this work: −X: Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle.",
      "the engine can't yet do: +1: Untap up to two target artifacts. −X: Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle. −5: Artifacts you control become artifact creatures with base power and toughness 5/5 until end of turn."
     ],
     "Veil of Summer": [
@@ -893,7 +889,8 @@
      "the engine can't yet do: If it's an enchanted creature or enchantment creature, it also gains hexproof and indestructible until end of turn."
     ],
     "Light-Paws, Emperor's Voice": [
-     "the deck check never saw this work: Whenever an Aura you control enters, if you cast it, you may search your library for an Aura card with mana value less than or equal to that Aura and with a different name than each Aura you control, put that card onto the battlefield attached to Light-Paws, then shuffle."
+     "the deck check never saw this work: Whenever an Aura you control enters, if you cast it, you may search your library for an Aura card with mana value less than or equal to that Aura and with a different name than each Aura you control, put that card onto the battlefield attached to Light-Paws, then shuffle.",
+     "the engine can't yet do: Whenever an Aura you control enters, if you cast it, you may search your library for an Aura card with mana value less than or equal to that Aura and with a different name than each Aura you control, put that card onto the battlefield attached to Light-Paws, then shuffle."
     ],
     "On Serra's Wings": [
      "the engine can't yet do: Enchanted creature is legendary, gets +1/+1, and has flying, vigilance, and lifelink."
@@ -1291,9 +1288,6 @@
     "The Master of Keys": [
      "the deck check never saw this work: When The Master of Keys enters, put X +1/+1 counters on it and mill twice X cards.",
      "the engine can't yet do: When The Master of Keys enters, put X +1/+1 counters on it and mill twice X cards."
-    ],
-    "The World Tree": [
-     "the deck check never saw this work: {W}{W}{U}{U}{B}{B}{R}{R}{G}{G}, {T}, Sacrifice this land: Search your library for any number of God cards, put them onto the battlefield, then shuffle."
     ],
     "Ticket Booth // Tunnel of Hate": [
      "the deck check never saw this work: Whenever you attack, target attacking creature gains double strike until end of turn."
@@ -1753,6 +1747,7 @@
      "the engine can't yet do: III — Choose any number of artifact tokens and/or creature tokens you control with different names."
     ],
     "Calix, Destiny's Hand": [
+     "the deck check never saw this work: You may reveal an enchantment card from among them and put that card into your hand.",
      "the deck check never saw this work: −3: Exile target creature or enchantment you don't control until target enchantment you control leaves the battlefield.",
      "the engine can't yet do: −3: Exile target creature or enchantment you don't control until target enchantment you control leaves the battlefield."
     ],
@@ -2088,9 +2083,6 @@
      "the deck check never saw this work: It's an enchantment.",
      "the engine can't yet do: It's an enchantment."
     ],
-    "Esika, God of the Tree": [
-     "the deck check never saw this work: Put that card onto the battlefield and the rest on the bottom of your library in a random order."
-    ],
     "Esper Sentinel": [
      "the deck check never saw this work: Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is this creature's power."
     ],
@@ -2284,9 +2276,6 @@
     "The Kami War": [
      "the deck check never saw this work: III — Exile this Saga, then return it to the battlefield transformed under your control.",
      "the deck check never saw this work: Whenever this creature attacks, defending player chooses a nonland card in your graveyard."
-    ],
-    "The World Tree": [
-     "the deck check never saw this work: {W}{W}{U}{U}{B}{B}{R}{R}{G}{G}, {T}, Sacrifice this land: Search your library for any number of God cards, put them onto the battlefield, then shuffle."
     ],
     "There and Back Again": [
      "the deck check never saw this work: I — Up to one target creature can't block for as long as you control this Saga.",
@@ -2764,10 +2753,6 @@
      "the deck check never saw this work: {3}, {T}, Sacrifice this land: Destroy each nonland permanent with mana value equal to the number of charge counters on this land.",
      "the engine can't yet do: {3}, {T}, Sacrifice this land: Destroy each nonland permanent with mana value equal to the number of charge counters on this land."
     ],
-    "Conduit of Ruin": [
-     "the deck check never saw this work: When you cast this spell, you may search your library for a colorless creature card with mana value 7 or greater, reveal it, then shuffle and put that card on top.",
-     "the engine can't yet do: When you cast this spell, you may search your library for a colorless creature card with mana value 7 or greater, reveal it, then shuffle and put that card on top."
-    ],
     "Darksteel Monolith": [
      "the engine can't yet do: Once each turn, you may pay {0} rather than pay the mana cost for a colorless spell you cast from your hand."
     ],
@@ -2825,7 +2810,6 @@
      "the engine can't yet do: {T}: Add {C}. {2}, {T}: This land becomes a copy of target land, except it has this ability."
     ],
     "Ugin, Eye of the Storms": [
-     "the deck check never saw this work: Until end of turn, you may cast those cards without paying their mana costs.",
      "the deck check never saw this work: When you cast this spell, exile up to one target permanent that's one or more colors.",
      "the engine can't yet do: When you cast this spell, exile up to one target permanent that's one or more colors."
     ],
@@ -3399,9 +3383,6 @@
      "the deck check never saw this work: When your commander deals combat damage to a player, if there is no monarch, you become the monarch.",
      "the engine can't yet do: When your commander deals combat damage to a player, if there is no monarch, you become the monarch."
     ],
-    "Boromir, Gondor's Hope": [
-     "the deck check never saw this work: You may reveal a Human or artifact card from among them and put it into your hand."
-    ],
     "Call for Aid": [
      "the deck check never saw this work: Gain control of all creatures target opponent controls until end of turn.",
      "the deck check never saw this work: You can't attack that player this turn.",
@@ -3422,9 +3403,6 @@
     ],
     "Fealty to the Realm": [
      "the engine can't yet do: The monarch controls enchanted creature."
-    ],
-    "Field of Ruin": [
-     "the deck check never saw this work: Each player searches their library for a basic land card, puts it onto the battlefield, then shuffles."
     ],
     "Forth Eorlingas!": [
      "the deck check never saw this work: Whenever one or more creatures you control deal combat damage to one or more players this turn, you become the monarch.",
@@ -3528,7 +3506,8 @@
    "hash": "bd1984afdb35f21e4897964fe9814fed13b0d06b",
    "problems": {
     "Descendants' Fury": [
-     "the deck check never saw this work: If you do, reveal cards from the top of your library until you reveal a creature card that shares a creature type with the sacrificed creature."
+     "the deck check never saw this work: If you do, reveal cards from the top of your library until you reveal a creature card that shares a creature type with the sacrificed creature.",
+     "the engine can't yet do: If you do, reveal cards from the top of your library until you reveal a creature card that shares a creature type with the sacrificed creature."
     ],
     "Diffusion Sliver": [
      "the deck check never saw this work: Whenever a Sliver creature you control becomes the target of a spell or ability an opponent controls, counter that spell or ability unless its controller pays {2}."
@@ -3867,7 +3846,8 @@
      "the engine can't yet do: Fabricate 2 (When this creature enters, put two +1/+1 counters on it or create two 1/1 colorless Servo artifact creature tokens.) Whenever this creature attacks, you may have other attacking creatures get +X/+X until end of turn, where X is this creature's power."
     ],
     "Harvest Season": [
-     "the deck check never saw this work: Search your library for up to X basic land cards, where X is the number of tapped creatures you control, put those cards onto the battlefield tapped, then shuffle."
+     "the deck check never saw this work: Search your library for up to X basic land cards, where X is the number of tapped creatures you control, put those cards onto the battlefield tapped, then shuffle.",
+     "the engine can't yet do: Search your library for up to X basic land cards, where X is the number of tapped creatures you control, put those cards onto the battlefield tapped, then shuffle."
     ],
     "Masked Admirers": [
      "the deck check never saw this work: Whenever you cast a creature spell, you may pay {G}{G}."
@@ -3926,7 +3906,8 @@
      "the engine can't yet do: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
     ],
     "Harper Recruiter": [
-     "the deck check never saw this work: You may reveal a Cleric card, a Rogue card, a Warrior card, and/or a Wizard card from among them and put those cards into your hand."
+     "the deck check never saw this work: You may reveal a Cleric card, a Rogue card, a Warrior card, and/or a Wizard card from among them and put those cards into your hand.",
+     "the engine can't yet do: You may reveal a Cleric card, a Rogue card, a Warrior card, and/or a Wizard card from among them and put those cards into your hand."
     ],
     "Jazal Goldmane": [
      "the deck check never saw this work: {3}{W}{W}: Attacking creatures you control get +X/+X until end of turn, where X is the number of attacking creatures."
@@ -4561,7 +4542,8 @@
      "the engine can't yet do: If the player doesn't, you mill three cards, then this creature deals damage to that player equal to the total mana value of those cards."
     ],
     "Demolition Field": [
-     "the deck check never saw this work: That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle."
+     "the deck check never saw this work: That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle.",
+     "the engine can't yet do: That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle."
     ],
     "Edgar, Master Machinist": [
      "the deck check never saw this work: Tools — Whenever Edgar attacks, it gets +X/+0 until end of turn, where X is the greatest mana value among artifacts you control.",
@@ -4781,14 +4763,16 @@
      "the engine can't yet do: You gain 1 life for each land card milled this way."
     ],
     "Genesis Hydra": [
-     "the deck check never saw this work: You may put a nonland permanent card with mana value X or less from among them onto the battlefield."
+     "the deck check never saw this work: You may put a nonland permanent card with mana value X or less from among them onto the battlefield.",
+     "the engine can't yet do: You may put a nonland permanent card with mana value X or less from among them onto the battlefield."
     ],
     "Hour of Promise": [
      "the deck check never saw this work: Search your library for up to two land cards, put them onto the battlefield tapped, then shuffle.",
      "the deck check never saw this work: Then if you control three or more Deserts, create two 2/2 black Zombie creature tokens."
     ],
     "Map the Frontier": [
-     "the deck check never saw this work: Search your library for up to two basic land cards and/or Desert cards, put them onto the battlefield tapped, then shuffle."
+     "the deck check never saw this work: Search your library for up to two basic land cards and/or Desert cards, put them onto the battlefield tapped, then shuffle.",
+     "the engine can't yet do: Search your library for up to two basic land cards and/or Desert cards, put them onto the battlefield tapped, then shuffle."
     ],
     "Nantuko Cultivator": [
      "the deck check never saw this work: Put that many +1/+1 counters on this creature and draw that many cards.",
@@ -5042,9 +5026,6 @@
     "Scion of the Ur-Dragon": [
      "the deck check never saw this work: If you do, Scion of the Ur-Dragon becomes a copy of that card until end of turn.",
      "the engine can't yet do: If you do, Scion of the Ur-Dragon becomes a copy of that card until end of turn."
-    ],
-    "Ureni of the Unwritten": [
-     "the deck check never saw this work: You may put a Dragon creature card from among them onto the battlefield."
     ]
    }
   },
@@ -5421,7 +5402,6 @@
      "the engine can't yet do: Partner with Pippin, Warden of Isengard (When this creature enters, target player may put Pippin into their hand from their library, then shuffle.) Whenever one or more artifacts you control enter, create a 1/1 white Soldier creature token with lifelink. This ability triggers only once each turn."
     ],
     "Monument to Perfection": [
-     "the deck check never saw this work: {3}, {T}: Search your library for a basic, Sphere, or Locus land card, reveal it, put it into your hand, then shuffle.",
      "the deck check never saw this work: {3}: This artifact becomes a 9/9 Phyrexian Construct artifact creature, loses all abilities, and gains indestructible and toxic 9.",
      "the engine can't yet do: Activate only if there are nine or more lands with different names among the basic, Sphere, and Locus lands you control."
     ],
