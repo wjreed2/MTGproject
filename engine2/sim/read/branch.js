@@ -473,7 +473,14 @@ function parse(def) {
       const e = effs[i];
       if (!e || typeof e !== 'object') continue;
       thoseTargets(e, i ? effs[i - 1] : null);
-      if (e.condition) words(e.condition);
+      if (e.condition) {
+        words(e.condition);
+        // A branch whose condition no reader understands: e.rd.unread, so the card lock keeps the card out of "verified"
+        // (part words:branch). Non-enumerable, so effect matching / JSON never see it.
+        if (e.op === 'branch' && e.condition.text && !isRead(e.condition) && !(e.rd && e.rd.unread)) {
+          if (!e.rd) { try { Object.defineProperty(e, 'rd', { value: { unread: true }, enumerable: false, configurable: true }); } catch (_) {} } else e.rd.unread = true;
+        }
+      }
       if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk(Array.isArray(o) ? o : [o]);
       for (const k of ['sub', 'subs', 'then', 'else']) if (Array.isArray(e[k])) walk(e[k]);
     }

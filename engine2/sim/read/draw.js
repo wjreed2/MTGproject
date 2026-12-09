@@ -222,7 +222,16 @@ function read(e, a, def, where, cl, bw, effs) {
   bw = bw || '';
 
   // ── a replacement's own "draw … instead": rules.js reads the replacement ──
-  if (where === 'replacement' || (a && a.kind === 'replacement')) { rd.form = 'replace'; rd.who = dataWho; return rd; }
+  if (where === 'replacement' || (a && a.kind === 'replacement')) {
+    rd.form = 'replace'; rd.who = dataWho;
+    // a tail (M1 replacement effects): only the draw replacements rules.js applies are read; the rest stay unread so the lock
+    // keeps those cards out of "verified"
+    if (a && !require('../rules').classifyReplacement({ a })) rd.unread = 'draw replacement not modelled (M1): ' + lc(at).slice(0, 80);
+    return rd;
+  }
+  // tails parked with other parts: the draw is read, but it can never happen until they exist
+  if (/\bif the \{[^}]+\}(?:\{[^}]+\})* cost was paid\b/.test(bw) && /\brather than pay this spell'?s mana cost\b/.test(lc(def && def.text))) { rd.unread = 'alternative cost not modelled (casting): ' + bw.slice(0, 60); return rd; }
+  if (/\beach opponent chooses\b/.test(lc(a && a.text)) && /\bfor each player who chose\b/.test(lc(a && a.text))) { rd.unread = 'modes chosen by each opponent (modal): ' + lc(a.text).slice(0, 60); return rd; }
 
   // ── keyword actions ──
   const kwWords = [t, bw].join(' | ');

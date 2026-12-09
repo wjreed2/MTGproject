@@ -17,8 +17,8 @@ console.log('card lock');
   check('a deck whose list changed is not compared', r.changed.length === 1 && r.changed[0] === 'c' && !r.reg.some(x => x.deck === 'c'), r);
   check('a deck not in the baseline is not a regression', !r.reg.some(x => x.deck === 'd'));
   const def = { name: 'T', keywords: new Map([['Flying', null]]), abilities: [
-    { kind: 'triggered', trigger: { event: 'etb' }, effects: [{ op: 'modal', modes: { choose: 1, options: [[{ op: 'draw' }], [{ op: 'branch', sub: [{ op: 'pump' }] }]] } }] },
-    { kind: 'activated', effects: [{ op: 'damage' }] }, { kind: 'static', effects: [{ op: 'grant_keyword' }] }, { kind: 'replacement', effects: [] }, { kind: 'static', effects: [] }],
+    { kind: 'triggered', trigger: { event: 'etb' }, effects: [{ op: 'modal', modes: { choose: 1, options: [[{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }], [{ op: 'branch', sub: [{ op: 'pump' }] }]] } }] },
+    { kind: 'activated', effects: [{ op: 'damage' }] }, { kind: 'static', text: 'This creature has flying.', effects: [{ op: 'grant_keyword', keyword: 'flying', target: { who: 'you', object: { or_self: true } }, duration: 'permanent' }] }, { kind: 'replacement', effects: [] }, { kind: 'static', effects: [] }],
     restrictions: [{ kind: 'cant_be_countered' }], additional: [{}] };
   const ps = [...L.partsOf(def)].sort().join(',');
   check('a card\'s parts: every effect type at any depth, its triggers, activation, keywords, replacements, restrictions, costs, words-only abilities', ps === 'activated,branch,cost:additional,damage,draw,grant_keyword,keyword:flying,modal,pump,replacement,restriction:cant_be_countered,trigger:etb,words:static', ps);
@@ -73,6 +73,14 @@ console.log('reading check');
   const real = L.provenCards();
   check('every entry in engine2/fixtures/card-lock-proven.json holds', Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'engine2', 'fixtures', 'card-lock-proven.json'), 'utf8')).cards).every(c => real.has(c)));
   fs.rmSync(dir, { recursive: true, force: true });
+}
+{
+  console.log('an unread wording keeps the card out of verified');
+  const L = require('./playtest-card-lock');
+  const def = { abilities: [{ kind: 'static', text: 'x', effects: [{ op: 'grant_keyword', keyword: 'banding', rd: { unread: 'granted banding' } }] }] };
+  const ok = { abilities: [{ kind: 'static', text: 'x', effects: [{ op: 'grant_keyword', keyword: 'flying', rd: { kw: 'flying', form: 'plain' } }] }] };
+  check('an effect its reader left unread adds the part words:<effect type>', L.partsOf(def).has('words:grant_keyword') && !L.partsOf(ok).has('words:grant_keyword'), [...L.partsOf(def)]);
+  check('so the card is not verified even when the part itself is', L.cleanState(def, new Set(['grant_keyword']), new Set(), true) === 'ran' && L.cleanState(ok, new Set(['grant_keyword']), new Set(), true) === 'verified');
 }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

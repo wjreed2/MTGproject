@@ -23,7 +23,8 @@
 // A card's parts: each effect type it uses, "trigger:<event>" for each triggered ability, "activated" for each
 // activated ability (its cost and timing), "keyword:<name>" for each keyword it has, "replacement" for each
 // replacement ability, "restriction:<kind>" for each restriction on the card, "cost:additional" / "cost:alternative",
-// and "words:<kind>" for an ability the data holds only as words (no effect of its own).
+// "words:<kind>" for an ability the data holds only as words (no effect of its own), and "words:<effect type>" for an
+// effect whose wording its part's reader leaves unread (never verified, so the card is not).
 //
 //   node scripts/playtest-card-lock.js [--decks a,b | --ready] [--jobs N] [--update [--force]] [--json out.json]
 //   node scripts/playtest-card-lock.js --owner <accountId>     the account's Commander decks too, against a baseline
@@ -77,17 +78,33 @@ const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 && args[
 const readJson = (p, d) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (_) { return d; } };
 
 // ── parts ───────────────────────────────────────────────────────────────────────────────────────────────────────
+/**
+ * Is this effect's wording one its part's reader does not understand (e.rd.unread; for add_mana, colours it could not
+ * tell)? Such a card uses the part "words:<effect type>", which is never verified: a part marked verified with some
+ * wordings still unread does not carry those cards with it.
+ */
+const READERS = {};
+function unreadBy(e, a, def) {
+  if (!(e.op in READERS)) { try { READERS[e.op] = require('../engine2/sim/read/' + e.op); } catch (_) { READERS[e.op] = null; } }
+  const R = READERS[e.op];
+  if (!R) return false;
+  if (!e.rd && typeof R.read === 'function') { try { R.read(e, a, def); } catch (_) { /* the reader's own tests cover it */ } }
+  if (!e.rd) return false;
+  return !!e.rd.unread || (e.op === 'add_mana' && e.rd.colours === 'unread');
+}
+
 /** The parts a card definition uses (see the header). */
 function partsOf(def) {
   const out = new Set();
-  const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue; out.add(e.op); if (e.op === 'branch' && e.condition && e.condition.text && !RB.isRead(e.condition)) out.add('words:condition'); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
+  let cur = null;
+  const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue; out.add(e.op); if (unreadBy(e, cur, def)) out.add('words:' + e.op); if (e.op === 'branch' && e.condition && e.condition.text && !RB.isRead(e.condition)) out.add('words:condition'); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
   for (const a of (def && def.abilities) || []) {
     if (!a) continue;
     if (a.kind === 'triggered') out.add('trigger:' + ((a.trigger && a.trigger.event) || 'unknown'));
     else if (a.kind === 'activated') out.add('activated');
     else if (a.kind === 'replacement') out.add('replacement');
     const before = out.size;
-    walk(a.effects);
+    cur = a; walk(a.effects);
     if (out.size === before && !(a.effects || []).length && a.kind !== 'triggered' && a.kind !== 'activated' && a.kind !== 'replacement') out.add('words:' + (a.kind || 'ability'));
   }
   for (const r of (def && def.restrictions) || []) out.add('restriction:' + ((r && r.kind) || 'other'));
