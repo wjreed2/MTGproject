@@ -565,7 +565,7 @@ function legalActions(g, opts) {
     }
     // Crew: tap creatures with enough power (instant speed).
     if (obj.def.isVehicle && g.crewOf(obj) && obj.crewedKey !== g.turnKey) {
-      const pow = g.bf.filter(x => x !== obj && g.isCreature(x) && !x.tapped).reduce((n, x) => n + Math.max(0, g.chars(x).power), 0);
+      const pow = g.bf.filter(x => x !== obj && g.isCreature(x) && !x.tapped).reduce((n, x) => n + g.crewPower(x), 0);
       if (pow >= g.crewOf(obj)) out.push({ id: 'act:' + keyOf(obj) + '#crew', type: 'activate', card: card(obj), ability: 'crew', label: `Crew ${obj.def.name} (crew ${g.crewOf(obj)})`, cost: `tap creatures with power ${g.crewOf(obj)}`, speed: 'instant', crew: g.crewOf(obj), _: { kind: 'crew', obj } });
     }
     // A prepared creature's spell.
