@@ -370,10 +370,6 @@
      "the deck check never saw this work: {2}, {T}, Remove a charge counter from this Vehicle: Draw a card.",
      "the engine can't yet do: Then if there are no charge counters on this Vehicle, create a Treasure token and a 1/1 colorless Pilot creature token with \"This token crews Vehicles as though its power were 2 greater.\""
     ],
-    "Reckoner's Bargain": [
-     "the deck check never saw this work: You gain life equal to the sacrificed permanent's mana value.",
-     "the engine can't yet do: You gain life equal to the sacrificed permanent's mana value."
-    ],
     "Rite of Oblivion": [
      "the deck check never saw this work: Flashback {2}{W}{B} (You may cast this card from your graveyard for its flashback cost and any additional costs. Then exile it.)",
      "the engine can't yet do: Flashback {2}{W}{B} (You may cast this card from your graveyard for its flashback cost and any additional costs. Then exile it.)"
@@ -944,9 +940,6 @@
     ],
     "Grinding Station": [
      "the deck check never saw this work: Whenever an artifact enters, you may untap this artifact."
-    ],
-    "Incubation Druid": [
-     "the engine can't yet do: If this creature has a +1/+1 counter on it, add three mana of that type instead."
     ],
     "Lonis, Cryptozoologist": [
      "the deck check never saw this work: {T}, Sacrifice X Clues: Target opponent reveals the top X cards of their library.",
@@ -2165,6 +2158,7 @@
      "the engine can't yet do: {1}{G}{W}{U}: Put Derevi onto the battlefield from the command zone."
     ],
     "Dihada, Binder of Wills": [
+     "the deck check never saw this work: +2: Up to one target legendary creature gains vigilance, lifelink, and indestructible until your next turn.",
      "the deck check never saw this work: Create a Treasure token for each card put into your graveyard this way.",
      "the deck check never saw this work: Put any number of legendary cards from among them into your hand and the rest into your graveyard.",
      "the engine can't yet do: Create a Treasure token for each card put into your graveyard this way.",
@@ -2183,9 +2177,6 @@
     ],
     "Esper Sentinel": [
      "the deck check never saw this work: Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is this creature's power."
-    ],
-    "Ioreth of the Healing House": [
-     "the deck check never saw this work: {T}: Untap two other target legendary creatures."
     ],
     "Lavinia, Azorius Renegade": [
      "the engine can't yet do: Each opponent can't cast noncreature spells with mana value greater than the number of lands that player controls."
@@ -2344,8 +2335,7 @@
      "the engine can't yet do: III — Draw a card for each tapped creature target opponent controls."
     ],
     "Sigurd, Jarl of Ravensthorpe": [
-     "the deck check never saw this work: Boast — {1}: Put a lore counter on target Saga you control or remove one from it.",
-     "the deck check never saw this work: Whenever you put a lore counter on a Saga you control, put a +1/+1 counter on up to one other target creature."
+     "the deck check never saw this work: Boast — {1}: Put a lore counter on target Saga you control or remove one from it."
     ],
     "Starfield of Nyx": [
      "the deck check never saw this work: As long as you control five or more enchantments, each other non-Aura enchantment you control is a creature in addition to its other types and has base power and base toughness each equal to its mana value.",
@@ -3613,9 +3603,7 @@
      "the deck check never saw this work: {G}: Target creature with defender can attack this turn as though it didn't have defender."
     ],
     "Betor, Ancestor's Voice": [
-     "the deck check never saw this work: At the beginning of your end step, put a number of +1/+1 counters on up to one other target creature you control equal to the amount of life you gained this turn.",
      "the deck check never saw this work: Return up to one target creature card with mana value less than or equal to the amount of life you lost this turn from your graveyard to the battlefield.",
-     "the engine can't yet do: At the beginning of your end step, put a number of +1/+1 counters on up to one other target creature you control equal to the amount of life you gained this turn.",
      "the engine can't yet do: Return up to one target creature card with mana value less than or equal to the amount of life you lost this turn from your graveyard to the battlefield."
     ],
     "Canopy Gargantuan": [
@@ -5562,9 +5550,6 @@
      "the deck check never saw this work: If you do, you can't cast additional spells this turn.",
      "the deck check never saw this work: If you haven't cast a spell this turn, you may cast that card."
     ],
-    "Corrupted Grafstone": [
-     "the engine can't yet do: {T}: Choose a color of a card in your graveyard."
-    ],
     "Druid Class": [
      "the deck check never saw this work: When this Class becomes level 3, target land you control becomes a creature with haste and \"This creature's power and toughness are each equal to the number of lands you control.\" It's still a land.",
      "the engine can't yet do: When this Class becomes level 3, target land you control becomes a creature with haste and \"This creature's power and toughness are each equal to the number of lands you control.\" It's still a land."
@@ -5628,9 +5613,6 @@
     "Dormant Grove // Gnarled Grovestrider": [
      "the deck check never saw this work: At the beginning of combat on your turn, put a +1/+1 counter on target creature you control.",
      "the deck check never saw this work: Then if that creature has toughness 6 or greater, transform this enchantment."
-    ],
-    "Ezzaroot Channeler": [
-     "the engine can't yet do: Creature spells you cast cost {X} less to cast, where X is the amount of life you gained this turn."
     ],
     "Fangorn, Tree Shepherd": [
      "the deck check never saw this work: Whenever one or more Treefolk you control attack, add twice that much {G}.",
