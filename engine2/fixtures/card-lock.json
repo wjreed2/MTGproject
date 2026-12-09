@@ -1680,10 +1680,6 @@
      "the deck check never saw this work: Whenever this creature mutates, exile cards from the top of your library until you exile X permanent cards, where X is the number of times this creature has mutated.",
      "the engine can't yet do: Put those permanent cards onto the battlefield."
     ],
-    "Deadly Tempest": [
-     "the deck check never saw this work: Each player loses life equal to the number of creatures they controlled that were destroyed this way.",
-     "the engine can't yet do: Each player loses life equal to the number of creatures they controlled that were destroyed this way."
-    ],
     "Insatiable Hemophage": [
      "the deck check never saw this work: Whenever this creature mutates, each opponent loses X life and you gain X life, where X is the number of times this creature has mutated."
     ],
@@ -2092,10 +2088,6 @@
     "Scurry of Gremlins": [
      "the deck check never saw this work: Pay {E}{E}{E}{E}: Creatures you control get +1/+0 and gain haste until end of turn.",
      "the engine can't yet do: Pay {E}{E}{E}{E}: Creatures you control get +1/+0 and gain haste until end of turn."
-    ],
-    "Skyclave Apparition": [
-     "the deck check never saw this work: When this creature leaves the battlefield, the exiled card's owner creates an X/X blue Illusion creature token, where X is the mana value of the exiled card.",
-     "the engine can't yet do: When this creature leaves the battlefield, the exiled card's owner creates an X/X blue Illusion creature token, where X is the mana value of the exiled card."
     ],
     "Solar Transformer": [
      "the engine can't yet do: This artifact enters tapped. When this artifact enters, you get {E}{E}{E} (three energy counters). {T}: Add {C}. {T}, Pay {E}: Add one mana of any color."
@@ -3323,10 +3315,6 @@
      "the deck check never saw this work: As long as a card exiled with this creature is a creature card, this creature has the power, toughness, and creature types of the last creature card exiled with it.",
      "the engine can't yet do: As long as a card exiled with this creature is a creature card, this creature has the power, toughness, and creature types of the last creature card exiled with it."
     ],
-    "Excise the Imperfect": [
-     "the deck check never saw this work: Its controller incubates X, where X is its mana value.",
-     "the engine can't yet do: Its controller incubates X, where X is its mana value."
-    ],
     "Ichor Elixir": [
      "the engine can't yet do: If you would roll one or more planar dice, instead roll that many planar dice plus one and ignore one."
     ],
@@ -3347,10 +3335,6 @@
      "the engine can't yet do: If planeswalk gets more votes, planeswalk.",
      "the engine can't yet do: It's an artifact in addition to its other types.",
      "the engine can't yet do: Will of the Planeswalkers — Starting with you, each player votes for planeswalk or chaos."
-    ],
-    "Phyrexian Rebirth": [
-     "the deck check never saw this work: Destroy all creatures, then create an X/X colorless Phyrexian Horror artifact creature token, where X is the number of creatures destroyed this way.",
-     "the engine can't yet do: Destroy all creatures, then create an X/X colorless Phyrexian Horror artifact creature token, where X is the number of creatures destroyed this way."
     ],
     "Phyrexian Triniform": [
      "the deck check never saw this work: Encore {12} ({12}, Exile this card from your graveyard: For each opponent, create a token copy that attacks that opponent this turn if able. They gain haste. Sacrifice them at the beginning of the next end step. Activate only as a sorcery.)"
@@ -5129,9 +5113,6 @@
     "Murmurs from Beyond": [
      "the deck check never saw this work: Put that card into your graveyard and the rest into your hand.",
      "the engine can't yet do: Put that card into your graveyard and the rest into your hand."
-    ],
-    "Oblation": [
-     "the deck check never saw this work: The owner of target nonland permanent shuffles it into their library, then draws two cards."
     ],
     "Pollen Lullaby": [
      "the deck check never saw this work: If you win, creatures that player controls don't untap during the player's next untap step.",
