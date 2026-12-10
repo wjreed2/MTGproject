@@ -1135,6 +1135,42 @@
      "skipped": false
     }
    ]
+  },
+  {
+   "card": "Poppet Stitcher",
+   "variation": "copies are not cast: a cast trigger counts each cast (witness: its upkeep transform)",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Poppet Stitcher"
+    },
+    {
+     "cast": "me:Opt#3"
+    },
+    {
+     "cast": "me:Opt#3"
+    },
+    {
+     "cast": "me:Opt#3"
+    },
+    {
+     "count": {
+      "me:Zombie Token": 3
+     }
+    },
+    {
+     "fire": "me:Poppet Stitcher",
+     "k": 1
+    },
+    {
+     "count": {
+      "me:Poppet Factory": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
   }
  ]
 }

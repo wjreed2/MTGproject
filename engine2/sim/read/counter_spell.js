@@ -51,7 +51,7 @@ function read(e, a, def, cl) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;
   }
-  const words = (VERB.test(own) ? own : lc(cl || own)).replace(/\s*\([^)]*\)/g, '').replace(/\.$/, '');
+  const words = (VERB.test(own) ? own : lc(cl || own)).replace(/\s*\([^)]*\)/g, '').replace(/\.$/, '').replace(/^\+\s*(?:\{[^}]+\})+\s*[—–-]\s*/, '');   // (a spree mode's cost: "+ {1}{U} — ")
   const rd = { key, own, words, form: null, dest: 'graveyard' };
   e.rd = rd;
   classify(e, rd, words, a);
