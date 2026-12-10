@@ -457,4 +457,4 @@ function askOf(text) {
   return /^search\b/.test(t) ? 'you may ' + t : null;
 }
 
-module.exports = { askOf, parse, read, fits, quality, descOf, BASIC_TYPES };
+module.exports = { askOf, parse, read, fits, quality, descOf, BASIC_TYPES, pickWords };   // pickWords: P45 read/reveal.js reads a pick filed as reveal / look_at with it

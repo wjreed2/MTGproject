@@ -6019,7 +6019,8 @@ function pickLooked(g, e, rd, ctx) {
     else picks = [c];
   } else if (rd.form === 'among') {
     const yourTypes = rd.find && rd.find.newType ? new Set(g.bf.filter(o => g.isCreature(o)).flatMap(o => F.subsOf(g, o))) : null;
-    const cands = looked.filter(o => RSL.fits(rd.find, o.def, { mv: null, selfName: ctx.src ? ctx.src.def.name : '', yourTypes, stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) }));
+    const ct = rd.chosenType ? String((ctx.src && ctx.src.chosenType) || g.chosenType || '').toLowerCase() : null;   // P45: "of the chosen type"
+    const cands = looked.filter(o => RSL.fits(rd.find, o.def, { mv: null, selfName: ctx.src ? ctx.src.def.name : '', yourTypes, stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) }) && (!rd.chosenType || (!!ct && ((o.def.subLc || []).includes(ct) || o.def.changeling))));
     const n = rd.n === 'all' ? cands.length : rd.n;
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'pick: how many');
     const must = rd.may || rd.upTo ? 0 : Math.min(n, cands.length);
@@ -6027,6 +6028,7 @@ function pickLooked(g, e, rd, ctx) {
     picks = [...new Set(picks)].filter(o => cands.includes(o)).slice(0, n);
     if (picks.length < must) for (const o of cands) if (picks.length < must && !picks.includes(o)) picks.push(o);
   }
+  if (rd.reveal && picks.length) g.revealed(picks, 'library');      // "you may reveal a creature card from among them": shown to every player (P45)
   for (const o of picks) g.move(o, rd.to === 'battlefield' ? 'battlefield' : rd.to === 'graveyard' ? 'graveyard' : 'hand', { tapped: !!rd.tapped });
   if (picks.length) g.note(`    ${rd.to === 'battlefield' ? 'onto the battlefield' : 'into ' + rd.to}: ${picks.map(o => o.def.name).join(', ')}`);
   const rest = looked.filter(o => !picks.includes(o) && o.zone === 'library');
@@ -6045,51 +6047,99 @@ function pickLooked(g, e, rd, ctx) {
   return picks.length > 0 || (rd.form === 'rest' && rest.length > 0);
 }
 
+/**
+ * reveal / look_at (P45): every decision is read once by read/reveal.js (e.rd; read/look_at.js for look_at); this reads fields
+ * only. Revealed cards are shown to every player (Game#revealed, 701.20a); looked-at cards only to the looker (Game#looked).
+ * What follows ("put one of them into your hand", "the rest on the bottom in any order", "if it's a land card") reads
+ * ctx.revealed / ctx.revealHit / ctx.revealHits / ctx.last, as search_library's picks (pickLooked) and the branch reader do.
+ */
 function peek(g, e, ctx) {
-  // "Reveal cards from the top of your library until you reveal a basic land card" (Hermit Druid): the cards up to and
-  // including the first that fits; the next clauses put "that card" and "all other cards revealed this way" somewhere.
-  // "…until you reveal a number of Zombie creature cards equal to …" / "until you reveal two creature cards" (Empty the
-  // Laboratory): the cards up to and including the Nth that fits; ctx.revealHits are the ones that fit ("those cards").
-  { const ru = /^(?:then )?reveal cards from the top of your library until you reveal (a number of|an?|one|two|three|four|five|x) ((?:[a-z]+ )*?)cards?(?: equal to ([^.]+?))?(?=\.|,|$)/i.exec(String(e.text || '').trim());
-    if (ru && side(e, ctx, 'you') === 'you') {
-      if (ctx.announcing) return false;
-      const cw = ru[1].toLowerCase(), words = ru[2].trim().toLowerCase().split(/\s+/).filter(Boolean);
-      const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
-      const want = cw in NUM ? NUM[cw] : cw === 'x' ? F.quantity(g, { kind: 'x' }, ctx, null) : ru[3] ? F.quantity(g, { kind: 'variable', formula: ru[3] }, ctx, null) : null;
-      if (want == null || !Number.isFinite(want)) return skip(g, ctx, 'reveal until: how many cards: ' + String(e.text).slice(0, 60));
-      const d = o => o.def;
-      const alts = words.join(' ').split(' or ').map(x => x.split(' ').filter(Boolean)).filter(x => x.length);
-      const fitsAll = (o, ws) => ws.length > 0 && ws.every(w => w === 'basic' ? !!(d(o).supertypes && d(o).supertypes.has('basic'))
-        : /^non/.test(w) ? !d(o).types.has(w.slice(3)) : d(o).types.has(w) || (d(o).subLc || []).includes(w));
-      const fits = o => alts.some(ws => fitsAll(o, ws));
+  const rd = e.rd || RRV.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def) || { form: 'unread', unread: '(no reading)' };
+  if (rd.form === 'unread') { if (!ctx.announcing) g.skip(cardName(ctx), e.op + ' not read: ' + String(rd.unread).slice(0, 80)); return false; }
+  if (rd.form === 'static' || rd.form === 'by') return false;        // information only / done by its own part
+  if (rd.form === 'shuffle') { if (ctx.announcing) return false; const h = rd.whose === 'that' ? seatGame(g, thatSeat(g, e, ctx, {})) : g; if (!h) return false; h.shuffle(h.you.library); h.dirty(); return true; }
+  if (rd.form === 'pick') return ctx.announcing ? false : pickLooked(g, e, Object.assign({}, rd, { form: rd.pick, may: rd.pickMay }), ctx);
+  // the seats that reveal / look at their own cards (a target player is chosen as it goes on the stack)
+  const seats = rd.whose && rd.whose !== 'you' ? (drawSeats(g, e, ctx, { who: { aim: e.target && e.target.who === 'target_opponent' ? 'target_opponent' : 'target_player', that: 'that', each: 'each_player', opps: 'each_opponent', owner: 'owner' }[rd.whose] }) || []).map(s => seatGame(g, s)).filter(h => h && !h.eliminated) : [g];
+  if (ctx.announcing) return false;
+  const show = (h, cards, from) => { if (rd.pub) h.revealed(cards, from); else h.looked(cards, from, g); };
+  const name = cs => cs.map(o => o.def.name).join(', ');
+  switch (rd.form) {
+    case 'shown': {
+      const cs = [].concat(ctx.last || []).filter(o => o && o.def);
+      if (!cs.length) return false;
+      if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, { src: ctx.src }, 'reveal ' + name(cs))) return false;
+      g.revealed(cs, cs[0].zone);
+      if (rd.toHand) { for (const o of cs) if (o.zone === 'library' && g.you.library.includes(o)) g.move(o, 'hand'); ctx.revealMoved = true; }
+      return true;
+    }
+    case 'hand': {
+      for (const h of seats) { show(h, h.you.hand.slice(), 'hand'); g.note(`    ${h === g ? '' : h.name + "'s "}hand ${rd.pub ? 'revealed' : 'looked at'}: ${h.you.hand.length} card${h.you.hand.length === 1 ? '' : 's'}`); }
+      return seats.length > 0;
+    }
+    case 'hand_random': {
+      const h = seats[0]; if (!h || !h.you.hand.length) return false;
+      const c = h.you.hand[Math.floor(h.rng() * h.you.hand.length)];
+      h.revealed([c], 'hand'); ctx.last = [c]; ctx.revealed = [c];
+      return true;
+    }
+    case 'from_hand': {
+      const cands = g.you.hand.filter(o => o !== ctx.src && RRV.fits(rd.find, o.def));
+      const n = rd.n === 'any' ? cands.length : Math.min(rd.n, cands.length);
+      if (!n || (rd.n !== 'any' && cands.length < rd.n)) return false;
+      let picks;
+      if (rd.n === 'any') picks = g.pilot.chooseSearch ? g.pilot.chooseSearch(g, cands, n, { to: 'reveal', must: 0, src: ctx.src, reveal: true, fromHand: true }) || [] : cands;
+      else {
+        if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, { src: ctx.src }, 'reveal a card from your hand')) return false;
+        picks = g.pilot.chooseSearch ? g.pilot.chooseSearch(g, cands, n, { to: 'reveal', must: n, src: ctx.src, reveal: true, fromHand: true }) || [] : cands.slice(0, n);
+        if (picks.length < n) picks = picks.concat(cands.filter(o => !picks.includes(o))).slice(0, n);
+      }
+      picks = picks.filter(o => cands.includes(o));
+      if (!picks.length) return false;
+      g.revealed(picks, 'hand'); ctx.last = picks; ctx.amount = picks.length;
+      return true;
+    }
+    case 'top': {
+      let n = rd.n != null ? rd.n : F.quantity(g, e.n, ctx, null);
+      if (n == null || !Number.isFinite(n)) return skip(g, ctx, e.op + ': how many cards');
+      const all = [];
+      for (const h of seats) {
+        if (rd.shuffleFirst) h.shuffle(h.you.library);
+        const cs = h.you.library.slice(0, Math.max(0, n));
+        show(h, cs, 'library'); all.push(...cs);
+        if (rd.back === 'any' && cs.length > 1) {          // "then put them back in any order": the looker orders them (401.4)
+          const order = g.pilot.chooseOrder ? g.pilot.chooseOrder(g, cs, 'library_top') || cs : cs;
+          const L = h.you.library; L.splice(0, cs.length, ...[...new Set(order)].filter(o => cs.includes(o)).concat(cs.filter(o => !order.includes(o))));
+        }
+        if (rd.mayShuffle && h === g && g.pilot.chooseMay && g.pilot.chooseMay(g, { src: ctx.src }, 'shuffle your library')) g.shuffle(g.you.library);
+      }
+      ctx.revealed = rd.back ? null : all; ctx.last = all.slice(); ctx.revealNone = !all.length;
+      if (rd.whose !== 'you') ctx.revealOwner = seats[0] || null;
+      if (rd.toHand && seats[0] === g && all[0]) { g.move(all[0], 'hand'); ctx.last = [all[0]]; ctx.revealed = null; ctx.revealMoved = true; }
+      if (all.length) g.note(`    ${rd.pub ? 'reveals' : 'looks at'} ${all.length} card${all.length === 1 ? '' : 's'}`);
+      return all.length > 0 || seats.length > 0;
+    }
+    case 'until': {
+      // "until you reveal a creature card": the cards up to and including the first (or the Nth) that fits; with none, the
+      // whole library is revealed (701.20a) and nothing is found
+      if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, { src: ctx.src }, 'reveal cards from the top of your library')) return false;
+      if (rd.shuffleFirst) g.shuffle(g.you.library);
+      const want = rd.want === 'x' ? F.quantity(g, e.n, ctx, null) : rd.want === 'words' ? F.quantity(g, { kind: 'variable', formula: rd.wantWords }, ctx, null) : rd.want;
+      if (want == null || !Number.isFinite(want)) return skip(g, ctx, 'reveal until: how many cards');
       const lib = g.you.library, hits = [];
       let i = -1;
-      if (want > 0) for (i = 0; i < lib.length; i++) { if (fits(lib[i])) { hits.push(lib[i]); if (hits.length >= want) break; } }
+      const shareOf = rd.share === 'evt' && ctx.evt && ctx.evt.obj ? new Set(F.subsOf(g, ctx.evt.obj)) : null;   // "that shares a creature type with it" (Heirloom Blade)
+      const fit = o => RRV.fits(rd.find, o.def) && (!rd.share || (!!shareOf && (o.def.subLc || []).some(t => shareOf.has(t))));
+      if (want > 0) for (i = 0; i < lib.length; i++) { if (fit(lib[i])) { hits.push(lib[i]); if (hits.length >= want) break; } }
       ctx.revealed = want <= 0 ? [] : lib.slice(0, Math.min(i + 1, lib.length)); ctx.revealHits = hits;
       ctx.revealHit = want === 1 ? hits[0] || null : null;
       g.revealed(ctx.revealed, 'library');
-      g.note(`    reveals ${ctx.revealed.length} card${ctx.revealed.length === 1 ? '' : 's'}${hits.length ? ', ' + hits.length + ' of them ' + words.join(' ') : ' (no ' + words.join(' ') + ')'}`);
+      if (rd.hitTo && ctx.revealHit) { g.move(ctx.revealHit, rd.hitTo); ctx.revealed = ctx.revealed.filter(o => o !== ctx.revealHit); ctx.last = [ctx.revealHit]; }
+      g.note(`    reveals ${ctx.revealed.length} card${ctx.revealed.length === 1 ? '' : 's'}${hits.length ? ', ' + hits.length + ' that fit' : ' (none fits)'}`);
       return ctx.revealed.length > 0;
-    } }
-  const f = e.target && e.target.object;
-  // (a look_at filed without its own words — Loot, Exuberant Explorer — reads the ability's: "Look at the top six cards of your library")
-  const lib = e.zone_from === 'library' || (f && f.zone === 'library') || /top .* of your library/i.test(e.text || '') || (!e.text && e.op === 'look_at' && /(?:^|:\s*)look at the top (?:\w+ )?cards? of your library\b/i.test(String(ctx.abilityText || '').trim()));
-  // "Each player reveals the top card of their library" (parley, Selvala): every player's top card, for "for each nonland
-  // card revealed this way"
-  if (lib && e.target && e.target.who === 'each_player' && !ctx.announcing && !e.n) {
-    ctx.revealed = (g.table ? g.table.games : [g]).filter(h => !h.eliminated).map(h => h.you.library[0]).filter(Boolean);
-    g.revealed(ctx.revealed, 'library');
-    return ctx.revealed.length > 0;
+    }
   }
-  if (!lib || side(e, ctx, 'you') !== 'you') return false;
-  if (/(that player|an opponent|target opponent|each opponent)'?s library/i.test((e.text || '') + ' ' + (ctx.abilityText || ''))) return false;   // not your own library
-  let n = F.quantity(g, e.n, ctx, null);
-  if (n == null && /\bthe top card\b/i.test(e.text || '')) n = 1;
-  if (n == null || !Number.isFinite(n)) return false;
-  ctx.revealed = g.you.library.slice(0, n);
-  // "Reveal the top card and put it into your hand" in one effect.
-  if (e.zone_to === 'hand' && n === 1 && ctx.revealed[0]) { const c = ctx.revealed[0]; g.move(c, 'hand'); ctx.last = [c]; ctx.revealed = null; ctx.revealMoved = true; }
-  return true;
+  return skip(g, ctx, e.op + ': form ' + rd.form);
 }
 
 /**
@@ -6807,6 +6857,7 @@ function randomPick(g, cands, n) { const pool = cands.slice(), out = []; while (
 // ── play_from_zone (P15): the handler's pieces; every wording was read by read/play_from_zone.js (e.rd) ──
 const RPZ = require('./read/play_from_zone');
 const RSL = require('./read/search_library');   // P17: search wordings read once (e.rd)
+const RRV = require('./read/reveal');   // P45: reveal / look_at wordings read once (e.rd)
 const DUR_WORDS = { turn: 'this turn', next_turn: 'until the end of your next turn', exiled: 'for as long as it remains exiled', next_end_step: 'until your next end step', next_upkeep: 'until your next upkeep' };
 /** A permission to play `o` from exile (Game#exilePlayable reads it): how long, with what mana, and what ends it. */
 function grant(g, o, rd, ctx, grp) {
@@ -7294,6 +7345,7 @@ function refQty(e, ctx) {
   const T = '(?:that (?:card|creature|permanent)\'?s|its) (mana value|power|toughness)';
   const m = new RegExp('^' + T + '(?: plus ' + T + ')?$').exec(f);
   const o = (ctx.last && ctx.last[0]) || ctx.removed || null;
+  if (m && !o && ctx.revealNone) return 0;      // P45: the reveal before found no card (an empty library): "its mana value" is 0
   if (!m || !o) return null;
   const one = k => {
     if (k === 'mana value') return o.def.mv;
@@ -8601,7 +8653,7 @@ function runList(g, list, ctx) {
     // the battlefield." (Chaos Warp): the owner of what was just removed reveals their top card; "they put it onto the
     // battlefield" puts that card onto its owner's battlefield (under that player's control).
     if (fn && !ctx.announcing && ctx.thatOwner && e.target && (e.target.who === 'owner' || e.target.who === 'controller')
-      && ((e.op === 'reveal' && /\breveals? the top card of their library\b/i.test(e.text || ''))
+      && ((e.op === 'reveal' && e.rd && e.rd.form === 'top' && e.rd.whose === 'owner' && e.rd.n === 1)   // P45: read/reveal.js
         || (e.op === 'play_from_zone' && RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).form === 'owner_put'))) {
       const oh = ctx.thatOwner;
       if (e.op === 'reveal') {
@@ -8727,6 +8779,9 @@ function graveyardReady(g, list, ctx, min) {
     return g.you.graveyard.some(c => c !== src && F.matches(g, f, c, src) && (!min || e.op !== 'reanimate' || c.def.mv >= min));
   });
 }
+
+// P45: a pick of a kind from the looked-at cards filed as draw / bounce (read/reveal.js destinations: e.rdLook).
+for (const op of ['draw', 'bounce']) { const f0 = OPS[op]; OPS[op] = function (g, e, ctx) { if (e.rdLook && !ctx.announcing) return pickLooked(g, e, e.rdLook, ctx); return f0.call(this, g, e, ctx); }; }
 
 // After "reveal … until you reveal a … card" (peek): "put that card into your hand" and "all other cards revealed this way
 // into your graveyard" (Hermit Druid).
