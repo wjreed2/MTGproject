@@ -2459,6 +2459,11 @@ const OPS = {
       if (rd.dur === 'source') { const at = src && (src.bfEntries || 0); return () => !!src && src.zone === 'battlefield' && (src.bfEntries || 0) === at && (src.home || g) === g; }
       if (rd.dur === 'source_bf') { const at = src && (src.bfEntries || 0); return () => !!src && src.zone === 'battlefield' && (src.bfEntries || 0) === at; }
       if (rd.dur === 'src_tapped') { const at = src && (src.bfEntries || 0); return () => !!src && src.zone === 'battlefield' && (src.bfEntries || 0) === at && !!src.tapped; }
+      if (rd.dur === 'your_next') {
+        // "until the end of your next turn": holds through the controller's next turn, ends when another turn begins
+        const start = T.turnId(); let seen = false;
+        return () => { if (T.active === g && T.turnId() !== start) seen = true; return !(seen && T.active !== g); };
+      }
       return null;
     };
     const take = (h, o) => {
@@ -2484,6 +2489,16 @@ const OPS = {
     switch (rd.form) {
       case 'give': {
         // this permanent (or the creature the trigger names) goes to another player, for good
+        // (Zedruu: a target permanent you control, chosen with the target opponent)
+        if (rd.of === 'target') {
+          const mine = g.bf.filter(o => o.zone === 'battlefield' && nounOk(o) && legalTo(o));
+          const pk = chosen(g, e, ctx, () => { const c = mine.slice().sort((a, b) => (a.def.mv || 0) - (b.def.mv || 0)); return c.slice(0, 1); });
+          if (ctx.announcing) return false;
+          const o = pk[0], p = g.thatOpp || g.targetOpp(), to = p && !p.dead ? p.game : null;
+          if (!o || o.zone !== 'battlefield' || !to || to.eliminated || (o.home || g) === to) return false;
+          const n = to.takeControl(o, {}); if (!n) return false;
+          ctx.last = [n]; T.settle(); return true;
+        }
         if (ctx.announcing) return false;
         const o = rd.of === 'evt' ? ctx.evt && ctx.evt.obj : src;
         if (!o || o.zone !== 'battlefield') return false;
@@ -2579,6 +2594,7 @@ const OPS = {
         const f = Object.assign({}, e.target && e.target.object, { controller: null, all: null });
         const cands = g.foreignBf().filter(o => F.matches(g, f, o, src));
         let pool = cands;
+        if (rd.whose === 'that') { const h = ctx.evt && ctx.evt.opp && (ctx.evt.opp.game || ctx.evt.opp); pool = h ? cands.filter(o => (o.home || g) === h) : []; }
         if (rd.whose === 'target_opp') {
           if (ctx.announcing) return false;
           const p = g.thatOpp; pool = p && p.game ? cands.filter(o => (o.home || g) === p.game) : [];
@@ -2599,7 +2615,13 @@ const OPS = {
           return c.length ? g.pilot.chooseEnemyTargets(g, c, rd.n || 1, 'gain_control').slice(0, rd.n || 1) : [];
         });
         if (ctx.announcing) return false;
-        if (rd.may && g.pilot.chooseMay && picks.length && !g.pilot.chooseMay(g, ctx, 'Gain control of ' + picks[0].def.name)) return false;
+        if (rd.pay === 'energy_mv') {
+          // "you may pay an amount of {E} equal to that permanent's mana value. If you do, …": can't pay, nothing happens
+          const o = picks[0], pc = g.you.pcounters = g.you.pcounters || {}, k = o ? (o.def.mv || 0) : 0;
+          if (!o || (pc.energy || 0) < k) return false;
+          if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Pay ${k} energy to gain control of ${o.def.name}`)) return false;
+          pc.energy -= k; g.note(`    pays ${k} energy`); g.dirty();
+        } else if (rd.may && g.pilot.chooseMay && picks.length && !g.pilot.chooseMay(g, ctx, 'Gain control of ' + picks[0].def.name)) return false;
         void theirs;
         ctx.last = [];
         for (const o of picks) {
@@ -4027,7 +4049,7 @@ const OPS = {
       return true;
     };
     // The wearer: the card with the ability, or the Equipment / Aura an earlier effect made or put (or the trigger's object).
-    const wearer = () => rd.asAura ? ctx.src : (rd.wearer === 'made' || (ctx.src && !wearable(ctx.src) && rd.form !== 'self_host'))
+    const wearer = () => rd.wearer === 'evt' ? (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null) : rd.asAura ? ctx.src : (rd.wearer === 'made' || (ctx.src && !wearable(ctx.src) && rd.form !== 'self_host'))
       ? (ctx.last || []).find(wearable) || (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null)
       : ctx.src;
     if (rd.form === 'equip') {
@@ -4064,6 +4086,17 @@ const OPS = {
       return put(w, host);
     }
     if (ctx.announcing) return false;
+    if (rd.form === 'player_random') {
+      // a curse moves to another opponent of its controller's, at random (not a target)
+      const w = ctx.src;
+      if (!w || w.zone !== 'battlefield' || !w.enchantsPlayer) return false;
+      const opts = g.livingOpps().map(p => p.game).filter(h => h && h !== w.enchantsPlayer && !h.eliminated);
+      if (!opts.length) return false;
+      const to = opts[Math.floor(g.rng() * opts.length)];
+      w.enchantsPlayer = to; g.dirty();
+      g.note(`    ${w.def.name} now enchants ${to.name || 'an opponent'}`);
+      return true;
+    }
     if (rd.form === 'self_host') {
       // "… onto the battlefield attached to this creature / to ~": the card with the ability wears it
       const w = (ctx.last || []).find(wearable) || (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null), h = ctx.src;

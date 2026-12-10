@@ -47,6 +47,10 @@ function readWords(s, def, a) {
   if (/^equip\b/.test(s) || (a && a.rd && a.rd.equip)) return { form: 'equip', may };
   // reconfigure: attach to target creature you control (the unattach half is the keyword's own)
   if (/^reconfigure\b/.test(s)) return { form: 'target', wearer: 'self', whose: 'you', kind: 'creature', may };
+  // "attach that Equipment to target creature you control" (Hammer of Nazahn): the trigger's Equipment
+  if ((m = /^attach that equipment to target creature( you control)?$/.exec(s))) return { form: 'target', wearer: 'evt', whose: m[1] ? 'you' : 'any', kind: 'creature', quals: [], upTo: false, may };
+  // a curse that moves on: "attach this Aura to another one of your opponents chosen at random" (Maddening Hex)
+  if (/^attach this aura to another one of your opponents chosen at random$/.test(s)) return { form: 'player_random', wearer: 'self', may };
   // "attach [it / this Equipment] to target creature [you control]"
   if ((m = new RegExp('^attach (?:' + SELF + ' )?to (?:(up to one|one) )?target ((?:legendary |nontoken |untapped |tapped |attacking )?[a-z]+)( you control| an opponent controls)?$').exec(s))) {
     const it = /^attach it\b/.test(s);

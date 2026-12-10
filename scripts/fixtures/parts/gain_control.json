@@ -870,6 +870,10 @@
      }
     }
    ]
-  }
- ]
-}
+  },
+{"card": "Hellkite Tyrant", "variation": "all: \"gain control of all artifacts that player controls\" (the player it dealt combat damage to)", "text": "Whenever this creature deals combat damage to a player, gain control of all artifacts that player controls.", "steps": [{"put": "op:Sol Ring"}, {"put": "me:Hellkite Tyrant"}, {"fire": "me:Hellkite Tyrant", "opp": "op"}, {"expect": {"ctl:op:Sol Ring:me": "ctl:op:Sol Ring:me"}}]},
+{"card": "Treasure Nabber", "variation": "it: \"gain control of that artifact until the end of your next turn\" (the trigger's artifact)", "text": "Whenever an opponent taps an artifact for mana, gain control of that artifact until the end of your next turn.", "steps": [{"put": "op:Sol Ring"}, {"put": "me:Treasure Nabber"}, {"fire": "me:Treasure Nabber", "evtObj": "op:Sol Ring", "controller": "opponent"}, {"expect": {"ctl:op:Sol Ring:me": "ctl:op:Sol Ring:me"}}, {"endStep": "me"}, {"expect": {"ctl:op:Sol Ring:me": "ctl:op:Sol Ring:me"}}]},
+{"card": "Zedruu the Greathearted", "variation": "give: \"target opponent gains control of target permanent you control\"", "text": "{U}{R}{W}: Target opponent gains control of target permanent you control.", "steps": [{"put": "me:Sol Ring"}, {"put": "me:Zedruu the Greathearted"}, {"activate": "me:Zedruu the Greathearted", "aim": "me:Sol Ring"}, {"expect": {"ctl:me:Sol Ring:op": "ctl:me:Sol Ring:op"}}]},
+{"card": "Confiscation Coup", "variation": "target, paid in energy equal to its mana value (four energy, Hill Giant mana value 4)", "text": "Choose target artifact or creature. You get {E}{E}{E}{E}, then you may pay an amount of {E} equal to that permanent's mana value. If you do, gain control of it.", "steps": [{"put": "op:Hill Giant"}, {"cast": "me:Confiscation Coup", "aim": "op:Hill Giant"}, {"expect": {"ctl:op:Hill Giant:me": "ctl:op:Hill Giant:me"}}]},
+{"card": "Confiscation Coup", "variation": "target, too dear (Serra Angel mana value 5, four energy): nothing changes", "text": "Choose target artifact or creature. You get {E}{E}{E}{E}, then you may pay an amount of {E} equal to that permanent's mana value. If you do, gain control of it.", "steps": [{"put": "op:Serra Angel"}, {"cast": "me:Confiscation Coup", "aim": "op:Serra Angel"}, {"expect": {"ctl:op:Serra Angel:op": "ctl:op:Serra Angel:op"}}]}
+]}

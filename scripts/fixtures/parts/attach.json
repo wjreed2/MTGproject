@@ -1216,6 +1216,8 @@
      }
     }
    ]
-  }
- ]
-}
+  },
+{"card": "Hammer of Nazahn", "variation": "target, wearer the trigger's Equipment: \"attach that Equipment to target creature you control\" (Hammer itself)", "text": "Whenever Hammer of Nazahn or another Equipment you control enters, you may attach that Equipment to target creature you control.", "steps": [{"put": "me:Hill Giant"}, {"put": "me:Hammer of Nazahn"}, {"fire": "me:Hammer of Nazahn", "aim": "me:Hill Giant"}, {"expect": {"on:me:Hammer of Nazahn:me:Hill Giant": "on:me:Hammer of Nazahn:me:Hill Giant"}}]},
+{"card": "Hammer of Nazahn", "variation": "target, wearer the trigger's Equipment: another Equipment (Umezawa's Jitte) enters", "text": "Whenever Hammer of Nazahn or another Equipment you control enters, you may attach that Equipment to target creature you control.", "steps": [{"put": "me:Hill Giant"}, {"put": "me:Umezawa's Jitte"}, {"put": "me:Hammer of Nazahn"}, {"fire": "me:Hammer of Nazahn", "evtObj": "me:Umezawa's Jitte", "aim": "me:Hill Giant"}, {"expect": {"on:me:Umezawa's Jitte:me:Hill Giant": "on:me:Umezawa's Jitte:me:Hill Giant", "free:me:Hammer of Nazahn": "free:me:Hammer of Nazahn"}}]},
+{"card": "Maddening Hex", "variation": "player_random: the curse moves to another opponent (op to op2)", "seats": 3, "text": "Then attach this Aura to another one of your opponents chosen at random.", "steps": [{"put": "me:Maddening Hex"}, {"run": "curse:me:Maddening Hex:op"}, {"fire": "me:Maddening Hex", "opp": "op", "controller": "opponent"}, {"expect": {"cursed:me:Maddening Hex:op2": "cursed:me:Maddening Hex:op2"}}]}
+]}

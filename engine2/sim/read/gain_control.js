@@ -25,7 +25,7 @@ const { lc, num, assign, sentences } = require('./clauses');
 
 const VERB = /\bgains? control\b|\bexchange control\b|\byou control enchanted\b|\bcontrol of\b/;
 const DUR = [
-  [/ until end of turn$/, 'eot'], [/^until end of turn, /, 'eot'],
+  [/ until end of turn$/, 'eot'], [/ until the end of your next turn$/, 'your_next'], [/^until end of turn, /, 'eot'],
   [/ for as long as you control (?:~|this (?:creature|artifact|enchantment|permanent))$/, 'source'],
   [/ for as long as (?:~|this (?:creature|artifact)) remains tapped$/, 'src_tapped'],
   [/ for as long as (?:~|this (?:creature|artifact|enchantment|permanent)) remains on the battlefield$/, 'source_bf'],
@@ -41,7 +41,8 @@ function durOf(s) {
 function readWords(s0, at, def) {
   let m;
   let s = s0.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().replace(/[.;]$/, '').trim();
-  s = s.replace(/^(?:then|and) /, '');
+  s = s.replace(/^(?:\{[^}]+\})+: /, '');                 // an activated ability's mana cost, filed in the clause
+  s = s.replace(/^(?:then|and) /, '').replace(/^if you do, /, '');
   // a trigger's own words filed in the clause ("whenever this creature blocks …, "), a reflexive "when you do, "
   s = s.replace(/^(?:whenever|when|at) [^,]+, (?=(?:[a-z ]+ gains? control|gain control|until end of turn, gain|you may gain|exchange))/, '');
   const may = /^you may /.test(s); s = s.replace(/^you may /, '');
@@ -59,6 +60,10 @@ function readWords(s0, at, def) {
   // giving this permanent away
   if ((m = /^(an opponent|target opponent|an opponent of your choice) gains control of (?:it|this (?:creature|permanent|artifact|enchantment|equipment)|~)$/.exec(s))) return { form: 'give', to: m[1] === 'target opponent' ? 'target_opp' : 'chosen_opp', dur: 'perm' };
   if (/^that (?:spell or ability's|spell's|ability's) controller gains control of that creature$/.test(s)) return { form: 'give', to: 'aimer', of: 'evt', dur: 'perm' };
+  // Confiscation Coup: the spell's target, paid for in energy equal to its mana value
+  if (/^pay an amount of \{e\} equal to that permanent's mana value\. if you do, gain control of it$/.test(s)) return { form: 'target', dur: 'perm', whose: 'any', n: 1, upTo: false, untap, haste, may: true, noun: 'artifact or creature', other: false, pay: 'energy_mv' };
+  // "target opponent gains control of target permanent you control" (Zedruu)
+  if ((m = /^target opponent gains control of target (permanent|creature|artifact|enchantment) you control$/.exec(s))) return { form: 'give', to: 'target_opp', of: 'target', noun: m[1], dur: 'perm' };
   // exchanges
   if ((m = new RegExp('^exchange control of (this ' + PERM + '|~|target ' + PERM + '(?: you control)?) and (target ' + PERM + '(?: an opponent controls| you don\'t control)?(?: with power 3 or less)?)$').exec(s))) {
     return { form: 'exchange', self: !/^target/.test(m[1]), a: m[1], b: m[2], dur: 'perm' };
@@ -89,10 +94,10 @@ function readWords(s0, at, def) {
     if (!whose) return null;
     return Object.assign({ form: 'target', dur: d.dur, whose, n: m[2] ? num(m[2].trim()) : 1, upTo: !!m[1], untap, haste, may, noun, other: /another target/.test(s) }, qual ? { qual } : {});
   }
-  if ((m = /^gain control of all ([a-z ]+?)(?: (target opponent controls|your opponents control|an opponent controls|you don't control))?$/.exec(s))) {
+  if ((m = /^gain control of all ([a-z ]+?)(?: (target opponent controls|your opponents control|an opponent controls|you don't control|that player controls))?$/.exec(s))) {
     const noun = m[1].replace(/s$/, '').replace(/ tokens?$/, ' token');
     if (!new RegExp('^(?:non(?:land|creature|token) |tapped |untapped |legendary |nonlegendary )*(?:' + PERM.slice(3, -1) + '|creature token|[a-z]+ token)s?$').test(noun)) return null;
-    return { form: 'all', dur: d.dur, whose: m[2] === 'target opponent controls' ? 'target_opp' : m[2] ? 'opp' : 'any', untap, haste };
+    return { form: 'all', dur: d.dur, whose: m[2] === 'target opponent controls' ? 'target_opp' : m[2] === 'that player controls' ? 'that' : m[2] ? 'opp' : 'any', untap, haste };
   }
   return null;
 }
