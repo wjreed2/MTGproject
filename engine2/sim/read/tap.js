@@ -157,12 +157,7 @@ function parse(def) {
 // subtypes make F.matches skip): the reading marks such a filter unread instead of letting it fail at the table.
 let SUBS = null;
 function qualifierUnread(f, words) {
-  if (!f || !f.text) return null;
-  const F = require('../filter');
-  const t = F.interpretText(f.text);
-  SUBS = SUBS || new Set(require('../subtypes.json'));
-  const bad = (t.words || []).filter(w => !SUBS.has(w) && !SUBS.has(w.replace(/s$/, '')) && !SUBS.has(w.replace(/es$/, '')));
-  return bad.length ? f.text : null;
+  return require('./filter').qualifierUnread(f);   // P34: one reader for qualifiers
 }
 
 module.exports = { qualifierUnread, parse, read, FREEZE, VERB, inModes };

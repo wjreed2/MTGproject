@@ -183,7 +183,10 @@ function interpretText(text) {
   eat(/\btapped\b/g, (g, o) => !!o.tapped);
   eat(/\b(shares?|sharing) (a|at least one) creature type with (it|that creature|your commander)\b/g, (g, o, src, ref) => {
     const r = /commander/.test(key) ? g.commander : (ref || src);
-    return !!r && r.def.subLc.some(s => o.def.subLc.includes(s)); });
+    if (!r) return false;
+    // 702.73a: a changeling is every creature type, so it shares one with any creature that has a creature type (P34)
+    if ((r.def.changeling && (o.def.changeling || o.def.subLc.length)) || (o.def.changeling && r.def.subLc.length)) return true;
+    return r.def.subLc.some(s => o.def.subLc.includes(s)); });
   // "Destroy all creatures that aren't of the chosen type" (Kindred Judgment, Crippling Fear): the rest.
   eat(/\b(?:that|which) (?:aren'?t|isn'?t|are not|is not) of the chosen type\b|\bnot of the chosen type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !t || !o.def.subLc.includes(t); });
   eat(/\bof that (?:creature )?type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !!t && o.def.subLc.includes(t); });   // "choose a creature type. Other permanents … of that type" (Selfless Safewright)
@@ -218,8 +221,8 @@ function interpretText(text) {
   // "power less than …'s power", which would take these words too)
   eat(/\b(?:with )?power less than or equal to the amassed army'?s power\b/g, (g, o, src) => { const h = (src && src.home) || g; const army = h.bf.find(x => x.def.subLc.includes('army')); return !!army && (o.home || g).chars(o).power <= h.chars(army).power; });
   // Yasova Dragonclaw: "…with power less than Yasova Dragonclaw's power" — the creature's power against the source's, now.
-  eat(/\b(?:with )?power less than [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && (o.home || g).chars(o).power < g.chars(src).power);
-  eat(/\bwith mana value less than [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv < g.chars(src).power);
+  eat(/\b(?:with )?power less than (?!or equal)[a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && (o.home || g).chars(o).power < g.chars(src).power);
+  eat(/\bwith mana value less than (?!or equal)[a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv < g.chars(src).power);
   // Loot, Exuberant Explorer: "…with mana value less than or equal to the number of lands you control"
   eat(/\b(?:with )?mana value less than or equal to the number of lands you control\b/g, (g, o) => o.def.mv <= (g.landCount ? g.landCount() : g.bf.filter(x => x.def.isLand).length));
   // Alesha: "…with mana value less than or equal to Alesha's power"
@@ -244,6 +247,26 @@ function interpretText(text) {
   const nonSub = [];
   rest = rest.replace(/\bnon-([a-z]+)\b/g, (m0, w) => { nonSub.push(w); return ' '; });
   if (nonSub.length) preds.push((g, o) => !nonSub.some(w => o.def.subLc.includes(w) || o.def.types.has(w)));
+  // P34 (read/filter.js): qualifiers read after every older eat, so they only take words nothing above read.
+  // A list of alternatives ("a land card or a card with {X} in its mana cost") would need each qualifier tied to its own
+  // noun: such words stay unread here.
+  if (!/\b(?:or|and\/or)\b|, an? /.test(key.replace(/\b(?:one|two|three|four|five|\d+) or (?:more|less|greater|fewer)\b/g, ''))) {
+  eat(/\bmonocolou?red\b/g, (g, o) => (o.def.colors || []).length === 1);                                   // 105.2b: exactly one colour
+  eat(/\bnon-?snow\b/g, (g, o) => !(o.def.supertypes && o.def.supertypes.has('snow')));
+  eat(/\bsnow\b/g, (g, o) => !!(o.def.supertypes && o.def.supertypes.has('snow')));                            // 205.4a supertype
+  { const cm = /\b(?:that'?s |that are |that is )?(one|two|three|four|five) or more colou?rs\b/.exec(rest);
+    if (cm) { const n = WORD_NUM[cm[1]]; eat(/\b(?:that'?s |that are |that is )?(?:one|two|three|four|five) or more colou?rs\b/g, (g, o) => (o.def.colors || []).length >= n); } }
+  eat(/\bwith \{x\} in (?:its|their) mana costs?\b/g, (g, o) => /\{x\}/i.test(String((o.def.cost && o.def.cost.raw) || '')));   // 107.3
+  eat(/\b(?:that )?entered (?:the battlefield )?this turn\b/g, (g, o) => o.enteredTurn === g.turn);
+  // "with lesser power than Gyrus" / "with greater power than Shadowfax": against the source's power now
+  { const pm = /\bwith (lesser|greater) power than (?:this creature|~|[a-z][a-z' ,-]*)$/.exec(rest);
+    if (pm) { const less = pm[1] === 'lesser'; eat(/\bwith (?:lesser|greater) power than (?:this creature|~|[a-z][a-z' ,-]*)$/g, (g, o, src) => { if (!src || src.zone !== 'battlefield') return false; const a = (o.home || g).chars(o).power, b = (src.home || g).chars(src).power; return less ? a < b : a > b; }); } }
+  // "with mana value 3 or less", "power 2 or greater", "toughness 4 or less" (not a total over several cards)
+  { const re = /(?<!total )\b(?:with |that has |has )?(?:a )?(mana value|power|toughness) (\d+) or (less|greater)\b/g; let qm;
+    const found = []; while ((qm = re.exec(rest))) found.push([qm[1], +qm[2], qm[3]]);
+    for (const [w, n, dir] of found) preds.push((g, o) => { const v = w === 'mana value' ? o.def.mv : ((o.home || g).chars ? (o.home || g).chars(o)[w] : o.def[w]); return dir === 'less' ? v <= n : v >= n; });
+    if (found.length) rest = rest.replace(re, ' '); }
+  }
   rest = rest.replace(NEUTRAL, ' ').replace(/[^a-z0-9' -]+/g, ' ').replace(/\s+/g, ' ').trim();
   // What is left may be creature / land subtypes ("Forest card", "Halfling or Treefolk"): matched as
   // "any of these" when every word is a subtype this game knows; otherwise the filter is unreadable.
@@ -358,7 +381,7 @@ function matches(g, f, obj, src, ref, opts) {
   if (f.text) {
     // The card's own name as the whole filter ("Korvold"): this permanent.
     if (src && (lc(f.text) === lc(src.def.name) || lc(f.text) === lc(src.def.name).split(',')[0])) return obj === src;
-    const t = interpretText(f.text);
+    const t = f.rdq || interpretText(f.text);   // P34: read once at load (read/filter.js parse)
     if (t.words.length) {
       const subs = t.words.map(w => subWord(g, w));
       if (subs.some(x => !x)) { if (src) g.skip(src.def.frontName || src.def.name, 'filter: ' + f.text); return false; }   // with no source the card being tested would get the blame
@@ -467,7 +490,7 @@ function select(g, f, src, ref, dfltZone) { return zoneOf(g, f, dfltZone).filter
 
 function sharesType(g, o, gy) {
   const mine = o.def.subLc; if (!mine.length) return false;
-  const hit = x => x !== o && x.def.subLc.some(t => mine.includes(t));
+  const hit = x => x !== o && (((o.def.changeling || x.def.changeling) && x.def.subLc.length) || x.def.subLc.some(t => mine.includes(t)));   // 702.73a
   return g.bf.some(x => g.isCreature(x) && hit(x)) || (gy && g.you.graveyard.some(x => x.def.isCreature && hit(x)));
 }
 /** Your party: up to one each of Cleric, Rogue, Warrior and Wizard among your creatures (the best assignment). */
