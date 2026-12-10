@@ -3475,6 +3475,7 @@ class Game {
     if (o.noCombatDmg && o.noCombatDmg === this.dmgKey()) return 0;               // "assigns no combat damage this turn"
     if (this._byT === undefined) { const y = this.you; this._byT = [].concat(y.library, y.hand, y.battlefield, y.command, y.graveyard, y.exile).some(x => RS.rdr(x.def).anyByToughness); }
     const ch = this.chars(o);
+    if (this.hasKw(o, 'by_toughness')) return ch.toughness;   // granted until end of turn (Streetwise Negotiator's backup)
     if (!this._byT) return RS.rdr(o.def).selfByToughness ? ch.toughness : ch.power;
     return this._rdFlag('byToughness') || RS.rdr(o.def).selfByToughness ? ch.toughness : ch.power;
   }
