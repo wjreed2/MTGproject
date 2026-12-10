@@ -4707,6 +4707,8 @@ class Game {
         obj.pacifies = host;
         if (still) host.pacified = obj;
         if (blank) host.neutered = { aura: obj, p: pt ? +pt[1] : null, t: pt ? +pt[2] : null, land: moon };
+        // Only blanked (Fresh Start: "gets -5/-0 and loses all abilities"): attached for real too, so its own static reaches across.
+        if (blank && !still && !moon) obj.attachedTo = host;
         if (moon) { host.notCreature = true; host.pacified = obj; }
         if (!still && !blank) host.pacified = obj;
         host.home.dirty();

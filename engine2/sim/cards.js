@@ -485,6 +485,7 @@ function castOptions(def, entry) {
   }
   require('./copies').parse(def);             // "enter as a copy of …, except it has "…"" (Copycrook)
   require('./read/pump').parse(def);          // P2: what each "gets +N/+N" says (e.rd), read once
+  require('./read/repeat_for_each').parse(def);   // P26b: what a "for each" / "N times" effect repeats (e.rd; after read/pump.js turned counted pumps into pumps)
   require('./blank').parse(def);              // "Enchanted creature loses all abilities and is a blue Frog creature with base power and toughness 1/1"
   require('./read/trigger_etb').parse(def);
   for (const ev of ['upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall']) require('./read/trigger_' + ev).parse(def);   // P31: whose step each step trigger hears, read once
