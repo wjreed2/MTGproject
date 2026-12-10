@@ -52,6 +52,16 @@ function read(e, a, def, where) {
   // "… unless they sacrifice that many permanents / a creature of their choice" (Archfiend of Spite, Tomb Blade): Table#sacInstead
   else if ((m = /\bunless (?:they|that player|he or she|its controller) sacrifices? (that many|a|an|one|two|three|\d+) (permanents?|creatures?|artifacts?|lands?)(?: of their choice)?\b/.exec(w))) rd.unlessSac = { n: m[1] === 'that many' ? 'same' : numOf(m[1]), what: m[2].replace(/s$/, '') };
   else if (/\bunless (?:they|that player|he or she|its controller|you) (?:sacrifices?|exiles?|returns?|puts?|reveals?|has|have)\b/.test(w)) rd.unread = 'unless: ' + w.slice(w.indexOf('unless'), w.indexOf('unless') + 60);
+  // A condition on each player it names, judged as it resolves (lifeOp): `oppIf` = { didntDiscard: { nonland } } "each
+  // opponent who didn't discard a nonland card this way" (Kroxa; the discard before it records ctx.discardedBy), { poisonMin }
+  // "each opponent who has three or more poison counters" (Phyrexian Atlas, Feed the Infection), { notControls: type }
+  // "each opponent who doesn't control an Elf" (Thornbow Archer)
+  if (!rd.unread) {
+    if ((m = /\beach opponent who didn'?t discard an? (nonland )?card this way\b/.exec(w))) rd.oppIf = { didntDiscard: { nonland: !!m[1] } };
+    else if ((m = /\beach opponent who has (one|two|three|four|five|six|seven|eight|nine|ten|\d+) or more poison counters\b/.exec(w))) rd.oppIf = { poisonMin: numOf(m[1]) };
+    else if ((m = /\beach opponent who doesn'?t control an? ([a-z]+)\b/.exec(w)) && !/\b(?:card|permanent)$/.test(m[1])) rd.oppIf = { notControls: m[1] };
+    if (rd.oppIf) { rd.condRead = true; return rd; }   // the effect's own condition is this one (lifeOp judges it per player)
+  }
   // "each opponent who doesn't loses 2 life", "the attacking player loses 1 life", "high bidder", "they each"
   if (/\b(?:who (?:doesn't|didn't|does|did|discarded|has|hasn't|attacked)|the attacking player|high bidder|bid|they each|you each)\b/.test(w) && !rd.unread) {
     // "each opponent with no cards in hand loses 10 life" is a condition the data holds (Tinybones): not these

@@ -2284,6 +2284,136 @@
      }
     }
    ]
+  },
+  {
+   "card": "Thornbow Archer",
+   "variation": "which players: each opponent who doesn't control a <type>",
+   "text": "Whenever this creature attacks, each opponent who doesn't control an Elf loses 1 life.",
+   "steps": [
+    {
+     "put": "me:Thornbow Archer"
+    },
+    {
+     "put": "op2:Llanowar Elves"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Thornbow Archer"
+    },
+    {
+     "count": {
+      "me:life": "+0",
+      "op:life": "-1",
+      "op2:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Phyrexian Atlas",
+   "variation": "which players: each opponent who has N or more poison counters",
+   "text": "Corrupted — Whenever this artifact becomes tapped, each opponent who has three or more poison counters loses 1 life.",
+   "steps": [
+    {
+     "put": "me:Phyrexian Atlas"
+    },
+    {
+     "poison": {
+      "op": 3,
+      "op2": 2
+     }
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Phyrexian Atlas"
+    },
+    {
+     "count": {
+      "op:life": "-1",
+      "op2:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Feed the Infection",
+   "variation": "which players: corrupted, on a spell",
+   "text": "You draw three cards and you lose 3 life.\nCorrupted — Each opponent who has three or more poison counters loses 3 life.",
+   "steps": [
+    {
+     "poison": {
+      "op2": 4
+     }
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Feed the Infection"
+    },
+    {
+     "count": {
+      "me:life": "-3",
+      "op:life": "+0",
+      "op2:life": "-3"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Kroxa, Titan of Death's Hunger",
+   "variation": "which players: each opponent who didn't discard a nonland card this way",
+   "text": "Whenever Kroxa enters or attacks, each opponent discards a card, then each opponent who didn't discard a nonland card this way loses 3 life.",
+   "steps": [
+    {
+     "put": "me:Kroxa, Titan of Death's Hunger"
+    },
+    {
+     "handCards": {
+      "op": [
+       "Forest"
+      ],
+      "op2": [
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "fire": "me:Kroxa, Titan of Death's Hunger",
+     "k": 2
+    },
+    {
+     "count": {
+      "op:life": "-3",
+      "op2:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
   }
  ]
 }
