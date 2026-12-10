@@ -38,6 +38,7 @@
 //
 // parse(def) is called from cards.js; read(e, a, def) is also called lazily for effects built at run time.
 
+const NUMW = { 3: 'three', 4: 'four', 5: 'five' };
 const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15 };
 const norm = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 const lc = s => norm(s).toLowerCase();
@@ -113,6 +114,7 @@ function qualOf(q, find) {
   else if ((m = eat(/\s+with mana value less than ~'?s? power\b/))) find.mv = { op: '<', ref: 'selfPower', plus: 0 };
   else if ((m = eat(/\s+with mana value (\d+)\b(?! or)/))) find.mv = { op: '=', n: +m[1] };
   else if ((m = eat(/\s+with mana value (\d+) or (\d+)\b/))) find.mvIn = [+m[1], +m[2]];   // Transit Mage
+  else if (eat(/\s+with mana value x\b(?! or)/)) find.mv = { op: '=', n: 'x' };   // Night Dealings: the X paid
   if ((m = eat(/\s+with (power|toughness) (\d+) or (less|greater)/))) find.stat = { k: m[1], op: m[3] === 'less' ? '<=' : '>=', n: +m[2] };
   else if ((m = eat(/\s+with power or toughness (\d+) or (less|greater)/))) find.statOr = { op: m[2] === 'less' ? '<=' : '>=', n: +m[1] };   // Rootless Yew
   if ((m = eat(/\s+with mana cost ((?:\{[^}]+\}(?:,? or )?)+)/))) find.costs = m[1].split(/,? or /).map(x => x.trim());
@@ -177,11 +179,18 @@ function searchWords(s, rd) {
   let each = null;
   { const em = /^for (?:a|an) ([a-z' -]+?) card,? and(\/or)? (?:a|an) ([a-z' -]+?) card\b/.exec(rest);
     if (em) { const d1 = descOf(em[1]), d2 = descOf(em[3]); if (d1 && d2 && !d1.any && !d2.any) { each = [d1.alts, d2.alts]; rest = 'for ' + (em[2] ? 'up to ' : '') + 'two ' + em[1] + ' or ' + em[3] + ' cards' + rest.slice(em[0].length); } } }
+  // three or more: "a white card, a blue card, a black card, a red card, and a green card" (Conflux), "an Island card, a Swamp
+  // card, and a Mountain card" (Gem of Becoming): one of each
+  if (!each) { const lm = /^for ((?:(?:a|an) [a-z' -]+? card, )+)and (?:a|an) ([a-z' -]+?) card\b/.exec(rest);
+    if (lm) { const ws = lm[1].split(/,\s*/).filter(Boolean).map(x => x.replace(/^(?:a|an) /, '').replace(/ card$/, '')).concat([lm[2]]); const ds = ws.map(descOf);
+      if (ws.length >= 3 && ds.every(d => d && !d.any)) { each = ds.map(d => d.alts); rest = 'for ' + NUMW[ws.length] + ' ' + ws.join(' or ') + ' cards' + rest.slice(lm[0].length); } } }
   // "an instant card or a card with flash" (Mystical Teachings): that type, or any card with that keyword (find.orKw)
   let orKw = null;
   { const om = /^(for (?:a|an) [a-z' -]+? card) or a card with ([a-z]+)\b/.exec(rest);
     if (om && FIND_KW.has(om[2])) { orKw = [om[2]]; rest = om[1] + rest.slice(om[0].length); } }
   rest = rest.replace(/^(for (?:a|an|one) [a-z ,'-]*?)cards? or (?:an? )?(?=(?:[a-z'-]+ ){0,3}cards?\b)/, '$1or ');
+  // "up to two basic land cards and/or Gate cards" (Circuitous Route, Map the Frontier): either kind, any mix
+  rest = rest.replace(/^(for (?:up to )?(?:two|three) [a-z ]*?)cards and\/or ([a-z]+) cards\b/, '$1or $2 cards');
   const f = FIND_RE.exec(rest);
   if (!f) { rd.unread = 'search for: ' + rest.slice(0, 60); return rd; }
   rd.upTo = !!f[1] || f[2] === 'any number of';
@@ -313,6 +322,8 @@ function read(e, a, def, done) {
   // a search whose words are only partly in the effect ("put it onto the battlefield tapped, then shuffle"): the sentence
   // that holds them starts with the search
   if (i < 0 && !own) i = ss.findIndex(x => /\bfrom among (?:them|those cards)\b|\brevealed this way\b/.test(x));
+  // a text-less piece of "search … for a white card, a blue card, …, and a green card" (Conflux): the first piece reads the list
+  if (i < 0 && !own && ss.some(x => /\bsearch your library for (?:(?:a|an) [a-z' -]+? card, ){2,}and (?:a|an) [a-z' -]+? card\b/.test(x)) && (a && a.effects || []).filter(x => x && x.op === 'search_library' && x.text).length <= 1) { rd.form = 'part'; return rd; }
   if (i < 0 && !own) return Object.assign(rd, { unread: 'no words' });
   let s = i >= 0 ? strip(ss[i]) : own;
   if (/^if you search your library this way, shuffle$/.test(s) || /^if you search your library this way, shuffle$/.test(own)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
@@ -327,6 +338,9 @@ function read(e, a, def, done) {
     const k = s.search(/\b(?:then )?(?:you |each player |each opponent |each other player |target player |target opponent |that player |its controller |its owner |their controller |they |he or she )?(?:may )?(?:search|searches) (?:your|their|his|its|target|that|an|each|the top)\b/);
     if (k > 0) s = s.slice(k);
   }
+  // the data's own words dropped "for a card named <this card>" (Daru Cavalier, Wretched Throng, Screaming Seahawk): the
+  // ability's sentence has them
+  if (/\bsearch your library, reveal it\b/.test(s)) { const full = ss.find(x => /\bsearch your library for a card named ~, reveal it\b/.test(x)); if (full) s = full.slice(full.search(/(?:you may )?search your library for/)); }
   if (/\b(?:search|searches)\b/.test(s)) {
     if (done && done.has(i) && !/\bsearch/.test(own)) { rd.form = 'part'; return rd; }
     // the sentences after it that go on about the found cards ("Put one into your hand and the other into your graveyard. Then shuffle.")
