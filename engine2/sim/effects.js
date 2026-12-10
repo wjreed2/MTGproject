@@ -2170,9 +2170,22 @@ const OPS = {
   sacrifice_forced(g, e, ctx) {
     // P16: every wording is read once by read/sacrifice_forced.js (e.rd); this handler reads its fields only.
     const rd = e.rd && e.rd.form ? e.rd : RSF.read(e, (ctx.rec && ctx.rec.a) || null, ctx.src && ctx.src.def, ctx.effText ? undefined : null);
+    // "Choose two target creatures controlled by the same player. That player sacrifices one of them" (Incriminate, Barrin's
+    // Spite): the two targets are this effect's own when nothing before it chose them
+    if (rd && rd.oneOf && !(ctx.picked && [...ctx.picked].some(([k, v]) => k !== e && [].concat(v || []).length > 1))) {
+      const two = chosen(g, e, ctx, () => {
+        const legal = () => [g].concat(g.livingOpps().map(p => p.game)).flatMap(h => h.bf.filter(o => h.isCreature(o) && legalTarget(g, o, ctx)));
+        const c = legal(), by = new Map(); for (const o of c) { const h = o.home || g; if (!by.has(h)) by.set(h, []); by.get(h).push(o); }
+        const pick = g.pilot.chooseEnemyTargets(g, c.filter(o => (o.home || g) !== g && by.get(o.home).length > 1), 2, 'sacrifice', () => c.filter(o => by.get(o.home || g).length > 1)) || [];
+        const h0 = pick[0] && (pick[0].home || g); return pick.filter(o => (o.home || g) === h0).slice(0, 2);
+      });
+      if (ctx.announcing) return false;
+      if (two.length) { ctx.picked = ctx.picked || new Map(); for (const k of [...ctx.picked.keys()]) if (k !== e && [].concat(ctx.picked.get(k) || []).every(x => two.includes(x))) ctx.picked.delete(k); ctx.picked.set(e, two); }
+    }
     if (ctx.announcing) return false;                                  // a sacrifice targets no permanent (player targets: chosenPlayer)
     if (!rd || rd.form === 'unread') return skip(g, ctx, 'sacrifice not read: ' + ((rd && rd.unread) || e.text || ''));
     if (rd.form === 'by' || rd.form === 'braids') return false;        // the keyword's own code / braidsEnd does it
+    if (rd.youMay && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, e.text || rd.words)) return false;   // "you may have target opponent sacrifice …"
     const T = g.table;
     const seatsFrom = list => { if (!T) return list; const order = T.games.slice(T.games.indexOf(T.active)).concat(T.games.slice(0, T.games.indexOf(T.active))); return order.filter(h => list.includes(h) && !h.eliminated && !h.over); };
     const living = () => (T ? T.games.filter(h => !h.eliminated && !h.over) : [g]);
@@ -2219,6 +2232,7 @@ const OPS = {
           if (!can(h, o)) continue;
           if (!plans.has(h)) plans.set(h, []); plans.get(h).push(o);
         }
+        if (rd.oneOf) for (const [h, os] of [...plans]) if (os.length > 1) plans.set(h, (h.pilot.chooseSacrifice(h, os, 1) || os).slice(0, 1));   // "sacrifices one of them": its controller chooses
         if (rd.may) for (const [h, os] of [...plans]) if (!(h.pilot.chooseMay ? h.pilot.chooseMay(h, ctx, e.text || rd.words) : true)) plans.delete(h);
         return doAll([...plans]).length > 0;
       });
