@@ -218,6 +218,14 @@ function buildDef(entry) {
   }
   formDefs(def, entry);
   castOptions(def, entry);
+  // "When this artifact is put into a graveyard from the battlefield" (Panic Spellbomb, Spine of Ish Sah): the data files the
+  // event's own words as the subject's text beside or_self + zone, which say it all; they are no filter on the object
+  for (const r of def.triggers || []) {
+    const t = r && r.a && r.a.trigger, sub = t && t.subject;
+    if (t && t.event === 'put_into_graveyard' && sub && sub.or_self && sub.zone === 'battlefield' && /^put into a graveyard from the battlefield$/i.test(String(sub.text || '').trim())) {
+      const { text, ...rest } = sub; r.a.trigger = Object.assign(Object.create(Object.getPrototypeOf(t)), t, { subject: rest });
+    }
+  }
   require('./read/branch').parse(def);          // P7: every condition's words, read once (cond.rd); a branch's "those creatures" (before the readers of its effects)
   require('./read/grant_keyword').parse(def);   // P1: every grant_keyword wording, read once (e.rd)
   require('./read/put_counter').parse(def);     // P3: every put_counter wording, read once (e.rd)
