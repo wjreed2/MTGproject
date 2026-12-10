@@ -1291,6 +1291,7 @@
      "the engine can't yet do: 0: Roll a six-sided die.",
      "the engine can't yet do: 3 — [−1], then return a card with mana value 2 or less from your graveyard to your hand.",
      "the engine can't yet do: 4 or 5 — Comet deals damage equal to the number of loyalty counters on him to a creature or player, then [−2].",
+     "the engine can't yet do: 6 — [+1], and you may activate Comet's loyalty ability two more times this turn.",
      "the engine can't yet do: They gain haste until end of turn."
     ],
     "Contraband Livestock": [
@@ -1324,6 +1325,7 @@
      "the deck check never saw this work: 20 | This creature deals damage equal to its power to each opponent."
     ],
     "Lightfoot Rogue": [
+     "the deck check never saw this work: 1—9 | This creature gains deathtouch until end of turn.",
      "the deck check never saw this work: 20 | It gets +3/+0 and gains first strike and deathtouch until end of turn.",
      "the deck check never saw this work: Sneak Attack — Whenever this creature attacks, roll a d20."
     ],
@@ -1404,7 +1406,6 @@
      "the deck check never saw this work: 20 | X is three.",
      "the deck check never saw this work: {4}, {T}: Roll a d20.",
      "the engine can't yet do: 10—19 | X is two.",
-     "the engine can't yet do: 1—9 | X is one.",
      "the engine can't yet do: 20 | X is three."
     ],
     "Wyll, Blade of Frontiers": [
@@ -1525,8 +1526,7 @@
      "the engine can't yet do: Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}. Whenever you foretell a card, this creature gets +2/+0 until end of turn."
     ],
     "Grim Hireling": [
-     "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn.",
-     "the engine can't yet do: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
+     "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
     ],
     "Hex Magic": [
      "the deck check never saw this work: Exile all the cards from your hand, then draw that many cards.",
@@ -1563,7 +1563,8 @@
      "the deck check never saw this work: {R}, {T}: You may play the exiled card without paying its mana cost if an opponent was dealt 7 or more damage this turn."
     ],
     "Theater of Horrors": [
-     "the engine can't yet do: During your turn, if an opponent lost life this turn, you may play lands and cast spells from among cards exiled with this enchantment."
+     "the engine can't yet do: During your turn, if an opponent lost life this turn, you may play lands and cast spells from among cards exiled with this enchantment.",
+     "the engine can't yet do: {3}{R}: This enchantment deals 1 damage to target opponent or planeswalker."
     ],
     "Wild-Magic Sorcerer": [
      "the engine can't yet do: The first spell you cast from exile each turn has cascade."
@@ -1796,8 +1797,7 @@
      "the deck check never saw this work: As long as this card is in your graveyard and you control a Mountain, creatures you control have haste."
     ],
     "Barad-dûr": [
-     "the deck check never saw this work: {X}{X}{B}, {T}: Amass Orcs X.",
-     "the engine can't yet do: Activate only if a creature died this turn."
+     "the deck check never saw this work: {X}{X}{B}, {T}: Amass Orcs X."
     ],
     "Call of the Ring": [
      "the deck check never saw this work: Whenever you choose a creature as your Ring-bearer, you may pay 2 life.",
@@ -1850,8 +1850,7 @@
      "the deck check never saw this work: When you cast this spell, amass Orcs 5, mill five cards, then return a creature card from your graveyard to the battlefield.",
      "the deck check never saw this work: When you cast this spell, amass Orcs 5, mill five cards, then return a creature card from your graveyard to the battlefield. Trample Whenever a commander an opponent controls dies, the Ring tempts you.",
      "the deck check never saw this work: Whenever a commander an opponent controls dies, the Ring tempts you.",
-     "the engine can't yet do: When you cast this spell, amass Orcs 5, mill five cards, then return a creature card from your graveyard to the battlefield. Trample Whenever a commander an opponent controls dies, the Ring tempts you.",
-     "the engine can't yet do: Whenever a commander an opponent controls dies, the Ring tempts you."
+     "the engine can't yet do: When you cast this spell, amass Orcs 5, mill five cards, then return a creature card from your graveyard to the battlefield. Trample Whenever a commander an opponent controls dies, the Ring tempts you."
     ],
     "Sauron, the Necromancer": [
      "the deck check never saw this work: At the beginning of the next end step, exile that token unless Sauron is your Ring-bearer.",
@@ -3566,8 +3565,7 @@
      "the deck check never saw this work: When this creature enters, you may exile any number of non-Angel creatures you control until this creature leaves the battlefield."
     ],
     "Grim Hireling": [
-     "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn.",
-     "the engine can't yet do: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
+     "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
     ],
     "Harper Recruiter": [
      "the deck check never saw this work: You may reveal a Cleric card, a Rogue card, a Warrior card, and/or a Wizard card from among them and put those cards into your hand.",
@@ -4813,13 +4811,11 @@
     ],
     "Prize Pig": [
      "the deck check never saw this work: Then if there are three or more ribbon counters on this creature, remove those counters and untap it.",
-     "the deck check never saw this work: Whenever you gain life, put that many ribbon counters on this creature."
+     "the deck check never saw this work: Whenever you gain life, put that many ribbon counters on this creature.",
+     "the engine can't yet do: Then if there are three or more ribbon counters on this creature, remove those counters and untap it."
     ],
     "Sam, Loyal Attendant": [
      "the engine can't yet do: Partner with Frodo, Adventurous Hobbit (When this creature enters, target player may put Frodo into their hand from their library, then shuffle.) At the beginning of combat on your turn, create a Food token. Activated abilities of Foods you control cost {1} less to activate."
-    ],
-    "Samwise Gamgee": [
-     "the deck check never saw this work: Sacrifice three Foods: Return target historic card from your graveyard to your hand."
     ],
     "Sentinel of Lost Lore": [
      "the deck check never saw this work: • Put target card you don't own in exile that has an Adventure on the bottom of its owner's library.",
@@ -4828,9 +4824,6 @@
     ],
     "Syr Ginger, the Meal Ender": [
      "the deck check never saw this work: Syr Ginger has trample, hexproof, and haste as long as an opponent controls a planeswalker."
-    ],
-    "The Gaffer": [
-     "the deck check never saw this work: At the beginning of each end step, if you gained 3 or more life this turn, draw a card."
     ],
     "The Ring Goes South": [
      "the deck check never saw this work: Put those land cards onto the battlefield tapped and the rest on the bottom of your library in a random order.",

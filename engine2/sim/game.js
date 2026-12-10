@@ -479,7 +479,9 @@ class Game {
     const name = d.frontName || d.name;
     if (d.noIR) { if (!(d.isLand && d.supertypes.has('basic'))) this.skip(name, 'no card semantics — played as a blank card'); return; }
     for (const dd of [d, d.backDef].filter(Boolean)) for (const rec of dd.triggers || []) if (rec.a.trigger && rec.a.trigger.event === 'etb' && !rec.keyword) { const r = TE.read(rec, dd); if (r.unread) this.skip(name, 'enters trigger not read: ' + r.unread); }
-    for (const [k, w] of require('./read/keyword').unreadOf(d)) this.skip(name, 'keyword: ' + k + ' (wording not read: ' + w + ')');   // P38
+    // P49: a predefined-token keyword (treasure, food, …) runs nothing itself (its sentences are other parts'): its unread
+    // sentence only keeps the card out of verified (the lock's words:keyword:<name>), it is not a gap in play.
+    for (const [k, w] of require('./read/keyword').unreadOf(d)) if (!require('./read/keyword').TOKEN_KW.has(k)) this.skip(name, 'keyword: ' + k + ' (wording not read: ' + w + ')');   // P38
     for (const k of d.keywords.keys()) {
       if (k === 'modular' && d.modular == null) { this.skip(name, 'keyword: modular (' + (d.keywords.get(k) || 'no number') + ')'); continue; }   // Modular—Sunburst
       if ((k === 'bloodthirst' && !d.bloodthirst) || (k === 'afflict' && !(afflictN(d) > 0))) { this.skip(name, 'keyword: ' + k); continue; }   // no number read
@@ -6254,6 +6256,24 @@ class Game {
     this.note(`crew ${vehicle.def.name} with ${summarise(crewers.map(o => o.def.name))}`);
     return true;
   }
+  /** P28: Saddle N (702.171): tap other untapped creatures you control with total power N or more; it becomes saddled until end
+   *  of turn (or until it leaves the battlefield). Only as a sorcery: your main phase, the stack empty. */
+  saddleOf(o) { const n = o && o.def.keywords ? parseInt(o.def.keywords.get('saddle'), 10) : NaN; return o && o.zone === 'battlefield' && n > 0 ? n : null; }
+  isSaddled(o) { return !!o && o.saddledKey === this.turnKeyOf() && o.saddledMoves === (o.moves || 0); }
+  turnKeyOf() { return this.table ? this.table.turnId() : this.turnKey; }
+  saddle(mount, riders) {
+    const need = this.saddleOf(mount);
+    if (!need || (mount.home || this) !== this || this.isSaddled(mount)) return false;
+    if (this.table && (this.table.active !== this || this.table.stack.length || this.table.splitSecond())) return false;
+    if (!/^main/.test(this.phase || '')) return false;
+    if (!riders.length || riders.some(o => o === mount || o.tapped || !this.isCreature(o) || (o.home || this) !== this) || riders.reduce((n, o) => n + this.crewPower(o), 0) < need) return false;
+    for (const o of riders) o.tapped = true;
+    this.tappedNow(riders);
+    mount.saddledKey = this.turnKeyOf(); mount.saddledMoves = mount.moves || 0; mount.saddledBy = riders.slice();
+    this.dirty();
+    this.note(`saddle ${mount.def.name} with ${summarise(riders.map(o => o.def.name))}`);
+    return true;
+  }
   /** Turn a double-faced permanent over. */
   transform(obj) {
     if (obj.zone !== 'battlefield') return false;
@@ -6487,6 +6507,7 @@ class Game {
       this.flush();
     }
     this.pilot.mainPhase(this); this.flush();
+    if (this.pilot.saddle && !this.over) { this.pilot.saddle(this); this.flush(); }   // P28: Saddle, as a sorcery, before combat
     if (this.skipNext && this.skipNext.all_combat > 0) { this.skipNext.all_combat--; this.noCombatKey = this.turnKey; }
     // The phases after the first main phase (500.8): additional phases go in right after the phase that made them
     // (Game#addPhases), the most recently made first; an additional main phase is a postcombat main phase (505.1a).
