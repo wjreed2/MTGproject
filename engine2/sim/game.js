@@ -32,6 +32,9 @@ const effects = require('./effects');
 const COV = require('./coverage');
 const AURA_KEY = { op: 'aura_target' };          // an Aura spell's target in its ctx.picked / ctx.tpPick
 const R = require('./rules');
+const PV = require('./prevent');
+const PD = require('./read/prevent_damage');
+const RR = require('./read/replacement');   // P22: replacement abilities read once (a.rdRep, def.rdReps)
 const RD_GK = require('./read/grant_keyword');
 const RS = require('./read/restriction');
 const RDI = require('./read/discard');   // P18: discards (Game#discard: madness, an opponent's discard replaced)
@@ -64,18 +67,6 @@ const WORDN = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, sev
  * card it cannot read (stays flagged).
  */
 const gyKindOk = (kind, o) => !kind || (kind === 'legendary' ? !!o.def.isLegendary : o.def.types.has(kind));
-const GY_EXILE = /if a card( or token)? would be put into (your|a|an opponent'?s) graveyard from anywhere, exile it instead/i;
-/**
- * "If <this permanent> would be put into a graveyard from anywhere, exile it instead" (the disturb back faces, Luminous
- * Phantom): a replacement of the object's own, read from the face it has where it is (a spell on the stack, a permanent).
- */
-const selfGyExile = d => {
-  if (d._selfGyx !== undefined) return d._selfGyx;
-  const nm = String(d.name || '').split(',')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const re = new RegExp('^if (?:this (?:creature|permanent|aura|enchantment|artifact|card)|' + nm + '|' + String(d.name || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ') would be put into a graveyard from anywhere, exile it instead\\.?$', 'i');
-  return (d._selfGyx = (d.replacements || []).some(r => re.test(String(r.a.text || '').trim())));
-};
-const selfGyExileRec = (d, rec) => selfGyExile(d) && /would be put into a graveyard from anywhere, exile it instead\.?$/i.test(String(rec.a.text || '').trim()) && !GY_EXILE.test(rec.a.text || '');
 
 /**
  * An activation cost "Remove N <kind> counters from this permanent" (cost.remove_counter: "charge counter", "+1/+1",
@@ -484,7 +475,7 @@ class Game {
     if (d.otherFaces.length && !d.backDef && !d.prepDef) this.skip(name, 'other face not played (' + d.layout + ')');
     if (d.ptFallback || (d.backDef && d.backDef.ptFallback)) this.skip(name, 'power/toughness from the hand-kept fallback (engine2/sim/face-pt.json): the catalog row has no face stats — run scripts/backfill-face-stats.js');
     if (d.isVehicle && !d.crew) this.skip(name, 'vehicle with no readable crew cost (never crewed)');
-    for (const rec of d.replacements) if (!this._simpleReplacement(rec) && !selfGyExileRec(d, rec) && !((k => k && (!k.keyword || d.keywords.has(k.keyword)))(R.classifyReplacement(rec))) && !faceUpReplacement(rec) && !(d.isLand && /enters? (the battlefield )?tapped/i.test(rec.a.text || ''))) this.skip(d.name, 'replacement effect: ' + (rec.a.text || '').slice(0, 80));
+    for (const rec of d.replacements) { const rr = RR.read(rec, d); if (rr.unread) this.skip(d.name, 'replacement effect: ' + (rec.a.text || '').slice(0, 80)); }   // read/replacement.js: unread = not modelled
     for (const r of d.restrictions) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim()) && !ALL_TARGETS.test(r.text || '')) this.skip(d.name, 'cast restriction: ' + r.text);   // "Activate only …": the ability's (Game#activatable)
     // Block requirements ("must be blocked if able", "blocks it if able", "all creatures able to block it do so", provoke):
     // the kernel's blockers never read them.
@@ -547,9 +538,9 @@ class Game {
         if (R.classifyStatic(rec, e)) continue;
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
-        if (e.op === 'prevent_damage' && /prevent all noncombat damage that would be dealt to other creatures you control/i.test((e.text || '') + ' ' + (rec.a.text || ''))) continue;   // Game#shieldCreature
+        if (e.op === 'prevent_damage') { const pr = PD.read(e, rec.a, d); if (pr.unread) this.skip(d.name, 'damage prevention not read: ' + String(pr.unread).slice(0, 80)); continue; }   // prevent.js applies the fields
         if (e.op === 'cant_lose' && /^you can'?t lose the game(?: and your opponents can'?t win the game)?\.?$/i.test(String(e.text || rec.a.text || '').trim())) continue;   // Table#eliminate / #declare, Game#lose
-        if (!STATIC_OPS.has(e.op) && !(e.op === 'skip_step' && /^skip your draw step\.?$/i.test(String(e.text || '').trim())) && !/^prevent all (noncombat )?damage that would be dealt to you\b/i.test(String(e.text || '').trim())) this.skip(d.name, 'static ' + e.op + ': ' + (e.text || rec.a.text || '').slice(0, 80));   // the draw step skip is read in the draw step
+        if (!STATIC_OPS.has(e.op) && !(e.op === 'skip_step' && /^skip your draw step\.?$/i.test(String(e.text || '').trim()))) this.skip(d.name, 'static ' + e.op + ': ' + (e.text || rec.a.text || '').slice(0, 80));   // the draw step skip is read in the draw step
         else if (e.op === 'pump' && (PUMP.of(e, rec.a.text).unread || PUMP.of(e, rec.a.text).double || PUMP.of(e, rec.a.text).switch || PUMP.of(e, rec.a.text).colour)) this.skip(d.name, 'static pump not read: ' + (e.text || rec.a.text || '').slice(0, 80));
         else if (e.op === 'pump' && PUMP.of(e, rec.a.text).amount && !PUMP.of(e, rec.a.text).xs && F.quantity(this, PUMP.of(e, rec.a.text).n || e.n, { src: obj }, null) == null) this.skip(d.name, 'static pump with a formula: ' + ((e.n && e.n.formula) || '').slice(0, 80));
       }
@@ -751,22 +742,42 @@ class Game {
     for (const o of this.bf) { if (o.neutered) continue; const mh = RS.rdr(o.def).maxHand; if (mh != null && Number.isFinite(mh)) n = Math.min(n, mh); }
     return n;
   }
-  /** Does a "would be put into a graveyard, exile it instead" replacement send `obj` (going to this player's graveyard) to exile? */
-  gyExiled(obj) {
-    const kinds = g => { const out = []; for (const o of g.bf) { if (o.neutered || o.phasedOut) continue; const d = o.def; if (d._gyx === undefined) { const m = GY_EXILE.exec(d.text || ''); d._gyx = m ? { tokens: !!m[1], whose: m[2].toLowerCase().replace(/'/g, '') } : null; } if (d._gyx) out.push(d._gyx); } return out; };
-    const card = k => k.tokens || !obj.isToken;
-    if (kinds(this).some(k => card(k) && (k.whose === 'your' || k.whose === 'a'))) return true;
-    for (const p of this.opps || []) { const og = p.game; if (!og || og.eliminated) continue; if (kinds(og).some(k => card(k) && (k.whose === 'a' || k.whose === 'an opponents'))) return true; }
-    return false;
+  /**
+   * A card or permanent that would be put into this player's graveyard: the replacement that sends it elsewhere instead
+   * (614.1a; fields from read/replacement.js def.rdReps.gy), or null. Its own replacement applies first (614.15); among
+   * the others, when they send it to different places, its owner chooses (616.1: pilot.chooseReplacement; `dry` asks no
+   * one). Returns { to: 'exile' | 'hand' | 'library', where: 'shuffle' | 'top' | 'bottom' | null, by }.
+   */
+  gyReplace(obj, from, wasCreature, dry) {
+    const zone = k => (k.to === 'exile' ? { to: 'exile', where: null } : k.to === 'hand' ? { to: 'hand', where: null } : { to: 'library', where: k.to });
+    const own = obj.def.rdReps && !(from === 'battlefield' && obj.neutered) ? obj.def.rdReps.gy.filter(k => k.what === 'self' && (k.from === 'anywhere' || from === 'battlefield')) : [];
+    if (own.length) return Object.assign(zone(own[0]), { by: obj });
+    const ctl = obj.home && obj.home.you ? obj.home : this, cands = [];
+    for (const h of [this].concat((this.opps || []).map(p => p.game).filter(x => x && !x.eliminated))) for (const o of h.bf) {
+      const list = o.def.rdReps && o.def.rdReps.gy;
+      if (!list || !list.length || o.neutered || o.phasedOut || o.faceDown) continue;
+      for (const k of list) {
+        if (k.what === 'self') continue;
+        if (k.what === 'card') { if ((k.whose === 'you' && h !== this) || (k.whose === 'opp' && h === this) || (obj.isToken && !k.tokens)) continue; }
+        else {
+          if (from !== 'battlefield' || (k.what === 'creature' && !wasCreature)) continue;
+          if ((k.ctl === 'you' && ctl !== h) || (k.ctl === 'opp' && ctl === h) || (k.other && o === obj) || (k.nontoken && obj.isToken)) continue;
+          if (k.subs && !k.subs.some(sb => F.hasSub(ctl, obj, sb))) continue;
+        }
+        cands.push(Object.assign(zone(k), { by: o, k }));
+      }
+    }
+    if (!cands.length) return null;
+    const kinds = [...new Set(cands.map(c => c.k.to))];
+    if (kinds.length < 2 || dry || !this.pilot.chooseReplacement) return cands[0];
+    const first = kinds.map(t => cands.find(c => c.k.to === t));
+    const i = this.pilot.chooseReplacement(this, { what: 'zone', src: obj, text: `${obj.def.name} would be put into a graveyard: which applies?` }, first.map(c => `${c.by.def.name}: ${c.to === 'exile' ? 'exile it' : c.to === 'hand' ? 'return it to hand' : c.where === 'shuffle' ? 'shuffle it into the library' : 'put it on the ' + c.where + ' of the library'}`));
+    return first[i] || first[0];
   }
-  _simpleReplacement(rec) {
-    if (GY_EXILE.test(rec.a.text || '')) return true;                  // Game#move: Necrodominance, Rest in Peace, Leyline of the Void
-    if (/^hideaway \d+\b/i.test(String(rec.a.text || '').trim()) && (rec.a.effects || []).some(e => e.op === 'exile')) return true;   // Windbrisk Heights: filed as a replacement (effects: the hideaway exile)
-    const ev = String((rec.a.replaces && rec.a.replaces.event) || '').toLowerCase();
-    const effs = rec.a.effects || [];
-    // "This creature enters with N counters on it" (read/put_counter.js rd.form 'enters_with'), and "enters tapped"
-    return effs.length > 0 && (/etb|enter/.test(ev) || effs.some(e => e.op === 'put_counter')) && effs.every(e => (e.op === 'put_counter' && RPC.read(e, rec.a, null, 'replacement').form === 'enters_with') || e.op === 'tap');
-  }
+  /** (kept for callers) is a card going to this player's graveyard exiled instead? */
+  gyExiled(obj) { const r = this.gyReplace(obj, obj.zone, obj.zone === 'battlefield' && this.isCreature(obj), true); return !!r && r.to === 'exile'; }
+  /** A replacement run as the permanent enters ("enters with N counters", the hideaway exile): read/replacement.js. */
+  _simpleReplacement(rec) { return !!RR.read(rec, null).simple; }
 
   // ── zones ─────────────────────────────────────────────────────────────────
   _remove(obj) {
@@ -787,7 +798,7 @@ class Game {
     if (from === 'battlefield' && to === 'graveyard' && obj.counters && obj.counters.finality > 0) { this.note(`    ${obj.def.name} is exiled instead (finality counter)`); to = 'exile'; }
     // Mox Diamond: "If this artifact would enter, you may discard a land card instead. If you do, put it onto the battlefield.
     // If you don't, put it into its owner's graveyard."
-    if (to === 'battlefield' && from !== 'battlefield' && (obj.def._discLand != null ? obj.def._discLand : (obj.def._discLand = /if this [a-z]+ would enter(?: the battlefield)?, you may discard a land card instead/i.test(obj.def.text || '')))) {
+    if (to === 'battlefield' && from !== 'battlefield' && obj.def.rdReps && obj.def.rdReps.enterCost === 'discard_land') {
       const land = this.you.hand.filter(o => o.def.isLand).sort((a, b) => (a.def.types.has('basic') ? 0 : 1) - (b.def.types.has('basic') ? 0 : 1))[0];
       if (!land) { this.note(`    ${obj.def.name}: no land to discard — it goes to the graveyard`); return this.move(obj, 'graveyard', opts); }
       this.note(`    ${obj.def.name}: discard ${land.def.name}`); this.discard(land);
@@ -851,15 +862,16 @@ class Game {
     // "If a creature an opponent controls would die, exile it instead" (Vren, the Relentless) — and the table counts creatures exiled this turn.
     // "If a card or token would be put into your graveyard from anywhere, exile it instead" (Necrodominance), "…into a
     // graveyard…" (Rest in Peace), "If a card would be put into an opponent's graveyard…" (Leyline of the Void).
-    if (to === 'graveyard' && this.gyExiled(obj)) { to = 'exile'; comeback = null; }
-    // Its own "if this would be put into a graveyard from anywhere, exile it instead" (a disturb back face), as it is now.
-    if (to === 'graveyard' && selfGyExile(obj.def)) { to = 'exile'; comeback = null; this.note(`    ${obj.def.name} is exiled instead`); }
-    const vrenOut = () => !!this.table && this.opps.some(p => p.game && !p.game.eliminated && p.game.bf.some(o => (o.def._vren == null ? (o.def._vren = /if a creature an opponent controls would die, exile it instead/i.test(o.def.text || '')) : o.def._vren) && !o.neutered));
-    if (wasCreature && to === 'graveyard' && vrenOut()) { to = 'exile'; comeback = null; }
+    const gz = to === 'graveyard' || (to === 'command' && askedTo === 'graveyard') ? this.gyReplace(obj, from, wasCreature, to === 'command') : null;
+    if (to === 'graveyard' && gz) {
+      to = gz.to; comeback = null;
+      if (gz.to === 'library') opts = Object.assign({}, opts, gz.where === 'bottom' ? { bottom: true } : {}, { shuffleIn: gz.where === 'shuffle' });
+      this.note(`    ${obj.def.name} is ${gz.to === 'exile' ? 'exiled' : gz.to === 'hand' ? "returned to its owner's hand" : gz.where === 'shuffle' ? "shuffled into its owner's library" : 'put on the ' + gz.where + " of its owner's library"} instead${gz.by && gz.by !== obj ? ' (' + gz.by.def.name + ')' : ''}`);
+    }
     // A commander that is exiled, or that would die while something exiles it instead, IS exiled first; its owner then
     // moves it to the command zone as a state-based action (903.9a). The engine moves it there at once, so the exile is
     // counted here ("creatures that were exiled under your opponents' control this turn", Vren, the Relentless).
-    if (wasCreature && to === 'command' && this.table && (askedTo === 'exile' || (askedTo === 'graveyard' && (this.gyExiled(obj) || vrenOut())))) this.table.noteExiled(this);
+    if (wasCreature && to === 'command' && this.table && (askedTo === 'exile' || (gz && gz.to === 'exile'))) this.table.noteExiled(this);
     if (wasCreature && to === 'graveyard' && obj.exileIfDies && obj.exileIfDies === (this.table ? this.table.turnId() : this.turnKey)) { to = 'exile'; comeback = null; }   // Suplex, Lava Coil
     // a spell's "if a permanent you control would be put into a graveyard from the battlefield this turn, exile it instead"
     // (Cosmic Intervention: effects.js exileBy 'turn_instead' leaves { key, what, caught } here for the turn)
@@ -924,7 +936,7 @@ class Game {
     obj.zone = to;
     obj.commanderExileChoice = obj.isCommander && ((to === 'exile' && !!opts.commanderExile) || (to === 'graveyard' && !!opts.commanderChoice));
     if (to === 'stack') return true;
-    if (to === 'library') { if (opts.bottom) this.you.library.push(obj); else if (opts.fromTop > 0) this.you.library.splice(Math.min(opts.fromTop, this.you.library.length), 0, obj); else this.you.library.unshift(obj); }   // (fromTop: "second from the top" = 1)
+    if (to === 'library') { if (opts.bottom) this.you.library.push(obj); else if (opts.fromTop > 0) this.you.library.splice(Math.min(opts.fromTop, this.you.library.length), 0, obj); else this.you.library.unshift(obj); if (opts.shuffleIn) this.shuffle(this.you.library); }   // (fromTop: "second from the top" = 1; shuffleIn: a replacement shuffled it in)
     else this.you[to].push(obj);
     if (to === 'graveyard') { if (this.gyInKey !== this.turnKey) { this.gyInKey = this.turnKey; this.gyInTurn = 0; } this.gyInTurn++; }
     if (to === 'graveyard' && this._gyWatch !== false) this.emit('to_graveyard', { obj });
@@ -1052,7 +1064,7 @@ class Game {
       const t = this.createToken(tokenDef(germ ? { name: 'Phyrexian Germ', types: 'Creature — Phyrexian Germ', pt: '0/0', colors: ['B'] } : { name: 'Rebel', types: 'Creature — Rebel', pt: '2/2', colors: ['R'] }), { tapped: false });
       if (t) { obj.attachedTo = t; this.dirty(); this.note(`    ${germ ? 'living weapon' : 'for Mirrodin!'}: ${t.def.name} token carries ${d.name}`); }
     }
-    if (this.table && !this.table.dayNight && (d._celestus == null ? (d._celestus = /if it'?s neither day nor night, it becomes day as/i.test(d.text || '')) : d._celestus)) this.table.setDayNight('day');
+    if (this.table && !this.table.dayNight && d.rdReps && d.rdReps.day) this.table.setDayNight('day');
     if (this.table && (d.keywords.has('daybound') || d.keywords.has('nightbound'))) {
       if (!this.table.dayNight) this.table.setDayNight('day');
       else if (this.table.dayNight === 'night' && d.keywords.has('daybound') && d.backDef && !obj.frontDef) this.transform(obj);
@@ -1148,6 +1160,9 @@ class Game {
     const noDraw = this.table && this.phase !== 'setup' && this.table.locked(this, 'no_draw');
     if (noDraw && n > 0) { this.note(`    (${noDraw[0].o.def.name}: ${this.name} can't draw cards)`); return; }
     for (let i = 0; i < n; i++) {
+      // "If you would draw a card, you may skip that draw instead", "…while you have no cards in hand, draw two cards
+      // instead" (read/replacement.js def.rdReps.draw): each applies once to a draw (614.5: what it draws instead is `rep`)
+      if (this.phase !== 'setup' && !(opts && opts.rep)) { const dr = this.drawReplaced(); if (dr === 'skip') continue; if (dr) { this.draw(dr.n, Object.assign({}, opts, { raw: true, rep: true })); if (dr.lose) this.loseLife(dr.lose); continue; } }
       if (oneDraw && this.you.drawnThisTurn >= 1) { this.note(`    (${oneDraw[0].o.def.name}: no more than one card each turn)`); return; }
       // "Until end of turn, if target player would draw a card, instead that player skips that draw and you draw a card"
       // (Plagiarize, read/draw.js 'steal_draws'): a replacement of each of this player's draws this turn (614.1a)
@@ -1241,13 +1256,37 @@ class Game {
     if (regen && this.regenerate(obj)) return false;
     this.move(obj, 'graveyard', { commanderChoice: true }); return true;   // a commander: its owner may move it to the command zone (903.9a)
   }
-  /** Has it a regeneration shield that would apply now? */
-  regenShield(obj) { const key = this.table ? this.table.turnId() : this.turnKey; return !!(obj.regen && obj.regen.key === key && obj.regen.n > 0); }
+  /**
+   * A replacement of this draw (def.rdReps.draw: who, cond, may, effect): 'skip', { n, lose } (draw that many instead), or
+   * null. "You may skip": the AI skips only a draw from an empty library; the person is asked (pilot.chooseReplacement).
+   */
+  drawReplaced() {
+    for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const o of h.bf) {
+      const list = o.def.rdReps && o.def.rdReps.draw;
+      if (!list || !list.length || o.neutered || o.phasedOut || o.faceDown) continue;
+      for (const d of list) {
+        if (d.who === 'you' && h !== this) continue;
+        if (d.cond === 'no_hand' && this.you.hand.length) continue;
+        if (d.cond === 'no_library' && this.you.library.length) continue;
+        if (d.effect === 'skip') {
+          if (d.may) { const dflt = this.you.library.length ? 0 : 1; const k = this.pilot.chooseReplacement && this.isHuman ? this.pilot.chooseReplacement(this, { what: 'draw', src: o, text: `${o.def.name}: you would draw a card` }, ['Draw the card', 'Skip this draw']) : dflt; if (k !== 1) continue; }
+          this.note(`    ${this.name} skips a draw (${o.def.name})`);
+          return 'skip';
+        }
+        if (d.effect === 'draw') { this.note(`    ${o.def.name}: ${this.name} draws ${d.n} cards instead${d.lose ? ' and loses ' + d.lose + ' life' : ''}`); return { n: d.n, lose: d.lose || 0 }; }
+      }
+    }
+    return null;
+  }
+  /** Has it a regeneration shield that would apply now? (A shield made this turn, or its own "if this would be destroyed, regenerate it".) */
+  regenShield(obj) { const key = this.table ? this.table.turnId() : this.turnKey; return !!(obj.regen && obj.regen.key === key && obj.regen.n > 0) || !!(obj.def.rdReps && obj.def.rdReps.regenAuto && !obj.neutered); }
   /** A regeneration shield this turn (v7 op regenerate): the next destruction taps it, removes its damage and takes it out of combat. */
   regenerate(obj) {
     const key = this.table ? this.table.turnId() : this.turnKey;
-    if (!obj.regen || obj.regen.key !== key || obj.regen.n <= 0) return false;
-    obj.regen.n--; obj.tapped = true; obj.damage = 0; obj.deathtouched = false; obj.attacking = false; obj.blocking = null; this.dirty();
+    const shield = !!(obj.regen && obj.regen.key === key && obj.regen.n > 0);
+    if (!shield && !(obj.def.rdReps && obj.def.rdReps.regenAuto && !obj.neutered)) return false;
+    if (shield) obj.regen.n--;
+    obj.tapped = true; obj.damage = 0; obj.deathtouched = false; obj.attacking = false; obj.blocking = null; this.dirty();
     this.note(`    ${obj.def.name} regenerates`);
     return true;
   }
@@ -1603,19 +1642,12 @@ class Game {
     if (info && info.damage && kw.has('infect')) info = Object.assign({}, info, { infect: true });
     if (info && info.damage && opp.game && !info.noPrevent) {          // "this damage can't be prevented" (615.12): none of it
       if (opp.game.you.protected || opp.game.playerProtFrom(info.src)) return 0;
-      { const pa = opp.game.preventAll; if (pa && this.table && pa.key === this.table.turnId() && (!pa.combat || info.combat)) return 0; }   // v7 prevent_damage to that player this turn
-      // The damaged player's prevention: Solitary Confinement (all), The Wanderer (noncombat), Gisela (half, rounded up).
-      n = preventedTo(opp.game, n, info);
-      if (n <= 0) return 0;
-      // "If a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards." (The Mindskinner)
-      if (this.bf.some(o => (o.def._skinner != null ? o.def._skinner : (o.def._skinner = /if a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards/i.test(o.def.text || ''))) && !o.neutered && !o.phasedOut)) {
-        for (const p of this.livingOpps()) { if (p.game) p.game.mill(n); else p.library -= n; this.checkOpp(p); }
-        this.note(`    the damage is prevented; each opponent mills ${n}`);
-        return 0;
-      }
     }
+    // prevention shields and redirection (prevent.js); unpreventable damage is still redirected (615.12)
+    if (info && info.damage && opp.game) { n = PV.apply(this, n, info.src, { pl: opp.game }, info); if (n <= 0) return 0; }
     if (info && info.damage && info.src) info.src.dealtKey = this.dmgKey();   // "a creature that dealt damage this turn": to a player counts too
-    if (info && info.damage) n = this.modDamage(n, info.src, { combat: !!info.combat, to: opp });
+    if (info && info.damage && !info.noMod) n = this.modDamage(n, info.src, { combat: !!info.combat, to: opp });
+    if (info && info.damage && opp.game) { n = PV.floor(opp.game, n); if (n <= 0) return 0; }   // Worship: "…reduces it to 1 instead"
     if (info && info.damage) this.noteDealt(info.src, null, opp.game || opp, n, !!info.combat, info.step);
     if (info && info.damage && n > 0) hurt(opp.game ? opp.game.you : opp, this.dmgKey(), n);   // "was dealt damage this turn" (bloodthirst)
     // The life it costs them (119.3, 120.3a): their life total can't change / they can't lose life, and loss replacements
@@ -2426,14 +2458,6 @@ class Game {
     return cs;
   }
   striveCost(d) { return striveCost(d); }
-  /** Noncombat damage to a creature, after "Prevent all noncombat damage that would be dealt to other creatures you control" (Crystal Barricade). */
-  /** Temple Altisaur: "If a source would deal damage to another Dinosaur you control, prevent all but 1 of that damage." */
-  allButOne(o, n) {
-    if (!(n > 1)) return n;
-    const h = o.home || this;
-    const by = h.bf.find(x => x !== o && !x.neutered && (x.def._allBut1 !== undefined ? x.def._allBut1 : (x.def._allBut1 = ((/if a source would deal damage to another ([a-z]+) you control, prevent all but 1 of that damage/i.exec(x.def.text || '') || [])[1] || '').toLowerCase() || null)) && o.def.subLc.includes(x.def._allBut1));
-    return by ? 1 : n;
-  }
   /** The keywords of a damage source: a permanent's as they are now, anything else (a spell, a card that left) as printed. */
   srcKw(src) {
     if (!src || !src.def) return EMPTY_KW;
@@ -2449,11 +2473,11 @@ class Game {
     if (!(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, false))) {   // + Sunspine Lynx (Table#unpreventable)                                               // "this damage can't be prevented" (615.12)
       // Protection (702.16e): damage from a source of a quality it is protected from is prevented (the creature's text, Auras, Equipment, granted).
       if (src && src.def && (o.home || this) && require('./table').protectedFrom(o.home || this, o, src)) { this.note(`    damage from ${src.def.name} to ${o.def.name} is prevented (protection)`); return 0; }
-      if (src && src.def && require('./table').colourShield(o.home || this, o, src)) { this.note(`    damage from ${src.def.name} to ${o.def.name} is prevented`); return 0; }
-      n = this.shieldCreature(o, n);
-      if (!(n > 0)) return 0;
-      if (this.shieldCounter(o, 'damage')) return 0;                               // a shield counter (122.1c)
     }
+    // prevention shields and redirection (prevent.js: fields read by read/prevent_damage.js); unpreventable damage is still redirected
+    n = PV.apply(this, n, src, { obj: o }, info || (info = {}));
+    if (!(n > 0)) return 0;
+    if (!(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, false)) && this.shieldCounter(o, 'damage')) return 0;   // a shield counter (122.1c)
     this.noteDealt(src, o, null, n, false);
     this.noteDamage(o, src);
     const kw = this.srcKw(src);
@@ -2486,8 +2510,10 @@ class Game {
     if (!(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, false))) {   // + Sunspine Lynx (Table#unpreventable)
       // protection (702.16e) prevents damage to any permanent, a planeswalker's too
       if (src && src.def && require('./table').protectedFrom(o.home || this, o, src)) { this.note(`    damage from ${src.def.name} to ${o.def.name} is prevented (protection)`); return 0; }
-      if (this.shieldCounter(o, 'damage')) return 0;                               // a shield counter (122.1c)
     }
+    n = PV.apply(this, n, src, { obj: o }, info || (info = {}));
+    if (!(n > 0)) return 0;
+    if (!(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, false)) && this.shieldCounter(o, 'damage')) return 0;   // a shield counter (122.1c)
     o.counters[k] = Math.max(0, o.counters[k] - n);
     this.noteDealt(src, o, null, n, false);
     this.noteDamage(o, src);
@@ -2502,12 +2528,14 @@ class Game {
     if (!(n > 0)) return 0;
     if (!(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, false))) {   // + Sunspine Lynx (Table#unpreventable)                                               // "this damage can't be prevented" (615.12)
       if (this.you.protected || this.playerProtFrom(src)) return 0;
-      // this player's own prevention (Solitary Confinement: "Prevent all damage that would be dealt to you"), whoever the source is
-      n = preventedTo(this, n, { src, damage: true, combat: false });
-      if (!(n > 0)) { this.note(`    the damage to ${this.name} is prevented`); return 0; }
     }
+    // prevention shields and redirection (prevent.js), whoever the source is
+    n = PV.apply(this, n, src, { pl: this }, info || (info = {}));
+    if (!(n > 0)) return 0;
     // a doubler of this player's ("…to a permanent or player": City on Fire) also doubles what its own sources deal to it
-    if (info && info.damage) n = this.modDamage(n, src, { self: true });
+    if (info && info.damage && !info.noMod) n = this.modDamage(n, src, { self: true });
+    n = PV.floor(this, n);                                                       // Worship: "…reduces it to 1 instead"
+    if (!(n > 0)) return 0;
     this.noteDealt(src, null, this, n, false);
     hurt(this.you, this.dmgKey(), n);
     if (src) src.dealtKey = this.dmgKey();
@@ -2820,34 +2848,10 @@ class Game {
     if (o) { if (o.hurtKey !== key) { o.hurtKey = key; o.hurtBy = []; } if (src) o.hurtBy.push({ src, entry: src.bfEntries || 0 }); }
     if (src) src.dealtKey = key;
   }
-  shieldCreature(o, n) {
-    if (!(n > 0)) return n;
-    n = this.allButOne(o, n);
-    const h = o.home || this;
-    const by = h.bf.find(x => x !== o && !x.neutered && (x.def._barricade !== undefined ? x.def._barricade : (x.def._barricade = /\bprevent all noncombat damage that would be dealt to other creatures you control\b/i.test(x.def.text || ''))))
-      || (o.attacking ? h.bf.find(x => !x.neutered && /\bprevent all damage that would be dealt to attacking creatures you control\b/i.test(x.def.text || '')) : null);   // Iroas
-    const st = by ? null : h.staticShield(o, false);
-    if (!by && !st) return n;
-    this.note(`    ${(by || st).def.name} prevents ${n} damage to ${o.def.name}`);
-    return 0;
-  }
-  /**
-   * A static "Prevent all [combat] damage that would be dealt to <permanents> you control." (Emmara Tandris: creature
-   * tokens) on one of this seat's permanents that covers `o` (615.1a). The filter is the ability's own (CardIR target
-   * object), read only when it uses fields filter.js matches exactly. `combat`: the damage is combat damage. Returns the
-   * shielding permanent or null. (rules.js classifyStatic files these as read here.)
-   */
-  staticShield(o, combat) {
-    if (!o || o.zone !== 'battlefield') return null;
-    for (const x of this.bf) {
-      if (x.neutered || x.phasedOut) continue;
-      for (const sh of R.staticShields(x.def)) {
-        if (sh.combat && !combat) continue;
-        if (F.matches(this, sh.filter, o, x)) return x;
-      }
-    }
-    return null;
-  }
+  /** Noncombat damage `n` to the creature `o` after the prevention that applies (prevent.js). */
+  shieldCreature(o, n) { return PV.apply(this, n, null, { obj: o }, {}); }
+  /** Is all [combat] damage to `o` prevented by a standing shield (prevent.js)? */
+  staticShield(o, combat) { return !!o && o.zone === 'battlefield' && PV.full(this, null, { obj: o }, !!combat) ? o : null; }
   /** Modified: it has a counter, an Equipment, or an Aura its controller controls attached. */
   isModified(o) {
     if (Object.values(o.counters || {}).some(v => v > 0)) return true;
@@ -5649,12 +5653,12 @@ class Game {
    */
   openingHandActions(starting) {
     for (const o of this.you.hand.slice()) {
-      const t = o.def.text || '', nm = String(o.def.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const m = new RegExp("if this card is in your opening hand(,? and you'?re not the starting player)?, you may begin the game with (?:it|this card|" + nm + ") on the battlefield( with an? ([a-z]+) counter on it)?(\\. if you do, exile a card from your hand)?", 'i').exec(t);
-      if (!m || o.zone !== 'hand') continue;
-      if (m[1] && starting) continue;
-      const exileOne = !!m[4];
+      const oh = o.def.rdReps && o.def.rdReps.openingHand;   // read/replacement.js 'opening_hand'
+      if (!oh || o.zone !== 'hand') continue;
+      if (oh.notStarting && starting) continue;
+      const exileOne = !!oh.exileOne;
       if (exileOne && this.you.hand.length < 2) continue;
+      const m = [null, null, oh.counter ? 1 : null, oh.counter];
       if (this.pilot.beginWithWanted && !this.pilot.beginWithWanted(this, o, exileOne)) continue;
       this.move(o, 'battlefield', m[2] ? { withCounters: { [m[3].toLowerCase()]: 1 } } : {});
       o.sick = false;
@@ -5927,7 +5931,8 @@ class Game {
         if (walker && walker.zone === 'battlefield' && walker.home && walker.counters && walker.counters.loyalty > 0) {
           for (const [n0, step] of parts) {
             if (!(walker.zone === 'battlefield' && walker.counters.loyalty > 0) || !(n0 > 0)) continue;
-            const n = this.modDamage(n0, o, { combat: true, perm: true, obj: walker });
+            const n = this.modDamage(PV.apply(this, n0, o, { obj: walker }, { combat: true }), o, { combat: true, perm: true, obj: walker });
+            if (!(n > 0)) continue;
             if ((walker.home || this).shieldCounter(walker, 'damage')) continue;       // a shield counter (122.1c)
             this.noteDealt(o, walker, null, n, true, step);
             walker.counters.loyalty -= n; this.noteDamage(walker, o);
@@ -5967,22 +5972,6 @@ class Game {
     this.combat = null; this.dirty();
     if (this.afterCombat.length) { this.runAt(this.afterCombat); this.flush(); }
   }
-}
-
-// Damage about to be dealt to the player of game vg, after their prevention effects.
-const PREVENT_TO = [
-  [/prevent all damage that would be dealt to you\./i, () => 0],
-  [/prevent all noncombat damage that would be dealt to you\b/i, (n, info) => (info.combat ? n : 0)],
-  [/if a source would deal damage to you or a permanent you control, prevent half that damage, rounded up/i, n => Math.floor(n / 2)],
-];
-function preventedTo(vg, n, info) {
-  for (const o of vg.bf) {
-    if (o.neutered || o.phasedOut) continue;
-    const d = o.def;
-    if (d._prevTo === undefined) d._prevTo = PREVENT_TO.filter(([re]) => re.test(d.text || '')).map(([, f]) => f);
-    for (const f of d._prevTo) n = f(n, info);
-  }
-  return n;
 }
 
 // "Spend this mana only to cast …": which spells (and abilities) the mana may pay for, from the reader's fields
@@ -6443,7 +6432,7 @@ function morphOf(def) {
   return (def._morph = out);
 }
 // "As this creature is turned face up, …" (Hooded Hydra's five counters).
-function faceUpReplacement(rec) { return /\bas (this (creature|permanent)|it|~) is turned face up\b/i.test(rec.a.text || ''); }
+function faceUpReplacement(rec) { return RR.read(rec, null).form === 'face_up'; }
 
 /** A cost reduction that names coloured mana ("costs {1}{U} less", mana "{U}"): { generic, pips }, else null. */
 function cutSymbols(e, rec) {

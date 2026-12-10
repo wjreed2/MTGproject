@@ -115,7 +115,12 @@ function partsOf(def) {
       if (rd && rd.unread) out.add('words:activated');
       if (rd && rd.t.conds.some(c => !RB.isRead({ text: 'Activate only ' + c }))) out.add('words:condition');
     }
-    else if (a.kind === 'replacement') out.add('replacement');
+    else if (a.kind === 'replacement') {
+      out.add('replacement');
+      // P22: a replacement ability is not an effect; one read/replacement.js leaves unread is never verified by "replacement".
+      let rr = null; try { rr = require('../engine2/sim/read/replacement').read({ a }, def); } catch (_) { rr = null; }
+      if (rr && rr.unread) out.add('words:replacement');
+    }
     else if (a.kind === 'mana' && a.cost && RA.read(a, def).unread) out.add('words:activated');   // a mana ability's cost words
     // P9: a mana ability whose "Spend this mana only …" restriction read/add_mana.js leaves unread, in whole or for
     // ability costs (Rosheen Meanderer), is never verified by "add_mana": the game skips that source or lets it pay too little.

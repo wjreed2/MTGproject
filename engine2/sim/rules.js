@@ -114,24 +114,8 @@ function restrictionKeywords(e, a) { return e && e.op === 'restriction' && e.res
 function classifyRestriction(rec, e) { return e && e.op === 'restriction' && e.restriction_kind && e.restriction_kind !== 'other' ? RS.of(e, rec.a, 'static').st : null; }
 /** "You don't lose unspent green mana …" / "… that mana becomes colorless instead": { colors, into } | null (read/add_mana.js persists). */
 function manaPersists(rec, e) { return RM.persists(lc(e.text) + ' ' + lc(rec.a.text), e.restriction_kind); }
-// "Prevent all [combat] damage that would be dealt to <permanents> you control." as a static ability (615.1a): read in
-// Game#staticShield / table.js preventsCombat. Only plain filters (the fields filter.js matches exactly) and no
-// condition; anything else ("other", "attacking", "noncombat", a source) stays a logged skip or another reader's.
-const SHIELD_KEYS = new Set(['types', 'token', 'controller', 'all', 'sub', 'colors']);
-function shieldOf(rec, e) {
-  const t = lc(String(rec.a.text || '').trim());
-  const m = /^prevent all (combat )?damage that would be dealt to ([a-z ]+?) you control\.?$/.exec(t);
-  const o = e.target && e.target.object;
-  if (!m || e.condition || !o || o.controller !== 'you' || Object.keys(o).some(k => !SHIELD_KEYS.has(k))) return null;
-  if (/\b(other|attacking|blocking|noncombat|another)\b/.test(m[2])) return null;
-  return { combat: !!m[1], filter: o };
-}
-function staticShields(def) {
-  if (def._shields) return def._shields;
-  const out = [];
-  for (const rec of def.statics || []) for (const e of rec.a.effects || []) if (e.op === 'prevent_damage') { const sh = shieldOf(rec, e); if (sh) out.push(sh); }
-  return (def._shields = out);
-}
+/** (kept for callers) standing prevention is read by read/prevent_damage.js (def.rdPrev) and applied by prevent.js. */
+function staticShields() { return []; }
 function lockKinds(text) { return RS.lockKinds(text); }
 
 /** Kernel trigger events a granted trigger can use (vocab event → the event the kernel emits). */
@@ -192,97 +176,8 @@ function structuredGrant(rec, e, f, text) {
   return null;
 }
 
-/** Classify a replacement ability → { kind, … } | null. */
-function classifyReplacement(rec) {
-  const a = rec.a, effs = a.effects || [], e = effs[0] || {};
-  const ev = lc(a.replaces && a.replaces.event);
-  const scope = a.replaces && a.replaces.scope;
-  const text = lc(a.text) + ' ' + lc(e.text);
-  // Counter replacements (Doubling Season, Hardened Scales, Vorinclex …) and "enters with an additional counter" are read by
-  // read/put_counter.js (rd.form 'modify' / 'enters_extra'); Game#rules collects them, Game#putCounters applies them.
-  if (e.op === 'put_counter' && effs.every(x => x.op === 'put_counter') && effs.every(x => { const rd = RPC.read(x, a, null, 'replacement'); return rd && !rd.unread && (rd.form === 'modify' || rd.form === 'enters_extra'); })) return { kind: 'counter_rd' };
-  // "If you would lose unspent mana, that mana becomes colorless instead" (Kruphix; Omnath, Locus of All: black): read/add_mana.js persists().
-  if (ev === 'lose_unspent_mana' || /would lose unspent mana/.test(text)) { const p = RM.persists(text, 'mana_persists'); return p && p.into ? { kind: 'mana_persists', colors: null, into: p.into } : null; }
-  // Token replacements (Doubling Season, Ojer Taq, Chatterfang, Academy Manufactor, Draconic Visitor …) are read by
-  // read/create_token.js (rd.form 'modify', rd.mod); Game#rules collects them, effects.js makeTokens applies them.
-  if (e.op === 'create_token' || (!effs.length && /\btokens? would be created\b|\bwould create\b[^,]*\btokens?\b/.test(text))) {
-    const rds = effs.filter(x => x.op === 'create_token').map(x => RCT.read(x, a, null, 'replacement', null, null, effs));
-    const m = rds[0] && rds[0].form === 'modify' ? rds[0].mod : null;
-    if (m && m.kind === 'mult') return { kind: 'token_mult', k: m.k, creatures: m.creatures, scope: m.scope };
-    if (m && m.kind === 'extra') return { kind: 'token_extra', token: m.token, per: m.per, n: m.n };
-    if (m && m.kind === 'replace') return { kind: 'token_replace', type: m.type, token: m.token };
-    if (m && m.kind === 'set') return { kind: 'token_set', only: m.only, tokens: m.tokens, plus: m.plus };
-    if (e.op === 'create_token') return null;
-  }
-  // "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead" (Wilt-Leaf
-  // Liege): read/discard.js oppDiscardOf; Game#discard applies it.
-  if (require('./read/discard').oppDiscardLine(String(a.text || '').trim())) return { kind: 'read_elsewhere' };
-  if (/if you would copy a spell one or more times, instead copy it that many times plus an additional time/.test(text)) return { kind: 'read_elsewhere' };
-  if (/if you would gain life, you gain twice that much life instead/.test(text)) return { kind: 'read_elsewhere' };
-  // The keyword itself extracted as a replacement ("Infect" on Blight Mamba): Game#damageCreature / damageOpp read the
-  // keyword (Game#audit keeps the card blocking if its keyword list lacks it).
-  if (/^(infect|wither)\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere', keyword: lc(a.text).trim().replace(/\.$/, '') };   // Game#gainLife (Rhox Faithmender)   // effects copy_spell (Twinning Staff)
-  const formula = lc(e.n && e.n.formula);
-  if (scope && scope.controller === 'opp') return { kind: 'moot' };           // changes only what opponents do
-  // "As Morophon enters, choose a creature type": the deck's own tribe is assumed chosen (run.loadDeck chosenType).
-  if ((/as (this|~|it)[a-z ]* enters, choose a (creature type|colou?r)/.test(text) || /^as [a-z0-9 ,'-]+ enters(?: the battlefield)?, choose a (creature type|colou?r)\.?$/.test(lc(a.text).split('\n')[0].trim())) && effs.every(x => x.op === 'restriction' || (x.op === 'choose' && CHOICES_ASSUMED.has(x.choice)) || (x.op === 'reveal' && /choose a colou?r/i.test(x.text || '')) || /chosen colou?r/i.test((x.keyword_param || '') + ' ' + (x.text || '')))) return { kind: 'moot' };
-  // v7: "As this enters, choose a colour / creature type / basic land type" as op choose: the kernel assumes the deck's own.
-  if (effs.length && effs.every(x => x.op === 'choose' && CHOICES_ASSUMED.has(x.choice))) return { kind: 'moot' };
-  // v7: "This creature enters tapped" as a restriction: Game#_entersTapped reads the text.
-  if (effs.length && effs.every(x => x.op === 'restriction' && x.restriction_kind === 'enters_tapped' && RS.of(x, a, 'replacement').etSelf)) return { kind: 'read_elsewhere' };
-  if (ev === 'etb' && scope && (scope.types || []).map(lc).join() === 'land' && /lands you control enter untapped/.test(text)) return { kind: 'lands_untapped' };
-  if (/^if you would proliferate, proliferate twice instead/.test(lc(a.text))) return { kind: 'proliferate_mult', k: 2 };
-  // "You may have this enter as a copy of a creature you control."
-  // "As this artifact enters, you may have it become a copy of any creature on the battlefield until end of turn, except it has haste" (Cursed Mirror).
-  if (ev === 'etb' && (e.op === 'clone' || e.op === 'copy_permanent') && (/enter as a copy of/.test(text) || /as (?:this|~|it)[a-z ]* enters, you may have it become a copy of/.test(text))) {
-    const filter = (e.target && e.target.object) || { types: ['creature'] };
-    // Whose permanents it may copy: yours (the default), an opponent's, or any on the battlefield.
-    const whose = filter.controller === 'opp' || /a copy of (a|an) [a-z ]+ an opponent controls/.test(text) ? 'opp' : /a copy of any [a-z ]+ on the battlefield|a copy of (a|an) [a-z ]+ on the battlefield/.test(text) ? 'any' : 'you';
-    // "…except it's a Vehicle artifact with crew 3 and it loses all other card types" (Imposter Mech).
-    const veh = /except it'?s a vehicle artifact with crew (\d+) and it loses all other card types/.exec(text);
-    // "…except it's a Shapeshifter Rogue in addition to its other types" (Visage Bandit): those creature types added.
-    const add = /except it'?s an? ((?:[A-Z][a-z]+ ?)+) in addition to its other types\.?$/.exec(String(a.text || '').trim());
-    return { kind: 'clone', filter, whose, vehicleCrew: veh ? +veh[1] : null, notLegendary: /isn'?t legendary|not legendary/.test(text), untilEot: /become a copy of[^.]*until end of turn/.test(text), haste: /except it has haste/.test(text),
-      addSubs: add ? add[1].trim().split(/\s+/) : null };
-  }
-  // Fog Bank: "Prevent all combat damage that would be dealt to and dealt by this creature" — read in combat (table.js preventsCombat).
-  if (/^prevent all combat damage that would be dealt (to and dealt by|by) (this creature|~)\.?$/.test(lc(a.text).trim())) return { kind: 'combat_prevent' };
-  if (/^if you would gain life, you gain that much life plus (\d+|one|two) instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#gainLife
-  if (/^if a source would deal damage to another [a-z]+ you control, prevent all but 1 of that damage\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere' };   // Game#allButOne (Temple Altisaur), Table#duel
-  if (RM.isMultLine(a.text)) return { kind: 'read_elsewhere' };   // cards.js manaMult (Nyxbloom Ancient, Mana Reflection)
-  if (/^as this [a-z]+ enters(?: the battlefield)?, choose [a-z]+ or [a-z]+\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere' };   // Game#move (the Sieges' "choose Mardu or Jeskai"), Game#active
-  if (/^if this [a-z]+ would enter(?: the battlefield)?, you may discard a land card instead/.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#move (Mox Diamond)
-  if (/^if it'?s neither day nor night, it becomes day as /.test(lc(a.text))) return { kind: 'read_elsewhere' };   // Game#move (Vadrik, The Celestus)
-  if (/\beach other (non-?[a-z]+ )?([a-z]+ )?creature you control( of the chosen type)? enters with an additional \+1\/\+1 counter on it/.test(text)) return { kind: 'read_elsewhere' };   // Game#move
-  if (/^as long as an opponent lost life this turn, each other [a-z]+ you control enters with an additional \+1\/\+1 counter on it\.?$/.test(lc(a.text).trim())) return { kind: 'read_elsewhere' };   // Game#move (Vampire Socialite)
-  if (/\bother creatures you control enter with an additional \+1\/\+1 counter on them for each opponent who lost life this turn\b/.test(text)) return { kind: 'read_elsewhere' };   // Game#move (Gev)
-  // Read where damage is dealt to a player (game.js preventedTo / damageOpp).
-  if (/^(if a source you control would deal damage to an opponent, prevent that damage and each opponent mills|if a source would deal damage to you or a permanent you control, prevent half that damage)/.test(lc(a.text))) return { kind: 'damage_prevent' };
-  // Damage prevention only ever protects you or your creatures from opponents who do nothing.
-  if (/^prevent all (combat )?damage that would be dealt to /.test(lc(a.text)) && !/dealt by/.test(lc(a.text))) return { kind: 'moot' };
-  // Damage replacements ("If a source you control would deal damage to a permanent or player, it deals double that damage
-  // instead", Torbran's "plus 2", Ojer Axonil's floor): read by read/damage.js (rd.form 'replace', rd.mod: amount, which
-  // sources, to whom, combat or not); Game#modDamage applies them. An unread one is no modifier (the card's audit flags it).
-  if (e.op === 'damage' && effs.every(x => x.op === 'damage')) {
-    const rd = e.rd && e.rd.form ? e.rd : RDMG.read(e, a, {}, 'replacement', null, lc(a.text), null, '');
-    if (rd && rd.form === 'replace') return rd.mod ? Object.assign({ kind: 'damage_mod' }, rd.mod) : null;
-  }
-  if (!plainScope(scope)) return null;
-  // "If you would draw a card except the first one you draw in each of your draw steps, draw two cards instead."
-  // (Alhammarret's Archive files the amount as "twice that many"); "If you would draw a card, draw two cards instead" (Thought
-  // Reflection): every draw, the draw step's too (`all`)
-  { const ct = text + ' ' + lc(e.condition && e.condition.text) + ' ' + lc(a.text);
-    const k = e.n && e.n.kind === 'fixed' ? e.n.value : e.n && e.n.kind === 'variable' && /^twice that many$/.test(lc(e.n.formula)) ? 2 : null;
-    if (ev === 'draw' && e.op === 'draw' && effs.length === 1 && k && /instead/.test(ct)) {
-      if (/except the first (one|card) you draw (in|during) each of your draw steps/.test(ct)) return { kind: 'draw_instead', n: k, firstEachTurn: /the first time you would draw a card each turn/.test(ct) };
-      if (/^if you would draw a card, draw (two|three|\d+) cards instead\.?$/.test(lc(a.text).trim())) return { kind: 'draw_instead', n: k, all: true };
-    }
-  }
-  // Underrealm Lich: "If you would draw a card, instead look at the top three cards of your library, then put one into your hand and the rest into your graveyard."
-  { const dg = /^if you would draw a card, instead look at the top (two|three|four|five|\d+) cards of your library, then put one into your hand and the rest into your graveyard\.?$/.exec(lc(a.text).trim()); if (ev === 'draw' && dg) return { kind: 'draw_dig', n: WORD_NUM[dg[1]] || +dg[1] }; }
-  if (ev === 'draw' && e.op === 'win_game' && /library has no cards/.test(text + ' ' + lc(e.condition && e.condition.text))) return { kind: 'labman' };
-  return null;
-}
+/** Classify a replacement ability → { kind, … } | null: the reader's (read/replacement.js). */
+function classifyReplacement(rec) { return require('./read/replacement').read(rec, null).cls || null; }
 
 /** Classify one effect of a static ability → { kind, … } | null. */
 function classifyStatic(rec, e) {
@@ -298,14 +193,7 @@ function classifyStatic(rec, e) {
   // ── a restriction in a static ability: read once (read/restriction.js e.rd.st) ──
   if (e.op === 'restriction') { const st = RS.of(e, a, 'static').st; if (st) return st; }
   if (e.op === 'choose') return CHOICES_ASSUMED.has(e.choice) ? { kind: 'moot' } : null;   // the deck's own colour / tribe is assumed (run.loadDeck)
-  if (e.op === 'prevent_damage') {
-    const at = lc(a.text);
-    if (shieldOf(rec, e)) return { kind: 'read_elsewhere' };                       // Game#staticShield
-    // Read where damage is dealt: game.js preventedTo (to you), table.js preventsCombat (this creature / attacking creatures).
-    if (/prevent all damage that would be dealt to you\.|prevent all noncombat damage that would be dealt to you\b|prevent half that damage/.test(at)) return { kind: 'read_elsewhere' };
-    if (/prevent all combat damage that would be dealt (to and dealt by|by|to) this creature|prevent all (?:combat )?damage that would be dealt to attacking (?:artifact )?creatures you control/.test(at)) return { kind: 'read_elsewhere' };
-    return null;
-  }
+  if (e.op === 'prevent_damage') return e.rd && e.rd.form && !e.rd.unread ? { kind: 'read_elsewhere' } : null;   // read/prevent_damage.js; prevent.js applies it
   if (e.op === 'goad') return /enchanted creature [^.]*\bis goaded\b/.test(lc(a.text)) ? { kind: 'read_elsewhere' } : null;   // Game#cast: the Aura goads its host
   if (e.op === 'change_type') {
     const b = e.becomes || {}, at = lc(a.text), subs = (b.sub || []).map(lc);

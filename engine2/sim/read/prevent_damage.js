@@ -1,0 +1,340 @@
+'use strict';
+// Reader for the part prevent_damage (P22, 9 Dec): every wording decision about preventing or redirecting damage is made
+// here, once, when the card is loaded. The code that applies it (engine2/sim/prevent.js, effects.js OPS.prevent_damage)
+// reads only the fields written under `e.rd`:
+//
+//   form    'shield'   an effect that lasts the turn, made as a spell or ability resolves ("Prevent the next 3 damage that would
+//                      be dealt to any target this turn", "Prevent all combat damage that would be dealt this turn")
+//           'static'   a standing rule of a permanent ("If a source would deal damage to you, prevent 1 of that damage", "Prevent
+//                      all damage that would be dealt to attacking creatures you control")
+//           'floor'    "damage that would reduce your life total to less than N reduces it to N instead": `floor`
+//           'by'       another reader's clause (`by`)
+//           'unread'   not understood: nothing is prevented, the handler records a gap
+//   amount  'all' | a number | 'x' (the data's amount, read as it resolves) | { allBut: n } | 'half_up' | 'half_down'
+//           (prevent half, rounded up / down)
+//   pool    true: "the next N damage" (N is used up across events, 615.7); once: "the next time …" (one event, then gone)
+//   combat  true (combat damage only) | false (noncombat only) | null (any)
+//   to      who is protected: { k: 'any' } | 'you' | 'self' | 'host' (enchanted / equipped) | 'target' (what: 'any' |
+//           'creature' | 'player' | 'permanent', adj: […]) | 'that' (what an earlier effect of the ability chose) | 'players' |
+//           'divided' (any number of targets, the amount divided) | 'group' (ctl 'you' | 'opp' | 'any', types, subs, colours,
+//           other, attacking, blocking, token, you: the player too, pw)
+//   from    which sources: null (any) | { chosen } (a source of your choice, chosen as it resolves; + colours / types /
+//           creature / chosenColour) | { colours } | { types } | { creature, attacking, blocking, unblocked, notSubs } | { ctl }
+//           | { spell } | { self } | { host } | { target } | { that }
+//   both    "dealt to and dealt by": the same permanent as source too
+//   atMost  "would deal 3 or less damage": only an event of that size or less
+//   redirect  the damage is dealt to another instead of prevented (614.9): 'self' | 'host' | 'you' | 'source_ctl' |
+//           'host_ctl' | 'target' | 'chosen'
+//   then    what follows what was prevented: { k: 'remove_counter', kind, n: 1 | 'that' } | { k: 'put_counter', kind,
+//           n: 1 | 'that', on: 'self' | 'that' } | { k: 'gain_life' } | { k: 'draw', who: 'source_ctl' } | { k: 'mill', who:
+//           'you' | 'each_opponent', mult } | { k: 'exile_top' } | { k: 'damage', who: 'source_ctl' } (the shield's source deals that
+//           much to the prevented source's controller)
+//   cond    'counter:<kind>' (only while it has such a counter) | 'untapped' (only while this permanent is untapped) |
+//           'monarch' | 'creature' (while you control a creature)
+//   noAssign  "assigns no combat damage this turn": the same as its combat damage being none (not prevention)
+//   dur     'turn' | 'static'
+//   unread  the words, when not understood
+
+const { lc, num, listOf } = require('./clauses');
+
+const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+const COLRE = 'white|blue|black|red|green';
+const VERB = /\bprevent\b|\bis dealt to\b|\bdeals? that (?:much )?damage to\b|\bassigns? no combat damage\b|\breduces it to\b|\bdamage dealt to\b/;
+const colours = s => [...String(s).matchAll(new RegExp(COLRE, 'g'))].map(m => COL[m[0]]);
+const ADJ = new Set(['artifact', 'attacking', 'blocking', 'in_combat', 'legendary', 'multicolored', 'unblocked', 'blocked', 'tapped', 'untapped']);
+const single = w => w.replace(/ves$/, 'f').replace(/ies$/, 'y').replace(/s$/, '');
+
+/** The ability's words with the card's own name, and "this creature", written "~". */
+function norm(text, def) {
+  let t = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/[‘’]/g, "'");
+  const names = [];
+  if (def && def.name) { names.push(def.name); names.push(String(def.name).split(',')[0]); if (def.frontName) names.push(def.frontName, String(def.frontName).split(',')[0]); }
+  for (const n of [...new Set(names)].filter(Boolean).sort((a, b) => b.length - a.length)) t = t.split(n).join('~');
+  return lc(t).replace(/\bthis (?:creature|permanent|artifact|enchantment|land|aura|equipment|vehicle|planeswalker|token)\b/g, '~');
+}
+
+/** Which sources: a spec, or undefined when the words are not understood. */
+function readFrom(s) {
+  s = String(s || '').trim().replace(/^(?:a|an|any) /, '').replace(/\bsources\b/, 'source').replace(/\bspells\b/, 'spell');
+  let m;
+  if (!s || s === 'source') return null;
+  if (s === 'source you control') return { ctl: 'you' };
+  if (s === 'source an opponent controls' || s === 'source your opponents control') return { ctl: 'opp' };
+  if (s === 'source of your choice') return { chosen: true };
+  if (s === 'source of your choice of the chosen color') return { chosen: true, chosenColour: true };
+  if ((m = new RegExp('^((?:' + COLRE + ')(?:(?:,? and/or |,? or |, |,? and )(?:' + COLRE + '))*) source( of your choice)?$').exec(s))) return Object.assign({ colours: colours(m[1]) }, m[2] ? { chosen: true } : {});
+  if ((m = /^(artifact|creature|land|enchantment|instant or sorcery) source( of your choice)?$/.exec(s))) return Object.assign({ types: m[1].split(' or ') }, m[2] ? { chosen: true } : {});
+  if (s === 'artifact') return { types: ['artifact'] };
+  if (s === 'spell') return { spell: true };
+  if (s === 'spell you control') return { spell: true, ctl: 'you' };
+  if (s === 'instant or sorcery spell') return { spell: true, types: ['instant', 'sorcery'] };
+  if (s === '~' || s === 'it') return { self: true };
+  if (s === 'enchanted creature' || s === 'equipped creature') return { host: true };
+  if ((m = /^target (.+?)$/.exec(s))) { const w = m[1].replace('attacking or blocking', 'in_combat').split(' '), noun = w.pop(); if ((noun === 'creature' || noun === 'permanent') && w.every(a => COL[a] || ADJ.has(a))) return { target: true, what: noun, adj: w }; return undefined; }
+  if (s === 'that creature') return { that: true };
+  if (s === 'creature of your choice') return { chosen: true, creature: true };
+  if (s === 'creature' || s === 'creatures') return { creature: true };
+  if (s === 'creatures your opponents control' || s === 'creature an opponent controls') return { creature: true, ctl: 'opp' };
+  if ((m = /^(attacking|blocking|unblocked) creatures?$/.exec(s))) return { creature: true, [m[1]]: true };
+  if (s === 'creatures blocking it') return { creature: true, blocking: true };
+  if ((m = /^non-?([a-z]+) creatures$/.exec(s))) return { creature: true, notSubs: [m[1]] };
+  if ((m = /^creatures other than ([a-z]+(?: and [a-z]+)*)$/.exec(s))) return { creature: true, notSubs: m[1].split(' and ').map(single) };
+  if ((m = new RegExp('^(' + COLRE + '|artifact) creatures?$').exec(s))) return COL[m[1]] ? { creature: true, colours: [COL[m[1]]] } : { creature: true, types: ['artifact'] };
+  return undefined;
+}
+
+/** Who is protected: a spec, or undefined when the words are not understood. */
+function readTo(s) {
+  s = String(s || '').trim();
+  let m;
+  if (!s || s === 'a permanent or player' || s === 'any permanent or player') return { k: 'any' };
+  if (s === 'you') return { k: 'you' };
+  if (s === '~' || s === 'it' || s === 'him' || s === 'her' || s === 'them') return { k: 'self' };
+  if (s === 'any target' || s === 'target creature or player' || s === 'target permanent or player') return { k: 'target', what: 'any' };
+  if (s === 'any number of targets, divided as you choose' || s === 'any number of targets') return { k: 'divided' };
+  if (s === 'target player or planeswalker') return { k: 'target', what: 'player_pw' };
+  if ((m = /^(another )?target (.+?)( you control| an opponent controls)?$/.exec(s))) {
+    const w = m[2].replace('attacking or blocking', 'in_combat').split(' '), noun = w.pop(), adj = w;
+    const what = noun === 'creature' ? 'creature' : noun === 'player' || noun === 'opponent' ? 'player' : noun === 'permanent' ? 'permanent' : noun === 'planeswalker' ? 'planeswalker' : null;
+    if (!what || adj.some(a => !(COL[a] || ADJ.has(a)))) return undefined;
+    return Object.assign({ k: 'target', what, adj }, m[1] ? { other: true } : {}, m[3] ? { ctl: / you /.test(m[3]) ? 'you' : 'opp' } : {}, noun === 'opponent' ? { ctl: 'opp' } : {});
+  }
+  if (s === 'that creature' || s === 'that permanent' || s === 'that player' || s === 'that planeswalker') return { k: 'that' };
+  if (s === 'enchanted creature' || s === 'equipped creature' || s === 'enchanted permanent') return { k: 'host' };
+  if (s === 'players' || s === 'a player' || s === 'each player') return { k: 'players' };
+  if (s === 'creatures' || s === 'a creature' || s === 'any creature' || s === 'each creature') return { k: 'group', ctl: 'any', types: ['creature'] };
+  if (s === 'an opponent') return { k: 'group', ctl: 'opp', you: true, types: [] };
+  if (s === 'an opponent or a permanent an opponent controls') return { k: 'group', ctl: 'opp', you: true, types: ['permanent'] };
+  // "you and [other] permanents you control", "you or a [creature / planeswalker / Hero] you control"
+  if ((m = /^you (?:and|or|and\/or) (?:an? |each )?(other |another )?([a-z]+?)s? you control$/.exec(s))) return Object.assign({ k: 'group', ctl: 'you', you: true, other: !!m[1] }, nounSpec(m[2]));
+  // "[other] [attacking] creatures you control", "another Dinosaur you control", "creature tokens you control", "a Cleric creature you control"
+  if ((m = /^(?:an? |each )?(other |another )?(attacking |blocking |nontoken )?(?:(artifact|[a-z]+) )?([a-z]+?)s?( tokens?)? you control$/.exec(s))) {
+    if (m[4] === 'token' && !m[5]) { m[4] = m[3] || 'permanent'; m[3] = undefined; m[5] = ' token'; }
+    const sp = nounSpec(m[4]); if (!sp) return undefined;
+    const out = Object.assign({ k: 'group', ctl: 'you', other: !!m[1] }, sp);
+    if (m[2]) out[m[2].trim()] = true;
+    if (m[5]) out.token = true;
+    if (m[3]) { if (m[3] === 'artifact') out.types = out.types.concat(['artifact']); else if (COL[m[3]]) out.colours = [COL[m[3]]]; else if (sp.types.includes('creature') && !sp.subs) out.subs = [m[3]]; else return undefined; }
+    return out;
+  }
+  return undefined;
+}
+function nounSpec(n) {
+  if (n === 'creature' || n === 'permanent' || n === 'planeswalker' || n === 'artifact' || n === 'land' || n === 'enchantment') return { types: [n] };
+  if (/^[a-z]+$/.test(n) && !/^(source|spell|player|target|that|this|the|damage|turn)$/.test(n)) return { types: ['permanent'], subs: [n] };
+  return null;
+}
+function readRedirect(s) {
+  s = String(s || '').trim();
+  if (s === '~' || s === 'it') return 'self';
+  if (s === 'enchanted creature' || s === 'equipped creature') return 'host';
+  if (s === 'you') return 'you';
+  if (s === "that source's controller" || s === "the source's controller") return 'source_ctl';
+  if (s === 'its controller' || s === "that creature's controller") return 'host_ctl';
+  if (/^target creature(?: you control)?$/.test(s)) return 'target';
+  if (s === 'the chosen permanent' || s === 'that creature' || s === 'the chosen creature') return 'chosen';
+  return undefined;
+}
+const KIND = "([+-]\\d+\\/[+-]\\d+|[a-z]+)";
+/** What follows the prevention ("Remove a +1/+1 counter from ~", "Put a +1/+1 counter on that creature for each 1 damage prevented this way"). */
+function readThen(r) {
+  r = String(r || '').trim().replace(/^[.,]\s*/, '').replace(/^and /, '').replace(/^then /, '').replace(/\.$/, '').trim();
+  let m;
+  if (!r) return null;
+  if ((m = new RegExp('^remove an? ' + KIND + ' counter from (?:~|it|him|her)$').exec(r))) return { k: 'remove_counter', kind: m[1], n: 1 };
+  if ((m = new RegExp('^remove that many ' + KIND + ' counters from (?:~|it|him|her)$').exec(r))) return { k: 'remove_counter', kind: m[1], n: 'that' };
+  if ((m = new RegExp('^put an? ' + KIND + ' counter on (~|it|him|her|that creature) for each 1 damage prevented this way$').exec(r))) return { k: 'put_counter', kind: m[1], n: 'that', on: m[2] === 'that creature' ? 'that' : 'self' };
+  if ((m = new RegExp('^put that many ' + KIND + ' counters on (~|it|him|her|that creature)$').exec(r))) return { k: 'put_counter', kind: m[1], n: 'that', on: m[2] === 'that creature' ? 'that' : 'self' };
+  if ((m = new RegExp('^put an? ' + KIND + ' counter on (~|it|him|her)$').exec(r))) return { k: 'put_counter', kind: m[1], n: 1, on: 'self' };
+  if (/^you gain life equal to the damage prevented this way$/.test(r) || /^you gain that much life$/.test(r)) return { k: 'gain_life' };
+  if (/^the source's controller draws cards equal to the damage prevented this way$/.test(r)) return { k: 'draw', who: 'source_ctl' };
+  if (/^mill twice that many cards$/.test(r)) return { k: 'mill', who: 'you', mult: 2 };
+  if (/^each opponent mills that many cards$/.test(r)) return { k: 'mill', who: 'each_opponent', mult: 1 };
+  if (/^exile that many cards from the top of your library$/.test(r)) return { k: 'exile_top' };
+  if (/^if damage is prevented this way, ~ deals that much damage to that source's controller$/.test(r)) return { k: 'damage', who: 'source_ctl' };
+  return undefined;
+}
+const AMT = /^(?:that damage|(\w+) of that damage|all but (\w+) of that damage|half that damage, rounded (up|down))$/;
+function readAmount(s) {
+  const m = AMT.exec(String(s || '').trim());
+  if (!m) return undefined;
+  if (m[1]) { const n = num(m[1]); return n == null ? (m[1] === 'x' ? 'x' : undefined) : n; }
+  if (m[2]) { const n = num(m[2]); return n == null ? undefined : { allBut: n }; }
+  if (m[3]) return m[3] === 'up' ? 'half_up' : 'half_down';
+  return 'all';
+}
+
+/**
+ * Read one sentence (and what follows it in the ability) into fields, or null when it is not understood. `s` is normalised
+ * (norm), `rest` the ability's later sentences.
+ */
+function readSentence(s0, rest) {
+  let s = s0.replace(/\.$/, '').trim();
+  const out = { amount: 'all', pool: false, once: false, combat: null, to: { k: 'any' }, from: null, both: false, redirect: null, then: null, cond: null, dur: 'static' };
+  let m;
+  const turn = /\bthis turn\b/.test(s) || /^until end of turn, /.test(s);
+  if (turn) { out.dur = 'turn'; s = s.replace(/^until end of turn, /, '').replace(/ this turn\b/g, '').trim(); }
+  const cm = /^as long as ~ is untapped, /.exec(s) || /^as long as you'?re the monarch, /.exec(s);
+  if (cm) { out.cond = /untapped/.test(cm[0]) ? 'untapped' : 'monarch'; s = s.slice(cm[0].length); }
+  const comb = w => (w ? (/noncombat/.test(w) ? false : true) : null);
+  const fail = () => null;
+  const setTo = w => { const t = readTo(w); if (t === undefined) return false; out.to = t; return true; };
+  const setFrom = w => { const f = readFrom(w); if (f === undefined) return false; out.from = f; return true; };
+  const tail = w => { const t = readThen((w || '') + (rest ? ' ' + rest : '')); if (t === undefined) return false; out.then = t; return true; };
+  const noTail = () => !rest || !/\bprevented this way\b|\bwhen damage is prevented\b|\bif damage is prevented\b/.test(rest);
+
+  // ── life can't go below N ──
+  if ((m = /^(?:if you control a creature, |as long as you have (\w+) or more life, )?damage that would reduce your life total to less than (\w+) reduces it to \2 instead$/.exec(s))) {
+    return { form: 'floor', floor: num(m[2]), cond: /^if you control a creature/.test(s) ? 'creature' : m[1] ? 'life>=' + num(m[1]) : null, dur: out.dur };
+  }
+  // ── "assigns no combat damage this turn" ──
+  if ((m = /^(~|target creature|that creature|it) assigns no combat damage$/.exec(s))) { out.combat = true; out.noAssign = true; out.from = m[1] === '~' ? { self: true } : m[1] === 'target creature' ? { target: true } : { that: true }; return noTail() ? out : null; }
+
+  // ── redirection (614.9) ──
+  if ((m = /^all (combat |noncombat )?damage that would be dealt to (.+?)(?: by (.+?))? is dealt to (.+?) instead$/.exec(s))) {
+    out.combat = comb(m[1]); out.redirect = readRedirect(m[4]);
+    if (!out.redirect || !setTo(m[2]) || !setFrom(m[3] || '')) return fail();
+    return noTail() ? out : null;
+  }
+  if ((m = /^the next (\w+) damage that would be dealt to (.+?) is dealt to (.+?) instead$/.exec(s))) {
+    out.pool = true; out.amount = num(m[1]) != null ? num(m[1]) : m[1] === 'x' ? 'x' : undefined; out.redirect = readRedirect(m[3]);
+    if (out.amount === undefined || !out.redirect || !setTo(m[2])) return fail();
+    return noTail() ? out : null;
+  }
+  if ((m = /^the next time (.+?) would deal (combat |noncombat )?damage(?: to (.+?))?, (?:that damage is dealt to|it deals that damage to|that source deals that damage to) (.+?) instead$/.exec(s))) {
+    out.once = true; out.combat = comb(m[2]); out.redirect = readRedirect(m[4]);
+    if (!out.redirect || !setFrom(m[1]) || !setTo(m[3] || '')) return fail();
+    return noTail() ? out : null;
+  }
+  if ((m = /^if (.+?) would deal (combat |noncombat )?damage to (.+?), (?:it|that source|that spell) deals that damage to (.+?) instead$/.exec(s))) {
+    out.combat = comb(m[2]); out.redirect = readRedirect(m[4]);
+    if (!out.redirect || !setFrom(m[1]) || !setTo(m[3])) return fail();
+    return noTail() ? out : null;
+  }
+
+  // ── a standing "if … would deal damage to …, prevent …" ──
+  if ((m = /^if (.+?) would deal (combat |noncombat )?(?:(\w+) or less )?damage to (.+?), prevent ([^.]*?damage(?:, rounded (?:up|down))?)((?: and |\. |, ).+)?$/.exec(s))) {
+    out.combat = comb(m[2]); out.amount = readAmount(m[5]);
+    if (m[3]) { out.atMost = num(m[3]); if (out.atMost == null) return fail(); }
+    if (out.amount === undefined || !setFrom(m[1]) || !setTo(m[4]) || !tail(m[6])) return fail();
+    return out;
+  }
+  if ((m = /^if (combat |noncombat )?damage would be dealt to (.+?)( while (?:it|he|she) has an? ([+-]\d+\/[+-]\d+|[a-z]+) counter on (?:it|him|her))?(?: by (.+?))?, prevent ([^.]*?damage(?:, rounded (?:up|down))?)((?: and |\. |, ).+)?$/.exec(s))
+    || (m = /^if ()(~) would be dealt damage()()(), prevent ([^.]*?damage)((?: and |\. |, ).+)?$/.exec(s))) {
+    out.combat = comb(m[1]); out.amount = readAmount(m[6]);
+    if (m[3]) out.cond = 'counter:' + m[4];
+    if (out.amount === undefined || !setTo(m[2]) || !setFrom(m[5] || '') || !tail(m[7])) return fail();
+    return out;
+  }
+
+  // ── "Prevent all [combat] damage that would be dealt [to …] [and dealt by … / by …]" ──
+  if ((m = /^prevent all (combat |noncombat )?damage that would be dealt(?: (to and dealt by|to|by) (.+?))?(?: by (.+))?$/.exec(s))) {
+    out.combat = comb(m[1]);
+    if (m[2] === 'to and dealt by') { out.both = true; if (!setTo(m[3])) return fail(); }
+    else if (m[2] === 'by') { if (m[4] || !setFrom(m[3])) return fail(); }
+    else if (m[2] === 'to') { if (!setTo(m[3]) || !setFrom(m[4] || '')) return fail(); }
+    return noTail() ? out : null;
+  }
+  // "Prevent all [combat] damage target creature would deal this turn", "…a source of your choice would deal [to you]",
+  // "…that black and/or red sources would deal to creatures you control"
+  if ((m = /^prevent all (combat |noncombat )?damage (?:that )?(.+?) would deal(?: to (.+))?$/.exec(s))) {
+    out.combat = comb(m[1]);
+    if (!setFrom(m[2]) || !setTo(m[3] || '')) return fail();
+    return noTail() ? out : null;
+  }
+  // ── "Prevent the next N damage that would be dealt to …" ──
+  if ((m = /^prevent the next (\w+) damage that would be dealt to (.+?)(?: by (.+))?$/.exec(s)) || (m = /^prevent the next (\w+) damage that would be dealt()()$/.exec(s))) {
+    out.pool = true; out.amount = num(m[1]) != null ? num(m[1]) : m[1] === 'x' ? 'x' : undefined;
+    if (out.amount === undefined || !setTo(m[2]) || !setFrom(m[3] || '')) return fail();
+    if (rest && /\bprevented this way\b/.test(rest)) { const t = readThen(rest.split(/(?<=\.)\s+/).find(x => /prevented this way/.test(x))); if (!t) return fail(); out.then = t; }
+    return out;
+  }
+  if ((m = /^prevent the next (\w+) damage (?:that )?(.+?) would deal(?: to (.+))?$/.exec(s))) {
+    out.pool = true; out.amount = num(m[1]) != null ? num(m[1]) : m[1] === 'x' ? 'x' : undefined;
+    if (out.amount === undefined || !setFrom(m[2]) || !setTo(m[3] || '')) return fail();
+    return noTail() ? out : null;
+  }
+  // ── "The next time … would deal damage [to …] this turn, prevent that damage" ──
+  if ((m = /^the next time (.+?) would deal (combat |noncombat )?damage(?: to (.+?))?, prevent ([^.]*?damage)((?: and |\. |, ).+)?$/.exec(s))) {
+    out.once = true; out.combat = comb(m[2]); out.amount = readAmount(m[4]);
+    if (out.amount === undefined || !setFrom(m[1]) || !setTo(m[3] || '') || !tail(m[5])) return fail();
+    return out;
+  }
+  return null;
+}
+
+/** The ability's sentences (normalised), without its cost or trigger head. */
+function sentencesOf(at, def) {
+  const body = norm(at, def).replace(/"[^"]*"/g, q => q.replace(/\./g, ';'));
+  return body.split(/(?<=\.)\s+|\s*•\s*|\n/).map(x => x.trim()).filter(Boolean).map(x => x
+    .replace(/^[^:"]*?:\s+/, m => (/[{}]|^[+−-]?\d|\b(?:sacrifice|discard|pay|tap|untap|exile|remove|return|put|reveal)\b/.test(m) ? '' : m))
+    .replace(/^[a-z' ]+ — /, '')
+    .replace(/^(?:when|whenever|at the beginning of|at end of)\b[^,]*, (?:if [^,]*, )?/, '')
+    .trim()).filter(Boolean);
+}
+
+function read(e, a, def) {
+  if (!e || e.op !== 'prevent_damage') return null;
+  const key = lc(e.text) + '|' + lc(a && a.text).length + '|' + ((def && def.name) || '');
+  if (e.rd && e.rd.key === key) return e.rd;
+  const all = listOf((a && a.effects) || [e], []).filter(x => x.op === 'prevent_damage');
+  const ss = sentencesOf((a && a.text) || e.text || '', def);
+  const mine = ss.map((x, i) => ({ x, i })).filter(o => VERB.test(o.x));
+  // its own words first; else the k-th prevention sentence of the ability for the k-th prevention effect
+  const own = norm(e.text, def).replace(/\.$/, '');
+  let pick = own && VERB.test(own) ? mine.find(o => o.x.includes(own.slice(0, 24))) : null;
+  if (!pick) { const k = Math.max(0, all.indexOf(e)); pick = mine[Math.min(k, mine.length - 1)] || null; }
+  let rd = null;
+  if (pick) { const rest = ss.slice(pick.i + 1).join(' '); rd = readSentence(pick.x, rest); if (!rd && own && VERB.test(own) && !/\bprevented this way\b|\bis prevented\b/.test(rest)) rd = readSentence(own, ''); }
+  else if (own && VERB.test(own)) rd = readSentence(own, '');
+  if (!rd) rd = { form: 'unread', unread: (pick && pick.x) || own || lc(a && a.text) || '(no words)' };
+  else if (!rd.form) rd.form = rd.dur === 'turn' || (a && (a.kind === 'activated' || a.kind === 'triggered' || (def && def.isPermanent === false))) ? 'shield' : 'static';
+  // an effect of a spell or of an ability that resolves is for the turn only when its words say so
+  if (rd.form === 'shield' && rd.dur !== 'turn' && !rd.pool && !rd.once) { rd.unread = (pick && pick.x) || own; rd.form = 'unread'; }
+  // the data's free words on the target ("attacking creature; damage dealt by it"): the part after ';' is this reader's
+  if (!rd.unread && e.target && e.target.object && typeof e.target.object.text === 'string' && e.target.object.text.includes(';')) e.target.object.text = e.target.object.text.split(';')[0].trim();
+  rd.key = key;
+  if (rd.then && a && Array.isArray(a.effects)) for (const x of listOf(a.effects, [])) if (x !== e && (x.op === 'remove_counter' || x.op === 'put_counter' || x.op === 'gain_life' || x.op === 'draw' || x.op === 'mill') && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'prevent_damage', enumerable: false, writable: true });
+  Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
+  return rd;
+}
+
+/**
+ * A replacement ability that prevents or redirects damage although the data filed no prevent_damage effect for it ("If a
+ * source would deal damage to you, prevent 1 of that damage" as a damage effect; "All damage that would be dealt to you is
+ * dealt to enchanted creature instead"): the same fields, or null when its words are not a prevention or redirection.
+ */
+function readLine(text, def) {
+  const ss = sentencesOf(text, def);
+  const i = ss.findIndex(x => VERB.test(x));
+  if (i < 0) return null;
+  const rd = readSentence(ss[i], ss.slice(i + 1).join(' '));
+  if (!rd) return null;
+  if (!rd.form) rd.form = 'static';
+  return rd;
+}
+
+/** Every standing prevention / redirection of a card (its statics and replacements), read once: def.rdPrev = [fields]. */
+function parse(def) {
+  if (!def) return def;
+  const out = [];
+  for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
+    const a = rec.a; if (!a) continue;
+    const es = listOf(a.effects, []).filter(e => e.op === 'prevent_damage');
+    for (const e of es) { const rd = read(e, a, def); if ((k === 'statics' || k === 'replacements') && def.isPermanent !== false && (rd.form === 'static' || rd.form === 'floor')) out.push(Object.assign({ rec }, rd)); }
+    if (!es.length && k === 'replacements' && def.isPermanent !== false && VERB.test(norm(a.text, def)) && /\bdamage\b/.test(lc(a.text))) { const rd = readLine(a.text, def); if (rd && (rd.form === 'static' || rd.form === 'floor')) { out.push(Object.assign({ rec, line: true }, rd)); for (const x of listOf(a.effects, [])) if (x.op === 'damage' || x.op === 'remove_counter' || x.op === 'put_counter' || x.op === 'mill' || x.op === 'gain_life' || x.op === 'draw') { Object.defineProperty(x, 'rd', { value: { key: x.rd && x.rd.key, form: 'by', by: 'prevent_damage' }, enumerable: false, writable: true, configurable: true }); if (!x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'prevent_damage', enumerable: false, writable: true }); } } }
+  }
+  def.rdPrev = out.length ? out : null;
+  return def;
+}
+
+/** tools/p22/inventory.js: one dumped row read the same way. */
+function readRow(row) {
+  const def = { name: row.c, isPermanent: !/\b(instant|sorcery)\b/i.test(row.types || '') };
+  const a = row.a || { kind: row.akind, text: row.text, effects: [row.e] };
+  const e = (listOf(a.effects, []).filter(x => x.op === 'prevent_damage')[0]) || row.e;
+  delete e.rd;
+  return read(e, a, def);
+}
+
+module.exports = { read, readLine, parse, readRow, norm, sentencesOf, readSentence, readTo, readFrom, VERB };

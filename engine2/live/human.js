@@ -887,6 +887,17 @@ function makeHumanPilot(D) {
       return yes ? 'counter' : 'haste';
     },
     /** Umbra armor: which Aura is destroyed instead, or regenerate (null) when a shield is there too. */
+    chooseReplacement(g, info, options) {
+      if (options.length < 2) return 0;
+      const i = D.pickOne({ what: 'replacement', card: info && info.src && info.src.def ? info.src : null, text: (info && info.text) || 'Several effects apply: which first?', options: options.slice(), dflt: 0 });
+      return i >= 0 && i < options.length ? i : 0;
+    },
+    chooseSource(g, cands, ctx) {
+      if (cands.length < 2) return cands[0] || null;
+      const dflt = ai.chooseSource(g, cands, ctx);
+      const r = D.choose({ what: 'targets', purpose: 'source', text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose a source of damage`, cands, min: 1, max: 1, dflt: dflt ? [dflt] : [cands[0]], source: ctx && ctx.src });
+      return (r && r[0]) || dflt;
+    },
     chooseUmbra(g, obj, auras, canRegen) {
       if (!canRegen && auras.length === 1) return auras[0];
       const r = D.choose({ what: 'umbra', text: `${obj.def.name} would be destroyed: destroy which Aura with umbra armor instead?${canRegen ? ' (or choose none to regenerate it)' : ''}`, cands: auras, min: canRegen ? 0 : 1, max: 1, dflt: [auras[0]], source: obj });
