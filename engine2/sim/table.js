@@ -508,7 +508,10 @@ class Table {
           const ctx = g._triggerCtx(q);
           if (!ctx) continue;
           if (this.loopShortcut(g, q)) break;
+          // 603.3d: a triggered ability that needs a target and has no legal one is removed from the stack (P36)
           effects.announce(g, q.rec.a.effects, ctx);
+          // (only when nothing was chosen: the announce step is the judge of what it could pick)
+          if (!(ctx.picked && [...ctx.picked.values()].some(xs => xs && xs.length)) && !(ctx.tpPick && ctx.tpPick.size) && !(ctx.anyPick && ctx.anyPick.size) && !ctx.aim && g.targetsAvailable && !g.targetsAvailable(q.rec.a.effects || [], q.src)) { g.note(`    ${q.src.def.name}'s trigger has no legal target: removed from the stack`); continue; }
           g.becameTargets(g.aimedBy(ctx), null, ctx);
           this.stack.push({ kind: 'ability', trigger: true, q, g, src: q.src, label: q.src.def.name, effs: q.rec.a.effects || [], ctx, resolve: () => g._resolveTrigger(q, ctx) });
           any = true;
