@@ -672,8 +672,7 @@
      "the deck check never saw this work: If you lose the flip, the next time it would deal damage this turn, prevent that damage.",
      "the deck check never saw this work: If you win the flip, the next time that source would deal damage this turn, it deals double that damage instead.",
      "the engine can't yet do: Choose a source you control and flip a coin.",
-     "the engine can't yet do: Choose a source you control and flip a coin. If you win the flip, the next time that source would deal damage this turn, it deals double that damage instead. If you lose the flip, the next time it would deal damage this turn, prevent that damage.",
-     "the engine can't yet do: If you win the flip, the next time that source would deal damage this turn, it deals double that damage instead."
+     "the engine can't yet do: Choose a source you control and flip a coin. If you win the flip, the next time that source would deal damage this turn, it deals double that damage instead. If you lose the flip, the next time it would deal damage this turn, prevent that damage."
     ],
     "Double Vision": [
      "the deck check never saw this work: Whenever you cast your first instant or sorcery spell each turn, copy that spell.",
@@ -721,8 +720,10 @@
     "Mana Clash": [
      "the deck check never saw this work: Mana Clash deals 1 damage to each player whose coin comes up tails.",
      "the deck check never saw this work: Repeat this process until both players' coins come up heads on the same flip.",
+     "the deck check never saw this work: You and target opponent each flip a coin.",
      "the engine can't yet do: Mana Clash deals 1 damage to each player whose coin comes up tails.",
-     "the engine can't yet do: Repeat this process until both players' coins come up heads on the same flip."
+     "the engine can't yet do: Repeat this process until both players' coins come up heads on the same flip.",
+     "the engine can't yet do: You and target opponent each flip a coin."
     ],
     "Mirror March": [
      "the deck check never saw this work: Whenever a nontoken creature you control enters, flip a coin until you lose a flip."
@@ -1319,7 +1320,9 @@
      "the deck check never saw this work: You may play them this turn."
     ],
     "Chaos Dragon": [
+     "the deck check never saw this work: At the beginning of combat on your turn, each player rolls a d20.",
      "the deck check never saw this work: If one or more opponents had the highest result, this creature can't attack those players or planeswalkers they control this combat.",
+     "the engine can't yet do: At the beginning of combat on your turn, each player rolls a d20.",
      "the engine can't yet do: If one or more opponents had the highest result, this creature can't attack those players or planeswalkers they control this combat."
     ],
     "Circuits Act": [
@@ -1328,11 +1331,13 @@
     ],
     "Comet, Stellar Pup": [
      "the deck check never saw this work: 0: Roll a six-sided die.",
-     "the deck check never saw this work: 1 or 2 — [+2], then create two 1/1 green Squirrel creature tokens.",
      "the deck check never saw this work: 3 — [−1], then return a card with mana value 2 or less from your graveyard to your hand.",
      "the deck check never saw this work: 4 or 5 — Comet deals damage equal to the number of loyalty counters on him to a creature or player, then [−2].",
      "the deck check never saw this work: 6 — [+1], and you may activate Comet's loyalty ability two more times this turn.",
-     "the engine can't yet do: 0: Roll a six-sided die. 1 or 2 — [+2], then create two 1/1 green Squirrel creature tokens. They gain haste until end of turn. 3 — [−1], then return a card with mana value 2 or less from your graveyard to your hand. 4 or 5 — Comet deals damage equal to the number of loyalty counters on him to a creature or player, then [−2]. 6 — [+1], and you may activate Comet's loyalty ability two more times this turn."
+     "the engine can't yet do: 0: Roll a six-sided die.",
+     "the engine can't yet do: 3 — [−1], then return a card with mana value 2 or less from your graveyard to your hand.",
+     "the engine can't yet do: 4 or 5 — Comet deals damage equal to the number of loyalty counters on him to a creature or player, then [−2].",
+     "the engine can't yet do: They gain haste until end of turn."
     ],
     "Contraband Livestock": [
      "the deck check never saw this work: 1—9 | Its controller creates a 4/4 green Ox creature token.",
@@ -1414,12 +1419,14 @@
      "the engine can't yet do: If the result is greater than the damage dealt or the result is 12, double the number of +1/+1 counters on that creature."
     ],
     "The Deck of Many Things": [
+     "the deck check never saw this work: 10—19 | Draw two cards.",
      "the deck check never saw this work: 1—9 | Return a card at random from your graveyard to your hand.",
      "the deck check never saw this work: 20 | Put a creature card from any graveyard onto the battlefield under your control.",
      "the deck check never saw this work: If the result is 0 or less, discard your hand.",
      "the deck check never saw this work: When that creature dies, its owner loses the game.",
-     "the engine can't yet do: 1—9 | Return a card at random from your graveyard to your hand.",
-     "the engine can't yet do: If the result is 0 or less, discard your hand."
+     "the deck check never saw this work: {2}, {T}: Roll a d20 and subtract the number of cards in your hand.",
+     "the engine can't yet do: If the result is 0 or less, discard your hand.",
+     "the engine can't yet do: {2}, {T}: Roll a d20 and subtract the number of cards in your hand."
     ],
     "Thunderwave": [
      "the deck check never saw this work: 10—19 | You may choose a creature.",
@@ -1458,8 +1465,8 @@
      "the deck check never saw this work: Choose target spell or ability with one or more targets.",
      "the deck check never saw this work: Roll a d20 and add the greatest power among creatures you control.",
      "the deck check never saw this work: You may choose new targets for the copy.",
-     "the engine can't yet do: 1—14 | You may choose new targets for that spell or ability.",
-     "the engine can't yet do: Choose target spell or ability with one or more targets."
+     "the engine can't yet do: Choose target spell or ability with one or more targets.",
+     "the engine can't yet do: Roll a d20 and add the greatest power among creatures you control."
     ]
    }
   },
@@ -2601,6 +2608,7 @@
     "Emrakul, the Promised End": [
      "the deck check never saw this work: After that turn, that player takes an extra turn.",
      "the deck check never saw this work: When you cast this spell, you gain control of target opponent during that player's next turn.",
+     "the engine can't yet do: After that turn, that player takes an extra turn.",
      "the engine can't yet do: This spell costs {1} less to cast for each card type among cards in your graveyard."
     ],
     "Geode Golem": [
@@ -4620,7 +4628,6 @@
      "the engine can't yet do: At the beginning of each end step, each opponent loses life equal to the life that player lost this turn."
     ],
     "Bloodthirster": [
-     "the deck check never saw this work: After this phase, there is an additional combat phase.",
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, untap it."
     ],
     "Indulgent Tormentor": [
@@ -4822,14 +4829,10 @@
      "the engine can't yet do: If that mana is spent on a creature spell, it gains haste until end of turn."
     ],
     "Bloodthirster": [
-     "the deck check never saw this work: After this phase, there is an additional combat phase.",
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, untap it."
     ],
     "Castle Embereth": [
      "the deck check never saw this work: {1}{R}{R}, {T}: Creatures you control get +1/+0 until end of turn."
-    ],
-    "Delina, Wild Mage": [
-     "the deck check never saw this work: 15—20 | Create one of those tokens."
     ],
     "Duelist's Flame": [
      "the deck check never saw this work: Until end of turn, target blocked creature you control gets +X/+0 and gains trample and \"Whenever this creature deals combat damage to a player, look at that many cards from the top of your library. Exile up to one nonland card from among them and put the rest on the bottom of your library in a random order. You may cast the exiled card without paying its mana cost.\""
@@ -4862,9 +4865,6 @@
      "the deck check never saw this work: At the beginning of your next upkeep, pay {4}{R}.",
      "the deck check never saw this work: If you don't, you lose the game.",
      "the engine can't yet do: At the beginning of your next upkeep, pay {4}{R}."
-    ],
-    "Port Razer": [
-     "the deck check never saw this work: After this phase, there is an additional combat phase."
     ],
     "Relentless Assault": [
      "the deck check never saw this work: Untap all creatures that attacked this turn."
