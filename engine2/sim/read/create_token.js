@@ -196,6 +196,29 @@ function parse(def) {
   for (const a of def.abilities || []) if (a && a.effects) walk(a.effects, a, def, a.kind === 'replacement' ? 'replacement' : a.kind === 'triggered' ? 'triggered' : a.kind);
 }
 
+/**
+ * P40b: a Role token effect's reading, or null when the effect makes no Role.
+ *   { kind, host: 'target', via: 'own' | 'next', upTo, other, whose }  the Role's creature is a target, chosen as the spell or
+ *        ability goes on the stack: the effect's own target, or (via 'next') the "attach" effect the data split off after it
+ *   { kind, host: 'that' }  "attached to it / that creature" (roles.js: the creature the ability acted on or is about)
+ *   { kind, unread }        the sentence (from the effect's words, else the ability's) is not read
+ */
+function roleOf(e, tok, t, aw, effs) {
+  const RK = require('./keyword');
+  const kind = RK.roleKindOf(tok, t || aw);
+  if (!kind) return null;
+  const sens = [t].concat(String(aw || '').split(/(?<=[.!"])\s+/)).filter(Boolean);
+  let r = null;
+  for (const s of sens) { const x = RK.roleSentence(s); if (x && x.kind === kind) { r = x; break; } }
+  if (!r) return { kind, unread: 'the sentence that makes it: ' + (t || aw).slice(0, 100) };
+  if (r.unread || r.host !== 'target') return r;
+  const tgt = x => !!(x && x.target && x.target.object && x.target.n_targets);
+  if (tgt(e)) return Object.assign({ via: 'own' }, r);
+  const list = effs || [], nx = list[list.indexOf(e) + 1];
+  if (nx && nx.op === 'attach' && tgt(nx)) return Object.assign({ via: 'next' }, r);
+  return { kind, unread: 'the target creature is not in the card data: ' + (t || aw).slice(0, 100) };
+}
+
 function read(e, a, def, where, ptext, prev, effs) {
   if (!e || e.op !== 'create_token') return null;
   const text = norm(e.text), at = norm(a && a.text);
@@ -209,6 +232,8 @@ function read(e, a, def, where, ptext, prev, effs) {
   // the sentence of the ability this effect is ("create …"), when the effect has no words of its own
   const own = t || (() => { const ss = aw.split(/(?<=[.!])\s+/); const hit = ss.filter(s => /\bcreates?\b|\bincubate\b|\bpopulate\b|\binvestigate\b|\bamass\b/.test(s)); return hit.length === 1 ? hit[0].replace(/\.$/, '') : ''; })();
 
+  // ── a Role token (111.10j-r; P40b): which Role, and the creature it is created attached to (read/keyword.js roleSentence) ──
+  { const role = roleOf(e, tok, t, aw, effs); if (role) { rd.role = role; if (role.unread) rd.unread = 'Role token: ' + role.unread; return rd; } }
   // ── replacements that change what is created (616) ──
   if (where === 'replacement' || (a && a.kind === 'replacement')) {
     const mod = modOf(e, a, (effs || [e]).filter(x => x && x.op === 'create_token'));

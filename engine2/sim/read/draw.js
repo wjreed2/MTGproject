@@ -313,7 +313,7 @@ function read(e, a, def, where, cl, bw, effs) {
   else if (/^the greatest number of cards a player discarded this way$/.test(formula)) rd.fromAmount = 'most';
   // "Target player discards two cards, then draws as many cards as they discarded this way" (Forget): the drawer's own count
   else if (/^as many cards as (?:they|you|that player) discarded(?: this way)?$/.test(formula)) rd.fromAmount = 'last';
-  else if (e.n && e.n.kind === 'variable' && /^(?:that many|that many cards)(?: plus (one|two|three|\d+))?$/.test(formula)) { rd.fromAmount = 'last'; const m = /plus (\w+)$/.exec(formula); if (m) rd.plus = numOf(m[1]); }
+  else if (e.n && e.n.kind === 'variable' && /^(?:that many|that many cards)(?: (?:plus|minus) (one|two|three|\d+))?$/.test(formula)) { rd.fromAmount = 'last'; const m = /(plus|minus) (\w+)$/.exec(formula); if (m) rd.plus = (m[1] === 'minus' ? -1 : 1) * numOf(m[2]); }   // P35: "that many cards minus one" (Dark Deal), each player's own count
   else if (amt && amt.fromAmount && named) { rd.fromAmount = 'last'; if (amt.plus) rd.plus = amt.plus; }
   // "Each player shuffles the cards from their hand into their library, then draws that many cards" (Molten Psyche): when the
   // data's shuffle before the draw lost its zone, the words name it: the whole hand

@@ -21,6 +21,7 @@ const path = require("path");
 const TESTS = [
   "engine-smoke-test.js",
   "sim-part-grant_keyword-test.js",
+  "sim-part-amount-test.js",
   "sim-part-keyword-p38c-test.js",
   "sim-part-p20-test.js scripts/fixtures/parts/bounce.json",
   "sim-part-p20-test.js scripts/fixtures/parts/tuck.json",
@@ -122,6 +123,7 @@ const TESTS = [
   "sim-part-keyword-test.js",
   "sim-part-keyword-p39-test.js",
   "sim-part-keyword-p40-test.js",
+  "sim-part-keyword-p40b-test.js",
   "sim-part-keyword-p38b-test.js",
   "sim-part-copy_spell-whose-test.js",
   "sim-part-free-condition-ai-test.js",

@@ -3465,11 +3465,12 @@ const OPS = {
     const n = amount();
     if (n == null) return skip(g, ctx, 'counters to remove: ' + ((e.n && e.n.formula) || e.text || ''));
     let did = false;
+    ctx.removedCounters = 0;                                     // P35: what was really removed ("for each counter removed this way")
     for (const o of objs) {
       const h = o.home || g;
       if (rd.form === 'kind') {
         const have = (o.counters || {})[kind] || 0; const m = Math.min(n, have);
-        if (m > 0) { h.addCounter(o, kind, -m); did = true; g.note(`    removes ${m} ${kind} counter${m > 1 ? 's' : ''} from ${o.def.name}`); }
+        if (m > 0) { h.addCounter(o, kind, -m); did = true; ctx.removedCounters += m; g.note(`    removes ${m} ${kind} counter${m > 1 ? 's' : ''} from ${o.def.name}`); }
         continue;
       }
       // any kinds: every one for "all"; otherwise the controller of the ability chooses (pilot.chooseCountersToRemove)
@@ -3479,7 +3480,7 @@ const OPS = {
       let left = n; const done = [];
       for (const [k, c] of plan || []) { const m = Math.min(c, left, (o.counters || {})[k] || 0); if (m > 0) { done.push([k, m]); left -= m; } }
       if (!rd.upTo) for (const [k] of have) { const m = Math.min(left, ((o.counters || {})[k] || 0) - ((done.find(d => d[0] === k) || [0, 0])[1])); if (m > 0) { const d = done.find(x => x[0] === k); if (d) d[1] += m; else done.push([k, m]); left -= m; } }
-      for (const [k, m] of done) h.addCounter(o, k, -m);
+      for (const [k, m] of done) { h.addCounter(o, k, -m); ctx.removedCounters += m; }
       g.note(`    removes ${done.length ? done.map(([k, m]) => m + ' ' + k).join(', ') + ' counter' + (done.reduce((a, d) => a + d[1], 0) === 1 ? '' : 's') : 'no counters'} from ${o.def.name}`);
       if (done.length) did = true;
     }
@@ -8719,13 +8720,13 @@ for (const op of ['reanimate', 'return_from_gy', 'gain_control']) {
 { const ROLES = require('./roles'), RH = { cardName, chosen, isTargeted, legalTarget };
   const c0 = OPS.create_token, a0 = OPS.attach;
   OPS.create_token = function (g, e, ctx) {
-    const kind = ROLES.kindOf(e);
-    if (kind) return ROLES.create(g, e, ctx, kind, RH);
+    const role = ROLES.roleOf(e, ctx);   // P40b: read/create_token.js rd.role
+    if (role) return ROLES.create(g, e, ctx, role, RH);
     // (a token "that's a copy of target creature" — Rite of Replication — has a target too: copy_permanent picks it now)
     if (ctx.announcing) { const rd = RD_CT.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def); if (!(rd && rd.form === 'copy' && rd.copy && rd.copy.of === 'target')) return false; }
     return c0.call(this, g, e, ctx);
   };
-  OPS.attach = function (g, e, ctx) { if (ctx.roleAttach && ctx.roleAttach.has(e)) return !!ctx.roleMade; return a0.call(this, g, e, ctx); };
+  OPS.attach = function (g, e, ctx) { if ((ctx.roleAttach && ctx.roleAttach.has(e)) || (e.rd && e.rd.form === 'role')) return !!ctx.roleMade; return a0.call(this, g, e, ctx); };
 }
 // Effect coverage (off unless the card pass turns it on): every op, last of all, so it sees the wrappers above.
 COV.wrapOps(OPS);

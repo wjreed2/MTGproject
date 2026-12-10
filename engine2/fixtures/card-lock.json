@@ -338,10 +338,6 @@
     "Garruk, Curse Breaker": [
      "the deck check never saw this work: −4: Until your next turn, whenever one or more creatures attack one of your opponents, those creatures get +2/+2 and gain trample until end of turn."
     ],
-    "Last March of the Ents": [
-     "the deck check never saw this work: Draw cards equal to the greatest toughness among creatures you control, then put any number of creature cards from your hand onto the battlefield.",
-     "the engine can't yet do: Draw cards equal to the greatest toughness among creatures you control, then put any number of creature cards from your hand onto the battlefield."
-    ],
     "Ram Through": [
      "the deck check never saw this work: If the creature you control has trample, excess damage is dealt to that creature's controller instead.",
      "the deck check never saw this work: Target creature you control deals damage equal to its power to target creature you don't control."
@@ -377,9 +373,6 @@
     "Nicanzil, Current Conductor": [
      "the deck check never saw this work: Whenever a creature you control explores a land card, you may put a land card from your hand onto the battlefield tapped.",
      "the deck check never saw this work: Whenever a creature you control explores a nonland card, put a +1/+1 counter on Nicanzil."
-    ],
-    "Prime Speaker Zegana": [
-     "the engine can't yet do: Prime Speaker Zegana enters with X +1/+1 counters on it, where X is the greatest power among other creatures you control."
     ],
     "Realmwalker": [
      "the engine can't yet do: You may cast creature spells of the chosen type from the top of your library."
@@ -513,9 +506,6 @@
     "Rift Elemental": [
      "the deck check never saw this work: {1}{R}, Remove a time counter from a permanent you control or suspended card you own: This creature gets +2/+0 until end of turn.",
      "the engine can't yet do: {1}{R}, Remove a time counter from a permanent you control or suspended card you own: This creature gets +2/+0 until end of turn."
-    ],
-    "Rotating Fireplace": [
-     "the engine can't yet do: {T}: Add an amount of {C} equal to the number of time counters on this artifact."
     ],
     "Rousing Refrain": [
      "the deck check never saw this work: Add {R} for each card in target opponent's hand."
@@ -1157,10 +1147,6 @@
     ],
     "Surgical Suite // Hospital Room": [
      "the deck check never saw this work: Whenever you attack, put a +1/+1 counter on target attacking creature."
-    ],
-    "The Master of Keys": [
-     "the deck check never saw this work: When The Master of Keys enters, put X +1/+1 counters on it and mill twice X cards.",
-     "the engine can't yet do: When The Master of Keys enters, put X +1/+1 counters on it and mill twice X cards."
     ],
     "Ticket Booth // Tunnel of Hate": [
      "the deck check never saw this work: Whenever you attack, target attacking creature gains double strike until end of turn."
@@ -2022,9 +2008,7 @@
      "the engine can't yet do: I — You may play an additional land this turn. II — You gain 3 life. III — Exile this Saga, then return it to the battlefield transformed under your control. Whenever this creature becomes blocked, untap up to three lands you control."
     ],
     "Birth of the Imperium": [
-     "the deck check never saw this work: I — Create a 2/2 white Astartes Warrior creature token with vigilance for each opponent you have.",
      "the deck check never saw this work: III — Draw two cards for each opponent who controls fewer creatures than you.",
-     "the engine can't yet do: I — Create a 2/2 white Astartes Warrior creature token with vigilance for each opponent you have.",
      "the engine can't yet do: III — Draw two cards for each opponent who controls fewer creatures than you."
     ],
     "Clockspinning": [
@@ -2560,6 +2544,7 @@
     "Vronos, Masked Inquisitor": [
      "the deck check never saw this work: −2: For each opponent, return up to one target nonland permanent that player controls to its owner's hand.",
      "the deck check never saw this work: −7: Target artifact you control becomes a 9/9 Construct artifact creature and gains vigilance, indestructible, and \"This creature can't be blocked.\"",
+     "the engine can't yet do: +1: Up to two other target planeswalkers you control phase out at the beginning of the next end step.",
      "the engine can't yet do: −2: For each opponent, return up to one target nonland permanent that player controls to its owner's hand."
     ]
    }
@@ -2573,10 +2558,6 @@
    "problems": {
     "Basalt Monolith": [
      "the deck check never saw this work: {3}: Untap this artifact."
-    ],
-    "Blast Zone": [
-     "the deck check never saw this work: {3}, {T}, Sacrifice this land: Destroy each nonland permanent with mana value equal to the number of charge counters on this land.",
-     "the engine can't yet do: {3}, {T}, Sacrifice this land: Destroy each nonland permanent with mana value equal to the number of charge counters on this land."
     ],
     "Darksteel Monolith": [
      "the engine can't yet do: Once each turn, you may pay {0} rather than pay the mana cost for a colorless spell you cast from your hand."
@@ -2874,12 +2855,6 @@
     ],
     "Murderous Compulsion": [
      "the deck check never saw this work: Destroy target tapped creature."
-    ],
-    "Nightmare Unmaking": [
-     "the deck check never saw this work: • Exile each creature with power greater than the number of cards in your hand.",
-     "the deck check never saw this work: • Exile each creature with power less than the number of cards in your hand.",
-     "the engine can't yet do: • Exile each creature with power greater than the number of cards in your hand.",
-     "the engine can't yet do: • Exile each creature with power less than the number of cards in your hand."
     ],
     "Nightshade Assassin": [
      "the deck check never saw this work: If you do, target creature gets -X/-X until end of turn."
@@ -3246,9 +3221,6 @@
   "precon-felothar-defenders": {
    "hash": "6f9e106b6014b2c2ee5864cbde12cd9fc2e7fe16",
    "problems": {
-    "Arbor Adherent": [
-     "the engine can't yet do: {T}: Add X mana of any one color, where X is the greatest toughness among other creatures you control."
-    ],
     "Assault Formation": [
      "the deck check never saw this work: {G}: Target creature with defender can attack this turn as though it didn't have defender.",
      "the engine can't yet do: {G}: Target creature with defender can attack this turn as though it didn't have defender."
@@ -4022,8 +3994,7 @@
      "the engine can't yet do: {X}, {T}, Sacrifice this artifact: You may cast any number of spells from among cards exiled with this artifact with total mana value X or less without paying their mana costs."
     ],
     "Sefris of the Hidden Ways": [
-     "the deck check never saw this work: Create Undead — Whenever you complete a dungeon, return target creature card from your graveyard to the battlefield.",
-     "the engine can't yet do: Create Undead — Whenever you complete a dungeon, return target creature card from your graveyard to the battlefield."
+     "the deck check never saw this work: Create Undead — Whenever you complete a dungeon, return target creature card from your graveyard to the battlefield."
     ],
     "Sunblast Angel": [
      "the deck check never saw this work: When this creature enters, destroy all tapped creatures."
@@ -4239,9 +4210,7 @@
      "the deck check never saw this work: That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle."
     ],
     "Edgar, Master Machinist": [
-     "the deck check never saw this work: Tools — Whenever Edgar attacks, it gets +X/+0 until end of turn, where X is the greatest mana value among artifacts you control.",
-     "the engine can't yet do: If you cast a spell this way, that artifact enters tapped.",
-     "the engine can't yet do: Tools — Whenever Edgar attacks, it gets +X/+0 until end of turn, where X is the greatest mana value among artifacts you control."
+     "the engine can't yet do: If you cast a spell this way, that artifact enters tapped."
     ],
     "Flayer of the Hatebound": [
      "the deck check never saw this work: Whenever this creature or another creature enters from your graveyard, that creature deals damage equal to its power to any target."
@@ -4360,10 +4329,6 @@
      "the deck check never saw this work: When that token leaves the battlefield, put the exiled card into your hand.",
      "the deck check never saw this work: −3: Destroy target permanent that's one or more colors.",
      "the engine can't yet do: When that token leaves the battlefield, put the exiled card into your hand."
-    ],
-    "Ugin's Insight": [
-     "the deck check never saw this work: Scry X, where X is the greatest mana value among permanents you control, then draw three cards.",
-     "the engine can't yet do: Scry X, where X is the greatest mana value among permanents you control, then draw three cards."
     ],
     "Ulamog's Nullifier": [
      "the deck check never saw this work: If you do, counter target spell.",
@@ -4988,9 +4953,6 @@
     "Ajani's Presence": [
      "the deck check never saw this work: Strive — This spell costs {2}{W} more to cast for each target beyond the first."
     ],
-    "Banquet Guests": [
-     "the engine can't yet do: This creature enters with twice X +1/+1 counters on it."
-    ],
     "Crumb and Get It": [
      "the engine can't yet do: Gift a Food (You may promise an opponent a gift as you cast this spell. If you do, they create a Food token before its other effects. It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\") Target creature you control gets +2/+2 until end of turn. If the gift was promised, that creature also gains indestructible until end of turn."
     ],
@@ -5022,12 +4984,6 @@
     ],
     "The Gaffer": [
      "the deck check never saw this work: At the beginning of each end step, if you gained 3 or more life this turn, draw a card."
-    ],
-    "The Moment": [
-     "the deck check never saw this work: It phases out until The Moment leaves the battlefield.",
-     "the deck check never saw this work: {3}, {T}: Destroy each nonland permanent with mana value less than or equal to the number of time counters on The Moment.",
-     "the engine can't yet do: It phases out until The Moment leaves the battlefield.",
-     "the engine can't yet do: {3}, {T}: Destroy each nonland permanent with mana value less than or equal to the number of time counters on The Moment."
     ],
     "Wild Nacatl": [
      "the deck check never saw this work: This creature gets +1/+1 as long as you control a Mountain."
