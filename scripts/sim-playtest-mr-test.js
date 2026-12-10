@@ -182,6 +182,21 @@ console.log('Twilight Diviner');
   const toks = me.bf.filter(o => o.isToken);
   check('one or more creatures enter from a graveyard together: one token, a copy of one of them', toks.length === 1 && ['Hill Giant','Ornithopter'].includes(toks[0].def.name), toks.map(o => o.def.name));
 }
+{
+  // "…or were CAST from a graveyard": a creature spell cast from the graveyard enters from the stack, not the graveyard
+  const { t, g, put } = pod([['Twilight Diviner','Hill Giant','Ornithopter'],['Island']]); const [me] = g;
+  put(me,'Twilight Diviner'); const hg = put(me,'Hill Giant','graveyard'); mana(me);
+  const info = me.castable(hg,'free');
+  if (info) { me.cast(hg, info); settle(t,me); t.run(); }
+  const toks = me.bf.filter(o => o.isToken);
+  check('a creature CAST from the graveyard (it enters from the stack): one token, a copy of it', !!info && hg.zone === 'battlefield' && hg.castFrom === 'graveyard' && toks.length === 1 && toks[0].def.name === 'Hill Giant', { info: !!info, z: hg.zone, from: hg.castFrom, toks: toks.map(o => o.def.name) });
+}
+{
+  const { t, g, put } = pod([['Twilight Diviner','Hill Giant','Ornithopter'],['Island']]); const [me] = g;
+  put(me,'Twilight Diviner'); const hg = put(me,'Hill Giant','hand'); mana(me);
+  me.cast(hg, me.castable(hg,'hand')); settle(t,me); t.run();
+  check('…cast from the hand: no token', hg.zone === 'battlefield' && !me.bf.some(o => o.isToken), me.bf.filter(o => o.isToken).map(o => o.def.name));
+}
 
 console.log('Meren of Clan Nel Toth');
 const merenEnd = (t, g, m) => { const rec = m.def.triggers.find(r => r.a.trigger.event === 'end_step'); g.queue.push({ src: m, rec, evt: { controller: 'you' } }); settle(t, g); t.run(); g.flush(); };
