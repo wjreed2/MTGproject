@@ -794,6 +794,150 @@
    ]
   },
   {
+   "card": "Liliana, Death Mage",
+   "variation": "count: target opponent loses N for each card in THEIR graveyard (that player's, three seats)",
+   "text": "\u22127: Target opponent loses 2 life for each creature card in their graveyard.",
+   "steps": [
+    {
+     "put": "me:Liliana, Death Mage",
+     "counters": {
+      "loyalty": 7
+     }
+    },
+    {
+     "graveyard": [
+      "op:Hill Giant",
+      "op:Craw Wurm",
+      "op2:Goblin Piker"
+     ]
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "activate": "me:Liliana, Death Mage",
+     "loyalty": 2,
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-4",
+      "op2:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Necron Monolith",
+   "variation": "count: for each creature card milled this way",
+   "text": "For each creature card milled this way, create a 2/2 black Necron Warrior artifact creature token.",
+   "steps": [
+    {
+     "put": "me:Necron Monolith"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Divination",
+      "me:Craw Wurm"
+     ]
+    },
+    {
+     "fire": "me:Necron Monolith"
+    },
+    {
+     "count": {
+      "me:Necron Warrior Token": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Torment of Hailfire",
+   "variation": "count: repeat the following process X times (the process is the sub's own reading)",
+   "text": "Repeat the following process X times. Each opponent loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card.",
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Torment of Hailfire",
+     "x": 2
+    },
+    {
+     "count": {
+      "op:life": "-6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mizzix's Mastery",
+   "variation": "each_exiled: for each card exiled this way, copy it and you may cast the copy",
+   "text": "For each card exiled this way, copy it, and you may cast the copy without paying its mana cost.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Divination"
+     ]
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Mizzix's Mastery",
+     "aim": "me:Divination"
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    },
+    {
+     "where": {
+      "me:Divination": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Renewed Solidarity",
+   "variation": "copy_tokens: for each token of the chosen type that entered this turn, a copy",
+   "text": "At the beginning of your end step, for each token you control of the chosen type that entered this turn, create a token that's a copy of it.",
+   "steps": [
+    {
+     "put": "me:Renewed Solidarity"
+    },
+    {
+     "run": "chooseWolf"
+    },
+    {
+     "put": "me:Hollowhenge Overlord"
+    },
+    {
+     "fire": "me:Hollowhenge Overlord"
+    },
+    {
+     "count": {
+      "me:Wolf Token": 1
+     }
+    },
+    {
+     "fire": "me:Renewed Solidarity",
+     "k": 0
+    },
+    {
+     "count": {
+      "me:Wolf Token": 2
+     }
+    }
+   ]
+  },
+  {
    "card": "Shanna, Sisay's Legacy",
    "variation": "by pump: gets +1/+1 for each creature you control",
    "text": "Shanna gets +1/+1 for each creature you control.",

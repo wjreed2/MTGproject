@@ -59,6 +59,14 @@ function readWords(s, e, a, kind) {
   if (kind === 'static' && PUMP.readEach(e, s) && /\bgets? [+-]\d+\/[+-]\d+ for each\b/.test(s)) return { form: 'by', by: 'pump' };
   if (e.n && e.n.kind === 'count' && e.n.of && sub.length === 1 && sub0.op === 'damage' && sub0.n && /^(?:equal to )?its power$/i.test(sub0.n.formula || '') && /\beach\b[^.]*\bdeals? damage equal to its power\b/.test(s)) return { form: 'power_sum', plain: /^its power$/i.test(sub0.n.formula || '') };
   if (sub.length === 1 && (sub0.op === 'create_token' || sub0.op === 'copy_permanent') && (m = /^for each (creature |artifact )?token you control, create a token that'?s a copy of that (?:permanent|creature|artifact)$/.exec(s))) return { form: 'copy_tokens', type: m[1] ? m[1].trim() : null };
+  // "For each token you control of the chosen type that entered this turn, create a token that's a copy of it" (Renewed
+  // Solidarity): the tokens the data's count filter names (rd.filter)
+  if (sub.length === 1 && (sub0.op === 'create_token' || sub0.op === 'copy_permanent') && /^for each token you control of the chosen type that entered this turn, create a token that'?s a copy of it$/.test(s) && e.n && e.n.of) return { form: 'copy_tokens', filter: true };
+  // "Repeat the following process X times. <the process>" (Torment of Hailfire): the sub, X times (the process is its own effects' reading)
+  if (/^repeat the following process (?:x|two|three|four|five|\d+) times\b/.test(s) && sub.length && e.n) return { form: 'count' };
+  // "For each card exiled this way, copy it, and you may cast the copy …" (Mizzix's Mastery): the sub once per card the
+  // exile before it exiled, with that card as "it" (ctx.last / ctx.exiled of one card)
+  if (/^for each card exiled this way, copy it\b/.test(s) && sub.length) return { form: 'each_exiled' };
   // "For each opponent, exile up to one target nonland permanent that player controls …" (Grasp of Fate): one target per
   // opponent, among that player's permanents (the sub's own reader reads the rest of the sentence)
   if (sub.length === 1 && ['exile', 'destroy', 'bounce', 'gain_control', 'tap', 'tuck'].includes(sub0.op) && sub0.target && sub0.target.object && sub0.target.up_to && /^for each opponent, (?:exile|destroy|return|gain control of|tap|put) up to one target [a-z -]+? that player controls(?: until (?:this [a-z]+|~) leaves the battlefield| until end of turn| to its owner's hand)?$/.test(s)) return { form: 'per_opp', subText: (e.text ? String(e.text).trim() : s).replace(/^for each opponent, /i, '') };
@@ -76,6 +84,8 @@ function readWords(s, e, a, kind) {
   else if ((m = /^(.+?) (?:two|three|four|five|x|\d+) times$/.exec(s))) { rest = m[1]; noun = ''; }
   if (rest == null) return null;
   // "for each nonland card revealed this way" (Selvala): the count reads the earlier result (filter.js); nothing else may
+  // "Target opponent loses 2 life for each creature card in their graveyard" (Liliana, Death Mage): that player's graveyard
+  if ((m = /^target (opponent|player) (.+?) for each ((?:(?:non)?[a-z]+ )*?)cards? in their graveyard$/.exec(s)) && !ANAPHOR.test(m[2]) && sub.every(x => SAFE.has(x.op))) return { form: 'count', inGy: 'target', kinds: m[3].trim() ? m[3].trim().split(' ') : [] };
   // "for each opponent who can't" (after "each opponent discards / sacrifices"): filter.js counts those who could not
   if (/^opponent who can'?t$/.test(noun) && !ANAPHOR.test(rest)) return { form: 'count' };
   if (ANAPHOR.test(rest) || ANAPHOR.test(noun.replace(/^((?:non)?(?:land|creature|artifact|enchantment|instant|sorcery|planeswalker|legendary|basic) )*cards? (?:revealed|milled|discarded) this way$/, ''))) return null;

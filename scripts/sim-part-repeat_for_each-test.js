@@ -8,6 +8,8 @@ const pt = (c, k, p, t) => { const { g, o } = c.bfRef(k); const ch = o && (o.hom
 const extra = {
   // the attackers declared this combat (Game#combat), as the attack step leaves them
   combat(c, st) { const os = st.attackers.map(k => c.bfRef(k).o); const g = c.G('me'); g.combat = Object.assign(g.combat || {}, { attackers: os }); },
+  // Renewed Solidarity's "As this enters, choose a creature type": Wolf
+  chooseWolf(c) { const { o } = c.bfRef('me:Renewed Solidarity'); o.chosenType = 'wolf'; o.chosenTypes = ['wolf']; },
   untapRhys(c) { const { o } = c.bfRef('me:Rhys the Redeemed'); o.tapped = false; },
   // a "when you cast this spell" trigger: the spell on the stack, its trigger fired, then the spell resolved
   castTrigger(c, st) {

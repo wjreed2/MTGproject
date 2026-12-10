@@ -4070,7 +4070,7 @@ const OPS = {
     // as it resolves, each copied once (the new tokens are not copied again); every kind of token, not only creatures.
     if (rd.form === 'copy_tokens') {
       if (ctx.announcing) return false;
-      const toks = g.bf.filter(o => o.isToken && !o.phasedOut && (!rd.type || (rd.type === 'creature' ? g.isCreature(o) : o.def.types.has(rd.type))));
+      const toks = g.bf.filter(o => o.isToken && !o.phasedOut && (!rd.type || (rd.type === 'creature' ? g.isCreature(o) : o.def.types.has(rd.type))) && (!rd.filter || F.matches(g, e.n.of, o, ctx.src)));
       if (!toks.length) return false;
       ctx.parentText = e.text;
       let did = false; const made = [];
@@ -4082,11 +4082,36 @@ const OPS = {
       ctx.last = made;
       return did;
     }
+    // Mizzix's Mastery: once per card the exile before it exiled, that card being "it"
+    if (rd.form === 'each_exiled') {
+      if (ctx.announcing) return false;
+      const cards = ((ctx.exiled && ctx.exiled.length ? ctx.exiled : ctx.last) || []).filter(o => o && o.zone === 'exile');
+      let did = false; const l0 = ctx.last, x0 = ctx.exiled;
+      // copy_spell's 'cast_copy' casts the copy itself ("copy it, and you may cast the copy"): the play_from_zone the data
+      // files for "you may cast the copy" after it is that same cast, not a second one
+      const cc = (e.sub || []).findIndex(x => x.op === 'copy_spell' && x.rd && x.rd.form === 'cast_copy');
+      const list = cc < 0 ? e.sub || [] : e.sub.filter((x, i) => !(i > cc && x.op === 'play_from_zone'));
+      try { for (const c of cards) { ctx.last = [c]; ctx.exiled = [c]; did = run(g, list, ctx) || did; } } finally { ctx.last = l0; ctx.exiled = x0; }
+      if (did && list !== e.sub) for (const x of e.sub) if (!list.includes(x)) COV.paid(x, g);     // (the deck check: done by the cast_copy)
+      return did;
+    }
+    // "Target opponent loses 2 life for each creature card in their graveyard": the chosen player's graveyard, and the sub
+    // is about that same player (ctx.tpFollow)
+    if (rd.inGy === 'target') {
+      const p = chosenPlayer(g, e, ctx);
+      if (ctx.announcing) return false;
+      const h = p && (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null);
+      if (!h) return false;
+      const n = h.you.graveyard.filter(o => rd.kinds.every(k => (/^non/.test(k) ? !o.def.types.has(k.slice(3)) : o.def.types.has(k)))).length;
+      ctx.tpFollow = ctx.tpFollow || new Map(); for (const x of e.sub || []) ctx.tpFollow.set(x, p);
+      let did = false;
+      for (let i = 0; i < Math.min(n, MAX_REPEAT) && !g.over; i++) did = run(g, e.sub || [], ctx) || did;
+      return did;
+    }
     // Tempting offer: "For each opponent who searches a library this way, …" — those who took the offer (search_library).
     let n = rd.form === 'tempted' ? (ctx.tempted || 0) : rd.among ? null : F.quantity(g, e.n, ctx, 1);
     if (rd.among) {
-      const pool = ctx[rd.among];
-      if (!Array.isArray(pool)) return skip(g, ctx, 'repeat count: no cards were ' + rd.among + ' this way');
+      const pool = ctx[rd.among] || [];     // nothing revealed / milled / discarded this way: none to count
       n = pool.filter(o => rd.kinds.every(k => (/^non/.test(k) ? !o.def.types.has(k.slice(3)) : o.def.types.has(k) || (o.def.subLc || []).includes(k)))).length;
     }
     if (n == null) return skip(g, ctx, 'repeat count: ' + ((e.n && e.n.formula) || e.text || ''));
