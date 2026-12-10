@@ -1,0 +1,743 @@
+{
+ "part": "lose_game",
+ "ops": [
+  "lose_game"
+ ],
+ "rows": [
+  {
+   "card": "Summoner's Pact",
+   "variation": "pact: at the beginning of your next upkeep, pay the cost or lose the game (a delayed trigger made as the spell resolves)",
+   "text": "Search ... At the beginning of your next upkeep, pay {2}{G}{G}. If you don't, you lose the game.",
+   "steps": [
+    {
+     "cast": "me:Summoner's Pact"
+    },
+    {
+     "expect": {
+      "in after casting": "in:me"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "lost at the next upkeep (no mana)": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Summoner's Pact",
+   "variation": "pact: at the beginning of your next upkeep, pay the cost or lose the game (a delayed trigger made as the spell resolves) (paid)",
+   "text": "\u2026pay {2}{G}{G}\u2026",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Forest#2"
+    },
+    {
+     "put": "me:Forest#3"
+    },
+    {
+     "put": "me:Forest#4"
+    },
+    {
+     "put": "me:Forest#5"
+    },
+    {
+     "cast": "me:Summoner's Pact"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "paid, still in": "in:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Slaughter Pact",
+   "variation": "pact: at the beginning of your next upkeep, pay the cost or lose the game (a delayed trigger made as the spell resolves)",
+   "text": "Destroy target nonblack creature. At the beginning of your next upkeep, pay {2}{B}. If you don't, you lose the game.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Slaughter Pact",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "lost": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Slaughter Pact",
+   "variation": "pact: at the beginning of your next upkeep, pay the cost or lose the game (a delayed trigger made as the spell resolves) (paid)",
+   "text": "\u2026pay {2}{B}\u2026",
+   "steps": [
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Swamp#2"
+    },
+    {
+     "put": "me:Swamp#3"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Slaughter Pact",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "paid": "in:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pact of the Titan",
+   "variation": "pact: at the beginning of your next upkeep, pay the cost or lose the game (a delayed trigger made as the spell resolves)",
+   "text": "Create a 4/4 red Giant creature token. At the beginning of your next upkeep, pay {4}{R}. If you don't, you lose the game.",
+   "steps": [
+    {
+     "cast": "me:Pact of the Titan"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "lost": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Intervention Pact",
+   "variation": "pact: at the beginning of your next upkeep, pay the cost or lose the game (a delayed trigger made as the spell resolves)",
+   "text": "\u2026 At the beginning of your next upkeep, pay {1}{W}{W}. If you don't, you lose the game.",
+   "steps": [
+    {
+     "cast": "me:Intervention Pact"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "lost": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pact of Negation",
+   "variation": "pact: at the beginning of your next upkeep, pay the cost or lose the game (a delayed trigger made as the spell resolves)",
+   "text": "Counter target spell. At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game.",
+   "steps": [
+    {
+     "cast": "me:Pact of Negation",
+     "counterOpp": "op:Lightning Bolt"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "lost": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pact of Negation",
+   "variation": "pact: at the beginning of your next upkeep, pay the cost or lose the game (a delayed trigger made as the spell resolves) (paid)",
+   "text": "\u2026pay {3}{U}{U}\u2026",
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island#2"
+    },
+    {
+     "put": "me:Island#3"
+    },
+    {
+     "put": "me:Island#4"
+    },
+    {
+     "put": "me:Island#5"
+    },
+    {
+     "cast": "me:Pact of Negation",
+     "counterOpp": "op:Lightning Bolt"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "paid": "in:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pact of the Titan",
+   "variation": "pact: at the beginning of your next upkeep, pay the cost or lose the game (a delayed trigger made as the spell resolves) (can't lose: Platinum Angel)",
+   "text": "\u2026",
+   "steps": [
+    {
+     "put": "me:Platinum Angel"
+    },
+    {
+     "cast": "me:Pact of the Titan"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "Platinum Angel: still in": "in:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nine Lives",
+   "variation": "you lose the game: a trigger (leaves the battlefield)",
+   "text": "When this enchantment leaves the battlefield, you lose the game.",
+   "steps": [
+    {
+     "put": "me:Nine Lives"
+    },
+    {
+     "leave": "me:Nine Lives"
+    },
+    {
+     "expect": {
+      "lost": "out:me",
+      "op still in": "in:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lich's Mastery",
+   "variation": "you lose the game: a trigger (leaves the battlefield)",
+   "text": "When this enchantment leaves the battlefield, you lose the game.",
+   "steps": [
+    {
+     "put": "me:Lich's Mastery"
+    },
+    {
+     "leave": "me:Lich's Mastery"
+    },
+    {
+     "expect": {
+      "lost": "out:me",
+      "op still in": "in:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nefarious Lich",
+   "variation": "you lose the game: a trigger (leaves the battlefield)",
+   "text": "When this enchantment leaves the battlefield, you lose the game.",
+   "steps": [
+    {
+     "put": "me:Nefarious Lich"
+    },
+    {
+     "leave": "me:Nefarious Lich"
+    },
+    {
+     "expect": {
+      "lost": "out:me",
+      "op still in": "in:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lich's Mastery",
+   "variation": "you lose the game: a trigger (leaves the battlefield) (can't lose: Platinum Angel)",
+   "text": "\u2026",
+   "steps": [
+    {
+     "put": "me:Platinum Angel"
+    },
+    {
+     "put": "me:Lich's Mastery"
+    },
+    {
+     "leave": "me:Lich's Mastery"
+    },
+    {
+     "expect": {
+      "Platinum Angel: in": "in:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Phage the Untouchable",
+   "variation": "you lose the game after a condition the data holds (intervening if / then if)",
+   "text": "When Phage enters, if you didn't cast it from your hand, you lose the game.",
+   "steps": [
+    {
+     "put": "me:Phage the Untouchable"
+    },
+    {
+     "expect": {
+      "put, not cast: lost": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Phage the Untouchable",
+   "variation": "you lose the game after a condition the data holds (intervening if / then if) (cast from hand)",
+   "text": "\u2026",
+   "steps": [
+    {
+     "cast": "me:Phage the Untouchable"
+    },
+    {
+     "expect": {
+      "cast from hand: in": "in:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Archfiend of the Dross",
+   "variation": "you lose the game after a condition the data holds (intervening if / then if)",
+   "text": "At the beginning of your upkeep, remove an oil counter from this creature. Then if it has no oil counters on it, you lose the game.",
+   "steps": [
+    {
+     "put": "me:Archfiend of the Dross"
+    },
+    {
+     "run": "ctr:me:Archfiend of the Dross:oil:1"
+    },
+    {
+     "fire": "me:Archfiend of the Dross",
+     "k": 0,
+     "event": "upkeep"
+    },
+    {
+     "expect": {
+      "last oil counter: lost": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Archfiend of the Dross",
+   "variation": "you lose the game after a condition the data holds (intervening if / then if) (counters left)",
+   "text": "\u2026",
+   "steps": [
+    {
+     "put": "me:Archfiend of the Dross"
+    },
+    {
+     "run": "ctr:me:Archfiend of the Dross:oil:3"
+    },
+    {
+     "fire": "me:Archfiend of the Dross",
+     "k": 0,
+     "event": "upkeep"
+    },
+    {
+     "expect": {
+      "oil left: in": "in:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Phage the Untouchable",
+   "variation": "that player (the player the trigger's event is about) loses the game",
+   "text": "Whenever Phage deals combat damage to a player, that player loses the game.",
+   "steps": [
+    {
+     "put": "me:Phage the Untouchable"
+    },
+    {
+     "run": "life:me:20"
+    },
+    {
+     "fire": "me:Phage the Untouchable",
+     "k": 2,
+     "controller": "opp",
+     "opp": "op",
+     "event": "deal_combat_damage"
+    },
+    {
+     "expect": {
+      "op lost": "out:op",
+      "me in": "in:me"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Vraska, Scheming Gorgon",
+   "variation": "that player (the player the trigger's event is about) loses the game (granted)",
+   "text": "\u221210: ... \"Whenever this creature deals damage to an opponent, that player loses the game.\"",
+   "steps": [
+    {
+     "run": "eff:me:Vraska, Scheming Gorgon:lose_game:op2"
+    },
+    {
+     "expect": {
+      "op2 lost": "out:op2",
+      "op in": "in:op"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Vraska, Golgari Queen",
+   "variation": "that player (the player the trigger's event is about) loses the game (emblem)",
+   "text": "\u22129: emblem \"Whenever a creature you control deals combat damage to a player, that player loses the game.\"",
+   "steps": [
+    {
+     "run": "eff:me:Vraska, Golgari Queen:lose_game:op"
+    },
+    {
+     "expect": {
+      "op lost": "out:op",
+      "op2 in": "in:op2"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Vorpal Sword",
+   "variation": "that player (the player the trigger's event is about) loses the game (granted until end of turn)",
+   "text": "\u2026gains \"Whenever equipped creature deals combat damage to a player, that player loses the game.\"",
+   "steps": [
+    {
+     "run": "eff:me:Vorpal Sword:lose_game:op"
+    },
+    {
+     "expect": {
+      "op lost": "out:op"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Door to Nothingness",
+   "variation": "target player loses the game (chosen on the stack)",
+   "text": "{W}{W}{U}{U}{B}{B}{R}{R}{G}{G}, {T}, Sacrifice this artifact: Target player loses the game.",
+   "steps": [
+    {
+     "put": "me:Door to Nothingness"
+    },
+    {
+     "run": "untap:me:Door to Nothingness"
+    },
+    {
+     "activate": "me:Door to Nothingness",
+     "aim": "player:op2",
+     "pool": 12
+    },
+    {
+     "expect": {
+      "op2 lost": "out:op2",
+      "op in": "in:op",
+      "me in": "in:me"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Door to Nothingness",
+   "variation": "target player loses the game (the person chooses)",
+   "text": "\u2026",
+   "steps": [
+    {
+     "put": "me:Door to Nothingness"
+    },
+    {
+     "run": "untap:me:Door to Nothingness"
+    },
+    {
+     "activate": "me:Door to Nothingness",
+     "pool": 12
+    },
+    {
+     "expect": {
+      "op lost": "out:op",
+      "me in": "in:me"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "target_player": "op"
+   },
+   "seats": 3
+  },
+  {
+   "card": "Final Fortune",
+   "variation": "at the beginning of that turn's end step (the extra turn this made), you lose the game",
+   "text": "Take an extra turn after this one. At the beginning of that turn's end step, you lose the game.",
+   "steps": [
+    {
+     "cast": "me:Final Fortune"
+    },
+    {
+     "expect": {
+      "in after casting": "in:me"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "lost at the extra turn's end step": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Last Chance",
+   "variation": "at the beginning of that turn's end step (the extra turn this made), you lose the game",
+   "text": "Take an extra turn after this one. At the beginning of that turn's end step, you lose the game.",
+   "steps": [
+    {
+     "cast": "me:Last Chance"
+    },
+    {
+     "expect": {
+      "in after casting": "in:me"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "lost at the extra turn's end step": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Warrior's Oath",
+   "variation": "at the beginning of that turn's end step (the extra turn this made), you lose the game",
+   "text": "Take an extra turn after this one. At the beginning of that turn's end step, you lose the game.",
+   "steps": [
+    {
+     "cast": "me:Warrior's Oath"
+    },
+    {
+     "expect": {
+      "in after casting": "in:me"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "lost at the extra turn's end step": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chance for Glory",
+   "variation": "at the beginning of that turn's end step (the extra turn this made), you lose the game",
+   "text": "Take an extra turn after this one. At the beginning of that turn's end step, you lose the game.",
+   "steps": [
+    {
+     "cast": "me:Chance for Glory"
+    },
+    {
+     "expect": {
+      "in after casting": "in:me"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "lost at the extra turn's end step": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Final Fortune",
+   "variation": "at the beginning of that turn's end step (the extra turn this made), you lose the game (can't lose: Platinum Angel)",
+   "text": "\u2026",
+   "steps": [
+    {
+     "put": "me:Platinum Angel"
+    },
+    {
+     "cast": "me:Final Fortune"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "in": "in:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Glorious End",
+   "variation": "at the beginning of your next end step, you lose the game",
+   "text": "End the turn. At the beginning of your next end step, you lose the game.",
+   "steps": [
+    {
+     "cast": "me:Glorious End"
+    },
+    {
+     "expect": {
+      "in": "in:me"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "lost": "out:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nicol Bolas, Dragon-God",
+   "variation": "each opponent who doesn't control a legendary creature or planeswalker loses the game",
+   "text": "\u22128: Each opponent who doesn't control a legendary creature or planeswalker loses the game.",
+   "steps": [
+    {
+     "put": "me:Nicol Bolas, Dragon-God",
+     "counters": {
+      "loyalty": 8
+     }
+    },
+    {
+     "put": "op2:Etrata, the Silencer"
+    },
+    {
+     "activate": "me:Nicol Bolas, Dragon-God",
+     "loyalty": 2
+    },
+    {
+     "expect": {
+      "op lost": "out:op",
+      "op2 (legendary creature) in": "in:op2",
+      "me in": "in:me"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Triskaidekaphobia",
+   "variation": "each player with exactly 13 life loses the game",
+   "text": "At the beginning of your upkeep, choose one \u2014 \u2022 Each player with exactly 13 life loses the game, then each player gains 1 life. \u2026",
+   "steps": [
+    {
+     "put": "me:Triskaidekaphobia"
+    },
+    {
+     "run": "life:op:13"
+    },
+    {
+     "run": "life:me:20"
+    },
+    {
+     "fire": "me:Triskaidekaphobia",
+     "k": 0,
+     "event": "upkeep",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "expect": {
+      "op (13) lost": "out:op",
+      "op2 in": "in:op2",
+      "me in": "in:me"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Etrata, the Silencer",
+   "variation": "tail (unread)",
+   "text": "\u2026",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Frodo, Sauron's Bane",
+   "variation": "tail (unread)",
+   "text": "\u2026",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "The Deck of Many Things",
+   "variation": "tail (unread)",
+   "text": "\u2026",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Angel of Destiny",
+   "variation": "tail (unread)",
+   "text": "\u2026",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Alchemist's Gambit",
+   "variation": "tail (unread)",
+   "text": "\u2026",
+   "steps": [],
+   "unreadOk": true
+  }
+ ]
+}
