@@ -534,9 +534,6 @@
     "Inspiring Refrain": [
      "the deck check never saw this work: Exile Inspiring Refrain with three time counters on it."
     ],
-    "It That Betrays": [
-     "the deck check never saw this work: Whenever an opponent sacrifices a nontoken permanent, put that card onto the battlefield under your control."
-    ],
     "Jhoira of the Ghitu": [
      "the deck check never saw this work: {2}, Exile a nonland card from your hand: Put four time counters on the exiled card."
     ],
@@ -864,7 +861,8 @@
      "the deck check never saw this work: Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is this creature's power."
     ],
     "Gryff's Boon": [
-     "the deck check never saw this work: {3}{W}: Return this card from your graveyard to the battlefield attached to target creature."
+     "the deck check never saw this work: {3}{W}: Return this card from your graveyard to the battlefield attached to target creature.",
+     "the engine can't yet do: {3}{W}: Return this card from your graveyard to the battlefield attached to target creature."
     ],
     "Hero of Iroas": [
      "the deck check never saw this work: Heroic — Whenever you cast a spell that targets this creature, put a +1/+1 counter on this creature."
@@ -1319,8 +1317,7 @@
      "the engine can't yet do: Each other creature you control that's a Zombie or Mutant gets +X/+X, where X is the number of counters on Hancock."
     ],
     "Infesting Radroach": [
-     "the deck check never saw this work: Whenever an opponent mills a nonland card, if this creature is in your graveyard, you may return it to your hand.",
-     "the engine can't yet do: Whenever an opponent mills a nonland card, if this creature is in your graveyard, you may return it to your hand."
+     "the deck check never saw this work: Whenever an opponent mills a nonland card, if this creature is in your graveyard, you may return it to your hand."
     ],
     "Maddening Cacophony": [
      "the deck check never saw this work: Each opponent mills eight cards."
@@ -1441,14 +1438,17 @@
     ],
     "Danse Macabre": [
      "the deck check never saw this work: 15+ | Return up to two creature cards put into graveyards this way to the battlefield under your control.",
+     "the deck check never saw this work: 1—14 | Return a creature card put into a graveyard this way to the battlefield under your control.",
      "the deck check never saw this work: Roll a d20 and add the toughness of the creature you sacrificed this way.",
      "the engine can't yet do: Each player sacrifices a nontoken creature of their choice.",
      "the engine can't yet do: Roll a d20 and add the toughness of the creature you sacrificed this way."
     ],
     "Grave Endeavor": [
      "the deck check never saw this work: Return a creature card from your graveyard to the battlefield with a number of +1/+1 counters on it equal to that result.",
+     "the deck check never saw this work: Roll two d10 and choose one result.",
      "the deck check never saw this work: Then each opponent loses X life and you gain X life, where X is the other result.",
      "the engine can't yet do: Return a creature card from your graveyard to the battlefield with a number of +1/+1 counters on it equal to that result.",
+     "the engine can't yet do: Roll two d10 and choose one result.",
      "the engine can't yet do: Then each opponent loses X life and you gain X life, where X is the other result."
     ],
     "Hoarding Ogre": [
@@ -1456,6 +1456,7 @@
      "the engine can't yet do: Whenever this creature attacks, roll a d20."
     ],
     "Ingenious Artillerist": [
+     "the deck check never saw this work: Whenever one or more artifacts you control enter, this creature deals that much damage to each opponent.",
      "the engine can't yet do: Whenever one or more artifacts you control enter, this creature deals that much damage to each opponent."
     ],
     "Iron Mastiff": [
@@ -1616,9 +1617,6 @@
      "the deck check never saw this work: If you don't cast it, put it on the bottom of your library.",
      "the engine can't yet do: At the beginning of your upkeep, reveal the top card of your library.",
      "the engine can't yet do: If it's a creature card that shares a creature type with a creature you control, you may cast it without paying its mana cost."
-    ],
-    "From the Rubble": [
-     "the deck check never saw this work: At the beginning of your end step, return target creature card of the chosen type from your graveyard to the battlefield with a finality counter on it."
     ],
     "Ghalta and Mavren": [
      "the deck check never saw this work: • Create a tapped and attacking X/X green Dinosaur creature token with trample, where X is the greatest power among other attacking creatures.",
@@ -2711,9 +2709,11 @@
      "the engine can't yet do: {4}, {T}: For each planeswalker you control, you may activate one of its loyalty abilities once this turn as though none of its loyalty abilities have been activated this turn."
     ],
     "The Eternal Wanderer": [
+     "the deck check never saw this work: Return that card to the battlefield under its owner's control at the beginning of that player's next end step.",
      "the deck check never saw this work: −4: For each player, choose a creature that player controls.",
      "the engine can't yet do: Each player sacrifices all creatures they control not chosen this way.",
      "the engine can't yet do: No more than one creature can attack The Eternal Wanderer each combat.",
+     "the engine can't yet do: Return that card to the battlefield under its owner's control at the beginning of that player's next end step.",
      "the engine can't yet do: −4: For each player, choose a creature that player controls."
     ],
     "Vronos, Masked Inquisitor": [
@@ -2753,9 +2753,6 @@
     ],
     "Geode Golem": [
      "the deck check never saw this work: Whenever this creature deals combat damage to a player, you may cast your commander from the command zone without paying its mana cost."
-    ],
-    "It That Betrays": [
-     "the deck check never saw this work: Whenever an opponent sacrifices a nontoken permanent, put that card onto the battlefield under your control."
     ],
     "Kozilek, the Great Distortion": [
      "the deck check never saw this work: Discard a card with mana value X: Counter target spell with mana value X.",
@@ -3106,8 +3103,7 @@
      "the engine can't yet do: If you would roll one or more planar dice, instead roll that many planar dice plus one and ignore one."
     ],
     "Moira and Teshar": [
-     "the deck check never saw this work: If it would leave the battlefield, exile it instead of putting it anywhere else.",
-     "the engine can't yet do: If it would leave the battlefield, exile it instead of putting it anywhere else."
+     "the deck check never saw this work: If it would leave the battlefield, exile it instead of putting it anywhere else."
     ],
     "Myr Battlesphere": [
      "the deck check never saw this work: If you do, this creature gets +X/+0 until end of turn and deals X damage to the player or planeswalker it's attacking.",
@@ -3924,10 +3920,6 @@
     "Order of Whiteclay": [
      "the deck check never saw this work: {1}{W}{W}, {Q}: Return target creature card with mana value 3 or less from your graveyard to the battlefield."
     ],
-    "Puppeteer Clique": [
-     "the deck check never saw this work: It gains haste.",
-     "the deck check never saw this work: When this creature enters, put target creature card from an opponent's graveyard onto the battlefield under your control."
-    ],
     "Seasoned Dungeoneer": [
      "the deck check never saw this work: When this creature enters, you take the initiative. Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn. It explores.",
      "the deck check never saw this work: Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn.",
@@ -4017,7 +4009,8 @@
     "Immortal Obligation": [
      "the deck check never saw this work: For as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control.",
      "the deck check never saw this work: Return target creature card from an opponent's graveyard to the battlefield under their control with a duty counter on it.",
-     "the engine can't yet do: For as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control."
+     "the engine can't yet do: For as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control.",
+     "the engine can't yet do: Return target creature card from an opponent's graveyard to the battlefield under their control with a duty counter on it."
     ],
     "Kazuul, Tyrant of the Cliffs": [
      "the deck check never saw this work: Whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red Ogre creature token unless that creature's controller pays {3}.",
@@ -4254,8 +4247,10 @@
     ],
     "Grave Endeavor": [
      "the deck check never saw this work: Return a creature card from your graveyard to the battlefield with a number of +1/+1 counters on it equal to that result.",
+     "the deck check never saw this work: Roll two d10 and choose one result.",
      "the deck check never saw this work: Then each opponent loses X life and you gain X life, where X is the other result.",
      "the engine can't yet do: Return a creature card from your graveyard to the battlefield with a number of +1/+1 counters on it equal to that result.",
+     "the engine can't yet do: Roll two d10 and choose one result.",
      "the engine can't yet do: Then each opponent loses X life and you gain X life, where X is the other result."
     ],
     "Immovable Rod": [
@@ -4659,9 +4654,6 @@
     ],
     "Warping Wail": [
      "the deck check never saw this work: • Counter target sorcery spell."
-    ],
-    "World Breaker": [
-     "the deck check never saw this work: {2}{C}, Sacrifice a land: Return this card from your graveyard to your hand."
     ]
    }
   },
@@ -4685,7 +4677,8 @@
     ],
     "Deadbridge Chant": [
      "the deck check never saw this work: At the beginning of your upkeep, choose a card at random in your graveyard.",
-     "the deck check never saw this work: If it's a creature card, put it onto the battlefield."
+     "the deck check never saw this work: If it's a creature card, put it onto the battlefield.",
+     "the deck check never saw this work: Otherwise, put it into your hand."
     ],
     "Demonic Covenant": [
      "the deck check never saw this work: At the beginning of your end step, create a 5/5 black Demon creature token with flying, then mill two cards.",
@@ -4722,8 +4715,7 @@
      "the engine can't yet do: This creature attacks that player this combat if able."
     ],
     "Whip of Erebos": [
-     "the deck check never saw this work: If it would leave the battlefield, exile it instead of putting it anywhere else.",
-     "the engine can't yet do: If it would leave the battlefield, exile it instead of putting it anywhere else."
+     "the deck check never saw this work: If it would leave the battlefield, exile it instead of putting it anywhere else."
     ],
     "Winter, Cynical Opportunist": [
      "the deck check never saw this work: Delirium — At the beginning of your end step, you may exile any number of cards from your graveyard with four or more card types among them."
