@@ -1496,7 +1496,9 @@ function drawOp(g, e, ctx) {
     if (rd.upTo != null) { const max = rd.upTo === 'x' ? Math.max(0, ctx.x || 0) : rd.upTo; n = Math.max(0, Math.min(max, h.pilot && h.pilot.chooseDrawCount ? h.pilot.chooseDrawCount(h, max, ctx) : max)); }
     if (!n || !mayDraw(g, e, ctx, rd, s, n)) continue;
     if (n > 1 || seats.length > 1) g.note(`    ${s === g ? g.name : h.name} draws ${n}`);
+    const had = h === g ? new Set(g.you.hand) : null;
     const k = seatDraws(g, s, n, ctx);
+    if (had) ctx.drawnCards = g.you.hand.filter(o => !had.has(o));   // "then discard one of them" (read/discard.js fromDrawn)
     if (k > 0 || n > 0) { drew += k || n; ctx.drewWho.push(h); drewBy.set(s, k || n); }
   }
   ctx.amount = drew;
@@ -1662,14 +1664,17 @@ function discardNow(g, e, ctx, rd) {
   const T = g.table, rng = (T && T.rng) || g.rng || Math.random;
   const xNow = ctx.x != null ? ctx.x : F.quantity(g, { kind: 'x' }, ctx, null);
   const fitsF = f => o => RDI.fits(o, f, xNow);
+  const fewest = rd.keep === 'fewest' ? Math.min(...seats.filter(h => h && !h.eliminated).map(h => h.you.hand.length)) : null;   // the Balance family: counted before anyone discards
   for (const h of seats) {
     if (!h || h.eliminated) continue;
     const hand = h.you.hand.slice();
     let k;
     if (rd.form === 'hand' || rd.form === 'all_kind') k = hand.length;
-    else if (rd.form === 'rest') { const keep = rd.keep === 'x' ? (xNow || 0) : rd.keep; k = Math.max(0, hand.length - keep); }
+    else if (rd.form === 'rest') { const keep = rd.keep === 'x' ? (xNow || 0) : rd.keep === 'fewest' ? fewest : rd.keep; k = Math.max(0, hand.length - keep); }
     else if (rd.form === 'it') k = 1;
     else if (rd.half) k = rd.half === 'up' ? Math.ceil(hand.length / 2) : Math.floor(hand.length / 2);
+    else if (rd.third) k = Math.ceil(hand.length / 3);                                      // Pox (round up)
+    else if (rd.nFrom === 'drawn') k = ctx.amount || 0;                                     // Messenger Jays: as many as were drawn
     else if (rd.any) k = hand.length;
     else if (rd.n != null) k = rd.n;
     else { const q = F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: h === g ? { self: true } : { opp: g.opps.find(p => p.game === h) } }), 1); if (q == null || !Number.isFinite(q)) { skip(g, ctx, 'discard amount: ' + ((e.n && e.n.formula) || rd.words)); continue; } k = Math.max(0, q); }
@@ -1688,7 +1693,7 @@ function discardNow(g, e, ctx, rd) {
     else if (rd.form === 'all_kind') picks = hand.filter(fitsF(rd.f));
     else if (rd.form === 'it') { const it = (ctx.last || []).concat(ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : []).find(o => o && o.zone === 'hand' && hand.includes(o)); picks = it ? [it] : []; }
     else if (rd.form === 'rest') {
-      const keep = rd.keep === 'x' ? Math.max(0, xNow || 0) : rd.keep;
+      const keep = rd.keep === 'x' ? Math.max(0, xNow || 0) : rd.keep === 'fewest' ? fewest : rd.keep;
       const kept = hand.length <= keep ? hand : (h.pilot.chooseKeepN ? h.pilot.chooseKeepN(h, hand, keep, ctx.src, { verb: 'discarded' }) : hand.slice(0, keep)) || [];
       picks = hand.filter(o => !kept.includes(o));
     } else if (rd.caster) {
@@ -1702,7 +1707,9 @@ function discardNow(g, e, ctx, rd) {
         pool = shown.filter(o => hand.includes(o));
       }
       const want = Math.min(k, pool.length);
-      picks = want <= 0 ? [] : (g.pilot.chooseFromHand ? g.pilot.chooseFromHand(g, h, pool, want, { may: rd.may, upTo: rd.upTo, src: ctx.src }) : pool.slice(0, want)) || [];
+      // "discard a card of target opponent's choice" (Rakdos Augermage, rd.byOpp): that opponent picks from your hand
+      const cg = rd.byOpp ? ((ctx.tpPick ? [...ctx.tpPick.values()].map(p => pickGame(g, p)).find(x => x && x !== g) : null) || (g.livingOpps()[0] && g.livingOpps()[0].game) || g) : g;
+      picks = want <= 0 ? [] : (cg.pilot.chooseFromHand ? cg.pilot.chooseFromHand(cg, h, pool, want, { may: rd.may, upTo: rd.upTo, src: ctx.src }) : pool.slice(0, want)) || [];
       picks = picks.filter(o => pool.includes(o)).slice(0, want);
       if (pool.length && !picks.length && !rd.may && !rd.upTo) picks = pool.slice(0, want);
     } else if (rd.random) {
@@ -1718,7 +1725,8 @@ function discardNow(g, e, ctx, rd) {
         }
       }
       if (!picks.length) {
-        const only = rd.f ? fitsF(rd.f) : null;
+        const only0 = rd.f ? fitsF(rd.f) : null;
+        const only = rd.fromDrawn && ctx.drawnCards ? (o => ctx.drawnCards.includes(o) && (!only0 || only0(o))) : only0;   // one of the cards just drawn (Casting of Bones)
         const pool = only ? hand.filter(only) : hand;
         const want = Math.min(k, pool.length);
         if (want > 0) picks = (rd.upTo || rd.any ? (h.pilot.chooseDiscardUpTo ? h.pilot.chooseDiscardUpTo(h, want, { only, src: ctx.src, any: !!rd.any }) : []) : h.pilot.chooseDiscard(h, want, null, only ? { only } : undefined)) || [];
