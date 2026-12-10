@@ -39,18 +39,25 @@ function wordsOf(e, a) {
   const ss = lc(a && a.text).replace(/\([^)]*\)/g, '').split(/(?<=\.)\s+|\n/).map(s => s.replace(/\.$/, '').trim())
     .map(s => s.replace(/^[^:"]*?:\s+/, m => (/[{}]|^[+−-]?\d|\b(?:sacrifice|discard|pay|tap|untap|exile|remove)\b/.test(m) ? '' : m))
       .replace(/^[a-z' ]+ — /, '').replace(/^(?:when|whenever|at the beginning of)\b[^,]*, (?:if [^,]*, )?/, '').trim())
-    .filter(s => /\bfor each\b|\btimes\b|\brepeat\b/.test(s));
-  return ss.length === 1 ? ss[0] : '';
+    ;
+  const fe = ss.filter(s => /\bfor each\b|\btimes\b|\brepeat\b/.test(s));
+  if (fe.length) return fe.length === 1 ? fe[0] : '';
+  // no "for each" sentence: the one sentence with "each" ("Each creature you control that's a Wolf … deals damage equal to its power", Moonlight Hunt)
+  const ea = ss.filter(s => /\beach\b/.test(s));
+  return ea.length === 1 ? ea[0] : '';
 }
 
 function readWords(s, e, a, kind) {
   let m;
   const sub = (e.sub || []).filter(Boolean), sub0 = sub[0];
+  // the data's own fields name these (an effect built at run time has no words)
+  if (e.n && e.n.of && /shares a creature type with it/i.test(e.n.of.text || '') && sub.length === 1 && sub0.op === 'pump' && sub0.pump) return { form: 'shares_type' };
+  if (e.n && e.n.of && /^opponents? who (?:(?:searches|search) a library this way|does|do)$/i.test(String(e.n.of.text || '').trim())) return { form: 'tempted' };
   if (!s) return null;
   // a pump with a count (static or one-shot): the pump part reads it
   if (!sub.length && PUMP.readEach(e, s)) return { form: 'by', by: 'pump' };
   if (kind === 'static' && PUMP.readEach(e, s) && /\bgets? [+-]\d+\/[+-]\d+ for each\b/.test(s)) return { form: 'by', by: 'pump' };
-  if (e.n && e.n.kind === 'count' && e.n.of && sub.length === 1 && sub0.op === 'damage' && sub0.n && /^its power$/i.test(sub0.n.formula || '') && /\beach\b[^.]*\bdeals? damage equal to its power\b/.test(s)) return { form: 'power_sum' };
+  if (e.n && e.n.kind === 'count' && e.n.of && sub.length === 1 && sub0.op === 'damage' && sub0.n && /^(?:equal to )?its power$/i.test(sub0.n.formula || '') && /\beach\b[^.]*\bdeals? damage equal to its power\b/.test(s)) return { form: 'power_sum', plain: /^its power$/i.test(sub0.n.formula || '') };
   if (sub.length === 1 && (sub0.op === 'create_token' || sub0.op === 'copy_permanent') && (m = /^for each (creature |artifact )?token you control, create a token that'?s a copy of that (?:permanent|creature|artifact)$/.exec(s))) return { form: 'copy_tokens', type: m[1] ? m[1].trim() : null };
   // "For each opponent, exile up to one target nonland permanent that player controls …" (Grasp of Fate): one target per
   // opponent, among that player's permanents (the sub's own reader reads the rest of the sentence)
@@ -69,6 +76,8 @@ function readWords(s, e, a, kind) {
   else if ((m = /^(.+?) (?:two|three|four|five|x|\d+) times$/.exec(s))) { rest = m[1]; noun = ''; }
   if (rest == null) return null;
   // "for each nonland card revealed this way" (Selvala): the count reads the earlier result (filter.js); nothing else may
+  // "for each opponent who can't" (after "each opponent discards / sacrifices"): filter.js counts those who could not
+  if (/^opponent who can'?t$/.test(noun) && !ANAPHOR.test(rest)) return { form: 'count' };
   if (ANAPHOR.test(rest) || ANAPHOR.test(noun.replace(/^((?:non)?(?:land|creature|artifact|enchantment|instant|sorcery|planeswalker|legendary|basic) )*cards? (?:revealed|milled|discarded) this way$/, ''))) return null;
   if (!e.n) return null;
   // the count is of what an earlier effect of the ability revealed / milled / discarded (ctx.revealed …): rd.among, rd.kinds

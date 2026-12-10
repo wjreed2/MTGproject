@@ -4056,7 +4056,9 @@ const OPS = {
       if (!dealers.length) return false;
       ctx.parentText = e.text || ctx.parentText;
       ctx.itsPower = dealers.reduce((k, o) => k + Math.max(0, g.chars(o).power), 0);
-      try { return run(g, e.sub, ctx); } finally { ctx.itsPower = null; }
+      // the data's "equal to its power" (Moonlight Hunt) is the same amount: the sub is run with the plain formula filter.js reads
+      const list = rd.plain ? e.sub : (e._pwr || Object.defineProperty(e, '_pwr', { value: e.sub.map(x => { const c = Object.assign({}, x, { n: { kind: 'variable', formula: 'its power' } }); if (x.rd) Object.defineProperty(c, 'rd', { value: x.rd, enumerable: false, writable: true, configurable: true }); COV.alias(c, x); return c; }), enumerable: false })._pwr);
+      try { return run(g, list, ctx); } finally { ctx.itsPower = null; }
     }
     // "For each token you control, create a token that's a copy of that permanent" (Second Harvest): the tokens you control
     // as it resolves, each copied once (the new tokens are not copied again); every kind of token, not only creatures.
