@@ -360,36 +360,6 @@ function plotOptions(def) {
     t.a.trigger = Object.assign({}, t.a.trigger, { event: 'plotted', subject: { or_self: true }, condition: null, controller_scope: 'you' });   // (the ability object itself: coverage follows it)
   }
 }
-/**
- * Explore (701.44, EV2): an ability whose whole effect is "<it|he|she|this creature|that creature|its name> explores[, then it
- * explores again| X times]." or "target creature you control explores[, then it explores again]." runs the one op
- * `{ op: 'explore', who, times, target }` (effects.js), whatever the data filed for it (a reveal, a counter, a look). `who`:
- * 'self' (the source), 'evt' (the creature the trigger is about: "that creature", or "it" after "whenever a creature …
- * enters"), 'target'. Any other ability that has something explore is not read: def.exploreUnread (flagged by Game#audit).
- */
-const EXPLORE_TIMES = '(?:, then (?:it|he|she) explores again| x times)?';
-function exploreOptions(def) {
-  def.exploreUnread = [];
-  const nm = String(def.name || '').split(' // ')[0], first = nm.split(/,| of | the /)[0].trim();
-  const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const self = new RegExp('^(it|he|she|this creature|this permanent|that creature|' + esc(nm) + (first && first !== nm ? '|' + esc(first) : '') + ') explores' + EXPLORE_TIMES + '\\.$', 'i');
-  const tgt = new RegExp('^target creature you control explores' + EXPLORE_TIMES + '\\.$', 'i');
-  for (const list of ['triggers', 'activated', 'statics']) for (const r of def[list] || []) {
-    const t = String(r.a.text || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
-    let body = t;
-    if (list === 'triggers') { const h = /^(?:[^—,]+ — )?(?:when|whenever|at)\b[^,]*, (.*)$/i.exec(t); if (h) body = h[1]; }
-    else if (list === 'activated') { const i = t.indexOf(': '); if (i > 0) body = t.slice(i + 2); body = body.replace(/\s*activate only as a sorcery\.$/i, ''); }
-    if (!/\bexplores?\b/i.test(body)) continue;
-    const m = self.exec(body), tm = !m && tgt.exec(body);
-    if (!m && !tm) { def.exploreUnread.push(t); continue; }
-    const times = /explores again/i.test(body) ? { kind: 'fixed', value: 2 } : / x times/i.test(body) ? { kind: 'x' } : { kind: 'fixed', value: 1 };
-    const sub = list === 'triggers' && r.a.trigger && r.a.trigger.subject;
-    const who = tm ? 'target' : /^that creature$/i.test(m[1]) || (/^it$/i.test(m[1]) && list === 'triggers' && sub && !sub.or_self && /^(?:[^—,]+ — )?whenever (?:a|an|another) [^,]*\benters\b/i.test(t)) ? 'evt' : 'self';
-    const e = { op: 'explore', who, times, text: body };
-    if (tm) e.target = { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 };
-    r.a.effects = [e];
-  }
-}
 /** Ravenous (702.156, Game#_entered + RAVENOUS_REC): the data's own copies of it (a trigger "Ravenous" / "If X is 5 or more") go. */
 function ravenousOptions(def) {
   if (!def.keywords.has('ravenous')) return;
@@ -517,7 +487,7 @@ function castOptions(def, entry) {
   spliceCipherCasualty(def, entry);
   plotOptions(def);
   require('./read/monstrosity').parse(def);    // P26e: Monstrosity N / X (e.rd), "when it becomes monstrous" triggers
-  exploreOptions(def);
+  require('./read/explore').parse(def);       // P26e: who explores, how many times (e.rd; def.exploreUnread)
   ravenousOptions(def);
   def.fuseDef = null;
   if (def.keywords.has('fuse') && def.layout === 'split' && def.backDef && !entry.isBack) {

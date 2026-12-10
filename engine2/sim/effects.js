@@ -2847,19 +2847,21 @@ const OPS = {
    * hand; otherwise a +1/+1 counter goes on the permanent (only while it is still that object on the battlefield, 400.7) and
    * the player may put the revealed card into their graveyard. It has explored even when some of that was impossible
    * (701.44b: it left the battlefield, the library was empty): 'explores' { obj, card, land } after each one.
-   * e.who: 'self' | 'evt' | 'target' (cards.js exploreOptions); e.times: "then it explores again" / "X times".
+   * e.rd.who: 'self' | 'evt' | 'target' (read/explore.js); e.rd.times: "then it explores again" / "X times".
    */
   explore(g, e, ctx) {
+    const rd = RXP.read(e) || {};                                      // P26e: read/explore.js
+    if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'explore: ' + String(rd.unread).slice(0, 80)); }
     let who;
-    if (e.who === 'target') {
+    if (rd.who === 'target') {
       who = chosen(g, e, ctx, () => { const c = g.bf.filter(o => g.isCreature(o) && F.matches(g, e.target.object, o, ctx.src)); return c.length ? g.pilot.chooseCreatures(g, c, 1, 'explore', ctx) : []; })[0];
       if (ctx.announcing || !who) return false;
     } else {
       if (ctx.announcing) return false;
-      who = e.who === 'evt' ? ctx.evt && ctx.evt.obj : ctx.src;
+      who = rd.who === 'evt' ? ctx.evt && ctx.evt.obj : ctx.src;
       if (!who) return skip(g, ctx, 'explore: no exploring creature on record');
     }
-    const n = F.quantity(g, e.times, ctx, 1);
+    const n = rd.times === 'x' ? F.quantity(g, { kind: 'x' }, ctx, 1) : rd.times;
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'explore: how many times');
     const at = who.bfEntries || 0, wasOn = who.zone === 'battlefield';
     const h = (wasOn && who.home) || g;                                            // its controller (last known, once it has left)
@@ -5159,7 +5161,7 @@ const RXT = require('./read/extra_turn');
 const RBM = require('./read/become_monarch');
 const RRD = require('./read/roll_die');   // P26c: dice (e.rd)
 const RFC = require('./read/flip_coin');
-const RMON = require('./read/monstrosity'), RLG = require('./read/lose_game'), RWG = require('./read/win_game'), RCL = require('./read/cant_lose');   // P26e
+const RXP = require('./read/explore'), RMON = require('./read/monstrosity'), RLG = require('./read/lose_game'), RWG = require('./read/win_game'), RCL = require('./read/cant_lose');   // P26e
 const RXC = require('./read/extra_combat');   // P26c: additional combat phases (e.rd)   // P26c: coins (e.rd)   // P26c: who becomes the monarch / takes the initiative (e.rd)   // P26c: extra turns and upkeep steps (e.rd)   // P26c: skipped steps and turns (e.rd)
 // goad's reading; a goad the data filed under another op (a keyword grant, a restriction) is read as a goad of its own
 const GOAD_OF = new WeakMap();
