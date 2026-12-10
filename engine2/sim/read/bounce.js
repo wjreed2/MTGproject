@@ -143,12 +143,7 @@ let SUBS = null;
 const ctxEvt = a => !!a && /^whenever (?:a|another|one or more) [^,]*\benters?\b/.test(lc(a.text));
 
 function qualifierUnread(f, words) {
-  if (!f || !f.text) return null;
-  const F = require('../filter');
-  const t = F.interpretText(f.text);
-  SUBS = SUBS || new Set(require('../subtypes.json'));
-  const bad = (t.words || []).filter(w => !SUBS.has(w) && !SUBS.has(w.replace(/s$/, '')) && !SUBS.has(w.replace(/es$/, '')));
-  return bad.length ? f.text : null;
+  return require('./filter').qualifierUnread(f);   // P34: one reader for qualifiers
 }
 
 module.exports = { qualifierUnread, parse, read, VERB };

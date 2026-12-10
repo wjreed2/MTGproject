@@ -68,11 +68,7 @@ function listOf(effs, out) {
 // What filter.js cannot read in a target's free text (filter.js interpretText leaves words it does not know; those that
 // are not subtypes make F.matches skip). The reader marks such a filter unread instead of letting it fail at the table.
 function qualifierUnread(f) {
-  if (!f || !f.text) return null;
-  const F = require('../filter');
-  const t = F.interpretText(f.text);
-  const bad = (t.words || []).filter(w => !subs().has(w) && !subs().has(w.replace(/s$/, '')) && !subs().has(w.replace(/es$/, '')));
-  return bad.length ? f.text : null;
+  return require('./filter').qualifierUnread(f);   // P34: one reader for qualifiers
 }
 
 // Words in a destroy clause this reader has no field for: anything here makes the effect unread.
