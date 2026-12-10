@@ -207,7 +207,7 @@ function makePilot(options) {
 
   // Mana to keep open in the first main phase so a ninja can swap in during combat.
   // ── responses: counterspells and protection, held for the other players' turns ───
-  const isInstant = d => d.types.has('instant') || d.keywords.has('flash');
+  const isInstant = d => d.types.has('instant') || require('./read/keyword').hasFlash(d);
   const spellEffects = d => d.statics.flatMap(rec => rec.a.effects || []);
   // ("Return target spell to its owner's hand", Bilbo's Gambit, answers a spell the same way.)
   const counterEffect = d => (isInstant(d) ? spellEffects(d).find(e => e.op === 'counter_spell' || ((e.op === 'exile' || e.op === 'bounce') && effects.spellOnly(e))) : null);
@@ -313,7 +313,7 @@ function makePilot(options) {
     let best = 0;
     for (const o of g.you.hand) {
       const d = o.def;
-      if (d.isLand || !d.cost || (!mine && !(d.types.has('instant') || d.keywords.has('flash')))) continue;
+      if (d.isLand || !d.cost || (!mine && !(d.types.has('instant') || require('./read/keyword').hasFlash(d)))) continue;
       if (have - n >= d.mv || !handCast(g, o)) continue;
       best = Math.max(best, spellThreat(g, o));
     }
@@ -2907,7 +2907,7 @@ function makePilot(options) {
         // A flash creature, when it makes a good blocker.
         for (const o of g.you.hand) {
           const d = o.def;
-          if (!d.isCreature || !d.isPermanent || !d.keywords.has('flash')) continue;
+          if (!d.isCreature || !d.isPermanent || !require('./read/keyword').hasFlash(d)) continue;
           const bp = d.basePower || 0, bt = d.baseToughness || 0;
           const good = lethal || mine.some(a => {
             const c = ag.chars(a);
@@ -2933,7 +2933,7 @@ function makePilot(options) {
       }
       if (best) return best;
       if (w.next) for (const o of g.you.hand) {
-        if (!o.def.isPermanent || !o.def.keywords.has('flash') || priority(g, o) <= 0) continue;
+        if (!o.def.isPermanent || !require('./read/keyword').hasFlash(o.def) || priority(g, o) <= 0) continue;
         const info = handCast(g, o);
         if (info) return { obj: o, info };
       }

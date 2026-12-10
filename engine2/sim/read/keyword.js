@@ -12,7 +12,10 @@
 
 const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'phasing', 'soulshift', 'renown', 'fading', 'exploit',
   // P40
-  'compleated', 'riot', 'ravenous', 'fabricate', 'backup', 'mobilize', 'squad', 'offspring', 'outlast', 'partner with', 'plot', 'station'];
+  'compleated', 'riot', 'ravenous', 'fabricate', 'backup', 'mobilize', 'squad', 'offspring', 'outlast', 'partner with', 'plot', 'station',
+  // P38b: the evergreen and combat keywords (plain; hexproof from <qualities>)
+  'trample', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'menace', 'vigilance', 'haste', 'defender', 'hexproof', 'hexproof from',
+  'indestructible', 'flash'];
 /** Keywords whose printed form carries a number ("Renown 2"): `name N`. */
 const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate']);
 
@@ -138,7 +141,54 @@ const normS = s => String(s || '').toLowerCase().replace(/\([^)]*\)/g, '').repla
 const STATION_COND = /^(?:at )?(\d+)\+?(?: charge counters?)?(?:;.*)?$|^(?:as long as (?:this \w+|it) has )?(\d+) or more charge counters(?: on it)?\b/i;
 const stationCondN = c => { const m = c && STATION_COND.exec(String(c.text || '').trim()); return m ? +(m[1] || m[2]) : null; };
 
+// P38b: "Hexproof from <qualities>" (702.11d-e). def.rdKw['hexproof from'].from = the qualities: a colour letter, 'mono',
+// 'multi', a card type ('instant', 'planeswalker', 'artifact' …) or 'abilities' (activated and triggered abilities). The card
+// data also lists plain 'hexproof' for these cards: rdKw.hexproof = { notPrinted: true } then, and Game#chars leaves it out.
+const HEX_Q = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', monocolored: 'mono', multicolored: 'multi', 'each color': ['W', 'U', 'B', 'R', 'G'],
+  instants: 'instant', sorceries: 'sorcery', planeswalkers: 'planeswalker', artifacts: 'artifact', creatures: 'creature', enchantments: 'enchantment',
+  'activated and triggered abilities': 'abilities' };
+const HEX_FROM = /(?:^|[,;]\s*)hexproof from ([a-z ,]+?)\.?$/i;
+function hexFromLines(lines) { return lines.map(l => HEX_FROM.exec(l)).filter(Boolean).map(m => ({ line: m[0], q: m[1].trim().toLowerCase() })); }
+function hexQualities(q) {
+  if (HEX_Q[q]) return [].concat(HEX_Q[q]).map(x => x);
+  const parts = q.split(/\s*,\s*(?:and |or )?|\s+and\s+/).map(s => s.trim()).filter(Boolean);
+  return parts.length > 1 && parts.every(x => typeof HEX_Q[x] === 'string') ? parts.map(x => HEX_Q[x]) : null;
+}
+
+/**
+ * P38b's plain keywords. A keyword the card data lists but the card only names inside a sentence ("Other Soldiers you
+ * control have vigilance, trample, and haste.", "Create a 6/6 … token with flying, trample, and …", "choose first strike,
+ * vigilance, or lifelink") is not the card's own: { notPrinted: true }, and Game#chars leaves it out. One behind a sticker
+ * cost or a mode ("{TK}{TK} — Trample", "• 4 — lifelink") stays unread.
+ */
+const SENTENCE = /[.!]["\u201d]?\s*$/;
+const evergreen = name => (def, lines) => {
+  const r = plain(name)(def, lines);
+  if (!r.unread || def.kwStub) return r;
+  const re = new RegExp('\\b' + name + '\\b', 'i');
+  const named = lines.filter(l => re.test(l));
+  if (named.length && named.every(l => SENTENCE.test(l) && !/\{TK\}|^\s*[\u2022•]/i.test(l))) return { param: null, restriction: null, cost: null, n: 0, notPrinted: true };
+  return r;
+};
+
 const SPECIAL = {
+  trample: evergreen('trample'), 'first strike': evergreen('first strike'), 'double strike': evergreen('double strike'),
+  deathtouch: evergreen('deathtouch'), lifelink: evergreen('lifelink'), menace: evergreen('menace'), vigilance: evergreen('vigilance'),
+  haste: evergreen('haste'), defender: evergreen('defender'), indestructible: evergreen('indestructible'), flash: evergreen('flash'),
+  hexproof(def, lines) {
+    const r = plain('hexproof')(Object.assign(Object.create(def), { kwStub: false }), lines);
+    if (!r.unread) return r;
+    if (hexFromLines(lines).length) return { param: null, restriction: null, cost: null, n: 0, notPrinted: true };   // only "hexproof from …"
+    if (def.kwStub) return { param: null, restriction: null, cost: null, n: 1 };
+    return evergreen('hexproof')(def, lines);
+  },
+  'hexproof from'(def, lines) {
+    const hs = hexFromLines(lines);
+    if (!hs.length) return { unread: lines.find(l => /hexproof from/i.test(l)) || '(no printed line)' };
+    const from = [];
+    for (const h of hs) { const q = hexQualities(h.q); if (!q) return { unread: h.line }; from.push(...q); }
+    return { param: null, restriction: null, cost: null, from, n: hs.length };
+  },
   compleated: plain('compleated'), riot: plain('riot'), ravenous: plain('ravenous'),
   mobilize(def, lines) {
     const p = String(def.keywords.get('mobilize') || '').trim();
@@ -223,5 +273,12 @@ const PLOTTED = /^when this card becomes plotted\b/i, OUTLAST_TRIG = /^whenever 
 const isPlottedTrigger = t => PLOTTED.test(String(t || '').trim());
 const isOutlastTrigger = t => OUTLAST_TRIG.test(String(t || '').trim());
 
-module.exports = { parse, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
+/** The qualities a permanent's printed "hexproof from" names (P38b): [] when none or unread. */
+function hexFrom(def) { const r = kw(def, 'hexproof from'); return r ? r.from : []; }
+/** Printed flash (702.8a), read: a flash the data lists from a sentence ("… has flash as long as") is unread and gives none. */
+function hasFlash(def) { const r = def && def.keywords && def.keywords.has('flash') ? kw(def, 'flash') : null; return !!(r && !r.notPrinted); }
+/** Is a printed keyword of the card data not really the card's (rdKw[k].notPrinted: a "hexproof from" card's plain hexproof)? */
+function notPrinted(def, k) { const r = def && def.rdKw && def.rdKw[k]; return !!(r && r.notPrinted); }
+
+module.exports = { parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
 
