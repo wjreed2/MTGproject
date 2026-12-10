@@ -135,6 +135,8 @@ function partsOf(def) {
   if (def && (def.additional || []).length) out.add('cost:additional');
   if (def && (def.alternative || []).length) out.add('cost:alternative');
   if (def && def.keywords && typeof def.keywords.keys === 'function') for (const k of def.keywords.keys()) out.add('keyword:' + String(k).toLowerCase());
+  // P38: a printed keyword whose wording read/keyword.js leaves unread is never verified by "keyword:<name>".
+  for (const [k] of require('../engine2/sim/read/keyword').unreadOf(def)) out.add('words:keyword:' + k);
   return out;
 }
 const verifiedParts = () => new Set(Object.keys(readJson(PARTS, {})));

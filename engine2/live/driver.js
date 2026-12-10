@@ -201,8 +201,8 @@ function playLive(config, port) {
       return r;
     };
     // Combat damage to a player (or their planeswalker's controller): an op naming the attacker and the player.
-    const dmg = g.damageOpp;
-    g.damageOpp = function (opp, n, info) { const r = dmg.apply(this, arguments); if (info && info.combat && D.S.live && opp && opp.game) D.combatHitOp(this, info.src, opp.game, n); return r; };
+    // (said from inside Game#damageOpp with the amount actually dealt, before the life it costs: not after the elimination)
+    g.onCombatHit = function (opp, n, info) { if (D.S.live && opp && opp.game) { D.S.sync(); D.combatHitOp(this, info.src, opp.game, n); } };
   }
   // Start publishing before the first opening hand is drawn (the person's mulligan prompt comes after game_start).
   for (const g of T.games) {
