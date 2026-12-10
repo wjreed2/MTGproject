@@ -109,7 +109,6 @@
    "problems": {
     "Aragorn, Hornburg Hero": [
      "the deck check never saw this work: Whenever a renowned creature you control deals combat damage to a player, double the number of +1/+1 counters on it.",
-     "the engine can't yet do: Attacking creatures you control have first strike and renown 1. Whenever a renowned creature you control deals combat damage to a player, double the number of +1/+1 counters on it.",
      "the engine can't yet do: Whenever a renowned creature you control deals combat damage to a player, double the number of +1/+1 counters on it."
     ],
     "Fallaji Wayfarer": [
@@ -866,10 +865,6 @@
   "edhrec-lonis-clues": {
    "hash": "a807e40ede318f3492b4f471a1f7ce558a496e3b",
    "problems": {
-    "Archway of Innovation": [
-     "the deck check never saw this work: {U}, {T}: The next spell you cast this turn has improvise.",
-     "the engine can't yet do: This land enters tapped unless you control an Island. {T}: Add {U}. {U}, {T}: The next spell you cast this turn has improvise."
-    ],
     "Clan Crafter": [
      "the engine can't yet do: Commander creatures you own have \"{2}, Sacrifice an artifact: Put a +1/+1 counter on this creature and draw a card.\""
     ],

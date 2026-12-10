@@ -60,11 +60,11 @@
       "loses all abilities (blank.js, incl. 'named ...')"
     ],
     "cards_in_table": 69,
-    "unread_wordings": 253,
+    "unread_wordings": 117,
     "test": "scripts/sim-part-grant_keyword-test.js",
     "reader": "engine2/sim/read/grant_keyword.js",
     "verified": "2026-12-09",
-    "unread_note": "253 grants on 242 catalogue cards stay unread and are flagged (Game#audit): keywords whose own mechanics are not granted by the engine (flash on spells, banding, cascade, suspend, flashback, suspect, melee, equip, ...). The part is NOT finished: see QUEUE.md P1."
+    "unread_note": "117 grants on 114 catalogue cards stay unread and are flagged (Game#audit; tools/p1/unread.js lists them): banding and bands with other, protection qualities chosen by vote / mana value / player, granted flash tied to another way of casting, afterlife and bloodthirst granted (dies / enters timing), things made Equipment, copy exceptions, and single-card keywords. P41 (10 Dec) read cascade, suspend, suspect, melee, bushido, undaunted, phasing, rampage, dethrone, poisonous, storm, outlast, unearth, vanishing, flashback, firebending, plot, convoke, equip and protection from the chosen player, each with scripts/sim-part-keyword-<k>-test.js. The part is NOT finished: see QUEUE.md P1."
   },
   "put_counter": {
     "variations": [

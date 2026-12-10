@@ -193,6 +193,8 @@ const TESTS = [
   "sim-part-keyword-firebending-test.js",
   "sim-part-keyword-plot-test.js",
   "sim-part-keyword-convoke-test.js",
+  "sim-part-keyword-equip-test.js",
+  "sim-part-keyword-protplayer-test.js",
   "sim-playtest-scute-test.js",
   "sim-part-pitch-cost-ai-test.js",
   "sim-part-replacement-test.js",
