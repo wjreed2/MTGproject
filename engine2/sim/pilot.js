@@ -2733,6 +2733,22 @@ function makePilot(options) {
           return null;                                            // otherwise let it resolve
         }
         if (top.kind === 'spell') { const c = P.chooseCounter(g, top); if (c) return { obj: c.obj, info: c.info, aim: top }; }
+        // An opponent's instant or sorcery worth having too: copy it (Twincast, Reverberate, Fork: "target instant or sorcery
+        // spell", any player's; Game#castable refuses a copy spell that reads "you control"). Worth it when the copy does
+        // something for its new controller: cards, tokens, lands, an extra turn, or removal it aims itself. Never a sweeper
+        // (the original does that already) and never a counterspell.
+        if (top.kind === 'spell' && !top.copy && top.obj && !top.obj.def.isPermanent && (top.obj.def.mv || 0) >= 3 && ex('counter')) {
+          const effs = spellEffects(top.obj.def);
+          const GOOD = new Set(['draw', 'create_token', 'search_library', 'extra_turn', 'reanimate', 'return_from_gy', 'gain_life', 'add_mana']);
+          const AIMED = new Set(['destroy', 'exile', 'damage', 'bounce', 'gain_control']);
+          const worth = effs.length && !effs.some(e => e.op === 'counter_spell' || (e.target && e.target.object && e.target.object.all))
+            && effs.some(e => GOOD.has(e.op) || AIMED.has(e.op)) && effs.every(e => GOOD.has(e.op) || AIMED.has(e.op) || e.op === 'lose_life' || e.op === 'scry' || e.op === 'surveil' || e.op === 'branch');
+          if (worth) for (const o of g.you.hand) {
+            if (o.def.isPermanent || !isInstant(o.def) || !spellEffects(o.def).some(e => e.op === 'copy_spell')) continue;
+            const info = handCast(g, o);
+            if (info) return { obj: o, info, aim: top };
+          }
+        }
         // Something of yours is its target: send it elsewhere (Redirect Lightning), or protect it.
         if (top.ctx && top.ctx.picked && [...top.ctx.picked.values()].flat().some(x => x && !x.kind && x.home === g && x.zone === 'battlefield')) {
           for (const o of g.you.hand) {
