@@ -236,6 +236,9 @@ class Game {
         let filter = a.applies_to || (e.target && e.target.object) || null;
         // "This creature and enchanted creature each get +X/+X" with the pair on the effect's target, not applies_to (Nighthowler).
         if (filter && filter.or_self && !filter.text && e.target && e.target.object && /^this creature and enchanted creature$/i.test(String(e.target.object.text || '').trim())) filter = Object.assign({}, filter, { text: e.target.object.text });
+        // "Equipped creature gets +1/+0 and has menace" with no target in the data: the pump's reader names the host
+        // (read/pump.js host), and the rest of that sentence's effects with no filter of their own are the host's too.
+        if (!filter && (e.op === 'pump' || e.op === 'grant_keyword' || e.op === 'restriction')) { const hp = (a.effects || []).find(x => x && x.op === 'pump' && !(x.target && x.target.object)); const hr = hp && PUMP.of(hp, a.text); if (hr && hr.host) filter = { text: hr.host }; }
         if (!filter && src.zone === 'graveyard' && /\bcreatures you control (have|get)\b/i.test(a.text || '')) filter = { types: ['creature'], controller: 'you' };   // Anger
         // "Enchanted creature gets +2/+2 for each other enchantment on the battlefield": a pump with a count.
         if (e.op === 'repeat_for_each') {
