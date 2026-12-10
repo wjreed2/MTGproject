@@ -6475,7 +6475,8 @@ function oppIfOk(g, s, c, ctx) {
   if (c.didntDiscard) {
     if (!ctx.discardedBy || !h) return null;
     const xs = ctx.discardedBy.get(h) || [];
-    return !xs.some(o => !c.didntDiscard.nonland || !o.def.isLand);
+    const d = c.didntDiscard;
+    return !xs.some(o => d.any || (d.nonland ? !o.def.isLand : d.type ? o.def.types.has(d.type) : true));
   }
   if (c.poisonMin != null) return ((s === g ? g.you.poison : s.poison) || 0) >= c.poisonMin;
   if (c.notControls) { if (!h) return null; const w = c.notControls; return !h.bf.some(o => !o.phasedOut && (F.hasSub(h, o, w) || o.def.types.has(w))); }

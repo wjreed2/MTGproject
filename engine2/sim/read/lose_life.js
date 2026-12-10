@@ -57,7 +57,9 @@ function read(e, a, def, where) {
   // "each opponent who has three or more poison counters" (Phyrexian Atlas, Feed the Infection), { notControls: type }
   // "each opponent who doesn't control an Elf" (Thornbow Archer)
   if (!rd.unread) {
-    if ((m = /\beach opponent who didn'?t discard an? (nonland )?card this way\b/.exec(w))) rd.oppIf = { didntDiscard: { nonland: !!m[1] } };
+    if ((m = /\beach (?:opponent|player) who didn'?t discard an? (nonland |creature )?card this way\b/.exec(w))) rd.oppIf = { didntDiscard: { nonland: m[1] === 'nonland ', type: m[1] === 'creature ' ? 'creature' : null } };
+    // "Each player may discard a card. Each player who doesn't loses 3 life" (The Death of Gwen Stacy): didn't discard at all
+    else if (/\beach (?:player|opponent) who doesn'?t loses\b/.test(w) && /\bmay discard an? card\. each (?:player|opponent) who doesn'?t\b/.test(lc(at))) rd.oppIf = { didntDiscard: { any: true } };
     else if ((m = /\beach opponent who has (one|two|three|four|five|six|seven|eight|nine|ten|\d+) or more poison counters\b/.exec(w))) rd.oppIf = { poisonMin: numOf(m[1]) };
     else if ((m = /\beach opponent who doesn'?t control an? ([a-z]+)\b/.exec(w)) && !/\b(?:card|permanent)$/.test(m[1])) rd.oppIf = { notControls: m[1] };
     if (rd.oppIf) { rd.condRead = true; return rd; }   // the effect's own condition is this one (lifeOp judges it per player)

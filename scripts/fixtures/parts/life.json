@@ -2414,6 +2414,69 @@
     }
    ],
    "seats": 3
+  },
+  {
+   "card": "Strongarm Tactics",
+   "variation": "which players: each player who didn't discard a creature card this way",
+   "text": "Each player discards a card. Then each player who didn't discard a creature card this way loses 4 life.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Forest"
+      ],
+      "op": [
+       "Llanowar Elves"
+      ],
+      "op2": [
+       "Forest"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "cast": "me:Strongarm Tactics"
+    },
+    {
+     "count": {
+      "me:life": "-4",
+      "op:life": "+0",
+      "op2:life": "-4"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "The Death of Gwen Stacy",
+   "variation": "which players: each player who doesn't (discard)",
+   "text": "II — Each player may discard a card. Each player who doesn't loses 3 life.",
+   "steps": [
+    {
+     "mark": [
+      "op:life"
+     ]
+    },
+    {
+     "put": "me:The Death of Gwen Stacy",
+     "counters": {
+      "lore": 2
+     },
+     "why": "chapter II as the second lore counter goes on"
+    },
+    {
+     "count": {
+      "op:life": "-3"
+     },
+     "why": "an empty hand: nothing to discard"
+    }
+   ]
   }
  ]
 }
