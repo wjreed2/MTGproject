@@ -44,7 +44,9 @@ const RDI = require('./read/discard');   // P18: discards (Game#discard: madness
 const RL = require('./read/gain_life');   // P14: life replacements read once (e.rd.mod: twice, plus N, none, lose instead)
 const TE = require('./read/trigger_etb');
 const STEP = { upkeep: require('./read/trigger_upkeep'), draw_step: require('./read/trigger_draw_step'), begin_combat: require('./read/trigger_begin_combat'), end_step: require('./read/trigger_end_step') };   // P31: step triggers, read once (rec.a.trigger.rdStep)
-const TLF = require('./read/trigger_landfall');   // P31: landfall triggers, read once (rec.a.trigger.rdLand)
+const TLF = require('./read/trigger_landfall');
+const TBT = require('./read/trigger_becomes_target');
+const TDR = require('./read/trigger_draw');   // P31b: draw triggers, read once (rec.a.trigger.rdDraw)   // P31b: becomes-target triggers, read once (rec.a.trigger.rdTgt)   // P31: landfall triggers, read once (rec.a.trigger.rdLand)
 const CS = require('./read/trigger_cast_spell');   // P29: when a cast trigger fires, read once (rec.a.trigger.rdCast)   // P12: when an enters-the-battlefield trigger fires, read once (rec.a.trigger.rdEtb)
 const RA = require('./read/activated');   // P11: activated abilities' costs and timing read once (a.rd)   // P8: restriction wordings read once (e.rd, def.rdr)
 const RKW = require('./read/keyword');   // P38b: printed keywords read once (def.rdKw)
@@ -2282,11 +2284,34 @@ class Game {
           if (!TLF.fits(this, rdL, evt, src, F)) continue;
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         }
-        const alias = rdE || rdC || rdS || rdL ? null : aliasOf(rec);
-        if (rdE || rdC || rdS || rdL) {}
+        // P31b: a "becomes the target" trigger decides from its reading only (read/trigger_becomes_target.js): what is aimed at,
+        // by what kind of spell or ability, whose, the first time this turn, once for one spell or ability.
+        const rdT = tr.event === 'becomes_target' && !rec.keyword ? TBT.read(rec, src.def) : null;
+        if (rdT) {
+          if (event !== 'becomes_target' || !(evt.obj || evt.player)) continue;
+          if (rdT.unread) { this.skip(src.def.frontName || src.def.name, 'becomes-target trigger not read: ' + rdT.unread); continue; }
+          if (!onBf) continue;
+          if (!TBT.fits(this, rdT, evt, src, F)) continue;
+          if (rdT.first && !TBT.firstFits(this, rdT, evt)) continue;
+          if (rdT.some && this.queue.some(q => q.src === src && q.rec === rec && q.evt && q.evt.entry === evt.entry)) continue;
+          if (tr.once_each_turn && !rdT.first && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
+        }
+        // P31b: a draw trigger decides from its reading only (read/trigger_draw.js): whose draw, which card of the turn, the
+        // draw step's own draw or not, whose turn.
+        const rdD = tr.event === 'draw' && !rec.keyword ? TDR.read(rec, src.def) : null;
+        if (rdD) {
+          if (event !== 'draw') continue;
+          if (rdD.unread) { this.skip(src.def.frontName || src.def.name, 'draw trigger not read: ' + rdD.unread); continue; }
+          if (!onBf && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;
+          if (!TDR.fits(this, rdD, evt, src)) continue;
+          if (tr.once_each_turn && !rdD.nth && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
+        }
+        const anyRd = rdE || rdC || rdS || rdL || rdT || rdD;
+        const alias = anyRd ? null : aliasOf(rec);
+        if (anyRd) {}
         else if (alias) { if (alias !== event) continue; }
         else if (tr.event !== event && SAME_EVENT[tr.event] !== event && !(tr.event === 'main_phase' && event === 'postcombat_main' && /\bmain phases\b|each main phase/i.test(rec.a.text || '')) && !(gyEvt && konrad(rec, event))) continue;
-        if (!rdE && !rdC && !rdS && !rdL) {
+        if (!anyRd) {
         // A copy of a spell is not cast (707.10): only a cast trigger read as "cast or copy" (P29) hears it.
         if (evt.copy && !CS.hearsCopy(rec, src.def)) continue;
         if (tr.controller_scope === 'you' && evt.controller !== 'you') continue;
@@ -2463,10 +2488,10 @@ class Game {
     if (q.carry) { ctx.carried = true; for (const k of Object.keys(q.carry)) if (ctx[k] === undefined) ctx[k] = q.carry[k]; }   // a delayed trigger: what its maker knew
     // "Whenever you copy a spell" (read/copy_spell.js rdCopyWatch): its words are the event, queued only by copyStackSpell
     if (rec.a.trigger.rdCopyWatch && !(evt && evt.copyWatch)) return null;
-    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) ? null : rec.a.trigger.condition;
     src.used = src.used || {};
     const doOnce = doOnceEachTurn(rec);       // "Do this only once each turn": it triggers each time; doing it is counted on resolution
-    const once = rec.a.trigger.once_each_turn && !castNth(rec) && !(rec.a.trigger.rdStep && rec.a.trigger.rdStep.first);   // P31 "first upkeep each turn": per table turn, in fits      // "their first … spell each turn" counts per caster (P29 nth)
+    const once = rec.a.trigger.once_each_turn && !castNth(rec) && !(rec.a.trigger.rdStep && rec.a.trigger.rdStep.first) && !(rec.a.trigger.rdTgt && rec.a.trigger.rdTgt.first) && !(rec.a.trigger.rdDraw && rec.a.trigger.rdDraw.nth);   // P31b: 'their second card each turn' counts per drawer   // P31 "first upkeep each turn": per table turn, in fits      // "their first … spell each turn" counts per caster (P29 nth)
     if (once && !doOnce && src.used['t' + rec.idx] === this.turnKey) return null;
     if (rec.check && !rec.check(this, ctx)) return null;       // a keyword's own "if"
     if (tc && !konrad(rec, 'creature_card_gy')) {      // Syr Konrad's "condition" is the rest of his trigger, read in _emit
@@ -2505,7 +2530,7 @@ class Game {
     const { src, rec } = x || q;
     if (src && src.def) this.exercise(src.def);
     // An "if" clause is checked again as the ability resolves.
-    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) ? null : rec.a.trigger.condition;
     if (this.table && tc && !konrad(rec, 'creature_card_gy') && F.condition(this, tc, ctx) !== true) return;
     if (effects.fizzles(this, ctx)) { this.note(`  ↳ ${src.def.name}'s trigger fizzles (no legal target)`); return; }
     const rk = 'r' + rec.idx + ':' + this.turnKey;
@@ -2525,9 +2550,24 @@ class Game {
    * ability, a copy or a change of target now aims at, on its own side. `spell` is the spell object, or null for an ability.
    */
   becameTargets(objs, spell, ctx) {
-    if (objs && objs.length && ctx) WARD.trigger(this, objs, ctx);       // ward (702.21): one trigger per instance, on the warded permanent's controller
-    if (!objs || !objs.length || !this.listens('becomes_target')) return;
-    for (const x of new Set(objs)) if (x && !x.kind && x.zone === 'battlefield' && x.def) { const h = x.home || this; h.emit('becomes_target', { obj: x, controller: 'you', spell: spell || null, caster: this, itemCtx: ctx || null }); }
+    if (!spell && ctx && ctx.trigger && ctx.abilityText && !/\btargets?\b/i.test(ctx.abilityText.replace(/^[^,]*,/, ''))) return;
+    if (objs && objs.length && ctx) WARD.trigger(this, objs, ctx);       // ward (702.21): one trigger per instance, on the warded permanent's controller; sits on the same event as read/trigger_becomes_target.js
+    if (!this.listens('becomes_target')) return;
+    // A triggered ability whose words name no target has none (115.1): "that creature" is the event's object, picked for the
+    // effect, not targeted (Willbreaker, Fractured Loyalty would otherwise set themselves off for ever).
+    // P31b (read/trigger_becomes_target.js): each permanent and each player aimed at becomes the target, on its controller's
+    // side (Table#forward gives the others the event as an opponent's); what aims at it and who controls that ride along, and
+    // each object keeps this turn's list (TBT.firstFits: "for the first time each turn").
+    const perms = [...new Set(objs || [])].filter(x => x && !x.kind && !x.player && x.zone === 'battlefield' && x.def);
+    const players = new Set();
+    if (ctx && ctx.tpPick) for (const p of ctx.tpPick.values()) { if (!p) continue; const h = p.self ? this : p.opp ? (p.opp.game || p.opp) : null; if (h && h.emit) players.add(h); }
+    if (ctx && ctx.picked) for (const xs of ctx.picked.values()) for (const p of xs || []) if (p && p.player && p.player.emit) players.add(p.player);
+    if (!perms.length && !players.size) return;
+    const entry = { spell: spell || null, ability: spell ? null : ctx && ctx.trigger ? 'triggered' : 'activated', caster: this, copy: !!(spell && spell.isCopy), aimed: perms.concat([...players]) };
+    const turn = this.table ? this.table.turnId() : this.turnKey;
+    const logOf = x => { if (!x.tgtLog || x.tgtLog.turn !== turn) x.tgtLog = { turn, list: [] }; x.tgtLog.list.push(entry); return x.tgtLog.list; };
+    for (const x of perms) { const h = x.home || this; h.emit('becomes_target', Object.assign({ obj: x, controller: 'you', itemCtx: ctx || null, entry, log: logOf(x) }, entry)); }
+    for (const h of players) h.emit('becomes_target', Object.assign({ player: h, controller: 'you', itemCtx: ctx || null, entry, log: logOf(h) }, entry));
   }
   /** The permanents an announced ctx aims at. */
   aimedBy(ctx) { return ctx && ctx.picked ? [...ctx.picked.values()].flat().filter(x => x && !x.kind) : []; }
@@ -6768,6 +6808,8 @@ const ONE_OR_MORE = /^whenever one or more\b/i;
 const BATCH_REFERS = /\b(?:that many|those|them|they|each of them|that much|for each|the number)\b/i;
 /** P12: an enters trigger whose data condition only restates its head ("enters untapped", "from a graveyard"): read/trigger_etb.js took it. */
 function castCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'cast_spell' && !rec.keyword && tr.rdCast && tr.rdCast.condRead); }
+function drawCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'draw' && !rec.keyword && tr.rdDraw && tr.rdDraw.condRead); }
+function tgtCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'becomes_target' && !rec.keyword && tr.rdTgt && tr.rdTgt.condRead); }
 function landCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'landfall' && !rec.keyword && tr.rdLand && tr.rdLand.condRead); }
 function stepCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && !rec.keyword && tr.rdStep && tr.rdStep.condRead && tr.rdStep.step === tr.event); }
 function castNth(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'cast_spell' && !rec.keyword && tr.rdCast && tr.rdCast.nth); }
