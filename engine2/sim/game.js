@@ -93,7 +93,7 @@ function noMaxHandDef(d) {
 /** A grant that is not a keyword on a permanent: the player's, cards' in a zone, spells', a cast permission, or unread. */
 const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
 const KW_TRIG = new Set(['annihilator', 'extort', 'evolve', 'melee', 'dethrone', 'vanishing']);
-const offPermanent = rd => !!rd && (!!rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere' || rd.form === 'spell_kw' || rd.form === 'card_suspend' || rd.form === 'spell_next' || rd.form === 'spell_turn' || rd.form === 'cast_flash' || rd.form === 'flash_turn');
+const offPermanent = rd => !!rd && (!!rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere' || rd.form === 'spell_kw' || rd.form === 'card_suspend' || rd.form === 'spell_next' || rd.form === 'spell_turn' || rd.form === 'fb_turn' || rd.form === 'fb_target' || rd.form === 'cast_flash' || rd.form === 'flash_turn');
 const TYPE_PLURAL = { creature: 'creatures', artifact: 'artifacts', enchantment: 'enchantments', instant: 'instants', sorcery: 'sorceries', planeswalker: 'planeswalkers', land: 'lands', battle: 'battles', kindred: 'kindred' };
 function grantStatic(ch, rd, src) {
   if (!rd || offPermanent(rd)) return;
@@ -1564,18 +1564,8 @@ class Game {
   addMod(obj, mod) { if (mod && mod.ts == null) mod.ts = BLANK.stamp(this); if (mod && mod.by) Object.defineProperty(mod, 'by', { value: mod.by, enumerable: false });   // whose effect (a Game): kept off JSON (a cycle)
     (obj.mods = obj.mods || []).push(mod); this.dirty(); }
   /** Unearth granted to a creature card in this graveyard (Dregscape Sliver, Sedris: read/grant_keyword.js card_grant): its cost, or null. */
-  unearthGrant(obj) {
-    if (!obj || obj.zone !== 'graveyard' || !obj.def.isCreature) return null;
-    for (const src of this.bf) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
-      if (e.op !== 'grant_keyword' || String(e.keyword || '').toLowerCase() !== 'unearth') continue;
-      const rd = RD_GK.read(e, rec.a, src.def);
-      if (rd.form !== 'card_grant' || src.neutered || !this.active(src, rec)) continue;
-      const f = (e.target && e.target.object) || rec.a.applies_to;   // "Each Sliver creature card …": the data's subject
-      if (f && !F.matches(this, Object.assign({}, f, { zone: null, all: false, controller: null }), obj, src)) continue;
-      return rd.cost;
-    }
-    return null;
-  }
+  unearthGrant(obj) { const rd = obj && obj.zone === 'graveyard' && obj.def.isCreature ? this.grantKwCard(obj, 'unearth') : null; return rd ? rd.cost : null; }
+
   /** Can this graveyard card be cast with flashback: its own, or granted this turn (Snapcaster Mage, effects grant_ability)? */
   /**
    * Escape granted to a graveyard card it doesn't have itself (Underworld Breach, The Master of Keys: a static of this
@@ -1596,7 +1586,25 @@ class Game {
     }
     return null;
   }
-  hasFlashback(obj) { return obj.zone === 'graveyard' && (obj.def.alternative.some(a => a.name === 'flashback') || (!!obj.fbGrant && obj.fbGrant === (this.table ? this.table.turnId() : this.turnKey))); }
+  hasFlashback(obj) {
+    if (obj.zone !== 'graveyard') return false;
+    if (obj.def.alternative.some(a => a.name === 'flashback')) return true;
+    const now = this.table ? this.table.turnId() : this.turnKey;
+    if (obj.fbGrant && obj.fbGrant === now) return true;
+    return !!this.grantKwCard(obj, 'flashback');      // "… has flashback" (Lier), while it is on the battlefield
+  }
+  /** A static of this player's permanents granting keyword `kw` to the card `obj` in its zone (read/grant_keyword.js card_grant): its rd, or null. */
+  grantKwCard(obj, kw) {
+    for (const src of this.bf) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword' || String(e.keyword || '').toLowerCase() !== kw) continue;
+      const rd = RD_GK.read(e, rec.a, src.def);
+      if (rd.form !== 'card_grant' || src.neutered || !this.active(src, rec)) continue;
+      const f = (e.target && e.target.object) || rec.a.applies_to;
+      if (f && !F.matches(this, Object.assign({}, f, { zone: null, all: false, controller: null }), obj, src)) continue;
+      return rd;
+    }
+    return null;
+  }
 
   // ── life & winning ────────────────────────────────────────────────────────
   livingOpps() { return this.opps.filter(o => !o.dead); }

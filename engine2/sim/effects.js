@@ -2879,6 +2879,24 @@ const OPS = {
     // "The next noncreature spell you cast this turn has cascade" (Dark Apostle), "as you cast spells from your hand this turn,
     // they gain cascade" (Yidris): for this turn (Game#spellGrantsNow)
     // "… it gains suspend" (Suspend, Epochrasite, Kang Prime): the card this ability just exiled (702.62b; Game#hasSuspend)
+    if (rd.form === 'fb_turn') {
+      if (ctx.announcing) return false;
+      // the cards there as it resolves (611.2c), each castable this turn as Snapcaster's target is (obj.fbGrant)
+      const key = g.table ? g.table.turnId() : g.turnKey, f = Object.assign({}, (e.target && e.target.object) || {}, { zone: null, all: false, controller: null });
+      const cs = g.you.graveyard.filter(o => o !== ctx.src && F.matches(g, f, o, ctx.src));
+      for (const o of cs) o.fbGrant = key;
+      g.note(`    ${cs.length} card${cs.length === 1 ? '' : 's'} in ${g.name}'s graveyard gain flashback until end of turn`);
+      return cs.length > 0;
+    }
+    if (rd.form === 'fb_target') {
+      const f = Object.assign({}, (e.target && e.target.object) || {}, { zone: null, controller: null, all: false });
+      const cands = g.you.graveyard.filter(o => o !== ctx.src && !o.def.alternative.some(a => a.name === 'flashback') && F.matches(g, f, o, ctx.src));
+      const [o] = chosen(g, e, ctx, () => { if (!cands.length) return []; const x = g.pilot.chooseFlashbackGrant ? g.pilot.chooseFlashbackGrant(g, cands, ctx.src) : cands[0]; return x && cands.includes(x) ? [x] : []; });
+      if (ctx.announcing || !o || o.zone !== 'graveyard') return false;
+      o.fbGrant = g.table ? g.table.turnId() : g.turnKey;
+      g.note(`    ${o.def.name} gains flashback until end of turn`);
+      return true;
+    }
     if (rd.form === 'card_suspend') {
       if (ctx.announcing) return false;
       const cs = [...new Set([].concat(ctx.last || [], ctx.exiled || []))].filter(o => o && o.zone === 'exile');

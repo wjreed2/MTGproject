@@ -230,6 +230,18 @@ function read(e, a, def) {
   // (Ninja Teen: cards.js def.gySneak, Game#ninjutsu), "Artifact cards and red creature cards in your hand have warp {2}{R}"
   // (Tannuk: live/legal.js altOf, `cost`).
   if (rd.kw === 'sneak' && kind === 'static' && /\bcreature cards in your graveyard have sneak\b/i.test(at)) { rd.form = 'card_grant'; rd.zone = 'graveyard'; rd.cost = param || null; return (e.rd = rd); }
+  // Flashback granted to graveyard cards, its cost their mana cost (702.34): a static "Each instant and sorcery card in your
+  // graveyard has flashback" (Lier): 'card_grant' (Game#hasFlashback); "… gains flashback until end of turn" (Past in Flames,
+  // Will of the Jeskai): 'fb_turn' (the cards there as it resolves get obj.fbGrant); "target … card … gains flashback" (Sphinx of Forgotten Lore):
+  // 'fb_target' (obj.fbGrant, as Snapcaster's). Any other cost is not read.
+  if (rd.kw === 'flashback') {
+    const la = String(at || '').toLowerCase();
+    if (!/\bthe flashback cost is equal to (?:its|that card's|their) mana cost\b/.test(la)) { rd.unread = 'granted flashback: its cost not read: ' + la.slice(0, 120); return (e.rd = rd); }
+    if (kind === 'static' && /\bcards? in your graveyard ha(?:s|ve) flashback\b/.test(la)) { rd.form = 'card_grant'; rd.zone = 'graveyard'; return (e.rd = rd); }
+    if (kind !== 'static' && /\btarget [a-z ]*cards? in your graveyard gains flashback until end of turn\b/.test(la)) { rd.form = 'fb_target'; return (e.rd = rd); }
+    if (/\beach [a-z ]*cards? in your graveyard gains? flashback until end of turn\b/.test(la)) { rd.form = 'fb_turn'; return (e.rd = rd); }
+    rd.unread = 'granted flashback: ' + la.slice(0, 120); return (e.rd = rd);
+  }
   // Unearth granted to graveyard cards: "Each Sliver creature card in your graveyard has unearth {2}" (Dregscape Sliver),
   // "Each creature card in your graveyard has unearth {2}{B}" (Sedris): `cost`; read by Game#unearthGrant.
   if (rd.kw === 'unearth' && kind === 'static' && /\bcreature cards? in your graveyard ha(?:s|ve) unearth\b/i.test(at)) {
