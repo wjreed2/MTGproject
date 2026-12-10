@@ -21,6 +21,7 @@
 //     who        sacrifice: 'you' | 'opp' | 'any' (who sacrificed it)
 //     during     'combat' | 'your_turn' | 'opp_turn'
 //     withoutDying  "leave the battlefield without dying"
+//     toHand     "is / are returned to [your] hand" (an ltb to a hand)
 //     orExile    "dies or is put into exile": the exile half is its own record (event exiled), not read here
 //     pair       the other event of an "enters or dies" head (that half is its own record)
 //     kw         a keyword's own trigger (soulshift, afterlife, modular, recover, haunt, …): its keyword part decides
@@ -125,6 +126,17 @@ function readHead(text, def, ev) {
     const r = readSubject(s, rd);
     if (r.unread) return { unread: head };
     if (rd.whose) return { unread: head };                // "sacrifice a creature an opponent controls": not a sacrifice wording we know
+    return rd;
+  }
+  // ---- "whenever one or more noncreature permanents are returned to hand", "a permanent is returned to your hand"
+  m = /^(when|whenever) (.+?) (?:is|are) returned to (your|its owner'?s|their owners?'?|a player'?s)? ?hands?( from the battlefield)?$/.exec(head);
+  if (m) {
+    rd.hear = ['ltb']; rd.toHand = true; if (m[3] === 'your') rd.owner = 'you';
+    let subj = m[2]; const x = /^(this [a-z]+|~) or (another .+)$/.exec(subj);
+    if (x) { rd.orSelf = true; subj = x[2]; }
+    const r = readSubject(subj, rd);
+    if (r.unread) return { unread: head.slice(0, 120) };
+    if (!rd.whose) rd.whose = 'any';
     return rd;
   }
   m = VERB.exec(head);
@@ -280,6 +292,7 @@ function fits(g, rd, evt, src, F, event) {
   const G = mine ? g : ((evt.opp && evt.opp.game) || g);
   if (rd.who) { if (rd.who === 'you' && !mine) return false; if (rd.who === 'opp' && mine) return false; }
   if (rd.withoutDying && evt.to === 'graveyard') return false;
+  if (rd.toHand && evt.to !== 'hand') return false;
   if (rd.self || (rd.orSelf && o === src)) {
     if (o !== src || !mine) return false;
   } else if (rd.attached) {
