@@ -179,6 +179,10 @@ function searchWords(s, rd) {
   let each = null;
   { const em = /^for (?:a|an) ([a-z' -]+?) card,? and(\/or)? (?:a|an) ([a-z' -]+?) card\b/.exec(rest);
     if (em) { const d1 = descOf(em[1]), d2 = descOf(em[3]); if (d1 && d2 && !d1.any && !d2.any) { each = [d1.alts, d2.alts]; rest = 'for ' + (em[2] ? 'up to ' : '') + 'two ' + em[1] + ' or ' + em[3] + ' cards' + rest.slice(em[0].length); } } }
+  // "a snow permanent card, a legendary card, or a Saga card" (Search for Glory): one card that fits any of them
+  if (!each) { const om = /^for ((?:(?:a|an) [a-z' -]+? card, )+)or (?:a|an) ([a-z' -]+?) card\b/.exec(rest);
+    if (om) { const ws = om[1].split(/,\s*/).filter(Boolean).map(x => x.replace(/^(?:a|an) /, '').replace(/ card$/, '')).concat([om[2]]);
+      if (ws.length >= 3 && ws.every(w => { const d = descOf(w); return d && !d.any; })) rest = 'for a ' + ws.join(' or ') + ' card' + rest.slice(om[0].length); } }
   // three or more: "a white card, a blue card, a black card, a red card, and a green card" (Conflux), "an Island card, a Swamp
   // card, and a Mountain card" (Gem of Becoming): one of each
   if (!each) { const lm = /^for ((?:(?:a|an) [a-z' -]+? card, )+)and (?:a|an) ([a-z' -]+?) card\b/.exec(rest);

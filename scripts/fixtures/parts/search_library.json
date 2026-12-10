@@ -4040,6 +4040,36 @@
      "Hill Giant"
     ]
    }
+  },
+  {
+   "card": "Search for Glory",
+   "variation": "find: one card fitting any of three descriptions (the legendary one)",
+   "text": "Search your library for a snow permanent card, a legendary card, or a Saga card, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Tiamat"
+      ]
+     }
+    },
+    {
+     "cast": "me:Search for Glory"
+    },
+    {
+     "where": {
+      "me:Tiamat": "hand",
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Tiamat"
+    ]
+   }
   }
  ]
 }
