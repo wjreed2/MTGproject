@@ -117,6 +117,7 @@ const TESTS = [
   "sim-part-storm-test.js",
   "sim-part-keyword-test.js",
   "sim-part-keyword-p39-test.js",
+  "sim-part-keyword-p40-test.js",
   "sim-part-copy_spell-whose-test.js",
   "sim-part-free-condition-ai-test.js",
   "sim-playtest-rh-test.js",
