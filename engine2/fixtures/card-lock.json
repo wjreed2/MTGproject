@@ -476,7 +476,9 @@
      "the engine can't yet do: You may put a land card from among them onto the battlefield."
     ],
     "Clockspinning": [
+     "the deck check never saw this work: Choose a counter on target permanent or suspended card.",
      "the deck check never saw this work: Remove that counter from that permanent or card or put another of those counters on it.",
+     "the engine can't yet do: Choose a counter on target permanent or suspended card.",
      "the engine can't yet do: Remove that counter from that permanent or card or put another of those counters on it."
     ],
     "Deep-Sea Kraken": [
@@ -539,7 +541,8 @@
      "the engine can't yet do: Allons-y! — Whenever you attack, exile cards from the top of your library until you exile a nonland card. Put three time counters on it. If it doesn't have suspend, it gains suspend. Timey-Wimey — {7}: Time travel three times. Activate only as a sorcery."
     ],
     "Time Beetle": [
-     "the deck check never saw this work: Parallel Universe — Whenever this creature deals combat damage to a player, time travel."
+     "the deck check never saw this work: Parallel Universe — Whenever this creature deals combat damage to a player, time travel.",
+     "the engine can't yet do: Skulk (This creature can't be blocked by creatures with greater power.) Parallel Universe — Whenever this creature deals combat damage to a player, time travel."
     ],
     "Timebender": [
      "the deck check never saw this work: When this creature is turned face up, choose one —",
@@ -555,7 +558,8 @@
      "the engine can't yet do: • Remove X time counters from target permanent or suspended card."
     ],
     "Wibbly-wobbly, Timey-wimey": [
-     "the deck check never saw this work: Time travel."
+     "the deck check never saw this work: Time travel.",
+     "the engine can't yet do: Time travel. Draw a card."
     ],
     "Wild-Magic Sorcerer": [
      "the engine can't yet do: The first spell you cast from exile each turn has cascade."
@@ -824,7 +828,7 @@
      "the deck check never saw this work: Each player chooses a creature or planeswalker they control, then sacrifices the rest."
     ],
     "Umbra Mystic": [
-     "the deck check never saw this work: Auras attached to permanents you control have umbra armor."
+     "the engine can't yet do: Auras attached to permanents you control have umbra armor."
     ]
    }
   },
@@ -2024,7 +2028,9 @@
      "the engine can't yet do: III — Draw two cards for each opponent who controls fewer creatures than you."
     ],
     "Clockspinning": [
+     "the deck check never saw this work: Choose a counter on target permanent or suspended card.",
      "the deck check never saw this work: Remove that counter from that permanent or card or put another of those counters on it.",
+     "the engine can't yet do: Choose a counter on target permanent or suspended card.",
      "the engine can't yet do: Remove that counter from that permanent or card or put another of those counters on it."
     ],
     "Dance of the Manse": [
@@ -2626,15 +2632,10 @@
      "the deck check never saw this work: {2}, {T}: This land becomes a copy of target land, except it has this ability.",
      "the engine can't yet do: {T}: Add {C}. {2}, {T}: This land becomes a copy of target land, except it has this ability."
     ],
-    "Ugin, Eye of the Storms": [
-     "the deck check never saw this work: When you cast this spell, exile up to one target permanent that's one or more colors.",
-     "the engine can't yet do: When you cast this spell, exile up to one target permanent that's one or more colors."
-    ],
     "Ugin, the Ineffable": [
      "the deck check never saw this work: When that token leaves the battlefield, put the exiled card into your hand.",
      "the deck check never saw this work: −3: Destroy target permanent that's one or more colors.",
-     "the engine can't yet do: When that token leaves the battlefield, put the exiled card into your hand.",
-     "the engine can't yet do: −3: Destroy target permanent that's one or more colors."
+     "the engine can't yet do: When that token leaves the battlefield, put the exiled card into your hand."
     ],
     "Ugin, the Spirit Dragon": [
      "the deck check never saw this work: −10: You gain 7 life, draw seven cards, then put up to seven permanent cards from your hand onto the battlefield.",
@@ -3710,6 +3711,7 @@
    "problems": {
     "Agitator Ant": [
      "the deck check never saw this work: At the beginning of your end step, each player may put two +1/+1 counters on a creature they control.",
+     "the engine can't yet do: At the beginning of your end step, each player may put two +1/+1 counters on a creature they control.",
      "the engine can't yet do: Goad each creature that had counters put on it this way."
     ],
     "Anya, Merciless Angel": [
@@ -4371,8 +4373,7 @@
     "Ugin, the Ineffable": [
      "the deck check never saw this work: When that token leaves the battlefield, put the exiled card into your hand.",
      "the deck check never saw this work: −3: Destroy target permanent that's one or more colors.",
-     "the engine can't yet do: When that token leaves the battlefield, put the exiled card into your hand.",
-     "the engine can't yet do: −3: Destroy target permanent that's one or more colors."
+     "the engine can't yet do: When that token leaves the battlefield, put the exiled card into your hand."
     ],
     "Ugin's Insight": [
      "the deck check never saw this work: Scry X, where X is the greatest mana value among permanents you control, then draw three cards.",
