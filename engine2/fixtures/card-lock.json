@@ -330,7 +330,6 @@
    "hash": "229019b5d596eac59d6d6abaaf46049f07ecef0b",
    "problems": {
     "Archdruid's Charm": [
-     "the deck check never saw this work: It deals damage equal to its power to target creature you don't control.",
      "the deck check never saw this work: Put it onto the battlefield tapped if it's a land card.",
      "the deck check never saw this work: • Search your library for a creature or land card and reveal it.",
      "the engine can't yet do: • Search your library for a creature or land card and reveal it."
@@ -1732,9 +1731,6 @@
      "the deck check never saw this work: Pay six {E}, Sacrifice this enchantment: Draw three cards.",
      "the engine can't yet do: Pay six {E}, Sacrifice this enchantment: Draw three cards."
     ],
-    "Galvanic Discharge": [
-     "the deck check never saw this work: Galvanic Discharge deals that much damage to that permanent."
-    ],
     "Guide of Souls": [
      "the deck check never saw this work: Whenever another creature you control enters, you gain 1 life and get {E} (an energy counter).",
      "the engine can't yet do: Whenever another creature you control enters, you gain 1 life and get {E} (an energy counter)."
@@ -2973,9 +2969,7 @@
      "the engine can't yet do: When you do, Craig Boone deals damage equal to the number of quest counters on it to up to one target creature unless that creature's controller has Craig Boone deal that much damage to them."
     ],
     "Desdemona, Freedom's Edge": [
-     "the deck check never saw this work: The escape cost is equal to its mana cost plus exile two other cards from your graveyard.",
      "the deck check never saw this work: Whenever Desdemona attacks, target creature card in your graveyard that's an artifact or that has mana value 3 or less gains escape until end of turn.",
-     "the engine can't yet do: The escape cost is equal to its mana cost plus exile two other cards from your graveyard.",
      "the engine can't yet do: Whenever Desdemona attacks, target creature card in your graveyard that's an artifact or that has mana value 3 or less gains escape until end of turn."
     ],
     "Diamond City": [
@@ -4664,7 +4658,8 @@
      "the deck check never saw this work: Untap that creature."
     ],
     "Star Athlete": [
-     "the deck check never saw this work: Its controller may sacrifice it."
+     "the deck check never saw this work: If they don't, this creature deals 5 damage to that player.",
+     "the deck check never saw this work: Whenever this creature attacks, choose up to one target nonland permanent."
     ],
     "Vulshok Battlemaster": [
      "the deck check never saw this work: When this creature enters, attach all Equipment on the battlefield to it.",
