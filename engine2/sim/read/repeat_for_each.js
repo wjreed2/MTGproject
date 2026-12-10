@@ -59,6 +59,10 @@ function readWords(s, e, a, kind) {
   if (kind === 'static' && PUMP.readEach(e, s) && /\bgets? [+-]\d+\/[+-]\d+ for each\b/.test(s)) return { form: 'by', by: 'pump' };
   if (e.n && e.n.kind === 'count' && e.n.of && sub.length === 1 && sub0.op === 'damage' && sub0.n && /^(?:equal to )?its power$/i.test(sub0.n.formula || '') && /\beach\b[^.]*\bdeals? damage equal to its power\b/.test(s)) return { form: 'power_sum', plain: /^its power$/i.test(sub0.n.formula || '') };
   if (sub.length === 1 && (sub0.op === 'create_token' || sub0.op === 'copy_permanent') && (m = /^for each (creature |artifact )?token you control, create a token that'?s a copy of that (?:permanent|creature|artifact)$/.exec(s))) return { form: 'copy_tokens', type: m[1] ? m[1].trim() : null };
+  // "For each artifact you control, create a token that's a copy of it" (Saheeli, the Gifted) / "For each creature token on the
+  // battlefield, its controller creates a token that's a copy of that creature" (Parallel Evolution): the copy part does the
+  // whole "for each" (read/copy_permanent.js form 'each', P25b): the sub runs once
+  if (sub.length === 1 && sub0.op === 'copy_permanent' && /^for each (?:non[a-z]+ )?[a-z]+ you control, create a token that'?s a copy of it$|^for each creature token on the battlefield, its controller creates a token that'?s a copy of that creature$/.test(s)) return { form: 'copy_each' };
   // "For each token you control of the chosen type that entered this turn, create a token that's a copy of it" (Renewed
   // Solidarity): the tokens the data's count filter names (rd.filter)
   if (sub.length === 1 && (sub0.op === 'create_token' || sub0.op === 'copy_permanent') && /^for each token you control of the chosen type that entered this turn, create a token that'?s a copy of it$/.test(s) && e.n && e.n.of) return { form: 'copy_tokens', filter: true };
