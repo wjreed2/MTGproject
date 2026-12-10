@@ -249,6 +249,9 @@ function buildDef(entry) {
   require('./read/prevent_damage').parse(def);  // P22: every prevention / redirection wording (how much, to whom, from which sources, what follows), read once (e.rd, def.rdPrev)
   require('./read/regenerate').parse(def);      // P22: which permanent a regeneration shield goes on (e.rd)
   require('./read/replacement').parse(def);     // P22: every replacement ability (a.rdRep, def.rdReps: zone changes, draws, auto-regeneration)
+  // P24: every granted ability (who gets it, for how long, what it is), read once (e.rd). Last: the quoted ability's own
+  // effects are read again by the readers above, with the quoted words as their ability's text.
+  require('./read/grant_ability').parse(def);
   return def;
 }
 

@@ -1,0 +1,392 @@
+'use strict';
+/**
+ * The part `grant_ability` (P24): an ability GIVEN to a permanent, a card or a player, read once when the card is loaded.
+ * (Granted keywords are read/grant_keyword.js.) read(e, a, def, where) writes `e.rd`; the code that gives the ability
+ * (rules.js classifyStatic → Game#rules, Game#continuous, Game#audit; effects.js OPS.grant_ability) reads these fields only.
+ *
+ *   rd.standing  true: a static ability of a permanent (the grant lasts while the source is there: rd.st says what it is);
+ *                false: the effect of a spell or of an ability that resolves (rd.form says what it does)
+ *
+ *   rd.st        a standing grant, the shape Game#rules files:
+ *     grant_activated { attached | filter, a, text, condition }   a quoted activated ability; `a` is an ability record
+ *                    { kind, cost, effects, text } whose cost and timing are read by read/activated.js (a.rd) and whose
+ *                    effects are the card data's own (each read by its own reader): there is no second parser here
+ *     grant_mana      { attached | filter, tap, sac, any, anyColour, own, oneColour, units, n, condition, only }
+ *     grant_trigger   { attached | filter, event, holder, condition, rec }   holder: an event about the player (upkeep,
+ *                    life gained …), so every permanent that has the ability triggers
+ *     grant_static    the quoted static's effects are applied to what has it (Game#continuous); its "you" is that
+ *                    permanent's controller. outward (+ attached): a static about OTHER permanents ("Creature tokens you
+ *                    control get +2/+2"): each permanent that has it is the source
+ *   A granted trigger is read only when it is about the permanent that has it ("Whenever this creature …") or its
+ *   controller's step; one that watches other things ("Whenever a creature dies, …") is unread (its head is a trigger
+ *   reader's). rd.parked: words acted on elsewhere or not at all, untested here: unread for the lock, unchanged in play.
+ *     extra_land { n } | lantern | treasure_double | attack_trigger_extra | spell_trigger_extra | src_trigger_extra |
+ *     trigger_extra (read/trigger_etb.js extraOf) | creature_forests | land_type { unit } | moot | read_elsewhere { by }
+ *
+ *   rd.form      a grant that resolves:
+ *     trigger      a quoted triggered ability on a permanent: until 'eot' | 'next_turn' | 'permanent', event, hostIs
+ *                  ('target' its own target, 'that' the object the effect before it handled, 'self' this permanent)
+ *     self_ability "This Saga gains '{T}: Add {C}'": mana (true / false), a (the ability record, as above)
+ *     activated    a quoted activated ability on a permanent until the grant ends (Retraction Helix): a, until, hostIs
+ *     (trigger and activated: targeted — the permanent is a target, chosen as the spell or ability goes on the stack)
+ *     static_now   a quoted static until end of turn: its effects, aimed where the grant is
+ *     player_trigger  "Until end of turn, whenever a creature you control [with power N or less] deals combat damage to
+ *                  a player, …": the player has it (maxPower)
+ *     flashback    "Target instant or sorcery card in your graveyard gains flashback until end of turn" (its mana cost)
+ *     emblem       'You get an emblem with "…"': text, how ('kernel': read from the emblem's words by the kernel; 'static':
+ *                  a standing source of pumps and keywords in the command zone, Game#addEmblem)
+ *     draw_watch   Tamiyo, Field Researcher's +1 (n targets)
+ *     goaded { forGood } | goad | suspect { targeted } | goad_suspected | monarch | coward | extra_land_turn
+ *                  other mechanics the card data files as a granted ability
+ *
+ *   rd.unread    the words, when not understood: nothing is given, the gap is recorded, the lock keeps the card unverified
+ */
+const RM = require('./add_mana');
+const RS = require('./restriction');
+const RA = require('./activated');
+const { listOf } = require('./clauses');
+
+const lc = s => String(s || '').toLowerCase();
+const WORD_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
+const restrictionKeywords = (e, a) => (e && e.op === 'restriction' && e.restriction_kind ? RS.of(e, a).kws : null);
+
+/** The ability text inside the quotation marks, or the whole text when the data already stripped them. */
+function quoted(t) {
+  t = String(t || '');
+  const q = /"([^"]+)"/.exec(t);
+  return (q ? q[1] : t).trim();
+}
+
+/** Kernel trigger events a granted trigger can use (data event → the event the kernel emits). */
+const OBJECT_EVENTS = { etb: 'etb', dies: 'dies', ltb: 'ltb', attack: 'attack', block: 'block', becomes_blocked: 'becomes_blocked', deal_combat_damage: 'deal_combat_damage', deals_damage: 'deals_damage', dealt_damage: 'dealt_damage', becomes_tapped: 'becomes_tapped' };
+const PLAYER_EVENTS = new Set(['upkeep', 'end_step', 'lifegain', 'turn_begins', 'begin_combat', 'draw_step']);
+
+/** Is the grant written for the permanent this Aura / Equipment is on? */
+const ATTACHED = /\b(enchanted|equipped) (creature|permanent|land|artifact)\b/;
+
+/**
+ * The granted activated ability as an ability record: its cost in the card data's cost shape, its words, the data's own
+ * effects. read/activated.js reads the cost and the timing from it exactly as it reads a printed ability.
+ */
+function abilityOf(gr, sub, text, kind) {
+  const q = quoted(text);
+  const other = String(gr.cost_other || '').trim();
+  const cost = {};
+  const mana = String(gr.cost_mana || '').replace(/\{T\}/gi, '').toUpperCase();
+  if (mana) cost.mana = mana;
+  if (gr.cost_tap) cost.tap = true;
+  if (/^sacrifice (this|it)\b[^,]*$/i.test(other)) cost.sacrifice = { or_self: true };
+  else if (other) cost.other = other;
+  return { kind: kind || 'activated', cost, effects: sub, text: q };
+}
+
+/**
+ * Is the quoted trigger about the permanent that has it ("Whenever this creature attacks, …")? A trigger that watches
+ * something else ("Whenever a creature dies, untap this creature", Thornbite Staff) needs its head read like a printed
+ * trigger's, which the grant's data does not carry: unread.
+ */
+const HOLDER_HEAD = /^(?:[a-z' -]+ — )?when(?:ever)? (?:this (?:creature|permanent|land|artifact|enchantment|equipment|vehicle|token|aura|saga)|it|that (?:creature|permanent)|either of those creatures|(?:equipped|enchanted) (?:creature|permanent|land))\b/;
+function aboutHolder(qt, def) {
+  if (HOLDER_HEAD.test(qt)) return true;
+  const nm = lc(def && def.name).split(/[ ,]/)[0];
+  return !!nm && nm.length > 2 && (qt.startsWith('whenever ' + nm + ' ') || qt.startsWith('when ' + nm + ' '));
+}
+/** A granted static's effect about the permanent that has it (no subject of its own, or "this creature"). */
+const inward = x => !x.target || !x.target.object || !!x.target.object.or_self || /^(this|it)\b/.test(lc(x.target.object.text).trim());
+/** …and one about other permanents ("Creature tokens you control get +2/+2", "Equipped creature gets +1/+1"). */
+const outward = x => (x.op === 'pump' || x.op === 'grant_keyword') && !!x.target && !!x.target.object && !x.target.object.or_self && (!!x.target.object.all || /^(equipped|enchanted) (creature|permanent)$/.test(lc(x.target.object.text).trim()));
+
+/** A granted ability in the structured shape: grant_ability { granted: { kind, event, cost_* }, sub: [effects] }. */
+function structured(a, e, f, def) {
+  const gr = e.granted, sub = e.sub || [];
+  if (!gr || !gr.kind) return null;
+  const before = lc(String(a.text || '').split('"')[0]);
+  const attached = ATTACHED.test(before) || /\b(enchanted|equipped) (creature|land|permanent|artifact)\b/.test(lc(f.text));
+  const filter = attached ? null : (Object.keys(f).length ? f : null);
+  if (!attached && !filter) return null;
+  const qt = lc(quoted(e.text || a.text));
+  const cond = e.condition || null;                                   // "As long as you control six or more lands, lands you control have …": Game#rules checks it
+  if (gr.kind === 'static') {
+    if (!sub.length || (e.condition && sub.some(x => x.condition))) return null;
+    if (!sub.every(x => x.op === 'pump' && x.pump || x.op === 'grant_keyword' && x.keyword || restrictionKeywords(x, a))) return null;
+    if (sub.every(inward)) return { kind: 'grant_static' };
+    // the permanent that has it is the source of a static about others (Inspiring Leader, Rune of Might on an Equipment)
+    if (sub.every(outward) && !sub.some(x => x.condition) && (!e.condition || /^as long as enchanted permanent is an equipment$/.test(lc(e.condition.text).trim()))) return { kind: 'grant_static', outward: true, attached };
+    return null;
+  }
+  if (!sub.length) return null;
+  if (gr.kind === 'triggered') {
+    const ev = OBJECT_EVENTS[gr.event];
+    if (ev && !aboutHolder(qt, def)) return null;
+    if (ev) return { kind: 'grant_trigger', filter, attached, event: ev, condition: cond, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: { event: ev, subject: { or_self: true }, controller_scope: 'you' }, effects: sub, text: quoted(e.text || a.text) } } };
+    if (PLAYER_EVENTS.has(gr.event)) return { kind: 'grant_trigger', filter, attached, event: gr.event, holder: true, condition: cond, rec: { granted: true, idx: 'gs:' + qt.slice(0, 60), a: { trigger: { event: gr.event, controller_scope: 'you' }, effects: sub, text: quoted(e.text || a.text) } } };
+    return null;
+  }
+  if (gr.kind === 'activated' || gr.kind === 'mana') {
+    const other = lc(gr.cost_other).trim();
+    const sac = /^sacrifice (this|it)\b/.test(other);
+    if (/\{q\}/i.test(gr.cost_mana || '')) return null;
+    const mana = String(gr.cost_mana || '').replace(/\{T\}/gi, '').toUpperCase() || null;
+    if (gr.kind === 'mana' || sub.every(x => x.op === 'add_mana')) {
+      if (other && !sac) return null;
+      const am = sub.find(x => x.op === 'add_mana');
+      if (!am || mana) return null;
+      // restricted mana (Nexos: "Spend this mana only on costs that contain {X}"): granted with the restriction read
+      let only = null;
+      if (sub.some(x => x.op === 'restriction') || /spend this mana only|can'?t be spent/.test(qt)) {
+        const sp = RM.spend(RM.spendSentence(qt) || (sub.find(x => x.op === 'restriction') || {}).text || '');
+        if (sp.unread || sp.freeze) return null;
+        only = sp;
+      }
+      const k = RM.kindOf(am, qt), rd = am.rd || RM.read(am, qt);
+      const n = am.n && am.n.kind === 'fixed' ? am.n.value : rd.n || 1;
+      if (k !== 'fixed' && k !== 'any' && k !== 'identity' && k !== 'own_colours') return null;   // a granted "chosen colour" ability: not a plain grant
+      const units = RM.units(k === 'fixed' ? rd : { colours: 'fixed', once: ['WUBRG'] }, n, {});
+      // "…have '{T}: Add one mana of any of this creature's colors'" (Katilda): each creature's own colours (Game#sources).
+      return units ? { kind: 'grant_mana', filter, attached, tap: gr.cost_tap !== false, sac, any: k !== 'fixed', anyColour: k === 'any', own: k === 'own_colours', oneColour: !!rd.oneColour, units, n, condition: cond, only } : null;
+    }
+    // The cost and the timing are the activated reader's (read/activated.js), on the quoted words: what it cannot read,
+    // or an ability the engine runs through a keyword path of its own, is not granted.
+    const ab = abilityOf(gr, sub, e.text || a.text);
+    const ra = RA.read(ab, null);
+    if (!ra || ra.unread || ra.elsewhere || ra.zone !== 'battlefield') return null;
+    return { kind: 'grant_activated', filter, attached, cost: ab.cost, a: ab, effects: sub, text: e.text || a.text, condition: cond };
+  }
+  return null;
+}
+
+/**
+ * Words the card data files as a granted ability that another part of the engine reads from the card itself: the grant
+ * has nothing to give. `by` names who reads it.
+ */
+const ELSEWHERE = [
+  // [pattern, who reads it, which words: 'cat' effect+ability run together, 'sp' with a space, 'first' the effect's or else the ability's]
+  [/no maximum hand size/, 'no_max_hand', 'cat'],
+  [/activate the loyalty abilities of planeswalkers you control twice each turn/, 'loyalty_twice', 'first'],
+  [/creature cards? in your graveyard ha(s|ve) encore/, 'graveyard_keyword', 'first'],
+  [/each player may play an additional land on each of their turns/, 'land_plays', 'sp'],
+  [/creature cards in your graveyard have sneak|cast creature spells from your graveyard using their sneak abilities/, 'ninjutsu', 'sp'],
+  [/^you may activate abilities of creatures you control as though those creatures had haste\.?$/, 'haste_abilities', 'first'],
+  [/assigns combat damage equal to its toughness rather than its power|can attack as though they didn'?t have defender/, 'combat', 'first'],
+  [/^\s*start your engines!?\s*(start your engines!?\s*)?$|has all activated abilities of all [a-z]+ cards in (your graveyard|all graveyards)|if this card is in your opening hand[^.]*you may begin the game with|enchanted permanent is a colou?rless land with|^\{t\}: add \{c\}$|as you cascade, you may put a land card|nonland permanent cards in your graveyard have retrace|nonartifact spells you cast have improvise|choose a background|^partner with\b/, 'card', 'sp'],
+];
+function elsewhereOf(e, a) {
+  const et = lc(e.text), at = lc(a.text);
+  if (/^start your engines!?$/.test(at.trim())) return 'speed';
+  if (/^(choose a background|partner with [^.]+|partner)\.?$/.test((et || at).replace(/\s*\(.*$/, '').trim())) return 'deck_building';
+  // "…have '{T}: Untap …during each other player's untap step'" (Urban Burgeoning): Game#_othersUntap, read/untap.js
+  if ((e.sub || []).length && e.sub.every(x => x.op === 'untap' && x.rd && x.rd.form === 'step')) return 'untap_step';
+  for (const [re, by, how] of ELSEWHERE) if (re.test(how === 'cat' ? et + at : how === 'sp' ? et + ' ' + at : (et || at).trim())) return by;
+  return null;
+}
+
+/** A static grant_ability effect → what Game#rules files, or null (unread). */
+function staticOf(a, e, def) {
+  const text = lc(e.text) + ' ' + lc(a.text);
+  const f = (e.target && e.target.object) || a.applies_to || {};
+  const types = (f.types || []).map(lc);
+  // Read where they apply: granted prowl (Game#prowlCost), doubled room abilities (effects venture), Ranar's free foretell.
+  if (/\bspells you cast have prowl \{|room abilities of dungeons you own trigger an additional time|the first card you foretell each turn costs \{0\}/.test(text)) return { kind: 'read_elsewhere', by: 'card' };
+  let m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(text);
+  if (m) return { kind: 'extra_land', n: WORD_NUM[m[1]] || 1 };
+  if (/creatures you control can boast twice during each of your turns rather than once/.test(text)) return { kind: 'read_elsewhere', by: 'boast' };   // Game#activatable (Birgi)
+  {
+    const ct = lc(e.condition && e.condition.text) + ' ' + text + ' ' + (e.sub || []).map(x => lc(x.text)).join(' ');
+    if (/if a creature attacking causes a triggered ability of a permanent you control to trigger/.test(ct)) return { kind: 'attack_trigger_extra' };   // Isshin
+    if (/if you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger/.test(ct)) return { kind: 'spell_trigger_extra' };   // Veyran
+    // "If a triggered ability of a Shaman or another Wizard you control / equipped creature / a creature you control with
+    // power 2 or less triggers, that ability triggers an additional time" (Harmonic Prodigy, Wizard's Staff, Delney).
+    const sm = /if a triggered ability of (.+?) triggers, that ability triggers an additional time/.exec(lc(a.text) + ' ' + lc(e.text));
+    if (sm) {
+      const attached = /\b(equipped|enchanted) creature\b/.test(sm[1]);
+      const base = Object.assign({}, a.applies_to || (e.target && e.target.object) || {});
+      if (!attached && !base.types && !base.sub && !base.colors && !base.power_cmp) return null;
+      if (base.text && (base.types || base.sub || base.colors || base.power_cmp)) delete base.text;
+      delete base.all;
+      return { kind: 'src_trigger_extra', attached, filter: attached ? null : base, another: /\banother\b/.test(sm[1]) };
+    }
+    // Panharmonicon's family is read by read/trigger_etb.js extraOf (what enters, whose).
+    if (/entering(?: the battlefield)?(?: under your control)?(?: or leaving the battlefield)? causes a triggered ability of a permanent you control to trigger/.test(ct)) { const x = require('./trigger_etb').extraOf(ct); return x && !x.unread ? x : null; }
+  }
+  if (types.length === 1 && types[0] === 'land' && /\{t\}: add one mana of any colou?r/.test(text)) return { kind: 'lantern' };
+  if ((f.sub || []).map(lc).includes('treasure') && /add two mana of any one colou?r/.test(text)) return { kind: 'treasure_double' };
+  // Nothing a sorcery-speed pilot with no blockers to face can use.
+  if (/as though (it|they) had flash|any time you could cast an instant|can block an additional creature|have "?ward|has "?ward/.test(text)) return { kind: 'moot' };
+  if (/nontoken creatures you control are forest lands in addition/.test(text)) return { kind: 'creature_forests' };   // Ashaya
+  m = /each land is an? (plains|island|swamp|mountain|forest) in addition/.exec(text);
+  if (m) return { kind: 'land_type', unit: { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' }[m[1]] };
+  // The granted ability's shape and effects are structured: they are what is granted.
+  if (e.granted) { const sg = structured(a, e, f, def); if (sg) return sg; }
+  const attachedHere = () => /^(enchanted|equipped) /.test(text.trim()) || /\b(enchanted|equipped) (creature|land|permanent|artifact)\b/.test(lc(f.text));
+  // A granted trigger whose shape the data left out: 'has "Whenever this creature attacks, create a Treasure token."'
+  {
+    const q = /(?:^|")\s*(?:has |have |gains? )?"?when(?:ever)? (?:this creature|this permanent|it) (attacks|dies|deals combat damage to a player(?: or planeswalker)?|deals damage to a player|enters|blocks)\b/.exec(lc(e.text) || '');
+    if (q && e.sub && e.sub.length) {
+      const attached = attachedHere();
+      const filter = attached ? null : (Object.keys(f).length ? f : null);
+      if (attached || filter) {
+        const event = /^attacks/.test(q[1]) ? 'attack' : /^dies/.test(q[1]) ? 'dies' : /^deals combat/.test(q[1]) ? 'deal_combat_damage' : /^deals/.test(q[1]) ? 'deals_damage' : /^enters/.test(q[1]) ? 'etb' : 'block';
+        return { kind: 'grant_trigger', filter, attached, event, rec: { granted: true, idx: 'gt', a: { trigger: { event, subject: { or_self: true }, controller_scope: 'you' }, effects: e.sub, text: e.text || a.text } } };
+      }
+    }
+  }
+  // A granted activated ability whose shape the data left out: 'have "{T}: Add {G}."' / 'have "{T}: Target player mills…"'.
+  // The mana it adds is the add_mana reader's; any other effect must be the data's own (e.sub).
+  m = /"?((?:\{[^}]+\}(?:, )?)+)(, sacrifice this (?:artifact|token|creature|permanent))?: ([^"]+?)\.?"?\s*$/.exec(lc(e.text) || lc(a.text));
+  if (m) {
+    const syms = m[1].match(/\{[^}]+\}/g) || [];
+    const tap = syms.includes('{t}');
+    const mana = syms.filter(x => x !== '{t}').join('').toUpperCase();
+    if (syms.some(x => x === '{q}')) return null;
+    const attached = attachedHere() || ATTACHED.test(lc(String(a.text || '').split('"')[0]));
+    const filter = attached ? null : (Object.keys(f).length ? f : null);
+    if (!attached && !filter) return null;
+    const add = /^add (.+)$/.exec(m[3].trim());
+    if (add && !mana) {
+      const rd = RM.read({ mana: add[1] }, ''), k = rd.colours, n = rd.n || 1;
+      if (k !== 'fixed' && k !== 'any' && k !== 'identity') return null;
+      const units = RM.units(k === 'fixed' ? rd : { colours: 'fixed', once: ['WUBRG'] }, n, {});
+      if (units) return { kind: 'grant_mana', filter, attached, tap, sac: !!m[2], any: k !== 'fixed', anyColour: k === 'any', oneColour: !!rd.oneColour, units, n };
+      return null;
+    }
+    if (!m[2] && e.sub && e.sub.length) {
+      const ab = { kind: 'activated', cost: Object.assign({}, mana ? { mana } : {}, tap ? { tap: true } : {}), effects: e.sub, text: quoted(e.text || a.text) };
+      const ra = RA.read(ab, null);
+      if (!ra || ra.unread || ra.elsewhere) return null;
+      return { kind: 'grant_activated', filter, attached, cost: ab.cost, a: ab, effects: e.sub, text: e.text || a.text };
+    }
+  }
+  const by = elsewhereOf(e, a);
+  if (by) return { kind: 'read_elsewhere', by };
+  return null;
+}
+
+const untilOf = e => (e.duration === 'permanent' || e.duration === 'while_condition' ? 'permanent' : e.duration === 'until_your_next_turn' ? 'next_turn' : 'eot');
+const EMBLEMS_READ = [/^you may cast spells from your hand without paying their mana costs\.?$/i, /^instant and sorcery spells you cast have storm\.?/i];
+const DRAW_WATCH = /^whenever either of those creatures deals combat damage, you draw a card\.?$/i;
+
+/** A grant_ability effect that resolves → { form, … } or null (unread). */
+function formOf(a, e, def) {
+  const text = String(e.text || ''), at = String((a && a.text) || ''), gr = e.granted, sub = e.sub || [];
+  const obj = (e.target && e.target.object) || null;
+  const kw = lc(e.keyword).trim();
+  if (DRAW_WATCH.test(text.trim()) && obj) return { form: 'draw_watch', n: (e.target && e.target.n_targets) || 2 };
+  // 'You get an emblem with "…"' (114.1): the quoted ability is the emblem's, an object in the command zone for the rest of
+  // the game. Read: the two the kernel reads from the emblem's words, and a static ability whose effects are pumps and
+  // keyword grants over a group ("Creatures you control get +2/+2 and have flying"): the emblem is a standing source.
+  { const src = [text, at].find(t => /\byou get an emblem with "/i.test(t || '')) || '';
+    const em = /\byou get an emblem with "([^"]+)"/i.exec(src);
+    if (em && (/\bemblem\b/i.test(text) || (text.trim() && lc(em[1]).includes(lc(text).trim().replace(/\.$/, ''))))) {
+      if (EMBLEMS_READ.some(re => re.test(em[1]))) return { form: 'emblem', text: em[1], how: 'kernel' };
+      if (gr && gr.kind === 'static' && sub.length && sub.every(x => ((x.op === 'pump' && x.pump) || (x.op === 'grant_keyword' && x.keyword && !x.keyword_param)) && !x.condition && x.target && x.target.object && x.target.object.all && !x.target.object.text))
+        return { form: 'emblem', text: em[1], how: 'static' };
+      return null;
+    } }
+  if (kw === 'flashback' && obj && obj.zone === 'graveyard' && /equal to its mana cost/i.test(text + ' ' + (e.keyword_param || '') + ' ' + at)) return { form: 'flashback', targeted: /\btarget\b/i.test(text) };
+  if (kw === 'goad' || /\b(are|is) goaded\b/i.test(text)) return { form: 'goaded', forGood: /rest of the game|permanent/i.test(text + ' ' + (e.duration || '')), parked: true };
+  if (/^(then )?suspect (up to one )?(target creature|it|that creature)\b/i.test(text.trim())) return { form: 'suspect', targeted: /\btarget\b/i.test(text) };
+  if (/^(then )?goad all suspected creatures\.?$/i.test(text.trim())) return { form: 'goad_suspected' };
+  if (/\bbecomes? the monarch\b/i.test(text)) return { form: 'monarch' };
+  if (/\bbecomes? a coward\b/i.test(text)) return { form: 'coward' };
+  if (/additional lands? this turn/i.test(text)) return { form: 'extra_land_turn' };
+  if (/^(then )?goad (target|each|all|up to|that|it\b|them\b)/i.test(text.trim())) return { form: 'goad' };
+  if (gr && gr.kind === 'static' && sub.length && sub.every(x => (x.op === 'pump' && x.pump) || (x.op === 'grant_keyword' && x.keyword) || restrictionKeywords(x, { text })) && !sub.some(x => x.condition)) return untilOf(e) === 'eot' && !e.condition && !/ and each other /i.test(String((obj && obj.text) || '')) ? { form: 'static_now' } : null;   // for good, or "unless …": not read
+  const until = untilOf(e);
+  { const m = /^whenever a creature you control (?:with power (\d+) or less )?deals combat damage to a player, .+$/i.exec(text.trim());
+    if (m && gr && gr.kind === 'triggered' && gr.event === 'deal_combat_damage' && sub.length && until === 'eot') return { form: 'player_trigger', maxPower: m[1] != null ? +m[1] : null, until }; }
+  // Who gets it: the words outside the quotation marks (a "target" inside them is the granted ability's own).
+  const ot = String((obj && obj.text) || '').trim();
+  const outside = at.split('"')[0];
+  const hostIs = /^(?:it|that [a-z]+)$/i.test(ot) ? 'that' : obj && obj.or_self && !(e.target && e.target.n_targets) ? 'self' : obj && obj.all ? 'each' : 'target';
+  const targeted = hostIs === 'target' && (!!(e.target && e.target.n_targets) || /\btarget\b/i.test(ot) || /\btarget\b/i.test(outside));
+  if (gr && gr.kind === 'triggered' && gr.event && sub.length) {
+    const qt = lc(quoted(text));
+    // about the permanent that has it; or about its controller's own step, on the permanent the effect before it handled
+    if (OBJECT_EVENTS[gr.event] && aboutHolder(qt, def)) return { form: 'trigger', event: gr.event, until, hostIs, targeted };
+    if ((gr.event === 'end_step' || gr.event === 'upkeep') && hostIs === 'that' && /^at the beginning of your (end step|upkeep), /.test(qt)) return { form: 'trigger', event: gr.event, until, hostIs, targeted, step: true };
+    return null;
+  }
+  if (gr && (gr.kind === 'mana' || gr.kind === 'activated') && sub.length && obj && obj.or_self && until === 'permanent') {
+    const mana = gr.kind === 'mana' || sub.every(x => x.op === 'add_mana');
+    const ab = abilityOf(gr, sub, text, mana ? 'mana' : 'activated');
+    // the record the kernel has always kept for these: mana and tap only
+    ab.cost = Object.assign({}, gr.cost_mana ? { mana: gr.cost_mana } : {}, gr.cost_tap ? { tap: true } : {});
+    ab.text = text;
+    return { form: 'self_ability', mana, a: ab, until };
+  }
+  // 'Until end of turn, target creature gains "{T}: Return target nonland permanent to its owner's hand."' (Retraction
+  // Helix): the creature has the ability while the grant lasts. Its cost and timing are the activated reader's.
+  if (gr && gr.kind === 'activated' && sub.length && !sub.every(x => x.op === 'add_mana') && hostIs !== 'each') {
+    const ab = abilityOf(gr, sub, text, 'activated');
+    const ra = RA.read(ab, null);
+    if (ra && !ra.unread && !ra.elsewhere && ra.zone === 'battlefield') return { form: 'activated', a: ab, until, hostIs, targeted };
+  }
+  return null;
+}
+
+/** e.rd for a grant_ability effect of ability `a` (cached on the effect). where: the def list the ability is filed in. */
+function read(e, a, def, where) {
+  if (!e || e.op !== 'grant_ability') return null;
+  a = a || {};
+  const key = String(e.text || '') + '|' + String(a.text || '').length + '|' + (where || '') + '|' + ((def && def.name) || '');
+  if (e.rd && (e.rd.key === key || !where)) return e.rd;
+  // A static ability of a permanent stands while the permanent does; everything else resolves (a spell's effects are
+  // filed as a static ability of the card too).
+  const standing = (where === 'statics' || (!where && a.kind === 'static')) && !!def && !!def.isPermanent;
+  const rd = { key, standing, st: null, form: null, unread: null };
+  let st = null, fm = null;
+  try { st = staticOf(a, e, def); } catch (_) { st = null; }
+  try { fm = formOf(a, e, def); } catch (_) { fm = null; }
+  rd.st = st;
+  if (fm) Object.assign(rd, fm);
+  else if (/emblem/i.test(String(e.text || ''))) rd.unreadKind = 'emblem';
+  if (standing ? !st : !fm) rd.unread = String(e.text || a.text || '(no words)').slice(0, 200);
+  // Parked (PLAYBOOK, Tails): words the kernel acts on somewhere else, or not at all, that no row of this part's table
+  // checks. What the kernel does with them is unchanged (st / form stay); the card is not counted verified.
+  else if (standing ? (st.kind === 'moot' || st.kind === 'read_elsewhere') : fm.parked) { rd.unread = String(e.text || a.text || '(no words)').slice(0, 200); rd.parked = standing ? st.kind + (st.by ? ':' + st.by : '') : fm.form; }
+  Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
+  return rd;
+}
+/** The reading of an effect the kernel meets (read at load; a copy made at run time is read as it is met). */
+function of(e, a, def) { return (e && e.rd) || read(e, a, def); }
+
+/**
+ * The quoted ability is an ability in its own right (113.6): its effects are read by their own readers with ITS words as
+ * the ability's text, exactly as a printed ability's are (no second parser). Those readers ran over the card with the
+ * whole granting sentence as the text; here each runs once more over a stand-in card that holds only the granted ability.
+ */
+const SUB_READERS = ['branch', 'grant_keyword', 'put_counter', 'create_token', 'draw', 'restriction', 'damage', 'exile', 'copy_spell', 'destroy', 'gain_life', 'play_from_zone',
+  'search_library', 'sacrifice_forced', 'discard', 'bounce', 'tuck', 'tap', 'untap', 'reanimate', 'prevent_damage', 'regenerate', 'add_mana', 'pump'];
+const LISTS = ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities'];
+function grantedAbility(e, a) {
+  const gr = e.granted, text = quoted(e.text || (a && a.text));
+  if (e.rd && e.rd.st && e.rd.st.a) return e.rd.st.a;                 // the activated ability as Game#grantedAbilities hands it out
+  if (e.rd && e.rd.a && e.rd.form === 'activated') return e.rd.a;
+  if (gr.kind === 'triggered') return { kind: 'triggered', trigger: { event: gr.event, subject: { or_self: true }, controller_scope: 'you' }, effects: e.sub, text };
+  if (gr.kind === 'activated' || gr.kind === 'mana') return abilityOf(gr, e.sub, text, gr.kind);
+  return { kind: gr.kind || 'static', effects: e.sub, text };
+}
+function readGranted(e, a, def) {
+  if (!e.granted || !e.granted.kind || !(e.sub || []).length) return;
+  // "This creature" inside the quotation marks is the permanent that has the ability (the ability's own source), whatever
+  // the grant's sentence is about: the data's filter for it says so.
+  for (const x of listOf(e.sub, [])) { const o = x.target && x.target.object; if (o && !o.or_self && !o.all && /^this (creature|permanent|land|artifact|enchantment|token|equipment|vehicle)$/.test(lc(o.text).trim())) o.or_self = true; }
+  const A = grantedAbility(e, a);
+  const list = A.kind === 'triggered' ? 'triggers' : A.kind === 'static' ? 'statics' : A.kind === 'mana' ? 'manaAbilities' : 'activated';
+  const mini = Object.create(def);
+  for (const k of LISTS) mini[k] = [];
+  mini[list] = [{ a: A, idx: 'granted' }];
+  mini.abilities = [A];
+  for (const r of SUB_READERS) { try { require('./' + r).parse(mini); } catch (err) { if (process.env.GA_DEBUG) console.log('readGranted', r, def.name, err.message); } }
+}
+
+function parse(def) {
+  if (!def) return def;
+  for (const k of LISTS) for (const rec of def[k] || []) {
+    const a = rec && (rec.a || rec); if (!a) continue;
+    for (const e of listOf(a.effects || [], [])) if (e.op === 'grant_ability') { read(e, a, def, k); readGranted(e, a, def); }
+  }
+  return def;
+}
+
+module.exports = { read, of, parse, quoted, staticOf, formOf, abilityOf, EMBLEMS_READ, DRAW_WATCH };
