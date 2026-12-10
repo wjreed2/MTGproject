@@ -489,6 +489,15 @@ function quantity(g, n, ctx, dflt) {
     return L.filter(o => (!n.nontoken || !o.isToken) && (n.noun === 'permanent' || n.noun === 'creature' ? (n.noun === 'permanent' || o.def.isCreature || (o.def.types && o.def.types.has('creature'))) : true) && (!n.yours || (ctx.diedCtl && ctx.diedCtl.get(o)) === g)).length;
   }
   if (!n) return dflt === undefined ? 1 : dflt;
+  // P29: "for each color of mana spent to cast that spell" (Magmablood Archaic), "the number of colors of mana spent to cast it",
+  // converge's "X, where X is the number of colors of mana spent to cast this spell" (Painful Truths): the colours the payment
+  // spent (Game#settleSpent obj.spentAs). "that spell / it" in a cast trigger is the spell cast (ctx.evt.obj); "this spell" the spell itself.
+  { const t = String(n.formula || '') || (n.kind === 'x' && ctx && !(ctx.x > 0) ? String(ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def && ctx.src.def.text) || '') : '');
+    const cm = /\b(?:for each|the number of) colou?rs? of mana spent to cast (it|that spell|this spell)\b/i.exec(t);
+    if (cm && (n.formula || /\bwhere x is the number of colou?rs of mana spent to cast this spell\b/i.test(t))) {
+      const o = cm[1].toLowerCase() !== 'this spell' && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.spentAs ? ctx.evt.obj : ctx && ctx.src;
+      if (o && Array.isArray(o.spentAs)) return new Set(o.spentAs.filter(c => 'WUBRG'.includes(c))).size;
+    } }
   // Join forces: "starting with you, each player may pay any amount of mana … X is the total amount of mana paid this way"
   // (Minds Aglow): the payments are made once, as it resolves (Game#joinForces), before anything uses X.
   if (/\btotal amount of mana paid this way\b/i.test(String(n.formula || '')) || (n.kind === 'x' && !n.formula && ctx && /\bwhere x is the total amount of mana paid this way\b/i.test(ctx.abilityText || ''))) return ctx && g.joinForces ? g.joinForces(ctx) : null;
@@ -844,6 +853,7 @@ function evalRd(g, rd, ctx, src) {
     case 'opp_cast_colour': return !!g.table && g.table.games.some(h => h !== g && rd.cols.some(c => (h.castKinds || {})['colour:' + c + ':' + g.table.turnId()]));     // Game#noteFlashCast keeps each player's casts by colour
     case 'control_colour': return g.bf.some(o => rd.cols.some(c => (o.def.colors || []).includes(c)));
     case 'control_kw': return g.bf.some(o => (rd.what === 'permanent' || g.isCreature(o)) && (rd.kw === 'flash' ? o.def.keywords.has('flash') : g.hasKw(o, rd.kw)));
+    case 'snow_spent': { const o = evo || src; if (!o) return undefined; return (o.spentSnow || []).some(c => (o.def.colors || []).includes(c)); }
     case 'mana_spent': { const o = evo || src; if (!o) return undefined; const ok = (o.manaSpent || 0) >= rd.n; return rd.neg ? !ok : ok; }
     case 'gy_count': {
       const one = (o, w) => w === 'permanent' ? o.def.isPermanent : w === 'historic' ? (o.def.isLegendary || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'))
@@ -873,6 +883,9 @@ function evalRd(g, rd, ctx, src) {
           return g.table ? [g].concat(g.livingOpps().map(p => p.game).filter(Boolean)).some(x => x.lostThisTurn() >= rd.n) : (g.lostThisTurn() >= rd.n || g.opps.some(o => (o.lostKey === g.turnKey ? o.lostTurn : 0) >= rd.n));
         case 'lost_none': return g.lostThisTurn() === 0;
         case 'no_spell': return g.you.spellsThisTurn === 0;
+        case 'spells_other': return (g.you.spellsThisTurn || 0) >= rd.n + 1;       // P29: the spell this is about is one of them
+        case 'cast_kind': { const CS = require('./read/trigger_cast_spell'), f = CS.readSpellWords(rd.kind); if (f.unread) return undefined;
+          return (g.you.castLog || []).some(e => e.def && CS.spellFits(g, f, { def: e.def, kicked: e.kicked }, null, null)); }
         case 'token': return (g.tokensThisTurn || 0) > 0;
         case 'land_entered': return g.landEnteredKey === (g.table ? g.table.turnId() : g.turnKey);   // Game#move
         case 'sacrificed': return !!(g.sacTurn && g.sacTurn.key === g.turnKey && (g.sacTurn.words.has(rd.word) || rd.word === 'permanent'));
@@ -1224,7 +1237,7 @@ function condition(g, cond, ctx) {
     if (!!W(146)) return !!g.table && g.table.dayNight === 'night';
     if (!!W(147)) return !(g.table && g.table.dayNight);
     if (!!W(148)) return !!g.table && g.table.lastTurnSpells === 0;
-    if (!!W(149)) return !!g.table && (g.table.lastTurnSpells || 0) >= 2;
+    if (!!W(149)) return !!g.table && (g.table.lastTurnMax || 0) >= 2;        // "a player cast two or more": one player's (Table#dayNightStep)
     // Offspring is filed as a kicker: "if you paid the offspring cost", "if it was cast with its offspring cost paid".
     // "attacks you or a planeswalker you control" (Sarkhan the Masterless): the attack is aimed at you.
     if (!!W(150)) return !!(ctx && ctx.evt && ctx.evt.victim === g);

@@ -165,6 +165,7 @@ const TESTS = [
   "sim-part-grant_keyword-2-test.js",
   "sim-part-activated-test.js",
   "sim-part-trigger_etb-test.js",
+  "sim-part-trigger_cast_spell-test.js",
   "sim-part-life-test.js scripts/fixtures/parts/life.json",
   "sim-part-search_library-test.js scripts/fixtures/parts/search_library.json",
   "sim-part-named-cost-gy-exile-test.js",

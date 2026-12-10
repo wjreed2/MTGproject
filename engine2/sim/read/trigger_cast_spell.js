@@ -1,0 +1,433 @@
+'use strict';
+// P29 trigger:cast_spell. Every wording decision about WHEN a cast trigger fires ("whenever you cast …", "when you cast this
+// spell", "whenever an opponent casts …", "whenever you cast or copy …") is read here, once, into fields on the trigger
+// (rec.a.trigger.rdCast); Game#_emit decides from those fields only (fits()).
+//
+//   rd = {
+//     self      "when you cast this spell / ~": the spell's own casting (it triggers from the stack, 601.2i / 603.2)
+//     who       'you' | 'opp' | 'any' | 'other' (another player) | 'enchanted' (enchanted player) | 'chosen' (the chosen player)
+//     copy      "cast or copy", "casts or copies": a copy put on the stack hears it too (707.10: a copy is not cast)
+//     alts      what was cast, any of: [{ noun: 'spell' | 'permanent' | <card type> | <subtype>, all: [also required], adj }]
+//     adj       qualifiers on every alternative: colours (any of) / both (all of) / notColours / colourless / multicolour /
+//               nColours {op, n} / notTypes / notSubs / historic / legendary / outlaw / kicked / mv {op, n} / mvOdd / mvEven /
+//               power {op, n} / xCost ("with {X} in its mana cost") / kws (has flying / convoke / flash …) /
+//               chosenColour / chosenType / notOwned ("you don't own") / other ("another spell": not this card)
+//     nth       { n, not, f: { alts, adj } }: "your second spell each turn",
+//               "their first noncreature spell each turn", "your first spell during each opponent's turn",
+//               "a spell other than your first spell each turn" (not)
+//     from      'hand' | 'not_hand' | 'graveyard' | 'exile' | 'library' | 'not_exile': the zone it was cast from (601.2a)
+//     during    'your_turn' | 'opp_turn' | 'their_turn' | 'combat' | 'your_main'
+//     targets   { k: 'self' | 'own_creature' | 'creature' | 'not_own_creature' | 'perm_types', types, only, single, min }:
+//               "that targets this creature", "that targets only ~", "that targets only a single creature you control"
+//     kw        the keyword whose trigger this is (storm, ripple, cascade, extort, demonstrate, gravestorm, increment, prowess …)
+//     pair      the other event of a "when this enters and whenever you cast …" head (that half is another record)
+//     paidBySrc "when you spend this mana to cast …": the source's own mana paid for the spell (obj.paidWith)
+//     alias     another event the data filed as a cast trigger (countered_spell, play_from_exile): Game#_emit's aliasOf decides
+//     copyWatch "whenever you copy a spell" (read/copy_spell.js): never from a cast
+//     condRead  the data's trigger condition only restates the head ("your second spell each turn"): not evaluated again
+//     unread    the words not understood: the trigger never fires and Game#skip records the gap
+//   }
+//
+// The doubling static is read here too: Veyran's "If you casting or copying an instant or sorcery spell causes a triggered
+// ability of a permanent you control to trigger, that ability triggers an additional time" (extraOf: rules.js, grant_ability.js).
+
+const SUBS = new Set(require('../subtypes.json'));
+const F0 = { hasSub: (...a) => require('../filter').hasSub(...a) };   // (lazy: filter.js requires this file)
+const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const ORD = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5 };
+const TYPES = new Set(['creature', 'artifact', 'enchantment', 'planeswalker', 'battle', 'instant', 'sorcery', 'kindred', 'tribal', 'land']);
+const COLOURS = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+const SPELL_KWS = new Set(['flying', 'flash', 'convoke', 'cascade', 'infect', 'trample', 'haste', 'deathtouch', 'lifelink', 'storm', 'affinity', 'delve', 'improvise', 'kicker', 'flashback']);
+// Keyword cast triggers: what the keyword means (702.*); the game runs most of them by their own code (Game#cast).
+const KW = {
+  storm: { self: true }, gravestorm: { self: true }, ripple: { self: true }, cascade: { self: true }, demonstrate: { self: true },
+  conspire: { self: true }, replicate: { self: true }, casualty: { self: true }, 'myriad': null,
+  extort: { who: 'you', alts: [{ noun: 'spell', all: [] }] },
+  increment: { who: 'you', alts: [{ noun: 'spell', all: [] }] },
+  prowess: { who: 'you', alts: [{ noun: 'spell', all: [] }], adj: { notTypes: ['creature'] } },
+};
+
+const lc = s => String(s || '').toLowerCase();
+const num = w => (NUM[w] != null ? NUM[w] : /^\d+$/.test(w) ? +w : null);
+function sing(w) {
+  if (TYPES.has(w) || SUBS.has(w)) return w;
+  for (const c of [w.replace(/ies$/, 'y'), w.replace(/ves$/, 'f'), w.replace(/es$/, ''), w.replace(/s$/, '')]) if (c && (TYPES.has(c) || SUBS.has(c))) return c;
+  return null;
+}
+function names(def) {
+  const out = new Set();
+  for (const n of [def && def.name, def && def.frontName, def && def.faceName].concat(String((def && def.name) || '').split(' // '))) {
+    if (!n) continue; const l = lc(n).trim(); if (!l) continue;
+    out.add(l); out.add(l.split(',')[0].trim());
+  }
+  return [...out].filter(x => x.length > 2).sort((a, b) => b.length - a.length);
+}
+const esc = x => x.replace(/[.*+?^${}()|[\]\\!]/g, '\\$&');
+
+// ---------------------------------------------------------------------------------------------------- the spell's words
+// "multicolored instant or sorcery", "white or blue", "noncreature", "Spirit or Arcane", "Beast or Bird creature",
+// "phyrexian creature or artifact creature" → { alts, adj } or { unread }
+const ADJ = {
+  legendary: a => { a.legendary = true; }, nonlegendary: a => { a.legendary = false; }, historic: a => { a.historic = true; },
+  outlaw: a => { a.outlaw = true; }, colorless: a => { a.colourless = true; }, multicolored: a => { a.multicolour = true; },
+  monocolored: a => { a.mono = true; }, kicked: a => { a.kicked = true; }, permanent: a => { a.permanent = true; }, snow: a => { a.snow = true; },
+  another: a => { a.other = true; }, other: a => { a.other = true; }, adventure: a => { a.adventure = true; },
+};
+function readSpellWords(s0) {
+  let s = lc(s0).replace(/\s+/g, ' ').trim();
+  const out = { alts: [], adj: {} };
+  // after the noun
+  for (let guard = 0; guard < 6; guard++) {
+    let m;
+    if ((m = /\s+with mana value (\d+|x) or (greater|less)$/.exec(s))) out.adj.mv = { op: m[2] === 'greater' ? '>=' : '<=', n: +m[1] };
+    else if ((m = /\s+with mana value (\d+)$/.exec(s))) out.adj.mv = { op: '=', n: +m[1] };
+    else if ((m = /\s+with an? (odd|even) mana value$/.exec(s))) out.adj[m[1] === 'odd' ? 'mvOdd' : 'mvEven'] = true;
+    else if ((m = /\s+with power (\d+) or (greater|less)$/.exec(s))) out.adj.power = { op: m[2] === 'greater' ? '>=' : '<=', n: +m[1] };
+    else if ((m = /\s+with power (\d+)$/.exec(s))) out.adj.power = { op: '=', n: +m[1] };
+    else if ((m = /\s+with \{x\} in its mana cost$/.exec(s))) out.adj.xCost = true;
+    else if ((m = /\s+with a mana cost that contains \{x\}$/.exec(s))) out.adj.xCost = true;
+    else if ((m = /\s+(?:with|that has) ([a-z]+)$/.exec(s)) && SPELL_KWS.has(m[1])) (out.adj.kws = out.adj.kws || []).push(m[1]);
+    else if ((m = /\s+of the chosen colou?r$/.exec(s))) out.adj.chosenColour = true;
+    else if ((m = /\s+of the chosen type$/.exec(s))) out.adj.chosenType = true;
+    else if ((m = /\s+(?:you|they) don'?t own$/.exec(s))) out.adj.notOwned = true;
+    else if ((m = /\s+that doesn'?t share a creature type with a creature you control or a creature card in your graveyard$/.exec(s))) out.adj.newType = true;
+    else if ((m = /\s+that'?s both ([a-z]+) and ([a-z]+)$/.exec(s)) && COLOURS[m[1]] && COLOURS[m[2]]) out.adj.both = [COLOURS[m[1]], COLOURS[m[2]]];
+    else if ((m = /\s+that'?s (\w+) or more colou?rs$/.exec(s)) && num(m[1])) out.adj.nColours = { op: '>=', n: num(m[1]) };
+    else if ((m = /\s+that'?s exactly (\w+) colou?rs$/.exec(s)) && num(m[1])) out.adj.nColours = { op: '=', n: num(m[1]) };
+    else if ((m = /\s+that'?s (white|blue|black|red|green)$/.exec(s))) (out.adj.colours = out.adj.colours || []).push(COLOURS[m[1]]);
+    else break;
+    s = s.slice(0, s.length - m[0].length).trim();
+  }
+  s = s.replace(/^(?:an?|another) /, w => { if (/another/.test(w)) out.adj.other = true; return ''; });
+  s = s.replace(/\s+(?:spells?|cards?)$/, '');
+  if (s === 'spell' || s === 'card' || s === '') { out.alts.push({ noun: 'spell', all: [] }); return out; }
+  if (/\b(?:with|that|whose|named|exiled|chosen|same|equal|than|using|shares?)\b/.test(s)) return { unread: s0 };
+  const items = s.split(/,\s*(?:or\s+)?|\s+or\s+/).map(x => x.trim().replace(/^(?:an?)\s+/, '').replace(/\s+(?:spells?|cards?)$/, '')).filter(Boolean);
+  let colours = [];
+  const alts = [];
+  for (const it of items) {
+    const ws = it.split(' ');
+    if (ws.every(w => COLOURS[w])) { colours = colours.concat(ws.map(w => COLOURS[w])); continue; }      // "white or blue …"
+    const alt = { noun: null, all: [], adj: {} };
+    if (colours.length) { alt.adj.colours = colours; colours = []; }
+    for (let i = 0; i < ws.length; i++) {
+      const w = ws[i], last = i === ws.length - 1;
+      if (ADJ[w]) { ADJ[w](alt.adj); if (last && !alt.noun) alt.noun = 'spell'; }
+      else if (COLOURS[w]) { (alt.adj.colours = alt.adj.colours || []).push(COLOURS[w]); if (last && !alt.noun) alt.noun = 'spell'; }
+      else if (/^non-?/.test(w)) {
+        const x = w.replace(/^non-?/, '');
+        if (COLOURS[x]) (alt.adj.notColours = alt.adj.notColours || []).push(COLOURS[x]);
+        else if (TYPES.has(x)) (alt.adj.notTypes = alt.adj.notTypes || []).push(x);
+        else if (sing(x)) (alt.adj.notSubs = alt.adj.notSubs || []).push(sing(x));
+        else return { unread: s0 };
+        if (last && !alt.noun) alt.noun = 'spell';
+      } else if (sing(w)) { if (alt.noun) alt.all.push(alt.noun); alt.noun = sing(w); }
+      else return { unread: s0 };
+    }
+    if (!alt.noun) return { unread: s0 };
+    alts.push(alt);
+  }
+  if (colours.length) alts.push({ noun: 'spell', all: [], adj: { colours } });
+  if (!alts.length) return { unread: s0 };
+  // "multicolored instant or sorcery", "adventure instant or sorcery": adjectives of the first alternative carry to bare card
+  // types after it; "Beast or Bird creature": a trailing card type carries back to bare subtypes before it.
+  const bare = a => !Object.keys(a.adj).length && !a.all.length;
+  for (let i = 1; i < alts.length; i++) if (bare(alts[i]) && TYPES.has(alts[i].noun) && Object.keys(alts[0].adj).length && TYPES.has(alts[0].noun) && alts.slice(1, i).every(bare)) alts[i].adj = Object.assign({}, alts[0].adj);
+  { const L = alts[alts.length - 1]; if (alts.length > 1 && L.all.length === 0 && TYPES.has(L.noun) && !Object.keys(L.adj).length) {} else if (alts.length > 1 && L.all.length && L.all.every(x => !TYPES.has(x)) && TYPES.has(L.noun)) for (const a of alts.slice(0, -1)) if (bare(a) && !TYPES.has(a.noun)) a.all.push(L.noun); }
+  // the subtype half of "creature spell of type X": "Faerie or Wizard permanent": a trailing 'permanent' carries back too
+  out.alts = alts;
+  const key = a => JSON.stringify(a.adj);
+  if (alts.every(a => key(a) === key(alts[0]))) { Object.assign(out.adj, alts[0].adj); for (const a of alts) delete a.adj; }
+  if (out.adj.other && alts.some(a => a.adj && a.adj.other)) return { unread: s0 };
+  for (const a of alts) if (a.adj && !Object.keys(a.adj).length) delete a.adj;
+  return out;
+}
+
+// "their first noncreature spell each turn", "your second spell each turn", "your first spell during each opponent's turn"
+function readNth(s) {
+  let m;
+  if ((m = /^(?:your|their) (first|second|third|fourth|fifth) (.*?)\s*(?:spells?)? (?:each turn|in a turn)$/.exec(s))) {
+    const f = readSpellWords((m[2] || '').trim() || 'spell');
+    if (f.unread) return { unread: s };
+    return { nth: { n: ORD[m[1]], f } };
+  }
+  // "a spell other than your first spell each turn", "a spell other than the first spell they cast each turn"
+  if ((m = /^(.+?) other than (?:your|their|the) first (?:([a-z ]+?) )?spell (?:they cast |that player casts )?each turn$/.exec(s))) {
+    const f = readSpellWords(m[1]); if (f.unread) return { unread: s };
+    return { spell: f, nth: { n: 1, not: true, f: m[2] ? readSpellWords(m[2]) : { alts: [{ noun: 'spell', all: [] }], adj: {} } } };
+  }
+  return null;
+}
+
+// "that targets this creature", "that targets only ~", "that targets a creature you control", "that targets only a single creature"
+function readTargets(s) {
+  let m;
+  if ((m = /^that targets (only )?(?:this creature|this permanent|~)$/.exec(s))) return { k: 'self', only: !!m[1] };
+  if ((m = /^with a single target$/.exec(s))) return { k: 'any', single: true, only: true };
+  if ((m = /^with (\w+) or more targets$/.exec(s)) && num(m[1])) return { k: 'any', min: num(m[1]) };
+  // "that targets [only] [a single | one or more | N or more] <nouns> [you control | you don't control | an opponent controls]"
+  if (!(m = /^that targets (only )?(a single |one or more |an? |(\w+) or more )?(.+?)( you control| you don'?t control| an opponent controls?)?$/.exec(s))) return null;
+  if (m[3] && !num(m[3])) return null;
+  const nouns = m[4].replace(/\b(\w+?)s\b/g, (w, b) => (sing(w) ? sing(w) : w)).split(/,\s*(?:or\s+)?|\s+or\s+/).map(x => x.trim());
+  const types = [], notTypes = [];
+  for (const n of nouns) {
+    const ws = n.split(' '); const last = sing(ws[ws.length - 1]) || (ws[ws.length - 1] === 'permanent' ? 'permanent' : null);
+    if (!last || ws.length > 2) return null;
+    if (ws.length === 2) { const x = /^non-?(\w+)$/.exec(ws[0]); if (!x || !TYPES.has(x[1])) return null; notTypes.push(x[1]); }
+    types.push(last);
+  }
+  const k = !m[5] ? 'perm' : /don|opponent/.test(m[5]) ? 'not_own' : 'own';
+  return { k, types, notTypes: notTypes.length ? notTypes : undefined, only: !!m[1], single: /single/.test(m[2] || ''), min: m[3] ? num(m[3]) : undefined };
+}
+
+const TAILS = [
+  [/ from anywhere other than (your hand|their hand|exile)$/, (rd, m) => { rd.from = m[1] === 'exile' ? 'not_exile' : 'not_hand'; }],
+  [/ from (?:your|their) hand$/, rd => { rd.from = 'hand'; }],
+  [/ from (?:your|a|their) graveyard$/, rd => { rd.from = 'graveyard'; }],
+  [/ from exile$/, rd => { rd.from = 'exile'; }],
+  [/ from your library$/, rd => { rd.from = 'library'; }],
+  [/ during your main phase$/, rd => { rd.during = 'your_main'; }],
+  [/ during your turn$/, rd => { rd.during = 'your_turn'; }],
+  [/ during (?:an|each) opponent'?s turn$/, rd => { rd.during = 'opp_turn'; }],
+  [/ during their turn$/, rd => { rd.during = 'their_turn'; }],
+  [/ during combat$/, rd => { rd.during = 'combat'; }],
+  [/ this turn$/, rd => { rd.thisTurn = true; }],
+];
+const WHO = [[/^you$/, 'you'], [/^an opponent$/, 'opp'], [/^each opponent$/, 'opp'], [/^a player$/, 'any'], [/^another player$/, 'other'],
+  [/^enchanted player$/, 'enchanted'], [/^the chosen player$/, 'chosen']];
+
+function headLine(text, def) {
+  let t = String(text || '').replace(/\s*\((?![^)]*\bwhen)[^)]*\)/g, '').trim();
+  { const ls = t.split('\n'); t = ls.find(x => /\bwhen(?:ever)?\b/i.test(x)) || ls[0]; }
+  let l = lc(t).replace(/^•\s*/, '');
+  for (let i = 0; i < 3; i++) l = l.replace(/^[^—|]{1,60}—\s*(?=[^—]*\bwhen)/, '');      // ability words ("{TK}{TK}{TK} — Magecraft — Whenever …")
+  return l;
+}
+// "whenever you cast an Aura, Equipment, or Vehicle spell, draw a card": the head runs to the comma after the list
+function cutHead(l) { const ps = l.split(/,\s/); let k = 0; for (let j = 1; j <= 3 && j < ps.length; j++) if (/^or (?:an? )?[a-z'-]+(?: [a-z'-]+)? spells?\b/.test(ps[j]) && ps.slice(1, j).every(p => /^(?:an? )?[a-z'-]+$/.test(p))) { k = j; break; }
+  return (k ? ps.slice(0, k).join(', ') + ', ' + ps[k] : ps[0]).replace(/[.:]$/, '').trim(); }
+function headOf(text, def) { let l = headLine(text, def); for (const n of names(def)) l = l.replace(new RegExp('(^|\\s)' + esc(n) + '(?![a-z])', 'g'), '$1~'); return cutHead(l); }
+function readHead(text, def) {
+  let l = headLine(text, def);
+  // a keyword's own trigger ("Storm", "Ripple 4", "Extort", "Cascade (When you cast this spell, …)")
+  { const k = Object.keys(KW).find(k => l === k || new RegExp('^' + k + '(?:\\s+\\d+)?\\s*(?:\\(|$|,)').test(l)); if (k && KW[k]) { const v = KW[k]; return Object.assign({ kw: k, who: 'you' }, v, { alts: v.alts ? v.alts.map(a => Object.assign({}, a)) : undefined, adj: Object.assign({}, v.adj || {}) }); } }
+  for (const n of names(def)) l = l.replace(new RegExp('(^|\\s)' + esc(n) + '(?![a-z])', 'g'), '$1~');
+  let head = cutHead(l);
+  const rd = { adj: {} };
+  // "when this creature enters and whenever you cast …", "at the beginning of your upkeep and whenever you cast …"
+  let x;
+  if ((x = /^(?:when ~ enters|when this [a-z]+ enters|when the [a-z ]+ enters?|at the beginning of your upkeep) and (whenever .+)$/.exec(head))) { rd.pair = /upkeep/.test(head) ? 'upkeep' : 'etb'; head = x[1]; }
+  // "when you cast this spell and whenever this creature attacks / and when this creature dies"
+  // "when you cast this spell and whenever this creature attacks", "whenever an opponent casts a spell during your turn and when
+  // this creature dies": the other half is its own record
+  if ((x = /^(.+?) and (?:whenever|when) (?:this creature|~) (attacks|dies)$/.exec(head))) { rd.pair = x[2] === 'attacks' ? 'attack' : 'dies'; head = x[1]; }
+  // "whenever you cast a black spell or a Swamp you control enters", "… and whenever a permanent you control enters from exile"
+  if ((x = /^(whenever you cast .+?) (?:or|and whenever) (?:an?|another) [a-z ]+ you control enters(?: from exile)?$/.exec(head))) { rd.pair = 'etb'; head = x[1]; }
+  // "whenever you play a land or cast a spell", "whenever a player plays a land from exile or casts a spell from exile"
+  if ((x = /^whenever (you|a player) plays? an? (?:legendary )?land(?: from exile)? or (casts? .+)$/.exec(head))) { rd.pair = 'landfall'; head = 'whenever ' + x[1] + ' ' + x[2]; }
+  // the data files these as cast triggers; their event is another one, decided by Game#_emit's aliasOf
+  if (/^whenever a spell or ability you control counters a spell$/.test(head)) return { alias: 'countered_spell', adj: {} };
+  if (/^whenever you copy (?:an? )?(?:instant |sorcery |instant or sorcery )?spell$/.test(head)) return { copyWatch: true, adj: {} };   // read/copy_spell.js rdCopyWatch
+  if (/^whenever you play a (?:card|land) from exile$/.test(head)) return { alias: 'play_from_exile', adj: {} };
+  if (/^whenever you roll one or more dice$/.test(head)) return { alias: 'die_roll', adj: {} };
+  // "When you spend this mana to cast a Dragon creature spell" (Lapis Orb), "When that mana is spent to cast a creature spell that
+  // shares a creature type with your commander" (Path of Ancestry): the source's own mana paid for that spell
+  if ((x = /^when (?:you spend this mana|that mana is spent) to cast (.+?)( that shares a creature type with your commander)?$/.exec(head))) {
+    const f = readSpellWords(x[1]); if (f.unread) return { unread: head.slice(0, 120) };
+    Object.assign(rd, { who: 'you', paidBySrc: true, alts: f.alts }); Object.assign(rd.adj, f.adj); if (x[2]) rd.adj.sharesCommander = true;
+    return rd;
+  }
+  // ---- self: "when you cast this spell [from your hand / from anywhere other than exile]"
+  if ((x = /^when(?:ever)? you cast (?:this spell|this card|~)(.*)$/.exec(head))) {
+    rd.self = true; rd.who = 'you';
+    let tail = x[1];
+    for (const [re, f] of TAILS) { const m = re.exec(tail); if (m) { f(rd, m); tail = tail.slice(0, m.index); } }
+    if (tail.trim()) return { unread: head.slice(0, 120) };
+    return rd;
+  }
+  const m = /^(when|whenever) (.+?) (cast or copy|casts or copies|casts?) (.+)$/.exec(head);
+  if (!m) return { unread: head.slice(0, 120) };
+  const w = WHO.find(([re]) => re.test(m[2]));
+  if (!w) return { unread: head.slice(0, 120) };
+  rd.who = w[1];
+  if (/cop/.test(m[3])) rd.copy = true;
+  let s = m[4].trim();
+  // "your first spell during each opponent's turn", "their second spell during their turn": the turn is part of the count
+  { const nm = /^((?:your|their) (?:first|second|third|fourth|fifth) .*?) (during each opponent'?s turn|during each of your turns|during their turn|during your turn)$/.exec(s);
+    if (nm) { rd.during = /opponent/.test(nm[2]) ? 'opp_turn' : /your/.test(nm[2]) ? 'your_turn' : 'their_turn'; s = nm[1] + ' each turn'; } }
+  for (let guard = 0; guard < 4; guard++) { let hit = false; for (const [re, f] of TAILS) { const mm = re.exec(s); if (mm) { f(rd, mm); s = s.slice(0, mm.index).trim(); hit = true; } } if (!hit) break; }
+  // "that targets …", "with a single target"
+  { const tm = /^(.*?spells?|.*?card|an? [a-z ]+?) ((?:that targets|with a single target|with \w+ or more targets).*)$/.exec(s); if (tm) { const tg = readTargets(tm[2]); if (!tg) return { unread: head.slice(0, 120) }; rd.targets = tg; s = tm[1]; } }
+  const nt = readNth(s);
+  if (nt && nt.unread) return { unread: head.slice(0, 120) };
+  if (nt) { rd.nth = nt.nth; const f = nt.spell || { alts: [{ noun: 'spell', all: [] }], adj: {} }; rd.alts = f.alts; Object.assign(rd.adj, f.adj); }
+  else {
+    const f = readSpellWords(s);
+    if (f.unread) return { unread: head.slice(0, 120) };
+    rd.alts = f.alts; Object.assign(rd.adj, f.adj);
+  }
+  if (rd.adj.other) { rd.other = true; delete rd.adj.other; }
+  return rd;
+}
+
+/** The data's trigger condition only restates part of the head ("your second spell each turn", "first … spell each turn"). */
+function condRestated(rd, cond, head) {
+  const c = lc(cond && cond.text).trim().replace(/[.,]$/, '');
+  if (!c) return false;
+  // the data often copies part of the head into the condition ("second spell each turn", "casts their first spell each turn",
+  // "that targets only a single creature you control", "you cast a spell from anywhere other than your hand"): words of the head
+  if (!/^(?:if|unless|as long as|only)\b/.test(c) && head && head.includes(c.replace(/^(?:whenever|when) /, ''))) return true;
+  if (rd.nth && /^(?:your|their|a player casts their|an opponent casts their) (?:first|second|third|fourth|fifth)\b.*\b(?:each turn|in a turn|during [a-z' ]+)$/.test(c)) return true;
+  if (rd.nth && /\bother than (?:your|their|the) first\b/.test(c)) return true;
+  if (rd.paidBySrc && /\bmana (?:is )?spent to cast\b|\bspend this mana\b/.test(c)) return true;
+  if (rd.from && /^(?:if you cast it )?from (?:anywhere other than )?(?:your|their|a) (?:hand|graveyard)$/.test(c)) return true;
+  if (rd.during && /^during (?:your turn|an opponent'?s turn|combat|their turn|your main phase)$/.test(c)) return true;
+  return false;
+}
+
+/** Read one trigger record (cached on the trigger, keyed by its text and condition). */
+function read(rec, def) {
+  const tr = rec && rec.a && rec.a.trigger;
+  if (!tr) return { unread: '(no trigger)' };
+  const key = String(rec.a.text || '') + '\u0001' + ((tr.condition && tr.condition.text) || '');
+  if (tr.rdCast && tr.rdCast.key === key && !(tr.rdCopyWatch && !tr.rdCast.copyWatch)) return tr.rdCast;
+  let rd;
+  if (tr.rdCopyWatch) rd = { copyWatch: true, adj: {} };
+  else rd = readHead(rec.a.text, def);
+  if (!rd.unread) rd.condRead = condRestated(rd, tr.condition, headOf(rec.a.text, def));
+  Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
+  Object.defineProperty(tr, 'rdCast', { value: rd, enumerable: false, configurable: true, writable: true });
+  return rd;
+}
+
+/** cards.js castOptions: read every cast trigger of the card (both faces). */
+function parse(def) {
+  for (const d of [def, def && def.backDef, def && def.frontDef].filter(Boolean)) for (const rec of d.triggers || []) if (rec.a && rec.a.trigger && rec.a.trigger.event === 'cast_spell') read(rec, d);
+}
+
+// ---------------------------------------------------------------------------------------------------- deciding (fields only)
+function cmp(v, c) { return c.op === '>=' ? v >= c.n : c.op === '<=' ? v <= c.n : v === c.n; }
+const mvOf = o => (o.def.mv || 0) + (o.castX || 0);           // 202.3e: X counts on the stack
+/** Does the spell (object `o` on the stack, or a castLog entry's def) fit { alts, adj }? */
+function spellFits(G, f, o, src, F) {
+  const d = o.def;
+  const types = d.types, subs = d.subLc || [];
+  const isW = w => (w === 'spell' ? true : w === 'permanent' ? !!d.isPermanent : TYPES.has(w) ? types.has(w) : subs.includes(w) || (F && G && o.zone === 'battlefield' && F.hasSub(G, o, w)));
+  const altOk = a => isW(a.noun) && a.all.every(isW) && adjFits(a.adj || {}, o, src, G);
+  if (f.alts && f.alts.length && !f.alts.some(altOk)) return false;
+  return adjFits(f.adj || {}, o, src, G);
+}
+function adjFits(a, o, src, G) {
+  const d = o.def, sup = d.supertypes || new Set(), subs = d.subLc || [], cols = d.colors || [];
+  if (a.legendary != null && (sup.has('legendary') || !!d.isLegendary) !== a.legendary) return false;
+  if (a.snow && !sup.has('snow')) return false;
+  if (a.historic && !(sup.has('legendary') || d.isLegendary || d.types.has('artifact') || subs.includes('saga'))) return false;
+  if (a.outlaw && !['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'].some(s => subs.includes(s))) return false;
+  if (a.permanent && !d.isPermanent) return false;
+  if (a.adventure && !subs.includes('adventure')) return false;
+  if (a.kicked && !o.kicked) return false;
+  if (a.colours && !a.colours.some(c => cols.includes(c))) return false;
+  if (a.both && !a.both.every(c => cols.includes(c))) return false;
+  if (a.notColours && a.notColours.some(c => cols.includes(c))) return false;
+  if (a.colourless && cols.length) return false;
+  if (a.multicolour && cols.length < 2) return false;
+  if (a.mono && cols.length !== 1) return false;
+  if (a.nColours && !cmp(cols.length, a.nColours)) return false;
+  if (a.notTypes && a.notTypes.some(t => d.types.has(t))) return false;
+  if (a.notSubs && a.notSubs.some(s => subs.includes(s))) return false;
+  const mv = o.castX != null ? mvOf(o) : (d.mv || 0);
+  if (a.mv && !cmp(mv, a.mv)) return false;
+  if (a.mvOdd && mv % 2 !== 1) return false;
+  if (a.mvEven && mv % 2 !== 0) return false;
+  if (a.power && !(d.isCreature && cmp(d.basePower != null ? d.basePower : (d.power || 0), a.power))) return false;
+  if (a.xCost && !(d.cost && d.cost.x)) return false;
+  if (a.kws && !a.kws.some(k => d.keywords && d.keywords.has(k))) return false;
+  if (a.chosenColour && !(src && src.chosenColor && cols.includes(String(src.chosenColor)[0] === 'b' && /blue/i.test(src.chosenColor) ? 'U' : (COLOURS[lc(src.chosenColor)] || src.chosenColor)))) return false;
+  if (a.chosenType && !(src && src.chosenType && subs.includes(lc(src.chosenType)))) return false;
+  if (a.notOwned && !(o.stolen || o.ownerCard || o.borrowed)) return false;
+  if (a.newType && G && subs.some(s => G.bf.some(x => G.isCreature(x) && F0.hasSub(G, x, s)) || G.you.graveyard.some(x => x.def.isCreature && (x.def.subLc || []).includes(s)))) return false;   // Volo: none of its types is among them
+  if (a.newType && !d.isCreature) return false;
+  if (a.sharesCommander && !(G && G.commander && G.commander.def.subLc.some(s => subs.includes(s)))) return false;
+  return true;
+}
+
+/** The caster's spells this turn up to and including this one (castLog entries: { def, obj }), counted against nth.f. */
+function nthOk(G, rd, evt, src, F) {
+  const nth = rd.nth; if (!nth) return true;
+  const log = Array.isArray(evt.castLog) ? evt.castLog : [];
+  if (!log.length) return false;
+  const fit = e => (e.def ? spellFits(G, nth.f, { def: e.def, kicked: e.kicked, castX: e.castX, stolen: e.stolen }, src, F) : true);
+  const k = log.filter(fit).length;           // the last entry is this spell (Game#cast pushes it before the event)
+  return nth.not ? k !== nth.n || !fit(log[log.length - 1]) : fit(log[log.length - 1]) && k === nth.n;
+}
+
+/**
+ * Game#_emit: does this cast_spell event (evt.obj was cast or copied; evt.controller 'you' = g's own, 'opp' = forwarded with
+ * evt.opp) set off this trigger of src? g is the trigger's controller.
+ */
+function fits(g, rd, evt, src, F) {
+  const o = evt.obj; if (!o) return false;
+  if (rd.copyWatch) return false;                                  // queued by copyStackSpell, never by a cast
+  if (evt.copy && !rd.copy) return false;                          // 707.10: a copy is not cast
+  const mine = evt.controller !== 'opp';
+  const caster = mine ? g : ((evt.opp && evt.opp.game) || o.home || g);
+  if (rd.self) { if (o !== src || !mine) return false; }
+  else {
+    if (rd.who === 'you' && !mine) return false;
+    if (rd.who === 'opp' && mine) return false;
+    if (rd.who === 'other' && mine) return false;
+    if (rd.who === 'enchanted' && src.enchantsPlayer !== caster) return false;
+    if (rd.who === 'chosen' && !(src.chosenPlayer && (src.chosenPlayer === caster || src.chosenPlayer.game === caster))) return false;
+    if (rd.other && o === src) return false;
+    if (!spellFits(caster, rd, o, src, F)) return false;
+    if (!nthOk(caster, rd, evt, src, F)) return false;
+  }
+  if (rd.paidBySrc && !(o.paidWith || []).includes(src)) return false;      // its own mana paid for the spell
+  if (rd.from) {
+    const fr = evt.from || 'hand';
+    if (rd.from === 'not_hand' ? fr === 'hand' || evt.copy : rd.from === 'not_exile' ? fr === 'exile' : fr !== rd.from) return false;
+  }
+  if (rd.during) {
+    const T = g.table, act = T ? T.active : g;
+    if (rd.during === 'your_turn' && act !== g) return false;
+    if (rd.during === 'opp_turn' && act === g) return false;
+    if (rd.during === 'their_turn' && act !== caster) return false;
+    if (rd.during === 'combat' && !(act && act.phase === 'combat')) return false;
+    if (rd.during === 'your_main' && !(act === g && /^main/.test(String(g.phase)))) return false;
+  }
+  if (rd.targets) {
+    const tg = (evt.targets || []).filter(Boolean), tk = rd.targets;
+    const isC = x => x && x.def && (x.home || g).isCreature && (x.home || g).isCreature(x);
+    const is1 = (x, t) => (t === 'permanent' ? true : t === 'creature' ? isC(x) : x.def.types.has(t) || (F ? F.hasSub(x.home || g, x, t) : (x.def.subLc || []).includes(t)));
+    const typeOk = x => x.def && x.zone === 'battlefield' && tk.types.some(t => is1(x, t)) && !(tk.notTypes || []).some(t => is1(x, t));
+    let hits;
+    if (tk.k === 'self') hits = tg.filter(x => x === src);
+    else if (tk.k === 'own') hits = tg.filter(x => typeOk(x) && (x.home || g) === g);
+    else if (tk.k === 'not_own') hits = tg.filter(x => typeOk(x) && (x.home || g) !== g);
+    else if (tk.k === 'any') hits = tg;
+    else hits = tg.filter(typeOk);
+    if (!hits.length) return false;
+    if (tk.min && hits.length < tk.min) return false;
+    if (tk.only && hits.length !== tg.length) return false;
+    if (tk.single && new Set(tg).size !== 1) return false;
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------------------------------------------- statics
+// Veyran, Voice of Duality: "If you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you
+// control to trigger, that ability triggers an additional time."
+const EXTRA_RE = /if you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger/;
+function extraOf(ct) { return EXTRA_RE.test(lc(ct)) && /additional time/.test(lc(ct)) ? { kind: 'spell_trigger_extra', types: ['instant', 'sorcery'] } : null; }
+/** Does a cast doubling static apply to this event of g's? */
+function extraFits(g, evt) { const o = evt && evt.obj; return !!(o && evt.controller !== 'opp' && (o.def.types.has('instant') || o.def.types.has('sorcery'))); }
+
+/** A copy put on the stack (707.10) sets off only a cast trigger read as "cast or copy" (granted triggers too). */
+function hearsCopy(rec, def) {
+  const tr = rec && rec.a && rec.a.trigger;
+  if (!tr || tr.event !== 'cast_spell') return false;
+  const rd = read(rec, def || {});
+  return !rd.unread && !!rd.copy;
+}
+
+module.exports = { read, parse, fits, hearsCopy, spellFits, readSpellWords, extraOf, extraFits, EXTRA_RE };
