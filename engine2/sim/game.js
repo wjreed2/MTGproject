@@ -1071,7 +1071,7 @@ class Game {
       if (!orig) break;
       // What it copies (707.2): the creature's copiable values — a creature that is itself a copy: what it copies, with
       // its exceptions (707.3); one an Aura made a 1/1 with no abilities: its own card (that effect is not copied).
-      const base = COPIES.withGrants(copyFace(orig.blank && orig.blank.def0 ? orig.blank.def0 : orig.frontDef && !orig.def.isBack && !orig.cloneOf ? orig.frontDef : orig.def), obj.def);
+      const base = COPIES.withGrants(copyFace(orig.blank && orig.blank.def0 ? orig.blank.def0 : orig.frontDef && !orig.def.isBack && !orig.cloneOf ? orig.frontDef : LAY.own(orig)), obj.def);
       obj.frontDef = obj.def; obj.cloneOf = base;
       if (k.vehicleCrew) {
         // A Vehicle artifact with the copied creature's P/T and abilities, crewed like any other.
@@ -1923,7 +1923,7 @@ class Game {
       // "The 'legend rule' doesn't apply to permanents you control" (Mirror Box, Mirror Gallery's mine-only cousin).
       const noLegendRule = this.bf.some(o => !o.neutered && RS.rdr(o.def).noLegendRule);
       if (ROLES.anyMade() && ROLES.sba(this)) changed = true;
-      if (BLANK.sync(this)) changed = true; if (LAY.sync(this)) changed = true;                         // "loses all abilities and is a 1/1 Frog" Auras and what they are on, kept in step      // 704.5y: only the newest Role a player controls stays on a permanent
+      if (BLANK.sync(this)) changed = true; if (LAY.settle(this)) changed = true;                         // "loses all abilities and is a 1/1 Frog" Auras and what they are on, kept in step      // 704.5y: only the newest Role a player controls stays on a permanent
       for (const o of this.bf.slice()) {
         if (o.zone !== 'battlefield') continue;
         const d = o.def;
@@ -6004,7 +6004,7 @@ class Game {
         const at = this.attackPlan.get(o), made = [];
         for (const p of this.livingOpps()) {
           if (p === at) continue;
-          const t = this.createToken(o.frontDef || o.def, { tapped: true });
+          const t = this.createToken(o.frontDef || LAY.own(o), { tapped: true });
           if (!t) break;
           t.attacking = true; t.attackedKey = this.turnKey; this.combat.attackers.push(t); attackers.push(t); this.attackPlan.set(t, p); this.noteDefending(t); made.push(t);
         }

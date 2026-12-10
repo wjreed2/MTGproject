@@ -17,7 +17,9 @@ const BLANK = require('./blank');
 const lc = s => String(s == null ? '' : s).toLowerCase();
 const cap = w => (w ? w[0].toUpperCase() + w.slice(1) : w);
 const BASIC_MANA = { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' };
-const KIND = s => require('./read/change_type').subKind(s);
+let _ct = null, _F = null;                                   // required on first use (they require this module's users)
+const KIND = s => (_ct || (_ct = require('./read/change_type'))).subKind(s);
+const FLT = () => _F || (_F = require('./filter'));
 const now = h => (h.table ? h.table.turnId() : h.turnKey);
 
 /** Is this resolved effect still running? */
@@ -32,6 +34,8 @@ function live(h, o, fx) {
 }
 
 const typeOf = (d, t) => d.types.has(t);
+const FZ = new WeakMap();                                    // a static effect's filter without the words this module checks itself
+const IDS = new WeakMap(); let idSeq = 0; const idOf = x => IDS.get(x) || (IDS.set(x, ++idSeq), idSeq);
 /** A filter's own words this module checks itself (the rest is filter.js's). */
 function fits(h, ent, src, o, baseOf) {
   const sc = ent.rd.scope;
@@ -42,24 +46,26 @@ function fits(h, ent, src, o, baseOf) {
   const sh = src.home || h, oh = o.home || h;
   if (sc.whose === 'you' && oh !== sh) return false;
   if (sc.whose === 'opp' && oh === sh) return false;
-  const f = Object.assign({}, sc.filter, { controller: null, all: null, other: null });
-  const base = baseOf();
-  if (f.nonbasic) { if (base.supertypes.has('basic')) return false; delete f.nonbasic; }
-  if (f.nonland) { if (base.types.has('land')) return false; delete f.nonland; }
+  let fz = FZ.get(ent);
+  if (!fz) { const f = Object.assign({}, sc.filter, { controller: null, all: null, other: null }); fz = { nonbasic: !!f.nonbasic, nonland: !!f.nonland, f }; delete f.nonbasic; delete f.nonland; FZ.set(ent, fz); }
+  const f = fz.f, base = baseOf();
+  if (fz.nonbasic && base.supertypes.has('basic')) return false;
+  if (fz.nonland && base.types.has('land')) return false;
   // what it is as this effect starts to apply (613.6): never with the effect's own change on it (an artifact made a creature
   // is still "each noncreature artifact")
   const d1 = o.def; o.def = base;
-  try { return require('./filter').matches(oh, f, o, src); } finally { o.def = d1; }
+  try { return FLT().matches(oh, f, o, src); } finally { o.def = d1; }
 }
 
 /** Every shape effect on permanent `o` (controlled by `h`) right now, in timestamp order. */
+/** A permanent's own definition, without what continuous effects make of it: what a copy copies (707.2) and what its name is. */
+const own = o => (o && o.shape ? o.shape.def0 : o && o.def);
 /** The permanents at the table whose static abilities change what others are. */
 function sources(h) { const out = []; for (const sg of h.table ? h.table.games : [h]) for (const src of sg.bf) if (src.def.rdShape) out.push(src); return out; }
 /** Does this effect say what type, subtype or supertype a permanent is (613.1d)? */
 const typeLayer = sp => !!(sp.types || sp.subs || sp.subs2 || sp.everyCreature || sp.loseTypes || sp.loseOtherTypes || sp.loseCreatureTypes || sp.loseLandTypes || sp.supers || sp.landSet);
-function collect(h, o, base, srcs) {
-  const out = [];
-  if (o.fx) { o.fx = o.fx.filter(x => live(h, o, x)); if (!o.fx.length) o.fx = null; else for (const x of o.fx) out.push({ ts: x.ts, sp: x.sp, src: x.src || null, fx: x }); }
+/** The static effects that may apply to something right now, oldest first (the same list for every permanent of a pass). */
+function candidates(h, srcs) {
   const cands = [];
   for (const src of srcs || sources(h)) {
     const list = src.def.rdShape, sg = src.home || h;
@@ -69,14 +75,27 @@ function collect(h, o, base, srcs) {
       cands.push({ ts: src.ts || 0, sp: ent.rd.sp, src, ent, sg });
     }
   }
+  return cands.sort((a, b) => a.ts - b.ts);
+}
+function collect(h, o, base, srcs, cands0) {
+  const out = [];
+  if (o.fx) { o.fx = o.fx.filter(x => live(h, o, x)); if (!o.fx.length) o.fx = null; else for (const x of o.fx) out.push({ ts: x.ts, sp: x.sp, src: x.src || null, fx: x }); }
+  const cands = cands0 || candidates(h, srcs);
   if (!cands.length) return out.sort((a, b) => a.ts - b.ts);
-  cands.sort((a, b) => a.ts - b.ts);
   // Whom a static ability's effect applies to is settled as it starts to apply (613.6): a type-changing one sees the type
   // changes with an earlier timestamp; one of a later layer (colour, abilities, size) sees every type change (613.1d first).
-  const stage = list => (list.length ? defFor(base, compute(base, list.slice().sort((a, b) => a.ts - b.ts))) : base);
+  // (one definition per distinct set of earlier effects: a board of sixty tokens asks the same question sixty times over)
+  const stage = list => {
+    if (!list.length) return base;
+    const sorted = list.slice().sort((a, b) => a.ts - b.ts);
+    const k = sorted.map(x => (x.fx ? 'f' + idOf(x.fx) : 'e' + idOf(x.ent) + '.' + idOf(x.src)) + '@' + x.ts).join(',');
+    let m = o._layStage; if (!m || m.base !== base || m.by.size > 24) { m = { base, by: new Map() }; Object.defineProperty(o, '_layStage', { value: m, enumerable: false, writable: true, configurable: true }); }
+    let d = m.by.get(k); if (!d) { d = defFor(base, compute(base, sorted)); m.by.set(k, d); }
+    return d;
+  };
   const test = (c, baseOf) => {
     if (!fits(c.sg, c.ent, c.src, o, baseOf)) return false;
-    if (c.ent.cond) { let ok; const d1 = o.def; try { ok = require('./filter').condition(c.sg, c.ent.cond, { src: c.src, obj: o }); } finally { o.def = d1; } if (ok !== true) { if (ok == null) c.sg.skip(c.src.def.frontName || c.src.def.name, c.ent.e.op + ': condition not read: ' + (c.ent.cond.text || '(no words)')); return false; } }
+    if (c.ent.cond) { let ok; const d1 = o.def; try { ok = FLT().condition(c.sg, c.ent.cond, { src: c.src, obj: o }); } finally { o.def = d1; } if (ok !== true) { if (ok == null) c.sg.skip(c.src.def.frontName || c.src.def.name, c.ent.e.op + ': condition not read: ' + (c.ent.cond.text || '(no words)')); return false; } }
     return true;
   };
   for (const c of cands) if (typeLayer(c.sp) && test(c, () => stage(out.filter(x => typeLayer(x.sp) && x.ts <= c.ts)))) out.push(c);
@@ -185,12 +204,15 @@ function lift(h, o) {
   return true;
 }
 
+const same = (a, b) => { if (!a || a.length !== b.length) return false; for (let i = 0; i < a.length; i++) { const x = a[i], y = b[i]; if (x.ts !== y.ts || x.sp !== y.sp || (x.fx || null) !== (y.fx || null) || (x.ent || null) !== (y.ent || null) || (x.src || null) !== (y.src || null)) return false; } return true; };
 /** Bring one permanent in step with the effects on it. True when what it is changed. */
-function refresh(h, o, srcs) {
+function refresh(h, o, srcs, cands) {
   if (o.zone !== 'battlefield' || o.faceDown || (o.blank && !o.blank.lay)) return o.shape ? lift(h, o) : false;
   const base = o.shape ? o.shape.def0 : o.def;
-  const effs = collect(h, o, base, srcs);
+  const effs = collect(h, o, base, srcs, cands);
   if (!effs.length) return o.shape ? lift(h, o) : false;
+  // the same effects as last time on the same card give the same thing (the usual case: nothing to work out again)
+  if (o.shape && o.shape.def0 === base && same(o.shape.effs, effs)) { o.shape.effs = effs; return false; }
   const st = compute(base, effs);
   if (o.shape && o.shape.key === st.key && (o.shape.lost || 0) === (st.lost || 0)) { o.shape.pt = st.pt; o.shape.effs = effs; return false; }
   const d = defFor(base, st);
@@ -217,8 +239,8 @@ function sync(h) {
   if (!busy(h)) { T._layEot = false; return false; }
   let changed = false;
   for (let pass = 0; pass < 4; pass++) {
-    let any = false; const srcs = sources(h);
-    for (const g of h.table ? h.table.games : [h]) for (const o of g.bf.slice()) if ((o.fx || o.shape || srcs.length) && refresh(g, o, srcs)) any = true;
+    let any = false; const srcs = sources(h), cands = candidates(h, srcs);
+    for (const g of h.table ? h.table.games : [h]) for (const o of g.bf.slice()) if ((o.fx || o.shape || srcs.length) && refresh(g, o, srcs, cands)) any = true;
     if (!any) break;
     changed = true;
   }
@@ -235,7 +257,23 @@ function fresh(g) {
   if (T._laying) return;
   if (T._layEp === T.epoch && (!T._layEot || T._layTid === now(g))) return;
   T._laying = true;
-  try { sync(g); } finally { T._laying = false; T._layEp = T.epoch; T._layTid = T._layEot ? now(g) : null; }
+  try { if (sync(g)) T._layMoved = true; } finally { T._laying = false; T._layEp = T.epoch; T._layTid = T._layEot ? now(g) : null; }
+}
+
+/**
+ * The state check's call (Game#sbaPass): every seat runs it in turn, so it works only when the table's state moved on since
+ * the last time anybody brought the permanents up to date (a 5,000-trigger stack would otherwise redo the whole table four
+ * times per trigger). True when what something is changed.
+ */
+function settle(g) {
+  const T = g.table || g;
+  if (T._laying) return false;
+  // a read since the last state check may already have done the work (LAY.fresh): the check still hears that things changed
+  let changed = !!T._layMoved; T._layMoved = false;
+  if (T._layEp === T.epoch && (!T._layEot || T._layTid === now(g))) return changed;
+  T._laying = true;
+  try { if (sync(g)) changed = true; } finally { T._laying = false; T._layEp = T.epoch; T._layTid = T._layEot ? now(g) : null; }
+  return changed;
 }
 
 /** A spell or ability that resolved changes what `o` is. `until`: 'eot' | 'perm' | 'next_turn' | { k: 'while_src' | 'while_counter', … }. */
@@ -272,7 +310,7 @@ function basePT(h, o) {
     if (v.q) {
       if (/^its mana value$/.test(v.q)) return s.def0.mv || 0;
       const sh = (src && src.home) || h;
-      const n = require('./filter').quantity(sh, { kind: 'variable', formula: v.q }, { src: src || o, obj: o }, null);
+      const n = FLT().quantity(sh, { kind: 'variable', formula: v.q }, { src: src || o, obj: o }, null);
       if (n == null || !Number.isFinite(n)) { h.skip((src || o).def.frontName || (src || o).def.name, 'set_pt: amount not read: ' + v.q); return null; }
       return n;
     }
@@ -281,4 +319,4 @@ function basePT(h, o) {
   return { p: val(s.pt.p, s.pt.pSrc), t: val(s.pt.t, s.pt.tSrc) };
 }
 
-module.exports = { fresh, endTurn, add, sync, refresh, lift, leave, endNextTurn, basePT, compute, defFor, collect, busy };
+module.exports = { own, fresh, settle, endTurn, add, sync, refresh, lift, leave, endNextTurn, basePT, compute, defFor, collect, busy };

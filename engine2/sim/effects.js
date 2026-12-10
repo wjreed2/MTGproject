@@ -265,9 +265,9 @@ function notePick(x, ctx) { if (!x || x.kind || !x.zone) return; if (x.zone !== 
  */
 function copiableOf(o) {
   if (o.blank && o.blank.def0) return copyFace(o.blank.def0);
-  if (o.frontDef && !o.def.isBack && o.cloneOf) return copyFace(o.def);
-  if (o.isToken) return copyFace(o.def);
-  return copyFace(o.frontDef || o.def);
+  if (o.frontDef && !o.def.isBack && o.cloneOf) return copyFace(LAY.own(o));
+  if (o.isToken) return copyFace(LAY.own(o));
+  return copyFace(o.frontDef || LAY.own(o));
 }
 function chosen(g, e, ctx, compute) {
   if (ctx.announcing) {
@@ -2509,7 +2509,7 @@ const OPS = {
         const at = (ctx.abilityText || '') + ' ' + (e.text || ''), kind = fe[2].toLowerCase().replace(/s$/, '');
         const srcs = g.bf.filter(o => (o.def.types.has(kind) || F.hasSub(g, o, kind) || (kind === 'creature' && g.isCreature(o))) && !(fe[1] && o.def.types.has(fe[1].trim().slice(3))));
         const made = [];
-        for (const o of srcs.slice(0, 40)) { const t = g.createToken(copyFace(o.frontDef || o.def), {}); if (t) { if (/gain haste/i.test(at)) t.sick = false; made.push(t); } }
+        for (const o of srcs.slice(0, 40)) { const t = g.createToken(copyFace(o.frontDef || LAY.own(o)), {}); if (t) { if (/gain haste/i.test(at)) t.sick = false; made.push(t); } }
         if (made.length && /exile those tokens at the beginning of the next end step/i.test(at)) later(g, ctx, 'end', () => { for (const t of made) if (t.zone === 'battlefield') g.move(t, 'exile'); });
         if (made.length) g.note(`    ${made.length} token copies of your ${kind}s`);
         ctx.last = made;
@@ -2521,12 +2521,12 @@ const OPS = {
     // values: the card's own face), with the exception (707.9b) applied to the copy.
     if (ctx.trigger && ctx.evt && f.or_self && !f.types && ctx.src && ctx.src.zone !== 'battlefield' && ctx.src.zone !== 'stack' && /\btoken that'?s a copy of (it|this creature)\b/i.test((e.text || '') + ' ' + (ctx.abilityText || ''))) {
       if (ctx.announcing) return false;
-      const base = copyExcept(copyFace(ctx.src.frontDef || ctx.src.def), (ctx.abilityText || '') + ' ' + (e.text || ''));
+      const base = copyExcept(copyFace(ctx.src.frontDef || LAY.own(ctx.src)), (ctx.abilityText || '') + ' ' + (e.text || ''));
       if (!base) return skip(g, ctx, 'copy exception not read: ' + String(e.text || '').slice(0, 80));
       const n = F.quantity(g, e.n, ctx, 1) || 1;
       ctx.last = [];
       for (let i = 0; i < Math.min(n * g.tokenMultFor(base), capOf(g, 'tokenCopies', 40)); i++) { const o = g.createToken(base, {}); if (!o) break; ctx.last.push(o); }
-      if (ctx.last.length) g.note(`    create a token copy of ${ctx.src.def.name}${base !== copyFace(ctx.src.frontDef || ctx.src.def) ? ' (' + /except ([^.]+)/i.exec((ctx.abilityText || '') + ' ' + (e.text || ''))[1] + ')' : ''}`);
+      if (ctx.last.length) g.note(`    create a token copy of ${ctx.src.def.name}${base !== copyFace(ctx.src.frontDef || LAY.own(ctx.src)) ? ' (' + /except ([^.]+)/i.exec((ctx.abilityText || '') + ' ' + (e.text || ''))[1] + ')' : ''}`);
       ctx.copyTokens = ctx.last.slice();
       return ctx.last.length > 0;
     }
@@ -2535,12 +2535,12 @@ const OPS = {
     { const ex = !f.types && /^create a token that'?s a copy of it\b/i.test(String(e.text || '').trim()) && (ctx.last || []).find(o => o && o.zone === 'exile');
       if (ex || (ctx.announcing && /^create a token that'?s a copy of it\b/i.test(String(e.text || '').trim()) && !f.types)) {
         if (ctx.announcing) return false;
-        const base = copyExcept(copyFace(ex.frontDef || ex.def), e.text || '');
+        const base = copyExcept(copyFace(ex.frontDef || LAY.own(ex)), e.text || '');
         if (!base) return skip(g, ctx, 'copy exception not read: ' + String(e.text || '').slice(0, 80));
         const n = F.quantity(g, e.n, ctx, 1) || 1;
         const made = [];
         for (let i = 0; i < Math.min(n * g.rules().tokenMult, capOf(g, 'tokenCopies', 40)); i++) { const o = g.createToken(base, {}); if (!o) break; made.push(o); }
-        if (made.length) g.note(`    create a token copy of ${ex.def.name}${base !== copyFace(ex.frontDef || ex.def) ? ' (' + /except ([^.]+)/i.exec(e.text || '')[1] + ')' : ''}`);
+        if (made.length) g.note(`    create a token copy of ${ex.def.name}${base !== copyFace(ex.frontDef || LAY.own(ex)) ? ' (' + /except ([^.]+)/i.exec(e.text || '')[1] + ')' : ''}`);
         ctx.last = made; ctx.copyTokens = made.slice();
         return made.length > 0;
       } }
@@ -5408,7 +5408,7 @@ function tokenCopies(g, e, rd, ctx) {
       : c.of === 'those' ? ctx.copyOrig || (ctx.picked && (ctx.picked.get(e) || [])[0]) || null : null;
   }
   if (!orig) { g.note('    nothing to copy'); return false; }
-  const base = orig.zone === 'battlefield' ? copiableOf(orig) : copyFace(orig.frontDef || orig.def);
+  const base = orig.zone === 'battlefield' ? copiableOf(orig) : copyFace(orig.frontDef || LAY.own(orig));
   const def = exceptDef(base, c.except, orig, g);
   if (c.except && c.except.sumPT && ctx.copyPool) { const cs = ctx.copyPool.map(o => (o.home || g).chars(o)); def.basePower = cs.reduce((a, x) => a + x.power, 0); def.baseToughness = cs.reduce((a, x) => a + x.toughness, 0); def.hasPT = true; def.starPT = null; }
   let n = c.of === 'those' ? Math.max(0, F.quantity(g, e.n, ctx, 1) - (ctx.copyMade || 0)) : F.quantity(g, e.n, ctx, 1);

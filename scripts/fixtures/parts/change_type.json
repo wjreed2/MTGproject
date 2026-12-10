@@ -3520,6 +3520,188 @@
    }
   },
   {
+   "card": "Scute Swarm",
+   "variation": "a copy copies its own values, not the change (707.2)",
+   "text": "Landfall — Whenever a land you control enters, create a 1/1 green Insect creature token. If you control six or more lands, create a token that's a copy of this creature instead.",
+   "steps": [
+    {
+     "put": "me:Ashaya, Soul of the Wild"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Mountain"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Swamp"
+    },
+    {
+     "put": "me:Forest#2"
+    },
+    {
+     "put": "me:Scute Swarm",
+     "quiet": true
+    },
+    {
+     "is": {
+      "me:Scute Swarm": {
+       "types": [
+        "creature",
+        "land"
+       ],
+       "subs": [
+        "insect",
+        "forest"
+       ]
+      }
+     },
+     "why": "Ashaya: a nontoken creature is a Forest land"
+    },
+    {
+     "fire": "me:Scute Swarm",
+     "k": 0
+    },
+    {
+     "count": {
+      "me:Scute Swarm Token": 1
+     }
+    },
+    {
+     "is": {
+      "me:Scute Swarm Token": {
+       "types": [
+        "creature"
+       ],
+       "notTypes": [
+        "land"
+       ],
+       "notSubs": [
+        "forest"
+       ],
+       "pt": "1/1"
+      }
+     },
+     "why": "the token copies the card, and Ashaya does not reach tokens"
+    }
+   ]
+  },
+  {
+   "card": "Cackling Counterpart",
+   "variation": "a copy copies its own values, not the change (707.2)",
+   "text": "Create a token that's a copy of target creature you control.",
+   "steps": [
+    {
+     "put": "me:Ashaya, Soul of the Wild"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "is": {
+      "me:Llanowar Elves": {
+       "types": [
+        "creature",
+        "land"
+       ],
+       "subs": [
+        "elf",
+        "druid",
+        "forest"
+       ]
+      }
+     }
+    },
+    {
+     "cast": "me:Cackling Counterpart",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "count": {
+      "me:Llanowar Elves Token": 1
+     }
+    },
+    {
+     "is": {
+      "me:Llanowar Elves Token": {
+       "types": [
+        "creature"
+       ],
+       "notTypes": [
+        "land"
+       ],
+       "subs": [
+        "elf",
+        "druid"
+       ],
+       "notSubs": [
+        "forest"
+       ],
+       "pt": "1/1"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Quasiduplicate",
+   "variation": "a copy copies its own values, not the change (707.2)",
+   "text": "Create a token that's a copy of target creature you control.",
+   "steps": [
+    {
+     "put": "me:Karn, the Great Creator"
+    },
+    {
+     "put": "me:Mind Stone"
+    },
+    {
+     "activate": "me:Karn, the Great Creator",
+     "loyalty": 0,
+     "aim": "me:Mind Stone"
+    },
+    {
+     "is": {
+      "me:Mind Stone": {
+       "types": [
+        "artifact",
+        "creature"
+       ],
+       "pt": "2/2"
+      }
+     }
+    },
+    {
+     "cast": "me:Quasiduplicate",
+     "aim": "me:Mind Stone"
+    },
+    {
+     "count": {
+      "me:Mind Stone Token": 1
+     }
+    },
+    {
+     "is": {
+      "me:Mind Stone Token": {
+       "types": [
+        "artifact"
+       ],
+       "notTypes": [
+        "creature"
+       ],
+       "creature": false
+      }
+     },
+     "why": "Karn's change is on the one he targeted, and is not copied"
+    }
+   ]
+  },
+  {
    "card": "Arcane Adaptation",
    "variation": "tail: the chosen type",
    "text": "Creatures you control are the chosen type in addition to their other types.",
