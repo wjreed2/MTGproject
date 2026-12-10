@@ -36,7 +36,7 @@ console.log('card lock');
   // P28: the same for the combat triggers (attack, unblocked: read/trigger_attack.js; block, becomes_blocked: read/trigger_block.js)
   { const st = (ev, text) => [...L.partsOf({ name: 'C', abilities: [{ kind: 'triggered', text, trigger: { event: ev }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }] }] })].sort().join(',');
     check('a read attack trigger: trigger:attack only', st('attack', 'Whenever a creature you control attacks alone, draw a card.') === 'draw,trigger:attack', st('attack', 'Whenever a creature you control attacks alone, draw a card.'));
-    check('an unread attack trigger head adds words:trigger:attack', st('attack', 'Whenever this creature attacks while saddled, draw a card.') === 'draw,trigger:attack,words:trigger:attack', st('attack', 'Whenever this creature attacks while saddled, draw a card.'));
+    check('an unread attack trigger head adds words:trigger:attack', st('attack', 'Whenever this creature attacks while you control a creature with power 4 or greater, draw a card.') === 'draw,trigger:attack,words:trigger:attack', st('attack', 'Whenever this creature attacks while you control a creature with power 4 or greater, draw a card.'));
     check('a read block trigger: trigger:block only', st('block', 'Whenever this creature blocks a creature, draw a card.') === 'draw,trigger:block', st('block', 'Whenever this creature blocks a creature, draw a card.'));
     check('an unread becomes-blocked head adds words:trigger:becomes_blocked', st('becomes_blocked', 'Whenever one or more creatures you control fight or become blocked, draw a card.') === 'draw,trigger:becomes_blocked,words:trigger:becomes_blocked', st('becomes_blocked', 'Whenever one or more creatures you control fight or become blocked, draw a card.')); }
   // P30: the same for the damage triggers (deal_combat_damage, deals_damage, dealt_damage: read/trigger_damage.js); renown's line is not a head
@@ -154,6 +154,17 @@ console.log('reading check');
   const sOdd = { name: 'Test Lux', keywords: new Map([['sunburst', null]]), text: 'Whenever you cast an artifact creature spell, it gains sunburst.', abilities: [] };
   const sPlain = { name: 'Test Myr', keywords: new Map([['sunburst', null]]), text: 'Sunburst (This creature enters with a +1/+1 counter on it for each color of mana spent to cast it.)', abilities: [] };
   check('a sunburst only named in a sentence is words:keyword:sunburst; a printed one is not', L.partsOf(sOdd).has('words:keyword:sunburst') && !L.partsOf(sPlain).has('words:keyword:sunburst'), [[...L.partsOf(sOdd)], [...L.partsOf(sPlain)]]);
+}
+{
+  console.log('P49: a predefined-token keyword (treasure, food, investigate, amass, incubate) with a sentence read/keyword.js leaves unread gives words:keyword:<name>');
+  const L = require('./playtest-card-lock');
+  const odd = { name: 'Test Dragon', keywords: new Map([['treasure', null]]), text: 'Treasures you control have "{T}, Sacrifice this artifact: Add two mana of any one color."', abilities: [] };
+  const plain = { name: 'Test Dispute', keywords: new Map([['treasure', null]]), text: 'Draw two cards and create a Treasure token. (It\'s an artifact with "{T}, Sacrifice this token: Add one mana of any color.")', abilities: [] };
+  const am = { name: 'Test Goblin', keywords: new Map([['amass', null]]), text: 'Armies you control have trample.', abilities: [] };
+  check('a Treasure-granting sentence is words:keyword:treasure', L.partsOf(odd).has('words:keyword:treasure') && L.partsOf(odd).has('keyword:treasure'), [...L.partsOf(odd)]);
+  check('create a Treasure token is plain keyword:treasure', !L.partsOf(plain).has('words:keyword:treasure') && L.partsOf(plain).has('keyword:treasure'), [...L.partsOf(plain)]);
+  check('"Armies you control have trample" is words:keyword:amass', L.partsOf(am).has('words:keyword:amass'), [...L.partsOf(am)]);
+  check('so only the plain one is verified', L.cleanState(odd, new Set(['keyword:treasure']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:treasure']), new Set(), true) === 'verified');
 }
 {
   console.log('P40: a keyword whose words read/keyword.js leaves unread (plot with no plot cost, backup granting a static) gives words:keyword:<name>');

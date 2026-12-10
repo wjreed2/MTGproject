@@ -5118,10 +5118,15 @@ const OPS = {
 function restrictOnce(g, e, ctx, rd) {
   const text = e.text || ctx.abilityText || '', k = rd.k;
   if (rd.form === 'kw') {
-    const kws = rd.kws;
-    const hit = restrictionTargets(g, e, ctx, rd.harm);
+    const kws = rd.kws, f0 = (e.target && e.target.object) || {};
+    // P54b: the ban rides on the earlier effect's target (rd.pickOf); any permanent type it names, not only creatures
+    const pk = rd.pickOf || e._pickOf;
+    if (pk && ctx.announcing) return false;
+    // (a spell's effects may be copies of the parsed ones: the earlier effect is found by its op and target words)
+    const pkey = pk && ctx.picked ? (ctx.picked.has(pk) ? pk : [...ctx.picked.keys()].find(k => k && k !== e && k.op === pk.op && JSON.stringify(k.target) === JSON.stringify(pk.target))) : null;
+    const hit = pk ? ((pkey && ctx.picked.get(pkey)) || []).filter(x => x && x.zone === 'battlefield' && legalTarget(g, x, ctx)) : restrictionTargets(g, e, ctx, rd.harm, kws.some(k => /^no_activate/.test(k)) && (f0.types || []).some(t => t !== 'creature'));
     if (ctx.announcing) return false;
-    for (const o of hit) for (const kw of kws) (o.home || g).addMod(o, { kw, until: untilOf(e) });
+    for (const o of hit) for (const kw of kws) (o.home || g).addMod(o, Object.assign({ kw, until: untilOf(e) }, /^no_activate/.test(kw) ? { src: cardName(ctx) } : {}, untilOf(e) === 'next_turn' ? { by: g } : {}));   // P54b: 'until your next turn' is the caster's (Game#yourTurn)
     if (hit.length) { g.note(`    ${hit.length > 1 ? hit.length + ' creatures' : (g.isForeign(hit[0]) ? hit[0].home.name + "'s " : '') + hit[0].def.name}: ${kws.join(', ').replace(/_/g, ' ')}`); if (g.table) g.table.crossDirty = true; }
     return hit.length > 0;
   }
@@ -8640,19 +8645,19 @@ function runList(g, list, ctx) {
     }
     // Amass N: put N +1/+1 counters on an Army you control; without one, make a 0/0 Army first.
     { const amBranch = e.op === 'branch' && !!RB.flow(e.condition, 32);      // "amass Slivers 2" split into "if you don't control an Army, create a 0/0" + the counters
-      const am = e.op !== 'modal' && (e.op !== 'branch' || amBranch) && /\bamass (?:([a-z]+) )?(\d+|x)\b/i.exec(e.text || '');
+      const am = e.op !== 'modal' && (e.op !== 'branch' || amBranch) && require('./read/keyword').amassOf(e);   // P49: { n, sub } read once
       if (am) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
-        const n = /x/i.test(am[2]) ? (ctx.x || 0) : +am[2];
+        const n = am.n === 'x' ? (ctx.x || 0) : am.n;
         let army = g.bf.find(o => F.hasSub(g, o, 'army'));
         // "amass Zombies 1" filed as the counters, then "if you don't control an Army, create a 0/0" after it: one keyword
         // action (701.47a), done here; the branch is the Army this made, if it made one.
         const nb = !amBranch && ctx.next && ctx.next.op === 'branch' && !!RB.flow(ctx.next.condition, 33) ? ctx.next : null;
         if (nb) { ctx.skipNext = true; if (!army) { COV.paid(nb, g); for (const x of nb.sub || []) COV.paid(x, g); } }
-        if (!army) { const kind = am[1] ? am[1].charAt(0).toUpperCase() + am[1].slice(1).toLowerCase().replace(/s$/, '') : 'Zombie'; army = g.createToken(tokenDef({ name: kind + ' Army', types: 'Creature — ' + kind + ' Army', pt: '0/0', colors: ['B'] })); }
+        if (!army) { const kind = am.sub ? am.sub.charAt(0).toUpperCase() + am.sub.slice(1) : 'Zombie'; army = g.createToken(tokenDef({ name: kind + ' Army', types: 'Creature — ' + kind + ' Army', pt: '0/0', colors: ['B'] })); }
         if (army && n > 0) { g.addCounter(army, '+1/+1', n); g.note(`    amass ${n}: Army is ${g.chars(army).power}/${g.chars(army).toughness}`); }
         // "If it isn't a [subtype], it becomes a [subtype] in addition to its other types" (701.47a: amass Orcs on a Zombie Army)
-        if (army && am[1]) { const sub = am[1].toLowerCase().replace(/s$/, ''); if (!F.hasSub(g, army, sub)) { army.addedSubs = (army.addedSubs || []).concat([{ sub, entry: army.bfEntries || 0 }]); g.dirty(); g.note(`    the Army is also ${/^[aeiou]/.test(sub) ? 'an' : 'a'} ${sub}`); } }
+        if (army && am.sub) { const sub = am.sub; if (!F.hasSub(g, army, sub)) { army.addedSubs = (army.addedSubs || []).concat([{ sub, entry: army.bfEntries || 0 }]); g.dirty(); g.note(`    the Army is also ${/^[aeiou]/.test(sub) ? 'an' : 'a'} ${sub}`); } }
         if (amBranch && ctx.next && ctx.next.op === 'put_counter') ctx.skipNext = true;
         ctx.amassed = army || null;   // "…where X is the amassed Army's power" (Foray of Orcs: read/damage.js statOf 'amassed')
         ctx.prevDid = !!army; any = any || !!army; continue;
