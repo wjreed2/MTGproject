@@ -147,7 +147,7 @@ function isPhantom(e) {
 // The ops whose targets are chosen as the spell or ability goes on the stack (announce): each returns before doing anything
 // when ctx.announcing, having put its picks in ctx.picked (chosen()).
 const ANNOUNCE_OPS = new Set(['backup', 'create_token', 'awaken', 'destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell',
-  'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor', 'goad', 'skip_step']);
+  'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor', 'goad', 'skip_step', 'extra_turn']);
 // …and the ops announced only when the effect names a target of its own (isTargeted): their other forms act on resolution.
 const ANNOUNCE_TARGETED = new Set(['return_from_gy', 'reanimate', 'untap', 'restriction', 'attach', 'set_pt', 'change_type', 'prevent_damage', 'copy_permanent', 'clone', 'choose', 'copy_spell']);
 /**
@@ -3931,17 +3931,26 @@ const OPS = {
     }
     return skip(g, ctx, 'play/cast permission: ' + (rd.unread || e.text || `${from || '?'} → ${to || '?'}`).slice(0, 80));
   },
+  // Extra turns (500.7) and additional upkeep steps: the reader's form (read/extra_turn.js e.rd).
   extra_turn(g, e, ctx) {
-    if (side(e, ctx, 'you') !== 'you') return false;
-    const n = F.quantity(g, e.n, ctx, 1);
-    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'extra turn/step count: ' + ((e.n && e.n.formula) || e.text || ''));
-    const text = e.text || '';
-    // "Additional upkeep steps" (Obeka) are encoded with this op: run the upkeeps, not turns.
-    if (/upkeep step/i.test(text)) { for (let i = 0; i < Math.min(n, 60); i++) g.emit('upkeep'); return n > 0; }
-    if (/\b(step|phase)s?\b/i.test(text) && !/\bturns?\b/i.test(text)) return skip(g, ctx, 'extra step/phase: ' + text.slice(0, 80));
-    g.you.extraTurns += Math.min(n, 5);
-    if (g.table) for (let i = 0; i < Math.min(n, 5); i++) (g.table.extraOrder = g.table.extraOrder || []).push(g);   // the order extra turns were made in (Table#seatTurn)
-    return n > 0;
+    const rd = e.rd || RXT.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
+    if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'extra turn: ' + String(rd.unread).slice(0, 80)); }
+    let h = g;
+    if (ctx.tpNow && !ctx.announcing) h = ctx.tpNow.self ? g : ctx.tpNow.opp && !ctx.tpNow.opp.dead ? ctx.tpNow.opp.game : null;   // runList: the player chosen on the stack
+    else if (rd.who !== 'you') {
+      const p = g.table ? chosenPlayer(g, e, ctx) : { self: true };
+      if (ctx.announcing) return false;
+      h = p && (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null);
+    } else if (ctx.announcing) return false;
+    if (!h || h.eliminated) return false;
+    const n = rd.n === 'data' ? F.quantity(g, e.n, ctx, 1) : rd.n;
+    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'extra turn count: ' + ((e.n && e.n.formula) || ''));
+    if (rd.form === 'upkeep') { for (let i = 0; i < Math.min(n, 60) && !g.over; i++) { g.note('    an additional upkeep step'); g.emit('upkeep'); } return n > 0; }
+    const k = Math.min(n, 5);
+    h.you.extraTurns += k;
+    if (g.table) for (let i = 0; i < k; i++) (g.table.extraOrder = g.table.extraOrder || []).push(h);   // the order extra turns were made in (Table#seatTurn)
+    if (k > 0) g.note(`    ${h === g ? 'you take' : h.name + ' takes'} ${k > 1 ? k + ' extra turns' : 'an extra turn'} after this one`);
+    return k > 0;
   },
   extra_combat(g, e, ctx) {
     if (ctx && ctx.removedFrom) { if (ctx.announcing) return false; ctx.removedFrom.extraCombats++; return true; }   // Illusionist's Gambit: the attacking player's
@@ -5053,7 +5062,8 @@ const RFE = require('./read/repeat_for_each');   // P26b: repeat_for_each wordin
 const RPR = require('./read/proliferate');   // P26b: how many times (e.rd)
 const RFI = require('./read/fight');   // P26b: who fights whom (e.rd)
 const RGO = require('./read/goad');
-const RSK = require('./read/skip_step');   // P26c: skipped steps and turns (e.rd)
+const RSK = require('./read/skip_step');
+const RXT = require('./read/extra_turn');   // P26c: extra turns and upkeep steps (e.rd)   // P26c: skipped steps and turns (e.rd)
 // goad's reading; a goad the data filed under another op (a keyword grant, a restriction) is read as a goad of its own
 const GOAD_OF = new WeakMap();
 const goadOf = (e, ctx) => {
