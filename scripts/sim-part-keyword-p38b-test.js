@@ -263,5 +263,70 @@ for (const c of ['Orcish Bowmasters', 'Hullbreaker Horror', 'Faerie Mastermind',
   check(`…legal.instantSpell reads the printed flash`, legal.instantSpell(g, x.def, x) && !legal.instantSpell(g, h.def, h));
 }
 
+console.log('ward (702.21): an opponent\'s spell or ability that targets it is countered unless that player pays the cost');
+{
+  const W = require('../engine2/sim/ward');
+  // [warded card, rdKw cost text, the cost's kind, the opponent's spell]
+  const rows = [
+    ['Adrix and Nev, Twincasters', '{2}', 'mana', 'Swords to Plowshares'], ['Miirym, Sentinel Wyrm', '{2}', 'mana', 'Swords to Plowshares'], ['Kitesail Larcenist', '{1}', 'mana', 'Swords to Plowshares'],
+    ['Hexing Squelcher', 'Pay 2 life', 'life', 'Swords to Plowshares'], ['Valgavoth, Harrower of Souls', 'Pay 2 life', 'life', 'Swords to Plowshares'], ['Sedgemoor Witch', 'Pay 3 life', 'life', 'Swords to Plowshares'],
+    ['Maha, Its Feathers Night', 'Discard a card', 'discard', 'Swords to Plowshares'], ['Vein Ripper', 'Sacrifice a creature', 'sacrifice', 'Swords to Plowshares'], ['Gisa, the Hellraiser', '{2}, Pay 2 life', 'mana+life', 'Swords to Plowshares'],
+  ];
+  for (const [card, text, kind] of rows) {
+    const d = sim.loadDeck(deckOf([card])).unique.find(x => x.name === card), v = d.rdKw && d.rdKw.ward;
+    check(`${card}: ward read, cost "${text}" (${kind})`, v && !v.unread && v.costs && v.costs[0].text === text, v);
+  }
+  /** `op` (the payer) casts Swords to Plowshares at `x`; `payer` answers the ward question. */
+  const castAt = (t, me, op, x, answer, extra) => {
+    const sp = op.you.library.concat(op.you.hand).find(c => c.def.name === 'Swords to Plowshares');
+    op.move(sp, 'hand');
+    for (const n of extra || []) { const c = op.you.library.find(q => q.def.name === n); if (c) { op.move(c, 'battlefield'); c.sick = false; c.tapped = false; } }
+    for (let i = 0; i < 4; i++) { const l = op.you.library.find(q => q.def.isLand); if (l) { op.move(l, 'battlefield'); l.tapped = false; } }
+    op.flush(); op.dirty();
+    const asked = [];
+    op.pilot.payWard = (h, payable, info) => { asked.push(W.words(payable[0])); return answer ? payable[0] : null; };
+    op.pilot.chooseEnemyTargets = (gg, c, n) => c.filter(o => o === x).slice(0, n);
+    op.pilot.chooseTargets = op.pilot.chooseEnemyTargets; op.pilot.chooseCreatures = op.pilot.chooseEnemyTargets; op.pilot.chooseOwnTargets = op.pilot.chooseEnemyTargets;
+    t.active = op; op.phase = 'main1';
+    const info = op.castable(sp, 'hand'); if (!info) return { asked, cast: false };
+    op.cast(sp, info, { target: x }); resolveAll(t);
+    return { asked, cast: true };
+  };
+  for (const [card, text, kind] of rows) {
+    for (const pays of [true, false]) {
+      const { t, g, op, put } = pod([card], ['Swords to Plowshares', 'Hill Giant', 'Elvish Mystic']);
+      const x = put(g, card);
+      const life0 = op.you.life, hand0 = op.you.hand.length;
+      if (kind === 'discard') { const c = op.you.library.find(q => q.def.name === 'Elvish Mystic'); op.move(c, 'hand'); }   // a card to discard
+      const r = castAt(t, g, op, x, pays, kind === 'sacrifice' ? ['Hill Giant'] : null);
+      const paid = kind === 'life' || kind === 'mana+life' ? op.you.life < life0 : kind === 'sacrifice' ? !op.bf.some(o => o.def.name === 'Hill Giant') : true;
+      check(`${card}: the opponent is asked to pay ${text}; ${pays ? 'pays: the spell resolves (exiled)' : 'refuses: the spell is countered'}`,
+        r.cast && r.asked.length === 1 && (pays ? x.zone === 'exile' && paid : x.zone === 'battlefield' && op.you.graveyard.some(c => c.def.name === 'Swords to Plowshares')), { cast: r.cast, asked: r.asked, zone: x.zone, life: op.you.life });
+    }
+  }
+  { // its controller's own spell or ability: no ward trigger (an opponent's only); an opponent's: one
+    const { t, g, op, put } = pod(['Kitesail Larcenist'], []);
+    const x = put(g, 'Kitesail Larcenist'); const q0 = g.queue.length;
+    W.trigger(g, [x], {}); const own = g.queue.length - q0;
+    W.trigger(op, [x], {}); const theirs = g.queue.length - q0 - own;
+    check('Kitesail Larcenist targeted by its own controller: no ward trigger; by an opponent: one', own === 0 && theirs === 1, { own, theirs });
+  }
+  { // the person's seat is asked (live/human.js payWard): refuses
+    const { makeHumanPilot } = require('../engine2/live/human');
+    const asked = [];
+    const D = { ref: o => (o && o.def ? o.def.name : o), yesno: q => { asked.push(q.what + ':' + q.text); return false; }, pickOne: q => { asked.push(q.what); return q.options.length - 1; },
+      ask: (q, m) => m(q.default), choose: q => [].concat(q.dflt || []), chooseTargetPlayer: () => ({ self: true }), chooseStack: () => null, priority: () => null, askNumber: q => q.dflt };
+    const { t, g, op, put } = pod(['Hexing Squelcher'], ['Swords to Plowshares']);
+    const x = put(g, 'Hexing Squelcher');
+    const hp = makeHumanPilot(D); op.pilot.payWard = hp.payWard.bind(hp);
+    const sp = op.you.library.find(c => c.def.name === 'Swords to Plowshares'); op.move(sp, 'hand');
+    for (let i = 0; i < 2; i++) { const l = op.you.library.find(q => q.def.isLand); op.move(l, 'battlefield'); l.tapped = false; }
+    op.flush(); op.dirty();
+    op.pilot.chooseEnemyTargets = (gg, c, n) => c.filter(o => o === x).slice(0, n); op.pilot.chooseTargets = op.pilot.chooseEnemyTargets; op.pilot.chooseCreatures = op.pilot.chooseEnemyTargets;
+    t.active = op; const info = op.castable(sp, 'hand'); op.cast(sp, info, { target: x }); resolveAll(t);
+    check('the person\'s seat is asked "Hexing Squelcher has ward. Pay 2 life?" and, refusing, the spell is countered', asked.some(a => /^ward:.*Hexing Squelcher has ward\. Pay 2 life\?/.test(a)) && x.zone === 'battlefield', { asked, zone: x.zone });
+  }
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

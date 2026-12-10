@@ -46,7 +46,7 @@ console.log('Oko, Thief of Crowns');
   const target = put(foe,'Hill Giant'); target.counters = { '+1/+1': 1 };
   me.pilot.chooseEnemyTargets = (gg, cs) => cs.includes(target) ? [target] : cs.slice(0,1);
   activate(t,me,oko,oko.def.loyaltyAbilities[1]);
-  check('+1 target becomes a green Elk creature with base 3/3, loses printed abilities, and keeps its counter', target.def.colors.join('') === 'G' && target.def.subLc.join(' ') === 'elk' && foe.isCreature(target) && foe.chars(target).power === 4 && foe.chars(target).toughness === 4 && target.neutered, { colors: target.def.colors, subs: target.def.subLc, p: foe.chars(target).power, t: foe.chars(target).toughness });
+  check('+1 target becomes a green Elk creature with base 3/3, loses printed abilities, and keeps its counter', target.def.colors.join('') === 'G' && target.def.subLc.join(' ') === 'elk' && foe.isCreature(target) && foe.chars(target).power === 4 && foe.chars(target).toughness === 4 && target.blank, { colors: target.def.colors, subs: target.def.subLc, p: foe.chars(target).power, t: foe.chars(target).toughness });
   foe.move(target,'graveyard');
   check('transformed card returns to its printed characteristics in the graveyard', target.def.name === 'Hill Giant' && target.def.subLc.includes('giant') && !target.def.subLc.includes('elk'), target.def.subLc);
 }

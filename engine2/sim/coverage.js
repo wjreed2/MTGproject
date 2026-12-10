@@ -110,6 +110,16 @@ function paid(e, g) {
   if (!COV.on || g !== COV.seat || !meta || meta.card !== COV.card) return;
   mark(meta.path, 'ran');
 }
+/**
+ * An effect with no op of its own in the table was really done (the size half of "becomes an X/X creature", applied with
+ * the type half as one effect): credit the frame that is running it, as wrapOps does for an op that changed the table.
+ */
+function credit() {
+  if (!COV.on) return;
+  let fr = COV.stack[COV.stack.length - 1];
+  while (fr && !fr.key && fr.inherit) fr = fr.inherit;
+  if (fr && fr.key) { fr.calls++; fr.truthy = true; fr.changed = true; }
+}
 /** runList made a copy of effect `orig` to run in its place (an "instead" clause given the replaced effect's target): the copy is that effect. */
 function alias(copy, orig) { const meta = INDEX.get(orig); if (meta && !INDEX.has(copy)) INDEX.set(copy, meta); }
 /** Wrap every op once: when coverage is on, credit the frame that called it. */
@@ -250,4 +260,4 @@ function records(def, sum) {
   return out;
 }
 
-module.exports = { paid, alias, records, NEVER_EMITTED, KEYWORDS_UNIMPLEMENTED, summarize, COV, index, enter, leave, wrapOps, staticHit, staticListed, begin, end, reset, INDEX };
+module.exports = { credit, paid, alias, records, NEVER_EMITTED, KEYWORDS_UNIMPLEMENTED, summarize, COV, index, enter, leave, wrapOps, staticHit, staticListed, begin, end, reset, INDEX };
