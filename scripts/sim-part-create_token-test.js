@@ -90,7 +90,7 @@ function attackWith(t, ag, pairs) {
   let once = true;
   ag.pilot.chooseAttackers = h => { if (!once) return []; once = false; h.attackPlan = new Map(pairs.map(([a, d]) => [a, pOf(d)])); return pairs.map(x => x[0]); };
   ag.pilot.chooseDefender = (h, a) => h.attackPlan && h.attackPlan.get(a);
-  for (const [a] of pairs) a.sick = false;
+  for (const [a] of pairs) { a.sick = false; a.tapped = false; }   // (P44d: a tapped creature is never declared; Restless Anchorage paid with itself)
   t.active = ag; ag.extraCombats = 0; ag.phase = 'combat';
   const seen = [];
   const e0 = ag._emit ? null : null;

@@ -4236,6 +4236,335 @@
      "Sol Ring"
     ]
    }
+  },
+  {
+   "card": "Oswald Fiddlebender",
+   "variation": "find: mana value equal to 1 plus the sacrificed artifact's",
+   "text": "{W}, {T}, Sacrifice an artifact: Search your library for an artifact card with mana value equal to 1 plus the sacrificed artifact's mana value, put it onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Oswald Fiddlebender"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "search": {
+      "me": [
+       "Solemn Simulacrum",
+       "Mind Stone"
+      ]
+     }
+    },
+    {
+     "activate": "me:Oswald Fiddlebender"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "graveyard",
+      "me:Mind Stone": "battlefield",
+      "me:Solemn Simulacrum": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Sol Ring",
+     "Mind Stone",
+     "Solemn Simulacrum"
+    ]
+   }
+  },
+  {
+   "card": "Yisan, the Wanderer Bard",
+   "variation": "find: mana value equal to the number of verse counters (2, the cost's counter counted)",
+   "text": "{2}{G}, {T}, Put a verse counter on Yisan: Search your library for a creature card with mana value equal to the number of verse counters on Yisan, put it onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Yisan, the Wanderer Bard",
+     "counters": {
+      "verse": 1
+     }
+    },
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Llanowar Elves",
+       "Ambush Viper"
+      ]
+     }
+    },
+    {
+     "activate": "me:Yisan, the Wanderer Bard"
+    },
+    {
+     "where": {
+      "me:Ambush Viper": "battlefield",
+      "me:Hill Giant": "library",
+      "me:Llanowar Elves": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Ambush Viper",
+     "Llanowar Elves"
+    ]
+   }
+  },
+  {
+   "card": "Grozoth",
+   "variation": "find: any number of cards that have mana value 9",
+   "text": "When this creature enters, you may search your library for any number of cards that have mana value 9, reveal them, put them into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Grozoth"
+      ]
+     }
+    },
+    {
+     "put": "me:Grozoth"
+    },
+    {
+     "count": {
+      "me:hand": 1
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Grozoth x2"
+    ]
+   }
+  },
+  {
+   "card": "Omenpath Journey",
+   "variation": "find: up to five land cards that have different names",
+   "text": "When this enchantment enters, search your library for up to five land cards that have different names, exile them, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Forest",
+       "Island"
+      ]
+     }
+    },
+    {
+     "put": "me:Omenpath Journey"
+    },
+    {
+     "count": {
+      "me:exile": 2
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Forest x2",
+     "Island"
+    ]
+   }
+  },
+  {
+   "card": "Thirsting Roots",
+   "variation": "a modal spell whose bullets are on one line: the next bullet is not read as part of the search",
+   "text": "Choose one — • Search your library for a basic land card, reveal it, put it into your hand, then shuffle. • Proliferate.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "cast": "me:Thirsting Roots",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "where": {
+      "me:Forest": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Forest"
+    ]
+   }
+  },
+  {
+   "card": "Dig Up",
+   "variation": "cleave's bracketed words read as cast normally: a basic land card, revealed",
+   "text": "Search your library for a [basic land] card, [reveal it,] put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "cast": "me:Dig Up"
+    },
+    {
+     "where": {
+      "me:Forest": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "logHas": {
+      "(revealed)": true
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Forest"
+    ]
+   }
+  },
+  {
+   "card": "Alpine Houndmaster",
+   "variation": "find: a card named X and/or a card named Y (one of each name)",
+   "text": "When this creature enters, you may search your library for a card named Alpine Watchdog and/or a card named Igneous Cur, reveal them, put them into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Alpine Watchdog",
+       "Igneous Cur"
+      ]
+     }
+    },
+    {
+     "put": "me:Alpine Houndmaster"
+    },
+    {
+     "where": {
+      "me:Alpine Watchdog": "hand",
+      "me:Igneous Cur": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Alpine Watchdog",
+     "Igneous Cur"
+    ]
+   }
+  },
+  {
+   "card": "Skyshroud Sentinel",
+   "variation": "find: up to three cards named ~ (the data's own words lost them)",
+   "text": "When this creature enters, you may search your library for up to three cards named Skyshroud Sentinel, reveal them, put them into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Skyshroud Sentinel",
+       "Skyshroud Sentinel"
+      ]
+     }
+    },
+    {
+     "put": "me:Skyshroud Sentinel"
+    },
+    {
+     "count": {
+      "me:hand": 2
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Skyshroud Sentinel x3"
+    ]
+   }
+  },
+  {
+   "card": "Ajani, Valiant Protector",
+   "variation": "reveal until a creature card: it to hand, the cards before it to the bottom",
+   "text": "+1: Reveal cards from the top of your library until you reveal a creature card. Put that card into your hand and the rest on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "put": "me:Ajani, Valiant Protector"
+    },
+    {
+     "top": [
+      "me:Forest",
+      "me:Sol Ring",
+      "me:Hill Giant",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "activate": "me:Ajani, Valiant Protector",
+     "loyalty": 1
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "me:Serra Angel": "library"
+     }
+    },
+    {
+     "libTop": {
+      "me": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Forest",
+     "Sol Ring",
+     "Hill Giant",
+     "Serra Angel"
+    ]
+   }
   }
  ]
 }

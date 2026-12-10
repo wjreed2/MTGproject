@@ -1,0 +1,2886 @@
+{
+ "part": "card_attack",
+ "rows": [
+  {
+   "v": "can't attack (alone)",
+   "card": "Vigean Hydropon",
+   "k": "cant_attack",
+   "form": "never",
+   "how": "atk",
+   "at": "op",
+   "ok": false,
+   "why": "can't attack",
+   "me": [
+    "Vigean Hydropon"
+   ]
+  },
+  {
+   "v": "can't attack (alone)",
+   "card": "Dreadful Apathy",
+   "k": "cant_attack",
+   "form": "never",
+   "how": "atk",
+   "at": "op",
+   "ok": false,
+   "why": "can't attack",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Dreadful Apathy"
+   ],
+   "attach": [
+    "Dreadful Apathy",
+    "Hill Giant"
+   ],
+   "att": "Hill Giant"
+  },
+  {
+   "v": "can't attack (alone)",
+   "card": "Captured by Lagacs",
+   "k": "cant_attack",
+   "form": "never",
+   "how": "atk",
+   "at": "op",
+   "ok": false,
+   "why": "can't attack",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Captured by Lagacs"
+   ],
+   "attach": [
+    "Captured by Lagacs",
+    "Hill Giant"
+   ],
+   "att": "Hill Giant"
+  },
+  {
+   "v": "binds only the creature it names",
+   "card": "Vigean Hydropon",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Vigean Hydropon",
+    "Hill Giant"
+   ],
+   "att": "Hill Giant",
+   "at": "op",
+   "ok": true
+  },
+  {
+   "v": "binds only the creature it names",
+   "card": "Dreadful Apathy",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Hill Giant",
+    "Gray Ogre"
+   ],
+   "op": [
+    "Dreadful Apathy"
+   ],
+   "attach": [
+    "Dreadful Apathy",
+    "Hill Giant"
+   ],
+   "att": "Gray Ogre",
+   "at": "op",
+   "ok": true
+  },
+  {
+   "v": "binds only the creature it names",
+   "card": "Captured by Lagacs",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Hill Giant",
+    "Gray Ogre"
+   ],
+   "op": [
+    "Captured by Lagacs"
+   ],
+   "attach": [
+    "Captured by Lagacs",
+    "Hill Giant"
+   ],
+   "att": "Gray Ogre",
+   "at": "op",
+   "ok": true
+  },
+  {
+   "v": "can't attack unless defending player controls X: condition off",
+   "card": "Dand\u00e2n",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Dand\u00e2n"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "defending player"
+  },
+  {
+   "v": "can't attack unless defending player controls X: condition on",
+   "card": "Dand\u00e2n",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Island",
+    "Dand\u00e2n"
+   ],
+   "op": [
+    "Island"
+   ],
+   "at": "op",
+   "ok": true
+  },
+  {
+   "v": "decided per defending player: the AI goes at the one it may attack",
+   "card": "Dand\u00e2n",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Dand\u00e2n"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "op2": [
+    "Island"
+   ],
+   "at": "op2",
+   "ok": true,
+   "ai": false
+  },
+  {
+   "v": "can't attack unless defending player controls X: condition off",
+   "card": "Serpent of the Endless Sea",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Serpent of the Endless Sea"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "defending player"
+  },
+  {
+   "v": "can't attack unless defending player controls X: condition on",
+   "card": "Serpent of the Endless Sea",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Island",
+    "Serpent of the Endless Sea"
+   ],
+   "op": [
+    "Island"
+   ],
+   "at": "op",
+   "ok": true
+  },
+  {
+   "v": "decided per defending player: the AI goes at the one it may attack",
+   "card": "Serpent of the Endless Sea",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Serpent of the Endless Sea"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "op2": [
+    "Island"
+   ],
+   "at": "op2",
+   "ok": true,
+   "ai": false
+  },
+  {
+   "v": "can't attack unless defending player controls X: condition off",
+   "card": "Pirate Ship",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Pirate Ship"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "defending player"
+  },
+  {
+   "v": "can't attack unless defending player controls X: condition on",
+   "card": "Pirate Ship",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Island",
+    "Pirate Ship"
+   ],
+   "op": [
+    "Island"
+   ],
+   "at": "op",
+   "ok": true
+  },
+  {
+   "v": "decided per defending player: the AI goes at the one it may attack",
+   "card": "Pirate Ship",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Pirate Ship"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "op2": [
+    "Island"
+   ],
+   "at": "op2",
+   "ok": true,
+   "ai": false
+  },
+  {
+   "v": "can't attack unless defending player controls X: condition off",
+   "card": "Zhou Yu, Chief Commander",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Zhou Yu, Chief Commander"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "defending player"
+  },
+  {
+   "v": "can't attack unless defending player controls X: condition on",
+   "card": "Zhou Yu, Chief Commander",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Zhou Yu, Chief Commander"
+   ],
+   "op": [
+    "Island"
+   ],
+   "at": "op",
+   "ok": true
+  },
+  {
+   "v": "decided per defending player: the AI goes at the one it may attack",
+   "card": "Zhou Yu, Chief Commander",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Zhou Yu, Chief Commander"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "op2": [
+    "Island"
+   ],
+   "at": "op2",
+   "ok": true,
+   "ai": false
+  },
+  {
+   "v": "can't attack unless defending player controls X: condition off",
+   "card": "Bog Serpent",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Bog Serpent"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "defending player"
+  },
+  {
+   "v": "can't attack unless defending player controls X: condition on",
+   "card": "Bog Serpent",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Swamp",
+    "Bog Serpent"
+   ],
+   "op": [
+    "Swamp"
+   ],
+   "at": "op",
+   "ok": true
+  },
+  {
+   "v": "decided per defending player: the AI goes at the one it may attack",
+   "card": "Bog Serpent",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Bog Serpent"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "op2": [
+    "Swamp"
+   ],
+   "at": "op2",
+   "ok": true,
+   "ai": false
+  },
+  {
+   "v": "can't attack unless defending player controls X: condition off",
+   "card": "Gorilla Pack",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Gorilla Pack"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "defending player"
+  },
+  {
+   "v": "can't attack unless defending player controls X: condition on",
+   "card": "Gorilla Pack",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Forest",
+    "Gorilla Pack"
+   ],
+   "op": [
+    "Forest"
+   ],
+   "at": "op",
+   "ok": true
+  },
+  {
+   "v": "decided per defending player: the AI goes at the one it may attack",
+   "card": "Gorilla Pack",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Gorilla Pack"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "op2": [
+    "Forest"
+   ],
+   "at": "op2",
+   "ok": true,
+   "ai": false
+  },
+  {
+   "v": "can't attack unless defending player controls X: condition off",
+   "card": "Ronom Serpent",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Ronom Serpent"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "defending player"
+  },
+  {
+   "v": "can't attack unless defending player controls X: condition on",
+   "card": "Ronom Serpent",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Ronom Serpent"
+   ],
+   "op": [
+    "Snow-Covered Forest"
+   ],
+   "at": "op",
+   "ok": true
+  },
+  {
+   "v": "decided per defending player: the AI goes at the one it may attack",
+   "card": "Ronom Serpent",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Ronom Serpent"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "op2": [
+    "Snow-Covered Forest"
+   ],
+   "at": "op2",
+   "ok": true,
+   "ai": false
+  },
+  {
+   "v": "can't attack unless defending player controls X: condition off",
+   "card": "Whimwader",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Whimwader"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "defending player"
+  },
+  {
+   "v": "can't attack unless defending player controls X: condition on",
+   "card": "Whimwader",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Whimwader"
+   ],
+   "op": [
+    "Phantom Warrior"
+   ],
+   "at": "op",
+   "ok": true
+  },
+  {
+   "v": "decided per defending player: the AI goes at the one it may attack",
+   "card": "Whimwader",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Whimwader"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "op2": [
+    "Phantom Warrior"
+   ],
+   "at": "op2",
+   "ok": true,
+   "ai": false
+  },
+  {
+   "v": "can't attack unless defending player controls X: condition off",
+   "card": "Lurking Green Dragon",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Lurking Green Dragon"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "defending player"
+  },
+  {
+   "v": "can't attack unless defending player controls X: condition on",
+   "card": "Lurking Green Dragon",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Lurking Green Dragon"
+   ],
+   "op": [
+    "Wind Drake"
+   ],
+   "at": "op",
+   "ok": true
+  },
+  {
+   "v": "decided per defending player: the AI goes at the one it may attack",
+   "card": "Lurking Green Dragon",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Lurking Green Dragon"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "op2": [
+    "Wind Drake"
+   ],
+   "at": "op2",
+   "ok": true,
+   "ai": false
+  },
+  {
+   "v": "can't attack unless defending player is/has \u2026: condition off",
+   "card": "Vantress Gargoyle",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Vantress Gargoyle"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "defending player",
+   "opGy": 0
+  },
+  {
+   "v": "can't attack unless defending player is/has \u2026: condition on",
+   "card": "Vantress Gargoyle",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Vantress Gargoyle"
+   ],
+   "at": "op",
+   "ok": true,
+   "opGy": 7
+  },
+  {
+   "v": "can't attack unless defending player is/has \u2026: condition off",
+   "card": "Chained Throatseeker",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Chained Throatseeker"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "defending player"
+  },
+  {
+   "v": "can't attack unless defending player is/has \u2026: condition on",
+   "card": "Chained Throatseeker",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Chained Throatseeker"
+   ],
+   "at": "op",
+   "ok": true,
+   "opPoison": 1
+  },
+  {
+   "v": "can't attack unless defending player is/has \u2026: condition off",
+   "card": "Crown-Hunter Hireling",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Crown-Hunter Hireling"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "defending player"
+  },
+  {
+   "v": "can't attack unless defending player is/has \u2026: condition on",
+   "card": "Crown-Hunter Hireling",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Crown-Hunter Hireling"
+   ],
+   "at": "op",
+   "ok": true,
+   "opMonarch": true
+  },
+  {
+   "v": "can't attack unless you \u2026: condition on",
+   "card": "Goblin Goon",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": true,
+   "me": [
+    "Goblin Goon",
+    "Gray Ogre",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant"
+   ]
+  },
+  {
+   "v": "can't attack unless you \u2026: condition off",
+   "card": "Goblin Goon",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": false,
+   "why": "unless",
+   "me": [
+    "Goblin Goon"
+   ],
+   "op": [
+    "Hill Giant",
+    "Gray Ogre"
+   ]
+  },
+  {
+   "v": "can't attack unless you \u2026: condition on",
+   "card": "Gadrak, the Crown-Scourge",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": true,
+   "me": [
+    "Gadrak, the Crown-Scourge",
+    "Ornithopter",
+    "Ornithopter",
+    "Ornithopter",
+    "Ornithopter"
+   ]
+  },
+  {
+   "v": "can't attack unless you \u2026: condition off",
+   "card": "Gadrak, the Crown-Scourge",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": false,
+   "why": "unless",
+   "me": [
+    "Gadrak, the Crown-Scourge",
+    "Ornithopter"
+   ]
+  },
+  {
+   "v": "can't attack unless you \u2026: condition on",
+   "card": "Rhonas the Indomitable",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": true,
+   "me": [
+    "Rhonas the Indomitable",
+    "Craw Wurm"
+   ]
+  },
+  {
+   "v": "can't attack unless you \u2026: condition off",
+   "card": "Rhonas the Indomitable",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": false,
+   "why": "unless",
+   "me": [
+    "Rhonas the Indomitable",
+    "Hill Giant"
+   ]
+  },
+  {
+   "v": "can't attack unless you \u2026: condition on",
+   "card": "Kefnet the Mindful",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": true,
+   "me": [
+    "Kefnet the Mindful"
+   ],
+   "hand": 7
+  },
+  {
+   "v": "can't attack unless you \u2026: condition off",
+   "card": "Kefnet the Mindful",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": false,
+   "why": "unless",
+   "me": [
+    "Kefnet the Mindful"
+   ],
+   "hand": 2
+  },
+  {
+   "v": "can't attack unless you \u2026: condition on",
+   "card": "Oketra the True",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": true,
+   "me": [
+    "Oketra the True",
+    "Hill Giant",
+    "Gray Ogre",
+    "Savannah Lions"
+   ]
+  },
+  {
+   "v": "can't attack unless you \u2026: condition off",
+   "card": "Oketra the True",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": false,
+   "why": "unless",
+   "me": [
+    "Oketra the True",
+    "Hill Giant"
+   ]
+  },
+  {
+   "v": "can't attack unless you \u2026: condition on",
+   "card": "Hazoret the Fervent",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": true,
+   "me": [
+    "Hazoret the Fervent"
+   ],
+   "hand": 1
+  },
+  {
+   "v": "can't attack unless you \u2026: condition off",
+   "card": "Hazoret the Fervent",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": false,
+   "why": "unless",
+   "me": [
+    "Hazoret the Fervent"
+   ],
+   "hand": 3
+  },
+  {
+   "v": "can't attack unless you \u2026: condition on",
+   "card": "Goblin Cohort",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": true,
+   "me": [
+    "Goblin Cohort"
+   ],
+   "cast": "creature"
+  },
+  {
+   "v": "can't attack unless you \u2026: condition off",
+   "card": "Goblin Cohort",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": false,
+   "why": "unless",
+   "me": [
+    "Goblin Cohort"
+   ]
+  },
+  {
+   "v": "can't attack unless you \u2026: condition on",
+   "card": "Mouser Mark III",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": true,
+   "me": [
+    "Mouser Mark III",
+    "Ornithopter"
+   ]
+  },
+  {
+   "v": "can't attack unless you \u2026: condition off",
+   "card": "Mouser Mark III",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": false,
+   "why": "unless",
+   "me": [
+    "Mouser Mark III"
+   ]
+  },
+  {
+   "v": "can't attack unless you \u2026: condition on",
+   "card": "Lovestruck Beast",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": true,
+   "me": [
+    "Lovestruck Beast",
+    "Llanowar Elves"
+   ]
+  },
+  {
+   "v": "can't attack unless you \u2026: condition off",
+   "card": "Lovestruck Beast",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": false,
+   "why": "unless",
+   "me": [
+    "Lovestruck Beast",
+    "Hill Giant"
+   ]
+  },
+  {
+   "v": "can't attack unless you \u2026: condition on",
+   "card": "Lambholt Pacifist",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": true,
+   "me": [
+    "Lambholt Pacifist",
+    "Craw Wurm"
+   ]
+  },
+  {
+   "v": "can't attack unless you \u2026: condition off",
+   "card": "Lambholt Pacifist",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": false,
+   "why": "unless",
+   "me": [
+    "Lambholt Pacifist",
+    "Hill Giant"
+   ]
+  },
+  {
+   "v": "can't attack unless you \u2026: condition on",
+   "card": "Bloodcrazed Goblin",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": true,
+   "me": [
+    "Bloodcrazed Goblin"
+   ],
+   "hurt": true
+  },
+  {
+   "v": "can't attack unless you \u2026: condition off",
+   "card": "Bloodcrazed Goblin",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": false,
+   "why": "unless",
+   "me": [
+    "Bloodcrazed Goblin"
+   ]
+  },
+  {
+   "v": "can't attack unless you \u2026: condition on",
+   "card": "Glacial Crasher",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": true,
+   "me": [
+    "Glacial Crasher"
+   ],
+   "op": [
+    "Mountain"
+   ]
+  },
+  {
+   "v": "can't attack unless you \u2026: condition off",
+   "card": "Glacial Crasher",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": false,
+   "why": "unless",
+   "me": [
+    "Glacial Crasher"
+   ],
+   "op": [
+    "Forest"
+   ]
+  },
+  {
+   "v": "can't attack unless you \u2026: condition on",
+   "card": "Training Drone",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": true,
+   "me": [
+    "Training Drone",
+    "Bonesplitter"
+   ],
+   "attach": [
+    "Bonesplitter",
+    "Training Drone"
+   ]
+  },
+  {
+   "v": "can't attack unless you \u2026: condition off",
+   "card": "Training Drone",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "at": "op",
+   "ok": false,
+   "why": "unless",
+   "me": [
+    "Training Drone",
+    "Bonesplitter"
+   ]
+  },
+  {
+   "v": "can't attack if \u2026: condition on",
+   "card": "Branded Brawlers",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Branded Brawlers"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "if",
+   "op": [
+    "Forest"
+   ]
+  },
+  {
+   "v": "can't attack if \u2026: condition off",
+   "card": "Branded Brawlers",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Branded Brawlers"
+   ],
+   "at": "op",
+   "ok": true,
+   "ai": true,
+   "op": [
+    "Forest"
+   ],
+   "tap": [
+    "Forest"
+   ]
+  },
+  {
+   "v": "can't attack if \u2026: condition on",
+   "card": "Veteran Brawlers",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Veteran Brawlers"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "if",
+   "op": [
+    "Forest"
+   ]
+  },
+  {
+   "v": "can't attack if \u2026: condition off",
+   "card": "Veteran Brawlers",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Veteran Brawlers"
+   ],
+   "at": "op",
+   "ok": true,
+   "ai": true,
+   "op": [
+    "Forest"
+   ],
+   "tap": [
+    "Forest"
+   ]
+  },
+  {
+   "v": "can't attack if \u2026: condition on",
+   "card": "Goblin Mutant",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Goblin Mutant"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "if",
+   "op": [
+    "Craw Wurm"
+   ]
+  },
+  {
+   "v": "can't attack if \u2026: condition off",
+   "card": "Goblin Mutant",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Goblin Mutant"
+   ],
+   "at": "op",
+   "ok": true,
+   "ai": true,
+   "op": [
+    "Craw Wurm"
+   ],
+   "tap": [
+    "Craw Wurm"
+   ]
+  },
+  {
+   "v": "can't attack if \u2026: condition on",
+   "card": "Mogg Jailer",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Mogg Jailer"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "if",
+   "op": [
+    "Savannah Lions"
+   ]
+  },
+  {
+   "v": "can't attack if \u2026: condition off",
+   "card": "Mogg Jailer",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Mogg Jailer"
+   ],
+   "at": "op",
+   "ok": true,
+   "ai": true,
+   "op": [
+    "Hill Giant"
+   ]
+  },
+  {
+   "v": "can't attack if \u2026: condition on",
+   "card": "Shauku, Endbringer",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Shauku, Endbringer"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "if",
+   "op": [
+    "Hill Giant"
+   ]
+  },
+  {
+   "v": "can't attack if \u2026: condition off",
+   "card": "Shauku, Endbringer",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Shauku, Endbringer"
+   ],
+   "at": "op",
+   "ok": true,
+   "ai": true
+  },
+  {
+   "v": "can't attack if \u2026: condition on",
+   "card": "Wirecat",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Wirecat"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "if",
+   "op": [
+    "Propaganda"
+   ]
+  },
+  {
+   "v": "can't attack if \u2026: condition off",
+   "card": "Wirecat",
+   "k": "cant_attack",
+   "form": "cond",
+   "how": "atk",
+   "me": [
+    "Wirecat"
+   ],
+   "at": "op",
+   "ok": true,
+   "ai": false
+  },
+  {
+   "v": "can't attack alone",
+   "card": "Mogg Flunkies",
+   "k": "cant_attack",
+   "form": "alone",
+   "how": "atk",
+   "me": [
+    "Mogg Flunkies",
+    "Hill Giant"
+   ],
+   "set": [
+    "Mogg Flunkies"
+   ],
+   "ok": false,
+   "why": "alone",
+   "aiOut": [
+    "Mogg Flunkies"
+   ]
+  },
+  {
+   "v": "can't attack alone: with another attacker",
+   "card": "Mogg Flunkies",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Mogg Flunkies",
+    "Hill Giant"
+   ],
+   "set": [
+    "Mogg Flunkies",
+    "Hill Giant"
+   ],
+   "ok": true,
+   "aiIn": [
+    "Mogg Flunkies",
+    "Hill Giant"
+   ]
+  },
+  {
+   "v": "can't attack alone",
+   "card": "Bonded Construct",
+   "k": "cant_attack",
+   "form": "alone",
+   "how": "atk",
+   "me": [
+    "Bonded Construct",
+    "Hill Giant"
+   ],
+   "set": [
+    "Bonded Construct"
+   ],
+   "ok": false,
+   "why": "alone",
+   "aiOut": [
+    "Bonded Construct"
+   ]
+  },
+  {
+   "v": "can't attack alone: with another attacker",
+   "card": "Bonded Construct",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Bonded Construct",
+    "Hill Giant"
+   ],
+   "set": [
+    "Bonded Construct",
+    "Hill Giant"
+   ],
+   "ok": true,
+   "aiIn": [
+    "Bonded Construct",
+    "Hill Giant"
+   ]
+  },
+  {
+   "v": "can't attack alone",
+   "card": "Militia Rallier",
+   "k": "cant_attack",
+   "form": "alone",
+   "how": "atk",
+   "me": [
+    "Militia Rallier",
+    "Hill Giant"
+   ],
+   "set": [
+    "Militia Rallier"
+   ],
+   "ok": false,
+   "why": "alone",
+   "aiOut": [
+    "Militia Rallier"
+   ]
+  },
+  {
+   "v": "can't attack alone: with another attacker",
+   "card": "Militia Rallier",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Militia Rallier",
+    "Hill Giant"
+   ],
+   "set": [
+    "Militia Rallier",
+    "Hill Giant"
+   ],
+   "ok": true,
+   "aiIn": [
+    "Militia Rallier",
+    "Hill Giant"
+   ]
+  },
+  {
+   "v": "can't attack unless two others attack",
+   "card": "Orcish Conscripts",
+   "k": "cant_attack",
+   "form": "others",
+   "how": "atk",
+   "me": [
+    "Orcish Conscripts",
+    "Hill Giant",
+    "Gray Ogre"
+   ],
+   "set": [
+    "Orcish Conscripts",
+    "Hill Giant"
+   ],
+   "ok": false,
+   "why": "two other",
+   "aiOut": [
+    "Orcish Conscripts"
+   ],
+   "aiIn": [
+    "Hill Giant"
+   ]
+  },
+  {
+   "v": "can't attack unless two others attack",
+   "card": "Orcish Conscripts",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Orcish Conscripts",
+    "Hill Giant",
+    "Gray Ogre"
+   ],
+   "set": [
+    "Orcish Conscripts",
+    "Hill Giant",
+    "Gray Ogre"
+   ],
+   "ok": true,
+   "aiIn": [
+    "Orcish Conscripts",
+    "Hill Giant",
+    "Gray Ogre"
+   ]
+  },
+  {
+   "v": "can't attack unless a greater-power creature attacks",
+   "card": "Okk",
+   "k": "cant_attack",
+   "form": "greater",
+   "how": "atk",
+   "me": [
+    "Okk",
+    "Hill Giant"
+   ],
+   "set": [
+    "Okk",
+    "Hill Giant"
+   ],
+   "ok": false,
+   "why": "greater power",
+   "aiOut": [
+    "Okk"
+   ],
+   "aiIn": [
+    "Hill Giant"
+   ]
+  },
+  {
+   "v": "can't attack unless a greater-power creature attacks",
+   "card": "Okk",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Okk",
+    "Craw Wurm"
+   ],
+   "set": [
+    "Okk",
+    "Craw Wurm"
+   ],
+   "ok": true,
+   "aiIn": [
+    "Okk",
+    "Craw Wurm"
+   ]
+  },
+  {
+   "v": "can't attack unless a black or green creature attacks",
+   "card": "Scarred Puma",
+   "k": "cant_attack",
+   "form": "also",
+   "how": "atk",
+   "me": [
+    "Scarred Puma",
+    "Savannah Lions"
+   ],
+   "set": [
+    "Scarred Puma",
+    "Savannah Lions"
+   ],
+   "ok": false,
+   "why": "black or green",
+   "aiOut": [
+    "Scarred Puma"
+   ]
+  },
+  {
+   "v": "can't attack unless a black or green creature attacks",
+   "card": "Scarred Puma",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Scarred Puma",
+    "Craw Wurm"
+   ],
+   "set": [
+    "Scarred Puma",
+    "Craw Wurm"
+   ],
+   "ok": true,
+   "aiIn": [
+    "Scarred Puma",
+    "Craw Wurm"
+   ]
+  },
+  {
+   "v": "can't attack a player it already attacked this turn",
+   "card": "Port Razer",
+   "k": "cant_attack",
+   "form": "again",
+   "how": "atk",
+   "me": [
+    "Port Razer"
+   ],
+   "op2": [
+    "Hill Giant"
+   ],
+   "attackedNow": [
+    [
+     "Port Razer",
+     "op"
+    ]
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "already attacked",
+   "ai": true
+  },
+  {
+   "v": "can't attack a player it already attacked this turn: another player",
+   "card": "Port Razer",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Port Razer"
+   ],
+   "op2": [
+    "Hill Giant"
+   ],
+   "attackedNow": [
+    [
+     "Port Razer",
+     "op"
+    ]
+   ],
+   "at": "op2",
+   "ok": true
+  },
+  {
+   "v": "can't attack a player it already attacked this turn",
+   "card": "Bloodthirster",
+   "k": "cant_attack",
+   "form": "again",
+   "how": "atk",
+   "me": [
+    "Bloodthirster"
+   ],
+   "op2": [
+    "Hill Giant"
+   ],
+   "attackedNow": [
+    [
+     "Bloodthirster",
+     "op"
+    ]
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "already attacked",
+   "ai": true
+  },
+  {
+   "v": "can't attack a player it already attacked this turn: another player",
+   "card": "Bloodthirster",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Bloodthirster"
+   ],
+   "op2": [
+    "Hill Giant"
+   ],
+   "attackedNow": [
+    [
+     "Bloodthirster",
+     "op"
+    ]
+   ],
+   "at": "op2",
+   "ok": true
+  },
+  {
+   "v": "can't attack if it attacked during your last turn",
+   "card": "Giant Turtle",
+   "k": "cant_attack",
+   "form": "last",
+   "how": "atk",
+   "me": [
+    "Giant Turtle"
+   ],
+   "lastTurn": [
+    "Giant Turtle"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "last turn"
+  },
+  {
+   "v": "can't attack if it attacked during your last turn",
+   "card": "Giant Turtle",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Giant Turtle"
+   ],
+   "at": "op",
+   "ok": true
+  },
+  {
+   "v": "can't attack during extra turns",
+   "card": "Medomai the Ageless",
+   "k": "cant_attack",
+   "form": "extra",
+   "how": "atk",
+   "me": [
+    "Medomai the Ageless"
+   ],
+   "extra": true,
+   "at": "op",
+   "ok": false,
+   "why": "extra"
+  },
+  {
+   "v": "can't attack during extra turns",
+   "card": "Medomai the Ageless",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Medomai the Ageless"
+   ],
+   "at": "op",
+   "ok": true
+  },
+  {
+   "v": "can't attack its owner",
+   "card": "Xantcha, Sleeper Agent",
+   "k": "cant_attack",
+   "form": "owner",
+   "how": "atk",
+   "me": [
+    "Xantcha, Sleeper Agent"
+   ],
+   "op2": [
+    "Hill Giant"
+   ],
+   "owner": [
+    "Xantcha, Sleeper Agent",
+    "op"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "owner"
+  },
+  {
+   "v": "can't attack its owner: another player",
+   "card": "Xantcha, Sleeper Agent",
+   "k": "cant_attack",
+   "how": "atk",
+   "me": [
+    "Xantcha, Sleeper Agent"
+   ],
+   "op2": [
+    "Hill Giant"
+   ],
+   "owner": [
+    "Xantcha, Sleeper Agent",
+    "op"
+   ],
+   "at": "op2",
+   "ok": true
+  },
+  {
+   "v": "defender filed as a restriction (keyword part)",
+   "card": "Hornet Nest",
+   "k": "cant_attack",
+   "form": "by:keyword",
+   "how": "atk",
+   "me": [
+    "Hornet Nest"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "defender"
+  },
+  {
+   "v": "defender filed as a restriction (keyword part)",
+   "card": "Wall of Shards",
+   "k": "cant_attack",
+   "form": "by:keyword",
+   "how": "atk",
+   "me": [
+    "Wall of Shards"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "defender"
+  },
+  {
+   "v": "defender filed as a restriction (keyword part)",
+   "card": "Glacial Wall",
+   "k": "cant_attack",
+   "form": "by:keyword",
+   "how": "atk",
+   "me": [
+    "Glacial Wall"
+   ],
+   "at": "op",
+   "ok": false,
+   "why": "defender"
+  },
+  {
+   "v": "can't attack you unless their controller pays (Propaganda: attack tax, not a rule of yours)",
+   "card": "Propaganda",
+   "k": "cant_attack",
+   "form": "by:attack_tax",
+   "how": "read"
+  },
+  {
+   "v": "can't attack or block if \u2026: the block half",
+   "card": "Wirecat",
+   "k": "cant_block",
+   "form": "cond",
+   "how": "canblock",
+   "me": [
+    "Wirecat"
+   ],
+   "op": [
+    "Hill Giant",
+    "Propaganda"
+   ],
+   "att": "Hill Giant",
+   "ok": false
+  },
+  {
+   "v": "can't attack or block if \u2026: the block half, condition off",
+   "card": "Wirecat",
+   "k": "cant_block",
+   "how": "canblock",
+   "me": [
+    "Wirecat"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "att": "Hill Giant",
+   "ok": true
+  },
+  {
+   "v": "must attack + can't attack its owner: goes at another player",
+   "card": "Xantcha, Sleeper Agent",
+   "k": "must_attack",
+   "form": "each",
+   "how": "must",
+   "me": [
+    "Xantcha, Sleeper Agent"
+   ],
+   "op2": [
+    "Hill Giant"
+   ],
+   "owner": [
+    "Xantcha, Sleeper Agent",
+    "op"
+   ],
+   "must": true,
+   "attacks": true,
+   "notAt": "op"
+  },
+  {
+   "v": "attacks each combat if able",
+   "card": "Ulamog's Crusher",
+   "k": "must_attack",
+   "form": "each",
+   "how": "must",
+   "me": [
+    "Ulamog's Crusher"
+   ],
+   "must": true,
+   "attacks": true
+  },
+  {
+   "v": "attacks each combat if able",
+   "card": "Darksteel Juggernaut",
+   "k": "must_attack",
+   "form": "each",
+   "how": "must",
+   "me": [
+    "Darksteel Juggernaut"
+   ],
+   "must": true,
+   "attacks": true
+  },
+  {
+   "v": "attacks each combat if able",
+   "card": "Toski, Bearer of Secrets",
+   "k": "must_attack",
+   "form": "each",
+   "how": "must",
+   "me": [
+    "Toski, Bearer of Secrets"
+   ],
+   "must": true,
+   "attacks": true
+  },
+  {
+   "v": "attacks each combat if able",
+   "card": "Zurgo Helmsmasher",
+   "k": "must_attack",
+   "form": "each",
+   "how": "must",
+   "me": [
+    "Zurgo Helmsmasher"
+   ],
+   "must": true,
+   "attacks": true
+  },
+  {
+   "v": "attacks each combat if able",
+   "card": "Ruric Thar, the Unbowed",
+   "k": "must_attack",
+   "form": "each",
+   "how": "must",
+   "me": [
+    "Ruric Thar, the Unbowed"
+   ],
+   "must": true,
+   "attacks": true
+  },
+  {
+   "v": "attacks each combat if able: tapped",
+   "card": "Ulamog's Crusher",
+   "k": "must_attack",
+   "how": "must",
+   "me": [
+    "Ulamog's Crusher"
+   ],
+   "tap": [
+    "Ulamog's Crusher"
+   ],
+   "must": true,
+   "attacks": false
+  },
+  {
+   "v": "attacks each combat if able: summoning sick",
+   "card": "Ulamog's Crusher",
+   "k": "must_attack",
+   "how": "must",
+   "me": [
+    "Ulamog's Crusher"
+   ],
+   "sick": [
+    "Ulamog's Crusher"
+   ],
+   "must": true,
+   "attacks": false
+  },
+  {
+   "v": "attacks each combat if able + goad: a player other than the goader",
+   "card": "Ulamog's Crusher",
+   "k": "must_attack",
+   "how": "must",
+   "me": [
+    "Ulamog's Crusher"
+   ],
+   "op2": [
+    "Hill Giant"
+   ],
+   "goad": [
+    "Ulamog's Crusher",
+    "op"
+   ],
+   "must": true,
+   "attacks": true,
+   "notAt": "op"
+  },
+  {
+   "v": "attacks each combat if able + a restriction: Pacifism wins (508.1d)",
+   "card": "Ulamog's Crusher",
+   "k": "must_attack",
+   "how": "must",
+   "me": [
+    "Ulamog's Crusher"
+   ],
+   "op": [
+    "Pacifism"
+   ],
+   "attach": [
+    "Pacifism",
+    "Ulamog's Crusher"
+   ],
+   "must": true,
+   "attacks": false
+  },
+  {
+   "v": "attacks each combat if able: tapped",
+   "card": "Darksteel Juggernaut",
+   "k": "must_attack",
+   "how": "must",
+   "me": [
+    "Darksteel Juggernaut"
+   ],
+   "tap": [
+    "Darksteel Juggernaut"
+   ],
+   "must": true,
+   "attacks": false
+  },
+  {
+   "v": "attacks each combat if able: summoning sick",
+   "card": "Darksteel Juggernaut",
+   "k": "must_attack",
+   "how": "must",
+   "me": [
+    "Darksteel Juggernaut"
+   ],
+   "sick": [
+    "Darksteel Juggernaut"
+   ],
+   "must": true,
+   "attacks": false
+  },
+  {
+   "v": "attacks each combat if able + goad: a player other than the goader",
+   "card": "Darksteel Juggernaut",
+   "k": "must_attack",
+   "how": "must",
+   "me": [
+    "Darksteel Juggernaut"
+   ],
+   "op2": [
+    "Hill Giant"
+   ],
+   "goad": [
+    "Darksteel Juggernaut",
+    "op"
+   ],
+   "must": true,
+   "attacks": true,
+   "notAt": "op"
+  },
+  {
+   "v": "attacks each combat if able + a restriction: Pacifism wins (508.1d)",
+   "card": "Darksteel Juggernaut",
+   "k": "must_attack",
+   "how": "must",
+   "me": [
+    "Darksteel Juggernaut"
+   ],
+   "op": [
+    "Pacifism"
+   ],
+   "attach": [
+    "Pacifism",
+    "Darksteel Juggernaut"
+   ],
+   "must": true,
+   "attacks": false
+  },
+  {
+   "v": "attacks each combat if able: tapped",
+   "card": "Toski, Bearer of Secrets",
+   "k": "must_attack",
+   "how": "must",
+   "me": [
+    "Toski, Bearer of Secrets"
+   ],
+   "tap": [
+    "Toski, Bearer of Secrets"
+   ],
+   "must": true,
+   "attacks": false
+  },
+  {
+   "v": "attacks each combat if able: summoning sick",
+   "card": "Toski, Bearer of Secrets",
+   "k": "must_attack",
+   "how": "must",
+   "me": [
+    "Toski, Bearer of Secrets"
+   ],
+   "sick": [
+    "Toski, Bearer of Secrets"
+   ],
+   "must": true,
+   "attacks": false
+  },
+  {
+   "v": "attacks each combat if able + goad: a player other than the goader",
+   "card": "Toski, Bearer of Secrets",
+   "k": "must_attack",
+   "how": "must",
+   "me": [
+    "Toski, Bearer of Secrets"
+   ],
+   "op2": [
+    "Hill Giant"
+   ],
+   "goad": [
+    "Toski, Bearer of Secrets",
+    "op"
+   ],
+   "must": true,
+   "attacks": true,
+   "notAt": "op"
+  },
+  {
+   "v": "attacks each combat if able + a restriction: Pacifism wins (508.1d)",
+   "card": "Toski, Bearer of Secrets",
+   "k": "must_attack",
+   "how": "must",
+   "me": [
+    "Toski, Bearer of Secrets"
+   ],
+   "op": [
+    "Pacifism"
+   ],
+   "attach": [
+    "Pacifism",
+    "Toski, Bearer of Secrets"
+   ],
+   "must": true,
+   "attacks": false
+  },
+  {
+   "v": "all creatures attack each combat if able",
+   "card": "Thantis, the Warweaver",
+   "k": "must_attack",
+   "form": "all",
+   "how": "must",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Thantis, the Warweaver"
+   ],
+   "att": "Hill Giant",
+   "must": true,
+   "attacks": true
+  },
+  {
+   "v": "all creatures attack each combat if able",
+   "card": "Warmonger Hellkite",
+   "k": "must_attack",
+   "form": "all",
+   "how": "must",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Warmonger Hellkite"
+   ],
+   "att": "Hill Giant",
+   "must": true,
+   "attacks": true
+  },
+  {
+   "v": "all creatures attack each combat if able",
+   "card": "Grand Melee",
+   "k": "must_attack",
+   "form": "all",
+   "how": "must",
+   "me": [
+    "Hill Giant"
+   ],
+   "op": [
+    "Grand Melee"
+   ],
+   "att": "Hill Giant",
+   "must": true,
+   "attacks": true
+  },
+  {
+   "v": "attacks or blocks each combat if able: attacks on its turn",
+   "card": "Iron Golem",
+   "k": "must_attack",
+   "form": "or_block",
+   "how": "must",
+   "me": [
+    "Iron Golem"
+   ],
+   "must": true,
+   "attacks": true
+  },
+  {
+   "v": "attacks or blocks each combat if able: blocks on another's turn",
+   "card": "Iron Golem",
+   "k": "must_block",
+   "form": "by:must_attack",
+   "how": "block",
+   "me": [
+    "Iron Golem"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "att": "Hill Giant",
+   "must": [
+    "Iron Golem"
+   ],
+   "blocks": [
+    "Iron Golem"
+   ]
+  },
+  {
+   "v": "attacks or blocks each combat if able: attacks on its turn",
+   "card": "Relentless Raptor",
+   "k": "must_attack",
+   "form": "or_block",
+   "how": "must",
+   "me": [
+    "Relentless Raptor"
+   ],
+   "must": true,
+   "attacks": true
+  },
+  {
+   "v": "attacks or blocks each combat if able: blocks on another's turn",
+   "card": "Relentless Raptor",
+   "k": "must_block",
+   "form": "by:must_attack",
+   "how": "block",
+   "me": [
+    "Relentless Raptor"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "att": "Hill Giant",
+   "must": [
+    "Relentless Raptor"
+   ],
+   "blocks": [
+    "Relentless Raptor"
+   ]
+  },
+  {
+   "v": "attacks each combat if able unless \u2026: condition on (no requirement)",
+   "card": "Reckless Cohort",
+   "k": "must_attack",
+   "form": "each+cond",
+   "how": "must",
+   "me": [
+    "Reckless Cohort",
+    "Ondu Cleric"
+   ],
+   "must": false,
+   "attacks": false
+  },
+  {
+   "v": "attacks each combat if able unless \u2026: condition off",
+   "card": "Reckless Cohort",
+   "k": "must_attack",
+   "how": "must",
+   "me": [
+    "Reckless Cohort"
+   ],
+   "must": true,
+   "attacks": true
+  },
+  {
+   "v": "if a creature you control attacks, this also attacks",
+   "card": "Ekundu Cyclops",
+   "k": "must_attack",
+   "form": "if_other",
+   "how": "must",
+   "me": [
+    "Ekundu Cyclops",
+    "Hill Giant"
+   ],
+   "must": false,
+   "attacks": false,
+   "ifOther": true,
+   "with": []
+  },
+  {
+   "v": "if a creature you control attacks, this also attacks",
+   "card": "Ekundu Cyclops",
+   "k": "must_attack",
+   "how": "must",
+   "me": [
+    "Ekundu Cyclops",
+    "Hill Giant"
+   ],
+   "must": false,
+   "attacks": true,
+   "ifOther": true,
+   "with": [
+    "Hill Giant"
+   ]
+  },
+  {
+   "v": "attacks that player this combat if able (its own trigger's effect)",
+   "card": "Raving Dead",
+   "k": "must_attack",
+   "form": "by:effect",
+   "how": "read"
+  },
+  {
+   "v": "attacks that player this combat if able (its own trigger's effect)",
+   "card": "Knight Rampager",
+   "k": "must_attack",
+   "form": "by:effect",
+   "how": "read"
+  },
+  {
+   "v": "blocks each combat if able",
+   "card": "Watchdog",
+   "k": "must_block",
+   "form": "each",
+   "how": "block",
+   "me": [
+    "Watchdog",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "att": "Hill Giant",
+   "must": [
+    "Watchdog"
+   ],
+   "free": [
+    "Savannah Lions"
+   ],
+   "blocks": [
+    "Watchdog"
+   ]
+  },
+  {
+   "v": "blocks each combat if able: tapped",
+   "card": "Watchdog",
+   "k": "must_block",
+   "how": "block",
+   "me": [
+    "Watchdog"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "att": "Hill Giant",
+   "tap": [
+    "Watchdog"
+   ],
+   "blocks": []
+  },
+  {
+   "v": "blocks each combat if able",
+   "card": "Razorgrass Screen",
+   "k": "must_block",
+   "form": "each",
+   "how": "block",
+   "me": [
+    "Razorgrass Screen",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "att": "Hill Giant",
+   "must": [
+    "Razorgrass Screen"
+   ],
+   "free": [
+    "Savannah Lions"
+   ],
+   "blocks": [
+    "Razorgrass Screen"
+   ]
+  },
+  {
+   "v": "blocks each combat if able: tapped",
+   "card": "Razorgrass Screen",
+   "k": "must_block",
+   "how": "block",
+   "me": [
+    "Razorgrass Screen"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "att": "Hill Giant",
+   "tap": [
+    "Razorgrass Screen"
+   ],
+   "blocks": []
+  },
+  {
+   "v": "blocks each combat if able",
+   "card": "Spirespine",
+   "k": "must_block",
+   "form": "each",
+   "how": "block",
+   "me": [
+    "Spirespine",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "att": "Hill Giant",
+   "must": [
+    "Spirespine"
+   ],
+   "free": [
+    "Savannah Lions"
+   ],
+   "blocks": [
+    "Spirespine"
+   ]
+  },
+  {
+   "v": "blocks each combat if able: tapped",
+   "card": "Spirespine",
+   "k": "must_block",
+   "how": "block",
+   "me": [
+    "Spirespine"
+   ],
+   "op": [
+    "Hill Giant"
+   ],
+   "att": "Hill Giant",
+   "tap": [
+    "Spirespine"
+   ],
+   "blocks": []
+  },
+  {
+   "v": "all creatures block each combat if able",
+   "card": "Grand Melee",
+   "k": "must_block",
+   "form": "all",
+   "how": "block",
+   "me": [
+    "Savannah Lions",
+    "Gray Ogre"
+   ],
+   "op": [
+    "Hill Giant",
+    "Grand Melee"
+   ],
+   "att": "Hill Giant",
+   "must": [
+    "Savannah Lions",
+    "Gray Ogre"
+   ],
+   "blocks": [
+    "Savannah Lions",
+    "Gray Ogre"
+   ]
+  },
+  {
+   "v": "must be blocked if able",
+   "card": "Canopy Stalker",
+   "k": "must_block",
+   "form": "one",
+   "how": "block",
+   "me": [
+    "Savannah Lions",
+    "Gray Ogre"
+   ],
+   "op": [
+    "Canopy Stalker"
+   ],
+   "att": "Canopy Stalker",
+   "nBlocks": 1,
+   "blocks": [
+    "X"
+   ]
+  },
+  {
+   "v": "must be blocked if able",
+   "card": "The Foretold Soldier",
+   "k": "must_block",
+   "form": "one",
+   "how": "block",
+   "me": [
+    "Savannah Lions",
+    "Gray Ogre"
+   ],
+   "op": [
+    "The Foretold Soldier"
+   ],
+   "att": "The Foretold Soldier",
+   "nBlocks": 1,
+   "blocks": [
+    "X"
+   ]
+  },
+  {
+   "v": "must be blocked if able",
+   "card": "Maarika, Brutal Gladiator",
+   "k": "must_block",
+   "form": "one",
+   "how": "block",
+   "me": [
+    "Savannah Lions",
+    "Gray Ogre"
+   ],
+   "op": [
+    "Maarika, Brutal Gladiator"
+   ],
+   "att": "Maarika, Brutal Gladiator",
+   "nBlocks": 1,
+   "blocks": [
+    "X"
+   ]
+  },
+  {
+   "v": "must be blocked if able",
+   "card": "Raphael, Ninja Destroyer",
+   "k": "must_block",
+   "form": "one",
+   "how": "block",
+   "me": [
+    "Savannah Lions",
+    "Gray Ogre"
+   ],
+   "op": [
+    "Raphael, Ninja Destroyer"
+   ],
+   "att": "Raphael, Ninja Destroyer",
+   "nBlocks": 1,
+   "blocks": [
+    "X"
+   ]
+  },
+  {
+   "v": "must be blocked if able",
+   "card": "Riveteers Decoy",
+   "k": "must_block",
+   "form": "one",
+   "how": "block",
+   "me": [
+    "Savannah Lions",
+    "Gray Ogre"
+   ],
+   "op": [
+    "Riveteers Decoy"
+   ],
+   "att": "Riveteers Decoy",
+   "nBlocks": 1,
+   "blocks": [
+    "X"
+   ]
+  },
+  {
+   "v": "must be blocked if able: nothing can block",
+   "card": "Canopy Stalker",
+   "k": "must_block",
+   "how": "block",
+   "me": [
+    "Savannah Lions"
+   ],
+   "op": [
+    "Canopy Stalker"
+   ],
+   "att": "Canopy Stalker",
+   "tap": [
+    "Savannah Lions"
+   ],
+   "blocks": []
+  },
+  {
+   "v": "all creatures able to block it do so",
+   "card": "Nessian Boar",
+   "k": "must_block",
+   "form": "lure",
+   "how": "block",
+   "me": [
+    "Savannah Lions",
+    "Gray Ogre"
+   ],
+   "op": [
+    "Nessian Boar"
+   ],
+   "att": "Nessian Boar",
+   "blocks": [
+    "Savannah Lions",
+    "Gray Ogre"
+   ]
+  },
+  {
+   "v": "all creatures able to block it do so: a tapped one does not",
+   "card": "Nessian Boar",
+   "k": "must_block",
+   "how": "block",
+   "me": [
+    "Savannah Lions",
+    "Gray Ogre"
+   ],
+   "op": [
+    "Nessian Boar"
+   ],
+   "att": "Nessian Boar",
+   "tap": [
+    "Gray Ogre"
+   ],
+   "blocks": [
+    "Savannah Lions"
+   ]
+  },
+  {
+   "v": "all creatures able to block it do so",
+   "card": "Golgari Decoy",
+   "k": "must_block",
+   "form": "lure",
+   "how": "block",
+   "me": [
+    "Savannah Lions",
+    "Gray Ogre"
+   ],
+   "op": [
+    "Golgari Decoy"
+   ],
+   "att": "Golgari Decoy",
+   "blocks": [
+    "Savannah Lions",
+    "Gray Ogre"
+   ]
+  },
+  {
+   "v": "all creatures able to block it do so: a tapped one does not",
+   "card": "Golgari Decoy",
+   "k": "must_block",
+   "how": "block",
+   "me": [
+    "Savannah Lions",
+    "Gray Ogre"
+   ],
+   "op": [
+    "Golgari Decoy"
+   ],
+   "att": "Golgari Decoy",
+   "tap": [
+    "Gray Ogre"
+   ],
+   "blocks": [
+    "Savannah Lions"
+   ]
+  },
+  {
+   "v": "all creatures able to block it do so",
+   "card": "Elvish Bard",
+   "k": "must_block",
+   "form": "lure",
+   "how": "block",
+   "me": [
+    "Savannah Lions",
+    "Gray Ogre"
+   ],
+   "op": [
+    "Elvish Bard"
+   ],
+   "att": "Elvish Bard",
+   "blocks": [
+    "Savannah Lions",
+    "Gray Ogre"
+   ]
+  },
+  {
+   "v": "all creatures able to block it do so: a tapped one does not",
+   "card": "Elvish Bard",
+   "k": "must_block",
+   "how": "block",
+   "me": [
+    "Savannah Lions",
+    "Gray Ogre"
+   ],
+   "op": [
+    "Elvish Bard"
+   ],
+   "att": "Elvish Bard",
+   "tap": [
+    "Gray Ogre"
+   ],
+   "blocks": [
+    "Savannah Lions"
+   ]
+  },
+  {
+   "v": "all creatures with flying able to block it do so",
+   "card": "Talruum Piper",
+   "k": "must_block",
+   "form": "lure_spec",
+   "how": "block",
+   "me": [
+    "Wind Drake",
+    "Savannah Lions"
+   ],
+   "op": [
+    "Talruum Piper"
+   ],
+   "att": "Talruum Piper",
+   "blocks": [
+    "Wind Drake"
+   ]
+  },
+  {
+   "v": "can't be the target of <colour> spells or abilities from <colour> sources: spell",
+   "card": "Gaea's Revenge",
+   "k": "cant_be_targeted",
+   "form": "both",
+   "how": "tgt",
+   "me": [
+    "Gaea's Revenge"
+   ],
+   "by": "Doom Blade",
+   "ok": false
+  },
+  {
+   "v": "\u2026 a spell of another colour",
+   "card": "Gaea's Revenge",
+   "k": "cant_be_targeted",
+   "how": "tgt",
+   "me": [
+    "Gaea's Revenge"
+   ],
+   "by": "Giant Growth",
+   "ok": true
+  },
+  {
+   "v": "\u2026 binds every player: its controller's own spell",
+   "card": "Gaea's Revenge",
+   "k": "cant_be_targeted",
+   "how": "tgt",
+   "me": [
+    "Gaea's Revenge"
+   ],
+   "by": "Doom Blade",
+   "mine": true,
+   "ok": false
+  },
+  {
+   "v": "can't be the target of <colour> spells or abilities from <colour> sources: spell",
+   "card": "Suq'Ata Firewalker",
+   "k": "cant_be_targeted",
+   "form": "both",
+   "how": "tgt",
+   "me": [
+    "Suq'Ata Firewalker"
+   ],
+   "by": "Lightning Bolt",
+   "ok": false
+  },
+  {
+   "v": "\u2026 a spell of another colour",
+   "card": "Suq'Ata Firewalker",
+   "k": "cant_be_targeted",
+   "how": "tgt",
+   "me": [
+    "Suq'Ata Firewalker"
+   ],
+   "by": "Doom Blade",
+   "ok": true
+  },
+  {
+   "v": "\u2026 binds every player: its controller's own spell",
+   "card": "Suq'Ata Firewalker",
+   "k": "cant_be_targeted",
+   "how": "tgt",
+   "me": [
+    "Suq'Ata Firewalker"
+   ],
+   "by": "Lightning Bolt",
+   "mine": true,
+   "ok": false
+  },
+  {
+   "v": "can't be the target of <colour> spells or abilities from <colour> sources: spell",
+   "card": "Rebel Informer",
+   "k": "cant_be_targeted",
+   "form": "both",
+   "how": "tgt",
+   "me": [
+    "Rebel Informer"
+   ],
+   "by": "Swords to Plowshares",
+   "ok": false
+  },
+  {
+   "v": "\u2026 a spell of another colour",
+   "card": "Rebel Informer",
+   "k": "cant_be_targeted",
+   "how": "tgt",
+   "me": [
+    "Rebel Informer"
+   ],
+   "by": "Lightning Bolt",
+   "ok": true
+  },
+  {
+   "v": "\u2026 binds every player: its controller's own spell",
+   "card": "Rebel Informer",
+   "k": "cant_be_targeted",
+   "how": "tgt",
+   "me": [
+    "Rebel Informer"
+   ],
+   "by": "Swords to Plowshares",
+   "mine": true,
+   "ok": false
+  },
+  {
+   "v": "\u2026 ability from a source of that colour",
+   "card": "Suq'Ata Firewalker",
+   "k": "cant_be_targeted",
+   "how": "tgt",
+   "me": [
+    "Suq'Ata Firewalker"
+   ],
+   "op": [
+    "Prodigal Pyromancer"
+   ],
+   "by": "Prodigal Pyromancer",
+   "ok": false
+  },
+  {
+   "v": "\u2026 ability from a source of that colour",
+   "card": "Gaea's Revenge",
+   "k": "cant_be_targeted",
+   "how": "tgt",
+   "me": [
+    "Gaea's Revenge"
+   ],
+   "op": [
+    "Prodigal Pyromancer"
+   ],
+   "by": "Prodigal Pyromancer",
+   "ok": false
+  },
+  {
+   "v": "\u2026 ability from a source of another colour",
+   "card": "Rebel Informer",
+   "k": "cant_be_targeted",
+   "how": "tgt",
+   "me": [
+    "Rebel Informer"
+   ],
+   "op": [
+    "Prodigal Pyromancer"
+   ],
+   "by": "Prodigal Pyromancer",
+   "ok": true
+  },
+  {
+   "v": "can't be the target of blue or black spells",
+   "card": "Karplusan Strider",
+   "k": "cant_be_targeted",
+   "form": "spells",
+   "how": "tgt",
+   "me": [
+    "Karplusan Strider"
+   ],
+   "by": "Doom Blade",
+   "ok": false
+  },
+  {
+   "v": "can't be the target of blue or black spells",
+   "card": "Karplusan Strider",
+   "k": "cant_be_targeted",
+   "how": "tgt",
+   "me": [
+    "Karplusan Strider"
+   ],
+   "by": "Unsummon",
+   "ok": false
+  },
+  {
+   "v": "can't be the target of blue or black spells: abilities can",
+   "card": "Karplusan Strider",
+   "k": "cant_be_targeted",
+   "how": "tgt",
+   "me": [
+    "Karplusan Strider"
+   ],
+   "op": [
+    "Prodigal Pyromancer"
+   ],
+   "by": "Prodigal Pyromancer",
+   "ok": true
+  },
+  {
+   "v": "can't be the target of spells unless it attacked or blocked this turn",
+   "card": "Lurker",
+   "k": "cant_be_targeted",
+   "form": "spells+cond",
+   "how": "tgt",
+   "me": [
+    "Lurker"
+   ],
+   "by": "Lightning Bolt",
+   "ok": false
+  },
+  {
+   "v": "\u2026 it attacked this turn",
+   "card": "Lurker",
+   "k": "cant_be_targeted",
+   "how": "tgt",
+   "me": [
+    "Lurker"
+   ],
+   "by": "Lightning Bolt",
+   "fought": true,
+   "ok": true
+  },
+  {
+   "v": "\u2026 abilities can",
+   "card": "Lurker",
+   "k": "cant_be_targeted",
+   "how": "tgt",
+   "me": [
+    "Lurker"
+   ],
+   "op": [
+    "Prodigal Pyromancer"
+   ],
+   "by": "Prodigal Pyromancer",
+   "ok": true
+  },
+  {
+   "v": "can't be the target of abilities your opponents control",
+   "card": "Shanna, Sisay's Legacy",
+   "k": "cant_be_targeted",
+   "form": "abilities",
+   "how": "tgt",
+   "me": [
+    "Shanna, Sisay's Legacy"
+   ],
+   "op": [
+    "Rod of Ruin"
+   ],
+   "by": "Rod of Ruin",
+   "ok": false
+  },
+  {
+   "v": "\u2026 its controller's ability can",
+   "card": "Shanna, Sisay's Legacy",
+   "k": "cant_be_targeted",
+   "how": "tgt",
+   "me": [
+    "Shanna, Sisay's Legacy",
+    "Rod of Ruin"
+   ],
+   "by": "Rod of Ruin",
+   "mine": true,
+   "ok": true
+  },
+  {
+   "v": "\u2026 spells can",
+   "card": "Shanna, Sisay's Legacy",
+   "k": "cant_be_targeted",
+   "how": "tgt",
+   "me": [
+    "Shanna, Sisay's Legacy"
+   ],
+   "by": "Lightning Bolt",
+   "ok": true
+  },
+  {
+   "v": "can't be the target of abilities your opponents control",
+   "card": "Species 8472",
+   "k": "cant_be_targeted",
+   "form": "abilities",
+   "how": "tgt",
+   "me": [
+    "Species 8472"
+   ],
+   "op": [
+    "Rod of Ruin"
+   ],
+   "by": "Rod of Ruin",
+   "ok": false
+  },
+  {
+   "v": "\u2026 its controller's ability can",
+   "card": "Species 8472",
+   "k": "cant_be_targeted",
+   "how": "tgt",
+   "me": [
+    "Species 8472",
+    "Rod of Ruin"
+   ],
+   "by": "Rod of Ruin",
+   "mine": true,
+   "ok": true
+  },
+  {
+   "v": "\u2026 spells can",
+   "card": "Species 8472",
+   "k": "cant_be_targeted",
+   "how": "tgt",
+   "me": [
+    "Species 8472"
+   ],
+   "by": "Lightning Bolt",
+   "ok": true
+  },
+  {
+   "v": "\u2026 a non-artifact source's ability can (Species 8472)",
+   "card": "Species 8472",
+   "k": "cant_be_targeted",
+   "how": "tgt",
+   "me": [
+    "Species 8472"
+   ],
+   "op": [
+    "Prodigal Pyromancer"
+   ],
+   "by": "Prodigal Pyromancer",
+   "ok": true
+  },
+  {
+   "v": "\u2026 a non-artifact source's ability can't (Shanna: every ability)",
+   "card": "Shanna, Sisay's Legacy",
+   "k": "cant_be_targeted",
+   "how": "tgt",
+   "me": [
+    "Shanna, Sisay's Legacy"
+   ],
+   "op": [
+    "Prodigal Pyromancer"
+   ],
+   "by": "Prodigal Pyromancer",
+   "ok": false
+  },
+  {
+   "v": "hexproof from / shroud filed as a restriction (keyword part)",
+   "card": "Knight of Malice",
+   "k": "cant_be_targeted",
+   "form": "by:keyword",
+   "how": "read"
+  },
+  {
+   "v": "hexproof from / shroud filed as a restriction (keyword part)",
+   "card": "Nimble Mongoose",
+   "k": "cant_be_targeted",
+   "form": "by:keyword",
+   "how": "read"
+  }
+ ]
+}
