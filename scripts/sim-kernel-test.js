@@ -2557,7 +2557,7 @@ console.log('night batch 2: this-turn logs, incubate, suspend, dice, second card
     const rec = j.def.activated[0], info = gj.activatable(j, rec);
     check('Jhoira: a nine-drop in hand can be suspended', !!info);
     if (info) gj.activate(j, rec, info);
-    check('…exiled with four time counters, waiting to be cast free', col.zone === 'exile' && col.suspend === 4 && (gj.suspended || []).includes(col), [col.zone, col.suspend]);
+    check('…exiled with four time counters, waiting to be cast free', col.zone === 'exile' && (col.counters || {}).time === 4 && gj.suspendedNow(col), [col.zone, col.counters]);
   }
   // Dice: "{4}, {T}: Roll a six-sided die" with "whenever you roll a 4 or higher, create a 3/3 Robot" (Mr. House).
   {

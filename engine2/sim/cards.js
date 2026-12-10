@@ -13,7 +13,7 @@ const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planesw
 // Keywords the kernel implements (or that cannot matter with no opposing board).
 const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'wither', 'modular', 'toxic',
   'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
-  'crew', 'persist', 'undying', 'delve', 'affinity', 'convoke', 'ascend', 'storm',
+  'crew', 'persist', 'undying', 'delve', 'affinity', 'undaunted', 'phasing', 'poisonous', 'convoke', 'ascend', 'storm',
   'evolve', 'eternalize', 'embalm', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
   'aftermath', 'improvise', 'retrace', 'jump-start', 'rebound', 'myriad', 'devour', 'boast', 'hideaway', 'changeling', 'soulbond', 'desertwalk', 'start your engines!', 'max speed', 'cascade', 'mutate',
   'morph', 'megamorph', 'disguise', 'manifest', 'cloak', 'manifest dread', 'bestow', 'disturb', 'prototype', 'exalted',
@@ -22,9 +22,10 @@ const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'livin
   'plot', 'monstrosity', 'riot', 'ravenous', 'bargain', 'harmonize', 'freerunning', 'impending',   // K7b: Game#castable
   'fabricate', 'mobilize', 'offspring', 'squad', 'backup', 'outlast', 'partner with',   // K7c: k7c.js
   'station',   // K7d: k7d.js
+  'compleated',   // P40: Game#cast obj.phyLife, Game#_entered (702.150a)
   'level up',   // K7e: k7e.js
   'soulshift', 'renown', 'fading',   // P39: cards.js keywordTriggers, from read/keyword.js
-  'flanking', 'bushido', 'rampage', 'exploit',   // EV2 (below); exploit: Game#_entered + EXPLOIT_REC
+  'flanking', 'bushido', 'rampage', 'exploit', 'melee',   // EV2; melee: keywordTriggers (P41) (below); exploit: Game#_entered + EXPLOIT_REC
   'ward']);   // W1: ward.js (a trigger per instance from Game#becameTargets)   // EV2: Game#dispatchBlocks   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
 // Keywords that need nothing of their own here (KM1 audit): the evasion / protection keywords are read where they apply
 // (Table#canBlock, targeting, damage), keyword actions are ops of the card data's effects (scry, amass, populate …),
@@ -60,7 +61,6 @@ const KEYWORDS_MOOT = new Set([
 // beside each is what is missing.
 const KEYWORDS_UNREAD = new Map([
   ['banding', 'bands when attacking, and the controller of a creature in a band assigns combat damage (702.22)'],
-  ['compleated', 'enters with two fewer loyalty counters for each Phyrexian symbol paid with life (702.150)'],
 ]);
 // Keyword abilities the kernel runs only from the card data's own spelled-out ability (an ability of this kind whose
 // text starts with the keyword, "Fabricate 2 (When this creature enters, …)"). A card whose data only names the keyword
@@ -337,14 +337,12 @@ function kwCostText(def, kw) {
  */
 function plotOptions(def) {
   def.plot = null;
-  const own = String(def.faceText || def.text || '');
-  const p = def.keywords.get('plot'), m = /(?:^|\n)plot\s*((?:\{[^}]+\})+)/i.exec(own);
-  const raw = p && /^(?:\{[^}]+\})+$/.test(String(p).trim()) ? String(p).trim() : m ? m[1] : null;
-  if (raw && !/x/i.test(raw)) def.plot = raw.toUpperCase();
+  const RK = require('./read/keyword'), r = def.keywords.has('plot') ? RK.kw(def, 'plot') : null;   // P40: the cost is read/keyword.js's
+  if (r) def.plot = r.cost;
   def.alternative = (def.alternative || []).filter(a => a.name !== 'plot');
-  for (const r of def.triggers || []) {
-    if (!/^when this card becomes plotted\b/i.test(String(r.a.text || '').trim())) continue;
-    r.a.trigger = Object.assign({}, r.a.trigger, { event: 'plotted', subject: { or_self: true }, condition: null, controller_scope: 'you' });   // (the ability object itself: coverage follows it)
+  for (const t of def.triggers || []) {
+    if (!RK.isPlottedTrigger(t.a.text)) continue;
+    t.a.trigger = Object.assign({}, t.a.trigger, { event: 'plotted', subject: { or_self: true }, condition: null, controller_scope: 'you' });   // (the ability object itself: coverage follows it)
   }
 }
 /**
@@ -405,7 +403,7 @@ function exploreOptions(def) {
 /** Ravenous (702.156, Game#_entered + RAVENOUS_REC): the data's own copies of it (a trigger "Ravenous" / "If X is 5 or more") go. */
 function ravenousOptions(def) {
   if (!def.keywords.has('ravenous')) return;
-  const own = r => /^ravenous\b/i.test(String(r.a.text || '').trim()) || /^(?:when this creature enters, )?if x is 5 or more, draw a card\.?$/i.test(String(r.a.text || '').trim());
+  const own = r => require('./read/keyword').ownCopy('ravenous', r.a.text);   // P40
   def.triggers = def.triggers.filter(r => !own(r)); def.statics = def.statics.filter(r => !own(r)); def.replacements = def.replacements.filter(r => !own(r));
 }
 /**
@@ -445,7 +443,9 @@ function castOptions(def, entry) {
   altKeywordOptions(def);
   for (const kw of ['buyback', 'replicate', 'entwine', 'offspring', 'squad', 'escalate']) {
     if (!def.keywords.has(kw) && !(def.additional || []).some(x => new RegExp('^' + kw + '\\b', 'i').test(String(x.text || '').trim()))) continue;
-    const t = kwCostText(def, kw);
+    // offspring / squad (P40): the cost words are read/keyword.js's
+    const rk = (kw === 'offspring' || kw === 'squad') && def.keywords.has(kw) ? require('./read/keyword').kw(def, kw) : undefined;
+    const t = rk !== undefined ? (rk && rk.cost) : kwCostText(def, kw);
     def.opt[kw] = t ? parseOptCost(t) : null;
     if (!def.opt[kw]) def.optUnread = (def.optUnread || []).concat(kw + ' cost not read: ' + (t || '(none)'));
     const own = r => new RegExp('^' + kw + '\\b', 'i').test(String(r.a ? r.a.text || '' : r.text || '').trim());
@@ -843,6 +843,18 @@ function keywordTriggers(def) {
       g.table.settle();
     });
   }
+  // Melee (702.121a): "Whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked with a
+  // creature this combat" — players attacked (a planeswalker is not its controller), counted as the trigger resolves; each
+  // instance triggers (a granted one too: Game#kwTrigRecs).
+  if (kw.has('melee')) {
+    add('attack', { or_self: true }, 'Melee', () => true, (g, ctx) => {
+      const s = ctx.src; if (!s || s.zone !== 'battlefield') return;
+      const atts = (g.combat && g.combat.attackers) || [], seen = new Set();
+      for (const a of atts) { if (g.walkerPlan && g.walkerPlan.has(a)) continue; const p = g.table ? g.attackPlan && g.attackPlan.get(a) : g.livingOpps()[0]; if (p && !p.dead) seen.add(p); }
+      const n = seen.size; if (!n) return;
+      g.addMod(s, { p: n, t: n, until: 'eot' }); g.note(`    melee: ${s.def.name} gets +${n}/+${n}`);
+    });
+  }
   if (kw.has('dethrone')) {
     const most = (g, ctx) => {
       const p = g.table ? (g.attackPlan && g.attackPlan.get(ctx.src)) : g.pilot.chooseDefender(g, ctx.src, 0);
@@ -891,7 +903,7 @@ function keywordTriggers(def) {
   // Exploit: Game#_entered queues EXPLOIT_REC (one per instance, a granted one too); the card data's own copy ("Exploit",
   // "you may sacrifice a creature") goes.
   if (kw.has('exploit')) def.triggers = def.triggers.filter(r => r.keyword || !/^exploit\b/i.test(String(r.a.text || '').trim()));
-  for (const k of ['flanking', 'bushido', 'rampage']) if (kw.has(k)) def.triggers = def.triggers.filter(r => r.keyword || !new RegExp('^(?:art )?' + k + '\\b', 'i').test(String(r.a.text || '').trim()));
+  for (const k of ['flanking', 'bushido', 'rampage', 'poisonous']) if (kw.has(k)) def.triggers = def.triggers.filter(r => r.keyword || !new RegExp('^(?:art )?' + k + '\\b', 'i').test(String(r.a.text || '').trim()));
   if (kw.has('afflict')) def.triggers = def.triggers.filter(r => r.keyword || !/^afflict\b/i.test(String(r.a.text || '').trim()));
   // Enlist (Game#enlist), umbra armor (Game#umbraSave), read ahead (Game#move): read from the keyword; the data's copy goes.
   for (const [k, re] of [['enlist', /^enlist\b/i], ['umbra armor', /^(?:umbra|totem) armor\b/i], ['totem armor', /^(?:umbra|totem) armor\b/i], ['read ahead', /^read ahead\b/i]])

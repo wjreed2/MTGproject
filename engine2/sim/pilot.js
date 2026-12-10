@@ -960,6 +960,7 @@ function makePilot(options) {
       }
     }
     if (g.commander && g.commander.zone === 'command') add(g.commander, 'command');
+    if (g.commander2 && g.commander2.zone === 'command') add(g.commander2, 'command');   // partner with (903.3c)
     // Bestow: for the bestow cost whenever it can be paid and one of our creatures would take the bonus — it is never
     // worse than the creature, which stays behind if the host leaves — unless the Aura harms what it enchants
     // (Trickster's Elk). Otherwise it is cast as a creature (the ordinary option above).
@@ -2590,6 +2591,8 @@ function makePilot(options) {
     wouldCast(g, obj) { return priority(g, obj) > 0; },
     /** Cast what cascade hit? Yes, unless it would do nothing now (a counterspell with nothing to counter…). */
     castCascade(g, obj) { return obj.def.isPermanent || priority(g, obj) > 0; },
+    // the last time counter is off a suspended card: cast it (it was suspended to be cast)
+    castSuspended(g, obj) { return true; },
     /** Spree: the modes worth their extra cost ("+ {1} —"), best first, as far as the spare mana goes. */
     chooseSpree(g, obj, e, spare) {
       const costs = g.spreeCosts(obj.def, e);
