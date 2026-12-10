@@ -16,7 +16,7 @@ console.log('card lock');
   check('a problem card that is clean now is an improvement', r.imp.length === 1 && r.imp[0].card === 'Bad', r.imp);
   check('a deck whose list changed is not compared', r.changed.length === 1 && r.changed[0] === 'c' && !r.reg.some(x => x.deck === 'c'), r);
   check('a deck not in the baseline is not a regression', !r.reg.some(x => x.deck === 'd'));
-  const def = { name: 'T', keywords: new Map([['Flying', null]]), abilities: [
+  const def = { name: 'T', text: 'Flying', keywords: new Map([['Flying', null]]), abilities: [
     { kind: 'triggered', trigger: { event: 'etb' }, effects: [{ op: 'modal', modes: { choose: 1, options: [[{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }], [{ op: 'branch', sub: [{ op: 'pump' }] }]] } }] },
     { kind: 'activated', text: '{T}: This creature deals 1 damage to any target.', effects: [{ op: 'damage', n: { kind: 'fixed', value: 1 }, target: { who: 'any', n_targets: 1 }, text: 'This creature deals 1 damage to any target.' }] }, { kind: 'static', text: 'This creature has flying.', effects: [{ op: 'grant_keyword', keyword: 'flying', target: { who: 'you', object: { or_self: true } }, duration: 'permanent' }] }, { kind: 'replacement', effects: [] }, { kind: 'static', effects: [] }],
     restrictions: [{ kind: 'cant_be_countered' }], additional: [{}] };
@@ -91,6 +91,15 @@ console.log('reading check');
   check('a replacement ability its reader left unread adds the part words:replacement', L.partsOf(odd).has('words:replacement') && L.partsOf(odd).has('replacement'), [...L.partsOf(odd)]);
   check('a replacement ability that is read does not', !L.partsOf(plain).has('words:replacement') && L.partsOf(plain).has('replacement'), [...L.partsOf(plain)]);
   check('so the unread card is not verified even when "replacement" is, and the read one is', L.cleanState(odd, new Set(['replacement']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['replacement']), new Set(), true) === 'verified');
+}
+{
+  console.log('a printed keyword whose wording read/keyword.js leaves unread keeps the card out of verified (P38)');
+  const L = require('./playtest-card-lock');
+  const odd = { name: 'Test Minotaur', keywords: new Map([['flying', null]]), text: '{TK}{TK}{TK} \u2014 Flying', abilities: [] };
+  const plain = { name: 'Test Bird', keywords: new Map([['flying', null]]), text: 'Flying', abilities: [] };
+  check('an unread printed keyword adds the part words:keyword:<name>', L.partsOf(odd).has('words:keyword:flying') && L.partsOf(odd).has('keyword:flying'), [...L.partsOf(odd)]);
+  check('a plainly printed keyword does not', !L.partsOf(plain).has('words:keyword:flying') && L.partsOf(plain).has('keyword:flying'), [...L.partsOf(plain)]);
+  check('so the unread card is not verified even when keyword:flying is, and the plain one is', L.cleanState(odd, new Set(['keyword:flying']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:flying']), new Set(), true) === 'verified');
 }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

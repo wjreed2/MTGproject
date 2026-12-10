@@ -271,6 +271,7 @@ function buildDef(entry) {
   require('./read/set_pt').parse(def);          // P23: a card's own size (def.rdCda); the rest is read with its sentence by change_type
   require('./read/transform_flip').parse(def);  // P23: transform, convert, flip, face up / down, return transformed (e.rd)
   require('./read/grant_ability').parse(def);
+  require('./read/keyword').parse(def);         // P38: the keywords printed on the card (def.rdKw: parameter, restriction, cost; unread)
   return def;
 }
 

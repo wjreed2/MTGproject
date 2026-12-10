@@ -20,6 +20,7 @@
 //   aura       null | { p, t, own, clause }: a bestow card's "If it's an Aura, enchanted creature gets +P/+T until end of turn
 //              instead" (own: this effect's own words; clause: the effect IS that clause)
 //   selfOnlyIf a subtype: "<A>s you control and other <B>s you control get …" — the source gets it only if it is an <A>
+//   host       'equipped creature' | 'enchanted creature' | …: the bonus is the host's (the data gave the effect no target)
 //   unread     the words when they are not understood: the handler records a gap and does nothing
 // }
 const PT = /([+\-−–])(\d+|x|y)\/([+\-−–])(\d+|x|y)/ig;
@@ -83,6 +84,10 @@ function readOne(e, abilityText) {
   // source itself gets the bonus only if it is of the first group (the data keeps one subtype list and drops the "other").
   { const so = /^\s*([a-z]+?)(?:e?s)? you control and other ([a-z]+?)(?:e?s)? (?:creatures )?you control (?:each )?get [+\-−–]/i.exec(at || own);
     if (so) rd.selfOnlyIf = so[1].charAt(0).toUpperCase() + so[1].slice(1).toLowerCase(); }
+  // "Equipped creature gets +1/+1 for each +1/+1 counter on this Equipment" with no target in the data (Lion Sash): the
+  // bonus is the host's, not the Equipment's or Aura's own (a static with no filter falls back to its source).
+  { const hm = !(e.target && e.target.object) && (/^(equipped|enchanted|fortified) (creature|permanent|land)\b/i.exec(own) || (!/^(?:this|it|~)\b/i.test(own) && /^(equipped|enchanted|fortified) (creature|permanent|land) gets\b/i.exec(at)));
+    if (hm) rd.host = hm[1].toLowerCase() + ' ' + hm[2].toLowerCase(); }
   rd.youControl = /\byou control\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + own);
   { const m = AURA_INSTEAD.exec(own + ' ' + at);
     if (m) rd.aura = { p: +m[1], t: +m[2], own: AURA_INSTEAD.test(own), clause: !(e.target && e.target.object) && /^enchanted creature gets [^.]* instead\.?$/i.test(own) }; }
