@@ -199,7 +199,11 @@ function parse(def) {
   const out = { gy: [], draw: [], regenAuto: false, enterCost: null, day: false, openingHand: null };
   for (const rec of def.replacements || []) {
     const rd = read(rec, def);
-    if (rd.form === 'gy') out.gy.push(rd.gy);
+    if (rd.form === 'gy') {
+      out.gy.push(rd.gy);
+      // the effects the data filed under it ("exile it", "shuffle it into its owner's library") are this replacement's
+      for (const e of rec.a.effects || []) if (e && ['exile', 'tuck', 'shuffle', 'reveal', 'bounce'].includes(e.op) && (!e.rd || e.rd.unread)) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
+    }
     else if (rd.form === 'draw') out.draw.push(rd.draw);
     else if (rd.form === 'regen_auto') out.regenAuto = true;
     else if (rd.form === 'opening_hand') out.openingHand = rd.openingHand;

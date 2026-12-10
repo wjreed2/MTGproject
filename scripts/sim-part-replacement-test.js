@@ -228,6 +228,8 @@ function runRow(r) {
       a.g.combat = a.g.combat || { attackers: [a.o], blocked: new Set([a.o]) };
       t.fight(a.g, a.o, { dg: bl[0].g, blockers: bl.map(b => b.o) });
       for (const g of t.games) if (!g.eliminated) g.sba(); settle();
+    } else if (st.total) {
+      for (const [k, want] of Object.entries(st.total)) { const got = k.split('+').reduce((n, x) => { const j = x.lastIndexOf('.'), o = bfRef(x.slice(0, j)).o; return n + ((o && o[x.slice(j + 1)]) || 0); }, 0); check(`${tag}${k} = ${want}`, got === want, got); }
     } else if (st.where) {
       for (const [k, want] of Object.entries(st.where)) { const i0 = k.indexOf(':'), seat = k.slice(0, i0), name = k.slice(i0 + 1), g = G(seat); const z = g.bf.some(x => nameIs(x, name)) ? 'battlefield' : ['hand', 'library', 'graveyard', 'exile', 'command'].find(zz => g.you[zz].some(x => nameIs(x, name))) || 'nowhere'; check(`${tag}${k} is in ${want}`, z === want, z); }
     } else if (st.libPos) {

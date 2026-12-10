@@ -40,7 +40,9 @@ function standing(g) {
   for (const h of seatsOf(g)) for (const o of h.bf) {
     const list = o.def.rdPrev;
     if (!list || o.neutered || o.phasedOut || o.faceDown) continue;
-    for (const rd of list) if (rd.form === 'static') out.push({ rd, obj: o, h });
+    // one record per rule of the permanent, the same object every time: an event remembers the shields it has been through (614.5)
+    if (!o.pvSh || o.pvSh.def !== o.def) { o.pvSh = list.filter(rd => rd.form === 'static').map(rd => ({ rd, obj: o, h })); o.pvSh.def = o.def; }
+    for (const sh of o.pvSh) { sh.h = h; out.push(sh); }
   }
   return out;
 }
@@ -196,7 +198,8 @@ function apply(g, n, src, rec, info) {
   const peek = !!info.peek, combat = !!info.combat;
   const all = temp(g).concat(standing(g));
   if (!all.length) return n;
-  const done = peek ? new Set() : (info.pvApplied || (info.pvApplied = new Set()));
+  // a new event starts with no shield applied; redirected damage carries the set of the event it came from
+  const done = peek ? new Set() : info.redirected && info.pvApplied ? info.pvApplied : (info.pvApplied = new Set());
   const unprev = !!info.noPrevent || !!(g.table && g.table.unpreventable(src && src.home, combat));
   const cands = all.filter(sh => !done.has(sh) && fits(g, sh, src, rec, combat, n) && (!unprev || sh.rd.redirect || (sh.rd.then && sh.rd.then.n === 1)));
   const affected = rec.obj ? ctlOf(g, rec.obj) : rec.pl;
