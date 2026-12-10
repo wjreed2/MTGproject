@@ -29,7 +29,7 @@
  *               afterBlockers, beforeDamage, beforeEndCombat, onceTurn, once, conds: ['if …'] }
  *               (conds are read by the condition reader, read/branch.js, through filter.condition)
  *   rd.boast / rd.exhaust / rd.waterbend   ability words
- *   rd.equipOnly 'commander' | 'legendary'  "Equip commander {3}", "Equip legendary creature {3}"
+ *   (equip's qualifier — "Equip commander {3}", "Equip legendary creature {3}", "Equip Halfling {1}" — is read/keyword.js rdKw.equip)
  *   rd.aimAttacking { own }                 the ability's one target is an attacking creature (needs one now, 601.2c)
  *   rd.cut { n, each, cond, colours }       "This ability costs {1} less to activate for each …" / "… if …"
  *   rd.elsewhere 'crew' | 'face_up' | 'level' | 'loyalty' | 'hand' | 'graveyard' | 'ninjutsu' | 'equip'
@@ -259,9 +259,12 @@ function printedLine(a, def) {
 
 function readWith(a, line, selfName) {
   const c = a.cost || {};
-  const rd = { parts: [], counter: null, t: null, boast: false, exhaust: false, waterbend: false, equipOnly: null, aimAttacking: null, cut: null, elsewhere: null, unread: null };
+  const rd = { parts: [], counter: null, t: null, boast: false, exhaust: false, waterbend: false, aimAttacking: null, cut: null, elsewhere: null, unread: null };
   const bad = [];
   let other = String(c.other || '').trim();
+  // "Equip commander {2}": the data files the equip qualifier as a cost ("commander only"), and Novel Nunchaku its reminder
+  // ("Equip only as a sorcery"); read by read/keyword.js (rdKw.equip qual) and the equip timing below, not paid
+  if (/^(?:(?:commander|legendary creature) only|equip only as a sorcery\.?)$/i.test(other) && /^(?:[A-Z][^—.]{0,40} — )?equip\b/i.test(String(a.text || '').trim())) other = '';
   const nm = String(selfName || '').toLowerCase(), first = nm.split(',')[0].trim();
   if (other) {
     rd.elsewhere = elsewhereOf(a, other);
@@ -307,16 +310,17 @@ function readWith(a, line, selfName) {
   rd.waterbend = /^(?:exhaust — )?waterbend \{/i.test(text) || rd.parts.some(p => p.k === 'waterbend');
   rd.boast = /^boast\b|\(activate only if this creature attacked this turn/i.test(text) || rd.parts.some(p => p.k === 'boast');
 
-  { const eq = /^equip (commander|legendary creature)\b/i.exec(text.trim()); if (eq) rd.equipOnly = /commander/i.test(eq[1]) ? 'commander' : 'legendary'; }
+  // (equip's qualifier: read/keyword.js rdKw.equip; a flavor word before a keyword ability, 207.2d: "Murasame — Equip {5}")
+  const kwText = text.trim().replace(/^[A-Z][^—.]{0,40} — (?=(?:equip|reconfigure|level up|craft with|station)\b)/i, '');
   { const tm = /\btarget attacking creature( you control)?\b/i.exec(text); if (tm) rd.aimAttacking = { own: !!tm[1] }; }
   const tm = timing(line, a.activation_limit);
   rd.t = tm.t;
   if (tm.unread) bad.push(tm.unread);
   if (rd.boast) rd.t.onceTurn = true;
   // Keyword abilities that are sorcery-speed by their own rules: equip 702.6a, reconfigure 702.151a, level up 702.87a, craft 702.167a, station 702.184a.
-  if (/^(equip|reconfigure|level up|craft with|station)\b/i.test(text.trim()) && !rd.t.instant) rd.t.sorcery = true;                    // boast: "Activate only if this creature attacked this turn and only once each turn" (702.142a)
+  if (/^(equip|reconfigure|level up|craft with|station)\b/i.test(kwText) && !rd.t.instant) rd.t.sorcery = true;                    // boast: "Activate only if this creature attacked this turn and only once each turn" (702.142a)
   rd.cut = cutOf(line);
-  rd.equip = /^equip\b/i.test(text.trim());
+  rd.equip = /^equip\b/i.test(kwText);
   rd.station = /^station\b/i.test(text.trim());
   rd.cycling = /^(?:[a-z]+)?cycling\b/i.test(text.trim());
   // The sacrifice in a.cost.sacrifice is this permanent itself ("Sacrifice this land" even when the data also names its type).

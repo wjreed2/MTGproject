@@ -104,6 +104,13 @@ function noTargetReason(g, def, obj) {
     && !g.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj.zone === 'stack' && it.obj !== obj)) return `${def.name}: there is no spell on the stack to target`;
   // An Aura for a land (Utopia Sprawl: "Enchant Forest"): only with such a land of yours to put it on.
   if (def && def.isAura && def.enchantLand && !landHosts(g, def).length) return `${def.name}: you control no ${def.enchantLand === 'land' ? 'land' : def.enchantLand === 'basic land' ? 'basic land' : def.enchantLand[0].toUpperCase() + def.enchantLand.slice(1)} to enchant`;
+  // P38c: any Aura spell targets what it will enchant (303.4a): with no legal object, it can't be cast (rdKw.enchant)
+  if (def && def.isAura && !def.bestowed && def.keywords && def.keywords.has('enchant')) {
+    const en = require('../sim/read/keyword').enchantOf(def);
+    if (!en) return `${def.name}: its enchant line is not read yet`;
+    if (en.player) { if (en.opp && g.table && !g.targetableOpps().length) return `${def.name}: there is no opponent it can enchant`; }
+    else if (!g.enchantHosts(obj || { def, home: g, zone: 'hand' }).length) return `${def.name}: there is nothing it can enchant (${String(en.param || '').toLowerCase()})`;
+  }
   const need = requiredTargets(def);
   if (!need.length || !g.table) return null;
   if (need.includes(creatureExileEffect(def))) {
@@ -712,6 +719,15 @@ function whyNotAbility(g, obj, rec) {
   const rd = RA.read(a, obj.def);
   if (rd.unread) return `Engine can't play ${name}'s ability (its cost "${rd.unread}" is not modelled) — do it by hand`;
   { const w = g.actTimingWhy(obj, rec, rd); if (w) return w; }
+  // P38c: equip (702.6a) only onto a creature you control that its qualifier allows (read/keyword.js rdKw.equip)
+  if (rd.equip && (a.effects || []).some(e => e.op === 'attach')) {
+    const RK = require('../sim/read/keyword'), q = RK.equipQualOf(obj.def, a.text);
+    if (!q) return `Engine can't play ${name}'s equip ability (its wording is not read yet) — do it by hand`;
+    if (!g.bf.some(o => o !== obj && o !== obj.attachedTo && g.isCreature(o) && RK.equipFits(g, q, o))) {
+      const what = q.legendary ? 'legendary creature' : q.commander ? 'commander' : q.token ? 'creature token' : q.subs.length ? q.subs.map(x => x[0].toUpperCase() + x.slice(1)).join(' or ') : 'creature';
+      return `${name}: you control no other ${what} to equip`;
+    }
+  }
   if (c.tap && obj.tapped) return `${name} is tapped`;
   if (rd.parts.some(p => p.k === 'untap_self') && !obj.tapped) return `${name} is untapped ({Q} untaps it as the cost)`;
   const nt = abilityNoTarget(g, obj, rec);

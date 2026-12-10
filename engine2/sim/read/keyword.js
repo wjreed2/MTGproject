@@ -15,7 +15,9 @@ const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'ph
   'compleated', 'riot', 'ravenous', 'fabricate', 'backup', 'mobilize', 'squad', 'offspring', 'outlast', 'partner with', 'plot', 'station',
   // P38b: the evergreen and combat keywords (plain; hexproof from <qualities>)
   'trample', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'menace', 'vigilance', 'haste', 'defender', 'hexproof', 'hexproof from',
-  'indestructible', 'flash', 'ward'];
+  'indestructible', 'flash', 'ward',
+  // P38c
+  'enchant', 'equip'];
 /** Keywords whose printed form carries a number ("Renown 2"): `name N`. */
 const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate']);
 
@@ -271,6 +273,187 @@ const SPECIAL = {
   },
 };
 
+// ---------------------------------------------------------------------------------------------------------------------
+// P38c: Enchant [object] (702.5, 303.4). Read from the PRINTED "Enchant …" line (the data's keyword parameter is
+// sometimes shorter than the card: Super State's is "creature", its line "Enchant creature you control"):
+//   rdKw.enchant = { player: true, opp }                       "Enchant player" / "Enchant opponent"
+//                | { card: true, types: ['creature'] }        "Enchant creature card in a graveyard" (in any graveyard)
+//                | { alts: [ALT…], who }                       a permanent: one of the alternatives, under `who`
+//   ALT = { type: card type | null, sub: subtype | null, also: [card types], not: { types, subs, colors, basic, commander },
+//           colors: [letters], sup: ['legendary'|'snow'|'basic'], tapped, modified, withoutKw, powerMax, mvMax, otherAura }
+//   who = 'you' | 'opp' | 'notyou' | null.
+// Game#enchantOk / #enchantHosts, the state-based check (704.5m), cards.js (auraNeedsHost, enchantLand), pilot.js and
+// human.js read these fields only (enchantFits below).
+const COLW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+const CARD_TYPES = new Set(['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'permanent', 'battle', 'instant', 'sorcery']);
+const ENCHANT_LINE = /^enchant (.+?)\.?$/i;
+function enchantPhrase(ph) {
+  let s = ph.trim().toLowerCase();
+  if (s === 'player') return { player: true, opp: false };
+  if (s === 'opponent') return { player: true, opp: true };
+  let m = /^([a-z]+) card in a graveyard$/.exec(s);
+  if (m && CARD_TYPES.has(m[1])) return { card: true, types: [m[1]] };
+  let who = null;
+  if ((m = / (you control|an opponent controls|you don't control)$/.exec(s))) { who = m[1] === 'you control' ? 'you' : m[1] === 'an opponent controls' ? 'opp' : 'notyou'; s = s.slice(0, m.index); }
+  const tail = {};
+  if ((m = / without (flying)$/.exec(s))) { tail.withoutKw = m[1]; s = s.slice(0, m.index); }
+  else if ((m = / with power (\d+) or less$/.exec(s))) { tail.powerMax = +m[1]; s = s.slice(0, m.index); }
+  else if ((m = / with mana value (\d+) or less$/.exec(s))) { tail.mvMax = +m[1]; s = s.slice(0, m.index); }
+  else if ((m = / with another aura attached to it$/.exec(s))) { tail.otherAura = true; s = s.slice(0, m.index); }
+  let colors = null;
+  if ((m = /^((?:white|blue|black|red|green)(?:,? or (?:white|blue|black|red|green))+) /.exec(s))) { colors = m[1].split(/,? or /).map(c => COLW[c]); s = s.slice(m[0].length); }
+  const alts = [];
+  for (const part of s.split(/,? or |, /)) {
+    const w = part.trim().split(/\s+/), noun = w.pop();
+    if (!noun || !/^[a-z'-]+$/.test(noun)) return null;
+    const alt = Object.assign({ type: null, sub: null, also: [], not: { types: [], subs: [], colors: [], basic: false, commander: false }, colors: colors ? colors.slice() : [], sup: [], tapped: false, modified: false }, tail);
+    if (CARD_TYPES.has(noun)) alt.type = noun; else alt.sub = noun;
+    for (const x of w) {
+      let n;
+      if (x === 'tapped') alt.tapped = true;
+      else if (x === 'modified') alt.modified = true;
+      else if (x === 'legendary' || x === 'snow' || x === 'basic') alt.sup.push(x);
+      else if (COLW[x]) alt.colors.push(COLW[x]);
+      else if (CARD_TYPES.has(x)) alt.also.push(x);
+      else if ((n = /^non-?([a-z]+)$/.exec(x))) {
+        if (COLW[n[1]]) alt.not.colors.push(COLW[n[1]]);
+        else if (n[1] === 'basic') alt.not.basic = true;
+        else if (n[1] === 'commander') alt.not.commander = true;
+        else if (CARD_TYPES.has(n[1])) alt.not.types.push(n[1]);
+        else alt.not.subs.push(n[1]);
+      } else return null;
+    }
+    alts.push(alt);
+  }
+  return alts.length ? { alts, who } : null;
+}
+SPECIAL.enchant = (def, lines) => {
+  const ls = lines.map(l => ENCHANT_LINE.exec(l)).filter(Boolean);
+  if (!ls.length) {
+    // an Aura made by the engine with no printed line (a Role, a bestowed creature): the data's parameter
+    const p = String(def.keywords.get('enchant') || '').trim();
+    // (no printed line names enchant at all: a synthetic card, a Role token, a bestowed creature — the data's parameter is all there is)
+    const r = p && (def.kwStub || !lines.some(l => /\benchant\b/i.test(l)) || def.bestowed) ? enchantPhrase(p) : null;
+    return r ? Object.assign(r, { param: p, restriction: null, cost: null, n: 1 }) : { unread: lines.find(l => /enchant/i.test(l)) || '(no printed enchant line)' };
+  }
+  const r = enchantPhrase(ls[0][1]);
+  if (!r || ls.length > 1 && ls.some(x => x[1].toLowerCase() !== ls[0][1].toLowerCase())) return { unread: ls[0][0] };
+  return Object.assign(r, { param: ls[0][1], restriction: null, cost: null, n: 1 });
+};
+/** The read enchant line of an Aura def, or null (none, or unread: Game#audit records that). */
+function enchantOf(def) {
+  if (!def || !def.keywords || !def.keywords.has || !def.keywords.has('enchant')) return null;
+  if (!def.rdKw || !('enchant' in def.rdKw)) {   // only this keyword: cards.js asks before the card's other records exist
+    const rd = def.rdKw || {}; rd.enchant = readOne(def, 'enchant', linesOf(def));
+    if (!def.rdKw) try { Object.defineProperty(def, 'rdKw', { value: rd, writable: true, enumerable: true, configurable: true }); } catch (_) { def.rdKw = rd; }
+  }
+  const r = def.rdKw.enchant;
+  return r && !r.unread ? r : null;
+}
+/**
+ * Does permanent `o` fit Aura `aura`'s enchant line (its controller `g`; 303.4a)? Characteristics only: targeting
+ * (hexproof, shroud, protection) is the caster's check (Game#enchantOk). null when the line is not a permanent one.
+ */
+function enchantFits(g, aura, o, rd) {
+  rd = rd || enchantOf(aura.def);
+  if (!rd || !rd.alts) return null;
+  if (!o || o === aura || o.zone !== 'battlefield') return false;
+  const h = o.home || g;
+  if ((rd.who === 'you' && h !== g) || ((rd.who === 'opp' || rd.who === 'notyou') && h === g)) return false;
+  const F = require('../filter');
+  const isT = t => t === 'permanent' || (t === 'creature' ? h.isCreature(o) : t === 'land' ? !!(h.isLandObj ? h.isLandObj(o) : o.def.isLand) : o.def.types.has(t));
+  const cols = o.def.colors || [];
+  return rd.alts.some(a => (!a.type || isT(a.type)) && (!a.sub || F.hasSub(h, o, a.sub)) && a.also.every(isT)
+    && !a.not.types.some(isT) && !a.not.subs.some(s => F.hasSub(h, o, s)) && !a.not.colors.some(c => cols.includes(c))
+    && !(a.not.basic && o.def.supertypes && o.def.supertypes.has('basic')) && !(a.not.commander && o.isCommander)
+    && (!a.colors.length || a.colors.some(c => cols.includes(c))) && a.sup.every(s => o.def.supertypes && o.def.supertypes.has(s))
+    && (!a.tapped || !!o.tapped) && (!a.modified || h.isModified(o)) && (!a.withoutKw || !h.hasKw(o, a.withoutKw))
+    && (a.powerMax == null || h.chars(o).power <= a.powerMax) && (a.mvMax == null || (o.def.mv || 0) <= a.mvMax)
+    && (!a.otherAura || h.bf.concat(g.bf).some(x => x !== aura && x.attachedTo === o && x.def.isAura)));
+}
+/** Does card `c` in a graveyard fit an "Enchant <type> card in a graveyard" line? null for any other line. */
+function enchantCardFits(aura, c, rd) {
+  rd = rd || enchantOf(aura.def);
+  if (!rd || !rd.card) return null;
+  return !!c && c !== aura && c.zone === 'graveyard' && rd.types.every(t => t === 'creature' ? !!c.def.isCreature : c.def.types.has(t));
+}
+/** "Enchant Forest" / "Enchant land you control" …: the land word for cards.js def.enchantLand ('land', 'basic land', a land subtype), or null. */
+const LAND_SUBS = new Set(['forest', 'plains', 'island', 'swamp', 'mountain']);
+function enchantLandWord(def) {
+  const rd = enchantOf(def);
+  if (!rd || !rd.alts || rd.alts.length !== 1) return null;
+  const a = rd.alts[0];
+  if (a.type === 'land' && !a.not.types.length && !a.not.subs.length && !a.not.basic) return a.sup.includes('basic') ? 'basic land' : a.sup.length ? null : 'land';
+  return a.sub && LAND_SUBS.has(a.sub) ? a.sub : null;
+}
+
+// P38c: Equip [quality] [cost] (702.6). "[Cost]: Attach this Equipment to target [quality] creature you control. Activate
+// only as a sorcery." Read from each printed equip line:
+//   rdKw.equip = { inst: [{ line, cost, qual }], n }   cost = the cost words ('{2}', '{B/P}{B/P}', 'Sacrifice a creature', …)
+//   qual = { legendary, commander, token, subs: ['halfling', …] }   (an empty qual: any creature you control)
+// The ability's cost is paid by the activated part (read/activated.js reads the record; a cost it cannot read leaves the
+// equip unread). Game#activatable (offered only with a creature it may go on), effects.js attach and the state-based check
+// (704.5n) read these fields.
+// "Equip {2}", "Equip legendary creature {3}", "Equip Shaman, Warlock, or Wizard {1}", "Equip—Pay 3 life.", "Equip {0}. Activate only once each turn."
+const EQUIP_LINE = /^equip(?:\s+([a-z][a-z ,'-]*?))?\s*(?:[—–-]\s*)?((?:\{[^}]+\})+(?:,\s*(?:pay|sacrifice|discard)\b[^.]*)?|(?:pay|sacrifice|discard|remove|exile|tap|return)\b[^.]*)\.?(?:\s+(.*))?$/i;
+function equipQual(words) {
+  const q = { legendary: false, commander: false, token: false, subs: [] };
+  if (!words) return q;
+  let s = words.trim().toLowerCase();
+  if (s === 'commander') { q.commander = true; return q; }
+  if (/^legendary creature$/.test(s)) { q.legendary = true; return q; }
+  if (/^creature token$/.test(s)) { q.token = true; return q; }
+  const subs = s.split(/,? or |, /).map(x => x.trim());
+  if (subs.every(x => /^[a-z'-]+$/.test(x) && !CARD_TYPES.has(x))) { q.subs = subs; return q; }
+  return null;
+}
+SPECIAL.equip = (def, lines) => {
+  const inst = [];
+  for (const l0 of lines) {
+    const l = l0.replace(/^[A-Z][^—.]{0,40} — (?=equip\b)/i, '');   // a flavor word before it ("Murasame — Equip {5}", 207.2d)
+    if (!/^equip\b/i.test(l) || /^equipped\b|^equip abilities\b/i.test(l)) continue;
+    const m = EQUIP_LINE.exec(l);
+    if (!m) return { unread: l };
+    const qual = equipQual(m[1]);
+    if (!qual) return { unread: l };
+    // a cost that is not mana alone must be one the activated part reads (the record that spells this line out)
+    const cost = m[2].trim();
+    if (/\bor\b/i.test(cost) || /^or\b/i.test(m[3] || '')) return { unread: l };                                  // "Equip {2} or {B}", "Pay {3} or discard a card"
+    const flav = t => normLine(t).replace(/^[^—.]{0,40} — (?=equip\b)/, '').replace(/\.$/, '');
+    const rec = (def.activated || []).find(r => flav(r.a && r.a.text) === flav(l));
+    if (rec) { const RA = require('./activated'); const ra = RA.read(rec.a, def); if (ra && ra.unread) return { unread: l }; }
+    else if (!MANA.test(cost.replace(/\s+/g, '')) && (def.activated || []).length) return { unread: l };
+    inst.push({ line: l, cost, qual, rider: m[3] || null });
+  }
+  if (inst.length) return { param: inst[0].cost, restriction: null, cost: inst[0].cost, inst, n: inst.length };
+  // the keyword named with no printed line (a granted stub, a token): its cost as given, any creature you control
+  const p = String(def.keywords.get('equip') || '').trim();
+  if ((def.kwStub || !lines.length) && /^(?:\{[^}]+\})+$/.test(p)) return { param: p, restriction: null, cost: p, inst: [{ line: 'Equip ' + p, cost: p, qual: equipQual(null) }], n: 1 };
+  return { unread: lines.find(l => /\bequip\b/i.test(l)) || '(no printed equip line)' };
+};
+/**
+ * The qualifier of the equip ability with printed text `text` on Equipment `def` (rdKw.equip): { legendary, commander,
+ * token, subs }; an empty one for an equip the card does not print (granted: Astor); null when its equip wording is unread.
+ */
+function equipQualOf(def, text) {
+  if (!def || !def.keywords || !def.keywords.has || !def.keywords.has('equip')) { const m = EQUIP_LINE.exec(String(text || '').trim()); return m ? equipQual(m[1]) : equipQual(null); }
+  if (!def.rdKw || !('equip' in def.rdKw)) parse(def);
+  const r = def.rdKw && def.rdKw.equip;
+  if (!r || r.unread) return null;
+  const t = normLine(text).replace(/\.$/, '');
+  const i = r.inst.find(x => normLine(x.line).replace(/\.$/, '') === t) || r.inst.find(x => t.startsWith(normLine(x.line).replace(/\.$/, '').split(/\.\s/)[0])) || (r.inst.length === 1 ? r.inst[0] : null);
+  return i ? i.qual : equipQual(null);
+}
+/** Is `text` an equip line ("Equip {2}", "Equip legendary creature {3}", "Murasame — Equip {5}")? */
+function isEquipLine(text) { return EQUIP_LINE.test(String(text || '').trim().replace(/^[A-Z][^—.]{0,40} — (?=equip\b)/i, '')); }
+/** May an Equipment with qualifier `q` be attached to creature `o` of `g` (beyond "creature you control")? */
+function equipFits(g, q, o) {
+  if (!q) return false;
+  const F = require('../filter');
+  return (!q.legendary || !!(o.def.supertypes && o.def.supertypes.has('legendary'))) && (!q.commander || !!o.isCommander) && (!q.token || !!o.isToken)
+    && (!q.subs.length || q.subs.some(s => F.hasSub(g, o, s)));
+}
+
 /** Is a card-data record with this text the keyword's own spelled-out copy (dropped: the rules' version runs)? */
 const OWN = {
   offspring: /^\s*offspring\b|^when this creature enters, (?:if its offspring cost was paid, )?create a 1\/1 token copy of it/i,
@@ -290,5 +473,5 @@ function hasFlash(def) { const r = def && def.keywords && def.keywords.has('flas
 /** Is a printed keyword of the card data not really the card's (rdKw[k].notPrinted: a "hexproof from" card's plain hexproof)? */
 function notPrinted(def, k) { const r = def && def.rdKw && def.rdKw[k]; return !!(r && r.notPrinted); }
 
-module.exports = { parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
+module.exports = { equipQualOf, equipFits, isEquipLine, enchantOf, enchantFits, enchantCardFits, enchantLandWord, enchantPhrase, parse, hexFrom, hasFlash, notPrinted, HEX_FROM, unreadOf, DONE, keywordItems, kw, renownTriggers, ownCopy, isPlottedTrigger, isOutlastTrigger, stationCondN, STATION_KW };
 
