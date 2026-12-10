@@ -109,6 +109,7 @@ function runRow(r) {
     if (decline) { P.chooseMay = () => false; }
     if (st.aim && /^player:/.test(st.aim)) { const seat = st.aim.slice(7); const p = seat === SEATS[t.games.indexOf(g)] ? { self: true } : { opp: g.opps.find(q => q.game === G(seat)) }; P.chooseTargetPlayer = () => p; g.targetOpp = () => p.opp || g.opps[0]; }
     if (st.modes) P.chooseModes = () => st.modes.slice();
+    if (st.rng) { const seq = st.rng.slice(), was = t.rng; t.rng = () => (seq.length ? seq.shift() : was()); }   // the next random draws (a mode chosen at random)
     if (st.order) P.chooseOrder = (gg, cards) => st.order.map(n => cards.find(c => nameIs(c, n))).filter(Boolean).concat(cards.filter(c => !st.order.some(n => nameIs(c, n))));
     if (st.untapPick) P.chooseUntap = (gg, c, n) => c.filter(x => [].concat(st.untapPick).some(k => refOf(k) === x)).slice(0, n);
     if ('tapOrUntap' in st) P.chooseTapOrUntap = () => st.tapOrUntap;

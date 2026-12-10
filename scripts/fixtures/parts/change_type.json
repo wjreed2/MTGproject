@@ -3939,6 +3939,78 @@
    ]
   },
   {
+   "card": "The Warring Triad",
+   "variation": "is not a creature while a condition holds (cards in your graveyard)",
+   "text": "As long as there are fewer than eight cards in your graveyard, The Warring Triad isn't a creature.",
+   "steps": [
+    {
+     "put": "me:The Warring Triad"
+    },
+    {
+     "put": "me:Forest",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Island",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Mountain",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Plains",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Swamp",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Forest#2",
+     "zone": "graveyard"
+    },
+    {
+     "put": "me:Island#2",
+     "zone": "graveyard"
+    },
+    {
+     "is": {
+      "me:The Warring Triad": {
+       "creature": false,
+       "notTypes": [
+        "creature"
+       ],
+       "types": [
+        "artifact"
+       ]
+      }
+     },
+     "why": "seven cards in the graveyard"
+    },
+    {
+     "put": "me:Mountain#2",
+     "zone": "graveyard"
+    },
+    {
+     "is": {
+      "me:The Warring Triad": {
+       "creature": true,
+       "types": [
+        "artifact",
+        "creature"
+       ],
+       "subs": [
+        "god"
+       ],
+       "pt": "5/5"
+      }
+     },
+     "why": "eight"
+    }
+   ]
+  },
+  {
    "card": "Arcane Adaptation",
    "variation": "tail: the chosen type",
    "text": "Creatures you control are the chosen type in addition to their other types.",

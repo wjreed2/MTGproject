@@ -578,6 +578,8 @@ function quantity(g, n, ctx, dflt) {
   if (/for each time it has attacked this turn$/.test(f.trim())) { const o = (ctx && ctx.obj) || null; return o ? (o.attackedKey === g.turnKey ? o.attacksTurn || 0 : 0) : 0; }
   // Tarmogoyf, Nighthawk Scavenger: the card types among the cards in every / each opponent's graveyard
   { const tm = /card types among cards in (all|your opponents'?) graveyards/.exec(f); if (tm) { const gs = (g.table ? g.table.games : [g]).filter(h => tm[1] === 'all' || h !== g); return new Set(gs.flatMap(h => h.you.graveyard).flatMap(o => [...o.def.types])).size; } }
+  // "the greatest mana value among your commanders" (Cactus Preserve, Majestic Genesis): the commanders you own, wherever they are
+  if (/^(?:x, where x is )?the greatest mana value among your commanders$/.test(f.trim().replace(/\.$/, ''))) { const h = (src && src.home) || g; return Math.max(0, ...[h.commander, h.commander2].filter(Boolean).map(o => { const d = o.frontDef || (o.shape ? o.shape.def0 : o.def); return d.mv || 0; })); }
   if (/card types among cards in your graveyard/.test(f)) return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size;
   if (/cards? in your graveyard/.test(f)) return g.you.graveyard.length;
   { // "…the number of [creature] cards in your opponents' graveyards": real graveyards at a table.
@@ -862,7 +864,7 @@ function evalRd(g, rd, ctx, src) {
       const one = (o, w) => w === 'permanent' ? o.def.isPermanent : w === 'historic' ? (o.def.isLegendary || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'))
         : w === 'nonland' ? !o.def.isLand : o.def.types.has(w) || o.def.subLc.includes(w) || o.def.subLc.includes(w.replace(/s$/, ''));
       const n = g.you.graveyard.filter(o => !rd.words.length || (rd.or ? rd.words.some(w => one(o, w)) : rd.words.every(w => one(o, w)))).length;
-      return rd.no ? n === 0 : n >= rd.n;
+      return rd.no ? n === 0 : rd.lt ? n < rd.n : n >= rd.n;
     }
     case 'gy_types': return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size >= rd.n;
     case 'gy_mvs': return new Set(g.you.graveyard.map(o => o.def.mv || 0)).size >= rd.n;

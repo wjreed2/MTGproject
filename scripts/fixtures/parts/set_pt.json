@@ -387,6 +387,51 @@
    ]
   },
   {
+   "card": "Cactus Preserve",
+   "variation": "base power and toughness set to X",
+   "text": "Until end of turn, this land becomes an X/X green Plant creature with reach, where X is the greatest mana value among your commanders. It's still a land.",
+   "steps": [
+    {
+     "put": "me:Cactus Preserve"
+    },
+    {
+     "activate": "me:Cactus Preserve",
+     "k": 0
+    },
+    {
+     "is": {
+      "me:Cactus Preserve": {
+       "types": [
+        "land",
+        "creature"
+       ],
+       "subs": [
+        "plant",
+        "desert"
+       ],
+       "colors": "G",
+       "pt": "2/2",
+       "kws": [
+        "reach"
+       ]
+      }
+     },
+     "why": "the commander of this table's decks is Grizzly Bears: mana value 2"
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Cactus Preserve": {
+       "creature": false,
+       "colors": ""
+      }
+     }
+    }
+   ]
+  },
+  {
    "card": "Destiny Spinner",
    "variation": "X counted once as it resolves (608.2h)",
    "text": "Target land you control becomes an X/X Elemental creature with trample and haste until end of turn, where X is the number of enchantments you control.",
@@ -1553,25 +1598,119 @@
    }
   },
   {
+   "card": "Umaro, Raging Yeti",
+   "variation": "lock witness (P23): a mode chosen at random, the pump mode",
+   "text": "At the beginning of combat on your turn, choose one at random — • Other creatures you control get +3/+0 and gain trample until end of turn.",
+   "steps": [
+    {
+     "put": "me:Umaro, Raging Yeti",
+     "quiet": true
+    },
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "fire": "me:Umaro, Raging Yeti",
+     "k": 0,
+     "rng": [
+      0
+     ]
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "5/2",
+       "kws": [
+        "trample"
+       ]
+      },
+      "me:Hill Giant": {
+       "pt": "6/3",
+       "kws": [
+        "trample"
+       ]
+      },
+      "me:Umaro, Raging Yeti": {
+       "pt": "6/6"
+      },
+      "op:Serra Angel": {
+       "pt": "4/4",
+       "notKws": [
+        "trample"
+       ]
+      }
+     },
+     "why": "the first of the three modes: other creatures you control"
+    },
+    {
+     "cleanup": true
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "2/2",
+       "notKws": [
+        "trample"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
    "card": "Wrecking Ball Arm",
-   "variation": "tail: a size and a blocking restriction in one sentence",
+   "variation": "base power and toughness set to a number",
    "text": "Equipped creature has base power and toughness 7/7 and can't be blocked by creatures with power 2 or less.",
    "steps": [
     {
      "put": "me:Grizzly Bears"
     },
     {
-     "put": "me:Wrecking Ball Arm"
+     "put": "me:Wrecking Ball Arm",
+     "attach": "me:Grizzly Bears"
     },
     {
      "is": {
       "me:Grizzly Bears": {
-       "pt": "2/2"
+       "pt": "7/7",
+       "subs": [
+        "bear"
+       ]
+      }
+     }
+    },
+    {
+     "addCounters": {
+      "me:Grizzly Bears": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "8/8"
+      }
+     },
+     "why": "the counter applies after the base size (613.4c)"
+    },
+    {
+     "leave": "me:Wrecking Ball Arm"
+    },
+    {
+     "is": {
+      "me:Grizzly Bears": {
+       "pt": "3/3"
       }
      }
     }
-   ],
-   "tail": true
+   ]
   }
  ]
 }

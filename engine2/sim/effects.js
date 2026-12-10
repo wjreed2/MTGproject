@@ -3552,6 +3552,9 @@ const OPS = {
       const its = [].concat(ctx.last || [], ctx.blinked || [], ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : [], src ? [src] : []).filter(Boolean);
       // the step before it already brought the card back with its back face up (reanimate's "… transformed"): that is this
       { const done = (rd.what === 'it' ? its : [src]).find(x => x && x.zone === 'battlefield' && x.frontDef && !x.flipped && !x.cloneUntil && ((ctx.last || []).includes(x) || (ctx.blinked || []).includes(x))); if (done) return true; }
+      // "Exile this Saga, then return it …" held as this one effect (no exile step before it in the data): the exile is its own
+      // (a token, or a card with no back face, is exiled and stays there: 712.14a)
+      if (rd.exileIt && src && src.zone === 'battlefield') { const sh = src.home || g, tok = !!src.isToken; sh.move(src, 'exile'); if (tok || src.zone !== 'exile' || !(src.frontDef || src.def.backDef)) return true; }
       const o = rd.what === 'it' ? its.filter(x => x.zone === 'exile' || x.zone === 'graveyard' || x.zone === 'command')[0] : src;
       if (!o) { const front = (rd.what === 'it' ? its : [src]).find(x => x && x.zone === 'battlefield' && ((ctx.last || []).includes(x) || (ctx.blinked || []).includes(x))); return front ? skip(g, ctx, 'transform_flip: the card came back with its front face up') : false; }
       if (o.zone === 'battlefield' || o.zone === 'library' || o.zone === 'hand' || o.isToken) return false;

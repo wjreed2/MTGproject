@@ -663,6 +663,136 @@
    ]
   },
   {
+   "card": "Boseiju Reaches Skyward",
+   "variation": "returns transformed",
+   "text": "Exile this Saga, then return it to the battlefield transformed under your control.",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Boseiju Reaches Skyward"
+    },
+    {
+     "pilot": {
+      "me": {
+       "decline": true
+      }
+     }
+    },
+    {
+     "addCounters": {
+      "me:Boseiju Reaches Skyward": {
+       "lore": 1
+      }
+     }
+    },
+    {
+     "addCounters": {
+      "me:Boseiju Reaches Skyward": {
+       "lore": 1
+      }
+     },
+     "why": "chapter III"
+    },
+    {
+     "where": {
+      "me:Boseiju Reaches Skyward": "battlefield"
+     }
+    },
+    {
+     "is": {
+      "me:Boseiju Reaches Skyward": {
+       "face": "Branch of Boseiju",
+       "types": [
+        "enchantment",
+        "creature"
+       ],
+       "subs": [
+        "plant"
+       ],
+       "notSubs": [
+        "saga"
+       ],
+       "kws": [
+        "reach"
+       ],
+       "transformed": true
+      }
+     }
+    },
+    {
+     "countersOf": {
+      "me:Boseiju Reaches Skyward": {
+       "lore": 0
+      }
+     },
+     "why": "a new object (400.7)"
+    }
+   ]
+  },
+  {
+   "card": "Michiko's Reign of Truth",
+   "variation": "returns transformed",
+   "text": "Exile this Saga, then return it to the battlefield transformed under your control.",
+   "steps": [
+    {
+     "put": "me:Grizzly Bears"
+    },
+    {
+     "put": "me:Michiko's Reign of Truth"
+    },
+    {
+     "pilot": {
+      "me": {
+       "decline": true
+      }
+     }
+    },
+    {
+     "addCounters": {
+      "me:Michiko's Reign of Truth": {
+       "lore": 1
+      }
+     }
+    },
+    {
+     "addCounters": {
+      "me:Michiko's Reign of Truth": {
+       "lore": 1
+      }
+     },
+     "why": "chapter III"
+    },
+    {
+     "where": {
+      "me:Michiko's Reign of Truth": "battlefield"
+     }
+    },
+    {
+     "is": {
+      "me:Michiko's Reign of Truth": {
+       "face": "Portrait of Michiko",
+       "types": [
+        "enchantment",
+        "creature"
+       ],
+       "subs": [
+        "human",
+        "noble"
+       ],
+       "notSubs": [
+        "saga"
+       ],
+       "transformed": true,
+       "pt": "1/1"
+      }
+     },
+     "why": "one artifact and/or enchantment: itself"
+    }
+   ]
+  },
+  {
    "card": "Fable of the Mirror-Breaker",
    "variation": "returns transformed",
    "text": "Exile this Saga, then return it to the battlefield transformed under your control.",

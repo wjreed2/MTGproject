@@ -106,10 +106,11 @@ const READ = [
   [/^delirium$/, () => ({ k: 'gy_types', n: 4 })],
   [/there are (\w+) or more card types among cards in your graveyard$/, m => (num(m[1]) == null ? null : { k: 'gy_types', n: num(m[1]) })],
   [/^(?:(?:if|as long as) )?there are (\w+) or more mana values among cards in your graveyard$/, m => (num(m[1]) == null ? null : { k: 'gy_mvs', n: num(m[1]) })],
-  [/^(?:(?:activate )?(?:only )?(?:if|as long as) )?there are (no|\w+)(?: or more)? ((?:[a-z-]+(?: and\/or [a-z-]+)? )*?)cards in your graveyard$/, m => {
-    if (m[1] !== 'no' && num(m[1]) == null) return null;
+  [/^(?:(?:activate )?(?:only )?(?:if|as long as) )?there are (no|fewer than \w+|\w+)(?: or more)? ((?:[a-z-]+(?: and\/or [a-z-]+)? )*?)cards in your graveyard$/, m => {
+    const lt = /^fewer than /.test(m[1]), w = m[1].replace(/^fewer than /, '');   // "fewer than eight cards" (The Warring Triad)
+    if (w !== 'no' && num(w) == null) return null;
     const or = / and\/or /.test(m[2]), words = m[2].trim() ? m[2].trim().split(/ and\/or | /) : [];
-    return { k: 'gy_count', no: m[1] === 'no', n: m[1] === 'no' ? 0 : num(m[1]), words, or };
+    return Object.assign({ k: 'gy_count', no: w === 'no', n: w === 'no' ? 0 : num(w), words, or }, lt ? { lt: true } : {});
   }],
   [/^(?:activate )?(?:only )?if there are at least (\w+) ([a-z-]+ )?(creature|land|instant|sorcery|artifact|enchantment) cards in your graveyard$/, m => (num(m[1]) == null ? null : { k: 'gy_count', n: num(m[1]), words: [m[3]].concat(m[2] ? [m[2].trim()] : []), or: false })],
   [/^(?:as long as|if) an opponent has (\w+) or more cards in (?:their|his or her) graveyard$/, m => (num(m[1]) == null ? null : { k: 'opp_gy', n: num(m[1]) })],

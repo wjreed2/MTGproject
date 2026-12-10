@@ -54,6 +54,8 @@ function norm(s, def) {
 }
 const strip = c => c.replace(/^[^:]*: /, '').replace(/^(?:[ivx]+(?:, [ivx]+)* — )/, '').replace(/^(?:at the beginning of [^,]+|when(?:ever)? [^,]+|if [^,]+), /, '').replace(/^(?:if [^,]+|then if [^,]+), /, '').replace(/^then /, '').trim();
 
+/** The effects of the ability that come before this one (subs included). */
+function stepsBefore(a, e) { const flat = []; const walk = es => { for (const x of es || []) { if (!x || typeof x !== 'object') continue; flat.push(x); walk(x.sub); } }; walk(a.effects); const i = flat.indexOf(e); return flat.slice(0, i < 0 ? flat.length : i); }
 function readOne(e, a, def) {
   const t = (a.text || '').length;
   const own = norm(e.text || '', def), whole = lc(a.text || '');
@@ -62,7 +64,7 @@ function readOne(e, a, def) {
   const cands = own ? [own] : [];
   for (const s of clauses(a.text)) { const c = norm(s, def); if (/\b(transform(?:ed)?|convert|flip|face up|face down)\b/.test(c)) cands.push(c); }
   for (const c0 of cands) {
-    for (const c of [c0, strip(c0), strip(strip(c0))]) for (const [re, fn] of RULES) { const m = re.exec(c); if (m) { const rd = fn(m, c, e); if (rd) { rd._t = t; if (rd.form === 'return' && rd.from === 'moved' && /\bexile (?:~|this [a-z]+), then\b/.test(norm(a.text, def))) rd.from = 'exile'; if (/\bactivate only once each turn\b/.test(whole)) rd.onceTurn = true; return rd; } } }
+    for (const c of [c0, strip(c0), strip(strip(c0))]) for (const [re, fn] of RULES) { const m = re.exec(c); if (m) { const rd = fn(m, c, e); if (rd) { rd._t = t; if (rd.form === 'return' && rd.from === 'moved' && /\bexile (?:~|this [a-z]+), then\b/.test(norm(a.text, def))) rd.from = 'exile'; if (rd.form === 'return' && rd.from === 'exile' && /\bexile (?:~|this [a-z]+), then return (?:it|him|her|~)\b/.test(norm(a.text, def)) && !stepsBefore(a, e).some(x => x.op === 'exile' || x.op === 'blink')) rd.exileIt = true; if (/\bactivate only once each turn\b/.test(whole)) rd.onceTurn = true; return rd; } } }
   }
   // "…, remove those counters, transform this artifact, and create …": one instruction in a list, said of the card itself
   if (!own || !/\b(transform|convert|flip|face)\b/.test(own)) {
