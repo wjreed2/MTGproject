@@ -111,7 +111,7 @@
       "adapt"
     ],
     "cards_in_table": 78,
-    "unread_wordings": 61,
+    "unread_wordings": 136,
     "test": "scripts/sim-part-put_counter-test.js",
     "reader": "engine2/sim/read/put_counter.js",
     "verified": "2026-12-09",
@@ -158,7 +158,7 @@
     "test": "scripts/sim-part-create_token-test.js",
     "reader": "engine2/sim/read/create_token.js",
     "verified": "2026-12-09",
-    "unread_wordings": 0,
+    "unread_wordings": 87,
     "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked rd.unread, which the card lock turns into the part words:create_token on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
   },
   "branch": {
@@ -237,7 +237,7 @@
       "you gain: last known toughness"
     ],
     "cards_in_table": 57,
-    "unread_wordings": 207,
+    "unread_wordings": 199,
     "test": "scripts/sim-part-destroy-test.js",
     "reader": "engine2/sim/read/destroy.js",
     "verified": "2026-12-09",
@@ -261,7 +261,7 @@
     "test": "scripts/sim-part-exile-test.js",
     "reader": "engine2/sim/read/exile.js",
     "verified": "2026-12-09",
-    "unread_wordings": 75,
+    "unread_wordings": 70,
     "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:exile on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
   },
   "activated": {
@@ -348,7 +348,7 @@
     "test": "scripts/sim-part-p20-test.js",
     "reader": "engine2/sim/read/bounce.js",
     "verified": "2026-12-09",
-    "unread_wordings": 110,
+    "unread_wordings": 109,
     "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:bounce on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
   },
   "tuck": {
@@ -369,7 +369,7 @@
     "test": "scripts/sim-part-p20-test.js",
     "reader": "engine2/sim/read/untap.js",
     "verified": "2026-12-09",
-    "unread_wordings": 46,
+    "unread_wordings": 45,
     "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:untap on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
   },
   "counter_spell": {
