@@ -67,7 +67,10 @@ function interpretText(text) {
   // Radagast, Volo: "that doesn't share a creature type with a creature you control [or a creature card in your graveyard]".
   eat(/\b(?:that )?doesn'?t share a creature type with a creature you control(?: or a creature card in your graveyard)?\b/g, (g, o) => !sharesType(g, o, /graveyard/.test(key)));
   eat(/\bwith the same name as that creature\b/g, (g, o, src) => !!src && o.def.name === src.def.name);   // Mirror Box: src is the creature pumped
-  eat(/\bdealing combat damage to a player\b/g, null);   // Wand of Orcus: the subject of a deal_combat_damage trigger restating its event
+  eat(/\bdealing combat damage to a player\b/g, null);
+  // P30 Witch-king of Angmar: "a creature of their choice that dealt combat damage to you this turn" (you: the source's controller;
+  // Game#noteDealt keeps the players each source hit in combat this turn)
+  eat(/\b(?:of their choice )?that dealt combat damage to you this turn\b/g, (g, o, src) => { const k = g.table ? g.table.turnId() : g.turnKey, me = src && (src.home || g); return !!(o.cdmgTo && o.cdmgTo.key === k && me && o.cdmgTo.to.has(me)); });   // Wand of Orcus: the subject of a deal_combat_damage trigger restating its event
   eat(/\b(?:from )?among the cards milled this way\b/g, null);
   eat(/\bput into a graveyard this way\b/g, null);
   eat(/\bwith power greater than or equal to the chosen number\b/g, (g, o, src) => !!src && src.chosenNumber != null && (o.home || g).chars(o).power >= src.chosenNumber);   // Expel the Interlopers

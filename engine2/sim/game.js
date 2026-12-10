@@ -18,6 +18,7 @@ const { keywordTriggerRecs, tokenDef, copyFace, cloneIR, KEYWORDS_MODELLED, KEYW
 const F = require('./filter');
 const RPC = require('./read/put_counter');
 const DE = require('./damage-events');
+const DMG_EVENTS = require('./read/trigger_damage').EVENTS;   // P30
 const BE = require('./block-events');
 const WARD = require('./ward');
 const ROLES = require('./roles');
@@ -542,7 +543,7 @@ class Game {
       const ev = rec.a && rec.a.trigger && rec.a.trigger.event;
       if (ev === 'becomes_untapped' && rec.a.text && !/\buntap/i.test(String(rec.a.text).split(',')[0])) { this.skip(name, 'trigger text does not say "untap" but is filed as becomes_untapped: ' + String(rec.a.text).slice(0, 80)); continue; }
       if (ev === 'tapped_for_mana' && ((rec.a.effects || []).some(e => e.op === 'add_mana') || RM.addsMana(rec.a.text))) { this.skip(name, 'mana-adding "tapped for mana" trigger not read: ' + String(rec.a.text || '').slice(0, 80)); continue; }
-      if ((ev === 'deals_damage' || ev === 'dealt_damage') && !rec.keyword && !DE.spec(rec, d)) { this.skip(name, 'damage trigger not read: ' + String(rec.a.text || '').slice(0, 80)); continue; }
+      if (DMG_EVENTS.has(ev) && !rec.keyword && !aliasOf(rec) && !DE.spec(rec, d)) { this.skip(name, 'damage trigger not read: ' + String(rec.a.text || '').slice(0, 80)); continue; }
       if ((ev === 'block' || ev === 'becomes_blocked') && !rec.keyword && !aliasOf(rec) && !BE.spec(rec, d)) { this.skip(name, 'block trigger not read: ' + String(rec.a.text || '').slice(0, 80)); continue; }
       if (ev === 'state_trigger' && ST.read(rec, d)) { if (!ST.VERIFIED.has(d.frontName || d.name)) this.skip(name, 'state trigger: not yet verified by a kernel scenario'); continue; }      // Game#stateTriggers (603.8)
       if (!ev || rec.keyword || aliasOf(rec) || KERNEL_EVENTS.has(ev) || SAME_EVENT[ev]) continue;
@@ -2437,6 +2438,9 @@ class Game {
           if (!onBf && !(src.zone === 'command' && isEminence(rec))) continue;
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         }
+        // P30: a damage trigger ("deals combat damage", "deals damage", "is dealt damage") is decided only from damage batches
+        // (Game#_damageTriggers, damage-events.js over read/trigger_damage.js); an alias (Risona) is still heard here.
+        if (DMG_EVENTS.has(tr.event) && !rec.keyword && !aliasOf(rec)) continue;
         const anyRd = rdE || rdC || rdS || rdL || rdT || rdD || rdV || rdA || rdM || rdSc;
         const alias = anyRd ? null : aliasOf(rec);
         if (anyRd) {}
@@ -2579,6 +2583,7 @@ class Game {
       const gts = this.grants('grantTriggers');
       for (const k of gts) {
         if (k.holder || k.event !== event || k.src.neutered) continue;
+        if (DMG_EVENTS.has(k.event)) continue;   // P30: Game#_damageTriggers
         if (evt.copy && !CS.hearsCopy(k.rec, k.src.def)) continue;
         const on = k.attached ? (k.src.attachedTo === evt.obj || (event === 'dies' && k.src.lastHost === evt.obj && k.src.lastHostKey === this.turnKey && k.src.lastHostEntry === (evt.obj.bfEntries || 0))) : F.matches(this, k.filter, evt.obj, k.src);
         if (on && !this.lostSince(evt.obj, k.src.ts)) this.queue.push({ src: evt.obj, rec: k.rec, evt });
@@ -2947,6 +2952,8 @@ class Game {
     // "red sources you controlled dealt N or more noncombat damage this turn" (Temple of Power): counted per controller, per turn
     if (!combat && src && src.def && (src.def.colors || []).includes('R')) { const k = this.table ? this.table.turnId() : this.turnKey; if (srcCtl.redNcKey !== k) { srcCtl.redNcKey = k; srcCtl.redNc = 0; } srcCtl.redNc += amount; }
     const r = { src: src || null, srcCtl, by: this, to: to || null, pl: to ? null : pl, amount, combat: !!combat, step: step || null, first: to ? to.hurtKey !== this.dmgKey() && !(T.dmgOpen || []).some(x => x.to === to) : true };
+    // P30: "a creature … that dealt combat damage to you this turn" (Witch-king of Angmar): the players each source hit in combat this turn
+    if (combat && src && !to && pl) { const k = this.table ? this.table.turnId() : this.turnKey; if (!src.cdmgTo || src.cdmgTo.key !== k) src.cdmgTo = { key: k, to: new Set() }; src.cdmgTo.to.add(pl); }
     if (T.dmgOpen) T.dmgOpen.push(r); else this.dispatchDamage([r]);
   }
   /** Run fn as one damage event: what it deals is dealt at the same time (one OPS call; one combat damage step). */
@@ -2974,7 +2981,7 @@ class Game {
   }
   _damageTriggers(b) {
     const c = this._refresh();
-    const isDmg = ev => ev === 'deals_damage' || ev === 'dealt_damage';
+    const isDmg = ev => DMG_EVENTS.has(ev);
     for (const src of c.trig) {
       if (src.phasedOut) continue;
       for (const rec of src.def.triggers) {
@@ -7163,7 +7170,7 @@ function etbCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && t
 function restatedCond(rec) {
   if (rec._restated !== undefined) return rec._restated;
   // A damage trigger's condition that only repeats its head ("combat damage", "deals damage to an opponent"): read by damage-events.js.
-  { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'deals_damage' || ev === 'dealt_damage') { const sp = DE.spec(rec, { name: '' }); if (sp && DE.condRead(rec, sp)) return (rec._restated = true); } }
+  { const ev = rec.a.trigger && rec.a.trigger.event; if (DMG_EVENTS.has(ev)) { const sp = DE.spec(rec, { name: '' }); if (sp && DE.condRead(rec, sp)) return (rec._restated = true); } }
   { const ev = rec.a.trigger && rec.a.trigger.event; if ((ev === 'block' || ev === 'becomes_blocked') && BE.condRead(rec)) return (rec._restated = true); }
   { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'state_trigger' && ST.read(rec, { name: '' }) && ST.condRead(rec)) return (rec._restated = true); }
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim().toLowerCase().replace(/[.,]$/, '');
