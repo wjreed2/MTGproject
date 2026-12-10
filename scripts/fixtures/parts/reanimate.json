@@ -2734,6 +2734,9 @@
      "skipped": false
     }
    ]
-  }
+  },
+{"card": "Obzedat, Ghost Council", "variation": "blink: back at the beginning of your next upkeep", "text": "At the beginning of your end step, you may exile Obzedat. If you do, return it to the battlefield under its owner's control at the beginning of your next upkeep. It gains haste.", "steps": [{"put": "me:Obzedat, Ghost Council"}, {"fire": "me:Obzedat, Ghost Council", "k": 1}, {"where": {"me:Obzedat, Ghost Council": "exile"}}, {"upkeep": "me"}, {"where": {"me:Obzedat, Ghost Council": "battlefield"}}]},
+{"card": "Jailbreak", "variation": "opponent's graveyard, under their control", "text": "Return target permanent card in an opponent's graveyard to the battlefield under their control.", "steps": [{"graveyard": ["op:Hill Giant"]}, {"cast": "me:Jailbreak"}, {"where": {"op:Hill Giant": "battlefield"}}, {"controls": {"op:Hill Giant": "op"}}]},
+{"card": "Hellcat, Undying Vigilante", "variation": "dies: back under her owner's control", "text": "When Hellcat dies, return her to the battlefield under her owner's control with a +1/+1 counter on her.", "steps": [{"put": "me:Hellcat, Undying Vigilante"}, {"leave": "me:Hellcat, Undying Vigilante"}, {"where": {"me:Hellcat, Undying Vigilante": "battlefield"}}, {"controls": {"me:Hellcat, Undying Vigilante": "me"}}]}
  ]
 }

@@ -3465,11 +3465,12 @@ const OPS = {
     const n = amount();
     if (n == null) return skip(g, ctx, 'counters to remove: ' + ((e.n && e.n.formula) || e.text || ''));
     let did = false;
+    ctx.removedCounters = 0;                                     // P35: what was really removed ("for each counter removed this way")
     for (const o of objs) {
       const h = o.home || g;
       if (rd.form === 'kind') {
         const have = (o.counters || {})[kind] || 0; const m = Math.min(n, have);
-        if (m > 0) { h.addCounter(o, kind, -m); did = true; g.note(`    removes ${m} ${kind} counter${m > 1 ? 's' : ''} from ${o.def.name}`); }
+        if (m > 0) { h.addCounter(o, kind, -m); did = true; ctx.removedCounters += m; g.note(`    removes ${m} ${kind} counter${m > 1 ? 's' : ''} from ${o.def.name}`); }
         continue;
       }
       // any kinds: every one for "all"; otherwise the controller of the ability chooses (pilot.chooseCountersToRemove)
@@ -3479,7 +3480,7 @@ const OPS = {
       let left = n; const done = [];
       for (const [k, c] of plan || []) { const m = Math.min(c, left, (o.counters || {})[k] || 0); if (m > 0) { done.push([k, m]); left -= m; } }
       if (!rd.upTo) for (const [k] of have) { const m = Math.min(left, ((o.counters || {})[k] || 0) - ((done.find(d => d[0] === k) || [0, 0])[1])); if (m > 0) { const d = done.find(x => x[0] === k); if (d) d[1] += m; else done.push([k, m]); left -= m; } }
-      for (const [k, m] of done) h.addCounter(o, k, -m);
+      for (const [k, m] of done) { h.addCounter(o, k, -m); ctx.removedCounters += m; }
       g.note(`    removes ${done.length ? done.map(([k, m]) => m + ' ' + k).join(', ') + ' counter' + (done.reduce((a, d) => a + d[1], 0) === 1 ? '' : 's') : 'no counters'} from ${o.def.name}`);
       if (done.length) did = true;
     }
@@ -4055,6 +4056,9 @@ const OPS = {
     const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null });
     const ff = Object.assign({}, f, { text: null });
     const from = e.zone_from, to = e.zone_to;
+    // what this puts is the "it" of the effects after it: when it puts nothing, nothing earlier is "it" (Cauldron Dance's
+    // "Its controller sacrifices it" after an empty "you may put a creature card from your hand")
+    if (!ctx.announcing && to === 'battlefield' && from === 'hand' && rd.form === 'put') ctx.last = [];
     switch (rd.form) {
       case 'none': return false;
       case 'by': return false;                       // another part's or keyword's code does it (rd.by)
@@ -6563,10 +6567,10 @@ function gyReturn(g, e, ctx) {
         }
         if (g.table) g.table.crossDirty = true;
       };
-      if (rd.delay === 'end') later(g, ctx, 'end', ret); else ret();
-      if (withK && withK.e && rd.delay !== 'end') ctx.enteredWith = { e: withK.e, objs: back.filter(o => o.zone === 'battlefield'), kind: withK.kind };
+      if (rd.delay) later(g, ctx, rd.delay, ret); else ret();   // 'end' / 'yourUpkeep' / 'upkeep'
+      if (withK && withK.e && !rd.delay) ctx.enteredWith = { e: withK.e, objs: back.filter(o => o.zone === 'battlefield'), kind: withK.kind };
       ctx.last = back; ctx.exiled = null;
-      ctx.blinked = rd.delay === 'end' ? null : back.filter(o => o.zone === 'battlefield');
+      ctx.blinked = rd.delay ? null : back.filter(o => o.zone === 'battlefield');
       return true;
     }
     case 'shuffle_gy': {
@@ -8227,7 +8231,8 @@ function runList(g, list, ctx) {
     // ("When The Scarab God dies, return it to its owner's hand at the beginning of the next end step": OPS.bounce, read/bounce.js 'later')
     { const dl = (e.condition && !(e.op === 'destroy' && rdDestroy(e, ctx).form === 'later') && !(e.op === 'bounce' && rdP20(e, ctx).form === 'later') && !(e.op === 'discard' && e.rd && e.rd.condRead) && RB.flow(e.condition, 30))
         || (!e.condition && e.op !== 'branch' && e.op !== 'modal' && !(e.op === 'bounce' && rdP20(e, ctx).form === 'later') && !(e.rd && e.rd.gy) && /^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep), /i.exec(String(e.text || '').trim()))
-        || ((e.op === 'reanimate' || e.op === 'return_from_gy') && !e.condition && rdGy(e, ctx).delay === 'end' && rdGy(e, ctx).form !== 'blink' ? ['', 'the', 'end step'] : null)   // P19: read/reanimate.js
+        || ((e.op === 'reanimate' || e.op === 'return_from_gy') && !e.condition && rdGy(e, ctx).delay === 'end' && rdGy(e, ctx).form !== 'blink' ? ['', 'the', 'end step'] : null)
+        || ((e.op === 'reanimate' || e.op === 'return_from_gy') && !e.condition && /upkeep/i.test(rdGy(e, ctx).delay || '') && rdGy(e, ctx).form !== 'blink' ? ['', rdGy(e, ctx).delay === 'yourUpkeep' ? 'your' : 'the', 'upkeep'] : null)   // P19: "at the beginning of your next upkeep" (Breathkeeper Seraph)   // P19: read/reanimate.js
         || (e.op === 'draw' && e.rd && e.rd.delay ? ['', e.rd.delay.whose, e.rd.delay.when] : null);   // "…draw up to two cards at the beginning of the next turn's upkeep" (Arcane Denial: read/draw.js)
       if (dl) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
