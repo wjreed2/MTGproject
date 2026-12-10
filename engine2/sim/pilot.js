@@ -2590,6 +2590,8 @@ function makePilot(options) {
     wouldCast(g, obj) { return priority(g, obj) > 0; },
     /** Cast what cascade hit? Yes, unless it would do nothing now (a counterspell with nothing to counter…). */
     castCascade(g, obj) { return obj.def.isPermanent || priority(g, obj) > 0; },
+    // the last time counter is off a suspended card: cast it (it was suspended to be cast)
+    castSuspended(g, obj) { return true; },
     /** Spree: the modes worth their extra cost ("+ {1} —"), best first, as far as the spare mana goes. */
     chooseSpree(g, obj, e, spare) {
       const costs = g.spreeCosts(obj.def, e);

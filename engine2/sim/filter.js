@@ -157,6 +157,11 @@ function interpretText(text) {
   for (const [w, c] of [['white', 'W'], ['blue', 'U'], ['black', 'B'], ['red', 'R'], ['green', 'G']]) eat(new RegExp('\\b' + w + '\\b', 'g'), (g, o) => (o.def.colors || []).includes(c));
   eat(/\bcommanders?\b/g, (g, o) => !!o.isCommander);
   eat(/^\s*one or more\b(?=[a-z\s-]*\bcards?\s*$)/g, null);                     // "whenever one or more nonland cards are milled": each card's event
+  // "Each other creature you control without a +1/+1 counter on it" (Arcus Acolyte); "without counters on it": none of any kind
+  { const wm = /\bwithout (?:a |an |any )?([a-z0-9+\/-]+) counters? on (?:it|them)\b/.exec(key);
+    if (wm && wm[1] !== 'counters') { const k = wm[1]; preds.push((g, o) => !(((o.counters || {})[k] || 0) > 0)); }
+    eat(/\bwithout (?:a |an |any )?(?!counters)[a-z0-9+\/-]+ counters? on (?:it|them)\b/g, null);
+    eat(/\bwithout (?:any )?counters on (?:it|them)\b/g, (g, o) => !o.counters || !Object.values(o.counters).some(v => v > 0)); }
   // "Each creature you control with a counter on it" (Cathedral Acolyte): a counter of any kind ("a" is not a kind).
   eat(/\bwith (?:a|one or more) counters? on (?:it|them)\b/g, (g, o) => !!o.counters && Object.values(o.counters).some(v => v > 0));
   eat(/\bwith (a |an |one or more )?(?!no )([a-z0-9+\/-]+) counters? on (it|them)\b/g, null);
@@ -810,6 +815,7 @@ function evalRd(g, rd, ctx, src) {
   const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;
   switch (rd.k) {
     case 'may': return true;
+    case 'no_suspend': { const o = [].concat((ctx && ctx.last) || [], (ctx && ctx.exiled) || []).find(x => x && x.zone === 'exile'); return o ? !(o.home || g).hasSuspend(o) : undefined; }
     case 'self_in_gy': {
       // the card itself, in its owner's graveyard; "with N or more creature cards above it": put there after it (the top is the end)
       const gy = (src && (src.home || g).you && (src.home || g).you.graveyard) || g.you.graveyard;

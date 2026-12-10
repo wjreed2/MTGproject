@@ -47,7 +47,7 @@ const GRANT_READ = new Set([
   'flying', 'reach', 'trample', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'menace', 'vigilance', 'haste',
   'indestructible', 'hexproof', 'shroud', 'defender', 'fear', 'intimidate', 'shadow', 'skulk', 'horsemanship', 'unblockable',
   'infect', 'wither', 'flanking', 'exalted', 'prowess', 'persist', 'undying', 'myriad', 'afflict', 'battle cry', 'mentor',
-  'training', 'decayed', 'protection', 'ward', 'toxic', 'riot', 'enlist', 'exploit', 'umbra armor', 'totem armor',
+  'training', 'decayed', 'protection', 'ward', 'toxic', 'riot', 'enlist', 'exploit', 'umbra armor', 'totem armor', 'melee', 'bushido', 'undaunted', 'phasing', 'rampage', 'dethrone', 'poisonous', 'outlast', 'vanishing',
   // restriction keywords (rules.js restrictionKeywords; Table#canBlock, Game#forceGoaded, pilot canAttack)
   'cant_attack', 'cant_block', 'blocked_only_by_black', 'must_attack', 'must_block',
   // granted keyword triggers (Game#kwTrigRecs builds the same records cards.js keywordTriggers makes for a printed one),
@@ -230,6 +230,25 @@ function read(e, a, def) {
   // (Ninja Teen: cards.js def.gySneak, Game#ninjutsu), "Artifact cards and red creature cards in your hand have warp {2}{R}"
   // (Tannuk: live/legal.js altOf, `cost`).
   if (rd.kw === 'sneak' && kind === 'static' && /\bcreature cards in your graveyard have sneak\b/i.test(at)) { rd.form = 'card_grant'; rd.zone = 'graveyard'; rd.cost = param || null; return (e.rd = rd); }
+  // Flashback granted to graveyard cards, its cost their mana cost (702.34): a static "Each instant and sorcery card in your
+  // graveyard has flashback" (Lier): 'card_grant' (Game#hasFlashback); "… gains flashback until end of turn" (Past in Flames,
+  // Will of the Jeskai): 'fb_turn' (the cards there as it resolves get obj.fbGrant); "target … card … gains flashback" (Sphinx of Forgotten Lore):
+  // 'fb_target' (obj.fbGrant, as Snapcaster's). Any other cost is not read.
+  if (rd.kw === 'flashback') {
+    const la = String(at || '').toLowerCase();
+    if (!/\bthe flashback cost is equal to (?:its|that card's|their) mana cost\b/.test(la)) { rd.unread = 'granted flashback: its cost not read: ' + la.slice(0, 120); return (e.rd = rd); }
+    if (kind === 'static' && /\bcards? in your graveyard ha(?:s|ve) flashback\b/.test(la)) { rd.form = 'card_grant'; rd.zone = 'graveyard'; return (e.rd = rd); }
+    if (kind !== 'static' && /\btarget [a-z ]*cards? in your graveyard gains flashback until end of turn\b/.test(la)) { rd.form = 'fb_target'; return (e.rd = rd); }
+    if (/\beach [a-z ]*cards? in your graveyard gains? flashback until end of turn\b/.test(la)) { rd.form = 'fb_turn'; return (e.rd = rd); }
+    rd.unread = 'granted flashback: ' + la.slice(0, 120); return (e.rd = rd);
+  }
+  // Unearth granted to graveyard cards: "Each Sliver creature card in your graveyard has unearth {2}" (Dregscape Sliver),
+  // "Each creature card in your graveyard has unearth {2}{B}" (Sedris): `cost`; read by Game#unearthGrant.
+  if (rd.kw === 'unearth' && kind === 'static' && /\bcreature cards? in your graveyard ha(?:s|ve) unearth\b/i.test(at)) {
+    const c = /^((?:\{[^}]+\})+)$/.exec(String(param || '').replace(/\s+/g, '')) || /\bunearth\s*((?:\{[^}]+\})+)/i.exec(at);
+    if (!c) { rd.unread = 'granted unearth: cost not read: ' + at; return (e.rd = rd); }
+    rd.form = 'card_grant'; rd.zone = 'graveyard'; rd.cost = c[1].toUpperCase(); return (e.rd = rd);
+  }
   // Escape granted to graveyard cards (Underworld Breach, The Master of Keys, The Grim Captain's Locker): `escape` =
   // { mana: '{3}{B}' | null (the card's own mana cost), n: other cards exiled }; `nonland` when the subject is "each nonland
   // card in your graveyard" (the data drops it). Read by Game#escapeGrant (castable, pilot, live/legal.js).
@@ -245,8 +264,87 @@ function read(e, a, def) {
   // "Each Sliver spell you cast has replicate. The replicate cost is equal to its mana cost" (Hatchery Sliver: Game#replicateSpec)
   if (rd.kw === 'replicate' && kind === 'static' && /\beach sliver spell you cast has replicate\b/i.test(at)) { rd.form = 'card_grant'; rd.zone = 'stack'; return (e.rd = rd); }
   if (rd.kw === 'warp' && kind === 'static' && f && f.zone === 'hand' && /^(\{[^}]+\})+$/.test(param)) { rd.form = 'card_grant'; rd.zone = 'hand'; rd.cost = param; return (e.rd = rd); }
+  // "Suspect it / target creature / enchanted creature" (701.60; the data files it as a keyword grant: Barbed Servitor, Caught
+  // Red-Handed, Convenient Target): a designation (menace, can't block) on the creature, until it is no longer suspected
+  // (effects.js: the same targets as a plain grant; Game#_chars, Table#canBlock). "If it's suspected … Otherwise suspect it"
+  // (Agrus Kos) and "you may suspect one of the other creatures" (Frantic Scapegoat's second ability) are other mechanics.
+  if (rd.kw === 'suspect') {
+    if (/\bif it'?s suspected\b|\bone of the other creatures\b/i.test(at)) { rd.unread = 'suspect, with a condition on suspected: ' + at; return (e.rd = rd); }
+    rd.form = 'suspect'; rd.until = 'permanent'; return (e.rd = rd);
+  }
+  // "[exile it with N time counters on it and] it gains suspend" (Suspend, Epochrasite, Kang Prime): the card just exiled
+  // gains suspend (702.62b; effects.js, Game#hasSuspend). A static "has suspend" is not this.
+  if (rd.kw === 'suspend' && (kind !== 'static' || (def && !def.isPermanent))) {
+    // the cards an earlier "if you do" exiled ("Each card exiled this way that doesn't have suspend gains suspend": Sinister
+    // Concierge, The Wedding of River Song): runList does not reach this effect after that branch yet: unread, never guessed
+    if (/\b(?:each card|cards) exiled this way\b/i.test(text || at)) { rd.unread = 'suspend granted to the cards exiled this way: ' + (text || at); return (e.rd = rd); }
+    rd.form = 'card_suspend'; return (e.rd = rd);
+  }
+  // Cascade granted to spells (702.85c: each grant is its own instance; P41). A static: form 'spell_kw', `spell` = { type,
+  // non, sub, commander, mvMin, from, first } (Game#spellKwCount: "Sliver spells you cast have cascade", "Commander spells you
+  // cast", "Spells you cast with mana value 6 or greater", "Instant and sorcery spells you cast from your hand", "The first
+  // spell you cast [from exile] each turn"). An ability: form 'spell_next' ("The next [noncreature] spell you cast this turn
+  // has cascade": Game#spellNext) or 'spell_turn' ("as you cast spells from your hand this turn, they gain cascade").
+  // Storm granted to spells the same ways (702.40b: each instance triggers; Prismari, Storm, Force of Nature).
+  if (rd.kw === 'cascade' || rd.kw === 'storm') {
+    const K = rd.kw;
+    const la = String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+    const zone = z => z ? z.replace(/^your /, '') : null;
+    let m;
+    if (kind === 'static' && (m = /^(?:(non)?([a-z]+(?: and [a-z]+)?) )?spells you cast(?: with mana value (\d+) or greater)?(?: from (exile|your graveyard|your hand))? have ([a-z]+)\.?$/.exec(la)) && m[5] === K) {
+      const w = m[2] || null, TYPES = /^(creature|artifact|enchantment|instant|sorcery|planeswalker|battle|instant and sorcery|legendary)$/;
+      rd.form = 'spell_kw';
+      rd.spell = { type: w && !m[1] && TYPES.test(w) ? w : null, non: m[1] && w ? w : null, sub: w && !m[1] && w !== 'commander' && !TYPES.test(w) ? w.replace(/s$/, '') : null,
+        commander: w === 'commander', mvMin: m[3] ? +m[3] : null, from: zone(m[4]) };
+      return (e.rd = rd);
+    }
+    if (kind === 'static' && (m = /^the first spell you cast(?: from (exile|your hand|your graveyard))? each turn has ([a-z]+)\.?$/.exec(la)) && m[2] === K) {
+      rd.form = 'spell_kw'; rd.spell = { type: null, non: null, from: zone(m[1]), first: true }; return (e.rd = rd);
+    }
+    if (kind !== 'static' && (m = /\bthe next (?:(non)?(creature|artifact|enchantment|instant or sorcery|instant|sorcery) )?spell you cast this turn has ([a-z]+)\b/.exec(la)) && m[3] === K) {
+      const w = m[2] === 'instant or sorcery' ? 'instant and sorcery' : m[2];   // spellFits: "a and b" is either
+      rd.form = 'spell_next'; rd.spell = { type: m[1] ? null : w || null, non: m[1] ? w : null, from: null }; return (e.rd = rd);
+    }
+    if (K === 'cascade' && kind !== 'static' && /\bas you cast spells from your hand this turn, they gain cascade\b/.test(la)) { rd.form = 'spell_turn'; rd.spell = { type: null, non: null, from: 'hand' }; return (e.rd = rd); }
+    rd.unread = 'spells granted ' + K + ': ' + la; return (e.rd = rd);
+  }
+  // Undaunted granted to spells (702.125; P41): "the next artifact creature spell and the next Spacecraft spell you cast
+  // this turn have undaunted" (Võx): form 'spell_next' with `spells`, one entry per "the next …" (Game#spellGrantsNow;
+  // Game#spellCost cuts {1} per opponent).
+  if (rd.kw === 'undaunted') {
+    const la = String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+    // the data files "the next A spell and the next B spell" as one effect each, its own words in target.object.text
+    const own = String((e.target && e.target.object && e.target.object.text) || '').toLowerCase().trim();
+    const m = kind !== 'static' && (/^(the next .+? spell) you cast this turn$/.exec(own) || /\b(the next .+?) you cast this turn ha(?:s|ve) undaunted\b/.exec(la));
+    const parts = m ? m[1].split(/ and (?=the next )/) : [];
+    const spells = parts.map(p => {
+      const w = (/^the next (.+?) spell$/.exec(p) || [])[1];
+      if (!w) return null;
+      if (w === 'artifact creature') return { type: null, all: ['artifact', 'creature'], non: null, from: null };
+      if (/^(creature|artifact|enchantment|instant|sorcery)$/.test(w)) return { type: w, non: null, from: null };
+      if (/^[a-z]+$/.test(w)) return { type: null, non: null, sub: w, from: null };
+      return null;
+    });
+    if (spells.length && spells.every(Boolean)) { rd.form = 'spell_next'; rd.spell = spells[0]; rd.spells = spells; return (e.rd = rd); }
+    rd.unread = 'spells granted undaunted: ' + la; return (e.rd = rd);
+  }
   if (!GRANT_READ.has(rd.kw) && !/^(blim:|extra_block:\d+$|block_any$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
-  if (rd.kw === 'crew' || rd.kw === 'annihilator') { const n = parseInt(param, 10); if (!Number.isFinite(n)) { rd.unread = rd.kw + ' number not read: ' + (param || text || at); return (e.rd = rd); } rd.n = n; }
+  // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land
+  if (rd.kw === 'phasing' && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }
+  // the card's own "Bushido 2" / "Rampage 3" line, filed as a grant to itself: the printed keyword (def.keywords, Game#kwParams)
+  if ((rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous') && new RegExp('^' + rd.kw + ' \\d+(?:\\s*\\(.*\\))?$', 'i').test(at.trim())) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
+  // "enter as a copy …, except it has vanishing 3 if that creature doesn't have vanishing" (Flesh Duplicate): the copy's
+  // exception, with its number and its condition, is not read here
+  if (rd.kw === 'vanishing' && /\bas a copy of\b/i.test(at)) { rd.unread = 'vanishing as a copy\'s exception: not read'; return (e.rd = rd); }
+  // Outlast [cost] granted (Enduring Sliver "other Sliver creatures you control have outlast {2}"): rd.n = the cost, kept
+  // in kwParam; Game#grantedAbilities builds the ability. The card's own "Outlast {2}" line filed as a grant: k7c builds it.
+  if (rd.kw === 'outlast') {
+    if (/^outlast\s*(?:\{[^}]+\})+(?:\s*\(.*\))?$/i.test(at.trim())) { rd.form = 'read_elsewhere'; rd.where = 'k7c.js'; return (e.rd = rd); }
+    const c = /^((?:\{[^}]+\})+)$/.exec(String(param || '').replace(/\s+/g, '')) || /\boutlast\s*((?:\{[^}]+\})+)/i.exec(at);
+    if (!c) { rd.unread = 'outlast cost not read: ' + (param || at); return (e.rd = rd); }
+    rd.n = c[1].toUpperCase().replace(/\s+/g, '');
+  }
+  if (rd.kw === 'crew' || rd.kw === 'annihilator' || rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous') { const n = parseInt(param, 10); if (!Number.isFinite(n)) { rd.unread = rd.kw + ' number not read: ' + (param || text || at); return (e.rd = rd); } rd.n = n; }
   if (rd.kw === 'mobilize') {
     const n = parseInt(param, 10), fm = norm(e.n && e.n.formula).toLowerCase();
     rd.mobilize = Number.isFinite(n) ? n : /^x$/i.test(param) && fm === 'its power' ? 'power' : null;

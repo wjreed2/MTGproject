@@ -10,7 +10,7 @@
 // soulshift 4": two). A number that is not a plain digit ("soulshift X, where X is …") is unread. The code that runs them
 // (cards.js keywordTriggers, Game#_entered) reads rd.param / rd.n only.
 
-const DONE = ['flying', 'reach', 'soulshift', 'renown', 'fading', 'exploit'];
+const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'phasing', 'soulshift', 'renown', 'fading', 'exploit'];
 /** Keywords whose printed form carries a number ("Renown 2"): `name N`. */
 const NUMBERED = new Set(['soulshift', 'renown', 'fading']);
 
@@ -32,6 +32,11 @@ function keywordItems(line) {
 
 /** Read one printed keyword of `def`. */
 function readOne(def, name, lines) {
+  // "Suspend N—{cost}" (702.62a): `param` = N time counters, `cost`; "Suspend X—…" (Aeon Chronicler) is not read
+  if (name === 'suspend') {
+    for (const l of lines) { const m = /^suspend (\d+)\s*[\u2014-]\s*((?:\{[^}]+\})+)$/i.exec(l.trim()); if (m) return { param: +m[1], restriction: null, cost: m[2] }; }
+    return { unread: lines.find(l => /^suspend\b/i.test(l)) || '(no printed line)' };
+  }
   if (NUMBERED.has(name)) {
     // "Soulshift 3", "Renown 1", "Fading 5": every item that is the name and a plain number is one instance
     let param = null, n = 0;

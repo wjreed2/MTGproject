@@ -442,10 +442,6 @@
     "Topography Tracker": [
      "the engine can't yet do: If a creature you control would explore, instead it explores, then it explores again."
     ],
-    "Wave Goodbye": [
-     "the deck check never saw this work: Return each creature without a +1/+1 counter on it to its owner's hand.",
-     "the engine can't yet do: Return each creature without a +1/+1 counter on it to its owner's hand."
-    ],
     "Zegana, Utopian Speaker": [
      "the deck check never saw this work: When Zegana enters, if you control another creature with a +1/+1 counter on it, draw a card.",
      "the engine can't yet do: When Zegana enters, if you control another creature with a +1/+1 counter on it, draw a card."
@@ -505,6 +501,7 @@
    "problems": {
     "Aeon Chronicler": [
      "the deck check never saw this work: Whenever a time counter is removed from this card while it's exiled, draw a card.",
+     "the engine can't yet do: Aeon Chronicler's power and toughness are each equal to the number of cards in your hand. Suspend X—{X}{3}{U}. X can't be 0. Whenever a time counter is removed from this card while it's exiled, draw a card.",
      "the engine can't yet do: Whenever a time counter is removed from this card while it's exiled, draw a card."
     ],
     "Aminatou's Augury": [
@@ -567,11 +564,6 @@
     "Sphinx of the Second Sun": [
      "the engine can't yet do: At the beginning of each of your postcombat main phases, there is an additional beginning phase after this phase."
     ],
-    "Suspend": [
-     "the deck check never saw this work: Exile target creature and put two time counters on it.",
-     "the deck check never saw this work: If it doesn't have suspend, it gains suspend.",
-     "the engine can't yet do: If it doesn't have suspend, it gains suspend."
-    ],
     "The Ninth Doctor": [
      "the deck check never saw this work: Into the TARDIS — Whenever The Ninth Doctor becomes untapped during your untap step, you get an additional upkeep step after this step.",
      "the engine can't yet do: Into the TARDIS — Whenever The Ninth Doctor becomes untapped during your untap step, you get an additional upkeep step after this step."
@@ -579,7 +571,7 @@
     "The Tenth Doctor": [
      "the deck check never saw this work: If it doesn't have suspend, it gains suspend.",
      "the deck check never saw this work: — Whenever you attack, exile cards from the top of your library until you exile a nonland card.",
-     "the engine can't yet do: If it doesn't have suspend, it gains suspend."
+     "the engine can't yet do: Allons-y! — Whenever you attack, exile cards from the top of your library until you exile a nonland card. Put three time counters on it. If it doesn't have suspend, it gains suspend. Timey-Wimey — {7}: Time travel three times. Activate only as a sorcery."
     ],
     "Time Beetle": [
      "the deck check never saw this work: Parallel Universe — Whenever this creature deals combat damage to a player, time travel."
@@ -779,10 +771,6 @@
      "the engine can't yet do: Partner with Zndrsplt, Eye of Wisdom (When this creature enters, target player may put Zndrsplt into their hand from their library, then shuffle.) At the beginning of combat on your turn, flip a coin until you lose a flip. Whenever a player wins a coin flip, double Okaun's power and toughness until end of turn.",
      "the engine can't yet do: Whenever a player wins a coin flip, double Okaun's power and toughness until end of turn."
     ],
-    "Past in Flames": [
-     "the deck check never saw this work: Each instant and sorcery card in your graveyard gains flashback until end of turn.",
-     "the engine can't yet do: Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. Flashback {4}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
-    ],
     "Planar Chaos": [
      "the deck check never saw this work: At the beginning of your upkeep, flip a coin.",
      "the deck check never saw this work: If they lose the flip, counter that spell.",
@@ -935,10 +923,6 @@
     "Tangletrove Kelp": [
      "the deck check never saw this work: At the beginning of each combat, other Clues you control become 6/6 Plant creatures in addition to their other types until end of turn.",
      "the engine can't yet do: At the beginning of each combat, other Clues you control become 6/6 Plant creatures in addition to their other types until end of turn."
-    ],
-    "Wave Goodbye": [
-     "the deck check never saw this work: Return each creature without a +1/+1 counter on it to its owner's hand.",
-     "the engine can't yet do: Return each creature without a +1/+1 counter on it to its owner's hand."
     ]
    }
   },
@@ -963,15 +947,9 @@
      "the deck check never saw this work: If the discovered card's mana value is less than 10, create a number of tapped Treasure tokens equal to the difference.",
      "the engine can't yet do: If the discovered card's mana value is less than 10, create a number of tapped Treasure tokens equal to the difference."
     ],
-    "Imoti, Celebrant of Bounty": [
-     "the engine can't yet do: Cascade (When you cast this spell, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order.) Spells you cast with mana value 6 or greater have cascade."
-    ],
     "Koma, Cosmos Serpent": [
      "the deck check never saw this work: Sacrifice another Serpent: Choose one —",
      "the engine can't yet do: Sacrifice another Serpent: Choose one —"
-    ],
-    "Quandrix, the Proof": [
-     "the engine can't yet do: Flying, trample Cascade (When you cast this spell, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order.) Instant and sorcery spells you cast from your hand have cascade."
     ],
     "Release to the Wind": [
      "the deck check never saw this work: For as long as that card remains exiled, its owner may cast it without paying its mana cost.",
@@ -1688,8 +1666,7 @@
      "the engine can't yet do: Commander creatures you own have \"Whenever you cast a spell from exile, this creature deals damage equal to that spell's mana value to target opponent.\""
     ],
     "Rain of Riches": [
-     "the engine can't yet do: The first spell you cast each turn that mana from a Treasure was spent to cast has cascade.",
-     "the engine can't yet do: When this enchantment enters, create two Treasure tokens. The first spell you cast each turn that mana from a Treasure was spent to cast has cascade."
+     "the engine can't yet do: The first spell you cast each turn that mana from a Treasure was spent to cast has cascade."
     ],
     "Reckless Endeavor": [
      "the deck check never saw this work: Roll two d12 and choose one result.",
@@ -2435,10 +2412,6 @@
      "the deck check never saw this work: Jaya's Immolating Inferno deals X damage to each of up to three targets.",
      "the engine can't yet do: Jaya's Immolating Inferno deals X damage to each of up to three targets."
     ],
-    "Past in Flames": [
-     "the deck check never saw this work: Each instant and sorcery card in your graveyard gains flashback until end of turn.",
-     "the engine can't yet do: Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. Flashback {4}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
-    ],
     "Simian Spirit Guide": [
      "the engine can't yet do: Exile this card from your hand: Add {R}."
     ],
@@ -2468,10 +2441,6 @@
     ],
     "Narset's Reversal": [
      "the deck check never saw this work: Copy target instant or sorcery spell, then return it to its owner's hand."
-    ],
-    "Past in Flames": [
-     "the deck check never saw this work: Each instant and sorcery card in your graveyard gains flashback until end of turn.",
-     "the engine can't yet do: Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. Flashback {4}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
     ],
     "Resonating Lute": [
      "the deck check never saw this work: {T}: Draw a card."
@@ -3310,10 +3279,6 @@
     "Dormant Volcano": [
      "the deck check never saw this work: When this land enters, sacrifice it unless you return an untapped Mountain you control to its owner's hand.",
      "the engine can't yet do: When this land enters, sacrifice it unless you return an untapped Mountain you control to its owner's hand."
-    ],
-    "Epochrasite": [
-     "the deck check never saw this work: When this creature dies, exile it with three time counters on it and it gains suspend.",
-     "the engine can't yet do: This creature enters with three +1/+1 counters on it if you didn't cast it from your hand. When this creature dies, exile it with three time counters on it and it gains suspend."
     ],
     "Goblin Welder": [
      "the deck check never saw this work: If both targets are still legal as this ability resolves, that player simultaneously sacrifices the artifact and returns the artifact card to the battlefield.",
@@ -5444,10 +5409,6 @@
     ],
     "Might of the Meek": [
      "the deck check never saw this work: It also gets +1/+0 until end of turn if you control a Mouse."
-    ],
-    "Past in Flames": [
-     "the deck check never saw this work: Each instant and sorcery card in your graveyard gains flashback until end of turn.",
-     "the engine can't yet do: Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. Flashback {4}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
     ],
     "Sokenzan, Crucible of Defiance": [
      "the deck check never saw this work: Channel — {3}{R}, Discard this card: Create two 1/1 colorless Spirit creature tokens.",
