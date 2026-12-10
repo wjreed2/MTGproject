@@ -46,6 +46,10 @@
  { "v": "one", "card": "Fear of Being Hunted", "form": "one" },
  { "v": "one", "card": "Vinebred Brawler", "form": "one" },
  { "v": "one", "card": "Jurin, Leading the Charge", "form": "one" },
+ { "v": "one", "card": "Madame Vastra", "form": "one" },
+ { "v": "one", "card": "Vinebred Brawler", "form": "one", "how": "lure", "op": ["Vinebred Brawler"], "me": ["Hill Giant"], "blocker": "Hill Giant", "ok": true },
+ { "v": "one", "card": "Fear of Being Hunted", "form": "one", "how": "lure", "op": ["Fear of Being Hunted"], "me": ["Hill Giant"], "blocker": "Hill Giant", "ok": true },
+ { "v": "one", "card": "Hill Giant", "how": "lure", "op": ["Hill Giant"], "me": ["Llanowar Elves"], "blocker": "Llanowar Elves", "ok": false, "note": "no lure: the AI's choice of no blocks stands" },
  { "v": "alone", "card": "Loyal Pegasus", "form": "alone", "how": "set", "op": ["Hill Giant"], "me": ["Loyal Pegasus"], "set": [["Hill Giant", ["Loyal Pegasus"]]], "ok": false, "why": "alone" },
  { "v": "alone", "card": "Loyal Pegasus", "form": "alone", "how": "set", "op": ["Hill Giant"], "me": ["Loyal Pegasus", "Llanowar Elves"], "set": [["Hill Giant", ["Loyal Pegasus", "Llanowar Elves"]]], "ok": true },
  { "v": "tail", "card": "Redirect Lightning", "unread": true }

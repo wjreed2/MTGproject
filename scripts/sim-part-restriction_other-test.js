@@ -93,6 +93,16 @@ function runRow(r) {
     check(`${tag}seat ${r.seat || 0} ${r.gains ? 'gains' : 'gains no'} life`, (seat.you.life - l0 === 3) === !!r.gains, seat.you.life - l0);
     return;
   }
+  if (r.how === 'lure') {
+    // "must be blocked if able" (509.1c): the AI, choosing no blocks, still blocks it with a creature able to.
+    t.active = h; h.phase = 'combat';
+    const a = find(r.card), b = find(r.blocker), opp = h.opps.find(p => p.game === g);
+    g.pilot.chooseBlocks = () => new Map();
+    const out = t.declareBlocks(h, new Map([[a, opp]]));
+    const bl = (out.get(a) && out.get(a).blockers) || [];
+    check(`${tag}${r.blocker} ${r.ok ? 'blocks it though the AI chose no blocks' : 'need not block'}`, bl.includes(b) === r.ok, bl.map(x => x.def.name));
+    return;
+  }
   if (r.how === 'pair' || r.how === 'set') {
     // The attacker belongs to the active player (h), the blockers to the defender (g).
     t.active = h; h.phase = 'combat';
