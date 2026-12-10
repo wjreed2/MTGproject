@@ -55,6 +55,9 @@ const norm = t => lc(t).trim().replace(/[.,]$/, '').replace(/^(?!addendum\b)[a-z
 // [pattern, builder(match, text) -> rd | null]. First match wins; a builder returning null passes on to the next.
 const READ = [
   [/^(?:you may|may )|^may$/, () => ({ k: 'may' })],
+  // P19 (was E5): "if this card is in your graveyard [with three or more creature cards above it]" — the ability's own card,
+  // where it is now (Nether Shadow, Ichorid, Loathsome Troll)
+  [/^(?:if|as long as) (?!(?:a|an|no|one|that|another|each|target|any)\b)(?:this card|this creature|[a-z0-9 ,'-]+?) is in your graveyard(?: with (\w+) or more (creature )?cards above it)?$/, m => ({ k: 'self_in_gy', above: m[1] ? num(m[1]) : null, aboveKind: m[2] ? 'creature' : null })],
   // ---- did / didn't
   [/^(if|when) (you do|a player does|they do|that player does|an opponent does)\b/, m => ({ k: 'did', when: m[1] === 'when', who: m[2].split(' ')[0] })],
   [/^if (they|that player|he or she) (?:don'?t|doesn'?t)\b/, m => ({ k: 'did', neg: true, who: m[1] })],

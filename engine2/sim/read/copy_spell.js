@@ -235,4 +235,11 @@ function parse(def) {
   }
 }
 
-module.exports = { parse, read };
+/** read, with `whose` for a target copy ('you': "…spell you control"; 'any': any player's spell), as the first slice had it. */
+function readWhose(e, a, def, cl) {
+  const rd = read(e, a, def, cl);
+  if (rd && rd.src === 'target' && rd.whose === undefined) rd.whose = rd.ctl === 'you' ? 'you' : 'any';
+  return rd;
+}
+
+module.exports = { parse, read: readWhose };

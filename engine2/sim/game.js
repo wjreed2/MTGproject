@@ -585,6 +585,9 @@ class Game {
         else if (k.kind === 'proliferate_mult') r.proliferateMult *= k.k;
         else if (k.kind === 'mana_persists') { if (k.into) r.manaInto = k.into; else r.manaPersists = r.manaPersists === 'all' || !k.colors ? 'all' : (r.manaPersists || '') + (k.colors || []).join(''); }
       }
+      // Harold and Bob as an Aura (effects putBack, def.landAuraGrant): "Enchanted Forest has '{T}: Add three mana of any one
+      // color. You get two rad counters.'"
+      if (d.landAuraGrant && obj.attachedTo) r.grantMana.push({ kind: 'grant_mana', src: obj, attached: true, tap: true, any: true, anyColour: true, oneColour: true, n: d.landAuraGrant.n, rad: d.landAuraGrant.rad });
       for (const rec of d.statics) {
         if (!this.active(obj, rec)) continue;
         for (const e of rec.a.effects || []) {
@@ -819,6 +822,8 @@ class Game {
     if (to === 'graveyard') { const k = from === 'battlefield' ? this.dmgKey() : null; obj.gyFromBf = k; if (obj.ownerCard && obj.ownerCard.card) obj.ownerCard.card.gyFromBf = k; }   // "put there from the battlefield this turn"
     if (to === 'graveyard' && obj.def.isCreature && !obj.isToken) this.gyCreatureKey = this.turnKey;
     // Something taken from another player: when it leaves the battlefield, the card goes to its owner's zone.
+    // "If it would leave the battlefield, exile it instead" (unearth; Gruesome Encore's rider) before a borrowed object goes home
+    if (obj.unearthed && from === 'battlefield' && to !== 'battlefield') { obj.unearthed = false; if (to !== 'exile') to = 'exile'; }
     if (obj.stolen && obj.stolen.held && from === 'exile' && (to === 'stack' || to === 'battlefield')) { const { from: h, card } = obj.stolen; if (card.zone === 'exile') { h._remove(card); card.zone = 'limbo'; } obj.stolen.held = false; }
     if (obj.stolen && to !== 'battlefield' && to !== 'stack' && !(from === to)) {
       const { from: h, card } = obj.stolen;
@@ -3194,6 +3199,8 @@ class Game {
         if (k.own) { const u = RM.units({ colours: 'own_colours' }, k.n, this.manaEnv(obj, { colours: 'own_colours' })); if (u && u.length) options.push({ units: u, input: 0, life: 0 }); continue; }
         const opt = { units: (k.any ? Array(k.n).fill(k.anyColour ? RM.ANY : this.identity) : k.units), input: 0, life: 0 };
         if (k.only) opt.only = spendOnly(k.only, obj);                    // the granted ability's spend restriction (Nexos)
+        if (k.oneColour) opt.oneColour = true;                             // "… mana of any one color" (all of one colour)
+        if (k.rad) opt.extra = () => this.givePlayerCounter('rad', k.rad, { by: this });   // "You get two rad counters." on use
         options.push(opt);
       }
       for (const u of d.intrinsicMana) if (!obj.tapped) options.push({ units: [u], input: 0, life: 0 });
@@ -4317,8 +4324,10 @@ class Game {
       // targets, you may choose new targets for the copy." — a triggered ability above the spell; the copy is not cast.
       // Storm on a permanent spell (702.40a; Amphibian Downpour): "When you cast this spell, copy it for each spell cast
       // before it this turn" — every player's spells; a trigger above the spell; the copies are not cast, each may have a
-      // new target and becomes a token. (An instant or sorcery with storm is repeated as it resolves: _resolveSpell.)
-      if (d.isPermanent && d.keywords.has('storm')) {
+      // new target and becomes a token. An instant or sorcery with storm (Grapeshot, Brain Freeze, Flusterstorm; or
+      // by Ral's emblem "Instant and sorcery spells you cast have storm") is copied the same way: each copy is its own
+      // spell on the stack, with its own targets, and can be countered by itself.
+      if (d.keywords.has('storm') || this.stormByEmblem(d)) {
         const n = this.table.games.reduce((k, h) => k + (h.eliminated ? 0 : h.you.spellsThisTurn || 0), 0) - 1;
         if (n > 0) this.queueDelayed(obj, `Storm — copy ${d.name} for each spell cast before it this turn (${n})`, { run: () => effects.copyStackSpell(this, item, n, 'storm') });
       }
@@ -4424,6 +4433,8 @@ class Game {
       } else if (host) obj.attachedTo = host;
     }
   }
+  /** Ral, Storm Conduit's emblem: "Instant and sorcery spells you cast have storm." */
+  stormByEmblem(d) { return (d.types.has('instant') || d.types.has('sorcery')) && (this.emblems || []).some(em => /^instant and sorcery spells you cast have storm/i.test(em.text || '')); }
   /**
    * A copy of an Aura spell (storm, replicate…; 707.10): its controller may choose a new target for it (the original's
    * otherwise); it resolves into an Aura token attached to that target (608.3f, 303.4a) — or, its target gone, into nothing.
@@ -4483,7 +4494,8 @@ class Game {
     } else {
       // Storm: once more for each spell cast before it this turn.
       // Storm counts every player's spells this turn; a storm counterspell's copies aim at the same spell (Flusterstorm).
-      const storm = d.keywords.has('storm') || ((d.types.has('instant') || d.types.has('sorcery')) && (this.emblems || []).some(em => /^instant and sorcery spells you cast have storm/i.test(em.text || '')));   // Ral's emblem
+      // (At a table storm is a trigger as the spell is cast: Game#cast. Without a table there is no stack: it is repeated here.)
+      const storm = !this.table && (d.keywords.has('storm') || this.stormByEmblem(d));
       const times = storm ? Math.max(1, this.table ? this.table.games.reduce((n, h) => n + (h.eliminated ? 0 : h.you.spellsThisTurn || 0), 0) : this.you.spellsThisTurn) : 1;
       const over = info.mode === 'overload';
       const fizzled = !over && effects.fizzles(this, ctx);
@@ -5390,8 +5402,14 @@ class Game {
     if (cost.phy.length) { this.skip(obj.def.name, 'Phyrexian mana in an ability activated from the graveyard is not paid'); return null; }
     const exileCands = rec.gyExileKinds ? this.you.graveyard.filter(o => o !== obj && rec.gyExileKinds.some(k => o.def.types.has(k))) : null;
     if (exileCands && !exileCands.length) return null;                 // nothing to exile for the cost: it cannot be activated
+    // P19: a cost paid from the battlefield by an ability that works from the graveyard: "Sacrifice a land" (Earthquake Dragon),
+    // "Return two lands you control to their owner's hand" (Multani)
+    const c = rec.a.cost || {};
+    let sacCands = null, retOwn = null;
+    if (c.sacrifice && !rd.sacSelf) { sacCands = F.select(this, c.sacrifice, obj).filter(o => o.zone === 'battlefield' && o !== obj); if (!sacCands.length) return null; }
+    { const ro = (rd.parts || []).find(p => p.k === 'return_own'); if (ro) { const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, ro.f, o)); if (cands.length < ro.n) return null; retOwn = { n: ro.n, cands }; } }
     const plan = this.planPay(cost);
-    return plan ? { plan, cost, exileCands } : null;
+    return plan ? { plan, cost, exileCands, sacCands, retOwn } : null;
   }
   activateFromGraveyard(obj, rec, info) {
     { const rdg = RA.read(rec.a, obj.def); obj.used = obj.used || {}; obj.used['a' + rec.idx] = this.turnKey; if (rdg.t.once) obj.used['once' + rec.idx] = true; }
@@ -5399,6 +5417,13 @@ class Game {
     this.note(`${rec.gyKeep ? 'activate' : 'exile'} ${obj.def.name} ${rec.gyKeep ? 'in' : 'from'} the ${where}: ${(rec.a.text || '').slice(0, 70)}`);
     this.pay(info.plan); this.turnMana += info.cost.generic + info.cost.pips.length;
     if (!rec.gyKeep) this.move(obj, 'exile');
+    if (info.sacCands) { const cands = info.sacCands.filter(o => o.zone === 'battlefield'); const o = (this.pilot.chooseSacrifice(this, cands, 1, obj) || []).find(x => cands.includes(x)) || cands[0]; if (o) this.sacrifice(o); }
+    for (let k = 0; info.retOwn && k < info.retOwn.n; k++) {
+      const cands = info.retOwn.cands.filter(o => o.zone === 'battlefield' && (o.home || this) === this);
+      const pick = cands.length > 1 && this.pilot.chooseReturnLand ? this.pilot.chooseReturnLand(this, cands, obj) : cands[0];
+      const o = cands.includes(pick) ? pick : cands[0];
+      if (o) { this.note(`    return ${o.def.name} to its owner's hand`); this.move(o, 'hand'); }
+    }
     if (info.exileCands) {      // "Exile an instant or sorcery card from your graveyard" (the cost): the pilot (the person) picks one
       const cands = info.exileCands.filter(o => o.zone === 'graveyard' && o !== obj);
       const pick = (this.pilot.chooseExileFromGraveyard(this, cands, 1) || []).find(o => cands.includes(o)) || cands[0];

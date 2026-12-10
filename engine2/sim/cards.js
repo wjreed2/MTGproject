@@ -226,6 +226,7 @@ function buildDef(entry) {
   require('./read/restriction').parse(def);     // P8: every restriction wording ("can't", "only"), read once (e.rd, def.rdr)
   require('./read/damage').parse(def);          // P6: every damage wording, read once (e.rd)
   require('./read/exile').parse(def);           // P10: every exile wording, read once (e.rd)
+  require('./read/copy_spell').parse(def);      // whose spell a "copy target … spell" may copy (e.rd.whose); the rest is P21's
   require('./read/destroy').parse(def);         // P13: every destroy wording, read once (e.rd)
   require('./read/gain_life').parse(def);        // P14: every gain_life / lose_life / drain wording (who, how much, set, exchange, pay, replacements), read once (e.rd)
   require('./read/play_from_zone').parse(def);  // P15: what may be played or cast, from where, for how long (e.rd)
@@ -238,6 +239,7 @@ function buildDef(entry) {
   require('./read/untap').parse(def);           // P20: every untap wording (what is untapped; untap steps of other players: def.rdUntapSteps), read once (e.rd)
   require('./read/copy_spell').parse(def);      // P21: every copy wording (what is copied, how many, new targets, who copies), read once (e.rd)
   require('./read/counter_spell').parse(def);   // P21: every counter wording (what may be countered, unless, where the card goes), read once (e.rd)
+  require('./read/reanimate').parse(def);       // P19: graveyard returns (reanimate + return_from_gy): which cards, from whose graveyard, where to, how (e.rd)
   return def;
 }
 
