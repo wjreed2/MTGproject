@@ -1,0 +1,116 @@
+'use strict';
+// Reader for the part phase_out (P26f, 10 Dec): what phases out (702.26), read once when the card is loaded.
+// effects.js OPS.phase_out reads e.rd only:
+//
+//   what    'self'      this permanent ("this creature phases out", "Vision phases out", "he phases out")
+//           'target'    target permanent(s): n (a number, 'x' or 'any'), upTo, other, the filter is e.target.object
+//                       (its controller: 'you' / 'opp' / any)
+//           'self_and'  "it and up to one target creature you control phase out" (U.S.S. Defiant): itself and the target
+//           'all'       every permanent of a kind a player controls: whose 'you' | 'target_player' | 'target_opponent'
+//                       ("All permanents you control phase out", "all lands you control", "each creature target player controls")
+//           'attached'  the creature this Equipment / Aura is attached to ("Equipped creature phases out", "Enchanted creature")
+//           'it'        what the ability's earlier effect acted on ("Put a +1/+1 counter on target creature. It phases out.")
+//           'evt'       the permanent the trigger is about ("Whenever ... another Spirit you control becomes the target of a
+//                       spell, it phases out")
+//           'pair'      "this creature and that creature phase out" (the source and the event's other creature)
+//   until   'source_leaves'  "phases out until this enchantment / ~ leaves the battlefield" (it phases in when the source
+//                            leaves, not before: Game#phaseIns); tapIn: "Tap that creature as it phases in this way"
+//   unread  the words, when not understood (the handler records a gap and does nothing): phasing in, choices of type,
+//           counts from other words, delayed phasing, "can't phase in" durations.
+
+const { lc, sentences } = require('./clauses');
+
+const UNREAD = [
+  /\bphases? in\b/,                                      // phasing in (Time and Tide, The Pandorica): not phasing out
+  /\bcan'?t phase in\b/,                                 // a "can't phase in" duration (The Phasing of Zhalfir, The Pandorica, Teferi, Timeless Voyager)
+  /\bchooses? (?:artifact|up to|any number)\b/,          // a choice of type or of permanents (Teferi's Realm, Disciple of Caelus Nin, Ripples, Temporal Firestorm, Change of Plans)
+  /\bin excess of\b|\brepeat this process\b/,            // Equipoise
+  /\bat (?:the beginning of the next end step|end of combat)\b/,   // delayed phasing (Vronos, Teferi's Veil)
+  /\buntil you roll\b|\bphased out with this\b/,         // Attractions (Ferris Wheel)
+  /\bthat many\b|\bfor each creature that phased out\b/, // counts from other words (Spectral Adversary, Out of Time)
+  /\bthose creatures\b|\bthose permanents\b|\bany number of them\b/,
+];
+
+function sentenceOf(e, a) {
+  const own = lc(e.text).replace(/\.$/, '');
+  if (own) return own;
+  const hits = sentences(lc(a && a.text)).filter(x => /\bphases? out\b/.test(x));
+  return hits.length === 1 ? hits[0].replace(/\.$/, '') : hits.length ? hits.join(' ') : '';
+}
+
+function readWords(e, s, def, a) {
+  const name = lc(def && def.name), short = name.split(',')[0];
+  const at = lc(a && a.text);
+  // the trigger head, the cost, a mode's bullet and a lead-in clause are not what phases out
+  const body = s.replace(/^[^:"]*:\s*/, '').replace(/^[•\-\s]+/, '').replace(/^(?:whenever|when|at) [^,]*, /, '').replace(/^(?:then )?/, '');
+  const subj = body.replace(/ phases? out.*$/, '').replace(/^.*, (?=[^,]*$)/, (x) => (/\b(?:artifact|creature|or)\b,? ?$/.test(x) ? x : '')).trim();
+  const rd = {};
+  for (const re of UNREAD) if (re.test(body)) return { unread: s };
+  if (/\bcan'?t phase in\b/.test(at)) return { unread: s + " (can't phase in)" };
+  const tail = body.replace(/^.*? phases? out/, '');
+  if (/^ until (?:this enchantment|this artifact|~|[a-z' ,.]+) leaves the battlefield\b/.test(tail)) {
+    rd.until = 'source_leaves';
+    if (/\btap that creature as it phases in this way\b/.test(at)) rd.tapIn = true;
+    if (e.condition && /\bleaves the battlefield\b/i.test(String(e.condition.text || ''))) rd.condRead = true;   // the duration is this reading's, not a branch
+  } else if (/^ until\b/.test(tail)) return { unread: s };
+  if (/\bunless\b/.test(s) || (e.condition && /^unless you pay\b/i.test(String(e.condition.text || '')))) rd.unless = true;   // runList's "unless you pay" (Vaporous Djinn)
+  if (/^all permanents you control$|^all lands you control$|^all (?:creatures|artifacts) you control$/.test(subj)) return Object.assign(rd, { what: 'all', whose: 'you' });
+  if (/^each creature target player controls$/.test(subj) || /^each creature target player controls\b/.test(s)) return Object.assign(rd, { what: 'all', whose: 'target_player' });
+  if (/^each creature target opponent controls$/.test(subj)) return Object.assign(rd, { what: 'all', whose: 'target_opponent' });
+  if (/^(?:equipped|enchanted) creature$/.test(subj)) return Object.assign(rd, { what: 'attached' });
+  if (/^this creature and that creature$/.test(subj)) return Object.assign(rd, { what: 'pair' });
+  if (/^it and up to one target creature you control$/.test(subj)) return Object.assign(rd, { what: 'self_and', n: 1, upTo: true });
+  if (/^(?:this (?:creature|permanent|artifact|enchantment|land|planeswalker)|he|she|~)$/.test(subj) || (name && (subj === name || subj === short))) return Object.assign(rd, { what: 'self' });
+  if (/^it$/.test(subj)) {
+    // "it" after a trigger about another permanent ("becomes the target of a spell, it phases out") is the event's; after an
+    // effect that targeted ("Untap target creature you control. It phases out ...") it is that effect's
+    return Object.assign(rd, { what: a && a.trigger && a.trigger.event === 'becomes_target' ? 'evt' : 'it' });
+  }
+  const m = /^(up to one|up to (\w+)|any number of(?: other)?|(\w+)|)\s*(other )?target ([a-z ,/-]+?)(?: you control| an opponent controls| you don'?t control)?$/.exec(subj);
+  if (m) {
+    const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, x: 'x' };
+    let n = 1, upTo = false;
+    if (m[1] === 'up to one') { upTo = true; n = 1; }
+    else if (m[2]) { upTo = true; n = NUM[m[2]]; }
+    else if (/^any number/.test(m[1] || '')) { upTo = true; n = 'any'; }
+    else if (m[3]) n = NUM[m[3]];
+    if (n == null) return { unread: s };
+    return Object.assign(rd, { what: 'target', n, upTo, other: !!m[4] || /\bother\b/.test(m[1] || '') });
+  }
+  return { unread: s };
+}
+
+function read(e, a, def) {
+  if (!e || e.op !== 'phase_out') return null;
+  let s = sentenceOf(e, a);
+  const f = (e.target && e.target.object) || null;
+  // no words: the data's fields say it (this permanent / a target / all you control)
+  if (!s) {
+    if (f && f.or_self && !f.types && !f.sub) s = 'this permanent phases out';
+    else if (f && f.all && e.target.who === 'you') s = 'all permanents you control phase out';
+    else if (e.target && e.target.n_targets) s = 'target permanent phases out';
+  }
+  const key = 'phase_out|' + s + '|' + ((def && def.name) || '');
+  if (e.rd && e.rd.key === key) return e.rd;
+  const rd = s ? readWords(e, s, def, a) : { unread: lc(a && a.text) || '(no words)' };
+  rd.key = key;
+  Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
+  return rd;
+}
+
+function walk(es, a, def) {
+  for (const e of [].concat(es || [])) {
+    if (!e || typeof e !== 'object') continue;
+    if (e.op === 'phase_out') read(e, a, def);
+    walk(e.sub, a, def); walk(e.then, a, def); walk(e.else, a, def);
+    if (e.modes && e.modes.options) for (const o of e.modes.options) walk(o, a, def);
+  }
+}
+function parse(def) {
+  if (!def) return def;
+  for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
+    const a = rec && (rec.a || rec); if (a) walk(a.effects, a, def);
+  }
+  return def;
+}
+module.exports = { read, parse, readWords };

@@ -1,0 +1,667 @@
+{
+ "part": "venture",
+ "ops": [
+  "venture"
+ ],
+ "cards": "./fixtures/parts/p26f-cards.json",
+ "rows": [
+  {
+   "card": "Nadaar, Selfless Paladin",
+   "variation": "venture into the dungeon (no text of its own): enters",
+   "text": "Whenever Nadaar enters or attacks, venture into the dungeon.",
+   "steps": [
+    {
+     "run": "pick:me:Lost Mine of Phandelver:"
+    },
+    {
+     "cast": "me:Nadaar, Selfless Paladin"
+    },
+    {
+     "expect": {
+      "entered Lost Mine, Cave Entrance (the topmost room)": "room:me:Lost Mine of Phandelver:Cave Entrance"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Radiant Solar",
+   "variation": "venture into the dungeon (no text of its own): enters; a fork: the chosen room",
+   "text": "Whenever this creature or another nontoken creature you control enters, venture into the dungeon.",
+   "steps": [
+    {
+     "run": "pick:me:Lost Mine of Phandelver:Mine Tunnels"
+    },
+    {
+     "cast": "me:Radiant Solar"
+    },
+    {
+     "expect": {
+      "entered": "room:me:Lost Mine of Phandelver:Cave Entrance"
+     }
+    },
+    {
+     "cast": "me:Gray Ogre"
+    },
+    {
+     "expect": {
+      "another creature: the chosen room at the fork (Mine Tunnels)": "room:me:Lost Mine of Phandelver:Mine Tunnels"
+     }
+    },
+    {
+     "count": {
+      "me:Treasure Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dungeon Map",
+   "variation": "venture into the dungeon (no text of its own): activated",
+   "text": "{3}, {T}: Venture into the dungeon. Activate only as a sorcery.",
+   "steps": [
+    {
+     "run": "pick:me:Dungeon of the Mad Mage:"
+    },
+    {
+     "put": "me:Dungeon Map"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "activate": "me:Dungeon Map"
+    },
+    {
+     "expect": {
+      "in Dungeon of the Mad Mage, Yawning Portal": "room:me:Dungeon of the Mad Mage:Yawning Portal"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ellywick Tumblestrum",
+   "variation": "venture into the dungeon (no text of its own): loyalty +1",
+   "text": "+1: Venture into the dungeon.",
+   "steps": [
+    {
+     "run": "pick:me:Tomb of Annihilation:"
+    },
+    {
+     "put": "me:Ellywick Tumblestrum"
+    },
+    {
+     "activate": "me:Ellywick Tumblestrum",
+     "loyalty": 0
+    },
+    {
+     "expect": {
+      "in Tomb of Annihilation, Trapped Entry": "room:me:Tomb of Annihilation:Trapped Entry",
+      "each player lost 1 (me)": "hp:me:39",
+      "each player lost 1 (op)": "hp:op:39"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Midnight Pathlighter",
+   "variation": "venture into the dungeon (no text of its own): a combat-damage trigger",
+   "text": "Whenever one or more creatures you control deal combat damage to a player, venture into the dungeon.",
+   "steps": [
+    {
+     "run": "pick:me:Lost Mine of Phandelver:"
+    },
+    {
+     "put": "me:Midnight Pathlighter"
+    },
+    {
+     "fire": "me:Midnight Pathlighter",
+     "opp": "op"
+    },
+    {
+     "expect": {
+      "ventured": "room:me:Lost Mine of Phandelver:Cave Entrance"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Yuan-Ti Malison",
+   "variation": "venture into the dungeon (no text of its own): no target in the data",
+   "text": "Whenever this creature deals combat damage to a player, venture into the dungeon.",
+   "steps": [
+    {
+     "run": "pick:me:Lost Mine of Phandelver:"
+    },
+    {
+     "put": "me:Yuan-Ti Malison"
+    },
+    {
+     "fire": "me:Yuan-Ti Malison",
+     "opp": "op"
+    },
+    {
+     "expect": {
+      "ventured": "room:me:Lost Mine of Phandelver:Cave Entrance"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fates' Reversal",
+   "variation": "venture into the dungeon on a spell, after its other effect",
+   "text": "Return up to one target creature card from your graveyard to your hand. Venture into the dungeon.",
+   "steps": [
+    {
+     "run": "pick:me:Lost Mine of Phandelver:"
+    },
+    {
+     "graveyard": "me:Gray Ogre"
+    },
+    {
+     "cast": "me:Fates' Reversal",
+     "aim": "me:Gray Ogre"
+    },
+    {
+     "where": {
+      "me:Gray Ogre": "hand"
+     }
+    },
+    {
+     "expect": {
+      "ventured": "room:me:Lost Mine of Phandelver:Cave Entrance"
+     }
+    }
+   ]
+  },
+  {
+   "card": "You Find a Cursed Idol",
+   "variation": "venture inside a mode",
+   "text": "\u2022 Steal Its Eyes \u2014 Create a Treasure token and venture into the dungeon.",
+   "steps": [
+    {
+     "run": "pick:me:Lost Mine of Phandelver:"
+    },
+    {
+     "cast": "me:You Find a Cursed Idol",
+     "modes": [
+      2
+     ]
+    },
+    {
+     "count": {
+      "me:Treasure Token": 1
+     }
+    },
+    {
+     "expect": {
+      "ventured": "room:me:Lost Mine of Phandelver:Cave Entrance"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fly",
+   "variation": "venture in a granted ability: the enchanted creature's controller ventures",
+   "text": "Enchanted creature has flying and \"Whenever this creature deals combat damage to a player, venture into the dungeon.\"",
+   "steps": [
+    {
+     "run": "pick:me:Lost Mine of Phandelver:"
+    },
+    {
+     "put": "me:Gray Ogre"
+    },
+    {
+     "put": "me:Fly",
+     "attach": "me:Gray Ogre"
+    },
+    {
+     "run": "venture:me:Fly"
+    },
+    {
+     "expect": {
+      "ventured": "room:me:Lost Mine of Phandelver:Cave Entrance",
+      "flying": "kw:me:Gray Ogre:flying"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dungeon Map",
+   "variation": "the person chooses the dungeon, then the room at each fork",
+   "text": "{3}, {T}: Venture into the dungeon.",
+   "steps": [
+    {
+     "put": "me:Dungeon Map"
+    },
+    {
+     "activate": "me:Dungeon Map"
+    },
+    {
+     "expect": {
+      "chose Lost Mine": "room:me:Lost Mine of Phandelver:Cave Entrance"
+     }
+    },
+    {
+     "untap": "me:Dungeon Map"
+    },
+    {
+     "activate": "me:Dungeon Map"
+    },
+    {
+     "expect": {
+      "chose Goblin Lair at the fork": "room:me:Lost Mine of Phandelver:Goblin Lair"
+     }
+    },
+    {
+     "count": {
+      "me:Goblin Token": 1
+     }
+    },
+    {
+     "asked": {
+      "dungeon": true,
+      "room": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "dungeon": "Lost Mine",
+    "room": "Goblin Lair"
+   }
+  },
+  {
+   "card": "Varis, Silverymoon Ranger",
+   "variation": "whenever you complete a dungeon (Lost Mine: four rooms), then a new dungeon (701.49c)",
+   "text": "Whenever you complete a dungeon, create a 2/2 green Wolf creature token. (The completion trigger's head is not read by the trigger code yet: a gap is recorded, parked for the trigger part.)",
+   "steps": [
+    {
+     "run": "pick:me:Lost Mine of Phandelver:Mine Tunnels,Dark Pool"
+    },
+    {
+     "put": "me:Varis, Silverymoon Ranger"
+    },
+    {
+     "put": "me:Dungeon Map"
+    },
+    {
+     "run": "venture:me:Dungeon Map"
+    },
+    {
+     "run": "venture:me:Dungeon Map"
+    },
+    {
+     "run": "venture:me:Dungeon Map"
+    },
+    {
+     "expect": {
+      "not completed on the third room": "done:me:0"
+     }
+    },
+    {
+     "run": "venture:me:Dungeon Map"
+    },
+    {
+     "expect": {
+      "completed Lost Mine (as its last room ability left the stack)": "done:me:1:Lost Mine of Phandelver",
+      "the dungeon left the command zone": "nodungeon:me"
+     }
+    },
+    {
+     "skipped": true
+    },
+    {
+     "run": "venture:me:Dungeon Map"
+    },
+    {
+     "expect": {
+      "a new dungeon, topmost room": "room:me:Lost Mine of Phandelver:Cave Entrance"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sefris of the Hidden Ways",
+   "variation": "completing Tomb of Annihilation (Cradle of the Death God: The Atropal); the completion trigger is parked (a gap)",
+   "text": "Create Undead \u2014 Whenever you complete a dungeon, return target creature card from your graveyard to the battlefield.",
+   "steps": [
+    {
+     "run": "pick:me:Tomb of Annihilation:Oubliette"
+    },
+    {
+     "put": "me:Sefris of the Hidden Ways"
+    },
+    {
+     "graveyard": "me:Gray Ogre"
+    },
+    {
+     "put": "me:Dungeon Map"
+    },
+    {
+     "run": "venture:me:Dungeon Map"
+    },
+    {
+     "run": "venture:me:Dungeon Map"
+    },
+    {
+     "run": "venture:me:Dungeon Map"
+    },
+    {
+     "expect": {
+      "completed Tomb of Annihilation": "done:me:1:Tomb of Annihilation"
+     }
+    },
+    {
+     "count": {
+      "me:The Atropal Token": 1
+     }
+    },
+    {
+     "skipped": true
+    }
+   ]
+  },
+  {
+   "card": "Gloom Stalker",
+   "variation": "as long as you've completed a dungeon: double strike",
+   "text": "As long as you've completed a dungeon, this creature has double strike.",
+   "steps": [
+    {
+     "run": "pick:me:Tomb of Annihilation:Oubliette"
+    },
+    {
+     "put": "me:Gloom Stalker"
+    },
+    {
+     "put": "me:Dungeon Map"
+    },
+    {
+     "expect": {
+      "no double strike yet": "nokw:me:Gloom Stalker:double strike"
+     }
+    },
+    {
+     "run": "venture:me:Dungeon Map"
+    },
+    {
+     "run": "venture:me:Dungeon Map"
+    },
+    {
+     "run": "venture:me:Dungeon Map"
+    },
+    {
+     "expect": {
+      "double strike": "kw:me:Gloom Stalker:double strike"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cloister Gargoyle",
+   "variation": "venture on enter; as long as you've completed a dungeon: +3/+0 and flying",
+   "text": "When this creature enters, venture into the dungeon. As long as you've completed a dungeon, this creature gets +3/+0 and has flying.",
+   "steps": [
+    {
+     "run": "pick:me:Tomb of Annihilation:Oubliette"
+    },
+    {
+     "put": "me:Dungeon Map"
+    },
+    {
+     "cast": "me:Cloister Gargoyle"
+    },
+    {
+     "expect": {
+      "entered Tomb": "room:me:Tomb of Annihilation:Trapped Entry",
+      "0/4 before": "pt:me:Cloister Gargoyle:0/4"
+     }
+    },
+    {
+     "run": "venture:me:Dungeon Map"
+    },
+    {
+     "run": "venture:me:Dungeon Map"
+    },
+    {
+     "expect": {
+      "3/4 after": "pt:me:Cloister Gargoyle:3/4",
+      "flying": "kw:me:Cloister Gargoyle:flying"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nadaar, Selfless Paladin",
+   "variation": "other creatures get +1/+1 as long as you've completed a dungeon",
+   "text": "Other creatures you control get +1/+1 as long as you've completed a dungeon.",
+   "steps": [
+    {
+     "run": "pick:me:Tomb of Annihilation:Oubliette"
+    },
+    {
+     "put": "me:Gray Ogre"
+    },
+    {
+     "put": "me:Nadaar, Selfless Paladin"
+    },
+    {
+     "expect": {
+      "2/2 before": "pt:me:Gray Ogre:2/2"
+     }
+    },
+    {
+     "put": "me:Dungeon Map"
+    },
+    {
+     "run": "venture:me:Dungeon Map"
+    },
+    {
+     "run": "venture:me:Dungeon Map"
+    },
+    {
+     "run": "venture:me:Dungeon Map"
+    },
+    {
+     "expect": {
+      "3/3 after": "pt:me:Gray Ogre:3/3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Acererak the Archlich",
+   "variation": "if you haven't completed Tomb of Annihilation: return to hand and venture; once completed, it stays",
+   "text": "When Acererak enters, if you haven't completed Tomb of Annihilation, return Acererak to its owner's hand and venture into the dungeon.",
+   "steps": [
+    {
+     "run": "pick:me:Tomb of Annihilation:Oubliette"
+    },
+    {
+     "cast": "me:Acererak the Archlich"
+    },
+    {
+     "where": {
+      "me:Acererak the Archlich": "hand"
+     }
+    },
+    {
+     "expect": {
+      "ventured": "room:me:Tomb of Annihilation:Trapped Entry"
+     }
+    },
+    {
+     "put": "me:Dungeon Map"
+    },
+    {
+     "run": "venture:me:Dungeon Map"
+    },
+    {
+     "run": "venture:me:Dungeon Map"
+    },
+    {
+     "expect": {
+      "completed Tomb": "done:me:1:Tomb of Annihilation"
+     }
+    },
+    {
+     "cast": "me:Acererak the Archlich"
+    },
+    {
+     "where": {
+      "me:Acererak the Archlich": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hama Pashar, Ruin Seeker",
+   "variation": "room abilities of dungeons you own trigger an additional time",
+   "text": "Room abilities of dungeons you own trigger an additional time.",
+   "steps": [
+    {
+     "run": "pick:me:Dungeon of the Mad Mage:"
+    },
+    {
+     "put": "me:Hama Pashar, Ruin Seeker"
+    },
+    {
+     "put": "me:Dungeon Map"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "run": "venture:me:Dungeon Map"
+    },
+    {
+     "count": {
+      "me:life": "+2"
+     }
+    },
+    {
+     "expect": {
+      "Yawning Portal": "room:me:Dungeon of the Mad Mage:Yawning Portal"
+     }
+    }
+   ],
+   "ops": []
+  },
+  {
+   "card": "Aarakocra Sneak",
+   "variation": "take the initiative: venture into Undercity",
+   "text": "When this creature enters, you take the initiative.",
+   "steps": [
+    {
+     "cast": "me:Aarakocra Sneak"
+    },
+    {
+     "expect": {
+      "has the initiative": "init:me",
+      "entered Undercity, Secret Entrance": "room:me:Undercity:Secret Entrance"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "at the upkeep: one room further": "room:me:Undercity:Forge"
+     }
+    }
+   ],
+   "ops": [
+    "take_initiative"
+   ]
+  },
+  {
+   "card": "Seasoned Dungeoneer",
+   "variation": "venture into Undercity while in another dungeon: the marker moves on there (701.49d)",
+   "text": "When this creature enters, you take the initiative.",
+   "steps": [
+    {
+     "run": "pick:me:Lost Mine of Phandelver:Goblin Lair"
+    },
+    {
+     "put": "me:Dungeon Map"
+    },
+    {
+     "run": "venture:me:Dungeon Map"
+    },
+    {
+     "cast": "me:Seasoned Dungeoneer"
+    },
+    {
+     "expect": {
+      "still Lost Mine, next room": "room:me:Lost Mine of Phandelver:Goblin Lair",
+      "has the initiative": "init:me"
+     }
+    }
+   ],
+   "ops": [
+    "take_initiative"
+   ]
+  },
+  {
+   "card": "Aarakocra Sneak",
+   "variation": "the person takes the initiative: Undercity, no dungeon asked; the room asked at the fork",
+   "text": "you take the initiative",
+   "steps": [
+    {
+     "cast": "me:Aarakocra Sneak"
+    },
+    {
+     "expect": {
+      "Undercity": "room:me:Undercity:Secret Entrance"
+     }
+    },
+    {
+     "run": "upkeep:me"
+    },
+    {
+     "expect": {
+      "the person's room": "room:me:Undercity:Lost Well"
+     }
+    },
+    {
+     "asked": {
+      "dungeon": false,
+      "room": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "room": "Lost Well"
+   },
+   "ops": [
+    "take_initiative"
+   ]
+  },
+  {
+   "card": "Path of the Animist",
+   "variation": "planeswalk (Planechase, not a dungeon): unread, a tail",
+   "text": "If planeswalk gets more votes, planeswalk.",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Path of the Schemer",
+   "variation": "planeswalk (Planechase, not a dungeon): unread, a tail",
+   "text": "If planeswalk gets more votes, planeswalk.",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "TARDIS",
+   "variation": "planeswalk (Planechase, not a dungeon): unread, a tail",
+   "text": "you may planeswalk",
+   "steps": [],
+   "unreadOk": true
+  }
+ ]
+}

@@ -1,0 +1,661 @@
+{
+ "part": "phase_out",
+ "ops": [
+  "phase_out"
+ ],
+ "cards": "./fixtures/parts/p26f-cards.json",
+ "rows": [
+  {
+   "card": "Teferi's Protection",
+   "variation": "all permanents you control phase out; they phase in at your next untap step, not before (until your next turn)",
+   "text": "All permanents you control phase out.",
+   "steps": [
+    {
+     "put": "me:Gray Ogre"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "cast": "me:Teferi's Protection"
+    },
+    {
+     "expect": {
+      "Gray Ogre phased out": "phased:me:Gray Ogre",
+      "the Forest too": "phased:me:Forest"
+     }
+    },
+    {
+     "cast": "op:Day of Judgment"
+    },
+    {
+     "expect": {
+      "a wrath does not see it (treated as though it doesn't exist)": "phased:me:Gray Ogre"
+     }
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "still out after the opponent's turn": "phased:me:Gray Ogre"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "phased in at my untap step": "in:me:Gray Ogre",
+      "the Forest too": "in:me:Forest"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Taniwha",
+   "variation": "all lands you control phase out",
+   "text": "At the beginning of your upkeep, all lands you control phase out.",
+   "steps": [
+    {
+     "put": "me:Taniwha"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "fire": "me:Taniwha"
+    },
+    {
+     "expect": {
+      "the Forest phased out": "phased:me:Forest",
+      "Taniwha stays": "in:me:Taniwha"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Clever Concealment",
+   "variation": "any number of target nonland permanents you control (no text of its own); a token phases with it and survives (702.26d)",
+   "text": "Any number of target nonland permanents you control phase out.",
+   "steps": [
+    {
+     "put": "me:Gray Ogre",
+     "token": true
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "cast": "me:Clever Concealment",
+     "aims": [
+      "me:Gray Ogre",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "expect": {
+      "the token phased out (not gone)": "phased:me:Gray Ogre",
+      "Elves out": "phased:me:Llanowar Elves",
+      "the land stays": "in:me:Forest"
+     }
+    },
+    {
+     "sba": true
+    },
+    {
+     "expect": {
+      "the token still exists": "phased:me:Gray Ogre"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "the token phased in": "in:me:Gray Ogre",
+      "Elves in": "in:me:Llanowar Elves"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Talon Gates of Madara",
+   "variation": "up to one target creature (no text of its own); an opponent's creature phases in at ITS controller's untap step",
+   "text": "When this land enters, up to one target creature phases out.",
+   "steps": [
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "put": "me:Talon Gates of Madara",
+     "aim": "op:Gray Ogre"
+    },
+    {
+     "expect": {
+      "the opponent's Ogre phased out": "phased:op:Gray Ogre"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "not in on my turn": "phased:op:Gray Ogre"
+     }
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "in at its controller's untap step": "in:op:Gray Ogre"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Teferi, Master of Time",
+   "variation": "target creature you don't control (loyalty)",
+   "text": "\u22123: Target creature you don't control phases out.",
+   "steps": [
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "put": "me:Teferi, Master of Time"
+    },
+    {
+     "activate": "me:Teferi, Master of Time",
+     "loyalty": 1,
+     "aim": "op:Gray Ogre"
+    },
+    {
+     "expect": {
+      "phased out": "phased:op:Gray Ogre"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Haystack",
+   "variation": "target creature you control: a tapped creature phases in at the untap step and then untaps (502.1 before 502.3)",
+   "text": "{2}, {T}: Target creature you control phases out.",
+   "steps": [
+    {
+     "put": "me:Haystack"
+    },
+    {
+     "put": "me:Gray Ogre",
+     "tapped": true
+    },
+    {
+     "activate": "me:Haystack",
+     "aim": "me:Gray Ogre"
+    },
+    {
+     "expect": {
+      "phased out": "phased:me:Gray Ogre",
+      "still tapped while out": "tapped:me:Gray Ogre:yes"
+     }
+    },
+    {
+     "run": "untapstep:me"
+    },
+    {
+     "expect": {
+      "phased in": "in:me:Gray Ogre",
+      "untapped by the same untap step": "tapped:me:Gray Ogre:no"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Haystack",
+   "variation": "a creature you control but don't own: control ends while it is phased out; it phases in under its owner's control (702.26f)",
+   "text": "{2}, {T}: Target creature you control phases out.",
+   "steps": [
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "cast": "me:Act of Treason",
+     "aim": "op:Gray Ogre"
+    },
+    {
+     "expect": {
+      "I control it": "ctl:me:Gray Ogre"
+     }
+    },
+    {
+     "put": "me:Haystack"
+    },
+    {
+     "activate": "me:Haystack",
+     "aim": "me:Gray Ogre"
+    },
+    {
+     "expect": {
+      "phased out": "phased:me:Gray Ogre"
+     }
+    },
+    {
+     "run": "eot"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "back with its owner as it phases in": "ctl:op:Gray Ogre"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sapphire Charm",
+   "variation": "target creature an opponent controls (a mode)",
+   "text": "\u2022 Target creature an opponent controls phases out.",
+   "steps": [
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "cast": "me:Sapphire Charm",
+     "modes": [
+      2
+     ],
+     "aim": "op:Gray Ogre"
+    },
+    {
+     "expect": {
+      "phased out": "phased:op:Gray Ogre"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Reality Ripple",
+   "variation": "target artifact, creature, or land",
+   "text": "Target artifact, creature, or land phases out.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "cast": "me:Reality Ripple",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "expect": {
+      "the Sol Ring phased out": "phased:op:Sol Ring"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Slip Out the Back",
+   "variation": "'it': the creature the spell's first sentence targeted",
+   "text": "Put a +1/+1 counter on target creature. It phases out.",
+   "steps": [
+    {
+     "put": "me:Gray Ogre"
+    },
+    {
+     "cast": "me:Slip Out the Back",
+     "aim": "me:Gray Ogre"
+    },
+    {
+     "expect": {
+      "phased out": "phased:me:Gray Ogre"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "counters": {
+      "me:Gray Ogre": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vodalian Illusionist",
+   "variation": "an Aura and an Equipment on it phase out with it and back in attached; another player's Aura too",
+   "text": "{U}{U}, {T}: Target creature phases out.",
+   "steps": [
+    {
+     "put": "me:Gray Ogre"
+    },
+    {
+     "put": "me:Rancor",
+     "attach": "me:Gray Ogre"
+    },
+    {
+     "put": "me:Bonesplitter",
+     "attach": "me:Gray Ogre"
+    },
+    {
+     "put": "op:Pacifism",
+     "attach": "me:Gray Ogre"
+    },
+    {
+     "put": "me:Vodalian Illusionist"
+    },
+    {
+     "activate": "me:Vodalian Illusionist",
+     "aim": "me:Gray Ogre"
+    },
+    {
+     "expect": {
+      "Ogre out": "phased:me:Gray Ogre",
+      "Rancor out with it": "phased:me:Rancor",
+      "Bonesplitter out with it": "phased:me:Bonesplitter",
+      "the opponent's Pacifism out with it": "phased:op:Pacifism"
+     }
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "Pacifism waits for the Ogre": "phased:op:Pacifism"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "Ogre in": "in:me:Gray Ogre",
+      "Rancor attached": "attached:me:Rancor:me:Gray Ogre",
+      "Bonesplitter attached": "attached:me:Bonesplitter:me:Gray Ogre",
+      "Pacifism back, attached": "attached:op:Pacifism:me:Gray Ogre"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Robe of Stars",
+   "variation": "equipped creature phases out (its Equipment with it)",
+   "text": "{1}{W}: Equipped creature phases out.",
+   "steps": [
+    {
+     "put": "me:Gray Ogre"
+    },
+    {
+     "put": "me:Robe of Stars",
+     "attach": "me:Gray Ogre"
+    },
+    {
+     "activate": "me:Robe of Stars"
+    },
+    {
+     "expect": {
+      "Ogre out": "phased:me:Gray Ogre",
+      "Robe out with it": "phased:me:Robe of Stars"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "back attached": "attached:me:Robe of Stars:me:Gray Ogre"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blink Dog",
+   "variation": "this creature phases out (no text of its own)",
+   "text": "{3}{W}: This creature phases out.",
+   "steps": [
+    {
+     "put": "me:Blink Dog"
+    },
+    {
+     "activate": "me:Blink Dog",
+     "k": 0
+    },
+    {
+     "expect": {
+      "phased out": "phased:me:Blink Dog"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "in again": "in:me:Blink Dog"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mist Dragon",
+   "variation": "this creature phases out (no text of its own)",
+   "text": "{3}{U}{U}: This creature phases out.",
+   "steps": [
+    {
+     "put": "me:Mist Dragon"
+    },
+    {
+     "activate": "me:Mist Dragon",
+     "k": 2
+    },
+    {
+     "expect": {
+      "phased out": "phased:me:Mist Dragon"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "in again": "in:me:Mist Dragon"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Teferi's Honor Guard",
+   "variation": "this creature phases out (no text of its own)",
+   "text": "{U}{U}: This creature phases out.",
+   "steps": [
+    {
+     "put": "me:Teferi's Honor Guard"
+    },
+    {
+     "activate": "me:Teferi's Honor Guard"
+    },
+    {
+     "expect": {
+      "phased out": "phased:me:Teferi's Honor Guard"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "in again": "in:me:Teferi's Honor Guard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Crystal Golem",
+   "variation": "this creature phases out (a trigger)",
+   "text": "At the beginning of your end step, this creature phases out.",
+   "steps": [
+    {
+     "put": "me:Crystal Golem"
+    },
+    {
+     "fire": "me:Crystal Golem"
+    },
+    {
+     "expect": {
+      "phased out": "phased:me:Crystal Golem"
+     }
+    }
+   ]
+  },
+  {
+   "card": "U.S.S. Defiant, Mirror Migrant",
+   "variation": "it and up to one target creature you control",
+   "text": "When U.S.S. Defiant enters, it and up to one target creature you control phase out.",
+   "steps": [
+    {
+     "put": "me:Gray Ogre"
+    },
+    {
+     "put": "me:U.S.S. Defiant, Mirror Migrant",
+     "aim": "me:Gray Ogre"
+    },
+    {
+     "expect": {
+      "itself": "phased:me:U.S.S. Defiant, Mirror Migrant",
+      "the Ogre": "phased:me:Gray Ogre"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Oubliette",
+   "variation": "until this enchantment leaves the battlefield; tapped as it phases in",
+   "text": "When this enchantment enters, target creature phases out until this enchantment leaves the battlefield. Tap that creature as it phases in this way.",
+   "steps": [
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "put": "me:Oubliette",
+     "aim": "op:Gray Ogre"
+    },
+    {
+     "expect": {
+      "phased out": "phased:op:Gray Ogre"
+     }
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "does not phase in at its untap step": "phased:op:Gray Ogre"
+     }
+    },
+    {
+     "leave": "me:Oubliette"
+    },
+    {
+     "expect": {
+      "phases in as Oubliette leaves": "in:op:Gray Ogre",
+      "tapped": "tapped:op:Gray Ogre:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Talon Gates of Madara",
+   "variation": "the person chooses the target",
+   "text": "up to one target creature phases out.",
+   "steps": [
+    {
+     "put": "op:Gray Ogre"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Talon Gates of Madara"
+    },
+    {
+     "expect": {
+      "the person's pick": "phased:op:Gray Ogre"
+     }
+    },
+    {
+     "askedAny": true
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": "Gray Ogre"
+   }
+  },
+  {
+   "card": "Equipoise",
+   "variation": "unread: a tail",
+   "text": "",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Teferi's Realm",
+   "variation": "unread: a tail",
+   "text": "",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Time and Tide",
+   "variation": "unread: a tail",
+   "text": "",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "The Pandorica",
+   "variation": "unread: a tail",
+   "text": "",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Teferi, Timeless Voyager",
+   "variation": "unread: a tail",
+   "text": "",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Vronos, Masked Inquisitor",
+   "variation": "unread: a tail",
+   "text": "",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Out of Time",
+   "variation": "unread: a tail",
+   "text": "",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Spectral Adversary",
+   "variation": "unread: a tail",
+   "text": "",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Temporal Firestorm",
+   "variation": "unread: a tail",
+   "text": "",
+   "steps": [],
+   "unreadOk": true
+  }
+ ]
+}
