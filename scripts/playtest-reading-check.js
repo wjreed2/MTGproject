@@ -30,7 +30,7 @@
 //
 //   NO FIELD (the text says something the data has no place for, so the engine can only get it from the words; these
 //   are counted, not held against the card: they are the work list for the part readers, engine2/sim/read/):
-//     optional           "you may …"
+//     optional           "you may …" that engine2/sim/read/optional.js does not read (P37)
 //     modes_up_to        "choose up to one —"
 //     filter_text        a target filter with a free-text qualifier ("nonland", "with flying", …)
 //     target_in_amount   "for each card in target opponent's hand", "equal to target creature's power": a target
@@ -53,6 +53,7 @@ const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'engine2', 'fixtures', 'reading-flags.json');
+const OPTIONAL = require(path.join(ROOT, 'engine2', 'sim', 'read', 'optional'));
 
 const args = process.argv.slice(2);
 const has = n => args.includes('--' + n);
@@ -158,7 +159,8 @@ function checkFace(face, oracle, kwNames) {
       // words shared by several effects describe more than this one; an ability's words also describe its trigger and cost
       const shared = !!e.text && textUses.get(e.text) > 1, ownWords = !!e.text && !shared;
 
-      if (/\byou may\b/.test(tl)) NF('optional', (/\byou may [a-z ]{0,40}/.exec(tl) || [''])[0]);
+      // P37: a "you may" the shared reader engine2/sim/read/optional.js reads (who decides, what it gates) has its field there
+      if (/\byou may\b/.test(tl)) { const m = OPTIONAL.read(e, a); if (!m || m.unread) NF('optional', (/\byou may [a-z ]{0,40}/.exec(tl) || [''])[0]); }
       const tg = e.target || null, f = (tg && tg.object) || null;
       if (f && f.text) NF('filter_text', String(f.text).toLowerCase().trim());
 

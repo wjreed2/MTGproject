@@ -601,7 +601,8 @@ function makeHumanPilot(D) {
     letOppDraw(g, seat, n, ctx) { const who = seat === g ? 'you' : (seat && seat.game ? seat.game.name : 'that player'); return D.yesno({ what: 'may_draw', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': h' : 'H'}ave ${who} draw ${n === 1 ? 'a card' : n + ' cards'}?`, dflt: ai.letOppDraw(g, seat, n, ctx) }); },
     wantsDiscard(g, n, opts) { return D.yesno({ what: 'may_discard', text: opts && opts.hand ? 'Discard your hand (to get what follows)?' : `Discard ${n === 1 ? 'a card' : n + ' cards'} (to get what follows)?`, dflt: ai.wantsDiscard(g, n, opts) }); },
     // ── "may" and "unless" (effects.js hooks: only a live pilot has them) ───
-    chooseMay(g, ctx, text) { return D.yesno({ what: 'may', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}${String(text || 'you may').replace(/^\s*you may /i, 'you may ').replace(/[.\s]+$/, '')}?`, dflt: true }); },
+    chooseMay(g, ctx, text) { if (ctx && ctx.mayYesFor && ctx.mayYesSeat === g) return true;   // (P37: runList already asked this effect's "you may")
+      return D.yesno({ what: 'may', card: ctx && ctx.src, text: `${ctx && ctx.src ? ctx.src.def.name + ': ' : ''}${String(text || 'you may').replace(/^\s*you may /i, 'you may ').replace(/[.\s]+$/, '')}?`, dflt: true }); },
     mayCast(g, obj, why) { return D.yesno({ what: 'may_cast', card: obj, private: obj.zone === 'library' || obj.zone === 'hand', text: why === 'free' ? `Cast ${obj.def.name} without paying its mana cost?` : `Cast ${obj.def.name} for its ${why} cost?`, dflt: ai.priority(g, obj) > 0 }); },
     chooseMayPay(g, ctx, w) {
       const what = [w.mana, w.life ? w.life + ' life' : ''].filter(Boolean).join(' and ');

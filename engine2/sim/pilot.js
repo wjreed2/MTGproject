@@ -2362,6 +2362,26 @@ function makePilot(options) {
      * info.why 'braids': only a token, a cheap creature or a spare basic land (nine lands or more), never the commander or src.
      * info.why 'braids_answer' (the opponent's side: else lose 2 life and the other player draws): only a token.
      */
+    /**
+     * P37: an optional effect of its own ("you may …", read/optional.js e.rdMay), asked once as it resolves (608.2d).
+     * Yes, unless taking it only hurts this seat and declining is free: no "if you do" rides on it and the effect is
+     * worth less than nothing here (effects.estimate) or makes this seat lose life, discard, sacrifice or take damage.
+     */
+    chooseOptional(g, ctx, may, e) {
+      if (!e || (may && may.ifDo)) return true;
+      const E = require('./effects');
+      let v = 0; try { v = E.estimate(g, [e], ctx || {}); } catch (_) { v = 0; }
+      if (v < 0) return false;
+      const w = e.target && e.target.who, f = e.target && e.target.object;
+      const onMe = w === 'you' || (!w && !f);
+      if (onMe && ['lose_life', 'discard', 'sacrifice_forced', 'mill'].includes(e.op) && !(e.rd && e.rd.who && e.rd.who !== 'you')) return e.op === 'mill' ? true : false;
+      if (e.op === 'damage' && e.rd && e.rd.to === 'you') return false;
+      // a required target chosen on announce (601.2c) that is only this seat's own: destroying / damaging / sacrificing it
+      // is free to decline ("you may destroy target artifact" with only its own artifacts)
+      const picks = ctx && ctx.picked && ctx.picked.get(e);
+      if (picks && picks.length && ['destroy', 'damage', 'tuck', 'sacrifice_forced'].includes(e.op) && picks.every(o => o && o.def && (o.home || g) === g)) return false;
+      return true;
+    },
     chooseMaySacrifice(g, cands, src, info) {
       const why = info && info.why;
       if (why === 'braids_answer') return cands.find(o => o.isToken) || null;
