@@ -1,0 +1,299 @@
+{
+ "part": "become_monarch",
+ "ops": [
+  "become_monarch"
+ ],
+ "rows": [
+  {
+   "card": "Archon of Coronation",
+   "variation": "you become the monarch (ETB); the crown leaves the player who had it (724.1)",
+   "text": "When this enters, you become the monarch.",
+   "steps": [
+    {
+     "run": "crown:op"
+    },
+    {
+     "put": "me:Archon of Coronation"
+    },
+    {
+     "fire": "me:Archon of Coronation"
+    },
+    {
+     "expect": {
+      "monarch:me": "monarch:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Court of Bounty",
+   "variation": "you become the monarch (ETB); the crown leaves the player who had it (724.1)",
+   "text": "When this enters, you become the monarch.",
+   "steps": [
+    {
+     "run": "crown:op"
+    },
+    {
+     "put": "me:Court of Bounty"
+    },
+    {
+     "fire": "me:Court of Bounty"
+    },
+    {
+     "expect": {
+      "monarch:me": "monarch:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Queen Marchesa",
+   "variation": "you become the monarch (ETB); the crown leaves the player who had it (724.1)",
+   "text": "When this enters, you become the monarch.",
+   "steps": [
+    {
+     "run": "crown:op"
+    },
+    {
+     "put": "me:Queen Marchesa"
+    },
+    {
+     "fire": "me:Queen Marchesa"
+    },
+    {
+     "expect": {
+      "monarch:me": "monarch:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Canal Courier",
+   "variation": "you become the monarch (ETB); the crown leaves the player who had it (724.1)",
+   "text": "When this enters, you become the monarch.",
+   "steps": [
+    {
+     "run": "crown:op"
+    },
+    {
+     "put": "me:Canal Courier"
+    },
+    {
+     "fire": "me:Canal Courier"
+    },
+    {
+     "expect": {
+      "monarch:me": "monarch:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fealty to the Realm",
+   "variation": "you become the monarch (ETB); the crown leaves the player who had it (724.1)",
+   "text": "When this enters, you become the monarch.",
+   "steps": [
+    {
+     "run": "crown:op"
+    },
+    {
+     "put": "me:Fealty to the Realm"
+    },
+    {
+     "fire": "me:Fealty to the Realm"
+    },
+    {
+     "expect": {
+      "monarch:me": "monarch:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Archon of Coronation",
+   "variation": "the monarch draws a card at the beginning of their end step (724.1): the draw step's card and one more",
+   "text": "When this creature enters, you become the monarch.",
+   "steps": [
+    {
+     "put": "me:Archon of Coronation"
+    },
+    {
+     "fire": "me:Archon of Coronation"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "drew:me:2": "drew:me:2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Queen Marchesa",
+   "variation": "combat damage to the monarch takes the crown (724.2)",
+   "text": "When Queen Marchesa enters, you become the monarch.",
+   "steps": [
+    {
+     "put": "me:Queen Marchesa"
+    },
+    {
+     "fire": "me:Queen Marchesa"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "run": "hit:op:me:Hill Giant"
+    },
+    {
+     "expect": {
+      "monarch:op": "monarch:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "King Solomon's Frogs",
+   "variation": "you become the monarch (activated)",
+   "text": "{3}, {T}, Exile King Solomon's Frogs: You become the monarch.",
+   "steps": [
+    {
+     "put": "me:King Solomon's Frogs"
+    },
+    {
+     "activate": "me:King Solomon's Frogs"
+    },
+    {
+     "expect": {
+      "monarch:me": "monarch:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Throne of the High City",
+   "variation": "you become the monarch (land, activated)",
+   "text": "{4}, {T}, Sacrifice this land: You become the monarch.",
+   "steps": [
+    {
+     "put": "me:Throne of the High City"
+    },
+    {
+     "activate": "me:Throne of the High City",
+     "k": 0,
+     "pool": 5
+    },
+    {
+     "expect": {
+      "monarch:me": "monarch:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Feast of Succession",
+   "variation": "you become the monarch (spell, after another effect)",
+   "text": "All creatures get -4/-4 until end of turn. You become the monarch.",
+   "steps": [
+    {
+     "cast": "me:Feast of Succession"
+    },
+    {
+     "expect": {
+      "monarch:me": "monarch:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Éomer, King of Rohan",
+   "variation": "target player becomes the monarch (ETB, chosen on the stack)",
+   "text": "When Éomer enters, target player becomes the monarch.",
+   "steps": [
+    {
+     "put": "me:Éomer, King of Rohan"
+    },
+    {
+     "fire": "me:Éomer, King of Rohan",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "monarch:op": "monarch:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Denethor, Stone Seer",
+   "variation": "target player becomes the monarch (activated)",
+   "text": "{3}{R}, {T}, Sacrifice Denethor: Target player becomes the monarch.",
+   "steps": [
+    {
+     "put": "me:Denethor, Stone Seer"
+    },
+    {
+     "activate": "me:Denethor, Stone Seer",
+     "aim": "player:me"
+    },
+    {
+     "expect": {
+      "monarch:me": "monarch:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Garland, Royal Kidnapper",
+   "variation": "target opponent becomes the monarch",
+   "text": "When Garland enters, target opponent becomes the monarch.",
+   "steps": [
+    {
+     "put": "me:Garland, Royal Kidnapper"
+    },
+    {
+     "fire": "me:Garland, Royal Kidnapper",
+     "aim": "player:op2"
+    },
+    {
+     "expect": {
+      "monarch:op2": "monarch:op2"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Jared Carthalion, True Heir",
+   "variation": "target opponent becomes the monarch",
+   "text": "When Jared Carthalion enters, target opponent becomes the monarch.",
+   "steps": [
+    {
+     "put": "me:Jared Carthalion, True Heir"
+    },
+    {
+     "fire": "me:Jared Carthalion, True Heir",
+     "aim": "player:op"
+    },
+    {
+     "expect": {
+      "monarch:op": "monarch:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Regal Sliver",
+   "variation": "tail: unread",
+   "text": "",
+   "steps": [
+    {
+     "put": "me:Regal Sliver"
+    }
+   ],
+   "unreadOk": true
+  }
+ ]
+}

@@ -1785,6 +1785,8 @@ class Game {
     if (info && info.commander) { const by = opp.cmdBy || (opp.cmdBy = new Map()), k = (info.src && (info.src.ownerCard ? info.src.ownerCard.card : info.src)) || 'cmd'; by.set(k, (by.get(k) || 0) + n); opp.cmdDmg = Math.max(...by.values()); }
     // Combat damage to the player with the initiative takes it.
     if (info && info.combat && this.table && opp.game && this.table.initiative === opp.game && !this.over) effects.takeInitiative(this, { src: info.src });
+    // Combat damage to the monarch takes the crown (724.2).
+    if (info && info.combat && opp.game && opp.game.you.monarch && !this.you.monarch && !this.over) this.becomeMonarch();
     this.turnDamage += n;
     // "Whenever <a player> loses life": the losing player's event (forwarded to the other seats as an opponent's: Table#forward);
     // a goldfish opponent has no seat of its own, so its loss is heard here
@@ -6343,7 +6345,7 @@ class Game {
       } });
       if (this.table) { this.table.step = 'damage'; this.table.settle(); }
       // Combat damage to the monarch takes the crown.
-      for (const [, , opp] of hits) if (opp && opp.game && opp.game.you.monarch && !this.you.monarch) this.becomeMonarch();
+      for (const [, , opp] of hits) if (opp && opp.game && opp.game.you.monarch && !this.you.monarch) this.becomeMonarch();   // (also in damageOpp: a hit that did not pass through it)
       for (const [o, amount, opp] of hits) this.emit('deal_combat_damage', { obj: o, amount, opp });
       // Poisonous N (702.70a): "Whenever this creature deals combat damage to a player, that player gets N poison counters."
       // One trigger per instance (printed or granted: Virulent Sliver, Snake Cult Initiation), each with its own N.

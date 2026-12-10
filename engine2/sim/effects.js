@@ -147,7 +147,7 @@ function isPhantom(e) {
 // The ops whose targets are chosen as the spell or ability goes on the stack (announce): each returns before doing anything
 // when ctx.announcing, having put its picks in ctx.picked (chosen()).
 const ANNOUNCE_OPS = new Set(['backup', 'create_token', 'awaken', 'destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell',
-  'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor', 'goad', 'skip_step', 'extra_turn']);
+  'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor', 'goad', 'skip_step', 'extra_turn', 'become_monarch', 'take_initiative']);
 // …and the ops announced only when the effect names a target of its own (isTargeted): their other forms act on resolution.
 const ANNOUNCE_TARGETED = new Set(['return_from_gy', 'reanimate', 'untap', 'restriction', 'attach', 'set_pt', 'change_type', 'prevent_damage', 'copy_permanent', 'clone', 'choose', 'copy_spell']);
 /**
@@ -4558,8 +4558,9 @@ const OPS = {
     }
     return hs.length > 0;
   },
-  become_monarch(g, e, ctx) { if (ctx.announcing || side(e, ctx, 'you') !== 'you') return false; g.becomeMonarch(); return true; },
-  take_initiative(g, e, ctx) { return !ctx.announcing && side(e, ctx, 'you') === 'you' && takeInitiative(g, ctx); },
+  // The monarch (724) and the initiative (725): who, from the reader (read/become_monarch.js e.rd).
+  become_monarch(g, e, ctx) { const h = crownWho(g, e, ctx); if (!h) return false; h.becomeMonarch(); return true; },
+  take_initiative(g, e, ctx) { const h = crownWho(g, e, ctx); return !!h && takeInitiative(h, ctx); },
   venture(g, e, ctx) { return !ctx.announcing && venture(g, /undercity/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) ? 'Undercity' : null, ctx); },
   // A regeneration shield (701.19): which permanent is the reader's (read/regenerate.js e.rd.who).
   regenerate(g, e, ctx) {
@@ -5063,7 +5064,8 @@ const RPR = require('./read/proliferate');   // P26b: how many times (e.rd)
 const RFI = require('./read/fight');   // P26b: who fights whom (e.rd)
 const RGO = require('./read/goad');
 const RSK = require('./read/skip_step');
-const RXT = require('./read/extra_turn');   // P26c: extra turns and upkeep steps (e.rd)   // P26c: skipped steps and turns (e.rd)
+const RXT = require('./read/extra_turn');
+const RBM = require('./read/become_monarch');   // P26c: who becomes the monarch / takes the initiative (e.rd)   // P26c: extra turns and upkeep steps (e.rd)   // P26c: skipped steps and turns (e.rd)
 // goad's reading; a goad the data filed under another op (a keyword grant, a restriction) is read as a goad of its own
 const GOAD_OF = new WeakMap();
 const goadOf = (e, ctx) => {
@@ -6613,6 +6615,17 @@ function venture(g, which, ctx) {
 }
 // "You take the initiative": venture into Undercity now and at each of your upkeeps while you have it;
 // combat damage to you takes it (game.js damageOpp).
+/** The player who becomes the monarch / takes the initiative (null while announcing, or when unread: a gap is recorded). */
+function crownWho(g, e, ctx) {
+  const rd = e.rd || RBM.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
+  if (rd.unread) { if (!ctx.announcing) skip(g, ctx, e.op + ': ' + String(rd.unread).slice(0, 80)); return null; }
+  if (ctx.tpNow && !ctx.announcing) { const p = ctx.tpNow; return p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null; }   // runList: chosen on the stack
+  if (rd.who === 'you') return ctx.announcing ? null : g;
+  const p = g.table ? chosenPlayer(g, e, ctx) : { self: true };
+  if (ctx.announcing) return null;
+  const h = p && (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null);
+  return h && !h.eliminated ? h : null;
+}
 function takeInitiative(g, ctx) {
   if (g.table) { const was = g.table.initiative; g.table.initiative = g; if (was !== g) g.note('    takes the initiative'); }
   else g.initiative = true;
