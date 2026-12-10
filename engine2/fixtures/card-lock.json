@@ -620,10 +620,6 @@
     "Mana Vault": [
      "the deck check never saw this work: At the beginning of your upkeep, you may pay {4}."
     ],
-    "Mirage Mirror": [
-     "the deck check never saw this work: {2}: This artifact becomes a copy of target artifact, creature, enchantment, or land until end of turn.",
-     "the engine can't yet do: {2}: This artifact becomes a copy of target artifact, creature, enchantment, or land until end of turn."
-    ],
     "Spellskite": [
      "the deck check never saw this work: {U/P}: Change a target of target spell or ability to this creature.",
      "the engine can't yet do: {U/P}: Change a target of target spell or ability to this creature."
@@ -717,6 +713,8 @@
      "the engine can't yet do: You and target opponent each flip a coin."
     ],
     "Mirror March": [
+     "the deck check never saw this work: Exile them at the beginning of the next end step.",
+     "the deck check never saw this work: For each flip you won, create a token that's a copy of that creature.",
      "the deck check never saw this work: Whenever a nontoken creature you control enters, flip a coin until you lose a flip."
     ],
     "Mogg Assassin": [
@@ -1295,7 +1293,6 @@
      "the deck check never saw this work: • 4 — lifelink",
      "the deck check never saw this work: • 5 — flying",
      "the deck check never saw this work: • 6 — indestructible",
-     "the engine can't yet do: At the beginning of combat on your turn, roll two six-sided dice. For each result of 1, this creature gets +1/+1 until end of turn. For each other result, it gains the indicated ability until end of turn. If you rolled doubles, it also gains double strike until end of turn. • 2 — menace • 3 — vigilance • 4 — lifelink • 5 — flying • 6 — indestructible",
      "the engine can't yet do: For each result of 1, this creature gets +1/+1 until end of turn.",
      "the engine can't yet do: If you rolled doubles, it also gains double strike until end of turn.",
      "the engine can't yet do: • 2 — menace",
@@ -1807,7 +1804,9 @@
      "the engine can't yet do: Unearth—Pay eight {E}."
     ],
     "Satya, Aetherflux Genius": [
-     "the deck check never saw this work: Whenever Satya attacks, create a tapped and attacking token that's a copy of up to one other target nontoken creature you control."
+     "the deck check never saw this work: At the beginning of the next end step, sacrifice that token unless you pay an amount of {E} equal to its mana value.",
+     "the deck check never saw this work: Whenever Satya attacks, create a tapped and attacking token that's a copy of up to one other target nontoken creature you control.",
+     "the engine can't yet do: At the beginning of the next end step, sacrifice that token unless you pay an amount of {E} equal to its mana value."
     ],
     "Scurry of Gremlins": [
      "the deck check never saw this work: Pay {E}{E}{E}{E}: Creatures you control get +1/+0 and gain haste until end of turn.",
@@ -1893,6 +1892,7 @@
     ],
     "Sauron, the Necromancer": [
      "the deck check never saw this work: At the beginning of the next end step, exile that token unless Sauron is your Ring-bearer.",
+     "the deck check never saw this work: Create a tapped and attacking token that's a copy of that card, except it's a 3/3 black Wraith with menace.",
      "the engine can't yet do: At the beginning of the next end step, exile that token unless Sauron is your Ring-bearer."
     ],
     "Sauron's Ransom": [
@@ -2415,10 +2415,6 @@
     "Ominous Seas": [
      "the deck check never saw this work: Remove eight foreshadow counters from this enchantment: Create an 8/8 blue Kraken creature token."
     ],
-    "Silent Hallcreeper": [
-     "the deck check never saw this work: • This creature becomes a copy of another target creature you control.",
-     "the engine can't yet do: • This creature becomes a copy of another target creature you control."
-    ],
     "Thieving Skydiver": [
      "the deck check never saw this work: If that artifact is an Equipment, attach it to this creature.",
      "the deck check never saw this work: When this creature enters, if it was kicked, gain control of target artifact with mana value X or less.",
@@ -2605,10 +2601,6 @@
     "Mana Vault": [
      "the deck check never saw this work: At the beginning of your upkeep, you may pay {4}."
     ],
-    "Mirage Mirror": [
-     "the deck check never saw this work: {2}: This artifact becomes a copy of target artifact, creature, enchantment, or land until end of turn.",
-     "the engine can't yet do: {2}: This artifact becomes a copy of target artifact, creature, enchantment, or land until end of turn."
-    ],
     "Moonsilver Key": [
      "the deck check never saw this work: {1}, {T}, Sacrifice this artifact: Search your library for an artifact card with a mana ability or a basic land card, reveal it, put it into your hand, then shuffle.",
      "the engine can't yet do: {1}, {T}, Sacrifice this artifact: Search your library for an artifact card with a mana ability or a basic land card, reveal it, put it into your hand, then shuffle."
@@ -2630,7 +2622,7 @@
     ],
     "Thespian's Stage": [
      "the deck check never saw this work: {2}, {T}: This land becomes a copy of target land, except it has this ability.",
-     "the engine can't yet do: {T}: Add {C}. {2}, {T}: This land becomes a copy of target land, except it has this ability."
+     "the engine can't yet do: {2}, {T}: This land becomes a copy of target land, except it has this ability."
     ],
     "Ugin, the Ineffable": [
      "the deck check never saw this work: When that token leaves the battlefield, put the exiled card into your hand.",
@@ -2734,7 +2726,8 @@
      "the deck check never saw this work: At the beginning of your upkeep, this enchantment deals 2 damage to any target."
     ],
     "Court of Vantress": [
-     "the deck check never saw this work: If you're not the monarch, you may have this enchantment become a copy of it, except it has this ability."
+     "the deck check never saw this work: If you're not the monarch, you may have this enchantment become a copy of it, except it has this ability.",
+     "the deck check never saw this work: If you're the monarch, you may create a token that's a copy of it."
     ],
     "Indulgent Tormentor": [
      "the deck check never saw this work: At the beginning of your upkeep, draw a card unless target opponent sacrifices a creature of their choice or pays 3 life.",
@@ -2751,7 +2744,8 @@
     ],
     "Mechanized Production": [
      "the deck check never saw this work: At the beginning of your upkeep, create a token that's a copy of enchanted artifact.",
-     "the deck check never saw this work: Then if you control eight or more artifacts with the same name as one another, you win the game."
+     "the deck check never saw this work: Then if you control eight or more artifacts with the same name as one another, you win the game.",
+     "the engine can't yet do: At the beginning of your upkeep, create a token that's a copy of enchanted artifact."
     ],
     "Palace Siege": [
      "the deck check never saw this work: • Dragons — At the beginning of your upkeep, each opponent loses 2 life and you gain 2 life."
@@ -2788,10 +2782,6 @@
   "phenax-mill": {
    "hash": "cee83656eded8df1ba70a8852aa4e76eb19cc7e6",
    "problems": {
-    "Archive Trap": [
-     "the deck check never saw this work: Target opponent mills thirteen cards.",
-     "the engine can't yet do: Target opponent mills thirteen cards."
-    ],
     "Court of Cunning": [
      "the deck check never saw this work: At the beginning of your upkeep, any number of target players each mill two cards."
     ],
@@ -3573,10 +3563,6 @@
     "Katsumasa, the Animator": [
      "the deck check never saw this work: At the beginning of your upkeep, put a +1/+1 counter on each of up to three target noncreature artifacts."
     ],
-    "Mirage Mirror": [
-     "the deck check never saw this work: {2}: This artifact becomes a copy of target artifact, creature, enchantment, or land until end of turn.",
-     "the engine can't yet do: {2}: This artifact becomes a copy of target artifact, creature, enchantment, or land until end of turn."
-    ],
     "Mobilizer Mech": [
      "the deck check never saw this work: Whenever this Vehicle becomes crewed, up to one other target Vehicle you control becomes an artifact creature until end of turn.",
      "the engine can't yet do: Whenever this Vehicle becomes crewed, up to one other target Vehicle you control becomes an artifact creature until end of turn."
@@ -3911,7 +3897,7 @@
     ],
     "Brudiclad, Telchor Engineer": [
      "the deck check never saw this work: Then you may choose a token you control.",
-     "the engine can't yet do: Then you may choose a token you control."
+     "the engine can't yet do: If you do, each other token you control becomes a copy of that token."
     ],
     "Coveted Jewel": [
      "the deck check never saw this work: Whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact."
@@ -3946,8 +3932,7 @@
     ],
     "Saheeli, the Gifted": [
      "the deck check never saw this work: −7: For each artifact you control, create a token that's a copy of it.",
-     "the engine can't yet do: Saheeli, the Gifted can be your commander.",
-     "the engine can't yet do: −7: For each artifact you control, create a token that's a copy of it."
+     "the engine can't yet do: Saheeli, the Gifted can be your commander."
     ],
     "Steel Hellkite": [
      "the deck check never saw this work: {X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn.",
@@ -4022,6 +4007,7 @@
     ],
     "Phantom Steed": [
      "the deck check never saw this work: Sacrifice that token at end of combat.",
+     "the deck check never saw this work: Whenever this creature attacks, create a tapped and attacking token that's a copy of the exiled card, except it's an Illusion in addition to its other types.",
      "the engine can't yet do: Sacrifice that token at end of combat."
     ],
     "Revivify": [
@@ -4629,9 +4615,6 @@
      "the deck check never saw this work: {1}{W}: Attach all Equipment you control to Balan.",
      "the engine can't yet do: {1}{W}: Attach all Equipment you control to Balan."
     ],
-    "Bloodforged Battle-Axe": [
-     "the deck check never saw this work: Whenever equipped creature deals combat damage to a player, create a token that's a copy of this Equipment."
-    ],
     "Codsworth, Handy Helper": [
      "the deck check never saw this work: {T}: Attach target Aura or Equipment you control to target creature you control.",
      "the engine can't yet do: {T}: Attach target Aura or Equipment you control to target creature you control."
@@ -4717,9 +4700,6 @@
     "Argentum Armor": [
      "the deck check never saw this work: Whenever equipped creature attacks, destroy target permanent."
     ],
-    "Bloodforged Battle-Axe": [
-     "the deck check never saw this work: Whenever equipped creature deals combat damage to a player, create a token that's a copy of this Equipment."
-    ],
     "Firion, Wild Rose Warrior": [
      "the engine can't yet do: Whenever a nontoken Equipment you control enters, create a token that's a copy of it, except it has \"This Equipment's equip abilities cost {2} less to activate.\" Sacrifice that token at the beginning of the next upkeep."
     ],
@@ -4750,8 +4730,7 @@
      "the deck check never saw this work: Untap that creature."
     ],
     "Star Athlete": [
-     "the deck check never saw this work: Its controller may sacrifice it.",
-     "the engine can't yet do: Its controller may sacrifice it."
+     "the deck check never saw this work: Its controller may sacrifice it."
     ],
     "Vulshok Battlemaster": [
      "the deck check never saw this work: When this creature enters, attach all Equipment on the battlefield to it.",
@@ -5135,7 +5114,11 @@
      "the engine can't yet do: They gain haste until end of turn."
     ],
     "Twinflame": [
-     "the deck check never saw this work: Strive — This spell costs {2}{R} more to cast for each target beyond the first."
+     "the deck check never saw this work: Choose any number of target creatures you control.",
+     "the deck check never saw this work: Exile those tokens at the beginning of the next end step.",
+     "the deck check never saw this work: For each of them, create a token that's a copy of that creature, except it has haste.",
+     "the deck check never saw this work: Strive — This spell costs {2}{R} more to cast for each target beyond the first.",
+     "the engine can't yet do: Choose any number of target creatures you control."
     ]
    }
   }

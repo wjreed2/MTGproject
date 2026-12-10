@@ -1,0 +1,1190 @@
+{
+ "part": "copy_permanent / clone",
+ "ops": [
+  "copy_permanent",
+  "clone"
+ ],
+ "cards": "./fixtures/parts/copy-cards.json",
+ "rows": [
+  {
+   "card": "Clone",
+   "variation": "copiable values only (707.2): no counters, no other effects",
+   "text": "enter as a copy of any creature",
+   "steps": [
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "mod": {
+      "me:Hill Giant": {
+       "p": 3,
+       "t": 3
+      }
+     }
+    },
+    {
+     "cast": "me:Clone",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:Hill Giant": 2
+     }
+    },
+    {
+     "expect": {
+      "pt:me:Hill Giant#2:3/3": "pt:me:Hill Giant#2:3/3",
+      "noCtr:me:Hill Giant#2": "noCtr:me:Hill Giant#2",
+      "pt:me:Hill Giant:8/8": "pt:me:Hill Giant:8/8"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Clone",
+   "variation": "enter as a copy (replacement; chosen as it enters, not a target): an opponent's creature",
+   "text": "any creature on the battlefield",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Clone",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1,
+      "op:Serra Angel": 1
+     }
+    },
+    {
+     "expect": {
+      "kw:me:Serra Angel:flying": "kw:me:Serra Angel:flying"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Clone",
+   "variation": "the copy's enters trigger fires (it enters as the copy)",
+   "text": "Mulldrifter copied",
+   "steps": [
+    {
+     "put": "op:Mulldrifter"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Clone",
+     "aim": "op:Mulldrifter"
+    },
+    {
+     "count": {
+      "me:Mulldrifter": 1,
+      "me:hand": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Clone",
+   "variation": "a copy of a token is not a token (707.2)",
+   "text": "copying a Soldier token",
+   "steps": [
+    {
+     "cast": "me:Raise the Alarm"
+    },
+    {
+     "cast": "me:Clone"
+    },
+    {
+     "expect": {
+      "tok:me:Soldier:2": "tok:me:Soldier:2",
+      "nontok:me:Soldier:1": "nontok:me:Soldier:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Clone",
+   "variation": "a copy of a copy copies what it copies, with its exceptions (707.3)",
+   "text": "Clone on Phantasmal Image as Hill Giant",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Phantasmal Image",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:Hill Giant": 2
+     }
+    },
+    {
+     "cast": "me:Clone",
+     "aim": "me:Hill Giant#2"
+    },
+    {
+     "count": {
+      "me:Hill Giant": 3
+     }
+    },
+    {
+     "expect": {
+      "sub:me:Hill Giant#2:Illusion": "sub:me:Hill Giant#2:Illusion",
+      "sub:me:Hill Giant#3:Illusion": "sub:me:Hill Giant#3:Illusion",
+      "pt:me:Hill Giant#3:3/3": "pt:me:Hill Giant#3:3/3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Clone",
+   "variation": "a copy of a transformed permanent copies the face that's up (712.9)",
+   "text": "Clone on Insectile Aberration",
+   "steps": [
+    {
+     "put": "me:Delver of Secrets"
+    },
+    {
+     "run": "transform:me:Delver of Secrets"
+    },
+    {
+     "cast": "me:Clone",
+     "aim": "me:Insectile Aberration"
+    },
+    {
+     "count": {
+      "me:Insectile Aberration": 2
+     }
+    },
+    {
+     "expect": {
+      "pt:me:Insectile Aberration#2:3/2": "pt:me:Insectile Aberration#2:3/2",
+      "kw:me:Insectile Aberration#2:flying": "kw:me:Insectile Aberration#2:flying"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Clone",
+   "variation": "a copy of a face-down permanent is a nameless 2/2 with no abilities (708.? / 707.2)",
+   "text": "Clone on a manifested Hill Giant",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "run": "faceDown:me:Hill Giant"
+    },
+    {
+     "cast": "me:Clone",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "fdCopy:me": "fdCopy:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Clone",
+   "variation": "the person's seat chooses what to copy",
+   "text": "any creature",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Clone"
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1,
+      "me:Hill Giant": 1
+     }
+    },
+    {
+     "asked": {
+      "targets": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": "Serra Angel"
+   }
+  },
+  {
+   "card": "Clone",
+   "variation": "the person's seat may copy nothing: a 0/0 Clone dies",
+   "text": "you may",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Clone"
+    },
+    {
+     "where": {
+      "me:Clone": "graveyard"
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": []
+   }
+  },
+  {
+   "card": "Clone",
+   "variation": "legend rule (704.5j): a copy of your own legend; the person keeps one",
+   "text": "Clone on Isamaru",
+   "steps": [
+    {
+     "put": "me:Isamaru, Hound of Konda"
+    },
+    {
+     "cast": "me:Clone"
+    },
+    {
+     "count": {
+      "me:Isamaru, Hound of Konda": 1
+     }
+    },
+    {
+     "asked": {
+      "legend": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": "Isamaru, Hound of Konda"
+   }
+  },
+  {
+   "card": "Phantasmal Image",
+   "variation": "enter as a copy (replacement; chosen as it enters, not a target), except it's an Illusion and has a quoted ability",
+   "text": "Phantasmal Image",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Phantasmal Image",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    },
+    {
+     "expect": {
+      "sub:me:Serra Angel:Illusion": "sub:me:Serra Angel:Illusion",
+      "kw:me:Serra Angel:flying": "kw:me:Serra Angel:flying"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stunt Double",
+   "variation": "enter as a copy (replacement; chosen as it enters, not a target) (flash)",
+   "text": "Stunt Double",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Stunt Double",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Spark Double",
+   "variation": "except: an additional +1/+1 counter if a creature, and it isn't legendary",
+   "text": "Spark Double on Serra Angel",
+   "steps": [
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "cast": "me:Spark Double",
+     "aim": "me:Serra Angel"
+    },
+    {
+     "count": {
+      "me:Serra Angel": 2
+     }
+    },
+    {
+     "expect": {
+      "ctr:me:Serra Angel#2:+1/+1:1": "ctr:me:Serra Angel#2:+1/+1:1",
+      "pt:me:Serra Angel#2:5/5": "pt:me:Serra Angel#2:5/5"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Spark Double",
+   "variation": "except it isn't legendary: no legend rule",
+   "text": "Spark Double on Isamaru",
+   "steps": [
+    {
+     "put": "me:Isamaru, Hound of Konda"
+    },
+    {
+     "cast": "me:Spark Double",
+     "aim": "me:Isamaru, Hound of Konda"
+    },
+    {
+     "count": {
+      "me:Isamaru, Hound of Konda": 2
+     }
+    },
+    {
+     "expect": {
+      "notLegendary:me:Isamaru, Hound of Konda#2": "notLegendary:me:Isamaru, Hound of Konda#2",
+      "ctr:me:Isamaru, Hound of Konda#2:+1/+1:1": "ctr:me:Isamaru, Hound of Konda#2:+1/+1:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Clever Impersonator",
+   "variation": "enter as a copy (replacement; chosen as it enters, not a target): any nonland permanent",
+   "text": "Clever Impersonator on Sol Ring",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "cast": "me:Clever Impersonator",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "count": {
+      "me:Sol Ring": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Copy Land",
+   "variation": "except it's an enchantment in addition to its other types",
+   "text": "Copy Land on Forest",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "cast": "me:Copy Land",
+     "aim": "me:Forest"
+    },
+    {
+     "count": {
+      "me:Forest": 2
+     }
+    },
+    {
+     "expect": {
+      "type:me:Forest#2:enchantment": "type:me:Forest#2:enchantment",
+      "type:me:Forest#2:land": "type:me:Forest#2:land"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Callidus Assassin",
+   "variation": "enters tapped as a copy",
+   "text": "Callidus Assassin",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Callidus Assassin",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    },
+    {
+     "expect": {
+      "tapped:me:Serra Angel": "tapped:me:Serra Angel"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cursed Mirror",
+   "variation": "as it enters, it may become a copy until end of turn, except it has haste",
+   "text": "Cursed Mirror",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Cursed Mirror",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    },
+    {
+     "expect": {
+      "kw:me:Serra Angel:haste": "kw:me:Serra Angel:haste"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kiki-Jiki, Mirror Breaker",
+   "variation": "create a token that's a copy of target creature (copiable values; its enters trigger); except it has haste; sacrificed at the next end step",
+   "text": "Kiki-Jiki on Mulldrifter",
+   "steps": [
+    {
+     "put": "me:Kiki-Jiki, Mirror Breaker"
+    },
+    {
+     "put": "me:Mulldrifter"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "activate": "me:Kiki-Jiki, Mirror Breaker",
+     "aim": "me:Mulldrifter"
+    },
+    {
+     "expect": {
+      "tok:me:Mulldrifter:1": "tok:me:Mulldrifter:1",
+      "kw:me:Mulldrifter#2:haste": "kw:me:Mulldrifter#2:haste"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "tok:me:Mulldrifter:0": "tok:me:Mulldrifter:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kiki-Jiki, Mirror Breaker",
+   "variation": "a token copy of a creature with counters and a pump: copiable values only",
+   "text": "Kiki-Jiki on a pumped Hill Giant",
+   "steps": [
+    {
+     "put": "me:Kiki-Jiki, Mirror Breaker"
+    },
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 3
+     }
+    },
+    {
+     "mod": {
+      "me:Hill Giant": {
+       "p": 2,
+       "t": 2
+      }
+     }
+    },
+    {
+     "activate": "me:Kiki-Jiki, Mirror Breaker",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "tok:me:Hill Giant:1": "tok:me:Hill Giant:1",
+      "pt:me:Hill Giant#2:3/3": "pt:me:Hill Giant#2:3/3",
+      "noCtr:me:Hill Giant#2": "noCtr:me:Hill Giant#2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kiki-Jiki, Mirror Breaker",
+   "variation": "a token copy of a transformed permanent",
+   "text": "Kiki-Jiki on Insectile Aberration",
+   "steps": [
+    {
+     "put": "me:Kiki-Jiki, Mirror Breaker"
+    },
+    {
+     "put": "me:Delver of Secrets"
+    },
+    {
+     "run": "transform:me:Delver of Secrets"
+    },
+    {
+     "activate": "me:Kiki-Jiki, Mirror Breaker",
+     "aim": "me:Insectile Aberration"
+    },
+    {
+     "expect": {
+      "tok:me:Insectile Aberration:1": "tok:me:Insectile Aberration:1",
+      "pt:me:Insectile Aberration#2:3/2": "pt:me:Insectile Aberration#2:3/2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kiki-Jiki, Mirror Breaker",
+   "variation": "a token copy of a clone copies what the clone copied",
+   "text": "Kiki-Jiki on Clone as Hill Giant",
+   "steps": [
+    {
+     "put": "me:Kiki-Jiki, Mirror Breaker"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Clone",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Kiki-Jiki, Mirror Breaker",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "tok:me:Hill Giant:1": "tok:me:Hill Giant:1",
+      "nontok:me:Hill Giant:1": "nontok:me:Hill Giant:1",
+      "pt:me:Hill Giant#2:3/3": "pt:me:Hill Giant#2:3/3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kiki-Jiki, Mirror Breaker",
+   "variation": "a token copy of a token",
+   "text": "Kiki-Jiki on a Soldier",
+   "steps": [
+    {
+     "put": "me:Kiki-Jiki, Mirror Breaker"
+    },
+    {
+     "cast": "me:Raise the Alarm"
+    },
+    {
+     "activate": "me:Kiki-Jiki, Mirror Breaker"
+    },
+    {
+     "expect": {
+      "tok:me:Soldier:3": "tok:me:Soldier:3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kiki-Jiki, Mirror Breaker",
+   "variation": "a token copy of a face-down creature: a 2/2 with no abilities",
+   "text": "Kiki-Jiki on a manifested Hill Giant",
+   "steps": [
+    {
+     "put": "me:Kiki-Jiki, Mirror Breaker"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "run": "faceDown:me:Hill Giant"
+    },
+    {
+     "activate": "me:Kiki-Jiki, Mirror Breaker",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "fdCopy:me": "fdCopy:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "The Fire Crystal",
+   "variation": "create a token that's a copy of target creature (copiable values; its enters trigger); legend rule on a token copy of your legend",
+   "text": "The Fire Crystal on Isamaru",
+   "steps": [
+    {
+     "put": "me:The Fire Crystal"
+    },
+    {
+     "put": "me:Isamaru, Hound of Konda"
+    },
+    {
+     "activate": "me:The Fire Crystal",
+     "k": 0,
+     "aim": "me:Isamaru, Hound of Konda",
+     "pool": 12
+    },
+    {
+     "count": {
+      "me:Isamaru, Hound of Konda": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "The Fire Crystal",
+   "variation": "create a token that's a copy of target creature (copiable values; its enters trigger)",
+   "text": "The Fire Crystal on Serra Angel",
+   "steps": [
+    {
+     "put": "me:The Fire Crystal"
+    },
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "activate": "me:The Fire Crystal",
+     "k": 0,
+     "aim": "me:Serra Angel",
+     "pool": 12
+    },
+    {
+     "expect": {
+      "tok:me:Serra Angel:1": "tok:me:Serra Angel:1"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "tok:me:Serra Angel:0": "tok:me:Serra Angel:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Polyraptor",
+   "variation": "a token copy of this creature",
+   "text": "enrage",
+   "steps": [
+    {
+     "put": "me:Polyraptor"
+    },
+    {
+     "fire": "me:Polyraptor",
+     "k": 0
+    },
+    {
+     "expect": {
+      "tok:me:Polyraptor:1": "tok:me:Polyraptor:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Miirym, Sentinel Wyrm",
+   "variation": "a token copy of it (the entering Dragon), except it isn't legendary",
+   "text": "Miirym on Old Gnawbone",
+   "steps": [
+    {
+     "put": "me:Miirym, Sentinel Wyrm"
+    },
+    {
+     "put": "me:Old Gnawbone"
+    },
+    {
+     "expect": {
+      "tok:me:Old Gnawbone:1": "tok:me:Old Gnawbone:1",
+      "nontok:me:Old Gnawbone:1": "nontok:me:Old Gnawbone:1",
+      "notLegendary:me:Old Gnawbone#2": "notLegendary:me:Old Gnawbone#2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Miirym, Sentinel Wyrm",
+   "variation": "a token copy of it (the entering Dragon)",
+   "text": "Miirym on Shivan Dragon",
+   "steps": [
+    {
+     "put": "me:Miirym, Sentinel Wyrm"
+    },
+    {
+     "put": "me:Shivan Dragon"
+    },
+    {
+     "expect": {
+      "tok:me:Shivan Dragon:1": "tok:me:Shivan Dragon:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Life of the Party",
+   "variation": "each opponent creates a token copy: made under that player (not you)",
+   "text": "each opponent creates",
+   "steps": [
+    {
+     "put": "me:Life of the Party"
+    },
+    {
+     "expect": {
+      "tok:op:Life of the Party:1": "tok:op:Life of the Party:1",
+      "tok:op2:Life of the Party:1": "tok:op2:Life of the Party:1",
+      "tok:me:Life of the Party:0": "tok:me:Life of the Party:0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Parallel Evolution",
+   "variation": "its controller creates a token copy of each creature token",
+   "text": "for each creature token",
+   "steps": [
+    {
+     "cast": "me:Raise the Alarm"
+    },
+    {
+     "cast": "op:Raise the Alarm"
+    },
+    {
+     "cast": "me:Parallel Evolution"
+    },
+    {
+     "expect": {
+      "tok:me:Soldier:4": "tok:me:Soldier:4",
+      "tok:op:Soldier:4": "tok:op:Soldier:4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Molten Duplication",
+   "variation": "except it's an artifact in addition to its other types; it gains haste; sacrificed at the next end step",
+   "text": "Molten Duplication on Serra Angel",
+   "steps": [
+    {
+     "put": "me:Serra Angel"
+    },
+    {
+     "cast": "me:Molten Duplication",
+     "aim": "me:Serra Angel"
+    },
+    {
+     "expect": {
+      "tok:me:Serra Angel:1": "tok:me:Serra Angel:1",
+      "type:me:Serra Angel#2:artifact": "type:me:Serra Angel#2:artifact",
+      "type:me:Serra Angel#2:creature": "type:me:Serra Angel#2:creature",
+      "kw:me:Serra Angel#2:haste": "kw:me:Serra Angel#2:haste"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "tok:me:Serra Angel:0": "tok:me:Serra Angel:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Faerie Artisans",
+   "variation": "except it's an artifact in addition (no comma before except): a copy of the opponent's entering creature",
+   "text": "Faerie Artisans",
+   "steps": [
+    {
+     "put": "me:Faerie Artisans"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "tok:me:Serra Angel:1": "tok:me:Serra Angel:1",
+      "type:me:Serra Angel:artifact": "type:me:Serra Angel:artifact"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Trostani, Selesnya's Voice",
+   "variation": "populate (701.36a): a copy of a creature token you control; none: nothing",
+   "text": "{1}{G}{W}, {T}: Populate",
+   "steps": [
+    {
+     "put": "me:Trostani, Selesnya's Voice"
+    },
+    {
+     "cast": "me:Raise the Alarm"
+    },
+    {
+     "activate": "me:Trostani, Selesnya's Voice"
+    },
+    {
+     "expect": {
+      "tok:me:Soldier:3": "tok:me:Soldier:3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Growing Ranks",
+   "variation": "populate (701.36a): a copy of a creature token you control; none: nothing",
+   "text": "upkeep: populate",
+   "steps": [
+    {
+     "put": "me:Growing Ranks"
+    },
+    {
+     "cast": "me:Raise the Alarm"
+    },
+    {
+     "fire": "me:Growing Ranks"
+    },
+    {
+     "expect": {
+      "tok:me:Soldier:3": "tok:me:Soldier:3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Nesting Dovehawk",
+   "variation": "populate (701.36a): a copy of a creature token you control; none: nothing (with no creature token: nothing)",
+   "text": "begin combat: populate",
+   "steps": [
+    {
+     "put": "me:Nesting Dovehawk"
+    },
+    {
+     "fire": "me:Nesting Dovehawk"
+    },
+    {
+     "expect": {
+      "tok:me:Nesting Dovehawk:0": "tok:me:Nesting Dovehawk:0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Saheeli, the Gifted",
+   "variation": "for each artifact you control, a token copy; haste; exiled at the next end step",
+   "text": "-7",
+   "steps": [
+    {
+     "put": "me:Saheeli, the Gifted",
+     "counters": {
+      "loyalty": 10
+     }
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Solemn Simulacrum"
+    },
+    {
+     "activate": "me:Saheeli, the Gifted",
+     "loyalty": 2
+    },
+    {
+     "expect": {
+      "tok:me:Sol Ring:1": "tok:me:Sol Ring:1",
+      "tok:me:Solemn Simulacrum:1": "tok:me:Solemn Simulacrum:1",
+      "kw:me:Solemn Simulacrum#2:haste": "kw:me:Solemn Simulacrum#2:haste"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "tok:me:Sol Ring:0": "tok:me:Sol Ring:0",
+      "tok:me:Solemn Simulacrum:0": "tok:me:Solemn Simulacrum:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Twilight Diviner",
+   "variation": "a token copy of one of them (entered from a graveyard)",
+   "text": "one of them",
+   "steps": [
+    {
+     "put": "me:Twilight Diviner"
+    },
+    {
+     "graveyard": "me:Hill Giant"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "tok:me:Hill Giant:1": "tok:me:Hill Giant:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sakashima's Protege",
+   "variation": "enter as a copy (replacement; chosen as it enters, not a target): any permanent that entered this turn",
+   "text": "Sakashima's Protege",
+   "steps": [
+    {
+     "put": "op:Ghalta, Primal Hunger"
+    },
+    {
+     "cast": "me:Sakashima's Protege",
+     "aim": "op:Ghalta, Primal Hunger"
+    },
+    {
+     "count": {
+      "me:Ghalta, Primal Hunger": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sakashima of a Thousand Faces",
+   "variation": "enter as a copy (replacement; chosen as it enters, not a target): another creature you control, except it has Sakashima's other abilities",
+   "text": "Sakashima",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Sakashima of a Thousand Faces",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:Hill Giant": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vizier of Many Faces",
+   "variation": "enter as a copy (replacement; chosen as it enters, not a target) (cast: the embalm exception does not apply)",
+   "text": "Vizier",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Vizier of Many Faces",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    },
+    {
+     "expect": {
+      "noKw:me:Serra Angel:haste": "noKw:me:Serra Angel:haste"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Season of Weaving",
+   "variation": "choose an artifact or creature you control (not a target), create a token copy of it",
+   "text": "{P}{P} mode",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Season of Weaving",
+     "modes": [
+      1
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "tokMin:me:Hill Giant:1": "tokMin:me:Hill Giant:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hate Mirage",
+   "variation": "up to two targets you don't control: a token copy of each, exiled at the next end step",
+   "text": "Hate Mirage",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Hate Mirage",
+     "aims": [
+      "op:Serra Angel",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "expect": {
+      "tok:me:Serra Angel:1": "tok:me:Serra Angel:1",
+      "tok:me:Hill Giant:1": "tok:me:Hill Giant:1"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "tok:me:Serra Angel:0": "tok:me:Serra Angel:0",
+      "tok:me:Hill Giant:0": "tok:me:Hill Giant:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Delina, Wild Mage",
+   "variation": "a die result: a tapped token copy of the targeted creature, except not legendary (15-20: one more, may roll again)",
+   "text": "Delina attacks",
+   "steps": [
+    {
+     "put": "me:Delina, Wild Mage"
+    },
+    {
+     "put": "me:Isamaru, Hound of Konda"
+    },
+    {
+     "fire": "me:Delina, Wild Mage",
+     "aim": "me:Isamaru, Hound of Konda"
+    },
+    {
+     "expect": {
+      "tokMin:me:Isamaru, Hound of Konda:1": "tokMin:me:Isamaru, Hound of Konda:1",
+      "nontok:me:Isamaru, Hound of Konda:1": "nontok:me:Isamaru, Hound of Konda:1",
+      "notLegendary:me:Isamaru, Hound of Konda#2": "notLegendary:me:Isamaru, Hound of Konda#2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sunfrill Imitator",
+   "variation": "becomes a copy of target (707.2 on itself): copiable values, its own card back at cleanup when 'until end of turn'; except its name is Sunfrill Imitator and it has this ability",
+   "text": "attacks",
+   "steps": [
+    {
+     "put": "me:Sunfrill Imitator"
+    },
+    {
+     "put": "me:Colossal Dreadmaw"
+    },
+    {
+     "fire": "me:Sunfrill Imitator",
+     "aim": "me:Colossal Dreadmaw"
+    },
+    {
+     "expect": {
+      "pt:me:Sunfrill Imitator:6/6": "pt:me:Sunfrill Imitator:6/6",
+      "kw:me:Sunfrill Imitator:trample": "kw:me:Sunfrill Imitator:trample"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mirage Mirror",
+   "variation": "becomes a copy of target (707.2 on itself): copiable values, its own card back at cleanup when 'until end of turn'",
+   "text": "{2}",
+   "steps": [
+    {
+     "put": "me:Mirage Mirror"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "activate": "me:Mirage Mirror",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    },
+    {
+     "expect": {
+      "kw:me:Serra Angel:flying": "kw:me:Serra Angel:flying"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vesuvan Drifter",
+   "variation": "becomes a copy of a revealed card (a tail: marked unread)",
+   "text": "becomes a copy until end of turn",
+   "steps": [
+    {
+     "put": "me:Vesuvan Drifter"
+    }
+   ],
+   "unreadOk": true
+  },
+  {
+   "card": "Echoing Deeps",
+   "variation": "enter as a copy of a land card in a graveyard (a tail)",
+   "text": "graveyard clone",
+   "steps": [
+    {
+     "put": "me:Echoing Deeps"
+    }
+   ],
+   "unreadOk": true
+  },
+  {
+   "card": "Shifting Woodland",
+   "variation": "becomes a copy of a permanent card in your graveyard (a tail)",
+   "text": "delirium",
+   "steps": [
+    {
+     "put": "me:Shifting Woodland"
+    }
+   ],
+   "unreadOk": true
+  }
+ ]
+}
