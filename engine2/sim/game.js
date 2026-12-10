@@ -2523,11 +2523,11 @@ class Game {
    * ability, a copy or a change of target now aims at, on its own side. `spell` is the spell object, or null for an ability.
    */
   becameTargets(objs, spell, ctx) {
-    if (objs && objs.length && ctx) WARD.trigger(this, objs, ctx);       // ward (702.21): one trigger per instance, on the warded permanent's controller
+    if (!spell && ctx && ctx.trigger && ctx.abilityText && !/\btargets?\b/i.test(ctx.abilityText.replace(/^[^,]*,/, ''))) return;
+    if (objs && objs.length && ctx) WARD.trigger(this, objs, ctx);       // ward (702.21): one trigger per instance, on the warded permanent's controller; sits on the same event as read/trigger_becomes_target.js
     if (!this.listens('becomes_target')) return;
     // A triggered ability whose words name no target has none (115.1): "that creature" is the event's object, picked for the
     // effect, not targeted (Willbreaker, Fractured Loyalty would otherwise set themselves off for ever).
-    if (!spell && ctx && ctx.trigger && ctx.abilityText && !/\btargets?\b/i.test(ctx.abilityText.replace(/^[^,]*,/, ''))) return;
     // P31b (read/trigger_becomes_target.js): each permanent and each player aimed at becomes the target, on its controller's
     // side (Table#forward gives the others the event as an opponent's); what aims at it and who controls that ride along, and
     // each object keeps this turn's list (TBT.firstFits: "for the first time each turn").
