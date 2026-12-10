@@ -2915,6 +2915,8 @@ class Game {
     // "red sources you controlled dealt N or more noncombat damage this turn" (Temple of Power): counted per controller, per turn
     if (!combat && src && src.def && (src.def.colors || []).includes('R')) { const k = this.table ? this.table.turnId() : this.turnKey; if (srcCtl.redNcKey !== k) { srcCtl.redNcKey = k; srcCtl.redNc = 0; } srcCtl.redNc += amount; }
     const r = { src: src || null, srcCtl, by: this, to: to || null, pl: to ? null : pl, amount, combat: !!combat, step: step || null, first: to ? to.hurtKey !== this.dmgKey() && !(T.dmgOpen || []).some(x => x.to === to) : true };
+    // P30: "a creature … that dealt combat damage to you this turn" (Witch-king of Angmar): the players each source hit in combat this turn
+    if (combat && src && !to && pl) { const k = this.table ? this.table.turnId() : this.turnKey; if (!src.cdmgTo || src.cdmgTo.key !== k) src.cdmgTo = { key: k, to: new Set() }; src.cdmgTo.to.add(pl); }
     if (T.dmgOpen) T.dmgOpen.push(r); else this.dispatchDamage([r]);
   }
   /** Run fn as one damage event: what it deals is dealt at the same time (one OPS call; one combat damage step). */

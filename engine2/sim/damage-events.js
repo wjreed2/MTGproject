@@ -87,6 +87,9 @@ function synth(g, src, rec) {
   const { tokenDef } = require('./cards');
   const T = g.table, games = T ? T.games.filter(h => !h.eliminated) : [g];
   for (const h of games) if (!h.bf.some(o => h.isCreature(o))) h.createToken(tokenDef({ name: 'Soldier', types: 'Creature — Soldier', pt: '2/2', colors: ['W'] }));
+  // P30: and one with a +1/+1 counter (power above its base): "a creature you control with a +1/+1 counter on it" (Bred for the
+  // Hunt), "each with power greater than its base power" (Kutzil)
+  for (const h of games) { const tk = h.createToken(tokenDef({ name: 'Soldier', types: 'Creature — Soldier', pt: '2/2', colors: ['W'] })); const o = (tk && tk.def ? tk : null) || h.bf[h.bf.length - 1]; if (o && h.isCreature(o)) h.addCounter(o, '+1/+1', 1); }
   if ((src.def.isAura || src.def.isEquipment) && !src.attachedTo) src.attachedTo = g.bf.find(o => g.isCreature(o) && o !== src) || null;
   g.dirty();
   return synthTry(g, src, rec, sp, true);

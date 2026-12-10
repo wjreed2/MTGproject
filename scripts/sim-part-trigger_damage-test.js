@@ -138,6 +138,7 @@ for (const r of T.rows) {
     for (const [a, h] of r.attach || []) { const ao = find(a), host = find(h); ao.attachedTo = host; (ao.home || G[0]).dirty(); }
     if (r.curse) src.enchantsPlayer = seat(r.curse);
     for (const [w, v] of Object.entries(r.life || {})) seat(w).you.life = v;
+    for (const [nm, k] of Object.entries(r.counters || {})) { const o = find(nm); o.home.addCounter(o, '+1/+1', k); }
     if (r.powerZero) for (const nm of r.powerZero) { const o = find(nm); o.counters = Object.assign({}, o.counters, { '-1/-1': 9 }); }
     const hand0 = G.map(x => x.you.hand.length), life0 = G.map(x => x.you.life), poison0 = G.map(x => x.you.poison || 0);
     seen = [];
@@ -165,6 +166,8 @@ for (const r of T.rows) {
   // "that much" / "that many" and "that player": the trigger carries the amount and the damaged player
   if (ok && r.amounts) { const a = got.map(s => s.evt.amount); why.amounts = a; ok = JSON.stringify(a) === JSON.stringify(r.amounts); }
   if (ok && r.victims) { const v = got.map(s => { const p = s.evt.victim || (s.evt.opp && s.evt.opp.game); return p ? SEATS[G.indexOf(p)] : null; }); why.victims = v; ok = JSON.stringify(v) === JSON.stringify(r.victims); }
+  if (ok && r.stays) for (const nm of r.stays) { const o = G.flatMap(x => x.bf).find(x => same(x, nm)); why['stays:' + nm] = !!o; if (!o) ok = false; }
+  if (ok && r.gone) { const left = r.gone[1].filter(nm => G.some(x => x.bf.some(o => same(o, nm)))).length; why.gone = r.gone[1].length - left; if (why.gone !== r.gone[0]) ok = false; }
   if (ok && r.expect) for (const [k, v] of Object.entries(r.expect)) { const [what, w] = k.split(':'); const x = extra[what] && extra[what][SEATS.indexOf(w)]; why[k] = x; if (x !== v) ok = false; }
   if (process.env.ROW && r.v.includes(process.env.ROW)) { for (const x of G) console.log((x.log || []).slice(-40).map(l => l.text).join('\n')); console.log(got.map(s => [s.rec.a.text, s.evt.amount])); }
   check(`${r.card} — ${r.v} → ${r.want}`, ok, why);

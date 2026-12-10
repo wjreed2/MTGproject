@@ -64,6 +64,11 @@
   { "card": "No Mercy", "v": "a creature deals damage to you: Shock is not a creature", "cast": "Shock", "caster": "op", "aim": ["me"], "want": 0 },
   { "card": "Dread", "v": "a creature deals damage to you", "op": ["Hill Giant"], "by": "op", "atk": [["Hill Giant", "me"]], "want": 1 },
 
+  { "card": "Witch-king of Angmar", "v": "one or more creatures deal combat damage to you: once; each opponent sacrifices one that dealt it (not the Elves)", "op": ["Hill Giant", "Raging Goblin", "Llanowar Elves"], "by": "op", "atk": [["Hill Giant", "me"], ["Raging Goblin", "me"]], "want": 1, "stays": ["Llanowar Elves"], "gone": [1, ["Hill Giant", "Raging Goblin"]] },
+  { "card": "Bred for the Hunt", "v": "a creature you control with a +1/+1 counter on it: with one", "me": ["Hill Giant"], "counters": { "Hill Giant": 1 }, "atk": [["Hill Giant", "op"]], "want": 1 },
+  { "card": "Bred for the Hunt", "v": "… without one: none", "me": ["Hill Giant"], "atk": [["Hill Giant", "op"]], "want": 0 },
+  { "card": "Kutzil, Malamet Exemplar", "v": "one or more creatures you control each with power greater than its base power: boosted, once", "me": ["Hill Giant", "Raging Goblin"], "counters": { "Hill Giant": 1, "Raging Goblin": 1 }, "atk": [["Hill Giant", "op"], ["Raging Goblin", "op"]], "want": 1 },
+  { "card": "Kutzil, Malamet Exemplar", "v": "… not boosted: none", "me": ["Hill Giant"], "atk": [["Hill Giant", "op"]], "want": 0 },
   { "card": "Contested Game Ball", "v": "you're dealt combat damage", "op": ["Hill Giant"], "by": "op", "atk": [["Hill Giant", "me"]], "want": 1 },
   { "card": "Contested Game Ball", "v": "you're dealt combat damage: Shock is not", "cast": "Shock", "caster": "op", "aim": ["me"], "want": 0 },
   { "card": "Risona, Asari Commander", "v": "combat damage is dealt to you", "op": ["Hill Giant"], "by": "op", "atk": [["Hill Giant", "me"]], "want": 1 },

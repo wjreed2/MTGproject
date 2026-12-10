@@ -324,7 +324,7 @@ function classify(e, rd, w0, at, def, a) {
   }
   if (/\b(?:at random|chosen|named|with the same|that shares?|that'?s blocking|blocking it|with flying|with power|with mana value|with toughness|that (?:was|were|is|are|attacked|dealt|entered))\b/.test(rest)) {
     // only the qualifiers filter.js reads on the data's own filter text
-    if (!(f0 && f0.text && rest.includes(lc(f0.text)) && !qualifierUnread(f0))) return unread(w);
+    if (!(f0 && f0.text && rest.includes(lc(f0.text).replace(/ (?:of their choice|of his or her choice)\b/, '').replace(/^(?:a|an) /, '')) && !qualifierUnread(f0))) return unread(w);   // (P30: Witch-king's "of their choice" is cut from rest above)
   }
   // the filter: the data's object when it says what kind, else the noun
   let f;
