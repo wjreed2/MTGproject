@@ -222,6 +222,9 @@ function read(e, a, def) {
   // = { type, non, from }
   if ((rd.kw === 'convoke' || rd.kw === 'improvise') && kind === 'static') {
     const m = /^(?:(non)?(creature|artifact|enchantment|instant|sorcery|instant and sorcery) )?spells you cast(?: from (exile|your graveyard|your hand))? have (convoke|improvise)\.?$/i.exec(at);
+    // "Multicolored spells you cast have convoke" (Fallaji Wayfarer), "Legendary creature spells you cast have convoke" (We Ride at Dawn)
+    const m2 = !m && /^(multicolou?red|legendary creature) spells you cast have (convoke|improvise)\b/i.exec(at.replace(/\s*\(.*$/, ''));
+    if (m2) { rd.form = 'spell_kw'; rd.spell = /^multi/i.test(m2[1]) ? { type: null, non: null, from: null, multi: true } : { type: 'creature', non: null, from: null, legendary: true }; return (e.rd = rd); }
     if (!m) { rd.unread = 'spells granted ' + rd.kw + ': ' + at; return (e.rd = rd); }
     rd.form = 'spell_kw'; const ty = m[2] ? m[2].toLowerCase() : null; rd.spell = { type: m[1] ? null : ty, non: m[1] ? ty : null, from: m[3] ? m[3].toLowerCase().replace(/^your /, '') : null };
     return (e.rd = rd);
