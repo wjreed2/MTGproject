@@ -42,8 +42,11 @@ const RS = require('./read/restriction');
 const RDI = require('./read/discard');   // P18: discards (Game#discard: madness, an opponent's discard replaced)
 const RL = require('./read/gain_life');   // P14: life replacements read once (e.rd.mod: twice, plus N, none, lose instead)
 const TE = require('./read/trigger_etb');
+const STEP = { upkeep: require('./read/trigger_upkeep'), draw_step: require('./read/trigger_draw_step'), begin_combat: require('./read/trigger_begin_combat'), end_step: require('./read/trigger_end_step') };   // P31: step triggers, read once (rec.a.trigger.rdStep)
+const TLF = require('./read/trigger_landfall');   // P31: landfall triggers, read once (rec.a.trigger.rdLand)
 const CS = require('./read/trigger_cast_spell');   // P29: when a cast trigger fires, read once (rec.a.trigger.rdCast)   // P12: when an enters-the-battlefield trigger fires, read once (rec.a.trigger.rdEtb)
 const RA = require('./read/activated');   // P11: activated abilities' costs and timing read once (a.rd)   // P8: restriction wordings read once (e.rd, def.rdr)
+const RKW = require('./read/keyword');   // P38b: printed keywords read once (def.rdKw)
 const GA = require('./read/grant_ability');   // P24: granted abilities, read once (e.rd)
 const { makeOpponent } = require('./opponent');
 
@@ -348,6 +351,7 @@ class Game {
     if (ch) return ch;
     const d = obj.def;
     ch = { power: d.basePower || 0, toughness: d.baseToughness || 0, keywords: new Set(d.keywords.keys()) };
+    if (d.rdKw) for (const k in d.rdKw) if (d.rdKw[k] && d.rdKw[k].notPrinted) ch.keywords.delete(k);   // a keyword the data lists but the card only names in a sentence, or "hexproof from …" (not hexproof, 702.11d): read/keyword.js
     // An Aura made it a 1/1 with no abilities (blank.js): `d` is that plain creature; of what others give it, only what
     // came after the Aura counts (613.7: a later timestamp) — `blk.ts`.
     const blk = obj.blank && obj.zone === 'battlefield' ? obj.blank : null;
@@ -1189,7 +1193,7 @@ class Game {
       }
       this._lore(obj);
     }
-    if (d.isLand || (d.isCreature && !obj.isToken && this.isLandObj(obj))) this.emit('landfall', { obj });
+    if (d.isLand || (d.isCreature && !obj.isToken && this.isLandObj(obj))) this.emit('landfall', { obj, played: !!opts.played, from: opts.from });   // played: Game#playLand (305.1), read by read/trigger_landfall.js
     if (obj.isToken) { this.tokensThisTurn++; for (const sub of d.subLc) this.knownSubs.add(sub); this.emit('token_created', { obj }); }
   }
   /** Does this permanent enter tapped? `dry`: only predict (the pilot choosing a land) — pay nothing, log nothing. */
@@ -1785,7 +1789,7 @@ class Game {
     // "Whenever <a player> loses life": the losing player's event (forwarded to the other seats as an opponent's: Table#forward);
     // a goldfish opponent has no seat of its own, so its loss is heard here
     if (!(info && info.infect) && lost > 0) { if (opp.game) opp.game.emit('lifeloss', { amount: lost }); else this.emit('lifeloss', { controller: 'opp', amount: lost, opp }); }
-    if (info && info.damage && kw.has('lifelink') && n > 0) (info.src && info.src.home && info.src.home.you ? info.src.home : this).gainLife(n);
+    if (info && info.damage && kw.has('lifelink') && n > 0) (info.src && info.src.home && info.src.home.you ? info.src.home : this).linkGain(info.src, n, info.step);
     this.checkOpp(opp);
     return n;
   }
@@ -1851,6 +1855,21 @@ class Game {
    * This player gains n life (119.3): nothing while it can't (119.7-119.8), then the replacements (lifeAfter): a gain turned
    * into a loss is lost instead. One "gains life" event per call (119.10: per source and per event). Returns the life gained.
    */
+  /**
+   * Lifelink (702.15b): damage dealt by a source with lifelink makes its controller (this player) gain that much life. All of
+   * one source's damage in one damage event (a combat damage step, one spell's damage: Game#dmgBatch) is ONE life gain
+   * (one "whenever you gain life" trigger); `step` names the combat damage step ('first' / 'regular').
+   */
+  linkGain(src, n, step) {
+    if (!(n > 0)) return 0;
+    const T = this.table || this;
+    if (!T.dmgOpen) return this.gainLife(n);
+    const m = T.linkOpen || (T.linkOpen = new Map()), k = src || this;
+    let byStep = m.get(k); if (!byStep) m.set(k, byStep = new Map());
+    const key = this.seat + '|' + (step || '');
+    const e = byStep.get(key); if (e) e.n += n; else byStep.set(key, { h: this, n });
+    return n;
+  }
   gainLife(n) {
     if (!(n > 0) || this.noGain()) return 0;
     const r = this.lifeAfter('gain', n);
@@ -2233,11 +2252,30 @@ class Game {
           if (!CS.fits(this, rdC, evt, src, F)) continue;
           if (tr.once_each_turn && !rdC.nth && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
         }
-        const alias = rdE || rdC ? null : aliasOf(rec);
-        if (rdE || rdC) {}
+        // P31: a step trigger ("at the beginning of <whose> upkeep / draw step / combat / end step") decides from its reading only
+        // (read/trigger_phase.js): whose step it is.
+        const rdS0 = STEP[tr.event] && !rec.keyword ? STEP[tr.event].read(rec, src.def) : null, rdS = rdS0 && !rdS0.keyword ? rdS0 : null;
+        if (rdS) {
+          if (event !== tr.event) continue;
+          if (rdS.unread) { this.skip(src.def.frontName || src.def.name, 'step trigger not read: ' + rdS.unread); continue; }
+          if (!onBf && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;
+          if (!STEP[tr.event].fits(this, rdS, evt, src)) continue;
+          if (tr.once_each_turn && !rdS.first && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
+        }
+        // P31: a land-entering trigger decides from its reading only (read/trigger_landfall.js): whose land, played or put, which.
+        const rdL = tr.event === 'landfall' && !rec.keyword ? TLF.read(rec, src.def) : null;
+        if (rdL) {
+          if (event !== 'landfall' || !evt.obj) continue;
+          if (rdL.unread) { this.skip(src.def.frontName || src.def.name, 'landfall trigger not read: ' + rdL.unread); continue; }
+          if (!onBf && !(rdL.other === 'orSelf' && evt.obj === src) && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;
+          if (!TLF.fits(this, rdL, evt, src, F)) continue;
+          if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
+        }
+        const alias = rdE || rdC || rdS || rdL ? null : aliasOf(rec);
+        if (rdE || rdC || rdS || rdL) {}
         else if (alias) { if (alias !== event) continue; }
         else if (tr.event !== event && SAME_EVENT[tr.event] !== event && !(tr.event === 'main_phase' && event === 'postcombat_main' && /\bmain phases\b|each main phase/i.test(rec.a.text || '')) && !(gyEvt && konrad(rec, event))) continue;
-        if (!rdE && !rdC) {
+        if (!rdE && !rdC && !rdS && !rdL) {
         // A copy of a spell is not cast (707.10): only a cast trigger read as "cast or copy" (P29) hears it.
         if (evt.copy && !CS.hearsCopy(rec, src.def)) continue;
         if (tr.controller_scope === 'you' && evt.controller !== 'you') continue;
@@ -2410,10 +2448,10 @@ class Game {
     if (q.carry) { ctx.carried = true; for (const k of Object.keys(q.carry)) if (ctx[k] === undefined) ctx[k] = q.carry[k]; }   // a delayed trigger: what its maker knew
     // "Whenever you copy a spell" (read/copy_spell.js rdCopyWatch): its words are the event, queued only by copyStackSpell
     if (rec.a.trigger.rdCopyWatch && !(evt && evt.copyWatch)) return null;
-    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) ? null : rec.a.trigger.condition;
     src.used = src.used || {};
     const doOnce = doOnceEachTurn(rec);       // "Do this only once each turn": it triggers each time; doing it is counted on resolution
-    const once = rec.a.trigger.once_each_turn && !castNth(rec);      // "their first … spell each turn" counts per caster (P29 nth)
+    const once = rec.a.trigger.once_each_turn && !castNth(rec) && !(rec.a.trigger.rdStep && rec.a.trigger.rdStep.first);   // P31 "first upkeep each turn": per table turn, in fits      // "their first … spell each turn" counts per caster (P29 nth)
     if (once && !doOnce && src.used['t' + rec.idx] === this.turnKey) return null;
     if (rec.check && !rec.check(this, ctx)) return null;       // a keyword's own "if"
     if (tc && !konrad(rec, 'creature_card_gy')) {      // Syr Konrad's "condition" is the rest of his trigger, read in _emit
@@ -2452,7 +2490,7 @@ class Game {
     const { src, rec } = x || q;
     if (src && src.def) this.exercise(src.def);
     // An "if" clause is checked again as the ability resolves.
-    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) ? null : rec.a.trigger.condition;
     if (this.table && tc && !konrad(rec, 'creature_card_gy') && F.condition(this, tc, ctx) !== true) return;
     if (effects.fizzles(this, ctx)) { this.note(`  ↳ ${src.def.name}'s trigger fizzles (no legal target)`); return; }
     const rk = 'r' + rec.idx + ':' + this.turnKey;
@@ -2633,7 +2671,7 @@ class Game {
     const kw = this.srcKw(src);
     this.markDamage(o, n, { counters: kw.has('infect') || kw.has('wither'), deathtouch: kw.has('deathtouch') });
     // Lifelink (702.15b): damage dealt by the source makes its controller gain that much life, whatever it is dealt to.
-    if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).gainLife(n);
+    if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).linkGain(src, n, info && info.step);
     return n;
   }
   /**
@@ -2667,7 +2705,7 @@ class Game {
     o.counters[k] = Math.max(0, o.counters[k] - n);
     this.noteDealt(src, o, null, n, false);
     this.noteDamage(o, src);
-    if (src && this.srcKw(src).has('lifelink')) ((src.home && src.home.you) ? src.home : this).gainLife(n);
+    if (src && this.srcKw(src).has('lifelink')) ((src.home && src.home.you) ? src.home : this).linkGain(src, n, info && info.step);
     (o.home || this).dirty();
     return n;
   }
@@ -2692,7 +2730,7 @@ class Game {
     const kw = this.srcKw(src);
     if (kw.has('infect')) { this.you.poison = (this.you.poison || 0) + n; this.dirty(); this.note(`    ${this.name} gets ${n} poison counter${n > 1 ? 's' : ''}`); }
     else this.loseLife(n);
-    if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).gainLife(n);
+    if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).linkGain(src, n, info && info.step);
     return n;
   }
   /**
@@ -2717,6 +2755,7 @@ class Game {
     let b;
     try { return fn(); } finally {
       b = T.dmgOpen; T.dmgOpen = null;
+      if (T.linkOpen) { const m = T.linkOpen; T.linkOpen = null; for (const byStep of m.values()) for (const e of byStep.values()) e.h.gainLife(e.n); }   // lifelink: one gain per source and event
       if (b.length) this.dispatchDamage(b);
       if (T.sbaWanted) { T.sbaWanted = false; if (this.table) { for (const h of this.table.games) if (!h.eliminated) h.sba(); this.table.settle(); } else this.sba(); }
     }
@@ -2948,7 +2987,7 @@ class Game {
    */
   noteFlashCast(obj) {
     const def = obj.def, now = this.table ? this.table.turnId() : this.turnKey, late = !this.sorceryTime();
-    const native = def.types.has('instant') || def.keywords.has('flash');
+    const native = def.types.has('instant') || RKW.hasFlash(def);
     if (late && !native && this.flashTurn) {
       const t = f => !f.type || (f.type === 'creature' ? def.isCreature : f.type === 'noncreature' ? !def.isCreature : def.types.has(f.type) || (def.subLc || []).includes(f.type));
       const live = f => (f.seq != null ? f.seq === (this.turnSeq || 0) : f.key === now) && t(f);
@@ -4518,7 +4557,7 @@ class Game {
     if (d.types.has('instant') || d.types.has('sorcery')) this.you.instSorcSpellsThisTurn = (this.you.instSorcSpellsThisTurn || 0) + 1;
     // this turn's spells, in order ("the first multicolored spell each turn", "the first instant spell … you've cast this turn")
     (this.you.castLog = this.you.castLog || []).push({ name: d.name, types: [...d.types], colors: (d.colors || []).length, subs: (d.subLc || []).slice(), from: castFrom });
-    { const L = this.you.castLog, e = L[L.length - 1]; Object.defineProperty(e, 'def', { value: d, enumerable: false }); e.kicked = obj.kicked || 0; e.castX = obj.castX || 0; }   // P29: "your first … spell each turn" fits the spell itself (read/trigger_cast_spell.js)
+    { const L = this.you.castLog, e = L[L.length - 1]; Object.defineProperty(e, 'def', { value: d, enumerable: false }); e.kicked = obj.kicked || 0; e.castX = obj.castX || 0; e.turn = this.table ? this.table.turnId() : this.turnKey; }   // P29: "your first … spell each turn" fits the spell itself (read/trigger_cast_spell.js)
     // every turn's spells, whoever's turn it is ("can't cast more than one spell each turn": Rule of Law, Table#cantCastWhy)
     { const k = this.table ? this.table.turnId() : this.turnKey; if (!this.turnCastLog || this.turnCastLog.key !== k) this.turnCastLog = { key: k, list: [] }; this.turnCastLog.list.push(d); }
     // "As an additional cost, pay X life" (Toxic Deluge): enough to kill the largest creature an opponent has, while keeping a cushion.
@@ -4878,7 +4917,7 @@ class Game {
     }
     const fromExile = obj.zone === 'exile';
     this.you.landsPlayed++;
-    this.move(obj, 'battlefield');
+    this.move(obj, 'battlefield', { played: true });
     if (fromExile) this.emit('play_from_exile', { obj });
     this.flush();
   }
@@ -6227,17 +6266,31 @@ class Game {
         if (rb) this.afterCombat.push(() => { for (const b of rb.blockers) if (b.zone === 'battlefield') { rb.dg.note(`    ${b.def.name} is sacrificed (it blocked the Ring-bearer)`); rb.dg.sacrifice(b); } });
       }
       // One combat damage step is one damage event (Game#dmgBatch); a first-strike step's records are marked 'first'.
+      // First strike and double strike (510.4, 702.7b, 702.4b): if an attacking or blocking creature has either as combat damage
+      // begins, there are two combat damage steps with priority between them; the second is dealt by those that had neither as
+      // the first step began and those that have double strike now (a creature can lose or gain them in between).
+      const fsk = x => { const k = (x.home || this).chars(x).keywords; return k.has('first strike') || k.has('double strike'); };
+      const blockersNow = () => blocks ? [...blocks.values()].flatMap(b => b.blockers.filter(x => x.zone === 'battlefield')) : [];
+      const combatants = () => this.combat.attackers.filter(o => o.zone === 'battlefield').concat(blockersNow());
+      const twoSteps = !!this.table && combatants().some(fsk);
+      if (twoSteps) this.combat.firstSet = new Set(combatants().filter(fsk));
+      const damageStep = only => {
+      const hits = [];
       this.dmgBatch(() => { for (const o of this.combat.attackers.slice()) {
         if (this.over || o.zone !== 'battlefield') continue;
         const ch = this.chars(o);
-        let dmg = Math.max(0, this.combatPower(o)) * (ch.keywords.has('double strike') ? 2 : 1);
+        // this step's hitter (unblocked): in the first step a first or double striker, in the second one that had neither as the
+        // first step began or has double strike now; with one step, everyone (a double striker deals it twice: no first step only off the table)
+        const hitsNow = only === 'first' ? fsk(o) : only === 'regular' ? (!this.combat.firstSet.has(o) || ch.keywords.has('double strike')) : true;
+        let dmg = Math.max(0, this.combatPower(o)) * (!only && ch.keywords.has('double strike') ? 2 : 1);
         const toxic = ch.keywords.has('toxic') ? this.toxicTotal(o) : null;   // lost toxic (Old Way Phyrexian): none
         const opp = this.pilot.chooseDefender(this, o, dmg);
         if (!opp) break;
         // The damage of each combat damage step (510.4): a double striker unblocked deals it twice, each its own event.
         let parts;
-        if (blocks && blocks.has(o)) { this.table.lastFight = null; this.table.fight(this, o, blocks.get(o)); parts = (this.table.lastFight && this.table.lastFight.throughSteps) || []; if (!parts.length) continue; }
+        if (blocks && blocks.has(o)) { this.table.lastFight = null; this.table.fight(this, o, blocks.get(o), only); parts = (this.table.lastFight && this.table.lastFight.throughSteps) || []; if (!parts.length) continue; }
         else if (dmg > 0 && this.table && opp.game && this.table.prevents(this, o, opp.game, null)) { this.note(`    ${o.def.name}'s combat damage is prevented`); continue; }
+        else if (only) { if (!hitsNow) continue; parts = [[dmg, only]]; }
         else { const p = dmg / (ch.keywords.has('double strike') ? 2 : 1); parts = ch.keywords.has('double strike') ? [[p, 'first'], [p, 'regular']] : [[p, ch.keywords.has('first strike') ? 'first' : 'regular']]; }
         // Sent at a planeswalker rather than its controller: the damage comes off its loyalty.
         const walker = dmg > 0 && this.walkerPlan && this.walkerPlan.get(o);
@@ -6251,7 +6304,7 @@ class Game {
             walker.counters.loyalty -= n; this.noteDamage(walker, o);
             this.note(`    ${o.def.name} hits ${walker.home.name}'s ${walker.def.name} for ${n} (loyalty ${Math.max(0, walker.counters.loyalty)})`);
             walker.home.dirty(); walker.home.sba();
-            if (ch.keywords.has('lifelink')) this.gainLife(n);
+            if (ch.keywords.has('lifelink')) this.linkGain(o, n, step);
           }
           continue;
         }
@@ -6281,6 +6334,9 @@ class Game {
       // The Ring, level 4: whenever your Ring-bearer deals combat damage to a player, each opponent loses 3 life.
       if (this.ringLevel >= 4 && this.ringBearer && hits.some(([o]) => o === this.ringBearer)) { this.note('    the Ring: each opponent loses 3 life'); for (const p of this.livingOpps()) this.loseLifeOpp(p, 3); }
       this.flush();
+      };
+      if (twoSteps) { damageStep('first'); if (!this.over && this.combat) damageStep('regular'); }   // each step settles (triggers, priority) in damageStep
+      else damageStep(null);
     }
     // Decayed: sacrificed at end of combat once it has attacked.
     for (const o of this.bf.slice()) if (o.attacking && this.hasKw(o, 'decayed')) { this.note(`    ${o.def.name} is sacrificed (decayed)`); this.sacrifice(o); }
@@ -6632,6 +6688,8 @@ const ONE_OR_MORE = /^whenever one or more\b/i;
 const BATCH_REFERS = /\b(?:that many|those|them|they|each of them|that much|for each|the number)\b/i;
 /** P12: an enters trigger whose data condition only restates its head ("enters untapped", "from a graveyard"): read/trigger_etb.js took it. */
 function castCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'cast_spell' && !rec.keyword && tr.rdCast && tr.rdCast.condRead); }
+function landCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'landfall' && !rec.keyword && tr.rdLand && tr.rdLand.condRead); }
+function stepCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && !rec.keyword && tr.rdStep && tr.rdStep.condRead && tr.rdStep.step === tr.event); }
 function castNth(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'cast_spell' && !rec.keyword && tr.rdCast && tr.rdCast.nth); }
 function etbCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'etb' && !rec.keyword && tr.rdEtb && tr.rdEtb.condRead); }
 function restatedCond(rec) {

@@ -40,7 +40,7 @@ function sorceryTiming(g) {
 /** Instant speed for this spell: an instant, flash, or a permanent of theirs granting flash. */
 function instantSpell(g, def, obj) {
   if (!def) return false;
-  if (def.types.has('instant') || def.keywords.has('flash')) return true;
+  if (def.types.has('instant') || require('../sim/read/keyword').hasFlash(def)) return true;   // printed flash, read once (P38b)
   return !!(g.flashOk && g.flashOk(def, obj));                // the card's own, a permanent's, or a permission for this turn (Game#flashOk)
 }
 

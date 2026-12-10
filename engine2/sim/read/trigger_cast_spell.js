@@ -354,7 +354,9 @@ function adjFits(a, o, src, G) {
 /** The caster's spells this turn up to and including this one (castLog entries: { def, obj }), counted against nth.f. */
 function nthOk(G, rd, evt, src, F) {
   const nth = rd.nth; if (!nth) return true;
-  const log = Array.isArray(evt.castLog) ? evt.castLog : [];
+  // only this turn's spells: an entry from an earlier turn (a log not yet reset at this seat's turn boundary) is not counted
+  const L0 = Array.isArray(evt.castLog) ? evt.castLog : [], now = L0.length ? L0[L0.length - 1].turn : undefined;
+  const log = now === undefined ? L0 : L0.filter(e => e.turn === undefined || e.turn === now);
   if (!log.length) return false;
   const fit = e => (e.def ? spellFits(G, nth.f, { def: e.def, kicked: e.kicked, castX: e.castX, stolen: e.stolen }, src, F) : true);
   const k = log.filter(fit).length;           // the last entry is this spell (Game#cast pushes it before the event)
