@@ -147,7 +147,7 @@ function isPhantom(e) {
 // The ops whose targets are chosen as the spell or ability goes on the stack (announce): each returns before doing anything
 // when ctx.announcing, having put its picks in ctx.picked (chosen()).
 const ANNOUNCE_OPS = new Set(['backup', 'create_token', 'awaken', 'destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell',
-  'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor', 'goad']);
+  'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor', 'goad', 'skip_step', 'extra_turn', 'become_monarch', 'take_initiative']);
 // …and the ops announced only when the effect names a target of its own (isTargeted): their other forms act on resolution.
 const ANNOUNCE_TARGETED = new Set(['return_from_gy', 'reanimate', 'untap', 'restriction', 'attach', 'set_pt', 'change_type', 'prevent_damage', 'copy_permanent', 'clone', 'choose', 'copy_spell']);
 /**
@@ -3508,6 +3508,20 @@ const OPS = {
     if (rd.form === 'by') return OPS.play_from_zone(g, Object.assign({}, e, { op: 'play_from_zone', zone_from: 'library', zone_to: 'battlefield', target: { who: 'you' } }), ctx);
     if (rd.form === 'shuffle') { if (rd.ifSearched && !ctx.searched) return false; g.shuffle(g.you.library); g.note('    shuffles the library'); g.dirty(); return true; }
     if (rd.form === 'among' || rd.form === 'that' || rd.form === 'rest') return pickLooked(g, e, rd, ctx);
+    // "Reveal cards from the top … until you reveal a creature card. Put that card into your hand and the rest on the bottom in
+    // a random order" (Ajani, Valiant Protector): the cards up to the first that fits are revealed; that one goes, the rest go under
+    if (rd.form === 'until') {
+      const L = g.you.library, k = L.findIndex(o => RSL.fits(rd.find, o.def, {}));
+      const seen = k < 0 ? L.slice() : L.slice(0, k + 1), hit = k < 0 ? null : L[k];
+      if (seen.length) g.revealed(seen, 'library');
+      g.note(`    reveals ${seen.length} card${seen.length === 1 ? '' : 's'}${hit ? ': ' + hit.def.name : ' (none fits)'}`);
+      if (hit) { g.move(hit, rd.to, rd.to === 'battlefield' ? { tapped: !!rd.tapped } : undefined); (ctx.last = ctx.last || []).push(hit); }
+      const rest = seen.filter(o => o !== hit && L.includes(o));
+      for (const o of rest) L.splice(L.indexOf(o), 1);
+      L.push(...g.shuffle(rest.slice()) || rest);
+      g.dirty();
+      return !!hit;
+    }
     const T = g.table, games = T ? T.games.filter(h => !h.eliminated) : [g];
     const apnap = list => { if (!T) return list; const a = T.games.indexOf(T.active); return list.slice().sort((x, y) => ((T.games.indexOf(x) - a + T.games.length) % T.games.length) - ((T.games.indexOf(y) - a + T.games.length) % T.games.length)); };
     // whose library
@@ -3535,7 +3549,7 @@ const OPS = {
       const env = { mv: null, selfName: ctx.src ? (ctx.src.frontDef || ctx.src.def).name : '', notNames: null, stat: (d, k) => (k === 'power' ? d.basePower : d.baseToughness) };
       if (rd.find && rd.find.mv) {
         const m = rd.find.mv;
-        const ref = m.ref === 'selfPower' ? (ctx.src ? { mv: g._chars(ctx.src).power } : null) : m.ref === 'self' ? (ctx.src && ctx.src.def) : m.ref === 'sac' ? ((ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || {}).def) : m.ref === 'evt' ? ((ctx.evt && ctx.evt.obj) || ctx.removed || (ctx.last0 && ctx.last0[0]) || {}).def : null;
+        const ref = m.ref === 'selfCounters' ? (ctx.src ? { mv: (ctx.src.counters || {})[m.kind] || 0 } : null) : m.ref === 'selfPower' ? (ctx.src ? { mv: g._chars(ctx.src).power } : null) : m.ref === 'self' ? (ctx.src && ctx.src.def) : m.ref === 'sac' ? ((ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor) || {}).def) : m.ref === 'evt' ? ((ctx.evt && ctx.evt.obj) || ctx.removed || (ctx.last0 && ctx.last0[0]) || {}).def : null;
         if (m.ref && !ref) { g.skip(cardName(ctx), 'search: no "' + m.ref + '" card on record'); continue; }
         env.mv = m.ref ? (ref.mv || 0) + (m.plus || 0) : m.n === 'x' ? (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : m.n;
       }
@@ -3579,7 +3593,7 @@ const OPS = {
       } else if (rd.find.each) {
         // "a Forest card and a Plains card": one card for each description, never the same card twice
         picks = [];
-        for (const alts of rd.find.each) { const cs = cands.filter(o => !picks.includes(o) && RSL.fits({ alts }, o.def, env)); picks = picks.concat([...new Set(ask(cs, 1, rd.upTo ? 0 : Math.min(1, cs.length)))].filter(o => cs.includes(o)).slice(0, 1)); }
+        for (const alts of rd.find.each) { const cs = cands.filter(o => !picks.includes(o) && RSL.fits(Array.isArray(alts) ? { alts } : alts, o.def, env)); picks = picks.concat([...new Set(ask(cs, 1, rd.upTo ? 0 : Math.min(1, cs.length)))].filter(o => cs.includes(o)).slice(0, 1)); }
       } else picks = ask(cands, Math.min(n, cands.length), must);
       picks = [...new Set(picks)].filter(o => cands.includes(o)).slice(0, n);
       // "with total mana value 6 or less" (Protean Hulk): what fits under the total, in the order chosen
@@ -4026,25 +4040,45 @@ const OPS = {
     }
     return skip(g, ctx, 'play/cast permission: ' + (rd.unread || e.text || `${from || '?'} → ${to || '?'}`).slice(0, 80));
   },
+  // Extra turns (500.7) and additional upkeep steps: the reader's form (read/extra_turn.js e.rd).
   extra_turn(g, e, ctx) {
-    if (side(e, ctx, 'you') !== 'you') return false;
-    const n = F.quantity(g, e.n, ctx, 1);
-    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'extra turn/step count: ' + ((e.n && e.n.formula) || e.text || ''));
-    const text = e.text || '';
-    // "Additional upkeep steps" (Obeka) are encoded with this op: run the upkeeps, not turns.
-    if (/upkeep step/i.test(text)) { for (let i = 0; i < Math.min(n, 60); i++) g.emit('upkeep'); return n > 0; }
-    if (/\b(step|phase)s?\b/i.test(text) && !/\bturns?\b/i.test(text)) return skip(g, ctx, 'extra step/phase: ' + text.slice(0, 80));
-    g.you.extraTurns += Math.min(n, 5);
-    if (g.table) for (let i = 0; i < Math.min(n, 5); i++) (g.table.extraOrder = g.table.extraOrder || []).push(g);   // the order extra turns were made in (Table#seatTurn)
-    return n > 0;
+    const rd = e.rd || RXT.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
+    if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'extra turn: ' + String(rd.unread).slice(0, 80)); }
+    let h = g;
+    if (ctx.tpNow && !ctx.announcing) h = ctx.tpNow.self ? g : ctx.tpNow.opp && !ctx.tpNow.opp.dead ? ctx.tpNow.opp.game : null;   // runList: the player chosen on the stack
+    else if (rd.who !== 'you') {
+      const p = g.table ? chosenPlayer(g, e, ctx) : { self: true };
+      if (ctx.announcing) return false;
+      h = p && (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null);
+    } else if (ctx.announcing) return false;
+    if (!h || h.eliminated) return false;
+    const n = rd.n === 'data' ? F.quantity(g, e.n, ctx, 1) : rd.n;
+    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'extra turn count: ' + ((e.n && e.n.formula) || ''));
+    if (rd.form === 'upkeep' && rd.after === 'phase') { const k = Math.min(n, 30); if (k <= 0) return false; if (!g.addPhases(Array(k).fill('upkeep'))) return skip(g, ctx, 'extra upkeep steps: outside the turn\'s phase list'); g.note(`    ${k > 1 ? k + ' additional upkeep steps' : 'an additional upkeep step'} after this phase`); return true; }
+    if (rd.form === 'upkeep') { for (let i = 0; i < Math.min(n, 60) && !g.over; i++) { g.note('    an additional upkeep step'); g.emit('upkeep'); } return n > 0; }
+    const k = Math.min(n, 5);
+    h.you.extraTurns += k;
+    if (g.table) for (let i = 0; i < k; i++) (g.table.extraOrder = g.table.extraOrder || []).push(h);   // the order extra turns were made in (Table#seatTurn)
+    if (k > 0) g.note(`    ${h === g ? 'you take' : h.name + ' takes'} ${k > 1 ? k + ' extra turns' : 'an extra turn'} after this one`);
+    return k > 0;
   },
+  // Additional combat phases (500.8): the reader's form (read/extra_combat.js e.rd); Game#addPhases puts them in the turn
+  // of the player whose turn it is, right after the current phase (or the one named).
   extra_combat(g, e, ctx) {
-    if (ctx && ctx.removedFrom) { if (ctx.announcing) return false; ctx.removedFrom.extraCombats++; return true; }   // Illusionist's Gambit: the attacking player's
-    const k = e.n && e.n.kind === 'fixed' && e.n.value > 1 ? Math.min(e.n.value, 5) : 1;   // Full Throttle: "two additional combat phases"
-    // "After this main phase, there are two additional combat phases" cast in the second main phase: they follow it (Game#yourTurn).
-    if (g.phase === 'main2' && (!g.table || g.table.active === g) && /\bafter this main phase\b/i.test(e.text || ctx.abilityText || '')) { if (ctx.announcing) return false; g.extraPost = (g.extraPost || 0) + k; return true; }
-    if (g.phase !== 'combat' && g.phase !== 'main1') return false;
-    g.extraCombats += k; return true;
+    const rd = e.rd || RXC.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
+    if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'extra combat: ' + String(rd.unread).slice(0, 80)); }
+    if (ctx.announcing) return false;
+    const ag = (ctx && ctx.removedFrom) || (g.table && g.table.active) || g;   // Illusionist's Gambit: the attacking player's turn
+    if (rd.onlyIn === 'main' && !/^main/.test(ag.phase)) return false;
+    if (rd.onlyIn === 'combat' && ag.phase !== 'combat') return false;
+    if (rd.onlyIn === 'first_combat' && !(ag.phase === 'combat' && ag.combat && ag.combat.index === 0)) return false;
+    const k = Math.min(rd.n || 1, 5), ph = [];
+    for (let i = 0; i < k; i++) ph.push('combat');
+    if (rd.main) ph.push('main');
+    ag.extraCombats = (ag.extraCombats || 0) + k;          // (a turn driven combat by combat, outside Game#yourTurn, counts these)
+    if (ag.phaseQ) ag.addPhases(ph, rd.where);
+    ag.note(`    ${k > 1 ? k + ' additional combat phases' : 'an additional combat phase'}${rd.main ? ' and a main phase' : ''}${rd.where === 'after_main2' ? ' after the second main phase' : rd.where === 'after_first_combat' ? ' after the first combat' : ' after this phase'}`);
+    return true;
   },
   win_game(g, e, ctx) { if (side(e, ctx, 'you') !== 'you') return false; g.win(cardName(ctx) + ' wins the game'); return true; },
   lose_game(g, e, ctx) {
@@ -4530,8 +4564,35 @@ const OPS = {
     if (hit.length) g.note(`    goads ${hit.length > 1 ? hit.length + ' creatures' : (hit[0].home || g).name + "'s " + hit[0].def.name}`);
     return hit.length > 0;
   },
-  become_monarch(g, e, ctx) { if (ctx.announcing || side(e, ctx, 'you') !== 'you') return false; g.becomeMonarch(); return true; },
-  take_initiative(g, e, ctx) { return !ctx.announcing && side(e, ctx, 'you') === 'you' && takeInitiative(g, ctx); },
+  // "Target opponent skips their next combat phase", "you skip your next two turns" (500.11): the reader's form
+  // (read/skip_step.js e.rd); the player's next such step is skipped by Game#skipsStep / skipsCombat / skipsTurn.
+  skip_step(g, e, ctx) {
+    const rd = e.rd || RSK.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
+    if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'skip_step: ' + String(rd.unread).slice(0, 80)); }
+    if (rd.form !== 'next') return false;                    // a permanent's rule (Game#skipsStep) or Paradox Haze (runList)
+    let hs = [];
+    if (ctx.tpNow && !ctx.announcing) { const p = ctx.tpNow, h = p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null; if (h) hs = [h]; }   // runList: the player chosen on the stack
+    else if (rd.who === 'target_player' || rd.who === 'target_opponent') {
+      const p = g.table ? chosenPlayer(g, e, ctx) : { self: rd.who === 'target_player' };
+      if (ctx.announcing) return false;
+      const h = p && (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null); if (h) hs = [h];
+    } else {
+      if (ctx.announcing) return false;
+      if (rd.who === 'you') hs = [g];
+      else if (rd.who === 'each_opponent') hs = g.livingOpps().map(p => p.game).filter(Boolean);
+      else if (rd.who === 'that_player') { const p = thatOppOf(g, ctx); if (p && !p.dead && p.game) hs = [p.game]; }
+    }
+    for (const h of hs) {
+      h.skipNext = h.skipNext || {};
+      if (rd.step === 'combat_now') h.skipNext.combat_now = g.table ? g.table.turnId() : h.turnKey;
+      else h.skipNext[rd.step] = (h.skipNext[rd.step] || 0) + (rd.n || 1);
+      g.note(`    ${h === g ? 'you skip' : h.name + ' skips'} ${rd.step === 'all_combat' ? 'every combat phase of the next turn' : rd.step === 'combat_now' ? 'the next combat phase this turn' : 'the next ' + (rd.n > 1 ? rd.n + ' ' : '') + rd.step + (rd.step === 'turn' ? '' : ' step')}`);
+    }
+    return hs.length > 0;
+  },
+  // The monarch (724) and the initiative (725): who, from the reader (read/become_monarch.js e.rd).
+  become_monarch(g, e, ctx) { const h = crownWho(g, e, ctx); if (!h) return false; h.becomeMonarch(); return true; },
+  take_initiative(g, e, ctx) { const h = crownWho(g, e, ctx); return !!h && takeInitiative(h, ctx); },
   venture(g, e, ctx) { return !ctx.announcing && venture(g, /undercity/i.test((e.text || '') + ' ' + (ctx.abilityText || '')) ? 'Undercity' : null, ctx); },
   // A regeneration shield (701.19): which permanent is the reader's (read/regenerate.js e.rd.who).
   regenerate(g, e, ctx) {
@@ -4638,28 +4699,29 @@ const OPS = {
     if (R.CHOICES_ASSUMED.has(e.choice) || e.choice === 'player' || e.choice === 'opponent') return true;
     return skip(g, ctx, 'choice not modelled (' + (e.choice || '?') + '): ' + (e.text || ctx.abilityText || '').slice(0, 60));
   },
+  // Dice (706): the reader's form (read/roll_die.js e.rd): how many, which sides, the result table.
   roll_die(g, e, ctx) {
-    if (ctx.announcing) return false;
-    const at = (e.text || '') + ' ' + (ctx.abilityText || '');
-    const sides = e.sides || +((/\bd(\d+)\b/i.exec(at) || [])[1]) || SIDES[((/\b(four|six|eight|ten|twelve|twenty)-sided\b/i.exec(at) || [])[1] || '').toLowerCase()] || 6;
-    let n = e.n ? F.quantity(g, e.n, ctx, 1) : 1;
-    if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'number of dice: ' + ((e.n && e.n.formula) || at).slice(0, 60));
-    const rolls = rollDiceN(g, Math.min(n, 60), sides, ctx);
-    const opts = e.modes && e.modes.options;
-    if (!opts || !opts.length) return true;                 // the result is read by what follows ("equal to the result")
-    // The result table: each option's first effect carries its range ("1—9 | …", "20 | …").
-    const range = o => { const m = /^\s*(\d+)\s*(?:[—–-]\s*(\d+)|(\+))?\s*\|/.exec(String((o && o[0] && o[0].text) || '')); return m ? [+m[1], m[2] ? +m[2] : m[3] ? Infinity : +m[1]] : null; };
-    const rs = opts.map(range);
-    if (!rs.every(Boolean)) return skip(g, ctx, 'die result table unreadable');
-    const r = rolls.length ? Math.max(...rolls) : 0;
-    const i = rs.findIndex(([lo, hi]) => r >= lo && r <= hi);
+    const rd = e.rd || RRD.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
+    if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'roll_die: ' + String(rd.unread).slice(0, 80)); }
+    if (rd.form === 'planar' && !ctx.announcing) return rollPlanar(g, rd.n || 1, ctx);
+    if (rd.form !== 'roll' || ctx.announcing) return false;   // 'advantage' / 'planar_advantage': replacements the rolls read (def.diceAdvantage / def.planarAdvantage)
+    const rolls = rollDiceN(g, rd.n, rd.sides, ctx);
+    const kept = rd.keep === 'high' ? [Math.max(...rolls)] : rolls;
+    if (rd.keep) { ctx.dice = kept; if (rd.sides === 20) ctx.d20 = kept[0]; g.note(`    kept ${kept[0]}`); }
+    if (!rd.table) return true;                 // the result is read by what follows ("equal to the result")
+    const r = kept.length ? Math.max(...kept) : 0;
+    const i = rd.table.findIndex(([lo, hi]) => r >= lo && r <= hi);
     if (i < 0) return true;
-    run(g, opts[i], ctx);
+    run(g, e.modes.options[i], ctx);
     return true;
   },
+  // Coins (705): the reader's form (read/flip_coin.js e.rd). The effects under it are the win's.
   flip_coin(g, e, ctx) {
-    if (ctx.announcing) return false;
-    const c = F.flipCoins(g, ctx, ctx.src);
+    const rd = e.rd || RFC.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
+    if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'flip_coin: ' + String(rd.unread).slice(0, 80)); }
+    if (ctx.announcing || rd.form === 'thumb') return false;   // Krark's Thumb: a replacement flipCoins reads (def.coinThumb)
+    if (rd.may && g.pilot.chooseMay && g.isHuman && !g.pilot.chooseMay(g, ctx, 'flip a coin')) return false;
+    const c = F.flipCoins(g, ctx, ctx.src, { until: rd.form === 'until' });
     if (!c.lost && (e.sub || []).length) run(g, e.sub, ctx);
     return true;
   },
@@ -4983,7 +5045,7 @@ function rollDice(g, m, ctx) {
 }
 function rollDiceN(g, n, sides, ctx) {
   // "If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll" (Barbarian Class, Wyll).
-  const extra = g.bf.some(o => /instead roll that many dice plus one and ignore the lowest roll/i.test(o.def.text || '')) ? 1 : 0;
+  const extra = g.bf.some(o => !o.neutered && o.def.diceAdvantage) ? 1 : 0;   // read/roll_die.js 'advantage'
   let rolls = [];
   for (let i = 0; i < n + extra; i++) rolls.push(1 + Math.floor(g.rng() * sides));
   if (extra) { rolls.sort((a, b) => a - b); rolls = rolls.slice(1); }
@@ -4992,6 +5054,23 @@ function rollDiceN(g, n, sides, ctx) {
   g.note(`    rolled ${rolls.join(', ') || 'nothing'} (d${sides})`);
   for (const r of rolls) g.emit('die_roll', { amount: r, controller: 'you' });
   return rolls;
+}
+
+/**
+ * Roll the planar die (901.3a): one Planeswalker face, one chaos face, four blank. This is no Planechase game: there is no
+ * face-up plane for chaos to ensue on (311.7) and no planeswalking ability (901.8), so no face does anything. Abilities
+ * that trigger whenever a player rolls one or more dice trigger (706.7, 901.9d), with no number (the planar die has none).
+ * Ichor Elixir (def.planarAdvantage): one more die is rolled and one ignored, and an ignored roll never happened (706.6).
+ */
+function rollPlanar(g, n, ctx) {
+  const extra = g.bf.some(o => !o.neutered && o.def.planarAdvantage) ? 1 : 0;
+  const faces = [];
+  for (let i = 0; i < n + extra; i++) { const r = Math.floor(g.rng() * 6); faces.push(r === 0 ? 'planeswalker' : r === 1 ? 'chaos' : 'blank'); }
+  if (extra) faces.splice(faces.indexOf('blank') >= 0 ? faces.indexOf('blank') : 0, 1);   // all faces do the same here
+  ctx.planar = faces;
+  g.note(`    rolled the planar die: ${faces.join(', ')} (no plane: nothing happens)`);
+  for (let i = 0; i < faces.length; i++) g.emit('die_roll', { amount: null, planar: faces[i], controller: 'you' });
+  return true;
 }
 
 const EARTHBEND = /\bearthbend (\d+|x)\b/i;
@@ -5035,7 +5114,13 @@ const RD_EX = require('./read/exile');
 const RFE = require('./read/repeat_for_each');   // P26b: repeat_for_each wording (e.rd)
 const RPR = require('./read/proliferate');   // P26b: how many times (e.rd)
 const RFI = require('./read/fight');   // P26b: who fights whom (e.rd)
-const RGO = require('./read/goad');   // P26c: what is goaded (e.rd)
+const RGO = require('./read/goad');
+const RSK = require('./read/skip_step');
+const RXT = require('./read/extra_turn');
+const RBM = require('./read/become_monarch');
+const RRD = require('./read/roll_die');   // P26c: dice (e.rd)
+const RFC = require('./read/flip_coin');
+const RXC = require('./read/extra_combat');   // P26c: additional combat phases (e.rd)   // P26c: coins (e.rd)   // P26c: who becomes the monarch / takes the initiative (e.rd)   // P26c: extra turns and upkeep steps (e.rd)   // P26c: skipped steps and turns (e.rd)
 // goad's reading; a goad the data filed under another op (a keyword grant, a restriction) is read as a goad of its own
 const GOAD_OF = new WeakMap();
 const goadOf = (e, ctx) => {
@@ -6589,6 +6674,17 @@ function venture(g, which, ctx) {
 }
 // "You take the initiative": venture into Undercity now and at each of your upkeeps while you have it;
 // combat damage to you takes it (game.js damageOpp).
+/** The player who becomes the monarch / takes the initiative (null while announcing, or when unread: a gap is recorded). */
+function crownWho(g, e, ctx) {
+  const rd = e.rd || RBM.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
+  if (rd.unread) { if (!ctx.announcing) skip(g, ctx, e.op + ': ' + String(rd.unread).slice(0, 80)); return null; }
+  if (ctx.tpNow && !ctx.announcing) { const p = ctx.tpNow; return p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null; }   // runList: chosen on the stack
+  if (rd.who === 'you') return ctx.announcing ? null : g;
+  const p = g.table ? chosenPlayer(g, e, ctx) : { self: true };
+  if (ctx.announcing) return null;
+  const h = p && (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null);
+  return h && !h.eliminated ? h : null;
+}
 function takeInitiative(g, ctx) {
   if (g.table) { const was = g.table.initiative; g.table.initiative = g; if (was !== g) g.note('    takes the initiative'); }
   else g.initiative = true;
@@ -7867,7 +7963,7 @@ function runList(g, list, ctx) {
       ctx.prevDid = d0; any = any || d0; continue;
     }
     // Paradox Haze: "that player gets an additional upkeep step after this step".
-    if (e.op === 'skip_step' && /\badditional upkeep step\b/i.test(e.text || '')) {
+    if (e.op === 'skip_step' && (e.rd || RSK.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def) || {}).form === 'extra_upkeep') {
       const ep = (ctx.src && ctx.src.enchantsPlayer) || g;
       if (ctx.announcing || ep !== g) { ctx.prevDid = false; continue; }
       g.note('    an additional upkeep step'); g.emit('upkeep');

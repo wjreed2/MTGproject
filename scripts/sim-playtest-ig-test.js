@@ -229,9 +229,9 @@ console.log('Full Throttle');
   const { t, g, put } = pod([['Full Throttle', 'Hill Giant'], ['Craw Wurm']]);
   const me = g[0];
   lands(me, put, 'Mountain', 6);
-  me.phase = 'main2'; t.active = me;
+  me.phase = 'main2'; t.active = me; me.phaseQ = [];       // the turn's phases still to come (Game#yourTurn): none after main 2
   const r = cast(t, me, put, 'Full Throttle');
-  check('cast in the second main phase: two additional combat phases after it', !!r.info && me.extraPost === 2, me.extraPost);
+  check('cast in the second main phase: two additional combat phases after it', !!r.info && me.phaseQ.join() === 'combat,combat', me.phaseQ);
 }
 
 // ───────────────────────────── Ninja Teen ─────────────────────────────

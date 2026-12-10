@@ -1,0 +1,519 @@
+{
+ "part": "take_initiative",
+ "ops": [
+  "take_initiative"
+ ],
+ "rows": [
+  {
+   "card": "Aarakocra Sneak",
+   "variation": "you take the initiative (ETB): it leaves the player who had it, and you venture into Undercity (725.2)",
+   "text": "When this enters, you take the initiative.",
+   "steps": [
+    {
+     "run": "initiative:op"
+    },
+    {
+     "put": "me:Aarakocra Sneak"
+    },
+    {
+     "fire": "me:Aarakocra Sneak"
+    },
+    {
+     "expect": {
+      "init:me": "init:me",
+      "room:me": "room:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Avenging Hunter",
+   "variation": "you take the initiative (ETB): it leaves the player who had it, and you venture into Undercity (725.2)",
+   "text": "When this enters, you take the initiative.",
+   "steps": [
+    {
+     "run": "initiative:op"
+    },
+    {
+     "put": "me:Avenging Hunter"
+    },
+    {
+     "fire": "me:Avenging Hunter"
+    },
+    {
+     "expect": {
+      "init:me": "init:me",
+      "room:me": "room:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rilsa Rael, Kingpin",
+   "variation": "you take the initiative (ETB): it leaves the player who had it, and you venture into Undercity (725.2)",
+   "text": "When this enters, you take the initiative.",
+   "steps": [
+    {
+     "run": "initiative:op"
+    },
+    {
+     "put": "me:Rilsa Rael, Kingpin"
+    },
+    {
+     "fire": "me:Rilsa Rael, Kingpin"
+    },
+    {
+     "expect": {
+      "init:me": "init:me",
+      "room:me": "room:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sarevok's Tome",
+   "variation": "you take the initiative (ETB): it leaves the player who had it, and you venture into Undercity (725.2)",
+   "text": "When this enters, you take the initiative.",
+   "steps": [
+    {
+     "run": "initiative:op"
+    },
+    {
+     "put": "me:Sarevok's Tome"
+    },
+    {
+     "fire": "me:Sarevok's Tome"
+    },
+    {
+     "expect": {
+      "init:me": "init:me",
+      "room:me": "room:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Trailblazer's Torch",
+   "variation": "you take the initiative (ETB): it leaves the player who had it, and you venture into Undercity (725.2)",
+   "text": "When this enters, you take the initiative.",
+   "steps": [
+    {
+     "run": "initiative:op"
+    },
+    {
+     "put": "me:Trailblazer's Torch"
+    },
+    {
+     "fire": "me:Trailblazer's Torch"
+    },
+    {
+     "expect": {
+      "init:me": "init:me",
+      "room:me": "room:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bloodboil Sorcerer",
+   "variation": "you take the initiative (ETB): it leaves the player who had it, and you venture into Undercity (725.2)",
+   "text": "When this enters, you take the initiative.",
+   "steps": [
+    {
+     "run": "initiative:op"
+    },
+    {
+     "put": "me:Bloodboil Sorcerer"
+    },
+    {
+     "fire": "me:Bloodboil Sorcerer"
+    },
+    {
+     "expect": {
+      "init:me": "init:me",
+      "room:me": "room:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Caves of Chaos Adventurer",
+   "variation": "you take the initiative (ETB): it leaves the player who had it, and you venture into Undercity (725.2)",
+   "text": "When this enters, you take the initiative.",
+   "steps": [
+    {
+     "run": "initiative:op"
+    },
+    {
+     "put": "me:Caves of Chaos Adventurer"
+    },
+    {
+     "fire": "me:Caves of Chaos Adventurer"
+    },
+    {
+     "expect": {
+      "init:me": "init:me",
+      "room:me": "room:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Feywild Caretaker",
+   "variation": "you take the initiative (ETB): it leaves the player who had it, and you venture into Undercity (725.2)",
+   "text": "When this enters, you take the initiative.",
+   "steps": [
+    {
+     "run": "initiative:op"
+    },
+    {
+     "put": "me:Feywild Caretaker"
+    },
+    {
+     "fire": "me:Feywild Caretaker"
+    },
+    {
+     "expect": {
+      "init:me": "init:me",
+      "room:me": "room:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Goliath Paladin",
+   "variation": "you take the initiative (ETB): it leaves the player who had it, and you venture into Undercity (725.2)",
+   "text": "When this enters, you take the initiative.",
+   "steps": [
+    {
+     "run": "initiative:op"
+    },
+    {
+     "put": "me:Goliath Paladin"
+    },
+    {
+     "fire": "me:Goliath Paladin"
+    },
+    {
+     "expect": {
+      "init:me": "init:me",
+      "room:me": "room:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Passageway Seer",
+   "variation": "you take the initiative (ETB): it leaves the player who had it, and you venture into Undercity (725.2)",
+   "text": "When this enters, you take the initiative.",
+   "steps": [
+    {
+     "run": "initiative:op"
+    },
+    {
+     "put": "me:Passageway Seer"
+    },
+    {
+     "fire": "me:Passageway Seer"
+    },
+    {
+     "expect": {
+      "init:me": "init:me",
+      "room:me": "room:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ravenloft Adventurer",
+   "variation": "you take the initiative (ETB): it leaves the player who had it, and you venture into Undercity (725.2)",
+   "text": "When this enters, you take the initiative.",
+   "steps": [
+    {
+     "run": "initiative:op"
+    },
+    {
+     "put": "me:Ravenloft Adventurer"
+    },
+    {
+     "fire": "me:Ravenloft Adventurer"
+    },
+    {
+     "expect": {
+      "init:me": "init:me",
+      "room:me": "room:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Seasoned Dungeoneer",
+   "variation": "you take the initiative (ETB): it leaves the player who had it, and you venture into Undercity (725.2)",
+   "text": "When this enters, you take the initiative.",
+   "steps": [
+    {
+     "run": "initiative:op"
+    },
+    {
+     "put": "me:Seasoned Dungeoneer"
+    },
+    {
+     "fire": "me:Seasoned Dungeoneer"
+    },
+    {
+     "expect": {
+      "init:me": "init:me",
+      "room:me": "room:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stirring Bard",
+   "variation": "you take the initiative (ETB): it leaves the player who had it, and you venture into Undercity (725.2)",
+   "text": "When this enters, you take the initiative.",
+   "steps": [
+    {
+     "run": "initiative:op"
+    },
+    {
+     "put": "me:Stirring Bard"
+    },
+    {
+     "fire": "me:Stirring Bard"
+    },
+    {
+     "expect": {
+      "init:me": "init:me",
+      "room:me": "room:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tomb of Horrors Adventurer",
+   "variation": "you take the initiative (ETB): it leaves the player who had it, and you venture into Undercity (725.2)",
+   "text": "When this enters, you take the initiative.",
+   "steps": [
+    {
+     "run": "initiative:op"
+    },
+    {
+     "put": "me:Tomb of Horrors Adventurer"
+    },
+    {
+     "fire": "me:Tomb of Horrors Adventurer"
+    },
+    {
+     "expect": {
+      "init:me": "init:me",
+      "room:me": "room:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Underdark Explorer",
+   "variation": "you take the initiative (ETB): it leaves the player who had it, and you venture into Undercity (725.2)",
+   "text": "When this enters, you take the initiative.",
+   "steps": [
+    {
+     "run": "initiative:op"
+    },
+    {
+     "put": "me:Underdark Explorer"
+    },
+    {
+     "fire": "me:Underdark Explorer"
+    },
+    {
+     "expect": {
+      "init:me": "init:me",
+      "room:me": "room:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Undermountain Adventurer",
+   "variation": "you take the initiative (ETB): it leaves the player who had it, and you venture into Undercity (725.2)",
+   "text": "When this enters, you take the initiative.",
+   "steps": [
+    {
+     "run": "initiative:op"
+    },
+    {
+     "put": "me:Undermountain Adventurer"
+    },
+    {
+     "fire": "me:Undermountain Adventurer"
+    },
+    {
+     "expect": {
+      "init:me": "init:me",
+      "room:me": "room:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vicious Battlerager",
+   "variation": "you take the initiative (ETB): it leaves the player who had it, and you venture into Undercity (725.2)",
+   "text": "When this enters, you take the initiative.",
+   "steps": [
+    {
+     "run": "initiative:op"
+    },
+    {
+     "put": "me:Vicious Battlerager"
+    },
+    {
+     "fire": "me:Vicious Battlerager"
+    },
+    {
+     "expect": {
+      "init:me": "init:me",
+      "room:me": "room:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "White Plume Adventurer",
+   "variation": "you take the initiative (ETB): it leaves the player who had it, and you venture into Undercity (725.2)",
+   "text": "When this enters, you take the initiative.",
+   "steps": [
+    {
+     "run": "initiative:op"
+    },
+    {
+     "put": "me:White Plume Adventurer"
+    },
+    {
+     "fire": "me:White Plume Adventurer"
+    },
+    {
+     "expect": {
+      "init:me": "init:me",
+      "room:me": "room:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Aarakocra Sneak",
+   "variation": "combat damage to the player with the initiative takes it, and its new holder ventures (725.2)",
+   "text": "When this creature enters, you take the initiative.",
+   "steps": [
+    {
+     "put": "me:Aarakocra Sneak"
+    },
+    {
+     "fire": "me:Aarakocra Sneak"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "run": "hit:op:me:Hill Giant"
+    },
+    {
+     "expect": {
+      "init:op": "init:op",
+      "room:op": "room:op"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Loot Dispute",
+   "variation": "you take the initiative and create a Treasure",
+   "text": "When this enchantment enters, you take the initiative and create a Treasure token.",
+   "steps": [
+    {
+     "put": "me:Loot Dispute"
+    },
+    {
+     "fire": "me:Loot Dispute"
+    },
+    {
+     "expect": {
+      "init:me": "init:me",
+      "room:me": "room:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Undercellar Sweep",
+   "variation": "you take the initiative (enchantment ETB)",
+   "text": "When this enchantment enters, you take the initiative.",
+   "steps": [
+    {
+     "put": "me:Undercellar Sweep"
+    },
+    {
+     "fire": "me:Undercellar Sweep"
+    },
+    {
+     "expect": {
+      "init:me": "init:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dungeoneer's Pack",
+   "variation": "you take the initiative, gain 3 life, draw (the activated ability's effects)",
+   "text": "{2}, {T}, Sacrifice this artifact: You take the initiative, gain 3 life, draw a card, and create a Treasure token.",
+   "steps": [
+    {
+     "put": "me:Dungeoneer's Pack"
+    },
+    {
+     "run": "runAct:me:Dungeoneer's Pack"
+    },
+    {
+     "expect": {
+      "init:me": "init:me",
+      "room:me": "room:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Explore the Underdark",
+   "variation": "you take the initiative (spell, after a land search)",
+   "text": "Search your library for up to two basic land cards and/or Gate cards, put them onto the battlefield tapped, then shuffle. You take the initiative.",
+   "steps": [
+    {
+     "cast": "me:Explore the Underdark"
+    },
+    {
+     "expect": {
+      "init:me": "init:me",
+      "room:me": "room:me"
+     }
+    }
+   ]
+  },
+  {
+   "card": "From the Catacombs",
+   "variation": "you take the initiative (spell, after a reanimation)",
+   "text": "Put target creature card from a graveyard onto the battlefield under your control with a corpse counter on it. You take the initiative.",
+   "steps": [
+    {
+     "graveyard": "op:Hill Giant"
+    },
+    {
+     "cast": "me:From the Catacombs"
+    },
+    {
+     "expect": {
+      "init:me": "init:me"
+     }
+    }
+   ]
+  }
+ ]
+}

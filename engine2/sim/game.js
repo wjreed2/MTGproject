@@ -585,7 +585,7 @@ class Game {
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
         if (e.op === 'prevent_damage') { const pr = PD.read(e, rec.a, d); if (pr.unread) this.skip(d.name, 'damage prevention not read: ' + String(pr.unread).slice(0, 80)); continue; }   // prevent.js applies the fields
         if (e.op === 'cant_lose' && /^you can'?t lose the game(?: and your opponents can'?t win the game)?\.?$/i.test(String(e.text || rec.a.text || '').trim())) continue;   // Table#eliminate / #declare, Game#lose
-        if ((!STATIC_OPS.has(e.op) || (e.op === 'set_pt' && !(e.rd && e.rd.form))) && !(e.op === 'skip_step' && /^skip your draw step\.?$/i.test(String(e.text || '').trim()))) this.skip(d.name, 'static ' + e.op + ': ' + (e.text || rec.a.text || '').slice(0, 80));   // the draw step skip is read in the draw step
+        if ((!STATIC_OPS.has(e.op) || (e.op === 'set_pt' && !(e.rd && e.rd.form))) && !(e.op === 'skip_step' && e.rd && e.rd.form === 'static')) this.skip(d.name, 'static ' + e.op + ': ' + (e.text || rec.a.text || '').slice(0, 80));   // the draw step skip is read in the draw step
         else if (e.op === 'pump' && (PUMP.of(e, rec.a.text).unread || PUMP.of(e, rec.a.text).double || PUMP.of(e, rec.a.text).switch || PUMP.of(e, rec.a.text).colour)) this.skip(d.name, 'static pump not read: ' + (e.text || rec.a.text || '').slice(0, 80));
         else if (e.op === 'pump' && PUMP.of(e, rec.a.text).amount && !PUMP.of(e, rec.a.text).xs && F.quantity(this, PUMP.of(e, rec.a.text).n || e.n, { src: obj }, null) == null) this.skip(d.name, 'static pump with a formula: ' + ((e.n && e.n.formula) || '').slice(0, 80));
       }
@@ -1796,6 +1796,8 @@ class Game {
     if (info && info.commander) { const by = opp.cmdBy || (opp.cmdBy = new Map()), k = (info.src && (info.src.ownerCard ? info.src.ownerCard.card : info.src)) || 'cmd'; by.set(k, (by.get(k) || 0) + n); opp.cmdDmg = Math.max(...by.values()); }
     // Combat damage to the player with the initiative takes it.
     if (info && info.combat && this.table && opp.game && this.table.initiative === opp.game && !this.over) effects.takeInitiative(this, { src: info.src });
+    // Combat damage to the monarch takes the crown (724.2).
+    if (info && info.combat && opp.game && opp.game.you.monarch && !this.you.monarch && !this.over) this.becomeMonarch();
     this.turnDamage += n;
     // "Whenever <a player> loses life": the losing player's event (forwarded to the other seats as an opponent's: Table#forward);
     // a goldfish opponent has no seat of its own, so its loss is heard here
@@ -6253,8 +6255,8 @@ class Game {
     this.setup();
     this.openingHandActions(true);
     for (this.turn = 1; this.turn <= this.opts.maxTurns && !this.over; this.turn++) {
-      this.yourTurn(false);
-      while (this.you.extraTurns > 0 && !this.over) { this.you.extraTurns--; this.yourTurn(true); }
+      if (!this.skipsTurn()) this.yourTurn(false);
+      while (this.you.extraTurns > 0 && !this.over) { this.you.extraTurns--; if (!this.skipsTurn()) this.yourTurn(true); }
       for (const opp of this.opps) { if (this.over) break; if (!opp.dead) this.oppTurn(opp); }
       if (this.over) break;
     }
@@ -6285,28 +6287,28 @@ class Game {
     // Phasing (702.26a, 502.2): each permanent with phasing phases out as the phased-out ones phase in, at once (so one
     // that phases in now does not phase straight out). Printed or granted (Cloak of Invisibility, Teferi's Curse, Shimmer).
     const phasing = this.bf.filter(o => !o.neutered && this.hasKw(o, 'phasing'));
-    this.untapStep();
+    if (this.skipsStep('untap')) this.note('untap step skipped'); else this.untapStep();
     if (this.shielded) { this.shielded = false; this.note('permanents phase back in'); }
     if (this.phased && this.phased.length) { const wait = this.phased.filter(o => o.phasedWith && o.phasedWith !== this); for (const o of this.phased.splice(0)) if (o.zone === 'phased' && !wait.includes(o)) { o.zone = 'battlefield'; this.you.battlefield.push(o); this.note(`${o.def.name} phases in`); } this.phased.push(...wait); this.dirty(); if (this.table) this.table.crossDirty = true; }
     // Another player's Aura or Equipment that phased out with one of our permanents phases in with it (702.26g).
     if (this.table) for (const h of this.table.games) if (h !== this && h.phased && h.phased.some(o => o.phasedWith === this)) { for (const o of h.phased.filter(x => x.phasedWith === this)) { h.phased.splice(h.phased.indexOf(o), 1); o.phasedWith = null; if (o.zone === 'phased') { o.zone = 'battlefield'; h.you.battlefield.push(o); h.note(`${o.def.name} phases in`); } } h.dirty(); this.table.crossDirty = true; }
     if (phasing.length) this.phaseOutWith(phasing);
     this.emit('turn_begins'); this.flush();
-    this._phase('upkeep'); this.emit('upkeep');
-    if ((this.table ? this.table.initiative === this : this.initiative) && !this.over) { this.note('  the initiative: venture into Undercity'); effects.venture(this, 'Undercity', { src: this.you.command[0] || this.bf[0] }); }
-    // Suspended cards (702.62a): "at the beginning of your upkeep, if this card is suspended, remove a time counter from it",
-    // a triggered ability of each suspended card you own (Game#suspendTick)
-    this.suspendUpkeep();
+    this._phase('upkeep');
+    const skipUp = this.skipsStep('upkeep');
+    if (skipUp) this.note('upkeep step skipped'); else this.emit('upkeep');
+    this._upkeepTriggers();
     if (this.emblems) for (const em of this.emblems) { const m = /at the beginning of your upkeep, this emblem deals (\d+) damage to you/i.exec(em.text || ''); if (m) { this.note(`emblem (${em.from}): ${m[1]} damage`); this.loseLife(+m[1]); } }
     if (this.atUpkeep && this.atUpkeep.length) this.runAt(this.atUpkeep);        // "…at the beginning of the next upkeep"
     if (this.table && this.table.nextUpkeep.length) this.runAt(this.table.nextUpkeep);
     this.flush();
     this._phase('draw');
     // "Skip your draw step."
-    if (this.bf.some(o => /(^|\n)skip your draw step/i.test(o.def.text || ''))) this.note('draw step skipped');
+    if (this.skipsStep('draw')) this.note('draw step skipped');
     else { this.emit('draw_step'); this.draw(1, { drawStep: true }); }
     this.flush();
     if (this.over) return this._endTurnStats();
+    this.phaseQ = ['combat', 'main2'];                                           // the phases after main 1 (500.8); extra ones go in as main 1 makes them
     this._phase('main1');
     this.runAtMain(false);                                                       // "…at the beginning of your next main phase" (Mana Drain)
     this.radStep();
@@ -6320,11 +6322,17 @@ class Game {
       this.flush();
     }
     this.pilot.mainPhase(this); this.flush();
-    for (let c = 0; c <= this.extraCombats && c < 6 && !this.over; c++) this.combatPhase(c);
-    if (!this.over) { this._phase('main2'); this.runAtMain(true); this.emit('postcombat_main'); this.flush(); this.pilot.mainPhase(this); this.flush(); }
-    // additional combat phases after the second main phase (Full Throttle cast there); no main phase follows them (505.1a)
-    for (let c = 0; c < (this.extraPost || 0) && c < 6 && !this.over; c++) this.combatPhase(this.extraCombats + 1 + c);
-    this.extraPost = 0;
+    if (this.skipNext && this.skipNext.all_combat > 0) { this.skipNext.all_combat--; this.noCombatKey = this.turnKey; }
+    // The phases after the first main phase (500.8): additional phases go in right after the phase that made them
+    // (Game#addPhases), the most recently made first; an additional main phase is a postcombat main phase (505.1a).
+    let ci = 0, n = 0;
+    while (this.phaseQ.length && !this.over && n++ < 30) {
+      const ph = this.phaseQ.shift();
+      if (ph === 'combat') { if (ci >= 8) continue; if (this.skipsCombat()) { this.note('combat phase skipped'); continue; } this.combatPhase(ci++); }
+      else if (ph === 'upkeep') { this._phase('upkeep'); this.note('additional upkeep step'); this.emit('upkeep'); this._upkeepTriggers(); this.flush(); }   // Obeka (500.8)
+      else { this._phase('main2'); if (ph === 'main2') this.runAtMain(true); this.emit('postcombat_main'); this.flush(); this.pilot.mainPhase(this); this.flush(); }
+    }
+    this.phaseQ = null;
     if (!this.over) {
       this._phase('end'); this.emit('end_step'); this.flush();
       if (this.you.monarch && !this.over) { this.note('    monarch: draw a card'); this.draw(1); this.flush(); }
@@ -6384,6 +6392,45 @@ class Game {
     }
     if (!this.over) { this.emit('end_step', { controller: 'opp', opp }); this.flush(); }
     this.actingOpp = null;
+  }
+  /**
+   * Skipping (500.11, 614.10): a one-shot "skips their next <step>" (this.skipNext, read/skip_step.js 'next') is used up by the
+   * first such step; a permanent's "skip your draw step" / "players skip their untap steps" (def.skipStatic) skips every one.
+   */
+  skipsStep(step) {
+    if (this.skipNext && this.skipNext[step] > 0) { this.skipNext[step]--; return true; }
+    for (const h of this.table ? this.table.games : [this]) for (const o of h.bf) for (const r of (!o.neutered && o.def.skipStatic) || []) if (r.step === step && (r.who === 'all' || h === this)) return true;
+    return false;
+  }
+  /** Is this combat phase skipped? (the next one, the next one this turn, or every one of this turn) */
+  skipsCombat() {
+    if (this.noCombatKey === this.turnKey) return true;
+    const k = this.table ? this.table.turnId() : this.turnKey;
+    if (this.skipNext && this.skipNext.combat_now === k) { this.skipNext.combat_now = null; return true; }
+    if (this.skipNext && this.skipNext.combat > 0) { this.skipNext.combat--; return true; }
+    return false;
+  }
+  /** "Skip your next turn" (500.11): used up by the next turn this player would take. */
+  skipsTurn() { if (this.skipNext && this.skipNext.turn > 0) { this.skipNext.turn--; this.note('turn skipped'); return true; } return false; }
+  /**
+   * Additional phases (500.8, read/extra_combat.js): `phases` ('combat' / 'main') go in right after the current phase
+   * (where 'after_first_combat': after the turn's first combat phase; 'after_main2': after the second main phase).
+   */
+  /** The upkeep's own triggered abilities beyond Game#emit('upkeep'): the initiative's venture (725.2), suspend (702.62a). */
+  _upkeepTriggers() {
+    if ((this.table ? this.table.initiative === this : this.initiative) && !this.over) { this.note('  the initiative: venture into Undercity'); effects.venture(this, 'Undercity', { src: this.you.command[0] || this.bf[0] }); }
+    // Suspended cards (702.62a): "at the beginning of your upkeep, if this card is suspended, remove a time counter from it",
+    // a triggered ability of each suspended card you own (Game#suspendTick)
+    this.suspendUpkeep();
+  }
+  addPhases(phases, where) {
+    const q = this.phaseQ;
+    if (!q) return false;
+    let at = 0;
+    if (where === 'after_first_combat' && this.phase !== 'combat') { at = q.indexOf('combat') + 1; if (at === 0) return false; }
+    else if (where === 'after_main2' && this.phase !== 'main2') { at = q.indexOf('main2') + 1; if (at === 0) return false; }
+    q.splice(at, 0, ...phases);
+    return true;
   }
   combatPhase(index) {
     this._phase('combat');
@@ -6554,7 +6601,7 @@ class Game {
       } });
       if (this.table) { this.table.step = 'damage'; this.table.settle(); }
       // Combat damage to the monarch takes the crown.
-      for (const [, , opp] of hits) if (opp && opp.game && opp.game.you.monarch && !this.you.monarch) this.becomeMonarch();
+      for (const [, , opp] of hits) if (opp && opp.game && opp.game.you.monarch && !this.you.monarch) this.becomeMonarch();   // (also in damageOpp: a hit that did not pass through it)
       for (const [o, amount, opp] of hits) this.emit('deal_combat_damage', { obj: o, amount, opp });
       // Poisonous N (702.70a): "Whenever this creature deals combat damage to a player, that player gets N poison counters."
       // One trigger per instance (printed or granted: Virulent Sliver, Snake Cult Initiation), each with its own N.

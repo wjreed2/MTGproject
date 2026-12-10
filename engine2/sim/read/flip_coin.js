@@ -1,0 +1,50 @@
+'use strict';
+// Reader for the part flip_coin (P26c, 10 Dec): how a coin is flipped (705), read once when the card is loaded.
+// effects.js OPS.flip_coin and filter.js flipCoins read e.rd / def.coinThumb only:
+//
+//   form   'one'    "flip a coin" (the effects under it are the win's; "if you lose the flip" is a branch of its own)
+//          'until'  "flip a coin until you lose a flip" (ctx.coin.w: the flips won, for "for each flip you won")
+//          'thumb'  Krark's Thumb: "if you would flip a coin, instead flip two coins and ignore one" (def.coinThumb: a win is
+//                   3 in 4, the player keeping the better coin)
+//   may    "you may flip a coin" (the AI flips; the person is asked)
+//   unread the words, when not understood (the handler records a gap and does nothing): several coins ("flip five coins",
+//          "flip a coin for each …"), each player flips, "a number of times", Edgar's two-headed coin.
+
+const { lc, sentences } = require('./clauses');
+const VERB = /\bflips? (?:a|two|three|four|five|that many|\d+) coins?\b|\bflip a coin\b/;
+
+function readWords(s) {
+  s = s.replace(/^then /, '').replace(/^.*?(?:,|\band) then (?=flip a coin\b)/, '').replace(/^.*?, (?=flip a coin\b)/, '').trim();
+  if (/^if you would flip a coin, instead flip two coins and ignore one$/.test(s)) return { form: 'thumb' };
+  if (/^flip a coin(?:\. (?:if you (?:win|lose) the flip|for each flip you won).*)?$/.test(s)) return { form: 'one', may: false };
+  if (/^you may flip a coin$/.test(s)) return { form: 'one', may: true };
+  if (/^flip a coin until you lose a flip$/.test(s)) return { form: 'until', may: false };
+  return null;
+}
+
+function read(e, a, def) {
+  if (!e || e.op !== 'flip_coin') return null;
+  const own = lc(e.text).replace(/\.$/, '');
+  let s = own && VERB.test(own) ? own : '';
+  if (!s && a && a.text) { const hit = sentences(a.text).map(x => x.replace(/\.$/, '')).filter(x => VERB.test(x)); if (hit.length === 1) s = hit[0]; }
+  if (a && a.kind === 'replacement' && a.text) s = lc(a.text).replace(/\.$/, '');
+  if (!s && !lc(a && a.text) && !own) s = 'flip a coin';                      // no words anywhere: the data's fields alone
+  const key = s + '|' + ((def && def.name) || '');
+  if (e.rd && e.rd.key === key) return e.rd;
+  const rd = (s && readWords(s)) || { unread: s || lc(a && a.text) || '(no words)' };
+  rd.key = key;
+  Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
+  return rd;
+}
+
+function parse(def) {
+  if (!def) return def;
+  const { listOf } = require('./clauses');
+  def.coinThumb = false;
+  for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
+    const a = rec && (rec.a || rec); if (!a) continue;
+    for (const e of listOf(a.effects, [])) if (e.op === 'flip_coin') { const rd = read(e, a, def); if (rd && rd.form === 'thumb') def.coinThumb = true; }
+  }
+  return def;
+}
+module.exports = { read, parse, readWords };
