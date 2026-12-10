@@ -3302,6 +3302,494 @@
      "Hill Giant"
     ]
    }
+  },
+  {
+   "card": "Mystical Teachings",
+   "variation": "find: an instant card or a card with flash (the flash creature)",
+   "text": "Search your library for an instant card or a card with flash, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Ambush Viper"
+      ]
+     }
+    },
+    {
+     "cast": "me:Mystical Teachings"
+    },
+    {
+     "where": {
+      "me:Ambush Viper": "hand",
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Ambush Viper",
+     "Lightning Bolt"
+    ]
+   }
+  },
+  {
+   "card": "Mystical Teachings",
+   "variation": "find: an instant card or a card with flash (the instant)",
+   "text": "Search your library for an instant card or a card with flash, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "cast": "me:Mystical Teachings"
+    },
+    {
+     "where": {
+      "me:Lightning Bolt": "hand",
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Ambush Viper",
+     "Lightning Bolt"
+    ]
+   }
+  },
+  {
+   "card": "Shield-Wall Sentinel",
+   "variation": "find: a creature card with defender",
+   "text": "When this creature enters, you may search your library for a creature card with defender, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Wall of Omens"
+      ]
+     }
+    },
+    {
+     "put": "me:Shield-Wall Sentinel"
+    },
+    {
+     "where": {
+      "me:Wall of Omens": "hand",
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Wall of Omens"
+    ]
+   }
+  },
+  {
+   "card": "Mwonvuli Beast Tracker",
+   "variation": "find: a creature card with one of four keywords (reach)",
+   "text": "When this creature enters, search your library for a creature card with deathtouch, hexproof, reach, or trample and reveal it. Shuffle and put that card on top.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Serra Angel",
+       "Giant Spider"
+      ]
+     }
+    },
+    {
+     "put": "me:Mwonvuli Beast Tracker"
+    },
+    {
+     "where": {
+      "me:Giant Spider": "library",
+      "me:Serra Angel": "library"
+     }
+    },
+    {
+     "libTop": {
+      "me": [
+       "Giant Spider"
+      ]
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel",
+     "Giant Spider"
+    ]
+   }
+  },
+  {
+   "card": "Phantom Carriage",
+   "variation": "find: a card with flashback or disturb; to graveyard",
+   "text": "When this creature enters, you may search your library for a card with flashback or disturb, put it into your graveyard, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Lightning Bolt",
+       "Think Twice"
+      ]
+     }
+    },
+    {
+     "put": "me:Phantom Carriage"
+    },
+    {
+     "where": {
+      "me:Think Twice": "graveyard",
+      "me:Lightning Bolt": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Lightning Bolt",
+     "Think Twice"
+    ]
+   }
+  },
+  {
+   "card": "Transit Mage",
+   "variation": "find: an artifact card with mana value 4 or 5",
+   "text": "When this creature enters, you may search your library for an artifact card with mana value 4 or 5, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Sol Ring",
+       "Solemn Simulacrum"
+      ]
+     }
+    },
+    {
+     "put": "me:Transit Mage"
+    },
+    {
+     "where": {
+      "me:Solemn Simulacrum": "hand",
+      "me:Sol Ring": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Sol Ring",
+     "Solemn Simulacrum"
+    ]
+   }
+  },
+  {
+   "card": "Tallowisp",
+   "variation": "find: an Aura card with enchant creature",
+   "text": "Whenever you cast a Spirit or Arcane spell, you may search your library for an Aura card with enchant creature, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Tallowisp"
+    },
+    {
+     "search": {
+      "me": [
+       "Wild Growth",
+       "Pacifism"
+      ]
+     }
+    },
+    {
+     "fire": "me:Tallowisp",
+     "accept": true
+    },
+    {
+     "where": {
+      "me:Pacifism": "hand",
+      "me:Wild Growth": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Wild Growth",
+     "Pacifism"
+    ]
+   }
+  },
+  {
+   "card": "Rootless Yew",
+   "variation": "find: a creature card with power or toughness 6 or greater",
+   "text": "When this creature dies, search your library for a creature card with power or toughness 6 or greater, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Rootless Yew"
+    },
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Protean Hulk"
+      ]
+     }
+    },
+    {
+     "leave": "me:Rootless Yew"
+    },
+    {
+     "where": {
+      "me:Protean Hulk": "hand",
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Protean Hulk"
+    ]
+   }
+  },
+  {
+   "card": "Remembrance",
+   "variation": "find: a card with the same name as the creature that died",
+   "text": "Whenever a nontoken creature you control dies, you may search your library for a card with the same name as that creature, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Remembrance"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "search": {
+      "me": [
+       "Llanowar Elves",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "leave": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "library"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 1
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant x2",
+     "Llanowar Elves"
+    ]
+   }
+  },
+  {
+   "card": "Gate to the Afterlife",
+   "variation": "zones: your graveyard, hand, and/or library (found in hand); if the library is searched, shuffle",
+   "text": "Search your graveyard, hand, and/or library for a card named God-Pharaoh's Gift and put it onto the battlefield. If you search your library this way, shuffle.",
+   "steps": [
+    {
+     "put": "me:Gate to the Afterlife"
+    },
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Hill Giant",
+      "me:Hill Giant",
+      "me:Hill Giant",
+      "me:Hill Giant",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "handCards": {
+      "me": [
+       "God-Pharaoh's Gift"
+      ]
+     }
+    },
+    {
+     "markShuffle": true
+    },
+    {
+     "search": {
+      "me": [
+       "God-Pharaoh's Gift"
+      ]
+     }
+    },
+    {
+     "activate": "me:Gate to the Afterlife"
+    },
+    {
+     "where": {
+      "me:God-Pharaoh's Gift": "battlefield"
+     }
+    },
+    {
+     "shuffled": {
+      "me": true
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant x6",
+     "God-Pharaoh's Gift"
+    ]
+   }
+  },
+  {
+   "card": "Kassandra, Eagle Bearer",
+   "variation": "zones: your graveyard, hand, and library (found in the graveyard)",
+   "text": "When Kassandra enters, search your graveyard, hand, and library for a card named The Spear of Leonidas, put it onto the battlefield, then shuffle.",
+   "steps": [
+    {
+     "graveyard": "me:The Spear of Leonidas"
+    },
+    {
+     "search": {
+      "me": [
+       "The Spear of Leonidas"
+      ]
+     }
+    },
+    {
+     "put": "me:Kassandra, Eagle Bearer"
+    },
+    {
+     "where": {
+      "me:The Spear of Leonidas": "battlefield"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "The Spear of Leonidas"
+    ]
+   }
+  },
+  {
+   "card": "Walk with the Ancestors",
+   "variation": "discover 4 filed as a search: a land passed to the bottom, the first nonland of mana value 4 or less cast free",
+   "text": "Return up to one target permanent card from your graveyard to your hand. Discover 4.",
+   "steps": [
+    {
+     "top": [
+      "me:Forest",
+      "me:Serra Angel",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Walk with the Ancestors"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "battlefield",
+      "me:Serra Angel": "library",
+      "me:Forest": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Forest",
+     "Serra Angel",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Primordial Gnawer",
+   "variation": "discover 3 on a dies trigger: the mana value 4 card passed, the 2 cast free",
+   "text": "When this creature dies, discover 3.",
+   "steps": [
+    {
+     "put": "me:Primordial Gnawer"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "leave": "me:Primordial Gnawer"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Llanowar Elves"
+    ]
+   }
+  },
+  {
+   "card": "Reshape the Earth",
+   "variation": "count: up to ten (a number word past seven)",
+   "text": "Search your library for up to ten land cards, put them onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Island",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "cast": "me:Reshape the Earth"
+    },
+    {
+     "where": {
+      "me:Forest": "battlefield",
+      "me:Island": "battlefield",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Forest": true
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Forest",
+     "Island",
+     "Hill Giant"
+    ]
+   }
   }
  ]
 }

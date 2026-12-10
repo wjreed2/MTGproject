@@ -3511,6 +3511,12 @@ const OPS = {
         if (m.ref && !ref) { g.skip(cardName(ctx), 'search: no "' + m.ref + '" card on record'); continue; }
         env.mv = m.ref ? (ref.mv || 0) + (m.plus || 0) : m.n === 'x' ? (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : m.n;
       }
+      // "with the same name as that creature" (Remembrance): the trigger's object
+      if (rd.find && rd.find.sameName) {
+        const ref = ctx.evt && ctx.evt.obj;
+        if (!ref || !ref.def) { g.skip(cardName(ctx), 'search: no "that creature" on record for the same name'); continue; }
+        env.sameName = (ref.frontDef || ref.def).name;
+      }
       if (rd.find && rd.find.shareColour) env.colours = new Set(who.bf.filter(o => who.isCreature(o) && (!rd.find.shareColour.legendary || o.def.isLegendary)).flatMap(o => o.def.colors || []));
       if (rd.find && rd.find.newType) env.yourTypes = new Set(who.bf.filter(o => who.isCreature(o)).flatMap(o => F.subsOf(who, o)));
       if (rd.find && rd.find.notNamesOf) env.notNames = new Set(who.bf.filter(o => F.hasSub(who, o, rd.find.notNamesOf) || o.def.types.has(rd.find.notNamesOf)).map(o => o.def.name));
@@ -3528,6 +3534,7 @@ const OPS = {
       for (const h of games) if (h !== who) for (const o of h.bf) for (const r of o.def.replacements || []) for (const x of (r.a || r).effects || []) if (x.op === 'search_library' && x.rd && x.rd.form === 'replace' && !o.neutered) pool = pool.slice(0, Math.min(pool.length, x.rd.top));
       if (rd.topN) pool = pool.slice(0, rd.topN);
       if (rd.zones.includes('graveyard')) pool = pool.concat(lib.you.graveyard);
+      if (rd.zones.includes('hand')) pool = pool.concat(lib.you.hand);
       let cands = pool.filter(o => RSL.fits(rd.find, o.def, env));
       let n = rd.n === 'all' ? cands.length : rd.n === 'data' ? F.quantity(g, e.n, ctx, null) : rd.n;
       if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'search: how many'); continue; }
@@ -7998,7 +8005,8 @@ function runList(g, list, ctx) {
         ctx.prevDid = !!army; any = any || !!army; continue;
       } }
     // Discover N: exile from the top until a nonland card with mana value N or less; cast it free (or take it), the rest go to the bottom.
-    { const dm = e.op === 'play_from_zone' && RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).by === 'discover' && e.rd;
+    { const dm = (e.op === 'play_from_zone' && RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).by === 'discover' && e.rd)
+        || (e.op === 'search_library' && e.rd && e.rd.form === 'discover' && e.rd);   // "Discover 4." filed as a search (read/search_library.js)
       if (dm) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         let n = dm.n === 'x' ? F.quantity(g, e.n, ctx, null) : dm.n;

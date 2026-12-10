@@ -38,7 +38,7 @@
 //
 // parse(def) is called from cards.js; read(e, a, def) is also called lazily for effects built at run time.
 
-const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15 };
 const norm = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 const lc = s => norm(s).toLowerCase();
 const numOf = w => (w == null ? null : NUM[w] != null ? NUM[w] : /^\d+$/.test(w) ? +w : w === 'x' ? 'x' : null);
@@ -99,6 +99,8 @@ function descOf(desc) {
   return { alts };
 }
 /** The words after "card(s)": "with mana value 3 or less", "named ~", "with different names" … → fields, or null. */
+// printed keywords a search may ask for ("a creature card with flash"): read off the card's own keywords (def.keywords)
+const FIND_KW = new Set(['flash', 'flying', 'defender', 'flashback', 'disturb', 'eternalize', 'embalm', 'deathtouch', 'hexproof', 'reach', 'trample', 'haste', 'vigilance', 'lifelink', 'menace', 'indestructible', 'first strike', 'double strike']);
 function qualOf(q, find) {
   let s = ' ' + q.trim();
   let m;
@@ -110,7 +112,9 @@ function qualOf(q, find) {
   else if ((m = eat(/\s+with lesser mana value\b/))) find.mv = { op: '<', ref: 'evt', plus: 0 };
   else if ((m = eat(/\s+with mana value less than ~'?s? power\b/))) find.mv = { op: '<', ref: 'selfPower', plus: 0 };
   else if ((m = eat(/\s+with mana value (\d+)\b(?! or)/))) find.mv = { op: '=', n: +m[1] };
+  else if ((m = eat(/\s+with mana value (\d+) or (\d+)\b/))) find.mvIn = [+m[1], +m[2]];   // Transit Mage
   if ((m = eat(/\s+with (power|toughness) (\d+) or (less|greater)/))) find.stat = { k: m[1], op: m[3] === 'less' ? '<=' : '>=', n: +m[2] };
+  else if ((m = eat(/\s+with power or toughness (\d+) or (less|greater)/))) find.statOr = { op: m[2] === 'less' ? '<=' : '>=', n: +m[1] };   // Rootless Yew
   if ((m = eat(/\s+with mana cost ((?:\{[^}]+\}(?:,? or )?)+)/))) find.costs = m[1].split(/,? or /).map(x => x.trim());
   if ((m = eat(/\s+with total mana value (\d+) or less/))) find.totalMv = +m[1];
   if (eat(/\s+that share a land type/)) find.shareLandType = true;
@@ -122,6 +126,15 @@ function qualOf(q, find) {
   else if ((m = eat(/\s+named ([a-z0-9][a-z0-9 ,'-]*?)(?=$| with )/))) find.name = m[1].trim();
   if (eat(/\s+with different names/)) find.diffNames = true;
   if (eat(/\s+with a basic land type/)) find.basicType = true;
+  // "with the same name as that creature" (Remembrance): the trigger's object (the handler's env.sameName; read() keeps
+  // it only for a dies trigger)
+  if (eat(/\s+with the same name as that (?:card|creature)(?=$| )/)) find.sameName = 'that';
+  // "with flash" (Mystical Teachings), "with deathtouch, hexproof, reach, or trample" (Mwonvuli Beast Tracker), "with
+  // flashback or disturb" (Phantom Carriage), "with enchant creature" (Tallowisp): any one of the printed keywords
+  if ((m = eat(/\s+with (enchant creature|(?:(?!or\b)[a-z]+, )*(?!or\b)[a-z]+(?:,? or [a-z]+)?)(?=$| )/))) {
+    const ks = m[1] === 'enchant creature' ? ['enchant:creature'] : m[1].split(/,? or |, /).map(x => x.trim());
+    if (ks.every(k => k.startsWith('enchant:') || FIND_KW.has(k))) find.kw = ks; else s = ' ' + m[0].trim() + ' ' + s;
+  }
   if ((m = eat(/\s+with a different name than each ([a-z]+) you control/) || eat(/\s+that doesn'?t have the same name as an? ([a-z]+) you control/))) find.notNamesOf = m[1].replace(/s$/, '');
   return s.trim() ? null : find;
 }
@@ -129,7 +142,7 @@ function qualOf(q, find) {
 // ---------------------------------------------------------------------------------------------------- the search sentence
 const WHO_RE = /^(?:then )?(?:(you|each player|each opponent|each other player|target player|target opponent|that player|its controller|its owner|their controller|they|he or she) )?(may )?(?:search|searches) /;
 const ZONE_RE = /^(your|their|his or her|its controller's|its owner's|target player's|target opponent's|that player's|an opponent's|each player's|each opponent's) (library and\/or graveyard|graveyard and\/or library|library and graveyard|library|graveyard, hand, and library|graveyard, hand, and\/or library|hand and library|graveyard and library|graveyard|hand)\b/;
-const COUNT = '(up to )?(a|an|one|two|three|four|five|six|seven|x|any number of|that many|\\d+)';
+const COUNT = '(up to )?(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|x|any number of|that many|\\d+)';
 const FIND_RE = new RegExp('^for ' + COUNT + ' (?:(.*?) )??(cards?)(.*?)(?=(?:,|\\.)? (?:and )?(?:then )?(?:reveal|put|puts|exile|exiles|shuffle|shuffles|cast|attach)\\b|, then|\\.|$)');
 
 function searchWords(s, rd) {
@@ -145,6 +158,8 @@ function searchWords(s, rd) {
   rest = rest.slice(z[0].length).trim();
   if (zoneW === 'library') rd.zones = ['library'];
   else if (/^(?:library and\/or graveyard|graveyard and\/or library|library and graveyard|graveyard and library)$/.test(zoneW)) rd.zones = ['library', 'graveyard'];
+  // "Search your graveyard, hand, and/or library for a card named …" (Gate to the Afterlife, Kassandra): your own three zones
+  else if (whoseW === 'your' && /^graveyard, hand,? and(?:\/or)? library$/.test(zoneW)) rd.zones = ['library', 'graveyard', 'hand'];
   else { rd.unread = 'search zones: ' + zoneW; return rd; }
   // whose library, and who searches it
   if (whoseW === 'your') { rd.whose = subj === 'you' ? 'you' : null; rd.searcher = 'owner'; }
@@ -162,6 +177,10 @@ function searchWords(s, rd) {
   let each = null;
   { const em = /^for (?:a|an) ([a-z' -]+?) card,? and(\/or)? (?:a|an) ([a-z' -]+?) card\b/.exec(rest);
     if (em) { const d1 = descOf(em[1]), d2 = descOf(em[3]); if (d1 && d2 && !d1.any && !d2.any) { each = [d1.alts, d2.alts]; rest = 'for ' + (em[2] ? 'up to ' : '') + 'two ' + em[1] + ' or ' + em[3] + ' cards' + rest.slice(em[0].length); } } }
+  // "an instant card or a card with flash" (Mystical Teachings): that type, or any card with that keyword (find.orKw)
+  let orKw = null;
+  { const om = /^(for (?:a|an) [a-z' -]+? card) or a card with ([a-z]+)\b/.exec(rest);
+    if (om && FIND_KW.has(om[2])) { orKw = [om[2]]; rest = om[1] + rest.slice(om[0].length); } }
   rest = rest.replace(/^(for (?:a|an|one) [a-z ,'-]*?)cards? or (?:an? )?(?=(?:[a-z'-]+ ){0,3}cards?\b)/, '$1or ');
   const f = FIND_RE.exec(rest);
   if (!f) { rd.unread = 'search for: ' + rest.slice(0, 60); return rd; }
@@ -172,7 +191,8 @@ function searchWords(s, rd) {
   const find = desc.any ? {} : { alts: desc.alts };
   if (!qualOf(f[5] || '', find)) { rd.unread = 'search qualifier: ' + f[5].trim().slice(0, 50); return rd; }
   if (each) find.each = each;
-  if (desc.any && !find.mv && !find.name && !find.basicType && !find.notNamesOf && !find.totalMv && !find.diffNames && !find.shareColour && !find.notSelf) find.any = true;
+  if (orKw) find.orKw = orKw;
+  if (desc.any && !find.sameName && !find.kw && !find.mvIn && !find.statOr && !find.mv && !find.name && !find.basicType && !find.notNamesOf && !find.totalMv && !find.diffNames && !find.shareColour && !find.notSelf) find.any = true;
   rd.find = find;
   return actions(rest.slice(f[0].length), rd, 'search');
 }
@@ -217,6 +237,9 @@ const PICK_RE = new RegExp('^(?:then )?(?:you may )?(?:(reveal) )?' + COUNT.repl
 
 function pickWords(s, rd) {
   let m;
+  // "Discover 4." (701.57a) filed as a search (Hidden Courtyard, Buried Treasure): the discover code in run() does it
+  // (form 'discover', n); "Discover X, where …" and "discover again for the same value" stay unread
+  if ((m = /^discover (\d+)$/.exec(s))) { rd.form = 'discover'; rd.n = +m[1]; return rd; }
   if (/^(?:you may )?shuffle your library$/.test(s)) { rd.form = 'shuffle'; return rd; }
   if (/^if you search your library this way, shuffle$/.test(s)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
   if ((m = /^(?:then )?(?:and )?(?:you may )?put (?:that card|it) (into your hand|onto the battlefield(?: tapped)?)( and the rest on the bottom of your library in (?:a random|any) order)?$/.exec(s))) {
@@ -318,6 +341,17 @@ function read(e, a, def, done) {
     delete rd._sib; delete rd._sibPre;
     // "Then each player who searched a library this way shuffles" (Tempt with Discovery): each search there is followed by its shuffle
     if (!rd.unread && /\beach player who searched a library this way shuffles\b/.test(at)) rd.shuffle = true;
+    // "For each creature you control, … the same name as that creature" (Doubling Chant): one search per creature, not read
+    if (!rd.unread && rd.find && rd.find.sameName && /\bfor each\b[^.]*\bsame name as that\b/.test(at)) rd.unread = 'search qualifier: the same name as each of several';
+    // your graveyard, hand, and/or library: the library is always searched (the handler pools all three), so "If you search
+    // your library this way, shuffle" shuffles; "attached to this creature" (Boonweaver Giant) is the attach op's, not read here
+    if (!rd.unread && rd.zones && rd.zones.includes('hand')) {
+      if (/\battached to\b/.test(at)) rd.unread = 'search zones: graveyard, hand, and/or library, then attached';
+      else if (/\bif you search your library this way, shuffle\b/.test(at)) rd.shuffle = true;
+    }
+    // only a trigger's own object is on record as "that creature" (Remembrance); a card revealed from hand (Infernal Tutor)
+    // or a target exiled first (Secret Salvage) is not handed to the search: those stay unread
+    if (!rd.unread && rd.find && rd.find.sameName && !/^whenever [^,]*\bcreature\b[^,]*\bdies\b/.test(at)) rd.unread = 'search qualifier: with the same name as that card (no record of that card)';
     // the found cards stay where they are and a later sentence has someone choose among them (Gifts Ungiven, Intuition): not read
     if (!rd.unread && ss.slice(i + 1).some(x => /\bchooses?\b|\bthe chosen cards?\b/.test(x))) rd.unread = 'a player chooses among the found cards: ' + (ss.slice(i + 1).find(x => /\bchooses?\b/.test(x)) || '').slice(0, 50);
     return dataSane(rd, e);
@@ -347,16 +381,21 @@ function parse(def) {
 /** Does card definition `d` fit `find`? env: { mv (the number a ref / X resolved to), selfName, notNames: Set }. */
 function fits(find, d, env) {
   if (!find || find.any) return true;
-  if (find.alts && !find.alts.some(a => altFits(a, d))) return false;
+  const hasKw = k => { const [n, p] = k.split(':'); const kws = d.keywords || new Map(); return p ? kws.has(n) && lc(kws.get(n)) === p : kws.has(n); };
+  if (find.alts && !find.alts.some(a => altFits(a, d)) && !(find.orKw && find.orKw.some(hasKw))) return false;
   if (find.mv) { const n = env.mv; if (n == null) return false; const v = d.mv || 0; if (find.mv.op === '<=' ? v > n : find.mv.op === '<' ? v >= n : find.mv.op === '>=' ? v < n : v !== n) return false; }
   if (find.name) { const want = find.name === 'self' ? lc(env.selfName) : find.name; if (lc(d.name) !== want) return false; }
   if (find.stat) { const v = env.stat ? env.stat(d, find.stat.k) : null; if (v == null || (find.stat.op === '<=' ? v > find.stat.n : v < find.stat.n)) return false; }
+  if (find.mvIn && !find.mvIn.includes(d.mv || 0)) return false;
+  if (find.statOr) { const ok = ['power', 'toughness'].some(k => { const v = env.stat ? env.stat(d, k) : null; return v != null && (find.statOr.op === '<=' ? v <= find.statOr.n : v >= find.statOr.n); }); if (!ok) return false; }
   if (find.costs && !find.costs.includes(lc(d.cost && d.cost.raw))) return false;   // "mana cost {0}": printed {0} only (a card with no mana cost has none, 202.1b)
   if (find.newType && env.yourTypes && (d.subLc || []).some(t => env.yourTypes.has(t))) return false;
   if (find.basicType && !(d.isLand && BASIC_TYPES.some(t => (d.subLc || []).includes(t)))) return false;
   if (find.notNamesOf && env.notNames && env.notNames.has(d.name)) return false;
   if (find.notSelf && lc(d.name) === lc(env.selfName)) return false;
+  if (find.sameName && (!env.sameName || lc(d.name) !== lc(env.sameName))) return false;
   if (find.shareColour && !(d.colors || []).some(c => (env.colours || new Set()).has(c))) return false;
+  if (find.kw && !find.kw.some(hasKw)) return false;
   return true;
 }
 function altFits(a, d) {
