@@ -274,6 +274,27 @@ setInterval(() => {}, 1000);
     await A.emit({ type: 'move', seat: 0, card: { key: '0:5', name: 'Lightning Bolt' }, cards: [{ key: '0:5', name: 'Lightning Bolt' }], from: 'stack', to: 'graveyard', fromSeat: 0, toSeat: 0, text: 'Lightning Bolt resolves', weight: 2 });
     await sleep(20);
     check('…a spell comes off as it leaves the stack', lastShow('stack').length === 0, lastShow('stack'));
+    // a permanent's power / toughness now (counters, lords, a back face): the table's marks, by its card on the table
+    {
+      const ptOp = (pw, tg) => ({ type: 'pt', seat: 0, card: { key: '0:100', name: 'Commander 0' }, power: pw, toughness: tg, weight: 0, text: 'Bot 0\'s Commander 0 is ' + pw + '/' + tg });
+      const marksShown = () => room.shows.filter(x => x.marks).length;
+      const n0 = marksShown();
+      await A.emit(ptOp(5, 4));
+      await sleep(20);
+      let mk = lastShow('marks');
+      check('power / toughness: what the rules say it is now goes to the table as that card\'s mark', marksShown() === n0 + 1 && mk && mk[cmd[0].id] && mk[cmd[0].id].p === 5 && mk[cmd[0].id].t === 4 && mk[cmd[0].id].dmg === 0, mk);
+      await A.emit(ptOp(5, 4));
+      await sleep(20);
+      check('…the same numbers are not sent twice', marksShown() === n0 + 1, marksShown() - n0);
+      await A.emit(ptOp(6, 5));
+      await sleep(20);
+      mk = lastShow('marks');
+      check('…a change is sent', marksShown() === n0 + 2 && mk[cmd[0].id].p === 6 && mk[cmd[0].id].t === 5, mk);
+      A.ptClear({ type: 'move', from: 'battlefield', to: 'graveyard', fromSeat: 0, cards: [{ key: '0:100', name: 'Commander 0' }] });
+      await sleep(20);
+      mk = lastShow('marks');
+      check('…and the mark is taken off when the permanent leaves the battlefield', marksShown() === n0 + 3 && cmd[0].id in mk && mk[cmd[0].id] === null, mk);
+    }
     await A.emit({ type: 'attack', seat: 0, attackers: [{ card: { key: '0:100', name: 'Commander 0' }, defender: 2, target: { kind: 'player', seat: 2, key: 'player:2', name: 'Bot 2' }, power: 2, toughness: 2, keywords: [] }], text: 'Bot 0 attacks', weight: 3 });
     await sleep(20);
     let cb = lastShow('combat');

@@ -248,7 +248,7 @@ function makeHumanPilot(D) {
       const cands = g.you.hand.filter(o => o !== except && (!only || only(o)));
       if (n <= 0 || !cands.length) return [];
       if (forced(cands, n)) return cands.slice(0, n);
-      return D.choose({ what: opts && opts.purpose === 'exile' ? 'exile' : 'discard', text: `${opts && opts.purpose === 'exile' ? 'Exile' : only ? 'Choose' : 'Discard'} ${n === 1 ? 'a card' : n + ' cards'}${only ? ' from your hand' : ''}`, cands, min: n, max: n, dflt: ai.chooseDiscard(g, n, except, opts), private: true });
+      return D.choose({ what: opts && opts.purpose === 'exile' ? 'exile' : opts && opts.purpose === 'library' ? 'library_cards' : 'discard', text: `${opts && opts.purpose === 'exile' ? 'Exile' : opts && opts.purpose === 'library' ? 'Put into your library' : only ? 'Choose' : 'Discard'} ${n === 1 ? 'a card' : n + ' cards'}${only || (opts && opts.purpose === 'library') ? ' from your hand' : ''}`, cands, min: n, max: n, dflt: ai.chooseDiscard(g, n, except, opts), private: true });
     },
     /** "Discard up to N cards" / "any number of cards": the person picks how many and which (min 0). */
     chooseDiscardUpTo(g, n, opts) {
@@ -351,9 +351,9 @@ function makeHumanPilot(D) {
       const r = D.choose({ what: 'targets', purpose: 'land_type', text: `${ctx && ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose the target land (it becomes the basic land type of your choice until end of turn)`, cands, min: 1, max: 1, dflt: d ? [d] : [cands[0]] });
       return (r && r[0]) || null;
     },
-    chooseUntap(g, cands, n) {
+    chooseUntap(g, cands, n, opts) {
       if (!cands.length || n <= 0) return [];
-      if (forced(cands, n)) return cands.slice();
+      if (forced(cands, n) && !(opts && opts.upTo)) return cands.slice();             // "up to N": the person may untap fewer
       const own = cands.filter(o => o.tapped && !g.isForeign(o));                     // the AI's pick: a tapped one of its own
       return D.choose({ what: 'untap', text: `Untap ${n === 1 ? 'a permanent' : 'up to ' + n + ' permanents'}`, cands, min: 0, max: n, dflt: own.length ? ai.chooseUntap(g, own, n) : [] });
     },
@@ -724,6 +724,10 @@ function makeHumanPilot(D) {
       return D.choose({ what: 'targets', purpose: 'delayed_dies', text: `${src ? src.def.name + ': c' : 'C'}hoose a creature. When it dies this turn, the rest happens.`, cands, min: 1, max: 1, dflt: [dflt], source: src })[0] || dflt;
     },
     /** Hinder: the countered card on top of its owner's library (yes) or the bottom (no). */
+    chooseTapOrUntap(g, o, ctx) {
+      const d = ai.chooseTapOrUntap(g, o, ctx);
+      return D.yesno({ what: 'tap_or_untap', card: o, text: `${ctx && ctx.src ? ctx.src.def.name + ': t' : 'T'}ap or untap ${o.def.name}?`, dflt: d === 'tap', yesWord: 'Tap', noWord: 'Untap' }) ? 'tap' : 'untap';
+    },
     tuckOnTop(g, obj, owner) { return D.yesno({ what: 'tuck', card: obj, text: `Put ${obj.def.name} on top of ${owner === g ? 'your' : owner.name + "'s"} library? (no: the bottom)`, dflt: ai.tuckOnTop(g, obj, owner) }); },
     /** "When this creature enters, counter target spell": which spell on the stack. */
     chooseStackSpell(g, items, src) {

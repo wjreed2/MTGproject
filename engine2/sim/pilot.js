@@ -686,7 +686,7 @@ function makePilot(options) {
       // A fog in our own main phase prevents nothing.
       if (!d.isPermanent && /prevent all combat damage that would be dealt/i.test(d.text || '')) return -1;
       // "When this enters, return a creature you control to its owner's hand" with nothing else out only returns itself (Whitemane Lion).
-      if (selfEtb.some(e => e.op === 'bounce' && e.target && e.target.object && e.target.object.controller === 'you' && !/\bmay\b/i.test(e.text || '')) && !g.bf.some(o => g.isCreature(o))) return 0;
+      if (selfEtb.some(e => e.op === 'bounce' && e.target && e.target.object && e.target.object.controller === 'you' && !(e.rd && e.rd.may)) && !g.bf.some(o => g.isCreature(o))) return 0;
     }
     // A ritual is cast for what its mana buys: something in hand (or the commander) that it brings within reach.
     if (ex('ritual') && !d.isPermanent && g.you && !g._ritual && !castTriggers(g, obj)) {
@@ -2194,6 +2194,8 @@ function makePilot(options) {
     },
     /** Hinder: "on your choice of the top or bottom of its owner's library" — an opponent's card to the bottom, ours on top. */
     tuckOnTop(g, obj, owner) { return owner === g; },
+    /** "Tap or untap target permanent" (Twiddle, Derevi): tap another player's untapped permanent, untap one of our own tapped ones. */
+    chooseTapOrUntap(g, o, ctx) { const mine = !g.isForeign(o); return mine ? (o.tapped ? 'untap' : 'tap') : (o.tapped ? 'untap' : 'tap'); },
     chooseStackSpell(g, items) {
       const theirs = items.filter(it => it.g !== g && !(g.table && g.table.uncounterable(it)));
       return theirs.slice().sort((a, b) => spellThreat(g, b.obj) - spellThreat(g, a.obj))[0] || null;

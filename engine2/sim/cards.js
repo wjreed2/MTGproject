@@ -232,6 +232,10 @@ function buildDef(entry) {
   require('./read/search_library').parse(def); // P17: every search wording (whose library, what may be found, where it goes, reveal, shuffle), read once (e.rd)
   require('./read/sacrifice_forced').parse(def); // P16: who sacrifices what, when (e.rd); def.rdSac (can't be sacrificed)
   require('./read/discard').parse(def);         // P18: who discards what, who chooses, how many (e.rd)
+  require('./read/bounce').parse(def);          // P20: every bounce wording (what returns to whose hand, from where, when), read once (e.rd)
+  require('./read/tuck').parse(def);            // P20: every tuck wording (what goes into a library, where in it, in what order), read once (e.rd)
+  require('./read/tap').parse(def);             // P20: every tap wording (what is tapped, frozen, optional), read once (e.rd)
+  require('./read/untap').parse(def);           // P20: every untap wording (what is untapped; untap steps of other players: def.rdUntapSteps), read once (e.rd)
   require('./read/reanimate').parse(def);       // P19: graveyard returns (reanimate + return_from_gy): which cards, from whose graveyard, where to, how (e.rd)
   return def;
 }
