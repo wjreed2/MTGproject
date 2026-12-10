@@ -15,7 +15,7 @@ const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee', 'undaunted', 'ph
   'compleated', 'riot', 'ravenous', 'fabricate', 'backup', 'mobilize', 'squad', 'offspring', 'outlast', 'partner with', 'plot', 'station',
   // P38b: the evergreen and combat keywords (plain; hexproof from <qualities>)
   'trample', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'menace', 'vigilance', 'haste', 'defender', 'hexproof', 'hexproof from',
-  'indestructible', 'flash'];
+  'indestructible', 'flash', 'ward'];
 /** Keywords whose printed form carries a number ("Renown 2"): `name N`. */
 const NUMBERED = new Set(['soulshift', 'renown', 'fading', 'fabricate']);
 
@@ -165,6 +165,7 @@ const SENTENCE = /[.!]["\u201d]?\s*$/;
 const evergreen = name => (def, lines) => {
   const r = plain(name)(def, lines);
   if (!r.unread || def.kwStub) return r;
+  if (!lines.length) return { param: null, restriction: null, cost: null, n: 1 };   // no printed text at all (a face-down or test card): the data's keyword
   const re = new RegExp('\\b' + name + '\\b', 'i');
   const named = lines.filter(l => re.test(l));
   if (named.length && named.every(l => SENTENCE.test(l) && !/\{TK\}|^\s*[\u2022•]/i.test(l))) return { param: null, restriction: null, cost: null, n: 0, notPrinted: true };
@@ -172,6 +173,15 @@ const evergreen = name => (def, lines) => {
 };
 
 const SPECIAL = {
+  // ward [cost] (702.21): the instances and costs from read/ward.js (mana, life, discard, sacrifice, …); ward.js plays them
+  ward(def, lines) {
+    const ws = require('./ward').printed(def);
+    if (ws.length) { const u = ws.find(w => w.unread); return u ? { unread: 'ward—' + u.text } : { param: null, restriction: null, cost: ws[0].text, costs: ws, n: ws.length }; }
+    if (def.kwStub || !lines.length) return { param: null, restriction: null, cost: null, n: 1 };
+    const named = lines.filter(l => /\bward\b/i.test(l));
+    if (named.length && named.every(l => SENTENCE.test(l))) return { param: null, restriction: null, cost: null, n: 0, notPrinted: true, granted: true };
+    return { unread: named[0] || '(no printed line)' };
+  },
   trample: evergreen('trample'), 'first strike': evergreen('first strike'), 'double strike': evergreen('double strike'),
   deathtouch: evergreen('deathtouch'), lifelink: evergreen('lifelink'), menace: evergreen('menace'), vigilance: evergreen('vigilance'),
   haste: evergreen('haste'), defender: evergreen('defender'), indestructible: evergreen('indestructible'), flash: evergreen('flash'),
