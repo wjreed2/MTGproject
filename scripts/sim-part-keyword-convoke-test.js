@@ -73,6 +73,30 @@ const hand = (g, n) => { const o = g.you.library.find(x => x.def.name === n); g.
   const r = rdsOf('Peri Brown', 'convoke');
   check('Peri Brown ("the first historic spell you cast each turn"): flagged', r.length > 0 && r.every(x => x.unread), r);
 }
+{
+  // delve granted to spells (Teval, Arbiter of Virtue "Spells you cast have delve")
+  const { t, g } = pod(['Teval, Arbiter of Virtue', 'Divination', 'Lightning Bolt', 'Opt', 'Grizzly Bears']);
+  for (const n of ['Lightning Bolt', 'Opt', 'Grizzly Bears']) g.move(g.you.library.find(x => x.def.name === n), 'graveyard');
+  const dv = hand(g, 'Divination');
+  const i0 = g.castable(dv, 'hand');
+  check('no Teval: Divination has no delve', i0 && !i0.delve, i0 && i0.delve);
+  put(g, 'Teval, Arbiter of Virtue'); g.dirty();
+  const i1 = g.castable(dv, 'hand');
+  check('Teval: Divination delves its generic {2} from the graveyard', i1 && i1.delve === 2, i1 && i1.delve);
+}
+{
+  // improvise for the next spell (Archway of Innovation): looked at for the cost, used up by the spell it helps
+  const { t, g } = pod(['Divination', 'Opt', 'Bonesplitter']);
+  put(g, 'Bonesplitter'); g.dirty();
+  const dv = hand(g, 'Divination');
+  g.spellNext = [{ key: t.turnId ? t.turnId() : g.turnKey, kw: 'improvise', spell: { type: null, non: null, from: null } }];
+  const i1 = g.castable(dv, 'hand');
+  check('the next spell has improvise: Divination may tap Bonesplitter for {1}', i1 && (i1.convoke || []).some(o => o.def.name === 'Bonesplitter'), i1 && (i1.convoke || []).map(o => o.def.name));
+  check('…looking does not use it up', (g.spellNext || []).length === 1);
+  for (const l of g.bf) if (l.def.isLand) l.tapped = false; g.dirty();
+  g.cast(dv, g.castable(dv, 'hand')); for (let i = 0; i < 3; i++) { t.settle(); t.run(); }
+  check('…cast: used up', !(g.spellNext || []).some(x => x.kw === 'improvise'), g.spellNext);
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -225,8 +225,8 @@ function read(e, a, def) {
   // "Creature spells you cast have convoke" (Dazzling Theater), "Noncreature spells you cast from exile have convoke" (Party
   // Thrasher), "Nonartifact spells you cast have improvise" (Inspiring Statuary): a grant to spells (Game#spellKw): `spell`
   // = { type, non, from }
-  if ((rd.kw === 'convoke' || rd.kw === 'improvise') && kind === 'static') {
-    const m = /^(?:(non)?(creature|artifact|enchantment|instant|sorcery|instant and sorcery) )?spells you cast(?: from (exile|your graveyard|your hand))? have (convoke|improvise)\.?$/i.exec(at);
+  if ((rd.kw === 'convoke' || rd.kw === 'improvise' || rd.kw === 'delve') && kind === 'static') {
+    const m = /^(?:(non)?(creature|artifact|enchantment|instant|sorcery|instant and sorcery) )?spells you cast(?: from (exile|your graveyard|your hand))? have (convoke|improvise|delve)\.?$/i.exec(at.replace(/\s*\(.*$/, ''));
     // "Multicolored spells you cast have convoke" (Fallaji Wayfarer), "Legendary creature spells you cast have convoke" (We Ride at Dawn)
     const m2 = !m && /^(multicolou?red|legendary creature) spells you cast have (convoke|improvise)\b/i.exec(at.replace(/\s*\(.*$/, ''));
     if (m2) { rd.form = 'spell_kw'; rd.spell = /^multi/i.test(m2[1]) ? { type: null, non: null, from: null, multi: true } : { type: 'creature', non: null, from: null, legendary: true }; return (e.rd = rd); }
@@ -302,7 +302,7 @@ function read(e, a, def) {
   // spell you cast [from exile] each turn"). An ability: form 'spell_next' ("The next [noncreature] spell you cast this turn
   // has cascade": Game#spellNext) or 'spell_turn' ("as you cast spells from your hand this turn, they gain cascade").
   // Storm granted to spells the same ways (702.40b: each instance triggers; Prismari, Storm, Force of Nature).
-  if (rd.kw === 'cascade' || rd.kw === 'storm') {
+  if (rd.kw === 'cascade' || rd.kw === 'storm' || (rd.kw === 'improvise' && kind !== 'static')) {
     const K = rd.kw;
     const la = String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
     const zone = z => z ? z.replace(/^your /, '') : null;

@@ -4113,9 +4113,9 @@ class Game {
     let delve = 0, convoke = [];
     if (mode === 'retrace' && !this.you.hand.some(o => o.def.isLand)) return null;                 // retrace: discard a land card as well
     if (mode === 'jumpstart' && !this.you.hand.some(o => o !== obj)) return null;                   // jump-start: discard a card as well
-    if (d.keywords.has('delve')) { delve = Math.min(cost.generic, this.you.graveyard.length); cost.generic -= delve; }
+    if (d.keywords.has('delve') || this.spellKw(obj, 'delve')) { delve = Math.min(cost.generic, this.you.graveyard.length); cost.generic -= delve; }
     // Improvise: tap artifacts that are not making mana to pay for generic mana.
-    if (cost.generic > 0 && (d.keywords.has('improvise') || this.spellKw(obj, 'improvise'))) {
+    if (cost.generic > 0 && (d.keywords.has('improvise') || this.spellKw(obj, 'improvise') || this.spellGrantsNow(obj, 'improvise', obj.zone, true))) {
       const mana = new Set(this.sources().map(s => s.obj));
       const idle = this.bf.filter(o => o.def.types.has('artifact') && !o.tapped && !mana.has(o) && !(this.isCreature(o) && !o.sick && this.phase === 'main1'));
       convoke = convoke.concat(idle.slice(0, cost.generic)); cost.generic -= Math.min(cost.generic, idle.length);
@@ -4561,7 +4561,7 @@ class Game {
     this.becameTargets(aimed, obj, pre);
     // Cascade (once per instance — Maelstrom Wanderer's "Cascade, cascade" is two).
     // (and every grant: "Sliver spells you cast have cascade", "the next spell you cast this turn has cascade": each an instance)
-    this.spellGrantsNow(obj, 'undaunted', castFrom);   // a "next spell" undaunted grant is used up by the spell it cut (spellCost peeked)
+    this.spellGrantsNow(obj, 'undaunted', castFrom); this.spellGrantsNow(obj, 'improvise', castFrom);   // a "next spell" undaunted / improvise grant is used up by the spell it helped (the cost peeked)
     { const n = cascadeCount(d) + this.spellKwCount(obj, 'cascade', castFrom) + this.spellGrantsNow(obj, 'cascade', castFrom); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
     if (castFrom === 'exile') this.emit('play_from_exile', { obj });
     this.casting = null;
