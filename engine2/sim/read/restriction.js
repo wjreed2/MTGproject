@@ -136,12 +136,23 @@ function kwsFor(e, a) {
     // (Goblin Rabblemaster), "That token attacks this combat if able" (Legion Warboss): the pseudo-keyword Game#mustAttackNow reads.
     case 'must_attack': return !t || /\battacks? (?:or blocks? )?(?:each combat|this combat|this turn|each turn)? ?if able\b/.test(t) ? (/attacks? or blocks?/.test(t) ? ['must_attack', 'must_block'] : ['must_attack']) : null;
     // "blocks each combat if able", "Target creature blocks this turn if able" (any attacker; "blocks it" / "blocks that creature" names one).
-    case 'must_block': return !t || /\bblocks? (?:each combat|this combat|this turn)? ?if able\b/.test(t) ? ['must_block'] : null;
+    case 'must_block': if (lureKw(t)) return lureKw(t); return !t || /\bblocks? (?:each combat|this combat|this turn)? ?if able\b/.test(t) ? ['must_block'] : null;
+    // P54c lures (509.1c): "All creatures able to block target creature this turn do so" (Roar of Challenge, Bloodscent: either
+    // kind) and "<it> must be blocked [this turn] if able" (Irresistible Prey, Enlarge) on what they name: the pseudo-keywords
+    // lure_all / lure_one Table#lures reads.
+    case 'must_be_blocked': return lureKw(t);
     // The IR keeps only the tail of "Equipped creature can't be blocked except by Walls." (Prowler's Helm): the ability text.
     case 'blocked_only_by': { const b = blockLimit(t) || (a && a.text ? blockLimit(a.text) : null); return b ? [b] : null; }
     default: return null;
   }
 }
+// P54c: a lure's words (one sentence of them), or null. "All creatures able to block <it> [this turn] do so" -> lure_all; "<it>
+// must be blocked [each combat] [this turn] if able" -> lure_one. "... by a Dalek", "this creature or enchanted creature", "all
+// Walls able to block" are other wordings (unread).
+const LURE_SUBJ = '(?:target creature|enchanted creature|equipped creature|this creature|it|~)';
+const LURE_ALL = new RegExp('(?:^|[.\\n]\\s*|: |— |, and |\\band )all creatures able to block ' + LURE_SUBJ + '(?: this turn)? do so(?:[.,;"]|$)');
+const LURE_ONE = new RegExp('(?:^|[.\\n]\\s*|: |— |, and |\\band |, )(?:' + LURE_SUBJ + ' )?must be blocked(?: each combat)?(?: this turn)? if able(?:[.,;"]|$)');
+function lureKw(t) { t = lc(t).trim(); if (!t) return null; return LURE_ALL.test(t) ? ['lure_all'] : LURE_ONE.test(t) ? ['lure_one'] : null; }
 const DETAIN = /\bdetain\b/;
 const ACT_BAN = /(?:^|[.,;] |\band )(?:its|their|enchanted (?:creature|permanent|artifact)'s) activated abilities can'?t be activated( this turn| until your next turn)?( unless they'?re mana abilities)?(?:[.,;"]|$)/;
 function actBanKw(e, a) {
@@ -266,7 +277,11 @@ function onceOf(e, a, at, t) {
   const k = e.restriction_kind;
   if (!k || k === 'other') return null;
   const kws = kwsFor(e, { text: at });
-  if (kws) return { form: 'kw', harm: kws.includes('cant_block') || kws.includes('cant_attack') || kws.includes('must_block') || kws.some(k => /^no_activate/.test(k)) };
+  // P54c: "All creatures able to block target creature this turn do so" filed with the blockers as its object (Bloodscent):
+  // the target is one creature (rd.lureOne: OPS.restriction aims at it).
+  if (kws && kws.includes('lure_all') && e.target && e.target.object && e.target.object.all && /\bblock target creature\b/.test(lc(t + ' ' + at))) return { form: 'kw', harm: false, lureOne: 'target' };
+  if (kws && kws.includes('lure_all') && e.target && e.target.object && e.target.object.all && /\bblock (?:this creature|~)\b/.test(lc(t + ' ' + at))) return { form: 'kw', harm: false, lureOne: 'self' };   // Mortipede
+  if (kws) return { form: 'kw', harm: !kws.some(k => /^lure_/.test(k)) && (kws.includes('cant_block') || kws.includes('cant_attack') || kws.includes('must_block') || kws.some(k => /^no_activate/.test(k))) };
   switch (k) {
     case 'cant_untap': return {
       form: 'untap',
@@ -1034,7 +1049,7 @@ function parse(def) {
   // Every block requirement the card has is a must_block read here (the rest stay a recorded gap).
   if (def.rdr.blockReq) {
     let all = true, any = false;
-    const look = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'restriction' && /if able|do so|must be blocked/i.test((e.text || '') + ' ' + ((e.rd && e.rd.key) || ''))) { any = true; if (!(e.rd && e.rd.kws && e.rd.kws.includes('must_block') && !/\bblocks? (it|that|this creature)\b|do so|must be blocked/i.test(e.rd.key))) all = false; } look(e.sub); look([].concat(e.then || [])); look([].concat(e.else || [])); } };
+    const look = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'restriction' && /if able|do so|must be blocked/i.test((e.text || '') + ' ' + ((e.rd && e.rd.key) || ''))) { any = true; if (!(e.rd && e.rd.kws && e.rd.kws.some(k => /^lure_/.test(k))) && !(e.rd && e.rd.kws && e.rd.kws.includes('must_block') && !/\bblocks? (it|that|this creature)\b|do so|must be blocked/i.test(e.rd.key))) all = false; } look(e.sub); look([].concat(e.then || [])); look([].concat(e.else || [])); } };
     for (const a of def.abilities || []) look(a && a.effects);
     def.rdr.blockReqRead = any && all;
     // P44d: the card's own block requirement / lure, read from its card-level entry (rd.mblk / rd.must.block; Table#declareBlocks)

@@ -1,5 +1,5 @@
 {
- "part": "restriction (effect level): cant_activate, players_cant (no_pay)",
+ "part": "restriction (effect level): cant_activate, players_cant (no_pay), must_be_blocked (lures)",
  "rows": [
   { "v": "aura_all", "card": "Arrest", "how": "aura", "victim": "Prodigal Sorcerer", "ab": 0, "ok": false, "why": "Arrest: Prodigal Sorcerer's activated abilities can't be activated" },
   { "v": "aura_all", "card": "Arrest", "how": "aura", "victim": "Llanowar Elves", "mana": true, "ok": false, "note": "mana abilities too (605.1a)" },
@@ -29,6 +29,20 @@
   { "v": "who", "card": "Rampaging Ferocidon", "how": "who", "kind": "no_lifegain", "bound": [0, 1, 2, 3], "note": "players can't" },
   { "v": "who", "card": "Moderation", "how": "who", "kind": "max_one", "bound": [0], "note": "you can't" },
   { "v": "who", "card": "Colfenor's Plans", "how": "who", "kind": "max_one", "bound": [0], "note": "you can't" },
-  { "v": "who", "card": "Karn's Sylex", "how": "who", "kind": "no_pay", "bound": [0, 1, 2, 3], "note": "players can't" }
+  { "v": "who", "card": "Karn's Sylex", "how": "who", "kind": "no_pay", "bound": [0, 1, 2, 3], "note": "players can't" },
+  { "v": "lure_all", "card": "Lure", "how": "lure", "src": "aura", "att": "Craw Wurm", "lure": "all" },
+  { "v": "lure_all", "card": "Nemesis Mask", "how": "lure", "src": "equip", "att": "Craw Wurm", "lure": "all" },
+  { "v": "lure_all", "card": "Breaker of Armies", "how": "lure", "src": "self", "lure": "all" },
+  { "v": "lure_all", "card": "Treeshaker Chimera", "how": "lure", "src": "self", "lure": "all" },
+  { "v": "lure_all", "card": "Roar of Challenge", "how": "lure", "src": "spell", "att": "Craw Wurm", "lure": "all" },
+  { "v": "lure_all", "card": "Alluring Scent", "how": "lure", "src": "spell", "att": "Craw Wurm", "lure": "all" },
+  { "v": "lure_all", "card": "Bloodscent", "how": "lure", "src": "spell", "att": "Craw Wurm", "lure": "all", "note": "filed as must_block" },
+  { "v": "lure_one", "card": "Irresistible Prey", "how": "lure", "src": "spell", "att": "Craw Wurm", "lure": "one" },
+  { "v": "lure_one", "card": "Enlarge", "how": "lure", "src": "spell", "att": "Craw Wurm", "lure": "one", "note": "'it' after a pump" },
+  { "v": "lure_one", "card": "Compelled Duel", "how": "lure", "src": "spell", "att": "Craw Wurm", "lure": "one" },
+  { "v": "detain", "card": "Lyev Skyknight", "how": "spell", "victim": "Icy Manipulator", "ok": false, "why": "Lyev Skyknight", "ends": "next_turn", "noAttack": true, "victimMana": 1, "note": "a noncreature permanent (P54c fix)" },
+  { "v": "lure_all", "card": "Mortipede", "how": "lure", "src": "act", "lure": "all", "note": "activated, this creature" },
+  { "v": "lure_one", "card": "Loathsome Catoblepas", "how": "lure", "src": "act", "lure": "one", "note": "activated, this creature" },
+  { "v": "lure_one", "card": "Satyr Piper", "how": "lure", "src": "act", "lure": "one", "note": "activated, target creature" }
  ]
 }
