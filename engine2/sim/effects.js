@@ -152,7 +152,7 @@ function isPhantom(e) {
 const ANNOUNCE_OPS = new Set(['backup', 'create_token', 'awaken', 'destroy', 'bounce', 'exile', 'tuck', 'damage', 'pump', 'grant_keyword', 'put_counter', 'remove_counter', 'counter_spell',
   'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor', 'goad', 'skip_step', 'extra_turn', 'become_monarch', 'take_initiative', 'lose_game']);
 // …and the ops announced only when the effect names a target of its own (isTargeted): their other forms act on resolution.
-const ANNOUNCE_TARGETED = new Set(['return_from_gy', 'reanimate', 'untap', 'restriction', 'attach', 'set_pt', 'change_type', 'prevent_damage', 'copy_permanent', 'clone', 'choose', 'copy_spell', 'roll_die']);
+const ANNOUNCE_TARGETED = new Set(['return_from_gy', 'reanimate', 'untap', 'restriction', 'attach', 'set_pt', 'change_type', 'prevent_damage', 'copy_permanent', 'clone', 'choose', 'copy_spell', 'roll_die', 'regenerate', 'sacrifice_forced']);
 /**
  * A play-from-exile permission that lasts "this turn" / "until end of turn" (playableUntil = this player's turnSeq) ends
  * with the turn it was given in — on another player's turn too, not at this player's next end step: Game#exilePlayable
@@ -2207,6 +2207,12 @@ const OPS = {
       });
       if (ctx.announcing) return false;
       if (two.length) { ctx.picked = ctx.picked || new Map(); for (const k of [...ctx.picked.keys()]) if (k !== e && [].concat(ctx.picked.get(k) || []).every(x => two.includes(x))) ctx.picked.delete(k); ctx.picked.set(e, two); }
+    }
+    // P36: "Target creature's controller sacrifices it" (Mercy Killing, Reweave, Arcum Dagsson): the target is this effect's own,
+    // chosen as it goes on the stack; the 'that' / 'target' path below reads it back (gone or illegal: nothing is sacrificed)
+    if (rd && rd.form === 'that' && rd.of === 'target' && !rd.oneOf && e.target && e.target.object && /\btarget\b/i.test(e.text || '') && !(ctx.picked && [...ctx.picked].some(([k, v]) => k !== e && [].concat(v || []).length))) {
+      const f = e.target.object;
+      chosen(g, e, ctx, () => { const c = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf).filter(o => F.matches(o.home || g, f, o, ctx.src) && legalTarget(g, o, ctx)); return (g.pilot.chooseEnemyTargets(g, c.filter(o => g.isForeign(o)), 1, 'sacrifice', () => c) || []).filter(o => c.includes(o)).slice(0, 1); });
     }
     if (ctx.announcing) return false;                                  // a sacrifice targets no permanent (player targets: chosenPlayer)
     if (!rd || rd.form === 'unread') return skip(g, ctx, 'sacrifice not read: ' + ((rd && rd.unread) || e.text || ''));

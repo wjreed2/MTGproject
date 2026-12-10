@@ -206,6 +206,50 @@ section('roll_die target');
   P.me.move(el, 'graveyard');
   check('Delina: it left: the ability does nothing on resolution (608.2b)', E.fizzles(P.me, ctx) === true);
 }
+
+// 10. regenerate (P36 step 2): "Regenerate target creature" is chosen as the ability is activated -------------------
+section('regenerate');
+{
+  const P = pod([['Death Ward', 'Llanowar Elves'], []]); P.lands(P.me, 1); const el = P.put(P.me, 'Llanowar Elves');
+  const it = castHold(P, P.me, 'Death Ward');
+  check('Death Ward: the creature is the target as it is cast', targetsOf(it).includes('Llanowar Elves'), targetsOf(it));
+  resolveAll(P); check('Death Ward: it has a regeneration shield', !!el.regen);
+}
+for (const card of ['Asceticism', 'Ezuri, Renegade Leader']) {
+  const P = pod([[card, 'Llanowar Elves'], []]);
+  const src = P.put(P.me, card); const el = P.put(P.me, 'Llanowar Elves');
+  const rec = src.def.activated.find(r => (r.a.effects || []).some(e => e.op === 'regenerate')); const a = rec.a;
+  const ctx = { src, rec, ability: a, abilityText: a.text || '' };
+  E.announce(P.me, a.effects, ctx);
+  const picks = [...ctx.picked.values()].flat();
+  const self = false;
+  check(`${card}: ${self ? 'no target (itself)' : 'the creature is chosen as the ability is activated'}`, self ? picks.length === 0 : picks.length === 1, picks.map(nm));
+  if (!self) { P.me.move(picks[0], 'graveyard'); check(`${card}: the target left: the ability does nothing (608.2b)`, E.fizzles(P.me, ctx) === true); }
+}
+
+// 11. "Target creature's controller sacrifices it" (P36 step 3): chosen on cast, illegal on resolution: nothing is sacrificed
+section('sacrifice_forced');
+{
+  const P = pod([['Reweave'], ['Llanowar Elves']]); P.lands(P.me, 4); P.put(P.op, 'Llanowar Elves');
+  const it = castHold(P, P.me, 'Reweave');
+  check('Reweave: a permanent is the target as it is cast (before priority)', targetsOf(it).length === 1, targetsOf(it));
+  resolveAll(P);
+}
+for (const card of ['Mercy Killing']) {
+  const P = pod([[card], ['Llanowar Elves', 'Heroic Intervention']]); P.lands(P.me, 4); P.lands(P.op, 1); creaturesFirst(P.me);
+  const v = P.put(P.op, 'Llanowar Elves');
+  const it = castHold(P, P.me, card);
+  check(`${card}: the Elves are the target as it is cast`, targetsOf(it).includes('Llanowar Elves'), targetsOf(it));
+  castHold(P, P.op, 'Heroic Intervention');
+  resolveAll(P);
+  check(`${card}: the target gained hexproof: nothing is sacrificed`, P.op.bf.includes(v));
+}
+{
+  const P = pod([['Mercy Killing'], ['Llanowar Elves']]); P.lands(P.me, 4); creaturesFirst(P.me);
+  const v = P.put(P.op, 'Llanowar Elves');
+  castHold(P, P.me, 'Mercy Killing'); resolveAll(P);
+  check('Mercy Killing: still legal: its controller sacrifices it', !P.op.bf.includes(v));
+}
 module.exports = { pod, castHold, resolveAll, targetsOf, check };
 if (require.main === module) {
   console.log(`\n${passed} passed, ${failed} failed`);
