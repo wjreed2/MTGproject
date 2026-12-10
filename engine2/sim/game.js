@@ -92,8 +92,8 @@ function noMaxHandDef(d) {
  */
 /** A grant that is not a keyword on a permanent: the player's, cards' in a zone, spells', a cast permission, or unread. */
 const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
-const KW_TRIG = new Set(['annihilator', 'extort', 'evolve', 'renown']);
-const offPermanent = rd => !!rd && (!!rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere' || rd.form === 'spell_kw' || rd.form === 'cast_flash' || rd.form === 'flash_turn');
+const KW_TRIG = new Set(['annihilator', 'extort', 'evolve', 'melee', 'dethrone', 'vanishing', 'renown']);
+const offPermanent = rd => !!rd && (!!rd.unread || /^player_/.test(rd.form) || rd.form === 'card_grant' || rd.form === 'read_elsewhere' || rd.form === 'spell_kw' || rd.form === 'card_suspend' || rd.form === 'spell_next' || rd.form === 'spell_turn' || rd.form === 'fb_turn' || rd.form === 'fb_target' || rd.form === 'cast_flash' || rd.form === 'flash_turn');
 const TYPE_PLURAL = { creature: 'creatures', artifact: 'artifacts', enchantment: 'enchantments', instant: 'instants', sorcery: 'sorceries', planeswalker: 'planeswalkers', land: 'lands', battle: 'battles', kindred: 'kindred' };
 function grantStatic(ch, rd, src) {
   if (!rd || offPermanent(rd)) return;
@@ -768,6 +768,10 @@ class Game {
       if (this.lostSince(obj, k.src.ts)) continue;                            // given before it lost all abilities (blank.js)
       out.push({ a: k.a || { cost: k.cost, effects: k.effects, text: k.text }, idx: k.idx, granted: true });   // k.a: the granted ability as read (read/grant_ability.js); its cost and timing are read/activated.js's
     }
+    // a granted outlast [cost] (702.107a; Enduring Sliver, Arcus Acolyte): the ability k7c builds for a printed one, one per instance
+    if (obj.zone === 'battlefield' && this.hasKw(obj, 'outlast')) (this.chars(obj).kwParam || {}).outlast?.forEach((c, i) => { if (typeof c === 'string') out.push({ a: { kind: 'activated', cost: { mana: c, tap: true }, activation_limit: 'sorcery_only',
+      effects: [{ op: 'put_counter', counter_kind: '+1/+1', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { or_self: true } }, text: 'Put a +1/+1 counter on this creature' }],
+      text: `Outlast ${c} (${c}, {T}: Put a +1/+1 counter on this creature. Activate only as a sorcery.)` }, idx: 'outlast:g' + i, outlast: true, granted: true }); });
     // abilities it gained itself ("I — This Saga gains '{2}, {T}: Create …'", Urza's Saga)
     if (obj.gainedActs) { const now = this.table ? this.table.turnId() : this.turnKey; for (const rec of obj.gainedActs) if (!(rec.ts && this.lostSince(obj, rec.ts)) && (rec.until == null || ((rec.until === now || (rec.until.by && (rec.until.by.turnSeq || 0) === rec.until.seq)) && rec.entry === (obj.bfEntries || 0)))) out.push(rec); }   // backup's grants last until end of turn (K7c)
     const inh = obj.def.inherits;
@@ -1032,6 +1036,8 @@ class Game {
     obj.blankLeftTs = null;
     obj.ts = BLANK.stamp(this);                                             // 613.7: its timestamp (read by blank.js: what it gives others, before or after)
     this.exercise(obj.def);
+    // A creature spell cast by suspend gains haste until you lose control of it (702.62a)
+    if (obj.suspendHaste) { if (obj.suspendHaste === this) this.addMod(obj, { kw: 'haste', suspend: true }); obj.suspendHaste = null; }
     // "If that mana is spent on a creature spell, it gains haste" (Hall of the Bandit Lord; Game#cast set obj.manaKw).
     if (obj.manaKw && obj.manaKw.length) { for (const kw of obj.manaKw) this.addMod(obj, { kw }); this.note(`    ${obj.def.name} gains ${obj.manaKw.join(', ')} (the mana spent on it)`); obj.manaKw = null; }
     // "As this enters, choose a color" (Flickering Ward, Caged Sun, Heraldic Banner): remembered on the permanent.
@@ -1563,6 +1569,9 @@ class Game {
   }
   addMod(obj, mod) { if (mod && mod.ts == null) mod.ts = BLANK.stamp(this); if (mod && mod.by) Object.defineProperty(mod, 'by', { value: mod.by, enumerable: false });   // whose effect (a Game): kept off JSON (a cycle)
     (obj.mods = obj.mods || []).push(mod); this.dirty(); }
+  /** Unearth granted to a creature card in this graveyard (Dregscape Sliver, Sedris: read/grant_keyword.js card_grant): its cost, or null. */
+  unearthGrant(obj) { const rd = obj && obj.zone === 'graveyard' && obj.def.isCreature ? this.grantKwCard(obj, 'unearth') : null; return rd ? rd.cost : null; }
+
   /** Can this graveyard card be cast with flashback: its own, or granted this turn (Snapcaster Mage, effects grant_ability)? */
   /**
    * Escape granted to a graveyard card it doesn't have itself (Underworld Breach, The Master of Keys: a static of this
@@ -1583,7 +1592,25 @@ class Game {
     }
     return null;
   }
-  hasFlashback(obj) { return obj.zone === 'graveyard' && (obj.def.alternative.some(a => a.name === 'flashback') || (!!obj.fbGrant && obj.fbGrant === (this.table ? this.table.turnId() : this.turnKey))); }
+  hasFlashback(obj) {
+    if (obj.zone !== 'graveyard') return false;
+    if (obj.def.alternative.some(a => a.name === 'flashback')) return true;
+    const now = this.table ? this.table.turnId() : this.turnKey;
+    if (obj.fbGrant && obj.fbGrant === now) return true;
+    return !!this.grantKwCard(obj, 'flashback');      // "… has flashback" (Lier), while it is on the battlefield
+  }
+  /** A static of this player's permanents granting keyword `kw` to the card `obj` in its zone (read/grant_keyword.js card_grant): its rd, or null. */
+  grantKwCard(obj, kw) {
+    for (const src of this.bf) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword' || String(e.keyword || '').toLowerCase() !== kw) continue;
+      const rd = RD_GK.read(e, rec.a, src.def);
+      if (rd.form !== 'card_grant' || src.neutered || !this.active(src, rec)) continue;
+      const f = (e.target && e.target.object) || rec.a.applies_to;
+      if (f && !F.matches(this, Object.assign({}, f, { zone: null, all: false, controller: null }), obj, src)) continue;
+      return rd;
+    }
+    return null;
+  }
 
   // ── life & winning ────────────────────────────────────────────────────────
   livingOpps() { return this.opps.filter(o => !o.dead); }
@@ -2808,17 +2835,66 @@ class Game {
    * you cast have convoke" (Dazzling Theater), "Noncreature spells you cast from exile have convoke" (Party Thrasher),
    * "Nonartifact spells you cast have improvise" (Inspiring Statuary): read/grant_keyword.js form 'spell_kw'.
    */
-  spellKw(obj, kw) {
-    const d = obj.def, ty = t => t.split(' and ').some(x => d.types.has(x));
+  /** Has this card suspend (printed, or gained in exile: Suspend, Epochrasite, Jhoira)? */
+  hasSuspend(o) { return !!(o && (o.gainedSuspend || (o.def.keywords && o.def.keywords.has('suspend')))); }
+  /** Is it suspended (702.62b): in exile, with suspend and a time counter on it? */
+  suspendedNow(o) { return !!(o && o.zone === 'exile' && this.hasSuspend(o) && o.counters && o.counters.time > 0); }
+  /** Each suspended card this player owns triggers at their upkeep (702.62a). */
+  suspendUpkeep() { for (const o of this.you.exile.slice()) if (this.suspendedNow(o)) this.queueDelayed(o, `${o.def.name} (suspend): remove a time counter`, { run: () => this.suspendTick(o) }); }
+  /** Suspend's upkeep trigger resolving: a time counter off; the last one off triggers the cast (702.62a). */
+  suspendTick(o) {
+    if (!this.suspendedNow(o)) return;
+    o.counters.time--; this.note(`    ${o.def.name}: a time counter is removed (${o.counters.time} left)`);
+    if (o.counters.time === 0) this.queueDelayed(o, `${o.def.name} (suspend): the last time counter is removed`, { run: () => this.suspendCast(o) });
+  }
+  /** "When the last time counter is removed from this card, if it's exiled, you may play it without paying its mana cost if
+   *  able. If you cast a creature spell this way, it gains haste until you lose control of the spell or the permanent it
+   *  becomes" (702.62a). The person is asked (human.js castSuspended). */
+  suspendCast(o) {
+    if (o.zone !== 'exile') return;
+    const info = this.castable(o, 'free');
+    if (!info) { this.note(`    ${o.def.name} can't be cast now: it stays in exile`); return; }
+    if (this.pilot.castSuspended && !this.pilot.castSuspended(this, o)) { this.note(`    ${o.def.name} stays in exile`); return; }
+    this.note(`${o.def.name} comes off suspend`);
+    if (o.def.isCreature) o.suspendHaste = this;
+    o.gainedSuspend = false;
+    this.cast(o, info);
+  }
+  spellKw(obj, kw, from) { return this.spellKwCount(obj, kw, from, true) > 0; }
+  /** How many of this player's statics give the spell `obj` keyword `kw` (each is an instance: 702.85c cascade). `from` = the
+   *  zone it is cast from (default: where it is now). */
+  spellKwCount(obj, kw, from, one) {
+    let n = 0;
     for (const src of this.bf) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
       if (e.op !== 'grant_keyword') continue;
       const rd = RD_GK.read(e, rec.a, src.def);
       if (rd.form !== 'spell_kw' || rd.kw !== kw || src.neutered || src.blank || !this.active(src, rec)) continue;
-      const sp = rd.spell;
-      if ((sp.type && !ty(sp.type)) || (sp.non && ty(sp.non)) || (sp.from && obj.zone !== sp.from)) continue;
-      return true;
+      if (!this.spellFits(obj, rd.spell, from)) continue;
+      if (++n && one) return n;
     }
-    return false;
+    return n;
+  }
+  /** Does the spell `obj` (cast from `from`) fit a spell grant's `spell` ({ type, non, sub, commander, mvMin, from, first })? */
+  spellFits(obj, sp, from) {
+    const d = obj.def, ty = t => t.split(' and ').some(x => d.types.has(x) || (x === 'legendary' && d.supertypes && d.supertypes.has('legendary'))), z = from || obj.zone;
+    if (sp.all && !sp.all.every(t => d.types.has(t))) return false;
+    if ((sp.type && !ty(sp.type)) || (sp.non && ty(sp.non)) || (sp.from && z !== sp.from)) return false;
+    if (sp.sub && !(d.subLc || []).includes(sp.sub)) return false;
+    if (sp.commander && !obj.isCommander) return false;
+    if (sp.mvMin != null && !((d.mv || 0) >= sp.mvMin)) return false;
+    // "the first spell you cast [from exile] each turn": this one (already counted in this turn's casts) is the first
+    if (sp.first && (this.you.castLog || []).filter(c => !sp.from || c.from === sp.from).length !== 1) return false;
+    return true;
+  }
+  /** The spell grants an ability gave for this turn ("the next spell you cast this turn has cascade": g.spellNext, used up by
+   *  the first spell that fits; "as you cast spells from your hand this turn, they gain cascade": g.spellTurn). */
+  spellGrantsNow(obj, kw, from, peek) {
+    const now = this.table ? this.table.turnId() : this.turnKey;
+    this.spellNext = (this.spellNext || []).filter(x => x.key === now); this.spellTurn = (this.spellTurn || []).filter(x => x.key === now);
+    let n = this.spellTurn.filter(x => x.kw === kw && this.spellFits(obj, x.spell, from)).length;
+    // `peek`: counted for a cost without being used up (the spell is cast later, Game#castSpell uses it up)
+    for (const x of this.spellNext.slice()) if (x.kw === kw && this.spellFits(obj, x.spell, from)) { n++; if (!peek) this.spellNext.splice(this.spellNext.indexOf(x), 1); }
+    return n;
   }
   /**
    * May this player cast `def` as though it had flash, by a permission an ability gave: "You may cast spells this turn as
@@ -3683,6 +3759,9 @@ class Game {
       if (amt == null || !Number.isFinite(amt)) { this.skip(d.name, 'cost reduction amount: ' + String(e.text || rec.a.text || '').slice(0, 160)); continue; }
       cut += amt * (rd.per || 1);
     }
+    // Undaunted (702.125a): {1} less for each opponent, per instance: printed, a static's, a "next spell" grant (Võx).
+    { const n = (d.keywords.has('undaunted') ? 1 : 0) + this.spellKwCount(obj, 'undaunted', obj.zone) + this.spellGrantsNow(obj, 'undaunted', obj.zone, true);
+      if (n) cut += n * (this.table ? this.livingOpps().length : 1); }
     // Affinity for <something>: one less for each you control.
     if (d.keywords.has('affinity')) {
       const w = String(d.keywords.get('affinity') || '').toLowerCase().replace(/^for\s+/, '').trim().replace(/s$/, '');
@@ -4257,11 +4336,12 @@ class Game {
     }
     // Suspend: pay the suspend cost and exile it with time counters; it is cast for free when the last one comes off.
     if (info.mode === 'suspend') {
-      const alt = obj.def.alternative.find(a => a.name === 'suspend');
-      const n = parseInt((/suspend (\d+)/i.exec((alt && alt.text) || '') || [])[1] || obj.def.keywords.get('suspend'), 10) || 3;
+      // N from read/keyword.js (def.rdKw.suspend.param); an unread "Suspend X" is not suspended
+      const kr = obj.def.rdKw && obj.def.rdKw.suspend, n = kr && kr.param;
+      if (!n) { this.skip(obj.def.name, 'suspend: ' + ((kr && kr.unread) || 'no time counters read')); return; }
       this.pay(info.plan);
       this.note(`suspend ${obj.def.name} (${n} time counters)`);
-      this.move(obj, 'exile'); obj.suspend = n; this.suspended = (this.suspended || []).concat(obj);
+      this.move(obj, 'exile'); obj.counters = Object.assign({}, obj.counters, { time: n });
       this.flush();
       return;
     }
@@ -4420,7 +4500,7 @@ class Game {
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
     if (d.types.has('instant') || d.types.has('sorcery')) this.you.instSorcSpellsThisTurn = (this.you.instSorcSpellsThisTurn || 0) + 1;
     // this turn's spells, in order ("the first multicolored spell each turn", "the first instant spell … you've cast this turn")
-    (this.you.castLog = this.you.castLog || []).push({ name: d.name, types: [...d.types], colors: (d.colors || []).length, subs: (d.subLc || []).slice() });
+    (this.you.castLog = this.you.castLog || []).push({ name: d.name, types: [...d.types], colors: (d.colors || []).length, subs: (d.subLc || []).slice(), from: castFrom });
     // every turn's spells, whoever's turn it is ("can't cast more than one spell each turn": Rule of Law, Table#cantCastWhy)
     { const k = this.table ? this.table.turnId() : this.turnKey; if (!this.turnCastLog || this.turnCastLog.key !== k) this.turnCastLog = { key: k, list: [] }; this.turnCastLog.list.push(d); }
     // "As an additional cost, pay X life" (Toxic Deluge): enough to kill the largest creature an opponent has, while keeping a cushion.
@@ -4471,7 +4551,9 @@ class Game {
     }
     this.becameTargets(aimed, obj, pre);
     // Cascade (once per instance — Maelstrom Wanderer's "Cascade, cascade" is two).
-    { const n = cascadeCount(d); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
+    // (and every grant: "Sliver spells you cast have cascade", "the next spell you cast this turn has cascade": each an instance)
+    this.spellGrantsNow(obj, 'undaunted', castFrom);   // a "next spell" undaunted grant is used up by the spell it cut (spellCost peeked)
+    { const n = cascadeCount(d) + this.spellKwCount(obj, 'cascade', castFrom) + this.spellGrantsNow(obj, 'cascade', castFrom); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
     if (castFrom === 'exile') this.emit('play_from_exile', { obj });
     this.casting = null;
     if (!d.isCreature) for (const o of this.bf) if (o.def.isCreature && this.hasKw(o, 'prowess')) this.addMod(o, { p: 1, t: 1, until: 'eot' });
@@ -4491,10 +4573,10 @@ class Game {
       // new target and becomes a token. An instant or sorcery with storm (Grapeshot, Brain Freeze, Flusterstorm; or
       // by Ral's emblem "Instant and sorcery spells you cast have storm") is copied the same way: each copy is its own
       // spell on the stack, with its own targets, and can be countered by itself.
-      if (d.keywords.has('storm') || this.stormByEmblem(d)) {
-        const n = this.table.games.reduce((k, h) => k + (h.eliminated ? 0 : h.you.spellsThisTurn || 0), 0) - 1;
-        if (n > 0) this.queueDelayed(obj, `Storm — copy ${d.name} for each spell cast before it this turn (${n})`, { run: () => effects.copyStackSpell(this, item, n, 'storm') });
-      }
+      // Each instance triggers (702.40b): printed or the emblem's, a static's (Prismari), a "next spell" grant (Storm, Force of Nature).
+      { const k = (d.keywords.has('storm') || this.stormByEmblem(d) ? 1 : 0) + this.spellKwCount(obj, 'storm', castFrom) + this.spellGrantsNow(obj, 'storm', castFrom);
+        const n = k ? this.table.games.reduce((c, h) => c + (h.eliminated ? 0 : h.you.spellsThisTurn || 0), 0) - 1 : 0;
+        if (n > 0) for (let i = 0; i < k; i++) this.queueDelayed(obj, `Storm — copy ${d.name} for each spell cast before it this turn (${n})`, { run: () => effects.copyStackSpell(this, item, n, 'storm') }); }
       if (obj.casualtyPaid) { const X = obj.casualtyX; this.queueDelayed(obj, `Casualty — copy ${d.name}`, { run: () => effects.copyStackSpell(this, item, 1, 'casualty', d.casualty.obx ? { tokenDef: td => casualtyXDef(td, X) } : null) }); }
       this.flush();
       return;
@@ -4579,7 +4661,7 @@ class Game {
         this.note(`    ${d.name} enchants ${host.home && host.home !== this ? host.home.name + "'s " : ''}${host.def.name}: it loses all abilities and is a ${d.blankAura.p}/${d.blankAura.t} ${d.blankAura.subs.join(' ')}`);
       } else if (host && host.home && host.home !== this) {
         // An Aura that shuts an opponent's creature down (Pacifism): it sits here, the creature can no longer attack or block.
-        const tx = d.text || '', pt = /\b(\d+)\/(\d+)\b/.exec(tx);
+        const tx = (d.text || '').replace(/\([^)]*\)/g, ''), pt = /\b(\d+)\/(\d+)\b/.exec(tx);   // (reminder text is not the card's rule: Convenient Target's "(It has menace and can't block.)")
         const still = /can'?t attack(?! you\b)|can'?t block|doesn'?t untap/i.test(tx), blank = /loses all (other )?(?:card types and )?abilities/i.test(tx);
         const moon = /enchanted permanent is a colou?rless land with "\{t\}: add \{c\}" and loses all other card types and abilities/i.test(tx);   // Imprisoned in the Moon
         // Neither "can't attack or block" nor "loses all abilities" (Cryoshatter: "gets -5/-0", "when enchanted creature
@@ -5220,7 +5302,7 @@ class Game {
     if (ex && ex.suspendIt && ex.exileCard.zone === 'exile') {
       const tc = (a.effects || []).find(e => e.op === 'put_counter' && /time/i.test(e.counter_kind || ''));
       const n = Math.max(1, F.quantity(this, tc.n, { src: obj }, 4) || 4), card = ex.exileCard;
-      card.suspend = n; this.suspended = (this.suspended || []).concat(card);
+      card.counters = Object.assign({}, card.counters, { time: n }); card.gainedSuspend = true;
       this.note(`    ${card.def.name} is suspended (${n} time counters)`);
       this.flush();
       return;
@@ -5349,6 +5431,17 @@ class Game {
     this.endNextTurnMods();
     this.dirty();
     this.untappedNow(was);
+  }
+  /**
+   * Permanents of this player's phase out, and the Auras and Equipment attached to them with them (indirectly, 702.26g):
+   * this player's own in this.phased, another player's waiting on this player's next untap step (phasedWith).
+   */
+  phaseOutWith(list) {
+    const all = list.filter(o => o.zone === 'battlefield' && o.home === this);
+    for (let i = 0; i < all.length; i++) for (const x of this.bf) if (x.attachedTo === all[i] && !all.includes(x)) all.push(x);
+    for (const o of all) { this.note(`    ${o.def.name} phases out`); this.phaseOut(o, true); }
+    if (this.table) for (const h of this.table.games) if (h !== this) for (const x of h.bf.slice()) if (x.attachedTo && all.includes(x.attachedTo)) { h.note(`    ${x.def.name} phases out with ${x.attachedTo.def.name}`); h.phaseOut(x, true); x.phasedWith = this; }
+    return all.length > 0;
   }
   /** One permanent phases out: treated as though it does not exist until this player's next untap step. No leaves- or enters-triggers. */
   phaseOut(o, quiet) {
@@ -5619,6 +5712,7 @@ class Game {
     for (const src of this.bf) { const m = /each ([a-z]+) creature card in your graveyard has encore \{?x\}?, where x is its mana value/i.exec(src.def.text || ''); if (m) grantEnc.push(m[1].toLowerCase()); }
     for (const obj of this.you.graveyard) for (const kind of ['unearth', 'encore', 'eternalize', 'embalm']) {
       let p = obj.def.keywords.get(kind);
+      if (!p && kind === 'unearth') p = this.unearthGrant(obj);
       if (!p && kind === 'encore' && grantEnc.length && obj.def.isCreature && grantEnc.some(t => obj.def.subLc.includes(t))) p = '{' + Math.max(0, obj.def.mv) + '}';
       if (!p || !obj.def.isCreature || !/\{/.test(p)) continue;
       const cost = parseCost(p), plan = cost.x ? null : this.planPay(cost);
@@ -5900,22 +5994,21 @@ class Game {
     this.you.landsPlayed = 0; this.you.spellsThisTurn = 0; this.you.creatureSpellsThisTurn = 0; this.you.instSorcSpellsThisTurn = 0; this.you.castLog = []; this.extraCombats = 0;
     this.you.drawnThisTurn = 0; this.diedThisTurn = 0; this.attackedThisTurn = false; this.castNames = new Set();
     this.oppLossTurn = 0; this.tokensThisTurn = 0; this.lifeGainTurn = 0;
+    // Phasing (702.26a, 502.2): each permanent with phasing phases out as the phased-out ones phase in, at once (so one
+    // that phases in now does not phase straight out). Printed or granted (Cloak of Invisibility, Teferi's Curse, Shimmer).
+    const phasing = this.bf.filter(o => !o.neutered && this.hasKw(o, 'phasing'));
     this.untapStep();
     if (this.shielded) { this.shielded = false; this.note('permanents phase back in'); }
     if (this.phased && this.phased.length) { const wait = this.phased.filter(o => o.phasedWith && o.phasedWith !== this); for (const o of this.phased.splice(0)) if (o.zone === 'phased' && !wait.includes(o)) { o.zone = 'battlefield'; this.you.battlefield.push(o); this.note(`${o.def.name} phases in`); } this.phased.push(...wait); this.dirty(); if (this.table) this.table.crossDirty = true; }
     // Another player's Aura or Equipment that phased out with one of our permanents phases in with it (702.26g).
     if (this.table) for (const h of this.table.games) if (h !== this && h.phased && h.phased.some(o => o.phasedWith === this)) { for (const o of h.phased.filter(x => x.phasedWith === this)) { h.phased.splice(h.phased.indexOf(o), 1); o.phasedWith = null; if (o.zone === 'phased') { o.zone = 'battlefield'; h.you.battlefield.push(o); h.note(`${o.def.name} phases in`); } } h.dirty(); this.table.crossDirty = true; }
+    if (phasing.length) this.phaseOutWith(phasing);
     this.emit('turn_begins'); this.flush();
     this._phase('upkeep'); this.emit('upkeep');
     if ((this.table ? this.table.initiative === this : this.initiative) && !this.over) { this.note('  the initiative: venture into Undercity'); effects.venture(this, 'Undercity', { src: this.you.command[0] || this.bf[0] }); }
-    // Suspended cards: a time counter comes off; at none, the card is cast without paying its mana cost.
-    if (this.suspended && this.suspended.length) for (const o of this.suspended.slice()) {
-      if (o.zone !== 'exile') { this.suspended = this.suspended.filter(x => x !== o); continue; }
-      if (--o.suspend > 0) continue;
-      this.suspended = this.suspended.filter(x => x !== o);
-      const info = this.castable(o, 'free');
-      if (info) { this.note(`${o.def.name} comes off suspend`); this.cast(o, info); }
-    }
+    // Suspended cards (702.62a): "at the beginning of your upkeep, if this card is suspended, remove a time counter from it",
+    // a triggered ability of each suspended card you own (Game#suspendTick)
+    this.suspendUpkeep();
     if (this.emblems) for (const em of this.emblems) { const m = /at the beginning of your upkeep, this emblem deals (\d+) damage to you/i.exec(em.text || ''); if (m) { this.note(`emblem (${em.from}): ${m[1]} damage`); this.loseLife(+m[1]); } }
     if (this.atUpkeep && this.atUpkeep.length) this.runAt(this.atUpkeep);        // "…at the beginning of the next upkeep"
     if (this.table && this.table.nextUpkeep.length) this.runAt(this.table.nextUpkeep);
@@ -6155,6 +6248,9 @@ class Game {
       // Combat damage to the monarch takes the crown.
       for (const [, , opp] of hits) if (opp && opp.game && opp.game.you.monarch && !this.you.monarch) this.becomeMonarch();
       for (const [o, amount, opp] of hits) this.emit('deal_combat_damage', { obj: o, amount, opp });
+      // Poisonous N (702.70a): "Whenever this creature deals combat damage to a player, that player gets N poison counters."
+      // One trigger per instance (printed or granted: Virulent Sliver, Snake Cult Initiation), each with its own N.
+      for (const [o, , opp] of hits) for (const n of this.kwParams(o, 'poisonous')) this.queue.push({ src: o, rec: POISONOUS_REC, evt: { obj: o, n, opp, controller: 'you', event: 'deal_combat_damage' } });
       // "Whenever combat damage is dealt to you" (Risona): each player hit, once for this damage step
       { const hitG = [...new Set(hits.map(h => h[2] && h[2].game).filter(Boolean))];
         for (const v of hitG) if (!v.eliminated) { const me = v.opps.find(p => p.game === this); v.emit('combat_damage_to_you', { controller: 'opp', opp: me, victim: v, fwd: true, amount: hits.filter(h => h[2] && h[2].game === v).reduce((n, h) => n + h[1], 0) }); } }
@@ -6475,6 +6571,8 @@ const FLANKING_REC = { a: { kind: 'triggered', trigger: { event: 'becomes_blocke
   run: (g, ctx) => { const b = ctx.evt && ctx.evt.other; if (!b || b.zone !== 'battlefield') return; (b.home || g).addMod(b, { p: -1, t: -1, until: 'eot' }); (b.home || g).dirty(); g.note(`    flanking: ${b.def.name} gets -1/-1`); (b.home || g).sba(); } };
 const BUSHIDO_REC = { a: { kind: 'triggered', trigger: { event: 'block', controller_scope: 'you' }, effects: [], text: 'Bushido' }, idx: 'bushido', keyword: true,
   run: (g, ctx) => { const o = ctx.src, n = ctx.evt.n; if (!o || o.zone !== 'battlefield' || (o.home || g) !== g) return; g.addMod(o, { p: n, t: n, until: 'eot' }); g.note(`    bushido ${n}: ${o.def.name} gets +${n}/+${n}`); } };
+const POISONOUS_REC = { a: { kind: 'triggered', trigger: { event: 'deal_combat_damage', controller_scope: 'you' }, effects: [], text: 'Poisonous' }, idx: 'poisonous', keyword: true,
+  run: (g, ctx) => { const p = ctx.evt.opp, n = ctx.evt.n; if (!p || p.dead || !(n > 0)) return; p.poison = (p.poison || 0) + n; g.note(`    poisonous ${n}: ${p.game ? p.game.name : 'the opponent'} gets ${n} poison counter${n > 1 ? 's' : ''}`); g.checkOpp(p); } };
 const RAMPAGE_REC = { a: { kind: 'triggered', trigger: { event: 'becomes_blocked', controller_scope: 'you' }, effects: [], text: 'Rampage' }, idx: 'rampage', keyword: true,
   run: (g, ctx) => {
     const o = ctx.src, n = ctx.evt.n; if (!o || o.zone !== 'battlefield' || (o.home || g) !== g) return;

@@ -47,6 +47,7 @@ function parse(def) {
       text: `Outlast ${r.cost} (${r.cost}, {T}: Put a +1/+1 counter on this creature. Activate only as a sorcery.)` }, idx: 'outlast', outlast: true });
     for (const t of def.triggers) if (RK.isOutlastTrigger(t.a.text)) t.a = Object.assign({}, t.a, { trigger: { event: 'outlast', subject: { or_self: true }, controller_scope: 'you' } });
   }
+  // A granted outlast ("Other Sliver creatures you control have outlast {2}"): read/grant_keyword.js + Game#grantedAbilities.
   for (const k of ['offspring', 'squad']) if (kw.has(k)) strip(def, k);
 }
 
