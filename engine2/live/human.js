@@ -434,40 +434,19 @@ function makeHumanPilot(D) {
         const d = ai.chooseAuraHost(g, aura);
         return D.choose({ what: 'aura_host', text: `${aura.def.name} (bestow): enchant which creature?`, cands, min: 1, max: 1, dflt: d ? [d] : [cands[0]], source: aura })[0] || null;
       }
-      if (/enchant creature card in a graveyard/i.test(aura.def.text || '')) {
-        // Animate Dead: a creature card in any graveyard, chosen as the Aura is cast.
-        const cards = [g.you.graveyard].concat(g.table ? g.livingOpps().map(p => p.game.you.graveyard) : []).flat().filter(o => o !== aura && o.def.isCreature);
-        if (!cards.length) return null;
-        const d = ai.chooseAuraHost(g, aura);
-        return D.choose({ what: 'aura_host', text: `${aura.def.name}: enchant which creature card in a graveyard?`, cands: cards, min: 1, max: 1, dflt: d ? [d] : [cards[0]], source: aura })[0] || null;
-      }
-      if (aura.def.enchantLand) {
-        // A land Aura (Utopia Sprawl: "Enchant Forest"): one of their lands it may enchant.
-        const lands = landHosts(g, aura.def);
-        if (lands.length <= 1) return lands[0] || null;
-        const d = ai.chooseAuraHost(g, aura);
-        return D.choose({ what: 'aura_host', text: `${aura.def.name}: enchant which ${aura.def.enchantLand === 'land' ? 'land' : aura.def.enchantLand}?`, cands: lands, min: 1, max: 1, dflt: d ? [d] : [lands[0]], source: aura })[0] || null;
-      }
-      // "Enchant creature or planeswalker you control" (Kaya's Ghostform): what the enchant line allows, any of it
-      if (g.enchantHosts && g.enchantHosts(aura).length) {
-        const hs = g.enchantHosts(aura);
-        if (hs.length === 1) return hs[0];
-        const d = ai.chooseAuraHost(g, aura);
-        const en = String(aura.def.keywords.get('enchant') || 'permanent');
-        return D.choose({ what: 'aura_host', text: `${aura.def.name}: enchant which ${en}?`, cands: hs, min: 1, max: 1, dflt: d ? [d] : [hs[0]], source: aura })[0] || null;
-      }
-      const T = g.table, harm = /enchanted creature [^.]*?(can'?t attack|can'?t block|loses all (other )?abilities|doesn'?t untap|is goaded)/i.test(aura.def.text || '');
-      const own = g.bf.filter(o => g.isCreature(o));
-      // Any creature it may legally enchant, whoever controls it (303.4a): an opponent's creature already under a
-      // pacifying Aura is a legal target too, and so is an opponent's creature for an Aura that helps. Your own come
-      // first; for an Aura that hinders, the opponents' do.
-      const theirs = T ? g.foreignBf().filter(o => o.home.isCreature(o) && !o.home.hasKw(o, 'hexproof') && !o.home.hasKw(o, 'shroud')) : [];
-      const mine = own.filter(o => !g.hasKw(o, 'shroud'));
+      // P38c: every object its enchant line allows (read/keyword.js rdKw.enchant via Game#enchantHosts): targeted when the
+      // Aura is cast, only chosen when it is put onto the battlefield otherwise (303.4f; g.auraUntargeted)
+      const en = require('../sim/read/keyword').enchantOf(aura.def);
+      if (!en) return null;
+      const hs = g.enchantHosts(aura);
+      if (!hs.length) return null;
+      if (hs.length === 1) return hs[0];
+      const harm = /enchanted creature [^.]*?(can'?t attack|can'?t block|loses all (other )?abilities|doesn'?t untap|is goaded)/i.test(aura.def.text || '');
+      const mine = hs.filter(o => (o.home || g) === g), theirs = hs.filter(o => (o.home || g) !== g);
       const cands = harm ? theirs.concat(mine) : mine.concat(theirs);
-      if (!cands.length) return null;
-      if (cands.length === 1) return cands[0];
       const d = ai.chooseAuraHost(g, aura);
-      return D.choose({ what: 'aura_host', text: `${aura.def.name}: enchant which creature?`, cands, min: 1, max: 1, dflt: d ? [d] : [cands[0]], source: aura })[0] || null;
+      const what = en.card ? en.types.join(' or ') + ' card in a graveyard' : String(en.param || 'permanent').toLowerCase();
+      return D.choose({ what: 'aura_host', text: `${aura.def.name}: enchant which ${what}?`, cands, min: 1, max: 1, dflt: d && cands.includes(d) ? [d] : [cands[0]], source: aura })[0] || null;
     },
     // ── splice / cipher costs and choices (K3) ──────────────────────────────
     /** Cipher (702.99a): "you may exile this spell card encoded on a creature you control" — which one, or none. */

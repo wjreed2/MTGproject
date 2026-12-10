@@ -673,7 +673,8 @@ function finishDef(def) {
   def.isAura = def.subtypes.includes('Aura');
   // An Aura that enchants a permanent (not a player, not a card in a graveyard): put into its owner's graveyard when it is
   // attached to nothing (704.5m; Game#sba).
-  { const en = String((def.keywords && def.keywords.get('enchant')) || ''); def.auraNeedsHost = def.isAura && !!en && !/player|opponent|graveyard/i.test(en); }
+  // (P38c: what it enchants is read once from its printed line, read/keyword.js rdKw.enchant)
+  { const en = def.isAura ? require('./read/keyword').enchantOf(def) : null; def.auraNeedsHost = !!(en && en.alts); }
   def.isEquipment = def.subtypes.includes('Equipment');
   def.subLc = def.subtypes.map(lc);
   if (def.keywords.has('changeling') || /\b(this (creature|card|token) )?is every creature type\b|^changeling\b/i.test(def.text || '')) { def.subLc = everyType(def.subLc); def.changeling = true; }
@@ -762,12 +763,7 @@ function finishDef(def) {
   // older rows wrote it as a modal add_mana static, newer ones as a `choose` replacement.
   const choosing = r => /^as this [a-z ]*?enters(?: the battlefield)?, choose a colou?r\.?$/i.test(String(r.a.text || '').trim());
   def.statics = def.statics.filter(r => !choosing(r)); def.replacements = def.replacements.filter(r => !choosing(r));
-  if (def.isAura) {
-    const en = /^enchant (forest|plains|island|swamp|mountain|land|basic land)\b/i.exec(String(def.keywords.get('enchant') || '').replace(/^(?!enchant )/i, 'enchant ')) ||
-      /^enchant (forest|plains|island|swamp|mountain|land|basic land)\b/i.exec((def.statics.map(r => r.a.text || '').find(t => /^enchant /i.test(t)) || '')) ||
-      /^enchant (forest|plains|island|swamp|mountain|land|basic land)\s*$/im.exec(def.text || '');
-    if (en) def.enchantLand = lc(en[1]);
-  }
+  if (def.isAura) { const en = require('./read/keyword').enchantLandWord(def); if (en) def.enchantLand = en; }   // P38c: "Enchant Forest", "Enchant land you control"
   // "~ isn't a creature as long as …" (Theros gods): creature-ness is conditional.
   def.notCreatureWhile = null;
   for (const rec of def.statics) for (const e of rec.a.effects || []) {
