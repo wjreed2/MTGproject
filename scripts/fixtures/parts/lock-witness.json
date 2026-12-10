@@ -4,7 +4,7 @@
   {
    "card": "Deathreap Ritual",
    "variation": "Morbid: end step draw only if a creature died this turn",
-   "text": "Morbid \u2014 At the beginning of each end step, if a creature died this turn, you may draw a card.",
+   "text": "Morbid — At the beginning of each end step, if a creature died this turn, you may draw a card.",
    "seats": 2,
    "decks": {
     "me": [
@@ -160,6 +160,57 @@
      },
      "lacks": true,
      "why": "after the cleanup step:"
+    }
+   ]
+  },
+  {
+   "card": "Fresh Start",
+   "variation": "aura: enchanted creature gets -5/-0 and loses all abilities",
+   "text": "Enchanted creature gets -5/-0 and loses all abilities.",
+   "seats": 2,
+   "decks": {
+    "me": [
+     "Fresh Start"
+    ],
+    "op": [
+     "Serra Angel"
+    ]
+   },
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "op:Serra Angel": "4/4"
+     },
+     "why": "before:"
+    },
+    {
+     "cast": "me:Fresh Start",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "expect": {
+      "op:Serra Angel": "-1/4"
+     },
+     "why": "enchanted:"
+    },
+    {
+     "keywords": {
+      "op:Serra Angel": [
+       "flying",
+       "vigilance"
+      ]
+     },
+     "lacks": true,
+     "why": "enchanted:"
     }
    ]
   }

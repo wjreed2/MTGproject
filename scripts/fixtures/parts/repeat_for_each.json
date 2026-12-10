@@ -1,0 +1,980 @@
+{
+ "part": "repeat_for_each",
+ "ops": [
+  "repeat_for_each"
+ ],
+ "rows": [
+  {
+   "card": "Freyalise, Llanowar's Fury",
+   "variation": "count: <effect> for each X (no words of its own; loyalty)",
+   "text": "\u22126: Draw a card for each green creature you control.",
+   "steps": [
+    {
+     "put": "me:Freyalise, Llanowar's Fury",
+     "counters": {
+      "loyalty": 6
+     }
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Elvish Mystic"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "activate": "me:Freyalise, Llanowar's Fury",
+     "loyalty": 2
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blighted Steppe",
+   "variation": "count: you gain N life for each X (activated)",
+   "text": "{3}{W}, {T}, Sacrifice this land: You gain 2 life for each creature you control.",
+   "steps": [
+    {
+     "put": "me:Blighted Steppe"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Goblin Piker"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "activate": "me:Blighted Steppe"
+    },
+    {
+     "count": {
+      "me:life": "+6"
+     }
+    },
+    {
+     "where": {
+      "me:Blighted Steppe": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gnaw to the Bone",
+   "variation": "count: you gain N life for each card in your graveyard (spell, counted on resolution)",
+   "text": "You gain 2 life for each creature card in your graveyard.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Craw Wurm",
+      "me:Divination"
+     ]
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Gnaw to the Bone"
+    },
+    {
+     "count": {
+      "me:life": "+4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hollowhenge Overlord",
+   "variation": "count: for each X, create a token (upkeep trigger)",
+   "text": "At the beginning of your upkeep, for each creature you control that's a Wolf or a Werewolf, create a 2/2 green Wolf creature token.",
+   "steps": [
+    {
+     "put": "me:Hollowhenge Overlord"
+    },
+    {
+     "fire": "me:Hollowhenge Overlord"
+    },
+    {
+     "count": {
+      "me:Wolf Token": 1
+     }
+    },
+    {
+     "fire": "me:Hollowhenge Overlord"
+    },
+    {
+     "count": {
+      "me:Wolf Token": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Demonic Lore",
+   "variation": "count: you lose N life for each card in your hand (end step trigger)",
+   "text": "At the beginning of your end step, you lose 2 life for each card in your hand.",
+   "steps": [
+    {
+     "put": "me:Demonic Lore"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Craw Wurm",
+       "Divination"
+      ]
+     }
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "fire": "me:Demonic Lore",
+     "k": 1
+    },
+    {
+     "count": {
+      "me:life": "-6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vraska, Regal Gorgon",
+   "variation": "count: for each X, put a counter on each creature you control",
+   "text": "\u221210: For each creature card in your graveyard, put a +1/+1 counter on each creature you control.",
+   "steps": [
+    {
+     "put": "me:Vraska, Regal Gorgon",
+     "counters": {
+      "loyalty": 10
+     }
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "graveyard": [
+      "me:Craw Wurm",
+      "me:Goblin Piker"
+     ]
+    },
+    {
+     "activate": "me:Vraska, Regal Gorgon",
+     "loyalty": 2
+    },
+    {
+     "counters": {
+      "me:Llanowar Elves": {
+       "+1/+1": 2
+      },
+      "me:Hill Giant": {
+       "+1/+1": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Selvala, Explorer Returned",
+   "variation": "count: for each card revealed this way (an earlier result)",
+   "text": "For each nonland card revealed this way, add {G} and you gain 1 life.",
+   "steps": [
+    {
+     "put": "me:Selvala, Explorer Returned"
+    },
+    {
+     "top": [
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "top": [
+      "op:Craw Wurm"
+     ]
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "activate": "me:Selvala, Explorer Returned"
+    },
+    {
+     "count": {
+      "me:life": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Swarmyard Massacre",
+   "variation": "count: then each other creature gets -1/-1 for each X (locked in on resolution)",
+   "text": "Then each creature that isn't an Insect, Rat, Spider, or Squirrel gets -1/-1 until end of turn for each creature you control that's an Insect, Rat, Spider, or Squirrel.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Goblin Piker"
+    },
+    {
+     "cast": "me:Swarmyard Massacre"
+    },
+    {
+     "count": {
+      "me:Squirrel Token": 2
+     }
+    },
+    {
+     "where": {
+      "op:Goblin Piker": "graveyard",
+      "op:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Drana, Liberator of Malakir",
+   "variation": "once: put a counter on each attacking creature (filed as a repeat; not once per creature)",
+   "text": "Whenever Drana deals combat damage to a player, put a +1/+1 counter on each attacking creature you control.",
+   "steps": [
+    {
+     "put": "me:Drana, Liberator of Malakir"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "attack": [
+      "me:Drana, Liberator of Malakir",
+      "me:Hill Giant",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "fire": "me:Drana, Liberator of Malakir"
+    },
+    {
+     "counters": {
+      "me:Drana, Liberator of Malakir": {
+       "+1/+1": 1
+      },
+      "me:Hill Giant": {
+       "+1/+1": 1
+      },
+      "me:Llanowar Elves": {
+       "+1/+1": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Curse of the Swine",
+   "variation": "removed: for each creature exiled this way, its controller creates a token",
+   "text": "Exile X target creatures. For each creature exiled this way, its controller creates a 2/2 green Boar creature token.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Curse of the Swine",
+     "x": 2,
+     "aims": [
+      "op:Hill Giant",
+      "op:Craw Wurm"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op:Craw Wurm": "exile"
+     }
+    },
+    {
+     "count": {
+      "op:Boar Token": 2,
+      "me:Boar Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rampage of the Clans",
+   "variation": "removed: for each permanent destroyed this way, its controller creates a token (every player's)",
+   "text": "Destroy all artifacts and enchantments. For each permanent destroyed this way, its controller creates a 3/3 green Centaur creature token.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "op:Mind Stone"
+    },
+    {
+     "put": "me:Ornithopter"
+    },
+    {
+     "cast": "me:Rampage of the Clans"
+    },
+    {
+     "count": {
+      "op:Centaur Token": 2,
+      "me:Centaur Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "March of Souls",
+   "variation": "removed: for each creature destroyed this way, its controller creates a token",
+   "text": "Destroy all creatures. They can't be regenerated. For each creature destroyed this way, its controller creates a 1/1 white Spirit creature token with flying.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:March of Souls"
+    },
+    {
+     "count": {
+      "op:Spirit Token": 2,
+      "me:Spirit Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Terastodon",
+   "variation": "removed: for each permanent put into a graveyard this way, its controller creates a token",
+   "text": "For each permanent put into a graveyard this way, its controller creates a 3/3 green Elephant creature token.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "op:Mind Stone"
+    },
+    {
+     "put": "me:Terastodon"
+    },
+    {
+     "fire": "me:Terastodon",
+     "aims": [
+      "op:Sol Ring",
+      "op:Mind Stone"
+     ]
+    },
+    {
+     "where": {
+      "op:Sol Ring": "graveyard",
+      "op:Mind Stone": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:Elephant Token": 2,
+      "me:Elephant Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Second Harvest",
+   "variation": "copy_tokens: for each token you control, a copy (every kind of token, once each)",
+   "text": "For each token you control, create a token that's a copy of that permanent.",
+   "steps": [
+    {
+     "put": "me:Hollowhenge Overlord"
+    },
+    {
+     "fire": "me:Hollowhenge Overlord"
+    },
+    {
+     "count": {
+      "me:Wolf Token": 1
+     }
+    },
+    {
+     "cast": "me:Second Harvest"
+    },
+    {
+     "count": {
+      "me:Wolf Token": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rhys the Redeemed",
+   "variation": "copy_tokens: for each creature token you control (filed as copy_permanent)",
+   "text": "{4}{G/W}{G/W}, {T}: For each creature token you control, create a token that's a copy of that creature.",
+   "steps": [
+    {
+     "put": "me:Rhys the Redeemed"
+    },
+    {
+     "activate": "me:Rhys the Redeemed",
+     "k": 0
+    },
+    {
+     "count": {
+      "me:Elf Warrior Token": 1
+     }
+    },
+    {
+     "run": "untapRhys"
+    },
+    {
+     "activate": "me:Rhys the Redeemed",
+     "k": 1
+    },
+    {
+     "count": {
+      "me:Elf Warrior Token": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Grasp of Fate",
+   "variation": "per_opp: for each opponent, up to one target that player controls (one each, three seats)",
+   "text": "When this enchantment enters, for each opponent, exile up to one target nonland permanent that player controls until this enchantment leaves the battlefield.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Craw Wurm"
+    },
+    {
+     "put": "op2:Goblin Piker"
+    },
+    {
+     "put": "me:Grasp of Fate"
+    },
+    {
+     "fire": "me:Grasp of Fate",
+     "aims": [
+      "op:Hill Giant",
+      "op2:Craw Wurm"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "exile",
+      "op2:Craw Wurm": "exile",
+      "op2:Goblin Piker": "battlefield"
+     }
+    },
+    {
+     "leave": "me:Grasp of Fate"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield",
+      "op2:Craw Wurm": "battlefield"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Enigma Thief",
+   "variation": "per_opp: for each opponent, up to one target that player controls (bounce; three seats)",
+   "text": "When this creature enters, for each opponent, return up to one target nonland permanent that player controls to its owner's hand.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Craw Wurm"
+    },
+    {
+     "put": "op2:Sol Ring"
+    },
+    {
+     "put": "me:Enigma Thief"
+    },
+    {
+     "fire": "me:Enigma Thief",
+     "aims": [
+      "op:Hill Giant",
+      "op2:Craw Wurm"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand",
+      "op2:Craw Wurm": "hand",
+      "op2:Sol Ring": "battlefield"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Hideous Taskmaster",
+   "variation": "tail: per-opponent control change followed by 'those creatures' (unread)",
+   "text": "When you cast this spell, for each opponent, gain control of up to one target creature that player controls until end of turn.",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Shared Animosity",
+   "variation": "shares_type: +1/+0 for each other attacking creature that shares a creature type with it",
+   "text": "Whenever a creature you control attacks, it gets +1/+0 until end of turn for each other attacking creature that shares a creature type with it.",
+   "steps": [
+    {
+     "put": "me:Shared Animosity"
+    },
+    {
+     "put": "me:Goblin Piker"
+    },
+    {
+     "put": "me:Raging Goblin"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "attack": [
+      "me:Goblin Piker",
+      "me:Raging Goblin",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "run": "combat",
+     "attackers": [
+      "me:Goblin Piker",
+      "me:Raging Goblin",
+      "me:Hill Giant"
+     ]
+    },
+    {
+     "fire": "me:Shared Animosity",
+     "evtObj": "me:Goblin Piker"
+    },
+    {
+     "expect": {
+      "Goblin Piker is 3/1": "pikerPT"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Call the Spirit Dragons",
+   "variation": "colour_counter: for each color, a counter on a Dragon of that color",
+   "text": "For each color, put a +1/+1 counter on a Dragon you control of that color.",
+   "steps": [
+    {
+     "put": "me:Call the Spirit Dragons"
+    },
+    {
+     "put": "me:Shivan Dragon"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "fire": "me:Call the Spirit Dragons"
+    },
+    {
+     "counters": {
+      "me:Shivan Dragon": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "counters": {
+      "me:Hill Giant": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Signature Slam",
+   "variation": "power_sum: each modified creature deals damage equal to its power to one target (the sum, once)",
+   "text": "Then each modified creature you control deals damage equal to its power to target creature.",
+   "steps": [
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Signature Slam",
+     "aim": "op:Craw Wurm",
+     "pickCard": "Hill Giant"
+    },
+    {
+     "where": {
+      "op:Craw Wurm": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tempt with Discovery",
+   "variation": "tempted: for each opponent who searches a library this way (nobody did: one search, yours)",
+   "text": "For each opponent who searches a library this way, search your library for a land card and put it onto the battlefield.",
+   "steps": [
+    {
+     "pilot": {
+      "op": {
+       "decline": true
+      }
+     }
+    },
+    {
+     "mark": "me:library"
+    },
+    {
+     "cast": "me:Tempt with Discovery"
+    },
+    {
+     "count": {
+      "me:library": "-2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tempt with Bunnies",
+   "variation": "tempted: for each opponent who does (nobody did: nothing more)",
+   "text": "For each opponent who does, you draw a card and you create a 1/1 white Rabbit creature token.",
+   "steps": [
+    {
+     "pilot": {
+      "op": {
+       "decline": true
+      }
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "cast": "me:Tempt with Bunnies"
+    },
+    {
+     "count": {
+      "me:Rabbit Token": 1,
+      "op:Rabbit Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tempt with Bunnies",
+   "variation": "tempted: for each opponent who does (one did: you get it again, they get theirs)",
+   "text": "For each opponent who does, you draw a card and you create a 1/1 white Rabbit creature token.",
+   "steps": [
+    {
+     "cast": "me:Tempt with Bunnies"
+    },
+    {
+     "count": {
+      "me:Rabbit Token": 2,
+      "op:Rabbit Token": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tempt with Bunnies",
+   "variation": "tempted: the person is asked once for the whole offer (declines)",
+   "text": "For each opponent who does, you draw a card and you create a 1/1 white Rabbit creature token.",
+   "steps": [
+    {
+     "cast": "me:Tempt with Bunnies"
+    },
+    {
+     "count": {
+      "me:Rabbit Token": 1,
+      "op:Rabbit Token": 0
+     }
+    },
+    {
+     "askedAny": true
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "may": false
+   }
+  },
+  {
+   "card": "Storm-Kiln Artist",
+   "variation": "by pump: this creature gets +1/+0 for each artifact you control",
+   "text": "This creature gets +1/+0 for each artifact you control.",
+   "steps": [
+    {
+     "put": "me:Storm-Kiln Artist"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Mind Stone"
+    },
+    {
+     "expect": {
+      "Storm-Kiln Artist is 4/2": "skaPT"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kor Spiritdancer",
+   "variation": "by pump: this creature gets +2/+2 for each Aura attached to it",
+   "text": "This creature gets +2/+2 for each Aura attached to it.",
+   "steps": [
+    {
+     "put": "me:Kor Spiritdancer"
+    },
+    {
+     "put": "me:Pacifism",
+     "attach": "me:Kor Spiritdancer"
+    },
+    {
+     "expect": {
+      "Kor Spiritdancer is 2/4": "ksPT"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Liliana, Death Mage",
+   "variation": "count: target opponent loses N for each card in THEIR graveyard (that player's, three seats)",
+   "text": "\u22127: Target opponent loses 2 life for each creature card in their graveyard.",
+   "steps": [
+    {
+     "put": "me:Liliana, Death Mage",
+     "counters": {
+      "loyalty": 7
+     }
+    },
+    {
+     "graveyard": [
+      "op:Hill Giant",
+      "op:Craw Wurm",
+      "op2:Goblin Piker"
+     ]
+    },
+    {
+     "mark": [
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "activate": "me:Liliana, Death Mage",
+     "loyalty": 2,
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-4",
+      "op2:life": "+0"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Necron Monolith",
+   "variation": "count: for each creature card milled this way",
+   "text": "For each creature card milled this way, create a 2/2 black Necron Warrior artifact creature token.",
+   "steps": [
+    {
+     "put": "me:Necron Monolith"
+    },
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Divination",
+      "me:Craw Wurm"
+     ]
+    },
+    {
+     "fire": "me:Necron Monolith"
+    },
+    {
+     "count": {
+      "me:Necron Warrior Token": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Torment of Hailfire",
+   "variation": "count: repeat the following process X times (the process is the sub's own reading)",
+   "text": "Repeat the following process X times. Each opponent loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card.",
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Torment of Hailfire",
+     "x": 2
+    },
+    {
+     "count": {
+      "op:life": "-6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mizzix's Mastery",
+   "variation": "each_exiled: for each card exiled this way, copy it and you may cast the copy",
+   "text": "For each card exiled this way, copy it, and you may cast the copy without paying its mana cost.",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Divination"
+     ]
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Mizzix's Mastery",
+     "aim": "me:Divination"
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    },
+    {
+     "where": {
+      "me:Divination": "exile"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Renewed Solidarity",
+   "variation": "copy_tokens: for each token of the chosen type that entered this turn, a copy",
+   "text": "At the beginning of your end step, for each token you control of the chosen type that entered this turn, create a token that's a copy of it.",
+   "steps": [
+    {
+     "put": "me:Renewed Solidarity"
+    },
+    {
+     "run": "chooseWolf"
+    },
+    {
+     "put": "me:Hollowhenge Overlord"
+    },
+    {
+     "fire": "me:Hollowhenge Overlord"
+    },
+    {
+     "count": {
+      "me:Wolf Token": 1
+     }
+    },
+    {
+     "fire": "me:Renewed Solidarity",
+     "k": 0
+    },
+    {
+     "count": {
+      "me:Wolf Token": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Shanna, Sisay's Legacy",
+   "variation": "by pump: gets +1/+1 for each creature you control",
+   "text": "Shanna gets +1/+1 for each creature you control.",
+   "steps": [
+    {
+     "put": "me:Shanna, Sisay's Legacy"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "Shanna is 2/2": "shannaPT"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Demonlord Belzenlok",
+   "variation": "tail: unread (the handler records a gap and does nothing)",
+   "text": "repeat this process",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Ad Nauseam",
+   "variation": "tail: unread (the handler records a gap and does nothing)",
+   "text": "you may repeat this process any number of times",
+   "steps": [],
+   "unreadOk": true
+  },
+  {
+   "card": "Mogg Infestation",
+   "variation": "tail: unread (the handler records a gap and does nothing)",
+   "text": "For each creature that died this way, its controller creates two 1/1 red Goblin creature tokens.",
+   "steps": [],
+   "unreadOk": true
+  }
+ ]
+}
