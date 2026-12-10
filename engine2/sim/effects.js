@@ -2909,6 +2909,11 @@ const OPS = {
       : rd.afterPump && ctx.aimed && ctx.aimed.length ? chosen(g, e, ctx, () => ctx.aimed.filter(o => o.zone === 'battlefield'))
       : ownTargets(g, e, ctx, Object.assign(permWide(e) ? { creatures: false } : {}, { anyController: true }));
     if (ctx.announcing) return targets.length > 0;
+    // Suspect (701.60): the designation, on the same objects a plain grant would get (read/grant_keyword.js form 'suspect')
+    if (rd.form === 'suspect') {
+      for (const o of targets) { o.suspected = true; (o.home || g).dirty(); g.note(`    suspect ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name}`); }
+      g.dirty(); return targets.length > 0;
+    }
     let mod;
     if (rd.form === 'choice') {
       // one of the keywords, chosen as it resolves (pilot.chooseKeyword; the person: human.js)

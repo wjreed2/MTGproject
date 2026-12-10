@@ -4598,7 +4598,7 @@ class Game {
         this.note(`    ${d.name} enchants ${host.home && host.home !== this ? host.home.name + "'s " : ''}${host.def.name}: it loses all abilities and is a ${d.blankAura.p}/${d.blankAura.t} ${d.blankAura.subs.join(' ')}`);
       } else if (host && host.home && host.home !== this) {
         // An Aura that shuts an opponent's creature down (Pacifism): it sits here, the creature can no longer attack or block.
-        const tx = d.text || '', pt = /\b(\d+)\/(\d+)\b/.exec(tx);
+        const tx = (d.text || '').replace(/\([^)]*\)/g, ''), pt = /\b(\d+)\/(\d+)\b/.exec(tx);   // (reminder text is not the card's rule: Convenient Target's "(It has menace and can't block.)")
         const still = /can'?t attack(?! you\b)|can'?t block|doesn'?t untap/i.test(tx), blank = /loses all (other )?(?:card types and )?abilities/i.test(tx);
         const moon = /enchanted permanent is a colou?rless land with "\{t\}: add \{c\}" and loses all other card types and abilities/i.test(tx);   // Imprisoned in the Moon
         // Neither "can't attack or block" nor "loses all abilities" (Cryoshatter: "gets -5/-0", "when enchanted creature

@@ -245,6 +245,14 @@ function read(e, a, def) {
   // "Each Sliver spell you cast has replicate. The replicate cost is equal to its mana cost" (Hatchery Sliver: Game#replicateSpec)
   if (rd.kw === 'replicate' && kind === 'static' && /\beach sliver spell you cast has replicate\b/i.test(at)) { rd.form = 'card_grant'; rd.zone = 'stack'; return (e.rd = rd); }
   if (rd.kw === 'warp' && kind === 'static' && f && f.zone === 'hand' && /^(\{[^}]+\})+$/.test(param)) { rd.form = 'card_grant'; rd.zone = 'hand'; rd.cost = param; return (e.rd = rd); }
+  // "Suspect it / target creature / enchanted creature" (701.60; the data files it as a keyword grant: Barbed Servitor, Caught
+  // Red-Handed, Convenient Target): a designation (menace, can't block) on the creature, until it is no longer suspected
+  // (effects.js: the same targets as a plain grant; Game#_chars, Table#canBlock). "If it's suspected … Otherwise suspect it"
+  // (Agrus Kos) and "you may suspect one of the other creatures" (Frantic Scapegoat's second ability) are other mechanics.
+  if (rd.kw === 'suspect') {
+    if (/\bif it'?s suspected\b|\bone of the other creatures\b/i.test(at)) { rd.unread = 'suspect, with a condition on suspected: ' + at; return (e.rd = rd); }
+    rd.form = 'suspect'; rd.until = 'permanent'; return (e.rd = rd);
+  }
   // "[exile it with N time counters on it and] it gains suspend" (Suspend, Epochrasite, Kang Prime): the card just exiled
   // gains suspend (702.62b; effects.js, Game#hasSuspend). A static "has suspend" is not this.
   if (rd.kw === 'suspend' && (kind !== 'static' || (def && !def.isPermanent))) {
