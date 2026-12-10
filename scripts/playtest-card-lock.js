@@ -17,7 +17,7 @@
 // "The deck check never saw this work" is not always a fault: an engine fix changes how the sparring games go, and a
 // line that used to come up no longer does (a creature that now gets its bonus stays home, so nothing dies). Such a
 // card is cleared ONLY by proof (Will, 9 Dec): an entry in engine2/fixtures/card-lock-proven.json naming a test script
-// that is in the `npm test` chain and plays that card by name (in the script, or in the fixture file the entry names,
+// that is in the `npm test` list (scripts/run-tests.js) and plays that card by name (in the script, or in the fixture file the entry names,
 // which must be in the chain too). Every other kind of problem is never cleared this way.
 //
 // A card's parts: each effect type it uses, "trigger:<event>" for each triggered ability, "activated" for each
@@ -55,6 +55,8 @@ const UNSEEN = /^the deck check never saw this work/;
 function provenCards(file, root) {
   const out = new Map(); let j = {}, chain = '';
   try { j = JSON.parse(fs.readFileSync(file || PROVEN, 'utf8')).cards || {}; chain = JSON.parse(fs.readFileSync(path.join(root || ROOT, 'package.json'), 'utf8')).scripts.test || ''; } catch (_) { return out; }
+  // `npm test` is the runner (scripts/run-tests.js): what it runs is the runner's list.
+  if (/\brun-tests\.js\b/.test(chain)) { try { chain = require(path.join(root || ROOT, 'scripts', 'run-tests.js')).TESTS.map(t => 'node scripts/' + t).join(' && '); } catch (_) { return out; } }
   for (const [card, e] of Object.entries(j)) {
     const t = e && e.test, f = e && e.fixture; if (!t || !chain.includes('node ' + t) || (f && !chain.includes(f))) continue;
     let src = ''; try { src = fs.readFileSync(path.join(root || ROOT, f || t), 'utf8'); } catch (_) { continue; }
