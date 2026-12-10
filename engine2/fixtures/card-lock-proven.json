@@ -1,6 +1,10 @@
 {
   "about": "Cards whose \"the deck check never saw this work\" in the card lock is answered by a table test that plays the card by name (scripts/playtest-card-lock.js). An entry counts only while its test (and fixture, if named) is in the npm test chain.",
   "cards": {
+    "Requisition Raid": { "test": "scripts/sim-part-modal-test.js", "why": "P43: cast by name with both +{1} modes paid; the artifact and the enchantment are destroyed" },
+    "Smuggler's Surprise": { "test": "scripts/sim-part-modal-test.js", "why": "P43: cast by name with the +{1} mode; a power-4 creature gains hexproof and indestructible" },
+    "Merrow Reejerey": { "test": "scripts/sim-part-modal-test.js", "why": "P43: its trigger fired by name; tap or untap chosen as it resolves, the target tapped" },
+    "Derevi, Empyrial Tactician": { "test": "scripts/sim-part-modal-test.js", "why": "P43: its trigger fired by name; tap or untap chosen as it resolves, the target untapped" },
     "Flusterstorm": { "test": "scripts/sim-part-counter-copy-test.js", "fixture": "scripts/fixtures/parts/counter_spell.json", "why": "P21: played by name (an opponent with no untapped land can't pay {1}: the instant is countered)" },
     "Rebuff the Wicked": { "test": "scripts/sim-part-counter-copy-test.js", "fixture": "scripts/fixtures/parts/counter_spell.json", "why": "P21: played by name (counters an opponent's Lightning Bolt aimed at a creature you control)" },
     "Drown in the Loch": { "test": "scripts/sim-part-counter-copy-test.js", "fixture": "scripts/fixtures/parts/counter_spell.json", "why": "P21: played by name (first mode: a mana value 3 spell countered with three cards in its controller's graveyard)" },

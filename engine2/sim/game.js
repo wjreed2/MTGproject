@@ -1,6 +1,7 @@
 'use strict';
 const RB = require('./read/branch');   // P7: conditions read once (cond.rd)
 const RM = require('./read/add_mana');
+const RMODAL = require('./read/modal');   // P43: modal effects read once (e.rd)
 // engine2/sim — the goldfish kernel: one player ("you") against three silent opponents.
 //
 // Runs entirely from CardIR (no oracle-text regex on cards; the only text read is the
@@ -3875,7 +3876,7 @@ class Game {
     // Buyback (702.27), entwine (702.42), replicate (702.56): optional costs paid as it is cast (K2). The pilot decides
     // (pilot.wantsOptional); the person's seat is asked in the live driver (castIntent), from this info.
     const spareNow = () => this.available(obj) - cost.generic - cost.pips.length;
-    let buyback = null, entwine = null, replicate = 0, replicateCost = null, offspring = null, squad = 0, squadCost = null;
+    let buyback = null, entwine = null, replicate = 0, replicateCost = null, offspring = null, squad = 0, squadCost = null, escalate = 0;
     if (mode !== 'free' && d.opt) {
       const want = (kind, spec, max) => (this.pilot.wantsOptional ? this.pilot.wantsOptional(this, obj, kind, spec, max) : 0);
       const bb = d.opt.buyback;
@@ -3889,6 +3890,17 @@ class Game {
         while (max > 0 && !this.optPartsOk(rp, obj, max)) max--;
         replicate = Math.max(0, Math.min(max, want('replicate', rp, max) | 0));
         if (replicate) { for (let i = 0; i < replicate; i++) addCost(cost, rp.mana); replicateCost = rp.mana; }
+      }
+      // Escalate (702.120a): its cost once for each mode chosen beyond the first. How many modes is decided now, with the cost
+      // (601.2b, 601.2f); which ones as the modes are chosen (effects.js pickModes, exactly 1 + escalate of them).
+      const es = d.opt.escalate, esE = es && RMODAL.escalates(d);
+      if (es && esE) {
+        const per = optMv(es);
+        let max = esE.modes.options.length - 1;
+        if (per > 0) max = Math.min(max, Math.floor(Math.max(0, spareNow()) / per));
+        while (max > 0 && !this.optPartsOk(es, obj, max)) max--;
+        escalate = Math.max(0, Math.min(max, want('escalate', es, max) | 0));
+        for (let i = 0; i < escalate; i++) addCost(cost, es.mana);
       }
       // Offspring (702.175a, K7c): once; squad (702.157a): any number of times. Additional costs: also when cast without
       // paying its mana cost (601.2f), but this block is skipped for 'free' — the AI pays them from spare mana only.
@@ -4020,6 +4032,7 @@ class Game {
     if (!plan && kickCost) { cost.generic -= kickCost.generic; for (const p of kickCost.pips) cost.pips.splice(cost.pips.indexOf(p), 1); kicks = 0; kickX = 0; kickCost = null; plan = this.planPay(cost, obj); }
     if (!plan && replicateCost) { for (let i = 0; i < replicate; i++) subCost(cost, replicateCost); replicate = 0; replicateCost = null; plan = this.planPay(cost, obj); }
     if (!plan && entwine) { subCost(cost, entwine); entwine = null; plan = this.planPay(cost, obj); }
+    while (!plan && escalate) { subCost(cost, d.opt.escalate.mana); escalate--; plan = this.planPay(cost, obj); }
     if (!plan && buyback) { subCost(cost, buyback); buyback = null; plan = this.planPay(cost, obj); }
     while (!plan && splice.length) { subCost(cost, splice.pop().def.splice.cost.mana); plan = this.planPay(cost, obj); }
     if (!plan) return null;
@@ -4029,7 +4042,7 @@ class Game {
       const plan2 = this.planPay(cost2, obj);
       if (plan2) lifeOr = { ac: orMana.ac, cost: cost2, plan: plan2 };
     }
-    return { cost, plan, x, mode, delve, convoke, kicks, kickX, spree, buyback: !!buyback, entwine: !!entwine, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, bargain, bargainPick, harmonizeTap, harmonizeCut };
+    return { cost, plan, x, mode, delve, convoke, kicks, kickX, spree, buyback: !!buyback, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, strive, lifeOr, splice, casualty, bargain, bargainPick, harmonizeTap, harmonizeCut };
   }
   /** Freerunning (702.173a): was a player dealt combat damage this turn by an Assassin creature or a commander under our control? */
   freerunOk() { return this.freerunKey === this.turnKey; }
@@ -4302,6 +4315,8 @@ class Game {
     }
     if (info.buyback && d.opt && d.opt.buyback) this.payOptParts(d.opt.buyback, obj, 1, `${d.name} (buyback)`);
     if (info.entwine && d.opt && d.opt.entwine) this.payOptParts(d.opt.entwine, obj, 1, `${d.name} (entwine)`);
+    obj.escalated = info.escalate || 0;
+    if (info.escalate && d.opt && d.opt.escalate) this.payOptParts(d.opt.escalate, obj, info.escalate, `${d.name} (escalate)`);
     if (info.replicate) { const rp = this.replicateSpec(obj); if (rp) this.payOptParts(rp, obj, info.replicate, `${d.name} (replicate)`); }
     if (info.offspring && d.opt && d.opt.offspring) this.payOptParts(d.opt.offspring, obj, 1, `${d.name} (offspring)`);
     if (info.squad && d.opt && d.opt.squad) this.payOptParts(d.opt.squad, obj, info.squad, `${d.name} (squad)`);
