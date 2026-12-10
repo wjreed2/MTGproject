@@ -4516,10 +4516,10 @@ class Game {
       // new target and becomes a token. An instant or sorcery with storm (Grapeshot, Brain Freeze, Flusterstorm; or
       // by Ral's emblem "Instant and sorcery spells you cast have storm") is copied the same way: each copy is its own
       // spell on the stack, with its own targets, and can be countered by itself.
-      if (d.keywords.has('storm') || this.stormByEmblem(d)) {
-        const n = this.table.games.reduce((k, h) => k + (h.eliminated ? 0 : h.you.spellsThisTurn || 0), 0) - 1;
-        if (n > 0) this.queueDelayed(obj, `Storm — copy ${d.name} for each spell cast before it this turn (${n})`, { run: () => effects.copyStackSpell(this, item, n, 'storm') });
-      }
+      // Each instance triggers (702.40b): printed or the emblem's, a static's (Prismari), a "next spell" grant (Storm, Force of Nature).
+      { const k = (d.keywords.has('storm') || this.stormByEmblem(d) ? 1 : 0) + this.spellKwCount(obj, 'storm', castFrom) + this.spellGrantsNow(obj, 'storm', castFrom);
+        const n = k ? this.table.games.reduce((c, h) => c + (h.eliminated ? 0 : h.you.spellsThisTurn || 0), 0) - 1 : 0;
+        if (n > 0) for (let i = 0; i < k; i++) this.queueDelayed(obj, `Storm — copy ${d.name} for each spell cast before it this turn (${n})`, { run: () => effects.copyStackSpell(this, item, n, 'storm') }); }
       if (obj.casualtyPaid) { const X = obj.casualtyX; this.queueDelayed(obj, `Casualty — copy ${d.name}`, { run: () => effects.copyStackSpell(this, item, 1, 'casualty', d.casualty.obx ? { tokenDef: td => casualtyXDef(td, X) } : null) }); }
       this.flush();
       return;

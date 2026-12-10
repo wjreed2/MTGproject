@@ -266,25 +266,28 @@ function read(e, a, def) {
   // cast", "Spells you cast with mana value 6 or greater", "Instant and sorcery spells you cast from your hand", "The first
   // spell you cast [from exile] each turn"). An ability: form 'spell_next' ("The next [noncreature] spell you cast this turn
   // has cascade": Game#spellNext) or 'spell_turn' ("as you cast spells from your hand this turn, they gain cascade").
-  if (rd.kw === 'cascade') {
+  // Storm granted to spells the same ways (702.40b: each instance triggers; Prismari, Storm, Force of Nature).
+  if (rd.kw === 'cascade' || rd.kw === 'storm') {
+    const K = rd.kw;
     const la = String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
     const zone = z => z ? z.replace(/^your /, '') : null;
     let m;
-    if (kind === 'static' && (m = /^(?:(non)?([a-z]+(?: and [a-z]+)?) )?spells you cast(?: with mana value (\d+) or greater)?(?: from (exile|your graveyard|your hand))? have cascade\.?$/.exec(la))) {
+    if (kind === 'static' && (m = /^(?:(non)?([a-z]+(?: and [a-z]+)?) )?spells you cast(?: with mana value (\d+) or greater)?(?: from (exile|your graveyard|your hand))? have ([a-z]+)\.?$/.exec(la)) && m[5] === K) {
       const w = m[2] || null, TYPES = /^(creature|artifact|enchantment|instant|sorcery|planeswalker|battle|instant and sorcery|legendary)$/;
       rd.form = 'spell_kw';
       rd.spell = { type: w && !m[1] && TYPES.test(w) ? w : null, non: m[1] && w ? w : null, sub: w && !m[1] && w !== 'commander' && !TYPES.test(w) ? w.replace(/s$/, '') : null,
         commander: w === 'commander', mvMin: m[3] ? +m[3] : null, from: zone(m[4]) };
       return (e.rd = rd);
     }
-    if (kind === 'static' && (m = /^the first spell you cast(?: from (exile|your hand|your graveyard))? each turn has cascade\.?$/.exec(la))) {
+    if (kind === 'static' && (m = /^the first spell you cast(?: from (exile|your hand|your graveyard))? each turn has ([a-z]+)\.?$/.exec(la)) && m[2] === K) {
       rd.form = 'spell_kw'; rd.spell = { type: null, non: null, from: zone(m[1]), first: true }; return (e.rd = rd);
     }
-    if (kind !== 'static' && (m = /\bthe next (?:(non)?(creature|artifact|enchantment|instant|sorcery) )?spell you cast this turn has cascade\b/.exec(la))) {
-      rd.form = 'spell_next'; rd.spell = { type: m[1] ? null : m[2] || null, non: m[1] ? m[2] : null, from: null }; return (e.rd = rd);
+    if (kind !== 'static' && (m = /\bthe next (?:(non)?(creature|artifact|enchantment|instant or sorcery|instant|sorcery) )?spell you cast this turn has ([a-z]+)\b/.exec(la)) && m[3] === K) {
+      const w = m[2] === 'instant or sorcery' ? 'instant and sorcery' : m[2];   // spellFits: "a and b" is either
+      rd.form = 'spell_next'; rd.spell = { type: m[1] ? null : w || null, non: m[1] ? w : null, from: null }; return (e.rd = rd);
     }
-    if (kind !== 'static' && /\bas you cast spells from your hand this turn, they gain cascade\b/.test(la)) { rd.form = 'spell_turn'; rd.spell = { type: null, non: null, from: 'hand' }; return (e.rd = rd); }
-    rd.unread = 'spells granted cascade: ' + la; return (e.rd = rd);
+    if (K === 'cascade' && kind !== 'static' && /\bas you cast spells from your hand this turn, they gain cascade\b/.test(la)) { rd.form = 'spell_turn'; rd.spell = { type: null, non: null, from: 'hand' }; return (e.rd = rd); }
+    rd.unread = 'spells granted ' + K + ': ' + la; return (e.rd = rd);
   }
   // Undaunted granted to spells (702.125; P41): "the next artifact creature spell and the next Spacecraft spell you cast
   // this turn have undaunted" (Võx): form 'spell_next' with `spells`, one entry per "the next …" (Game#spellGrantsNow;
