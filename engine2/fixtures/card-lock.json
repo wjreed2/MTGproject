@@ -5,7 +5,6 @@
    "hash": "3002dfd7df3376ac8766f573720eaf44cad9405c",
    "problems": {
     "Ajani, Sleeper Agent": [
-     "the deck check never saw this work: If it's a creature or planeswalker card, put it into your hand.",
      "the deck check never saw this work: Otherwise, you may put it on the bottom of your library.",
      "the deck check never saw this work: −3: Distribute three +1/+1 counters among up to three target creatures.",
      "the deck check never saw this work: −6: You get an emblem with \"Whenever you cast a creature or planeswalker spell, target opponent gets two poison counters.\"",
@@ -360,7 +359,7 @@
     ],
     "Hakbal of the Surging Soul": [
      "the deck check never saw this work: At the beginning of combat on your turn, each Merfolk creature you control explores.",
-     "the deck check never saw this work: Whenever Hakbal attacks, you may put a land card from your hand onto the battlefield.",
+     "the deck check never saw this work: At the beginning of combat on your turn, each Merfolk creature you control explores. Whenever Hakbal attacks, you may put a land card from your hand onto the battlefield. If you don't, draw a card.",
      "the engine can't yet do: At the beginning of combat on your turn, each Merfolk creature you control explores."
     ],
     "Kumena, Tyrant of Orazca": [
@@ -632,8 +631,9 @@
      "the deck check never saw this work: Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order.",
      "the deck check never saw this work: If they don't, you may copy that spell.",
      "the deck check never saw this work: You may choose new targets for the copy.",
-     "the engine can't yet do: If they don't, you may copy that spell.",
-     "the engine can't yet do: Whenever an opponent casts an instant or sorcery spell, they may pay {2}. If they don't, you may copy that spell. You may choose new targets for the copy. Each player looks at the top five cards of their library and may reveal a land card and/or an instant or sorcery card from among them. Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order. Each player gains 3 life."
+     "the engine can't yet do: Each player looks at the top five cards of their library and may reveal a land card and/or an instant or sorcery card from among them.",
+     "the engine can't yet do: Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order.",
+     "the engine can't yet do: If they don't, you may copy that spell."
     ]
    }
   },
@@ -755,6 +755,7 @@
      "the deck check never saw this work: Then they put the exiled cards on the bottom of their library in a random order.",
      "the deck check never saw this work: They may cast that card without paying its mana cost.",
      "the engine can't yet do: Choose 1, 2, or 3 at random.",
+     "the engine can't yet do: Its controller mills that many cards, then exiles cards from the top of their library until they exile a nonland card with a different name than that spell.",
      "the engine can't yet do: Then they put the exiled cards on the bottom of their library in a random order.",
      "the engine can't yet do: They may cast that card without paying its mana cost."
     ],
@@ -766,11 +767,13 @@
      "the deck check never saw this work: Each player secretly chooses a number 0 or greater, then all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way.",
      "the deck check never saw this work: Each player who didn't choose the lowest number discards their hand, then draws seven cards.",
      "the deck check never saw this work: Wheel of Misfortune deals damage equal to the highest number to each player who chose that number.",
+     "the engine can't yet do: Each player secretly chooses a number 0 or greater, then all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way.",
      "the engine can't yet do: Each player who didn't choose the lowest number discards their hand, then draws seven cards.",
      "the engine can't yet do: Wheel of Misfortune deals damage equal to the highest number to each player who chose that number."
     ],
     "Wild Magic Surge": [
-     "the deck check never saw this work: They put that card onto the battlefield and the rest on the bottom of their library in a random order."
+     "the deck check never saw this work: They put that card onto the battlefield and the rest on the bottom of their library in a random order.",
+     "the engine can't yet do: Its controller reveals cards from the top of their library until they reveal a permanent card that shares a card type with that permanent."
     ]
    }
   },
@@ -877,6 +880,7 @@
     ],
     "Hit the Mother Lode": [
      "the deck check never saw this work: If the discovered card's mana value is less than 10, create a number of tapped Treasure tokens equal to the difference.",
+     "the engine can't yet do: Discover 10.",
      "the engine can't yet do: If the discovered card's mana value is less than 10, create a number of tapped Treasure tokens equal to the difference."
     ],
     "Koma, Cosmos Serpent": [
@@ -1478,8 +1482,7 @@
      "the deck check never saw this work: At the beginning of your upkeep, reveal the top card of your library.",
      "the deck check never saw this work: If it's a creature card that shares a creature type with a creature you control, you may cast it without paying its mana cost.",
      "the deck check never saw this work: If you don't cast it, put it on the bottom of your library.",
-     "the engine can't yet do: At the beginning of your upkeep, reveal the top card of your library.",
-     "the engine can't yet do: If it's a creature card that shares a creature type with a creature you control, you may cast it without paying its mana cost."
+     "the engine can't yet do: At the beginning of your upkeep, reveal the top card of your library."
     ],
     "Ghalta and Mavren": [
      "the deck check never saw this work: • Create a tapped and attacking X/X green Dinosaur creature token with trample, where X is the greatest power among other attacking creatures.",
@@ -1595,6 +1598,7 @@
     "Calix, Destiny's Hand": [
      "the deck check never saw this work: You may reveal an enchantment card from among them and put that card into your hand.",
      "the deck check never saw this work: −3: Exile target creature or enchantment you don't control until target enchantment you control leaves the battlefield.",
+     "the engine can't yet do: You may reveal an enchantment card from among them and put that card into your hand.",
      "the engine can't yet do: −3: Exile target creature or enchantment you don't control until target enchantment you control leaves the battlefield."
     ],
     "Clash of the Eikons": [
@@ -1665,8 +1669,7 @@
     ],
     "The Fall of Lord Konda": [
      "the deck check never saw this work: II — Each player gains control of all permanents they own.",
-     "the deck check never saw this work: When this creature dies, draw a card.",
-     "the engine can't yet do: II — Each player gains control of all permanents they own."
+     "the deck check never saw this work: When this creature dies, draw a card."
     ],
     "Triumph of Gerrard": [
      "the deck check never saw this work: I, II — Put a +1/+1 counter on target creature you control with the greatest power.",
@@ -1866,7 +1869,8 @@
     ],
     "Sauron's Ransom": [
      "the deck check never saw this work: Put one pile into your hand and the other into your graveyard.",
-     "the engine can't yet do: Put one pile into your hand and the other into your graveyard."
+     "the engine can't yet do: Put one pile into your hand and the other into your graveyard.",
+     "the engine can't yet do: They look at the top four cards of your library and separate them into a face-down pile and a face-up pile."
     ],
     "Summons of Saruman": [
      "the deck check never saw this work: You may cast an instant or sorcery spell with mana value X or less from among them without paying its mana cost.",
@@ -1904,10 +1908,8 @@
     "Dihada, Binder of Wills": [
      "the deck check never saw this work: +2: Up to one target legendary creature gains vigilance, lifelink, and indestructible until your next turn.",
      "the deck check never saw this work: Create a Treasure token for each card put into your graveyard this way.",
-     "the deck check never saw this work: Put any number of legendary cards from among them into your hand and the rest into your graveyard.",
      "the deck check never saw this work: −11: Gain control of all nonland permanents until end of turn.",
-     "the engine can't yet do: Create a Treasure token for each card put into your graveyard this way.",
-     "the engine can't yet do: Put any number of legendary cards from among them into your hand and the rest into your graveyard."
+     "the engine can't yet do: Create a Treasure token for each card put into your graveyard this way."
     ],
     "Emiel the Blessed": [
      "the deck check never saw this work: If it's a Unicorn, put two +1/+1 counters on it instead.",
@@ -2150,8 +2152,7 @@
     ],
     "Duskwatch Recruiter": [
      "the deck check never saw this work: At the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
-     "the deck check never saw this work: At the beginning of each upkeep, if no spells were cast last turn, transform this creature.",
-     "the deck check never saw this work: Put the rest on the bottom of your library in any order."
+     "the deck check never saw this work: At the beginning of each upkeep, if no spells were cast last turn, transform this creature."
     ],
     "Geier Reach Bandit": [
      "the deck check never saw this work: At the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
@@ -2588,6 +2589,7 @@
     "Ugin, the Ineffable": [
      "the deck check never saw this work: When that token leaves the battlefield, put the exiled card into your hand.",
      "the deck check never saw this work: −3: Destroy target permanent that's one or more colors.",
+     "the engine can't yet do: +1: Exile the top card of your library face down and look at it.",
      "the engine can't yet do: When that token leaves the battlefield, put the exiled card into your hand."
     ],
     "Ugin, the Spirit Dragon": [
@@ -2615,8 +2617,8 @@
      "the deck check never saw this work: Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order.",
      "the deck check never saw this work: If they don't, you may copy that spell.",
      "the deck check never saw this work: You may choose new targets for the copy.",
-     "the engine can't yet do: If they don't, you may copy that spell.",
-     "the engine can't yet do: Whenever an opponent casts an instant or sorcery spell, they may pay {2}. If they don't, you may copy that spell. You may choose new targets for the copy. Each player looks at the top five cards of their library and may reveal a land card and/or an instant or sorcery card from among them. Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order. Each player gains 3 life."
+     "the engine can't yet do: Each player looks at the top five cards of their library and may reveal a land card and/or an instant or sorcery card from among them.",
+     "the engine can't yet do: Each player puts the cards they revealed this way into their hand and the rest on the bottom of their library in a random order."
     ],
     "Zhulodok, Void Gorger": [
      "the engine can't yet do: Colorless spells you cast from your hand with mana value 7 or greater have \"Cascade, cascade.\" (When you cast one, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order. Then do it again.)"
@@ -2837,7 +2839,8 @@
      "the deck check never saw this work: Destroy target tapped creature."
     ],
     "Nightshade Assassin": [
-     "the deck check never saw this work: If you do, target creature gets -X/-X until end of turn."
+     "the deck check never saw this work: If you do, target creature gets -X/-X until end of turn.",
+     "the engine can't yet do: When this creature enters, you may reveal X black cards in your hand."
     ],
     "Ob Nixilis Reignited": [
      "the deck check never saw this work: −8: Target opponent gets an emblem with \"Whenever a player draws a card, you lose 2 life.\"",
@@ -2924,7 +2927,8 @@
      "the engine can't yet do: Whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of this artifact."
     ],
     "Fisher's Talent": [
-     "the deck check never saw this work: Create a 1/1 blue Fish creature token if you revealed it this way."
+     "the deck check never saw this work: Create a 1/1 blue Fish creature token if you revealed it this way.",
+     "the engine can't yet do: You may reveal it if it's a land card."
     ],
     "Hoofprints of the Stag": [
      "the deck check never saw this work: {2}{W}, Remove four hoofprint counters from this enchantment: Create a 4/4 white Elemental creature token with flying."
@@ -3044,6 +3048,7 @@
      "the deck check never saw this work: II, III — Each player secretly votes for up to one creature, then those votes are revealed.",
      "the deck check never saw this work: If no creature got votes, each player draws a card.",
      "the deck check never saw this work: Otherwise, destroy each creature with the most votes or tied for most votes.",
+     "the engine can't yet do: II, III — Each player secretly votes for up to one creature, then those votes are revealed.",
      "the engine can't yet do: If no creature got votes, each player draws a card.",
      "the engine can't yet do: Otherwise, destroy each creature with the most votes or tied for most votes."
     ],
@@ -3325,7 +3330,8 @@
     "Nascent Metamorph": [
      "the deck check never saw this work: Then that player puts all cards revealed this way on the bottom of their library in a random order.",
      "the deck check never saw this work: This creature becomes a copy of that card until end of turn.",
-     "the engine can't yet do: This creature becomes a copy of that card until end of turn."
+     "the engine can't yet do: This creature becomes a copy of that card until end of turn.",
+     "the engine can't yet do: Whenever this creature attacks or blocks, target opponent reveals cards from the top of their library until they reveal a creature card."
     ],
     "Pako, Arcane Retriever": [
      "the engine can't yet do: Partner with Haldan, Avid Arcanist Haste Whenever Pako attacks, exile the top card of each player's library and put a fetch counter on each of them. Put a +1/+1 counter on Pako for each noncreature card exiled this way."
@@ -3574,9 +3580,6 @@
     "Glorious Protector": [
      "the deck check never saw this work: When this creature enters, you may exile any number of non-Angel creatures you control until this creature leaves the battlefield."
     ],
-    "Gonti, Lord of Luxury": [
-     "the deck check never saw this work: When Gonti enters, look at the top four cards of target opponent's library, exile one of them face down, then put the rest on the bottom of that library in a random order."
-    ],
     "Grim Hireling": [
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn.",
      "the engine can't yet do: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
@@ -3608,6 +3611,7 @@
      "the deck check never saw this work: {1}{W}{W}, {Q}: Return target creature card with mana value 3 or less from your graveyard to the battlefield."
     ],
     "Seasoned Dungeoneer": [
+     "the deck check never saw this work: When this creature enters, you take the initiative. Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn. It explores.",
      "the deck check never saw this work: Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn.",
      "the engine can't yet do: Whenever you attack, target attacking Cleric, Rogue, Warrior, or Wizard gains protection from creatures until end of turn."
     ],
@@ -3916,6 +3920,7 @@
     ],
     "Extract Brain": [
      "the deck check never saw this work: You may cast a spell from among them without paying its mana cost.",
+     "the engine can't yet do: Target opponent chooses X cards from their hand.",
      "the engine can't yet do: You may cast a spell from among them without paying its mana cost."
     ],
     "Grave Endeavor": [
@@ -4291,6 +4296,7 @@
     "Ugin, the Ineffable": [
      "the deck check never saw this work: When that token leaves the battlefield, put the exiled card into your hand.",
      "the deck check never saw this work: −3: Destroy target permanent that's one or more colors.",
+     "the engine can't yet do: +1: Exile the top card of your library face down and look at it.",
      "the engine can't yet do: When that token leaves the battlefield, put the exiled card into your hand."
     ],
     "Ulamog's Nullifier": [
@@ -4320,7 +4326,8 @@
     "Deadbridge Chant": [
      "the deck check never saw this work: At the beginning of your upkeep, choose a card at random in your graveyard.",
      "the deck check never saw this work: If it's a creature card, put it onto the battlefield.",
-     "the deck check never saw this work: Otherwise, put it into your hand."
+     "the deck check never saw this work: Otherwise, put it into your hand.",
+     "the engine can't yet do: At the beginning of your upkeep, choose a card at random in your graveyard."
     ],
     "Demonic Covenant": [
      "the deck check never saw this work: At the beginning of your end step, create a 5/5 black Demon creature token with flying, then mill two cards.",
@@ -4666,7 +4673,8 @@
      "the engine can't yet do: When this creature enters, attach all Equipment on the battlefield to it."
     ],
     "Wild Magic Surge": [
-     "the deck check never saw this work: They put that card onto the battlefield and the rest on the bottom of their library in a random order."
+     "the deck check never saw this work: They put that card onto the battlefield and the rest on the bottom of their library in a random order.",
+     "the engine can't yet do: Its controller reveals cards from the top of their library until they reveal a permanent card that shares a card type with that permanent."
     ]
    }
   },
@@ -4755,9 +4763,6 @@
      "the deck check never saw this work: {4}{B}{B}{B}, Discard X cards: Exile the top X cards of target opponent's library.",
      "the engine can't yet do: {4}{B}{B}{B}, Discard X cards: Exile the top X cards of target opponent's library."
     ],
-    "Gonti, Lord of Luxury": [
-     "the deck check never saw this work: When Gonti enters, look at the top four cards of target opponent's library, exile one of them face down, then put the rest on the bottom of that library in a random order."
-    ],
     "Grim Hireling": [
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
     ],
@@ -4765,18 +4770,11 @@
      "the deck check never saw this work: Change the target of target spell with a single target.",
      "the engine can't yet do: You lose life equal to that spell's mana value."
     ],
-    "Mastermind Plum": [
-     "the deck check never saw this work: Whenever you cast a spell, if mana from a Treasure was spent to cast it, you draw a card and you lose 1 life."
-    ],
     "Nether Traitor": [
      "the deck check never saw this work: Whenever another creature is put into your graveyard from the battlefield, you may pay {B}."
     ],
     "Pulling Teeth": [
      "the deck check never saw this work: Otherwise, that player discards a card."
-    ],
-    "Rev, Tithe Extractor": [
-     "the deck check never saw this work: Whenever one or more creatures you control deal combat damage to a player, create a Treasure token, then look at the top card of that player's library and exile it face down.",
-     "the deck check never saw this work: You may cast that card for as long as it remains exiled."
     ],
     "The Darkness Crystal": [
      "the deck check never saw this work: {4}{B}{B}, {T}: Put target creature card exiled with The Darkness Crystal onto the battlefield tapped under your control with two additional +1/+1 counters on it.",
@@ -4856,7 +4854,8 @@
      "the deck check never saw this work: At the beginning of each end step, if you gained 3 or more life this turn, draw a card."
     ],
     "The Ring Goes South": [
-     "the deck check never saw this work: Put those land cards onto the battlefield tapped and the rest on the bottom of your library in a random order."
+     "the deck check never saw this work: Put those land cards onto the battlefield tapped and the rest on the bottom of your library in a random order.",
+     "the engine can't yet do: Then reveal cards from the top of your library until you reveal X land cards, where X is the number of legendary creatures you control."
     ],
     "Throw from the Saddle": [
      "the deck check never saw this work: Put a +1/+1 counter on it instead if it's a Mount.",
