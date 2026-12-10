@@ -12,6 +12,11 @@ const extra = new Proxy({}, { get: (_, k) => {
   // "watch:<seat>" counts that player's die_roll events from now; "dieEvents:<seat>:<n>" checks the count (planar ones too)
   if (kind === 'watch') return c => { const g = c.G(seat); g._dieN = 0; if (!g._dieHook) { g._dieHook = true; const em = g.emit.bind(g); g.emit = (ev, o) => { if (ev === 'die_roll') g._dieN++; return em(ev, o); }; } };
   if (kind === 'dieEvents') return c => { const got = c.G(seat)._dieN; return { ok: got === +list, det: got }; };
+  // "noted:<seat>:<words>": that player's log has a line with these words (a die result as changed, who ignores a roll)
+  if (kind === 'noted') return c => { const L = (c.G(seat).log || []).map(x => (x && x.text) || String(x)); const hit = L.some(x => x.includes(list)); return { ok: hit, det: hit ? 'yes' : L.slice(-4).join(' / ') }; };
+  // "abilityAt:<seat>:<target seat>": run that player's activated ability with a die in it aimed at that player (Squid Fire Knight:
+  // its {TK} ticket cost is a sticker the kernel has none of, so the effect is run as it would resolve)
+  if (kind === 'abilityAt') return c => { const g = c.G(seat), tg = c.G(list), rec = g.bf.flatMap(x => (x.def.activated || []).map(r => [x, r])).find(([, r]) => (r.a.effects || []).some(e => e.op === 'roll_die')), o = rec[0], a = rec[1].a, E = require('../engine2/sim/effects'); const pick = tg === g ? { self: true } : { opp: g.opps.find(p => p.game === tg) }; E.run(g, a.effects, { src: o, abilityText: a.text, activated: true, tpPick: new Map(a.effects.map(e => [e, pick])), picked: new Map(), announced: new Set() }); };
   if (kind === 'giantTapped') return c => { const { o } = c.bfRef('op:Hill Giant'); return { ok: !!o && o.tapped, det: o && o.tapped }; };
   return undefined;
 } });

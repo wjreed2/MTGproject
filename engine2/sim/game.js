@@ -1363,6 +1363,7 @@ class Game {
     const regen = !(opts && opts.noRegen) && !(this.table && obj.noRegenKey === this.table.turnId()) && this.regenShield(obj);
     if (this.umbraSave(obj, regen)) return false;                                // umbra armor (702.89a)
     if (regen && this.regenerate(obj)) return false;
+    if (!regen && obj.dmgShield && obj.dmgShield.n > 0 && this.regenerate(obj)) return false;   // Pyramids: not regeneration, so "can't be regenerated" doesn't stop it
     this.move(obj, 'graveyard', { commanderChoice: true }); return true;   // a commander: its owner may move it to the command zone (903.9a)
   }
   /**
@@ -1393,6 +1394,12 @@ class Game {
   regenerate(obj) {
     const key = this.table ? this.table.turnId() : this.turnKey;
     const shield = !!(obj.regen && obj.regen.key === key && obj.regen.n > 0);
+    // Pyramids' shield (read/regenerate.js soft): the destruction is replaced by removing damage only (no tap, stays in combat)
+    if (!shield && !(obj.def.rdReps && obj.def.rdReps.regenAuto && !obj.neutered) && obj.dmgShield && obj.dmgShield.key === key && obj.dmgShield.n > 0) {
+      obj.dmgShield.n--; obj.damage = 0; obj.deathtouched = false; this.dirty();
+      this.note(`    ${obj.def.name}: its damage is removed instead of it being destroyed`);
+      return true;
+    }
     if (!shield && !(obj.def.rdReps && obj.def.rdReps.regenAuto && !obj.neutered)) return false;
     if (shield) obj.regen.n--;
     obj.tapped = true; obj.damage = 0; obj.deathtouched = false; obj.attacking = false; obj.blocking = null; this.dirty();
@@ -3268,8 +3275,15 @@ class Game {
     return out;
   }
   /** Why `o` can't attack now, in plain words (the person's attack prompt), or null. */
+  /** The opponent an attacker attacks: the pilot's pick, unless that player is one it can't attack this combat (Chaos Dragon, o.attackBan). */
+  defenderFor(o, dmg) {
+    const d = this.pilot.chooseDefender(this, o, dmg), ban = o.attackBan && o.attackBan.key === this.turnKey ? o.attackBan.games : null;
+    if (!ban || !d || !ban.includes(d.game || d)) return d;
+    return this.livingOpps().find(x => !ban.includes(x.game || x)) || d;
+  }
   cantAttackWhy(o) {
     if (!this.isCreature(o)) return 'not a creature';
+    if (o.attackBan && o.attackBan.key === this.turnKey && this.livingOpps().every(x => o.attackBan.games.includes(x.game || x))) return "it can't attack those players this combat";
     if (o.tapped) return 'tapped';
     if (o.sick && !this.hasKw(o, 'haste')) return 'summoning sick';
     if (this.hasKw(o, 'defender') && !this.defenderMayAttack(o)) return 'it has defender';
@@ -6520,7 +6534,7 @@ class Game {
       if (!this.table && this.pilot.ninjutsu && !this.over) this.pilot.ninjutsu(this);
       // Damage. The pilot points each attacker at an opponent; at a real table that player may block.
       const hits = [];
-      const assign = this.table ? this.combat.attackers.filter(o => o.zone === 'battlefield').map(o => [o, this.pilot.chooseDefender(this, o, Math.max(0, this.combatPower(o)))]) : null;
+      const assign = this.table ? this.combat.attackers.filter(o => o.zone === 'battlefield').map(o => [o, this.defenderFor(o, Math.max(0, this.combatPower(o)))]) : null;
       const blocks = this.table ? this.table.declareBlocks(this, assign) : null;
       // 509.1h / 509.2: each attacking creature no creature blocks is unblocked — "whenever this creature attacks and isn't
       // blocked" (Necrite, Floral Spuzzem) triggers as blockers are declared.
@@ -6564,7 +6578,7 @@ class Game {
         const hitsNow = only === 'first' ? fsk(o) : only === 'regular' ? (!this.combat.firstSet.has(o) || ch.keywords.has('double strike')) : true;
         let dmg = Math.max(0, this.combatPower(o)) * (!only && ch.keywords.has('double strike') ? 2 : 1);
         const toxic = ch.keywords.has('toxic') ? this.toxicTotal(o) : null;   // lost toxic (Old Way Phyrexian): none
-        const opp = this.pilot.chooseDefender(this, o, dmg);
+        const opp = this.defenderFor(o, dmg);
         if (!opp) break;
         // The damage of each combat damage step (510.4): a double striker unblocked deals it twice, each its own event.
         let parts;
