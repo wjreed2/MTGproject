@@ -104,6 +104,9 @@ function create(g, e, ctx, role, E) {
       if (harm && foe.length) return g.pilot.chooseEnemyTargets(g, foe, 1, 'cursed', () => foe).slice(0, 1);
       if (harm) return mine.slice().sort((a, b) => g.chars(a).power - g.chars(b).power).slice(0, 1);
       if (mine.length) return g.pilot.chooseCreatures(g, mine, 1, 'role', ctx).slice(0, 1);
+      // a creature this same spell or ability takes control of (Twisted Fealty) is the AI's own by the time the Role is made
+      { const taking = ctx.picked ? [...ctx.picked].filter(([k]) => k && k.op === 'gain_control').flatMap(([, v]) => [].concat(v || [])).filter(o => foe.includes(o)) : [];
+        if (!harm && taking.length) return taking.slice(0, 1); }
       if (role.upTo) return [];
       return foe.slice().sort((a, b) => (a.home || g).chars(a).power - (b.home || g).chars(b).power).slice(0, 1);
     });

@@ -2516,6 +2516,10 @@ const OPS = {
     };
     const take = (h, o) => {
       const n = h.takeControl(o, { temp: rd.dur === 'eot', while: whileOf(), untap: !!rd.untap, haste: !!rd.haste });
+      // the same permanent under its new controller (takeControl's stand-in): the spell's other targets that named it name it
+      // still (Twisted Fealty's Role token, 400.7 does not apply: a change of control is not a zone change)
+      if (n && ctx.picked) for (const [k, v] of ctx.picked) if (Array.isArray(v) && v.includes(o)) ctx.picked.set(k, v.map(x => (x === o ? n : x)));
+      if (n && ctx.aimed && ctx.aimed.includes(o)) ctx.aimed = ctx.aimed.map(x => (x === o ? n : x));
       return n;
     };
     const legalTo = (o, by) => o && o.zone === 'battlefield' && legalTarget(g, o, { src: by || src });
@@ -2558,6 +2562,18 @@ const OPS = {
         const n = to.takeControl(o, {});
         if (!n) return false;
         ctx.last = [n]; T.settle(); return true;
+      }
+      case 'home': {
+        // the permanents of the kind that someone other than their owner controls go back to their owners (Homeward Path)
+        if (ctx.announcing) return false;
+        let n = 0;
+        for (const h of (T ? T.games : [g])) for (const o of h.bf.slice()) {
+          if (!o.stolen || o.zone !== 'battlefield' || (rd.nontoken && o.isToken) || !nounOk(o)) continue;
+          const owner = o.stolen.from; if (!owner || owner.eliminated || (rd.who === 'you' && owner !== g)) continue;
+          h._giveBack(o); if (!o.stolen) n++;
+        }
+        if (n) T.settle();
+        return n > 0;
       }
       case 'swap_all': {
         // Twist Allegiance: both ways at once, until end of turn
@@ -4018,6 +4034,21 @@ const OPS = {
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${host.def.name}`)) return false;
       return put(w, host);
     }
+    if (rd.form === 'equip_to') {
+      // two targets (Brass Squire): an Equipment you control, and the creature it goes onto; both chosen as it goes on the stack
+      const wk = rd.wKey || (rd.wKey = Object.freeze({ op: 'attach', part: 'equipment' }));
+      const eqs = g.bf.filter(o => o.zone === 'battlefield' && o.def.isEquipment && legalTarget(g, o, ctx));
+      const ws = chosen(g, wk, ctx, () => { const c = eqs.filter(o => !o.attachedTo).concat(eqs.filter(o => o.attachedTo)); return c.slice(0, 1); });
+      if (ctx.announcing && ctx.announced) ctx.announced.add(wk);
+      const w0 = (ctx.picked && ctx.picked.get(wk) || ws || [])[0];
+      const pool = rd.whose === 'you' ? g.bf : g.bf.concat(g.foreignBf());
+      const cands = pool.filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && !RAT.cantEquip(o) && legalTarget(g, o, ctx));
+      const hs = chosen(g, e, ctx, () => { const c = cands.filter(o => !w0 || o !== w0.attachedTo); return c.length ? g.pilot.chooseCreatures(g, c, 1, 'attach', ctx).slice(0, 1) : []; });
+      if (ctx.announcing) return false;
+      const w = (ctx.picked && ctx.picked.get(wk) || ws || []).find(o => o && o.zone === 'battlefield' && (o.home || g) === g), host = (hs || []).find(o => cands.includes(o));
+      if (!w || !host || !fits(w, host)) return false;
+      return put(w, host);
+    }
     if (ctx.announcing) return false;
     if (rd.form === 'player_random') {
       // a curse moves to another opponent of its controller's, at random (not a target)
@@ -4046,6 +4077,18 @@ const OPS = {
       const evo = ctx.evt && ctx.evt.obj && ctx.evt.obj !== w && ctx.evt.obj.zone === 'battlefield' ? ctx.evt.obj : null;
       const host = rd.host === 'that' ? evo || last[0] : last[0] || evo;
       if (!host || !fits(w, host)) return false;
+      if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${host.def.name}`)) return false;
+      return put(w, host);
+    }
+    if (rd.form === 'eq_to_host') {
+      // "you may attach an Equipment you control to it": the creature the ability just made or named; the Equipment is this
+      // player's choice as it resolves (the one doing the most where it is now: an unattached one first)
+      const last = (ctx.last || []).filter(o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o));
+      const evo = ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? ctx.evt.obj : null;
+      const host = last[0] || evo;
+      const eqs = g.bf.filter(o => o.zone === 'battlefield' && o.def.isEquipment && o.attachedTo !== host);
+      const w = eqs.filter(o => !o.attachedTo)[0] || eqs[0];
+      if (!host || !w || !fits(w, host)) return false;
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${host.def.name}`)) return false;
       return put(w, host);
     }
