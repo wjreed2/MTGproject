@@ -1078,8 +1078,12 @@ class Game {
     }
     if (obj.def.isCreature) this.turnLog('entered').push({ def: obj.def, obj, token: !!obj.isToken });
     if (obj.def.isLand) this.landEnteredKey = this.table ? this.table.turnId() : this.turnKey;   // "if you had a land enter the battlefield under your control this turn"
-    obj.sick = true; obj.enteredTurn = this.turn; obj.tapped = !!opts.tapped || this._entersTapped(obj);
-    if (!obj.tapped && this.table) { const et = this.table.locked(this, 'enter_tapped'); if (et && et.some(x => (!x.l.nonbasic || !obj.def.supertypes.has('basic')) && x.l.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t))))) obj.tapped = true; }
+    obj.sick = true; obj.enteredTurn = this.turn;
+    // "Lands you control enter untapped" (Spelunking) is a replacement its controller applies last (616.1), over the land's own
+    // "enters tapped", an opponent's lock and an effect's "put it onto the battlefield tapped" (P44).
+    const untapLand = obj.def.isLand && this.rules().landsUntapped;
+    obj.tapped = !untapLand && (!!opts.tapped || this._entersTapped(obj));
+    if (!obj.tapped && !untapLand && this.table) { const et = this.table.locked(this, 'enter_tapped'); if (et && et.some(x => x.o !== obj && (!x.l.nonbasic || !obj.def.supertypes.has('basic')) && (!x.l.snow || obj.def.supertypes.has('snow')) && (x.l.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t))) || (x.l.landsNonbasic && obj.def.isLand && !obj.def.supertypes.has('basic'))))) obj.tapped = true; }
     if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
     // Everything it enters with is one counter event (614.1c, 122.6): gathered here and put once, below (Game#putCounters),
     // so counter replacements (Doubling Season, Hardened Scales) and "enters with an additional counter" apply once.
@@ -1197,6 +1201,10 @@ class Game {
           return true;
         }
         case 'if_lands': if (this.bf.filter(o => o !== obj && o.def.isLand).length >= f.n) return true; continue;
+        case 'player_life': if (this.you.life <= f.n || this.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= f.n)) continue; return true;
+        case 'not_your_turn': if (!this.table || this.table.active === this) continue; return true;
+        case 'early_turn': if ((!this.table || this.table.active === this) && this.turn <= f.n) continue; return true;
+        case 'opp_lands': if (this.livingOpps().reduce((n, p) => n + (p.game ? p.game.bf.filter(o => o.def.isLand).length : 0), 0) >= f.n) continue; return true;
         // "You may have this land enter tapped. If you do, …" (Mariposa Military Base): untapped, without the bonus.
         case 'may_tapped': continue;
         // Any other "unless <condition>": the condition reader decides; unreadable falls back to tapped.

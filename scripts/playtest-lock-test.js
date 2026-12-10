@@ -19,9 +19,9 @@ console.log('card lock');
   const def = { name: 'T', text: 'Flying', keywords: new Map([['Flying', null]]), abilities: [
     { kind: 'triggered', trigger: { event: 'etb' }, effects: [{ op: 'modal', modes: { choose: 1, options: [[{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }], [{ op: 'branch', sub: [{ op: 'pump' }] }]] } }] },
     { kind: 'activated', text: '{T}: This creature deals 1 damage to any target.', effects: [{ op: 'damage', n: { kind: 'fixed', value: 1 }, target: { who: 'any', n_targets: 1 }, text: 'This creature deals 1 damage to any target.' }] }, { kind: 'static', text: 'This creature has flying.', effects: [{ op: 'grant_keyword', keyword: 'flying', target: { who: 'you', object: { or_self: true } }, duration: 'permanent' }] }, { kind: 'replacement', effects: [] }, { kind: 'static', effects: [] }],
-    restrictions: [{ kind: 'cant_be_countered' }], additional: [{}] };
+    restrictions: [{ kind: 'enters_tapped', text: 'This creature enters tapped.' }], additional: [{}] };
   const ps = [...L.partsOf(def)].sort().join(',');
-  check('a card\'s parts: every effect type at any depth, its triggers, activation, keywords, replacements, restrictions, costs, words-only abilities', ps === 'activated,branch,cost:additional,damage,draw,grant_keyword,keyword:flying,modal,pump,replacement,restriction:cant_be_countered,trigger:etb,words:static', ps);
+  check('a card\'s parts: every effect type at any depth, its triggers, activation, keywords, replacements, restrictions, costs, words-only abilities', ps === 'activated,branch,cost:additional,damage,draw,grant_keyword,keyword:flying,modal,pump,replacement,restriction:enters_tapped,trigger:etb,words:static', ps);
   const all = new Set(ps.split(','));
   check('verified needs every part verified', L.cleanState(def, all, new Set(), true) === 'verified' && L.cleanState(def, new Set([...all].filter(p => p !== 'pump')), new Set(), true) === 'ran');
   check('a card the reading check flags is not verified', L.cleanState(def, all, new Set(['t']), true) === 'ran');
@@ -100,6 +100,16 @@ console.log('reading check');
   check('an unread printed keyword adds the part words:keyword:<name>', L.partsOf(odd).has('words:keyword:flying') && L.partsOf(odd).has('keyword:flying'), [...L.partsOf(odd)]);
   check('a plainly printed keyword does not', !L.partsOf(plain).has('words:keyword:flying') && L.partsOf(plain).has('keyword:flying'), [...L.partsOf(plain)]);
   check('so the unread card is not verified even when keyword:flying is, and the plain one is', L.cleanState(odd, new Set(['keyword:flying']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['keyword:flying']), new Set(), true) === 'verified');
+}
+{
+  console.log('a card-level restriction whose words read/restriction.js leaves unread keeps the card out of verified (P44)');
+  const L = require('./playtest-card-lock');
+  const kw = new Map();
+  const odd = { name: 'Test Crab', keywords: kw, text: "This creature enters tapped if it's a full moon.", abilities: [], restrictions: [{ kind: 'enters_tapped', text: "This creature enters tapped if it's a full moon." }] };
+  const plain = { name: 'Test Vale', keywords: kw, text: 'This land enters tapped.', abilities: [], restrictions: [{ kind: 'enters_tapped', text: 'This land enters tapped.' }] };
+  check('an unread card restriction adds the part words:restriction:<kind>', L.partsOf(odd).has('words:restriction:enters_tapped') && L.partsOf(odd).has('restriction:enters_tapped'), [...L.partsOf(odd)]);
+  check('a read one does not', !L.partsOf(plain).has('words:restriction:enters_tapped') && L.partsOf(plain).has('restriction:enters_tapped'), [...L.partsOf(plain)]);
+  check('so the unread card is not verified even when restriction:enters_tapped is, and the read one is', L.cleanState(odd, new Set(['restriction:enters_tapped']), new Set(), true) === 'ran' && L.cleanState(plain, new Set(['restriction:enters_tapped']), new Set(), true) === 'verified');
 }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

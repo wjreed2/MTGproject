@@ -131,7 +131,12 @@ function partsOf(def) {
     cur = a; walk(a.effects);
     if (out.size === before && !(a.effects || []).length && a.kind !== 'triggered' && a.kind !== 'activated' && a.kind !== 'replacement') out.add('words:' + (a.kind || 'ability'));
   }
-  for (const r of (def && def.restrictions) || []) out.add('restriction:' + ((r && r.kind) || 'other'));
+  for (const r of (def && def.restrictions) || []) {
+    out.add('restriction:' + ((r && r.kind) || 'other'));
+    // P44: a card-level restriction whose words read/restriction.js cardRead leaves unread is never verified by "restriction:<kind>".
+    let cr = null; try { cr = require('../engine2/sim/read/restriction').cardRead(r, def); } catch (_) { cr = null; }
+    if (cr && cr.unread) out.add('words:restriction:' + ((r && r.kind) || 'other'));
+  }
   if (def && (def.additional || []).length) out.add('cost:additional');
   if (def && (def.alternative || []).length) out.add('cost:alternative');
   if (def && def.keywords && typeof def.keywords.keys === 'function') for (const k of def.keywords.keys()) out.add('keyword:' + String(k).toLowerCase());

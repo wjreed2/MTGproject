@@ -156,6 +156,7 @@ const TESTS = [
   "sim-part-play_from_zone-test.js scripts/fixtures/parts/play_from_zone.json",
   "sim-part-draw-test.js",
   "sim-part-restriction-test.js",
+  "sim-part-card_restriction-test.js",
   "sim-part-damage-test.js scripts/fixtures/parts/damage.json",
   "sim-part-grant_keyword-2-test.js",
   "sim-part-activated-test.js",

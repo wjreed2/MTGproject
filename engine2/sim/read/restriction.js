@@ -52,9 +52,12 @@ const LOCKS = [
   [/creatures can'?t attack you (?:or planeswalkers you control )?unless (?:its|their) controller pays \{(\d+)\}/i, (m, t) => ({ kind: 'attack_tax', n: +m[1], untapped: /as long as (this creature|[^.,]+) is untapped, creatures can'?t attack you/i.test(t) })],
   [/(?:^|\n)((?:[a-z]+(?:,? and [a-z]+)? )?)spells your opponents cast cost \{(\d+)\} more/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]) })],
   [/(?:^|\n)((?:[a-z]+ )?)spells cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[2], types: spellTypes(m[1]), all: true })],
-  [/((?:artifacts and )?creatures) your opponents control enter (?:the battlefield )?tapped/i, m => ({ kind: 'enter_tapped', types: /artifact/i.test(m[1]) ? ['artifact', 'creature'] : ['creature'] })],
+  // Thalia, Heretic Cathar: "Creatures and nonbasic lands your opponents control enter tapped" (one lock, both kinds: landsNonbasic).
+  [/((?:artifacts and )?creatures)( and nonbasic lands)? your opponents control enter (?:the battlefield )?tapped/i, m => ({ kind: 'enter_tapped', types: /artifact/i.test(m[1]) ? ['artifact', 'creature'] : ['creature'], landsNonbasic: !!m[2] })],
   // Archon of Emeria: "Nonbasic lands your opponents control enter tapped." (Game#move)
-  [/(nonbasic )?lands your opponents control enter (?:the battlefield )?tapped/i, m => ({ kind: 'enter_tapped', types: ['land'], nonbasic: !!m[1] })],
+  [/(nonbasic |snow )?lands your opponents control enter (?:the battlefield )?tapped/i, m => ({ kind: 'enter_tapped', types: ['land'], nonbasic: /nonbasic/i.test(m[1] || ''), snow: /snow/i.test(m[1] || '') })],
+  // P44: Orb of Dreams, "Permanents enter tapped." (every player's, not the Orb itself: it is not on the battlefield yet).
+  [/(?:^|\n|\. )permanents enter (?:the battlefield )?tapped\.?(?:$|\n)/i, () => ({ kind: 'enter_tapped', types: ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'], all: true })],
   [/any player may cast creature spells with mana value 3 or less without paying their mana costs/i, () => ({ kind: 'aluren', all: true })],
   [/no more than one creature can attack each combat/i, () => ({ kind: 'one_attacker', all: true })],
   [/no more than one creature can block each combat/i, () => ({ kind: 'one_blocker', all: true })],
@@ -358,7 +361,7 @@ const ET_REVEAL = /reveal an? ([a-z]+)(?:(?:,| or|, or) (?:an? )?([a-z]+))?(?:(?
 /**
  * "Enters tapped [unless …]" in one sentence, as a form Game#_entersTapped decides: { kind: 'always' | 'reveal' (subs) |
  * 'pay_life' (n) | 'two_opps' | 'fast' (n: other lands or fewer) | 'legendary' | 'control' (sub, need) | 'if_lands' (n: other
- * lands, enters tapped if that many or more) | 'may_tapped' | 'cond' (cond: a condition's words for the condition reader) |
+ * lands, enters tapped if that many or more) | 'may_tapped' | 'not_your_turn' | 'early_turn' (n) | 'opp_lands' (n) | 'player_life' (n) | 'cond' (cond: a condition's words for the condition reader) |
  * 'unread' }.
  */
 function entersTappedForm(text, defText) {
@@ -375,6 +378,13 @@ function entersTappedForm(text, defText) {
     return { kind: 'control', sub: subs[0], subs, need: /two or more/.test(t) ? 2 : /three or more/.test(t) ? 3 : 1 };
   }
   if ((m = /if you control (two|three|four) or more other lands/.exec(t))) return { kind: 'if_lands', n: { two: 2, three: 3, four: 4 }[m[1]] };
+  // P44: Eddymurk Crab "enters tapped if it's not your turn"; Starting Town "unless it's your first, second, or third turn of the
+  // game"; the Turbulent lands "unless your opponents control eight or more lands" (all opponents' lands together).
+  if (/enters tapped if it'?s not your turn\.?$/.test(t.trim())) return { kind: 'not_your_turn' };
+  if (/unless it'?s your first, second, or third turn of the game/.test(t)) return { kind: 'early_turn', n: 3 };
+  // The Innistrad horror lands (Razortrap Gorge): "unless a player has 13 or less life" (any player still in the game, you too).
+  if ((m = /unless a player has (\d+) or less life/.exec(t))) return { kind: 'player_life', n: +m[1] };
+  if ((m = /unless your opponents control (\w+) or more lands/.exec(t)) && (NUM[m[1]] != null || /^\d+$/.test(m[1]))) return { kind: 'opp_lands', n: NUM[m[1]] != null ? NUM[m[1]] : +m[1] };
   if (/^you may have (this|it|~)[a-z ]* enter tapped\b/.test(t.trim())) return { kind: 'may_tapped' };
   if ((m = /\bunless (.+?)\.?$/.exec(t.split('\n')[0]))) return { kind: 'cond', cond: 'if ' + m[1], text: String(text || '') };
   if (/unless|you may|if /.test(t)) return { kind: 'unread', text: String(text || '') };
@@ -395,10 +405,12 @@ function printed(def) {
   const ucm = /((?:[a-z]+(?:,? (?:and|or) [a-z]+)* )?)spells you control can'?t be countered/i.exec(text);
   const glob = /(?:^|\n|\. )((?:non[a-z]+ )?(?:creatures|artifacts|lands|permanents)(?: and (?:creatures|artifacts|lands))?) don'?t untap during their controllers'? untap steps?/i.exec(text);
   const pw = /\bthis creature can'?t be blocked by creatures with power (\d+) or less\b/i.exec(face);
-  const et = (def.restrictions || []).filter(r => r.kind === 'enters_tapped').map(r => r.text);
-  if (!et.length) for (const rec of def.replacements || []) if (/enters? (the battlefield )?tapped/i.test(rec.a.text || '') && !/\b(opponents?|players?) control enter/i.test(rec.a.text || '')) et.push(rec.a.text);
+  // Only the restrictions that are this permanent's own "enters tapped" (P44 cardRead): not a lock on others' permanents, not an
+  // effect's or a keyword reminder's words the data also filed as the card's rule (Frontier Guide, Turncoat Kunoichi, Narfi).
+  const et = (def.restrictions || []).filter(r => r.kind === 'enters_tapped' && cardRead(r, def).self).map(r => r.text);
+  if (!et.length) for (const rec of def.replacements || []) if (/enters? (the battlefield )?tapped/i.test(rec.a.text || '') && !/\b(opponents?|players?) control enter/i.test(rec.a.text || '') && !locksIn(rec.a.text || '').some(l => l.kind === 'enter_tapped')) et.push(rec.a.text);
   if (!et.length) for (const rec of def.statics || []) if (/^(this \w+|it) enters? (the battlefield )?tapped/i.test(String(rec.a.text || '').trim())) et.push(rec.a.text);
-  for (const r of def.restrictions || []) if (r.kind === 'cast_timing') r.rd = { timing: timingOf(r.text) };
+  for (const r of def.restrictions || []) cardRead(r, def);
   return {
     locks: locksIn(staticLines(def.text) || (def.statics || []).map(r => r.a.text || '').join('\n')),
     cantBlockSelf: /can'?t block\b/i.test(text) && !/can'?t block (creatures|more)/i.test(text),
@@ -455,6 +467,56 @@ function printed(def) {
     entersTapped: et.length ? et.map(x => entersTappedForm(x, def.text)) : null,
   };
 }
+// ── card-level restrictions (def.restrictions: { kind, text }), P44 ──────────────────────────────────────────────────
+// r.rd = { key, k, unread?, … } per entry. The lock (scripts/playtest-card-lock.js partsOf) gives a card whose entry is unread
+// the part words:restriction:<kind>. Kinds not read here yet are unread as a whole ('kind not read').
+const esc = s => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function selfWords(text, def) {
+  let t = lc(text).trim();
+  const full = lc(String((def && def.name) || '').split(' // ')[0]), short = full.split(',')[0];
+  if (full) t = t.replace(new RegExp('\\b' + esc(full) + '\\b', 'g'), '~');
+  if (short && short !== full) t = t.replace(new RegExp('^' + esc(short) + '\\b'), '~');
+  return t;
+}
+// "This land / ~ enters tapped …", "As this land enters, you may pay …", "If you control two or more other lands, this land
+// enters tapped", "If you don't, this land enters tapped" (the reveal before it), "You may have this land enter tapped".
+const ET_SELF = /^(?:(?:this [a-z]+\b|~)[^.]*?\benters? (?:the battlefield )?tapped|as (?:this [a-z]+|~) enters\b|if you (?:control|don'?t)\b[^.]*\b(?:this [a-z]+|~|it) enters? (?:the battlefield )?tapped|you may have (?:this [a-z]+|~) enter tapped|if x is [^.]*\bit enters tapped)/;
+function etCard(r, def) {
+  const text = String(r.text || ''), t = selfWords(text, def);
+  const lk = locksIn(text).find(l => l.kind === 'enter_tapped');
+  if (lk) return { form: 'lock', lock: lk };                                        // Game#move reads Table#locked('enter_tapped')
+  if (ET_SELF.test(t)) {
+    const f = entersTappedForm(text, def && def.text);
+    const out = { self: true, form: f.kind, f };
+    if (f.kind === 'unread') out.unread = text;
+    else if (f.kind === 'cond' && !require('./branch').isRead({ text: f.cond })) out.unread = text;
+    else if (f.kind === 'may_tapped' && /\bas a copy\b/.test(t)) out.unread = text;    // Echoing Deeps: a clone choice
+    return out;
+  }
+  // The words of a keyword's reminder (sneak: "It enters tapped and attacking") or of an effect the card's abilities hold ("put
+  // it onto the battlefield tapped"): read by that keyword's or effect's own part, not a rule of this card.
+  const w = lc(text).replace(/\.$/, '').trim();
+  if (w && /\([^)]*\)/.test(String(def && def.text || '')) && (String(def.text).match(/\([^)]*\)/g) || []).some(p => lc(p).includes(w))) return { form: 'by', by: 'keyword' };
+  const abil = [].concat(def && def.abilities || [], def && def.gyAbilities || [], def && def.handAbilities || []).map(a => a && (a.a || a)).filter(Boolean);
+  if (w && abil.some(a => (a.effects || []).length && lc(a.text).includes(w))) return { form: 'by', by: 'effect' };
+  return { unread: text || '(no words)' };
+}
+const CARD_READ = {
+  enters_tapped: etCard,
+  // Game#castTimingOk reads rd.timing; the kind is not verified yet (P44 did enters_tapped first).
+  cast_timing: r => ({ timing: timingOf(r.text), unread: 'kind not read: ' + (r.text || '') }),
+};
+/** Read one card-level restriction entry: r.rd. */
+function cardRead(r, def) {
+  if (!r) return null;
+  const key = (r.kind || '') + '|' + (r.text || '');
+  if (r.rd && r.rd.key === key && r.rd.k) return r.rd;
+  const k = r.kind || 'other', fn = CARD_READ[k];
+  const rd = Object.assign({ key, k }, fn ? fn(r, def) : { unread: 'kind not read: ' + (r.text || '') });
+  Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false });
+  return rd;
+}
+
 /** "You have no maximum hand size" in an emblem's words (Game#noMaxHand). */
 const emblemNoMax = text => /\byou have no maximum hand size\b/i.test(String(text || ''));
 
@@ -485,4 +547,4 @@ function rdr(def) { return def ? (def.rdr || (def.rdr = printed(def))) : null; }
 /** e.rd, read now if the effect was built after the card was loaded (a granted or runtime effect). */
 function of(e, a, where) { return (e.rd && (!a || e.rd.key.indexOf('|' + String(a.text || '') + '|') >= 0)) ? e.rd : read(e, a || {}, null, where || 'spell'); }
 
-module.exports = { blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { cardRead, CARD_READ, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
