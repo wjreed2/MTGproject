@@ -93,6 +93,22 @@ function attack(t, g, atts) {
   const got = [dv, lb].filter(o => g.hasFlashback(o));
   check('Sphinx of Forgotten Lore attacks: one target card gains flashback', got.length === 1, got.map(o => o.def.name));
 }
+{
+  const { t, g } = pod(['Return the Past', 'Divination']);
+  put(g, 'Return the Past'); const dv = toGy(g, 'Divination');
+  t.active = g;
+  check('Return the Past, during your turn: Divination in the graveyard has flashback', g.hasFlashback(dv));
+  t.active = t.games[1];
+  check('…during another player\'s turn: it does not', !g.hasFlashback(dv));
+}
+{
+  const { t, g } = pod(['Recoup', 'Divination']);
+  const dv = toGy(g, 'Divination');
+  const o = g.you.library.find(x => x.def.name === 'Recoup'); g.move(o, 'hand');
+  for (const l of g.bf) if (l.def.isLand) l.tapped = false; g.dirty();
+  g.cast(o, g.castable(o, 'hand')); settle(t);
+  check('Recoup: the target sorcery card gains flashback this turn', g.hasFlashback(dv));
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

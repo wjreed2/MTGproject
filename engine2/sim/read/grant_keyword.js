@@ -236,9 +236,9 @@ function read(e, a, def) {
   // 'fb_target' (obj.fbGrant, as Snapcaster's). Any other cost is not read.
   if (rd.kw === 'flashback') {
     const la = String(at || '').toLowerCase();
-    if (!/\bthe flashback cost is equal to (?:its|that card's|their) mana cost\b/.test(la)) { rd.unread = 'granted flashback: its cost not read: ' + la.slice(0, 120); return (e.rd = rd); }
+    if (!/\b(?:the|its) flashback cost is equal to (?:its|that card's|their) mana cost\b/.test(la)) { rd.unread = 'granted flashback: its cost not read: ' + la.slice(0, 120); return (e.rd = rd); }
     if (kind === 'static' && /\bcards? in your graveyard ha(?:s|ve) flashback\b/.test(la)) { rd.form = 'card_grant'; rd.zone = 'graveyard'; return (e.rd = rd); }
-    if (kind !== 'static' && /\btarget [a-z ]*cards? in your graveyard gains flashback until end of turn\b/.test(la)) { rd.form = 'fb_target'; return (e.rd = rd); }
+    if ((kind !== 'static' || (def && !def.isPermanent)) && /\btarget [a-z ]*cards? in your graveyard gains flashback until end of turn\b/.test(la)) { rd.form = 'fb_target'; return (e.rd = rd); }
     if (/\beach [a-z ]*cards? in your graveyard gains? flashback until end of turn\b/.test(la)) { rd.form = 'fb_turn'; return (e.rd = rd); }
     rd.unread = 'granted flashback: ' + la.slice(0, 120); return (e.rd = rd);
   }

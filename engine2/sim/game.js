@@ -1601,6 +1601,9 @@ class Game {
       if (rd.form !== 'card_grant' || src.neutered || !this.active(src, rec)) continue;
       const f = (e.target && e.target.object) || rec.a.applies_to;
       if (f && !F.matches(this, Object.assign({}, f, { zone: null, all: false, controller: null }), obj, src)) continue;
+      // "During your turn, each … has flashback" (Return the Past): only while the condition holds; unread = not given
+      const cond = e.condition || rec.a.condition;
+      if (cond && F.condition(this, cond, { src, obj }) !== true) continue;
       return rd;
     }
     return null;
