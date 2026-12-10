@@ -961,8 +961,201 @@
    ]
   },
   {
+   "card": "Sakashima's Protege",
+   "variation": "enter as a copy (replacement; chosen as it enters, not a target): any permanent that entered this turn",
+   "text": "Sakashima's Protege",
+   "steps": [
+    {
+     "put": "op:Ghalta, Primal Hunger"
+    },
+    {
+     "cast": "me:Sakashima's Protege",
+     "aim": "op:Ghalta, Primal Hunger"
+    },
+    {
+     "count": {
+      "me:Ghalta, Primal Hunger": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sakashima of a Thousand Faces",
+   "variation": "enter as a copy (replacement; chosen as it enters, not a target): another creature you control, except it has Sakashima's other abilities",
+   "text": "Sakashima",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Sakashima of a Thousand Faces",
+     "aim": "me:Hill Giant"
+    },
+    {
+     "count": {
+      "me:Hill Giant": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vizier of Many Faces",
+   "variation": "enter as a copy (replacement; chosen as it enters, not a target) (cast: the embalm exception does not apply)",
+   "text": "Vizier",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Vizier of Many Faces",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    },
+    {
+     "expect": {
+      "noKw:me:Serra Angel:haste": "noKw:me:Serra Angel:haste"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Season of Weaving",
+   "variation": "choose an artifact or creature you control (not a target), create a token copy of it",
+   "text": "{P}{P} mode",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Season of Weaving",
+     "modes": [
+      1
+     ],
+     "aim": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "tokMin:me:Hill Giant:1": "tokMin:me:Hill Giant:1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hate Mirage",
+   "variation": "up to two targets you don't control: a token copy of each, exiled at the next end step",
+   "text": "Hate Mirage",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Hate Mirage",
+     "aims": [
+      "op:Serra Angel",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "expect": {
+      "tok:me:Serra Angel:1": "tok:me:Serra Angel:1",
+      "tok:me:Hill Giant:1": "tok:me:Hill Giant:1"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "expect": {
+      "tok:me:Serra Angel:0": "tok:me:Serra Angel:0",
+      "tok:me:Hill Giant:0": "tok:me:Hill Giant:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Delina, Wild Mage",
+   "variation": "a die result: a tapped token copy of the targeted creature, except not legendary (15-20: one more, may roll again)",
+   "text": "Delina attacks",
+   "steps": [
+    {
+     "put": "me:Delina, Wild Mage"
+    },
+    {
+     "put": "me:Isamaru, Hound of Konda"
+    },
+    {
+     "fire": "me:Delina, Wild Mage",
+     "aim": "me:Isamaru, Hound of Konda"
+    },
+    {
+     "expect": {
+      "tokMin:me:Isamaru, Hound of Konda:1": "tokMin:me:Isamaru, Hound of Konda:1",
+      "nontok:me:Isamaru, Hound of Konda:1": "nontok:me:Isamaru, Hound of Konda:1",
+      "notLegendary:me:Isamaru, Hound of Konda#2": "notLegendary:me:Isamaru, Hound of Konda#2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sunfrill Imitator",
+   "variation": "becomes a copy of target (707.2 on itself): copiable values, its own card back at cleanup when 'until end of turn'; except its name is Sunfrill Imitator and it has this ability",
+   "text": "attacks",
+   "steps": [
+    {
+     "put": "me:Sunfrill Imitator"
+    },
+    {
+     "put": "me:Colossal Dreadmaw"
+    },
+    {
+     "fire": "me:Sunfrill Imitator",
+     "aim": "me:Colossal Dreadmaw"
+    },
+    {
+     "expect": {
+      "pt:me:Sunfrill Imitator:6/6": "pt:me:Sunfrill Imitator:6/6",
+      "kw:me:Sunfrill Imitator:trample": "kw:me:Sunfrill Imitator:trample"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mirage Mirror",
+   "variation": "becomes a copy of target (707.2 on itself): copiable values, its own card back at cleanup when 'until end of turn'",
+   "text": "{2}",
+   "steps": [
+    {
+     "put": "me:Mirage Mirror"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "activate": "me:Mirage Mirror",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "count": {
+      "me:Serra Angel": 1
+     }
+    },
+    {
+     "expect": {
+      "kw:me:Serra Angel:flying": "kw:me:Serra Angel:flying"
+     }
+    }
+   ]
+  },
+  {
    "card": "Vesuvan Drifter",
-   "variation": "becomes a copy (a tail: marked unread)",
+   "variation": "becomes a copy of a revealed card (a tail: marked unread)",
    "text": "becomes a copy until end of turn",
    "steps": [
     {

@@ -30,7 +30,7 @@ const CT = require('./create_token');
 const norm = s => String(s == null ? '' : s).replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
 const lc = s => norm(s).toLowerCase();
 const OPS = new Set(['copy_permanent', 'clone']);
-const NUM = { once: 1, twice: 2, two: 2, three: 3, four: 4, five: 5 };
+const NUM = { once: 1, one: 1, twice: 2, two: 2, three: 3, four: 4, five: 5 };
 const TYPES = new Set(['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'permanent', 'equipment', 'vehicle', 'aura']);
 
 /** The "enter as a copy" sentence of a replacement → the enter reading, or { unread }. */
@@ -48,7 +48,9 @@ function enterOf(text, def) {
   const what = ex ? ex[1] : tail;
   // what it may copy: "any creature on the battlefield", "a creature you control", "a creature an opponent controls",
   // "an artifact or creature you control", "any artifact or enchantment on the battlefield"
-  const w = /^(?:a|an|any) ((?:non[a-z]+ )*)((?:[a-z]+(?:, | or |, or ))*[a-z]+) ?(on the battlefield|you control|an opponent controls)?$/.exec(what);
+  let wh = what;
+  if (/ that entered this turn$/.test(wh)) { rd.thisTurn = true; wh = wh.replace(/ that entered this turn$/, ''); }   // Sakashima's Protege
+  const w = /^(?:a|an|any|another) ((?:non[a-z]+ )*)((?:[a-z]+(?:, | or |, or ))*[a-z]+) ?(on the battlefield|you control|an opponent controls)?$/.exec(wh);
   if (!w || !w[2].split(/, or |, | or /).every(x => TYPES.has(x))) return Object.assign(rd, { unread: 'enter as a copy of: ' + what.slice(0, 80) });
   const ts = w[2].split(/, or |, | or /), CARD = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker'];
   rd.filter = ts.includes('permanent') ? { types: ['permanent'] } : Object.assign({ types: ts.filter(x => CARD.includes(x)) }, ts.some(x => !CARD.includes(x)) ? { sub: ts.filter(x => !CARD.includes(x)).map(x => x.charAt(0).toUpperCase() + x.slice(1)) } : {});
@@ -73,7 +75,12 @@ function exceptEnter(x, def) {
   // counter on it if it's a planeswalker, and it isn't legendary"
   t = t.replace(/(?:^|,? (?:and )?)it enters with an additional ([+\-\d/a-z]+) counter on it if it'?s an? (creature|planeswalker)/g, (_, k, when) => { (out.counters = out.counters || []).push({ kind: k, when }); return ''; }).replace(/^,?\s*(?:and )?/, '').trim();
   if (!t) return out;
-  // "it has "…"": the quoted ability is the copy's (copies.js took it off the card as def.cloneGrants)
+  // "it has Sakashima's other abilities" (Sakashima of a Thousand Faces): the copier keeps its own other abilities
+  if (/^it has [a-z0-9' ,.-]+'s other abilities$/.test(t)) { out.keepOwn = true; return out; }
+  // Vizier of Many Faces: "if this creature was embalmed, the token has no mana cost, it's white, and it's a Zombie …": only
+  // an embalmed token's exception (Game#_entered never makes a token a clone); a cast Vizier has none
+  if (/^if this creature was embalmed, the token\b/.test(t)) { out.ifEmbalmed = true; return out; }
+  // "it has "…": the quoted ability is the copy's (copies.js took it off the card as def.cloneGrants)
   const r = CT.exceptOf(t);
   if (r.unread) return r;
   for (const k of Object.keys(r)) if (!['notLegendary', 'addSubs', 'addTypes', 'kw', 'abilities', 'pt'].includes(k)) return { unread: 'except: ' + t.slice(0, 80) };
@@ -107,7 +114,17 @@ function read(e, a, def, where, ptext, prev, effs) {
       if (rd.n == null) return unread('populate: ' + t);
       return rd;
     } }
-  // ── "becomes a copy of" (707.2 on an existing permanent): not read yet (a tail) ──
+  // ── "this creature becomes a copy of [another] target <type> [you control] [until end of turn][, except its name is ~ and it
+  //    has this ability]" (707.2 on itself: Sunfrill Imitator, Mirage Mirror, Shameless Charlatan): form 'become' ──
+  { const bt = t.replace(/^\{[^:]*:\s*/, '').replace(/^(?:[^:]*: )/, '');
+    const b = /^(?:you may have )?(?:this (?:creature|artifact|land|enchantment|vehicle)|it|~)(?: become|( becomes)) a copy of (another )?target ((?:non[a-z]+ )?(?:[a-z]+(?:, | or |, or ))*[a-z]+)( you control)?( until end of turn)?(?:, except (.+))?$/.exec(bt);
+    if (b && e.target && e.target.n_targets) {
+      rd.form = 'become'; rd.may = /^you may\b/.test(bt); rd.other = !!b[2]; rd.until = b[5] ? 'eot' : null;
+      if (b[6]) { const parts = b[6].split(/,? and (?=it has |its name )/);
+        for (const x of parts) { if (/^its name is [a-z0-9' ,-]+$/.test(x)) rd.keepName = true; else if (/^it has this ability$/.test(x)) rd.thisAbility = true; else return unread('becomes a copy, except: ' + x); } }
+      return rd;
+    } }
+  // ── other "becomes a copy of" wordings: not read yet (a tail) ──
   if (/\b(?:becomes?|become) (?:a )?cop(?:y|ies) of\b|\bis a copy of\b/.test(t || aw)) return unread('becomes a copy: ' + (t || aw));
   // ── a spell copy is copy_spell's ──
   if (/^copy target [a-z ]*spell\b|^(?:and )?copy it$/.test(t)) return unread('copies a spell: ' + t);
@@ -131,6 +148,21 @@ function read(e, a, def, where, ptext, prev, effs) {
     } }
   // ── "a copy of one of them" (Twilight Diviner) ──
   if (/\bcreate a token that'?s a copy of one of them\.?$/.test(t)) { rd.form = 'one_of_them'; return rd; }
+  // ── "choose an artifact or creature you control. create a token that's a copy of it" (Season of Weaving): chosen as it
+  //    resolves, not a target ──
+  { const c = /^(?:\{[^}]+\}(?:\{[^}]+\})* — )?choose an? ((?:[a-z]+(?:, | or ))*[a-z]+) you control\. create a token that'?s a copy of it$/.exec(t);
+    if (c) { rd.form = 'token'; rd.choose = { types: c[1].split(/, | or /) }; rd.copy = { of: 'chosen', except: null }; rd.tapped = false; rd.attacking = null; return rd; } }
+  // ── "choose up to N target creatures you don't control. for each of those creatures, create a token that's a copy of that
+  //    creature. exile those tokens at the beginning of the next end step" (Hate Mirage): one copy of each target ──
+  { const h = /^choose up to (one|two|three|\d+) target ([a-z' ]+?)\. for each of (?:those creatures|them), create a token that'?s a copy of (?:that creature|it)(?:\. exile (?:those tokens|them) at the beginning of the next end step)?$/.exec(t);
+    if (h && e.target && e.target.n_targets) { rd.form = 'token'; rd.multi = NUM[h[1]] || +h[1] || (h[1] === 'one' ? 1 : null); rd.copy = { of: 'target', except: null }; if (/exile (?:those tokens|them) at the beginning of the next end step/.test(t)) rd.copy.leave = { act: 'exile', when: 'end', unless: null }; rd.tapped = false; rd.attacking = null; return rd; } }
+  // ── "when you do, choose up to one target creature card exiled this way. create a token that's a copy of that card[, except
+  //    …]" (Espers to Magicite): one of the cards the effect before it exiled ──
+  { const x = /^(?:when you do, )?choose up to one target creature card exiled this way\. create a token that'?s a copy of that card(?:, except (.+))?$/.exec(t);
+    if (x) { const ex = x[1] ? CT.exceptOf(x[1]) : null; if (ex && ex.unread) return unread(ex.unread); rd.form = 'token'; rd.exiledThisWay = true; rd.copy = { of: 'chosen', except: ex }; rd.tapped = false; rd.attacking = null; return rd; } }
+  // ── a die result "N—M | Create one of those tokens. You may roll again." (Delina, Wild Mage): the copy the other result makes,
+  //    once more, then the controller may roll the die again ──
+  if (/^\d+—\d+ \| create one of those tokens\. you may roll again$/.test(t)) { rd.form = 'again'; return rd; }
   // ── a token copy: create_token's copy reading ──
   if (/\btokens? (?:that'?s|that are|which is) (?:a |an )?(?:tapped (?:and attacking )?)?cop(?:y|ies) of\b|\btoken cop(?:y|ies)\b|\bcopy of (?:it|that|this)\b/.test(t || aw) || (!t && /\bcreates? .*\bcop(?:y|ies)\b/.test(aw))) {
     const sh = Object.assign({}, e, { op: 'create_token' });
@@ -142,8 +174,11 @@ function read(e, a, def, where, ptext, prev, effs) {
     if (r.unread) return unread(r.unread);
     if (r.form !== 'copy' || !r.copy) return unread('token copy: ' + (t || aw));
     rd.form = 'token'; rd.copy = r.copy;
+    // a die result "1—14 | Create … a copy of that creature" (Delina): the creature the roll's ability targeted
+    if (rd.copy.of === 'chosen' && /^\d+—\d+ \|/.test(t)) rd.rollTarget = true;
     // "Choose target enchantment you control …. Create a token that's a copy of it" (Yenna): "it" is that target
-    if (rd.copy.of === 'evt' && /^choose target\b/.test(t) && e.target && e.target.n_targets) rd.copy = Object.assign({}, rd.copy, { of: 'target' }); rd.tapped = !!r.tapped || /\bcreate (?:a|\w+) tapped (?:and attacking )?token\b/.test(t); rd.attacking = r.attacking || null;
+    if (rd.copy.of === 'evt' && /^choose target\b/.test(t) && e.target && e.target.n_targets) rd.copy = Object.assign({}, rd.copy, { of: 'target' });
+    rd.tapped = !!r.tapped || /\bcreate (?:a|\w+) tapped (?:and attacking )?token\b/.test(t); rd.attacking = r.attacking || null;
     if (/\btapped and attacking\b/.test(t) && !rd.attacking) { rd.tapped = true; rd.attacking = 'src'; }
     // who creates them
     if (/^its controller creates\b/.test(t)) rd.who = 'controller';

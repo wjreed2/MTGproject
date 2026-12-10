@@ -26,6 +26,7 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'pt') return c => { const x = chars(c, p[1], p[2]); const [pw, tg] = p[3].split('/').map(Number); return { ok: !!x && x.ch.power === pw && x.ch.toughness === tg, det: x ? x.ch.power + '/' + x.ch.toughness : 'gone' }; };
   if (kind === 'noCtr') return c => { const { o } = at(c, p[1], p[2]); const n = o ? Object.values(o.counters || {}).reduce((a, b) => a + b, 0) : -1; return { ok: n === 0, det: o ? o.counters : 'gone' }; };
   if (kind === 'ctr') return c => { const { o } = at(c, p[1], p[2]); const n = o && o.counters ? o.counters[p[3]] || 0 : 0; return { ok: n === +p[4], det: o ? o.counters : 'gone' }; };
+  if (kind === 'tokMin') return c => { const g = c.G(p[1]); const n = g.bf.filter(o => o.def.name === p[2] && o.isToken).length; return { ok: n >= +p[3], det: n }; };
   if (kind === 'tok' || kind === 'nontok') return c => { const g = c.G(p[1]); const n = g.bf.filter(o => o.def.name === p[2] && !!o.isToken === (kind === 'tok')).length; return { ok: n === +p[3], det: n }; };
   if (kind === 'sub') return c => { const { g, o } = at(c, p[1], p[2]); return { ok: !!o && require('../engine2/sim/filter').hasSub(o.home || g, o, p[3].toLowerCase()), det: o ? o.def.subLc : 'gone' }; };
   if (kind === 'type') return c => { const { o } = at(c, p[1], p[2]); return { ok: !!o && o.def.types.has(p[3]), det: o ? [...o.def.types] : 'gone' }; };

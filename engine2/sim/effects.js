@@ -6212,7 +6212,76 @@ function copyPermanent(g, e, ctx) {
     ctx.copyOrig = pick;
     return tokenCopies(g, e, { copy: { of: 'chosen', except: null }, tapped: false, attacking: null }, ctx);
   }
+  if (rd.form === 'token' && rd.choose) {
+    // "Choose an artifact or creature you control. Create a token that's a copy of it": chosen as it resolves (not a target)
+    if (ctx.announcing) return false;
+    const cands = g.bf.filter(o => !o.phasedOut && rd.choose.types.some(t => t === 'creature' ? g.isCreature(o) : o.def.types.has(t)));
+    const pick = cands.length ? ((g.pilot.chooseCreatures(g, cands, 1, 'copy', Object.assign({}, ctx, { copyTarget: true })) || []).find(o => cands.includes(o)) || cands[0]) : null;
+    if (!pick) return false;
+    ctx.copyOrig = pick; return tokenCopies(g, e, rd, ctx);
+  }
+  if (rd.form === 'token' && rd.exiledThisWay) {
+    if (ctx.announcing) return false;
+    const pool = [...new Set([].concat(ctx.exiled || [], ctx.last || []))].filter(o => o && o.zone === 'exile' && o.def && o.def.isCreature);
+    if (!pool.length) return false;
+    const pick = (g.pilot.chooseCards(g, pool, 1, 'copy') || []).find(o => pool.includes(o)) || pool[0];
+    ctx.copyOrig = pick; return tokenCopies(g, e, rd, ctx);
+  }
+  if (rd.form === 'token' && rd.multi) {
+    // "Choose up to two target creatures you don't control. For each of those creatures, create a token that's a copy" (Hate Mirage)
+    const f = (e.target && e.target.object) || {};
+    const picks = chosen(g, e, ctx, () => { const cands = g.bf.concat(g.foreignBf()).filter(o => (f.controller !== 'opp' || g.isForeign(o)) && (f.controller !== 'you' || !g.isForeign(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, ctx)); ctx.copyTarget = true; try { return (g.pilot.chooseCreatures(g, cands, rd.multi, 'copy', ctx) || []).filter(o => cands.includes(o)).slice(0, rd.multi); } finally { ctx.copyTarget = false; } });
+    if (ctx.announcing || !picks.length) return false;
+    const made = [];
+    for (const o of picks) { ctx.copyOrig = o; ctx.copyMade = 0; tokenCopies(g, e, Object.assign({}, rd, { copy: Object.assign({}, rd.copy, { of: 'chosen' }) }), ctx); made.push(...(ctx.last || [])); }
+    ctx.last = made; ctx.copyTokens = made.slice();
+    return made.length > 0;
+  }
+  if (rd.form === 'token' && rd.rollTarget) { if (ctx.announcing) return false; ctx.copyOrig = ctx.rollTarget || lastPick(ctx);
+    // roll_die does not announce its "choose target creature you control" (not in ANNOUNCE_OPS): chosen here, once, as it resolves (QUEUE: P25b note)
+    if (!ctx.copyOrig) { const a = (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a), die = a && (a.effects || []).find(x => x && x.op === 'roll_die' && x.target && x.target.object); const f = die ? die.target.object : { types: ['creature'], controller: 'you' }; const cands = g.bf.filter(o => g.isCreature(o) && F.matches(g, f, o, ctx.src) && legalTarget(g, o, ctx)); ctx.copyOrig = cands.length ? ((g.pilot.chooseCreatures(g, cands, 1, 'copy', Object.assign({}, ctx, { copyTarget: true })) || []).find(o => cands.includes(o)) || cands[0]) : null; }
+    ctx.rollTarget = ctx.copyOrig;
+    return ctx.copyOrig ? tokenCopies(g, e, rd, ctx) : false; }   // Delina: the roll's target
   if (rd.form === 'token') return tokenCopies(g, e, rd, ctx);
+  if (rd.form === 'again') {
+    // Delina: "15—20 | Create one of those tokens. You may roll again." — the other result's copy once more, then maybe roll again
+    if (ctx.announcing) return false;
+    const a = (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a);
+    const die = a && (a.effects || []).find(x => x && x.modes && (x.modes.options || []).some(o => [].concat(o).includes(e)));
+    const opts = die ? die.modes.options.map(o => [].concat(o)) : [];
+    const other = opts.find(o => !o.includes(e));
+    const low = other && /^(\d+)—(\d+)/.exec(other[0].text || ''), high = /^(\d+)—(\d+)/.exec(e.text || '');
+    if (!other || !low || !high) return skip(g, ctx, 'roll again: the other result is not on record');
+    let did = run(g, other, ctx) || false;
+    for (let k = 0; k < 20; k++) {
+      if (!(g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, 'you may roll again') : true)) break;
+      const r = rollDiceN(g, 1, 20, ctx)[0];
+      g.note(`    rolls again: ${r}`);
+      did = run(g, other, ctx) || did;
+      if (r < +high[1]) break;
+    }
+    return did;
+  }
+  if (rd.form === 'become') {
+    // "This creature becomes a copy of [another] target creature [until end of turn][, except its name is ~ and it has this
+    // ability]" (707.2 on itself; 707.9b: the exception is part of it). Its own card comes back when the copy ends (cleanup).
+    const f = (e.target && e.target.object) || {}, self = ctx.src;
+    const picks = chosen(g, e, ctx, () => { const cands = g.bf.concat(g.foreignBf()).filter(o => o !== self && !o.phasedOut && F.matches(o.home || g, Object.assign({}, f, { other: false }), o, self) && legalTarget(g, o, ctx)); if (!cands.length) return []; ctx.copyTarget = !rd.may; try { return (g.pilot.chooseCreatures(g, cands, 1, 'copy', ctx) || []).filter(o => cands.includes(o)).slice(0, 1); } finally { ctx.copyTarget = false; } });
+    if (ctx.announcing) return false;
+    const orig = picks[0];
+    if (!orig || !self || self.zone !== 'battlefield') return false;
+    if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'you may have ' + self.def.name + ' become a copy of ' + orig.def.name)) return false;
+    const own = self.frontDef && self.cloneOf ? self.frontDef : LAY.own(self), base = copiableOf(orig), h = self.home || g;
+    let nd = Object.create(base);
+    if (rd.keepName) nd.name = own.name;
+    if (rd.thisAbility) { const rec = ctx.rec || ctx.triggerRec; const kind = rec && rec.a && rec.a.kind === 'activated' ? 'activated' : 'triggers'; if (rec) nd[kind] = (base[kind] || []).concat([rec]); }
+    LAY.lift(h, self);
+    if (!(self.frontDef && self.cloneOf)) self.frontDef = own;
+    self.def = nd; self.cloneOf = base; self.cloneUntil = rd.until === 'eot' ? true : null;
+    h.dirty(); LAY.sync(h);
+    g.note(`    ${own.name} becomes a copy of ${orig.def.name}${rd.until === 'eot' ? ' until end of turn' : ''}`);
+    return true;
+  }
   return ctx.announcing ? false : skip(g, ctx, e.op + ' not read');
 }
 function populate(g, ctx) {
