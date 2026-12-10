@@ -4377,6 +4377,42 @@
      "Island"
     ]
    }
+  },
+  {
+   "card": "Thirsting Roots",
+   "variation": "a modal spell whose bullets are on one line: the next bullet is not read as part of the search",
+   "text": "Choose one — • Search your library for a basic land card, reveal it, put it into your hand, then shuffle. • Proliferate.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "cast": "me:Thirsting Roots",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "where": {
+      "me:Forest": "hand",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Forest"
+    ]
+   }
   }
  ]
 }

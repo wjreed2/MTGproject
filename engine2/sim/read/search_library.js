@@ -65,7 +65,7 @@ function body(t) {
   const head = /^(?:when|whenever|at the beginning of|at)\b[^,]*,\s*/.exec(s); if (head) s = s.slice(head[0].length);
   return s.replace(/^(?:chapter [ivx]+|[ivx]+(?:, [ivx]+)*) — /, '');
 }
-function sentences(t) { return body(t).split(/\n+|(?<=\.)\s+(?=[a-z~])/).map(x => x.trim().replace(/^(?:•|-)\s*/, '').replace(/^[a-z0-9 ,'!-]+ — /, '')).filter(Boolean); }
+function sentences(t) { return body(t).split(/\n+|(?<=\.)\s+(?=[a-z~])|\s+•\s*/).map(x => x.trim().replace(/^(?:•|-)\s*/, '').replace(/^[a-z0-9 ,'!-]+ — /, '')).filter(Boolean); }
 const strip = s => s.replace(/[.\s]+$/, '');
 
 // ---------------------------------------------------------------------------------------------------- what may be found
