@@ -1560,6 +1560,19 @@ class Game {
   }
   addMod(obj, mod) { if (mod && mod.ts == null) mod.ts = BLANK.stamp(this); if (mod && mod.by) Object.defineProperty(mod, 'by', { value: mod.by, enumerable: false });   // whose effect (a Game): kept off JSON (a cycle)
     (obj.mods = obj.mods || []).push(mod); this.dirty(); }
+  /** Unearth granted to a creature card in this graveyard (Dregscape Sliver, Sedris: read/grant_keyword.js card_grant): its cost, or null. */
+  unearthGrant(obj) {
+    if (!obj || obj.zone !== 'graveyard' || !obj.def.isCreature) return null;
+    for (const src of this.bf) for (const rec of src.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (e.op !== 'grant_keyword' || String(e.keyword || '').toLowerCase() !== 'unearth') continue;
+      const rd = RD_GK.read(e, rec.a, src.def);
+      if (rd.form !== 'card_grant' || src.neutered || !this.active(src, rec)) continue;
+      const f = (e.target && e.target.object) || rec.a.applies_to;   // "Each Sliver creature card …": the data's subject
+      if (f && !F.matches(this, Object.assign({}, f, { zone: null, all: false, controller: null }), obj, src)) continue;
+      return rd.cost;
+    }
+    return null;
+  }
   /** Can this graveyard card be cast with flashback: its own, or granted this turn (Snapcaster Mage, effects grant_ability)? */
   /**
    * Escape granted to a graveyard card it doesn't have itself (Underworld Breach, The Master of Keys: a static of this
@@ -5659,6 +5672,7 @@ class Game {
     for (const src of this.bf) { const m = /each ([a-z]+) creature card in your graveyard has encore \{?x\}?, where x is its mana value/i.exec(src.def.text || ''); if (m) grantEnc.push(m[1].toLowerCase()); }
     for (const obj of this.you.graveyard) for (const kind of ['unearth', 'encore', 'eternalize', 'embalm']) {
       let p = obj.def.keywords.get(kind);
+      if (!p && kind === 'unearth') p = this.unearthGrant(obj);
       if (!p && kind === 'encore' && grantEnc.length && obj.def.isCreature && grantEnc.some(t => obj.def.subLc.includes(t))) p = '{' + Math.max(0, obj.def.mv) + '}';
       if (!p || !obj.def.isCreature || !/\{/.test(p)) continue;
       const cost = parseCost(p), plan = cost.x ? null : this.planPay(cost);

@@ -230,6 +230,13 @@ function read(e, a, def) {
   // (Ninja Teen: cards.js def.gySneak, Game#ninjutsu), "Artifact cards and red creature cards in your hand have warp {2}{R}"
   // (Tannuk: live/legal.js altOf, `cost`).
   if (rd.kw === 'sneak' && kind === 'static' && /\bcreature cards in your graveyard have sneak\b/i.test(at)) { rd.form = 'card_grant'; rd.zone = 'graveyard'; rd.cost = param || null; return (e.rd = rd); }
+  // Unearth granted to graveyard cards: "Each Sliver creature card in your graveyard has unearth {2}" (Dregscape Sliver),
+  // "Each creature card in your graveyard has unearth {2}{B}" (Sedris): `cost`; read by Game#unearthGrant.
+  if (rd.kw === 'unearth' && kind === 'static' && /\bcreature cards? in your graveyard ha(?:s|ve) unearth\b/i.test(at)) {
+    const c = /^((?:\{[^}]+\})+)$/.exec(String(param || '').replace(/\s+/g, '')) || /\bunearth\s*((?:\{[^}]+\})+)/i.exec(at);
+    if (!c) { rd.unread = 'granted unearth: cost not read: ' + at; return (e.rd = rd); }
+    rd.form = 'card_grant'; rd.zone = 'graveyard'; rd.cost = c[1].toUpperCase(); return (e.rd = rd);
+  }
   // Escape granted to graveyard cards (Underworld Breach, The Master of Keys, The Grim Captain's Locker): `escape` =
   // { mana: '{3}{B}' | null (the card's own mana cost), n: other cards exiled }; `nonland` when the subject is "each nonland
   // card in your graveyard" (the data drops it). Read by Game#escapeGrant (castable, pilot, live/legal.js).
