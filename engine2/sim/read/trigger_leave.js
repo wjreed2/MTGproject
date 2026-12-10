@@ -51,10 +51,13 @@ function preStrip(s, rd) {
   let m;
   const adj = {};
   if ((m = /\s+with (?:a|an|one or more) ([+-]\d\/[+-]\d|[a-z]+) counters? on (?:it|them)$/.exec(s))) { adj.counter = m[1]; s = s.slice(0, m.index); }
-  else if ((m = /\s+with (?:a|an) counter on it$/.exec(s))) { adj.counter = 'any'; s = s.slice(0, m.index); }
+  else if ((m = /\s+with (?:a|an) counter on it$|\s+with (?:one or more )?counters on (?:it|them)$/.exec(s))) { adj.counter = 'any'; s = s.slice(0, m.index); }
   if ((m = /\s+(?:that was )?dealt damage by (?:this creature|this permanent|~) this turn$/.exec(s))) { adj.dealtBy = 'self'; s = s.slice(0, m.index); }
   else if ((m = /\s+(?:that was )?dealt damage by equipped creature this turn$/.exec(s))) { adj.dealtBy = 'equipped'; s = s.slice(0, m.index); }
   if ((m = /\s+without ([a-z ]+)$/.exec(s)) && TE.KWS && m[1].split(/ or | and /).every(k => TE.KWS.has(k))) { adj.notKws = m[1].split(/ or | and /); s = s.slice(0, m.index); }
+  // "an equipped creature you control", "an enchanted creature", "a modified creature" (700.9: counters, equipped, or
+  // enchanted by an Aura its controller controls): what was attached to it as it left (snapshot)
+  if ((m = /^(?:(nontoken) )?(equipped|enchanted|modified) (.+)$/.exec(s))) { adj.state = m[2]; s = ((m[1] ? m[1] + ' ' : '') + m[3]).trim(); }
   if ((m = /\s+you control but don'?t own$/.exec(s))) { rd.whose = 'you'; rd.owner = 'not_you'; s = s.slice(0, m.index); }
   if ((m = /^(.*?)\battacking ([a-z].*)$/.exec(s)) && !/\bnon/.test(m[1])) { adj.attacking = true; s = (m[1] + m[2]).trim(); }
   if ((m = /^(.*?)\bblocking ([a-z].*)$/.exec(s))) { adj.blocking = true; s = (m[1] + m[2]).trim(); }
@@ -68,6 +71,7 @@ function readSubject(subj, rd) {
   let s = subj, x;
   if (SELF.test(s)) { rd.self = true; return rd; }
   if ((x = /^(enchanted|equipped) ([a-z]+)$/.exec(s))) { rd.attached = x[1]; rd.alts = [{ noun: x[2] === 'permanent' ? 'permanent' : x[2], all: [] }]; return rd; }
+  if (/^a commander an opponent controls$/.test(s)) { rd.alts = [{ noun: 'permanent', all: [] }]; rd.adj.commander = true; rd.whose = 'opp'; return rd; }   // Sauron, Lord of the Rings
   if (/^(?:your commander|a commander you control)$/.test(s)) { rd.alts = [{ noun: 'permanent', all: [] }]; rd.adj.commander = true; rd.whose = 'you'; return rd; }
   if ((x = /^(?:this [a-z]+|~) or (another|an?|one or more other) (.+)$/.exec(s))) { rd.orSelf = true; rd.other = true; s = x[2]; }
   else if ((x = /^another (.+)$/.exec(s))) { rd.other = true; s = x[1]; }
@@ -228,6 +232,8 @@ function snapshot(g, o, F) {
     power: ch ? ch.power : d.basePower, toughness: ch ? ch.toughness : d.baseToughness, counters: Object.assign({}, o.counters || {}),
     faceDown: !!o.faceDown, commander: !!o.isCommander, attacking: !!o.attacking, blocking: !!o.blocking, tapped: !!o.tapped, mv: d.mv || 0,
     hurtKey: o.hurtKey, hurtBy: o.hurtBy ? o.hurtBy.slice() : null,
+    ...(() => { const on = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(x => x.attachedTo === o).map(x => [h, x]));
+      return { equipped: on.some(([, x]) => x.def.isEquipment), enchanted: on.some(([, x]) => x.def.isAura), ownAura: on.some(([h, x]) => x.def.isAura && h === (o.home || g)) }; })(),
   };
 }
 /** What the object was: its battlefield last known information, or (a card that never was there) the card itself. */
@@ -272,6 +278,9 @@ function lkiFits(v, a, alts, src, g) {
   if (a.tGtP && !(v.toughness > v.power)) return false;
   if (a.counter && !(a.counter === 'any' ? Object.values(v.counters || {}).some(n => n > 0) : (v.counters || {})[a.counter] > 0)) return false;
   if (a.attacking && !v.attacking) return false;
+  if (a.state === 'equipped' && !v.equipped) return false;
+  if (a.state === 'enchanted' && !v.enchanted) return false;
+  if (a.state === 'modified' && !(v.equipped || v.ownAura || Object.values(v.counters || {}).some(n => n > 0))) return false;
   if (a.blocking && !v.blocking) return false;
   if (a.dealtBy) {
     const by = a.dealtBy === 'equipped' ? src && (src.attachedTo || src.lastHost) : src;

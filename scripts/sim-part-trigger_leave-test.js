@@ -114,6 +114,7 @@ function act(ctx, a) {
   const named = s => { const [seat, n] = s.split(':'); const H = seat === 'me' ? g : o; return onBf(H, n) || onBf(H === g ? o : g, n); };
   switch (a[1]) {
     case 'put': put(G, a[2], a[3]); break;
+    case 'attach': { const w = named('me:' + a[2]), h = named('me:' + a[3]); if (!w || !h) throw new Error('attach: not on the battlefield: ' + a[2] + ' / ' + a[3]); w.attachedTo = h; for (const x of t.games) x.dirty(); break; }   // an Equipment / Aura already on it
     case 'die': { const x = onBf(G, a[2]); if (!x) throw new Error('not on the battlefield: ' + a[2]); G.destroy(x); break; }
     case 'sweep': { for (const s of a[2]) { const x = named(s); if (x) x.damage = 99; } for (const x of t.games) x.dirty(); t.settle(); break; }   // one state-based check for every player (704.3)
     case 'bounce': { const x = onBf(G, a[2]); G.move(x, 'hand'); break; }

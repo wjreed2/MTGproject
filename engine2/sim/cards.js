@@ -253,6 +253,8 @@ function buildDef(entry) {
   require('./read/destroy').parse(def);         // P13: every destroy wording, read once (e.rd)
   require('./read/gain_life').parse(def);        // P14: every gain_life / lose_life / drain wording (who, how much, set, exchange, pay, replacements), read once (e.rd)
   require('./read/play_from_zone').parse(def);  // P15: what may be played or cast, from where, for how long (e.rd)
+  require('./read/reveal').parse(def);         // P45: every reveal wording (what is revealed, whose, how many, until what, picks), read once (e.rd)
+  require('./read/look_at').parse(def);        // P45: every look_at wording (the same table, seen only by the looker), read once (e.rd)
   require('./read/search_library').parse(def); // P17: every search wording (whose library, what may be found, where it goes, reveal, shuffle), read once (e.rd)
   require('./read/sacrifice_forced').parse(def); // P16: who sacrifices what, when (e.rd); def.rdSac (can't be sacrificed)
   require('./read/discard').parse(def);         // P18: who discards what, who chooses, how many (e.rd)
@@ -470,6 +472,7 @@ function castOptions(def, entry) {
   require('./blank').parse(def);              // "Enchanted creature loses all abilities and is a blue Frog creature with base power and toughness 1/1"
   require('./read/trigger_etb').parse(def);
   require('./read/trigger_attack').parse(def); // P28: attack / unblocked triggers (rec.a.trigger.rdAtk)
+  require('./read/trigger_damage').parse(def); // P30: damage triggers (rec.a.trigger.rdDmg)
   require('./read/trigger_leave').parse(def);  // P27: dies / leaves-the-battlefield / put-into-a-graveyard / sacrifice triggers (rec.a.trigger.rdLeave)
   for (const ev of ['upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw']) require('./read/trigger_' + ev).parse(def);   // P31: whose step each step trigger hears, read once
   require('./read/trigger_cast_spell').parse(def);   // P29: when each cast trigger fires (who cast what, from where, which spell of the turn), read once    // P12: when each enters trigger fires (who, what, how many, from where), read once

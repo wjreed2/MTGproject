@@ -33,7 +33,7 @@ function stubD(answers, asked) {
     yesno: q => !!pick(q, q.dflt),
     askNumber: q => { const v = pick(q, q.dflt); return Math.max(q.min, Math.min(q.max, +v)); },
     ask: (q, map) => { const v = pick(q, null); return map(v == null ? q.default : { choose: [].concat(v) }); },
-    choose: q => { const v = pick(q, null); if (v == null) return [].concat(q.dflt || []); return q.cands.filter(c => [].concat(v).some(x => x === (c.def ? c.def.name : c))); },
+    choose: q => { const v = pick(q, null); if (v == null) return [].concat(q.dflt || []); const r = q.cands.filter(c => [].concat(v).some(x => x === (c.def ? c.def.name : c))); if (q.what === 'order') r.sort((a, b) => [].concat(v).indexOf(a.def ? a.def.name : a) - [].concat(v).indexOf(b.def ? b.def.name : b)); return r; },   // (P45) an order is the order of the answer
     chooseTargetPlayer: (g) => { const v = pick({ what: 'target_player' }, null); return v === 'me' || v == null ? { self: true } : { opp: g.opps.find(p => p.game.name === v) }; },
     chooseStack: () => null,
     pickOne: q => { const v = pick(q, null); if (v == null) return q.dflt || 0; const i = (q.names || q.options || []).findIndex(x => String(x).startsWith(v) || (x && x.name === v)); return i >= 0 ? i : (q.rooms || []).findIndex(r => r && r.name === v); },   // (P26f) the dungeon / the room
