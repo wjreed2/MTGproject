@@ -1,0 +1,79 @@
+'use strict';
+// Reader for the part skip_step (P26c, 10 Dec): which step, phase or turn a player skips (500.11, 614.1b, 614.10), read once
+// when the card is loaded. effects.js OPS.skip_step, Game#yourTurn and Table#seatTurn read e.rd / def.skipStatic only:
+//
+//   form   'next'     a one-shot: the player skips their next <step> (rd.n of them): "target opponent skips their next
+//                     combat phase", "you skip your next two turns", "skip the untap step of that turn" (the extra turn just
+//                     made: the player's next turn)
+//          'static'   a permanent's rule: "skip your draw step" (rd.who 'you'), "players skip their untap steps" (rd.who 'all')
+//          'extra_upkeep'  "that player gets an additional upkeep step after this step" (Paradox Haze, filed here)
+//   step   'untap' | 'upkeep' | 'draw' | 'combat' (the next combat phase) | 'all_combat' (every combat phase of the next turn)
+//          | 'combat_now' (the next combat phase this turn) | 'turn'
+//   who    'you' | 'target_player' | 'target_opponent' | 'each_opponent' | 'that_player' | 'all'
+//   n      how many (a number)
+//   unread the words, when not understood (the handler records a gap and does nothing): "end the turn" (723), extra-turn
+//          replacements ("skips that turn instead"), draw replacements, choices (Fatespinner), conditions.
+
+const { lc, num, assign, sentences } = require('./clauses');
+
+const VERB = /\bskips?\b|\badditional upkeep\b|\bend the (?:turn|combat)\b/;
+const STEP = { 'untap step': 'untap', 'upkeep step': 'upkeep', upkeep: 'upkeep', 'draw step': 'draw', 'combat phase': 'combat', turn: 'turn' };
+const WHO = [[/^(?:you|)$/, 'you'], [/^target player$/, 'target_player'], [/^target opponent$/, 'target_opponent'], [/^each opponent$/, 'each_opponent'], [/^that player$/, 'that_player']];
+
+function readWords(s, kind, e) {
+  let m;
+  s = s.replace(/^then /, '').replace(/^.*\band (?=(?:you|target player|target opponent|that player) skips?\b)/, '').trim();
+  if (/^that player gets an additional upkeep step after this step$/.test(s)) return { form: 'extra_upkeep', who: 'that_player' };
+  if (kind === 'static') {
+    if ((m = /^skip your (untap|upkeep|draw) steps?$/.exec(s))) return { form: 'static', who: 'you', step: m[1] };
+    if ((m = /^(?:players|each player) skips? their (untap|upkeep|draw) steps?$/.exec(s))) return { form: 'static', who: 'all', step: m[1] };
+  }
+  // a replacement (614.10): "if a player / an opponent would begin an extra turn, that player skips that turn instead"
+  if ((m = /^if (a player|an opponent) would begin an extra turn, that player skips that turn instead$/.exec(s))) return { form: 'skip_extra', who: m[1] === 'a player' ? 'all' : 'opp' };
+  if (/^skip the untap step of that turn$/.test(s)) return { form: 'next', who: 'you', step: 'untap', n: 1 };
+  if ((m = /^(?:(.*?) )?skips? (?:their|your) next (?:(two|three|four|five|\d+) )?(untap step|upkeep|draw step|combat phase|turn)s?( this turn)?$/.exec(s))) {
+    const who = WHO.find(([re]) => re.test(m[1] || '')); if (!who) return null;
+    let step = STEP[m[3]]; if (m[4]) { if (step !== 'combat') return null; step = 'combat_now'; }
+    return { form: 'next', who: who[1], step, n: m[2] ? num(m[2]) : 1 };
+  }
+  if ((m = /^(?:(.*?) )?skips? all combat phases of (?:their|your) next turn$/.exec(s))) {
+    const who = WHO.find(([re]) => re.test(m[1] || '')); if (!who) return null;
+    return { form: 'next', who: who[1], step: 'all_combat', n: 1 };
+  }
+  return null;
+}
+
+function read(e, a, def, clause) {
+  if (!e || e.op !== 'skip_step') return null;
+  const nm = lc(def && def.name);
+  // no clause given (a copy of the effect, which loses e.rd): the ability's sentence that holds its words
+  if (clause == null && a && a.text) { const own = lc(e.text).replace(/\.$/, ''); const hit = sentences(a.text).filter(x => VERB.test(x) && (!own || x.includes(own))); if (hit.length === 1) clause = hit[0]; }
+  let s = lc(clause != null ? clause : e.text).replace(/\.$/, '');
+  if (nm) s = s.split(nm).join('~');
+  const kind = (a && a.kind) || '';
+  const key = s + '|' + kind + '|' + ((def && def.name) || '');
+  if (e.rd && e.rd.key === key) return e.rd;
+  const isPerm = !!(def && def.isPermanent);
+  const rd = (s && readWords(s, kind === 'static' && isPerm ? 'static' : kind, e)) || { unread: s || lc(a && a.text) || '(no words)' };
+  rd.key = key;
+  Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
+  return rd;
+}
+
+function parse(def) {
+  if (!def) return def;
+  def.skipStatic = null;
+  for (const k of ['statics', 'replacements', 'triggers', 'activated', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
+    const a = rec && (rec.a || rec); if (!a) continue;
+    const m = assign(a, 'skip_step', VERB);
+    for (const [e, c] of m) {
+      // the data's own words are often a fragment ("untap steps", "draw step"): the ability's clause says it whole
+      const own = c.own, cl = c.clause || own;
+      read(e, a, def, cl && VERB.test(cl) ? cl : own);
+      if (k === 'statics' && e.rd && e.rd.form === 'static') (def.skipStatic = def.skipStatic || []).push({ who: e.rd.who, step: e.rd.step });
+      if (e.rd && e.rd.form === 'skip_extra') (def.skipStatic = def.skipStatic || []).push({ who: e.rd.who, step: 'extra_turn' });
+    }
+  }
+  return def;
+}
+module.exports = { read, parse, readWords };
