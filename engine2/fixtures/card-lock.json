@@ -22,9 +22,6 @@
      "the deck check never saw this work: You may look at and play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast those spells.",
      "the engine can't yet do: Corrupted — At the beginning of your end step, each opponent who has three or more poison counters exiles the top card of their library face down."
     ],
-    "Norn's Decree": [
-     "the deck check never saw this work: Whenever one or more creatures an opponent controls deal combat damage to you, that opponent gets a poison counter."
-    ],
     "Phyrexian Swarmlord": [
      "the deck check never saw this work: At the beginning of your upkeep, create a 1/1 green Phyrexian Insect creature token with infect for each poison counter your opponents have."
     ],
@@ -318,10 +315,6 @@
     "Valor's Flagship": [
      "the deck check never saw this work: When you cycle this card, create X 1/1 colorless Pilot creature tokens with \"This token saddles Mounts and crews Vehicles as though its power were 2 greater.\"",
      "the engine can't yet do: When you cycle this card, create X 1/1 colorless Pilot creature tokens with \"This token saddles Mounts and crews Vehicles as though its power were 2 greater.\""
-    ],
-    "Weatherlight": [
-     "the deck check never saw this work: Whenever Weatherlight deals combat damage to a player, look at the top five cards of your library.",
-     "the engine can't yet do: Whenever Weatherlight deals combat damage to a player, look at the top five cards of your library."
     ]
    }
   },
@@ -1030,7 +1023,6 @@
     ],
     "Nelly Borca, Impulsive Accuser": [
      "the deck check never saw this work: Whenever Nelly Borca attacks, suspect target creature.",
-     "the deck check never saw this work: Whenever one or more creatures an opponent controls deal combat damage to one or more of your opponents, you and the controller of those creatures each draw a card.",
      "the engine can't yet do: Then goad all suspected creatures.",
      "the engine can't yet do: Whenever Nelly Borca attacks, suspect target creature."
     ],
@@ -1092,8 +1084,7 @@
      "the engine can't yet do: When this creature enters, return an enchantment card from your graveyard to your hand or unlock a locked door of a Room you control."
     ],
     "Ghostly Keybearer": [
-     "the deck check never saw this work: Whenever this creature deals combat damage to a player, unlock a locked door of up to one target Room you control.",
-     "the engine can't yet do: Whenever this creature deals combat damage to a player, unlock a locked door of up to one target Room you control."
+     "the deck check never saw this work: Whenever this creature deals combat damage to a player, unlock a locked door of up to one target Room you control."
     ],
     "Glassworks // Shattered Yard": [
      "the deck check never saw this work: At the beginning of your end step, this Room deals 1 damage to each opponent."
@@ -2373,9 +2364,7 @@
      "the deck check never saw this work: Whenever this creature becomes untapped, you may pay {2}."
     ],
     "Kaito, Cunning Infiltrator": [
-     "the deck check never saw this work: Whenever a creature you control deals combat damage to a player, put a loyalty counter on Kaito.",
      "the deck check never saw this work: −9: You get an emblem with \"Whenever a player casts a spell, you create a 2/1 blue Ninja creature token.\"",
-     "the engine can't yet do: Whenever a creature you control deals combat damage to a player, put a loyalty counter on Kaito.",
      "the engine can't yet do: −9: You get an emblem with \"Whenever a player casts a spell, you create a 2/1 blue Ninja creature token.\""
     ],
     "Ominous Seas": [
@@ -2441,7 +2430,10 @@
      "the engine can't yet do: Whenever this creature deals combat damage to a player or planeswalker, copy the next loyalty ability you activate this turn when you activate it."
     ],
     "Leori, Sparktouched Hunter": [
+     "the deck check never saw this work: Until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability.",
      "the deck check never saw this work: Whenever Leori deals combat damage to a player, choose a planeswalker type.",
+     "the deck check never saw this work: You may choose new targets for the copies.",
+     "the engine can't yet do: Until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability.",
      "the engine can't yet do: Whenever Leori deals combat damage to a player, choose a planeswalker type."
     ],
     "Mila, Crafty Companion": [
@@ -3405,7 +3397,8 @@
     ],
     "Kaust, Eyes of the Glade": [
      "the deck check never saw this work: Whenever a creature you control that was turned face up this turn deals combat damage to a player, draw a card.",
-     "the deck check never saw this work: {T}: Turn target face-down attacking creature you control face up."
+     "the deck check never saw this work: {T}: Turn target face-down attacking creature you control face up.",
+     "the engine can't yet do: Whenever a creature you control that was turned face up this turn deals combat damage to a player, draw a card."
     ],
     "Master of Pearls": [
      "the deck check never saw this work: When this creature is turned face up, creatures you control get +2/+2 until end of turn."
@@ -3526,14 +3519,6 @@
     ],
     "Swift Reconfiguration": [
      "the engine can't yet do: Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types."
-    ],
-    "Thopter Spy Network": [
-     "the deck check never saw this work: Whenever one or more artifact creatures you control deal combat damage to a player, draw a card.",
-     "the engine can't yet do: Whenever one or more artifact creatures you control deal combat damage to a player, draw a card."
-    ],
-    "Weatherlight": [
-     "the deck check never saw this work: Whenever Weatherlight deals combat damage to a player, look at the top five cards of your library.",
-     "the engine can't yet do: Whenever Weatherlight deals combat damage to a player, look at the top five cards of your library."
     ]
    }
   },
@@ -3712,7 +3697,6 @@
     ],
     "Nelly Borca, Impulsive Accuser": [
      "the deck check never saw this work: Whenever Nelly Borca attacks, suspect target creature.",
-     "the deck check never saw this work: Whenever one or more creatures an opponent controls deal combat damage to one or more of your opponents, you and the controller of those creatures each draw a card.",
      "the engine can't yet do: Then goad all suspected creatures.",
      "the engine can't yet do: Whenever Nelly Borca attacks, suspect target creature."
     ],
@@ -3885,10 +3869,6 @@
      "the deck check never saw this work: At the beginning of your upkeep, if you control no Thopters other than this creature, return this creature to its owner's hand and create five 1/1 colorless Thopter artifact creature tokens with flying.",
      "the engine can't yet do: At the beginning of your upkeep, if you control no Thopters other than this creature, return this creature to its owner's hand and create five 1/1 colorless Thopter artifact creature tokens with flying."
     ],
-    "Thopter Spy Network": [
-     "the deck check never saw this work: Whenever one or more artifact creatures you control deal combat damage to a player, draw a card.",
-     "the engine can't yet do: Whenever one or more artifact creatures you control deal combat damage to a player, draw a card."
-    ],
     "Varchild, Betrayer of Kjeldor": [
      "the deck check never saw this work: Survivors your opponents control can't block, and they can't attack you or planeswalkers you control.",
      "the deck check never saw this work: When Varchild leaves the battlefield, gain control of all Survivors.",
@@ -3937,9 +3917,7 @@
      "the engine can't yet do: {3}{W}, {T}: For as long as this artifact remains tapped, another target permanent loses all abilities and can't attack or block."
     ],
     "Midnight Pathlighter": [
-     "the deck check never saw this work: Whenever one or more creatures you control deal combat damage to a player, venture into the dungeon.",
-     "the engine can't yet do: Creatures you control can't be blocked except by legendary creatures.",
-     "the engine can't yet do: Whenever one or more creatures you control deal combat damage to a player, venture into the dungeon."
+     "the engine can't yet do: Creatures you control can't be blocked except by legendary creatures."
     ],
     "Nihiloor": [
      "the deck check never saw this work: When Nihiloor enters, for each opponent, tap up to one untapped creature you control.",
@@ -4706,7 +4684,8 @@
      "the engine can't yet do: Whenever a creature you control deals combat damage to that player this turn, create a tapped Treasure token."
     ],
     "Kediss, Emberclaw Familiar": [
-     "the deck check never saw this work: Whenever a commander you control deals combat damage to an opponent, it deals that much damage to each other opponent."
+     "the deck check never saw this work: Whenever a commander you control deals combat damage to an opponent, it deals that much damage to each other opponent.",
+     "the engine can't yet do: Whenever a commander you control deals combat damage to an opponent, it deals that much damage to each other opponent."
     ],
     "Laelia, the Blade Reforged": [
      "the deck check never saw this work: Whenever Laelia attacks, exile the top card of your library.",
@@ -4973,8 +4952,7 @@
      "the engine can't yet do: You may choose new targets for it."
     ],
     "Ink-Eyes, Servant of Oni": [
-     "the deck check never saw this work: Whenever Ink-Eyes deals combat damage to a player, you may put target creature card from that player's graveyard onto the battlefield under your control.",
-     "the engine can't yet do: Whenever Ink-Eyes deals combat damage to a player, you may put target creature card from that player's graveyard onto the battlefield under your control."
+     "the deck check never saw this work: Whenever Ink-Eyes deals combat damage to a player, you may put target creature card from that player's graveyard onto the battlefield under your control."
     ],
     "Kaito, Bane of Nightmares": [
      "the deck check never saw this work: +1: You get an emblem with \"Ninjas you control get +1/+1.\"",
