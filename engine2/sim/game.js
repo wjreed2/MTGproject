@@ -3724,7 +3724,7 @@ class Game {
         }
         if (cost.discard || cost.untap_symbol || (mc && (mc.x || mc.life)) || (mc && mc.mv > 0 && !cost.tap)) { this.skip(d.name, 'mana ability with an extra cost (unused)'); continue; }
         const input = mc ? mc.generic : 0, inputPips = mc ? mc.pips : [];
-        if (cost.life && this.you.life <= 12 + cost.life) continue;
+        if (cost.life && (this.you.life <= 12 + cost.life || (this.table && this.table.costBanWhy(this, 'life', true)))) continue;
         const sac = cost.sacrifice;
         if (sac && (sac.types || sac.sub) && !/^this\b/i.test(sac.text || '') && !/\bsacrifice this\b/i.test(rec.a.text || '')) continue;   // a sacrifice outlet: used through sacOutlets(), not as a plain mana source
         // "{0}: Add X mana … Activate only during your turn and only once each turn." (Vivi Ornitier): no tap, once a turn.
@@ -4245,6 +4245,7 @@ class Game {
     if (this.table && this.table.cantCast(this, obj)) return null;
     const cost = this.spellCost(obj, mode);
     if (cost.life - 2 * (cost.phy || []).length >= this.you.life && cost.life) return null;
+    if (cost.life - 2 * (cost.phy || []).length > 0 && this.table && this.table.costBanWhy(this, 'life')) return null;   // P54b: Karn's Sylex
     if (cost.life - 2 * (cost.phy || []).length > 0 && this.lifeFrozen()) return null;        // 119.8     // Phyrexian pips: phyChoice below
     let orMana = null;
     for (const grp of addlGroups(d)) {
@@ -4264,11 +4265,11 @@ class Game {
       // (read/cost.js: what is paid here; kicker, gift, spree, buyback, strive and the optional ones are paid on their own paths)
       if (ard.pay === 'none' || ard.pay === 'group') continue;
       const n = ard.n || ac.n || 1;
-      if (ard.pay === 'sacrifice') { if (F.select(this, ac.what || {}, obj).filter(o => o !== obj).length < n) return null; }
+      if (ard.pay === 'sacrifice') { if (F.select(this, ac.what || {}, obj).filter(o => o !== obj && !(this.table && this.isCreature(o) && this.table.costBanWhy(this, 'sac'))).length < n) return null; }   // P54b: Angel of Jubilation
       else if (ard.pay === 'exile_gy') { if (this.gyCostCands(ard, obj).length < n) return null; }
       else if (ard.pay === 'return_hand') { if (this.returnCostCands(ard, obj).length < n) return null; }
       else if (ard.pay === 'discard') { if (this.you.hand.filter(o => o !== obj).length < n) return null; }
-      else if (ard.pay === 'pay_life') { if (this.you.life <= n) return null; }
+      else if (ard.pay === 'pay_life') { if (this.you.life <= n || (this.table && this.table.costBanWhy(this, 'life'))) return null; }
       else if (ard.pay === 'tap_untapped') { if (this.tapCostPicks(ac, obj).length < n) return null; }
       else if (ard.pay === 'reveal') {                                                              // "reveal a Dinosaur card from your hand [or pay {1}]"
         const rc = revealCost(ac);
@@ -4599,9 +4600,9 @@ class Game {
   /** Can one simple additional cost (sacrifice, discard, pay life, tap) be paid for `obj`? */
   addlPayable(ac, obj) {
     const n = ac.n || 1;
-    if (ac.kind === 'sacrifice') return F.select(this, ac.what || {}, obj).filter(o => o !== obj).length >= n;
+    if (ac.kind === 'sacrifice') return F.select(this, ac.what || {}, obj).filter(o => o !== obj && !(this.table && this.isCreature(o) && this.table.costBanWhy(this, 'sac'))).length >= n;   // P54b: Angel of Jubilation
     if (ac.kind === 'discard') return this.you.hand.filter(o => o !== obj).length >= n;
-    if (ac.kind === 'pay_life') return this.you.life > n && !this.lifeFrozen();
+    if (ac.kind === 'pay_life') return this.you.life > n && !this.lifeFrozen() && !(this.table && this.table.costBanWhy(this, 'life'));
     if (ac.kind === 'tap_untapped') return this.tapCostPicks(ac, obj).length >= n;
     if (ac.kind === 'pay_mana') return true;          // planned with the spell's own mana (castable: lifeOr)
     return false;
@@ -5245,13 +5246,21 @@ class Game {
     if (kind === 'any') { kind = Object.keys(cs).filter(k => cs[k] >= rc.n).sort((a, b) => cs[b] - cs[a])[0]; if (!kind) return null; }
     return (cs[kind] || 0) >= rc.n ? { kind, n: rc.n } : null;
   }
+  /** P54b: the reason a table rule makes this ability's life or creature-sacrifice cost unpayable, or null. */
+  costBan(obj, a, c, rd) {
+    const T = this.table; if (!T) return null; const mana = isManaAbility(a);
+    if (c.life && T.costBanWhy(this, 'life', mana)) return T.costBanWhy(this, 'life', mana);
+    const sacC = c.sacrifice && (((rd && rd.sacSelf) && this.isCreature(obj)) || ((c.sacrifice.types || []).includes('creature')));
+    if (sacC && T.costBanWhy(this, 'sac', mana)) return T.costBanWhy(this, 'sac', mana);
+    return null;
+  }
   /** Can this ability be activated now? Returns { plan, x } or null. Every cost and timing word is read in read/activated.js (rd). */
   activatable(obj, rec) {
     const a = rec.a; let c = a.cost || {};
     const rd = RA.read(a, obj.def);
     if (rd.elsewhere && rd.elsewhere !== 'equip' && !(rd.elsewhere === 'level' && rec.levelUp)) return null;   // crew, turning face up, …: their own paths (a Class's "Level N" is paid here)
     if (this.table && this.table.splitSecond() && !isManaAbility(a)) return null;                   // 702.61a
-    if (this.table && this.table.cantActivateWhy(this, obj)) return null;                             // Linvala, Karn, Cursed Totem, Grand Abolisher
+    if (this.table && this.table.cantActivateWhy(this, obj, a)) return null;                          // Linvala, Karn, Cursed Totem, Grand Abolisher
     if (obj.zone !== 'battlefield' || (!rec.granted && !this.active(obj, rec))) return null;
     if (rd.unread) { this.skip(obj.def.name, 'ability cost not modelled: ' + rd.unread); return null; }
     if (!isManaAbility(a) && !this.modesStartable(a.effects, obj, a.text)) return null;            // a modal ability with no mode that can be chosen (602.2b)
@@ -5452,6 +5461,7 @@ class Game {
       } else { rc = this.counterPay(obj, spec); if (!rc) return null; }
     }
     if (c.discard && !(extra && extra.discardN) && this.you.hand.length < c.discard) return null;
+    if (this.table && this.costBan(obj, a, c, rd)) return null;                                     // P54b: Karn's Sylex, Angel of Jubilation
     if (c.life && (this.you.life < c.life || (!this.isHuman && this.you.life <= c.life) || this.lifeFrozen())) return null;        // 119.4; 119.8: no life to pay while your life total can't change
     let sac = null;
     { const sd = rd.parts.find(p => p.k === 'sac_distinct');
@@ -5985,6 +5995,7 @@ class Game {
   loyaltyOptions(obj) {
     const d = obj.def;
     if (!d.loyaltyAbilities.length || obj.zone !== 'battlefield' || (this.table && this.table.splitSecond())) return [];
+    if (this.table && this.table.cantActivateWhy(this, obj, d.loyaltyAbilities[0].a)) return [];   // P54b: Deadlock Trap on a planeswalker
     obj.used = obj.used || {};
     if (obj.used.pw === this.turnKey && !(obj.used.pw2 !== this.turnKey && this.bf.some(o => oathOfTeferi(o.def)))) return [];
     const have = (obj.counters || {}).loyalty || 0;

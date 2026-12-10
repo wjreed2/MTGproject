@@ -5050,10 +5050,15 @@ const OPS = {
 function restrictOnce(g, e, ctx, rd) {
   const text = e.text || ctx.abilityText || '', k = rd.k;
   if (rd.form === 'kw') {
-    const kws = rd.kws;
-    const hit = restrictionTargets(g, e, ctx, rd.harm);
+    const kws = rd.kws, f0 = (e.target && e.target.object) || {};
+    // P54b: the ban rides on the earlier effect's target (rd.pickOf); any permanent type it names, not only creatures
+    const pk = rd.pickOf || e._pickOf;
+    if (pk && ctx.announcing) return false;
+    // (a spell's effects may be copies of the parsed ones: the earlier effect is found by its op and target words)
+    const pkey = pk && ctx.picked ? (ctx.picked.has(pk) ? pk : [...ctx.picked.keys()].find(k => k && k !== e && k.op === pk.op && JSON.stringify(k.target) === JSON.stringify(pk.target))) : null;
+    const hit = pk ? ((pkey && ctx.picked.get(pkey)) || []).filter(x => x && x.zone === 'battlefield' && legalTarget(g, x, ctx)) : restrictionTargets(g, e, ctx, rd.harm, kws.some(k => /^no_activate/.test(k)) && (f0.types || []).some(t => t !== 'creature'));
     if (ctx.announcing) return false;
-    for (const o of hit) for (const kw of kws) (o.home || g).addMod(o, { kw, until: untilOf(e) });
+    for (const o of hit) for (const kw of kws) (o.home || g).addMod(o, Object.assign({ kw, until: untilOf(e) }, /^no_activate/.test(kw) ? { src: cardName(ctx) } : {}, untilOf(e) === 'next_turn' ? { by: g } : {}));   // P54b: 'until your next turn' is the caster's (Game#yourTurn)
     if (hit.length) { g.note(`    ${hit.length > 1 ? hit.length + ' creatures' : (g.isForeign(hit[0]) ? hit[0].home.name + "'s " : '') + hit[0].def.name}: ${kws.join(', ').replace(/_/g, ' ')}`); if (g.table) g.table.crossDirty = true; }
     return hit.length > 0;
   }
