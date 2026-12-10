@@ -23,7 +23,7 @@ const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'livin
   'fabricate', 'mobilize', 'offspring', 'squad', 'backup', 'outlast', 'partner with',   // K7c: k7c.js
   'station',   // K7d: k7d.js
   'level up',   // K7e: k7e.js
-  'flanking', 'bushido', 'rampage', 'exploit',   // EV2 (below); exploit: Game#_entered + EXPLOIT_REC
+  'flanking', 'bushido', 'rampage', 'exploit', 'melee',   // EV2; melee: keywordTriggers (P41) (below); exploit: Game#_entered + EXPLOIT_REC
   'ward']);   // W1: ward.js (a trigger per instance from Game#becameTargets)   // EV2: Game#dispatchBlocks   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
 // Keywords that need nothing of their own here (KM1 audit): the evasion / protection keywords are read where they apply
 // (Table#canBlock, targeting, damage), keyword actions are ops of the card data's effects (scry, amass, populate …),
@@ -837,6 +837,18 @@ function keywordTriggers(def) {
       if (!og || og.eliminated) return;
       for (const o of og.pilot.chooseSacrifice(og, og.bf.slice(), Math.min(n, og.bf.length), null)) og.sacrifice(o);
       g.table.settle();
+    });
+  }
+  // Melee (702.121a): "Whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked with a
+  // creature this combat" — players attacked (a planeswalker is not its controller), counted as the trigger resolves; each
+  // instance triggers (a granted one too: Game#kwTrigRecs).
+  if (kw.has('melee')) {
+    add('attack', { or_self: true }, 'Melee', () => true, (g, ctx) => {
+      const s = ctx.src; if (!s || s.zone !== 'battlefield') return;
+      const atts = (g.combat && g.combat.attackers) || [], seen = new Set();
+      for (const a of atts) { if (g.walkerPlan && g.walkerPlan.has(a)) continue; const p = g.table ? g.attackPlan && g.attackPlan.get(a) : g.livingOpps()[0]; if (p && !p.dead) seen.add(p); }
+      const n = seen.size; if (!n) return;
+      g.addMod(s, { p: n, t: n, until: 'eot' }); g.note(`    melee: ${s.def.name} gets +${n}/+${n}`);
     });
   }
   if (kw.has('dethrone')) {

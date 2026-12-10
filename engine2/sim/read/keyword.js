@@ -7,7 +7,7 @@
 // the part words:keyword:<name>, so it is never verified. Keywords GRANTED by another card are read/grant_keyword.js's.
 // Done so far: flying, reach (each a plain keyword: no parameter, no variant wording in the catalogue).
 
-const DONE = ['flying', 'reach', 'cascade', 'suspend'];
+const DONE = ['flying', 'reach', 'cascade', 'suspend', 'melee'];
 
 /** The card's own printed lines, reminder text removed. */
 function linesOf(def) {

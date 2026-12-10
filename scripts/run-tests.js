@@ -175,6 +175,7 @@ const TESTS = [
   "sim-part-keyword-cascade-test.js",
   "sim-part-keyword-suspend-test.js",
   "sim-part-keyword-suspect-test.js",
+  "sim-part-keyword-melee-test.js",
   "sim-playtest-scute-test.js",
   "sim-part-pitch-cost-ai-test.js",
   "sim-part-replacement-test.js",
