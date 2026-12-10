@@ -165,6 +165,7 @@ const SENTENCE = /[.!]["\u201d]?\s*$/;
 const evergreen = name => (def, lines) => {
   const r = plain(name)(def, lines);
   if (!r.unread || def.kwStub) return r;
+  if (!lines.length) return { param: null, restriction: null, cost: null, n: 1 };   // no printed text at all (a face-down or test card): the data's keyword
   const re = new RegExp('\\b' + name + '\\b', 'i');
   const named = lines.filter(l => re.test(l));
   if (named.length && named.every(l => SENTENCE.test(l) && !/\{TK\}|^\s*[\u2022•]/i.test(l))) return { param: null, restriction: null, cost: null, n: 0, notPrinted: true };
