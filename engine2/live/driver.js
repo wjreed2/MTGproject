@@ -60,12 +60,12 @@ class LiveTable extends Table {
   get fights() { return this._fights; }
   set fights(v) { const was = this._fights; this._fights = v; if (this.D && was && !v) this.D.stepOp(this.active, 'damage'); }   // blockers done: damage is next
   /** A blocked attacker and its blockers fight: one op saying who dealt what to whom. */
-  fight(ag, att, block) {
+  fight(ag, att, block, only) {
     const D = this.D;
-    if (!D.S.live) return super.fight(ag, att, block);
+    if (!D.S.live) return super.fight(ag, att, block, only);
     const before = [att].concat(block.blockers).map(o => [o, (o.damage || 0) + ((o.counters && o.counters['-1/-1']) || 0), o.zone]);   // wither/infect damage is -1/-1 counters
     D.S.sync();                                   // what happened before this fight is shown before it
-    const through = super.fight(ag, att, block);
+    const through = super.fight(ag, att, block, only);
     D.fightOp(ag, att, block, before, through);
     return through;
   }
@@ -1071,7 +1071,7 @@ function makeDriver(c, port, hs) {
             if (!T.canBlock(g, o, ag, a)) { errs.push(`${o.def.name} can't block ${a.def.name}${D.blockReason(g, o, ag, a)}`); continue; }
             used.set(o, (used.get(o) || 0) + 1); bl.push(o);
           }
-          if (bl.length && ag.hasKw(a, 'menace') && bl.length < 2) { errs.push(`${a.def.name} has menace: block it with two or more creatures`); continue; }
+          { const w = T.blockSetWhy(ag, a, bl); if (w) { errs.push(w); continue; } }   // menace (Table#blockSetWhy)
           if (bl.length) plan.set(a, (plan.get(a) || []).concat(bl));
         }
         if (one && [...plan.values()].reduce((n, x) => n + x.length, 0) > 1) errs.push(`only one creature can block each combat`);

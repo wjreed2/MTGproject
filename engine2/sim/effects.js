@@ -301,7 +301,8 @@ function hexFromBlocks(g, x, src) {
   const from = hexFromOf(xh, x);
   if (!from.length) return false;
   const cols = src.def.colors || [];
-  const hit = c => (Array.isArray(c) ? c.some(hit) : c === 'mono' ? cols.length === 1 : c === 'multi' ? cols.length > 1 : c === 'own' ? (x.def.colors || []).some(k => cols.includes(k)) : c.length > 1 ? !!(src.def.types && src.def.types.has(c)) : cols.includes(c));
+  // 'abilities' ("hexproof from activated and triggered abilities"): the source is not a spell on the stack
+  const hit = c => (Array.isArray(c) ? c.some(hit) : c === 'abilities' ? src.zone !== 'stack' : c === 'mono' ? cols.length === 1 : c === 'multi' ? cols.length > 1 : c === 'own' ? (x.def.colors || []).some(k => cols.includes(k)) : c.length > 1 ? !!(src.def.types && src.def.types.has(c)) : cols.includes(c));
   return from.some(hit);
 }
 /** The colours a permanent has hexproof from: its mods (Skrelv) and printed "Hexproof from <colour>" lines. */
@@ -309,7 +310,7 @@ function hexFromOf(h, x) {
   const out = [];
   for (const m of x.mods || []) if (m.hexFrom) out.push(m.hexFrom);
   for (const c of (h.chars ? h.chars(x).hexFrom : null) || []) out.push(c);          // a static grant (read/grant_keyword.js)
-  if (!x.neutered) for (const line of String(x.def.text || '').split('\n')) { const m = /^hexproof from (white|blue|black|red|green)\b/i.exec(line.trim()); if (m) out.push(COLOUR_OF[m[1].toLowerCase()]); }
+  if (!x.neutered) for (const q of require('./read/keyword').hexFrom(x.def)) out.push(q);   // printed "hexproof from <qualities>" (P38b: read/keyword.js)
   return out;
 }
 /**
