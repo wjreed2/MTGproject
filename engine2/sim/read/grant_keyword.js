@@ -67,6 +67,9 @@ function protQuality(words) {
   if (!w) return null;
   // the colour is chosen as the ability resolves ("of your choice") or was chosen earlier ("the chosen color", "that color")
   if (/^(?:from )?(?:the )?(?:colou?r of your choice|chosen colou?r)$/.test(w)) return { protChoose: 'colour' };
+  // "protection from the chosen player" (True-Name Nemesis): the player chosen as it entered (Game#_entered obj.chosenPlayer;
+  // 702.16j: everything that player controls)
+  if (/^(?:from )?(?:the )?chosen player$/.test(w)) return { protChosenPlayer: true };
   // "from colorless or from the color of your choice" (Giver of Runes, Angelic Intervention), "from artifacts or from the
   // color of your choice" (Apostle's Blessing, Razor Barrier): one quality chosen as it resolves, among these
   { const m = /^from (colorless|artifacts) or from the colou?r of your choice$/.exec(w); if (m) return { protChoose: 'colour', protAlso: 'from ' + m[1] }; }

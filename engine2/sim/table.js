@@ -71,6 +71,8 @@ const singular = w => (/ves$/.test(w) ? w.replace(/ves$/, w === 'elves' ? 'f' : 
 function protHits(g, w, from, fc, obj) {
   // qualities judged against the protected permanent `obj` and who controls what (read/grant_keyword.js protQuality)
   const ctl = o => (o && (o.home || o.g)) || g;
+  // "from the chosen player" (True-Name Nemesis; Game#chars writes 'seat:<name>'): anything that player controls (702.16j)
+  { const m = /^seat:(.+)$/i.exec(w); if (m) { const c = ctl(from); return !!c && String(c.name).toLowerCase() === m[1].toLowerCase(); } }
   { const m = /^non-([a-z]+) creatures$/.exec(w); if (m) return !!from.def.isCreature && !(from.def.subLc || []).includes(m[1]); }
   if (/^creatures your opponents control$/.test(w)) return !!from.def.isCreature && !!obj && ctl(from) !== ctl(obj);
   if (/^each of your opponents$/.test(w)) return !!obj && ctl(from) !== ctl(obj);
