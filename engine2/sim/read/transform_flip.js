@@ -70,7 +70,7 @@ function readOne(e, a, def) {
     for (const s of clauses(a.text)) { const c = norm(s, def); const re = new RegExp('\\b(you may )?(transform|convert|flip) ' + SELF + '(?=$|,| and | or |\\.)', 'g'); let m; while ((m = re.exec(c))) hits.push(m); if (/\b(?:transform|convert|flip) (?!~|this )/.test(c.replace(/\btransform(?:ed|s)\b/g, ''))) hits.push(null); }
     // "Then if there are three or more bloodline counters on it, remove those counters and transform it.": "it" is the
     // permanent the counters are on, the one this ability put them on (itself)
-    for (const s2 of clauses(a.text)) { const c = norm(s2, def); if (/^then if there are [a-z]+ or more [a-z]+ counters on (?:it|~|this [a-z]+), remove those counters(?:,| and) transform it(?:$|,| and )/.test(c) && new RegExp('\\bcounter on ' + SELF).test(norm(a.text, def))) return { form: 'transform', may: false, scope: { k: 'self' }, then: null, _t: t }; }
+    for (const s2 of clauses(a.text)) { const c = norm(s2, def); if (/^then if there are [a-z]+ or more [a-z]+ counters on (?:it|~|this [a-z]+), remove (?:those counters|all of them|them)(?:,| and) transform it(?:$|,| and )/.test(c) && new RegExp('\\bcounter on ' + SELF).test(norm(a.text, def))) return { form: 'transform', may: false, scope: { k: 'self' }, then: null, _t: t }; }
     if (hits.length === 1 && hits[0]) return hits[0][2] === 'flip' ? { form: 'flip', may: !!hits[0][1], scope: { k: 'self' }, _t: t } : { form: 'transform', may: !!hits[0][1], scope: { k: 'self' }, then: null, _t: t };
   }
   return { unread: (e.text || a.text || '').slice(0, 120), _t: t };
