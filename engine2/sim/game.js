@@ -832,6 +832,7 @@ class Game {
     }
     if (obj.pacifies && from === 'battlefield') { const h = obj.pacifies; if (h.pacified === obj) h.pacified = null; if (h.neutered && h.neutered.aura === obj) { if (h.neutered.land) h.notCreature = false; h.neutered = null; } if (h.home) h.home.dirty(); obj.pacifies = null; }
     // The commander goes back to the command zone instead of a graveyard / exile / hand / library.
+    const askedTo = to;
     if (obj.isCommander && from !== 'command' && to !== 'battlefield' && to !== 'stack' && to !== 'command' && !(to === 'exile' && (opts.blink || opts.commanderExile)) && !(to === 'graveyard' && opts.commanderChoice)) to = 'command';   // (destroyed: 903.9a, graveyard first, the owner chooses as a state-based action)
     if (obj.unearthed && from === 'battlefield' && to !== 'battlefield') { obj.unearthed = false; if (to !== 'exile') to = 'exile'; }
     // Persist / undying: read before the object forgets its counters.
@@ -848,7 +849,12 @@ class Game {
     if (to === 'graveyard' && this.gyExiled(obj)) { to = 'exile'; comeback = null; }
     // Its own "if this would be put into a graveyard from anywhere, exile it instead" (a disturb back face), as it is now.
     if (to === 'graveyard' && selfGyExile(obj.def)) { to = 'exile'; comeback = null; this.note(`    ${obj.def.name} is exiled instead`); }
-    if (wasCreature && to === 'graveyard' && this.table && this.opps.some(p => p.game && !p.game.eliminated && p.game.bf.some(o => (o.def._vren == null ? (o.def._vren = /if a creature an opponent controls would die, exile it instead/i.test(o.def.text || '')) : o.def._vren) && !o.neutered))) { to = 'exile'; comeback = null; }
+    const vrenOut = () => !!this.table && this.opps.some(p => p.game && !p.game.eliminated && p.game.bf.some(o => (o.def._vren == null ? (o.def._vren = /if a creature an opponent controls would die, exile it instead/i.test(o.def.text || '')) : o.def._vren) && !o.neutered));
+    if (wasCreature && to === 'graveyard' && vrenOut()) { to = 'exile'; comeback = null; }
+    // A commander that is exiled, or that would die while something exiles it instead, IS exiled first; its owner then
+    // moves it to the command zone as a state-based action (903.9a). The engine moves it there at once, so the exile is
+    // counted here ("creatures that were exiled under your opponents' control this turn", Vren, the Relentless).
+    if (wasCreature && to === 'command' && this.table && (askedTo === 'exile' || (askedTo === 'graveyard' && (this.gyExiled(obj) || vrenOut())))) this.table.noteExiled(this);
     if (wasCreature && to === 'graveyard' && obj.exileIfDies && obj.exileIfDies === (this.table ? this.table.turnId() : this.turnKey)) { to = 'exile'; comeback = null; }   // Suplex, Lava Coil
     // a spell's "if a permanent you control would be put into a graveyard from the battlefield this turn, exile it instead"
     // (Cosmic Intervention: effects.js exileBy 'turn_instead' leaves { key, what, caught } here for the turn)
