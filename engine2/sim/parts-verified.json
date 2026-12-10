@@ -259,21 +259,21 @@
     "test": "scripts/sim-part-life-test.js",
     "reader": "engine2/sim/read/gain_life.js",
     "verified": "2026-12-09",
-    "unread_wordings_life_parts_together": 42,
+    "unread_wordings_life_parts_together": 34,
     "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:gain_life on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
   },
   "lose_life": {
     "test": "scripts/sim-part-life-test.js",
     "reader": "engine2/sim/read/lose_life.js",
     "verified": "2026-12-09",
-    "unread_wordings_life_parts_together": 42,
+    "unread_wordings_life_parts_together": 34,
     "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:lose_life on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
   },
   "drain": {
     "test": "scripts/sim-part-life-test.js",
     "reader": "engine2/sim/read/drain.js",
     "verified": "2026-12-09",
-    "unread_wordings_life_parts_together": 42,
+    "unread_wordings_life_parts_together": 34,
     "unread_note": "Listed under the tails rule of 9 Dec (Will): the reader exists, the table test passes, and every wording the reader cannot read is marked unread, which the card lock turns into the part words:drain on that card (never verified). The unread tail is parked under TAILS in QUEUE.md."
   },
   "play_from_zone": {
