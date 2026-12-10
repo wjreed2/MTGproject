@@ -1013,6 +1013,7 @@ class Game {
       obj.level = 0; obj.wasCast = false; obj.castFromHand = false; obj.crewedKey = null; obj.unlocked = false;
       if (wasCreature && to === 'graveyard') { this.diedThisTurn++; this.turnLog('died').push({ def: obj.def, obj, token: !!obj.isToken, sub: obj.lastAnimSub0 || null }); }
       if (to === 'hand') this.toHandKey = this.turnKey;
+      this.leftKey = this.turnKey;                                               // P53 revolt: a permanent left the battlefield under your control this turn
       if (obj.neutered && !obj.neutered.aura) obj.neutered = null;               // a new object: what Curious Colossus did is gone
       // "…until this creature leaves the battlefield" (Deep-Cavern Bat): what it held goes back to its owner's hand.
       if (obj.heldUntilLeaves) { const held = obj.heldUntilLeaves; obj.heldUntilLeaves = null; for (const h of held) if (h.card.zone === 'exile') { h.home.move(h.card, 'hand'); this.note(`    ${h.card.def.name} returns to ${h.home.name}'s hand`); } }
@@ -5937,6 +5938,7 @@ class Game {
     const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
     const chapters = obj.def.triggers.filter(r => r.a.trigger.event === 'saga_chapter').map(r => ({ r, at: chapterNums(r) }));
     if (!chapters.length) return;
+    for (const c of chapters) if (!c.at.length) this.skip(obj.def.name, 'saga chapter not read: ' + String(c.r.a.text || '').slice(0, 80));   // P53
     const cs = obj.counters = obj.counters || {};
     const n = cs.lore = (cs.lore || 0) + 1; this.dirty();
     const last = Math.max(...chapters.flatMap(c => c.at));
@@ -7035,19 +7037,9 @@ function hurt(r, k, n) { if (r.hurtKey !== k) { r.hurtKey = k; r.hurtN = 0; } r.
  * The chapter numbers of a Saga's chapter ability: from its condition ("I, II"), else from the "II — …" its text starts
  * with (The Cruelty of Gix's data has no condition: its chapters never triggered before KM1).
  */
-function chapterNums(r) {
-  const R = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
-  const nums = s => String(s || '').split(/[^IV]+/).map(x => R.indexOf(x)).filter(x => x > 0);
-  const c = nums((r.a.trigger.condition || {}).text);
-  if (c.length) return c;
-  const m = /^\s*((?:[IV]+)(?:\s*,\s*[IV]+)*)\s*[—–-]/.exec(String(r.a.text || ''));
-  return m ? nums(m[1]) : [];
-}
+function chapterNums(r) { return require('./read/trigger_saga_chapter').chapters(r); }   // P53: read once (rec.a.trigger.rdSaga)
 /** A Saga's final chapter number (714.2b). */
-function sagaLast(d) {
-  const at = d.triggers.filter(r => r.a.trigger.event === 'saga_chapter').flatMap(chapterNums);
-  return at.length ? Math.max(...at) : 1;
-}
+function sagaLast(d) { return require('./read/trigger_saga_chapter').last(d) || 1; }
 /**
  * Exploit (702.110): as it resolves, its controller may sacrifice a creature (pilot.chooseExploit; the person is asked). The
  * creature with exploit "exploits" that creature (702.110b): 'exploits' { obj, other, otherPower, otherToughness }, the

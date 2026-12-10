@@ -29,7 +29,7 @@
 //   life         your life: cmp, n
 //   opp_life     an opponent has n or less life
 //   life_start   your life is less than your starting life total; more: at least n more than it
-//   turn         this turn's history: what = attacked | died | gained | opp_lost | player_lost | lost_none | no_spell |
+//   turn         this turn's history: what = attacked | died | left_yours (revolt) | gained | opp_lost | player_lost | lost_none | no_spell |
 //                token | land_entered | sacrificed (word); n (at least); neg ("unless you attacked this turn")
 //   your_turn    it's your turn (neg: "unless it's your turn")
 //   monarch      who = you | not_you | opp
@@ -182,6 +182,8 @@ const READ = [
   // Glorified, Sab-Sunen, Pipsqueak, Slumbering Dragon, Ketramose
   [/^if a player has no cards in hand$/, () => ({ k: 'any_hand_empty' })],
   [/^if a creature (?:you control died|died under your control) this turn$/, () => ({ k: 'turn', what: 'died_yours' })],
+  // P53 revolt: "if / as long as a permanent left the battlefield under your control this turn" (Game#move leftKey)
+  [/^(?:if|as long as) a permanent (?:you controlled )?left the battlefield under your control this turn$/, () => ({ k: 'turn', what: 'left_yours' })],
   [/^if it has an? (even|odd) number of counters on it$/, m => ({ k: 'counters', who: 'self', kind: null, parity: m[1] })],
   [/^if (?:he|she) has an? ([a-z+\/0-9-]+) counter on (?:him|her)$/, m => ({ k: 'counters', who: 'self', kind: m[1], cmp: '>=', n: 1 })],
   [/^if there are (\w+) or more cards in exile$/, m => (num(m[1]) == null ? null : { k: 'exile_count', n: num(m[1]) })],
