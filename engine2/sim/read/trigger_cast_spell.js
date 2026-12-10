@@ -32,6 +32,7 @@
 // ability of a permanent you control to trigger, that ability triggers an additional time" (extraOf: rules.js, grant_ability.js).
 
 const SUBS = new Set(require('../subtypes.json'));
+const F0 = { hasSub: (...a) => require('../filter').hasSub(...a) };   // (lazy: filter.js requires this file)
 const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 const ORD = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5 };
 const TYPES = new Set(['creature', 'artifact', 'enchantment', 'planeswalker', 'battle', 'instant', 'sorcery', 'kindred', 'tribal', 'land']);
@@ -88,7 +89,8 @@ function readSpellWords(s0) {
     else if ((m = /\s+(?:with|that has) ([a-z]+)$/.exec(s)) && SPELL_KWS.has(m[1])) (out.adj.kws = out.adj.kws || []).push(m[1]);
     else if ((m = /\s+of the chosen colou?r$/.exec(s))) out.adj.chosenColour = true;
     else if ((m = /\s+of the chosen type$/.exec(s))) out.adj.chosenType = true;
-    else if ((m = /\s+you don'?t own$/.exec(s))) out.adj.notOwned = true;
+    else if ((m = /\s+(?:you|they) don'?t own$/.exec(s))) out.adj.notOwned = true;
+    else if ((m = /\s+that doesn'?t share a creature type with a creature you control or a creature card in your graveyard$/.exec(s))) out.adj.newType = true;
     else if ((m = /\s+that'?s both ([a-z]+) and ([a-z]+)$/.exec(s)) && COLOURS[m[1]] && COLOURS[m[2]]) out.adj.both = [COLOURS[m[1]], COLOURS[m[2]]];
     else if ((m = /\s+that'?s (\w+) or more colou?rs$/.exec(s)) && num(m[1])) out.adj.nColours = { op: '>=', n: num(m[1]) };
     else if ((m = /\s+that'?s exactly (\w+) colou?rs$/.exec(s)) && num(m[1])) out.adj.nColours = { op: '=', n: num(m[1]) };
@@ -201,13 +203,16 @@ function headLine(text, def) {
   for (let i = 0; i < 3; i++) l = l.replace(/^[^—|]{1,60}—\s*(?=[^—]*\bwhen)/, '');      // ability words ("{TK}{TK}{TK} — Magecraft — Whenever …")
   return l;
 }
-function headOf(text, def) { let l = headLine(text, def); for (const n of names(def)) l = l.replace(new RegExp('(^|\\s)' + esc(n) + '(?![a-z])', 'g'), '$1~'); return l.split(/,\s/)[0].replace(/[.:]$/, '').trim(); }
+// "whenever you cast an Aura, Equipment, or Vehicle spell, draw a card": the head runs to the comma after the list
+function cutHead(l) { const ps = l.split(/,\s/); let k = 0; for (let j = 1; j <= 3 && j < ps.length; j++) if (/^or (?:an? )?[a-z'-]+(?: [a-z'-]+)? spells?\b/.test(ps[j]) && ps.slice(1, j).every(p => /^(?:an? )?[a-z'-]+$/.test(p))) { k = j; break; }
+  return (k ? ps.slice(0, k).join(', ') + ', ' + ps[k] : ps[0]).replace(/[.:]$/, '').trim(); }
+function headOf(text, def) { let l = headLine(text, def); for (const n of names(def)) l = l.replace(new RegExp('(^|\\s)' + esc(n) + '(?![a-z])', 'g'), '$1~'); return cutHead(l); }
 function readHead(text, def) {
   let l = headLine(text, def);
   // a keyword's own trigger ("Storm", "Ripple 4", "Extort", "Cascade (When you cast this spell, …)")
   { const k = Object.keys(KW).find(k => l === k || new RegExp('^' + k + '(?:\\s+\\d+)?\\s*(?:\\(|$|,)').test(l)); if (k && KW[k]) { const v = KW[k]; return Object.assign({ kw: k, who: 'you' }, v, { alts: v.alts ? v.alts.map(a => Object.assign({}, a)) : undefined, adj: Object.assign({}, v.adj || {}) }); } }
   for (const n of names(def)) l = l.replace(new RegExp('(^|\\s)' + esc(n) + '(?![a-z])', 'g'), '$1~');
-  let head = l.split(/,\s/)[0].replace(/[.:]$/, '').trim();
+  let head = cutHead(l);
   const rd = { adj: {} };
   // "when this creature enters and whenever you cast …", "at the beginning of your upkeep and whenever you cast …"
   let x;
@@ -224,6 +229,7 @@ function readHead(text, def) {
   if (/^whenever a spell or ability you control counters a spell$/.test(head)) return { alias: 'countered_spell', adj: {} };
   if (/^whenever you copy (?:an? )?(?:instant |sorcery |instant or sorcery )?spell$/.test(head)) return { copyWatch: true, adj: {} };   // read/copy_spell.js rdCopyWatch
   if (/^whenever you play a (?:card|land) from exile$/.test(head)) return { alias: 'play_from_exile', adj: {} };
+  if (/^whenever you roll one or more dice$/.test(head)) return { alias: 'die_roll', adj: {} };
   // "When you spend this mana to cast a Dragon creature spell" (Lapis Orb), "When that mana is spent to cast a creature spell that
   // shares a creature type with your commander" (Path of Ancestry): the source's own mana paid for that spell
   if ((x = /^when (?:you spend this mana|that mana is spent) to cast (.+?)( that shares a creature type with your commander)?$/.exec(head))) {
@@ -339,6 +345,8 @@ function adjFits(a, o, src, G) {
   if (a.chosenColour && !(src && src.chosenColor && cols.includes(String(src.chosenColor)[0] === 'b' && /blue/i.test(src.chosenColor) ? 'U' : (COLOURS[lc(src.chosenColor)] || src.chosenColor)))) return false;
   if (a.chosenType && !(src && src.chosenType && subs.includes(lc(src.chosenType)))) return false;
   if (a.notOwned && !(o.stolen || o.ownerCard || o.borrowed)) return false;
+  if (a.newType && G && subs.some(s => G.bf.some(x => G.isCreature(x) && F0.hasSub(G, x, s)) || G.you.graveyard.some(x => x.def.isCreature && (x.def.subLc || []).includes(s)))) return false;   // Volo: none of its types is among them
+  if (a.newType && !d.isCreature) return false;
   if (a.sharesCommander && !(G && G.commander && G.commander.def.subLc.some(s => subs.includes(s)))) return false;
   return true;
 }

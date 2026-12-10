@@ -2013,6 +2013,46 @@
 }
 ],
 "n": 0
+},
+{
+"v": "a creature spell that doesn't share a creature type with yours",
+"card": "Volo, Guide to Monsters",
+"s0": [
+"Volo, Guide to Monsters"
+],
+"casts": [
+{
+"name": "Llanowar Elves"
+}
+],
+"n": 1
+},
+{
+"v": "a creature spell that doesn't share a creature type with yours",
+"card": "Volo, Guide to Monsters",
+"s0": [
+"Volo, Guide to Monsters",
+"Leaf-Crowned Visionary"
+],
+"casts": [
+{
+"name": "Llanowar Elves"
+}
+],
+"n": 0
+},
+{
+"v": "subtype (Aura, Equipment, or Vehicle: the list)",
+"card": "Sram, Senior Edificer",
+"s0": [
+"Sram, Senior Edificer"
+],
+"casts": [
+{
+"name": "Lightning Greaves"
+}
+],
+"n": 1
 }
 ]
 }

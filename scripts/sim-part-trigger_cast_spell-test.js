@@ -286,5 +286,18 @@ console.log('the mana spent on the spell that set it off: colours (Magmablood Ar
   }
 }
 
+console.log('"a spell they don\'t own": an opponent\'s card cast through a stand-in (Game#borrow, play_from_zone)');
+for (const [card, want] of [['Gonti, Night Minister', 1], ['Guttersnipe', 1]]) {
+  const { t, g, o, find, put, lands } = pod([card], ['Lightning Bolt']);
+  lands(g, 'RRRBBB'); put(g, card); const s0 = g.bf.find(x => x.def.name === card);
+  const theirs = find(o, 'Lightning Bolt', ['library']); const n = g.borrow(o, theirs); settle(t); seen.length = 0;
+  const t0 = g.bf.filter(x => x.isToken).length;
+  const ok = castObj(t, g, n, {});
+  check(`${card}: we cast the opponent's Lightning Bolt from exile → ${want} trigger${card.startsWith('Gonti') ? ' and a Treasure for us' : ''}`, ok && count(s0) === want && (!card.startsWith('Gonti') || g.bf.filter(x => x.isToken).length === t0 + 1), { ok, n: count(s0), tokens: g.bf.filter(x => x.isToken).length - t0 });
+}
+{ const { t, g, find, put, lands } = pod(['Gonti, Night Minister', 'Lightning Bolt'], []); lands(g, 'RRRBBB'); put(g, 'Gonti, Night Minister'); const s0 = g.bf.find(x => x.def.name.startsWith('Gonti'));
+  const c = find(g, 'Lightning Bolt', ['library']); g.move(c, 'hand'); settle(t); seen.length = 0; castObj(t, g, c, {});
+  check('Gonti, Night Minister: our own Lightning Bolt → no trigger', count(s0) === 0, { n: count(s0) }); }
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
