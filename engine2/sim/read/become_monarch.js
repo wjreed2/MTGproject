@@ -32,6 +32,8 @@ function read(e, a, def) {
   const pick = t => sentences(t).map(x => x.replace(/\.$/, '')).filter(x => P.verb.test(x) && !/"/.test(x) && !/\bcan'?t\b/.test(x));
   if (s && /\.\s/.test(s)) { const h = pick(s); s = h.length === 1 ? h[0] : s; }
   if (!s && a && a.text) { const hit = pick(a.text); if (hit.length === 1) s = hit[0]; }
+  // no words anywhere (an effect built from the data's fields alone): the fields say it
+  if (!s && !lc(a && a.text) && (!e.target || !e.target.who || e.target.who === 'you')) s = e.op === 'take_initiative' ? 'you take the initiative' : 'you become the monarch';
   const key = e.op + '|' + s + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = (s && readWords(e.op, s)) || { unread: s || lc(a && a.text) || '(no words)' };

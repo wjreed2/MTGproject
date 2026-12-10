@@ -45,6 +45,7 @@ function read(e, a, def) {
   let s = own && VERB.test(own) ? own : '';
   if (!s && a && a.text) { const hit = sentences(String(a.text).split('\n')[0]).map(x => x.replace(/\.$/, '')).filter(x => VERB.test(x)); if (hit.length === 1) s = hit[0]; }
   if (a && a.kind === 'replacement' && a.text) s = lc(a.text).replace(/^[a-z' ]+ — /, '').replace(/\.$/, '');
+  if (!s && !lc(a && a.text) && !own && e.sides > 0) s = 'roll a d' + e.sides;   // no words anywhere: the data's fields alone
   const key = s + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;
   let rd = (s && readWords(s)) || { unread: s || lc(a && a.text) || '(no words)' };
