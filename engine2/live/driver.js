@@ -40,7 +40,7 @@ const STEPS = ['untap', 'upkeep', 'draw', 'main1', 'combat', 'attackers', 'block
 const STEP_NAME = { untap: 'untap step', upkeep: 'upkeep', draw: 'draw step', main1: 'first main phase', combat: 'beginning of combat', attackers: 'declare-attackers step', blockers: 'declare-blockers step', damage: 'combat-damage step', end_combat: 'end of combat', main2: 'second main phase', end: 'end step', cleanup: 'cleanup step' };
 const ESCAPE = new Set(['board', 'ai_card', 'card', 'set_life', 'settings']);
 /** Batch caps raised for a live table (game.js / effects.js / table.js read `table.liveCaps`). Batch tables have none. */
-const LIVE_CAPS = { permanents: 500, triggeringCopies: 128, spellCopies: 100, tokenCopies: 100, actions: 300 };
+const LIVE_CAPS = { permanents: 500, spellCopies: 100, tokenCopies: 100, actions: 300 };
 
 /** The stack, telling the driver about everything put on it. */
 class LiveStack extends Array {

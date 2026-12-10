@@ -173,6 +173,7 @@ const TESTS = [
   "sim-part-pump-host-test.js",
   "sim-playtest-ascend-spell-test.js",
   "sim-playtest-token-cashin-test.js",
+  "sim-playtest-scute-test.js",
   "sim-part-pitch-cost-ai-test.js",
   "sim-part-replacement-test.js",
   "sim-part-grant_ability-test.js",
