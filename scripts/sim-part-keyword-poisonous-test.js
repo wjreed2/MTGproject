@@ -85,6 +85,21 @@ function attackWith(t, ag, pairs) {
   attackWith(t, g, [[ps, t.games[1]]]); settle(t);
   check('Snake Cult Initiation on Pit Scorpion: poisonous 3 and its own poisonous 1, two triggers: four counters', poison(g, t, 1) === 4, poison(g, t, 1));
 }
+{
+  // granted renown N (P39's keyword, granted: Aragorn "attacking creatures you control have first strike and renown 1")
+  const { t, g } = pod(['Aragorn, Hornburg Hero', 'Grizzly Bears']);
+  put(g, 'Aragorn, Hornburg Hero'); const gb = put(g, 'Grizzly Bears');
+  attackWith(t, g, [[gb, t.games[1]]]); settle(t);
+  check('Aragorn: an attacking Grizzly Bears has renown 1; it connects: a +1/+1 counter, renowned', ((gb.counters || {})['+1/+1'] || 0) >= 1 && !!gb.renowned, [gb.counters, gb.renowned]);
+}
+// frenzy N (702.68a): no catalogue card prints it; granted by Frenzy Sliver ("all Sliver creatures have frenzy 1")
+{
+  const { t, g } = pod(['Frenzy Sliver', 'Muscle Sliver']);
+  put(g, 'Frenzy Sliver'); const ms = put(g, 'Muscle Sliver');
+  const seen = []; { const n0 = g.note.bind(g); g.note = s => { if (/frenzy \d+:/.test(s)) seen.push(s); return n0(s); }; }
+  attackWith(t, g, [[ms, t.games[1]]]); settle(t);
+  check('Frenzy Sliver gives Muscle Sliver frenzy 1: unblocked, one trigger', seen.length === 1 && /Muscle Sliver/.test(seen[0]), seen);
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

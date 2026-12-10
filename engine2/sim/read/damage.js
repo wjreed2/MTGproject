@@ -118,6 +118,14 @@ function parse(def) {
   // "As this creature enters, choose a player / an opponent" (Stuffy Doll, Sawhorn Nemesis, The Lord of Pain, Saskia): the player
   // its damage goes to ("the chosen player"); Game#_entered asks for it (pilot.chooseDamagedPlayer)
   { const m = /\bas (?:this|~|[a-z ,'-]+?) enters(?: the battlefield)?, choose (a player|an opponent)\b/.exec(lc(def.text || '')); if (m) def.choosePlayer = m[1] === 'a player' ? 'any' : 'opp'; }
+  // "This creature has protection from the chosen player" (True-Name Nemesis): the data files it with the choice, as a
+  // replacement; it is a static of the permanent (read/grant_keyword.js protChosenPlayer, Game#chars)
+  if (def.choosePlayer && def.replacements && def.statics) for (const r of def.replacements.slice()) {
+    const a = r && (r.a || r), es = (a && a.effects) || [];
+    if (es.length && es.every(e => e && e.op === 'grant_keyword' && /^protection$/i.test(e.keyword || '') && /^(?:the )?chosen player$/i.test(String(e.keyword_param || '').trim()))) {
+      def.replacements.splice(def.replacements.indexOf(r), 1); def.statics.push(Object.assign({}, r, { a: Object.assign({}, a, { kind: 'static' }) }));
+    }
+  }
   // An instant's or sorcery's "If a source you control would deal damage this turn, it deals double that damage instead"
   // (Insult, Fire Servant's kin): not a rule of a permanent but what the spell does as it resolves: one of its effects
   const perm = def.isPermanent != null ? def.isPermanent : [...(def.types || [])].some(t => /^(?:creature|artifact|enchantment|land|planeswalker|battle)$/.test(t));
