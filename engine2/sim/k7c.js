@@ -58,8 +58,7 @@ function parse(def) {
       text: `Outlast ${cost[1]} (${cost[1]}, {T}: Put a +1/+1 counter on this creature. Activate only as a sorcery.)` }, idx: 'outlast', outlast: true });
     for (const r of def.triggers) if (/^whenever you activate this creature'?s outlast ability\b/i.test(String(r.a.text || '').trim())) r.a = Object.assign({}, r.a, { trigger: { event: 'outlast', subject: { or_self: true }, controller_scope: 'you' } });
   }
-  // A granted outlast ("Other Sliver creatures you control have outlast {2}"): not modelled.
-  if (/\b(?:have|has) outlast\b/i.test(String(def.text || ''))) def.k7cUnread = (def.k7cUnread || []).concat('granted outlast ("… have outlast"): not modelled');
+  // A granted outlast ("Other Sliver creatures you control have outlast {2}"): read/grant_keyword.js + Game#grantedAbilities.
   for (const k of ['offspring', 'squad']) {
     if (!kw.has(k)) continue;
     // "create that many tokens that are copies of it" / "create a 1/1 token copy of it": the trigger is the keyword's own.

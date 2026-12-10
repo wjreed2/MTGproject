@@ -150,42 +150,121 @@ const ANNOUNCE_OPS = new Set(['backup', 'create_token', 'awaken', 'destroy', 'bo
   'fight', 'gain_control', 'tap', 'phase_out', 'modular', 'mentor']);
 // …and the ops announced only when the effect names a target of its own (isTargeted): their other forms act on resolution.
 const ANNOUNCE_TARGETED = new Set(['return_from_gy', 'reanimate', 'untap', 'restriction', 'attach', 'set_pt', 'change_type', 'prevent_damage', 'copy_permanent', 'clone', 'choose', 'copy_spell']);
-/** "If you control a Wizard as you cast this spell, you may choose two instead" (Flame of Anor): the branch after the modes. */
-const MORE_MODES = /^if you control an? ([a-z]+) as you cast this spell, you may choose (two|both) instead\.?$/i;
-/** The "If you control a(n) X as you cast this spell, you may choose two/both instead" branch (the data may file only its "if" half as the condition). */
 /**
  * A play-from-exile permission that lasts "this turn" / "until end of turn" (playableUntil = this player's turnSeq) ends
  * with the turn it was given in — on another player's turn too, not at this player's next end step: Game#exilePlayable
  * also reads the table turn (o.playTurn). Longer permissions carry none.
  */
 function playTurn(g, o) { o.playTurn = o.playableUntil === g.turnSeq && g.table ? g.table.turnId() : null; }
-function moreModesOf(br) {
-  if (!br || br.op !== 'branch' || !br.condition) return null;
-  return MORE_MODES.exec(String(br.condition.text || '').trim()) || MORE_MODES.exec(String(br.text || '').trim());
-}
+/** The "If you control a commander as you cast this spell, you may choose both instead" branch after the modes (read/modal.js). */
+function moreModesOf(br) { return RMODAL.moreBranch(br); }
 /**
  * The modes of a modal effect that can be chosen now: every targeted effect of the mode has a legal target
- * (Game#targetsAvailable). Null when the question does not apply: the modes were fixed as it was cast (spree), the
- * "choice" is not a modal one, or the game cannot tell. A spell with no legal mode keeps them all (it should not have
- * been castable; nothing is taken away here).
+ * (Game#targetsAvailable), and a mode "that hasn't been chosen [this turn]" has not been (rd.unchosen). Null when the
+ * question does not apply: the modes were fixed as it was cast (spree, entwine), the "choice" is not a modal one, or the
+ * game cannot tell. A spell with no legal mode keeps them all (it should not have been castable; nothing is taken away here).
  */
 function legalModes(g, e, ctx) {
   if (!g.targetsAvailable || !e.modes || !e.modes.options || !ctx || !ctx.src) return null;
-  if (ctx.src.entwined || (ctx.src.spreePicks && ctx.src.def && ctx.src.def.keywords && ctx.src.def.keywords.has('spree'))) return null;
-  RMODAL.readModal(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '');
-  const legal = e.modes.options.map((_, i) => i).filter(i => RMODAL.legal(e, i) === true || g.targetsAvailable(e.modes.options[i], ctx.src, { notSelf: RMODAL.another(e, i), words: e.modes.options[i].filter(x => x && x.target && x.target.n_targets).length === 1 ? RMODAL.wordsOf(e, i) : '' }));     // words: the mode's sentence, for its one targeted effect when the data kept no text on it
+  if (ctx.src.entwined || (ctx.src.spreePicks && e.rd && e.rd.cost === 'spree')) return null;
+  RMODAL.readModal(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src.def);
+  const used = chosenBefore(g, e, ctx);
+  const legal = e.modes.options.map((_, i) => i).filter(i => !used.has(i) && (RMODAL.legal(e, i) === true || g.targetsAvailable(e.modes.options[i], ctx.src, { notSelf: RMODAL.another(e, i), words: e.modes.options[i].filter(x => x && x.target && x.target.n_targets).length === 1 ? RMODAL.wordsOf(e, i) : '' })));     // words: the mode's sentence, for its one targeted effect when the data kept no text on it
   if (!legal.length && ctx.spell) return null;
   return legal;
 }
-function moreModes(g, e, next, ctx) {
-  // (or only in the ability's own text: Will of the Abzan's data files no branch for the sentence)
-  const at = String((ctx && (ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def && ctx.src.def.text))) || '');
-  const m = moreModesOf(next) || /(?:^|\.\s+)(if you control an? ([a-z]+) as you cast this spell, you may choose (two|both) instead\.)/i.exec(at) && MORE_MODES.exec(/(?:^|\.\s+)(if you control an? ([a-z]+) as you cast this spell, you may choose (two|both) instead\.)/i.exec(at)[1]);
-  if (!m || !e.modes || (e.modes.choose || 1) >= 2) return e;
-  const w = m[1].toLowerCase();
-  // "a commander" (Jeska's Will): a commander on the battlefield under your control — any player's (903.3)
-  if (!(w === 'commander' ? F.controlsCommander(g) : g.bf.some(o => F.hasSub(g, o, w) || o.def.types.has(w)))) return e;
-  return Object.assign({}, e, { modes: Object.assign({}, e.modes, { choose: 2, upTo: true }) });
+/**
+ * "Choose one that hasn't been chosen [this turn]" (rd.unchosen): the modes this object has had chosen for this ability
+ * (while it stays the same object, 400.7), this turn only for 'turn'. Kept on the source in a Map keyed by the effect.
+ */
+function chosenBefore(g, e, ctx) {
+  const un = e.rd && e.rd.unchosen, src = ctx && ctx.src;
+  if (!un || !src) return new Set();
+  const m = src.modesChosen && src.modesChosen.get(e);
+  const turn = g.table ? g.table.turnId() : g.turnKey, entry = src.bfEntries || 0;
+  if (!m || m.entry !== entry || (un === 'turn' && m.turn !== turn)) return new Set();
+  return m.set;
+}
+function noteChosen(g, e, ctx, picks) {
+  const un = e.rd && e.rd.unchosen, src = ctx && ctx.src;
+  if (!un || !src || !picks.length) return;
+  const turn = g.table ? g.table.turnId() : g.turnKey, entry = src.bfEntries || 0;
+  src.modesChosen = src.modesChosen || new Map();
+  let m = src.modesChosen.get(e);
+  if (!m || m.entry !== entry || (un === 'turn' && m.turn !== turn)) src.modesChosen.set(e, m = { entry, turn, set: new Set() });
+  for (const i of picks) m.set.add(i);
+}
+/**
+ * How many modes may be chosen (read/modal.js): min / max from the words, widened by "If …, [you may] choose both /
+ * any number instead" when that holds as it is cast (rd.more), fixed by escalate (1 + the number of times its cost was paid).
+ */
+function modeCount(g, e, ctx) {
+  const rd = e.rd || {}, n = e.modes.options.length;
+  let min = rd.min != null ? rd.min : Math.max(1, e.modes.choose || 1), max = rd.max != null ? rd.max : Math.max(1, e.modes.choose || 1), free = false;
+  if (rd.more) {
+    const m = rd.more;
+    const holds = m.control ? (m.control === 'commander' ? F.controlsCommander(g) : g.bf.some(o => F.hasSub(g, o, m.control) || o.def.types.has(m.control))) : F.condition(g, { text: m.cond }, ctx) === true;
+    if (holds) { max = Math.min(n, m.max); if (m.may) free = true; else min = Math.min(max, m.min); }
+  }
+  if (rd.cost === 'escalate' && ctx && ctx.src && ctx.spell) { const k = 1 + (ctx.src.escalated || 0); min = max = Math.min(n, k); }
+  return { min: Math.min(min, max), max, free };
+}
+/**
+ * The modes chosen for a modal effect, as it is put on the stack (700.2a, 601.2b, 603.3c): who chooses (you, an opponent,
+ * at random), how many (modeCount), which can be (legalModes), the same one again only where the card says so (700.2d).
+ * Returns the picks in printed order (the modes are followed in the order written, 700.2: they resolve in that order).
+ */
+function pickModes(g, e, ctx) {
+  const rd = e.rd || {};
+  const fixed = entwinedModes(e, ctx);
+  if (fixed) return fixed;
+  if (rd.cost === 'spree' && ctx && ctx.src && ctx.src.spreePicks) return ctx.src.spreePicks.slice().sort((x, y) => x - y);
+  const legal0 = legalModes(g, e, ctx);
+  const all = e.modes.options.map((_, i) => i);
+  const legal = legal0 || all;
+  const cnt = modeCount(g, e, ctx);
+  if (!legal.length) { g.note(`    ${ctx.src && ctx.src.def ? ctx.src.def.name : 'it'}: no mode has a legal target`); return []; }
+  const max = rd.repeat ? cnt.max : Math.min(cnt.max, legal.length), min = Math.min(cnt.min, max);
+  let picks;
+  if (rd.paw) {
+    // Seasons: modes paid with pawprints, up to the budget, the same mode again allowed: one pick at a time while it lasts
+    picks = []; let left = rd.budget;
+    for (let k = 0; k < 20 && left > 0; k++) {
+      const can = legal.filter(i => rd.paw[i] <= left);
+      if (!can.length) break;
+      const sub = Object.assign({}, e, { modes: Object.assign({}, e.modes, { legal: can, min: 0, max: 1, choose: 1, repeat: false, free: false, against: false, upTo: true }) });
+      const i = Number([].concat(g.pilot.chooseModes(g, sub, ctx) || [])[0]);
+      if (!can.includes(i)) break;
+      picks.push(i); left -= rd.paw[i];
+    }
+  } else if (rd.chooser === 'random') {
+    const rng = (g.table && g.table.rng) || g.rng || Math.random;
+    const pool = legal.slice(); picks = [];
+    while (picks.length < max && pool.length) picks.push(rd.repeat ? pool[Math.floor(rng() * pool.length)] : pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+  } else {
+    // "An opponent chooses one": the controller names an opponent, who chooses (the AI: the opponent most hurt by the spell
+    // is not the point; the first living one in turn order); the chooser's seat is asked, values from the controller's side
+    let who = g, against = false;
+    if (rd.chooser === 'opponent') { const o = (g.livingOpps ? g.livingOpps() : [])[0]; if (o && o.game) { who = o.game; against = true; ctx.modeChooser = o; } }
+    const sub = Object.assign({}, e, { modes: Object.assign({}, e.modes, { legal, min, max, choose: max, repeat: !!rd.repeat, free: cnt.free, against, chooser: against ? who : null, upTo: min < max }) });
+    const raw = against ? who.pilot.chooseModes(g, sub, Object.assign(Object.create(ctx), { modesFor: who })) : g.pilot.chooseModes(g, sub, ctx);
+    picks = [].concat(raw || []).map(Number).filter(i => legal.includes(i));
+    if (!rd.repeat) picks = [...new Set(picks)];
+    picks = picks.slice(0, max);
+    for (const i of legal) if (picks.length < min && (rd.repeat || !picks.includes(i))) picks.push(i);
+  }
+  picks.sort((x, y) => x - y);
+  noteChosen(g, e, ctx, picks);
+  return picks;
+}
+/** The effect lists of the chosen modes: a mode chosen again (700.2d) is its own copy, with targets of its own. */
+function modeLists(e, picks) {
+  const seen = new Set();
+  return picks.map(i => {
+    const o = e.modes.options[i] || [];
+    if (!seen.has(i)) { seen.add(i); return o; }
+    return o.map(x => { const c = Object.assign({}, x); if (x.rd) c.rd = x.rd; return c; });
+  });
 }
 const extraSubsOf = (g, o) => (F.extraSubs ? F.extraSubs(g, o) : []);
 /** A legal target for modular's "target artifact creature" (hexproof/shroud/protection of another player's aside). */
@@ -356,6 +435,7 @@ function copyStackSpell(g, item, n, why, opts) {
     const aim = opts.aims ? opts.aims[i] : null;
     const cctx = { src: shadow, x: ic.x, spell: true, want: aim || ic.want || null, aim: ic.aim || null };
     if (ic.modePicks) cctx.modePicks = new Map(ic.modePicks);
+  if (ic.modeLists) cctx.modeLists = new Map(ic.modeLists);   // a copy keeps the modes (707.10), a repeated mode's copy too
     // A copy of an Aura spell: its own target, chosen now (Game#auraCopyTarget); it becomes an Aura token attached to it.
     const auraCopy = d.isPermanent && d.isAura && T && g.auraCopyTarget && !tokenDef;
     if (auraCopy) g.auraCopyTarget(item, shadow, cctx, spread);
@@ -443,31 +523,32 @@ function announce(g, list, ctx) {
     const walk = (es, depth) => {
       for (const e of es || []) {
         if (ctx.announced.has(e) || (e && e.rdBy)) continue;
-        // "Create your choice of a Blood token, a Clue token, or a Food token" (Transmutation Font) is not a modal ability (700.2):
-        // the choice is made as it resolves (OPS.modal), not as it is put on the stack.
-        if (e.op === 'modal' && /\byour choice of\b/i.test(ctx.abilityText || '') && !/\bchoose (?:one|two|three|one or more)\b/i.test(ctx.abilityText || '')) continue;
         if (e.op === 'modal' && e.rdUnless) { ctx.announced.add(e); walk(e.modes.options[0], depth + 1); continue; }   // Dwarven Scorcher: not modes (read/damage.js)
         if (e.op === 'modal' && e.rdOnly != null && e.modes && e.modes.options && e.modes.options[e.rdOnly]) { ctx.announced.add(e); walk(e.modes.options[e.rdOnly], depth + 1); continue; }   // Bandit's Talent: not modes (read/discard.js)
         if (e.op === 'modal' && e.modes && e.modes.options) {
-          ctx.announced.add(e);
-          // a copy keeps the modes of what it copies (707.10); an entwined spell has every mode (702.42a)
-          // A mode whose targets are not there cannot be chosen (601.2c for a spell, 602.2b an activated ability, 603.3c a
-          // trigger): the seat is offered the modes that can be, and only those (legalModes). Fixed beforehand (a copy keeps
-          // the modes of what it copies, 707.10; an entwined spell has every mode, 702.42a; spree's were paid for): as they are.
-          let picks = (ctx.modePicks && ctx.modePicks.get(e)) || entwinedModes(e, ctx);
-          if (!picks) {
-            const em = moreModes(g, e, es[es.indexOf(e) + 1], ctx), legal = legalModes(g, e, ctx);
-            if (!legal || legal.length === e.modes.options.length) picks = g.pilot.chooseModes(g, em, ctx);
-            else if (!legal.length) { picks = []; g.note(`    ${ctx.src && ctx.src.def ? ctx.src.def.name : 'it'}: no mode has a legal target`); }
-            else {
-              // the same modes, numbered as on the card, with `modes.legal` naming the ones on offer (pilot / human chooseModes)
-              const sub = Object.assign({}, em, { modes: Object.assign({}, em.modes, { legal, choose: Math.min(em.modes.choose || 1, legal.length) }) });
-              picks = (g.pilot.chooseModes(g, sub, ctx) || []).filter(i => legal.includes(i)).sort((x, y) => x - y);
-            }
+          const rd = RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def);
+          // wording read/modal.js does not understand and the engine would play wrong: a gap, nothing chosen
+          if (RMODAL.blocked(e)) { ctx.announced.add(e); (ctx.modePicks = ctx.modePicks || new Map()).set(e, []); continue; }
+          // A choice made as it resolves (608.2d: "Create your choice of a Blood, Clue or Food token", "Choose first strike,
+          // vigilance or lifelink"), not modes (700.2): nothing is chosen now unless an option names a target
+          if (rd.at === 'resolve') {
+            // …one whose options name the same target ("you may tap or untap target permanent"): that target is chosen
+            // now, through the first option; which option is chosen as it resolves (OPS.modal moves the target to it)
+            const t0 = e.modes.options.findIndex(o => o.some(x => x && x.target && x.target.n_targets));
+            if (t0 < 0) continue;
+            ctx.announced.add(e); (ctx.modePicks = ctx.modePicks || new Map()).set(e, [t0]);
+            walk(e.modes.options[t0], depth + 1); continue;
           }
+          ctx.announced.add(e);
+          // Modes are chosen now (700.2a; a copy keeps the modes of what it copies, 707.10; an entwined spell has every
+          // mode, 702.42a; spree's were paid for): pickModes offers only the modes that can be chosen (601.2c, 602.2b, 603.3c)
+          const picks = (ctx.modePicks && ctx.modePicks.get(e)) || pickModes(g, e, ctx);
           (ctx.modePicks = ctx.modePicks || new Map()).set(e, picks);
+          const lists = (ctx.modeLists && ctx.modeLists.get(e)) || modeLists(e, picks);
+          (ctx.modeLists = ctx.modeLists || new Map()).set(e, lists);
           if (g.opts.trace && e.modes.options.length > 1) g.note(`    choosing mode${picks.length > 1 ? 's' : ''} ${picks.map(i => i + 1).join(' and ')} of ${e.modes.options.length}`);
-          for (const i of picks) walk(e.modes.options[i], depth + 1);
+          // "An opponent chooses one — … creatures that player controls": that player is the one who chose (thatOppOf)
+          { const tw = g.thatOpp; if (ctx.modeChooser) g.thatOpp = ctx.modeChooser; try { for (const l of lists) walk(l, depth + 1); } finally { g.thatOpp = tw; } }
           continue;
         }
         if (e.op === 'branch' && e.sub && !e.condition) { walk(e.sub, depth + 1); continue; }
@@ -754,7 +835,7 @@ function chooseOppNow(g, e, ctx) {
 /** The AI's "target player": itself when the effect (and those after it about the same player, ctx.tpChain) only helps. */
 function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []); return PLAYER_SELF_OPS.has(e.op) && !ops.some(o => PLAYER_HARM_OPS.has(o)); }
 /** "That player" / "target player" in an effect, as runList sets it for each effect: the cursed player, else the event's. */
-function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || null; }
+function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || ctx.modeChooser || null; }   // modeChooser: "An opponent chooses one — … that player controls" (pickModes)
 
 /** Does this effect name a target of its own ("target …", or the IR's n_targets)? */
 /**
@@ -1570,7 +1651,7 @@ function discardNow(g, e, ctx, rd) {
       if (rd.revealN !== undefined) {
         const rn = rd.revealN != null ? rd.revealN : Math.max(0, F.quantity(g, (ctx.prevEff && ctx.prevEff.n) || { kind: 'fixed', value: 1 }, ctx, 1) || 0);
         const shown = hand.length <= rn ? hand : (h.pilot.chooseReveal ? h.pilot.chooseReveal(h, rn, ctx.src) : hand.slice(0, rn)) || [];
-        h.note(`    ${h.name} reveals ${shown.map(o => o.def.name).join(', ') || 'nothing'}`);
+        h.revealed(shown, 'hand'); h.note(`    ${h.name} reveals ${shown.map(o => o.def.name).join(', ') || 'nothing'}`);
         pool = shown.filter(o => hand.includes(o));
       }
       const want = Math.min(k, pool.length);
@@ -2742,9 +2823,9 @@ const OPS = {
       const still = wasOn && who.zone === 'battlefield' && (who.bfEntries || 0) === at && (who.home || g) === h;
       const card = h.you.library[0] || null, land = !!(card && card.def.isLand);
       if (!card) { h.note(`    ${who.def.name} explores: the library is empty`); if (still) h.addCounter(who, '+1/+1', 1); }   // no land revealed: 'otherwise'
-      else if (land) { h.note(`    ${who.def.name} explores: reveals ${card.def.name} (a land) → hand`); h.move(card, 'hand'); }
+      else if (land) { h.revealed([card], 'library'); h.note(`    ${who.def.name} explores: reveals ${card.def.name} (a land) → hand`); h.move(card, 'hand'); }
       else {
-        h.note(`    ${who.def.name} explores: reveals ${card.def.name}`);
+        h.revealed([card], 'library'); h.note(`    ${who.def.name} explores: reveals ${card.def.name}`);
         if (still) h.addCounter(who, '+1/+1', 1);
         const away = h.pilot.chooseExploreGraveyard ? h.pilot.chooseExploreGraveyard(h, who, card) : !h.pilot.keepOnTop(h, card);
         if (away && card.zone === 'library') { h.move(card, 'graveyard'); h.note(`    ${card.def.name} → graveyard`); }
@@ -2798,6 +2879,40 @@ const OPS = {
       if (cs.length) g.note(`    ${cs.length} card${cs.length > 1 ? 's' : ''} in the graveyard gain escape until end of turn`);
       return cs.length > 0;
     }
+    // "The next noncreature spell you cast this turn has cascade" (Dark Apostle), "as you cast spells from your hand this turn,
+    // they gain cascade" (Yidris): for this turn (Game#spellGrantsNow)
+    // "… it gains suspend" (Suspend, Epochrasite, Kang Prime): the card this ability just exiled (702.62b; Game#hasSuspend)
+    if (rd.form === 'fb_turn') {
+      if (ctx.announcing) return false;
+      // the cards there as it resolves (611.2c), each castable this turn as Snapcaster's target is (obj.fbGrant)
+      const key = g.table ? g.table.turnId() : g.turnKey, f = Object.assign({}, (e.target && e.target.object) || {}, { zone: null, all: false, controller: null });
+      const cs = g.you.graveyard.filter(o => o !== ctx.src && F.matches(g, f, o, ctx.src));
+      for (const o of cs) o.fbGrant = key;
+      g.note(`    ${cs.length} card${cs.length === 1 ? '' : 's'} in ${g.name}'s graveyard gain flashback until end of turn`);
+      return cs.length > 0;
+    }
+    if (rd.form === 'fb_target') {
+      const f = Object.assign({}, (e.target && e.target.object) || {}, { zone: null, controller: null, all: false });
+      const cands = g.you.graveyard.filter(o => o !== ctx.src && !o.def.alternative.some(a => a.name === 'flashback') && F.matches(g, f, o, ctx.src));
+      const [o] = chosen(g, e, ctx, () => { if (!cands.length) return []; const x = g.pilot.chooseFlashbackGrant ? g.pilot.chooseFlashbackGrant(g, cands, ctx.src) : cands[0]; return x && cands.includes(x) ? [x] : []; });
+      if (ctx.announcing || !o || o.zone !== 'graveyard') return false;
+      o.fbGrant = g.table ? g.table.turnId() : g.turnKey;
+      g.note(`    ${o.def.name} gains flashback until end of turn`);
+      return true;
+    }
+    if (rd.form === 'card_suspend') {
+      if (ctx.announcing) return false;
+      const cs = [...new Set([].concat(ctx.last || [], ctx.exiled || []))].filter(o => o && o.zone === 'exile');
+      for (const o of cs) { o.gainedSuspend = true; g.note(`    ${o.def.name} gains suspend`); }
+      return cs.length > 0;
+    }
+    if (rd.form === 'spell_next' || rd.form === 'spell_turn') {
+      if (ctx.announcing) return false;
+      const key = g.table ? g.table.turnId() : g.turnKey, k = rd.form === 'spell_next' ? 'spellNext' : 'spellTurn';
+      g[k] = (g[k] || []).filter(x => x.key === key).concat((rd.spells || [rd.spell]).map(spell => ({ key, kw: rd.kw, spell })));
+      g.note(rd.form === 'spell_next' ? `    the next ${(rd.spells || [rd.spell]).map(s => s.non ? 'non' + s.non + ' ' : s.all ? s.all.join(' ') + ' ' : s.type ? s.type + ' ' : s.sub ? s.sub + ' ' : '').join('spell and the next ')}spell ${g.name} casts this turn ${rd.spells && rd.spells.length > 1 ? 'have' : 'has'} ${rd.kw}` : `    spells ${g.name} casts from hand this turn have ${rd.kw}`);
+      return true;
+    }
     // "You may cast spells this turn as though they had flash" (Alchemist's Refuge): a permission for this turn (Game#flashOk)
     if (rd.form === 'flash_turn') {
       if (ctx.announcing) return false;
@@ -2815,6 +2930,11 @@ const OPS = {
       : rd.afterPump && ctx.aimed && ctx.aimed.length ? chosen(g, e, ctx, () => ctx.aimed.filter(o => o.zone === 'battlefield'))
       : ownTargets(g, e, ctx, Object.assign(permWide(e) ? { creatures: false } : {}, { anyController: true }));
     if (ctx.announcing) return targets.length > 0;
+    // Suspect (701.60): the designation, on the same objects a plain grant would get (read/grant_keyword.js form 'suspect')
+    if (rd.form === 'suspect') {
+      for (const o of targets) { o.suspected = true; (o.home || g).dirty(); g.note(`    suspect ${(o.home && o.home !== g ? o.home.name + "'s " : '') + o.def.name}`); }
+      g.dirty(); return targets.length > 0;
+    }
     let mod;
     if (rd.form === 'choice') {
       // one of the keywords, chosen as it resolves (pilot.chooseKeyword; the person: human.js)
@@ -2894,6 +3014,18 @@ const OPS = {
     if (rd.form === 'modify' || rd.form === 'enters_extra') return false;
     // Keyword actions whose own code puts the counters (amass / earthbend in runList, incubate in create_token, speed in game.js).
     if (rd.form === 'keyword') return false;
+    // Time counters on the card this ability just exiled ("exile it with three time counters on it", "put two time counters on
+    // that card"; suspend, 702.62): a card in exile has counters too (122.1)
+    if (rd.kind === 'time' && (rd.form === 'put' || rd.form === 'with_return')) {
+      const cs = [...new Set([].concat(ctx.last || [], ctx.exiled || []))].filter(o => o && o.zone === 'exile');
+      if (cs.length) {
+        if (ctx.announcing) return false;
+        const n = F.quantity(g, e.n, Object.assign(Object.create(ctx), { obj: cs[0] }), 1);
+        if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
+        for (const o of cs) { o.counters = Object.assign({}, o.counters); o.counters.time = (o.counters.time || 0) + n; g.note(`    ${o.def.name} gets ${n} time counter${n === 1 ? '' : 's'} in exile`); }
+        return n > 0;
+      }
+    }
     // A Class's "Level N" (716.2a), resolving: the Class becomes level N if it is still on the battlefield ("When this Class
     // becomes level N" triggers). A level is not a counter.
     if (rd.form === 'class_level' && ctx.src && ctx.src.def.subLc.includes('class')) {
@@ -3124,12 +3256,39 @@ const OPS = {
     (o.home || g).sba();
     return true;
   },
+  /**
+   * remove_counter (P26): read/remove_counter.js has read the words into e.rd; this reads only those fields. rd.form 'kind'
+   * takes counters of one kind from this permanent / the one the ability names / a target / each permanent of the data's
+   * filter; 'any_kind' counters of any kinds (the ability's controller chooses which, at most rd.n in all, "up to": none
+   * is allowed); 'player' a player's own counters (122.1: poison, energy …); 'energy' pays energy (107.14: a player pays
+   * only what they have; "if you do" reads whether it was paid); 'move' / 'move_any' are the first half of a move.
+   */
   remove_counter(g, e, ctx) {
-    if (e.rdMove) return moveFrom(g, e, ctx);         // the first half of a move (read/put_counter.js marks it): put_counter's
-    const kind = e.counter_kind || '+1/+1';
+    const rd = e.rd || RRC.read(e, ctx.rec ? ctx.rec.a : { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);
+    if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'remove counters: ' + rd.unread);
+    if (rd.form === 'by') return false;
+    if (rd.form === 'move') return moveFrom(g, e, ctx);         // the first half of a move (read/put_counter.js marks it): put_counter's
+    const kind = rd.kind || e.counter_kind || '+1/+1';
+    if (rd.form === 'energy') {
+      if (ctx.announcing) return false;
+      const pc = g.you.pcounters = g.you.pcounters || {}, have = pc.energy || 0, n = rd.n;
+      if (have < n) { g.note(`    can't pay ${n} energy (has ${have})`); return false; }
+      if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'you may pay ' + n + ' energy')) return false;
+      pc.energy = have - n; g.note(`    pays ${n} energy`); g.dirty();
+      return true;
+    }
+    if (rd.form === 'player') {
+      if (ctx.announcing) return false;
+      const T = g.table, games = T ? T.games.filter(h => !h.eliminated) : [g];
+      const tp = ctx.tpNow;
+      const hs = rd.who === 'each_opponent' ? games.filter(h => h !== g) : tp ? [tp.self ? g : tp.opp && (tp.opp.game || null)].filter(Boolean) : [((g.targetOpp && g.targetOpp()) || {}).game].filter(Boolean);
+      let did = false;
+      for (const h of hs) { const pc = h.you.pcounters || {}; for (const k of Object.keys(pc)) if ((!rd.kind || rd.kind === k) && pc[k] > 0) { pc[k] = 0; did = true; } if (h.you.poison > 0 && (!rd.kind || rd.kind === 'poison')) { h.you.poison = 0; did = true; } h.dirty(); g.note(`    ${h.name} loses all ${rd.kind ? rd.kind + ' ' : ''}counters`); }
+      return did;
+    }
     // "Move any number of +1/+1 counters from this creature onto other creatures" (Forgotten Ancient): how many and where
     // is the pilot's (or the person's) call; the put_counter after this reads ctx.moveCounters.
-    if (/^any number of\b/i.test(String((e.n && e.n.formula) || '').trim()) && e.target && e.target.object && e.target.object.or_self) {
+    if (rd.form === 'move_any') {
       if (ctx.announcing) return false;
       ctx.moveCounters = [];                                     // read below even when nothing moves
       const src = ctx.src, have = (src && src.zone === 'battlefield' && (src.counters || {})[kind]) || 0;
@@ -3142,42 +3301,66 @@ const OPS = {
       ctx.moveCounters = plan;
       return true;
     }
-    // "Remove up to three counters from target permanent" (Glissa Sunslayer): no kind named, so counters of any kinds; the
-    // target is any permanent on the table; how many of which kind (at most N in all; "up to": none is allowed) is the
-    // choice of the ability's controller as it resolves.
-    { const tf = e.target && e.target.object, tx = String(e.text || '');
-      if (g.table && e.target && (!tf || (!tf.or_self && !tf.all && tf.controller !== 'you')) && !e.counter_kind && /\btarget\b/i.test(tx) && /\bcounters? from target\b/i.test(tx) && !/\b(?:\+1\/\+1|-1\/-1|loyalty|charge|time|stun|lore|oil|shield)\b/i.test(tx)) {
-        const picks = chosen(g, e, ctx, () => {
-          const f = Object.assign({}, tf || {}, { controller: null, up_to: null });
-          const cands = g.bf.concat(g.foreignBf()).filter(o => (!tf || tf.controller !== 'opp' || g.isForeign(o)) && F.matches(o.home || g, f, o, ctx.src) && legalTarget(g, o, ctx));
-          if (!cands.length) return [];
-          const pick = g.pilot.chooseCounterRemoval ? g.pilot.chooseCounterRemoval(g, cands, ctx.src) : cands[0];
-          return pick && cands.includes(pick) ? [pick] : [cands[0]];
-        });
-        if (ctx.announcing) return false;
-        const o = picks[0];
-        if (!o) return false;
-        const n = /\bremove all counters\b/i.test(tx) ? Infinity : F.quantity(g, e.n, ctx, 1);   // Vampire Hexmage: every one
-        if (n == null) return skip(g, ctx, 'counters to remove: ' + ((e.n && e.n.formula) || tx));
-        const upTo = /\bup to\b/i.test(tx);
-        const have = Object.entries(o.counters || {}).filter(([, k]) => k > 0);
-        if (!have.length) return false;
-        let plan = n === Infinity ? [] : g.pilot.chooseCountersToRemove ? g.pilot.chooseCountersToRemove(g, o, n, !!upTo, ctx.src) : null;
-        let left = n; const done = [];
-        for (const [k, c] of plan || []) { const m = Math.min(c, left, (o.counters || {})[k] || 0); if (m > 0) { done.push([k, m]); left -= m; } }
-        if (!upTo) for (const [k] of have) { const m = Math.min(left, ((o.counters || {})[k] || 0) - ((done.find(d => d[0] === k) || [0, 0])[1])); if (m > 0) { const d = done.find(x => x[0] === k); if (d) d[1] += m; else done.push([k, m]); left -= m; } }
-        const h = o.home || g;
-        for (const [k, m] of done) h.addCounter(o, k, -m);
-        g.note(`    removes ${done.length ? done.map(([k, m]) => m + ' ' + k).join(', ') + ' counter' + (done.reduce((a, d) => a + d[1], 0) === 1 ? '' : 's') : 'no counters'} from ${o.def.name}`);
-        return done.length > 0;
-      } }
-    // "Then if there are three or more bloodline counters on it, remove those counters" (Edgar Markov's Coffin): every
-    // counter of that kind the condition counted, i.e. all of them.
-    const all = /^(?:those counters|all(?: of them)?|all [a-z+\/0-9-]+ counters)$/i.test(String((e.n && e.n.formula) || '').trim()) || /\bremove (?:all|those) (?:[a-z+\/0-9-]+ )?counters\b/i.test(e.text || '');
-    const n = all ? Infinity : F.quantity(g, e.n, ctx, 1) || 1;
-    const targets = ownTargets(g, e, ctx, { creatures: false }).filter(o => o.counters && o.counters[kind] > 0);
-    for (const o of targets) g.addCounter(o, kind, -Math.min(n, o.counters[kind]));
-    return targets.length > 0;
+    const amount = () => (rd.n === 'all' ? Infinity : rd.n === 'x' ? F.quantity(g, { kind: 'x' }, ctx, 0) : rd.n === 'that' ? F.quantity(g, e.n, ctx, 1) : rd.n);
+    // which permanents
+    let objs;
+    if (rd.from === 'target') {
+      const tf = e.target && e.target.object;
+      const picks = chosen(g, e, ctx, () => {
+        const f = Object.assign({}, tf || {}, { controller: (tf && tf.controller) || null, up_to: null, text: null });
+        const cands = g.bf.concat(g.foreignBf()).filter(o => (!tf || tf.controller !== 'opp' || g.isForeign(o)) && (!tf || tf.controller !== 'you' || !g.isForeign(o)) && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, ctx));
+        if (!cands.length) return [];
+        if (rd.form === 'kind') { const best = cands.filter(o => ((o.counters || {})[kind] || 0) > 0); const pool = best.length ? best : cands; const pick = kind === '-1/-1' || kind === 'stun' ? (pool.find(o => !g.isForeign(o)) || pool[0]) : (pool.find(o => g.isForeign(o)) || pool[0]); const ch = g.pilot.chooseCounterRemoval ? g.pilot.chooseCounterRemoval(g, pool, ctx.src) : pick; return [cands.includes(ch) ? ch : pick]; }
+        const pick = g.pilot.chooseCounterRemoval ? g.pilot.chooseCounterRemoval(g, cands, ctx.src) : cands[0];
+        return pick && cands.includes(pick) ? [pick] : [cands[0]];
+      });
+      // "… target permanent or opponent" (rd.orOpp): an opponent instead, chosen as it goes on the stack (ctx.rcOpp)
+      if (ctx.announcing) {
+        if (rd.orOpp && ctx.rcOpp === undefined) {
+          const opps = g.livingOpps().filter(p => { const h = p.game || p; return h.you && (Object.values(h.you.pcounters || {}).some(v => v > 0) || h.you.poison > 0); });
+          const permBest = picks[0] && Object.values(picks[0].counters || {}).some(v => v > 0) && g.isForeign(picks[0]);
+          const want = opps.length && (g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, 'you may remove all counters from an opponent instead of a permanent') : !permBest);
+          ctx.rcOpp = want ? ((opps.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, cardName(ctx)) : opps[0]) || opps[0]) : null;
+          if (ctx.rcOpp) { const pk = ctx.picked && ctx.picked.get(e); if (pk) pk.length = 0; g.note(`    targeting ${(ctx.rcOpp.game || ctx.rcOpp).name}`); }
+        }
+        return false;
+      }
+      if (rd.orOpp && ctx.rcOpp) {
+        const h = ctx.rcOpp.game || ctx.rcOpp; if (h.eliminated) return false;
+        const pc = h.you.pcounters || {}; let did = false;
+        for (const k of Object.keys(pc)) if (pc[k] > 0) { pc[k] = 0; did = true; }
+        if (h.you.poison > 0) { h.you.poison = 0; did = true; }
+        h.dirty(); g.note(`    ${h.name} loses all counters`); return did;
+      }
+      objs = picks.slice(0, 1);
+    } else {
+      if (ctx.announcing) return false;
+      if (rd.from === 'self') objs = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : (ctx.src && rd.kind === 'time' && ctx.src.zone === 'exile' ? [ctx.src] : []);
+      else if (rd.from === 'each') { const tf = (e.target && e.target.object) || {}; const T = g.table; const all = T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf; objs = all.filter(o => (tf.controller !== 'you' || (o.home || g) === g) && F.matches(o.home || g, Object.assign({}, tf, { controller: null, all: null, types: tf.types && tf.types.length ? tf.types : null }), o, ctx.src)); }
+      else objs = ownTargets(g, e, ctx, { creatures: false });
+    }
+    const n = amount();
+    if (n == null) return skip(g, ctx, 'counters to remove: ' + ((e.n && e.n.formula) || e.text || ''));
+    let did = false;
+    for (const o of objs) {
+      const h = o.home || g;
+      if (rd.form === 'kind') {
+        const have = (o.counters || {})[kind] || 0; const m = Math.min(n, have);
+        if (m > 0) { h.addCounter(o, kind, -m); did = true; g.note(`    removes ${m} ${kind} counter${m > 1 ? 's' : ''} from ${o.def.name}`); }
+        continue;
+      }
+      // any kinds: every one for "all"; otherwise the controller of the ability chooses (pilot.chooseCountersToRemove)
+      const have = Object.entries(o.counters || {}).filter(([, k]) => k > 0);
+      if (!have.length) continue;
+      const plan = n === Infinity ? have.map(([k, c]) => [k, c]) : g.pilot.chooseCountersToRemove ? g.pilot.chooseCountersToRemove(g, o, n, !!rd.upTo, ctx.src) : null;
+      let left = n; const done = [];
+      for (const [k, c] of plan || []) { const m = Math.min(c, left, (o.counters || {})[k] || 0); if (m > 0) { done.push([k, m]); left -= m; } }
+      if (!rd.upTo) for (const [k] of have) { const m = Math.min(left, ((o.counters || {})[k] || 0) - ((done.find(d => d[0] === k) || [0, 0])[1])); if (m > 0) { const d = done.find(x => x[0] === k); if (d) d[1] += m; else done.push([k, m]); left -= m; } }
+      for (const [k, m] of done) h.addCounter(o, k, -m);
+      g.note(`    removes ${done.length ? done.map(([k, m]) => m + ' ' + k).join(', ') + ' counter' + (done.reduce((a, d) => a + d[1], 0) === 1 ? '' : 's') : 'no counters'} from ${o.def.name}`);
+      if (done.length) did = true;
+    }
+    return did;
   },
   proliferate(g, e, ctx) {
     const times = Math.min(8, (F.quantity(g, e && e.n, ctx || {}, 1) || 1) * g.rules().proliferateMult);
@@ -3853,9 +4036,25 @@ const OPS = {
   },
   modal(g, e, ctx) {
     if (!e.modes || !e.modes.options) return false;
-    const picks = (ctx.modePicks && ctx.modePicks.get(e)) || entwinedModes(e, ctx) || g.pilot.chooseModes(g, moreModes(g, e, ctx.next, ctx), ctx);      // chosen on announcement at a table
+    const rd = RMODAL.of(e, ctx.abilityText || (ctx.ability && ctx.ability.text) || '', ctx.src && ctx.src.def);
+    if (RMODAL.blocked(e)) return skip(g, ctx, 'modal wording not read: ' + String(rd.unread || '').slice(0, 80));
+    // chosen on announcement at a table (700.2a); otherwise now. The modes run in printed order (picks are sorted), each
+    // with its own targets: one whose targets are all gone does nothing, the others still resolve (608.2b).
+    let picks = ctx.modePicks && ctx.modePicks.get(e), lists = ctx.modeLists && ctx.modeLists.get(e);
+    if (picks && rd.at === 'resolve' && !ctx.announcing && picks.length === 1 && !(ctx.modeLists && ctx.modeLists.get(e))) {
+      // a choice made as it resolves (608.2d) whose option named a target: the target was chosen as it was put on the
+      // stack; the option is chosen now, aimed at that same target
+      const was = picks[0], now = (pickModes(g, e, ctx) || [])[0];
+      if (now != null && now !== was) {
+        const from = e.modes.options[was].find(x => ctx.picked && ctx.picked.has(x)), to = e.modes.options[now].find(x => x && x.target && x.target.n_targets);
+        if (from && to) { ctx.picked.set(to, ctx.picked.get(from)); ctx.announced.add(to); }
+        picks = [now]; lists = [e.modes.options[now]];
+      }
+    }
+    if (!picks) { picks = pickModes(g, e, ctx); lists = modeLists(e, picks); }
+    if (!lists) lists = modeLists(e, picks);
     let did = false;
-    for (const i of picks) did = run(g, e.modes.options[i], ctx) || did;
+    for (const l of lists) did = run(g, l, ctx) || did;
     return did;
   },
   branch(g, e, ctx) {
@@ -5041,7 +5240,15 @@ function removal(g, e, ctx, act) {
   // "Destroy that land" with no object in the data (Price of Glory): the trigger's event object, still on the battlefield.
   if (!f && ctx.trigger && ctx.evt && ctx.evt.obj && (xr ? !!xr.anaphor : /^(?:destroy|exile|return) that (land|creature|artifact|enchantment|permanent)\b/i.test(String(e.text || '').trim()))) {
     if (ctx.announcing) return false;
-    const o = ctx.evt.obj; if (o.zone !== 'battlefield') return false;
+    const o = ctx.evt.obj;
+    if (o.zone !== 'battlefield') {
+      // "When this creature dies, exile it" (Epochrasite): the card, in its owner's graveyard now (603.10a looks back)
+      const c = (o.ownerCard && o.ownerCard.card) || o, tr = ctx.triggerRec || ctx.rec, ev = tr && tr.a && tr.a.trigger && tr.a.trigger.event;
+      const h = c.zone === 'graveyard' && (g.table ? g.table.games : [g]).find(x => x.you.graveyard.includes(c));
+      if (e.op !== 'exile' || ev !== 'dies' || !h) return false;
+      h.move(c, 'exile'); if (c.zone !== 'exile') return false;
+      (ctx.exiled = ctx.exiled || []).push(c); ctx.last = [c]; return true;
+    }
     act(o, o.home && o.home !== g ? o.home : undefined); return true;
   }
   // "Whenever a creature you control becomes blocked, you may return it to its owner's hand" (Grazilaxx, Cunning Evasion): "it"
@@ -5235,6 +5442,7 @@ function peek(g, e, ctx) {
       if (want > 0) for (i = 0; i < lib.length; i++) { if (fits(lib[i])) { hits.push(lib[i]); if (hits.length >= want) break; } }
       ctx.revealed = want <= 0 ? [] : lib.slice(0, Math.min(i + 1, lib.length)); ctx.revealHits = hits;
       ctx.revealHit = want === 1 ? hits[0] || null : null;
+      g.revealed(ctx.revealed, 'library');
       g.note(`    reveals ${ctx.revealed.length} card${ctx.revealed.length === 1 ? '' : 's'}${hits.length ? ', ' + hits.length + ' of them ' + words.join(' ') : ' (no ' + words.join(' ') + ')'}`);
       return ctx.revealed.length > 0;
     } }
@@ -6377,6 +6585,7 @@ function mayPay(g, ctx, list) {
   const cost = m[1] ? parseCost(m[1].toUpperCase()) : null, life = +m[2] || 0;
   // "Otherwise, you may pay {X}. When you do, …" (Rose Room Treasurer) is the other arm of a condition: runList reads it there.
   if (cost && cost.x && /\botherwise,\s*$/i.test(ctx.abilityText.slice(0, m.index))) return null;
+  if (/\{E\}/i.test(m[1] || '')) return null;   // energy (107.14) is a player's counters: the remove_counter effect pays it (read/remove_counter.js form 'energy')
   if (cost && cost.x) return null;          // "you may pay {X}. If you do": the X is read by runList's branches (Relentless Dead, Well of Lost Dreams)
   // Live play: the person decides (and pays) for their own ability.
   if (g.pilot.chooseMayPay) {
@@ -6467,6 +6676,7 @@ function braidsEnd(g, ctx, list) {
 const LIVE_MAY = /^you may (?!pay\b|draw\b|discard\b|sacrifice\b|cast\b)/i;
 const EMBLEMS_READ = GA.EMBLEMS_READ;   // the emblems the kernel reads (read/grant_ability.js)
 // ── damage (P6): what read/damage.js read into e.rd, dealt (CR 120) ─────────────────────────────────────────────────
+const RRC = require('./read/remove_counter');
 const RDMG = require('./read/damage');
 const dmgRead = (e, ctx) => (e.rd && e.rd.form ? e.rd : RDMG.read(e, ctx && ctx.rec ? ctx.rec.a : { text: ctx && ctx.abilityText }, (ctx && ctx.src && ctx.src.def) || {}, ctx && ctx.trigger ? 'triggered' : 'static', null, String((ctx && ctx.abilityText) || '').toLowerCase(), null, ''));
 // One key per target of an effect with several (slot 0 is the effect itself: Redirect Lightning, the stack display and
@@ -7612,7 +7822,7 @@ function runList(g, list, ctx) {
       if (e.op === 'reveal') {
         const top = oh.eliminated ? null : oh.you.library[0] || null;
         ctx.revealed = top ? [top] : []; ctx.last = top ? [top] : []; ctx.revealOwner = oh;
-        if (top) oh.note(`    ${oh.name} reveals ${top.def.name}`);
+        if (top) { oh.revealed([top], 'library'); oh.note(`    ${oh.name} reveals ${top.def.name}`); }
         did = !!top;
       } else {
         const c = ctx.revealOwner === oh && ctx.revealed && ctx.revealed[0];
@@ -7880,4 +8090,4 @@ for (const op of Object.keys(OPS)) {
   for (const k of Object.keys(f)) w[k] = f[k];
   OPS[op] = w;
 }
-module.exports = { counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
+module.exports = { pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };

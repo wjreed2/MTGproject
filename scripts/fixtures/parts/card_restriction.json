@@ -1,0 +1,2854 @@
+{
+"part": "card_restriction",
+"rows": [
+{
+"v": "enters tapped (plain)",
+"card": "Path of Ancestry",
+"form": "always",
+"how": "play",
+"tapped": true
+},
+{
+"v": "enters tapped (plain)",
+"card": "Bojuka Bog",
+"form": "always",
+"how": "play",
+"tapped": true
+},
+{
+"v": "enters tapped (plain)",
+"card": "Myriad Landscape",
+"form": "always",
+"how": "play",
+"tapped": true
+},
+{
+"v": "enters tapped (plain)",
+"card": "Path of Ancestry",
+"how": "play",
+"tapped": true,
+"mana": false,
+"note": "no mana this turn"
+},
+{
+"v": "enters tapped (plain)",
+"card": "Worn Powerstone",
+"form": "always",
+"how": "move",
+"tapped": true,
+"note": "an artifact"
+},
+{
+"v": "enters tapped (plain)",
+"card": "Charcoal Diamond",
+"form": "always",
+"how": "move",
+"tapped": true,
+"note": "an artifact"
+},
+{
+"v": "enters tapped (plain)",
+"card": "Geralf's Messenger",
+"form": "always",
+"how": "move",
+"tapped": true,
+"note": "a creature"
+},
+{
+"v": "enters tapped (plain)",
+"card": "Hall of the Bandit Lord",
+"form": "always",
+"how": "play",
+"tapped": true,
+"note": "by its name"
+},
+{
+"v": "enters tapped (plain)",
+"card": "Grimgrin, Corpse-Born",
+"form": "always",
+"how": "move",
+"tapped": true,
+"note": "by its short name"
+},
+{
+"v": "unless you control a <type> (check lands)",
+"card": "Sulfur Falls",
+"form": "control",
+"how": "play",
+"me": [
+"Island"
+],
+"tapped": false,
+"why": "a Island"
+},
+{
+"v": "unless you control a <type> (check lands)",
+"card": "Sulfur Falls",
+"how": "play",
+"me": [
+"Forest"
+],
+"tapped": true,
+"why": "only a Forest"
+},
+{
+"v": "unless you control a <type> (check lands)",
+"card": "Clifftop Retreat",
+"form": "control",
+"how": "play",
+"me": [
+"Mountain"
+],
+"tapped": false,
+"why": "a Mountain"
+},
+{
+"v": "unless you control a <type> (check lands)",
+"card": "Clifftop Retreat",
+"how": "play",
+"me": [
+"Island"
+],
+"tapped": true,
+"why": "only a Island"
+},
+{
+"v": "unless you control a <type> (check lands)",
+"card": "Dragonskull Summit",
+"form": "control",
+"how": "play",
+"me": [
+"Swamp"
+],
+"tapped": false,
+"why": "a Swamp"
+},
+{
+"v": "unless you control a <type> (check lands)",
+"card": "Dragonskull Summit",
+"how": "play",
+"me": [
+"Forest"
+],
+"tapped": true,
+"why": "only a Forest"
+},
+{
+"v": "unless you control a <type> (check lands)",
+"card": "Glacial Fortress",
+"form": "control",
+"how": "play",
+"me": [
+"Plains"
+],
+"tapped": false,
+"why": "a Plains"
+},
+{
+"v": "unless you control a <type> (check lands)",
+"card": "Glacial Fortress",
+"how": "play",
+"me": [
+"Swamp"
+],
+"tapped": true,
+"why": "only a Swamp"
+},
+{
+"v": "unless you control two or more basic lands",
+"card": "Sunken Hollow",
+"form": "control",
+"how": "play",
+"me": [
+"Forest",
+"Island"
+],
+"tapped": false,
+"why": "two basics"
+},
+{
+"v": "unless you control two or more basic lands",
+"card": "Sunken Hollow",
+"how": "play",
+"me": [
+"Forest"
+],
+"tapped": true,
+"why": "one basic"
+},
+{
+"v": "unless you control two or more basic lands",
+"card": "Cinder Glade",
+"form": "control",
+"how": "play",
+"me": [
+"Forest",
+"Island"
+],
+"tapped": false,
+"why": "two basics"
+},
+{
+"v": "unless you control two or more basic lands",
+"card": "Cinder Glade",
+"how": "play",
+"me": [
+"Forest"
+],
+"tapped": true,
+"why": "one basic"
+},
+{
+"v": "unless you control two or more basic lands",
+"card": "Smoldering Marsh",
+"form": "control",
+"how": "play",
+"me": [
+"Forest",
+"Island"
+],
+"tapped": false,
+"why": "two basics"
+},
+{
+"v": "unless you control two or more basic lands",
+"card": "Smoldering Marsh",
+"how": "play",
+"me": [
+"Forest"
+],
+"tapped": true,
+"why": "one basic"
+},
+{
+"v": "unless you control three or more other <type>",
+"card": "Gingerbread Cabin",
+"form": "control",
+"how": "play",
+"me": [
+"Forest",
+"Forest",
+"Forest"
+],
+"tapped": false,
+"why": "three Forests"
+},
+{
+"v": "unless you control three or more other <type>",
+"card": "Gingerbread Cabin",
+"how": "play",
+"me": [
+"Forest",
+"Forest",
+"Island"
+],
+"tapped": true,
+"why": "two Forests"
+},
+{
+"v": "unless you control two or more other lands (slow lands)",
+"card": "Dreamroot Cascade",
+"form": "control",
+"how": "play",
+"me": [
+"Forest",
+"Island"
+],
+"tapped": false,
+"why": "two other lands"
+},
+{
+"v": "unless you control two or more other lands (slow lands)",
+"card": "Dreamroot Cascade",
+"how": "play",
+"me": [
+"Forest"
+],
+"tapped": true,
+"why": "one other land"
+},
+{
+"v": "unless you control two or more other lands (slow lands)",
+"card": "Stormcarved Coast",
+"form": "control",
+"how": "play",
+"me": [
+"Forest",
+"Island"
+],
+"tapped": false,
+"why": "two other lands"
+},
+{
+"v": "unless you control two or more other lands (slow lands)",
+"card": "Stormcarved Coast",
+"how": "play",
+"me": [
+"Forest"
+],
+"tapped": true,
+"why": "one other land"
+},
+{
+"v": "unless you control two or more other lands (slow lands)",
+"card": "Shipwreck Marsh",
+"form": "control",
+"how": "play",
+"me": [
+"Forest",
+"Island"
+],
+"tapped": false,
+"why": "two other lands"
+},
+{
+"v": "unless you control two or more other lands (slow lands)",
+"card": "Shipwreck Marsh",
+"how": "play",
+"me": [
+"Forest"
+],
+"tapped": true,
+"why": "one other land"
+},
+{
+"v": "unless you control two or fewer other lands (fast lands)",
+"card": "Blackcleave Cliffs",
+"form": "fast",
+"how": "play",
+"me": [
+"Forest",
+"Island"
+],
+"tapped": false,
+"why": "two other lands"
+},
+{
+"v": "unless you control two or fewer other lands (fast lands)",
+"card": "Blackcleave Cliffs",
+"how": "play",
+"me": [
+"Forest",
+"Island",
+"Swamp"
+],
+"tapped": true,
+"why": "three other lands"
+},
+{
+"v": "unless you control two or fewer other lands (fast lands)",
+"card": "Darkslick Shores",
+"form": "fast",
+"how": "play",
+"me": [
+"Forest",
+"Island"
+],
+"tapped": false,
+"why": "two other lands"
+},
+{
+"v": "unless you control two or fewer other lands (fast lands)",
+"card": "Darkslick Shores",
+"how": "play",
+"me": [
+"Forest",
+"Island",
+"Swamp"
+],
+"tapped": true,
+"why": "three other lands"
+},
+{
+"v": "unless you control two or fewer other lands (fast lands)",
+"card": "Blooming Marsh",
+"form": "fast",
+"how": "play",
+"me": [
+"Forest",
+"Island"
+],
+"tapped": false,
+"why": "two other lands"
+},
+{
+"v": "unless you control two or fewer other lands (fast lands)",
+"card": "Blooming Marsh",
+"how": "play",
+"me": [
+"Forest",
+"Island",
+"Swamp"
+],
+"tapped": true,
+"why": "three other lands"
+},
+{
+"v": "unless you control two or fewer other lands (fast lands)",
+"card": "Spirebluff Canal",
+"form": "fast",
+"how": "play",
+"me": [
+"Forest",
+"Island"
+],
+"tapped": false,
+"why": "two other lands"
+},
+{
+"v": "unless you control two or fewer other lands (fast lands)",
+"card": "Spirebluff Canal",
+"how": "play",
+"me": [
+"Forest",
+"Island",
+"Swamp"
+],
+"tapped": true,
+"why": "three other lands"
+},
+{
+"v": "unless you pay 2 life (shock lands)",
+"card": "Breeding Pool",
+"form": "pay_life",
+"how": "play",
+"person": true,
+"tapped": false,
+"paid": 2,
+"asked": true,
+"why": "the person pays"
+},
+{
+"v": "unless you pay 2 life (shock lands)",
+"card": "Breeding Pool",
+"how": "play",
+"person": false,
+"tapped": true,
+"paid": 0,
+"asked": true,
+"why": "the person declines"
+},
+{
+"v": "unless you pay 2 life (shock lands)",
+"card": "Breeding Pool",
+"how": "play",
+"tapped": false,
+"paid": 2,
+"why": "the AI at 40 life pays",
+"life": 40
+},
+{
+"v": "unless you pay 2 life (shock lands)",
+"card": "Breeding Pool",
+"how": "play",
+"tapped": true,
+"paid": 0,
+"why": "the AI at 8 life keeps its life",
+"life": 8
+},
+{
+"v": "unless you pay 2 life (shock lands)",
+"card": "Watery Grave",
+"form": "pay_life",
+"how": "play",
+"person": true,
+"tapped": false,
+"paid": 2,
+"asked": true,
+"why": "the person pays"
+},
+{
+"v": "unless you pay 2 life (shock lands)",
+"card": "Watery Grave",
+"how": "play",
+"person": false,
+"tapped": true,
+"paid": 0,
+"asked": true,
+"why": "the person declines"
+},
+{
+"v": "unless you pay 2 life (shock lands)",
+"card": "Watery Grave",
+"how": "play",
+"tapped": false,
+"paid": 2,
+"why": "the AI at 40 life pays",
+"life": 40
+},
+{
+"v": "unless you pay 2 life (shock lands)",
+"card": "Watery Grave",
+"how": "play",
+"tapped": true,
+"paid": 0,
+"why": "the AI at 8 life keeps its life",
+"life": 8
+},
+{
+"v": "unless you pay 2 life (shock lands)",
+"card": "Sacred Foundry",
+"form": "pay_life",
+"how": "play",
+"person": true,
+"tapped": false,
+"paid": 2,
+"asked": true,
+"why": "the person pays"
+},
+{
+"v": "unless you pay 2 life (shock lands)",
+"card": "Sacred Foundry",
+"how": "play",
+"person": false,
+"tapped": true,
+"paid": 0,
+"asked": true,
+"why": "the person declines"
+},
+{
+"v": "unless you pay 2 life (shock lands)",
+"card": "Sacred Foundry",
+"how": "play",
+"tapped": false,
+"paid": 2,
+"why": "the AI at 40 life pays",
+"life": 40
+},
+{
+"v": "unless you pay 2 life (shock lands)",
+"card": "Sacred Foundry",
+"how": "play",
+"tapped": true,
+"paid": 0,
+"why": "the AI at 8 life keeps its life",
+"life": 8
+},
+{
+"v": "unless you pay 2 life (shock lands)",
+"card": "Temple Garden",
+"form": "pay_life",
+"how": "play",
+"person": true,
+"tapped": false,
+"paid": 2,
+"asked": true,
+"why": "the person pays"
+},
+{
+"v": "unless you pay 2 life (shock lands)",
+"card": "Temple Garden",
+"how": "play",
+"person": false,
+"tapped": true,
+"paid": 0,
+"asked": true,
+"why": "the person declines"
+},
+{
+"v": "unless you pay 2 life (shock lands)",
+"card": "Temple Garden",
+"how": "play",
+"tapped": false,
+"paid": 2,
+"why": "the AI at 40 life pays",
+"life": 40
+},
+{
+"v": "unless you pay 2 life (shock lands)",
+"card": "Temple Garden",
+"how": "play",
+"tapped": true,
+"paid": 0,
+"why": "the AI at 8 life keeps its life",
+"life": 8
+},
+{
+"v": "unless you pay 2 life (shock lands)",
+"card": "Breeding Pool",
+"how": "play",
+"person": true,
+"tapped": false,
+"paid": 2,
+"mana": true,
+"note": "paid: its mana now"
+},
+{
+"v": "unless you pay 2 life (shock lands)",
+"card": "Breeding Pool",
+"how": "play",
+"person": true,
+"life": 1,
+"tapped": true,
+"paid": 0,
+"note": "1 life: can't pay 2 (119.4)",
+"asked": false
+},
+{
+"v": "unless you reveal a <type> card from your hand",
+"card": "Choked Estuary",
+"form": "reveal",
+"how": "play",
+"hand": [
+"Island"
+],
+"tapped": false,
+"why": "a Island in hand"
+},
+{
+"v": "unless you reveal a <type> card from your hand",
+"card": "Choked Estuary",
+"how": "play",
+"hand": [
+"Plains"
+],
+"tapped": true,
+"why": "nothing to reveal"
+},
+{
+"v": "unless you reveal a <type> card from your hand",
+"card": "Foreboding Ruins",
+"form": "reveal",
+"how": "play",
+"hand": [
+"Swamp"
+],
+"tapped": false,
+"why": "a Swamp in hand"
+},
+{
+"v": "unless you reveal a <type> card from your hand",
+"card": "Foreboding Ruins",
+"how": "play",
+"hand": [
+"Plains"
+],
+"tapped": true,
+"why": "nothing to reveal"
+},
+{
+"v": "unless you reveal a <type> card from your hand",
+"card": "Game Trail",
+"form": "reveal",
+"how": "play",
+"hand": [
+"Forest"
+],
+"tapped": false,
+"why": "a Forest in hand"
+},
+{
+"v": "unless you reveal a <type> card from your hand",
+"card": "Game Trail",
+"how": "play",
+"hand": [
+"Plains"
+],
+"tapped": true,
+"why": "nothing to reveal"
+},
+{
+"v": "unless you reveal a <type> card from your hand",
+"card": "Rustic Clachan",
+"form": "reveal",
+"how": "play",
+"hand": [
+"Kithkin Healer"
+],
+"tapped": false,
+"why": "a Kithkin Healer in hand"
+},
+{
+"v": "unless you reveal a <type> card from your hand",
+"card": "Rustic Clachan",
+"how": "play",
+"hand": [
+"Plains"
+],
+"tapped": true,
+"why": "nothing to reveal"
+},
+{
+"v": "unless a player has 13 or less life",
+"card": "Razortrap Gorge",
+"form": "player_life",
+"how": "play",
+"tapped": true,
+"why": "everyone at 40",
+"life": 40,
+"oppLife": 40
+},
+{
+"v": "unless a player has 13 or less life",
+"card": "Razortrap Gorge",
+"how": "play",
+"tapped": false,
+"why": "an opponent at 13",
+"life": 40,
+"oppLife": 13
+},
+{
+"v": "unless a player has 13 or less life",
+"card": "Razortrap Gorge",
+"how": "play",
+"tapped": false,
+"why": "you at 12",
+"life": 12,
+"oppLife": 40
+},
+{
+"v": "unless a player has 13 or less life",
+"card": "Neglected Manor",
+"form": "player_life",
+"how": "play",
+"tapped": true,
+"why": "everyone at 40",
+"life": 40,
+"oppLife": 40
+},
+{
+"v": "unless a player has 13 or less life",
+"card": "Neglected Manor",
+"how": "play",
+"tapped": false,
+"why": "an opponent at 13",
+"life": 40,
+"oppLife": 13
+},
+{
+"v": "unless a player has 13 or less life",
+"card": "Neglected Manor",
+"how": "play",
+"tapped": false,
+"why": "you at 12",
+"life": 12,
+"oppLife": 40
+},
+{
+"v": "unless a player has 13 or less life",
+"card": "Peculiar Lighthouse",
+"form": "player_life",
+"how": "play",
+"tapped": true,
+"why": "everyone at 40",
+"life": 40,
+"oppLife": 40
+},
+{
+"v": "unless a player has 13 or less life",
+"card": "Peculiar Lighthouse",
+"how": "play",
+"tapped": false,
+"why": "an opponent at 13",
+"life": 40,
+"oppLife": 13
+},
+{
+"v": "unless a player has 13 or less life",
+"card": "Peculiar Lighthouse",
+"how": "play",
+"tapped": false,
+"why": "you at 12",
+"life": 12,
+"oppLife": 40
+},
+{
+"v": "unless you have two or more opponents",
+"card": "Luxury Suite",
+"form": "two_opps",
+"how": "play",
+"seats": 4,
+"tapped": false,
+"why": "three opponents"
+},
+{
+"v": "unless you have two or more opponents",
+"card": "Luxury Suite",
+"how": "play",
+"seats": 4,
+"out": 1,
+"tapped": false,
+"why": "one opponent out, two left"
+},
+{
+"v": "unless you have two or more opponents",
+"card": "Luxury Suite",
+"how": "play",
+"seats": 4,
+"out": 2,
+"tapped": true,
+"why": "two opponents out, one left"
+},
+{
+"v": "unless you have two or more opponents",
+"card": "Rejuvenating Springs",
+"form": "two_opps",
+"how": "play",
+"seats": 4,
+"tapped": false,
+"why": "three opponents"
+},
+{
+"v": "unless you have two or more opponents",
+"card": "Rejuvenating Springs",
+"how": "play",
+"seats": 4,
+"out": 1,
+"tapped": false,
+"why": "one opponent out, two left"
+},
+{
+"v": "unless you have two or more opponents",
+"card": "Rejuvenating Springs",
+"how": "play",
+"seats": 4,
+"out": 2,
+"tapped": true,
+"why": "two opponents out, one left"
+},
+{
+"v": "unless you have two or more opponents",
+"card": "Morphic Pool",
+"form": "two_opps",
+"how": "play",
+"seats": 4,
+"tapped": false,
+"why": "three opponents"
+},
+{
+"v": "unless you have two or more opponents",
+"card": "Morphic Pool",
+"how": "play",
+"seats": 4,
+"out": 1,
+"tapped": false,
+"why": "one opponent out, two left"
+},
+{
+"v": "unless you have two or more opponents",
+"card": "Morphic Pool",
+"how": "play",
+"seats": 4,
+"out": 2,
+"tapped": true,
+"why": "two opponents out, one left"
+},
+{
+"v": "unless you control a legendary creature",
+"card": "Minas Tirith",
+"form": "legendary",
+"how": "play",
+"me": [
+"Grimgrin, Corpse-Born"
+],
+"tapped": false,
+"why": "Grimgrin"
+},
+{
+"v": "unless you control a legendary creature",
+"card": "Minas Tirith",
+"how": "play",
+"me": [
+"Hill Giant"
+],
+"tapped": true,
+"why": "only Hill Giant"
+},
+{
+"v": "unless you control a legendary creature",
+"card": "Mines of Moria",
+"form": "legendary",
+"how": "play",
+"me": [
+"Grimgrin, Corpse-Born"
+],
+"tapped": false,
+"why": "Grimgrin"
+},
+{
+"v": "unless you control a legendary creature",
+"card": "Mines of Moria",
+"how": "play",
+"me": [
+"Hill Giant"
+],
+"tapped": true,
+"why": "only Hill Giant"
+},
+{
+"v": "unless you control a legendary creature",
+"card": "Rivendell",
+"form": "legendary",
+"how": "play",
+"me": [
+"Grimgrin, Corpse-Born"
+],
+"tapped": false,
+"why": "Grimgrin"
+},
+{
+"v": "unless you control a legendary creature",
+"card": "Rivendell",
+"how": "play",
+"me": [
+"Hill Giant"
+],
+"tapped": true,
+"why": "only Hill Giant"
+},
+{
+"v": "if you control two or more other lands, it enters tapped",
+"card": "Lair of the Hydra",
+"form": "if_lands",
+"how": "play",
+"me": [
+"Forest",
+"Island"
+],
+"tapped": true,
+"why": "two other lands"
+},
+{
+"v": "if you control two or more other lands, it enters tapped",
+"card": "Lair of the Hydra",
+"how": "play",
+"me": [
+"Forest"
+],
+"tapped": false,
+"why": "one other land"
+},
+{
+"v": "if you control two or more other lands, it enters tapped",
+"card": "Hall of Storm Giants",
+"form": "if_lands",
+"how": "play",
+"me": [
+"Forest",
+"Island"
+],
+"tapped": true,
+"why": "two other lands"
+},
+{
+"v": "if you control two or more other lands, it enters tapped",
+"card": "Hall of Storm Giants",
+"how": "play",
+"me": [
+"Forest"
+],
+"tapped": false,
+"why": "one other land"
+},
+{
+"v": "if you control two or more other lands, it enters tapped",
+"card": "Cave of the Frost Dragon",
+"form": "if_lands",
+"how": "play",
+"me": [
+"Forest",
+"Island"
+],
+"tapped": true,
+"why": "two other lands"
+},
+{
+"v": "if you control two or more other lands, it enters tapped",
+"card": "Cave of the Frost Dragon",
+"how": "play",
+"me": [
+"Forest"
+],
+"tapped": false,
+"why": "one other land"
+},
+{
+"v": "unless your opponents control eight or more lands",
+"card": "Turbulent Springs",
+"form": "opp_lands",
+"how": "play",
+"seats": 3,
+"opp": [
+"Forest",
+"Forest",
+"Island",
+"Island"
+],
+"tapped": false,
+"why": "two opponents with four each"
+},
+{
+"v": "unless your opponents control eight or more lands",
+"card": "Turbulent Springs",
+"how": "play",
+"seats": 3,
+"opp": [
+"Forest",
+"Forest",
+"Island"
+],
+"tapped": true,
+"why": "six in all"
+},
+{
+"v": "unless your opponents control eight or more lands",
+"card": "Turbulent Wilderness",
+"form": "opp_lands",
+"how": "play",
+"seats": 3,
+"opp": [
+"Forest",
+"Forest",
+"Island",
+"Island"
+],
+"tapped": false,
+"why": "two opponents with four each"
+},
+{
+"v": "unless your opponents control eight or more lands",
+"card": "Turbulent Wilderness",
+"how": "play",
+"seats": 3,
+"opp": [
+"Forest",
+"Forest",
+"Island"
+],
+"tapped": true,
+"why": "six in all"
+},
+{
+"v": "unless your opponents control eight or more lands",
+"card": "Turbulent Steppe",
+"form": "opp_lands",
+"how": "play",
+"seats": 3,
+"opp": [
+"Forest",
+"Forest",
+"Island",
+"Island"
+],
+"tapped": false,
+"why": "two opponents with four each"
+},
+{
+"v": "unless your opponents control eight or more lands",
+"card": "Turbulent Steppe",
+"how": "play",
+"seats": 3,
+"opp": [
+"Forest",
+"Forest",
+"Island"
+],
+"tapped": true,
+"why": "six in all"
+},
+{
+"v": "if it's not your turn",
+"card": "Eddymurk Crab",
+"form": "not_your_turn",
+"how": "move",
+"tapped": false,
+"why": "your turn",
+"opp": [
+"Hill Giant",
+"Hill Giant"
+],
+"note": "its enters trigger taps two of the opponent's Hill Giants"
+},
+{
+"v": "if it's not your turn",
+"card": "Eddymurk Crab",
+"how": "move",
+"active": "op",
+"tapped": true,
+"why": "an opponent's turn (flash)",
+"opp": [
+"Hill Giant",
+"Hill Giant"
+],
+"note": "its enters trigger taps two of the opponent's Hill Giants"
+},
+{
+"v": "unless it's your first, second, or third turn",
+"card": "Starting Town",
+"form": "early_turn",
+"how": "play",
+"turn": 3,
+"tapped": false,
+"why": "your third turn"
+},
+{
+"v": "unless it's your first, second, or third turn",
+"card": "Starting Town",
+"how": "play",
+"turn": 4,
+"tapped": true,
+"why": "your fourth turn"
+},
+{
+"v": "put onto the battlefield by an effect: the same words",
+"card": "Breeding Pool",
+"how": "scout",
+"me": [],
+"tapped": true,
+"life": 8,
+"why": "Sakura-Tribe Scout"
+},
+{
+"v": "put onto the battlefield by an effect: the same words",
+"card": "Path of Ancestry",
+"how": "scout",
+"me": [],
+"tapped": true,
+"life": null,
+"why": "Sakura-Tribe Scout"
+},
+{
+"v": "put onto the battlefield by an effect: the same words",
+"card": "Dragonskull Summit",
+"how": "scout",
+"me": [
+"Forest"
+],
+"tapped": true,
+"life": null,
+"why": "Sakura-Tribe Scout"
+},
+{
+"v": "put onto the battlefield by an effect: the same words",
+"card": "Dragonskull Summit",
+"how": "scout",
+"me": [
+"Swamp"
+],
+"tapped": false,
+"why": "Sakura-Tribe Scout, a Swamp in play"
+},
+{
+"v": "put onto the battlefield by an effect: the same words",
+"card": "Breeding Pool",
+"how": "scout",
+"person": true,
+"tapped": false,
+"paid": 2,
+"asked": true,
+"why": "Sakura-Tribe Scout, the person pays"
+},
+{
+"v": "an effect says tapped: it enters tapped",
+"card": "Watery Grave",
+"how": "farseek",
+"me": [
+"Island",
+"Plains",
+"Swamp"
+],
+"person": true,
+"tapped": true,
+"paid": 0,
+"asked": false,
+"why": "Farseek: tapped whatever the land says"
+},
+{
+"v": "an effect says tapped: it enters tapped",
+"card": "Sunken Hollow",
+"how": "farseek",
+"me": [
+"Island",
+"Plains",
+"Swamp"
+],
+"person": true,
+"tapped": true,
+"paid": 0,
+"asked": false,
+"why": "Farseek: tapped whatever the land says"
+},
+{
+"v": "an effect says tapped: it enters tapped",
+"card": "Sacred Foundry",
+"how": "farseek",
+"me": [
+"Mountain",
+"Plains"
+],
+"person": true,
+"tapped": true,
+"paid": 0,
+"asked": false,
+"why": "Farseek: tapped whatever the land says"
+},
+{
+"v": "an effect says untapped: Spelunking",
+"card": "Path of Ancestry",
+"how": "play",
+"me": [
+"Spelunking"
+],
+"tapped": false,
+"paid": 0,
+"why": "Lands you control enter untapped"
+},
+{
+"v": "an effect says untapped: Spelunking",
+"card": "Watery Grave",
+"how": "play",
+"me": [
+"Spelunking"
+],
+"person": true,
+"tapped": false,
+"paid": 0,
+"asked": false,
+"why": "Lands you control enter untapped"
+},
+{
+"v": "an effect says untapped: Spelunking",
+"card": "Bojuka Bog",
+"how": "play",
+"me": [
+"Spelunking"
+],
+"tapped": false,
+"paid": 0,
+"why": "Lands you control enter untapped"
+},
+{
+"v": "an effect says untapped: Spelunking",
+"card": "Watery Grave",
+"how": "farseek",
+"me": [
+"Spelunking"
+],
+"tapped": false,
+"paid": 0,
+"why": "over Farseek's tapped too"
+},
+{
+"v": "lock: others' permanents enter tapped",
+"card": "Orb of Dreams",
+"form": "lock",
+"how": "read"
+},
+{
+"v": "lock: others' permanents enter tapped",
+"card": "Imposing Sovereign",
+"form": "lock",
+"how": "read"
+},
+{
+"v": "lock: others' permanents enter tapped",
+"card": "Reidane, God of the Worthy",
+"form": "lock",
+"how": "read"
+},
+{
+"v": "lock: others' permanents enter tapped",
+"card": "Orb of Dreams",
+"how": "move",
+"tapped": false,
+"why": "the Orb itself"
+},
+{
+"v": "lock: others' permanents enter tapped",
+"card": "Hill Giant",
+"how": "move",
+"opp": [
+"Orb of Dreams"
+],
+"tapped": true,
+"why": "an opponent's Orb of Dreams"
+},
+{
+"v": "lock: others' permanents enter tapped",
+"card": "Forest",
+"how": "play",
+"opp": [
+"Orb of Dreams"
+],
+"tapped": true,
+"why": "an opponent's Orb of Dreams, a land"
+},
+{
+"v": "lock: others' permanents enter tapped",
+"card": "Hill Giant",
+"how": "move",
+"opp": [
+"Imposing Sovereign"
+],
+"tapped": true,
+"why": "an opponent's Imposing Sovereign"
+},
+{
+"v": "lock: others' permanents enter tapped",
+"card": "Hill Giant",
+"how": "move",
+"me": [
+"Imposing Sovereign"
+],
+"tapped": false,
+"why": "my own Imposing Sovereign"
+},
+{
+"v": "lock: others' permanents enter tapped",
+"card": "Watery Grave",
+"how": "play",
+"opp": [
+"Thalia, Heretic Cathar"
+],
+"life": 40,
+"tapped": true,
+"why": "Thalia: nonbasic land"
+},
+{
+"v": "lock: others' permanents enter tapped",
+"card": "Hill Giant",
+"how": "move",
+"opp": [
+"Thalia, Heretic Cathar"
+],
+"tapped": true,
+"why": "Thalia: creature"
+},
+{
+"v": "lock: others' permanents enter tapped",
+"card": "Forest",
+"how": "play",
+"opp": [
+"Thalia, Heretic Cathar"
+],
+"tapped": false,
+"why": "Thalia: a basic land"
+},
+{
+"v": "lock: others' permanents enter tapped",
+"card": "Path of Ancestry",
+"how": "play",
+"opp": [
+"Archon of Emeria"
+],
+"me": [
+"Spelunking"
+],
+"tapped": false,
+"why": "Archon vs my Spelunking"
+},
+{
+"v": "lock: others' permanents enter tapped",
+"card": "Forest",
+"how": "play",
+"opp": [
+"Reidane, God of the Worthy"
+],
+"tapped": false,
+"why": "Reidane: not a snow land"
+},
+{
+"v": "lock: others' permanents enter tapped",
+"card": "Reidane, God of the Worthy",
+"how": "move",
+"tapped": false,
+"why": "Reidane itself"
+},
+{
+"v": "words of an effect or reminder: not the card's own rule",
+"card": "Frontier Guide",
+"form": "by",
+"how": "move",
+"tapped": false,
+"why": "cast or put normally: untapped"
+},
+{
+"v": "words of an effect or reminder: not the card's own rule",
+"card": "Narfi, Betrayer King",
+"form": "by",
+"how": "move",
+"tapped": false,
+"why": "cast or put normally: untapped"
+},
+{
+"v": "words of an effect or reminder: not the card's own rule",
+"card": "Turncoat Kunoichi",
+"form": "by",
+"how": "move",
+"tapped": false,
+"why": "cast or put normally: untapped"
+},
+{
+"v": "this spell can't be countered",
+"card": "Dovin's Veto",
+"form": "self",
+"how": "counter",
+"countered": false,
+"k": "cant_be_countered"
+},
+{
+"v": "this spell can't be countered",
+"card": "Hullbreaker Horror",
+"form": "self",
+"how": "counter",
+"countered": false,
+"k": "cant_be_countered"
+},
+{
+"v": "this spell can't be countered",
+"card": "Supreme Verdict",
+"form": "self",
+"how": "counter",
+"countered": false,
+"k": "cant_be_countered"
+},
+{
+"v": "this spell can't be countered",
+"card": "Toski, Bearer of Secrets",
+"form": "self",
+"how": "counter",
+"countered": false,
+"k": "cant_be_countered"
+},
+{
+"v": "this spell can't be countered",
+"card": "Howlpack Piper",
+"form": "self",
+"how": "counter",
+"countered": false,
+"k": "cant_be_countered"
+},
+{
+"v": "this spell can't be countered",
+"card": "Slice from the Shadows",
+"form": "self",
+"how": "counter",
+"countered": false,
+"k": "cant_be_countered"
+},
+{
+"v": "this spell can't be countered",
+"card": "Hill Giant",
+"how": "counter",
+"countered": true,
+"note": "a plain spell is countered",
+"k": "cant_be_countered"
+},
+{
+"v": "<kind> spells you control can't be countered",
+"card": "Rhythm of the Wild",
+"form": "yours",
+"how": "counter",
+"me": [
+"Rhythm of the Wild"
+],
+"spell": "Hill Giant",
+"extra": [
+"Hill Giant"
+],
+"countered": false,
+"k": "cant_be_countered"
+},
+{
+"v": "<kind> spells you control can't be countered",
+"card": "Rhythm of the Wild",
+"how": "counter",
+"me": [
+"Rhythm of the Wild"
+],
+"spell": "Hill Giant",
+"caster": "op",
+"extra": [
+"Hill Giant"
+],
+"countered": true,
+"note": "the opponent's spell",
+"k": "cant_be_countered"
+},
+{
+"v": "<kind> spells you control can't be countered",
+"card": "Destiny Spinner",
+"how": "counter",
+"me": [
+"Destiny Spinner"
+],
+"spell": "Hill Giant",
+"extra": [
+"Hill Giant"
+],
+"countered": false,
+"k": "cant_be_countered"
+},
+{
+"v": "<kind> spells you control can't be countered",
+"card": "Destiny Spinner",
+"how": "counter",
+"me": [
+"Destiny Spinner"
+],
+"spell": "Hill Giant",
+"caster": "op",
+"extra": [
+"Hill Giant"
+],
+"countered": true,
+"note": "the opponent's spell",
+"k": "cant_be_countered"
+},
+{
+"v": "<kind> spells you control can't be countered",
+"card": "Allosaurus Shepherd",
+"how": "counter",
+"me": [
+"Allosaurus Shepherd"
+],
+"spell": "Llanowar Elves",
+"extra": [
+"Hill Giant"
+],
+"countered": false,
+"k": "cant_be_countered"
+},
+{
+"v": "<kind> spells you control can't be countered",
+"card": "Allosaurus Shepherd",
+"how": "counter",
+"me": [
+"Allosaurus Shepherd"
+],
+"spell": "Hill Giant",
+"caster": "op",
+"extra": [
+"Hill Giant"
+],
+"countered": true,
+"note": "the opponent's spell",
+"k": "cant_be_countered"
+},
+{
+"v": "<kind> spells you control can't be countered",
+"card": "Rhythm of the Wild",
+"how": "counter",
+"me": [
+"Rhythm of the Wild"
+],
+"spell": "Farseek",
+"extra": [
+"Hill Giant"
+],
+"countered": true,
+"note": "not a creature spell",
+"k": "cant_be_countered"
+},
+{
+"v": "<kind> spells can't be countered (everyone's)",
+"card": "Leyline of Lifeforce",
+"form": "all",
+"how": "counter",
+"me": [
+"Leyline of Lifeforce"
+],
+"spell": "Hill Giant",
+"caster": "op",
+"extra": [
+"Hill Giant"
+],
+"countered": false,
+"note": "the opponent's creature spell too",
+"k": "cant_be_countered"
+},
+{
+"v": "<kind> spells can't be countered (everyone's)",
+"card": "Leyline of Lifeforce",
+"how": "counter",
+"me": [
+"Leyline of Lifeforce"
+],
+"spell": "Hill Giant",
+"extra": [
+"Hill Giant"
+],
+"countered": false,
+"note": "mine",
+"k": "cant_be_countered"
+},
+{
+"v": "<kind> spells can't be countered (everyone's)",
+"card": "Leyline of Lifeforce",
+"how": "counter",
+"me": [
+"Leyline of Lifeforce"
+],
+"spell": "Farseek",
+"extra": [
+"Hill Giant"
+],
+"countered": true,
+"note": "not a creature spell",
+"k": "cant_be_countered"
+},
+{
+"v": "cast only during combat",
+"card": "Mandate of Peace",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "in the declare attackers step",
+"form": "cast"
+},
+{
+"v": "cast only during combat",
+"card": "Mandate of Peace",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "in a main phase"
+},
+{
+"v": "cast only during combat",
+"card": "Mandate of Peace",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main2"
+},
+"ok": false,
+"why": "after combat"
+},
+{
+"v": "cast only during combat",
+"card": "Cauldron Dance",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "in the declare attackers step",
+"form": "cast"
+},
+{
+"v": "cast only during combat",
+"card": "Cauldron Dance",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "in a main phase"
+},
+{
+"v": "cast only during combat",
+"card": "Cauldron Dance",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main2"
+},
+"ok": false,
+"why": "after combat"
+},
+{
+"v": "cast only during combat",
+"card": "Spinal Embrace",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "in the declare attackers step",
+"form": "cast"
+},
+{
+"v": "cast only during combat",
+"card": "Spinal Embrace",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "in a main phase"
+},
+{
+"v": "cast only during combat",
+"card": "Spinal Embrace",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main2"
+},
+"ok": false,
+"why": "after combat"
+},
+{
+"v": "cast only during combat before blockers are declared",
+"card": "Panic",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "declare attackers step",
+"form": "cast"
+},
+{
+"v": "cast only during combat before blockers are declared",
+"card": "Panic",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": false,
+"why": "blockers declared"
+},
+{
+"v": "cast only during combat before blockers are declared",
+"card": "Panic",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "main phase"
+},
+{
+"v": "cast only during combat before blockers are declared",
+"card": "Winter's Chill",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "declare attackers step",
+"form": "cast"
+},
+{
+"v": "cast only during combat before blockers are declared",
+"card": "Winter's Chill",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": false,
+"why": "blockers declared"
+},
+{
+"v": "cast only during combat before blockers are declared",
+"card": "Winter's Chill",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "main phase"
+},
+{
+"v": "cast only during combat before blockers are declared",
+"card": "Gorilla War Cry",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "declare attackers step",
+"form": "cast"
+},
+{
+"v": "cast only during combat before blockers are declared",
+"card": "Gorilla War Cry",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": false,
+"why": "blockers declared"
+},
+{
+"v": "cast only during combat before blockers are declared",
+"card": "Gorilla War Cry",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "main phase"
+},
+{
+"v": "cast only during combat before blockers are declared",
+"card": "Gorilla War Cry",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "declare attackers step",
+"free": true
+},
+{
+"v": "cast only during the declare blockers step",
+"card": "Mirror Match",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": true,
+"why": "declare blockers step",
+"form": "cast"
+},
+{
+"v": "cast only during the declare blockers step",
+"card": "Mirror Match",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "declare attackers step"
+},
+{
+"v": "cast only during the declare blockers step",
+"card": "Mirror Match",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "main phase"
+},
+{
+"v": "cast only during the declare blockers step",
+"card": "Fog Patch",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": true,
+"why": "declare blockers step",
+"form": "cast"
+},
+{
+"v": "cast only during the declare blockers step",
+"card": "Fog Patch",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "declare attackers step"
+},
+{
+"v": "cast only during the declare blockers step",
+"card": "Fog Patch",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "main phase"
+},
+{
+"v": "cast only during the declare blockers step",
+"card": "Choking Vines",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": true,
+"why": "declare blockers step",
+"form": "cast"
+},
+{
+"v": "cast only during the declare blockers step",
+"card": "Choking Vines",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "declare attackers step"
+},
+{
+"v": "cast only during the declare blockers step",
+"card": "Choking Vines",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "main phase"
+},
+{
+"v": "cast only during the declare blockers step",
+"card": "Fog Patch",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": true,
+"why": "declare blockers step",
+"free": true
+},
+{
+"v": "cast only during combat after blockers are declared",
+"card": "Chaotic Strike",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": true,
+"why": "declare blockers step",
+"form": "cast"
+},
+{
+"v": "cast only during combat after blockers are declared",
+"card": "Chaotic Strike",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "damage",
+"blocked": true
+},
+"ok": true,
+"why": "combat damage step"
+},
+{
+"v": "cast only during combat after blockers are declared",
+"card": "Chaotic Strike",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "before blockers"
+},
+{
+"v": "cast only during combat after blockers are declared",
+"card": "Aleatory",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": true,
+"why": "declare blockers step",
+"form": "cast"
+},
+{
+"v": "cast only during combat after blockers are declared",
+"card": "Aleatory",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "damage",
+"blocked": true
+},
+"ok": true,
+"why": "combat damage step"
+},
+{
+"v": "cast only during combat after blockers are declared",
+"card": "Aleatory",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "before blockers"
+},
+{
+"v": "cast only during combat after blockers are declared",
+"card": "Flash Foliage",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": true,
+"why": "declare blockers step",
+"form": "cast"
+},
+{
+"v": "cast only during combat after blockers are declared",
+"card": "Flash Foliage",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "damage",
+"blocked": true
+},
+"ok": true,
+"why": "combat damage step"
+},
+{
+"v": "cast only during combat after blockers are declared",
+"card": "Flash Foliage",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "before blockers"
+},
+{
+"v": "cast only during the declare attackers step and only if you've been attacked",
+"card": "Command of Unsummoning",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers",
+"attacked": "me"
+},
+"ok": true,
+"why": "attacked this step",
+"form": "cast"
+},
+{
+"v": "cast only during the declare attackers step and only if you've been attacked",
+"card": "Command of Unsummoning",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers",
+"attacked": "other"
+},
+"ok": false,
+"why": "another player attacked"
+},
+{
+"v": "cast only during the declare attackers step and only if you've been attacked",
+"card": "Command of Unsummoning",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "blockers",
+"blocked": true,
+"attacked": "me"
+},
+"ok": false,
+"why": "declare blockers step"
+},
+{
+"v": "cast only during the declare attackers step and only if you've been attacked",
+"card": "Eightfold Maze",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers",
+"attacked": "me"
+},
+"ok": true,
+"why": "attacked this step",
+"form": "cast"
+},
+{
+"v": "cast only during the declare attackers step and only if you've been attacked",
+"card": "Eightfold Maze",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers",
+"attacked": "other"
+},
+"ok": false,
+"why": "another player attacked"
+},
+{
+"v": "cast only during the declare attackers step and only if you've been attacked",
+"card": "Eightfold Maze",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "blockers",
+"blocked": true,
+"attacked": "me"
+},
+"ok": false,
+"why": "declare blockers step"
+},
+{
+"v": "cast only during the declare attackers step and only if you've been attacked",
+"card": "Defiant Stand",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers",
+"attacked": "me"
+},
+"ok": true,
+"why": "attacked this step",
+"form": "cast"
+},
+{
+"v": "cast only during the declare attackers step and only if you've been attacked",
+"card": "Defiant Stand",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers",
+"attacked": "other"
+},
+"ok": false,
+"why": "another player attacked"
+},
+{
+"v": "cast only during the declare attackers step and only if you've been attacked",
+"card": "Defiant Stand",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "blockers",
+"blocked": true,
+"attacked": "me"
+},
+"ok": false,
+"why": "declare blockers step"
+},
+{
+"v": "cast only before the combat damage step",
+"card": "Berserk",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": true,
+"why": "main phase 1",
+"form": "cast"
+},
+{
+"v": "cast only before the combat damage step",
+"card": "Berserk",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": true,
+"why": "declare blockers step"
+},
+{
+"v": "cast only before the combat damage step",
+"card": "Berserk",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "damage",
+"blocked": true
+},
+"ok": false,
+"why": "combat damage step"
+},
+{
+"v": "cast only before the combat damage step",
+"card": "Berserk",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main2"
+},
+"ok": false,
+"why": "main phase 2"
+},
+{
+"v": "cast only before the combat damage step",
+"card": "Blood Frenzy",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": true,
+"why": "main phase 1",
+"form": "cast"
+},
+{
+"v": "cast only before the combat damage step",
+"card": "Blood Frenzy",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": true,
+"why": "declare blockers step"
+},
+{
+"v": "cast only before the combat damage step",
+"card": "Blood Frenzy",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "damage",
+"blocked": true
+},
+"ok": false,
+"why": "combat damage step"
+},
+{
+"v": "cast only before the combat damage step",
+"card": "Blood Frenzy",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main2"
+},
+"ok": false,
+"why": "main phase 2"
+},
+{
+"v": "cast only after combat",
+"card": "Jabari's Influence",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main2"
+},
+"ok": true,
+"why": "main phase 2",
+"form": "cast"
+},
+{
+"v": "cast only after combat",
+"card": "Jabari's Influence",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "main phase 1"
+},
+{
+"v": "cast only after combat",
+"card": "Jabari's Influence",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": false,
+"why": "during combat"
+},
+{
+"v": "cast only after combat",
+"card": "Glyph of Reincarnation",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main2"
+},
+"ok": true,
+"why": "main phase 2",
+"form": "cast"
+},
+{
+"v": "cast only after combat",
+"card": "Glyph of Reincarnation",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "main phase 1"
+},
+{
+"v": "cast only after combat",
+"card": "Glyph of Reincarnation",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": false,
+"why": "during combat"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Delirium",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "main1"
+},
+"ok": true,
+"why": "an opponent's main phase",
+"form": "cast"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Delirium",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "my turn"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Take the Bait",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "combat on an opponent's turn",
+"form": "cast"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Take the Bait",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "combat on my turn"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Take the Bait",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "main1"
+},
+"ok": false,
+"why": "an opponent's main phase"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Wake the Dead",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "combat on an opponent's turn",
+"form": "cast"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Wake the Dead",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "combat on my turn"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Siren's Call",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "main1"
+},
+"ok": true,
+"why": "an opponent's turn before attackers",
+"form": "cast"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Siren's Call",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "attackers declared"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Siren's Call",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "my turn"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Reset",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "main1"
+},
+"ok": true,
+"why": "an opponent's main phase",
+"form": "cast"
+},
+{
+"v": "cast only during an opponent's turn",
+"card": "Reset",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "upkeep"
+},
+"ok": false,
+"why": "an opponent's upkeep"
+},
+{
+"v": "cast only during combat on your turn",
+"card": "Savage Beating",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "combat on my turn",
+"form": "cast"
+},
+{
+"v": "cast only during combat on your turn",
+"card": "Savage Beating",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "combat on an opponent's turn"
+},
+{
+"v": "cast only during combat on your turn",
+"card": "Savage Beating",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": false,
+"why": "main phase"
+},
+{
+"v": "before attackers / blockers are declared (the turn)",
+"card": "Master Warcraft",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": true,
+"why": "main phase 1",
+"form": "cast"
+},
+{
+"v": "before attackers / blockers are declared (the turn)",
+"card": "Master Warcraft",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "combat"
+},
+"ok": true,
+"why": "beginning of combat"
+},
+{
+"v": "before attackers / blockers are declared (the turn)",
+"card": "Master Warcraft",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": false,
+"why": "attackers declared"
+},
+{
+"v": "before attackers / blockers are declared (the turn)",
+"card": "Rapid Fire",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "attackers"
+},
+"ok": true,
+"why": "attackers declared, no blockers yet",
+"form": "cast"
+},
+{
+"v": "before attackers / blockers are declared (the turn)",
+"card": "Rapid Fire",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": false,
+"why": "blockers declared"
+},
+{
+"v": "before attackers / blockers are declared (the turn)",
+"card": "Berserker's Frenzy",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1"
+},
+"ok": true,
+"why": "before combat",
+"form": "cast"
+},
+{
+"v": "before attackers / blockers are declared (the turn)",
+"card": "Berserker's Frenzy",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "combat",
+"step": "blockers",
+"blocked": true
+},
+"ok": false,
+"why": "blockers declared"
+},
+{
+"v": "upkeep / end step",
+"card": "Festival",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "upkeep"
+},
+"ok": true,
+"why": "an opponent's upkeep",
+"form": "cast"
+},
+{
+"v": "upkeep / end step",
+"card": "Festival",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "op",
+"phase": "main1"
+},
+"ok": false,
+"why": "an opponent's main phase"
+},
+{
+"v": "upkeep / end step",
+"card": "Festival",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "upkeep"
+},
+"ok": false,
+"why": "my upkeep"
+},
+{
+"v": "upkeep / end step",
+"card": "Necrologia",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "end"
+},
+"ok": true,
+"why": "my end step",
+"form": "cast"
+},
+{
+"v": "upkeep / end step",
+"card": "Necrologia",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main2"
+},
+"ok": false,
+"why": "main phase 2"
+},
+{
+"v": "can't be cast during your first three turns",
+"card": "Jace Reawakened",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1",
+"turn": 4
+},
+"ok": true,
+"why": "my fourth turn",
+"form": "cast"
+},
+{
+"v": "can't be cast during your first three turns",
+"card": "Jace Reawakened",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1",
+"turn": 3
+},
+"ok": false,
+"why": "my third turn"
+},
+{
+"v": "can't be cast during your first three turns",
+"card": "Serra Avenger",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1",
+"turn": 4
+},
+"ok": true,
+"why": "my fourth turn",
+"form": "cast"
+},
+{
+"v": "can't be cast during your first three turns",
+"card": "Serra Avenger",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1",
+"turn": 3
+},
+"ok": false,
+"why": "my third turn"
+},
+{
+"v": "can't be cast during your first three turns",
+"card": "Serra Avenger",
+"k": "cast_timing",
+"how": "timing",
+"at": {
+"active": "me",
+"phase": "main1",
+"turn": 4
+},
+"ok": true,
+"why": "my fourth turn",
+"free": true
+},
+{
+"v": "activation timing filed as the card's: read by the ability's own part",
+"card": "Birthing Pod",
+"k": "cast_timing",
+"form": "by",
+"how": "read"
+},
+{
+"v": "activation timing filed as the card's: read by the ability's own part",
+"card": "Lazotep Quarry",
+"k": "cast_timing",
+"form": "by",
+"how": "read"
+},
+{
+"v": "activation timing filed as the card's: read by the ability's own part",
+"card": "Timeless Dragon",
+"k": "cast_timing",
+"form": "by",
+"how": "read"
+}
+]
+}

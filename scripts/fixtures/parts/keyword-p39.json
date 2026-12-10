@@ -1,0 +1,42 @@
+{
+ "part": "keyword (P39: soulshift, exploit, renown, fading)",
+ "note": "Each row is a real card at a small table and the outcome the rules give. soulshift 702.46, exploit 702.110, renown 702.112, fading 702.32. Run by scripts/sim-part-keyword-p39-test.js.",
+ "soulshift": [
+  { "card": "Moonlit Strider", "n": 3, "gy": ["Thief of Hope", "Kami of Empty Graves"], "back": ["Thief of Hope"], "stays": ["Kami of Empty Graves"], "why": "mana value 3 or less: the 3 returns, the 4 can't" },
+  { "card": "He Who Hungers", "n": 4, "gy": ["Kami of Old Stone", "Kami of Lunacy"], "back": ["Kami of Old Stone"], "stays": ["Kami of Lunacy"], "why": "4 or less" },
+  { "card": "Thief of Hope", "n": 2, "gy": ["Deathknell Kami"], "back": ["Deathknell Kami"], "why": "2 or less" },
+  { "card": "Kami of Lunacy", "n": 5, "gy": ["He Who Hungers"], "back": ["He Who Hungers"], "why": "5 or less" },
+  { "card": "Forked-Branch Garami", "n": 4, "gy": ["Kami of Old Stone", "Thief of Hope"], "back": ["Kami of Old Stone", "Thief of Hope"], "why": "two instances: two triggers, two cards (702.46b)" },
+  { "card": "Thief of Hope", "n": 2, "gy": ["Kami of Lunacy"], "back": [], "stays": ["Kami of Lunacy"], "none": true, "why": "no legal target: the trigger is not put on the stack (603.3d)" },
+  { "card": "Moonlit Strider", "n": 3, "gy": ["Hill Giant"], "back": [], "stays": ["Hill Giant"], "none": true, "why": "a non-Spirit is no target" },
+  { "card": "Moonlit Strider", "n": 3, "gy": ["Thief of Hope", "Deathknell Kami"], "human": { "pick": "Deathknell Kami" }, "back": ["Deathknell Kami"], "stays": ["Thief of Hope"], "why": "the person's seat picks the target" },
+  { "card": "He Who Hungers", "n": 4, "gy": ["Kami of Old Stone"], "human": { "decline": true }, "back": [], "stays": ["Kami of Old Stone"], "why": "the person's seat may decline (you may)" }
+ ],
+ "exploit": [
+  { "card": "Sidisi, Undead Vizier", "sac": "Hill Giant", "follow": { "hand": 1 }, "why": "When Sidisi exploits a creature: search for a card" },
+  { "card": "Sidisi, Undead Vizier", "sac": null, "follow": { "hand": 0 }, "why": "no creature sacrificed: no exploits trigger" },
+  { "card": "Sidisi, Undead Vizier", "sac": "self", "follow": { "hand": 1 }, "why": "it may sacrifice itself and still exploits (702.110b)" },
+  { "card": "Vulturous Aven", "sac": "Hill Giant", "follow": { "draw": 2, "life": -2 }, "why": "you draw two cards and you lose 2 life" },
+  { "card": "Vulturous Aven", "sac": null, "follow": { "draw": 0, "life": 0 }, "why": "declined" },
+  { "card": "Rakshasa Gravecaller", "sac": "Hill Giant", "follow": { "tokens": 2 }, "why": "two 2/2 Zombies" },
+  { "card": "Rakshasa Gravecaller", "sac": "self", "follow": { "tokens": 2 }, "why": "itself" },
+  { "card": "Fell Stinger", "sac": "Hill Giant", "follow": { "draw": 2, "life": -2 }, "why": "target player (you here) draws two and loses 2" },
+  { "card": "Vulturous Aven", "sac": "Hill Giant", "human": true, "follow": { "draw": 2, "life": -2 }, "why": "the person's seat is asked which creature" },
+  { "card": "Vulturous Aven", "sac": null, "human": true, "follow": { "draw": 0, "life": 0 }, "why": "the person's seat sacrifices none" },
+  { "card": "Vulturous Aven", "sac": "Hill Giant", "gone": true, "follow": { "draw": 0, "life": 0 }, "why": "the exploit creature left before the trigger resolved: a creature may be sacrificed but nothing exploits it" }
+ ],
+ "renown": [
+  { "card": "Relic Seeker", "n": 1, "base": [2, 2] },
+  { "card": "Valeron Wardens", "n": 2, "base": [1, 3], "draws": 1, "why": "its own 'whenever a creature you control becomes renowned, draw a card'" },
+  { "card": "Outland Colossus", "n": 6, "base": [6, 6] },
+  { "card": "Honored Hierarch", "n": 1, "base": [1, 1], "gains": "vigilance", "why": "as long as it is renowned, it has vigilance" },
+  { "card": "Scab-Clan Berserker", "n": 1, "base": [2, 2] }
+ ],
+ "fading": [
+  { "card": "Blastoderm", "n": 3 },
+  { "card": "Cloudskate", "n": 3 },
+  { "card": "Skyshroud Ridgeback", "n": 2 },
+  { "card": "Tangle Wire", "n": 4 },
+  { "card": "Parallax Wave", "n": 5 }
+ ]
+}

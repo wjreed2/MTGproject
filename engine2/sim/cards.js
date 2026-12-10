@@ -13,7 +13,7 @@ const PERMANENT_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planesw
 // Keywords the kernel implements (or that cannot matter with no opposing board).
 const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'living weapon', 'for mirrodin!', 'firebending', 'earthbend', 'airbend', 'waterbend', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'wither', 'modular', 'toxic',
   'indestructible', 'flash', 'cycling', 'equip', 'flashback', 'prowess', 'flying', 'ninjutsu', 'commander ninjutsu',
-  'crew', 'persist', 'undying', 'delve', 'affinity', 'convoke', 'ascend', 'storm',
+  'crew', 'persist', 'undying', 'delve', 'affinity', 'undaunted', 'phasing', 'poisonous', 'convoke', 'ascend', 'storm',
   'evolve', 'eternalize', 'embalm', 'dethrone', 'extort', 'echo', 'vanishing', 'cumulative upkeep', 'annihilator', 'prepared', 'paradigm', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'madness', 'miracle', 'dredge', 'unearth', 'encore',
   'aftermath', 'improvise', 'retrace', 'jump-start', 'rebound', 'myriad', 'devour', 'boast', 'hideaway', 'changeling', 'soulbond', 'desertwalk', 'start your engines!', 'max speed', 'cascade', 'mutate',
   'morph', 'megamorph', 'disguise', 'manifest', 'cloak', 'manifest dread', 'bestow', 'disturb', 'prototype', 'exalted',
@@ -23,7 +23,8 @@ const KEYWORDS_MODELLED = new Set(['escape', 'clash', 'sneak', 'decayed', 'livin
   'fabricate', 'mobilize', 'offspring', 'squad', 'backup', 'outlast', 'partner with',   // K7c: k7c.js
   'station',   // K7d: k7d.js
   'level up',   // K7e: k7e.js
-  'flanking', 'bushido', 'rampage', 'exploit',   // EV2 (below); exploit: Game#_entered + EXPLOIT_REC
+  'soulshift', 'renown', 'fading',   // P39: cards.js keywordTriggers, from read/keyword.js
+  'flanking', 'bushido', 'rampage', 'exploit', 'melee',   // EV2; melee: keywordTriggers (P41) (below); exploit: Game#_entered + EXPLOIT_REC
   'ward']);   // W1: ward.js (a trigger per instance from Game#becameTargets)   // EV2: Game#dispatchBlocks   // KM1: Table#splitSecond; Game#combatPhase, #move, #destroy, #enlist
 // Keywords that need nothing of their own here (KM1 audit): the evasion / protection keywords are read where they apply
 // (Table#canBlock, targeting, damage), keyword actions are ops of the card data's effects (scry, amass, populate …),
@@ -270,13 +271,16 @@ function buildDef(entry) {
   }
   require('./read/prevent_damage').parse(def);  // P22: every prevention / redirection wording (how much, to whom, from which sources, what follows), read once (e.rd, def.rdPrev)
   require('./read/regenerate').parse(def);      // P22: which permanent a regeneration shield goes on (e.rd)
+  require('./read/modal').parse(def);           // P43: every modal effect: modes, how many, who chooses, when, costs (e.rd); after the readers that claim a modal (rdUnless, rdOnly)
   require('./read/replacement').parse(def);     // P22: every replacement ability (a.rdRep, def.rdReps: zone changes, draws, auto-regeneration)
+  require('./read/remove_counter').parse(def);   // P26: what a "remove … counters" effect takes, from what (e.rd; after put_counter's moves and prevent_damage's riders)
   // P24: every granted ability (who gets it, for how long, what it is), read once (e.rd). Last: the quoted ability's own
   // effects are read again by the readers above, with the quoted words as their ability's text.
   require('./read/change_type').parse(def);     // P23: every "becomes / is / loses" sentence about types, colours, abilities and base size (e.rd, def.rdShape)
   require('./read/set_pt').parse(def);          // P23: a card's own size (def.rdCda); the rest is read with its sentence by change_type
   require('./read/transform_flip').parse(def);  // P23: transform, convert, flip, face up / down, return transformed (e.rd)
   require('./read/grant_ability').parse(def);
+  require('./read/cost').parse(def);            // P32: the card's additional / alternative cost lines and every cost_reduction / cost_increase (ac.rd, a.rd, e.rd)
   require('./read/keyword').parse(def);         // P38: the keywords printed on the card (def.rdKw: parameter, restriction, cost; unread)
   return def;
 }
@@ -454,14 +458,17 @@ function altKeywordOptions(def) {
 function castOptions(def, entry) {
   def.opt = {};
   altKeywordOptions(def);
-  for (const kw of ['buyback', 'replicate', 'entwine', 'offspring', 'squad']) {
+  for (const kw of ['buyback', 'replicate', 'entwine', 'offspring', 'squad', 'escalate']) {
     if (!def.keywords.has(kw) && !(def.additional || []).some(x => new RegExp('^' + kw + '\\b', 'i').test(String(x.text || '').trim()))) continue;
     const t = kwCostText(def, kw);
     def.opt[kw] = t ? parseOptCost(t) : null;
     if (!def.opt[kw]) def.optUnread = (def.optUnread || []).concat(kw + ' cost not read: ' + (t || '(none)'));
     const own = r => new RegExp('^' + kw + '\\b', 'i').test(String(r.a ? r.a.text || '' : r.text || '').trim());
-    def.additional = def.additional.filter(ac => !own(ac));
-    def.statics = def.statics.filter(r => !own(r)); def.replacements = def.replacements.filter(r => !own(r));
+    // Escalate (P43): the data may file its cost as a plain additional cost ("Tap an untapped creature you control", Collective
+    // Effort) and the spell's own modes under a text that starts with the keyword line: the cost goes, the modes stay.
+    const escCost = ac => kw === 'escalate' && t && String(ac.text || '').trim().toLowerCase().replace(/\.$/, '') === String(t).trim().toLowerCase().replace(/\.$/, '');
+    def.additional = def.additional.filter(ac => !own(ac) && !escCost(ac));
+    def.statics = def.statics.filter(r => !own(r) || (kw === 'escalate' && (r.a.effects || []).some(e => e && e.op === 'modal'))); def.replacements = def.replacements.filter(r => !own(r));
     // Buyback as a clause of the spell ("…if the buyback cost was paid, put it into your hand"): applied by the kernel.
     if (kw === 'buyback') for (const r of def.statics) if (r.a.effects) r.a.effects = r.a.effects.filter(e => !/buyback cost was paid/i.test(String((e.condition && e.condition.text) || '')));
   }
@@ -484,7 +491,6 @@ function castOptions(def, entry) {
   require('./gift').parse(def);               // gift (702.174)
   require('./read/add_mana').parse(def);      // which colours each "Add …" makes, read once (any colour is not the commander's identity)
   def.manaReadsOpp = (def.abilities || []).some(a => (a.effects || []).some(e => e && e.op === 'add_mana' && e.rd && e.rd.colours === 'could_produce' && e.rd.whose === 'opp'));
-  require('./read/modal').parse(def);                                             // each mode's own words (which modes can be chosen)
   // "…: Creatures you control gain indestructible until end of turn. The Ring tempts you." (Boromir): the data drops a closing
   // "The Ring tempts you." sentence that is not an effect of its own; it is put back (runList's ring branch runs it).
   for (const k of ['activated', 'triggers', 'statics']) for (const r of def[k] || []) {
@@ -811,7 +817,7 @@ const KW_TRIG_RECS = new Map();
 function keywordTriggerRecs(k, param) {
   const key = k + '|' + (param == null ? '' : param);
   if (!KW_TRIG_RECS.has(key)) {
-    const stub = { name: k, text: '', keywords: new Map([[k, param == null ? '' : String(param)]]), triggers: [], types: new Set(), subLc: [] };
+    const stub = { name: k, text: '', kwStub: true, keywords: new Map([[k, param == null ? '' : String(param)]]), triggers: [], types: new Set(), subLc: [] };
     keywordTriggers(stub);
     for (const r of stub.triggers) r.granted = true;
     KW_TRIG_RECS.set(key, stub.triggers);
@@ -849,6 +855,18 @@ function keywordTriggers(def) {
       if (!og || og.eliminated) return;
       for (const o of og.pilot.chooseSacrifice(og, og.bf.slice(), Math.min(n, og.bf.length), null)) og.sacrifice(o);
       g.table.settle();
+    });
+  }
+  // Melee (702.121a): "Whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked with a
+  // creature this combat" — players attacked (a planeswalker is not its controller), counted as the trigger resolves; each
+  // instance triggers (a granted one too: Game#kwTrigRecs).
+  if (kw.has('melee')) {
+    add('attack', { or_self: true }, 'Melee', () => true, (g, ctx) => {
+      const s = ctx.src; if (!s || s.zone !== 'battlefield') return;
+      const atts = (g.combat && g.combat.attackers) || [], seen = new Set();
+      for (const a of atts) { if (g.walkerPlan && g.walkerPlan.has(a)) continue; const p = g.table ? g.attackPlan && g.attackPlan.get(a) : g.livingOpps()[0]; if (p && !p.dead) seen.add(p); }
+      const n = seen.size; if (!n) return;
+      g.addMod(s, { p: n, t: n, until: 'eot' }); g.note(`    melee: ${s.def.name} gets +${n}/+${n}`);
     });
   }
   if (kw.has('dethrone')) {
@@ -899,11 +917,60 @@ function keywordTriggers(def) {
   // Exploit: Game#_entered queues EXPLOIT_REC (one per instance, a granted one too); the card data's own copy ("Exploit",
   // "you may sacrifice a creature") goes.
   if (kw.has('exploit')) def.triggers = def.triggers.filter(r => r.keyword || !/^exploit\b/i.test(String(r.a.text || '').trim()));
-  for (const k of ['flanking', 'bushido', 'rampage']) if (kw.has(k)) def.triggers = def.triggers.filter(r => r.keyword || !new RegExp('^(?:art )?' + k + '\\b', 'i').test(String(r.a.text || '').trim()));
+  for (const k of ['flanking', 'bushido', 'rampage', 'poisonous']) if (kw.has(k)) def.triggers = def.triggers.filter(r => r.keyword || !new RegExp('^(?:art )?' + k + '\\b', 'i').test(String(r.a.text || '').trim()));
   if (kw.has('afflict')) def.triggers = def.triggers.filter(r => r.keyword || !/^afflict\b/i.test(String(r.a.text || '').trim()));
   // Enlist (Game#enlist), umbra armor (Game#umbraSave), read ahead (Game#move): read from the keyword; the data's copy goes.
   for (const [k, re] of [['enlist', /^enlist\b/i], ['umbra armor', /^(?:umbra|totem) armor\b/i], ['totem armor', /^(?:umbra|totem) armor\b/i], ['read ahead', /^read ahead\b/i]])
     if (kw.has(k)) for (const z of ['replacements', 'triggers', 'statics']) def[z] = def[z].filter(r => r.keyword || !re.test(String(r.a.text || '').trim()));
+  // P39: soulshift, renown, fading run from read/keyword.js's fields (rd.param, rd.n); the card data's own copies go.
+  const RK = require('./read/keyword');
+  RK.renownTriggers(def);
+  const dropKw = re => { for (const z of ['replacements', 'triggers', 'statics']) if (def[z]) def[z] = def[z].filter(r => r.keyword || !re.test(String(r.a.text || '').trim())); };
+  // Soulshift N (702.46a): "When this creature dies, you may return target Spirit card with mana value N or less from your
+  // graveyard to your hand." One trigger per instance (702.46b); the return is read/reanimate.js's (a target, chosen as it goes
+  // on the stack; none legal: not put on the stack, 603.3d).
+  if (kw.has('soulshift')) {
+    dropKw(/^soulshift\b/i);
+    const r = RK.kw(def, 'soulshift');
+    if (r) for (let i = 0; i < r.n; i++) {
+      const words = `you may return target Spirit card with mana value ${r.param} or less from your graveyard to your hand`;
+      def.triggers.push({ a: { kind: 'triggered', trigger: { event: 'dies', subject: { or_self: true }, controller_scope: 'you' },
+        effects: [{ op: 'return_from_gy', zone_from: 'graveyard', zone_to: 'hand', text: words,
+          target: { who: 'you', object: { sub: ['Spirit'], controller: 'you', zone: 'graveyard', mv_cmp: { op: '<=', n: r.param } }, n_targets: 1 } }],
+        text: `Soulshift ${r.param} (When this creature dies, ${words}.)` }, idx: idx++, keyword: true, soulshift: r.param });
+    }
+  }
+  // Renown N (702.112a): "When this creature deals combat damage to a player, if it isn't renowned, put N +1/+1 counters on
+  // it and it becomes renowned." An intervening if (603.4): checked as it triggers and as it resolves. A new object is not
+  // renowned (Game#move, 400.7). Granted renown (Aragorn) comes here too (Game#kwTrigRecs).
+  if (kw.has('renown')) {
+    dropKw(/^renown\b/i);
+    const r = RK.kw(def, 'renown');
+    if (r) for (let i = 0; i < r.n; i++) {
+      const fresh = (g, ctx) => !!ctx.src && ctx.src.zone === 'battlefield' && !ctx.src.renowned && !!(ctx.evt && ctx.evt.opp);
+      def.triggers.push({ a: { kind: 'triggered', trigger: { event: 'deal_combat_damage', subject: { or_self: true }, controller_scope: 'you' }, effects: [], text: 'Renown ' + r.param },
+        idx: idx++, keyword: true, check: fresh, run: (g, ctx) => {
+          const s = ctx.src; if (!fresh(g, ctx) || (s.home || g) !== g) return;
+          g.addCounter(s, '+1/+1', r.param); s.renowned = true; g.dirty();
+          g.note(`    renown ${r.param}: ${s.def.name} becomes renowned`);
+          g.emit('becomes_renowned', { obj: s, controller: 'you' });
+        } });
+    }
+  }
+  // Fading N (702.32a): "This permanent enters with N fade counters on it" and "At the beginning of your upkeep, remove a fade
+  // counter from this permanent. If you can't, sacrifice the permanent."
+  if (kw.has('fading')) {
+    dropKw(/^fading\b/i);
+    const r = RK.kw(def, 'fading');
+    if (r) {
+      def.entersWith = Object.assign({}, def.entersWith || {}, { fade: r.param * r.n });
+      for (let i = 0; i < r.n; i++) add('upkeep', null, 'Fading', (g, ctx) => ctx.src.zone === 'battlefield', (g, ctx) => {
+        const s = ctx.src; if (s.zone !== 'battlefield') return;
+        if (((s.counters || {}).fade || 0) > 0) { g.addCounter(s, 'fade', -1); g.note(`    fading: a fade counter comes off ${s.def.name} (${(s.counters || {}).fade || 0} left)`); }
+        else { g.note(`    fading: no fade counter to remove; ${s.def.name} is sacrificed`); g.sacrifice(s); }
+      });
+    }
+  }
   if (kw.has('vanishing')) {
     def.entersWith = { time: parseInt(kw.get('vanishing'), 10) || 0 };
     add('upkeep', null, 'Vanishing', (g, ctx) => ctx.src.zone === 'battlefield' && ((ctx.src.counters || {}).time || 0) > 0, (g, ctx) => {

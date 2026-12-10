@@ -551,6 +551,17 @@ class Table {
       const co = !ts.colours.length || ts.colours.some(c => (d.colors || []).includes(c));
       if (ty && co) return true;
     }
+    // "Creature spells can't be countered" (Leyline of Lifeforce): any player's permanent, any player's spell (P44).
+    for (const h of this.games) {
+      if (h.eliminated) continue;
+      for (const o of h.bf) {
+        const ts = RS.rdr(o.def).spellsUncounterableAll;
+        if (!ts || ts.unread || o.neutered || o.faceDown) continue;
+        const ty = !ts.types.length || ts.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)));
+        const co = !ts.colours.length || ts.colours.some(c => (d.colors || []).includes(c));
+        if (ty && co) return true;
+      }
+    }
     return false;
   }
   /** Counter a spell on the stack. Returns false if it cannot be countered. */

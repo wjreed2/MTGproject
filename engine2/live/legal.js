@@ -17,7 +17,8 @@ const { keyOf } = require('./stream');
 const F = require('../sim/filter');
 const { creatureExileEffect, exileCreatureTargets, spellOnly } = require('../sim/effects');
 
-const RA = require('../sim/read/activated');   // P11: an ability's cost and timing (a.rd)
+const RA = require('../sim/read/activated');
+const RC = require('../sim/read/cost');       // P32: cost lines read once   // P11: an ability's cost and timing (a.rd)
 /** Sorcery-speed ability ("Activate only as a sorcery", equip, level up, …): read in read/activated.js. */
 const slowAbility = (rec, def) => !!rec.levelUp || RA.read(rec.a, def).t.sorcery;
 const ALT_LISTED = ['flashback', 'evoke', 'dash', 'blitz', 'spectacle', 'suspend', 'overload'];
@@ -262,85 +263,13 @@ function freeWording(a) {
   const t = String(a.text || '');
   return /without paying (?:its|this spell['’]?s) mana cost/i.test(t) || /\bpay \{0\} rather than pay/i.test(t);
 }
-const NUM_WORD = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
-const LAND_SUB = /^(plains|islands?|swamps?|mountains?|forests?)$/i;
-const landSub = w => w.toLowerCase().replace(/s$/, '').replace(/^plain$/, 'plains');
-/** One part of a substitute cost, read; null when not read. */
-function substPart(t) {
-  t = t.trim().replace(/\.$/, '');
-  let m;
-  t = t.replace(/’/g, "'");
-  if ((m = /^pay (\d+) life$/i.exec(t))) return { kind: 'life', n: +m[1], text: t };
-  if ((m = /^sacrifice (a|an|two|three) (nontoken )?(?:(white|blue|black|red|green) )?creatures?$/i.exec(t)))
-    return { kind: 'sacrifice', n: NUM_WORD[m[1].toLowerCase()], nontoken: !!m[2], colour: m[3] ? COLOUR_WORD[m[3].toLowerCase()] : null, creature: true, text: t };
-  if ((m = /^sacrifice (a|an|two|three) (\w+)$/i.exec(t)) && LAND_SUB.test(m[2])) return { kind: 'sacrifice', n: NUM_WORD[m[1].toLowerCase()], sub: landSub(m[2]), text: t };
-  if ((m = /^exile (a|an|two|three) (white|blue|black|red|green) cards? from your hand$/i.exec(t))) return { kind: 'exile', n: NUM_WORD[m[1].toLowerCase()], colour: COLOUR_WORD[m[2].toLowerCase()], text: t };
-  if ((m = /^return (a|an|two|three) (\w+) you control to (?:its|their) owner'?s hand$/i.exec(t)) && LAND_SUB.test(m[2])) return { kind: 'return', n: NUM_WORD[m[1].toLowerCase()], sub: landSub(m[2]), text: t };
-  if ((m = /^discard (a|an) (\w+) card$/i.exec(t)) && LAND_SUB.test(m[2])) return { kind: 'discard', n: 1, sub: landSub(m[2]), text: t };
-  if (/^tap an untapped creature you control$/i.test(t)) return { kind: 'tap', n: 1, text: t };
-  return null;
-}
-/** One payment of a structured substitute cost (IR p15 `alternative[].pay`), in substPart's shape; null when not read. */
-const PAY_KIND = { sacrifice: 'sacrifice', exile_from_hand: 'exile', return_to_hand: 'return', discard: 'discard', tap_untapped: 'tap', pay_life: 'life' };
-const COLOUR_LETTERS = new Set(['W', 'U', 'B', 'R', 'G']);
-function payPart(p) {
-  const kind = p && PAY_KIND[p.kind];
-  if (!kind) return null;
-  const n = p.n == null ? 1 : +p.n;
-  if (!(n >= 1 && n <= 8)) return null;
-  const what = p.what || {};
-  // only the filters read here: a part with any other (keywords, mana value, power …) is not offered
-  if (Object.keys(what).some(k => !['types', 'colors', 'token', 'sub', 'controller', 'other', 'zone', 'tapped'].includes(k))) return null;
-  if (what.controller && what.controller !== 'you') return null;
-  const colours = what.colors || [];
-  if (colours.length > 1 || colours.some(c => !COLOUR_LETTERS.has(c))) return null;
-  const subs = what.sub || [];
-  if (subs.length > 1) return null;
-  const types = (what.types || []).map(t => String(t).toLowerCase());
-  const words = [kind === 'life' ? `pay ${n} life` : kind === 'exile' ? `exile ${n > 1 ? n : 'a'} ${colours[0] ? Object.keys(COLOUR_WORD).find(k => COLOUR_WORD[k] === colours[0]) + ' ' : ''}card${n > 1 ? 's' : ''} from your hand`
-    : `${kind === 'return' ? 'return' : kind} ${n > 1 ? n : 'a'} ${what.token === false ? 'nontoken ' : ''}${colours[0] ? Object.keys(COLOUR_WORD).find(k => COLOUR_WORD[k] === colours[0]) + ' ' : ''}${subs[0] || types.join(' ') || (kind === 'discard' ? 'other' : 'permanent')}${kind === 'discard' ? ' card' : ''}${n > 1 ? 's' : ''}${kind === 'return' ? ' to hand' : ''}`];
-  return { kind, n, colour: colours[0] || null, nontoken: what.token === false, sub: subs[0] ? String(subs[0]).toLowerCase() : null, types: types.length ? types : null, text: p.text || words[0] };
-}
 /**
- * A cost paid instead of the mana cost ("sacrifice a nontoken blue creature rather than pay this spell's mana cost";
- * "If it's not your turn, you may exile a blue card from your hand rather than …"; "pay 1 life and exile a blue card …"):
- * { parts, cond, text }, or null when it is not such a cost or any part of it is not read (then it is never offered).
- * A pure mana payment ("pay {U} rather than …") is 'alt' / 'free', not this.
+ * A cost paid instead of the mana cost that is not mana ("sacrifice a nontoken blue creature rather than pay this spell's
+ * mana cost"; "If it's not your turn, you may exile a blue card from your hand rather than …"; "pay 1 life and exile a
+ * blue card …"; an evoke pitch, "Evoke—Exile a white card from your hand"): { parts, cond, text, mana, evoke }, or null
+ * when it is not such a cost or any part of it is not read (then it is never offered). Read by read/cost.js (P32).
  */
-function substOf(def) {
-  if (def._subst !== undefined) return def._subst;
-  let out = null;
-  for (const a of (def && def.alternative) || []) {
-    // (filed as free_condition, other, or — newer IR — substitute_cost with a structured `pay`; read from the text either way)
-    if (a.name !== 'free_condition' && a.name !== 'other' && a.name !== 'substitute_cost') continue;
-    // The structured form (substitute_cost with pay[]): read it, and never fall back to the text for it.
-    if (a.name === 'substitute_cost' && Array.isArray(a.pay)) {
-      if (!a.pay.length) continue;                                       // nothing to pay: a Trap's mana cost ('alt') or a free cast ('free')
-      // only a cost paid instead of this spell's mana cost (not Liesa's commander tax, not a cast from the graveyard)
-      const tm = /^(?:(if [^,]+),\s*)?(?:you may\s+)?(.+?)\s+rather than pay(?:ing)? (?:this spell['’]?s|its) mana cost\.?$/i.exec(String(a.text || '').trim());
-      if (!tm || (a.zone_cast_from && a.zone_cast_from !== 'hand')) continue;
-      const mana = String(a.cost || '').trim();
-      if (mana && !/^(\{[^}]+\})+$/.test(mana)) continue;
-      const parts = a.pay.map(payPart);
-      if (parts.some(p => !p)) continue;
-      const ct = String((a.condition && a.condition.text) || '').trim();
-      const cond = tm[1] || (/^if\b/i.test(ct) && !/rather than pay/i.test(ct) ? ct : null);
-      out = { parts, cond, text: tm[2].trim(), mana: mana && mana !== '{0}' ? mana : '', alt: a };
-      break;
-    }
-    const m = /^(?:(if [^,]+),\s*)?(?:you may\s+)?(.+?)\s+rather than pay(?:ing)? (?:this spell['’]?s|its) mana cost\.?$/i.exec(String(a.text || '').trim());
-    if (!m || /\{/.test(m[2])) continue;
-    const parts = m[2].split(/\s*(?:,\s*)?\band\b\s*/i).map(substPart);
-    if (!parts.length || parts.some(p => !p)) continue;
-    const ct = String((a.condition && a.condition.text) || '').trim();
-    // (an IR "condition" that only repeats the cost is none; a real one starts "If")
-    const cond = m[1] || (/^if\b/i.test(ct) && !/rather than pay/i.test(ct) ? ct : null);
-    out = { parts, cond, text: m[2].trim(), alt: a };
-    break;
-  }
-  try { Object.defineProperty(def, '_subst', { value: out, enumerable: false, configurable: true }); } catch (_) {}
-  return out;
-}
+const substOf = def => RC.subst(def);
 /** A substitute cost's condition: read and true; an unread condition is false (never offered on a guess). */
 function substCondition(g, cond) {
   if (!cond) return true;
@@ -378,6 +307,14 @@ function substInfo(g, obj) {
   if (!substReady(g, obj)) return null;
   const sb = substOf(obj.def), base = parseCost(sb.mana || '');
   base.life = sb.parts.filter(p => p.kind === 'life').reduce((n, p) => n + p.n, 0);
+  // An evoke pitch (Solitude, Fury, Endurance): cast evoked (sacrificed as it enters), its pitch paid instead of the evoke cost.
+  if (sb.evoke) {
+    const was = g._pitchEvoke; g._pitchEvoke = obj;
+    let r;
+    try { r = g.castable(obj, 'evoke'); } finally { g._pitchEvoke = was; }
+    if (r && base.life) { r.cost = Object.assign({}, r.cost, { life: (r.cost.life || 0) + base.life }); }
+    return r ? Object.assign(r, { mode: 'evoke', liveMode: 'subst' }) : null;
+  }
   const front = obj.def, alt = Object.create(front); alt.cost = base;
   obj.def = alt;
   let r;
@@ -711,6 +648,8 @@ function whyNotCast(g, obj, mode) {
     if (T.stack.length) return `${name} is a sorcery-speed spell: the stack must be empty`;
     return `${name} is a sorcery-speed spell: only in a main phase`;
   }
+  // "Cast this spell only during combat / before blockers are declared / …" (P44: read/restriction.js timingOf, Game#castTimingWhy)
+  for (const r of def.restrictions || []) if (r.kind === 'cast_timing') { const w = g.castTimingWhy(r, name); if (w) return w; }
   if (def.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') return `${name} has no mana cost: it can only be cast another way`;
   for (const r of def.restrictions || []) if (r.kind === 'cast_only_if' && !/^activate only\b/i.test(String(r.text || '').trim())) return `${name}: ${String(r.text || 'a casting restriction').slice(0, 80)} (the engine does not check this — cast it by hand)`;
   { const w = T.cantCastWhy(g, obj); if (w) return `you can't cast ${name} now (${w})`; }

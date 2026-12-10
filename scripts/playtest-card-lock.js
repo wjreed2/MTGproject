@@ -131,9 +131,19 @@ function partsOf(def) {
     cur = a; walk(a.effects);
     if (out.size === before && !(a.effects || []).length && a.kind !== 'triggered' && a.kind !== 'activated' && a.kind !== 'replacement') out.add('words:' + (a.kind || 'ability'));
   }
-  for (const r of (def && def.restrictions) || []) out.add('restriction:' + ((r && r.kind) || 'other'));
+  for (const r of (def && def.restrictions) || []) {
+    out.add('restriction:' + ((r && r.kind) || 'other'));
+    // P44: a card-level restriction whose words read/restriction.js cardRead leaves unread is never verified by "restriction:<kind>".
+    let cr = null; try { cr = require('../engine2/sim/read/restriction').cardRead(r, def); } catch (_) { cr = null; }
+    if (cr && cr.unread) out.add('words:restriction:' + ((r && r.kind) || 'other'));
+  }
   if (def && (def.additional || []).length) out.add('cost:additional');
   if (def && (def.alternative || []).length) out.add('cost:alternative');
+  // P32: a cost line is not an effect; an additional or alternative cost line read/cost.js leaves unread is never verified
+  // by "cost:additional" / "cost:alternative".
+  { let RC = null; try { RC = require('../engine2/sim/read/cost'); } catch (_) { RC = null; }
+    if (RC && RC.unreadAdditional(def)) out.add('words:cost:additional');
+    if (RC && RC.unreadAlternative(def)) out.add('words:cost:alternative'); }
   if (def && def.keywords && typeof def.keywords.keys === 'function') for (const k of def.keywords.keys()) out.add('keyword:' + String(k).toLowerCase());
   // P38: a printed keyword whose wording read/keyword.js leaves unread is never verified by "keyword:<name>".
   for (const [k] of require('../engine2/sim/read/keyword').unreadOf(def)) out.add('words:keyword:' + k);

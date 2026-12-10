@@ -151,6 +151,7 @@ class FakeRoom {
         this.objects[c.id] = { id: c.id, kind: 'card', owner: seat, faceUp: m.faceUp !== false, face: c.face, tapped: false, x: m.x, z: m.z, rot: m.rot || 0, order: 1 };
         break;
       }
+      case 'card.toPile': { for (const c of this.lift(m.ids)) { const lib = this.libs[m.pileId]; const x = { id: nid('c'), face: c.face, wasUp: c.faceUp }; if (m.position === 'bottom') lib.push(x); else lib.unshift(x); } break; }
       case 'card.flip': for (const id of m.ids) { const o = this.objects[id]; if (o && o.kind === 'card') o.faceUp = m.faceUp == null ? !o.faceUp : !!m.faceUp; } break;
       case 'card.tap': for (const id of m.ids) if (this.objects[id]) this.objects[id].tapped = !!m.tapped; break;
       case 'tracker.adjust': { const t = this.objects[m.id]; if (t) t.values[m.index] += m.delta; break; }
@@ -465,6 +466,25 @@ setInterval(() => {}, 1000);
   }
   await sleep(400);
   check('no echo: the adapter\'s own moves come back as nothing from the person', sent.length === 0, sent);
+
+  console.log('adapter: a reveal is shown face up, then goes back on top');
+  {
+    const { room, A } = await pod();
+    const t0 = 1, lib = room.pileOf(t0, 'library'), shown = [];
+    const name = room.libs[lib.id][2].face.name, n0 = room.libs[lib.id].length;
+    const was = room.handle.bind(room);
+    room.handle = (ws, m) => { was(ws, m); if (m.t === 'obj.move' || m.t === 'card.flip') for (const o of Object.values(room.objects)) if (o.kind === 'card' && o.face && o.face.name === name && o.faceUp) shown.push(o.id); };
+    const s0 = says(room).length;
+    await A.emit({ type: 'reveal', seat: 0, from: 'library', cards: [{ key: '0:90', name }], text: 'Bot 0 reveals ' + name, weight: 1 });
+    await A.emit({ type: 'say', seat: 0, raw: 'x', text: 'Bot 0 reveals ' + name, weight: 1 });
+    await sleep(30);
+    check('reveal: the card comes off the library face up on the table', shown.length > 0, { name });
+    check('…then back on top of the library, face down, and off the table', room.libs[lib.id].length === n0 && room.libs[lib.id][0].face.name === name && room.libs[lib.id][0].wasUp === false && !Object.values(room.objects).some(o => o.kind === 'card' && o.face && o.face.name === name),
+      { top: room.libs[lib.id][0] && room.libs[lib.id][0].face.name, n: room.libs[lib.id].length, n0 });
+    const said = says(room).slice(s0).map(i => i.text);
+    check('…said once (the engine\'s own "reveals" line is not said again)', said.filter(t => t.includes('reveals ' + name)).length === 1, said);
+    A.stop && A.stop();
+  }
 
   console.log('adapter: the person\'s seat, played by their controller');
   {

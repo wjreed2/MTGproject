@@ -144,6 +144,8 @@ function checkedGame(human, opponents, seed, humanSeat, make, cfg, adapterOpts) 
       const { hidden, mine } = names();
       // An ability activated from a hidden zone (ninjutsu, cycling, channel) is announced: its source is public from then on.
       if ((op.type === 'ability' || op.type === 'trigger') && op.card && op.card.name) publicEver.add(op.card.name);
+      // A reveal shows its cards to everyone (Chaos Warp, explore, a dig): public from then on.
+      if (op.type === 'reveal') for (const c of op.cards || []) if (c.name) publicEver.add(c.name);
       if ((op.type === 'move' || op.type === 'cast') && op.to && !['hand', 'library', 'gone'].includes(op.to)) for (const c of op.cards || [op.card]) if (c.name) publicEver.add(c.name);
       // (a face-down card's `real` is the adapter's own, to find the physical card; it is never said or shown — the rest of the op is checked)
       const seen = JSON.stringify(op, (k, v) => (k === 'real' ? undefined : v));
@@ -3986,6 +3988,20 @@ for (const c of require('./fixtures/playtest-cards-ko.json').cards) if (!ALL.has
     check('Hullbreaker Horror (the person’s): its trigger offers up to one mode, and the person can choose the permanent mode and target Sol Ring', !!modes && modes.min === 0 && modes.max === 1 && !!target && /permanent/i.test(target.text) && at(T, 0, 'Sol Ring') === 'hand', { modes: modes && { min: modes.min, max: modes.max, text: modes.text }, target: target && target.text, ring: at(T, 0, 'Sol Ring'), refused: refusals(A) });
   }
   const after = [1, 2].map(seed => sim.tracePod(batchPod, { seed }).lines.join('\n'));
+  {
+    // Chaos Warp cast by the person at the AI's Hill Giant: its owner reveals the top card, and the table gets a reveal op naming it.
+    let done = 0;
+    const { T, A } = scenario(deckOf(['Chaos Warp'], 'Mountain'), [deckOf(['Hill Giant'], 'Island')],
+      { 0: { battlefield: ['Mountain', 'Mountain', 'Mountain'], hand: ['Chaos Warp'] }, 1: { battlefield: ['Hill Giant'] } },
+      { turn(ctx, A) {
+        if (ctx.kind !== 'turn' || ctx.phase !== 'main1' || ctx.round !== 1 || done) return null; done = 1;
+        const hg = A.T.games[1].bf.find(o => o.def.name === 'Hill Giant');
+        return { type: 'cast', card: { name: 'Chaos Warp' }, targets: [keyOf(hg)] };
+      } }, { maxTurns: 1 });
+    const rv = A.ops.filter(op => op.type === 'reveal');
+    check('Chaos Warp: a reveal op for the owner\'s top card, naming it, said to everyone', rv.length === 1 && rv[0].seat === 1 && rv[0].from === 'library' && !!rv[0].cards[0].name && !rv[0].private && /reveals /.test(rv[0].text),
+      { rv: rv.map(op => op.text), refused: refusals(A), hg: at(T, 1, 'Hill Giant') });
+  }
   check('batch traces identical before and after loading and running the live driver', after.every((t, k) => t === batchBefore[k]));
   if (batches) reportBatches(await batches);
   console.log(`\n${passed} passed, ${failed} failed`);
