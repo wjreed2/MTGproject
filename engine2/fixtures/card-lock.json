@@ -4524,10 +4524,6 @@
      "the deck check never saw this work: Search your library for up to two land cards, put them onto the battlefield tapped, then shuffle.",
      "the deck check never saw this work: Then if you control three or more Deserts, create two 2/2 black Zombie creature tokens."
     ],
-    "Map the Frontier": [
-     "the deck check never saw this work: Search your library for up to two basic land cards and/or Desert cards, put them onto the battlefield tapped, then shuffle.",
-     "the engine can't yet do: Search your library for up to two basic land cards and/or Desert cards, put them onto the battlefield tapped, then shuffle."
-    ],
     "Sand Scout": [
      "the deck check never saw this work: When this creature enters, if an opponent controls more lands than you, search your library for a Desert card, put it onto the battlefield tapped, then shuffle.",
      "the deck check never saw this work: Whenever one or more land cards are put into your graveyard from anywhere, create a 1/1 red, green, and white Sand Warrior creature token."

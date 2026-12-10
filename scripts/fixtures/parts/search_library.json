@@ -3790,6 +3790,256 @@
      "Hill Giant"
     ]
    }
+  },
+  {
+   "card": "Daru Cavalier",
+   "variation": "find: a card named ~ (the data's own words lost the name)",
+   "text": "When this creature enters, you may search your library for a card named Daru Cavalier, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Daru Cavalier"
+    },
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Daru Cavalier"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand"
+     ]
+    },
+    {
+     "fire": "me:Daru Cavalier",
+     "accept": true
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Daru Cavalier x2",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Wretched Throng",
+   "variation": "find: a card named ~ on a dies trigger",
+   "text": "When this creature dies, you may search your library for a card named Wretched Throng, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Wretched Throng"
+    },
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Wretched Throng"
+      ]
+     }
+    },
+    {
+     "leave": "me:Wretched Throng"
+    },
+    {
+     "count": {
+      "me:hand": 1
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Wretched Throng x2",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Circuitous Route",
+   "variation": "find: basic land cards and/or Gate cards (one of each)",
+   "text": "Search your library for up to two basic land cards and/or Gate cards, put them onto the battlefield tapped, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Hill Giant",
+       "Azorius Guildgate",
+       "Forest"
+      ]
+     }
+    },
+    {
+     "cast": "me:Circuitous Route"
+    },
+    {
+     "where": {
+      "me:Azorius Guildgate": "battlefield",
+      "me:Forest": "battlefield",
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "isTapped": {
+      "me:Azorius Guildgate": true
+     }
+    }
+   ],
+   "decks": {
+    "me": [
+     "Hill Giant",
+     "Azorius Guildgate",
+     "Forest"
+    ]
+   }
+  },
+  {
+   "card": "Shard Convergence",
+   "variation": "find: one of each of four descriptions (a Plains, an Island, a Swamp, and a Mountain card)",
+   "text": "Search your library for a Plains card, an Island card, a Swamp card, and a Mountain card. Reveal those cards, put them into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Forest",
+       "Plains",
+       "Island",
+       "Swamp",
+       "Mountain"
+      ]
+     }
+    },
+    {
+     "cast": "me:Shard Convergence"
+    },
+    {
+     "where": {
+      "me:Plains": "hand",
+      "me:Island": "hand",
+      "me:Swamp": "hand",
+      "me:Mountain": "hand",
+      "me:Forest": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Forest",
+     "Plains",
+     "Island",
+     "Swamp",
+     "Mountain"
+    ]
+   }
+  },
+  {
+   "card": "Conflux",
+   "variation": "find: one card of each colour (five descriptions, the data's five text-less pieces read as one)",
+   "text": "Search your library for a white card, a blue card, a black card, a red card, and a green card. Reveal those cards, put them into your hand, then shuffle.",
+   "steps": [
+    {
+     "search": {
+      "me": [
+       "Sol Ring",
+       "Serra Angel",
+       "Counterspell",
+       "Doom Blade",
+       "Lightning Bolt",
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "cast": "me:Conflux"
+    },
+    {
+     "where": {
+      "me:Serra Angel": "hand",
+      "me:Counterspell": "hand",
+      "me:Doom Blade": "hand",
+      "me:Lightning Bolt": "hand",
+      "me:Llanowar Elves": "hand",
+      "me:Sol Ring": "library"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 5
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Sol Ring",
+     "Serra Angel",
+     "Counterspell",
+     "Doom Blade",
+     "Lightning Bolt",
+     "Llanowar Elves"
+    ]
+   }
+  },
+  {
+   "card": "Night Dealings",
+   "variation": "find: a nonland card with mana value X (X theft counters removed)",
+   "text": "{2}{B}{B}, Remove X theft counters from this enchantment: Search your library for a nonland card with mana value X, reveal it, put it into your hand, then shuffle.",
+   "steps": [
+    {
+     "put": "me:Night Dealings",
+     "counters": {
+      "theft": 4
+     }
+    },
+    {
+     "search": {
+      "me": [
+       "Serra Angel",
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "activate": "me:Night Dealings",
+     "x": 4
+    },
+    {
+     "where": {
+      "me:Hill Giant": "hand",
+      "me:Serra Angel": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "me": [
+     "Serra Angel",
+     "Hill Giant"
+    ]
+   }
   }
  ]
 }
