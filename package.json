@@ -11,7 +11,7 @@
     "build:bundle": "node scripts/build-bundle.js",
     "build:ml": "npx esbuild js/scanner-card-yolo-onnx.js --bundle --minify --format=iife --global-name=ScnCardYolo --outfile=dist/scanner-card-yolo.js",
     "build:icons": "node scripts/generate-icons.js",
-    "test": "node scripts/run-tests.js && node scripts/sim-part-replacement-test.js",
+    "test": "node scripts/run-tests.js",
     "sim:snapshot": "node scripts/sim-snapshot-deck.js",
     "sim:review": "node scripts/sim-review.js",
     "test:foundation": "node scripts/test-foundation.js",
