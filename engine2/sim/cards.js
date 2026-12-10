@@ -258,6 +258,7 @@ function buildDef(entry) {
   }
   require('./read/prevent_damage').parse(def);  // P22: every prevention / redirection wording (how much, to whom, from which sources, what follows), read once (e.rd, def.rdPrev)
   require('./read/regenerate').parse(def);      // P22: which permanent a regeneration shield goes on (e.rd)
+  require('./read/modal').parse(def);           // P43: every modal effect: modes, how many, who chooses, when, costs (e.rd); after the readers that claim a modal (rdUnless, rdOnly)
   require('./read/replacement').parse(def);     // P22: every replacement ability (a.rdRep, def.rdReps: zone changes, draws, auto-regeneration)
   // P24: every granted ability (who gets it, for how long, what it is), read once (e.rd). Last: the quoted ability's own
   // effects are read again by the readers above, with the quoted words as their ability's text.
@@ -439,14 +440,17 @@ function altKeywordOptions(def) {
 function castOptions(def, entry) {
   def.opt = {};
   altKeywordOptions(def);
-  for (const kw of ['buyback', 'replicate', 'entwine', 'offspring', 'squad']) {
+  for (const kw of ['buyback', 'replicate', 'entwine', 'offspring', 'squad', 'escalate']) {
     if (!def.keywords.has(kw) && !(def.additional || []).some(x => new RegExp('^' + kw + '\\b', 'i').test(String(x.text || '').trim()))) continue;
     const t = kwCostText(def, kw);
     def.opt[kw] = t ? parseOptCost(t) : null;
     if (!def.opt[kw]) def.optUnread = (def.optUnread || []).concat(kw + ' cost not read: ' + (t || '(none)'));
     const own = r => new RegExp('^' + kw + '\\b', 'i').test(String(r.a ? r.a.text || '' : r.text || '').trim());
-    def.additional = def.additional.filter(ac => !own(ac));
-    def.statics = def.statics.filter(r => !own(r)); def.replacements = def.replacements.filter(r => !own(r));
+    // Escalate (P43): the data may file its cost as a plain additional cost ("Tap an untapped creature you control", Collective
+    // Effort) and the spell's own modes under a text that starts with the keyword line: the cost goes, the modes stay.
+    const escCost = ac => kw === 'escalate' && t && String(ac.text || '').trim().toLowerCase().replace(/\.$/, '') === String(t).trim().toLowerCase().replace(/\.$/, '');
+    def.additional = def.additional.filter(ac => !own(ac) && !escCost(ac));
+    def.statics = def.statics.filter(r => !own(r) || (kw === 'escalate' && (r.a.effects || []).some(e => e && e.op === 'modal'))); def.replacements = def.replacements.filter(r => !own(r));
     // Buyback as a clause of the spell ("…if the buyback cost was paid, put it into your hand"): applied by the kernel.
     if (kw === 'buyback') for (const r of def.statics) if (r.a.effects) r.a.effects = r.a.effects.filter(e => !/buyback cost was paid/i.test(String((e.condition && e.condition.text) || '')));
   }
@@ -469,7 +473,6 @@ function castOptions(def, entry) {
   require('./gift').parse(def);               // gift (702.174)
   require('./read/add_mana').parse(def);      // which colours each "Add …" makes, read once (any colour is not the commander's identity)
   def.manaReadsOpp = (def.abilities || []).some(a => (a.effects || []).some(e => e && e.op === 'add_mana' && e.rd && e.rd.colours === 'could_produce' && e.rd.whose === 'opp'));
-  require('./read/modal').parse(def);                                             // each mode's own words (which modes can be chosen)
   // "…: Creatures you control gain indestructible until end of turn. The Ring tempts you." (Boromir): the data drops a closing
   // "The Ring tempts you." sentence that is not an effect of its own; it is put back (runList's ring branch runs it).
   for (const k of ['activated', 'triggers', 'statics']) for (const r of def[k] || []) {

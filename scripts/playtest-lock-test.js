@@ -21,7 +21,7 @@ console.log('card lock');
     { kind: 'activated', text: '{T}: This creature deals 1 damage to any target.', effects: [{ op: 'damage', n: { kind: 'fixed', value: 1 }, target: { who: 'any', n_targets: 1 }, text: 'This creature deals 1 damage to any target.' }] }, { kind: 'static', text: 'This creature has flying.', effects: [{ op: 'grant_keyword', keyword: 'flying', target: { who: 'you', object: { or_self: true } }, duration: 'permanent' }] }, { kind: 'replacement', effects: [] }, { kind: 'static', effects: [] }],
     restrictions: [{ kind: 'enters_tapped', text: 'This creature enters tapped.' }], additional: [{}] };
   const ps = [...L.partsOf(def)].sort().join(',');
-  check('a card\'s parts: every effect type at any depth, its triggers, activation, keywords, replacements, restrictions, costs, words-only abilities', ps === 'activated,branch,cost:additional,damage,draw,grant_keyword,keyword:flying,modal,pump,replacement,restriction:enters_tapped,trigger:etb,words:static', ps);
+  check('a card\'s parts: every effect type at any depth, its triggers, activation, keywords, replacements, restrictions, costs, words-only abilities', ps === 'activated,branch,cost:additional,damage,draw,grant_keyword,keyword:flying,modal,pump,replacement,restriction:enters_tapped,trigger:etb,words:modal,words:static', ps);
   const all = new Set(ps.split(','));
   check('verified needs every part verified', L.cleanState(def, all, new Set(), true) === 'verified' && L.cleanState(def, new Set([...all].filter(p => p !== 'pump')), new Set(), true) === 'ran');
   check('a card the reading check flags is not verified', L.cleanState(def, all, new Set(['t']), true) === 'ran');

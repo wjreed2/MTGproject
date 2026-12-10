@@ -1924,6 +1924,17 @@ function makePilot(options) {
         const vs = m.modes.options.map(o => { const v = effects.estimate(g, o, ctx); return v <= 0 && aimed(o) ? 0.5 : v; });
         return vs.every(v => v >= 0) && vs.reduce((a, b) => a + b, 0) > 0 ? 1 : 0;
       }
+      // Escalate (702.120a): one more mode for each payment, as many as there are modes worth having (estimate > 0, or a mode
+      // aimed at a target that is there) beyond the first, its parts other than mana as above.
+      if (kind === 'escalate') {
+        const m = effs.find(e => e.op === 'modal' && e.modes && e.modes.options);
+        if (!m) return 0;
+        const aimed = o => o.length && o.some(e => e.target && e.target.n_targets) && (!g.targetsAvailable || g.targetsAvailable(o, obj));
+        const good = m.modes.options.filter(o => effects.estimate(g, o, ctx) > 0 || aimed(o)).length;
+        let k = Math.min(max, Math.max(0, good - 1));
+        while (k > 0 && !partsOk(k)) k--;
+        return k;
+      }
       if (kind === 'replicate') {
         if (effs.some(e => e.op === 'counter_spell') || (!d.isPermanent && effects.estimate(g, effs, ctx) < 0)) return 0;
         let k = Math.min(max, 3);
@@ -1939,25 +1950,39 @@ function makePilot(options) {
       const ready = o => (g.phase === 'main1' && !o.tapped ? 1 : 0);
       return cands.slice().sort((a, b) => (g.isCreature(a) ? 1 : 0) - (g.isCreature(b) ? 1 : 0) || ready(b) - ready(a) || basic(b) - basic(a))[0] || null;
     },
+    /**
+     * Which modes (effects.pickModes sets e.modes: legal, min, max, repeat, against; read/modal.js e.rd). The modes worth
+     * most by effects.estimate, at least `min` and at most `max`; a mode that may be chosen more than once (repeat) is
+     * taken again while it is the best. Chosen for an opponent's spell ("An opponent chooses one", `against`): the mode
+     * worth least to its controller. "Up to" / "any number": only modes worth something (none is legal).
+     */
     chooseModes(g, e, ctx) {
+      const rd = e.rd || {}, M = e.modes || {};
+      // Spree: the modes were chosen, and paid for, as the spell was cast.
+      if (rd.cost === 'spree' && ctx && ctx.src && ctx.src.spreePicks) return ctx.src.spreePicks;
+      const legal = M.legal || (M.options || []).map((_, i) => i);
       // Transmutation Font: its tutor needs tokens with different names: make one it does not have yet.
-      if (ctx && ctx.src && /\byour choice of\b/i.test(ctx.abilityText || '') && /tokens with different names/i.test(ctx.src.def.text || '') && e.modes && e.modes.options) {
+      if (rd.diffNames && rd.form === 'choice') {
         const have = new Set(g.bf.filter(o => o.isToken).map(o => o.def.name.toLowerCase()));
-        const i = e.modes.options.findIndex(opt => opt.some(x => x.op === 'create_token' && x.token && !have.has(String(x.token.name || '').toLowerCase())));
+        const i = M.options.findIndex(opt => opt.some(x => x.op === 'create_token' && x.token && !have.has(String(x.token.name || '').toLowerCase())));
         if (i >= 0) return [i];
       }
-      // Spree: the modes were chosen, and paid for, as the spell was cast.
-      if (ctx && ctx.src && ctx.src.spreePicks && ctx.src.def.keywords.has('spree')) return ctx.src.spreePicks;
       // A Treasure is mana and fixing; a Food is 3 life for {2}: between otherwise equal modes take the Treasure,
       // unless the deck is one that eats (a permanent out that cares about Food).
-      const foodDeck = g.bf.some(o => /\bfood\b/i.test(o.def.text || '') && !/create a food token\.?$/i.test((o.def.text || '').trim()) && o.def.name !== (ctx.src && ctx.src.def.name));
+      const foodDeck = g.bf.some(o => /\bfood\b/i.test(o.def.text || '') && !/create a food token\.?$/i.test((o.def.text || '').trim()) && o.def.name !== (ctx && ctx.src && ctx.src.def.name));
       const tie = o => { const t = o.length === 1 && o[0].op === 'create_token' && o[0].token ? String(o[0].token.name || '') : ''; return /^treasure$/i.test(t) ? (foodDeck ? 0 : 0.5) : /^food$/i.test(t) && foodDeck ? 0.5 : 0; };
-      const opts = e.modes.options.map((o, i) => ({ i, v: effects.estimate(g, o, ctx) + tie(o) })).filter(o => !e.modes.legal || e.modes.legal.includes(o.i)).sort((a, b) => b.v - a.v);      // modes.legal: the modes with a legal target (effects.legalModes)
-      const upToOne = /\bchoose up to one\b/i.test(e.text || '');
-      const picks = opts.filter(o => o.v > 0).slice(0, Math.max(1, e.modes.choose || 1));
-      // "you may choose two instead" (Flame of Anor): a second mode costs nothing, so take it unless it hurts
-      if (e.modes.upTo) for (const o of opts) if (picks.length < e.modes.choose && !picks.includes(o) && o.v >= 0) picks.push(o);
-      return (picks.length ? picks : upToOne ? [] : opts.slice(0, 1)).map(o => o.i);
+      const sign = M.against ? -1 : 1;
+      const opts = M.options.map((o, i) => ({ i, v: sign * (effects.estimate(g, o, ctx) + tie(o)) })).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
+      const max = M.max != null ? M.max : Math.max(1, M.choose || 1), min = M.min != null ? Math.min(M.min, max) : max;
+      const picks = [];
+      if (M.repeat) { const best = opts[0]; while (best && picks.length < max && (best.v > 0 || picks.length < min)) picks.push(best); }
+      else {
+        for (const o of opts) if (picks.length < max && o.v > 0) picks.push(o);
+        for (const o of opts) if (picks.length < min && !picks.includes(o)) picks.push(o);
+        // "you may choose two instead" (Flame of Anor): a second mode costs nothing, so take it unless it hurts
+        if (M.free) for (const o of opts) if (picks.length < max && !picks.includes(o) && o.v >= 0) picks.push(o);
+      }
+      return picks.map(o => o.i);
     },
     /** Satya's copy: keep it for its mana value in energy when that leaves some energy for the rest of the deck. */
     keepTokenForEnergy(g, o, need) { const e = (g.you.pcounters || {}).energy || 0; return e >= need && (e - need >= 2 || o.def.mv >= 4); },
