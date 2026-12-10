@@ -151,8 +151,7 @@
     ],
     "Blacksmith's Skill": [
      "the deck check never saw this work: If it's an artifact creature, it gets +2/+2 until end of turn.",
-     "the deck check never saw this work: Target permanent gains hexproof and indestructible until end of turn.",
-     "the engine can't yet do: If it's an artifact creature, it gets +2/+2 until end of turn."
+     "the deck check never saw this work: Target permanent gains hexproof and indestructible until end of turn."
     ],
     "Dreadmaw's Ire": [
      "the deck check never saw this work: Until end of turn, target attacking creature gets +2/+2 and gains trample and \"Whenever this creature deals combat damage to a player, destroy target artifact that player controls.\""
@@ -206,8 +205,7 @@
      "the deck check never saw this work: If you're the monarch, create a 4/4 white Angel creature token with flying instead."
     ],
     "Emeria Shepherd": [
-     "the deck check never saw this work: If that land is a Plains, you may return that nonland permanent card to the battlefield instead.",
-     "the engine can't yet do: If that land is a Plains, you may return that nonland permanent card to the battlefield instead."
+     "the deck check never saw this work: If that land is a Plains, you may return that nonland permanent card to the battlefield instead."
     ],
     "Emeria, the Sky Ruin": [
      "the deck check never saw this work: At the beginning of your upkeep, if you control seven or more Plains, you may return target creature card from your graveyard to the battlefield."
@@ -256,9 +254,7 @@
      "the deck check never saw this work: Whenever this Vehicle attacks, if defending player controls more lands than you, search your library for a basic Plains card, put it onto the battlefield tapped, then shuffle."
     ],
     "Born to Drive": [
-     "the deck check never saw this work: As long as enchanted permanent is a creature, it gets +1/+1 for each creature and/or Vehicle you control.",
-     "the deck check never saw this work: Channel — {2}{W}, Discard this card: Create two 1/1 colorless Pilot creature tokens with \"This token crews Vehicles as though its power were 2 greater.\"",
-     "the engine can't yet do: As long as enchanted permanent is a creature, it gets +1/+1 for each creature and/or Vehicle you control."
+     "the deck check never saw this work: Channel — {2}{W}, Discard this card: Create two 1/1 colorless Pilot creature tokens with \"This token crews Vehicles as though its power were 2 greater.\""
     ],
     "Cybership": [
      "the deck check never saw this work: Whenever this Vehicle deals combat damage to a player, put the top two cards of that player's library onto the battlefield face down under your control."
@@ -315,8 +311,7 @@
     ],
     "Reckoner Bankbuster": [
      "the deck check never saw this work: Then if there are no charge counters on this Vehicle, create a Treasure token and a 1/1 colorless Pilot creature token with \"This token crews Vehicles as though its power were 2 greater.\"",
-     "the deck check never saw this work: {2}, {T}, Remove a charge counter from this Vehicle: Draw a card.",
-     "the engine can't yet do: Then if there are no charge counters on this Vehicle, create a Treasure token and a 1/1 colorless Pilot creature token with \"This token crews Vehicles as though its power were 2 greater.\""
+     "the deck check never saw this work: {2}, {T}, Remove a charge counter from this Vehicle: Draw a card."
     ],
     "Rite of Oblivion": [
      "the deck check never saw this work: Flashback {2}{W}{B} (You may cast this card from your graveyard for its flashback cost and any additional costs. Then exile it.)"
@@ -516,8 +511,6 @@
      "the engine can't yet do: {1}{R}, Remove a time counter from a permanent you control or suspended card you own: This creature gets +2/+0 until end of turn."
     ],
     "Rotating Fireplace": [
-     "the deck check never saw this work: {4}, {T}: Time travel.",
-     "the engine can't yet do: {4}, {T}: Time travel.",
      "the engine can't yet do: {T}: Add an amount of {C} equal to the number of time counters on this artifact."
     ],
     "Rousing Refrain": [
@@ -539,9 +532,7 @@
      "the engine can't yet do: Into the TARDIS — Whenever The Ninth Doctor becomes untapped during your untap step, you get an additional upkeep step after this step."
     ],
     "The Tenth Doctor": [
-     "the deck check never saw this work: Allons-y! — Whenever you attack, exile cards from the top of your library until you exile a nonland card. Put three time counters on it. If it doesn't have suspend, it gains suspend. Timey-Wimey — {7}: Time travel three times. Activate only as a sorcery.",
      "the deck check never saw this work: If it doesn't have suspend, it gains suspend.",
-     "the deck check never saw this work: Timey-Wimey — {7}: Time travel three times.",
      "the deck check never saw this work: — Whenever you attack, exile cards from the top of your library until you exile a nonland card.",
      "the engine can't yet do: Allons-y! — Whenever you attack, exile cards from the top of your library until you exile a nonland card. Put three time counters on it. If it doesn't have suspend, it gains suspend. Timey-Wimey — {7}: Time travel three times. Activate only as a sorcery."
     ],
@@ -793,8 +784,7 @@
    "problems": {
     "Blacksmith's Skill": [
      "the deck check never saw this work: If it's an artifact creature, it gets +2/+2 until end of turn.",
-     "the deck check never saw this work: Target permanent gains hexproof and indestructible until end of turn.",
-     "the engine can't yet do: If it's an artifact creature, it gets +2/+2 until end of turn."
+     "the deck check never saw this work: Target permanent gains hexproof and indestructible until end of turn."
     ],
     "Esper Sentinel": [
      "the deck check never saw this work: Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is this creature's power."
@@ -1038,9 +1028,6 @@
      "the deck check never saw this work: Whenever an opponent attacks another one of your opponents, you and the attacking player each draw a card and lose 1 life.",
      "the deck check never saw this work: Whenever you attack a player, tap target creature that player controls and goad it.",
      "the engine can't yet do: Whenever an opponent attacks another one of your opponents, you and the attacking player each draw a card and lose 1 life."
-    ],
-    "Kardur, Doomscourge": [
-     "the deck check never saw this work: Whenever an attacking creature dies, each opponent loses 1 life and you gain 1 life."
     ],
     "Kazuul, Tyrant of the Cliffs": [
      "the deck check never saw this work: Whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red Ogre creature token unless that creature's controller pays {3}.",
@@ -1313,10 +1300,7 @@
      "the deck check never saw this work: You may play them this turn."
     ],
     "Chaos Dragon": [
-     "the deck check never saw this work: At the beginning of combat on your turn, each player rolls a d20.",
-     "the deck check never saw this work: If one or more opponents had the highest result, this creature can't attack those players or planeswalkers they control this combat.",
-     "the engine can't yet do: At the beginning of combat on your turn, each player rolls a d20.",
-     "the engine can't yet do: If one or more opponents had the highest result, this creature can't attack those players or planeswalkers they control this combat."
+     "the deck check never saw this work: If one or more opponents had the highest result, this creature can't attack those players or planeswalkers they control this combat."
     ],
     "Circuits Act": [
      "the deck check never saw this work: Roll three six-sided dice.",
@@ -1412,14 +1396,11 @@
      "the engine can't yet do: If the result is greater than the damage dealt or the result is 12, double the number of +1/+1 counters on that creature."
     ],
     "The Deck of Many Things": [
-     "the deck check never saw this work: 10—19 | Draw two cards.",
      "the deck check never saw this work: 1—9 | Return a card at random from your graveyard to your hand.",
      "the deck check never saw this work: 20 | Put a creature card from any graveyard onto the battlefield under your control.",
      "the deck check never saw this work: If the result is 0 or less, discard your hand.",
      "the deck check never saw this work: When that creature dies, its owner loses the game.",
-     "the deck check never saw this work: {2}, {T}: Roll a d20 and subtract the number of cards in your hand.",
-     "the engine can't yet do: If the result is 0 or less, discard your hand.",
-     "the engine can't yet do: {2}, {T}: Roll a d20 and subtract the number of cards in your hand."
+     "the engine can't yet do: 1—9 | Return a card at random from your graveyard to your hand."
     ],
     "Thunderwave": [
      "the deck check never saw this work: 10—19 | You may choose a creature.",
@@ -1458,8 +1439,8 @@
      "the deck check never saw this work: Choose target spell or ability with one or more targets.",
      "the deck check never saw this work: Roll a d20 and add the greatest power among creatures you control.",
      "the deck check never saw this work: You may choose new targets for the copy.",
-     "the engine can't yet do: Choose target spell or ability with one or more targets.",
-     "the engine can't yet do: Roll a d20 and add the greatest power among creatures you control."
+     "the engine can't yet do: 1—14 | You may choose new targets for that spell or ability.",
+     "the engine can't yet do: Choose target spell or ability with one or more targets."
     ]
    }
   },
@@ -1500,8 +1481,7 @@
      "the deck check never saw this work: Whenever you cast a spell that targets only a single artifact or creature you control, create a token that's a copy of that artifact or creature, except it's not legendary."
     ],
     "Vivien, Champion of the Wilds": [
-     "the deck check never saw this work: For as long as it remains exiled, you may cast it if it's a creature spell.",
-     "the engine can't yet do: For as long as it remains exiled, you may cast it if it's a creature spell."
+     "the deck check never saw this work: For as long as it remains exiled, you may cast it if it's a creature spell."
     ]
    }
   },
@@ -1898,7 +1878,8 @@
      "the deck check never saw this work: When you cast this spell, amass Orcs 5, mill five cards, then return a creature card from your graveyard to the battlefield.",
      "the deck check never saw this work: When you cast this spell, amass Orcs 5, mill five cards, then return a creature card from your graveyard to the battlefield. Trample Whenever a commander an opponent controls dies, the Ring tempts you.",
      "the deck check never saw this work: Whenever a commander an opponent controls dies, the Ring tempts you.",
-     "the engine can't yet do: When you cast this spell, amass Orcs 5, mill five cards, then return a creature card from your graveyard to the battlefield. Trample Whenever a commander an opponent controls dies, the Ring tempts you."
+     "the engine can't yet do: When you cast this spell, amass Orcs 5, mill five cards, then return a creature card from your graveyard to the battlefield. Trample Whenever a commander an opponent controls dies, the Ring tempts you.",
+     "the engine can't yet do: Whenever a commander an opponent controls dies, the Ring tempts you."
     ],
     "Sauron, the Necromancer": [
      "the deck check never saw this work: At the beginning of the next end step, exile that token unless Sauron is your Ring-bearer.",
@@ -2011,8 +1992,10 @@
      "the engine can't yet do: Round up each time."
     ],
     "Tergrid, God of Fright": [
+     "the deck check never saw this work: Whenever an opponent sacrifices a nontoken permanent or discards a permanent card, you may put that card from a graveyard onto the battlefield under your control.",
      "the deck check never saw this work: {3}{B}: Untap Tergrid's Lantern.",
-     "the deck check never saw this work: {T}: Target player loses 3 life unless they sacrifice a nonland permanent of their choice or discard a card."
+     "the deck check never saw this work: {T}: Target player loses 3 life unless they sacrifice a nonland permanent of their choice or discard a card.",
+     "the engine can't yet do: Whenever an opponent sacrifices a nontoken permanent or discards a permanent card, you may put that card from a graveyard onto the battlefield under your control."
     ],
     "Vona's Hunger": [
      "the deck check never saw this work: Each opponent sacrifices a creature of their choice."
@@ -2208,10 +2191,7 @@
      "the deck check never saw this work: {3}{G}: Put a +1/+1 counter on target creature."
     ],
     "Howlpack Piper": [
-     "the deck check never saw this work: If it's a Wolf or Werewolf, untap this creature.",
-     "the deck check never saw this work: Whenever this creature enters or transforms into Wildsong Howler, look at the top six cards of your library.",
-     "the deck check never saw this work: {1}{G}, {T}: You may put a creature card from your hand onto the battlefield.",
-     "the engine can't yet do: If it's a Wolf or Werewolf, untap this creature."
+     "the deck check never saw this work: Whenever this creature enters or transforms into Wildsong Howler, look at the top six cards of your library."
     ],
     "Huntmaster of the Fells": [
      "the deck check never saw this work: At the beginning of each upkeep, if a player cast two or more spells last turn, transform this creature.",
@@ -2286,10 +2266,7 @@
      "the deck check never saw this work: Discard a card: Exile the top two cards of your library."
     ],
     "Clout of the Dominus": [
-     "the deck check never saw this work: As long as enchanted creature is blue, it gets +1/+1 and has shroud.",
-     "the deck check never saw this work: As long as enchanted creature is red, it gets +1/+1 and has haste.",
-     "the engine can't yet do: As long as enchanted creature is blue, it gets +1/+1 and has shroud.",
-     "the engine can't yet do: As long as enchanted creature is red, it gets +1/+1 and has haste."
+     "the deck check never saw this work: As long as enchanted creature is red, it gets +1/+1 and has haste."
     ],
     "Crackle with Power": [
      "the deck check never saw this work: Crackle with Power deals five times X damage to each of up to X targets.",
@@ -2301,6 +2278,7 @@
     ],
     "Finale of Revelation": [
      "the deck check never saw this work: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game.",
+     "the engine can't yet do: Draw X cards. If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game. Exile Finale of Revelation.",
      "the engine can't yet do: If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game."
     ],
     "Simian Spirit Guide": [
@@ -2388,7 +2366,6 @@
     ],
     "Helm of the Ghastlord": [
      "the deck check never saw this work: As long as enchanted creature is black, it gets +1/+1 and has \"Whenever this creature deals damage to an opponent, that player discards a card.\"",
-     "the deck check never saw this work: As long as enchanted creature is blue, it gets +1/+1 and has \"Whenever this creature deals damage to an opponent, draw a card.\"",
      "the engine can't yet do: As long as enchanted creature is black, it gets +1/+1 and has \"Whenever this creature deals damage to an opponent, that player discards a card.\"",
      "the engine can't yet do: As long as enchanted creature is blue, it gets +1/+1 and has \"Whenever this creature deals damage to an opponent, draw a card.\""
     ],
@@ -2648,6 +2625,7 @@
     "Ugin, the Ineffable": [
      "the deck check never saw this work: When that token leaves the battlefield, put the exiled card into your hand.",
      "the deck check never saw this work: −3: Destroy target permanent that's one or more colors.",
+     "the engine can't yet do: When that token leaves the battlefield, put the exiled card into your hand.",
      "the engine can't yet do: −3: Destroy target permanent that's one or more colors."
     ],
     "Ugin, the Spirit Dragon": [
@@ -2764,8 +2742,7 @@
     ],
     "Mechanized Production": [
      "the deck check never saw this work: At the beginning of your upkeep, create a token that's a copy of enchanted artifact.",
-     "the deck check never saw this work: Then if you control eight or more artifacts with the same name as one another, you win the game.",
-     "the engine can't yet do: Then if you control eight or more artifacts with the same name as one another, you win the game."
+     "the deck check never saw this work: Then if you control eight or more artifacts with the same name as one another, you win the game."
     ],
     "Palace Siege": [
      "the deck check never saw this work: • Dragons — At the beginning of your upkeep, each opponent loses 2 life and you gain 2 life."
@@ -2970,7 +2947,8 @@
      "the engine can't yet do: When this creature dies, create three 3/3 colorless Phyrexian Golem artifact creature tokens. Encore {12} ({12}, Exile this card from your graveyard: For each opponent, create a token copy that attacks that opponent this turn if able. They gain haste. Sacrifice them at the beginning of the next end step. Activate only as a sorcery.)"
     ],
     "Scrap Trawler": [
-     "the deck check never saw this work: Whenever this creature dies or another artifact you control is put into a graveyard from the battlefield, return to your hand target artifact card in your graveyard with lesser mana value."
+     "the deck check never saw this work: Whenever this creature dies or another artifact you control is put into a graveyard from the battlefield, return to your hand target artifact card in your graveyard with lesser mana value.",
+     "the engine can't yet do: Whenever this creature dies or another artifact you control is put into a graveyard from the battlefield, return to your hand target artifact card in your graveyard with lesser mana value."
     ],
     "Vulpine Harvester": [
      "the deck check never saw this work: Whenever one or more Phyrexians you control attack, return target artifact card from your graveyard to the battlefield if its mana value is less than or equal to their total power.",
@@ -3163,9 +3141,6 @@
      "the deck check never saw this work: This creature gets +X/+0 until end of turn, where X is that artifact's mana value.",
      "the engine can't yet do: This creature gets +X/+0 until end of turn, where X is that artifact's mana value."
     ],
-    "Ichor Wellspring": [
-     "the engine can't yet do: When this artifact enters or is put into a graveyard from the battlefield, draw a card."
-    ],
     "Impact Resonance": [
      "the deck check never saw this work: Impact Resonance deals X damage divided as you choose among any number of target creatures, where X is the greatest amount of damage dealt by a source to a permanent or player this turn.",
      "the engine can't yet do: Impact Resonance deals X damage divided as you choose among any number of target creatures, where X is the greatest amount of damage dealt by a source to a permanent or player this turn."
@@ -3181,9 +3156,6 @@
      "the deck check never saw this work: If you do, this creature gets +X/+0 until end of turn and deals X damage to the player or planeswalker it's attacking.",
      "the deck check never saw this work: Whenever this creature attacks, you may tap X untapped Myr you control.",
      "the engine can't yet do: Whenever this creature attacks, you may tap X untapped Myr you control."
-    ],
-    "Spine of Ish Sah": [
-     "the engine can't yet do: When this artifact is put into a graveyard from the battlefield, return it to its owner's hand."
     ],
     "Steel Hellkite": [
      "the deck check never saw this work: {X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn.",
@@ -3264,10 +3236,7 @@
     "Sunset Revelry": [
      "the deck check never saw this work: If an opponent controls more creatures than you, create two 1/1 white Human creature tokens.",
      "the deck check never saw this work: If an opponent has more cards in hand than you, draw a card.",
-     "the deck check never saw this work: If an opponent has more life than you, you gain 4 life.",
-     "the engine can't yet do: If an opponent controls more creatures than you, create two 1/1 white Human creature tokens.",
-     "the engine can't yet do: If an opponent has more cards in hand than you, draw a card.",
-     "the engine can't yet do: If an opponent has more life than you, you gain 4 life."
+     "the deck check never saw this work: If an opponent has more life than you, you gain 4 life."
     ],
     "Unbreakable Formation": [
      "the deck check never saw this work: Creatures you control gain indestructible until end of turn."
@@ -4069,8 +4038,7 @@
     ],
     "Sefris of the Hidden Ways": [
      "the deck check never saw this work: Create Undead — Whenever you complete a dungeon, return target creature card from your graveyard to the battlefield.",
-     "the deck check never saw this work: Whenever one or more creature cards are put into your graveyard from anywhere, venture into the dungeon.",
-     "the engine can't yet do: Whenever one or more creature cards are put into your graveyard from anywhere, venture into the dungeon."
+     "the engine can't yet do: Create Undead — Whenever you complete a dungeon, return target creature card from your graveyard to the battlefield."
     ],
     "Sunblast Angel": [
      "the deck check never saw this work: When this creature enters, destroy all tapped creatures."
@@ -4101,9 +4069,6 @@
      "the deck check never saw this work: Whenever a creature attacks one of your opponents, it gets +0/+1 until end of turn.",
      "the engine can't yet do: Neurotraumal Rod — Whenever a creature attacks you, it gets -1/-0 until end of turn.",
      "the engine can't yet do: Whenever a creature attacks one of your opponents, it gets +0/+1 until end of turn."
-    ],
-    "Genestealer Patriarch": [
-     "the deck check never saw this work: Children of the Cult — Whenever a creature with an infection counter on it dies, you create a token that's a copy of that creature, except it's a Tyranid in addition to its other types."
     ],
     "Haruspex": [
      "the engine can't yet do: Rapacious Hunger — Whenever another creature dies, put a +1/+1 counter on this creature. Devouring Monster — {T}, Remove X +1/+1 counters from this creature: Add X mana of any one color."
@@ -4145,9 +4110,6 @@
     ],
     "The Red Terror": [
      "the deck check never saw this work: Advanced Species — Whenever a red source you control deals damage to one or more permanents and/or players, put a +1/+1 counter on The Red Terror."
-    ],
-    "The Swarmlord": [
-     "the deck check never saw this work: Xenos Cunning — Whenever a creature you control with a counter on it dies, draw a card."
     ],
     "Toxicrene": [
      "the engine can't yet do: Hypertoxic Miasma — All lands have \"{T}: Add one mana of any color\" and lose all other abilities."
@@ -4411,6 +4373,7 @@
     "Ugin, the Ineffable": [
      "the deck check never saw this work: When that token leaves the battlefield, put the exiled card into your hand.",
      "the deck check never saw this work: −3: Destroy target permanent that's one or more colors.",
+     "the engine can't yet do: When that token leaves the battlefield, put the exiled card into your hand.",
      "the engine can't yet do: −3: Destroy target permanent that's one or more colors."
     ],
     "Ugin's Insight": [
@@ -4533,8 +4496,7 @@
     ],
     "Yuma, Proud Protector": [
      "the deck check never saw this work: If you do, draw a card.",
-     "the deck check never saw this work: Whenever Yuma enters or attacks, you may sacrifice a land.",
-     "the deck check never saw this work: Whenever a Desert card is put into your graveyard from anywhere, create a 4/2 green Plant Warrior creature token with reach."
+     "the deck check never saw this work: Whenever Yuma enters or attacks, you may sacrifice a land."
     ]
    }
   },
@@ -4621,9 +4583,6 @@
     "Indulgent Tormentor": [
      "the deck check never saw this work: At the beginning of your upkeep, draw a card unless target opponent sacrifices a creature of their choice or pays 3 life.",
      "the engine can't yet do: At the beginning of your upkeep, draw a card unless target opponent sacrifices a creature of their choice or pays 3 life."
-    ],
-    "Kardur, Doomscourge": [
-     "the deck check never saw this work: Whenever an attacking creature dies, each opponent loses 1 life and you gain 1 life."
     ],
     "Master of Cruelties": [
      "the deck check never saw this work: Whenever this creature attacks a player and isn't blocked, that player's life total becomes 1.",

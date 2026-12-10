@@ -825,6 +825,11 @@ function evalRd(g, rd, ctx, src) {
   const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;
   switch (rd.k) {
     case 'may': return true;
+    case 'die_result': { const r = ctx && ctx.dieResult; return r == null ? undefined : rd.op === '<=' ? r <= rd.n : r >= rd.n; }   // effects.js roll_die (rd.mod)
+    case 'target_suspected': { const xs = ctx && ctx.picked ? [...ctx.picked.values()][0] : null; return xs && xs.length ? xs.some(o => o && o.suspected) : undefined; }
+    case 'self_suspected': return !!(src && src.suspected);
+    case 'first_combat_yours': return !!g.combat && g.combat.index === 0 && (g.table ? g.table.active === g : true);
+    case 'opp_highest': return ctx && ctx.oppHighest ? ctx.oppHighest.length > 0 : undefined;                                   // effects.js roll_die 'each'
     case 'no_suspend': { const o = [].concat((ctx && ctx.last) || [], (ctx && ctx.exiled) || []).find(x => x && x.zone === 'exile'); return o ? !(o.home || g).hasSuspend(o) : undefined; }
     case 'self_in_gy': {
       // the card itself, in its owner's graveyard; "with N or more creature cards above it": put there after it (the top is the end)
@@ -869,10 +874,11 @@ function evalRd(g, rd, ctx, src) {
       const one = (o, w) => w === 'permanent' ? o.def.isPermanent : w === 'historic' ? (o.def.isLegendary || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'))
         : w === 'nonland' ? !o.def.isLand : o.def.types.has(w) || o.def.subLc.includes(w) || o.def.subLc.includes(w.replace(/s$/, ''));
       const n = g.you.graveyard.filter(o => !rd.words.length || (rd.or ? rd.words.some(w => one(o, w)) : rd.words.every(w => one(o, w)))).length;
-      return rd.no ? n === 0 : rd.lt ? n < rd.n : n >= rd.n;
+      if (rd.each) return rd.words.every(w => g.you.graveyard.some(o => one(o, w)));   // P33: "an instant card and a sorcery card"
+      const r = rd.no ? n === 0 : rd.lt ? n < rd.n : n >= rd.n; return rd.neg ? !r : r;
     }
     case 'gy_types': return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size >= rd.n;
-    case 'gy_mvs': return new Set(g.you.graveyard.map(o => o.def.mv || 0)).size >= rd.n;
+    case 'gy_mvs': { const r = new Set(g.you.graveyard.map(o => o.def.mv || 0)).size >= rd.n; return rd.neg ? !r : r; }
     case 'opp_gy': return g.table ? g.livingOpps().some(p => p.game && p.game.you.graveyard.length >= rd.n) : false;
     case 'hand': return CMP[rd.cmp](g.you.hand.length, rd.n);
     case 'control_or': return g.bf.filter(o => o.def.subLc.includes(rd.a) || o.def.subLc.includes(rd.b)).length >= rd.n;
@@ -899,6 +905,14 @@ function evalRd(g, rd, ctx, src) {
         case 'cast_kind': { const CS = require('./read/trigger_cast_spell'), f = CS.readSpellWords(rd.kind); if (f.unread) return undefined;
           return (g.you.castLog || []).some(e => e.def && CS.spellFits(g, f, { def: e.def, kicked: e.kicked }, null, null)); }
         case 'token': return (g.tokensThisTurn || 0) > 0;
+        // P33: bloodthirst's record of damage to each opponent this turn (Game#oppDamagedThisTurn); a creature's (o.hurtKey)
+        case 'opp_dealt': { const r = g.oppDamagedThisTurn(); return rd.neg ? !r : r; }
+        case 'hurt': { const o = itOf(g, ctx, src); if (!o) return undefined; const r = o.hurtKey === g.dmgKey(); return rd.neg ? !r : r; }
+        case 'died_yours': return g.diedKey === g.dmgKey() ? true : (g.diedThisTurn || 0) > 0;
+        case 'land_played': return (g.you.landsPlayed || 0) > 0 && (!g.table || g.table.active === g);
+        case 'drawn': return (g.you.drawnThisTurn || 0) >= rd.n;
+        case 'you_discarded': return g.table ? g.table.discardKey === g.table.turnId() && g.table.discarders.has(g.seat) : g.discardKey === g.turnKey;
+        case 'inst_sorc': return (g.you.instSorcSpellsThisTurn || 0) >= rd.n + (rd.other && !(ctx && ctx.beforeCast) ? 1 : 0);
         case 'land_entered': return g.landEnteredKey === (g.table ? g.table.turnId() : g.turnKey);   // Game#move
         case 'sacrificed': return !!(g.sacTurn && g.sacTurn.key === g.turnKey && (g.sacTurn.words.has(rd.word) || rd.word === 'permanent'));
       }
@@ -932,14 +946,98 @@ function evalRd(g, rd, ctx, src) {
       return last ? (rd.neg ? !has(last) : has(last)) : undefined;
     }
     case 'pt': {
+      if (rd.who === 'it') { const o = itOf(g, ctx, src); return o ? CMP[rd.cmp](g.chars(o)[rd.stat], rd.n) : undefined; }   // P33: "if its power is 2" (Savage Swipe: the target)
       // "its" on a creature is its own; on a non-creature (Tribute to the World Tree) it is the creature the trigger is about
       const other = ctx && (ctx.obj || (ctx.evt && ctx.evt.obj));
       if (rd.stat === 'power' && src && (rd.who === 'this' || (rd.who === 'its' && !(!src.def.isCreature && other && other !== src)))) return CMP[rd.cmp]((src.home || g).chars(src).power, rd.n);
       const about = other || src; if (!about) return undefined;
       return CMP[rd.cmp](g.chars(about)[rd.stat], rd.n);
     }
+    // ---- P33 (the P7 tail)
+    case 'mv': {
+      const o = rd.who === 'spell' ? (evo || itOf(g, ctx, src)) : itOf(g, ctx, src); if (!o) return undefined;
+      const v = o.def.mv || 0; return rd.parity ? (v % 2 === 1) === (rd.parity === 'odd') : CMP[rd.cmp](v, rd.n);
+    }
+    case 'is': {
+      const o = rd.who === 'self' ? src : rd.who === 'host' ? src && src.attachedTo : itOf(g, ctx, src);
+      if (!o) return rd.who === 'host' ? false : undefined;
+      const r = rd.alts.some(a => a.every(w => isWord(g, o, w))); return rd.neg ? !r : r;
+    }
+    case 'versus': {
+      const opps = g.livingOpps().map(p => p.game).filter(Boolean); if (!opps.length) return undefined;
+      const v = h => (rd.stat === 'hand' ? h.you.hand.length : rd.stat === 'life' ? h.you.life : h.bf.filter(o => (rd.stat === 'lands' ? o.def.isLand : h.isCreature(o))).length);
+      const me = v(g);
+      if (rd.who === 'opp') return opps.some(h => v(h) >= me + rd.by);
+      if (rd.each) return opps.every(h => me > v(h));
+      return opps.some(h => (rd.less ? me < v(h) : me > v(h)));
+    }
+    case 'counters': {
+      const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined;
+      const cs = (o.zone !== 'battlefield' && o.lastCounters) ? o.lastCounters : (o.counters || {});   // left the battlefield: as it last existed (608.2h)
+      const n = rd.kind ? (cs[rd.kind] || 0) : Object.values(cs).reduce((k, v) => k + (v > 0 ? v : 0), 0);
+      return rd.parity ? (n % 2 === 0) === (rd.parity === 'even') : CMP[rd.cmp](n, rd.n);
+    }
+    case 'any_hand_empty': return (g.table ? g.table.games.filter(h => !h.over && !h.dead) : [g]).some(h => h.you.hand.length === 0);
+    case 'exile_count': return (g.table ? g.table.games : [g]).reduce((k, h) => k + h.you.exile.length, 0) >= rd.n;
+    case 'x_library': return ctx && ctx.x != null ? ctx.x >= g.you.library.length : undefined;   // Thassa's Oracle (devotion as X)
+    case 'same_name': { const m = new Map(); for (const o of g.bf) if (o.def.types.has(rd.type)) m.set(o.def.name, (m.get(o.def.name) || 0) + 1); return [...m.values()].some(v => v >= rd.n); }
+    case 'life_half': return g.you.life <= Math.floor(STARTING_LIFE / 2);   // 40 in Commander: 20 or less
+    case 'ctl': {
+      const o = itOf(g, ctx, src); if (!o) return undefined;
+      if (!rd.was && o.zone !== 'battlefield') return false;
+      const h = o.home || null;                                   // (the controller it had on the battlefield, kept as it left)
+      return rd.who === 'you' ? h === g : !!h && h !== g;
+    }
+    case 'main_phase': { const r = myTurn(g) && /^main/.test(g.phase || ''); return rd.neg ? !r : r; }
+    case 'combat_phase': { const a = g.table ? g.table.active : g; return !!a && /combat|attack|block|damage/.test(a.phase || ''); }
+    case 'initiative': return g.table ? g.table.initiative === g : !!g.initiative;
+    case 'land_types': return ['plains', 'island', 'swamp', 'mountain', 'forest'].filter(t => g.bf.some(o => o.def.isLand && hasSub(g, o, t))).length >= rd.n;
+    case 'total': return g.bf.filter(o => g.isCreature(o)).reduce((k, o) => k + Math.max(0, g.chars(o)[rd.stat]), 0) >= rd.n;
+    case 'poison': { const o = itOf(g, ctx, src), h = (o && o.home) || null; if (!h) return undefined; return (h.you.poison || 0) >= rd.n; }
+    case 'has_kw': { const o = itOf(g, ctx, src); if (!o) return undefined; return o.zone === 'battlefield' ? (o.home || g).hasKw(o, rd.kw) : !!(o.def.keywords && o.def.keywords.has(rd.kw)); }
+    case 'state': {
+      const o = rd.who === 'self' ? src : rd.who === 'host' ? src && src.attachedTo : itOf(g, ctx, src); if (!o) return rd.who === 'host' ? false : undefined;
+      if (o.zone !== 'battlefield') return false;
+      const h = o.home || g, all = h.table ? h.table.games : [h];
+      switch (rd.what) {
+        case 'tapped': return !!o.tapped;
+        case 'attacking': return !!o.attacking;
+        case 'blocking': return !!o.blocking;
+        case 'suspected': return !!o.suspected;
+        case 'equipped': return all.some(x => x.bf.some(e => e.attachedTo === o && e.def.isEquipment));
+        case 'enchanted': return all.some(x => x.bf.some(e => e.attachedTo === o && e.def.isAura));
+      }
+      return undefined;
+    }
   }
   return undefined;
+}
+/** P33: the object a condition's "it" / "that creature" / "that spell" is about: what the effect before it handled, the one
+ *  object this ability targeted, the trigger's event object, the object a static covers; last the source itself. */
+function itOf(g, ctx, src) {
+  if (ctx && ctx.last && ctx.last[0] && ctx.last[0].def) return ctx.last[0];
+  if (ctx && ctx.picked) { const os = [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))]; if (os.length === 1) return os[0]; }
+  if (ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.def) return ctx.evt.obj;
+  if (ctx && ctx.obj && ctx.obj.def) return ctx.obj;
+  return src || null;
+}
+/** One word of "it's a(n) …": a colour, supertype, card type, "non…", token, or a subtype (a permanent's current ones). */
+function isWord(g, o, w) {
+  const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+  if (/^non-?/.test(w) && w !== 'nonbasic') return !isWord(g, o, w.replace(/^non-?/, ''));
+  const d = o.def, h = o.home || g, onBf = o.zone === 'battlefield';
+  if (COL[w]) return (d.colors || []).includes(COL[w]);
+  if (w === 'colorless') return !(d.colors || []).length;
+  if (w === 'multicolored') return (d.colors || []).length > 1;
+  if (w === 'monocolored') return (d.colors || []).length === 1;
+  if (w === 'legendary') return !!(d.isLegendary || (d.supertypes && d.supertypes.has('legendary')));
+  if (w === 'basic' || w === 'snow') return !!(d.supertypes && d.supertypes.has(w));
+  if (w === 'nonbasic') return !(d.supertypes && d.supertypes.has('basic'));
+  if (w === 'token') return !!o.isToken;
+  if (w === 'permanent') return !!d.isPermanent;
+  if (w === 'creature') return onBf ? h.isCreature(o) : (!!d.isCreature || d.types.has('creature'));
+  if (d.types && d.types.has(w)) return true;
+  return onBf ? hasSub(h, o, w) : (d.subLc || []).includes(w);
 }
 function condition(g, cond, ctx) {
   if (!cond) return true;
@@ -1200,7 +1298,10 @@ function condition(g, cond, ctx) {
     if (!!W(116) && about) return !about.isToken;
     if (!!W(117) && about) return !!about.isToken;
     if (!!W(118) && about) return Object.values(about.counters || {}).some(v => v > 0) || g.bf.some(o => o.attachedTo === about);
-    if (!!W(119) && about) return !Object.values(about.counters || {}).some(v => v > 0);
+    // P27: "if it had …": a permanent that left is read as it last existed (its last known counters, 603.10a)
+    const lastCs = o => (o.zone === 'battlefield' ? o.counters : (o.lastCounters || o.counters)) || {};
+    if (!!W(119) && about) return !Object.values(lastCs(about)).some(v => v > 0);
+    { const hk = W(192); if (hk && about) { const n = lastCs(about)[hk[2]] || 0, need = { no: 0, a: 1, an: 1, 'one or more': 1, 'two or more': 2, 'three or more': 3 }[hk[1]]; return hk[1] === 'no' ? n === 0 : n >= need; } }
     // "If it had counters on it" (The Ozolith, Scolding Administrator, Host of the Hereafter): the permanent that left, as it
     // last existed on the battlefield (its last known counters).
     if (!!W(120) && about) return Object.values((about.zone === 'battlefield' ? about.counters : about.lastCounters || about.counters) || {}).some(v => v > 0);

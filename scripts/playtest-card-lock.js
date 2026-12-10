@@ -98,7 +98,7 @@ function unreadBy(e, a, def) {
 }
 
 // The trigger events with a head reader (engine2/sim/read/trigger_<event>.js exporting read(rec, def) -> { unread? }).
-const TRIGGER_READERS = ['etb', 'cast_spell', 'upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw'];
+const TRIGGER_READERS = ['etb', 'cast_spell', 'upkeep', 'draw_step', 'begin_combat', 'end_step', 'landfall', 'becomes_target', 'draw', 'dies', 'ltb', 'put_into_graveyard', 'sacrifice'];   // P27: the leaving events (read/trigger_leave.js)
 /** The parts a card definition uses (see the header). */
 function partsOf(def) {
   const out = new Set();

@@ -17,7 +17,8 @@
 const { lc, sentences } = require('./clauses');
 const SIDES = { four: 4, six: 6, eight: 8, ten: 10, twelve: 12, twenty: 20 };
 const NUM = { a: 1, one: 1, two: 2, three: 3 };
-const VERB = /\brolls? (?:a|one|two|three|\d+) (?:d\d+|(?:four|six|eight|ten|twelve|twenty)-sided di(?:e|ce))\b|\broll (?:one or more|that many) (?:planar )?dice\b|\bplanar die\b/;
+const MOD = { 'the greatest power among creatures you control': 'max_power', "that spell's mana value": 'that_mv', 'the number of cards in your hand': 'hand' };
+const VERB = /\brolls? (?:a|one|two|three|\d+) (?:d\d+|(?:four|six|eight|ten|twelve|twenty)-sided di(?:e|ce))\b|\broll (?:one or more|that many) (?:planar )?dice\b|\bplanar die\b|\breroll one or more dice\b|\bincrease or decrease the result by 1\b|\bwould roll one or more dice this turn\b/;
 
 function rangeOf(t) {
   const s = lc(t);
@@ -38,11 +39,23 @@ function readWords(s) {
   // and ignores one (706.6: an ignored roll never happened)
   if (/^roll the planar die$/.test(s)) return { form: 'planar', n: 1 };
   if (/^if you would roll one or more planar dice, instead roll that many planar dice plus one and ignore one$/.test(s)) return { form: 'planar_advantage' };
-  if ((m = /^roll (a|one|two|three|\d+) (?:d(\d+)|(four|six|eight|ten|twelve|twenty)-sided di(?:e|ce))( and ignore the lower roll)?(?: and (?!add |subtract ).+)?$/.exec(s))) {
+  if ((m = /^roll (a|one|two|three|\d+) (?:d(\d+)|(four|six|eight|ten|twelve|twenty)-sided di(?:e|ce))( and ignore the lower roll)?(?: and (add|subtract) (.+?)| and (?!add |subtract ).+)?$/.exec(s))) {
     const n = NUM[m[1]] || +m[1], sides = m[2] ? +m[2] : SIDES[m[3]];
     if (m[4] && n !== 2) return null;
-    return { form: 'roll', n, sides, keep: m[4] ? 'high' : null };
+    const rd = { form: 'roll', n, sides, keep: m[4] ? 'high' : null };
+    // "and add the greatest power among creatures you control" (Wyll's Reversal), "and add that spell's mana value" (Gale's
+    // Redirection), "and subtract the number of cards in your hand" (The Deck of Many Things): the result is the roll changed (706.2)
+    if (m[5]) { const what = MOD[m[6]]; if (!what) return null; rd.mod = { sign: m[5] === 'add' ? 1 : -1, what }; }
+    return rd;
   }
+  // "each player rolls a d20" (Chaos Dragon): every player rolls; who had the highest result is remembered for what follows
+  if ((m = /^each player rolls a d(\d+)$/.exec(s))) return { form: 'each', n: 1, sides: +m[1] };
+  // "you may pay {1} to reroll one or more dice you rolled" (Monitor Monitor, once each turn): def.diceReroll
+  if (/^reroll one or more dice you rolled$/.test(s)) return { form: 'reroll' };
+  // "increase or decrease the result by 1" after removing a +1/+1 counter (Xenosquirrels): def.diceAdjust
+  if (/^increase or decrease the result by 1$/.test(s)) return { form: 'adjust' };
+  // Squid Fire Knight: one more die for that player's next roll this turn; the Knight's controller ignores one
+  if (/^the next time target player would roll one or more dice this turn, instead they roll that many dice plus one, then you choose one of those rolls to ignore$/.test(s)) return { form: 'next_extra' };
   return null;
 }
 
@@ -69,10 +82,10 @@ function read(e, a, def) {
 function parse(def) {
   if (!def) return def;
   const { listOf } = require('./clauses');
-  def.diceAdvantage = false; def.planarAdvantage = false;
+  def.diceAdvantage = false; def.planarAdvantage = false; def.diceReroll = false; def.diceAdjust = false;
   for (const k of ['statics', 'replacements', 'triggers', 'activated', 'manaAbilities', 'loyaltyAbilities', 'handAbilities', 'gyAbilities']) for (const rec of def[k] || []) {
     const a = rec && (rec.a || rec); if (!a) continue;
-    for (const e of listOf(a.effects, [])) if (e.op === 'roll_die') { const rd = read(e, a, def); if (rd && rd.form === 'advantage') def.diceAdvantage = true; if (rd && rd.form === 'planar_advantage') def.planarAdvantage = true; }
+    for (const e of listOf(a.effects, [])) if (e.op === 'roll_die') { const rd = read(e, a, def); if (rd && rd.form === 'advantage') def.diceAdvantage = true; if (rd && rd.form === 'planar_advantage') def.planarAdvantage = true; if (rd && rd.form === 'reroll') def.diceReroll = true; if (rd && rd.form === 'adjust') def.diceAdjust = true; }
   }
   return def;
 }

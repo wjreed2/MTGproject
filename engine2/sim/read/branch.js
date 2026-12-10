@@ -65,6 +65,12 @@ const READ = [
   [/^(if|when) (you do|a player does|they do|that player does|an opponent does)\b/, m => ({ k: 'did', when: m[1] === 'when', who: m[2].split(' ')[0] })],
   [/^if (they|that player|he or she) (?:don'?t|doesn'?t)\b/, m => ({ k: 'did', neg: true, who: m[1] })],
   [/^if you can'?t$/, () => ({ k: 'did', neg: true, who: 'you', cant: true })],
+  // a die's result as changed (Deck of Many Things: "If the result is 0 or less"); Chaos Dragon's "if one or more opponents had the highest result"
+  [/^if the result is (\d+) or (less|greater|more)$/, m => ({ k: 'die_result', n: +m[1], op: m[2] === 'less' ? '<=' : '>=' })],
+  [/^if one or more opponents had the highest result$/, () => ({ k: 'opp_highest' })],
+  [/^if it'?s the first combat phase of your turn$/, () => ({ k: 'first_combat_yours' })],   // Tifa, Martial Artist
+  [/^if it'?s suspected$/, () => ({ k: 'target_suspected' })],             // Agrus Kos: the creature the branch's own effect targets
+  [/^if this creature is suspected$/, () => ({ k: 'self_suspected' })],    // Frantic Scapegoat
   [/^if you don'?t\b/, () => ({ k: 'did', neg: true, who: 'you' })],
   [/^if no one does\b/, () => ({ k: 'did', neg: true, who: 'no' })],   // Browbeat, Book Burning (P6): no player had it deal damage to them
   [/^otherwise\b/, () => ({ k: 'otherwise' })],
@@ -171,7 +177,127 @@ const READ = [
   [/^(?:if |as long as )?you have a full party$/, () => ({ k: 'party' })],
   [/^(?:if|as long as) you'?ve completed a dungeon$/, () => ({ k: 'dungeon' })],
   [/^if x is (\w+) or (more|less)$/, m => (num(m[1]) == null ? null : { k: 'x', cmp: m[2] === 'more' ? '>=' : '<=', n: num(m[1]) })],
+  // P33 for P44d's attack conditions (read/restriction.js condOf hands its words here as "if …"): Lupine Prototype, Bontu the
+  // Glorified, Sab-Sunen, Pipsqueak, Slumbering Dragon, Ketramose
+  [/^if a player has no cards in hand$/, () => ({ k: 'any_hand_empty' })],
+  [/^if a creature (?:you control died|died under your control) this turn$/, () => ({ k: 'turn', what: 'died_yours' })],
+  [/^if it has an? (even|odd) number of counters on it$/, m => ({ k: 'counters', who: 'self', kind: null, parity: m[1] })],
+  [/^if (?:he|she) has an? ([a-z+\/0-9-]+) counter on (?:him|her)$/, m => ({ k: 'counters', who: 'self', kind: m[1], cmp: '>=', n: 1 })],
+  [/^if there are (\w+) or more cards in exile$/, m => (num(m[1]) == null ? null : { k: 'exile_count', n: num(m[1]) })],
 ];
+// P33: the P7 tail. Read only when nothing above and no WORDS / FLOW pattern knows the words, so a wording any listed part
+// reads today keeps its reading. (1) New patterns over state the game already tracks.
+const READ_TAIL = [
+  // "if X is 1" (Multiple Choice), "if X is 4 or greater" (Vision Quest), "If X is 10 or more, instead" (Finale of Revelation)
+  [/^if x is (\w+)(?: or (greater|more))?(?:, instead)?$/, m => (num(m[1]) == null ? null : { k: 'x', cmp: m[2] ? '>=' : '=', n: num(m[1]) })],
+  // the mana value of the object the ability is about: "If its mana value was 3 or less" (Fading Hope), "if that spell's mana
+  // value is 5 or greater" (Prismari Pianist), "if it has mana value 3 or less" (Angrath), "if its mana value is odd" (Yennett)
+  [/^(?:then )?if (its|that spell'?s|that permanent'?s|the card'?s|the exiled card'?s|the discovered card'?s|it has|it had|that spell has|that permanent had) mana value (?:is |was )?(?:(\w+) or (less|greater|fewer|more)|less than (\w+)|(odd|even))$/, m => {
+    const who = /spell/.test(m[1]) ? 'spell' : 'it';
+    if (m[5]) return { k: 'mv', who, parity: m[5] };
+    const n = num(m[2] || m[4]); if (n == null) return null;
+    return { k: 'mv', who, cmp: m[4] ? '<' : /less|fewer/.test(m[3]) ? '<=' : '>=', n };
+  }],
+  // what the object is: "If it's an artifact creature" (Blacksmith's Skill), "If it's legendary" (Gimli's Fury), "If it isn't a
+  // land card", "If that land was nonbasic" (Choking Sands), "If this creature is a Warrior" (Figure of Destiny), "If this
+  // enchantment isn't a creature" (Answered Prayers), "As long as enchanted permanent is a creature" (Gift of Wrath)
+  [/^(?:if|as long as) (it'?s|it is|it was|it isn'?t|it wasn'?t|that (?:land|permanent|creature|artifact|spell|card) (?:is|was|isn'?t|wasn'?t)|this (?:creature|land|enchantment|permanent|artifact) (?:is|isn'?t)|the exiled card is|enchanted (?:permanent|creature) is|equipped creature is) (?:an? )?([a-z][a-z ,'-]*?)(?: (card|spell))?$/, (m, t, raw) => {
+    const subj = m[1], words = isWords(m[2], raw); if (!words) return null;
+    const who = /^this /.test(subj) ? 'self' : /^(?:enchanted|equipped) /.test(subj) ? 'host' : 'it';
+    return { k: 'is', who, alts: words, neg: /n'?t$/.test(subj.split(' ').pop()), card: !!m[3] };
+  }],
+  // comparisons with the other players: "if an opponent has more cards in hand than you" (Beza), "if an opponent controls more
+  // creatures than you" (Sunset Revelry), "if you have more life than an opponent" (Feudkiller's Verdict), "if you control more
+  // creatures than each other player" (Advice from the Fae), "if an opponent has at least four more cards in hand than you"
+  [/^(?:then )?if an opponent (?:has|controls) (?:at least (\w+) )?more (cards in hand|creatures|lands|life) than you$/, m => (m[1] && num(m[1]) == null ? null : { k: 'versus', who: 'opp', stat: STAT[m[2]], by: m[1] ? num(m[1]) : 1 })],
+  [/^if you (?:have|control) (more|less) (cards in hand|creatures|lands|life) than (an opponent|each other player)$/, m => ({ k: 'versus', who: 'you', stat: STAT[m[2]], less: m[1] === 'less', each: /each/.test(m[3]) })],
+  // counters on this permanent or on the object: "If there are no depletion counters on this land" (Hickory Woodlot), "if this
+  // card has no egg counters on it" (Darigaaz), "if that creature has three or more +1/+1 counters on it" (Hadana's Climb), "if
+  // it has exactly four +1/+1 counters on it" (Ayara's Oathsworn), "As long as this Equipment has four or more counters on it"
+  // (Gavel of the Righteous), "if it had a death counter on it" (Bogardan Phoenix: as it last existed, 608.2h)
+  [/^(?:then )?if there are no (?:more )?([a-z+\/0-9-]+) counters on (this [a-z]+|it)$/, m => ({ k: 'counters', who: 'self', kind: m[1], cmp: '=', n: 0 })],   // (All Hallow's Eve, Soul Echo: "it" is the permanent itself)
+  [/^if (this [a-z]+|the card) has no ([a-z+\/0-9-]+) counters on it$/, m => ({ k: 'counters', who: m[1] === 'the card' ? 'it' : 'self', kind: m[2], cmp: '=', n: 0 })],
+  [/^(?:then )?if (?:there are (\w+) or more ([a-z+\/0-9-]+) counters on (?:it|this [a-z]+)|(that creature|it) (has|had) (exactly )?(\w+)(?: or more)? ([a-z+\/0-9-]+) counters? on it)$/, m => {
+    if (m[1]) return num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: m[2], cmp: '>=', n: num(m[1]) };
+    const n = num(m[6]); if (n == null || m[7] === 'more') return null;
+    return { k: 'counters', who: 'it', kind: m[7], cmp: m[5] ? '=' : '>=', n, had: m[4] === 'had' };
+  }],
+  [/^as long as this [a-z]+ has (\w+) or more counters on it$/, m => (num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: null, cmp: '>=', n: num(m[1]) })],
+  // Thassa's Oracle: "If X is greater than or equal to the number of cards in your library"; Mechanized Production: "if you
+  // control eight or more artifacts with the same name as one another" (P26e)
+  [/^if x is greater than or equal to the number of cards in your library$/, () => ({ k: 'x_library' })],
+  [/^(?:at the beginning of your upkeep, )?if you control (\w+) or more (artifact|creature|land|enchantment)s with the same name as one another$/, m => (num(m[1]) == null ? null : { k: 'same_name', n: num(m[1]), type: m[2] })],
+  // life totals
+  [/^if you have at least (\d+) life more than your starting life total$/, m => ({ k: 'life_start', more: +m[1] })],
+  [/^if your life total is greater than your starting life total$/, () => ({ k: 'life_start', more: 1 })],
+  [/^(?:if )?your life total is less than or equal to half your starting life total$/, () => ({ k: 'life_half' })],
+  [/^if you have exactly (\w+) life$/, m => (num(m[1]) == null ? null : { k: 'life', cmp: '=', n: num(m[1]) })],
+  [/^if your life total is (\w+) or less$/, m => (num(m[1]) == null ? null : { k: 'life', cmp: '<=', n: num(m[1]) })],
+  [/^if an opponent has (\w+) or less life$/, m => (num(m[1]) == null ? null : { k: 'opp_life', n: num(m[1]) })],
+  // who controls the object: "If you control that creature" (Dreamdew Entrancer), "If an opponent controls that creature"
+  // (Fear of Immobility), "If you controlled that permanent" (Boomerang Basics: as it last existed)
+  [/^if (you|an opponent) control(?:s|led)? (?:that (?:creature|permanent|artifact)|it)$/, (m, t) => ({ k: 'ctl', who: m[1] === 'you' ? 'you' : 'opp', was: /controlled/.test(t) })],
+  // your graveyard: "if there is an Elf card in your graveyard" (Dawnhand Eulogist), "if there's a creature or Lesson card in
+  // your graveyard", "if seven or more land cards are in your graveyard", "if you have seven or more cards in your graveyard",
+  // "unless there are seven or more cards in your graveyard" (Shoreline Looter)
+  [/^if there(?: is|'s) an? ([a-z]+)(?: or ([a-z]+))? card in your graveyard$/, m => ({ k: 'gy_count', n: 1, words: [m[1], m[2]].filter(Boolean), or: true })],
+  [/^if there is an? ([a-z]+) card and an? ([a-z]+) card in your graveyard$/, m => ({ k: 'gy_count', n: 1, words: [m[1], m[2]], each: true })],
+  [/^(if|unless) (?:there are |you have )?(\w+) or more (?:([a-z]+) )?cards (?:are )?in your graveyard$/, m => (num(m[2]) == null ? null : { k: 'gy_count', n: num(m[2]), words: m[3] ? [m[3]] : [], or: false, neg: m[1] === 'unless' })],
+  [/^unless there are (\w+) or more mana values among cards in your graveyard$/, m => (num(m[1]) == null ? null : { k: 'gy_mvs', n: num(m[1]), neg: true })],
+  // the turn and the step
+  [/^(?:if it'?s not your turn|during turns other than yours)$/, () => ({ k: 'your_turn', neg: true })],
+  [/^if it isn'?t your main phase$/, () => ({ k: 'main_phase', neg: true })],
+  [/^if it'?s a combat phase$/, () => ({ k: 'combat_phase' })],
+  [/^if you have the initiative$/, () => ({ k: 'initiative' })],
+  [/^then if you control (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1] })],
+  [/^then if an opponent controls more lands than you$/, () => ({ k: 'opp_more', what: 'lands' })],
+  [/^if there are (\w+) (?:or more )?basic land types among lands you control$/, m => (num(m[1]) == null ? null : { k: 'land_types', n: num(m[1]) })],
+  [/^(?:if )?creatures you control have total (power|toughness) (\w+) or greater$/, m => (num(m[2]) == null ? null : { k: 'total', stat: m[1], n: num(m[2]) })],
+  [/^if (its|this creature'?s) power is (?:exactly )?(\w+)$/, m => (num(m[2]) == null ? null : { k: 'pt', who: m[1] === 'its' ? 'it' : 'this', stat: 'power', cmp: '=', n: num(m[2]) })],
+  [/^if this creature'?s power is (\w+) or more$/, m => (num(m[1]) == null ? null : { k: 'pt', who: 'this', stat: 'power', cmp: '>=', n: num(m[1]) })],
+  [/^if its controller has (\w+) or more poison counters$/, m => (num(m[1]) == null ? null : { k: 'poison', n: num(m[1]) })],
+  // the object's state: "If that creature has flying" (Cut Propulsion), "If that creature has toxic", "If it's tapped"
+  // (Shackle Slinger), "If it's blocking", "If it's equipped" (Awaken the Sleeper), "as long as it's attacking", "If it's
+  // suspected" (Agrus Kos), "if this creature is suspected" (Frantic Scapegoat), "As long as equipped creature is attacking"
+  [/^if (that creature|it) has (flying|toxic|trample|deathtouch|lifelink|haste|vigilance|reach|menace|first strike|double strike|indestructible|hexproof)$/, m => ({ k: 'has_kw', who: 'it', kw: m[2] })],
+  [/^(?:if|as long as) (it'?s|it is|this creature is|equipped creature is|[a-z]+ is) (tapped|blocking|attacking|equipped|enchanted|suspected)$/, (m, t, raw) => {
+    const s = m[1]; if (/^[a-z]+ is$/.test(s) && !/^(it|this|equipped)\b/.test(s) && !nameWord(s.split(' ')[0], raw)) return null;   // "if Rayne is enchanted": the card's own name
+    return { k: 'state', who: /^it/.test(s) ? 'it' : /^equipped/.test(s) ? 'host' : 'self', what: m[2] };
+  }],
+  // (2) Facts of this turn the game keeps: "if an opponent was dealt damage this turn" (Skarrgan Firebird; bloodthirst's own
+  // record, Game#oppDamagedThisTurn), "unless an opponent was dealt damage this turn" (War Elemental), "If it was dealt damage
+  // this turn" (Sold Out), "If that creature wasn't dealt damage this turn" (Faller's Faithful), "If you played a land this
+  // turn" (River of Tears), "if you've drawn three or more cards this turn", "As long as you've drawn two or more cards this
+  // turn" (Gwaihir), "If you've discarded a card this turn" (Recalibrate), "If another creature died this turn" (Chain
+  // Assassination), "if you've cast another instant or sorcery spell this turn" (Burrog Barrage), "You've cast four or more
+  // instant and sorcery spells this turn" (Case of the Ransacked Lab)
+  [/^(if|unless) an opponent was dealt damage this turn$/, m => ({ k: 'turn', what: 'opp_dealt', neg: m[1] === 'unless' })],
+  [/^if (it|that creature) (was|wasn'?t) dealt damage this turn$/, m => ({ k: 'turn', what: 'hurt', neg: m[2] !== 'was' })],
+  [/^if you played a land this turn$/, () => ({ k: 'turn', what: 'land_played' })],
+  [/^(?:if|as long as) you'?ve drawn (\w+) or more cards this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'drawn', n: num(m[1]) })],
+  [/^if you'?ve discarded a card this turn$/, () => ({ k: 'turn', what: 'you_discarded' })],
+  [/^if another creature died this turn$/, () => ({ k: 'turn', what: 'died', n: 1 })],
+  [/^if you'?ve cast another instant or sorcery spell this turn$/, () => ({ k: 'turn', what: 'inst_sorc', n: 1, other: true })],
+  [/^you'?ve cast (\w+) or more instant and sorcery spells this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'inst_sorc', n: num(m[1]) })],
+];
+const STAT = { 'cards in hand': 'hand', creatures: 'creatures', lands: 'lands', life: 'life' };
+// The words of "it's a(n) …": colours, supertypes, card types, "non…", and subtypes (capitalised in the printed words).
+const KNOWN = new Set(['white', 'blue', 'black', 'red', 'green', 'colorless', 'multicolored', 'monocolored', 'legendary', 'basic', 'nonbasic', 'snow', 'token',
+  'artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'instant', 'sorcery', 'battle', 'kindred', 'permanent']);
+const nameWord = (w, raw) => new RegExp('\\b' + w.charAt(0).toUpperCase() + w.slice(1) + '\\b').test(String(raw || ''));
+/** "artifact creature" -> [['artifact','creature']]; "Kraken, Leviathan, Octopus, or Serpent creature" -> each with creature. */
+function isWords(phrase, raw) {
+  const alts = phrase.split(/,? or |, /).map(a => a.trim().replace(/^an? /, '').split(' ').filter(Boolean));
+  if (!alts.length || alts.some(a => !a.length)) return null;
+  for (const a of alts) for (const w of a) {
+    const base = w.replace(/^non-?/, '');
+    if (!(KNOWN.has(w) || KNOWN.has(base) || (/^[a-z]+$/.test(w) && nameWord(w, raw)))) return null;
+  }
+  // a trailing card type on the last alternative covers the others too (Kenessos: "a Kraken, …, or Serpent creature card")
+  const last = alts[alts.length - 1], tail = last.slice(1).filter(w => KNOWN.has(w));
+  if (alts.length > 1 && tail.length) for (const a of alts.slice(0, -1)) if (a.length === 1 && !KNOWN.has(a[0])) a.push(...tail);
+  return alts;
+}
 
 // The other wordings the evaluator knows (filter.js condition): one pattern each, matched ONCE per condition text
 // (words(cond)); the evaluator reads match i as W(i). Numbered: the evaluator refers to them by position.
@@ -368,6 +494,7 @@ const WORDS = [
   /^(?:if|as long as) you control your commander$/,   // 189
   /^(?:their |your )?first (multicolored|instant|sorcery|creature) spell each turn$/,   // 190 (filter: first spell of a kind this turn)
   /^if it'?s the first ([a-z]+) spell(?:, the first ([a-z]+) spell)?,? or the first ([a-z]+) spell(?: other than ([a-z ,'-]+?))? you'?ve cast this turn$/,   // 191
+  /^if (?:it|that creature) had (no|a|an|one or more|two or more|three or more) ([a-z0-9+\/-]+) counters? on it$/,   // 192 (P27: the counters it had as it last existed, 603.10a)
 ];
 const legacyNorm = t => lc(t).trim().replace(/[.,]$/, '');
 /** Every WORDS pattern's match on this condition's words, read once (cond.rd.w). */
@@ -439,7 +566,12 @@ function flow(cond, i) {
 function readText(text) {
   const t = norm(text);
   let rd = null;
-  for (const [re, mk] of READ) { const m = re.exec(t); if (!m) continue; rd = mk(m, t); if (rd) break; }
+  for (const [re, mk] of READ) { const m = re.exec(t); if (!m) continue; rd = mk(m, t, text); if (rd) break; }
+  if (!rd) {
+    const lt = legacyNorm(text), raw = String(text == null ? '' : text);
+    if (!WORDS.some(re => re.test(lt)) && !FLOW.some(([re, trim]) => re.test(trim ? raw.trim() : raw)))
+      for (const [re, mk] of READ_TAIL) { const m = re.exec(t); if (!m) continue; rd = mk(m, t, text); if (rd) break; }
+  }
   rd = rd || { k: 'text' };
   rd.instead = /\binstead\b/.test(t);
   return rd;
@@ -510,4 +642,4 @@ function parse(def) {
   }
 }
 
-module.exports = { read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, kindOf, READ, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };
+module.exports = { read, readText, parse, insteadOf, isOtherwise, isDid, isReflexive, kindOf, READ, READ_TAIL, WORDS, words, FLOW, flow, isRead, mentionsD20, freeCastCap };

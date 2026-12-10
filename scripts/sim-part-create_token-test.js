@@ -664,6 +664,16 @@ const SCEN = {
     check('cast: a copy of one chosen creature, power and toughness the totals (3+2 / 3+2), colorless Eldrazi', c.length === 1 && pt(c[0]).join('/') === '5/5' && !c[0].def.colors.length && c[0].def.subLc.includes('eldrazi'), c.map(o => ({ n: o.def.name, pt: pt(o), c: o.def.colors, s: o.def.subLc })));
     gapless(g[0], 'Benthic Anomaly');
   },
+  myra() {
+    const { t, g, put } = pod([['Myra the Magnificent', 'Lightning Bolt'], []]);
+    put(g[0], 'Myra the Magnificent');
+    put(g[0], 'Lightning Bolt', 'hand');
+    const before = g[0].bf.length;
+    cast(t, g[0], put, 'Lightning Bolt', g[1]);
+    check('open an Attraction with no Attraction deck (701.51a): nothing enters', g[0].bf.length === before, g[0].bf.map(o => o.def.name));
+    check('…and the log says why', g[0].log.some(l => /no Attraction deck/.test(l.text || '')), g[0].log.slice(-6).map(l => l.text));
+    gapless(g[0], 'Myra the Magnificent');
+  },
   protoportal() {
     const { t, g, put } = pod([['Prototype Portal', 'Etherium Sculptor'], []]);
     put(g[0], 'Etherium Sculptor', 'hand');

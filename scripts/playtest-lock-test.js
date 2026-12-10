@@ -33,6 +33,14 @@ console.log('card lock');
     check('an unread end step trigger head adds words:trigger:end_step', st('end_step', 'At end of combat, draw a card.') === 'draw,trigger:end_step,words:trigger:end_step', st('end_step', 'At end of combat, draw a card.'));
     check('an unread landfall head adds words:trigger:landfall', st('landfall', "Whenever one or more lands enter under an opponent's control without being played, draw a card.") === 'draw,trigger:landfall,words:trigger:landfall', st('landfall', "Whenever one or more lands enter under an opponent's control without being played, draw a card."));
     check('cumulative upkeep (the keyword line) is not an unread head', st('upkeep', 'Cumulative upkeep {1}') === 'draw,trigger:upkeep', st('upkeep', 'Cumulative upkeep {1}')); }
+  // P27: the same for the leaving triggers (dies, ltb, put_into_graveyard, sacrifice: read/trigger_leave.js); a keyword's line is not a head
+  { const st = (ev, text) => [...L.partsOf({ name: 'C', abilities: [{ kind: 'triggered', text, trigger: { event: ev }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'Draw a card.' }] }] })].sort().join(',');
+    check('a read dies trigger: trigger:dies only', st('dies', 'Whenever another nontoken creature you control dies, draw a card.') === 'draw,trigger:dies', st('dies', 'Whenever another nontoken creature you control dies, draw a card.'));
+    check('an unread dies trigger head adds words:trigger:dies', st('dies', 'When the creature this card haunts dies, draw a card.') === 'draw,trigger:dies,words:trigger:dies', st('dies', 'When the creature this card haunts dies, draw a card.'));
+    check('an unread ltb trigger head adds words:trigger:ltb', st('ltb', 'Whenever a creature card leaves your graveyard, draw a card.') === 'draw,trigger:ltb,words:trigger:ltb', st('ltb', 'Whenever a creature card leaves your graveyard, draw a card.'));
+    check('an unread sacrifice trigger head adds words:trigger:sacrifice', st('sacrifice', 'When you sacrifice this creature while casting a spell with emerge, draw a card.') === 'draw,trigger:sacrifice,words:trigger:sacrifice', st('sacrifice', 'When you sacrifice this creature while casting a spell with emerge, draw a card.'));
+    check('a read put-into-a-graveyard trigger: trigger:put_into_graveyard only', st('put_into_graveyard', 'When this card is put into a graveyard from anywhere, draw a card.') === 'draw,trigger:put_into_graveyard', st('put_into_graveyard', 'When this card is put into a graveyard from anywhere, draw a card.'));
+    check('Afterlife 1 (the keyword line) is not an unread head', st('dies', 'Afterlife 1') === 'draw,trigger:dies', st('dies', 'Afterlife 1')); }
   const all = new Set(ps.split(','));
   check('verified needs every part verified', L.cleanState(def, all, new Set(), true) === 'verified' && L.cleanState(def, new Set([...all].filter(p => p !== 'pump')), new Set(), true) === 'ran');
   check('a card the reading check flags is not verified', L.cleanState(def, all, new Set(['t']), true) === 'ran');
@@ -126,7 +134,7 @@ console.log('reading check');
   const L = require('./playtest-card-lock');
   const odd = { name: 'Test Interrupter', keywords: new Map([['plot', null]]), text: 'When this creature enters, exile target spell. It becomes plotted.', abilities: [] };
   const plain = { name: 'Test Robber', keywords: new Map([['plot', '{1}{R}']]), text: 'Plot {1}{R} (You may pay {1}{R} and exile this card from your hand. Cast it as a sorcery on a later turn without paying its mana cost. Plotting is a special action.)', abilities: [] };
-  const bk = { name: 'Test Negotiator', keywords: new Map([['backup', '1']]), text: 'Backup 1\nThis creature assigns combat damage equal to its toughness rather than its power.', abilities: [], triggers: [], activated: [] };
+  const bk = { name: 'Test Negotiator', keywords: new Map([['backup', '1']]), text: 'Backup 1\nPlayers can\'t gain life.', abilities: [], triggers: [], activated: [] };
   check('plot with no cost line is words:keyword:plot', L.partsOf(odd).has('words:keyword:plot'), [...L.partsOf(odd)]);
   check('Plot {1}{R} is plain keyword:plot', !L.partsOf(plain).has('words:keyword:plot') && L.partsOf(plain).has('keyword:plot'), [...L.partsOf(plain)]);
   check('backup granting a static ability is words:keyword:backup', L.partsOf(bk).has('words:keyword:backup'), [...L.partsOf(bk)]);

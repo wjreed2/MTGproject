@@ -223,8 +223,9 @@ function read(e, a, def, where, ptext, prev, effs) {
   }
   // ── manifest / manifest dread / cloak filed as a token: a face-down 2/2 (701.40, 701.58) — play_from_zone's keyword path ──
   if (!tok && /^(?:then )?(?:you )?(?:manifest dread|manifest|cloak)\b|^(?:the exiled card'?s owner |its controller |that player )?(?:manifests dread|manifests|cloaks)\b/.test(t)) { rd.form = 'manifest'; return rd; }
-  // ── Attractions (Unfinity, 717): not modelled ──
-  if (/^open an attraction\b/.test(t)) { rd.unread = 'open an Attraction (Attractions are not modelled)'; return rd; }
+  // ── Attractions (Unfinity, 701.51a, 717): opening puts the top card of the player's Attraction deck onto the battlefield.
+  // No deck here has an Attraction deck (a Commander deck has none), so it does nothing (form 'attraction': the handler notes it)
+  if (/^open an attraction\b/.test(t)) { rd.form = 'attraction'; return rd; }
   // ── a predefined token the words name when the data gives none (Gyome: "create a number of Food tokens …") ──
   if (!tok) { const m = /\bcreate (?:a|an|one|two|three|x|that many|a number of)? ?(tapped )?(treasure|food|clue|blood|map) tokens?\b/.exec(t);
     if (m) rd.token = { name: cap(m[2]), types: 'Artifact — ' + cap(m[2]), predefined: true }; }
