@@ -1,0 +1,154 @@
+'use strict';
+// Reader for the part bounce (P20, 9 Dec): every wording decision about a "return … to its owner's hand" / "put … into
+// your hand" effect is made here, once, when the card is loaded. The handler (effects.js OPS.bounce, removal() for a
+// bounce, and the bounce cases of runList) reads only the fields written under `e.rd`:
+//
+//   key, own, words   what it was read from (its own words, or the ability's clause when the data gave it none)
+//   form   'permanent'   permanents on the battlefield to their OWNERS' hands (a target, several, "each" / "all" of a
+//                        kind, your own, this permanent, or the event's object): removal() picks them
+//          'spell'       "return target spell to its owner's hand" (aimed at a spell on the stack as it is cast)
+//          'spell_or_permanent' "return target spell or creature / nonland permanent": one target, a spell or a permanent
+//          'that_spell'  "return that spell to its owner's hand" (Krark: the spell the trigger is about)
+//          'command'     "put your commander into your hand from the command zone" (Command Beacon)
+//          'exiled_with' "put all cards exiled with this <permanent> into their owners' hands"
+//          'by'          another part's code does it (`by`: 'play_from_zone' = Hellkite Courser's return, its backEnd)
+//          'beheld'      "return the exiled card to its owner's hand" (Champions of the Perfect: the card it exiled)
+//          'exiled'      "return the exiled card(s) to their owner's hand" (what this ability's exile just took: ctx.exiled)
+//          'pick'        "put N of them / one of them / that card / it into your hand" from cards just looked at or
+//                        revealed (ctx.revealed): `n` ('rest' = all that are left), `anaphor`
+//          'later'       the event's object or what came back, later (603.7 delayed trigger): `when` 'end' | 'combat',
+//                        `of` 'event' | 'revived'
+//          'revived'     "return it to its owner's hand" about what an earlier effect returned to the battlefield
+//          'countered'   "If that spell is countered this way, return it to its owner's hand instead" (runList moves it)
+//          'unread'      not understood: the handler records a gap and does nothing
+//   anaphor 'that' | 'it'    targets (the ability says "target")   theirs ("an opponent controls" / "you don't control")
+//   youOwn ("… you own")     upTo     may     n     xTargets     anyNumber     thatPlayer ("that player returns …")
+//   unread   the words, when not understood
+
+const { lc, num, assign, listOf } = require('./clauses');
+const VERB = /\breturns? \b.*\bhands?\b|\b(?:put|puts) [^.]*?\binto (?:your|its owner'?s|their owners?'?|their|his or her) hands?\b|\binto (?:your|its owner'?s|their owners?'?) hands?\b/;
+
+function read(e, a, def, cl) {
+  if (!e || e.op !== 'bounce') return null;
+  const own = lc(e.text).replace(/\.$/, '');
+  const f = (e.target && e.target.object) || {};
+  const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (f.text || '') + '|' + (e.zone_from || '') + '|' + lc(e.condition && e.condition.text);
+  if (e.rd && (e.rd.key === key || (e.rd.form && (!own || e.rd.own === own)))) return e.rd;
+  if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
+    walkAbility(a, def);
+    if (e.rd && e.rd.key === key) return e.rd;
+  }
+  const words = (VERB.test(own) || /\breturn\b/.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
+  const rd = { key, own, words, form: null };
+  e.rd = rd;
+  classify(e, rd, words, lc(a && a.text), a, def);
+  return rd;
+}
+
+function classify(e, rd, w0, at, a, def) {
+  let w = w0;
+  const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
+  const cond = lc(e.condition && e.condition.text);
+  const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  if (/^if that spell is countered this way\b/.test(cond) || / instead of into (?:that player'?s|its owner'?s|their|his or her) graveyard$/.test(w)) return set('countered');   // a countered spell's "instead" destination (runList)
+  if (!w) return unread('(no words)');
+  w = w.replace(/^(?:if you do|when you do|then|and),? /, '');
+  if (/^if [^,]+, (?:instead )?(?:you may )?(?:return|put)\b/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
+  rd.may = /^(?:you may )(?:return|put)\b/.test(w);
+  rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?target\b|\bany number of (?:other )?target\b/.test(w);
+  rd.anyNumber = /\bany number of (?:other )?target\b/.test(w);
+  rd.xTargets = /\breturn x target\b/.test(w) || !!(e.n && e.n.kind === 'x' && /\bx target\b/.test(w));
+  rd.youOwn = /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b/.test(w);
+  rd.theirs = f.controller === 'opp' || /\bopponent|you don'?t control\b/.test(lc(f.text));
+  rd.targets = /\btarget\b/.test(at);
+  rd.thatPlayer = /\bthat player returns\b|\bthey return\b/.test(w);
+  { const m = /\breturn (?:up to )?(\w+) (?:other )?target\b/.exec(w); rd.n = (e.target && e.target.n_targets) || (m ? num(m[1]) : null) || null; }
+  if (/\binstead\b/.test(w) && !(e.condition || rd.branchLead)) return unread(w);
+  w = w.replace(/^instead /, '').replace(/ instead$/, '');
+  rd.words = w;
+
+  // Command Beacon
+  if (e.zone_from === 'command' && /\byour commander\b/.test(w)) return set('command');
+  // what an exile of this source marked
+  if (/\ball cards exiled with (?:this (?:artifact|creature|enchantment|permanent)|~)\b/.test(w + ' ' + lc(f.text))) return set('exiled_with');
+  if (e.zone_from === 'exile' && /\bthe exiled card\b/.test(w) && (/\bbeholds?\b|\bbehold\b/.test(at + ' ' + lc(def && def.text)) || !!(def && def.keywords && def.keywords.has && def.keywords.has('behold')))) return set('beheld');   // the behold is the card's cost, not this ability's
+  if (e.zone_from === 'exile' && /^(?:return|put) the exiled cards? (?:to (?:its|their) owners?'?s? hands?|into (?:your|its owner'?s|their owners?'?) hands?)$/.test(w)) return set('exiled');
+  // a spell on the stack
+  { const types = f.types || [];
+    if (types.includes('spell') && /\bthat spell\b/.test(w + ' ' + lc(f.text))) return set('that_spell');
+    if (types.length && types.every(t => t === 'spell') && !/\b(?:activated|triggered) ability\b/.test(lc(f.text))) return set('spell');
+    if (types.includes('spell') && types.some(t => t !== 'spell') && /^return target spell or [a-z ]+ to its owner'?s hand$/.test(w)) return set('spell_or_permanent');
+    if (types.includes('spell')) return unread(w); }
+  // picks from cards just looked at / revealed / exiled ("put one of them into your hand")
+  if (e.zone_from === 'library' || e.zone_from === 'graveyard' || (e.zone_from === 'exile' && !/\bexiled with\b/.test(w))) {
+    if (/\bthe rest\b|\bthe other\b/.test(w) && !/\binto your hand\b/.test(w)) return unread(w);
+    const m = /^(?:you may )?(?:reveal [^,]*? and )?put (one|two|three|four|five|\d+|x|that card|it|them|those cards|the rest|any number) (?:of (?:them|those cards) )?into your hand$/.exec(w);
+    if (!m || e.zone_from !== 'library') return unread(w);
+    const n = m[1] === 'that card' || m[1] === 'it' ? 1 : m[1] === 'the rest' || m[1] === 'them' || m[1] === 'those cards' ? 'rest' : m[1] === 'any number' ? 'any' : num(m[1]);
+    if (n == null) return unread(w);
+    return set('pick', { n, anaphor: /^(?:that card|it)$/.test(m[1]) ? 'it' : null });
+  }
+  // later: "return it / that creature to its owner's hand at the beginning of the next end step / at end of combat"
+  // (Greasefang: "… at the beginning of your next end step"; Hellkite Courser: "return it to the command zone …", `to`)
+  // "At the beginning of the next end step, return those creatures to their owner's hand" (Random Encounter): the time leads
+  let lead = null;
+  { const t = /^at (end of combat|the beginning of (?:the|your) next end step), (?=(?:you may )?return\b)/.exec(w); if (t && !cond) { lead = t[1]; w = w.slice(t[0].length); } }
+  { const m = /^(?:you may )?return (it|that creature|that card|that permanent|those creatures|them|that token)(?: to (?:its|their) owners?'?s? hands?| to the command zone)?(?: at (end of combat|the beginning of (?:the|your) next end step))?$/.exec(w);
+    const c = /^(?:at )?(end of combat|the beginning of (?:the|your) next end step)$/.exec(cond || (lead ? 'at ' + lead : ''));
+    const toCmd = !!m && / to the command zone\b/.test(w);
+    // "… put a commander you own from the command zone onto the battlefield … Return it to the command zone at the beginning of
+    // the next end step" (Hellkite Courser): read/play_from_zone.js's 'commander' (backEnd) does this return
+    if (toCmd && /\bcommander\b[^.]*\bfrom the command zone onto the battlefield\b/.test(at)) return set('by', { by: 'play_from_zone' });
+    const ONTO = /\b(?:return|put)s? [^.]*\b(?:onto|to) the battlefield\b/;
+    if (m && (m[2] || c)) {
+      const before = at.slice(0, Math.max(0, at.indexOf(w.slice(0, 12))));
+      const of = ONTO.test(before) ? 'revived' : /\bcreate\b/.test(before) ? 'made' : 'event';
+      return set('later', { when: /combat/.test(m[2] || c[1]) ? 'combat' : 'end', of, condRead: !!c, anaphor: 'it', plural: /those|them/.test(m[1]) });
+    }
+    if (toCmd) return unread(w);
+    if (m && ONTO.test(at.slice(0, Math.max(0, at.indexOf(w.slice(0, 12))))) && !/\btarget\b/.test(w)) return set('revived', { anaphor: 'it' });
+    if (/\bat (?:end of combat|the beginning of (?:the|your) next (?:end step|upkeep))\b/.test(w)) return unread(w); }
+  // "return another permanent you control that shares a permanent type with it" (Cloudstone Curio): `sharesType` 'event' =
+  // a permanent type in common with the permanent that just entered
+  const SH = / that shares a (?:permanent|card) type with it\b/;
+  if (SH.test(w) && ctxEvt(a)) { rd.sharesType = 'event'; w = w.replace(SH, ''); }
+  // a qualifier filter.js reads ("that aren't of the chosen type", "with toughness X or less, where X is the number of
+  // Islands you control") is the filter's, not words this reader must understand
+  if (f.text && !qualifierUnread(f)) for (const piece of lc(f.text).split(/, /)) w = w.replace(piece, ' ').replace(/\s+/g, ' ').trim();
+  if (/\bunless\b|\bfor each\b|\bat random\b|\bchosen\b|\bwhere x is\b|\bwith the (?:least|greatest|highest|lowest)\b|\bthe rest\b|\bthe other\b|\bexcept\b|\bshares? \b/.test(w)) return unread(w);
+  const anaphor = /^(?:then )?(?:you may )?return (?:that creature|that land|that artifact|that enchantment|that permanent|that token)\b/.test(w) ? 'that'
+    : /^(?:then )?(?:you may )?return (?:it|them)\b/.test(w) ? 'it' : null;
+  { const q = qualifierUnread(rd.sharesType ? Object.assign({}, f, { text: lc(f.text).replace(/^that shares a (?:permanent|card) type with it$/, '') || undefined }) : f); if (q) return unread('qualifier: ' + q); }
+  if (f.types || f.or_self || f.all || f.sub || f.controller || f.text || who === 'any' || anaphor
+      || /^(?:then )?(?:you may )?return (?:target|another target|other target|up to|all|each|any number|two target|three target|x target|this|enchanted|equipped|a |an )\b/.test(w))
+    return set('permanent', { anaphor, self: !!(f.or_self && !f.types && !f.sub) });
+  return unread(w);
+}
+
+function walkAbility(a, def) {
+  const map = assign(a, 'bounce', VERB);
+  for (const [e, { clause }] of map) read(e, a, def, clause);
+}
+
+function parse(def) {
+  for (const k of ['activated', 'triggers', 'statics', 'replacements', 'gyAbilities', 'handAbilities', 'loyaltyAbilities', 'manaAbilities']) for (const r of def[k] || []) { const a = r && (r.a || r); if (a && a.effects) walkAbility(a, def); }
+}
+
+
+// What filter.js cannot read in a filter's free text (interpretText leaves words it does not know; those that are not
+// subtypes make F.matches skip): the reading marks such a filter unread instead of letting it fail at the table.
+let SUBS = null;
+// an ability that answers a permanent entering ("it" is that permanent)
+const ctxEvt = a => !!a && /^whenever (?:a|another|one or more) [^,]*\benters?\b/.test(lc(a.text));
+
+function qualifierUnread(f, words) {
+  if (!f || !f.text) return null;
+  const F = require('../filter');
+  const t = F.interpretText(f.text);
+  SUBS = SUBS || new Set(require('../subtypes.json'));
+  const bad = (t.words || []).filter(w => !SUBS.has(w) && !SUBS.has(w.replace(/s$/, '')) && !SUBS.has(w.replace(/es$/, '')));
+  return bad.length ? f.text : null;
+}
+
+module.exports = { qualifierUnread, parse, read, VERB };

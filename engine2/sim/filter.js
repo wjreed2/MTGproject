@@ -206,6 +206,9 @@ function interpretText(text) {
   eat(/\bwith lesser power\b/g, (g, o, src) => !!src && (o.home || g).chars(o).power < (src.home || g).chars(src).power);
   // a grant's subject repeated as its filter ("You and permanents you control gain hexproof from …": Veil of Summer): the player half is read with the grant
   eat(/^you and permanents you control$/g, null);
+  // Grishnákh, Brash Instigator: "…with power less than or equal to the amassed Army's power" (the Army its controller has; before Yasova's
+  // "power less than …'s power", which would take these words too)
+  eat(/\b(?:with )?power less than or equal to the amassed army'?s power\b/g, (g, o, src) => { const h = (src && src.home) || g; const army = h.bf.find(x => x.def.subLc.includes('army')); return !!army && (o.home || g).chars(o).power <= h.chars(army).power; });
   // Yasova Dragonclaw: "…with power less than Yasova Dragonclaw's power" — the creature's power against the source's, now.
   eat(/\b(?:with )?power less than [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && (o.home || g).chars(o).power < g.chars(src).power);
   eat(/\bwith mana value less than [a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv < g.chars(src).power);
@@ -565,6 +568,9 @@ function quantity(g, n, ctx, dflt) {
     }
   }
   if (/^the number of creatures that were exiled under your opponents'? control this turn$/.test(f.trim())) return g.table ? g.table.exiledFromOthers(g) : 0;
+  // "Whenever you attack with one or more creatures, untap up to X lands, where X is the greatest power among those creatures"
+  // (Shriekwood Devourer): the creatures attacking (the you_attack event comes after they are declared)
+  if (/^the greatest power among those creatures$/.test(f.trim()) && ctx && ctx.evt && ctx.evt.amount != null) return Math.max(0, ...g.bf.filter(o => o.attacking && g.isCreature(o)).map(o => g.chars(o).power));
   { // "the greatest power among non-Human creatures you control"
     const gp = /^the greatest power among (?:non-([a-z]+) )?creatures you control$/.exec(f.trim());
     if (gp) return Math.max(0, ...g.bf.filter(o => g.isCreature(o) && !(gp[1] && o.def.subLc.includes(gp[1]))).map(o => g.chars(o).power));

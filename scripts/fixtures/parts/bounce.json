@@ -1,0 +1,1269 @@
+{
+ "part": "bounce",
+ "rows": [
+  {
+   "card": "Unsummon",
+   "variation": "one target",
+   "text": "Return target creature to its owner's hand.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "cast": "me:Unsummon",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Boomerang",
+   "variation": "one target",
+   "text": "Return target permanent to its owner's hand.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "cast": "me:Boomerang",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Snapback",
+   "variation": "one target",
+   "text": "Return target creature to its owner's hand.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "cast": "me:Snapback",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Unsummon",
+   "variation": "owner's hand (another player controls it)",
+   "text": "Return target creature to its owner's hand.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "steal": "op2<op:Hill Giant"
+    },
+    {
+     "cast": "me:Unsummon",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand"
+     }
+    },
+    {
+     "count": {
+      "op2:hand": 0
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Boomerang",
+   "variation": "owner's hand (another player controls it)",
+   "text": "Return target permanent to its owner's hand.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "steal": "op2<op:Hill Giant"
+    },
+    {
+     "cast": "me:Boomerang",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand"
+     }
+    },
+    {
+     "count": {
+      "op2:hand": 0
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Snapback",
+   "variation": "owner's hand (another player controls it)",
+   "text": "Return target creature to its owner's hand.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "steal": "op2<op:Hill Giant"
+    },
+    {
+     "cast": "me:Snapback",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand"
+     }
+    },
+    {
+     "count": {
+      "op2:hand": 0
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Unsummon",
+   "variation": "owner's hand (you control another player's creature)",
+   "text": "Return target creature to its owner's hand.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "steal": "me<op:Hill Giant"
+    },
+    {
+     "cast": "me:Unsummon",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:hand": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Step Through",
+   "variation": "several targets",
+   "text": "Return two target creatures to their owners' hands.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Step Through",
+     "aims": [
+      "op:Hill Giant",
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand",
+      "me:Llanowar Elves": "hand",
+      "op:Serra Angel": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Marang River Regent // Coil and Catch",
+   "variation": "several targets (up to two other)",
+   "text": "When this creature enters, return up to two other target nonland permanents to their owners' hands.",
+   "steps": [
+    {
+     "put": "me:Marang River Regent // Coil and Catch",
+     "quiet": true
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "fire": "me:Marang River Regent // Coil and Catch",
+     "k": 0,
+     "aims": [
+      "op:Hill Giant",
+      "op:Sol Ring"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand",
+      "op:Sol Ring": "hand",
+      "op:Serra Angel": "battlefield",
+      "me:Marang River Regent // Coil and Catch": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Baral's Expertise",
+   "variation": "several targets (up to three)",
+   "text": "Return up to three target artifacts and/or creatures to their owners' hands. You may cast a spell with mana value 4 or less from your hand without paying its mana cost.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Baral's Expertise",
+     "aims": [
+      "op:Hill Giant",
+      "op:Sol Ring",
+      "op:Serra Angel"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand",
+      "op:Sol Ring": "hand",
+      "op:Serra Angel": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Baral's Expertise",
+   "variation": "several targets: fewer on the person's seat",
+   "text": "Return up to three target artifacts and/or creatures …",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "cast": "me:Baral's Expertise"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand",
+      "op:Sol Ring": "battlefield"
+     }
+    },
+    {
+     "asked": {
+      "targets": true
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "targets": [
+     "Hill Giant"
+    ],
+    "may": false
+   }
+  },
+  {
+   "card": "Aetherize",
+   "variation": "all of a kind (attacking creatures)",
+   "text": "Return all attacking creatures to their owner's hand.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "attack": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Aetherize"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand",
+      "op:Serra Angel": "battlefield",
+      "me:Llanowar Elves": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Evacuation",
+   "variation": "all of a kind (every creature, every owner's hand)",
+   "text": "Return all creatures to their owners' hands.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "steal": "me<op:Serra Angel"
+    },
+    {
+     "cast": "me:Evacuation"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand",
+      "op:Serra Angel": "hand",
+      "me:Llanowar Elves": "hand",
+      "op:Sol Ring": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Perplexing Test",
+   "variation": "all of a kind (nontoken creatures)",
+   "text": "Choose one — • Return all creature tokens to their owners' hands. • Return all nontoken creatures to their owners' hands.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel",
+     "token": true
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Perplexing Test",
+     "modes": [
+      1
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand",
+      "op:Serra Angel": "battlefield",
+      "me:Llanowar Elves": "hand"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Perplexing Test",
+   "variation": "all of a kind (creature tokens)",
+   "text": "Choose one — • Return all creature tokens to their owners' hands. …",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel",
+     "token": true
+    },
+    {
+     "cast": "me:Perplexing Test",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "battlefield",
+      "op:Serra Angel": "gone"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Simic Growth Chamber",
+   "variation": "your own permanent",
+   "text": "When this land enters, return a land you control to its owner's hand.",
+   "steps": [
+    {
+     "put": "me:Simic Growth Chamber",
+     "quiet": true
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "op:Island"
+    },
+    {
+     "fire": "me:Simic Growth Chamber",
+     "k": 0,
+     "aim": "me:Forest"
+    },
+    {
+     "where": {
+      "me:Forest": "hand",
+      "op:Island": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Kor Skyfisher",
+   "variation": "your own permanent",
+   "text": "When this creature enters, return a permanent you control to its owner's hand.",
+   "steps": [
+    {
+     "put": "me:Kor Skyfisher",
+     "quiet": true
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "fire": "me:Kor Skyfisher",
+     "k": 0,
+     "aim": "me:Sol Ring"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "hand",
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Whitemane Lion",
+   "variation": "your own permanent (itself is allowed)",
+   "text": "When this creature enters, return a creature you control to its owner's hand.",
+   "steps": [
+    {
+     "put": "me:Whitemane Lion",
+     "quiet": true
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "fire": "me:Whitemane Lion",
+     "k": 0
+    },
+    {
+     "where": {
+      "me:Whitemane Lion": "hand",
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Arcanis the Omnipotent",
+   "variation": "this permanent",
+   "text": "{2}{U}{U}: Return Arcanis to its owner's hand.",
+   "steps": [
+    {
+     "put": "me:Arcanis the Omnipotent"
+    },
+    {
+     "activate": "me:Arcanis the Omnipotent",
+     "k": 1
+    },
+    {
+     "where": {
+      "me:Arcanis the Omnipotent": "hand"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Cavern Harpy",
+   "variation": "this permanent",
+   "text": "Pay 1 life: Return this creature to its owner's hand.",
+   "steps": [
+    {
+     "put": "me:Cavern Harpy",
+     "quiet": true
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "activate": "me:Cavern Harpy",
+     "k": 0
+    },
+    {
+     "where": {
+      "me:Cavern Harpy": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:life": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Bramble Familiar // Fetch Quest",
+   "variation": "this permanent",
+   "text": "{1}{G}, {T}, Discard a card: Return this creature to its owner's hand.",
+   "steps": [
+    {
+     "put": "me:Bramble Familiar // Fetch Quest"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "activate": "me:Bramble Familiar // Fetch Quest",
+     "k": 0
+    },
+    {
+     "where": {
+      "me:Bramble Familiar // Fetch Quest": "hand",
+      "me:Hill Giant": "graveyard"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Unsubstantiate",
+   "variation": "a spell on the stack",
+   "text": "Return target spell or creature to its owner's hand.",
+   "steps": [
+    {
+     "cast": "me:Unsubstantiate",
+     "counterOpp": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand"
+     }
+    },
+    {
+     "stackCount": 0
+    }
+   ]
+  },
+  {
+   "card": "Venser, Shaper Savant",
+   "variation": "a spell on the stack",
+   "text": "When Venser enters, return target spell or permanent to its owner's hand.",
+   "steps": [
+    {
+     "put": "me:Venser, Shaper Savant",
+     "quiet": true
+    },
+    {
+     "fire": "me:Venser, Shaper Savant",
+     "k": 0,
+     "counterOpp": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand"
+     }
+    },
+    {
+     "stackCount": 0
+    }
+   ]
+  },
+  {
+   "card": "Hullbreaker Horror",
+   "variation": "a spell on the stack",
+   "text": "Whenever you cast a spell, choose up to one — • Return target spell you don't control to its owner's hand. • Return target nonland permanent to its owner's hand.",
+   "steps": [
+    {
+     "put": "me:Hullbreaker Horror",
+     "quiet": true
+    },
+    {
+     "fire": "me:Hullbreaker Horror",
+     "k": 0,
+     "counterOpp": "op:Hill Giant",
+     "modes": [
+      0
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand"
+     }
+    },
+    {
+     "stackCount": 0
+    }
+   ]
+  },
+  {
+   "card": "Unsubstantiate",
+   "variation": "a permanent (spell or creature)",
+   "text": "Return target spell or creature to its owner's hand.",
+   "steps": [
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "cast": "me:Unsubstantiate",
+     "aim": "op:Serra Angel"
+    },
+    {
+     "where": {
+      "op:Serra Angel": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Unsummon",
+   "variation": "a token ceases to exist",
+   "text": "Return … to its owner's hand.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "token": true
+    },
+    {
+     "cast": "me:Unsummon",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "count": {
+      "op:hand": 0,
+      "op:Hill Giant": 0
+     }
+    },
+    {
+     "where": {
+      "op:Hill Giant": "gone"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Boomerang",
+   "variation": "a token ceases to exist",
+   "text": "Return … to its owner's hand.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "token": true
+    },
+    {
+     "cast": "me:Boomerang",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "count": {
+      "op:hand": 0,
+      "op:Hill Giant": 0
+     }
+    },
+    {
+     "where": {
+      "op:Hill Giant": "gone"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Evacuation",
+   "variation": "a token ceases to exist",
+   "text": "Return … to its owner's hand.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "token": true
+    },
+    {
+     "cast": "me:Evacuation",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "count": {
+      "op:hand": 0,
+      "op:Hill Giant": 0
+     }
+    },
+    {
+     "where": {
+      "op:Hill Giant": "gone"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Unsummon",
+   "variation": "a commander: the command zone (owner says yes)",
+   "text": "Return … to its owner's hand.",
+   "steps": [
+    {
+     "commander": "op"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Unsummon",
+     "aims": [
+      "op:Grizzly Bears",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Grizzly Bears": "command"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Unsummon",
+   "variation": "a commander: its owner's hand (owner says no)",
+   "text": "Return … to its owner's hand.",
+   "steps": [
+    {
+     "commander": "op"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "commanderInstead": {
+      "op": false
+     }
+    },
+    {
+     "cast": "me:Unsummon",
+     "aims": [
+      "op:Grizzly Bears",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Grizzly Bears": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Boomerang",
+   "variation": "a commander: the command zone (owner says yes)",
+   "text": "Return … to its owner's hand.",
+   "steps": [
+    {
+     "commander": "op"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Boomerang",
+     "aims": [
+      "op:Grizzly Bears",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Grizzly Bears": "command"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Boomerang",
+   "variation": "a commander: its owner's hand (owner says no)",
+   "text": "Return … to its owner's hand.",
+   "steps": [
+    {
+     "commander": "op"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "commanderInstead": {
+      "op": false
+     }
+    },
+    {
+     "cast": "me:Boomerang",
+     "aims": [
+      "op:Grizzly Bears",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Grizzly Bears": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Step Through",
+   "variation": "a commander: the command zone (owner says yes)",
+   "text": "Return … to its owner's hand.",
+   "steps": [
+    {
+     "commander": "op"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Step Through",
+     "aims": [
+      "op:Grizzly Bears",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Grizzly Bears": "command"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Step Through",
+   "variation": "a commander: its owner's hand (owner says no)",
+   "text": "Return … to its owner's hand.",
+   "steps": [
+    {
+     "commander": "op"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "commanderInstead": {
+      "op": false
+     }
+    },
+    {
+     "cast": "me:Step Through",
+     "aims": [
+      "op:Grizzly Bears",
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Grizzly Bears": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "The Scarab God",
+   "variation": "later (the next end step, from the graveyard)",
+   "text": "When The Scarab God dies, return it to its owner's hand at the beginning of the next end step.",
+   "steps": [
+    {
+     "put": "me:The Scarab God"
+    },
+    {
+     "leave": "me:The Scarab God"
+    },
+    {
+     "where": {
+      "me:The Scarab God": "graveyard"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "me:The Scarab God": "hand"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Wall of Junk",
+   "variation": "later (end of combat)",
+   "text": "Whenever this creature blocks, return it to its owner's hand at end of combat.",
+   "steps": [
+    {
+     "put": "me:Wall of Junk"
+    },
+    {
+     "fire": "me:Wall of Junk",
+     "k": 0
+    },
+    {
+     "where": {
+      "me:Wall of Junk": "battlefield"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "me:Wall of Junk": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Remand",
+   "variation": "a countered spell to its owner's hand instead",
+   "text": "Counter target spell. If that spell is countered this way, put it into its owner's hand instead of into that player's graveyard. Draw a card.",
+   "steps": [
+    {
+     "cast": "me:Remand",
+     "counterOpp": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "hand"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Cloudstone Curio",
+   "variation": "your own permanent that shares a type with the one that entered",
+   "text": "Whenever a nonartifact permanent you control enters, you may return another permanent you control that shares a permanent type with it to its owner's hand.",
+   "steps": [
+    {
+     "put": "me:Cloudstone Curio"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Hill Giant",
+     "quiet": true
+    },
+    {
+     "fire": "me:Cloudstone Curio",
+     "k": 0,
+     "evtObj": "me:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "hand",
+      "me:Forest": "battlefield",
+      "me:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Champions of the Perfect",
+   "variation": "the exiled card back to its owner's hand",
+   "text": "When this creature leaves the battlefield, return the exiled card to its owner's hand.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Champions of the Perfect"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "exile"
+     }
+    },
+    {
+     "leave": "me:Champions of the Perfect"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "hand"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Greasefang, Okiba Boss",
+   "variation": "later (your next end step, after a return to the battlefield)",
+   "text": "… return target Vehicle card from your graveyard to the battlefield. It gains haste. Return it to its owner's hand at the beginning of your next end step.",
+   "steps": [
+    {
+     "put": "me:Greasefang, Okiba Boss",
+     "quiet": true
+    },
+    {
+     "put": "me:Smuggler's Copter",
+     "zone": "graveyard"
+    },
+    {
+     "fire": "me:Greasefang, Okiba Boss",
+     "k": 0,
+     "aim": "me:Smuggler's Copter"
+    },
+    {
+     "where": {
+      "me:Smuggler's Copter": "battlefield"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "me:Smuggler's Copter": "hand"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Hellkite Courser",
+   "variation": "later: to the command zone (the next end step)",
+   "text": "… you may put a commander you own from the command zone onto the battlefield. It gains haste. Return it to the command zone at the beginning of the next end step.",
+   "steps": [
+    {
+     "put": "me:Hellkite Courser",
+     "quiet": true
+    },
+    {
+     "fire": "me:Hellkite Courser",
+     "k": 0,
+     "may": true
+    },
+    {
+     "where": {
+      "me:Grizzly Bears": "battlefield"
+     }
+    },
+    {
+     "endStep": "me"
+    },
+    {
+     "where": {
+      "me:Grizzly Bears": "command"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Scourge of Fleets",
+   "variation": "each of a kind (toughness X or less, X = your Islands)",
+   "text": "When this creature enters, return each creature your opponents control with toughness X or less to its owner's hand, where X is the number of Islands you control.",
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island#2"
+    },
+    {
+     "put": "me:Scourge of Fleets",
+     "quiet": true
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "fire": "me:Scourge of Fleets",
+     "k": 0
+    },
+    {
+     "where": {
+      "op:Llanowar Elves": "hand",
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Spectral Deluge",
+   "variation": "each of a kind (toughness X or less, X = your Islands)",
+   "text": "Return each creature your opponents control with toughness X or less to its owner's hand, where X is the number of Islands you control.",
+   "steps": [
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "me:Island#2"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Spectral Deluge"
+    },
+    {
+     "where": {
+      "op:Llanowar Elves": "hand",
+      "op:Hill Giant": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Raise the Palisade",
+   "variation": "all of a kind (not of the chosen type)",
+   "text": "Choose a creature type. Return all creatures that aren't of the chosen type to their owners' hands.",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Llanowar Elves#2"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Raise the Palisade"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "op:Hill Giant": "hand"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  }
+ ]
+}

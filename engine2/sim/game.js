@@ -523,7 +523,7 @@ class Game {
       if (rec.blank && d.blankStatic && d.blankStatic.rec === rec) continue;   // blank.js: tokens you control lose all abilities and are N/N
       for (const e of rec.a.effects || []) {
         if (/no maximum hand size/i.test((e.text || '') + (rec.a.text || ''))) continue;
-        if (/during each other player'?s untap step/i.test((e.text || '') + ' ' + (rec.a.text || '')) && /untap (all (permanents|artifacts|creatures|lands) you control|this (creature|land|artifact|permanent)|enchanted (land|creature|permanent))/i.test(d.text || '')) continue;   // Game._othersUntap
+        if ((e.op === 'untap' && e.rd && e.rd.form === 'step') || (e.op === 'grant_ability' && (e.sub || []).length && e.sub.every(x => x.op === 'untap' && x.rd && x.rd.form === 'step'))) continue;   // Game#_othersUntap (read/untap.js; granted: Urban Burgeoning)
         if (/activate the loyalty abilities of planeswalkers you control twice each turn/i.test(e.text || rec.a.text || '')) continue;   // loyaltyOptions
         if (/creature cards? in your graveyard ha(s|ve) encore/i.test(e.text || rec.a.text || '')) continue;   // graveyardKeywordOptions
         if (/^start your engines!?$/i.test(String(rec.a.text || '').trim())) continue;
@@ -832,7 +832,7 @@ class Game {
     }
     if (obj.pacifies && from === 'battlefield') { const h = obj.pacifies; if (h.pacified === obj) h.pacified = null; if (h.neutered && h.neutered.aura === obj) { if (h.neutered.land) h.notCreature = false; h.neutered = null; } if (h.home) h.home.dirty(); obj.pacifies = null; }
     // The commander goes back to the command zone instead of a graveyard / exile / hand / library.
-    if (obj.isCommander && from !== 'command' && to !== 'battlefield' && to !== 'stack' && to !== 'command' && !(to === 'exile' && (opts.blink || opts.commanderExile)) && !(to === 'graveyard' && opts.commanderChoice)) to = 'command';   // (destroyed: 903.9a, graveyard first, the owner chooses as a state-based action)
+    if (obj.isCommander && from !== 'command' && to !== 'battlefield' && to !== 'stack' && to !== 'command' && !(to === 'exile' && (opts.blink || opts.commanderExile)) && !(to === 'graveyard' && opts.commanderChoice) && !((to === 'hand' || to === 'library') && (opts.commanderChoice || !this.commanderInstead(obj, to)))) to = 'command';   // (hand / library: 903.9b, the owner may put it into the command zone instead: commanderInstead)   // (destroyed: 903.9a, graveyard first, the owner chooses as a state-based action)
     if (obj.unearthed && from === 'battlefield' && to !== 'battlefield') { obj.unearthed = false; if (to !== 'exile') to = 'exile'; }
     // Persist / undying: read before the object forgets its counters.
     let comeback = null;
@@ -913,7 +913,7 @@ class Game {
     obj.zone = to;
     obj.commanderExileChoice = obj.isCommander && ((to === 'exile' && !!opts.commanderExile) || (to === 'graveyard' && !!opts.commanderChoice));
     if (to === 'stack') return true;
-    if (to === 'library') { if (opts.bottom) this.you.library.push(obj); else this.you.library.unshift(obj); }
+    if (to === 'library') { if (opts.bottom) this.you.library.push(obj); else if (opts.fromTop > 0) this.you.library.splice(Math.min(opts.fromTop, this.you.library.length), 0, obj); else this.you.library.unshift(obj); }   // (fromTop: "second from the top" = 1)
     else this.you[to].push(obj);
     if (to === 'graveyard') { if (this.gyInKey !== this.turnKey) { this.gyInKey = this.turnKey; this.gyInTurn = 0; } this.gyInTurn++; }
     if (to === 'graveyard' && this._gyWatch !== false) this.emit('to_graveyard', { obj });
@@ -1743,6 +1743,8 @@ class Game {
    */
   // 903.9a: a commander that actually entered exile can be moved at the next state-based check.
   returnExiledCommander() { return true; }
+  /** 903.9b: the commander would go to its owner's hand or library: the command zone instead? (the AI: yes; the person is asked, live/human.js) */
+  commanderInstead(obj, to) { return true; }
   /**
    * Ascend on a permanent (702.131b-c): the moment you control ten or more permanents while you control a permanent with
    * ascend, you get the city's blessing for the rest of the game. Checked whenever the game checks its state.
@@ -5103,20 +5105,40 @@ class Game {
     };
   }
   /** Another player's untap step: "Untap all permanents you control during each other player's untap step" and its narrower kin. */
-  _othersUntap() {
-    for (const src of this.bf) {
-      const t = src.def.text || '';
-      if (!/during each other player'?s untap step/i.test(t) || src.neutered) continue;
-      const m = /untap (all (permanents|artifacts|creatures|lands) you control|this (creature|land|artifact|permanent)|enchanted (land|creature|permanent))/i.exec(t);
-      if (!m) continue;
-      let n = 0;
-      const w = (m[2] || '').toLowerCase();
-      const un = [];
-      if (w) { for (const o of this.bf) if (o.tapped && (w === 'permanents' || (w === 'artifacts' && o.def.types.has('artifact')) || (w === 'creatures' && this.isCreature(o)) || (w === 'lands' && o.def.isLand))) { o.tapped = false; n++; un.push(o); } }
-      else { const o = /^enchanted/i.test(m[1]) || src.def.isAura ? src.attachedTo : src; if (o && o.tapped) { o.tapped = false; n++; un.push(o); } }
-      this.untappedNow(un);
-      if (n) { this.dirty(); this.note(`${src.def.name}: untap ${n} permanent${n === 1 ? '' : 's'} during another player's untap step`); }
+  /**
+   * "Untap all permanents you control during each other player's untap step" (Seedborn Muse, Unwinding Clock, Murkfiend Liege,
+   * Bender's Waterskin): read once by read/untap.js (def.rdUntapSteps: { who 'others' | 'opps', what 'self' | 'attached' |
+   * a filter, cond }); called from the active player's untap step for every other seat (502.3: untapping is not a trigger).
+   */
+  _othersUntap(active) {
+    for (const src of this.bf.slice()) {
+      const steps = src.def.rdUntapSteps;
+      if (!steps || src.neutered || src.phasedOut) continue;
+      for (const st of steps) {
+        if (st.who === 'opps' && active && active === this) continue;
+        if (st.cond && F.condition(this, st.cond, { src, obj: src }) !== true) continue;
+        const un = [];
+        if (st.what === 'self' || st.what === 'attached') { const o = st.what === 'attached' ? src.attachedTo : src; if (o && o.zone === 'battlefield' && o.tapped) { o.tapped = false; un.push(o); } }
+        else for (const o of this.bf) if (o.tapped && F.matches(this, Object.assign({}, st.what, { controller: null }), o, src)) { o.tapped = false; un.push(o); }
+        if (!un.length) continue;
+        this.dirty(); this.untappedNow(un);
+        this.note(`${src.def.name}: untap ${un.length} permanent${un.length === 1 ? '' : 's'} during another player's untap step`);
+      }
     }
+  }
+  /**
+   * The untap step (502.3): other players' "untap during each other player's untap step" first (Game#_othersUntap), then
+   * this player's permanents untap, except a frozen one ("doesn't untap during its controller's next untap step": it
+   * thaws instead) or one a lock holds; a stun counter is removed instead of untapping (Game#untappedNow).
+   */
+  untapStep() {
+    if (this.table) for (const p of this.opps) if (!p.dead && p.game !== this) p.game._othersUntap(this);
+    const held = this._untapLocks();
+    const was = this.bf.filter(o => o.tapped && !o.frozen && !held(o));
+    for (const o of this.bf) { if (o.frozen) { o.frozen = false; o.exerted = false; } else if (!(o.tapped && held(o))) o.tapped = false; o.sick = false; }
+    this.endNextTurnMods();
+    this.dirty();
+    this.untappedNow(was);
   }
   /** One permanent phases out: treated as though it does not exist until this player's next untap step. No leaves- or enters-triggers. */
   phaseOut(o, quiet) {
@@ -5650,13 +5672,7 @@ class Game {
     this.you.landsPlayed = 0; this.you.spellsThisTurn = 0; this.you.creatureSpellsThisTurn = 0; this.you.instSorcSpellsThisTurn = 0; this.you.castLog = []; this.extraCombats = 0;
     this.you.drawnThisTurn = 0; this.diedThisTurn = 0; this.attackedThisTurn = false; this.castNames = new Set();
     this.oppLossTurn = 0; this.tokensThisTurn = 0; this.lifeGainTurn = 0;
-    if (this.table) for (const p of this.opps) if (!p.dead && p.game !== this) p.game._othersUntap();
-    const held = this._untapLocks();
-    const was = this.bf.filter(o => o.tapped);
-    for (const o of this.bf) { if (o.frozen) { o.frozen = false; o.exerted = false; } else if (!(o.tapped && held(o))) o.tapped = false; o.sick = false; }
-    this.endNextTurnMods();
-    this.dirty();
-    this.untappedNow(was);
+    this.untapStep();
     if (this.shielded) { this.shielded = false; this.note('permanents phase back in'); }
     if (this.phased && this.phased.length) { const wait = this.phased.filter(o => o.phasedWith && o.phasedWith !== this); for (const o of this.phased.splice(0)) if (o.zone === 'phased' && !wait.includes(o)) { o.zone = 'battlefield'; this.you.battlefield.push(o); this.note(`${o.def.name} phases in`); } this.phased.push(...wait); this.dirty(); if (this.table) this.table.crossDirty = true; }
     // Another player's Aura or Equipment that phased out with one of our permanents phases in with it (702.26g).
